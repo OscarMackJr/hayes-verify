@@ -1,0 +1,152 @@
+# Roadmap: Hayes Verify — AA4 D8 Implementation & Readiness (v1.0)
+
+## Overview
+
+This milestone builds the four approved static-only AA4 modules — a
+dedicated GitHub App launcher, the CTRL-039 live runtime and frozen
+binding, a real-evidence acquisition surface, and run orchestration
+capable of sealing a complete blocked run — and closes them out with a
+fixture test suite and a written D8 implementation review and corrected
+readiness declaration. No phase in this roadmap executes a live run,
+acquires live evidence, persists a result, performs an assessment, uses
+the GitHub App against Bluto, dispatches a workflow, pushes, merges, or
+activates a binding — the one-run authorization required for any of that
+expired unused and does not exist. Every phase is verified offline: by
+fixture tests, code inspection, and written review/readiness records.
+The milestone ends at the D8 gate; the D9 one-run request package is
+explicitly out of scope and is a future milestone's work.
+
+**Granularity note:** No `.planning/config.json` was found in this
+workspace, so standard granularity guidance (5-8 phases) is applied by
+default. The six phases below were derived from the natural dependency
+structure of the 33-requirement set as documented in
+`.planning/REQUIREMENTS.md`, not fit to a target count.
+
+**Requirement count note:** `.planning/REQUIREMENTS.md` originally stated
+"31 total" in its Coverage section, but the v1 list it enumerates
+(LAUNCH-01..06, RUNTIME-01..06, EVIDENCE-01..06, ORCH-01..06, TEST-01..04,
+GATE-01..05) contains 33 discrete requirement IDs. All 33 enumerated
+requirements are mapped to phases here, and the Coverage count in
+REQUIREMENTS.md was corrected to 33 to match the enumerated list — rather
+than dropping two requirements to hit an inaccurate stated total. No
+requirement content changed.
+
+## Phases
+
+**Phase Numbering:**
+- Integer phases (1, 2, 3): Planned milestone work
+- Decimal phases (2.1, 2.2): Urgent insertions (marked with INSERTED)
+
+This is milestone v1.0 with no prior GSD milestone, so phase numbering
+starts at Phase 1.
+
+- [ ] **Phase 1: GitHub App Launcher** - Build a static, credential-safe, fail-closed launcher for App 4738698 / installation 157004879
+- [ ] **Phase 2: CTRL-039 Live Runtime & Frozen Binding** - Build the frozen target-tuple binding and the separately-identified live environment source, GET-only and reviewer-distinct
+- [ ] **Phase 3: Real Evidence Acquisition** - Build the single governed, provenance-stamping, fixture-only evidence surface that fails closed absent a live authorization
+- [ ] **Phase 4: Run Orchestration** - Build orchestration that seals a complete, schema-conformant EXECUTION_BLOCKED run with full audit trail
+- [ ] **Phase 5: Fixture Test Suite & Static Verification** - Prove all four modules' fail-closed paths offline under the project's existing pytest/ruff configuration
+- [ ] **Phase 6: D8 Gate Closure** - Deliver the implementation review and corrected readiness record that closes the D8 gate
+
+## Phase Details
+
+### Phase 1: GitHub App Launcher
+**Goal**: Operator can construct a GitHub App client binding for App `4738698` / installation `157004879` that never exposes private-key material, refuses to proceed on any permission/scope shortfall, makes no network call in static mode, and emits a named governed BLOCKED state on any credential provisioning failure (including DPAPI `0x8009000B`) instead of an unauthenticated fallback.
+**Depends on**: Nothing (first foundation phase)
+**Requirements**: LAUNCH-01, LAUNCH-02, LAUNCH-03, LAUNCH-04, LAUNCH-05, LAUNCH-06
+**Success Criteria** (what must be TRUE):
+  1. A fixture-driven test proves client construction binds to App `4738698` / installation `157004879` with no private-key bytes present in the call, its logs, or the repository.
+  2. A fixture test proves credential resolution goes only through the (mocked) secure-edit helper path and that no code path logs, echoes, or persists the secret value.
+  3. A fixture test proves the launcher emits a governed BLOCKED result — not a silent default — when the declared permission set (`metadata`, `contents`, `actions`, `administration`, `security_events`) is under-granted, or when installation scope is not selected-repository-limited to `REPO-001`.
+  4. Code inspection and a fixture test together confirm zero network calls and zero token issuance occur when the launcher runs in static mode.
+  5. A fixture test proves credential provisioning failure (including a simulated DPAPI `0x8009000B`) produces a named governed BLOCKED reason rather than an unauthenticated client fallback.
+**Plans**: TBD
+
+### Phase 2: CTRL-039 Live Runtime & Frozen Binding
+**Goal**: Operator can produce a frozen local binding object for the immutable AA4 target tuple, reconstructed from committed Git objects, and a live environment source for CTRL-039 that stays separately identified from that binding — with governed stops on revision mismatch, non-GET requests, and reviewer/operator identity collision.
+**Depends on**: Nothing (second foundation phase, independent of Phase 1)
+**Requirements**: RUNTIME-01, RUNTIME-02, RUNTIME-03, RUNTIME-04, RUNTIME-05, RUNTIME-06
+**Success Criteria** (what must be TRUE):
+  1. A fixture test proves the frozen binding object captures exactly the target tuple (`REPO-001`, `OscarMackJr/bluto`, `7d3e12a2f7804041efd2840268f4d3d46f4266f9`, `CONTROLLED_NON_PRODUCTION`) reconstructed from local Git objects rather than accepted from a narrative document or caller parameter.
+  2. Code inspection and a fixture test confirm the live environment source and the frozen binding object are distinct constructs that are never conflated (no shared mutable state, no silent substitution of one for the other).
+  3. A fixture test proves the runtime emits a governed stop naming the mismatch when a reconstructed/supplied revision differs from the frozen binding.
+  4. A fixture test proves the runtime rejects a non-GET evidence request within the collector's GET-only constraint.
+  5. A fixture test proves the runtime blocks with a named reason when the CTRL-039 reviewer identity (`jo2082`) and the operator identity resolve to the same value.
+**Plans**: TBD
+
+### Phase 3: Real Evidence Acquisition
+**Goal**: Operator can exercise a single governed evidence-acquisition surface — static/fixture-only — that stamps provenance on every record, validates against the existing contracts layer, never promotes evidence into the EMS authoritative set, and returns a governed BLOCKED result (never an inferred PASS/FAIL) whenever an active, unexpired, attributable one-run authorization is absent.
+**Depends on**: Phase 1 (launcher-bound client construction), Phase 2 (frozen binding and GET-only runtime)
+**Requirements**: EVIDENCE-01, EVIDENCE-02, EVIDENCE-03, EVIDENCE-04, EVIDENCE-05, EVIDENCE-06
+**Success Criteria** (what must be TRUE):
+  1. A fixture test proves every evidence record returned by the surface carries a provenance stamp and validates against the existing contracts-layer schema.
+  2. A fixture test proves the surface returns a governed BLOCKED result — never PASS or FAIL — for both the "no authorization present" case and the "authorization expired" case (the real-world current state, since `AA4-BLUTO-ONE-RUN-002` expired unused).
+  3. Code inspection confirms the module contains no call path that promotes evidence into the EMS authoritative set, per the `AUTHORITY.md` boundary.
+  4. A fixture test proves the surface produces evidence only from local fixtures in static mode and makes zero network calls.
+**Plans**: TBD
+
+### Phase 4: Run Orchestration
+**Goal**: Operator can seal a complete, schema-conformant `EXECUTION_BLOCKED` run record — with coverage/execution state kept distinct from assessment result status, authorization metadata (id, window, consumed flag) attached, no aggregate PASS ever hiding an `UNRESOLVED` or `EXECUTION_BLOCKED` underlying result, expired-authorization reuse refused by name, and an auditable trail left at every gate stop.
+**Depends on**: Phase 3 (evidence surface's governed BLOCKED results feed orchestration)
+**Requirements**: ORCH-01, ORCH-02, ORCH-03, ORCH-04, ORCH-05, ORCH-06
+**Success Criteria** (what must be TRUE):
+  1. A fixture test proves orchestration seals a complete `EXECUTION_BLOCKED` run as a schema-conformant persisted record rather than failing to persist.
+  2. A fixture test/schema check proves the sealed record's coverage/execution-state field is kept structurally distinct from its assessment-result-status field.
+  3. A fixture test proves the sealed record carries the authorization identifier, its validity window, and a consumed flag.
+  4. A fixture test proves orchestration never emits an aggregate PASS when any required underlying result is `UNRESOLVED` or `EXECUTION_BLOCKED`.
+  5. A fixture test proves orchestration refuses to reuse the expired `AA4-BLUTO-ONE-RUN-002` authorization (naming expiry as the block reason), and that every gate-stop scenario in the module leaves an auditable trail naming the gate and the unmet prerequisite.
+**Plans**: TBD
+
+### Phase 5: Fixture Test Suite & Static Verification
+**Goal**: The complete fixture-driven test suite for all four AA4 modules runs offline, with no network access, under the project's existing pytest/ruff configuration — proving every fail-closed/governed-stop path identified in Phases 1-4, not only the success path, and containing no real credentials, tokens, or private-key material anywhere.
+**Depends on**: Phase 1, Phase 2, Phase 3, Phase 4 (this phase verifies suite-wide invariants that only hold once all four modules and their per-module tests exist)
+**Requirements**: TEST-01, TEST-02, TEST-03, TEST-04
+**Success Criteria** (what must be TRUE):
+  1. Running the project's test command executes fixture suites for all four AA4 modules and they pass fully offline, with no unmocked network call attempted by any test.
+  2. Inspection of the suite confirms each governed-stop/fail-closed condition named in Phases 1-4's success criteria (launcher permission/scope refusal, DPAPI failure, runtime mismatch/non-GET/reviewer-collision, evidence authorization-absent/expired, orchestration expired-reuse and gate-stop trail) has at least one dedicated test — not only a success-path test.
+  3. A repository-wide search of the test fixtures confirms zero real credentials, tokens, or private-key material appear anywhere in them.
+  4. `ruff check` passes clean on all four modules and their test suites under the project's existing configuration, and the suite runs under the project's existing pytest configuration without modification.
+**Plans**: TBD
+
+**Rationale for a dedicated test phase (not distributed into Phases 1-4):**
+TEST-01 through TEST-04 describe suite-wide invariants that span all four
+modules collectively ("each of the four modules has a fixture test
+suite," "the suite runs under the project's existing pytest and ruff
+configuration") rather than a property of any single module. Each build
+phase (1-4) still writes and passes its own module's fixture tests as
+part of delivering working fail-closed code — that discipline is
+built into each phase's own success criteria above, which are only
+checkable via fixture tests. Phase 5 is the point at which the complete,
+cross-module suite is verified as a whole: offline execution across all
+four modules together, deliberate coverage of every governed-stop path
+(not just per-module happy paths), a repository-wide credential-absence
+sweep, and a clean `ruff` pass under the existing project configuration.
+Because a requirement can map to exactly one phase, and these four
+requirements are inherently suite-wide rather than per-module, a
+dedicated phase is the more honest home for them than forcing each into
+one arbitrarily chosen build phase.
+
+### Phase 6: D8 Gate Closure
+**Goal**: A written implementation review and corrected readiness declaration close the D8 gate — confirming all four modules stay within the approved static-only scope, marking each prior D8 gap closed or explicitly still open, restating the authorization ledger unchanged, and identifying exactly what a future one-run request would require without requesting or issuing it.
+**Depends on**: Phase 5 (review and readiness require the fully verified module set and test suite)
+**Requirements**: GATE-01, GATE-02, GATE-03, GATE-04, GATE-05
+**Success Criteria** (what must be TRUE):
+  1. Reviewer can read a single implementation review record covering all four modules against the approved static-only scope.
+  2. The implementation review record explicitly confirms no module exceeds the approved static-only scope (no live network calls, no persistence beyond sealed-blocked records, no evidence promotion into the EMS authoritative set).
+  3. A corrected readiness declaration exists that marks each prior D8 gap (dedicated launcher, CTRL-039 dual-source binding, GET-only evidence, blocked-run sealing) as closed or explicitly still open.
+  4. The D8 closure record restates the authorization ledger unchanged: AA4 executions = 0, `AA4-BLUTO-ONE-RUN-002` = expired and unused.
+  5. The D8 closure record identifies exactly what a subsequent one-run request would require, without requesting or issuing that authorization.
+**Plans**: TBD
+
+## Progress
+
+**Execution Order:**
+Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
+
+| Phase | Plans Complete | Status | Completed |
+|-------|-----------------|--------|-----------|
+| 1. GitHub App Launcher | 0/TBD | Not started | - |
+| 2. CTRL-039 Live Runtime & Frozen Binding | 0/TBD | Not started | - |
+| 3. Real Evidence Acquisition | 0/TBD | Not started | - |
+| 4. Run Orchestration | 0/TBD | Not started | - |
+| 5. Fixture Test Suite & Static Verification | 0/TBD | Not started | - |
+| 6. D8 Gate Closure | 0/TBD | Not started | - |

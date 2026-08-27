@@ -99,17 +99,47 @@ Deferred. Tracked but not in this roadmap.
 
 ## Traceability
 
-Populated during roadmap creation.
-
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| — | — | Pending roadmap |
+| LAUNCH-01 | Phase 1 | Pending |
+| LAUNCH-02 | Phase 1 | Pending |
+| LAUNCH-03 | Phase 1 | Pending |
+| LAUNCH-04 | Phase 1 | Pending |
+| LAUNCH-05 | Phase 1 | Pending |
+| LAUNCH-06 | Phase 1 | Pending |
+| RUNTIME-01 | Phase 2 | Pending |
+| RUNTIME-02 | Phase 2 | Pending |
+| RUNTIME-03 | Phase 2 | Pending |
+| RUNTIME-04 | Phase 2 | Pending |
+| RUNTIME-05 | Phase 2 | Pending |
+| RUNTIME-06 | Phase 2 | Pending |
+| EVIDENCE-01 | Phase 3 | Pending |
+| EVIDENCE-02 | Phase 3 | Pending |
+| EVIDENCE-03 | Phase 3 | Pending |
+| EVIDENCE-04 | Phase 3 | Pending |
+| EVIDENCE-05 | Phase 3 | Pending |
+| EVIDENCE-06 | Phase 3 | Pending |
+| ORCH-01 | Phase 4 | Pending |
+| ORCH-02 | Phase 4 | Pending |
+| ORCH-03 | Phase 4 | Pending |
+| ORCH-04 | Phase 4 | Pending |
+| ORCH-05 | Phase 4 | Pending |
+| ORCH-06 | Phase 4 | Pending |
+| TEST-01 | Phase 5 | Pending |
+| TEST-02 | Phase 5 | Pending |
+| TEST-03 | Phase 5 | Pending |
+| TEST-04 | Phase 5 | Pending |
+| GATE-01 | Phase 6 | Pending |
+| GATE-02 | Phase 6 | Pending |
+| GATE-03 | Phase 6 | Pending |
+| GATE-04 | Phase 6 | Pending |
+| GATE-05 | Phase 6 | Pending |
 
 **Coverage:**
-- v1 requirements: 31 total
-- Mapped to phases: 0
-- Unmapped: 31 ⚠️ (roadmap pending)
+- v1 requirements: 33 total (corrected from the prior "31 total" placeholder — the enumerated v1 list above contains 33 discrete requirement IDs: 6 LAUNCH + 6 RUNTIME + 6 EVIDENCE + 6 ORCH + 4 TEST + 5 GATE)
+- Mapped to phases: 33
+- Unmapped: 0 ✓
 
 ---
 *Requirements defined: 2026-08-27*
-*Last updated: 2026-08-27 after initial definition*
+*Last updated: 2026-08-27 after roadmap creation (Phases 1-6, 100% v1 coverage)*

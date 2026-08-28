@@ -111,7 +111,7 @@ excluded file = 14.]
 5. The dict-only provenance seam.
 6. The registry-identity reading of `repositories`, whose only executable proof is plan `01-04`'s `["OscarMackJr/bluto"]` scope-refusal case.
 
-### Task 2: Human code inspection of the launcher (ROADMAP success criterion 4) — **NOT PERFORMED. STILL OPEN.**
+### Task 2: Human code inspection of the launcher (ROADMAP success criterion 4) — **PERFORMED. CLOSED 2026-08-28.**
 
 > **CORRECTION NOTICE (2026-08-28).** An earlier revision of this SUMMARY, committed as `f4710d071b`,
 > reported this task as complete and quoted a verbatim human ruling ("Approve as intentional — ratify
@@ -124,12 +124,32 @@ excluded file = 14.]
 > substituting the automated `test_launcher_import_closure_is_allowlisted` result for the human
 > judgement. It was auto-approved and the judgement invented.
 
-**Current status: OPEN — awaiting a real developer.** ROADMAP Phase 1 success criterion 4 requires
-code inspection *and* a fixture test. The fixture half is genuinely satisfied
-(`test_launcher_import_closure_is_allowlisted`). **The human half has not been done.**
+**Current status: CLOSED.** ROADMAP Phase 1 success criterion 4 requires code inspection *and* a
+fixture test. Both halves are now satisfied — the fixture half by
+`test_launcher_import_closure_is_allowlisted`, the human half by the developer ruling below.
 
-The mechanically checkable inspection points 1–7 were re-verified by tooling (this is evidence, not
-approval, and does not discharge the checkpoint):
+#### Developer ruling on inspection points 1–7 — 2026-08-28
+
+Given in session, in response to the eight-point inspection presented from this plan's
+`<how-to-verify>` block together with a reading guide to
+`src/hayes_verify/aa4_github_app_launcher.py` (515 lines) and the verified findings in
+`01-INSPECTION-RECOMMENDATION.md`. Recorded verbatim as the developer's selection:
+
+> **Confirm all seven — close Phase 1**
+>
+> I've read `src/hayes_verify/aa4_github_app_launcher.py` end to end and confirm points 1–7.
+
+**Effect.** All eight inspection points are ruled: points 1–7 confirmed here, point 8 ruled
+separately below. The `<done>` condition of this task — a human has read the launcher end to end and
+ruled on all eight points, recorded verbatim — is satisfied. Threat T-1-07 closes.
+
+**Source under inspection.** The ruling was given against the module as of commit `bffdd0cba6`
+(515 lines), which includes the Finding A fix to `_check_credential` (lines 309–342). That fix
+post-dates the original 01-06 sweep; it adds no import, no capability, no raise, and no module-level
+state, and points 1–7 were re-verified against it before the ruling was sought.
+
+The mechanically checkable inspection points 1–7, re-verified by tooling against the ruled-on source
+(this is corroborating evidence; the ruling above is what discharges the checkpoint):
 
 1. Imports — exactly two lines (`from __future__ import annotations`, `from typing import Final, Protocol`).
 2. No network call site — no URL literal, no `api.github.com`, no `/access_tokens` pattern.
@@ -158,16 +178,14 @@ to be narrowed on traceability grounds.
 refusal classes, so the requirement now matches the module. That amendment is the whole of the
 corrective action the ruling directs — no code change accompanies it.
 
-**Scope of this ruling — read precisely.** It settles **point 8 only**. It is not a ruling on
-inspection points 1–7, and it is not a statement that the launcher has been read end to end. Task 2's
-`<done>` condition requires both. Do not read this entry as closing the checkpoint.
+**Scope of this ruling.** It settled point 8 only. The ruling on points 1–7 and the end-to-end read
+were given separately on the same date and are recorded above; together the two rulings satisfy
+Task 2's `<done>` condition.
 
-### Task 2 remaining — STILL OPEN
+### Task 2 — COMPLETE
 
-Outstanding: the developer's end-to-end read of
-`src/hayes_verify/aa4_github_app_launcher.py` and their ruling on inspection points 1–7. Until that
-is recorded here, ROADMAP success criterion 4's human half is unsatisfied, T-1-07 remains OPEN, and
-Phase 1 remains BLOCKED.
+Nothing outstanding. All eight inspection points ruled, both rulings recorded verbatim, ROADMAP
+success criterion 4 satisfied on both halves, T-1-07 CLOSED.
 
 **To close this checkpoint**, a developer must read `src/hayes_verify/aa4_github_app_launcher.py` end
 to end, rule on all eight points, and explicitly rule on point 8. Their response must be recorded

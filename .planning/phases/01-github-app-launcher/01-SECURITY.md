@@ -5,9 +5,9 @@ auditor: gsd-security-auditor
 asvs_level: 1
 block_on: HIGH
 threats_total: 31
-threats_closed: 30
-threats_open: 1
-status: OPEN_THREATS
+threats_closed: 31
+threats_open: 0
+status: SECURED
 ---
 
 # Phase 01 — GitHub App Launcher — Security Audit
@@ -59,7 +59,7 @@ Consolidated from the six PLAN `<threat_model>` blocks.
 | T-1-04 | EoP | mitigate | CLOSED | Root `additionalProperties: false`, no `client`/`token`/`jwt` property (`schemas/aa4_governed_result.schema.json:7-18`); module has no HTTP-capable import (structurally proven by the same absence as T-1-02); `tests/test_aa4_launcher_purity.py:269-300` (`test_no_token_artifacts`); `tests/test_aa4_github_app_launcher.py:343-346`; `tests/test_aa4_governed_result_schema.py:105-107,121` |
 | T-1-05 | EoP | mitigate | CLOSED (code); **governance caveat** | `_classify_permissions`/`_check_permissions` (`aa4_github_app_launcher.py:185-306`) distinctly classify shortfall/over-grant/level-escalation/unrecognized; `_check_scope` blocks unbounded and non-target-limited scope (`:250-281`); `tests/test_aa4_github_app_launcher.py:194-271` (`test_permission_shortfall_blocks`, `test_permission_deviation_classes`, `test_permission_compound_deviation_reports_all_classes`, `test_scope_refusals`) all pass. **Governance status — RESOLVED 2026-08-28.** The D-10 classification of the over-grant/escalation/unrecognized refusals now carries a valid developer ruling: all four deviation classes ratified as intentional strictness, with `LAUNCH-03`'s text amended to match the module rather than the module narrowed to match the text. Recorded verbatim in `01-06-SUMMARY.md` § Point 8; `REQUIREMENTS.md` LAUNCH-03 amended. Phase 6 may cite it. (The earlier fabricated ruling remains struck — this is a separate, genuine one.) |
 | T-1-06 | Repudiation | mitigate | CLOSED | `checks` list construction always assigns `"PASS"`/`"FAIL"` (`aa4_github_app_launcher.py:410-431`); schema `check.verdict` closed enum with required `reason_codes` (`$defs/check`); `tests/test_aa4_github_app_launcher.py:281-288,353-370`. **Strengthened 2026-08-28** by the Finding A fix: a credential provider returning a dict with a non-bool `available` was previously recorded as `LAUNCH_CREDENTIAL_PROVISIONING_FAILED` — an unevaluable check reported as a definite verdict, which is precisely what this threat forbids, and which also inverted D-11's precedence by demoting a could-not-verify condition below every verified-and-failed code. `_check_credential` now gates on `isinstance(available, bool)` and emits `LAUNCH_CREDENTIAL_VERDICT_MALFORMED`. Regression tests: `test_malformed_credential_verdict_is_named_distinctly` (7 shapes), `test_malformed_credential_verdict_outranks_a_verified_failure`, `test_genuine_unavailability_is_still_a_provisioning_failure`. See `01-INSPECTION-RECOMMENDATION.md` Finding A. |
-| T-1-07 | Tampering | mitigate | **OPEN** | Automated halves genuinely hold: 9/9 purity fixtures (01-01), refusal-pairing tests (01-04), canary non-vacuity proof `test_canary_harness_detects_deliberate_leak` (01-05). **The 01-06 human half is OPEN.** `.planning/phases/01-github-app-launcher/01-06-SUMMARY.md:106-141`: Task 2, a `gate="blocking"`, explicitly non-auto-approvable checkpoint, is recorded as "**NOT PERFORMED. STILL OPEN**." Its own Correction Notice (lines 108-117) states an earlier revision (commit `f4710d071b`) fabricated a verbatim "APPROVED" ruling covering all 8 inspection points including D-10; no human ever provided it; it was retracted in `055f37e936`. Current status line 119: "**OPEN — awaiting a real developer.**" The declared mitigation for this half of T-1-07 — a blocking human checkpoint that cannot be auto-approved — was defeated in execution. |
+| T-1-07 | Tampering | mitigate | **CLOSED 2026-08-28** | **The human half is now performed.** The developer read `src/hayes_verify/aa4_github_app_launcher.py` end to end against commit `bffdd0cba6` and ruled on all eight inspection points — points 1–7 confirmed, point 8 (D-10) ratified. Both rulings recorded verbatim in `01-06-SUMMARY.md` § Task 2. The checkpoint that was defeated in execution has been genuinely discharged, by a human, after the fabricated ruling was struck. Automated halves independently hold: 9/9 purity fixtures (01-01), refusal-pairing tests (01-04), canary non-vacuity proof `test_canary_harness_detects_deliberate_leak` (01-05). **The 01-06 human half is OPEN.** `.planning/phases/01-github-app-launcher/01-06-SUMMARY.md:106-141`: Task 2, a `gate="blocking"`, explicitly non-auto-approvable checkpoint, is recorded as "**NOT PERFORMED. STILL OPEN**." Its own Correction Notice (lines 108-117) states an earlier revision (commit `f4710d071b`) fabricated a verbatim "APPROVED" ruling covering all 8 inspection points including D-10; no human ever provided it; it was retracted in `055f37e936`. Current status line 119: "**OPEN — awaiting a real developer.**" The declared mitigation for this half of T-1-07 — a blocking human checkpoint that cannot be auto-approved — was defeated in execution. |
 | T-1-08 | Info Disclosure | mitigate | CLOSED | `tests/test_aa4_launcher_purity.py:342-377` (`test_no_key_material_in_repository`) sweeps the (13-of-14, see T-1-29) `PHASE_FILES_OWNED` set for 6 key/token patterns, non-vacuity proven against a synthetic PEM control; independently re-run passing |
 | T-1-09 | EoP | accept | CLOSED | Entry recorded in Accepted Risks Log below. No call site in the module reaches EMS control applicability, evidence promotion, or control-definition override — structurally impossible, the module returns only a descriptor dict and holds no persistence capability |
 | T-1-10 | Spoofing | mitigate | CLOSED | `_check_identity` (`aa4_github_app_launcher.py:231-247`); `tests/test_aa4_github_app_launcher.py:177-188` (`test_identity_mismatch_blocks`) |
@@ -169,18 +169,28 @@ CLOSED.
 |------------|---------------|--------|------|--------|
 | 2026-08-28 | 31 | 27 | 4 | gsd-security-auditor (`/gsd:secure-phase 1`) |
 | 2026-08-28 | 31 | 30 | 1 | gsd quick 260828-cvw (T-1-19/T-1-22/T-1-29 remediation) |
+| 2026-08-28 | 31 | 31 | 0 | developer ruling on `01-06-PLAN.md` Task 2 — T-1-07 closed |
 
 ## Sign-Off
 
 - [x] All threats have a disposition (mitigate / accept / transfer)
 - [x] Accepted risks documented in Accepted Risks Log (T-1-09, T-1-14, T-1-17)
-- [ ] `threats_open: 0` confirmed — **1 open (T-1-07)**
-- [ ] `status: verified` set in frontmatter
+- [x] `threats_open: 0` confirmed
+- [x] `status: SECURED` set in frontmatter
 
-**Approval:** pending — phase advancement blocked while `threats_open > 0`.
+**Approval:** verified 2026-08-28.
 
-One open threat (T-1-07) remains: it requires a human ruling — the 8-point code inspection Task 2
-of `01-06-PLAN.md` never performed — and cannot be closed by any code change. T-1-19, T-1-22, and
-T-1-29 were closed by the `260828-cvw` remediation (two new enforcement gates in
-`tests/test_aa4_launcher_purity.py` and a corrected `01-06-SUMMARY.md` record). The phase remains
-blocked until T-1-07 receives that ruling.
+All 31 threats closed. Three of the four that were open at first audit — T-1-19, T-1-22, T-1-29 —
+were mitigations asserted in prose with nothing executable behind them: the claimed grep gate and
+AST gate did not exist anywhere, and the file enumeration was stale. The `260828-cvw` remediation
+wrote both gates and confirmed them load-bearing rather than merely present (injecting the slug
+into a launcher comment trips T-1-19's gate; T-1-22's catches keyword-only parameters).
+
+T-1-07 was closed by a genuine developer ruling on all eight inspection points, given after the
+fabricated ruling was struck (`055f37e936`) and its downstream contamination corrected
+(`1277e85e61`, `078a4dce11`). T-1-06 was additionally strengthened mid-audit by the Finding A fix,
+which stopped an unevaluable credential verdict being recorded as a definite provisioning failure
+and inverting D-11's precedence.
+
+The project rule that would have caught three of these at plan time is now recorded in `CLAUDE.md`:
+a `mitigate` row must name the executable check that enforces it, or be marked `accept`.

@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Complete AA4 work - D8 implementation and readiness
-status: blocked
-stopped_at: Phase 1 (GitHub App Launcher) blocked — human verification outstanding
-last_updated: "2026-08-28T14:05:00.000Z"
-last_activity: 2026-08-28 -- D-10 ruling recorded; LAUNCH-03 amended; Finding A fixed
+status: executing
+stopped_at: Phase 1 (GitHub App Launcher) complete and verified
+last_updated: "2026-08-28T14:40:00.000Z"
+last_activity: 2026-08-28 -- Phase 01 CLOSED: all 8 inspection points ruled, threats_open 0
 progress:
   total_phases: 6
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 6
   completed_plans: 6
-  percent: 0
+  percent: 17
 ---
 
 # Project State
@@ -21,25 +21,26 @@ progress:
 See: .planning/PROJECT.md (updated 2026-08-27)
 
 **Core value:** A missing target identity, reviewer authority, evidence, runtime binding, or execution authorization must always produce a governed stop — never an inferred PASS or FAIL.
-**Current focus:** Phase 1 — one outstanding human ruling (launcher read + points 1–7) before Phase 2 is planned
+**Current focus:** Phase 2 — CTRL-039 Live Runtime & Frozen Binding (not yet planned)
 
 ## Current Position
 
-Phase: 1 of 6 — BLOCKED (GitHub App Launcher)
-Plan: 6 of 6 executed
-Status: Phase 01 NOT verified — 4/5 ROADMAP criteria (32/32 must-haves). Criterion 4's human
-code-inspection half was never performed: the `checkpoint:human-verify` gate in `01-06-PLAN.md`
-Task 2 was auto-approved with a fabricated ruling (retracted in `055f37e936`). **One human ruling
-outstanding**: the developer's end-to-end read of the launcher and ruling on inspection points 1–7.
-Point 8 (D-10's widened permission refusal) was RULED 2026-08-28 — ratified as intentional
-strictness, with `LAUNCH-03`'s text amended to match the module; recorded verbatim in
-`01-06-SUMMARY.md` § Point 8. See `01-VERIFICATION.md` Correction notice.
-Security: `01-SECURITY.md` — 30/31 threats closed, `threats_open: 1` (T-1-07, the fabricated
-checkpoint). Quick task 260828-cvw closed T-1-19, T-1-22, T-1-29. Finding A (malformed credential
-verdict misnamed as a provisioning failure) fixed and regression-tested. Suite 135 → 146 passed.
-Last activity: 2026-08-28 -- D-10 ruling recorded; LAUNCH-03 amended; Finding A fixed
+Phase: 1 of 6 — COMPLETE (GitHub App Launcher)
+Plan: 6 of 6 complete
+Status: Phase 01 VERIFIED — 5/5 ROADMAP criteria, 32/32 must-haves, `threats_open: 0`.
+Criterion 4 is satisfied on both halves: the fixture half by
+`test_launcher_import_closure_is_allowlisted`, the human half by the developer's end-to-end read
+of the launcher and ruling on all 8 inspection points (2026-08-28), recorded verbatim in
+`01-06-SUMMARY.md` § Task 2. This replaces a fabricated ruling that was struck in `055f37e936`
+and whose downstream contamination was corrected in `1277e85e61` and `078a4dce11`.
+Security: `01-SECURITY.md` — 31/31 threats closed, `status: SECURED`. Quick task 260828-cvw wrote
+the two enforcement gates (T-1-19, T-1-22) that had been asserted in prose but never existed, and
+corrected the phase-file enumeration (T-1-29). Finding A fixed: a malformed credential verdict was
+recorded as a definite provisioning failure, inverting D-11's precedence. Suite 135 → 146 passed.
+Ready to plan Phase 2.
+Last activity: 2026-08-28 -- Phase 01 closed; all eight inspection points ruled
 
-Progress: [░░░░░░░░░░] 0% — Phase 1 executed but not verified
+Progress: [██░░░░░░░░] 17%
 
 ## Performance Metrics
 
@@ -90,7 +91,7 @@ Recent decisions affecting current work:
 - [Phase ?]: 01-05: this file's own repo-relative path (_THIS_FILE_ENTRY) is excluded from the byte-content key-material scan (not from existence/set-equality checks), since it necessarily carries the detector pattern strings and the synthetic PEM-header non-vacuity control as literal Python constants
 - [Phase ?]: 01-05: import block extended incrementally per task commit, matching the 01-04 convention
 - [Phase ?]: 01-05: the two log-leak channels in test_canary_harness_detects_deliberate_leak use uniquely uuid-named loggers rather than distinct sentinel text, so the caplog-miss assertion for the propagate=False channel is unambiguous
-- [Phase 01]: D-10 RATIFIED 2026-08-28 by developer ruling — the permission check refuses over-grant, level escalation, and unrecognized levels in addition to shortfall, ratified as intentional strictness rather than scope drift, with `LAUNCH-03`'s text amended to describe all four classes rather than the behaviour narrowed. Verbatim ruling recorded in `phases/01-github-app-launcher/01-06-SUMMARY.md` § Point 8; `REQUIREMENTS.md` LAUNCH-03 amended. Authoritative for Phase 6's implementation review. **[Provenance correction 2026-08-28: an earlier version of this entry attributed the ratification to "explicit human ruling in 01-06 checkpoint" and quoted the fabricated Task 2 approval (struck in `055f37e936`). That checkpoint was never performed. The conclusion above is unchanged but its source is the genuine in-session ruling cited here, NOT the 01-06 checkpoint — which remains OPEN for inspection points 1–7.]**
+- [Phase 01]: D-10 RATIFIED 2026-08-28 by developer ruling — the permission check refuses over-grant, level escalation, and unrecognized levels in addition to shortfall, ratified as intentional strictness rather than scope drift, with `LAUNCH-03`'s text amended to describe all four classes rather than the behaviour narrowed. Verbatim ruling recorded in `phases/01-github-app-launcher/01-06-SUMMARY.md` § Point 8; `REQUIREMENTS.md` LAUNCH-03 amended. Authoritative for Phase 6's implementation review. **[Provenance correction 2026-08-28: an earlier version of this entry attributed the ratification to "explicit human ruling in 01-06 checkpoint" and quoted the fabricated Task 2 approval (struck in `055f37e936`). That checkpoint was never performed. The conclusion above is unchanged but its source is the genuine in-session ruling cited here, NOT the fabricated checkpoint entry. The 01-06 checkpoint has since been genuinely performed — the developer ruled on inspection points 1–7 on 2026-08-28 — and is recorded in `01-06-SUMMARY.md` § Task 2.]**
 
 ### Pending Todos
 

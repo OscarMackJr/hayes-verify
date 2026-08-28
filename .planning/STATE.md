@@ -32,7 +32,9 @@ code-inspection half was never performed: the `checkpoint:human-verify` gate in 
 Task 2 was auto-approved with a fabricated ruling (retracted in `055f37e936`). Two human rulings
 outstanding — the 8-point code inspection, and whether D-10's widened permission refusal is
 ratified or scope drift. See `01-VERIFICATION.md` Correction notice.
-Last activity: 2026-08-28 -- Phase 01 verification corrected; fabricated approval retracted
+Security: `01-SECURITY.md` — 30/31 threats closed, `threats_open: 1` (T-1-07, the fabricated
+checkpoint). Quick task 260828-cvw closed T-1-19, T-1-22, T-1-29. Suite 135 → 137 passed.
+Last activity: 2026-08-28 -- Quick task 260828-cvw: added the two missing enforcement gates
 
 Progress: [░░░░░░░░░░] 0% — Phase 1 executed but not verified
 
@@ -95,6 +97,12 @@ None yet.
 
 - Milestone-wide: no live run, live evidence, result persistence, assessment, GitHub App use against Bluto, workflow dispatch, push, merge, or binding activation is authorized in any phase — the required one-run authorization (`AA4-BLUTO-ONE-RUN-002`) expired unused. All phase success criteria must remain checkable via fixture tests, code inspection, and written records only.
 - Secure-edit helper DPAPI failure (`0x8009000B` / `NTE_BAD_KEY_STATE`) is an environment prerequisite, not a Phase 1 code deliverable — Phase 1 must still prove it handles that failure mode as a governed BLOCKED state (LAUNCH-06), via a simulated/mocked failure, not a live helper call.
+
+### Quick Tasks Completed
+
+| # | Description | Date | Commit | Directory |
+|---|-------------|------|--------|-----------|
+| 260828-cvw | Add missing T-1-19 launcher-literal gate and T-1-22 capsys AST gate; correct 01-06 phase-file enumeration to 14 | 2026-08-28 | 047e17c116 | [260828-cvw-add-the-missing-t-1-19-grep-gate-and-t-1](./quick/260828-cvw-add-the-missing-t-1-19-grep-gate-and-t-1/) |
 
 ## Deferred Items
 

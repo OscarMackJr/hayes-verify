@@ -310,3 +310,209 @@ def describe_live_environment_source(value: object) -> dict:
         "received_type": type(value).__name__,
         "fields": LiveEnvironmentSource._fields if accepted else (),
     }
+
+
+def _call_git_object_provider(provider: GitObjectProvider) -> tuple[dict, str | None]:
+    try:
+        result = provider()
+    except Exception as exc:  # noqa: BLE001 -- a provider exception must never propagate (D-05)
+        return {"provider_exception_type": type(exc).__name__}, RUNTIME_GIT_OBJECT_PROVIDER_UNAVAILABLE
+    if not isinstance(result, dict):
+        return {"provider_result_type": type(result).__name__}, RUNTIME_GIT_OBJECT_RESULT_MALFORMED
+    return result, None
+
+
+def _call_operator_identity_provider(provider: OperatorIdentityProvider) -> tuple[dict, str | None]:
+    try:
+        result = provider()
+    except Exception as exc:  # noqa: BLE001 -- a provider exception must never propagate (D-05)
+        return (
+            {"provider_exception_type": type(exc).__name__},
+            RUNTIME_OPERATOR_IDENTITY_PROVIDER_UNAVAILABLE,
+        )
+    if not isinstance(result, dict):
+        return {"provider_result_type": type(result).__name__}, RUNTIME_OPERATOR_IDENTITY_MALFORMED
+    return result, None
+
+
+def reconstruct_frozen_target_binding(
+    git_object_provider: GitObjectProvider,
+) -> tuple[FrozenTargetBinding | None, list[str], dict]:
+    """Reconstruct the frozen target binding from the committed blob the provider hands over.
+
+    Never substitutes a default target value on any failure path -- a partial reconstruction
+    returns `None`, never a placeholder tuple. Classifies in order, without short-circuiting the
+    caller's ability to see every accumulated code:
+        1. provider failure (raised / non-dict result)
+        2. `committed_blob_present` is not exactly `True` -- an omitted key (`None`) fails closed
+        3. the parsed blob's shape is malformed
+        4. `worktree_matches_head` is not exactly `True` (D2-03) -- drift does NOT prevent
+           reconstruction; the binding is still built from the committed blob, because `HEAD` is
+           the source of record. A whole-repository cleanliness gate would be unpassable in this
+           worktree (T-1-11) and therefore not a control at all; this check is scoped to the one
+           artifact path the provider reports on.
+    """
+    snapshot, call_failure_code = _call_git_object_provider(git_object_provider)
+    if call_failure_code is not None:
+        return None, [call_failure_code], snapshot
+
+    artifact_path = snapshot.get("artifact_path")
+    artifact_source_ref = snapshot.get("artifact_source_ref")
+
+    committed_present = snapshot.get("committed_blob_present")
+    if committed_present is not True:
+        detail = {
+            "artifact_path": artifact_path if isinstance(artifact_path, str) else None,
+            "artifact_source_ref": artifact_source_ref if isinstance(artifact_source_ref, str) else None,
+            "committed_blob_present": committed_present if isinstance(committed_present, bool) else None,
+        }
+        return None, [RUNTIME_BINDING_ARTIFACT_ABSENT_FROM_HEAD], detail
+
+    parsed = snapshot.get("committed_blob_parsed")
+    target = parsed.get("target") if isinstance(parsed, dict) else None
+    reviewer_identity = parsed.get("reviewer_identity") if isinstance(parsed, dict) else None
+    target_valid = isinstance(target, dict) and all(
+        isinstance(target.get(field), str) and target.get(field) for field in TARGET_TUPLE_FIELDS
+    )
+    reviewer_valid = isinstance(reviewer_identity, str) and bool(reviewer_identity)
+    if not (isinstance(parsed, dict) and target_valid and reviewer_valid):
+        parse_error = snapshot.get("committed_blob_parse_error")
+        detail = {
+            "artifact_path": artifact_path if isinstance(artifact_path, str) else None,
+            "committed_blob_parse_error": parse_error if isinstance(parse_error, str) else None,
+        }
+        return None, [RUNTIME_BINDING_ARTIFACT_UNPARSABLE], detail
+
+    binding = FrozenTargetBinding(
+        repository_registry_identity=target["repository_registry_identity"],
+        repository_identity=target["repository_identity"],
+        immutable_repository_revision=target["immutable_repository_revision"],
+        scope=target["scope"],
+        reviewer_identity=reviewer_identity,
+        binding_source_path=artifact_path if isinstance(artifact_path, str) else "",
+        binding_source_ref=artifact_source_ref if isinstance(artifact_source_ref, str) else "",
+    )
+
+    worktree_matches = snapshot.get("worktree_matches_head")
+    head_revision = snapshot.get("head_revision")
+    detail = {
+        "artifact_path": binding.binding_source_path,
+        "binding_source_ref": binding.binding_source_ref,
+        "head_revision": head_revision if isinstance(head_revision, str) else None,
+        "worktree_matches_head": worktree_matches if isinstance(worktree_matches, bool) else None,
+    }
+    if worktree_matches is not True:
+        return binding, [RUNTIME_BINDING_ARTIFACT_WORKTREE_DRIFT], detail
+    return binding, [], detail
+
+
+def _check_revision_match(
+    binding: FrozenTargetBinding | None,
+    supplied_revision: object,
+    reconstruction_codes: tuple[str, ...] = (),
+) -> tuple[list[str], dict]:
+    """The single comparison boundary for RUNTIME-04 (D2-12). Never records the frozen binding's
+    own revision value in the returned detail."""
+    if not isinstance(supplied_revision, str) or not supplied_revision:
+        return [RUNTIME_SUPPLIED_REVISION_MALFORMED], {"supplied_revision": None}
+    if binding is None:
+        # The reconstruction itself failed, so the comparison cannot be performed. Propagate the
+        # reconstruction's own codes rather than silently reporting a pass (D-11).
+        return list(reconstruction_codes), {"supplied_revision": supplied_revision, "matches": None}
+    matches = supplied_revision.strip().lower() == binding.immutable_repository_revision.strip().lower()
+    detail = {"supplied_revision": supplied_revision, "matches": matches}
+    if matches:
+        return [], detail
+    return [RUNTIME_TARGET_REVISION_MISMATCH], detail
+
+
+def _check_request_method(
+    evidence_request: object,
+    live_source_description: dict,
+) -> tuple[list[str], dict]:
+    """Validates a field this phase owns (D2-10) rather than parsed CLI arguments --
+    `src/hayes_verify/pilots/github_collectors.py` never enforces GET structurally, so this check
+    builds the constraint rather than delegating to one that does not exist."""
+    if not isinstance(live_source_description, dict) or live_source_description.get("accepted") is not True:
+        return [RUNTIME_LIVE_SOURCE_SUBSTITUTION_REFUSED], {"live_source_accepted": False}
+
+    if (
+        type(evidence_request) is not EvidenceRequest
+        or not isinstance(evidence_request.method, str)
+        or not evidence_request.method
+        or not isinstance(evidence_request.path, str)
+        or not evidence_request.path
+    ):
+        return [RUNTIME_EVIDENCE_REQUEST_MALFORMED], {
+            "observed_method": None,
+            "permitted_methods": list(PERMITTED_EVIDENCE_METHODS),
+            "path": None,
+        }
+
+    detail = {
+        "observed_method": evidence_request.method,
+        "permitted_methods": list(PERMITTED_EVIDENCE_METHODS),
+        "path": evidence_request.path,
+    }
+    # Exact, case-sensitive membership test: lowercase "get" is refused.
+    if evidence_request.method not in PERMITTED_EVIDENCE_METHODS:
+        return [RUNTIME_EVIDENCE_REQUEST_METHOD_REFUSED], detail
+    return [], detail
+
+
+def _check_identity_collision(
+    binding: FrozenTargetBinding | None,
+    operator_result: dict,
+    operator_failure_code: str | None,
+    reconstruction_codes: tuple[str, ...] = (),
+) -> tuple[list[str], dict]:
+    """Case-insensitive, whitespace-trimmed comparison (D2-14). An absent, empty, or non-string
+    operator identity is its own could-not-verify stop, never a pass and never a verified
+    non-collision -- the direct lesson of Phase 1's Finding A. Never records either identity
+    string verbatim in the returned detail."""
+    if operator_failure_code is not None:
+        return [operator_failure_code], {"operator_identity_usable": False}
+
+    login = operator_result.get("github_login") if isinstance(operator_result, dict) else None
+    if not isinstance(login, str) or not login.strip():
+        return [RUNTIME_OPERATOR_IDENTITY_MALFORMED], {"operator_identity_usable": False}
+
+    if binding is None:
+        # The reviewer of record is unknown because reconstruction failed -- propagate its codes
+        # rather than concluding no collision.
+        return list(reconstruction_codes), {"operator_identity_usable": True, "collision_observed": None}
+
+    collision = login.strip().casefold() == binding.reviewer_identity.strip().casefold()
+    detail = {
+        "operator_identity_usable": True,
+        "collision_observed": collision,
+        "comparison_rule": "case-insensitive, whitespace-trimmed",
+    }
+    if collision:
+        return [RUNTIME_OPERATOR_REVIEWER_IDENTITY_COLLISION], detail
+    return [], detail
+
+
+_PROVENANCE_KEYS: Final[tuple[str, ...]] = (
+    "collector",
+    "collector_version",
+    "repository_commit_sha",
+    "collected_at_utc",
+    "command_or_method",
+)
+
+
+def _validate_provenance(provenance: object) -> tuple[dict, str | None]:
+    """Coerce `provenance` into a schema-conformant detail dict; never raise regardless of its
+    shape (D-05), and never let a non-string, non-null value survive into the envelope --
+    `schemas/aa4_governed_result.schema.json` types every provenance field as ["string", "null"].
+    """
+    if not isinstance(provenance, dict):
+        return {key: None for key in _PROVENANCE_KEYS}, RUNTIME_PROVENANCE_MALFORMED
+
+    raw = {key: provenance.get(key) for key in _PROVENANCE_KEYS}
+    if all(value is None or isinstance(value, str) for value in raw.values()):
+        return raw, None
+
+    coerced = {key: value if isinstance(value, str) else None for key, value in raw.items()}
+    return coerced, RUNTIME_PROVENANCE_MALFORMED

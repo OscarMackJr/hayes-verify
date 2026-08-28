@@ -1,8 +1,8 @@
 # Phase 1: GitHub App Launcher - Pattern Map
 
 **Mapped:** 2026-08-27
-**Files analyzed:** 12 new (1 module, 1 schema, 3 test files, 8 fixture modules) / 0 modified
-**Analogs found:** 6 with matches / 12
+**Files analyzed:** 13 new (1 module, 1 schema, 3 test files, 8 fixture modules) / 0 modified
+**Analogs found:** 6 with matches / 13
 **Project instructions:** none — `CLAUDE.md` does not exist; `.claude/` contains only
 `settings.local.json`, no `skills/` [VERIFIED: `ls`, `find .claude -maxdepth 2`]
 

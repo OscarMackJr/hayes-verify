@@ -118,8 +118,17 @@ def import_closure(source: Path, module_name: str) -> tuple[set[str], list[tuple
             if isinstance(node, (ast.Import, ast.ImportFrom)):
                 for target in _targets(node, name):
                     top = target.split(".")[0]
-                    if top != "__future__" and importlib.util.find_spec(top) is None:
-                        continue  # `from X import some_name` where some_name is an attribute
+                    if not top:
+                        continue
+                    # CR-04: fail closed. An import whose top-level package cannot be resolved on
+                    # this interpreter (e.g. `import requests` when requests is not installed)
+                    # must be judged against ALLOWED_IMPORTS, never silently dropped -- "I cannot
+                    # resolve this" is not the same claim as "this import does not exist". `top`
+                    # is always the FIRST dotted component (never the tail-side attribute vs.
+                    # submodule case the old comment described), so this guard never protected
+                    # against that ambiguity in the first place; the attribute/submodule
+                    # distinction is instead handled by `_spec_path`'s own ImportError guard when
+                    # recursing into first-party targets below.
                     tops.add(top)
                     if target == FIRST_PARTY or target.startswith(FIRST_PARTY + "."):
                         child = _spec_path(target)
@@ -153,6 +162,10 @@ def assert_pure(source: Path, module_name: str) -> None:
         ("violator_dynamic_import", "dynamic/IO call sites.*import_module"),
         ("violator_logging", "disallowed imports.*logging"),
         ("violator_file_write", "dynamic/IO call sites.*open"),
+        # CR-04 regression: a top-level package that is NOT installed on this interpreter (e.g.
+        # `requests`) must still be judged against ALLOWED_IMPORTS and rejected, never silently
+        # dropped by an unresolvable-import skip.
+        ("violator_uninstalled_package", "disallowed imports.*requests"),
     ],
 )
 def test_purity_assertion_rejects_known_violation(fixture_name, expected_match):
@@ -300,8 +313,9 @@ PHASE_FILES_OWNED: tuple[str, ...] = (
     "tests/fixtures/aa4_purity/violator_dynamic_import.py",
     "tests/fixtures/aa4_purity/violator_logging.py",
     "tests/fixtures/aa4_purity/violator_file_write.py",
+    "tests/fixtures/aa4_purity/violator_uninstalled_package.py",
 )
-assert len(PHASE_FILES_OWNED) == 12
+assert len(PHASE_FILES_OWNED) == 13
 
 _KEY_MATERIAL_PATTERNS: tuple[str, ...] = (
     "BEGIN RSA PRIVATE KEY",
@@ -326,11 +340,13 @@ def _contains_key_material(text: str) -> bool:
 
 
 def test_no_key_material_in_repository():
-    """Sweeps the twelve phase files this plan can itself guarantee are on disk when it runs.
+    """Sweeps the thirteen phase files this plan can itself guarantee are on disk when it runs
+    (twelve from plan 01-05 plus the CR-04 eighth violator fixture, `violator_uninstalled_package.py`,
+    added by the code-review fix pass).
 
-    The thirteenth phase file, tests/test_aa4_github_app_launcher.py, is plan 01-04's own-wave
+    A fourteenth phase file, tests/test_aa4_github_app_launcher.py, is plan 01-04's own-wave
     sibling output and is deliberately excluded from PHASE_FILES_OWNED -- see PLAN 01-05
-    <decisions_settled_here>. Plan 01-06 Task 1 enumerates all thirteen, in wave 4, after both
+    <decisions_settled_here>. Plan 01-06 Task 1 enumerates all fourteen, in wave 4, after both
     plans have landed. This test advances TEST-03 ahead of Phase 5's repository-wide sweep.
 
     This file itself (tests/test_aa4_launcher_purity.py) is skipped in the byte-content loop

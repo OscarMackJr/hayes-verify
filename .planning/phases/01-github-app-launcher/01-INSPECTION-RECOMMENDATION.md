@@ -218,7 +218,24 @@ not recommend demoting escalation or unrecognized under any reading.
 Neither is in the eight points. Both are for your awareness before you rule; neither is, in my
 judgement, a reason to withhold approval.
 
-### Finding A — a malformed credential verdict is labelled as a definite provisioning failure
+### Finding A — a malformed credential verdict is labelled as a definite provisioning failure — **FIXED 2026-08-28**
+
+> **Resolved before Phase 6, at the reviewer's direction.** `_check_credential` now gates on
+> `isinstance(available, bool)` and emits `LAUNCH_CREDENTIAL_VERDICT_MALFORMED` for any dict whose
+> `available` is not a genuine bool. `available is False` remains a verified provisioning failure,
+> and an unusable `failure_code` does not demote it. Three regression tests added (7 malformed
+> shapes, the precedence inversion, and a non-over-reach test across 5 `failure_code` shapes).
+> Suite 137 → 146. `isinstance` rather than truthiness is load-bearing: `1` would otherwise have
+> been accepted as available and `0` recorded as a verified failure.
+>
+> **This changes the source under inspection.** Points 1–7 were verified against the pre-fix
+> module; I re-verified each against the amended source and all seven still hold — the fix adds no
+> import, no capability, no raise, and no module-level state, and touches one function body. Your
+> inspection should read the current file.
+>
+> The description below is retained as the record of what was wrong.
+
+
 
 `LAUNCH_CREDENTIAL_VERDICT_MALFORMED` exists (added by CR-02) but is reachable **only** when the
 provider returns a non-dict (line 369). A provider that returns a *dict* with an unparseable

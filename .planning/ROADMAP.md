@@ -79,7 +79,15 @@ Plans:
   3. A fixture test proves the runtime emits a governed stop naming the mismatch when a reconstructed/supplied revision differs from the frozen binding.
   4. A fixture test proves the runtime rejects a non-GET evidence request within the collector's GET-only constraint.
   5. A fixture test proves the runtime blocks with a named reason when the CTRL-039 reviewer identity (`jo2082`) and the operator identity resolve to the same value.
-**Plans**: TBD
+**Plans**: 6 plans
+
+Plans:
+- [ ] 02-01-PLAN.md — Data substrate: widen the shared envelope check enum, and author plus commit the frozen binding artifact with its shape-only schema and conformance test
+- [ ] 02-02-PLAN.md — The single impure module: read-only git verb allowlist refusing ten mutating verbs before subprocess.run, and the seven-key GitObjectProvider snapshot contract
+- [ ] 02-03-PLAN.md — The pure runtime module: fifteen-code reason vocabulary, three injected seams, three field-disjoint frozen types, four checks, governed envelope
+- [ ] 02-04-PLAN.md — Behavioural fixture suite for RUNTIME-01..06 and D2-03, with the phase single pinning test and a passing control beside every governed stop
+- [ ] 02-05-PLAN.md — Structural gates: runtime import-closure purity, the target-literal gate, phase-wide literal confinement by AST span, and the Phase 2 file/key-material sweep
+- [ ] 02-06-PLAN.md — Phase gate: full suite, scoped lint, preservation attestation, mitigation-enforcement audit, and the blocking human code inspection criterion 2 requires
 
 ### Phase 3: Real Evidence Acquisition
 **Goal**: Operator can exercise a single governed evidence-acquisition surface — static/fixture-only — that stamps provenance on every record, validates against the existing contracts layer, never promotes evidence into the EMS authoritative set, and returns a governed BLOCKED result (never an inferred PASS/FAIL) whenever an active, unexpired, attributable one-run authorization is absent.

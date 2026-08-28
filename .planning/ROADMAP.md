@@ -41,7 +41,7 @@ This is milestone v1.0 with no prior GSD milestone, so phase numbering
 starts at Phase 1.
 
 - [x] **Phase 1: GitHub App Launcher** - Build a static, credential-safe, fail-closed launcher for App 4738698 / installation 157004879 — *5/5 criteria verified 2026-08-28; `threats_open: 0`*
-- [ ] **Phase 2: CTRL-039 Live Runtime & Frozen Binding** - Build the frozen target-tuple binding and the separately-identified live environment source, GET-only and reviewer-distinct
+- [x] **Phase 2: CTRL-039 Live Runtime & Frozen Binding** - Build the frozen target-tuple binding and the separately-identified live environment source, GET-only and reviewer-distinct — *5/5 criteria verified 2026-08-28 (re-verified after remediation); code review found 3 critical defects, all fixed with named non-vacuous gates; suite 246 → 310*
 - [ ] **Phase 3: Real Evidence Acquisition** - Build the single governed, provenance-stamping, fixture-only evidence surface that fails closed absent a live authorization
 - [ ] **Phase 4: Run Orchestration** - Build orchestration that seals a complete, schema-conformant EXECUTION_BLOCKED run with full audit trail
 - [ ] **Phase 5: Fixture Test Suite & Static Verification** - Prove all four modules' fail-closed paths offline under the project's existing pytest/ruff configuration

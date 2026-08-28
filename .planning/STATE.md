@@ -2,7 +2,7 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Complete AA4 work - D8 implementation and readiness
-status: verifying
+status: ready_to_plan
 stopped_at: Completed 02-06-PLAN.md (Phase 2 closed)
 last_updated: "2026-08-28T20:10:43.832Z"
 last_activity: 2026-08-28
@@ -11,7 +11,7 @@ progress:
   completed_phases: 2
   total_plans: 12
   completed_plans: 12
-  percent: 100
+  percent: 33
 ---
 
 # Project State
@@ -25,28 +25,47 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 
 ## Current Position
 
-Phase: 02 (ctrl-039-live-runtime-frozen-binding) — EXECUTING
-Plan: 6 of 6
-Status: Phase complete — ready for verification
-Criterion 4 is satisfied on both halves: the fixture half by
-`test_launcher_import_closure_is_allowlisted`, the human half by the developer's end-to-end read
-of the launcher and ruling on all 8 inspection points (2026-08-28), recorded verbatim in
-`01-06-SUMMARY.md` § Task 2. This replaces a fabricated ruling that was struck in `055f37e936`
-and whose downstream contamination was corrected in `1277e85e61` and `078a4dce11`.
-Security: `01-SECURITY.md` — 31/31 threats closed, `status: SECURED`. Quick task 260828-cvw wrote
-the two enforcement gates (T-1-19, T-1-22) that had been asserted in prose but never existed, and
-corrected the phase-file enumeration (T-1-29). Finding A fixed: a malformed credential verdict was
-recorded as a definite provisioning failure, inverting D-11's precedence. Suite 135 → 146 passed.
-Ready to plan Phase 2.
+Phase: 3 (real-evidence-acquisition)
+Plan: Not started
+Status: Ready to plan
+
+**Phase 2 closed 2026-08-28.** Verification `02-VERIFICATION.md`: 5/5 criteria, run twice — once at
+`f69cfe9a33`, then re-run after remediation at `872eb9996f`, the second time falsifying each fix
+against the pre-fix module rather than accepting the fix report.
+
+The advisory code review (`02-REVIEW.md`) found 3 critical defects in code that had already passed
+verification, because the two gates asked different questions: verification exercised the criteria
+with well-formed inputs, the review with malformed and hostile ones.
+
+- **CR-01** `f27da92fae` — a second instance of the D-11 conflation fixed in 02-04. Bare truthiness
+  on committed fields meant a whitespace-only `reviewer_identity` yielded `identity_collision: PASS`
+  and `READY_STATIC` *while the operator was the reviewer of record* — the RUNTIME-06 control
+  silently defeated.
+- **CR-02/CR-03** `5c04721694` — the verb allowlist bounded the verb, not the capability. Ambient
+  `GIT_DIR` let the frozen tuple be reconstructed from any repository with clean codes; injected
+  `core.fsmonitor` made the allowlisted `status` verb execute an arbitrary program without
+  `UnsupportedGitVerbError` ever being raised. Now bounded by an environment allowlist, `-c`
+  config overrides, and a repository-confinement check.
+- **WR-04** `872eb9996f` — the root cause under CR-01: nothing in `src/` referenced the binding
+  artifact's own schema, so its value constraints were inert at runtime.
+- **WR-05** `8d28f03ac1` — the last tier-2 conflation, on the evidence-request guard. Same commit
+  fixed three defects the re-verification found in the remediation work itself.
+
+Suite 246 → 310 passed. Every new gate verified non-vacuous by neutralising the control and
+observing the gate fail.
+
+Still open from the review, deliberately not in the remediation scope: WR-01, WR-02, WR-03, WR-06,
+WR-07, WR-08 (the `cwd=`/PATH-resolution half; `timeout` was done), IN-01..05.
+
 Last activity: 2026-08-28
 
-Progress: [██████████] 100%
+Progress: [█████░░░░░] 33%
 
 ## Performance Metrics
 
 **Velocity:**
 
-- Total plans completed: 0
+- Total plans completed: 6
 - Average duration: — min
 - Total execution time: 0 hours
 
@@ -54,7 +73,7 @@ Progress: [██████████] 100%
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| - | - | - | - |
+| 02 | 6 | - | - |
 
 **Recent Trend:**
 
@@ -134,6 +153,9 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-08-28T20:10:43.799Z
-Stopped at: Completed 02-06-PLAN.md (Phase 2 closed)
-Resume file: None
+Last session: 2026-08-28T20:41:37.433Z (paused), resumed 2026-08-28
+Stopped at: Session resumed from `.planning/HANDOFF.json` + phase 02 `.continue-here.md`.
+Running the Phase 2 closing pipeline: (1) verification, (2) code review scoped to the 10 Phase 2
+files, (3) `phase.complete 02`, (4) `/gsd:secure-phase 2`. Verifier re-spawned; the prior verifier
+and reviewer were both stopped before writing any file, so no partial state exists.
+Resume file: `.planning/phases/02-ctrl-039-live-runtime-frozen-binding/.continue-here.md`

@@ -23,6 +23,7 @@ enforces the boundary as a permanent gate.
 
 import inspect
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -52,6 +53,11 @@ from hayes_verify.aa4_live_runtime import (
     EvidenceRequest,
     FrozenTargetBinding,
     LiveEnvironmentSource,
+    _is_well_formed_registry_identity,
+    _is_well_formed_repository_identity,
+    _is_well_formed_reviewer_identity,
+    _is_well_formed_revision,
+    _is_well_formed_scope,
     build_ctrl039_runtime_binding,
     build_evidence_request,
     build_live_environment_source,
@@ -481,6 +487,135 @@ def test_no_blank_committed_field_ever_reaches_ready_static():
             )
             assert result["state"] != "READY_STATIC"
             assert _check(result, "identity_collision")["verdict"] != "PASS"
+
+
+# ---- WR-04 regression: the artifact's own schema, enforced on the reconstruction path ----------
+#
+# Nothing under `src/` referenced `aa4_ctrl039_target_binding.schema.json`, so every value
+# constraint it carries was inert at runtime -- enforced only by one test against one hardcoded
+# path, while `GitObjectSnapshotProvider(artifact_path=...)` accepts any path. That is the root
+# cause that made CR-01 reachable: `.strip()` stops a blank value, but not "not-a-sha".
+
+
+BINDING_SCHEMA = REPO_ROOT / "schemas" / "aa4_ctrl039_target_binding.schema.json"
+
+_CONSTRAINT_CORPUS = (
+    "",
+    " ",
+    "   ",
+    "a",
+    "A",
+    "AB",
+    "A1",
+    "A_B",
+    "A-B",
+    "aB",
+    "REPO-001",
+    "REPO-999",
+    "REPO-1",
+    "REPO-0001",
+    "repo-001",
+    "REPO-ABC",
+    "example-org/example-repo",
+    "a/b",
+    "/b",
+    "a/",
+    "a//b",
+    "-bad/x",
+    "a b/c",
+    "a" * 39,
+    "a" * 40,
+    "a" * 41,
+    "A" * 40,
+    "f0e1d2c3b4a5" + "0" * 28,
+    "not-a-sha",
+    "fixture-reviewer",
+    "bad_underscore",
+    "FIXTURE_SCOPE",
+    "lowercase scope",
+)
+
+
+def _schema_patterns() -> dict:
+    schema = json.loads(BINDING_SCHEMA.read_text(encoding="utf-8-sig"))
+    target = schema["properties"]["target"]["properties"]
+    return {
+        "repository_registry_identity": target["repository_registry_identity"]["pattern"],
+        "repository_identity": target["repository_identity"]["pattern"],
+        "immutable_repository_revision": target["immutable_repository_revision"]["pattern"],
+        "scope": target["scope"]["pattern"],
+        "reviewer_identity": schema["properties"]["reviewer_identity"]["pattern"],
+    }
+
+
+def test_runtime_value_constraints_match_the_schema():
+    """The anti-drift gate named in the module comment beside the predicates.
+
+    The runtime restates the schema's constraints as pure predicates, because its import closure
+    is exactly `__future__` + `typing` and can reach neither `jsonschema` nor `re`. Restating a
+    constraint invites drift, so this asserts *equivalence* over a corpus rather than merely that
+    both exist: for every field and every candidate, the predicate and the schema's own regex must
+    agree. A change to either side that the other does not follow fails here.
+    """
+    patterns = _schema_patterns()
+    predicates = {
+        "repository_registry_identity": _is_well_formed_registry_identity,
+        "repository_identity": _is_well_formed_repository_identity,
+        "immutable_repository_revision": _is_well_formed_revision,
+        "scope": _is_well_formed_scope,
+        "reviewer_identity": _is_well_formed_reviewer_identity,
+    }
+    assert set(patterns) == set(predicates)
+
+    for field, pattern in patterns.items():
+        for candidate in _CONSTRAINT_CORPUS:
+            expected = re.match(pattern, candidate) is not None
+            assert predicates[field](candidate) is expected, (
+                f"{field}: predicate and schema pattern {pattern!r} disagree on {candidate!r}"
+            )
+
+    # Non-vacuity: the corpus must actually exercise both verdicts for every field, or the
+    # equivalence above could hold trivially.
+    for field, pattern in patterns.items():
+        verdicts = {re.match(pattern, c) is not None for c in _CONSTRAINT_CORPUS}
+        assert verdicts == {True, False}, f"{field}: corpus does not exercise both verdicts"
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("repository_registry_identity", "NOT-A-REGISTRY-ID"),
+        ("repository_registry_identity", "REPO-1"),
+        ("repository_identity", "no-slash"),
+        ("repository_identity", "a b/c"),
+        ("immutable_repository_revision", "not-a-sha"),
+        ("immutable_repository_revision", "A" * 40),
+        ("immutable_repository_revision", "a" * 39),
+        ("scope", "lowercase scope"),
+        ("scope", "A"),
+    ],
+)
+def test_schema_violating_committed_target_value_is_unparsable(field, value):
+    """A committed value that is present and non-blank but violates the artifact's own schema is
+    could-not-verify, not a reconstructed binding."""
+    snapshot = _fixture_snapshot(
+        committed_blob_parsed=_committed_blob(
+            _fixture_target(**{field: value}), "fixture-reviewer"
+        )
+    )
+    binding, codes, _detail = reconstruct_frozen_target_binding(_provider(snapshot))
+    assert codes == [RUNTIME_BINDING_ARTIFACT_UNPARSABLE]
+    assert binding is None
+
+
+@pytest.mark.parametrize("value", ["bad_underscore", "a" * 40, "not a login"])
+def test_schema_violating_committed_reviewer_identity_is_unparsable(value):
+    snapshot = _fixture_snapshot(
+        committed_blob_parsed=_committed_blob(_fixture_target(), value)
+    )
+    binding, codes, _detail = reconstruct_frozen_target_binding(_provider(snapshot))
+    assert codes == [RUNTIME_BINDING_ARTIFACT_UNPARSABLE]
+    assert binding is None
 
 
 # ---- Task 2: RUNTIME-02 / RUNTIME-03 -- distinct constructs, no dispatch, no tuple parameter ----

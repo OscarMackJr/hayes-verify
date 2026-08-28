@@ -55,6 +55,31 @@ TARGET_TUPLE_FIELDS: Final[tuple[str, ...]] = (
     "scope",
 )
 
+# Value constraints mirroring `schemas/aa4_ctrl039_target_binding.schema.json`, restated here as
+# pure predicates because this module's import closure is exactly `__future__` + `typing` (D2-05)
+# and so can reach neither `jsonschema` nor `re`.
+#
+# Restating a constraint is normally a smell. It is the lesser evil here, and the alternative was
+# measured: nothing under `src/` referenced that schema at all, so every constraint it carries --
+# 40-hex revision, `REPO-[0-9]{3}`, upper-snake scope, a 39-character reviewer allowlist,
+# `additionalProperties: false` -- was inert on the reconstruction path. A committed blob
+# violating five of them at once reconstructed with `codes == []` and reached READY_STATIC. The
+# schema was enforced only by one test against one hardcoded path, while
+# `GitObjectSnapshotProvider(artifact_path=...)` accepts any path.
+#
+# These predicates live in the module that owns the verdict, so the constraint is enforced where
+# a committed value actually becomes a binding. `test_runtime_value_constraints_match_the_schema`
+# pins them against the schema file so the two cannot drift apart silently.
+_DIGITS: Final[str] = "0123456789"
+_HEX_LOWER: Final[str] = "0123456789abcdef"
+_UPPER: Final[str] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+_LOWER: Final[str] = "abcdefghijklmnopqrstuvwxyz"
+_ALNUM: Final[str] = _UPPER + _LOWER + _DIGITS
+_REGISTRY_PREFIX: Final[str] = "REPO-"
+_REGISTRY_DIGIT_COUNT: Final[int] = 3
+_REVISION_LENGTH: Final[int] = 40
+_REVIEWER_MAX_LENGTH: Final[int] = 39
+
 # Reason vocabulary (D-16): module-owned, RUNTIME_-prefixed, frozen. Each value equals its name.
 # Entries 1-10 (through RUNTIME_PROVENANCE_MALFORMED) are "could not verify" and outrank every
 # "verified and failed" code below them (D-11).
@@ -335,6 +360,64 @@ def _call_operator_identity_provider(provider: OperatorIdentityProvider) -> tupl
     return result, None
 
 
+def _all_chars_in(value: str, allowed: str) -> bool:
+    return all(character in allowed for character in value)
+
+
+def _is_well_formed_registry_identity(value: str) -> bool:
+    """Schema: `^REPO-[0-9]{3}$`."""
+    if not value.startswith(_REGISTRY_PREFIX):
+        return False
+    suffix = value[len(_REGISTRY_PREFIX) :]
+    return len(suffix) == _REGISTRY_DIGIT_COUNT and _all_chars_in(suffix, _DIGITS)
+
+
+def _is_well_formed_repository_identity(value: str) -> bool:
+    """Schema: `^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+$`."""
+    owner, separator, name = value.partition("/")
+    if not separator or not owner or not name:
+        return False
+    if owner[0] not in _ALNUM or not _all_chars_in(owner, _ALNUM + "-"):
+        return False
+    # The name charset excludes "/", so this also rejects a second separator.
+    return _all_chars_in(name, _ALNUM + "._-")
+
+
+def _is_well_formed_revision(value: str) -> bool:
+    """Schema: `^[0-9a-f]{40}$`."""
+    return len(value) == _REVISION_LENGTH and _all_chars_in(value, _HEX_LOWER)
+
+
+def _is_well_formed_scope(value: str) -> bool:
+    """Schema: `^[A-Z][A-Z0-9_]+$` -- note the `+`, so a single character is invalid."""
+    return (
+        len(value) >= 2
+        and value[0] in _UPPER
+        and _all_chars_in(value, _UPPER + _DIGITS + "_")
+    )
+
+
+def _is_well_formed_reviewer_identity(value: str) -> bool:
+    """Schema: `^[A-Za-z0-9-]{1,39}$`."""
+    return 1 <= len(value) <= _REVIEWER_MAX_LENGTH and _all_chars_in(value, _ALNUM + "-")
+
+
+_TARGET_FIELD_PREDICATES: Final[tuple[tuple[str, object], ...]] = (
+    ("repository_registry_identity", _is_well_formed_registry_identity),
+    ("repository_identity", _is_well_formed_repository_identity),
+    ("immutable_repository_revision", _is_well_formed_revision),
+    ("scope", _is_well_formed_scope),
+)
+
+
+def _target_values_well_formed(target: dict) -> bool:
+    for field, predicate in _TARGET_FIELD_PREDICATES:
+        value = target.get(field)
+        if not isinstance(value, str) or not predicate(value):  # type: ignore[operator]
+            return False
+    return True
+
+
 def reconstruct_frozen_target_binding(
     git_object_provider: GitObjectProvider,
 ) -> tuple[FrozenTargetBinding | None, list[str], dict]:
@@ -371,17 +454,28 @@ def reconstruct_frozen_target_binding(
     parsed = snapshot.get("committed_blob_parsed")
     target = parsed.get("target") if isinstance(parsed, dict) else None
     reviewer_identity = parsed.get("reviewer_identity") if isinstance(parsed, dict) else None
+    # Presence and non-blankness first, then the schema's own value constraints. Both must hold:
+    # `.strip()` alone stops a blank value reaching a binding, but not "not-a-sha" (CR-01/WR-04).
+    #
     # `.strip()`, never bare truthiness: "   " is truthy, and a whitespace-only committed value
     # accepted here reconstructs a binding whose reviewer of record is unknown, after which
     # _check_identity_collision compares against "" and records a *verified non-collision* PASS.
     # That is the D-11 conflation this project exists to refuse, and it is the same defect fixed
     # in _check_revision_match during plan 02-04 -- fixed there on the supplied side only, while
     # the frozen side kept the original bare-truthiness guard (CR-01).
-    target_valid = isinstance(target, dict) and all(
-        isinstance(target.get(field), str) and bool(target.get(field).strip())
-        for field in TARGET_TUPLE_FIELDS
+    target_valid = (
+        isinstance(target, dict)
+        and all(
+            isinstance(target.get(field), str) and bool(target.get(field).strip())
+            for field in TARGET_TUPLE_FIELDS
+        )
+        and _target_values_well_formed(target)
     )
-    reviewer_valid = isinstance(reviewer_identity, str) and bool(reviewer_identity.strip())
+    reviewer_valid = (
+        isinstance(reviewer_identity, str)
+        and bool(reviewer_identity.strip())
+        and _is_well_formed_reviewer_identity(reviewer_identity)
+    )
     if not (isinstance(parsed, dict) and target_valid and reviewer_valid):
         parse_error = snapshot.get("committed_blob_parse_error")
         detail = {

@@ -1254,14 +1254,18 @@ module, so most ASVS categories are satisfied by having no capability at all.
 | # | Claim | Section | Risk if Wrong |
 |---|-------|---------|---------------|
 | A1 | The `installation_state_provider` contract shape (`app_id`, `installation_id`, `repository_selection`, `repositories`, `permissions`) is a reasonable model of GitHub's installation object. Not verified against live GitHub API docs — deliberately, since researching live API mechanics is out of scope per the phase boundary | Pattern 2 | Low for Phase 1 (the seam is fixture-driven and unimplemented per D-04's "no live provider implementation in this milestone"). Would need confirmation before any post-D9 live provider is written |
-| A2 | `repositories` in the provider contract carries **registry identities** (`REPO-001`) rather than GitHub `owner/name` slugs | Pattern 2, `_check_scope` | Medium. LAUNCH-04 says "selected-repository limited to `REPO-001`", and D-03 freezes `REPO-001`, so registry identity is the better reading — but the planner should lock this explicitly. Getting it wrong means the scope check compares mismatched vocabularies |
+| A2 | `repositories` in the provider contract carries **registry identities** (`REPO-001`) rather than GitHub `owner/name` slugs | Pattern 2, `_check_scope` | Medium. LAUNCH-04 says "selected-repository limited to `REPO-001`", and D-03 freezes `REPO-001`, so registry identity is the better reading — but the planner should lock this explicitly. Getting it wrong means the scope check compares mismatched vocabularies. **RESOLVED in 01-03-PLAN.md `<decisions_settled_here>` item 5:** `repositories` carries registry identities (`REPO-001`), not `owner/name` slugs; plan 01-04's `test_scope_refusals` case 4 refuses `["OscarMackJr/bluto"]` and is the phase's only executable proof of this settlement. |
 | A3 | `APP_ID` and `INSTALLATION_ID` are stored as **strings**, not integers | Pattern 1 | Low. GitHub uses integers, but strings serialize identically across JSON round-trips and avoid a numeric-type mismatch in the sealed record. Either is defensible; must be consistent between constant and schema |
-| A4 | The `PASSTHROUGH-`/`SECRET-` two-sentinel split correctly interprets D-18's "inject a sentinel through every provider seam" | Pattern 6 | Low-medium. A single-sentinel reading would force excluding `failure_code` from the return-value assertion, weakening the test. The two-sentinel design is strictly stronger and satisfies the decision's intent, but is an interpretation |
+| A4 | The `PASSTHROUGH-`/`SECRET-` two-sentinel split correctly interprets D-18's "inject a sentinel through every provider seam" | Pattern 6 | Low-medium. A single-sentinel reading would force excluding `failure_code` from the return-value assertion, weakening the test. The two-sentinel design is strictly stronger and satisfies the decision's intent, but is an interpretation. **RESOLVED in 01-05-PLAN.md `<decisions_settled_here>` item 1:** the two-sentinel split is adopted — `PASSTHROUGH-` is asserted *present* in `failure_code` (the wiring proof) and `SECRET-` is asserted absent on every unread provider/provenance key. |
 | A5 | Splitting the tests across three files satisfies D-20's "flat test files in `tests/`" | Structure | Low. All three are flat `tests/test_*.py`; only `tests/fixtures/aa4_purity/` is a subdirectory, and it contains no collected tests |
-| A6 | `LAUNCH_PERMISSION_MISMATCH` (D-16) can serve as the check-level rollup while granular codes populate `reasons[]` | Pattern 4 | Medium — see Open Question 1. If the planner instead reads D-16 as capping the reason vocabulary at four codes, D-10's four deviation classes must be carried in `reason.detail` rather than as distinct codes |
-| A7 | Phase 1's ruff verification may be scoped to new files rather than repo-wide | Pitfall 7 | Low-medium. Repo-wide `ruff check src tests` fails today on unrelated pre-existing code, and the preservation constraint forbids fixing it. If the planner insists on repo-wide clean, this phase is blocked on a decision that belongs to the user |
+| A6 | `LAUNCH_PERMISSION_MISMATCH` (D-16) can serve as the check-level rollup while granular codes populate `reasons[]` | Pattern 4 | Medium — see Open Question 1. If the planner instead reads D-16 as capping the reason vocabulary at four codes, D-10's four deviation classes must be carried in `reason.detail` rather than as distinct codes. **RESOLVED in 01-03-PLAN.md `<decisions_settled_here>` item 2:** one vocabulary, not two tiers. `LAUNCH_PERMISSION_MISMATCH` is the permissions rollup and always co-occurs with the granular codes in both `reasons[]` and `checks[].reason_codes`; thirteen codes total, all module-owned and `LAUNCH_`-prefixed, which is a refinement within D-16 rather than a departure from it. |
+| A7 | Phase 1's ruff verification may be scoped to new files rather than repo-wide | Pitfall 7 | Low-medium. Repo-wide `ruff check src tests` fails today on unrelated pre-existing code, and the preservation constraint forbids fixing it. If the planner insists on repo-wide clean, this phase is blocked on a decision that belongs to the user. **RESOLVED in 01-06-PLAN.md Task 1 step 2:** the Phase 1 lint gate is scoped to the thirteen files this phase creates; the pre-existing `F401` is asserted still present, its file asserted `git diff --quiet`, and the finding documented in the SUMMARY as out-of-scope and pre-dating the phase. |
 
-## Open Questions
+## Open Questions (RESOLVED)
+
+> All four questions below were settled during phase planning. The `Recommendation:` bullets are
+> retained verbatim as the historical research record; the `RESOLVED in …` line under each is the
+> binding outcome, and the plan file named there is the authority. Nothing here is still open.
 
 1. **Reason-code granularity vs D-16's enumerated list**
    - What we know: D-16 names four constants (`LAUNCH_PERMISSION_MISMATCH`,
@@ -1277,6 +1281,11 @@ module, so most ASVS categories are satisfied by having no capability at all.
      `checks[].reason_codes` and as `primary_reason` candidates) and add granular codes as
      `reasons[]` entries. Both satisfy the `^[A-Z][A-Z0-9_]+$` pattern and the `LAUNCH_` prefix
      rule. **Flag for the planner to confirm — it touches a locked decision.**
+   - **RESOLVED in 01-03-PLAN.md `<decisions_settled_here>` item 2:** confirmed as a
+     refinement *within* D-16, not an expansion of it — D-16's four constants exist and are
+     emitted verbatim, `LAUNCH_PERMISSION_MISMATCH` serves as the permissions-check rollup
+     always accompanied by granular codes, and `reasons[]` and `checks[].reason_codes` draw
+     from one thirteen-code vocabulary with no two-tier duplication.
 
 2. **`primary_reason` selection rule (D-07)**
    - What we know: D-07 requires a *designated* `primary_reason` alongside the full list.
@@ -1288,6 +1297,10 @@ module, so most ASVS categories are satisfied by having no capability at all.
      → credential. Rationale: "we couldn't verify" should outrank "we verified and it failed"
      (D-11's spirit). Assert the ordering in a compound-failure test so it is a stated
      governance choice, not an accident of iteration order.
+   - **RESOLVED in 01-03-PLAN.md `<decisions_settled_here>` item 3:** adopted, with the
+     thirteen-element `PRIMARY_REASON_PRECEDENCE` frozen in the module and asserted by
+     `test_primary_reason_precedence_is_frozen` (plan 01-04 Task 3). All three "could not
+     verify" codes outrank every "verified and it failed" code.
 
 3. **Provenance seam: dict-only or dict-or-callable (D-14)**
    - What we know: D-14 says "dict or callable supplied by the caller/fixture."
@@ -1298,6 +1311,10 @@ module, so most ASVS categories are satisfied by having no capability at all.
      planner keeps callable support, it must be wrapped in the same D-11 exception conversion.
    - Also: the launcher must **not** compute a timestamp itself — that would require `datetime`
      in the allowlist and make records non-deterministic. Injection covers it.
+   - **RESOLVED in 01-03-PLAN.md `<decisions_settled_here>` item 4 (schema half in
+     01-02-PLAN.md):** dict-only, no callable. The five-key allowlist is enforced structurally
+     by `$defs.provenance` with `additionalProperties: false`, and the launcher computes no
+     timestamp.
 
 4. **Whether `detail` should carry the observed installation state**
    - What we know: D-17 requires per-check verdicts; D-07 requires the complete picture for a
@@ -1308,6 +1325,10 @@ module, so most ASVS categories are satisfied by having no capability at all.
      observed `repository_selection`, the sorted `repositories` list) — never the raw provider
      dict. This preserves reviewer value while keeping the `SECRET-` sentinel assertion
      meaningful.
+   - **RESOLVED in 01-03-PLAN.md Task 2 (`detail` payload):** adopted as recommended — only
+     derived, named fields (`binding`, `scope`, `permissions`, `credential` sub-objects) are
+     echoed; a raw provider dict is never copied, and no `.update()` / `dict(**...)` appears
+     in the module.
 
 ## Sources
 

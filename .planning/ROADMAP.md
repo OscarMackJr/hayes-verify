@@ -62,7 +62,7 @@ starts at Phase 1.
 **Plans**: 6 plans
 
 Plans:
-- [ ] 01-01-PLAN.md — Purity substrate: eight violator/control fixtures plus the AST import-closure analyser and its two-directional non-vacuity proof
+- [ ] 01-01-PLAN.md — Purity substrate: eight violator/control fixtures plus the AST import-closure analyser, its repository-root origin guard, and its three non-vacuity proofs
 - [ ] 01-02-PLAN.md — Shared AA4 governed-result envelope schema and its conformance test with six malformation controls
 - [ ] 01-03-PLAN.md — The launcher module: frozen constants, Protocol seams, thirteen-code reason vocabulary, four checks, governed envelope
 - [ ] 01-04-PLAN.md — Behavioural fixture suite covering every LAUNCH governed-stop path with its specific reason code

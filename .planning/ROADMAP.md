@@ -59,7 +59,15 @@ starts at Phase 1.
   3. A fixture test proves the launcher emits a governed BLOCKED result — not a silent default — when the declared permission set (`metadata`, `contents`, `actions`, `administration`, `security_events`) is under-granted, or when installation scope is not selected-repository-limited to `REPO-001`.
   4. Code inspection and a fixture test together confirm zero network calls and zero token issuance occur when the launcher runs in static mode.
   5. A fixture test proves credential provisioning failure (including a simulated DPAPI `0x8009000B`) produces a named governed BLOCKED reason rather than an unauthenticated client fallback.
-**Plans**: TBD
+**Plans**: 6 plans
+
+Plans:
+- [ ] 01-01-PLAN.md — Purity substrate: eight violator/control fixtures plus the AST import-closure analyser and its two-directional non-vacuity proof
+- [ ] 01-02-PLAN.md — Shared AA4 governed-result envelope schema and its conformance test with six malformation controls
+- [ ] 01-03-PLAN.md — The launcher module: frozen constants, Protocol seams, thirteen-code reason vocabulary, four checks, governed envelope
+- [ ] 01-04-PLAN.md — Behavioural fixture suite covering every LAUNCH governed-stop path with its specific reason code
+- [ ] 01-05-PLAN.md — Launcher structural purity assertions, repository key-material sweep, and the two-sentinel secret canary
+- [ ] 01-06-PLAN.md — Phase gate: full suite, scoped lint, preservation attestation, and the human code inspection criterion 4 requires
 
 ### Phase 2: CTRL-039 Live Runtime & Frozen Binding
 **Goal**: Operator can produce a frozen local binding object for the immutable AA4 target tuple, reconstructed from committed Git objects, and a live environment source for CTRL-039 that stays separately identified from that binding — with governed stops on revision mismatch, non-GET requests, and reviewer/operator identity collision.
@@ -144,7 +152,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 
 | Phase | Plans Complete | Status | Completed |
 |-------|-----------------|--------|-----------|
-| 1. GitHub App Launcher | 0/TBD | Not started | - |
+| 1. GitHub App Launcher | 0/6 | Planned | - |
 | 2. CTRL-039 Live Runtime & Frozen Binding | 0/TBD | Not started | - |
 | 3. Real Evidence Acquisition | 0/TBD | Not started | - |
 | 4. Run Orchestration | 0/TBD | Not started | - |

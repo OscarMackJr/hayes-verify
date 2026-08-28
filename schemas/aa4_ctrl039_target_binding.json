@@ -1,0 +1,11 @@
+{
+  "artifact_id": "AA4-CTRL039-TARGET-BINDING-1.0.0",
+  "schema_version": "1.0.0",
+  "target": {
+    "repository_registry_identity": "REPO-001",
+    "repository_identity": "OscarMackJr/bluto",
+    "immutable_repository_revision": "7d3e12a2f7804041efd2840268f4d3d46f4266f9",
+    "scope": "CONTROLLED_NON_PRODUCTION"
+  },
+  "reviewer_identity": "jo2082"
+}

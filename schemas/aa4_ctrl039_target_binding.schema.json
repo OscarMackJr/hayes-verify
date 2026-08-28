@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hayes-verify.local/schemas/aa4_ctrl039_target_binding.schema.json",
+  "title": "AA4 CTRL-039 frozen target binding",
+  "description": "Constrains shape only. The tuple's values are pinned by exactly one test (tests/test_aa4_live_runtime.py::test_frozen_binding_matches_target_tuple) under D2-04; const-pinning the values here would make every round-trip fixture schema-invalid.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["artifact_id", "schema_version", "target", "reviewer_identity"],
+  "properties": {
+    "artifact_id": { "const": "AA4-CTRL039-TARGET-BINDING-1.0.0" },
+    "schema_version": { "const": "1.0.0" },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "repository_registry_identity",
+        "repository_identity",
+        "immutable_repository_revision",
+        "scope"
+      ],
+      "properties": {
+        "repository_registry_identity": { "type": "string", "pattern": "^REPO-[0-9]{3}$" },
+        "repository_identity": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+$"
+        },
+        "immutable_repository_revision": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+        "scope": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]+$" }
+      }
+    },
+    "reviewer_identity": { "type": "string", "pattern": "^[A-Za-z0-9-]{1,39}$" }
+  }
+}

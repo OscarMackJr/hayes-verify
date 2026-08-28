@@ -87,7 +87,7 @@ Plans:
 - [x] 02-02-PLAN.md — The single impure module: read-only git verb allowlist refusing ten mutating verbs before subprocess.run, and the seven-key GitObjectProvider snapshot contract
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 02-03-PLAN.md — The pure runtime module: fifteen-code reason vocabulary, three injected seams, three field-disjoint frozen types, four checks, governed envelope
+- [x] 02-03-PLAN.md — The pure runtime module: fifteen-code reason vocabulary, three injected seams, three field-disjoint frozen types, four checks, governed envelope
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 02-04-PLAN.md — Behavioural fixture suite for RUNTIME-01..06 and D2-03, with the phase single pinning test and a passing control beside every governed stop

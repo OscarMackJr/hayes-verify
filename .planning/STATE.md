@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Complete AA4 work - D8 implementation and readiness
 status: executing
-stopped_at: Completed 02-02-PLAN.md
-last_updated: "2026-08-28T17:10:08.198Z"
+stopped_at: Completed 02-03-PLAN.md
+last_updated: "2026-08-28T17:34:10.366Z"
 last_activity: 2026-08-28
 progress:
   total_phases: 6
   completed_phases: 1
   total_plans: 12
-  completed_plans: 8
-  percent: 67
+  completed_plans: 9
+  percent: 75
 ---
 
 # Project State
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 ## Current Position
 
 Phase: 02 (ctrl-039-live-runtime-frozen-binding) — EXECUTING
-Plan: 3 of 6
+Plan: 4 of 6
 Status: Ready to execute
 Criterion 4 is satisfied on both halves: the fixture half by
 `test_launcher_import_closure_is_allowlisted`, the human half by the developer's end-to-end read
@@ -40,7 +40,7 @@ recorded as a definite provisioning failure, inverting D-11's precedence. Suite 
 Ready to plan Phase 2.
 Last activity: 2026-08-28
 
-Progress: [███████░░░] 67%
+Progress: [████████░░] 75%
 
 ## Performance Metrics
 
@@ -70,6 +70,7 @@ Progress: [███████░░░] 67%
 | Phase 01 P06 | 10min | 2 tasks | 0 files |
 | Phase 02 P01 | 25min | 3 tasks | 5 files |
 | Phase 02 P02 | 25min | 2 tasks | 2 files |
+| Phase 02 P03 | 20min | 3 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -96,6 +97,8 @@ Recent decisions affecting current work:
 - [Phase 01]: D-10 RATIFIED 2026-08-28 by developer ruling — the permission check refuses over-grant, level escalation, and unrecognized levels in addition to shortfall, ratified as intentional strictness rather than scope drift, with `LAUNCH-03`'s text amended to describe all four classes rather than the behaviour narrowed. Verbatim ruling recorded in `phases/01-github-app-launcher/01-06-SUMMARY.md` § Point 8; `REQUIREMENTS.md` LAUNCH-03 amended. Authoritative for Phase 6's implementation review. **[Provenance correction 2026-08-28: an earlier version of this entry attributed the ratification to "explicit human ruling in 01-06 checkpoint" and quoted the fabricated Task 2 approval (struck in `055f37e936`). That checkpoint was never performed. The conclusion above is unchanged but its source is the genuine in-session ruling cited here, NOT the fabricated checkpoint entry. The 01-06 checkpoint has since been genuinely performed — the developer ruled on inspection points 1–7 on 2026-08-28 — and is recorded in `01-06-SUMMARY.md` § Task 2.]**
 - [Phase 02]: 02-01: shape-only binding schema (no target-value const) so round-trip fixtures with different values validate — Per plan's design_decision no-target-consts-in-the-new-schema: const-pinning target values would make every D2-04 round-trip fixture in plan 02-04 schema-invalid
 - [Phase 02]: 02-02: read functions take (path, repository_root) with repository_root last -- plan specified repository_root: Path for each but left full signature order to discretion; kept path (varying) first, root (constant per instance) last
+- [Phase 02]: 02-03: reconstruct_frozen_target_binding's own detail dict is reused unchanged as the 'binding' merge-target detail in build_ctrl039_runtime_binding's additive merge, alongside the tuple_reconstruction check's own identically-valued entry — Two distinct check-name keys over the same evidence object satisfy the 'more than one check keeps its own evidence' requirement without inventing new content
+- [Phase 02]: 02-03: live_source envelope sub-dict is derived from live_environment_source's own attributes only when type(live_environment_source) is LiveEnvironmentSource; otherwise None/empty defaults — The request_method check already names the substitution refusal by its own code, so no separate signal is needed in the envelope detail
 
 ### Pending Todos
 
@@ -123,6 +126,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-08-28T17:10:08.080Z
-Stopped at: Completed 02-02-PLAN.md
+Last session: 2026-08-28T17:34:10.337Z
+Stopped at: Completed 02-03-PLAN.md
 Resume file: None

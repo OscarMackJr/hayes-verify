@@ -40,7 +40,7 @@ requirement content changed.
 This is milestone v1.0 with no prior GSD milestone, so phase numbering
 starts at Phase 1.
 
-- [ ] **Phase 1: GitHub App Launcher** - Build a static, credential-safe, fail-closed launcher for App 4738698 / installation 157004879
+- [x] **Phase 1: GitHub App Launcher** - Build a static, credential-safe, fail-closed launcher for App 4738698 / installation 157004879
 - [ ] **Phase 2: CTRL-039 Live Runtime & Frozen Binding** - Build the frozen target-tuple binding and the separately-identified live environment source, GET-only and reviewer-distinct
 - [ ] **Phase 3: Real Evidence Acquisition** - Build the single governed, provenance-stamping, fixture-only evidence surface that fails closed absent a live authorization
 - [ ] **Phase 4: Run Orchestration** - Build orchestration that seals a complete, schema-conformant EXECUTION_BLOCKED run with full audit trail

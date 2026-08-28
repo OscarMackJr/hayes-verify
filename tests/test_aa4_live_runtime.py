@@ -1,0 +1,349 @@
+"""Behavioural fixture suite for `aa4_live_runtime.build_ctrl039_runtime_binding`.
+
+Proves every governed-stop path RUNTIME-01 through RUNTIME-06 must take, plus D2-03 (scoped
+worktree-drift detection) and D-11 (could-not-verify outranks verified-and-failed). Every
+asserted record is validated against `schemas/aa4_governed_result.schema.json` before any field
+assertion -- `_build`, below, validates before returning, so this is true by construction rather
+than by remembering.
+
+Every provider in this file is a module-local closure returning a plain dict literal, and no
+mocking library is used. **The one exception** is `test_frozen_binding_matches_target_tuple`,
+which injects the real `hayes_verify.aa4_git_object_provider.GitObjectSnapshotProvider` to read
+this repository's own committed blob through local, read-only git plumbing -- no network call, no
+`gh` CLI, no GitHub App use, and no access to any repository other than this one.
+
+Per D2-04, that same test is the phase's single permitted occurrence of the literal target tuple
+and reviewer identity of record -- see that test's own docstring for the values themselves. Every
+other test builds its inputs from `_fixture_snapshot(**overrides)`, whose defaults carry
+obviously-synthetic values -- this is what makes "round-trip" checkable: a mechanism test proves
+the runtime reports whatever the provider handed it, not one particular value. Plan 02-05's
+`test_target_literals_confined_to_the_single_pinning_test` reads this file with `ast` and
+enforces the boundary as a permanent gate.
+"""
+
+import json
+from pathlib import Path
+
+import pytest
+from jsonschema import Draft202012Validator
+
+from hayes_verify.aa4_git_object_provider import GitObjectSnapshotProvider
+from hayes_verify.aa4_live_runtime import (
+    CHECK_NAMES,
+    RUNTIME_BINDING_ARTIFACT_ABSENT_FROM_HEAD,
+    RUNTIME_BINDING_ARTIFACT_UNPARSABLE,
+    RUNTIME_BINDING_ARTIFACT_WORKTREE_DRIFT,
+    build_ctrl039_runtime_binding,
+    build_evidence_request,
+    build_live_environment_source,
+    reconstruct_frozen_target_binding,
+)
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+SCHEMA = REPO_ROOT / "schemas" / "aa4_governed_result.schema.json"
+
+
+def _validator() -> Draft202012Validator:
+    schema = json.loads(SCHEMA.read_text(encoding="utf-8-sig"))
+    return Draft202012Validator(schema)
+
+
+def _fixture_target(**overrides) -> dict:
+    base = {
+        "repository_registry_identity": "REPO-999",
+        "repository_identity": "example-org/example-repo",
+        "immutable_repository_revision": "a" * 40,
+        "scope": "FIXTURE_SCOPE",
+    }
+    base.update(overrides)
+    return base
+
+
+def _fixture_snapshot(**overrides) -> dict:
+    base = {
+        "artifact_path": "schemas/aa4_ctrl039_target_binding.json",
+        "artifact_source_ref": "HEAD",
+        "head_revision": "b" * 40,
+        "committed_blob_present": True,
+        "committed_blob_parsed": {
+            "artifact_id": "FIXTURE-ARTIFACT-1.0.0",
+            "schema_version": "1.0.0",
+            "target": _fixture_target(),
+            "reviewer_identity": "fixture-reviewer",
+        },
+        "committed_blob_parse_error": None,
+        "worktree_matches_head": True,
+    }
+    base.update(overrides)
+    return base
+
+
+def _provider(snapshot):
+    return lambda: snapshot
+
+
+def _operator(login):
+    return lambda: {"github_login": login}
+
+
+def _raising_provider(exc):
+    def _raise():
+        raise exc
+
+    return _raise
+
+
+def _compliant_provenance(**overrides) -> dict:
+    base = {
+        "collector": None,
+        "collector_version": None,
+        "repository_commit_sha": None,
+        "collected_at_utc": None,
+        "command_or_method": None,
+    }
+    base.update(overrides)
+    return base
+
+
+def _build(**overrides) -> dict:
+    params = {
+        "git_object_provider": _provider(_fixture_snapshot()),
+        "operator_identity_provider": _operator("fixture-operator"),
+        "live_environment_source": build_live_environment_source(),
+        "evidence_request": build_evidence_request("GET", "/repos/example-org/example-repo"),
+        "supplied_revision": "a" * 40,
+        "provenance": _compliant_provenance(),
+    }
+    params.update(overrides)
+    result = build_ctrl039_runtime_binding(**params)
+    _validator().validate(result)
+    return result
+
+
+def _codes(result: dict) -> list:
+    return [reason["code"] for reason in result["reasons"]]
+
+
+def _check(result: dict, name: str) -> dict:
+    for check in result["checks"]:
+        if check["check"] == name:
+            return check
+    raise AssertionError(f"no check named {name!r} in {result['checks']!r}")
+
+
+# ---- Task 1: scaffold, compliant control, the single pinning test, drift detection -------------
+
+
+def test_compliant_inputs_yield_ready_static():
+    """The non-vacuity control for every BLOCKED test below: without this, an implementation that
+    blocked unconditionally would satisfy them all."""
+    result = _build()
+    assert result["state"] == "READY_STATIC"
+    assert result["primary_reason"] is None
+    assert result["reasons"] == []
+    assert [check["check"] for check in result["checks"]] == list(CHECK_NAMES)
+    assert all(check["verdict"] == "PASS" for check in result["checks"])
+
+
+def test_reconstruction_reports_whatever_is_committed():
+    """The round-trip proof, and the reason the binding-artifact schema is deliberately
+    shape-only: reconstruction reports whatever the provider handed it, never a default, never
+    the other snapshot's values, and never the tuple of record."""
+    target_one = _fixture_target(
+        repository_registry_identity="REPO-100",
+        repository_identity="alpha-org/alpha-repo",
+        immutable_repository_revision="c" * 40,
+        scope="ALPHA_SCOPE",
+    )
+    target_two = _fixture_target(
+        repository_registry_identity="REPO-200",
+        repository_identity="beta-org/beta-repo",
+        immutable_repository_revision="d" * 40,
+        scope="BETA_SCOPE",
+    )
+    snapshot_one = _fixture_snapshot(
+        committed_blob_parsed={
+            "artifact_id": "FIXTURE-ONE",
+            "schema_version": "1.0.0",
+            "target": target_one,
+            "reviewer_identity": "reviewer-one",
+        }
+    )
+    snapshot_two = _fixture_snapshot(
+        committed_blob_parsed={
+            "artifact_id": "FIXTURE-TWO",
+            "schema_version": "1.0.0",
+            "target": target_two,
+            "reviewer_identity": "reviewer-two",
+        }
+    )
+
+    binding_one, codes_one, _detail_one = reconstruct_frozen_target_binding(
+        _provider(snapshot_one)
+    )
+    binding_two, codes_two, _detail_two = reconstruct_frozen_target_binding(
+        _provider(snapshot_two)
+    )
+
+    assert codes_one == []
+    assert codes_two == []
+    assert binding_one.repository_registry_identity == "REPO-100"
+    assert binding_one.repository_identity == "alpha-org/alpha-repo"
+    assert binding_one.immutable_repository_revision == "c" * 40
+    assert binding_one.scope == "ALPHA_SCOPE"
+    assert binding_one.reviewer_identity == "reviewer-one"
+
+    assert binding_two.repository_registry_identity == "REPO-200"
+    assert binding_two.repository_identity == "beta-org/beta-repo"
+    assert binding_two.immutable_repository_revision == "d" * 40
+    assert binding_two.scope == "BETA_SCOPE"
+    assert binding_two.reviewer_identity == "reviewer-two"
+
+    # Never each other's values, and never a default.
+    assert binding_one.repository_identity != binding_two.repository_identity
+    assert binding_one.reviewer_identity != binding_two.reviewer_identity
+
+
+def test_frozen_binding_matches_target_tuple():
+    """THE SINGLE PINNING TEST (D2-04).
+
+    This is the phase's only permitted occurrence of the literal target values. Its removal is
+    forbidden. It asserts the binding reconstructed from THIS repository's own committed blob, at
+    HEAD, through the real `GitObjectSnapshotProvider` -- no stub -- equals the tuple of record.
+    Plan 02-05's `test_target_literals_confined_to_the_single_pinning_test` enforces, as a
+    permanent AST gate, that no other test in this file names these values.
+    """
+    provider = GitObjectSnapshotProvider()
+    binding, codes, _detail = reconstruct_frozen_target_binding(provider)
+
+    assert codes == []
+    assert binding is not None
+    assert binding.repository_registry_identity == "REPO-001"
+    assert binding.repository_identity == "OscarMackJr/bluto"
+    assert binding.immutable_repository_revision == "7d3e12a2f7804041efd2840268f4d3d46f4266f9"
+    assert binding.scope == "CONTROLLED_NON_PRODUCTION"
+    assert binding.reviewer_identity == "jo2082"
+    # The executable statement that the value came from committed Git objects, not the working
+    # tree.
+    assert binding.binding_source_ref == "HEAD"
+
+
+def test_artifact_absent_from_head_blocks():
+    snapshot = _fixture_snapshot(committed_blob_present=False, committed_blob_parsed=None)
+    result = _build(git_object_provider=_provider(snapshot))
+    assert result["state"] == "BLOCKED"
+    assert result["primary_reason"] == RUNTIME_BINDING_ARTIFACT_ABSENT_FROM_HEAD
+    assert _check(result, "tuple_reconstruction")["verdict"] == "FAIL"
+
+
+def test_artifact_drift_between_head_and_worktree_blocks():
+    """D2-03, drift half: `git status --porcelain -- <path>` returns empty output at exit 0 for a
+    clean tracked file, for a nonexistent path, and for a gitignored path alike -- measured
+    directly against this repository. The provider therefore pairs it with
+    `git cat-file -e HEAD:<path>` as a separate existence check, and the runtime reads the two
+    results as separate fields (`committed_blob_present` and `worktree_matches_head`).
+
+    This test constructs the drift condition as a stub snapshot dict with `worktree_matches_head`
+    set False. It must not, and does not, edit the real artifact on disk -- doing so would leave
+    the worktree dirty for every later plan and would be indistinguishable, to plan 02-06's
+    preservation attestation, from the tampering this check exists to catch.
+    """
+    snapshot = _fixture_snapshot(worktree_matches_head=False)
+    result = _build(git_object_provider=_provider(snapshot))
+    assert result["state"] == "BLOCKED"
+    assert RUNTIME_BINDING_ARTIFACT_WORKTREE_DRIFT in _codes(result)
+    # HEAD is the source of record: reconstruction still reports the committed values even when
+    # drift is detected.
+    binding_detail = result["detail"]["binding"]
+    assert binding_detail["reconstructed"] is True
+    assert binding_detail["binding_source_ref"] == "HEAD"
+
+
+def test_unrelated_repository_dirt_is_not_a_stop():
+    """D2-03, the other half -- the reason the design is a control rather than laxity. This
+    worktree permanently carries seven modified tracked paths and roughly 248 untracked paths of
+    unrelated Wave 2D work, so a whole-repository cleanliness gate would be unpassable, and an
+    unpassable gate is not a control. Only the binding artifact's own drift matters."""
+    snapshot = _fixture_snapshot(worktree_matches_head=True)
+    result = _build(git_object_provider=_provider(snapshot))
+    assert result["state"] == "READY_STATIC"
+    assert RUNTIME_BINDING_ARTIFACT_WORKTREE_DRIFT not in _codes(result)
+
+
+def _mutate_parse_error(_snapshot):
+    return _fixture_snapshot(
+        committed_blob_parsed=None,
+        committed_blob_parse_error="JSONDecodeError",
+    )
+
+
+def _mutate_not_a_dict(_snapshot):
+    return _fixture_snapshot(committed_blob_parsed="not-a-dict")
+
+
+def _mutate_no_target(_snapshot):
+    return _fixture_snapshot(
+        committed_blob_parsed={
+            "artifact_id": "FIXTURE",
+            "schema_version": "1.0.0",
+            "reviewer_identity": "fixture-reviewer",
+        }
+    )
+
+
+def _mutate_target_missing_field(_snapshot):
+    target = _fixture_target()
+    del target["scope"]
+    return _fixture_snapshot(
+        committed_blob_parsed={
+            "artifact_id": "FIXTURE",
+            "schema_version": "1.0.0",
+            "target": target,
+            "reviewer_identity": "fixture-reviewer",
+        }
+    )
+
+
+def _mutate_empty_revision(_snapshot):
+    target = _fixture_target(immutable_repository_revision="")
+    return _fixture_snapshot(
+        committed_blob_parsed={
+            "artifact_id": "FIXTURE",
+            "schema_version": "1.0.0",
+            "target": target,
+            "reviewer_identity": "fixture-reviewer",
+        }
+    )
+
+
+def _mutate_no_reviewer(_snapshot):
+    return _fixture_snapshot(
+        committed_blob_parsed={
+            "artifact_id": "FIXTURE",
+            "schema_version": "1.0.0",
+            "target": _fixture_target(),
+        }
+    )
+
+
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        _mutate_parse_error,
+        _mutate_not_a_dict,
+        _mutate_no_target,
+        _mutate_target_missing_field,
+        _mutate_empty_revision,
+        _mutate_no_reviewer,
+    ],
+)
+def test_unparsable_artifact_blocks(mutate):
+    snapshot = mutate(_fixture_snapshot())
+    binding, codes, _detail = reconstruct_frozen_target_binding(_provider(snapshot))
+    assert codes == [RUNTIME_BINDING_ARTIFACT_UNPARSABLE]
+    # Never a partially-filled binding.
+    assert binding is None
+
+    result = _build(git_object_provider=_provider(snapshot))
+    assert result["state"] == "BLOCKED"
+    assert RUNTIME_BINDING_ARTIFACT_UNPARSABLE in _codes(result)

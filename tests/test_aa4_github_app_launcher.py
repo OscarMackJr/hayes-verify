@@ -20,6 +20,7 @@ from jsonschema import Draft202012Validator
 from hayes_verify.aa4_github_app_launcher import (
     LAUNCH_CREDENTIAL_PROVIDER_UNAVAILABLE,
     LAUNCH_CREDENTIAL_PROVISIONING_FAILED,
+    LAUNCH_CREDENTIAL_VERDICT_MALFORMED,
     LAUNCH_IDENTITY_APP_MISMATCH,
     LAUNCH_IDENTITY_INSTALLATION_MISMATCH,
     LAUNCH_INSTALLATION_STATE_MALFORMED,
@@ -441,6 +442,7 @@ def test_primary_reason_precedence_is_frozen():
     assert PRIMARY_REASON_PRECEDENCE == (
         LAUNCH_INSTALLATION_STATE_UNAVAILABLE,
         LAUNCH_CREDENTIAL_PROVIDER_UNAVAILABLE,
+        LAUNCH_CREDENTIAL_VERDICT_MALFORMED,
         LAUNCH_INSTALLATION_STATE_MALFORMED,
         LAUNCH_IDENTITY_APP_MISMATCH,
         LAUNCH_IDENTITY_INSTALLATION_MISMATCH,
@@ -459,3 +461,31 @@ def test_primary_reason_precedence_is_frozen():
         credential_provider=credential_provider(available=False, failure_code="0x8009000B"),
     )
     assert result["primary_reason"] == LAUNCH_INSTALLATION_STATE_UNAVAILABLE
+
+
+def test_credential_provider_non_dict_uses_credential_seam_code():
+    """CR-02(a) regression: a credential provider that returns a non-dict must be named with a
+    credential-seam code (LAUNCH_CREDENTIAL_VERDICT_MALFORMED), never the installation-state
+    seam's LAUNCH_INSTALLATION_STATE_MALFORMED -- D-11 requires each "could not verify" to be
+    distinctly named after the seam that actually misbehaved."""
+    result = _build(credential_provider=lambda: "not-a-dict")
+    assert result["state"] == "BLOCKED"
+    codes = _codes(result)
+    assert LAUNCH_CREDENTIAL_VERDICT_MALFORMED in codes
+    assert LAUNCH_INSTALLATION_STATE_MALFORMED not in codes
+    assert _check(result, "credential")["verdict"] == "FAIL"
+    assert result["primary_reason"] == LAUNCH_CREDENTIAL_VERDICT_MALFORMED
+
+
+def test_scope_and_permissions_malformed_details_both_survive():
+    """CR-02(b) regression: when scope and permissions independently emit the same
+    LAUNCH_INSTALLATION_STATE_MALFORMED code, the shared reason's detail must retain both
+    checks' evidence -- additive, never last-write-wins destroying the first check's detail."""
+    result = _build(
+        installation_state_provider=state_provider(repositories="REPO-001", permissions=[])
+    )
+    codes = _codes(result)
+    assert codes.count(LAUNCH_INSTALLATION_STATE_MALFORMED) == 1
+    reason = next(r for r in result["reasons"] if r["code"] == LAUNCH_INSTALLATION_STATE_MALFORMED)
+    assert "scope" in reason["detail"]
+    assert "permissions" in reason["detail"]

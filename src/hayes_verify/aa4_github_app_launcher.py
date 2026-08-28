@@ -58,6 +58,9 @@ LAUNCH_PERMISSION_UNRECOGNIZED: Final[str] = "LAUNCH_PERMISSION_UNRECOGNIZED"
 LAUNCH_INSTALLATION_STATE_UNAVAILABLE: Final[str] = "LAUNCH_INSTALLATION_STATE_UNAVAILABLE"
 LAUNCH_INSTALLATION_STATE_MALFORMED: Final[str] = "LAUNCH_INSTALLATION_STATE_MALFORMED"
 LAUNCH_CREDENTIAL_PROVIDER_UNAVAILABLE: Final[str] = "LAUNCH_CREDENTIAL_PROVIDER_UNAVAILABLE"
+# CR-02: the credential seam's own "returned a malformed verdict" code -- distinct from
+# LAUNCH_INSTALLATION_STATE_MALFORMED (D-11: distinctly name each "could not verify" seam).
+LAUNCH_CREDENTIAL_VERDICT_MALFORMED: Final[str] = "LAUNCH_CREDENTIAL_VERDICT_MALFORMED"
 LAUNCH_CREDENTIAL_PROVISIONING_FAILED: Final[str] = "LAUNCH_CREDENTIAL_PROVISIONING_FAILED"
 
 # Precedence for `primary_reason` (D-07). The first three entries are "we could not verify" and
@@ -66,6 +69,7 @@ LAUNCH_CREDENTIAL_PROVISIONING_FAILED: Final[str] = "LAUNCH_CREDENTIAL_PROVISION
 PRIMARY_REASON_PRECEDENCE: Final[tuple[str, ...]] = (
     LAUNCH_INSTALLATION_STATE_UNAVAILABLE,
     LAUNCH_CREDENTIAL_PROVIDER_UNAVAILABLE,
+    LAUNCH_CREDENTIAL_VERDICT_MALFORMED,
     LAUNCH_INSTALLATION_STATE_MALFORMED,
     LAUNCH_IDENTITY_APP_MISMATCH,
     LAUNCH_IDENTITY_INSTALLATION_MISMATCH,
@@ -115,6 +119,10 @@ _MESSAGES: Final[tuple[tuple[str, str], ...]] = (
     (
         LAUNCH_CREDENTIAL_PROVIDER_UNAVAILABLE,
         "credential_provider raised instead of returning a verdict dict.",
+    ),
+    (
+        LAUNCH_CREDENTIAL_VERDICT_MALFORMED,
+        "credential_provider returned a malformed verdict dict.",
     ),
     (
         LAUNCH_CREDENTIAL_PROVISIONING_FAILED,
@@ -321,7 +329,10 @@ def _call_credential_provider(provider: CredentialProvider) -> tuple[dict, str |
     except Exception as exc:  # noqa: BLE001 -- a provider exception must never propagate (D-05)
         return {"provider_exception_type": type(exc).__name__}, LAUNCH_CREDENTIAL_PROVIDER_UNAVAILABLE
     if not isinstance(result, dict):
-        return {"provider_result_type": type(result).__name__}, LAUNCH_INSTALLATION_STATE_MALFORMED
+        # CR-02(a): this is the credential seam, not the installation-state seam -- name it with
+        # the credential-specific code so a "could not verify" record never misattributes which
+        # provider misbehaved (D-11).
+        return {"provider_result_type": type(result).__name__}, LAUNCH_CREDENTIAL_VERDICT_MALFORMED
     return result, None
 
 
@@ -384,22 +395,29 @@ def build_github_app_binding(
         },
     ]
 
+    # CR-02(b)/D-11: reason detail is additive, never last-write-wins. A code shared by more than
+    # one seam (e.g. scope and permissions both malformed) keeps every contributing check's
+    # evidence, keyed by the check name that produced it, instead of the second detail silently
+    # replacing the first.
     detail_by_code: dict[str, dict] = {}
+
+    def _merge_detail(code: str, check_name: str, check_detail: dict) -> None:
+        detail_by_code.setdefault(code, {}).setdefault(check_name, check_detail)
+
     for code in identity_codes:
-        detail_by_code.setdefault(code, identity_detail)
+        _merge_detail(code, "identity", identity_detail)
     for code in scope_codes:
-        detail_by_code.setdefault(code, scope_detail)
+        _merge_detail(code, "scope", scope_detail)
     for code in permissions_codes:
-        detail_by_code.setdefault(code, permissions_detail)
+        _merge_detail(code, "permissions", permissions_detail)
     for code in credential_codes:
-        detail_by_code.setdefault(code, credential_detail)
-    # A provider failure code is shared verbatim across the three checks it disables (D-11);
-    # the exception/result-type detail is the one that should be attached to it, not the
-    # generic per-check placeholder built above.
+        _merge_detail(code, "credential", credential_detail)
+    # A provider failure/malformation is additionally evidenced by the raw exception/result-type
+    # detail, kept alongside -- never instead of -- the per-check placeholders above (D-11).
     if state_failure_code is not None:
-        detail_by_code[state_failure_code] = state_result
+        _merge_detail(state_failure_code, "provider", state_result)
     if credential_failure_code is not None:
-        detail_by_code[credential_failure_code] = credential_result
+        _merge_detail(credential_failure_code, "provider", credential_result)
 
     present_codes = set(identity_codes) | set(scope_codes) | set(permissions_codes) | set(credential_codes)
     reasons = [

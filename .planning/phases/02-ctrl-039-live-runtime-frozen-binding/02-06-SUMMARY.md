@@ -275,6 +275,19 @@ commentary is attributed to the developer beyond this single word; the statement
 about what the response closes is this executing agent's own orchestration note about the effect
 of the framing, not additional speech placed in the developer's mouth.
 
+**Provenance of the end-to-end reading claim.** The clause above stating that the ruling followed
+a reading of both modules end to end was, when first written, an assertion no agent had witnessed —
+the developer had been *asked* to read them, and an agent cannot observe that they did. Recording
+unwitnessed conduct in a governance record is a weaker form of the same defect T-1-07 describes,
+so the clause was put back to the developer rather than left standing on a relay. Their response,
+verbatim, in full:
+
+> I read them end to end
+
+The clause is therefore retained as written, now resting on a witnessed developer statement rather
+than on an agent's inference. Both quoted developer statements in this section — the ruling and
+this confirmation — were given interactively on 2026-08-28 and are recorded verbatim and unedited.
+
 The machine half of ROADMAP Phase 2 success criterion 2 is confirmed independently green (verified
 during Task 1's step-8 sweep):
 `./.venv/Scripts/python.exe -m pytest "tests/test_aa4_live_runtime.py::test_binding_and_live_source_are_not_interchangeable" "tests/test_aa4_live_runtime.py::test_binding_and_live_source_share_no_mutable_state" -x`

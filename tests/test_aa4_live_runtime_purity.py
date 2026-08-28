@@ -131,25 +131,32 @@ def test_runtime_does_not_import_the_git_provider():
     assert "hayes_verify.aa4_git_object_provider" in _import_targets(synthetic_source)
 
 
-_PHASE_TWO_SUBPROCESS_SCAN_FILES: tuple[Path, ...] = (
-    RUNTIME_MODULE,
-    GIT_PROVIDER_MODULE,
-    REPO_ROOT / "tests" / "test_aa4_live_runtime.py",
-    Path(__file__).resolve(),
-)
+# Deliberately excluded from the subprocess scan: this file monkeypatches `subprocess.run` and
+# must import `subprocess` to do so, which is expected and does not widen the runtime's own
+# capability surface. It is the ONLY exclusion, and naming it here rather than by omission is the
+# point -- see `_phase_two_python_scan_paths`.
+_SUBPROCESS_SCAN_EXCLUSION: str = "tests/test_aa4_git_object_provider.py"
 
 
 def test_git_provider_module_is_the_only_subprocess_importer_in_phase_two():
     """The complement of the two tests above, and the executable statement of D2-07's "the impure
-    surface stays one auditable file". `tests/test_aa4_git_object_provider.py` is deliberately
-    excluded from this scan: it monkeypatches `subprocess.run` and must import `subprocess` to do
-    so, which is expected and does not widen the runtime's own capability surface.
+    surface stays one auditable file".
+
+    T-2-38: this scan previously enumerated four hand-written paths while Phase 2 owns eight, so
+    `tests/test_aa4_ctrl039_target_binding_schema.py` was silently unscanned with no documented
+    exclusion -- adding `import subprocess` there would not have tripped the gate that claims the
+    impure surface is one file. The scan set is now *derived* from the phase file surface minus
+    one named exclusion, so it cannot drift as the surface grows.
     """
+    scan_paths = _phase_two_python_scan_paths()
+    # The derivation must actually cover the surface, or this gate narrows silently again.
+    assert len(scan_paths) >= 6, f"subprocess scan set suspiciously small: {scan_paths}"
+
     importers = set()
-    for path in _PHASE_TWO_SUBPROCESS_SCAN_FILES:
-        targets = _import_targets(path.read_text(encoding="utf-8"))
+    for path in scan_paths:
+        targets = _import_targets((REPO_ROOT / path).read_text(encoding="utf-8"))
         if "subprocess" in targets:
-            importers.add(path.resolve().relative_to(REPO_ROOT).as_posix())
+            importers.add(path)
     assert importers == {"src/hayes_verify/aa4_git_object_provider.py"}
 
     # Non-vacuity, mandatory: a synthetic source containing `import subprocess` must be reported.
@@ -221,6 +228,75 @@ PHASE_TWO_FILES_OWNED: tuple[str, ...] = (
 )
 assert len(PHASE_TWO_FILES_OWNED) == 8
 
+# Files Phase 2 did not create but did modify. They are part of the phase's file surface even
+# though they are not "owned", and omitting one is exactly the defect T-2-43 describes.
+#
+# T-2-43 MATERIALISED: `tests/test_aa4_governed_result_schema.py` was absent from every
+# enumeration in this file, so the phase surface was recorded as nine files when it is ten.
+# Commit 85c5796f8d modified it by +33 lines, adding `test_phase_two_check_names_validate` for
+# the widened check enum. The declared T-2-43 mitigation -- set-equality against
+# PHASE_TWO_FILES_OWNED plus `assert len(...) == 8` -- compares the enumeration to itself and is
+# structurally incapable of detecting an omission. That is why
+# `test_phase_two_file_surface_is_derived_from_the_tree` below derives the surface independently.
+PHASE_TWO_FILES_TOUCHED_SHARED: tuple[str, ...] = (
+    "schemas/aa4_governed_result.schema.json",
+    "tests/test_aa4_governed_result_schema.py",
+)
+assert len(PHASE_TWO_FILES_TOUCHED_SHARED) == 2
+
+PHASE_TWO_FILE_SURFACE: tuple[str, ...] = PHASE_TWO_FILES_OWNED + PHASE_TWO_FILES_TOUCHED_SHARED
+assert len(PHASE_TWO_FILE_SURFACE) == 10
+
+# The naming conventions Phase 2's own files follow. Used to re-derive the surface from the tree
+# rather than trusting the enumeration above.
+_PHASE_TWO_NAME_MARKERS: tuple[str, ...] = (
+    "aa4_ctrl039",
+    "aa4_live_runtime",
+    "aa4_git_object_provider",
+    "aa4_governed_result",
+)
+_PHASE_TWO_SEARCH_DIRS: tuple[str, ...] = ("schemas", "src/hayes_verify", "tests")
+
+
+def _phase_two_python_scan_paths() -> tuple[str, ...]:
+    """Every `.py` file in the phase surface except the one documented exclusion."""
+    return tuple(
+        entry
+        for entry in PHASE_TWO_FILE_SURFACE
+        if entry.endswith(".py") and entry != _SUBPROCESS_SCAN_EXCLUSION
+    )
+
+
+def test_phase_two_file_surface_is_derived_from_the_tree():
+    """T-2-43's real mitigation: a check that can actually fail when the enumeration is wrong.
+
+    The previous gate asserted `PHASE_TWO_FILE_SURFACE` against itself, which no omission can
+    break. This derives the surface from the tree by Phase 2's own file-naming markers and
+    compares. When `tests/test_aa4_governed_result_schema.py` was missing from the enumeration,
+    this gate fails -- which is what makes it a mitigation rather than a restatement.
+    """
+    discovered = set()
+    for directory in _PHASE_TWO_SEARCH_DIRS:
+        for path in sorted((REPO_ROOT / directory).iterdir()):
+            if not path.is_file():
+                continue
+            entry = path.resolve().relative_to(REPO_ROOT).as_posix()
+            if any(marker in path.name for marker in _PHASE_TWO_NAME_MARKERS):
+                discovered.add(entry)
+
+    assert discovered == set(PHASE_TWO_FILE_SURFACE), (
+        "phase 2 file surface disagrees with the tree -- "
+        f"missing from enumeration: {sorted(discovered - set(PHASE_TWO_FILE_SURFACE))}; "
+        f"enumerated but absent from tree: {sorted(set(PHASE_TWO_FILE_SURFACE) - discovered)}"
+    )
+
+    # Non-vacuity: the markers must actually match something in each searched directory, or the
+    # derivation could agree with the enumeration by discovering nothing at all.
+    for directory in _PHASE_TWO_SEARCH_DIRS:
+        assert any(entry.startswith(directory + "/") for entry in discovered), (
+            f"no phase 2 file discovered under {directory} -- derivation is vacuous"
+        )
+
 # Special-cased entries in the confinement scan below -- each is treated specially, and none is
 # excluded from the existence checks, only from (parts of) the byte-content literal scan.
 _BINDING_ARTIFACT_ENTRY = "schemas/aa4_ctrl039_target_binding.json"  # D2-02's committed artifact:
@@ -262,8 +338,7 @@ def test_target_literals_confined_to_the_artifact_and_the_single_pinning_test():
     in exactly two places, a committed data file and one deliberately-documented test -- and this
     gate is what makes "exactly" true rather than aspirational.
     """
-    scan_entries = (*PHASE_TWO_FILES_OWNED, "schemas/aa4_governed_result.schema.json")
-    for entry in scan_entries:
+    for entry in PHASE_TWO_FILE_SURFACE:
         if entry in (_BINDING_ARTIFACT_ENTRY, _THIS_FILE_ENTRY):
             continue
         text = (REPO_ROOT / entry).read_text(encoding="utf-8")

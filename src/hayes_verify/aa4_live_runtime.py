@@ -518,8 +518,16 @@ def _check_revision_match(
     supplied_revision: object,
     reconstruction_codes: tuple[str, ...] = (),
 ) -> tuple[list[str], dict]:
-    """The single comparison boundary for RUNTIME-04 (D2-12). Never records the frozen binding's
-    own revision value in the returned detail."""
+    """The single comparison boundary for RUNTIME-04 (D2-12).
+
+    Records the caller's own `supplied_revision` verbatim and the boolean outcome. It never records
+    the frozen binding's revision -- but note the two are the same string whenever they match, so a
+    `READY_STATIC` record does contain a value equal to the frozen revision. The register text
+    "never the compared values" was measured false on exactly that point (T-2-30); the true and
+    enforced invariant is the narrower one, that nothing from the frozen binding which the caller
+    did not already supply reaches the record. The gate is
+    `test_record_never_discloses_frozen_values_the_caller_did_not_supply`.
+    """
     if not isinstance(supplied_revision, str) or not supplied_revision.strip():
         return [RUNTIME_SUPPLIED_REVISION_MALFORMED], {"supplied_revision": None}
     if binding is None:

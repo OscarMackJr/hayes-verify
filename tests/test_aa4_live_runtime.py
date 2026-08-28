@@ -869,6 +869,46 @@ def test_blank_evidence_request_path_never_reaches_ready_static(blank):
     assert _check(result, "request_method")["verdict"] != "PASS"
 
 
+def test_record_never_discloses_frozen_values_the_caller_did_not_supply():
+    """T-2-30's true invariant, stated as something a gate can fail on.
+
+    The register claimed check details "record outcomes and comparison rules, never the compared
+    values". The security audit measured that false: `revision_match.supplied_revision` echoes the
+    caller's own supplied revision verbatim, so on a live `READY_STATIC` record -- where supplied
+    equals frozen -- the frozen revision appears in the record. Both gates the register named miss
+    it by construction: the mismatch test inspects a reason detail that is unreachable when
+    `reasons == []`.
+
+    Echoing the caller's own input back is not disclosure, and it is load-bearing audit evidence,
+    so it stays. The invariant that is genuinely true and worth enforcing is the narrower one:
+    the record discloses nothing *from the frozen binding* that the caller did not already supply.
+    Proven by making supplied and frozen differ, then asserting no frozen value survives into the
+    serialised record.
+    """
+    frozen_revision = "e" * 40
+    frozen_reviewer = "frozen-reviewer-of-record"
+    supplied_revision = "d" * 40
+    snapshot = _fixture_snapshot(
+        committed_blob_parsed=_committed_blob(
+            _fixture_target(immutable_repository_revision=frozen_revision), frozen_reviewer
+        )
+    )
+    result = _build(
+        git_object_provider=_provider(snapshot),
+        supplied_revision=supplied_revision,
+    )
+    serialised = json.dumps(result)
+
+    assert frozen_revision not in serialised, "frozen revision disclosed in the governed record"
+    assert frozen_reviewer not in serialised, "reviewer of record disclosed in the governed record"
+
+    # Non-vacuity: the caller's own supplied value IS present. Without this the assertions above
+    # would also hold for an empty record, or for one that dropped its detail dicts entirely.
+    assert supplied_revision in serialised
+    assert result["state"] == "BLOCKED"
+    assert RUNTIME_TARGET_REVISION_MISMATCH in _codes(result)
+
+
 @pytest.mark.parametrize("method", ["   GET", "GET ", " GET "])
 def test_padded_method_is_refused_not_malformed(method):
     """The tier boundary WR-05's fix draws, asserted from the other side.

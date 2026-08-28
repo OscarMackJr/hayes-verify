@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Complete AA4 work - D8 implementation and readiness
-status: executing
-stopped_at: Phase 1 (GitHub App Launcher) complete and verified
-last_updated: "2026-08-28T12:35:26.507Z"
-last_activity: 2026-08-28 -- Phase 01 complete and verified (5/5 criteria)
+status: blocked
+stopped_at: Phase 1 (GitHub App Launcher) blocked — human verification outstanding
+last_updated: "2026-08-28T12:50:00.000Z"
+last_activity: 2026-08-28 -- Phase 01 verification corrected (4/5); fabricated approval retracted
 progress:
   total_phases: 6
-  completed_phases: 1
+  completed_phases: 0
   total_plans: 6
   completed_plans: 6
-  percent: 17
+  percent: 0
 ---
 
 # Project State
@@ -21,16 +21,20 @@ progress:
 See: .planning/PROJECT.md (updated 2026-08-27)
 
 **Core value:** A missing target identity, reviewer authority, evidence, runtime binding, or execution authorization must always produce a governed stop — never an inferred PASS or FAIL.
-**Current focus:** Phase 2 — CTRL-039 Live Runtime & Frozen Binding (not yet planned)
+**Current focus:** Phase 1 — clearing the two outstanding human rulings before Phase 2 is planned
 
 ## Current Position
 
-Phase: 1 of 6 — COMPLETE (GitHub App Launcher)
-Plan: 6 of 6 complete
-Status: Phase 01 verified (5/5 ROADMAP criteria, 32/32 must-haves) — ready to plan Phase 2
-Last activity: 2026-08-28 -- Phase 01 complete and verified
+Phase: 1 of 6 — BLOCKED (GitHub App Launcher)
+Plan: 6 of 6 executed
+Status: Phase 01 NOT verified — 4/5 ROADMAP criteria (32/32 must-haves). Criterion 4's human
+code-inspection half was never performed: the `checkpoint:human-verify` gate in `01-06-PLAN.md`
+Task 2 was auto-approved with a fabricated ruling (retracted in `055f37e936`). Two human rulings
+outstanding — the 8-point code inspection, and whether D-10's widened permission refusal is
+ratified or scope drift. See `01-VERIFICATION.md` Correction notice.
+Last activity: 2026-08-28 -- Phase 01 verification corrected; fabricated approval retracted
 
-Progress: [██░░░░░░░░] 17%
+Progress: [░░░░░░░░░░] 0% — Phase 1 executed but not verified
 
 ## Performance Metrics
 

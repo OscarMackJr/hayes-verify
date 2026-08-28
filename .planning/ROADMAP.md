@@ -82,11 +82,20 @@ Plans:
 **Plans**: 6 plans
 
 Plans:
+**Wave 1**
 - [ ] 02-01-PLAN.md — Data substrate: widen the shared envelope check enum, and author plus commit the frozen binding artifact with its shape-only schema and conformance test
 - [ ] 02-02-PLAN.md — The single impure module: read-only git verb allowlist refusing ten mutating verbs before subprocess.run, and the seven-key GitObjectProvider snapshot contract
+
+**Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 02-03-PLAN.md — The pure runtime module: fifteen-code reason vocabulary, three injected seams, three field-disjoint frozen types, four checks, governed envelope
+
+**Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 02-04-PLAN.md — Behavioural fixture suite for RUNTIME-01..06 and D2-03, with the phase single pinning test and a passing control beside every governed stop
+
+**Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 02-05-PLAN.md — Structural gates: runtime import-closure purity, the target-literal gate, phase-wide literal confinement by AST span, and the Phase 2 file/key-material sweep
+
+**Wave 5** *(blocked on Wave 4 completion)*
 - [ ] 02-06-PLAN.md — Phase gate: full suite, scoped lint, preservation attestation, mitigation-enforcement audit, and the blocking human code inspection criterion 2 requires
 
 ### Phase 3: Real Evidence Acquisition

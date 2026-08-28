@@ -448,7 +448,10 @@ All three are design/placement recommendations grounded in directly-measured fac
 run against this repository), not speculative library claims — flagged `[ASSUMED]` only insofar as
 they are *design choices* the planner is free to revisit, not claims about how the tools behave.
 
-## Open Questions
+## Open Questions (RESOLVED)
+
+All three were resolved by the Phase 2 plan set (commit `b955622e0b`, revised 2026-08-28). Each
+question below carries a **Resolved:** line naming the plan and task that settled it.
 
 1. **Should the shared `aa4_governed_result.schema.json` `check` enum be widened in Phase 2, or
    should Phase 2 define its own local schema for its `checks[].check` field?**
@@ -459,6 +462,12 @@ they are *design choices* the planner is free to revisit, not claims about how t
    - Recommendation: widen the shared schema's enum (it is additive/backward-compatible; Phase 1's
      existing four values remain valid) — this is the reading consistent with D-15's stated
      rationale ("not four per-module schemas... they drift").
+   - **Resolved:** widen the shared schema. Plan `02-01` Task 1 widens `checks[].check`
+     backward-compatibly to admit `tuple_reconstruction`, `revision_match`, `request_method`, and
+     `identity_collision`, and adds one positive-control test to
+     `tests/test_aa4_governed_result_schema.py`. Phase 1's four values remain valid (threat T-2-02
+     covers the invalidation risk). This is the phase's hard prerequisite — every schema-validating
+     task in Waves 1–5 depends on it.
 
 2. **What is the reviewer identity comparison's exact "resolves to the same value" semantics beyond
    case-fold and trim (D2-14)?**
@@ -474,6 +483,10 @@ they are *design choices* the planner is free to revisit, not claims about how t
    - Recommendation: constrain the Protocol contract to a single named key (e.g. `github_login:
      str`) in its docstring, matching `jo2082`'s namespace, and let the planner make this explicit
      in a task rather than leaving it implicit.
+   - **Resolved:** plan `02-03` Task 1 pins the `OperatorIdentityProvider` Protocol contract to a
+     single named key in its docstring, in `jo2082`'s namespace, matching how Phase 1's
+     `CredentialProvider` docstring states its contract. No alias set — CONTEXT.md's Deferred
+     section rejects one for this milestone.
 
 3. **Criterion 2's code-inspection checkpoint — process only, not a technical question.**
    - What we know: CONTEXT.md's own Deferred section already states this is unsettled and assigns
@@ -487,6 +500,12 @@ they are *design choices* the planner is free to revisit, not claims about how t
    - Recommendation: copy `01-06-PLAN.md`'s Task 2 structure, substituting Phase 2's specific
      "distinct constructs, never conflated" inspection points (no shared mutable state; passing a
      binding where a live source is expected fails by name; and vice versa) for Phase 1's eight.
+   - **Resolved:** plan `02-06` Task 2 is `type="checkpoint:human-verify" gate="blocking"`,
+     `autonomous: false`, with ten inspection points — eight code properties plus D2-03's scoped
+     dirty-check and D2-04's single pinning test as explicit governance judgements. It carries five
+     numbered prohibitions on agent-authored rulings, states that `workflow.auto_advance` does not
+     apply, and permits exactly two SUMMARY states: the human's verbatim response, or the literal
+     line `RULING NOT PERFORMED` with its reason. A SUMMARY carrying neither is itself the defect.
 
 ## Environment Availability
 

@@ -30,6 +30,7 @@ from hayes_verify.aa4_github_app_launcher import (
     LAUNCH_PERMISSION_OVER_GRANT,
     LAUNCH_PERMISSION_SHORTFALL,
     LAUNCH_PERMISSION_UNRECOGNIZED,
+    LAUNCH_PROVENANCE_MALFORMED,
     LAUNCH_SCOPE_NOT_TARGET_LIMITED,
     LAUNCH_SCOPE_UNBOUNDED,
     PRIMARY_REASON_PRECEDENCE,
@@ -444,6 +445,7 @@ def test_primary_reason_precedence_is_frozen():
         LAUNCH_CREDENTIAL_PROVIDER_UNAVAILABLE,
         LAUNCH_CREDENTIAL_VERDICT_MALFORMED,
         LAUNCH_INSTALLATION_STATE_MALFORMED,
+        LAUNCH_PROVENANCE_MALFORMED,
         LAUNCH_IDENTITY_APP_MISMATCH,
         LAUNCH_IDENTITY_INSTALLATION_MISMATCH,
         LAUNCH_SCOPE_UNBOUNDED,
@@ -489,3 +491,40 @@ def test_scope_and_permissions_malformed_details_both_survive():
     reason = next(r for r in result["reasons"] if r["code"] == LAUNCH_INSTALLATION_STATE_MALFORMED)
     assert "scope" in reason["detail"]
     assert "permissions" in reason["detail"]
+
+
+@pytest.mark.parametrize(
+    "provenance",
+    [
+        None,
+        "not-a-dict",
+        ["a", "list"],
+        {
+            "collector": 1,
+            "collector_version": 5,
+            "repository_commit_sha": "0" * 40,
+            "collected_at_utc": {"a": 1},
+            "command_or_method": ["x"],
+        },
+    ],
+)
+def test_malformed_provenance_never_raises_and_blocks(provenance):
+    """CR-03 regression (D-05): a non-dict `provenance`, or a dict whose values are not
+    string/null, must never raise -- and must never be copied verbatim into a record that fails
+    schemas/aa4_governed_result.schema.json. It must instead yield a governed BLOCKED record
+    whose provenance block is schema-conformant (`_build` validates every record it returns)."""
+    result = _build(provenance=provenance)
+    assert isinstance(result, dict)
+    assert result["state"] == "BLOCKED"
+    assert LAUNCH_PROVENANCE_MALFORMED in _codes(result)
+    for value in result["provenance"].values():
+        assert value is None or isinstance(value, str)
+
+
+def test_well_formed_provenance_is_preserved_and_never_blocks():
+    """Non-vacuity pairing for CR-03: a well-formed provenance dict must still be copied through
+    verbatim and must never itself trigger LAUNCH_PROVENANCE_MALFORMED."""
+    result = _build()
+    assert result["state"] == "READY_STATIC"
+    assert LAUNCH_PROVENANCE_MALFORMED not in _codes(result)
+    assert result["provenance"] == _provenance()

@@ -62,6 +62,10 @@ LAUNCH_CREDENTIAL_PROVIDER_UNAVAILABLE: Final[str] = "LAUNCH_CREDENTIAL_PROVIDER
 # LAUNCH_INSTALLATION_STATE_MALFORMED (D-11: distinctly name each "could not verify" seam).
 LAUNCH_CREDENTIAL_VERDICT_MALFORMED: Final[str] = "LAUNCH_CREDENTIAL_VERDICT_MALFORMED"
 LAUNCH_CREDENTIAL_PROVISIONING_FAILED: Final[str] = "LAUNCH_CREDENTIAL_PROVISIONING_FAILED"
+# CR-03: the caller-supplied `provenance` argument's own "could not be trusted as given" code --
+# a non-dict, or a dict whose values are not string/null, must never raise and must never be
+# copied verbatim into a record that fails this phase's own schema.
+LAUNCH_PROVENANCE_MALFORMED: Final[str] = "LAUNCH_PROVENANCE_MALFORMED"
 
 # Precedence for `primary_reason` (D-07). The first three entries are "we could not verify" and
 # outrank every "we verified and it failed" code below them (D-11). Within the remainder the
@@ -71,6 +75,7 @@ PRIMARY_REASON_PRECEDENCE: Final[tuple[str, ...]] = (
     LAUNCH_CREDENTIAL_PROVIDER_UNAVAILABLE,
     LAUNCH_CREDENTIAL_VERDICT_MALFORMED,
     LAUNCH_INSTALLATION_STATE_MALFORMED,
+    LAUNCH_PROVENANCE_MALFORMED,
     LAUNCH_IDENTITY_APP_MISMATCH,
     LAUNCH_IDENTITY_INSTALLATION_MISMATCH,
     LAUNCH_SCOPE_UNBOUNDED,
@@ -127,6 +132,10 @@ _MESSAGES: Final[tuple[tuple[str, str], ...]] = (
     (
         LAUNCH_CREDENTIAL_PROVISIONING_FAILED,
         "credential_provider reported the credential is not available.",
+    ),
+    (
+        LAUNCH_PROVENANCE_MALFORMED,
+        "provenance is not a dict of string/null fields.",
     ),
 )
 
@@ -313,6 +322,31 @@ def _check_credential(verdict: dict) -> tuple[list[str], dict]:
     return [LAUNCH_CREDENTIAL_PROVISIONING_FAILED], detail
 
 
+_PROVENANCE_KEYS: Final[tuple[str, ...]] = (
+    "collector",
+    "collector_version",
+    "repository_commit_sha",
+    "collected_at_utc",
+    "command_or_method",
+)
+
+
+def _validate_provenance(provenance: object) -> tuple[dict, str | None]:
+    """Coerce `provenance` into a schema-conformant detail dict; never raise regardless of its
+    shape (D-05/CR-03), and never let a non-string, non-null value survive into the envelope --
+    `schemas/aa4_governed_result.schema.json` types every provenance field as ["string", "null"].
+    """
+    if not isinstance(provenance, dict):
+        return {key: None for key in _PROVENANCE_KEYS}, LAUNCH_PROVENANCE_MALFORMED
+
+    raw = {key: provenance.get(key) for key in _PROVENANCE_KEYS}
+    if all(value is None or isinstance(value, str) for value in raw.values()):
+        return raw, None
+
+    coerced = {key: value if isinstance(value, str) else None for key, value in raw.items()}
+    return coerced, LAUNCH_PROVENANCE_MALFORMED
+
+
 def _call_state_provider(provider: InstallationStateProvider) -> tuple[dict, str | None]:
     try:
         result = provider()
@@ -340,10 +374,11 @@ def build_github_app_binding(
     *,
     installation_state_provider: InstallationStateProvider,
     credential_provider: CredentialProvider,
-    provenance: dict,
+    provenance: object,
 ) -> dict:
     state_result, state_failure_code = _call_state_provider(installation_state_provider)
     credential_result, credential_failure_code = _call_credential_provider(credential_provider)
+    provenance_detail, provenance_failure_code = _validate_provenance(provenance)
 
     if state_failure_code is not None:
         identity_codes: list[str] = [state_failure_code]
@@ -418,8 +453,12 @@ def build_github_app_binding(
         _merge_detail(state_failure_code, "provider", state_result)
     if credential_failure_code is not None:
         _merge_detail(credential_failure_code, "provider", credential_result)
+    if provenance_failure_code is not None:
+        _merge_detail(provenance_failure_code, "provenance", provenance_detail)
 
     present_codes = set(identity_codes) | set(scope_codes) | set(permissions_codes) | set(credential_codes)
+    if provenance_failure_code is not None:
+        present_codes = present_codes | {provenance_failure_code}
     reasons = [
         {"code": code, "message": _message(code), "detail": detail_by_code[code]}
         for code in PRIMARY_REASON_PRECEDENCE
@@ -441,14 +480,6 @@ def build_github_app_binding(
         "scope": scope_detail,
         "permissions": permissions_detail,
         "credential": credential_detail,
-    }
-
-    provenance_detail = {
-        "collector": provenance.get("collector"),
-        "collector_version": provenance.get("collector_version"),
-        "repository_commit_sha": provenance.get("repository_commit_sha"),
-        "collected_at_utc": provenance.get("collected_at_utc"),
-        "command_or_method": provenance.get("command_or_method"),
     }
 
     return {

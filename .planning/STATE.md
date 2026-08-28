@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Complete AA4 work - D8 implementation and readiness
 status: executing
-stopped_at: Completed 02-04-PLAN.md
-last_updated: "2026-08-28T18:16:53.192Z"
+stopped_at: Completed 02-05-PLAN.md
+last_updated: "2026-08-28T18:55:13.966Z"
 last_activity: 2026-08-28
 progress:
   total_phases: 6
   completed_phases: 1
   total_plans: 12
-  completed_plans: 10
-  percent: 83
+  completed_plans: 11
+  percent: 92
 ---
 
 # Project State
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 ## Current Position
 
 Phase: 02 (ctrl-039-live-runtime-frozen-binding) — EXECUTING
-Plan: 5 of 6
+Plan: 6 of 6
 Status: Ready to execute
 Criterion 4 is satisfied on both halves: the fixture half by
 `test_launcher_import_closure_is_allowlisted`, the human half by the developer's end-to-end read
@@ -40,7 +40,7 @@ recorded as a definite provisioning failure, inverting D-11's precedence. Suite 
 Ready to plan Phase 2.
 Last activity: 2026-08-28
 
-Progress: [████████░░] 83%
+Progress: [█████████░] 92%
 
 ## Performance Metrics
 
@@ -72,6 +72,7 @@ Progress: [████████░░] 83%
 | Phase 02 P02 | 25min | 2 tasks | 2 files |
 | Phase 02 P03 | 20min | 3 tasks | 1 files |
 | Phase 02 P04 | 21min | 3 tasks | 2 files |
+| Phase 02 P05 | 25min | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -102,6 +103,8 @@ Recent decisions affecting current work:
 - [Phase 02]: 02-03: live_source envelope sub-dict is derived from live_environment_source's own attributes only when type(live_environment_source) is LiveEnvironmentSource; otherwise None/empty defaults — The request_method check already names the substitution refusal by its own code, so no separate signal is needed in the envelope detail
 - [Phase ?]: [Phase 02]: 02-04: _check_revision_match's malformed-revision guard changed from truthiness to .strip()-based truthiness, matching the sibling identity-check -- a whitespace-only supplied revision was being classified as a verified mismatch instead of could-not-verify, the exact D-11 conflation this project exists to catch
 - [Phase ?]: [Phase 02]: 02-04: test_operator_reviewer_collision_blocks parametrized over (operator_login, expect_collision) tuples including a non-colliding control case, so the plan's 'reported as at least 5 passed' criterion is pytest's own collected count rather than an in-body assertion
+- [Phase 02]: 02-05: assert_pure/import_closure imported directly from tests/test_aa4_launcher_purity.py rather than copied -- tests/ has no __init__.py and pyproject.toml sets no importmode, so pytest's default prepend mode resolves the cross-file import without incident
+- [Phase 02]: 02-05: test_runtime_does_not_import_the_git_provider's assertion is AST import-target-based, not a raw substring-in-source scan for 'aa4_git_object_provider' -- the runtime module's own frozen docstring legitimately names the sibling module in prose (D2-07 documentation), and this plan modifies no source file
 
 ### Pending Todos
 
@@ -129,6 +132,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-08-28T18:16:53.173Z
-Stopped at: Completed 02-04-PLAN.md
+Last session: 2026-08-28T18:55:13.952Z
+Stopped at: Completed 02-05-PLAN.md
 Resume file: None

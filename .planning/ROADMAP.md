@@ -93,7 +93,7 @@ Plans:
 - [x] 02-04-PLAN.md — Behavioural fixture suite for RUNTIME-01..06 and D2-03, with the phase single pinning test and a passing control beside every governed stop
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 02-05-PLAN.md — Structural gates: runtime import-closure purity, the target-literal gate, phase-wide literal confinement by AST span, and the Phase 2 file/key-material sweep
+- [x] 02-05-PLAN.md — Structural gates: runtime import-closure purity, the target-literal gate, phase-wide literal confinement by AST span, and the Phase 2 file/key-material sweep
 
 **Wave 5** *(blocked on Wave 4 completion)*
 - [ ] 02-06-PLAN.md — Phase gate: full suite, scoped lint, preservation attestation, mitigation-enforcement audit, and the blocking human code inspection criterion 2 requires

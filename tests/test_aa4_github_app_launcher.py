@@ -286,6 +286,41 @@ def test_malformed_installation_state_is_named_distinctly(state_override):
     assert LAUNCH_SCOPE_NOT_TARGET_LIMITED not in codes
 
 
+@pytest.mark.parametrize(
+    "state_override",
+    [
+        # An unhashable permission level: `level not in RECOGNIZED_PERMISSION_LEVELS` raises
+        # TypeError on a list value if consumed by a bare hash lookup.
+        {
+            "permissions": {
+                "actions": "read",
+                "administration": "read",
+                "contents": ["read"],
+                "metadata": "read",
+                "security_events": "read",
+            }
+        },
+        # Heterogeneous element types inside a well-typed `repositories` list: `sorted()` raises
+        # TypeError comparing str to int if consumed by a bare sort.
+        {"repositories": [1, "REPO-001"]},
+        # The same unsortable list, but on the repository_selection != "selected" branch, where
+        # the sort previously ran BEFORE the isinstance guard.
+        {"repository_selection": "all", "repositories": [1, "x"]},
+        # A heterogeneous-key permissions dict: `over_grant` sorts provider-supplied dict keys.
+        {"permissions": {1: "read", "actions": "read"}},
+    ],
+)
+def test_malformed_installation_state_elements_never_raise(state_override):
+    """CR-01 regression (D-05): malformed *elements* inside an otherwise well-typed container --
+    an unhashable permission level, heterogeneous dict keys, or unsortable repository entries --
+    must never raise. Every one of these previously propagated a bare TypeError straight out of
+    build_github_app_binding; each must now route to a governed BLOCKED record instead."""
+    result = _build(installation_state_provider=state_provider(**state_override))
+    assert isinstance(result, dict)
+    assert result["state"] == "BLOCKED"
+    assert LAUNCH_INSTALLATION_STATE_MALFORMED in _codes(result)
+
+
 # ---- Task 3: credential, provider-failure, and precedence proofs (LAUNCH-06, D-05/D-07/D-11) --
 
 

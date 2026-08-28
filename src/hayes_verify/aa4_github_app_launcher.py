@@ -165,7 +165,13 @@ class CredentialProvider(Protocol):
 _LEVEL_RANK: Final[dict[str, int]] = {"read": 0, "write": 1, "admin": 2}
 
 
-def _classify_permissions(granted: dict) -> dict[str, list[str]]:
+def _classify_permissions(granted: dict) -> dict[str, list[str]] | None:
+    # CR-01/D-05: validate element shapes before any hash lookup or sort -- a provider-supplied
+    # unhashable level (e.g. a list) or a heterogeneous key type would otherwise raise TypeError
+    # straight out of this function, breaking the never-raise invariant.
+    if not all(isinstance(key, str) and isinstance(value, str) for key, value in granted.items()):
+        return None
+
     required = dict(REQUIRED_PERMISSIONS)
 
     shortfall = [name for name in REQUIRED_PERMISSION_KEYS if name not in granted]
@@ -228,16 +234,27 @@ def _check_scope(state: dict) -> tuple[list[str], dict]:
     repository_selection = state.get("repository_selection")
     repositories = state.get("repositories")
 
+    # CR-01/D-05: element types must be validated before any sort, on EVERY branch -- including
+    # the repository_selection != "selected" branch, which previously sorted `repositories`
+    # before the isinstance guard below ever ran, raising on heterogeneous element types.
+    repositories_valid = isinstance(repositories, list) and all(
+        isinstance(entry, str) for entry in repositories
+    )
+    if not repositories_valid:
+        detail = {
+            "repository_selection": (
+                repository_selection if isinstance(repository_selection, str) else None
+            ),
+            "repositories": [],
+        }
+        return [LAUNCH_INSTALLATION_STATE_MALFORMED], detail
+
     if repository_selection != "selected":
         detail = {
             "repository_selection": repository_selection,
-            "repositories": sorted(repositories) if isinstance(repositories, list) else [],
+            "repositories": sorted(repositories),
         }
         return [LAUNCH_SCOPE_UNBOUNDED], detail
-
-    if not isinstance(repositories, list):
-        detail = {"repository_selection": repository_selection, "repositories": []}
-        return [LAUNCH_INSTALLATION_STATE_MALFORMED], detail
 
     sorted_repositories = sorted(repositories)
     detail = {"repository_selection": repository_selection, "repositories": sorted_repositories}
@@ -254,6 +271,9 @@ def _check_permissions(state: dict) -> tuple[list[str], dict]:
         return [LAUNCH_INSTALLATION_STATE_MALFORMED], _permissions_detail([], [], [], [])
 
     classified = _classify_permissions(permissions)
+    if classified is None:
+        return [LAUNCH_INSTALLATION_STATE_MALFORMED], _permissions_detail([], [], [], [])
+
     detail = _permissions_detail(
         classified[LAUNCH_PERMISSION_SHORTFALL],
         classified[LAUNCH_PERMISSION_OVER_GRANT],

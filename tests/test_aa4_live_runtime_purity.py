@@ -256,6 +256,13 @@ _PHASE_TWO_NAME_MARKERS: tuple[str, ...] = (
     "aa4_governed_result",
 )
 _PHASE_TWO_SEARCH_DIRS: tuple[str, ...] = ("schemas", "src/hayes_verify", "tests")
+# The scan is recursive (SEC-14: `iterdir` could not see `tests/fixtures/`), which means it also
+# reaches build artefacts whose names carry the markers -- `__pycache__/test_aa4_live_runtime
+# .cpython-312.pyc` matches `aa4_live_runtime`. Restricting to source suffixes and skipping
+# generated directories keeps the derivation about source files without narrowing which
+# directories it looks in.
+_PHASE_TWO_SOURCE_SUFFIXES: frozenset[str] = frozenset({".py", ".json"})
+_PHASE_TWO_IGNORED_DIRS: frozenset[str] = frozenset({"__pycache__", ".pytest-temp", ".venv"})
 
 
 def _phase_two_python_scan_paths() -> tuple[str, ...]:
@@ -275,12 +282,17 @@ def test_phase_two_file_surface_is_derived_from_the_tree():
     compares. When `tests/test_aa4_governed_result_schema.py` was missing from the enumeration,
     this gate fails -- which is what makes it a mitigation rather than a restatement.
     """
+    # Recursive, not `iterdir`: a non-recursive scan cannot see `tests/fixtures/`, so a Phase 2
+    # file placed in a subdirectory would be invisible to the derivation and the gate would agree
+    # with the enumeration by simply not looking (SEC-14).
     discovered = set()
     for directory in _PHASE_TWO_SEARCH_DIRS:
-        for path in sorted((REPO_ROOT / directory).iterdir()):
-            if not path.is_file():
+        for path in sorted((REPO_ROOT / directory).rglob("*")):
+            if not path.is_file() or path.suffix not in _PHASE_TWO_SOURCE_SUFFIXES:
                 continue
             entry = path.resolve().relative_to(REPO_ROOT).as_posix()
+            if any(part in _PHASE_TWO_IGNORED_DIRS for part in path.parts):
+                continue
             if any(marker in path.name for marker in _PHASE_TWO_NAME_MARKERS):
                 discovered.add(entry)
 

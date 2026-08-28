@@ -884,22 +884,36 @@ def test_record_never_discloses_frozen_values_the_caller_did_not_supply():
     the record discloses nothing *from the frozen binding* that the caller did not already supply.
     Proven by making supplied and frozen differ, then asserting no frozen value survives into the
     serialised record.
+
+    All five frozen fields are given distinctive values the caller never supplies. An earlier
+    version of this test asserted only two of them, and `repository_identity` was *structurally*
+    undetectable besides -- `_build`'s default request path `/repos/example-org/example-repo`
+    contains `_fixture_target`'s own repository identity, so the caller supplied it and no
+    disclosure could ever have been observed. A docstring claiming a whole-binding invariant over
+    assertions covering two fields is the same overclaim this project exists to refuse, so the
+    request path below is deliberately unrelated to the frozen tuple.
     """
-    frozen_revision = "e" * 40
+    frozen = {
+        "repository_registry_identity": "REPO-777",
+        "repository_identity": "frozen-org/frozen-repo",
+        "immutable_repository_revision": "e" * 40,
+        "scope": "FROZEN_SCOPE",
+    }
     frozen_reviewer = "frozen-reviewer-of-record"
     supplied_revision = "d" * 40
     snapshot = _fixture_snapshot(
-        committed_blob_parsed=_committed_blob(
-            _fixture_target(immutable_repository_revision=frozen_revision), frozen_reviewer
-        )
+        committed_blob_parsed=_committed_blob(_fixture_target(**frozen), frozen_reviewer)
     )
     result = _build(
         git_object_provider=_provider(snapshot),
         supplied_revision=supplied_revision,
+        # Deliberately shares no substring with the frozen tuple.
+        evidence_request=build_evidence_request("GET", "/unrelated/audit/path"),
     )
     serialised = json.dumps(result)
 
-    assert frozen_revision not in serialised, "frozen revision disclosed in the governed record"
+    for field, value in frozen.items():
+        assert value not in serialised, f"frozen {field} disclosed in the governed record"
     assert frozen_reviewer not in serialised, "reviewer of record disclosed in the governed record"
 
     # Non-vacuity: the caller's own supplied value IS present. Without this the assertions above

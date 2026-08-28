@@ -26,6 +26,11 @@ Fixture modules are read by path with `ast.parse` and are never imported by this
 
 import ast
 import importlib.util
+import json
+import logging
+import os
+import sys
+import uuid
 from pathlib import Path
 
 import pytest
@@ -354,3 +359,156 @@ def test_no_key_material_in_repository():
         "-----BEGIN RSA PRIVATE KEY-----\nMIIsyntheticControlOnly\n-----END RSA PRIVATE KEY-----"
     )
     assert _contains_key_material(synthetic_control)
+
+
+# ---- Two-sentinel secret canary (LAUNCH-02, D-18.2) ---------------------------------------------
+
+
+@pytest.fixture
+def emitted_records(monkeypatch):
+    """Intercepts every `logging.Logger.handle` call process-wide for the duration of one test.
+
+    `caplog` structurally cannot see two configurations a leak would plausibly use: a logger
+    with `propagate = False` never reaches caplog's root handler, and a record below the
+    inherited effective level is filtered before caplog's handler runs. Patching `Logger.handle`
+    directly -- the method invoked for every record regardless of propagation or upstream level
+    filtering -- catches both. Reverted automatically by `monkeypatch` at test teardown.
+    """
+    records: list[logging.LogRecord] = []
+    original_handle = logging.Logger.handle
+
+    def _spy(self, record):
+        records.append(record)
+        return original_handle(self, record)
+
+    monkeypatch.setattr(logging.Logger, "handle", _spy)
+    return records
+
+
+def _scan_records(records, needle: str) -> bool:
+    """Scan `getMessage()` -- never raw `.msg`, which misses `logger.warning("code=%s", X)` --
+    plus `.args` and `.exc_text` defensively."""
+    for record in records:
+        if needle in record.getMessage():
+            return True
+        if needle in repr(record.args):
+            return True
+        if record.exc_text and needle in record.exc_text:
+            return True
+    return False
+
+
+def test_secret_sentinel_never_surfaces(capfd, caplog, emitted_records):
+    """LAUNCH-02's second, independent proof (D-18.2): a SECRET- sentinel injected through every
+    provider seam the launcher must never read surfaces in no return value, no fd-level
+    stdout/stderr, and no emitted log record -- while a PASSTHROUGH- sentinel placed on the one
+    legitimate pass-through (`failure_code`) IS asserted present first, proving the injection is
+    genuinely wired rather than the absence checks below being vacuously true.
+    """
+    caplog.set_level(logging.DEBUG)
+    secret = f"SECRET-{uuid.uuid4().hex}"
+    passthrough = f"PASSTHROUGH-{uuid.uuid4().hex}"
+
+    def installation_state_provider():
+        return _compliant_state(
+            private_key_pem=secret,
+            secret_path=secret,
+            token=secret,
+            client_secret=secret,
+        )
+
+    def credential_provider():
+        return {
+            "available": False,
+            "failure_code": passthrough,
+            "private_key_pem": secret,
+            "secret_path": secret,
+            "token": secret,
+            "client_secret": secret,
+        }
+
+    provenance = _compliant_provenance(extra_field=secret)
+
+    result = build_github_app_binding(
+        installation_state_provider=installation_state_provider,
+        credential_provider=credential_provider,
+        provenance=provenance,
+    )
+    dumped = json.dumps(result)
+
+    # Positive first -- the wiring proof. If this fails, the absence assertions below are known
+    # to be meaningless rather than silently trusted.
+    assert passthrough in dumped
+    assert secret not in dumped
+
+    out, err = capfd.readouterr()
+    assert secret not in out
+    assert passthrough not in out
+    assert secret not in err
+    assert passthrough not in err
+
+    assert secret not in caplog.text
+    assert passthrough not in caplog.text
+
+    assert _scan_records(emitted_records, secret) is False
+    assert _scan_records(emitted_records, passthrough) is False
+
+    assert len(emitted_records) == 0
+
+    # A raising provider whose exception message itself carries the sentinel -- str(exc) must
+    # never reach any record.
+    def raising_state_provider():
+        raise ValueError(f"boom {secret}")
+
+    result_2 = build_github_app_binding(
+        installation_state_provider=raising_state_provider,
+        credential_provider=credential_provider,
+        provenance=provenance,
+    )
+    assert secret not in json.dumps(result_2)
+    assert _scan_records(emitted_records, secret) is False
+    assert len(emitted_records) == 0
+
+
+def _leaky(sentinel: str, silent_logger_name: str, warn_logger_name: str) -> None:
+    """Emits `sentinel` through five channels: two capfd-only writes, one print, and two logging
+    configurations that each defeat a different part of `caplog`."""
+    print(sentinel)
+    os.write(1, sentinel.encode())
+    sys.__stdout__.write(sentinel)
+    sys.__stdout__.flush()
+
+    silent_logger = logging.getLogger(silent_logger_name)
+    silent_logger.propagate = False
+    silent_logger.setLevel(logging.DEBUG)
+    silent_logger.debug(sentinel)
+
+    warn_logger = logging.getLogger(warn_logger_name)
+    warn_logger.warning("code=%s", sentinel)
+
+
+def test_canary_harness_detects_deliberate_leak(capfd, caplog, emitted_records):
+    """The canary harness's own non-vacuity proof: a harness that cannot detect a leak is not
+    testing anything, which is what makes `test_secret_sentinel_never_surfaces` mean something.
+    """
+    caplog.set_level(logging.DEBUG)
+    sentinel = f"LEAK-{uuid.uuid4().hex}"
+    silent_logger_name = f"aa4-purity-canary-silent-{uuid.uuid4().hex}"
+    warn_logger_name = f"aa4-purity-canary-warn-{uuid.uuid4().hex}"
+
+    _leaky(sentinel, silent_logger_name, warn_logger_name)
+
+    # capfd, not capsys: proves the fd-level writes (os.write, sys.__stdout__.write) are caught
+    # -- capsys was measured to miss both, catching only the print(...) call.
+    out, _err = capfd.readouterr()
+    assert sentinel in out
+
+    # The interceptor catches the sentinel via both logging channels.
+    assert _scan_records(emitted_records, sentinel) is True
+
+    # caplog structurally misses the propagate=False DEBUG record; the interceptor does not.
+    # This is the explicit demonstration that caplog alone is insufficient, not an assumption.
+    silent_seen_by_interceptor = any(r.name == silent_logger_name for r in emitted_records)
+    silent_seen_by_caplog = any(r.name == silent_logger_name for r in caplog.records)
+    assert silent_seen_by_interceptor is True
+    assert silent_seen_by_caplog is False

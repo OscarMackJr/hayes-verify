@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Complete AA4 work - D8 implementation and readiness
 status: executing
-stopped_at: Completed 01-03-PLAN.md
-last_updated: "2026-08-28T04:28:40.335Z"
+stopped_at: Completed 01-04-PLAN.md
+last_updated: "2026-08-28T04:42:49.439Z"
 last_activity: 2026-08-28
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 6
-  completed_plans: 3
-  percent: 50
+  completed_plans: 4
+  percent: 67
 ---
 
 # Project State
@@ -26,11 +26,11 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 ## Current Position
 
 Phase: 01 (github-app-launcher) — EXECUTING
-Plan: 4 of 6
+Plan: 5 of 6
 Status: Ready to execute
 Last activity: 2026-08-28
 
-Progress: [█████░░░░░] 50%
+Progress: [███████░░░] 67%
 
 ## Performance Metrics
 
@@ -55,6 +55,7 @@ Progress: [█████░░░░░] 50%
 | Phase 01-github-app-launcher P01 | 20min | 2 tasks | 9 files |
 | Phase 01 P02 | 15 | 2 tasks | 2 files |
 | Phase 01 P03 | 15min | 2 tasks | 1 files |
+| Phase 01 P04 | 20min | 3 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -73,6 +74,8 @@ Recent decisions affecting current work:
 - [Phase 01]: 01-03: REQUIRED_PERMISSION_NAMES added as a derived Final constant (sorted name:level strings from REQUIRED_PERMISSIONS) so the five permission names are never restated as separate literals across the three call sites that need them
 - [Phase 01]: 01-03: Per-reason detail reuses each check's own derived dict, except the three provider-failure codes whose reasons[].detail is overridden to the module's own synthetic {provider_exception_type|provider_result_type} dict -- never raw provider output
 - [Phase 01]: 01-03: A non-dict credential verdict is recorded with LAUNCH_INSTALLATION_STATE_MALFORMED (no dedicated credential-malformed code exists among the frozen thirteen), per the plan's explicit instruction
+- [Phase 01]: 01-04: Detail-field assertions use the module's actual key names (shortfall/over_grant/level_escalated/unrecognized) rather than the plan action text's literal LAUNCH_PERMISSION_SHORTFALL-as-key wording, since the shipped 01-03 module (out of this plan's file scope) names fields after the deviation class
+- [Phase 01]: 01-04: Import block grown incrementally across the plan's own task commits (Task 1 imports only what Task 1 uses, Tasks 2/3 extend the same statement) so each atomic commit stays ruff F401-clean
 
 ### Pending Todos
 
@@ -94,6 +97,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-08-28T04:28:40.317Z
-Stopped at: Completed 01-03-PLAN.md
+Last session: 2026-08-28T04:42:49.420Z
+Stopped at: Completed 01-04-PLAN.md
 Resume file: None

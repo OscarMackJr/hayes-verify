@@ -20,11 +20,28 @@ from jsonschema import Draft202012Validator
 from hayes_verify.aa4_github_app_launcher import (
     LAUNCH_IDENTITY_APP_MISMATCH,
     LAUNCH_IDENTITY_INSTALLATION_MISMATCH,
+    LAUNCH_INSTALLATION_STATE_MALFORMED,
+    LAUNCH_PERMISSION_LEVEL_ESCALATED,
+    LAUNCH_PERMISSION_MISMATCH,
+    LAUNCH_PERMISSION_OVER_GRANT,
+    LAUNCH_PERMISSION_SHORTFALL,
+    LAUNCH_PERMISSION_UNRECOGNIZED,
+    LAUNCH_SCOPE_NOT_TARGET_LIMITED,
+    LAUNCH_SCOPE_UNBOUNDED,
     build_github_app_binding,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = REPO_ROOT / "schemas" / "aa4_governed_result.schema.json"
+
+# Maps a granular permission-deviation reason code to the corresponding key in
+# `detail["permissions"]` (see `aa4_github_app_launcher._permissions_detail`).
+_PERMISSION_DETAIL_KEY = {
+    LAUNCH_PERMISSION_SHORTFALL: "shortfall",
+    LAUNCH_PERMISSION_OVER_GRANT: "over_grant",
+    LAUNCH_PERMISSION_LEVEL_ESCALATED: "level_escalated",
+    LAUNCH_PERMISSION_UNRECOGNIZED: "unrecognized",
+}
 
 
 def _validator() -> Draft202012Validator:
@@ -163,3 +180,103 @@ def test_identity_mismatch_blocks(field, value, expected_code):
     assert result["state"] == "BLOCKED"
     assert expected_code in _codes(result)
     assert _check(result, "identity")["verdict"] == "FAIL"
+
+
+# ---- Task 2: permission and scope refusal proofs (LAUNCH-03, LAUNCH-04) -----------------------
+
+
+def test_permission_shortfall_blocks():
+    """LAUNCH-03's literal wording: "refuses to proceed when the installation grants less"."""
+    permissions = {
+        name: level for name, level in _state()["permissions"].items() if name != "actions"
+    }
+    result = _build(installation_state_provider=state_provider(permissions=permissions))
+    assert result["state"] == "BLOCKED"
+    assert LAUNCH_PERMISSION_SHORTFALL in _codes(result)
+    assert LAUNCH_PERMISSION_MISMATCH in _codes(result)
+    assert _check(result, "permissions")["verdict"] == "FAIL"
+    assert result["detail"]["permissions"]["shortfall"] == ["actions"]
+
+
+@pytest.mark.parametrize(
+    ("permissions_override", "expected_code", "expected_names"),
+    [
+        ({"issues": "read"}, LAUNCH_PERMISSION_OVER_GRANT, ["issues"]),
+        ({"contents": "write"}, LAUNCH_PERMISSION_LEVEL_ESCALATED, ["contents"]),
+        ({"metadata": "bogus"}, LAUNCH_PERMISSION_UNRECOGNIZED, ["metadata"]),
+    ],
+)
+def test_permission_deviation_classes(permissions_override, expected_code, expected_names):
+    # D-10: over-grant, level escalation, and unrecognized-level are deliberately stricter than
+    # LAUNCH-03's literal wording (which names only shortfall). This is an intentional widening
+    # of an existing refusal, not a new capability, and must be cited as such (D-10) in Phase 6's
+    # implementation review.
+    permissions = dict(_state()["permissions"])
+    permissions.update(permissions_override)
+    result = _build(installation_state_provider=state_provider(permissions=permissions))
+    assert result["state"] == "BLOCKED"
+    assert expected_code in _codes(result)
+    assert LAUNCH_PERMISSION_MISMATCH in _codes(result)
+    detail_key = _PERMISSION_DETAIL_KEY[expected_code]
+    assert result["detail"]["permissions"][detail_key] == expected_names
+    # The four deviation classes are genuinely distinct, never collapsed into one lumped
+    # mismatch: a shortfall must not be reported alongside a purely over-grant/escalation/
+    # unrecognized-level case.
+    assert LAUNCH_PERMISSION_SHORTFALL not in _codes(result)
+
+
+def test_permission_compound_deviation_reports_all_classes():
+    """D-07: no short-circuit -- a single permissions map that is simultaneously short one key,
+    over-granted one key, and escalated on one key reports all three classes at once."""
+    permissions = dict(_state()["permissions"])
+    del permissions["actions"]
+    permissions["issues"] = "read"
+    permissions["contents"] = "write"
+    result = _build(installation_state_provider=state_provider(permissions=permissions))
+    codes = _codes(result)
+    assert LAUNCH_PERMISSION_SHORTFALL in codes
+    assert LAUNCH_PERMISSION_OVER_GRANT in codes
+    assert LAUNCH_PERMISSION_LEVEL_ESCALATED in codes
+    permissions_detail = result["detail"]["permissions"]
+    assert permissions_detail["shortfall"] == ["actions"]
+    assert permissions_detail["over_grant"] == ["issues"]
+    assert permissions_detail["level_escalated"] == ["contents"]
+
+
+@pytest.mark.parametrize(
+    ("state_override", "expected_code"),
+    [
+        ({"repository_selection": "all"}, LAUNCH_SCOPE_UNBOUNDED),
+        ({"repositories": []}, LAUNCH_SCOPE_NOT_TARGET_LIMITED),
+        ({"repositories": ["REPO-001", "REPO-002"]}, LAUNCH_SCOPE_NOT_TARGET_LIMITED),
+        # A2 settlement (RESEARCH.md Pitfall 6's single permitted occurrence of the slug in this
+        # phase): `repositories` carries registry identities, never a GitHub owner/name slug
+        # such as "OscarMackJr/bluto". This case is the phase's ONLY executable proof that a
+        # slug is refused rather than silently accepted as an equivalent identity -- it must not
+        # be removed. The Phase-2 target tuple itself belongs to Phase 2 (RUNTIME-01/03), where
+        # it is reconstructed from committed Git objects, never here.
+        ({"repositories": ["OscarMackJr/bluto"]}, LAUNCH_SCOPE_NOT_TARGET_LIMITED),
+    ],
+)
+def test_scope_refusals(state_override, expected_code):
+    result = _build(installation_state_provider=state_provider(**state_override))
+    assert result["state"] == "BLOCKED"
+    assert expected_code in _codes(result)
+    assert _check(result, "scope")["verdict"] == "FAIL"
+
+
+@pytest.mark.parametrize(
+    "state_override",
+    [
+        {"repositories": "REPO-001"},
+        {"permissions": []},
+    ],
+)
+def test_malformed_installation_state_is_named_distinctly(state_override):
+    """D-11: "we couldn't verify" must never be conflated with "we verified and it failed",
+    applied to malformed provider input as well as to a raising provider (Task 3)."""
+    result = _build(installation_state_provider=state_provider(**state_override))
+    codes = _codes(result)
+    assert LAUNCH_INSTALLATION_STATE_MALFORMED in codes
+    assert LAUNCH_PERMISSION_SHORTFALL not in codes
+    assert LAUNCH_SCOPE_NOT_TARGET_LIMITED not in codes

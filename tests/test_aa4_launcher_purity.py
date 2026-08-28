@@ -528,3 +528,141 @@ def test_canary_harness_detects_deliberate_leak(capfd, caplog, emitted_records):
     silent_seen_by_caplog = any(r.name == silent_logger_name for r in caplog.records)
     assert silent_seen_by_interceptor is True
     assert silent_seen_by_caplog is False
+
+
+# ---- T-1-19: Phase-2 target material must never appear in the launcher source -----------------
+
+# Two deliberate shape properties, both load-bearing:
+#   1. The owner and repository-name fragments are stored SEPARATELY and are never composed into
+#      the `owner/name` slug. 01-03's threat-model prose is that the assembled slug has exactly
+#      one permitted phase-wide occurrence (01-04's scope-refusal parameter at
+#      tests/test_aa4_github_app_launcher.py:264); storing the halves separately preserves that
+#      claim while giving a strictly STRONGER detector -- either fragment alone trips the gate.
+#   2. Only the target-SHA PREFIX is carried, never the full SHA. The full SHA is Phase-2
+#      material (RUNTIME-01/03 reconstruct it from committed Git objects); reproducing it here to
+#      detect it would import the very thing this gate exists to keep out of Phase 1. A prefix is
+#      a strictly sufficient substring detector -- any occurrence of the full SHA contains it.
+_PHASE_TWO_TARGET_LITERALS: tuple[str, ...] = (
+    "oscarmackjr",
+    "bluto",
+    "controlled_non_production",
+    "7d3e12a2",
+)
+
+
+def _contains_phase_two_target_material(text: str) -> list[str]:
+    """Return every needle in `_PHASE_TWO_TARGET_LITERALS` found in `text`, matched
+    case-insensitively (the input is lowercased once, then each needle tested), preserving tuple
+    order. A list rather than a bool lets the non-vacuity control below prove each needle is
+    individually detectable, not just that the check fires at all."""
+    lowered = text.lower()
+    return [needle for needle in _PHASE_TWO_TARGET_LITERALS if needle in lowered]
+
+
+def test_no_phase_two_target_material_in_launcher():
+    """T-1-19: the launcher source must never carry the target owner, repository name,
+    environment designation, or target-SHA prefix.
+
+    Scoping: this gate deliberately does NOT sweep the test files. The slug legitimately lives at
+    tests/test_aa4_github_app_launcher.py:264 as T-1-20's only executable proof that a GitHub slug
+    is refused rather than accepted as REPO-001, and it also appears in two unrelated pre-existing
+    test files (tests/test_default_branch_discovery.py, tests/test_github_api_invocation.py). A
+    tests/-wide sweep would fail for the wrong reason and would pressure removal of a proof plan
+    01-04 explicitly forbids removing. This gate reads LAUNCHER -- the launcher module source --
+    and nothing else.
+
+    Raw source, not comment-stripped: unlike test_no_token_artifacts above, this gate does NOT
+    strip comment lines before matching. A Phase-2 identifier copied into a launcher comment is
+    precisely the narrative-sourced duplicate RUNTIME-03 forbids, so a comment occurrence must
+    trip this gate rather than be excused by it.
+    """
+    source = LAUNCHER.read_text(encoding="utf-8")
+    found = _contains_phase_two_target_material(source)
+    assert found == [], f"Phase-2 target material found in launcher source: {found}"
+
+    # Non-vacuity, mandatory: a synthetic control built from the needles themselves, each
+    # uppercased, proves every needle is individually detectable, that matching is genuinely
+    # case-insensitive, and that no new verbatim Phase-2 literal was introduced by this control.
+    synthetic_control = "\n".join(
+        f"FAKE_ASSIGNMENT_{i} = \"{needle.upper()}\""
+        for i, needle in enumerate(_PHASE_TWO_TARGET_LITERALS)
+    )
+    assert _contains_phase_two_target_material(synthetic_control) == list(
+        _PHASE_TWO_TARGET_LITERALS
+    )
+
+
+# ---- T-1-22: no phase test or fixture signature may request `capsys` --------------------------
+
+# Derived read-only from PHASE_FILES_OWNED: its tests/-prefixed entries, unioned with plan
+# 01-04's same-wave sibling tests/test_aa4_github_app_launcher.py (deliberately excluded from
+# PHASE_FILES_OWNED itself -- see that constant's definition above). 12 test-side files plus the
+# launcher plus the schema is the phase's true fourteen -- the count Task 2 of this remediation
+# corrects in 01-06-SUMMARY.md. PHASE_FILES_OWNED itself is not modified by this derivation.
+_PHASE_TEST_SOURCES: tuple[str, ...] = tuple(
+    sorted(
+        {entry for entry in PHASE_FILES_OWNED if entry.startswith("tests/")}
+        | {"tests/test_aa4_github_app_launcher.py"}
+    )
+)
+assert len(_PHASE_TEST_SOURCES) == 12
+
+
+def _capsys_requesting_signatures(source: str, filename: str) -> list[str]:
+    """Return the names of every function in `source` whose SIGNATURE declares a `capsys`
+    parameter. Parses with `ast.parse` and inspects only parameter names on FunctionDef,
+    AsyncFunctionDef, and Lambda nodes -- never raw source text -- so prose, comments, and string
+    literals naming `capsys` are structurally invisible to it. That is the entire point of plan
+    01-05's wording: the prose stays free to explain why `capfd` was chosen over `capsys` while no
+    test may request `capsys` as a fixture. A substring grep would flag the two explanatory
+    comments at tests/test_aa4_launcher_purity.py:517-518 and would be the wrong mechanism.
+    """
+    tree = ast.parse(source, filename=filename)
+    offenders: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            args = node.args
+            names = [a.arg for a in (*args.posonlyargs, *args.args, *args.kwonlyargs)]
+            if args.vararg is not None:
+                names.append(args.vararg.arg)
+            if args.kwarg is not None:
+                names.append(args.kwarg.arg)
+            if "capsys" in names:
+                offenders.append(node.name if hasattr(node, "name") else "<lambda>")
+    return offenders
+
+
+def test_no_test_signature_requests_capsys():
+    """T-1-22: no phase test or fixture function signature may request `capsys`.
+
+    This file's own positive-control string literal below is invisible to the gate when the gate
+    scans this file -- the same property the negative control demonstrates. The gate is
+    self-consistent by construction, which is why no exclusion entry (unlike _THIS_FILE_ENTRY for
+    the key-material sweep above) is needed here.
+    """
+    offenders: dict[str, list[str]] = {}
+    for entry in _PHASE_TEST_SOURCES:
+        path = REPO_ROOT / entry
+        assert path.is_file(), f"phase test source vanished: {entry}"
+        found = _capsys_requesting_signatures(path.read_text(encoding="utf-8"), entry)
+        if found:
+            offenders[entry] = found
+    assert offenders == {}, f"capsys requested by signature in: {offenders}"
+
+    # Positive control: a synthetic signature that DOES request capsys must be caught.
+    positive_source = "def test_positive_control(capsys, monkeypatch):\n    pass\n"
+    assert _capsys_requesting_signatures(positive_source, "<positive-control>") == [
+        "test_positive_control"
+    ]
+
+    # Negative / mechanism control: `capsys` named in a comment and in a string-literal
+    # assignment, plus a real signature that takes `capfd` instead -- none of that may trip the
+    # gate. This is the assertion that proves the gate is signature-scoped and that a grep-based
+    # gate would be wrong.
+    negative_source = (
+        "# capsys is mentioned here only in a comment, never as a parameter\n"
+        "SOME_STRING_LITERAL = \"capsys\"\n"
+        "def test_negative_control(capfd):\n"
+        "    pass\n"
+    )
+    assert _capsys_requesting_signatures(negative_source, "<negative-control>") == []

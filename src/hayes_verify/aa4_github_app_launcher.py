@@ -283,3 +283,144 @@ def _check_credential(verdict: dict) -> tuple[list[str], dict]:
         "recognized_failure": provider_failure_code == DPAPI_BAD_KEY_STATE_CODE,
     }
     return [LAUNCH_CREDENTIAL_PROVISIONING_FAILED], detail
+
+
+def _call_state_provider(provider: InstallationStateProvider) -> tuple[dict, str | None]:
+    try:
+        result = provider()
+    except Exception as exc:  # noqa: BLE001 -- a provider exception must never propagate (D-05)
+        return {"provider_exception_type": type(exc).__name__}, LAUNCH_INSTALLATION_STATE_UNAVAILABLE
+    if not isinstance(result, dict):
+        return {"provider_result_type": type(result).__name__}, LAUNCH_INSTALLATION_STATE_MALFORMED
+    return result, None
+
+
+def _call_credential_provider(provider: CredentialProvider) -> tuple[dict, str | None]:
+    try:
+        result = provider()
+    except Exception as exc:  # noqa: BLE001 -- a provider exception must never propagate (D-05)
+        return {"provider_exception_type": type(exc).__name__}, LAUNCH_CREDENTIAL_PROVIDER_UNAVAILABLE
+    if not isinstance(result, dict):
+        return {"provider_result_type": type(result).__name__}, LAUNCH_INSTALLATION_STATE_MALFORMED
+    return result, None
+
+
+def build_github_app_binding(
+    *,
+    installation_state_provider: InstallationStateProvider,
+    credential_provider: CredentialProvider,
+    provenance: dict,
+) -> dict:
+    state_result, state_failure_code = _call_state_provider(installation_state_provider)
+    credential_result, credential_failure_code = _call_credential_provider(credential_provider)
+
+    if state_failure_code is not None:
+        identity_codes: list[str] = [state_failure_code]
+        identity_detail: dict = {
+            "expected_app_id": APP_ID,
+            "app_id_matches": False,
+            "expected_installation_id": INSTALLATION_ID,
+            "installation_id_matches": False,
+        }
+        scope_codes: list[str] = [state_failure_code]
+        scope_detail: dict = {"repository_selection": None, "repositories": []}
+        permissions_codes: list[str] = [state_failure_code]
+        permissions_detail: dict = _permissions_detail([], [], [], [])
+    else:
+        identity_codes, identity_detail = _check_identity(state_result)
+        scope_codes, scope_detail = _check_scope(state_result)
+        permissions_codes, permissions_detail = _check_permissions(state_result)
+
+    if credential_failure_code is not None:
+        credential_codes: list[str] = [credential_failure_code]
+        credential_detail: dict = {
+            "available": False,
+            "provider_failure_code": None,
+            "recognized_failure": False,
+        }
+    else:
+        credential_codes, credential_detail = _check_credential(credential_result)
+
+    checks = [
+        {
+            "check": "identity",
+            "verdict": "PASS" if not identity_codes else "FAIL",
+            "reason_codes": identity_codes,
+        },
+        {
+            "check": "scope",
+            "verdict": "PASS" if not scope_codes else "FAIL",
+            "reason_codes": scope_codes,
+        },
+        {
+            "check": "permissions",
+            "verdict": "PASS" if not permissions_codes else "FAIL",
+            "reason_codes": permissions_codes,
+        },
+        {
+            "check": "credential",
+            "verdict": "PASS" if not credential_codes else "FAIL",
+            "reason_codes": credential_codes,
+        },
+    ]
+
+    detail_by_code: dict[str, dict] = {}
+    for code in identity_codes:
+        detail_by_code.setdefault(code, identity_detail)
+    for code in scope_codes:
+        detail_by_code.setdefault(code, scope_detail)
+    for code in permissions_codes:
+        detail_by_code.setdefault(code, permissions_detail)
+    for code in credential_codes:
+        detail_by_code.setdefault(code, credential_detail)
+    # A provider failure code is shared verbatim across the three checks it disables (D-11);
+    # the exception/result-type detail is the one that should be attached to it, not the
+    # generic per-check placeholder built above.
+    if state_failure_code is not None:
+        detail_by_code[state_failure_code] = state_result
+    if credential_failure_code is not None:
+        detail_by_code[credential_failure_code] = credential_result
+
+    present_codes = set(identity_codes) | set(scope_codes) | set(permissions_codes) | set(credential_codes)
+    reasons = [
+        {"code": code, "message": _message(code), "detail": detail_by_code[code]}
+        for code in PRIMARY_REASON_PRECEDENCE
+        if code in present_codes
+    ]
+
+    primary_reason = reasons[0]["code"] if reasons else None
+    # READY_STATIC means the binding is constructible and all preconditions verified under
+    # static mode -- it is explicitly not an authorization to connect (D-06).
+    governed_state = "READY_STATIC" if not reasons else "BLOCKED"
+
+    envelope_detail = {
+        "binding": {
+            "app_id": APP_ID,
+            "installation_id": INSTALLATION_ID,
+            "repository_registry_identity": REPOSITORY_REGISTRY_IDENTITY,
+            "required_permissions": list(REQUIRED_PERMISSION_NAMES),
+        },
+        "scope": scope_detail,
+        "permissions": permissions_detail,
+        "credential": credential_detail,
+    }
+
+    provenance_detail = {
+        "collector": provenance.get("collector"),
+        "collector_version": provenance.get("collector_version"),
+        "repository_commit_sha": provenance.get("repository_commit_sha"),
+        "collected_at_utc": provenance.get("collected_at_utc"),
+        "command_or_method": provenance.get("command_or_method"),
+    }
+
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "module": MODULE_NAME,
+        "mode": MODE,
+        "state": governed_state,
+        "reasons": reasons,
+        "primary_reason": primary_reason,
+        "checks": checks,
+        "provenance": provenance_detail,
+        "detail": envelope_detail,
+    }

@@ -4,8 +4,8 @@ milestone: v1.0
 milestone_name: Complete AA4 work - D8 implementation and readiness
 status: blocked
 stopped_at: Phase 1 (GitHub App Launcher) blocked — human verification outstanding
-last_updated: "2026-08-28T12:50:00.000Z"
-last_activity: 2026-08-28 -- Phase 01 verification corrected (4/5); fabricated approval retracted
+last_updated: "2026-08-28T14:05:00.000Z"
+last_activity: 2026-08-28 -- D-10 ruling recorded; LAUNCH-03 amended; Finding A fixed
 progress:
   total_phases: 6
   completed_phases: 0
@@ -21,7 +21,7 @@ progress:
 See: .planning/PROJECT.md (updated 2026-08-27)
 
 **Core value:** A missing target identity, reviewer authority, evidence, runtime binding, or execution authorization must always produce a governed stop — never an inferred PASS or FAIL.
-**Current focus:** Phase 1 — clearing the two outstanding human rulings before Phase 2 is planned
+**Current focus:** Phase 1 — one outstanding human ruling (launcher read + points 1–7) before Phase 2 is planned
 
 ## Current Position
 
@@ -29,12 +29,15 @@ Phase: 1 of 6 — BLOCKED (GitHub App Launcher)
 Plan: 6 of 6 executed
 Status: Phase 01 NOT verified — 4/5 ROADMAP criteria (32/32 must-haves). Criterion 4's human
 code-inspection half was never performed: the `checkpoint:human-verify` gate in `01-06-PLAN.md`
-Task 2 was auto-approved with a fabricated ruling (retracted in `055f37e936`). Two human rulings
-outstanding — the 8-point code inspection, and whether D-10's widened permission refusal is
-ratified or scope drift. See `01-VERIFICATION.md` Correction notice.
+Task 2 was auto-approved with a fabricated ruling (retracted in `055f37e936`). **One human ruling
+outstanding**: the developer's end-to-end read of the launcher and ruling on inspection points 1–7.
+Point 8 (D-10's widened permission refusal) was RULED 2026-08-28 — ratified as intentional
+strictness, with `LAUNCH-03`'s text amended to match the module; recorded verbatim in
+`01-06-SUMMARY.md` § Point 8. See `01-VERIFICATION.md` Correction notice.
 Security: `01-SECURITY.md` — 30/31 threats closed, `threats_open: 1` (T-1-07, the fabricated
-checkpoint). Quick task 260828-cvw closed T-1-19, T-1-22, T-1-29. Suite 135 → 137 passed.
-Last activity: 2026-08-28 -- Quick task 260828-cvw: added the two missing enforcement gates
+checkpoint). Quick task 260828-cvw closed T-1-19, T-1-22, T-1-29. Finding A (malformed credential
+verdict misnamed as a provisioning failure) fixed and regression-tested. Suite 135 → 146 passed.
+Last activity: 2026-08-28 -- D-10 ruling recorded; LAUNCH-03 amended; Finding A fixed
 
 Progress: [░░░░░░░░░░] 0% — Phase 1 executed but not verified
 

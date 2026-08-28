@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hayes-verify.local/schemas/aa4_governed_result.schema.json",
+  "title": "AA4 governed result envelope",
+  "description": "The one envelope shape all four AA4 modules return (D-15). Diverges from schemas/aa4_release_approver_authority.schema.json in two ways, both draft-2020-12 features chosen so the four modules share one DRY envelope rather than four drifting shapes: it uses $defs/$ref for the repeated reason/check/provenance shapes, and it uses allOf/if/then to couple state to reasons so a silent-default record is invalid by construction rather than merely unasserted.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "module",
+    "mode",
+    "state",
+    "reasons",
+    "primary_reason",
+    "checks",
+    "provenance",
+    "detail"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "module": { "type": "string", "pattern": "^aa4_[a-z0-9_]+$" },
+    "mode": { "const": "STATIC" },
+    "state": { "enum": ["READY_STATIC", "BLOCKED"] },
+    "reasons": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/reason" }
+    },
+    "primary_reason": {
+      "oneOf": [
+        { "type": "null" },
+        { "type": "string", "pattern": "^[A-Z][A-Z0-9_]+$" }
+      ]
+    },
+    "checks": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/check" }
+    },
+    "provenance": { "$ref": "#/$defs/provenance" },
+    "detail": { "type": "object" }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": ["state"],
+        "properties": { "state": { "const": "READY_STATIC" } }
+      },
+      "then": {
+        "properties": {
+          "reasons": { "maxItems": 0 },
+          "primary_reason": { "type": "null" }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": ["state"],
+        "properties": { "state": { "const": "BLOCKED" } }
+      },
+      "then": {
+        "properties": {
+          "reasons": { "minItems": 1 },
+          "primary_reason": { "type": "string" }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "reason": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message"],
+      "properties": {
+        "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]+$" },
+        "message": { "type": "string" },
+        "detail": { "type": "object" }
+      }
+    },
+    "check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["check", "verdict", "reason_codes"],
+      "properties": {
+        "check": { "enum": ["identity", "scope", "permissions", "credential"] },
+        "verdict": { "enum": ["PASS", "FAIL"] },
+        "reason_codes": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "collector",
+        "collector_version",
+        "repository_commit_sha",
+        "collected_at_utc",
+        "command_or_method"
+      ],
+      "properties": {
+        "collector": { "type": ["string", "null"] },
+        "collector_version": { "type": ["string", "null"] },
+        "repository_commit_sha": { "type": ["string", "null"] },
+        "collected_at_utc": { "type": ["string", "null"] },
+        "command_or_method": { "type": ["string", "null"] }
+      }
+    }
+  }
+}

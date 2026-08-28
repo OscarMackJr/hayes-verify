@@ -90,7 +90,7 @@ Plans:
 - [x] 02-03-PLAN.md — The pure runtime module: fifteen-code reason vocabulary, three injected seams, three field-disjoint frozen types, four checks, governed envelope
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 02-04-PLAN.md — Behavioural fixture suite for RUNTIME-01..06 and D2-03, with the phase single pinning test and a passing control beside every governed stop
+- [x] 02-04-PLAN.md — Behavioural fixture suite for RUNTIME-01..06 and D2-03, with the phase single pinning test and a passing control beside every governed stop
 
 **Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 02-05-PLAN.md — Structural gates: runtime import-closure purity, the target-literal gate, phase-wide literal confinement by AST span, and the Phase 2 file/key-material sweep

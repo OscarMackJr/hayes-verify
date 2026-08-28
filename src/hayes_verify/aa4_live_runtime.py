@@ -516,3 +516,154 @@ def _validate_provenance(provenance: object) -> tuple[dict, str | None]:
 
     coerced = {key: value if isinstance(value, str) else None for key, value in raw.items()}
     return coerced, RUNTIME_PROVENANCE_MALFORMED
+
+
+def build_ctrl039_runtime_binding(
+    *,
+    git_object_provider: GitObjectProvider,
+    operator_identity_provider: OperatorIdentityProvider,
+    live_environment_source: LiveEnvironmentSource,
+    evidence_request: EvidenceRequest,
+    supplied_revision: object,
+    provenance: object,
+) -> dict:
+    """The CTRL-039 runtime's single public entry point. No parameter accepts any element of the
+    target tuple -- the frozen binding arrives only through `git_object_provider`, which is what
+    RUNTIME-03 requires. Every check below is evaluated unconditionally, so a record always
+    reports all four checks; no dispatcher is invoked on any path, including the accepted-method
+    path (plan 02-04's `test_dispatcher_is_never_invoked` proves it)."""
+    binding, reconstruction_codes, reconstruction_detail = reconstruct_frozen_target_binding(
+        git_object_provider
+    )
+    operator_result, operator_failure_code = _call_operator_identity_provider(
+        operator_identity_provider
+    )
+    live_source_description = describe_live_environment_source(live_environment_source)
+    provenance_detail, provenance_failure_code = _validate_provenance(provenance)
+
+    # A reconstruction failure propagates into these two checks rather than being silently
+    # reported as a pass (D-11) -- see the two functions' own docstrings.
+    revision_codes, revision_detail = _check_revision_match(
+        binding, supplied_revision, reconstruction_codes=tuple(reconstruction_codes)
+    )
+    method_codes, method_detail = _check_request_method(evidence_request, live_source_description)
+    identity_codes, identity_detail = _check_identity_collision(
+        binding,
+        operator_result,
+        operator_failure_code,
+        reconstruction_codes=tuple(reconstruction_codes),
+    )
+
+    checks = [
+        {
+            "check": "tuple_reconstruction",
+            "verdict": "PASS" if not reconstruction_codes else "FAIL",
+            "reason_codes": list(reconstruction_codes),
+        },
+        {
+            "check": "revision_match",
+            "verdict": "PASS" if not revision_codes else "FAIL",
+            "reason_codes": revision_codes,
+        },
+        {
+            "check": "request_method",
+            "verdict": "PASS" if not method_codes else "FAIL",
+            "reason_codes": method_codes,
+        },
+        {
+            "check": "identity_collision",
+            "verdict": "PASS" if not identity_codes else "FAIL",
+            "reason_codes": identity_codes,
+        },
+    ]
+
+    # CR-02(b)/D-11: reason detail is additive, never last-write-wins. A code shared by more than
+    # one check (e.g. a reconstruction failure surfacing in tuple_reconstruction, revision_match,
+    # and identity_collision at once) keeps every contributing check's own evidence, keyed by the
+    # check name that produced it, instead of the second detail silently replacing the first.
+    detail_by_code: dict[str, dict] = {}
+
+    def _merge_detail(code: str, check_name: str, check_detail: dict) -> None:
+        detail_by_code.setdefault(code, {}).setdefault(check_name, check_detail)
+
+    for code in reconstruction_codes:
+        _merge_detail(code, "tuple_reconstruction", reconstruction_detail)
+    for code in revision_codes:
+        _merge_detail(code, "revision_match", revision_detail)
+    for code in method_codes:
+        _merge_detail(code, "request_method", method_detail)
+    for code in identity_codes:
+        _merge_detail(code, "identity_collision", identity_detail)
+    # A reconstruction failure is additionally evidenced by the raw snapshot-derived detail, kept
+    # alongside -- never instead of -- the tuple_reconstruction check's own entry above.
+    for code in reconstruction_codes:
+        _merge_detail(code, "binding", reconstruction_detail)
+    if provenance_failure_code is not None:
+        _merge_detail(provenance_failure_code, "provenance", provenance_detail)
+
+    present_codes = (
+        set(reconstruction_codes) | set(revision_codes) | set(method_codes) | set(identity_codes)
+    )
+    if provenance_failure_code is not None:
+        present_codes = present_codes | {provenance_failure_code}
+
+    # Iterating the frozen precedence tuple is what makes ordering structural rather than
+    # incidental (D-11).
+    reasons = [
+        {"code": code, "message": _message(code), "detail": detail_by_code[code]}
+        for code in PRIMARY_REASON_PRECEDENCE
+        if code in present_codes
+    ]
+
+    primary_reason = reasons[0]["code"] if reasons else None
+    # READY_STATIC means the binding is reconstructible and every precondition verified under
+    # static mode -- explicitly not an authorization to acquire evidence or to dispatch anything
+    # (D-06).
+    governed_state = "READY_STATIC" if not reasons else "BLOCKED"
+
+    if type(live_environment_source) is LiveEnvironmentSource:
+        live_source_detail = {
+            "source_identity": live_environment_source.source_identity,
+            "control_identity": live_environment_source.control_identity,
+            "permitted_methods": list(live_environment_source.permitted_methods),
+            "dispatcher_supplied": live_environment_source.dispatcher_supplied,
+        }
+    else:
+        live_source_detail = {
+            "source_identity": None,
+            "control_identity": None,
+            "permitted_methods": [],
+            "dispatcher_supplied": False,
+        }
+
+    envelope_detail = {
+        "binding": {
+            "reconstructed": binding is not None,
+            "binding_source_path": (
+                binding.binding_source_path
+                if binding is not None
+                else reconstruction_detail.get("artifact_path")
+            ),
+            "binding_source_ref": binding.binding_source_ref if binding is not None else None,
+            "head_revision": reconstruction_detail.get("head_revision"),
+        },
+        "revision_match": revision_detail,
+        "request_method": method_detail,
+        "identity_collision": identity_detail,
+        "live_source": live_source_detail,
+    }
+
+    # No call to `live_environment_source` or to any dispatcher appears anywhere in this
+    # function or in any function it calls -- method validation happens before dispatch could
+    # occur. Plan 02-04's `test_dispatcher_is_never_invoked` names and proves this.
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "module": MODULE_NAME,
+        "mode": MODE,
+        "state": governed_state,
+        "reasons": reasons,
+        "primary_reason": primary_reason,
+        "checks": checks,
+        "provenance": provenance_detail,
+        "detail": envelope_detail,
+    }

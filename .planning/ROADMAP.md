@@ -67,7 +67,7 @@ Plans:
 - [x] 01-03-PLAN.md — The launcher module: frozen constants, Protocol seams, thirteen-code reason vocabulary, four checks, governed envelope
 - [x] 01-04-PLAN.md — Behavioural fixture suite covering every LAUNCH governed-stop path with its specific reason code
 - [x] 01-05-PLAN.md — Launcher structural purity assertions, repository key-material sweep, and the two-sentinel secret canary
-- [ ] 01-06-PLAN.md — Phase gate: full suite, scoped lint, preservation attestation, and the human code inspection criterion 4 requires
+- [x] 01-06-PLAN.md — Phase gate: full suite, scoped lint, preservation attestation, and the human code inspection criterion 4 requires
 
 ### Phase 2: CTRL-039 Live Runtime & Frozen Binding
 **Goal**: Operator can produce a frozen local binding object for the immutable AA4 target tuple, reconstructed from committed Git objects, and a live environment source for CTRL-039 that stays separately identified from that binding — with governed stops on revision mismatch, non-GET requests, and reviewer/operator identity collision.

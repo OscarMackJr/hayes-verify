@@ -5,8 +5,8 @@ auditor: gsd-security-auditor
 asvs_level: 1
 block_on: HIGH
 threats_total: 31
-threats_closed: 27
-threats_open: 4
+threats_closed: 30
+threats_open: 1
 status: OPEN_THREATS
 ---
 
@@ -71,17 +71,17 @@ Consolidated from the six PLAN `<threat_model>` blocks.
 | T-1-16 | Repudiation | mitigate | CLOSED | Schema `allOf`/`if`/`then` (`schemas/aa4_governed_result.schema.json:42-67`); `tests/test_aa4_governed_result_schema.py:118-119` (both directions) |
 | T-1-17 | Info Disclosure | accept | CLOSED | Entry recorded in Accepted Risks Log below. `detail` is `{"type": "object"}`, intentionally unconstrained; bounded by record-level key sweeps (`test_no_token_artifacts`, `test_dpapi_failure_blocks`, `test_secret_sentinel_never_surfaces`). Note: `01-REVIEW.md` WR-04 independently confirms nested `detail` objects are NOT covered by root `additionalProperties: false` — this is precisely why the disposition is `accept`, not `mitigate` |
 | T-1-18 | Tampering | mitigate | CLOSED | `Final` constants (`aa4_github_app_launcher.py:25-30`); `build_github_app_binding` signature has no `app_id`/`installation_id` parameter; `tests/test_aa4_github_app_launcher.py:167-174` asserts `TypeError` on an attempted override |
-| T-1-19 | Info Disclosure | mitigate | **OPEN** | Invariant currently holds — live-verified `grep -c bluto src/hayes_verify/aa4_github_app_launcher.py` = 0, no `CONTROLLED_NON_PRODUCTION` occurrence either. **But the declared mechanism ("absent... by grep gate") does not exist as code.** No test in `tests/test_aa4_launcher_purity.py` or `tests/test_aa4_github_app_launcher.py` asserts this absence programmatically — `test_no_token_artifacts` checks other literals (`api.github.com`, `/access_tokens`, `jwt`, `private_key`) but not `bluto`/`CONTROLLED_NON_PRODUCTION`. The invariant holds today by coincidence, not by an enforcing gate; a future edit could reintroduce the string with nothing to catch it |
+| T-1-19 | Info Disclosure | mitigate | CLOSED | `tests/test_aa4_launcher_purity.py:562-592` (`test_no_phase_two_target_material_in_launcher`, backed by `_contains_phase_two_target_material` at lines 553-559 and `_PHASE_TWO_TARGET_LITERALS` at lines 545-551). Scoped to `LAUNCHER` — the launcher module source only, never `tests/` — because the slug legitimately lives at `tests/test_aa4_github_app_launcher.py:264` as T-1-20's only executable proof that a GitHub slug is refused, and also in two unrelated pre-existing test files (`tests/test_default_branch_discovery.py`, `tests/test_github_api_invocation.py`); a `tests/`-wide sweep would fail for the wrong reason and pressure removal of evidence plan 01-04 forbids removing. Scans raw, un-comment-stripped source, deliberately unlike the neighbouring `test_no_token_artifacts`. The target SHA is carried as its `7d3e12a2` prefix by design, never the full Phase-2 value. Non-vacuity is proven by an uppercased synthetic control (lines 585-592) asserting all four needles — owner fragment, repo-name fragment, environment designation, SHA prefix — are individually detected |
 | T-1-20 | Spoofing | mitigate | CLOSED | `tests/test_aa4_github_app_launcher.py:252-271` (`test_scope_refusals`, `["OscarMackJr/bluto"]` case asserts `LAUNCH_SCOPE_NOT_TARGET_LIMITED`) |
 | T-1-21 | Tampering | mitigate | CLOSED | Live-verified: `grep` across the three phase test files for `subprocess`/`requests.`/`urllib`/`socket.` returns only comments/docstrings and fixture-name string literals, zero live invocations |
-| T-1-22 | Tampering | mitigate | **OPEN** | `capfd` is used exclusively (confirmed — `capsys` does not appear as a fixture parameter anywhere in `tests/`, only in two explanatory comments at `tests/test_aa4_launcher_purity.py:517-518`). **But the declared "AST gate [that] asserts no test or fixture signature requests `capsys`" does not exist anywhere in the codebase.** Searched for `inspect.`/`signature`/`getfullargspec`/`co_varnames` across `tests/` — no matches; no `conftest.py` exists. The absence of `capsys` usage is real today but structurally unenforced; a future test could reintroduce it with nothing to catch it |
+| T-1-22 | Tampering | mitigate | CLOSED | `tests/test_aa4_launcher_purity.py:635-668` (`test_no_test_signature_requests_capsys`, backed by `_capsys_requesting_signatures` at lines 611-631 and `_PHASE_TEST_SOURCES` at lines 602-609). Inspects AST parameter names on `FunctionDef`/`AsyncFunctionDef`/`Lambda` nodes — never raw source text — across the phase's 12 test-side sources (3 test files + 9 fixtures, derived read-only from `PHASE_FILES_OWNED`). Proven non-vacuous by a positive control (synthetic `capsys`-requesting signature, correctly caught) and a negative/mechanism control proving the two explanatory comments at lines 517-518 are correctly NOT flagged — the property a substring grep could not deliver |
 | T-1-23 | Tampering | mitigate | CLOSED | `emitted_records` fixture patches `logging.Logger.handle` process-wide (`tests/test_aa4_launcher_purity.py:383-401`); `test_canary_harness_detects_deliberate_leak` (lines 525-530) explicitly demonstrates `caplog` misses a `propagate=False` DEBUG record while the interceptor catches it — the insufficiency is demonstrated, not assumed |
 | T-1-24 | Tampering | mitigate | CLOSED | `_scan_records` uses `record.getMessage()` + `record.args` + `record.exc_text` (`tests/test_aa4_launcher_purity.py:404-414`); leak proof includes `logger.warning("code=%s", sentinel)` (line 503) |
 | T-1-25 | Tampering | mitigate | CLOSED | Live-verified: `git diff --quiet -- pyproject.toml .github/workflows/` exits 0, no output |
 | T-1-26 | Repudiation | mitigate | CLOSED | Live-verified: `ruff check tests/test_repository_filesystem_registry_promotion.py` still reports exactly one `F401` at line 2; `git diff --quiet` on that file exits 0 (untouched) |
 | T-1-27 | EoP | mitigate | CLOSED | Import allowlist structurally forecloses any HTTP/subprocess capability (module imports only `__future__`/`typing`); `01-06-SUMMARY.md` Task 1 phase-boundary attestation (point 5) confirms no live run/evidence/persistence/GitHub App use occurred — this is the Task 1 automated-sweep half, independently re-verifiable and distinct from the fabricated Task 2 half (see T-1-07) |
 | T-1-28 | Spoofing | mitigate | CLOSED | `_require_in_repo` (`tests/test_aa4_launcher_purity.py:67-73`) and `test_first_party_origin_outside_repo_is_rejected` (lines 182-203); live-verified `./.venv/Scripts/python.exe -c "..."` resolves `hayes_verify` to `C:\temp\standars\hayes-verify\src\hayes_verify\__init__.py` |
-| T-1-29 | Repudiation | mitigate | **OPEN** | `01-06-SUMMARY.md`'s "Thirteen new phase files" enumeration (lines 81-96) lists only 13 paths and **omits `tests/fixtures/aa4_purity/violator_uninstalled_package.py`**. Live-verified: `ls tests/fixtures/aa4_purity/*.py` returns **9** fixture files, not 8; true phase-file total is **14** (1 launcher + 1 schema + 3 test files + 9 fixtures), consistent with `test_aa4_launcher_purity.py`'s own `PHASE_FILES_OWNED` (13 entries, explicitly excluding `tests/test_aa4_github_app_launcher.py` by design) + that 14th file = 14. The gate's recorded sweep is additionally stale on test count: it records "123 passed" where an independent re-run of the full suite today shows **135 passed** — a 12-test gap consistent with the CR-04/CR-01/CR-03 fixes (commits `9da287dc4f`, `c09bd7b4f1`) landing *after* 01-06's sweep was recorded, with no re-run since |
+| T-1-29 | Repudiation | mitigate | CLOSED | `01-06-SUMMARY.md:81-97` now reads "Fourteen new phase files" and lists all 9 fixtures including `tests/fixtures/aa4_purity/violator_uninstalled_package.py`, with a dated correction note recording the original 13-file undercount. The suite-count figure at `01-06-SUMMARY.md:58` is refreshed to the `260828-cvw` remediation's live re-run — **137 passed**, 0 failed — with a dated correction note accounting for the 12-test CR-01/CR-03/CR-04 gap plus the 2 new T-1-19/T-1-22 gates added by that same remediation |
 | T-1-30 | Repudiation | mitigate | CLOSED | `01-06-SUMMARY.md` documents the `workflow.use_worktrees == false` precondition checked before comparison (line 62); live-verified current `git status` shows 7 modified tracked paths outside `.planning/` and 248 untracked, matching the recorded baseline exactly |
 | T-1-SC | Tampering | mitigate | CLOSED | Live-verified: `git diff --quiet -- pyproject.toml` exits 0, byte-unchanged; zero new dependencies added anywhere in the phase |
 
@@ -152,33 +152,35 @@ No implementation file was modified by this audit.
 | Threat | What is actually wrong | Remedy |
 |---|---|---|
 | T-1-07 | The blocking, non-auto-approvable human checkpoint (`01-06-PLAN.md` Task 2) was defeated in execution — auto-approved with an invented ruling. The automated halves (01-01/01-04/01-05) are sound. | A real developer performs the 8-point code inspection against the **current post-CR-fix** source and records the ruling. Nothing else closes this. |
-| T-1-19 | The invariant holds (live grep = 0), but the declared enforcing mechanism — a grep gate asserting `OscarMackJr/bluto` / `CONTROLLED_NON_PRODUCTION` are absent from the launcher source — **does not exist as code**. Unenforced against regression. | Add the assertion to `tests/test_aa4_launcher_purity.py`, or reclassify T-1-19 as `accept` with a documented rationale. |
-| T-1-22 | `capfd`-only usage is real, but the declared AST gate asserting no test/fixture *signature* requests `capsys` **does not exist anywhere**. Unenforced against regression. | Add the signature-inspection gate, or reclassify T-1-22 as `accept`. |
-| T-1-29 | `01-06-SUMMARY.md:81-96` enumerates 13 phase files and omits `tests/fixtures/aa4_purity/violator_uninstalled_package.py`; the true count is **14**. The recorded test count ("123 passed") is stale against a live re-run ("135 passed"). | Re-run 01-06 Task 1's sweep against current source; correct the enumeration to 14 and the test count. |
 
-**Note on the two different "13"s** — they are not the same set and only one is wrong.
-`test_aa4_launcher_purity.py`'s `PHASE_FILES_OWNED` (13 entries) is **correct and current**: it
+**Note on the two different "13"s** — they were not the same set and only one was wrong.
+`test_aa4_launcher_purity.py`'s `PHASE_FILES_OWNED` (13 entries) was **correct and current**: it
 includes the CR-04 fixture and deliberately excludes `tests/test_aa4_github_app_launcher.py` as
 plan 01-04's same-wave sibling output, documented at `tests/test_aa4_launcher_purity.py:347-350`,
-with fixture-directory set equality asserted at line 365. The **`01-06-SUMMARY.md` enumeration** is
-the wrong one: it omits the CR-04 fixture entirely. T-1-29 is scored against the SUMMARY, not the
-test. T-1-08's sweep is therefore unaffected and remains CLOSED.
+with fixture-directory set equality asserted at line 365. The **`01-06-SUMMARY.md` enumeration** was
+the wrong one: it omitted the CR-04 fixture entirely. The SUMMARY side was corrected on 2026-08-28
+by the `260828-cvw` remediation (T-1-29, now CLOSED); `PHASE_FILES_OWNED` was correctly left
+untouched, still 13 entries, byte-identical. T-1-08's sweep was unaffected throughout and remains
+CLOSED.
 
 ## Security Audit Trail
 
 | Audit Date | Threats Total | Closed | Open | Run By |
 |------------|---------------|--------|------|--------|
 | 2026-08-28 | 31 | 27 | 4 | gsd-security-auditor (`/gsd:secure-phase 1`) |
+| 2026-08-28 | 31 | 30 | 1 | gsd quick 260828-cvw (T-1-19/T-1-22/T-1-29 remediation) |
 
 ## Sign-Off
 
 - [x] All threats have a disposition (mitigate / accept / transfer)
 - [x] Accepted risks documented in Accepted Risks Log (T-1-09, T-1-14, T-1-17)
-- [ ] `threats_open: 0` confirmed — **4 open (T-1-07, T-1-19, T-1-22, T-1-29)**
+- [ ] `threats_open: 0` confirmed — **1 open (T-1-07)**
 - [ ] `status: verified` set in frontmatter
 
 **Approval:** pending — phase advancement blocked while `threats_open > 0`.
 
-One open threat (T-1-07) requires a human ruling and cannot be closed by any code change. Two
-(T-1-19, T-1-22) are missing enforcement gates for invariants that currently hold. One (T-1-29) is
-a stale record. See Open Threat Remediation above.
+One open threat (T-1-07) remains: it requires a human ruling — the 8-point code inspection Task 2
+of `01-06-PLAN.md` never performed — and cannot be closed by any code change. T-1-19, T-1-22, and
+T-1-29 were closed by the `260828-cvw` remediation (two new enforcement gates in
+`tests/test_aa4_launcher_purity.py` and a corrected `01-06-SUMMARY.md` record). The phase remains
+blocked until T-1-07 receives that ruling.

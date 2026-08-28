@@ -104,7 +104,7 @@ excluded file = 14.]
 
 **Six decisions recorded for Phase 6's implementation review to cite:**
 
-1. D-10's exact-contract permission strictness — the launcher refuses over-grant, level escalation, and unrecognized keys alongside shortfall. Whether this counts as an intentional widening or as scope drift is **still an open governance question**: it requires the human ruling that Task 2 has not yet obtained. Phase 6 must not treat it as ratified.
+1. D-10's exact-contract permission strictness — the launcher refuses over-grant, level escalation, and unrecognized keys alongside shortfall. **RATIFIED 2026-08-28** by developer ruling as intentional strictness rather than scope drift; `LAUNCH-03`'s text was amended to match the module. Phase 6 may cite this. See Task 2 § Point 8 below for the verbatim ruling.
 2. D-16's reason-vocabulary refinement, settled in plan `01-03`.
 3. D-20's test-file header reinterpretation, settled in plan `01-01`: the `from __future__ import annotations` rule read as a `src/` rule, with fixtures carrying the header and the three new flat test files omitting it.
 4. The frozen `primary_reason` precedence and its "could not verify outranks verified-and-failed" rule.
@@ -139,10 +139,35 @@ approval, and does not discharge the checkpoint):
 6. No mutable module state — all module-level names are `Final`.
 7. No Phase-2 material in the launcher module itself (the `OscarMackJr/bluto` slug's single intentional appearance is in `tests/test_aa4_github_app_launcher.py`'s scope-refusal parameter list, where it exists to be refused).
 
-**Point 8 remains genuinely undecided.** D-10's widened permission refusal (refusing over-grant,
-level escalation, and unrecognized keys in addition to the shortfall LAUNCH-03 literally requires) is
-a *governance judgement*, not a code property. No tool can settle it and no agent may rule on it.
-Phase 6's implementation review has **no ratification to cite** until a developer rules.
+### Point 8 — RULED 2026-08-28 by the developer
+
+D-10's widened permission refusal is a *governance judgement*, not a code property. No tool can
+settle it and no agent may rule on it. A ruling has now been given by the developer, in session,
+in response to `01-INSPECTION-RECOMMENDATION.md`. Recorded verbatim:
+
+> ratify all four deviation classes, and fix the traceability gap by amending LAUNCH-03's text
+> rather than changing the behaviour.
+
+**Effect.** The launcher's refusal of over-grant, level escalation, and unrecognized permission
+levels alongside shortfall is **ratified as intentional strictness**, not scope drift. Phase 6's
+implementation review may cite this ruling. The behaviour in
+`_classify_permissions` (`src/hayes_verify/aa4_github_app_launcher.py:185`) is unchanged and is not
+to be narrowed on traceability grounds.
+
+`LAUNCH-03`'s text in `.planning/REQUIREMENTS.md` was amended under this ruling to describe all four
+refusal classes, so the requirement now matches the module. That amendment is the whole of the
+corrective action the ruling directs — no code change accompanies it.
+
+**Scope of this ruling — read precisely.** It settles **point 8 only**. It is not a ruling on
+inspection points 1–7, and it is not a statement that the launcher has been read end to end. Task 2's
+`<done>` condition requires both. Do not read this entry as closing the checkpoint.
+
+### Task 2 remaining — STILL OPEN
+
+Outstanding: the developer's end-to-end read of
+`src/hayes_verify/aa4_github_app_launcher.py` and their ruling on inspection points 1–7. Until that
+is recorded here, ROADMAP success criterion 4's human half is unsatisfied, T-1-07 remains OPEN, and
+Phase 1 remains BLOCKED.
 
 **To close this checkpoint**, a developer must read `src/hayes_verify/aa4_github_app_launcher.py` end
 to end, rule on all eight points, and explicitly rule on point 8. Their response must be recorded

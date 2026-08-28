@@ -1,0 +1,135 @@
+import copy
+import json
+from pathlib import Path
+
+import pytest
+from jsonschema import Draft202012Validator
+from jsonschema.exceptions import ValidationError
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+SCHEMA = REPO_ROOT / "schemas" / "aa4_governed_result.schema.json"
+
+
+def _schema() -> dict:
+    return json.loads(SCHEMA.read_text(encoding="utf-8-sig"))
+
+
+def _provenance() -> dict:
+    return {
+        "collector": "aa4_github_app_launcher",
+        "collector_version": "1.0.0",
+        "repository_commit_sha": "0" * 40,
+        "collected_at_utc": "2026-08-28T00:00:00+00:00",
+        "command_or_method": "static_binding_check",
+    }
+
+
+def _ready_static_record() -> dict:
+    return {
+        "schema_version": "1.0.0",
+        "module": "aa4_github_app_launcher",
+        "mode": "STATIC",
+        "state": "READY_STATIC",
+        "reasons": [],
+        "primary_reason": None,
+        "checks": [
+            {"check": "identity", "verdict": "PASS", "reason_codes": []},
+            {"check": "scope", "verdict": "PASS", "reason_codes": []},
+            {"check": "permissions", "verdict": "PASS", "reason_codes": []},
+            {"check": "credential", "verdict": "PASS", "reason_codes": []},
+        ],
+        "provenance": _provenance(),
+        "detail": {},
+    }
+
+
+def _blocked_dpapi_record() -> dict:
+    return {
+        "schema_version": "1.0.0",
+        "module": "aa4_github_app_launcher",
+        "mode": "STATIC",
+        "state": "BLOCKED",
+        "reasons": [
+            {
+                "code": "LAUNCH_CREDENTIAL_PROVISIONING_FAILED",
+                "message": "Credential provider reported the DPAPI secure-edit helper is unavailable.",
+                "detail": {
+                    "provider_failure_code": "0x8009000B",
+                    "recognized_failure": True,
+                },
+            }
+        ],
+        "primary_reason": "LAUNCH_CREDENTIAL_PROVISIONING_FAILED",
+        "checks": [
+            {"check": "identity", "verdict": "PASS", "reason_codes": []},
+            {"check": "scope", "verdict": "PASS", "reason_codes": []},
+            {"check": "permissions", "verdict": "PASS", "reason_codes": []},
+            {
+                "check": "credential",
+                "verdict": "FAIL",
+                "reason_codes": ["LAUNCH_CREDENTIAL_PROVISIONING_FAILED"],
+            },
+        ],
+        "provenance": _provenance(),
+        "detail": {},
+    }
+
+
+def test_schema_is_itself_valid():
+    Draft202012Validator.check_schema(_schema())
+
+
+def test_ready_static_record_validates():
+    Draft202012Validator(_schema()).validate(_ready_static_record())
+
+
+def test_blocked_dpapi_record_validates():
+    Draft202012Validator(_schema()).validate(_blocked_dpapi_record())
+
+
+def _mutate_ready_static_carries_reason(record: dict) -> dict:
+    record["reasons"] = [{"code": "LAUNCH_STRAY_REASON", "message": "should not be here"}]
+    return record
+
+
+def _mutate_blocked_with_no_reason(record: dict) -> dict:
+    record["reasons"] = []
+    return record
+
+
+def _mutate_mode_live(record: dict) -> dict:
+    record["mode"] = "LIVE"
+    return record
+
+
+def _mutate_stray_token_key(record: dict) -> dict:
+    record["token"] = "STRAY-TOKEN-SHOULD-NOT-BE-HERE"
+    return record
+
+
+def _mutate_state_ready(record: dict) -> dict:
+    record["state"] = "READY"
+    return record
+
+
+@pytest.mark.parametrize(
+    ("builder", "mutate", "expected_match"),
+    [
+        (_ready_static_record, _mutate_ready_static_carries_reason, "is expected to be empty"),
+        (_blocked_dpapi_record, _mutate_blocked_with_no_reason, "should be non-empty"),
+        (_ready_static_record, _mutate_mode_live, "'STATIC' was expected"),
+        (_ready_static_record, _mutate_stray_token_key, "Additional properties are not allowed"),
+        (_ready_static_record, _mutate_state_ready, "is not one of"),
+    ],
+)
+def test_schema_rejects_malformed_record(builder, mutate, expected_match):
+    record = mutate(copy.deepcopy(builder()))
+    with pytest.raises(ValidationError, match=expected_match):
+        Draft202012Validator(_schema()).validate(record)
+
+
+def test_schema_rejects_unlisted_provenance_key():
+    record = copy.deepcopy(_ready_static_record())
+    record["provenance"]["repository_path_or_url"] = "C:/repo"
+    with pytest.raises(ValidationError, match="Additional properties are not allowed"):
+        Draft202012Validator(_schema()).validate(record)

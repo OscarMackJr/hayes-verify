@@ -533,6 +533,15 @@ _CONSTRAINT_CORPUS = (
     "bad_underscore",
     "FIXTURE_SCOPE",
     "lowercase scope",
+    # Python's `$` matches before a trailing newline, so these separate `re.fullmatch` from
+    # `re.match` as the oracle. With `re.match` the oracle would call them valid while the
+    # predicates reject them, and the equivalence assertion would fail on a case where the
+    # runtime is the stricter of the two.
+    "REPO-001\n",
+    "a" * 40 + "\n",
+    "fixture-reviewer\n",
+    "FIXTURE_SCOPE\n",
+    "example-org/example-repo\n",
 )
 
 
@@ -569,7 +578,7 @@ def test_runtime_value_constraints_match_the_schema():
 
     for field, pattern in patterns.items():
         for candidate in _CONSTRAINT_CORPUS:
-            expected = re.match(pattern, candidate) is not None
+            expected = re.fullmatch(pattern, candidate) is not None
             assert predicates[field](candidate) is expected, (
                 f"{field}: predicate and schema pattern {pattern!r} disagree on {candidate!r}"
             )
@@ -577,8 +586,28 @@ def test_runtime_value_constraints_match_the_schema():
     # Non-vacuity: the corpus must actually exercise both verdicts for every field, or the
     # equivalence above could hold trivially.
     for field, pattern in patterns.items():
-        verdicts = {re.match(pattern, c) is not None for c in _CONSTRAINT_CORPUS}
+        verdicts = {re.fullmatch(pattern, c) is not None for c in _CONSTRAINT_CORPUS}
         assert verdicts == {True, False}, f"{field}: corpus does not exercise both verdicts"
+
+
+@pytest.mark.parametrize("blank", ["", " ", "   ", "\t", "\n", " \t\n "])
+def test_value_predicates_reject_whitespace(blank):
+    """The discriminating gate for CR-01's whitespace property.
+
+    CR-01's fix put `.strip()` on the presence guards. WR-04 then added value predicates that
+    already reject whitespace on all five fields, which makes `.strip()` defence in depth rather
+    than the control -- reverting it alone now leaves the suite green. Per CLAUDE.md a control must
+    name the check that would fail if it regressed, so the property is asserted here of the
+    predicates directly, where it is genuinely enforced.
+    """
+    for predicate in (
+        _is_well_formed_registry_identity,
+        _is_well_formed_repository_identity,
+        _is_well_formed_revision,
+        _is_well_formed_scope,
+        _is_well_formed_reviewer_identity,
+    ):
+        assert predicate(blank) is False
 
 
 @pytest.mark.parametrize(
@@ -809,6 +838,14 @@ def test_non_get_request_rejected(method):
         EvidenceRequest(method=1, path="/x"),
         EvidenceRequest(method="GET", path=""),
         None,
+        # WR-05: whitespace-only method or path. Pre-fix, a blank method recorded a tier-2
+        # METHOD_REFUSED -- "not on the permitted-methods allowlist" -- for input that is
+        # malformed, not refused. The METHOD_REFUSED assertion below is what pins that tier.
+        EvidenceRequest(method="   ", path="/x"),
+        EvidenceRequest(method="\t", path="/x"),
+        EvidenceRequest(method="\n", path="/x"),
+        EvidenceRequest(method="GET", path="   "),
+        EvidenceRequest(method="GET", path="\t"),
     ],
 )
 def test_malformed_evidence_request_is_its_own_code(malformed_request):
@@ -816,6 +853,34 @@ def test_malformed_evidence_request_is_its_own_code(malformed_request):
     assert result["state"] == "BLOCKED"
     assert RUNTIME_EVIDENCE_REQUEST_MALFORMED in _codes(result)
     assert RUNTIME_EVIDENCE_REQUEST_METHOD_REFUSED not in _codes(result)
+
+
+@pytest.mark.parametrize("blank", ["   ", "\t", "\n", " \t\n "])
+def test_blank_evidence_request_path_never_reaches_ready_static(blank):
+    """The other half of WR-05, which the parametrization above cannot express.
+
+    A blank *path* did not merely land in the wrong tier -- it produced no stop at all:
+    `EvidenceRequest("GET", "   ")` reached READY_STATIC with `primary_reason: None`, a definite
+    PASS on a request carrying no path.
+    """
+    result = _build(evidence_request=EvidenceRequest(method="GET", path=blank))
+    assert result["state"] != "READY_STATIC"
+    assert result["primary_reason"] == RUNTIME_EVIDENCE_REQUEST_MALFORMED
+    assert _check(result, "request_method")["verdict"] != "PASS"
+
+
+@pytest.mark.parametrize("method", ["   GET", "GET ", " GET "])
+def test_padded_method_is_refused_not_malformed(method):
+    """The tier boundary WR-05's fix draws, asserted from the other side.
+
+    A padded method strips to something non-empty, so it IS a supplied method -- just not the
+    permitted one, exactly as lowercase "get" is. It must stay a tier-2 verified refusal, or the
+    `.strip()` above would have widened MALFORMED to swallow a genuine refusal.
+    """
+    result = _build(evidence_request=EvidenceRequest(method=method, path="/x"))
+    assert result["state"] == "BLOCKED"
+    assert RUNTIME_EVIDENCE_REQUEST_METHOD_REFUSED in _codes(result)
+    assert RUNTIME_EVIDENCE_REQUEST_MALFORMED not in _codes(result)
 
 
 @pytest.mark.parametrize(

@@ -9,8 +9,11 @@ against this repository. No test performs a network call or uses the `gh` CLI.
 The three CR-02/CR-03 confinement gates at the end of this file each build a throwaway decoy
 repository under pytest's `tmp_path`. That is the only repository other than this one any test
 here touches, it is created and destroyed by the test, and it exists precisely so the redirect
-being guarded against can be attempted somewhere harmless. The protected worktree is never a
-decoy's `repository_root`, and no decoy test writes anywhere under `REPOSITORY_ROOT` (T-1-11).
+being guarded against can be attempted somewhere harmless. Because `addopts` sets
+`--basetemp=.pytest-temp`, that location is inside `REPOSITORY_ROOT` -- but under a gitignored
+directory, so a decoy is never a tracked path and never appears in `git status`. The protected
+worktree is never a decoy's `repository_root`, and no decoy test writes to any tracked path
+(T-1-11).
 
 Per this plan's wave-isolation requirement, no test in this file references the Phase 2
 binding artifact committed by the sibling plan in the same wave -- every real-git test here
@@ -239,7 +242,12 @@ def _git(*args: str, cwd: Path) -> subprocess.CompletedProcess:
 def _decoy_repo(tmp_path: Path) -> tuple[Path, str]:
     """A throwaway repository carrying a deliberately wrong binding artifact.
 
-    Never under `REPOSITORY_ROOT`: pytest's `tmp_path` only.
+    Located under pytest's `tmp_path`. Note that `addopts = "--basetemp=.pytest-temp"` makes that
+    path relative to rootdir, so a decoy does sit *inside* `REPOSITORY_ROOT` -- under the
+    gitignored `.pytest-temp/`. What holds is the property that matters: a decoy is never a
+    tracked path, never appears in `git status`, and the protected worktree is never a decoy's
+    `repository_root` (T-1-11). An earlier version of this docstring said "never under
+    REPOSITORY_ROOT", which was false as written.
     """
     root = tmp_path / "decoy"
     (root / "schemas").mkdir(parents=True)

@@ -463,6 +463,12 @@ def reconstruct_frozen_target_binding(
     # That is the D-11 conflation this project exists to refuse, and it is the same defect fixed
     # in _check_revision_match during plan 02-04 -- fixed there on the supplied side only, while
     # the frozen side kept the original bare-truthiness guard (CR-01).
+    #
+    # Since WR-04 landed, this `.strip()` clause is defence in depth rather than the discriminating
+    # control: every value predicate below already rejects whitespace, so reverting `.strip()`
+    # alone leaves the suite green. The check that fails if the whitespace property regresses is
+    # `test_value_predicates_reject_whitespace`, which asserts it of the predicates directly.
+    # Naming that here rather than leaving this comment to imply a gate it no longer owns.
     target_valid = (
         isinstance(target, dict)
         and all(
@@ -537,12 +543,22 @@ def _check_request_method(
     if not isinstance(live_source_description, dict) or live_source_description.get("accepted") is not True:
         return [RUNTIME_LIVE_SOURCE_SUBSTITUTION_REFUSED], {"live_source_accepted": False}
 
+    # `.strip()`, never bare truthiness -- the same conflation class as CR-01, on the request side
+    # (WR-05). Bare truthiness let `EvidenceRequest("GET", "   ")` reach READY_STATIC: a definite
+    # PASS on a request carrying no path. It also routed a blank *method* to
+    # RUNTIME_EVIDENCE_REQUEST_METHOD_REFUSED -- a tier-2 claim that the method "is not on the
+    # permitted-methods allowlist" -- when the input is malformed rather than refused.
+    #
+    # Deliberately unchanged: a method of " GET " still routes to METHOD_REFUSED, not MALFORMED.
+    # It strips to something non-empty, so it IS a supplied method, just not the permitted one --
+    # exactly as lowercase "get" is. Widening MALFORMED to swallow it would blur the tier boundary
+    # this guard exists to draw.
     if (
         type(evidence_request) is not EvidenceRequest
         or not isinstance(evidence_request.method, str)
-        or not evidence_request.method
+        or not evidence_request.method.strip()
         or not isinstance(evidence_request.path, str)
-        or not evidence_request.path
+        or not evidence_request.path.strip()
     ):
         return [RUNTIME_EVIDENCE_REQUEST_MALFORMED], {
             "observed_method": None,

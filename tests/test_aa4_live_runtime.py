@@ -21,6 +21,7 @@ the runtime reports whatever the provider handed it, not one particular value. P
 enforces the boundary as a permanent gate.
 """
 
+import inspect
 import json
 from pathlib import Path
 
@@ -33,9 +34,16 @@ from hayes_verify.aa4_live_runtime import (
     RUNTIME_BINDING_ARTIFACT_ABSENT_FROM_HEAD,
     RUNTIME_BINDING_ARTIFACT_UNPARSABLE,
     RUNTIME_BINDING_ARTIFACT_WORKTREE_DRIFT,
+    RUNTIME_FROZEN_BINDING_SUBSTITUTION_REFUSED,
+    RUNTIME_LIVE_SOURCE_SUBSTITUTION_REFUSED,
+    RUNTIME_TARGET_REVISION_MISMATCH,
+    FrozenTargetBinding,
+    LiveEnvironmentSource,
     build_ctrl039_runtime_binding,
     build_evidence_request,
     build_live_environment_source,
+    describe_frozen_target_binding,
+    describe_live_environment_source,
     reconstruct_frozen_target_binding,
 )
 
@@ -347,3 +355,139 @@ def test_unparsable_artifact_blocks(mutate):
     result = _build(git_object_provider=_provider(snapshot))
     assert result["state"] == "BLOCKED"
     assert RUNTIME_BINDING_ARTIFACT_UNPARSABLE in _codes(result)
+
+
+# ---- Task 2: RUNTIME-02 / RUNTIME-03 -- distinct constructs, no dispatch, no tuple parameter ----
+
+
+def test_binding_and_live_source_are_not_interchangeable():
+    """The fixture half of ROADMAP criterion 2."""
+    binding, codes, _detail = reconstruct_frozen_target_binding(_provider(_fixture_snapshot()))
+    assert codes == []
+    live_source = build_live_environment_source()
+
+    # 1. A binding where a live source is expected is refused by name.
+    refusal_one = describe_live_environment_source(binding)
+    assert refusal_one["refusal_code"] == RUNTIME_LIVE_SOURCE_SUBSTITUTION_REFUSED
+    assert refusal_one["accepted"] is False
+
+    # 2. A live source where a binding is expected is refused by name.
+    refusal_two = describe_frozen_target_binding(live_source)
+    assert refusal_two["refusal_code"] == RUNTIME_FROZEN_BINDING_SUBSTITUTION_REFUSED
+    assert refusal_two["accepted"] is False
+
+    # 3. Non-vacuity: each is accepted in its own right.
+    assert describe_frozen_target_binding(binding)["accepted"] is True
+    assert describe_live_environment_source(live_source)["accepted"] is True
+
+    # 4. No shared field name.
+    assert set(FrozenTargetBinding._fields) & set(LiveEnvironmentSource._fields) == set()
+
+
+def test_binding_and_live_source_share_no_mutable_state():
+    """The 'no shared mutable state' half of criterion 2, stated executably."""
+    binding_one, _codes_one, _detail_one = reconstruct_frozen_target_binding(
+        _provider(_fixture_snapshot())
+    )
+    binding_two, _codes_two, _detail_two = reconstruct_frozen_target_binding(
+        _provider(_fixture_snapshot())
+    )
+    live_one = build_live_environment_source()
+    live_two = build_live_environment_source()
+
+    for value in (binding_one, live_one):
+        assert not hasattr(value, "__dict__")
+        with pytest.raises(AttributeError):
+            value.__setattr__("injected", "value")
+
+    def _mutable_members(instance):
+        return [member for member in instance if isinstance(member, (list, dict, set))]
+
+    assert _mutable_members(binding_one) == []
+    assert _mutable_members(binding_two) == []
+    assert _mutable_members(live_one) == []
+    assert _mutable_members(live_two) == []
+
+    binding_one_ids = {id(member) for member in binding_one}
+    binding_two_ids = {id(member) for member in binding_two}
+    assert binding_one_ids.isdisjoint(binding_two_ids) or all(
+        isinstance(member, (str, bool, tuple)) for member in binding_one
+    )
+
+    live_one_ids = {id(member) for member in live_one}
+    live_two_ids = {id(member) for member in live_two}
+    assert live_one_ids.isdisjoint(live_two_ids) or all(
+        isinstance(member, (str, bool, tuple)) for member in live_one
+    )
+
+
+def test_passing_a_binding_as_the_live_source_blocks_by_name():
+    binding, codes, _detail = reconstruct_frozen_target_binding(_provider(_fixture_snapshot()))
+    assert codes == []
+    result = _build(live_environment_source=binding)
+    assert result["state"] == "BLOCKED"
+    assert RUNTIME_LIVE_SOURCE_SUBSTITUTION_REFUSED in _codes(result)
+    assert _check(result, "request_method")["verdict"] == "FAIL"
+
+
+@pytest.mark.parametrize("method", ["GET", "POST", "get", "DELETE", "PUT", "PATCH"])
+def test_dispatcher_is_never_invoked(method):
+    """No dispatcher is invoked on any evidence-request method path, including the accepted
+    `GET` path -- the case a refusal-only test would miss. This is the executable form of D2-09's
+    'the capability does not exist rather than being guarded'."""
+
+    def _dispatcher(_request):
+        pytest.fail(f"dispatcher must never be invoked for method {method!r}")
+
+    live_source = build_live_environment_source(dispatcher=_dispatcher)
+    _build(
+        live_environment_source=live_source,
+        evidence_request=build_evidence_request(method, "/repos/example-org/example-repo"),
+    )
+
+
+def test_build_function_signature_has_no_tuple_parameter():
+    """RUNTIME-03's structural half: the target tuple cannot enter from a caller, so the only
+    route left is the provider seam."""
+    _TUPLE_BEARING_PARAMETER_NAMES = (
+        "repository_registry_identity",
+        "repository_identity",
+        "immutable_repository_revision",
+        "scope",
+        "reviewer_identity",
+        "target",
+        "target_tuple",
+        "binding",
+        "frozen_binding",
+    )
+    signature = inspect.signature(build_ctrl039_runtime_binding)
+    parameter_names = list(signature.parameters)
+    assert parameter_names == [
+        "git_object_provider",
+        "operator_identity_provider",
+        "live_environment_source",
+        "evidence_request",
+        "supplied_revision",
+        "provenance",
+    ]
+    assert all(
+        parameter.kind is inspect.Parameter.KEYWORD_ONLY
+        for parameter in signature.parameters.values()
+    )
+    assert set(parameter_names).isdisjoint(set(_TUPLE_BEARING_PARAMETER_NAMES))
+
+
+def test_supplied_revision_is_compared_never_adopted():
+    """The second half of RUNTIME-03: a caller-supplied revision is a thing to be checked, never
+    a thing to be believed."""
+    snapshot = _fixture_snapshot()
+    result = _build(git_object_provider=_provider(snapshot), supplied_revision="f" * 40)
+    assert result["state"] == "BLOCKED"
+    assert RUNTIME_TARGET_REVISION_MISMATCH in _codes(result)
+
+    binding, codes, _detail = reconstruct_frozen_target_binding(_provider(snapshot))
+    assert codes == []
+    assert binding.immutable_repository_revision == snapshot["committed_blob_parsed"]["target"][
+        "immutable_repository_revision"
+    ]
+    assert binding.immutable_repository_revision != "f" * 40

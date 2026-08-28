@@ -308,11 +308,31 @@ def _check_permissions(state: dict) -> tuple[list[str], dict]:
 
 def _check_credential(verdict: dict) -> tuple[list[str], dict]:
     available = verdict.get("available")
-    failure_code = verdict.get("failure_code")
 
-    if available is True:
+    # Finding A (01-INSPECTION-RECOMMENDATION.md) / D-11: `available` is the decisive field, and
+    # anything that is not a genuine bool means the provider did not report a verdict this module
+    # can act on. That is a "could not verify" condition, not a verified provisioning failure.
+    # Recording it as the latter stated a falsehood in the record ("credential_provider reported
+    # the credential is not available" when it reported something unparseable) AND demoted the
+    # condition to the last entry of PRIMARY_REASON_PRECEDENCE, below every verified-and-failed
+    # code -- inverting the ordering D-11 exists to guarantee. `isinstance(..., bool)` is required
+    # rather than a truthiness test: `1`/`"yes"` are not verdicts.
+    if not isinstance(available, bool):
+        detail = {
+            "available": None,
+            "provider_failure_code": None,
+            "recognized_failure": False,
+            "provider_available_type": type(available).__name__,
+        }
+        return [LAUNCH_CREDENTIAL_VERDICT_MALFORMED], detail
+
+    if available:
         return [], {"available": True}
 
+    # `available is False` is a genuine, verified provisioning failure. An unusable `failure_code`
+    # does not demote it -- the decisive field parsed, so the failure is known; only the code is
+    # missing, which `provider_failure_code: None` records honestly.
+    failure_code = verdict.get("failure_code")
     provider_failure_code = failure_code if isinstance(failure_code, str) else None
     detail = {
         "available": False,

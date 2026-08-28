@@ -479,6 +479,86 @@ def test_credential_provider_non_dict_uses_credential_seam_code():
     assert result["primary_reason"] == LAUNCH_CREDENTIAL_VERDICT_MALFORMED
 
 
+@pytest.mark.parametrize(
+    "verdict",
+    [
+        {},
+        {"failure_code": "0x8009000B"},
+        {"available": None},
+        {"available": "yes"},
+        {"available": "false"},
+        {"available": 1},
+        {"available": 0},
+    ],
+    ids=[
+        "empty_dict",
+        "failure_code_without_available",
+        "available_none",
+        "available_truthy_string",
+        "available_falsy_string",
+        "available_int_one",
+        "available_int_zero",
+    ],
+)
+def test_malformed_credential_verdict_is_named_distinctly(verdict):
+    """Finding A regression (01-INSPECTION-RECOMMENDATION.md): a credential provider returning a
+    *dict* whose `available` is not a genuine bool has not reported a verdict this module can act
+    on. That is a "could not verify" condition and must be named LAUNCH_CREDENTIAL_VERDICT_MALFORMED
+    -- never LAUNCH_CREDENTIAL_PROVISIONING_FAILED, which asserts the provider affirmatively
+    reported unavailability.
+
+    Before this fix, LAUNCH_CREDENTIAL_VERDICT_MALFORMED was reachable only for a non-dict result
+    (CR-02(a)); every case above fell through to PROVISIONING_FAILED. Note `1`/`0` are included
+    deliberately: a truthiness test would have accepted `1` as available and rejected `0` as a
+    verified failure, so `isinstance(..., bool)` is the load-bearing part of the fix.
+    """
+    result = _build(credential_provider=lambda: verdict)
+    assert result["state"] == "BLOCKED"
+    codes = _codes(result)
+    assert LAUNCH_CREDENTIAL_VERDICT_MALFORMED in codes
+    assert LAUNCH_CREDENTIAL_PROVISIONING_FAILED not in codes
+    assert LAUNCH_INSTALLATION_STATE_MALFORMED not in codes
+    assert _check(result, "credential")["verdict"] == "FAIL"
+
+    detail = result["detail"]["credential"]
+    assert detail["available"] is None
+    assert detail["provider_failure_code"] is None
+    assert detail["recognized_failure"] is False
+
+
+def test_malformed_credential_verdict_outranks_a_verified_failure():
+    """D-11 precedence, the substantive half of Finding A: a "could not verify" credential verdict
+    must outrank a verified-and-failed code from another seam. LAUNCH_CREDENTIAL_VERDICT_MALFORMED
+    ranks 3rd in PRIMARY_REASON_PRECEDENCE while LAUNCH_CREDENTIAL_PROVISIONING_FAILED ranks last,
+    so the old misattribution silently demoted the condition below a mere permission shortfall.
+    """
+    result = _build(
+        installation_state_provider=state_provider(permissions={"metadata": "read"}),
+        credential_provider=lambda: {"available": "yes"},
+    )
+    codes = _codes(result)
+    assert LAUNCH_CREDENTIAL_VERDICT_MALFORMED in codes
+    assert LAUNCH_PERMISSION_SHORTFALL in codes
+    assert result["primary_reason"] == LAUNCH_CREDENTIAL_VERDICT_MALFORMED
+
+
+def test_genuine_unavailability_is_still_a_provisioning_failure():
+    """The fix must not over-reach: `available: False` is a real bool, so the provider *did* report
+    unavailability. That stays LAUNCH_CREDENTIAL_PROVISIONING_FAILED, and an unusable
+    `failure_code` does not demote it -- the decisive field parsed."""
+    for failure_code in ("0x8009000B", None, "", 42, ["not-a-string"]):
+        result = _build(
+            credential_provider=lambda fc=failure_code: {"available": False, "failure_code": fc}
+        )
+        codes = _codes(result)
+        assert LAUNCH_CREDENTIAL_PROVISIONING_FAILED in codes, failure_code
+        assert LAUNCH_CREDENTIAL_VERDICT_MALFORMED not in codes, failure_code
+        detail = result["detail"]["credential"]
+        assert detail["available"] is False
+        expected = failure_code if isinstance(failure_code, str) else None
+        assert detail["provider_failure_code"] == expected
+
+
 def test_scope_and_permissions_malformed_details_both_survive():
     """CR-02(b) regression: when scope and permissions independently emit the same
     LAUNCH_INSTALLATION_STATE_MALFORMED code, the shared reason's detail must retain both

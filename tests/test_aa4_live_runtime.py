@@ -48,6 +48,7 @@ from hayes_verify.aa4_live_runtime import (
     RUNTIME_PROVENANCE_MALFORMED,
     RUNTIME_SUPPLIED_REVISION_MALFORMED,
     RUNTIME_TARGET_REVISION_MISMATCH,
+    TARGET_TUPLE_FIELDS,
     EvidenceRequest,
     FrozenTargetBinding,
     LiveEnvironmentSource,
@@ -367,6 +368,119 @@ def test_unparsable_artifact_blocks(mutate):
     result = _build(git_object_provider=_provider(snapshot))
     assert result["state"] == "BLOCKED"
     assert RUNTIME_BINDING_ARTIFACT_UNPARSABLE in _codes(result)
+
+
+# ---- CR-01 regression: whitespace-only COMMITTED fields ----------------------------------------
+#
+# The parametrization above covers "" for a committed field, and the supplied-revision suite
+# covers "   " -- but no test covered a whitespace-only *committed* field, and that asymmetry is
+# exactly how plan 02-04's D-11 fix stopped one line short. `reconstruct_frozen_target_binding`
+# kept a bare-truthiness guard, so "   " reconstructed cleanly and every downstream check then
+# compared against a value that is not a value.
+
+
+_WHITESPACE_VALUES = ("   ", "\t", "\n", " \t\n ")
+
+
+def _committed_blob(target: dict, reviewer_identity: str) -> dict:
+    return {
+        "artifact_id": "FIXTURE",
+        "schema_version": "1.0.0",
+        "target": target,
+        "reviewer_identity": reviewer_identity,
+    }
+
+
+@pytest.mark.parametrize("field", list(TARGET_TUPLE_FIELDS))
+@pytest.mark.parametrize("blank", _WHITESPACE_VALUES)
+def test_whitespace_only_committed_target_field_is_unparsable(field, blank):
+    """Every committed tuple field, not just the revision: a value that strips to nothing is
+    could-not-verify (tier 1), never a reconstructed binding."""
+    snapshot = _fixture_snapshot(
+        committed_blob_parsed=_committed_blob(
+            _fixture_target(**{field: blank}), "fixture-reviewer"
+        )
+    )
+    binding, codes, _detail = reconstruct_frozen_target_binding(_provider(snapshot))
+    assert codes == [RUNTIME_BINDING_ARTIFACT_UNPARSABLE]
+    assert binding is None
+
+    result = _build(git_object_provider=_provider(snapshot))
+    assert result["state"] == "BLOCKED"
+    assert RUNTIME_BINDING_ARTIFACT_UNPARSABLE in _codes(result)
+
+
+@pytest.mark.parametrize("blank", _WHITESPACE_VALUES)
+def test_whitespace_only_committed_reviewer_identity_is_unparsable(blank):
+    snapshot = _fixture_snapshot(
+        committed_blob_parsed=_committed_blob(_fixture_target(), blank)
+    )
+    binding, codes, _detail = reconstruct_frozen_target_binding(_provider(snapshot))
+    assert codes == [RUNTIME_BINDING_ARTIFACT_UNPARSABLE]
+    assert binding is None
+
+
+@pytest.mark.parametrize("blank", _WHITESPACE_VALUES)
+def test_whitespace_reviewer_identity_cannot_yield_a_verified_non_collision(blank):
+    """The worst measured consequence of CR-01, and the reason it is a blocker rather than a
+    tidiness issue.
+
+    With a whitespace-only committed reviewer identity, the old guard reconstructed a binding and
+    `_check_identity_collision` then evaluated `login.strip().casefold() == ""`, which nothing
+    non-blank equals. The operator here *is* the reviewer of record, so the correct outcome is a
+    governed stop; the defect recorded `identity_collision: PASS` and `state: READY_STATIC` -- a
+    verified non-collision for a binding whose reviewer of record is unknown. That is the RUNTIME-06
+    / D2-14 control silently defeated, and it inverts D-11's precedence exactly as Phase 1's
+    Finding A did.
+    """
+    snapshot = _fixture_snapshot(
+        committed_blob_parsed=_committed_blob(_fixture_target(), blank)
+    )
+    result = _build(
+        git_object_provider=_provider(snapshot),
+        operator_identity_provider=_operator("fixture-reviewer"),
+    )
+    assert result["state"] == "BLOCKED"
+    assert RUNTIME_BINDING_ARTIFACT_UNPARSABLE in _codes(result)
+    assert _check(result, "identity_collision")["verdict"] != "PASS"
+
+
+@pytest.mark.parametrize("blank", _WHITESPACE_VALUES)
+def test_whitespace_committed_revision_is_unparsable_not_a_verified_mismatch(blank):
+    """The mirror image: could-not-verify recorded as verified-and-failed.
+
+    A whitespace-only *committed* revision made the comparison report
+    `RUNTIME_TARGET_REVISION_MISMATCH` -- a tier-2 claim that "the supplied revision does not match
+    the frozen binding's revision" -- when the frozen binding had no usable revision to compare.
+    """
+    snapshot = _fixture_snapshot(
+        committed_blob_parsed=_committed_blob(
+            _fixture_target(immutable_repository_revision=blank), "fixture-reviewer"
+        )
+    )
+    result = _build(git_object_provider=_provider(snapshot), supplied_revision="a" * 40)
+    assert result["state"] == "BLOCKED"
+    assert result["primary_reason"] == RUNTIME_BINDING_ARTIFACT_UNPARSABLE
+    assert RUNTIME_TARGET_REVISION_MISMATCH not in _codes(result)
+
+
+def test_no_blank_committed_field_ever_reaches_ready_static():
+    """The standing invariant behind the four tests above, asserted as a sweep rather than as a
+    list of cases, so a future field added to `TARGET_TUPLE_FIELDS` is covered on the day it is
+    added rather than the day someone remembers to extend a parametrization."""
+    for blank in _WHITESPACE_VALUES:
+        cases = [_committed_blob(_fixture_target(), blank)]
+        cases += [
+            _committed_blob(_fixture_target(**{field: blank}), "fixture-reviewer")
+            for field in TARGET_TUPLE_FIELDS
+        ]
+        for parsed in cases:
+            result = _build(
+                git_object_provider=_provider(_fixture_snapshot(committed_blob_parsed=parsed)),
+                operator_identity_provider=_operator("fixture-reviewer"),
+            )
+            assert result["state"] != "READY_STATIC"
+            assert _check(result, "identity_collision")["verdict"] != "PASS"
 
 
 # ---- Task 2: RUNTIME-02 / RUNTIME-03 -- distinct constructs, no dispatch, no tuple parameter ----

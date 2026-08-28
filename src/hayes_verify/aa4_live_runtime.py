@@ -371,10 +371,17 @@ def reconstruct_frozen_target_binding(
     parsed = snapshot.get("committed_blob_parsed")
     target = parsed.get("target") if isinstance(parsed, dict) else None
     reviewer_identity = parsed.get("reviewer_identity") if isinstance(parsed, dict) else None
+    # `.strip()`, never bare truthiness: "   " is truthy, and a whitespace-only committed value
+    # accepted here reconstructs a binding whose reviewer of record is unknown, after which
+    # _check_identity_collision compares against "" and records a *verified non-collision* PASS.
+    # That is the D-11 conflation this project exists to refuse, and it is the same defect fixed
+    # in _check_revision_match during plan 02-04 -- fixed there on the supplied side only, while
+    # the frozen side kept the original bare-truthiness guard (CR-01).
     target_valid = isinstance(target, dict) and all(
-        isinstance(target.get(field), str) and target.get(field) for field in TARGET_TUPLE_FIELDS
+        isinstance(target.get(field), str) and bool(target.get(field).strip())
+        for field in TARGET_TUPLE_FIELDS
     )
-    reviewer_valid = isinstance(reviewer_identity, str) and bool(reviewer_identity)
+    reviewer_valid = isinstance(reviewer_identity, str) and bool(reviewer_identity.strip())
     if not (isinstance(parsed, dict) and target_valid and reviewer_valid):
         parse_error = snapshot.get("committed_blob_parse_error")
         detail = {

@@ -66,7 +66,7 @@ Plans:
 - [x] 01-02-PLAN.md — Shared AA4 governed-result envelope schema and its conformance test with six malformation controls
 - [x] 01-03-PLAN.md — The launcher module: frozen constants, Protocol seams, thirteen-code reason vocabulary, four checks, governed envelope
 - [x] 01-04-PLAN.md — Behavioural fixture suite covering every LAUNCH governed-stop path with its specific reason code
-- [ ] 01-05-PLAN.md — Launcher structural purity assertions, repository key-material sweep, and the two-sentinel secret canary
+- [x] 01-05-PLAN.md — Launcher structural purity assertions, repository key-material sweep, and the two-sentinel secret canary
 - [ ] 01-06-PLAN.md — Phase gate: full suite, scoped lint, preservation attestation, and the human code inspection criterion 4 requires
 
 ### Phase 2: CTRL-039 Live Runtime & Frozen Binding

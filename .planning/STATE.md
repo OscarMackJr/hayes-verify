@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Complete AA4 work - D8 implementation and readiness
 status: executing
-stopped_at: Completed 01-04-PLAN.md
-last_updated: "2026-08-28T04:42:49.439Z"
+stopped_at: Completed 01-05-PLAN.md
+last_updated: "2026-08-28T04:59:45.094Z"
 last_activity: 2026-08-28
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 6
-  completed_plans: 4
-  percent: 67
+  completed_plans: 5
+  percent: 83
 ---
 
 # Project State
@@ -26,11 +26,11 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 ## Current Position
 
 Phase: 01 (github-app-launcher) — EXECUTING
-Plan: 5 of 6
+Plan: 6 of 6
 Status: Ready to execute
 Last activity: 2026-08-28
 
-Progress: [███████░░░] 67%
+Progress: [████████░░] 83%
 
 ## Performance Metrics
 
@@ -56,6 +56,7 @@ Progress: [███████░░░] 67%
 | Phase 01 P02 | 15 | 2 tasks | 2 files |
 | Phase 01 P03 | 15min | 2 tasks | 1 files |
 | Phase 01 P04 | 20min | 3 tasks | 1 files |
+| Phase 01 P05 | 25min | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -76,6 +77,9 @@ Recent decisions affecting current work:
 - [Phase 01]: 01-03: A non-dict credential verdict is recorded with LAUNCH_INSTALLATION_STATE_MALFORMED (no dedicated credential-malformed code exists among the frozen thirteen), per the plan's explicit instruction
 - [Phase 01]: 01-04: Detail-field assertions use the module's actual key names (shortfall/over_grant/level_escalated/unrecognized) rather than the plan action text's literal LAUNCH_PERMISSION_SHORTFALL-as-key wording, since the shipped 01-03 module (out of this plan's file scope) names fields after the deviation class
 - [Phase 01]: 01-04: Import block grown incrementally across the plan's own task commits (Task 1 imports only what Task 1 uses, Tasks 2/3 extend the same statement) so each atomic commit stays ruff F401-clean
+- [Phase ?]: 01-05: this file's own repo-relative path (_THIS_FILE_ENTRY) is excluded from the byte-content key-material scan (not from existence/set-equality checks), since it necessarily carries the detector pattern strings and the synthetic PEM-header non-vacuity control as literal Python constants
+- [Phase ?]: 01-05: import block extended incrementally per task commit, matching the 01-04 convention
+- [Phase ?]: 01-05: the two log-leak channels in test_canary_harness_detects_deliberate_leak use uniquely uuid-named loggers rather than distinct sentinel text, so the caplog-miss assertion for the propagate=False channel is unambiguous
 
 ### Pending Todos
 
@@ -97,6 +101,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-08-28T04:42:49.420Z
-Stopped at: Completed 01-04-PLAN.md
+Last session: 2026-08-28T04:59:45.069Z
+Stopped at: Completed 01-05-PLAN.md
 Resume file: None

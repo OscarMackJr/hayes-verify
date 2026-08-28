@@ -413,7 +413,7 @@ def _check_revision_match(
 ) -> tuple[list[str], dict]:
     """The single comparison boundary for RUNTIME-04 (D2-12). Never records the frozen binding's
     own revision value in the returned detail."""
-    if not isinstance(supplied_revision, str) or not supplied_revision:
+    if not isinstance(supplied_revision, str) or not supplied_revision.strip():
         return [RUNTIME_SUPPLIED_REVISION_MALFORMED], {"supplied_revision": None}
     if binding is None:
         # The reconstruction itself failed, so the comparison cannot be performed. Propagate the

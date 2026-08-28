@@ -30,13 +30,25 @@ from jsonschema import Draft202012Validator
 
 from hayes_verify.aa4_git_object_provider import GitObjectSnapshotProvider
 from hayes_verify.aa4_live_runtime import (
+    ALL_REASON_CODES,
     CHECK_NAMES,
+    PRIMARY_REASON_PRECEDENCE,
     RUNTIME_BINDING_ARTIFACT_ABSENT_FROM_HEAD,
     RUNTIME_BINDING_ARTIFACT_UNPARSABLE,
     RUNTIME_BINDING_ARTIFACT_WORKTREE_DRIFT,
+    RUNTIME_EVIDENCE_REQUEST_MALFORMED,
+    RUNTIME_EVIDENCE_REQUEST_METHOD_REFUSED,
     RUNTIME_FROZEN_BINDING_SUBSTITUTION_REFUSED,
+    RUNTIME_GIT_OBJECT_PROVIDER_UNAVAILABLE,
+    RUNTIME_GIT_OBJECT_RESULT_MALFORMED,
     RUNTIME_LIVE_SOURCE_SUBSTITUTION_REFUSED,
+    RUNTIME_OPERATOR_IDENTITY_MALFORMED,
+    RUNTIME_OPERATOR_IDENTITY_PROVIDER_UNAVAILABLE,
+    RUNTIME_OPERATOR_REVIEWER_IDENTITY_COLLISION,
+    RUNTIME_PROVENANCE_MALFORMED,
+    RUNTIME_SUPPLIED_REVISION_MALFORMED,
     RUNTIME_TARGET_REVISION_MISMATCH,
+    EvidenceRequest,
     FrozenTargetBinding,
     LiveEnvironmentSource,
     build_ctrl039_runtime_binding,
@@ -491,3 +503,223 @@ def test_supplied_revision_is_compared_never_adopted():
         "immutable_repository_revision"
     ]
     assert binding.immutable_repository_revision != "f" * 40
+
+
+# ---- Task 3: RUNTIME-04, RUNTIME-05, RUNTIME-06, and the precedence invariant -------------------
+
+
+def test_revision_mismatch_blocks_with_named_reason():
+    snapshot = _fixture_snapshot()
+    committed_revision = snapshot["committed_blob_parsed"]["target"][
+        "immutable_repository_revision"
+    ]
+
+    mismatched = _build(git_object_provider=_provider(snapshot), supplied_revision="e" * 40)
+    assert mismatched["state"] == "BLOCKED"
+    assert mismatched["primary_reason"] == RUNTIME_TARGET_REVISION_MISMATCH
+    assert _check(mismatched, "revision_match")["verdict"] == "FAIL"
+    reason = next(
+        r for r in mismatched["reasons"] if r["code"] == RUNTIME_TARGET_REVISION_MISMATCH
+    )
+    assert json.dumps(reason["detail"]).lower().count(committed_revision.lower()) == 0
+
+    matching = _build(git_object_provider=_provider(snapshot), supplied_revision=committed_revision)
+    assert matching["state"] == "READY_STATIC"
+    assert _check(matching, "revision_match")["verdict"] == "PASS"
+
+
+@pytest.mark.parametrize("bad_revision", [None, "", "   ", 0, [], {}])
+def test_malformed_supplied_revision_is_its_own_code(bad_revision):
+    result = _build(supplied_revision=bad_revision)
+    assert result["state"] == "BLOCKED"
+    assert RUNTIME_SUPPLIED_REVISION_MALFORMED in _codes(result)
+    assert RUNTIME_TARGET_REVISION_MISMATCH not in _codes(result)
+
+
+@pytest.mark.parametrize("method", ["POST", "PUT", "DELETE", "PATCH", "HEAD", "get"])
+def test_non_get_request_rejected(method):
+    """`src/hayes_verify/pilots/github_collectors.py` never passes `-X` to `gh api`, so its
+    GET-only behaviour is implicit and nothing in that file enforces it structurally; this check
+    is real enforcement built on a request object this phase owns (D2-10), not a delegation to a
+    constraint that does not exist."""
+    result = _build(evidence_request=build_evidence_request(method, "/repos/example-org/x"))
+    assert result["state"] == "BLOCKED"
+    assert result["primary_reason"] == RUNTIME_EVIDENCE_REQUEST_METHOD_REFUSED
+    assert _check(result, "request_method")["verdict"] == "FAIL"
+
+    control = _build(evidence_request=build_evidence_request("GET", "/repos/example-org/x"))
+    assert control["state"] == "READY_STATIC"
+    assert _check(control, "request_method")["verdict"] == "PASS"
+
+
+@pytest.mark.parametrize(
+    "malformed_request",
+    [
+        {"method": "GET", "path": "/x"},
+        ("GET", "/x"),
+        EvidenceRequest(method=1, path="/x"),
+        EvidenceRequest(method="GET", path=""),
+        None,
+    ],
+)
+def test_malformed_evidence_request_is_its_own_code(malformed_request):
+    result = _build(evidence_request=malformed_request)
+    assert result["state"] == "BLOCKED"
+    assert RUNTIME_EVIDENCE_REQUEST_MALFORMED in _codes(result)
+    assert RUNTIME_EVIDENCE_REQUEST_METHOD_REFUSED not in _codes(result)
+
+
+@pytest.mark.parametrize(
+    ("operator_login", "expect_collision"),
+    [
+        ("fixture-reviewer", True),
+        ("FIXTURE-REVIEWER", True),
+        ("  fixture-reviewer  ", True),
+        ("  FIXTURE-REVIEWER  ", True),
+        # Non-vacuity control -- a distinct operator identity must not collide, reported as its
+        # own passing parametrization so pytest's own count proves this test is not vacuous.
+        ("someone-else", False),
+    ],
+)
+def test_operator_reviewer_collision_blocks(operator_login, expect_collision):
+    result = _build(operator_identity_provider=_operator(operator_login))
+    dumped = json.dumps(result)
+    assert "fixture-reviewer" not in dumped.lower()
+    if expect_collision:
+        assert result["state"] == "BLOCKED"
+        assert result["primary_reason"] == RUNTIME_OPERATOR_REVIEWER_IDENTITY_COLLISION
+        assert _check(result, "identity_collision")["verdict"] == "FAIL"
+    else:
+        assert result["state"] == "READY_STATIC"
+        assert _check(result, "identity_collision")["verdict"] == "PASS"
+
+
+def test_operator_reviewer_identities_never_appear_verbatim_in_record():
+    """Neither identity string appears verbatim in the serialized record, in every collision
+    case."""
+    for operator_login in (
+        "fixture-reviewer",
+        "FIXTURE-REVIEWER",
+        "  fixture-reviewer  ",
+    ):
+        result = _build(operator_identity_provider=_operator(operator_login))
+        dumped = json.dumps(result)
+        assert "fixture-reviewer" not in dumped
+        assert operator_login not in dumped
+
+
+@pytest.mark.parametrize(
+    "operator_result",
+    [
+        {},
+        {"github_login": None},
+        {"github_login": ""},
+        {"github_login": "   "},
+        {"github_login": 42},
+        {"github_login": ["fixture-reviewer"]},
+    ],
+)
+def test_absent_operator_identity_is_could_not_verify_not_a_pass(operator_result):
+    """The D2-14 case, and the direct descendant of Phase 1's Finding A."""
+    result = _build(operator_identity_provider=lambda: operator_result)
+    assert result["state"] != "READY_STATIC"
+    assert result["primary_reason"] == RUNTIME_OPERATOR_IDENTITY_MALFORMED
+    assert RUNTIME_OPERATOR_REVIEWER_IDENTITY_COLLISION not in _codes(result)
+
+    malformed_index = PRIMARY_REASON_PRECEDENCE.index(RUNTIME_OPERATOR_IDENTITY_MALFORMED)
+    verified_and_failed = (
+        RUNTIME_BINDING_ARTIFACT_WORKTREE_DRIFT,
+        RUNTIME_TARGET_REVISION_MISMATCH,
+        RUNTIME_EVIDENCE_REQUEST_METHOD_REFUSED,
+        RUNTIME_OPERATOR_REVIEWER_IDENTITY_COLLISION,
+    )
+    for code in verified_and_failed:
+        assert malformed_index < PRIMARY_REASON_PRECEDENCE.index(code)
+
+
+def test_git_object_provider_exception_is_converted():
+    result = _build(git_object_provider=_raising_provider(RuntimeError("boom")))
+    assert result["state"] == "BLOCKED"
+    assert result["primary_reason"] == RUNTIME_GIT_OBJECT_PROVIDER_UNAVAILABLE
+    reason = next(
+        r for r in result["reasons"] if r["code"] == RUNTIME_GIT_OBJECT_PROVIDER_UNAVAILABLE
+    )
+    binding_detail = reason["detail"].get("binding", reason["detail"].get("tuple_reconstruction"))
+    assert binding_detail is not None
+    assert binding_detail.get("provider_exception_type") == "RuntimeError"
+
+
+def test_operator_identity_provider_exception_is_converted():
+    result = _build(operator_identity_provider=_raising_provider(RuntimeError("boom")))
+    assert result["state"] == "BLOCKED"
+    assert result["primary_reason"] == RUNTIME_OPERATOR_IDENTITY_PROVIDER_UNAVAILABLE
+
+
+@pytest.mark.parametrize("bad_result", ["not-a-dict", ["a", "list"], 42])
+def test_git_object_provider_non_dict_is_malformed(bad_result):
+    result = _build(git_object_provider=lambda: bad_result)
+    assert result["state"] == "BLOCKED"
+    assert RUNTIME_GIT_OBJECT_RESULT_MALFORMED in _codes(result)
+
+
+@pytest.mark.parametrize("bad_result", ["not-a-dict", ["a", "list"], 42])
+def test_operator_identity_provider_non_dict_is_malformed(bad_result):
+    result = _build(operator_identity_provider=lambda: bad_result)
+    assert result["state"] == "BLOCKED"
+    assert RUNTIME_OPERATOR_IDENTITY_MALFORMED in _codes(result)
+
+
+def test_primary_reason_precedence_is_frozen():
+    could_not_verify_group = PRIMARY_REASON_PRECEDENCE[:10]
+    verified_and_failed_group = PRIMARY_REASON_PRECEDENCE[10:]
+
+    assert len(PRIMARY_REASON_PRECEDENCE) == len(set(PRIMARY_REASON_PRECEDENCE))
+    assert could_not_verify_group == (
+        RUNTIME_GIT_OBJECT_PROVIDER_UNAVAILABLE,
+        RUNTIME_OPERATOR_IDENTITY_PROVIDER_UNAVAILABLE,
+        RUNTIME_GIT_OBJECT_RESULT_MALFORMED,
+        RUNTIME_OPERATOR_IDENTITY_MALFORMED,
+        RUNTIME_BINDING_ARTIFACT_ABSENT_FROM_HEAD,
+        RUNTIME_BINDING_ARTIFACT_UNPARSABLE,
+        RUNTIME_LIVE_SOURCE_SUBSTITUTION_REFUSED,
+        RUNTIME_EVIDENCE_REQUEST_MALFORMED,
+        RUNTIME_SUPPLIED_REVISION_MALFORMED,
+        RUNTIME_PROVENANCE_MALFORMED,
+    )
+    assert verified_and_failed_group == (
+        RUNTIME_BINDING_ARTIFACT_WORKTREE_DRIFT,
+        RUNTIME_TARGET_REVISION_MISMATCH,
+        RUNTIME_EVIDENCE_REQUEST_METHOD_REFUSED,
+        RUNTIME_OPERATOR_REVIEWER_IDENTITY_COLLISION,
+    )
+    assert set(ALL_REASON_CODES) - set(PRIMARY_REASON_PRECEDENCE) == {
+        RUNTIME_FROZEN_BINDING_SUBSTITUTION_REFUSED
+    }
+    for code in ALL_REASON_CODES:
+        assert isinstance(code, str)
+        assert code.startswith("RUNTIME_")
+
+
+def test_simultaneous_stops_resolve_by_precedence():
+    """The ordering invariant exercised end to end rather than only asserted about a constant."""
+    snapshot = _fixture_snapshot(committed_blob_present=False, committed_blob_parsed=None)
+    result = _build(
+        git_object_provider=_provider(snapshot),
+        operator_identity_provider=lambda: {"github_login": ""},
+        evidence_request=build_evidence_request("POST", "/x"),
+        supplied_revision="mismatch-value-that-is-forty-characters!",
+    )
+    assert result["state"] == "BLOCKED"
+    codes = _codes(result)
+    assert len(codes) >= 3
+
+    verified_and_failed = (
+        RUNTIME_BINDING_ARTIFACT_WORKTREE_DRIFT,
+        RUNTIME_TARGET_REVISION_MISMATCH,
+        RUNTIME_EVIDENCE_REQUEST_METHOD_REFUSED,
+        RUNTIME_OPERATOR_REVIEWER_IDENTITY_COLLISION,
+    )
+    assert result["primary_reason"] not in verified_and_failed
+
+    present_indices = [PRIMARY_REASON_PRECEDENCE.index(code) for code in codes]
+    assert present_indices == sorted(present_indices)

@@ -20,7 +20,7 @@
 - [ ] **LAUNCH-03**: Launcher declares its required read-only permission set (`metadata`, `contents`, `actions`, `administration`, `security_events`) and refuses to proceed when the installation grants less
 - [ ] **LAUNCH-04**: Launcher refuses to proceed when installation scope is not selected-repository limited to `REPO-001`
 - [x] **LAUNCH-05**: Launcher issues no token and performs no network call in static mode
-- [ ] **LAUNCH-06**: Launcher emits a governed BLOCKED state with a named reason when credential provisioning fails (including DPAPI `0x8009000B`), rather than falling back to an unauthenticated client
+- [x] **LAUNCH-06**: Launcher emits a governed BLOCKED state with a named reason when credential provisioning fails (including DPAPI `0x8009000B`), rather than falling back to an unauthenticated client
 
 ### CTRL-039 Live Runtime — `aa4_live_runtime.py`
 
@@ -106,7 +106,7 @@ Deferred. Tracked but not in this roadmap.
 | LAUNCH-03 | Phase 1 | Pending |
 | LAUNCH-04 | Phase 1 | Pending |
 | LAUNCH-05 | Phase 1 | Complete |
-| LAUNCH-06 | Phase 1 | Pending |
+| LAUNCH-06 | Phase 1 | Complete |
 | RUNTIME-01 | Phase 2 | Pending |
 | RUNTIME-02 | Phase 2 | Pending |
 | RUNTIME-03 | Phase 2 | Pending |

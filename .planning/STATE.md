@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Complete AA4 work - D8 implementation and readiness
 status: executing
-stopped_at: Completed 01-01-PLAN.md
-last_updated: "2026-08-28T04:04:31.819Z"
+stopped_at: Completed 01-02-PLAN.md
+last_updated: "2026-08-28T04:12:12.694Z"
 last_activity: 2026-08-28
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 6
-  completed_plans: 1
-  percent: 17
+  completed_plans: 2
+  percent: 33
 ---
 
 # Project State
@@ -26,11 +26,11 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 ## Current Position
 
 Phase: 01 (github-app-launcher) — EXECUTING
-Plan: 2 of 6
+Plan: 3 of 6
 Status: Ready to execute
 Last activity: 2026-08-28
 
-Progress: [██░░░░░░░░] 17%
+Progress: [███░░░░░░░] 33%
 
 ## Performance Metrics
 
@@ -53,6 +53,7 @@ Progress: [██░░░░░░░░] 17%
 
 *Updated after each plan completion*
 | Phase 01-github-app-launcher P01 | 20min | 2 tasks | 9 files |
+| Phase 01 P02 | 15 | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -66,6 +67,8 @@ Recent decisions affecting current work:
 - Roadmap: corrected REQUIREMENTS.md Coverage total from a stated "31" to the actual enumerated count of 33 v1 requirement IDs; no requirements were dropped
 - [Phase ?]: 01-01: Fixture module layout settled as from __future__ import annotations / blank / # comment naming the mechanism / import block with no blank line before the import — the only ordering ruff 0.16.3's I001 accepts without an auto-fix conflict
 - [Phase ?]: 01-01: _targets emits both head and head.<alias> for from-imports (loop var 'a', producing a.name) so submodule-shaped from-imports (e.g. from hayes_verify import provenance) cannot hide a transitive violation
+- [Phase 01]: 01-02: mode encoded as schema const (STATIC), not a function parameter — A caller-settable mode implies the shape of a live code path even if unimplemented; pinning it invalid-by-construction is stronger for Phase 6 review
+- [Phase 01]: 01-02: provenance is a five-key additionalProperties:false allowlist, not a pass-through of build_provenance() — Excludes repository_path_or_url (machine-specific) and tool_versions (no Phase-1 consumer); gives the SECRET- provenance canary in 01-05 a structural backstop
 
 ### Pending Todos
 
@@ -87,6 +90,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-08-28T04:04:31.806Z
-Stopped at: Completed 01-01-PLAN.md
+Last session: 2026-08-28T04:12:12.668Z
+Stopped at: Completed 01-02-PLAN.md
 Resume file: None

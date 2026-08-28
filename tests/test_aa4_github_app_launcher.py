@@ -18,9 +18,12 @@ import pytest
 from jsonschema import Draft202012Validator
 
 from hayes_verify.aa4_github_app_launcher import (
+    LAUNCH_CREDENTIAL_PROVIDER_UNAVAILABLE,
+    LAUNCH_CREDENTIAL_PROVISIONING_FAILED,
     LAUNCH_IDENTITY_APP_MISMATCH,
     LAUNCH_IDENTITY_INSTALLATION_MISMATCH,
     LAUNCH_INSTALLATION_STATE_MALFORMED,
+    LAUNCH_INSTALLATION_STATE_UNAVAILABLE,
     LAUNCH_PERMISSION_LEVEL_ESCALATED,
     LAUNCH_PERMISSION_MISMATCH,
     LAUNCH_PERMISSION_OVER_GRANT,
@@ -28,6 +31,7 @@ from hayes_verify.aa4_github_app_launcher import (
     LAUNCH_PERMISSION_UNRECOGNIZED,
     LAUNCH_SCOPE_NOT_TARGET_LIMITED,
     LAUNCH_SCOPE_UNBOUNDED,
+    PRIMARY_REASON_PRECEDENCE,
     build_github_app_binding,
 )
 
@@ -280,3 +284,143 @@ def test_malformed_installation_state_is_named_distinctly(state_override):
     assert LAUNCH_INSTALLATION_STATE_MALFORMED in codes
     assert LAUNCH_PERMISSION_SHORTFALL not in codes
     assert LAUNCH_SCOPE_NOT_TARGET_LIMITED not in codes
+
+
+# ---- Task 3: credential, provider-failure, and precedence proofs (LAUNCH-06, D-05/D-07/D-11) --
+
+
+def test_dpapi_failure_blocks():
+    """Simulated DPAPI 0x8009000B (handoff.md:26) blocks with a named reason and no
+    unauthenticated fallback. No live secure-edit helper is invoked -- this is fixture input."""
+    result = _build(
+        credential_provider=credential_provider(available=False, failure_code="0x8009000B")
+    )
+    assert result["state"] == "BLOCKED"
+    assert result["primary_reason"] == LAUNCH_CREDENTIAL_PROVISIONING_FAILED
+    assert _check(result, "credential")["verdict"] == "FAIL"
+    credential_detail = result["detail"]["credential"]
+    assert credential_detail["provider_failure_code"] == "0x8009000B"
+    assert credential_detail["recognized_failure"] is True
+    assert credential_detail["available"] is False
+
+    # Record-level half of "governed BLOCKED rather than falling back to an unauthenticated
+    # client" (the capability-level half is the import allowlist proved in plan 01-05).
+    forbidden_keys = {"client", "token", "jwt", "private_key", "credential_path"}
+    assert _all_keys(result) & forbidden_keys == set()
+
+
+@pytest.mark.parametrize(
+    "failure_code",
+    ["0x8009000B", "HELPER_NOT_CONFIGURED", "E_UNEXPECTED", None, ""],
+)
+def test_all_failure_codes_block_identically(failure_code):
+    """D-13: no DPAPI-specific control flow -- recognition affects only the `recognized_failure`
+    naming flag, never the blocking behavior itself."""
+    result = _build(
+        credential_provider=credential_provider(available=False, failure_code=failure_code)
+    )
+    assert result["state"] == "BLOCKED"
+    assert result["primary_reason"] == LAUNCH_CREDENTIAL_PROVISIONING_FAILED
+    assert result["checks"] == [
+        {"check": "identity", "verdict": "PASS", "reason_codes": []},
+        {"check": "scope", "verdict": "PASS", "reason_codes": []},
+        {"check": "permissions", "verdict": "PASS", "reason_codes": []},
+        {
+            "check": "credential",
+            "verdict": "FAIL",
+            "reason_codes": [LAUNCH_CREDENTIAL_PROVISIONING_FAILED],
+        },
+    ]
+    credential_detail = result["detail"]["credential"]
+    assert credential_detail["recognized_failure"] is (failure_code == "0x8009000B")
+    if isinstance(failure_code, str):
+        assert credential_detail["provider_failure_code"] == failure_code
+    else:
+        assert credential_detail["provider_failure_code"] is None
+
+
+def test_credential_extra_fields_are_never_copied():
+    """D-12: the launcher reads exactly `available` and `failure_code`; a provider dict carrying
+    extra keys must never be wholesale-copied into the record."""
+    result = _build(
+        credential_provider=credential_provider(
+            available=True,
+            private_key_pem="SECRET-pem",
+            secret_path="SECRET-path",
+            token="SECRET-token",
+            client_secret="SECRET-client",
+        )
+    )
+    assert "SECRET-" not in json.dumps(result)
+
+
+@pytest.mark.parametrize("seam", ["installation_state_provider", "credential_provider"])
+def test_provider_exception_is_converted(seam):
+    """D-05: a provider exception must never propagate -- it converts to a governed BLOCKED dict.
+    D-11: "we couldn't verify" (a raising provider) must never be recorded as "it was
+    under-granted"/"provider answered unavailable" -- each is distinctly named."""
+    if seam == "installation_state_provider":
+        result = _build(
+            installation_state_provider=raising_provider(RuntimeError("SECRET-state-exc"))
+        )
+        assert isinstance(result, dict)
+        assert result["primary_reason"] == LAUNCH_INSTALLATION_STATE_UNAVAILABLE
+        assert LAUNCH_PERMISSION_SHORTFALL not in _codes(result)
+        for name in ("identity", "scope", "permissions"):
+            assert _check(result, name)["verdict"] == "FAIL"
+        assert "SECRET-" not in json.dumps(result)
+    else:
+        result = _build(credential_provider=raising_provider(RuntimeError("SECRET-cred-exc")))
+        codes = _codes(result)
+        assert LAUNCH_CREDENTIAL_PROVIDER_UNAVAILABLE in codes
+        assert LAUNCH_CREDENTIAL_PROVISIONING_FAILED not in codes
+        assert "SECRET-" not in json.dumps(result)
+
+
+def test_all_failures_reported():
+    """D-07 / D-17: no short-circuit, and every check's verdict is recorded -- a compound
+    failure across identity, scope, permissions, and credential reports all applicable codes."""
+    permissions = {
+        name: level for name, level in _state()["permissions"].items() if name != "actions"
+    }
+    result = _build(
+        installation_state_provider=state_provider(
+            app_id="9999999",
+            repository_selection="all",
+            permissions=permissions,
+        ),
+        credential_provider=credential_provider(available=False, failure_code="0x8009000B"),
+    )
+    codes = _codes(result)
+    assert LAUNCH_IDENTITY_APP_MISMATCH in codes
+    assert LAUNCH_SCOPE_UNBOUNDED in codes
+    assert LAUNCH_PERMISSION_SHORTFALL in codes
+    assert LAUNCH_CREDENTIAL_PROVISIONING_FAILED in codes
+    assert len(result["checks"]) == 4
+    assert all(check["verdict"] == "FAIL" for check in result["checks"])
+
+
+def test_primary_reason_precedence_is_frozen():
+    """D-07 / D-11: "we could not verify" outranks "we verified and it failed" -- a stated
+    governance choice, not an accident of set-iteration order."""
+    assert PRIMARY_REASON_PRECEDENCE == (
+        LAUNCH_INSTALLATION_STATE_UNAVAILABLE,
+        LAUNCH_CREDENTIAL_PROVIDER_UNAVAILABLE,
+        LAUNCH_INSTALLATION_STATE_MALFORMED,
+        LAUNCH_IDENTITY_APP_MISMATCH,
+        LAUNCH_IDENTITY_INSTALLATION_MISMATCH,
+        LAUNCH_SCOPE_UNBOUNDED,
+        LAUNCH_SCOPE_NOT_TARGET_LIMITED,
+        LAUNCH_PERMISSION_MISMATCH,
+        LAUNCH_PERMISSION_SHORTFALL,
+        LAUNCH_PERMISSION_OVER_GRANT,
+        LAUNCH_PERMISSION_LEVEL_ESCALATED,
+        LAUNCH_PERMISSION_UNRECOGNIZED,
+        LAUNCH_CREDENTIAL_PROVISIONING_FAILED,
+    )
+
+    result = _build(
+        installation_state_provider=raising_provider(RuntimeError("boom")),
+        credential_provider=credential_provider(available=False, failure_code="0x8009000B"),
+    )
+    assert result["primary_reason"] == LAUNCH_INSTALLATION_STATE_UNAVAILABLE

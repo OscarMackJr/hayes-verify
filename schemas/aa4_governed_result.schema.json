@@ -81,7 +81,7 @@
       "additionalProperties": false,
       "required": ["check", "verdict", "reason_codes"],
       "properties": {
-        "check": { "enum": ["identity", "scope", "permissions", "credential"] },
+        "check": { "enum": ["identity", "scope", "permissions", "credential", "tuple_reconstruction", "revision_match", "request_method", "identity_collision"] },
         "verdict": { "enum": ["PASS", "FAIL"] },
         "reason_codes": {
           "type": "array",

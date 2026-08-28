@@ -133,3 +133,36 @@ def test_schema_rejects_unlisted_provenance_key():
     record["provenance"]["repository_path_or_url"] = "C:/repo"
     with pytest.raises(ValidationError, match="Additional properties are not allowed"):
         Draft202012Validator(_schema()).validate(record)
+
+
+def test_phase_two_check_names_validate():
+    phase_two_check_names = [
+        "tuple_reconstruction",
+        "revision_match",
+        "request_method",
+        "identity_collision",
+    ]
+    schema = _schema()
+    assert set(phase_two_check_names) <= set(schema["$defs"]["check"]["properties"]["check"]["enum"])
+
+    record = {
+        "schema_version": "1.0.0",
+        "module": "aa4_live_runtime",
+        "mode": "STATIC",
+        "state": "READY_STATIC",
+        "reasons": [],
+        "primary_reason": None,
+        "checks": [
+            {"check": name, "verdict": "PASS", "reason_codes": []}
+            for name in phase_two_check_names
+        ],
+        "provenance": {
+            "collector": None,
+            "collector_version": None,
+            "repository_commit_sha": None,
+            "collected_at_utc": None,
+            "command_or_method": None,
+        },
+        "detail": {},
+    }
+    Draft202012Validator(schema).validate(record)

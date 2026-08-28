@@ -55,7 +55,7 @@ All six gate outcomes (0 through 5), independently re-run by this continuation a
 0. **Interpreter binding.** `./.venv/Scripts/python.exe -c "...find_spec('hayes_verify').origin..."` → resolves to
    `C:\temp\standars\hayes-verify\src\hayes_verify\__init__.py`, exit 0, prefixed under the repository root.
    Bare `python` was not used (it resolves `hayes_verify` into a sibling worktree and cannot even collect the suite).
-1. **Full suite, offline.** `./.venv/Scripts/python.exe -m pytest -q` → **123 passed**, 0 failed, 0 errors.
+1. **Full suite, offline.** `./.venv/Scripts/python.exe -m pytest -q` → **137 passed**, 0 failed, 0 errors. [**Correction, 2026-08-28**: the figure originally recorded here was 123. It is stale by 14 tests: 12 landed with the post-sweep CR-01/CR-03/CR-04 fixes in commits `9da287dc4f` and `c09bd7b4f1`, and 2 more were added by the `260828-cvw` remediation's `test_no_phase_two_target_material_in_launcher` and `test_no_test_signature_requests_capsys` gates (T-1-19/T-1-22). The figure above is as of that re-run.]
 2. **Scoped lint.** `./.venv/Scripts/python.exe -m ruff check src/hayes_verify/aa4_github_app_launcher.py tests/test_aa4_*.py tests/fixtures/aa4_purity/` → **All checks passed.**
 3. **Configuration drift.** `git diff --quiet -- pyproject.toml .github/workflows/ci.yml .github/workflows/validate.yml` → exit 0 (byte-unchanged).
 4. **Preservation attestation, against the recorded baseline.**
@@ -78,7 +78,14 @@ All six gate outcomes (0 through 5), independently re-run by this continuation a
 
 **Pre-existing, out-of-scope finding (not a regression):** `./.venv/Scripts/python.exe -m ruff check tests/test_repository_filesystem_registry_promotion.py` still reports exactly one `F401 pathlib.Path imported but unused` at line 2, column 21. `git diff --quiet -- tests/test_repository_filesystem_registry_promotion.py` exits 0 — the file is untouched. This finding pre-dates the phase and is documented here so Phase 5's criterion 4 ("`ruff check` passes clean on all four modules and their test suites") is correctly read as scoped to each phase's own files, not repo-wide.
 
-**Thirteen new phase files** (verified present by name, no `conftest.py`/`__init__.py` added under `tests/`):
+**Fourteen new phase files** (1 launcher + 1 schema + 3 test files + 9 fixtures; verified present
+by name, no `conftest.py`/`__init__.py` added under `tests/`). [**Correction, 2026-08-28, T-1-29**:
+this enumeration originally undercounted by one file (heading previously read the cardinal number
+one below fourteen) and omitted `tests/fixtures/aa4_purity/violator_uninstalled_package.py`, the
+CR-04 fixture. The true phase-file total is fourteen, consistent with
+`tests/test_aa4_launcher_purity.py`'s own `PHASE_FILES_OWNED` (13 entries, deliberately excluding
+`tests/test_aa4_github_app_launcher.py` as this plan's own-wave sibling output) plus that 14th,
+excluded file = 14.]
 
 - `src/hayes_verify/aa4_github_app_launcher.py`
 - `schemas/aa4_governed_result.schema.json`
@@ -93,6 +100,7 @@ All six gate outcomes (0 through 5), independently re-run by this continuation a
 - `tests/fixtures/aa4_purity/violator_logging.py`
 - `tests/fixtures/aa4_purity/violator_toplevel_network.py`
 - `tests/fixtures/aa4_purity/violator_transitive_first_party.py`
+- `tests/fixtures/aa4_purity/violator_uninstalled_package.py`
 
 **Six decisions recorded for Phase 6's implementation review to cite:**
 

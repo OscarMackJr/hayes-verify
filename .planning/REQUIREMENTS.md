@@ -15,10 +15,10 @@
 
 ### GitHub App Launcher — `aa4_github_app_launcher.py`
 
-- [ ] **LAUNCH-01**: Operator can construct a GitHub App client bound to App `4738698` and installation `157004879` without any private-key material read from, or written to, the repository
-- [ ] **LAUNCH-02**: Launcher resolves App credentials only through the approved secure-edit helper path, and never logs, echoes, or persists the secret value
-- [ ] **LAUNCH-03**: Launcher declares its required read-only permission set (`metadata`, `contents`, `actions`, `administration`, `security_events`) and refuses to proceed when the installation grants less
-- [ ] **LAUNCH-04**: Launcher refuses to proceed when installation scope is not selected-repository limited to `REPO-001`
+- [x] **LAUNCH-01**: Operator can construct a GitHub App client bound to App `4738698` and installation `157004879` without any private-key material read from, or written to, the repository
+- [x] **LAUNCH-02**: Launcher resolves App credentials only through the approved secure-edit helper path, and never logs, echoes, or persists the secret value
+- [x] **LAUNCH-03**: Launcher declares its required read-only permission set (`metadata`, `contents`, `actions`, `administration`, `security_events`) and refuses to proceed when the installation grants less
+- [x] **LAUNCH-04**: Launcher refuses to proceed when installation scope is not selected-repository limited to `REPO-001`
 - [x] **LAUNCH-05**: Launcher issues no token and performs no network call in static mode
 - [x] **LAUNCH-06**: Launcher emits a governed BLOCKED state with a named reason when credential provisioning fails (including DPAPI `0x8009000B`), rather than falling back to an unauthenticated client
 
@@ -101,10 +101,10 @@ Deferred. Tracked but not in this roadmap.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| LAUNCH-01 | Phase 1 | Pending |
-| LAUNCH-02 | Phase 1 | Pending |
-| LAUNCH-03 | Phase 1 | Pending |
-| LAUNCH-04 | Phase 1 | Pending |
+| LAUNCH-01 | Phase 1 | Complete |
+| LAUNCH-02 | Phase 1 | Complete |
+| LAUNCH-03 | Phase 1 | Complete |
+| LAUNCH-04 | Phase 1 | Complete |
 | LAUNCH-05 | Phase 1 | Complete |
 | LAUNCH-06 | Phase 1 | Complete |
 | RUNTIME-01 | Phase 2 | Pending |

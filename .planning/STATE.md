@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Complete AA4 work - D8 implementation and readiness
 status: executing
-stopped_at: Completed 01-02-PLAN.md
-last_updated: "2026-08-28T04:12:12.694Z"
+stopped_at: Completed 01-03-PLAN.md
+last_updated: "2026-08-28T04:28:40.335Z"
 last_activity: 2026-08-28
 progress:
   total_phases: 6
   completed_phases: 0
   total_plans: 6
-  completed_plans: 2
-  percent: 33
+  completed_plans: 3
+  percent: 50
 ---
 
 # Project State
@@ -26,11 +26,11 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 ## Current Position
 
 Phase: 01 (github-app-launcher) — EXECUTING
-Plan: 3 of 6
+Plan: 4 of 6
 Status: Ready to execute
 Last activity: 2026-08-28
 
-Progress: [███░░░░░░░] 33%
+Progress: [█████░░░░░] 50%
 
 ## Performance Metrics
 
@@ -54,6 +54,7 @@ Progress: [███░░░░░░░] 33%
 *Updated after each plan completion*
 | Phase 01-github-app-launcher P01 | 20min | 2 tasks | 9 files |
 | Phase 01 P02 | 15 | 2 tasks | 2 files |
+| Phase 01 P03 | 15min | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -69,6 +70,9 @@ Recent decisions affecting current work:
 - [Phase ?]: 01-01: _targets emits both head and head.<alias> for from-imports (loop var 'a', producing a.name) so submodule-shaped from-imports (e.g. from hayes_verify import provenance) cannot hide a transitive violation
 - [Phase 01]: 01-02: mode encoded as schema const (STATIC), not a function parameter — A caller-settable mode implies the shape of a live code path even if unimplemented; pinning it invalid-by-construction is stronger for Phase 6 review
 - [Phase 01]: 01-02: provenance is a five-key additionalProperties:false allowlist, not a pass-through of build_provenance() — Excludes repository_path_or_url (machine-specific) and tool_versions (no Phase-1 consumer); gives the SECRET- provenance canary in 01-05 a structural backstop
+- [Phase 01]: 01-03: REQUIRED_PERMISSION_NAMES added as a derived Final constant (sorted name:level strings from REQUIRED_PERMISSIONS) so the five permission names are never restated as separate literals across the three call sites that need them
+- [Phase 01]: 01-03: Per-reason detail reuses each check's own derived dict, except the three provider-failure codes whose reasons[].detail is overridden to the module's own synthetic {provider_exception_type|provider_result_type} dict -- never raw provider output
+- [Phase 01]: 01-03: A non-dict credential verdict is recorded with LAUNCH_INSTALLATION_STATE_MALFORMED (no dedicated credential-malformed code exists among the frozen thirteen), per the plan's explicit instruction
 
 ### Pending Todos
 
@@ -90,6 +94,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-08-28T04:12:12.668Z
-Stopped at: Completed 01-02-PLAN.md
+Last session: 2026-08-28T04:28:40.317Z
+Stopped at: Completed 01-03-PLAN.md
 Resume file: None

@@ -24,9 +24,9 @@
 
 ### CTRL-039 Live Runtime — `aa4_live_runtime.py`
 
-- [ ] **RUNTIME-01**: Operator can produce a frozen local binding object capturing the AA4 target tuple — `REPO-001`, `OscarMackJr/bluto`, `7d3e12a2f7804041efd2840268f4d3d46f4266f9`, `CONTROLLED_NON_PRODUCTION`
+- [x] **RUNTIME-01**: Operator can produce a frozen local binding object capturing the AA4 target tuple — `REPO-001`, `OscarMackJr/bluto`, `7d3e12a2f7804041efd2840268f4d3d46f4266f9`, `CONTROLLED_NON_PRODUCTION`
 - [ ] **RUNTIME-02**: Runtime exposes a live environment source for CTRL-039 that is separately identified from, and never conflated with, the frozen binding object
-- [ ] **RUNTIME-03**: Runtime reconstructs the target tuple from committed Git objects rather than accepting it from a narrative document or caller parameter
+- [x] **RUNTIME-03**: Runtime reconstructs the target tuple from committed Git objects rather than accepting it from a narrative document or caller parameter
 - [ ] **RUNTIME-04**: Runtime rejects any target revision that does not match the frozen binding, with a governed stop naming the mismatch
 - [ ] **RUNTIME-05**: Runtime operates within the collector's GET-only constraint and rejects any non-GET evidence request
 - [ ] **RUNTIME-06**: Runtime records the CTRL-039 reviewer (`jo2082`) as distinct from the operator and blocks when the two resolve to the same identity
@@ -107,9 +107,9 @@ Deferred. Tracked but not in this roadmap.
 | LAUNCH-04 | Phase 1 | Complete |
 | LAUNCH-05 | Phase 1 | Complete |
 | LAUNCH-06 | Phase 1 | Complete |
-| RUNTIME-01 | Phase 2 | Pending |
+| RUNTIME-01 | Phase 2 | Complete |
 | RUNTIME-02 | Phase 2 | Pending |
-| RUNTIME-03 | Phase 2 | Pending |
+| RUNTIME-03 | Phase 2 | Complete |
 | RUNTIME-04 | Phase 2 | Pending |
 | RUNTIME-05 | Phase 2 | Pending |
 | RUNTIME-06 | Phase 2 | Pending |

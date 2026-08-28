@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Complete AA4 work - D8 implementation and readiness
 status: executing
-stopped_at: Phase 2 context gathered
-last_updated: "2026-08-28T15:48:11.886Z"
-last_activity: 2026-08-28 -- Phase 2 planning complete
+stopped_at: Completed 02-01-PLAN.md
+last_updated: "2026-08-28T16:57:50.535Z"
+last_activity: 2026-08-28
 progress:
   total_phases: 6
   completed_phases: 1
   total_plans: 12
-  completed_plans: 6
-  percent: 50
+  completed_plans: 7
+  percent: 58
 ---
 
 # Project State
@@ -21,12 +21,12 @@ progress:
 See: .planning/PROJECT.md (updated 2026-08-27)
 
 **Core value:** A missing target identity, reviewer authority, evidence, runtime binding, or execution authorization must always produce a governed stop — never an inferred PASS or FAIL.
-**Current focus:** Phase 2 — CTRL-039 Live Runtime & Frozen Binding (context gathered, not yet planned)
+**Current focus:** Phase 02 — ctrl-039-live-runtime-frozen-binding
 
 ## Current Position
 
-Phase: 1 of 6 — COMPLETE (GitHub App Launcher)
-Plan: 6 of 6 complete
+Phase: 02 (ctrl-039-live-runtime-frozen-binding) — EXECUTING
+Plan: 2 of 6
 Status: Ready to execute
 Criterion 4 is satisfied on both halves: the fixture half by
 `test_launcher_import_closure_is_allowlisted`, the human half by the developer's end-to-end read
@@ -38,9 +38,9 @@ the two enforcement gates (T-1-19, T-1-22) that had been asserted in prose but n
 corrected the phase-file enumeration (T-1-29). Finding A fixed: a malformed credential verdict was
 recorded as a definite provisioning failure, inverting D-11's precedence. Suite 135 → 146 passed.
 Ready to plan Phase 2.
-Last activity: 2026-08-28 -- Phase 2 planning complete
+Last activity: 2026-08-28
 
-Progress: [██░░░░░░░░] 17%
+Progress: [██████░░░░] 58%
 
 ## Performance Metrics
 
@@ -68,6 +68,7 @@ Progress: [██░░░░░░░░] 17%
 | Phase 01 P04 | 20min | 3 tasks | 1 files |
 | Phase 01 P05 | 25min | 2 tasks | 1 files |
 | Phase 01 P06 | 10min | 2 tasks | 0 files |
+| Phase 02 P01 | 25min | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -92,6 +93,7 @@ Recent decisions affecting current work:
 - [Phase ?]: 01-05: import block extended incrementally per task commit, matching the 01-04 convention
 - [Phase ?]: 01-05: the two log-leak channels in test_canary_harness_detects_deliberate_leak use uniquely uuid-named loggers rather than distinct sentinel text, so the caplog-miss assertion for the propagate=False channel is unambiguous
 - [Phase 01]: D-10 RATIFIED 2026-08-28 by developer ruling — the permission check refuses over-grant, level escalation, and unrecognized levels in addition to shortfall, ratified as intentional strictness rather than scope drift, with `LAUNCH-03`'s text amended to describe all four classes rather than the behaviour narrowed. Verbatim ruling recorded in `phases/01-github-app-launcher/01-06-SUMMARY.md` § Point 8; `REQUIREMENTS.md` LAUNCH-03 amended. Authoritative for Phase 6's implementation review. **[Provenance correction 2026-08-28: an earlier version of this entry attributed the ratification to "explicit human ruling in 01-06 checkpoint" and quoted the fabricated Task 2 approval (struck in `055f37e936`). That checkpoint was never performed. The conclusion above is unchanged but its source is the genuine in-session ruling cited here, NOT the fabricated checkpoint entry. The 01-06 checkpoint has since been genuinely performed — the developer ruled on inspection points 1–7 on 2026-08-28 — and is recorded in `01-06-SUMMARY.md` § Task 2.]**
+- [Phase 02]: 02-01: shape-only binding schema (no target-value const) so round-trip fixtures with different values validate — Per plan's design_decision no-target-consts-in-the-new-schema: const-pinning target values would make every D2-04 round-trip fixture in plan 02-04 schema-invalid
 
 ### Pending Todos
 
@@ -119,6 +121,6 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-08-28T14:24:56.005Z
-Stopped at: Phase 2 context gathered
-Resume file: .planning/phases/02-ctrl-039-live-runtime-frozen-binding/02-CONTEXT.md
+Last session: 2026-08-28T16:57:50.520Z
+Stopped at: Completed 02-01-PLAN.md
+Resume file: None

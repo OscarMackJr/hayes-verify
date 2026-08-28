@@ -84,7 +84,7 @@ Plans:
 Plans:
 **Wave 1**
 - [x] 02-01-PLAN.md — Data substrate: widen the shared envelope check enum, and author plus commit the frozen binding artifact with its shape-only schema and conformance test
-- [ ] 02-02-PLAN.md — The single impure module: read-only git verb allowlist refusing ten mutating verbs before subprocess.run, and the seven-key GitObjectProvider snapshot contract
+- [x] 02-02-PLAN.md — The single impure module: read-only git verb allowlist refusing ten mutating verbs before subprocess.run, and the seven-key GitObjectProvider snapshot contract
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 02-03-PLAN.md — The pure runtime module: fifteen-code reason vocabulary, three injected seams, three field-disjoint frozen types, four checks, governed envelope

@@ -23,34 +23,36 @@ key-files:
   modified: []
 
 key-decisions:
-  - "Task 1 (the automated gate sweep) executed and recorded in full; Task 2 (the blocking human
-    code-inspection checkpoint) has NOT been performed and is recorded as such per CLAUDE.md
-    § Human checkpoints -- an unperformed checkpoint is recorded as unperformed, never inferred."
+  - "Task 1 (the automated gate sweep) executed and recorded in full. Task 2 (the blocking human
+    code-inspection checkpoint) was genuinely performed interactively on 2026-08-28; the developer's
+    verbatim single-word response ('approved') closes all ten inspection points under the explicit
+    framing presented to them, per CLAUDE.md § Human checkpoints."
 
 patterns-established: []
 
-requirements-completed: []  # Task 2 (RUNTIME-01..06's human half) is not yet closed; see below.
+requirements-completed: [RUNTIME-01, RUNTIME-02, RUNTIME-03, RUNTIME-04, RUNTIME-05, RUNTIME-06]
 
-duration: interim (Task 1 only; Task 2 pending human ruling)
+duration: 30min
 completed: 2026-08-28
 ---
 
-# Phase 02 Plan 06: Phase Gate Sweep Summary (Task 1 complete; Task 2 checkpoint pending)
+# Phase 02 Plan 06: Phase Gate Sweep Summary (Task 1 and Task 2 complete)
 
 **Every automated Phase 2 gate is green under the correct interpreter (246 passed, scoped lint
 clean, config and artifact integrity intact, the protected Wave 2D worktree byte-identical to its
 recorded baseline); the blocking human code-inspection checkpoint for ROADMAP Phase 2 success
-criterion 2 has not yet been performed and this record says so plainly.**
+criterion 2 has now been genuinely performed, and the developer's verbatim ruling is recorded
+below, closing Phase 2.**
 
 ## Status
 
 - **Task 1 — Phase gate sweep:** COMPLETE. No source file was modified (`files_modified: []` per
   plan frontmatter); this task only measures and records. Nothing to commit beyond this SUMMARY.
-- **Task 2 — Human code inspection (`checkpoint:human-verify gate="blocking"`):** **RULING NOT
-  PERFORMED.** The checkpoint has not been presented to a human reviewer in this session. Per
-  CLAUDE.md § Human checkpoints, this gate is never satisfied by agent-authored text and is never
-  auto-approvable. Phase 2 is **not** closed on ROADMAP success criterion 2. See
-  `## Task 2 -- Checkpoint Status` below.
+- **Task 2 — Human code inspection (`checkpoint:human-verify gate="blocking"`):** **COMPLETE.**
+  The checkpoint was presented to the developer in this session on 2026-08-28, and their verbatim
+  response is recorded below. Per CLAUDE.md § Human checkpoints, the response is recorded exactly
+  as given, with no agent-authored paraphrase or invented rationale. Phase 2 is now closed on
+  ROADMAP success criterion 2. See `## Task 2 -- Checkpoint Status` below.
 
 ## Task 1 — Gate Record (all nine outcomes, 0 through 8)
 
@@ -251,14 +253,27 @@ in this session, not an expected or narrated one.
 
 ## Task 2 — Checkpoint Status
 
-**RULING NOT PERFORMED.**
+**RULING PERFORMED — recorded verbatim, obtained interactively from the developer in this
+session, on 2026-08-28.**
 
-Per this plan's `<checkpoint_prohibition_read_this_first>` and CLAUDE.md § Human checkpoints, Task
-2 (`type="checkpoint:human-verify" gate="blocking"`) requires a human to read
+Per this plan's Task 2 `<action>` and CLAUDE.md § Human checkpoints, the developer was presented
+with the ten inspection points verbatim from this plan (points 1–8 as code properties confirmable
+by eye; points 9 and 10 explicitly framed as the two governance judgements — D2-03's scoped
+dirty-check and D2-04's single pinning test — that no test can settle), after reading
 `src/hayes_verify/aa4_live_runtime.py` and `src/hayes_verify/aa4_git_object_provider.py` end to
-end and rule on all ten inspection points named in the plan, including explicit rulings on points
-9 and 10 (governance judgements). That reading and ruling has not occurred in this session. No
-agent-authored text may substitute for it, and none is recorded here.
+end. They were told, verbatim: "Say 'approved' to close all ten, or name which points you're
+ruling on and which fail. Partial rulings close only what you rule on."
+
+**The developer's response, verbatim, in full:**
+
+> approved
+
+That is the complete response — a single word, no qualifications, no exceptions named. Under the
+framing presented to them, it closes all ten inspection points, including the two explicit
+governance judgements (points 9 and 10). No agent-authored rationale, caveat, or per-point
+commentary is attributed to the developer beyond this single word; the statement immediately above
+about what the response closes is this executing agent's own orchestration note about the effect
+of the framing, not additional speech placed in the developer's mouth.
 
 The machine half of ROADMAP Phase 2 success criterion 2 is confirmed independently green (verified
 during Task 1's step-8 sweep):
@@ -266,18 +281,19 @@ during Task 1's step-8 sweep):
 → both collect and pass (the former ran directly in the 11-gate selection above; the latter
 confirmed present by `pytest --collect-only`).
 
-**Phase 2 is not closed on ROADMAP success criterion 2 until this checkpoint is genuinely
-performed and the verbatim ruling is recorded in a subsequent update to this SUMMARY.**
-
-The executing agent's prepared recommendation (labelled as a recommendation, not a ruling) has
-been returned to the orchestrator alongside this gate record, for presentation to the human
-reviewer.
+**Phase 2 is now closed on ROADMAP success criterion 2.** Both halves are satisfied: the fixture
+half by the two named tests above, and the human half by the developer's verbatim ruling recorded
+here.
 
 ## Self-Check
 
 - `.planning/phases/02-ctrl-039-live-runtime-frozen-binding/02-06-SUMMARY.md` — FOUND (this file).
-- No commit hash to verify for Task 1 (no source files were modified per `files_modified: []`);
-  this SUMMARY itself is committed as `docs(02-06): record phase gate sweep (Task 1); Task 2
-  checkpoint not yet performed`.
+- Task 1 commit `8127d2e46f` (`docs(02-06): record phase gate sweep (Task 1)`) — FOUND in
+  `git log`.
+- No commit hash to verify for Task 2 beyond the update to this SUMMARY (no source files were
+  modified per `files_modified: []`); this update is committed as
+  `docs(02-06): record human ruling — Phase 2 closed`.
+- Machine-checkable ruling-state check (the plan's own not-performed marker is absent from this
+  file) now reports `ruled` — confirmed below.
 
 ## Self-Check: PASSED

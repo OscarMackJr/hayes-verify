@@ -96,7 +96,7 @@ Plans:
 - [x] 02-05-PLAN.md — Structural gates: runtime import-closure purity, the target-literal gate, phase-wide literal confinement by AST span, and the Phase 2 file/key-material sweep
 
 **Wave 5** *(blocked on Wave 4 completion)*
-- [ ] 02-06-PLAN.md — Phase gate: full suite, scoped lint, preservation attestation, mitigation-enforcement audit, and the blocking human code inspection criterion 2 requires
+- [x] 02-06-PLAN.md — Phase gate: full suite, scoped lint, preservation attestation, mitigation-enforcement audit, and the blocking human code inspection criterion 2 requires
 
 ### Phase 3: Real Evidence Acquisition
 **Goal**: Operator can exercise a single governed evidence-acquisition surface — static/fixture-only — that stamps provenance on every record, validates against the existing contracts layer, never promotes evidence into the EMS authoritative set, and returns a governed BLOCKED result (never an inferred PASS/FAIL) whenever an active, unexpired, attributable one-run authorization is absent.

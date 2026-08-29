@@ -544,3 +544,10 @@ None — no external service configuration required.
 ---
 *Phase: 03-real-evidence-acquisition*
 *Completed: 2026-08-29 (Tasks 1-2; Task 3 outstanding — checkpoint not performed)*
+
+## Self-Check: PASSED
+
+`tests/test_aa4_real_evidence_checkpoint_record.py`, `.planning/phases/03-real-evidence-
+acquisition/03-08-SUMMARY.md`, and `.planning/phases/03-real-evidence-acquisition/03-VALIDATION.md`
+all verified present on disk; commit hashes `8a437982a3`, `308dc13b98`, `186fcc9a33` all verified
+present in `git log --oneline --all`.

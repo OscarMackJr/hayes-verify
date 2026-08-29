@@ -722,17 +722,15 @@ def test_reserved_prefix_covers_run_ids_and_envelope_fixtures():
 
 # ---- The standing correction for the Phase 1 failure that produced CLAUDE.md ------------------
 
-# Plans whose own threat-model citations are deliberately excluded from this gate's scan, named
-# explicitly with the reason rather than silently omitted.
-#
-# `04-09-PLAN.md` cites `tests/test_aa4_run_orchestration_checkpoint_record.py`, the seventeenth
-# Phase 4 file -- created by that plan's own Task 1, in the same commit that adds its
-# `PHASE_FOUR_FILES_OWNED` entry. At this plan's (04-08's) execution time that file does not yet
-# exist, so scanning 04-09's threat model here would fail this gate for a file that is scheduled
-# to exist, not one that was promised and never written. The phase's own threat register (T-1-07's
-# row) records that the full audit including 04-09's own citations is that plan's own Task 2 step
-# 8, run after 04-09's Task 1 has landed.
-_DEFERRED_PLAN_AUDIT_ENTRIES: frozenset[str] = frozenset({"04-09-PLAN.md"})
+# Plans whose own threat-model citations would be deliberately excluded from this gate's scan,
+# named explicitly with the reason rather than silently omitted. Empty as of plan 04-09's Task 2:
+# `04-09-PLAN.md` cited `tests/test_aa4_run_orchestration_checkpoint_record.py`, the seventeenth
+# Phase 4 file, before that file existed (04-08's own execution window) -- scanning it then would
+# have failed this gate for a file that was scheduled to exist, not one promised and never written.
+# Plan 04-09's own Task 1 has since created that file with both cited functions, so the exclusion
+# is removed here and the audit now covers every 04-*-PLAN.md's own citations, including 04-09's,
+# with no permanent carve-out (04-08-SUMMARY.md's own stated follow-up for this plan).
+_DEFERRED_PLAN_AUDIT_ENTRIES: frozenset[str] = frozenset()
 
 
 def test_phase_four_gate_names_referenced_by_plan_threat_models_all_exist():
@@ -743,12 +741,13 @@ def test_phase_four_gate_names_referenced_by_plan_threat_models_all_exist():
     inside the suite rather than only by an audit that goes looking.
 
     Two halves. First, a self-derived tuple of every `test_*` function this module defines is
-    asserted callable -- trivial by construction, but derived rather than hand-typed, so it cannot
-    drift from the functions actually present. Second, every `04-*-PLAN.md` under this phase's
-    directory (excluding `_DEFERRED_PLAN_AUDIT_ENTRIES`, named above with its reason) is read, every
-    `tests/...::test_...` reference inside its `<threat_model>` block is extracted, and each named
-    test is asserted to exist as a real, AST-discoverable function -- the equivalent of "collectible
-    node id" without importing every cited module and risking an unrelated import-time side effect.
+    asserted callable -- trivial by construction, so it cannot drift from the functions actually
+    present. Second, every `04-*-PLAN.md` under this phase's directory (excluding any name in
+    `_DEFERRED_PLAN_AUDIT_ENTRIES`, empty as of plan 04-09 -- see its definition above) is read,
+    every `tests/...::test_...` reference inside its `<threat_model>` block is extracted, and each
+    named test is asserted to exist as a real, AST-discoverable function -- the equivalent of
+    "collectible node id" without importing every cited module and risking an unrelated import-time
+    side effect.
 
     While building this gate, exactly this failure mode was found for real: 04-04-PLAN.md's T-4-22
     row cited `test_validator_returns_a_verdict_and_never_raises`, a test that was split into four

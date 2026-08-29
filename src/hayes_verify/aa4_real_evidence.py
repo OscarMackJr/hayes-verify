@@ -20,10 +20,14 @@ Deliberate departures a reviewer must not read as oversights:
       returned dict a downstream sealing step can capture (D-05).
     - The envelope's `state` enum is `["READY_STATIC", "BLOCKED"]`. There is no `PASS` or `FAIL`
       envelope state at all. `checks[].verdict` **is** `PASS`/`FAIL`, but that is a per-check
-      verdict, never an assessment result -- and this module never constructs a
-      `wave2d_evaluation_result`, because that schema's `result_state` is required and enumerated
-      `PASS`/`WARNING`/`FAIL` and so structurally forces the inferred verdict EVIDENCE-03 forbids
-      (D3-16).
+      verdict, never an assessment result -- and this module never enters the Wave 2D evaluation-
+      result schema Gate B-1 forbids this phase from entering, because that schema's own top-level
+      verdict field is required and enumerated `PASS`/`WARNING`/`FAIL` and so structurally forces
+      the inferred verdict EVIDENCE-03 forbids (D3-16). (Deliberately not named here by its
+      schema-file or field name: this module's own offender sweep, further down, greps this whole
+      file's text for exactly those two literals, and a docstring mentioning them "in prose" would
+      fail that sweep the same as a real call would -- the D3-13/CR-03 lesson, restated at the
+      text level.)
     - The purity claim rests on the zero-argument seam contract *together with* the import
       closure, never on the import closure alone: `assert_pure`'s import-closure check does not
       detect an injected `Path` read (measured, D3-18). A seam typed `(path: Path)` calling
@@ -287,9 +291,10 @@ def normalize_utc_instant(value: object) -> str | None:
 # load-bearing, not stylistic (D3-18): an injected `Path` with `.read_text()` passes
 # `assert_pure` today, because `read_text` is not among the nine `FORBIDDEN_CALLS` -- so a
 # `Path`-accepting seam would leave the purity gate green while this module held filesystem
-# capability. `tests/test_aa4_fixture_evidence_provider.py::test_every_seam_call_signature_is_zero_argument`
-# is the enforcing check on the implementation side; this module's own
-# `test_every_seam_call_signature_is_zero_argument` (plan 03-06) checks it here too.
+# capability. `test_every_seam_call_signature_is_zero_argument`
+# (`tests/test_aa4_fixture_evidence_provider.py`) is the enforcing check on the implementation
+# side; this module's own `test_every_seam_call_signature_is_zero_argument` (plan 03-06) checks
+# it here too.
 
 
 class AuthorizationProvider(Protocol):
@@ -426,3 +431,370 @@ def _merge_detail(
     once on the real-world path) keeps every contributing check's own evidence, keyed by the
     check name that produced it, instead of the second detail silently replacing the first."""
     detail_by_code.setdefault(code, {}).setdefault(check_name, check_detail)
+
+
+_FIXTURE_SOURCE_PREFIX: Final[str] = "fixture:"
+
+# EVIDENCE-05's runtime half: no evidence record may carry any of these keys. Key presence only
+# is checked, deliberately -- plan 03-07's Gate B-1 forbids the two promotion vocabulary literals
+# (the "promoted" and "not promoted" values of the frozen result schema's promotion field) across
+# the whole derived phase surface, and writing those literal values into this module to compare
+# record *values* against them would make this module its own gate's offender. The structural
+# halves are the frozen `promotion_state` const in the
+# result schema (measured to reject both other vocabulary values), Gate B-1, and Gate B-2. Every
+# occurrence of the string "promotion_state" in this file belongs to this tuple -- never to a key
+# this module writes into any dict it returns.
+_PROMOTION_FORBIDDEN_KEYS: Final[tuple[str, ...]] = ("promotion_state", "promoted", "authoritative")
+
+_GOVERNED_PROVENANCE_KEYS: Final[tuple[str, ...]] = (
+    "collector",
+    "collector_version",
+    "repository_commit_sha",
+    "collected_at_utc",
+    "command_or_method",
+)
+
+_AUTHORIZATION_REQUIRED_KEYS: Final[tuple[str, ...]] = (
+    "status",
+    "window_start_utc",
+    "window_end_utc",
+    "granted_to",
+)
+
+
+class _CheckOutcome(NamedTuple):
+    """The (codes, detail) pair every check function below returns -- a NamedTuple rather than a
+    plain tuple so the two elements are addressed by name at each call site, matching the
+    domain-object idiom `aa4_live_runtime.py` uses for `FrozenTargetBinding`/
+    `LiveEnvironmentSource`."""
+
+    codes: list[str]
+    detail: dict
+
+
+def _check_authorization(
+    authorization_result: dict,
+    authorization_failure_code: str | None,
+    clock_value: str | None,
+    clock_failure_code: str | None,
+) -> _CheckOutcome:
+    """The `authorization` check (codes 1, 2, 3, 4, 5, 9, 10, 11). Evaluated unconditionally --
+    there is no static-mode bypass and no second lane (D3-01). Every sub-condition on a
+    successfully-read record is evaluated and every failure reported, never short-circuiting
+    (D-07/D-17): status activity, window expiry (or the malformed code that pre-empts it), and
+    attribution can all fire together from the same record -- exactly what the committed
+    authorization of record does (D3-07)."""
+    if authorization_failure_code is not None:
+        # The provider call itself failed -- there is no record to evaluate further sub-
+        # conditions against. detail is the wrapper's own synthetic dict (CR-02(a)).
+        return _CheckOutcome([authorization_failure_code], dict(authorization_result))
+
+    present = authorization_result.get("authorization_present")
+    if present is not True:
+        return _CheckOutcome(
+            [EVIDENCE_AUTHORIZATION_ABSENT],
+            {"authorization_present": present if isinstance(present, bool) else None},
+        )
+
+    parse_error = authorization_result.get("parse_error")
+    record = authorization_result.get("authorization")
+    malformed = (
+        parse_error is not None
+        or not isinstance(record, dict)
+        # Explicit key-presence test (D3-07/T-3-31): a missing key is malformed, never defaulted
+        # via `.get(...)` truthiness -- a missing key and an explicit `null` are different states.
+        or any(key not in record for key in _AUTHORIZATION_REQUIRED_KEYS)
+    )
+    if malformed:
+        return _CheckOutcome(
+            [EVIDENCE_AUTHORIZATION_MALFORMED],
+            {
+                "authorization_present": True,
+                "parse_error": parse_error if isinstance(parse_error, str) else None,
+                "record_is_dict": isinstance(record, dict),
+            },
+        )
+
+    codes: list[str] = []
+    status = record["status"]
+    # Activity is read from the field, never inferred from the window (D3-06): a record whose
+    # window is open but whose status is not exactly "active" must block.
+    if status != "active":
+        codes.append(EVIDENCE_AUTHORIZATION_NOT_ACTIVE)
+
+    window_start_raw = record["window_start_utc"]
+    window_end_raw = record["window_end_utc"]
+    granted_to = record["granted_to"]
+    normalized_start = normalize_utc_instant(window_start_raw)
+    normalized_end = normalize_utc_instant(window_end_raw)
+
+    detail = {
+        "authorization_id": record.get("authorization_id"),
+        "status": status if isinstance(status, str) else None,
+        "window_start_utc": window_start_raw if isinstance(window_start_raw, str) else None,
+        "window_end_utc": window_end_raw if isinstance(window_end_raw, str) else None,
+        "granted_to": granted_to if (granted_to is None or isinstance(granted_to, str)) else None,
+        "consumed": record.get("consumed") if isinstance(record.get("consumed"), bool) else None,
+        "record_kind": (
+            record.get("record_kind") if isinstance(record.get("record_kind"), str) else None
+        ),
+    }
+
+    if clock_failure_code is not None or normalized_start is None or normalized_end is None:
+        # A broken clock or a malformed window value must never be reported as "unexpired"
+        # (D3-10): expiry is simply not evaluated when either side of the comparison is unusable.
+        if clock_failure_code is not None:
+            codes.append(clock_failure_code)
+        else:
+            codes.append(EVIDENCE_AUTHORIZATION_MALFORMED)
+    elif clock_value > normalized_end or clock_value < normalized_start:
+        # Comparing only normalized canonical strings, never raw ones (D3-09).
+        codes.append(EVIDENCE_AUTHORIZATION_EXPIRED)
+
+    # `.strip()`, never bare truthiness (CR-01/T-3-31): a whitespace-only committed value must
+    # not read as attributable.
+    if granted_to is None or (isinstance(granted_to, str) and not granted_to.strip()):
+        codes.append(EVIDENCE_AUTHORIZATION_UNATTRIBUTABLE)
+    elif not isinstance(granted_to, str):
+        # Neither null nor a string -- cannot be read as an attributable value either.
+        codes.append(EVIDENCE_AUTHORIZATION_UNATTRIBUTABLE)
+
+    return _CheckOutcome(codes, detail)
+
+
+def _check_provenance_stamp(records: list, provenance_failure_code: str | None) -> _CheckOutcome:
+    """The `provenance_stamp` check (codes 8, 12, 16). A failure of the governed provenance seam
+    itself (code 8) and a per-record missing contracts-shaped provenance stamp (code 12) can both
+    fire from the same call -- they are independent conditions."""
+    codes: list[str] = []
+    if provenance_failure_code is not None:
+        codes.append(provenance_failure_code)
+
+    missing_stamp_ids: list[str | None] = []
+    for record in records:
+        provenance = record.get("provenance") if isinstance(record, dict) else None
+        has_stamp = isinstance(provenance, dict) and "repository_path_or_url" in provenance
+        if not has_stamp:
+            evidence_id = record.get("evidence_id") if isinstance(record, dict) else None
+            missing_stamp_ids.append(evidence_id if isinstance(evidence_id, str) else None)
+    if missing_stamp_ids:
+        codes.append(EVIDENCE_PROVENANCE_STAMP_MISSING)
+
+    return _CheckOutcome(codes, {"missing_stamp_evidence_ids": missing_stamp_ids})
+
+
+def _check_contract_conformance(record_validation_errors: list) -> _CheckOutcome:
+    """The `contract_conformance` check (codes 13, 16)."""
+    if record_validation_errors:
+        return _CheckOutcome(
+            [EVIDENCE_RECORD_NOT_CONTRACT_CONFORMANT],
+            {"record_validation_errors": record_validation_errors},
+        )
+    return _CheckOutcome([], {"record_validation_errors": []})
+
+
+def _check_evidence_source(records: list, fixture_failure_code: str | None) -> _CheckOutcome:
+    """The `evidence_source` check (codes 6, 7, 14, 16). A fixture-seam failure (its own tier-1
+    code) pre-empts the per-record source-prefix check entirely -- there is nothing to inspect."""
+    if fixture_failure_code is not None:
+        return _CheckOutcome(
+            [fixture_failure_code], {"fixture_provider_failure": fixture_failure_code}
+        )
+
+    offending_ids: list[str | None] = []
+    for record in records:
+        source = record.get("source") if isinstance(record, dict) else None
+        if not (isinstance(source, str) and source.startswith(_FIXTURE_SOURCE_PREFIX)):
+            evidence_id = record.get("evidence_id") if isinstance(record, dict) else None
+            offending_ids.append(evidence_id if isinstance(evidence_id, str) else None)
+    if offending_ids:
+        return _CheckOutcome(
+            [EVIDENCE_SOURCE_NOT_A_LOCAL_FIXTURE], {"offending_evidence_ids": offending_ids}
+        )
+    return _CheckOutcome([], {"offending_evidence_ids": []})
+
+
+def _check_promotion_boundary(records: list) -> _CheckOutcome:
+    """The `promotion_boundary` check (codes 15, 16) -- EVIDENCE-05's runtime half. Key presence
+    only, never a value comparison against the promotion vocabulary (see
+    `_PROMOTION_FORBIDDEN_KEYS`'s comment)."""
+    offending_ids: list[str | None] = []
+    for record in records:
+        if isinstance(record, dict) and any(key in record for key in _PROMOTION_FORBIDDEN_KEYS):
+            evidence_id = record.get("evidence_id")
+            offending_ids.append(evidence_id if isinstance(evidence_id, str) else None)
+    if offending_ids:
+        return _CheckOutcome(
+            [EVIDENCE_PROMOTION_MARKER_PRESENT], {"offending_evidence_ids": offending_ids}
+        )
+    return _CheckOutcome([], {"offending_evidence_ids": []})
+
+
+def _normalize_provenance(result: dict, failure_code: str | None) -> tuple[dict, str | None]:
+    """Coerce the governed provenance seam's result into a schema-conformant detail dict; never
+    raise regardless of shape (D-05). Every field the schema types `["string", "null"]` is
+    coerced to one of those two, never left as a survived arbitrary value."""
+    if failure_code is not None:
+        return {key: None for key in _GOVERNED_PROVENANCE_KEYS}, failure_code
+    raw = {key: result.get(key) for key in _GOVERNED_PROVENANCE_KEYS}
+    if all(value is None or isinstance(value, str) for value in raw.values()):
+        return raw, None
+    coerced = {key: value if isinstance(value, str) else None for key, value in raw.items()}
+    return coerced, EVIDENCE_PROVENANCE_MALFORMED
+
+
+def acquire_governed_evidence(
+    *,
+    authorization_provider: AuthorizationProvider,
+    clock_provider: ClockProvider,
+    evidence_provider: FixtureEvidenceProvider,
+    provenance_provider: GovernedProvenanceProvider,
+) -> dict:
+    """The module's single public entry point (D3-20). Keyword-only, four seams, returns one
+    governed dict, never raises (D-05).
+
+    The `authorization` check is evaluated unconditionally against whatever the authorization and
+    clock seams report (D3-01). If it produces any code, the fixture evidence seam and the
+    governed provenance seam are **not called at all** -- not called and their result discarded,
+    simply never called (D3-04). `detail["evidence_records"]` stays `[]` because nothing was ever
+    assembled, the four dependent checks all report `EVIDENCE_ACQUISITION_NOT_ATTEMPTED`, and the
+    envelope's own `provenance` field falls back to its five keys set to `None`. Otherwise both
+    seams are called and the four dependent checks evaluate the returned records. Every check's
+    verdict is recorded, including passes (D-17). State is derived solely from whether any reason
+    is present -- `READY_STATIC` if not, `BLOCKED` otherwise -- never special-cased, and no `PASS`
+    or `FAIL` assessment verdict is ever expressed at the envelope level.
+    """
+    clock_value, clock_failure_code = _call_clock_provider(clock_provider)
+    authorization_result, authorization_failure_code = _call_authorization_provider(
+        authorization_provider
+    )
+    authorization_outcome = _check_authorization(
+        authorization_result, authorization_failure_code, clock_value, clock_failure_code
+    )
+    authorization_blocked = bool(authorization_outcome.codes)
+
+    if authorization_blocked:
+        records: list = []
+        provenance_detail = {key: None for key in _GOVERNED_PROVENANCE_KEYS}
+        provenance_outcome = _CheckOutcome([EVIDENCE_ACQUISITION_NOT_ATTEMPTED], {})
+        contract_outcome = _CheckOutcome([EVIDENCE_ACQUISITION_NOT_ATTEMPTED], {})
+        source_outcome = _CheckOutcome([EVIDENCE_ACQUISITION_NOT_ATTEMPTED], {})
+        promotion_outcome = _CheckOutcome([EVIDENCE_ACQUISITION_NOT_ATTEMPTED], {})
+    else:
+        fixture_result, fixture_failure_code = _call_fixture_evidence_provider(evidence_provider)
+        if fixture_failure_code is not None:
+            records = []
+            record_validation_errors: list = []
+        else:
+            raw_records = fixture_result.get("records")
+            records = raw_records if isinstance(raw_records, list) else []
+            raw_errors = fixture_result.get("record_validation_errors")
+            record_validation_errors = raw_errors if isinstance(raw_errors, list) else []
+
+        provenance_result, provenance_call_failure = _call_governed_provenance_provider(
+            provenance_provider
+        )
+        provenance_detail, provenance_failure_code = _normalize_provenance(
+            provenance_result, provenance_call_failure
+        )
+
+        provenance_outcome = _check_provenance_stamp(records, provenance_failure_code)
+        contract_outcome = _check_contract_conformance(record_validation_errors)
+        source_outcome = _check_evidence_source(records, fixture_failure_code)
+        promotion_outcome = _check_promotion_boundary(records)
+
+    checks = [
+        {
+            "check": "authorization",
+            "verdict": "PASS" if not authorization_outcome.codes else "FAIL",
+            "reason_codes": list(authorization_outcome.codes),
+        },
+        {
+            "check": "provenance_stamp",
+            "verdict": "PASS" if not provenance_outcome.codes else "FAIL",
+            "reason_codes": list(provenance_outcome.codes),
+        },
+        {
+            "check": "contract_conformance",
+            "verdict": "PASS" if not contract_outcome.codes else "FAIL",
+            "reason_codes": list(contract_outcome.codes),
+        },
+        {
+            "check": "evidence_source",
+            "verdict": "PASS" if not source_outcome.codes else "FAIL",
+            "reason_codes": list(source_outcome.codes),
+        },
+        {
+            "check": "promotion_boundary",
+            "verdict": "PASS" if not promotion_outcome.codes else "FAIL",
+            "reason_codes": list(promotion_outcome.codes),
+        },
+    ]
+
+    # CR-02(b): reason detail is additive, never last-write-wins.
+    detail_by_code: dict[str, dict] = {}
+    for code in authorization_outcome.codes:
+        _merge_detail(detail_by_code, code, "authorization", authorization_outcome.detail)
+    for code in provenance_outcome.codes:
+        _merge_detail(detail_by_code, code, "provenance_stamp", provenance_outcome.detail)
+    for code in contract_outcome.codes:
+        _merge_detail(detail_by_code, code, "contract_conformance", contract_outcome.detail)
+    for code in source_outcome.codes:
+        _merge_detail(detail_by_code, code, "evidence_source", source_outcome.detail)
+    for code in promotion_outcome.codes:
+        _merge_detail(detail_by_code, code, "promotion_boundary", promotion_outcome.detail)
+
+    present_codes = (
+        set(authorization_outcome.codes)
+        | set(provenance_outcome.codes)
+        | set(contract_outcome.codes)
+        | set(source_outcome.codes)
+        | set(promotion_outcome.codes)
+    )
+
+    # Iterating the frozen precedence tuple is what makes ordering structural rather than
+    # incidental (D-11), exactly as aa4_live_runtime.py:735-741 does.
+    reasons = [
+        {"code": code, "message": _message(code), "detail": detail_by_code[code]}
+        for code in PRIMARY_REASON_PRECEDENCE
+        if code in present_codes
+    ]
+    primary_reason = reasons[0]["code"] if reasons else None
+    # No special-casing: state is derived solely from whether any reason is present.
+    governed_state = "READY_STATIC" if not reasons else "BLOCKED"
+
+    # Authorization metadata lives in the envelope's own detail, never on an evidence record --
+    # an evidence record structurally cannot carry it under `additionalProperties: false` (G-9).
+    # Phase 4's ORCH-03 reads it from the sealed record.
+    authorization_metadata = {
+        "authorization_id": authorization_outcome.detail.get("authorization_id"),
+        "window_start_utc": authorization_outcome.detail.get("window_start_utc"),
+        "window_end_utc": authorization_outcome.detail.get("window_end_utc"),
+        "status": authorization_outcome.detail.get("status"),
+        "consumed": authorization_outcome.detail.get("consumed"),
+        "record_kind": authorization_outcome.detail.get("record_kind"),
+    }
+
+    envelope_detail = {
+        "authorization": authorization_metadata,
+        "evidence_records": records,
+        "evidence_record_count": len(records),
+        "by_code": detail_by_code,
+    }
+
+    # No call to a dispatcher, no evaluation-result verdict key, no evaluation/validation entry
+    # point call, and no promotion-vocabulary literal appears anywhere in this function or the
+    # module (Gate B-1 sweeps this file's AST and text for exactly those, named in full in
+    # plan 03-07 -- deliberately not repeated here for the same reason the module docstring
+    # doesn't repeat them, see above).
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "module": MODULE_NAME,
+        "mode": MODE,
+        "state": governed_state,
+        "reasons": reasons,
+        "primary_reason": primary_reason,
+        "checks": checks,
+        "provenance": provenance_detail,
+        "detail": envelope_detail,
+    }

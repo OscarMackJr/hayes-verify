@@ -29,9 +29,9 @@ Deliberate departures a reviewer must not read as oversights:
 
 from __future__ import annotations
 
-from typing import Final, NamedTuple, Protocol  # noqa: F401 -- Protocol used from Task 2 onward
+from typing import Final, NamedTuple, Protocol
 
-from hayes_verify.aa4_real_evidence import normalize_utc_instant  # noqa: F401 -- used from Task 2
+from hayes_verify.aa4_real_evidence import normalize_utc_instant
 
 MODULE_NAME: Final[str] = "aa4_run_orchestration"
 SCHEMA_VERSION: Final[str] = "1.0.0"
@@ -430,3 +430,456 @@ def _is_safe_identifier(value: object) -> bool:
     if not isinstance(value, str) or not value:
         return False
     return all(character in _IDENTIFIER_ALLOWED_CHARACTERS for character in value)
+
+
+# The six seam Protocols. None accepts a Path, a filename, or any filesystem-locating value --
+# the sink derives its own path from its own root constant and the record's run_id -- because a
+# Path-shaped seam would pass assert_pure while handing this module full filesystem capability
+# (D3-18, measured).
+
+
+class UpstreamEnvelopeProvider(Protocol):
+    """Zero-argument callable returning one upstream module's governed envelope wrapper as a dict.
+
+    Contract (read exactly these keys with `.get()` and copy nothing else):
+        envelope_present: bool
+        envelope: dict | None
+        parse_error: str | None
+    """
+
+    def __call__(self) -> dict:
+        ...
+
+
+class AuthorizationProvider(Protocol):
+    """Zero-argument callable returning the one-run authorization record as a dict.
+
+    Contract (the same four keys `hayes_verify.aa4_fixture_evidence_provider`'s
+    `CommittedAuthorizationSource`/`FixtureAuthorizationSource` already return; read exactly
+    these keys with `.get()` and copy nothing else):
+        artifact_path: str
+        authorization_present: bool
+        authorization: dict | None
+        parse_error: str | None
+    """
+
+    def __call__(self) -> dict:
+        ...
+
+
+class ClockProvider(Protocol):
+    """Zero-argument callable returning one instant as a dict.
+
+    Contract: `instant_utc: str | None`, read with `.get()`.
+    """
+
+    def __call__(self) -> dict:
+        ...
+
+
+class ProvenanceProvider(Protocol):
+    """Zero-argument callable returning the five governed-result provenance keys as a dict.
+
+    Contract (read exactly these keys with `.get()` and copy nothing else):
+        collector: str | None
+        collector_version: str | None
+        repository_commit_sha: str | None
+        collected_at_utc: str | None
+        command_or_method: str | None
+    """
+
+    def __call__(self) -> dict:
+        ...
+
+
+class RecordValidator(Protocol):
+    """Callable taking the record this module itself built and returning a validation verdict.
+
+    Contract: `validator_available: bool`, `valid: bool`, `errors: list[str]`. Accepts exactly one
+    argument, the record dict -- never a path, a filename, or any filesystem-locating value.
+    """
+
+    def __call__(self, record: dict) -> dict:
+        ...
+
+
+class RunRecordSink(Protocol):
+    """Callable taking the record this module itself built and returning a write verdict.
+
+    Contract: `written: bool`, `relative_path: str | None`, `record_sha256: str | None`,
+    `refusal: str | None`, `refusal_detail: dict`. Accepts exactly one argument, the record dict
+    -- never a path, a filename, or any filesystem-locating value; the sink derives its own path
+    from its own root constant and the record's own `run_id`.
+    """
+
+    def __call__(self, record: dict) -> dict:
+        ...
+
+
+def _call_upstream_envelope_provider(
+    seam_name: str, provider: UpstreamEnvelopeProvider
+) -> dict:
+    """Exception-containment call wrapper (D-05). Never raises; always returns a dict, using
+    `.get()` semantics downstream (`classify_upstream_envelope`) to detect a wrapper-level
+    failure. The returned detail dict is this module's own synthetic dict -- never raw provider
+    output (the CR-02(a) precedent)."""
+    try:
+        result = provider()
+    except Exception as exc:  # noqa: BLE001 -- a provider exception must never propagate (D-05)
+        return {"seam": seam_name, "provider_exception_type": type(exc).__name__}
+    if not isinstance(result, dict):
+        return {"seam": seam_name, "provider_result_type": type(result).__name__}
+    return result
+
+
+def _call_authorization_provider(provider: AuthorizationProvider) -> dict:
+    """Exception-containment call wrapper (D-05), matching the shape of
+    `aa4_real_evidence._call_authorization_provider`. Never raises; always returns a dict."""
+    try:
+        result = provider()
+    except Exception as exc:  # noqa: BLE001 -- a provider exception must never propagate (D-05)
+        return {"provider_exception_type": type(exc).__name__}
+    if not isinstance(result, dict):
+        return {"provider_result_type": type(result).__name__}
+    return result
+
+
+def _call_clock_provider(provider: ClockProvider) -> dict:
+    try:
+        result = provider()
+    except Exception as exc:  # noqa: BLE001 -- a provider exception must never propagate (D-05)
+        return {"provider_exception_type": type(exc).__name__}
+    if not isinstance(result, dict):
+        return {"provider_result_type": type(result).__name__}
+    return result
+
+
+def _call_provenance_provider(provider: ProvenanceProvider) -> dict:
+    try:
+        result = provider()
+    except Exception as exc:  # noqa: BLE001 -- a provider exception must never propagate (D-05)
+        return {"provider_exception_type": type(exc).__name__}
+    if not isinstance(result, dict):
+        return {"provider_result_type": type(result).__name__}
+    return result
+
+
+def _call_record_validator(validator: RecordValidator, record: dict) -> dict:
+    try:
+        result = validator(record)
+    except Exception as exc:  # noqa: BLE001 -- a provider exception must never propagate (D-05)
+        return {
+            "validator_available": False,
+            "valid": False,
+            "errors": [type(exc).__name__],
+        }
+    if not isinstance(result, dict):
+        return {
+            "validator_available": False,
+            "valid": False,
+            "errors": [type(result).__name__],
+        }
+    return result
+
+
+def _call_record_sink(sink: RunRecordSink, record: dict) -> dict:
+    try:
+        result = sink(record)
+    except Exception as exc:  # noqa: BLE001 -- a provider exception must never propagate (D-05)
+        return {
+            "written": False,
+            "relative_path": None,
+            "record_sha256": None,
+            "refusal": "SINK_RAISED",
+            "refusal_detail": {"provider_exception_type": type(exc).__name__},
+        }
+    if not isinstance(result, dict):
+        return {
+            "written": False,
+            "relative_path": None,
+            "record_sha256": None,
+            "refusal": "SINK_RESULT_MALFORMED",
+            "refusal_detail": {"provider_result_type": type(result).__name__},
+        }
+    return result
+
+
+# The per-module tier-1 (seam, module) code pairs -- (provider_unavailable, malformed).
+_SEAM_CODES: Final[dict[str, tuple[str, str]]] = {
+    "aa4_github_app_launcher": (
+        ORCH_LAUNCHER_ENVELOPE_PROVIDER_UNAVAILABLE,
+        ORCH_LAUNCHER_ENVELOPE_MALFORMED,
+    ),
+    "aa4_live_runtime": (
+        ORCH_RUNTIME_ENVELOPE_PROVIDER_UNAVAILABLE,
+        ORCH_RUNTIME_ENVELOPE_MALFORMED,
+    ),
+    "aa4_real_evidence": (
+        ORCH_EVIDENCE_ENVELOPE_PROVIDER_UNAVAILABLE,
+        ORCH_EVIDENCE_ENVELOPE_MALFORMED,
+    ),
+}
+
+_ENVELOPE_STATE_VALUES: Final[frozenset[str]] = frozenset({"READY_STATIC", "BLOCKED"})
+
+
+class _UnderlyingOutcome(NamedTuple):
+    """One upstream module's classification outcome (D4-06)."""
+
+    source_module: str
+    classification: str
+    primary_reason: str | None
+    codes: tuple[str, ...]
+    detail: dict
+
+
+def classify_upstream_envelope(source_module: str, provider_result: object) -> _UnderlyingOutcome:
+    """D4-06's ordered classification rules, applied to one upstream module's envelope wrapper
+    result. `provider_result` is whatever the wrapped seam call produced -- either the seam's own
+    contract-shaped dict, or the wrapper's own synthetic failure dict; both are read with
+    `.get()` here, never assumed present.
+
+    Two points that decide correctness rather than style: an envelope carrying *any* tier-1
+    upstream code classifies UNRESOLVED even when tier-2 codes are also present, because
+    could-not-verify outranks verified-and-failed (D-11); and a code in *neither* tier set yields
+    ORCH_UPSTREAM_REASON_CODE_UNCLASSIFIED and classification EXECUTION_BLOCKED rather than a
+    guess, because an unrecognised upstream code is a could-not-verify condition, not licence to
+    infer.
+    """
+    provider_unavailable_code, malformed_code = _SEAM_CODES[source_module]
+
+    if (
+        not isinstance(provider_result, dict)
+        or provider_result.get("envelope_present") is not True
+    ):
+        detail = {
+            "envelope_present": (
+                provider_result.get("envelope_present")
+                if isinstance(provider_result, dict)
+                else None
+            )
+        }
+        return _UnderlyingOutcome(
+            source_module, "UNRESOLVED", provider_unavailable_code, (provider_unavailable_code,), detail
+        )
+
+    envelope = provider_result.get("envelope")
+    if (
+        not isinstance(envelope, dict)
+        or "state" not in envelope
+        or "reasons" not in envelope
+        or envelope.get("state") not in _ENVELOPE_STATE_VALUES
+    ):
+        detail = {"envelope_present": True, "envelope_is_dict": isinstance(envelope, dict)}
+        return _UnderlyingOutcome(
+            source_module, "UNRESOLVED", malformed_code, (malformed_code,), detail
+        )
+
+    state = envelope["state"]
+    reasons = envelope.get("reasons")
+    if not isinstance(reasons, list) or any(
+        not isinstance(reason, dict) or not isinstance(reason.get("code"), str)
+        for reason in reasons
+    ):
+        detail = {"envelope_present": True, "reasons_well_formed": False}
+        return _UnderlyingOutcome(
+            source_module, "UNRESOLVED", malformed_code, (malformed_code,), detail
+        )
+
+    codes: tuple[str, ...] = tuple(reason["code"] for reason in reasons)
+    code_set = set(codes)
+
+    if code_set & UPSTREAM_TIER_ONE_REASON_CODES:
+        # The first tier-1 code among the envelope's own codes, in the order the upstream
+        # envelope reported them -- could-not-verify outranks verified-and-failed (D-11).
+        primary = next(code for code in codes if code in UPSTREAM_TIER_ONE_REASON_CODES)
+        return _UnderlyingOutcome(source_module, "UNRESOLVED", primary, codes, {"codes": list(codes)})
+
+    if codes and code_set <= UPSTREAM_TIER_TWO_REASON_CODES:
+        return _UnderlyingOutcome(source_module, "FAIL", codes[0], codes, {"codes": list(codes)})
+
+    if state == "BLOCKED" and not codes:
+        return _UnderlyingOutcome(source_module, "EXECUTION_BLOCKED", None, (), {"codes": []})
+
+    if state == "BLOCKED" and codes:
+        # At least one code is in neither tier set (the tier-1-present and all-tier-2 arms above
+        # already returned) -- an unrecognised upstream code is a could-not-verify condition,
+        # never a guess.
+        unclassified = (ORCH_UPSTREAM_REASON_CODE_UNCLASSIFIED,)
+        return _UnderlyingOutcome(
+            source_module,
+            "EXECUTION_BLOCKED",
+            ORCH_UPSTREAM_REASON_CODE_UNCLASSIFIED,
+            unclassified,
+            {"codes": list(codes)},
+        )
+
+    # state == "READY_STATIC" here. The READY_STATIC arm requires empty reasons AND every
+    # checks[].verdict == PASS; a READY_STATIC envelope carrying a FAIL check is malformed, not
+    # clean.
+    checks = envelope.get("checks")
+    if (
+        not codes
+        and isinstance(checks, list)
+        and checks
+        and all(isinstance(check, dict) and check.get("verdict") == "PASS" for check in checks)
+    ):
+        return _UnderlyingOutcome(source_module, "PASS", None, (), {"codes": []})
+
+    detail = {"envelope_present": True, "state": state}
+    return _UnderlyingOutcome(source_module, "UNRESOLVED", malformed_code, (malformed_code,), detail)
+
+
+def aggregate_underlying_results(classifications: object) -> str:
+    """Return the first member of AGGREGATE_PRECEDENCE present among `classifications`.
+
+    This function *can* return PASS, and that is deliberate. ORCH-04's guarantee is that a PASS
+    aggregate is never *sealed*, not that it is never *computed*. A module whose aggregation
+    could not express PASS would make ORCH-04's test unfalsifiable -- the WR-04/T-1-19 shape for
+    a fourth time in this repository. The refusal happens at sealing, under
+    ORCH_PASS_AGGREGATE_REFUSED_AT_SEALING, and is never a silent downgrade to
+    EXECUTION_BLOCKED, because a downgrade would make the computation invisible rather than
+    refused.
+    """
+    present = set(classifications)
+    for candidate in AGGREGATE_PRECEDENCE:
+        if candidate in present:
+            return candidate
+    return "UNRESOLVED"
+
+
+_AUTHORIZATION_REQUIRED_KEYS: Final[tuple[str, ...]] = (
+    "authorization_id",
+    "status",
+    "window_start_utc",
+    "window_end_utc",
+    "consumed",
+)
+
+_AUTHORIZATION_METADATA_KEYS: Final[tuple[str, ...]] = (
+    "authorization_id",
+    "window_start_utc",
+    "window_end_utc",
+    "status",
+    "consumed",
+    "record_kind",
+)
+
+
+def _default_authorization_metadata() -> dict:
+    return {key: None for key in _AUTHORIZATION_METADATA_KEYS}
+
+
+class _AuthorizationOutcome(NamedTuple):
+    """The run authorization's evaluation outcome (D4-08)."""
+
+    codes: tuple[str, ...]
+    metadata: dict
+    detail: dict
+
+
+def evaluate_run_authorization(authorization_result: object, instant_result: object) -> _AuthorizationOutcome:
+    """Evaluate the run authorization under this module's own codes, never by inheriting a
+    verdict from an injected evidence envelope (D4-08).
+
+    Every sub-condition on a successfully-read record is evaluated and every applicable code is
+    reported, never short-circuiting after the first (D-07/D-17): activity, expiry, and prior
+    consumption can all fire together from the same record.
+    """
+    if not isinstance(authorization_result, dict) or "authorization_present" not in authorization_result:
+        return _AuthorizationOutcome(
+            (ORCH_AUTHORIZATION_PROVIDER_UNAVAILABLE,),
+            _default_authorization_metadata(),
+            {"authorization_present": None},
+        )
+
+    present = authorization_result.get("authorization_present")
+    if present is not True:
+        return _AuthorizationOutcome(
+            (ORCH_AUTHORIZATION_ABSENT,),
+            _default_authorization_metadata(),
+            {"authorization_present": present if isinstance(present, bool) else None},
+        )
+
+    record = authorization_result.get("authorization")
+    parse_error = authorization_result.get("parse_error")
+    # Explicit key-presence test (D3-07 precedent): a missing key is malformed, never defaulted
+    # via `.get(...)` truthiness -- a missing key and an explicit null are different states.
+    malformed = (
+        parse_error is not None
+        or not isinstance(record, dict)
+        or any(key not in record for key in _AUTHORIZATION_REQUIRED_KEYS)
+        or not _is_safe_identifier(record.get("authorization_id"))
+    )
+    if malformed:
+        return _AuthorizationOutcome(
+            (ORCH_AUTHORIZATION_MALFORMED,),
+            _default_authorization_metadata(),
+            {
+                "authorization_present": True,
+                "parse_error": parse_error if isinstance(parse_error, str) else None,
+                "record_is_dict": isinstance(record, dict),
+            },
+        )
+
+    metadata = {
+        "authorization_id": record.get("authorization_id"),
+        "window_start_utc": record.get("window_start_utc") if isinstance(record.get("window_start_utc"), str) else None,
+        "window_end_utc": record.get("window_end_utc") if isinstance(record.get("window_end_utc"), str) else None,
+        "status": record.get("status") if isinstance(record.get("status"), str) else None,
+        "consumed": record.get("consumed") if isinstance(record.get("consumed"), bool) else None,
+        "record_kind": record.get("record_kind") if isinstance(record.get("record_kind"), str) else None,
+    }
+
+    # Clock evaluation. A raising clock and a non-string instant both classify as
+    # ORCH_CLOCK_PROVIDER_UNAVAILABLE -- the seam did not deliver an instant at all. A string
+    # that fails normalize_utc_instant is ORCH_CLOCK_MALFORMED -- a broken clock must never yield
+    # "unexpired": the window comparison is not attempted when the instant cannot be normalized.
+    raw_instant = instant_result.get("instant_utc") if isinstance(instant_result, dict) else None
+    if not isinstance(raw_instant, str):
+        clock_code: str | None = ORCH_CLOCK_PROVIDER_UNAVAILABLE
+        instant: str | None = None
+    else:
+        instant = normalize_utc_instant(raw_instant)
+        clock_code = None if instant is not None else ORCH_CLOCK_MALFORMED
+
+    codes: list[str] = []
+    status = metadata["status"]
+    # Activity is read from the explicit status field, never inferred from the window (D3-06).
+    if status != "active":
+        codes.append(ORCH_AUTHORIZATION_NOT_ACTIVE)
+
+    normalized_start = normalize_utc_instant(metadata["window_start_utc"])
+    normalized_end = normalize_utc_instant(metadata["window_end_utc"])
+    if clock_code is not None:
+        codes.append(clock_code)
+    elif normalized_start is None or normalized_end is None:
+        # A malformed window value must never be reported as "unexpired" -- comparing what is
+        # left when one side of the comparison is unusable is exactly the hazard this refuses.
+        codes.append(ORCH_AUTHORIZATION_MALFORMED)
+    elif instant is not None and (instant > normalized_end or instant < normalized_start):
+        # Comparing only normalized canonical strings, never raw ones (the Z-versus-+00:00
+        # hazard D3-09 documented).
+        codes.append(ORCH_AUTHORIZATION_EXPIRED)
+
+    if metadata["consumed"] is True:
+        # A distinct code from expiry (D-11): the committed AA4-BLUTO-ONE-RUN-002 record is
+        # consumed: false, so only plan 04-03's synthetic consumed fixture exercises this path.
+        codes.append(ORCH_AUTHORIZATION_ALREADY_CONSUMED)
+
+    detail = {
+        "authorization_id": metadata["authorization_id"],
+        "status": status,
+        "window_start_utc": metadata["window_start_utc"],
+        "window_end_utc": metadata["window_end_utc"],
+        "consumed": metadata["consumed"],
+        "normalized_instant": instant,
+    }
+    return _AuthorizationOutcome(tuple(codes), metadata, detail)
+
+
+def _merge_detail(detail_by_code: dict[str, dict], code: str, check_name: str, detail: dict) -> None:
+    """Additive per-code detail merge (CR-02(b)) -- never last-write-wins. A code shared by more
+    than one check keeps every contributing check's own evidence, keyed by the check name that
+    produced it, instead of the second detail silently replacing the first."""
+    detail_by_code.setdefault(code, {}).setdefault(check_name, detail)

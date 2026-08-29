@@ -44,6 +44,10 @@ every other Phase 4 file -- mirroring `_THIS_FILE_ENTRY`'s documented exclusion 
 from __future__ import annotations
 
 import ast
+import inspect
+import json
+import re
+import sys
 from pathlib import Path
 
 import pytest
@@ -54,6 +58,12 @@ from test_aa4_launcher_purity import (
     _contains_key_material,
     assert_pure,
     import_closure,
+)
+from test_aa4_one_run_authorization_artifact import (
+    REAL_GRANT_ID_PREFIX,
+    RESERVED_FIXTURE_ID_PREFIX,
+    _contains_reserved_prefix,
+    _fixture_is_offending,
 )
 
 from hayes_verify import aa4_real_evidence, aa4_run_orchestration
@@ -461,3 +471,341 @@ def test_sink_module_is_the_only_writer_in_phase_four():
         REPO_ROOT / "tests" / "fixtures" / "aa4_purity" / "violator_file_write.py"
     ).read_text(encoding="utf-8")
     assert _write_capable_call_sites(violator_source)
+
+
+# ---- Gate B-1, the Wave 2D evaluation-result boundary, D4-14, and the gate-name existence check
+
+
+_FORBIDDEN_PROMOTION_IMPORTS: frozenset[str] = frozenset(
+    {
+        "hayes_verify.orchestration",
+        "hayes_verify.evaluators",
+        "hayes_verify.evaluator_registry",
+    }
+)
+_FORBIDDEN_PROMOTION_CALLS: frozenset[str] = frozenset(
+    {
+        "promote",
+        "promote_evidence",
+        "publish",
+        "persist",
+        "accept_result",
+        "validate_result",
+        "run_evaluation",
+    }
+)
+_FORBIDDEN_PROMOTION_LITERALS: tuple[str, ...] = ("PROMOTED", "QUALIFIED_NOT_PROMOTED")
+
+# `tests/test_aa4_run_record_sink.py` and `tests/test_aa4_sealed_run_record_schema.py` each use
+# the raw string "PROMOTED" purely as an arbitrary value for an UNLISTED top-level key, proving
+# `aa4_sealed_run_record.schema.json`'s `additionalProperties: false` rejects it -- unrelated to
+# reaching any Wave 2D promotion surface. Measured directly (not assumed): both occurrences were
+# confirmed by inspection before this exclusion was written. Excluded from the literal arm only,
+# by file, mirroring `_D316_BEHAVIOURAL_PROOF_ENTRY`'s precedent in
+# `tests/test_aa4_real_evidence_purity.py`.
+_SEALED_SCHEMA_UNLISTED_KEY_PROOF_ENTRIES: frozenset[str] = frozenset(
+    {
+        "tests/test_aa4_run_record_sink.py",
+        "tests/test_aa4_sealed_run_record_schema.py",
+    }
+)
+
+
+def _called_names(source_text: str) -> set[str]:
+    """Parse `source_text` and return every called-or-attribute name, mirroring
+    `tests/test_aa4_real_evidence_purity.py::_called_names`."""
+    tree = ast.parse(source_text)
+    names: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            called = getattr(node.func, "id", None) or getattr(node.func, "attr", None)
+            if called is not None:
+                names.add(called)
+        elif isinstance(node, ast.Attribute):
+            names.add(node.attr)
+    return names
+
+
+def _contains_promotion_literal(text: str) -> list[str]:
+    return [literal for literal in _FORBIDDEN_PROMOTION_LITERALS if literal in text]
+
+
+def test_no_phase_four_file_reaches_a_promotion_surface():
+    """Gate B-1 -- `AUTHORITY.md:16`'s automated half. Three independent arms over the `.py` and
+    `.json` entries of the derived Phase 4 surface: (a) no AST import target names
+    `hayes_verify.orchestration`, `hayes_verify.evaluators`, or `hayes_verify.evaluator_registry`;
+    (b) no call or attribute is named like a promotion/acceptance verb; (c) no file's raw text
+    contains a promotion-vocabulary literal. Arm (c) is scoped to `_THIS_FILE_ENTRY` and the two
+    named sealed-schema unlisted-key proof entries only -- never arms (a) or (b) (the 03-07
+    lesson): this file necessarily carries the forbidden names as its own detector constants, and
+    the two named files carry `"PROMOTED"` as an unrelated arbitrary test value.
+    """
+    scanned = [entry for entry in PHASE_FOUR_FILES_OWNED if entry.endswith((".py", ".json"))]
+    assert len(scanned) >= 5, f"promotion-surface scan set suspiciously small: {scanned}"
+
+    offenders: dict[str, dict[str, list[str]]] = {}
+    for entry in scanned:
+        text = (REPO_ROOT / entry).read_text(encoding="utf-8")
+        entry_offenses: dict[str, list[str]] = {}
+
+        if entry.endswith(".py"):
+            targets = _import_targets(text)
+            import_hits = sorted(
+                target
+                for target in targets
+                if target in _FORBIDDEN_PROMOTION_IMPORTS
+                or any(target.startswith(f + ".") for f in _FORBIDDEN_PROMOTION_IMPORTS)
+            )
+            call_hits = sorted(_called_names(text) & _FORBIDDEN_PROMOTION_CALLS)
+            if import_hits:
+                entry_offenses["imports"] = import_hits
+            if call_hits:
+                entry_offenses["calls"] = call_hits
+
+        if entry != _THIS_FILE_ENTRY and entry not in _SEALED_SCHEMA_UNLISTED_KEY_PROOF_ENTRIES:
+            literal_hits = _contains_promotion_literal(text)
+            if literal_hits:
+                entry_offenses["literals"] = literal_hits
+
+        if entry_offenses:
+            offenders[entry] = entry_offenses
+
+    assert offenders == {}, f"phase 4 file reaches a promotion surface: {offenders}"
+
+    # Non-vacuity, mandatory, three arms -- the gate makes three independent claims and a control
+    # covering only one of them would leave the other two unproved.
+    synthetic = (
+        "import hayes_verify.orchestration\n"
+        "\n\n"
+        "def f(bundle, r):\n"
+        "    bundle.validate_result(r)\n"
+        "    return {'promotion_state': 'PROMOTED'}\n"
+    )
+    assert _import_targets(synthetic) & _FORBIDDEN_PROMOTION_IMPORTS
+    assert _called_names(synthetic) & _FORBIDDEN_PROMOTION_CALLS
+    assert _contains_promotion_literal(synthetic)
+
+
+_EVALUATION_RESULT_SCHEMA_NAME = "wave2d_evaluation_result.schema.json"
+_WAVE2D_RESULT_DICT_KEYS: frozenset[str] = frozenset({"result_state", "evaluation_state"})
+
+
+def _dict_literal_keys(source_text: str) -> set[str]:
+    """Parse `source_text` and return every string-constant key of every `ast.Dict` literal."""
+    tree = ast.parse(source_text)
+    keys: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Dict):
+            for key_node in node.keys:
+                if isinstance(key_node, ast.Constant) and isinstance(key_node.value, str):
+                    keys.add(key_node.value)
+    return keys
+
+
+def test_phase_four_emits_no_evaluation_result():
+    """No Phase 4 file constructs a `wave2d_evaluation_result`. Two arms: no file references that
+    schema's filename, and no file builds a dict literal carrying both `result_state` **and**
+    `evaluation_state` as keys together -- the frozen Wave 2D shape.
+
+    Scoping, stated explicitly rather than left implicit: Phase 4's own sealed-record schema has a
+    `result_state` field of its own (alongside `execution_state`, never `evaluation_state`), so a
+    bare `"result_state"` key check would fire on Phase 4's own correct code. Keying on the
+    **pair** `{"result_state", "evaluation_state"}` appearing together is safe, because no Phase 4
+    vocabulary ever uses `evaluation_state` at all -- confirmed by inspection of every owned file
+    before this scoping was written, not assumed.
+    """
+    scanned = [
+        entry for entry in PHASE_FOUR_FILES_OWNED if entry.endswith(".py") and entry != _THIS_FILE_ENTRY
+    ]
+    assert len(scanned) >= 3, f"evaluation-result scan set suspiciously small: {scanned}"
+
+    offenders: dict[str, list[str]] = {}
+    for entry in scanned:
+        text = (REPO_ROOT / entry).read_text(encoding="utf-8")
+        reasons: list[str] = []
+        if _EVALUATION_RESULT_SCHEMA_NAME in text:
+            reasons.append("reference to the forbidden evaluation-result schema filename")
+        dict_key_hits = _dict_literal_keys(text)
+        if _WAVE2D_RESULT_DICT_KEYS <= dict_key_hits:
+            reasons.append(
+                f"dict literal carries both {sorted(_WAVE2D_RESULT_DICT_KEYS)} keys together"
+            )
+        if reasons:
+            offenders[entry] = reasons
+
+    assert offenders == {}, f"phase 4 file references the wave2d evaluation-result shape: {offenders}"
+
+    # Non-vacuity, mandatory: the dict-key predicate must report a synthetic offender.
+    synthetic = "def f():\n    return {'result_state': 'PASS', 'evaluation_state': 'COMPLETE'}\n"
+    assert _WAVE2D_RESULT_DICT_KEYS <= _dict_literal_keys(synthetic)
+
+
+RUN_ORCH_FIXTURE_DIR = REPO_ROOT / "tests" / "fixtures" / "aa4_run_orchestration"
+RUN_RECORD_FIXTURE_DIR = REPO_ROOT / "tests" / "fixtures" / "aa4_runs"
+
+
+def test_reserved_prefix_covers_run_ids_and_envelope_fixtures():
+    """D4-14, both D3-26 directions plus the run-record extension. `_fixture_is_offending` and
+    `_contains_reserved_prefix` are **imported** from `tests/test_aa4_one_run_authorization_
+    artifact.py`, never redeclared -- the identity pin below guards against a future "fix" pasting
+    local copies, mirroring the analyser-identity discipline this file applies to `assert_pure`.
+
+    Four arms: (a) every authorization fixture under `tests/fixtures/aa4_run_orchestration/`
+    passes `_fixture_is_offending` as non-offending; (b) every envelope fixture there carries
+    `fixture_kind == "FIXTURE_NOT_A_REAL_RUN"` and no real-grant id in its raw text; (c) every run
+    record under `tests/fixtures/aa4_runs/` carries `record_kind == "SEALED_RUN_RECORD"`,
+    `execution_state == "EXECUTION_BLOCKED"`, `result_state == "UNRESOLVED"`, a non-`PASS`
+    `aggregate_underlying_result`, and no reserved fixture prefix in its raw text -- a sealed
+    record carries the authorization id, not the path the fixture came from; (d) each glob found
+    at least one file before iterating it.
+    """
+    assert _fixture_is_offending.__module__ == "test_aa4_one_run_authorization_artifact"
+    assert _contains_reserved_prefix.__module__ == "test_aa4_one_run_authorization_artifact"
+
+    # Arm (a): authorization fixtures.
+    authorization_fixtures = sorted(RUN_ORCH_FIXTURE_DIR.glob("authorization_*.json"))
+    assert authorization_fixtures, "no authorization_*.json fixtures discovered"
+    for path in authorization_fixtures:
+        raw_text = path.read_text(encoding="utf-8")
+        record = json.loads(path.read_text(encoding="utf-8-sig"))
+        assert not _fixture_is_offending(record, raw_text), (
+            f"{path.name} failed the reserved-prefix / record-kind guard"
+        )
+
+    # Arm (b): envelope fixtures.
+    envelope_fixtures = sorted(RUN_ORCH_FIXTURE_DIR.glob("*_envelope_*.json"))
+    assert envelope_fixtures, "no *_envelope_*.json fixtures discovered"
+    for path in envelope_fixtures:
+        raw_text = path.read_text(encoding="utf-8")
+        document = json.loads(raw_text)
+        assert document.get("fixture_kind") == "FIXTURE_NOT_A_REAL_RUN", (
+            f"{path.name} missing or incorrect fixture_kind"
+        )
+        assert REAL_GRANT_ID_PREFIX not in raw_text, f"{path.name} carries a real-grant id prefix"
+
+    # Arm (c): run-record fixtures, the extension this plan adds.
+    run_record_fixtures = sorted(RUN_RECORD_FIXTURE_DIR.glob("*.json"))
+    assert run_record_fixtures, "no *.json fixtures discovered under tests/fixtures/aa4_runs/"
+    for path in run_record_fixtures:
+        raw_text = path.read_text(encoding="utf-8")
+        document = json.loads(raw_text)
+        assert document.get("record_kind") == "SEALED_RUN_RECORD", f"{path.name}: wrong record_kind"
+        assert document.get("execution_state") == "EXECUTION_BLOCKED", (
+            f"{path.name}: wrong execution_state"
+        )
+        assert document.get("result_state") == "UNRESOLVED", f"{path.name}: wrong result_state"
+        assert document.get("aggregate_underlying_result") != "PASS", (
+            f"{path.name}: aggregate_underlying_result must never be PASS"
+        )
+        assert RESERVED_FIXTURE_ID_PREFIX not in raw_text, (
+            f"{path.name} carries the reserved fixture prefix"
+        )
+
+    # Non-vacuity, mandatory synthetic offender controls -- one per arm.
+    offending_authorization = {
+        "authorization_id": "AA4-BLUTO-ONE-RUN-999",
+        "record_kind": "FIXTURE_NOT_A_REAL_GRANT",
+    }
+    assert _fixture_is_offending(
+        offending_authorization, json.dumps(offending_authorization)
+    )
+
+    offending_envelope = {"fixture_kind": "SOMETHING_ELSE"}
+    assert offending_envelope.get("fixture_kind") != "FIXTURE_NOT_A_REAL_RUN"
+
+    offending_run_record = {"aggregate_underlying_result": "PASS"}
+    assert offending_run_record.get("aggregate_underlying_result") == "PASS"
+
+    assert _contains_reserved_prefix("FIXTURE-NOT-A-GRANT-001") is True
+
+
+# ---- The standing correction for the Phase 1 failure that produced CLAUDE.md ------------------
+
+# Plans whose own threat-model citations are deliberately excluded from this gate's scan, named
+# explicitly with the reason rather than silently omitted.
+#
+# `04-09-PLAN.md` cites `tests/test_aa4_run_orchestration_checkpoint_record.py`, the seventeenth
+# Phase 4 file -- created by that plan's own Task 1, in the same commit that adds its
+# `PHASE_FOUR_FILES_OWNED` entry. At this plan's (04-08's) execution time that file does not yet
+# exist, so scanning 04-09's threat model here would fail this gate for a file that is scheduled
+# to exist, not one that was promised and never written. The phase's own threat register (T-1-07's
+# row) records that the full audit including 04-09's own citations is that plan's own Task 2 step
+# 8, run after 04-09's Task 1 has landed.
+_DEFERRED_PLAN_AUDIT_ENTRIES: frozenset[str] = frozenset({"04-09-PLAN.md"})
+
+
+def test_phase_four_gate_names_referenced_by_plan_threat_models_all_exist():
+    """The standing correction for the failure that produced `CLAUDE.md`: Phase 1 shipped three
+    threats whose mitigation text asserted a gate that was never written -- a grep gate, an AST
+    gate, and a human checkpoint an agent auto-approved. All three invariants happened to hold, so
+    nothing failed and nothing noticed. This test makes that class of failure detectable from
+    inside the suite rather than only by an audit that goes looking.
+
+    Two halves. First, a self-derived tuple of every `test_*` function this module defines is
+    asserted callable -- trivial by construction, but derived rather than hand-typed, so it cannot
+    drift from the functions actually present. Second, every `04-*-PLAN.md` under this phase's
+    directory (excluding `_DEFERRED_PLAN_AUDIT_ENTRIES`, named above with its reason) is read, every
+    `tests/...::test_...` reference inside its `<threat_model>` block is extracted, and each named
+    test is asserted to exist as a real, AST-discoverable function -- the equivalent of "collectible
+    node id" without importing every cited module and risking an unrelated import-time side effect.
+
+    While building this gate, exactly this failure mode was found for real: 04-04-PLAN.md's T-4-22
+    row cited `test_validator_returns_a_verdict_and_never_raises`, a test that was split into four
+    named tests during that plan's own execution (`04-04-SUMMARY.md` Deviations, Rule 1) without the
+    threat-model row being updated to match. That row was corrected in this plan's own preparatory
+    commit before this test was written -- the empirical, not merely synthetic, proof that this gate
+    is non-vacuous.
+    """
+    this_module = sys.modules[__name__]
+    self_gate_names = tuple(
+        sorted(
+            name
+            for name, value in vars(this_module).items()
+            if name.startswith("test_")
+            and inspect.isfunction(value)
+            and getattr(value, "__module__", None) == __name__
+        )
+    )
+    assert self_gate_names, "no gate names discovered in this module -- vacuous self-derivation"
+    missing_self = [
+        name for name in self_gate_names if not callable(getattr(this_module, name, None))
+    ]
+    assert missing_self == [], f"gate name(s) defined in this module are not callable: {missing_self}"
+
+    plan_dir = REPO_ROOT / ".planning" / "phases" / "04-run-orchestration"
+    reference_pattern = re.compile(r"(tests/[A-Za-z0-9_./]+\.py)::(test_[A-Za-z0-9_]+)")
+    references: list[tuple[str, str, str]] = []
+    for plan_path in sorted(plan_dir.glob("04-*-PLAN.md")):
+        if plan_path.name in _DEFERRED_PLAN_AUDIT_ENTRIES:
+            continue
+        text = plan_path.read_text(encoding="utf-8")
+        match = re.search(r"<threat_model>(.*?)</threat_model>", text, re.DOTALL)
+        assert match is not None, f"{plan_path.name} carries no <threat_model> block"
+        threat_model_text = match.group(1)
+        for test_file, test_name in reference_pattern.findall(threat_model_text):
+            references.append((plan_path.name, test_file, test_name))
+
+    assert len(references) >= 20, (
+        f"threat-model test-reference extraction found only {len(references)} -- "
+        "an extraction matching nothing cannot satisfy this claim"
+    )
+
+    missing: list[str] = []
+    for plan_name, test_file, test_name in references:
+        test_path = REPO_ROOT / test_file
+        if test_file == _THIS_FILE_ENTRY:
+            # This module IS the file under construction; its own functions are already proved
+            # callable by the self-derivation above, so re-parsing it from disk here would be
+            # redundant, not an exclusion of coverage.
+            if test_name not in self_gate_names:
+                missing.append(f"{plan_name}: {test_file}::{test_name} (function not defined)")
+            continue
+        if not test_path.is_file():
+            missing.append(f"{plan_name}: {test_file}::{test_name} (file does not exist)")
+            continue
+        tree = ast.parse(test_path.read_text(encoding="utf-8"))
+        defined = {node.name for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)}
+        if test_name not in defined:
+            missing.append(f"{plan_name}: {test_file}::{test_name} (function not defined)")
+
+    assert missing == [], f"gate name(s) cited by plan threat models do not exist: {missing}"

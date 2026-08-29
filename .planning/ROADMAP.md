@@ -122,7 +122,7 @@ Plans:
 - [x] 03-05-PLAN.md — The pure decision module: holds no capability, reached only through four injected zero-argument seams, never raises, returns exactly one governed envelope
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 03-06-PLAN.md — Behavioural suite: one dedicated test per governed stop asserting its own reason code, the EVIDENCE-01/04 record properties, and the envelope structure pins
+- [x] 03-06-PLAN.md — Behavioural suite: one dedicated test per governed stop asserting its own reason code, the EVIDENCE-01/04 record properties, and the envelope structure pins
 
 **Wave 5** *(blocked on Wave 4 completion)*
 - [ ] 03-07-PLAN.md — Structural gates: B-1 no-promotion, F-1 import closure, F-2 network-capable confinement, F-3 fixture-only sourcing, analyser-identity pin, tree-derived file surface, key-material sweep

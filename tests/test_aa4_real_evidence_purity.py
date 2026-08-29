@@ -43,12 +43,20 @@ from pathlib import Path
 from test_aa4_launcher_purity import (
     _KEY_MATERIAL_PATTERNS,
     ALLOWED_IMPORTS,
+    FIRST_PARTY,
     REPO_ROOT,
     _contains_key_material,
     _require_in_repo,
     assert_pure,
     import_closure,
 )
+
+from hayes_verify.aa4_fixture_evidence_provider import (
+    FixtureAuthorizationSource,
+    FixtureEvidenceSource,
+    GovernedProvenanceSource,
+)
+from hayes_verify.aa4_real_evidence import acquire_governed_evidence
 
 REAL_EVIDENCE_MODULE = _require_in_repo(
     REPO_ROOT / "src" / "hayes_verify" / "aa4_real_evidence.py", "aa4_real_evidence"
@@ -230,3 +238,136 @@ def test_phase_three_files_exist_and_carry_no_key_material():
     # Non-vacuity, mandatory: the imported detector must find its own patterns.
     synthetic_control = "\n".join(_KEY_MATERIAL_PATTERNS)
     assert _contains_key_material(synthetic_control) is True
+
+
+# ---- D3-24: zero-network proof by import-graph assertion, not monkeypatching (D-19) -----------
+# Gate F-1, F-2, F-3.
+
+
+def test_real_evidence_import_closure_is_allowlisted():
+    """Gate F-1. `assert_pure` is the same function `tests/test_aa4_launcher_purity.py:155-178`
+    proves rejects eight distinct violation mechanisms and accepts a known-clean control -- see
+    `test_purity_analyser_is_the_launcher_gates_analyser` above -- so this gate is non-vacuous by
+    inheritance, not by construction here.
+
+    **The narrower true claim, stated because the wider one would be false:** `assert_pure` does
+    not detect an injected `Path` with `.read_text()` -- `read_text` is not among the nine
+    `FORBIDDEN_CALLS` -- so this gate bounds `aa4_real_evidence.py`'s *imports and call sites*,
+    never its capability in general. The capability claim this gate contributes to rests on this
+    gate **together with** the zero-argument seam contract, whose enforcing check is
+    `tests/test_aa4_fixture_evidence_provider.py::test_every_seam_call_signature_is_zero_argument`
+    -- named here so a reader can find the other half.
+    """
+    assert_pure(REAL_EVIDENCE_MODULE, "hayes_verify.aa4_real_evidence")
+
+
+def test_real_evidence_does_not_import_its_providers():
+    """The direct statement of the same fact Gate F-1 proves by implication: `aa4_real_evidence.py`
+    never imports `hayes_verify.aa4_fixture_evidence_provider` or `hayes_verify.aa4_evidence_
+    contract`, so the four injected Protocol seams are the only route to fixtures, the clock, and
+    contracts validation (D3-20).
+
+    AST-based, not a raw substring scan: the pure module's own docstring legitimately names its
+    sibling modules in prose (D3-20 documentation), and a substring scan would flag that
+    intentional, frozen documentation. This plan modifies no source file.
+    """
+    source = REAL_EVIDENCE_MODULE.read_text(encoding="utf-8")
+    targets = _import_targets(source)
+    offenders = {t for t in targets if t == FIRST_PARTY or t.startswith(FIRST_PARTY + ".")}
+    assert offenders == set(), f"real evidence module imports first-party targets: {offenders}"
+
+    # Non-vacuity, mandatory: a synthetic source containing the forbidden import must be reported.
+    synthetic_source = "import hayes_verify.aa4_fixture_evidence_provider\n"
+    assert "hayes_verify.aa4_fixture_evidence_provider" in _import_targets(synthetic_source)
+
+
+_NETWORK_CAPABLE_MODULES: frozenset[str] = frozenset(
+    {
+        "subprocess",
+        "socket",
+        "http",
+        "urllib",
+        "requests",
+        "httpx",
+        "ftplib",
+        "telnetlib",
+        "smtplib",
+        "asyncio",
+    }
+)
+
+
+def test_phase_three_network_capable_imports_are_confined():
+    """Gate F-2, over the derived Phase 3 surface -- strictly stronger than Phase 2's sweep
+    (`tests/test_aa4_live_runtime_purity.py::test_git_provider_module_is_the_only_subprocess_
+    importer_in_phase_two`), which could only confine `subprocess` to one file because Phase 2's
+    provider legitimately needed it. Phase 3's impure modules (`aa4_fixture_evidence_provider.py`,
+    `aa4_evidence_contract.py`) are filesystem-and-schema-only and need none of the ten
+    network-capable modules below, so the phase can assert the absence outright.
+
+    The comparison is on both the full dotted import target and its dotted head, so a submodule
+    form (`from urllib import request`, whose target is `urllib.request`) is caught by the head
+    (`urllib`) even where the full target string itself does not equal a forbidden name.
+    """
+    scanned = [entry for entry in PHASE_THREE_FILES_OWNED if entry.endswith(".py")]
+    assert len(scanned) >= 5, f"network-import scan set suspiciously small: {scanned}"
+
+    offenders: dict[str, set[str]] = {}
+    for entry in scanned:
+        targets = _import_targets((REPO_ROOT / entry).read_text(encoding="utf-8"))
+        heads = {target.split(".")[0] for target in targets}
+        found = (targets | heads) & _NETWORK_CAPABLE_MODULES
+        if found:
+            offenders[entry] = found
+    assert offenders == {}, f"network-capable import found in phase 3 file(s): {offenders}"
+
+    # Non-vacuity, mandatory: one synthetic control per forbidden family.
+    assert "subprocess" in _import_targets("import subprocess\n")
+    assert "socket" in _import_targets("import socket\n")
+    assert "urllib.request" in _import_targets("from urllib import request\n")
+    assert "asyncio" in _import_targets("import asyncio\n")
+
+
+def test_every_record_source_is_a_declared_local_fixture():
+    """Gate F-3. Derives the declared local-fixture set from `EVIDENCE_FIXTURE_DIR` by globbing
+    `evidence_*.json` -- never a module-declared list compared to another module-declared list,
+    which is exactly the T-2-43 shape. Then runs the real record-producing path (D3-03) and asserts
+    every produced record's `source` names a member of that independently-derived set.
+    """
+    declared = {
+        path.resolve().relative_to(REPO_ROOT).as_posix()
+        for path in EVIDENCE_FIXTURE_DIR.glob("evidence_*.json")
+    }
+    assert len(declared) >= 2, f"declared local-fixture derivation found too few files: {declared}"
+
+    envelope = acquire_governed_evidence(
+        authorization_provider=FixtureAuthorizationSource(
+            EVIDENCE_FIXTURE_DIR / "authorization_synthetic_active_NOT_A_REAL_GRANT.json"
+        ),
+        clock_provider=lambda: "2026-01-01T00:00:00+00:00",
+        evidence_provider=FixtureEvidenceSource(
+            request_id="gate-f3-request",
+            collected_at_utc="2026-01-01T00:00:00+00:00",
+            repository_commit_sha="0" * 40,
+        ),
+        provenance_provider=GovernedProvenanceSource(
+            collected_at_utc="2026-01-01T00:00:00+00:00",
+            repository_commit_sha="0" * 40,
+        ),
+    )
+    assert envelope["state"] == "READY_STATIC", envelope
+    records = envelope["detail"]["evidence_records"]
+    assert records, "gate F-3's real record-producing path yielded no records"
+
+    def _is_offending_source(source: object) -> bool:
+        if not isinstance(source, str) or not source.startswith("fixture:"):
+            return True
+        return source[len("fixture:") :] not in declared
+
+    offenders = [
+        record.get("source") for record in records if _is_offending_source(record.get("source"))
+    ]
+    assert offenders == [], f"record source is not a declared local fixture: {offenders}"
+
+    # Non-vacuity, mandatory: a synthetic github: offender must be reported as offending.
+    assert _is_offending_source("github:OscarMackJr/bluto") is True

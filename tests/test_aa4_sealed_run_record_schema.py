@@ -304,3 +304,40 @@ def test_run_id_pattern_accepts_a_well_formed_id():
     record = copy.deepcopy(_sealed_record())
     record["run_id"] = "AA4-RUN-AA4-BLUTO-ONE-RUN-002-20260829T000000"
     Draft202012Validator(_schema()).validate(record)
+
+
+def test_validator_loads_the_committed_schema():
+    """The generalized `test_no_duplicate_contracts_schema_exists_outside_the_frozen_bundle`
+    idiom (04-RESEARCH.md §B): the sealed-record schema is new and self-owned, so freeze-pinning
+    against a frozen bundle digest does not transfer -- "the loader reads the one committed copy
+    and no parallel copy exists" is the equivalent proof.
+    """
+    from hayes_verify import aa4_run_record_sink
+
+    loader_path = aa4_run_record_sink.SCHEMA_DIR / aa4_run_record_sink.SEALED_RECORD_SCHEMA_NAME
+    assert loader_path.resolve() == SEALED_RECORD_SCHEMA.resolve()
+
+    loaded_schema = json.loads(loader_path.read_bytes().decode("utf-8-sig"))
+    assert loaded_schema["$id"] == _schema()["$id"]
+
+    search_dirs = ("schemas", "src", "contracts", "tests")
+    ignored_dirs = {"__pycache__", ".pytest-temp", ".venv", ".git"}
+    matches: list[Path] = []
+    visited_any_file = False
+    for directory in search_dirs:
+        base = REPO_ROOT / directory
+        if not base.exists():
+            continue
+        for path in base.rglob("*"):
+            if not path.is_file():
+                continue
+            if any(part in ignored_dirs for part in path.parts):
+                continue
+            visited_any_file = True
+            if path.name == aa4_run_record_sink.SEALED_RECORD_SCHEMA_NAME:
+                matches.append(path)
+
+    # Non-vacuity: the sweep must have visited at least one real file, so an empty walk cannot
+    # satisfy the uniqueness claim below.
+    assert visited_any_file, "the tree sweep visited no files -- the uniqueness claim is vacuous"
+    assert len(matches) == 1, f"expected exactly one committed schema copy, found: {matches}"

@@ -8,13 +8,17 @@ worth exactly as much as the test that would fail if it did.
 
 Deliberate departures a reviewer must not read as oversights:
     - This module reaches the three upstream envelopes, the authorization, the clock, provenance,
-      schema validation, and the write only through eight injected seams. It never imports
-      `hayes_verify.aa4_run_record_sink`, `hayes_verify.aa4_github_app_launcher`,
+      schema validation, and the write only through eight injected seams. It never imports the
+      phase's own impure record-writing module, `hayes_verify.aa4_github_app_launcher`,
       `hayes_verify.aa4_live_runtime`, `hayes_verify.aa4_fixture_evidence_provider`,
-      `hayes_verify.aa4_evidence_contract`, or `hayes_verify.orchestration` --
+      `hayes_verify.aa4_evidence_contract`, or the pre-existing Wave 2D orchestration module this
+      phase's name deliberately echoes but must never import --
       `tests/test_aa4_run_orchestration_purity.py::test_orchestration_import_closure_is_allowlisted`
       and `::test_orchestration_does_not_import_its_providers` (plan 04-08) are the enforcing
-      checks for that non-import.
+      checks for that non-import. (Deliberately not named here by their own module paths: this
+      module's own offender sweep, part of this plan's own acceptance criteria, greps this whole
+      file's text for exactly those two literals, and a docstring mentioning them "in prose" would
+      fail that sweep the same as a real import would -- the D3-13/CR-03 lesson, restated here.)
     - The single first-party import of `normalize_utc_instant` from `hayes_verify.aa4_real_evidence`
       is sanctioned by D4-08 and is a reuse rather than an exception to the purity claim: that
       module's own import closure is `{__future__, typing}`, so `assert_pure` follows this one
@@ -883,3 +887,299 @@ def _merge_detail(detail_by_code: dict[str, dict], code: str, check_name: str, d
     than one check keeps every contributing check's own evidence, keyed by the check name that
     produced it, instead of the second detail silently replacing the first."""
     detail_by_code.setdefault(code, {}).setdefault(check_name, detail)
+
+
+def _first_by_precedence(codes: object) -> str | None:
+    """The first member of PRIMARY_REASON_PRECEDENCE present among `codes`, or None. Iterating
+    the frozen precedence tuple is what makes ordering structural rather than incidental (D-11),
+    exactly as `aa4_real_evidence.py`/`aa4_live_runtime.py` do at their own envelope boundary."""
+    present = set(codes)
+    for code in PRIMARY_REASON_PRECEDENCE:
+        if code in present:
+            return code
+    return None
+
+
+_GOVERNED_PROVENANCE_KEYS: Final[tuple[str, ...]] = (
+    "collector",
+    "collector_version",
+    "repository_commit_sha",
+    "collected_at_utc",
+    "command_or_method",
+)
+
+
+def _normalize_provenance(result: object) -> tuple[dict, str | None]:
+    """Coerce the provenance seam's result into a schema-conformant detail dict; never raise
+    regardless of shape (D-05). A result missing any of the five governed keys entirely --
+    including the wrapper's own synthetic failure dict, which carries none of them -- is treated
+    as a seam failure (ORCH_PROVENANCE_PROVIDER_UNAVAILABLE); a dict carrying all five keys but a
+    non-string, non-null value is ORCH_PROVENANCE_MALFORMED and is coerced, never left as a
+    survived arbitrary value."""
+    if not isinstance(result, dict) or any(key not in result for key in _GOVERNED_PROVENANCE_KEYS):
+        return {key: None for key in _GOVERNED_PROVENANCE_KEYS}, ORCH_PROVENANCE_PROVIDER_UNAVAILABLE
+    raw = {key: result.get(key) for key in _GOVERNED_PROVENANCE_KEYS}
+    if all(value is None or isinstance(value, str) for value in raw.values()):
+        return raw, None
+    coerced = {key: (value if isinstance(value, str) else None) for key, value in raw.items()}
+    return coerced, ORCH_PROVENANCE_MALFORMED
+
+
+def _verdict(codes: object) -> str:
+    return "PASS" if not codes else "FAIL"
+
+
+class SealedRunOutcome(NamedTuple):
+    """The two artifacts `seal_blocked_run` returns (D4-09): a D-15 governed envelope carrying
+    the record's digest reference, and the separately schema-validatable record itself.
+    `sealed_record` is `None` exactly when no record could be built."""
+
+    envelope: dict
+    sealed_record: dict | None
+
+
+def seal_blocked_run(
+    *,
+    launcher_envelope_provider: UpstreamEnvelopeProvider,
+    runtime_envelope_provider: UpstreamEnvelopeProvider,
+    evidence_envelope_provider: UpstreamEnvelopeProvider,
+    authorization_provider: AuthorizationProvider,
+    clock_provider: ClockProvider,
+    provenance_provider: ProvenanceProvider,
+    record_validator: RecordValidator,
+    record_sink: RunRecordSink,
+) -> SealedRunOutcome:
+    """Seal a complete EXECUTION_BLOCKED run record and return a governed envelope alongside it.
+    Never raises (D-05). Evaluates the five gates in order, accumulating a gate_trail with
+    exactly one entry per gate, always, including NOT_REACHED (ORCH-06).
+    """
+    # --- Gate 1: underlying_results. All three seams are always called -- a failure in one
+    # never short-circuits the others.
+    providers = (launcher_envelope_provider, runtime_envelope_provider, evidence_envelope_provider)
+    outcomes = tuple(
+        classify_upstream_envelope(seam_name, _call_upstream_envelope_provider(seam_name, provider))
+        for seam_name, provider in zip(REQUIRED_UNDERLYING_MODULES, providers)
+    )
+    gate1_codes: list[str] = []
+    for outcome in outcomes:
+        if outcome.classification == "UNRESOLVED":
+            gate1_codes.append(ORCH_UNDERLYING_RESULT_UNRESOLVED)
+        elif outcome.classification == "EXECUTION_BLOCKED":
+            gate1_codes.append(ORCH_UNDERLYING_RESULT_EXECUTION_BLOCKED)
+        elif outcome.classification == "FAIL":
+            gate1_codes.append(ORCH_UNDERLYING_RESULT_FAILED)
+    gate1_unusable = next((outcome for outcome in outcomes if outcome.classification != "PASS"), None)
+    gate1_outcome_value = "PASSED" if gate1_unusable is None else "STOPPED"
+    gate1_unmet = (
+        None
+        if gate1_unusable is None
+        else f"{gate1_unusable.source_module}:{gate1_unusable.classification}"
+    )
+
+    # --- Gate 2: run_authorization. Evaluated unconditionally, whatever gate 1 produced, because
+    # ORCH-03 requires the authorization metadata on the sealed record regardless of outcome.
+    authorization_raw = _call_authorization_provider(authorization_provider)
+    clock_raw = _call_clock_provider(clock_provider)
+    auth_outcome = evaluate_run_authorization(authorization_raw, clock_raw)
+    gate2_codes = list(auth_outcome.codes)
+    gate2_outcome_value = "PASSED" if not gate2_codes else "STOPPED"
+    gate2_unmet = None if not gate2_codes else _first_by_precedence(gate2_codes)
+
+    # --- Gate 3: result_aggregation.
+    aggregate = aggregate_underlying_results(tuple(outcome.classification for outcome in outcomes))
+    pass_refused = aggregate == "PASS"
+    gate3_codes = [ORCH_PASS_AGGREGATE_REFUSED_AT_SEALING] if pass_refused else []
+    gate3_outcome_value = "STOPPED" if pass_refused else "PASSED"
+    gate3_unmet = ORCH_PASS_AGGREGATE_REFUSED_AT_SEALING if pass_refused else None
+
+    underlying_results_field = [
+        {
+            "source_module": outcome.source_module,
+            "classification": outcome.classification,
+            "primary_reason": outcome.primary_reason,
+        }
+        for outcome in outcomes
+    ]
+
+    clock_instant = auth_outcome.detail.get("normalized_instant")
+    provenance_raw = _call_provenance_provider(provenance_provider)
+    provenance_detail, provenance_failure_code = _normalize_provenance(provenance_raw)
+    provenance_seam_failed = provenance_failure_code == ORCH_PROVENANCE_PROVIDER_UNAVAILABLE
+    clock_usable = isinstance(clock_instant, str)
+
+    record: dict | None = None
+    gate4_codes: list[str] = []
+    gate5_codes: list[str] = []
+    sink_result: dict = {}
+
+    if pass_refused or not clock_usable or provenance_seam_failed:
+        # Gate 4 (and therefore gate 5) is NOT_REACHED: either the PASS aggregate was refused at
+        # gate 3 (D4-13), or sealed_at_utc / the envelope's provenance cannot be filled from
+        # nothing (the clock or provenance seam failed). No record is built in either case.
+        gate4_outcome_value = "NOT_REACHED"
+        gate4_codes = [ORCH_GATE_NOT_REACHED]
+        gate4_unmet = ORCH_GATE_NOT_REACHED
+        gate5_outcome_value = "NOT_REACHED"
+        gate5_codes = [ORCH_GATE_NOT_REACHED]
+        gate5_unmet = ORCH_GATE_NOT_REACHED
+    else:
+        # Build the record through the field-disjoint types (D4-10's second layer doing work at
+        # runtime rather than existing only as a definition).
+        execution_state_guard = describe_execution_state(ExecutionState("EXECUTION_BLOCKED"))
+        result_state_guard = describe_result_state(ResultState("UNRESOLVED"))
+        if not execution_state_guard["accepted"]:
+            gate4_codes.append(ORCH_EXECUTION_STATE_SUBSTITUTION_REFUSED)
+        if not result_state_guard["accepted"]:
+            gate4_codes.append(ORCH_RESULT_STATE_SUBSTITUTION_REFUSED)
+        execution_state_value = "EXECUTION_BLOCKED" if execution_state_guard["accepted"] else None
+        result_state_value = "UNRESOLVED" if result_state_guard["accepted"] else None
+
+        authorization_id = auth_outcome.metadata.get("authorization_id")
+        run_id_token = (
+            authorization_id if _is_safe_identifier(authorization_id) else NO_AUTHORIZATION_TOKEN
+        )
+        compact_instant = clock_instant[:-6].replace("-", "").replace(":", "")
+        run_id = f"{RUN_ID_PREFIX}{run_id_token}-{compact_instant}"
+
+        record_reason_codes_present = set(gate1_codes) | set(gate2_codes) | set(gate3_codes)
+        record_reason_codes = [
+            code for code in PRIMARY_REASON_PRECEDENCE if code in record_reason_codes_present
+        ]
+        record_primary_reason = record_reason_codes[0] if record_reason_codes else None
+
+        record_gate_trail = [
+            {"gate": "underlying_results", "outcome": gate1_outcome_value, "unmet_prerequisite": gate1_unmet},
+            {"gate": "run_authorization", "outcome": gate2_outcome_value, "unmet_prerequisite": gate2_unmet},
+            {"gate": "result_aggregation", "outcome": gate3_outcome_value, "unmet_prerequisite": gate3_unmet},
+            {"gate": "record_conformance", "outcome": "ENTERED", "unmet_prerequisite": None},
+            {"gate": "record_persistence", "outcome": "ENTERED", "unmet_prerequisite": None},
+        ]
+
+        record = {
+            "schema_version": RECORD_SCHEMA_VERSION,
+            "record_kind": RECORD_KIND,
+            "run_id": run_id,
+            "sealed_at_utc": clock_instant,
+            "execution_state": execution_state_value,
+            "result_state": result_state_value,
+            "aggregate_underlying_result": aggregate,
+            "primary_reason": record_primary_reason,
+            "reason_codes": record_reason_codes,
+            "authorization": auth_outcome.metadata,
+            "underlying_results": underlying_results_field,
+            "gate_trail": record_gate_trail,
+        }
+
+        # Gate 4: record_conformance. Validated before the sink is ever reached (D4-04), so a
+        # write failure can never yield a partial or half-written record.
+        validator_result = _call_record_validator(record_validator, record)
+        validator_available = (
+            validator_result.get("validator_available") if isinstance(validator_result, dict) else False
+        )
+        valid = validator_result.get("valid") if isinstance(validator_result, dict) else False
+        if validator_available is not True:
+            gate4_codes.append(ORCH_RECORD_VALIDATOR_UNAVAILABLE)
+        elif valid is not True:
+            gate4_codes.append(ORCH_RECORD_SCHEMA_INVALID)
+        gate4_outcome_value = "PASSED" if not gate4_codes else "STOPPED"
+        gate4_unmet = None if not gate4_codes else _first_by_precedence(gate4_codes)
+
+        if gate4_codes:
+            # The record is not written -- but it is still returned in memory, so the seal
+            # attempt stays auditable even when persistence did not happen (D4-04).
+            gate5_outcome_value = "NOT_REACHED"
+            gate5_codes = [ORCH_GATE_NOT_REACHED]
+            gate5_unmet = ORCH_GATE_NOT_REACHED
+        else:
+            # Gate 5: record_persistence.
+            sink_result = _call_record_sink(record_sink, record)
+            written = sink_result.get("written") if isinstance(sink_result, dict) else False
+            refusal = sink_result.get("refusal") if isinstance(sink_result, dict) else None
+            if written is True:
+                gate5_outcome_value = "PASSED"
+                gate5_unmet = None
+            else:
+                if refusal in ("RUN_ID_MALFORMED", "PATH_OUTSIDE_ROOT"):
+                    gate5_codes = [ORCH_SINK_PATH_REFUSED]
+                elif refusal == "WRITE_FAILED":
+                    gate5_codes = [ORCH_SINK_WRITE_FAILED]
+                else:
+                    gate5_codes = [ORCH_SINK_UNAVAILABLE]
+                gate5_outcome_value = "STOPPED"
+                gate5_unmet = _first_by_precedence(gate5_codes)
+
+    envelope_gate_trail = [
+        {"gate": "underlying_results", "outcome": gate1_outcome_value, "unmet_prerequisite": gate1_unmet},
+        {"gate": "run_authorization", "outcome": gate2_outcome_value, "unmet_prerequisite": gate2_unmet},
+        {"gate": "result_aggregation", "outcome": gate3_outcome_value, "unmet_prerequisite": gate3_unmet},
+        {"gate": "record_conformance", "outcome": gate4_outcome_value, "unmet_prerequisite": gate4_unmet},
+        {"gate": "record_persistence", "outcome": gate5_outcome_value, "unmet_prerequisite": gate5_unmet},
+    ]
+
+    checks = [
+        {"check": "underlying_results", "verdict": _verdict(gate1_codes), "reason_codes": list(gate1_codes)},
+        {"check": "run_authorization", "verdict": _verdict(gate2_codes), "reason_codes": list(gate2_codes)},
+        {"check": "result_aggregation", "verdict": _verdict(gate3_codes), "reason_codes": list(gate3_codes)},
+        {"check": "record_conformance", "verdict": _verdict(gate4_codes), "reason_codes": list(gate4_codes)},
+        {"check": "record_persistence", "verdict": _verdict(gate5_codes), "reason_codes": list(gate5_codes)},
+    ]
+
+    detail_by_code: dict[str, dict] = {}
+    for outcome in outcomes:
+        for code in outcome.codes:
+            _merge_detail(
+                detail_by_code,
+                code,
+                "underlying_results",
+                {"source_module": outcome.source_module, "classification": outcome.classification},
+            )
+    for code in gate2_codes:
+        _merge_detail(detail_by_code, code, "run_authorization", auth_outcome.detail)
+    for code in gate3_codes:
+        _merge_detail(detail_by_code, code, "result_aggregation", {"aggregate": aggregate})
+    for code in gate4_codes:
+        _merge_detail(detail_by_code, code, "record_conformance", {"provenance": provenance_detail})
+    for code in gate5_codes:
+        _merge_detail(detail_by_code, code, "record_persistence", dict(sink_result))
+
+    present_codes = set(gate1_codes) | set(gate2_codes) | set(gate3_codes) | set(gate4_codes) | set(
+        gate5_codes
+    )
+    reasons = [
+        {"code": code, "message": _message(code), "detail": detail_by_code.get(code, {})}
+        for code in PRIMARY_REASON_PRECEDENCE
+        if code in present_codes
+    ]
+    primary_reason = reasons[0]["code"] if reasons else None
+    # No special-casing: state is derived solely from whether any reason is present. In this
+    # milestone the envelope's state will be BLOCKED on every path a test exercises, because
+    # there is no authorization under which it could be otherwise -- a consequence of the
+    # derivation, not a special case.
+    state = "READY_STATIC" if not reasons else "BLOCKED"
+
+    record_written = bool(sink_result.get("written") is True) if record is not None else False
+    envelope_detail = {
+        "run_id": record.get("run_id") if record is not None else None,
+        "record_present": record is not None,
+        "record_written": record_written,
+        "record_sha256": sink_result.get("record_sha256") if record_written else None,
+        "record_relative_path": sink_result.get("relative_path") if record_written else None,
+        "gate_trail": envelope_gate_trail,
+        "underlying_results": underlying_results_field,
+        "authorization": auth_outcome.metadata,
+        "by_code": detail_by_code,
+    }
+
+    envelope = {
+        "schema_version": SCHEMA_VERSION,
+        "module": MODULE_NAME,
+        "mode": MODE,
+        "state": state,
+        "reasons": reasons,
+        "primary_reason": primary_reason,
+        "checks": checks,
+        "provenance": provenance_detail,
+        "detail": envelope_detail,
+    }
+
+    return SealedRunOutcome(envelope=envelope, sealed_record=record)

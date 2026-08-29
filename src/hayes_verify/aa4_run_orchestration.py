@@ -1001,7 +1001,17 @@ def seal_blocked_run(
         for outcome in outcomes
     ]
 
-    clock_instant = auth_outcome.detail.get("normalized_instant")
+    # Derived directly from the clock seam's own raw result, never from auth_outcome.detail
+    # (bugfix, 04-06): evaluate_run_authorization only populates "normalized_instant" on its
+    # success path, so sourcing clock_instant from there made sealed_at_utc's availability
+    # depend on the authorization being present and well-formed -- exactly backwards from ORCH-01
+    # ("persists ... rather than failing to persist") and D4-04, which require the record to seal
+    # even at the worst authorization stop (absent or malformed). The clock and the authorization
+    # are independent seams; only a real clock-seam failure may withhold sealed_at_utc.
+    raw_clock_instant = clock_raw.get("instant_utc") if isinstance(clock_raw, dict) else None
+    clock_instant = (
+        normalize_utc_instant(raw_clock_instant) if isinstance(raw_clock_instant, str) else None
+    )
     provenance_raw = _call_provenance_provider(provenance_provider)
     provenance_detail, provenance_failure_code = _normalize_provenance(provenance_raw)
     provenance_seam_failed = provenance_failure_code == ORCH_PROVENANCE_PROVIDER_UNAVAILABLE

@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import NamedTuple
 
 from jsonschema import Draft202012Validator
 
@@ -301,3 +302,165 @@ def test_every_check_name_is_in_the_shared_enum(tmp_path):
     schema_enum = _governed_schema()["$defs"]["check"]["properties"]["check"]["enum"]
     for name in check_names:
         assert name in schema_enum
+
+
+# ---- Task 2: ORCH-02 and ORCH-03 -------------------------------------------------------------
+
+
+def test_execution_state_and_result_state_are_not_interchangeable():
+    """ORCH-02, D4-10's second layer. `handoff.md:93` requires coverage/execution state to be
+    kept distinct from assessment result status; the schema half is plan 04-02's disjoint enums,
+    and this is the half that holds inside the module, where both values are otherwise just
+    strings. Four arms."""
+    # (a) Field-disjoint types: no field name is shared, so the two types cannot be structurally
+    # confused.
+    assert set(module.ExecutionState._fields) & set(module.ResultState._fields) == set()
+
+    # (b) Refusal in both directions, by name.
+    result_where_execution_expected = module.describe_execution_state(
+        module.ResultState("UNRESOLVED")
+    )
+    assert result_where_execution_expected["accepted"] is False
+    assert (
+        result_where_execution_expected["refusal_code"]
+        == module.ORCH_EXECUTION_STATE_SUBSTITUTION_REFUSED
+    )
+
+    execution_where_result_expected = module.describe_result_state(
+        module.ExecutionState("EXECUTION_BLOCKED")
+    )
+    assert execution_where_result_expected["accepted"] is False
+    assert (
+        execution_where_result_expected["refusal_code"]
+        == module.ORCH_RESULT_STATE_SUBSTITUTION_REFUSED
+    )
+
+    # (c) The mandatory reach control: each guard accepts its own type and returns
+    # refusal_code None, so the refusal above is proved against a case that reaches, not against
+    # a function that refuses everything.
+    own_execution = module.describe_execution_state(module.ExecutionState("EXECUTION_BLOCKED"))
+    assert own_execution["accepted"] is True
+    assert own_execution["refusal_code"] is None
+
+    own_result = module.describe_result_state(module.ResultState("UNRESOLVED"))
+    assert own_result["accepted"] is True
+    assert own_result["refusal_code"] is None
+
+    # (d) Exact type identity, not isinstance: a same-shaped anonymous tuple, and a subclass --
+    # exactly the substitution a careless refactor would introduce.
+    class _AnonymousExecutionShaped(NamedTuple):
+        execution_state_value: str
+
+    anonymous = _AnonymousExecutionShaped("EXECUTION_BLOCKED")
+    anonymous_refusal = module.describe_execution_state(anonymous)
+    assert anonymous_refusal["accepted"] is False
+    assert anonymous_refusal["refusal_code"] == module.ORCH_EXECUTION_STATE_SUBSTITUTION_REFUSED
+
+    class _SubclassExecutionState(module.ExecutionState):
+        pass
+
+    subclass_instance = _SubclassExecutionState("EXECUTION_BLOCKED")
+    subclass_refusal = module.describe_execution_state(subclass_instance)
+    assert subclass_refusal["accepted"] is False
+    assert subclass_refusal["refusal_code"] == module.ORCH_EXECUTION_STATE_SUBSTITUTION_REFUSED
+
+
+def test_sealed_record_states_come_through_the_guards(tmp_path):
+    outcome = _seal(tmp_path=tmp_path)
+    record = outcome.sealed_record
+    assert record["execution_state"] == "EXECUTION_BLOCKED"
+    assert record["result_state"] == "UNRESOLVED"
+    assert record["execution_state"] != record["result_state"]
+
+    codes = _codes(outcome.envelope)
+    assert module.ORCH_EXECUTION_STATE_SUBSTITUTION_REFUSED not in codes
+    assert module.ORCH_RESULT_STATE_SUBSTITUTION_REFUSED not in codes
+
+    # The codes' absence here means nothing unless they are reachable: calling the guard with the
+    # wrong type directly (mirroring arm (b) above) fires the code this happy path never does.
+    assert (
+        module.describe_execution_state(module.ResultState("UNRESOLVED"))["refusal_code"]
+        == module.ORCH_EXECUTION_STATE_SUBSTITUTION_REFUSED
+    )
+
+
+def test_authorization_metadata_matches_the_committed_record(tmp_path):
+    """ORCH-03. Each field is read from the committed JSON in this same test rather than
+    hard-coded twice, so a change to the committed record fails here rather than silently
+    diverging."""
+    committed = json.loads(COMMITTED_AUTHORIZATION_PATH.read_bytes().decode("utf-8-sig"))
+    outcome = _seal(tmp_path=tmp_path)
+    authorization = outcome.sealed_record["authorization"]
+
+    assert authorization["authorization_id"] == committed["authorization_id"] == "AA4-BLUTO-ONE-RUN-002"
+    assert authorization["window_start_utc"] == committed["window_start_utc"]
+    assert authorization["window_end_utc"] == committed["window_end_utc"]
+    assert authorization["consumed"] == committed["consumed"] is False
+    assert authorization["status"] == committed["status"] == "expired"
+    assert authorization["record_kind"] == committed["record_kind"] == "AUTHORIZATION_OF_RECORD"
+
+    # All six keys present, even though the schema permits nulls -- and no others.
+    assert set(authorization.keys()) == {
+        "authorization_id",
+        "window_start_utc",
+        "window_end_utc",
+        "consumed",
+        "status",
+        "record_kind",
+    }
+
+
+def test_absent_authorization_still_seals_a_complete_record(tmp_path):
+    """The worst authorization stop: ORCH-01's 'rather than failing to persist' holds even here,
+    the reason plan 04-02 made the authorization sub-object's fields nullable-but-required-
+    present."""
+
+    def _absent_authorization() -> dict:
+        return {"authorization_present": False, "authorization": None, "parse_error": None}
+
+    outcome = _seal(tmp_path=tmp_path, authorization_provider=_absent_authorization)
+    codes = _codes(outcome.envelope)
+    assert "ORCH_AUTHORIZATION_ABSENT" in codes
+    assert "ORCH_AUTHORIZATION_EXPIRED" not in codes
+
+    assert outcome.sealed_record is not None
+    verdict = sink.SealedRecordValidator()(outcome.sealed_record)
+    assert verdict == {"validator_available": True, "valid": True, "errors": []}
+
+    authorization = outcome.sealed_record["authorization"]
+    assert set(authorization.keys()) == {
+        "authorization_id",
+        "window_start_utc",
+        "window_end_utc",
+        "consumed",
+        "status",
+        "record_kind",
+    }
+    assert all(value is None for value in authorization.values())
+
+
+def test_malformed_authorization_is_not_reported_as_expired(tmp_path):
+    """The D-11 conflation guard at Phase 4's authorization seam, mirroring Phase 3's test of the
+    same name shape: a record missing `status` entirely is malformed, never misread as expired or
+    as not-active."""
+
+    def _missing_status_authorization() -> dict:
+        return {
+            "artifact_path": "synthetic",
+            "authorization_present": True,
+            "authorization": {
+                "authorization_id": "AA4-BLUTO-ONE-RUN-002",
+                "window_start_utc": "2026-08-27T16:29:37Z",
+                "window_end_utc": "2026-08-27T17:29:37Z",
+                "consumed": False,
+                "record_kind": "AUTHORIZATION_OF_RECORD",
+                # "status" deliberately omitted.
+            },
+            "parse_error": None,
+        }
+
+    outcome = _seal(tmp_path=tmp_path, authorization_provider=_missing_status_authorization)
+    codes = _codes(outcome.envelope)
+    assert "ORCH_AUTHORIZATION_MALFORMED" in codes
+    assert "ORCH_AUTHORIZATION_EXPIRED" not in codes
+    assert "ORCH_AUTHORIZATION_NOT_ACTIVE" not in codes

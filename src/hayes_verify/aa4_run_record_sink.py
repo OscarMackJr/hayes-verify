@@ -36,6 +36,8 @@ import json
 from pathlib import Path
 from typing import Final
 
+from jsonschema import Draft202012Validator
+
 REPOSITORY_ROOT: Final[Path] = Path(__file__).resolve().parents[2]
 
 # D3-16: this is the repository's own top-level schema directory, never the frozen Wave 2D bundle
@@ -196,3 +198,139 @@ class RunRecordSink:
             "refusal": None,
             "refusal_detail": {},
         }
+
+
+class SchemaPathOutsideSchemaDirectoryError(RuntimeError):
+    """Raised -- never swallowed -- when the sealed-record schema name resolves outside
+    `SCHEMA_DIR`.
+
+    Raising here is deliberate for the same reason `RunPathOutsideEvidenceRootError` is: a path
+    escaping this module's own capability boundary is a programming error at that boundary, not a
+    governance condition. `SealedRecordValidator` contains any exception raised while loading the
+    schema -- including this one -- and returns a governed `validator_available: False` verdict,
+    so a refusal here still surfaces as a governed stop rather than a crash.
+    """
+
+
+def _load_sealed_record_schema() -> dict:
+    """Read and parse the one committed sealed-run-record schema, fresh from disk on every call.
+
+    Never cached, following the frozen-schema loader's own convention -- a cached schema is a
+    schema that can silently be the wrong one.
+    """
+    candidate = SCHEMA_DIR / SEALED_RECORD_SCHEMA_NAME
+    resolved = _require_in_root(candidate, SCHEMA_DIR, SchemaPathOutsideSchemaDirectoryError)
+    raw = resolved.read_bytes()
+    return json.loads(raw.decode("utf-8-sig"))
+
+
+def sealed_record_errors(record: dict) -> list[str]:
+    """Validation messages for `record` against the committed sealed-run-record schema.
+
+    Returns `[]` for a valid record. This schema is self-contained with no cross-file reference,
+    so no schema-resolution registry is needed here -- unlike the frozen contracts loader, which
+    does need one for its own cross-file reference. The exception-raising validator form is
+    reserved for callers explicitly opting into exceptions, never for this seam (D-05).
+    """
+    schema = _load_sealed_record_schema()
+    validator = Draft202012Validator(schema)
+    return sorted(error.message for error in validator.iter_errors(record))
+
+
+class SealedRecordValidator:
+    """The runtime consumer that makes the committed sealed-record schema load-bearing rather than
+    inert (WR-04's root cause, closed here).
+
+    `__call__` returns a three-key verdict rather than a boolean, because "the checker could not
+    run" and "the record is wrong" are different findings -- collapsing them into one channel is
+    the conflation caught in this repository's own prior review findings, restated here at this
+    seam. `validator_available` is `False` only when the schema itself could not be loaded or
+    compiled; it never carries record content, only the failing exception's type name.
+    """
+
+    def __call__(self, record: dict) -> dict:
+        try:
+            errors = sealed_record_errors(record)
+        except Exception as exc:  # noqa: BLE001 -- classify, never propagate (D-05)
+            return {
+                "validator_available": False,
+                "valid": False,
+                "errors": [type(exc).__name__],
+            }
+        return {
+            "validator_available": True,
+            "valid": not errors,
+            "errors": errors,
+        }
+
+
+class FixtureEnvelopeSource:
+    """Zero-argument seam over one committed Phase 4 envelope-wrapper fixture, confined to
+    `RUN_FIXTURE_DIR` at construction time. `path` is resolved and contained before any read is
+    attempted; the call itself takes no argument -- everything the seam needs is bound in
+    `__init__`, so a consuming module accepting only this Protocol never gains a `Path`-typed
+    capability of its own.
+
+    A parse failure or an absent `envelope` key returns `envelope_present: False` with a
+    `parse_error` naming the condition, never the file's raw text (D-05).
+    """
+
+    def __init__(self, path: Path) -> None:
+        self._path = _require_in_root(
+            path, RUN_FIXTURE_DIR, FixturePathOutsideRunFixtureDirectoryError
+        )
+
+    def __call__(self) -> dict:
+        try:
+            raw = self._path.read_bytes()
+            payload = json.loads(raw.decode("utf-8-sig"))
+        except Exception as exc:  # noqa: BLE001 -- classify, never propagate (D-05)
+            return {
+                "envelope_present": False,
+                "envelope": None,
+                "parse_error": type(exc).__name__,
+            }
+        if not isinstance(payload, dict) or "envelope" not in payload:
+            return {
+                "envelope_present": False,
+                "envelope": None,
+                "parse_error": "ENVELOPE_KEY_MISSING",
+            }
+        return {
+            "envelope_present": True,
+            "envelope": payload["envelope"],
+            "parse_error": None,
+        }
+
+
+class GovernedProvenanceSource:
+    """Zero-argument seam returning exactly the five governed-result provenance keys
+    (`schemas/aa4_governed_result.schema.json`'s provenance definition, `additionalProperties:
+    false`). `repository_commit_sha` and `collected_at_utc` are bound at construction time; the
+    call itself takes no argument."""
+
+    def __init__(self, repository_commit_sha: str, collected_at_utc: str) -> None:
+        self._repository_commit_sha = repository_commit_sha
+        self._collected_at_utc = collected_at_utc
+
+    def __call__(self) -> dict:
+        return {
+            "collector": "aa4_run_orchestration",
+            "collector_version": "1.0.0",
+            "repository_commit_sha": self._repository_commit_sha,
+            "collected_at_utc": self._collected_at_utc,
+            "command_or_method": "sealed_run_record",
+        }
+
+
+class FixedInstantClock:
+    """Zero-argument seam returning a fixed instant rather than a clock read. D4-03 makes
+    determinism a hard constraint on every field of the sealed record: a wall-clock read would
+    break the golden byte comparison by construction. The correct response to that constraint is
+    to make the value derived, never to weaken the comparison."""
+
+    def __init__(self, instant: str) -> None:
+        self._instant = instant
+
+    def __call__(self) -> dict:
+        return {"instant_utc": self._instant}

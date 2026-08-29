@@ -1,0 +1,15 @@
+{
+  "evidence_type": "GITHUB_WORKFLOW_CI",
+  "observation": {
+    "workflow_name": "ci",
+    "workflow_state": "active",
+    "default_branch": "main",
+    "latest_run_conclusion": "success",
+    "latest_run_status": "completed",
+    "required_status_checks": [
+      "build",
+      "test",
+      "lint"
+    ]
+  }
+}

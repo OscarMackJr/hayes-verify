@@ -241,6 +241,58 @@ def test_malformed_authorization_is_not_reported_as_expired(fixture_name):
     assert module.EVIDENCE_AUTHORIZATION_UNATTRIBUTABLE not in codes
 
 
+def _authorization_with_window_end(window_end_utc: str):
+    """A synthetic `AuthorizationProvider` seam over an otherwise-well-formed, active,
+    attributable record whose `window_end_utc` is the given (possibly shape-valid but
+    calendar-invalid) string."""
+    record = {
+        "authorization_id": "CR-02-REGRESSION",
+        "status": "active",
+        "window_start_utc": "2026-01-01T00:00:00+00:00",
+        "window_end_utc": window_end_utc,
+        "granted_to": "test-operator",
+    }
+
+    def _seam() -> dict:
+        return {
+            "artifact_path": "synthetic",
+            "authorization_present": True,
+            "authorization": record,
+            "parse_error": None,
+        }
+
+    return _seam
+
+
+def test_calendar_invalid_window_end_is_malformed_not_ready_static():
+    """CR-02: pre-fix, `_is_canonical_utc_instant` validated character shape only, never real
+    calendar/time ranges, so a 25-character, correctly-punctuated `window_end_utc` whose digits
+    are out of calendar range (`"9999-99-99T99:99:99+00:00"`) normalized successfully in the pure
+    module while the provider's real `datetime.strptime`-backed normalizer correctly rejected it.
+    Reproduced verbatim against the pre-fix module (03-REMEDIATION.md records the captured
+    output): an otherwise-valid, in-window, active, attributable authorization with this
+    `window_end_utc` returned `state: "READY_STATIC"` with `reasons: []` -- no
+    `EVIDENCE_AUTHORIZATION_MALFORMED` at all, even though the window boundary could not actually
+    be evaluated. The fix must make this a governed malformed stop."""
+    envelope = _run(
+        authorization_provider=_authorization_with_window_end("9999-99-99T99:99:99+00:00"),
+        evidence_provider=_empty_evidence_seam(),
+    )
+    assert envelope["state"] == "BLOCKED"
+    codes = _codes(envelope)
+    assert module.EVIDENCE_AUTHORIZATION_MALFORMED in codes
+    assert envelope["primary_reason"] == module.EVIDENCE_AUTHORIZATION_MALFORMED
+    assert module.EVIDENCE_AUTHORIZATION_EXPIRED not in codes
+
+    # Positive control, in the same test: a real, well-formed window_end_utc on the same
+    # otherwise-identical record must not trip EVIDENCE_AUTHORIZATION_MALFORMED.
+    clean_envelope = _run(
+        authorization_provider=_authorization_with_window_end("2099-01-01T00:00:00+00:00"),
+        evidence_provider=_empty_evidence_seam(),
+    )
+    assert module.EVIDENCE_AUTHORIZATION_MALFORMED not in _codes(clean_envelope)
+
+
 @pytest.mark.parametrize(
     ("build_clock_provider", "expected_code"),
     [
@@ -564,13 +616,36 @@ def test_timestamp_offset_form_does_not_change_the_verdict():
         "2026-01-01T00:00:00.123456+00:00",
         "2026-01-01T00:00:00+05:00",
         12345,
+        # CR-02: shape-valid, calendar-invalid strings -- 25/20 characters, punctuation in the
+        # right places, every date/time character a digit, but the digits do not form a real
+        # calendar date or time. The character-only predicate accepted these; the provider's real
+        # `datetime.strptime` parse rejects them. Without a case like these, this parametrize list
+        # cannot expose the exact divergence CR-02 found -- every value above it was already
+        # either well-formed or obviously non-numeric.
+        "9999-99-99T99:99:99+00:00",
+        "2026-13-40T25:99:99+00:00",
+        "9999-99-99T99:99:99Z",
+        # Calendar-adjacent boundaries that must also agree: month/day/hour/minute in range but
+        # one field just outside it, and the Gregorian leap-year rule (2023 is not a leap year;
+        # 1900 is divisible by 100 but not 400, so not a leap year either).
+        "2026-02-30T00:00:00+00:00",
+        "2026-04-31T00:00:00+00:00",
+        "2023-02-29T00:00:00+00:00",
+        "1900-02-29T00:00:00+00:00",
+        "2024-02-29T00:00:00+00:00",
+        "2000-02-29T00:00:00+00:00",
+        "0000-01-01T00:00:00+00:00",
+        "2026-01-01T24:00:00+00:00",
+        "2026-01-01T23:60:00+00:00",
+        "2026-01-01T23:59:60+00:00",
     ],
 )
 def test_pure_and_provider_normalizers_agree(value):
     """The Pattern 4 pin: the pure module restates the predicate because it can import neither
     `re` nor `datetime`; this pin is what stops the restatement drifting from the
     implementation, exactly as `test_runtime_value_constraints_match_the_schema` does for
-    Phase 2."""
+    Phase 2. CR-02: this pin was previously vacuous against character-shape-valid,
+    calendar-invalid divergence -- extended with cases that actually exercise it."""
     assert module.normalize_utc_instant(value) == provider.normalize_utc_instant(value)
 
 

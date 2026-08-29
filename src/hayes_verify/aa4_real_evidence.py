@@ -235,8 +235,65 @@ def _date_time_digits(value: str) -> str:
     return value[0:4] + value[5:7] + value[8:10] + value[11:13] + value[14:16] + value[17:19]
 
 
+# CR-02: the character predicate above (`_all_digits`) only proves the fourteen date/time
+# characters are digits -- it never proves they form a real calendar date or time. The provider-
+# side normalizer (`aa4_fixture_evidence_provider.normalize_utc_instant`) feeds the same candidate
+# through real `datetime.strptime` parsing, which does reject out-of-range fields, so the two
+# diverged for any shape-valid, calendar-invalid string such as `"9999-99-99T99:99:99+00:00"`.
+# This module's import closure forbids `datetime` (documented above), so the range check below is
+# restated as pure integer arithmetic on the fourteen already-digit-proven characters -- `int()`
+# and comparisons only, no import. Every bound below was measured directly against the live
+# `datetime.strptime(candidate, "%Y-%m-%dT%H:%M:%S%z")` call this predicate must agree with
+# (`test_pure_and_provider_normalizers_agree`; also see `03-REMEDIATION.md`):
+#   - year: 0001-9999 -- `datetime` rejects year 0000 ("year 0 is out of range"), not merely a
+#     format mismatch, so `0000` is excluded even though every one of its digits is a digit.
+#   - month: 01-12.
+#   - day: 01-<days in month>, including the Gregorian leap-year rule for February.
+#   - hour: 00-23.
+#   - minute: 00-59.
+#   - second: 00-59 -- `datetime.strptime` measurably rejects a leap second (`"...:59:60..."`,
+#     "second must be in 0..59"), so 60 is out of range here too, never accepted as a plausible
+#     leap-second value.
+_DAYS_IN_MONTH: Final[tuple[int, ...]] = (31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
+
+
+def _is_leap_year(year: int) -> bool:
+    return year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)
+
+
+def _days_in_month(year: int, month: int) -> int:
+    if month == 2 and _is_leap_year(year):
+        return 29
+    return _DAYS_IN_MONTH[month - 1]
+
+
+def _is_calendar_valid_instant(digits: str) -> bool:
+    """`digits` is the fourteen-character YYYYMMDDHHMMSS run `_date_time_digits` extracts, already
+    proven all-digit by the caller. True only if every group is a real calendar/time value."""
+    year = int(digits[0:4])
+    month = int(digits[4:6])
+    day = int(digits[6:8])
+    hour = int(digits[8:10])
+    minute = int(digits[10:12])
+    second = int(digits[12:14])
+    if year < 1:
+        return False
+    if not 1 <= month <= 12:
+        return False
+    if not 1 <= day <= _days_in_month(year, month):
+        return False
+    if not 0 <= hour <= 23:
+        return False
+    if not 0 <= minute <= 59:
+        return False
+    if not 0 <= second <= 59:
+        return False
+    return True
+
+
 def _is_canonical_utc_instant(value: str) -> bool:
-    """True only for the exact 25-character canonical form `YYYY-MM-DDTHH:MM:SS+00:00`."""
+    """True only for the exact 25-character canonical form `YYYY-MM-DDTHH:MM:SS+00:00`, whose
+    digit groups additionally form a real calendar date and time (CR-02)."""
     if len(value) != _CANONICAL_UTC_LENGTH:
         return False
     if any(value[position] != "-" for position in _DASH_POSITIONS):
@@ -247,11 +304,13 @@ def _is_canonical_utc_instant(value: str) -> bool:
         return False
     if value[19:25] != _CANONICAL_UTC_SUFFIX:
         return False
-    return _all_digits(_date_time_digits(value))
+    digits = _date_time_digits(value)
+    return _all_digits(digits) and _is_calendar_valid_instant(digits)
 
 
 def _is_zulu_utc_instant(value: str) -> bool:
-    """True only for the exact 20-character Zulu form `YYYY-MM-DDTHH:MM:SSZ`."""
+    """True only for the exact 20-character Zulu form `YYYY-MM-DDTHH:MM:SSZ`, whose digit groups
+    additionally form a real calendar date and time (CR-02)."""
     if len(value) != _ZULU_UTC_LENGTH:
         return False
     if any(value[position] != "-" for position in _DASH_POSITIONS):
@@ -262,7 +321,8 @@ def _is_zulu_utc_instant(value: str) -> bool:
         return False
     if value[19] != _ZULU_UTC_SUFFIX:
         return False
-    return _all_digits(_date_time_digits(value))
+    digits = _date_time_digits(value)
+    return _all_digits(digits) and _is_calendar_valid_instant(digits)
 
 
 # `format: "date-time"` in the contracts schemas is completely inert here (measured twice -- the

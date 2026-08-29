@@ -223,8 +223,20 @@ artifact documented above.
 
 **Post fast-forward, in the main working tree** (true comparison against the stated 406 baseline,
 including the untracked Wave 2D files, run with `./.venv/Scripts/python.exe` per `CLAUDE.md`'s
-interpreter-binding rule): recorded as part of this remediation's final step -- see the commit that
-carries this file for the observed count.
+interpreter-binding rule, after the fixer's isolated worktree branch was fast-forwarded onto
+`planning/aa4-d8-milestone` and removed):
+
+```
+421 passed in 7.22s
+```
+
+`406 + 15 = 421`: 0 failed, 0 regressions, and the `core.autocrlf` artifact documented above does
+not reproduce here -- it is specific to a freshly checked-out linked worktree, and the main working
+tree's own long-standing checkout was never affected by it. The unrelated Wave 2D modified/untracked
+paths this working tree carries (`examples/pilot_request.json`,
+`generated/wave2d/evaluator-expansion/*`, `scripts/Build-Wave2DPriority2RemainingBacklog.ps1`, and
+others per `CLAUDE.md` § Protected worktree) were confirmed still present and untouched by
+`git status --porcelain` immediately before this run.
 
 ## Scope discipline
 

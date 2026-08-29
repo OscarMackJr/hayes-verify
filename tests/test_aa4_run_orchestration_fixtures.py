@@ -24,6 +24,11 @@ import json
 from pathlib import Path
 
 from jsonschema import Draft202012Validator
+from test_aa4_one_run_authorization_artifact import (
+    REAL_GRANT_ID_PREFIX,
+    RESERVED_FIXTURE_ID_PREFIX,
+    _fixture_is_offending,
+)
 
 from hayes_verify import aa4_fixture_evidence_provider as evidence_provider_module
 from hayes_verify import aa4_github_app_launcher as launcher_module
@@ -33,6 +38,7 @@ from hayes_verify import aa4_real_evidence as evidence_module
 REPO_ROOT = Path(__file__).resolve().parents[1]
 FIXTURE_DIR = REPO_ROOT / "tests" / "fixtures" / "aa4_run_orchestration"
 GOVERNED_SCHEMA_PATH = REPO_ROOT / "schemas" / "aa4_governed_result.schema.json"
+AUTHORIZATION_SCHEMA_PATH = REPO_ROOT / "schemas" / "aa4_one_run_authorization.schema.json"
 EVIDENCE_FIXTURE_DIR = REPO_ROOT / "tests" / "fixtures" / "aa4_evidence"
 
 PINNED_COLLECTED_AT_UTC = "2026-08-29T00:00:00+00:00"
@@ -433,3 +439,62 @@ def test_the_blocked_variants_are_single_tier():
         codes = {reason["code"] for reason in envelope["reasons"]}
         assert codes, filename
         assert codes <= tier_codes, (filename, codes - tier_codes)
+
+
+# ==================================================================================================
+# Task 2: the double-marking guard, applied to every Phase 4 fixture -- envelopes and the
+# synthetic consumed authorization alike
+# ==================================================================================================
+
+
+def _authorization_validator() -> Draft202012Validator:
+    schema = json.loads(AUTHORIZATION_SCHEMA_PATH.read_text(encoding="utf-8-sig"))
+    return Draft202012Validator(schema)
+
+
+def test_every_phase_four_fixture_is_double_marked():
+    """Imports `_fixture_is_offending`, `RESERVED_FIXTURE_ID_PREFIX`, and `REAL_GRANT_ID_PREFIX`
+    from `test_aa4_one_run_authorization_artifact` rather than redeclaring any of them: the point
+    of reusing the module-level predicate is that this assertion and its Phase 3 synthetic control
+    run the identical code path, so the two files' notions of "offending" cannot silently diverge.
+    """
+    assert _fixture_is_offending.__module__ == "test_aa4_one_run_authorization_artifact"
+
+    discovered = sorted(FIXTURE_DIR.glob("*.json"))
+    assert len(discovered) >= 7
+
+    for path in discovered:
+        raw_text = path.read_text(encoding="utf-8")
+        record = json.loads(path.read_text(encoding="utf-8-sig"))
+        if path.name.startswith("authorization_"):
+            assert not _fixture_is_offending(record, raw_text), path.name
+        elif "_envelope_" in path.name:
+            assert record.get("fixture_kind") == FIXTURE_KIND, path.name
+            assert REAL_GRANT_ID_PREFIX not in raw_text, path.name
+        else:
+            raise AssertionError(f"unrecognised Phase 4 fixture filename: {path.name}")
+
+    # Mandatory synthetic controls (T-4-18 / T-4-17): each arm of the predicate above must be
+    # provably capable of failing, or the loop above could be passing over nothing.
+    offending_authorization = {
+        "authorization_id": "AA4-BLUTO-ONE-RUN-999",
+        "record_kind": "FIXTURE_NOT_A_REAL_GRANT",
+    }
+    assert _fixture_is_offending(
+        offending_authorization, json.dumps(offending_authorization)
+    )
+    unmarked_envelope_wrapper = {
+        "source_module": "aa4_github_app_launcher",
+        "variant": "ready_static",
+        "envelope": {},
+    }
+    assert unmarked_envelope_wrapper.get("fixture_kind") != FIXTURE_KIND
+
+    # The synthetic consumed authorization, specifically: schema-valid, and isolates consumption
+    # from expiry -- active status, but already consumed.
+    consumed = _load_fixture("authorization_synthetic_consumed_FIXTURE_NOT_A_REAL_GRANT.json")
+    errors = list(_authorization_validator().iter_errors(consumed))
+    assert errors == []
+    assert consumed["consumed"] is True
+    assert consumed["status"] == "active"
+    assert consumed["authorization_id"].startswith(RESERVED_FIXTURE_ID_PREFIX)

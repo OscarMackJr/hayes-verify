@@ -20,6 +20,13 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 AUTHORIZATION_SCHEMA = REPO_ROOT / "schemas" / "aa4_one_run_authorization.schema.json"
 AUTHORIZATION_RECORD = REPO_ROOT / "schemas" / "aa4_one_run_authorization.json"
 FIXTURE_DIR = REPO_ROOT / "tests" / "fixtures" / "aa4_evidence"
+# D4-14: Phase 4 authors its own envelope/authorization fixtures in a directory this Phase-3 file
+# does not own (adding them to FIXTURE_DIR would pull them into
+# test_phase_three_file_surface_is_derived_from_the_tree's pinned nineteen-entry enumeration). The
+# direction-two sweep below is extended to skip this second directory too, in the same commit that
+# lands the first fixture under it carrying the reserved prefix.
+RUN_ORCHESTRATION_FIXTURE_DIR = REPO_ROOT / "tests" / "fixtures" / "aa4_run_orchestration"
+_FIXTURE_DIRS = (FIXTURE_DIR, RUN_ORCHESTRATION_FIXTURE_DIR)
 
 RESERVED_FIXTURE_ID_PREFIX = "FIXTURE-NOT-A-GRANT-"
 REAL_GRANT_ID_PREFIX = "AA4-BLUTO-ONE-RUN-"
@@ -153,8 +160,27 @@ def test_fixture_authorizations_use_the_reserved_prefix_and_never_a_real_grant_i
 
 def test_no_committed_artifact_outside_the_fixture_directory_uses_the_reserved_prefix():
     """D3-26 direction two -- the one that survives Phase 4 sealing, because a sealed record
-    carries the authorization id, not the path the fixture came from."""
+    carries the authorization id, not the path the fixture came from.
+
+    Extended for Phase 4 (D4-14): `tests/fixtures/aa4_run_orchestration/` now also carries
+    fixtures generated against synthetic authorizations, so their raw text necessarily carries the
+    reserved prefix (e.g. an evidence envelope's `detail.authorization.authorization_id`). Rather
+    than exempting those files from this guard, the guard is widened to skip the second directory
+    too -- the same discipline `_fixture_is_offending` already applies to the first.
+
+    Measured directly against this tree (not assumed, per this repository's own "measured, not
+    assumed" discipline): every committed `*.json` under `tests/` already lives inside one of the
+    two fixture directories, so no file under `tests/` has ever been, or ever will be, visited by
+    the sweep below -- the pre-existing two `visited_top_dirs` assertions (`schemas`, `contracts`)
+    already are the sweep's whole non-vacuity floor. The vacuity risk the widened exclusion
+    actually introduces is narrower and different: `_FIXTURE_DIRS` now names two directories, and
+    nothing proves the second entry's `is_relative_to` check is doing real skip-work rather than
+    being present but never matching anything the `rglob` below finds (T-2-43, restated for an
+    exclusion list instead of a glob). The assertions below prove that directly, for both
+    directories, rather than asserting a `tests/`-visited invariant this tree cannot satisfy.
+    """
     visited_top_dirs: set[str] = set()
+    skipped_paths: list[Path] = []
     offenders: list[str] = []
 
     for top in ("schemas", "src", "contracts", "tests"):
@@ -162,7 +188,8 @@ def test_no_committed_artifact_outside_the_fixture_directory_uses_the_reserved_p
         for path in top_dir.rglob("*.json"):
             if any(part in _IGNORED_DIRS for part in path.parts):
                 continue
-            if path.is_relative_to(FIXTURE_DIR):
+            if any(path.is_relative_to(fixture_dir) for fixture_dir in _FIXTURE_DIRS):
+                skipped_paths.append(path)
                 continue
             visited_top_dirs.add(top)
             text = path.read_text(encoding="utf-8")
@@ -173,6 +200,16 @@ def test_no_committed_artifact_outside_the_fixture_directory_uses_the_reserved_p
     # Non-emptiness: the sweep must genuinely have visited files, not silently found nothing.
     assert "schemas" in visited_top_dirs
     assert "contracts" in visited_top_dirs
+
+    # T-4-14: prove the widened exclusion is doing real skip-work for BOTH fixture directories,
+    # not merely present in `_FIXTURE_DIRS` while one entry never actually matches anything the
+    # `rglob` above finds. A future edit that broke path containment for the new directory (a
+    # typo in `RUN_ORCHESTRATION_FIXTURE_DIR`, for instance) would leave the offenders-empty
+    # assertion above vacuously true -- there would be nothing left to flag as an offender,
+    # because the broken skip would silently swallow those files into `visited_top_dirs`'s
+    # "tests" entry instead, not because the guard still worked.
+    assert any(path.is_relative_to(FIXTURE_DIR) for path in skipped_paths)
+    assert any(path.is_relative_to(RUN_ORCHESTRATION_FIXTURE_DIR) for path in skipped_paths)
 
     # Non-vacuity, mandatory synthetic offender control.
     assert _contains_reserved_prefix("FIXTURE-NOT-A-GRANT-001") is True

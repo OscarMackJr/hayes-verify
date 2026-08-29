@@ -152,7 +152,7 @@ Plans:
 - [x] 04-04-PLAN.md — The one deliberately-impure module: the write capability behind a path-containment guard rooted at `evidence/aa4_runs/`, the never-raising sealed-record validator, the single deterministic serializer, and three zero-argument sources
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 04-05-PLAN.md — The pure decision module: twenty-nine `ORCH_` codes in three precedence groups, six injected seams none of which accepts a path, a genuinely `PASS`-capable aggregation refused at sealing, and a five-gate trail
+- [x] 04-05-PLAN.md — The pure decision module: twenty-nine `ORCH_` codes in three precedence groups, six injected seams none of which accepts a path, a genuinely `PASS`-capable aggregation refused at sealing, and a five-gate trail
 
 **Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 04-06-PLAN.md — Behavioural suite part one (ORCH-01/02/03): persistence proved by bytes on disk, the field-disjoint state guards, the committed authorization's metadata surviving sealing, and the one golden sealed record byte-compared

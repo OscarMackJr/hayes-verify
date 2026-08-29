@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Complete AA4 work - D8 implementation and readiness
 status: executing
-stopped_at: Completed 04-04-PLAN.md
-last_updated: "2026-08-29T20:42:52.008Z"
+stopped_at: Completed 04-05-PLAN.md
+last_updated: "2026-08-29T21:09:25.960Z"
 last_activity: 2026-08-29
 progress:
   total_phases: 6
   completed_phases: 3
   total_plans: 29
-  completed_plans: 24
-  percent: 83
+  completed_plans: 25
+  percent: 86
 ---
 
 # Project State
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 ## Current Position
 
 Phase: 04 (run-orchestration) — EXECUTING
-Plan: 5 of 9
+Plan: 6 of 9
 (`8a437982a3`, `308dc13b98`, `186fcc9a33`, `cbf4fc5cc7`, `410ea0438c`); Task 3
 (`checkpoint:human-verify gate="blocking"`, ROADMAP success criterion 3) was ruled by the developer
 in a continuation session on 2026-08-29 — all four inspection points closed, verbatim response
@@ -67,7 +67,7 @@ WR-07, WR-08 (the `cwd=`/PATH-resolution half; `timeout` was done), IN-01..05.
 
 Last activity: 2026-08-29
 
-Progress: [████████░░] 83%
+Progress: [█████████░] 86%
 
 ## Performance Metrics
 
@@ -114,6 +114,7 @@ Progress: [████████░░] 83%
 | Phase 04 P02 | 8min | 2 tasks | 2 files |
 | Phase 04 P03 | 20min | 2 tasks | 8 files |
 | Phase 04 P04 | 30min | 3 tasks | 3 files |
+| Phase 04 P05 | 55min | 3 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -174,6 +175,9 @@ Recent decisions affecting current work:
 - [Phase 04-03]: The plan's literal 'tests in visited_top_dirs' assertion for the extended reserved-prefix sweep is empirically unsatisfiable -- zero non-fixture *.json files exist directly under tests/ in this repository; substituted a skip-work assertion proving the widened exclusion fires for both fixture directories against real discovered files
 - [Phase 04-04]: SchemaPathOutsideSchemaDirectoryError added as a new internal error type so the schema loader reuses _require_in_root's containment guard exactly as Task 2 specifies
 - [Phase 04-04]: Validator test split into four single-assertion functions to meet the plan's 15-passed floor in tests/test_aa4_run_record_sink.py (12 without the split)
+- [Phase 04-05]: 04-05: EVIDENCE_ACQUISITION_NOT_ATTEMPTED placed in UPSTREAM_TIER_TWO_REASON_CODES (not tier one), since it always co-occurs with a real authorization-check code and placing a symptom in tier one would let it displace the real cause
+- [Phase 04-05]: 04-05: classify_upstream_envelope treats a READY_STATIC envelope with empty reasons but a non-PASS check verdict as malformed, since none of D4-06's six literal rules cover that shape and the plan's own correctness note requires a resolution
+- [Phase 04-05]: 04-05: module docstring rephrased to describe its two forbidden non-imports by role rather than by literal module-path string, after the first draft's literal mention failed this plan's own acceptance-criteria sweep (D3-13/CR-03)
 
 ### Pending Todos
 
@@ -204,8 +208,8 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-08-29T20:42:51.981Z
-Stopped at: Completed 04-04-PLAN.md
+Last session: 2026-08-29T21:09:25.926Z
+Stopped at: Completed 04-05-PLAN.md
 Phase 3 (real-evidence-acquisition) is now complete: all 8 plans committed, ROADMAP success
 criterion 3's human checkpoint ruled by the developer in a continuation session on 2026-08-29 with
 no code change. Next: Phase 4 (run-orchestration) planning.

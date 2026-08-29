@@ -113,3 +113,11 @@ No blockers. Task 1's four acceptance-criteria commands and Task 2's seven all c
 ---
 *Phase: 03-real-evidence-acquisition*
 *Completed: 2026-08-29*
+
+## Self-Check: PASSED
+
+- FOUND: schemas/aa4_governed_result.schema.json
+- FOUND: tests/test_aa4_governed_result_schema.py
+- FOUND: .planning/phases/03-real-evidence-acquisition/03-01-SUMMARY.md
+- FOUND commit: 2511f649a0 (Task 1)
+- FOUND commit: 30c3681ad0 (Task 2)

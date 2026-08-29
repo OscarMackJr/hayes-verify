@@ -86,8 +86,9 @@ PHASE_FOUR_FILES_OWNED: tuple[str, ...] = (
     "tests/fixtures/aa4_run_orchestration/runtime_envelope_blocked_tier_two_FIXTURE_NOT_A_REAL_RUN.json",
     "tests/fixtures/aa4_run_orchestration/runtime_envelope_ready_static_FIXTURE_NOT_A_REAL_RUN.json",
     "tests/fixtures/aa4_runs/golden_sealed_run_002_FIXTURE_NOT_A_REAL_RUN.json",
+    "tests/test_aa4_run_orchestration_checkpoint_record.py",
 )
-assert len(PHASE_FOUR_FILES_OWNED) == 16
+assert len(PHASE_FOUR_FILES_OWNED) == 17
 
 # Files this phase touched but does not own (D3-13's stated-rather-than-implicit accounting),
 # named explicitly rather than scan-detected -- see the module docstring above for why the tree

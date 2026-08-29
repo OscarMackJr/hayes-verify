@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Complete AA4 work - D8 implementation and readiness
 status: executing
-stopped_at: Completed 03-01-PLAN.md
-last_updated: "2026-08-29T13:09:38.692Z"
+stopped_at: Completed 03-03-PLAN.md
+last_updated: "2026-08-29T13:20:47.130Z"
 last_activity: 2026-08-29
 progress:
   total_phases: 6
   completed_phases: 2
   total_plans: 20
-  completed_plans: 14
-  percent: 70
+  completed_plans: 15
+  percent: 75
 ---
 
 # Project State
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 ## Current Position
 
 Phase: 03 (real-evidence-acquisition) — EXECUTING
-Plan: 3 of 8
+Plan: 4 of 8
 Status: Ready to execute
 
 **Phase 2 closed 2026-08-28.** Verification `02-VERIFICATION.md`: 5/5 criteria, run twice — once at
@@ -62,7 +62,7 @@ WR-07, WR-08 (the `cwd=`/PATH-resolution half; `timeout` was done), IN-01..05.
 
 Last activity: 2026-08-29
 
-Progress: [███████░░░] 70%
+Progress: [████████░░] 75%
 
 ## Performance Metrics
 
@@ -98,6 +98,7 @@ Progress: [███████░░░] 70%
 | Phase 02 P06 | 30min | 2 tasks | 0 files |
 | Phase 03 P01 | 2min | 2 tasks | 2 files |
 | Phase 03 P02 | 15min | 3 tasks | 9 files |
+| Phase 03 P03 | 35min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -135,6 +136,9 @@ Recent decisions affecting current work:
 - [Phase 03-01]: D3-30's baseline recorded as measured, not assumed: 312 passed pre-edit, matching the phase context's update-pass measurement
 - [Phase ?]: [Phase 03-02]: kept the committed record's note free of any personal identifier by citing 03-CONTEXT.md D3-07 rather than naming the CTRL-039 reviewer role's holder
 - [Phase ?]: [Phase 03-02]: _fixture_is_offending and _contains_reserved_prefix are reusable module-level predicates so the real assertion and its mandatory inline synthetic control call the identical code path
+- [Phase 03-03]: rephrased the aa4_evidence_contract.py module docstring to describe (never quote) the sibling ContractBundle method name and forbidden schema filename, because Task 1's own offender-literal sweep (T-3-14's enforcing check) greps the whole file text and would fail if those exact strings appeared, even in prose explaining why they must never be called
+- [Phase 03-03]: test_naive_no_registry_form_is_the_trap_this_module_avoids matches on referencing.exceptions.Unresolvable (public, part of the raised exception's MRO) rather than a bare pytest.raises(Exception)
+- [Phase 03-03]: test_schema_path_outside_the_frozen_bundle_is_refused parametrized over the three traversal payloads via pytest.mark.parametrize rather than one looping test, so each payload counts individually toward the plan's at-least-14-passed floor
 
 ### Pending Todos
 
@@ -162,8 +166,8 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-08-29T13:06:47.059Z
-Stopped at: Completed 03-01-PLAN.md
+Last session: 2026-08-29T13:20:47.115Z
+Stopped at: Completed 03-03-PLAN.md
 Running the Phase 2 closing pipeline: (1) verification, (2) code review scoped to the 10 Phase 2
 files, (3) `phase.complete 02`, (4) `/gsd:secure-phase 2`. Verifier re-spawned; the prior verifier
 and reviewer were both stopped before writing any file, so no partial state exists.

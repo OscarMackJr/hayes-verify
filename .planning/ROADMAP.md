@@ -113,7 +113,7 @@ Plans:
 **Wave 1**
 - [x] 03-01-PLAN.md — Data substrate: widen the shared envelope check enum from eight values to thirteen before any module emits a record, and measure the suite baseline the phase must hold
 - [x] 03-02-PLAN.md — Give `AA4-BLUTO-ONE-RUN-002` a structured, committed, schema-pinned existence with six synthetic authorization fixtures, converting the D3-07 ruling into a named enforcing check
-- [ ] 03-03-PLAN.md — The contracts validator: a loader over the frozen schemas rather than a parallel schema of its own, with the frozen-bundle path-containment guard
+- [x] 03-03-PLAN.md — The contracts validator: a loader over the frozen schemas rather than a parallel schema of its own, with the frozen-bundle path-containment guard
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 03-04-PLAN.md — The one deliberately-impure module: fixture reads, clock, digests, and contracts-shaped provenance, all exposed through zero-argument callables returning already-read data

@@ -36,7 +36,7 @@
 - [x] **EVIDENCE-01**: Operator can acquire evidence through a single governed surface that stamps provenance on every record
 - [x] **EVIDENCE-02**: Evidence surface refuses to run without an active, unexpired, attributable one-run authorization
 - [x] **EVIDENCE-03**: Evidence surface returns a governed BLOCKED result when authorization is absent or expired — never an inferred PASS or FAIL
-- [ ] **EVIDENCE-04**: Evidence records are schema-conformant and validate against the existing contracts layer
+- [x] **EVIDENCE-04**: Evidence records are schema-conformant and validate against the existing contracts layer
 - [ ] **EVIDENCE-05**: Evidence surface never promotes evidence into the EMS authoritative set, per the `AUTHORITY.md` boundary
 - [ ] **EVIDENCE-06**: In static mode the surface produces evidence only from fixtures and cannot reach the network
 
@@ -116,7 +116,7 @@ Deferred. Tracked but not in this roadmap.
 | EVIDENCE-01 | Phase 3 | Complete |
 | EVIDENCE-02 | Phase 3 | Complete |
 | EVIDENCE-03 | Phase 3 | Complete |
-| EVIDENCE-04 | Phase 3 | Pending |
+| EVIDENCE-04 | Phase 3 | Complete |
 | EVIDENCE-05 | Phase 3 | Pending |
 | EVIDENCE-06 | Phase 3 | Pending |
 | ORCH-01 | Phase 4 | Pending |

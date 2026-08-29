@@ -131,6 +131,8 @@ conflict, prefer the authoritative object and record the discrepancy.
 | Planning artifacts on a separate branch | The Wave 2D branch carries unrelated dirty work the handoff requires preserving | — Pending |
 | 2026-08-27 `handoff.md` supersedes the 2026-08-25 handoff | The reviewer gate it describes as blocked has since closed with `jo2082` approving PRs #38–#45 | — Pending |
 | Bootstrapped as v1.0 rather than continuing a prior milestone | No `.planning/` existed; prior AA4/Ruby/CPP3 history is recorded as Context, not as completed GSD milestones | — Pending |
+| Code review runs after verification, not before | Phases 2 and 3 both had review find critical defects in code that had already passed verification — the two gates ask different questions, verification with well-formed inputs and review with malformed ones | Validated in Phase 3: review found 3 criticals post-verification, incl. a corrupted evidence fixture yielding `READY_STATIC`/all-`PASS` |
+| A regression test must be observed failing against the pre-fix defect | A test never seen to fail proves nothing; this is the same class as a mitigation naming a gate that was never written | Validated in Phase 3: 03-06 found one of its own tests vacuous this way, and 03-07's gate file was proven by 9 neutralise-and-restore demonstrations |
 
 ## Evolution
 
@@ -150,4 +152,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-08-27 after starting milestone v1.0*
+*Last updated: 2026-08-29 after Phase 3 (real-evidence-acquisition) completed — `aa4_real_evidence.py`, `aa4_fixture_evidence_provider.py`, and `aa4_evidence_contract.py` delivered; 4/4 criteria verified; suite 421 passed. Phases 1–3 of 6 complete.*

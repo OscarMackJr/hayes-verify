@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hayes-verify.local/schemas/aa4_one_run_authorization.schema.json",
+  "title": "AA4 one-run execution authorization record",
+  "description": "Constrains shape only. `status` is an explicit field -- activity is never inferred from the window (D3-06). `granted_to` and `granted_by` are required-present but nullable: an absent key is a malformed record (tier 1, could not verify) while an explicit null is verified-unattributable (tier 2) (D3-07). `record_kind` discriminates the committed authorization of record from synthetic fixtures reachable only under the reserved id prefix (D3-26). `format: \"date-time\"` is deliberately not declared on the window fields -- it is inert in this repository (no FormatChecker, rfc3339-validator absent); timestamp well-formedness is enforced by a pure character predicate elsewhere, not by this schema.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "authorization_id",
+    "status",
+    "window_start_utc",
+    "window_end_utc",
+    "granted_to",
+    "granted_by",
+    "consumed",
+    "target_id",
+    "control_id",
+    "record_kind",
+    "note"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "authorization_id": { "type": "string", "minLength": 1 },
+    "status": { "enum": ["active", "expired", "revoked", "superseded"] },
+    "window_start_utc": { "type": "string", "minLength": 20 },
+    "window_end_utc": { "type": "string", "minLength": 20 },
+    "granted_to": { "type": ["string", "null"] },
+    "granted_by": { "type": ["string", "null"] },
+    "consumed": { "type": "boolean" },
+    "target_id": { "type": "string", "minLength": 1 },
+    "control_id": { "type": "string", "minLength": 1 },
+    "record_kind": { "enum": ["AUTHORIZATION_OF_RECORD", "FIXTURE_NOT_A_REAL_GRANT"] },
+    "note": { "type": "string" }
+  }
+}

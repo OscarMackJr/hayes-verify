@@ -1,0 +1,14 @@
+{
+  "schema_version": "1.0.0",
+  "authorization_id": "AA4-BLUTO-ONE-RUN-002",
+  "status": "expired",
+  "window_start_utc": "2026-08-27T16:29:37Z",
+  "window_end_utc": "2026-08-27T17:29:37Z",
+  "granted_to": null,
+  "granted_by": null,
+  "consumed": false,
+  "target_id": "REPO-001",
+  "control_id": "CTRL-039",
+  "record_kind": "AUTHORIZATION_OF_RECORD",
+  "note": "The grantee of this authorization is recorded nowhere in this repository. granted_to and granted_by are recorded as an explicit null under the developer ruling of 2026-08-28, recorded as D3-07 in .planning/phases/03-real-evidence-acquisition/03-CONTEXT.md. This is not an oversight and this field must not be filled in. The nearest governance name available in this repository belongs to the CTRL-039 reviewer role, which is not the grantee of this authorization; see 03-CONTEXT.md section D3-07 for that distinction. The authorization window is transcribed verbatim from handoff.md line 23. This authorization expired unused: issued tokens 0, evidence 0, results 0, executions 0."
+}

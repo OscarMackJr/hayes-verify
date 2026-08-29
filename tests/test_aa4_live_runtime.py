@@ -17,7 +17,7 @@ and reviewer identity of record -- see that test's own docstring for the values 
 other test builds its inputs from `_fixture_snapshot(**overrides)`, whose defaults carry
 obviously-synthetic values -- this is what makes "round-trip" checkable: a mechanism test proves
 the runtime reports whatever the provider handed it, not one particular value. Plan 02-05's
-`test_target_literals_confined_to_the_single_pinning_test` reads this file with `ast` and
+`test_target_literals_confined_to_the_artifact_and_the_single_pinning_test` reads this file with `ast` and
 enforces the boundary as a permanent gate.
 """
 
@@ -237,7 +237,7 @@ def test_frozen_binding_matches_target_tuple():
     This is the phase's only permitted occurrence of the literal target values. Its removal is
     forbidden. It asserts the binding reconstructed from THIS repository's own committed blob, at
     HEAD, through the real `GitObjectSnapshotProvider` -- no stub -- equals the tuple of record.
-    Plan 02-05's `test_target_literals_confined_to_the_single_pinning_test` enforces, as a
+    Plan 02-05's `test_target_literals_confined_to_the_artifact_and_the_single_pinning_test` enforces, as a
     permanent AST gate, that no other test in this file names these values.
     """
     provider = GitObjectSnapshotProvider()

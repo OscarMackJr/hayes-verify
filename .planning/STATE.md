@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Complete AA4 work - D8 implementation and readiness
 status: executing
-stopped_at: Phase 4 context gathered
-last_updated: "2026-08-29T19:38:56.663Z"
-last_activity: 2026-08-29 -- Phase 04 planning complete
+stopped_at: Completed 04-01-PLAN.md
+last_updated: "2026-08-29T19:50:58.905Z"
+last_activity: 2026-08-29
 progress:
   total_phases: 6
   completed_phases: 3
   total_plans: 29
-  completed_plans: 20
-  percent: 69
+  completed_plans: 21
+  percent: 72
 ---
 
 # Project State
@@ -21,12 +21,12 @@ progress:
 See: .planning/PROJECT.md (updated 2026-08-27)
 
 **Core value:** A missing target identity, reviewer authority, evidence, runtime binding, or execution authorization must always produce a governed stop — never an inferred PASS or FAIL.
-**Current focus:** Phase 03 — real-evidence-acquisition
+**Current focus:** Phase 04 — run-orchestration
 
 ## Current Position
 
-Phase: 4
-Plan: Not started
+Phase: 04 (run-orchestration) — EXECUTING
+Plan: 2 of 9
 (`8a437982a3`, `308dc13b98`, `186fcc9a33`, `cbf4fc5cc7`, `410ea0438c`); Task 3
 (`checkpoint:human-verify gate="blocking"`, ROADMAP success criterion 3) was ruled by the developer
 in a continuation session on 2026-08-29 — all four inspection points closed, verbatim response
@@ -65,9 +65,9 @@ observing the gate fail.
 Still open from the review, deliberately not in the remediation scope: WR-01, WR-02, WR-03, WR-06,
 WR-07, WR-08 (the `cwd=`/PATH-resolution half; `timeout` was done), IN-01..05.
 
-Last activity: 2026-08-29 -- Phase 04 planning complete
+Last activity: 2026-08-29
 
-Progress: [██████████] 95%
+Progress: [███████░░░] 72%
 
 ## Performance Metrics
 
@@ -110,6 +110,7 @@ Progress: [██████████] 95%
 | Phase 03 P06 | 70min | 3 tasks | 1 files |
 | Phase 03 P07 | 90min | 3 tasks | 1 files |
 | Phase 03 P08 | 75min | 3 tasks | 3 files |
+| Phase 04 P01 | 25min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -162,6 +163,8 @@ Recent decisions affecting current work:
 - [Phase ?]: [Phase 03-08]: Task 3 (ROADMAP criterion 3 blocking human code inspection) NOT PERFORMED in the plan's initial session -- per CLAUDE.md, an agent may prepare a recommendation but may never rule; a prepared non-binding recommendation on all four inspection points was recorded in 03-08-SUMMARY.md, awaiting genuine developer response
 - [Phase 03-08]: Task 3 checkpoint genuinely performed 2026-08-29 in a continuation session -- developer's verbatim response ("1. Forbidden set is correct. 2. Evidence boundary is correct. 3. New module satisfies. 4. Keep promotion boundary as is") closes all four inspection points, recorded in 03-08-SUMMARY.md under DEVELOPER RESPONSE (VERBATIM). No code changed as a result. Phase 3 closed on ROADMAP success criterion 3.
 - [Phase ?]: [Phase 03-08]: untracked-path count observed at 248 vs the plan's stated floor of 249 at the preservation attestation -- investigated and attributed to a pre-existing inconsistency between 03-RESEARCH.md's and 03-CONTEXT.md D3-31's own baseline measurements, not to this plan's execution (no destructive git command was run; both commits diffed clean of deletions)
+- [Phase 04-01]: Baseline measured, not assumed: 421 passed pre-edit, matching 04-RESEARCH.md section H's cited measurement exactly
+- [Phase 04-01]: run_authorization (not authorization) used for the Phase 4 run-level check name, since authorization is already Phase 3's own enum value and a flat shared string set must not carry two meanings under one name
 
 ### Pending Todos
 
@@ -192,9 +195,9 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-08-29T17:50:35.416Z
-Stopped at: Phase 4 context gathered
+Last session: 2026-08-29T19:50:58.856Z
+Stopped at: Completed 04-01-PLAN.md
 Phase 3 (real-evidence-acquisition) is now complete: all 8 plans committed, ROADMAP success
 criterion 3's human checkpoint ruled by the developer in a continuation session on 2026-08-29 with
 no code change. Next: Phase 4 (run-orchestration) planning.
-Resume file: .planning/phases/04-run-orchestration/04-CONTEXT.md
+Resume file: .planning/phases/04-run-orchestration/04-02-PLAN.md

@@ -42,12 +42,12 @@
 
 ### Run Orchestration — `aa4_run_orchestration.py`
 
-- [ ] **ORCH-01**: Operator can seal a complete blocked run — a run ending `EXECUTION_BLOCKED` persists as a complete, schema-conformant record rather than failing to persist
+- [x] **ORCH-01**: Operator can seal a complete blocked run — a run ending `EXECUTION_BLOCKED` persists as a complete, schema-conformant record rather than failing to persist
 - [ ] **ORCH-02**: A sealed record keeps coverage/execution state distinct from assessment result status
 - [ ] **ORCH-03**: A sealed record carries the authorization identifier, its window, and whether it was consumed
 - [ ] **ORCH-04**: Orchestration emits no aggregate PASS when any required underlying result is `UNRESOLVED` or `EXECUTION_BLOCKED`
 - [ ] **ORCH-05**: Orchestration refuses to reuse an expired authorization (such as `AA4-BLUTO-ONE-RUN-002`) and names expiry as the block reason
-- [ ] **ORCH-06**: A run stopping at any gate leaves an auditable trail naming the gate and the unmet prerequisite
+- [x] **ORCH-06**: A run stopping at any gate leaves an auditable trail naming the gate and the unmet prerequisite
 
 ### Fixture Tests
 
@@ -119,12 +119,12 @@ Deferred. Tracked but not in this roadmap.
 | EVIDENCE-04 | Phase 3 | Complete |
 | EVIDENCE-05 | Phase 3 | Complete |
 | EVIDENCE-06 | Phase 3 | Complete |
-| ORCH-01 | Phase 4 | Pending |
+| ORCH-01 | Phase 4 | Complete |
 | ORCH-02 | Phase 4 | Pending |
 | ORCH-03 | Phase 4 | Pending |
 | ORCH-04 | Phase 4 | Pending |
 | ORCH-05 | Phase 4 | Pending |
-| ORCH-06 | Phase 4 | Pending |
+| ORCH-06 | Phase 4 | Complete |
 | TEST-01 | Phase 5 | Pending |
 | TEST-02 | Phase 5 | Pending |
 | TEST-03 | Phase 5 | Pending |

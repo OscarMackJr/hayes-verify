@@ -107,7 +107,28 @@ Plans:
   2. A fixture test proves the surface returns a governed BLOCKED result — never PASS or FAIL — for both the "no authorization present" case and the "authorization expired" case (the real-world current state, since `AA4-BLUTO-ONE-RUN-002` expired unused).
   3. Code inspection confirms the module contains no call path that promotes evidence into the EMS authoritative set, per the `AUTHORITY.md` boundary.
   4. A fixture test proves the surface produces evidence only from local fixtures in static mode and makes zero network calls.
-**Plans**: TBD
+**Plans**: 8 plans
+
+Plans:
+**Wave 1**
+- [ ] 03-01-PLAN.md — Data substrate: widen the shared envelope check enum from eight values to thirteen before any module emits a record, and measure the suite baseline the phase must hold
+- [ ] 03-02-PLAN.md — Give `AA4-BLUTO-ONE-RUN-002` a structured, committed, schema-pinned existence with six synthetic authorization fixtures, converting the D3-07 ruling into a named enforcing check
+- [ ] 03-03-PLAN.md — The contracts validator: a loader over the frozen schemas rather than a parallel schema of its own, with the frozen-bundle path-containment guard
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 03-04-PLAN.md — The one deliberately-impure module: fixture reads, clock, digests, and contracts-shaped provenance, all exposed through zero-argument callables returning already-read data
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 03-05-PLAN.md — The pure decision module: holds no capability, reached only through four injected zero-argument seams, never raises, returns exactly one governed envelope
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 03-06-PLAN.md — Behavioural suite: one dedicated test per governed stop asserting its own reason code, the EVIDENCE-01/04 record properties, and the envelope structure pins
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 03-07-PLAN.md — Structural gates: B-1 no-promotion, F-1 import closure, F-2 network-capable confinement, F-3 fixture-only sourcing, analyser-identity pin, tree-derived file surface, key-material sweep
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 03-08-PLAN.md — Phase gate: full suite under the bound interpreter, preservation attestation, the twenty-one-gate mitigation-enforcement audit, and the blocking human code inspection criterion 3 requires
 
 ### Phase 4: Run Orchestration
 **Goal**: Operator can seal a complete, schema-conformant `EXECUTION_BLOCKED` run record — with coverage/execution state kept distinct from assessment result status, authorization metadata (id, window, consumed flag) attached, no aggregate PASS ever hiding an `UNRESOLVED` or `EXECUTION_BLOCKED` underlying result, expired-authorization reuse refused by name, and an auditable trail left at every gate stop.

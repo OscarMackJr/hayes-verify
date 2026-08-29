@@ -33,12 +33,7 @@ Deliberate departures a reviewer must not read as oversights:
 
 from __future__ import annotations
 
-# Protocol becomes used by the seam classes plan 03-05 Task 2 appends below; NamedTuple is
-# already used by _Message immediately below. This transient noqa keeps this task's own ruff
-# gate green while writing the exact three-name import block <interfaces> requires from the
-# start, rather than growing the import incrementally per task (01-04's convention, not this
-# plan's -- <interfaces> pins the import block complete).
-from typing import Final, NamedTuple, Protocol  # noqa: F401
+from typing import Final, NamedTuple, Protocol
 
 MODULE_NAME: Final[str] = "aa4_real_evidence"
 SCHEMA_VERSION: Final[str] = "1.0.0"
@@ -286,3 +281,148 @@ def normalize_utc_instant(value: object) -> str | None:
     if _is_zulu_utc_instant(value):
         return value[: -len(_ZULU_UTC_SUFFIX)] + _CANONICAL_UTC_SUFFIX
     return None
+
+
+# The four zero-argument Protocol seams. The zero-argument signature on every one of them is
+# load-bearing, not stylistic (D3-18): an injected `Path` with `.read_text()` passes
+# `assert_pure` today, because `read_text` is not among the nine `FORBIDDEN_CALLS` -- so a
+# `Path`-accepting seam would leave the purity gate green while this module held filesystem
+# capability. `tests/test_aa4_fixture_evidence_provider.py::test_every_seam_call_signature_is_zero_argument`
+# is the enforcing check on the implementation side; this module's own
+# `test_every_seam_call_signature_is_zero_argument` (plan 03-06) checks it here too.
+
+
+class AuthorizationProvider(Protocol):
+    """Zero-argument callable returning the one-run authorization record as a dict.
+
+    Contract (the four keys `hayes_verify.aa4_fixture_evidence_provider`'s
+    `CommittedAuthorizationSource`/`FixtureAuthorizationSource` return; read exactly these keys
+    with `.get()` and copy nothing else):
+        artifact_path: str
+        authorization_present: bool
+        authorization: dict | None
+        parse_error: str | None
+    """
+
+    def __call__(self) -> dict:
+        ...
+
+
+class ClockProvider(Protocol):
+    """Zero-argument callable returning one normalized ISO-8601 UTC instant as a string.
+
+    No implementation-side type coercion is assumed here: a non-string result is classified as
+    `EVIDENCE_CLOCK_UNAVAILABLE` (the seam did not deliver an instant at all), never as malformed.
+    """
+
+    def __call__(self) -> str:
+        ...
+
+
+class FixtureEvidenceProvider(Protocol):
+    """Zero-argument callable returning assembled fixture evidence as a dict.
+
+    Contract (the four keys `hayes_verify.aa4_fixture_evidence_provider.FixtureEvidenceSource`
+    returns; read exactly these keys with `.get()` and copy nothing else):
+        fixture_directory: str
+        records: list[dict]
+        record_validation_errors: list[dict]
+        read_error: str | None
+    """
+
+    def __call__(self) -> dict:
+        ...
+
+
+class GovernedProvenanceProvider(Protocol):
+    """Zero-argument callable returning the five-key governed-result provenance as a dict.
+
+    Contract (the five keys `hayes_verify.aa4_fixture_evidence_provider.GovernedProvenanceSource`
+    returns; read exactly these keys with `.get()` and copy nothing else):
+        collector: str | None
+        collector_version: str | None
+        repository_commit_sha: str | None
+        collected_at_utc: str | None
+        command_or_method: str | None
+    """
+
+    def __call__(self) -> dict:
+        ...
+
+
+def _call_authorization_provider(provider: AuthorizationProvider) -> tuple[dict, str | None]:
+    """Exception-containing call wrapper (D-05), matching the shape of
+    `aa4_live_runtime.py:340-360`'s `_call_git_object_provider`. The returned detail dict is
+    this module's own synthetic dict -- `provider_exception_type` or `provider_result_type` --
+    never raw provider output (Phase 1 CR-02(a) precedent)."""
+    try:
+        result = provider()
+    except Exception as exc:  # noqa: BLE001 -- a provider exception must never propagate (D-05)
+        return (
+            {"provider_exception_type": type(exc).__name__},
+            EVIDENCE_AUTHORIZATION_PROVIDER_UNAVAILABLE,
+        )
+    if not isinstance(result, dict):
+        return (
+            {"provider_result_type": type(result).__name__},
+            EVIDENCE_AUTHORIZATION_MALFORMED,
+        )
+    return result, None
+
+
+def _call_clock_provider(provider: ClockProvider) -> tuple[str | None, str | None]:
+    """A raising clock and a non-string clock result both classify as
+    `EVIDENCE_CLOCK_UNAVAILABLE` -- the seam did not deliver an instant at all. A string that
+    fails `normalize_utc_instant` is `EVIDENCE_CLOCK_MALFORMED` -- a *different* code, because a
+    broken clock and an unreadable clock value are different could-not-verify causes and must
+    never be collapsed (D3-10)."""
+    try:
+        result = provider()
+    except Exception:  # noqa: BLE001 -- a provider exception must never propagate (D-05)
+        return None, EVIDENCE_CLOCK_UNAVAILABLE
+    if not isinstance(result, str):
+        return None, EVIDENCE_CLOCK_UNAVAILABLE
+    normalized = normalize_utc_instant(result)
+    if normalized is None:
+        return None, EVIDENCE_CLOCK_MALFORMED
+    return normalized, None
+
+
+def _call_fixture_evidence_provider(
+    provider: FixtureEvidenceProvider,
+) -> tuple[dict, str | None]:
+    try:
+        result = provider()
+    except Exception as exc:  # noqa: BLE001 -- a provider exception must never propagate (D-05)
+        return (
+            {"provider_exception_type": type(exc).__name__},
+            EVIDENCE_FIXTURE_PROVIDER_UNAVAILABLE,
+        )
+    if not isinstance(result, dict):
+        return (
+            {"provider_result_type": type(result).__name__},
+            EVIDENCE_FIXTURE_RESULT_MALFORMED,
+        )
+    return result, None
+
+
+def _call_governed_provenance_provider(
+    provider: GovernedProvenanceProvider,
+) -> tuple[dict, str | None]:
+    try:
+        result = provider()
+    except Exception as exc:  # noqa: BLE001 -- a provider exception must never propagate (D-05)
+        return {"provider_exception_type": type(exc).__name__}, EVIDENCE_PROVENANCE_MALFORMED
+    if not isinstance(result, dict):
+        return {"provider_result_type": type(result).__name__}, EVIDENCE_PROVENANCE_MALFORMED
+    return result, None
+
+
+def _merge_detail(
+    detail_by_code: dict[str, dict], code: str, check_name: str, check_detail: dict
+) -> None:
+    """Additive per-code detail merge (CR-02(b)) -- never last-write-wins. A code shared by more
+    than one check (D3-04: `EVIDENCE_ACQUISITION_NOT_ATTEMPTED` is reported by four checks at
+    once on the real-world path) keeps every contributing check's own evidence, keyed by the
+    check name that produced it, instead of the second detail silently replacing the first."""
+    detail_by_code.setdefault(code, {}).setdefault(check_name, check_detail)

@@ -1,0 +1,198 @@
+"""The single deliberately-impure Phase 4 module: the write capability, the sealed-record
+validator, the deterministic serializer and digest, and the three injectable sources.
+
+This is the only file in the Phase 4 surface permitted to call the file-open builtin --
+enforced by `tests/test_aa4_run_orchestration_purity.py::test_sink_module_is_the_only_writer_in_phase_four`
+(plan 04-08). `src/hayes_verify/aa4_run_orchestration.py` must never import this module --
+enforced by `tests/test_aa4_run_orchestration_purity.py::test_orchestration_import_closure_is_allowlisted`.
+Both checks discriminate on the same control fixture Phase 1 already committed
+(`tests/fixtures/aa4_purity/violator_file_write.py`), which this module is the one deliberate,
+sanctioned instance of.
+
+**The import allowlist bounds the import, not the capability** -- the same defect class
+`aa4_git_object_provider.py:16-21` names for Phase 2's verb allowlist, and
+`aa4_fixture_evidence_provider.py:12-20` restates for Phase 3's imports. A module that accepts a
+`Path` argument and calls a read or write method on it imports nothing from the forbidden-call set
+and passes the purity assertion today while holding full filesystem capability (measured). That is
+a fact about the gate's reach, recorded here and in this plan's threat register -- not a reason to
+widen the shared allowlist mid-phase.
+
+This module contains none of the ten network-capable modules the phase's own import sweep
+enumerates -- enforced by
+`tests/test_aa4_run_orchestration_purity.py::test_phase_four_network_capable_imports_are_confined`.
+It reads and writes only under two directories it owns: the phase's committed run fixtures, and
+the sink's own injected write root. It never reaches the frozen Wave 2D schema bundle (D3-16); its
+schema directory is this repository's own top-level schema directory, not that bundle.
+
+This module never deletes anything. It has no recursive-removal call and no directory-teardown
+construct anywhere in it.
+"""
+
+from __future__ import annotations
+
+# The filesystem-and-digest capability this module confines; see the module docstring above.
+import hashlib
+import json
+from pathlib import Path
+from typing import Final
+
+REPOSITORY_ROOT: Final[Path] = Path(__file__).resolve().parents[2]
+
+# D3-16: this is the repository's own top-level schema directory, never the frozen Wave 2D bundle
+# a sibling module loads its two schemas from. Pointing this module at that bundle would put a
+# forbidden schema one attribute access away from a validator this phase does need.
+SCHEMA_DIR: Final[Path] = REPOSITORY_ROOT / "schemas"
+SEALED_RECORD_SCHEMA_NAME: Final[str] = "aa4_sealed_run_record.schema.json"
+
+# D4-02, measured: the alternative root this repository already tracks carries eighteen tracked
+# files, including three modified Wave 2D paths REQUIREMENTS.md marks preserved-untouched -- a
+# sink rooted there would sit one path-join bug away from protected user work. This root is
+# gitignored, absent, and carries zero tracked files.
+EVIDENCE_RUNS_DIR: Final[Path] = REPOSITORY_ROOT / "evidence" / "aa4_runs"
+
+RUN_FIXTURE_DIR: Final[Path] = REPOSITORY_ROOT / "tests" / "fixtures" / "aa4_run_orchestration"
+
+
+class RunPathOutsideEvidenceRootError(RuntimeError):
+    """Raised -- never swallowed -- when a candidate write path resolves outside the sink's own
+    injected root.
+
+    Raising here is deliberate, mirroring `FixturePathOutsideEvidenceDirectoryError`
+    (`aa4_fixture_evidence_provider.py:65-75`): a path escaping this module's own capability
+    boundary is a programming error at that boundary, not a governance condition, so the
+    never-raise rule does not apply to this private helper. The sink's outward-facing `__call__`
+    contains this raise and returns a governed dict instead, so a refusal still surfaces as a
+    governed stop rather than a crash (D4-04).
+    """
+
+
+class FixturePathOutsideRunFixtureDirectoryError(RuntimeError):
+    """Raised -- never swallowed -- when an injected fixture path resolves outside
+    `RUN_FIXTURE_DIR`.
+
+    Raising here is deliberate for the same reason `RunPathOutsideEvidenceRootError` is: a path
+    escaping this module's own fixture-directory boundary is a programming error at that boundary,
+    not a governance condition. Applied at construction time, before any read is attempted.
+    """
+
+
+def _require_in_root(candidate: Path, root: Path, error: type[RuntimeError]) -> Path:
+    """Resolve both `candidate` and `root`, and raise `error` unless the resolved candidate is the
+    resolved root or the resolved root is among the candidate's parents.
+
+    The structural twin of `aa4_fixture_evidence_provider._require_in_fixture_dir` and
+    `aa4_evidence_contract._read_schema_bytes`'s own boundary guard, generalised over the error
+    type so both the write root and the fixture root reuse the identical check.
+    """
+    resolved_root = root.resolve()
+    resolved_candidate = candidate.resolve()
+    if resolved_candidate != resolved_root and resolved_root not in resolved_candidate.parents:
+        raise error(
+            f"path resolved outside its required root: {candidate!r} -> {resolved_candidate} "
+            f"(required root: {resolved_root})"
+        )
+    return resolved_candidate
+
+
+def serialize_record(record: dict) -> str:
+    """The **one** serializer: `json.dumps(record, indent=2, sort_keys=True)` plus a single
+    trailing newline. The sink and the golden-fixture generation path (plan 04-06) both import
+    this function so they cannot diverge on formatting while agreeing on content (D4-03).
+
+    `sort_keys=True` is this repository's established determinism idiom
+    (`pilots/github_collectors.py:66,78`).
+    """
+    return json.dumps(record, indent=2, sort_keys=True) + "\n"
+
+
+def record_sha256(record: dict) -> str:
+    """The hex digest of `serialize_record(record)`, encoded as UTF-8. Insertion-order independent
+    because it is derived from the sorted-key serialization, never from the record's own dict
+    iteration order."""
+    return hashlib.sha256(serialize_record(record).encode("utf-8")).hexdigest()
+
+
+_RUN_ID_FORBIDDEN_CHARACTERS: Final[str] = "/\\:"
+_RUN_ID_FORBIDDEN_SEGMENT: Final[str] = ".."
+
+
+def _run_id_is_malformed(run_id: object) -> bool:
+    """`True` when `run_id` is not a non-empty string free of path separators, a drive marker, or
+    a traversal segment. Checked before any path is built -- the schema half of this same defence
+    is plan 04-02's `run_id` pattern; this is the runtime half (T-4-19)."""
+    if not isinstance(run_id, str):
+        return True
+    if not run_id:
+        return True
+    if any(character in run_id for character in _RUN_ID_FORBIDDEN_CHARACTERS):
+        return True
+    return _RUN_ID_FORBIDDEN_SEGMENT in run_id
+
+
+class RunRecordSink:
+    """The phase's entire write capability. Confined to one file, reached only through injection
+    (D4-01), rooted at an injected `root` -- `EVIDENCE_RUNS_DIR` is the shipped default a caller
+    passes in, never a value this class reaches for on its own behalf. D4-16 depends on that
+    distinction: the module constant exists to be read by the test suite, never written to by it.
+
+    `__call__` never raises. A malformed or traversal-shaped `run_id`, a candidate path that
+    escapes the injected root, and a real OS-level write failure are each returned as a classified
+    dict rather than propagated as an exception, so ORCH-01's verb has no ungoverned hole (D4-04).
+    """
+
+    def __init__(self, root: Path) -> None:
+        self._root = Path(root).resolve()
+
+    def __call__(self, record: dict) -> dict:
+        run_id = record.get("run_id")
+        if _run_id_is_malformed(run_id):
+            return {
+                "written": False,
+                "relative_path": None,
+                "record_sha256": None,
+                "refusal": "RUN_ID_MALFORMED",
+                # This module's own synthetic detail -- the offending value's type and length,
+                # never the value itself (the CR-02(a) precedent).
+                "refusal_detail": {
+                    "value_type": type(run_id).__name__,
+                    "value_length": len(run_id) if hasattr(run_id, "__len__") else None,
+                },
+            }
+
+        candidate = self._root / f"{run_id}.json"
+        try:
+            resolved = _require_in_root(candidate, self._root, RunPathOutsideEvidenceRootError)
+        except RunPathOutsideEvidenceRootError:
+            return {
+                "written": False,
+                "relative_path": None,
+                "record_sha256": None,
+                "refusal": "PATH_OUTSIDE_ROOT",
+                "refusal_detail": {},
+            }
+
+        serialized = serialize_record(record)
+        digest = record_sha256(record)
+        try:
+            self._root.mkdir(parents=True, exist_ok=True)
+            # newline="\n" is not cosmetic: without it, text mode translates "\n" to the
+            # platform line ending, and the golden byte comparison (plan 04-06) would fail for a
+            # reason that has nothing to do with the record.
+            with open(resolved, "w", encoding="utf-8", newline="\n") as handle:
+                handle.write(serialized)
+        except OSError as exc:
+            return {
+                "written": False,
+                "relative_path": None,
+                "record_sha256": None,
+                "refusal": "WRITE_FAILED",
+                "refusal_detail": {"error_type": type(exc).__name__},
+            }
+
+        return {
+            "written": True,
+            "relative_path": resolved.relative_to(self._root).as_posix(),
+            "record_sha256": digest,
+            "refusal": None,
+            "refusal_detail": {},
+        }

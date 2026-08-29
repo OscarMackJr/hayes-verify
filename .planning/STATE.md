@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Complete AA4 work - D8 implementation and readiness
 status: executing
-stopped_at: "03-08-PLAN.md Tasks 1-2 complete; Task 3 (checkpoint:human-verify, ROADMAP criterion 3) NOT PERFORMED -- blocked on genuine developer ruling"
-last_updated: "2026-08-29T14:59:19.904Z"
+stopped_at: "03-08-PLAN.md complete -- Task 3 checkpoint ruled by the developer 2026-08-29; Phase 3 closed on all ROADMAP criteria"
+last_updated: "2026-08-29T15:46:38.103Z"
 last_activity: 2026-08-29
 progress:
   total_phases: 6
-  completed_phases: 2
+  completed_phases: 3
   total_plans: 20
-  completed_plans: 19
-  percent: 95
+  completed_plans: 20
+  percent: 100
 ---
 
 # Project State
@@ -25,13 +25,14 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 
 ## Current Position
 
-Phase: 03 (real-evidence-acquisition) — EXECUTING, BLOCKED ON CHECKPOINT
-Plan: 8 of 8 — Tasks 1-2 complete and committed (`8a437982a3`, `308dc13b98`); Task 3
-(`checkpoint:human-verify gate="blocking"`, ROADMAP success criterion 3) is **NOT PERFORMED**.
-`03-08-SUMMARY.md` (`186fcc9a33`, `cbf4fc5cc7`) records the automated gate results and a prepared,
-non-binding recommendation on all four inspection points. Phase 3 does not close until a genuine
-developer ruling is given or explicitly declined; per D3-29 this does not block Phase 4 planning.
-Status: Awaiting human checkpoint response (see 03-08-SUMMARY.md § Checkpoint)
+Phase: 03 (real-evidence-acquisition) — COMPLETE
+Plan: 8 of 8 — all three tasks complete. Tasks 1-2 committed in the initial session
+(`8a437982a3`, `308dc13b98`, `186fcc9a33`, `cbf4fc5cc7`, `410ea0438c`); Task 3
+(`checkpoint:human-verify gate="blocking"`, ROADMAP success criterion 3) was ruled by the developer
+in a continuation session on 2026-08-29 — all four inspection points closed, verbatim response
+recorded in `03-08-SUMMARY.md` under `DEVELOPER RESPONSE (VERBATIM):`. No code changed as a result
+of the ruling. Phase 3 now closes on all ROADMAP success criteria.
+Status: Phase 3 closed; ready for Phase 4 planning
 
 **Phase 2 closed 2026-08-28.** Verification `02-VERIFICATION.md`: 5/5 criteria, run twice — once at
 `f69cfe9a33`, then re-run after remediation at `872eb9996f`, the second time falsifying each fix
@@ -107,7 +108,7 @@ Progress: [██████████] 95%
 | Phase 03 P05 | 45min | 3 tasks | 1 files |
 | Phase 03 P06 | 70min | 3 tasks | 1 files |
 | Phase 03 P07 | 90min | 3 tasks | 1 files |
-| Phase 03 P08 | 75min | 2 tasks | 3 files |
+| Phase 03 P08 | 75min | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -157,7 +158,8 @@ Recent decisions affecting current work:
 - [Phase 03-07]: did not import hashlib in tests/test_aa4_real_evidence_purity.py despite the plan's action text listing it -- nothing in the file uses it and an unused import fails ruff F401 at each task's own commit boundary; environment constraint takes precedence over plan prose per CLAUDE.md
 - [Phase 03-07]: Gate B-1's _THIS_FILE_ENTRY exclusion is scoped to the literal-scan arm only, per the plan's own clarifying sentence, not a blanket exclusion from the import/call scans
 - [Phase 03-07]: test_phase_three_emits_no_evaluation_result names and excludes tests/test_aa4_real_evidence.py from its result_state string-literal arm only (by file, since the legitimate absence-proving literal recurs across two test functions there) -- it still fully participates in the dict-key and schema-filename arms of the same gate
-- [Phase ?]: [Phase 03-08]: Task 3 (ROADMAP criterion 3 blocking human code inspection) NOT PERFORMED this session -- per CLAUDE.md, an agent may prepare a recommendation but may never rule; a prepared non-binding recommendation on all four inspection points is recorded in 03-08-SUMMARY.md, awaiting genuine developer response
+- [Phase ?]: [Phase 03-08]: Task 3 (ROADMAP criterion 3 blocking human code inspection) NOT PERFORMED in the plan's initial session -- per CLAUDE.md, an agent may prepare a recommendation but may never rule; a prepared non-binding recommendation on all four inspection points was recorded in 03-08-SUMMARY.md, awaiting genuine developer response
+- [Phase 03-08]: Task 3 checkpoint genuinely performed 2026-08-29 in a continuation session -- developer's verbatim response ("1. Forbidden set is correct. 2. Evidence boundary is correct. 3. New module satisfies. 4. Keep promotion boundary as is") closes all four inspection points, recorded in 03-08-SUMMARY.md under DEVELOPER RESPONSE (VERBATIM). No code changed as a result. Phase 3 closed on ROADMAP success criterion 3.
 - [Phase ?]: [Phase 03-08]: untracked-path count observed at 248 vs the plan's stated floor of 249 at the preservation attestation -- investigated and attributed to a pre-existing inconsistency between 03-RESEARCH.md's and 03-CONTEXT.md D3-31's own baseline measurements, not to this plan's execution (no destructive git command was run; both commits diffed clean of deletions)
 
 ### Pending Todos
@@ -168,7 +170,9 @@ None yet.
 
 - Milestone-wide: no live run, live evidence, result persistence, assessment, GitHub App use against Bluto, workflow dispatch, push, merge, or binding activation is authorized in any phase — the required one-run authorization (`AA4-BLUTO-ONE-RUN-002`) expired unused. All phase success criteria must remain checkable via fixture tests, code inspection, and written records only.
 - Secure-edit helper DPAPI failure (`0x8009000B` / `NTE_BAD_KEY_STATE`) is an environment prerequisite, not a Phase 1 code deliverable — Phase 1 must still prove it handles that failure mode as a governed BLOCKED state (LAUNCH-06), via a simulated/mocked failure, not a live helper call.
-- Phase 3 not closed on ROADMAP criterion 3 -- checkpoint not performed
+- ~~Phase 3 not closed on ROADMAP criterion 3 -- checkpoint not performed~~ RESOLVED 2026-08-29:
+  developer ruled on all four inspection points in a continuation session; Phase 3 closed on all
+  ROADMAP success criteria.
 
 ### Quick Tasks Completed
 
@@ -187,9 +191,9 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-08-29T14:56:34.805Z
-Stopped at: Completed 03-07-PLAN.md
-Running the Phase 2 closing pipeline: (1) verification, (2) code review scoped to the 10 Phase 2
-files, (3) `phase.complete 02`, (4) `/gsd:secure-phase 2`. Verifier re-spawned; the prior verifier
-and reviewer were both stopped before writing any file, so no partial state exists.
+Last session: 2026-08-29T15:46:38.090Z
+Stopped at: Completed 03-08-PLAN.md (Task 3 checkpoint ruled by the developer; Phase 3 closed)
+Phase 3 (real-evidence-acquisition) is now complete: all 8 plans committed, ROADMAP success
+criterion 3's human checkpoint ruled by the developer in a continuation session on 2026-08-29 with
+no code change. Next: Phase 4 (run-orchestration) planning.
 Resume file: None

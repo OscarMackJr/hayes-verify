@@ -128,7 +128,7 @@ Plans:
 - [x] 03-07-PLAN.md — Structural gates: B-1 no-promotion, F-1 import closure, F-2 network-capable confinement, F-3 fixture-only sourcing, analyser-identity pin, tree-derived file surface, key-material sweep
 
 **Wave 6** *(blocked on Wave 5 completion)*
-- [ ] 03-08-PLAN.md — Phase gate: full suite under the bound interpreter, preservation attestation, the twenty-one-gate mitigation-enforcement audit, and the blocking human code inspection criterion 3 requires — *Tasks 1-2 complete and green (405 passed); Task 3 (the blocking checkpoint) NOT PERFORMED, awaiting developer ruling*
+- [x] 03-08-PLAN.md — Phase gate: full suite under the bound interpreter, preservation attestation, the twenty-one-gate mitigation-enforcement audit, and the blocking human code inspection criterion 3 requires — *All three tasks complete (406 passed, 0 failed); Task 3's checkpoint genuinely ruled by the developer on 2026-08-29, all four inspection points closed, no code changed*
 
 ### Phase 4: Run Orchestration
 **Goal**: Operator can seal a complete, schema-conformant `EXECUTION_BLOCKED` run record — with coverage/execution state kept distinct from assessment result status, authorization metadata (id, window, consumed flag) attached, no aggregate PASS ever hiding an `UNRESOLVED` or `EXECUTION_BLOCKED` underlying result, expired-authorization reuse refused by name, and an auditable trail left at every gate stop.

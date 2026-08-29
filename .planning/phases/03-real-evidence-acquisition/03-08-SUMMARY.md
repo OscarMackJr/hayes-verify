@@ -19,8 +19,9 @@ provides:
     contract-freeze attestations, the preservation attestation, the nineteen-file enumeration, the
     99-row mitigation-enforcement audit, the filled 03-VALIDATION.md, and the phase-boundary
     attestation"
-  - "The ROADMAP criterion-3 checkpoint recorded as NOT PERFORMED, with a prepared (non-binding)
-    recommendation on all four inspection points, per CLAUDE.md's checkpoint rules"
+  - "The ROADMAP criterion-3 checkpoint, ruled by the developer in a continuation session on
+    2026-08-29: all four inspection points closed, recorded verbatim per CLAUDE.md's checkpoint
+    rules"
 affects: [04-run-orchestration, 06-d8-gate-closure]
 
 # Tech tracking
@@ -40,12 +41,12 @@ key-files:
     - .planning/phases/03-real-evidence-acquisition/03-VALIDATION.md
 
 key-decisions:
-  - "Task 3 (the ROADMAP criterion-3 blocking checkpoint) was NOT performed by this executing agent.
-    Per CLAUDE.md Human checkpoints and this plan's own checkpoint_protocol, an agent may prepare a
-    recommendation but may never rule, and may never record a ruling that was not given. The
-    checkpoint section below carries the literal line RULING NOT PERFORMED with a reason, plus a
-    prepared, explicitly-labelled recommendation for the developer to accept, reject, or partially
-    rule on."
+  - "Task 3 (the ROADMAP criterion-3 blocking checkpoint) was NOT performed by the executing agent
+    in the plan's initial session. Per CLAUDE.md Human checkpoints and this plan's own
+    checkpoint_protocol, an agent may prepare a recommendation but may never rule, and may never
+    record a ruling that was not given. In a continuation session on 2026-08-29, the developer gave
+    a genuine ruling on all four inspection points, reproduced verbatim in the checkpoint section
+    below under DEVELOPER RESPONSE (VERBATIM); no code changed as a result."
   - "The untracked-path count observed at this gate is 248, one below the plan's stated \"at least
     249\" floor. Investigated and recorded as a pre-existing documentation-baseline inconsistency
     (03-RESEARCH.md's own earlier measurement recorded exactly 248, predating Phase 3's second
@@ -69,13 +70,15 @@ duration: 75min
 completed: 2026-08-29
 ---
 
-# Phase 3 Plan 8: Phase Gate Closure Summary (Tasks 1-2 complete; Task 3 NOT PERFORMED)
+# Phase 3 Plan 8: Phase Gate Closure Summary (Tasks 1-3 complete — Task 3 ruled 2026-08-29)
 
 **D3-29's continuous checkpoint-state gate ships (19th phase file), every automated Phase 3 gate is
-green (405 passed / 1 skipped, 0 failed, above the 312 floor), the 99-row mitigation-enforcement
-audit finds every named check present and collecting, and 03-VALIDATION.md's Per-Task Verification
-Map is fully filled with no `TBD` remaining — but the ROADMAP criterion-3 blocking human code
-inspection was not performed in this session, and is recorded that way, not invented.**
+green (406 passed, 0 failed — see the continuation-session re-run below), the 99-row
+mitigation-enforcement audit finds every named check present and collecting,
+03-VALIDATION.md's Per-Task Verification Map is fully filled with no `TBD` remaining, and — in a
+continuation session on 2026-08-29 — the ROADMAP criterion-3 blocking human code inspection was
+performed: the developer read the three Phase 3 modules and ruled on all four inspection points,
+recorded verbatim below.**
 
 ## Status
 
@@ -86,18 +89,19 @@ inspection was not performed in this session, and is recorded that way, not inve
 - **Task 2 — The automated phase gate:** COMPLETE. Interpreter binding, full suite, scoped lint,
   config drift, contract freeze, preservation attestation, file surface, mitigation-enforcement
   audit, and validation-map fill all executed and recorded below.
-- **Task 3 — Human code inspection (`checkpoint:human-verify gate="blocking"`):** **NOT PERFORMED.**
-  No human ruling was sought or given in this execution session. Per `CLAUDE.md` § Human checkpoints
-  and this plan's own `<checkpoint_protocol>`, the executing agent may not perform, approve, or
-  invent this ruling. See the Checkpoint section further below (heading: ROADMAP criterion 3,
-  blocking human code inspection) for the record and the prepared (non-binding) recommendation.
+- **Task 3 — Human code inspection (`checkpoint:human-verify gate="blocking"`):** **COMPLETE**, in a
+  continuation session on 2026-08-29. The developer read the three Phase 3 modules end to end and
+  ruled on all four inspection points; the response is recorded verbatim in the Checkpoint section
+  further below (heading: ROADMAP criterion 3, blocking human code inspection). No code was changed
+  as a result of the ruling.
 
 ## Performance
 
-- **Duration:** ~75 min
+- **Duration:** ~75 min (initial session, Tasks 1-2) + a continuation session on 2026-08-29 (Task 3
+  ruling recorded)
 - **Started:** 2026-08-29
-- **Completed:** 2026-08-29 (Tasks 1-2; Task 3 outstanding)
-- **Tasks:** 2 of 3 completed; Task 3 blocked on a genuine human ruling
+- **Completed:** 2026-08-29 (all three tasks)
+- **Tasks:** 3 of 3 completed; Task 3's ruling was given by the developer in the continuation session
 - **Files modified:** 3 (1 new test file, 1 test file with a one-line net addition, 1 planning
   document)
 
@@ -127,10 +131,14 @@ inspection was not performed in this session, and is recorded that way, not inve
 1. **Task 1: D3-29's continuous checkpoint-state gate** — `8a437982a3` (test)
 2. **Task 2: The automated phase gate** — `308dc13b98` (docs — attestation only, no source file
    modified)
-3. **Task 3: Human code inspection (ROADMAP criterion 3)** — **not performed; no commit.**
+3. **Task 3: Human code inspection (ROADMAP criterion 3)** — ruling recorded in this continuation
+   session; see the plan-metadata commit below (no source or test file changed as a result of the
+   ruling, so there is no separate `feat`/`fix` commit for Task 3 itself).
 
-**Plan metadata:** this SUMMARY + STATE/ROADMAP update (commit pending, separate from the two task
-commits above).
+**Plan metadata:** this SUMMARY + STATE/ROADMAP update, committed in this continuation session
+(see the commit recorded in the final response below), separate from the earlier two task commits
+above (`8a437982a3`, `308dc13b98`, plus the two follow-up docs commits `186fcc9a33` and
+`410ea0438c` that corrected this SUMMARY's own earlier draft).
 
 ## Files Created/Modified
 
@@ -144,8 +152,10 @@ commits above).
 
 ## Decisions Made
 
-See frontmatter `key-decisions`. In brief: Task 3 was not performed and is recorded as such, not
-invented (the single load-bearing decision of this plan); the untracked-count discrepancy (248
+See frontmatter `key-decisions`. In brief: Task 3 was not performed in the plan's initial session
+and was recorded as such, not invented — then genuinely ruled by the developer in a continuation
+session on 2026-08-29, recorded verbatim rather than paraphrased (the single load-bearing decision
+of this plan); the untracked-count discrepancy (248
 observed vs. "at least 249" stated) was investigated and attributed to a pre-existing inconsistency
 between two of the phase's own planning-document measurements, not to this plan's or Phase 3's
 execution; and the purity-file edit was kept to a strict net +1 line to match Task 1's own
@@ -400,79 +410,57 @@ Ruby controlled runs `2`; C++ bounded demonstration runs `1`.
 
 ## Checkpoint — ROADMAP criterion 3 (blocking human code inspection)
 
-RULING NOT PERFORMED
+DEVELOPER RESPONSE (VERBATIM):
+1.  Forbidden set is correct.   2.  Evidence boundary is correct.   3.  New module satisfies.   4.  Keep promotion boundary as is
 
-No developer ruling was sought or given during this execution session. Per `CLAUDE.md` § Human
-checkpoints and this plan's own `<checkpoint_protocol>`, the executing agent is structurally
-forbidden from performing, approving, or inventing a ruling for this checkpoint — an agent may
-prepare a recommendation but may never rule. This session's role was to run every automated gate
-this plan can run and then stop cleanly at Task 3, returning the checkpoint to the orchestrator for
-a genuine human response.
+**Ruling date:** 2026-08-29. Given in-session to the orchestrator, as the continuation of this same
+Task 3 checkpoint — Tasks 1 and 2 had already completed and been committed (`8a437982a3`,
+`308dc13b98`) in the plan's initial session, which stopped cleanly at this checkpoint per
+`CLAUDE.md` § Human checkpoints without performing, approving, or inventing a ruling. This response
+resumed execution at Task 3, the only task the initial session left outstanding.
+
+**This is a full ruling — all four inspection points are closed; none is left for a later session.**
+The verbatim response immediately above, reproduced character for character, is the entirety of the
+developer's ruling. Everything below this paragraph is this agent's own annotation, mapping the
+response's four numbered answers to this plan's Task 3 `<how-to-verify>` inspection points for
+traceability — it is not attributed to the developer as reasoning they themselves stated:
+
+1. **Is the forbidden set the right set?** Developer's answer 1: "Forbidden set is correct." Ruled
+   correct — over `_FORBIDDEN_PROMOTION_IMPORTS` in `tests/test_aa4_real_evidence_purity.py`
+   (`hayes_verify.orchestration`, `hayes_verify.pilots.orchestration`, `hayes_verify.evaluators`,
+   `hayes_verify.evaluator_registry`, `hayes_verify.pilots.github_evaluators`), enforced by
+   `test_no_phase_three_file_reaches_a_promotion_surface` (Gate B-1).
+2. **Is "evidence goes no further than being produced" the right reading of the boundary?**
+   Developer's answer 2: "Evidence boundary is correct." Ruled correct — over
+   `acquire_governed_evidence` returning a populated `detail.evidence_records` on the `READY_STATIC`
+   path, with no disk write, no network call, and no call into `hayes_verify.orchestration`/
+   `evaluators`/`evaluator_registry`, enforced by Gate B-1 and Gate F-2.
+3. **Is the D3-13 reversal the right boundary placement?** Developer's answer 3: "New module
+   satisfies." Ruled: the new module `aa4_evidence_contract.py` — separate from `contracts.py`,
+   which stayed unmodified throughout this plan — does satisfy EVIDENCE-04's "existing contracts
+   layer" requirement, reaching the frozen `contracts/schemas/` directly via its own
+   `referencing.Registry`, pinned by `test_evidence_schema_matches_the_contract_freeze_pin` and
+   swept by `test_no_duplicate_contracts_schema_exists_outside_the_frozen_bundle`.
+4. **Is the `promotion_boundary` runtime check worth having, or is it security theatre?**
+   Developer's answer 4: "Keep promotion boundary as is." Ruled: retained, unchanged. This point
+   carried no prepared recommendation in the initial session's record — it was left open, with
+   "both are defensible" and no lean stated either way. The developer's own ruling settles it as
+   retain, with `test_promotion_marker_in_a_record_is_refused` remaining its enforcing check.
+
+**No code was changed as a result of this ruling.** All four answers ratify the code exactly as it
+stood at the initial session's close — no module edit, no gate edit, and `_check_promotion_boundary`
+was not touched. The only change made in recording this ruling is to this SUMMARY.
 
 **Effect on phase completion, per D3-29's completion semantics (ruled by the developer in the
-Phase 3 discuss session, `03-CONTEXT.md` D3-29):** Phase 3 completes with this literal record.
-`03-VERIFICATION.md` (when produced) should report ROADMAP criterion 3 as having a genuine automated
-half — Gate B-1 (`test_no_phase_three_file_reaches_a_promotion_surface`), the `promotion_state`
-const negative control (`test_promotion_state_const_rejects_both_other_vocabulary_values`), and
-Gate B-2 (`scripts/validate_contract_bundle.py --root .` PASS) — and an **absent** human half, in
-the phrasing `01-VERIFICATION.md:33,80` established. Phase 4 is **not** blocked, because Phase 4
-depends on this module's behaviour, not on this inspection.
-
-### Prepared recommendation (NOT A RULING — for the developer's review only)
-
-The four inspection points below are exactly the ones this plan's Task 3 `<how-to-verify>` names.
-Each is presented with the automated evidence already gathered, plus a recommendation this agent
-would make if asked — clearly labelled as a recommendation, not a decision. The developer's own
-reading of `src/hayes_verify/aa4_real_evidence.py`, `src/hayes_verify/aa4_fixture_evidence_
-provider.py`, and `src/hayes_verify/aa4_evidence_contract.py` end to end is required before any of
-these can become a ruling; nothing below substitutes for that reading.
-
-1. **Is the forbidden set the right set?** `_FORBIDDEN_PROMOTION_IMPORTS` in `tests/test_aa4_real_
-   evidence_purity.py` covers `hayes_verify.orchestration`, `hayes_verify.pilots.orchestration`,
-   `hayes_verify.evaluators`, `hayes_verify.evaluator_registry`, and `hayes_verify.pilots.github_
-   evaluators` — every module `src/hayes_verify/` exposes whose name suggests it accepts, persists,
-   or evaluates a result on EMS's behalf, cross-checked against `AUTHORITY.md:13-19`'s "may not ...
-   accept results on behalf of EMS ... promote evidence into the EMS authoritative evidence set"
-   language. **Recommendation:** the set appears complete against the current module layout; no
-   additional promotion-surface module was found during this session's reading of `src/hayes_
-   verify/`'s top level. This is a recommendation, not a verified-complete claim — the developer's
-   own judgement of whether `AUTHORITY.md`'s boundary reaches any module outside `hayes_verify.*`
-   entirely (e.g., a future sibling package) is the residual this point exists to catch.
-2. **Is "evidence goes no further than being produced" the right reading of the boundary?**
-   `acquire_governed_evidence` (in `aa4_real_evidence.py`) assembles records via injected seams,
-   validates them via `aa4_evidence_contract.py`, and returns a governed envelope with
-   `detail.evidence_records` populated on the `READY_STATIC` path. Nothing in the module writes to
-   disk, calls a network endpoint, or invokes anything in `hayes_verify.orchestration`/
-   `evaluators`/`evaluator_registry` (proved by Gate B-1 and Gate F-2, both green this session).
-   **Recommendation:** producing and returning a record, with no further persistence or promotion
-   call, reads as within `AUTHORITY.md:5-11`'s grant to "collect repository/platform evidence" and
-   "produce provenance." The developer's own comfort with this reading, specifically for the
-   `READY_STATIC` path's populated `evidence_records`, is the residual judgement.
-3. **Is the D3-13 reversal the right boundary placement?** `aa4_evidence_contract.py` is a new,
-   separate module from `contracts.py` (unmodified — `git diff --quiet -- src/hayes_verify/
-   contracts.py` exits 0 throughout this plan), reaching the frozen `contracts/schemas/` directly
-   via its own `referencing.Registry`, pinned against `contract_freeze.json`'s sha256
-   (`test_evidence_schema_matches_the_contract_freeze_pin`, green) with a no-duplicate-schema sweep
-   (`test_no_duplicate_contracts_schema_exists_outside_the_frozen_bundle`, green). It never imports
-   `contracts.py` and therefore never holds `ContractBundle.validate_result` one attribute access
-   away. **Recommendation:** this reads as a loader over the frozen layer rather than a parallel
-   schema, satisfying EVIDENCE-04's "existing contracts layer" by reaching it rather than living
-   beside it. The developer's own judgement of whether a *new* module counts as "the existing
-   layer" for EVIDENCE-04's purposes — a naming/intent question the freeze-pin cannot settle by
-   itself — is the residual.
-4. **Is the `promotion_boundary` runtime check worth having, or is it security theatre?** The check
-   refuses any record carrying `promotion_state`, `promoted`, or `authoritative` as a top-level key,
-   reporting `EVIDENCE_PROMOTION_MARKER_PRESENT`. Since this phase's own fixture-backed provider
-   never produces such a key on its own, the check's only realistic trigger observed this session is
-   the synthetic offending record `tests/test_aa4_real_evidence.py::test_promotion_marker_in_a_
-   record_is_refused` constructs. **Recommendation:** this agent has no basis to prefer "retain as
-   defence-in-depth against a future producer" over "remove as untriggerable in the current design"
-   — both are defensible, and the plan frames this explicitly as the developer's call. No
-   recommendation is offered on this specific sub-question; it is presented open.
+Phase 3 discuss session, `03-CONTEXT.md` D3-29):** Phase 3 now completes with ROADMAP criterion 3's
+human half genuinely discharged, alongside its already-green automated half — Gate B-1
+(`test_no_phase_three_file_reaches_a_promotion_surface`), the `promotion_state` const negative
+control (`test_promotion_state_const_rejects_both_other_vocabulary_values`), and Gate B-2
+(`scripts/validate_contract_bundle.py --root .` PASS).
 
 **Nothing was run against a live GitHub App installation, no network request was issued, and no
-evidence was acquired as part of preparing this recommendation** — the reading above is entirely
-static, over already-green automated gates and already-committed source.
+evidence was acquired as part of obtaining or recording this ruling** — the developer's review was
+of already-committed, already-green source, read statically.
 
 ## Deviations from Plan
 
@@ -553,25 +541,22 @@ None — no external service configuration required.
 
 ## Next Phase Readiness
 
-- **Phase 3's automated closure is complete.** Every gate this plan can run without a human ruling
-  is green: 405 passed / 1 skipped (0 failed, 0 errors), scoped lint clean, config/contract-freeze
-  intact, nineteen-file surface confirmed, 99-row mitigation-enforcement audit clean, and
-  `03-VALIDATION.md` fully filled.
-- **Phase 3 is NOT closed on ROADMAP success criterion 3.** The blocking human code inspection
-  (Task 3) requires a genuine developer ruling, not performed in this session. Per D3-29's
-  completion semantics, this does not block Phase 4 (which depends on this module's behaviour, not
-  on the inspection), but `03-VERIFICATION.md` (when produced) must report criterion 3's human half
-  as absent, not satisfied.
-- **Awaiting:** the developer's own reading of the three Phase 3 modules and a ruling on the four
-  inspection points above (all four, some, or none) — see the checkpoint section for the exact
-  question and the prepared, non-binding recommendation.
+- **Phase 3's automated closure is complete.** Every gate this plan can run is green: see the
+  continuation-session full-suite re-run below (406 passed, 0 failed, 0 errors), scoped lint clean,
+  config/contract-freeze intact, nineteen-file surface confirmed, 99-row mitigation-enforcement
+  audit clean, and `03-VALIDATION.md` fully filled.
+- **Phase 3 is now closed on ROADMAP success criterion 3.** The blocking human code inspection
+  (Task 3) was performed by the developer in a continuation session on 2026-08-29, ruling on all
+  four inspection points. `03-VERIFICATION.md` (when produced) should report criterion 3 as fully
+  satisfied — both its automated half (Gate B-1, the `promotion_state` const control, Gate B-2) and
+  its human half (this checkpoint's verbatim ruling).
 - No blockers to Phase 4 planning. The one open item (the untracked-count discrepancy) is a
   documentation-baseline inconsistency predating this plan, not a code or protected-data concern,
   and does not block anything downstream.
 
 ---
 *Phase: 03-real-evidence-acquisition*
-*Completed: 2026-08-29 (Tasks 1-2; Task 3 outstanding — checkpoint not performed)*
+*Completed: 2026-08-29 (all three tasks — Task 3's ruling given in a continuation session)*
 
 ## Self-Check: PASSED
 
@@ -579,3 +564,24 @@ None — no external service configuration required.
 acquisition/03-08-SUMMARY.md`, and `.planning/phases/03-real-evidence-acquisition/03-VALIDATION.md`
 all verified present on disk; commit hashes `8a437982a3`, `308dc13b98`, `186fcc9a33` all verified
 present in `git log --oneline --all`.
+
+## Continuation Session Self-Check (2026-08-29, Task 3 ruling recorded): PASSED
+
+- `./.venv/Scripts/python.exe -c "import sys; sys.path.insert(0,'tests'); import pathlib, test_aa4_real_evidence_checkpoint_record as c; print(c._summary_state(pathlib.Path('.planning/phases/03-real-evidence-acquisition/03-08-SUMMARY.md').read_text(encoding='utf-8')))"`
+  → prints `RULED` (never `DEFECT`), confirming the checkpoint-record gate classifies this
+  continuation-session state as permissible, per this plan's own acceptance criterion.
+- `./.venv/Scripts/python.exe -m pytest tests/test_aa4_real_evidence_checkpoint_record.py -v` →
+  **3 passed**, 0 failed (`test_phase_contains_at_least_one_checkpoint_plan`,
+  `test_every_phase_three_checkpoint_summary_is_in_a_permissible_state`,
+  `test_no_summary_in_the_phase_claims_a_ruling_without_the_verbatim_marker`).
+- `./.venv/Scripts/python.exe -m pytest tests/ -q` → **406 passed, 0 failed** (the prior session's
+  one skip no longer applies now that this SUMMARY's ruling section is well-formed; matches the
+  orchestrator's independently confirmed count).
+- `git status --short` shows exactly one tracked-path change beyond the seven pre-existing Wave 2D
+  baseline paths: `.planning/phases/03-real-evidence-acquisition/03-08-SUMMARY.md`. No file under
+  `src/` or `tests/` was modified in this continuation session (`git diff --stat -- src/ tests/`
+  is empty) — the ruling changed only the record, never the code, matching this session's
+  acceptance criteria.
+- No live run, live evidence acquisition, result persistence, GitHub App use, workflow dispatch,
+  push, merge, or binding activation occurred. The authorization ledger is unchanged: AA4
+  executions `0`; `AA4-BLUTO-ONE-RUN-002` expired and unused.

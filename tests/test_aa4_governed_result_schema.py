@@ -245,3 +245,67 @@ def test_phase_one_to_three_check_names_survive_the_phase_four_widening():
     assert set(phase_one_check_names) <= set(enum)
     assert set(phase_two_check_names) <= set(enum)
     assert set(phase_three_check_names) <= set(enum)
+
+
+def test_phase_four_check_names_validate():
+    phase_four_check_names = [
+        "underlying_results",
+        "run_authorization",
+        "result_aggregation",
+        "record_conformance",
+        "record_persistence",
+    ]
+    schema = _schema()
+    assert set(phase_four_check_names) <= set(
+        schema["$defs"]["check"]["properties"]["check"]["enum"]
+    )
+
+    record = {
+        "schema_version": "1.0.0",
+        "module": "aa4_run_orchestration",
+        "mode": "STATIC",
+        "state": "READY_STATIC",
+        "reasons": [],
+        "primary_reason": None,
+        "checks": [
+            {"check": name, "verdict": "PASS", "reason_codes": []}
+            for name in phase_four_check_names
+        ],
+        "provenance": _provenance(),
+        "detail": {},
+    }
+    Draft202012Validator(schema).validate(record)
+
+
+def test_phase_four_check_enum_is_exactly_eighteen_values():
+    """Pins the full ordered enum after the Phase 4 widening.
+
+    This is the successor to the equality assertion Task 1 retired from
+    test_phase_three_check_enum_is_exactly_thirteen_values: an exact, in-order pin makes an
+    accidental re-ordering or a silent later widening a named failure rather than a diff nobody
+    reads. By construction, this is the assertion a Phase 5 or Phase 6 widening will have to
+    rewrite in the same commit as its own widening — the established discipline this project has
+    followed across three widenings (d81c3ea51e, 85c5796f8d, plan 03-01, and now this one).
+    """
+    schema = _schema()
+    enum = schema["$defs"]["check"]["properties"]["check"]["enum"]
+    assert enum == [
+        "identity",
+        "scope",
+        "permissions",
+        "credential",
+        "tuple_reconstruction",
+        "revision_match",
+        "request_method",
+        "identity_collision",
+        "authorization",
+        "provenance_stamp",
+        "contract_conformance",
+        "evidence_source",
+        "promotion_boundary",
+        "underlying_results",
+        "run_authorization",
+        "result_aggregation",
+        "record_conformance",
+        "record_persistence",
+    ]

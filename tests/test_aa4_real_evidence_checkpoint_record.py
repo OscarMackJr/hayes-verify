@@ -70,9 +70,28 @@ def _ruling_section(text: str) -> str | None:
 
 
 def _has_nonempty_line_after(section: str, marker: str) -> bool:
-    """Whether at least one non-blank line follows `marker`'s first occurrence in `section`."""
+    """Whether at least one non-blank line follows `marker`'s first occurrence in `section`,
+    scoped to the marker's own paragraph (CR-03).
+
+    Pre-fix this scanned to end-of-`section` -- which `_ruling_section` returns as everything from
+    `RULING_HEADING` to end-of-file, not just the checkpoint's own paragraph -- so any SUMMARY with
+    a further section after the checkpoint block (a `## Verification` heading, a closing note,
+    anything) satisfied this check even when the developer's verbatim response between the marker
+    and the next heading was completely empty. That is exactly the shape every real multi-section
+    SUMMARY has, and exactly the T-1-07 failure mode this file exists to police, restated one layer
+    down: an *absent* response read as a present one.
+
+    Scoped here to stop at the next Markdown heading (a line whose first non-whitespace character
+    is `#`) -- the marker's own paragraph -- so unrelated later content can never supply the
+    non-empty line a missing ruling did not.
+    """
     remainder = section[section.index(marker) + len(marker) :]
-    return any(line.strip() for line in remainder.splitlines())
+    for line in remainder.splitlines():
+        if line.lstrip().startswith("#"):
+            break
+        if line.strip():
+            return True
+    return False
 
 
 def _summary_state(text: str) -> str:
@@ -171,7 +190,8 @@ def test_every_phase_three_checkpoint_summary_is_in_a_permissible_state():
         )
 
     # Non-vacuity, mandatory: all four states proved against the classifier directly, so it is
-    # proved rather than assumed. Six controls -- one per state, plus the three ways DEFECT arises.
+    # proved rather than assumed. Seven controls -- one per state, plus the four ways DEFECT
+    # arises (CR-03 added the fourth: marker present, immediately empty, later unrelated content).
     ruled_text = f"{RULING_HEADING}\n\n{VERBATIM_MARKER}\napproved\n"
     assert _summary_state(ruled_text) == "RULED"
 
@@ -196,6 +216,18 @@ def test_every_phase_three_checkpoint_summary_is_in_a_permissible_state():
     # record must not pass as either RULED or NOT PERFORMED.
     both_no_partial = f"{RULING_HEADING}\n\n{VERBATIM_MARKER}\nsome text\n\n{NOT_PERFORMED_MARKER}\nreason\n"
     assert _summary_state(both_no_partial) == "DEFECT"
+
+    # DEFECT control 4 (CR-03): the marker is present and immediately followed by a blank line and
+    # then a later, unrelated heading with content. Pre-fix, `_has_nonempty_line_after` scanned to
+    # end-of-section rather than stopping at the marker's own paragraph, so the non-blank line
+    # belonging to the unrelated "## Verification" section satisfied the check even though nothing
+    # follows the marker itself -- exactly the shape every real multi-section SUMMARY has, and
+    # exactly the absent-ruling-read-as-present failure this file exists to police. This is the one
+    # combination none of the other six controls exercises.
+    empty_response_then_later_section = (
+        f"{RULING_HEADING}\n\n{VERBATIM_MARKER}\n\n## Verification\nAll tests pass.\n"
+    )
+    assert _summary_state(empty_response_then_later_section) == "DEFECT"
 
 
 # ---- T-3-60: an approval asserted in agent prose, with no structure to distinguish it -----------

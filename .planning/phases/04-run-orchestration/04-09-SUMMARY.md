@@ -454,7 +454,7 @@ is genuinely reviewed; it does not close this checkpoint and must not be treated
 is offered because the machine half of every point below is already proved green, so the developer's
 reading time can go to the residual judgement rather than to re-deriving what a test already shows.
 
-1. **Is writing a sealed blocked record to disk inside the approved static-only scope?** The
+1. **Is writing a sealed blocked record to disk inside the milestone's static-only scope?** The
    machine evidence is consistent with reading ROADMAP Phase 6 criterion 2's clause ("no persistence
    beyond sealed-blocked records") as permitting exactly the one persistence this phase ships: a
    sealed `EXECUTION_BLOCKED` record, proved schema-conformant, byte-comparable against a golden
@@ -485,6 +485,27 @@ capabilities stays recorded as absent. Per D3-29/D4-15's completion semantics th
 Phase 4's own completion or Phase 5, and Phase 6's GATE-02 is where this judgement is formally
 required.
 
+## Post-SUMMARY Re-Verification
+
+After this SUMMARY was written (and after rewording one phrase in point 1 of the recommendation --
+it originally read "the [x] static-only scope", where `[x]` was one of
+`test_no_summary_in_the_phase_claims_a_ruling_without_the_verbatim_marker`'s own
+`_APPROVAL_ASSERTION_WORDS`; reworded to "the milestone's static-only scope" without changing its
+meaning, since that gate correctly treats any occurrence of that word in this section as an
+unstructured claim of a ruling regardless of context), the full suite was re-run:
+
+`./.venv/Scripts/python.exe -m pytest -q` -> **547 passed, 0 failed, 0 errors, 0 skipped.** The
+previously-skipping `test_every_phase_four_checkpoint_summary_is_in_a_permissible_state` now runs
+against this SUMMARY and passes, classifying it `NOT PERFORMED` -- confirmed directly:
+
+```
+./.venv/Scripts/python.exe -c "... c._summary_state(...)"  -> NOT PERFORMED
+./.venv/Scripts/python.exe -c "... c._claims_ruling_without_verbatim_marker(...)"  -> False
+```
+
+`./.venv/Scripts/python.exe -m pytest tests/test_aa4_run_orchestration_checkpoint_record.py -q` ->
+3 passed, 0 failed -- the checkpoint gate itself is green against its own SUMMARY.
+
 ## Next Phase Readiness
 
 - Phase 4's machine-checkable gate is fully closed: full suite green above the floor, scoped lint
@@ -499,3 +520,12 @@ required.
 ---
 *Phase: 04-run-orchestration*
 *Completed: 2026-08-29*
+
+## Self-Check: PASSED
+
+- FOUND: `tests/test_aa4_run_orchestration_checkpoint_record.py`
+- FOUND: `.planning/phases/04-run-orchestration/04-09-SUMMARY.md`
+- FOUND: `.planning/phases/04-run-orchestration/04-VALIDATION.md`
+- FOUND commit: `b3bd3565cf` (Task 1)
+- FOUND commit: `658f23e2fe` (Task 2)
+- FOUND commit: `d0d5061cbe` (initial SUMMARY commit)

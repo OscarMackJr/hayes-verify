@@ -125,7 +125,7 @@ Plans:
 - [x] 03-06-PLAN.md — Behavioural suite: one dedicated test per governed stop asserting its own reason code, the EVIDENCE-01/04 record properties, and the envelope structure pins
 
 **Wave 5** *(blocked on Wave 4 completion)*
-- [ ] 03-07-PLAN.md — Structural gates: B-1 no-promotion, F-1 import closure, F-2 network-capable confinement, F-3 fixture-only sourcing, analyser-identity pin, tree-derived file surface, key-material sweep
+- [x] 03-07-PLAN.md — Structural gates: B-1 no-promotion, F-1 import closure, F-2 network-capable confinement, F-3 fixture-only sourcing, analyser-identity pin, tree-derived file surface, key-material sweep
 
 **Wave 6** *(blocked on Wave 5 completion)*
 - [ ] 03-08-PLAN.md — Phase gate: full suite under the bound interpreter, preservation attestation, the twenty-one-gate mitigation-enforcement audit, and the blocking human code inspection criterion 3 requires

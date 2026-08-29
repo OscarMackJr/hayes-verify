@@ -81,7 +81,7 @@
       "additionalProperties": false,
       "required": ["check", "verdict", "reason_codes"],
       "properties": {
-        "check": { "enum": ["identity", "scope", "permissions", "credential", "tuple_reconstruction", "revision_match", "request_method", "identity_collision", "authorization", "provenance_stamp", "contract_conformance", "evidence_source", "promotion_boundary"] },
+        "check": { "enum": ["identity", "scope", "permissions", "credential", "tuple_reconstruction", "revision_match", "request_method", "identity_collision", "authorization", "provenance_stamp", "contract_conformance", "evidence_source", "promotion_boundary", "underlying_results", "run_authorization", "result_aggregation", "record_conformance", "record_persistence"] },
         "verdict": { "enum": ["PASS", "FAIL"] },
         "reason_codes": {
           "type": "array",

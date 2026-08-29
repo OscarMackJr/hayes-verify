@@ -198,10 +198,21 @@ def test_phase_three_check_names_validate():
     Draft202012Validator(schema).validate(record)
 
 
-def test_phase_three_check_enum_is_exactly_thirteen_values():
+def test_phase_one_to_three_check_names_survive_the_phase_four_widening():
+    """Formerly test_phase_three_check_enum_is_exactly_thirteen_values.
+
+    That name asserted the enum equals exactly thirteen values. An equality assertion
+    cannot survive a widening — it was rewritten in the same commit as the Phase 4
+    widening (thirteen to eighteen values) into subset assertions per prior phase, plus
+    an in-order pin on the first thirteen entries so a re-ordering of the pre-existing
+    values is still a named failure even though the length pin has moved. The new
+    full-length pin on all eighteen values now lives in
+    test_phase_four_check_enum_is_exactly_eighteen_values.
+    """
     schema = _schema()
     enum = schema["$defs"]["check"]["properties"]["check"]["enum"]
-    assert enum == [
+
+    assert enum[:13] == [
         "identity",
         "scope",
         "permissions",
@@ -224,5 +235,13 @@ def test_phase_three_check_enum_is_exactly_thirteen_values():
         "request_method",
         "identity_collision",
     ]
+    phase_three_check_names = [
+        "authorization",
+        "provenance_stamp",
+        "contract_conformance",
+        "evidence_source",
+        "promotion_boundary",
+    ]
     assert set(phase_one_check_names) <= set(enum)
     assert set(phase_two_check_names) <= set(enum)
+    assert set(phase_three_check_names) <= set(enum)

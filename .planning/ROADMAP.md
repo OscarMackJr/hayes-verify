@@ -116,7 +116,7 @@ Plans:
 - [x] 03-03-PLAN.md — The contracts validator: a loader over the frozen schemas rather than a parallel schema of its own, with the frozen-bundle path-containment guard
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 03-04-PLAN.md — The one deliberately-impure module: fixture reads, clock, digests, and contracts-shaped provenance, all exposed through zero-argument callables returning already-read data
+- [x] 03-04-PLAN.md — The one deliberately-impure module: fixture reads, clock, digests, and contracts-shaped provenance, all exposed through zero-argument callables returning already-read data
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 03-05-PLAN.md — The pure decision module: holds no capability, reached only through four injected zero-argument seams, never raises, returns exactly one governed envelope

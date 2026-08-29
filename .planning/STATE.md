@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Complete AA4 work - D8 implementation and readiness
 status: executing
-stopped_at: Phase 3 context updated (second discuss pass)
-last_updated: "2026-08-29T12:45:45.949Z"
-last_activity: 2026-08-29 -- Phase 03 planning complete
+stopped_at: Completed 03-01-PLAN.md
+last_updated: "2026-08-29T13:00:57.141Z"
+last_activity: 2026-08-29
 progress:
   total_phases: 6
   completed_phases: 2
   total_plans: 20
-  completed_plans: 12
-  percent: 60
+  completed_plans: 13
+  percent: 65
 ---
 
 # Project State
@@ -21,12 +21,12 @@ progress:
 See: .planning/PROJECT.md (updated 2026-08-27)
 
 **Core value:** A missing target identity, reviewer authority, evidence, runtime binding, or execution authorization must always produce a governed stop — never an inferred PASS or FAIL.
-**Current focus:** Phase 02 — ctrl-039-live-runtime-frozen-binding
+**Current focus:** Phase 03 — real-evidence-acquisition
 
 ## Current Position
 
-Phase: 3 (real-evidence-acquisition)
-Plan: Not started
+Phase: 03 (real-evidence-acquisition) — EXECUTING
+Plan: 2 of 8
 Status: Ready to execute
 
 **Phase 2 closed 2026-08-28.** Verification `02-VERIFICATION.md`: 5/5 criteria, run twice — once at
@@ -60,9 +60,9 @@ observing the gate fail.
 Still open from the review, deliberately not in the remediation scope: WR-01, WR-02, WR-03, WR-06,
 WR-07, WR-08 (the `cwd=`/PATH-resolution half; `timeout` was done), IN-01..05.
 
-Last activity: 2026-08-29 -- Phase 03 planning complete
+Last activity: 2026-08-29
 
-Progress: [█████░░░░░] 33%
+Progress: [███████░░░] 65%
 
 ## Performance Metrics
 
@@ -96,6 +96,7 @@ Progress: [█████░░░░░] 33%
 | Phase 02 P04 | 21min | 3 tasks | 2 files |
 | Phase 02 P05 | 25min | 2 tasks | 1 files |
 | Phase 02 P06 | 30min | 2 tasks | 0 files |
+| Phase 03 P01 | 2min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -129,6 +130,8 @@ Recent decisions affecting current work:
 - [Phase 02]: 02-05: assert_pure/import_closure imported directly from tests/test_aa4_launcher_purity.py rather than copied -- tests/ has no __init__.py and pyproject.toml sets no importmode, so pytest's default prepend mode resolves the cross-file import without incident
 - [Phase 02]: 02-05: test_runtime_does_not_import_the_git_provider's assertion is AST import-target-based, not a raw substring-in-source scan for 'aa4_git_object_provider' -- the runtime module's own frozen docstring legitimately names the sibling module in prose (D2-07 documentation), and this plan modifies no source file
 - [Phase 02]: 02-06 Task 2 checkpoint genuinely performed 2026-08-28 -- developer's verbatim ruling ('approved') closes all ten inspection points including D2-03's scoped dirty-check and D2-04's single pinning test, recorded in 02-06-SUMMARY.md. Phase 2 closed on ROADMAP success criterion 2.
+- [Phase 03-01]: D3-17 executed exactly as specified: five Phase 3 check names appended after identity_collision in order, widening the check enum 8 -> 13 in the phase's first plan
+- [Phase 03-01]: D3-30's baseline recorded as measured, not assumed: 312 passed pre-edit, matching the phase context's update-pass measurement
 
 ### Pending Todos
 
@@ -156,9 +159,9 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-08-29T03:25:58.419Z
-Stopped at: Phase 3 context updated (second discuss pass)
+Last session: 2026-08-29T13:00:57.124Z
+Stopped at: Completed 03-01-PLAN.md
 Running the Phase 2 closing pipeline: (1) verification, (2) code review scoped to the 10 Phase 2
 files, (3) `phase.complete 02`, (4) `/gsd:secure-phase 2`. Verifier re-spawned; the prior verifier
 and reviewer were both stopped before writing any file, so no partial state exists.
-Resume file: .planning/phases/03-real-evidence-acquisition/03-CONTEXT.md
+Resume file: None

@@ -16,10 +16,12 @@ expects.
 
 from __future__ import annotations
 
+import inspect
 import json
 from pathlib import Path
 from typing import NamedTuple
 
+import pytest
 from jsonschema import Draft202012Validator
 
 from hayes_verify import aa4_fixture_evidence_provider as provider
@@ -606,3 +608,636 @@ def test_every_run_state_maps_onto_the_frozen_vocabulary():
     # must be detected by the identical membership predicate.
     synthetic_triple = ("NOT_A_REAL_STATE", "result_states", "NOT_A_REAL_VOCABULARY_VALUE")
     assert synthetic_triple[2] not in vocabulary[synthetic_triple[1]]
+
+
+# ================================================================================================
+# Plan 04-07: ORCH-04, ORCH-05, and ORCH-06. Reuses the harness above unchanged (per the plan's
+# own <interfaces> block); every new helper below is additive.
+# ================================================================================================
+
+
+def _reason(envelope: dict, code: str) -> dict:
+    for entry in envelope["reasons"]:
+        if entry["code"] == code:
+            return entry
+    raise AssertionError(f"reason code {code!r} not found in reasons")
+
+
+def _load_envelope_payload(prefix: str, variant: str) -> dict:
+    path = RUN_ORCH_FIXTURE_DIR / f"{prefix}_envelope_{variant}_FIXTURE_NOT_A_REAL_RUN.json"
+    return json.loads(path.read_bytes().decode("utf-8-sig"))
+
+
+def _classify(source_module: str, envelope: dict) -> module._UnderlyingOutcome:
+    provider_result = {"envelope_present": True, "envelope": envelope, "parse_error": None}
+    return module.classify_upstream_envelope(source_module, provider_result)
+
+
+def _clean_authorization_provider() -> provider.FixtureAuthorizationSource:
+    """Plan 04-03's Phase 3 sibling fixture: active, in-window through 2099, not consumed --
+    the one authorization state that reports zero authorization codes at all, needed whenever a
+    test must isolate a *different* gate's stop from an authorization stop."""
+    return _fixture_authorization("authorization_synthetic_active_NOT_A_REAL_GRANT.json")
+
+
+# ---- Task 1: ORCH-04 -- the positive control first, then the suppression matrix, the tier
+# mapping, the tier-completeness proof, and the frozen required set -----------------------------
+
+
+def test_aggregation_returns_pass_on_an_all_clean_input(tmp_path):
+    """D4-13's positive control, and the assertion every other ORCH-04 test depends on.
+
+    Without this assertion, "orchestration never emits an aggregate PASS" is unfalsifiable -- a
+    module whose vocabulary had no PASS would satisfy every suppression test below while proving
+    nothing. This is the WR-04/T-1-19 shape for a fourth time in this repository, and this test is
+    the defence. Two arms: the pure function, and end to end through `seal_blocked_run` over the
+    all-clean set with plan 04-03's synthetic active (though also consumed) authorization fixture
+    -- the committed `AA4-BLUTO-ONE-RUN-002` record is expired and cannot exercise this arm at all.
+    """
+    # (a) The pure function.
+    assert module.aggregate_underlying_results(("PASS", "PASS", "PASS")) == "PASS"
+
+    # (b) End to end. Authorization consumption is irrelevant here: aggregation is derived solely
+    # from the three upstream classifications (gate 1), never from the authorization outcome
+    # (gate 2), so the aggregate is computed as PASS regardless of which gate 2 stop also fires.
+    outcome = _seal(
+        tmp_path=tmp_path,
+        evidence_envelope_provider=_evidence("ready_static"),
+        authorization_provider=_consumed_authorization,
+    )
+    pass_reason = _reason(outcome.envelope, module.ORCH_PASS_AGGREGATE_REFUSED_AT_SEALING)
+    assert pass_reason["detail"]["result_aggregation"]["aggregate"] == "PASS"
+
+
+_MODULE_PREFIX: dict[str, str] = {
+    "aa4_github_app_launcher": "launcher",
+    "aa4_live_runtime": "runtime",
+    "aa4_real_evidence": "evidence",
+}
+
+_MODULE_BLOCKED_FIXTURE_VARIANT: dict[str, str] = {
+    "aa4_github_app_launcher": "blocked_tier_one",
+    "aa4_live_runtime": "blocked_tier_two",
+    "aa4_real_evidence": "blocked_tier_two",
+}
+
+_MODULE_TIER_ONE_CODE: dict[str, str] = {
+    "aa4_github_app_launcher": "LAUNCH_INSTALLATION_STATE_UNAVAILABLE",
+    "aa4_live_runtime": "RUNTIME_GIT_OBJECT_PROVIDER_UNAVAILABLE",
+    "aa4_real_evidence": "EVIDENCE_AUTHORIZATION_PROVIDER_UNAVAILABLE",
+}
+
+_MODULE_TIER_TWO_CODE: dict[str, str] = {
+    "aa4_github_app_launcher": "LAUNCH_PERMISSION_MISMATCH",
+    "aa4_live_runtime": "RUNTIME_EVIDENCE_REQUEST_METHOD_REFUSED",
+    "aa4_real_evidence": "EVIDENCE_PROMOTION_MARKER_PRESENT",
+}
+
+
+def _non_clean_envelope(source_module: str, classification: str) -> dict:
+    """One committed blocked-variant envelope for `source_module`, mutated in-test to classify as
+    exactly `classification` -- the derivation is visible here, never hidden in a fixture file
+    (per the plan's own instruction for the EXECUTION_BLOCKED case, extended uniformly to all
+    three classifications so every case in the matrix is derived the same way)."""
+    prefix = _MODULE_PREFIX[source_module]
+    variant = _MODULE_BLOCKED_FIXTURE_VARIANT[source_module]
+    envelope = dict(_load_envelope_payload(prefix, variant)["envelope"])
+    envelope["state"] = "BLOCKED"
+    if classification == "UNRESOLVED":
+        envelope["reasons"] = [
+            {"code": _MODULE_TIER_ONE_CODE[source_module], "message": "synthetic", "detail": {}}
+        ]
+    elif classification == "FAIL":
+        envelope["reasons"] = [
+            {"code": _MODULE_TIER_TWO_CODE[source_module], "message": "synthetic", "detail": {}}
+        ]
+    elif classification == "EXECUTION_BLOCKED":
+        envelope["reasons"] = []
+    else:  # pragma: no cover -- guards against a typo in this file's own parametrize table
+        raise AssertionError(f"unsupported classification {classification!r}")
+    return envelope
+
+
+@pytest.mark.parametrize(
+    ("source_module", "classification"),
+    [
+        (source_module, classification)
+        for source_module in module.REQUIRED_UNDERLYING_MODULES
+        for classification in ("UNRESOLVED", "EXECUTION_BLOCKED", "FAIL")
+    ],
+)
+def test_pass_is_suppressed_when_any_underlying_result_is_not_clean(source_module, classification):
+    """Nine cases: each of the three required modules crossed with each of the three non-clean
+    classifications. Starting from the all-clean set, exactly one module's envelope is replaced
+    with a derived variant that `classify_upstream_envelope` itself classifies as the target value
+    -- proved here, not assumed -- and the aggregate over the resulting mixed set is asserted to be
+    neither PASS nor anything but the flipped value, so a case that accidentally flipped two
+    modules proves less than it claims."""
+    envelope = _non_clean_envelope(source_module, classification)
+    flipped_outcome = _classify(source_module, envelope)
+    assert flipped_outcome.classification == classification
+
+    classifications: list[str] = []
+    changed_modules: list[str] = []
+    for name in module.REQUIRED_UNDERLYING_MODULES:
+        if name == source_module:
+            classifications.append(flipped_outcome.classification)
+            changed_modules.append(name)
+        else:
+            classifications.append("PASS")
+
+    assert changed_modules == [source_module]
+    aggregate = module.aggregate_underlying_results(tuple(classifications))
+    assert aggregate != "PASS"
+    assert aggregate == classification
+
+
+def test_pass_aggregate_is_refused_at_sealing_under_its_own_code(tmp_path):
+    """The refusal is correct for this milestone -- no authorization exists under which a PASS run
+    could be sealed -- and it is a refusal rather than a downgrade, because a downgrade to
+    EXECUTION_BLOCKED would make the computation invisible to a reviewer instead of visibly
+    refused. A genuinely clean authorization (Phase 3's `..._active_...` sibling fixture) is used
+    here, unlike arm (b) above, so that `primary_reason` resolves to the aggregate refusal itself
+    rather than to a higher-precedence authorization code."""
+    outcome = _seal(
+        tmp_path=tmp_path,
+        evidence_envelope_provider=_evidence("ready_static"),
+        authorization_provider=_clean_authorization_provider(),
+    )
+
+    assert outcome.sealed_record is None
+    assert outcome.envelope["primary_reason"] == module.ORCH_PASS_AGGREGATE_REFUSED_AT_SEALING
+    codes = _codes(outcome.envelope)
+    assert module.ORCH_UNDERLYING_RESULT_EXECUTION_BLOCKED not in codes
+    assert module.ORCH_UNDERLYING_RESULT_FAILED not in codes
+    assert list(tmp_path.glob("*.json")) == []
+    assert _gate(outcome.envelope, "result_aggregation")["outcome"] == "STOPPED"
+    assert _gate(outcome.envelope, "record_conformance")["outcome"] == "NOT_REACHED"
+    assert _gate(outcome.envelope, "record_persistence")["outcome"] == "NOT_REACHED"
+
+
+def test_tier_one_maps_to_unresolved_and_tier_two_maps_to_fail():
+    """UNRESOLVED maps onto a distinction this codebase has enforced since Phase 1's D-11 and has
+    caught three real bugs with -- 02-04, CR-01, and WR-05 -- rather than onto one invented for
+    this requirement. Proved in three directions (tier-1-only, tier-2-only, mixed) against
+    synthesised envelopes, then the same three directions against real committed module output."""
+    synthetic_tier_one = {
+        "state": "BLOCKED",
+        "reasons": [
+            {"code": "LAUNCH_INSTALLATION_STATE_UNAVAILABLE", "message": "synthetic", "detail": {}}
+        ],
+    }
+    synthetic_tier_two = {
+        "state": "BLOCKED",
+        "reasons": [{"code": "LAUNCH_PERMISSION_MISMATCH", "message": "synthetic", "detail": {}}],
+    }
+    synthetic_mixed = {
+        "state": "BLOCKED",
+        "reasons": [
+            {"code": "LAUNCH_INSTALLATION_STATE_UNAVAILABLE", "message": "synthetic", "detail": {}},
+            {"code": "LAUNCH_PERMISSION_MISMATCH", "message": "synthetic", "detail": {}},
+        ],
+    }
+    assert _classify("aa4_github_app_launcher", synthetic_tier_one).classification == "UNRESOLVED"
+    assert _classify("aa4_github_app_launcher", synthetic_tier_two).classification == "FAIL"
+    assert _classify("aa4_github_app_launcher", synthetic_mixed).classification == "UNRESOLVED"
+
+    real_tier_one = _load_envelope_payload("launcher", "blocked_tier_one")["envelope"]
+    real_tier_two = _load_envelope_payload("evidence", "blocked_tier_two")["envelope"]
+    real_mixed = dict(real_tier_two)
+    real_mixed["reasons"] = [*real_tier_two["reasons"], {
+        "code": "EVIDENCE_AUTHORIZATION_PROVIDER_UNAVAILABLE",
+        "message": "synthetic",
+        "detail": {},
+    }]
+
+    assert _classify("aa4_github_app_launcher", real_tier_one).classification == "UNRESOLVED"
+    assert _classify("aa4_real_evidence", real_tier_two).classification == "FAIL"
+    assert _classify("aa4_real_evidence", real_mixed).classification == "UNRESOLVED"
+
+
+def test_upstream_tier_sets_classify_every_code_each_module_declares():
+    """Imports all three upstream modules, in this test file only (plan 04-05's own module never
+    imports them; plan 04-08's import gate is what proves that non-import). Completeness: the
+    union of the two tier sets covers each module's whole declared PRIMARY_REASON_PRECEDENCE.
+    Disjointness and non-emptiness are asserted too. A code added upstream without a Phase 4
+    classification fails here by name rather than being silently misclassified as tier-2 and
+    turning a could-not-verify into a verified failure."""
+    from hayes_verify import aa4_github_app_launcher, aa4_live_runtime, aa4_real_evidence
+
+    upstream_modules = (aa4_github_app_launcher, aa4_live_runtime, aa4_real_evidence)
+    combined = module.UPSTREAM_TIER_ONE_REASON_CODES | module.UPSTREAM_TIER_TWO_REASON_CODES
+
+    assert module.UPSTREAM_TIER_ONE_REASON_CODES.isdisjoint(module.UPSTREAM_TIER_TWO_REASON_CODES)
+    assert module.UPSTREAM_TIER_ONE_REASON_CODES
+    assert module.UPSTREAM_TIER_TWO_REASON_CODES
+
+    for upstream_module in upstream_modules:
+        declared = set(upstream_module.PRIMARY_REASON_PRECEDENCE)
+        uncovered = declared - combined
+        assert uncovered == set(), (
+            f"{upstream_module.__name__} declares codes not covered by either tier set: "
+            f"{sorted(uncovered)}"
+        )
+
+
+def test_malformed_upstream_envelope_is_a_tier_one_stop():
+    """Three arms per required module: a provider that raises, one that returns a non-dict, and
+    one returning envelope_present: False -- each yields the seam's own tier-1 code, a
+    classification of UNRESOLVED, and no tier-2 underlying code. A fourth arm: an envelope
+    carrying a reason code in neither tier set yields ORCH_UPSTREAM_REASON_CODE_UNCLASSIFIED and
+    classification EXECUTION_BLOCKED -- an unrecognised upstream code is a could-not-verify,
+    never a guess."""
+
+    def _raises() -> dict:
+        raise RuntimeError("synthetic provider failure")
+
+    def _returns_non_dict() -> object:
+        return ["not", "a", "dict"]
+
+    def _returns_envelope_absent() -> dict:
+        return {"envelope_present": False, "envelope": None, "parse_error": "SYNTHETIC_ABSENT"}
+
+    for source_module in module.REQUIRED_UNDERLYING_MODULES:
+        provider_unavailable_code = module._SEAM_CODES[source_module][0]
+        for broken_provider in (_raises, _returns_non_dict, _returns_envelope_absent):
+            provider_result = module._call_upstream_envelope_provider(source_module, broken_provider)
+            outcome = module.classify_upstream_envelope(source_module, provider_result)
+            assert outcome.classification == "UNRESOLVED"
+            assert outcome.primary_reason == provider_unavailable_code
+            assert not (set(outcome.codes) & module.UPSTREAM_TIER_TWO_REASON_CODES)
+
+    unknown_code_envelope = {
+        "state": "BLOCKED",
+        "reasons": [
+            {"code": "ORCH_TEST_FIXTURE_UNKNOWN_CODE_NOT_REAL", "message": "synthetic", "detail": {}}
+        ],
+    }
+    provider_result = {"envelope_present": True, "envelope": unknown_code_envelope, "parse_error": None}
+    outcome = module.classify_upstream_envelope("aa4_real_evidence", provider_result)
+    assert outcome.classification == "EXECUTION_BLOCKED"
+    assert outcome.primary_reason == module.ORCH_UPSTREAM_REASON_CODE_UNCLASSIFIED
+    assert module.ORCH_UPSTREAM_REASON_CODE_UNCLASSIFIED not in module.UPSTREAM_TIER_TWO_REASON_CODES
+
+
+def test_required_underlying_result_set_is_frozen_at_three(tmp_path):
+    """D4-07. Requiredness describes the AA4 model rather than filtering it, so there is no switch
+    to flip -- a per-result requiredness flag through the seam would hand whoever supplies the
+    seam a lever converting an EXECUTION_BLOCKED result into a non-blocking one, which is
+    precisely the hole ORCH-04 exists to close."""
+    assert module.REQUIRED_UNDERLYING_MODULES == (
+        "aa4_github_app_launcher",
+        "aa4_live_runtime",
+        "aa4_real_evidence",
+    )
+
+    signature = inspect.signature(module.seal_blocked_run)
+    assert list(signature.parameters) == [
+        "launcher_envelope_provider",
+        "runtime_envelope_provider",
+        "evidence_envelope_provider",
+        "authorization_provider",
+        "clock_provider",
+        "provenance_provider",
+        "record_validator",
+        "record_sink",
+    ]
+
+    def _raising_provider() -> dict:
+        raise RuntimeError("synthetic seam failure")
+
+    outcome = _seal(
+        tmp_path=tmp_path,
+        launcher_envelope_provider=_raising_provider,
+        runtime_envelope_provider=_raising_provider,
+        evidence_envelope_provider=_raising_provider,
+    )
+    assert outcome.sealed_record is not None
+    underlying = outcome.sealed_record["underlying_results"]
+    assert len(underlying) == 3
+    assert [entry["source_module"] for entry in underlying] == list(
+        module.REQUIRED_UNDERLYING_MODULES
+    )
+
+
+# ---- Task 2: ORCH-05 -- expiry named on the committed record, already-consumed named distinctly
+# on a synthetic one -----------------------------------------------------------------------------
+
+
+def test_expired_committed_authorization_is_refused_by_name(tmp_path):
+    """ROADMAP criterion 5's first half. ORCH_AUTHORIZATION_EXPIRED must be the envelope's
+    *primary* reason -- not merely present -- which is what "names expiry as the block reason"
+    requires. The committed record is consumed: false, so reporting consumption here would be a
+    fabricated finding; and the record was read and parsed successfully, so absence/malformed must
+    both be absent too."""
+    outcome = _seal(tmp_path=tmp_path)
+    codes = _codes(outcome.envelope)
+
+    assert outcome.envelope["primary_reason"] == module.ORCH_AUTHORIZATION_EXPIRED
+    auth_gate = _gate(outcome.envelope, "run_authorization")
+    assert auth_gate["outcome"] == "STOPPED"
+    assert auth_gate["unmet_prerequisite"] == module.ORCH_AUTHORIZATION_EXPIRED
+
+    assert module.ORCH_AUTHORIZATION_ALREADY_CONSUMED not in codes
+    assert module.ORCH_AUTHORIZATION_ABSENT not in codes
+    assert module.ORCH_AUTHORIZATION_MALFORMED not in codes
+
+
+def test_consumed_authorization_is_refused_distinctly_from_expired(tmp_path):
+    """ROADMAP criterion 5's implied second half, and the reason plan 04-03 authored a fixture.
+    The committed AA4-BLUTO-ONE-RUN-002 record is consumed: false and structurally cannot exercise
+    this path, which is why a synthetic fixture under the reserved prefix exists and why proving
+    consumption against the committed record would be impossible rather than merely
+    inconvenient."""
+    outcome = _seal(tmp_path=tmp_path, authorization_provider=_consumed_authorization)
+    codes = _codes(outcome.envelope)
+
+    assert module.ORCH_AUTHORIZATION_ALREADY_CONSUMED in codes
+    assert module.ORCH_AUTHORIZATION_EXPIRED not in codes
+    assert module.ORCH_AUTHORIZATION_NOT_ACTIVE not in codes
+
+
+@pytest.mark.parametrize(
+    ("fixture_name", "clock_instant", "expect_present", "expect_absent"),
+    [
+        (
+            "authorization_synthetic_active_NOT_A_REAL_GRANT.json",
+            PINNED_INSTANT,
+            (),
+            (module.ORCH_AUTHORIZATION_NOT_ACTIVE, module.ORCH_AUTHORIZATION_EXPIRED),
+        ),
+        (
+            "authorization_synthetic_expired_NOT_A_REAL_GRANT.json",
+            PINNED_INSTANT,
+            (module.ORCH_AUTHORIZATION_EXPIRED,),
+            (module.ORCH_AUTHORIZATION_NOT_ACTIVE,),
+        ),
+        (
+            "authorization_synthetic_revoked_NOT_A_REAL_GRANT.json",
+            PINNED_INSTANT,
+            (module.ORCH_AUTHORIZATION_NOT_ACTIVE,),
+            (module.ORCH_AUTHORIZATION_EXPIRED,),
+        ),
+        (
+            "authorization_synthetic_revoked_NOT_A_REAL_GRANT.json",
+            "2025-01-01T00:00:00+00:00",
+            (module.ORCH_AUTHORIZATION_NOT_ACTIVE, module.ORCH_AUTHORIZATION_EXPIRED),
+            (),
+        ),
+    ],
+    ids=[
+        "active_in_window",
+        "active_out_of_window",
+        "not_active_in_window",
+        "not_active_out_of_window",
+    ],
+)
+def test_status_and_window_are_evaluated_independently(
+    tmp_path, fixture_name, clock_instant, expect_present, expect_absent
+):
+    """D3-06. Four cases, so neither condition can be inferred from the other: active-and-in-
+    window produces neither code; active-but-out-of-window produces EXPIRED only; not-active-but-
+    in-window produces NOT_ACTIVE only; not-active-and-out-of-window produces both. The fourth case
+    reuses the wide-open 'revoked' fixture with a clock chosen before its own window start, rather
+    than requiring a fifth fixture -- the window is wide enough (2026-2099) that any clock outside
+    it also demonstrates the out-of-window arm."""
+    outcome = _seal(
+        tmp_path=tmp_path,
+        authorization_provider=_fixture_authorization(fixture_name),
+        clock_provider=sink.FixedInstantClock(clock_instant),
+    )
+    codes = _codes(outcome.envelope)
+    for code in expect_present:
+        assert code in codes
+    for code in expect_absent:
+        assert code not in codes
+
+
+def test_timestamp_offset_form_does_not_change_the_refusal(tmp_path):
+    """The Phase 3 lesson carried forward verbatim (D3-09). The clock instant is pinned digit-for-
+    digit onto the committed record's own window_start_utc boundary -- not merely somewhere outside
+    the window -- because ASCII date-time digits before the suffix character decide a naive string
+    comparison before the suffix is ever reached: any other clock value lets this test pass under a
+    broken normalizer by accident. At this exact boundary, a raw '+00:00'-suffixed clock string
+    sorts below the committed 'Z'-suffixed window_start_utc string despite denoting the identical
+    instant, so a naive implementation would incorrectly treat the offset-form clock as *before*
+    the window (adding a spurious ORCH_AUTHORIZATION_EXPIRED) while leaving the Zulu-form clock
+    unaffected -- a divergence this test's equality assertions catch."""
+    committed = json.loads(COMMITTED_AUTHORIZATION_PATH.read_bytes().decode("utf-8-sig"))
+    window_start_digits = committed["window_start_utc"][:-1]  # strip the trailing 'Z'
+
+    zulu_outcome = _seal(
+        tmp_path=tmp_path / "zulu",
+        clock_provider=sink.FixedInstantClock(window_start_digits + "Z"),
+    )
+    offset_outcome = _seal(
+        tmp_path=tmp_path / "offset",
+        clock_provider=sink.FixedInstantClock(window_start_digits + "+00:00"),
+    )
+
+    assert _codes(zulu_outcome.envelope) == _codes(offset_outcome.envelope)
+    assert zulu_outcome.envelope["primary_reason"] == offset_outcome.envelope["primary_reason"]
+
+
+def _raising_clock() -> dict:
+    raise RuntimeError("synthetic clock failure")
+
+
+def _non_dict_clock() -> object:
+    return "not-a-dict"
+
+
+def _malformed_instant_clock() -> dict:
+    return {"instant_utc": "not-a-timestamp"}
+
+
+@pytest.mark.parametrize(
+    ("clock_provider", "expected_clock_code"),
+    [
+        (_raising_clock, module.ORCH_CLOCK_PROVIDER_UNAVAILABLE),
+        (_non_dict_clock, module.ORCH_CLOCK_PROVIDER_UNAVAILABLE),
+        (_malformed_instant_clock, module.ORCH_CLOCK_MALFORMED),
+    ],
+    ids=["raises", "non_dict_result", "unnormalizable_instant"],
+)
+def test_broken_clock_never_reports_an_authorization_pass(tmp_path, clock_provider, expected_clock_code):
+    """A window comparison that cannot be performed must never resolve to 'unexpired'. Three arms:
+    a raising clock, a non-dict result, and an instant normalize_utc_instant cannot normalize --
+    each yields a tier-1 clock code, never ORCH_AUTHORIZATION_EXPIRED, and stops the
+    run_authorization gate."""
+    outcome = _seal(tmp_path=tmp_path, clock_provider=clock_provider)
+    codes = _codes(outcome.envelope)
+    assert expected_clock_code in codes
+    assert module.ORCH_AUTHORIZATION_EXPIRED not in codes
+    assert _gate(outcome.envelope, "run_authorization")["outcome"] == "STOPPED"
+
+
+# ---- Task 3: ORCH-06 -- every gate stop names its gate and its unmet prerequisite, and the
+# trail is always complete -----------------------------------------------------------------------
+
+
+def _raising_envelope_provider() -> dict:
+    raise RuntimeError("synthetic upstream failure")
+
+
+def _invalid_verdict_validator(record: dict) -> dict:
+    return {"validator_available": True, "valid": False, "errors": ["synthetic"]}
+
+
+@pytest.mark.parametrize(
+    "gate_name",
+    [
+        "underlying_results",
+        "run_authorization",
+        "result_aggregation",
+        "record_conformance",
+        "record_persistence",
+    ],
+)
+def test_gate_trail_names_the_gate_and_the_unmet_prerequisite(tmp_path, gate_name):
+    """One scenario per gate that can stop. A structural note this test's own expected-stopped-set
+    makes explicit rather than papering over: gate 1 ("underlying_results") is PASSED only when
+    all three upstream results are literally PASS, and that is exactly the one condition under
+    which the aggregate is PASS and gate 3 refuses it (D4-13) -- so whenever a scenario reaches
+    gate 4 or gate 5 at all, gate 1 is necessarily *also* STOPPED in that same trail. The
+    run_authorization, record_conformance, and record_persistence scenarios below therefore stop
+    exactly two gates (gate 1 plus the gate under test), never one in isolation; only the
+    underlying_results and result_aggregation scenarios stop exactly one. Each scenario's
+    `expected_stopped` set is asserted exactly, so no gate stops by surprise in either direction."""
+    clean_authorization = _clean_authorization_provider()
+
+    if gate_name == "underlying_results":
+        overrides: dict[str, object] = {
+            "launcher_envelope_provider": _raising_envelope_provider,
+            "authorization_provider": clean_authorization,
+        }
+        expected_stopped = frozenset({"underlying_results"})
+    elif gate_name == "run_authorization":
+        overrides = {}
+        expected_stopped = frozenset({"underlying_results", "run_authorization"})
+    elif gate_name == "result_aggregation":
+        overrides = {
+            "evidence_envelope_provider": _evidence("ready_static"),
+            "authorization_provider": clean_authorization,
+        }
+        expected_stopped = frozenset({"result_aggregation"})
+    elif gate_name == "record_conformance":
+        overrides = {
+            "authorization_provider": clean_authorization,
+            "record_validator": _invalid_verdict_validator,
+        }
+        expected_stopped = frozenset({"underlying_results", "record_conformance"})
+    else:  # record_persistence
+        probe_outcome = _seal(
+            tmp_path=tmp_path / "probe", authorization_provider=clean_authorization
+        )
+        run_id = probe_outcome.sealed_record["run_id"]
+        (tmp_path / "blocked").mkdir()
+        (tmp_path / "blocked" / f"{run_id}.json").mkdir()
+        overrides = {
+            "authorization_provider": clean_authorization,
+            # D4-16's gate greps this literal call's own source text for "tmp_path" -- the
+            # sink must be constructed from a tmp_path-derived expression directly, never through
+            # an intermediate variable name that would hide the substring from the grep.
+            "record_sink": sink.RunRecordSink(tmp_path / "blocked"),
+        }
+        expected_stopped = frozenset({"underlying_results", "record_persistence"})
+
+    outcome = _seal(tmp_path=tmp_path / "seal", **overrides)
+    trail = outcome.envelope["detail"]["gate_trail"]
+    stopped_gates = {entry["gate"] for entry in trail if entry["outcome"] == "STOPPED"}
+    assert stopped_gates == expected_stopped
+
+    target_entry = _gate(outcome.envelope, gate_name)
+    assert target_entry["outcome"] == "STOPPED"
+    unmet = target_entry["unmet_prerequisite"]
+    assert isinstance(unmet, str) and unmet
+
+    if gate_name == "underlying_results":
+        # This gate's unmet_prerequisite is composed as "module:classification" -- genuinely more
+        # informative than a bare ORCH_ code, and structurally distinguishable from one.
+        assert ":" in unmet
+        assert not unmet.startswith("ORCH_")
+
+
+def test_gate_trail_is_complete_including_not_reached_gates(tmp_path):
+    """D4-11 requires one entry per gate always, because a trail that lists only the gates that
+    ran is least informative exactly when it matters most, and because checks[].verdict cannot
+    express "never reached" -- its enum is PASS/FAIL only, and D3-04 considered and rejected
+    widening it. Two arms: the all-clean PASS-refusal scenario (gates 4 and 5 NOT_REACHED), then a
+    scenario stopping only gate 1 so four of the five gates PASSED -- the trail still omits
+    nothing."""
+    clean_authorization = _clean_authorization_provider()
+
+    pass_refusal_outcome = _seal(
+        tmp_path=tmp_path / "pass_refusal",
+        evidence_envelope_provider=_evidence("ready_static"),
+        authorization_provider=clean_authorization,
+    )
+    trail = pass_refusal_outcome.envelope["detail"]["gate_trail"]
+    assert len(trail) == len(module.GATE_NAMES)
+    assert [entry["gate"] for entry in trail] == list(module.GATE_NAMES)
+    assert all("unmet_prerequisite" in entry for entry in trail)
+    assert _gate(pass_refusal_outcome.envelope, "result_aggregation")["outcome"] == "STOPPED"
+    assert _gate(pass_refusal_outcome.envelope, "record_conformance")["outcome"] == "NOT_REACHED"
+    assert _gate(pass_refusal_outcome.envelope, "record_persistence")["outcome"] == "NOT_REACHED"
+
+    happy_ish_outcome = _seal(
+        tmp_path=tmp_path / "happy_ish",
+        authorization_provider=clean_authorization,
+        launcher_envelope_provider=_launcher("blocked_tier_one"),
+    )
+    happy_trail = happy_ish_outcome.envelope["detail"]["gate_trail"]
+    assert len(happy_trail) == len(module.GATE_NAMES)
+    assert [entry["gate"] for entry in happy_trail] == list(module.GATE_NAMES)
+    outcomes_seen = [entry["outcome"] for entry in happy_trail]
+    assert outcomes_seen.count("PASSED") == 4
+    assert outcomes_seen.count("STOPPED") == 1
+
+
+def test_not_reached_gates_are_marked_in_the_checks_array_too(tmp_path):
+    """The derived-consequence code is proved never to displace a real cause as the primary
+    reason. ORCH_GATE_NOT_REACHED appears on the not-reached checks -- ranked last in
+    PRIMARY_REASON_PRECEDENCE deliberately (D-11) -- and primary_reason is
+    ORCH_PASS_AGGREGATE_REFUSED_AT_SEALING in this scenario, never the consequence code."""
+    outcome = _seal(
+        tmp_path=tmp_path,
+        evidence_envelope_provider=_evidence("ready_static"),
+        authorization_provider=_clean_authorization_provider(),
+    )
+    conformance_check = _check(outcome.envelope, "record_conformance")
+    persistence_check = _check(outcome.envelope, "record_persistence")
+    assert module.ORCH_GATE_NOT_REACHED in conformance_check["reason_codes"]
+    assert module.ORCH_GATE_NOT_REACHED in persistence_check["reason_codes"]
+    assert outcome.envelope["primary_reason"] != module.ORCH_GATE_NOT_REACHED
+    assert outcome.envelope["primary_reason"] == module.ORCH_PASS_AGGREGATE_REFUSED_AT_SEALING
+
+
+def test_sealed_record_trail_and_envelope_trail_are_both_complete(tmp_path):
+    """A record cannot describe the outcome of validating and writing itself, so the record
+    carries the trail as of its own construction (gates 4 and 5 always ENTERED) and the envelope
+    carries the resolved one; both satisfy ORCH-06 and neither is a summary of the other. Gates 1
+    to 3 are asserted to agree between the two trails entry by entry."""
+    outcome = _seal(tmp_path=tmp_path)
+    record_trail = outcome.sealed_record["gate_trail"]
+    envelope_trail = outcome.envelope["detail"]["gate_trail"]
+
+    assert [entry["gate"] for entry in record_trail] == list(module.GATE_NAMES)
+    assert record_trail[3]["outcome"] == "ENTERED"
+    assert record_trail[4]["outcome"] == "ENTERED"
+
+    assert [entry["gate"] for entry in envelope_trail] == list(module.GATE_NAMES)
+    assert envelope_trail[3]["outcome"] in {"PASSED", "STOPPED", "NOT_REACHED"}
+    assert envelope_trail[4]["outcome"] in {"PASSED", "STOPPED", "NOT_REACHED"}
+
+    for record_entry, envelope_entry in zip(record_trail[:3], envelope_trail[:3]):
+        assert record_entry == envelope_entry
+
+
+def test_every_gate_name_appears_in_the_schema_enum():
+    """A gate renamed in code without the schema is a named failure rather than a record that
+    silently fails validation at runtime."""
+    schema_path = REPO_ROOT / "schemas" / "aa4_sealed_run_record.schema.json"
+    schema = json.loads(schema_path.read_bytes().decode("utf-8-sig"))
+    gate_enum = schema["$defs"]["gate_trail_entry"]["properties"]["gate"]["enum"]
+    assert list(module.GATE_NAMES) == gate_enum

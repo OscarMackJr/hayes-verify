@@ -4,14 +4,14 @@ milestone: v1.0
 milestone_name: Complete AA4 work - D8 implementation and readiness
 status: executing
 stopped_at: Completed 04-01-PLAN.md
-last_updated: "2026-08-29T19:50:58.905Z"
+last_updated: "2026-08-29T20:06:14.647Z"
 last_activity: 2026-08-29
 progress:
   total_phases: 6
   completed_phases: 3
   total_plans: 29
-  completed_plans: 21
-  percent: 72
+  completed_plans: 22
+  percent: 76
 ---
 
 # Project State
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 ## Current Position
 
 Phase: 04 (run-orchestration) — EXECUTING
-Plan: 2 of 9
+Plan: 3 of 9
 (`8a437982a3`, `308dc13b98`, `186fcc9a33`, `cbf4fc5cc7`, `410ea0438c`); Task 3
 (`checkpoint:human-verify gate="blocking"`, ROADMAP success criterion 3) was ruled by the developer
 in a continuation session on 2026-08-29 — all four inspection points closed, verbatim response
@@ -67,7 +67,7 @@ WR-07, WR-08 (the `cwd=`/PATH-resolution half; `timeout` was done), IN-01..05.
 
 Last activity: 2026-08-29
 
-Progress: [███████░░░] 72%
+Progress: [████████░░] 76%
 
 ## Performance Metrics
 
@@ -111,6 +111,7 @@ Progress: [███████░░░] 72%
 | Phase 03 P07 | 90min | 3 tasks | 1 files |
 | Phase 03 P08 | 75min | 3 tasks | 3 files |
 | Phase 04 P01 | 25min | 2 tasks | 2 files |
+| Phase 04 P02 | 8min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -165,6 +166,8 @@ Recent decisions affecting current work:
 - [Phase ?]: [Phase 03-08]: untracked-path count observed at 248 vs the plan's stated floor of 249 at the preservation attestation -- investigated and attributed to a pre-existing inconsistency between 03-RESEARCH.md's and 03-CONTEXT.md D3-31's own baseline measurements, not to this plan's execution (no destructive git command was run; both commits diffed clean of deletions)
 - [Phase 04-01]: Baseline measured, not assumed: 421 passed pre-edit, matching 04-RESEARCH.md section H's cited measurement exactly
 - [Phase 04-01]: run_authorization (not authorization) used for the Phase 4 run-level check name, since authorization is already Phase 3's own enum value and a flat shared string set must not carry two meanings under one name
+- [Phase 04-02]: 04-02: single-value enum (not const) used for execution_state and result_state so the disjointness test reads schema[properties][field][enum] uniformly on both, per the plan's interfaces block
+- [Phase 04-02]: 04-02: verified experimentally that a bare pytest node id (path::test_func with no parameter suffix) selects and runs all parametrized instances of test_func, before committing to pytest.mark.parametrize to satisfy the plan's exact acceptance-criteria invocations
 
 ### Pending Todos
 
@@ -195,9 +198,9 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-08-29T19:50:58.856Z
+Last session: 2026-08-29T19:57:57.806Z
 Stopped at: Completed 04-01-PLAN.md
 Phase 3 (real-evidence-acquisition) is now complete: all 8 plans committed, ROADMAP success
 criterion 3's human checkpoint ruled by the developer in a continuation session on 2026-08-29 with
 no code change. Next: Phase 4 (run-orchestration) planning.
-Resume file: .planning/phases/04-run-orchestration/04-02-PLAN.md
+Resume file: None

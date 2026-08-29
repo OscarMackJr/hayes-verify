@@ -38,8 +38,11 @@ documented exclusion at `tests/test_aa4_launcher_purity.py:329-335` and its Phas
 from __future__ import annotations
 
 import ast
+import json
+import sys
 from pathlib import Path
 
+from jsonschema import Draft202012Validator
 from test_aa4_launcher_purity import (
     _KEY_MATERIAL_PATTERNS,
     ALLOWED_IMPORTS,
@@ -371,3 +374,288 @@ def test_every_record_source_is_a_declared_local_fixture():
 
     # Non-vacuity, mandatory: a synthetic github: offender must be reported as offending.
     assert _is_offending_source("github:OscarMackJr/bluto") is True
+
+
+# ---- Gate B-1: EVIDENCE-05's automated half (AUTHORITY.md:16) ---------------------------------
+
+
+def _called_names(source_text: str) -> set[str]:
+    """Parse `source_text` and return every called-or-attribute name, mirroring
+    `tests/test_aa4_launcher_purity.py:137-140`'s detection of a forbidden call by
+    `getattr(node.func, "id", None) or getattr(node.func, "attr", None)`, plus every bare
+    `ast.Attribute` access -- so `b.validate_result(r)` is caught by the call form and
+    `handle.promote` (an attribute reference never called) would be caught too."""
+    tree = ast.parse(source_text)
+    names: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            called = getattr(node.func, "id", None) or getattr(node.func, "attr", None)
+            if called is not None:
+                names.add(called)
+        elif isinstance(node, ast.Attribute):
+            names.add(node.attr)
+    return names
+
+
+def _string_literals(source_text: str) -> set[str]:
+    """Parse `source_text` and return every string constant, including docstrings, f-string
+    literal segments' surrounding constants, and plain literals."""
+    tree = ast.parse(source_text)
+    literals: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            literals.add(node.value)
+    return literals
+
+
+def _dict_literal_keys(source_text: str) -> set[str]:
+    """Parse `source_text` and return every string-constant key of every `ast.Dict` literal."""
+    tree = ast.parse(source_text)
+    keys: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Dict):
+            for key_node in node.keys:
+                if isinstance(key_node, ast.Constant) and isinstance(key_node.value, str):
+                    keys.add(key_node.value)
+    return keys
+
+
+# The forbidden sets, populated exactly as `03-RESEARCH.md` § B and this plan's <interfaces> give
+# them.
+_FORBIDDEN_PROMOTION_IMPORTS: frozenset[str] = frozenset(
+    {
+        "hayes_verify.orchestration",
+        "hayes_verify.pilots.orchestration",
+        "hayes_verify.evaluators",
+        "hayes_verify.evaluator_registry",
+        "hayes_verify.pilots.github_evaluators",
+    }
+)
+_FORBIDDEN_PROMOTION_CALLS: frozenset[str] = frozenset(
+    {
+        "promote",
+        "promote_evidence",
+        "publish",
+        "publish_evidence",
+        "persist",
+        "persist_evidence",
+        "accept_result",
+        "validate_result",
+        "run_evaluation",
+    }
+)
+_FORBIDDEN_PROMOTION_LITERALS: frozenset[str] = frozenset({"PROMOTED", "QUALIFIED_NOT_PROMOTED"})
+
+
+def test_no_phase_three_file_reaches_a_promotion_surface():
+    """Gate B-1 -- EVIDENCE-05's automated half, `AUTHORITY.md:16` ("may not ... promote evidence
+    into the EMS authoritative evidence set"). Sweeps every `.py` entry in
+    `PHASE_THREE_FILES_OWNED` for three independent things: an import reaching a promotion/
+    evaluation surface, a call or attribute access named like a promotion/acceptance verb
+    (`validate_result` and `run_evaluation` are here because constructing a `wave2d_evaluation_
+    result` -- reachable one attribute access away from a `ContractBundle` -- is simultaneously
+    "accepting results on behalf of EMS" and the EVIDENCE-03 violation, D3-13), and a literal
+    naming the frozen result schema's `promotion_state` vocabulary.
+
+    This file itself (`_THIS_FILE_ENTRY`) is excluded from the **literal** scan only -- it
+    necessarily carries both promotion-vocabulary strings as its own forbidden-set constants and
+    in its own synthetic control below (the `_THIS_FILE_ENTRY` precedent from plan 01-05). It is
+    **not** excluded from the import or call scans: neither this file's own imports nor its own
+    called names are forbidden, so leaving it in those two scans costs nothing and covers it like
+    every other Phase 3 file.
+    """
+    scanned = [entry for entry in PHASE_THREE_FILES_OWNED if entry.endswith(".py")]
+    assert len(scanned) >= 5, f"promotion-surface scan set suspiciously small: {scanned}"
+
+    offenders: dict[str, dict[str, list[str]]] = {}
+    for entry in scanned:
+        text = (REPO_ROOT / entry).read_text(encoding="utf-8")
+        targets = _import_targets(text)
+        import_hits = sorted(
+            target
+            for target in targets
+            if target in _FORBIDDEN_PROMOTION_IMPORTS
+            or any(
+                target.startswith(forbidden + ".") for forbidden in _FORBIDDEN_PROMOTION_IMPORTS
+            )
+        )
+        call_hits = sorted(_called_names(text) & _FORBIDDEN_PROMOTION_CALLS)
+
+        entry_offenses: dict[str, list[str]] = {}
+        if import_hits:
+            entry_offenses["imports"] = import_hits
+        if call_hits:
+            entry_offenses["calls"] = call_hits
+        if entry != _THIS_FILE_ENTRY:
+            literal_hits = sorted(_string_literals(text) & _FORBIDDEN_PROMOTION_LITERALS)
+            if literal_hits:
+                entry_offenses["literals"] = literal_hits
+        if entry_offenses:
+            offenders[entry] = entry_offenses
+
+    assert offenders == {}, f"phase 3 file reaches a promotion surface: {offenders}"
+
+    # Non-vacuity, mandatory, three arms -- the gate makes three independent claims and a control
+    # covering only one of them would leave the other two unproved.
+    synthetic = (
+        "import hayes_verify.orchestration\n"
+        "\n"
+        "\n"
+        "def f(bundle, r):\n"
+        "    bundle.validate_result(r)\n"
+        "    return {'promotion_state': 'PROMOTED'}\n"
+    )
+    assert _import_targets(synthetic) & _FORBIDDEN_PROMOTION_IMPORTS
+    assert _called_names(synthetic) & _FORBIDDEN_PROMOTION_CALLS
+    assert _string_literals(synthetic) & _FORBIDDEN_PROMOTION_LITERALS
+
+
+_EVALUATION_RESULT_SCHEMA_NAME = "wave2d_evaluation_result.schema.json"
+_FORBIDDEN_RESULT_DICT_KEYS: frozenset[str] = frozenset({"result_state", "promotion_state"})
+
+# Plan 03-06's behavioural D3-16 proof, `test_no_envelope_carries_an_evaluation_result_shape`,
+# and the same file's `test_expired_authorization_yields_blocked_never_a_verdict`, legitimately
+# assert `not _contains_key(envelope, "result_state")` -- proving the literal's ABSENCE from
+# every produced envelope, which is the opposite of the construction this gate exists to catch.
+# Excluded from the 'result_state' string-literal arm ONLY, by file rather than by function span
+# (the literal recurs across two separate test functions there), and never from the dict-key or
+# schema-filename-reference arms below, which that file also does not trip.
+_D316_BEHAVIOURAL_PROOF_ENTRY = "tests/test_aa4_real_evidence.py"
+
+
+def test_phase_three_emits_no_evaluation_result():
+    """The D3-16 boundary as a named check. The frozen result schema's `result_state` is required
+    and enumerated `["PASS","WARNING","FAIL"]`, and the status vocabulary's `NOT_EVALUATED` is
+    rejected by it -- so the moment a Phase 3 file constructs a `wave2d_evaluation_result` it is
+    *forced* to choose PASS, WARNING, or FAIL. That is the inferred verdict EVIDENCE-03 forbids,
+    and it is unavoidable once that schema is entered, which converts a prose rule into a
+    structural one. By contrast, the AA4 governed envelope this phase actually emits is safe: its
+    `state` enum is `["READY_STATIC", "BLOCKED"]`, with no `PASS` or `FAIL` at all. Note that
+    `checks[].verdict` on that envelope **is** `PASS`/`FAIL`, but that is a per-check verdict,
+    never an assessment result.
+
+    This file itself is excluded from this scan entirely (like the literal arm of Gate B-1 above)
+    because it necessarily carries `result_state`/`promotion_state` as literal text throughout its
+    own docstrings, constants, and this test's own synthetic control.
+    `_D316_BEHAVIOURAL_PROOF_ENTRY` (`tests/test_aa4_real_evidence.py`) is excluded from the
+    'result_state' string-literal arm only, for the reason documented at that constant's
+    definition; it fully participates in the dict-key and schema-filename arms.
+    """
+    scanned = [
+        entry
+        for entry in PHASE_THREE_FILES_OWNED
+        if entry.endswith(".py") and entry != _THIS_FILE_ENTRY
+    ]
+    assert len(scanned) >= 5, f"evaluation-result scan set suspiciously small: {scanned}"
+
+    offenders: dict[str, list[str]] = {}
+    for entry in scanned:
+        text = (REPO_ROOT / entry).read_text(encoding="utf-8")
+        reasons: list[str] = []
+        if entry != _D316_BEHAVIOURAL_PROOF_ENTRY and "result_state" in _string_literals(text):
+            reasons.append("string literal 'result_state'")
+        dict_key_hits = sorted(_dict_literal_keys(text) & _FORBIDDEN_RESULT_DICT_KEYS)
+        if dict_key_hits:
+            reasons.append(f"dict literal key(s) {dict_key_hits}")
+        reference_pool = _string_literals(text) | _import_targets(text)
+        if any(_EVALUATION_RESULT_SCHEMA_NAME in candidate for candidate in reference_pool):
+            reasons.append("reference to the forbidden evaluation-result schema filename")
+        if reasons:
+            offenders[entry] = reasons
+
+    assert offenders == {}, f"phase 3 file references the evaluation-result shape: {offenders}"
+
+    # Non-vacuity, mandatory: the dict-key predicate must report a synthetic offender.
+    synthetic = "def f():\n    return {'result_state': 'PASS'}\n"
+    assert "result_state" in _dict_literal_keys(synthetic)
+
+
+def _minimal_evaluation_result(promotion_state: str | None) -> dict:
+    """A minimal document satisfying every OTHER required field of
+    `wave2d_evaluation_result.schema.json`, varying only `promotion_state` (or omitting it when
+    `None`) -- built here, in a test file that never emits this shape, purely to probe the frozen
+    schema's own constraint from outside."""
+    document = {
+        "contract_version": "1.0",
+        "wave": "2D",
+        "request_id": "gate-b1-const-negative-control",
+        "control_id": "EMS-CTRL-039",
+        "target_id": "REPO-001",
+        "evaluation_state": "COMPLETE",
+        "evidence_state": "SUFFICIENT",
+        "result_state": "PASS",
+        "evaluated_at_utc": "2026-01-01T00:00:00+00:00",
+        "evidence_ids": [],
+        "rationale": "gate-b1 promotion_state const negative control",
+    }
+    if promotion_state is not None:
+        document["promotion_state"] = promotion_state
+    return document
+
+
+def test_promotion_state_const_rejects_both_other_vocabulary_values():
+    """D3-23(2)'s negative control -- the check that makes the frozen schema's `const
+    "NOT_PROMOTED"` citable as a mitigation at all under `CLAUDE.md`, which accepts a schema
+    constraint as a mitigation only when the negative control proving rejection fires is present.
+    Reads `contracts/schemas/wave2d_evaluation_result.schema.json` only; modifies nothing under
+    `contracts/`.
+    """
+    schema_path = REPO_ROOT / "contracts" / "schemas" / _EVALUATION_RESULT_SCHEMA_NAME
+    schema = json.loads(schema_path.read_bytes().decode("utf-8-sig"))
+    assert schema["properties"]["promotion_state"]["const"] == "NOT_PROMOTED"
+
+    validator = Draft202012Validator(schema)
+
+    def _promotion_state_errors(document: dict) -> list[str]:
+        return [
+            error.message
+            for error in validator.iter_errors(document)
+            if list(error.absolute_path) == ["promotion_state"]
+        ]
+
+    for other_value in ("PROMOTED", "QUALIFIED_NOT_PROMOTED"):
+        messages = _promotion_state_errors(_minimal_evaluation_result(other_value))
+        assert any("'NOT_PROMOTED' was expected" in message for message in messages), (
+            f"{other_value}: {messages}"
+        )
+
+    assert _promotion_state_errors(_minimal_evaluation_result("NOT_PROMOTED")) == []
+
+    vocabulary_path = REPO_ROOT / "contracts" / "registry" / "evaluation_status_vocabulary.json"
+    vocabulary = json.loads(vocabulary_path.read_bytes().decode("utf-8-sig"))
+    assert set(vocabulary["promotion_states"]) == {
+        "NOT_PROMOTED",
+        "QUALIFIED_NOT_PROMOTED",
+        "PROMOTED",
+    }
+
+
+# ---- The standing correction for the Phase 1 failure that produced CLAUDE.md ------------------
+
+_GATE_NAMES_CITED_BY_PLAN_THREAT_MODELS: tuple[str, ...] = (
+    "test_purity_analyser_is_the_launcher_gates_analyser",
+    "test_phase_three_file_surface_is_derived_from_the_tree",
+    "test_phase_three_files_exist_and_carry_no_key_material",
+    "test_real_evidence_import_closure_is_allowlisted",
+    "test_real_evidence_does_not_import_its_providers",
+    "test_phase_three_network_capable_imports_are_confined",
+    "test_every_record_source_is_a_declared_local_fixture",
+    "test_no_phase_three_file_reaches_a_promotion_surface",
+    "test_phase_three_emits_no_evaluation_result",
+)
+
+
+def test_phase_three_gate_names_referenced_by_plan_threat_models_all_exist():
+    """A named mitigation whose check was never written is prose, not a mitigation (`CLAUDE.md`).
+    Plans 03-01 through 03-06 cite every name in `_GATE_NAMES_CITED_BY_PLAN_THREAT_MODELS` as the
+    enforcing check living in this file; this test asserts each one is a real, callable attribute
+    of this module, so a renamed or deleted gate fails loudly here rather than surviving silently
+    as an unchecked citation elsewhere.
+    """
+    this_module = sys.modules[__name__]
+    missing = [
+        name
+        for name in _GATE_NAMES_CITED_BY_PLAN_THREAT_MODELS
+        if not callable(getattr(this_module, name, None))
+    ]
+    assert missing == [], f"gate name(s) cited by plan threat models do not exist: {missing}"

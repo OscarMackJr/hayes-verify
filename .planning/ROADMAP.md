@@ -164,7 +164,7 @@ Plans:
 - [x] 04-08-PLAN.md — Structural gates: F-1 import closure with its one sanctioned first-party import, F-2 network-capable confinement, the sole-writer sweep, B-1 no-promotion, the tree-derived file surface, the reserved-prefix coverage, the key-material sweep, and the threat-model gate-name existence check
 
 **Wave 7** *(blocked on Wave 6 completion)*
-- [ ] 04-09-PLAN.md — Phase gate: full suite under the bound interpreter, evidence-root attestation, preservation attestation, the mitigation-enforcement audit, the validation map, and D4-15's blocking human ruling on the two capabilities this phase introduces — *not performed as of plan time*
+- [x] 04-09-PLAN.md — Phase gate: full suite under the bound interpreter, evidence-root attestation, preservation attestation, the mitigation-enforcement audit, the validation map, and D4-15's blocking human ruling on the two capabilities this phase introduces — *not performed as of plan time*
 
 ### Phase 5: Fixture Test Suite & Static Verification
 **Goal**: The complete fixture-driven test suite for all four AA4 modules runs offline, with no network access, under the project's existing pytest/ruff configuration — proving every fail-closed/governed-stop path identified in Phases 1-4, not only the success path, and containing no real credentials, tokens, or private-key material anywhere.

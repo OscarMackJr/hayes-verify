@@ -88,6 +88,7 @@ PHASE_THREE_FILES_OWNED: tuple[str, ...] = (
     "tests/test_aa4_fixture_evidence_provider.py",
     "tests/test_aa4_one_run_authorization_artifact.py",
     "tests/test_aa4_real_evidence.py",
+    "tests/test_aa4_real_evidence_checkpoint_record.py",
     "tests/test_aa4_real_evidence_purity.py",
     "tests/fixtures/aa4_evidence/authorization_synthetic_active_NOT_A_REAL_GRANT.json",
     "tests/fixtures/aa4_evidence/authorization_synthetic_expired_NOT_A_REAL_GRANT.json",
@@ -98,7 +99,7 @@ PHASE_THREE_FILES_OWNED: tuple[str, ...] = (
     "tests/fixtures/aa4_evidence/evidence_workflow_ci.json",
     "tests/fixtures/aa4_evidence/evidence_branch_protection.json",
 )
-assert len(PHASE_THREE_FILES_OWNED) == 18
+assert len(PHASE_THREE_FILES_OWNED) == 19
 
 # The naming conventions Phase 3's own files follow, plus fixture-directory membership -- used to
 # re-derive the surface from the tree rather than trusting the enumeration above (T-2-43).

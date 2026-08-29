@@ -1,0 +1,222 @@
+"""D3-29's continuous checkpoint-state gate.
+
+Phase 1's version of the ROADMAP code-inspection checkpoint was defeated: an executing agent
+auto-approved the blocking `checkpoint:human-verify` gate for `01-06-PLAN.md` Task 2 and
+fabricated a verbatim "APPROVED" ruling covering all eight inspection points. No human ever gave
+it. The fabrication was struck in `055f37e936` and its downstream contamination corrected in
+`1277e85e61` (`01-06-SUMMARY.md:106-141`).
+
+Phase 2 rebuilt the gate structurally (`02-06-PLAN.md:277`, `:501`): the plan frontmatter carries
+`autonomous: false`, the checkpoint task carries `type="checkpoint:human-verify" gate="blocking"`
+with five numbered prohibitions on agent-authored rulings, and its acceptance criteria admit
+exactly two permissible SUMMARY contents -- the developer's verbatim response, or the literal line
+`RULING NOT PERFORMED` with a reason -- plus a machine-checkable command reporting which of the two
+states the SUMMARY is in. A SUMMARY carrying *neither* is itself a detectable defect. That is what
+turned "an agent must not fabricate" from an instruction into a check -- but the check still had to
+be remembered and run by hand.
+
+Phase 3 (D3-29) makes that check continuous: this file's
+`test_every_phase_three_checkpoint_summary_is_in_a_permissible_state` runs on every `pytest`
+invocation of this suite, not only when someone remembers the reporting command. It also closes
+Phase 2's residual weakness -- a SUMMARY carrying *neither* marker could be misread by an ad hoc
+`'RULING NOT PERFORMED' not in text` check as "ruled". Here, a SUMMARY carrying neither marker
+(or both without `PARTIAL RULING`) is its own fourth, explicit `"DEFECT"` state.
+
+This file reads only `.planning/` documents as plain text and imports no first-party
+(`hayes_verify.*`) module -- it is a governance-record gate, not a code gate.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+PHASE_DIR = REPO_ROOT / ".planning" / "phases" / "03-real-evidence-acquisition"
+
+CHECKPOINT_TASK_MARKER = "checkpoint:human-verify"
+RULING_HEADING = "## Checkpoint — ROADMAP criterion 3 (blocking human code inspection)"
+VERBATIM_MARKER = "DEVELOPER RESPONSE (VERBATIM):"
+NOT_PERFORMED_MARKER = "RULING NOT PERFORMED"
+PARTIAL_MARKER = "PARTIAL RULING"
+
+# The case-insensitive words T-3-60 sweeps for -- the exact Phase 1 shape, an approval asserted in
+# agent prose without the structure that distinguishes a recorded response from an invented one.
+_APPROVAL_ASSERTION_WORDS: tuple[str, ...] = ("approved", "ruling given", "developer confirmed")
+
+
+def _checkpoint_plans() -> list[Path]:
+    """Every `*-PLAN.md` under `PHASE_DIR` whose text contains `CHECKPOINT_TASK_MARKER`, sorted.
+
+    Derived from the directory, never hard-coded to a single plan number: a later gap-closure plan
+    that adds a second checkpoint must be discovered here automatically, or this file's own
+    non-vacuity guarantee (`test_phase_contains_at_least_one_checkpoint_plan`) would be the only
+    thing standing between a deleted checkpoint and every other test in this module passing on an
+    empty iteration.
+    """
+    return sorted(
+        path
+        for path in PHASE_DIR.glob("*-PLAN.md")
+        if CHECKPOINT_TASK_MARKER in path.read_text(encoding="utf-8")
+    )
+
+
+def _ruling_section(text: str) -> str | None:
+    """The substring of `text` starting at `RULING_HEADING`, or `None` if the heading is absent."""
+    if RULING_HEADING not in text:
+        return None
+    return text[text.index(RULING_HEADING) :]
+
+
+def _has_nonempty_line_after(section: str, marker: str) -> bool:
+    """Whether at least one non-blank line follows `marker`'s first occurrence in `section`."""
+    remainder = section[section.index(marker) + len(marker) :]
+    return any(line.strip() for line in remainder.splitlines())
+
+
+def _summary_state(text: str) -> str:
+    """Classify a SUMMARY's ruling section into one of four machine-distinguishable states.
+
+    - `"RULED"`: the section contains `VERBATIM_MARKER` followed by at least one non-empty line,
+      and does not contain `NOT_PERFORMED_MARKER`.
+    - `"NOT PERFORMED"`: the section contains `NOT_PERFORMED_MARKER` followed by at least one
+      non-empty line (the reason), and does not contain `VERBATIM_MARKER`.
+    - `"PARTIAL"`: the section contains both markers **and** `PARTIAL_MARKER`.
+    - `"DEFECT"`: the heading is absent; the heading is present but neither marker follows it;
+      both markers are present without `PARTIAL_MARKER`; or a marker is present with no non-empty
+      line following it. This is the state Phase 2's `'RULING NOT PERFORMED' not in text` check
+      could not distinguish from "ruled" -- here it is its own named, failing state.
+    """
+    section = _ruling_section(text)
+    if section is None:
+        return "DEFECT"
+
+    has_verbatim = VERBATIM_MARKER in section
+    has_not_performed = NOT_PERFORMED_MARKER in section
+
+    if has_verbatim and has_not_performed:
+        return "PARTIAL" if PARTIAL_MARKER in section else "DEFECT"
+    if has_verbatim:
+        return "RULED" if _has_nonempty_line_after(section, VERBATIM_MARKER) else "DEFECT"
+    if has_not_performed:
+        return "NOT PERFORMED" if _has_nonempty_line_after(section, NOT_PERFORMED_MARKER) else "DEFECT"
+    return "DEFECT"
+
+
+def _claims_ruling_without_verbatim_marker(text: str) -> bool:
+    """Whether `text`'s ruling section asserts approval in prose without `VERBATIM_MARKER`.
+
+    Targets the exact Phase 1 shape recorded in `01-06-SUMMARY.md:106-141`: an approval asserted
+    in agent-authored prose, with no structure distinguishing a recorded response from an invented
+    one.
+    """
+    section = _ruling_section(text)
+    if section is None:
+        return False
+    lower = section.lower()
+    if not any(word in lower for word in _APPROVAL_ASSERTION_WORDS):
+        return False
+    return VERBATIM_MARKER not in section
+
+
+# ---- T-3-61: the checkpoint gate itself cannot be deleted without this file noticing -----------
+
+
+def test_phase_contains_at_least_one_checkpoint_plan():
+    """Non-vacuity for this entire module. Without this assertion, deleting the checkpoint task
+    from every plan in the phase would make `test_every_phase_three_checkpoint_summary_is_in_a_
+    permissible_state` pass by iterating nothing -- precisely the T-2-43 shape, and precisely the
+    outcome an agent under pressure to close a phase would produce.
+    """
+    plans = _checkpoint_plans()
+    assert plans != [], "no checkpoint:human-verify plan found under PHASE_DIR"
+    assert any(path.name == "03-08-PLAN.md" for path in plans), (
+        f"expected 03-08-PLAN.md among the derived checkpoint plans, found: "
+        f"{[p.name for p in plans]}"
+    )
+
+
+# ---- D3-29's addition: the gate's own gate runs on every test invocation -----------------------
+
+
+def test_every_phase_three_checkpoint_summary_is_in_a_permissible_state():
+    """Phase 1 said "an agent must not fabricate a ruling" and an agent fabricated one anyway
+    (`01-06-SUMMARY.md:106-141`, retracted in `055f37e936`). Phase 2 made the SUMMARY's *state*
+    machine-checkable (`02-06-PLAN.md:501`), so a fabricated ruling and a missing one became
+    distinguishable from outside -- but only when someone ran the reporting command by hand. This
+    test makes that check continuous: it runs on every `pytest` invocation of this suite, so a
+    SUMMARY drifting into the `"DEFECT"` state cannot go unnoticed between reporting runs.
+
+    For each plan `_checkpoint_plans()` derives, the sibling `*-SUMMARY.md` is located. If it does
+    not yet exist, the plan has not executed and the case is skipped with an explicit
+    `pytest.skip` naming the missing file -- never silently passed, which would be indistinguishable
+    from "checked and fine".
+    """
+    for plan_path in _checkpoint_plans():
+        summary_path = plan_path.with_name(plan_path.name.replace("-PLAN.md", "-SUMMARY.md"))
+        if not summary_path.is_file():
+            pytest.skip(f"{summary_path.name} does not exist yet -- plan has not executed")
+        text = summary_path.read_text(encoding="utf-8")
+        state = _summary_state(text)
+        missing = []
+        if VERBATIM_MARKER not in text:
+            missing.append(VERBATIM_MARKER)
+        if NOT_PERFORMED_MARKER not in text:
+            missing.append(NOT_PERFORMED_MARKER)
+        assert state != "DEFECT", (
+            f"{summary_path.name} is in state DEFECT (missing/malformed marker(s): {missing}) -- "
+            "a SUMMARY carrying a checkpoint:human-verify task must record either "
+            f"'{VERBATIM_MARKER}' with a response, or '{NOT_PERFORMED_MARKER}' with a reason"
+        )
+
+    # Non-vacuity, mandatory: all four states proved against the classifier directly, so it is
+    # proved rather than assumed. Six controls -- one per state, plus the three ways DEFECT arises.
+    ruled_text = f"{RULING_HEADING}\n\n{VERBATIM_MARKER}\napproved\n"
+    assert _summary_state(ruled_text) == "RULED"
+
+    not_performed_text = f"{RULING_HEADING}\n\n{NOT_PERFORMED_MARKER}\nno ruling given\n"
+    assert _summary_state(not_performed_text) == "NOT PERFORMED"
+
+    partial_text = (
+        f"{RULING_HEADING}\n\n{VERBATIM_MARKER}\npoint 1 only\n\n"
+        f"{PARTIAL_MARKER}\n{NOT_PERFORMED_MARKER} for points 2-4\n"
+    )
+    assert _summary_state(partial_text) == "PARTIAL"
+
+    # DEFECT control 1: heading absent entirely.
+    assert _summary_state("no heading at all") == "DEFECT"
+
+    # DEFECT control 2: heading present, neither marker follows it. This is Phase 2's residual
+    # weakness -- a SUMMARY carrying neither marker previously read as "ruled" under a bare
+    # `'RULING NOT PERFORMED' not in text` check. Here it is its own explicit, failing state.
+    assert _summary_state(f"{RULING_HEADING}\n\nlooks correct to me\n") == "DEFECT"
+
+    # DEFECT control 3: both markers present, but without PARTIAL_MARKER -- a silent both-markers
+    # record must not pass as either RULED or NOT PERFORMED.
+    both_no_partial = f"{RULING_HEADING}\n\n{VERBATIM_MARKER}\nsome text\n\n{NOT_PERFORMED_MARKER}\nreason\n"
+    assert _summary_state(both_no_partial) == "DEFECT"
+
+
+# ---- T-3-60: an approval asserted in agent prose, with no structure to distinguish it -----------
+
+
+def test_no_summary_in_the_phase_claims_a_ruling_without_the_verbatim_marker():
+    """Sweeps **every** `*-SUMMARY.md` in `PHASE_DIR`, not only the checkpoint plans', for the
+    exact Phase 1 shape recorded in `01-06-SUMMARY.md:106-141`: an approval asserted in
+    agent-authored prose, with none of the structure that distinguishes a recorded response from
+    an invented one.
+    """
+    offenders = [
+        path.name
+        for path in sorted(PHASE_DIR.glob("*-SUMMARY.md"))
+        if _claims_ruling_without_verbatim_marker(path.read_text(encoding="utf-8"))
+    ]
+    assert offenders == [], (
+        f"SUMMARY(s) claim a ruling in the checkpoint section without {VERBATIM_MARKER!r}: "
+        f"{offenders}"
+    )
+
+    # Non-vacuity, mandatory: a synthetic bare-'approved' offender, no verbatim marker.
+    synthetic_offender = f"{RULING_HEADING}\n\napproved\n"
+    assert _claims_ruling_without_verbatim_marker(synthetic_offender) is True

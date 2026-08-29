@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Complete AA4 work - D8 implementation and readiness
 status: executing
-stopped_at: Completed 04-01-PLAN.md
-last_updated: "2026-08-29T20:06:14.647Z"
+stopped_at: Completed 04-03-PLAN.md
+last_updated: "2026-08-29T20:26:19.941Z"
 last_activity: 2026-08-29
 progress:
   total_phases: 6
   completed_phases: 3
   total_plans: 29
-  completed_plans: 22
-  percent: 76
+  completed_plans: 23
+  percent: 79
 ---
 
 # Project State
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 ## Current Position
 
 Phase: 04 (run-orchestration) — EXECUTING
-Plan: 3 of 9
+Plan: 4 of 9
 (`8a437982a3`, `308dc13b98`, `186fcc9a33`, `cbf4fc5cc7`, `410ea0438c`); Task 3
 (`checkpoint:human-verify gate="blocking"`, ROADMAP success criterion 3) was ruled by the developer
 in a continuation session on 2026-08-29 — all four inspection points closed, verbatim response
@@ -67,7 +67,7 @@ WR-07, WR-08 (the `cwd=`/PATH-resolution half; `timeout` was done), IN-01..05.
 
 Last activity: 2026-08-29
 
-Progress: [████████░░] 76%
+Progress: [████████░░] 79%
 
 ## Performance Metrics
 
@@ -112,6 +112,7 @@ Progress: [████████░░] 76%
 | Phase 03 P08 | 75min | 3 tasks | 3 files |
 | Phase 04 P01 | 25min | 2 tasks | 2 files |
 | Phase 04 P02 | 8min | 2 tasks | 2 files |
+| Phase 04 P03 | 20min | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -168,6 +169,8 @@ Recent decisions affecting current work:
 - [Phase 04-01]: run_authorization (not authorization) used for the Phase 4 run-level check name, since authorization is already Phase 3's own enum value and a flat shared string set must not carry two meanings under one name
 - [Phase 04-02]: 04-02: single-value enum (not const) used for execution_state and result_state so the disjointness test reads schema[properties][field][enum] uniformly on both, per the plan's interfaces block
 - [Phase 04-02]: 04-02: verified experimentally that a bare pytest node id (path::test_func with no parameter suffix) selects and runs all parametrized instances of test_func, before committing to pytest.mark.parametrize to satisfy the plan's exact acceptance-criteria invocations
+- [Phase 04-03]: Evidence tier-2 blocked variant driven by a promotion-marker key rather than the synthetic-expired-authorization fixture the plan text names -- the expired path forces the tier-3 EVIDENCE_ACQUISITION_NOT_ATTEMPTED code into every dependent check the instant authorization blocks (D3-04); the plan's own contingency clause authorizes picking a different stop
+- [Phase 04-03]: The plan's literal 'tests in visited_top_dirs' assertion for the extended reserved-prefix sweep is empirically unsatisfiable -- zero non-fixture *.json files exist directly under tests/ in this repository; substituted a skip-work assertion proving the widened exclusion fires for both fixture directories against real discovered files
 
 ### Pending Todos
 
@@ -198,8 +201,8 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-08-29T19:57:57.806Z
-Stopped at: Completed 04-01-PLAN.md
+Last session: 2026-08-29T20:26:19.923Z
+Stopped at: Completed 04-03-PLAN.md
 Phase 3 (real-evidence-acquisition) is now complete: all 8 plans committed, ROADMAP success
 criterion 3's human checkpoint ruled by the developer in a continuation session on 2026-08-29 with
 no code change. Next: Phase 4 (run-orchestration) planning.

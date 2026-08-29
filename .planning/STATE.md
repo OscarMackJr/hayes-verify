@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Complete AA4 work - D8 implementation and readiness
 status: executing
-stopped_at: Completed 04-05-PLAN.md
-last_updated: "2026-08-29T21:38:26.626Z"
+stopped_at: Completed 04-07-PLAN.md
+last_updated: "2026-08-29T22:09:21.874Z"
 last_activity: 2026-08-29
 progress:
   total_phases: 6
   completed_phases: 3
   total_plans: 29
-  completed_plans: 26
-  percent: 90
+  completed_plans: 27
+  percent: 93
 ---
 
 # Project State
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 ## Current Position
 
 Phase: 04 (run-orchestration) — EXECUTING
-Plan: 7 of 9
+Plan: 8 of 9
 (`8a437982a3`, `308dc13b98`, `186fcc9a33`, `cbf4fc5cc7`, `410ea0438c`); Task 3
 (`checkpoint:human-verify gate="blocking"`, ROADMAP success criterion 3) was ruled by the developer
 in a continuation session on 2026-08-29 — all four inspection points closed, verbatim response
@@ -67,7 +67,7 @@ WR-07, WR-08 (the `cwd=`/PATH-resolution half; `timeout` was done), IN-01..05.
 
 Last activity: 2026-08-29
 
-Progress: [█████████░] 90%
+Progress: [█████████░] 93%
 
 ## Performance Metrics
 
@@ -116,6 +116,7 @@ Progress: [█████████░] 90%
 | Phase 04 P04 | 30min | 3 tasks | 3 files |
 | Phase 04 P05 | 55min | 3 tasks | 1 files |
 | Phase 04 P06 | 50min | 3 tasks | 3 files |
+| Phase 04 P07 | 45min | 3 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -181,6 +182,9 @@ Recent decisions affecting current work:
 - [Phase 04-05]: 04-05: module docstring rephrased to describe its two forbidden non-imports by role rather than by literal module-path string, after the first draft's literal mention failed this plan's own acceptance-criteria sweep (D3-13/CR-03)
 - [Phase 04-06]: Fixed a bug in seal_blocked_run's clock derivation (Rule 1): clock_instant was sourced from auth_outcome.detail, unreachable whenever authorization was absent or malformed, backwards from ORCH-01/D4-04 — Now derived directly from the clock seam's own raw result, independent of authorization outcome; measured before/after, existing 482-test baseline unaffected
 - [Phase 04-06]: test_sink_path_refusal uses authorization_id 'AA4-BLUTO-..' rather than a literal path separator — _is_safe_identifier already catches '/' as ORCH_AUTHORIZATION_MALFORMED before reaching the sink; '..' passes that check but trips the sink's own traversal guard, producing ORCH_SINK_PATH_REFUSED distinctly
+- [Phase 04-07]: primary-reason test uses a genuinely clean Phase 3 authorization fixture (not 04-03's consumed one) for the PASS-aggregate sealing-refusal test — ORCH_AUTHORIZATION_ALREADY_CONSUMED outranks ORCH_PASS_AGGREGATE_REFUSED_AT_SEALING in PRIMARY_REASON_PRECEDENCE, so the consumed fixture would make primary_reason something else
+- [Phase 04-07]: gate-trail scenario tests assert an exact expected_stopped set per case rather than a blanket 'no other gate stopped' — gate1 PASSED and gate3 STOPPED are structurally coupled (aggregate is PASS iff all three underlying results are PASS), so run_authorization/record_conformance/record_persistence scenarios necessarily co-stop gate1 alongside the gate under test
+- [Phase 04-07]: offset-form hazard test pins the clock onto the committed record's window_start_utc boundary, not window_end — only at the start boundary does a naive +00:00-vs-Z comparison introduce a spurious ORCH_AUTHORIZATION_EXPIRED, confirmed by the required raw-string-comparison non-vacuity demonstration
 
 ### Pending Todos
 
@@ -211,8 +215,8 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-08-29T21:35:04.361Z
-Stopped at: Completed 04-05-PLAN.md
+Last session: 2026-08-29T22:09:21.840Z
+Stopped at: Completed 04-07-PLAN.md
 Phase 3 (real-evidence-acquisition) is now complete: all 8 plans committed, ROADMAP success
 criterion 3's human checkpoint ruled by the developer in a continuation session on 2026-08-29 with
 no code change. Next: Phase 4 (run-orchestration) planning.

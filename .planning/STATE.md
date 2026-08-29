@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Complete AA4 work - D8 implementation and readiness
-status: ready_to_plan
-stopped_at: Completed 02-06-PLAN.md (Phase 2 closed)
-last_updated: "2026-08-28T20:10:43.832Z"
+status: planning
+stopped_at: Phase 3 context gathered
+last_updated: "2026-08-29T00:52:17.055Z"
 last_activity: 2026-08-28
 progress:
   total_phases: 6
   completed_phases: 2
   total_plans: 12
   completed_plans: 12
-  percent: 33
+  percent: 100
 ---
 
 # Project State
@@ -41,13 +41,16 @@ with well-formed inputs, the review with malformed and hostile ones.
   on committed fields meant a whitespace-only `reviewer_identity` yielded `identity_collision: PASS`
   and `READY_STATIC` *while the operator was the reviewer of record* — the RUNTIME-06 control
   silently defeated.
+
 - **CR-02/CR-03** `5c04721694` — the verb allowlist bounded the verb, not the capability. Ambient
   `GIT_DIR` let the frozen tuple be reconstructed from any repository with clean codes; injected
   `core.fsmonitor` made the allowlisted `status` verb execute an arbitrary program without
   `UnsupportedGitVerbError` ever being raised. Now bounded by an environment allowlist, `-c`
   config overrides, and a repository-confinement check.
+
 - **WR-04** `872eb9996f` — the root cause under CR-01: nothing in `src/` referenced the binding
   artifact's own schema, so its value constraints were inert at runtime.
+
 - **WR-05** `8d28f03ac1` — the last tier-2 conflation, on the evidence-request guard. Same commit
   fixed three defects the re-verification found in the remediation work itself.
 
@@ -153,9 +156,9 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-08-28T20:41:37.433Z (paused), resumed 2026-08-28
-Stopped at: Session resumed from `.planning/HANDOFF.json` + phase 02 `.continue-here.md`.
+Last session: 2026-08-29T00:52:17.026Z
+Stopped at: Phase 3 context gathered
 Running the Phase 2 closing pipeline: (1) verification, (2) code review scoped to the 10 Phase 2
 files, (3) `phase.complete 02`, (4) `/gsd:secure-phase 2`. Verifier re-spawned; the prior verifier
 and reviewer were both stopped before writing any file, so no partial state exists.
-Resume file: `.planning/phases/02-ctrl-039-live-runtime-frozen-binding/.continue-here.md`
+Resume file: .planning/phases/03-real-evidence-acquisition/03-CONTEXT.md

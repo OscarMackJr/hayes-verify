@@ -1,0 +1,67 @@
+{
+  "aggregate_underlying_result": "FAIL",
+  "authorization": {
+    "authorization_id": "AA4-BLUTO-ONE-RUN-002",
+    "consumed": false,
+    "record_kind": "AUTHORIZATION_OF_RECORD",
+    "status": "expired",
+    "window_end_utc": "2026-08-27T17:29:37Z",
+    "window_start_utc": "2026-08-27T16:29:37Z"
+  },
+  "execution_state": "EXECUTION_BLOCKED",
+  "gate_trail": [
+    {
+      "gate": "underlying_results",
+      "outcome": "STOPPED",
+      "unmet_prerequisite": "aa4_real_evidence:FAIL"
+    },
+    {
+      "gate": "run_authorization",
+      "outcome": "STOPPED",
+      "unmet_prerequisite": "ORCH_AUTHORIZATION_EXPIRED"
+    },
+    {
+      "gate": "result_aggregation",
+      "outcome": "PASSED",
+      "unmet_prerequisite": null
+    },
+    {
+      "gate": "record_conformance",
+      "outcome": "ENTERED",
+      "unmet_prerequisite": null
+    },
+    {
+      "gate": "record_persistence",
+      "outcome": "ENTERED",
+      "unmet_prerequisite": null
+    }
+  ],
+  "primary_reason": "ORCH_AUTHORIZATION_EXPIRED",
+  "reason_codes": [
+    "ORCH_AUTHORIZATION_EXPIRED",
+    "ORCH_AUTHORIZATION_NOT_ACTIVE",
+    "ORCH_UNDERLYING_RESULT_FAILED"
+  ],
+  "record_kind": "SEALED_RUN_RECORD",
+  "result_state": "UNRESOLVED",
+  "run_id": "AA4-RUN-AA4-BLUTO-ONE-RUN-002-20260829T000000",
+  "schema_version": "1.0.0",
+  "sealed_at_utc": "2026-08-29T00:00:00+00:00",
+  "underlying_results": [
+    {
+      "classification": "PASS",
+      "primary_reason": null,
+      "source_module": "aa4_github_app_launcher"
+    },
+    {
+      "classification": "PASS",
+      "primary_reason": null,
+      "source_module": "aa4_live_runtime"
+    },
+    {
+      "classification": "FAIL",
+      "primary_reason": "EVIDENCE_PROMOTION_MARKER_PRESENT",
+      "source_module": "aa4_real_evidence"
+    }
+  ]
+}

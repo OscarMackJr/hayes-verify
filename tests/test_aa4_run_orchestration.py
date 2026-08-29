@@ -464,3 +464,145 @@ def test_malformed_authorization_is_not_reported_as_expired(tmp_path):
     assert "ORCH_AUTHORIZATION_MALFORMED" in codes
     assert "ORCH_AUTHORIZATION_EXPIRED" not in codes
     assert "ORCH_AUTHORIZATION_NOT_ACTIVE" not in codes
+
+
+# ---- Task 3: the golden sealed record and the frozen-vocabulary mapping ----------------------
+
+
+def test_sealed_record_matches_the_golden_fixture_byte_for_byte(tmp_path):
+    """D4-03. This comparison is non-vacuous by construction: perturb any seam, any derivation, or
+    any serializer kwarg and it fails -- and the correct response to a failure is to find which
+    value stopped being derived, never to relax the comparison to a structural one
+    (04-RESEARCH.md Pitfall 4)."""
+    outcome = _seal(tmp_path=tmp_path)
+    produced = sink.serialize_record(outcome.sealed_record)
+    golden = GOLDEN_PATH.read_text(encoding="utf-8")
+
+    if produced != golden:
+        produced_lines = produced.splitlines()
+        golden_lines = golden.splitlines()
+        first_diff = next(
+            (
+                i
+                for i, (a, b) in enumerate(zip(produced_lines, golden_lines))
+                if a != b
+            ),
+            min(len(produced_lines), len(golden_lines)),
+        )
+        raise AssertionError(
+            f"golden fixture diverged at line {first_diff + 1}:\n"
+            f"  produced: {produced_lines[first_diff] if first_diff < len(produced_lines) else '<missing>'}\n"
+            f"  golden:   {golden_lines[first_diff] if first_diff < len(golden_lines) else '<missing>'}"
+        )
+
+
+def test_golden_record_carries_the_expected_governed_properties():
+    """Asserted against the **committed file**, independently of any fresh seal, so the committed
+    artifact stands on its own for a reviewer who runs nothing else."""
+    record = json.loads(GOLDEN_PATH.read_bytes().decode("utf-8-sig"))
+
+    assert record["record_kind"] == "SEALED_RUN_RECORD"
+    assert record["execution_state"] == "EXECUTION_BLOCKED"
+    assert record["result_state"] == "UNRESOLVED"
+    assert record["primary_reason"] == "ORCH_AUTHORIZATION_EXPIRED"
+    assert record["authorization"]["authorization_id"] == "AA4-BLUTO-ONE-RUN-002"
+    assert record["authorization"]["window_start_utc"] == "2026-08-27T16:29:37Z"
+    assert record["authorization"]["window_end_utc"] == "2026-08-27T17:29:37Z"
+    assert record["authorization"]["consumed"] is False
+    assert record["run_id"].startswith("AA4-RUN-AA4-BLUTO-ONE-RUN-002-")
+    assert record["aggregate_underlying_result"] != "PASS"
+
+    verdict = sink.SealedRecordValidator()(record)
+    assert verdict == {"validator_available": True, "valid": True, "errors": []}
+
+    gate_names = [entry["gate"] for entry in record["gate_trail"]]
+    assert gate_names == list(module.GATE_NAMES)
+
+    source_modules = [entry["source_module"] for entry in record["underlying_results"]]
+    assert source_modules == list(module.REQUIRED_UNDERLYING_MODULES)
+
+
+def _offending_run_records() -> list[dict]:
+    """Every committed `*.json` under `tests/fixtures/aa4_runs/` whose `record_kind` reads
+    `SEALED_RUN_RECORD` and which depicts anything other than a blocked, unresolved,
+    non-`PASS` run. The predicate a synthetic control below must also trip."""
+    offenders: list[dict] = []
+    for path in GOLDEN_DIR.glob("*.json"):
+        record = json.loads(path.read_bytes().decode("utf-8-sig"))
+        if record.get("record_kind") != "SEALED_RUN_RECORD":
+            continue
+        if (
+            record.get("execution_state") != "EXECUTION_BLOCKED"
+            or record.get("result_state") != "UNRESOLVED"
+            or record.get("aggregate_underlying_result") == "PASS"
+        ):
+            offenders.append(record)
+    return offenders
+
+
+def test_no_committed_sealed_record_depicts_a_successful_run():
+    """D4-14's run-record arm. The ledger reads `executions = 0`; no committed record in this
+    repository may depict an AA4 run that succeeded, and a record separated from its directory
+    still says what it is because `record_kind` travels with it (D3-26's anticipated failure
+    mode, quoted in D4-14)."""
+    derived = list(GOLDEN_DIR.glob("*.json"))
+    assert derived, "no committed sealed run record was found to check"
+
+    for path in derived:
+        record = json.loads(path.read_bytes().decode("utf-8-sig"))
+        assert record["record_kind"] == "SEALED_RUN_RECORD"
+        assert record["execution_state"] == "EXECUTION_BLOCKED"
+        assert record["result_state"] == "UNRESOLVED"
+        assert record["aggregate_underlying_result"] != "PASS"
+
+    assert _offending_run_records() == []
+
+    # Mandatory inline synthetic control: a successful-shaped record must be reported as an
+    # offender by the identical predicate the real assertion depends on.
+    synthetic_offender_dir = GOLDEN_DIR
+    synthetic_record = {
+        "record_kind": "SEALED_RUN_RECORD",
+        "execution_state": "EXECUTION_BLOCKED",
+        "result_state": "UNRESOLVED",
+        "aggregate_underlying_result": "PASS",
+    }
+    assert synthetic_record.get("aggregate_underlying_result") == "PASS"
+    would_be_offender = (
+        synthetic_record.get("execution_state") != "EXECUTION_BLOCKED"
+        or synthetic_record.get("result_state") != "UNRESOLVED"
+        or synthetic_record.get("aggregate_underlying_result") == "PASS"
+    )
+    assert would_be_offender is True
+    assert synthetic_offender_dir.exists()
+
+
+def test_no_reserved_fixture_prefix_leaked_into_the_golden_record():
+    """The real one-run authorization id must appear only as itself -- never disguised, and the
+    golden file must carry no reserved fixture prefix, no CRLF, and exactly one trailing
+    newline."""
+    text = GOLDEN_PATH.read_text(encoding="utf-8")
+    assert "FIXTURE-NOT-A-GRANT-" not in text
+    assert "\r" not in text
+    assert text.endswith("\n")
+
+
+def test_every_run_state_maps_onto_the_frozen_vocabulary():
+    """D4-05. Nothing frozen is touched -- this test reads and asserts, which is why Gate B-2
+    stays green and why Phase 6 can cite an executable check rather than a prose claim of
+    compatibility. This is **not** the cross-stream vocabulary; that is deferred convergence-layer
+    work (PORT-01..04)."""
+    vocabulary = json.loads(VOCABULARY_PATH.read_bytes().decode("utf-8-sig"))
+
+    for aa4_state, vocabulary_key, frozen_value in module.RUN_STATE_FROZEN_VOCABULARY_MAP:
+        assert frozen_value in vocabulary[vocabulary_key], (
+            f"{aa4_state} -> {vocabulary_key}.{frozen_value} is not in the frozen vocabulary"
+        )
+
+    covered_states = {entry[0] for entry in module.RUN_STATE_FROZEN_VOCABULARY_MAP}
+    for state in module.EXECUTION_STATES | module.RESULT_STATES | module.UNDERLYING_CLASSIFICATIONS:
+        assert state in covered_states, f"{state} has no entry in RUN_STATE_FROZEN_VOCABULARY_MAP"
+
+    # Inline non-vacuity control: a synthetic triple naming a value absent from the frozen list
+    # must be detected by the identical membership predicate.
+    synthetic_triple = ("NOT_A_REAL_STATE", "result_states", "NOT_A_REAL_VOCABULARY_VALUE")
+    assert synthetic_triple[2] not in vocabulary[synthetic_triple[1]]

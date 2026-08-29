@@ -155,7 +155,7 @@ Plans:
 - [x] 04-05-PLAN.md — The pure decision module: twenty-nine `ORCH_` codes in three precedence groups, six injected seams none of which accepts a path, a genuinely `PASS`-capable aggregation refused at sealing, and a five-gate trail
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 04-06-PLAN.md — Behavioural suite part one (ORCH-01/02/03): persistence proved by bytes on disk, the field-disjoint state guards, the committed authorization's metadata surviving sealing, and the one golden sealed record byte-compared
+- [x] 04-06-PLAN.md — Behavioural suite part one (ORCH-01/02/03): persistence proved by bytes on disk, the field-disjoint state guards, the committed authorization's metadata surviving sealing, and the one golden sealed record byte-compared
 
 **Wave 5** *(blocked on Wave 4 completion)*
 - [ ] 04-07-PLAN.md — Behavioural suite part two (ORCH-04/05/06): the `PASS` positive control asserted before any suppression, the nine-case suppression matrix, the tier-completeness proof, expiry and already-consumed named distinctly, and the always-complete gate trail

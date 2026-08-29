@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Complete AA4 work - D8 implementation and readiness
 status: executing
-stopped_at: Completed 03-04-PLAN.md
-last_updated: "2026-08-29T13:35:34.522Z"
+stopped_at: Completed 03-05-PLAN.md
+last_updated: "2026-08-29T13:56:51.293Z"
 last_activity: 2026-08-29
 progress:
   total_phases: 6
   completed_phases: 2
   total_plans: 20
-  completed_plans: 16
-  percent: 80
+  completed_plans: 17
+  percent: 85
 ---
 
 # Project State
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 ## Current Position
 
 Phase: 03 (real-evidence-acquisition) — EXECUTING
-Plan: 5 of 8
+Plan: 6 of 8
 Status: Ready to execute
 
 **Phase 2 closed 2026-08-28.** Verification `02-VERIFICATION.md`: 5/5 criteria, run twice — once at
@@ -62,7 +62,7 @@ WR-07, WR-08 (the `cwd=`/PATH-resolution half; `timeout` was done), IN-01..05.
 
 Last activity: 2026-08-29
 
-Progress: [████████░░] 80%
+Progress: [█████████░] 85%
 
 ## Performance Metrics
 
@@ -100,6 +100,7 @@ Progress: [████████░░] 80%
 | Phase 03 P02 | 15min | 3 tasks | 9 files |
 | Phase 03 P03 | 35min | 2 tasks | 2 files |
 | Phase 03 P04 | 40min | 3 tasks | 4 files |
+| Phase 03 P05 | 45min | 3 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -142,6 +143,8 @@ Recent decisions affecting current work:
 - [Phase 03-03]: test_schema_path_outside_the_frozen_bundle_is_refused parametrized over the three traversal payloads via pytest.mark.parametrize rather than one looping test, so each payload counts individually toward the plan's at-least-14-passed floor
 - [Phase ?]: [Phase 03-04]: monkeypatch.setattr(aa4_fixture_evidence_provider, 'EVIDENCE_FIXTURE_DIR', fixture_dir) redirects the module's confinement boundary in test_malformed_fixture_is_classified_not_raised, since build_fixture_evidence_record's _require_in_fixture_dir would otherwise raise FixturePathOutsideEvidenceDirectoryError before the JSON-parse path the test names is ever reached
 - [Phase ?]: [Phase 03-04]: evidence_id derived as f'{request_id}-{fixture_path.stem}' -- Claude's discretion per the plan, only requiring determinism derived from request_id and the fixture stem
+- [Phase 03-05]: acquire_governed_evidence: authorization check evaluated unconditionally with no static-mode bypass; fixture evidence and governed provenance seams both skipped when authorization blocks (D3-04) — Matches the plan's Task 3 pairing of the two seams in the non-blocked branch; against the committed AA4-BLUTO-ONE-RUN-002 record the executed result is BLOCKED/EVIDENCE_AUTHORIZATION_EXPIRED with EVIDENCE_AUTHORIZATION_UNATTRIBUTABLE also reported
+- [Phase 03-05]: _Message(NamedTuple) wraps the message table so NamedTuple is genuinely used from Task 1, keeping ruff F401 green while writing the plan's exact three-name import block complete from the start — Measured empirically: a plain tuple-of-tuples leaves NamedTuple and Protocol unused after Task 1 alone, which ruff's default F401 flags; Protocol carried a transient noqa through Task 1 only, removed once Task 2's seam classes used it
 
 ### Pending Todos
 
@@ -169,8 +172,8 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-08-29T13:35:34.502Z
-Stopped at: Completed 03-04-PLAN.md
+Last session: 2026-08-29T13:56:51.280Z
+Stopped at: Completed 03-05-PLAN.md
 Running the Phase 2 closing pipeline: (1) verification, (2) code review scoped to the 10 Phase 2
 files, (3) `phase.complete 02`, (4) `/gsd:secure-phase 2`. Verifier re-spawned; the prior verifier
 and reviewer were both stopped before writing any file, so no partial state exists.

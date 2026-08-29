@@ -119,7 +119,7 @@ Plans:
 - [x] 03-04-PLAN.md — The one deliberately-impure module: fixture reads, clock, digests, and contracts-shaped provenance, all exposed through zero-argument callables returning already-read data
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 03-05-PLAN.md — The pure decision module: holds no capability, reached only through four injected zero-argument seams, never raises, returns exactly one governed envelope
+- [x] 03-05-PLAN.md — The pure decision module: holds no capability, reached only through four injected zero-argument seams, never raises, returns exactly one governed envelope
 
 **Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 03-06-PLAN.md — Behavioural suite: one dedicated test per governed stop asserting its own reason code, the EVIDENCE-01/04 record properties, and the envelope structure pins

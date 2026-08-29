@@ -166,3 +166,63 @@ def test_phase_two_check_names_validate():
         "detail": {},
     }
     Draft202012Validator(schema).validate(record)
+
+
+def test_phase_three_check_names_validate():
+    phase_three_check_names = [
+        "authorization",
+        "provenance_stamp",
+        "contract_conformance",
+        "evidence_source",
+        "promotion_boundary",
+    ]
+    schema = _schema()
+    assert set(phase_three_check_names) <= set(
+        schema["$defs"]["check"]["properties"]["check"]["enum"]
+    )
+
+    record = {
+        "schema_version": "1.0.0",
+        "module": "aa4_real_evidence",
+        "mode": "STATIC",
+        "state": "READY_STATIC",
+        "reasons": [],
+        "primary_reason": None,
+        "checks": [
+            {"check": name, "verdict": "PASS", "reason_codes": []}
+            for name in phase_three_check_names
+        ],
+        "provenance": _provenance(),
+        "detail": {},
+    }
+    Draft202012Validator(schema).validate(record)
+
+
+def test_phase_three_check_enum_is_exactly_thirteen_values():
+    schema = _schema()
+    enum = schema["$defs"]["check"]["properties"]["check"]["enum"]
+    assert enum == [
+        "identity",
+        "scope",
+        "permissions",
+        "credential",
+        "tuple_reconstruction",
+        "revision_match",
+        "request_method",
+        "identity_collision",
+        "authorization",
+        "provenance_stamp",
+        "contract_conformance",
+        "evidence_source",
+        "promotion_boundary",
+    ]
+
+    phase_one_check_names = ["identity", "scope", "permissions", "credential"]
+    phase_two_check_names = [
+        "tuple_reconstruction",
+        "revision_match",
+        "request_method",
+        "identity_collision",
+    ]
+    assert set(phase_one_check_names) <= set(enum)
+    assert set(phase_two_check_names) <= set(enum)

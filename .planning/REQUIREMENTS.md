@@ -34,7 +34,7 @@
 ### Real Evidence Acquisition — `aa4_real_evidence.py`
 
 - [x] **EVIDENCE-01**: Operator can acquire evidence through a single governed surface that stamps provenance on every record
-- [ ] **EVIDENCE-02**: Evidence surface refuses to run without an active, unexpired, attributable one-run authorization
+- [x] **EVIDENCE-02**: Evidence surface refuses to run without an active, unexpired, attributable one-run authorization
 - [x] **EVIDENCE-03**: Evidence surface returns a governed BLOCKED result when authorization is absent or expired — never an inferred PASS or FAIL
 - [ ] **EVIDENCE-04**: Evidence records are schema-conformant and validate against the existing contracts layer
 - [ ] **EVIDENCE-05**: Evidence surface never promotes evidence into the EMS authoritative set, per the `AUTHORITY.md` boundary
@@ -114,7 +114,7 @@ Deferred. Tracked but not in this roadmap.
 | RUNTIME-05 | Phase 2 | Complete |
 | RUNTIME-06 | Phase 2 | Complete |
 | EVIDENCE-01 | Phase 3 | Complete |
-| EVIDENCE-02 | Phase 3 | Pending |
+| EVIDENCE-02 | Phase 3 | Complete |
 | EVIDENCE-03 | Phase 3 | Complete |
 | EVIDENCE-04 | Phase 3 | Pending |
 | EVIDENCE-05 | Phase 3 | Pending |

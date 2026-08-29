@@ -142,3 +142,12 @@ None - no external service configuration required.
 ---
 *Phase: 04-run-orchestration*
 *Completed: 2026-08-29*
+
+## Self-Check: PASSED
+
+- FOUND: schemas/aa4_sealed_run_record.schema.json
+- FOUND: tests/test_aa4_sealed_run_record_schema.py
+- FOUND: .planning/phases/04-run-orchestration/04-02-SUMMARY.md
+- FOUND commit: 4292d4f91f (Task 1)
+- FOUND commit: 59d27d4841 (Task 2)
+- FOUND commit: e9d0759e7e (Summary)

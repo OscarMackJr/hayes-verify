@@ -43,15 +43,20 @@ every other Phase 4 file -- mirroring `_THIS_FILE_ENTRY`'s documented exclusion 
 
 from __future__ import annotations
 
+import ast
 from pathlib import Path
 
+import pytest
 from test_aa4_launcher_purity import (
     ALLOWED_IMPORTS,
+    FIRST_PARTY,
     REPO_ROOT,
     _contains_key_material,
     assert_pure,
     import_closure,
 )
+
+from hayes_verify import aa4_real_evidence, aa4_run_orchestration
 
 # The sixteen Phase 4 files owned at this point (this plan's own <interfaces> enumeration).
 PHASE_FOUR_FILES_OWNED: tuple[str, ...] = (
@@ -211,3 +216,248 @@ def test_phase_four_files_exist_and_carry_no_key_material():
         "-----BEGIN RSA PRIVATE KEY-----\nMIIsyntheticControlOnly\n-----END RSA PRIVATE KEY-----"
     )
     assert _contains_key_material(synthetic_control)
+
+
+# ---- Gate F-1 / F-2, the provider non-import gate, and the sole-writer sweep ------------------
+
+ORCHESTRATION_MODULE = REPO_ROOT / "src" / "hayes_verify" / "aa4_run_orchestration.py"
+SINK_MODULE = REPO_ROOT / "src" / "hayes_verify" / "aa4_run_record_sink.py"
+
+# D4-08's one sanctioned first-party import. `assert_pure` follows it transitively (the same
+# mechanism `tests/fixtures/aa4_purity/violator_transitive_first_party.py` proves) and finds
+# `aa4_real_evidence.py`'s own closure clean ({__future__, typing}) -- but `assert_pure`'s blanket
+# `tops <= ALLOWED_IMPORTS` rule has no exception for a first-party import at all, sanctioned or
+# not, so it cannot be called directly against a module that legitimately has one. See
+# `test_orchestration_import_closure_is_allowlisted` below for the empirical proof and the
+# constructive gate this file builds instead.
+_DISALLOWED_CAPABILITY_MODULES: tuple[str, ...] = (
+    "pathlib",
+    "io",
+    "os",
+    "json",
+    "hashlib",
+    "datetime",
+    "jsonschema",
+    "referencing",
+)
+
+
+def test_orchestration_import_closure_is_allowlisted():
+    """Gate F-1, adapted for the one sanctioned first-party import D4-08 requires.
+
+    `assert_pure` cannot be called directly here: its blanket `tops <= ALLOWED_IMPORTS` rule
+    treats ANY first-party import as disallowed, sanctioned or not, so calling it against this
+    module raises for the sanctioned import alone, never a genuine violation. Demonstrated below,
+    not merely asserted in prose -- the same discipline `CLAUDE.md` requires of every mitigation
+    in this phase.
+
+    In its place: the closure's tops, once the sanctioned `hayes_verify` exception is set aside,
+    must be exactly `ALLOWED_IMPORTS`; no dynamic/forbidden call site (`FORBIDDEN_CALLS`) may
+    exist; and each capability-bearing module below must be individually absent, so a write route
+    through any of them is ruled out by name rather than only by omission. Both halves of the
+    capability claim are stated together: `tests/fixtures/aa4_purity/violator_file_write.py`
+    (already proved by `test_purity_assertion_rejects_known_violation`) demonstrates the analyser
+    detects `open`, and this closure assertion rules out the modules a write could otherwise be
+    reached through.
+    """
+    # Empirical proof of the claim above: calling `assert_pure` directly raises for the sanctioned
+    # import, not a real violation.
+    with pytest.raises(AssertionError, match=r"disallowed imports.*hayes_verify"):
+        assert_pure(ORCHESTRATION_MODULE, "hayes_verify.aa4_run_orchestration")
+
+    tops, dynamic = import_closure(ORCHESTRATION_MODULE, "hayes_verify.aa4_run_orchestration")
+    assert not dynamic, f"orchestration module carries dynamic/IO call site(s): {dynamic}"
+
+    non_first_party_tops = {
+        top for top in tops if top != FIRST_PARTY and not top.startswith(FIRST_PARTY + ".")
+    }
+    assert non_first_party_tops <= ALLOWED_IMPORTS, (
+        f"orchestration import closure carries disallowed imports: "
+        f"{sorted(non_first_party_tops - ALLOWED_IMPORTS)}"
+    )
+
+    for capability_module in _DISALLOWED_CAPABILITY_MODULES:
+        assert capability_module not in tops, (
+            f"orchestration import closure carries capability-bearing module {capability_module!r}"
+        )
+
+    # Non-vacuity, mandatory: the underlying analyser's own non-vacuity is already proved in
+    # tests/test_aa4_launcher_purity.py (nine violator fixtures rejected, one clean control
+    # accepted) -- see test_purity_analyser_is_the_launcher_gates_analyser above. This reproduces
+    # the same network-import detection through THIS gate's own narrower assertion, so setting the
+    # first-party exception aside is not a silent hole in the detection itself.
+    fake_tops = {"__future__", "typing", FIRST_PARTY, "socket"}
+    fake_non_first_party = {
+        top for top in fake_tops if top != FIRST_PARTY and not top.startswith(FIRST_PARTY + ".")
+    }
+    assert not (fake_non_first_party <= ALLOWED_IMPORTS)
+
+
+def _import_targets(source_text: str) -> set[str]:
+    """Parse `source_text` and return every `Import`/`ImportFrom` target string.
+
+    For `import a.b` this returns `{"a.b"}`. For `from a.b import c` this returns
+    `{"a.b", "a.b.c"}` -- `c` may be a submodule, mirroring the Phase 2/3 purity files' identical
+    helper, operating on raw source text for one file at a time.
+    """
+    tree = ast.parse(source_text)
+    targets: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                targets.add(alias.name)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            targets.add(node.module)
+            for alias in node.names:
+                if alias.name != "*":
+                    targets.add(f"{node.module}.{alias.name}")
+    return targets
+
+
+_FORBIDDEN_PROVIDER_IMPORTS: frozenset[str] = frozenset(
+    {
+        "hayes_verify.aa4_run_record_sink",
+        "hayes_verify.aa4_github_app_launcher",
+        "hayes_verify.aa4_live_runtime",
+        "hayes_verify.aa4_fixture_evidence_provider",
+        "hayes_verify.aa4_evidence_contract",
+        "hayes_verify.contracts",
+        "hayes_verify.orchestration",
+    }
+)
+_SANCTIONED_FIRST_PARTY_IMPORT = "hayes_verify.aa4_real_evidence"
+_SANCTIONED_IMPORTED_NAME = "normalize_utc_instant"
+
+
+def test_orchestration_does_not_import_its_providers():
+    """The AST import-target gate, with its one sanctioned exception (D4-08).
+
+    Uses AST import targets, not a raw substring scan: the module's own docstring legitimately
+    names the sibling modules in prose (see `aa4_run_orchestration.py`'s own docstring), and a
+    substring scan would fire on that intentional documentation (the 02-05 lesson).
+    """
+    source = ORCHESTRATION_MODULE.read_text(encoding="utf-8")
+    targets = _import_targets(source)
+
+    offenders = targets & _FORBIDDEN_PROVIDER_IMPORTS
+    assert offenders == set(), f"orchestration module imports forbidden provider(s): {offenders}"
+
+    hayes_verify_targets = {
+        target for target in targets if target == FIRST_PARTY or target.startswith(FIRST_PARTY + ".")
+    }
+    assert hayes_verify_targets == {
+        _SANCTIONED_FIRST_PARTY_IMPORT,
+        f"{_SANCTIONED_FIRST_PARTY_IMPORT}.{_SANCTIONED_IMPORTED_NAME}",
+    }, (
+        f"orchestration module's hayes_verify import target(s) are not exactly the sanctioned "
+        f"exception: {hayes_verify_targets}"
+    )
+
+    # Non-vacuity, mandatory: a synthetic source containing the forbidden import must be reported.
+    synthetic_source = "import hayes_verify.aa4_run_record_sink\n"
+    assert "hayes_verify.aa4_run_record_sink" in _import_targets(synthetic_source)
+
+
+def test_normalize_utc_instant_is_imported_not_reimplemented():
+    """D4-08's rule and the same discipline that governs `assert_pure` itself (D3-24, F-1): reuse
+    by import, never by copy. Proved three ways: object identity, source-text absence of a
+    redefinition, and AST absence of a same-named function.
+    """
+    assert aa4_run_orchestration.normalize_utc_instant is aa4_real_evidence.normalize_utc_instant
+
+    source = ORCHESTRATION_MODULE.read_text(encoding="utf-8")
+    assert "def normalize_utc_instant" not in source
+
+    tree = ast.parse(source)
+    function_names = {node.name for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)}
+    assert "normalize_utc_instant" not in function_names
+
+
+_NETWORK_CAPABLE_MODULES: frozenset[str] = frozenset(
+    {
+        "subprocess",
+        "socket",
+        "http",
+        "urllib",
+        "requests",
+        "httpx",
+        "ftplib",
+        "telnetlib",
+        "smtplib",
+        "asyncio",
+    }
+)
+
+
+def test_phase_four_network_capable_imports_are_confined():
+    """Gate F-2, the stronger claim -- Phase 4's impure modules (the sink and the validator it
+    hosts) need only `json`, `hashlib`, `pathlib`, and `jsonschema`; orchestration is
+    capability-free. As in Phase 3, the phase can assert the absence of all ten network-capable
+    modules outright rather than confining any one of them to a single file.
+    """
+    scanned = [entry for entry in PHASE_FOUR_FILES_OWNED if entry.endswith(".py")]
+    assert len(scanned) >= 3, f"network-import scan set suspiciously small: {scanned}"
+
+    offenders: dict[str, set[str]] = {}
+    for entry in scanned:
+        targets = _import_targets((REPO_ROOT / entry).read_text(encoding="utf-8"))
+        heads = {target.split(".")[0] for target in targets}
+        found = (targets | heads) & _NETWORK_CAPABLE_MODULES
+        if found:
+            offenders[entry] = found
+    assert offenders == {}, f"network-capable import found in phase 4 file(s): {offenders}"
+
+    # Non-vacuity, mandatory: one synthetic control per forbidden family.
+    assert "subprocess" in _import_targets("import subprocess\n")
+    assert "socket" in _import_targets("import socket\n")
+    assert "urllib.request" in _import_targets("from urllib import request\n")
+    assert "asyncio" in _import_targets("import asyncio\n")
+
+
+_WRITE_CAPABLE_ATTRS: frozenset[str] = frozenset({"write_text", "write_bytes", "mkdir", "touch"})
+
+
+def _write_capable_call_sites(source_text: str) -> set[str]:
+    """Parse `source_text` and return every called-or-attribute name that can write: `open`, plus
+    any of the four path-mutation attribute calls in `_WRITE_CAPABLE_ATTRS`."""
+    tree = ast.parse(source_text)
+    found: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            name = getattr(node.func, "id", None) or getattr(node.func, "attr", None)
+            if name == "open" or name in _WRITE_CAPABLE_ATTRS:
+                found.add(name)
+    return found
+
+
+def test_sink_module_is_the_only_writer_in_phase_four():
+    """The new gate this phase needs that no prior phase did: the phase's write capability lives
+    in exactly one file. Test files are excluded from the scan set for this arm -- a test
+    legitimately writes into `tmp_path` -- stated explicitly here and scoped to this arm only.
+    """
+    scanned = [
+        entry
+        for entry in PHASE_FOUR_FILES_OWNED
+        if entry.endswith(".py") and not entry.startswith("tests/")
+    ]
+    assert len(scanned) >= 2, f"sole-writer scan set suspiciously small: {scanned}"
+
+    offenders: set[str] = set()
+    for entry in scanned:
+        text = (REPO_ROOT / entry).read_text(encoding="utf-8")
+        if _write_capable_call_sites(text):
+            offenders.add(entry)
+
+    assert offenders == {"src/hayes_verify/aa4_run_record_sink.py"}, (
+        f"write capability found in unexpected file(s), or missing from the expected one: "
+        f"{offenders}"
+    )
+
+    # Non-vacuity, mandatory: the existing violator fixture -- proved by
+    # test_purity_assertion_rejects_known_violation to trip `assert_pure` on `open` -- must be
+    # reported as an offender by this predicate too, proving the sweep discriminates on the
+    # capability itself rather than on the filename.
+    violator_source = (
+        REPO_ROOT / "tests" / "fixtures" / "aa4_purity" / "violator_file_write.py"
+    ).read_text(encoding="utf-8")
+    assert _write_capable_call_sites(violator_source)

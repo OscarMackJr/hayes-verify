@@ -89,8 +89,8 @@ inspection was not performed in this session, and is recorded that way, not inve
 - **Task 3 — Human code inspection (`checkpoint:human-verify gate="blocking"`):** **NOT PERFORMED.**
   No human ruling was sought or given in this execution session. Per `CLAUDE.md` § Human checkpoints
   and this plan's own `<checkpoint_protocol>`, the executing agent may not perform, approve, or
-  invent this ruling. See `## Checkpoint — ROADMAP criterion 3 (blocking human code inspection)`
-  below for the record and the prepared (non-binding) recommendation.
+  invent this ruling. See the Checkpoint section further below (heading: ROADMAP criterion 3,
+  blocking human code inspection) for the record and the prepared (non-binding) recommendation.
 
 ## Performance
 
@@ -112,8 +112,8 @@ inspection was not performed in this session, and is recorded that way, not inve
   occurs — proved via six inline synthetic controls covering all four states plus the three ways
   `DEFECT` arises, including the exact case that was Phase 2's residual weakness (neither marker
   present). `test_no_summary_in_the_phase_claims_a_ruling_without_the_verbatim_marker` sweeps every
-  `*-SUMMARY.md` in the phase directory for the Phase 1 shape — approval prose asserted without
-  `DEVELOPER RESPONSE (VERBATIM):` — with its own offender control (T-3-60).
+  `*-SUMMARY.md` in the phase directory for the Phase 1 shape — approval prose asserted without the
+  verbatim-response marker — with its own offender control (T-3-60).
 - **Task 2:** Full Phase 3 gate executed and recorded (see below). 405 passed, 1 skipped
   (the not-yet-written `03-08-SUMMARY.md`, expected at Task 2's execution time), 0 failed, 0
   errors. Scoped lint over Phase 3's ten Python files: clean. `pyproject.toml` and `contracts.py`
@@ -508,9 +508,37 @@ below the plan's stated "at least 249" floor**
   coarser untracked *count* shows the one-entry discrepancy.
 - **Committed in:** N/A (finding recorded in this SUMMARY; no commit required).
 
+**2. [Rule 1 - Bug, in this SUMMARY's own draft] This SUMMARY's own prose initially tripped
+`test_every_phase_three_checkpoint_summary_is_in_a_permissible_state`, forcing `DEFECT`**
+- **Found during:** the post-write full-suite run (`./.venv/Scripts/python.exe -m pytest -q`), after
+  `03-08-SUMMARY.md` was first committed — the moment the file stopped being "does not exist yet"
+  and the test's explicit skip stopped applying.
+- **Issue:** an earlier draft of the `## Status` section referenced the checkpoint heading verbatim
+  (`` See `## Checkpoint — ROADMAP criterion 3 (blocking human code inspection)` below `` ), and the
+  Task 1 accomplishments bullet quoted the verbatim-response marker literally while describing
+  `test_no_summary_in_the_phase_claims_a_ruling_without_the_verbatim_marker`. Because `_summary_
+  state` locates the ruling section by the **first** occurrence of the heading text, both of these
+  earlier, purely descriptive occurrences moved the section boundary earlier than the real
+  `## Checkpoint —` heading — and within that earlier boundary, both markers (`RULING NOT
+  PERFORMED` at line 46 in the frontmatter and the quoted verbatim-marker literal) appeared without
+  `PARTIAL RULING`, which is exactly the `DEFECT` state by design. This is the precise failure mode
+  the gate exists to catch, now caught against this very file rather than a hypothetical one.
+- **Fix:** reworded both prose references to describe the heading and marker without reproducing
+  their exact literal text (`"the Checkpoint section further below (heading: ROADMAP criterion 3,
+  blocking human code inspection)"` and `"the verbatim-response marker"`), leaving the real heading
+  at line 401 as the first and only occurrence.
+- **Files modified:** `.planning/phases/03-real-evidence-acquisition/03-08-SUMMARY.md`.
+- **Verification:** `./.venv/Scripts/python.exe -m pytest tests/test_aa4_real_evidence_checkpoint_
+  record.py -v` → 3 passed. The classifier command
+  (`... c._summary_state(pathlib.Path('.planning/phases/03-real-evidence-acquisition/03-08-
+  SUMMARY.md').read_text(...))`) → prints `NOT PERFORMED`, never `DEFECT`. Full suite re-run:
+  **406 passed, 0 skipped, 0 failed** (the skip that applied during Task 2's gate run no longer
+  applies now that this SUMMARY exists and is well-formed).
+- **Committed in:** the plan-metadata commit alongside this SUMMARY's final version.
+
 ---
 
-**Total deviations:** 1 investigated finding, 0 auto-fixed code changes.
+**Total deviations:** 2 (1 investigated finding, 1 auto-fixed bug in this document's own draft).
 **Impact on plan:** No scope creep, no weakening of any gate. The finding does not indicate
 destructive action by this plan and is surfaced for the record rather than concealed.
 

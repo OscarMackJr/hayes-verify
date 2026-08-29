@@ -161,7 +161,7 @@ Plans:
 - [x] 04-07-PLAN.md — Behavioural suite part two (ORCH-04/05/06): the `PASS` positive control asserted before any suppression, the nine-case suppression matrix, the tier-completeness proof, expiry and already-consumed named distinctly, and the always-complete gate trail
 
 **Wave 6** *(blocked on Wave 5 completion)*
-- [ ] 04-08-PLAN.md — Structural gates: F-1 import closure with its one sanctioned first-party import, F-2 network-capable confinement, the sole-writer sweep, B-1 no-promotion, the tree-derived file surface, the reserved-prefix coverage, the key-material sweep, and the threat-model gate-name existence check
+- [x] 04-08-PLAN.md — Structural gates: F-1 import closure with its one sanctioned first-party import, F-2 network-capable confinement, the sole-writer sweep, B-1 no-promotion, the tree-derived file surface, the reserved-prefix coverage, the key-material sweep, and the threat-model gate-name existence check
 
 **Wave 7** *(blocked on Wave 6 completion)*
 - [ ] 04-09-PLAN.md — Phase gate: full suite under the bound interpreter, evidence-root attestation, preservation attestation, the mitigation-enforcement audit, the validation map, and D4-15's blocking human ruling on the two capabilities this phase introduces — *not performed as of plan time*

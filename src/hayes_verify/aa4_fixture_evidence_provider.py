@@ -37,6 +37,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
@@ -44,6 +46,7 @@ from hayes_verify.aa4_evidence_contract import (
     CONTRACT_VERSION,
     CONTROL_ID_EMS_FORM,
     WAVE,
+    evidence_record_errors,
 )
 
 REPOSITORY_ROOT: Final[Path] = Path(__file__).resolve().parents[2]
@@ -164,3 +167,196 @@ def build_fixture_evidence_record(
         ),
         "sensitive": False,
     }
+
+
+_CANONICAL_UTC_SUFFIX: Final[str] = "+00:00"
+_ZULU_UTC_SUFFIX: Final[str] = "Z"
+_CANONICAL_UTC_LENGTH: Final[int] = 25
+_ZULU_UTC_LENGTH: Final[int] = 20
+
+
+def normalize_utc_instant(value: object) -> str | None:
+    """Normalize a UTC instant to the canonical 25-character `YYYY-MM-DDTHH:MM:SS+00:00` form.
+
+    Accepts exactly the two live forms in this repository: the `+00:00` form this codebase emits
+    (`provenance.py:24`, `tests/test_aa4_governed_result_schema.py:22`) and the `Z` form the
+    committed authorization record and `handoff.md:23` use verbatim. Anything else -- malformed,
+    empty, whitespace-only, or truncated -- returns `None` rather than a plausible-looking
+    fallback (D-11: a malformed value must not read as a valid one).
+
+    This function exists because `'Z'` (0x5A) sorts above `'+'` (0x2B), so a naive lexicographic
+    comparison of the two live forms is wrong for identical instants (D3-09). Normalizing both to
+    one canonical string before anything compares them makes that comparison unnecessary.
+    """
+    if not isinstance(value, str):
+        return None
+    if len(value) == _CANONICAL_UTC_LENGTH and value.endswith(_CANONICAL_UTC_SUFFIX):
+        candidate = value
+    elif len(value) == _ZULU_UTC_LENGTH and value.endswith(_ZULU_UTC_SUFFIX):
+        candidate = value[: -len(_ZULU_UTC_SUFFIX)] + _CANONICAL_UTC_SUFFIX
+    else:
+        return None
+    try:
+        datetime.strptime(candidate, "%Y-%m-%dT%H:%M:%S%z")
+    except ValueError:
+        return None
+    return candidate
+
+
+# The zero-argument contract below is what makes plan 03-05's purity claim true rather than
+# merely passing (D3-18, T-3-19): `test_every_seam_call_signature_is_zero_argument` asserts every
+# `__call__` here takes only `self`, with an inline control class whose `__call__` takes a `path`
+# and must be reported as an offender. No seam here accepts a `Path` or any other argument --
+# everything a seam needs is bound in `__init__`, following
+# `aa4_git_object_provider.GitObjectSnapshotProvider.__init__` (`:214-230`).
+
+
+def _read_authorization_contract(artifact_path: Path) -> dict:
+    """Shared `AuthorizationProvider` implementation both authorization seams return.
+
+    A missing file and a present-but-unparsable file are distinguishable by key combination,
+    never by exception (D-11): absence yields `authorization_present` `False` with `parse_error`
+    `None`; a malformed JSON body yields `authorization_present` `True` with `authorization`
+    `None` and `parse_error` set to the exception's type name -- classified, never propagated,
+    following `aa4_git_object_provider.py:254-261`.
+    """
+    relative = _repository_relative(artifact_path)
+    if not artifact_path.exists():
+        return {
+            "artifact_path": relative,
+            "authorization_present": False,
+            "authorization": None,
+            "parse_error": None,
+        }
+    try:
+        payload = json.loads(artifact_path.read_bytes().decode("utf-8-sig"))
+    except Exception as exc:  # noqa: BLE001 -- classify, never propagate (D-05)
+        return {
+            "artifact_path": relative,
+            "authorization_present": True,
+            "authorization": None,
+            "parse_error": type(exc).__name__,
+        }
+    return {
+        "artifact_path": relative,
+        "authorization_present": True,
+        "authorization": payload,
+        "parse_error": None,
+    }
+
+
+class UtcClock:
+    """`ClockProvider` seam: the current instant, normalized to the canonical 25-character
+    `+00:00` form with sub-second precision truncated. `now_factory` is bound at construction
+    time for testability -- the `__call__` itself takes no argument."""
+
+    def __init__(self, now_factory: Callable[[], datetime] | None = None) -> None:
+        self._now_factory = now_factory or (lambda: datetime.now(UTC))
+
+    def __call__(self) -> str:
+        instant = self._now_factory().astimezone(UTC).replace(microsecond=0)
+        return instant.strftime("%Y-%m-%dT%H:%M:%S") + _CANONICAL_UTC_SUFFIX
+
+
+class CommittedAuthorizationSource:
+    """`AuthorizationProvider` seam over the committed `AA4-BLUTO-ONE-RUN-002` record of record
+    (D3-05). `artifact_path` is bound at construction time; the call itself takes no argument."""
+
+    def __init__(self, artifact_path: Path = COMMITTED_AUTHORIZATION_PATH) -> None:
+        self._artifact_path = artifact_path
+
+    def __call__(self) -> dict:
+        return _read_authorization_contract(self._artifact_path)
+
+
+class FixtureAuthorizationSource:
+    """`AuthorizationProvider` seam over an injected fixture path confined to
+    `EVIDENCE_FIXTURE_DIR` at construction time (D3-05, T-3-25). This is what tests inject to
+    reach the record-producing path without touching the committed record."""
+
+    def __init__(self, fixture_path: Path) -> None:
+        self._fixture_path = _require_in_fixture_dir(fixture_path)
+
+    def __call__(self) -> dict:
+        return _read_authorization_contract(self._fixture_path)
+
+
+class FixtureEvidenceSource:
+    """`FixtureEvidenceProvider` seam: assembles one contracts-shaped evidence record per
+    committed observation fixture. The file list is derived by globbing `fixture_dir` for
+    `EVIDENCE_FIXTURE_GLOB` in sorted order -- never a hard-coded filename list (D3-22, T-2-43
+    avoidance). Every returned record is run through `evidence_record_errors`; a non-empty error
+    list is recorded in `record_validation_errors` keyed by `evidence_id` without dropping the
+    record (D-07). A read or parse failure classifies `read_error` and leaves `records` empty --
+    this seam must never raise on a governance-relevant condition (D-05)."""
+
+    def __init__(
+        self,
+        *,
+        request_id: str,
+        collected_at_utc: str,
+        repository_commit_sha: str,
+        fixture_dir: Path = EVIDENCE_FIXTURE_DIR,
+    ) -> None:
+        self._request_id = request_id
+        self._collected_at_utc = collected_at_utc
+        self._repository_commit_sha = repository_commit_sha
+        self._fixture_dir = fixture_dir
+
+    def __call__(self) -> dict:
+        relative_dir = _repository_relative(self._fixture_dir)
+        try:
+            fixture_paths = sorted(self._fixture_dir.glob(EVIDENCE_FIXTURE_GLOB))
+        except OSError as exc:
+            return {
+                "fixture_directory": relative_dir,
+                "records": [],
+                "record_validation_errors": [],
+                "read_error": type(exc).__name__,
+            }
+
+        records: list[dict] = []
+        record_validation_errors: list[dict] = []
+        read_error: str | None = None
+        for fixture_path in fixture_paths:
+            try:
+                record = build_fixture_evidence_record(
+                    fixture_path=fixture_path,
+                    request_id=self._request_id,
+                    collected_at_utc=self._collected_at_utc,
+                    repository_commit_sha=self._repository_commit_sha,
+                )
+            except Exception as exc:  # noqa: BLE001 -- classify, never propagate (D-05)
+                read_error = type(exc).__name__
+                records = []
+                record_validation_errors = []
+                break
+            errors = evidence_record_errors(record)
+            records.append(record)
+            if errors:
+                record_validation_errors.append(
+                    {"evidence_id": record["evidence_id"], "errors": errors}
+                )
+
+        return {
+            "fixture_directory": relative_dir,
+            "records": records,
+            "record_validation_errors": record_validation_errors,
+            "read_error": read_error,
+        }
+
+
+class GovernedProvenanceSource:
+    """`GovernedProvenanceProvider` seam: the five-key governed-result provenance
+    (`build_governed_provenance`), stamped on the single returned envelope. `collected_at_utc` and
+    `repository_commit_sha` are bound at construction time; the call itself takes no argument."""
+
+    def __init__(self, *, collected_at_utc: str, repository_commit_sha: str) -> None:
+        self._collected_at_utc = collected_at_utc
+        self._repository_commit_sha = repository_commit_sha
+
+    def __call__(self) -> dict:
+        return build_governed_provenance(
+            collected_at_utc=self._collected_at_utc,
+            repository_commit_sha=self._repository_commit_sha,
+        )

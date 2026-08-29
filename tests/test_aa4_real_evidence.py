@@ -575,6 +575,53 @@ def test_pure_and_provider_normalizers_agree(value):
 
 
 # ==================================================================================================
+# CR-01 remediation: a fixture-read failure reported through the contract's `read_error` key must
+# never be silently treated as "zero fixtures, all clear".
+# ==================================================================================================
+
+
+def _read_error_evidence_seam(read_error: str = "JSONDecodeError"):
+    """A `FixtureEvidenceProvider` seam returning exactly the shape the real
+    `FixtureEvidenceSource` returns on a parse failure (`aa4_fixture_evidence_provider.py:330`):
+    `records`/`record_validation_errors` reset to `[]`, `read_error` set to the exception's type
+    name."""
+
+    def _seam() -> dict:
+        return {
+            "fixture_directory": str(FIXTURE_DIR),
+            "records": [],
+            "record_validation_errors": [],
+            "read_error": read_error,
+        }
+
+    return _seam
+
+
+def test_fixture_read_error_is_a_governed_stop_not_an_inferred_pass():
+    """CR-01: pre-fix, `_call_fixture_evidence_provider` never read the `read_error` key, so this
+    exact input -- a valid, in-window authorization and a fixture seam reporting a genuine read
+    failure -- produced `state: "READY_STATIC"` with all five checks `PASS` and `reasons: []`.
+    Reproduced verbatim against the pre-fix module (03-REMEDIATION.md records the captured
+    output). The fix must flip this to a governed `BLOCKED` stop naming
+    `EVIDENCE_FIXTURE_RESULT_MALFORMED`, never an inferred pass over zero records."""
+    envelope = _run(evidence_provider=_read_error_evidence_seam())
+    assert envelope["state"] == "BLOCKED"
+    codes = _codes(envelope)
+    assert module.EVIDENCE_FIXTURE_RESULT_MALFORMED in codes
+    assert envelope["primary_reason"] == module.EVIDENCE_FIXTURE_RESULT_MALFORMED
+    evidence_source_check = next(
+        check for check in envelope["checks"] if check["check"] == "evidence_source"
+    )
+    assert evidence_source_check["verdict"] == "FAIL"
+
+    # Positive control, in the same test: a read_error of None (the real provider's success
+    # shape) must not itself trip this code -- proves the check is reading the field's value,
+    # not merely its presence.
+    clean_envelope = _run(evidence_provider=_read_error_evidence_seam(read_error=None))
+    assert module.EVIDENCE_FIXTURE_RESULT_MALFORMED not in _codes(clean_envelope)
+
+
+# ==================================================================================================
 # Task 3: envelope structure, precedence, and the never-invoked seam
 # ==================================================================================================
 

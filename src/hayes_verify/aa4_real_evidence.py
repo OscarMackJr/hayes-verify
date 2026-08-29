@@ -155,7 +155,8 @@ _MESSAGES: Final[tuple[_Message, ...]] = (
     ),
     _Message(
         EVIDENCE_FIXTURE_RESULT_MALFORMED,
-        "evidence_provider returned a non-dict fixture result.",
+        "evidence_provider returned a non-dict fixture result, or a dict whose read_error "
+        "field reports a fixture read/parse failure (CR-01).",
     ),
     _Message(
         EVIDENCE_PROVENANCE_MALFORMED,
@@ -408,6 +409,22 @@ def _call_fixture_evidence_provider(
             {"provider_result_type": type(result).__name__},
             EVIDENCE_FIXTURE_RESULT_MALFORMED,
         )
+    # CR-01: a fixture read/parse failure is reported through the contract's fourth key,
+    # `read_error` (documented above in `FixtureEvidenceProvider`), never through an exception --
+    # `FixtureEvidenceSource` resets `records`/`record_validation_errors` to `[]` and sets this
+    # key whenever any fixture file in the directory fails to parse. Reading only `records`/
+    # `record_validation_errors` at the call site (as the pre-fix code did) makes that failure
+    # indistinguishable from "the directory legitimately contains zero fixtures" -- the four
+    # dependent checks then pass vacuously over an empty list and the envelope reports
+    # `READY_STATIC`, inverting the "missing/unreadable evidence must produce a governed stop,
+    # never an inferred PASS" invariant. Reusing `EVIDENCE_FIXTURE_RESULT_MALFORMED` here (rather
+    # than minting a new code) because a `read_error`-bearing dict is exactly the same seam
+    # producing a result this module cannot use for its intended purpose -- the same relationship
+    # `EVIDENCE_AUTHORIZATION_MALFORMED` already has to its own three distinct sub-causes
+    # (non-dict result, parse_error, missing required key) above.
+    read_error = result.get("read_error")
+    if isinstance(read_error, str) and read_error.strip():
+        return {"read_error": read_error}, EVIDENCE_FIXTURE_RESULT_MALFORMED
     return result, None
 
 

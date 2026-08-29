@@ -1,0 +1,14 @@
+{
+  "schema_version": "1.0.0",
+  "authorization_id": "FIXTURE-NOT-A-GRANT-003",
+  "status": "revoked",
+  "window_start_utc": "2026-01-01T00:00:00+00:00",
+  "window_end_utc": "2099-01-01T00:00:00+00:00",
+  "granted_to": "fixture-operator",
+  "granted_by": "fixture-governance",
+  "consumed": false,
+  "target_id": "REPO-001",
+  "control_id": "CTRL-039",
+  "record_kind": "FIXTURE_NOT_A_REAL_GRANT",
+  "note": "Synthetic fixture. NOT a real grant. Isolates EVIDENCE_AUTHORIZATION_NOT_ACTIVE with the window wide open, D3-06's case in pure form: an explicitly revoked status must block even while the window is open."
+}

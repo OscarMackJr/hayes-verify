@@ -1,0 +1,13 @@
+{
+  "schema_version": "1.0.0",
+  "authorization_id": "FIXTURE-NOT-A-GRANT-006",
+  "status": "active",
+  "window_start_utc": "2026-01-01T00:00:00+00:00",
+  "window_end_utc": "2099-01-01T00:00:00+00:00",
+  "granted_by": "fixture-governance",
+  "consumed": false,
+  "target_id": "REPO-001",
+  "control_id": "CTRL-039",
+  "record_kind": "FIXTURE_NOT_A_REAL_GRANT",
+  "note": "Synthetic fixture. NOT a real grant. The granted_to key is deliberately entirely absent, proving the schema distinguishes a missing key (malformed, tier 1) from an explicit null (verified-unattributable, tier 2) per D3-07."
+}

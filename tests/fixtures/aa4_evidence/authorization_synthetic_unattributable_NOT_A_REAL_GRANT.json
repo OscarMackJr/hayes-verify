@@ -1,0 +1,14 @@
+{
+  "schema_version": "1.0.0",
+  "authorization_id": "FIXTURE-NOT-A-GRANT-004",
+  "status": "active",
+  "window_start_utc": "2026-01-01T00:00:00+00:00",
+  "window_end_utc": "2099-01-01T00:00:00+00:00",
+  "granted_to": null,
+  "granted_by": null,
+  "consumed": false,
+  "target_id": "REPO-001",
+  "control_id": "CTRL-039",
+  "record_kind": "FIXTURE_NOT_A_REAL_GRANT",
+  "note": "Synthetic fixture. NOT a real grant. Isolates EVIDENCE_AUTHORIZATION_UNATTRIBUTABLE with everything else passing: granted_to and granted_by are present but explicit null."
+}

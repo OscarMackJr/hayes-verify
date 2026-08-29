@@ -1,0 +1,14 @@
+{
+  "schema_version": "1.0.0",
+  "authorization_id": "FIXTURE-NOT-A-GRANT-002",
+  "status": "active",
+  "window_start_utc": "2026-08-27T16:29:37Z",
+  "window_end_utc": "2026-08-27T17:29:37Z",
+  "granted_to": "fixture-operator",
+  "granted_by": "fixture-governance",
+  "consumed": false,
+  "target_id": "REPO-001",
+  "control_id": "CTRL-039",
+  "record_kind": "FIXTURE_NOT_A_REAL_GRANT",
+  "note": "Synthetic fixture. NOT a real grant. Isolates EVIDENCE_AUTHORIZATION_EXPIRED with attribution present, proving expiry independently of the unattributable stop. status is deliberately active with a closed window: activity is never inferred from the window (D3-06)."
+}

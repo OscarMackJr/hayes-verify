@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hayes-verify.local/schemas/aa4_sealed_run_record.schema.json",
+  "title": "AA4 sealed run record",
+  "description": "The one permitted persistence in this milestone, and it can only ever say EXECUTION_BLOCKED (execution_state's single enum member) -- there is no authority in this milestone to seal any other execution state, since a fresh attributable one-run authorization does not exist. execution_state and result_state are deliberately disjoint enums: ORCH-02 requires coverage/execution state to be structurally distinct from assessment result status, so a blocked run can never be misread as an assessed one. aggregate_underlying_result carries no PASS member at all, so a computed PASS cannot be sealed into this record even if the aggregation code that produces it were later changed -- this is the structural backstop for ORCH-04, independent of any behavioural one. This schema constrains shape only; it has its own root and its own additionalProperties: false so ORCH-01's schema-conformance is checked at the record's own boundary, never inside the governed envelope's unconstrained detail object.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "record_kind",
+    "run_id",
+    "sealed_at_utc",
+    "execution_state",
+    "result_state",
+    "aggregate_underlying_result",
+    "primary_reason",
+    "reason_codes",
+    "authorization",
+    "underlying_results",
+    "gate_trail"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "record_kind": { "const": "SEALED_RUN_RECORD" },
+    "run_id": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^AA4-RUN-[A-Za-z0-9._-]+$"
+    },
+    "sealed_at_utc": { "type": "string", "minLength": 20 },
+    "execution_state": { "enum": ["EXECUTION_BLOCKED"] },
+    "result_state": { "enum": ["UNRESOLVED"] },
+    "aggregate_underlying_result": { "enum": ["UNRESOLVED", "EXECUTION_BLOCKED", "FAIL"] },
+    "primary_reason": {
+      "oneOf": [
+        { "type": "null" },
+        { "type": "string", "pattern": "^ORCH_[A-Z0-9_]+$" }
+      ]
+    },
+    "reason_codes": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^ORCH_[A-Z0-9_]+$" }
+    },
+    "authorization": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "authorization_id",
+        "window_start_utc",
+        "window_end_utc",
+        "consumed",
+        "status",
+        "record_kind"
+      ],
+      "properties": {
+        "authorization_id": { "type": ["string", "null"] },
+        "window_start_utc": { "type": ["string", "null"] },
+        "window_end_utc": { "type": ["string", "null"] },
+        "consumed": { "type": ["boolean", "null"] },
+        "status": { "type": ["string", "null"] },
+        "record_kind": { "type": ["string", "null"] }
+      }
+    },
+    "underlying_results": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": { "$ref": "#/$defs/underlying_result" }
+    },
+    "gate_trail": {
+      "type": "array",
+      "minItems": 5,
+      "items": { "$ref": "#/$defs/gate_trail_entry" }
+    }
+  },
+  "$defs": {
+    "underlying_result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source_module", "classification", "primary_reason"],
+      "properties": {
+        "source_module": {
+          "enum": ["aa4_github_app_launcher", "aa4_live_runtime", "aa4_real_evidence"]
+        },
+        "classification": { "enum": ["PASS", "FAIL", "UNRESOLVED", "EXECUTION_BLOCKED"] },
+        "primary_reason": { "type": ["string", "null"] }
+      }
+    },
+    "gate_trail_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["gate", "outcome", "unmet_prerequisite"],
+      "properties": {
+        "gate": {
+          "enum": [
+            "underlying_results",
+            "run_authorization",
+            "result_aggregation",
+            "record_conformance",
+            "record_persistence"
+          ]
+        },
+        "outcome": { "enum": ["ENTERED", "PASSED", "STOPPED", "NOT_REACHED"] },
+        "unmet_prerequisite": { "type": ["string", "null"] }
+      }
+    }
+  }
+}

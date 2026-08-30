@@ -1072,6 +1072,27 @@ def test_broken_clock_never_reports_an_authorization_pass(tmp_path, clock_provid
     assert _gate(outcome.envelope, "run_authorization")["outcome"] == "STOPPED"
 
 
+def test_clock_failure_code_survives_an_absent_authorization(tmp_path):
+    """CR-03. `evaluate_run_authorization` returns early -- before it ever reaches the clock --
+    when the authorization is provider-unavailable, absent, or malformed. That must never
+    suppress the clock's own failure code: this is the live sibling of the bug plan 04-06 already
+    fixed for the clock's *value* (`sealed_at_utc`), now for the clock's *reason codes*. With the
+    authorization absent and the clock raising together, both ORCH_AUTHORIZATION_ABSENT and
+    ORCH_CLOCK_PROVIDER_UNAVAILABLE must be reachable in the same envelope."""
+
+    def _absent_authorization() -> dict:
+        return {"authorization_present": False, "authorization": None, "parse_error": None}
+
+    outcome = _seal(
+        tmp_path=tmp_path,
+        authorization_provider=_absent_authorization,
+        clock_provider=_raising_clock,
+    )
+    codes = _codes(outcome.envelope)
+    assert module.ORCH_AUTHORIZATION_ABSENT in codes
+    assert module.ORCH_CLOCK_PROVIDER_UNAVAILABLE in codes
+
+
 # ---- Task 3: ORCH-06 -- every gate stop names its gate and its unmet prerequisite, and the
 # trail is always complete -----------------------------------------------------------------------
 

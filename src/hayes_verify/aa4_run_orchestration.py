@@ -782,25 +782,57 @@ class _AuthorizationOutcome(NamedTuple):
     detail: dict
 
 
-def evaluate_run_authorization(authorization_result: object, instant_result: object) -> _AuthorizationOutcome:
+def evaluate_clock(instant_result: object) -> tuple[str | None, str | None]:
+    """Evaluate the clock seam's own result, independent of the authorization seam (CR-03).
+
+    Returns `(normalized_instant, clock_code)`. A raising clock and a non-string instant both
+    classify as ORCH_CLOCK_PROVIDER_UNAVAILABLE -- the seam did not deliver an instant at all. A
+    string that fails `normalize_utc_instant` is ORCH_CLOCK_MALFORMED -- a broken clock must never
+    yield "unexpired": the window comparison is not attempted when the instant cannot be
+    normalized. Hoisted out of `evaluate_run_authorization` so the clock's own failure code is
+    reachable even when the authorization is provider-unavailable, absent, or malformed -- the
+    live sibling of the bug plan 04-06 fixed for the clock's *value* (`sealed_at_utc`).
+    """
+    raw_instant = instant_result.get("instant_utc") if isinstance(instant_result, dict) else None
+    if not isinstance(raw_instant, str):
+        return None, ORCH_CLOCK_PROVIDER_UNAVAILABLE
+    instant = normalize_utc_instant(raw_instant)
+    return instant, (None if instant is not None else ORCH_CLOCK_MALFORMED)
+
+
+def evaluate_run_authorization(
+    authorization_result: object, clock_instant: str | None, clock_code: str | None
+) -> _AuthorizationOutcome:
     """Evaluate the run authorization under this module's own codes, never by inheriting a
     verdict from an injected evidence envelope (D4-08).
 
     Every sub-condition on a successfully-read record is evaluated and every applicable code is
     reported, never short-circuiting after the first (D-07/D-17): activity, expiry, and prior
     consumption can all fire together from the same record.
+
+    `clock_instant` and `clock_code` are the pre-evaluated result of `evaluate_clock`, called
+    unconditionally by `seal_blocked_run` before this function runs (CR-03). Every return arm
+    below -- including the three early returns on an unusable authorization -- folds `clock_code`
+    into its codes tuple when it is not `None`, so a broken clock is never invisible just because
+    the authorization also failed.
     """
     if not isinstance(authorization_result, dict) or "authorization_present" not in authorization_result:
+        codes: tuple[str, ...] = (ORCH_AUTHORIZATION_PROVIDER_UNAVAILABLE,)
+        if clock_code is not None:
+            codes = codes + (clock_code,)
         return _AuthorizationOutcome(
-            (ORCH_AUTHORIZATION_PROVIDER_UNAVAILABLE,),
+            codes,
             _default_authorization_metadata(),
             {"authorization_present": None},
         )
 
     present = authorization_result.get("authorization_present")
     if present is not True:
+        codes = (ORCH_AUTHORIZATION_ABSENT,)
+        if clock_code is not None:
+            codes = codes + (clock_code,)
         return _AuthorizationOutcome(
-            (ORCH_AUTHORIZATION_ABSENT,),
+            codes,
             _default_authorization_metadata(),
             {"authorization_present": present if isinstance(present, bool) else None},
         )
@@ -816,8 +848,11 @@ def evaluate_run_authorization(authorization_result: object, instant_result: obj
         or not _is_safe_identifier(record.get("authorization_id"))
     )
     if malformed:
+        codes = (ORCH_AUTHORIZATION_MALFORMED,)
+        if clock_code is not None:
+            codes = codes + (clock_code,)
         return _AuthorizationOutcome(
-            (ORCH_AUTHORIZATION_MALFORMED,),
+            codes,
             _default_authorization_metadata(),
             {
                 "authorization_present": True,
@@ -835,17 +870,10 @@ def evaluate_run_authorization(authorization_result: object, instant_result: obj
         "record_kind": record.get("record_kind") if isinstance(record.get("record_kind"), str) else None,
     }
 
-    # Clock evaluation. A raising clock and a non-string instant both classify as
-    # ORCH_CLOCK_PROVIDER_UNAVAILABLE -- the seam did not deliver an instant at all. A string
-    # that fails normalize_utc_instant is ORCH_CLOCK_MALFORMED -- a broken clock must never yield
-    # "unexpired": the window comparison is not attempted when the instant cannot be normalized.
-    raw_instant = instant_result.get("instant_utc") if isinstance(instant_result, dict) else None
-    if not isinstance(raw_instant, str):
-        clock_code: str | None = ORCH_CLOCK_PROVIDER_UNAVAILABLE
-        instant: str | None = None
-    else:
-        instant = normalize_utc_instant(raw_instant)
-        clock_code = None if instant is not None else ORCH_CLOCK_MALFORMED
+    # The clock was already evaluated by `evaluate_clock`, above this function, so that its
+    # failure code survives the three early returns above. `instant` is reused here, unchanged,
+    # for the window comparison.
+    instant = clock_instant
 
     codes: list[str] = []
     status = metadata["status"]
@@ -978,9 +1006,17 @@ def seal_blocked_run(
 
     # --- Gate 2: run_authorization. Evaluated unconditionally, whatever gate 1 produced, because
     # ORCH-03 requires the authorization metadata on the sealed record regardless of outcome.
+    #
+    # The clock is evaluated once, here, independently of the authorization seam (CR-03) -- never
+    # inside `evaluate_run_authorization`, whose three early-return arms (provider unavailable,
+    # absent, malformed) would otherwise never reach a clock evaluation performed further down,
+    # silently suppressing the clock's own failure code exactly when the authorization has also
+    # failed. `evaluate_run_authorization` folds `clock_code` into its own codes tuple on every
+    # arm, so the clock's failure is reachable regardless of the authorization outcome.
     authorization_raw = _call_authorization_provider(authorization_provider)
     clock_raw = _call_clock_provider(clock_provider)
-    auth_outcome = evaluate_run_authorization(authorization_raw, clock_raw)
+    clock_instant, clock_code = evaluate_clock(clock_raw)
+    auth_outcome = evaluate_run_authorization(authorization_raw, clock_instant, clock_code)
     gate2_codes = list(auth_outcome.codes)
     gate2_outcome_value = "PASSED" if not gate2_codes else "STOPPED"
     gate2_unmet = None if not gate2_codes else _first_by_precedence(gate2_codes)
@@ -1001,21 +1037,18 @@ def seal_blocked_run(
         for outcome in outcomes
     ]
 
-    # Derived directly from the clock seam's own raw result, never from auth_outcome.detail
-    # (bugfix, 04-06): evaluate_run_authorization only populates "normalized_instant" on its
-    # success path, so sourcing clock_instant from there made sealed_at_utc's availability
-    # depend on the authorization being present and well-formed -- exactly backwards from ORCH-01
-    # ("persists ... rather than failing to persist") and D4-04, which require the record to seal
-    # even at the worst authorization stop (absent or malformed). The clock and the authorization
-    # are independent seams; only a real clock-seam failure may withhold sealed_at_utc.
-    raw_clock_instant = clock_raw.get("instant_utc") if isinstance(clock_raw, dict) else None
-    clock_instant = (
-        normalize_utc_instant(raw_clock_instant) if isinstance(raw_clock_instant, str) else None
-    )
+    # `clock_instant` above is already the normalized instant (or None on a clock failure) -- the
+    # bugfix, 04-06, note this replaces: `evaluate_run_authorization` only ever populated
+    # "normalized_instant" in its own detail dict on its success path, so sourcing
+    # `sealed_at_utc` from there made its availability depend on the authorization being present
+    # and well-formed -- exactly backwards from ORCH-01 ("persists ... rather than failing to
+    # persist") and D4-04, which require the record to seal even at the worst authorization stop
+    # (absent or malformed). The clock and the authorization are independent seams; only a real
+    # clock-seam failure (`clock_code is not None`) may withhold `sealed_at_utc`.
     provenance_raw = _call_provenance_provider(provenance_provider)
     provenance_detail, provenance_failure_code = _normalize_provenance(provenance_raw)
     provenance_seam_failed = provenance_failure_code == ORCH_PROVENANCE_PROVIDER_UNAVAILABLE
-    clock_usable = isinstance(clock_instant, str)
+    clock_usable = clock_code is None and isinstance(clock_instant, str)
 
     record: dict | None = None
     gate4_codes: list[str] = []

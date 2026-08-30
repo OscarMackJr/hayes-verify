@@ -26,6 +26,23 @@ header-with-no-real-footer from matching, and
 `test_a_mismatched_pem_header_and_footer_do_not_match` asserts this rather than assuming it holds
 after the widening.
 
+**WR-G08: the key-type class, the fence, and letter case each get a control that can find the
+alphabet's own boundary.** Measured against `_is_offender` with complete matching fences, the
+post-CR-03 pattern missed three real shapes: a key type containing a digit (an SSH2-encrypted
+key), a GPG-exported secret key whose fence ends in the word `BLOCK` rather than the two-word key
+phrase, and a lower-case block -- and `_KEY_TYPE_FRAGMENTS`'s six fragments were every one of them
+drawn from inside the class the pattern already accepted, so the parametrized control was
+structurally incapable of surfacing any of the three. `PEM_PATTERN`'s captured key-type class now
+admits digits (`[A-Z0-9 ]+`), the captured group now admits an optional trailing `" BLOCK"`
+fence suffix, and the whole pattern is case-insensitive. Each dimension now has its own real-shaped
+temp-path control: `_KEY_TYPE_FRAGMENTS` gains the digit-bearing `"SSH2 ENCRYPTED "` fragment, a
+new `_KEY_FENCE_SUFFIXES` axis (`""`, `" BLOCK"`) is crossed with the key-type axis in
+`test_the_sweep_reports_every_pem_key_type_written_to_a_temp_path`, and a dedicated lower-case
+control writes a fully lower-case block to a temp path and asserts it through `_is_offender`.
+Case-insensitivity also widens what the `\1` back-reference can bridge, so
+`test_a_mismatched_pem_header_and_footer_do_not_match` gains a mixed-case mismatch arm alongside
+its original all-upper-case one.
+
 **WR-07: the sweep's silent skips are now visible, and NUL-delimited paths replace `splitlines()`.**
 `_run_git_ls_files` now passes `-z` and splits on NUL rather than `splitlines()`: `git ls-files`
 quotes and C-escapes any path containing non-ASCII or special bytes unless `core.quotePath=false`
@@ -97,7 +114,8 @@ from hayes_verify.aa4_git_object_provider import ALLOWED_GIT_ENV_NAMES, GIT_CONF
 TOKEN_PATTERN: re.Pattern[str] = re.compile(r"gh[pousr]_[A-Za-z0-9]{36,}")
 FINE_GRAINED_PATTERN: re.Pattern[str] = re.compile(r"github_pat_[A-Za-z0-9_]{40,}")
 PEM_PATTERN: re.Pattern[str] = re.compile(
-    r"-----BEGIN ((?:[A-Z ]+ )?PRIVATE KEY)-----.*?-----END \1-----", re.DOTALL
+    r"-----BEGIN ((?:[A-Z0-9 ]+ )?PRIVATE KEY(?: BLOCK)?)-----.*?-----END \1-----",
+    re.DOTALL | re.IGNORECASE,
 )
 
 _GIT_SUBPROCESS_TIMEOUT_SECONDS = 30
@@ -336,9 +354,25 @@ def test_every_excluded_file_carries_only_the_known_synthetic_control():
 # folded into the pattern text alone, so a future narrowing fails a named control (T-5-86).
 _TOKEN_PREFIX_FRAGMENTS: tuple[str, ...] = ("ghp_", "gho_", "ghu_", "ghs_", "ghr_")
 
-# The six PEM key-type fragments: "" is bare PKCS#8, the modern default form the committed pattern
-# could not match before this widening.
-_KEY_TYPE_FRAGMENTS: tuple[str, ...] = ("", "RSA ", "EC ", "DSA ", "OPENSSH ", "ENCRYPTED ")
+# The seven PEM key-type fragments: "" is bare PKCS#8, the modern default form the committed
+# pattern could not match before CR-03; "SSH2 ENCRYPTED " is the digit-bearing fragment WR-G08
+# added, since every fragment before it was drawn from inside the class the pattern already
+# accepted and so could not find the class's own boundary.
+_KEY_TYPE_FRAGMENTS: tuple[str, ...] = (
+    "",
+    "RSA ",
+    "EC ",
+    "DSA ",
+    "OPENSSH ",
+    "ENCRYPTED ",
+    "SSH2 ENCRYPTED ",
+)
+
+# WR-G08: the fence's own optional trailing suffix. "" is the two-word "PRIVATE KEY" phrase the
+# pattern already required; " BLOCK" is the GPG-exported-secret-key form, whose fence ends in the
+# word BLOCK rather than terminating at the key phrase. Crossed with `_KEY_TYPE_FRAGMENTS` below so
+# narrowing either axis back fails a named control.
+_KEY_FENCE_SUFFIXES: tuple[str, ...] = ("", " BLOCK")
 
 
 @pytest.mark.parametrize("prefix", _TOKEN_PREFIX_FRAGMENTS)
@@ -358,23 +392,47 @@ def test_the_sweep_reports_every_token_prefix_written_to_a_temp_path(prefix: str
 
 
 @pytest.mark.parametrize("key_type", _KEY_TYPE_FRAGMENTS)
-def test_the_sweep_reports_every_pem_key_type_written_to_a_temp_path(key_type: str) -> None:
-    """T-5-47 / CR-03 (T-5-84). Every one of the six key-type fragments -- including the empty
-    fragment, bare PKCS#8 -- written as a complete BEGIN/payload/END block to a
-    `tempfile.TemporaryDirectory()` path must be reported as an offender by the same
-    `_is_offender` predicate the real scan calls. The source text here reads a literal
-    `{key_type}` placeholder, per this module's fragment-assembly technique; only the *rendered*
-    value written to the temp path ever forms a real PEM header.
+@pytest.mark.parametrize("suffix", _KEY_FENCE_SUFFIXES)
+def test_the_sweep_reports_every_pem_key_type_written_to_a_temp_path(
+    suffix: str, key_type: str
+) -> None:
+    """T-5-47 / CR-03 (T-5-84) / WR-G08. Every one of the seven key-type fragments -- including the
+    empty fragment (bare PKCS#8) and the digit-bearing `SSH2 ENCRYPTED ` fragment -- crossed with
+    both fence suffixes -- the two-word key phrase and the GPG-exported-secret-key `BLOCK` suffix --
+    written as a complete BEGIN/payload/END block to a `tempfile.TemporaryDirectory()` path must be
+    reported as an offender by the same `_is_offender` predicate the real scan calls. The source
+    text here reads literal `{key_type}`/`{suffix}` placeholders, per this module's
+    fragment-assembly technique; only the *rendered* value written to the temp path ever forms a
+    real PEM header.
     """
     with tempfile.TemporaryDirectory() as tmp_dir:
-        pem_header = f"-----BEGIN {key_type}PRIVATE KEY-----"
-        pem_footer = f"-----END {key_type}PRIVATE KEY-----"
+        pem_header = f"-----BEGIN {key_type}PRIVATE KEY{suffix}-----"
+        pem_footer = f"-----END {key_type}PRIVATE KEY{suffix}-----"
         pem_payload = "\n".join("A" * 64 for _ in range(3))
         pem_path = Path(tmp_dir) / "leaked_key.pem"
         pem_path.write_text(f"{pem_header}\n{pem_payload}\n{pem_footer}\n", encoding="utf-8")
         assert _is_offender(pem_path.read_text(encoding="utf-8")), (
-            f"a real-shaped {key_type!r}PRIVATE KEY block written to a temp path was not "
-            "reported as an offender"
+            f"a real-shaped {key_type!r}PRIVATE KEY{suffix!r} block written to a temp path was "
+            "not reported as an offender"
+        )
+
+
+def test_the_sweep_reports_a_lower_case_pem_key_block_written_to_a_temp_path() -> None:
+    """T-5-47 / WR-G08's letter-case axis. A PEM block written entirely in lower case must still
+    be reported as an offender now that the pattern matches case-insensitively. The source text
+    still reads the placeholder-based fragment-assembly form; only the rendered, `.lower()`-cased
+    value written to the temp path ever forms a real lower-case PEM block -- asserted through
+    `_is_offender` against a real temp-path read, never an in-memory string alone.
+    """
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        key_type = "RSA "
+        pem_header = f"-----BEGIN {key_type}PRIVATE KEY-----".lower()
+        pem_footer = f"-----END {key_type}PRIVATE KEY-----".lower()
+        pem_payload = "\n".join("a" * 64 for _ in range(3))
+        pem_path = Path(tmp_dir) / "leaked_key_lower.pem"
+        pem_path.write_text(f"{pem_header}\n{pem_payload}\n{pem_footer}\n", encoding="utf-8")
+        assert _is_offender(pem_path.read_text(encoding="utf-8")), (
+            "a lower-case PEM key block written to a temp path was not reported as an offender"
         )
 
 
@@ -397,15 +455,23 @@ def test_the_sweep_ignores_a_bare_prefix_and_an_unmatched_header():
     )
 
 
-def test_a_mismatched_pem_header_and_footer_do_not_match():
+@pytest.mark.parametrize(
+    ("header_type", "footer_type"),
+    [
+        ("RSA ", "EC "),
+        # WR-G08 mixed-case arm: re.IGNORECASE also widens what the \1 back-reference can bridge,
+        # so a mismatch spelled in mixed case must still be refused, not merely an all-upper-case
+        # mismatch.
+        ("Rsa ", "ec "),
+    ],
+)
+def test_a_mismatched_pem_header_and_footer_do_not_match(header_type: str, footer_type: str):
     """T-5-47's negative half, widened form. The back-reference is asserted, not assumed: a
     header naming one key type followed by a footer naming a *different* key type must not match,
     even though both individually are well-formed PEM fences. Without this control, an accidental
     drop of the `\\1` back-reference during the widening in Task 1 would go unnoticed -- both
     halves individually already have their own positive control.
     """
-    header_type = "RSA "
-    footer_type = "EC "
     payload = "\n".join("A" * 64 for _ in range(3))
     mismatched = (
         f"-----BEGIN {header_type}PRIVATE KEY-----\n{payload}\n"

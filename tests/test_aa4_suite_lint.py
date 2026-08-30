@@ -30,9 +30,12 @@ with `05-04-PLAN.md`'s own `<glob_correction>` shell note.
 
 **D5-05's suppression gate (T-5-35/T-5-36).** `test_the_only_ruff_suppression_is_the_documented_one`
 pins the exact `(file, rule-code)` set of `# noqa` comments across the `src/hayes_verify/aa4_*.py`
-surface. In this file's first commit the documented set is empty -- no suppression exists yet, and
-Task 2 updates it to the single documented `SIM103` pair, together with a check that the rationale
-words are present so a bare suppression can't survive a future edit that strips the explanation.
+surface. The set is not empty at this phase's start: seven pre-existing `# noqa: BLE001`
+suppressions already exist (D-05's "classify, never propagate" convention, predating this phase --
+`_PRE_EXISTING_RUFF_SUPPRESSIONS` below). This phase adds exactly one more, `SIM103` on
+`aa4_real_evidence.py`'s flagged `second` clause (`_PHASE_5_ADDED_RUFF_SUPPRESSIONS`), together with
+a check that its rationale words are present so a bare suppression can't survive a future edit that
+strips the explanation.
 
 **TEST-04's second half (T-5-42).** `test_pytest_configuration_is_unmodified_and_declares_no_addopts_change`
 makes "the suite runs under the project's existing pytest configuration without modification" an
@@ -317,3 +320,98 @@ def test_the_new_suppression_lands_only_on_the_flagged_second_clause() -> None:
         "expected 4 pre-existing BLE001 lines + 1 new SIM103 line = 5 noqa-carrying lines in "
         f"aa4_real_evidence.py, found {len(noqa_lines)}: {noqa_lines}"
     )
+
+
+# ---- D5-04: the extended git diff --quiet pin, itself checked by a derived test -----------------
+
+# The eleven prior-phase name markers Phases 2, 3 and 4's own file-surface gates use (union of
+# `tests/test_aa4_live_runtime_purity.py`'s four, `tests/test_aa4_real_evidence_purity.py`'s four,
+# and `tests/test_aa4_run_orchestration_purity.py`'s three), per 05-CONTEXT.md's D5-16 table.
+_PRIOR_PHASE_NAME_MARKERS: tuple[str, ...] = (
+    "aa4_ctrl039",
+    "aa4_live_runtime",
+    "aa4_git_object_provider",
+    "aa4_governed_result",
+    "aa4_real_evidence",
+    "aa4_fixture_evidence",
+    "aa4_evidence_contract",
+    "aa4_one_run_authorization",
+    "aa4_run_orchestration",
+    "aa4_run_record_sink",
+    "aa4_sealed_run_record",
+)
+assert len(_PRIOR_PHASE_NAME_MARKERS) == 11
+
+# Deviation, recorded in 05-04-SUMMARY.md: 05-04-PLAN.md's own `<interfaces>` block names a
+# ten-`tests/test_aa4_*.py`-file extended pin (plus `pyproject.toml` and `contracts.py`). Deriving
+# the prior-phase test surface by the eleven markers above -- exactly as this task's own action
+# text specifies -- found nine further marker-matching prior-phase test files the ten-file list
+# omitted: `tests/test_aa4_ctrl039_target_binding_schema.py`, `tests/test_aa4_evidence_contract.py`,
+# `tests/test_aa4_fixture_evidence_provider.py`, `tests/test_aa4_git_object_provider.py`,
+# `tests/test_aa4_governed_result_schema.py`, `tests/test_aa4_one_run_authorization_artifact.py`,
+# `tests/test_aa4_real_evidence_checkpoint_record.py`, `tests/test_aa4_run_record_sink.py`, and
+# `tests/test_aa4_sealed_run_record_schema.py`. Every one of these already sits inside a prior
+# phase's own derived file-surface gate and is therefore exactly the class of file D5-04 exists to
+# pin. Widening only adds paths -- nothing named in the plan's own `<interfaces>` block was dropped
+# (D5-04's "do not weaken... do not drop a path" instruction) -- and both forms of the widened pin
+# were measured this session to exit 0, so no existing pin breaks by extending it (05-04-SUMMARY.md
+# records both exit statuses).
+_EXTENDED_PIN_PATHS: tuple[str, ...] = (
+    "pyproject.toml",
+    "src/hayes_verify/contracts.py",
+    "tests/test_aa4_ctrl039_target_binding_schema.py",
+    "tests/test_aa4_evidence_contract.py",
+    "tests/test_aa4_fixture_evidence_provider.py",
+    "tests/test_aa4_git_object_provider.py",
+    "tests/test_aa4_github_app_launcher.py",
+    "tests/test_aa4_governed_result_schema.py",
+    "tests/test_aa4_launcher_purity.py",
+    "tests/test_aa4_live_runtime.py",
+    "tests/test_aa4_live_runtime_purity.py",
+    "tests/test_aa4_one_run_authorization_artifact.py",
+    "tests/test_aa4_real_evidence.py",
+    "tests/test_aa4_real_evidence_checkpoint_record.py",
+    "tests/test_aa4_real_evidence_purity.py",
+    "tests/test_aa4_run_orchestration.py",
+    "tests/test_aa4_run_orchestration_checkpoint_record.py",
+    "tests/test_aa4_run_orchestration_fixtures.py",
+    "tests/test_aa4_run_orchestration_purity.py",
+    "tests/test_aa4_run_record_sink.py",
+    "tests/test_aa4_sealed_run_record_schema.py",
+)
+assert len(_EXTENDED_PIN_PATHS) == 21
+
+
+def _derive_prior_phase_test_surface() -> set[str]:
+    """Every `tests/test_aa4_*.py` file whose name carries one of the eleven prior-phase name
+    markers, derived from the tree rather than trusted from a hand-written enumeration (T-2-43's
+    mitigation shape).
+    """
+    discovered: set[str] = set()
+    tests_dir = REPO_ROOT / "tests"
+    for path in sorted(tests_dir.glob("test_aa4_*.py")):
+        if any(marker in path.name for marker in _PRIOR_PHASE_NAME_MARKERS):
+            discovered.add(path.resolve().relative_to(REPO_ROOT).as_posix())
+    return discovered
+
+
+def test_the_extended_pin_names_every_prior_phase_test_file_this_phase_reads() -> None:
+    """T-5-37/T-5-38: the D5-04 extended pin must not drift out of date as the surface grows -- a
+    prior-phase test file that appears later and carries one of the eleven markers, but is absent
+    from `_EXTENDED_PIN_PATHS`, fails this test rather than silently going unpinned.
+    """
+    derived = _derive_prior_phase_test_surface()
+    assert derived, "prior-phase test surface derivation found nothing -- vacuous derivation"
+
+    pin_set = set(_EXTENDED_PIN_PATHS)
+    missing = derived - pin_set
+    assert not missing, f"prior-phase test file(s) absent from the extended pin: {sorted(missing)}"
+
+    for entry in _EXTENDED_PIN_PATHS:
+        assert (REPO_ROOT / entry).is_file(), f"pinned path no longer exists: {entry}"
+
+    # Non-vacuity, mandatory: a synthetic marker-carrying path absent from the pin must be
+    # reportable as missing by the same predicate the real assertion above uses.
+    synthetic_marker_path = "tests/test_aa4_run_orchestration_PROBE_DELETE_ME.py"
+    assert any(marker in Path(synthetic_marker_path).name for marker in _PRIOR_PHASE_NAME_MARKERS)
+    assert synthetic_marker_path not in pin_set

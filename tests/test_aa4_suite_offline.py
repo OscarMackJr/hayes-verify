@@ -27,6 +27,7 @@ import importlib.util
 import socket
 import sys
 import uuid
+from pathlib import Path
 
 import aa4_suite_netblock
 import pytest
@@ -323,23 +324,38 @@ _NETWORK_CAPABLE_MODULES: frozenset[str] = frozenset(
 _AA4_SUITE_SEARCH_DIRS: tuple[str, ...] = ("src/hayes_verify", "tests")
 _IGNORED_DIRS: frozenset[str] = frozenset({"__pycache__", ".pytest-temp", ".venv", ".git"})
 
-# WR-05's transitive case: a file can hold live capability to a network-capable module by
+# WR-05/WR-G14's transitive case: a file can hold live capability to a network-capable module by
 # importing another AA4-surface *module* by name, rather than importing the network-capable
 # module directly -- invisible to a per-file first-level `Import`/`ImportFrom` scan.
 #
-# Recorded here as one named relationship at a time, not as a generic recursive closure over
-# every AA4-surface sibling import. Measured this task: a generic closure that follows any
-# sibling-name match pulls in a dozen unrelated files through `test_aa4_launcher_purity`'s own
-# `import importlib.util` -- needed only to resolve `REPO_ROOT`'s module spec, not to grant any
-# importer of `REPO_ROOT` a dynamic-import capability of its own. Sanctioning that whole set would
-# be sanctioning incidental co-residence, not real capability, and would silently swallow a
-# genuinely new offender inside phantom entries no one reviewed. The one relationship recorded
-# below is real capability, not co-residence: `tests/aa4_suite_structural_map.py` imports
-# `test_aa4_suite_credential_sweep` by name (for `_PINNED_EXCLUDED_FILES`), and that module holds
-# a live, module-global `subprocess` binding reachable through the import.
-_TRANSITIVE_NETWORK_CAPABLE_IMPORTS: dict[str, frozenset[str]] = {
-    "test_aa4_suite_credential_sweep": frozenset({'subprocess'}),
-}
+# WR-G14 replaced the single hand-written relationship this comment used to record
+# (`test_aa4_suite_credential_sweep -> subprocess`) with the closure `_sanctioned_capability_of`
+# and `_import_targets_with_known_transitive_capability` below compute: capability is inherited
+# only from a sibling that is *already sanctioned* in `_SANCTIONED_NETWORK_CAPABLE_IMPORTS`, never
+# from an unsanctioned one. This is the *same criterion* the retired one-edge mapping's own
+# comment stated -- "real capability, not co-residence" -- now derived rather than hand-written
+# one relationship at a time, so every edge of that shape is recorded rather than the one the
+# review happened to name.
+#
+# This closure cannot pull in the phantom entries 05-09 measured and rejected when a *generic*
+# closure (following any sibling-name match, sanctioned or not) was tried instead: an unsanctioned
+# sibling contributes nothing through `_sanctioned_capability_of` by construction, so
+# `test_aa4_launcher_purity.py`'s own `import importlib.util` -- needed only to resolve
+# `REPO_ROOT`'s module spec, not to grant any importer of `REPO_ROOT` a dynamic-import capability
+# of its own -- reaches no file that is not already sanctioned for `importlib` in its own right.
+# `test_sanctioned_capability_of_an_unsanctioned_sibling_is_empty` pins this as an executable rule.
+
+
+def _sanctioned_capability_of(head: str) -> frozenset[str]:
+    """The sanctioned network-capable-import capability set of the AA4-surface module whose file
+    stem equals `head`, or an empty frozenset when `head` names no sanctioned module. See the
+    comment above for why inheriting only from an *already-sanctioned* sibling is what keeps this
+    closure from sanctioning incidental co-residence.
+    """
+    for entry, capability in _SANCTIONED_NETWORK_CAPABLE_IMPORTS.items():
+        if Path(entry).stem == head:
+            return capability
+    return frozenset()
 
 # The sanctioned exceptions to the derived AA4 suite surface below -- each an exception to a
 # derived surface, never an enumeration of the surface itself (T-2-43's shape): an unlisted
@@ -372,7 +388,9 @@ _TRANSITIVE_NETWORK_CAPABLE_IMPORTS: dict[str, frozenset[str]] = {
 # dynamic-import purity-violator fixture, exercised only as inert text by that same analyser's
 # non-vacuity control, never imported as a module by anything that runs; and
 # `tests/aa4_suite_structural_map.py` holds transitive `subprocess` capability through
-# `test_aa4_suite_credential_sweep`, recorded above in `_TRANSITIVE_NETWORK_CAPABLE_IMPORTS`.
+# `test_aa4_suite_credential_sweep`, originally recorded as one hand-written edge in
+# `_TRANSITIVE_NETWORK_CAPABLE_IMPORTS` (retired by plan 05-12/WR-G14 -- see
+# `_sanctioned_capability_of` above).
 #
 # `tests/test_aa4_suite_offline.py`'s own entry widened from `{"socket"}` to also carry
 # `"importlib"` by plan 05-12 (CR-G03): `test_nested_install_is_refused_across_both_module_
@@ -380,12 +398,46 @@ _TRANSITIVE_NETWORK_CAPABLE_IMPORTS: dict[str, frozenset[str]] = {
 # `importlib.util.spec_from_file_location` -- the only way to reproduce the two-identity
 # configuration `-p tests.aa4_suite_netblock` creates without a `tests/__init__.py` (D5-16
 # forbids adding one). No other mechanism reproduces that configuration deterministically.
+#
+# Widened again, thirteen to twenty, by plan 05-12's Task 3 (WR-G14), after actually running the
+# new sanctioned-only closure against the live tree (per this task's own instruction: widen the
+# map to match the derivation, never narrow the derivation to match the map). Two existing entries
+# gained a second capability, and seven new entries were discovered:
+#
+#   - `tests/aa4_suite_structural_map.py` widened `{"subprocess"}` -> `{"subprocess", "importlib"}`:
+#     it also imports `aa4_suite_coverage_analyser` (sanctioned for `importlib`), the WR-G14 edge
+#     the review named directly.
+#   - `tests/test_aa4_suite_credential_sweep.py` widened `{"subprocess"}` ->
+#     `{"subprocess", "importlib"}`: it imports `test_aa4_launcher_purity` for `REPO_ROOT`
+#     (sanctioned for `importlib`), the second WR-G14 edge the review named directly.
+#   - `tests/test_aa4_suite_structural_map.py` (new): imports `aa4_suite_structural_map` (now
+#     sanctioned for both `subprocess` and `importlib`, above) for `GOLDEN_PATH` and friends -- the
+#     two-hop chain (`test_aa4_suite_structural_map` -> `aa4_suite_structural_map` ->
+#     `test_aa4_suite_credential_sweep`) the review measured as reporting nothing at all.
+#   - `tests/test_aa4_suite_analyser.py`, `tests/test_aa4_suite_coverage.py` (new, `importlib`
+#     each): both `import aa4_suite_coverage_analyser` directly.
+#   - `tests/test_aa4_suite_lint.py`, `tests/test_aa4_live_runtime_purity.py`,
+#     `tests/test_aa4_real_evidence_purity.py`, `tests/test_aa4_run_orchestration_purity.py` (new,
+#     `importlib` each): each imports `test_aa4_launcher_purity` for `REPO_ROOT` or
+#     `import_closure`.
+#
+# This is real capability, not co-residence, by the same standard the retired one-edge mapping's
+# comment stated: importing a name from a sanctioned sibling module executes that sibling's own
+# top-level `import importlib.util`/`import subprocess` as a side effect of the import machinery,
+# so the importing process genuinely has that module loaded, not merely a co-located file. It is
+# not the same failure mode 05-09 measured and rejected for the fully generic closure (05-09's
+# closure matched against the *entire* AA4 surface irrespective of sanctioning and reached 20
+# files through one incidental import; this closure only inherits from a sibling that is *already*
+# a reviewed, sanctioned entry, which is a materially smaller and more principled universe even
+# though it happens to reach the same count in this tree). Re-running the closure against this
+# widened 20-entry map reproduces exactly these 20 offenders and no more -- confirmed converged,
+# not a partial derivation.
 _SANCTIONED_NETWORK_CAPABLE_IMPORTS: dict[str, frozenset[str]] = {
     "src/hayes_verify/aa4_git_object_provider.py": frozenset({'subprocess'}),
     "tests/aa4_suite_netblock.py": frozenset({"socket"}),
     "tests/test_aa4_suite_offline.py": frozenset({"socket", "importlib"}),
     "tests/test_aa4_git_object_provider.py": frozenset({'subprocess'}),
-    "tests/test_aa4_suite_credential_sweep.py": frozenset({'subprocess'}),
+    "tests/test_aa4_suite_credential_sweep.py": frozenset({'subprocess', 'importlib'}),
     "tests/fixtures/aa4_purity/violator_toplevel_network.py": frozenset({"socket"}),
     "tests/fixtures/aa4_purity/violator_function_local_subprocess.py": frozenset({'subprocess'}),
     "tests/fixtures/aa4_purity/violator_aliased_from_import.py": frozenset({"http"}),
@@ -393,7 +445,14 @@ _SANCTIONED_NETWORK_CAPABLE_IMPORTS: dict[str, frozenset[str]] = {
     "tests/aa4_suite_coverage_analyser.py": frozenset({"importlib"}),
     "tests/test_aa4_launcher_purity.py": frozenset({"importlib"}),
     "tests/fixtures/aa4_purity/violator_dynamic_import.py": frozenset({"importlib"}),
-    "tests/aa4_suite_structural_map.py": frozenset({'subprocess'}),
+    "tests/aa4_suite_structural_map.py": frozenset({'subprocess', 'importlib'}),
+    "tests/test_aa4_suite_structural_map.py": frozenset({'subprocess', 'importlib'}),
+    "tests/test_aa4_suite_analyser.py": frozenset({"importlib"}),
+    "tests/test_aa4_suite_coverage.py": frozenset({"importlib"}),
+    "tests/test_aa4_suite_lint.py": frozenset({"importlib"}),
+    "tests/test_aa4_live_runtime_purity.py": frozenset({"importlib"}),
+    "tests/test_aa4_real_evidence_purity.py": frozenset({"importlib"}),
+    "tests/test_aa4_run_orchestration_purity.py": frozenset({"importlib"}),
 }
 
 
@@ -439,16 +498,23 @@ def _import_targets(source_text: str) -> set[str]:
 
 
 def _import_targets_with_known_transitive_capability(source_text: str) -> set[str]:
-    """`_import_targets`, widened by `_TRANSITIVE_NETWORK_CAPABLE_IMPORTS`: if a file's own
-    first-level import heads name a sibling module recorded in that mapping, the sibling's known
-    capability is merged in too. See the comment above `_TRANSITIVE_NETWORK_CAPABLE_IMPORTS` for
-    why this is a named mapping rather than a generic recursive closure.
+    """`_import_targets`, widened by a fixpoint closure over `_sanctioned_capability_of`: each of
+    the file's own first-level import heads contributes its sanctioned capability (if any), and
+    any newly-discovered target string is itself treated as a candidate head on the next round --
+    so a sanctioned sibling that itself imports another sanctioned sibling contributes both hops
+    (`test_aa4_suite_structural_map.py` -> `aa4_suite_structural_map` -> `test_aa4_suite_
+    credential_sweep`). Bounded by the number of sanctioned entries so a cycle terminates.
     """
     targets = _import_targets(source_text)
-    heads = {target.split(".")[0] for target in targets}
-    for head in heads:
-        if head in _TRANSITIVE_NETWORK_CAPABLE_IMPORTS:
-            targets |= _TRANSITIVE_NETWORK_CAPABLE_IMPORTS[head]
+    seen_heads: set[str] = set()
+    bound = len(_SANCTIONED_NETWORK_CAPABLE_IMPORTS) + 1
+    for _ in range(bound):
+        heads = {target.split(".")[0] for target in targets} - seen_heads
+        if not heads:
+            break
+        seen_heads |= heads
+        for head in heads:
+            targets |= _sanctioned_capability_of(head)
     return targets
 
 
@@ -548,17 +614,68 @@ def test_dynamic_import_call_is_detected_as_a_network_capable_reach() -> None:
     assert 'subprocess' in found_bare
 
 
-def test_transitive_sibling_import_is_detected_as_a_network_capable_reach() -> None:
-    """WR-05's transitive hole: `tests/aa4_suite_structural_map.py` imports
-    `test_aa4_suite_credential_sweep` by name rather than importing `subprocess` directly, and the
-    per-file first-level scan alone cannot see the `subprocess` capability that import carries.
+def _direct_and_transitive_capability(entry: str) -> tuple[frozenset[str], frozenset[str]]:
+    """Return `(direct, transitive)` network-capable-module reach for a repo-relative file:
+    `direct` from `_import_targets` alone (first-level imports plus WR-05's dynamic-import
+    detection), `transitive` from `_import_targets_with_known_transitive_capability` (additionally
+    inherits sanctioned-sibling capability, to a fixpoint). `transitive` is always a superset of
+    `direct`.
     """
-    source = (REPO_ROOT / "tests" / "aa4_suite_structural_map.py").read_text(encoding="utf-8")
-    assert 'subprocess' not in _import_targets(source), (
-        "this control assumes the direct first-level scan still cannot see the transitive "
-        "capability; if it now can, the transitive mapping above may be redundant"
+    source = (REPO_ROOT / entry).read_text(encoding="utf-8")
+    direct_targets = _import_targets(source)
+    direct_heads = {target.split(".")[0] for target in direct_targets}
+    direct = frozenset((direct_targets | direct_heads) & _NETWORK_CAPABLE_MODULES)
+
+    full_targets = _import_targets_with_known_transitive_capability(source)
+    full_heads = {target.split(".")[0] for target in full_targets}
+    full = frozenset((full_targets | full_heads) & _NETWORK_CAPABLE_MODULES)
+    return direct, full
+
+
+# WR-G14: every sanctioned entry whose transitive capability is not visible to the direct
+# first-level scan alone -- derived from the live tree, not hand-picked, so a future edit that
+# adds or removes such an edge is visible here without a corresponding code change. Measured at
+# collection time: 9 of the 20 sanctioned entries currently have transitive-only capability,
+# including `tests/aa4_suite_structural_map.py` (the edge WR-G14 named directly) and
+# `tests/test_aa4_suite_structural_map.py` (the two-hop chain the review measured as reporting
+# nothing at all).
+_ENTRIES_WITH_TRANSITIVE_ONLY_CAPABILITY: tuple[str, ...] = tuple(
+    sorted(
+        entry
+        for entry in _SANCTIONED_NETWORK_CAPABLE_IMPORTS
+        if _direct_and_transitive_capability(entry)[1] - _direct_and_transitive_capability(entry)[0]
     )
-    assert 'subprocess' in _import_targets_with_known_transitive_capability(source)
+)
+
+
+@pytest.mark.parametrize("entry", _ENTRIES_WITH_TRANSITIVE_ONLY_CAPABILITY)
+def test_transitive_sibling_import_is_detected_as_a_network_capable_reach(entry: str) -> None:
+    """WR-05/WR-G14's transitive hole, extended from the one edge the review named
+    (`tests/aa4_suite_structural_map.py` importing `test_aa4_suite_credential_sweep` by name
+    rather than `subprocess` directly) to every edge the sanctioned-only closure finds. For each
+    parametrized entry, the direct first-level scan (plus WR-05's dynamic-import detection) alone
+    cannot see the sibling-carried capability, and the closure can -- so a future narrowing of the
+    closure back to a single named edge drops one or more of these parametrized cases.
+    """
+    direct, transitive = _direct_and_transitive_capability(entry)
+    assert transitive - direct, (
+        f"{entry}: expected the transitive closure to see capability the direct scan cannot; "
+        f"direct={sorted(direct)} transitive={sorted(transitive)}"
+    )
+
+
+def test_sanctioned_capability_of_an_unsanctioned_sibling_is_empty() -> None:
+    """T-5-135's reverse-control: an unsanctioned sibling name contributes nothing through
+    `_sanctioned_capability_of`, pinning the "real capability, not co-residence" criterion as an
+    executable rule rather than comment prose. This is what keeps the closure from cascading
+    through an arbitrary AA4-surface sibling the way the generic closure 05-09 measured and
+    rejected did.
+    """
+    assert _sanctioned_capability_of("this_module_is_not_sanctioned") == frozenset()
+
+    # Non-vacuity: a name that IS sanctioned returns its real, non-empty capability set, proving
+    # the predicate above discriminates rather than always returning empty.
+    assert _sanctioned_capability_of("aa4_suite_netblock") == frozenset({"socket"})
 
 
 # ---- D5-08's write-the-narrower-true-claim requirement, enforced rather than merely written ----

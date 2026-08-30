@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Complete AA4 work - D8 implementation and readiness
 status: executing
-stopped_at: Completed 05-01-PLAN.md
-last_updated: "2026-08-30T12:20:22.820Z"
+stopped_at: Completed 05-02-PLAN.md
+last_updated: "2026-08-30T12:38:13.850Z"
 last_activity: 2026-08-30
 progress:
   total_phases: 6
   completed_phases: 4
   total_plans: 35
-  completed_plans: 30
-  percent: 86
+  completed_plans: 31
+  percent: 89
 ---
 
 # Project State
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 ## Current Position
 
 Phase: 05 (fixture-test-suite-static-verification) — EXECUTING
-Plan: 2 of 6
+Plan: 3 of 6
 (`8a437982a3`, `308dc13b98`, `186fcc9a33`, `cbf4fc5cc7`, `410ea0438c`); Task 3
 (`checkpoint:human-verify gate="blocking"`, ROADMAP success criterion 3) was ruled by the developer
 in a continuation session on 2026-08-29 — all four inspection points closed, verbatim response
@@ -67,7 +67,7 @@ WR-07, WR-08 (the `cwd=`/PATH-resolution half; `timeout` was done), IN-01..05.
 
 Last activity: 2026-08-30
 
-Progress: [█████████░] 86%
+Progress: [█████████░] 89%
 
 ## Performance Metrics
 
@@ -121,6 +121,7 @@ Progress: [█████████░] 86%
 | Phase 04 P08 | 45min | 3 tasks | 2 files |
 | Phase 04 P09 | 70min | 3 tasks | 3 files |
 | Phase 05 P01 | 35min | 2 tasks | 2 files |
+| Phase 05 P02 | 45min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -194,6 +195,9 @@ Recent decisions affecting current work:
 - [Phase 04-09]: D4-15's blocking human checkpoint (Task 3) NOT PERFORMED in this execution session -- per CLAUDE.md, an executing agent may prepare a recommendation but may never rule; recorded as RULING NOT PERFORMED per D3-29/D4-15's completion semantics, Phase 4 completes on all five ROADMAP criteria and Phase 5 is not blocked
 - [Phase 04-09]: Closed 04-08-SUMMARY.md's own stated follow-up -- removed 04-09-PLAN.md from test_phase_four_gate_names_referenced_by_plan_threat_models_all_exist's _DEFERRED_PLAN_AUDIT_ENTRIES now that this plan's Task 1 created the checkpoint-record file; the continuous gate now covers all nine 04-*-PLAN.md files' own citations (88 references, 0 missing)
 - [Phase 05-01]: Sanctioned network-capable-import exception mapping widened from the plan's stated three entries to eight, after actually deriving the AA4 suite surface against the live tree and finding tests/fixtures/aa4_purity/ (four violator fixtures) and tests/test_aa4_git_object_provider.py (D2-07's already-recorded exception) also match the plan's own stated derivation rule
+- [Phase 05]: 05-02: entry-point drive resolved via ast.Call callee matching (Name or Attribute) against a hand-maintained per-module allowlist, with exactly one level of same-file helper indirection and no more
+- [Phase 05]: 05-02: a code named only under a negated assert (not in / != / UnaryOp-Not) is reported as CoverageReport.negative_only, never covered, per ROADMAP criterion 2's dedicated-test requirement
+- [Phase 05]: 05-02: entry-point allowlist kept exactly as the plan's starting set after empirical validation -- all seven uncovered LAUNCH_/RUNTIME_/EVIDENCE_ codes are genuine gaps (one RUNTIME_, six EVIDENCE_ named only inside the tautology test), not analyser deficiencies
 
 ### Pending Todos
 
@@ -226,8 +230,8 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-08-30T12:20:22.781Z
-Stopped at: Completed 05-01-PLAN.md
+Last session: 2026-08-30T12:38:13.815Z
+Stopped at: Completed 05-02-PLAN.md
 Phase 3 (real-evidence-acquisition) is now complete: all 8 plans committed, ROADMAP success
 criterion 3's human checkpoint ruled by the developer in a continuation session on 2026-08-29 with
 no code change. Next: Phase 4 (run-orchestration) planning.

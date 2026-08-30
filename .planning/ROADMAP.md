@@ -182,7 +182,7 @@ Plans:
 - [x] 05-02-PLAN.md — The behaviour-coupled coverage analyser: vocabularies derived from the four module objects, the assert/parametrize naming rule across all three AST node forms, the one-level entry-point call rule, and its own tests against both real in-tree cases (TEST-02)
 - [x] 05-03-PLAN.md — The governed-stop coverage gate, built first and **observed failing** against a real gap with the red set recorded verbatim, then closed by dedicated tests in a new Phase-5-owned file; ends green (TEST-02)
 - [x] 05-04-PLAN.md — The lint gate, **observed failing** on the real SIM103 in shipped code, then closed by one scoped documented `# noqa`; the derived four-pattern lint surface, the config-unmodified gate, and the extended `git diff --quiet` pin (TEST-04)
-- [ ] 05-05-PLAN.md — The repository-wide shape-tightened credential sweep with its re-derived pinned exclusions and mandatory real-shaped-key control, plus the Phase-5-scoped copy of the checkpoint-record gate (TEST-03)
+- [x] 05-05-PLAN.md — The repository-wide shape-tightened credential sweep with its re-derived pinned exclusions and mandatory real-shaped-key control, plus the Phase-5-scoped copy of the checkpoint-record gate (TEST-03)
 - [ ] 05-06-PLAN.md — The committed structural map with its golden byte comparison, the mitigation-enforcement audit across all six plans, the phase gate, and D5-13's blocking human ruling on the vocabulary residual — *not performed as of plan time* (TEST-01..04)
 
 **Wave structure:** W1 = 05-01, 05-02 (parallel, no file overlap) · W2 = 05-03 · W3 = 05-04 ·

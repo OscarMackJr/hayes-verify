@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Complete AA4 work - D8 implementation and readiness
 status: executing
-stopped_at: Completed 05-04-PLAN.md
-last_updated: "2026-08-30T13:36:01.876Z"
+stopped_at: Completed 05-05-PLAN.md
+last_updated: "2026-08-30T14:03:31.650Z"
 last_activity: 2026-08-30
 progress:
   total_phases: 6
   completed_phases: 4
   total_plans: 35
-  completed_plans: 33
-  percent: 94
+  completed_plans: 34
+  percent: 97
 ---
 
 # Project State
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 ## Current Position
 
 Phase: 05 (fixture-test-suite-static-verification) — EXECUTING
-Plan: 5 of 6
+Plan: 6 of 6
 (`8a437982a3`, `308dc13b98`, `186fcc9a33`, `cbf4fc5cc7`, `410ea0438c`); Task 3
 (`checkpoint:human-verify gate="blocking"`, ROADMAP success criterion 3) was ruled by the developer
 in a continuation session on 2026-08-29 — all four inspection points closed, verbatim response
@@ -67,7 +67,7 @@ WR-07, WR-08 (the `cwd=`/PATH-resolution half; `timeout` was done), IN-01..05.
 
 Last activity: 2026-08-30
 
-Progress: [█████████░] 94%
+Progress: [██████████] 97%
 
 ## Performance Metrics
 
@@ -124,6 +124,7 @@ Progress: [█████████░] 94%
 | Phase 05 P02 | 45min | 2 tasks | 2 files |
 | Phase 05 P03 | 10min | 3 tasks | 3 files |
 | Phase 05 P04 | 55min | 3 tasks | 2 files |
+| Phase 05 P05 | 55min | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -206,6 +207,9 @@ Recent decisions affecting current work:
 - [Phase 05-04]: Split the ruff-suppression pin into pre-existing (7, D-05's BLE001) and phase-added (1, SIM103) sets — The plan's 'no suppression exists yet' premise did not hold empirically -- 7 pre-existing BLE001 noqa comments already existed in the derived scope
 - [Phase 05-04]: Widened the D5-04 extended pin from the plan's literal 10-file list to 21 paths — The eleven-marker derivation the task itself specifies found 9 further marker-matching prior-phase test files the 10-file list omitted; both widened-pin forms measured exit 0
 - [Phase 05-04]: Documented, rather than forced, the literal 'grep -c noqa prints 1' acceptance shape — aa4_real_evidence.py already carried 4 pre-existing BLE001 noqa lines, so the true post-edit count is 5, pinned by a dedicated test rather than asserted away
+- [Phase 05-05]: Re-derived D5-12's exclusion set at execution time: observed 5 offenders, not CONTEXT's stated 3 -- this phase's own 05-PATTERNS.md/05-RESEARCH.md now quote the known synthetic control while documenting the sweep
+- [Phase 05-05]: Widened tests/test_aa4_suite_offline.py's sanctioned-network-capable-import mapping 8->9 for the new credential sweep's bounded git ls-files subprocess calls, reusing aa4_git_object_provider's env allowlist/config-overrides rather than duplicating them
+- [Phase 05-05]: Documented (did not work around) a bug in the plan's own literal CR-06 pytest.skip AST enforcing-check: it cannot match a skip guarded by a final if-block (the correct, precedented shape), reproduced identically against the already-shipped Phase 4 original
 
 ### Pending Todos
 
@@ -238,8 +242,8 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-08-30T13:36:01.851Z
-Stopped at: Completed 05-04-PLAN.md
+Last session: 2026-08-30T14:03:31.611Z
+Stopped at: Completed 05-05-PLAN.md
 Phase 3 (real-evidence-acquisition) is now complete: all 8 plans committed, ROADMAP success
 criterion 3's human checkpoint ruled by the developer in a continuation session on 2026-08-29 with
 no code change. Next: Phase 4 (run-orchestration) planning.

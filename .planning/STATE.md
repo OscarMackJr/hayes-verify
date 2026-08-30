@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Complete AA4 work - D8 implementation and readiness
-status: executing
-stopped_at: Completed 05-05-PLAN.md
-last_updated: "2026-08-30T14:03:31.650Z"
+status: verifying
+stopped_at: Completed 05-07-PLAN.md
+last_updated: "2026-08-30T16:12:09.592Z"
 last_activity: 2026-08-30
 progress:
   total_phases: 6
   completed_phases: 4
-  total_plans: 35
-  completed_plans: 34
-  percent: 97
+  total_plans: 40
+  completed_plans: 36
+  percent: 90
 ---
 
 # Project State
@@ -32,7 +32,7 @@ Plan: 6 of 6
 in a continuation session on 2026-08-29 — all four inspection points closed, verbatim response
 recorded in `03-08-SUMMARY.md` under `DEVELOPER RESPONSE (VERBATIM):`. No code changed as a result
 of the ruling. Phase 3 now closes on all ROADMAP success criteria.
-Status: Ready to execute
+Status: Phase complete — ready for verification
 
 **Phase 2 closed 2026-08-28.** Verification `02-VERIFICATION.md`: 5/5 criteria, run twice — once at
 `f69cfe9a33`, then re-run after remediation at `872eb9996f`, the second time falsifying each fix
@@ -67,7 +67,7 @@ WR-07, WR-08 (the `cwd=`/PATH-resolution half; `timeout` was done), IN-01..05.
 
 Last activity: 2026-08-30
 
-Progress: [██████████] 97%
+Progress: [█████████░] 90%
 
 ## Performance Metrics
 
@@ -125,6 +125,7 @@ Progress: [██████████] 97%
 | Phase 05 P03 | 10min | 3 tasks | 3 files |
 | Phase 05 P04 | 55min | 3 tasks | 2 files |
 | Phase 05 P05 | 55min | 3 tasks | 3 files |
+| Phase 05 P07 | 90min | 3 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -210,6 +211,9 @@ Recent decisions affecting current work:
 - [Phase 05-05]: Re-derived D5-12's exclusion set at execution time: observed 5 offenders, not CONTEXT's stated 3 -- this phase's own 05-PATTERNS.md/05-RESEARCH.md now quote the known synthetic control while documenting the sweep
 - [Phase 05-05]: Widened tests/test_aa4_suite_offline.py's sanctioned-network-capable-import mapping 8->9 for the new credential sweep's bounded git ls-files subprocess calls, reusing aa4_git_object_provider's env allowlist/config-overrides rather than duplicating them
 - [Phase 05-05]: Documented (did not work around) a bug in the plan's own literal CR-06 pytest.skip AST enforcing-check: it cannot match a skip guarded by a final if-block (the correct, precedented shape), reproduced identically against the already-shipped Phase 4 original
+- [Phase ?]: [Phase 05-07]: All three red-set codes triaged as Class C (guard functions no public entry point reaches); closed by widening MODULE_ENTRY_POINTS to describe_execution_state, describe_result_state, describe_frozen_target_binding, each already driven by a shipped test binding the guard's own return value to a local name
+- [Phase ?]: [Phase 05-07]: Connectedness (CR-01) requires a positive assert reference to also reference a name bound (directly or transitively, via local-dataflow fixpoint) from an entry-point-driving call, or a function parameter; evaluated per owning module inside analyse_coverage since bound-name sets depend on that code's own module allowlist
+- [Phase ?]: [Phase 05-07]: min(frozenset) used instead of the plan's literal sorted(...)[0] for WR-02's fix, since ruff FURB192 requires min() for computing a minimum; both are equally deterministic
 
 ### Pending Todos
 
@@ -254,8 +258,8 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-08-30T14:03:31.611Z
-Stopped at: Completed 05-05-PLAN.md
+Last session: 2026-08-30T16:12:09.562Z
+Stopped at: Completed 05-07-PLAN.md
 Phase 3 (real-evidence-acquisition) is now complete: all 8 plans committed, ROADMAP success
 criterion 3's human checkpoint ruled by the developer in a continuation session on 2026-08-29 with
 no code change. Next: Phase 4 (run-orchestration) planning.

@@ -1,10 +1,10 @@
 {
   "credential_sweep_exclusions": {
-    ".planning/phases/04-run-orchestration/04-08-SUMMARY.md": "committed governance record: quotes the known synthetic PEM control",
+    ".planning/phases/04-run-orchestration/04-08-SUMMARY.md": "prior-phase governance record (04-run-orchestration): quotes the known synthetic PEM control",
     ".planning/phases/05-fixture-test-suite-static-verification/05-PATTERNS.md": "this phase's own planning document: quotes the known synthetic PEM control while documenting this very sweep",
     ".planning/phases/05-fixture-test-suite-static-verification/05-RESEARCH.md": "this phase's own planning document: quotes the known synthetic PEM control while documenting this very sweep",
-    "tests/test_aa4_launcher_purity.py": "prior-phase gate test file: carries the known synthetic PEM control as its own non-vacuity proof",
-    "tests/test_aa4_run_orchestration_purity.py": "prior-phase gate test file: carries the known synthetic PEM control as its own non-vacuity proof"
+    "tests/test_aa4_launcher_purity.py": "gate test file: carries the known synthetic PEM control as its own non-vacuity proof",
+    "tests/test_aa4_run_orchestration_purity.py": "gate test file: carries the known synthetic PEM control as its own non-vacuity proof"
   },
   "file_surfaces": {
     "coverage_test_surface": [

@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Complete AA4 work - D8 implementation and readiness
 status: executing
-stopped_at: Completed 05-15-PLAN.md
-last_updated: "2026-08-30T23:16:39.346Z"
+stopped_at: Completed 05-16-PLAN.md
+last_updated: "2026-08-30T23:46:13.288Z"
 last_activity: 2026-08-30
 progress:
   total_phases: 6
   completed_phases: 4
   total_plans: 46
-  completed_plans: 44
-  percent: 96
+  completed_plans: 45
+  percent: 98
 ---
 
 # Project State
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 ## Current Position
 
 Phase: 05 (fixture-test-suite-static-verification) — EXECUTING
-Plan: 15 of 17 (completed; `585b663728` WR-G08, `99c14e070d` WR-G09, `f3cdaac748` summary)
+Plan: 16 of 17 (completed; `585b663728` WR-G08, `99c14e070d` WR-G09, `f3cdaac748` summary)
 (`8a437982a3`, `308dc13b98`, `186fcc9a33`, `cbf4fc5cc7`, `410ea0438c`); Task 3
 (`checkpoint:human-verify gate="blocking"`, ROADMAP success criterion 3) was ruled by the developer
 in a continuation session on 2026-08-29 — all four inspection points closed, verbatim response
@@ -67,7 +67,7 @@ WR-07, WR-08 (the `cwd=`/PATH-resolution half; `timeout` was done), IN-01..05.
 
 Last activity: 2026-08-30
 
-Progress: [██████████] 96%
+Progress: [██████████] 98%
 
 ## Performance Metrics
 
@@ -134,6 +134,7 @@ Progress: [██████████] 96%
 | Phase 05-fixture-test-suite-static-verification P13 | 55min | 2 tasks | 1 files |
 | Phase 05 P14 | 50min | 2 tasks | 1 files |
 | Phase 05 P15 | 70min | 3 tasks | 4 files |
+| Phase 05 P16 | 45min | 2 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -239,6 +240,9 @@ Recent decisions affecting current work:
 - [Phase 05-15]: The tightened rule's real red set (1 code) is far smaller than the plan's illustrative 13-code measurement, since the narrowed exemption (not a blanket removal) recognises 12 of 13 codes as already genuinely connected in the shipped tests
 - [Phase 05-15]: ORCH_AUTHORIZATION_NOT_ACTIVE triaged Class B and closed with a new dedicated test in tests/test_aa4_suite_governed_stops.py, since its only prior credit lived in a prior-phase file D5-04 forbids editing
 - [Phase 05-15]: WR-G04's stale docstring counts (six synthetic cases, one of these six) dropped from prose entirely rather than updated to a new number, per the review's own preferred fix
+- [Phase ?]: 05-16: WR-G03's widening is measured prospective -- zero live shape currently uses walrus/for-target/with-as with a driving call in the shipped suite; total covered_by crediting locations unchanged 113->113 before/after
+- [Phase ?]: 05-16: WR-G05's named_but_not_driven floor pinned at its own observed value (0) -- the bucket is currently empty so no tighter floor is measurable; recorded as T-5-197 accepted limitation, negative_only's floor (20 vs observed 26) is the one with real bite
+- [Phase ?]: 05-16: governance map required no regeneration commit -- Task 1's widening measured zero effect on the real coverage report, so the two-run byte-identity regeneration reproduced the already-committed map exactly
 
 ### Pending Todos
 
@@ -283,8 +287,8 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-08-30T23:16:39.317Z
-Stopped at: Completed 05-15-PLAN.md
+Last session: 2026-08-30T23:46:13.253Z
+Stopped at: Completed 05-16-PLAN.md
 Phase 3 (real-evidence-acquisition) is now complete: all 8 plans committed, ROADMAP success
 criterion 3's human checkpoint ruled by the developer in a continuation session on 2026-08-29 with
 no code change. Next: Phase 4 (run-orchestration) planning.

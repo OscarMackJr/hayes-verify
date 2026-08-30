@@ -87,14 +87,12 @@ def _analyse_synthetic(
 ) -> tuple[set[str], set[str], bool]:
     """Return (positive, negative_only, drives) for `func_name` in `source`, computed by calling
     the analyser's own predicates directly -- never a re-implementation of them. The connectedness
-    seed (bound names + the function's own parameters) is assembled exactly as `analyse_coverage`
-    itself assembles it, so these synthetic controls exercise the same code path the real gate
-    runs, not a parallel one."""
+    seed is assembled exactly as `analyse_coverage` itself assembles it (WR-G02: the entry-point
+    bound-name set alone, with no function-parameter term), so these synthetic controls exercise the
+    same code path the real gate runs, not a parallel one."""
     top_level_funcs = _parse_top_level_funcs(source)
     func_node = top_level_funcs[func_name]
-    bound_names = analyser._entry_point_bound_names(func_node, top_level_funcs, _SYNTHETIC_ALLOWLIST)
-    param_names = analyser._own_parameter_names(func_node)
-    connected_names = frozenset(bound_names | param_names)
+    connected_names = analyser._entry_point_bound_names(func_node, top_level_funcs, _SYNTHETIC_ALLOWLIST)
     positive, negative_only = analyser._function_named_codes(
         func_node, _SYNTHETIC_TARGET_CODES, connected_names
     )

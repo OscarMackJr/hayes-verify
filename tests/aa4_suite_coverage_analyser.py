@@ -11,20 +11,31 @@ Anything short of that -- naming without driving, driving without naming, or nam
 negated comparison -- is not coverage; it is the exact `test_reason_vocabulary_is_internally_
 consistent` false-green shape this analyser is built to refuse.
 
-**CR-01's connectedness rule.** Naming and driving are not two independent predicates over the same
-function body: a code named in an `assert` counts as positive only when that *same assert's* test
-expression also references a name the function's own entry-point-driving call bound, or one of the
-function's own parameters. The bound-name set is seeded from every `ast.Assign`/`ast.AnnAssign` in
-the function's own body whose value calls an allowlisted entry point (directly, or through the same
-one-level same-file helper indirection D5-03 already defines), then propagated to a fixpoint: any
-assignment whose value references an already-bound name binds its own targets too. This transitive
-step is local to one function body -- it does not resolve data flow through a helper's own return
-value beyond the existing one-level call rule -- and it is load-bearing: without it, the genuine
-`codes = _orch_codes(outcome)` shape (an assert two names away from the driving call) would be
-misreported as disconnected. A `@pytest.mark.parametrize` reference is exempt from this per-assert
-check and remains connected whenever the function drives, because the verified real case
-`test_broken_clock_never_reports_unexpired` supplies its code that way with no assert-level data
-dependency on it at all.
+**CR-01's connectedness rule, extended to every reference form (CR-G01).** Naming and driving are
+not two independent predicates over the same function body: a code counts as positive only when a
+reference to it sits inside the *same `ast.Compare` node* as a reference to a name the function's
+own entry-point-driving call bound (WR-G01) -- not merely anywhere in the same `assert` (the prior,
+looser rule), and never anywhere in the whole function body (the co-residence predicate CR-01 was
+raised to remove). The bound-name set (`connected_names`) is seeded from every `ast.Assign`/
+`ast.AnnAssign` in the function's own body whose value calls an allowlisted entry point (directly,
+or through the same one-level same-file helper indirection D5-03 already defines), then propagated
+to a fixpoint: any assignment whose value references an already-bound name binds its own targets
+too. This transitive step is local to one function body -- it does not resolve data flow through a
+helper's own return value beyond the existing one-level call rule -- and it is load-bearing: without
+it, the genuine `codes = _orch_codes(outcome)` shape (an assert two names away from the driving
+call) would be misreported as disconnected.
+
+A `@pytest.mark.parametrize` decorator's codes are governed by this identical rule, never exempted
+from it (CR-G01 closed the prior blanket exemption). `_parametrize_bound_param_names` reads the
+decorator's own bound argument names; a decorator's codes count as positive only when one of those
+names is itself referenced under positive polarity inside a connected comparison somewhere in the
+function's own body. The verified real case, `test_broken_clock_never_reports_unexpired`
+(`tests/test_aa4_real_evidence.py:296-319`), is still credited under this narrower rule: its
+`assert expected_code in codes` references the decorator's own bound parameter (`expected_code`)
+inside a comparison whose other operand (`codes`) is transitively bound from the driving `_run`
+call -- a positive, connected, assert-level dependency on the parametrized value, not the "no
+assert-level data dependency on it at all" this module previously (and incorrectly) claimed as the
+real case's shape.
 
 **Three AST node forms, not one (the correction to 05-RESEARCH.md/05-PATTERNS.md).** A code
 reference can appear as an `ast.Constant` string, an `ast.Name` (bare import), or an `ast.Attribute`
@@ -40,10 +51,10 @@ did *not* fire; it is a positive-path assertion wearing the target code's name, 
 dedicated test for that stop. This analyser therefore records a name whose only assert-level
 reference is negated (`not in`, `!=`, or wrapped in `ast.UnaryOp(ast.Not, ...)`) as
 `CoverageReport.negative_only` rather than as covered, even when the same function also drives the
-owning module's entry point. A `parametrize` decorator reference carries no polarity of its own --
-it always counts as positive -- because the verified real case
-(`tests/test_aa4_real_evidence.py::test_broken_clock_never_reports_unexpired`) supplies its codes
-that way and is a genuine dedicated test.
+owning module's entry point. A `parametrize` decorator reference is subject to the identical
+polarity rule (CR-G01): when the only connected reference to a decorator's bound parameter name is
+negative, the decorator's own codes are negative-only too, never positive by virtue of merely
+appearing in the decorator.
 
 **One level of same-file helper indirection, and no more (05-RESEARCH.md's explicit
 recommendation).** A function is judged to drive an entry point when its own body calls it directly,
@@ -179,29 +190,40 @@ def _codes_in_node(node: ast.AST, target_codes: frozenset[str]) -> list[str]:
 
 
 def _polarity_refs(
-    expr: ast.AST, target_codes: frozenset[str], negated: bool = False
-) -> list[tuple[str, str]]:
-    """Yield (code, polarity) for every code reference inside `expr`, tracking negation through
-    `ast.UnaryOp(ast.Not, ...)`, `ast.BoolOp`, and `ast.Compare`'s `NotIn`/`NotEq` operators."""
+    expr: ast.AST,
+    target_names: frozenset[str],
+    connected_names: frozenset[str],
+    negated: bool = False,
+) -> list[tuple[str, str, bool]]:
+    """Yield (name, polarity, connected) for every name in `target_names` referenced inside `expr`,
+    tracking negation through `ast.UnaryOp(ast.Not, ...)`, `ast.BoolOp`, and `ast.Compare`'s
+    `NotIn`/`NotEq` operators exactly as before CR-G01/WR-G01.
+
+    WR-G01: `connected` is decided *within the single `ast.Compare` node the reference sits in* --
+    true only when a name from `connected_names` also appears among that same comparison's own
+    operands, never anywhere else in the enclosing `assert`. A reference that sits in no comparison
+    at all (a bare `assert CODE`) is never connected."""
     if isinstance(expr, ast.UnaryOp) and isinstance(expr.op, ast.Not):
-        return _polarity_refs(expr.operand, target_codes, not negated)
+        return _polarity_refs(expr.operand, target_names, connected_names, not negated)
     if isinstance(expr, ast.BoolOp):
-        refs: list[tuple[str, str]] = []
+        refs: list[tuple[str, str, bool]] = []
         for value in expr.values:
-            refs.extend(_polarity_refs(value, target_codes, negated))
+            refs.extend(_polarity_refs(value, target_names, connected_names, negated))
         return refs
     if isinstance(expr, ast.Compare):
         refs = []
         operands = [expr.left, *expr.comparators]
+        compare_names = {node.id for node in ast.walk(expr) if isinstance(node, ast.Name)}
+        connected = bool(compare_names & connected_names)
         for index, op in enumerate(expr.ops):
             op_negates = isinstance(op, (ast.NotIn, ast.NotEq))
             polarity = "negative" if (negated ^ op_negates) else "positive"
             for operand in (operands[index], operands[index + 1]):
-                for code in _codes_in_node(operand, target_codes):
-                    refs.append((code, polarity))
+                for name in _codes_in_node(operand, target_names):
+                    refs.append((name, polarity, connected))
         return refs
     polarity = "negative" if negated else "positive"
-    return [(code, polarity) for code in _codes_in_node(expr, target_codes)]
+    return [(name, polarity, False) for name in _codes_in_node(expr, target_names)]
 
 
 _CONTROL_FLOW_BODY_FIELDS = ("body", "orelse", "finalbody")
@@ -233,34 +255,74 @@ def _is_parametrize_decorator(decorator: ast.expr) -> bool:
     )
 
 
+def _parametrize_bound_param_names(decorator: ast.Call) -> frozenset[str]:
+    """The argument names a `@pytest.mark.parametrize` decorator binds: its first positional
+    argument, whether a single name (`"code"`), a comma-joined string of names (`"a, b"`), or a
+    tuple/list of string constants (`("a", "b")`). CR-G01: this is the narrowed exemption -- these
+    are the only names a decorator reference is ever allowed to stand in for; the decorator's own
+    codes are never treated as connected by anything else."""
+    if not decorator.args:
+        return frozenset()
+    first = decorator.args[0]
+    if isinstance(first, ast.Constant) and isinstance(first.value, str):
+        return frozenset(name.strip() for name in first.value.split(",") if name.strip())
+    if isinstance(first, (ast.Tuple, ast.List)):
+        return frozenset(
+            elt.value
+            for elt in first.elts
+            if isinstance(elt, ast.Constant) and isinstance(elt.value, str)
+        )
+    return frozenset()
+
+
 def _function_named_codes(
     func_node: ast.FunctionDef | ast.AsyncFunctionDef,
     target_codes: frozenset[str],
     connected_names: frozenset[str],
 ) -> tuple[set[str], set[str]]:
     """Return (positively_named, negative_only) codes for this one function, per D5-02/D5-03, this
-    module's negative-only tightening, and CR-01's connectedness rule: a positive assert reference
-    counts only when that same assert's own test expression also references a name in
-    `connected_names` (a name bound, directly or transitively, from an entry-point-driving call, or
-    one of the function's own parameters). A `parametrize` decorator reference is exempt from this
-    per-assert check -- see the module docstring for why. Negative-polarity handling is unchanged: a
-    code whose only assert reference is negated is never positive regardless of connectedness."""
+    module's negative-only tightening, and CR-01/CR-G01/WR-G01's connectedness rule: a positive
+    reference counts only when it sits inside the same `ast.Compare` node as a reference to a name
+    in `connected_names` (a name bound, directly or transitively, from an entry-point-driving call
+    -- WR-G02 deleted the function-parameter term from this set). A `parametrize` decorator's codes
+    are governed by the identical rule, never exempted from it: they count as positive only when one
+    of the decorator's own bound parameter names (`_parametrize_bound_param_names`) is itself
+    referenced under positive polarity inside a connected comparison in the function's own body; when
+    the only such reference is negative, the decorator's codes are negative-only instead."""
     positive: set[str] = set()
     negative_candidates: set[str] = set()
-    for stmt in _statements_in_function(func_node):
-        if not isinstance(stmt, ast.Assert):
-            continue
-        referenced_names = {node.id for node in ast.walk(stmt.test) if isinstance(node, ast.Name)}
-        connected = bool(referenced_names & connected_names)
-        for code, polarity in _polarity_refs(stmt.test, target_codes):
+    asserts = [stmt for stmt in _statements_in_function(func_node) if isinstance(stmt, ast.Assert)]
+
+    for stmt in asserts:
+        for code, polarity, connected in _polarity_refs(stmt.test, target_codes, connected_names):
             if polarity == "positive":
                 if connected:
                     positive.add(code)
             else:
                 negative_candidates.add(code)
+
     for decorator in func_node.decorator_list:
-        if _is_parametrize_decorator(decorator):
-            positive.update(_codes_in_node(decorator, target_codes))
+        if not _is_parametrize_decorator(decorator):
+            continue
+        decorator_codes = _codes_in_node(decorator, target_codes)
+        if not decorator_codes:
+            continue
+        bound_params = _parametrize_bound_param_names(decorator)
+        if not bound_params:
+            continue
+        credited_positive = False
+        credited_negative = False
+        for stmt in asserts:
+            for _name, polarity, connected in _polarity_refs(stmt.test, bound_params, connected_names):
+                if polarity == "positive" and connected:
+                    credited_positive = True
+                elif polarity == "negative":
+                    credited_negative = True
+        if credited_positive:
+            positive.update(decorator_codes)
+        elif credited_negative:
+            negative_candidates.update(decorator_codes)
+
     negative_only = negative_candidates - positive
     return positive, negative_only
 
@@ -314,18 +376,6 @@ def _function_drives_entry_point(
     same-file top-level helper (exactly one level, never more) whose own body calls one."""
     called = _called_names(func_node)
     return any(_call_drives_entry_point(name, top_level_funcs, allowlist, func_node) for name in called)
-
-
-def _own_parameter_names(func_node: ast.FunctionDef | ast.AsyncFunctionDef) -> set[str]:
-    """Every name `func_node` binds as its own parameter (positional-only, positional-or-keyword,
-    keyword-only, `*args`, `**kwargs`) -- part of CR-01's connectedness rule, per the plan."""
-    args = func_node.args
-    names = {arg.arg for arg in (*args.posonlyargs, *args.args, *args.kwonlyargs)}
-    if args.vararg is not None:
-        names.add(args.vararg.arg)
-    if args.kwarg is not None:
-        names.add(args.kwarg.arg)
-    return names
 
 
 def _assign_targets(stmt: ast.Assign | ast.AnnAssign) -> list[str]:
@@ -445,13 +495,11 @@ def analyse_coverage() -> CoverageReport:
                 continue
             func_node = top_level_funcs[name]
             location = f"{rel}::{name}"
-            param_names = _own_parameter_names(func_node)
             for module_name, module_codes in codes_by_module.items():
                 if not module_codes:
                     continue
                 allowlist = MODULE_ENTRY_POINTS[module_name]
-                bound_names = _entry_point_bound_names(func_node, top_level_funcs, allowlist)
-                connected_names = frozenset(bound_names | param_names)
+                connected_names = _entry_point_bound_names(func_node, top_level_funcs, allowlist)
                 positive, neg_only = _function_named_codes(func_node, module_codes, connected_names)
                 drives = _function_drives_entry_point(func_node, top_level_funcs, allowlist)
                 for code in sorted(positive):

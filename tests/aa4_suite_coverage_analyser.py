@@ -84,9 +84,29 @@ MODULE_REASON_PREFIXES: dict[str, str] = {
 
 # The per-module public governed entry-point allowlist (D5-03). Hand-maintained because no
 # module defines `__all__`; validated empirically against the existing AA4 tests in
-# tests/test_aa4_suite_analyser.py, which also pins the exclusion of six deliberately-omitted
-# descriptive helpers (build/describe functions that construct or narrate state without
-# themselves producing a governed-stop outcome).
+# tests/test_aa4_suite_analyser.py, which also pins the exclusion of the remaining
+# deliberately-omitted descriptive helpers (build/describe functions that construct or narrate
+# state without themselves producing a governed-stop outcome).
+#
+# Task 2 (05-07-PLAN.md CR-01 closure) widened this allowlist by three guard functions, each the
+# sole producer of a governed-stop code CR-01's tightened connectedness rule found structurally
+# unreachable via any *public* governed entry point:
+#   - aa4_run_orchestration.describe_execution_state: sole producer of
+#     ORCH_EXECUTION_STATE_SUBSTITUTION_REFUSED (aa4_run_orchestration.py:404); driven by
+#     tests/test_aa4_run_orchestration.py::test_execution_state_and_result_state_are_not_interchangeable
+#   - aa4_run_orchestration.describe_result_state: sole producer of
+#     ORCH_RESULT_STATE_SUBSTITUTION_REFUSED (aa4_run_orchestration.py:415); driven by both
+#     tests/test_aa4_run_orchestration.py::test_execution_state_and_result_state_are_not_interchangeable
+#     and tests/test_aa4_suite_governed_stops.py::test_result_state_guard_refuses_a_non_result_state_value
+#   - aa4_live_runtime.describe_frozen_target_binding: sole producer of
+#     RUNTIME_FROZEN_BINDING_SUBSTITUTION_REFUSED (aa4_live_runtime.py:323); driven by
+#     tests/test_aa4_live_runtime.py::test_binding_and_live_source_are_not_interchangeable
+# Each of these three tests already binds the guard's own return value to a local name and asserts
+# the refusal code against that bound name -- CR-01's connectedness rule was already satisfiable by
+# the shipped tests; only the allowlist itself was too narrow to recognise the drive. This is the
+# same pairing `tests/test_aa4_suite_analyser.py::test_the_entry_point_allowlist_excludes_the_
+# descriptive_helpers`'s own docstring names as the sanctioned widening path -- removed from that
+# exclusion set in the same commit as this widening.
 MODULE_ENTRY_POINTS: dict[str, frozenset[str]] = {
     "aa4_github_app_launcher": frozenset({"build_github_app_binding"}),
     "aa4_live_runtime": frozenset(
@@ -94,6 +114,7 @@ MODULE_ENTRY_POINTS: dict[str, frozenset[str]] = {
             "build_ctrl039_runtime_binding",
             "reconstruct_frozen_target_binding",
             "build_evidence_request",
+            "describe_frozen_target_binding",
         }
     ),
     "aa4_real_evidence": frozenset({"acquire_governed_evidence"}),
@@ -104,6 +125,8 @@ MODULE_ENTRY_POINTS: dict[str, frozenset[str]] = {
             "classify_upstream_envelope",
             "aggregate_underlying_results",
             "evaluate_clock",
+            "describe_execution_state",
+            "describe_result_state",
         }
     ),
 }

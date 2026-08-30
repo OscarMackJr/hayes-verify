@@ -79,10 +79,13 @@ def _malformed_envelope_provider() -> dict:
     }
 
 
-# One arbitrary, real tier-two (verified-and-failed) upstream code -- derived from the module's
-# own frozen set rather than hand-copied, so this file never hard-codes an upstream module's own
-# reason-code literal.
-_DEFAULT_TIER_TWO_CODE: str = next(iter(orch_module.UPSTREAM_TIER_TWO_REASON_CODES))
+# One deterministic, real tier-two (verified-and-failed) upstream code -- derived from the
+# module's own frozen set rather than hand-copied, so this file never hard-codes an upstream
+# module's own reason-code literal. WR-02: `next(iter(frozenset))` selects an element in hash
+# order, which is randomised per interpreter process (measured: five invocations selected five
+# distinct codes) -- `min(...)` is deterministic across every run (ruff FURB192 prefers it over
+# the equivalent `sorted(...)[0]`).
+_DEFAULT_TIER_TWO_CODE: str = min(orch_module.UPSTREAM_TIER_TWO_REASON_CODES)
 
 # `classify_upstream_envelope`'s per-seam classification never reaches `seal_blocked_run`'s own
 # `envelope["reasons"]` list directly -- only the three generic
@@ -226,10 +229,12 @@ def test_authorization_provider_unavailable_is_a_governed_stop(tmp_path):
     assert orch_module.ORCH_AUTHORIZATION_PROVIDER_UNAVAILABLE in codes
 
 
-def test_underlying_result_failed_is_a_governed_stop(tmp_path):
+@pytest.mark.parametrize("tier_two_code", sorted(orch_module.UPSTREAM_TIER_TWO_REASON_CODES))
+def test_underlying_result_failed_is_a_governed_stop(tmp_path, tier_two_code):
     """A tier-2 (verified-and-failed) upstream code classifies FAIL, and gate 1 reports it as
-    `ORCH_UNDERLYING_RESULT_FAILED`."""
-    tier_two_code = next(iter(orch_module.UPSTREAM_TIER_TWO_REASON_CODES))
+    `ORCH_UNDERLYING_RESULT_FAILED`. WR-02: parametrized over every one of the 24 codes in
+    `UPSTREAM_TIER_TWO_REASON_CODES`, sorted, so all are exercised deterministically rather than
+    one selected at random by `frozenset` hash order."""
     outcome = _seal(
         tmp_path=tmp_path,
         evidence_envelope_provider=_blocked_with_code_provider(tier_two_code),

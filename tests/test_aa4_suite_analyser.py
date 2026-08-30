@@ -60,13 +60,18 @@ _SYNTHETIC_CODE = "EVIDENCE_SYNTHETIC_CODE"
 _SYNTHETIC_TARGET_CODES = frozenset({_SYNTHETIC_CODE})
 _SYNTHETIC_ALLOWLIST = frozenset({"acquire_governed_evidence"})
 
+# Task 2 (05-07-PLAN.md CR-01 closure) removed describe_frozen_target_binding,
+# describe_execution_state, and describe_result_state from this set, in the same commit that added
+# them to aa4_suite_coverage_analyser.MODULE_ENTRY_POINTS -- each is the sole producer of a
+# governed-stop code (RUNTIME_FROZEN_BINDING_SUBSTITUTION_REFUSED,
+# ORCH_EXECUTION_STATE_SUBSTITUTION_REFUSED, ORCH_RESULT_STATE_SUBSTITUTION_REFUSED respectively)
+# that no *public* governed entry point can reach, so a test driving the guard directly *is* the
+# dedicated governed-stop test for that code -- see the allowlist's own comment for the empirical
+# justification and the three tests that already do this.
 _DESCRIPTIVE_HELPERS_EXCLUDED_FROM_EVERY_ALLOWLIST: frozenset[str] = frozenset(
     {
-        "describe_frozen_target_binding",
         "describe_live_environment_source",
         "build_live_environment_source",
-        "describe_execution_state",
-        "describe_result_state",
         "normalize_utc_instant",
     }
 )

@@ -208,3 +208,15 @@ No blockers.
 ---
 *Phase: 05-fixture-test-suite-static-verification*
 *Completed: 2026-08-30*
+
+## Self-Check: PASSED
+
+- FOUND: `tests/test_aa4_suite_credential_sweep.py`
+- FOUND commit: `f933b868a8` (Task 1)
+- FOUND commit: `b434e3618d` (Task 2)
+- FOUND commit: `b23d2541fa` (this SUMMARY)
+- Re-ran `./.venv/Scripts/python.exe -m pytest -q tests/test_aa4_suite_credential_sweep.py` after
+  writing this SUMMARY: 18 passed, 0 failed.
+- Re-ran `./.venv/Scripts/python.exe -m pytest -q`: 662 passed, 0 failed, 0 errors.
+- Confirmed `_is_offender` returns `False` against this SUMMARY.md's own text -- it is not a
+  sixth offender.

@@ -196,7 +196,7 @@ Plans:
 - [x] 05-14-PLAN.md — **Gap closure round 3 (WR-G08, WR-G09).** The key-material pattern widened along three independent axes with a control on each, git output decoded round-trippably so a non-UTF-8 path name cannot exclude itself, and the read accounting made an equality rather than a nine-tenths floor (TEST-03)
 - [x] 05-15-PLAN.md — **Gap closure round 3 (CR-G01, WR-G01, WR-G02, WR-G04).** The connectedness and polarity rules applied on the `parametrize` path that carried 17% of the vocabulary with neither, connectedness narrowed to one comparison, the inert parameter term deleted; observes the red set the tightening exposes, records it verbatim, closes it by driving rather than loosening, and regenerates the governance map (TEST-02)
 - [x] 05-16-PLAN.md — **Gap closure round 3 (WR-G03, WR-G05).** Walrus, `for`-target and `with ... as` bindings seeded into the connectedness set with the remaining bound written down, and the diagnostic-bucket gate given a claim that can fail independently of its sibling (TEST-02)
-- [ ] 05-17-PLAN.md — **Gap closure round 3 (WR-G10, WR-G11).** The volatile-value predicate widened to the offset and space-separated timestamp forms and one continuous hex range, and the golden-diff diagnostic's sentinel path made an explicit controlled branch (TEST-02, TEST-03)
+- [x] 05-17-PLAN.md — **Gap closure round 3 (WR-G10, WR-G11).** The volatile-value predicate widened to the offset and space-separated timestamp forms and one continuous hex range, and the golden-diff diagnostic's sentinel path made an explicit controlled branch (TEST-02, TEST-03)
 
 **Wave structure:** W1 = 05-01, 05-02 (parallel, no file overlap) · W2 = 05-03 · W3 = 05-04 ·
 W4 = 05-05 · W5 = 05-06 (`autonomous: false`).

@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Complete AA4 work - D8 implementation and readiness
-status: verifying
+status: ready_to_plan
 stopped_at: Completed 04-09-PLAN.md Tasks 1-2; Task 3 (D4-15 blocking human checkpoint) NOT PERFORMED
 last_updated: "2026-08-29T23:07:39.102Z"
 last_activity: 2026-08-29
 progress:
   total_phases: 6
-  completed_phases: 4
+  completed_phases: 5
   total_plans: 29
   completed_plans: 29
-  percent: 100
+  percent: 83
 ---
 
 # Project State
@@ -25,14 +25,14 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 
 ## Current Position
 
-Phase: 04 (run-orchestration) — EXECUTING
-Plan: 9 of 9
+Phase: 5
+Plan: Not started
 (`8a437982a3`, `308dc13b98`, `186fcc9a33`, `cbf4fc5cc7`, `410ea0438c`); Task 3
 (`checkpoint:human-verify gate="blocking"`, ROADMAP success criterion 3) was ruled by the developer
 in a continuation session on 2026-08-29 — all four inspection points closed, verbatim response
 recorded in `03-08-SUMMARY.md` under `DEVELOPER RESPONSE (VERBATIM):`. No code changed as a result
 of the ruling. Phase 3 now closes on all ROADMAP success criteria.
-Status: Phase complete — ready for verification
+Status: Ready to plan
 
 **Phase 2 closed 2026-08-28.** Verification `02-VERIFICATION.md`: 5/5 criteria, run twice — once at
 `f69cfe9a33`, then re-run after remediation at `872eb9996f`, the second time falsifying each fix
@@ -65,7 +65,7 @@ observing the gate fail.
 Still open from the review, deliberately not in the remediation scope: WR-01, WR-02, WR-03, WR-06,
 WR-07, WR-08 (the `cwd=`/PATH-resolution half; `timeout` was done), IN-01..05.
 
-Last activity: 2026-08-29
+Last activity: 2026-08-30
 
 Progress: [██████████] 100%
 
@@ -73,7 +73,7 @@ Progress: [██████████] 100%
 
 **Velocity:**
 
-- Total plans completed: 14
+- Total plans completed: 23
 - Average duration: — min
 - Total execution time: 0 hours
 
@@ -83,6 +83,7 @@ Progress: [██████████] 100%
 |-------|-------|-------|----------|
 | 02 | 6 | - | - |
 | 03 | 8 | - | - |
+| 04 | 9 | - | - |
 
 **Recent Trend:**
 

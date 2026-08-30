@@ -81,10 +81,18 @@ def _analyse_synthetic(
     source: str, func_name: str = "test_example"
 ) -> tuple[set[str], set[str], bool]:
     """Return (positive, negative_only, drives) for `func_name` in `source`, computed by calling
-    the analyser's own predicates directly -- never a re-implementation of them."""
+    the analyser's own predicates directly -- never a re-implementation of them. The connectedness
+    seed (bound names + the function's own parameters) is assembled exactly as `analyse_coverage`
+    itself assembles it, so these synthetic controls exercise the same code path the real gate
+    runs, not a parallel one."""
     top_level_funcs = _parse_top_level_funcs(source)
     func_node = top_level_funcs[func_name]
-    positive, negative_only = analyser._function_named_codes(func_node, _SYNTHETIC_TARGET_CODES)
+    bound_names = analyser._entry_point_bound_names(func_node, top_level_funcs, _SYNTHETIC_ALLOWLIST)
+    param_names = analyser._own_parameter_names(func_node)
+    connected_names = frozenset(bound_names | param_names)
+    positive, negative_only = analyser._function_named_codes(
+        func_node, _SYNTHETIC_TARGET_CODES, connected_names
+    )
     drives = analyser._function_drives_entry_point(
         func_node, top_level_funcs, _SYNTHETIC_ALLOWLIST
     )
@@ -132,18 +140,21 @@ def test_example():
     positive, negative_only, drives = _analyse_synthetic(source)
     assert positive == set()
     assert negative_only == set()
-    assert not (bool(positive) and drives)
+    assert drives is False
 
 
 def test_synthetic_asserted_but_undriven_is_not_covered():
     """The false-green shape D5-03 exists to refuse: a code is named in an assert, but the
-    function calls no entry point at all."""
+    function calls no entry point at all. Under CR-01's connectedness rule this is refused one
+    layer earlier than before Task 1: with no entry-point-driving call anywhere in the function,
+    no name is ever bound, so the assert's own reference to `codes` can never be connected and the
+    code is never even positively named -- not merely bucketed as named-but-not-driven downstream."""
     source = """
 def test_example():
     assert EVIDENCE_SYNTHETIC_CODE in codes
 """
     positive, negative_only, drives = _analyse_synthetic(source)
-    assert positive == {_SYNTHETIC_CODE}
+    assert positive == set()
     assert negative_only == set()
     assert drives is False
 
@@ -197,7 +208,10 @@ def test_example():
 
 def test_synthetic_two_levels_of_indirection_is_not_covered():
     """The documented bound of the one-level helper-indirection rule: two levels away from the
-    real entry point must not count."""
+    real entry point must not count. Under CR-01's connectedness rule `result` is never seeded as
+    a bound name either (the same one-level-only test `_call_drives_entry_point` uses to decide
+    driving also decides seeding), so the assert's reference to `result` is disconnected as well as
+    undriven -- `positive` is empty, not merely bucketed as named-but-not-driven downstream."""
     source = """
 def test_example():
     result = _helper_one()
@@ -212,9 +226,61 @@ def _helper_two():
     return acquire_governed_evidence()
 """
     positive, negative_only, drives = _analyse_synthetic(source)
-    assert positive == {_SYNTHETIC_CODE}
+    assert positive == set()
     assert negative_only == set()
     assert drives is False
+
+
+def test_synthetic_tautology_plus_unrelated_drive_is_not_covered():
+    """CR-01's regression control -- the exact shape measured against the live tree at
+    `tests/test_aa4_github_app_launcher.py::test_primary_reason_precedence_is_frozen`: a function
+    asserts a frozen-tuple shape naming the code, and *separately* calls an entry point whose
+    result that naming assert never references. If the connectedness rule is ever reverted to the
+    old co-residence check, this test fails."""
+    source = """
+def test_example():
+    assert PRECEDENCE == (EVIDENCE_SYNTHETIC_CODE,)
+    result = acquire_governed_evidence()
+    assert result is not None
+"""
+    positive, negative_only, drives = _analyse_synthetic(source)
+    assert positive == set()
+    assert negative_only == set()
+    assert drives is True
+
+
+def test_synthetic_nested_only_call_does_not_drive():
+    """WR-01's control: a code asserted in the body while the only entry-point call sits inside a
+    defined-but-never-invoked nested function must report `drives is False`. Before WR-01's fix,
+    `_called_names` walked into the nested function's own body (via `_statements_in_function`'s
+    already-collected nested-def node) and credited the drive it never performs."""
+    source = """
+def test_example():
+    def _never_called():
+        return acquire_governed_evidence()
+    assert EVIDENCE_SYNTHETIC_CODE in [1]
+"""
+    positive, negative_only, drives = _analyse_synthetic(source)
+    assert drives is False
+    assert positive == set()
+    assert negative_only == set()
+
+
+def test_synthetic_transitively_bound_name_is_covered():
+    """The `codes = _extract(outcome)` shape: a name transitively bound from a driving call, one
+    assignment further along the local data flow than the call's own immediate result, must still
+    count as connected. This is what stops a future tightening from re-breaking the genuine
+    `codes = _orch_codes(outcome)` shape the shipped governed-stop tests already use."""
+    source = """
+def test_example():
+    outcome = acquire_governed_evidence()
+    codes = _extract(outcome)
+    assert EVIDENCE_SYNTHETIC_CODE in codes
+"""
+    positive, negative_only, drives = _analyse_synthetic(source)
+    assert positive == {_SYNTHETIC_CODE}
+    assert negative_only == set()
+    assert drives is True
 
 
 # ---- Analyser-identity pin (T-5-15) -------------------------------------------------------------

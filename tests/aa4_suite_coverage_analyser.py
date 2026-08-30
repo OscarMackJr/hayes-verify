@@ -11,6 +11,21 @@ Anything short of that -- naming without driving, driving without naming, or nam
 negated comparison -- is not coverage; it is the exact `test_reason_vocabulary_is_internally_
 consistent` false-green shape this analyser is built to refuse.
 
+**CR-01's connectedness rule.** Naming and driving are not two independent predicates over the same
+function body: a code named in an `assert` counts as positive only when that *same assert's* test
+expression also references a name the function's own entry-point-driving call bound, or one of the
+function's own parameters. The bound-name set is seeded from every `ast.Assign`/`ast.AnnAssign` in
+the function's own body whose value calls an allowlisted entry point (directly, or through the same
+one-level same-file helper indirection D5-03 already defines), then propagated to a fixpoint: any
+assignment whose value references an already-bound name binds its own targets too. This transitive
+step is local to one function body -- it does not resolve data flow through a helper's own return
+value beyond the existing one-level call rule -- and it is load-bearing: without it, the genuine
+`codes = _orch_codes(outcome)` shape (an assert two names away from the driving call) would be
+misreported as disconnected. A `@pytest.mark.parametrize` reference is exempt from this per-assert
+check and remains connected whenever the function drives, because the verified real case
+`test_broken_clock_never_reports_unexpired` supplies its code that way with no assert-level data
+dependency on it at all.
+
 **Three AST node forms, not one (the correction to 05-RESEARCH.md/05-PATTERNS.md).** A code
 reference can appear as an `ast.Constant` string, an `ast.Name` (bare import), or an `ast.Attribute`
 (`module.CODE` / decorator-qualified access). `tests/test_aa4_real_evidence.py`'s parametrize-fed
@@ -196,19 +211,28 @@ def _is_parametrize_decorator(decorator: ast.expr) -> bool:
 
 
 def _function_named_codes(
-    func_node: ast.FunctionDef | ast.AsyncFunctionDef, target_codes: frozenset[str]
+    func_node: ast.FunctionDef | ast.AsyncFunctionDef,
+    target_codes: frozenset[str],
+    connected_names: frozenset[str],
 ) -> tuple[set[str], set[str]]:
-    """Return (positively_named, negative_only) codes for this one function, per D5-02/D5-03 and
-    this module's negative-only tightening. A code with at least one positive reference anywhere in
-    the function is positively_named regardless of any co-occurring negative reference."""
+    """Return (positively_named, negative_only) codes for this one function, per D5-02/D5-03, this
+    module's negative-only tightening, and CR-01's connectedness rule: a positive assert reference
+    counts only when that same assert's own test expression also references a name in
+    `connected_names` (a name bound, directly or transitively, from an entry-point-driving call, or
+    one of the function's own parameters). A `parametrize` decorator reference is exempt from this
+    per-assert check -- see the module docstring for why. Negative-polarity handling is unchanged: a
+    code whose only assert reference is negated is never positive regardless of connectedness."""
     positive: set[str] = set()
     negative_candidates: set[str] = set()
     for stmt in _statements_in_function(func_node):
         if not isinstance(stmt, ast.Assert):
             continue
+        referenced_names = {node.id for node in ast.walk(stmt.test) if isinstance(node, ast.Name)}
+        connected = bool(referenced_names & connected_names)
         for code, polarity in _polarity_refs(stmt.test, target_codes):
             if polarity == "positive":
-                positive.add(code)
+                if connected:
+                    positive.add(code)
             else:
                 negative_candidates.add(code)
     for decorator in func_node.decorator_list:
@@ -220,9 +244,14 @@ def _function_named_codes(
 
 def _called_names(func_node: ast.FunctionDef | ast.AsyncFunctionDef) -> set[str]:
     """Every callee name (`ast.Name.id`) or attribute (`ast.Attribute.attr`) called anywhere in
-    `func_node`'s own body."""
+    `func_node`'s own body -- never inside a nested function, async function, or class definition.
+    `_statements_in_function` appends a nested def to its result (for naming's own use) before
+    refusing to descend into it; WR-01's fix is this loop skipping those statement types itself, so
+    a defined-but-never-invoked nested function can never credit a drive it does not perform."""
     names: set[str] = set()
     for stmt in _statements_in_function(func_node):
+        if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            continue
         for node in ast.walk(stmt):
             if not isinstance(node, ast.Call):
                 continue
@@ -234,6 +263,25 @@ def _called_names(func_node: ast.FunctionDef | ast.AsyncFunctionDef) -> set[str]
     return names
 
 
+def _call_drives_entry_point(
+    name: str,
+    top_level_funcs: dict[str, ast.FunctionDef | ast.AsyncFunctionDef],
+    allowlist: frozenset[str],
+    calling_func: ast.FunctionDef | ast.AsyncFunctionDef,
+) -> bool:
+    """True when `name` is itself an allowlisted entry point, or a same-file top-level helper
+    (exactly one level, never more) whose own body calls one. The one shared definition of
+    "drives an entry point", reused by both `_function_drives_entry_point` (whole-function driving)
+    and `_entry_point_bound_names` (CR-01's per-assignment connectedness seed) so the two
+    predicates can never silently diverge from each other again."""
+    if name in allowlist:
+        return True
+    helper = top_level_funcs.get(name)
+    if helper is None or helper is calling_func:
+        return False
+    return bool(_called_names(helper) & allowlist)
+
+
 def _function_drives_entry_point(
     func_node: ast.FunctionDef | ast.AsyncFunctionDef,
     top_level_funcs: dict[str, ast.FunctionDef | ast.AsyncFunctionDef],
@@ -242,20 +290,95 @@ def _function_drives_entry_point(
     """True when `func_node`'s own body calls an allowlisted entry point directly, or calls a
     same-file top-level helper (exactly one level, never more) whose own body calls one."""
     called = _called_names(func_node)
-    if called & allowlist:
-        return True
-    for name in called:
-        helper = top_level_funcs.get(name)
-        if helper is None or helper is func_node:
-            continue
-        if _called_names(helper) & allowlist:
-            return True
-    return False
+    return any(_call_drives_entry_point(name, top_level_funcs, allowlist, func_node) for name in called)
+
+
+def _own_parameter_names(func_node: ast.FunctionDef | ast.AsyncFunctionDef) -> set[str]:
+    """Every name `func_node` binds as its own parameter (positional-only, positional-or-keyword,
+    keyword-only, `*args`, `**kwargs`) -- part of CR-01's connectedness rule, per the plan."""
+    args = func_node.args
+    names = {arg.arg for arg in (*args.posonlyargs, *args.args, *args.kwonlyargs)}
+    if args.vararg is not None:
+        names.add(args.vararg.arg)
+    if args.kwarg is not None:
+        names.add(args.kwarg.arg)
+    return names
+
+
+def _assign_targets(stmt: ast.Assign | ast.AnnAssign) -> list[str]:
+    """Every `ast.Name` target this one assignment binds -- a plain name, or a name inside a
+    `ast.Tuple`/`ast.List` unpacking target (the real
+    `binding, codes, _detail = reconstruct_frozen_target_binding(...)` shape)."""
+    raw_targets = stmt.targets if isinstance(stmt, ast.Assign) else [stmt.target]
+    names: list[str] = []
+    for target in raw_targets:
+        if isinstance(target, ast.Name):
+            names.append(target.id)
+        elif isinstance(target, (ast.Tuple, ast.List)):
+            names.extend(elt.id for elt in target.elts if isinstance(elt, ast.Name))
+    return names
+
+
+def _entry_point_bound_names(
+    func_node: ast.FunctionDef | ast.AsyncFunctionDef,
+    top_level_funcs: dict[str, ast.FunctionDef | ast.AsyncFunctionDef],
+    allowlist: frozenset[str],
+) -> set[str]:
+    """CR-01's connectedness seed. Names bound, directly or transitively, from an entry-point-
+    driving call in `func_node`'s own body (never a nested scope -- `_statements_in_function`'s own
+    rule). Seeded from every `ast.Assign`/`ast.AnnAssign` whose value contains an `ast.Call` that
+    `_call_drives_entry_point` accepts; then propagated to a fixpoint -- any assignment whose value
+    references an already-bound `ast.Name` binds its own targets too. This transitive step is what
+    correctly classifies the genuine `codes = _orch_codes(outcome)` shape: without it, only the
+    call's own immediate result name would be recognised."""
+    assigns: list[ast.Assign | ast.AnnAssign] = [
+        stmt
+        for stmt in _statements_in_function(func_node)
+        if isinstance(stmt, (ast.Assign, ast.AnnAssign)) and stmt.value is not None
+    ]
+
+    def _value_drives(value: ast.expr) -> bool:
+        for node in ast.walk(value):
+            if not isinstance(node, ast.Call):
+                continue
+            callee = node.func
+            name = (
+                callee.id
+                if isinstance(callee, ast.Name)
+                else callee.attr
+                if isinstance(callee, ast.Attribute)
+                else None
+            )
+            if name is not None and _call_drives_entry_point(
+                name, top_level_funcs, allowlist, func_node
+            ):
+                return True
+        return False
+
+    bound: set[str] = set()
+    for stmt in assigns:
+        if _value_drives(stmt.value):
+            bound.update(_assign_targets(stmt))
+
+    changed = True
+    while changed:
+        changed = False
+        for stmt in assigns:
+            referenced = {node.id for node in ast.walk(stmt.value) if isinstance(node, ast.Name)}
+            if not referenced & bound:
+                continue
+            for new_name in _assign_targets(stmt):
+                if new_name not in bound:
+                    bound.add(new_name)
+                    changed = True
+
+    return bound
 
 
 @dataclass(frozen=True)
 class CoverageReport:
     covered: dict[str, str]
+    covered_by: dict[str, tuple[str, ...]]
     uncovered: tuple[str, ...]
     negative_only: tuple[str, ...]
     named_but_not_driven: tuple[str, ...]
@@ -264,15 +387,25 @@ class CoverageReport:
 def analyse_coverage() -> CoverageReport:
     """Derive the 75-code expected set from the four modules themselves, walk the derived test
     surface once, and classify every code as covered (first covering `"tests/<f>.py::<fn>"` in
-    sorted file/function order, so the value is deterministic), negative-only, named-but-not-driven,
-    or uncovered."""
+    sorted file/function order, so `covered`'s value is deterministic -- `covered_by` records every
+    crediting location, not only the first, per WR-08), negative-only, named-but-not-driven, or
+    uncovered.
+
+    Connectedness (CR-01) is evaluated per owning module, not once per function: a code's
+    entry-point-bound-name set depends on that code's own module's allowlist, and a single test
+    function could in principle reference codes from more than one module."""
     owning_module: dict[str, str] = {}
     for module_name in MODULE_REASON_PREFIXES:
         for code in module_owned_reason_codes(module_name):
             owning_module[code] = module_name
     target_codes = frozenset(owning_module)
+    codes_by_module: dict[str, frozenset[str]] = {
+        module_name: frozenset(code for code, owner in owning_module.items() if owner == module_name)
+        for module_name in MODULE_REASON_PREFIXES
+    }
 
     covered: dict[str, str] = {}
+    covered_by: dict[str, list[str]] = {code: [] for code in target_codes}
     negative_only: set[str] = set()
     named_but_not_driven: set[str] = set()
 
@@ -288,23 +421,29 @@ def analyse_coverage() -> CoverageReport:
             if not name.startswith("test_"):
                 continue
             func_node = top_level_funcs[name]
-            positive, neg_only = _function_named_codes(func_node, target_codes)
-            for code in sorted(positive):
-                module_name = owning_module[code]
+            location = f"{rel}::{name}"
+            param_names = _own_parameter_names(func_node)
+            for module_name, module_codes in codes_by_module.items():
+                if not module_codes:
+                    continue
                 allowlist = MODULE_ENTRY_POINTS[module_name]
-                if _function_drives_entry_point(func_node, top_level_funcs, allowlist):
-                    if code not in covered:
-                        covered[code] = f"{rel}::{name}"
-                else:
-                    named_but_not_driven.add(code)
-            negative_only.update(neg_only)
-
-    negative_only -= set(covered)
-    named_but_not_driven -= set(covered)
+                bound_names = _entry_point_bound_names(func_node, top_level_funcs, allowlist)
+                connected_names = frozenset(bound_names | param_names)
+                positive, neg_only = _function_named_codes(func_node, module_codes, connected_names)
+                drives = _function_drives_entry_point(func_node, top_level_funcs, allowlist)
+                for code in sorted(positive):
+                    if drives:
+                        covered_by[code].append(location)
+                        if code not in covered:
+                            covered[code] = location
+                    else:
+                        named_but_not_driven.add(code)
+                negative_only.update(neg_only)
 
     uncovered = tuple(sorted(target_codes - set(covered)))
     return CoverageReport(
         covered=dict(sorted(covered.items())),
+        covered_by={code: tuple(sorted(locs)) for code, locs in sorted(covered_by.items())},
         uncovered=uncovered,
         negative_only=tuple(sorted(negative_only)),
         named_but_not_driven=tuple(sorted(named_but_not_driven)),

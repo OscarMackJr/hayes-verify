@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Complete AA4 work - D8 implementation and readiness
-status: verifying
-stopped_at: Completed 05-11-PLAN.md
-last_updated: "2026-08-30T17:54:01.865Z"
+status: executing
+stopped_at: Completed 05-12-PLAN.md
+last_updated: "2026-08-30T21:49:08.252Z"
 last_activity: 2026-08-30
 progress:
   total_phases: 6
-  completed_phases: 5
-  total_plans: 40
-  completed_plans: 40
-  percent: 100
+  completed_phases: 4
+  total_plans: 46
+  completed_plans: 41
+  percent: 89
 ---
 
 # Project State
@@ -26,13 +26,13 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 ## Current Position
 
 Phase: 05 (fixture-test-suite-static-verification) — EXECUTING
-Plan: 6 of 6
+Plan: 2 of 17
 (`8a437982a3`, `308dc13b98`, `186fcc9a33`, `cbf4fc5cc7`, `410ea0438c`); Task 3
 (`checkpoint:human-verify gate="blocking"`, ROADMAP success criterion 3) was ruled by the developer
 in a continuation session on 2026-08-29 — all four inspection points closed, verbatim response
 recorded in `03-08-SUMMARY.md` under `DEVELOPER RESPONSE (VERBATIM):`. No code changed as a result
 of the ruling. Phase 3 now closes on all ROADMAP success criteria.
-Status: Phase complete — ready for verification
+Status: Ready to execute
 
 **Phase 2 closed 2026-08-28.** Verification `02-VERIFICATION.md`: 5/5 criteria, run twice — once at
 `f69cfe9a33`, then re-run after remediation at `872eb9996f`, the second time falsifying each fix
@@ -67,7 +67,7 @@ WR-07, WR-08 (the `cwd=`/PATH-resolution half; `timeout` was done), IN-01..05.
 
 Last activity: 2026-08-30
 
-Progress: [██████████] 100%
+Progress: [█████████░] 89%
 
 ## Performance Metrics
 
@@ -130,6 +130,7 @@ Progress: [██████████] 100%
 | Phase 05 P09 | 70min | 2 tasks | 2 files |
 | Phase 05 P10 | ~50min | 2 tasks | 3 files |
 | Phase 05 P11 | 50min | 2 tasks | 1 files |
+| Phase 05-fixture-test-suite-static-verification P12 | 50min | 3 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -226,6 +227,8 @@ Recent decisions affecting current work:
 - [Phase 05]: 05-10: credential-sweep exclusion reasons now derived from each entry's real .planning/phases/<N>- segment via a classifier that raises on an unclassifiable entry (WR-09)
 - [Phase ?]: 05-11: fragment-assembled noqa-directive controls (_assemble_directive) and per-(file,code) rationale-word mapping close CR-02/CR-04 without the gate's own file matching its widened self-scan
 - [Phase ?]: 05-11: re-derived ruff suppression pin against the live tree at completion time (8 pre-existing + 2 phase-added), not the planner's pre-execution 47-file/10-directive prediction, though the two matched exactly
+- [Phase ?]: 05-12: Guarded three pre-existing netblock tests on aa4_suite_netblock._is_installed() -- CR-G03's shared-flag fix, applied without this guard, breaks all three under -p tests.aa4_suite_netblock since the plugin identity has already installed the block for the whole session
+- [Phase ?]: 05-12: Accepted the full 20-entry re-derived _SANCTIONED_NETWORK_CAPABLE_IMPORTS map (from 13) rather than narrowing to the review's illustrative 3-4 edges -- the sanctioned-only closure transitively reaches every file importing an already-sanctioned sibling (test_aa4_launcher_purity.py, aa4_suite_coverage_analyser.py) for unrelated reasons; widened per the plan's own instruction to match the derivation, never narrow it
 
 ### Pending Todos
 
@@ -270,8 +273,8 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-08-30T17:54:01.837Z
-Stopped at: Completed 05-11-PLAN.md
+Last session: 2026-08-30T21:49:08.227Z
+Stopped at: Completed 05-12-PLAN.md
 Phase 3 (real-evidence-acquisition) is now complete: all 8 plans committed, ROADMAP success
 criterion 3's human checkpoint ruled by the developer in a continuation session on 2026-08-29 with
 no code change. Next: Phase 4 (run-orchestration) planning.

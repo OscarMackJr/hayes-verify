@@ -24,8 +24,10 @@ It reads and writes only under two directories it owns: the phase's committed ru
 the sink's own injected write root. It never reaches the frozen Wave 2D schema bundle (D3-16); its
 schema directory is this repository's own top-level schema directory, not that bundle.
 
-This module never deletes anything. It has no recursive-removal call and no directory-teardown
-construct anywhere in it.
+This module never deletes anything and never overwrites a record it has already sealed: it has no
+recursive-removal call and no directory-teardown construct anywhere in it, and its one write path
+uses exclusive creation, so a second seal under a `run_id` that already has a record on disk is
+refused (`RECORD_ALREADY_SEALED`) rather than silently replacing the prior artifact (CR-04).
 """
 
 from __future__ import annotations
@@ -138,8 +140,10 @@ class RunRecordSink:
     distinction: the module constant exists to be read by the test suite, never written to by it.
 
     `__call__` never raises. A malformed or traversal-shaped `run_id`, a candidate path that
-    escapes the injected root, and a real OS-level write failure are each returned as a classified
-    dict rather than propagated as an exception, so ORCH-01's verb has no ungoverned hole (D4-04).
+    escapes the injected root, a `run_id` that already has a sealed record on disk
+    (`RECORD_ALREADY_SEALED`, CR-04), and a real OS-level write failure are each returned as a
+    classified dict rather than propagated as an exception, so ORCH-01's verb has no ungoverned
+    hole (D4-04).
     """
 
     def __init__(self, root: Path) -> None:
@@ -177,11 +181,22 @@ class RunRecordSink:
         digest = record_sha256(record)
         try:
             self._root.mkdir(parents=True, exist_ok=True)
-            # newline="\n" is not cosmetic: without it, text mode translates "\n" to the
+            # "x" (exclusive creation) rather than "w": CR-04. The sealed-record schema describes
+            # this as "the one permitted persistence in this milestone" -- a second seal under a
+            # `run_id` that already has a record on disk must never silently truncate and replace
+            # it. newline="\n" is still not cosmetic: without it, text mode translates "\n" to the
             # platform line ending, and the golden byte comparison (plan 04-06) would fail for a
             # reason that has nothing to do with the record.
-            with open(resolved, "w", encoding="utf-8", newline="\n") as handle:
+            with open(resolved, "x", encoding="utf-8", newline="\n") as handle:
                 handle.write(serialized)
+        except FileExistsError:
+            return {
+                "written": False,
+                "relative_path": None,
+                "record_sha256": None,
+                "refusal": "RECORD_ALREADY_SEALED",
+                "refusal_detail": {},
+            }
         except OSError as exc:
             return {
                 "written": False,

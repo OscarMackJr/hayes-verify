@@ -133,6 +133,27 @@ def test_sink_write_failure_is_returned_not_raised(tmp_path):
     assert result["refusal_detail"]["error_type"] in ("IsADirectoryError", "PermissionError")
 
 
+def test_sink_refuses_a_second_seal_of_the_same_run_id_rather_than_overwriting_it(tmp_path):
+    """CR-04. A colliding `run_id` must be refused under a named refusal, never silently
+    overwritten -- the first sealed record is the one permitted persistence in this milestone and
+    must survive a second `__call__` under the same `run_id` untouched."""
+    sink = aa4_run_record_sink.RunRecordSink(tmp_path)
+    first = sink({"run_id": "AA4-RUN-COLLIDE-20260829T000000", "payload": "first"})
+    assert first["written"] is True
+    assert first["refusal"] is None
+
+    second = sink({"run_id": "AA4-RUN-COLLIDE-20260829T000000", "payload": "second"})
+
+    assert second["written"] is False
+    assert second["refusal"] == "RECORD_ALREADY_SEALED"
+    assert second["relative_path"] is None
+    assert second["record_sha256"] is None
+
+    on_disk = (tmp_path / "AA4-RUN-COLLIDE-20260829T000000.json").read_text(encoding="utf-8")
+    assert '"payload": "first"' in on_disk
+    assert '"payload": "second"' not in on_disk
+
+
 def test_serializer_is_deterministic_across_key_insertion_order():
     record_one = {"b": 1, "a": 2, "c": {"y": 1, "x": 2}}
     record_two = {"c": {"x": 2, "y": 1}, "a": 2, "b": 1}

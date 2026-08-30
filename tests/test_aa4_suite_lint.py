@@ -32,18 +32,26 @@ with `05-04-PLAN.md`'s own `<glob_correction>` shell note.
 pins the exact `(file, rule-code)` set of suppression comments across the *full derived AA4 lint
 surface* -- widened this phase from the `src/hayes_verify/aa4_*.py` subset (CR-04: the narrower
 scan is what let a second suppression added by this phase arrive without ever widening the pin).
-The scanner recognises every directive form ruff itself honours (CR-02): a line-scoped directive
-naming one or more comma-separated codes, a file-scoped directive naming no code at all (the widest
-possible suppression, applying to every rule in the whole file), a file-scoped directive naming
-codes, and any of these written in upper case. A directive naming no code is reported as a sentinel
-string rather than as an empty result, so the widest suppression can never be silently absent from
-the pinned set. The set is not empty at this phase's start: eight pre-existing line-scoped BLE001
-suppressions already exist across Phases 1-4 (D-05's "classify, never propagate" convention,
+The scanner enumerates the forms its controls exercise (CR-G02/WR-G06, gap-closure round): a
+line-scoped `ruff:`-prefixed directive naming one or more comma-separated code tokens, a
+file-scoped bare `noqa` directive naming no code (the widest possible suppression, applying to
+every rule in the whole file), a file-scoped `ruff:`-prefixed directive naming codes, a file-scoped
+`flake8:`-prefixed bare directive, a file-scoped `flake8:`-prefixed coded directive (which ruff
+itself treats as a **blanket** suppression, not a coded one -- so this scanner reports the sentinel
+for it too, matching ruff's own semantics rather than the scanner's own convenience), and any of
+these written in upper case. A directive naming no code -- or a flake8-coded directive, mapped to
+blanket by an explicit branch on which prefix matched -- is reported as a sentinel string rather
+than as an empty result, so the widest suppression can never be silently absent from the pinned
+set. A rule code is matched as a code token (a run of letters followed by a run of digits), never
+as a slurped span, so a rationale written with no punctuation separator yields the real code rather
+than the whole sentence. The set is not empty at this phase's start: eight pre-existing line-scoped
+BLE001 suppressions already exist across Phases 1-4 (D-05's "classify, never propagate" convention,
 predating this phase -- `_PRE_EXISTING_RUFF_SUPPRESSIONS` below). This phase adds two: `SIM103` on
 `aa4_real_evidence.py`'s flagged `second` clause, and a BLE001 suppression on
 `tests/test_aa4_suite_checkpoint_record.py`'s broad catch that must also observe pytest's own
 `Skipped` type (`_PHASE_5_ADDED_RUFF_SUPPRESSIONS`), each with a check that its own rationale words
-are present so a bare suppression can't survive a future edit that strips the explanation.
+are present on the suppression's own carrier line, not merely anywhere in the file, so a bare
+suppression can't survive a future edit that strips the explanation.
 
 **The ruff-configuration gate (T-5-121, CR-02).** `pyproject.toml`'s `[tool.ruff]` table is pinned
 too: `test_ruff_configuration_carries_no_repository_wide_suppression_key` asserts it carries no
@@ -265,13 +273,26 @@ def test_ruff_configuration_carries_no_repository_wide_suppression_key() -> None
 
 # ---- D5-05: the ruff suppression gate ------------------------------------------------------------
 
-# CR-02: detects every directive form ruff itself honours -- a line-scoped directive, an optional
-# file-scoped prefix, an optional comma-separated code list, any case. The pattern source reads
-# `#\s*(?:ruff\s*:\s*)?noqa`; after the `#` comes a backslash rather than whitespace or the words
-# `ruff`/`noqa`, so this definition does not match its own text (confirmed by
+# CR-G02/WR-G06 (gap-closure): the enumeration below is exactly what the inline controls in
+# `test_the_only_ruff_suppression_is_the_documented_one` exercise, no wider and no narrower.
+# Recognised forms: a bare line-scoped directive naming no code (blanket); a `ruff:`-prefixed
+# file-scoped directive naming no code (blanket); a `ruff:`-prefixed file-scoped directive naming
+# one or more comma-separated code tokens; a `flake8:`-prefixed file-scoped directive naming no
+# code (blanket); a `flake8:`-prefixed file-scoped directive naming code(s) -- which ruff treats as
+# a **blanket** file suppression, not a coded one, so this scanner maps it to the sentinel too (see
+# `_noqa_codes_in_source`'s explicit prefix-keyed branch below); any of the above in any letter
+# case. The prefix group is captured under its own name (`prefix`) so the flake8-coded-to-blanket
+# mapping is a visible decision, not an accident of the codes group failing to match. The codes
+# group matches code *tokens* (a run of letters followed by a run of digits, comma-separated), never
+# a slurped span, so a rationale written with no punctuation separator after the code yields the
+# code alone. The pattern source reads `#\s*(?:(?P<prefix>ruff|flake8)\s*:\s*)?noqa`; after the `#`
+# comes a backslash rather than whitespace or the words `ruff`/`flake8`/`noqa`, so this definition
+# does not match its own text (confirmed by
 # `test_the_only_ruff_suppression_is_the_documented_one`'s self-scan assertion below).
 _NOQA_DIRECTIVE = re.compile(
-    r"#\s*(?:ruff\s*:\s*)?noqa(?:\s*:\s*(?P<codes>[A-Za-z0-9,\s]+))?", re.IGNORECASE
+    r"#\s*(?:(?P<prefix>ruff|flake8)\s*:\s*)?noqa"
+    r"(?:\s*:\s*(?P<codes>[A-Za-z]+[0-9]+(?:\s*,\s*[A-Za-z]+[0-9]+)*))?",
+    re.IGNORECASE,
 )
 
 # The value reported for a directive that names no code -- a bare line-scoped directive or a
@@ -299,12 +320,23 @@ def _assemble_directive(body: str) -> str:
 def _noqa_codes_in_source(source_text: str) -> set[str]:
     """Return every rule code named by a suppression directive in `source_text`, upper-cased. A
     directive naming no code contributes `_BLANKET_SUPPRESSION_SENTINEL` instead of nothing.
+
+    CR-G02: a `flake8:`-prefixed directive that *does* name a code is also mapped to the sentinel,
+    not the named code -- ruff itself treats the coded flake8-compatibility form as a whole-file
+    blanket suppression, so reporting the code alone here would understate what the directive
+    actually silences. The branch is keyed on the captured `prefix` group explicitly, not on the
+    codes group happening to fail to match, so the mapping is a visible decision.
     """
     codes: set[str] = set()
     for line in source_text.splitlines():
         for match in _NOQA_DIRECTIVE.finditer(line):
             raw = match.group("codes")
-            if raw is None:
+            prefix = match.group("prefix")
+            # The flake8-coded-to-blanket mapping named above, kept as its own named decision
+            # rather than folded silently into "raw is None" so a reader sees it is a choice, not
+            # an accident of the codes group failing to match.
+            is_flake8_coded_blanket = raw is not None and prefix is not None and prefix.lower() == "flake8"
+            if raw is None or is_flake8_coded_blanket:
                 codes.add(_BLANKET_SUPPRESSION_SENTINEL)
             else:
                 codes.update(code.strip().upper() for code in raw.split(",") if code.strip())
@@ -426,9 +458,9 @@ def test_the_only_ruff_suppression_is_the_documented_one() -> None:
         f"{set(_DOCUMENTED_RUFF_SUPPRESSIONS) - found}"
     )
 
-    # Non-vacuity, mandatory (CR-02): all five directive shapes ruff honours must be detected, each
-    # assembled from fragments via `_assemble_directive` per the self-reference note above. The
-    # first two -- bare and blanket -- report the sentinel, never an empty result.
+    # Non-vacuity, mandatory (CR-02): all five previously-pinned directive shapes must still be
+    # detected, each assembled from fragments via `_assemble_directive` per the self-reference note
+    # above. The first two -- bare and blanket -- report the sentinel, never an empty result.
     assert _noqa_codes_in_source(_assemble_directive("noqa")) == {_BLANKET_SUPPRESSION_SENTINEL}
     assert _noqa_codes_in_source(_assemble_directive("ruff: noqa")) == {
         _BLANKET_SUPPRESSION_SENTINEL
@@ -438,6 +470,29 @@ def test_the_only_ruff_suppression_is_the_documented_one() -> None:
     assert _noqa_codes_in_source("if True:  " + _assemble_directive("noqa: SIM999") + "\n    pass\n") == {
         "SIM999"
     }
+
+    # Non-vacuity, mandatory (CR-G02): the flake8-compatibility blanket forms are also detected.
+    # A single line at the top of a source file that ruff's own `--isolated` run confirms silences
+    # the whole file must never report an empty set here.
+    assert _noqa_codes_in_source(_assemble_directive("flake8: noqa")) == {
+        _BLANKET_SUPPRESSION_SENTINEL
+    }
+    # Ruff itself treats the coded flake8 form as a blanket file suppression, not a coded one -- this
+    # is ruff's own semantics being reported faithfully, not a limitation of this parser.
+    assert _noqa_codes_in_source(_assemble_directive("flake8: noqa: BLE001")) == {
+        _BLANKET_SUPPRESSION_SENTINEL
+    }
+
+    # Non-vacuity, mandatory (WR-G06): a rationale with no punctuation separator after the code must
+    # yield the code alone, never the whole sentence swallowed as a "code".
+    assert _noqa_codes_in_source(
+        _assemble_directive("noqa: SIM103 deliberately uniform shape")
+    ) == {"SIM103"}
+    # The existing in-tree style -- a rationale after a dash -- is pinned too, so narrowing the
+    # codes group cannot silently break the shipped suppressions' own shape.
+    assert _noqa_codes_in_source(
+        _assemble_directive("noqa: BLE001 -- rationale after a dash")
+    ) == {"BLE001"}
 
     # T-5-36: each phase-added suppression's rationale must be present inline in the file that
     # carries it, not only in this test -- a future edit that strips either explanation and leaves

@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Complete AA4 work - D8 implementation and readiness
 status: executing
-stopped_at: Completed 05-12-PLAN.md
-last_updated: "2026-08-30T21:49:08.252Z"
+stopped_at: Completed 05-13-PLAN.md
+last_updated: "2026-08-30T22:17:06.478Z"
 last_activity: 2026-08-30
 progress:
   total_phases: 6
   completed_phases: 4
   total_plans: 46
-  completed_plans: 41
-  percent: 89
+  completed_plans: 42
+  percent: 91
 ---
 
 # Project State
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 ## Current Position
 
 Phase: 05 (fixture-test-suite-static-verification) — EXECUTING
-Plan: 2 of 17
+Plan: 3 of 17
 (`8a437982a3`, `308dc13b98`, `186fcc9a33`, `cbf4fc5cc7`, `410ea0438c`); Task 3
 (`checkpoint:human-verify gate="blocking"`, ROADMAP success criterion 3) was ruled by the developer
 in a continuation session on 2026-08-29 — all four inspection points closed, verbatim response
@@ -67,7 +67,7 @@ WR-07, WR-08 (the `cwd=`/PATH-resolution half; `timeout` was done), IN-01..05.
 
 Last activity: 2026-08-30
 
-Progress: [█████████░] 89%
+Progress: [█████████░] 91%
 
 ## Performance Metrics
 
@@ -131,6 +131,7 @@ Progress: [█████████░] 89%
 | Phase 05 P10 | ~50min | 2 tasks | 3 files |
 | Phase 05 P11 | 50min | 2 tasks | 1 files |
 | Phase 05-fixture-test-suite-static-verification P12 | 50min | 3 tasks | 2 files |
+| Phase 05-fixture-test-suite-static-verification P13 | 55min | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -229,6 +230,8 @@ Recent decisions affecting current work:
 - [Phase ?]: 05-11: re-derived ruff suppression pin against the live tree at completion time (8 pre-existing + 2 phase-added), not the planner's pre-execution 47-file/10-directive prediction, though the two matched exactly
 - [Phase ?]: 05-12: Guarded three pre-existing netblock tests on aa4_suite_netblock._is_installed() -- CR-G03's shared-flag fix, applied without this guard, breaks all three under -p tests.aa4_suite_netblock since the plugin identity has already installed the block for the whole session
 - [Phase ?]: 05-12: Accepted the full 20-entry re-derived _SANCTIONED_NETWORK_CAPABLE_IMPORTS map (from 13) rather than narrowing to the review's illustrative 3-4 edges -- the sanctioned-only closure transitively reaches every file importing an already-sanctioned sibling (test_aa4_launcher_purity.py, aa4_suite_coverage_analyser.py) for unrelated reasons; widened per the plan's own instruction to match the derivation, never narrow it
+- [Phase 05-13]: re-derived ruff suppression set after both CR-G02 and WR-G07 widenings (flake8 detection, comment-token scanning) is unchanged -- 47 files, 10 suppressions -- no pinned constant edit required
+- [Phase 05-13]: widened the plan's literal 'one adjacent line' rationale allowance to 'the contiguous comment block immediately above the directive' (_adjacent_comment_block) — the real SIM103 rationale on aa4_real_evidence.py is a four-line paragraph, not one line; pinned by its own boundary reverse-control
 
 ### Pending Todos
 
@@ -273,8 +276,8 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-08-30T21:49:08.227Z
-Stopped at: Completed 05-12-PLAN.md
+Last session: 2026-08-30T22:17:06.437Z
+Stopped at: Completed 05-13-PLAN.md
 Phase 3 (real-evidence-acquisition) is now complete: all 8 plans committed, ROADMAP success
 criterion 3's human checkpoint ruled by the developer in a continuation session on 2026-08-29 with
 no code change. Next: Phase 4 (run-orchestration) planning.

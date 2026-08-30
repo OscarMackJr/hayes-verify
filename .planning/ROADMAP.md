@@ -175,7 +175,7 @@ Plans:
   2. Inspection of the suite confirms each governed-stop/fail-closed condition named in Phases 1-4's success criteria (launcher permission/scope refusal, DPAPI failure, runtime mismatch/non-GET/reviewer-collision, evidence authorization-absent/expired, orchestration expired-reuse and gate-stop trail) has at least one dedicated test — not only a success-path test.
   3. A repository-wide search of the test fixtures confirms zero real credentials, tokens, or private-key material appear anywhere in them.
   4. `ruff check` passes clean on all four modules and their test suites under the project's existing configuration, and the suite runs under the project's existing pytest configuration without modification.
-**Plans**: 6 plans
+**Plans**: 11 plans (6 shipped, 5 gap-closure from 05-REVIEW.md)
 
 Plans:
 - [x] 05-01-PLAN.md — Offline proof: the `-p`-loaded socket-block plugin, the mandatory always-running control proving it fires, and the suite-wide import-confinement gate bounding the subprocess channel, with each mechanism's limit asserted rather than merely written (TEST-01)
@@ -185,8 +185,30 @@ Plans:
 - [x] 05-05-PLAN.md — The repository-wide shape-tightened credential sweep with its re-derived pinned exclusions and mandatory real-shaped-key control, plus the Phase-5-scoped copy of the checkpoint-record gate (TEST-03)
 - [x] 05-06-PLAN.md — The committed structural map with its golden byte comparison, the mitigation-enforcement audit across all six plans, the phase gate, and D5-13's blocking human ruling on the vocabulary residual — *not performed as of plan time* (TEST-01..04)
 
+- [ ] 05-07-PLAN.md — **Gap closure (CR-01, WR-01, WR-02, WR-08, WR-12).** The coverage analyser's two predicates connected: naming a code now requires the assert to be data-dependent on a value the entry-point drive produced. Observes the red set the tightening exposes, records it verbatim, closes it, and regenerates the governance map (TEST-02)
+- [ ] 05-08-PLAN.md — **Gap closure (CR-03, WR-07).** The credential sweep widened to bare PKCS#8 keys and all five GitHub token prefixes including `ghu_`, with controls parametrized over every prefix and key type, and silent skips made visible (TEST-03)
+- [ ] 05-09-PLAN.md — **Gap closure (WR-03, WR-04, WR-05, WR-06).** The netblock made idempotent and exactly-restoring, its stated scope matched to its patches, dynamic `importlib`/`__import__` reaches detected, and the offline claim test made to fail when a limits sentence is deleted (TEST-01)
+- [ ] 05-10-PLAN.md — **Gap closure (WR-09, WR-10, WR-11, WR-12).** Exclusion reasons derived from each entry's real phase, the volatility predicate extended to values, the golden diff made diagnosable, and the committed map regenerated against the settled tree (TEST-02, TEST-03)
+- [ ] 05-11-PLAN.md — **Gap closure (CR-02, CR-04).** The suppression gate widened to every directive form ruff honours and to the whole 47-file lint surface, ruff's configuration pinned, both phase-added suppressions recorded, and the false BLE001 measurement corrected (TEST-04)
+
 **Wave structure:** W1 = 05-01, 05-02 (parallel, no file overlap) · W2 = 05-03 · W3 = 05-04 ·
 W4 = 05-05 · W5 = 05-06 (`autonomous: false`).
+
+**Gap-closure wave structure** (`/gsd:execute-phase 05 --gaps-only`): W1 = 05-07 · W2 = 05-08, 05-09
+(parallel, no file overlap) · W3 = 05-10 · W4 = 05-11. All five are `autonomous: true`. The
+serialization beyond file overlap is deliberate: every plan's `verify` runs the full suite (D3-30),
+and the committed governance map is derived from values 05-07/05-08/05-09 change, so 05-10
+regenerates it once against a settled tree and 05-11 pins the repository-wide suppression set last,
+after every other plan has landed its final text.
+
+**Why gap closure, and why not from a VERIFICATION.md.** The full suite was green at 623 passed when
+`05-REVIEW.md` was written, so a verifier run would very likely have recorded `status: passed` and
+laundered defects that had already been measured. The review found 16 (4 BLOCKER, 12 WARNING), and
+every blocker was independently reproduced against the live tree before planning. All four are the
+same shape — a gate whose narrative claims more than its assertions enforce, the WR-04 / T-1-19
+pattern `CLAUDE.md` names as this repository's recurring failure — this time appearing *inside* the
+machinery Phase 5 built to close it. The sharpest instance: one vocabulary-shape tautology test was
+crediting all 15 `LAUNCH_` codes, 20% of the 75-code gate.
 
 **Two criteria start red, by design (D5-14).** Criterion 4 fails today on a real `ruff` SIM103 error
 at `src/hayes_verify/aa4_real_evidence.py:289`, and criterion 2 fails on at least nine unasserted

@@ -175,7 +175,24 @@ Plans:
   2. Inspection of the suite confirms each governed-stop/fail-closed condition named in Phases 1-4's success criteria (launcher permission/scope refusal, DPAPI failure, runtime mismatch/non-GET/reviewer-collision, evidence authorization-absent/expired, orchestration expired-reuse and gate-stop trail) has at least one dedicated test — not only a success-path test.
   3. A repository-wide search of the test fixtures confirms zero real credentials, tokens, or private-key material appear anywhere in them.
   4. `ruff check` passes clean on all four modules and their test suites under the project's existing configuration, and the suite runs under the project's existing pytest configuration without modification.
-**Plans**: TBD
+**Plans**: 6 plans
+
+Plans:
+- [ ] 05-01-PLAN.md — Offline proof: the `-p`-loaded socket-block plugin, the mandatory always-running control proving it fires, and the suite-wide import-confinement gate bounding the subprocess channel, with each mechanism's limit asserted rather than merely written (TEST-01)
+- [ ] 05-02-PLAN.md — The behaviour-coupled coverage analyser: vocabularies derived from the four module objects, the assert/parametrize naming rule across all three AST node forms, the one-level entry-point call rule, and its own tests against both real in-tree cases (TEST-02)
+- [ ] 05-03-PLAN.md — The governed-stop coverage gate, built first and **observed failing** against a real gap with the red set recorded verbatim, then closed by dedicated tests in a new Phase-5-owned file; ends green (TEST-02)
+- [ ] 05-04-PLAN.md — The lint gate, **observed failing** on the real SIM103 in shipped code, then closed by one scoped documented `# noqa`; the derived four-pattern lint surface, the config-unmodified gate, and the extended `git diff --quiet` pin (TEST-04)
+- [ ] 05-05-PLAN.md — The repository-wide shape-tightened credential sweep with its re-derived pinned exclusions and mandatory real-shaped-key control, plus the Phase-5-scoped copy of the checkpoint-record gate (TEST-03)
+- [ ] 05-06-PLAN.md — The committed structural map with its golden byte comparison, the mitigation-enforcement audit across all six plans, the phase gate, and D5-13's blocking human ruling on the vocabulary residual — *not performed as of plan time* (TEST-01..04)
+
+**Wave structure:** W1 = 05-01, 05-02 (parallel, no file overlap) · W2 = 05-03 · W3 = 05-04 ·
+W4 = 05-05 · W5 = 05-06 (`autonomous: false`).
+
+**Two criteria start red, by design (D5-14).** Criterion 4 fails today on a real `ruff` SIM103 error
+at `src/hayes_verify/aa4_real_evidence.py:289`, and criterion 2 fails on at least nine unasserted
+`ORCH_` reason codes. Each designed-to-start-red gate and the work that closes it live in the *same*
+plan: the gate is built and recorded failing first, later tasks in that plan close the gap, and the
+plan's final `verify` is all-green. The observed red set is the non-vacuity proof. No `xfail`.
 
 **Rationale for a dedicated test phase (not distributed into Phases 1-4):**
 TEST-01 through TEST-04 describe suite-wide invariants that span all four

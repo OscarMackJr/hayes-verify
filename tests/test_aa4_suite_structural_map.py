@@ -29,6 +29,28 @@ from aa4_suite_structural_map import (
     serialize_structural_map,
 )
 
+_MISSING_LINE = object()
+
+
+def _first_differing_line_index(produced_lines: list[str], golden_lines: list[str]) -> int | None:
+    """WR-G11: the first-differing-line computation, extracted to a named helper so its own
+    sentinel case can be driven directly by a control rather than living only behind a caller that
+    has already excluded it. Returns the index of the first position at which the two line lists
+    differ, using `itertools.zip_longest` (never bare `zip`, which silently stops at the shorter
+    list) so a genuine length difference is found rather than missed. Returns `None` -- via an
+    explicit default on `next(...)`, never a bare `next(...)` whose missing default raises
+    `StopIteration` on an empty iterator -- when the two lists are identical."""
+    return next(
+        (
+            i
+            for i, (a, b) in enumerate(
+                itertools.zip_longest(produced_lines, golden_lines, fillvalue=_MISSING_LINE)
+            )
+            if a != b
+        ),
+        None,
+    )
+
 
 def _diverging_map_message(produced: str, golden: str) -> str:
     """WR-11's comparison helper -- exercised by both the real assertion below and its own control,
@@ -38,8 +60,7 @@ def _diverging_map_message(produced: str, golden: str) -> str:
     trailing newline or a CRLF setting, the most likely divergence on this Windows tree) and the
     prior `zip`-based line scan reported `<missing>` against `<missing>` for exactly this case --
     diagnosed here instead, by name, with the actual trailing bytes shown. Otherwise the line scan
-    uses `itertools.zip_longest` (never bare `zip`, which silently stops at the shorter list) so a
-    genuine length difference reports the true first differing line rather than stopping early."""
+    delegates to `_first_differing_line_index`."""
     produced_lines = produced.splitlines()
     golden_lines = golden.splitlines()
 
@@ -50,15 +71,14 @@ def _diverging_map_message(produced: str, golden: str) -> str:
             f"{golden[-8:]!r}"
         )
 
-    _missing = object()
-    first_diff = next(
-        (
-            i
-            for i, (a, b) in enumerate(
-                itertools.zip_longest(produced_lines, golden_lines, fillvalue=_missing)
-            )
-            if a != b
-        ),
+    first_diff = _first_differing_line_index(produced_lines, golden_lines)
+    # WR-G11: this branch has already established produced_lines != golden_lines above, so
+    # _first_differing_line_index cannot return None here -- some position must differ. An
+    # assertion naming that precondition is a claim a reader can check; a bare next(...) call
+    # whose missing default silently raised StopIteration on this same unreachable case was
+    # exactly WR-G11's own defect.
+    assert first_diff is not None, (
+        "unreachable: the line lists were already known to differ (produced_lines != golden_lines)"
     )
     produced_display = produced_lines[first_diff] if first_diff < len(produced_lines) else "<missing>"
     golden_display = golden_lines[first_diff] if first_diff < len(golden_lines) else "<missing>"
@@ -105,6 +125,33 @@ def test_a_trailing_byte_only_divergence_is_diagnosed_by_name() -> None:
     assert "<missing>" not in message, (
         f"trailing-byte divergence still fell through to the uninformative <missing> report: {message}"
     )
+
+
+def test_first_differing_line_index_returns_none_for_identical_lists() -> None:
+    """WR-G11's reverse-control. Against the committed inline `next(...)` with no default, this
+    exact call raises `StopIteration`; the extracted helper must return `None` instead."""
+    assert _first_differing_line_index(["a", "b"], ["a", "b"]) is None
+
+
+def test_first_differing_line_index_pins_ordinary_and_ragged_length_behaviour() -> None:
+    """The helper's ordinary case (a difference at a known index) and its ragged-length case (the
+    `zip_longest` fill path, exercised via `_MISSING_LINE`) are each pinned so the helper's
+    everyday behaviour, not only its `None` sentinel, is covered."""
+    assert _first_differing_line_index(["a", "b", "c"], ["a", "x", "c"]) == 1
+    assert _first_differing_line_index(["a"], ["a", "b"]) == 1
+
+
+def test_a_diverging_line_divergence_names_the_line_and_shows_both_sides() -> None:
+    """The second branch of `_diverging_map_message`: two inputs differing at a known line. Asserts
+    the message names that line number and shows both sides, exercising the branch WR-11 exists to
+    make diagnosable -- never exercised by a dedicated control until now."""
+    produced = "line one\nline two\nline three"
+    golden = "line one\nDIFFERENT\nline three"
+
+    message = _diverging_map_message(produced, golden)
+    assert "line 2" in message, f"differing-line divergence did not name the line number: {message}"
+    assert "line two" in message, f"differing-line divergence did not show the produced side: {message}"
+    assert "DIFFERENT" in message, f"differing-line divergence did not show the golden side: {message}"
 
 
 def test_the_committed_map_carries_the_expected_structural_properties() -> None:

@@ -44,14 +44,18 @@ blanket by an explicit branch on which prefix matched -- is reported as a sentin
 than as an empty result, so the widest suppression can never be silently absent from the pinned
 set. A rule code is matched as a code token (a run of letters followed by a run of digits), never
 as a slurped span, so a rationale written with no punctuation separator yields the real code rather
-than the whole sentence. The set is not empty at this phase's start: eight pre-existing line-scoped
+than the whole sentence. The scan itself reads **comment tokens** via `tokenize.generate_tokens`
+(WR-G07), not raw file text, so a directive quoted inside a docstring or string literal is never
+scored; a surface file this scan cannot tokenize is a hard failure that stops the run, never a
+silently skipped file. The set is not empty at this phase's start: eight pre-existing line-scoped
 BLE001 suppressions already exist across Phases 1-4 (D-05's "classify, never propagate" convention,
 predating this phase -- `_PRE_EXISTING_RUFF_SUPPRESSIONS` below). This phase adds two: `SIM103` on
 `aa4_real_evidence.py`'s flagged `second` clause, and a BLE001 suppression on
 `tests/test_aa4_suite_checkpoint_record.py`'s broad catch that must also observe pytest's own
-`Skipped` type (`_PHASE_5_ADDED_RUFF_SUPPRESSIONS`), each with a check that its own rationale words
-are present on the suppression's own carrier line, not merely anywhere in the file, so a bare
-suppression can't survive a future edit that strips the explanation.
+`Skipped` type (`_PHASE_5_ADDED_RUFF_SUPPRESSIONS`), each checked for its own rationale words on
+the suppression's own carrier line -- the one line in the file that both names the code and carries
+a directive -- never anywhere else in the file, so a bare suppression can't survive a future edit
+that strips the explanation and leaves the phrase sitting elsewhere.
 
 **The ruff-configuration gate (T-5-121, CR-02).** `pyproject.toml`'s `[tool.ruff]` table is pinned
 too: `test_ruff_configuration_carries_no_repository_wide_suppression_key` asserts it carries no
@@ -75,8 +79,10 @@ going unpinned.
 from __future__ import annotations
 
 import fnmatch
+import io
 import os
 import re
+import tokenize
 import tomllib
 from pathlib import Path
 
@@ -343,11 +349,35 @@ def _noqa_codes_in_source(source_text: str) -> set[str]:
     return codes
 
 
+def _noqa_codes_in_comment_tokens(source_text: str) -> set[str]:
+    """Return every rule code named by a suppression directive found in `source_text`'s own
+    **comment tokens**, via Python's own tokenizer -- not in raw text (WR-G07). A directive quoted
+    inside a string literal or docstring is not a comment token and is therefore never scored. This
+    is the one code path both the real scan (`_find_ruff_suppressions`) and the quoted-directive
+    reverse-control below call, so the control pins the real behaviour rather than a parallel one.
+    """
+    codes: set[str] = set()
+    for token in tokenize.generate_tokens(io.StringIO(source_text).readline):
+        if token.type == tokenize.COMMENT:
+            codes.update(_noqa_codes_in_source(token.string))
+    return codes
+
+
 def _find_ruff_suppressions(paths: list[Path]) -> set[tuple[str, str]]:
+    """Scan every path's own comment tokens for suppression directives (WR-G07). A file that
+    cannot be tokenized is a loud failure -- a plain `AssertionError` naming the path and the
+    tokenizer's own error -- never a silently skipped file, which is the exact accounting hole
+    WR-07 closed on the credential-sweep side.
+    """
     offenders: set[tuple[str, str]] = set()
     for path in paths:
         entry = path.resolve().relative_to(REPO_ROOT).as_posix()
-        for code in _noqa_codes_in_source(path.read_text(encoding="utf-8")):
+        source_text = path.read_text(encoding="utf-8")
+        try:
+            codes = _noqa_codes_in_comment_tokens(source_text)
+        except (tokenize.TokenizeError, SyntaxError) as exc:
+            raise AssertionError(f"{entry} could not be tokenized: {exc}") from exc
+        for code in codes:
             offenders.add((entry, code))
     return offenders
 
@@ -428,6 +458,36 @@ def _lint_surface_paths() -> list[Path]:
     return sorted(REPO_ROOT / entry for entry in _derive_aa4_lint_surface())
 
 
+def _carrier_line_indices(lines: list[str], code: str) -> list[int]:
+    """The index of every line in `lines` that both names `code` and carries a directive
+    `_NOQA_DIRECTIVE` matches -- the suppression's own carrier line(s) (WR-G07), never the whole
+    file.
+    """
+    return [i for i, line in enumerate(lines) if code in line and _NOQA_DIRECTIVE.search(line)]
+
+
+def _carrier_lines(lines: list[str], code: str) -> list[str]:
+    """Every carrier line's own text -- see `_carrier_line_indices`. The real rationale check and
+    its carrier-line reverse-control both build on this one predicate.
+    """
+    return [lines[i] for i in _carrier_line_indices(lines, code)]
+
+
+def _adjacent_comment_block(lines: list[str], carrier_index: int) -> str:
+    """`lines[carrier_index]` joined with the contiguous run of comment lines immediately above it
+    (WR-G07's one permitted adjacency). Deviation from the plan's literal "one adjacent line": the
+    real SIM103 rationale on `aa4_real_evidence.py` is a four-line prose paragraph immediately
+    above its directive, not one line, so a single-line lookback fails a genuine, correctly-written
+    suppression. Walking upward while each preceding line is itself a comment stays strictly
+    adjacent -- it stops at the first non-comment line or the top of the file -- and never falls
+    back to searching the whole file, which is exactly the search WR-G07 found and this replaces.
+    """
+    block_start = carrier_index
+    while block_start > 0 and lines[block_start - 1].strip().startswith("#"):
+        block_start -= 1
+    return " ".join(lines[block_start : carrier_index + 1])
+
+
 def test_the_only_ruff_suppression_is_the_documented_one() -> None:
     """T-5-35/T-5-36/T-5-122: "passes clean" must not come to mean "everything inconvenient was
     suppressed," and the one documented `src/` exception must not widen into an edit of verified
@@ -494,15 +554,90 @@ def test_the_only_ruff_suppression_is_the_documented_one() -> None:
         _assemble_directive("noqa: BLE001 -- rationale after a dash")
     ) == {"BLE001"}
 
-    # T-5-36: each phase-added suppression's rationale must be present inline in the file that
-    # carries it, not only in this test -- a future edit that strips either explanation and leaves
-    # a bare suppression behind must fail this test.
+    # T-5-36/WR-G07: each phase-added suppression's rationale must be present on the suppression's
+    # own carrier line -- the one line that both names the code and carries a directive -- never
+    # merely somewhere in the file. A future edit that strips the inline explanation and leaves the
+    # phrase sitting elsewhere in the file must fail this test.
     for entry, code in _PHASE_5_ADDED_RUFF_SUPPRESSIONS:
-        suppressed_text = (REPO_ROOT / entry).read_text(encoding="utf-8").lower()
-        for word in _SUPPRESSION_RATIONALE_WORDS[(entry, code)]:
-            assert word.lower() in suppressed_text, (
-                f"{entry} carries {code} but its rationale is missing the word/phrase {word!r}"
+        lines = (REPO_ROOT / entry).read_text(encoding="utf-8").splitlines()
+        carrier_indices = _carrier_line_indices(lines, code)
+        assert len(carrier_indices) == 1, (
+            f"{entry}: expected exactly one {code} directive carrier line, "
+            f"found {len(carrier_indices)}"
+        )
+        carrier_index = carrier_indices[0]
+        # WR-G07's one explicitly permitted adjacency: the rationale may sit on the carrier line
+        # itself or on the contiguous comment block immediately above it (never anywhere else in
+        # the file -- see `_adjacent_comment_block`'s docstring for why this is a block, not a
+        # single line).
+        search_text = _adjacent_comment_block(lines, carrier_index)
+        rationale_words = _SUPPRESSION_RATIONALE_WORDS.get((entry, code))
+        assert rationale_words is not None, (
+            f"{entry}/{code} is pinned in _PHASE_5_ADDED_RUFF_SUPPRESSIONS but has no entry in "
+            f"_SUPPRESSION_RATIONALE_WORDS -- a third suppression must not be pinned without one"
+        )
+        for word in rationale_words:
+            assert word.lower() in search_text.lower(), (
+                f"{entry}: {code}'s carrier line (and the contiguous comment block immediately "
+                f"above it, if any) does not carry the rationale phrase {word!r}"
             )
+
+
+def test_quoted_directive_is_not_scored_by_the_comment_token_path() -> None:
+    """WR-G07 reverse-control: a directive that exists only inside a string literal is honoured by
+    neither ruff nor a real gate reader, but the raw-text scanner still reports it. Pinning the
+    difference between `_noqa_codes_in_source` (raw text) and `_noqa_codes_in_comment_tokens`
+    (comment tokens only) is what fails if the real scan (`_find_ruff_suppressions`) ever reverts
+    to scanning raw text -- exactly the hole that makes the gate go red for a non-suppression on a
+    47-file surface that includes every AA4 test file.
+    """
+    synthetic_source = f'"""{_assemble_directive("noqa: SIM103")}"""\n'
+
+    # The raw-text scanner cannot tell a directive inside a string literal from a real comment.
+    assert _noqa_codes_in_source(synthetic_source) == {"SIM103"}
+
+    # The comment-token scanner can: the directive sits inside a STRING token, never a COMMENT
+    # token, so it is not scored.
+    assert _noqa_codes_in_comment_tokens(synthetic_source) == set()
+
+
+def test_carrier_line_rationale_check_rejects_a_rationale_present_elsewhere_in_the_file() -> None:
+    """WR-G07 reverse-control: `_carrier_lines` -- the strict, non-adjacency predicate -- reports
+    only the directive's own line, never a comment line sitting immediately above it. Under the old
+    whole-file substring search a rationale phrase anywhere in the file would incorrectly satisfy
+    the check; this predicate reads only the one line the plan's carrier-line recipe names.
+    """
+    lines = [
+        "# a comment naming the rationale phrase immediately above the directive",
+        _assemble_directive("noqa: SIM103"),
+    ]
+    carrier = _carrier_lines(lines, "SIM103")
+    assert len(carrier) == 1, "the synthetic directive line must be the sole carrier"
+    assert "rationale phrase" not in carrier[0].lower(), (
+        "the carrier-line predicate must read only the suppression's own line, "
+        "not text sitting on an adjacent or unrelated line in the same file"
+    )
+
+
+def test_adjacent_comment_block_does_not_reach_past_a_non_comment_line() -> None:
+    """WR-G07 reverse-control for the one deliberate widening beyond the plan's literal text
+    (`_adjacent_comment_block`'s docstring): the block walks upward through contiguous comment
+    lines only, and stops the instant it meets a non-comment line -- it must never fall back to the
+    whole file. A rationale phrase sitting one non-comment line further up is reported as missing.
+    """
+    lines = [
+        "# a rationale phrase written above an unrelated statement",
+        "x = 1",
+        "# a directly adjacent comment carrying no rationale at all",
+        _assemble_directive("noqa: SIM103"),
+    ]
+    carrier_index = _carrier_line_indices(lines, "SIM103")[0]
+    block = _adjacent_comment_block(lines, carrier_index)
+    assert "a directly adjacent comment carrying no rationale at all" in block
+    assert "rationale phrase" not in block, (
+        "the adjacent-comment-block predicate must stop at the first non-comment line, "
+        "never reaching back across it to the whole file"
+    )
 
 
 def test_the_new_suppression_lands_only_on_the_flagged_second_clause() -> None:

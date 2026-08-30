@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Complete AA4 work - D8 implementation and readiness
 status: executing
-stopped_at: Completed 05-13-PLAN.md
-last_updated: "2026-08-30T22:17:06.478Z"
+stopped_at: Completed 05-14-PLAN.md
+last_updated: "2026-08-30T22:43:47.969Z"
 last_activity: 2026-08-30
 progress:
   total_phases: 6
   completed_phases: 4
   total_plans: 46
-  completed_plans: 42
-  percent: 91
+  completed_plans: 43
+  percent: 93
 ---
 
 # Project State
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 ## Current Position
 
 Phase: 05 (fixture-test-suite-static-verification) — EXECUTING
-Plan: 3 of 17
+Plan: 14 of 17 (completed; `585b663728` WR-G08, `99c14e070d` WR-G09, `f3cdaac748` summary)
 (`8a437982a3`, `308dc13b98`, `186fcc9a33`, `cbf4fc5cc7`, `410ea0438c`); Task 3
 (`checkpoint:human-verify gate="blocking"`, ROADMAP success criterion 3) was ruled by the developer
 in a continuation session on 2026-08-29 — all four inspection points closed, verbatim response
@@ -67,7 +67,7 @@ WR-07, WR-08 (the `cwd=`/PATH-resolution half; `timeout` was done), IN-01..05.
 
 Last activity: 2026-08-30
 
-Progress: [█████████░] 91%
+Progress: [█████████░] 93%
 
 ## Performance Metrics
 
@@ -132,6 +132,7 @@ Progress: [█████████░] 91%
 | Phase 05 P11 | 50min | 2 tasks | 1 files |
 | Phase 05-fixture-test-suite-static-verification P12 | 50min | 3 tasks | 2 files |
 | Phase 05-fixture-test-suite-static-verification P13 | 55min | 2 tasks | 1 files |
+| Phase 05 P14 | 50min | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -232,6 +233,8 @@ Recent decisions affecting current work:
 - [Phase ?]: 05-12: Accepted the full 20-entry re-derived _SANCTIONED_NETWORK_CAPABLE_IMPORTS map (from 13) rather than narrowing to the review's illustrative 3-4 edges -- the sanctioned-only closure transitively reaches every file importing an already-sanctioned sibling (test_aa4_launcher_purity.py, aa4_suite_coverage_analyser.py) for unrelated reasons; widened per the plan's own instruction to match the derivation, never narrow it
 - [Phase 05-13]: re-derived ruff suppression set after both CR-G02 and WR-G07 widenings (flake8 detection, comment-token scanning) is unchanged -- 47 files, 10 suppressions -- no pinned constant edit required
 - [Phase 05-13]: widened the plan's literal 'one adjacent line' rationale allowance to 'the contiguous comment block immediately above the directive' (_adjacent_comment_block) — the real SIM103 rationale on aa4_real_evidence.py is a four-line paragraph, not one line; pinned by its own boundary reverse-control
+- [Phase 05-14]: PEM_PATTERN widened to admit digit-bearing key types, an optional BLOCK fence suffix, and case-insensitive matching (re.IGNORECASE); _KEY_TYPE_FRAGMENTS and new _KEY_FENCE_SUFFIXES crossed as two axes so each dimension has its own control (WR-G08)
+- [Phase 05-14]: git ls-files output decoded with errors=surrogateescape via a new named _decode_git_z_output helper (never errors=replace); 0.9 proportional read-count floor replaced with an exact equality against a new pinned _PINNED_UNREADABLE_PATHS constant, measured as nine untracked .vs/ IDE-cache files with binary content (WR-G09)
 
 ### Pending Todos
 
@@ -276,8 +279,8 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-08-30T22:17:06.437Z
-Stopped at: Completed 05-13-PLAN.md
+Last session: 2026-08-30T22:43:47.922Z
+Stopped at: Completed 05-14-PLAN.md
 Phase 3 (real-evidence-acquisition) is now complete: all 8 plans committed, ROADMAP success
 criterion 3's human checkpoint ruled by the developer in a continuation session on 2026-08-29 with
 no code change. Next: Phase 4 (run-orchestration) planning.

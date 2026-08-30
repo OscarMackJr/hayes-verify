@@ -154,6 +154,37 @@ def test_sink_refuses_a_second_seal_of_the_same_run_id_rather_than_overwriting_i
     assert '"payload": "second"' not in on_disk
 
 
+def test_sink_never_raises_on_a_non_serializable_record_field(tmp_path):
+    """CR-05(a). `json.dumps` raises `TypeError` on a `set` -- previously uncontained because
+    `serialize_record`/`record_sha256` ran outside the sink's `try` block."""
+    sink = aa4_run_record_sink.RunRecordSink(tmp_path)
+
+    result = sink({"run_id": "AA4-RUN-BADFIELD-20260829T000000", "payload": {1, 2, 3}})
+
+    assert result["written"] is False
+    assert result["refusal"] == "RECORD_NOT_SERIALIZABLE"
+    assert result["refusal_detail"] == {"error_type": "TypeError"}
+    assert result["relative_path"] is None
+    assert result["record_sha256"] is None
+    assert list(tmp_path.rglob("*.json")) == []
+
+
+def test_sink_never_raises_on_a_run_id_containing_a_nul_byte(tmp_path):
+    """CR-05(b). A NUL byte in `run_id` passes `_run_id_is_malformed` (NUL is not one of the
+    forbidden characters) and previously reached `Path.resolve()`, which raises `ValueError` --
+    uncontained because only `RunPathOutsideEvidenceRootError` was caught at that call site."""
+    sink = aa4_run_record_sink.RunRecordSink(tmp_path)
+
+    result = sink({"run_id": "AA4-RUN-NUL\x00BYTE"})
+
+    assert result["written"] is False
+    assert result["refusal"] == "RUN_ID_MALFORMED"
+    assert result["refusal_detail"]["error_type"] == "ValueError"
+    assert result["relative_path"] is None
+    assert result["record_sha256"] is None
+    assert list(tmp_path.rglob("*.json")) == []
+
+
 def test_serializer_is_deterministic_across_key_insertion_order():
     record_one = {"b": 1, "a": 2, "c": {"y": 1, "x": 2}}
     record_two = {"c": {"x": 2, "y": 1}, "a": 2, "b": 1}

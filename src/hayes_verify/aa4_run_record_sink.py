@@ -139,11 +139,11 @@ class RunRecordSink:
     passes in, never a value this class reaches for on its own behalf. D4-16 depends on that
     distinction: the module constant exists to be read by the test suite, never written to by it.
 
-    `__call__` never raises. A malformed or traversal-shaped `run_id`, a candidate path that
-    escapes the injected root, a `run_id` that already has a sealed record on disk
-    (`RECORD_ALREADY_SEALED`, CR-04), and a real OS-level write failure are each returned as a
-    classified dict rather than propagated as an exception, so ORCH-01's verb has no ungoverned
-    hole (D4-04).
+    `__call__` never raises. A malformed or traversal-shaped `run_id` (including one containing a
+    NUL byte, CR-05), a candidate path that escapes the injected root, a record that cannot be
+    serialized (CR-05), a `run_id` that already has a sealed record on disk (`RECORD_ALREADY_
+    SEALED`, CR-04), and a real OS-level write failure are each returned as a classified dict
+    rather than propagated as an exception, so ORCH-01's verb has no ungoverned hole (D4-04).
     """
 
     def __init__(self, root: Path) -> None:
@@ -176,9 +176,37 @@ class RunRecordSink:
                 "refusal": "PATH_OUTSIDE_ROOT",
                 "refusal_detail": {},
             }
+        except (ValueError, OSError) as exc:
+            # CR-05(b): a run_id that is a well-formed str and free of the forbidden characters
+            # `_run_id_is_malformed` checks for -- an embedded NUL byte is the measured case --
+            # can still make `Path.resolve()` raise. That is a malformed run_id by the same
+            # governance meaning as the checks above, not a path-containment escape and not an
+            # OS-level write failure, so it is classified alongside them rather than left to
+            # propagate.
+            return {
+                "written": False,
+                "relative_path": None,
+                "record_sha256": None,
+                "refusal": "RUN_ID_MALFORMED",
+                "refusal_detail": {"error_type": type(exc).__name__},
+            }
 
-        serialized = serialize_record(record)
-        digest = record_sha256(record)
+        try:
+            # CR-05(a): `json.dumps` raises `TypeError` for any non-JSON-serializable value
+            # (a `set`, a `datetime`, a `Path`, ...) reachable anywhere inside `record` -- not an
+            # `OSError`, so it must be contained here rather than by the write's own except
+            # clause below.
+            serialized = serialize_record(record)
+            digest = record_sha256(record)
+        except (TypeError, ValueError, RecursionError) as exc:
+            return {
+                "written": False,
+                "relative_path": None,
+                "record_sha256": None,
+                "refusal": "RECORD_NOT_SERIALIZABLE",
+                "refusal_detail": {"error_type": type(exc).__name__},
+            }
+
         try:
             self._root.mkdir(parents=True, exist_ok=True)
             # "x" (exclusive creation) rather than "w": CR-04. The sealed-record schema describes

@@ -22,8 +22,24 @@ what buys discrimination. `PEM_PATTERN` now makes the key-type segment optional
 (`(?:[A-Z ]+ )?`) while keeping the `\1` back-reference, so a bare PKCS#8 header matches a bare
 PKCS#8 footer, an RSA header still requires an RSA footer, and a header of one type followed by a
 footer of a different type still does not match -- the back-reference is what keeps a
-header-with-no-real-footer from matching, and `test_a_mismatched_pem_header_and_footer_do_not_
-match` asserts this rather than assuming it holds after the widening.
+header-with-no-real-footer from matching, and
+`test_a_mismatched_pem_header_and_footer_do_not_match` asserts this rather than assuming it holds
+after the widening.
+
+**WR-07: the sweep's silent skips are now visible, and NUL-delimited paths replace `splitlines()`.**
+`_run_git_ls_files` now passes `-z` and splits on NUL rather than `splitlines()`: `git ls-files`
+quotes and C-escapes any path containing non-ASCII or special bytes unless `core.quotePath=false`
+is set, and a literal newline in a filename breaks `splitlines()` outright, so a quoted or
+newline-bearing entry would fail `path.is_file()` and be dropped with no diagnostic -- a credential
+file excluded from the sweep by its name alone. Measured this session, the current tree's `-z` and
+`splitlines()` parses agree exactly (987 tracked+untracked, 980-entry union), so this is hardening
+against a future path, not a fix for a present divergence. `_scan_surface_collecting_skips` is now
+the single code path every skip-accounting caller shares: it collects every entry that could not be
+read (`path.is_file()` false, or `_read_text_or_none` returned `None`) instead of `continue`-ing
+silently, and `test_no_real_credential_or_key_material_in_the_repository` asserts none of those
+skips lies under a directory the sweep exists to protect (`src/`, `tests/`, `schemas/`, `scripts/`,
+`pilots/`, `.planning/`) and that the number actually read remains a non-trivial majority of the
+derived surface.
 
 **D5-12: the exclusion set is a hiding place unless it is guarded.** Five files in this tree carry
 the one known synthetic PEM control three prior-phase gates already use as their own non-vacuity
@@ -99,18 +115,28 @@ def _git_ls_files_env() -> dict[str, str]:
 def _run_git_ls_files(*extra_args: str) -> tuple[str, ...]:
     """One read-only `git ls-files` invocation, hardened against ambient-environment redirection
     the same way `aa4_git_object_provider._run_git` is. The verb is the fixed literal `"ls-files"`.
+
+    Parses NUL-delimited (`-z`) output rather than `splitlines()` (WR-07). `git ls-files` quotes
+    and C-escapes any path containing non-ASCII or special bytes unless `core.quotePath=false` is
+    set, and a literal newline inside a filename breaks `splitlines()` parsing outright; either way
+    the quoted/broken entry then fails a caller's `path.is_file()` check and is dropped with no
+    diagnostic -- a credential file could be excluded from the sweep by its name alone. Measured
+    this session: the current tree's `-z` and `splitlines()` parses produce an *identical*
+    987/980-entry surface, so this is hardening against a future path whose name alone would defeat
+    the sweep, not a fix for a present divergence.
     """
     config_args: list[str] = []
     for override in GIT_CONFIG_OVERRIDES:
         config_args += ["-c", override]
     cp = subprocess.run(
-        ["git", "-C", str(REPO_ROOT), *config_args, "ls-files", *extra_args],
+        ["git", "-C", str(REPO_ROOT), *config_args, "ls-files", "-z", *extra_args],
         capture_output=True,
         check=True,
         env=_git_ls_files_env(),
         timeout=_GIT_SUBPROCESS_TIMEOUT_SECONDS,
     )
-    return tuple(cp.stdout.decode("utf-8", errors="replace").splitlines())
+    decoded = cp.stdout.decode("utf-8", errors="replace")
+    return tuple(entry for entry in decoded.split("\0") if entry)
 
 
 def _tracked_paths() -> tuple[str, ...]:
@@ -172,18 +198,52 @@ _PINNED_EXCLUDED_FILES: tuple[str, ...] = (
 )
 
 
-def _derive_offender_set() -> set[str]:
-    offenders: set[str] = set()
-    for entry in _scanned_surface():
+# ---- WR-07: every path the sweep could not read is reported, never silently dropped -------------
+
+# Directories the sweep exists to protect. A path under any of these that the sweep could not
+# read is a hard stop for the acceptance criteria below -- the claim "repository-wide" cannot
+# quietly exclude the very surface the sweep is built to cover.
+_PROTECTED_SOURCE_DIRECTORY_PREFIXES: tuple[str, ...] = (
+    "src/",
+    "tests/",
+    "schemas/",
+    "scripts/",
+    "pilots/",
+    ".planning/",
+)
+
+
+def _scan_surface_collecting_skips(
+    surface: tuple[str, ...], *, excluded: frozenset[str] = frozenset()
+) -> tuple[dict[str, tuple[str, ...]], tuple[str, ...]]:
+    """Scans every entry in `surface` through the single `_scan_matches` predicate, returning the
+    offender map (entries named in `excluded` are read for the skip accounting but never scored)
+    alongside the tuple of entries that could not be read -- `path.is_file()` was false, or
+    `_read_text_or_none` returned `None`. Skips are always collected, never `continue`d silently,
+    so the accounting is total over the derived surface (WR-07).
+    """
+    offenders: dict[str, tuple[str, ...]] = {}
+    skipped: list[str] = []
+    for entry in surface:
         path = REPO_ROOT / entry
         if not path.is_file():
+            skipped.append(entry)
             continue
         text = _read_text_or_none(path)
         if text is None:
+            skipped.append(entry)
             continue
-        if _is_offender(text):
-            offenders.add(entry)
-    return offenders
+        if entry in excluded:
+            continue
+        matches = _scan_matches(text)
+        if matches:
+            offenders[entry] = tuple(sorted(matches))
+    return offenders, tuple(skipped)
+
+
+def _derive_offender_set() -> set[str]:
+    offenders, _skipped = _scan_surface_collecting_skips(_scanned_surface())
+    return set(offenders)
 
 
 def _control_as_embedded_in_source() -> str:
@@ -206,26 +266,34 @@ def _control_as_embedded_in_source() -> str:
 
 def test_no_real_credential_or_key_material_in_the_repository():
     """T-5-45. The repository-wide sweep: every path outside the pinned exclusion set must carry
-    zero matches on all three tightened patterns."""
+    zero matches on all three tightened patterns. Every path the sweep could not read is reported
+    (WR-07) rather than dropped, and none of them may lie under a directory the sweep exists to
+    protect; the number actually read must remain a non-trivial majority of the surface so a
+    future breakage that drops most of the tree cannot pass quietly.
+    """
     surface = _scanned_surface()
     assert surface, "scanned surface derivation found nothing -- vacuous derivation"
 
-    offenders: dict[str, tuple[str, ...]] = {}
-    for entry in surface:
-        if entry in _PINNED_EXCLUDED_FILES:
-            continue
-        path = REPO_ROOT / entry
-        if not path.is_file():
-            continue
-        text = _read_text_or_none(path)
-        if text is None:
-            continue
-        matches = _scan_matches(text)
-        if matches:
-            offenders[entry] = tuple(sorted(matches))
+    offenders, skipped = _scan_surface_collecting_skips(
+        surface, excluded=frozenset(_PINNED_EXCLUDED_FILES)
+    )
 
     assert offenders == {}, (
         f"credential/key-material pattern(s) found outside the pinned exclusion set: {offenders}"
+    )
+
+    protected_skips = tuple(
+        entry for entry in skipped if entry.startswith(_PROTECTED_SOURCE_DIRECTORY_PREFIXES)
+    )
+    assert not protected_skips, (
+        "path(s) under a protected source directory were skipped -- unread and therefore "
+        f"outside the sweep's coverage: {protected_skips}"
+    )
+
+    read_count = len(surface) - len(skipped)
+    assert read_count >= 0.9 * len(surface), (
+        f"only {read_count} of {len(surface)} scanned-surface paths were actually read -- "
+        f"skipped: {sorted(skipped)}"
     )
 
 
@@ -368,3 +436,30 @@ def test_the_scanned_surface_reaches_untracked_paths():
     assert any(entry in tracked for entry in surface), (
         "the scanned surface contains no tracked path"
     )
+
+
+# ---- WR-07: the skip accounting must actually fire, not merely exist as dead code ----------------
+
+
+def test_the_skip_accounting_reports_a_path_that_cannot_be_read(tmp_path):
+    """T-5-88/T-5-89's control. Constructs a synthetic surface entry pointing at a path that does
+    not exist under `REPO_ROOT`, runs it through the exact skip-collecting code path
+    `test_no_real_credential_or_key_material_in_the_repository` and `_derive_offender_set` both
+    call, and asserts it is reported as skipped rather than silently dropped. Creates no file
+    anywhere -- `tmp_path` is used only to prove the missing entry is not coincidentally satisfied
+    by an unrelated file of the same name.
+    """
+    missing_entry = str(tmp_path.relative_to(tmp_path.anchor) / "definitely-does-not-exist.pem")
+    assert not (REPO_ROOT / missing_entry).exists(), (
+        "the synthetic missing entry unexpectedly exists under REPO_ROOT -- pick a different path"
+    )
+
+    real_entry = "pyproject.toml"
+    offenders, skipped = _scan_surface_collecting_skips((real_entry, missing_entry))
+
+    assert missing_entry in skipped, (
+        "a path that does not exist under REPO_ROOT was not reported as skipped -- "
+        "the skip accounting is silent"
+    )
+    assert real_entry not in skipped, "a real, readable file was reported as skipped"
+    assert offenders == {}, f"unexpected offender(s) from the skip-accounting control: {offenders}"

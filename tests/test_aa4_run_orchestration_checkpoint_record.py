@@ -35,6 +35,7 @@ This file reads only `.planning/` documents as plain text and imports no first-p
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import pytest
@@ -164,6 +165,68 @@ def test_phase_contains_at_least_one_checkpoint_plan():
     )
 
 
+# ---- CR-06 regression: `pytest.skip` inside the loop must never suppress a later plan ------------
+
+
+def test_a_defect_in_a_later_plan_is_caught_even_when_an_earlier_plan_has_no_summary(
+    tmp_path, monkeypatch
+):
+    """CR-06. `pytest.skip` raised inside a `for` loop aborts the *entire test*, not just the
+    current iteration. Pre-fix, `test_every_phase_four_checkpoint_summary_is_in_a_permissible_
+    state` calls `pytest.skip` the moment it finds the first checkpoint plan with no sibling
+    SUMMARY -- so a later plan's SUMMARY sitting in the DEFECT state (a fabricated ruling, or an
+    absent one read as present) is never classified, and the seven mandatory non-vacuity controls
+    at the end of the function never run either. This is latent in the real phase only because
+    `04-09-SUMMARY.md` happens to exist; the next phase that adds a checkpoint plan before its
+    SUMMARY lands would turn the whole gate off.
+
+    Constructs two synthetic checkpoint plans under `tmp_path`, sorted so the SUMMARY-less one is
+    checked first: `04-01-PLAN.md` (no sibling SUMMARY at all) and `04-02-PLAN.md` (a SUMMARY in
+    the DEFECT state -- the heading present, neither marker following it). The gate must still
+    fail on `04-02-SUMMARY.md`'s DEFECT state; it must not silently skip past it.
+    """
+    plan_a = tmp_path / "04-01-PLAN.md"
+    plan_a.write_text(f"Task: {CHECKPOINT_TASK_MARKER}\n", encoding="utf-8")
+    # plan_a has NO matching SUMMARY -- pre-fix, `pytest.skip` fires here and aborts the entire
+    # test before plan_b, or any of the seven controls below, is ever reached.
+
+    plan_b = tmp_path / "04-02-PLAN.md"
+    plan_b.write_text(f"Task: {CHECKPOINT_TASK_MARKER}\n", encoding="utf-8")
+    (tmp_path / "04-02-SUMMARY.md").write_text(
+        f"{RULING_HEADING}\n\nlooks correct to me\n", encoding="utf-8"
+    )  # DEFECT: heading present, neither marker follows it.
+
+    self_module = sys.modules[__name__]
+    monkeypatch.setattr(self_module, "PHASE_DIR", tmp_path)
+
+    calls: list[str] = []
+    original_summary_state = self_module._summary_state
+
+    def _spy(text: str) -> str:
+        calls.append(text)
+        return original_summary_state(text)
+
+    monkeypatch.setattr(self_module, "_summary_state", _spy)
+
+    raised: BaseException | None = None
+    try:
+        test_every_phase_four_checkpoint_summary_is_in_a_permissible_state()
+    except BaseException as exc:  # noqa: BLE001 -- must observe pytest's own Skipped type too
+        raised = exc
+
+    assert raised is not None, "expected the DEFECT in 04-02-SUMMARY.md to stop the gate"
+    assert isinstance(raised, AssertionError), (
+        f"the gate must fail with an AssertionError naming the DEFECT plan, not "
+        f"{type(raised).__name__} ({raised!r}) -- a pytest.skip anywhere in the loop silently "
+        "suppresses checking of every later plan and every non-vacuity control"
+    )
+    assert "04-02-SUMMARY.md" in str(raised)
+    assert calls, (
+        "04-02-SUMMARY.md's DEFECT state was never classified -- the earlier plan's absent "
+        "SUMMARY suppressed it"
+    )
+
+
 # ---- D3-29's addition, carried unchanged into Phase 4: the gate's own gate runs on every invocation
 
 
@@ -176,26 +239,35 @@ def test_every_phase_four_checkpoint_summary_is_in_a_permissible_state():
     SUMMARY drifting into the `"DEFECT"` state cannot go unnoticed between reporting runs.
 
     For each plan `_checkpoint_plans()` derives, the sibling `*-SUMMARY.md` is located. If it does
-    not yet exist, the plan has not executed and the case is skipped with an explicit
-    `pytest.skip` naming the missing file -- never silently passed, which would be indistinguishable
-    from "checked and fine".
+    not yet exist, the plan has not executed; its name is collected into `unexecuted` rather than
+    immediately calling `pytest.skip` (CR-06). `pytest.skip` raised from inside a `for` loop
+    aborts the *entire test*, not just the current iteration -- so a `pytest.skip` on the first
+    plan lacking a SUMMARY previously suppressed every later plan's DEFECT check, and the seven
+    mandatory non-vacuity controls below, entirely. Every remaining plan is still classified, every
+    DEFECT is asserted against unconditionally, and the seven controls always run; only once all
+    of that is done does an absent SUMMARY produce a skip -- and only a skip that never masked a
+    real defect elsewhere.
     """
+    unexecuted: list[str] = []
+    defects: list[str] = []
     for plan_path in _checkpoint_plans():
         summary_path = plan_path.with_name(plan_path.name.replace("-PLAN.md", "-SUMMARY.md"))
         if not summary_path.is_file():
-            pytest.skip(f"{summary_path.name} does not exist yet -- plan has not executed")
+            unexecuted.append(summary_path.name)
+            continue
         text = summary_path.read_text(encoding="utf-8")
-        state = _summary_state(text)
-        missing = []
-        if VERBATIM_MARKER not in text:
-            missing.append(VERBATIM_MARKER)
-        if NOT_PERFORMED_MARKER not in text:
-            missing.append(NOT_PERFORMED_MARKER)
-        assert state != "DEFECT", (
-            f"{summary_path.name} is in state DEFECT (missing/malformed marker(s): {missing}) -- "
-            "a SUMMARY carrying a checkpoint:human-verify task must record either "
-            f"'{VERBATIM_MARKER}' with a response, or '{NOT_PERFORMED_MARKER}' with a reason"
-        )
+        if _summary_state(text) == "DEFECT":
+            missing = []
+            if VERBATIM_MARKER not in text:
+                missing.append(VERBATIM_MARKER)
+            if NOT_PERFORMED_MARKER not in text:
+                missing.append(NOT_PERFORMED_MARKER)
+            defects.append(f"{summary_path.name} (missing/malformed marker(s): {missing})")
+    assert defects == [], (
+        f"SUMMARY(s) in state DEFECT: {defects} -- a SUMMARY carrying a checkpoint:human-verify "
+        f"task must record either '{VERBATIM_MARKER}' with a response, or "
+        f"'{NOT_PERFORMED_MARKER}' with a reason"
+    )
 
     # Non-vacuity, mandatory: all four states proved against the classifier directly, so it is
     # proved rather than assumed. Seven controls -- one per state, plus the four ways DEFECT
@@ -236,6 +308,12 @@ def test_every_phase_four_checkpoint_summary_is_in_a_permissible_state():
         f"{RULING_HEADING}\n\n{VERBATIM_MARKER}\n\n## Verification\nAll tests pass.\n"
     )
     assert _summary_state(empty_response_then_later_section) == "DEFECT"
+
+    # Only now -- after every plan has been classified and every non-vacuity control has run --
+    # does an absent SUMMARY produce a skip (CR-06). Last, never first: this skip can never have
+    # masked a DEFECT elsewhere, because every DEFECT was already asserted against above.
+    if unexecuted:
+        pytest.skip(f"unexecuted checkpoint plan(s), no SUMMARY yet: {unexecuted}")
 
 
 # ---- An approval asserted in agent prose, with no structure to distinguish it -------------------

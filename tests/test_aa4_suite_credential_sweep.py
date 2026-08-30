@@ -290,3 +290,24 @@ def test_the_sweep_ignores_a_bare_prefix_and_an_unmatched_header():
     assert not _is_offender(unmatched_header), (
         "a PEM header with no matching END line was reported as an offender"
     )
+
+
+# ---- Task 3: the repository-wide claim cannot quietly degrade to a tracked-only scan -------------
+
+
+def test_the_scanned_surface_reaches_untracked_paths():
+    """T-5-46's second half. D5-11 explicitly considered and rejected a tracked-only scan; this
+    asserts the derived surface actually covers both halves rather than trusting the union to be
+    non-degenerate.
+    """
+    tracked = set(_tracked_paths())
+    untracked = set(_untracked_paths())
+    surface = set(_scanned_surface())
+
+    assert surface, "scanned surface derivation found nothing -- vacuous derivation"
+    assert any(entry in untracked for entry in surface), (
+        "the scanned surface contains no untracked path -- it has degraded to a tracked-only scan"
+    )
+    assert any(entry in tracked for entry in surface), (
+        "the scanned surface contains no tracked path"
+    )

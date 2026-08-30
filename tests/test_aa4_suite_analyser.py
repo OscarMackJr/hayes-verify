@@ -111,12 +111,36 @@ def test_the_tautology_test_covers_nothing():
     """`test_reason_vocabulary_is_internally_consistent` (`tests/test_aa4_real_evidence.py:938-952`)
     names 16 codes via `getattr(module, code) == code` and calls no entry point. If the analyser
     ever credits this function with covering anything, the analyser is wrong -- this assertion is
-    never adjusted to match a green result."""
+    never adjusted to match a green result.
+
+    WR-08: asserted over `report.covered_by` -- every crediting location for every code -- not
+    the first-hit-only `covered` attribution, which records just one location per code in sorted
+    file/function order. A tautology credited behind an alphabetically-earlier function is
+    invisible to that first-hit map; CR-01 proved this is not hypothetical
+    (`test_primary_reason_precedence_is_frozen` credited 15 codes while the old map showed only
+    3). Checking every location closes that blind spot."""
     report = analyser.analyse_coverage()
     assert not any(
         location.endswith("::test_reason_vocabulary_is_internally_consistent")
-        for location in report.covered.values()
+        for locations in report.covered_by.values()
+        for location in locations
     )
+
+
+def test_the_launcher_tautology_credits_only_the_one_code_it_genuinely_drives():
+    """CR-01's standing real-case control (not just Task 1's synthetic regression control): pins
+    the exact set of codes `test_primary_reason_precedence_is_frozen` may ever appear in
+    `covered_by` for. That function's frozen-tuple assert names all 15 `LAUNCH_` codes with no
+    connection to any driven value; its second assert genuinely drives `build_github_app_binding`
+    (through the same-file `_build` helper) and asserts the driven result's own
+    `primary_reason` field -- the one legitimate credit. A future regression that re-connects the
+    frozen-tuple assert to an unrelated driven value, or that loosens the connectedness rule back
+    to whole-function co-residence, re-credits the other fourteen and fails here with a readable
+    diff, not just via a bare count."""
+    report = analyser.analyse_coverage()
+    location = "tests/test_aa4_github_app_launcher.py::test_primary_reason_precedence_is_frozen"
+    credited = {code for code, locations in report.covered_by.items() if location in locations}
+    assert credited == {"LAUNCH_INSTALLATION_STATE_UNAVAILABLE"}
 
 
 def test_parametrize_fed_case_with_helper_indirection_is_covered():

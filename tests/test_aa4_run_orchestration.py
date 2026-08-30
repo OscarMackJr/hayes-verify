@@ -1093,6 +1093,47 @@ def test_clock_failure_code_survives_an_absent_authorization(tmp_path):
     assert module.ORCH_CLOCK_PROVIDER_UNAVAILABLE in codes
 
 
+def _raising_provenance() -> dict:
+    raise RuntimeError("synthetic provenance failure")
+
+
+def _malformed_provenance() -> dict:
+    """All five governed keys present, but none of them a string or null -- distinct from a
+    missing-key result, which `_normalize_provenance` classifies as seam-unavailable instead."""
+    return {
+        "collector": 1,
+        "collector_version": 2,
+        "repository_commit_sha": 3,
+        "collected_at_utc": 4,
+        "command_or_method": 5,
+    }
+
+
+def test_raising_provenance_seam_names_its_own_code_and_blocks_sealing(tmp_path):
+    """CR-01. `_normalize_provenance` computes ORCH_PROVENANCE_PROVIDER_UNAVAILABLE for a raising
+    seam, but that code must actually reach the envelope's own reasons rather than being reduced
+    to a boolean and discarded -- leaving ORCH_GATE_NOT_REACHED as the only trace of a real
+    provenance-seam failure, misattributing the stop to whatever gate happens to be first in
+    precedence."""
+    outcome = _seal(tmp_path=tmp_path, provenance_provider=_raising_provenance)
+    codes = _codes(outcome.envelope)
+    assert module.ORCH_PROVENANCE_PROVIDER_UNAVAILABLE in codes
+    assert outcome.sealed_record is None
+    assert list(tmp_path.glob("*.json")) == []
+
+
+def test_malformed_provenance_seam_refuses_to_seal(tmp_path):
+    """CR-02. A provenance seam returning all five governed keys with non-string values must name
+    ORCH_PROVENANCE_MALFORMED in the envelope's reasons and refuse to seal -- not seal a record
+    with a silently null provenance block, a PASS record_conformance verdict, and the malformed
+    finding discarded, which is a permissive outcome from malformed input."""
+    outcome = _seal(tmp_path=tmp_path, provenance_provider=_malformed_provenance)
+    codes = _codes(outcome.envelope)
+    assert module.ORCH_PROVENANCE_MALFORMED in codes
+    assert outcome.sealed_record is None
+    assert list(tmp_path.glob("*.json")) == []
+
+
 # ---- Task 3: ORCH-06 -- every gate stop names its gate and its unmet prerequisite, and the
 # trail is always complete -----------------------------------------------------------------------
 

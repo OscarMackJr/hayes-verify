@@ -1047,7 +1047,6 @@ def seal_blocked_run(
     # clock-seam failure (`clock_code is not None`) may withhold `sealed_at_utc`.
     provenance_raw = _call_provenance_provider(provenance_provider)
     provenance_detail, provenance_failure_code = _normalize_provenance(provenance_raw)
-    provenance_seam_failed = provenance_failure_code == ORCH_PROVENANCE_PROVIDER_UNAVAILABLE
     clock_usable = clock_code is None and isinstance(clock_instant, str)
 
     record: dict | None = None
@@ -1055,13 +1054,29 @@ def seal_blocked_run(
     gate5_codes: list[str] = []
     sink_result: dict = {}
 
+    # CR-01/CR-02: both the clock's and the provenance seam's own failure codes -- when present --
+    # must reach gate 4's own code list, never be reduced to a boolean (provenance) or left in a
+    # dict the clock's failure never populated, and then discarded. `_normalize_provenance`
+    # distinguishes ORCH_PROVENANCE_PROVIDER_UNAVAILABLE from ORCH_PROVENANCE_MALFORMED; both are
+    # a seam failure that must block sealing (CR-02: malformed provenance must never seal a
+    # record with a silently-null provenance block), so both route here identically.
+    if clock_code is not None:
+        gate4_codes.append(clock_code)
+    if provenance_failure_code is not None:
+        gate4_codes.append(provenance_failure_code)
+    provenance_seam_failed = provenance_failure_code is not None
+
     if pass_refused or not clock_usable or provenance_seam_failed:
         # Gate 4 (and therefore gate 5) is NOT_REACHED: either the PASS aggregate was refused at
         # gate 3 (D4-13), or sealed_at_utc / the envelope's provenance cannot be filled from
-        # nothing (the clock or provenance seam failed). No record is built in either case.
+        # nothing (the clock or provenance seam failed). No record is built in either case. When
+        # a real cause is known (the clock or provenance code appended above), it is named as the
+        # gate's own unmet_prerequisite via precedence rather than being hidden behind the bare
+        # derived-consequence code.
         gate4_outcome_value = "NOT_REACHED"
-        gate4_codes = [ORCH_GATE_NOT_REACHED]
-        gate4_unmet = ORCH_GATE_NOT_REACHED
+        if not gate4_codes:
+            gate4_codes = [ORCH_GATE_NOT_REACHED]
+        gate4_unmet = _first_by_precedence(gate4_codes)
         gate5_outcome_value = "NOT_REACHED"
         gate5_codes = [ORCH_GATE_NOT_REACHED]
         gate5_unmet = ORCH_GATE_NOT_REACHED

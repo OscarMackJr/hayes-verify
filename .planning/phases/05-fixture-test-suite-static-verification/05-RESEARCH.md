@@ -663,9 +663,16 @@ verified empirically (run a draft analyser against the 480 existing AA4 tests an
 check a sample of RUNTIME_-code assertions) before the coverage gate's expected-vs-covered
 comparison is trusted for a real red/green verdict.
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **What is the true behaviour-coupled coverage figure (vs. the 9-code floor)?**
+> **Resolved at plan time, 2026-08-30**, and confirmed by `gsd-plan-checker`. Each question is
+> discharged by a named plan below. Two further corrections to *this document* were found during
+> planning and are recorded at the end of this section — read those before trusting § "Architecture
+> Patterns" Pattern 1 or § "Validation Architecture"'s lint command.
+
+1. **RESOLVED by plans 05-02 and 05-03** — the figure is measured, not estimated. Plan 05-03 Task 1
+   builds the gate, observes it failing, and records the exact red set verbatim in the SUMMARY (D5-14);
+   later tasks in that same plan close it. **What is the true behaviour-coupled coverage figure (vs. the 9-code floor)?**
    - What we know: 9 codes have zero plain-substring reference anywhere under `tests/` (re-confirmed
      this session, all 9 are `ORCH_`, identical set to CONTEXT's).
    - What's unclear: how many additional codes that DO have a substring reference will fail the
@@ -677,7 +684,9 @@ comparison is trusted for a real red/green verdict.
      record the observed red set verbatim (per D5-14), and let that count be the answer. Do not
      estimate it in advance.
 
-2. **Exactly which functions in `aa4_live_runtime.py` should the entry-point allowlist include?**
+2. **RESOLVED by plan 05-02 Task 2** — the allowlist is validated empirically against the existing
+   AA4 tests before the gate is trusted, exactly as the recommendation below specifies, rather than
+   being assumed. **Exactly which functions in `aa4_live_runtime.py` should the entry-point allowlist include?**
    - What we know: `reconstruct_frozen_target_binding` and `build_ctrl039_runtime_binding` are both
      called directly (bare-name form) by existing tests; `build_live_environment_source` is also
      called but appears to build an input object rather than execute a governed check.
@@ -689,7 +698,9 @@ comparison is trusted for a real red/green verdict.
      confirm all 15 come out "covered" — if any come out red against code that's obviously tested by
      inspection, the allowlist is too narrow.
 
-3. **Should the D5-13 checkpoint's prepared recommendation address all four modules' vocabularies
+3. **RESOLVED by plan 05-06** — the per-condition table, as recommended below. The recommendation is
+   prepared by an agent and remains a recommendation only; the ruling itself is D5-13's blocking human
+   checkpoint and has **NOT** been performed. **Should the D5-13 checkpoint's prepared recommendation address all four modules' vocabularies
    together, or per-condition?**
    - What we know: the copied structure (`test_aa4_run_orchestration_checkpoint_record.py`) is
      Phase-scoped by directory glob, so it will accept any shape of recommendation text as long as
@@ -700,6 +711,28 @@ comparison is trusted for a real red/green verdict.
      gate-stop-trail).
    - Recommendation: prepare the per-condition table — it is strictly more useful to a human ruling
      on it and costs nothing extra; this mirrors CONTEXT's own framing of the six named conditions.
+
+### Two corrections to this document, found at plan time
+
+Both were confirmed independently by the planner and by `gsd-plan-checker`, each by direct read of the
+cited source. Correct the reading of this document accordingly; the measurements in § "Detailed
+Measurement Log" are unaffected.
+
+- **§ "Architecture Patterns" Pattern 1 and line 351 are wrong about the AST node form.**
+  This document states that `EVIDENCE_CLOCK_MALFORMED` appears as an `ast.Constant` in its
+  `parametrize` decorator. It does not. `tests/test_aa4_real_evidence.py:301` is
+  `module.EVIDENCE_CLOCK_MALFORMED` — an `ast.Attribute` — and `tests/test_aa4_live_runtime.py:281`
+  uses a bare `ast.Name`. An analyser matching only `ast.Constant` would report nearly all 75 codes
+  uncovered. **Plan 05-02 carries a `<correction_to_research>` block requiring all three node forms**
+  (`Constant`, `Attribute`, `Name`). `05-PATTERNS.md:149` repeats the same error.
+
+- **§ "Validation Architecture"'s lint command (line ~727) is missing a fourth pattern.**
+  D5-07's three-pattern glob reaches neither `tests/aa4_suite_netblock.py` nor
+  `tests/aa4_suite_coverage_analyser.py`, because neither carries the `test_` prefix — so the one
+  module carrying the offline guarantee would go unlinted, which D5-16 forbids. **Plan 05-04 adds
+  `tests/aa4_*.py`**, verified to be a widening only that cannot reach a Wave 2D path (every Wave 2D
+  test file is `test_*.py`), plus a gate asserting the four patterns cover the whole tree-derived AA4
+  surface.
 
 ## Environment Availability
 

@@ -62,15 +62,49 @@ def test_network_block_raises_on_each_patched_channel(channel: str) -> None:
 
 
 def test_restore_network_block_puts_the_originals_back() -> None:
-    """The control must never leave the suite in a patched state -- checked against
-    `socket.getaddrinfo`, which every other test in this session relies on being the real
-    function.
+    """WR-03: the control must never leave the suite in a patched state -- checked against every
+    entry in `_PATCH_TARGETS`, resolved dynamically, not against `socket.getaddrinfo` alone. A
+    dropped restore of any one target must fail this test, since its name claims all of them.
     """
-    before = socket.getaddrinfo
+    targets = aa4_suite_netblock._PATCH_TARGETS
+    resolve = aa4_suite_netblock._resolve_owner_and_attr
+
+    before: dict[str, object] = {}
+    had_dict_entry: dict[str, bool] = {}
+    for target in targets:
+        owner, attr = resolve(target)
+        before[target] = getattr(owner, attr)
+        if owner is socket.socket:
+            had_dict_entry[target] = attr in socket.socket.__dict__
+
     originals = install_network_block()
-    assert socket.getaddrinfo is not before
+    for target in targets:
+        owner, attr = resolve(target)
+        assert getattr(owner, attr) is not before[target], f"{target} was not patched by install"
+
     restore_network_block(originals)
-    assert socket.getaddrinfo is before
+    for target in targets:
+        owner, attr = resolve(target)
+        assert getattr(owner, attr) is before[target], f"{target} was not restored"
+        if owner is socket.socket:
+            assert (attr in socket.socket.__dict__) == had_dict_entry[target], (
+                f"{target}'s socket.socket.__dict__ membership was not restored"
+            )
+
+
+def test_nested_install_is_refused() -> None:
+    """WR-03's primary fix: a second `install_network_block()` call while already installed must
+    be refused, not silently record the stub functions as "originals" and leave the process
+    permanently blocked when a later restore reports success. The restore below runs in a
+    `finally` so a failure in this test cannot leave the suite patched.
+    """
+    originals = install_network_block()
+    try:
+        with pytest.raises(RuntimeError, match="already installed"):
+            install_network_block()
+    finally:
+        restore_network_block(originals)
+    assert socket.getaddrinfo is not aa4_suite_netblock._blocked_getaddrinfo
 
 
 # ---- D5-09: the socket class itself is never rebound -------------------------------------------

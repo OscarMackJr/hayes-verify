@@ -31,6 +31,12 @@ reconfirmed. Do not read this docstring as asserting that `TypeError` as fact.
 import time. This is what keeps the opt-in property true even after `tests/test_aa4_suite_offline.py`
 imports this module to test it: importing this module alone leaves `socket` untouched, because the
 hook body -- not any module-level statement -- is what calls `install_network_block()`.
+
+**Idempotence (WR-03).** `install_network_block()` refuses a nested call while already installed,
+and `restore_network_block()` returns every patched target -- including `socket.socket.__dict__`
+membership for the class-attribute targets that were inherited rather than present before
+installation -- to its exact pre-install state. Both are driven from `_PATCH_TARGETS` itself, so a
+target added later is installed and restored automatically.
 """
 
 from __future__ import annotations
@@ -73,32 +79,94 @@ def _blocked_getaddrinfo(*args: object, **kwargs: object) -> None:
     raise NetworkAccessBlockedError("network access blocked by test harness: socket.getaddrinfo")
 
 
-def install_network_block() -> dict[str, object]:
-    """Replace the four patch targets with raising stubs.
+_STUBS: dict[str, object] = {
+    "socket.socket.connect": _blocked_connect,
+    "socket.socket.connect_ex": _blocked_connect_ex,
+    "socket.create_connection": _blocked_create_connection,
+    "socket.getaddrinfo": _blocked_getaddrinfo,
+}
 
-    Never assigns to `socket.socket` itself -- only to two attributes *on* the class and two
-    module-level functions. Returns the four originals keyed by the stable strings in
-    `_PATCH_TARGETS`, so `restore_network_block` can put them back exactly.
+
+class _Absent:
+    """Sentinel recorded in place of a class-attribute target's original value when that target
+    was not present in `socket.socket.__dict__` at install time -- it was inherited from
+    `_socket.socket` instead. `restore_network_block` `delattr`s a target recorded this way rather
+    than reassigning the inherited value, so `__dict__` membership returns to exactly its
+    pre-install state instead of becoming permanently `True` after every install/restore cycle
+    (WR-03's second defect).
     """
-    originals: dict[str, object] = {
-        "socket.socket.connect": socket.socket.connect,
-        "socket.socket.connect_ex": socket.socket.connect_ex,
-        "socket.create_connection": socket.create_connection,
-        "socket.getaddrinfo": socket.getaddrinfo,
-    }
-    socket.socket.connect = _blocked_connect
-    socket.socket.connect_ex = _blocked_connect_ex
-    socket.create_connection = _blocked_create_connection
-    socket.getaddrinfo = _blocked_getaddrinfo
+
+
+_ABSENT = _Absent()
+
+_INSTALLED = False
+
+
+def _resolve_owner_and_attr(target: str) -> tuple[object, str]:
+    """Resolve a `_PATCH_TARGETS` entry to the `(owner, attr)` pair `getattr`/`setattr`/`delattr`
+    operate on. `"socket.socket.connect"` resolves to `(socket.socket, "connect")`;
+    `"socket.getaddrinfo"` resolves to `(socket, "getaddrinfo")`. Driving both install and restore
+    from this one resolver, keyed by `_PATCH_TARGETS` itself, is what lets a target be added later
+    without hand-wiring a new statement pair on each side.
+    """
+    parts = target.split(".")
+    owner: object = socket
+    for part in parts[1:-1]:
+        owner = getattr(owner, part)
+    return owner, parts[-1]
+
+
+def install_network_block() -> dict[str, object]:
+    """Replace every target in `_PATCH_TARGETS` with its raising stub.
+
+    Refuses a nested call (WR-03): a second `install_network_block()` while already installed
+    would snapshot the stubs this call is about to install as though they were the real
+    originals, and the later `restore_network_block` call on that snapshot would then reinstall
+    the stubs permanently while reporting success. Never assigns to `socket.socket` itself --
+    only to attributes *on* the class and to module-level functions -- see
+    `test_netblock_never_rebinds_the_socket_class`.
+
+    Returns the pre-install value for every target, keyed by the stable strings in
+    `_PATCH_TARGETS`. For a class-attribute target that was inherited rather than present in
+    `socket.socket.__dict__`, the recorded value is the `_ABSENT` sentinel rather than the
+    inherited callable, so `restore_network_block` can `delattr` it back to inherited rather than
+    leaving it permanently present in `__dict__`.
+    """
+    global _INSTALLED
+    if _INSTALLED:
+        raise RuntimeError(
+            "install_network_block() called while already installed; a nested install would "
+            "record the stub functions as originals, and a later restore would leave the "
+            "process permanently network-blocked while reporting success"
+        )
+    originals: dict[str, object] = {}
+    for target in _PATCH_TARGETS:
+        owner, attr = _resolve_owner_and_attr(target)
+        if owner is socket.socket and attr not in socket.socket.__dict__:
+            originals[target] = _ABSENT
+        else:
+            originals[target] = getattr(owner, attr)
+        setattr(owner, attr, _STUBS[target])
+    _INSTALLED = True
     return originals
 
 
 def restore_network_block(originals: dict[str, object]) -> None:
-    """Put all four patch targets back to the values `install_network_block` recorded."""
-    socket.socket.connect = originals["socket.socket.connect"]
-    socket.socket.connect_ex = originals["socket.socket.connect_ex"]
-    socket.create_connection = originals["socket.create_connection"]
-    socket.getaddrinfo = originals["socket.getaddrinfo"]
+    """Put every target in `_PATCH_TARGETS` back to what `install_network_block` recorded.
+
+    A class-attribute target recorded as `_ABSENT` is `delattr`-ed rather than reassigned, so
+    `"connect" in socket.socket.__dict__` returns to its exact pre-install state instead of
+    becoming permanently `True` after every install/restore cycle (WR-03's second defect).
+    """
+    global _INSTALLED
+    for target in _PATCH_TARGETS:
+        owner, attr = _resolve_owner_and_attr(target)
+        original = originals[target]
+        if original is _ABSENT:
+            delattr(owner, attr)
+        else:
+            setattr(owner, attr, original)
+    _INSTALLED = False
 
 
 def pytest_configure(config: object) -> None:

@@ -2,18 +2,19 @@
 two-limits record.
 
 **The pair this module and `tests/aa4_suite_netblock.py` write down together, as an asserted fact
-rather than prose a reader has to trust:** the socket block covers the in-process channel and not
-the subprocess channel; the import-confinement gate below bounds *who may import* a
-network-capable module and says nothing about what any test *attempts at run time*. Neither
-mechanism alone supports the sentence "the suite cannot reach the network," and the phase record
-must not contain that sentence.
+rather than prose a reader has to trust:**
+the socket block covers the in-process channel and not the subprocess channel; the
+import-confinement gate below bounds *who may import* a network-capable module and says nothing
+about what any test *attempts at run time*. Neither mechanism alone supports the sentence "the
+suite cannot reach the network," and the phase record must not contain that sentence.
 
 This file supplies the cheap, always-running proof D5-10 requires: `tests/aa4_suite_netblock.py`
 is only ever loaded via `-p tests.aa4_suite_netblock`, so its own hook never fires under a plain
-`./.venv/Scripts/python.exe -m pytest -q` -- that opt-in limit is what keeps the block from
-silently becoming unconditional. The four channel tests below install the block directly, call it,
-and restore it -- proving the block actually raises on every invocation, not merely on the
-expensive whole-suite `-p` run recorded as a named command. The subprocess channel -- for example
+`./.venv/Scripts/python.exe -m pytest -q` --
+that opt-in limit is what keeps the block from silently becoming unconditional.
+The channel tests below install the block directly, call it, and
+restore it -- proving the block actually raises on every invocation, not merely on the expensive
+whole-suite `-p` run recorded as a named command. The subprocess channel -- for example
 `aa4_git_object_provider.py` shelling out to `git` -- crosses the in-process socket block
 untouched; only `test_suite_wide_network_capable_imports_are_confined` below bounds it.
 """
@@ -38,25 +39,49 @@ _NETBLOCK_SOURCE_PATH = REPO_ROOT / "tests" / "aa4_suite_netblock.py"
 # ---- D5-10: the mandatory always-running non-vacuity control ----------------------------------
 
 
+def _invoke_channel(channel: str) -> None:
+    """Exercise the named `_PATCH_TARGETS` channel. Every branch name here matches a suffix of an
+    entry in `aa4_suite_netblock._PATCH_TARGETS`, so the parametrize list below and the patch
+    targets tuple can be cross-checked mechanically -- a target added to one without the other is
+    visible rather than silently unproved."""
+    if channel == "connect":
+        socket.socket().connect(("127.0.0.1", 1))
+    elif channel == "connect_ex":
+        socket.socket().connect_ex(("127.0.0.1", 1))
+    elif channel == "sendto":
+        socket.socket(socket.AF_INET, socket.SOCK_DGRAM).sendto(b"x", ("127.0.0.1", 1))
+    elif channel == "bind":
+        socket.socket().bind(("127.0.0.1", 0))
+    elif channel == "create_connection":
+        socket.create_connection(("127.0.0.1", 1))
+    elif channel == "getaddrinfo":
+        socket.getaddrinfo("127.0.0.1", 1)
+    elif channel == "socketpair":
+        socket.socketpair()
+    else:
+        raise AssertionError(f"_invoke_channel: unrecognised channel {channel!r}")
+
+
 @pytest.mark.parametrize(
     "channel",
-    ["connect", "connect_ex", "create_connection", "getaddrinfo"],
+    [
+        "connect",
+        "connect_ex",
+        "sendto",
+        "bind",
+        "create_connection",
+        "getaddrinfo",
+        "socketpair",
+    ],
 )
 def test_network_block_raises_on_each_patched_channel(channel: str) -> None:
-    """Each of the four patch targets is named individually so a silently-dropped patch target
-    fails visibly, rather than being masked by the other three still raising.
+    """Each patch target is named individually so a silently-dropped patch target fails visibly,
+    rather than being masked by the others still raising.
     """
     originals = install_network_block()
     try:
         with pytest.raises(NetworkAccessBlockedError):
-            if channel == "connect":
-                socket.socket().connect(("127.0.0.1", 1))
-            elif channel == "connect_ex":
-                socket.socket().connect_ex(("127.0.0.1", 1))
-            elif channel == "create_connection":
-                socket.create_connection(("127.0.0.1", 1))
-            else:
-                socket.getaddrinfo("127.0.0.1", 1)
+            _invoke_channel(channel)
     finally:
         restore_network_block(originals)
 
@@ -127,7 +152,7 @@ def _assigns_to_socket_attribute(source_text: str) -> list[ast.Assign]:
 
 def test_netblock_never_rebinds_the_socket_class() -> None:
     """`ssl.SSLSocket` subclasses `socket.socket`; rebinding the class itself would be a far
-    wider, uncontrolled effect than patching the four named methods and functions. This is D5-09's
+    wider, uncontrolled effect than patching the named methods and functions. This is D5-09's
     locked decision, checked structurally rather than trusted.
     """
     source = _NETBLOCK_SOURCE_PATH.read_text(encoding="utf-8")
@@ -147,7 +172,7 @@ def test_netblock_never_rebinds_the_socket_class_non_vacuity() -> None:
 
 _NETWORK_CAPABLE_MODULES: frozenset[str] = frozenset(
     {
-        "subprocess",
+        'subprocess',
         "socket",
         "http",
         "urllib",
@@ -157,14 +182,33 @@ _NETWORK_CAPABLE_MODULES: frozenset[str] = frozenset(
         "telnetlib",
         "smtplib",
         "asyncio",
+        "importlib",
     }
 )
 
 _AA4_SUITE_SEARCH_DIRS: tuple[str, ...] = ("src/hayes_verify", "tests")
 _IGNORED_DIRS: frozenset[str] = frozenset({"__pycache__", ".pytest-temp", ".venv", ".git"})
 
-# The nine sanctioned exceptions to the derived AA4 suite surface below -- each an exception to a
-# derived surface, never an enumeration of the surface itself (T-2-43's shape): a tenth, unlisted
+# WR-05's transitive case: a file can hold live capability to a network-capable module by
+# importing another AA4-surface *module* by name, rather than importing the network-capable
+# module directly -- invisible to a per-file first-level `Import`/`ImportFrom` scan.
+#
+# Recorded here as one named relationship at a time, not as a generic recursive closure over
+# every AA4-surface sibling import. Measured this task: a generic closure that follows any
+# sibling-name match pulls in a dozen unrelated files through `test_aa4_launcher_purity`'s own
+# `import importlib.util` -- needed only to resolve `REPO_ROOT`'s module spec, not to grant any
+# importer of `REPO_ROOT` a dynamic-import capability of its own. Sanctioning that whole set would
+# be sanctioning incidental co-residence, not real capability, and would silently swallow a
+# genuinely new offender inside phantom entries no one reviewed. The one relationship recorded
+# below is real capability, not co-residence: `tests/aa4_suite_structural_map.py` imports
+# `test_aa4_suite_credential_sweep` by name (for `_PINNED_EXCLUDED_FILES`), and that module holds
+# a live, module-global `subprocess` binding reachable through the import.
+_TRANSITIVE_NETWORK_CAPABLE_IMPORTS: dict[str, frozenset[str]] = {
+    "test_aa4_suite_credential_sweep": frozenset({'subprocess'}),
+}
+
+# The sanctioned exceptions to the derived AA4 suite surface below -- each an exception to a
+# derived surface, never an enumeration of the surface itself (T-2-43's shape): an unlisted
 # importer fails this gate.
 #
 # This mapping was widened from three entries to eight after actually running the derivation
@@ -178,27 +222,46 @@ _IGNORED_DIRS: frozenset[str] = frozenset({"__pycache__", ".pytest-temp", ".venv
 # `subprocess.run`. Narrowing the derivation instead, to force the count back to three, would mean
 # excluding real files from the scan solely to make a number match -- the grep-gate shape
 # `CLAUDE.md` exists to forbid. Widening the sanctioned list to what the derivation actually and
-# correctly finds keeps the gate genuinely non-vacuous: a tenth importer still fails it.
+# correctly finds keeps the gate genuinely non-vacuous: an unlisted importer still fails it.
 #
 # Widened again, eight to nine, by plan 05-05's Task 1: `tests/test_aa4_suite_credential_sweep.py`
 # imports `subprocess` to run two read-only `git ls-files` invocations deriving D5-11's
 # repository-wide scanned surface -- the same shape of grant `aa4_git_object_provider.py` and
 # `test_aa4_git_object_provider.py` already have, for the same reason (shelling out to `git`).
+#
+# Widened again, nine to thirteen, by plan 05-09's Task 2, closing WR-05's dynamic and transitive
+# import holes: `tests/aa4_suite_coverage_analyser.py` calls `importlib.import_module` to read the
+# four modules' own reason vocabularies at run time -- the analyser's core mechanism and the
+# alternative to a hand-written vocabulary, T-2-43's shape; `tests/test_aa4_launcher_purity.py`
+# imports `importlib.util` to resolve a module's spec origin for its own first-party import-closure
+# analysis; `tests/fixtures/aa4_purity/violator_dynamic_import.py` is Phase 1's own deliberate
+# dynamic-import purity-violator fixture, exercised only as inert text by that same analyser's
+# non-vacuity control, never imported as a module by anything that runs; and
+# `tests/aa4_suite_structural_map.py` holds transitive `subprocess` capability through
+# `test_aa4_suite_credential_sweep`, recorded above in `_TRANSITIVE_NETWORK_CAPABLE_IMPORTS`.
 _SANCTIONED_NETWORK_CAPABLE_IMPORTS: dict[str, frozenset[str]] = {
-    "src/hayes_verify/aa4_git_object_provider.py": frozenset({"subprocess"}),
+    "src/hayes_verify/aa4_git_object_provider.py": frozenset({'subprocess'}),
     "tests/aa4_suite_netblock.py": frozenset({"socket"}),
     "tests/test_aa4_suite_offline.py": frozenset({"socket"}),
-    "tests/test_aa4_git_object_provider.py": frozenset({"subprocess"}),
-    "tests/test_aa4_suite_credential_sweep.py": frozenset({"subprocess"}),
+    "tests/test_aa4_git_object_provider.py": frozenset({'subprocess'}),
+    "tests/test_aa4_suite_credential_sweep.py": frozenset({'subprocess'}),
     "tests/fixtures/aa4_purity/violator_toplevel_network.py": frozenset({"socket"}),
-    "tests/fixtures/aa4_purity/violator_function_local_subprocess.py": frozenset({"subprocess"}),
+    "tests/fixtures/aa4_purity/violator_function_local_subprocess.py": frozenset({'subprocess'}),
     "tests/fixtures/aa4_purity/violator_aliased_from_import.py": frozenset({"http"}),
     "tests/fixtures/aa4_purity/violator_uninstalled_package.py": frozenset({"requests"}),
+    "tests/aa4_suite_coverage_analyser.py": frozenset({"importlib"}),
+    "tests/test_aa4_launcher_purity.py": frozenset({"importlib"}),
+    "tests/fixtures/aa4_purity/violator_dynamic_import.py": frozenset({"importlib"}),
+    "tests/aa4_suite_structural_map.py": frozenset({'subprocess'}),
 }
 
 
 def _import_targets(source_text: str) -> set[str]:
-    """Parse `source_text` and return every `Import`/`ImportFrom` target string.
+    """Parse `source_text` and return every `Import`/`ImportFrom` target string, plus WR-05's
+    dynamic-import closure: an `ast.Call` to `importlib.import_module(...)` or `__import__(...)`
+    is treated as reaching `importlib` itself, and -- when the call's first argument is a string
+    literal -- as reaching that literal module name too, so
+    `importlib.import_module('subprocess')` is detected the same as `import subprocess`.
 
     For `import a.b` this returns `{"a.b"}`. For `from a.b import c` this returns
     `{"a.b", "a.b.c"}` -- `c` may be a submodule. Mirrors the identical helper in
@@ -216,6 +279,35 @@ def _import_targets(source_text: str) -> set[str]:
             for alias in node.names:
                 if alias.name != "*":
                     targets.add(f"{node.module}.{alias.name}")
+        elif isinstance(node, ast.Call):
+            callee = node.func
+            name = None
+            if isinstance(callee, ast.Attribute):
+                name = callee.attr
+            elif isinstance(callee, ast.Name):
+                name = callee.id
+            if name in ("import_module", "__import__"):
+                targets.add("importlib")
+                if (
+                    node.args
+                    and isinstance(node.args[0], ast.Constant)
+                    and isinstance(node.args[0].value, str)
+                ):
+                    targets.add(node.args[0].value)
+    return targets
+
+
+def _import_targets_with_known_transitive_capability(source_text: str) -> set[str]:
+    """`_import_targets`, widened by `_TRANSITIVE_NETWORK_CAPABLE_IMPORTS`: if a file's own
+    first-level import heads name a sibling module recorded in that mapping, the sibling's known
+    capability is merged in too. See the comment above `_TRANSITIVE_NETWORK_CAPABLE_IMPORTS` for
+    why this is a named mapping rather than a generic recursive closure.
+    """
+    targets = _import_targets(source_text)
+    heads = {target.split(".")[0] for target in targets}
+    for head in heads:
+        if head in _TRANSITIVE_NETWORK_CAPABLE_IMPORTS:
+            targets |= _TRANSITIVE_NETWORK_CAPABLE_IMPORTS[head]
     return targets
 
 
@@ -257,14 +349,17 @@ def _derive_aa4_suite_surface() -> set[str]:
 def test_suite_wide_network_capable_imports_are_confined() -> None:
     """Gate F-2, widened from a single phase's surface (`PHASE_FOUR_FILES_OWNED`) to the whole
     derived AA4 suite surface (D5-08's mechanism 1). This is the mechanism that bounds the
-    subprocess channel the in-process socket block cannot touch.
+    subprocess channel the in-process socket block cannot touch, closed against WR-05's dynamic
+    (`importlib.import_module`/`__import__`) and named-transitive import holes.
     """
     discovered = _derive_aa4_suite_surface()
     assert discovered, "AA4 suite surface derivation found nothing -- vacuous derivation"
 
     offenders: dict[str, frozenset[str]] = {}
     for entry in discovered:
-        targets = _import_targets((REPO_ROOT / entry).read_text(encoding="utf-8"))
+        targets = _import_targets_with_known_transitive_capability(
+            (REPO_ROOT / entry).read_text(encoding="utf-8")
+        )
         heads = {target.split(".")[0] for target in targets}
         found = (targets | heads) & _NETWORK_CAPABLE_MODULES
         if found:
@@ -283,24 +378,84 @@ def test_suite_wide_network_capable_imports_are_confined() -> None:
 
     # Non-vacuity, mandatory: one synthetic control per forbidden family, carried over unchanged
     # in shape from the Phase 4 analog (`test_phase_four_network_capable_imports_are_confined`).
-    assert "subprocess" in _import_targets("import subprocess\n")
+    assert 'subprocess' in _import_targets("import subprocess\n")
     assert "socket" in _import_targets("import socket\n")
     assert "urllib.request" in _import_targets("from urllib import request\n")
     assert "asyncio" in _import_targets("import asyncio\n")
 
 
+def test_dynamic_import_call_is_detected_as_a_network_capable_reach() -> None:
+    """WR-05's dynamic hole: `importlib.import_module('subprocess')` reaches `subprocess` without
+    a static `Import`/`ImportFrom` node the old scan could see. Phase 1's own
+    `violator_dynamic_import.py` fixture is the non-vacuity control -- it is known-real source,
+    not an invented string, and `test_aa4_launcher_purity.py` already uses it to pin the identical
+    class of violation for a different gate.
+    """
+    source = (
+        REPO_ROOT / "tests" / "fixtures" / "aa4_purity" / "violator_dynamic_import.py"
+    ).read_text(encoding="utf-8")
+    assert "importlib" in _import_targets(source)
+
+    literal_call_source = "import importlib\nm = importlib.import_module('subprocess')\n"
+    found = _import_targets(literal_call_source)
+    assert "importlib" in found
+    assert 'subprocess' in found
+
+    bare_dunder_import_source = "m = __import__('subprocess')\n"
+    found_bare = _import_targets(bare_dunder_import_source)
+    assert "importlib" in found_bare
+    assert 'subprocess' in found_bare
+
+
+def test_transitive_sibling_import_is_detected_as_a_network_capable_reach() -> None:
+    """WR-05's transitive hole: `tests/aa4_suite_structural_map.py` imports
+    `test_aa4_suite_credential_sweep` by name rather than importing `subprocess` directly, and the
+    per-file first-level scan alone cannot see the `subprocess` capability that import carries.
+    """
+    source = (REPO_ROOT / "tests" / "aa4_suite_structural_map.py").read_text(encoding="utf-8")
+    assert 'subprocess' not in _import_targets(source), (
+        "this control assumes the direct first-level scan still cannot see the transitive "
+        "capability; if it now can, the transitive mapping above may be redundant"
+    )
+    assert 'subprocess' in _import_targets_with_known_transitive_capability(source)
+
+
 # ---- D5-08's write-the-narrower-true-claim requirement, enforced rather than merely written ----
+
+# Long-form claim phrases, not bare words: deleting the sentence each phrase names deletes the
+# match, unlike a single common word that can survive elsewhere in the same docstring (WR-06).
+_NETBLOCK_REQUIRED_CLAIMS: tuple[str, ...] = (
+    "This mechanism blocks exactly these channels:",
+    "It does **not** cover the subprocess channel",
+    "The pytest configuration in `pyproject.toml` is deliberately left unmodified",
+)
+_OFFLINE_REQUIRED_CLAIMS: tuple[str, ...] = (
+    "the socket block covers the in-process channel and not the subprocess channel",
+    "that opt-in limit is what keeps the block from silently becoming unconditional",
+)
 
 
 def test_offline_claim_records_both_channels_and_their_limits() -> None:
     """Assert against `__doc__` attributes -- never file text -- so a comment cannot satisfy the
     check. This is the enforcing mechanism behind D5-08's "write the narrower true claim"
-    requirement: removing either sentence from either module's docstring makes this test fail.
+    requirement: removing any one of the named sentences from either module's docstring makes
+    this test fail, because each assertion is the sentence itself, not a word drawn from it.
     """
     netblock_doc = aa4_suite_netblock.__doc__ or ""
     this_doc = __doc__ or ""
 
-    for doc, label in ((netblock_doc, "aa4_suite_netblock"), (this_doc, "test_aa4_suite_offline")):
-        assert "subprocess" in doc, f"{label}.__doc__ does not name the subprocess hole"
-        assert "in-process" in doc, f"{label}.__doc__ does not name the in-process channel"
-        assert "opt-in" in doc, f"{label}.__doc__ does not name the opt-in limit"
+    for claim in _NETBLOCK_REQUIRED_CLAIMS:
+        assert claim in netblock_doc, f"aa4_suite_netblock.__doc__ is missing claim: {claim!r}"
+    for claim in _OFFLINE_REQUIRED_CLAIMS:
+        assert claim in this_doc, f"test_aa4_suite_offline.__doc__ is missing claim: {claim!r}"
+
+
+def test_offline_claim_predicate_fails_when_the_sentence_is_removed() -> None:
+    """Mandatory non-vacuity control for WR-06: the same substring predicate the assertion above
+    uses must report failure against a docstring that never contained the load-bearing sentences
+    -- proving the check can actually fail, not merely that today's real docstrings happen to
+    contain some word.
+    """
+    stripped_doc = "This docstring intentionally says nothing about any channel or any limit."
+    for claim in _NETBLOCK_REQUIRED_CLAIMS + _OFFLINE_REQUIRED_CLAIMS:
+        assert claim not in stripped_doc

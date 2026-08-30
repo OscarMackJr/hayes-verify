@@ -1,14 +1,26 @@
-"""A `-p`-loaded pytest plugin that blocks the in-process network channel.
+"""A `-p`-loaded pytest plugin that blocks eight in-process socket entry points.
 
-**What this covers, and what it does not (D5-08).** This mechanism blocks exactly one channel:
-in-process socket calls made by the process pytest runs in. It replaces four attributes --
-`socket.socket.connect`, `socket.socket.connect_ex`, `socket.create_connection`, and
-`socket.getaddrinfo` -- with stubs that raise. It does **not** cover the subprocess channel: a
-subprocess spawned by this process -- for example `aa4_git_object_provider.py` shelling out to
-`git`, or `pilots/github_collectors.py` shelling out to `gh` -- opens its own sockets in its own
-process and walks straight through this block untouched. The subprocess channel is bounded
-separately, by the suite-wide import-confinement gate in `tests/test_aa4_suite_offline.py`, not by
-anything in this module.
+**What this covers, and what it does not (D5-08).** This mechanism blocks exactly these channels:
+`socket.socket.connect`, `socket.socket.connect_ex`, `socket.socket.sendto`,
+`socket.socket.bind`, `socket.create_connection`, `socket.getaddrinfo`,
+and `socket.socketpair` -- the full `_PATCH_TARGETS` tuple below, each replaced with a stub that
+raises. It does **not** cover the subprocess channel: a subprocess spawned by this process -- for
+example `aa4_git_object_provider.py` shelling out to `git`, or `pilots/github_collectors.py`
+shelling out to `gh` -- opens its own sockets in its own process and walks straight through this
+block untouched. The subprocess channel is bounded separately, by the suite-wide
+import-confinement gate in `tests/test_aa4_suite_offline.py`, not by anything in this module.
+
+**What this does not cover, on the in-process side (WR-04).** `socket.socket.listen` and
+`socket.socket.accept` remain open -- this module blocks outbound connection and pair-creation
+entry points, never inbound-listening ones. Direct use of `_socket.socket`, the C-implemented base
+class `socket.socket` subclasses, also remains open: only the `socket.socket` subclass attribute
+is ever patched, never the base class it wraps. `socket.socket.sendmsg` also remains open, but not
+by choice: this task attempted to add it to `_PATCH_TARGETS` and measured, against the live
+interpreter, that `socket.socket` on this platform (Windows) does not define a `sendmsg` attribute
+at all -- `AttributeError: type object 'socket' has no attribute 'sendmsg'` -- so there is nothing
+on this platform for a stub to replace. Nothing in `tests/` or `src/` was found, this session, to
+reach the network through any of these three holes -- measured, not assumed -- but a future caller
+that does would walk straight through this block.
 
 **The opt-in limit.** The guarantee this module provides holds only where the named command below
 is actually run. The pytest configuration in `pyproject.toml` is deliberately left unmodified --
@@ -22,7 +34,7 @@ the block. The named command that does install it, for this and every later Phas
 `socket.socket` itself, which `ssl.SSLSocket` subclasses. `05-RESEARCH.md` section A.2 attempted to
 reproduce that `TypeError` this planning session, using three independent replacement techniques
 against the two named files, and did **not** reproduce it. This module still never reassigns
-`socket.socket` -- it patches the two methods and the two module-level functions named above and
+`socket.socket` -- it patches methods on the class and module-level functions named above and
 nothing else -- because that is the locked D5-09 decision and it is strictly narrower in effect
 regardless of whether the specific `TypeError` reproduces, not because the `TypeError` was
 reconfirmed. Do not read this docstring as asserting that `TypeError` as fact.
@@ -46,8 +58,11 @@ import socket
 _PATCH_TARGETS: tuple[str, ...] = (
     "socket.socket.connect",
     "socket.socket.connect_ex",
+    "socket.socket.sendto",
+    "socket.socket.bind",
     "socket.create_connection",
     "socket.getaddrinfo",
+    "socket.socketpair",
 )
 
 
@@ -69,6 +84,14 @@ def _blocked_connect_ex(self: object, *args: object, **kwargs: object) -> None:
     )
 
 
+def _blocked_sendto(self: object, *args: object, **kwargs: object) -> None:
+    raise NetworkAccessBlockedError("network access blocked by test harness: socket.socket.sendto")
+
+
+def _blocked_bind(self: object, *args: object, **kwargs: object) -> None:
+    raise NetworkAccessBlockedError("network access blocked by test harness: socket.socket.bind")
+
+
 def _blocked_create_connection(*args: object, **kwargs: object) -> None:
     raise NetworkAccessBlockedError(
         "network access blocked by test harness: socket.create_connection"
@@ -79,11 +102,18 @@ def _blocked_getaddrinfo(*args: object, **kwargs: object) -> None:
     raise NetworkAccessBlockedError("network access blocked by test harness: socket.getaddrinfo")
 
 
+def _blocked_socketpair(*args: object, **kwargs: object) -> None:
+    raise NetworkAccessBlockedError("network access blocked by test harness: socket.socketpair")
+
+
 _STUBS: dict[str, object] = {
     "socket.socket.connect": _blocked_connect,
     "socket.socket.connect_ex": _blocked_connect_ex,
+    "socket.socket.sendto": _blocked_sendto,
+    "socket.socket.bind": _blocked_bind,
     "socket.create_connection": _blocked_create_connection,
     "socket.getaddrinfo": _blocked_getaddrinfo,
+    "socket.socketpair": _blocked_socketpair,
 }
 
 

@@ -286,7 +286,11 @@ def _is_calendar_valid_instant(digits: str) -> bool:
         return False
     if not 0 <= minute <= 59:
         return False
-    if not 0 <= second <= 59:
+    # Deliberately uniform guard-ladder clause (D5-05): `_is_calendar_valid_instant` is a
+    # security-relevant validity predicate, and collapsing only this clause into ruff's suggested
+    # `return 0 <= second <= 59` would leave five parallel clauses that read one way and one that
+    # reads differently. Landed in 900ecc7b10, a code-review remediation commit.
+    if not 0 <= second <= 59:  # noqa: SIM103
         return False
     return True
 

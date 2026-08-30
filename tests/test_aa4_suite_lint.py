@@ -242,10 +242,17 @@ _PRE_EXISTING_RUFF_SUPPRESSIONS: frozenset[tuple[str, str]] = frozenset(
 )
 assert len(_PRE_EXISTING_RUFF_SUPPRESSIONS) == 7
 
-# Task 1: this phase has not yet added a suppression -- Task 2 updates this to the single `SIM103`
-# pair once the suppression is added, so a second suppression added by this phase requires a
-# deliberate edit to this constant and cannot arrive quietly (T-5-35).
-_PHASE_5_ADDED_RUFF_SUPPRESSIONS: frozenset[tuple[str, str]] = frozenset()
+# Task 2: the single suppression this phase adds -- D5-05's one documented byte-level exception.
+# A second suppression added by this phase requires a deliberate edit to this constant and cannot
+# arrive quietly (T-5-35).
+_PHASE_5_ADDED_RUFF_SUPPRESSIONS: frozenset[tuple[str, str]] = frozenset(
+    {("src/hayes_verify/aa4_real_evidence.py", "SIM103")}
+)
+assert len(_PHASE_5_ADDED_RUFF_SUPPRESSIONS) == 1
+
+# The rationale words the suppression's adjacent comment must carry (D5-05) -- so a future edit
+# that strips the explanation and leaves a bare suppression behind fails this test (T-5-36).
+_SUPPRESSION_RATIONALE_WORDS: tuple[str, ...] = ("deliberately uniform", "900ecc7b10")
 
 _DOCUMENTED_RUFF_SUPPRESSIONS: frozenset[tuple[str, str]] = (
     _PRE_EXISTING_RUFF_SUPPRESSIONS | _PHASE_5_ADDED_RUFF_SUPPRESSIONS
@@ -275,3 +282,38 @@ def test_the_only_ruff_suppression_is_the_documented_one() -> None:
     # Non-vacuity, mandatory: a synthetic source string carrying a suppression comment must be
     # detected, proving the scanner can actually report an offender.
     assert _noqa_codes_in_source("if True:  # noqa: SIM999\n    pass\n") == {"SIM999"}
+
+    # T-5-36: the suppression's rationale must be present inline in the module, not only in this
+    # test -- a future edit that strips the explanation and leaves a bare suppression behind must
+    # fail this test.
+    for entry, code in _PHASE_5_ADDED_RUFF_SUPPRESSIONS:
+        suppressed_text = (REPO_ROOT / entry).read_text(encoding="utf-8").lower()
+        for word in _SUPPRESSION_RATIONALE_WORDS:
+            assert word.lower() in suppressed_text, (
+                f"{entry} carries {code} but its rationale is missing the word/phrase {word!r}"
+            )
+
+
+def test_the_new_suppression_lands_only_on_the_flagged_second_clause() -> None:
+    """Deviation, recorded in 05-04-SUMMARY.md: the plan's literal acceptance shape ("`grep -c
+    noqa` prints `1`") assumed `src/hayes_verify/aa4_real_evidence.py` carried zero pre-existing
+    `noqa` comments. It does not -- four pre-existing D-05 `BLE001` suppressions already exist in
+    this file (see `_PRE_EXISTING_RUFF_SUPPRESSIONS` above), so the true post-edit count is five,
+    not one. The check this phase's edit must actually satisfy is narrower and still fully
+    checkable: exactly one `SIM103` suppression exists, it sits on the flagged `second` clause, and
+    this phase's edit added exactly one net new `noqa`-carrying line to the file.
+    """
+    target = REPO_ROOT / "src" / "hayes_verify" / "aa4_real_evidence.py"
+    lines = target.read_text(encoding="utf-8").splitlines()
+
+    sim103_lines = [line for line in lines if "SIM103" in line]
+    assert len(sim103_lines) == 1, f"expected exactly one SIM103 suppression, found {sim103_lines}"
+    assert "0 <= second <= 59" in sim103_lines[0], (
+        f"SIM103 suppression is not on the flagged `second` clause: {sim103_lines[0]!r}"
+    )
+
+    noqa_lines = [line for line in lines if "noqa" in line]
+    assert len(noqa_lines) == 5, (
+        "expected 4 pre-existing BLE001 lines + 1 new SIM103 line = 5 noqa-carrying lines in "
+        f"aa4_real_evidence.py, found {len(noqa_lines)}: {noqa_lines}"
+    )

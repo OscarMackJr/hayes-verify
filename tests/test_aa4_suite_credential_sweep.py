@@ -11,6 +11,20 @@ the three patterns so they discriminate on the artefact's own payload shape -- a
 its minimum payload length, a PEM header *with* a matching END line for the same key type -- rather
 than on a bare prefix that any prose discussing the prefix would also match.
 
+**CR-03 widening.** The patterns above were measured to structurally miss two real shapes: bare
+PKCS#8 (`-----BEGIN PRIVATE KEY-----`, the modern default form emitted by `openssl pkcs8` and most
+key-conversion paths -- the committed key-type class required *at least one* character before
+`PRIVATE KEY`, which a bare header does not have) and three of the five GitHub token prefixes
+(`gho_` OAuth, `ghu_` the App user-to-server token this milestone's own subject matter, and `ghr_`
+refresh). `TOKEN_PATTERN` now covers all five prefixes GitHub issues (`ghp_`, `gho_`, `ghu_`,
+`ghs_`, `ghr_`) with the `{36,}` payload-length floor unchanged -- the floor, not the prefix, is
+what buys discrimination. `PEM_PATTERN` now makes the key-type segment optional
+(`(?:[A-Z ]+ )?`) while keeping the `\1` back-reference, so a bare PKCS#8 header matches a bare
+PKCS#8 footer, an RSA header still requires an RSA footer, and a header of one type followed by a
+footer of a different type still does not match -- the back-reference is what keeps a
+header-with-no-real-footer from matching, and `test_a_mismatched_pem_header_and_footer_do_not_
+match` asserts this rather than assuming it holds after the widening.
+
 **D5-12: the exclusion set is a hiding place unless it is guarded.** Five files in this tree carry
 the one known synthetic PEM control three prior-phase gates already use as their own non-vacuity
 proof (`tests/test_aa4_launcher_purity.py`, `tests/test_aa4_run_orchestration_purity.py`,
@@ -57,16 +71,17 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+import pytest
 from test_aa4_launcher_purity import REPO_ROOT
 
 from hayes_verify.aa4_git_object_provider import ALLOWED_GIT_ENV_NAMES, GIT_CONFIG_OVERRIDES
 
 # ---- The three shape-tightened patterns (D5-11) -------------------------------------------------
 
-TOKEN_PATTERN: re.Pattern[str] = re.compile(r"gh[ps]_[A-Za-z0-9]{36,}")
+TOKEN_PATTERN: re.Pattern[str] = re.compile(r"gh[pousr]_[A-Za-z0-9]{36,}")
 FINE_GRAINED_PATTERN: re.Pattern[str] = re.compile(r"github_pat_[A-Za-z0-9_]{40,}")
 PEM_PATTERN: re.Pattern[str] = re.compile(
-    r"-----BEGIN ([A-Z ]+PRIVATE KEY)-----.*?-----END \1-----", re.DOTALL
+    r"-----BEGIN ((?:[A-Z ]+ )?PRIVATE KEY)-----.*?-----END \1-----", re.DOTALL
 )
 
 _GIT_SUBPROCESS_TIMEOUT_SECONDS = 30
@@ -246,30 +261,52 @@ def test_every_excluded_file_carries_only_the_known_synthetic_control():
         )
 
 
-def test_the_sweep_reports_real_shaped_material_written_to_a_temp_path():
-    """T-5-47. A real-shaped PEM key and a real-shaped token, both written to a
-    `tempfile.TemporaryDirectory()` path -- never asserted on a bare in-memory string -- must be
-    reported as offenders by the same predicate the real scan calls. This proves the sweep reaches
-    files on disk that it did not itself enumerate.
-    """
-    key_type = "RSA PRIVATE KEY"
-    with tempfile.TemporaryDirectory() as tmp_dir:
-        tmp_path = Path(tmp_dir)
+# ---- CR-03: every prefix GitHub issues, and every PEM key type including bare PKCS#8 -------------
 
-        pem_header = f"-----BEGIN {key_type}-----"
-        pem_footer = f"-----END {key_type}-----"
-        pem_payload = "\n".join("A" * 64 for _ in range(3))
-        pem_path = tmp_path / "leaked_key.pem"
-        pem_path.write_text(f"{pem_header}\n{pem_payload}\n{pem_footer}\n", encoding="utf-8")
-        assert _is_offender(pem_path.read_text(encoding="utf-8")), (
-            "a real-shaped PEM key written to a temp path was not reported as an offender"
+# The five token prefixes GitHub issues: personal access, OAuth, App user-to-server (this
+# milestone's own subject matter), installation, and refresh. Declared as a parametrize list, not
+# folded into the pattern text alone, so a future narrowing fails a named control (T-5-86).
+_TOKEN_PREFIX_FRAGMENTS: tuple[str, ...] = ("ghp_", "gho_", "ghu_", "ghs_", "ghr_")
+
+# The six PEM key-type fragments: "" is bare PKCS#8, the modern default form the committed pattern
+# could not match before this widening.
+_KEY_TYPE_FRAGMENTS: tuple[str, ...] = ("", "RSA ", "EC ", "DSA ", "OPENSSH ", "ENCRYPTED ")
+
+
+@pytest.mark.parametrize("prefix", _TOKEN_PREFIX_FRAGMENTS)
+def test_the_sweep_reports_every_token_prefix_written_to_a_temp_path(prefix: str) -> None:
+    """T-5-47 / CR-03 (T-5-85). Every one of the five token prefixes GitHub issues, carrying a
+    36-character payload and written to a `tempfile.TemporaryDirectory()` path -- never asserted
+    on a bare in-memory string -- must be reported as an offender by the same `_is_offender`
+    predicate the real scan calls. `gho_`, `ghu_`, and `ghr_` are the three the committed pattern
+    could not match before this widening.
+    """
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        token_path = Path(tmp_dir) / "leaked_token.txt"
+        token_path.write_text(f"{prefix}{'A' * 36}", encoding="utf-8")
+        assert _is_offender(token_path.read_text(encoding="utf-8")), (
+            f"a real-shaped {prefix!r} token written to a temp path was not reported as an offender"
         )
 
-        token_prefix = "gh" + "p" + "_"
-        token_path = tmp_path / "leaked_token.txt"
-        token_path.write_text(f"{token_prefix}{'A' * 36}", encoding="utf-8")
-        assert _is_offender(token_path.read_text(encoding="utf-8")), (
-            "a real-shaped token written to a temp path was not reported as an offender"
+
+@pytest.mark.parametrize("key_type", _KEY_TYPE_FRAGMENTS)
+def test_the_sweep_reports_every_pem_key_type_written_to_a_temp_path(key_type: str) -> None:
+    """T-5-47 / CR-03 (T-5-84). Every one of the six key-type fragments -- including the empty
+    fragment, bare PKCS#8 -- written as a complete BEGIN/payload/END block to a
+    `tempfile.TemporaryDirectory()` path must be reported as an offender by the same
+    `_is_offender` predicate the real scan calls. The source text here reads a literal
+    `{key_type}` placeholder, per this module's fragment-assembly technique; only the *rendered*
+    value written to the temp path ever forms a real PEM header.
+    """
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        pem_header = f"-----BEGIN {key_type}PRIVATE KEY-----"
+        pem_footer = f"-----END {key_type}PRIVATE KEY-----"
+        pem_payload = "\n".join("A" * 64 for _ in range(3))
+        pem_path = Path(tmp_dir) / "leaked_key.pem"
+        pem_path.write_text(f"{pem_header}\n{pem_payload}\n{pem_footer}\n", encoding="utf-8")
+        assert _is_offender(pem_path.read_text(encoding="utf-8")), (
+            f"a real-shaped {key_type!r}PRIVATE KEY block written to a temp path was not "
+            "reported as an offender"
         )
 
 
@@ -277,7 +314,7 @@ def test_the_sweep_ignores_a_bare_prefix_and_an_unmatched_header():
     """T-5-47's negative half. The discrimination D5-11 buys is asserted, not assumed: a bare
     token prefix with no payload, and a PEM header with no matching END line, are both clean."""
     bare_prefix_prose = (
-        "This document discusses a bare " + ("gh" + "p" + "_") + " prefix with no payload "
+        "This document discusses a bare " + ("gh" + "u" + "_") + " prefix with no payload "
         "length requirement at all -- prose, not a secret."
     )
     assert not _is_offender(bare_prefix_prose), (
@@ -289,6 +326,26 @@ def test_the_sweep_ignores_a_bare_prefix_and_an_unmatched_header():
     unmatched_header = f"-----BEGIN {key_type}-----\nno matching end line follows this header\n"
     assert not _is_offender(unmatched_header), (
         "a PEM header with no matching END line was reported as an offender"
+    )
+
+
+def test_a_mismatched_pem_header_and_footer_do_not_match():
+    """T-5-47's negative half, widened form. The back-reference is asserted, not assumed: a
+    header naming one key type followed by a footer naming a *different* key type must not match,
+    even though both individually are well-formed PEM fences. Without this control, an accidental
+    drop of the `\\1` back-reference during the widening in Task 1 would go unnoticed -- both
+    halves individually already have their own positive control.
+    """
+    header_type = "RSA "
+    footer_type = "EC "
+    payload = "\n".join("A" * 64 for _ in range(3))
+    mismatched = (
+        f"-----BEGIN {header_type}PRIVATE KEY-----\n{payload}\n"
+        f"-----END {footer_type}PRIVATE KEY-----\n"
+    )
+    assert not _is_offender(mismatched), (
+        "a PEM header and footer naming different key types were reported as a match -- "
+        "the \\1 back-reference is not being enforced"
     )
 
 

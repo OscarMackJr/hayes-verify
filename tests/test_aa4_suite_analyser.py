@@ -29,6 +29,12 @@ against its owning module's test file:
   These are six of the nine codes the naive lexical scan credited as "covered"; the behaviour-coupled
   rule correctly refuses all six.
 
+**Update, plan 05-03.** All seven of the genuine gaps recorded above are now closed by
+`tests/test_aa4_suite_governed_stops.py`; `analyse_coverage()` reports 0 uncovered. The parametrized
+test below that used to pin the six `EVIDENCE_` codes as observed-uncovered
+(`test_the_six_tautology_only_evidence_codes_are_reported_uncovered`) has been renamed and
+inverted to pin the closed state instead, per this same plan's own Task 3.
+
 No allowlist widening or helper-indirection change was made as a result of this validation --
 `aa4_suite_coverage_analyser.py` is unchanged from Task 1. `MODULE_ENTRY_POINTS["aa4_live_runtime"]`
 keeps `build_evidence_request` from the starting set (05-02-PLAN.md's `<action>`): every call to it
@@ -273,9 +279,14 @@ def test_report_partitions_the_derived_vocabulary_with_no_overlap():
         evidence_module.EVIDENCE_SOURCE_NOT_A_LOCAL_FIXTURE,
     ],
 )
-def test_the_six_tautology_only_evidence_codes_are_reported_uncovered(code):
-    """The empirical validation recorded in this module's docstring: each of these six is named
-    only inside the pre-written tautology test's tier tuples, and this analyser must report every
-    one of them as a real, observed gap for plan 05-03 to close -- never silently absorbed."""
+def test_the_six_tautology_only_evidence_codes_are_now_closed_by_plan_05_03(code):
+    """At plan 05-02 time (this file's own commit), each of these six was named only inside the
+    pre-written tautology test's tier tuples -- a real, observed gap, verified uncovered by this
+    same parametrized test under its prior name,
+    `test_the_six_tautology_only_evidence_codes_are_reported_uncovered`. Plan 05-03
+    (`tests/test_aa4_suite_governed_stops.py`) closed every one of them with a dedicated test
+    driving `acquire_governed_evidence`, exactly as this module's docstring said it must. This test
+    now pins the closed state rather than the gap, so a future regression that silently reopens one
+    of these six is caught here, not just by the suite-wide gate re-observing it as uncovered."""
     report = analyser.analyse_coverage()
-    assert code in report.uncovered
+    assert code in report.covered

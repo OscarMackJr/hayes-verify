@@ -29,13 +29,24 @@ that treats a `**` segment as zero-or-more path segments -- agreeing with what r
 with `05-04-PLAN.md`'s own `<glob_correction>` shell note.
 
 **D5-05's suppression gate (T-5-35/T-5-36).** `test_the_only_ruff_suppression_is_the_documented_one`
-pins the exact `(file, rule-code)` set of `# noqa` comments across the `src/hayes_verify/aa4_*.py`
-surface. The set is not empty at this phase's start: seven pre-existing `# noqa: BLE001`
-suppressions already exist (D-05's "classify, never propagate" convention, predating this phase --
-`_PRE_EXISTING_RUFF_SUPPRESSIONS` below). This phase adds exactly one more, `SIM103` on
-`aa4_real_evidence.py`'s flagged `second` clause (`_PHASE_5_ADDED_RUFF_SUPPRESSIONS`), together with
-a check that its rationale words are present so a bare suppression can't survive a future edit that
-strips the explanation.
+pins the exact `(file, rule-code)` set of suppression comments across the `src/hayes_verify/aa4_*.py`
+surface. Widened this phase (CR-02) to recognise every directive form ruff itself honours: a
+line-scoped directive naming one or more comma-separated codes, a file-scoped directive naming no
+code at all (the widest possible suppression, applying to every rule in the whole file), a
+file-scoped directive naming codes, and any of these written in upper case. A directive naming no
+code is reported as a sentinel string rather than as an empty result, so the widest suppression can
+never be silently absent from the pinned set. The set is not empty at this phase's start: seven
+pre-existing line-scoped BLE001 suppressions already exist (D-05's "classify, never propagate"
+convention, predating this phase -- `_PRE_EXISTING_RUFF_SUPPRESSIONS` below). This phase adds
+exactly one more, `SIM103` on `aa4_real_evidence.py`'s flagged `second` clause
+(`_PHASE_5_ADDED_RUFF_SUPPRESSIONS`), together with a check that its rationale words are present so
+a bare suppression can't survive a future edit that strips the explanation.
+
+**The ruff-configuration gate (T-5-121, CR-02).** `pyproject.toml`'s `[tool.ruff]` table is pinned
+too: `test_ruff_configuration_carries_no_repository_wide_suppression_key` asserts it carries no
+repository-wide suppression key (a list-based ignore or a per-file exemption map, at the top level
+or nested under the lint table) and that `line-length` is still `100`, so a later addition that
+suppresses rules for the whole repository with no comment anywhere cannot arrive undetected.
 
 **TEST-04's second half (T-5-42).** `test_pytest_configuration_is_unmodified_and_declares_no_addopts_change`
 makes "the suite runs under the project's existing pytest configuration without modification" an
@@ -196,18 +207,104 @@ def test_pytest_configuration_is_unmodified_and_declares_no_addopts_change() -> 
     assert not tests_init.is_file(), "tests/__init__.py must not exist"
 
 
-# ---- D5-05: the single ruff suppression gate ----------------------------------------------------
+# ---- CR-02 / T-5-121: ruff's own configuration is pinned too ------------------------------------
 
-_NOQA_PATTERN = re.compile(r"#\s*noqa:\s*([A-Z0-9]+(?:\s*,\s*[A-Z0-9]+)*)")
+# A repository-wide suppression key: found either at the top level of `[tool.ruff]` (an `exclude`
+# or `extend-exclude` that removes files from linting entirely, or a bare `ignore`/
+# `per-file-ignores`) or nested one level under `lint`. Any of these suppresses rules with no
+# `noqa`-shaped comment anywhere and no detection by the scanner below -- the repository-wide
+# analogue of CR-02's blanket-comment hole.
+_RUFF_TOP_LEVEL_SUPPRESSION_KEYS: tuple[str, ...] = (
+    "exclude",
+    "extend-exclude",
+    "ignore",
+    "per-file-ignores",
+)
+_RUFF_LINT_TABLE_SUPPRESSION_KEYS: tuple[str, ...] = ("ignore", "per-file-ignores")
+
+
+def _ruff_config_offenders(ruff_table: dict[str, object]) -> list[str]:
+    """Every repository-wide-suppression key present in a `[tool.ruff]`-shaped dict, at the top
+    level or nested under `lint`. The single predicate the real assertion and its mandatory
+    synthetic non-vacuity control both call.
+    """
+    offenders = [key for key in _RUFF_TOP_LEVEL_SUPPRESSION_KEYS if key in ruff_table]
+    lint_table = ruff_table.get("lint")
+    if isinstance(lint_table, dict):
+        offenders.extend(
+            f"lint.{key}" for key in _RUFF_LINT_TABLE_SUPPRESSION_KEYS if key in lint_table
+        )
+    return offenders
+
+
+def test_ruff_configuration_carries_no_repository_wide_suppression_key() -> None:
+    """T-5-121 (CR-02): `pyproject.toml`'s `[tool.ruff]` table must never gain a repository-wide
+    suppression key. Such a key would suppress rules for the whole repository with no directive
+    comment anywhere and no detection by `test_the_only_ruff_suppression_is_the_documented_one`
+    below -- a hole entirely outside that gate's own scan surface.
+    """
+    pyproject_path = REPO_ROOT / "pyproject.toml"
+    with pyproject_path.open("rb") as handle:
+        config = tomllib.load(handle)
+    ruff_table = config["tool"]["ruff"]
+    assert ruff_table.get("line-length") == 100, "D-01's pinned line-length has changed"
+
+    offenders = _ruff_config_offenders(ruff_table)
+    assert not offenders, (
+        f"pyproject.toml [tool.ruff] carries repository-wide suppression key(s): {offenders}"
+    )
+
+    # Non-vacuity, mandatory: a synthetic config dict carrying a nested lint.ignore key must be
+    # reported, proving the predicate can actually flag an offender.
+    synthetic_config = {"line-length": 100, "lint": {"ignore": ["SIM103"]}}
+    assert _ruff_config_offenders(synthetic_config) == ["lint.ignore"]
+
+
+# ---- D5-05: the ruff suppression gate ------------------------------------------------------------
+
+# CR-02: detects every directive form ruff itself honours -- a line-scoped directive, an optional
+# file-scoped prefix, an optional comma-separated code list, any case. The pattern source reads
+# `#\s*(?:ruff\s*:\s*)?noqa`; after the `#` comes a backslash rather than whitespace or the words
+# `ruff`/`noqa`, so this definition does not match its own text (confirmed by
+# `test_the_only_ruff_suppression_is_the_documented_one`'s self-scan assertion below).
+_NOQA_DIRECTIVE = re.compile(
+    r"#\s*(?:ruff\s*:\s*)?noqa(?:\s*:\s*(?P<codes>[A-Za-z0-9,\s]+))?", re.IGNORECASE
+)
+
+# The value reported for a directive that names no code -- a bare line-scoped directive or a
+# blanket file-scoped one, both of which suppress every rule on their scope. A single
+# non-alphanumeric character, so it can never collide with a real rule code and can never be
+# silently represented as an empty result.
+_BLANKET_SUPPRESSION_SENTINEL = "*"
+
+# CR-02 self-reference note: no literal directive (a `#` immediately followed, after optional
+# whitespace and an optional `ruff:` prefix, by the word this pattern matches) may appear anywhere
+# else in this module's own source -- every control below assembles one from fragments at call
+# time via `_assemble_directive` instead of writing one as a contiguous literal.
+_DIRECTIVE_MARKER = chr(35)  # the comment marker itself, held apart from any directive body
+
+
+def _assemble_directive(body: str) -> str:
+    """Join the comment marker to `body` at call time. `body` (e.g. "ruff: noqa: SIM103") never
+    itself carries the comment marker, so no control input in this module is a contiguous literal
+    directive -- see the CR-02 self-reference note above and the credential sweep's
+    `_control_as_embedded_in_source` for the same fragment-assembly shape.
+    """
+    return f"{_DIRECTIVE_MARKER} {body}"
 
 
 def _noqa_codes_in_source(source_text: str) -> set[str]:
-    """Return every rule code named by a `# noqa: CODE[,CODE...]` comment in `source_text`."""
+    """Return every rule code named by a suppression directive in `source_text`, upper-cased. A
+    directive naming no code contributes `_BLANKET_SUPPRESSION_SENTINEL` instead of nothing.
+    """
     codes: set[str] = set()
     for line in source_text.splitlines():
-        match = _NOQA_PATTERN.search(line)
-        if match:
-            codes.update(code.strip() for code in match.group(1).split(","))
+        for match in _NOQA_DIRECTIVE.finditer(line):
+            raw = match.group("codes")
+            if raw is None:
+                codes.add(_BLANKET_SUPPRESSION_SENTINEL)
+            else:
+                codes.update(code.strip().upper() for code in raw.split(",") if code.strip())
     return codes
 
 
@@ -282,9 +379,18 @@ def test_the_only_ruff_suppression_is_the_documented_one() -> None:
         f"{set(_DOCUMENTED_RUFF_SUPPRESSIONS) - found}"
     )
 
-    # Non-vacuity, mandatory: a synthetic source string carrying a suppression comment must be
-    # detected, proving the scanner can actually report an offender.
-    assert _noqa_codes_in_source("if True:  # noqa: SIM999\n    pass\n") == {"SIM999"}
+    # Non-vacuity, mandatory (CR-02): all five directive shapes ruff honours must be detected, each
+    # assembled from fragments via `_assemble_directive` per the self-reference note above. The
+    # first two -- bare and blanket -- report the sentinel, never an empty result.
+    assert _noqa_codes_in_source(_assemble_directive("noqa")) == {_BLANKET_SUPPRESSION_SENTINEL}
+    assert _noqa_codes_in_source(_assemble_directive("ruff: noqa")) == {
+        _BLANKET_SUPPRESSION_SENTINEL
+    }
+    assert _noqa_codes_in_source(_assemble_directive("ruff: noqa: SIM103")) == {"SIM103"}
+    assert _noqa_codes_in_source(_assemble_directive("NOQA: E501")) == {"E501"}
+    assert _noqa_codes_in_source("if True:  " + _assemble_directive("noqa: SIM999") + "\n    pass\n") == {
+        "SIM999"
+    }
 
     # T-5-36: the suppression's rationale must be present inline in the module, not only in this
     # test -- a future edit that strips the explanation and leaves a bare suppression behind must

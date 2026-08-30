@@ -83,6 +83,20 @@ order-aware is a real change to the fixpoint's shape, with regression risk to th
 tree today -- accepted here rather than fixed, so a reader of the governance map knows the bound
 rather than assuming a dataflow analysis this rule does not perform.
 
+**The connectedness seed's binding forms, and its stated remaining bound (WR-G03, plan 05-16).**
+`_entry_point_bound_names` seeds `connected_names` from five binding forms, each treated identically
+by the fixpoint that follows: `ast.Assign` and `ast.AnnAssign` targets (the original seed), an
+`ast.NamedExpr` (walrus) target -- found anywhere in the function's own statements, including inside
+an `assert`'s own test expression, not only inside assignment statements -- an `ast.For`/`ast.AsyncFor`
+target bound to its iterable, and an `ast.withitem`'s `optional_vars` bound to its own context
+expression. Tuple/list unpacking is recognised in all five forms via the one shared extractor,
+`_target_names`. **The seed does not recognise, and this is a stated bound rather than a silent
+gap:** a comprehension's own target (`[x for x in drive()]`), an augmented assignment (`total +=
+drive()`), an `except ... as name` clause, or a match-statement capture pattern. A driving call bound
+by one of these four remaining forms still lands in `uncovered` with no diagnostic bucket recording
+why -- exactly WR-G03's finding, narrowed rather than eliminated. A maintainer who hits one of these
+four should read this paragraph before reaching for another `MODULE_ENTRY_POINTS` widening.
+
 Import only the standard library and `hayes_verify`. No `pytest` import -- this is a support module
 consumed by test modules, not a test module itself.
 """
@@ -390,6 +404,21 @@ def _function_drives_entry_point(
     return any(_call_drives_entry_point(name, top_level_funcs, allowlist, func_node) for name in called)
 
 
+def _target_names(target: ast.expr) -> list[str]:
+    """Every `ast.Name` bound by this one target expression -- a plain name, or a name inside a
+    (possibly nested) `ast.Tuple`/`ast.List` unpacking target. Shared by `_assign_targets` and
+    WR-G03's `for`-target and `with ... as` seeding, so the two can never diverge on how tuple/list
+    unpacking is recognised."""
+    if isinstance(target, ast.Name):
+        return [target.id]
+    if isinstance(target, (ast.Tuple, ast.List)):
+        names: list[str] = []
+        for elt in target.elts:
+            names.extend(_target_names(elt))
+        return names
+    return []
+
+
 def _assign_targets(stmt: ast.Assign | ast.AnnAssign) -> list[str]:
     """Every `ast.Name` target this one assignment binds -- a plain name, or a name inside a
     `ast.Tuple`/`ast.List` unpacking target (the real
@@ -397,11 +426,48 @@ def _assign_targets(stmt: ast.Assign | ast.AnnAssign) -> list[str]:
     raw_targets = stmt.targets if isinstance(stmt, ast.Assign) else [stmt.target]
     names: list[str] = []
     for target in raw_targets:
-        if isinstance(target, ast.Name):
-            names.append(target.id)
-        elif isinstance(target, (ast.Tuple, ast.List)):
-            names.extend(elt.id for elt in target.elts if isinstance(elt, ast.Name))
+        names.extend(_target_names(target))
     return names
+
+
+def _walrus_bindings(statements: list[ast.stmt]) -> list[tuple[list[str], ast.expr]]:
+    """WR-G03's first widened form: every `ast.NamedExpr` (walrus) whose target is a plain name,
+    found anywhere inside `statements`' own expressions -- including inside an `assert`'s own test
+    expression, not only inside an assignment statement. Returns `(target_names, value)` pairs in
+    the same shape `_assign_targets`'s callers already consume, so the fixpoint loop treats a walrus
+    binding identically to an ordinary assignment."""
+    bindings: list[tuple[list[str], ast.expr]] = []
+    for stmt in statements:
+        if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            continue
+        for node in ast.walk(stmt):
+            if isinstance(node, ast.NamedExpr) and isinstance(node.target, ast.Name):
+                bindings.append(([node.target.id], node.value))
+    return bindings
+
+
+def _for_bindings(statements: list[ast.stmt]) -> list[tuple[list[str], ast.expr]]:
+    """WR-G03's second widened form: every `ast.For`/`ast.AsyncFor` in `statements`, binding its own
+    target names (via `_target_names`, so tuple unpacking is recognised the same way) to its own
+    iterable expression."""
+    bindings: list[tuple[list[str], ast.expr]] = []
+    for stmt in statements:
+        if isinstance(stmt, (ast.For, ast.AsyncFor)):
+            bindings.append((_target_names(stmt.target), stmt.iter))
+    return bindings
+
+
+def _with_bindings(statements: list[ast.stmt]) -> list[tuple[list[str], ast.expr]]:
+    """WR-G03's third widened form: every `ast.withitem` inside an `ast.With`/`ast.AsyncWith` in
+    `statements` whose `optional_vars` is bound, binding those names (via `_target_names`) to that
+    same item's own context expression."""
+    bindings: list[tuple[list[str], ast.expr]] = []
+    for stmt in statements:
+        if isinstance(stmt, (ast.With, ast.AsyncWith)):
+            for item in stmt.items:
+                if item.optional_vars is not None:
+                    bindings.append((_target_names(item.optional_vars), item.context_expr))
+    return bindings
 
 
 def _entry_point_bound_names(
@@ -409,18 +475,28 @@ def _entry_point_bound_names(
     top_level_funcs: dict[str, ast.FunctionDef | ast.AsyncFunctionDef],
     allowlist: frozenset[str],
 ) -> set[str]:
-    """CR-01's connectedness seed. Names bound, directly or transitively, from an entry-point-
-    driving call in `func_node`'s own body (never a nested scope -- `_statements_in_function`'s own
-    rule). Seeded from every `ast.Assign`/`ast.AnnAssign` whose value contains an `ast.Call` that
-    `_call_drives_entry_point` accepts; then propagated to a fixpoint -- any assignment whose value
-    references an already-bound `ast.Name` binds its own targets too. This transitive step is what
-    correctly classifies the genuine `codes = _orch_codes(outcome)` shape: without it, only the
-    call's own immediate result name would be recognised."""
-    assigns: list[ast.Assign | ast.AnnAssign] = [
+    """CR-01's connectedness seed, widened by WR-G03 to five binding forms. Names bound, directly or
+    transitively, from an entry-point-driving call in `func_node`'s own body (never a nested scope --
+    `_statements_in_function`'s own rule). Seeded from every `ast.Assign`/`ast.AnnAssign` target, every
+    `ast.NamedExpr` (walrus) target, every `ast.For`/`ast.AsyncFor` target, and every `ast.withitem`'s
+    `optional_vars`, whenever that binding's own value/iterable/context expression contains an
+    `ast.Call` that `_call_drives_entry_point` accepts; then propagated to a fixpoint -- any binding
+    whose value references an already-bound `ast.Name` binds its own targets too. This transitive step
+    is what correctly classifies the genuine `codes = _orch_codes(outcome)` shape: without it, only
+    the call's own immediate result name would be recognised. The module docstring names the four
+    binding forms this seed still does not recognise."""
+    statements = _statements_in_function(func_node)
+    assign_stmts: list[ast.Assign | ast.AnnAssign] = [
         stmt
-        for stmt in _statements_in_function(func_node)
+        for stmt in statements
         if isinstance(stmt, (ast.Assign, ast.AnnAssign)) and stmt.value is not None
     ]
+    bindings: list[tuple[list[str], ast.expr]] = [
+        (_assign_targets(stmt), stmt.value) for stmt in assign_stmts
+    ]
+    bindings.extend(_walrus_bindings(statements))
+    bindings.extend(_for_bindings(statements))
+    bindings.extend(_with_bindings(statements))
 
     def _value_drives(value: ast.expr) -> bool:
         for node in ast.walk(value):
@@ -441,18 +517,18 @@ def _entry_point_bound_names(
         return False
 
     bound: set[str] = set()
-    for stmt in assigns:
-        if _value_drives(stmt.value):
-            bound.update(_assign_targets(stmt))
+    for names, value in bindings:
+        if _value_drives(value):
+            bound.update(names)
 
     changed = True
     while changed:
         changed = False
-        for stmt in assigns:
-            referenced = {node.id for node in ast.walk(stmt.value) if isinstance(node, ast.Name)}
+        for names, value in bindings:
+            referenced = {node.id for node in ast.walk(value) if isinstance(node, ast.Name)}
             if not referenced & bound:
                 continue
-            for new_name in _assign_targets(stmt):
+            for new_name in names:
                 if new_name not in bound:
                     bound.add(new_name)
                     changed = True

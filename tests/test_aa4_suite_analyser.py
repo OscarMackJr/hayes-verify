@@ -165,8 +165,9 @@ def test_parametrize_fed_case_with_helper_indirection_is_covered():
     )
 
 
-# ---- Six synthetic controls, exercised via ast.parse'd source strings against the analyser's own
-# ---- predicates directly -- no fixture files are created (D5-16, D5-04).
+# ---- Synthetic controls, exercised via ast.parse'd source strings against the analyser's own
+# ---- predicates directly -- no fixture files are created (D5-16, D5-04). WR-G04: described rather
+# ---- than counted, so a control added here never leaves a stale number behind.
 
 
 def test_synthetic_docstring_only_reference_is_not_covered():
@@ -385,6 +386,67 @@ def test_example():
     assert drives is False
     assert positive == set()
     assert negative_only == set()
+
+
+def test_synthetic_walrus_bound_drive_is_connected():
+    """WR-G03's first widened form: a driving call bound by a walrus inside the `assert`'s own test
+    expression must seed the connectedness set. Under the committed (pre-widening) seed this returns
+    an empty `positive` -- fails if the widening is reverted."""
+    source = """
+def test_example():
+    assert EVIDENCE_SYNTHETIC_CODE in (result := acquire_governed_evidence())
+"""
+    positive, negative_only, drives = _analyse_synthetic(source)
+    assert positive == {_SYNTHETIC_CODE}
+    assert negative_only == set()
+    assert drives is True
+
+
+def test_synthetic_for_target_bound_drive_is_connected():
+    """WR-G03's second widened form: a driving call's result iterated by a `for` loop must seed the
+    loop target as a connected name. Under the committed (pre-widening) seed this returns an empty
+    `positive` -- fails if the widening is reverted."""
+    source = """
+def test_example():
+    for codes in acquire_governed_evidence():
+        assert EVIDENCE_SYNTHETIC_CODE == codes
+"""
+    positive, negative_only, drives = _analyse_synthetic(source)
+    assert positive == {_SYNTHETIC_CODE}
+    assert negative_only == set()
+    assert drives is True
+
+
+def test_synthetic_with_as_bound_drive_is_connected():
+    """WR-G03's third widened form: a driving call bound by `with ... as` must seed the bound name.
+    Under the committed (pre-widening) seed this returns an empty `positive` -- fails if the
+    widening is reverted."""
+    source = """
+def test_example():
+    with acquire_governed_evidence() as result:
+        assert EVIDENCE_SYNTHETIC_CODE in result
+"""
+    positive, negative_only, drives = _analyse_synthetic(source)
+    assert positive == {_SYNTHETIC_CODE}
+    assert negative_only == set()
+    assert drives is True
+
+
+def test_synthetic_comprehension_target_is_not_connected():
+    """WR-G03's stated remaining bound, pinned as an executable claim rather than only a docstring
+    sentence: a comprehension's own target (`ast.comprehension.target`, distinct from an
+    `ast.For`/`ast.AsyncFor` statement target) is never seeded, even when the comprehension's own
+    iterable drives. A future widening past what the module docstring states must fail this test
+    before it can ship."""
+    source = """
+def test_example():
+    result = [x for x in acquire_governed_evidence()]
+    assert EVIDENCE_SYNTHETIC_CODE in x
+"""
+    positive, negative_only, drives = _analyse_synthetic(source)
+    assert positive == set()
+    assert negative_only == set()
+    assert drives is True
 
 
 def test_synthetic_transitively_bound_name_is_covered():

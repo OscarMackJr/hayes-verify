@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Complete AA4 work - D8 implementation and readiness
 status: verifying
-stopped_at: Completed 05-08-PLAN.md
-last_updated: "2026-08-30T16:31:38.993Z"
+stopped_at: Completed 05-09-PLAN.md
+last_updated: "2026-08-30T17:00:14.455Z"
 last_activity: 2026-08-30
 progress:
   total_phases: 6
   completed_phases: 4
   total_plans: 40
-  completed_plans: 37
-  percent: 93
+  completed_plans: 38
+  percent: 95
 ---
 
 # Project State
@@ -67,7 +67,7 @@ WR-07, WR-08 (the `cwd=`/PATH-resolution half; `timeout` was done), IN-01..05.
 
 Last activity: 2026-08-30
 
-Progress: [█████████░] 93%
+Progress: [██████████] 95%
 
 ## Performance Metrics
 
@@ -127,6 +127,7 @@ Progress: [█████████░] 93%
 | Phase 05 P05 | 55min | 3 tasks | 3 files |
 | Phase 05 P07 | 90min | 3 tasks | 4 files |
 | Phase 05 P08 | 25min | 2 tasks | 1 files |
+| Phase 05 P09 | 70min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -217,6 +218,8 @@ Recent decisions affecting current work:
 - [Phase ?]: [Phase 05-07]: min(frozenset) used instead of the plan's literal sorted(...)[0] for WR-02's fix, since ruff FURB192 requires min() for computing a minimum; both are equally deterministic
 - [Phase 05-08]: TOKEN_PATTERN widened to gh[pousr]_ and PEM_PATTERN's key-type segment made optional (backreference kept) to close CR-03; offender set re-derived and unchanged
 - [Phase 05-08]: WR-07: _scan_surface_collecting_skips replaces two silent-continue loops; -z/NUL parsing replaces splitlines(); no skipped path may lie under a protected source directory
+- [Phase ?]: [Phase 05-09]: Dropped socket.socket.sendmsg from the WR-04 widening -- measured AttributeError: socket.socket has no attribute sendmsg on this platform (Windows); named as an explicitly open channel in the docstring instead
+- [Phase ?]: [Phase 05-09]: Closed WR-05's transitive import hole with a narrow, named _TRANSITIVE_NETWORK_CAPABLE_IMPORTS mapping (one relationship: test_aa4_suite_credential_sweep -> subprocess) rather than a generic first-party closure -- measured that a generic closure cascades through test_aa4_launcher_purity's incidental import of importlib.util into 20 offenders instead of the one real relationship
 
 ### Pending Todos
 
@@ -261,8 +264,8 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-08-30T16:31:38.974Z
-Stopped at: Completed 05-08-PLAN.md
+Last session: 2026-08-30T17:00:14.435Z
+Stopped at: Completed 05-09-PLAN.md
 Phase 3 (real-evidence-acquisition) is now complete: all 8 plans committed, ROADMAP success
 criterion 3's human checkpoint ruled by the developer in a continuation session on 2026-08-29 with
 no code change. Next: Phase 4 (run-orchestration) planning.

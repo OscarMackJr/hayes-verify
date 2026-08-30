@@ -175,7 +175,7 @@ Plans:
   2. Inspection of the suite confirms each governed-stop/fail-closed condition named in Phases 1-4's success criteria (launcher permission/scope refusal, DPAPI failure, runtime mismatch/non-GET/reviewer-collision, evidence authorization-absent/expired, orchestration expired-reuse and gate-stop trail) has at least one dedicated test — not only a success-path test.
   3. A repository-wide search of the test fixtures confirms zero real credentials, tokens, or private-key material appear anywhere in them.
   4. `ruff check` passes clean on all four modules and their test suites under the project's existing configuration, and the suite runs under the project's existing pytest configuration without modification.
-**Plans**: 11 plans (6 shipped, 5 gap-closure from 05-REVIEW.md)
+**Plans**: 17 plans (6 shipped, 5 gap-closure from 05-REVIEW.md, 6 gap-closure from 05-REVIEW-GAP.md)
 
 Plans:
 - [x] 05-01-PLAN.md — Offline proof: the `-p`-loaded socket-block plugin, the mandatory always-running control proving it fires, and the suite-wide import-confinement gate bounding the subprocess channel, with each mechanism's limit asserted rather than merely written (TEST-01)
@@ -191,6 +191,13 @@ Plans:
 - [x] 05-10-PLAN.md — **Gap closure (WR-09, WR-10, WR-11, WR-12).** Exclusion reasons derived from each entry's real phase, the volatility predicate extended to values, the golden diff made diagnosable, and the committed map regenerated against the settled tree (TEST-02, TEST-03)
 - [x] 05-11-PLAN.md — **Gap closure (CR-02, CR-04).** The suppression gate widened to every directive form ruff honours and to the whole 47-file lint surface, ruff's configuration pinned, both phase-added suppressions recorded, and the false BLE001 measurement corrected (TEST-04)
 
+- [ ] 05-12-PLAN.md — **Gap closure round 3 (CR-G03, WR-G12, WR-G13, WR-G14).** The nested-install guard anchored on the interpreter so it holds across the two module identities `-p` creates, the `_ABSENT` branch made provable in both run modes, the netblock's target count derived rather than written, the pinned offline claim narrowed to what the block covers, and transitive network capability derived from the sanctioned set to a fixpoint (TEST-01)
+- [ ] 05-13-PLAN.md — **Gap closure round 3 (CR-G02, WR-G06, WR-G07).** The suppression scanner widened to the flake8-compatibility blanket forms, rule codes matched as code tokens rather than slurped spans, the scan scoped to comment tokens so a quoted directive is not scored, and each rationale checked on its own carrier line (TEST-04)
+- [ ] 05-14-PLAN.md — **Gap closure round 3 (WR-G08, WR-G09).** The key-material pattern widened along three independent axes with a control on each, git output decoded round-trippably so a non-UTF-8 path name cannot exclude itself, and the read accounting made an equality rather than a nine-tenths floor (TEST-03)
+- [ ] 05-15-PLAN.md — **Gap closure round 3 (CR-G01, WR-G01, WR-G02, WR-G04).** The connectedness and polarity rules applied on the `parametrize` path that carried 17% of the vocabulary with neither, connectedness narrowed to one comparison, the inert parameter term deleted; observes the red set the tightening exposes, records it verbatim, closes it by driving rather than loosening, and regenerates the governance map (TEST-02)
+- [ ] 05-16-PLAN.md — **Gap closure round 3 (WR-G03, WR-G05).** Walrus, `for`-target and `with ... as` bindings seeded into the connectedness set with the remaining bound written down, and the diagnostic-bucket gate given a claim that can fail independently of its sibling (TEST-02)
+- [ ] 05-17-PLAN.md — **Gap closure round 3 (WR-G10, WR-G11).** The volatile-value predicate widened to the offset and space-separated timestamp forms and one continuous hex range, and the golden-diff diagnostic's sentinel path made an explicit controlled branch (TEST-02, TEST-03)
+
 **Wave structure:** W1 = 05-01, 05-02 (parallel, no file overlap) · W2 = 05-03 · W3 = 05-04 ·
 W4 = 05-05 · W5 = 05-06 (`autonomous: false`).
 
@@ -200,6 +207,22 @@ serialization beyond file overlap is deliberate: every plan's `verify` runs the 
 and the committed governance map is derived from values 05-07/05-08/05-09 change, so 05-10
 regenerates it once against a settled tree and 05-11 pins the repository-wide suppression set last,
 after every other plan has landed its final text.
+
+**Gap-closure round 3 wave structure** (`/gsd:execute-phase 05 --gaps-only`): W1 = 05-12, 05-13,
+05-14 (parallel, no `files_modified` overlap) · W2 = 05-15 · W3 = 05-16 · W4 = 05-17. All six are
+`autonomous: true`. The serialization beyond file overlap is deliberate: 05-15 regenerates the
+committed governance map after the wave-1 plans settle its inputs, 05-16 edits the same analyser
+files 05-15 rewrites, and 05-17's volatility widening must run against the map 05-16 leaves behind.
+
+**Why a third round, and again not from a VERIFICATION.md.** The suite was green at 672 passed when
+`05-REVIEW-GAP.md` was written, so a verifier run would again have recorded `status: passed`. The
+re-review confirmed all four round-2 blockers genuinely closed — each with a control that fails on
+revert, checked by execution rather than taken on trust — and then found three more of the same
+class, plus 14 warnings. The recurring shape is unchanged: a gate that passes while proving less
+than its name and docstring claim. Round 3 covers all 17 findings; nothing is deferred silently, and
+the two limits carried forward (flow insensitivity in the analyser's connectedness seed, and
+`defaced`-class hex false positives in the volatility predicate) are dispositioned `accept` with an
+executable consequence — a docstring bound enforced by a named grep criterion.
 
 **Why gap closure, and why not from a VERIFICATION.md.** The full suite was green at 623 passed when
 `05-REVIEW.md` was written, so a verifier run would very likely have recorded `status: passed` and

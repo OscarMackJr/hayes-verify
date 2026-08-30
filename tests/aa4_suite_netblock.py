@@ -44,16 +44,24 @@ import time. This is what keeps the opt-in property true even after `tests/test_
 imports this module to test it: importing this module alone leaves `socket` untouched, because the
 hook body -- not any module-level statement -- is what calls `install_network_block()`.
 
-**Idempotence (WR-03).** `install_network_block()` refuses a nested call while already installed,
-and `restore_network_block()` returns every patched target -- including `socket.socket.__dict__`
-membership for the class-attribute targets that were inherited rather than present before
-installation -- to its exact pre-install state. Both are driven from `_PATCH_TARGETS` itself, so a
-target added later is installed and restored automatically.
+**Idempotence (WR-03/CR-G03).** `install_network_block()` refuses a nested call while already
+installed, and `restore_network_block()` returns every patched target -- including
+`socket.socket.__dict__` membership for the class-attribute targets that were inherited rather
+than present before installation -- to its exact pre-install state. Both are driven from
+`_PATCH_TARGETS` itself, so a target added later is installed and restored automatically. The
+installed-state flag itself is anchored on the interpreter -- a single attribute on `sys`, see
+`_STATE_KEY` -- rather than on a module object, because `-p tests.aa4_suite_netblock` creates
+exactly two module identities for this file: `tests.aa4_suite_netblock` (the plugin identity
+`pytest_configure` fires through) and `aa4_suite_netblock` (the identity
+`tests/test_aa4_suite_offline.py` imports). A module-scoped flag would let each identity install
+independently, defeating the nested-install refusal in precisely the configuration this module
+exists for.
 """
 
 from __future__ import annotations
 
 import socket
+import sys
 
 _PATCH_TARGETS: tuple[str, ...] = (
     "socket.socket.connect",
@@ -129,7 +137,54 @@ class _Absent:
 
 _ABSENT = _Absent()
 
-_INSTALLED = False
+_STATE_KEY = "_hayes_verify_aa4_netblock_installed"
+
+
+def _is_installed() -> bool:
+    """True if the network block is currently installed, read from a single process-level flag on
+    `sys` rather than a module-scoped global. `-p tests.aa4_suite_netblock` creates two distinct
+    module objects for this file (`tests.aa4_suite_netblock` and `aa4_suite_netblock`); anchoring
+    the flag on the interpreter is what lets both identities see the same state (CR-G03) instead of
+    each keeping an independent copy.
+    """
+    return getattr(sys, _STATE_KEY, False)
+
+
+def _set_installed(value: bool) -> None:
+    """Set the process-level installed flag `_is_installed` reads. Nothing may keep a
+    module-scoped copy of this value alongside it -- that is precisely the defect CR-G03 closes.
+    """
+    setattr(sys, _STATE_KEY, value)
+
+
+def _snapshot_attribute(owner: object, attr: str) -> object:
+    """Snapshot `owner.attr` for later restoration by `_restore_attribute`.
+
+    When `owner` is a class and `attr` is not present in that class's own `__dict__` -- i.e. it is
+    inherited from a base class rather than defined on `owner` itself -- returns the `_ABSENT`
+    sentinel instead of the live (inherited) value, so restoration can `delattr` it back to
+    inherited rather than leaving it permanently present in `owner.__dict__`.
+
+    Generalised from `owner is socket.socket` to `isinstance(owner, type)` so this helper is
+    drivable against a synthetic class hierarchy in a test, not only against `socket.socket`; this
+    changes nothing for the seven real `_PATCH_TARGETS`, since `socket.socket` is the only class
+    owner among them.
+    """
+    if isinstance(owner, type) and attr not in owner.__dict__:
+        return _ABSENT
+    return getattr(owner, attr)
+
+
+def _restore_attribute(owner: object, attr: str, snapshot: object) -> None:
+    """Restore `owner.attr` from a snapshot taken by `_snapshot_attribute`.
+
+    `delattr`s when the snapshot is the `_ABSENT` sentinel (the attribute was inherited, not owned,
+    before install), `setattr`s otherwise.
+    """
+    if snapshot is _ABSENT:
+        delattr(owner, attr)
+    else:
+        setattr(owner, attr, snapshot)
 
 
 def _resolve_owner_and_attr(target: str) -> tuple[object, str]:
@@ -149,12 +204,14 @@ def _resolve_owner_and_attr(target: str) -> tuple[object, str]:
 def install_network_block() -> dict[str, object]:
     """Replace every target in `_PATCH_TARGETS` with its raising stub.
 
-    Refuses a nested call (WR-03): a second `install_network_block()` while already installed
-    would snapshot the stubs this call is about to install as though they were the real
+    Refuses a nested call (WR-03/CR-G03): a second `install_network_block()` while already
+    installed would snapshot the stubs this call is about to install as though they were the real
     originals, and the later `restore_network_block` call on that snapshot would then reinstall
-    the stubs permanently while reporting success. Never assigns to `socket.socket` itself --
-    only to attributes *on* the class and to module-level functions -- see
-    `test_netblock_never_rebinds_the_socket_class`.
+    the stubs permanently while reporting success. The installed-state check is anchored on the
+    interpreter (`_is_installed`/`_set_installed`), not on a module object, so this refusal holds
+    across the two module identities `-p tests.aa4_suite_netblock` creates. Never assigns to
+    `socket.socket` itself -- only to attributes *on* the class and to module-level functions --
+    see `test_netblock_never_rebinds_the_socket_class`.
 
     Returns the pre-install value for every target, keyed by the stable strings in
     `_PATCH_TARGETS`. For a class-attribute target that was inherited rather than present in
@@ -162,22 +219,21 @@ def install_network_block() -> dict[str, object]:
     inherited callable, so `restore_network_block` can `delattr` it back to inherited rather than
     leaving it permanently present in `__dict__`.
     """
-    global _INSTALLED
-    if _INSTALLED:
+    if _is_installed():
         raise RuntimeError(
-            "install_network_block() called while already installed; a nested install would "
+            "install_network_block() called while already installed; the call may be arriving "
+            "through a second module object -- this file is importable as both "
+            "`tests.aa4_suite_netblock` (the `-p`-loaded plugin identity) and "
+            "`aa4_suite_netblock` (the identity tests import) -- and a nested install would "
             "record the stub functions as originals, and a later restore would leave the "
             "process permanently network-blocked while reporting success"
         )
     originals: dict[str, object] = {}
     for target in _PATCH_TARGETS:
         owner, attr = _resolve_owner_and_attr(target)
-        if owner is socket.socket and attr not in socket.socket.__dict__:
-            originals[target] = _ABSENT
-        else:
-            originals[target] = getattr(owner, attr)
+        originals[target] = _snapshot_attribute(owner, attr)
         setattr(owner, attr, _STUBS[target])
-    _INSTALLED = True
+    _set_installed(True)
     return originals
 
 
@@ -188,15 +244,10 @@ def restore_network_block(originals: dict[str, object]) -> None:
     `"connect" in socket.socket.__dict__` returns to its exact pre-install state instead of
     becoming permanently `True` after every install/restore cycle (WR-03's second defect).
     """
-    global _INSTALLED
     for target in _PATCH_TARGETS:
         owner, attr = _resolve_owner_and_attr(target)
-        original = originals[target]
-        if original is _ABSENT:
-            delattr(owner, attr)
-        else:
-            setattr(owner, attr, original)
-    _INSTALLED = False
+        _restore_attribute(owner, attr, originals[target])
+    _set_installed(False)
 
 
 def pytest_configure(config: object) -> None:

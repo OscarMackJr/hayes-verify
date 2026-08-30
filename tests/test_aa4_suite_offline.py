@@ -22,7 +22,10 @@ untouched; only `test_suite_wide_network_capable_imports_are_confined` below bou
 from __future__ import annotations
 
 import ast
+import importlib.util
 import socket
+import sys
+import uuid
 
 import aa4_suite_netblock
 import pytest
@@ -77,22 +80,55 @@ def _invoke_channel(channel: str) -> None:
 def test_network_block_raises_on_each_patched_channel(channel: str) -> None:
     """Each patch target is named individually so a silently-dropped patch target fails visibly,
     rather than being masked by the others still raising.
+
+    CR-G03 note: under `-p tests.aa4_suite_netblock` the plugin identity has already installed the
+    block, for the whole session, before this test runs -- and the installed-state flag is now
+    shared across module identities (`aa4_suite_netblock._is_installed`), so calling
+    `install_network_block()` again here would itself be refused. In that mode this test verifies
+    the channel raises against the already-active block instead of installing its own copy; under
+    a plain run (nothing pre-installed) it installs and restores its own copy exactly as before.
+
+    The block's active stubs are then owned by whichever module identity actually installed it --
+    under `-p` that is `tests.aa4_suite_netblock`, a different module *object* than the
+    `aa4_suite_netblock` this file imports, so its raised exception is a different class object
+    even though it is defined identically. `NetworkAccessBlockedError` subclasses `OSError`
+    precisely so a caller need not know which identity is active (see its own docstring); this
+    test catches `OSError` when it does not own the install, and the precise
+    `NetworkAccessBlockedError` when it does.
     """
-    originals = install_network_block()
+    already_installed = aa4_suite_netblock._is_installed()
+    originals = None if already_installed else install_network_block()
+    expected_exception: type[BaseException] = OSError if already_installed else NetworkAccessBlockedError
     try:
-        with pytest.raises(NetworkAccessBlockedError):
+        with pytest.raises(expected_exception):
             _invoke_channel(channel)
     finally:
-        restore_network_block(originals)
+        if not already_installed:
+            assert originals is not None
+            restore_network_block(originals)
 
 
 def test_restore_network_block_puts_the_originals_back() -> None:
     """WR-03: the control must never leave the suite in a patched state -- checked against every
     entry in `_PATCH_TARGETS`, resolved dynamically, not against `socket.getaddrinfo` alone. A
     dropped restore of any one target must fail this test, since its name claims all of them.
+
+    CR-G03 note: under `-p tests.aa4_suite_netblock` the plugin identity has already installed the
+    block by the time this test runs, and the installed-state flag is now shared across module
+    identities, so this test's own `install_network_block()` call would itself be the nested call
+    CR-G03 exists to refuse -- there is no fresh install/restore cycle to observe in that mode.
+    This test's `__dict__`-membership arm is therefore vacuous under `-p`: it is non-vacuous only
+    under a plain `pytest` run, where the plugin never loads.
+    `test_the_absent_sentinel_branch_is_exercised_on_a_synthetic_owner` is what makes the
+    inherited-attribute (`_ABSENT`) branch provable independent of run mode.
     """
     targets = aa4_suite_netblock._PATCH_TARGETS
     resolve = aa4_suite_netblock._resolve_owner_and_attr
+
+    if aa4_suite_netblock._is_installed():
+        with pytest.raises(RuntimeError, match="already installed"):
+            install_network_block()
+        return
 
     before: dict[str, object] = {}
     had_dict_entry: dict[str, bool] = {}
@@ -122,14 +158,111 @@ def test_nested_install_is_refused() -> None:
     be refused, not silently record the stub functions as "originals" and leave the process
     permanently blocked when a later restore reports success. The restore below runs in a
     `finally` so a failure in this test cannot leave the suite patched.
+
+    CR-G03 note: under `-p tests.aa4_suite_netblock` the plugin identity has already installed the
+    block (the flag is now shared across module identities), so this test's own
+    `install_network_block()` call is itself the nested call under test in that mode -- it asserts
+    the refusal directly against the already-active state instead of installing a copy of its own
+    first. `test_nested_install_is_refused_across_both_module_identities` is the dedicated control
+    for the two-module-object shape this test's name might suggest but does not itself cover (it
+    calls install twice through the same module object).
     """
-    originals = install_network_block()
+    already_installed = aa4_suite_netblock._is_installed()
+    originals = None if already_installed else install_network_block()
     try:
         with pytest.raises(RuntimeError, match="already installed"):
             install_network_block()
     finally:
-        restore_network_block(originals)
-    assert socket.getaddrinfo is not aa4_suite_netblock._blocked_getaddrinfo
+        if not already_installed:
+            assert originals is not None
+            restore_network_block(originals)
+    if not already_installed:
+        assert socket.getaddrinfo is not aa4_suite_netblock._blocked_getaddrinfo
+
+
+def test_nested_install_is_refused_across_both_module_identities() -> None:
+    """CR-G03: reproduce the two-module-object configuration `-p tests.aa4_suite_netblock` creates
+    directly, rather than the same-module-object shape `test_nested_install_is_refused` covers.
+    Loads a second module object from the netblock's own source file under a synthetic name, so
+    this control is deterministic in every run mode and does not depend on `tests` being
+    importable as a package -- no `tests/__init__.py` exists, and D5-16 forbids adding one.
+
+    This is CR-G03's own reverse-control: under the pre-fix module-scoped `_INSTALLED` global, the
+    second identity's install is not refused, because each module object owns its own copy of the
+    flag -- it would record the first identity's already-installed stubs as "originals". Against
+    the process-anchored flag this fix installs, it is refused, and this test fails if the flag
+    ever returns to a module global.
+    """
+    module_name = f"_aa4_suite_netblock_second_identity_probe_{uuid.uuid4().hex}"
+    spec = importlib.util.spec_from_file_location(module_name, _NETBLOCK_SOURCE_PATH)
+    assert spec is not None and spec.loader is not None
+    second = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(second)
+    assert second is not aa4_suite_netblock, (
+        "the two-identity precondition no longer holds -- spec_from_file_location returned the "
+        "already-imported module object rather than a genuinely second one"
+    )
+
+    pre_existing = aa4_suite_netblock._is_installed()
+    originals: dict[str, object] | None = None
+    if not pre_existing:
+        originals = aa4_suite_netblock.install_network_block()
+    try:
+        with pytest.raises(RuntimeError, match="already installed"):
+            second.install_network_block()
+    finally:
+        if not pre_existing:
+            assert originals is not None
+            aa4_suite_netblock.restore_network_block(originals)
+
+    # Additionally, and without requiring it: when this session is genuinely running under
+    # `-p tests.aa4_suite_netblock`, `sys.modules["tests.aa4_suite_netblock"]` is the real second
+    # identity `pytest_configure` installed through -- assert the same refusal directly against
+    # it, so this control covers the genuine configuration whenever the genuine configuration
+    # exists, not only the synthetic one constructed above.
+    real_plugin = sys.modules.get("tests.aa4_suite_netblock")
+    if real_plugin is not None:
+        assert real_plugin is not aa4_suite_netblock, (
+            "the two-identity precondition no longer holds for the real -p plugin module"
+        )
+        with pytest.raises(RuntimeError, match="already installed"):
+            aa4_suite_netblock.install_network_block()
+
+
+def test_the_absent_sentinel_branch_is_exercised_on_a_synthetic_owner() -> None:
+    """CR-G03, second order: under `-p tests.aa4_suite_netblock` the plugin identity has already
+    put every class-attribute target into `socket.socket.__dict__` before any test runs, so
+    `test_restore_network_block_puts_the_originals_back`'s `__dict__`-membership arm never
+    observes the inherited-attribute (`_ABSENT`) branch in that mode. Driving the extracted
+    `_snapshot_attribute`/`_restore_attribute` helpers against a synthetic two-class hierarchy
+    defined here makes the branch provable independent of run mode: `Derived` never defines
+    `greet`, so the inherited-attribute branch is taken unconditionally, whether or not the real
+    netblock has already been installed elsewhere in this process.
+    """
+
+    class Base:
+        def greet(self) -> str:
+            return "base"
+
+    class Derived(Base):
+        pass
+
+    assert "greet" not in Derived.__dict__, "precondition: greet must be inherited, not own"
+
+    snapshot = aa4_suite_netblock._snapshot_attribute(Derived, "greet")
+    assert snapshot is aa4_suite_netblock._ABSENT
+
+    def _stub(self: object) -> str:
+        return "stubbed"
+
+    Derived.greet = _stub  # type: ignore[method-assign]
+    assert "greet" in Derived.__dict__
+
+    aa4_suite_netblock._restore_attribute(Derived, "greet", snapshot)
+    assert "greet" not in Derived.__dict__, (
+        "restoring an _ABSENT snapshot must delattr, not leave the attribute permanently present"
+    )
+    assert Derived().greet() == "base"
 
 
 # ---- D5-09: the socket class itself is never rebound -------------------------------------------
@@ -239,10 +372,17 @@ _TRANSITIVE_NETWORK_CAPABLE_IMPORTS: dict[str, frozenset[str]] = {
 # non-vacuity control, never imported as a module by anything that runs; and
 # `tests/aa4_suite_structural_map.py` holds transitive `subprocess` capability through
 # `test_aa4_suite_credential_sweep`, recorded above in `_TRANSITIVE_NETWORK_CAPABLE_IMPORTS`.
+#
+# `tests/test_aa4_suite_offline.py`'s own entry widened from `{"socket"}` to also carry
+# `"importlib"` by plan 05-12 (CR-G03): `test_nested_install_is_refused_across_both_module_
+# identities` loads a second module object from the netblock's own source path via
+# `importlib.util.spec_from_file_location` -- the only way to reproduce the two-identity
+# configuration `-p tests.aa4_suite_netblock` creates without a `tests/__init__.py` (D5-16
+# forbids adding one). No other mechanism reproduces that configuration deterministically.
 _SANCTIONED_NETWORK_CAPABLE_IMPORTS: dict[str, frozenset[str]] = {
     "src/hayes_verify/aa4_git_object_provider.py": frozenset({'subprocess'}),
     "tests/aa4_suite_netblock.py": frozenset({"socket"}),
-    "tests/test_aa4_suite_offline.py": frozenset({"socket"}),
+    "tests/test_aa4_suite_offline.py": frozenset({"socket", "importlib"}),
     "tests/test_aa4_git_object_provider.py": frozenset({'subprocess'}),
     "tests/test_aa4_suite_credential_sweep.py": frozenset({'subprocess'}),
     "tests/fixtures/aa4_purity/violator_toplevel_network.py": frozenset({"socket"}),

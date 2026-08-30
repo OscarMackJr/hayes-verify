@@ -178,7 +178,7 @@ Plans:
 **Plans**: 6 plans
 
 Plans:
-- [ ] 05-01-PLAN.md — Offline proof: the `-p`-loaded socket-block plugin, the mandatory always-running control proving it fires, and the suite-wide import-confinement gate bounding the subprocess channel, with each mechanism's limit asserted rather than merely written (TEST-01)
+- [x] 05-01-PLAN.md — Offline proof: the `-p`-loaded socket-block plugin, the mandatory always-running control proving it fires, and the suite-wide import-confinement gate bounding the subprocess channel, with each mechanism's limit asserted rather than merely written (TEST-01)
 - [ ] 05-02-PLAN.md — The behaviour-coupled coverage analyser: vocabularies derived from the four module objects, the assert/parametrize naming rule across all three AST node forms, the one-level entry-point call rule, and its own tests against both real in-tree cases (TEST-02)
 - [ ] 05-03-PLAN.md — The governed-stop coverage gate, built first and **observed failing** against a real gap with the red set recorded verbatim, then closed by dedicated tests in a new Phase-5-owned file; ends green (TEST-02)
 - [ ] 05-04-PLAN.md — The lint gate, **observed failing** on the real SIM103 in shipped code, then closed by one scoped documented `# noqa`; the derived four-pattern lint surface, the config-unmodified gate, and the extended `git diff --quiet` pin (TEST-04)

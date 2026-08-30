@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Complete AA4 work - D8 implementation and readiness
 status: executing
-stopped_at: Phase 5 context gathered
-last_updated: "2026-08-30T05:08:30.583Z"
-last_activity: 2026-08-30 -- Phase 05 planning complete
+stopped_at: Completed 05-01-PLAN.md
+last_updated: "2026-08-30T12:20:22.820Z"
+last_activity: 2026-08-30
 progress:
   total_phases: 6
   completed_phases: 4
   total_plans: 35
-  completed_plans: 29
-  percent: 83
+  completed_plans: 30
+  percent: 86
 ---
 
 # Project State
@@ -21,12 +21,12 @@ progress:
 See: .planning/PROJECT.md (updated 2026-08-27)
 
 **Core value:** A missing target identity, reviewer authority, evidence, runtime binding, or execution authorization must always produce a governed stop — never an inferred PASS or FAIL.
-**Current focus:** Phase 04 — run-orchestration
+**Current focus:** Phase 05 — fixture-test-suite-static-verification
 
 ## Current Position
 
-Phase: 5
-Plan: Not started
+Phase: 05 (fixture-test-suite-static-verification) — EXECUTING
+Plan: 2 of 6
 (`8a437982a3`, `308dc13b98`, `186fcc9a33`, `cbf4fc5cc7`, `410ea0438c`); Task 3
 (`checkpoint:human-verify gate="blocking"`, ROADMAP success criterion 3) was ruled by the developer
 in a continuation session on 2026-08-29 — all four inspection points closed, verbatim response
@@ -65,9 +65,9 @@ observing the gate fail.
 Still open from the review, deliberately not in the remediation scope: WR-01, WR-02, WR-03, WR-06,
 WR-07, WR-08 (the `cwd=`/PATH-resolution half; `timeout` was done), IN-01..05.
 
-Last activity: 2026-08-30 -- Phase 05 planning complete
+Last activity: 2026-08-30
 
-Progress: [██████████] 100%
+Progress: [█████████░] 86%
 
 ## Performance Metrics
 
@@ -120,6 +120,7 @@ Progress: [██████████] 100%
 | Phase 04 P07 | 45min | 3 tasks | 1 files |
 | Phase 04 P08 | 45min | 3 tasks | 2 files |
 | Phase 04 P09 | 70min | 3 tasks | 3 files |
+| Phase 05 P01 | 35min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -192,6 +193,7 @@ Recent decisions affecting current work:
 - [Phase ?]: [Phase 04-08]: found and corrected a real T-1-07 instance in 04-04-PLAN.md's T-4-22 row (cited a test split into four during 04-04's own execution but never re-cited) -- the strongest non-vacuity proof for test_phase_four_gate_names_referenced_by_plan_threat_models_all_exist, since it caught a real drift rather than only a synthetic control
 - [Phase 04-09]: D4-15's blocking human checkpoint (Task 3) NOT PERFORMED in this execution session -- per CLAUDE.md, an executing agent may prepare a recommendation but may never rule; recorded as RULING NOT PERFORMED per D3-29/D4-15's completion semantics, Phase 4 completes on all five ROADMAP criteria and Phase 5 is not blocked
 - [Phase 04-09]: Closed 04-08-SUMMARY.md's own stated follow-up -- removed 04-09-PLAN.md from test_phase_four_gate_names_referenced_by_plan_threat_models_all_exist's _DEFERRED_PLAN_AUDIT_ENTRIES now that this plan's Task 1 created the checkpoint-record file; the continuous gate now covers all nine 04-*-PLAN.md files' own citations (88 references, 0 missing)
+- [Phase 05-01]: Sanctioned network-capable-import exception mapping widened from the plan's stated three entries to eight, after actually deriving the AA4 suite surface against the live tree and finding tests/fixtures/aa4_purity/ (four violator fixtures) and tests/test_aa4_git_object_provider.py (D2-07's already-recorded exception) also match the plan's own stated derivation rule
 
 ### Pending Todos
 
@@ -224,9 +226,9 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-08-30T03:54:03.723Z
-Stopped at: Phase 5 context gathered
+Last session: 2026-08-30T12:20:22.781Z
+Stopped at: Completed 05-01-PLAN.md
 Phase 3 (real-evidence-acquisition) is now complete: all 8 plans committed, ROADMAP success
 criterion 3's human checkpoint ruled by the developer in a continuation session on 2026-08-29 with
 no code change. Next: Phase 4 (run-orchestration) planning.
-Resume file: .planning/phases/05-fixture-test-suite-static-verification/05-CONTEXT.md
+Resume file: None

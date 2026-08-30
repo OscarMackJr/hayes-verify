@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Complete AA4 work - D8 implementation and readiness
 status: executing
-stopped_at: Completed 05-03-PLAN.md
-last_updated: "2026-08-30T13:07:41.180Z"
+stopped_at: Completed 05-04-PLAN.md
+last_updated: "2026-08-30T13:36:01.876Z"
 last_activity: 2026-08-30
 progress:
   total_phases: 6
   completed_phases: 4
   total_plans: 35
-  completed_plans: 32
-  percent: 91
+  completed_plans: 33
+  percent: 94
 ---
 
 # Project State
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 ## Current Position
 
 Phase: 05 (fixture-test-suite-static-verification) — EXECUTING
-Plan: 4 of 6
+Plan: 5 of 6
 (`8a437982a3`, `308dc13b98`, `186fcc9a33`, `cbf4fc5cc7`, `410ea0438c`); Task 3
 (`checkpoint:human-verify gate="blocking"`, ROADMAP success criterion 3) was ruled by the developer
 in a continuation session on 2026-08-29 — all four inspection points closed, verbatim response
@@ -67,7 +67,7 @@ WR-07, WR-08 (the `cwd=`/PATH-resolution half; `timeout` was done), IN-01..05.
 
 Last activity: 2026-08-30
 
-Progress: [█████████░] 91%
+Progress: [█████████░] 94%
 
 ## Performance Metrics
 
@@ -123,6 +123,7 @@ Progress: [█████████░] 91%
 | Phase 05 P01 | 35min | 2 tasks | 2 files |
 | Phase 05 P02 | 45min | 2 tasks | 2 files |
 | Phase 05 P03 | 10min | 3 tasks | 3 files |
+| Phase 05 P04 | 55min | 3 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -202,6 +203,9 @@ Recent decisions affecting current work:
 - [Phase 05]: D5-14 gate closure: Task 2's scope covers all 19 observed-uncovered codes (12 ORCH_, 6 EVIDENCE_, 1 RUNTIME_), not only the plan text's illustrative 9-code ORCH floor
 - [Phase 05]: aa4_run_orchestration's per-seam envelope codes (ORCH_LAUNCHER/RUNTIME/EVIDENCE_ENVELOPE_*) surface in envelope[detail][underlying_results][].primary_reason, not envelope[reasons] -- measured, dedicated tests assert against the correct field
 - [Phase 05]: ORCH_RESULT_STATE_SUBSTITUTION_REFUSED is structurally unreachable via seal_blocked_run's own returned envelope; its closing test mirrors the shipped precedent for its sibling code (drive the guard directly, in a function that also drives seal_blocked_run)
+- [Phase 05-04]: Split the ruff-suppression pin into pre-existing (7, D-05's BLE001) and phase-added (1, SIM103) sets — The plan's 'no suppression exists yet' premise did not hold empirically -- 7 pre-existing BLE001 noqa comments already existed in the derived scope
+- [Phase 05-04]: Widened the D5-04 extended pin from the plan's literal 10-file list to 21 paths — The eleven-marker derivation the task itself specifies found 9 further marker-matching prior-phase test files the 10-file list omitted; both widened-pin forms measured exit 0
+- [Phase 05-04]: Documented, rather than forced, the literal 'grep -c noqa prints 1' acceptance shape — aa4_real_evidence.py already carried 4 pre-existing BLE001 noqa lines, so the true post-edit count is 5, pinned by a dedicated test rather than asserted away
 
 ### Pending Todos
 
@@ -234,8 +238,8 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-08-30T13:07:41.152Z
-Stopped at: Completed 05-03-PLAN.md
+Last session: 2026-08-30T13:36:01.851Z
+Stopped at: Completed 05-04-PLAN.md
 Phase 3 (real-evidence-acquisition) is now complete: all 8 plans committed, ROADMAP success
 criterion 3's human checkpoint ruled by the developer in a continuation session on 2026-08-29 with
 no code change. Next: Phase 4 (run-orchestration) planning.

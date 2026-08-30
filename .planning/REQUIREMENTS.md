@@ -54,7 +54,7 @@
 - [x] **TEST-01**: Each of the four modules has a fixture test suite that passes offline with no network access
 - [x] **TEST-02**: Fixture tests cover the governed-stop path for every fail-closed condition, not only the success path
 - [ ] **TEST-03**: Test fixtures contain no real credentials, tokens, or private-key material
-- [ ] **TEST-04**: The suite runs under the project's existing pytest and ruff configuration
+- [x] **TEST-04**: The suite runs under the project's existing pytest and ruff configuration
 
 ### D8 Gate Closure
 
@@ -128,7 +128,7 @@ Deferred. Tracked but not in this roadmap.
 | TEST-01 | Phase 5 | Complete |
 | TEST-02 | Phase 5 | Complete |
 | TEST-03 | Phase 5 | Pending |
-| TEST-04 | Phase 5 | Pending |
+| TEST-04 | Phase 5 | Complete |
 | GATE-01 | Phase 6 | Pending |
 | GATE-02 | Phase 6 | Pending |
 | GATE-03 | Phase 6 | Pending |

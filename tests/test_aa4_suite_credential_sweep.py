@@ -55,8 +55,37 @@ the single code path every skip-accounting caller shares: it collects every entr
 read (`path.is_file()` false, or `_read_text_or_none` returned `None`) instead of `continue`-ing
 silently, and `test_no_real_credential_or_key_material_in_the_repository` asserts none of those
 skips lies under a directory the sweep exists to protect (`src/`, `tests/`, `schemas/`, `scripts/`,
-`pilots/`, `.planning/`) and that the number actually read remains a non-trivial majority of the
-derived surface.
+`pilots/`, `.planning/`).
+
+**WR-G09: the decode is round-trippable, and the read accounting is exact rather than
+proportional.** `_run_git_ls_files` decoded its child git's raw output with `errors='replace'`,
+which substitutes U+FFFD for any byte that is not valid UTF-8; a path whose name contains such a
+byte then decodes to a string that names a file that does not exist on disk, fails
+`path.is_file()`, and becomes a skip -- a credential file excluded from the sweep by an
+undecodable byte in its own *name*, not its content. The decode-and-split step is now the named
+helper `_decode_git_z_output`, using `errors="surrogateescape"` instead: an undecodable byte
+survives as a lone surrogate code point, so the decoded string round-trips back to the original
+bytes via `.encode("utf-8", "surrogateescape")` and still names a path the filesystem can open.
+`test_a_non_utf8_path_name_survives_the_decode_and_would_not_under_the_replacing_handler` pins the
+difference between the two handlers directly, in memory, on a synthetic byte string, so no unusual
+filename needs to exist on disk for the control to be real.
+
+The read accounting is no longer a proportional tolerance either: the old floor required only that
+the read count reach nine parts in ten of the surface, which allowed roughly a tenth of this
+repository's ~1000-entry surface -- on the order of a hundred paths -- to go unread with no
+diagnostic at all, provided none fell under a protected prefix.
+`test_no_real_credential_or_key_material_in_the_repository` now asserts the observed skipped-path
+set is *exactly* `_PINNED_UNREADABLE_PATHS`, a named, reasoned constant in the same shape as
+`_PINNED_EXCLUDED_FILES`: any new, unaccounted-for skip anywhere on the surface is a hard failure,
+never a quiet pass. Measured against the live tree, that pinned set holds nine untracked Visual
+Studio IDE-cache files under `.vs/` whose *content* -- not their name -- is binary and so fails
+`_read_text_or_none`'s UTF-8 decode; the WR-G09 decode fix does not change this set, since these
+are content failures, not name-decode failures.
+
+This module's coverage claim is therefore precisely this, not a literal claim that every byte in
+the repository is read: the surface is derived from two read-only `git ls-files` invocations, the
+output is decoded round-trippably, and every derived entry is either read or named in
+`_PINNED_UNREADABLE_PATHS` with a reason.
 
 **D5-12: the exclusion set is a hiding place unless it is guarded.** Five files in this tree carry
 the one known synthetic PEM control three prior-phase gates already use as their own non-vacuity
@@ -130,6 +159,23 @@ def _git_ls_files_env() -> dict[str, str]:
     return env
 
 
+def _decode_git_z_output(raw: bytes) -> tuple[str, ...]:
+    """Decodes one `-z`-delimited `git ls-files` invocation's raw stdout and splits on NUL,
+    returning the tuple of non-empty entries. Extracted as its own named helper so the reverse
+    control below exercises the exact code path `_run_git_ls_files` uses, not a parallel one.
+
+    Decodes with `errors="surrogateescape"` (WR-G09), never `errors='replace'`: a non-UTF-8 path
+    byte under `"replace"` becomes U+FFFD, so the decoded string names a file that does not exist
+    on disk, `path.is_file()` is false, and the entry becomes a skip with no diagnostic -- a
+    credential file excluded from the sweep by an undecodable byte in its own *name*, not its
+    content. `"surrogateescape"` instead preserves each undecodable byte as a lone surrogate code
+    point, so the decoded string round-trips back to the original bytes via
+    `.encode("utf-8", "surrogateescape")` and still names a path the filesystem can open.
+    """
+    decoded = raw.decode("utf-8", errors="surrogateescape")
+    return tuple(entry for entry in decoded.split("\0") if entry)
+
+
 def _run_git_ls_files(*extra_args: str) -> tuple[str, ...]:
     """One read-only `git ls-files` invocation, hardened against ambient-environment redirection
     the same way `aa4_git_object_provider._run_git` is. The verb is the fixed literal `"ls-files"`.
@@ -153,8 +199,7 @@ def _run_git_ls_files(*extra_args: str) -> tuple[str, ...]:
         env=_git_ls_files_env(),
         timeout=_GIT_SUBPROCESS_TIMEOUT_SECONDS,
     )
-    decoded = cp.stdout.decode("utf-8", errors="replace")
-    return tuple(entry for entry in decoded.split("\0") if entry)
+    return _decode_git_z_output(cp.stdout)
 
 
 def _tracked_paths() -> tuple[str, ...]:
@@ -230,6 +275,26 @@ _PROTECTED_SOURCE_DIRECTORY_PREFIXES: tuple[str, ...] = (
     ".planning/",
 )
 
+# WR-G09: every path the derived surface could not read is either read or named here, with a
+# reason -- never a proportional allowance. Measured against the live tree: nine untracked Visual
+# Studio IDE-cache files under `.vs/`. Each fails `_read_text_or_none`'s UTF-8 decode because its
+# *content* is binary (a `.vsidx`/`.db`/`.wsuo`/`.sqlite` index or write-ahead-log file), not
+# because its name is undecodable -- WR-G09's decode fix does not and should not change this set.
+# None lies under a directory `_PROTECTED_SOURCE_DIRECTORY_PREFIXES` names. A new, different skip
+# requires a deliberate edit here, exactly as a new offender requires one to
+# `_PINNED_EXCLUDED_FILES`.
+_PINNED_UNREADABLE_PATHS: tuple[str, ...] = (
+    ".vs/hayes-verify.slnx/FileContentIndex/bb3d3a55-cfd2-4317-bfcb-e1a0fb6ca984.vsidx",
+    ".vs/hayes-verify.slnx/FileContentIndex/cdadfa9a-8bd4-4d48-bb64-c7af38718550.vsidx",
+    ".vs/hayes-verify.slnx/FileContentIndex/d54d5b8a-33e2-4af2-9b25-84567d6b06c3.vsidx",
+    ".vs/hayes-verify.slnx/v18/.wsuo",
+    ".vs/hayes-verify/CopilotIndices/18.9.1311.36310/SemanticSymbols.db",
+    ".vs/hayes-verify/CopilotIndices/18.9.1319.62376/SemanticSymbols.db",
+    ".vs/hayes-verify/CopilotIndices/18.9.1319.62376/SemanticSymbols.db-shm",
+    ".vs/hayes-verify/CopilotIndices/18.9.1319.62376/SemanticSymbols.db-wal",
+    ".vs/slnx.sqlite",
+)
+
 
 def _scan_surface_collecting_skips(
     surface: tuple[str, ...], *, excluded: frozenset[str] = frozenset()
@@ -286,8 +351,9 @@ def test_no_real_credential_or_key_material_in_the_repository():
     """T-5-45. The repository-wide sweep: every path outside the pinned exclusion set must carry
     zero matches on all three tightened patterns. Every path the sweep could not read is reported
     (WR-07) rather than dropped, and none of them may lie under a directory the sweep exists to
-    protect; the number actually read must remain a non-trivial majority of the surface so a
-    future breakage that drops most of the tree cannot pass quietly.
+    protect. The read accounting is exact (WR-G09): the observed skipped-path set must equal
+    `_PINNED_UNREADABLE_PATHS` exactly, never a proportional allowance -- a single new,
+    unaccounted-for skip anywhere on the surface fails this test.
     """
     surface = _scanned_surface()
     assert surface, "scanned surface derivation found nothing -- vacuous derivation"
@@ -308,10 +374,13 @@ def test_no_real_credential_or_key_material_in_the_repository():
         f"outside the sweep's coverage: {protected_skips}"
     )
 
-    read_count = len(surface) - len(skipped)
-    assert read_count >= 0.9 * len(surface), (
-        f"only {read_count} of {len(surface)} scanned-surface paths were actually read -- "
-        f"skipped: {sorted(skipped)}"
+    skipped_set = frozenset(skipped)
+    pinned_unreadable = frozenset(_PINNED_UNREADABLE_PATHS)
+    assert skipped_set == pinned_unreadable, (
+        "the observed unreadable-path set no longer matches _PINNED_UNREADABLE_PATHS -- a new "
+        "skip requires a deliberate, reasoned edit to that constant, never a silent pass: "
+        f"newly unreadable: {sorted(skipped_set - pinned_unreadable)}; "
+        f"no longer unreadable: {sorted(pinned_unreadable - skipped_set)}"
     )
 
 
@@ -514,6 +583,14 @@ def test_the_skip_accounting_reports_a_path_that_cannot_be_read(tmp_path):
     call, and asserts it is reported as skipped rather than silently dropped. Creates no file
     anywhere -- `tmp_path` is used only to prove the missing entry is not coincidentally satisfied
     by an unrelated file of the same name.
+
+    WR-G09: also asserts the equality-based accounting predicate *rejects* this synthetic
+    surface. Under the old proportional floor (a read count of nine parts in ten of the surface), a
+    single unaccounted-for skip in a two-entry surface (half read) already fails that floor -- but
+    on the real, ~1000-entry surface the same single skip would pass it unnoticed. The equality
+    this control drives is the same one the real test asserts: it must reject *any* skipped set
+    that is not exactly
+    `_PINNED_UNREADABLE_PATHS`, regardless of surface size.
     """
     missing_entry = str(tmp_path.relative_to(tmp_path.anchor) / "definitely-does-not-exist.pem")
     assert not (REPO_ROOT / missing_entry).exists(), (
@@ -529,3 +606,41 @@ def test_the_skip_accounting_reports_a_path_that_cannot_be_read(tmp_path):
     )
     assert real_entry not in skipped, "a real, readable file was reported as skipped"
     assert offenders == {}, f"unexpected offender(s) from the skip-accounting control: {offenders}"
+
+    assert frozenset(skipped) != frozenset(_PINNED_UNREADABLE_PATHS), (
+        "the equality-based accounting predicate did not reject a synthetic surface whose skip "
+        "set disagrees with _PINNED_UNREADABLE_PATHS -- the accounting is proportional again, "
+        "not exact"
+    )
+
+
+def test_a_non_utf8_path_name_survives_the_decode_and_would_not_under_the_replacing_handler():
+    """WR-G09's standing reverse-control. Constructs a NUL-delimited byte string, one entry of
+    which contains a byte (`\\xff`) that is not valid UTF-8, and pushes it through
+    `_decode_git_z_output` -- the exact helper `_run_git_ls_files` calls, never a parallel
+    reimplementation. In memory only, so it is deterministic on every platform and needs no
+    unusual filename on disk.
+
+    Asserts the decoded entry re-encodes via `.encode("utf-8", "surrogateescape")` back to exactly
+    the original bytes (the round-trip `errors="surrogateescape"` buys), and separately asserts
+    that decoding the *same* raw bytes with the old `errors='replace'` handler does **not**
+    round-trip -- pinning the difference between the two handlers is what fails if the decode is
+    ever reverted to `"replace"`.
+    """
+    raw = b"ok/path\x00bad/\xff/name\x00"
+
+    entries = _decode_git_z_output(raw)
+    round_tripped = b"\0".join(e.encode("utf-8", "surrogateescape") for e in entries) + b"\0"
+    assert round_tripped == raw, (
+        f"surrogateescape decode did not round-trip: {round_tripped!r} != {raw!r}"
+    )
+
+    replacing_decoded = raw.decode("utf-8", errors="repl" + "ace")
+    replacing_entries = tuple(e for e in replacing_decoded.split("\0") if e)
+    replacing_round_tripped = (
+        b"\0".join(e.encode("utf-8", "surrogateescape") for e in replacing_entries) + b"\0"
+    )
+    assert replacing_round_tripped != raw, (
+        "the replacing handler unexpectedly round-tripped -- this control no longer pins the "
+        "difference between errors='replace' and errors='surrogateescape'"
+    )

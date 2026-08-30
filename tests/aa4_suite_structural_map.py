@@ -105,13 +105,38 @@ VOLATILE_KEY_MARKERS: tuple[str, ...] = (
     "generated",
 )
 
-# WR-10: value shapes that are volatile regardless of the key they are stored under. Checked as a
+# WR-G10: value shapes that are volatile regardless of the key they are stored under. Checked as a
 # *full* match against the entire string -- never a substring search inside prose -- so a reason
 # sentence or a repo-relative file path can never trip these; only a value that IS, in its
-# entirety, one of these three shapes can.
-_ISO_TIMESTAMP_VALUE_PATTERN = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z?")
-_FULL_HEX_SHA_VALUE_PATTERN = re.compile(r"[0-9a-fA-F]{40,}")
-_SHORT_HEX_SHA_VALUE_PATTERN = re.compile(r"[0-9a-fA-F]{7,12}")
+# entirety, one of these shapes can.
+#
+# The timestamp pattern now admits either date/time separator ("T" or a space) and either zone
+# designator (a literal "Z" or a numeric UTC offset, with or without its colon) -- WR-G10 measured
+# that every `collected_at_utc`/`window_start_utc` value this repository's own fixtures and
+# provenance actually write uses the numeric-offset form (`+00:00`), which the prior Z-only pattern
+# never matched, so the gap was invisible to the one control that used the Z form.
+_ISO_TIMESTAMP_VALUE_PATTERN = re.compile(
+    r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?"
+)
+# The two former hex ranges ({40,} and {7,12}) left a hole between 13 and 39 characters -- a git
+# object id longer than the short `--short` default and shorter than a full id was invisible to
+# both. Collapsed into one continuous range with no upper bound (WR-G10).
+_HEX_ID_VALUE_PATTERN = re.compile(r"[0-9a-fA-F]{7,}")
+
+# WR-G10's integer/float decision, made explicit rather than left silent: only string values are
+# inspected by `contains_volatile_measurement`. An integer epoch or a float duration committed
+# under an innocuous key (e.g. `{"stamp": 1756500000}`) therefore passes uninspected. This is a
+# narrower guarantee than the string-shape checks above, accepted here because every concretely
+# observed volatile numeric field in this map's own history (`module_code_counts`'s per-module
+# integers, in particular) is legitimate derived content, not a measurement landmine -- widening to
+# a numeric epoch-range check would risk flagging those. If a genuinely volatile bare integer or
+# float is ever found in the committed map, extend this function with a numeric shape check and its
+# own control rather than reworking this narrower rule silently.
+#
+# WR-G10's false-positive allowlist: none was needed. The reverse-control below proves the widened
+# hex range still does not flag the four classes of value the map legitimately contains (a test
+# node id, a governed-stop reason code, a repo-relative POSIX path, a credential-sweep reason
+# sentence), so no pinned allowlist of literal non-volatile hex-letter words was required.
 
 
 def _key_matches_marker(key: str, marker: str) -> bool:
@@ -127,12 +152,11 @@ def _key_matches_marker(key: str, marker: str) -> bool:
 
 
 def _value_looks_volatile(text: str) -> bool:
-    """WR-10: an ISO-8601 timestamp, a full git object id, or a short hex SHA, committed as a
-    value under any key name at all -- the exact gap a key-name-only predicate cannot see."""
+    """WR-G10: an ISO-8601-shaped timestamp (either separator, either zone designator) or a hex
+    git object id of any length from 7 characters up, committed as a value under any key name at
+    all -- the exact gap a key-name-only predicate cannot see."""
     return bool(
-        _ISO_TIMESTAMP_VALUE_PATTERN.fullmatch(text)
-        or _FULL_HEX_SHA_VALUE_PATTERN.fullmatch(text)
-        or _SHORT_HEX_SHA_VALUE_PATTERN.fullmatch(text)
+        _ISO_TIMESTAMP_VALUE_PATTERN.fullmatch(text) or _HEX_ID_VALUE_PATTERN.fullmatch(text)
     )
 
 

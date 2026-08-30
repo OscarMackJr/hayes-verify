@@ -248,9 +248,41 @@ def test_the_map_contains_no_volatile_measurement() -> None:
         "an ISO-8601 timestamp value under an innocuous key was not caught"
     )
 
+    # WR-G10, one control per widened dimension -- each fails if that dimension is narrowed back.
+    assert contains_volatile_measurement({"note": "2026-08-29T00:00:00+00:00"}), (
+        "the numeric-offset timestamp form (with colon) was not caught -- this is the form this "
+        "repository's own fixtures and provenance actually write"
+    )
+    assert contains_volatile_measurement({"note": "2026-08-29T00:00:00+0000"}), (
+        "the numeric-offset timestamp form (without colon) was not caught"
+    )
+    assert contains_volatile_measurement({"note": "2026-08-30 14:51:06Z"}), (
+        "the space-separated timestamp form was not caught"
+    )
+    assert contains_volatile_measurement({"tag": "a4617a4cb4dd0000"}), (
+        "a 16-character hex id -- previously invisible in the hole between the two hex ranges -- "
+        "was not caught"
+    )
+
     # And the narrowing itself: the legitimate module_code_counts key must still pass clean even
     # though its last token ('counts') contains the widened 'count' marker as a raw substring.
     assert not contains_volatile_measurement({"module_code_counts": {"aa4_run_orchestration": 29}}), (
         "the token-exact narrowing of the 'count' marker regressed -- module_code_counts must not "
         "be flagged"
     )
+
+    # WR-G10's negative half, kept honest: the four classes of value the map legitimately contains
+    # must never trip the widened predicate. A widened pattern that flags one of these is a false
+    # positive that must be visible as a failing control here, not as a mysterious red golden gate.
+    assert not contains_volatile_measurement(
+        {"entry": "tests/test_aa4_suite_governed_stops.py::test_result_state_guard_refuses_a_non_result_state_value"}
+    ), "a test node id was flagged as volatile"
+    assert not contains_volatile_measurement({"code": "ORCH_AUTHORIZATION_NOT_ACTIVE"}), (
+        "a governed-stop reason-code name was flagged as volatile"
+    )
+    assert not contains_volatile_measurement({"path": "src/hayes_verify/aa4_real_evidence.py"}), (
+        "a repo-relative POSIX path was flagged as volatile"
+    )
+    assert not contains_volatile_measurement(
+        {"reason": "gate test file: carries the known synthetic PEM control as its own non-vacuity proof"}
+    ), "a credential-sweep exclusion reason sentence was flagged as volatile"

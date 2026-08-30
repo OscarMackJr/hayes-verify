@@ -28,19 +28,22 @@ that treats a `**` segment as zero-or-more path segments -- agreeing with what r
 (measured this session: `--show-files` reaches all nine `tests/fixtures/aa4_purity/*.py` files) and
 with `05-04-PLAN.md`'s own `<glob_correction>` shell note.
 
-**D5-05's suppression gate (T-5-35/T-5-36).** `test_the_only_ruff_suppression_is_the_documented_one`
-pins the exact `(file, rule-code)` set of suppression comments across the `src/hayes_verify/aa4_*.py`
-surface. Widened this phase (CR-02) to recognise every directive form ruff itself honours: a
-line-scoped directive naming one or more comma-separated codes, a file-scoped directive naming no
-code at all (the widest possible suppression, applying to every rule in the whole file), a
-file-scoped directive naming codes, and any of these written in upper case. A directive naming no
-code is reported as a sentinel string rather than as an empty result, so the widest suppression can
-never be silently absent from the pinned set. The set is not empty at this phase's start: seven
-pre-existing line-scoped BLE001 suppressions already exist (D-05's "classify, never propagate"
-convention, predating this phase -- `_PRE_EXISTING_RUFF_SUPPRESSIONS` below). This phase adds
-exactly one more, `SIM103` on `aa4_real_evidence.py`'s flagged `second` clause
-(`_PHASE_5_ADDED_RUFF_SUPPRESSIONS`), together with a check that its rationale words are present so
-a bare suppression can't survive a future edit that strips the explanation.
+**D5-05's suppression gate (T-5-35/T-5-36/T-5-122).** `test_the_only_ruff_suppression_is_the_documented_one`
+pins the exact `(file, rule-code)` set of suppression comments across the *full derived AA4 lint
+surface* -- widened this phase from the `src/hayes_verify/aa4_*.py` subset (CR-04: the narrower
+scan is what let a second suppression added by this phase arrive without ever widening the pin).
+The scanner recognises every directive form ruff itself honours (CR-02): a line-scoped directive
+naming one or more comma-separated codes, a file-scoped directive naming no code at all (the widest
+possible suppression, applying to every rule in the whole file), a file-scoped directive naming
+codes, and any of these written in upper case. A directive naming no code is reported as a sentinel
+string rather than as an empty result, so the widest suppression can never be silently absent from
+the pinned set. The set is not empty at this phase's start: eight pre-existing line-scoped BLE001
+suppressions already exist across Phases 1-4 (D-05's "classify, never propagate" convention,
+predating this phase -- `_PRE_EXISTING_RUFF_SUPPRESSIONS` below). This phase adds two: `SIM103` on
+`aa4_real_evidence.py`'s flagged `second` clause, and a BLE001 suppression on
+`tests/test_aa4_suite_checkpoint_record.py`'s broad catch that must also observe pytest's own
+`Skipped` type (`_PHASE_5_ADDED_RUFF_SUPPRESSIONS`), each with a check that its own rationale words
+are present so a bare suppression can't survive a future edit that strips the explanation.
 
 **The ruff-configuration gate (T-5-121, CR-02).** `pyproject.toml`'s `[tool.ruff]` table is pinned
 too: `test_ruff_configuration_carries_no_repository_wide_suppression_key` asserts it carries no
@@ -318,17 +321,34 @@ def _find_ruff_suppressions(paths: list[Path]) -> set[tuple[str, str]]:
 
 
 # Deviation, recorded in 05-04-SUMMARY.md: D5-05's plan text assumed a zero-suppression starting
-# point ("no suppression exists yet"), measured only against ruff's own error output -- which never
-# reports rule `BLE001` because it is not in ruff's default rule selection (`pyproject.toml`
-# selects nothing explicitly). Running the scanner below against the real tree found seven
-# pre-existing suppression comments naming that rule, one per file, each already carrying its own
-# inline rationale citing D-05 ("classify, never propagate"). These predate this phase and are not
-# new suppressions this phase is choosing to permit -- they are Phase 1-4's own documented
+# point ("no suppression exists yet"). Running the scanner below against the real tree found
+# pre-existing suppression comments naming rule BLE001, each already carrying its own inline
+# rationale citing D-05 ("classify, never propagate"). These predate this phase and are not new
+# suppressions this phase is choosing to permit -- they are Phase 1-4's own documented
 # exception-handling convention.
+#
+# Correction (05-11, CR-04): an earlier version of this comment claimed ruff's own error output
+# never reports rule BLE001 because that rule sits outside ruff's default rule selection. That
+# claim is measurably false in this tree. Two commands establish the correction, both re-runnable:
+# `./.venv/Scripts/python.exe -m ruff check --show-settings src/hayes_verify/aa4_real_evidence.py`
+# lists blind-except under `linter.rules.enabled`, and a bare `except Exception:` written to a
+# throwaway file under `.pytest-temp/` and linted in-tree reports exactly one BLE001 finding. The
+# true reason ruff reports zero BLE001 findings on the AA4 surface is that the suppression comments
+# below already suppress it -- cause and effect inverted in the earlier text, which is the same
+# class of defect this file exists to gate.
+#
+# CR-04's second correction: the scan below was previously scoped to `src/hayes_verify/aa4_*.py`
+# (8 of the 47-file derived AA4 lint surface), which is why a second suppression this phase added,
+# on a `tests/` file, arrived without ever widening `_PHASE_5_ADDED_RUFF_SUPPRESSIONS`. The scan is
+# now driven by `_derive_aa4_lint_surface()`, the same derivation every other Phase 5 gate uses, and
+# the re-derived set below adds one pre-existing suppression on a prior-phase test file (D5-04: that
+# file itself is not modified) and the genuinely-missed phase-5 addition.
+#
 # Splitting the pinned set into "pre-existing" and "added by this phase" keeps D5-05's literal claim
 # ("SIM103 is closed by exactly one line-scoped suppression, this phase's one documented exception")
-# true and checkable, while still pinning the scanner to the true, complete set found on disk --
-# never a hand-picked subset compared only to itself (T-2-43's shape).
+# checkable against the pre-existing-BLE001 subset, while pinning the scanner to the true, complete
+# set found on disk -- never a hand-picked subset compared only to itself (T-2-43's shape). This
+# phase in fact adds two documented suppressions; see `_PHASE_5_ADDED_RUFF_SUPPRESSIONS` below.
 _PRE_EXISTING_RUFF_SUPPRESSIONS: frozenset[tuple[str, str]] = frozenset(
     {
         ("src/hayes_verify/aa4_fixture_evidence_provider.py", "BLE001"),
@@ -338,41 +358,68 @@ _PRE_EXISTING_RUFF_SUPPRESSIONS: frozenset[tuple[str, str]] = frozenset(
         ("src/hayes_verify/aa4_real_evidence.py", "BLE001"),
         ("src/hayes_verify/aa4_run_orchestration.py", "BLE001"),
         ("src/hayes_verify/aa4_run_record_sink.py", "BLE001"),
+        ("tests/test_aa4_run_orchestration_checkpoint_record.py", "BLE001"),
     }
 )
-assert len(_PRE_EXISTING_RUFF_SUPPRESSIONS) == 7
+assert len(_PRE_EXISTING_RUFF_SUPPRESSIONS) == 8
 
-# Task 2: the single suppression this phase adds -- D5-05's one documented byte-level exception.
-# A second suppression added by this phase requires a deliberate edit to this constant and cannot
-# arrive quietly (T-5-35).
+# The two suppressions this phase adds -- D5-05's documented exceptions. CR-04 found the second: a
+# suppression comment naming BLE001 on `tests/test_aa4_suite_checkpoint_record.py`'s broad catch,
+# added by this phase but invisible to the pre-05-11 `src/`-only scan. A third suppression added by
+# this phase now requires a deliberate edit to this constant and cannot arrive quietly (T-5-35).
 _PHASE_5_ADDED_RUFF_SUPPRESSIONS: frozenset[tuple[str, str]] = frozenset(
-    {("src/hayes_verify/aa4_real_evidence.py", "SIM103")}
+    {
+        ("src/hayes_verify/aa4_real_evidence.py", "SIM103"),
+        ("tests/test_aa4_suite_checkpoint_record.py", "BLE001"),
+    }
 )
-assert len(_PHASE_5_ADDED_RUFF_SUPPRESSIONS) == 1
+assert len(_PHASE_5_ADDED_RUFF_SUPPRESSIONS) == 2
 
-# The rationale words the suppression's adjacent comment must carry (D5-05) -- so a future edit
-# that strips the explanation and leaves a bare suppression behind fails this test (T-5-36).
-_SUPPRESSION_RATIONALE_WORDS: tuple[str, ...] = ("deliberately uniform", "900ecc7b10")
+# The rationale words each phase-added suppression's adjacent comment must carry (D5-05), keyed by
+# the same (file, code) pair the suppression is pinned under -- so a future edit that strips either
+# explanation and leaves a bare suppression behind fails this test (T-5-36).
+_SUPPRESSION_RATIONALE_WORDS: dict[tuple[str, str], tuple[str, ...]] = {
+    ("src/hayes_verify/aa4_real_evidence.py", "SIM103"): ("deliberately uniform", "900ecc7b10"),
+    ("tests/test_aa4_suite_checkpoint_record.py", "BLE001"): ("pytest's own", "skipped type"),
+}
 
 _DOCUMENTED_RUFF_SUPPRESSIONS: frozenset[tuple[str, str]] = (
     _PRE_EXISTING_RUFF_SUPPRESSIONS | _PHASE_5_ADDED_RUFF_SUPPRESSIONS
 )
 
 
+def _lint_surface_paths() -> list[Path]:
+    """The full derived AA4 lint surface as absolute paths, sorted -- CR-04's fix. Driven by
+    `_derive_aa4_lint_surface()`, the same derivation every other Phase 5 gate uses, rather than a
+    second `src/`-only glob that structurally cannot reach a suppression added to a test file.
+    """
+    return sorted(REPO_ROOT / entry for entry in _derive_aa4_lint_surface())
+
+
 def test_the_only_ruff_suppression_is_the_documented_one() -> None:
-    """T-5-35/T-5-36: "passes clean" must not come to mean "everything inconvenient was
-    suppressed," and the one documented exception must not widen into an edit of verified Phase 3
-    logic. Scoped to `src/hayes_verify/aa4_*.py` -- the surface D5-05's suppression lives on.
+    """T-5-35/T-5-36/T-5-122: "passes clean" must not come to mean "everything inconvenient was
+    suppressed," and the one documented `src/` exception must not widen into an edit of verified
+    Phase 3 logic. Scoped to the full derived AA4 lint surface (CR-04) -- not a `src/`-only subset
+    that cannot see a suppression added to a test file.
 
     Pins the *complete* set found on disk (`_PRE_EXISTING_RUFF_SUPPRESSIONS |
     _PHASE_5_ADDED_RUFF_SUPPRESSIONS`), not a hand-picked subset -- see the module-level comment
     above for why the pre-existing D-05 `BLE001` suppressions are accounted for separately from
     what this phase itself adds.
     """
-    src_surface = sorted((REPO_ROOT / "src" / "hayes_verify").glob("aa4_*.py"))
-    assert src_surface, "src/hayes_verify aa4_*.py surface derivation found nothing -- vacuous"
+    surface = _lint_surface_paths()
+    assert surface, "AA4 lint surface derivation found nothing -- vacuous"
 
-    found = _find_ruff_suppressions(src_surface)
+    # Non-vacuity, mandatory (T-5-122): the scan surface must actually reach test files and must
+    # exceed the old 8-file `src/hayes_verify/aa4_*.py` subset, so a future narrowing back to that
+    # subset fails here rather than silently shrinking the scan CR-04 exists to widen.
+    assert len(surface) > 8, f"lint surface unexpectedly narrow: {len(surface)} files"
+    relative_surface = [path.relative_to(REPO_ROOT).as_posix() for path in surface]
+    assert any(entry.startswith("tests/") for entry in relative_surface), (
+        "lint surface carries no tests/ path -- the CR-04 widening did not take effect"
+    )
+
+    found = _find_ruff_suppressions(surface)
     assert found == set(_DOCUMENTED_RUFF_SUPPRESSIONS), (
         f"undocumented ruff suppression(s) found: {found - set(_DOCUMENTED_RUFF_SUPPRESSIONS)}; "
         f"documented suppression(s) no longer present: "
@@ -392,12 +439,12 @@ def test_the_only_ruff_suppression_is_the_documented_one() -> None:
         "SIM999"
     }
 
-    # T-5-36: the suppression's rationale must be present inline in the module, not only in this
-    # test -- a future edit that strips the explanation and leaves a bare suppression behind must
-    # fail this test.
+    # T-5-36: each phase-added suppression's rationale must be present inline in the file that
+    # carries it, not only in this test -- a future edit that strips either explanation and leaves
+    # a bare suppression behind must fail this test.
     for entry, code in _PHASE_5_ADDED_RUFF_SUPPRESSIONS:
         suppressed_text = (REPO_ROOT / entry).read_text(encoding="utf-8").lower()
-        for word in _SUPPRESSION_RATIONALE_WORDS:
+        for word in _SUPPRESSION_RATIONALE_WORDS[(entry, code)]:
             assert word.lower() in suppressed_text, (
                 f"{entry} carries {code} but its rationale is missing the word/phrase {word!r}"
             )

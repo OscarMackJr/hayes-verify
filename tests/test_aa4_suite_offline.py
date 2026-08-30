@@ -129,8 +129,8 @@ _NETWORK_CAPABLE_MODULES: frozenset[str] = frozenset(
 _AA4_SUITE_SEARCH_DIRS: tuple[str, ...] = ("src/hayes_verify", "tests")
 _IGNORED_DIRS: frozenset[str] = frozenset({"__pycache__", ".pytest-temp", ".venv", ".git"})
 
-# The eight sanctioned exceptions to the derived AA4 suite surface below -- each an exception to a
-# derived surface, never an enumeration of the surface itself (T-2-43's shape): a ninth, unlisted
+# The nine sanctioned exceptions to the derived AA4 suite surface below -- each an exception to a
+# derived surface, never an enumeration of the surface itself (T-2-43's shape): a tenth, unlisted
 # importer fails this gate.
 #
 # This mapping was widened from three entries to eight after actually running the derivation
@@ -144,12 +144,18 @@ _IGNORED_DIRS: frozenset[str] = frozenset({"__pycache__", ".pytest-temp", ".venv
 # `subprocess.run`. Narrowing the derivation instead, to force the count back to three, would mean
 # excluding real files from the scan solely to make a number match -- the grep-gate shape
 # `CLAUDE.md` exists to forbid. Widening the sanctioned list to what the derivation actually and
-# correctly finds keeps the gate genuinely non-vacuous: a ninth importer still fails it.
+# correctly finds keeps the gate genuinely non-vacuous: a tenth importer still fails it.
+#
+# Widened again, eight to nine, by plan 05-05's Task 1: `tests/test_aa4_suite_credential_sweep.py`
+# imports `subprocess` to run two read-only `git ls-files` invocations deriving D5-11's
+# repository-wide scanned surface -- the same shape of grant `aa4_git_object_provider.py` and
+# `test_aa4_git_object_provider.py` already have, for the same reason (shelling out to `git`).
 _SANCTIONED_NETWORK_CAPABLE_IMPORTS: dict[str, frozenset[str]] = {
     "src/hayes_verify/aa4_git_object_provider.py": frozenset({"subprocess"}),
     "tests/aa4_suite_netblock.py": frozenset({"socket"}),
     "tests/test_aa4_suite_offline.py": frozenset({"socket"}),
     "tests/test_aa4_git_object_provider.py": frozenset({"subprocess"}),
+    "tests/test_aa4_suite_credential_sweep.py": frozenset({"subprocess"}),
     "tests/fixtures/aa4_purity/violator_toplevel_network.py": frozenset({"socket"}),
     "tests/fixtures/aa4_purity/violator_function_local_subprocess.py": frozenset({"subprocess"}),
     "tests/fixtures/aa4_purity/violator_aliased_from_import.py": frozenset({"http"}),

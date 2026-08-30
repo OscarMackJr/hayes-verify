@@ -2,8 +2,9 @@
 two-limits record.
 
 **The pair this module and `tests/aa4_suite_netblock.py` write down together, as an asserted fact
-rather than prose a reader has to trust:**
-the socket block covers the in-process channel and not the subprocess channel; the
+rather than prose a reader has to trust (WR-G13: narrowed to what the block actually does, not
+what would be flattering to claim):**
+the socket block covers the seven named in-process entry points and not the subprocess channel, and not every in-process channel; the
 import-confinement gate below bounds *who may import* a network-capable module and says nothing
 about what any test *attempts at run time*. Neither mechanism alone supports the sentence "the
 suite cannot reach the network," and the phase record must not contain that sentence.
@@ -570,8 +571,21 @@ _NETBLOCK_REQUIRED_CLAIMS: tuple[str, ...] = (
     "The pytest configuration in `pyproject.toml` is deliberately left unmodified",
 )
 _OFFLINE_REQUIRED_CLAIMS: tuple[str, ...] = (
-    "the socket block covers the in-process channel and not the subprocess channel",
+    (
+        "the socket block covers the seven named in-process entry points and not the subprocess "
+        "channel, and not every in-process channel"
+    ),
     "that opt-in limit is what keeps the block from silently becoming unconditional",
+)
+
+# WR-G13: the sentence the pinned claim above replaced. `_OFFLINE_REQUIRED_CLAIMS[0]` used to pin
+# this sentence as present; it overclaimed relative to `aa4_suite_netblock.__doc__`'s own WR-04
+# paragraph, which names `socket.socket.listen`, `socket.socket.accept`, and direct `_socket.socket`
+# use as channels the block leaves open -- the block covers *part* of the in-process channel, not
+# all of it. Asserted ABSENT below so a future edit that restores this flattering wording fails a
+# named test rather than passing silently.
+_RETIRED_OVERCLAIMING_SENTENCE = (
+    "the socket block covers the in-process channel and not the subprocess channel"
 )
 
 
@@ -580,6 +594,9 @@ def test_offline_claim_records_both_channels_and_their_limits() -> None:
     check. This is the enforcing mechanism behind D5-08's "write the narrower true claim"
     requirement: removing any one of the named sentences from either module's docstring makes
     this test fail, because each assertion is the sentence itself, not a word drawn from it.
+
+    WR-G13 also requires the retired overclaiming sentence to be absent from both docstrings --
+    presence there previously contradicted `aa4_suite_netblock.__doc__`'s own WR-04 paragraph.
     """
     netblock_doc = aa4_suite_netblock.__doc__ or ""
     this_doc = __doc__ or ""
@@ -588,6 +605,13 @@ def test_offline_claim_records_both_channels_and_their_limits() -> None:
         assert claim in netblock_doc, f"aa4_suite_netblock.__doc__ is missing claim: {claim!r}"
     for claim in _OFFLINE_REQUIRED_CLAIMS:
         assert claim in this_doc, f"test_aa4_suite_offline.__doc__ is missing claim: {claim!r}"
+
+    assert _RETIRED_OVERCLAIMING_SENTENCE not in netblock_doc, (
+        "aa4_suite_netblock.__doc__ has regained the retired overclaiming sentence (WR-G13)"
+    )
+    assert _RETIRED_OVERCLAIMING_SENTENCE not in this_doc, (
+        "test_aa4_suite_offline.__doc__ has regained the retired overclaiming sentence (WR-G13)"
+    )
 
 
 def test_offline_claim_predicate_fails_when_the_sentence_is_removed() -> None:
@@ -599,3 +623,22 @@ def test_offline_claim_predicate_fails_when_the_sentence_is_removed() -> None:
     stripped_doc = "This docstring intentionally says nothing about any channel or any limit."
     for claim in _NETBLOCK_REQUIRED_CLAIMS + _OFFLINE_REQUIRED_CLAIMS:
         assert claim not in stripped_doc
+    assert _RETIRED_OVERCLAIMING_SENTENCE not in stripped_doc
+
+
+def test_the_netblock_docstring_names_its_own_target_count() -> None:
+    """WR-G12: the netblock docstring's target count is derived from `_PATCH_TARGETS` and
+    asserted, so it can never again disagree with the tuple. Formatted at assertion time, not
+    written as a literal, so adding or removing a patch target without updating the docstring
+    fails this test.
+    """
+    doc = aa4_suite_netblock.__doc__ or ""
+    correct_count = len(aa4_suite_netblock._PATCH_TARGETS)
+    correct_probe = f"blocks {correct_count} in-process socket entry points"
+    assert correct_probe in doc, f"aa4_suite_netblock.__doc__ is missing: {correct_probe!r}"
+
+    # Non-vacuity: a deliberately wrong count must NOT be present, proving this assertion
+    # discriminates on the real count rather than matching any prose about "entry points".
+    wrong_count = correct_count + 1
+    wrong_probe = f"blocks {wrong_count} in-process socket entry points"
+    assert wrong_probe not in doc, f"unexpectedly found a wrong-count probe: {wrong_probe!r}"

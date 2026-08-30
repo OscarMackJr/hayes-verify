@@ -1,4 +1,4 @@
-"""A `-p`-loaded pytest plugin that blocks eight in-process socket entry points.
+"""A `-p`-loaded pytest plugin that blocks 7 in-process socket entry points.
 
 **What this covers, and what it does not (D5-08).** This mechanism blocks exactly these channels:
 `socket.socket.connect`, `socket.socket.connect_ex`, `socket.socket.sendto`,

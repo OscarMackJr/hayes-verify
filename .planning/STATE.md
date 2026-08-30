@@ -225,6 +225,18 @@ None yet.
 
 - Phase 4's D4-15 blocking human checkpoint (04-09-PLAN.md Task 3) has NOT been performed -- recorded as RULING NOT PERFORMED in 04-09-SUMMARY.md. Per D3-29/D4-15's completion semantics this does not block Phase 4's own completion or Phase 5; Phase 6's GATE-02 is where the scope judgement on the write capability and PASS-capable aggregation is formally required.
 
+- Phase 5's D5-13 blocking human checkpoint (05-06-PLAN.md Task 3) has NOT been performed -- recorded
+  as RULING NOT PERFORMED in 05-06-SUMMARY.md. On 2026-08-30 the developer was presented with the
+  prepared recommendation and explicitly chose to leave the checkpoint unperformed rather than rule
+  on the substance. That choice is an acceptance of the recorded absence, NOT an approval of the
+  recommendation, and no ruling on vocabulary completeness should be inferred from it. Two questions
+  therefore remain open for Phase 6's gate review: (a) whether the union of the four reason
+  vocabularies covers every governed-stop condition Phases 1-4's criteria name -- the true D5-01
+  residual, which the coverage gate structurally cannot see; and (b) whether ROADMAP.md line 175's
+  eight-condition list is the complete enumeration or an illustrative subset, since Phase 4's own
+  UNRESOLVED/EXECUTION_BLOCKED governed-stop family has codes and coverage but is not among the
+  eight. D5-13 and D4-15 remain separate judgements and neither touches the other.
+
 ### Quick Tasks Completed
 
 | # | Description | Date | Commit | Directory |

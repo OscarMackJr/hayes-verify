@@ -17,22 +17,63 @@ non-vacuity control proving the predicate can actually fire.
 
 from __future__ import annotations
 
+import itertools
 import json
 
 from aa4_suite_coverage_analyser import MODULE_REASON_PREFIXES, module_owned_reason_codes
 from aa4_suite_structural_map import (
     GOLDEN_PATH,
+    _classify_credential_sweep_exclusion,
     build_structural_map,
     contains_volatile_measurement,
     serialize_structural_map,
 )
 
 
+def _diverging_map_message(produced: str, golden: str) -> str:
+    """WR-11's comparison helper -- exercised by both the real assertion below and its own control,
+    never a parallel copy of the same logic. `produced` and `golden` must already be known unequal.
+
+    If the two strings' `splitlines()` results agree, the divergence is in trailing bytes only (a
+    trailing newline or a CRLF setting, the most likely divergence on this Windows tree) and the
+    prior `zip`-based line scan reported `<missing>` against `<missing>` for exactly this case --
+    diagnosed here instead, by name, with the actual trailing bytes shown. Otherwise the line scan
+    uses `itertools.zip_longest` (never bare `zip`, which silently stops at the shorter list) so a
+    genuine length difference reports the true first differing line rather than stopping early."""
+    produced_lines = produced.splitlines()
+    golden_lines = golden.splitlines()
+
+    if produced_lines == golden_lines:
+        return (
+            "golden structural map differs only in trailing bytes (no line differs) -- most likely "
+            f"a trailing-newline or CRLF difference: produced ends {produced[-8:]!r}, golden ends "
+            f"{golden[-8:]!r}"
+        )
+
+    _missing = object()
+    first_diff = next(
+        (
+            i
+            for i, (a, b) in enumerate(
+                itertools.zip_longest(produced_lines, golden_lines, fillvalue=_missing)
+            )
+            if a != b
+        ),
+    )
+    produced_display = produced_lines[first_diff] if first_diff < len(produced_lines) else "<missing>"
+    golden_display = golden_lines[first_diff] if first_diff < len(golden_lines) else "<missing>"
+    return (
+        f"golden structural map diverged at line {first_diff + 1}:\n"
+        f"  produced: {produced_display}\n"
+        f"  golden:   {golden_display}"
+    )
+
+
 def test_structural_map_matches_the_golden_byte_for_byte() -> None:
     """D5-15/D4-03's shape. Build fresh (twice, to also confirm `serialize_structural_map` is
     deterministic within this one session), compare one of the two fresh builds against the
-    committed golden file, and report the first diverging line on mismatch rather than a bare
-    `assert produced == golden` -- a golden failure must be diagnosable."""
+    committed golden file, and report a diagnosable message on mismatch rather than a bare
+    `assert produced == golden` -- a golden failure must be diagnosable (WR-11)."""
     first_build = serialize_structural_map(build_structural_map())
     second_build = serialize_structural_map(build_structural_map())
     assert first_build == second_build, (
@@ -45,21 +86,25 @@ def test_structural_map_matches_the_golden_byte_for_byte() -> None:
     golden = GOLDEN_PATH.read_text(encoding="utf-8")
 
     if produced != golden:
-        produced_lines = produced.splitlines()
-        golden_lines = golden.splitlines()
-        first_diff = next(
-            (
-                i
-                for i, (a, b) in enumerate(zip(produced_lines, golden_lines))
-                if a != b
-            ),
-            min(len(produced_lines), len(golden_lines)),
-        )
-        raise AssertionError(
-            f"golden structural map diverged at line {first_diff + 1}:\n"
-            f"  produced: {produced_lines[first_diff] if first_diff < len(produced_lines) else '<missing>'}\n"
-            f"  golden:   {golden_lines[first_diff] if first_diff < len(golden_lines) else '<missing>'}"
-        )
+        raise AssertionError(_diverging_map_message(produced, golden))
+
+
+def test_a_trailing_byte_only_divergence_is_diagnosed_by_name() -> None:
+    """WR-11's non-vacuity control. Constructs two strings whose `splitlines()` results are
+    identical but whose bytes are not -- a trailing-newline difference, exactly the case the prior
+    `zip`-based scan reported as `<missing>` against `<missing>`. Runs the same comparison helper
+    the real assertion above uses, never a parallel copy, and asserts the message names the
+    trailing-byte case rather than falling through to a line-number report."""
+    produced = '{\n  "a": 1\n}\n'
+    golden = '{\n  "a": 1\n}'  # identical content, missing only the trailing newline
+    assert produced != golden
+    assert produced.splitlines() == golden.splitlines()
+
+    message = _diverging_map_message(produced, golden)
+    assert "trailing" in message, f"trailing-byte divergence was not diagnosed by name: {message}"
+    assert "<missing>" not in message, (
+        f"trailing-byte divergence still fell through to the uninformative <missing> report: {message}"
+    )
 
 
 def test_the_committed_map_carries_the_expected_structural_properties() -> None:
@@ -88,11 +133,78 @@ def test_the_committed_map_carries_the_expected_structural_properties() -> None:
             f"exclusion entry {entry!r} carries an empty or non-string reason: {reason!r}"
         )
 
+    # WR-12(2): reconcile module_code_counts against reason_codes rather than checking only that
+    # two lists are non-empty. A map whose lint_surface had collapsed to one entry, or whose counts
+    # summed to something other than the code total, must fail this test.
+    module_code_counts = record["module_code_counts"]
+    assert set(module_code_counts) == set(MODULE_REASON_PREFIXES), (
+        "module_code_counts keys disagree with MODULE_REASON_PREFIXES -- "
+        f"missing: {sorted(set(MODULE_REASON_PREFIXES) - set(module_code_counts))}; "
+        f"extra: {sorted(set(module_code_counts) - set(MODULE_REASON_PREFIXES))}"
+    )
+    assert all(count > 0 for count in module_code_counts.values()), (
+        f"module_code_counts carries a non-positive count: {module_code_counts}"
+    )
+    assert sum(module_code_counts.values()) == len(reason_codes), (
+        "module_code_counts does not reconcile with reason_codes's own total -- "
+        f"sum(module_code_counts)={sum(module_code_counts.values())}, "
+        f"len(reason_codes)={len(reason_codes)}"
+    )
+
     file_surfaces = record["file_surfaces"]
     assert file_surfaces["lint_surface"], "lint_surface is empty -- vacuous derived surface"
     assert file_surfaces["coverage_test_surface"], (
         "coverage_test_surface is empty -- vacuous derived surface"
     )
+    # Non-emptiness alone is not self-standing: name the Phase 5 files each surface must carry.
+    assert "tests/aa4_suite_coverage_analyser.py" in file_surfaces["lint_surface"], (
+        "lint_surface no longer names tests/aa4_suite_coverage_analyser.py"
+    )
+    assert "tests/aa4_suite_netblock.py" in file_surfaces["lint_surface"], (
+        "lint_surface no longer names tests/aa4_suite_netblock.py"
+    )
+    assert "tests/test_aa4_suite_coverage.py" in file_surfaces["coverage_test_surface"], (
+        "coverage_test_surface no longer names tests/test_aa4_suite_coverage.py"
+    )
+
+
+def test_exclusion_reasons_are_derived_from_phase_and_refuse_unclassifiable_entries() -> None:
+    """WR-09. Drives `_classify_credential_sweep_exclusion` directly with synthetic paths --
+    never by mutating `_PINNED_EXCLUDED_FILES` -- proving the classifier discriminates on the
+    entry's own real phase rather than assuming one, and refuses rather than inventing a reason for
+    a shape it does not recognise."""
+    prior_phase_reason = _classify_credential_sweep_exclusion(
+        ".planning/phases/04-run-orchestration/04-PATTERNS.md"
+    )
+    assert "04-run-orchestration" in prior_phase_reason, (
+        f"prior-phase entry did not name which phase it belongs to: {prior_phase_reason!r}"
+    )
+    assert "this phase's own" not in prior_phase_reason, (
+        "a Phase 4 planning document was labelled as this phase's own -- exactly WR-09's defect: "
+        f"{prior_phase_reason!r}"
+    )
+
+    this_phase_reason = _classify_credential_sweep_exclusion(
+        ".planning/phases/05-fixture-test-suite-static-verification/05-SOMETHING.md"
+    )
+    assert "this phase's own" in this_phase_reason, (
+        f"a genuine Phase 5 planning document was not labelled as this phase's own: {this_phase_reason!r}"
+    )
+
+    gate_test_reason = _classify_credential_sweep_exclusion("tests/test_aa4_suite_something.py")
+    assert "gate test file" in gate_test_reason, (
+        f"a tests/ entry was not classified as a gate test file: {gate_test_reason!r}"
+    )
+
+    try:
+        _classify_credential_sweep_exclusion("src/hayes_verify/aa4_real_evidence.py")
+    except AssertionError:
+        pass
+    else:
+        raise AssertionError(
+            "classifier accepted an unclassifiable entry instead of raising -- a silent default is "
+            "exactly how a wrong reason enters a governance record"
+        )
 
 
 def test_the_map_contains_no_volatile_measurement() -> None:
@@ -110,3 +222,35 @@ def test_the_map_contains_no_volatile_measurement() -> None:
     assert contains_volatile_measurement({"suite_pass_count": 619})
     assert contains_volatile_measurement({"nested": {"ruff_version": "0.16.3"}})
     assert contains_volatile_measurement([{"generated_at_timestamp": "2026-08-30T00:00:00Z"}])
+
+    # WR-10, one control per newly widened key-name marker, each proving that marker alone fires.
+    assert contains_volatile_measurement({"test_count": 75}), "widened 'count' marker did not fire"
+    assert contains_volatile_measurement({"grand_total": 75}), "widened 'total' marker did not fire"
+    assert contains_volatile_measurement({"head_sha": "abc"}), "widened 'sha' marker did not fire"
+    assert contains_volatile_measurement({"last_commit": "abc"}), (
+        "widened 'commit' marker did not fire"
+    )
+    assert contains_volatile_measurement({"schema_version": "1"}), (
+        "widened 'version' marker did not fire"
+    )
+    assert contains_volatile_measurement({"elapsed": 12.3}), "widened 'elapsed' marker did not fire"
+    assert contains_volatile_measurement({"generated": "x"}), "widened 'generated' marker did not fire"
+
+    # WR-10, one control per new *value*-shape check, under a key name that carries no marker at
+    # all -- these are what a key-name-only predicate cannot see.
+    assert contains_volatile_measurement(
+        {"head": "a4617a4cb4dd00000000000000000000000000aa"}
+    ), "a full-length hex value under an innocuous key was not caught"
+    assert contains_volatile_measurement({"tag": "6d39501e73"}), (
+        "a short hex-SHA value under an innocuous key was not caught"
+    )
+    assert contains_volatile_measurement({"note": "2026-08-30T14:51:06Z"}), (
+        "an ISO-8601 timestamp value under an innocuous key was not caught"
+    )
+
+    # And the narrowing itself: the legitimate module_code_counts key must still pass clean even
+    # though its last token ('counts') contains the widened 'count' marker as a raw substring.
+    assert not contains_volatile_measurement({"module_code_counts": {"aa4_run_orchestration": 29}}), (
+        "the token-exact narrowing of the 'count' marker regressed -- module_code_counts must not "
+        "be flagged"
+    )

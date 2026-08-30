@@ -17,7 +17,9 @@ Phase 5. Those numbers belong in the plan SUMMARYs instead. `VOLATILE_KEY_MARKER
 `contains_volatile_measurement` below are the executable form of this rule --
 `tests/test_aa4_suite_structural_map.py::test_the_map_contains_no_volatile_measurement` asserts the
 committed map never carries a key matching one of these markers, with a synthetic-offender control
-proving the predicate can actually fire.
+proving the predicate can actually fire. WR-10 widened this to also inspect *values*, not only key
+names: a git object id or an ISO-8601 timestamp committed as a value under an innocuous key (e.g.
+`{"head": "<full sha>"}`) is caught even though no key-name marker fires.
 
 **Determinism is a hard constraint on every field.** `analyse_coverage()`, `module_owned_reason_codes`,
 `_derive_aa4_lint_surface`, and `derive_test_surface` are all pure static-analysis reads of the tree;
@@ -53,6 +55,7 @@ derived lint-surface function). No `pytest` import -- this is a support module c
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 from aa4_suite_coverage_analyser import (
@@ -70,6 +73,18 @@ GOLDEN_PATH = REPO_ROOT / "tests" / "fixtures" / "aa4_suite" / "aa4_suite_govern
 # D5-15's volatile-measurement rule, made executable. Any key anywhere in the structural map whose
 # name contains one of these markers is an unrelated-commit landmine waiting to break the golden
 # byte comparison, and must never enter the map.
+#
+# WR-10 narrowing note on the two markers deliberately NOT added bare: `run` is not a marker at
+# all, even though the review names it as reachable. Bare `run` is both a substring *and* an exact
+# underscore-delimited token of the legitimate `aa4_run_orchestration` module-name key that
+# genuinely belongs in `module_code_counts`, and of that module's own pinned credential-sweep
+# exclusion path (`tests/test_aa4_run_orchestration_purity.py`) -- adding it would flag real,
+# non-volatile map content. The one concretely-known volatile run-shaped field ("no blocked-run
+# result", from this module's own docstring) is already caught by `blocked_run` below, so nothing
+# is lost by the omission. `count` IS added, narrowed to token-exact matching (see
+# `_key_matches_marker`) rather than omitted, because its collision (the legitimate top-level
+# `module_code_counts` key, whose last token is the plural `counts`, not `count`) is fully resolved
+# by that narrowing without dropping real coverage.
 VOLATILE_KEY_MARKERS: tuple[str, ...] = (
     "passed",
     "pass_count",
@@ -81,46 +96,102 @@ VOLATILE_KEY_MARKERS: tuple[str, ...] = (
     "blocked_run",
     "scanned_path_count",
     "suite_count",
+    "count",
+    "total",
+    "sha",
+    "commit",
+    "version",
+    "elapsed",
+    "generated",
 )
+
+# WR-10: value shapes that are volatile regardless of the key they are stored under. Checked as a
+# *full* match against the entire string -- never a substring search inside prose -- so a reason
+# sentence or a repo-relative file path can never trip these; only a value that IS, in its
+# entirety, one of these three shapes can.
+_ISO_TIMESTAMP_VALUE_PATTERN = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z?")
+_FULL_HEX_SHA_VALUE_PATTERN = re.compile(r"[0-9a-fA-F]{40,}")
+_SHORT_HEX_SHA_VALUE_PATTERN = re.compile(r"[0-9a-fA-F]{7,12}")
+
+
+def _key_matches_marker(key: str, marker: str) -> bool:
+    """A multi-word marker (one already containing `_`, e.g. `pass_count`) matches anywhere as a
+    substring, exactly as before this widening. A single bare-word marker (e.g. `count`, `run`)
+    matches only a whole underscore-delimited token, never a substring -- this is what lets `count`
+    catch a genuinely volatile `test_count` key while leaving the legitimate `module_code_counts`
+    key (whose last token is `counts`, plural, not `count`) alone. See the `VOLATILE_KEY_MARKERS`
+    comment above for why bare `run` is not a marker at all rather than narrowed this way."""
+    if "_" in marker:
+        return marker in key
+    return marker in key.split("_")
+
+
+def _value_looks_volatile(text: str) -> bool:
+    """WR-10: an ISO-8601 timestamp, a full git object id, or a short hex SHA, committed as a
+    value under any key name at all -- the exact gap a key-name-only predicate cannot see."""
+    return bool(
+        _ISO_TIMESTAMP_VALUE_PATTERN.fullmatch(text)
+        or _FULL_HEX_SHA_VALUE_PATTERN.fullmatch(text)
+        or _SHORT_HEX_SHA_VALUE_PATTERN.fullmatch(text)
+    )
 
 
 def contains_volatile_measurement(value: object) -> bool:
-    """True when any dict key anywhere inside `value` contains one of `VOLATILE_KEY_MARKERS`.
-    Recurses through nested dicts, lists, and tuples so a volatile key buried under a derived
-    sub-structure is still caught."""
+    """True when any dict key anywhere inside `value` matches one of `VOLATILE_KEY_MARKERS`, or any
+    string value anywhere inside `value` has one of the volatile shapes `_value_looks_volatile`
+    recognises. Recurses through nested dicts, lists, and tuples so a volatile key or value buried
+    under a derived sub-structure is still caught."""
     if isinstance(value, dict):
         for key, sub_value in value.items():
-            if isinstance(key, str) and any(marker in key for marker in VOLATILE_KEY_MARKERS):
+            if isinstance(key, str) and any(
+                _key_matches_marker(key, marker) for marker in VOLATILE_KEY_MARKERS
+            ):
                 return True
             if contains_volatile_measurement(sub_value):
                 return True
         return False
     if isinstance(value, (list, tuple)):
         return any(contains_volatile_measurement(item) for item in value)
+    if isinstance(value, str):
+        return _value_looks_volatile(value)
     return False
+
+
+def _classify_credential_sweep_exclusion(entry: str) -> str:
+    """WR-09: derive each entry's reason from its own real phase -- never assume one from a
+    coincidence of which entries happen to be pinned today. An entry under `.planning/phases/05-`
+    is this phase's own planning document. An entry under any other `.planning/phases/<phase>/` is
+    a prior-phase governance record, and the phase it belongs to is named directly from that path
+    segment, not merely labelled "prior-phase" without saying which one. An entry under `tests/` is
+    a gate test file carrying the known synthetic PEM control. An entry matching none of these
+    shapes raises rather than receiving an invented reason -- a silent default is exactly how a
+    wrong reason enters a governance record Phase 6 reads."""
+    if entry.startswith(".planning/phases/05-"):
+        return (
+            "this phase's own planning document: quotes the known synthetic PEM control while "
+            "documenting this very sweep"
+        )
+    if entry.startswith(".planning/phases/"):
+        phase_segment = entry.split("/")[2]
+        return (
+            f"prior-phase governance record ({phase_segment}): quotes the known synthetic PEM "
+            "control"
+        )
+    if entry.startswith("tests/"):
+        return "gate test file: carries the known synthetic PEM control as its own non-vacuity proof"
+    raise AssertionError(f"unclassifiable credential-sweep exclusion entry: {entry!r}")
 
 
 def _credential_sweep_exclusion_reasons() -> dict[str, str]:
     """D5-12's exclusion set, read directly from `test_aa4_suite_credential_sweep._PINNED_EXCLUDED_
-    FILES` -- never restated as a second literal tuple here. Each entry's reason is derived from its
-    own path shape (a prior-phase test file, a committed governance record, or this phase's own
-    planning document), never a hand-written per-file sentence, so the reason cannot silently drift
-    from the entry it describes."""
-    reasons: dict[str, str] = {}
-    for entry in _PINNED_EXCLUDED_FILES:
-        if entry.startswith("tests/"):
-            reasons[entry] = (
-                "prior-phase gate test file: carries the known synthetic PEM control as its own "
-                "non-vacuity proof"
-            )
-        elif entry.endswith("SUMMARY.md"):
-            reasons[entry] = "committed governance record: quotes the known synthetic PEM control"
-        else:
-            reasons[entry] = (
-                "this phase's own planning document: quotes the known synthetic PEM control while "
-                "documenting this very sweep"
-            )
-    return reasons
+    FILES` -- never restated as a second literal tuple here. Each entry's reason is derived by
+    `_classify_credential_sweep_exclusion` from its own real phase (WR-09): this phase's own
+    planning document, a prior phase's governance record naming that phase, or a gate test file --
+    never a hand-written per-file sentence. All five entries pinned today happen to receive the
+    same category of reason under both the old three-branch guess this replaced and this
+    derivation; what changed is that the reason is now actually *derived* from each entry's path,
+    not merely coincidentally correct for the five entries that happen to be pinned right now."""
+    return {entry: _classify_credential_sweep_exclusion(entry) for entry in _PINNED_EXCLUDED_FILES}
 
 
 def build_structural_map() -> dict[str, object]:

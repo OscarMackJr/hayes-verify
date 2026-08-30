@@ -5,9 +5,12 @@ the empirical entry-point-allowlist validation D5-03/05-RESEARCH.md Open Questio
 already in this tree, not about a fixture written to make the analyser pass. If either fails, the
 analyser is wrong; the assertion is never adjusted to match the analyser.
 
-**The six synthetic cases** exercise the analyser's own predicates directly against `ast.parse`d
-source strings -- no fixture files are created, which keeps this file out of every prior phase's
-derived file surface (D5-16) and out of Phase 5's own credential sweep surface.
+**The synthetic cases** exercise the analyser's own predicates directly against `ast.parse`d source
+strings -- no fixture files are created, which keeps this file out of every prior phase's derived
+file surface (D5-16) and out of Phase 5's own credential sweep surface. (WR-G04: described rather
+than counted, the same discipline applied below to the descriptive-helper exclusion set -- a count
+written in prose here would go stale the next time a control is added, exactly as the prior "six"
+did.)
 
 **Empirical allowlist validation (05-RESEARCH.md Open Question 2), performed and recorded here.**
 Every `LAUNCH_`/`RUNTIME_`/`EVIDENCE_` code `analyse_coverage()` reports uncovered was read by hand
@@ -35,14 +38,23 @@ test below that used to pin the six `EVIDENCE_` codes as observed-uncovered
 (`test_the_six_tautology_only_evidence_codes_are_reported_uncovered`) has been renamed and
 inverted to pin the closed state instead, per this same plan's own Task 3.
 
-No allowlist widening or helper-indirection change was made as a result of this validation --
-`aa4_suite_coverage_analyser.py` is unchanged from Task 1. `MODULE_ENTRY_POINTS["aa4_live_runtime"]`
-keeps `build_evidence_request` from the starting set (05-02-PLAN.md's `<action>`): every call to it
-in `tests/test_aa4_live_runtime.py` sits inside a call to the same-file `_build` helper, which itself
+The Open Question 2 validation itself prompted no allowlist widening or helper-indirection change
+at the time it was performed (05-02). `MODULE_ENTRY_POINTS["aa4_live_runtime"]` keeps
+`build_evidence_request` from the starting set (05-02-PLAN.md's `<action>`): every call to it in
+`tests/test_aa4_live_runtime.py` sits inside a call to the same-file `_build` helper, which itself
 calls the real entry point `build_ctrl039_runtime_binding` -- so its presence in the allowlist is
 redundant with `_build`'s own one-level indirection and never over-credits a test that calls only
 `build_evidence_request` with no accompanying `_build`/`build_ctrl039_runtime_binding`/
 `reconstruct_frozen_target_binding` call.
+
+**WR-G04 correction.** The allowlist was subsequently widened, by three guard functions, in plan
+05-07's Task 2 (CR-01's closure) -- `describe_execution_state`, `describe_result_state`, and
+`describe_frozen_target_binding`, each the sole producer of a governed-stop code no *public* entry
+point could reach. See `MODULE_ENTRY_POINTS`'s own comment in `aa4_suite_coverage_analyser.py` for
+the full record. That widening did not come from this file's Open Question 2 validation; it came
+from 05-07's own triage. A prior version of this docstring claimed the analyser was "unchanged from
+Task 1" without qualification, which by the time of plan 05-15 directly contradicted that comment
+25 lines below -- corrected here rather than left to go stale again.
 
 Read-only against every prior-phase test file (D5-04) -- nothing in this file modifies them.
 """
@@ -188,7 +200,11 @@ def test_example():
 
 def test_synthetic_parametrize_with_same_file_helper_indirection_is_covered():
     """Mirrors the real `_run` shape: the code is named only in the `parametrize` decorator, and
-    the test body drives the entry point through exactly one level of same-file helper."""
+    the test body drives the entry point through exactly one level of same-file helper.
+
+    CR-G01: this is now one half of a pair -- the parametrize path previously carried only positive
+    controls (the asymmetry that let CR-01 ship green); the three controls below it are the missing
+    negatives on the same path."""
     source = """
 import pytest
 
@@ -204,6 +220,84 @@ def _helper():
 """
     positive, negative_only, drives = _analyse_synthetic(source)
     assert positive == {_SYNTHETIC_CODE}
+    assert negative_only == set()
+    assert drives is True
+
+
+def test_synthetic_parametrize_disconnected_shape_assertion_is_not_covered():
+    """CR-G01 hole (a), verbatim: a decorator names a code, the body asserts a pure shape (never
+    referencing anything bound from the driving call), and separately drives the entry point. Before
+    CR-G01's fix, `_function_named_codes` credited any parametrize-named code unconditionally,
+    regardless of whether the decorator's own bound parameter was ever positively and connectedly
+    referenced anywhere. This is the reverse of the existing
+    `test_synthetic_parametrize_with_same_file_helper_indirection_is_covered` control -- same
+    decorator shape, no connected reference, must not be credited."""
+    source = """
+import pytest
+
+
+@pytest.mark.parametrize("code", [EVIDENCE_SYNTHETIC_CODE])
+def test_example(code):
+    assert code in PRECEDENCE_TUPLE
+    acquire_governed_evidence()
+"""
+    positive, negative_only, drives = _analyse_synthetic(source)
+    assert positive == set()
+    assert negative_only == set()
+    assert drives is True
+
+
+def test_synthetic_parametrize_negative_only_reference_is_not_credited_as_positive():
+    """CR-G01 hole (b), verbatim: a decorator names a code, the body drives the entry point, and the
+    decorator's own bound parameter is referenced only as *absent*. Before CR-G01's fix, the
+    decorator path never consulted polarity at all, so this negative-only reference was credited as
+    positive -- simultaneously CR-01's shape and the negative-only shape this module's docstring says
+    it refuses. The code must land in `negative_only`, never in `positive`."""
+    source = """
+import pytest
+
+
+@pytest.mark.parametrize("absent", [EVIDENCE_SYNTHETIC_CODE])
+def test_example(absent):
+    result = acquire_governed_evidence()
+    assert absent not in result
+"""
+    positive, negative_only, drives = _analyse_synthetic(source)
+    assert positive == set()
+    assert negative_only == {_SYNTHETIC_CODE}
+    assert drives is True
+
+
+def test_synthetic_tautology_with_a_trailing_bound_name_is_not_covered():
+    """WR-G01's case E, the one-token defeat this control prevents: appending ` or outcome` to a
+    frozen-shape assertion must not re-credit the code by widening connectedness to the whole
+    `assert` expression. Connectedness is decided within the single `ast.Compare` node the code
+    reference sits in -- `PRECEDENCE == (CODE,)` -- and `outcome` sits in a different `BoolOp` value
+    entirely, never inside that `Compare`, so it cannot connect it."""
+    source = """
+def test_example():
+    outcome = acquire_governed_evidence()
+    assert PRECEDENCE == (EVIDENCE_SYNTHETIC_CODE,) or outcome
+"""
+    positive, negative_only, drives = _analyse_synthetic(source)
+    assert positive == set()
+    assert negative_only == set()
+    assert drives is True
+
+
+def test_synthetic_fixture_parameter_does_not_connect_a_shape_assertion():
+    """WR-G02's control: a test taking a pytest-fixture-shaped parameter must not let that
+    parameter's own name connect a pure shape assertion. Before WR-G02's fix, `_own_parameter_names`
+    put every one of the function's own parameters into `connected_names`, so naming the fixture
+    anywhere in the same assert was enough -- a live shape in
+    `tests/test_aa4_suite_governed_stops.py`, where every `_seal`-driven test takes `tmp_path`."""
+    source = """
+def test_example(tmp_path):
+    acquire_governed_evidence()
+    assert EVIDENCE_SYNTHETIC_CODE in PRECEDENCE and tmp_path is not None
+"""
+    positive, negative_only, drives = _analyse_synthetic(source)
+    assert positive == set()
     assert negative_only == set()
     assert drives is True
 
@@ -342,9 +436,11 @@ def test_every_module_vocabulary_and_allowlist_is_non_empty():
 
 def test_the_entry_point_allowlist_excludes_the_descriptive_helpers():
     """T-5-14's executable bound: an allowlist widened to a descriptive helper would credit a test
-    for coverage it does not provide. If empirical validation ever shows one of these six genuinely
-    must be an entry point, that is a deliberate decision recorded in the same commit that removes
-    it from this assertion -- not a silent widening."""
+    for coverage it does not provide. If empirical validation ever shows one of these descriptive
+    helpers genuinely must be an entry point, that is a deliberate decision recorded in the same
+    commit that removes it from this set (WR-G04: dropping the count from this docstring entirely,
+    rather than writing a number that must be hand-maintained against `_DESCRIPTIVE_HELPERS_
+    EXCLUDED_FROM_EVERY_ALLOWLIST`'s own membership every time the set changes)."""
     for module_name, allowlist in analyser.MODULE_ENTRY_POINTS.items():
         overlap = allowlist & _DESCRIPTIVE_HELPERS_EXCLUDED_FROM_EVERY_ALLOWLIST
         assert not overlap, f"{module_name}: allowlist includes descriptive helper(s) {overlap}"

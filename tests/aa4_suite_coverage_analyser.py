@@ -71,6 +71,18 @@ governed-stop outcome. `tests/test_aa4_suite_analyser.py` validates this allowli
 against the live tree and pins its boundary with a named test asserting none of the excluded
 descriptive helpers ever appears in it.
 
+**A stated bound, not a silent gap (accepted, plan 05-15).** Connectedness is a within-comparison
+name-reference rule, evaluated without regard to statement order: `connected_names` is a set, not a
+sequence, and nothing in `_entry_point_bound_names`'s fixpoint or in `_polarity_refs`'s per-`Compare`
+check tracks *when* in the function body a name was bound relative to when it is compared. A
+rebinding before or after the driving call is therefore not tracked, so `result = drive(); result =
+PRECEDENCE_TUPLE; assert CODE in result` and `codes = _describe(outcome); outcome = drive(); assert
+CODE in codes` are both still credited, exactly as they were before this plan. Making the seed
+order-aware is a real change to the fixpoint's shape, with regression risk to the genuine
+`codes = _orch_codes(outcome)` case the fixpoint exists to serve, and neither shape is present in the
+tree today -- accepted here rather than fixed, so a reader of the governance map knows the bound
+rather than assuming a dataflow analysis this rule does not perform.
+
 Import only the standard library and `hayes_verify`. No `pytest` import -- this is a support module
 consumed by test modules, not a test module itself.
 """

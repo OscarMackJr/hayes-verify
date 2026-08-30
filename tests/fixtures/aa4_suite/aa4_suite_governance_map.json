@@ -128,7 +128,7 @@
     "ORCH_AUTHORIZATION_ALREADY_CONSUMED": "tests/test_aa4_run_orchestration.py::test_consumed_authorization_is_refused_distinctly_from_expired",
     "ORCH_AUTHORIZATION_EXPIRED": "tests/test_aa4_run_orchestration.py::test_expired_committed_authorization_is_refused_by_name",
     "ORCH_AUTHORIZATION_MALFORMED": "tests/test_aa4_run_orchestration.py::test_malformed_authorization_is_not_reported_as_expired",
-    "ORCH_AUTHORIZATION_NOT_ACTIVE": "tests/test_aa4_run_orchestration.py::test_status_and_window_are_evaluated_independently",
+    "ORCH_AUTHORIZATION_NOT_ACTIVE": "tests/test_aa4_suite_governed_stops.py::test_authorization_status_not_active_is_a_governed_stop",
     "ORCH_AUTHORIZATION_PROVIDER_UNAVAILABLE": "tests/test_aa4_suite_governed_stops.py::test_authorization_provider_unavailable_is_a_governed_stop",
     "ORCH_CLOCK_MALFORMED": "tests/test_aa4_run_orchestration.py::test_broken_clock_never_reports_an_authorization_pass",
     "ORCH_CLOCK_PROVIDER_UNAVAILABLE": "tests/test_aa4_run_orchestration.py::test_broken_clock_never_reports_an_authorization_pass",

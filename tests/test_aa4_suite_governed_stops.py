@@ -229,6 +229,38 @@ def test_authorization_provider_unavailable_is_a_governed_stop(tmp_path):
     assert orch_module.ORCH_AUTHORIZATION_PROVIDER_UNAVAILABLE in codes
 
 
+def test_authorization_status_not_active_is_a_governed_stop(tmp_path):
+    """`ORCH_AUTHORIZATION_NOT_ACTIVE` (`aa4_run_orchestration.py:881-882`): the authorization
+    record's own `status` field is anything other than the literal string `"active"`, evaluated
+    independently of the window (D3-06) -- the window here stays wide open (2020-2030) so this test
+    isolates the status check from `ORCH_AUTHORIZATION_EXPIRED`.
+
+    Plan 05-15 / CR-G01 hole (b), real instance: this code's only prior credit was
+    `tests/test_aa4_run_orchestration.py::test_status_and_window_are_evaluated_independently`'s
+    `@pytest.mark.parametrize` column, which names this code in one row's `expect_present` tuple and
+    another row's `expect_absent` tuple -- credited before CR-G01 only because the whole function
+    drove `seal_blocked_run` somewhere, never because the code was itself asserted against a bound
+    result. Under the tightened rule that credit does not stand, and D5-04 forbids editing that
+    file. This dedicated test drives `seal_blocked_run` (through this file's own `_seal` helper) and
+    asserts the code positively against the codes bound from its own returned envelope."""
+    outcome = _seal(
+        tmp_path=tmp_path,
+        authorization_provider=_orch_authorization_provider(
+            authorization={
+                "authorization_id": "FIXTURE-NOT-A-GRANT-authorization",
+                "status": "FIXTURE-NOT-A-GRANT-revoked",
+                "window_start_utc": "2020-01-01T00:00:00Z",
+                "window_end_utc": "2030-01-01T00:00:00Z",
+                "consumed": False,
+                "record_kind": "AUTHORIZATION_OF_RECORD",
+            }
+        ),
+    )
+    codes = _orch_codes(outcome)
+    assert orch_module.ORCH_AUTHORIZATION_NOT_ACTIVE in codes
+    assert orch_module.ORCH_AUTHORIZATION_EXPIRED not in codes
+
+
 @pytest.mark.parametrize("tier_two_code", sorted(orch_module.UPSTREAM_TIER_TWO_REASON_CODES))
 def test_underlying_result_failed_is_a_governed_stop(tmp_path, tier_two_code):
     """A tier-2 (verified-and-failed) upstream code classifies FAIL, and gate 1 reports it as

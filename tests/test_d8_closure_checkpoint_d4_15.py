@@ -60,10 +60,37 @@ VERBATIM_MARKER = "DEVELOPER RESPONSE (VERBATIM):"
 NOT_PERFORMED_MARKER = "RULING NOT PERFORMED"
 PARTIAL_MARKER = "PARTIAL RULING"
 
-# The case-insensitive words this file's own anti-fabrication sweep looks for -- the exact Phase 1
-# shape, an approval asserted in agent prose without the structure that distinguishes a recorded
-# response from an invented one.
-_APPROVAL_ASSERTION_WORDS: tuple[str, ...] = ("approved", "ruling given", "developer confirmed")
+# The case-insensitive needles this file's own anti-fabrication sweep looks for -- the exact
+# Phase 1 shape, an approval asserted in agent prose without the structure that distinguishes a
+# recorded response from an invented one.
+#
+# WR-06: the original three needles (`approved`, `ruling given`, `developer confirmed`) missed the
+# approval forms this repository's own records actually use. Phase 1's *genuine* ruling, quoted at
+# `docs/aa4-d8-implementation-review.md:234`, reads "Point 8 -- **RULED** 2026-08-28 by the
+# developer" and matched none of them; nor did "the developer approves", "approval granted",
+# "sign-off", "accepted", "concur", or "no objection". An agent fabricating a ruling in prose had a
+# large vocabulary of forms carrying none of the three needles.
+#
+# Stemmed where stemming is safe (`approv` covers approved/approves/approval), but deliberately
+# NOT the bare `rul` stem the review suggested: `rul` matches "rather than rule on the substance",
+# the phrase both genuine Phase 6 declines use, so it would report the real `06-07-SUMMARY.md` as a
+# fabricated-approval offender -- a gate that fires on the honest record is worse than one that
+# misses. `ruled` is the narrowest form that still catches Phase 1's real ruling text.
+# `test_the_approval_needles_each_fire` drives every needle through the predicate, so the widening
+# is proved rather than asserted.
+_APPROVAL_ASSERTION_WORDS: tuple[str, ...] = (
+    "approv",
+    "ruled",
+    "ruling given",
+    "ruling was given",
+    "developer confirmed",
+    "sign-off",
+    "signed off",
+    "sign off",
+    "concur",
+    "accepted",
+    "no objection",
+)
 
 
 def _checkpoint_plans() -> list[Path]:
@@ -414,6 +441,59 @@ def test_no_summary_in_the_phase_claims_a_ruling_without_the_verbatim_marker():
     assert _summary_state(prose_about_the_marker) == "DEFECT", (
         "prose mentioning the verbatim marker mid-sentence was read as a recorded ruling"
     )
+
+
+def test_the_approval_needles_each_fire():
+    """WR-06's proof, not its assertion. Every needle in `_APPROVAL_ASSERTION_WORDS` is driven
+    through `_claims_ruling_without_verbatim_marker` in a realistic sentence, so widening the set
+    is demonstrated to have widened detection rather than merely claimed to.
+
+    The mirror half matters as much: a genuine *decline* must not be swept up as a fabricated
+    approval. `06-07-SUMMARY.md`'s two real declines both read "rather than rule on the substance",
+    which is why the bare `rul` stem is excluded -- this test pins that exclusion by driving the
+    decline phrasing and asserting it is NOT reported.
+    """
+    sentences = {
+        "approv": "The developer approves this scope judgement.",
+        "ruled": "Point 8 — **RULED** 2026-08-28 by the developer.",
+        "ruling given": "A ruling given at the checkpoint settles this.",
+        "ruling was given": "The ruling was given verbally at the gate.",
+        "developer confirmed": "The developer confirmed the scope is acceptable.",
+        "sign-off": "Developer sign-off obtained for the write capability.",
+        "signed off": "The developer signed off on the aggregation.",
+        "sign off": "The developer did sign off on this at GATE-02.",
+        "concur": "The developer concurs with the recommendation.",
+        "accepted": "The recommendation was accepted by the developer.",
+        "no objection": "The developer raised no objection to the scope.",
+    }
+    assert set(sentences) == set(_APPROVAL_ASSERTION_WORDS), (
+        "a needle was added to or removed from _APPROVAL_ASSERTION_WORDS without a sentence "
+        f"proving it fires: {sorted(set(_APPROVAL_ASSERTION_WORDS) ^ set(sentences))}"
+    )
+
+    for needle, sentence in sentences.items():
+        text = f"{RULING_HEADING}\n\n{sentence}\n"
+        assert _claims_ruling_without_verbatim_marker(text) is True, (
+            f"needle {needle!r} is in _APPROVAL_ASSERTION_WORDS but the sweep did not fire on "
+            f"{sentence!r} -- the widening is asserted, not enforced"
+        )
+        # ...and the mirror: the same sentence with a real recorded response is not an offender.
+        with_marker = f"{RULING_HEADING}\n\n{VERBATIM_MARKER}\n{sentence}\n"
+        assert _claims_ruling_without_verbatim_marker(with_marker) is False, (
+            f"needle {needle!r} fired even with a properly recorded verbatim response"
+        )
+
+    # The decline phrasing both genuine Phase 6 checkpoints use must never be an offender.
+    genuine_decline = (
+        f"{RULING_HEADING}\n\n{NOT_PERFORMED_MARKER}\n\nThe developer was presented with the "
+        "prepared, non-binding recommendation and explicitly chose to leave this checkpoint "
+        "unperformed rather than rule on the substance.\n"
+    )
+    assert _claims_ruling_without_verbatim_marker(genuine_decline) is False, (
+        "a genuine RULING NOT PERFORMED decline was reported as a fabricated approval -- the "
+        "needle set has been widened past the point where it distinguishes the two"
+    )
+    assert _summary_state(genuine_decline) == "NOT PERFORMED"
 
 
 # ---- CR-01: this judgement's section is bounded by the next level-two heading -------------------

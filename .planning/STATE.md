@@ -2,8 +2,8 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Complete AA4 work - D8 implementation and readiness
-status: verified
-stopped_at: Phase 6 verified 5/5 — 06-VERIFICATION.md written; milestone v1.0 complete
+status: audited
+stopped_at: Milestone audit re-run — 33/33 requirements, 6/6 phases, status tech_debt; 4 items open before completion
 last_updated: "2026-08-31T19:14:53.559Z"
 last_activity: 2026-08-31
 progress:
@@ -347,10 +347,10 @@ Two warnings recorded, neither blocking:
   prefix, so nothing is swept into Phase 5's golden artifact) is unaffected and confirmed. Flagged,
   not repaired.
 
-Three stale artifacts remain outstanding and were deliberately left untouched: `.planning/HANDOFF.
-json` and `.planning/phases/02-.../.continue-here.md` (both 2026-08-28, phase 02, superseded — and
-both git-tracked, so removing them is a commit), and `.planning/v1.0-MILESTONE-AUDIT.md` (audited
-2026-08-30, `status: gaps_found`, `phases: 5/6`, asserting "Phase 6 has not been started").
+Two stale artifacts remain outstanding, deliberately left untouched: `.planning/HANDOFF.json` and
+`.planning/phases/02-.../.continue-here.md` (both 2026-08-28, phase 02, superseded — and both
+git-tracked, so removing them is a commit). The third, `.planning/v1.0-MILESTONE-AUDIT.md`, has
+since been refreshed (see below).
 
 **Advisory code review then ran** (`06-REVIEW.md`): **4 Critical, 8 Warning, 4 Info** — the same
 pattern as every prior phase, where review finds real defects in code verification had already
@@ -379,10 +379,51 @@ falsified. **Verification status stays `passed`**: all five success criteria wer
 reading the committed records directly, not via these gates, so present truth is intact — what the
 defects destroy is durability against future drift or a fabricated ruling.
 
-Next: remediate (`/gsd:code-review 6 --fix`, or a scoped gap-closure plan — CR-01/CR-02 share one
-root cause and are the priority), then re-run `/gsd:audit-milestone` to replace the stale audit,
-then `/gsd:complete-milestone`. Phases 3, 4 and 6 also still lack a `SECURITY.md`.
-Phase 3 (real-evidence-acquisition) is now complete: all 8 plans committed, ROADMAP success
-criterion 3's human checkpoint ruled by the developer in a continuation session on 2026-08-29 with
-no code change. Next: Phase 4 (run-orchestration) planning.
+**The fix pass then ran** (`06-REVIEW-FIX.md`, 11 atomic commits): **10 fixed, 1 partial (WR-03),
+1 skipped (WR-04)** of 12 in-scope findings; the four `IN-*` were out of scope. Suite **749 → 763
+passed, 0 failed, 0 skipped**. Every fix carries a regression test demonstrated failing pre-fix. All
+four criticals were independently re-driven afterwards and confirmed closed: both classifiers now
+return `NOT PERFORMED` on the real `06-07-SUMMARY.md` (sections bounded to 374/343 chars, from
+13,589); a fabricated `approved` now classifies `DEFECT` and trips the sweep; a flipped disposition
+is now named with its gap; a self-contradicting note now raises instead of parsing to zeros. **The
+record itself was never edited** — the gate was fixed, not the evidence.
+
+Three deviations from the review's literal advice, all sound: WR-06's suggested `rul` stem would
+have flagged the *honest* record as a fabrication offender (both genuine declines contain "rather
+than rule on the substance"), so `ruled` was used; CR-02 anchored only `VERBATIM_MARKER` to
+line-start, since anchoring both markers would have promoted a fabricated ruling from `DEFECT` to
+`RULED`; CR-03 used equality on the disposition line rather than the review's containment check.
+WR-02 needed no byte change — the committed blob was already LF and only the Windows checkout was
+CRLF, now pinned by a single-path `-text` entry in a new `.gitattributes` (deliberately not a
+repo-wide `* text=auto`, which would rewrite line endings across the Wave 2D work).
+
+**Milestone audit re-run 2026-08-31** (`v1.0-MILESTONE-AUDIT.md`, commit `fbd4f0472a`), superseding
+the 2026-08-30 record in full: **33/33 requirements satisfied** on all three sources with no
+orphans, **6/6 phases verified**, **5/5 integration boundaries wired, 0 broken, 7 warnings**.
+`flows` recorded `n/a` — this milestone has no HTTP surface, UI, or E2E flows by design. Status is
+**`tech_debt`**, not `passed`: no blockers, but four things are open.
+
+- `SECURITY.md` absent for phases **3, 4, 6**. Phase 4 matters most — it owns the milestone's only
+  write capability, and D4-15's scope judgement on exactly that capability was declined.
+- The **netblock plugin is never installed in the baseline run**: `pyproject.toml` `addopts` is
+  `--basetemp=.pytest-temp` only and there is no `conftest.py` at the root or under `tests/`.
+  TEST-01's offline guarantee does hold, carried by the four import-closure gates (each module's
+  transitive closure is exactly `{__future__, typing}`), but the runtime block is an unfired belt.
+- `06-VALIDATION.md` is an unreconciled plan-time draft (`nyquist_compliant: false`, 14 pending
+  rows). Phases 1 and 2, flagged partial by the prior audit, have since been reconciled.
+- **WR-04 and WR-03's prose half need human disposition** — false statements inside a shipped
+  governance record, and making them true means editing that record. Flag-not-repair precedent.
+
+One integration warning worth carrying forward on its own: **`aa4_run_orchestration.py:318`** states
+"This module itself never imports those three modules (D4-06)" while line 38 of the same file reads
+`from hayes_verify.aa4_real_evidence import normalize_utc_instant`. The import is sanctioned,
+documented and gated three ways; the comment is simply false. A prose scope claim contradicted by
+its own file is the exact failure mode `CLAUDE.md` exists to prevent, and it survived a phase
+verification and a code review.
+
+Worktree returned to its protected baseline: **7 modified tracked, 248 untracked** — the numbers
+this session opened with. 15 commits (11 fixes, 4 docs), every one staged by explicit path.
+
+Next: `/gsd:secure-phase 4`, then `3` and `6`; then `/gsd:validate-phase 6`; then
+`/gsd:complete-milestone v1.0`.
 Resume file: None

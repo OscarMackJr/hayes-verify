@@ -250,3 +250,204 @@ def strip_exempt_keys(value: object) -> object:
     if isinstance(value, list):
         return [strip_exempt_keys(item) for item in value]
     return value
+
+
+# ---------------------------------------------------------------------------------------------
+# The pinned half (Task 3): human judgements no generator can produce. Each is a Python literal
+# in this module's own source, so changing one requires a deliberate source edit, and plan
+# 06-02's golden comparison turns any undeliberate change into a visible, named failure (D6-02).
+# ---------------------------------------------------------------------------------------------
+
+# The four counters GATE-04 headlines, pinned here because they exist ONLY as free text inside
+# `schemas/aa4_one_run_authorization.json`'s frozen `note` field -- no structured field carries
+# them (D6-09). Plan 06-02's divergence gate cross-checks these against `counters_from_note`
+# applied to the real note text, so a drift between the two surfaces fails rather than passes
+# quietly.
+#
+# `handoff.md:23` and `state_update_new.md:7` both list a FIFTH counter ("Bluto content access:
+# 0") that the frozen authorization-of-record note omits entirely. The four-counter form below is
+# pinned because it is the form GATE-04 headlines and the form the authorization of record
+# actually carries; the five-versus-four discrepancy across sources is stated as a limitation in
+# `docs/aa4-d8-corrected-readiness-declaration.md` (plan 06-04) rather than resolved here.
+PINNED_LEDGER_COUNTERS: dict[str, int] = {
+    "issued_tokens": 0,
+    "evidence": 0,
+    "results": 0,
+    "executions": 0,
+}
+
+# Exactly four entries, one per prior D8 gap ROADMAP.md's Phase 6 criterion 3 names. D6-05: no
+# verdict stands bare -- every entry carries named `enforcing_evidence` and a `residuals` field,
+# even when `disposition` is `"closed"`. Keys deliberately avoid the substring `blocked_run`: it
+# is a member of `aa4_suite_structural_map.VOLATILE_KEY_MARKERS` and would trip plan 06-02's
+# volatility guard on a key that is not in fact volatile.
+PINNED_GAP_DISPOSITIONS: dict[str, dict[str, str]] = {
+    "dedicated_launcher": {
+        "roadmap_wording": "dedicated launcher",
+        "handoff_source_gap": (
+            "handoff.md:24, item 1 of 3: 'no dedicated GitHub App launcher'"
+        ),
+        "disposition": "closed",
+        "enforcing_evidence": (
+            "tests/test_aa4_launcher_purity.py::test_launcher_import_closure_is_allowlisted; "
+            ".planning/phases/01-github-app-launcher/01-VERIFICATION.md at 5/5"
+        ),
+        "residuals": (
+            "Phase 1's checkpoint was fabricated by an executing agent and retracted in commit "
+            "055f37e936, then later genuinely ruled on by the developer on 2026-08-28. "
+            "01-06-SUMMARY.md and 01-VERIFICATION.md still carry self-contradictory 'NOT "
+            "DELIVERED' / 'Human half: ABSENT' text in other sections alongside the genuine "
+            "ruling -- flagged here, deliberately not edited as a side effect of this phase."
+        ),
+    },
+    "ctrl039_dual_source_binding": {
+        "roadmap_wording": "CTRL-039 dual-source binding",
+        "handoff_source_gap": (
+            "handoff.md:24, item 2 of 3 (first half): 'CTRL-039 needs both a live environment "
+            "source and a frozen local binding object'"
+        ),
+        "disposition": "closed",
+        "enforcing_evidence": (
+            "tests/test_aa4_live_runtime_purity.py::test_runtime_import_closure_is_allowlisted; "
+            "tests/test_aa4_live_runtime.py::test_operator_reviewer_collision_blocks; "
+            ".planning/phases/02-ctrl-039-live-runtime-frozen-binding/02-VERIFICATION.md at 5/5, "
+            "round two after remediation"
+        ),
+        "residuals": (
+            "Still-open review findings WR-01, WR-03, WR-06, WR-07, WR-08 and IN-01 through "
+            "IN-05; an unresolved conflict between the two recorded target revisions; and the "
+            "GitObjectSnapshotProvider dead export, with no authorized live composition root to "
+            "wire it into."
+        ),
+    },
+    "get_only_evidence": {
+        "roadmap_wording": "GET-only evidence",
+        "handoff_source_gap": (
+            "handoff.md:24, item 2 of 3 (second half): 'while the collector supports GET only'"
+        ),
+        "disposition": "closed",
+        "enforcing_evidence": (
+            "tests/test_aa4_live_runtime.py::test_non_get_request_rejected; "
+            "tests/test_aa4_real_evidence_purity.py::"
+            "test_real_evidence_import_closure_is_allowlisted; "
+            ".planning/phases/03-real-evidence-acquisition/03-VERIFICATION.md at 4/4"
+        ),
+        "residuals": (
+            "WR-02: a whitespace-only repository_path_or_url passes both the provenance-stamp "
+            "check and contract conformance. Left open by explicit developer scope decision "
+            "(03-REMEDIATION.md)."
+        ),
+    },
+    "sealed_blocked_record_persistence": {
+        "roadmap_wording": "blocked-run sealing",
+        "handoff_source_gap": (
+            "handoff.md:24, item 3 of 3: 'persistence cannot seal a complete blocked run'"
+        ),
+        # This value is `explicitly still open` because D6-06's completion semantics say so when
+        # the ruling has not been given. It must not be changed to `closed` by any task in plans
+        # 06-01 through 06-06. Plan 06-07 changes it only if, and only after, a developer's
+        # verbatim ruling is recorded under the D4-15 ruling heading.
+        "disposition": "explicitly still open",
+        "enforcing_evidence": (
+            "capability: tests/test_aa4_run_orchestration_purity.py::"
+            "test_sink_module_is_the_only_writer_in_phase_four. The scope judgement's own record "
+            "is .planning/phases/04-run-orchestration/04-09-SUMMARY.md, at RULING NOT PERFORMED."
+        ),
+        "residuals": (
+            "D4-15's scope judgement on the write capability and the PASS-capable aggregation is "
+            "unperformed and re-presented at Phase 6 GATE-02. WR-06 is escalated: its cited reach "
+            "control never actually fires against the path-containment guard it names."
+        ),
+    },
+}
+
+# Exactly three entries, transcribing ROADMAP Phase 6 criterion 2's three parenthetical clauses.
+PINNED_SCOPE_CONFIRMATION: dict[str, dict[str, object]] = {
+    "no_live_network_calls": {
+        "confirmed": True,
+        "enforcing_evidence": (
+            "tests/test_aa4_launcher_purity.py::test_launcher_import_closure_is_allowlisted; "
+            "tests/test_aa4_live_runtime_purity.py::test_runtime_import_closure_is_allowlisted; "
+            "tests/test_aa4_real_evidence_purity.py::"
+            "test_real_evidence_import_closure_is_allowlisted; "
+            "tests/test_aa4_run_orchestration_purity.py::"
+            "test_orchestration_import_closure_is_allowlisted; tests/test_aa4_suite_offline.py"
+        ),
+        "entailment_only_modules": [],
+        "residuals": "",
+    },
+    "no_persistence_beyond_sealed_blocked_records": {
+        "confirmed": True,
+        "enforcing_evidence": (
+            "tests/test_aa4_run_orchestration_purity.py::"
+            "test_sink_module_is_the_only_writer_in_phase_four"
+        ),
+        "entailment_only_modules": [],
+        "residuals": (
+            "Whether this one write capability lies inside the approved static-only scope is "
+            "D4-15's own unperformed judgement, not a fact this gate settles."
+        ),
+    },
+    "no_evidence_promotion_into_the_ems_authoritative_set": {
+        "confirmed": True,
+        "enforcing_evidence": (
+            "tests/test_aa4_real_evidence_purity.py::"
+            "test_no_phase_three_file_reaches_a_promotion_surface; "
+            "tests/test_aa4_real_evidence_purity.py::test_phase_three_emits_no_evaluation_result; "
+            "tests/test_aa4_run_orchestration_purity.py::"
+            "test_no_phase_four_file_reaches_a_promotion_surface; "
+            "tests/test_aa4_run_orchestration_purity.py::test_phase_four_emits_no_evaluation_result"
+        ),
+        # Exactly these two: no promotion-surface or evaluation-result gate exists by name for
+        # Phase 1 or Phase 2. The property holds for them only as an entailment of their own
+        # import-closure purity gate (ALLOWED_IMPORTS == {"__future__", "typing"} structurally
+        # forecloses any capability to reach a promotion API).
+        "entailment_only_modules": ["aa4_github_app_launcher.py", "aa4_live_runtime.py"],
+        "residuals": (
+            "For aa4_github_app_launcher.py and aa4_live_runtime.py, no-promotion-surface and "
+            "no-evaluation-result hold only as an entailment of each module's own import-closure "
+            "purity gate, never as a directly-named check. This repository's convention is "
+            "copy-and-scope, never widen a prior phase's gate, so no new gate is written for "
+            "either closed phase; the entailment is recorded here in words instead."
+        ),
+    },
+}
+
+
+def build_d8_closure_record() -> dict[str, object]:
+    """Assemble the six top-level sections. Every derived key is populated by calling one of this
+    module's own derivation functions; every pinned key references one of the three pinned
+    literals above. Returns copies of the pinned literals, not the literals themselves, so a
+    caller mutating the result cannot corrupt this module's own state."""
+    return {
+        "record_kind": "D8_CLOSURE_RECORD",
+        "authorization_ledger": {
+            "derived": _authorization_derived(),
+            "pinned_counters": dict(PINNED_LEDGER_COUNTERS),
+            "counter_source": (
+                "The four counters are pinned by equality against the free-text note field of "
+                "schemas/aa4_one_run_authorization.json; no structured field on that record "
+                "carries them."
+            ),
+        },
+        "module_scope": _module_scope(),
+        "gap_dispositions": {
+            key: dict(value) for key, value in PINNED_GAP_DISPOSITIONS.items()
+        },
+        "scope_confirmation": {
+            key: {
+                field: (list(field_value) if isinstance(field_value, list) else field_value)
+                for field, field_value in value.items()
+            }
+            for key, value in PINNED_SCOPE_CONFIRMATION.items()
+        },
+        "prior_checkpoint_states": _prior_checkpoint_states(),
+    }
+
+
+def serialize_d8_closure_record(mapping: dict[str, object]) -> str:
+    """The one fixed serializer every golden comparison in this phase uses, copied verbatim from
+    `aa4_suite_structural_map.serialize_structural_map`. `sort_keys=True` makes byte ordering
+    independent of any dict's insertion order; the trailing newline matches this repository's own
+    golden-fixture convention."""
+    return json.dumps(mapping, indent=2, sort_keys=True, ensure_ascii=False) + "\n"

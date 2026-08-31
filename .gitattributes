@@ -1,0 +1,16 @@
+# Byte-pinned governance artifacts.
+#
+# WR-02. `core.autocrlf` is `true` in this repository and there was no `.gitattributes`, so the
+# on-disk line-ending form of a committed artifact was whatever the checking-out platform produced.
+# `tests/test_d8_closure_structural_map.py::test_d8_closure_record_matches_the_golden_byte_for_byte`
+# compares the generator's output against this file and its name promises a byte comparison; the
+# generator (`tests/d8_closure_structural_map.py::serialize_d8_closure_record`) emits LF only. The
+# committed blob is LF, but the Windows checkout was CRLF, so the comparison passed only because
+# `Path.read_text` applied universal-newline translation and hid the difference.
+#
+# `-text` disables all end-of-line conversion for this path, so the bytes on disk are the bytes in
+# the object store on every platform, and the byte comparison means what it says.
+#
+# Deliberately scoped to this one path. A repository-wide `* text=auto` would rewrite line endings
+# across a working tree that carries a large body of unrelated in-progress work (threat T-1-11).
+schemas/aa4_d8_closure_record.json -text

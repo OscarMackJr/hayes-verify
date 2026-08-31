@@ -138,7 +138,20 @@ def test_d8_closure_record_matches_the_golden_byte_for_byte() -> None:
     )
 
     produced = first_build
-    golden = GOLDEN_PATH.read_text(encoding="utf-8")
+    # WR-02: `read_bytes().decode(...)`, never `read_text(...)`. `read_text` opens in text mode
+    # with `newline=None`, so Python applies universal-newline translation before the comparison --
+    # and this test's name promises a byte comparison. Measured pre-fix: the committed artifact was
+    # CRLF on disk (131 CRLF, 0 bare LF) while `serialize_d8_closure_record` emits LF only, so the
+    # comparison passed solely because the translation hid a real byte difference between the
+    # generator's output and the file on disk. That also made the CRLF branch of
+    # `_diverging_map_message` unreachable for the real artifact.
+    #
+    # `core.autocrlf` is `true` in this repository and there was no `.gitattributes`, so the
+    # artifact's on-disk line-ending form was whatever the checking-out platform produced. The
+    # committed blob itself is, and always was, LF; the `-text` entry added for this path in
+    # `.gitattributes` pins the checkout to match, so the bytes on disk are the bytes in the object
+    # store on every platform. The artifact's stored bytes are unchanged by this fix.
+    golden = GOLDEN_PATH.read_bytes().decode("utf-8")
 
     if produced != golden:
         raise AssertionError(_diverging_map_message(produced, golden))

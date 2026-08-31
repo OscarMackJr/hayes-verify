@@ -185,6 +185,53 @@ def test_a_diverging_line_divergence_names_the_line_and_shows_both_sides() -> No
     assert "DIFFERENT" in message, f"differing-line divergence did not show the golden side: {message}"
 
 
+# WR-05. The two prior-phase checkpoint states, anchored to the value each phase's own SUMMARY
+# actually records, in the same shape as the `sealed_blocked_record_persistence` disposition anchor.
+# `docs/aa4-d8-implementation-review.md:367` and `:377` both assert RULING NOT PERFORMED for these.
+#
+# These are *prior recorded states in two closed, frozen phases*, derived by each phase's own
+# classifier from its own SUMMARY. Changing either value here is not a way to record a ruling: a
+# ruling is recorded by a developer's verbatim response under that phase's own ruling heading, and
+# this anchor exists so that regenerating the artifact can never bake a different state into a
+# committed governance record as a side effect.
+_EXPECTED_PRIOR_CHECKPOINT_STATES: dict[str, str] = {
+    "D4-15": "NOT PERFORMED",
+    "D5-13": "NOT PERFORMED",
+}
+
+
+def test_a_drifted_prior_checkpoint_state_is_caught() -> None:
+    """WR-05's control. Proves the anchor adds something the vocabulary check does not.
+
+    Pre-fix, the structural gate asserted only that each state was one of `{RULED, NOT PERFORMED,
+    PARTIAL, DEFECT}`, never which. CR-01 established that this classifier family can and does
+    produce a wrong state from a well-formed document; if Phase 4's or Phase 5's SUMMARY were
+    edited such that its classifier returned `RULED`, regenerating the artifact would bake
+    `"state": "RULED"` into a committed governance record for a judgement recorded as unperformed,
+    with no gate objecting.
+    """
+    allowed = {"RULED", "NOT PERFORMED", "PARTIAL", "DEFECT"}
+    for drifted_state in ("RULED", "PARTIAL", "DEFECT"):
+        tampered = json.loads(json.dumps(_record()))
+        tampered["prior_checkpoint_states"]["D4-15"]["state"] = drifted_state
+
+        # The pre-fix vocabulary check accepts every one of these without complaint...
+        assert tampered["prior_checkpoint_states"]["D4-15"]["state"] in allowed, (
+            "the control is misconstructed: the drifted value must still be inside the four-state "
+            "vocabulary, or it would be caught by the weaker check and prove nothing"
+        )
+        # ...and the anchor is what actually catches them.
+        assert (
+            tampered["prior_checkpoint_states"]["D4-15"]["state"]
+            != _EXPECTED_PRIOR_CHECKPOINT_STATES["D4-15"]
+        ), f"the anchor did not distinguish a drifted {drifted_state!r} state"
+
+    assert set(_EXPECTED_PRIOR_CHECKPOINT_STATES) == set(_record()["prior_checkpoint_states"]), (
+        "the anchor no longer covers every checkpoint in the committed record -- a checkpoint was "
+        "added to the artifact without an expected state pinned for it"
+    )
+
+
 def _scope_confirmation_defects(record: dict) -> list[str]:
     """Bare verdicts in `record["scope_confirmation"]`, each named (WR-01).
 
@@ -357,6 +404,20 @@ def test_the_committed_record_carries_the_expected_structural_properties() -> No
         assert checkpoint["state"] in allowed_checkpoint_states, (
             f"checkpoint {checkpoint_id!r} carries a state outside the fixed four-state vocabulary: "
             f"{checkpoint['state']!r}"
+        )
+
+    # WR-05: the vocabulary check above says the state is one of four; it never says which. The
+    # `sealed_blocked_record_persistence` disposition gets a hard-coded anchor above precisely
+    # because it must not drift silently, and these two states carry the same governance weight
+    # with none. Their only other protection is the golden byte comparison, which the documented
+    # regeneration command overwrites by design.
+    for checkpoint_id, expected_state in _EXPECTED_PRIOR_CHECKPOINT_STATES.items():
+        assert record["prior_checkpoint_states"][checkpoint_id]["state"] == expected_state, (
+            f"{checkpoint_id}'s prior recorded state is "
+            f"{record['prior_checkpoint_states'][checkpoint_id]['state']!r}, not "
+            f"{expected_state!r} -- this value must change only alongside a verbatim ruling "
+            "recorded under that phase's own ruling heading, never as a side effect of "
+            "regenerating this artifact"
         )
 
 

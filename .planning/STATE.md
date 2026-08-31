@@ -2,8 +2,8 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Complete AA4 work - D8 implementation and readiness
-status: verifying
-stopped_at: Completed 06-07-PLAN.md — Phase 6 and milestone v1.0 complete
+status: verified
+stopped_at: Phase 6 verified 5/5 — 06-VERIFICATION.md written; milestone v1.0 complete
 last_updated: "2026-08-31T19:14:53.559Z"
 last_activity: 2026-08-31
 progress:
@@ -323,8 +323,65 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-08-31T19:14:53.488Z
-Stopped at: Completed 06-07-PLAN.md — Phase 6 and milestone v1.0 complete
+Last session: 2026-08-31 (resume session)
+Stopped at: Phase 6 verified — `06-VERIFICATION.md` written, **status passed, 5/5 ROADMAP success
+criteria**, 0 gaps, 0 blockers. Every claim re-measured against the live tree at `96b274e060`
+rather than quoted from SUMMARYs: the ten gates the implementation review cites were re-run
+individually (10 passed), all four pin attestations re-executed (all exit 0), the preservation
+baseline re-counted (7 modified / 248 untracked, unchanged), and the suite run four times across
+both run modes. D4-15 and D5-13 were **not** re-opened — both were genuinely presented and declined
+at GATE-02, which is terminal under D3-29/D4-15/D6-06 semantics, so verification did not return
+`human_needed` on their account.
+
+Two warnings recorded, neither blocking:
+
+- **W-1** `tests/test_aa4_git_object_provider.py::test_injected_fsmonitor_config_cannot_execute_a_
+  program` (Phase 2's CR-03 gate) skipped once in four full-suite runs, on the slowest/cold run,
+  pinned to collected index 58. The skip is honest — it fires only when the `core.fsmonitor` attack
+  vector itself fails to reproduce, and announces "gate unprovable" — but it makes that security
+  gate's enforcement load-conditional, and makes the phase's attested "0 skipped" not reliably
+  reproducible. Not attributable to Phase 6; the gate is Phase 2's and was untouched. Did not
+  reproduce in six isolated runs of that file.
+- **W-2** `06-07-SUMMARY.md` § Step 5 says all five `tests/` paths were "created by plan 06-06";
+  measured, 06-01/06-02/06-05 created three of them. The step's load-bearing claim (no `aa4_`
+  prefix, so nothing is swept into Phase 5's golden artifact) is unaffected and confirmed. Flagged,
+  not repaired.
+
+Three stale artifacts remain outstanding and were deliberately left untouched: `.planning/HANDOFF.
+json` and `.planning/phases/02-.../.continue-here.md` (both 2026-08-28, phase 02, superseded — and
+both git-tracked, so removing them is a commit), and `.planning/v1.0-MILESTONE-AUDIT.md` (audited
+2026-08-30, `status: gaps_found`, `phases: 5/6`, asserting "Phase 6 has not been started").
+
+**Advisory code review then ran** (`06-REVIEW.md`): **4 Critical, 8 Warning, 4 Info** — the same
+pattern as every prior phase, where review finds real defects in code verification had already
+passed, because the two gates ask different questions. All four criticals were independently
+reproduced by driving the predicates directly, not taken on the agent's word:
+
+- **CR-01/CR-02** — `_ruling_section` slices from its heading to **end of file**, so each of the two
+  checkpoint classifiers swallows the sibling's section. Driven against the real committed
+  `06-07-SUMMARY.md`, both classifiers return **`PARTIAL`** while the record's prose says both
+  rulings were declined outright. Worse: a bare agent-authored `approved` plus a later sentence
+  merely *mentioning* the verbatim marker classifies as **`RULED`** and evades the anti-fabrication
+  sweep — the exact T-1-07 fabricated-approval shape these files exist to police. Nothing was
+  fabricated in the real record; the classifier is what is broken.
+- **CR-03** — `_untranscribed` checks only whether the *words* appear anywhere, never their
+  association with a gap. Flipping `sealed_blocked_record_persistence` from `explicitly still open`
+  to `closed` in the prose goes undetected.
+- **CR-04** — `counters_from_note` uses unanchored first-match-wins `re.search`; a note whose later
+  sentence records `executions 1` parses to the pinned zeros. This is the phase's only externally
+  anchored check and it underwrites GATE-04's headline claim.
+- **WR-01** — `enforcing_evidence`/`confirmed` accept whitespace-only values (schema `minLength: 1`,
+  no `.strip()`): the D-11 conflation shape in a third location. **WR-02** — the "byte-for-byte"
+  golden comparison is not byte-for-byte (golden is CRLF, serializer emits LF, `read_text` hides it).
+
+`06-VERIFICATION.md` § Post-Review Corrections records the four sentences in that report the review
+falsified. **Verification status stays `passed`**: all five success criteria were confirmed by
+reading the committed records directly, not via these gates, so present truth is intact — what the
+defects destroy is durability against future drift or a fabricated ruling.
+
+Next: remediate (`/gsd:code-review 6 --fix`, or a scoped gap-closure plan — CR-01/CR-02 share one
+root cause and are the priority), then re-run `/gsd:audit-milestone` to replace the stale audit,
+then `/gsd:complete-milestone`. Phases 3, 4 and 6 also still lack a `SECURITY.md`.
 Phase 3 (real-evidence-acquisition) is now complete: all 8 plans committed, ROADMAP success
 criterion 3's human checkpoint ruled by the developer in a continuation session on 2026-08-29 with
 no code change. Next: Phase 4 (run-orchestration) planning.

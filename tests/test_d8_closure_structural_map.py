@@ -172,6 +172,76 @@ def test_a_diverging_line_divergence_names_the_line_and_shows_both_sides() -> No
     assert "DIFFERENT" in message, f"differing-line divergence did not show the golden side: {message}"
 
 
+def _scope_confirmation_defects(record: dict) -> list[str]:
+    """Bare verdicts in `record["scope_confirmation"]`, each named (WR-01).
+
+    D6-05 -- no verdict stands bare -- was enforced for `gap_dispositions` only. The structural
+    gate applied `.strip()`-based non-emptiness to `gap_dispositions[*].enforcing_evidence` and
+    `.residuals`, and applied *nothing at all* to `scope_confirmation`: only its key set and
+    `entailment_only_modules` were asserted, and `confirmed` was never referenced in any Phase 6
+    test file. The schema's `minLength: 1` does not close the gap, because `minLength` counts
+    characters, not non-whitespace -- a whitespace-only `enforcing_evidence` validated cleanly and
+    passed the structural gate. A `"confirmed": true` verdict on "no live network calls" with
+    whitespace for its enforcing evidence is precisely the bare verdict D6-05 exists to forbid; so
+    is `"confirmed": false` sitting under a review record that reads "Confirmed for all four
+    modules".
+    """
+    defects: list[str] = []
+    for claim_id, claim in record["scope_confirmation"].items():
+        if not claim["enforcing_evidence"].strip():
+            defects.append(f"{claim_id}.enforcing_evidence is empty or whitespace-only")
+        if claim["confirmed"] is not True:
+            defects.append(f"{claim_id}.confirmed is {claim['confirmed']!r}, not True")
+    return defects
+
+
+def test_a_bare_scope_confirmation_verdict_is_caught() -> None:
+    """WR-01's control, in both halves: the structural predicate and the schema.
+
+    Pre-fix, the tampered instance built below -- whitespace-only `enforcing_evidence` on a
+    `confirmed: true` claim, plus whitespace-only `roadmap_wording` and `handoff_source_gap` --
+    validated against the real schema with zero errors and passed the structural gate untouched.
+    """
+    # Half one: the structural predicate names both defect shapes.
+    tampered = json.loads(json.dumps(_record()))
+    tampered["scope_confirmation"]["no_live_network_calls"]["enforcing_evidence"] = "   "
+    defects = _scope_confirmation_defects(tampered)
+    assert any("no_live_network_calls.enforcing_evidence" in d for d in defects), (
+        f"a whitespace-only enforcing_evidence on a confirmed claim was not reported: {defects}"
+    )
+
+    tampered = json.loads(json.dumps(_record()))
+    tampered["scope_confirmation"]["no_live_network_calls"]["confirmed"] = False
+    defects = _scope_confirmation_defects(tampered)
+    assert any("no_live_network_calls.confirmed" in d for d in defects), (
+        f"a claim recorded as not confirmed was not reported: {defects}"
+    )
+
+    assert _scope_confirmation_defects(_record()) == [], (
+        "the control's own baseline is broken: the untampered committed record reports defects"
+    )
+
+    # Half two: the schema itself rejects whitespace-only where it demands a non-empty string.
+    # `minLength` counts characters, so `minLength: 1` alone accepts "   "; the added
+    # `"pattern": "\\S"` is what makes the constraint mean what its description says.
+    for section, claim_id, field in (
+        ("scope_confirmation", "no_live_network_calls", "enforcing_evidence"),
+        ("gap_dispositions", "dedicated_launcher", "roadmap_wording"),
+        ("gap_dispositions", "dedicated_launcher", "handoff_source_gap"),
+        ("gap_dispositions", "dedicated_launcher", "enforcing_evidence"),
+    ):
+        instance = json.loads(json.dumps(_record()))
+        instance[section][claim_id][field] = "   "
+        messages = [e.message for e in Draft202012Validator(_schema()).iter_errors(instance)]
+        assert messages, (
+            f"a whitespace-only {section}.{claim_id}.{field} was accepted by the schema -- "
+            "minLength counts characters, not non-whitespace"
+        )
+        assert any("does not match" in m or "pattern" in m for m in messages), (
+            f"rejection message did not name the pattern constraint for {field}: {messages}"
+        )
+
+
 def test_the_committed_record_carries_the_expected_structural_properties() -> None:
     """Reads the **committed file directly** via `_record()`, never a fresh build, so a reviewer
     running only this test still learns something about what is on disk. This is GATE-03's own
@@ -243,6 +313,11 @@ def test_the_committed_record_carries_the_expected_structural_properties() -> No
         "committed record's scope_confirmation keys disagree with the fixed three-claim identifier "
         f"set -- missing: {sorted(expected_scope_confirmation_ids - set(record['scope_confirmation']))}; "
         f"extra: {sorted(set(record['scope_confirmation']) - expected_scope_confirmation_ids)}"
+    )
+
+    assert _scope_confirmation_defects(record) == [], (
+        f"committed record's scope_confirmation carries bare verdicts: "
+        f"{_scope_confirmation_defects(record)}"
     )
 
     promotion_claim = record["scope_confirmation"][

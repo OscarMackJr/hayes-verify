@@ -37,6 +37,7 @@ from __future__ import annotations
 import itertools
 import json
 
+import pytest
 from aa4_suite_structural_map import contains_volatile_measurement
 from d8_closure_structural_map import (
     AUTHORIZATION_RECORD,
@@ -378,6 +379,62 @@ def test_a_pinned_counter_that_disagrees_with_the_note_fails_the_comparison() ->
     assert two_digit_parsed["results"] == 12, (
         "the parser must read the whole integer, not a single character, when a counter's value is "
         f"two or more digits: parsed results={two_digit_parsed['results']!r}"
+    )
+
+
+def test_a_note_that_states_a_counter_twice_cannot_parse_as_the_pinned_zeros() -> None:
+    """CR-04. Every label was compiled as `re.escape(label) + r"\\s+(\\d+)"` and applied with
+    `pattern.search(note)` -- unanchored, first match wins. Any earlier sentence containing the
+    same label followed by digits shadowed the real counter sentence entirely.
+
+    This matters more than any other gate in the phase: the counter cross-check is the *only*
+    field cross-checked against an independent, externally frozen oracle, and the claim it
+    underwrites is GATE-04's headline, "AA4 executions = 0".
+
+    Measured pre-fix, the hostile note below parsed to exactly `PINNED_LEDGER_COUNTERS` -- the
+    gate passed green while the note it was reading stated results 3 and executions 1. The three
+    pre-existing controls all use single-sentence synthetic notes, so none exercised the
+    multi-occurrence path.
+
+    Post-fix the parser collects *every* occurrence per label and raises when they disagree, so
+    the shadowing fails loudly in both directions instead of silently in one.
+    """
+    shadowing_note = (
+        "No results 0 and no executions 0 were carried over from run 001. This authorization "
+        "expired unused: issued tokens 0, evidence 0, results 3, executions 1."
+    )
+    with pytest.raises(ValueError) as excinfo:
+        counters_from_note(shadowing_note)
+    assert "results" in str(excinfo.value), (
+        f"the raise did not name the label that disagrees with itself: {excinfo.value}"
+    )
+
+    narrative_note = (
+        "Prior windows recorded executions 0 and results 0 for the superseded request. Under "
+        "this authorization the operator performed executions 1 and results 3."
+    )
+    with pytest.raises(ValueError):
+        counters_from_note(narrative_note)
+
+    # The opposite shadowing direction -- an inflated earlier value masking a real zero -- must
+    # also raise rather than report the inflated number.
+    inflated_first = "Prior results 9 were discarded. This authorization recorded results 0."
+    with pytest.raises(ValueError):
+        counters_from_note(inflated_first)
+
+    # A label repeated with the *same* value is not a disagreement and must still parse.
+    consistent_repeat = (
+        "This note states results 0 twice. This authorization expired unused: issued tokens 0, "
+        "evidence 0, results 0, executions 0."
+    )
+    assert counters_from_note(consistent_repeat) == PINNED_LEDGER_COUNTERS, (
+        "a note repeating a label with a consistent value must still parse -- the raise is for "
+        "disagreement, not for repetition"
+    )
+
+    # A label embedded in a longer word must not be read as that label.
+    assert "results" not in counters_from_note("subresults 7 were noted."), (
+        "a label matched inside a longer word -- the left word-boundary guard is not holding"
     )
 
 

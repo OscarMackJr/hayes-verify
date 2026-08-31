@@ -195,13 +195,34 @@ def counters_from_note(note: str) -> dict[str, int]:
     """Parse the four counter labels out of the frozen `note` free text, one compiled pattern per
     label built from `_COUNTER_LABELS`. Returns only the labels actually found -- a missing label
     yields a dict missing that key, never a defaulted zero, so plan 06-02's divergence gate can
-    catch a note that stopped saying something rather than silently treating absence as zero."""
+    catch a note that stopped saying something rather than silently treating absence as zero.
+
+    CR-04: each label used to be applied with `pattern.search(note)` -- unanchored, first match
+    wins -- so any earlier sentence containing the same label followed by digits shadowed the real
+    counter sentence and the real counter was never seen. Measured: the note "No results 0 and no
+    executions 0 were carried over from run 001. This authorization expired unused: issued tokens
+    0, evidence 0, results 3, executions 1." parsed to exactly `PINNED_LEDGER_COUNTERS`, so the
+    gate passed green against a note stating results 3 and executions 1. That is the false-green
+    direction, and it matters more here than anywhere else in the phase: this is the only field
+    cross-checked against an independent, externally frozen oracle, and the claim it underwrites is
+    GATE-04's headline, "AA4 executions = 0".
+
+    Now every occurrence of each label is collected and they must agree. Disagreement raises rather
+    than silently preferring one occurrence, so both shadowing directions fail loudly. A left word
+    boundary stops a label matching inside a longer word (`subresults 7` is not `results`).
+    """
     found: dict[str, int] = {}
     for label, key in _COUNTER_LABELS:
-        pattern = re.compile(re.escape(label) + r"\s+(\d+)")
-        match = pattern.search(note)
-        if match is not None:
-            found[key] = int(match.group(1))
+        pattern = re.compile(r"(?<![A-Za-z])" + re.escape(label) + r"\s+(\d+)")
+        values = {int(match.group(1)) for match in pattern.finditer(note)}
+        if len(values) > 1:
+            raise ValueError(
+                f"the note states more than one value for {label!r}: {sorted(values)} -- a "
+                "counter cross-checked against this note cannot be resolved while the note "
+                "disagrees with itself"
+            )
+        if values:
+            found[key] = values.pop()
     return found
 
 

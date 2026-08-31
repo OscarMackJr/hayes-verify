@@ -1,0 +1,237 @@
+# AA4 D8 Corrected Readiness Declaration
+
+This is the GATE-03/GATE-04/GATE-05 corrected readiness declaration for milestone v1.0 of
+hayes-verify. It is written for EMS governance and stands on its own; it does not require the
+reader to open `.planning/`.
+
+## What This Record Is, And What It Is Not
+
+This is the GATE-03, GATE-04 and GATE-05 corrected readiness declaration for milestone v1.0. It is
+a companion to `docs/aa4-d8-implementation-review.md`, which carries GATE-01 and GATE-02 — the
+per-module static-only scope confirmation. This record does not repeat that confirmation; it marks
+each prior D8 gap closed or explicitly still open, restates the authorization ledger, records the
+genuine source conflicts this milestone has no authority to resolve, and enumerates what a
+subsequent one-run request would require.
+
+**What it is not.** It is not an authorization. It requests nothing and issues nothing. No live
+run, live evidence acquisition, result persistence, GitHub App use against the target repository,
+workflow dispatch, push, merge, or binding activation occurred at any point in producing it. It
+does not settle either outstanding human ruling — D4-15 (the scope judgement on the write
+capability in `aa4_run_record_sink.py`) and D5-13 (the reason-vocabulary completeness question) are
+both re-presented, unruled, at this phase's GATE-02, in a later plan of this same phase. This
+record neither authors, infers, nor records a ruling on either.
+
+Its four gap dispositions and four ledger counters are pinned in
+`schemas/aa4_d8_closure_record.json` and gated by
+`tests/test_d8_closure_structural_map.py::test_the_committed_record_carries_the_expected_structural_properties`
+and `tests/test_d8_closure_structural_map.py::test_pinned_counters_match_the_frozen_authorization_note`.
+Every checkable claim in this record either names the executable check that enforces it or carries
+`accept` as its disposition with a stated rationale, per `CLAUDE.md`'s standing rule that prose
+asserting a control reads exactly like a control.
+
+## The Prior D8 Gap List, Three Versus Four
+
+`handoff.md:24`, quoted verbatim:
+
+> D8 is the current implementation/readiness gate. Known gaps: no dedicated GitHub App launcher;
+> CTRL-039 needs both a live environment source and a frozen local binding object while the
+> collector supports GET only; persistence cannot seal a complete blocked run.
+
+That sentence names **three** items. ROADMAP Phase 6 success criterion 3 names **four**: dedicated
+launcher; CTRL-039 dual-source binding; GET-only evidence; blocked-run sealing. The mapping between
+the two lists is explicit, not smoothed over:
+
+| `handoff.md:24` item (3 total) | ROADMAP criterion 3 item (4 total) |
+|---|---|
+| 1. "no dedicated GitHub App launcher" | dedicated launcher |
+| 2. "CTRL-039 needs both a live environment source and a frozen local binding object while the collector supports GET only" | splits into two: CTRL-039 dual-source binding; GET-only evidence |
+| 3. "persistence cannot seal a complete blocked run" | blocked-run sealing |
+
+The four-item list is the one used in this record's § Gap Dispositions below, because it is the
+criterion this phase is verified against and is a strict decomposition of the three: item 2 splits
+into its two constituent clauses, and nothing else is added or dropped.
+
+**Why this record quotes `handoff.md` rather than citing it by line number.** `handoff.md` labels
+itself, in its own first section, "a recovery and migration aid, not authority. Committed Git
+objects, approved governance records, and the relevant GitHub records remain authoritative." It is
+an untracked working-tree file that can disappear from the working tree at any time; a footnote by
+filename would then break silently, so its sentence is quoted here in full instead. The genuinely
+authoritative D8 capability reconciliation was merged in AA4 PRs #38 through #45, which live in the
+EMS/Bluto Git history and are not present in this repository. Reconstructing that history is not
+authorized in this milestone. GATE-03 is therefore answered against the best available local
+sources, not against the authoritative EMS/Bluto record — a limitation restated in § Limitations Of
+This Declaration below.
+
+## Gap Dispositions
+
+The disposition vocabulary is exhaustive and schema-enforced: `disposition` is constrained to
+exactly `closed` or `explicitly still open` by `schemas/aa4_d8_closure_record.schema.json`'s
+`enum`, so no gap can be marked with a third, softer word. A near-miss value (for example
+`"Closed"`) is proved rejected by
+`tests/test_d8_closure_structural_map.py::test_a_near_miss_disposition_is_rejected_by_the_schema`.
+
+The four fields below — ROADMAP wording, the `handoff.md:24` source item it decomposes from,
+Disposition, Enforcing evidence, and Residuals — are transcribed **verbatim** from
+`schemas/aa4_d8_closure_record.json`'s `gap_dispositions` section, in that artifact's own key
+order. This record does not restate them from memory, paraphrase a disposition string, or
+introduce a fifth gap.
+
+### `dedicated_launcher`
+
+- **ROADMAP wording:** dedicated launcher
+- **`handoff.md:24` source gap:** item 1 of 3: "no dedicated GitHub App launcher"
+- **Disposition:** closed
+- **Enforcing evidence:** `tests/test_aa4_launcher_purity.py::test_launcher_import_closure_is_allowlisted`; `.planning/phases/01-github-app-launcher/01-VERIFICATION.md` at 5/5
+- **Residuals:** Phase 1's checkpoint was fabricated by an executing agent and retracted in commit `055f37e936`, then later genuinely ruled on by the developer on 2026-08-28. `01-06-SUMMARY.md` and `01-VERIFICATION.md` still carry self-contradictory "NOT DELIVERED" / "Human half: ABSENT" text in other sections alongside the genuine ruling — flagged here, deliberately not edited as a side effect of this phase.
+
+The disposition follows from the evidence because a dedicated launcher module exists, is
+import-closure-pure by the cited gate (structurally excluding network capability), and its own
+phase verification closed at 5/5 on a genuine — not fabricated — human ruling. The residual is a
+recordkeeping defect in a closed phase's own documents, not a defect in the launcher itself, which
+is why the gap disposition is `closed` while the residual is still named rather than omitted.
+
+### `ctrl039_dual_source_binding`
+
+- **ROADMAP wording:** CTRL-039 dual-source binding
+- **`handoff.md:24` source gap:** item 2 of 3 (first half): "CTRL-039 needs both a live environment source and a frozen local binding object"
+- **Disposition:** closed
+- **Enforcing evidence:** `tests/test_aa4_live_runtime_purity.py::test_runtime_import_closure_is_allowlisted`; `tests/test_aa4_live_runtime.py::test_operator_reviewer_collision_blocks`; `.planning/phases/02-ctrl-039-live-runtime-frozen-binding/02-VERIFICATION.md` at 5/5, round two after remediation
+- **Residuals:** Still-open review findings WR-01, WR-03, WR-06, WR-07, WR-08 and IN-01 through IN-05; an unresolved conflict between the two recorded target revisions; and the `GitObjectSnapshotProvider` dead export, with no authorized live composition root to wire it into.
+
+The disposition follows from the evidence because the live runtime module produces both a live
+environment source and a frozen local binding object as structurally distinct constructs (the
+reviewer/operator identity-collision gate is one of the properties that distinguishes them), and
+Phase 2's verification reached 5/5 only on a second round, after an advisory review found and fixed
+three critical defects in code that had already passed the first round. The residual list is long
+precisely because that second-round history is real: WR-01/03/06/07/08 and IN-01..05 were left open
+by explicit developer scope decision rather than silently dropped, and the target-revision conflict
+this record itself records in § Source Conflicts Recorded, Not Resolved below is carried into this
+gap's residuals too, since it is the same unresolved fact bearing on the same gap.
+
+### `get_only_evidence`
+
+- **ROADMAP wording:** GET-only evidence
+- **`handoff.md:24` source gap:** item 2 of 3 (second half): "while the collector supports GET only"
+- **Disposition:** closed
+- **Enforcing evidence:** `tests/test_aa4_live_runtime.py::test_non_get_request_rejected`; `tests/test_aa4_real_evidence_purity.py::test_real_evidence_import_closure_is_allowlisted`; `.planning/phases/03-real-evidence-acquisition/03-VERIFICATION.md` at 4/4
+- **Residuals:** WR-02: a whitespace-only `repository_path_or_url` passes both the provenance-stamp check and contract conformance. Left open by explicit developer scope decision (`03-REMEDIATION.md`).
+
+This gap needs particular care and must not be softened. It is `closed`, and its residual WR-02 is
+a real open finding, not a hedge: a whitespace-only `repository_path_or_url` passes both the
+provenance-stamp check and contract conformance, left open by explicit developer scope decision.
+That is stated here as an open finding against a closed gap, which is exactly what D6-05's
+residuals field exists for — a bare `closed` with no residuals key would be the permissive-outcome
+pattern this project has caught repeatedly, and this record does not repeat it.
+
+### `sealed_blocked_record_persistence`
+
+- **ROADMAP wording:** blocked-run sealing
+- **`handoff.md:24` source gap:** item 3 of 3: "persistence cannot seal a complete blocked run"
+- **Disposition:** explicitly still open
+- **Enforcing evidence:** capability: `tests/test_aa4_run_orchestration_purity.py::test_sink_module_is_the_only_writer_in_phase_four`. The scope judgement's own record is `.planning/phases/04-run-orchestration/04-09-SUMMARY.md`, at `RULING NOT PERFORMED`.
+- **Residuals:** D4-15's scope judgement on the write capability and the PASS-capable aggregation is unperformed and re-presented at Phase 6 GATE-02. WR-06 is escalated: its cited reach control never actually fires against the path-containment guard it names.
+
+This gap needs particular care and must not be softened. The split is stated plainly: the
+**capability** half is shipped and proved — ORCH-01 through ORCH-06 are satisfied, the golden
+sealed-record comparison is green, and the cited gate proves the sink module is the only file in
+this phase's own set that carries write capability. The **scope** half — whether that write
+capability is inside the approved static-only scope — is D4-15's judgement, and that judgement has
+not been given. WR-06 is escalated because its cited reach control, naming the sink's
+path-containment guard, never actually fires. This disposition is `explicitly still open` because
+the ruling has not been given, and it changes only if a developer's verbatim ruling is recorded,
+never as an agent's inference.
+
+## Authorization Ledger, Restated Unchanged
+
+The authorization of record is `schemas/aa4_one_run_authorization.json`. It carries
+`record_kind: AUTHORIZATION_OF_RECORD`. It has **not been edited by this phase**, and
+`git diff --quiet -- schemas/aa4_one_run_authorization.json` exits 0.
+
+**Structured fields**, transcribed from the artifact's `authorization_ledger.derived` section:
+
+| Field | Value |
+|---|---|
+| `authorization_id` | `AA4-BLUTO-ONE-RUN-002` |
+| `status` | `expired` |
+| `window_start_utc` | `2026-08-27T16:29:37Z` |
+| `window_end_utc` | `2026-08-27T17:29:37Z` |
+| `consumed` | `false` |
+
+**Ledger counters**, transcribed from the artifact's `authorization_ledger.pinned_counters` section:
+
+| Counter | Value |
+|---|---|
+| issued tokens | 0 |
+| evidence | 0 |
+| results | 0 |
+| executions | 0 |
+
+These four counters exist only as free text inside the frozen `note` field of
+`schemas/aa4_one_run_authorization.json` — no structured field on that record carries them, which
+is why they are pinned in the closure artifact rather than derived. They are cross-checked against
+that note's text by
+`tests/test_d8_closure_structural_map.py::test_pinned_counters_match_the_frozen_authorization_note`,
+which fails if the pinned values and the note's text diverge.
+
+`granted_to` and `granted_by` are an explicit `null` under the developer's D3-07 ruling. This is
+not an oversight and they must not be filled in; see
+`.planning/phases/03-real-evidence-acquisition/03-CONTEXT.md` § D3-07 for the grantee question
+rather than naming any individual.
+
+Restated in ROADMAP criterion 4's own terms: AA4 executions = 0, `AA4-BLUTO-ONE-RUN-002` = expired
+and unused.
+
+## Source Conflicts Recorded, Not Resolved
+
+Two named conflicts. Both sides are quoted below; neither is resolved.
+
+**Target revision.** `handoff.md:19` and the committed `schemas/aa4_ctrl039_target_binding.json`
+both carry the revision `7d3e12a2f7804041efd2840268f4d3d46f4266f9`.
+`EMS_HAYES_STATE_2026-08-25_AA4_HANDOFF.md` § 2 states:
+
+> The historical handoff records an original immutable revision of
+> `7d3e12a2f7804041efd2840268f4d3d46f4266f9`, then later bounded Bluto remediation at
+> `50cfb7b3f553dd6f22e79e23152ba1a4d3ae72e6`.
+
+There is a chronology oddity worth noting: the EMS state document is dated 2026-08-25, earlier than
+`handoff.md`'s 2026-08-27, yet `handoff.md` reasserts only the original revision with no mention of
+the remediation revision. Neither source resolves this. Resolving it requires the controlled EMS
+and Hayes histories, and reconstructing them is outside this milestone's authority. The EMS
+document's own instruction, quoted verbatim:
+
+> Do not select, replace, or assess a target revision until the exact current AA4 target tuple is
+> reconstructed from the controlled EMS and Hayes histories.
+
+**Ledger counter count.** `handoff.md:23` and `state_update_new.md` both list **five** counters for
+run `002`, including "Bluto content access: 0". `handoff.md:23`, quoted verbatim:
+
+> The issued `AA4-BLUTO-ONE-RUN-002` window was `2026-08-27T16:29:37Z` through
+> `2026-08-27T17:29:37Z`. It expired unused and cannot be reused. Issued tokens: 0; Bluto content
+> access: 0; evidence: 0; results: 0; executions: 0.
+
+`state_update_new.md`, quoted verbatim:
+
+> Run `002` was issued for 60 minutes (`2026-08-27T16:29:37Z`–`2026-08-27T17:29:37Z`) but was not
+> consumed and cannot be reused after expiry. Tokens issued: 0; Bluto content access: 0;
+> evidence/results/executions: 0.
+
+The frozen `note` field in `schemas/aa4_one_run_authorization.json` lists only **four**: "issued
+tokens 0, evidence 0, results 0, executions 0" — no Bluto content access counter. The four-counter
+form is the one pinned in § Authorization Ledger, Restated Unchanged above, because it is the form
+GATE-04 headlines and the form the authorization of record actually carries. The fifth counter's
+absence from the frozen note is recorded here as a discrepancy rather than corrected — amending an
+`AUTHORIZATION_OF_RECORD` so a downstream record could be tidier is authority this milestone does
+not have.
+
+`handoff.md:84-88` states its own state-document precedence rule, quoted verbatim:
+
+> When state documents conflict with a restored Git object or live governance record, prefer the
+> authoritative object/record and update the migration notes with the observed discrepancy. The
+> benchmark worktree's observed `b51c050f…` detached HEAD and protected dirty file are one such
+> discrepancy already identified in this handoff.
+
+This record applies that rule: where the state documents conflict, prefer the authoritative object
+or record — the committed `schemas/aa4_ctrl039_target_binding.json` for the target revision, the
+committed `schemas/aa4_one_run_authorization.json`'s frozen note for the counter count — and where
+no authoritative object is reachable (the target-revision conflict has no single authoritative
+resolver reachable from this repository), record the conflict rather than pick a side.

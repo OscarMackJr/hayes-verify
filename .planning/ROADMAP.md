@@ -44,7 +44,7 @@ starts at Phase 1.
 - [x] **Phase 2: CTRL-039 Live Runtime & Frozen Binding** - Build the frozen target-tuple binding and the separately-identified live environment source, GET-only and reviewer-distinct — *5/5 criteria verified 2026-08-28 (re-verified after remediation); code review found 3 critical defects, all fixed with named non-vacuous gates; suite 246 → 310*
 - [x] **Phase 3: Real Evidence Acquisition** - Build the single governed, provenance-stamping, fixture-only evidence surface that fails closed absent a live authorization — *4/4 criteria verified 2026-08-29 (verified after remediation); criterion 3's human code inspection performed and ruled 2026-08-29, all four inspection points closed; code review found 3 critical defects, all fixed with regression tests demonstrated failing pre-fix; WR-01/02/03 and IN-01 deliberately left open; suite 312 → 421*
 - [x] **Phase 4: Run Orchestration** - Build orchestration that seals a complete, schema-conformant EXECUTION_BLOCKED run with full audit trail — *5/5 criteria verified 2026-08-30; code review found 6 critical defects (2 permissive-outcome fail-closed violations, a self-disabling checkpoint gate), all fixed with regression tests demonstrated failing pre-fix; D4-15's blocking human scope ruling NOT PERFORMED — recorded as absent, deferred to Phase 6 GATE-02; 12 warnings left open, of which WR-06 is a T-4-19 citation gap (cited reach control never fires); ORCH-01/06 were marked complete before the module existed — traceability accurate today; suite 421 → 554*
-- [ ] **Phase 5: Fixture Test Suite & Static Verification** - Prove all four modules' fail-closed paths offline under the project's existing pytest/ruff configuration
+- [x] **Phase 5: Fixture Test Suite & Static Verification** - Prove all four modules' fail-closed paths offline under the project's existing pytest/ruff configuration - *4/4 criteria verified 2026-08-31 after three gap-closure rounds (17 plans); round 3 (05-12..05-17) closed CR-G01/02/03 and WR-G01..G14; verifier independently re-ran the suite, ruff, and every reverse-control rather than trusting SUMMARY claims; WR-G03's binding-shape widening changed no live coverage (113 crediting locations before and after) and is prospective hardening, not a live-gap fix; `named_but_not_driven` floor pinned at 0 as accepted limitation T-5-197; D5-13's blocking human ruling NOT PERFORMED — deferred to Phase 6 GATE-02 by developer commit 04d2d2b; suite 554 → 711*
 - [ ] **Phase 6: D8 Gate Closure** - Deliver the implementation review and corrected readiness record that closes the D8 gate
 
 ## Phase Details
@@ -279,6 +279,6 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | 1. GitHub App Launcher | 6/6 | Complete | 2026-08-28 |
 | 2. CTRL-039 Live Runtime & Frozen Binding | 6/6 | Complete | 2026-08-28 |
 | 3. Real Evidence Acquisition | 8/8 | Complete | 2026-08-29 |
-| 4. Run Orchestration | 0/9 | Planned | - |
-| 5. Fixture Test Suite & Static Verification | 0/TBD | Not started | - |
+| 4. Run Orchestration | 9/9 | Complete | 2026-08-30 |
+| 5. Fixture Test Suite & Static Verification | 17/17 | Complete | 2026-08-31 |
 | 6. D8 Gate Closure | 0/TBD | Not started | - |

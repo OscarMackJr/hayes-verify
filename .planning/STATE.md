@@ -2,13 +2,13 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Complete AA4 work - D8 implementation and readiness
-status: executing
+status: ready_to_plan
 stopped_at: Completed 05-17-PLAN.md
 last_updated: "2026-08-30T23:59:21.443Z"
 last_activity: 2026-08-30
 progress:
   total_phases: 6
-  completed_phases: 5
+  completed_phases: 6
   total_plans: 46
   completed_plans: 46
   percent: 100
@@ -25,14 +25,14 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 
 ## Current Position
 
-Phase: 05 (fixture-test-suite-static-verification) — EXECUTING
-Plan: 17 of 17 (completed; `585b663728` WR-G08, `99c14e070d` WR-G09, `f3cdaac748` summary)
+Phase: 6
+Plan: Not started
 (`8a437982a3`, `308dc13b98`, `186fcc9a33`, `cbf4fc5cc7`, `410ea0438c`); Task 3
 (`checkpoint:human-verify gate="blocking"`, ROADMAP success criterion 3) was ruled by the developer
 in a continuation session on 2026-08-29 — all four inspection points closed, verbatim response
 recorded in `03-08-SUMMARY.md` under `DEVELOPER RESPONSE (VERBATIM):`. No code changed as a result
 of the ruling. Phase 3 now closes on all ROADMAP success criteria.
-Status: Ready to execute
+Status: Ready to plan
 
 **Phase 2 closed 2026-08-28.** Verification `02-VERIFICATION.md`: 5/5 criteria, run twice — once at
 `f69cfe9a33`, then re-run after remediation at `872eb9996f`, the second time falsifying each fix
@@ -65,7 +65,7 @@ observing the gate fail.
 Still open from the review, deliberately not in the remediation scope: WR-01, WR-02, WR-03, WR-06,
 WR-07, WR-08 (the `cwd=`/PATH-resolution half; `timeout` was done), IN-01..05.
 
-Last activity: 2026-08-30
+Last activity: 2026-08-31
 
 Progress: [██████████] 100%
 
@@ -73,7 +73,7 @@ Progress: [██████████] 100%
 
 **Velocity:**
 
-- Total plans completed: 23
+- Total plans completed: 40
 - Average duration: — min
 - Total execution time: 0 hours
 
@@ -84,6 +84,7 @@ Progress: [██████████] 100%
 | 02 | 6 | - | - |
 | 03 | 8 | - | - |
 | 04 | 9 | - | - |
+| 05 | 17 | - | - |
 
 **Recent Trend:**
 

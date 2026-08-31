@@ -37,12 +37,18 @@ from __future__ import annotations
 import itertools
 import json
 
+from aa4_suite_structural_map import contains_volatile_measurement
 from d8_closure_structural_map import (
+    AUTHORIZATION_RECORD,
     GOLDEN_PATH,
+    PINNED_LEDGER_COUNTERS,
     REVIEWED_MODULES,
     SCHEMA_PATH,
+    VOLATILE_GUARD_EXEMPT_KEYS,
     build_d8_closure_record,
+    counters_from_note,
     serialize_d8_closure_record,
+    strip_exempt_keys,
 )
 from jsonschema import Draft202012Validator
 
@@ -319,4 +325,112 @@ def test_an_unlisted_top_level_key_is_rejected_by_the_schema() -> None:
     assert messages, "an unlisted top-level key ('extra_key') was not rejected"
     assert any("Additional properties are not allowed" in m for m in messages), (
         f"rejection message did not name the additionalProperties constraint: {messages}"
+    )
+
+
+def test_pinned_counters_match_the_frozen_authorization_note() -> None:
+    """GATE-04's divergence gate: the four pinned ledger counters exist only as free text inside
+    `schemas/aa4_one_run_authorization.json`'s frozen `note` field -- no structured field on that
+    record carries them (D6-09). A drift between the pinned value and the note's own text must
+    fail this gate rather than pass quietly."""
+    record = json.loads(AUTHORIZATION_RECORD.read_text(encoding="utf-8-sig"))
+    note = record["note"]
+
+    parsed = counters_from_note(note)
+    assert set(parsed) == {"issued_tokens", "evidence", "results", "executions"}, (
+        "counters_from_note no longer names all four counter labels against the real frozen note -- "
+        f"a note that stopped naming a counter must fail as a missing key, not pass on a partial "
+        f"comparison. parsed keys: {sorted(parsed)}"
+    )
+    assert parsed == PINNED_LEDGER_COUNTERS, (
+        f"the pinned ledger counters have drifted from the frozen authorization note's own text -- "
+        f"pinned: {PINNED_LEDGER_COUNTERS}, parsed from note: {parsed}"
+    )
+
+
+def test_a_pinned_counter_that_disagrees_with_the_note_fails_the_comparison() -> None:
+    """Non-vacuity control, mirroring the volatility guard's own shape: drive the comparison
+    against known-offending synthetic input **before** the real file is trusted. Three synthetic
+    notes, built as Python string literals only -- none of them is ever written to
+    `schemas/aa4_one_run_authorization.json`."""
+    disagreeing_note = (
+        "This authorization expired unused: issued tokens 1, evidence 0, results 0, executions 0."
+    )
+    disagreeing_parsed = counters_from_note(disagreeing_note)
+    assert disagreeing_parsed != PINNED_LEDGER_COUNTERS, (
+        "a note whose issued tokens count disagrees with the pinned value (1 vs pinned 0) was not "
+        f"detected as a disagreement: {disagreeing_parsed}"
+    )
+
+    missing_label_note = "This authorization expired unused: issued tokens 0, evidence 0, results 0."
+    missing_label_parsed = counters_from_note(missing_label_note)
+    assert set(missing_label_parsed) < set(PINNED_LEDGER_COUNTERS), (
+        "a note that omits the executions label entirely must parse to a dict whose key set is a "
+        f"proper subset of the pinned counters' keys, proving the parser never defaults a missing "
+        f"counter to zero: parsed keys {sorted(missing_label_parsed)}"
+    )
+    assert "executions" not in missing_label_parsed
+
+    two_digit_note = (
+        "This authorization expired unused: issued tokens 0, evidence 0, results 12, executions 0."
+    )
+    two_digit_parsed = counters_from_note(two_digit_note)
+    assert two_digit_parsed["results"] == 12, (
+        "the parser must read the whole integer, not a single character, when a counter's value is "
+        f"two or more digits: parsed results={two_digit_parsed['results']!r}"
+    )
+
+
+def test_the_committed_record_carries_no_volatile_measurement() -> None:
+    """The volatility guard. A drift-prone measurement (a suite count, a timestamp, a commit id)
+    pinned into a governance record would let an unrelated commit break the golden byte-comparison
+    for a reason that has nothing to do with Phase 6."""
+    assert contains_volatile_measurement(strip_exempt_keys(_record())) is False, (
+        "the committed D8 closure record (with the two frozen window-bound keys stripped) carries "
+        "a volatile-shaped measurement -- a drift-prone value was pinned into a governance record"
+    )
+
+
+def test_the_volatility_exemption_is_load_bearing() -> None:
+    """Proves two things at once: the imported predicate is live rather than silently no-op (the
+    **un-exempted** committed record IS flagged), and the exemption is removing something real
+    rather than being decorative. `window_start_utc`/`window_end_utc` are frozen transcriptions
+    from the `AUTHORIZATION_OF_RECORD`, never measurements -- but they are ISO-8601-shaped, so
+    without the exemption they would be indistinguishable from a real measurement to the predicate.
+    Also pins the exemption's own two-tuple value, so widening it requires a deliberate edit to
+    this assertion."""
+    assert contains_volatile_measurement(_record()) is True, (
+        "the un-exempted committed record was not flagged as carrying a volatile measurement -- "
+        "either contains_volatile_measurement is silently no-op, or the exemption is not removing "
+        "anything real"
+    )
+    assert VOLATILE_GUARD_EXEMPT_KEYS == ("window_start_utc", "window_end_utc"), (
+        "VOLATILE_GUARD_EXEMPT_KEYS has changed from its frozen two-tuple -- widening the "
+        "volatility exemption must be a deliberate edit to this pinned assertion, never a silent "
+        "side effect of an unrelated change"
+    )
+
+
+def test_a_volatile_value_outside_the_exemption_is_caught() -> None:
+    """A deep copy of the record with a new, non-exempt volatile-shaped value inserted -- proving
+    the guard catches a real offender outside the two named exempt keys, for both volatile value
+    shapes the predicate recognises (an ISO-8601 timestamp and a 7-or-more-character hex string).
+    Also proves `strip_exempt_keys` does not mutate its input."""
+    mutated = json.loads(json.dumps(_record()))
+    mutated["authorization_ledger"]["observed_at"] = "2026-08-30T12:00:00Z"
+    assert contains_volatile_measurement(strip_exempt_keys(mutated)) is True, (
+        "an ISO-8601-shaped string under a non-exempt key was not caught by the volatility guard"
+    )
+
+    mutated = json.loads(json.dumps(_record()))
+    mutated["authorization_ledger"]["hex_marker"] = "abcdef0"
+    assert contains_volatile_measurement(strip_exempt_keys(mutated)) is True, (
+        "a seven-character hexadecimal value under a non-exempt key was not caught by the "
+        "volatility guard"
+    )
+
+    strip_exempt_keys(mutated)
+    assert "window_start_utc" in mutated["authorization_ledger"]["derived"], (
+        "strip_exempt_keys mutated its input in place -- the original record must still carry "
+        "window_start_utc after strip_exempt_keys has been called on a copy of it"
     )

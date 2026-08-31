@@ -195,15 +195,71 @@ def test_the_section_non_emptiness_check_can_fail(tmp_path: Path) -> None:
 # ---- Transcription drift between the pinned artifact and the readiness prose --------------------
 
 
+# The readiness record states each gap's disposition on a line of its own, inside that gap's own
+# `### ` block: `- **Disposition:** closed`. Captured with a trailing-backtick strip so the record
+# may write the value bare or fenced without changing the gate's verdict.
+_DISPOSITION_LINE_PATTERN = re.compile(
+    r"^\s*-\s*\*\*Disposition:\*\*\s*(.+?)\s*$", re.MULTILINE
+)
+
+
+def _gap_block(text: str, identifier: str) -> str | None:
+    """The body of `identifier`'s own `### \\`identifier\\`` block in `text`, bounded at the next
+    level-three or level-two heading, or `None` if the block is absent."""
+    anchor = f"### `{identifier}`"
+    if anchor not in text:
+        return None
+    block = text[text.index(anchor) + len(anchor) :]
+    return block.split("\n### ", 1)[0].split("\n## ", 1)[0]
+
+
 def _untranscribed(record: dict, text: str) -> list[str]:
-    """Gap identifiers and disposition values from `record["gap_dispositions"]` that are absent
-    from `text`. Returns `[]` when every identifier and every disposition value transcribes."""
+    """Gap fields from `record["gap_dispositions"]` that `text` fails to transcribe, each reported
+    as `identifier` or `identifier.field`. Returns `[]` when every gap transcribes.
+
+    CR-03: this asked only whether each gap identifier and each disposition *string* appeared
+    somewhere in the whole document. Both vocabulary words already appear in the record's own
+    vocabulary sentence (`docs/aa4-d8-corrected-readiness-declaration.md:67-69`: "constrained to
+    exactly `closed` or `explicitly still open`"), and `closed` appears in ordinary prose
+    throughout, so the check was satisfied unconditionally. The *association* between a gap and its
+    disposition -- the only thing that matters -- was never checked. Measured: inverting
+    `get_only_evidence` from `closed` to `explicitly still open` in the prose, and deleting all
+    four `**Disposition:**` lines outright, both reported a clean transcription.
+
+    Now anchored per gap. Each gap's own `### ` block is located, and:
+
+    - `roadmap_wording` must appear inside that block, not merely somewhere in the document;
+    - the block must carry exactly one `**Disposition:**` line, and its value must *equal* the
+      artifact's pinned disposition -- equality, not containment, so an inversion in either
+      direction is caught. Containment alone would still pass on a flipped value, because each
+      gap's explanatory paragraph restates its own disposition word in prose.
+
+    `enforcing_evidence` and `residuals` are deliberately not checked here: the record renders both
+    with markdown backticks the artifact does not carry, so they are transcribed field-for-field
+    but not byte-verbatim. That divergence is WR-04's finding and is reported there rather than
+    papered over by a weaker comparison here.
+    """
     missing: list[str] = []
     for identifier, entry in record["gap_dispositions"].items():
-        if identifier not in text:
+        block = _gap_block(text, identifier)
+        if block is None:
             missing.append(identifier)
-        if entry["disposition"] not in text:
-            missing.append(entry["disposition"])
+            continue
+        if entry["roadmap_wording"] not in block:
+            missing.append(f"{identifier}.roadmap_wording")
+        stated = [
+            value.strip().strip("`")
+            for value in _DISPOSITION_LINE_PATTERN.findall(block)
+        ]
+        if not stated:
+            missing.append(
+                f"{identifier}.disposition (no '**Disposition:**' line in the gap's own block)"
+            )
+        elif stated != [entry["disposition"]]:
+            missing.append(
+                f"{identifier}.disposition (artifact pins {entry['disposition']!r}, the record's "
+                f"own block states {stated!r})"
+            )
     return missing
 
 
@@ -243,6 +299,71 @@ def test_a_missing_transcription_is_detected() -> None:
 
     real_text = READINESS_RECORD.read_text(encoding="utf-8")
     assert _untranscribed(record, real_text) == []
+
+
+def test_a_disposition_that_contradicts_the_pinned_artifact_is_detected() -> None:
+    """CR-03. The control the original gate never had: a *tampered copy of the real record*, not
+    the empty string.
+
+    Pre-fix, `_untranscribed` asked only whether each gap identifier and each disposition *string*
+    appeared somewhere in the whole document. Both vocabulary words already appear in the record's
+    own vocabulary sentence ("constrained to exactly `closed` or `explicitly still open`"), and
+    `closed` appears throughout ordinary prose, so the check was satisfied unconditionally and the
+    *association* between a gap and its disposition -- the only thing that matters -- was never
+    checked. Measured pre-fix: inverting `get_only_evidence` from `closed` to `explicitly still
+    open` in the prose, and deleting all four `**Disposition:**` lines outright, both returned
+    `[]`.
+
+    Three offenders, each driven against a copy of the live readiness text:
+
+    1. One gap's disposition inverted in its own block.
+    2. Every `**Disposition:**` line deleted.
+    3. A gap's whole `### ` block removed.
+    """
+    record = json.loads(CLOSURE_RECORD.read_bytes().decode("utf-8-sig"))
+    real_text = READINESS_RECORD.read_text(encoding="utf-8")
+    assert _untranscribed(record, real_text) == [], (
+        "the control's own baseline is broken: the untampered record does not transcribe cleanly"
+    )
+
+    # 1. Invert one gap's disposition inside its own block. `get_only_evidence` is pinned `closed`.
+    anchor = "### `get_only_evidence`"
+    assert anchor in real_text
+    head, tail = real_text.split(anchor, 1)
+    tampered = head + anchor + tail.replace(
+        "- **Disposition:** closed", "- **Disposition:** explicitly still open", 1
+    )
+    assert tampered != real_text, "the disposition-inversion tamper did not apply"
+    inverted = _untranscribed(record, tampered)
+    assert any("get_only_evidence.disposition" in entry for entry in inverted), (
+        "a gap reported `explicitly still open` in the prose while the committed artifact pins it "
+        f"`closed` was not detected: {inverted}"
+    )
+
+    # 2. Delete every `**Disposition:**` line. The vocabulary sentence still carries both words, so
+    #    the pre-fix presence check stayed green on this input.
+    stripped_lines = [
+        line for line in real_text.splitlines()
+        if not line.strip().startswith("- **Disposition:**")
+    ]
+    removed = len(real_text.splitlines()) - len(stripped_lines)
+    assert removed == 4, f"expected to strip four disposition lines, stripped {removed}"
+    stripped = "\n".join(stripped_lines)
+    assert "explicitly still open" in stripped, (
+        "the tamper removed the vocabulary sentence too -- this control must prove the gate fires "
+        "even while both disposition words remain present somewhere in the document"
+    )
+    missing_all = _untranscribed(record, stripped)
+    for identifier in record["gap_dispositions"]:
+        assert any(f"{identifier}.disposition" in entry for entry in missing_all), (
+            f"{identifier}'s deleted disposition line was not reported: {missing_all}"
+        )
+
+    # 3. Remove a gap's whole block: the identifier anchor itself must be reported.
+    without_block = real_text.replace("### `dedicated_launcher`", "### `renamed_away`", 1)
+    assert "dedicated_launcher" in _untranscribed(record, without_block), (
+        "a gap whose own `### ` heading block is absent was not reported by identifier"
+    )
 
 
 # ---- Personal-identifier absence -----------------------------------------------------------------

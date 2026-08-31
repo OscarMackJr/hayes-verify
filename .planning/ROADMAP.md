@@ -281,7 +281,7 @@ Plans:
 - [x] 06-04-PLAN.md — The corrected readiness declaration under `docs/`: four gap dispositions with evidence and residuals, the three-versus-four gap-list mapping, the ledger restated from an unedited authorization of record, both source conflicts recorded unresolved, and the future-request prerequisites with per-item status and an explicit non-goals section (GATE-03, GATE-04, GATE-05)
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 06-05-PLAN.md — The records gate: section presence and non-emptiness over both records, citation integrity resolving every cited test by AST, transcription-drift detection against the pinned artifact, personal-identifier absence, and GATE-05's absence and prerequisite assertions — each with a control (GATE-01, GATE-02, GATE-05)
+- [x] 06-05-PLAN.md — The records gate: section presence and non-emptiness over both records, citation integrity resolving every cited test by AST, transcription-drift detection against the pinned artifact, personal-identifier absence, and GATE-05's absence and prerequisite assertions — each with a control (GATE-01, GATE-02, GATE-05)
 - [ ] 06-06-PLAN.md — The two four-state checkpoint classifiers, separately scoped with distinct ruling headings and a newly created heading-distinctness check, plus the two prepared explicitly non-binding recommendations (GATE-02)
 
 **Wave 5** *(blocked on Wave 4 completion)*

@@ -38,7 +38,9 @@ no first-party (`hayes_verify.*`) module -- it is a governance-record gate, not 
 
 from __future__ import annotations
 
+import ast
 import json
+import re
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -279,3 +281,77 @@ def test_the_records_name_no_personal_identifier() -> None:
     assert name.lower() in synthetic_offender.lower(), (
         "non-vacuity control failed: assembled name needle not found in synthetic offender"
     )
+
+
+# ---- Citation integrity: every cited test resolves to a defined function -----------------------
+
+# Adapted from the Phase 4 analog,
+# tests/test_aa4_run_orchestration_purity.py::test_phase_four_gate_names_referenced_by_plan_threat_models_all_exist:
+# the citation source there is a <threat_model> block inside a plan file; here it is the prose of
+# the two docs/*.md records themselves.
+_CITATION_PATTERN = re.compile(r"(tests/[A-Za-z0-9_./]+\.py)::(test_[A-Za-z0-9_]+)")
+
+
+def _citations(paths: tuple[Path, ...]) -> list[tuple[str, str, str]]:
+    """Every `path::name` citation found in `paths`, in order, with duplicates preserved."""
+    references: list[tuple[str, str, str]] = []
+    for path in paths:
+        text = path.read_text(encoding="utf-8")
+        for test_file, test_name in _CITATION_PATTERN.findall(text):
+            references.append((path.name, test_file, test_name))
+    return references
+
+
+def _unresolvable(references: list[tuple[str, str, str]]) -> list[str]:
+    """Citations that do not resolve, each message naming the record, the file, the test, and
+    which of the two distinct failure classes fired. Never imports the cited module -- AST parsing
+    proves the function is defined without executing anything."""
+    missing: list[str] = []
+    for record_name, test_file, test_name in references:
+        test_path = REPO_ROOT / test_file
+        if not test_path.is_file():
+            missing.append(f"{record_name}: {test_file}::{test_name} (file does not exist)")
+            continue
+        tree = ast.parse(test_path.read_text(encoding="utf-8"))
+        defined = {node.name for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)}
+        if test_name not in defined:
+            missing.append(f"{record_name}: {test_file}::{test_name} (function not defined)")
+    return missing
+
+
+def test_every_test_citation_in_the_records_resolves_to_a_defined_function() -> None:
+    references = _citations((REVIEW_RECORD, READINESS_RECORD))
+    assert len(references) >= 12, (
+        f"the records cite only {len(references)} test(s) -- either the citation notation "
+        "drifted or the gate is scanning the wrong files"
+    )
+    unresolved = _unresolvable(references)
+    assert unresolved == [], f"citation(s) do not resolve: {unresolved}"
+
+
+def test_the_citation_resolver_reports_a_missing_function_and_a_missing_file() -> None:
+    """The mandatory control: two synthetic references driven directly through `_unresolvable`,
+    proving it distinguishes the two failure classes rather than reporting one undifferentiated
+    failure."""
+    missing_function_ref = [
+        ("synthetic", "tests/test_d8_closure_records.py", "test_this_function_does_not_exist_x")
+    ]
+    missing_file_ref = [("synthetic", "tests/test_this_file_does_not_exist_x.py", "test_whatever")]
+
+    function_result = _unresolvable(missing_function_ref)
+    file_result = _unresolvable(missing_file_ref)
+
+    assert len(function_result) == 1
+    assert "function not defined" in function_result[0]
+    assert len(file_result) == 1
+    assert "file does not exist" in file_result[0]
+
+
+def test_the_citation_regex_matches_the_notation_the_records_actually_use() -> None:
+    """Guards against the regex silently matching nothing, which would make the gate above pass on
+    an empty reference list -- kept alongside the `len(references) >= 12` vacuity assertion."""
+    positive = "confirmed by tests/test_aa4_launcher_purity.py::test_launcher_import_closure_is_allowlisted."
+    assert _CITATION_PATTERN.search(positive) is not None
+
+    prose_only = "confirmed by test_launcher_import_closure_is_allowlisted, with no path given."
+    assert _CITATION_PATTERN.search(prose_only) is None

@@ -1,0 +1,131 @@
+{
+  "authorization_ledger": {
+    "counter_source": "The four counters are pinned by equality against the free-text note field of schemas/aa4_one_run_authorization.json; no structured field on that record carries them.",
+    "derived": {
+      "authorization_id": "AA4-BLUTO-ONE-RUN-002",
+      "consumed": false,
+      "status": "expired",
+      "window_end_utc": "2026-08-27T17:29:37Z",
+      "window_start_utc": "2026-08-27T16:29:37Z"
+    },
+    "pinned_counters": {
+      "evidence": 0,
+      "executions": 0,
+      "issued_tokens": 0,
+      "results": 0
+    }
+  },
+  "gap_dispositions": {
+    "ctrl039_dual_source_binding": {
+      "disposition": "closed",
+      "enforcing_evidence": "tests/test_aa4_live_runtime_purity.py::test_runtime_import_closure_is_allowlisted; tests/test_aa4_live_runtime.py::test_operator_reviewer_collision_blocks; .planning/phases/02-ctrl-039-live-runtime-frozen-binding/02-VERIFICATION.md at 5/5, round two after remediation",
+      "handoff_source_gap": "handoff.md:24, item 2 of 3 (first half): 'CTRL-039 needs both a live environment source and a frozen local binding object'",
+      "residuals": "Still-open review findings WR-01, WR-03, WR-06, WR-07, WR-08 and IN-01 through IN-05; an unresolved conflict between the two recorded target revisions; and the GitObjectSnapshotProvider dead export, with no authorized live composition root to wire it into.",
+      "roadmap_wording": "CTRL-039 dual-source binding"
+    },
+    "dedicated_launcher": {
+      "disposition": "closed",
+      "enforcing_evidence": "tests/test_aa4_launcher_purity.py::test_launcher_import_closure_is_allowlisted; .planning/phases/01-github-app-launcher/01-VERIFICATION.md at 5/5",
+      "handoff_source_gap": "handoff.md:24, item 1 of 3: 'no dedicated GitHub App launcher'",
+      "residuals": "Phase 1's checkpoint was fabricated by an executing agent and retracted in commit 055f37e936, then later genuinely ruled on by the developer on 2026-08-28. 01-06-SUMMARY.md and 01-VERIFICATION.md still carry self-contradictory 'NOT DELIVERED' / 'Human half: ABSENT' text in other sections alongside the genuine ruling -- flagged here, deliberately not edited as a side effect of this phase.",
+      "roadmap_wording": "dedicated launcher"
+    },
+    "get_only_evidence": {
+      "disposition": "closed",
+      "enforcing_evidence": "tests/test_aa4_live_runtime.py::test_non_get_request_rejected; tests/test_aa4_real_evidence_purity.py::test_real_evidence_import_closure_is_allowlisted; .planning/phases/03-real-evidence-acquisition/03-VERIFICATION.md at 4/4",
+      "handoff_source_gap": "handoff.md:24, item 2 of 3 (second half): 'while the collector supports GET only'",
+      "residuals": "WR-02: a whitespace-only repository_path_or_url passes both the provenance-stamp check and contract conformance. Left open by explicit developer scope decision (03-REMEDIATION.md).",
+      "roadmap_wording": "GET-only evidence"
+    },
+    "sealed_blocked_record_persistence": {
+      "disposition": "explicitly still open",
+      "enforcing_evidence": "capability: tests/test_aa4_run_orchestration_purity.py::test_sink_module_is_the_only_writer_in_phase_four. The scope judgement's own record is .planning/phases/04-run-orchestration/04-09-SUMMARY.md, at RULING NOT PERFORMED.",
+      "handoff_source_gap": "handoff.md:24, item 3 of 3: 'persistence cannot seal a complete blocked run'",
+      "residuals": "D4-15's scope judgement on the write capability and the PASS-capable aggregation is unperformed and re-presented at Phase 6 GATE-02. WR-06 is escalated: its cited reach control never actually fires against the path-containment guard it names.",
+      "roadmap_wording": "blocked-run sealing"
+    }
+  },
+  "module_scope": {
+    "aa4_github_app_launcher.py": {
+      "dynamic_call_sites": [],
+      "enforcing_gate": "tests/test_aa4_launcher_purity.py::test_launcher_import_closure_is_allowlisted",
+      "import_closure_tops": [
+        "__future__",
+        "typing"
+      ]
+    },
+    "aa4_live_runtime.py": {
+      "dynamic_call_sites": [],
+      "enforcing_gate": "tests/test_aa4_live_runtime_purity.py::test_runtime_import_closure_is_allowlisted",
+      "import_closure_tops": [
+        "__future__",
+        "typing"
+      ]
+    },
+    "aa4_real_evidence.py": {
+      "dynamic_call_sites": [],
+      "enforcing_gate": "tests/test_aa4_real_evidence_purity.py::test_real_evidence_import_closure_is_allowlisted",
+      "import_closure_tops": [
+        "__future__",
+        "typing"
+      ]
+    },
+    "aa4_run_orchestration.py": {
+      "dynamic_call_sites": [],
+      "enforcing_gate": "tests/test_aa4_run_orchestration_purity.py::test_orchestration_import_closure_is_allowlisted",
+      "import_closure_tops": [
+        "__future__",
+        "hayes_verify",
+        "typing"
+      ]
+    },
+    "aa4_run_record_sink.py": {
+      "dynamic_call_sites": [
+        "hayes_verify.aa4_run_record_sink:open"
+      ],
+      "enforcing_gate": "tests/test_aa4_run_orchestration_purity.py::test_sink_module_is_the_only_writer_in_phase_four",
+      "import_closure_tops": [
+        "__future__",
+        "hashlib",
+        "json",
+        "jsonschema",
+        "pathlib",
+        "typing"
+      ]
+    }
+  },
+  "prior_checkpoint_states": {
+    "D4-15": {
+      "state": "NOT PERFORMED",
+      "summary_path": ".planning/phases/04-run-orchestration/04-09-SUMMARY.md"
+    },
+    "D5-13": {
+      "state": "NOT PERFORMED",
+      "summary_path": ".planning/phases/05-fixture-test-suite-static-verification/05-06-SUMMARY.md"
+    }
+  },
+  "record_kind": "D8_CLOSURE_RECORD",
+  "scope_confirmation": {
+    "no_evidence_promotion_into_the_ems_authoritative_set": {
+      "confirmed": true,
+      "enforcing_evidence": "tests/test_aa4_real_evidence_purity.py::test_no_phase_three_file_reaches_a_promotion_surface; tests/test_aa4_real_evidence_purity.py::test_phase_three_emits_no_evaluation_result; tests/test_aa4_run_orchestration_purity.py::test_no_phase_four_file_reaches_a_promotion_surface; tests/test_aa4_run_orchestration_purity.py::test_phase_four_emits_no_evaluation_result",
+      "entailment_only_modules": [
+        "aa4_github_app_launcher.py",
+        "aa4_live_runtime.py"
+      ],
+      "residuals": "For aa4_github_app_launcher.py and aa4_live_runtime.py, no-promotion-surface and no-evaluation-result hold only as an entailment of each module's own import-closure purity gate, never as a directly-named check. This repository's convention is copy-and-scope, never widen a prior phase's gate, so no new gate is written for either closed phase; the entailment is recorded here in words instead."
+    },
+    "no_live_network_calls": {
+      "confirmed": true,
+      "enforcing_evidence": "tests/test_aa4_launcher_purity.py::test_launcher_import_closure_is_allowlisted; tests/test_aa4_live_runtime_purity.py::test_runtime_import_closure_is_allowlisted; tests/test_aa4_real_evidence_purity.py::test_real_evidence_import_closure_is_allowlisted; tests/test_aa4_run_orchestration_purity.py::test_orchestration_import_closure_is_allowlisted; tests/test_aa4_suite_offline.py",
+      "entailment_only_modules": [],
+      "residuals": ""
+    },
+    "no_persistence_beyond_sealed_blocked_records": {
+      "confirmed": true,
+      "enforcing_evidence": "tests/test_aa4_run_orchestration_purity.py::test_sink_module_is_the_only_writer_in_phase_four",
+      "entailment_only_modules": [],
+      "residuals": "Whether this one write capability lies inside the approved static-only scope is D4-15's own unperformed judgement, not a fact this gate settles."
+    }
+  }
+}

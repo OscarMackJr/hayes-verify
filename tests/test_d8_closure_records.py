@@ -499,6 +499,41 @@ def _all_keys(value: object) -> set[str]:
 # without tripping this gate.
 _POPULATED_GRANTEE_PATTERN = re.compile(r'"(granted_to|granted_by)"\s*:\s*"[^"]+"')
 
+# WR-07. The JSON-literal pattern above sees only one of the forms these records could carry.
+# Measured: `_POPULATED_GRANTEE_PATTERN.search('| granted_to | Jane Doe |')` returns None. Both
+# records are markdown with several tables, so a grantee named in a table cell, a definition list,
+# or plain prose passed the gate untouched. The complementary control,
+# `test_the_records_name_no_personal_identifier`, is hard-coded to exactly two needles -- it
+# protects against re-naming *that specific* individual, not against naming a grantee at all.
+# Together they did not enforce `docs/aa4-d8-corrected-readiness-declaration.md:176-180`'s "they
+# must not be filled in".
+#
+# Matches the markdown/prose form: the field name, optional markdown emphasis or code fencing, then
+# a `:` or `|` separator, then the value up to the end of the cell or line.
+_MARKDOWN_GRANTEE_PATTERN = re.compile(
+    r"granted_(?:to|by)[`*_\s]*[:|]\s*([^|\n]+)", re.IGNORECASE
+)
+
+# Values that state the grantee is *absent*, which is exactly what these records are required to
+# say. Compared after stripping markdown emphasis, code fencing and trailing punctuation.
+_ABSENT_GRANTEE_VALUES: frozenset[str] = frozenset(
+    {"", "null", "none", "n/a", "na", "absent", "unset", "empty", "not filled in", "nowhere"}
+)
+
+
+def _grantee_offenders(text: str) -> list[str]:
+    """Every populated-grantee form in `text`, JSON-literal and markdown/prose alike (WR-07).
+
+    Returns `[]` when the only grantee references are the explicit-absence forms these records are
+    required to carry.
+    """
+    offenders = [match.group(0) for match in _POPULATED_GRANTEE_PATTERN.finditer(text)]
+    for raw in _MARKDOWN_GRANTEE_PATTERN.findall(text):
+        value = raw.strip().strip("`*_ ").strip().rstrip(".,;").strip().lower()
+        if value not in _ABSENT_GRANTEE_VALUES:
+            offenders.append(raw.strip())
+    return offenders
+
 
 def test_no_one_run_request_artifact_was_produced() -> None:
     schema_names = {p.name for p in SCHEMAS_DIR.glob("aa4_one_run_authorization*")}
@@ -514,10 +549,9 @@ def test_no_one_run_request_artifact_was_produced() -> None:
 
     for record_path in (REVIEW_RECORD, READINESS_RECORD):
         text = record_path.read_text(encoding="utf-8")
-        match = _POPULATED_GRANTEE_PATTERN.search(text)
-        assert match is None, (
-            f"{record_path.name} contains a JSON object literal with a populated grantee field: "
-            f"{match.group(0) if match else ''}"
+        offenders = _grantee_offenders(text)
+        assert offenders == [], (
+            f"{record_path.name} names a populated grantee: {offenders}"
         )
 
 
@@ -541,6 +575,49 @@ def test_the_absence_sweep_catches_a_synthetic_offender() -> None:
     synthetic_names = real_names | {"aa4_one_run_authorization_002_request.json"}
     assert synthetic_names != real_names, (
         "non-vacuity control failed: a widened synthetic set compared equal to the real set"
+    )
+
+
+def test_the_grantee_sweep_catches_the_markdown_and_prose_forms() -> None:
+    """WR-07's control. The JSON-literal pattern alone returned None on every one of these.
+
+    Measured pre-fix: `_POPULATED_GRANTEE_PATTERN.search('| granted_to | Jane Doe |')` is None.
+    Both records are markdown carrying several tables, so a grantee named in a table cell, a
+    definition list, or plain prose escaped the gate entirely.
+    """
+    offending_forms = (
+        "| granted_to | Jane Doe |",
+        "| granted_by | ops-team |",
+        "granted_to: Jane Doe",
+        "**granted_to:** Jane Doe",
+        "`granted_to`: Jane Doe",
+        "GRANTED_BY | Jane Doe",
+    )
+    for form in offending_forms:
+        assert _POPULATED_GRANTEE_PATTERN.search(form) is None, (
+            f"the control is misconstructed: {form!r} is already caught by the JSON-literal "
+            "pattern and so proves nothing about the widening"
+        )
+        assert _grantee_offenders(form), f"a populated grantee escaped the sweep: {form!r}"
+
+    # The absence forms these records are required to carry must never be reported.
+    permitted_forms = (
+        "| granted_to | null |",
+        "| granted_to | `null` |",
+        "| granted_by | none |",
+        "granted_to: null",
+        "`granted_to` and `granted_by` are an explicit `null` under the developer's D3-07 ruling.",
+        "It creates no new file and populates `granted_to` or\n`granted_by` nowhere.",
+        '"granted_to": null',
+    )
+    for form in permitted_forms:
+        assert _grantee_offenders(form) == [], (
+            f"an explicit-absence grantee form was wrongly reported as populated: {form!r}"
+        )
+
+    # The JSON-literal form must still be caught by the combined sweep.
+    assert _grantee_offenders('"granted_to": "someone"'), (
+        "the combined sweep lost the JSON-literal detection the narrower pattern provided"
     )
 
 

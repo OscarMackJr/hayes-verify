@@ -413,14 +413,58 @@ def test_the_records_name_no_personal_identifier() -> None:
 _CITATION_PATTERN = re.compile(r"(tests/[A-Za-z0-9_./]+\.py)::(test_[A-Za-z0-9_]+)")
 
 
+# WR-08. A reference to a test *file* with no `::test_<name>` suffix is never resolved by
+# `_CITATION_PATTERN`, yet such references carry enforcing weight. Measured against the two records
+# plus the committed artifact, exactly two exist: `tests/d8_closure_structural_map.py` and
+# `tests/test_aa4_suite_offline.py`. The second is not incidental -- it is the fifth item of
+# `no_live_network_calls`'s `enforcing_evidence` in the artifact and is named as an enforcing gate
+# in the review record's own "No live network calls" verdict. If it were renamed or deleted,
+# nothing in Phase 6 would notice. Both files exist today; this closes a gap in the gate, not a
+# broken citation.
+#
+# The `(?!::test_)` lookahead hands anything with a function name to `_CITATION_PATTERN`, which
+# resolves it more strictly (file exists *and* function is defined).
+_BARE_TEST_FILE_PATTERN = re.compile(r"(?<![\w:])(tests/[A-Za-z0-9_./]+\.py)(?!::test_)")
+
+
+def _normalised_for_citations(text: str) -> str:
+    """Collapse whitespace runs, then close up any whitespace around `::` (WR-08).
+
+    `_CITATION_PATTERN` requires `path::test_name` contiguously, so a citation a markdown line-wrap
+    has split across two lines was silently skipped -- an unresolvable citation could hide simply by
+    being long. Both records wrap at whitespace, so closing up the `::` join is what makes a wrapped
+    citation resolvable again.
+    """
+    return re.sub(r"\s*::\s*", "::", re.sub(r"\s+", " ", text))
+
+
 def _citations(paths: tuple[Path, ...]) -> list[tuple[str, str, str]]:
     """Every `path::name` citation found in `paths`, in order, with duplicates preserved."""
     references: list[tuple[str, str, str]] = []
     for path in paths:
-        text = path.read_text(encoding="utf-8")
+        text = _normalised_for_citations(path.read_text(encoding="utf-8"))
         for test_file, test_name in _CITATION_PATTERN.findall(text):
             references.append((path.name, test_file, test_name))
     return references
+
+
+def _bare_test_file_references(paths: tuple[Path, ...]) -> list[tuple[str, str]]:
+    """Every `tests/<file>.py` reference in `paths` that carries no `::test_<name>` suffix."""
+    references: list[tuple[str, str]] = []
+    for path in paths:
+        text = _normalised_for_citations(path.read_text(encoding="utf-8"))
+        for test_file in _BARE_TEST_FILE_PATTERN.findall(text):
+            references.append((path.name, test_file))
+    return references
+
+
+def _unresolvable_files(references: list[tuple[str, str]]) -> list[str]:
+    """Bare test-file references naming a file that does not exist."""
+    return [
+        f"{record_name}: {test_file} (file does not exist)"
+        for record_name, test_file in references
+        if not (REPO_ROOT / test_file).is_file()
+    ]
 
 
 def _unresolvable(references: list[tuple[str, str, str]]) -> list[str]:
@@ -449,6 +493,24 @@ def test_every_test_citation_in_the_records_resolves_to_a_defined_function() -> 
     unresolved = _unresolvable(references)
     assert unresolved == [], f"citation(s) do not resolve: {unresolved}"
 
+    # WR-08: the second pass. Bare `tests/<file>.py` references carry enforcing weight but have no
+    # function name to resolve, so they are checked for file existence instead. The committed
+    # artifact is scanned too: `tests/test_aa4_suite_offline.py` is the fifth item of
+    # `no_live_network_calls`'s enforcing_evidence there, and nothing else in the phase would
+    # notice if it were renamed away.
+    bare_references = _bare_test_file_references(
+        (REVIEW_RECORD, READINESS_RECORD, CLOSURE_RECORD)
+    )
+    assert len(bare_references) >= 2, (
+        f"expected at least two bare tests/*.py references across the two records and the "
+        f"artifact, found {len(bare_references)}: {bare_references} -- either the notation drifted "
+        "or the second pass is scanning the wrong files"
+    )
+    unresolvable_files = _unresolvable_files(bare_references)
+    assert unresolvable_files == [], (
+        f"bare test-file reference(s) name a file that does not exist: {unresolvable_files}"
+    )
+
 
 def test_the_citation_resolver_reports_a_missing_function_and_a_missing_file() -> None:
     """The mandatory control: two synthetic references driven directly through `_unresolvable`,
@@ -476,6 +538,47 @@ def test_the_citation_regex_matches_the_notation_the_records_actually_use() -> N
 
     prose_only = "confirmed by test_launcher_import_closure_is_allowlisted, with no path given."
     assert _CITATION_PATTERN.search(prose_only) is None
+
+
+def test_a_bare_test_file_reference_and_a_wrapped_citation_are_both_resolved() -> None:
+    """WR-08's control, in both halves.
+
+    Pre-fix, `_CITATION_PATTERN` required `::test_<name>`, so a reference to a test *file* with no
+    function name was never resolved at all -- if the file were renamed or deleted, nothing in
+    Phase 6 would notice. The same regex also silently skipped any citation a markdown line-wrap
+    had split across two lines, so an unresolvable citation could hide simply by being long.
+    """
+    # Half one: a bare file reference is discovered, and a non-existent one is reported.
+    assert _BARE_TEST_FILE_PATTERN.findall("see tests/test_aa4_suite_offline.py for the sweep"), (
+        "a bare tests/*.py reference was not discovered at all"
+    )
+    missing = _unresolvable_files([("synthetic", "tests/test_this_file_does_not_exist_x.py")])
+    assert len(missing) == 1 and "file does not exist" in missing[0], (
+        f"a bare reference to a non-existent test file was not reported: {missing}"
+    )
+    assert _unresolvable_files([("synthetic", "tests/test_d8_closure_records.py")]) == [], (
+        "a bare reference to a file that does exist was wrongly reported"
+    )
+
+    # A reference that *does* carry a function name must be left to `_CITATION_PATTERN`, which
+    # resolves it more strictly -- it must not be double-counted as a bare file reference.
+    assert _BARE_TEST_FILE_PATTERN.findall(
+        "tests/test_aa4_launcher_purity.py::test_launcher_import_closure_is_allowlisted"
+    ) == [], "a fully-qualified citation was misread as a bare file reference"
+
+    # Half two: a citation split across a line wrap resolves after normalisation, and did not
+    # before it.
+    wrapped = (
+        "confirmed by `tests/test_aa4_launcher_purity.py::\n"
+        "test_launcher_import_closure_is_allowlisted`."
+    )
+    assert _CITATION_PATTERN.search(wrapped) is None, (
+        "the control is misconstructed: the wrapped citation is already matched without "
+        "normalisation and so proves nothing"
+    )
+    assert _CITATION_PATTERN.search(_normalised_for_citations(wrapped)) is not None, (
+        "a citation split across a markdown line wrap is still unresolvable after normalisation"
+    )
 
 
 # ---- GATE-05: no one-run request artifact was produced, no grantee field populated --------------

@@ -267,7 +267,34 @@ one arbitrarily chosen build phase.
   3. A corrected readiness declaration exists that marks each prior D8 gap (dedicated launcher, CTRL-039 dual-source binding, GET-only evidence, blocked-run sealing) as closed or explicitly still open.
   4. The D8 closure record restates the authorization ledger unchanged: AA4 executions = 0, `AA4-BLUTO-ONE-RUN-002` = expired and unused.
   5. The D8 closure record identifies exactly what a subsequent one-run request would require, without requesting or issuing that authorization.
-**Plans**: TBD
+**Plans**: 7 plans
+
+Plans:
+- [ ] 06-01-PLAN.md — The D8 closure record's JSON Schema and the generator: derived module import closures, derived authorization fields, derived prior-checkpoint states, and the human judgements pinned as source literals (GATE-02, GATE-03, GATE-04)
+- [ ] 06-02-PLAN.md — The committed artifact and every gate that keeps it honest: golden byte comparison with a first-diverging-line diagnostic, the four GATE-03 structural properties, the GATE-04 pin-versus-frozen-note divergence gate, and the volatility guard — each with its negative control (GATE-03, GATE-04)
+- [ ] 06-03-PLAN.md — The implementation review record under `docs/`: per-module scope confirmation citing a named gate for every claim, the entailed-but-not-directly-tested residual for the two modules where it is true, the untidied verification history, and the D6-07 eight-conditions determination (GATE-01, GATE-02)
+- [ ] 06-04-PLAN.md — The corrected readiness declaration under `docs/`: four gap dispositions with evidence and residuals, the three-versus-four gap-list mapping, the ledger restated from an unedited authorization of record, both source conflicts recorded unresolved, and the future-request prerequisites with per-item status and an explicit non-goals section (GATE-03, GATE-04, GATE-05)
+- [ ] 06-05-PLAN.md — The records gate: section presence and non-emptiness over both records, citation integrity resolving every cited test by AST, transcription-drift detection against the pinned artifact, personal-identifier absence, and GATE-05's absence and prerequisite assertions — each with a control (GATE-01, GATE-02, GATE-05)
+- [ ] 06-06-PLAN.md — The two four-state checkpoint classifiers, separately scoped with distinct ruling headings and a newly created heading-distinctness check, plus the two prepared explicitly non-binding recommendations (GATE-02)
+- [ ] 06-07-PLAN.md — Phase gate: D4-15 and D5-13 re-presented as two separate blocking human rulings, the outcome recorded exactly as given or as `RULING NOT PERFORMED`, then the eleven-step gate — full suite, offline equality, prior-phase surface clearance, pin attestations, preservation attestation, and post-SUMMARY re-verification — *not performed as of plan time* (GATE-01..05)
+
+**Wave structure:** W1 = 06-01 · W2 = 06-02 · W3 = 06-03, 06-04 (parallel, no `files_modified`
+overlap) · W4 = 06-05, 06-06 (parallel, no overlap) · W5 = 06-07 (`autonomous: false`). Only
+06-07 is non-autonomous; it carries both blocking human gates.
+
+**Two structural constraints the plans encode.** First, every new `tests/*.py` file this phase adds
+carries a `d8_closure` prefix rather than `aa4_`: `tests/test_aa4_suite_lint.py::_derive_aa4_lint_surface`
+and `tests/aa4_suite_coverage_analyser.py::derive_test_surface` glob on the bare prefix with no phase
+scoping, so an `aa4_`-named file would be swept into Phase 5's already-committed golden artifact and
+turn a *closed* phase red, surfacing as "Phase 5 broke" far from its cause. Second, only
+`06-07-PLAN.md` contains the checkpoint task marker string, so the two classifiers' plan globs
+resolve to exactly the one plan that carries the blocking gates.
+
+**The phase completes whether or not either ruling is given.** Per D3-29/D4-15/D6-06's completion
+semantics, `RULING NOT PERFORMED` with a reason is a terminal, permissible outcome; GATE-03 then
+continues to carry the blocked-run-sealing gap as `explicitly still open`. The plans treat the
+not-performed case as the expected path, not the exception — the alternative is pressure toward the
+fabricated approval Phase 1 already produced once.
 
 ## Progress
 
@@ -281,4 +308,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | 3. Real Evidence Acquisition | 8/8 | Complete | 2026-08-29 |
 | 4. Run Orchestration | 9/9 | Complete | 2026-08-30 |
 | 5. Fixture Test Suite & Static Verification | 17/17 | Complete | 2026-08-31 |
-| 6. D8 Gate Closure | 0/TBD | Not started | - |
+| 6. D8 Gate Closure | 0/7 | Not started | - |

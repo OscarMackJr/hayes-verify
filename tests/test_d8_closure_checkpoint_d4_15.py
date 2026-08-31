@@ -112,6 +112,26 @@ def _ruling_section(text: str) -> str | None:
     return RULING_HEADING + "\n" + "\n".join(lines)
 
 
+def _marker_line_present(section: str, marker: str) -> bool:
+    """Whether `marker` opens a line of its own in `section`, rather than merely occurring as a
+    substring somewhere in it (CR-02).
+
+    `_claims_ruling_without_verbatim_marker` and `_summary_state` both used a bare `marker in
+    section` test, so a sentence *about* the marker satisfied them as fully as the marker itself.
+    Measured: a bare agent-authored `approved` under the ruling heading, in a paragraph also
+    reading "No `DEVELOPER RESPONSE (VERBATIM):` was recorded anywhere", defeated both of this
+    file's independent controls against fabrication at once. That sentence is live in
+    `06-07-SUMMARY.md` today, so the suppressing condition is real rather than hypothetical.
+
+    Deliberately applied to `VERBATIM_MARKER` only, never to `NOT_PERFORMED_MARKER`. Anchoring is
+    safe in the direction that makes a *ruling* harder to assert, and unsafe in the direction that
+    makes a *decline* harder to assert: a fabricated ruling whose section also mentions "RULING NOT
+    PERFORMED" in passing currently classifies DEFECT (both markers, no PARTIAL RULING) and would
+    classify RULED if the decline marker were anchored too. The asymmetry is the point.
+    """
+    return any(line.strip().startswith(marker) for line in section.splitlines())
+
+
 def _has_nonempty_line_after(section: str, marker: str) -> bool:
     """Whether at least one non-blank line follows `marker`'s first occurrence in `section`,
     scoped to the marker's own paragraph (CR-03).
@@ -154,7 +174,7 @@ def _summary_state(text: str) -> str:
     if section is None:
         return "DEFECT"
 
-    has_verbatim = VERBATIM_MARKER in section
+    has_verbatim = _marker_line_present(section, VERBATIM_MARKER)  # CR-02: own line, not substring
     has_not_performed = NOT_PERFORMED_MARKER in section
 
     if has_verbatim and has_not_performed:
@@ -179,7 +199,7 @@ def _claims_ruling_without_verbatim_marker(text: str) -> bool:
     lower = section.lower()
     if not any(word in lower for word in _APPROVAL_ASSERTION_WORDS):
         return False
-    return VERBATIM_MARKER not in section
+    return not _marker_line_present(section, VERBATIM_MARKER)  # CR-02
 
 
 # ---- The checkpoint gate itself cannot be deleted without this file noticing -------------------
@@ -376,6 +396,24 @@ def test_no_summary_in_the_phase_claims_a_ruling_without_the_verbatim_marker():
 
     synthetic_with_marker = f"{RULING_HEADING}\n\napproved\n\n{VERBATIM_MARKER}\napproved\n"
     assert _claims_ruling_without_verbatim_marker(synthetic_with_marker) is False
+
+    # CR-02: a sentence *about* the marker is not the marker. Pre-fix this predicate returned
+    # `VERBATIM_MARKER not in section`, so the sweep was suppressed by the marker string occurring
+    # anywhere in the section -- including inside prose explicitly stating that no such response
+    # exists. `06-07-SUMMARY.md` already carries exactly that sentence, so the suppressing
+    # condition is live in the tree, not hypothetical.
+    prose_about_the_marker = (
+        f"{RULING_HEADING}\n\n"
+        f"The developer approved this judgement at the checkpoint. No `{VERBATIM_MARKER}` line "
+        "was ever recorded for it.\n"
+    )
+    assert _claims_ruling_without_verbatim_marker(prose_about_the_marker) is True, (
+        "an approval asserted in agent prose escaped the sweep because the same paragraph "
+        "mentioned the verbatim marker in a sentence denying any response was recorded"
+    )
+    assert _summary_state(prose_about_the_marker) == "DEFECT", (
+        "prose mentioning the verbatim marker mid-sentence was read as a recorded ruling"
+    )
 
 
 # ---- CR-01: this judgement's section is bounded by the next level-two heading -------------------

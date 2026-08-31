@@ -83,10 +83,33 @@ def _checkpoint_plans() -> list[Path]:
 
 
 def _ruling_section(text: str) -> str | None:
-    """The substring of `text` starting at `RULING_HEADING`, or `None` if the heading is absent."""
+    """`RULING_HEADING`'s own section of `text`, bounded at the next level-two heading, or `None`
+    if the heading is absent (CR-01).
+
+    Pre-fix this returned `text[text.index(RULING_HEADING):]` -- everything from the heading to
+    *end of file*. Both Phase 6 checkpoints live in the same `PHASE_DIR` and, in practice, in the
+    same SUMMARY (`06-07-SUMMARY.md`), so each classifier's "section" contained the other
+    judgement's section plus every later section of the document. Two live consequences, both
+    measured: the real record classified `PARTIAL` for two judgements on which nothing was given,
+    off `DEVELOPER RESPONSE (VERBATIM):` and `PARTIAL RULING` strings appearing later as prose
+    *about* the markers; and a response given only to the sibling judgement classified as `RULED`
+    on this one -- the T-1-07 shape, an absent human ruling read as a present one.
+
+    `_has_nonempty_line_after` was scoped to the marker's own paragraph under CR-03 but this
+    function was not, so that scoping fix was applied one layer too late. Bounding here at the next
+    `## ` heading means every downstream predicate -- `_summary_state` and
+    `_claims_ruling_without_verbatim_marker` alike -- sees only text belonging to the judgement it
+    claims to.
+    """
     if RULING_HEADING not in text:
         return None
-    return text[text.index(RULING_HEADING) :]
+    start = text.index(RULING_HEADING) + len(RULING_HEADING)
+    lines: list[str] = []
+    for line in text[start:].splitlines():
+        if line.startswith("## "):
+            break
+        lines.append(line)
+    return RULING_HEADING + "\n" + "\n".join(lines)
 
 
 def _has_nonempty_line_after(section: str, marker: str) -> bool:
@@ -353,3 +376,88 @@ def test_no_summary_in_the_phase_claims_a_ruling_without_the_verbatim_marker():
 
     synthetic_with_marker = f"{RULING_HEADING}\n\napproved\n\n{VERBATIM_MARKER}\napproved\n"
     assert _claims_ruling_without_verbatim_marker(synthetic_with_marker) is False
+
+
+# ---- CR-01: this judgement's section is bounded by the next level-two heading -------------------
+
+# A synthetic stand-in for "the next level-two heading", used only by this file's own CR-01
+# controls. Deliberately NOT the real D5-13 heading: the dependency between the two Phase 6
+# checkpoint modules runs one way only (`test_d8_closure_checkpoint_d5_13` imports this module's
+# `RULING_HEADING`, never the reverse), and importing the sibling here to build a control would
+# create the cycle that separation exists to prevent.
+_SYNTHETIC_SIBLING_HEADING = (
+    "## Checkpoint — a different judgement's re-presentation at GATE-02 (synthetic sibling, used "
+    "only by this file's own CR-01 controls)"
+)
+
+
+def test_the_ruling_section_stops_at_the_next_level_two_heading():
+    """CR-01. Pre-fix, `_ruling_section` returned `text[text.index(RULING_HEADING):]` -- everything
+    from this judgement's heading to *end of file*. Both Phase 6 checkpoints live in the same
+    `PHASE_DIR` and, in practice, in the same SUMMARY (`06-07-SUMMARY.md`), so this module's
+    "section" swallowed the sibling judgement's entire section plus every later section of the
+    document. `_has_nonempty_line_after` was scoped to the marker's own paragraph under CR-03;
+    `_ruling_section` was not, so the scoping fix was applied one layer too late.
+
+    Three controls, each of which fails against the pre-fix end-of-file slice:
+
+    1. The section must not reach past the next `## ` heading at all.
+    2. A declined own-section followed by a *ruled sibling* must classify `NOT PERFORMED`, not
+       `PARTIAL`: the sibling's `DEVELOPER RESPONSE (VERBATIM):` belongs to the sibling, and a
+       later paragraph of prose *about* the markers is not a ruling.
+    3. An empty own-section followed by a ruled sibling must classify `DEFECT`, never `RULED` --
+       the T-1-07 shape, an absent human ruling read as a present one, reproduced against the gate
+       written to prevent it.
+    """
+    bounded = (
+        f"{RULING_HEADING}\n\n{NOT_PERFORMED_MARKER}\nthe developer declined to rule\n\n"
+        f"{_SYNTHETIC_SIBLING_HEADING}\n\n{VERBATIM_MARKER}\napproved\n\n"
+        "## Verification Evidence\n"
+        f"No `{VERBATIM_MARKER}` was recorded for this judgement, and no `{PARTIAL_MARKER}`.\n"
+    )
+    section = _ruling_section(bounded)
+    assert section is not None
+    assert _SYNTHETIC_SIBLING_HEADING not in section, (
+        "this judgement's ruling section reached past the next level-two heading and swallowed a "
+        "sibling judgement's whole section -- the CR-01 end-of-file slice"
+    )
+    assert VERBATIM_MARKER not in section, (
+        "a sibling judgement's verbatim marker is visible inside this judgement's own section"
+    )
+    assert _summary_state(bounded) == "NOT PERFORMED", (
+        "a declined ruling followed by a sibling's recorded response must classify NOT PERFORMED; "
+        "pre-fix the sibling's marker plus later prose about PARTIAL RULING made it PARTIAL"
+    )
+
+    empty_own_section_ruled_sibling = (
+        f"{RULING_HEADING}\n\n{_SYNTHETIC_SIBLING_HEADING}\n\n{VERBATIM_MARKER}\napproved\n"
+    )
+    assert _summary_state(empty_own_section_ruled_sibling) == "DEFECT", (
+        "a response given only to a sibling judgement classified as a ruling on this one -- the "
+        "T-1-07 failure mode this file exists to police"
+    )
+
+
+def test_the_real_phase_six_summary_records_no_ruling_on_this_judgement():
+    """CR-01's live consequence, asserted against the committed record rather than a synthetic.
+
+    `06-07-SUMMARY.md` records `RULING NOT PERFORMED` under this judgement's own heading. Pre-fix,
+    this classifier returned `PARTIAL` off the `DEVELOPER RESPONSE (VERBATIM):` and `PARTIAL
+    RULING` strings that appear *later* in that document as prose about the markers, inside
+    `## Verification Evidence`. `PARTIAL` -- "a ruling was partly given" -- passed the gate
+    silently, because only `DEFECT` fails there.
+
+    This assertion is an anchor over an existing record, never a ruling: it must change only
+    alongside a developer's verbatim response recorded under this file's own `RULING_HEADING`, and
+    never as a side effect of an edit elsewhere in the SUMMARY.
+    """
+    summary_path = PHASE_DIR / "06-07-SUMMARY.md"
+    if not summary_path.is_file():
+        pytest.skip("06-07-SUMMARY.md does not exist yet")
+    state = _summary_state(summary_path.read_text(encoding="utf-8"))
+    assert state == "NOT PERFORMED", (
+        f"06-07-SUMMARY.md classifies as {state!r} for this judgement, but the record's own text "
+        "states RULING NOT PERFORMED under this heading with nothing else in the section -- a "
+        "state other than NOT PERFORMED means either a verbatim ruling was recorded under this "
+        "file's own heading, or the section slice is reading text belonging to another judgement"
+    )

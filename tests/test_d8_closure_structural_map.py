@@ -39,6 +39,7 @@ import json
 
 from d8_closure_structural_map import (
     GOLDEN_PATH,
+    REVIEWED_MODULES,
     SCHEMA_PATH,
     build_d8_closure_record,
     serialize_d8_closure_record,
@@ -162,3 +163,160 @@ def test_a_diverging_line_divergence_names_the_line_and_shows_both_sides() -> No
     assert "line 2" in message, f"differing-line divergence did not name the line number: {message}"
     assert "line two" in message, f"differing-line divergence did not show the produced side: {message}"
     assert "DIFFERENT" in message, f"differing-line divergence did not show the golden side: {message}"
+
+
+def test_the_committed_record_carries_the_expected_structural_properties() -> None:
+    """Reads the **committed file directly** via `_record()`, never a fresh build, so a reviewer
+    running only this test still learns something about what is on disk. This is GATE-03's own
+    non-vacuous four-part shape: exactly four gap entries by a fixed identifier set (never merely
+    `len(...) == 4`), a closed disposition vocabulary, non-empty enforcing evidence, and a
+    mandatory residuals key on every entry."""
+    record = _record()
+
+    gap_dispositions = record["gap_dispositions"]
+    expected_gap_ids = {
+        "dedicated_launcher",
+        "ctrl039_dual_source_binding",
+        "get_only_evidence",
+        "sealed_blocked_record_persistence",
+    }
+    assert set(gap_dispositions) == expected_gap_ids, (
+        "committed record's gap_dispositions keys disagree with the fixed four-gap identifier set -- "
+        f"missing: {sorted(expected_gap_ids - set(gap_dispositions))}; "
+        f"extra: {sorted(set(gap_dispositions) - expected_gap_ids)}"
+    )
+
+    allowed_dispositions = {"closed", "explicitly still open"}
+    dispositions_present: set[str] = set()
+    for gap_id, gap in gap_dispositions.items():
+        disposition = gap["disposition"]
+        assert disposition in allowed_dispositions, (
+            f"gap {gap_id!r} carries a disposition outside the fixed vocabulary: {disposition!r}"
+        )
+        dispositions_present.add(disposition)
+    assert dispositions_present, (
+        "no dispositions were observed at all -- the non-vacuity guard: a loop over an empty "
+        "gap_dispositions collection would otherwise pass this test trivially"
+    )
+
+    for gap_id, gap in gap_dispositions.items():
+        assert gap["enforcing_evidence"].strip(), (
+            f"gap {gap_id!r} carries an empty or whitespace-only enforcing_evidence"
+        )
+
+    for gap_id, gap in gap_dispositions.items():
+        assert "residuals" in gap, f"gap {gap_id!r} carries no residuals key at all"
+        assert gap["residuals"].strip(), (
+            f"gap {gap_id!r} carries a residuals key with an empty or whitespace-only value -- in "
+            "this phase every one of the four gaps has a known open finding, so a blank residuals "
+            "value here is a real defect, not a legitimately clean gap"
+        )
+
+    assert gap_dispositions["sealed_blocked_record_persistence"]["disposition"] == (
+        "explicitly still open"
+    ), (
+        "sealed_blocked_record_persistence's disposition follows from D4-15 being unperformed and "
+        "must change only alongside a recorded verbatim ruling under the D4-15 ruling heading -- "
+        "never as a side effect of regenerating this artifact"
+    )
+
+    expected_module_filenames = {filename for filename, _ in REVIEWED_MODULES}
+    assert set(record["module_scope"]) == expected_module_filenames, (
+        "committed record's module_scope keys disagree with REVIEWED_MODULES -- "
+        f"missing: {sorted(expected_module_filenames - set(record['module_scope']))}; "
+        f"extra: {sorted(set(record['module_scope']) - expected_module_filenames)}"
+    )
+
+    expected_scope_confirmation_ids = {
+        "no_live_network_calls",
+        "no_persistence_beyond_sealed_blocked_records",
+        "no_evidence_promotion_into_the_ems_authoritative_set",
+    }
+    assert set(record["scope_confirmation"]) == expected_scope_confirmation_ids, (
+        "committed record's scope_confirmation keys disagree with the fixed three-claim identifier "
+        f"set -- missing: {sorted(expected_scope_confirmation_ids - set(record['scope_confirmation']))}; "
+        f"extra: {sorted(set(record['scope_confirmation']) - expected_scope_confirmation_ids)}"
+    )
+
+    promotion_claim = record["scope_confirmation"][
+        "no_evidence_promotion_into_the_ems_authoritative_set"
+    ]
+    assert promotion_claim["entailment_only_modules"] == [
+        "aa4_github_app_launcher.py",
+        "aa4_live_runtime.py",
+    ], (
+        "the honest statement of the one GATE-02 claim with no directly-enforcing gate for two of "
+        "the four modules must name exactly those two modules -- claiming a directly-naming gate "
+        "for Phase 1 or Phase 2 here would repeat the Phase 1 failure mode this project exists to "
+        "catch: prose asserting a control that was never written"
+    )
+
+    expected_checkpoint_ids = {"D4-15", "D5-13"}
+    assert set(record["prior_checkpoint_states"]) == expected_checkpoint_ids, (
+        "committed record's prior_checkpoint_states keys disagree with the fixed two-checkpoint "
+        f"identifier set -- missing: {sorted(expected_checkpoint_ids - set(record['prior_checkpoint_states']))}; "
+        f"extra: {sorted(set(record['prior_checkpoint_states']) - expected_checkpoint_ids)}"
+    )
+    allowed_checkpoint_states = {"RULED", "NOT PERFORMED", "PARTIAL", "DEFECT"}
+    for checkpoint_id, checkpoint in record["prior_checkpoint_states"].items():
+        assert checkpoint["state"] in allowed_checkpoint_states, (
+            f"checkpoint {checkpoint_id!r} carries a state outside the fixed four-state vocabulary: "
+            f"{checkpoint['state']!r}"
+        )
+
+
+def test_a_near_miss_disposition_is_rejected_by_the_schema() -> None:
+    """Schema-rejection negative control, built as an in-memory dict literal by copying `_record()`
+    and mutating one field -- no fixture file, since a single-artifact schema does not warrant a
+    fixture directory. Covers both a case-variant near-miss (`"Closed"`) and a synonym
+    (`"resolved"`), asserting on the rejection *message* in both cases, not merely that the error
+    list is non-empty."""
+    instance = json.loads(json.dumps(_record()))
+    instance["gap_dispositions"]["dedicated_launcher"]["disposition"] = "Closed"
+    messages = [e.message for e in Draft202012Validator(_schema()).iter_errors(instance)]
+    assert messages, "a capitalised near-miss disposition ('Closed') was not rejected"
+    assert any("'Closed' is not one of" in m or "enum" in m for m in messages), (
+        f"rejection message did not name the near-miss disposition or the enum constraint: {messages}"
+    )
+
+    instance = json.loads(json.dumps(_record()))
+    instance["gap_dispositions"]["dedicated_launcher"]["disposition"] = "resolved"
+    messages = [e.message for e in Draft202012Validator(_schema()).iter_errors(instance)]
+    assert messages, "a synonym near-miss disposition ('resolved') was not rejected"
+    assert any("'resolved' is not one of" in m or "enum" in m for m in messages), (
+        f"rejection message did not name the near-miss disposition or the enum constraint: {messages}"
+    )
+
+
+def test_an_empty_enforcing_evidence_is_rejected_by_the_schema() -> None:
+    """Schema-rejection negative control. Asserts an empty `enforcing_evidence` string is rejected
+    with a message naming the `minLength` constraint, and (in the same test) that deleting a gap's
+    `residuals` key entirely is rejected with a message naming the missing required property -- the
+    D6-05 'no verdict stands bare' constraint has its own proof here."""
+    instance = json.loads(json.dumps(_record()))
+    instance["gap_dispositions"]["dedicated_launcher"]["enforcing_evidence"] = ""
+    messages = [e.message for e in Draft202012Validator(_schema()).iter_errors(instance)]
+    assert messages, "an empty enforcing_evidence string was not rejected"
+    assert any(
+        "minLength" in m or "is too short" in m or "should be non-empty" in m for m in messages
+    ), f"rejection message did not name the minLength constraint: {messages}"
+
+    instance = json.loads(json.dumps(_record()))
+    del instance["gap_dispositions"]["dedicated_launcher"]["residuals"]
+    messages = [e.message for e in Draft202012Validator(_schema()).iter_errors(instance)]
+    assert messages, "a gap missing its residuals key entirely was not rejected"
+    assert any("'residuals' is a required property" in m for m in messages), (
+        f"rejection message did not name the missing residuals property: {messages}"
+    )
+
+
+def test_an_unlisted_top_level_key_is_rejected_by_the_schema() -> None:
+    """Proves the closed shape actually closes: an unlisted top-level key is rejected with a
+    message naming the `additionalProperties` constraint."""
+    instance = json.loads(json.dumps(_record()))
+    instance["extra_key"] = "anything"
+    messages = [e.message for e in Draft202012Validator(_schema()).iter_errors(instance)]
+    assert messages, "an unlisted top-level key ('extra_key') was not rejected"
+    assert any("Additional properties are not allowed" in m for m in messages), (
+        f"rejection message did not name the additionalProperties constraint: {messages}"
+    )

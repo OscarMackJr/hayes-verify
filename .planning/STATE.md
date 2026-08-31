@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Complete AA4 work - D8 implementation and readiness
 status: executing
-stopped_at: Completed 06-01-PLAN.md
-last_updated: "2026-08-31T16:38:05.074Z"
+stopped_at: Completed 06-02-PLAN.md
+last_updated: "2026-08-31T17:08:11.420Z"
 last_activity: 2026-08-31
 progress:
   total_phases: 6
   completed_phases: 5
   total_plans: 53
-  completed_plans: 47
-  percent: 89
+  completed_plans: 48
+  percent: 91
 ---
 
 # Project State
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 ## Current Position
 
 Phase: 06 (d8-gate-closure) — EXECUTING
-Plan: 2 of 7
+Plan: 3 of 7
 (`8a437982a3`, `308dc13b98`, `186fcc9a33`, `cbf4fc5cc7`, `410ea0438c`); Task 3
 (`checkpoint:human-verify gate="blocking"`, ROADMAP success criterion 3) was ruled by the developer
 in a continuation session on 2026-08-29 — all four inspection points closed, verbatim response
@@ -67,7 +67,7 @@ WR-07, WR-08 (the `cwd=`/PATH-resolution half; `timeout` was done), IN-01..05.
 
 Last activity: 2026-08-31
 
-Progress: [█████████░] 89%
+Progress: [█████████░] 91%
 
 ## Performance Metrics
 
@@ -138,6 +138,7 @@ Progress: [█████████░] 89%
 | Phase 05 P16 | 45min | 2 tasks | 3 files |
 | Phase 05 P17 | 40min | 2 tasks | 2 files |
 | Phase 06-d8-gate-closure P01 | 40min | 3 tasks | 2 files |
+| Phase 06-d8-gate-closure P02 | 35min | 3 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -251,6 +252,7 @@ Recent decisions affecting current work:
 - [Phase ?]: [Phase 05-17]: governance map not regenerated -- the widened value-shape patterns are consumed only by the test-time volatility gate (contains_volatile_measurement), never by build_structural_map's own output-producing path; measured zero-effect red-set confirms the committed content does not trip the widened predicate
 - [Phase 06-01]: Scoped the ALLOWED_IMPORTS import-closure check inside _module_scope() to the four modules whose enforcing gate names import_closure_is_allowlisted, excluding aa4_run_record_sink.py — aa4_run_record_sink.py's own enforcing gate asserts sole-writer status, not import purity, and it is not one of the four handoff.md:25 static-only modules; an unscoped assertion raised on its real, legitimate hashlib/json/jsonschema/pathlib imports
 - [Phase 06-01]: Added module-level identity/consistency assertions using ALLOWED_IMPORTS and contains_volatile_measurement rather than dropping the imports — Both imports are required by the plan's key_links, but nothing in Task 2/3's own logic called them, which failed ruff F401; the assertions give both a real, checkable purpose without inventing unrelated logic
+- [Phase 06-02]: Widened the empty-enforcing_evidence schema-rejection assertion to accept jsonschema's actual minLength-violation wording ('should be non-empty') alongside the plan's literal 'minLength'/'is too short' text — The installed jsonschema Draft202012Validator emits neither literal substring the plan named for a minLength:1 violation on an empty string
 
 ### Pending Todos
 
@@ -295,9 +297,9 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-08-31T16:38:05.035Z
-Stopped at: Completed 06-01-PLAN.md
+Last session: 2026-08-31T17:08:11.402Z
+Stopped at: Completed 06-02-PLAN.md
 Phase 3 (real-evidence-acquisition) is now complete: all 8 plans committed, ROADMAP success
 criterion 3's human checkpoint ruled by the developer in a continuation session on 2026-08-29 with
 no code change. Next: Phase 4 (run-orchestration) planning.
-Resume file: .planning/phases/06-d8-gate-closure/06-02-PLAN.md
+Resume file: .planning/phases/06-d8-gate-closure/06-03-PLAN.md

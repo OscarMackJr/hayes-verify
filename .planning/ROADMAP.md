@@ -274,7 +274,7 @@ Plans:
 - [x] 06-01-PLAN.md — The D8 closure record's JSON Schema and the generator: derived module import closures, derived authorization fields, derived prior-checkpoint states, and the human judgements pinned as source literals (GATE-02, GATE-03, GATE-04)
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 06-02-PLAN.md — The committed artifact and every gate that keeps it honest: golden byte comparison with a first-diverging-line diagnostic, the four GATE-03 structural properties, the GATE-04 pin-versus-frozen-note divergence gate, and the volatility guard — each with its negative control (GATE-03, GATE-04)
+- [x] 06-02-PLAN.md — The committed artifact and every gate that keeps it honest: golden byte comparison with a first-diverging-line diagnostic, the four GATE-03 structural properties, the GATE-04 pin-versus-frozen-note divergence gate, and the volatility guard — each with its negative control (GATE-03, GATE-04)
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 06-03-PLAN.md — The implementation review record under `docs/`: per-module scope confirmation citing a named gate for every claim, the entailed-but-not-directly-tested residual for the two modules where it is true, the untidied verification history, and the D6-07 eight-conditions determination (GATE-01, GATE-02)

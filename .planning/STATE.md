@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Complete AA4 work - D8 implementation and readiness
 status: executing
-stopped_at: Phase 6 context gathered
-last_updated: "2026-08-31T16:08:26.179Z"
-last_activity: 2026-08-31 -- Phase 6 planning complete
+stopped_at: Completed 06-01-PLAN.md
+last_updated: "2026-08-31T16:38:05.074Z"
+last_activity: 2026-08-31
 progress:
   total_phases: 6
   completed_phases: 5
   total_plans: 53
-  completed_plans: 46
-  percent: 87
+  completed_plans: 47
+  percent: 89
 ---
 
 # Project State
@@ -21,12 +21,12 @@ progress:
 See: .planning/PROJECT.md (updated 2026-08-27)
 
 **Core value:** A missing target identity, reviewer authority, evidence, runtime binding, or execution authorization must always produce a governed stop — never an inferred PASS or FAIL.
-**Current focus:** Phase 05 — fixture-test-suite-static-verification
+**Current focus:** Phase 06 — d8-gate-closure
 
 ## Current Position
 
-Phase: 6
-Plan: Not started
+Phase: 06 (d8-gate-closure) — EXECUTING
+Plan: 2 of 7
 (`8a437982a3`, `308dc13b98`, `186fcc9a33`, `cbf4fc5cc7`, `410ea0438c`); Task 3
 (`checkpoint:human-verify gate="blocking"`, ROADMAP success criterion 3) was ruled by the developer
 in a continuation session on 2026-08-29 — all four inspection points closed, verbatim response
@@ -65,9 +65,9 @@ observing the gate fail.
 Still open from the review, deliberately not in the remediation scope: WR-01, WR-02, WR-03, WR-06,
 WR-07, WR-08 (the `cwd=`/PATH-resolution half; `timeout` was done), IN-01..05.
 
-Last activity: 2026-08-31 -- Phase 6 planning complete
+Last activity: 2026-08-31
 
-Progress: [██████████] 100%
+Progress: [█████████░] 89%
 
 ## Performance Metrics
 
@@ -137,6 +137,7 @@ Progress: [██████████] 100%
 | Phase 05 P15 | 70min | 3 tasks | 4 files |
 | Phase 05 P16 | 45min | 2 tasks | 3 files |
 | Phase 05 P17 | 40min | 2 tasks | 2 files |
+| Phase 06-d8-gate-closure P01 | 40min | 3 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -248,6 +249,8 @@ Recent decisions affecting current work:
 - [Phase ?]: [Phase 05-17]: WR-G10's integer/float question closed by documentation (string-only inspection with explicit rationale) rather than a numeric shape check -- no volatile numeric field has ever been observed, and the map's only legitimate numeric content (module_code_counts) is derived, not a landmine
 - [Phase ?]: [Phase 05-17]: no false-positive allowlist needed for the widened hex/timestamp predicate -- the four-class negative control (test node id, reason-code name, repo-relative path, reason sentence) all pass clean
 - [Phase ?]: [Phase 05-17]: governance map not regenerated -- the widened value-shape patterns are consumed only by the test-time volatility gate (contains_volatile_measurement), never by build_structural_map's own output-producing path; measured zero-effect red-set confirms the committed content does not trip the widened predicate
+- [Phase 06-01]: Scoped the ALLOWED_IMPORTS import-closure check inside _module_scope() to the four modules whose enforcing gate names import_closure_is_allowlisted, excluding aa4_run_record_sink.py — aa4_run_record_sink.py's own enforcing gate asserts sole-writer status, not import purity, and it is not one of the four handoff.md:25 static-only modules; an unscoped assertion raised on its real, legitimate hashlib/json/jsonschema/pathlib imports
+- [Phase 06-01]: Added module-level identity/consistency assertions using ALLOWED_IMPORTS and contains_volatile_measurement rather than dropping the imports — Both imports are required by the plan's key_links, but nothing in Task 2/3's own logic called them, which failed ruff F401; the assertions give both a real, checkable purpose without inventing unrelated logic
 
 ### Pending Todos
 
@@ -292,9 +295,9 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-08-31T10:51:30.341Z
-Stopped at: Phase 6 context gathered
+Last session: 2026-08-31T16:38:05.035Z
+Stopped at: Completed 06-01-PLAN.md
 Phase 3 (real-evidence-acquisition) is now complete: all 8 plans committed, ROADMAP success
 criterion 3's human checkpoint ruled by the developer in a continuation session on 2026-08-29 with
 no code change. Next: Phase 4 (run-orchestration) planning.
-Resume file: .planning/phases/06-d8-gate-closure/06-CONTEXT.md
+Resume file: .planning/phases/06-d8-gate-closure/06-02-PLAN.md

@@ -355,3 +355,160 @@ def test_the_citation_regex_matches_the_notation_the_records_actually_use() -> N
 
     prose_only = "confirmed by test_launcher_import_closure_is_allowlisted, with no path given."
     assert _CITATION_PATTERN.search(prose_only) is None
+
+
+# ---- GATE-05: no one-run request artifact was produced, no grantee field populated --------------
+
+
+def _all_keys(value: object) -> set[str]:
+    """Every dict key at any depth of `value`, recursing through dicts and lists."""
+    keys: set[str] = set()
+    if isinstance(value, dict):
+        for key, nested in value.items():
+            keys.add(key)
+            keys |= _all_keys(nested)
+    elif isinstance(value, list):
+        for item in value:
+            keys |= _all_keys(item)
+    return keys
+
+
+# Matches a JSON object literal carrying a *populated* grantee value; deliberately does not match
+# the null form (`"granted_to": null`), so the records may legitimately discuss the null grantee
+# without tripping this gate.
+_POPULATED_GRANTEE_PATTERN = re.compile(r'"(granted_to|granted_by)"\s*:\s*"[^"]+"')
+
+
+def test_no_one_run_request_artifact_was_produced() -> None:
+    schema_names = {p.name for p in SCHEMAS_DIR.glob("aa4_one_run_authorization*")}
+    assert schema_names == {
+        "aa4_one_run_authorization.json",
+        "aa4_one_run_authorization.schema.json",
+    }, f"unexpected aa4_one_run_authorization* file set: {sorted(schema_names)}"
+
+    closure = json.loads(CLOSURE_RECORD.read_bytes().decode("utf-8-sig"))
+    keys = _all_keys(closure)
+    assert "granted_to" not in keys, "granted_to key found somewhere in the D8 closure record"
+    assert "granted_by" not in keys, "granted_by key found somewhere in the D8 closure record"
+
+    for record_path in (REVIEW_RECORD, READINESS_RECORD):
+        text = record_path.read_text(encoding="utf-8")
+        match = _POPULATED_GRANTEE_PATTERN.search(text)
+        assert match is None, (
+            f"{record_path.name} contains a JSON object literal with a populated grantee field: "
+            f"{match.group(0) if match else ''}"
+        )
+
+
+def test_the_absence_sweep_catches_a_synthetic_offender() -> None:
+    """The mandatory control, three parts mirroring the three assertions above."""
+    synthetic_nested = {"outer": {"inner": {"granted_to": "someone"}}}
+    assert "granted_to" in _all_keys(synthetic_nested), (
+        "non-vacuity control failed: _all_keys did not find a nested granted_to key"
+    )
+
+    populated = '"granted_to": "someone"'
+    null_form = '"granted_to": null'
+    assert _POPULATED_GRANTEE_PATTERN.search(populated) is not None, (
+        "non-vacuity control failed: the populated-grantee regex did not match a populated form"
+    )
+    assert _POPULATED_GRANTEE_PATTERN.search(null_form) is None, (
+        "the populated-grantee regex must not match the null form"
+    )
+
+    real_names = {"aa4_one_run_authorization.json", "aa4_one_run_authorization.schema.json"}
+    synthetic_names = real_names | {"aa4_one_run_authorization_002_request.json"}
+    assert synthetic_names != real_names, (
+        "non-vacuity control failed: a widened synthetic set compared equal to the real set"
+    )
+
+
+# The four literal phrases the readiness record must state for GATE-05's re-checkable prerequisite
+# statuses: the two conflicting target-revision strings (§ Source Conflicts Recorded, Not
+# Resolved), and the honest not-verifiable status for the secure-edit helper.
+_REQUIRED_STATUS_PHRASES: tuple[str, ...] = (
+    "7d3e12a2f7804041efd2840268f4d3d46f4266f9",
+    "50cfb7b3f553dd6f22e79e23152ba1a4d3ae72e6",
+    "not verifiable from this repository",
+)
+
+
+def _missing_status_phrases(text: str) -> list[str]:
+    return [phrase for phrase in _REQUIRED_STATUS_PHRASES if phrase not in text]
+
+
+def test_the_one_run_prerequisite_statuses_match_the_repository() -> None:
+    text = READINESS_RECORD.read_text(encoding="utf-8")
+    sections = _sections(READINESS_RECORD)
+    heading = "## What A Subsequent One-Run Request Would Require"
+    assert heading in sections, f"{READINESS_RECORD.name} is missing {heading!r}"
+    pipe_lines = [line for line in sections[heading] if line.strip().startswith("|")]
+    # The first pipe line is the table header, the second the `---` separator; everything after
+    # that is a data row.
+    data_rows = pipe_lines[2:]
+    assert len(data_rows) >= 4, (
+        f"{heading!r} carries only {len(data_rows)} data row(s) -- expected at least four"
+    )
+
+    # 1. A fresh attributable one-run authorization: none exists.
+    auth = json.loads(
+        (SCHEMAS_DIR / "aa4_one_run_authorization.json").read_bytes().decode("utf-8-sig")
+    )
+    assert auth["status"] == "expired"
+    assert auth["consumed"] is False
+    assert auth["granted_to"] is None
+    assert auth["granted_by"] is None
+
+    # 2. A distinct eligible release-reviewer identity: schema exists, no instance does.
+    assert (SCHEMAS_DIR / "aa4_release_approver_authority.schema.json").is_file()
+    assert not (SCHEMAS_DIR / "aa4_release_approver_authority.json").exists()
+
+    # 3. The reconstructed exact AA4 target tuple: the committed binding exists, and both sides
+    #    of the unresolved conflict are recorded in the readiness record's own text.
+    assert (SCHEMAS_DIR / "aa4_ctrl039_target_binding.json").is_file()
+
+    # 4 (plus the two revision strings from item 3): the honest, re-derivable status phrases.
+    missing = _missing_status_phrases(text)
+    assert missing == [], (
+        f"{READINESS_RECORD.name} is missing required status phrase(s): {missing}"
+    )
+
+
+def test_the_prerequisite_check_fails_when_a_status_sentence_is_absent() -> None:
+    """The control for the test above, driven against known-offending input first."""
+    assert _missing_status_phrases("") == list(_REQUIRED_STATUS_PHRASES), (
+        "non-vacuity control failed: an empty string did not report every required phrase missing"
+    )
+    real_text = READINESS_RECORD.read_text(encoding="utf-8")
+    assert _missing_status_phrases(real_text) == []
+
+
+_FENCED_BLOCK_PATTERN = re.compile(r"```(?:json)?\n(.*?)```", re.DOTALL)
+
+
+def _contains_request_template(text: str) -> bool:
+    """Whether any fenced code block in `text` parses as a JSON object carrying an
+    `authorization_id` key -- the shape of an actual request payload, not a discussion of one."""
+    for block in _FENCED_BLOCK_PATTERN.findall(text):
+        try:
+            parsed = json.loads(block)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(parsed, dict) and "authorization_id" in parsed:
+            return True
+    return False
+
+
+def test_neither_record_contains_a_request_template() -> None:
+    for record_path in (REVIEW_RECORD, READINESS_RECORD):
+        text = record_path.read_text(encoding="utf-8")
+        assert not _contains_request_template(text), (
+            f"{record_path.name} contains a fenced JSON block shaped like an authorization request"
+        )
+
+    # Non-vacuity, mandatory: a broken extractor that finds nothing must not make the assertions
+    # above pass by default.
+    synthetic = '```json\n{"authorization_id": "AA4-BLUTO-ONE-RUN-003"}\n```'
+    assert _contains_request_template(synthetic) is True, (
+        "non-vacuity control failed: the extractor did not flag a synthetic request-shaped block"
+    )

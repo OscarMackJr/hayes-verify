@@ -278,7 +278,7 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [x] 06-03-PLAN.md — The implementation review record under `docs/`: per-module scope confirmation citing a named gate for every claim, the entailed-but-not-directly-tested residual for the two modules where it is true, the untidied verification history, and the D6-07 eight-conditions determination (GATE-01, GATE-02)
-- [ ] 06-04-PLAN.md — The corrected readiness declaration under `docs/`: four gap dispositions with evidence and residuals, the three-versus-four gap-list mapping, the ledger restated from an unedited authorization of record, both source conflicts recorded unresolved, and the future-request prerequisites with per-item status and an explicit non-goals section (GATE-03, GATE-04, GATE-05)
+- [x] 06-04-PLAN.md — The corrected readiness declaration under `docs/`: four gap dispositions with evidence and residuals, the three-versus-four gap-list mapping, the ledger restated from an unedited authorization of record, both source conflicts recorded unresolved, and the future-request prerequisites with per-item status and an explicit non-goals section (GATE-03, GATE-04, GATE-05)
 
 **Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 06-05-PLAN.md — The records gate: section presence and non-emptiness over both records, citation integrity resolving every cited test by AST, transcription-drift detection against the pinned artifact, personal-identifier absence, and GATE-05's absence and prerequisite assertions — each with a control (GATE-01, GATE-02, GATE-05)

@@ -235,3 +235,62 @@ or record — the committed `schemas/aa4_ctrl039_target_binding.json` for the ta
 committed `schemas/aa4_one_run_authorization.json`'s frozen note for the counter count — and where
 no authoritative object is reachable (the target-revision conflict has no single authoritative
 resolver reachable from this repository), record the conflict rather than pick a side.
+
+## What A Subsequent One-Run Request Would Require
+
+Every status cell below is a fact a reader can re-derive by running something or opening a
+committed file — not an assertion.
+
+| Prerequisite | What it means | Current status in this repository | How that status is re-checkable |
+|---|---|---|---|
+| A fresh attributable one-run authorization | A new `AUTHORIZATION_OF_RECORD` naming an attributable grantee, replacing the expired `AA4-BLUTO-ONE-RUN-002`, which cannot be reused | None exists. `schemas/aa4_one_run_authorization.json` carries `status: expired`, `consumed: false`, and an explicit `null` for both `granted_to` and `granted_by`. `AA4-BLUTO-ONE-RUN-002` expired unused and cannot be reused. | Read those four fields directly in `schemas/aa4_one_run_authorization.json`; gated by `tests/test_d8_closure_records.py::test_the_one_run_prerequisite_statuses_match_the_repository`, created by plan 06-05 |
+| A distinct eligible release-reviewer identity | The CTRL-039 separation-of-duty constraint, in the source's own terms: "The original operator must not self-review, and repository ownership/admin status must not be substituted for approved reviewer authority" (`EMS_HAYES_STATE_2026-08-25_AA4_HANDOFF.md` § 3). No individual is named here. | The schema `schemas/aa4_release_approver_authority.schema.json` exists but **no instance record exists** in this repository. The absence of an instance file is evidence about this repository's record-keeping; it is consistent with, but does not by itself prove, the real-world provisioning state. | List `schemas/` and confirm no `aa4_release_approver_authority.json` (or similarly named instance) is present, only the `.schema.json` |
+| The reconstructed exact AA4 target tuple | The exact current AA4 target revision, resolved from the controlled EMS and Hayes histories rather than either recorded value alone | Not reconstructed. `schemas/aa4_ctrl039_target_binding.json` pins `7d3e12a2f7804041efd2840268f4d3d46f4266f9`; the EMS state document names a second, `50cfb7b3f553dd6f22e79e23152ba1a4d3ae72e6`; § Source Conflicts Recorded, Not Resolved above records the unresolved conflict; the EMS document's own instruction is not to select, replace, or assess a target revision until the exact current tuple is reconstructed from the controlled histories. | Read the committed binding artifact `schemas/aa4_ctrl039_target_binding.json` and § Source Conflicts Recorded, Not Resolved of this record |
+| A provisioned secure-edit helper | The DPAPI-backed local secret-provisioning helper this machine's GitHub App credential flow depends on | `not verifiable from this repository`. The helper intermittently raised `CryptUnprotectData failed: 2148073483` (`0x8009000B`, `NTE_BAD_KEY_STATE`). `handoff.md`'s own instruction is to re-provision the helper's secret through its intended setup path on the new machine — never to copy DPAPI keys, delete profile-protection data, or store private-key material in Git. No committed artifact in this repository records helper provisioning state, and asserting otherwise would be a claim with nothing behind it. Phase 1 nevertheless proves this failure mode is handled as a governed `BLOCKED` state (LAUNCH-06) via a simulated failure: `tests/test_aa4_github_app_launcher.py::test_dpapi_failure_blocks`. | Run `tests/test_aa4_github_app_launcher.py::test_dpapi_failure_blocks` to confirm the simulated-failure path; helper provisioning itself has no committed artifact and is `not verifiable from this repository` |
+
+None of these four prerequisites is inside this repository's power to change — a fresh
+authorization, a distinct reviewer's provisioning, the controlled-history reconstruction, and the
+local machine's DPAPI helper state are all facts about the world outside this repository, or human
+governance actions this milestone has no authority to perform. This record therefore enumerates
+and does not advance any of them.
+
+## Non-Goals
+
+This record deliberately does not produce the following. Each line states why.
+
+- **It does not request a one-run authorization, and it does not issue one.** GATE-05 identifies
+  what a future request would require; producing the request itself is out of this phase's
+  authority.
+- **It contains no request template, no request skeleton, no blank authorization form, and no JSON
+  payload shaped like an authorization.** That is D9-01, D9-02 and D9-03 — deferred to a future
+  milestone — and D6/D7 templates for `AA4-BLUTO-ONE-RUN-002` were already merged upstream in AA4
+  PRs #38–#45.
+- **It creates no new `schemas/aa4_one_run_authorization*` file** and populates `granted_to` or
+  `granted_by` nowhere.
+- **It performs no live run, no live evidence acquisition, no result persistence, no GitHub App use
+  against the target repository, no workflow dispatch, no push, no merge, no binding activation,
+  and no assessment.** Producing this record involved reading committed files and running fixture
+  tests only.
+- **It does not reconstruct the authoritative D8 capability reconciliation from EMS/Bluto history.**
+  That reconciliation lives in AA4 PRs #38–#45, which are not present in this repository, and
+  reconstructing them is not authorized in this milestone.
+- **It does not resolve the target-revision conflict.** § Source Conflicts Recorded, Not Resolved
+  records both sides; resolving it requires the controlled EMS and Hayes histories.
+- **It settles neither outstanding human ruling.** D4-15 and D5-13 are both re-presented, unruled,
+  at this phase's GATE-02 in a later plan of this same phase.
+
+These non-goals are gated, not merely declared, by
+`tests/test_d8_closure_records.py::test_no_one_run_request_artifact_was_produced`, created by plan
+06-05.
+
+## Limitations Of This Declaration
+
+| Limitation | Disposition | Rationale |
+|---|---|---|
+| The *choice* of disposition per gap is a human judgement | accept | Only its shape, its `enforcing_evidence`, and its `residuals` are gated — schema-enforced vocabulary, non-empty evidence, and a mandatory residuals key. Which of the two vocabulary values is correct for a given gap is a judgement informed by, but not reducible to, the cited evidence. |
+| GATE-03 is answered against the best available local sources | accept | The authoritative D8 capability reconciliation (AA4 PRs #38–#45) lives in EMS/Bluto history not reachable from this repository, and reconstructing it is not authorized in this milestone. |
+| Four of the D8 source documents are untracked working-tree files that label themselves non-authoritative | accept | `handoff.md`, `state_update.md`, `state_update_new.md`, and `EMS_HAYES_STATE_2026-08-25_AA4_HANDOFF.md` can disappear from the working tree at any time. Every claim relied upon from them is quoted into this committed text, so the claim survives if the untracked file is later removed. |
+| The prerequisite statuses in § What A Subsequent One-Run Request Would Require are point-in-time file-existence facts | accept | They are re-runnable against the live tree, but they are not a statement about the world outside this repository — the secure-edit helper's real provisioning state and the reviewer identity's real provisioning state are both explicitly recorded as unverifiable from here. |
+| One gap, `sealed_blocked_record_persistence`, is `explicitly still open` pending a human ruling | accept | This record does not solicit an answer to D4-15 and must not infer one. The ruling, when given, is recorded exactly as given or as `RULING NOT PERFORMED`, in a later plan of this same phase. |
+
+This record is not a human ruling and must never be cited as one.

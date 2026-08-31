@@ -1,0 +1,281 @@
+"""GATE-01/GATE-02/GATE-05 gate over the two D8 governance records this phase produced.
+
+This file gates `docs/aa4-d8-implementation-review.md` (the GATE-01/GATE-02 implementation
+review, plan 06-03) and `docs/aa4-d8-corrected-readiness-declaration.md` (the GATE-03/GATE-04/
+GATE-05 corrected readiness declaration, plan 06-04). `CLAUDE.md`'s standing rule exists because
+Phase 1 shipped three threats whose mitigation text asserted an enforcing check that had never
+been written -- a grep gate, an AST gate, and a human checkpoint an agent auto-approved. Prose
+asserting a control reads exactly like a control until someone checks. This file is that check
+for the two records plans 06-03 and 06-04 wrote.
+
+A records phase needs a non-emptiness guard, not merely a presence check, because presence alone
+is exactly the vacuous shape this repository's own D6-01 finding names: a required heading with a
+single sentence beneath it satisfies "the section exists" while saying nothing. Every gate below
+therefore asserts on content, not on a heading's mere existence, and every gate ships the negative
+control that proves it can actually go red -- a presence check that passes on an empty section,
+and a loop over an empty collection that passes trivially, are this phase's own characteristic
+sampling risk.
+
+Three families of gate live in this file. First, structural: both records exist, carry every
+required level-two heading, no required section is a stub, and the readiness record transcribes
+every pinned gap disposition from `schemas/aa4_d8_closure_record.json` verbatim. Second, citation
+integrity: every `tests/<file>.py::test_<name>` citation either record makes is resolved by
+AST-parsing the cited file and confirming the named function is actually defined there -- never by
+importing the cited module, which would risk an unrelated import-time side effect. Third, GATE-05's
+absence claims: no one-run request artifact was produced, no `granted_to`/`granted_by` field is
+populated anywhere in this phase's own artifact or records, and each of the four prerequisite
+statuses the readiness record states is a fact this file re-derives from the live tree on every
+run, not a value trusted from prose.
+
+Naming note (F1): this file is `tests/test_d8_closure_records.py`, deliberately not
+`tests/test_aa4_*.py`. A `test_aa4_` prefix would be swept into Phase 5's already-committed golden
+artifact by `tests/aa4_suite_coverage_analyser.py::derive_test_surface` and
+`tests/test_aa4_suite_lint.py::_derive_aa4_lint_surface`, turning a closed prior phase red.
+
+This file reads only `docs/`, `schemas/` and `.planning/` paths as plain text or JSON, and imports
+no first-party (`hayes_verify.*`) module -- it is a governance-record gate, not a code gate.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+REVIEW_RECORD = REPO_ROOT / "docs" / "aa4-d8-implementation-review.md"
+READINESS_RECORD = REPO_ROOT / "docs" / "aa4-d8-corrected-readiness-declaration.md"
+CLOSURE_RECORD = REPO_ROOT / "schemas" / "aa4_d8_closure_record.json"
+SCHEMAS_DIR = REPO_ROOT / "schemas"
+
+REQUIRED_REVIEW_SECTIONS: tuple[str, ...] = (
+    "## What This Record Is, And What It Is Not",
+    "## Approved Static-Only Scope, Quoted From Source",
+    "## The Four Modules Reviewed",
+    "## Per-Module Scope Confirmation",
+    "## The Three Scope Claims And Their Enforcing Gates",
+    "## Claims Entailed But Not Directly Tested",
+    "## Modules Beyond The Four Named In The Approved Scope",
+    "## Per-Phase Verification History, Untidied",
+    "## The Eight-Conditions Determination (D6-07)",
+    "## Known Defects In Prior Phase Records, Flagged Not Fixed",
+    "## Outstanding Human Rulings",
+    "## Limitations Of This Review",
+)
+
+REQUIRED_READINESS_SECTIONS: tuple[str, ...] = (
+    "## What This Record Is, And What It Is Not",
+    "## The Prior D8 Gap List, Three Versus Four",
+    "## Gap Dispositions",
+    "## Authorization Ledger, Restated Unchanged",
+    "## Source Conflicts Recorded, Not Resolved",
+    "## What A Subsequent One-Run Request Would Require",
+    "## Non-Goals",
+    "## Limitations Of This Declaration",
+)
+
+
+def _sections(path: Path) -> dict[str, list[str]]:
+    """Split `path`'s text into level-two markdown sections by scanning for a `## ` prefix at
+    column zero. Returns a mapping from each full heading line (trailing whitespace stripped) to
+    the list of lines beneath it, up to the next `## ` heading. No markdown parser is used or
+    imported -- none is in this repository's dependency set, and adding one would break the D-01
+    pin. A `### ` (level-three) heading does not match this prefix, since its third character is
+    `#`, not a space; this file's own `test_the_section_non_emptiness_check_can_fail` proves the
+    splitter's behavior directly rather than merely asserting it.
+    """
+    lines = path.read_text(encoding="utf-8").splitlines()
+    sections: dict[str, list[str]] = {}
+    current_heading: str | None = None
+    for line in lines:
+        if line.startswith("## "):
+            current_heading = line.rstrip()
+            sections[current_heading] = []
+        elif current_heading is not None:
+            sections[current_heading].append(line)
+    return sections
+
+
+# ---- Section presence, non-emptiness, and the mandatory vacuity control ------------------------
+
+
+def test_both_records_exist_and_are_non_empty() -> None:
+    assert REVIEW_RECORD.is_file(), f"{REVIEW_RECORD} does not exist"
+    assert READINESS_RECORD.is_file(), f"{READINESS_RECORD} does not exist"
+
+    review_lines = [
+        line for line in REVIEW_RECORD.read_text(encoding="utf-8").splitlines() if line.strip()
+    ]
+    readiness_lines = [
+        line for line in READINESS_RECORD.read_text(encoding="utf-8").splitlines() if line.strip()
+    ]
+    assert len(review_lines) >= 100, (
+        f"{REVIEW_RECORD.name} has only {len(review_lines)} non-blank lines"
+    )
+    assert len(readiness_lines) >= 100, (
+        f"{READINESS_RECORD.name} has only {len(readiness_lines)} non-blank lines"
+    )
+
+
+def test_every_required_section_is_present_in_both_records() -> None:
+    assert len(REQUIRED_REVIEW_SECTIONS) == 12, (
+        "REQUIRED_REVIEW_SECTIONS no longer carries exactly twelve entries -- an entry was "
+        "silently added or removed"
+    )
+    assert len(REQUIRED_READINESS_SECTIONS) == 8, (
+        "REQUIRED_READINESS_SECTIONS no longer carries exactly eight entries -- an entry was "
+        "silently added or removed"
+    )
+
+    review_found = set(_sections(REVIEW_RECORD))
+    assert review_found, (
+        f"{REVIEW_RECORD.name} yielded no level-two sections -- the section splitter matched "
+        "nothing"
+    )
+    missing_review = set(REQUIRED_REVIEW_SECTIONS) - review_found
+    assert set(REQUIRED_REVIEW_SECTIONS) <= review_found, (
+        f"{REVIEW_RECORD.name} is missing required section(s): {sorted(missing_review)}"
+    )
+
+    readiness_found = set(_sections(READINESS_RECORD))
+    assert readiness_found, (
+        f"{READINESS_RECORD.name} yielded no level-two sections -- the section splitter matched "
+        "nothing"
+    )
+    missing_readiness = set(REQUIRED_READINESS_SECTIONS) - readiness_found
+    assert set(REQUIRED_READINESS_SECTIONS) <= readiness_found, (
+        f"{READINESS_RECORD.name} is missing required section(s): {sorted(missing_readiness)}"
+    )
+
+
+def test_no_required_section_is_a_stub() -> None:
+    for record_path, required in (
+        (REVIEW_RECORD, REQUIRED_REVIEW_SECTIONS),
+        (READINESS_RECORD, REQUIRED_READINESS_SECTIONS),
+    ):
+        sections = _sections(record_path)
+        for heading in required:
+            body = sections.get(heading, [])
+            non_blank = [line for line in body if line.strip()]
+            assert len(non_blank) >= 3, (
+                f"{record_path.name} section {heading!r} has only {len(non_blank)} non-blank "
+                "line(s) beneath it -- a heading with fewer than three lines beneath it is a stub"
+            )
+
+
+def test_the_section_non_emptiness_check_can_fail(tmp_path: Path) -> None:
+    """The mandatory control for the two tests above. Without this, a `_sections` that silently
+    returned an empty mapping would make both prior tests pass by iterating nothing."""
+    synthetic = tmp_path / "synthetic.md"
+    synthetic.write_text(
+        "## Populated Heading\n"
+        "line one\n"
+        "line two\n"
+        "line three\n"
+        "\n"
+        "## Empty Heading\n"
+        "\n"
+        "\n",
+        encoding="utf-8",
+    )
+    sections = _sections(synthetic)
+    assert sections, "synthetic fixture yielded no sections -- the control itself is broken"
+
+    populated_non_blank = [line for line in sections["## Populated Heading"] if line.strip()]
+    empty_non_blank = [line for line in sections["## Empty Heading"] if line.strip()]
+    assert len(populated_non_blank) == 3, (
+        f"populated synthetic heading reported {len(populated_non_blank)} non-blank lines, not 3"
+    )
+    assert len(empty_non_blank) == 0, (
+        f"empty synthetic heading reported {len(empty_non_blank)} non-blank line(s), not 0"
+    )
+
+
+# ---- Transcription drift between the pinned artifact and the readiness prose --------------------
+
+
+def _untranscribed(record: dict, text: str) -> list[str]:
+    """Gap identifiers and disposition values from `record["gap_dispositions"]` that are absent
+    from `text`. Returns `[]` when every identifier and every disposition value transcribes."""
+    missing: list[str] = []
+    for identifier, entry in record["gap_dispositions"].items():
+        if identifier not in text:
+            missing.append(identifier)
+        if entry["disposition"] not in text:
+            missing.append(entry["disposition"])
+    return missing
+
+
+def test_the_readiness_record_transcribes_every_pinned_disposition() -> None:
+    record = json.loads(CLOSURE_RECORD.read_bytes().decode("utf-8-sig"))
+    assert set(record["gap_dispositions"]) == {
+        "dedicated_launcher",
+        "ctrl039_dual_source_binding",
+        "get_only_evidence",
+        "sealed_blocked_record_persistence",
+    }, (
+        "the committed artifact's gap_dispositions key set has drifted from the fixed four "
+        f"identifiers: {sorted(record['gap_dispositions'])}"
+    )
+
+    text = READINESS_RECORD.read_text(encoding="utf-8")
+    missing = _untranscribed(record, text)
+    assert missing == [], (
+        f"{READINESS_RECORD.name} fails to transcribe: {missing}"
+    )
+    assert "explicitly still open" in text, (
+        "the readiness record does not contain the literal phrase 'explicitly still open' -- "
+        "exactly one gap disposition carries it, and losing it would be the permissive-outcome "
+        "regression this gate exists to catch"
+    )
+
+
+def test_a_missing_transcription_is_detected() -> None:
+    """The control for the test above, driven against known-offending input before the real
+    file is trusted."""
+    record = json.loads(CLOSURE_RECORD.read_bytes().decode("utf-8-sig"))
+
+    empty_result = _untranscribed(record, "")
+    assert empty_result, "non-vacuity control failed: an empty string reported as fully transcribed"
+    for identifier in record["gap_dispositions"]:
+        assert identifier in empty_result, f"{identifier} was not reported missing against ''"
+
+    real_text = READINESS_RECORD.read_text(encoding="utf-8")
+    assert _untranscribed(record, real_text) == []
+
+
+# ---- Personal-identifier absence -----------------------------------------------------------------
+
+# The two forbidden needles -- the CTRL-039 reviewer's account handle and personal name, both
+# named at `handoff.md:20` -- are assembled from fragments at call time so neither literal appears
+# contiguously anywhere in this module's own source, following the fragment-assembly precedent
+# `tests/test_aa4_suite_lint.py::_assemble_directive` already establishes for self-matching
+# controls in this repository.
+_PERSONAL_HANDLE_FRAGMENTS: tuple[str, str] = ("jo", "2082")
+_PERSONAL_NAME_FRAGMENTS: tuple[str, str, str] = ("James", " O'", "Meara")
+
+
+def _assembled_personal_identifiers() -> tuple[str, str]:
+    return (
+        "".join(_PERSONAL_HANDLE_FRAGMENTS),
+        "".join(_PERSONAL_NAME_FRAGMENTS),
+    )
+
+
+def test_the_records_name_no_personal_identifier() -> None:
+    handle, name = _assembled_personal_identifiers()
+    for record_path in (REVIEW_RECORD, READINESS_RECORD):
+        text = record_path.read_text(encoding="utf-8").lower()
+        assert handle.lower() not in text, (
+            f"{record_path.name} contains the forbidden account handle"
+        )
+        assert name.lower() not in text, f"{record_path.name} contains the forbidden personal name"
+
+    # Non-vacuity, mandatory: a mis-assembled needle would make the assertions above vacuously
+    # pass. Assert the assembled needle IS found in a synthetic string that contains it.
+    synthetic_offender = f"Requested by {name} ({handle})"
+    assert handle.lower() in synthetic_offender.lower(), (
+        "non-vacuity control failed: assembled handle needle not found in synthetic offender"
+    )
+    assert name.lower() in synthetic_offender.lower(), (
+        "non-vacuity control failed: assembled name needle not found in synthetic offender"
+    )

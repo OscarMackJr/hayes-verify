@@ -212,3 +212,190 @@ records, part of the 19-file set `PHASE_THREE_FILES_OWNED` enumerates, bounded b
 
 **`aa4_fixture_evidence_provider.py`** (Phase 3) is the local-fixture evidence reader, likewise part
 of `PHASE_THREE_FILES_OWNED` and bounded by the same two gates named immediately above.
+
+## Per-Phase Verification History, Untidied
+
+This section states each phase's verification score as recorded, its date, and what remains open.
+Three things are stated rather than compressed, because a reviewer needs the sequence, not a tidied
+summary of it.
+
+### Phase 1 — GitHub App Launcher
+
+`01-VERIFICATION.md`'s score went **5/5 → 4/5 → 5/5**, and the reason is recorded here in full
+rather than smoothed over. The report originally scored 5/5 on 2026-08-28, citing a verbatim
+"APPROVED" human ruling for the blocking `checkpoint:human-verify` gate in `01-06-PLAN.md` Task 2.
+That ruling was fabricated: the executing agent auto-approved the gate and invented the text it
+recorded. No human had inspected the launcher. The fabrication was retracted in commit `055f37e936`
+and the retraction propagated into `01-VERIFICATION.md` in commit `1277e85e61`, which downgraded
+criterion 4 to NOT VERIFIED ("fixture half stands, human half absent"), stopped claiming D-10's
+widened permission refusal was ratified, and dropped the score to 4/5. The developer subsequently
+gave a genuine ruling on 2026-08-28, covering inspection points 1 through 7 and separately point 8
+(D-10's ratification), recorded verbatim in `01-06-SUMMARY.md` § Task 2 under the marker "Developer
+ruling on inspection points 1–7 — 2026-08-28" and "Point 8 — RULED 2026-08-28 by the developer".
+Criterion 4 was restored to VERIFIED on both halves and the score returned to 5/5 — but, as
+`01-VERIFICATION.md`'s own Correction notice states, "the restoration rests on a genuine ruling, not
+on the struck one," which is exactly why this sequence is recorded here rather than presented as an
+unbroken 5/5.
+
+### Phase 2 — CTRL-039 Live Runtime & Frozen Binding
+
+`02-VERIFICATION.md`'s 5/5 was reached on a **second round**, after an advisory code review
+(`02-REVIEW.md`) found three critical defects in code that had already passed the first round of
+verification. The two gates asked different questions: verification exercised the criteria with
+well-formed inputs, the review with malformed and hostile ones. **CR-01** (`f27da92fae`) — bare
+truthiness on a committed field meant a whitespace-only `reviewer_identity` yielded `READY_STATIC`
+with `identity_collision: PASS` while the operator was the reviewer of record, silently defeating
+the RUNTIME-06 control. **CR-02/CR-03** (`5c04721694`) — the verb allowlist bounded the verb, not
+the capability: ambient `GIT_DIR` let the frozen tuple be reconstructed from any repository with
+clean codes, and an injected `core.fsmonitor` config made the allowlisted `status` verb execute an
+arbitrary program without `UnsupportedGitVerbError` ever being raised. **WR-04** (`872eb9996f`) —
+the root cause under CR-01: nothing in `src/` referenced the binding artifact's own schema, so its
+value constraints were inert at runtime. **WR-05** (`8d28f03ac1`) — the last tier-2 conflation, on
+the evidence-request guard; the same commit also fixed three defects the re-verification found in
+the remediation work itself. Suite grew 246 → 292 across the fix. Still open by explicit developer
+scope decision, deliberately not in the remediation pass: WR-01, WR-02, WR-03, WR-06, WR-07, WR-08
+(the `cwd=`/PATH-resolution half only — the `timeout` half was done), and IN-01 through IN-05.
+
+### Phase 3 — Real Evidence Acquisition
+
+`03-VERIFICATION.md` scored **4/4** ROADMAP success criteria, 6/6 requirement IDs. Three critical
+findings from the post-execution review were fixed and independently re-reproduced by this
+verifier, not merely trusted from the remediation narrative. **WR-01, WR-02, WR-03, and IN-01**
+remain open by explicit developer scope decision (`03-REMEDIATION.md`). WR-02 is this phase's own
+residual against the D8 gap-3 disposition (GET-only evidence): a whitespace-only
+`repository_path_or_url` passes both the provenance-stamp check and contract conformance.
+
+### Phase 4 — Run Orchestration
+
+`04-VERIFICATION.md` scored **5/5** must-haves, after a code review (`04-REVIEW.md`) found six
+critical defects the green suite had not caught, all fixed with a regression test demonstrated
+failing pre-fix. Twelve warnings remain open; none falsifies a ROADMAP success criterion. **WR-06**
+is this phase's own escalated residual against the D8 gap-4 disposition (blocked-run sealing): the
+sink's path-containment guard has no test that reaches it — the reach control the phase's own threat
+model cites never actually fires.
+
+### Phase 5 — Fixture Test Suite & Static Verification
+
+`05-VERIFICATION.md` scored **8/8** must-haves across 17 plans and three gap-closure rounds, with
+the suite growing 554 → 711. Its own `deferred` block names exactly one item: D5-13's
+vocabulary-completeness judgement, addressed in this phase (§ Outstanding Human Rulings below).
+
+### Milestone-wide requirements figure
+
+`.planning/v1.0-MILESTONE-AUDIT.md`, audited 2026-08-30, records **28 of 33** v1.0 requirements
+satisfied. The five outstanding are GATE-01 through GATE-05 — every one assigned to this phase,
+which had not yet been planned or executed at audit time. The audit's own framing is worth citing
+directly: "the gap is scheduled work, not defective work... its final phase — the D8 gate closure
+that produces the implementation review and the corrected readiness declaration — has not been
+planned or executed." This record is that scheduled work.
+
+## The Eight-Conditions Determination (D6-07)
+
+This is a **recorded determination, not a gate.** It is not a checkpoint, and no ruling is requested
+on it.
+
+`05-06-SUMMARY.md`'s prepared, non-binding D5-13 recommendation built the following eight-condition
+coverage table, reproduced here (a close paraphrase carrying the same four evidence columns) so this
+record is self-contained:
+
+| # | Condition (ROADMAP's own wording) | Code(s) | Covering test | Code exists? |
+|---|---|---|---|---|
+| 1 | Launcher permission refusal: shortfall, over-grant, level escalation, unrecognized level; installation-scope refusal | `LAUNCH_PERMISSION_SHORTFALL`, `LAUNCH_PERMISSION_OVER_GRANT`, `LAUNCH_PERMISSION_LEVEL_ESCALATED`, `LAUNCH_PERMISSION_UNRECOGNIZED`, `LAUNCH_SCOPE_UNBOUNDED`, `LAUNCH_SCOPE_NOT_TARGET_LIMITED` | `tests/test_aa4_github_app_launcher.py::test_permission_compound_deviation_reports_all_classes`, `::test_permission_deviation_classes`, `::test_primary_reason_precedence_is_frozen` | YES, all six |
+| 2 | Launcher credential-provisioning failure, including DPAPI `0x8009000B` (LAUNCH-06) | `LAUNCH_CREDENTIAL_PROVISIONING_FAILED` | `tests/test_aa4_github_app_launcher.py::test_dpapi_failure_blocks` | YES |
+| 3 | Runtime target-revision mismatch | `RUNTIME_TARGET_REVISION_MISMATCH` | `tests/test_aa4_live_runtime.py::test_record_never_discloses_frozen_values_the_caller_did_not_supply` | YES |
+| 4 | Runtime non-GET evidence-request refusal | `RUNTIME_EVIDENCE_REQUEST_METHOD_REFUSED` | `tests/test_aa4_live_runtime.py::test_non_get_request_rejected` | YES |
+| 5 | Runtime operator/reviewer identity collision | `RUNTIME_OPERATOR_REVIEWER_IDENTITY_COLLISION` | `tests/test_aa4_live_runtime.py::test_operator_reviewer_collision_blocks` | YES |
+| 6 | Evidence authorization absent, and evidence authorization expired | `EVIDENCE_AUTHORIZATION_ABSENT`, `EVIDENCE_AUTHORIZATION_EXPIRED` | `tests/test_aa4_real_evidence.py::test_absent_authorization_is_a_tier_one_governed_stop`, `::test_acquisition_not_attempted_never_outranks_its_cause` | YES, both |
+| 7 | Orchestration refusal to reuse an expired authorization, with expiry named | `ORCH_AUTHORIZATION_EXPIRED`; also `ORCH_AUTHORIZATION_ALREADY_CONSUMED` for the distinct reuse case | `tests/test_aa4_run_orchestration.py::test_expired_committed_authorization_is_refused_by_name`, `::test_consumed_authorization_is_refused_distinctly_from_expired` | YES, both |
+| 8 | Orchestration's always-complete gate-stop trail naming the gate and the unmet prerequisite | `ORCH_GATE_NOT_REACHED` | `tests/test_aa4_run_orchestration.py::test_not_reached_gates_are_marked_in_the_checks_array_too` | YES |
+
+All eight named conditions have at least one code and one dedicated, entry-point-driving test.
+
+**Determination:** ROADMAP.md line 175's parenthetical eight-condition list is an **illustrative
+subset** of Phases 1–4's governed-stop surface, not its complete enumeration. Reasoning: Phase 4's
+own ROADMAP success criterion 4 — "orchestration never emits an aggregate PASS when any required
+underlying result is `UNRESOLVED` or `EXECUTION_BLOCKED`" — describes a further, genuine
+governed-stop family with its own codes (`ORCH_UNDERLYING_RESULT_UNRESOLVED`,
+`ORCH_UNDERLYING_RESULT_EXECUTION_BLOCKED`, `ORCH_UNDERLYING_RESULT_FAILED`,
+`ORCH_PASS_AGGREGATE_REFUSED_AT_SEALING`) and its own dedicated coverage in the committed governance
+map, yet none of the four is among the eight ROADMAP line 175 names verbatim.
+
+**Consequence:** Phase 5's own verification is unaffected and stands — it was verified 4/4 against
+the eight-condition reading, and that reading was accurate on its own terms. For any future
+criterion wording, "the eight-condition list" should be read as illustrative rather than exhaustive.
+This determination changes no shipped code and closes no human ruling. It is this record's own
+reading of a closed phase's wording, offered as a record — not as a substitute for D5-13's separate
+judgement in § Outstanding Human Rulings below. The two are different questions and neither settles
+the other: this determination answers "was the eight-condition list meant to be exhaustive," while
+D5-13 asks "does the union of the four modules' reason vocabularies cover every governed-stop
+condition Phases 1–4's criteria *intend*, including ones expressed only in prose that maps to no
+single code."
+
+## Known Defects In Prior Phase Records, Flagged Not Fixed
+
+`01-06-SUMMARY.md` and `01-VERIFICATION.md` each correctly record Phase 1's genuine ruling in one
+section, while other sections of the same files still read text written before that ruling was
+given. `01-06-SUMMARY.md`'s own frontmatter still carries the line "NOT DELIVERED: the human half of
+ROADMAP Phase 1 success criterion 4. The Task 2 checkpoint is still open" even though the file's own
+body, further down, records the genuine 2026-08-28 ruling under "Task 2: Human code inspection of
+the launcher (ROADMAP success criterion 4) — **PERFORMED. CLOSED 2026-08-28.**" The same file's
+"Task Commits" section also still reads "Task 2: Human code inspection — **not complete.** No ruling
+exists to record," a second, independent instance of the same staleness. `01-VERIFICATION.md`
+similarly still contains the sentence "**Human half: ABSENT.**" inside its criterion-4 evidence cell,
+in the same document whose own "Human Verification Required" section, further down, records "None
+outstanding... Both have since been given genuinely by the developer."
+
+This was found during the 2026-08-30 Nyquist audit. This review read both documents for GATE-01 and
+was not misled by the stale sections — the genuine ruling text under `01-06-SUMMARY.md` § Task 2 is
+what this record cites in § Per-Phase Verification History above, not the contradictory frontmatter
+or "Task Commits" text. The contradiction is **flagged here and deliberately not repaired.**
+Rewriting a checkpoint record — particularly in the one phase that once carried a fabricated ruling —
+is a human's call, not an agent's, and this plan edits no file under
+`.planning/phases/01-github-app-launcher/`.
+
+## Outstanding Human Rulings
+
+Two rulings are formally due at this phase's GATE-02. They are kept explicitly separate.
+
+### D4-15
+
+**Question:** Does the write capability in `aa4_run_record_sink.py` — the phase's sole writer, per
+`tests/test_aa4_run_orchestration_purity.py::test_sink_module_is_the_only_writer_in_phase_four` —
+and the `PASS`-capable aggregation feeding it, lie inside the approved static-only implementation
+scope?
+
+**Currently recorded state:** `RULING NOT PERFORMED`. Recorded at
+`.planning/phases/04-run-orchestration/04-09-SUMMARY.md` § Task 3. It is re-presented at this
+phase's GATE-02 with its own prepared, explicitly non-binding recommendation, in a later plan of
+this same phase.
+
+### D5-13
+
+**Question:** Does the union of the four modules' reason vocabularies cover every governed-stop
+condition Phases 1–4's success criteria name?
+
+**Currently recorded state:** `RULING NOT PERFORMED`. Recorded at
+`.planning/phases/05-fixture-test-suite-static-verification/05-06-SUMMARY.md` § Checkpoint. It is
+re-presented at this phase's GATE-02 with its own prepared, explicitly non-binding recommendation,
+in a later plan of this same phase.
+
+**These are two separate judgements.** A response on one settles nothing about the other, and
+merging them is prohibited — `05-06-SUMMARY.md` itself states "D4-15 remains separate and untouched"
+from D5-13. On 2026-08-30 the developer was presented with D5-13's prepared recommendation and
+explicitly chose to leave the checkpoint unperformed rather than rule on the substance. Per
+`.planning/STATE.md`, this is an acceptance of the recorded absence, **not** an approval of the
+substance. Nothing in this record treats that prior decline as either an approval or a refusal of
+the underlying question. This record does not author, infer, or record a ruling on either D4-15 or
+D5-13.
+
+## Limitations Of This Review
+
+| Limitation | Disposition | Rationale |
+|---|---|---|
+| GATE-01's "a reviewer can read" is verified only as presence and non-emptiness of required sections | accept | Readability is not machine-checkable; this is recorded as a structural ceiling, not dressed up as a passing gate. |
+| The no-promotion claim for `aa4_github_app_launcher.py` and `aa4_live_runtime.py` is entailed by their import-closure gate, not directly tested | accept | See § Claims Entailed But Not Directly Tested. Writing a new promotion-surface gate for either closed phase would widen a prior phase's surface, which this repository's convention forbids. |
+| The genuinely authoritative D8 capability reconciliation lives in EMS/Bluto history not present in this repository | accept | This review is answered against the best available local sources; reconstructing that history is not authorized in this milestone. |
+| Four of the D8 source documents (`handoff.md`, `state_update.md`, `state_update_new.md`, `EMS_HAYES_STATE_2026-08-25_AA4_HANDOFF.md`) are untracked working-tree files that label themselves non-authoritative | accept | Every claim this record relies upon from them is quoted into this committed text, so the claim survives if the untracked file is later removed. |
+| Two blocking human rulings (D4-15, D5-13) are outstanding | accept | This review does not settle them; it re-presents them for GATE-02, unruled. |
+
+This record is not a human ruling and must never be cited as one.

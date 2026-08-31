@@ -645,6 +645,22 @@ def test_no_one_run_request_artifact_was_produced() -> None:
         "aa4_one_run_authorization.schema.json",
     }, f"unexpected aa4_one_run_authorization* file set: {sorted(schema_names)}"
 
+    # WR-03: the glob above is confined to SCHEMAS_DIR, so a request artifact under `docs/`, at the
+    # repository root, or named `aa4_one_run_request*.json` escaped it. Swept repository-wide here
+    # against an explicit allowlist.
+    unexpected = _unexpected_one_run_paths()
+    assert unexpected == [], (
+        f"one-run-named path(s) exist outside the allowlist: {unexpected} -- if one of these is "
+        "legitimate it must be added to _ONE_RUN_PATH_ALLOWLIST by a deliberate edit"
+    )
+
+    # WR-03: this gate also covers the Non-Goals bullet forbidding a request template, so that the
+    # bullet's own claim is enforced here rather than only by an uncited neighbour.
+    for record_path in (REVIEW_RECORD, READINESS_RECORD):
+        assert not _contains_request_template(record_path.read_text(encoding="utf-8")), (
+            f"{record_path.name} contains a fenced block shaped like an authorization request"
+        )
+
     closure = json.loads(CLOSURE_RECORD.read_bytes().decode("utf-8-sig"))
     keys = _all_keys(closure)
     assert "granted_to" not in keys, "granted_to key found somewhere in the D8 closure record"
@@ -784,20 +800,74 @@ def test_the_prerequisite_check_fails_when_a_status_sentence_is_absent() -> None
     assert _missing_status_phrases(real_text) == []
 
 
-_FENCED_BLOCK_PATTERN = re.compile(r"```(?:json)?\n(.*?)```", re.DOTALL)
+# WR-03: any fence language, not just an absent or `json` info string. Measured pre-fix, a `jsonc`
+# fence and a `yaml` fence were both invisible to the extractor.
+_FENCED_BLOCK_PATTERN = re.compile(r"```[A-Za-z0-9_+.-]*\n(.*?)```", re.DOTALL)
+
+# WR-03: the shape of a request payload, keyed on a *set* of request-shaped keys rather than
+# `authorization_id` alone. The Non-Goals bullet this gates explicitly names "no blank
+# authorization form", and the blank form
+# `{"request_kind": "ONE_RUN_REQUEST", "granted_to": null, "window_start_utc": ""}` carries no
+# `authorization_id` at all -- measured pre-fix as not flagged, though it is exactly the artifact
+# the bullet forbids.
+_REQUEST_SHAPED_KEYS: frozenset[str] = frozenset(
+    {
+        "authorization_id",
+        "granted_to",
+        "granted_by",
+        "window_start_utc",
+        "window_end_utc",
+        "request_kind",
+        "record_kind",
+    }
+)
 
 
 def _contains_request_template(text: str) -> bool:
-    """Whether any fenced code block in `text` parses as a JSON object carrying an
-    `authorization_id` key -- the shape of an actual request payload, not a discussion of one."""
+    """Whether any fenced code block in `text` parses as a JSON object carrying at least one
+    request-shaped key -- the shape of an actual request payload, not a discussion of one.
+
+    Neither record carries a JSON fence today, so this widening flags nothing currently committed;
+    it closes the forms a future edit could add.
+    """
     for block in _FENCED_BLOCK_PATTERN.findall(text):
         try:
             parsed = json.loads(block)
         except json.JSONDecodeError:
             continue
-        if isinstance(parsed, dict) and "authorization_id" in parsed:
+        if isinstance(parsed, dict) and (set(parsed) & _REQUEST_SHAPED_KEYS):
             return True
     return False
+
+
+# WR-03: the `aa4_one_run_authorization*` glob was confined to `SCHEMAS_DIR`, so a request artifact
+# under `docs/`, at the repository root, or named `aa4_one_run_request*.json` escaped it entirely.
+# The sweep is now repository-wide against an explicit allowlist.
+_ONE_RUN_PATH_ALLOWLIST: frozenset[str] = frozenset(
+    {
+        "schemas/aa4_one_run_authorization.json",
+        "schemas/aa4_one_run_authorization.schema.json",
+        "tests/test_aa4_one_run_authorization_artifact.py",
+    }
+)
+
+# Directories with no governance content, skipped so the sweep stays fast and does not report a
+# dependency's own files. Measured at 0.66s across this working tree.
+_SWEEP_SKIP_DIRS: frozenset[str] = frozenset(
+    {".git", ".venv", "node_modules", "__pycache__", ".vs", ".pytest_cache", ".mypy_cache"}
+)
+
+
+def _unexpected_one_run_paths() -> list[str]:
+    """Every `*one_run*` path in the repository that is not on `_ONE_RUN_PATH_ALLOWLIST`."""
+    found: list[str] = []
+    for path in REPO_ROOT.rglob("*one_run*"):
+        if any(part in _SWEEP_SKIP_DIRS for part in path.parts):
+            continue
+        relative = path.relative_to(REPO_ROOT).as_posix()
+        if relative not in _ONE_RUN_PATH_ALLOWLIST:
+            found.append(relative)
+    return sorted(found)
 
 
 def test_neither_record_contains_a_request_template() -> None:
@@ -812,4 +882,66 @@ def test_neither_record_contains_a_request_template() -> None:
     synthetic = '```json\n{"authorization_id": "AA4-BLUTO-ONE-RUN-003"}\n```'
     assert _contains_request_template(synthetic) is True, (
         "non-vacuity control failed: the extractor did not flag a synthetic request-shaped block"
+    )
+
+
+def test_the_request_template_extractor_catches_the_non_json_fenced_forms() -> None:
+    """WR-03's control. Every form below was measured escaping the pre-fix extractor, which
+    accepted only an absent or `json` info string and keyed on `authorization_id` alone.
+
+    The blank-form case is the one the Non-Goals bullet explicitly names ("no blank authorization
+    form"): it carries no `authorization_id` at all, so keying on that single field could not see
+    the very artifact the bullet forbids.
+    """
+    blank_form = (
+        '```json\n{"request_kind": "ONE_RUN_REQUEST", "granted_to": null, '
+        '"window_start_utc": ""}\n```'
+    )
+    jsonc_fence = '```jsonc\n{"authorization_id": "AA4-BLUTO-ONE-RUN-003"}\n```'
+    json5_fence = '```json5\n{"granted_by": "someone"}\n```'
+    uppercase_fence = '```JSON\n{"authorization_id": "AA4-BLUTO-ONE-RUN-003"}\n```'
+
+    for form in (blank_form, jsonc_fence, json5_fence, uppercase_fence):
+        assert _contains_request_template(form) is True, (
+            f"a request-shaped fenced block escaped the extractor: {form!r}"
+        )
+
+    # Fences that are not request payloads must stay unflagged, or the gate would fire on every
+    # record that quotes a command or a fragment of unrelated JSON.
+    benign = (
+        "```\n./.venv/Scripts/python.exe -m pytest -q\n```",
+        '```json\n{"record_kind_unrelated": "something"}\n```',
+        '```json\n["not", "an", "object"]\n```',
+        "```text\nnot json at all\n```",
+    )
+    for form in benign:
+        assert _contains_request_template(form) is False, (
+            f"a benign fenced block was wrongly flagged as a request template: {form!r}"
+        )
+
+
+def test_the_repository_wide_one_run_sweep_is_non_vacuous() -> None:
+    """WR-03's control for the widened absence sweep. The allowlist must name real files, or the
+    sweep would be comparing against a set of paths that no longer exist and reporting nothing.
+    """
+    for allowed in _ONE_RUN_PATH_ALLOWLIST:
+        assert (REPO_ROOT / allowed).is_file(), (
+            f"_ONE_RUN_PATH_ALLOWLIST names {allowed!r}, which does not exist -- the sweep is "
+            "allowlisting a path that is gone"
+        )
+
+    # The sweep must actually find the allowlisted files, or it is scanning nothing.
+    found = {
+        path.relative_to(REPO_ROOT).as_posix()
+        for path in REPO_ROOT.rglob("*one_run*")
+        if not any(part in _SWEEP_SKIP_DIRS for part in path.parts)
+    }
+    assert _ONE_RUN_PATH_ALLOWLIST <= found, (
+        f"the repository-wide sweep did not find every allowlisted path -- found {sorted(found)}"
+    )
+
+    # And a path outside the allowlist would be reported: proved against a synthetic name rather
+    # than by writing a file into this protected working tree.
+    assert "docs/aa4_one_run_request.json" not in _ONE_RUN_PATH_ALLOWLIST, (
+        "non-vacuity control failed: a request-shaped path is on the allowlist"
     )

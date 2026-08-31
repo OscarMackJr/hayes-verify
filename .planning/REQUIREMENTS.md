@@ -60,8 +60,8 @@
 
 - [x] **GATE-01**: Reviewer can read an implementation review record covering all four modules against the approved scope
 - [x] **GATE-02**: Implementation review confirms no module exceeds the approved static-only scope
-- [ ] **GATE-03**: Corrected readiness declaration reflects actual implemented capability, marking each prior D8 gap closed or explicitly still open
-- [ ] **GATE-04**: D8 closure record restates the authorization ledger unchanged — AA4 executions `0`, run `002` unused and expired
+- [x] **GATE-03**: Corrected readiness declaration reflects actual implemented capability, marking each prior D8 gap closed or explicitly still open
+- [x] **GATE-04**: D8 closure record restates the authorization ledger unchanged — AA4 executions `0`, run `002` unused and expired
 - [x] **GATE-05**: D8 closure record identifies exactly what a subsequent one-run request would require, without requesting or issuing it
 
 ## v2 Requirements
@@ -131,8 +131,8 @@ Deferred. Tracked but not in this roadmap.
 | TEST-04 | Phase 5 | Complete |
 | GATE-01 | Phase 6 | Complete |
 | GATE-02 | Phase 6 | Complete |
-| GATE-03 | Phase 6 | Pending |
-| GATE-04 | Phase 6 | Pending |
+| GATE-03 | Phase 6 | Complete |
+| GATE-04 | Phase 6 | Complete |
 | GATE-05 | Phase 6 | Complete |
 
 **Coverage:**

@@ -45,7 +45,7 @@ starts at Phase 1.
 - [x] **Phase 3: Real Evidence Acquisition** - Build the single governed, provenance-stamping, fixture-only evidence surface that fails closed absent a live authorization — *4/4 criteria verified 2026-08-29 (verified after remediation); criterion 3's human code inspection performed and ruled 2026-08-29, all four inspection points closed; code review found 3 critical defects, all fixed with regression tests demonstrated failing pre-fix; WR-01/02/03 and IN-01 deliberately left open; suite 312 → 421*
 - [x] **Phase 4: Run Orchestration** - Build orchestration that seals a complete, schema-conformant EXECUTION_BLOCKED run with full audit trail — *5/5 criteria verified 2026-08-30; code review found 6 critical defects (2 permissive-outcome fail-closed violations, a self-disabling checkpoint gate), all fixed with regression tests demonstrated failing pre-fix; D4-15's blocking human scope ruling NOT PERFORMED — recorded as absent, deferred to Phase 6 GATE-02; 12 warnings left open, of which WR-06 is a T-4-19 citation gap (cited reach control never fires); ORCH-01/06 were marked complete before the module existed — traceability accurate today; suite 421 → 554*
 - [x] **Phase 5: Fixture Test Suite & Static Verification** - Prove all four modules' fail-closed paths offline under the project's existing pytest/ruff configuration - *4/4 criteria verified 2026-08-31 after three gap-closure rounds (17 plans); round 3 (05-12..05-17) closed CR-G01/02/03 and WR-G01..G14; verifier independently re-ran the suite, ruff, and every reverse-control rather than trusting SUMMARY claims; WR-G03's binding-shape widening changed no live coverage (113 crediting locations before and after) and is prospective hardening, not a live-gap fix; `named_but_not_driven` floor pinned at 0 as accepted limitation T-5-197; D5-13's blocking human ruling NOT PERFORMED — deferred to Phase 6 GATE-02 by developer commit 04d2d2b; suite 554 → 711*
-- [ ] **Phase 6: D8 Gate Closure** - Deliver the implementation review and corrected readiness record that closes the D8 gate
+- [x] **Phase 6: D8 Gate Closure** - Deliver the implementation review and corrected readiness record that closes the D8 gate (completed 2026-08-31)
 
 ## Phase Details
 
@@ -285,7 +285,7 @@ Plans:
 - [x] 06-06-PLAN.md — The two four-state checkpoint classifiers, separately scoped with distinct ruling headings and a newly created heading-distinctness check, plus the two prepared explicitly non-binding recommendations (GATE-02)
 
 **Wave 5** *(blocked on Wave 4 completion)*
-- [ ] 06-07-PLAN.md — Phase gate: D4-15 and D5-13 re-presented as two separate blocking human rulings, the outcome recorded exactly as given or as `RULING NOT PERFORMED`, then the eleven-step gate — full suite, offline equality, prior-phase surface clearance, pin attestations, preservation attestation, and post-SUMMARY re-verification — *not performed as of plan time* (GATE-01..05)
+- [x] 06-07-PLAN.md — Phase gate: D4-15 and D5-13 re-presented separately at GATE-02 on 2026-08-31 and both independently declined by the developer ("Decline to rule now"), recorded as `RULING NOT PERFORMED` under each own exact heading; then the eleven-step gate — full suite (749 passed, 0 failed, 0 skipped), offline equality, prior-phase surface clearance, pin attestations, preservation attestation, and post-SUMMARY re-verification — all green (GATE-01..05)
 
 **Wave structure:** W1 = 06-01 · W2 = 06-02 · W3 = 06-03, 06-04 (parallel, no `files_modified`
 overlap) · W4 = 06-05, 06-06 (parallel, no overlap) · W5 = 06-07 (`autonomous: false`). Only
@@ -317,4 +317,4 @@ Phases execute in numeric order: 1 → 2 → 3 → 4 → 5 → 6
 | 3. Real Evidence Acquisition | 8/8 | Complete | 2026-08-29 |
 | 4. Run Orchestration | 9/9 | Complete | 2026-08-30 |
 | 5. Fixture Test Suite & Static Verification | 17/17 | Complete | 2026-08-31 |
-| 6. D8 Gate Closure | 3/7 | In Progress|  |
+| 6. D8 Gate Closure | 7/7 | Complete   | 2026-08-31 |

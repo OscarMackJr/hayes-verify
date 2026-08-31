@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Complete AA4 work - D8 implementation and readiness
-status: executing
-stopped_at: Completed 06-06-PLAN.md
-last_updated: "2026-08-31T18:35:55.900Z"
+status: verifying
+stopped_at: Completed 06-07-PLAN.md — Phase 6 and milestone v1.0 complete
+last_updated: "2026-08-31T19:14:53.559Z"
 last_activity: 2026-08-31
 progress:
   total_phases: 6
-  completed_phases: 5
+  completed_phases: 6
   total_plans: 53
-  completed_plans: 52
-  percent: 98
+  completed_plans: 53
+  percent: 100
 ---
 
 # Project State
@@ -32,7 +32,7 @@ Plan: 7 of 7
 in a continuation session on 2026-08-29 — all four inspection points closed, verbatim response
 recorded in `03-08-SUMMARY.md` under `DEVELOPER RESPONSE (VERBATIM):`. No code changed as a result
 of the ruling. Phase 3 now closes on all ROADMAP success criteria.
-Status: Ready to execute
+Status: Phase complete — ready for verification
 
 **Phase 2 closed 2026-08-28.** Verification `02-VERIFICATION.md`: 5/5 criteria, run twice — once at
 `f69cfe9a33`, then re-run after remediation at `872eb9996f`, the second time falsifying each fix
@@ -67,7 +67,7 @@ WR-07, WR-08 (the `cwd=`/PATH-resolution half; `timeout` was done), IN-01..05.
 
 Last activity: 2026-08-31
 
-Progress: [██████████] 98%
+Progress: [██████████] 100%
 
 ## Performance Metrics
 
@@ -143,6 +143,7 @@ Progress: [██████████] 98%
 | Phase 06 P04 | 35min | 2 tasks | 1 files |
 | Phase 06 P05 | 60min | 3 tasks | 1 files |
 | Phase 06 P06 | 55min | 3 tasks | 4 files |
+| Phase 06-d8-gate-closure P07 | 35min | 3 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -267,6 +268,8 @@ Recent decisions affecting current work:
 - [Phase ?]: [Phase 06-06]: test_d8_closure_checkpoint_d5_13.py imports only RULING_HEADING from its sibling module (one-way dependency for the distinctness test only); every other helper is its own independent copy, per the plan's prohibition on merging the two files
 - [Phase ?]: [Phase 06-06]: Both recommendation documents were caught mid-task containing the literal string RULING NOT PERFORMED describing the gate's current state -- a direct violation of this plan's own binding_rules; rewritten before Task 3's verify step ran to state the same fact without the literal marker
 - [Phase ?]: [Phase 06-06]: Added a fifth point to the D4-15 recommendation, specific to GATE-02 and absent from 04-09-SUMMARY.md's original four -- whether aa4_run_record_sink.py's own existence as a module beyond the four handoff.md:25 names lies inside the approved scope, distinct from whether its write behaviour does
+- [Phase 06-07]: D4-15 and D5-13 both re-presented separately and unmerged at GATE-02 on 2026-08-31; both independently declined by the developer (Decline to rule now), recorded as RULING NOT PERFORMED under each own exact heading; neither declination is recorded as touching or settling the other
+- [Phase 06-07]: Step 2's conditional gap-4 disposition update was not taken since no verbatim DEVELOPER RESPONSE closed D4-15's scope judgement; sealed_blocked_record_persistence remains explicitly still open, unchanged
 
 ### Pending Todos
 
@@ -280,19 +283,28 @@ None yet.
   developer ruled on all four inspection points in a continuation session; Phase 3 closed on all
   ROADMAP success criteria.
 
-- Phase 4's D4-15 blocking human checkpoint (04-09-PLAN.md Task 3) has NOT been performed -- recorded as RULING NOT PERFORMED in 04-09-SUMMARY.md. Per D3-29/D4-15's completion semantics this does not block Phase 4's own completion or Phase 5; Phase 6's GATE-02 is where the scope judgement on the write capability and PASS-capable aggregation is formally required.
+- ~~Phase 4's D4-15 blocking human checkpoint (04-09-PLAN.md Task 3) has NOT been performed~~
+  RE-PRESENTED AND DECLINED 2026-08-31 at Phase 6's GATE-02 (06-07-PLAN.md Task 1): the developer was
+  presented with the prepared, non-binding recommendation (`06-D4-15-RECOMMENDATION.md`) as its own
+  distinct question and explicitly chose "Decline to rule now." Recorded as `RULING NOT PERFORMED`
+  under D4-15's exact heading in `06-07-SUMMARY.md`, with the developer's stated reason and nothing
+  else. Per D3-29/D4-15's completion semantics this does not block Phase 6's own completion; the scope
+  judgement on the write capability and the `PASS`-capable aggregation remains open, terminally, not
+  pending — GATE-02 was the formal point this judgement was due, and it has now been genuinely
+  re-presented and declined, not merely carried forward unperformed.
 
-- Phase 5's D5-13 blocking human checkpoint (05-06-PLAN.md Task 3) has NOT been performed -- recorded
-  as RULING NOT PERFORMED in 05-06-SUMMARY.md. On 2026-08-30 the developer was presented with the
-  prepared recommendation and explicitly chose to leave the checkpoint unperformed rather than rule
-  on the substance. That choice is an acceptance of the recorded absence, NOT an approval of the
-  recommendation, and no ruling on vocabulary completeness should be inferred from it. Two questions
-  therefore remain open for Phase 6's gate review: (a) whether the union of the four reason
-  vocabularies covers every governed-stop condition Phases 1-4's criteria name -- the true D5-01
-  residual, which the coverage gate structurally cannot see; and (b) whether ROADMAP.md line 175's
-  eight-condition list is the complete enumeration or an illustrative subset, since Phase 4's own
-  UNRESOLVED/EXECUTION_BLOCKED governed-stop family has codes and coverage but is not among the
-  eight. D5-13 and D4-15 remain separate judgements and neither touches the other.
+- ~~Phase 5's D5-13 blocking human checkpoint (05-06-PLAN.md Task 3) has NOT been performed~~
+  RE-PRESENTED AND DECLINED 2026-08-31 at Phase 6's GATE-02 (06-07-PLAN.md Task 2), separately and
+  unmerged from D4-15: the developer was presented with the prepared, non-binding recommendation
+  (`06-D5-13-RECOMMENDATION.md`) as a second, independent question and explicitly chose "Decline to
+  rule now." Recorded as `RULING NOT PERFORMED` under D5-13's own distinct heading in
+  `06-07-SUMMARY.md`, with the developer's stated reason and nothing else — neither section states
+  anything about the other's outcome. The two questions this judgement concerned — (a) whether the
+  union of the four reason vocabularies covers every governed-stop condition Phases 1-4's criteria
+  name (the true D5-01 residual), and (b) whether ROADMAP.md line 175's eight-condition list is the
+  complete enumeration or an illustrative subset — remain open, terminally, per D3-29/D4-15's
+  completion semantics. Phase 6 and the milestone complete regardless; `sealed_blocked_record_
+  persistence` remains `explicitly still open` in the committed D8 closure record, unchanged.
 
 ### Quick Tasks Completed
 
@@ -311,8 +323,8 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-08-31T18:35:55.862Z
-Stopped at: Completed 06-06-PLAN.md
+Last session: 2026-08-31T19:14:53.488Z
+Stopped at: Completed 06-07-PLAN.md — Phase 6 and milestone v1.0 complete
 Phase 3 (real-evidence-acquisition) is now complete: all 8 plans committed, ROADMAP success
 criterion 3's human checkpoint ruled by the developer in a continuation session on 2026-08-29 with
 no code change. Next: Phase 4 (run-orchestration) planning.

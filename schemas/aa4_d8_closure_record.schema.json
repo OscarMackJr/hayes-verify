@@ -1,0 +1,142 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hayes-verify.local/schemas/aa4_d8_closure_record.schema.json",
+  "title": "AA4 D8 closure record",
+  "description": "Constrains the shape of Phase 6's committed D8 closure record. The record separates what a generator derives fresh from the live tree (`authorization_ledger.derived`, `module_scope`, `prior_checkpoint_states`) from what is a human judgement pinned as a Python literal in `tests/d8_closure_structural_map.py` (`authorization_ledger.pinned_counters`, `gap_dispositions`, `scope_confirmation`) -- per CLAUDE.md's rule that a mitigation must name an executable check, this schema is that check for GATE-03's four required properties: `gap_dispositions` is capped at exactly four entries by `minProperties`/`maxProperties`, `disposition` is drawn from the exact two-value vocabulary via `enum`, `enforcing_evidence` may never be an empty string via `minLength: 1`, and `residuals` is a required key on every entry (its own value may legitimately be an empty string for a genuinely clean gap, but the key's presence is mandatory so a bare `closed` verdict can never stand without it). No schema-version key is declared anywhere in this schema: the bare token `version` is one of `aa4_suite_structural_map.VOLATILE_KEY_MARKERS`, and a joined schema-plus-version key name splits to a token that matches it, which would trip plan 06-02's volatility guard on an artifact that is not in fact volatile. The existing governance map (`tests/fixtures/aa4_suite/aa4_suite_governance_map.json`) carries no version key either; this schema follows that precedent.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "record_kind",
+    "authorization_ledger",
+    "module_scope",
+    "gap_dispositions",
+    "scope_confirmation",
+    "prior_checkpoint_states"
+  ],
+  "properties": {
+    "record_kind": { "enum": ["D8_CLOSURE_RECORD"] },
+    "authorization_ledger": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["derived", "pinned_counters", "counter_source"],
+      "properties": {
+        "derived": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "authorization_id",
+            "status",
+            "window_start_utc",
+            "window_end_utc",
+            "consumed"
+          ],
+          "properties": {
+            "authorization_id": { "type": "string", "minLength": 1 },
+            "status": { "type": "string", "minLength": 1 },
+            "window_start_utc": { "type": "string", "minLength": 20 },
+            "window_end_utc": { "type": "string", "minLength": 20 },
+            "consumed": { "type": "boolean" }
+          }
+        },
+        "pinned_counters": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["issued_tokens", "evidence", "results", "executions"],
+          "properties": {
+            "issued_tokens": { "type": "integer", "minimum": 0 },
+            "evidence": { "type": "integer", "minimum": 0 },
+            "results": { "type": "integer", "minimum": 0 },
+            "executions": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "counter_source": { "type": "string", "minLength": 1 }
+      }
+    },
+    "module_scope": {
+      "type": "object",
+      "description": "Keys are the five reviewed module filenames, not a fixed vocabulary -- the one place in this schema where a value-shaped `additionalProperties` is correct rather than `false`, because the property names are data (filenames), not a closed set of field names.",
+      "minProperties": 5,
+      "maxProperties": 5,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["import_closure_tops", "dynamic_call_sites", "enforcing_gate"],
+        "properties": {
+          "import_closure_tops": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string" }
+          },
+          "dynamic_call_sites": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "enforcing_gate": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "gap_dispositions": {
+      "type": "object",
+      "description": "Keys are the four prior D8 gap identifiers, not a fixed vocabulary -- see `module_scope`'s note on value-shaped `additionalProperties`.",
+      "minProperties": 4,
+      "maxProperties": 4,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "roadmap_wording",
+          "handoff_source_gap",
+          "disposition",
+          "enforcing_evidence",
+          "residuals"
+        ],
+        "properties": {
+          "roadmap_wording": { "type": "string", "minLength": 1 },
+          "handoff_source_gap": { "type": "string", "minLength": 1 },
+          "disposition": { "enum": ["closed", "explicitly still open"] },
+          "enforcing_evidence": { "type": "string", "minLength": 1 },
+          "residuals": {
+            "type": "string",
+            "minLength": 0,
+            "description": "D6-05: no verdict stands bare, even when `disposition` is `closed`. The key is required on every entry; a genuinely clean gap may carry an empty string, but no gap in this phase's own pinned data does -- every one of the four carries a named open finding."
+          }
+        }
+      }
+    },
+    "scope_confirmation": {
+      "type": "object",
+      "description": "Keys are the three GATE-02 scope-confirmation claim identifiers, not a fixed vocabulary -- see `module_scope`'s note on value-shaped `additionalProperties`.",
+      "minProperties": 3,
+      "maxProperties": 3,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["confirmed", "enforcing_evidence", "entailment_only_modules", "residuals"],
+        "properties": {
+          "confirmed": { "type": "boolean" },
+          "enforcing_evidence": { "type": "string", "minLength": 1 },
+          "entailment_only_modules": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "residuals": { "type": "string", "minLength": 0 }
+        }
+      }
+    },
+    "prior_checkpoint_states": {
+      "type": "object",
+      "description": "Keys are the two prior-phase checkpoint identifiers (D4-15, D5-13), not a fixed vocabulary -- see `module_scope`'s note on value-shaped `additionalProperties`.",
+      "minProperties": 2,
+      "maxProperties": 2,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["summary_path", "state"],
+        "properties": {
+          "summary_path": { "type": "string", "minLength": 1 },
+          "state": { "enum": ["RULED", "NOT PERFORMED", "PARTIAL", "DEFECT"] }
+        }
+      }
+    }
+  }
+}

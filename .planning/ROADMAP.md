@@ -282,7 +282,7 @@ Plans:
 
 **Wave 4** *(blocked on Wave 3 completion)*
 - [x] 06-05-PLAN.md — The records gate: section presence and non-emptiness over both records, citation integrity resolving every cited test by AST, transcription-drift detection against the pinned artifact, personal-identifier absence, and GATE-05's absence and prerequisite assertions — each with a control (GATE-01, GATE-02, GATE-05)
-- [ ] 06-06-PLAN.md — The two four-state checkpoint classifiers, separately scoped with distinct ruling headings and a newly created heading-distinctness check, plus the two prepared explicitly non-binding recommendations (GATE-02)
+- [x] 06-06-PLAN.md — The two four-state checkpoint classifiers, separately scoped with distinct ruling headings and a newly created heading-distinctness check, plus the two prepared explicitly non-binding recommendations (GATE-02)
 
 **Wave 5** *(blocked on Wave 4 completion)*
 - [ ] 06-07-PLAN.md — Phase gate: D4-15 and D5-13 re-presented as two separate blocking human rulings, the outcome recorded exactly as given or as `RULING NOT PERFORMED`, then the eleven-step gate — full suite, offline equality, prior-phase surface clearance, pin attestations, preservation attestation, and post-SUMMARY re-verification — *not performed as of plan time* (GATE-01..05)

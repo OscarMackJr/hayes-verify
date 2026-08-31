@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Complete AA4 work - D8 implementation and readiness
 status: executing
-stopped_at: Completed 06-05-PLAN.md
-last_updated: "2026-08-31T18:09:54.793Z"
+stopped_at: Completed 06-06-PLAN.md
+last_updated: "2026-08-31T18:35:55.900Z"
 last_activity: 2026-08-31
 progress:
   total_phases: 6
   completed_phases: 5
   total_plans: 53
-  completed_plans: 51
-  percent: 96
+  completed_plans: 52
+  percent: 98
 ---
 
 # Project State
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 ## Current Position
 
 Phase: 06 (d8-gate-closure) — EXECUTING
-Plan: 6 of 7
+Plan: 7 of 7
 (`8a437982a3`, `308dc13b98`, `186fcc9a33`, `cbf4fc5cc7`, `410ea0438c`); Task 3
 (`checkpoint:human-verify gate="blocking"`, ROADMAP success criterion 3) was ruled by the developer
 in a continuation session on 2026-08-29 — all four inspection points closed, verbatim response
@@ -67,7 +67,7 @@ WR-07, WR-08 (the `cwd=`/PATH-resolution half; `timeout` was done), IN-01..05.
 
 Last activity: 2026-08-31
 
-Progress: [██████████] 96%
+Progress: [██████████] 98%
 
 ## Performance Metrics
 
@@ -142,6 +142,7 @@ Progress: [██████████] 96%
 | Phase 06-d8-gate-closure P03 | 55min | 2 tasks | 1 files |
 | Phase 06 P04 | 35min | 2 tasks | 1 files |
 | Phase 06 P05 | 60min | 3 tasks | 1 files |
+| Phase 06 P06 | 55min | 3 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -263,6 +264,9 @@ Recent decisions affecting current work:
 - [Phase ?]: [Phase 06-05]: Task 2's own isolated pytest run showed 1 expected failure (citation-integrity gate correctly reporting the readiness record's forward citations to Task 3's not-yet-created functions) -- resolved cleanly once Task 3 landed in the same commit sequence; no gate weakened, no record edited
 - [Phase ?]: [Phase 06-05]: _untranscribed checks both gap identifier and disposition value independently per entry, so a softened disposition string is caught, not only outright omission
 - [Phase ?]: [Phase 06-05]: _POPULATED_GRANTEE_PATTERN matches only the populated JSON form, never the null form, so the records may legitimately discuss the null grantee without tripping GATE-05's absence gate
+- [Phase ?]: [Phase 06-06]: test_d8_closure_checkpoint_d5_13.py imports only RULING_HEADING from its sibling module (one-way dependency for the distinctness test only); every other helper is its own independent copy, per the plan's prohibition on merging the two files
+- [Phase ?]: [Phase 06-06]: Both recommendation documents were caught mid-task containing the literal string RULING NOT PERFORMED describing the gate's current state -- a direct violation of this plan's own binding_rules; rewritten before Task 3's verify step ran to state the same fact without the literal marker
+- [Phase ?]: [Phase 06-06]: Added a fifth point to the D4-15 recommendation, specific to GATE-02 and absent from 04-09-SUMMARY.md's original four -- whether aa4_run_record_sink.py's own existence as a module beyond the four handoff.md:25 names lies inside the approved scope, distinct from whether its write behaviour does
 
 ### Pending Todos
 
@@ -307,8 +311,8 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-08-31T18:09:54.752Z
-Stopped at: Completed 06-05-PLAN.md
+Last session: 2026-08-31T18:35:55.862Z
+Stopped at: Completed 06-06-PLAN.md
 Phase 3 (real-evidence-acquisition) is now complete: all 8 plans committed, ROADMAP success
 criterion 3's human checkpoint ruled by the developer in a continuation session on 2026-08-29 with
 no code change. Next: Phase 4 (run-orchestration) planning.

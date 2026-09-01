@@ -19,7 +19,7 @@ stream's committed evidence rather than creating any. Re-sequenced ahead of D9-0
 prerequisites are all outside this repository's power to change. All three evidence chains are in
 this repository's object store — verified, not assumed.
 
-- [ ] Phase 7: Stream Evidence Readers (2/10 plans)
+- [ ] Phase 7: Stream Evidence Readers (3/10 plans)
 - [ ] Phase 8: Identity Preservation & Non-Substitution (0/? plans)
 - [ ] Phase 9: Coverage Matrix & Portfolio Certification Gate (0/? plans)
 
@@ -30,7 +30,7 @@ objects and produces one governed envelope per stream, with every citation prove
 
 **Requirements:** ADAPT-01, ADAPT-02, ADAPT-03, ADAPT-04, ADAPT-05, REF-01
 
-**Plans:** 2/10 plans executed
+**Plans:** 3/10 plans executed
 
 Plans:
 **Wave 1**
@@ -40,7 +40,7 @@ Plans:
 - [x] 07-02-PLAN.md — Impure git object provider and its capability-boundary gates
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 07-03-PLAN.md — Provider real-git behaviour, confinement gates, phase governance file
+- [x] 07-03-PLAN.md — Provider real-git behaviour, confinement gates, phase governance file
 
 **Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 07-04-PLAN.md — AA4 stream adapter and ADAPT-03's behaviour gates

@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v2.0
 milestone_name: Portfolio Convergence
 status: executing
-stopped_at: Completed 07-02-PLAN.md
-last_updated: "2026-09-01T22:06:22.962Z"
+stopped_at: Completed 07-03-PLAN.md
+last_updated: "2026-09-01T22:17:03.109Z"
 last_activity: 2026-09-01
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 10
-  completed_plans: 2
-  percent: 20
+  completed_plans: 3
+  percent: 30
 ---
 
 # Project State
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 ## Current Position
 
 Phase: 07 (stream-evidence-readers) — EXECUTING
-Plan: 3 of 10
+Plan: 4 of 10
 Status: Ready to execute
 Last activity: 2026-09-01
 
@@ -107,6 +107,7 @@ Last activity: 2026-09-01
 | Phase 06-d8-gate-closure P07 | 35min | 3 tasks | 1 files |
 | Phase 07 P01 | 55min | 3 tasks | 3 files |
 | Phase 07 P02 | 45min | 2 tasks | 2 files |
+| Phase 07 P03 | 70min | 3 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -235,6 +236,8 @@ Recent decisions affecting current work:
 - [Phase 06-07]: Step 2's conditional gap-4 disposition update was not taken since no verbatim DEVELOPER RESPONSE closed D4-15's scope judgement; sealed_blocked_record_persistence remains explicitly still open, unchanged
 - [Phase 07-01]: Rewrote the schema description field mid-task to describe the prior v1.0 module-result schema by role rather than by literal filename, after Task 1's own acceptance criterion (no literal reference to that schema's filename in the file text) caught it in self-verification -- the design rationale is unchanged, only the literal filename string was removed
 - [Phase 07]: 07-02: ALLOWED_GIT_VERBS widened to four verbs (adds for-each-ref, merge-base; drops status) as a deliberate, individually-justified widening rather than a silent copy of the Phase 2 three-verb tuple; worktree deliberately never admitted, anchoring_worktree stays pinned in schemas/stream_manifest.json rather than derived
+- [Phase 07-03]: Confinement decoy tests anchor on the AA4 stream's own artifact path and pinned commit, giving the redirect comparison a genuine independent baseline read — AA4's artifact exists identically at HEAD and at the pinned commit c40a4eb8, unlike Ruby/C++'s artifacts which do not exist at HEAD
+- [Phase 07-03]: _PHASE_SANCTIONED_IMPORTS pins exactly the two files D7-10 named (the provider and its own test file); the third stream_-stemmed file (test_stream_portfolio_envelope_schema.py) imports no network-capable module and is correctly absent from the map — Confirms the non-vacuity/equality discipline works both ways: a legitimate non-offender is silently excluded, not silently admitted
 
 ### Pending Todos
 
@@ -294,8 +297,8 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-09-01T22:06:22.950Z
-Stopped at: Completed 07-02-PLAN.md
+Last session: 2026-09-01T22:17:03.087Z
+Stopped at: Completed 07-03-PLAN.md
 criteria**, 0 gaps, 0 blockers. Every claim re-measured against the live tree at `96b274e060`
 rather than quoted from SUMMARYs: the ten gates the implementation review cites were re-run
 individually (10 passed), all four pin attestations re-executed (all exit 0), the preservation

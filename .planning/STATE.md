@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 Phase: Milestone v1.0 complete
 Plan: —
 Status: Awaiting next milestone
-Last activity: 2026-09-01 — Milestone v1.0 completed and archived
+Last activity: 2026-09-01 — Completed quick task 260901-ejo: Lane E — retire two superseded planning artifacts (Option 1)
 
 ## Performance Metrics
 
@@ -275,6 +275,7 @@ None yet.
 | 260831-lanes | Author five independently-ownable lane specs (A–E) discharging the v1.0 `tech_debt` backlog, each carrying spec, testing, design practices, and acceptance criteria | 2026-08-31 | d82fa59cac | [lanes/](./lanes/) |
 | 260831-cookbook | Add `lanecookbook.md` — Windows/PowerShell procedure for running the lanes in parallel via `git worktree`, with a mandatory interpreter-binding preflight after measuring that a lane worktree on the primary venv resolves `hayes_verify` to the primary tree | 2026-08-31 | 7a89a5aead | [lanes/lanecookbook.md](./lanes/lanecookbook.md) |
 | 260901-lane-a | Lane A executed in an isolated worktree and merged: N1, N2, and the machine-dependent contract freeze pin closed; three byte assertions that could not fail or could only pass on one machine. Suite 765 → 767, 0 failed, offline equality holds | 2026-09-01 | 5ec76de811 | [lanes/LaneA-TRIAGE.md](./lanes/LaneA-TRIAGE.md) |
+| 260901-ejo | Lane E under Option 1: Phase 2's § Critical Anti-Patterns migrated into CLAUDE.md (append-only, because CLAUDE.md is itself line-number-cited 15× from 03-RESEARCH.md), 9 `.continue-here.md:14` citations re-pointed by content, both stale carriers `git rm`'d. T-5-51 still names a runnable check. Suite 776, delta zero | 2026-09-01 | f93b11cec3 | [260901-ejo-lane-e-retire-two-superseded-planning-ar](./quick/260901-ejo-lane-e-retire-two-superseded-planning-ar/) |
 | 260901-lane-b | Lane B executed in an isolated worktree and merged: W5's false comment corrected, and the gate arm its citation rests on given the non-vacuity control it never had. The spec's "add a structural gate" plan was wrong — that gate already existed. Suite 767 → 768, 0 failed, offline equality holds | 2026-09-01 | (merge of `debt/lane-b`) | [lanes/LaneB.md](./lanes/LaneB.md) |
 
 ## Deferred Items

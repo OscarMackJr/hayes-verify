@@ -37,7 +37,7 @@ Plans:
 - [x] 07-01-PLAN.md — Portfolio envelope schema, its gates, and the pinned stream manifest
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 07-02-PLAN.md — Impure git object provider and its capability-boundary gates
+- [x] 07-02-PLAN.md — Impure git object provider and its capability-boundary gates
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 07-03-PLAN.md — Provider real-git behaviour, confinement gates, phase governance file

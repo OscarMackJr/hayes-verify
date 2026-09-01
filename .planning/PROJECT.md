@@ -124,10 +124,13 @@ sanctioned first-party import (D4-08). Governance records live under `docs/`.
   class the developer resolved on Phase 4 by re-disposing to `accept`; one, T-6-84, is a real gap).
 - The netblock plugin is never installed under the baseline test command; TEST-01's offline
   guarantee rests on the four import-closure gates alone.
-- `aa4_run_orchestration.py:318` asserts an invariant its own line 38 breaks. Sanctioned import,
-  false comment. It has survived a verification, a review, a security audit, and a fix pass.
-- Two goldens (Phase 5's map, Phase 4's record) use `read_text`-based comparisons whose names promise
-  bytes; one CRLF guard is structurally unable to fire.
+- ~~`aa4_run_orchestration.py:318` asserts an invariant its own line 38 breaks.~~ **Closed
+  2026-09-01 (Lane B, W5)** — comment corrected, now citing the gate arm that actually enforces it,
+  and that arm given the non-vacuity control it had never had.
+- ~~Two goldens (Phase 5's map, Phase 4's record) use `read_text`-based comparisons whose names
+  promise bytes; one CRLF guard is structurally unable to fire.~~ **Closed 2026-09-01 (Lane A,
+  N1/N2)** — both read bytes and are `-text` pinned, with negative controls. A third finding closed
+  with them: the contract freeze pin hashed two unpinned schemas and passed only on one machine.
 - Two false statements in shipped governance record prose (WR-04, WR-03) await human disposition.
 
 **Authorization ledger, carried forward unchanged.**

@@ -1,0 +1,116 @@
+{
+  "schema_version": "1.0.0",
+  "record_kind": "PORTFOLIO_STREAM_MANIFEST",
+  "measured_utc": "2026-09-01",
+  "note": "anchoring_worktree is pinned rather than derived because deriving it requires the worktree git verb, and worktree is a verb family that also contains add and remove. Admitting it to the read-only allowlist would bound the verb without bounding the capability -- the exact distinction src/hayes_verify/aa4_git_object_provider.py's docstring records. The two derivable halves of anchor status (reachable_from_ref, is_ancestor_of_head) are derived at read time by plan 07-02's provider from for-each-ref and merge-base; the worktree identity is pinned here with its measurement date instead.",
+  "stream_order": ["aa4", "ruby", "cpp3"],
+  "streams": {
+    "aa4": {
+      "commit": "c40a4eb8cbd78d1023c51e7f59a9b447a130fd8b",
+      "anchor": {
+        "kind": "TAG",
+        "name": "v1.0.1",
+        "anchoring_worktree": null,
+        "measured_utc": "2026-09-01"
+      },
+      "artifacts": [
+        "schemas/aa4_one_run_authorization.json",
+        "schemas/aa4_d8_closure_record.json",
+        "docs/aa4-d8-implementation-review.md",
+        "docs/aa4-d8-corrected-readiness-declaration.md"
+      ],
+      "citations": []
+    },
+    "ruby": {
+      "commit": "01954bdfa33b9413c1c279dd82eee15bc243d0ef",
+      "anchor": {
+        "kind": "WORKTREE_DETACHED_HEAD",
+        "name": null,
+        "anchoring_worktree": "C:/temp/hayes-rb0-benchmark",
+        "measured_utc": "2026-09-01"
+      },
+      "artifacts": [
+        "generated/ruby-benchmark/rb6g18/certification/rb6g18_final_closure_certification.json"
+      ],
+      "citations": [
+        {
+          "cited_by_field": "published_closure.commit",
+          "recorded_form": "60904eea4668a03259d6cbf2ce0e745f70bf6be8",
+          "object_name": "60904eea4668a03259d6cbf2ce0e745f70bf6be8",
+          "object_type": "commit",
+          "stated_sha256_field": null
+        },
+        {
+          "cited_by_field": "published_closure.blob_oid",
+          "recorded_form": "19dea0ade119f5ae04f29240300bd2177493f38b",
+          "object_name": "19dea0ade119f5ae04f29240300bd2177493f38b",
+          "object_type": "blob",
+          "stated_sha256_field": "published_closure.raw_git_blob_sha256"
+        }
+      ]
+    },
+    "cpp3": {
+      "commit": "b51c050f639b1c8dfe9440296021b928f6f8aec6",
+      "anchor": {
+        "kind": "WORKTREE_DETACHED_HEAD",
+        "name": null,
+        "anchoring_worktree": "C:/temp/hayes-rb0-benchmark",
+        "measured_utc": "2026-09-01"
+      },
+      "artifacts": [
+        "generated/cpp-benchmark/cpp3/roadmap-closeout-review/cpp3_roadmap_closeout_review.json"
+      ],
+      "citations": [
+        {
+          "cited_by_field": "review_git_blob_oid",
+          "recorded_form": "1dec42d374b48f81c0922cf2eb05290f43fe4291",
+          "object_name": "1dec42d374b48f81c0922cf2eb05290f43fe4291",
+          "object_type": "blob",
+          "stated_sha256_field": null
+        },
+        {
+          "cited_by_field": "required_evidence_commits.controlled_evaluator_host_certification",
+          "recorded_form": "19bf5b699a",
+          "object_name": "19bf5b699a2c85ed001672829dfdf56dc02f6c04",
+          "object_type": "commit",
+          "stated_sha256_field": null
+        },
+        {
+          "cited_by_field": "required_evidence_commits.controlled_evaluator_execution_certification",
+          "recorded_form": "7f857e512d",
+          "object_name": "7f857e512df684ac7966c9feab9655e10efa1580",
+          "object_type": "commit",
+          "stated_sha256_field": null
+        },
+        {
+          "cited_by_field": "required_evidence_commits.demonstration_execution_authorization",
+          "recorded_form": "4de18ccf11",
+          "object_name": "4de18ccf11bcb04ffdec815cc78f8c8b213c6584",
+          "object_type": "commit",
+          "stated_sha256_field": null
+        },
+        {
+          "cited_by_field": "required_evidence_commits.demonstration_attestation",
+          "recorded_form": "b26268e772",
+          "object_name": "b26268e7729a0afac5fbe602f58a93d276e0cf62",
+          "object_type": "commit",
+          "stated_sha256_field": null
+        },
+        {
+          "cited_by_field": "required_evidence_commits.demonstration_certification",
+          "recorded_form": "0a08693442",
+          "object_name": "0a08693442c2891275b1e85d7ba2e134f47780ca",
+          "object_type": "commit",
+          "stated_sha256_field": null
+        },
+        {
+          "cited_by_field": "required_evidence_commits.demonstration_handoff_acceptance",
+          "recorded_form": "a6e9f0fb2b",
+          "object_name": "a6e9f0fb2bfc5941697892e7d5407bc34da2e73e",
+          "object_type": "commit",
+          "stated_sha256_field": null
+        }
+      ]
+    }
+  }
+}

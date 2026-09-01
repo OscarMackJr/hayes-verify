@@ -4,14 +4,27 @@ slug: run-orchestration
 audited: 2026-08-31
 threats_total: 74
 threats_closed: 73
-threats_open: 1
+threats_accepted: 1
+threats_open: 0
 asvs_level: not-configured
-status: issues_found
+status: secured
 remediated: 2026-08-31
 remediation_note: "T-4-19, T-4-40 and T-4-45 closed by remediation after the initial audit — see
   § Remediation 2026-08-31. Each fix carries a regression demonstrated failing against the pre-fix
-  behaviour. Suite 763 → 764 passed, 0 failed, 0 skipped; offline equality holds. T-4-66 remains
-  open and needs a disposition."
+  behaviour. Suite 763 → 764 passed, 0 failed, 0 skipped; offline equality holds. T-4-66 was
+  re-disposed from `mitigate` to `accept` by the developer on 2026-08-31 and is recorded as AR-01
+  in § Accepted Risks Log. Note that `04-08-PLAN.md`'s own row still reads `mitigate` and was
+  deliberately not edited; AR-01 is the authoritative disposition."
+accepted_risks:
+  - id: AR-01
+    threat: T-4-66
+    category: Repudiation
+    accepted_by: developer
+    accepted: 2026-08-31
+    summary: "The `_THIS_FILE_ENTRY` arm-scoping in tests/test_aa4_run_orchestration_purity.py is
+      reviewer-verified, not machine-verified. Correctly scoped today; a future widening into the
+      import or call arms would not fail anything. Bounded to one file; revisit if a second
+      self-excluding entry is added or the exclusion is widened."
 ---
 
 # Phase 04 — Security
@@ -416,15 +429,63 @@ inside the byte-content/literal arms of that file), or re-dispose the row to `ac
 rationale that the scoping is reviewer-verified rather than machine-verified. Do not leave it
 `mitigate`.
 
+> **RESOLVED 2026-08-31 — re-disposed to `accept`.** The developer was offered both routes and chose
+> acceptance. Recorded as **AR-01** in § Accepted Risks Log below, with the risk stated, the reasons
+> the risk is taken, and the condition that should trigger revisiting it. This threat is no longer
+> open. The section above is retained unedited as the audit record of why it was raised.
+
 ---
 
 ## Accepted Risks Log
 
-**No accepted risks.** All 74 rows carry `mitigate`; not one carries `accept`. This audit does not
-create an acceptance for any of them — per `CLAUDE.md`, an agent may not record a ruling that was not
-given. The four open rows above name the two legitimate closing routes (implement the check, or
-re-dispose to `accept` with a rationale), and choosing between them is a decision for the plan author
-or the developer, not for this audit.
+**One accepted risk, recorded 2026-08-31 on the developer's explicit instruction.**
+
+The initial audit created no acceptance and said so: per `CLAUDE.md` an agent may not record a
+ruling that was not given. The developer was presented with T-4-66's two legitimate closing routes —
+write the gate, or re-dispose to `accept` with a rationale — and **chose the acceptance**. This entry
+records that decision; it was not inferred, and the audit did not make it.
+
+### AR-01 — T-4-66 — `_THIS_FILE_ENTRY` arm-scoping is reviewer-verified, not machine-verified
+
+| Field | Value |
+|---|---|
+| **Threat** | T-4-66 (Repudiation), source `04-08-PLAN.md` |
+| **Original disposition** | `mitigate` — with no named enforcing check, which is why it failed the audit |
+| **Disposition now** | **`accept`** |
+| **Accepted by** | the developer, 2026-08-31, choosing acceptance over writing the gate when both routes were offered |
+| **Component** | the `_THIS_FILE_ENTRY` exclusion in `tests/test_aa4_run_orchestration_purity.py` |
+
+**The risk being accepted, stated plainly.** `tests/test_aa4_run_orchestration_purity.py` excludes
+its own path from certain arms of its sweeps, because the file necessarily contains the offender
+literals it searches for. That exclusion is correctly scoped **today** — it applies to the
+byte-content and AST-literal arms only, never to the existence, import, or call arms (all four sites
+tabulated above). If someone later widened it to the import or call arms, this file could import or
+call a promotion surface and its own gate would not report it. **Nothing in the tree would fail.**
+
+**Why the risk is taken.** Three reasons, none of which is "it holds today":
+
+1. **The exposure is bounded to one file.** The exclusion is per-entry and names one path. Every
+   other Phase 4 file remains fully swept by all arms, and the sole-writer, import-closure, and
+   promotion-surface gates over those files are unaffected and verified CLOSED in this audit.
+2. **A widening is not a silent edit.** It would require changing an explicit conditional in a test
+   file whose surrounding docstrings state the scoping rule and its reasoning at length. This is the
+   reviewer-verifiable form the row itself describes — weaker than a gate, but not invisible.
+3. **The cost/benefit favours honesty here.** The alternative was a gate written specifically to
+   clear a number at the end of an audit. `CLAUDE.md` explicitly prefers `accept` with a rationale
+   over a `mitigate` row whose enforcement is fictional; it does not prefer a hastily-added gate over
+   a recorded acceptance.
+
+**What would change this.** If a future phase widens the `_THIS_FILE_ENTRY` exclusion beyond the
+byte-content and literal arms, or adds a second self-excluding entry, this acceptance should be
+revisited and the gate written — the bounded-to-one-file premise in reason 1 would no longer hold.
+
+**Register divergence, recorded not hidden.** `04-08-PLAN.md`'s own STRIDE row still reads
+`mitigate`. It has **not** been edited: retroactively rewriting a shipped plan record is precisely
+what this repository's flag-not-repair precedent forbids (plan 06-03 took the same disposition with
+`01-06-SUMMARY.md`'s staleness). **The authoritative disposition for T-4-66 is this entry, not the
+plan row.** A future reader parsing the plan register mechanically will get `mitigate` and should
+read it against this log. That divergence is the cost of not editing history, and it is stated here
+rather than left for someone to discover.
 
 ---
 
@@ -634,12 +695,16 @@ mitigation that enforces.**
 - [ ] `threats_open: 0` confirmed — **4 open**
 - [ ] `status: verified` set in frontmatter — **`issues_found`**
 
-**Status 2026-08-31 after remediation:** T-4-19, T-4-40 and T-4-45 are **CLOSED** (see § Remediation
-2026-08-31). **T-4-66 remains open** — it names no test, no schema constraint, and no runnable
-command, so it is still the `CLAUDE.md` violation class. `threats_open: 1`; the enforcing gate still
-holds. T-4-66 closes either by writing a real gate for the `_THIS_FILE_ENTRY` arm-scoping invariant
-or by an honest re-disposition to `accept` with a rationale. That is a governance choice, not a
-mechanical one, and is not taken here.
+**Status 2026-08-31, final: `threats_open: 0`.** T-4-19, T-4-40 and T-4-45 are **CLOSED** by
+remediation, each with a regression demonstrated failing against the pre-fix behaviour (see
+§ Remediation 2026-08-31). **T-4-66 is ACCEPTED** — re-disposed from `mitigate` to `accept` by the
+developer, recorded as AR-01 in § Accepted Risks Log with the risk stated, the reasons it is taken,
+and the condition that should trigger revisiting it.
+
+The register's final shape is **73 mitigated + 1 accepted = 74 dispositioned**, which satisfies
+`CLAUDE.md`: every row now either names an enforcing check that exists and asserts what the row
+claims, or carries `accept` with a rationale. Phase 4 is threat-secure. The security enforcing gate
+is cleared.
 
 **Original sign-off, retained:**
 

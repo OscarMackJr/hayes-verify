@@ -369,6 +369,64 @@ def test_orchestration_does_not_import_its_providers():
     assert "hayes_verify.aa4_run_record_sink" in _import_targets(synthetic_source)
 
 
+def test_the_sanctioned_import_set_arm_catches_an_unlisted_first_party_import():
+    """W5's control, and the non-vacuity proof for the arm the corrected source comment cites.
+
+    `test_orchestration_does_not_import_its_providers` has two arms: a blacklist
+    (`_FORBIDDEN_PROVIDER_IMPORTS`) and an exact-set equality against the single D4-08 sanctioned
+    import. Its own non-vacuity check exercises `_import_targets` on synthetic source -- it does not
+    show the *equality* arm can fire, and the blacklist arm cannot catch a first-party module nobody
+    thought to list.
+
+    The tier-set comment in `aa4_run_orchestration.py` cites this gate for the claim that a second
+    first-party import would fail. That claim is true only because of the equality arm, so the
+    equality arm is what must be proven. Measured: with
+    `from hayes_verify import aa4_git_object_provider` added -- deliberately absent from the
+    blacklist -- the blacklist arm stays green and the equality arm fails.
+    """
+    unlisted = "hayes_verify.aa4_git_object_provider"
+    assert unlisted not in _FORBIDDEN_PROVIDER_IMPORTS, (
+        "this control requires a first-party import the blacklist does NOT cover; if it were "
+        "covered, a green result here would prove nothing about the equality arm"
+    )
+
+    sanctioned_set = {
+        _SANCTIONED_FIRST_PARTY_IMPORT,
+        f"{_SANCTIONED_FIRST_PARTY_IMPORT}.{_SANCTIONED_IMPORTED_NAME}",
+    }
+    real_source = ORCHESTRATION_MODULE.read_text(encoding="utf-8")
+    sanctioned_line = f"from {_SANCTIONED_FIRST_PARTY_IMPORT} import {_SANCTIONED_IMPORTED_NAME}"
+    assert sanctioned_line in real_source, "the sanctioned import line is no longer present verbatim"
+
+    synthetic = real_source.replace(
+        sanctioned_line, f"{sanctioned_line}\nfrom hayes_verify import aa4_git_object_provider", 1
+    )
+    assert synthetic != real_source, "the synthetic second first-party import did not apply"
+
+    synthetic_targets = _import_targets(synthetic)
+    assert synthetic_targets & _FORBIDDEN_PROVIDER_IMPORTS == set(), (
+        "the blacklist arm caught the synthetic import, so this control cannot demonstrate the "
+        "equality arm -- choose a first-party module outside _FORBIDDEN_PROVIDER_IMPORTS"
+    )
+    synthetic_first_party = {
+        target
+        for target in synthetic_targets
+        if target == FIRST_PARTY or target.startswith(FIRST_PARTY + ".")
+    }
+    assert synthetic_first_party != sanctioned_set, (
+        "the equality arm would not have fired on an unlisted second first-party import"
+    )
+
+    # Negative arm: the real module must still satisfy exactly the equality the gate asserts, or
+    # the assertion above would report every source as divergent and prove nothing.
+    real_first_party = {
+        target
+        for target in _import_targets(real_source)
+        if target == FIRST_PARTY or target.startswith(FIRST_PARTY + ".")
+    }
+    assert real_first_party == sanctioned_set
+
+
 def test_normalize_utc_instant_is_imported_not_reimplemented():
     """D4-08's rule and the same discipline that governs `assert_pure` itself (D3-24, F-1): reuse
     by import, never by copy. Proved three ways: object identity, source-text absence of a

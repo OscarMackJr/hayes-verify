@@ -3,8 +3,8 @@ gsd_state_version: 1.0
 milestone: v2.0
 milestone_name: Portfolio Convergence
 status: executing
-stopped_at: Phase 7 context gathered
-last_updated: "2026-09-01T20:36:52.407Z"
+stopped_at: Completed 07-02-PLAN.md
+last_updated: "2026-09-01T22:06:22.962Z"
 last_activity: 2026-09-01
 progress:
   total_phases: 3
@@ -106,6 +106,7 @@ Last activity: 2026-09-01
 | Phase 06 P06 | 55min | 3 tasks | 4 files |
 | Phase 06-d8-gate-closure P07 | 35min | 3 tasks | 1 files |
 | Phase 07 P01 | 55min | 3 tasks | 3 files |
+| Phase 07 P02 | 45min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -233,6 +234,7 @@ Recent decisions affecting current work:
 - [Phase 06-07]: D4-15 and D5-13 both re-presented separately and unmerged at GATE-02 on 2026-08-31; both independently declined by the developer (Decline to rule now), recorded as RULING NOT PERFORMED under each own exact heading; neither declination is recorded as touching or settling the other
 - [Phase 06-07]: Step 2's conditional gap-4 disposition update was not taken since no verbatim DEVELOPER RESPONSE closed D4-15's scope judgement; sealed_blocked_record_persistence remains explicitly still open, unchanged
 - [Phase 07-01]: Rewrote the schema description field mid-task to describe the prior v1.0 module-result schema by role rather than by literal filename, after Task 1's own acceptance criterion (no literal reference to that schema's filename in the file text) caught it in self-verification -- the design rationale is unchanged, only the literal filename string was removed
+- [Phase 07]: 07-02: ALLOWED_GIT_VERBS widened to four verbs (adds for-each-ref, merge-base; drops status) as a deliberate, individually-justified widening rather than a silent copy of the Phase 2 three-verb tuple; worktree deliberately never admitted, anchoring_worktree stays pinned in schemas/stream_manifest.json rather than derived
 
 ### Pending Todos
 
@@ -292,8 +294,8 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-09-01T20:23:54.902Z
-Stopped at: Phase 7 context gathered
+Last session: 2026-09-01T22:06:22.950Z
+Stopped at: Completed 07-02-PLAN.md
 criteria**, 0 gaps, 0 blockers. Every claim re-measured against the live tree at `96b274e060`
 rather than quoted from SUMMARYs: the ten gates the implementation review cites were re-run
 individually (10 passed), all four pin attestations re-executed (all exit 0), the preservation

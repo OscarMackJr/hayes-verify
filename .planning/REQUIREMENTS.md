@@ -27,7 +27,7 @@ discharged when every requirement decomposing from it is verified.
 
 ### Stream Evidence Adapters — decomposes from PORT-01
 
-- [ ] **ADAPT-01**: The reader resolves each stream's evidence chain from committed Git objects in
+- [x] **ADAPT-01**: The reader resolves each stream's evidence chain from committed Git objects in
       this repository, never from a working-tree file and never from another repository
 - [ ] **ADAPT-02**: Each stream adapter returns a governed envelope; a missing, ambiguous, or
       unresolvable stream artifact produces a governed `BLOCKED` carrying its own reason code, never
@@ -53,7 +53,7 @@ discharged when every requirement decomposing from it is verified.
 
 ### Reference Integrity — decomposes from PORT-03
 
-- [ ] **REF-01**: Every artifact the layer cites resolves to a committed object; an unresolvable
+- [x] **REF-01**: Every artifact the layer cites resolves to a committed object; an unresolvable
       citation fails the gate rather than being skipped or silently dropped
 - [ ] **REF-02**: The layer writes no stream evidence, no approval, and no certification into any
       stream's record

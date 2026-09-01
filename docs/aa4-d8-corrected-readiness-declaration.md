@@ -76,6 +76,34 @@ Disposition, Enforcing evidence, and Residuals — are transcribed **verbatim** 
 order. This record does not restate them from memory, paraphrase a disposition string, or
 introduce a fifth gap.
 
+> **Superseded 2026-09-01 — WR-04.** The paragraph above is **retained exactly as shipped and is
+> false in three respects.** It is not corrected in place: the developer ruled on 2026-09-01 that
+> WR-04 and WR-03's prose half be annotated as superseded rather than rewritten, so the original text
+> of a shipped governance record stands unaltered and this note carries what is actually true.
+>
+> 1. **"Four fields" — there are five.** The sentence says four and then names five. Four is the
+>    *gap* count, not the field count.
+> 2. **"In that artifact's own key order" — false.** `schemas/aa4_d8_closure_record.json` is
+>    serialized with `sort_keys=True`, so its own key order is alphabetical: `disposition`,
+>    `enforcing_evidence`, `handoff_source_gap`, `residuals`, `roadmap_wording`. The order used below
+>    is reordered for readability. The only way to make the original sentence true would have been to
+>    change the serializer to `sort_keys=False`, rewriting a committed golden governance artifact to
+>    satisfy a sentence.
+> 3. **"Transcribed verbatim" — true of two fields, not five.** Re-measured 2026-09-01 across all
+>    four gaps: `roadmap_wording` 4/4 verbatim, `disposition` 4/4, `residuals` 1/4 (only
+>    `sealed_blocked_record_persistence`), `handoff_source_gap` 0/4, `enforcing_evidence` 0/4. Those
+>    other three fields are **rendered, not transcribed** — the citation moves into the field label,
+>    quote characters are normalised, and prose is re-wrapped — so they are faithful in content but
+>    not character-for-character.
+>
+> **What is actually enforced.** `roadmap_wording` and `disposition` are the enforced subset:
+> `tests/test_d8_closure_records.py::test_the_readiness_record_transcribes_every_pinned_disposition`
+> requires each gap's `roadmap_wording` to appear inside that gap's own block and its `disposition`
+> to match by equality there. Nothing enforces the other three. Read the paragraph above as claiming
+> only what that gate measures. The final sentence of it — no restatement from memory, no paraphrased
+> disposition string, no fifth gap — is true and unaffected. The finding is retained unedited at
+> `.planning/phases/06-d8-gate-closure/06-REVIEW-FIX.md` § WR-04.
+
 ### `dedicated_launcher`
 
 - **ROADMAP wording:** dedicated launcher
@@ -282,6 +310,35 @@ This record deliberately does not produce the following. Each line states why.
 These non-goals are gated, not merely declared, by
 `tests/test_d8_closure_records.py::test_no_one_run_request_artifact_was_produced`, created by plan
 06-05.
+
+> **Superseded 2026-09-01 — WR-03, prose half.** The sentence above is **retained exactly as shipped
+> and over-claims for four of the seven bullets.** It is not corrected in place, under the same
+> 2026-09-01 developer ruling that governs WR-04. The cited test is real and, since `03f457631f`,
+> genuinely covers bullets 1–3 — but it never reached bullets 4, 5 or 6 and reached bullet 7 only
+> indirectly, so one citation was carrying all seven bullets. The **gate half** of WR-03 was fixed at
+> `03f457631f`; this is the prose half, which that fix deliberately flagged rather than repaired.
+> These seven non-goals are not uniformly gated. The accurate per-bullet attribution:
+>
+> - **Bullets 1–3** — no request or issuance, no request template, no new
+>   `schemas/aa4_one_run_authorization*` file and no populated grantee — **are** gated by the cited
+>   test, widened under WR-03. Each asserts the absence of an artifact, which is what that test
+>   measures: it pins the `aa4_one_run_authorization*` set to exactly two files, sweeps the repository
+>   for one-run-named paths against an explicit allowlist, checks both shipped records for a fenced
+>   block shaped like an authorization request, and asserts `granted_to` and `granted_by` appear
+>   nowhere in the closure record and that neither record names a populated grantee.
+> - **Bullet 7** — settles neither outstanding human ruling — is gated, but by a different test:
+>   `tests/test_d8_closure_checkpoint_d4_15.py::test_the_real_phase_six_summary_records_no_ruling_on_this_judgement`
+>   and its `d5_13` twin, which read the committed summary and require `RULING NOT PERFORMED`.
+> - **Bullets 4–6** — no live run, acquisition, persistence, dispatch, push, merge or activation; no
+>   EMS/Bluto reconstruction; no resolution of the target-revision conflict — are **declared, not
+>   gated.** Disposition `accept`. No test asserts them and none can: they are claims about what
+>   producing this record did *not* do, and the absence of a past action is not a property a fixture
+>   suite can measure. They rest on the standing scope constraint, on `AA4 executions = 0` in the
+>   authorization of record, and on every gate in this phase reading committed files only. The risk
+>   taken is that a reader treats them as enforced when they are attested; naming them here is the
+>   mitigation.
+>
+> The finding is retained unedited at `.planning/phases/06-d8-gate-closure/06-REVIEW-FIX.md` § WR-03.
 
 ## Limitations Of This Declaration
 

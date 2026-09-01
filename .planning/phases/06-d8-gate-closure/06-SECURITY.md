@@ -3,26 +3,40 @@ phase: 06
 slug: d8-gate-closure
 audited: 2026-08-31
 threats_total: 85
-threats_closed: 73
+threats_closed: 74
 threats_accepted: 6
-threats_open: 6
+threats_open: 5
 asvs_level: not-configured
 status: issues_found
 register_origin: register_authored_at_plan_time
 suite_at_audit: "764 passed, 0 failed, 0 skipped"
-remediated: 2026-08-31
+remediated: 2026-09-01
 remediation_note: "T-6-52 closed by remediation after the audit (commit 6f436695e5) — see
   § Remediation 2026-08-31. `_unexpected_one_run_paths` now takes the allowlist as a parameter so
   the control drives the real predicate instead of restating its set arithmetic. Demonstrated: with
   `_SWEEP_SKIP_DIRS` widened to swallow the repository, the real assertion and the OLD control both
   stay green while the new control fails. Suite 764 → 765 passed. The six remaining open rows are
-  unchanged."
-open_threats: [T-6-20, T-6-32, T-6-44, T-6-58, T-6-70, T-6-84]
+  unchanged.
+
+  T-6-84 closed by remediation 2026-09-01 (commit 565415233d, lane C) — see § Remediation
+  2026-09-01. The citation gate now reads `06-07-SUMMARY.md`, the document the row is about.
+  Observed red before green on that same document. Five open rows remain, all of the interpreter-
+  binding family (T-6-20/32/44/58/70).
+
+  Note on the prose counts below: the narrative sections were written at audit time, when seven
+  rows were open, and say `seven`. They are audit-time record and are deliberately not retro-edited
+  — the same treatment T-6-52's remediation gave them. The frontmatter counters are current; the
+  prose is as-audited."
+open_threats: [T-6-20, T-6-32, T-6-44, T-6-58, T-6-70]
 remediated_threats:
   - id: T-6-52
     category: Elevation of Privilege
     closed: 2026-08-31
     commit: 6f436695e5
+  - id: T-6-84
+    category: Repudiation
+    closed: 2026-09-01
+    commit: 565415233d
 accepted_risks: []
 accepted_risks_note: "This audit created NO acceptance. The six rows counted in `threats_accepted`
   carry `accept` in their own plan registers (T-6-22, T-6-34, T-6-46, T-6-60, T-6-72, T-6-85); this
@@ -252,7 +266,7 @@ are given here.
 | T-6-81 | Information Disclosure | a credential-shaped string in the SUMMARY or gate evidence | Sweep re-run green; `_PINNED_EXCLUDED_FILES` inspected at exactly 5, matching the SUMMARY's Step 6 attestation entry-for-entry | D | closed |
 | T-6-82 | Denial of Service | destructive git or repo-wide ruff | § Step 9 records the named command at 248 and names the four forbidden commands as not run; § Post-SUMMARY re-confirms 249 → 248 across this SUMMARY's own commit. Re-measured 248 today | D | closed |
 | T-6-83 | Spoofing | bare `python`, so the whole gate measures the wrong repository | Step 1's preflight re-run this session: `hayes_verify.__file__` → `C:\temp\standars\hayes-verify\src\hayes_verify\__init__.py`. **This row names a runnable command and is CLOSED; its five siblings in the same family (T-6-20/32/44/58/70) name nothing and are OPEN. The plan author demonstrably knew how to name this check** | D | closed |
-| **T-6-84** | **Repudiation** | **the phase reported complete while an absent ruling is presented as satisfied** | **OPEN — see § Open Threats.** The cited gate `::test_every_test_citation_in_the_records_resolves_to_a_defined_function` scans `docs/aa4-d8-implementation-review.md`, `docs/aa4-d8-corrected-readiness-declaration.md` and `schemas/aa4_d8_closure_record.json` — **never `06-07-SUMMARY.md`**, the document whose attestations the row is about. Measured: the SUMMARY's 6 citations all resolve, but nothing in the tree asserts that | **D** | **open** |
+| T-6-84 | Repudiation | the phase reported complete while an absent ruling is presented as satisfied | **CLOSED by remediation 2026-09-01 (commit `565415233d`), disposition `mitigate`.** The cited gate `tests/test_d8_closure_records.py::test_every_test_citation_in_the_records_resolves_to_a_defined_function` now reads `06-07-SUMMARY.md` — the document the row is about — alongside the two `docs/` records and the artifact, via `CITATION_SOURCES` (citation pass) and `BARE_REFERENCE_SOURCES` (bare-file pass). **Observed red first:** the pre-extension gate passed on a SUMMARY carrying `::test_this_citation_does_not_resolve_lane_c`; the extended gate fails on that same document and names it. Non-vacuity is pinned by per-source floors — 6 citations and 5 bare references attributed to the SUMMARY — which fire if it is dropped back out of the tuples (mutation-probed: both fire). A missing input path now fails rather than reading nothing, via `_citation_source_text`, driven by `tests/test_d8_closure_records.py::test_a_missing_citation_source_fails_the_gate_rather_than_skipping_it`; both arms of the resolver are pinned by `tests/test_d8_closure_records.py::test_the_citation_gate_reads_a_document_and_reports_only_its_unresolvable_citations`. **Residual, stated not hidden: (1)** the gate proves a citation *resolves*, not that the cited test asserts what the citing sentence claims — the T-4-19 distinction, and the reason Phase 4's "74/74 present" audit still yielded four real defects; **(2)** the extension is scoped to this phase's summary only, so the other five phases' `*-SUMMARY.md` remain read by no citation gate; **(3)** the gate makes no statement whatever about the *ruling* state — D4-15 and D5-13 remain `RULING NOT PERFORMED`, unaltered by this closure | D | closed |
 | T-6-85 | Repudiation | the phase blocked indefinitely because neither ruling is given | **ACCEPTED — rationale verified true, and it is the correct disposition.** Driven: both classifiers return `NOT PERFORMED` on the committed `06-07-SUMMARY.md` (section slices 374 and 343 characters — bounded, post-CR-01), and the artifact carries gap 4 as `explicitly still open`. See AR-P6-06 | D | accepted |
 
 *Status: open · closed · accepted*
@@ -394,7 +408,11 @@ and that is precisely the shape this repository's own review process keeps findi
 2. Narrow the row's own wording to the two predicates that *are* driven, and state the third arm's
    non-vacuity as resting on set-equality-against-a-non-empty-literal.
 
-### T-6-84 — Repudiation — the cited gate does not read the document the row is about
+### T-6-84 — Repudiation — the cited gate does not read the document the row is about — **CLOSED 2026-09-01**
+
+> **Closed by remediation on 2026-09-01, commit `565415233d`, route 1.** The finding below is
+> retained verbatim as the audit-time record of what was measured. What changed, and what still is
+> not covered, is recorded in § Remediation 2026-09-01 at the end of this subsection.
 
 **Row claims:** "Step 10's requirement attestation must use `01-VERIFICATION.md`'s established
 phrasing for an absent human half; Task 3's acceptance criteria require a one-line attestation per
@@ -426,6 +444,64 @@ claims.
 2. Re-word the row to say what is true — that Step 10's attestation is verified by the phase gate's
    own acceptance criteria at execution time, and cite the citation gate only for the two `docs/`
    records it actually reads.
+
+#### Remediation 2026-09-01 — route 1 taken
+
+**What changed.** `tests/test_d8_closure_records.py` gained `SUMMARY_RECORD` and two named input
+tuples, `CITATION_SOURCES` and `BARE_REFERENCE_SOURCES`, and the gate reads them instead of
+inline literals. `06-07-SUMMARY.md` is in both. Both extractors now go through
+`_citation_source_text`, which asserts the path exists: an input that disappears fails the gate
+rather than contributing zero references to it.
+
+**What was measured, before and after.**
+
+| | Before | After |
+|---|---|---|
+| Citations read from the two `docs/` records | 48 | 48 |
+| Citations read from `06-07-SUMMARY.md` | **0** | **6**, all resolving |
+| Bare `tests/*.py` references checked | 3 | 39 (36 from the SUMMARY, 14 distinct files), all existing |
+
+**Observed failing before it passed.** A green first run would have proved nothing here — all six
+citations already resolved. The demonstration was run in both directions against one poisoned
+document, a `06-07-SUMMARY.md` carrying
+`tests/test_d8_closure_records.py::test_this_citation_does_not_resolve_lane_c`:
+
+- the **pre-extension** gate, on that document: `1 passed` — the blindness this row describes,
+  reproduced rather than argued;
+- the **extended** gate, on the same document:
+  `AssertionError: citation(s) do not resolve: ['06-07-SUMMARY.md: tests/test_d8_closure_records.py::test_this_citation_does_not_resolve_lane_c (function not defined)']`
+
+The poisoned document was then restored byte-for-byte; `git diff --numstat` on it is empty.
+
+**What holds the extension in place.** The aggregate floor (`>= 12`) was left at its original
+calibration against the two `docs/` records, because raising it would prove nothing about the
+SUMMARY — 48 citations from the records alone would satisfy any plausible larger number. Two
+per-source floors do the work instead: `>= 6` citations and `>= 5` bare references attributed to
+`06-07-SUMMARY.md`. Mutation-probed by re-running the extractors over the pre-extension tuples:
+both attributions fall to 0 and both floors fire.
+
+**What this gate still does not prove** — the residual, recorded here because a future reader has
+only this document:
+
+1. **Resolution is not verification.** The gate proves a cited test *exists and is defined*. It does
+   not prove the cited test asserts what the citing sentence claims. That distinction is what turned
+   Phase 4's "74/74 citations present" audit into four real defects (T-4-19, T-4-40, T-4-45 and
+   sibling). A citation in `06-07-SUMMARY.md` can still name a real test that does not enforce the
+   attestation beside it, and nothing here would notice.
+2. **The scope is one phase's summary, deliberately.** Route 1's wording ("the phase's SUMMARY
+   files") was narrowed to this phase's single summary. Adding every `*-SUMMARY.md` would be more
+   durable, but it widens five closed phases' gates from inside a change that does not own those
+   records and cannot answer for the fallout. **The general case is unclosed:** the summaries of
+   phases 01–05 are read by no citation gate. That is a known, stated gap, not an oversight.
+3. **This gate says nothing about the ruling state.** It checks citation integrity only. It does
+   not classify, restate, or soften D4-15 or D5-13, which remain recorded as `RULING NOT PERFORMED`
+   and are untouched by this remediation. No human ruling was authored or inferred in closing this
+   row.
+
+**Verification.** Lane worktree suite 721 → 723 collected, 715 → 719 passed; the offline
+(`-p tests.aa4_suite_netblock`) run gives the identical count. The four remaining failures are the
+documented clean-checkout failures of `.planning/lanes/lanecookbook.md` § 1a, in files this change
+does not touch. Ruff clean on `tests/test_d8_closure_records.py`.
 
 ---
 

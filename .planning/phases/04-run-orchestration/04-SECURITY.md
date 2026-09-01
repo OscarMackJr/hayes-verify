@@ -570,6 +570,22 @@ sanctioned by D4-08, documented at `:22–25`, and gated three ways.
 `normalize_utc_instant`. The comment is a documentation defect that a reader could mistake for a
 capability claim; the check does not share the defect. Recorded, not blocking.
 
+> **RESOLVED 2026-09-01 (Lane B, W5).** The sentence is corrected in place, and the corrected text
+> now cites `test_orchestration_does_not_import_its_providers` for what is actually true. Two
+> further facts were established while closing it, both of which this caveat had assumed rather than
+> measured:
+>
+> 1. **The gate has two arms and only one of them backs the citation.** The blacklist arm
+>    (`_FORBIDDEN_PROVIDER_IMPORTS`) cannot catch a first-party module nobody listed; only the
+>    exact-set equality can. Measured: adding `from hayes_verify import aa4_git_object_provider` —
+>    absent from the blacklist — leaves the blacklist arm green and fails the equality arm at
+>    `test_aa4_run_orchestration_purity.py:359`.
+> 2. **That equality arm had no non-vacuity control.** The test's existing check exercises
+>    `_import_targets` on synthetic source, which does not show the equality assertion can fire.
+>    `test_the_sanctioned_import_set_arm_catches_an_unlisted_first_party_import` now proves it, and
+>    asserts its own synthetic import is outside the blacklist so a green result cannot come from
+>    the wrong arm.
+
 **C-5 — WR-04 (open review warning): the state-substitution guards inside `seal_blocked_run` are dead
 code.** `aa4_run_orchestration.py:1086–1087` calls the guards on literals the same lines construct,
 so `type(value) is ExecutionState` is unconditionally true and the refusal branches at `:1088–1091`

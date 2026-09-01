@@ -1,5 +1,23 @@
 # Lane B — The false comment that survived four quality passes
 
+> ## ✅ EXECUTED — 2026-09-01
+>
+> **⚠︎ This spec's § 2 was wrong about what needed building.** It recommended adding a structural
+> import-set gate as "Option 1". **That gate already existed** —
+> `test_orchestration_does_not_import_its_providers` (`tests/test_aa4_run_orchestration_purity.py`)
+> has pinned the first-party import set to exactly the sanctioned pair since Phase 4. I wrote the
+> spec without checking, and a team following it would have built a duplicate.
+>
+> What the lane actually needed was smaller and sharper: correct the comment, cite the existing
+> gate — and then discover that the *arm* backing the citation had never been proven able to fire.
+> The gate has a blacklist arm and an exact-set arm; only the exact-set arm can catch a first-party
+> import nobody listed, and its non-vacuity check exercised a helper instead. That control now
+> exists as `test_the_sanctioned_import_set_arm_catches_an_unlisted_first_party_import`.
+>
+> The § 2 "design trap" warning was correct and load-bearing: T-3-56's `__doc__` gate asserts against
+> `__doc__` *specifically so a comment cannot satisfy it*, and W5's falsehood lives in a comment.
+> Copying it would have produced a fourth green gate that misses the defect.
+
 **Audit id:** W5
 **Source:** `.planning/milestones/v1.0-MILESTONE-AUDIT.md`, tech-debt item W5
 **Owns:** `src/hayes_verify/aa4_run_orchestration.py`,

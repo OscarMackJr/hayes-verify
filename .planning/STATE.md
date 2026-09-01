@@ -385,12 +385,22 @@ orphans, **6/6 phases verified**, **5/5 integration boundaries wired, 0 broken, 
 - **WR-04 and WR-03's prose half need human disposition** — false statements inside a shipped
   governance record, and making them true means editing that record. Flag-not-repair precedent.
 
-One integration warning worth carrying forward on its own: **`aa4_run_orchestration.py:318`** states
-"This module itself never imports those three modules (D4-06)" while line 38 of the same file reads
-`from hayes_verify.aa4_real_evidence import normalize_utc_instant`. The import is sanctioned,
-documented and gated three ways; the comment is simply false. A prose scope claim contradicted by
-its own file is the exact failure mode `CLAUDE.md` exists to prevent, and it survived a phase
-verification and a code review.
+~~One integration warning worth carrying forward on its own: **`aa4_run_orchestration.py:318`**
+states "This module itself never imports those three modules (D4-06)" while line 38 of the same file
+reads `from hayes_verify.aa4_real_evidence import normalize_utc_instant`.~~
+
+**CLOSED 2026-09-01 by Lane B (W5).** The comment is corrected in place and now cites
+`test_orchestration_does_not_import_its_providers` for what is true. The finding's real lesson
+survived the fix and is worth keeping: a prose scope claim contradicted by its own file is the exact
+failure mode `CLAUDE.md` exists to prevent, and this one survived a phase verification, a code
+review, a security audit, and a fix pass that built the countermeasure for its defect class without
+applying it here.
+
+Closing it surfaced a second-order instance of the same thing. The gate everyone cited for this
+invariant has two arms, and only the exact-set equality arm can catch a first-party import that is
+not on the blacklist — and that arm had no non-vacuity control, so nobody had shown it could fire.
+`test_the_sanctioned_import_set_arm_catches_an_unlisted_first_party_import` now proves it.
+**An accurate citation to a gate with an unproven arm is still an unenforced claim.**
 
 Worktree returned to its protected baseline: **7 modified tracked, 248 untracked** — the numbers
 this session opened with. 15 commits (11 fixes, 4 docs), every one staged by explicit path.

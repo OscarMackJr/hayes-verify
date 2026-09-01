@@ -315,7 +315,16 @@ RUN_STATE_FROZEN_VOCABULARY_MAP: Final[tuple[tuple[str, str, str], ...]] = (
 # upstream modules, and completeness is proved by plan 04-07's
 # test_upstream_tier_sets_classify_every_code_each_module_declares, which imports all three
 # modules and asserts the union covers each declared precedence tuple with the two sets disjoint.
-# This module itself never imports those three modules (D4-06).
+# That test may import all three; this module reads no reason-code value from any of them (D4-06) --
+# every code above is a literal, never a reference to an upstream module's own set.
+#
+# W5. This comment previously read "This module itself never imports those three modules (D4-06)",
+# which was false: line 38 imports `normalize_utc_instant` from aa4_real_evidence, a reuse
+# sanctioned by D4-08 and unrelated to the tier split. The enforcing check for what is actually
+# true is
+# tests/test_aa4_run_orchestration_purity.py::test_orchestration_does_not_import_its_providers,
+# which pins this module's first-party import targets to exactly that one sanctioned pair and fails
+# if a second appears.
 UPSTREAM_TIER_ONE_REASON_CODES: Final[frozenset[str]] = frozenset(
     {
         # aa4_github_app_launcher -- its own precedence's first three entries.

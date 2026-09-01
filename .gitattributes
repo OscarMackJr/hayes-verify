@@ -29,3 +29,18 @@ schemas/aa4_d8_closure_record.json -text
 # unchanged by this fix; only the checkout is pinned to match them.
 tests/fixtures/aa4_suite/aa4_suite_governance_map.json -text
 tests/fixtures/aa4_runs/golden_sealed_run_002_FIXTURE_NOT_A_REAL_RUN.json -text
+
+# The frozen contracts bundle. `aa4_evidence_contract.frozen_schema_sha256` hashes these two files'
+# raw bytes via `_read_schema_bytes(...).read_bytes()` and
+# `tests/test_aa4_evidence_contract.py::test_evidence_schema_matches_the_contract_freeze_pin`
+# compares each digest against the pin in `contracts/contract_freeze.json` (D3-27). A sha256 over
+# raw bytes is the strictest possible byte assertion, so an unpinned checkout makes the freeze pin
+# machine-dependent: measured on a fresh worktree, both files checked out CRLF from LF blobs and
+# the pin failed, while the same files were LF -- and the pin passed -- in a working tree that had
+# them written by a tool rather than materialised by a checkout.
+#
+# Scoped to exactly the two hashed paths. 782 tracked files in this repository check out CRLF from
+# an LF blob; that is `core.autocrlf` working as configured and is harmless everywhere the bytes
+# are not asserted. Pinning all of them is the repository-wide normalisation T-1-11 forbids.
+contracts/schemas/wave2d_evidence_record.schema.json -text
+contracts/schemas/wave2d_provenance_envelope.schema.json -text

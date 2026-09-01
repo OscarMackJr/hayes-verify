@@ -19,7 +19,7 @@ stream's committed evidence rather than creating any. Re-sequenced ahead of D9-0
 prerequisites are all outside this repository's power to change. All three evidence chains are in
 this repository's object store — verified, not assumed.
 
-- [ ] Phase 7: Stream Evidence Readers (0/10 plans)
+- [ ] Phase 7: Stream Evidence Readers (1/10 plans)
 - [ ] Phase 8: Identity Preservation & Non-Substitution (0/? plans)
 - [ ] Phase 9: Coverage Matrix & Portfolio Certification Gate (0/? plans)
 
@@ -150,7 +150,7 @@ prepares a recommendation and never records a ruling.
 | 4. Run Orchestration | v1.0 | 9/9 | Complete | 2026-08-30 |
 | 5. Fixture Test Suite & Static Verification | v1.0 | 17/17 | Complete | 2026-08-31 |
 | 6. D8 Gate Closure | v1.0 | 7/7 | Complete | 2026-08-31 |
-| 7. Stream Evidence Readers | v2.0 | 0/10 | Planned | — |
+| 7. Stream Evidence Readers | v2.0 | 1/10 | In Progress|  |
 | 8. Identity Preservation & Non-Substitution | v2.0 | 0/? | Not started | — |
 | 9. Coverage Matrix & Portfolio Certification Gate | v2.0 | 0/? | Not started | — |
 

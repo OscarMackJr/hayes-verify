@@ -30,7 +30,9 @@ from hayes_verify import stream_adapter_aa4 as aa4_module
 from hayes_verify import stream_adapter_cpp3 as cpp3_module
 from hayes_verify import stream_adapter_ruby as ruby_module
 from hayes_verify.stream_git_object_provider import (
+    ALLOWED_GIT_VERBS,
     REPOSITORY_ROOT,
+    anchor_status,
     read_blob_bytes_at,
     resolve_object,
 )
@@ -299,3 +301,81 @@ def test_the_ruby_cited_hash_is_verified_end_to_end(envelopes):
         blob_citation["computed_sha256"]
         == "cfd8b78daa134eec1b8e8ca9f1e8d4c96161c0ff6a8a91af418e077b6f75eb76"
     )
+
+
+# ---- Task 3: anchor status reporting -----------------------------------------------------------
+
+
+def test_the_aa4_stream_is_anchored_by_a_ref(envelopes):
+    aa4_envelope = next(e for e in envelopes if e["stream_id"] == "aa4")
+    anchor = aa4_envelope["anchor_status"]
+    assert anchor["reachable_from_ref"] is True
+    assert anchor["containing_refs"], "expected at least one containing ref"
+    assert any(ref.endswith("v1.0.1") for ref in anchor["containing_refs"])
+    assert anchor["anchoring_worktree"] is None
+
+
+def test_the_ruby_and_cpp3_streams_are_reachable_from_no_ref(envelopes):
+    """Removing or pruning `C:/temp/hayes-rb0-benchmark` makes the entire v2.0 evidence base
+    eligible for `git gc`; this test is the run-time record of that fragility, not a defect report
+    (D7-02). If this ever fails because a ref now contains either commit, the correct response is
+    to STOP and report -- either the anchor situation genuinely changed, which Phase 8 and 9 must
+    know about, or this layer created a ref, which D7-02 forbids absolutely."""
+    manifest = load_manifest()
+    for stream_id in ("ruby", "cpp3"):
+        envelope = next(e for e in envelopes if e["stream_id"] == stream_id)
+        anchor = envelope["anchor_status"]
+        assert anchor["reachable_from_ref"] is False
+        assert anchor["containing_refs"] == []
+        assert anchor["is_ancestor_of_head"] is False
+        assert (
+            anchor["anchoring_worktree"]
+            == manifest["streams"][stream_id]["anchor"]["anchoring_worktree"]
+        )
+        assert anchor["anchoring_worktree"] == "C:/temp/hayes-rb0-benchmark"
+
+
+def test_the_anchor_asymmetry_is_reported_not_flattened(envelopes):
+    """Flattening the three anchor statuses into a uniform shape is IDENT-02's collapse."""
+    anchors = {envelope["stream_id"]: envelope["anchor_status"] for envelope in envelopes}
+    assert not (anchors["aa4"] == anchors["ruby"] == anchors["cpp3"])
+
+    reachable_flags = [anchor["reachable_from_ref"] for anchor in anchors.values()]
+    assert reachable_flags.count(True) == 1
+
+    worktree_pinned_count = sum(
+        1 for anchor in anchors.values() if anchor["anchoring_worktree"] is not None
+    )
+    assert worktree_pinned_count == 2
+
+
+def test_the_anchoring_worktree_is_pinned_and_dated_not_derived(envelopes):
+    """`for-each-ref` and `merge-base` are on `ALLOWED_GIT_VERBS`, `worktree` is not -- so the
+    reason the worktree identity is pinned rather than derived is checkable from this test rather
+    than only argued in a docstring."""
+    manifest = load_manifest()
+    for stream_id in ("ruby", "cpp3"):
+        envelope = next(e for e in envelopes if e["stream_id"] == stream_id)
+        anchor = envelope["anchor_status"]
+        pinned_anchor = manifest["streams"][stream_id]["anchor"]
+        assert anchor["anchoring_worktree"] == pinned_anchor["anchoring_worktree"]
+        assert anchor["anchoring_worktree_measured_utc"] == pinned_anchor["measured_utc"]
+
+    assert "for-each-ref" in ALLOWED_GIT_VERBS
+    assert "merge-base" in ALLOWED_GIT_VERBS
+    assert "worktree" not in ALLOWED_GIT_VERBS
+
+
+def test_the_layer_created_no_ref_naming_any_pinned_stream_commit():
+    """D7-02 forbids the layer creating a ref to make the objects durable absolutely: an agent may
+    prepare the recommendation, it may not act on it. If a future run of this layer ever created a
+    tag or branch to make the objects durable, this test goes red."""
+    manifest = load_manifest()
+    for stream_id in ("ruby", "cpp3"):
+        commit = manifest["streams"][stream_id]["commit"]
+        result = anchor_status(commit, repository_root=REPOSITORY_ROOT)
+        assert result["containing_refs"] == [], (
+            f"{stream_id}'s pinned commit {commit} is now contained by a ref: "
+            f"{result['containing_refs']!r} -- either the anchor situation genuinely changed or "
+            "this layer created one, which D7-02 forbids absolutely"
+        )

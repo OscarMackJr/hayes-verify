@@ -11,6 +11,36 @@
 # `-text` disables all end-of-line conversion for this path, so the bytes on disk are the bytes in
 # the object store on every platform, and the byte comparison means what it says.
 #
-# Deliberately scoped to this one path. A repository-wide `* text=auto` would rewrite line endings
+# Deliberately scoped to exact paths. A repository-wide `* text=auto` would rewrite line endings
 # across a working tree that carries a large body of unrelated in-progress work (threat T-1-11).
 schemas/aa4_d8_closure_record.json -text
+
+# N1/N2 (Lane A). The same defect, in two artifacts the WR-02 remediation did not reach. Both
+# blobs are LF in the object store and both checked out CRLF on Windows, so:
+#
+#   `tests/test_aa4_suite_structural_map.py::test_structural_map_matches_the_golden_byte_for_byte`
+#   compared an LF build against a CRLF file and passed (N1);
+#
+#   `tests/test_aa4_run_orchestration.py::test_no_reserved_fixture_prefix_leaked_into_the_golden_record`
+#   asserted `"\r" not in text` against a CRLF file and passed (N2).
+#
+# Measured before this fix, in a fresh worktree: 172 CRLF / 0 bare LF and 67 CRLF / 0 bare LF on
+# disk, against blobs of 0 CRLF / 172 LF and 0 CRLF / 67 LF. Both artifacts' stored bytes are
+# unchanged by this fix; only the checkout is pinned to match them.
+tests/fixtures/aa4_suite/aa4_suite_governance_map.json -text
+tests/fixtures/aa4_runs/golden_sealed_run_002_FIXTURE_NOT_A_REAL_RUN.json -text
+
+# The frozen contracts bundle. `aa4_evidence_contract.frozen_schema_sha256` hashes these two files'
+# raw bytes via `_read_schema_bytes(...).read_bytes()` and
+# `tests/test_aa4_evidence_contract.py::test_evidence_schema_matches_the_contract_freeze_pin`
+# compares each digest against the pin in `contracts/contract_freeze.json` (D3-27). A sha256 over
+# raw bytes is the strictest possible byte assertion, so an unpinned checkout makes the freeze pin
+# machine-dependent: measured on a fresh worktree, both files checked out CRLF from LF blobs and
+# the pin failed, while the same files were LF -- and the pin passed -- in a working tree that had
+# them written by a tool rather than materialised by a checkout.
+#
+# Scoped to exactly the two hashed paths. 782 tracked files in this repository check out CRLF from
+# an LF blob; that is `core.autocrlf` working as configured and is harmless everywhere the bytes
+# are not asserted. Pinning all of them is the repository-wide normalisation T-1-11 forbids.
+contracts/schemas/wave2d_evidence_record.schema.json -text
+contracts/schemas/wave2d_provenance_envelope.schema.json -text

@@ -103,10 +103,52 @@ def test_structural_map_matches_the_golden_byte_for_byte() -> None:
     )
 
     produced = first_build
-    golden = GOLDEN_PATH.read_text(encoding="utf-8")
+    # N1 (WR-02's shape, one phase over). `read_text` opens in text mode with `newline=None`, so
+    # Python applies universal-newline translation before the comparison -- and this test's name
+    # promises a byte comparison. Measured pre-fix in a fresh worktree: this artifact was CRLF on
+    # disk (172 CRLF, 0 bare LF) while `serialize_structural_map` emits LF only, so the comparison
+    # passed only because translation hid the difference. The committed blob itself is, and always
+    # was, LF; the `-text` entry added for this path in `.gitattributes` pins the checkout to match,
+    # so the bytes on disk are the bytes in the object store on every platform. The artifact's
+    # stored bytes are unchanged by this fix.
+    golden = GOLDEN_PATH.read_bytes().decode("utf-8")
 
     if produced != golden:
         raise AssertionError(_diverging_map_message(produced, golden))
+
+
+def test_a_crlf_golden_is_caught_rather_than_hidden_by_the_reader(tmp_path) -> None:
+    """N1's mandatory negative control, and the reason the reader above changed.
+
+    `serialize_structural_map` emits LF only. Before this fix the golden was read with `read_text`,
+    which opens in text mode with `newline=None`; universal-newline translation converted a CRLF
+    file to LF *before* the comparison, so a CRLF golden compared equal to an LF build and the test
+    named `..._byte_for_byte` was not a byte comparison. Measured pre-fix in a fresh worktree: the
+    committed artifact was CRLF on disk (172 CRLF, 0 bare LF) against an LF blob.
+
+    This drives the real reader and the real message helper, never a re-implementation."""
+    produced = serialize_structural_map(build_structural_map())
+
+    crlf_golden = tmp_path / "crlf_governance_map.json"
+    crlf_golden.write_bytes(produced.replace("\n", "\r\n").encode("utf-8"))
+
+    # The pre-fix reader: translation hides the difference, which is exactly how the gate passed.
+    assert crlf_golden.read_text(encoding="utf-8") == produced
+
+    # The post-fix reader: the difference survives to the comparison.
+    golden = crlf_golden.read_bytes().decode("utf-8")
+    assert golden != produced, "read_bytes().decode() failed to preserve the CRLF difference"
+
+    message = _diverging_map_message(produced, golden)
+    assert "trailing" in message or "CRLF" in message, (
+        f"a CRLF-only divergence was not diagnosed as such: {message}"
+    )
+
+    # Negative arm: an LF golden built the same way must still compare equal, or the assertion
+    # above would report every golden as divergent and prove nothing.
+    lf_golden = tmp_path / "lf_governance_map.json"
+    lf_golden.write_bytes(produced.encode("utf-8"))
+    assert lf_golden.read_bytes().decode("utf-8") == produced
 
 
 def test_a_trailing_byte_only_divergence_is_diagnosed_by_name() -> None:

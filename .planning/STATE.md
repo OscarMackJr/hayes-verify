@@ -2,10 +2,10 @@
 gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Complete AA4 work - D8 implementation and readiness
-status: audited
-stopped_at: Milestone audit re-run — 33/33 requirements, 6/6 phases, status tech_debt; 4 items open before completion
-last_updated: "2026-08-31T19:14:53.559Z"
-last_activity: 2026-08-31
+status: Awaiting next milestone
+stopped_at: Milestone v1.0 archived and tagged — 6 phases, 53 plans, 33/33 requirements, suite 765
+last_updated: "2026-09-01T02:46:33.592Z"
+last_activity: 2026-09-01 — Milestone v1.0 completed and archived
 progress:
   total_phases: 6
   completed_phases: 6
@@ -21,53 +21,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-08-27)
 
 **Core value:** A missing target identity, reviewer authority, evidence, runtime binding, or execution authorization must always produce a governed stop — never an inferred PASS or FAIL.
-**Current focus:** Phase 06 — d8-gate-closure
+**Current focus:** None — v1.0 shipped 2026-09-01. Next milestone undefined; run `/gsd:new-milestone`.
 
 ## Current Position
 
-Phase: 06 (d8-gate-closure) — EXECUTING
-Plan: 7 of 7
-(`8a437982a3`, `308dc13b98`, `186fcc9a33`, `cbf4fc5cc7`, `410ea0438c`); Task 3
-(`checkpoint:human-verify gate="blocking"`, ROADMAP success criterion 3) was ruled by the developer
-in a continuation session on 2026-08-29 — all four inspection points closed, verbatim response
-recorded in `03-08-SUMMARY.md` under `DEVELOPER RESPONSE (VERBATIM):`. No code changed as a result
-of the ruling. Phase 3 now closes on all ROADMAP success criteria.
-Status: Phase complete — ready for verification
-
-**Phase 2 closed 2026-08-28.** Verification `02-VERIFICATION.md`: 5/5 criteria, run twice — once at
-`f69cfe9a33`, then re-run after remediation at `872eb9996f`, the second time falsifying each fix
-against the pre-fix module rather than accepting the fix report.
-
-The advisory code review (`02-REVIEW.md`) found 3 critical defects in code that had already passed
-verification, because the two gates asked different questions: verification exercised the criteria
-with well-formed inputs, the review with malformed and hostile ones.
-
-- **CR-01** `f27da92fae` — a second instance of the D-11 conflation fixed in 02-04. Bare truthiness
-  on committed fields meant a whitespace-only `reviewer_identity` yielded `identity_collision: PASS`
-  and `READY_STATIC` *while the operator was the reviewer of record* — the RUNTIME-06 control
-  silently defeated.
-
-- **CR-02/CR-03** `5c04721694` — the verb allowlist bounded the verb, not the capability. Ambient
-  `GIT_DIR` let the frozen tuple be reconstructed from any repository with clean codes; injected
-  `core.fsmonitor` made the allowlisted `status` verb execute an arbitrary program without
-  `UnsupportedGitVerbError` ever being raised. Now bounded by an environment allowlist, `-c`
-  config overrides, and a repository-confinement check.
-
-- **WR-04** `872eb9996f` — the root cause under CR-01: nothing in `src/` referenced the binding
-  artifact's own schema, so its value constraints were inert at runtime.
-
-- **WR-05** `8d28f03ac1` — the last tier-2 conflation, on the evidence-request guard. Same commit
-  fixed three defects the re-verification found in the remediation work itself.
-
-Suite 246 → 310 passed. Every new gate verified non-vacuous by neutralising the control and
-observing the gate fail.
-
-Still open from the review, deliberately not in the remediation scope: WR-01, WR-02, WR-03, WR-06,
-WR-07, WR-08 (the `cwd=`/PATH-resolution half; `timeout` was done), IN-01..05.
-
-Last activity: 2026-08-31
-
-Progress: [██████████] 100%
+Phase: Milestone v1.0 complete
+Plan: —
+Status: Awaiting next milestone
+Last activity: 2026-09-01 — Milestone v1.0 completed and archived
 
 ## Performance Metrics
 
@@ -342,6 +303,7 @@ Two warnings recorded, neither blocking:
   gate's enforcement load-conditional, and makes the phase's attested "0 skipped" not reliably
   reproducible. Not attributable to Phase 6; the gate is Phase 2's and was untouched. Did not
   reproduce in six isolated runs of that file.
+
 - **W-2** `06-07-SUMMARY.md` § Step 5 says all five `tests/` paths were "created by plan 06-06";
   measured, 06-01/06-02/06-05 created three of them. The step's load-bearing claim (no `aa4_`
   prefix, so nothing is swept into Phase 5's golden artifact) is unaffected and confirmed. Flagged,
@@ -364,12 +326,15 @@ reproduced by driving the predicates directly, not taken on the agent's word:
   merely *mentioning* the verbatim marker classifies as **`RULED`** and evades the anti-fabrication
   sweep — the exact T-1-07 fabricated-approval shape these files exist to police. Nothing was
   fabricated in the real record; the classifier is what is broken.
+
 - **CR-03** — `_untranscribed` checks only whether the *words* appear anywhere, never their
   association with a gap. Flipping `sealed_blocked_record_persistence` from `explicitly still open`
   to `closed` in the prose goes undetected.
+
 - **CR-04** — `counters_from_note` uses unanchored first-match-wins `re.search`; a note whose later
   sentence records `executions 1` parses to the pinned zeros. This is the phase's only externally
   anchored check and it underwrites GATE-04's headline claim.
+
 - **WR-01** — `enforcing_evidence`/`confirmed` accept whitespace-only values (schema `minLength: 1`,
   no `.strip()`): the D-11 conflation shape in a third location. **WR-02** — the "byte-for-byte"
   golden comparison is not byte-for-byte (golden is CRLF, serializer emits LF, `read_text` hides it).
@@ -405,12 +370,15 @@ orphans, **6/6 phases verified**, **5/5 integration boundaries wired, 0 broken, 
 
 - `SECURITY.md` absent for phases **3, 4, 6**. Phase 4 matters most — it owns the milestone's only
   write capability, and D4-15's scope judgement on exactly that capability was declined.
+
 - The **netblock plugin is never installed in the baseline run**: `pyproject.toml` `addopts` is
   `--basetemp=.pytest-temp` only and there is no `conftest.py` at the root or under `tests/`.
   TEST-01's offline guarantee does hold, carried by the four import-closure gates (each module's
   transitive closure is exactly `{__future__, typing}`), but the runtime block is an unfired belt.
+
 - `06-VALIDATION.md` is an unreconciled plan-time draft (`nyquist_compliant: false`, 14 pending
   rows). Phases 1 and 2, flagged partial by the prior audit, have since been reconciled.
+
 - **WR-04 and WR-03's prose half need human disposition** — false statements inside a shipped
   governance record, and making them true means editing that record. Flag-not-repair precedent.
 
@@ -427,3 +395,7 @@ this session opened with. 15 commits (11 fixes, 4 docs), every one staged by exp
 Next: `/gsd:secure-phase 4`, then `3` and `6`; then `/gsd:validate-phase 6`; then
 `/gsd:complete-milestone v1.0`.
 Resume file: None
+
+## Operator Next Steps
+
+- Start the next milestone with /gsd-new-milestone

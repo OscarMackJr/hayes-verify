@@ -16,7 +16,23 @@ A missing target identity, reviewer authority, evidence, runtime binding, or
 execution authorization must always produce a **governed stop** — never an
 inferred PASS or FAIL.
 
-## Current Milestone: v1.0 Complete AA4 work — D8 implementation & readiness
+## Current State
+
+**Shipped: v1.0 — AA4 D8 Implementation & Readiness (2026-09-01).** 6 phases, 53 plans, 114 tasks,
+33/33 requirements. The four approved static-only modules exist, the D8 gate is closed by a written
+implementation review and a corrected readiness declaration, and a fresh one-run authorization is
+now *requestable* — which was the milestone's entire purpose.
+
+Suite: **765 passed, 0 failed, 0 skipped**, identical under `-p tests.aa4_suite_netblock`. Roughly
+4,000 lines of AA4 module source under ~15,600 lines of test and gate code — a ratio that is itself
+the design: this milestone shipped almost no behaviour and a great deal of proof.
+
+**Next milestone: not yet defined.** D9 (one-run request package) is the natural successor and v1.0's
+readiness declaration already enumerates its four prerequisites — none of which is inside this
+repository's power to change. `/gsd:new-milestone` scopes it.
+
+<details>
+<summary>v1.0 milestone goal and target features (shipped — click to expand)</summary>
 
 **Goal:** Build the approved static-only AA4 implementation scope and close the
 D8 capability/readiness gate, so a fresh attributable one-run authorization
@@ -30,6 +46,10 @@ becomes requestable.
 - Fixture test suites for all four modules, no network
 - Implementation review and corrected readiness — the D8 gate itself
 
+All six shipped. See [`milestones/v1.0-ROADMAP.md`](./milestones/v1.0-ROADMAP.md).
+
+</details>
+
 ## Requirements
 
 ### Validated
@@ -39,17 +59,25 @@ becomes requestable.
 - ✓ CTRL-039 distinct-reviewer gate closed — `jo2082` provisioned and approved AA4 PRs #38–#45
 - ✓ Client binding, readiness, D6/D7 templates, D8 capability reconciliation, recovery contract, and implementation-scope correction merged (PRs #38–#45)
 - ✓ Evaluator/collector engine, contracts, provenance, and Wave 2D evaluator registry (pre-existing, unrelated to AA4 scope)
+- ✓ Dedicated GitHub App launcher for App `4738698` / installation `157004879` — v1.0 (LAUNCH-01..06)
+- ✓ CTRL-039 live environment source and frozen local binding object — v1.0 (RUNTIME-01..06)
+- ✓ Real-evidence acquisition surface within the GET-only collector constraint — v1.0 (EVIDENCE-01..06)
+- ✓ Run orchestration able to seal a complete blocked run — v1.0 (ORCH-01..06)
+- ✓ Fixture tests for every new module, proven offline — v1.0 (TEST-01..04)
+- ✓ Implementation review and corrected readiness closing D8 — v1.0 (GATE-01..05)
 
 ### Active
 
-<!-- Current scope. Building toward these. See REQUIREMENTS.md for REQ-IDs. -->
+<!-- Current scope. Building toward these. Fresh REQ-IDs come with the next milestone. -->
 
-- [ ] Dedicated GitHub App launcher for App `4738698` / installation `157004879`
-- [ ] CTRL-039 live environment source and frozen local binding object
-- [ ] Real-evidence acquisition surface within the GET-only collector constraint
-- [ ] Run orchestration able to seal a complete blocked run
-- [ ] Fixture tests for every new module
-- [ ] Implementation review and corrected readiness closing D8
+*None. v1.0 shipped every Active requirement. The next milestone's scope is undefined until
+`/gsd:new-milestone` runs; the two deferred groups below are candidates, not commitments.*
+
+- **Deferred — D9-01..03 (One-Run Request Package):** assemble the artifact set a fresh one-run
+  authorization request requires, bound to a reconstructed and verified target tuple, submission
+  remaining a human governance action. Blocked on four external prerequisites v1.0 enumerated.
+- **Deferred — PORT-01..04 (Portfolio Convergence):** read-only federated assurance layer across the
+  AA4, Ruby, and C++ streams, referencing stream evidence rather than creating it.
 
 ### Out of Scope
 
@@ -81,10 +109,26 @@ bulk-formatted. AA4 planning artifacts live on a dedicated branch
 GitHub collectors, evaluators, and orchestration. The four new AA4 modules build
 on this, they do not replace it.
 
-**Nothing AA4-executable exists yet.** Only
-`generated/aa4/d2-reviewer-authority-preparation/` and
-`schemas/aa4_release_approver_authority.schema.json` are present. All four
-approved modules are unwritten — which is exactly the D8 capability gap.
+**The D8 capability gap is closed.** ~~All four approved modules are unwritten.~~ As of v1.0 all
+four exist under `src/hayes_verify/` (`aa4_github_app_launcher.py`, `aa4_live_runtime.py`,
+`aa4_real_evidence.py`, `aa4_run_orchestration.py`), plus three supporting impure modules
+(`aa4_git_object_provider.py`, `aa4_fixture_evidence_provider.py`, `aa4_evidence_contract.py`) and
+one sink (`aa4_run_record_sink.py`) — 8 modules, ~4,000 lines. The four pure decision modules have a
+transitive import closure of exactly `{__future__, typing}`; the orchestration module adds one
+sanctioned first-party import (D4-08). Governance records live under `docs/`.
+
+**Known debt carried past v1.0.** Recorded in full in
+[`milestones/v1.0-MILESTONE-AUDIT.md`](./milestones/v1.0-MILESTONE-AUDIT.md); the load-bearing ones:
+
+- Six Phase 6 threat rows remain open (five are `mitigate` rows with no enforcing check — the same
+  class the developer resolved on Phase 4 by re-disposing to `accept`; one, T-6-84, is a real gap).
+- The netblock plugin is never installed under the baseline test command; TEST-01's offline
+  guarantee rests on the four import-closure gates alone.
+- `aa4_run_orchestration.py:318` asserts an invariant its own line 38 breaks. Sanctioned import,
+  false comment. It has survived a verification, a review, a security audit, and a fix pass.
+- Two goldens (Phase 5's map, Phase 4's record) use `read_text`-based comparisons whose names promise
+  bytes; one CRLF guard is structurally unable to fire.
+- Two false statements in shipped governance record prose (WR-04, WR-03) await human disposition.
 
 **Authorization ledger, carried forward unchanged.**
 
@@ -125,12 +169,16 @@ conflict, prefer the authoritative object and record the discrepancy.
 
 | Decision | Rationale | Outcome |
 |----------|-----------|---------|
-| Milestone stops at the D8 gate | Everything past D8 needs an authorization that does not exist; planning past it would imply authority | — Pending |
-| All four modules static-only until review | The approved implementation scope says so explicitly; live behavior before review would bypass the readiness gate | — Pending |
-| DPAPI helper treated as environment prerequisite, not a deliverable | It is a machine-provisioning problem; fixing it in code risks exporting or mishandling protected material | — Pending |
-| Planning artifacts on a separate branch | The Wave 2D branch carries unrelated dirty work the handoff requires preserving | — Pending |
-| 2026-08-27 `handoff.md` supersedes the 2026-08-25 handoff | The reviewer gate it describes as blocked has since closed with `jo2082` approving PRs #38–#45 | — Pending |
-| Bootstrapped as v1.0 rather than continuing a prior milestone | No `.planning/` existed; prior AA4/Ruby/CPP3 history is recorded as Context, not as completed GSD milestones | — Pending |
+| Milestone stops at the D8 gate | Everything past D8 needs an authorization that does not exist; planning past it would imply authority | ✓ Good — held for all 6 phases; AA4 executions still 0 at close |
+| All four modules static-only until review | The approved implementation scope says so explicitly; live behavior before review would bypass the readiness gate | ✓ Good — import closure of `{__future__, typing}` made it structural, not merely intended |
+| DPAPI helper treated as environment prerequisite, not a deliverable | It is a machine-provisioning problem; fixing it in code risks exporting or mishandling protected material | ✓ Good — LAUNCH-06 proves the failure is handled as a governed BLOCKED via simulated failure |
+| Planning artifacts on a separate branch | The Wave 2D branch carries unrelated dirty work the handoff requires preserving | ✓ Good — 7 modified / 248 untracked Wave 2D paths survived 25 commits untouched |
+| 2026-08-27 `handoff.md` supersedes the 2026-08-25 handoff | The reviewer gate it describes as blocked has since closed with `jo2082` approving PRs #38–#45 | ✓ Good |
+| Bootstrapped as v1.0 rather than continuing a prior milestone | No `.planning/` existed; prior AA4/Ruby/CPP3 history is recorded as Context, not as completed GSD milestones | ✓ Good |
+| A `mitigate` threat row must name an executable check or carry `accept` | Phase 1 shipped three mitigations asserting gates that were never written; all three invariants held, so nothing failed and nothing noticed | ✓ Good — but enforcement is manual. The v1.0 audits found this class in every phase; 9 rows ended as honest `accept`, and rows citing checks that *existed but asserted something weaker* were the harder, more common defect |
+| An agent may prepare a recommendation but never rule, and never record a ruling not given | Phase 1 auto-approved a blocking checkpoint with an invented ruling | ✓ Good — D3-29 ruled, D4-15/D5-13 presented and declined, all recorded as given. The classifiers enforcing this were themselves defective until Phase 6's review; the *records* were always correct |
+| Verification and code review ask different questions | Every phase had review find real defects in code verification had already passed | ✓ Good — 27 critical findings across 7 review passes, all post-verification |
+| Nyquist compliance ≠ gate strength | Phase 6's gates were 100% "covered" both before and after a fix pass that closed 4 criticals in them | ✓ Good — now stated explicitly in `06-VALIDATION.md` so the flag is not misread as a quality verdict |
 | Code review runs after verification, not before | Phases 2 and 3 both had review find critical defects in code that had already passed verification — the two gates ask different questions, verification with well-formed inputs and review with malformed ones | Validated in Phase 3: review found 3 criticals post-verification, incl. a corrupted evidence fixture yielding `READY_STATIC`/all-`PASS` |
 | A regression test must be observed failing against the pre-fix defect | A test never seen to fail proves nothing; this is the same class as a mitigation naming a gate that was never written | Validated in Phase 3: 03-06 found one of its own tests vacuous this way, and 03-07's gate file was proven by 9 neutralise-and-restore demonstrations |
 
@@ -152,4 +200,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-08-31 after Phase 5 (fixture-test-suite-static-verification) completed — TEST-01..TEST-04 validated; 4/4 criteria verified across 17 plans and three gap-closure rounds; suite 711 passed offline, identical under `-p tests.aa4_suite_netblock`. Phases 1–5 of 6 complete; only Phase 6 (D8 gate closure) remains. Two blocking human rulings stand NOT PERFORMED and deferred to Phase 6 GATE-02: D4-15 (scope) and D5-13 (reason-code vocabulary completeness).*
+*Last updated: 2026-09-01 after the v1.0 milestone completed — 6 phases, 53 plans, 114 tasks, 33/33 requirements, suite 765 passed offline and identical under `-p tests.aa4_suite_netblock`. The D8 gate is closed by `docs/aa4-d8-implementation-review.md` and `docs/aa4-d8-corrected-readiness-declaration.md`. Both blocking human rulings were re-presented separately at Phase 6's GATE-02 on 2026-08-31 and independently declined ("Decline to rule now"), recorded as `RULING NOT PERFORMED` — terminal under D3-29/D4-15/D6-06 completion semantics, not pending; `sealed_blocked_record_persistence` correspondingly remains `explicitly still open` in the committed closure record. Milestone closed as `tech_debt` with the debt enumerated rather than smoothed over. AA4 executions remain 0.*

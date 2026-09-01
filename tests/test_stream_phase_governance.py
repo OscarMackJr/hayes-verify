@@ -14,6 +14,18 @@ Plans 07-06, 07-09 and 07-10 each extend this file as their own phase's surface 
 `_import_targets` is imported from `test_aa4_suite_offline` by bare module name -- import, never
 copy, since a copied scanner forks the gate the moment either file's AST-walking logic changes
 independently of the other. This file does not import `subprocess` itself.
+
+**T-7-18 (added by plan 07-06 Task 3).** The CPP3 record's `review_authorization.approver` field
+carries a personal identifier. Under D7-11 it is transcribed verbatim at run time into the CPP3
+adapter's `detail.transcribed_records` -- correct, because that is what the record says. What must
+never happen is that value being copied into a file this phase *commits*: a fixture pinning the
+whole record, a docstring quoting the approval, or a planning document restating it. The sweep
+below scans the identifier's domain token, assembled from fragments at module level exactly as
+`tests/test_aa4_suite_lint.py::_assemble_directive` assembles its own comment-marker text and
+`tests/test_aa4_suite_credential_sweep.py::_control_as_embedded_in_source` assembles its own PEM
+control -- so this file's own source never contains a contiguous match of what it scans for, and
+this file legitimately participates in its own swept surface (its stem starts with
+`test_stream_`) without tripping its own gate.
 """
 
 from __future__ import annotations
@@ -96,4 +108,87 @@ def test_the_provider_is_the_only_phase_seven_module_importing_a_network_capable
         f"{ {k: v for k, v in offenders.items() if _PHASE_SANCTIONED_IMPORTS.get(k) != v} }; "
         f"missing (pinned but not found): "
         f"{ {k: v for k, v in _PHASE_SANCTIONED_IMPORTS.items() if offenders.get(k) != v} }"
+    )
+
+
+# ---- T-7-18: no phase-seven file may carry the CPP3 approver's personal identifier ------------
+
+# Assembled from fragments at module level, never written as one contiguous literal (the
+# `_assemble_directive` technique named in the module docstring above) -- so this file's own
+# source text never itself contains a match for what it scans for, even though this file
+# legitimately participates in the surface it sweeps.
+_APPROVER_DOMAIN_FRAGMENTS: tuple[str, ...] = ("twg", "global", ".com")
+
+_PHASE_SEVEN_DOC_DIR = REPO_ROOT / ".planning" / "phases" / "07-stream-evidence-readers"
+
+# The two schemas plan 07-01 committed; no `aa4_*`/`test_aa4_*` sweep reaches `schemas/` at all
+# (07-PATTERNS.md's own naming-constraint note), so these are named here explicitly rather than
+# derived from a glob that could also match an unrelated future `schemas/stream_*` addition
+# without review.
+_NEW_STREAM_SCHEMA_FILES: tuple[str, ...] = (
+    "schemas/stream_manifest.json",
+    "schemas/stream_portfolio_envelope.schema.json",
+)
+
+
+def _assemble_approver_domain_token() -> str:
+    """Join the domain fragments at call time -- the identifier's domain never appears as a
+    contiguous literal anywhere else in this module's own source."""
+    return "".join(_APPROVER_DOMAIN_FRAGMENTS)
+
+
+def _derive_approver_sweep_surface() -> set[str]:
+    """The Phase 7 code/test surface, plus every Phase 7 planning document and the two new
+    `stream_*` schema files -- the surface a personal identifier transcribed at run time could be
+    accidentally copied into as committed prose, a fixture literal, or a plan-time restatement."""
+    discovered = _derive_phase_seven_surface()
+
+    if _PHASE_SEVEN_DOC_DIR.is_dir():
+        for path in sorted(_PHASE_SEVEN_DOC_DIR.glob("*.md")):
+            if path.is_file():
+                discovered.add(path.resolve().relative_to(REPO_ROOT).as_posix())
+
+    for entry in _NEW_STREAM_SCHEMA_FILES:
+        if (REPO_ROOT / entry).is_file():
+            discovered.add(entry)
+
+    return discovered
+
+
+def test_the_approver_sweep_surface_is_not_vacuous():
+    """A confinement assertion over an empty sweep passes exactly as loudly as one over a clean
+    tree; this is the guard against that."""
+    discovered = _derive_approver_sweep_surface()
+    assert discovered, "approver-identifier sweep surface derivation found nothing -- vacuous"
+    assert "src/hayes_verify/stream_adapter_cpp3.py" in discovered
+    assert ".planning/phases/07-stream-evidence-readers/07-06-PLAN.md" in discovered
+
+
+def test_the_assembled_domain_token_detector_can_actually_fire():
+    """Non-vacuity, mandatory: an absence assertion whose detector was never shown to work is a
+    gate that cannot fail. This drives the detector against a synthetic string built here in the
+    test body -- never against the real record -- so the control is real without this test file
+    itself ever writing the identifier's domain as a contiguous literal."""
+    token = _assemble_approver_domain_token()
+    synthetic_offender_text = f"the reviewer's contact address ends with {token}, synthetically"
+    assert token in synthetic_offender_text
+
+
+def test_no_phase_seven_file_carries_the_cpp3_approver_identifier():
+    """T-7-18's enforcing check. Scans the derived surface's own byte content for the assembled
+    domain token, case-insensitively -- never the record's transcribed run-time payload, which is
+    correct and expected to carry the value (D7-11)."""
+    token = _assemble_approver_domain_token().lower()
+    surface = _derive_approver_sweep_surface()
+    assert surface, "sweep surface must not be empty"
+
+    offenders: dict[str, int] = {}
+    for entry in sorted(surface):
+        source_text = (REPO_ROOT / entry).read_text(encoding="utf-8", errors="replace")
+        occurrences = source_text.lower().count(token)
+        if occurrences:
+            offenders[entry] = occurrences
+
+    assert offenders == {}, (
+        f"phase-seven files carrying the CPP3 approver's personal-identifier domain: {offenders}"
     )

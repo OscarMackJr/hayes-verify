@@ -7,7 +7,7 @@ threats_closed: 79
 threats_accepted: 6
 threats_open: 0
 asvs_level: not-configured
-status: issues_found
+status: verified
 register_origin: register_authored_at_plan_time
 suite_at_audit: "764 passed, 0 failed, 0 skipped"
 remediated: 2026-09-01
@@ -32,9 +32,19 @@ remediation_note: "Three remediations, all after the audit, none authored by it.
   pre-extension gate passed on it, the extended gate fails on it and names the citation. Suite
   776 → 778 passed. Closed by enforcement, not by judgement: no acceptance was created, no ruling
   was recorded, and D4-15 and D5-13 remain `RULING NOT PERFORMED`, untouched.
-  With (3), `threats_open` reaches 0. `status` is deliberately left `issues_found`: flipping it to
-  `verified`, and ticking the two unticked boxes in § Sign-Off, is a phase-level determination that
-  belongs to the plan author or the developer. No lane made it, and no lane may.
+  With (3), `threats_open` reaches 0. `status` was deliberately left `issues_found` at that point:
+  flipping it to `verified`, and ticking the two unticked boxes in § Sign-Off, is a phase-level
+  determination that belongs to the plan author or the developer. No lane made it, and no lane may.
+  That determination has since been made. `status` is `verified` as of
+  2026-09-01T12:11:46.858-04:00, ruled by omack@twgglobal.com and recorded in § Sign-Off with the
+  four things the approval does not cover stated there. The three sentences above are retained as
+  the record of the state the remediations left, which is not the state today.
+  (4) T-6-09, T-6-31 and T-6-65 — the three cells § Corrections C-1, C-5 and C-8 recorded as
+  stating facts that are not true — corrected 2026-09-01 (commit f900555ff6) in the plan-time
+  register they live in, after each named command was re-run and found still false. Wording only:
+  no row changed disposition or status, every substantive property was already pinned elsewhere,
+  and C-1, C-5 and C-8 are retained unedited. T-6-09 now cites the standing gate from (2) in place
+  of a positive-only grep that could never see an unbound invocation.
   Note on the prose counts: the narrative sections were written at audit time, when seven rows were
   open, and say `seven`. They are audit-time record and are deliberately not retro-edited — the
   same treatment the two earlier remediations gave them. The frontmatter counters are current; the
@@ -136,9 +146,9 @@ exists to catch. Each row below carries a depth marker:
 | **C** | **Cited + green.** The named function resolves to a real `def` in the named file, and it passed in the full-suite run. Its body was not read line-by-line. |
 
 Counts: **D = 68**, **R = 17**, **C = 0**. All seven rows that were OPEN at audit are **D** — each
-was measured, not suspected. Six have since closed by remediation (T-6-52 on 2026-08-31; the five
-interpreter-binding rows on 2026-09-01), each closure driven and recorded in its own § Remediation
-section below. One, T-6-84, is still open.
+was measured, not suspected. **All seven have since closed by remediation** (T-6-52 on 2026-08-31;
+the five interpreter-binding rows on 2026-09-01, `df191bf889`; T-6-84 on 2026-09-01, `565415233d`),
+each closure driven and recorded in its own § Remediation section below. None is open.
 
 **The C count is zero because I read all four Phase 6 test files, the generator module and the schema
 in full.** That is not a claim of uniform depth. Where a Phase 6 row leans on a **prior-phase** test
@@ -190,8 +200,9 @@ are given here.
 ## Threat Register
 
 85 rows across seven plans. **As audited on 2026-08-31: 72 closed, 6 accepted, 7 open. As they
-stand today: 78 closed, 6 accepted, 1 open** — T-6-52 remediated 2026-08-31, and T-6-20, T-6-32,
-T-6-44, T-6-58 and T-6-70 remediated 2026-09-01. Only **T-6-84** is still open. Each remediated
+stand on 2026-09-01: 79 closed, 6 accepted, 0 open** — T-6-52 remediated 2026-08-31, and T-6-20,
+T-6-32, T-6-44, T-6-58 and T-6-70 remediated 2026-09-01 (`df191bf889`, Lane D), and T-6-84 —
+formerly the last open row — remediated 2026-09-01 (`565415233d`, Lane C). **No row is open.** Each remediated
 row's cell below states the check that closed it and what that check does not reach; the
 § Open Threats subsections that raised them are retained unedited as the audit record.
 
@@ -431,11 +442,12 @@ Suite **768 → 776 passed, 0 failed, 0 skipped**; identical count under `-p tes
 
 ## Open Threats (BLOCKERS)
 
-Seven rows as audited. Six are one finding repeated, and one is its own. **Six of the seven have
-since been closed by remediation** — T-6-52 on 2026-08-31, the five interpreter-binding rows on
-2026-09-01 — and both closures are recorded in their own § Remediation sections above. The
-subsections below are retained unedited as the record of what was raised and why. **T-6-84 is the
-only row still open.**
+Seven rows as audited. Six are one finding repeated, and one is its own. **All seven have since been
+closed by remediation** — T-6-52 on 2026-08-31, the five interpreter-binding rows on 2026-09-01
+(`df191bf889`), and T-6-84 on 2026-09-01 (`565415233d`) — each recorded in its own § Remediation
+section above. The subsections below are retained unedited as the record of what was raised and why.
+**No row in this section is open.** The heading is kept because it is what the audit raised; it is
+the audit's record, not a current blocker list.
 
 ### T-6-20, T-6-32, T-6-44, T-6-58, T-6-70 — Spoofing — five `mitigate` rows with no named enforcing check
 
@@ -975,33 +987,63 @@ them read exactly like controls.
 
 **Disposition of that paragraph as of 2026-09-01.** The five-row family and the T-6-52 control are
 closed by the two remediations recorded above; T-6-10's ordering claim and disposition string are
-corrected, with C-2 and C-3 retained as the record of the finding. **T-6-84 is still open, and
-T-6-09's, T-6-31's and T-6-65's false cells are still false** — each is recorded in C-1, C-5 and C-8
-and none has been rewritten. The line that closes the paragraph is the one worth keeping: none of
-these caused harm, and all of them read exactly like controls.
+corrected, with C-2 and C-3 retained as the record of the finding. **Updated 2026-09-01:** this
+paragraph then read "T-6-84 is still open, and T-6-09's, T-6-31's and T-6-65's false cells are still
+false — each is recorded in C-1, C-5 and C-8 and none has been rewritten." Neither half is true any
+longer. T-6-84 was closed the same day by Lane C (`565415233d`) by extending the cited gate to read
+the document the row is about. The three false cells were re-measured, found still false, and
+corrected in `f900555ff6` — wording only, in the plan-time register where they live, with C-1, C-5
+and C-8 retained unedited as the record of the finding. **Nothing here retires the observation**: the
+cells were authored false, they survived four quality passes and a full audit, and that is the point
+the paragraph exists to make. The line that closes it is the one worth keeping: none of these caused
+harm, and all of them read exactly like controls.
 
 ---
 
 ## Sign-Off
 
 - [x] All 85 threats have a disposition and a recorded status — **72 closed, 6 accepted, 7 open at
-      audit; 78 closed, 6 accepted, 1 open today**
+      audit; 79 closed, 6 accepted, 0 open as of 2026-09-01**
 - [x] Accepted risks audited in § Accepted Risks Log — all six pre-existing rationales verified
-      factually true; **none created by this audit, and none created by either remediation**
+      factually true; **none created by this audit, and none created by any of the three
+      remediations**
 - [x] Threat flags from every SUMMARY incorporated; `unregistered_flag` count **0**
 - [x] No implementation file modified
-- [ ] `threats_open: 0` confirmed — **1 open (T-6-84)**
-- [ ] `status: verified` set in frontmatter — **`issues_found`**
+- [x] `threats_open: 0` confirmed — **0 open.** T-6-84, the last open row, closed 2026-09-01 by
+      Lane C (`565415233d`) by extending the cited gate to read the document the row is about
+- [x] `status: verified` set in frontmatter
 
-**Approval: withheld** pending disposition of **T-6-84**, the last open row. Six of the seven have
-been dispositioned since this audit closed, both times by the route that needs no ruling: T-6-52 on
-2026-08-31 (`6f436695e5`) and T-6-20/32/44/58/70 on 2026-09-01 (`df191bf889`), each by **writing the
-check**, not by re-disposing the row to `accept`. Each remaining closure is a decision for the plan
-author or the developer, not for this audit, and this audit made no part of it.
+**Approval: given 2026-09-01T12:11:46.858-04:00 by omack@twgglobal.com**, on the developer's own
+verbatim ruling — `approved` — given in response to the prepared recommendation at
+`06-SIGNOFF-RECOMMENDATION.md`. The approval was requested with the four exclusions below stated in
+the request, and it was not inferred from any other signal.
 
-This is a mechanical verification that each `mitigate` row's named check exists and asserts its
-claim. It is **not** a human checkpoint ruling. It does **not** close **D4-15** or **D5-13**, both of
-which were re-presented separately at this phase's GATE-02 on 2026-08-31 and **both independently
-declined** — recorded, terminally, as `RULING NOT PERFORMED`. It also does not close **WR-04** or the
-prose half of **WR-03**, which are false statements in the prose of shipped governance records and
-whose correction is a human's call, not a gate's.
+All seven rows open at audit have been dispositioned since, **every one by writing the check** rather
+than by re-disposing the row to `accept`: T-6-52 on 2026-08-31 (`6f436695e5`), T-6-20/32/44/58/70 on
+2026-09-01 (`df191bf889`, Lane D), and T-6-84 on 2026-09-01 (`565415233d`, Lane C). No acceptance was
+created by any remediation, and no ruling was recorded by any of them. Separately, the three cells
+C-1, C-5 and C-8 recorded as stating facts that are not true were corrected on 2026-09-01
+(`f900555ff6`) after each named command was re-run and found still false; the corrections are wording
+only, and the three caveats are retained unedited. Suite at approval: **778 passed, 0 failed, 0
+skipped**, identical under `-p tests.aa4_suite_netblock`.
+
+**What this approval does not cover, stated rather than implied:**
+
+1. **It is not a human checkpoint ruling.** It does **not** close **D4-15** or **D5-13**, both
+   re-presented separately at this phase's GATE-02 on 2026-08-31 and **both independently declined**,
+   recorded terminally as `RULING NOT PERFORMED`. T-6-85 accepts that state as terminal, not pending
+   (AR-P6-06). Nothing in this sign-off alters either section.
+2. **It does not close WR-04 or the prose half of WR-03** — false statements in the prose of
+   *shipped governance records* (`docs/aa4-d8-corrected-readiness-declaration.md`). Their correction
+   is a human's call, not a gate's, is outside this register, and remains **awaiting disposition**.
+3. **It does not extend past this phase.** The citation gate reads this phase's `06-07-SUMMARY.md`
+   only — phases 01–05 summaries are read by no citation gate. The interpreter gate reads the seven
+   `06-*-PLAN.md` documents only, and **not any command a future operator actually types at a
+   shell**.
+4. **Resolution is not verification.** The citation gate proves a cited test is *defined*, not that
+   it asserts what the citing sentence claims — the T-4-19 distinction, and the reason Phase 4's
+   "74/74 present" audit still yielded four real defects.
+
+The row-by-row body of this document remains a mechanical verification that each `mitigate` row's
+named check exists and asserts its claim. What the approval above adds is the phase-level
+determination that the register is complete and the phase is threat-secure on that basis.

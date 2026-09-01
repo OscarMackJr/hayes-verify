@@ -633,14 +633,62 @@ def test_no_committed_sealed_record_depicts_a_successful_run():
     assert GOLDEN_DIR.exists()
 
 
+def _golden_contract_violations(path: Path) -> list[str]:
+    """The golden record's byte contract, as one predicate both the gate and its negative control
+    call. N2: read **bytes** and decode, never `read_text` -- text mode applies universal-newline
+    translation, which would strip CR before the CRLF arm could see it. `.gitattributes` pins this
+    path `-text` so the checkout matches the LF blob on every platform."""
+    text = path.read_bytes().decode("utf-8")
+    violations: list[str] = []
+    if "FIXTURE-NOT-A-GRANT-" in text:
+        violations.append("reserved fixture prefix")
+    if "\r" in text:
+        violations.append("CRLF")
+    if not text.endswith("\n"):
+        violations.append("missing trailing newline")
+    return violations
+
+
 def test_no_reserved_fixture_prefix_leaked_into_the_golden_record():
     """The real one-run authorization id must appear only as itself -- never disguised, and the
     golden file must carry no reserved fixture prefix, no CRLF, and exactly one trailing
     newline."""
-    text = GOLDEN_PATH.read_text(encoding="utf-8")
-    assert "FIXTURE-NOT-A-GRANT-" not in text
-    assert "\r" not in text
-    assert text.endswith("\n")
+    assert _golden_contract_violations(GOLDEN_PATH) == []
+
+
+def test_the_golden_contract_predicate_catches_each_synthetic_offender(tmp_path) -> None:
+    """N2's mandatory negative control. The gate above previously read the golden with `read_text`,
+    which opens in text mode with `newline=None` -- universal-newline translation stripped CR
+    before `"\\r" not in text` could see it, so the CRLF arm **could not fail**. Measured pre-fix in
+    a fresh worktree: the golden was CRLF on disk (67 CRLF, 0 bare LF) and the guard still passed.
+
+    This control drives the real predicate -- never a re-implementation of it -- with one offender
+    per arm, so each arm is proven capable of firing, and with the untampered golden so the
+    predicate is not simply calling everything an offender."""
+    real = GOLDEN_PATH.read_bytes().decode("utf-8")
+
+    crlf_copy = tmp_path / "crlf.json"
+    crlf_copy.write_bytes(real.replace("\n", "\r\n").encode("utf-8"))
+    assert "CRLF" in _golden_contract_violations(crlf_copy)
+
+    prefixed = tmp_path / "prefixed.json"
+    prefixed.write_bytes(b'{"note": "FIXTURE-NOT-A-GRANT-001"}\n')
+    assert "reserved fixture prefix" in _golden_contract_violations(prefixed)
+
+    unterminated = tmp_path / "unterminated.json"
+    unterminated.write_bytes(b'{"note": "x"}')
+    assert "missing trailing newline" in _golden_contract_violations(unterminated)
+
+    # Negative arm: the compliant artifact must NOT be reported, or the three assertions above
+    # would be unfalsifiable.
+    compliant = tmp_path / "compliant.json"
+    compliant.write_bytes(real.encode("utf-8"))
+    assert _golden_contract_violations(compliant) == []
+
+    # The reason the reader changed, pinned permanently: `read_text` on the CRLF copy yields text
+    # indistinguishable from the LF original, which is exactly how the pre-fix gate passed.
+    assert crlf_copy.read_text(encoding="utf-8") == real
+    assert crlf_copy.read_bytes().decode("utf-8") != real
 
 
 def test_every_run_state_maps_onto_the_frozen_vocabulary():

@@ -386,8 +386,9 @@ decision-coverage gate does not detect phase-prefixed IDs — only the plan-chec
   forward directly
 - `.planning/phases/02-ctrl-039-live-runtime-frozen-binding/02-CONTEXT.md` — D2-01 … D2-15
 - `.planning/phases/01-github-app-launcher/01-CONTEXT.md` — D-01 … D-20
-- `.planning/phases/02-ctrl-039-live-runtime-frozen-binding/.continue-here.md:14` — **blocking
-  anti-pattern: never re-rule or discard a genuinely-performed human checkpoint.** Applies to D4-15
+- `CLAUDE.md` § Critical anti-patterns → "Never re-open a genuinely-performed checkpoint" —
+  **blocking anti-pattern: never re-rule or discard a genuinely-performed human checkpoint.**
+  Applies to D4-15
 - `.planning/STATE.md` — the CR-01/CR-02/CR-03/WR-04/WR-05 remediation narrative and the review
   findings still deliberately open (WR-01/02/03/06/07/08, IN-01..05)
 

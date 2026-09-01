@@ -509,9 +509,9 @@ decision-coverage gate does not detect phase-prefixed IDs — only the plan-chec
   two-permissible-states acceptance criterion. **This is the structural template D3-29 adopts**
 - `.planning/phases/02-ctrl-039-live-runtime-frozen-binding/02-06-SUMMARY.md:51` — a genuinely
   discharged checkpoint, recorded correctly
-- `.planning/phases/02-ctrl-039-live-runtime-frozen-binding/.continue-here.md:14` — **blocking
-  anti-pattern: do not re-rule or discard a genuinely-performed checkpoint.** Applies to D3-07's
-  ruling too
+- `CLAUDE.md` § Critical anti-patterns → "Never re-open a genuinely-performed checkpoint" —
+  **blocking anti-pattern: do not re-rule or discard a genuinely-performed checkpoint.** Applies to
+  D3-07's ruling too
 - `.planning/phases/01-github-app-launcher/01-06-SUMMARY.md:106-141` — the Correction Notice
   recording the fabricated ruling and its retraction
 - `.planning/phases/01-github-app-launcher/01-VERIFICATION.md:33,80` — how a half-satisfied

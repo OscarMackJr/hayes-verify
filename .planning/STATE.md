@@ -313,10 +313,16 @@ Two warnings recorded, neither blocking:
   prefix, so nothing is swept into Phase 5's golden artifact) is unaffected and confirmed. Flagged,
   not repaired.
 
-Two stale artifacts remain outstanding, deliberately left untouched: `.planning/HANDOFF.json` and
-`.planning/phases/02-.../.continue-here.md` (both 2026-08-28, phase 02, superseded — and both
-git-tracked, so removing them is a commit). The third, `.planning/v1.0-MILESTONE-AUDIT.md`, has
-since been refreshed (see below).
+Two stale artifacts — `.planning/HANDOFF.json` and `.planning/phases/02-.../.continue-here.md`
+(both 2026-08-28, phase 02, superseded, and both git-tracked) — have since been **discharged under
+Lane E by Option 1**: preserve the content, remove the stale carriers. The audit's "one-line commit"
+framing was wrong. The file's § Critical Anti-Patterns table was load-bearing — in particular its
+blocking human-checkpoint entry, the only durable record that Plan 02-06 Task 2's ruling was
+genuine and that a subagent monitor's fabrication warning was a false positive. That content was
+migrated to `CLAUDE.md` § Critical anti-patterns, and all nine citations across five committed
+phase documents were repaired to cite it **by content rather than by line number** before either
+file was removed. The third, `.planning/v1.0-MILESTONE-AUDIT.md`, has since been refreshed (see
+below).
 
 **Advisory code review then ran** (`06-REVIEW.md`): **4 Critical, 8 Warning, 4 Info** — the same
 pattern as every prior phase, where review finds real defects in code verification had already

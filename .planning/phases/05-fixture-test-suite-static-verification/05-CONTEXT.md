@@ -424,8 +424,8 @@ decision-coverage gate does not detect phase-prefixed IDs — only the plan-chec
 - **`CLAUDE.md`** — every `mitigate` row names its executable check or is marked `accept`; always
   `./.venv/Scripts/python.exe`, never bare `python` (T-1-28); never `git clean`/`reset`/`stash`/
   `checkout --` (T-1-11); never `ruff check --fix` or repo-wide `ruff check src tests`.
-- **The blocking anti-pattern at
-  `.planning/phases/02-ctrl-039-live-runtime-frozen-binding/.continue-here.md:14`** — never re-rule,
+- **The blocking anti-pattern in `CLAUDE.md` § Critical anti-patterns →
+  "Never re-open a genuinely-performed checkpoint"** — never re-rule,
   rewrite, or discard a genuinely-performed human checkpoint. Three genuine rulings exist (02-06,
   03-08, and 01-06's later genuine one) and one retracted fabrication (01-06's original). Applies to
   anything Phase 5 does near those records, including D5-12's third exclusion, which *is*
@@ -472,9 +472,9 @@ decision-coverage gate does not detect phase-prefixed IDs — only the plan-chec
   and D3-18's "write the narrower true claim" discipline all carry forward directly
 - `.planning/phases/02-ctrl-039-live-runtime-frozen-binding/02-CONTEXT.md` — D2-01 … D2-15
 - `.planning/phases/01-github-app-launcher/01-CONTEXT.md` — D-01 … D-20
-- `.planning/phases/02-ctrl-039-live-runtime-frozen-binding/.continue-here.md:14` — **blocking
-  anti-pattern: never re-rule or discard a genuinely-performed human checkpoint.** Applies to D5-13
-  and to D5-12's third exclusion
+- `CLAUDE.md` § Critical anti-patterns → "Never re-open a genuinely-performed checkpoint" —
+  **blocking anti-pattern: never re-rule or discard a genuinely-performed human checkpoint.**
+  Applies to D5-13 and to D5-12's third exclusion
 - `.planning/STATE.md` — the CR-01/CR-02/CR-03/WR-04/WR-05 remediation narrative, the review findings
   still deliberately open (WR-01/02/03/06/07/08, IN-01..05), and the note that Phase 4's D4-15 is
   `RULING NOT PERFORMED`

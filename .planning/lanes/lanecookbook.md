@@ -265,10 +265,22 @@ not skip it here; under Option 2 it is the only thing standing between you and a
 | Lane | Branch | Worktree | Needs network at setup? |
 |---|---|---|---|
 | ~~A~~ | — | — | **Done.** Executed, merged at `5ec76de811`, worktree and branch torn down. This whole procedure is the record of how. |
-| B | `debt/lane-b` | `C:\temp\standars\hayes-verify-lane-b` | Option 1: yes |
-| C | `debt/lane-c` | `C:\temp\standars\hayes-verify-lane-c` | Option 1: yes |
-| D | `debt/lane-d` | `C:\temp\standars\hayes-verify-lane-d` | Option 1: yes |
-| E | `debt/lane-e` | `C:\temp\standars\hayes-verify-lane-e` | Option 1: yes (no tests to add, but the suite must run) |
+| ~~B~~ | — | — | **Done.** Merged at `5f398c8677`, torn down. |
+| ~~C~~ | — | — | **Done.** Merged at `25d92e4717`, torn down. Landed second into the predicted C/D collision; § 7's resolution rule was exercised and held. |
+| ~~D~~ | — | — | **Done.** Committed **directly in the primary tree** (`df191bf889`, `1659dd11f7`) — no worktree, no branch, so this procedure was not used. |
+| ~~E~~ | — | — | **Done.** Also run **in the primary tree**, as quick task `260901-ejo` (`f93b11cec3`). See the caution below. |
+
+**All five lanes are closed and every `debt/lane-*` branch and worktree is torn down** — verified
+2026-09-01 by `git worktree list` and `git branch -a --list "*debt*"`, both empty of lane entries.
+The table is retained as the record of what was assigned, and as the shape to copy for the next wave.
+
+⚠︎ **Two of the five never used this procedure.** Lanes D and E ran directly in the primary tree
+against the shared index. Lane E's summary raises that as an **unresolved blocker for whoever
+orchestrates the next wave**: two lanes committing into one index can cross-stage each other's work,
+and *staging* by explicit path does not prevent it — only **committing** by explicit pathspec
+(`git commit -- <paths>`) or serializing primary-tree lanes does. In its own words, that lane
+"escaped by timing, not by control." Treat § 7's merge-order guidance as necessary but not
+sufficient until this is settled.
 
 **Place worktrees as siblings of the primary tree, never inside it.** A worktree created under
 `C:\temp\standars\hayes-verify\` would appear as untracked paths in the protected tree and break the

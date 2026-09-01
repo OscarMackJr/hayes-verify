@@ -4,6 +4,14 @@
 
 **Phases completed:** 6 phases, 53 plans, 114 tasks
 
+**Tags:** `v1.0` (`68c9feb5f7`, 2026-08-31) — what shipped, left standing. `v1.0.1` (`c40a4eb8cb`,
+2026-09-01) — the five-lane debt discharge, Phase 6's sign-off, and the item 5 ruling. `v1.0` was
+deliberately *not* re-pointed: rewriting what "shipped" meant is the move the item 5 ruling itself
+declined to make. v1.0.1 changes no executable behavior — the only `src/` diff between the two tags
+is one comment in `aa4_run_orchestration.py` that was false as written (W5). Suite 765 → 778, 0
+failed, 0 skipped, identical under `-p tests.aa4_suite_netblock`. Debt: 8 of 19 discharged, 11
+remain, `status` stays `tech_debt` because it remains true.
+
 **Key accomplishments:**
 
 - Recursive AST import-closure analyser (`import_closure`/`assert_pure`) with a repo-root origin guard, pinned in both directions by seven violator fixtures and one clean-control fixture, before the launcher module it will later check exists.

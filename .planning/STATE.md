@@ -3,9 +3,10 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: Complete AA4 work - D8 implementation and readiness
 status: Awaiting next milestone
-stopped_at: Milestone v1.0 archived and tagged — 6 phases, 53 plans, 33/33 requirements, suite 765
+stopped_at: v1.0.1 tagged — the lane wave, Phase 6 sign-off and the item 5 ruling; suite 778, 8 of
+  19 debt items discharged, 11 remain. v1.0 left standing at its ship point, not re-pointed
 last_updated: "2026-09-01T02:46:33.592Z"
-last_activity: 2026-09-01 — Milestone v1.0 completed and archived
+last_activity: 2026-09-01 — Cut v1.0.1 at c40a4eb8cb; complete-milestone had already run at v1.0
 progress:
   total_phases: 6
   completed_phases: 6

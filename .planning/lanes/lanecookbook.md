@@ -81,6 +81,27 @@ Lane A. The other four remain, and every lane will see them:
 I did not start with"* as the in-worktree bar. The `765 + your tests, 0 failed` criterion in each
 lane spec is a **primary-tree** check, reachable only after the merge in § 8.
 
+### 1a-bis. A *freshly created* worktree shows **six** failures, not four — measured by Lane C
+
+The table above undercounts, and the two extra failures look alarming and are not real. Measured on
+a clean `debt/lane-c` worktree at `4f052a5b36`, before any edit: **721 collected, 6 failed.** The two
+beyond the four listed above were:
+
+| Extra failure | What it actually is |
+|---|---|
+| `test_aa4_git_object_provider.py::test_worktree_matches_head_true_for_clean_tracked_path` | `worktree_matches_head` compares worktree bytes to the HEAD blob. `git worktree add` materialises text files **CRLF** under `core.autocrlf=true` while the blob is LF, so a clean path reads as drifted |
+| `test_aa4_live_runtime.py::test_frozen_binding_matches_target_tuple` | same cause, reported as `RUNTIME_BINDING_ARTIFACT_WORKTREE_DRIFT` |
+
+**Both cleared on their own**, without any edit, once a git command had refreshed the worktree's
+index — the same stale index stat-entry described for the primary tree in § 8, arriving at worktree
+creation instead of after a byte rewrite. Lane C's counts went `721/6` → `723/4` across a change
+that touched one test file and could not have fixed either.
+
+**Do not "fix" these, and do not attribute them to your change.** Confirm the mechanism the way § 8
+does — `git hash-object <path>` against `git ls-files -s <path>` — and re-measure your baseline after
+the first git command in the tree. Lane C's measured post-refresh baseline at `4f052a5b36` was
+**721 collected, 4 failed**, matching the four rows above.
+
 **What is shared** across all worktrees of this repository: the object database, all branches and
 tags, and `.git/config` — including `core.autocrlf=true`. That last one matters for Lane A: a fresh
 worktree checks out `tests/fixtures/aa4_suite/aa4_suite_governance_map.json` as **CRLF**, faithfully
@@ -303,6 +324,21 @@ that load. This is a **critical security gate** whose enforcement becomes load-c
 Mitigation: iterate freely in parallel, but **run each lane's final pre-merge verification suite
 serially**, one lane at a time, and record `0 skipped` from that serial run.
 
+**The primary tree's `.pytest-temp` is shared too, and it produces phantom failures.** § 5 notes
+that `--basetemp=.pytest-temp` is *relative*, so lane worktrees do not collide. That protects lanes
+from each other — it does not protect the **primary tree** from two sessions running the suite in it
+at once, which is exactly what happens when several lanes reach their § 7b verification together.
+Measured by Lane C immediately after merging: one failure,
+
+```
+FAILED tests/test_aa4_suite_structural_map.py::test_a_crlf_golden_is_caught_rather_than_hidden_by_the_reader
+E  FileNotFoundError: ...\.pytest-temp\test_a_crlf_golden_is_caught_r0\crlf_governance_map.json
+```
+
+— a file another run's basetemp cleanup had deleted mid-test. It passed in isolation, and the full
+suite then passed 778/0 on a serial re-run. **A `FileNotFoundError` under `.pytest-temp` is a
+collision, not a defect.** Re-run serially before you believe it, and never record the failing count.
+
 **Disk.** Five venvs plus five checkouts. Budget roughly 150–250 MB per lane. Check before you start:
 
 ```powershell
@@ -397,6 +433,29 @@ When C/D conflicts on the frontmatter list: **keep both lanes' row changes**. Th
 must equal its length. Never resolve by taking one side wholesale — that silently reopens or
 falsely closes the other lane's threat.
 
+**What actually happened — D landed first, not C.** The order above is a preference, not a
+guarantee; lanes finish when they finish. Lane D merged at `df191bf889`/`1659dd11f7` and Lane C
+merged second at `25d92e4717`. The collision was real and confined **entirely to the frontmatter** —
+three conflicts (the counters, `remediation_note` + `open_threats`, and `remediated_threats`). The
+register **body auto-merged cleanly**, because each lane edited only its own rows, which is what
+that discipline buys you. Resolution, for the record:
+
+| Field | HEAD (D) | Lane C | Resolved |
+|---|---|---|---|
+| `threats_closed` | 78 | 74 | **79** — both lanes' closures, not either count |
+| `threats_open` | 1 | 5 | **0** |
+| `open_threats` | `[T-6-84]` | `[T-6-20…T-6-70]` | `[]` |
+| `remediated_threats` | D's five | C's one | **all six**, plus T-6-52 |
+
+Note that **neither side's counters were usable as written** — each was computed against a base the
+other had already moved. Recompute from the rows; do not pick a number. Then verify arithmetically
+before committing: `closed + accepted + open == threats_total`, and `len(open_threats) ==
+threats_open`. Lane C ran exactly that check and it is two lines of `yaml.safe_load`.
+
+**If your lane closes the last open row, stop there.** `threats_open: 0` does not authorise you to
+set `status: verified` or tick § Sign-Off. That is a phase-level determination for the plan author
+or the developer, and CLAUDE.md's human-checkpoint rule covers it. Record that it is outstanding.
+
 **After the last merge, re-run the full suite in the primary tree** with the primary venv. Lanes were
 verified in isolation; the merged result was verified by nobody until you do it:
 
@@ -468,6 +527,8 @@ git -C $Repo worktree prune --dry-run -v
 | Symptom | Most likely cause | Action |
 |---|---|---|
 | Lane suite collects 719, not 765, with 4–5 failures on a tree you have not touched | Expected — see § 1a | Record your own before/after delta. Do not "fix" the pre-existing failures inside an unrelated lane. |
+| A brand-new worktree shows **6** failures, two of them `*_WORKTREE_DRIFT` / `worktree_matches_head` | CRLF-on-checkout plus an unrefreshed index — § 1a-bis | Run any git command in the tree and re-measure. They clear without an edit. Do not attribute their disappearance to your change. |
+| `FileNotFoundError` under `.pytest-temp` in the **primary** tree | Another session's suite sharing the same relative basetemp — § 6 | Re-run serially. Passing in isolation confirms it. Never record the collided count. |
 | `git status` shows ` M` on a path you rewrote to LF, but `git diff` shows nothing | Stale index stat-entry after a `-text` pin | Confirm with `git diff --numstat` and `hash-object` vs `ls-files -s`, then `git add` the path — it stages nothing. § 8. |
 | The suite fails right after merging a lane that added a `.gitattributes` pin | The pinned file is still CRLF on disk from an older checkout | Byte-rewrite the newly-pinned paths in Python, per § 8. |
 | Preflight prints a path under `C:\temp\standars\hayes-verify\src` from a lane shell | No lane venv, or you invoked the primary venv's python | Build the lane venv (§ 4 Option 1). Discard any results from that shell. |

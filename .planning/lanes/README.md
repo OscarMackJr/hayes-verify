@@ -10,7 +10,7 @@ plus § Shared Rules below; nothing else is required.
 |---|---|---|---|---|
 | ~~[A](./LaneA.md)~~ | ✅ **Done** — merged `5ec76de811`, suite 765 → 767. Closed a third finding the audit missed: a machine-dependent contract freeze pin | N1, N2, WR-02 sweep | Yes | No |
 | [B](./LaneB.md) | A false comment that survived four quality passes | W5 | Yes | No |
-| [C](./LaneC.md) | A citation gate that never reads the document it protects | T-6-84 | Yes | No |
+| ~~[C](./LaneC.md)~~ | ✅ **Done** — `565415233d` + `e2c6d5693b`, merged `25d92e4717`, suite 776 → 778. Narrow scope taken: this phase's SUMMARY only. Landed **second** into the predicted C/D collision and resolved it keeping both lanes' rows. Phase 6 goes 1 open → **0** | T-6-84 | Yes | No |
 | ~~[D](./LaneD.md)~~ | ✅ **Done** — `df191bf889` + `1659dd11f7`, suite 768 → 776. Option A: the check was written, so no ruling was needed, sought or recorded. Phase 6 goes 7 open → 1 (T-6-84, Lane C's). Also corrected T-6-52's stale status cell, a row this lane did not own | T-6-20/32/44/58/70, T-6-10 | Yes | No — Option A taken |
 | [E](./LaneE.md) | Two superseded planning artifacts still tracked | — | No | No |
 

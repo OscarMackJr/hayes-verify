@@ -19,6 +19,7 @@ rather than re-driving the object store per test.
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 from pathlib import Path
 
@@ -28,7 +29,11 @@ from jsonschema import Draft202012Validator
 from hayes_verify import stream_adapter_aa4 as aa4_module
 from hayes_verify import stream_adapter_cpp3 as cpp3_module
 from hayes_verify import stream_adapter_ruby as ruby_module
-from hayes_verify.stream_git_object_provider import REPOSITORY_ROOT, resolve_object
+from hayes_verify.stream_git_object_provider import (
+    REPOSITORY_ROOT,
+    read_blob_bytes_at,
+    resolve_object,
+)
 from hayes_verify.stream_portfolio_reader import (
     PortfolioStreamSetError,
     load_manifest,
@@ -160,3 +165,137 @@ def test_the_reason_vocabularies_do_not_overlap_across_streams():
     assert all(code.startswith("PORT_AA4_") for code in aa4_codes)
     assert all(code.startswith("PORT_RB_") for code in ruby_codes)
     assert all(code.startswith("PORT_CPP3_") for code in cpp3_codes)
+
+
+# ---- Task 2: the transcribed-not-derived gate -------------------------------------------------
+
+
+def _json_artifacts_by_stream() -> list[tuple[str, str, str]]:
+    """`(stream_id, commit, artifact_path)` for every JSON artifact across the three streams,
+    derived from the manifest so a manifest edit grows or shrinks this list rather than a
+    hand-copied enumeration silently drifting from what it claims to describe."""
+    manifest = load_manifest()
+    return [
+        (stream_id, stream["commit"], artifact_path)
+        for stream_id, stream in manifest["streams"].items()
+        for artifact_path in stream["artifacts"]
+        if artifact_path.endswith(".json")
+    ]
+
+
+def _assert_key_sets_match(expected, actual, path: str = "$") -> None:
+    """Recursively asserts that `expected` and `actual` carry the same key set at every dict node
+    the comparison reaches -- additional to (never a substitute for) the deep-equality assertion
+    each caller also performs, since a key added alongside an unrelated value change could in
+    principle be masked by a coincidental value collision."""
+    if isinstance(expected, dict) and isinstance(actual, dict):
+        assert set(expected) == set(actual), (
+            f"key sets differ at {path}: only-in-independent-parse={set(expected) - set(actual)}, "
+            f"only-in-carried-payload={set(actual) - set(expected)}"
+        )
+        for key in expected:
+            _assert_key_sets_match(expected[key], actual[key], f"{path}.{key}")
+    elif isinstance(expected, list) and isinstance(actual, list):
+        assert len(expected) == len(actual), f"list length differs at {path}"
+        for index, (item_expected, item_actual) in enumerate(zip(expected, actual)):
+            _assert_key_sets_match(item_expected, item_actual, f"{path}[{index}]")
+
+
+def test_the_carried_payload_reproduces_the_pinned_object_bytes(envelopes):
+    """The strongest available form of 'transcribed, not derived': any rename, reorder into a
+    different structure, projection, curation or coercion between the object and the payload makes
+    these two objects unequal. Also asserts no key was added: the two dicts' key sets match at
+    every level the comparison reaches."""
+    json_artifacts = _json_artifacts_by_stream()
+    assert len(json_artifacts) == 4, "expected exactly four JSON artifacts across the three streams"
+
+    envelope_by_stream = {envelope["stream_id"]: envelope for envelope in envelopes}
+    for stream_id, commit, artifact_path in json_artifacts:
+        raw_bytes = read_blob_bytes_at(commit, artifact_path, repository_root=REPOSITORY_ROOT)
+        assert raw_bytes is not None, f"{stream_id}:{artifact_path} did not resolve"
+        independently_parsed = json.loads(raw_bytes)
+
+        carried = envelope_by_stream[stream_id]["detail"]["transcribed_records"][artifact_path]
+        assert carried == independently_parsed
+        _assert_key_sets_match(independently_parsed, carried)
+
+
+def test_the_carried_hash_is_the_hash_of_the_raw_object_not_of_a_reserialization(envelopes):
+    """`aa4_run_record_sink.py`'s `record_sha256` is the canonical-serialization precedent and is
+    deliberately not followed here. The second assertion below is what makes the first one mean
+    something: without it, a provider that hashed a canonical re-serialization would pass a test
+    that recomputed the same re-serialization."""
+    json_artifacts = _json_artifacts_by_stream()
+    envelope_by_stream = {envelope["stream_id"]: envelope for envelope in envelopes}
+
+    for stream_id, commit, artifact_path in json_artifacts:
+        raw_bytes = read_blob_bytes_at(commit, artifact_path, repository_root=REPOSITORY_ROOT)
+        assert raw_bytes is not None
+        raw_sha256 = hashlib.sha256(raw_bytes).hexdigest()
+
+        carried_hash = envelope_by_stream[stream_id]["detail"]["blob_sha256_by_artifact"][
+            artifact_path
+        ]
+        assert carried_hash == raw_sha256
+
+        parsed = json.loads(raw_bytes)
+        reserialized_sha256 = hashlib.sha256(
+            json.dumps(parsed, sort_keys=True).encode("utf-8")
+        ).hexdigest()
+        assert carried_hash != reserialized_sha256
+
+
+def test_the_two_markdown_artifacts_carry_a_hash_and_no_parsed_payload(envelopes):
+    """A document that is not JSON is not silently parsed into one (D7-11)."""
+    manifest = load_manifest()
+    md_artifacts = [
+        artifact_path
+        for artifact_path in manifest["streams"]["aa4"]["artifacts"]
+        if artifact_path.endswith(".md")
+    ]
+    assert len(md_artifacts) == 2
+
+    aa4_envelope = next(e for e in envelopes if e["stream_id"] == "aa4")
+    for artifact_path in md_artifacts:
+        assert artifact_path in aa4_envelope["detail"]["blob_sha256_by_artifact"]
+        assert len(aa4_envelope["detail"]["blob_sha256_by_artifact"][artifact_path]) == 64
+        assert artifact_path not in aa4_envelope["detail"]["transcribed_records"]
+
+
+def test_every_cited_object_resolves_at_reader_level(envelopes):
+    """REF-01's reader-level enforcing check: an unresolvable citation fails here, it is never
+    skipped and never silently dropped."""
+    manifest = load_manifest()
+    expected_pairs = {
+        (stream_id, citation["cited_by_field"])
+        for stream_id, stream in manifest["streams"].items()
+        for citation in stream["citations"]
+    }
+    assert len(expected_pairs) == 9
+
+    collected = [
+        (envelope["stream_id"], citation)
+        for envelope in envelopes
+        for citation in envelope["citations"]
+    ]
+    assert len(collected) == 9
+
+    for stream_id, citation in collected:
+        assert citation["resolution_state"] == "RESOLVED", (
+            f"{stream_id}:{citation['cited_by_field']} did not resolve: {citation}"
+        )
+
+    collected_pairs = {(stream_id, citation["cited_by_field"]) for stream_id, citation in collected}
+    assert collected_pairs == expected_pairs
+
+
+def test_the_ruby_cited_hash_is_verified_end_to_end(envelopes):
+    ruby_envelope = next(e for e in envelopes if e["stream_id"] == "ruby")
+    blob_citation = next(c for c in ruby_envelope["citations"] if c["object_type"] == "blob")
+
+    assert blob_citation["hash_verified"] is True
+    assert blob_citation["stated_sha256"] == blob_citation["computed_sha256"]
+    assert (
+        blob_citation["computed_sha256"]
+        == "cfd8b78daa134eec1b8e8ca9f1e8d4c96161c0ff6a8a91af418e077b6f75eb76"
+    )

@@ -304,6 +304,42 @@ def resolve_object(requested: str, *, repository_root: Path) -> dict:
     }
 
 
+def read_blob_bytes_at(commit: str, path: str, *, repository_root: Path) -> bytes | None:
+    """Read the raw bytes of the blob committed at `<commit>:<path>`, unhashed and unparsed, or
+    `None` when absent.
+
+    This is the D7-14 gate's own raw-bytes seam: a fixture test that wants to compute a hash or a
+    parse over the pinned object with its own code, rather than trusting the digest `read_blob_at`
+    already produced, calls this function directly. `commit` is validated by `_require_object_name`
+    before it reaches `_run_git`'s argv, and the whole `<commit>:<path>` argument is placed after a
+    `--` separator, exactly as `read_blob_at` (below) does -- this is the one place in this module
+    where blob bytes are actually read; `read_blob_at` calls this function rather than duplicating
+    the `cat-file` invocation.
+    """
+    try:
+        _require_object_name(commit)
+    except MalformedObjectNameError:
+        return None
+
+    if not repository_root_confirmed(repository_root):
+        return None
+
+    spec = f"{commit}:{path}"
+    exists_rc, _exists_out, _exists_err = _run_git(
+        "cat-file", "-e", "--", spec, repository_root=repository_root
+    )
+    if exists_rc != 0:
+        return None
+
+    blob_rc, blob_out, _blob_err = _run_git(
+        "cat-file", "blob", "--", spec, repository_root=repository_root
+    )
+    if blob_rc != 0:
+        return None
+
+    return blob_out
+
+
 def read_blob_at(commit: str, path: str, *, repository_root: Path) -> dict:
     """Read the blob committed at `<commit>:<path>`.
 
@@ -312,6 +348,10 @@ def read_blob_at(commit: str, path: str, *, repository_root: Path) -> dict:
     placed after a `--` separator so a path beginning with `-` cannot be read as an option either.
     `blob_sha256` is `hashlib.sha256` over the RAW bytes read, never over a re-serialized parse
     (D7-14) -- the module's central claim, "transcribed, not derived," is checkable exactly here.
+
+    The raw-bytes read itself is delegated to `read_blob_bytes_at` above, so there remains exactly
+    one place in this module where blob bytes are read; this function adds only the hashing and
+    the best-effort JSON parse on top of it.
     """
     result = {
         "commit": commit,
@@ -334,20 +374,10 @@ def read_blob_at(commit: str, path: str, *, repository_root: Path) -> dict:
         result["provider_error"] = REPOSITORY_CONFINEMENT_FAILED
         return result
 
-    spec = f"{commit}:{path}"
-    exists_rc, _exists_out, _exists_err = _run_git(
-        "cat-file", "-e", "--", spec, repository_root=repository_root
-    )
-    if exists_rc != 0:
+    blob_out = read_blob_bytes_at(commit, path, repository_root=repository_root)
+    if blob_out is None:
         return result
     result["blob_present"] = True
-
-    blob_rc, blob_out, _blob_err = _run_git(
-        "cat-file", "blob", "--", spec, repository_root=repository_root
-    )
-    if blob_rc != 0:
-        result["blob_present"] = False
-        return result
 
     result["blob_sha256"] = hashlib.sha256(blob_out).hexdigest()
     result["blob_bytes_length"] = len(blob_out)

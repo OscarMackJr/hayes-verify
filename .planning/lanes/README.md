@@ -1,0 +1,105 @@
+# Lane specs — v1.0 tech-debt discharge
+
+Five independently-ownable work packages derived from `.planning/milestones/v1.0-MILESTONE-AUDIT.md`
+(audit 3, status `tech_debt`) § *What Stands Between This and `complete-milestone`*.
+
+Each lane is written to be handed to a different team without further context. Read your lane file
+plus § Shared Rules below; nothing else is required.
+
+| Lane | Subject | Audit ids | Code? | Human ruling needed? |
+|---|---|---|---|---|
+| [A](./LaneA.md) | Vacuous byte gates — `read_text` where bytes are claimed | N1, N2, WR-02 sweep | Yes | No |
+| [B](./LaneB.md) | A false comment that survived four quality passes | W5 | Yes | No |
+| [C](./LaneC.md) | A citation gate that never reads the document it protects | T-6-84 | Yes | No |
+| [D](./LaneD.md) | Five `mitigate` rows naming no enforcing check | T-6-20/32/44/58/70, T-6-10 | Optional | **Yes, if `accept` is chosen** |
+| [E](./LaneE.md) | Two superseded planning artifacts still tracked | — | No | No |
+
+## Concurrency and file ownership
+
+Lanes A, B, C, E touch disjoint files and may be authored in parallel. **Commits still serialize** —
+this is one working tree, and it is protected (see Shared Rules).
+
+**One known collision:** Lanes C and D both edit
+`.planning/phases/06-d8-gate-closure/06-SECURITY.md`, and both touch its frontmatter
+`open_threats:` list (line 20). Lane C edits the `T-6-84` row; Lane D edits the five sibling rows and
+`T-6-10`. Whichever lands second re-reads the file and reapplies its own edit — do not resolve by
+overwriting the other lane's row.
+
+Lanes A and B both concern the `aa4_run_orchestration` family but touch different files
+(`tests/test_aa4_run_orchestration.py` vs `src/hayes_verify/aa4_run_orchestration.py` +
+`tests/test_aa4_run_orchestration_purity.py`). No conflict.
+
+## Shared Rules — binding on every lane
+
+These are repository invariants from `CLAUDE.md`, not lane preferences. Violating one is a defect
+regardless of whether the lane's own acceptance criteria pass.
+
+**Interpreter binding (T-1-28).** Always `./.venv/Scripts/python.exe`. Never bare `python`. A sibling
+worktree at `C:\temp\standars\hayes-aa4-runtime-promotion\src` shadows `hayes_verify` on the system
+interpreter, so bare `python` silently tests the *wrong repository*. This was measured, not
+hypothesised.
+
+**Protected worktree (T-1-11).** This tree carries unrelated in-progress Wave 2D work. Never run
+`git clean`, `git reset`, `git stash`, or `git checkout --`. Never run `ruff check --fix` or
+repo-wide `ruff check src tests`. Lint only the files your lane edits:
+
+```
+./.venv/Scripts/python.exe -m ruff check <the files you touched>
+```
+
+**Worktree baseline.** `git status --short` opens at **7 modified tracked, 248 untracked**. At lane
+close it must show exactly that plus your own intended changes. Record both counts in your summary.
+
+**Standing scope constraint.** No live run, live evidence acquisition, result persistence, GitHub App
+use against the target repository, workflow dispatch, push, merge, or binding activation is
+authorized. `AA4-BLUTO-ONE-RUN-002` expired unused. Every acceptance criterion below is checkable by
+fixture test, code inspection, or written record — by construction.
+
+**Threat-register rule.** A `mitigate` row must either name the executable check that enforces it (a
+test function, a schema constraint, or a runnable command) or carry `accept` as its disposition with
+a rationale. A `mitigate` row with no named enforcing check must not be written. If your lane's
+mitigation needs a new check, your lane creates it.
+
+**Human checkpoints.** An agent may prepare a recommendation; it may not rule, and it may never
+record a ruling that was not given. If a checkpoint has not been performed, the correct record is
+that it has not been performed.
+
+## Shared quality practices — earned in v1.0, apply to every lane
+
+These are the retrospective's findings. They are the reason this debt exists; ignoring them
+regenerates it.
+
+1. **Observe the regression test failing before the fix.** Not "a test that would fail" — one
+   demonstrated red against the pre-fix behaviour. Paste the failure output into your summary. This
+   caught vacuous tests repeatedly in v1.0, including several the plans themselves specified.
+2. **Ask "what mutation would make this fail?" of every control you write or touch.** If nothing
+   answers, the gate is decorative. **A check that cannot fail is indistinguishable from a check that
+   passes** — this is v1.0's single top lesson.
+3. **A control must *call* the predicate it validates, never restate it.** "Assert the property would
+   be detected" enforces nothing; "assert the detector detects it" does. Three instances shipped and
+   passed review in v1.0 (T-4-45, T-6-52, CR-01's sibling).
+4. **Sweep the repository for the shape of your fix, not just the file that surfaced it.** Every v1.0
+   fix pass left a sibling instance untouched — that is precisely why Lane A exists.
+5. **Ship the negative control in the same commit as the gate.** Where this was done, gates held.
+6. **Record what your green result does *not* prove**, in the artifact itself. A future reader has
+   only the document.
+7. **Reconcile plan-time documents at close.** Anything written before the work is a prediction.
+
+## Test baseline
+
+| Command | Expected |
+|---|---|
+| `./.venv/Scripts/python.exe -m pytest -q` | **765 passed**, 0 failed, 0 skipped |
+| `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock` | **765 passed** — identical count (D5-10 offline equality) |
+
+Both must hold at lane close, with the count raised by exactly the tests your lane adds.
+
+**Known flake:** `test_injected_fsmonitor_config_cannot_execute_a_program` skips
+non-deterministically under load (observed once in four full-suite runs). A `0 skipped` attestation
+is reproducible but not guaranteed. Do not chase it; note it if you see it.
+
+## Commit convention
+
+Match existing history: `fix(NN): <what changed>` for code, `docs(phase-NN): <what changed>` for
+records. Stage by explicit path — never `git add -A`, which would sweep 248 unrelated untracked
+paths. One atomic commit per closed finding.

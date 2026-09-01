@@ -272,6 +272,7 @@ None yet.
 | # | Description | Date | Commit | Directory |
 |---|-------------|------|--------|-----------|
 | 260828-cvw | Add missing T-1-19 launcher-literal gate and T-1-22 capsys AST gate; correct 01-06 phase-file enumeration to 14 | 2026-08-28 | 047e17c116 | [260828-cvw-add-the-missing-t-1-19-grep-gate-and-t-1](./quick/260828-cvw-add-the-missing-t-1-19-grep-gate-and-t-1/) |
+| 260831-lanes | Author five independently-ownable lane specs (A–E) discharging the v1.0 `tech_debt` backlog, each carrying spec, testing, design practices, and acceptance criteria | 2026-08-31 | — | [lanes/](./lanes/) |
 
 ## Deferred Items
 

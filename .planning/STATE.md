@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v2.0
 milestone_name: Portfolio Convergence
 status: planning
-last_updated: "2026-09-01T18:15:37.045Z"
-last_activity: 2026-09-01
+stopped_at: Phase 7 context gathered
+last_updated: "2026-09-01T18:45:41.076Z"
+last_activity: 2026-09-01 — Milestone v2.0 roadmap created (3 phases, 14 requirements, all mapped)
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
-  percent: 0
 ---
 
 # Project State
@@ -289,8 +289,8 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-08-31 (resume session)
-Stopped at: Phase 6 verified — `06-VERIFICATION.md` written, **status passed, 5/5 ROADMAP success
+Last session: 2026-09-01T18:45:41.058Z
+Stopped at: Phase 7 context gathered
 criteria**, 0 gaps, 0 blockers. Every claim re-measured against the live tree at `96b274e060`
 rather than quoted from SUMMARYs: the ten gates the implementation review cites were re-run
 individually (10 passed), all four pin attestations re-executed (all exit 0), the preservation
@@ -415,7 +415,7 @@ this session opened with. 15 commits (11 fixes, 4 docs), every one staged by exp
 
 Next: `/gsd:secure-phase 4`, then `3` and `6`; then `/gsd:validate-phase 6`; then
 `/gsd:complete-milestone v1.0`.
-Resume file: None
+Resume file: .planning/phases/07-stream-evidence-readers/07-CONTEXT.md
 
 ## Operator Next Steps
 

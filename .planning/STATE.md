@@ -1,18 +1,16 @@
 ---
 gsd_state_version: 1.0
-milestone: v1.0
-milestone_name: Complete AA4 work - D8 implementation and readiness
-status: Awaiting next milestone
-stopped_at: v1.0.1 tagged — the lane wave, Phase 6 sign-off and the item 5 ruling; suite 778, 8 of
-  19 debt items discharged, 11 remain. v1.0 left standing at its ship point, not re-pointed
-last_updated: "2026-09-01T02:46:33.592Z"
-last_activity: 2026-09-01 — Cut v1.0.1 at c40a4eb8cb; complete-milestone had already run at v1.0
+milestone: v2.0
+milestone_name: Portfolio Convergence
+status: planning
+last_updated: "2026-09-01T18:15:37.045Z"
+last_activity: 2026-09-01
 progress:
-  total_phases: 6
-  completed_phases: 6
-  total_plans: 53
-  completed_plans: 53
-  percent: 100
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
@@ -22,14 +20,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-08-27)
 
 **Core value:** A missing target identity, reviewer authority, evidence, runtime binding, or execution authorization must always produce a governed stop — never an inferred PASS or FAIL.
-**Current focus:** None — v1.0 shipped 2026-09-01. Next milestone undefined; run `/gsd:new-milestone`.
+**Current focus:** v2.0 Portfolio Convergence (PORT-01..04) — a read-only federated assurance layer over the AA4, Ruby and C++ streams, referencing their committed evidence and creating none. Promoted from Deferred and re-sequenced ahead of D9-01..03 on 2026-09-01. v1.0 remains shipped and tagged (`v1.0`, `v1.0.1`).
 
 ## Current Position
 
-Phase: Milestone v1.0 complete
+Phase: Not started (defining requirements)
 Plan: —
-Status: Awaiting next milestone
-Last activity: 2026-09-01 — Completed quick task 260901-ejo: Lane E — retire two superseded planning artifacts (Option 1)
+Status: Defining requirements
+Last activity: 2026-09-01 — Milestone v2.0 started
 
 ## Performance Metrics
 
@@ -422,4 +420,5 @@ Resume file: None
 ## Operator Next Steps
 
 - Start the next milestone with /gsd-new-milestone
+
 | 260901-wr-item5 | Item 5 ruled — the last substantive item in v1.0. Developer chose *annotate as superseded only* over correct / accept-as-shipped. WR-04 and WR-03's prose half in `docs/aa4-d8-corrected-readiness-declaration.md` stand byte-identical (57 insertions, **0 deletions** — the property that makes "unaltered" checkable rather than asserted), each now carrying a dated `Superseded 2026-09-01` note naming what is false, what is true, and the gate that enforces the narrowed claim. A working-tree draft of the *correct* option was discarded to do this. Item 5 only: status `tech_debt`, the frontmatter counters, and the other eleven debt items remain un-ruled. Suite 778, delta zero | 2026-09-01 | 3d5dcc701f | [milestones/v1.0-MILESTONE-AUDIT.md](./milestones/v1.0-MILESTONE-AUDIT.md) |

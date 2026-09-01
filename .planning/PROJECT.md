@@ -16,6 +16,41 @@ A missing target identity, reviewer authority, evidence, runtime binding, or
 execution authorization must always produce a **governed stop** — never an
 inferred PASS or FAIL.
 
+## Current Milestone: v2.0 Portfolio Convergence
+
+**Goal:** A read-only federated assurance layer across the AA4, Ruby, and C++ streams that
+references each stream's committed evidence rather than creating any, behind a distinct portfolio
+certification gate.
+
+**Target features:**
+
+- Read-only evidence adapters per stream — AA4 (D8 closure record and authorization ledger), Ruby
+  (the RB-6G closure chain), C++ (CPP3 closeout `b51c050f63`)
+- Identity preservation — each stream's immutable target, authorization, reviewer, evidence, and
+  certification carried through unchanged (PORT-02)
+- Reference-not-create — the layer cites stream artifacts and never re-derives, re-runs, or
+  re-certifies them (PORT-03)
+- Technical coverage matrix and executive certification behind a distinct portfolio gate (PORT-04)
+
+**Sequencing decision, 2026-09-01.** PORT-01..04 is re-sequenced **ahead of** D9-01..03. The prior
+ordering (§ Out of Scope, "planned for after D9") parked the portfolio layer behind a gate this
+repository cannot open: D9 rests on four prerequisites — a fresh attributable authorization, a
+distinct reviewer identity, the reconstructed target tuple, and a provisioned secure-edit helper —
+and v1.0's readiness declaration states that none of the four is inside this repository's power to
+change. PORT has no technical dependency on D9: it is read-only, creates no evidence, and a layer
+that cites AA4's `0 executions` and `BLOCKED` state is as valid as one citing a completed run. That
+is what fail-closed federation means.
+
+**Why it is buildable now.** All three evidence chains are in this repository's object store,
+verified rather than assumed: `b51c050f63` ("Close CPP3 demonstration roadmap") resolves here and
+carries `cpp3_roadmap_closeout_review.json`, and the Ruby governance chain (RB-6G15 → 6G16 → 6G17A
+→ 6G17B → final closure) is in the same history. Federation here means reading committed objects,
+not reaching across repositories.
+
+**Hard boundary, carried from v1.0.** A CPP3 or RB-6G18 result is **not** AA4 authority, and the
+closed Ruby and C++ streams are never reworked. The layer references; it never re-derives. PORT-02
+is what enforces this.
+
 ## Current State
 
 **Shipped: v1.0 — AA4 D8 Implementation & Readiness (2026-09-01).** 6 phases, 53 plans, 114 tasks,
@@ -70,14 +105,20 @@ All six shipped. See [`milestones/v1.0-ROADMAP.md`](./milestones/v1.0-ROADMAP.md
 
 <!-- Current scope. Building toward these. Fresh REQ-IDs come with the next milestone. -->
 
-*None. v1.0 shipped every Active requirement. The next milestone's scope is undefined until
-`/gsd:new-milestone` runs; the two deferred groups below are candidates, not commitments.*
+*v1.0 shipped every prior Active requirement. v2.0's scope is PORT-01..04, promoted from Deferred on
+2026-09-01 and re-sequenced ahead of D9 — see § Current Milestone for why.*
+
+- **PORT-01**: Read-only federated assurance layer across AA4, Ruby, and C++
+- **PORT-02**: Layer preserves each stream's immutable target, authorization, reviewer, evidence,
+  and certification
+- **PORT-03**: Layer references stream evidence and approvals rather than creating them
+- **PORT-04**: Technical coverage matrix and executive certification behind a distinct portfolio
+  certification gate
 
 - **Deferred — D9-01..03 (One-Run Request Package):** assemble the artifact set a fresh one-run
   authorization request requires, bound to a reconstructed and verified target tuple, submission
-  remaining a human governance action. Blocked on four external prerequisites v1.0 enumerated.
-- **Deferred — PORT-01..04 (Portfolio Convergence):** read-only federated assurance layer across the
-  AA4, Ruby, and C++ streams, referencing stream evidence rather than creating it.
+  remaining a human governance action. Blocked on four external prerequisites v1.0 enumerated, none
+  of which this repository can change. Deferred behind PORT rather than ahead of it.
 
 ### Out of Scope
 
@@ -87,11 +128,11 @@ All six shipped. See [`milestones/v1.0-ROADMAP.md`](./milestones/v1.0-ROADMAP.md
 - **Issuing, requesting, or consuming an execution authorization** — authority is granted by a human through governance, never by this milestone
 - **Live evidence acquisition, result persistence, or assessment** — gated behind the same absent authorization
 - **Workflow dispatch, push, merge, or binding activation** — explicitly prohibited by the handoff, including "merely to test the migrated environment"
-- **D9 and the one-run request package** — a downstream milestone; D8 must close first
+- **D9 and the one-run request package** — a downstream milestone; D8 closed in v1.0, but D9's four prerequisites are all outside this repository's power, so it stays deferred behind v2.0 rather than ahead of it
 - **DPAPI secure-edit-helper repair (`0x8009000B` / `NTE_BAD_KEY_STATE`)** — an environment provisioning prerequisite handled through the helper's approved setup path, not a code deliverable; no DPAPI key copying or profile-protection deletion
 - **Target revision selection or replacement** — the target tuple is immutable and reconstructed from Git objects, never chosen
 - **Ruby (RB-6G18) and C++ (CPP3) work** — closed streams; their authority is not AA4 authority
-- **Portfolio convergence layer** — planned for after D9, read-only and fail-closed, not active authority
+- ~~**Portfolio convergence layer** — planned for after D9~~ — **promoted to v2.0 scope on 2026-09-01** and re-sequenced ahead of D9; still read-only and fail-closed, and still **not active authority**. The read-only, fail-closed, and not-active-authority constraints survive the promotion unchanged — only the ordering changed
 - **Wave 2D evaluator registry work** — unrelated pre-existing workstream in this same worktree
 
 ## Context
@@ -203,4 +244,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-09-01 after the v1.0 milestone completed — 6 phases, 53 plans, 114 tasks, 33/33 requirements, suite 765 passed offline and identical under `-p tests.aa4_suite_netblock`. The D8 gate is closed by `docs/aa4-d8-implementation-review.md` and `docs/aa4-d8-corrected-readiness-declaration.md`. Both blocking human rulings were re-presented separately at Phase 6's GATE-02 on 2026-08-31 and independently declined ("Decline to rule now"), recorded as `RULING NOT PERFORMED` — terminal under D3-29/D4-15/D6-06 completion semantics, not pending; `sealed_blocked_record_persistence` correspondingly remains `explicitly still open` in the committed closure record. Milestone closed as `tech_debt` with the debt enumerated rather than smoothed over. AA4 executions remain 0.*
+*Last updated: 2026-09-01 opening milestone v2.0 (Portfolio Convergence, PORT-01..04), promoted from Deferred and re-sequenced ahead of D9-01..03; v1.0 remains shipped and tagged at `v1.0` / `v1.0.1`, suite 778, 8 of 19 tech-debt items discharged. Previously updated: 2026-09-01 after the v1.0 milestone completed — 6 phases, 53 plans, 114 tasks, 33/33 requirements, suite 765 passed offline and identical under `-p tests.aa4_suite_netblock`. The D8 gate is closed by `docs/aa4-d8-implementation-review.md` and `docs/aa4-d8-corrected-readiness-declaration.md`. Both blocking human rulings were re-presented separately at Phase 6's GATE-02 on 2026-08-31 and independently declined ("Decline to rule now"), recorded as `RULING NOT PERFORMED` — terminal under D3-29/D4-15/D6-06 completion semantics, not pending; `sealed_blocked_record_persistence` correspondingly remains `explicitly still open` in the committed closure record. Milestone closed as `tech_debt` with the debt enumerated rather than smoothed over. AA4 executions remain 0.*

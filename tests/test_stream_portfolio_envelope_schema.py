@@ -1,0 +1,154 @@
+import copy
+import json
+from pathlib import Path
+
+import pytest
+from jsonschema import Draft202012Validator
+from jsonschema.exceptions import ValidationError
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+SCHEMA = REPO_ROOT / "schemas" / "stream_portfolio_envelope.schema.json"
+
+
+def _schema() -> dict:
+    return json.loads(SCHEMA.read_text(encoding="utf-8-sig"))
+
+
+def _anchor_status(*, reachable: bool, anchoring_worktree: str | None) -> dict:
+    return {
+        "commit": "c40a4eb8cbd78d1023c51e7f59a9b447a130fd8b" if reachable else "b51c050f639b1c8dfe9440296021b928f6f8aec6",
+        "reachable_from_ref": reachable,
+        "containing_refs": ["refs/tags/v1.0.1"] if reachable else [],
+        "is_ancestor_of_head": reachable,
+        "anchoring_worktree": anchoring_worktree,
+        "anchoring_worktree_measured_utc": "2026-09-01" if anchoring_worktree else None,
+    }
+
+
+def _detail(*, pinned_commit: str) -> dict:
+    return {
+        "pinned_commit": pinned_commit,
+        "artifact_paths": ["schemas/aa4_one_run_authorization.json"],
+        "transcribed_records": {"status": "expired"},
+        "blob_sha256_by_artifact": {
+            "schemas/aa4_one_run_authorization.json": "0" * 64,
+        },
+    }
+
+
+def _resolved_record() -> dict:
+    return {
+        "schema_version": "1.0.0",
+        "module": "stream_adapter_aa4",
+        "stream_id": "aa4",
+        "read_state": "RESOLVED",
+        "stream_recorded_state": [
+            {
+                "declared_by": "schemas/aa4_one_run_authorization.json",
+                "field_path": "status",
+                "value": "expired",
+            }
+        ],
+        "anchor_status": _anchor_status(reachable=True, anchoring_worktree=None),
+        "citations": [],
+        "cross_stream_assertions": [],
+        "reasons": [],
+        "primary_reason": None,
+        "detail": _detail(pinned_commit="c40a4eb8cbd78d1023c51e7f59a9b447a130fd8b"),
+    }
+
+
+def _blocked_record() -> dict:
+    return {
+        "schema_version": "1.0.0",
+        "module": "stream_adapter_cpp3",
+        "stream_id": "cpp3",
+        "read_state": "BLOCKED",
+        "stream_recorded_state": [
+            {
+                "declared_by": "generated/cpp-benchmark/cpp3/roadmap-closeout-review/cpp3_roadmap_closeout_review.json",
+                "field_path": "status",
+                "value": "COMPLETE",
+            }
+        ],
+        "anchor_status": _anchor_status(
+            reachable=False, anchoring_worktree="C:/temp/hayes-rb0-benchmark"
+        ),
+        "citations": [
+            {
+                "cited_by_field": "review_git_blob_oid",
+                "recorded_form": "1dec42d374b48f81c0922cf2eb05290f43fe4291",
+                "object_name": "1dec42d374b48f81c0922cf2eb05290f43fe4291",
+                "object_type": "blob",
+                "resolution_state": "AMBIGUOUS",
+                "match_count": 2,
+                "stated_sha256": None,
+                "computed_sha256": None,
+                "hash_verified": None,
+            }
+        ],
+        "cross_stream_assertions": [],
+        "reasons": [
+            {
+                "code": "PORT_CPP3_CITATION_AMBIGUOUS",
+                "message": "review_git_blob_oid matched more than one object.",
+                "detail": {},
+            }
+        ],
+        "primary_reason": "PORT_CPP3_CITATION_AMBIGUOUS",
+        "detail": _detail(pinned_commit="b51c050f639b1c8dfe9440296021b928f6f8aec6"),
+    }
+
+
+def test_schema_is_itself_valid():
+    Draft202012Validator.check_schema(_schema())
+
+
+def test_resolved_record_validates():
+    Draft202012Validator(_schema()).validate(_resolved_record())
+
+
+def test_blocked_record_validates():
+    Draft202012Validator(_schema()).validate(_blocked_record())
+
+
+def test_unknown_top_level_field_is_rejected():
+    record = copy.deepcopy(_resolved_record())
+    record["stray_field"] = "should not be here"
+    with pytest.raises(ValidationError, match="Additional properties are not allowed"):
+        Draft202012Validator(_schema()).validate(record)
+
+
+def test_blocked_record_without_reasons_is_rejected():
+    record = copy.deepcopy(_blocked_record())
+    record["reasons"] = []
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(record)
+
+
+def test_resolved_record_carrying_a_primary_reason_is_rejected():
+    record = copy.deepcopy(_resolved_record())
+    record["primary_reason"] = "PORT_AA4_STRAY_REASON"
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(record)
+
+
+def test_resolved_record_with_no_recorded_state_is_rejected():
+    record = copy.deepcopy(_resolved_record())
+    record["stream_recorded_state"] = []
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(record)
+
+
+def test_an_aa4_prefixed_module_name_is_rejected():
+    record = copy.deepcopy(_resolved_record())
+    record["module"] = "aa4_real_evidence"
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(record)
+
+
+def test_a_citation_with_an_unknown_field_is_rejected():
+    record = copy.deepcopy(_blocked_record())
+    record["citations"][0]["extra_field"] = "should not be here"
+    with pytest.raises(ValidationError, match="Additional properties are not allowed"):
+        Draft202012Validator(_schema()).validate(record)

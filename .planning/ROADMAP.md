@@ -19,7 +19,7 @@ stream's committed evidence rather than creating any. Re-sequenced ahead of D9-0
 prerequisites are all outside this repository's power to change. All three evidence chains are in
 this repository's object store — verified, not assumed.
 
-- [ ] Phase 7: Stream Evidence Readers (0/? plans)
+- [ ] Phase 7: Stream Evidence Readers (0/10 plans)
 - [ ] Phase 8: Identity Preservation & Non-Substitution (0/? plans)
 - [ ] Phase 9: Coverage Matrix & Portfolio Certification Gate (0/? plans)
 
@@ -29,6 +29,23 @@ this repository's object store — verified, not assumed.
 objects and produces one governed envelope per stream, with every citation proven to resolve.
 
 **Requirements:** ADAPT-01, ADAPT-02, ADAPT-03, ADAPT-04, ADAPT-05, REF-01
+
+**Plans:** 10 plans
+
+Plans:
+- [ ] 07-01-PLAN.md — Portfolio envelope schema, its gates, and the pinned stream manifest
+- [ ] 07-02-PLAN.md — Impure git object provider and its capability-boundary gates
+- [ ] 07-03-PLAN.md — Provider real-git behaviour, confinement gates, phase governance file
+- [ ] 07-04-PLAN.md — AA4 stream adapter and ADAPT-03's behaviour gates
+- [ ] 07-05-PLAN.md — Ruby stream adapter, cited-hash verification, cross-stream assertions
+- [ ] 07-06-PLAN.md — C++ stream adapter and the persistent-evidence boundary
+- [ ] 07-07-PLAN.md — Adapters purity gate and the reader composition root
+- [ ] 07-08-PLAN.md — Reader integration gates: cardinality, citations, hash identity, anchor status
+- [ ] 07-09-PLAN.md — D7-18's negative controls and the reason-code coverage gate
+- [ ] 07-10-PLAN.md — Anchor-fragility recommendation, phase governance gates, human checkpoint
+
+Waves are strictly sequential (1–10). Two plans running pytest concurrently in this tree would
+collide on the fixed `--basetemp=.pytest-temp` path, so no two plans share a wave.
 
 **Success criteria:**
 
@@ -114,14 +131,14 @@ prepares a recommendation and never records a ruling.
 | 4. Run Orchestration | v1.0 | 9/9 | Complete | 2026-08-30 |
 | 5. Fixture Test Suite & Static Verification | v1.0 | 17/17 | Complete | 2026-08-31 |
 | 6. D8 Gate Closure | v1.0 | 7/7 | Complete | 2026-08-31 |
-| 7. Stream Evidence Readers | v2.0 | 0/? | Not started | — |
+| 7. Stream Evidence Readers | v2.0 | 0/10 | Planned | — |
 | 8. Identity Preservation & Non-Substitution | v2.0 | 0/? | Not started | — |
 | 9. Coverage Matrix & Portfolio Certification Gate | v2.0 | 0/? | Not started | — |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).
 
-**v2.0 in progress:** 3 phases · 14 requirements · all mapped, none started.
+**v2.0 in progress:** 3 phases · 14 requirements · all mapped, Phase 7 planned (10 plans, 25 tasks).
 
 ## Standing Scope Constraint
 

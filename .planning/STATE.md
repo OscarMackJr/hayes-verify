@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v2.0
 milestone_name: Portfolio Convergence
 status: executing
-stopped_at: Completed 07-04-PLAN.md
-last_updated: "2026-09-01T22:33:33.071Z"
+stopped_at: Completed 07-05-PLAN.md
+last_updated: "2026-09-01T22:51:20.304Z"
 last_activity: 2026-09-01
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 10
-  completed_plans: 4
-  percent: 40
+  completed_plans: 5
+  percent: 50
 ---
 
 # Project State
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 ## Current Position
 
 Phase: 07 (stream-evidence-readers) — EXECUTING
-Plan: 5 of 10
+Plan: 6 of 10
 Status: Ready to execute
 Last activity: 2026-09-01
 
@@ -109,6 +109,7 @@ Last activity: 2026-09-01
 | Phase 07 P02 | 45min | 2 tasks | 2 files |
 | Phase 07 P03 | 70min | 3 tasks | 2 files |
 | Phase 07 P04 | 55min | 2 tasks | 2 files |
+| Phase 07 P05 | 70min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -241,6 +242,8 @@ Recent decisions affecting current work:
 - [Phase 07-03]: _PHASE_SANCTIONED_IMPORTS pins exactly the two files D7-10 named (the provider and its own test file); the third stream_-stemmed file (test_stream_portfolio_envelope_schema.py) imports no network-capable module and is correctly absent from the map — Confirms the non-vacuity/equality discipline works both ways: a legitimate non-offender is silently excluded, not silently admitted
 - [Phase 07-04]: PINNED_COMMIT and ARTIFACT_PATHS declared as the AA4 adapter's own literal Final constants, matching schemas/stream_manifest.json's aa4 entry but not derived from it (this module is pure, cannot read files) -- cross-checked by test_module_constants_match_the_manifest_pinned_values
 - [Phase 07-04]: anchor_status's manifest-pinned anchoring_worktree/anchoring_worktree_measured_utc arrive through the same snapshot['anchor'] dict the seam returns (injected by the test's _real_seam wrapper), keeping the adapter's Protocol at exactly one zero-argument seam rather than adding a second one
+- [Phase 07-05]: CITATIONS declared as a new Final constant on the Ruby adapter, duplicating stream_manifest.json's ruby citation data (mirrors PINNED_COMMIT/ARTIFACT_PATHS precedent), cross-checked by a dedicated test
+- [Phase 07-05]: The snapshot citation's "stated_sha256" key carries the manifest-pinned field path (or None), not the value -- the pure adapter walks that path through its own transcribed record to get the actual stated hash, keeping the impure provider ignorant of any stream's record shape
 
 ### Pending Todos
 
@@ -300,8 +303,8 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-09-01T22:33:33.050Z
-Stopped at: Completed 07-04-PLAN.md
+Last session: 2026-09-01T22:51:20.290Z
+Stopped at: Completed 07-05-PLAN.md
 criteria**, 0 gaps, 0 blockers. Every claim re-measured against the live tree at `96b274e060`
 rather than quoted from SUMMARYs: the ten gates the implementation review cites were re-run
 individually (10 passed), all four pin attestations re-executed (all exit 0), the preservation

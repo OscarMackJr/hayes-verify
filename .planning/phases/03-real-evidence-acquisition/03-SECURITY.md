@@ -5,20 +5,32 @@ audited: 2026-08-31
 threats_total: 63
 threats_closed: 60
 threats_accepted: 2
-threats_open: 1
+threats_open: 0
 asvs_level: not-configured
-status: issues_found
+status: secured
+remediated: 2026-08-31
+remediation_note: "T-3-56 closed by remediation after the audit — see § Remediation 2026-08-31.
+  Commit 6f436695e5 adds tests/test_aa4_real_evidence_purity.py::
+  test_gate_f_one_states_its_narrower_true_claim_and_names_the_other_half, a three-arm __doc__
+  gate whose third arm asserts the claim is still factually true rather than merely still written.
+  All three arms demonstrated firing. Suite 764 → 765 passed."
 audit_mode: verify-only
 register_authored_at_plan_time: true
 suite_at_audit: "764 passed, 0 failed, 0 skipped"
-open_threats:
+open_threats: []
+remediated_threats:
   - id: T-3-56
     category: Repudiation
-    reason: "`mitigate` row whose only enforcing artefact is a docstring requirement. No test, no
-      schema constraint, no runnable command. The invariant holds today (verified by reading
+    closed: 2026-08-31
+    commit: 6f436695e5
+    was: "`mitigate` row whose only enforcing artefact is a docstring requirement. No test, no
+      schema constraint, no runnable command. The invariant held (verified by reading
       tests/test_aa4_real_evidence_purity.py:256-263 and by measuring that `read_text` is genuinely
       absent from FORBIDDEN_CALLS), but nothing in the tree would fail if it stopped holding. Same
       class as Phase 4's T-4-66."
+    now: "tests/test_aa4_real_evidence_purity.py::
+      test_gate_f_one_states_its_narrower_true_claim_and_names_the_other_half — asserts against
+      __doc__ rather than file text, so a comment cannot satisfy it."
 accepted_risks:
   - id: AR-01
     threat: T-3-10
@@ -615,7 +627,50 @@ it verified a row rather than name what enforces it, the row has no enforcing ch
       dispositions, re-measured; **none created by this audit**)
 - [x] Trust boundaries consolidated (33 distinct entries across eight plans)
 - [x] Verification depth stated per row (D = 32, R = 31, C = 0)
-- [ ] `threats_open: 0` confirmed — **1 open (T-3-56)**
+- [x] `threats_open: 0` confirmed — T-3-56 closed by remediation 2026-08-31 (`6f436695e5`); see
+  § Remediation 2026-08-31
+
+---
+
+## Remediation 2026-08-31 — T-3-56 closed
+
+Applied after the audit, in the same session. **The T-3-56 section above describes the
+pre-remediation state and is retained unedited as the audit record.**
+
+`tests/test_aa4_real_evidence_purity.py::test_gate_f_one_states_its_narrower_true_claim_and_names_the_other_half`
+asserts against `__doc__`, never file text, so a comment cannot satisfy the check — the mechanism
+`tests/test_aa4_suite_offline.py` already established for this shape of requirement.
+
+Three arms, because the requirement has three separable ways to rot, **each demonstrated firing**:
+
+| Arm | What it guards | Regression injected | Result |
+|---|---|---|---|
+| 1 | the narrower claim is stated | `"never its capability in general"` removed from the docstring | `AssertionError` |
+| 2 | the cited other half resolves | `test_every_seam_call_signature_is_zero_argument` renamed away in its own file | `AssertionError` (file restored byte-for-byte) |
+| 3 | **the claim is still factually true** | `read_text` added to `FORBIDDEN_CALLS` | `AssertionError` |
+
+Arm 3 is what makes this a gate over the property rather than a string comparison over prose. If
+`read_text` were ever added to `FORBIDDEN_CALLS`, `assert_pure` would begin detecting an injected
+`Path` read, the docstring's careful understatement would become false, and a reader would be
+misled in the *opposite* direction — an under-claim presented as a limit. Arm 3 catches that; arms
+1 and 2 alone would not.
+
+**Deviation recorded.** `tests/test_aa4_real_evidence_purity.py` is one of D5-04's 21 extended-pin
+paths. That pin is a plan-verify `git diff --quiet` command, **not a suite gate** — the suite never
+runs it — and it exists to stop a phase editing a prior phase's files mid-execution. This edit is a
+security remediation outside any phase execution, closing that same phase's own open threat.
+Recorded here rather than done silently.
+
+**Final register: 60 mitigated + 1 remediated + 2 accepted = 63 dispositioned. `threats_open: 0`.**
+
+### Still worth acting on, though not a threat gap
+
+T-3-37 is CLOSED on its named runnable command, and that command genuinely discriminates. But the
+audit measured that **replacing `_merge_detail` with last-write-wins leaves the full suite green at
+765 passed**, because nothing in `tests/` reads `envelope["detail"]["by_code"]` — independently
+confirmed, zero references. The register row is satisfied; the suite has a real hole behind it. A
+dedicated assertion on the merged detail structure would close it. Not required for
+`threats_open: 0`, and deliberately not bundled into this remediation.
 - [ ] `status: verified` set in frontmatter — **`issues_found`**
 
 **Approval:** withheld pending closure of **T-3-56**. It closes either by writing the check — the

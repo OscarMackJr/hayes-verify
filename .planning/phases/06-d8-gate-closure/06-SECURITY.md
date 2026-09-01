@@ -3,14 +3,26 @@ phase: 06
 slug: d8-gate-closure
 audited: 2026-08-31
 threats_total: 85
-threats_closed: 72
+threats_closed: 73
 threats_accepted: 6
-threats_open: 7
+threats_open: 6
 asvs_level: not-configured
 status: issues_found
 register_origin: register_authored_at_plan_time
 suite_at_audit: "764 passed, 0 failed, 0 skipped"
-open_threats: [T-6-20, T-6-32, T-6-44, T-6-52, T-6-58, T-6-70, T-6-84]
+remediated: 2026-08-31
+remediation_note: "T-6-52 closed by remediation after the audit (commit 6f436695e5) — see
+  § Remediation 2026-08-31. `_unexpected_one_run_paths` now takes the allowlist as a parameter so
+  the control drives the real predicate instead of restating its set arithmetic. Demonstrated: with
+  `_SWEEP_SKIP_DIRS` widened to swallow the repository, the real assertion and the OLD control both
+  stay green while the new control fails. Suite 764 → 765 passed. The six remaining open rows are
+  unchanged."
+open_threats: [T-6-20, T-6-32, T-6-44, T-6-58, T-6-70, T-6-84]
+remediated_threats:
+  - id: T-6-52
+    category: Elevation of Privilege
+    closed: 2026-08-31
+    commit: 6f436695e5
 accepted_risks: []
 accepted_risks_note: "This audit created NO acceptance. The six rows counted in `threats_accepted`
   carry `accept` in their own plan registers (T-6-22, T-6-34, T-6-46, T-6-60, T-6-72, T-6-85); this
@@ -248,6 +260,39 @@ are given here.
 
 ---
 
+## Remediation 2026-08-31 — T-6-52 closed
+
+Applied after the audit, in the same session, commit `6f436695e5`. **The T-6-52 section below
+describes the pre-remediation state and is retained unedited as the audit record.** The other six
+open rows are untouched.
+
+`_unexpected_one_run_paths` now takes `allowlist` as a parameter defaulting to
+`_ONE_RUN_PATH_ALLOWLIST`, so the non-vacuity control drives **that function** with an empty
+allowlist instead of restating its set arithmetic inline. Every existing call site is unchanged in
+behaviour. The control now asserts three things: the sweep finds something, it reaches the committed
+authorization of record, and it surfaces nothing the real allowlist would not permit.
+
+**Demonstrated, with `_SWEEP_SKIP_DIRS` widened to swallow the repository** — a regression that
+makes the glob reach nothing:
+
+| | result | verdict |
+|---|---|---|
+| real assertion `unexpected == []` | `True` | stays **green** — cannot see it |
+| OLD control (inline set arithmetic) | `True` | stays **green** — the defect |
+| NEW control (`assert swept_with_no_allowlist`) | `False` | **fails**, as it must |
+
+That the *real assertion* also stays green is the point: `assert unexpected == []` is a negative,
+and a negative over a sweep that reached nothing is indistinguishable from success. Only a control
+that drives the sweep can tell those apart, and the old one did not drive anything.
+
+**This is the third instance of this exact shape in the milestone** — after Phase 4's T-4-45 (a
+"synthetic offender control on the same predicate" that re-implemented the predicate) and the
+CR-01 sibling found in Phase 6's own code review. Worth naming as a recurring pattern rather than
+three coincidences: a control written as *"assert the property would be detected"* rather than
+*"assert the detector detects it"* passes review, passes verification, and enforces nothing.
+
+---
+
 ## Open Threats (BLOCKERS)
 
 Seven rows. Six are one finding repeated, and one is its own.
@@ -301,6 +346,9 @@ a *different repository*.
 human did not give is the T-1-07 failure mode this repository exists to catch.
 
 ### T-6-52 — Elevation of Privilege — the named non-vacuity control restates arithmetic instead of calling the predicate
+
+> **CLOSED 2026-08-31 by remediation (`6f436695e5`).** See § Remediation 2026-08-31 above. The
+> section below is the audit record of why it was raised and is retained unedited.
 
 **Row claims:** `::test_no_one_run_request_artifact_was_produced` and
 `::test_neither_record_contains_a_request_template`, "with `::test_the_absence_sweep_catches_a_synthetic_offender`

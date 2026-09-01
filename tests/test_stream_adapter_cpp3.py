@@ -1,0 +1,479 @@
+"""Behavioural fixture suite for `hayes_verify.stream_adapter_cpp3.build_cpp3_stream_envelope`
+(ADAPT-05).
+
+Reaches git only through `StreamObjectSnapshotProvider` (07-02's real, impure provider) -- never
+`subprocess` directly, keeping this file off the sanctioned network-capable-importer list
+`tests/test_stream_phase_governance.py` pins.
+
+Two halves, mirroring `tests/test_stream_adapter_ruby.py`'s own convention:
+
+- **Positive path:** driven by the REAL provider against the REAL object store, no monkeypatch, no
+  decoy repository -- this is what proves REF-01's and ADAPT-05's central claims (all seven
+  declared citations resolve, the six abbreviations expand to exactly one object each, and the
+  citation set the adapter reports equals exactly what the record itself declares) against the
+  committed objects, not a synthetic stand-in for them.
+- **Blocked paths:** driven by hand-built snapshot dicts. The adapter is pure, so a plain dict is a
+  complete, sufficient seam -- no decoy repository is needed for any of the ten reason codes.
+
+The hand-built synthetic record below (`_CPP3_PARSED`) matches the real CPP3 record's shape and
+values field-for-field, with one deliberate exception: `review_authorization.approver` carries a
+placeholder, never the real record's personal identifier. `tests/test_stream_phase_governance.py::
+test_no_phase_seven_file_carries_the_cpp3_approver_identifier` is the gate that would catch this
+file restating that value, and this file's own synthetic data is written so as to never trip it.
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+from pathlib import Path
+
+from jsonschema import Draft202012Validator
+
+from hayes_verify import stream_adapter_cpp3 as module
+from hayes_verify.stream_git_object_provider import StreamObjectSnapshotProvider
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+SCHEMA_PATH = REPO_ROOT / "schemas" / "stream_portfolio_envelope.schema.json"
+MANIFEST_PATH = REPO_ROOT / "schemas" / "stream_manifest.json"
+
+
+# ---- Schema / manifest helpers --------------------------------------------------------------
+
+
+def _schema() -> dict:
+    return json.loads(SCHEMA_PATH.read_text(encoding="utf-8-sig"))
+
+
+def _validator() -> Draft202012Validator:
+    return Draft202012Validator(_schema())
+
+
+def _manifest_data() -> dict:
+    return json.loads(MANIFEST_PATH.read_text(encoding="utf-8-sig"))
+
+
+# ---- Real-seam construction (positive path, no monkeypatch) ----------------------------------
+
+
+def _real_provider() -> StreamObjectSnapshotProvider:
+    return StreamObjectSnapshotProvider(
+        stream_id=module.STREAM_ID,
+        commit=module.PINNED_COMMIT,
+        artifact_paths=module.ARTIFACT_PATHS,
+        citations=module.CITATIONS,
+    )
+
+
+def _real_seam():
+    """Wraps the real `StreamObjectSnapshotProvider` and injects the two manifest-pinned anchor
+    fields the provider itself cannot derive (D7-02's own `worktree`-verb-exclusion rationale) --
+    exactly the "arrive through the snapshot" shape `stream_adapter_cpp3.build_cpp3_stream_envelope`'s
+    docstring names."""
+    provider = _real_provider()
+    manifest_anchor = _manifest_data()["streams"]["cpp3"]["anchor"]
+
+    def _seam() -> dict:
+        snapshot = provider()
+        anchor = dict(snapshot["anchor"])
+        anchor["anchoring_worktree"] = manifest_anchor["anchoring_worktree"]
+        anchor["anchoring_worktree_measured_utc"] = manifest_anchor["measured_utc"]
+        snapshot["anchor"] = anchor
+        return snapshot
+
+    return _seam
+
+
+# ---- Hand-built synthetic snapshots (blocked paths, no decoy repository needed) ---------------
+
+_CPP3_PARSED = {
+    "artifact_type": "CPP3_ROADMAP_CLOSEOUT_REVIEW",
+    "status": "COMPLETE",
+    "review_authorization": {
+        "approver": "reviewer@example.invalid",
+        "timestamp": "2026-08-25T11:39:46.028-04:00",
+        "decision": "AUTHORIZE_CPP3_ROADMAP_CLOSEOUT_REVIEW",
+    },
+    "review_git_blob_oid": "1dec42d374b48f81c0922cf2eb05290f43fe4291",
+    "required_evidence_commits": {
+        "controlled_evaluator_host_certification": "19bf5b699a",
+        "controlled_evaluator_execution_certification": "7f857e512d",
+        "demonstration_execution_authorization": "4de18ccf11",
+        "demonstration_attestation": "b26268e772",
+        "demonstration_certification": "0a08693442",
+        "demonstration_handoff_acceptance": "a6e9f0fb2b",
+    },
+    "accepted_aggregate_result": {
+        "active_controls": 22,
+        "authorized_runs": 1,
+        "observed_runs": 1,
+        "expected_records": 22,
+        "observed_records": 22,
+        "all_pass": True,
+        "failure_count": 0,
+        "persistent_control_results": 0,
+    },
+    "remaining_mandatory_cpp3_demonstration_gates": 0,
+    "new_authority_granted": False,
+    "next_gate": "NONE_FOR_CURRENT_CPP3_DEMONSTRATION_ROADMAP",
+}
+
+
+def _good_artifact(parsed: dict | None = None) -> dict:
+    return {
+        "commit": module.PINNED_COMMIT,
+        "path": module.ARTIFACT_PATHS[0],
+        "blob_present": True,
+        "blob_sha256": "e" * 64,
+        "blob_bytes_length": 731,
+        "parsed": parsed,
+        "parse_error": None,
+        "provider_error": None,
+    }
+
+
+def _manifest_cpp3_citations() -> list[dict]:
+    entries = _manifest_data()["streams"]["cpp3"]["citations"]
+    return [
+        {
+            "requested": entry["recorded_form"],
+            "resolution_state": "RESOLVED",
+            "object_name": entry["object_name"],
+            "object_type": entry["object_type"],
+            "match_count": 1,
+            "provider_error": None,
+            "cited_by_field": entry["cited_by_field"],
+            "recorded_form": entry["recorded_form"],
+            "stated_sha256": entry["stated_sha256_field"],
+            "computed_sha256": "d" * 64 if entry["object_type"] == "blob" else "",
+        }
+        for entry in entries
+    ]
+
+
+def _good_snapshot() -> dict:
+    return {
+        "stream_id": "cpp3",
+        "pinned_commit": module.PINNED_COMMIT,
+        "commit_resolution": {
+            "requested": module.PINNED_COMMIT,
+            "resolution_state": "RESOLVED",
+            "object_name": module.PINNED_COMMIT,
+            "object_type": "commit",
+            "match_count": 1,
+            "provider_error": None,
+        },
+        "artifacts": {
+            module.ARTIFACT_PATHS[0]: _good_artifact(copy.deepcopy(_CPP3_PARSED)),
+        },
+        "citations": _manifest_cpp3_citations(),
+        "anchor": {
+            "commit": module.PINNED_COMMIT,
+            "reachable_from_ref": False,
+            "containing_refs": [],
+            "is_ancestor_of_head": False,
+            "provider_error": None,
+            "anchoring_worktree": "C:/temp/hayes-rb0-benchmark",
+            "anchoring_worktree_measured_utc": "2026-09-01",
+        },
+        "repository_root_confirmed": True,
+    }
+
+
+# ---- Cross-check: this adapter's pinned constants match the manifest's own cpp3 entry ---------
+
+
+def test_module_constants_match_the_manifest_pinned_values():
+    cpp3_entry = _manifest_data()["streams"]["cpp3"]
+    assert module.PINNED_COMMIT == cpp3_entry["commit"]
+    assert list(module.ARTIFACT_PATHS) == cpp3_entry["artifacts"]
+    assert [c["cited_by_field"] for c in module.CITATIONS] == [
+        c["cited_by_field"] for c in cpp3_entry["citations"]
+    ]
+    assert [c["recorded_form"] for c in module.CITATIONS] == [
+        c["recorded_form"] for c in cpp3_entry["citations"]
+    ]
+    assert [c["stated_sha256_field"] for c in module.CITATIONS] == [
+        c["stated_sha256_field"] for c in cpp3_entry["citations"]
+    ]
+    assert all(field is None for field in [c["stated_sha256_field"] for c in module.CITATIONS])
+
+
+# ---- Positive path: real provider, real object store, no monkeypatch -------------------------
+
+
+def test_the_cpp3_envelope_reads_resolved_against_the_committed_record():
+    envelope = module.build_cpp3_stream_envelope(snapshot_seam=_real_seam())
+    assert envelope["read_state"] == "RESOLVED"
+    assert envelope["reasons"] == []
+    assert envelope["primary_reason"] is None
+    assert envelope["module"] == "stream_adapter_cpp3"
+    assert envelope["stream_id"] == "cpp3"
+
+
+def test_the_cpp3_envelope_validates_against_the_portfolio_schema():
+    envelope = module.build_cpp3_stream_envelope(snapshot_seam=_real_seam())
+    _validator().validate(envelope)
+
+
+def test_the_recorded_state_is_transcribed_from_seven_named_fields():
+    envelope = module.build_cpp3_stream_envelope(snapshot_seam=_real_seam())
+    entries = envelope["stream_recorded_state"]
+    assert len(entries) == 7
+    pairs = {(entry["declared_by"], entry["field_path"]) for entry in entries}
+    assert pairs == set(module.RECORDED_STATE_SOURCES)
+
+    by_field_path = {entry["field_path"]: entry["value"] for entry in entries}
+
+    assert by_field_path["artifact_type"] == "CPP3_ROADMAP_CLOSEOUT_REVIEW"
+    assert isinstance(by_field_path["artifact_type"], str)
+    assert by_field_path["status"] == "COMPLETE"
+    assert isinstance(by_field_path["status"], str)
+
+    assert by_field_path["accepted_aggregate_result.active_controls"] == 22
+    assert type(by_field_path["accepted_aggregate_result.active_controls"]) is int
+    assert by_field_path["accepted_aggregate_result.failure_count"] == 0
+    assert type(by_field_path["accepted_aggregate_result.failure_count"]) is int
+    assert by_field_path["accepted_aggregate_result.persistent_control_results"] == 0
+    assert type(by_field_path["accepted_aggregate_result.persistent_control_results"]) is int
+    assert by_field_path["remaining_mandatory_cpp3_demonstration_gates"] == 0
+    assert type(by_field_path["remaining_mandatory_cpp3_demonstration_gates"]) is int
+
+    assert by_field_path["new_authority_granted"] is False
+    assert type(by_field_path["new_authority_granted"]) is bool
+
+
+def test_persistent_control_results_is_transcribed_as_zero():
+    envelope = module.build_cpp3_stream_envelope(snapshot_seam=_real_seam())
+    entry = next(
+        e
+        for e in envelope["stream_recorded_state"]
+        if e["field_path"] == "accepted_aggregate_result.persistent_control_results"
+    )
+    assert entry["value"] == 0
+    assert type(entry["value"]) is int
+    assert entry["declared_by"] == module.ARTIFACT_PATHS[0]
+
+
+def test_the_citation_set_is_exactly_what_the_record_declares():
+    raw_snapshot = _real_provider()()
+    parsed = raw_snapshot["artifacts"][module.ARTIFACT_PATHS[0]]["parsed"]
+    expected = {"review_git_blob_oid"} | {
+        f"required_evidence_commits.{key}" for key in parsed["required_evidence_commits"]
+    }
+    assert len(expected) == 7
+
+    envelope = module.build_cpp3_stream_envelope(snapshot_seam=_real_seam())
+    actual = {c["cited_by_field"] for c in envelope["citations"]}
+    assert actual == expected
+
+
+def test_all_six_abbreviations_expand_to_exactly_one_object():
+    envelope = module.build_cpp3_stream_envelope(snapshot_seam=_real_seam())
+    abbreviated = [c for c in envelope["citations"] if len(c["recorded_form"]) == 10]
+    assert len(abbreviated) == 6
+    for citation in abbreviated:
+        assert citation["match_count"] == 1
+        assert citation["resolution_state"] == "RESOLVED"
+        assert len(citation["object_name"]) == 40
+        assert citation["object_name"].startswith(citation["recorded_form"])
+
+
+def test_no_citation_claims_a_verified_hash():
+    envelope = module.build_cpp3_stream_envelope(snapshot_seam=_real_seam())
+    assert len(envelope["citations"]) == 7
+    for citation in envelope["citations"]:
+        assert citation["stated_sha256"] is None
+        assert citation["computed_sha256"] is None
+        assert citation["hash_verified"] is None
+
+
+def test_the_aggregate_result_is_transcribed_intact():
+    raw_snapshot = _real_provider()()
+    raw_parsed = raw_snapshot["artifacts"][module.ARTIFACT_PATHS[0]]["parsed"]
+
+    envelope = module.build_cpp3_stream_envelope(snapshot_seam=_real_seam())
+    transcribed = envelope["detail"]["transcribed_records"][module.ARTIFACT_PATHS[0]]
+
+    assert set(transcribed["accepted_aggregate_result"]) == set(
+        raw_parsed["accepted_aggregate_result"]
+    ) == {
+        "active_controls",
+        "authorized_runs",
+        "observed_runs",
+        "expected_records",
+        "observed_records",
+        "all_pass",
+        "failure_count",
+        "persistent_control_results",
+    }
+    assert transcribed["accepted_aggregate_result"] == raw_parsed["accepted_aggregate_result"]
+
+
+def test_the_adapter_does_not_assert_internal_consistency():
+    raw_snapshot = _real_provider()()
+    mutated_snapshot = copy.deepcopy(raw_snapshot)
+    parsed = mutated_snapshot["artifacts"][module.ARTIFACT_PATHS[0]]["parsed"]
+    assert parsed["accepted_aggregate_result"]["expected_records"] == 22
+    parsed["accepted_aggregate_result"]["observed_records"] = 21
+
+    envelope = module.build_cpp3_stream_envelope(snapshot_seam=lambda: mutated_snapshot)
+    assert envelope["read_state"] == "RESOLVED"
+    assert envelope["reasons"] == []
+    transcribed = envelope["detail"]["transcribed_records"][module.ARTIFACT_PATHS[0]]
+    assert transcribed["accepted_aggregate_result"]["observed_records"] == 21
+    assert transcribed["accepted_aggregate_result"]["expected_records"] == 22
+
+
+# ---- Blocked paths: one test per code, exact primary_reason, schema still valid ----------------
+
+
+def test_a_raising_seam_yields_provider_unavailable():
+    def _seam():
+        raise RuntimeError("synthetic seam failure")
+
+    envelope = module.build_cpp3_stream_envelope(snapshot_seam=_seam)
+    assert envelope["read_state"] == "BLOCKED"
+    assert envelope["primary_reason"] == module.PORT_CPP3_PROVIDER_UNAVAILABLE
+    _validator().validate(envelope)
+
+
+def test_a_malformed_pinned_commit_yields_pinned_commit_malformed():
+    snapshot = _good_snapshot()
+    snapshot["commit_resolution"]["resolution_state"] = "MALFORMED"
+    envelope = module.build_cpp3_stream_envelope(snapshot_seam=lambda: snapshot)
+    assert envelope["primary_reason"] == module.PORT_CPP3_PINNED_COMMIT_MALFORMED
+    _validator().validate(envelope)
+
+
+def test_an_unresolvable_pinned_commit_yields_pinned_commit_unresolved():
+    snapshot = _good_snapshot()
+    snapshot["commit_resolution"]["resolution_state"] = "NOT_FOUND"
+    envelope = module.build_cpp3_stream_envelope(snapshot_seam=lambda: snapshot)
+    assert envelope["primary_reason"] == module.PORT_CPP3_PINNED_COMMIT_UNRESOLVED
+    _validator().validate(envelope)
+
+
+def test_an_absent_record_yields_record_absent_at_pinned_commit():
+    snapshot = _good_snapshot()
+    snapshot["artifacts"][module.ARTIFACT_PATHS[0]]["blob_present"] = False
+    envelope = module.build_cpp3_stream_envelope(snapshot_seam=lambda: snapshot)
+    assert envelope["primary_reason"] == module.PORT_CPP3_RECORD_ABSENT_AT_PINNED_COMMIT
+    _validator().validate(envelope)
+
+
+def test_a_malformed_record_yields_record_malformed():
+    snapshot = _good_snapshot()
+    snapshot["artifacts"][module.ARTIFACT_PATHS[0]]["parsed"] = None
+    snapshot["artifacts"][module.ARTIFACT_PATHS[0]]["parse_error"] = "JSONDecodeError"
+    envelope = module.build_cpp3_stream_envelope(snapshot_seam=lambda: snapshot)
+    assert envelope["primary_reason"] == module.PORT_CPP3_RECORD_MALFORMED
+    _validator().validate(envelope)
+
+
+def test_an_absent_recorded_state_field_yields_recorded_state_field_absent():
+    snapshot = _good_snapshot()
+    del snapshot["artifacts"][module.ARTIFACT_PATHS[0]]["parsed"]["status"]
+    envelope = module.build_cpp3_stream_envelope(snapshot_seam=lambda: snapshot)
+    assert envelope["primary_reason"] == module.PORT_CPP3_RECORDED_STATE_FIELD_ABSENT
+    _validator().validate(envelope)
+
+
+def test_a_malformed_citation_yields_citation_malformed():
+    snapshot = _good_snapshot()
+    citation = snapshot["citations"][1]
+    assert len(citation["recorded_form"]) == 10
+    citation["resolution_state"] = "MALFORMED"
+    citation["object_name"] = ""
+    citation["object_type"] = ""
+    citation["match_count"] = 0
+    envelope = module.build_cpp3_stream_envelope(snapshot_seam=lambda: snapshot)
+    assert envelope["primary_reason"] == module.PORT_CPP3_CITATION_MALFORMED
+    assert len(envelope["citations"]) == 7
+    _validator().validate(envelope)
+
+
+def test_an_unresolvable_citation_blocks_and_is_still_listed():
+    snapshot = _good_snapshot()
+    citation = snapshot["citations"][1]
+    citation["resolution_state"] = "NOT_FOUND"
+    citation["object_name"] = ""
+    citation["object_type"] = ""
+    citation["match_count"] = 0
+    envelope = module.build_cpp3_stream_envelope(snapshot_seam=lambda: snapshot)
+    assert envelope["read_state"] == "BLOCKED"
+    assert envelope["primary_reason"] == module.PORT_CPP3_CITATION_UNRESOLVED
+    assert len(envelope["citations"]) == 7
+    _validator().validate(envelope)
+
+
+def test_an_ambiguous_abbreviation_yields_its_own_code():
+    snapshot = _good_snapshot()
+    citation = snapshot["citations"][1]
+    assert len(citation["recorded_form"]) == 10
+    citation["resolution_state"] = "AMBIGUOUS"
+    citation["object_name"] = ""
+    citation["object_type"] = ""
+    citation["match_count"] = 2
+    envelope = module.build_cpp3_stream_envelope(snapshot_seam=lambda: snapshot)
+    assert envelope["primary_reason"] == module.PORT_CPP3_CITATION_AMBIGUOUS
+    assert len(envelope["citations"]) == 7
+    _validator().validate(envelope)
+
+
+def test_a_citation_the_record_declares_but_the_manifest_omits_diverges():
+    snapshot = _good_snapshot()
+    parsed = snapshot["artifacts"][module.ARTIFACT_PATHS[0]]["parsed"]
+    # The record now declares an eighth required-evidence citation; the manifest-pinned citation
+    # list (snapshot["citations"]) still carries only the original seven.
+    parsed["required_evidence_commits"]["a_newly_added_demonstration_gate"] = "abcdef0123"
+    envelope = module.build_cpp3_stream_envelope(snapshot_seam=lambda: snapshot)
+    assert envelope["primary_reason"] == module.PORT_CPP3_CITATION_SET_DIVERGED
+    reason = next(
+        r for r in envelope["reasons"] if r["code"] == module.PORT_CPP3_CITATION_SET_DIVERGED
+    )
+    declared_only = reason["detail"]["declared_only"]
+    assert any(
+        "required_evidence_commits.a_newly_added_demonstration_gate" in entry
+        for entry in declared_only
+    )
+    _validator().validate(envelope)
+
+
+def test_a_citation_the_manifest_pins_but_the_record_no_longer_declares_diverges():
+    snapshot = _good_snapshot()
+    parsed = snapshot["artifacts"][module.ARTIFACT_PATHS[0]]["parsed"]
+    # The manifest-pinned citation list (snapshot["citations"]) still carries all seven original
+    # citations, but the record no longer declares one of the six required-evidence keys.
+    del parsed["required_evidence_commits"]["demonstration_handoff_acceptance"]
+    envelope = module.build_cpp3_stream_envelope(snapshot_seam=lambda: snapshot)
+    assert envelope["primary_reason"] == module.PORT_CPP3_CITATION_SET_DIVERGED
+    reason = next(
+        r for r in envelope["reasons"] if r["code"] == module.PORT_CPP3_CITATION_SET_DIVERGED
+    )
+    manifest_only = reason["detail"]["manifest_only"]
+    assert any(
+        "required_evidence_commits.demonstration_handoff_acceptance" in entry
+        for entry in manifest_only
+    )
+    _validator().validate(envelope)
+
+
+# ---- All ten codes named, at least once each, in a positive equality assertion (self-check) ---
+
+
+def test_all_ten_reason_codes_are_named_in_this_file():
+    expected = {
+        module.PORT_CPP3_PROVIDER_UNAVAILABLE,
+        module.PORT_CPP3_PINNED_COMMIT_MALFORMED,
+        module.PORT_CPP3_PINNED_COMMIT_UNRESOLVED,
+        module.PORT_CPP3_RECORD_ABSENT_AT_PINNED_COMMIT,
+        module.PORT_CPP3_RECORD_MALFORMED,
+        module.PORT_CPP3_RECORDED_STATE_FIELD_ABSENT,
+        module.PORT_CPP3_CITATION_MALFORMED,
+        module.PORT_CPP3_CITATION_UNRESOLVED,
+        module.PORT_CPP3_CITATION_AMBIGUOUS,
+        module.PORT_CPP3_CITATION_SET_DIVERGED,
+    }
+    assert expected == set(module.PRIMARY_REASON_PRECEDENCE)
+    assert len(expected) == 10

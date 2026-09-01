@@ -43,10 +43,13 @@ import json
 import re
 from pathlib import Path
 
+import pytest
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 REVIEW_RECORD = REPO_ROOT / "docs" / "aa4-d8-implementation-review.md"
 READINESS_RECORD = REPO_ROOT / "docs" / "aa4-d8-corrected-readiness-declaration.md"
 CLOSURE_RECORD = REPO_ROOT / "schemas" / "aa4_d8_closure_record.json"
+SUMMARY_RECORD = REPO_ROOT / ".planning" / "phases" / "06-d8-gate-closure" / "06-07-SUMMARY.md"
 SCHEMAS_DIR = REPO_ROOT / "schemas"
 
 REQUIRED_REVIEW_SECTIONS: tuple[str, ...] = (
@@ -438,11 +441,46 @@ def _normalised_for_citations(text: str) -> str:
     return re.sub(r"\s*::\s*", "::", re.sub(r"\s+", " ", text))
 
 
+# T-6-84. The input set below is the whole of what this gate protects: a document absent from it is
+# unread, and its citations are asserted by nothing. `06-07-SUMMARY.md` carries Step 10's
+# requirement attestation -- the artifact whose honesty about an *absent* human ruling is the point
+# of the Repudiation threat -- and was in neither pass. Its six citations were resolved by hand
+# during the security audit; the property held and nothing in the tree said so.
+#
+# Scope is deliberately narrow: this phase's summary, not every phase's. Sweeping in all six
+# `*-SUMMARY.md` files is more durable but widens a closed phase's gate across records this lane
+# does not own. The general case is left unclosed, and is written up as the residual on the T-6-84
+# row of `06-SECURITY.md` rather than being silently dropped.
+CITATION_SOURCES: tuple[Path, ...] = (REVIEW_RECORD, READINESS_RECORD, SUMMARY_RECORD)
+BARE_REFERENCE_SOURCES: tuple[Path, ...] = (
+    REVIEW_RECORD,
+    READINESS_RECORD,
+    CLOSURE_RECORD,
+    SUMMARY_RECORD,
+)
+
+
+def _citation_source_text(path: Path) -> str:
+    """Read `path` for citation extraction, failing loudly if it is not there.
+
+    T-6-84's second half. A citation gate whose input silently disappears -- a record renamed, a
+    phase directory restructured -- would extract zero references from it and report nothing, which
+    is the same defect the gate exists to catch, one level up. An absent input is a gate failure,
+    never a skip. `test_a_missing_citation_source_fails_the_gate_rather_than_skipping_it` drives
+    this branch directly.
+    """
+    assert path.is_file(), (
+        f"citation source does not exist: {path} -- the gate cannot resolve citations in a "
+        "document it cannot read, and must not pass by reading none"
+    )
+    return _normalised_for_citations(path.read_text(encoding="utf-8"))
+
+
 def _citations(paths: tuple[Path, ...]) -> list[tuple[str, str, str]]:
     """Every `path::name` citation found in `paths`, in order, with duplicates preserved."""
     references: list[tuple[str, str, str]] = []
     for path in paths:
-        text = _normalised_for_citations(path.read_text(encoding="utf-8"))
+        text = _citation_source_text(path)
         for test_file, test_name in _CITATION_PATTERN.findall(text):
             references.append((path.name, test_file, test_name))
     return references
@@ -452,7 +490,7 @@ def _bare_test_file_references(paths: tuple[Path, ...]) -> list[tuple[str, str]]
     """Every `tests/<file>.py` reference in `paths` that carries no `::test_<name>` suffix."""
     references: list[tuple[str, str]] = []
     for path in paths:
-        text = _normalised_for_citations(path.read_text(encoding="utf-8"))
+        text = _citation_source_text(path)
         for test_file in _BARE_TEST_FILE_PATTERN.findall(text):
             references.append((path.name, test_file))
     return references
@@ -485,11 +523,24 @@ def _unresolvable(references: list[tuple[str, str, str]]) -> list[str]:
 
 
 def test_every_test_citation_in_the_records_resolves_to_a_defined_function() -> None:
-    references = _citations((REVIEW_RECORD, READINESS_RECORD))
+    references = _citations(CITATION_SOURCES)
     assert len(references) >= 12, (
         f"the records cite only {len(references)} test(s) -- either the citation notation "
         "drifted or the gate is scanning the wrong files"
     )
+
+    # T-6-84's non-vacuity pin. The aggregate floor above is left at its original calibration
+    # against the two `docs/` records (which contribute 48), so raising it would prove nothing
+    # about the summary -- the two records alone would satisfy any plausible larger number. This
+    # per-source floor is the assertion that fails, and fails alone, if `SUMMARY_RECORD` is ever
+    # dropped back out of `CITATION_SOURCES`.
+    from_summary = [ref for ref in references if ref[0] == SUMMARY_RECORD.name]
+    assert len(from_summary) >= 6, (
+        f"{SUMMARY_RECORD.name} contributed only {len(from_summary)} citation(s) to this gate; the "
+        "security audit resolved 6 there by hand -- either the summary is no longer in "
+        "CITATION_SOURCES, or its citation notation drifted"
+    )
+
     unresolved = _unresolvable(references)
     assert unresolved == [], f"citation(s) do not resolve: {unresolved}"
 
@@ -498,14 +549,24 @@ def test_every_test_citation_in_the_records_resolves_to_a_defined_function() -> 
     # artifact is scanned too: `tests/test_aa4_suite_offline.py` is the fifth item of
     # `no_live_network_calls`'s enforcing_evidence there, and nothing else in the phase would
     # notice if it were renamed away.
-    bare_references = _bare_test_file_references(
-        (REVIEW_RECORD, READINESS_RECORD, CLOSURE_RECORD)
-    )
+    bare_references = _bare_test_file_references(BARE_REFERENCE_SOURCES)
     assert len(bare_references) >= 2, (
         f"expected at least two bare tests/*.py references across the two records and the "
         f"artifact, found {len(bare_references)}: {bare_references} -- either the notation drifted "
         "or the second pass is scanning the wrong files"
     )
+
+    # T-6-84, second pass. The summary names 14 distinct test files with no `::test_` suffix --
+    # more bare references than the rest of the input set combined -- and none of them was checked
+    # for existence before this extension. Same reasoning as the citation floor above: this is the
+    # assertion that fails if the summary leaves `BARE_REFERENCE_SOURCES`.
+    bare_from_summary = [ref for ref in bare_references if ref[0] == SUMMARY_RECORD.name]
+    assert len(bare_from_summary) >= 5, (
+        f"{SUMMARY_RECORD.name} contributed only {len(bare_from_summary)} bare tests/*.py "
+        "reference(s) to this gate -- either it is no longer in BARE_REFERENCE_SOURCES, or its "
+        "notation drifted"
+    )
+
     unresolvable_files = _unresolvable_files(bare_references)
     assert unresolvable_files == [], (
         f"bare test-file reference(s) name a file that does not exist: {unresolvable_files}"
@@ -528,6 +589,80 @@ def test_the_citation_resolver_reports_a_missing_function_and_a_missing_file() -
     assert "function not defined" in function_result[0]
     assert len(file_result) == 1
     assert "file does not exist" in file_result[0]
+
+
+def test_the_citation_gate_reads_a_document_and_reports_only_its_unresolvable_citations(
+    tmp_path: Path,
+) -> None:
+    """T-6-84's control, driven end-to-end through the real reader.
+
+    The extension that put `06-07-SUMMARY.md` into `CITATION_SOURCES` passed on its first run --
+    all six of that document's citations already resolved -- so a green gate proved nothing about
+    whether the document is read at all. This drives `_citations` over a document on disk, the same
+    entry point the gate uses, and asserts both arms:
+
+    * an unresolvable citation in a read document **is** reported, and the message names it;
+    * a resolvable citation in the same document is **not** reported.
+
+    Without the second arm the predicate could report every citation as an offender and the first
+    assertion would still hold -- the unfalsifiable shape at
+    `tests/test_aa4_run_orchestration.py:620-632`.
+    """
+    resolvable = "tests/test_d8_closure_records.py::test_both_records_exist_and_are_non_empty"
+    unresolvable = (
+        "tests/test_d8_closure_records.py::test_this_citation_does_not_resolve_lane_c"
+    )
+    synthetic = tmp_path / "synthetic-summary.md"
+    synthetic.write_text(
+        f"A citation that resolves: {resolvable}\nAnd one that does not: {unresolvable}\n",
+        encoding="utf-8",
+    )
+
+    references = _citations((synthetic,))
+    assert len(references) == 2, (
+        f"the reader found {len(references)} citation(s) in the synthetic document, expected 2 -- "
+        "the control is misconstructed and proves nothing about the resolver"
+    )
+
+    reported = _unresolvable(references)
+    assert len(reported) == 1, f"expected exactly one offender, got: {reported}"
+    assert "test_this_citation_does_not_resolve_lane_c" in reported[0], (
+        f"the failure message does not name the unresolvable citation: {reported[0]}"
+    )
+    assert "function not defined" in reported[0], (
+        f"the offender was reported under the wrong failure class: {reported[0]}"
+    )
+    assert "test_both_records_exist_and_are_non_empty" not in " ".join(reported), (
+        "a citation that resolves was reported as an offender -- the resolver reports "
+        "indiscriminately and its green result on the real records means nothing"
+    )
+
+
+def test_a_missing_citation_source_fails_the_gate_rather_than_skipping_it() -> None:
+    """T-6-84's second half: an input path that does not exist must fail, not silently no-op.
+
+    Both extractors are driven, because both take the input set and either could be the one left
+    reading nothing. The path used is inside the phase directory the gate actually reads, so this
+    exercises the realistic failure -- a record renamed or a phase directory restructured -- rather
+    than an arbitrary absent path.
+    """
+    absent = SUMMARY_RECORD.with_name("06-07-SUMMARY-this-file-does-not-exist.md")
+    assert not absent.exists(), (
+        f"the control is misconstructed: {absent} exists, so the missing-input branch is never "
+        "reached"
+    )
+
+    with pytest.raises(AssertionError, match="citation source does not exist"):
+        _citations((absent,))
+
+    with pytest.raises(AssertionError, match="citation source does not exist"):
+        _bare_test_file_references((absent,))
+
+    # The counter-arm: a source that does exist passes the same guard rather than being reported
+    # missing, so the guard is not simply rejecting everything handed to it.
+    assert _citation_source_text(SUMMARY_RECORD), (
+        f"{SUMMARY_RECORD.name} exists but the guard would not read it"
+    )
 
 
 def test_the_citation_regex_matches_the_notation_the_records_actually_use() -> None:

@@ -1,5 +1,67 @@
 # Lane D — Five `mitigate` rows that name no enforcing check
 
+> ## ✅ EXECUTED — 2026-09-01
+>
+> **Option A. No ruling was sought and none was recorded.** The five rows closed by enforcement:
+> `tests/test_d8_closure_interpreter_binding.py` (`df191bf889`), register updated (`1659dd11f7`).
+> `accepted_risks` in `06-SECURITY.md` remains `[]`. Phase 6 goes from **7 open → 1 open**; only
+> T-6-84, which is Lane C's, is left.
+>
+> **The demonstrated red, from step 2 of § 4** — the real gate function driven against a copy of the
+> seven plans with one bare invocation appended to `06-02-PLAN.md`:
+>
+> ```
+> AssertionError: bare `python` invocation(s) found:
+>   06-02-PLAN.md:355: Run `python -m pytest -q` to verify.
+> ```
+>
+> That arm ships permanently as
+> `::test_the_real_gate_goes_red_on_a_plan_set_carrying_one_bare_invocation`, which repoints
+> `PHASE_DIR` and **calls the real gate function** rather than re-implementing its predicate — the
+> T-4-45 / T-6-52 shape the spec's § 7 warns about.
+>
+> **What the spec did not anticipate, and what it cost.**
+>
+> 1. **The word scan the spec describes would have false-positived nine times.** § 4 says "match
+>    invocations, not the word", which is right, but the audit's own measurement is the reason it is
+>    load-bearing: the plans contain nine non-prefixed `python` occurrences and **every one is
+>    prose** — the threat rows describing the threat. The matcher therefore requires an argument
+>    (a flag or a `.py` path) after the executable token. `::test_prose_naming_bare_python_is_not_read_as_an_invocation`
+>    drives that narrowing against the real prose forms, so it cannot silently widen back.
+> 2. **The gate's counts do not match C-1's grep counts, and should not.** The gate finds 89
+>    invocations; `grep -c 'venv/Scripts/python'` finds 99 occurrences. The 10-occurrence gap is the
+>    binding written as a *path* with no argument after it — inside T-6-09's own grep pattern, and in
+>    prose naming the binding. Those are mentions, not commands. A reader comparing the two numbers
+>    should find that stated rather than infer a defect.
+> 3. **§ 5's T-6-10 correction cannot be made inside the file § "Owns" names.** Both defects — the
+>    `accept in this plan` string and the false "before any artifact is committed" — are authored at
+>    `06-01-PLAN.md:462`, a completed phase's plan. `06-SECURITY.md` was already *correct* about both
+>    (that is what C-2 and C-3 are). Discharging § 5 and its acceptance criterion — "T-6-10's
+>    disposition string **is** an admitted literal" — required editing the plan cell, which the
+>    "Owns" line does not list. **I edited it**, kept C-2 and C-3 visible and annotated as corrected,
+>    and left the row's status and finding untouched. A lane owner who disagrees should read that as
+>    a spec conflict, not as a licence to edit plans generally.
+> 4. **A seventh row was corrected, outside the six.** `T-6-52`'s status cell still read `OPEN`
+>    although the frontmatter has counted it closed since the 2026-08-31 remediation. § 8 asks that
+>    the frontmatter and the rows agree; they could not while that cell stood. It now reads `closed`
+>    with a pointer to that remediation. No finding was weakened and the § Open Threats subsection
+>    that raised it is retained unedited — but it is a row this lane did not own, and it is disclosed
+>    here rather than folded in silently.
+>
+> **What the green result does not prove.** The gate reads the seven `06-*-PLAN.md` documents and
+> nothing else — not this phase's SUMMARYs, not other phases' plans, not the `docs/` records, and
+> **not any command a future operator actually types at a shell**. T-6-83's origin preflight remains
+> the check on the *executing* interpreter. The two are complements; citing T-6-83 for these five
+> rows would have resolved perfectly and enforced nothing, which is the trap § 2 warns about.
+>
+> **Measurements.** Suite **768 → 776 passed**, 0 failed, 0 skipped; **776 identical** under
+> `-p tests.aa4_suite_netblock`. Ruff clean on the one file added. Worktree opened and closed at
+> **7 modified tracked / 248 untracked**. Every command ran under `./.venv/Scripts/python.exe`;
+> origin preflight confirmed `hayes_verify.__file__` in this repository before any of them.
+>
+> **Note on the baseline.** § 8 asks for "765 + (tests you added)". The tree had already moved: Lane
+> A took it to 767 and Lane B to 768. Measured immediately before this lane, 768; after, 776.
+
 **Audit ids:** T-6-20, T-6-32, T-6-44, T-6-58, T-6-70 (the T-4-66 class) + T-6-10 (register hygiene)
 **Source:** `.planning/phases/06-d8-gate-closure/06-SECURITY.md`
 **Owns:** the **six named rows only** in `.planning/phases/06-d8-gate-closure/06-SECURITY.md`; a new

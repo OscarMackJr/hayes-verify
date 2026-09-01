@@ -16,8 +16,14 @@ plus § Shared Rules below; nothing else is required.
 
 ## Concurrency and file ownership
 
-Lanes A, B, C, E touch disjoint files and may be authored in parallel. **Commits still serialize** —
-this is one working tree, and it is protected (see Shared Rules).
+Lanes A, B, C, E touch disjoint files and may be authored in parallel. In the primary tree **commits
+serialize** — it is one working tree, and it is protected (see Shared Rules).
+
+**To run lanes genuinely in parallel, give each one its own `git worktree`:**
+[`lanecookbook.md`](./lanecookbook.md) — setup, the mandatory preflight, parallel-execution hazards,
+merge order, and teardown, all Windows/PowerShell. Read § 2 and § 3 of it before creating any
+worktree: a lane worktree driven by the primary tree's venv silently tests the **primary
+repository**, because the editable install writes an absolute path. That was measured, not assumed.
 
 **One known collision:** Lanes C and D both edit
 `.planning/phases/06-d8-gate-closure/06-SECURITY.md`, and both touch its frontmatter

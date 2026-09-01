@@ -8,7 +8,7 @@ plus § Shared Rules below; nothing else is required.
 
 | Lane | Subject | Audit ids | Code? | Human ruling needed? |
 |---|---|---|---|---|
-| [A](./LaneA.md) | Vacuous byte gates — `read_text` where bytes are claimed | N1, N2, WR-02 sweep | Yes | No |
+| ~~[A](./LaneA.md)~~ | ✅ **Done** — merged `5ec76de811`, suite 765 → 767. Closed a third finding the audit missed: a machine-dependent contract freeze pin | N1, N2, WR-02 sweep | Yes | No |
 | [B](./LaneB.md) | A false comment that survived four quality passes | W5 | Yes | No |
 | [C](./LaneC.md) | A citation gate that never reads the document it protects | T-6-84 | Yes | No |
 | [D](./LaneD.md) | Five `mitigate` rows naming no enforcing check | T-6-20/32/44/58/70, T-6-10 | Optional | **Yes, if `accept` is chosen** |

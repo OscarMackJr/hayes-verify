@@ -17,7 +17,7 @@ $Repo = 'C:\temp\standars\hayes-verify'
 $L    = 'a'                                     # a | b | c | d | e
 $Tree = "C:\temp\standars\hayes-verify-lane-$L"
 
-git -C $Repo worktree add -b "debt/lane-$L" $Tree d82fa59cac
+git -C $Repo worktree add -b "debt/lane-$L" $Tree (git -C $Repo rev-parse HEAD)
 & "$Repo\.venv\Scripts\python.exe" -m venv "$Tree\.venv"
 Push-Location $Tree; & .\.venv\Scripts\python.exe -m pip install -q -e ".[dev]"; Pop-Location
 
@@ -48,7 +48,38 @@ base and nothing else. Concretely, it will **not** contain:
 | The 7 modified tracked files | Your `git status` starts clean. This is the point. |
 | The 248 untracked Wave 2D paths | `git status --short` in a lane shows only *your* work. |
 | `.venv/` (gitignored) | **You must create one — see § 3.** This is the dangerous one. |
-| `generated/`, `evidence/`, `.pytest-temp/`, caches (gitignored) | Regenerated as needed; isolated per tree. |
+| `generated/`, `evidence/`, `.pytest-temp/`, caches (gitignored) | Isolated per tree — **and the suite is smaller because of it. See § 1a.** |
+| Untracked-but-present files: `schemas/aa4_release_approver_authority.schema.json`, `schemas/ctrl018_ems_return_envelope.schema.json`, 12 Wave 2D `tests/test_*_family.py` files | Tests that read them fail or vanish. See § 1a. |
+
+## 1a. The lane baseline is **not** 765 — measured
+
+A lane worktree does not reproduce the primary tree's test baseline, and no lane should be written
+or judged as though it does. Measured on a clean `debt/lane-a` worktree at `7a89a5aead`:
+
+| | Primary tree | Fresh lane worktree |
+|---|---|---|
+| Collected | **765** | **719** |
+| Failed | 0 | **5** |
+
+**The 46-test gap** is Wave 2D evaluator tests (`test_release_integrity_family`,
+`test_dependency_supply_chain_family`, `test_github_*_family`, `test_repository_filesystem_*`,
+`test_evaluator_registry`, `test_test_quality_*`) whose files are **untracked** in the primary tree,
+plus one parametrisation keyed to an absolute path. They are the unrelated Wave 2D work; they are
+not in the repository, so they cannot be in your worktree.
+
+**The 5 failures are pre-existing and not yours.** One — the contract freeze pin — was fixed by
+Lane A. The other four remain, and every lane will see them:
+
+| Test | Why it fails on any clean checkout |
+|---|---|
+| `test_committed_envelope_fixtures_match_module_output` | the committed fixture embeds the absolute path `C:\temp\standars\hayes-verify` |
+| `test_no_real_credential_or_key_material_in_the_repository` | `_PINNED_UNREADABLE_PATHS` pins nine `.vs/` Visual Studio cache files from one machine |
+| `test_the_scanned_surface_reaches_untracked_paths` | requires untracked paths to exist; a clean checkout has none |
+| `test_the_one_run_prerequisite_statuses_match_the_repository` | asserts `schemas/aa4_release_approver_authority.schema.json` exists — it is untracked |
+
+**Consequence for every lane:** record your lane's own before/after counts, and treat *"no failure
+I did not start with"* as the in-worktree bar. The `765 + your tests, 0 failed` criterion in each
+lane spec is a **primary-tree** check, reachable only after the merge in § 8.
 
 **What is shared** across all worktrees of this repository: the object database, all branches and
 tags, and `.git/config` — including `core.autocrlf=true`. That last one matters for Lane A: a fresh
@@ -129,12 +160,31 @@ Assert-LaneBinding -Tree $Tree
 
 - Run it **before the first test run in every new shell**, and again after anything that could change
   the environment (reinstall, venv rebuild, `$env:PYTHONPATH` edit, machine reboot).
-- **Prove it can fail** before you trust it — the same discipline the lanes themselves demand. Point
-  it at another worktree and confirm it throws:
+- **Prove it can fail** before you trust it — the same discipline the lanes themselves demand. Use
+  the check below, and read the warning after it:
+
   ```powershell
-  Assert-LaneBinding -Tree 'C:\temp\standars\hayes-aa4-freeze'   # must throw
+  # Exercises the WRONG-REPOSITORY comparison: a venv that exists, but resolves elsewhere.
+  function Assert-LaneBindingWith { param([string]$Py, [string]$Tree)
+      $expected = (Join-Path $Tree 'src\hayes_verify\__init__.py')
+      $actual   = (& $Py -c "import hayes_verify; print(hayes_verify.__file__)").Trim()
+      if ($actual -ne $expected) { throw "WRONG REPOSITORY`n  expected: $expected`n  actual:   $actual" }
+      "OK -> $actual" }
+
+  # Must throw. Measured output:
+  #   expected: C:\temp\standars\hayes-verify-lane-a\src\hayes_verify\__init__.py
+  #   actual:   C:\temp\standars\hayes-verify\src\hayes_verify\__init__.py
+  Assert-LaneBindingWith -Py 'C:\temp\standars\hayes-verify\.venv\Scripts\python.exe' -Tree $Tree
   ```
-  A preflight nobody has seen fail is a preflight nobody should believe.
+
+  **Do not prove it by pointing `Assert-LaneBinding` at an unrelated worktree.** An earlier version
+  of this document suggested exactly that, and it is a bad control: a worktree with no `.venv`
+  throws on the *missing-venv* guard and never reaches the path comparison. Measured — it reported
+  `no lane venv at ...`, which says nothing about whether the wrong-repo branch works. That is the
+  T-4-19 shape: a control that fires for a reason other than the one it is cited for.
+
+  A preflight nobody has seen fail is a preflight nobody should believe — and one seen failing for
+  the wrong reason is worse, because it looks proven.
 - Put its OK line in your lane summary. "Suite 765 passed" without it does not identify which
   repository passed.
 
@@ -148,7 +198,8 @@ Self-contained, survives a lost environment variable, no cross-tree coupling.
 
 ```powershell
 $Repo = 'C:\temp\standars\hayes-verify'
-$Base = 'd82fa59cac'          # HEAD of planning/aa4-d8-milestone when the lanes were written
+$Base = (git -C $Repo rev-parse HEAD).Trim()   # branch from current HEAD, not a pinned commit --
+                                               # Lane A has already landed on planning/aa4-d8-milestone
 $L    = 'a'
 $Tree = "C:\temp\standars\hayes-verify-lane-$L"
 
@@ -192,7 +243,7 @@ not skip it here; under Option 2 it is the only thing standing between you and a
 
 | Lane | Branch | Worktree | Needs network at setup? |
 |---|---|---|---|
-| A | `debt/lane-a` | `C:\temp\standars\hayes-verify-lane-a` | Option 1: yes |
+| ~~A~~ | — | — | **Done.** Executed, merged at `5ec76de811`, worktree and branch torn down. This whole procedure is the record of how. |
 | B | `debt/lane-b` | `C:\temp\standars\hayes-verify-lane-b` | Option 1: yes |
 | C | `debt/lane-c` | `C:\temp\standars\hayes-verify-lane-c` | Option 1: yes |
 | D | `debt/lane-d` | `C:\temp\standars\hayes-verify-lane-d` | Option 1: yes |
@@ -282,13 +333,18 @@ results attributed to the wrong lane. One shell per lane; re-run the preflight w
 
 ## 7. Verifying a lane before merge
 
-Run inside the lane worktree, serially (see § 6), and paste the output into the lane summary:
+Verification happens in **two places**, because neither tree can answer both questions. Do not skip
+the second.
+
+### 7a. In the lane worktree — "did I break anything?"
+
+Run serially (see § 6) and paste the output into the lane summary:
 
 ```powershell
 Push-Location $Tree
 Assert-LaneBinding -Tree $Tree                                   # identifies WHICH repo passed
 
-& .\.venv\Scripts\python.exe -m pytest -q                        # 765 + your added tests, 0 failed
+& .\.venv\Scripts\python.exe -m pytest -q                        # compare to YOUR baseline, not 765
 & .\.venv\Scripts\python.exe -m pytest -q -p tests.aa4_suite_netblock   # identical count
 & .\.venv\Scripts\python.exe -m ruff check <files you edited>
 
@@ -297,9 +353,19 @@ git log --oneline $Base..HEAD                                    # your commits,
 Pop-Location
 ```
 
-**The baseline claim each lane must make is about the primary tree, not the lane tree.** A lane
-worktree starts clean, so "7 modified / 248 untracked" is not observable there. Verify it in the
-primary tree after merge:
+**The bar here is your own before/after delta, not 765** — see § 1a. Capture the count and the
+failing-test list *before* your first edit, and show that after your change the count rose by
+exactly the tests you added and no new test fails. Lane A's actual record: `719 collected / 5
+failed` → `721 collected / 4 failed`.
+
+### 7b. In the primary tree, after merge — "does it meet the acceptance criterion?"
+
+The `765 + your tests, 0 failed` criterion in each lane spec is only checkable here, because 46 of
+those 765 tests read untracked or gitignored content that exists only in this tree. Run § 8's merge
+first, then the commands at the end of § 8.
+
+**The protected-worktree baseline is also a primary-tree claim.** A lane worktree starts clean, so
+"7 modified / 248 untracked" is not observable there. Verify it in the primary tree after merge:
 
 ```powershell
 $s = git -C $Repo status --short
@@ -321,7 +387,7 @@ git -C $Repo checkout planning/aa4-d8-milestone   # already on it; no --force, n
 
 git -C $Repo merge --no-ff debt/lane-e            # smallest, no code
 git -C $Repo merge --no-ff debt/lane-b            # src only
-git -C $Repo merge --no-ff debt/lane-a            # tests + .gitattributes
+# lane-a already merged at 5ec76de811
 git -C $Repo merge --no-ff debt/lane-c            # gate + T-6-84 row
 git -C $Repo merge --no-ff debt/lane-d            # sibling rows -- resolve against C's result
 ```
@@ -340,10 +406,36 @@ verified in isolation; the merged result was verified by nobody until you do it:
 & "$Repo\.venv\Scripts\python.exe" -m pytest -q -p tests.aa4_suite_netblock
 ```
 
-Lane A changes `.gitattributes`. After merging it, the primary tree's copy of
-`tests/fixtures/aa4_suite/aa4_suite_governance_map.json` is still CRLF on disk from its original
-checkout — re-materialise it with Lane A's Python byte rewrite, not `git checkout --`, and confirm
-`git status --short` on that path is clean.
+**Any merge that adds a `-text` pin needs a byte rewrite in this tree.** A `-text` entry changes how
+*future* checkouts materialise a path; it does nothing to a file already sitting on disk in CRLF
+from an earlier checkout. So after merging such a lane, rewrite every newly-pinned path to LF in
+Python — never `git checkout --` (T-1-11) — then re-run the suite. Measured after Lane A's merge:
+the suite failed on exactly this, with `aa4_suite_governance_map.json` still at 172 CRLF, and
+passed once rewritten:
+
+```powershell
+& "$Repo\.venv\Scripts\python.exe" -c @"
+import pathlib
+for rel in (<the paths the merged lane pinned>):
+    p = pathlib.Path(rel); b = p.read_bytes()
+    if b.count(b'\r\n'): p.write_bytes(b.replace(b'\r\n', b'\n'))
+"@
+```
+
+**Expect a phantom ` M` afterwards.** `git status` will list a rewritten path as modified while
+`git diff` reports no change — a stale index stat-entry, not a content difference. Confirm it is
+phantom rather than assuming it, then clear it:
+
+```powershell
+git -C $Repo diff --numstat -- <path>          # empty == no content change
+git -C $Repo hash-object <path>                # must equal the index and HEAD blob:
+git -C $Repo ls-files -s <path>
+git -C $Repo add <path>                        # stages nothing; clears the stat cache
+git -C $Repo diff --cached --numstat           # empty == confirmed nothing staged
+```
+
+This happened twice during Lane A and once made the protected baseline read 8 modified instead of
+7. It resolves to 7 with no commit.
 
 **No push, no merge to `main`, no PR.** The standing scope constraint prohibits push and merge.
 These merges are local, onto the working branch, and stop there.
@@ -375,6 +467,9 @@ git -C $Repo worktree prune --dry-run -v
 
 | Symptom | Most likely cause | Action |
 |---|---|---|
+| Lane suite collects 719, not 765, with 4–5 failures on a tree you have not touched | Expected — see § 1a | Record your own before/after delta. Do not "fix" the pre-existing failures inside an unrelated lane. |
+| `git status` shows ` M` on a path you rewrote to LF, but `git diff` shows nothing | Stale index stat-entry after a `-text` pin | Confirm with `git diff --numstat` and `hash-object` vs `ls-files -s`, then `git add` the path — it stages nothing. § 8. |
+| The suite fails right after merging a lane that added a `.gitattributes` pin | The pinned file is still CRLF on disk from an older checkout | Byte-rewrite the newly-pinned paths in Python, per § 8. |
 | Preflight prints a path under `C:\temp\standars\hayes-verify\src` from a lane shell | No lane venv, or you invoked the primary venv's python | Build the lane venv (§ 4 Option 1). Discard any results from that shell. |
 | Preflight prints some *other* worktree's path | Stale `$env:PYTHONPATH` from a previous lane | `Remove-Item Env:\PYTHONPATH`, re-run preflight, discard prior results. |
 | `ModuleNotFoundError: hayes_verify` in a lane | Editable install step skipped or failed | Re-run `pip install -e ".[dev]"` from the lane root. |

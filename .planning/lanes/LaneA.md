@@ -1,5 +1,21 @@
 # Lane A — Vacuous byte gates
 
+> ## ✅ EXECUTED AND MERGED — 2026-09-01
+>
+> Merged at `5ec76de811`. Primary tree: **767 passed, 0 failed**, identical under the network block.
+> Worktree and `debt/lane-a` torn down. Sweep record: [`LaneA-TRIAGE.md`](./LaneA-TRIAGE.md).
+>
+> **Three findings closed, not two.** N1, N2, and a third the lane surfaced: the contract freeze pin
+> hashed two unpinned schemas, so it passed only on a machine whose copies happened to be LF.
+>
+> **Two things this spec got wrong, corrected in place below.** (1) N2 was *not* a one-line fix —
+> that claim was inherited from the audit and was true only of the primary working tree. (2) The
+> `read_text` count was a grep line count; the AST-verified figure is lower. Both corrections are
+> marked **⚠︎ CORRECTED** where they appear.
+>
+> Kept as a worked example: the failing-first evidence, the mutation tests, and the sweep method are
+> the reusable parts.
+
 **Audit ids:** N1, N2 (+ the WR-02 sweep the original remediation skipped)
 **Source:** `.planning/milestones/v1.0-MILESTONE-AUDIT.md`, tech-debt items N1 and N2
 **Owns:** `tests/test_aa4_run_orchestration.py`, `tests/test_aa4_suite_structural_map.py`,
@@ -35,10 +51,19 @@ def test_no_reserved_fixture_prefix_leaked_into_the_golden_record():
 `GOLDEN_PATH` = `tests/fixtures/aa4_runs/golden_sealed_run_002_FIXTURE_NOT_A_REAL_RUN.json`
 (defined at `tests/test_aa4_run_orchestration.py:34-35`).
 
-**Measured state:** Phase 4's golden is pure LF today, so nothing is currently wrong — but the guard
-is inert. Demonstrated on a synthetic CRLF file: the assertion does not fire.
+**⚠︎ CORRECTED — this was wrong, and the error was inherited from the audit.**
 
-**Fix:** `text = GOLDEN_PATH.read_bytes().decode("utf-8")`. Genuinely one line.
+The original text read: *"Phase 4's golden is pure LF today, so nothing is currently wrong… Fix:
+`read_bytes().decode("utf-8")`. Genuinely one line."*
+
+It is not one line, and the golden is not pure LF. It is pure LF **in the primary working tree
+only**. Measured on a fresh worktree, this artifact checks out at **67 CRLF / 0 bare LF** from a
+blob of **0 CRLF / 67 LF** — so swapping the reader alone turns the test *red*, exactly as it does
+for N1. N2 needs the same three-part fix: the `-text` pin, the byte rewrite, then the reader.
+
+The lesson generalises past this row: **"pure LF today" is never a property of a repository, only of
+one checkout of it.** Any claim of that shape should be re-measured in a clean worktree before being
+written down.
 
 ### N1 — a byte-for-byte comparison that is not one
 
@@ -84,12 +109,25 @@ and `git status --short` on that path must remain clean afterwards. Say so in th
 
 ### The sweep — the part WR-02 skipped
 
-`read_text` appears **126 times across 33 test files**. Most are legitimate parse sites
-(`json.loads(p.read_text(encoding="utf-8-sig"))`) where translation is harmless. Triage all 126 and
-convert only those where the surrounding assertion makes a claim about **bytes, CRLF, line endings,
-trailing newlines, or byte-for-byte equality**. Record the triage — every site, kept or converted,
-with a one-word reason. A sweep whose scope is not written down cannot be audited, and this lane
-exists because the last one wasn't.
+**⚠︎ CORRECTED.** The original text said `read_text` appears "126 times across 33 test files". That
+was a grep line count including comments and prose. The AST-verified figure is **110 actual call
+sites across 32 files**, plus 15 comment mentions.
+
+Most are legitimate parse sites (`json.loads(p.read_text(encoding="utf-8-sig"))`) where translation
+is harmless. Triage all of them and convert only those where the surrounding assertion makes a claim
+about **bytes, CRLF, line endings, trailing newlines, or byte-for-byte equality**. Record the triage
+— every site, kept or converted, with a one-word reason. A sweep whose scope is not written down
+cannot be audited, and this lane exists because the last one wasn't.
+
+**Result (see [`LaneA-TRIAGE.md`](./LaneA-TRIAGE.md)):** 2 convert, 108 keep. The audit's N1/N2
+identification was exactly right — no third `read_text` site makes a byte claim. The sweep's real
+yield was a *second axis* the audit did not name: which artifacts are pinned in `.gitattributes`.
+That axis is what made both fixes three-part, and what surfaced the freeze-pin finding.
+
+One rule the triage established, worth carrying forward: **a gate asserting bytes must read bytes,
+but a forbidden-pattern scanner should keep normalisation** — it makes the scanner stricter, since a
+stray CR can break a line-anchored match and let a real offender through. "Convert every `read_text`"
+would have been the wrong sweep.
 
 ## 2. Reference implementation — copy this, do not reinvent it
 
@@ -151,7 +189,13 @@ a gate that is green in both directions.
 - [ ] A written triage of all 126 `read_text` sites exists, each marked converted or kept-with-reason.
 - [ ] Every converted gate ships a negative control in the same commit.
 - [ ] A failing-before-the-fix run is pasted into the lane summary for each finding.
-- [ ] Suite passes at **765 + (tests you added)**, 0 failed; offline run gives the identical count.
+- [ ] **⚠︎ CORRECTED — where the suite check runs.** Suite passes at **765 + (tests you added)**, 0
+      failed, offline run identical — **in the primary tree, after merge**. This is *not* checkable
+      in a lane worktree: measured there, the suite collects **719** with **5 pre-existing
+      failures**, because 46 of the 765 read untracked or gitignored content that exists only in the
+      primary tree. In the worktree the bar is your own before/after delta and *no new failure*.
+      Lane A's record: `719 / 5 failed` → `721 / 4 failed` → merged → `767 / 0 failed`. See
+      `lanecookbook.md` § 1a and § 7.
 - [ ] Ruff clean on exactly the files touched. No repo-wide ruff was run.
 - [ ] `git status --short` totals return to 7 modified tracked / 248 untracked plus this lane's
       intended changes only.

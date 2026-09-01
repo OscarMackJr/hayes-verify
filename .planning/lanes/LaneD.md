@@ -48,6 +48,15 @@
 >    that raised it is retained unedited — but it is a row this lane did not own, and it is disclosed
 >    here rather than folded in silently.
 >
+> 5. **An eighth row was corrected, in a later pass, and it is also outside the six.** `T-6-83`'s
+>    mitigation cell said its five siblings "name nothing and **are OPEN**" — true when the audit
+>    wrote it, false from the moment `df191bf889` landed, and carrying no correction marker, so a
+>    reader hitting that row today read a false present-tense claim about rows this lane had closed.
+>    It now reads as the audit-time state. **No finding was weakened and this row's own status is
+>    unchanged.** Same disclosure as item 4: a row this lane did not own, corrected because leaving it
+>    would have left the register contradicting itself, and stated here rather than folded in
+>    silently. Made 2026-09-01 in a follow-up pass, not in the lane's own commit.
+>
 > **What the green result does not prove.** The gate reads the seven `06-*-PLAN.md` documents and
 > nothing else — not this phase's SUMMARYs, not other phases' plans, not the `docs/` records, and
 > **not any command a future operator actually types at a shell**. T-6-83's origin preflight remains
@@ -235,17 +244,24 @@ and reapplies its own change — never resolve by overwriting the other lane's r
 
 ## 8. Acceptance criteria
 
-**If Option A:**
+**If Option A:** — **this is the option taken.**
 
-- [ ] A gate exists that reads all seven `06-*-PLAN.md` files and asserts zero bare-`python`
-      invocations.
-- [ ] It has been **observed failing** on a synthetic offending plan; the output is in the summary.
-- [ ] Negative arm and empty-input arm both ship as permanent controls in the same commit.
-- [ ] All five rows (`T-6-20/32/44/58/70`) cite the new gate **by name**, stay `mitigate`, and move
+- [x] A gate exists that reads all seven `06-*-PLAN.md` files and asserts zero bare-`python`
+      invocations. — `tests/test_d8_closure_interpreter_binding.py` (`df191bf889`).
+- [x] It has been **observed failing** on a synthetic offending plan; the output is in the summary.
+      — the red is pasted in the banner above; the arm is
+      `::test_the_real_gate_goes_red_on_a_plan_set_carrying_one_bare_invocation`.
+- [x] Negative arm and empty-input arm both ship as permanent controls in the same commit.
+      — `::test_a_bound_invocation_is_not_reported`, `::test_the_gate_fails_on_an_empty_plan_set`,
+      plus `::test_every_plan_contributes_at_least_one_bound_invocation` and
+      `::test_prose_naming_bare_python_is_not_read_as_an_invocation`.
+- [x] All five rows (`T-6-20/32/44/58/70`) cite the new gate **by name**, stay `mitigate`, and move
       to `closed`.
-- [ ] Each row states the residual: what the gate covers and what it does not.
+- [x] Each row states the residual: what the gate covers and what it does not. — T-6-20 states it in
+      full; the other four cite it as "Residual as T-6-20".
 
-**If Option B:**
+**If Option B:** — **not taken.** Option A shipped, so no acceptance was created, `accepted_risks`
+remains `[]`, and no ruling was sought or recorded. These boxes are correctly unticked.
 
 - [ ] All five rows are re-disposed to `accept` with a written rationale each.
 - [ ] An `accepted_risks` block follows AR-01's shape, with `accepted_by` and `accepted` carrying a
@@ -255,14 +271,23 @@ and reapplies its own change — never resolve by overwriting the other lane's r
 
 **Both options:**
 
-- [ ] `T-6-10`'s disposition string is an admitted literal (`accept`), and the false
+- [x] `T-6-10`'s disposition string is an admitted literal (`accept`), and the false
       "before any artifact is committed" sentence is corrected to match the ancestry
-      (`a316230f3d` precedes `b169a27ca8`).
-- [ ] `open_threats:` and `threats_open:` in the frontmatter agree with the row states below them.
-- [ ] Suite passes at **765 + (tests you added)**, 0 failed; offline run gives the identical count.
-- [ ] Every verification command used the `./.venv/Scripts/python.exe` binding.
-- [ ] `git status --short` totals return to 7 modified tracked / 248 untracked plus this lane's
+      (`a316230f3d` precedes `b169a27ca8`). — `06-01-PLAN.md:462`; C-2 and C-3 retained.
+- [x] `open_threats:` and `threats_open:` in the frontmatter agree with the row states below them.
+- [x] Suite passes at **765 + (tests you added)**, 0 failed; offline run gives the identical count.
+      — measured 768 → 776 at lane close; see § Note on the baseline.
+- [x] Every verification command used the `./.venv/Scripts/python.exe` binding.
+- [x] `git status --short` totals return to 7 modified tracked / 248 untracked plus this lane's
       intended changes only.
+
+**Ticked 2026-09-01, after the fact**, by re-verifying each box against the tree rather than from the
+banner's own account. Re-measured at that point: gate file 8 tests green, five rows `closed` citing
+the gate by name, frontmatter `threats_closed: 79` + `threats_accepted: 6` = 85, suite **778 passed,
+0 failed** (768 → 776 was Lane D's own close; Lane C's `565415233d` added the two since), worktree
+7 modified / 248 untracked. One stale cell was found and fixed in the same pass — `T-6-83`'s
+mitigation cell still said the five siblings "are OPEN" in the present tense; it now reads as the
+audit-time state, with the observation retained.
 
 ## 9. Out of scope
 

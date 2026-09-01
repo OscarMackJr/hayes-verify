@@ -1,21 +1,21 @@
-"""Capability-boundary gates for the Phase 7 impure git object provider.
+"""Capability-boundary and real-git gates for the Phase 7 impure git object provider.
 
 `src/hayes_verify/stream_git_object_provider.py` is one of two files in this phase permitted to
-import `subprocess` (this file, for the monkeypatch target, and the provider module itself);
-plan 07-03 Task 3 creates the gate that pins exactly that pair. Every mutating-verb test here
-monkeypatches `subprocess.run` to a sentinel rather than executing a mutating verb -- no test in
-this file ever invokes `checkout`, `reset`, `clean`, `stash`, `worktree`, `tag`, `branch`,
-`update-ref`, `push`, or `status` against this repository.
+import `subprocess` (this file, for the monkeypatch target and the decoy-repository helpers, and
+the provider module itself); `tests/test_stream_phase_governance.py`'s
+`test_the_provider_is_the_only_phase_seven_module_importing_a_network_capable_module` (07-03
+Task 3) creates the gate that pins exactly that pair. Every mutating-verb test in the
+capability-boundary section below monkeypatches `subprocess.run` to a sentinel rather than
+executing a mutating verb -- no test in this file ever invokes `checkout`, `reset`, `clean`,
+`stash`, `worktree`, `tag`, `branch`, `update-ref`, `push`, or `status` against this repository.
 
-This file gates the capability boundary only: the verb allowlist, the OID guard, the environment
-allowlist, the config-override pin, and the no-memoization rule. It builds no throwaway git
-repository -- `--basetemp=.pytest-temp` is a fixed path and two concurrent pytest runs in this
-tree delete each other's live `tmp_path`, and every real-git test below reads only this
-repository's own already-committed objects. The real-git decoy-repository gates
-(`test_ambient_git_dir_cannot_redirect_the_stream_read`,
-`test_injected_fsmonitor_config_cannot_execute_a_program`,
-`test_confinement_failure_yields_a_governed_read_never_a_payload`) land in plan 07-03 Task 2,
-following `tests/test_aa4_git_object_provider.py`'s existing `_decoy_repo` convention exactly.
+Below the capability-boundary section, 07-03 Task 1 adds real-git resolution/hash-identity tests
+(no monkeypatch, no decoy -- these drive the real provider against `REPOSITORY_ROOT`) and 07-03
+Task 2 adds the three confinement gates, each building a throwaway decoy repository under
+pytest's `tmp_path`. Because `addopts` sets `--basetemp=.pytest-temp`, that location is inside
+`REPOSITORY_ROOT` but under a gitignored directory, so a decoy is never a tracked path and never
+appears in `git status` -- the same property `tests/test_aa4_git_object_provider.py`'s own
+`_decoy_repo` docstring records, and whose helper shape this file copies rather than reinvents.
 """
 
 from __future__ import annotations
@@ -38,6 +38,8 @@ from hayes_verify.stream_git_object_provider import (
     UnsupportedGitVerbError,
     _git_env,
     _require_object_name,
+    read_blob_at,
+    read_object_bytes,
     resolve_object,
 )
 
@@ -47,6 +49,35 @@ MANIFEST = REPO_ROOT / "schemas" / "stream_manifest.json"
 
 def _manifest() -> dict:
     return json.loads(MANIFEST.read_text(encoding="utf-8-sig"))
+
+
+# The manifest is read once at module level so every parametrization below is *derived* from its
+# current on-disk content -- a manifest edit that drops a citation shrinks the collected test count
+# visibly (T-7-33's enforcing check), rather than a hand-copied literal list silently drifting from
+# the file it claims to describe.
+_MANIFEST_DATA: dict = _manifest()
+
+_STREAM_COMMITS: list[tuple[str, str]] = [
+    (stream_id, stream["commit"]) for stream_id, stream in _MANIFEST_DATA["streams"].items()
+]
+
+_ALL_CITATIONS: list[tuple[str, dict]] = [
+    (stream_id, citation)
+    for stream_id, stream in _MANIFEST_DATA["streams"].items()
+    for citation in stream["citations"]
+]
+
+_ABBREVIATED_CITATIONS: list[tuple[str, dict]] = [
+    (stream_id, citation)
+    for stream_id, citation in _ALL_CITATIONS
+    if len(citation["recorded_form"]) < 40
+]
+
+_STREAM_ARTIFACTS: list[tuple[str, str, str]] = [
+    (stream_id, stream["commit"], artifact_path)
+    for stream_id, stream in _MANIFEST_DATA["streams"].items()
+    for artifact_path in stream["artifacts"]
+]
 
 
 def test_allowed_verbs_are_exactly_the_four_read_only_verbs():
@@ -210,3 +241,124 @@ def test_the_provider_never_memoizes_git_results(monkeypatch):
     second_count = call_count["n"]
 
     assert second_count > first_count
+
+
+# ---- 07-03 Task 1: real-git resolution, blob reads and hash identity -------------------------
+#
+# No monkeypatch and no decoy repository below -- these drive the real provider against
+# `REPOSITORY_ROOT`. D7-03's live-object-store half at provider level; the reader-level form is
+# created by plan 07-08.
+
+
+@pytest.mark.parametrize("stream_id,commit", _STREAM_COMMITS, ids=[s for s, _ in _STREAM_COMMITS])
+def test_each_pinned_stream_commit_resolves_to_a_commit_object(stream_id, commit):
+    result = resolve_object(commit, repository_root=REPOSITORY_ROOT)
+    assert result["resolution_state"] == "RESOLVED"
+    assert result["object_type"] == "commit"
+    assert result["match_count"] == 1
+    assert result["object_name"] == commit
+
+
+@pytest.mark.parametrize(
+    "stream_id,citation",
+    _ALL_CITATIONS,
+    ids=[f"{stream_id}:{citation['cited_by_field']}" for stream_id, citation in _ALL_CITATIONS],
+)
+def test_every_manifest_citation_resolves_with_the_recorded_object_type(stream_id, citation):
+    """REF-01's provider-level enforcing check. Parametrized so all nine D7-16 citations are
+    individually collected, individually named pytest instances -- T-7-33's non-vacuity guard."""
+    result = resolve_object(citation["recorded_form"], repository_root=REPOSITORY_ROOT)
+    assert result["resolution_state"] == "RESOLVED"
+    assert result["object_name"] == citation["object_name"]
+    assert result["object_type"] == citation["object_type"]
+
+
+def test_nine_citations_are_collected_individually():
+    """Non-vacuity guard for the parametrization above: exactly nine manifest citations exist
+    today (D7-16), so the collected instance count of the test above is exactly nine."""
+    assert len(_ALL_CITATIONS) == 9
+
+
+@pytest.mark.parametrize(
+    "stream_id,citation",
+    _ABBREVIATED_CITATIONS,
+    ids=[
+        f"{stream_id}:{citation['cited_by_field']}" for stream_id, citation in _ABBREVIATED_CITATIONS
+    ],
+)
+def test_each_recorded_abbreviation_expands_to_exactly_one_object(stream_id, citation):
+    """D7-01's and D7-17's expansion claim, made executable."""
+    result = resolve_object(citation["recorded_form"], repository_root=REPOSITORY_ROOT)
+    assert result["match_count"] == 1
+    assert result["object_name"] == citation["object_name"]
+
+
+def test_six_abbreviations_are_collected_individually():
+    assert len(_ABBREVIATED_CITATIONS) == 6
+
+
+@pytest.mark.parametrize(
+    "stream_id,commit,artifact_path",
+    _STREAM_ARTIFACTS,
+    ids=[f"{s}:{p}" for s, _c, p in _STREAM_ARTIFACTS],
+)
+def test_each_stream_artifact_is_present_at_its_pinned_commit(stream_id, commit, artifact_path):
+    result = read_blob_at(commit, artifact_path, repository_root=REPOSITORY_ROOT)
+    assert result["blob_present"] is True
+    assert len(result["blob_sha256"]) == 64
+    if artifact_path.endswith(".json"):
+        assert result["parse_error"] is None
+        assert result["parsed"] is not None
+    else:
+        assert artifact_path.endswith(".md")
+
+
+def test_the_ruby_cited_blob_hash_matches_the_hash_that_record_states():
+    """T-7-06's provider-level enforcing check (D7-12, D7-14). The literal expected digest is
+    asserted alongside the derived comparison, so a record that ever restated its own hash to
+    match altered bytes still fails."""
+    ruby = _MANIFEST_DATA["streams"]["ruby"]
+    read = read_blob_at(
+        ruby["commit"],
+        ruby["artifacts"][0],
+        repository_root=REPOSITORY_ROOT,
+    )
+    assert read["blob_present"] is True
+    stated_sha256 = read["parsed"]["published_closure"]["raw_git_blob_sha256"]
+    blob_oid = read["parsed"]["published_closure"]["blob_oid"]
+
+    cited = read_object_bytes(blob_oid, repository_root=REPOSITORY_ROOT)
+    assert cited["present"] is True
+    assert cited["sha256"] == stated_sha256
+    assert (
+        cited["sha256"] == "cfd8b78daa134eec1b8e8ca9f1e8d4c96161c0ff6a8a91af418e077b6f75eb76"
+    )
+
+
+def test_a_stream_artifact_is_not_read_from_the_working_tree():
+    """ADAPT-01's 'never from a working-tree file' is only checkable because these two paths
+    genuinely are absent from the working tree -- confirmed here, not merely asserted in prose.
+    T-7-32's enforcing check."""
+    ruby = _MANIFEST_DATA["streams"]["ruby"]
+    cpp3 = _MANIFEST_DATA["streams"]["cpp3"]
+
+    for path in (ruby["artifacts"][0], cpp3["artifacts"][0]):
+        assert not (REPOSITORY_ROOT / path).exists(), (
+            f"{path} exists in the working tree; ADAPT-01's claim requires it be absent"
+        )
+
+    ruby_read = read_blob_at(ruby["commit"], ruby["artifacts"][0], repository_root=REPOSITORY_ROOT)
+    assert ruby_read["blob_present"] is True
+    cpp3_read = read_blob_at(cpp3["commit"], cpp3["artifacts"][0], repository_root=REPOSITORY_ROOT)
+    assert cpp3_read["blob_present"] is True
+
+
+def test_a_path_absent_at_the_pinned_commit_is_a_governed_absence_not_a_raise():
+    """D-05: a missing path at a valid commit classifies, it never raises."""
+    aa4 = _MANIFEST_DATA["streams"]["aa4"]
+    result = read_blob_at(
+        aa4["commit"], "schemas/this_path_does_not_exist_anywhere.json", repository_root=REPOSITORY_ROOT
+    )
+    assert result["blob_present"] is False
+    assert result["blob_sha256"] == ""
+    assert result["parsed"] is None

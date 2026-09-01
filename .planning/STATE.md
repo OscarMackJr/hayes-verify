@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v2.0
 milestone_name: Portfolio Convergence
 status: executing
-stopped_at: Completed 07-06-PLAN.md
-last_updated: "2026-09-01T23:11:38.198Z"
+stopped_at: Completed 07-07-PLAN.md
+last_updated: "2026-09-01T23:28:35.094Z"
 last_activity: 2026-09-01
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 10
-  completed_plans: 6
-  percent: 60
+  completed_plans: 7
+  percent: 70
 ---
 
 # Project State
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 ## Current Position
 
 Phase: 07 (stream-evidence-readers) — EXECUTING
-Plan: 7 of 10
+Plan: 8 of 10
 Status: Ready to execute
 Last activity: 2026-09-01
 
@@ -111,6 +111,7 @@ Last activity: 2026-09-01
 | Phase 07 P04 | 55min | 2 tasks | 2 files |
 | Phase 07 P05 | 70min | 2 tasks | 2 files |
 | Phase 07 P06 | 65min | 3 tasks | 3 files |
+| Phase 07 P07 | 70min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -248,6 +249,9 @@ Recent decisions affecting current work:
 - [Phase 07]: 07-06: PORT_CPP3_CITATION_SET_DIVERGED compares declared_fields (derived from the parsed record's review_git_blob_oid + required_evidence_commits keys) against pinned_fields (read from the snapshot's own citations array) so a drift in either direction fails closed -- ADAPT-05's negative clause made positive and bounded
 - [Phase 07]: 07-06: every CPP3 citation's stated_sha256/computed_sha256/hash_verified is forced to None in the envelope regardless of what the provider computed -- CPP3's record states no hash for anything it cites, so no PORT_CPP3_CITED_HASH_MISMATCH code exists at all, unlike the Ruby adapter
 - [Phase 07]: 07-06: T-7-18's approver-identifier absence gate assembles its scanned domain token from module-level fragments at call time (mirroring _assemble_directive/_control_as_embedded_in_source), since the gate's own file (test_stream_phase_governance.py) legitimately participates in the surface it sweeps
+- [Phase 07-07]: assert_pure/import_closure imported verbatim from tests/test_aa4_launcher_purity.py for the three-adapter purity gate, never copied -- ROADMAP criterion 4 names them by name
+- [Phase 07-07]: stream_portfolio_reader merges the manifest's pinned anchor.anchoring_worktree/measured_utc into each stream's snapshot['anchor'] dict via a closure wrapping the provider's own call, since the provider's zero-argument seam cannot derive those two fields
+- [Phase 07-07]: STREAM_IDS/_ADAPTERS declared as fixed literals in the reader, never derived from the manifest's own keys, so a dropped stream fails via PortfolioStreamSetError rather than silently shrinking the portfolio (D7-19)
 
 ### Pending Todos
 
@@ -307,8 +311,8 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-09-01T23:11:38.186Z
-Stopped at: Completed 07-06-PLAN.md
+Last session: 2026-09-01T23:28:35.071Z
+Stopped at: Completed 07-07-PLAN.md
 criteria**, 0 gaps, 0 blockers. Every claim re-measured against the live tree at `96b274e060`
 rather than quoted from SUMMARYs: the ten gates the implementation review cites were re-run
 individually (10 passed), all four pin attestations re-executed (all exit 0), the preservation

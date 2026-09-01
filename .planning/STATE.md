@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v2.0
 milestone_name: Portfolio Convergence
 status: executing
-stopped_at: Completed 07-05-PLAN.md
-last_updated: "2026-09-01T22:51:20.304Z"
+stopped_at: Completed 07-06-PLAN.md
+last_updated: "2026-09-01T23:11:38.198Z"
 last_activity: 2026-09-01
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 10
-  completed_plans: 5
-  percent: 50
+  completed_plans: 6
+  percent: 60
 ---
 
 # Project State
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 ## Current Position
 
 Phase: 07 (stream-evidence-readers) — EXECUTING
-Plan: 6 of 10
+Plan: 7 of 10
 Status: Ready to execute
 Last activity: 2026-09-01
 
@@ -110,6 +110,7 @@ Last activity: 2026-09-01
 | Phase 07 P03 | 70min | 3 tasks | 2 files |
 | Phase 07 P04 | 55min | 2 tasks | 2 files |
 | Phase 07 P05 | 70min | 2 tasks | 2 files |
+| Phase 07 P06 | 65min | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -244,6 +245,9 @@ Recent decisions affecting current work:
 - [Phase 07-04]: anchor_status's manifest-pinned anchoring_worktree/anchoring_worktree_measured_utc arrive through the same snapshot['anchor'] dict the seam returns (injected by the test's _real_seam wrapper), keeping the adapter's Protocol at exactly one zero-argument seam rather than adding a second one
 - [Phase 07-05]: CITATIONS declared as a new Final constant on the Ruby adapter, duplicating stream_manifest.json's ruby citation data (mirrors PINNED_COMMIT/ARTIFACT_PATHS precedent), cross-checked by a dedicated test
 - [Phase 07-05]: The snapshot citation's "stated_sha256" key carries the manifest-pinned field path (or None), not the value -- the pure adapter walks that path through its own transcribed record to get the actual stated hash, keeping the impure provider ignorant of any stream's record shape
+- [Phase 07]: 07-06: PORT_CPP3_CITATION_SET_DIVERGED compares declared_fields (derived from the parsed record's review_git_blob_oid + required_evidence_commits keys) against pinned_fields (read from the snapshot's own citations array) so a drift in either direction fails closed -- ADAPT-05's negative clause made positive and bounded
+- [Phase 07]: 07-06: every CPP3 citation's stated_sha256/computed_sha256/hash_verified is forced to None in the envelope regardless of what the provider computed -- CPP3's record states no hash for anything it cites, so no PORT_CPP3_CITED_HASH_MISMATCH code exists at all, unlike the Ruby adapter
+- [Phase 07]: 07-06: T-7-18's approver-identifier absence gate assembles its scanned domain token from module-level fragments at call time (mirroring _assemble_directive/_control_as_embedded_in_source), since the gate's own file (test_stream_phase_governance.py) legitimately participates in the surface it sweeps
 
 ### Pending Todos
 
@@ -303,8 +307,8 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-09-01T22:51:20.290Z
-Stopped at: Completed 07-05-PLAN.md
+Last session: 2026-09-01T23:11:38.186Z
+Stopped at: Completed 07-06-PLAN.md
 criteria**, 0 gaps, 0 blockers. Every claim re-measured against the live tree at `96b274e060`
 rather than quoted from SUMMARYs: the ten gates the implementation review cites were re-run
 individually (10 passed), all four pin attestations re-executed (all exit 0), the preservation

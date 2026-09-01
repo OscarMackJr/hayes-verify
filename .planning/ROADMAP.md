@@ -19,7 +19,7 @@ stream's committed evidence rather than creating any. Re-sequenced ahead of D9-0
 prerequisites are all outside this repository's power to change. All three evidence chains are in
 this repository's object store — verified, not assumed.
 
-- [ ] Phase 7: Stream Evidence Readers (5/10 plans)
+- [ ] Phase 7: Stream Evidence Readers (6/10 plans)
 - [ ] Phase 8: Identity Preservation & Non-Substitution (0/? plans)
 - [ ] Phase 9: Coverage Matrix & Portfolio Certification Gate (0/? plans)
 
@@ -30,7 +30,7 @@ objects and produces one governed envelope per stream, with every citation prove
 
 **Requirements:** ADAPT-01, ADAPT-02, ADAPT-03, ADAPT-04, ADAPT-05, REF-01
 
-**Plans:** 5/10 plans executed
+**Plans:** 6/10 plans executed
 
 Plans:
 **Wave 1**
@@ -49,7 +49,7 @@ Plans:
 - [x] 07-05-PLAN.md — Ruby stream adapter, cited-hash verification, cross-stream assertions
 
 **Wave 6** *(blocked on Wave 5 completion)*
-- [ ] 07-06-PLAN.md — C++ stream adapter and the persistent-evidence boundary
+- [x] 07-06-PLAN.md — C++ stream adapter and the persistent-evidence boundary
 
 **Wave 7** *(blocked on Wave 6 completion)*
 - [ ] 07-07-PLAN.md — Adapters purity gate and the reader composition root

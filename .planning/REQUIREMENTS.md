@@ -103,19 +103,19 @@ newly tempting to cross:
 
 | Requirement | Phase | Status |
 |---|---|---|
-| ADAPT-01 | — | Not started |
-| ADAPT-02 | — | Not started |
-| ADAPT-03 | — | Not started |
-| ADAPT-04 | — | Not started |
-| ADAPT-05 | — | Not started |
-| IDENT-01 | — | Not started |
-| IDENT-02 | — | Not started |
-| IDENT-03 | — | Not started |
-| REF-01 | — | Not started |
-| REF-02 | — | Not started |
-| REF-03 | — | Not started |
-| CERT-01 | — | Not started |
-| CERT-02 | — | Not started |
-| CERT-03 | — | Not started |
+| ADAPT-01 | Phase 7. Stream Evidence Readers | Planned |
+| ADAPT-02 | Phase 7. Stream Evidence Readers | Planned |
+| ADAPT-03 | Phase 7. Stream Evidence Readers | Planned |
+| ADAPT-04 | Phase 7. Stream Evidence Readers | Planned |
+| ADAPT-05 | Phase 7. Stream Evidence Readers | Planned |
+| IDENT-01 | Phase 8. Identity Preservation & Non-Substitution | Planned |
+| IDENT-02 | Phase 8. Identity Preservation & Non-Substitution | Planned |
+| IDENT-03 | Phase 8. Identity Preservation & Non-Substitution | Planned |
+| REF-01 | Phase 7. Stream Evidence Readers | Planned |
+| REF-02 | Phase 8. Identity Preservation & Non-Substitution | Planned |
+| REF-03 | Phase 8. Identity Preservation & Non-Substitution | Planned |
+| CERT-01 | Phase 9. Coverage Matrix & Portfolio Certification Gate | Planned |
+| CERT-02 | Phase 9. Coverage Matrix & Portfolio Certification Gate | Planned |
+| CERT-03 | Phase 9. Coverage Matrix & Portfolio Certification Gate | Planned |
 
 *Filled by the roadmap.*

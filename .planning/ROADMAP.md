@@ -3,12 +3,82 @@
 ## Milestones
 
 - ✅ **v1.0 — AA4 D8 Implementation & Readiness** — Phases 1–6 (shipped 2026-09-01)
+- 🔨 **v2.0 — Portfolio Convergence** — Phases 7–9 (started 2026-09-01)
 
 Full detail: [`milestones/v1.0-ROADMAP.md`](./milestones/v1.0-ROADMAP.md) ·
 Requirements: [`milestones/v1.0-REQUIREMENTS.md`](./milestones/v1.0-REQUIREMENTS.md) ·
 Audit: [`milestones/v1.0-MILESTONE-AUDIT.md`](./milestones/v1.0-MILESTONE-AUDIT.md)
+Current requirements: [`REQUIREMENTS.md`](./REQUIREMENTS.md)
 
 ## Phases
+
+### 🔨 v2.0 — Portfolio Convergence (Phases 7–9)
+
+A read-only federated assurance layer across the AA4, Ruby and C++ streams, referencing each
+stream's committed evidence rather than creating any. Re-sequenced ahead of D9-01..03, whose four
+prerequisites are all outside this repository's power to change. All three evidence chains are in
+this repository's object store — verified, not assumed.
+
+- [ ] Phase 7: Stream Evidence Readers (0/? plans)
+- [ ] Phase 8: Identity Preservation & Non-Substitution (0/? plans)
+- [ ] Phase 9: Coverage Matrix & Portfolio Certification Gate (0/? plans)
+
+#### Phase 7: Stream Evidence Readers
+
+**Goal:** A read-only reader that resolves all three streams' evidence chains from committed Git
+objects and produces one governed envelope per stream, with every citation proven to resolve.
+
+**Requirements:** ADAPT-01, ADAPT-02, ADAPT-03, ADAPT-04, ADAPT-05, REF-01
+
+**Success criteria:**
+
+1. Each of the three streams resolves from committed Git objects; a fixture proves that a missing,
+   ambiguous, or unresolvable artifact yields a governed `BLOCKED` carrying its own reason code —
+   never a silent omission from the portfolio
+2. The AA4, Ruby and C++ adapters each report their stream's recorded state by reading committed
+   records, without recomputing or re-deriving any of it
+3. An unresolvable citation fails the gate rather than being skipped, with the negative control
+   observed red before it is believed
+4. The reader's transitive import closure carries no network and no write capability, proven by the
+   existing `import_closure` / `assert_pure` gates rather than by inspection
+
+#### Phase 8: Identity Preservation & Non-Substitution
+
+**Goal:** Prove the layer carries each stream's identity through unchanged, cannot collapse two
+streams into one, cannot substitute one stream's authority for another's, and leaves every source
+artifact byte-identical.
+
+**Requirements:** IDENT-01, IDENT-02, IDENT-03, REF-02, REF-03
+
+**Success criteria:**
+
+1. Every stream's target, authorization, reviewer, evidence and certification identity is
+   byte-comparable to its source artifact
+2. A negative control fails if two streams' identities are ever merged, averaged, or collapsed into
+   a single portfolio identity
+3. A portfolio claim resting on the wrong stream's authority fails the gate — v1.0's hard boundary
+   (a CPP3 or RB-6G18 result is not AA4 authority) made executable rather than stated
+4. Every stream artifact is byte-identical after a full layer run, proven by comparison rather than
+   asserted, and the layer writes no evidence, approval, or certification into any stream's record
+
+#### Phase 9: Coverage Matrix & Portfolio Certification Gate
+
+**Goal:** A technical coverage matrix and a distinct, fail-closed portfolio certification gate that
+prepares a recommendation and never records a ruling.
+
+**Requirements:** CERT-01, CERT-02, CERT-03
+
+**Success criteria:**
+
+1. The technical coverage matrix reports per-stream coverage and asserts no portfolio-level PASS
+2. The portfolio certification gate is distinct from every stream's own gate and fails closed when
+   any stream is incomplete, unreadable, or blocked
+3. Where no human ruling has been given, the certification record states that it has not been
+   performed, in the `RULING NOT PERFORMED` form v1.0 established
+4. A test proves the layer cannot write a ruling — an agent may prepare a recommendation, never
+   record one
+
+---
 
 <details>
 <summary>✅ v1.0 — AA4 D8 Implementation & Readiness (Phases 1–6) — SHIPPED 2026-09-01</summary>
@@ -22,20 +92,17 @@ Audit: [`milestones/v1.0-MILESTONE-AUDIT.md`](./milestones/v1.0-MILESTONE-AUDIT.
 
 </details>
 
-### 📋 v1.1 / v2.0 — Not yet planned
-
-Two requirement groups were deferred out of v1.0 and are tracked but not scheduled. Neither has a
-roadmap yet; `/gsd:new-milestone` defines the next one.
+### 📋 Deferred — not yet planned
 
 - **D9-01..03 — One-Run Request Package.** Assemble the artifact set a fresh one-run authorization
   request requires, bound to a reconstructed and verified target tuple, with submission remaining a
   human governance action and never an automated one. v1.0's readiness declaration already
   enumerates the four prerequisites, so this starts from a list rather than a blank page — but none
-  of the four is inside this repository's power to change.
-- **PORT-01..04 — Portfolio Convergence.** A read-only federated assurance layer across the AA4,
-  Ruby, and C++ streams, preserving each stream's immutable target/authorization/reviewer/evidence
-  identity, referencing stream evidence rather than creating it, behind a distinct portfolio
-  certification gate.
+  of the four is inside this repository's power to change. **Re-sequenced behind v2.0 on
+  2026-09-01** for exactly that reason: sequencing the portfolio layer after D9 parked it behind a
+  gate no work in this repository can open.
+- ~~**PORT-01..04 — Portfolio Convergence**~~ — **promoted to v2.0 on 2026-09-01**, decomposed into
+  14 requirements across ADAPT / IDENT / REF / CERT. See [`REQUIREMENTS.md`](./REQUIREMENTS.md).
 
 ## Progress
 
@@ -47,8 +114,14 @@ roadmap yet; `/gsd:new-milestone` defines the next one.
 | 4. Run Orchestration | v1.0 | 9/9 | Complete | 2026-08-30 |
 | 5. Fixture Test Suite & Static Verification | v1.0 | 17/17 | Complete | 2026-08-31 |
 | 6. D8 Gate Closure | v1.0 | 7/7 | Complete | 2026-08-31 |
+| 7. Stream Evidence Readers | v2.0 | 0/? | Not started | — |
+| 8. Identity Preservation & Non-Substitution | v2.0 | 0/? | Not started | — |
+| 9. Coverage Matrix & Portfolio Certification Gate | v2.0 | 0/? | Not started | — |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
+Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).
+
+**v2.0 in progress:** 3 phases · 14 requirements · all mapped, none started.
 
 ## Standing Scope Constraint
 

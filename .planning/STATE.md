@@ -4,8 +4,8 @@ milestone: v2.0
 milestone_name: Portfolio Convergence
 status: executing
 stopped_at: Phase 7 context gathered
-last_updated: "2026-09-01T19:49:49.674Z"
-last_activity: 2026-09-01 -- Phase 7 planning complete
+last_updated: "2026-09-01T19:57:15.118Z"
+last_activity: 2026-09-01 -- Phase 07 execution started
 progress:
   total_phases: 3
   completed_phases: 0
@@ -21,14 +21,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-08-27)
 
 **Core value:** A missing target identity, reviewer authority, evidence, runtime binding, or execution authorization must always produce a governed stop — never an inferred PASS or FAIL.
-**Current focus:** v2.0 Portfolio Convergence (PORT-01..04) — a read-only federated assurance layer over the AA4, Ruby and C++ streams, referencing their committed evidence and creating none. Promoted from Deferred and re-sequenced ahead of D9-01..03 on 2026-09-01. v1.0 remains shipped and tagged (`v1.0`, `v1.0.1`).
+**Current focus:** Phase 07 — stream-evidence-readers
 
 ## Current Position
 
-Phase: 7 — Stream Evidence Readers (not started)
-Plan: —
-Status: Ready to execute
-Last activity: 2026-09-01 -- Phase 7 planning complete
+Phase: 07 (stream-evidence-readers) — EXECUTING
+Plan: 1 of 10
+Status: Executing Phase 07
+Last activity: 2026-09-01 -- Phase 07 execution started
 
 ## Performance Metrics
 

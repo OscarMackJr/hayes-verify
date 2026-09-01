@@ -34,7 +34,7 @@ objects and produces one governed envelope per stream, with every citation prove
 
 Plans:
 **Wave 1**
-- [ ] 07-01-PLAN.md — Portfolio envelope schema, its gates, and the pinned stream manifest
+- [x] 07-01-PLAN.md — Portfolio envelope schema, its gates, and the pinned stream manifest
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 07-02-PLAN.md — Impure git object provider and its capability-boundary gates

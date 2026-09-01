@@ -421,3 +421,4 @@ Resume file: None
 ## Operator Next Steps
 
 - Start the next milestone with /gsd-new-milestone
+| 260901-wr-item5 | Item 5 ruled — the last substantive item in v1.0. Developer chose *annotate as superseded only* over correct / accept-as-shipped. WR-04 and WR-03's prose half in `docs/aa4-d8-corrected-readiness-declaration.md` stand byte-identical (57 insertions, **0 deletions** — the property that makes "unaltered" checkable rather than asserted), each now carrying a dated `Superseded 2026-09-01` note naming what is false, what is true, and the gate that enforces the narrowed claim. A working-tree draft of the *correct* option was discarded to do this. Item 5 only: status `tech_debt`, the frontmatter counters, and the other eleven debt items remain un-ruled. Suite 778, delta zero | 2026-09-01 | 3d5dcc701f | [milestones/v1.0-MILESTONE-AUDIT.md](./milestones/v1.0-MILESTONE-AUDIT.md) |

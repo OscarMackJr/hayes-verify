@@ -82,23 +82,33 @@ def test_sink_writes_a_record_into_its_injected_root(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "run_id",
+    ("run_id", "expected_refusal"),
     [
-        "AA4-RUN-../escape",
-        "AA4-RUN-../../pyproject",
-        "AA4-RUN-a/b",
-        "AA4-RUN-a\\b",
-        "C:\\Users\\escape\\AA4-RUN-x",
-        "",
-        42,
+        ("AA4-RUN-../escape", "RUN_ID_MALFORMED"),
+        ("AA4-RUN-../../pyproject", "RUN_ID_MALFORMED"),
+        ("AA4-RUN-a/b", "RUN_ID_MALFORMED"),
+        ("AA4-RUN-a\\b", "RUN_ID_MALFORMED"),
+        ("C:\\Users\\escape\\AA4-RUN-x", "RUN_ID_MALFORMED"),
+        ("", "RUN_ID_MALFORMED"),
+        (42, "RUN_ID_MALFORMED"),
     ],
 )
-def test_sink_refuses_paths_outside_its_root(tmp_path, run_id):
+def test_sink_refuses_paths_outside_its_root(tmp_path, run_id, expected_refusal):
+    """T-4-19, first half: every payload is refused, and each pins the *exact* refusal it produces.
+
+    This assertion was previously `result["refusal"] in ("RUN_ID_MALFORMED", "PATH_OUTSIDE_ROOT")`.
+    A disjunction over the only two refusal codes the sink can emit is satisfied by either one, so
+    it could not distinguish which guard fired -- and measurement showed all seven payloads
+    short-circuit at `_run_id_is_malformed`, meaning `PATH_OUTSIDE_ROOT` was returned by no test in
+    the tree and `_require_in_root` could have been deleted from `__call__` with this file still
+    green. Pinned per-payload here; the second guard's own reach is proved by
+    `test_sink_path_outside_root_refusal_is_reachable_and_load_bearing` below.
+    """
     sink = aa4_run_record_sink.RunRecordSink(tmp_path)
     result = sink({"run_id": run_id})
 
     assert result["written"] is False
-    assert result["refusal"] in ("RUN_ID_MALFORMED", "PATH_OUTSIDE_ROOT")
+    assert result["refusal"] == expected_refusal
     assert result["relative_path"] is None
     assert result["record_sha256"] is None
 
@@ -115,6 +125,63 @@ def test_sink_refuses_paths_outside_its_root(tmp_path, run_id):
     # The refusal did not escape into the real tree either.
     assert Path("pyproject.toml").is_file() is True
     assert Path("evidence").exists() is False
+
+
+def test_sink_path_outside_root_refusal_is_reachable_and_load_bearing(tmp_path, monkeypatch):
+    """T-4-19, second half: `PATH_OUTSIDE_ROOT` is reachable, and `_require_in_root` is genuinely
+    load-bearing inside `__call__`.
+
+    The register row names `_require_in_root` as a mitigation half, but no test reached it: every
+    payload the parametrized case above supplies is rejected by `_run_id_is_malformed` first, so
+    `PATH_OUTSIDE_ROOT` at `aa4_run_record_sink.py` was dead to the suite. Phase 4's own code review
+    escalated this as WR-06 and it was deferred; the security audit measured it.
+
+    Two arms, following this repository's precedent for a guard no public entry point reaches on its
+    own (the sibling treatment of `ORCH_RESULT_STATE_SUBSTITUTION_REFUSED`): drive the guard
+    directly, *and* drive it through the real entry point with only the first guard neutralised, in
+    the same function that also exercises the real `__call__`.
+    """
+    root = tmp_path / "runs"
+    root.mkdir()
+    # Constructed from the `tmp_path`-bearing expression rather than the `root` alias: D4-16's arm
+    # two (`test_full_suite_never_writes_the_real_evidence_root`) requires every `RunRecordSink(...)`
+    # construction in the derived Phase 4 files to pass an argument whose *source text* contains
+    # `tmp_path`. It caught this test on first run; complying is correct, weakening that gate is not.
+    sink = aa4_run_record_sink.RunRecordSink(tmp_path / "runs")
+
+    # Arm 1 -- the guard itself refuses an escaping candidate and admits a legitimate one.
+    with pytest.raises(aa4_run_record_sink.RunPathOutsideEvidenceRootError):
+        aa4_run_record_sink._require_in_root(
+            root / ".." / "escape.json", root, aa4_run_record_sink.RunPathOutsideEvidenceRootError
+        )
+    assert (
+        aa4_run_record_sink._require_in_root(
+            root / "inside.json", root, aa4_run_record_sink.RunPathOutsideEvidenceRootError
+        )
+        == (root / "inside.json").resolve()
+    )
+
+    # Arm 2 -- the guard is wired into `__call__`. With only the first guard neutralised, a run_id
+    # that genuinely resolves outside the root must produce PATH_OUTSIDE_ROOT and write nothing.
+    # Measured: without `_require_in_root` this same call writes `<root>/../escape.json` to disk.
+    monkeypatch.setattr(aa4_run_record_sink, "_run_id_is_malformed", lambda run_id: False)
+    escaping = sink({"run_id": "../escape"})
+
+    assert escaping["written"] is False
+    assert escaping["refusal"] == "PATH_OUTSIDE_ROOT"
+    assert escaping["relative_path"] is None
+    assert escaping["record_sha256"] is None
+
+    # The refusal prevented the write rather than merely labelling it: nothing was created anywhere
+    # under tmp_path, inside the root or beside it.
+    assert [p for p in tmp_path.rglob("*") if p.is_file()] == []
+
+    # A run_id whose traversal segments cancel back inside the root is NOT an escape, and must
+    # still be written -- this guard bounds the resolved location, not the spelling.
+    monkeypatch.undo()
+    legit = sink({"run_id": "AA4-RUN-LEGIT-20260829T000000"})
+    assert legit["written"] is True
+    assert legit["refusal"] is None
 
 
 def test_sink_write_failure_is_returned_not_raised(tmp_path):

@@ -236,7 +236,14 @@ def test_sink_path_refusal_is_named_distinctly_from_a_write_failure(tmp_path):
     outcome = _seal(tmp_path=tmp_path, authorization_provider=_traversal_authorization)
 
     codes = _codes(outcome.envelope)
-    assert ("ORCH_SINK_PATH_REFUSED" in codes) or ("ORCH_AUTHORIZATION_MALFORMED" in codes)
+    # Both halves pinned exactly. This was previously a disjunction over the two codes -- which
+    # left the "present" half unpinned, so a regression that stopped the run *before* it ever
+    # reached the sink satisfied the assertion via the other disjunct and made the
+    # `ORCH_SINK_WRITE_FAILED` negative below vacuous: it is trivially absent from a run that never
+    # attempted a write. The docstring above already claims exactly which stop fires and why; the
+    # assertion now says the same thing.
+    assert "ORCH_SINK_PATH_REFUSED" in codes
+    assert "ORCH_AUTHORIZATION_MALFORMED" not in codes
     assert "ORCH_SINK_WRITE_FAILED" not in codes
     assert list(tmp_path.glob("*.json")) == []
 
@@ -524,6 +531,23 @@ def test_golden_record_carries_the_expected_governed_properties():
     assert source_modules == list(module.REQUIRED_UNDERLYING_MODULES)
 
 
+def _run_record_is_offending(record: dict) -> bool:
+    """Whether one sealed run record depicts anything other than a blocked, unresolved, non-`PASS`
+    run.
+
+    Extracted from `_offending_run_records` so the real assertion and its synthetic control call the
+    **identical** code path (T-4-45). Previously the control re-implemented this boolean inline, so
+    inverting a condition here left the real assertion green (the committed records are clean) *and*
+    the control green (it never called this function) -- a control that could not fail with the
+    predicate it claimed to validate.
+    """
+    return (
+        record.get("execution_state") != "EXECUTION_BLOCKED"
+        or record.get("result_state") != "UNRESOLVED"
+        or record.get("aggregate_underlying_result") == "PASS"
+    )
+
+
 def _offending_run_records() -> list[dict]:
     """Every committed `*.json` under `tests/fixtures/aa4_runs/` whose `record_kind` reads
     `SEALED_RUN_RECORD` and which depicts anything other than a blocked, unresolved,
@@ -533,11 +557,7 @@ def _offending_run_records() -> list[dict]:
         record = json.loads(path.read_bytes().decode("utf-8-sig"))
         if record.get("record_kind") != "SEALED_RUN_RECORD":
             continue
-        if (
-            record.get("execution_state") != "EXECUTION_BLOCKED"
-            or record.get("result_state") != "UNRESOLVED"
-            or record.get("aggregate_underlying_result") == "PASS"
-        ):
+        if _run_record_is_offending(record):
             offenders.append(record)
     return offenders
 
@@ -560,22 +580,57 @@ def test_no_committed_sealed_record_depicts_a_successful_run():
     assert _offending_run_records() == []
 
     # Mandatory inline synthetic control: a successful-shaped record must be reported as an
-    # offender by the identical predicate the real assertion depends on.
-    synthetic_offender_dir = GOLDEN_DIR
-    synthetic_record = {
-        "record_kind": "SEALED_RUN_RECORD",
-        "execution_state": "EXECUTION_BLOCKED",
-        "result_state": "UNRESOLVED",
-        "aggregate_underlying_result": "PASS",
-    }
-    assert synthetic_record.get("aggregate_underlying_result") == "PASS"
-    would_be_offender = (
-        synthetic_record.get("execution_state") != "EXECUTION_BLOCKED"
-        or synthetic_record.get("result_state") != "UNRESOLVED"
-        or synthetic_record.get("aggregate_underlying_result") == "PASS"
+    # offender by the identical predicate the real assertion depends on. The control now *calls*
+    # `_run_record_is_offending` rather than restating its boolean inline, so inverting a condition
+    # inside that function turns this control red instead of leaving it green (T-4-45).
+    # One case per condition, so no single arm can carry the control alone.
+    assert (
+        _run_record_is_offending(
+            {
+                "record_kind": "SEALED_RUN_RECORD",
+                "execution_state": "EXECUTION_BLOCKED",
+                "result_state": "UNRESOLVED",
+                "aggregate_underlying_result": "PASS",
+            }
+        )
+        is True
     )
-    assert would_be_offender is True
-    assert synthetic_offender_dir.exists()
+    assert (
+        _run_record_is_offending(
+            {
+                "record_kind": "SEALED_RUN_RECORD",
+                "execution_state": "EXECUTION_COMPLETED",
+                "result_state": "UNRESOLVED",
+                "aggregate_underlying_result": "BLOCKED",
+            }
+        )
+        is True
+    )
+    assert (
+        _run_record_is_offending(
+            {
+                "record_kind": "SEALED_RUN_RECORD",
+                "execution_state": "EXECUTION_BLOCKED",
+                "result_state": "PASS",
+                "aggregate_underlying_result": "BLOCKED",
+            }
+        )
+        is True
+    )
+    # Negative arm: the compliant shape must NOT be reported, or the predicate would call
+    # everything an offender and the real assertion above would be unfalsifiable.
+    assert (
+        _run_record_is_offending(
+            {
+                "record_kind": "SEALED_RUN_RECORD",
+                "execution_state": "EXECUTION_BLOCKED",
+                "result_state": "UNRESOLVED",
+                "aggregate_underlying_result": "BLOCKED",
+            }
+        )
+        is False
+    )
+    assert GOLDEN_DIR.exists()
 
 
 def test_no_reserved_fixture_prefix_leaked_into_the_golden_record():

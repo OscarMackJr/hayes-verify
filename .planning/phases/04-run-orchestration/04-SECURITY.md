@@ -3,10 +3,15 @@ phase: 04
 slug: run-orchestration
 audited: 2026-08-31
 threats_total: 74
-threats_closed: 70
-threats_open: 4
+threats_closed: 73
+threats_open: 1
 asvs_level: not-configured
 status: issues_found
+remediated: 2026-08-31
+remediation_note: "T-4-19, T-4-40 and T-4-45 closed by remediation after the initial audit — see
+  § Remediation 2026-08-31. Each fix carries a regression demonstrated failing against the pre-fix
+  behaviour. Suite 763 → 764 passed, 0 failed, 0 skipped; offline equality holds. T-4-66 remains
+  open and needs a disposition."
 ---
 
 # Phase 04 — Security
@@ -204,6 +209,73 @@ the load-bearing ones are given here).
 
 *Status: open · closed*
 *Disposition: mitigate (implementation required) · accept (documented risk) · transfer (third-party)*
+
+---
+
+## Remediation 2026-08-31 — T-4-19, T-4-40, T-4-45 closed
+
+Applied after the initial audit, in the same session. **The three sections below in § Open Threats
+describe the pre-remediation state and are retained unedited as the audit record.** Each fix was
+demonstrated failing against the pre-fix behaviour before it was committed, per this repository's
+standing requirement that a control be proved non-vacuous rather than asserted to be.
+
+No `src/` file was modified. All three defects were in the *tests*, which is the point: the
+mitigations existed in the implementation and were real; what was missing was any check that would
+fail if they stopped being real.
+
+### T-4-19 — CLOSED
+
+`tests/test_aa4_run_record_sink.py`. Two changes:
+
+1. The parametrized case now pins the **exact** refusal per payload
+   (`result["refusal"] == expected_refusal`) instead of the disjunction over both codes.
+2. New `test_sink_path_outside_root_refusal_is_reachable_and_load_bearing` reaches the second guard
+   for the first time, following this repository's precedent for a guard no public entry point
+   reaches on its own — drive it directly *and* through the real entry point with only the first
+   guard neutralised, in one function that also exercises the real `__call__`.
+
+**Non-vacuity, measured.** A complete deletion of `_require_in_root` surfaces as an uncaught
+`ValueError` at `aa4_run_record_sink.py:239` (`relative_to`), so the realistic regression was
+modelled instead: a containment guard that compares **unresolved** paths — the classic form of this
+bug. Under that regression the sink silently wrote `escape.json` *outside* its root, and:
+
+| | old assertion | new assertion |
+|---|---|---|
+| broken guard, first guard intact (the old test's own conditions) | **passes** on all 7 payloads | n/a |
+| broken guard, first guard bypassed | — | **fails** (`refusal` is `None`, file written) |
+
+The old disjunction was blind to the regression by construction: every payload it supplies is
+rejected by `_run_id_is_malformed` first, so `_require_in_root`'s state could not affect the result.
+
+**Note on the fix itself:** the first draft constructed the sink from a local `root` alias and was
+caught by D4-16's own arm two (`test_full_suite_never_writes_the_real_evidence_root`), which
+requires every `RunRecordSink(...)` construction in the derived Phase 4 files to pass an argument
+whose source text contains `tmp_path`. The construction was changed to comply. That gate working on
+a new edit, unprompted, is worth recording.
+
+### T-4-40 — CLOSED
+
+`tests/test_aa4_run_orchestration.py`. The disjunction became two pinned assertions —
+`"ORCH_SINK_PATH_REFUSED" in codes` and `"ORCH_AUTHORIZATION_MALFORMED" not in codes` — matching
+what the test's own docstring already claimed.
+
+**Non-vacuity, driven.** A run stopped *before* the sink (authorization id `AA4-BLUTO-a/b`, whose
+`/` `_is_safe_identifier` rejects) emits `['ORCH_AUTHORIZATION_MALFORMED',
+'ORCH_UNDERLYING_RESULT_FAILED']`. The old disjunction **passes** on those codes; the new assertion
+**fails**. This also repairs the neighbouring `ORCH_SINK_WRITE_FAILED` negative, which was vacuous
+in that state — trivially absent from a run that never attempted a write.
+
+### T-4-45 — CLOSED
+
+`tests/test_aa4_run_orchestration.py`. The record-level predicate was extracted into
+`_run_record_is_offending(record)`; `_offending_run_records` now calls it, and the synthetic control
+calls it too instead of restating the boolean inline. The control gained one case per condition plus
+a negative arm, so no single arm can carry it and a predicate that called everything an offender
+would fail.
+
+**Non-vacuity, driven.** Against a predicate with the aggregate arm deleted: the real assertion
+stays green (committed records are clean), the **old inline control stays green**, and the **new
+control fails**.
 
 ---
 
@@ -561,6 +633,15 @@ mitigation that enforces.**
 - [x] Accepted risks documented in Accepted Risks Log (none exist; none created by this audit)
 - [ ] `threats_open: 0` confirmed — **4 open**
 - [ ] `status: verified` set in frontmatter — **`issues_found`**
+
+**Status 2026-08-31 after remediation:** T-4-19, T-4-40 and T-4-45 are **CLOSED** (see § Remediation
+2026-08-31). **T-4-66 remains open** — it names no test, no schema constraint, and no runnable
+command, so it is still the `CLAUDE.md` violation class. `threats_open: 1`; the enforcing gate still
+holds. T-4-66 closes either by writing a real gate for the `_THIS_FILE_ENTRY` arm-scoping invariant
+or by an honest re-disposition to `accept` with a rationale. That is a governance choice, not a
+mechanical one, and is not taken here.
+
+**Original sign-off, retained:**
 
 **Approval:** withheld pending closure of T-4-19, T-4-40, T-4-45, and T-4-66. Each closes either by
 writing the named check or by re-disposing the row to `accept` with a rationale — a decision for the

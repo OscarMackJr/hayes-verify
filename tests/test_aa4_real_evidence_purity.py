@@ -47,6 +47,7 @@ from test_aa4_launcher_purity import (
     _KEY_MATERIAL_PATTERNS,
     ALLOWED_IMPORTS,
     FIRST_PARTY,
+    FORBIDDEN_CALLS,
     REPO_ROOT,
     _contains_key_material,
     _require_in_repo,
@@ -263,6 +264,61 @@ def test_real_evidence_import_closure_is_allowlisted():
     -- named here so a reader can find the other half.
     """
     assert_pure(REAL_EVIDENCE_MODULE, "hayes_verify.aa4_real_evidence")
+
+
+def test_gate_f_one_states_its_narrower_true_claim_and_names_the_other_half():
+    """T-3-56's enforcing check. The register row required Gate F-1's docstring to state the
+    narrower true claim and to name the other half the capability claim rests on -- but named no
+    test, no schema constraint, and no runnable command, so nothing failed if the docstring stopped
+    saying it. Under `CLAUDE.md` that made the row a description of intention rather than a
+    mitigation. This is that mitigation.
+
+    Asserted against `__doc__`, never file text, so a comment cannot satisfy the check -- the
+    mechanism `tests/test_aa4_suite_offline.py`'s own docstring gate established for exactly this
+    shape of requirement.
+
+    Three arms, because the requirement has three separable ways to rot:
+
+    1. the narrow claim is stated (delete the sentence and this fails);
+    2. the other half is named in resolvable `path::name` notation, and that function actually
+       exists;
+    3. **the claim is still factually true.** `read_text` must remain absent from `FORBIDDEN_CALLS`.
+       If someone later added it, `assert_pure` would begin detecting an injected `Path` read, the
+       docstring's careful understatement would become false, and a reader would be misled in the
+       *opposite* direction -- an under-claim presented as a limit. Arm 3 is what makes this a gate
+       over the property rather than a string comparison over prose.
+    """
+    doc = test_real_evidence_import_closure_is_allowlisted.__doc__
+    assert doc is not None
+
+    # Arm 1 -- the narrower true claim itself.
+    assert "read_text" in doc
+    assert "FORBIDDEN_CALLS" in doc
+    assert "imports and call sites" in doc
+    assert "never its capability in general" in doc
+
+    # Arm 2 -- the other half, named and resolvable.
+    cited = (
+        "tests/test_aa4_fixture_evidence_provider.py::"
+        "test_every_seam_call_signature_is_zero_argument"
+    )
+    assert cited.replace("tests/test_aa4_fixture_evidence_provider.py::", "") in doc
+    cited_path, cited_name = cited.split("::")
+    cited_source = (REPO_ROOT / cited_path).read_text(encoding="utf-8")
+    assert f"def {cited_name}(" in cited_source, (
+        f"Gate F-1's docstring cites {cited} as the other half of the capability claim, but that "
+        f"function is not defined in {cited_path}"
+    )
+
+    # Arm 3 -- the claim is still true. Nine names, and `read_text` is not one of them.
+    assert "read_text" not in FORBIDDEN_CALLS, (
+        "Gate F-1's docstring states that `assert_pure` does not detect an injected Path read "
+        "because `read_text` is not among FORBIDDEN_CALLS. It now is, so the docstring understates "
+        "the gate and must be corrected rather than left to mislead in the opposite direction."
+    )
+    assert len(FORBIDDEN_CALLS) == 9, (
+        f"the docstring says 'the nine FORBIDDEN_CALLS'; there are now {len(FORBIDDEN_CALLS)}"
+    )
 
 
 def test_real_evidence_does_not_import_its_providers():

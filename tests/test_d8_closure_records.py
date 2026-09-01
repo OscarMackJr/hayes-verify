@@ -696,6 +696,31 @@ def test_the_absence_sweep_catches_a_synthetic_offender() -> None:
         "non-vacuity control failed: a widened synthetic set compared equal to the real set"
     )
 
+    # T-6-52: the arm above controls only the *first* assertion's set comparison. The
+    # repository-wide sweep needs its own control, and it must call `_unexpected_one_run_paths`
+    # rather than restate its logic -- previously this arm did the latter, so nothing in the tree
+    # ever drove the glob and `assert unexpected == []` could not fail.
+    #
+    # Driving it with an empty allowlist must surface the very paths the real allowlist permits.
+    # A broken glob, an over-broad `_SWEEP_SKIP_DIRS`, or a containment bug all show up here as an
+    # empty result, which is exactly what the real assertion cannot distinguish from success.
+    swept_with_no_allowlist = _unexpected_one_run_paths(allowlist=frozenset())
+    assert swept_with_no_allowlist, (
+        "non-vacuity control failed: sweeping with an empty allowlist found no one-run-named path "
+        "at all, so the real assertion's empty result proves nothing about the sweep"
+    )
+    assert "schemas/aa4_one_run_authorization.json" in swept_with_no_allowlist, (
+        "the sweep did not reach the committed authorization of record; its reach is narrower than "
+        f"the gate claims (found: {swept_with_no_allowlist})"
+    )
+    # And every path it surfaces under the empty allowlist must be one the real allowlist permits --
+    # otherwise the real assertion above would already be failing, and this control would be
+    # masking it rather than proving it.
+    assert set(swept_with_no_allowlist) <= set(_ONE_RUN_PATH_ALLOWLIST), (
+        "the empty-allowlist sweep found paths the real allowlist does not permit: "
+        f"{sorted(set(swept_with_no_allowlist) - set(_ONE_RUN_PATH_ALLOWLIST))}"
+    )
+
 
 def test_the_grantee_sweep_catches_the_markdown_and_prose_forms() -> None:
     """WR-07's control. The JSON-literal pattern alone returned None on every one of these.
@@ -858,14 +883,24 @@ _SWEEP_SKIP_DIRS: frozenset[str] = frozenset(
 )
 
 
-def _unexpected_one_run_paths() -> list[str]:
-    """Every `*one_run*` path in the repository that is not on `_ONE_RUN_PATH_ALLOWLIST`."""
+def _unexpected_one_run_paths(allowlist: frozenset[str] | None = None) -> list[str]:
+    """Every `*one_run*` path in the repository that is not on `allowlist`.
+
+    T-6-52: the allowlist is a parameter defaulting to `_ONE_RUN_PATH_ALLOWLIST` rather than a
+    hard-wired global read, so the non-vacuity control can drive **this function** with a narrowed
+    allowlist instead of restating its set arithmetic elsewhere. Before that change the only caller
+    was the real assertion itself, and the control compared two literal sets it built inline -- so
+    `assert unexpected == []` was a negative nothing in the tree could fire: an exclusion bug, a
+    broken glob, or a `_SWEEP_SKIP_DIRS` entry that swallowed the repository would all have left it
+    green. The default preserves every existing call site's behaviour exactly.
+    """
+    permitted = _ONE_RUN_PATH_ALLOWLIST if allowlist is None else allowlist
     found: list[str] = []
     for path in REPO_ROOT.rglob("*one_run*"):
         if any(part in _SWEEP_SKIP_DIRS for part in path.parts):
             continue
         relative = path.relative_to(REPO_ROOT).as_posix()
-        if relative not in _ONE_RUN_PATH_ALLOWLIST:
+        if relative not in permitted:
             found.append(relative)
     return sorted(found)
 

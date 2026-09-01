@@ -60,7 +60,20 @@
 > origin preflight confirmed `hayes_verify.__file__` in this repository before any of them.
 >
 > **Note on the baseline.** § 8 asks for "765 + (tests you added)". The tree had already moved: Lane
-> A took it to 767 and Lane B to 768. Measured immediately before this lane, 768; after, 776.
+> A took it to 767 and Lane B to 768. Measured immediately before this lane, 768; after, 776. Lane C
+> landed after this lane and took the tree to **778**, which is the count a reader will measure today.
+>
+> **One phantom failure was observed, and it is the cookbook's § 6 hazard, not a defect in the gate.**
+> `::test_the_real_gate_goes_red_on_a_plan_set_carrying_one_bare_invocation` failed once in a full
+> run taken while the concurrent Lane C session was running its own suite in this same tree. It is
+> the `.pytest-temp` shared-basetemp collision `lanecookbook.md` § 6 already documents: the fixed,
+> relative `--basetemp` means a second pytest process's numbered-directory cleanup deletes a live
+> `tmp_path` out from under a running test. In this test's case the seven staged plan copies vanish,
+> `_plan_files` raises "found 0" instead of the offender assertion, and the message check fails. The
+> same run produced the hazard's cousin symptom on a test this lane did not write — a `(rm_rf)
+> [WinError 145]` on `.pytest-temp`. It did not reproduce: three consecutive serial full runs, plus
+> the offline run taken minutes after the failure, all report **778 passed, 0 failed**. Per the
+> cookbook's triage table, the collided count is not recorded as the result.
 
 **Audit ids:** T-6-20, T-6-32, T-6-44, T-6-58, T-6-70 (the T-4-66 class) + T-6-10 (register hygiene)
 **Source:** `.planning/phases/06-d8-gate-closure/06-SECURITY.md`

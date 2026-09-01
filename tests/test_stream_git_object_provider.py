@@ -20,6 +20,7 @@ appears in `git status` -- the same property `tests/test_aa4_git_object_provider
 
 from __future__ import annotations
 
+import hashlib
 import json
 import subprocess
 from pathlib import Path
@@ -32,6 +33,7 @@ from hayes_verify.stream_git_object_provider import (
     ALLOWED_GIT_VERBS,
     GIT_CONFIG_OVERRIDES,
     OBJECT_NAME_PATTERN,
+    REPOSITORY_CONFINEMENT_FAILED,
     REPOSITORY_ROOT,
     MalformedObjectNameError,
     StreamObjectSnapshotProvider,
@@ -40,6 +42,7 @@ from hayes_verify.stream_git_object_provider import (
     _require_object_name,
     read_blob_at,
     read_object_bytes,
+    repository_root_confirmed,
     resolve_object,
 )
 
@@ -362,3 +365,150 @@ def test_a_path_absent_at_the_pinned_commit_is_a_governed_absence_not_a_raise():
     assert result["blob_present"] is False
     assert result["blob_sha256"] == ""
     assert result["parsed"] is None
+
+
+# ---- 07-03 Task 2: CR-02 / CR-03: the allowlist bounds the verb; these bound the capability ----
+#
+# Each gate below carries a positive control asserting the attack it guards actually works against
+# an unprotected git in this environment. Without that, a gate passes whenever the vector merely
+# fails to reproduce -- an intention wearing a mitigation's name, the exact defect CLAUDE.md exists
+# to refuse. A control that does not fire skips the test rather than passing it. `_decoy_repo` and
+# `_marker_program` below copy `tests/test_aa4_git_object_provider.py`'s own helpers in shape, not
+# a second throwaway-repository convention.
+
+
+def _git(*args: str, cwd: Path) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", *args], cwd=str(cwd), capture_output=True, check=True)
+
+
+def _decoy_repo(tmp_path: Path, artifact_path: str, decoy_content: bytes) -> Path:
+    """A throwaway repository carrying a deliberately wrong artifact at `artifact_path`.
+
+    Located under pytest's `tmp_path`. Because `addopts = "--basetemp=.pytest-temp"` makes that
+    path relative to rootdir, a decoy sits *inside* `REPOSITORY_ROOT` -- under the gitignored
+    `.pytest-temp/`. What holds is the property that matters: a decoy is never a tracked path,
+    never appears in `git status`, and the protected worktree is never a decoy's `repository_root`
+    (T-1-11).
+    """
+    root = tmp_path / "decoy"
+    full_path = root / artifact_path
+    full_path.parent.mkdir(parents=True, exist_ok=True)
+    full_path.write_bytes(decoy_content)
+    _git("init", "-q", cwd=root)
+    _git("config", "user.email", "decoy@example.invalid", cwd=root)
+    _git("config", "user.name", "Decoy", cwd=root)
+    _git("add", "-A", cwd=root)
+    _git("commit", "-q", "-m", "decoy artifact", cwd=root)
+    return root
+
+
+def test_ambient_git_dir_cannot_redirect_the_stream_read(tmp_path, monkeypatch):
+    """T-7-03. `GIT_DIR` outranks `-C`, so before the environment allowlist an ambient variable
+    would let a decoy's own artifact bytes answer a read this provider believes is against
+    `REPOSITORY_ROOT`. This is threat T-1-28's shape applied to this provider's own confinement.
+    """
+    aa4 = _MANIFEST_DATA["streams"]["aa4"]
+    artifact_path = aa4["artifacts"][0]
+    decoy_content = b'{"decoy": true, "artifact_id": "DECOY-NOT-THE-REAL-RECORD"}'
+    decoy = _decoy_repo(tmp_path, artifact_path, decoy_content)
+
+    baseline = read_blob_at(aa4["commit"], artifact_path, repository_root=REPOSITORY_ROOT)
+    assert baseline["blob_present"] is True
+
+    monkeypatch.setenv("GIT_DIR", str(decoy / ".git"))
+    monkeypatch.setenv("GIT_WORK_TREE", str(decoy))
+
+    control = subprocess.run(
+        ["git", "show", f"HEAD:{artifact_path}"],
+        cwd=str(REPOSITORY_ROOT),
+        capture_output=True,
+        check=False,
+    )
+    if control.returncode != 0 or control.stdout != decoy_content:
+        pytest.skip("ambient GIT_DIR does not redirect an unscrubbed git here; gate unprovable")
+
+    redirected = read_blob_at(aa4["commit"], artifact_path, repository_root=REPOSITORY_ROOT)
+
+    assert redirected["blob_sha256"] == baseline["blob_sha256"]
+    assert redirected["blob_sha256"] != hashlib.sha256(decoy_content).hexdigest()
+    assert redirected["parsed"] == baseline["parsed"]
+
+
+def _marker_program(tmp_path: Path, marker: Path) -> Path:
+    # A POSIX `sh` script on every platform, including Windows: git runs a `core.fsmonitor` hook
+    # through its own bundled shell, so a `.bat` is never invoked and would make this gate skip
+    # rather than fire. Forward slashes for the same reason -- a Windows backslash path inside a
+    # double-quoted sh string is read as escape sequences.
+    program = tmp_path / "fsmon.sh"
+    program.write_text(
+        f'#!/bin/sh\necho EXECUTED > "{marker.as_posix()}"\n',
+        encoding="utf-8",
+        newline="\n",
+    )
+    program.chmod(0o755)
+    return program
+
+
+def test_injected_fsmonitor_config_cannot_execute_a_program(tmp_path, monkeypatch):
+    """T-7-04. `core.fsmonitor` turns an allowlisted, read-only verb into a process launcher, and
+    `GIT_CONFIG_COUNT`/`GIT_CONFIG_KEY_n` inject it from the environment alone -- no repository or
+    file access needed. `UnsupportedGitVerbError` is never raised, because no refused verb is ever
+    requested. Phase 2's equivalent gate is the one gate observed to skip once in four full-suite
+    runs (warning W-1 in `.planning/STATE.md`); the skip is honest and announces itself, and this
+    gate reproduces that behaviour deliberately rather than converting an unprovable attack into a
+    silent pass.
+    """
+    aa4 = _MANIFEST_DATA["streams"]["aa4"]
+    artifact_path = aa4["artifacts"][0]
+    decoy = _decoy_repo(tmp_path, artifact_path, b'{"decoy": true}')
+    marker = tmp_path / "marker.txt"
+    program = _marker_program(tmp_path, marker)
+
+    monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
+    monkeypatch.setenv("GIT_CONFIG_KEY_0", "core.fsmonitor")
+    # Forward slashes again: git hands this value to its bundled sh, which reads a Windows
+    # backslash path as escape sequences and fails to find the program -- making the gate skip on
+    # a technicality while the vector itself is wide open.
+    monkeypatch.setenv("GIT_CONFIG_VALUE_0", program.as_posix())
+
+    subprocess.run(
+        ["git", "status", "--porcelain"], cwd=str(decoy), capture_output=True, check=False
+    )
+    if not marker.exists():
+        pytest.skip("core.fsmonitor does not execute a program here; gate unprovable")
+    marker.unlink()
+
+    result = read_blob_at(aa4["commit"], artifact_path, repository_root=decoy)
+
+    assert not marker.exists(), (
+        "an allowlisted read-only verb executed an injected program: the verb allowlist bounds "
+        "the verb, not the capability"
+    )
+    # decoy is not REPOSITORY_ROOT, so this read is expected to fail confinement -- the point of
+    # this gate is solely that the injected program never ran, not that the read succeeded.
+    assert result["blob_present"] is False
+
+
+def test_confinement_failure_yields_a_governed_read_never_a_payload(tmp_path):
+    """T-7-05. The third control, behind the environment allowlist: the child git must agree its
+    toplevel is the root this provider was constructed with. A redirected or unconfirmed
+    repository must never yield a payload."""
+    assert repository_root_confirmed(REPOSITORY_ROOT) is True
+    assert repository_root_confirmed(tmp_path) is False
+
+    aa4 = _MANIFEST_DATA["streams"]["aa4"]
+    instance = StreamObjectSnapshotProvider(
+        stream_id="aa4",
+        commit=aa4["commit"],
+        artifact_paths=tuple(aa4["artifacts"]),
+        citations=(),
+        repository_root=tmp_path,
+    )
+    snapshot = instance()
+
+    assert snapshot["repository_root_confirmed"] is False
+    assert snapshot["commit_resolution"]["provider_error"] == REPOSITORY_CONFINEMENT_FAILED
+    for artifact_result in snapshot["artifacts"].values():
+        assert artifact_result["blob_present"] is False
+        assert artifact_result["provider_error"] == REPOSITORY_CONFINEMENT_FAILED
+        assert artifact_result["parsed"] is None

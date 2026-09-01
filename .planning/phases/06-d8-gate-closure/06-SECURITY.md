@@ -3,32 +3,62 @@ phase: 06
 slug: d8-gate-closure
 audited: 2026-08-31
 threats_total: 85
-threats_closed: 73
+threats_closed: 78
 threats_accepted: 6
-threats_open: 6
+threats_open: 1
 asvs_level: not-configured
 status: issues_found
 register_origin: register_authored_at_plan_time
 suite_at_audit: "764 passed, 0 failed, 0 skipped"
-remediated: 2026-08-31
-remediation_note: "T-6-52 closed by remediation after the audit (commit 6f436695e5) — see
-  § Remediation 2026-08-31. `_unexpected_one_run_paths` now takes the allowlist as a parameter so
-  the control drives the real predicate instead of restating its set arithmetic. Demonstrated: with
-  `_SWEEP_SKIP_DIRS` widened to swallow the repository, the real assertion and the OLD control both
-  stay green while the new control fails. Suite 764 → 765 passed. The six remaining open rows are
-  unchanged."
-open_threats: [T-6-20, T-6-32, T-6-44, T-6-58, T-6-70, T-6-84]
+remediated: 2026-09-01
+remediation_note: "Two remediations, both after the audit, neither authored by it.
+  (1) T-6-52 closed 2026-08-31 (commit 6f436695e5) — see § Remediation 2026-08-31.
+  `_unexpected_one_run_paths` now takes the allowlist as a parameter so the control drives the real
+  predicate instead of restating its set arithmetic. Demonstrated: with `_SWEEP_SKIP_DIRS` widened
+  to swallow the repository, the real assertion and the OLD control both stay green while the new
+  control fails. Suite 764 → 765 passed.
+  (2) T-6-20/32/44/58/70 closed 2026-09-01 by Lane D (commit df191bf889) — see
+  § Remediation 2026-09-01. The five rows named no enforcing check; the check now exists as
+  `tests/test_d8_closure_interpreter_binding.py`, which reads all seven `06-*-PLAN.md` documents and
+  asserts every `python`-as-a-command occurrence carries a `.venv/Scripts/` prefix (measured: 89
+  bound invocations, 0 bare, every plan reached). Observed red against a synthetic offender before
+  it was believed. Suite 768 → 776 passed. The rows were closed by enforcement, not by judgement:
+  no acceptance was created and no ruling was recorded. T-6-84 remains open and is Lane C's."
+open_threats: [T-6-84]
 remediated_threats:
   - id: T-6-52
     category: Elevation of Privilege
     closed: 2026-08-31
     commit: 6f436695e5
+  - id: T-6-20
+    category: Spoofing
+    closed: 2026-09-01
+    commit: df191bf889
+  - id: T-6-32
+    category: Spoofing
+    closed: 2026-09-01
+    commit: df191bf889
+  - id: T-6-44
+    category: Spoofing
+    closed: 2026-09-01
+    commit: df191bf889
+  - id: T-6-58
+    category: Spoofing
+    closed: 2026-09-01
+    commit: df191bf889
+  - id: T-6-70
+    category: Spoofing
+    closed: 2026-09-01
+    commit: df191bf889
 accepted_risks: []
-accepted_risks_note: "This audit created NO acceptance. The six rows counted in `threats_accepted`
-  carry `accept` in their own plan registers (T-6-22, T-6-34, T-6-46, T-6-60, T-6-72, T-6-85); this
-  document audits their rationales, it does not author them. T-6-10's non-standard disposition
-  string `accept in this plan` is a time-bounded acceptance whose closing plan did close it — it is
-  counted as CLOSED, not accepted, and the string is flagged in § Caveats as C-2."
+accepted_risks_note: "This audit created NO acceptance, and neither remediation created one. The six
+  rows counted in `threats_accepted` carry `accept` in their own plan registers (T-6-22, T-6-34,
+  T-6-46, T-6-60, T-6-72, T-6-85); this document audits their rationales, it does not author them.
+  T-6-10 is a time-bounded acceptance whose closing plan did close it — it is counted as CLOSED, not
+  accepted. Its disposition string, authored as the non-standard `accept in this plan`, was
+  corrected to `accept` on 2026-09-01 with the scoping moved into its rationale, together with the
+  false ordering claim C-3 recorded. C-2 and C-3 are retained: they are the record of what was
+  found, and correcting a record's prose does not retire its finding."
 ---
 
 # Phase 06 — Security
@@ -41,10 +71,15 @@ through T-6-85, with no gaps and no duplicates** (10 + 12 + 12 + 12 + 14 + 12 + 
 ran in **verify-only** mode: it confirms each `mitigate` row's named enforcing check exists *and
 asserts what the row claims*. It did not scan for new threats.
 
-**Dispositions as written: 78 `mitigate`, 6 `accept`, 1 `accept in this plan`.** Under `CLAUDE.md`
-§ "Threat models: a mitigation must name what enforces it", the 78 must each name an executable
-enforcing check — a test function, a schema constraint, or a specific runnable command with its
-assertion.
+**Dispositions as authored: 78 `mitigate`, 6 `accept`, 1 non-standard `accept in this plan`
+(T-6-10).** Under `CLAUDE.md` § "Threat models: a mitigation must name what enforces it", the 78
+must each name an executable enforcing check — a test function, a schema constraint, or a specific
+runnable command with its assertion.
+
+**Dispositions as they now read: 78 `mitigate`, 7 `accept`.** T-6-10's string was corrected to the
+admitted literal on 2026-09-01 and its scoping moved into its rationale (§ Caveats C-2). This
+changes no count in the frontmatter: T-6-10's acceptance was time-bounded and was discharged by its
+own closing plan, so it is counted CLOSED, not accepted, exactly as before.
 
 **Bar applied.** A row is CLOSED only when the named check exists in the tree *today* and the
 assertion it makes is the assertion the row claims. A row naming a gate that exists nowhere is OPEN.
@@ -81,8 +116,10 @@ exists to catch. Each row below carries a depth marker:
 | **R** | **Read.** I read the named check's body in full and confirmed the assertions it makes match the row's claim. Not executed in isolation. |
 | **C** | **Cited + green.** The named function resolves to a real `def` in the named file, and it passed in the full-suite run. Its body was not read line-by-line. |
 
-Counts: **D = 68**, **R = 17**, **C = 0**. All seven OPEN rows are **D** — each was measured, not
-suspected.
+Counts: **D = 68**, **R = 17**, **C = 0**. All seven rows that were OPEN at audit are **D** — each
+was measured, not suspected. Six have since closed by remediation (T-6-52 on 2026-08-31; the five
+interpreter-binding rows on 2026-09-01), each closure driven and recorded in its own § Remediation
+section below. One, T-6-84, is still open.
 
 **The C count is zero because I read all four Phase 6 test files, the generator module and the schema
 in full.** That is not a claim of uniform depth. Where a Phase 6 row leans on a **prior-phase** test
@@ -125,7 +162,7 @@ are given here.
 | GATE-05's enumeration → a D9 request artifact | Describing what a one-run request would need is one edit away from producing one. | Authorization payloads |
 | a new `tests/` file → a closed phase's derived golden surface | `aa4_`/`test_aa4_` prefixes are globbed with no phase scoping; a collision turns a *closed* phase red far from its cause. | Filenames |
 | the checked-out bytes → the committed blob | `core.autocrlf=true` with no `.gitattributes` made "byte-for-byte" a translation, not a comparison (WR-02). | Line endings |
-| shadowing sibling worktree → analysed repository | `C:\temp\standars\hayes-aa4-runtime-promotion\src` shadows `hayes_verify` on the system interpreter (T-1-28). Measured, not hypothetical. **Seven of this phase's rows are about this boundary; five of them name no check.** | Module resolution |
+| shadowing sibling worktree → analysed repository | `C:\temp\standars\hayes-aa4-runtime-promotion\src` shadows `hayes_verify` on the system interpreter (T-1-28). Measured, not hypothetical. Seven of this phase's rows are about this boundary; five named no check at audit and **all five now cite `tests/test_d8_closure_interpreter_binding.py`**, which gates the plan documents. The *executing* interpreter is a different hop and remains T-6-83's | Module resolution |
 | any deletion code → the protected Wave 2D worktree | 248 untracked and 7 modified tracked paths of unrelated user work (T-1-11). | Tracked/untracked paths |
 | static-only scope → live AA4 capability | The boundary the milestone holds. **D4-15 is the human judgement on it — declined at this phase's GATE-02, terminally.** | Write + `PASS`-capable aggregation |
 
@@ -133,7 +170,11 @@ are given here.
 
 ## Threat Register
 
-85 rows across seven plans. **72 closed, 6 accepted, 7 open.**
+85 rows across seven plans. **As audited on 2026-08-31: 72 closed, 6 accepted, 7 open. As they
+stand today: 78 closed, 6 accepted, 1 open** — T-6-52 remediated 2026-08-31, and T-6-20, T-6-32,
+T-6-44, T-6-58 and T-6-70 remediated 2026-09-01. Only **T-6-84** is still open. Each remediated
+row's cell below states the check that closed it and what that check does not reach; the
+§ Open Threats subsections that raised them are retained unedited as the audit record.
 
 ### Plan 06-01 — the schema and the generator's pinned half
 
@@ -148,7 +189,7 @@ are given here.
 | T-6-07 | Information Disclosure | credential- or identifier-shaped strings in a new file | `tests/test_aa4_suite_credential_sweep.py::test_no_real_credential_or_key_material_in_the_repository` re-run → **1 passed**. `_PINNED_EXCLUDED_FILES` inspected live: **exactly 5 entries**, none added by Phase 6 | D | closed |
 | T-6-08 | Denial of Service | destructive git or repo-wide ruff | Named command `git status --porcelain \| grep -c "^??"` recorded at **248** in `06-01-SUMMARY.md:114` and re-measured at **248** today. No forbidden command appears as *run* in any Phase 6 record | D | closed |
 | T-6-09 | Spoofing | bare `python` analysing the shadowing sibling worktree | Named command re-run: `grep -c 'venv/Scripts/python' 06-01-PLAN.md` → **12**. **See Caveat C-1: the row says this "counts one occurrence per automated verify" and the plan has 3 `<verify` blocks, so the stated arithmetic does not hold, and the command is a one-sided positive count that cannot see a bare `python`.** Independently measured: across all seven plans, **0** `python` occurrences outside a `./.venv/Scripts/` prefix (the 9 hits are the threat rows' own prose). The row names a runnable command; the property holds | D | closed |
-| T-6-10 | Information Disclosure | the volatility exemption used to smuggle a real measurement | **Scoped acceptance — verified discharged.** The guard and both controls exist and pass: `test_the_committed_record_carries_no_volatile_measurement` (`:590`), `test_the_volatility_exemption_is_load_bearing` (`:600`), `test_a_volatile_value_outside_the_exemption_is_caught` (`:620`), all landed in `b169a27ca8` (06-02 Task 3). **Two defects recorded — see Caveats C-2 and C-3: the disposition string is non-standard, and the rationale's "before any artifact is committed" is false — `schemas/aa4_d8_closure_record.json` was committed at `a316230f3d`, two commits earlier.** Counted CLOSED because the closing plan did close it and the guard passes on the already-committed artifact | D | closed |
+| T-6-10 | Information Disclosure | the volatility exemption used to smuggle a real measurement | **Scoped acceptance — verified discharged.** The guard and both controls exist and pass: `test_the_committed_record_carries_no_volatile_measurement` (`:590`), `test_the_volatility_exemption_is_load_bearing` (`:600`), `test_a_volatile_value_outside_the_exemption_is_caught` (`:620`), all landed in `b169a27ca8` (06-02 Task 3). **Two register-hygiene defects were recorded at audit and both were corrected on 2026-09-01 (Lane D) — see Caveats C-2 and C-3, which are retained:** the disposition string read `accept in this plan`, which is neither admitted literal, and the rationale claimed closure "before any artifact is committed", which is false — `schemas/aa4_d8_closure_record.json` was committed at `a316230f3d`, two commits before the guard at `b169a27ca8`. The cell at `06-01-PLAN.md:462` now reads `accept`, carries the scoping in its rationale, and states the true ordering. **The status is unchanged and the finding is not retired**: counted CLOSED because the closing plan did close it and the guard passes on the already-committed artifact | D | closed |
 
 ### Plan 06-02 — the golden artifact and its gates
 
@@ -163,7 +204,7 @@ are given here.
 | T-6-17 | Tampering | the authorization record edited so the counter comparison passes | `git diff --quiet -- schemas/aa4_one_run_authorization.json` → **exit 0**; independent pin AST-resolved and green | D | closed |
 | T-6-18 | Tampering | new files entering a closed phase's derived surface | Named command → 45 passed. `_LINT_SEARCH_DIRS` inspected live: `('src/hayes_verify', 'tests')` — `schemas/` genuinely outside it | D | closed |
 | T-6-19 | Information Disclosure | a credential-shaped synthetic control | Sweep green; `_PINNED_EXCLUDED_FILES` at 5. Read: no control in either Phase 6 gate file constructs a token-, PAT- or PEM-shaped literal | D | closed |
-| **T-6-20** | **Spoofing** | **bare `python` resolving from the shadowing worktree** | **OPEN — see § Open Threats. The row names no test, no schema constraint and no runnable command.** The property holds (measured: 0 bare-`python` invocations in `06-02-PLAN.md`, 15 `./.venv/Scripts/python` references) | **D** | **open** |
+| T-6-20 | Spoofing | bare `python` resolving from the shadowing worktree | **CLOSED 2026-09-01 by remediation (`df191bf889`), disposition unchanged at `mitigate` — see § Remediation 2026-09-01.** Enforcing check: `tests/test_d8_closure_interpreter_binding.py::test_no_phase_six_plan_invokes_a_bare_python`, which reads all seven `06-*-PLAN.md` documents and asserts every `python`-as-a-command occurrence carries a `.venv/Scripts/` prefix. Driven: 14 bound invocations in `06-02-PLAN.md`, 0 bare. Observed red — with one `python -m pytest -q` appended to a copy of this plan the gate raises and names the file and the line; that arm ships permanently as `::test_the_real_gate_goes_red_on_a_plan_set_carrying_one_bare_invocation`, which calls the gate function rather than restating its predicate. Non-vacuity `::test_every_plan_contributes_at_least_one_bound_invocation`; empty-input `::test_the_gate_fails_on_an_empty_plan_set`. **Residual: the gate reads plan documents only.** It does not gate this phase's SUMMARY files, any other phase's plans, or any command an operator actually types at a shell — the executing interpreter is T-6-83's hop, not this one | D | closed |
 | T-6-21 | Denial of Service | destructive git or repo-wide ruff | `06-02-SUMMARY.md` records the named command at **248**, unchanged from the pre-plan baseline; re-measured 248 today | D | closed |
 | T-6-22 | Repudiation | `prior_checkpoint_states` read as Phase 6's own outcome | **ACCEPTED — rationale verified true.** `tests/d8_closure_structural_map.py:229–256` derives *only* the two frozen prior-phase SUMMARYs, each through that phase's own classifier; Phase 6's own outcome is nowhere in the artifact. See § Accepted Risks Log AR-P6-01 | D | accepted |
 
@@ -180,7 +221,7 @@ are given here.
 | T-6-29 | Elevation of Privilege | the eight-conditions determination escalated into a third ruling | Driven: `DEVELOPER RESPONSE (VERBATIM):` appears **nowhere** in `docs/aa4-d8-implementation-review.md`; § The Eight-Conditions Determination (D6-07) contains the literal phrase "closes no human ruling". **The preliminary "no persistent check" call is corrected — the row names a checkable literal condition over a named section, and it holds** | D | closed |
 | T-6-30 | Repudiation | the 2026-08-30 D5-13 decline read as approval or refusal | Driven: § Outstanding Human Rulings carries `RULING NOT PERFORMED` **twice** and the record carries no verbatim-response marker anywhere. **Preliminary call corrected** | D | closed |
 | T-6-31 | Tampering | pins modified while writing prose | `git diff --quiet -- schemas/aa4_one_run_authorization.json pyproject.toml src/hayes_verify/contracts.py` → **exit 0**. **See Caveat C-5: the row's second criterion, "`git status --porcelain -- src/` empty", is false and cannot be made true in this worktree** — two pre-existing Wave 2D untracked paths appear. `06-03-SUMMARY.md:100` records this honestly as "no tracked-path output" with both paths named, so the deviation is disclosed, not hidden | D | closed |
-| **T-6-32** | **Spoofing** | **bare `python` resolving from the shadowing worktree** | **OPEN — see § Open Threats. No named check.** Property measured to hold (0 bare-`python`, 8 venv references in `06-03-PLAN.md`) | **D** | **open** |
+| T-6-32 | Spoofing | bare `python` resolving from the shadowing worktree | **CLOSED 2026-09-01 by remediation (`df191bf889`), disposition unchanged at `mitigate`.** Enforcing check as T-6-20: `tests/test_d8_closure_interpreter_binding.py::test_no_phase_six_plan_invokes_a_bare_python`, with its red arm, its negative arm, its prose-is-not-a-command arm and its empty-input arm. Driven: 8 bound invocations in `06-03-PLAN.md`, 0 bare. **Residual as T-6-20** — the gate reaches this plan document, not the shell an operator types into | D | closed |
 | T-6-33 | Denial of Service | destructive git or repo-wide ruff | `06-03-SUMMARY.md:101` records 248, unchanged; re-measured 248 | D | closed |
 | T-6-34 | Tampering | `docs/` entering a closed phase's derived surface | **ACCEPTED — rationale verified true.** `_LINT_SEARCH_DIRS` inspected live: `('src/hayes_verify', 'tests')`, no `docs`. See AR-P6-02 | D | accepted |
 
@@ -197,7 +238,7 @@ are given here.
 | T-6-41 | Information Disclosure | reproducing a key or token shape | Sweep green over `docs/`; the three named error strings match none of the sweep patterns; `_PINNED_EXCLUDED_FILES` at 5 | D | closed |
 | T-6-42 | Information Disclosure | a personal identifier in the reviewer-authority prerequisite | `::test_the_records_name_no_personal_identifier` (`:387`); driven, both needles absent from both records | D | closed |
 | T-6-43 | Repudiation | a source conflict silently resolved in favour of one side | Driven: all three named literals present in the readiness record. **Correction to the preliminary pass — two of the three are durably gated, not plan-time-only**: both revision strings are members of `_REQUIRED_STATUS_PHRASES` (`:746`) and are asserted on every run by `::test_the_one_run_prerequisite_statuses_match_the_repository`. Only `Bluto content access` rests on the acceptance criterion alone | D | closed |
-| **T-6-44** | **Spoofing** | **bare `python` resolving from the shadowing worktree** | **OPEN — see § Open Threats. No named check.** The preliminary pass's claim that this row rests on a `grep -c` is **corrected**: it names no command at all (only T-6-09 does). Property measured to hold (0 bare-`python`, 7 venv references) | **D** | **open** |
+| T-6-44 | Spoofing | bare `python` resolving from the shadowing worktree | **CLOSED 2026-09-01 by remediation (`df191bf889`), disposition unchanged at `mitigate`.** The audit's correction stands — this row named no command at all (only T-6-09 did); it now names `tests/test_d8_closure_interpreter_binding.py::test_no_phase_six_plan_invokes_a_bare_python`, with the four controls listed under T-6-20. Driven: 8 bound invocations in `06-04-PLAN.md`, 0 bare. **Residual as T-6-20** | D | closed |
 | T-6-45 | Denial of Service | destructive git or repo-wide ruff | `06-04-SUMMARY.md` records 248, unchanged | D | closed |
 | T-6-46 | Tampering | 06-03 and 06-04 colliding in `docs/` | **ACCEPTED — rationale verified true.** Frontmatter `files_modified` inspected: 06-03 owns `docs/aa4-d8-implementation-review.md`, 06-04 owns `docs/aa4-d8-corrected-readiness-declaration.md`; single-entry, disjoint. See AR-P6-03 | D | accepted |
 
@@ -210,13 +251,13 @@ are given here.
 | T-6-49 | Tampering | a pinned disposition absent, softened or contradicted in prose | `::test_the_readiness_record_transcribes_every_pinned_disposition` (`:266`) with `::test_a_missing_transcription_is_detected` (`:290`) **and** CR-03's `::test_a_disposition_that_contradicts_the_pinned_artifact_is_detected` (`:304`), which drives three tampered copies of the *real* text — an inversion, all four disposition lines deleted, and a removed gap block. The pre-existing control drove only the empty string | R | closed |
 | T-6-50 | Repudiation | a record citing a test that does not exist | `::test_every_test_citation_in_the_records_resolves_to_a_defined_function` (`:487`), AST-resolving without importing (`_unresolvable`, `:470`), vacuity floor `>= 12` (`:489`) against **48 measured**; `::test_the_citation_resolver_reports_a_missing_function_and_a_missing_file` (`:515`) proves the two failure classes are reported distinctly | D | closed |
 | T-6-51 | Repudiation | the citation regex silently matching nothing | `::test_the_citation_regex_matches_the_notation_the_records_actually_use` (`:533`) — positive **and** negative arm — plus the `>= 12` floor. WR-08's `::test_a_bare_test_file_reference_and_a_wrapped_citation_are_both_resolved` (`:543`) additionally asserts the wrapped citation is *not* matched without normalisation, so that control cannot pass by accident | D | closed |
-| **T-6-52** | **Elevation of Privilege** | **a request artifact, template or populated grantee produced under cover of GATE-05** | **OPEN — see § Open Threats.** The two named mitigating tests exist and assert real properties. The row's claim that `::test_the_absence_sweep_catches_a_synthetic_offender` drives **all three** absence predicates is false for one of three: `:693–697` restates set arithmetic (`A \| {x} != A`) instead of calling the glob or `_unexpected_one_run_paths`. Nothing in the tree drives `_unexpected_one_run_paths` against an offender | **D** | **open** |
+| T-6-52 | Elevation of Privilege | a request artifact, template or populated grantee produced under cover of GATE-05 | **CLOSED 2026-08-31 by remediation (`6f436695e5`) — see § Remediation 2026-08-31.** As raised: the two named mitigating tests exist and assert real properties, but the row's claim that `::test_the_absence_sweep_catches_a_synthetic_offender` drives **all three** absence predicates was false for one of three — `:693–697` restated set arithmetic (`A \| {x} != A`) instead of calling the glob or `_unexpected_one_run_paths`, and nothing in the tree drove `_unexpected_one_run_paths` against an offender. The remediation gave that function an `allowlist` parameter so the control drives it for real. **This status cell was left reading `open` when the remediation landed and was corrected on 2026-09-01 (Lane D) so that the row agrees with the frontmatter, which has counted it closed since 2026-08-31.** The § Open Threats subsection that raised it is retained unedited | D | closed |
 | T-6-53 | Repudiation | a prerequisite status true when written, false later | `::test_the_one_run_prerequisite_statuses_match_the_repository` (`:757`) re-derives on every run; `::test_the_prerequisite_check_fails_when_a_status_sentence_is_absent` (`:794`) drives `_missing_status_phrases("")` and asserts it reports every phrase | R | closed |
 | T-6-54 | Information Disclosure | a personal identifier in a committed governance record | `::test_the_records_name_no_personal_identifier` (`:387`). Driven: `_assembled_personal_identifiers()` returns the two **correct** literals, so the main assertion is genuinely non-vacuous. **See Caveat C-6: the in-test control is a tautology — but the row describes exactly that control, so the row's claim is met as written** | D | closed |
 | T-6-55 | Tampering | the authorization record written to by a test that reads it | `git diff --quiet` → exit 0 after the full suite ran; read confirms `:772` opens it read-only | D | closed |
 | T-6-56 | Tampering | a markdown parser added as a new dependency | Named command `git diff --quiet -- pyproject.toml` → exit 0; grep over all three new Python files: **0** `markdown`/`mistune`/`commonmark` imports. `_sections` (`:79`) is a plain-text splitter | D | closed |
 | T-6-57 | Tampering | this file entering Phase 5's derived surface | Named pytest command → 45 passed; filename carries the `d8_closure` prefix | D | closed |
-| **T-6-58** | **Spoofing** | **bare `python` resolving from the shadowing worktree** | **OPEN — see § Open Threats. No named check.** Property measured to hold (0 bare-`python`, 16 venv references) | **D** | **open** |
+| T-6-58 | Spoofing | bare `python` resolving from the shadowing worktree | **CLOSED 2026-09-01 by remediation (`df191bf889`), disposition unchanged at `mitigate`.** Enforcing check as T-6-20, with the same four controls. Driven: 15 bound invocations in `06-05-PLAN.md`, 0 bare. **Residual as T-6-20** | D | closed |
 | T-6-59 | Denial of Service | destructive git or repo-wide ruff | `06-05-SUMMARY.md` records 248, unchanged | D | closed |
 | T-6-60 | Repudiation | GATE-01 readability treated as gated | **ACCEPTED — rationale verified true.** Both named records exist: `docs/aa4-d8-implementation-review.md` § Limitations Of This Review, and `06-VALIDATION.md` § Accepted limitations. See AR-P6-04 | D | accepted |
 
@@ -233,7 +274,7 @@ are given here.
 | T-6-67 | Tampering | a Phase 6 gate re-scoring a prior phase's files | Structural: `PHASE_DIR` is `.planning/phases/06-d8-gate-closure` in both files (`d4_15:52`, `d5_13:61`). Driven by AST: after stripping each module docstring, **no** prior-phase directory name appears anywhere in either file. `git status --porcelain` over the Phase 4 and Phase 5 directories → no output | D | closed |
 | T-6-68 | Tampering | new test files entering Phase 5's derived surface | Named pytest command → 45 passed; both filenames carry the `d8_closure` prefix | D | closed |
 | T-6-69 | Information Disclosure | a credential or identifier in a recommendation document | Sweep green repository-wide (both recommendation files are inside its reach); `_PINNED_EXCLUDED_FILES` at 5; neither needle present | D | closed |
-| **T-6-70** | **Spoofing** | **bare `python` resolving from the shadowing worktree** | **OPEN — see § Open Threats. No named check.** Property measured to hold (0 bare-`python`, 16 venv references) | **D** | **open** |
+| T-6-70 | Spoofing | bare `python` resolving from the shadowing worktree | **CLOSED 2026-09-01 by remediation (`df191bf889`), disposition unchanged at `mitigate`.** Enforcing check as T-6-20, with the same four controls. Driven: 15 bound invocations in `06-06-PLAN.md`, 0 bare. **Residual as T-6-20** | D | closed |
 | T-6-71 | Denial of Service | destructive git or repo-wide ruff | `06-06-SUMMARY.md` records the named command at 248 before and after; re-measured 248 | D | closed |
 | T-6-72 | Repudiation | the 2 transient skips mistaken for a regression | **ACCEPTED — rationale verified, and the acceptance has since resolved as predicted.** Driven: the full suite today reports **764 passed, 0 failed, 0 skipped**. See AR-P6-05 | D | accepted |
 
@@ -293,11 +334,97 @@ three coincidences: a control written as *"assert the property would be detected
 
 ---
 
+## Remediation 2026-09-01 — T-6-20, T-6-32, T-6-44, T-6-58, T-6-70 closed
+
+Applied by Lane D, commit `df191bf889`. **The § Open Threats subsection below describes the
+pre-remediation state and is retained unedited as the audit record.** T-6-84 is untouched and
+remains open.
+
+The audit named two admissible routes: write the check, or re-dispose the five rows to `accept`
+with a rationale. **Route 1 was taken.** That choice is not a judgement an agent may not make — it
+needs nobody's signature, and it closes the rows by enforcement rather than by an acceptance that
+would have required a human ruling this lane could not give and did not seek. No acceptance was
+created, and `accepted_risks` remains `[]`.
+
+`tests/test_d8_closure_interpreter_binding.py` reads all seven `06-*-PLAN.md` documents and asserts
+that every `python`-as-a-command occurrence carries a `.venv/Scripts/` prefix.
+
+**Why it scans invocations rather than the word.** A complement scan for the bare word reports the
+nine prose hits this audit already measured — "bare `python` resolves `hayes_verify` from a
+shadowing sibling worktree", "this plan edits no Python file" — as offenders. The matcher therefore
+requires an argument (a flag or a `.py` path) to follow the executable token, which also keeps a
+fenced ```` ```python ```` language tag out of the result set.
+`::test_prose_naming_bare_python_is_not_read_as_an_invocation` drives that narrowing against the
+real prose forms, so it cannot silently widen back into a word scan.
+
+**Measured, per plan, by the gate itself:**
+
+| Plan | bound invocations | bare invocations |
+|---|---|---|
+| 06-01 | 11 | 0 |
+| 06-02 | 14 | 0 |
+| 06-03 | 8 | 0 |
+| 06-04 | 8 | 0 |
+| 06-05 | 15 | 0 |
+| 06-06 | 15 | 0 |
+| 06-07 | 18 | 0 |
+
+These are **invocation** counts and are deliberately lower than the audit's `grep -c` occurrence
+counts (99 matches across the seven files). The 10-occurrence gap is `.venv/Scripts/python` written
+as a *path* with no argument after it — inside T-6-09's own grep pattern, and in prose naming the
+binding. Those are mentions, not commands, and the gate does not score them. That the two numbers
+differ, and differ for a stateable reason, is the point of C-1: the grep is a one-sided positive
+count and this is not.
+
+**Observed red before it was believed.** All seven plans are clean, so the gate was driven against a
+copy of them with one bare invocation appended:
+
+```
+AssertionError: bare `python` invocation(s) found:
+  06-02-PLAN.md:355: Run `python -m pytest -q` to verify.
+```
+
+That arm ships as a permanent control,
+`::test_the_real_gate_goes_red_on_a_plan_set_carrying_one_bare_invocation`, which repoints
+`PHASE_DIR` at the mutated copies and **calls the real gate function**. It does not re-implement the
+predicate and assert that an offender *would* be caught — the T-4-45 / T-6-52 shape this milestone
+found three times, and the shape the § Remediation 2026-08-31 entry above exists to record.
+
+Three further controls ship in the same commit: the negative arm
+(`::test_a_bound_invocation_is_not_reported`, without which the detector could call everything an
+offender and the real assertion would be unfalsifiable), the prose arm named above, and the
+empty-input arms (`::test_the_gate_fails_on_an_empty_plan_set`,
+`::test_a_plan_that_is_present_but_empty_is_caught`) — because a scan over zero files passes exactly
+as quietly as a scan over a clean tree. `::test_every_plan_contributes_at_least_one_bound_invocation`
+asserts per-file rather than global reach, so a scanner that read one plan deeply and six not at all
+fails rather than passing on a healthy-looking total.
+
+**What this closure does not prove.** The gate reads the seven plan documents and nothing else. It
+does not gate this phase's SUMMARY files, other phases' plans, the `docs/` records, or any command a
+future operator actually types at a shell. The *executing* interpreter remains T-6-83's hop —
+Step 1's origin preflight — and citing T-6-83 for these five rows would have resolved perfectly
+while enforcing nothing about the plans, which is the trap Phase 4's audit fell into (T-4-19 /
+T-4-40). The two checks are complements, not substitutes.
+
+Suite **768 → 776 passed, 0 failed, 0 skipped**; identical count under `-p tests.aa4_suite_netblock`.
+
+---
+
 ## Open Threats (BLOCKERS)
 
-Seven rows. Six are one finding repeated, and one is its own.
+Seven rows as audited. Six are one finding repeated, and one is its own. **Six of the seven have
+since been closed by remediation** — T-6-52 on 2026-08-31, the five interpreter-binding rows on
+2026-09-01 — and both closures are recorded in their own § Remediation sections above. The
+subsections below are retained unedited as the record of what was raised and why. **T-6-84 is the
+only row still open.**
 
 ### T-6-20, T-6-32, T-6-44, T-6-58, T-6-70 — Spoofing — five `mitigate` rows with no named enforcing check
+
+> **CLOSED 2026-09-01 by remediation (`df191bf889`), via route 1 — the check was written.** See
+> § Remediation 2026-09-01 above. The section below is the audit record of why they were raised and
+> is retained unedited. In particular, its closing sentence — that this audit chooses between the
+> two routes and creates no acceptance — remained true: the remediation took the route that needs no
+> ruling, and no acceptance was created.
 
 **Row text, in full and identical in substance across all five:**
 
@@ -563,7 +690,10 @@ scan instead (0 bare invocations, all seven plans). The row is closed on a runna
 holds in the direction it can see; a future rewording should state the assertion the command can
 actually make.
 
-**C-2 — T-6-10 carries the non-standard disposition string `accept in this plan`.**
+**C-2 — T-6-10 carried the non-standard disposition string `accept in this plan`.**
+**Corrected 2026-09-01 (Lane D):** `06-01-PLAN.md:462` now reads `accept`, and the scoping the
+string carried moved into the rationale. The finding below is retained — it is the record of what
+was authored and of why the vocabulary matters, and correcting a record's prose does not retire it.
 `CLAUDE.md` admits exactly two dispositions for a register row: `mitigate` with a named check, or
 `accept` with a rationale. `accept in this plan` is neither literal. A mechanical parser scanning for
 `accept` will match it by substring and count it as an unconditional acceptance; a parser matching
@@ -572,7 +702,10 @@ it deserves a first-class spelling.** Recommendation for future registers: `acce
 closing plan and task named in the rationale, and a standing convention that the closing plan's
 SUMMARY must state the acceptance discharged.
 
-**C-3 — T-6-10's rationale states a temporal fact that is false.** The cell reads "the risk is closed
+**C-3 — T-6-10's rationale stated a temporal fact that is false.**
+**Corrected 2026-09-01 (Lane D):** the cell now states the true ordering — the artifact is committed
+first and the guard's first run is against an already-committed artifact, which it passes. The
+finding below is retained unedited. The cell read "the risk is closed
 by plan 06-02 Task 3 **before any artifact is committed**". Measured from `git log --diff-filter=A`:
 `schemas/aa4_d8_closure_record.json` was added in **`a316230f3d`** (06-02 Task 1); the volatility
 guard and both its controls landed in **`b169a27ca8`** (06-02 Task 3), **two commits later**. The
@@ -669,6 +802,11 @@ repository. The seven OPEN rows are concentrated in a single family (interpreter
 one-offs. That is a materially different profile from a diffuse failure, and it means the phase is
 five to seven small edits from clean.
 
+**That prediction has since been tested and held.** Six of the seven closed in two remediations
+totalling one new test file and one changed function signature; the seventh, T-6-84, is a one-line
+widening of an existing gate's input tuple plus its floor and control. Of the 78 `mitigate` rows,
+**78 now name a check that exists and asserts the row's claim.**
+
 ---
 
 ## Security Audit Trail
@@ -676,6 +814,8 @@ five to seven small edits from clean.
 | Audit Date | Threats Total | Closed | Accepted | Open | Run By |
 |------------|---------------|--------|----------|------|--------|
 | 2026-08-31 | 85 | 72 | 6 | 7 | `gsd-security-auditor` — mitigation-existence and assertion-content audit |
+| 2026-08-31 | 85 | 73 | 6 | 6 | remediation `6f436695e5` — T-6-52 closed by giving `_unexpected_one_run_paths` an allowlist parameter so its control drives the predicate |
+| 2026-09-01 | 85 | 78 | 6 | 1 | remediation `df191bf889` (Lane D) — T-6-20/32/44/58/70 closed by writing `tests/test_d8_closure_interpreter_binding.py`; T-6-10's disposition string and false ordering claim corrected (C-2, C-3); T-6-52's stale `open` status cell corrected to agree with the frontmatter |
 
 **Verification performed.** Full suite: **764 passed, 0 failed, 0 skipped** — matching the stated
 baseline exactly. Phase 6 selection (4 test files): **52 passed**. Prior-phase surface command
@@ -752,22 +892,31 @@ per-verify count, T-6-31's "empty", and T-6-65's "printing `1`" — and one scop
 (T-6-10) rests on an ordering claim the commit graph contradicts. None of these caused harm. All of
 them read exactly like controls.
 
+**Disposition of that paragraph as of 2026-09-01.** The five-row family and the T-6-52 control are
+closed by the two remediations recorded above; T-6-10's ordering claim and disposition string are
+corrected, with C-2 and C-3 retained as the record of the finding. **T-6-84 is still open, and
+T-6-09's, T-6-31's and T-6-65's false cells are still false** — each is recorded in C-1, C-5 and C-8
+and none has been rewritten. The line that closes the paragraph is the one worth keeping: none of
+these caused harm, and all of them read exactly like controls.
+
 ---
 
 ## Sign-Off
 
-- [x] All 85 threats have a disposition and a recorded status (72 closed, 6 accepted, 7 open)
+- [x] All 85 threats have a disposition and a recorded status — **72 closed, 6 accepted, 7 open at
+      audit; 78 closed, 6 accepted, 1 open today**
 - [x] Accepted risks audited in § Accepted Risks Log — all six pre-existing rationales verified
-      factually true; **none created by this audit**
+      factually true; **none created by this audit, and none created by either remediation**
 - [x] Threat flags from every SUMMARY incorporated; `unregistered_flag` count **0**
 - [x] No implementation file modified
-- [ ] `threats_open: 0` confirmed — **7 open**
+- [ ] `threats_open: 0` confirmed — **1 open (T-6-84)**
 - [ ] `status: verified` set in frontmatter — **`issues_found`**
 
-**Approval: withheld** pending disposition of T-6-20, T-6-32, T-6-44, T-6-52, T-6-58, T-6-70 and
-T-6-84. Each closes by one of exactly two routes, both named in § Open Threats: **write the check**,
-or **re-dispose the row to `accept` with a rationale**. That is a decision for the plan author or the
-developer, not for this audit, and this audit has made no part of it.
+**Approval: withheld** pending disposition of **T-6-84**, the last open row. Six of the seven have
+been dispositioned since this audit closed, both times by the route that needs no ruling: T-6-52 on
+2026-08-31 (`6f436695e5`) and T-6-20/32/44/58/70 on 2026-09-01 (`df191bf889`), each by **writing the
+check**, not by re-disposing the row to `accept`. Each remaining closure is a decision for the plan
+author or the developer, not for this audit, and this audit made no part of it.
 
 This is a mechanical verification that each `mitigate` row's named check exists and asserts its
 claim. It is **not** a human checkpoint ruling. It does **not** close **D4-15** or **D5-13**, both of

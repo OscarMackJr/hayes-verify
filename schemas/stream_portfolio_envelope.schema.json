@@ -1,0 +1,197 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hayes-verify.local/schemas/stream_portfolio_envelope.schema.json",
+  "title": "Stream portfolio envelope",
+  "description": "The read-only per-stream envelope Phase 7's three stream adapters (AA4, Ruby, C++) each return (D7-06). This is a new, standalone schema, deliberately not a widening of the prior v1.0 module-result schema: that older schema pins its module field to an aa4_-prefixed pattern and its mode field to a const STATIC, which would force an aa4_ identity onto the Ruby and C++ adapters -- the identity blurring IDENT-03 exists to prevent. This schema reproduces the allOf/if/then state-to-reason coupling mechanism and the $defs/$ref discipline that older schema established, but this file never $refs across to it, and that older schema is left byte-unchanged by this plan.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "module",
+    "stream_id",
+    "read_state",
+    "stream_recorded_state",
+    "anchor_status",
+    "citations",
+    "cross_stream_assertions",
+    "reasons",
+    "primary_reason",
+    "detail"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "module": { "type": "string", "pattern": "^stream_adapter_[a-z0-9_]+$" },
+    "stream_id": { "enum": ["aa4", "ruby", "cpp3"] },
+    "read_state": { "enum": ["RESOLVED", "BLOCKED"] },
+    "stream_recorded_state": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/recorded_state_entry" }
+    },
+    "anchor_status": { "$ref": "#/$defs/anchor_status" },
+    "citations": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/citation" }
+    },
+    "cross_stream_assertions": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/cross_stream_assertion" }
+    },
+    "reasons": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/reason" }
+    },
+    "primary_reason": {
+      "oneOf": [
+        { "type": "null" },
+        { "type": "string" }
+      ]
+    },
+    "detail": { "$ref": "#/$defs/detail" }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": ["read_state"],
+        "properties": { "read_state": { "const": "RESOLVED" } }
+      },
+      "then": {
+        "properties": {
+          "reasons": { "maxItems": 0 },
+          "primary_reason": { "type": "null" }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": ["read_state"],
+        "properties": { "read_state": { "const": "BLOCKED" } }
+      },
+      "then": {
+        "properties": {
+          "reasons": { "minItems": 1 },
+          "primary_reason": { "type": "string" }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": ["read_state"],
+        "properties": { "read_state": { "const": "RESOLVED" } }
+      },
+      "then": {
+        "properties": {
+          "stream_recorded_state": { "minItems": 1 }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "recorded_state_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["declared_by", "field_path", "value"],
+      "properties": {
+        "declared_by": { "type": "string" },
+        "field_path": { "type": "string" },
+        "value": true
+      }
+    },
+    "anchor_status": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "commit",
+        "reachable_from_ref",
+        "containing_refs",
+        "is_ancestor_of_head",
+        "anchoring_worktree",
+        "anchoring_worktree_measured_utc"
+      ],
+      "properties": {
+        "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+        "reachable_from_ref": { "type": "boolean" },
+        "containing_refs": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "is_ancestor_of_head": { "type": "boolean" },
+        "anchoring_worktree": { "type": ["string", "null"] },
+        "anchoring_worktree_measured_utc": { "type": ["string", "null"] }
+      }
+    },
+    "citation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cited_by_field",
+        "recorded_form",
+        "object_name",
+        "object_type",
+        "resolution_state",
+        "match_count",
+        "stated_sha256",
+        "computed_sha256",
+        "hash_verified"
+      ],
+      "properties": {
+        "cited_by_field": { "type": "string" },
+        "recorded_form": { "type": "string" },
+        "object_name": { "type": "string" },
+        "object_type": { "type": "string" },
+        "resolution_state": {
+          "enum": ["RESOLVED", "NOT_FOUND", "AMBIGUOUS", "MALFORMED"]
+        },
+        "match_count": { "type": "integer" },
+        "stated_sha256": { "type": ["string", "null"] },
+        "computed_sha256": { "type": ["string", "null"] },
+        "hash_verified": { "type": ["boolean", "null"] }
+      }
+    },
+    "cross_stream_assertion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["asserted_by_stream", "about_stream", "key", "value"],
+      "properties": {
+        "asserted_by_stream": { "type": "string" },
+        "about_stream": { "type": "string" },
+        "key": { "type": "string" },
+        "value": true
+      }
+    },
+    "reason": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "detail"],
+      "properties": {
+        "code": { "type": "string" },
+        "message": { "type": "string" },
+        "detail": { "type": "object" }
+      }
+    },
+    "detail": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pinned_commit",
+        "artifact_paths",
+        "transcribed_records",
+        "blob_sha256_by_artifact"
+      ],
+      "properties": {
+        "pinned_commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+        "artifact_paths": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "transcribed_records": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "blob_sha256_by_artifact": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        }
+      }
+    }
+  }
+}

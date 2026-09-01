@@ -626,7 +626,7 @@ comparison is covered in full above.
 observed in this research session, or `[CITED]` from the shipped source files and test modules
 quoted with their file:line anchors above.
 
-## Open Questions
+## Open Questions (both RESOLVED in planning, 2026-09-01 — see per-question markers below)
 
 1. **Should the anchor-status field's two new git verbs (`for-each-ref`, `merge-base`) live on the
    new provider's own allowlist, or should the reader compute reachability once at a higher level
@@ -642,6 +642,15 @@ quoted with their file:line anchors above.
      name the two new verbs and their read-only justification explicitly in the plan's threat
      model, as their own row, rather than silently reusing D7-10's "already on the allowlist"
      claim which does not actually cover them.
+   - **RESOLVED in plan 07-02 (wave 2), recommendation adopted with one addition:** both verbs live
+     on the new provider's own allowlist as their own justified threat-model rows. Planning went
+     further and *dropped* `status` — Phase 7 needs no dirty check, and `status` was CR-03's
+     arbitrary-program vector — so the allowlist is exactly four read-only verbs, gated by
+     `test_allowed_verbs_are_exactly_the_four_read_only_verbs`. `worktree` was deliberately **not**
+     admitted (it is a verb family containing `add`/`remove`, so admitting it would bound the verb
+     without bounding the capability); the anchoring-worktree identity is pinned in the manifest
+     with its measurement date instead, and `test_the_anchoring_worktree_is_pinned_and_dated_not_derived`
+     enforces that.
 
 2. **Does the pinned manifest (D7-01) live as its own new `schemas/*.json` file, or as a field
    inside the new portfolio envelope schema's own directory?**
@@ -654,6 +663,11 @@ quoted with their file:line anchors above.
    - Recommendation: `schemas/<name>_stream_manifest.json` (data) alongside
      `schemas/<name>_portfolio_envelope.schema.json` (schema) — consistent with where every other
      committed record and schema pair already lives in this repository.
+   - **RESOLVED in plan 07-01 (wave 1), recommendation adopted as written:** the manifest is its own
+     file, `schemas/stream_manifest.json`, alongside `schemas/stream_portfolio_envelope.schema.json`.
+     The `<name>` placeholders resolved to the `stream_*` stem rather than an `aa4_*` one, because
+     four Phase-5 sweep gates glob bare `aa4_*` with no phase scoping and would have silently
+     absorbed both files into closed, byte-pinned golden artifacts.
 
 ## Environment Availability
 

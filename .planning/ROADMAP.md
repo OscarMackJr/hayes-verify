@@ -33,15 +33,34 @@ objects and produces one governed envelope per stream, with every citation prove
 **Plans:** 10 plans
 
 Plans:
+**Wave 1**
 - [ ] 07-01-PLAN.md — Portfolio envelope schema, its gates, and the pinned stream manifest
+
+**Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 07-02-PLAN.md — Impure git object provider and its capability-boundary gates
+
+**Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 07-03-PLAN.md — Provider real-git behaviour, confinement gates, phase governance file
+
+**Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 07-04-PLAN.md — AA4 stream adapter and ADAPT-03's behaviour gates
+
+**Wave 5** *(blocked on Wave 4 completion)*
 - [ ] 07-05-PLAN.md — Ruby stream adapter, cited-hash verification, cross-stream assertions
+
+**Wave 6** *(blocked on Wave 5 completion)*
 - [ ] 07-06-PLAN.md — C++ stream adapter and the persistent-evidence boundary
+
+**Wave 7** *(blocked on Wave 6 completion)*
 - [ ] 07-07-PLAN.md — Adapters purity gate and the reader composition root
+
+**Wave 8** *(blocked on Wave 7 completion)*
 - [ ] 07-08-PLAN.md — Reader integration gates: cardinality, citations, hash identity, anchor status
+
+**Wave 9** *(blocked on Wave 8 completion)*
 - [ ] 07-09-PLAN.md — D7-18's negative controls and the reason-code coverage gate
+
+**Wave 10** *(blocked on Wave 9 completion)*
 - [ ] 07-10-PLAN.md — Anchor-fragility recommendation, phase governance gates, human checkpoint
 
 Waves are strictly sequential (1–10). Two plans running pytest concurrently in this tree would

@@ -1,0 +1,456 @@
+"""Behavioural fixture suite for `hayes_verify.stream_adapter_ruby.build_ruby_stream_envelope`
+(ADAPT-04).
+
+Reaches git only through `StreamObjectSnapshotProvider` (07-02's real, impure provider) -- never
+`subprocess` directly, keeping this file off the sanctioned network-capable-importer list
+`tests/test_stream_phase_governance.py` pins.
+
+Two halves, mirroring `tests/test_stream_adapter_aa4.py`'s own convention:
+
+- **Positive path:** driven by the REAL provider against the REAL object store, no monkeypatch, no
+  decoy repository -- this is what proves REF-01's central claim (both declared citations resolve,
+  the cited blob's hash matches what the record states) against the committed objects, not a
+  synthetic stand-in for them.
+- **Blocked paths:** driven by hand-built snapshot dicts. The adapter is pure, so a plain dict is a
+  complete, sufficient seam -- no decoy repository is needed for any of the ten reason codes.
+
+No RB6G18 record content is pasted beyond the literal `counts` and `negative_invariants` values
+needed to drive each synthetic scenario, matching the real record's own values so the synthetic
+"good" baseline is not a fiction unrelated to what the adapter will actually see.
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+from pathlib import Path
+
+from jsonschema import Draft202012Validator
+
+from hayes_verify import stream_adapter_aa4 as aa4_module
+from hayes_verify import stream_adapter_ruby as module
+from hayes_verify.stream_git_object_provider import StreamObjectSnapshotProvider
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+SCHEMA_PATH = REPO_ROOT / "schemas" / "stream_portfolio_envelope.schema.json"
+MANIFEST_PATH = REPO_ROOT / "schemas" / "stream_manifest.json"
+
+
+# ---- Schema / manifest helpers --------------------------------------------------------------
+
+
+def _schema() -> dict:
+    return json.loads(SCHEMA_PATH.read_text(encoding="utf-8-sig"))
+
+
+def _validator() -> Draft202012Validator:
+    return Draft202012Validator(_schema())
+
+
+def _manifest_data() -> dict:
+    return json.loads(MANIFEST_PATH.read_text(encoding="utf-8-sig"))
+
+
+# ---- Real-seam construction (positive path, no monkeypatch) ----------------------------------
+
+
+def _real_seam():
+    """Wraps the real `StreamObjectSnapshotProvider` and injects the two manifest-pinned
+    anchor fields the provider itself cannot derive (D7-02's own `worktree`-verb-exclusion
+    rationale) -- exactly the "arrive through the snapshot" shape
+    `stream_adapter_ruby.build_ruby_stream_envelope`'s docstring names."""
+    provider = StreamObjectSnapshotProvider(
+        stream_id=module.STREAM_ID,
+        commit=module.PINNED_COMMIT,
+        artifact_paths=module.ARTIFACT_PATHS,
+        citations=module.CITATIONS,
+    )
+    manifest_anchor = _manifest_data()["streams"]["ruby"]["anchor"]
+
+    def _seam() -> dict:
+        snapshot = provider()
+        anchor = dict(snapshot["anchor"])
+        anchor["anchoring_worktree"] = manifest_anchor["anchoring_worktree"]
+        anchor["anchoring_worktree_measured_utc"] = manifest_anchor["measured_utc"]
+        snapshot["anchor"] = anchor
+        return snapshot
+
+    return _seam
+
+
+# ---- Hand-built synthetic snapshots (blocked paths, no decoy repository needed) ---------------
+
+_RB_PARSED = {
+    "certification_id": "RB6G18-FINAL-RUBY-INTEGRATION-CLOSURE-1.0.0",
+    "counts": {
+        "active_without_certified_result": 2,
+        "blocked_no_governed_runtime_route": 6,
+        "certified_executed_pass": 6,
+        "governed_source_absent": 14,
+        "total_applicable_controls": 28,
+    },
+    "negative_invariants": {
+        "aa4_state_remains_frozen": True,
+        "evidence_absence_treated_as_fail": False,
+        "evidence_absence_treated_as_pass": False,
+        "fabricated_evidence_count": 0,
+        "generic_pass_fallback": False,
+        "new_controlled_evaluator_invocations": 0,
+        "new_control_results_created": 0,
+        "new_observed_benchmark_runs": 0,
+        "subject_substitution_occurred": False,
+        "total_observed_controlled_benchmark_runs": 2,
+        "unauthorized_control_executions": 0,
+    },
+    "published_closure": {
+        "blob_oid": "19dea0ade119f5ae04f29240300bd2177493f38b",
+        "commit": "60904eea4668a03259d6cbf2ce0e745f70bf6be8",
+        "raw_git_blob_sha256": "cfd8b78daa134eec1b8e8ca9f1e8d4c96161c0ff6a8a91af418e077b6f75eb76",
+    },
+    "result": "PASS",
+    "status": "CERTIFIED",
+}
+
+
+def _good_artifact(parsed: dict | None = None) -> dict:
+    return {
+        "commit": module.PINNED_COMMIT,
+        "path": module.ARTIFACT_PATHS[0],
+        "blob_present": True,
+        "blob_sha256": "e" * 64,
+        "blob_bytes_length": 975,
+        "parsed": parsed,
+        "parse_error": None,
+        "provider_error": None,
+    }
+
+
+def _good_commit_citation() -> dict:
+    return {
+        "requested": "60904eea4668a03259d6cbf2ce0e745f70bf6be8",
+        "resolution_state": "RESOLVED",
+        "object_name": "60904eea4668a03259d6cbf2ce0e745f70bf6be8",
+        "object_type": "commit",
+        "match_count": 1,
+        "provider_error": None,
+        "cited_by_field": "published_closure.commit",
+        "recorded_form": "60904eea4668a03259d6cbf2ce0e745f70bf6be8",
+        "stated_sha256": None,
+        "computed_sha256": "",
+    }
+
+
+def _good_blob_citation() -> dict:
+    return {
+        "requested": "19dea0ade119f5ae04f29240300bd2177493f38b",
+        "resolution_state": "RESOLVED",
+        "object_name": "19dea0ade119f5ae04f29240300bd2177493f38b",
+        "object_type": "blob",
+        "match_count": 1,
+        "provider_error": None,
+        "cited_by_field": "published_closure.blob_oid",
+        "recorded_form": "19dea0ade119f5ae04f29240300bd2177493f38b",
+        "stated_sha256": "published_closure.raw_git_blob_sha256",
+        "computed_sha256": "cfd8b78daa134eec1b8e8ca9f1e8d4c96161c0ff6a8a91af418e077b6f75eb76",
+    }
+
+
+def _good_snapshot() -> dict:
+    return {
+        "stream_id": "ruby",
+        "pinned_commit": module.PINNED_COMMIT,
+        "commit_resolution": {
+            "requested": module.PINNED_COMMIT,
+            "resolution_state": "RESOLVED",
+            "object_name": module.PINNED_COMMIT,
+            "object_type": "commit",
+            "match_count": 1,
+            "provider_error": None,
+        },
+        "artifacts": {
+            module.ARTIFACT_PATHS[0]: _good_artifact(copy.deepcopy(_RB_PARSED)),
+        },
+        "citations": [_good_commit_citation(), _good_blob_citation()],
+        "anchor": {
+            "commit": module.PINNED_COMMIT,
+            "reachable_from_ref": False,
+            "containing_refs": [],
+            "is_ancestor_of_head": False,
+            "provider_error": None,
+            "anchoring_worktree": "C:/temp/hayes-rb0-benchmark",
+            "anchoring_worktree_measured_utc": "2026-09-01",
+        },
+        "repository_root_confirmed": True,
+    }
+
+
+# ---- Cross-check: this adapter's pinned constants match the manifest's own ruby entry ---------
+
+
+def test_module_constants_match_the_manifest_pinned_values():
+    ruby_entry = _manifest_data()["streams"]["ruby"]
+    assert module.PINNED_COMMIT == ruby_entry["commit"]
+    assert list(module.ARTIFACT_PATHS) == ruby_entry["artifacts"]
+    assert [c["recorded_form"] for c in module.CITATIONS] == [
+        c["recorded_form"] for c in ruby_entry["citations"]
+    ]
+    assert [c["stated_sha256_field"] for c in module.CITATIONS] == [
+        c["stated_sha256_field"] for c in ruby_entry["citations"]
+    ]
+
+
+# ---- Positive path: real provider, real object store, no monkeypatch -------------------------
+
+
+def test_the_ruby_envelope_reads_resolved_against_the_committed_record():
+    envelope = module.build_ruby_stream_envelope(snapshot_seam=_real_seam())
+    assert envelope["read_state"] == "RESOLVED"
+    assert envelope["reasons"] == []
+    assert envelope["primary_reason"] is None
+    assert envelope["module"] == "stream_adapter_ruby"
+    assert envelope["stream_id"] == "ruby"
+
+
+def test_the_ruby_envelope_validates_against_the_portfolio_schema():
+    envelope = module.build_ruby_stream_envelope(snapshot_seam=_real_seam())
+    _validator().validate(envelope)
+
+
+def test_the_recorded_state_is_transcribed_from_three_named_fields():
+    envelope = module.build_ruby_stream_envelope(snapshot_seam=_real_seam())
+    entries = envelope["stream_recorded_state"]
+    assert len(entries) == 3
+    pairs = {(entry["declared_by"], entry["field_path"]) for entry in entries}
+    assert pairs == set(module.RECORDED_STATE_SOURCES)
+
+    by_field_path = {entry["field_path"]: entry["value"] for entry in entries}
+    assert by_field_path["certification_id"] == "RB6G18-FINAL-RUBY-INTEGRATION-CLOSURE-1.0.0"
+    assert by_field_path["status"] == "CERTIFIED"
+    assert by_field_path["result"] == "PASS"
+
+
+def test_the_ruby_stream_records_three_entries_where_aa4_records_five():
+    assert len(module.RECORDED_STATE_SOURCES) == 3
+    assert len(aa4_module.RECORDED_STATE_SOURCES) == 5
+
+
+def test_both_declared_citations_resolve_with_their_recorded_types():
+    envelope = module.build_ruby_stream_envelope(snapshot_seam=_real_seam())
+    citations = envelope["citations"]
+    assert len(citations) == 2
+    by_field = {c["cited_by_field"]: c for c in citations}
+    assert by_field["published_closure.commit"]["resolution_state"] == "RESOLVED"
+    assert by_field["published_closure.commit"]["object_type"] == "commit"
+    assert by_field["published_closure.blob_oid"]["resolution_state"] == "RESOLVED"
+    assert by_field["published_closure.blob_oid"]["object_type"] == "blob"
+
+
+def test_the_cited_blob_hash_is_verified_against_the_hash_the_record_states():
+    envelope = module.build_ruby_stream_envelope(snapshot_seam=_real_seam())
+    by_field = {c["cited_by_field"]: c for c in envelope["citations"]}
+
+    blob_citation = by_field["published_closure.blob_oid"]
+    expected_hash = "cfd8b78daa134eec1b8e8ca9f1e8d4c96161c0ff6a8a91af418e077b6f75eb76"
+    assert blob_citation["stated_sha256"] == expected_hash
+    assert blob_citation["computed_sha256"] == expected_hash
+    assert blob_citation["hash_verified"] is True
+
+    commit_citation = by_field["published_closure.commit"]
+    assert commit_citation["hash_verified"] is None
+
+
+def test_the_counts_and_negative_invariants_are_transcribed_intact():
+    provider = StreamObjectSnapshotProvider(
+        stream_id=module.STREAM_ID,
+        commit=module.PINNED_COMMIT,
+        artifact_paths=module.ARTIFACT_PATHS,
+        citations=module.CITATIONS,
+    )
+    raw_snapshot = provider()
+    raw_parsed = raw_snapshot["artifacts"][module.ARTIFACT_PATHS[0]]["parsed"]
+
+    envelope = module.build_ruby_stream_envelope(snapshot_seam=_real_seam())
+    transcribed = envelope["detail"]["transcribed_records"][module.ARTIFACT_PATHS[0]]
+
+    assert set(transcribed["counts"]) == set(raw_parsed["counts"]) == {
+        "active_without_certified_result",
+        "blocked_no_governed_runtime_route",
+        "certified_executed_pass",
+        "governed_source_absent",
+        "total_applicable_controls",
+    }
+    assert transcribed["counts"] == raw_parsed["counts"]
+
+    assert len(transcribed["negative_invariants"]) == 11
+    assert transcribed["negative_invariants"] == raw_parsed["negative_invariants"]
+
+
+def test_the_aa4_claim_is_both_carried_verbatim_and_flagged():
+    envelope = module.build_ruby_stream_envelope(snapshot_seam=_real_seam())
+    assertions = envelope["cross_stream_assertions"]
+    assert len(assertions) == 1
+    assert assertions[0] == {
+        "asserted_by_stream": "ruby",
+        "about_stream": "aa4",
+        "key": "negative_invariants.aa4_state_remains_frozen",
+        "value": True,
+    }
+
+    transcribed = envelope["detail"]["transcribed_records"][module.ARTIFACT_PATHS[0]]
+    assert transcribed["negative_invariants"]["aa4_state_remains_frozen"] is True
+
+
+def test_no_unflagged_cross_stream_key_exists_in_the_ruby_record():
+    envelope = module.build_ruby_stream_envelope(snapshot_seam=_real_seam())
+    transcribed = envelope["detail"]["transcribed_records"][module.ARTIFACT_PATHS[0]]
+    negative_invariants = transcribed["negative_invariants"]
+
+    other_stream_tokens = ("aa4", "cpp3", "rb6g")
+    cross_stream_keys = {
+        key
+        for key in negative_invariants
+        if any(token in key.lower() for token in other_stream_tokens)
+    }
+
+    flagged_keys = {
+        field_path.split(".", 1)[1]
+        for field_path, _about_stream in module.CROSS_STREAM_ASSERTION_SOURCES
+        if field_path.startswith("negative_invariants.")
+    }
+
+    assert cross_stream_keys == flagged_keys
+
+
+# ---- Blocked paths: one test per code, exact primary_reason, schema still valid ----------------
+
+
+def test_a_raising_seam_yields_provider_unavailable():
+    def _seam():
+        raise RuntimeError("synthetic seam failure")
+
+    envelope = module.build_ruby_stream_envelope(snapshot_seam=_seam)
+    assert envelope["read_state"] == "BLOCKED"
+    assert envelope["primary_reason"] == module.PORT_RB_PROVIDER_UNAVAILABLE
+    _validator().validate(envelope)
+
+
+def test_a_malformed_pinned_commit_yields_pinned_commit_malformed():
+    snapshot = _good_snapshot()
+    snapshot["commit_resolution"]["resolution_state"] = "MALFORMED"
+    envelope = module.build_ruby_stream_envelope(snapshot_seam=lambda: snapshot)
+    assert envelope["primary_reason"] == module.PORT_RB_PINNED_COMMIT_MALFORMED
+    _validator().validate(envelope)
+
+
+def test_an_unresolvable_pinned_commit_yields_pinned_commit_unresolved():
+    snapshot = _good_snapshot()
+    snapshot["commit_resolution"]["resolution_state"] = "NOT_FOUND"
+    envelope = module.build_ruby_stream_envelope(snapshot_seam=lambda: snapshot)
+    assert envelope["primary_reason"] == module.PORT_RB_PINNED_COMMIT_UNRESOLVED
+    _validator().validate(envelope)
+
+
+def test_an_absent_record_yields_record_absent_at_pinned_commit():
+    snapshot = _good_snapshot()
+    snapshot["artifacts"][module.ARTIFACT_PATHS[0]]["blob_present"] = False
+    envelope = module.build_ruby_stream_envelope(snapshot_seam=lambda: snapshot)
+    assert envelope["primary_reason"] == module.PORT_RB_RECORD_ABSENT_AT_PINNED_COMMIT
+    _validator().validate(envelope)
+
+
+def test_a_malformed_record_yields_record_malformed():
+    snapshot = _good_snapshot()
+    snapshot["artifacts"][module.ARTIFACT_PATHS[0]]["parsed"] = None
+    snapshot["artifacts"][module.ARTIFACT_PATHS[0]]["parse_error"] = "JSONDecodeError"
+    envelope = module.build_ruby_stream_envelope(snapshot_seam=lambda: snapshot)
+    assert envelope["primary_reason"] == module.PORT_RB_RECORD_MALFORMED
+    _validator().validate(envelope)
+
+
+def test_an_absent_recorded_state_field_yields_recorded_state_field_absent():
+    snapshot = _good_snapshot()
+    del snapshot["artifacts"][module.ARTIFACT_PATHS[0]]["parsed"]["status"]
+    envelope = module.build_ruby_stream_envelope(snapshot_seam=lambda: snapshot)
+    assert envelope["primary_reason"] == module.PORT_RB_RECORDED_STATE_FIELD_ABSENT
+    _validator().validate(envelope)
+
+
+def test_a_malformed_citation_yields_citation_malformed():
+    snapshot = _good_snapshot()
+    citation = snapshot["citations"][0]
+    citation["resolution_state"] = "MALFORMED"
+    citation["object_name"] = ""
+    citation["object_type"] = ""
+    citation["match_count"] = 0
+    envelope = module.build_ruby_stream_envelope(snapshot_seam=lambda: snapshot)
+    assert envelope["primary_reason"] == module.PORT_RB_CITATION_MALFORMED
+    assert len(envelope["citations"]) == 2
+    _validator().validate(envelope)
+
+
+def test_an_unresolvable_citation_blocks_and_is_still_listed():
+    snapshot = _good_snapshot()
+    citation = snapshot["citations"][0]
+    citation["resolution_state"] = "NOT_FOUND"
+    citation["object_name"] = ""
+    citation["object_type"] = ""
+    citation["match_count"] = 0
+    envelope = module.build_ruby_stream_envelope(snapshot_seam=lambda: snapshot)
+    assert envelope["read_state"] == "BLOCKED"
+    assert envelope["primary_reason"] == module.PORT_RB_CITATION_UNRESOLVED
+    assert len(envelope["citations"]) == 2
+    _validator().validate(envelope)
+
+
+def test_an_ambiguous_citation_yields_citation_ambiguous():
+    snapshot = _good_snapshot()
+    citation = snapshot["citations"][0]
+    citation["resolution_state"] = "AMBIGUOUS"
+    citation["object_name"] = ""
+    citation["object_type"] = ""
+    citation["match_count"] = 2
+    envelope = module.build_ruby_stream_envelope(snapshot_seam=lambda: snapshot)
+    assert envelope["primary_reason"] == module.PORT_RB_CITATION_AMBIGUOUS
+    assert len(envelope["citations"]) == 2
+    _validator().validate(envelope)
+
+
+def test_a_cited_hash_mismatch_blocks_rather_than_reports():
+    snapshot = _good_snapshot()
+    blob_citation = snapshot["citations"][1]
+    assert blob_citation["cited_by_field"] == "published_closure.blob_oid"
+    # Differs from the record's stated hash by a single trailing character.
+    blob_citation["computed_sha256"] = (
+        "cfd8b78daa134eec1b8e8ca9f1e8d4c96161c0ff6a8a91af418e077b6f75eb77"
+    )
+    envelope = module.build_ruby_stream_envelope(snapshot_seam=lambda: snapshot)
+    assert envelope["read_state"] == "BLOCKED"
+    assert envelope["primary_reason"] == module.PORT_RB_CITED_HASH_MISMATCH
+
+    by_field = {c["cited_by_field"]: c for c in envelope["citations"]}
+    mismatched = by_field["published_closure.blob_oid"]
+    assert mismatched["hash_verified"] is False
+    assert mismatched["stated_sha256"] is not None
+    assert mismatched["computed_sha256"] is not None
+    assert mismatched["stated_sha256"] != mismatched["computed_sha256"]
+    _validator().validate(envelope)
+
+
+# ---- All ten codes named, at least once each, in a positive equality assertion (self-check) ---
+
+
+def test_all_ten_reason_codes_are_named_in_this_file():
+    expected = {
+        module.PORT_RB_PROVIDER_UNAVAILABLE,
+        module.PORT_RB_PINNED_COMMIT_MALFORMED,
+        module.PORT_RB_PINNED_COMMIT_UNRESOLVED,
+        module.PORT_RB_RECORD_ABSENT_AT_PINNED_COMMIT,
+        module.PORT_RB_RECORD_MALFORMED,
+        module.PORT_RB_RECORDED_STATE_FIELD_ABSENT,
+        module.PORT_RB_CITATION_MALFORMED,
+        module.PORT_RB_CITATION_UNRESOLVED,
+        module.PORT_RB_CITATION_AMBIGUOUS,
+        module.PORT_RB_CITED_HASH_MISMATCH,
+    }
+    assert expected == set(module.PRIMARY_REASON_PRECEDENCE)
+    assert len(expected) == 10

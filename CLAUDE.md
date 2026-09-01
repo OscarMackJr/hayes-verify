@@ -79,3 +79,73 @@ No live run, live evidence acquisition, result persistence, GitHub App use again
 repository, workflow dispatch, push, merge, or binding activation is authorized in any phase of this
 milestone. The one-run authorization `AA4-BLUTO-ONE-RUN-002` expired unused. Every success criterion
 must be checkable by fixture test, code inspection, or written record.
+
+## Critical anti-patterns
+
+Migrated from Phase 2's
+`.planning/phases/02-ctrl-039-live-runtime-frozen-binding/.continue-here.md` § Critical
+Anti-Patterns, written 2026-08-28. That carrier is retired by Lane E under Option 1 — preserve the
+content, remove the stale carriers — and this section is now its durable home. Severities are
+carried over from the source table.
+
+### Never re-open a genuinely-performed checkpoint
+
+**Severity: blocking.**
+
+Plan `02-06` Task 2 was a `checkpoint:human-verify gate="blocking"`. The developer ruled on it
+interactively on **2026-08-28**, with the verbatim response:
+
+> approved
+
+and, separately, confirmed verbatim:
+
+> I read them end to end
+
+A subagent security monitor flagged that ruling as fabricated. **The warning was a false positive.**
+The ruling had been relayed into the subagent's prompt, so it appears nowhere in *that agent's own*
+transcript — and absence from one agent's transcript is not absence from the session.
+
+A resuming agent that either (a) re-rules the checkpoint itself, or (b) treats the recorded ruling
+as suspect and discards it, **corrupts a genuine governance record**.
+
+**Prevention.** Before touching the `§ Task 2 — Checkpoint Status` section of
+`.planning/phases/02-ctrl-039-live-runtime-frozen-binding/02-06-SUMMARY.md`, read that section in
+full. It records two verbatim developer statements and labels every agent inference as an agent
+inference. Do not rewrite it, do not re-rule it, and do not "re-verify" it. If a fresh human ruling
+is ever genuinely needed, obtain it from the human — never author it.
+
+This entry is the converse of § Human checkpoints above. That section forbids recording a ruling
+that was not given; this one forbids un-recording a ruling that was.
+
+### Bare `python` in any command
+
+**Severity: advisory.**
+
+The threat itself is covered in full by § Environment invariants → **Interpreter binding** (T-1-28)
+above, and is deliberately not restated here. The increment this entry carries is operational: the
+GSD workflow's own default build/test sniff emits bare `python`, and it had to be overridden
+throughout the Phase 2 session. When a workflow step hands you a `python -m ...` command,
+substitute `./.venv/Scripts/python.exe` before running it.
+
+### Trusting the code-review git-diff fallback
+
+**Severity: advisory.**
+
+The code-review workflow's Tier-3 scoping greps commit messages for the padded phase number. This
+repository contains large amounts of unrelated vendored history that matches, so the fallback
+returns far more than the phase surface — Phase 2 observed a 1.1MB file list including
+`app/assets/fonts/*` and `Gemfile.lock`.
+
+**Prevention.** Scope explicitly. Enumerate the phase surface from the known phase commits, or pass
+`--files`. Do not accept the fallback's file list as the phase's surface.
+
+### Bash cwd persistence across tool calls
+
+**Severity: advisory.**
+
+A `cd` issued inside one compound command persisted into a later call, so a relative-path
+spot-check reported that files did not exist when they did. This nearly produced a false failure
+report.
+
+**Prevention.** Use absolute paths in verification commands, or re-pin cwd at the start of each
+check.

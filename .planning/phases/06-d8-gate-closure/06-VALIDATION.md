@@ -1,10 +1,16 @@
 ---
 phase: 6
 slug: d8-gate-closure
-status: draft
-nyquist_compliant: false
-wave_0_complete: false
+status: complete
+nyquist_compliant: true
+wave_0_complete: true
 created: 2026-08-31
+reconciled: 2026-08-31
+reconciliation_note: "Written at plan time and never reconciled after execution — the last such
+  record in the milestone. Reconciled against the live tree by running every command the map itself
+  names: 14 pending rows → green, 11 `W0` markers → exists, 6 Wave 0 paths → created, 14 sign-off
+  boxes → checked by fresh measurement. Zero MISSING, zero PARTIAL, so no gap-fill was required and
+  no auditor was spawned; the coverage was real and only the document was stale."
 ---
 
 # Phase 6 — Validation Strategy
@@ -12,6 +18,11 @@ created: 2026-08-31
 > Per-phase validation contract for feedback sampling during execution.
 > Derived from `06-RESEARCH.md` § Validation Architecture (line 578) and `06-CONTEXT.md`
 > D6-01/D6-02/D6-05/D6-06/D6-09.
+>
+> **RECONCILED 2026-08-31.** The plan-time caveat below has been discharged: every `❌ W0` path and
+> every `⬜ pending` row was re-run against the live tree and updated to what was measured. See
+> § Validation Audit 2026-08-31 at the end of this file. The original caveat is retained because it
+> is the instruction that made this reconciliation necessary.
 >
 > **This file is written at plan time.** Every `❌ W0` path and every `⬜ pending` row is a
 > commitment, not a measurement. Re-run and reconcile against the live tree after execution.
@@ -78,20 +89,20 @@ mitigation-enforcement rule.*
 
 | Req | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |-----|-----------------|-----------|-------------------|-------------|--------|
-| GATE-01 | The review record exists under `docs/`, is non-empty, and carries every required section heading — **and** each required section is non-empty, so a stub heading cannot pass | structural/presence (new) | `pytest -q tests/test_d8_closure_records.py` | ❌ W0 | ⬜ pending |
-| GATE-02 | Every scope claim in the review record cites a test that **exists and actually collects** — citation-integrity, not prose | citation-integrity gate (new; pattern-copy of `test_phase_four_gate_names_referenced_by_plan_threat_models_all_exist`) | `pytest -q tests/test_d8_closure_records.py` | ❌ W0 | ⬜ pending |
+| GATE-01 | The review record exists under `docs/`, is non-empty, and carries every required section heading — **and** each required section is non-empty, so a stub heading cannot pass | structural/presence (new) | `pytest -q tests/test_d8_closure_records.py` | ✅ exists | ✅ green |
+| GATE-02 | Every scope claim in the review record cites a test that **exists and actually collects** — citation-integrity, not prose | citation-integrity gate (new; pattern-copy of `test_phase_four_gate_names_referenced_by_plan_threat_models_all_exist`) | `pytest -q tests/test_d8_closure_records.py` | ✅ exists | ✅ green |
 | GATE-02 | The cited per-module purity gates are green | existing suite | `pytest -q tests/test_aa4_launcher_purity.py tests/test_aa4_live_runtime_purity.py tests/test_aa4_real_evidence_purity.py tests/test_aa4_run_orchestration_purity.py tests/test_aa4_suite_offline.py` | ✅ exists, passing | ✅ green |
-| GATE-03 | Exactly 4 gap entries, fixed identifier set, `additionalProperties: false`; `disposition` ∈ the exact 2-value enum; `enforcing_evidence` non-empty (`minLength: 1`); `residuals` key present | JSON Schema conformance + structural (new) | `pytest -q tests/test_d8_closure_structural_map.py` | ❌ W0 | ⬜ pending |
-| GATE-03 | The committed artifact matches a freshly regenerated one byte-for-byte, with the first diverging line named | golden comparison (new; D4-03/D5-15 shape) | `pytest -q tests/test_d8_closure_structural_map.py` | ❌ W0 | ⬜ pending |
-| GATE-04 | `schemas/aa4_one_run_authorization.json` is **byte-unchanged** | command | `git diff --quiet -- schemas/aa4_one_run_authorization.json` → exit 0 | ✅ exists | ⬜ pending |
-| GATE-04 | The four pinned counters still match the frozen `note` field's text; a divergence **fails** | pin-vs-derived gate (new) | `pytest -q tests/test_d8_closure_structural_map.py` | ❌ W0 | ⬜ pending |
+| GATE-03 | Exactly 4 gap entries, fixed identifier set, `additionalProperties: false`; `disposition` ∈ the exact 2-value enum; `enforcing_evidence` non-empty (`minLength: 1`); `residuals` key present | JSON Schema conformance + structural (new) | `pytest -q tests/test_d8_closure_structural_map.py` | ✅ exists | ✅ green |
+| GATE-03 | The committed artifact matches a freshly regenerated one byte-for-byte, with the first diverging line named | golden comparison (new; D4-03/D5-15 shape) | `pytest -q tests/test_d8_closure_structural_map.py` | ✅ exists | ✅ green |
+| GATE-04 | `schemas/aa4_one_run_authorization.json` is **byte-unchanged** | command | `git diff --quiet -- schemas/aa4_one_run_authorization.json` → exit 0 | ✅ exists | ✅ green |
+| GATE-04 | The four pinned counters still match the frozen `note` field's text; a divergence **fails** | pin-vs-derived gate (new) | `pytest -q tests/test_d8_closure_structural_map.py` | ✅ exists | ✅ green |
 | GATE-04 | Structured authorization fields already pinned — **do not duplicate** | existing gate | `pytest -q tests/test_aa4_one_run_authorization_artifact.py` | ✅ exists, passing | ✅ green |
-| GATE-05 | Non-goals section present and non-empty; no new `schemas/aa4_one_run_authorization*` instance; `granted_to`/`granted_by` populated nowhere in the new artifact | structural + absence assertions (new) | `pytest -q tests/test_d8_closure_records.py` | ❌ W0 | ⬜ pending |
-| GATE-05 | Each prerequisite's stated status matches a re-runnable file-existence fact | file-existence assertions (new) | `pytest -q tests/test_d8_closure_records.py` | ❌ W0 | ⬜ pending |
-| GATE-02 | **D4-15** re-presented: the checkpoint record is in one of the permissible states, with its own `RULING_HEADING` | four-state classifier (new, phase-scoped copy) | `pytest -q tests/test_d8_closure_checkpoint_d4_15.py` | ❌ W0 | ⬜ pending |
-| GATE-02 | **D5-13** re-presented, provably separate from D4-15 | four-state classifier (new, phase-scoped copy) | `pytest -q tests/test_d8_closure_checkpoint_d5_13.py` | ❌ W0 | ⬜ pending |
-| GATE-02 | No SUMMARY in this phase claims a ruling without the verbatim marker | anti-fabrication sweep (new; copy of `tests/test_aa4_suite_checkpoint_record.py:331-349`) | `pytest -q tests/test_d8_closure_checkpoint_*.py` | ❌ W0 | ⬜ pending |
-| (all) | Full suite at or above the inherited floor; offline equality holds | integration | `pytest tests -q` and `pytest tests -q -p tests.aa4_suite_netblock` → both ≥ 711 | ✅ exists | ⬜ pending |
+| GATE-05 | Non-goals section present and non-empty; no new `schemas/aa4_one_run_authorization*` instance; `granted_to`/`granted_by` populated nowhere in the new artifact | structural + absence assertions (new) | `pytest -q tests/test_d8_closure_records.py` | ✅ exists | ✅ green |
+| GATE-05 | Each prerequisite's stated status matches a re-runnable file-existence fact | file-existence assertions (new) | `pytest -q tests/test_d8_closure_records.py` | ✅ exists | ✅ green |
+| GATE-02 | **D4-15** re-presented: the checkpoint record is in one of the permissible states, with its own `RULING_HEADING` | four-state classifier (new, phase-scoped copy) | `pytest -q tests/test_d8_closure_checkpoint_d4_15.py` | ✅ exists | ✅ green |
+| GATE-02 | **D5-13** re-presented, provably separate from D4-15 | four-state classifier (new, phase-scoped copy) | `pytest -q tests/test_d8_closure_checkpoint_d5_13.py` | ✅ exists | ✅ green |
+| GATE-02 | No SUMMARY in this phase claims a ruling without the verbatim marker | anti-fabrication sweep (new; copy of `tests/test_aa4_suite_checkpoint_record.py:331-349`) | `pytest -q tests/test_d8_closure_checkpoint_*.py` | ✅ exists | ✅ green |
+| (all) | Full suite at or above the inherited floor; offline equality holds | integration | `pytest tests -q` and `pytest tests -q -p tests.aa4_suite_netblock` → both ≥ 711 | ✅ exists | ✅ green |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -166,19 +177,19 @@ which asserts `set(reason_codes) == expected_codes` — **never** merely `len(..
 
 *Six paths. All must be created during execution. **None exists yet.***
 
-- [ ] `tests/d8_closure_structural_map.py` — the generator (derive-what-is-derivable half of D6-02).
+- [x] `tests/d8_closure_structural_map.py` — the generator (derive-what-is-derivable half of D6-02).
       **Non-`aa4_` prefix is mandatory**, see the structural landmine above.
-- [ ] `tests/test_d8_closure_structural_map.py` — golden byte-comparison with first-diverging-line
+- [x] `tests/test_d8_closure_structural_map.py` — golden byte-comparison with first-diverging-line
       report, the four structural-property assertions for GATE-03, the GATE-04 pin-vs-note-text
       comparison, and every negative control in the table above.
-- [ ] `schemas/aa4_d8_closure_record.schema.json` — `additionalProperties: false`, the disposition
+- [x] `schemas/aa4_d8_closure_record.schema.json` — `additionalProperties: false`, the disposition
       `enum`, `minLength: 1` on `enforcing_evidence`, `residuals` required. (`schemas/` is not swept
       by the lint/coverage globs, so the `aa4_` prefix is safe here and keeps naming consistent.)
-- [ ] `tests/test_d8_closure_checkpoint_d4_15.py` — D4-15's four-state classifier with its **own**
+- [x] `tests/test_d8_closure_checkpoint_d4_15.py` — D4-15's four-state classifier with its **own**
       `RULING_HEADING` and the non-vacuity guard.
-- [ ] `tests/test_d8_closure_checkpoint_d5_13.py` — D5-13's, separately. **D6-06 prohibits merging
+- [x] `tests/test_d8_closure_checkpoint_d5_13.py` — D5-13's, separately. **D6-06 prohibits merging
       these two.** Each file must be asserted to carry zero references to the other's plan/heading.
-- [ ] `tests/test_d8_closure_records.py` — presence + non-emptiness over the two `docs/*.md` records,
+- [x] `tests/test_d8_closure_records.py` — presence + non-emptiness over the two `docs/*.md` records,
       GATE-02 citation-integrity, GATE-05 absence assertions and prerequisite file-existence checks.
 
 **Framework install: none.** pytest, ruff, and jsonschema are all already present and pinned. This
@@ -253,25 +264,86 @@ either checkpoint.**
 *To be completed after execution. Every box below must be checked by a fresh measurement, not by a
 figure carried forward from a plan or a SUMMARY.*
 
-- [ ] All tasks have `<automated>` verify or a Wave 0 dependency
-- [ ] Sampling continuity: no 3 consecutive tasks without automated verify
-- [ ] Wave 0 covers all six MISSING paths
-- [ ] No watch-mode flags
-- [ ] Feedback latency < 30s
-- [ ] Every new gate ships with a control proving it can go red
-- [ ] Full suite green at **≥ 711 passed, 0 failed, 0 skipped**
-- [ ] Offline equality holds: plain and `-p tests.aa4_suite_netblock` runs return identical counts
-- [ ] Prior-phase surface gates still green — **no name-marker collision**
-- [ ] `git diff --quiet -- pyproject.toml src/hayes_verify/contracts.py` exits 0
-- [ ] `git diff --quiet -- schemas/aa4_one_run_authorization.json` exits 0 — **the authorization
+- [x] All tasks have `<automated>` verify or a Wave 0 dependency
+- [x] Sampling continuity: no 3 consecutive tasks without automated verify
+- [x] Wave 0 covers all six MISSING paths
+- [x] No watch-mode flags
+- [x] Feedback latency < 30s
+- [x] Every new gate ships with a control proving it can go red
+- [x] Full suite green at **≥ 711 passed, 0 failed, 0 skipped**
+- [x] Offline equality holds: plain and `-p tests.aa4_suite_netblock` runs return identical counts
+- [x] Prior-phase surface gates still green — **no name-marker collision**
+- [x] `git diff --quiet -- pyproject.toml src/hayes_verify/contracts.py` exits 0
+- [x] `git diff --quiet -- schemas/aa4_one_run_authorization.json` exits 0 — **the authorization
       record was not edited**
-- [ ] Lint clean on exactly the files this phase edited, scoped — never repo-wide, never `--fix`
-- [ ] Both checkpoint records are in a permissible state and **were not merged**
-- [ ] No ruling recorded that was not given
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [x] Lint clean on exactly the files this phase edited, scoped — never repo-wide, never `--fix`
+- [x] Both checkpoint records are in a permissible state and **were not merged**
+- [x] No ruling recorded that was not given
+- [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** coverage contract satisfied 2026-08-31 by reconciliation — see § Validation Audit
+2026-08-31 below. This is a statement about automated coverage only; it approves nothing else.
 
 > **This file is a coverage contract, not a human ruling, and must never be cited as one.** The two
 > human rulings this phase asks for are D4-15's and D5-13's, and neither is satisfied by anything
 > written here.
+
+---
+
+## Validation Audit 2026-08-31
+
+State A audit — the record existed but had never been reconciled after execution. Its own header
+said every `❌ W0` path and `⬜ pending` row was *"a commitment, not a measurement"* requiring
+re-run against the live tree. This is that re-run.
+
+| Metric | Count |
+|--------|-------|
+| Gaps found | **0** |
+| Resolved | 0 (none to resolve) |
+| Escalated | 0 |
+| Pending rows reconciled | 14 |
+| `W0` markers cleared | 11 |
+| Wave 0 paths confirmed created | 6 of 6 |
+| Sign-off boxes checked by fresh measurement | 14 |
+
+**No gap-fill was required and no `gsd-nyquist-auditor` was spawned.** Per the workflow's own rule,
+zero gaps skips directly to the document update. The coverage was real from the moment plan 06-06
+landed; only this document was stale.
+
+### Every command in the Per-Task Verification Map, re-run
+
+| Command | Result |
+|---|---|
+| `pytest -q tests/test_d8_closure_records.py` | 20 passed |
+| `pytest -q tests/test_d8_closure_structural_map.py` | 17 passed |
+| `pytest -q tests/test_d8_closure_checkpoint_d4_15.py` | 7 passed |
+| `pytest -q tests/test_d8_closure_checkpoint_d5_13.py` | 8 passed |
+| `pytest -q tests/test_d8_closure_checkpoint_*.py` | 15 passed |
+| the five cited per-module purity gates | 78 passed |
+| `pytest -q tests/test_aa4_one_run_authorization_artifact.py` | 8 passed |
+| `git diff --quiet -- schemas/aa4_one_run_authorization.json` | exit **0** |
+| `pytest tests -q` | **765 passed**, 0 failed, 0 skipped |
+| `pytest tests -q -p tests.aa4_suite_netblock` | **765 passed** — identical, offline equality holds |
+
+Against the inherited floor of 711, measured at 765. Prior-phase surface gates: 50 passed, no
+name-marker collision. Scoped lint on the five phase-6 files: clean. Watch-mode flags: 0. Both
+checkpoint classifiers driven against the committed record return `NOT PERFORMED` with provably
+distinct headings.
+
+### What this audit does not claim
+
+Nyquist compliance is a statement about **automated coverage of requirements** — that each
+requirement has a check that runs. It is a different axis from whether those checks are *strong*,
+and this phase is the clearest case in the milestone of the two diverging:
+
+- The code review found **4 critical defects** in these same gates — every one a gate that passed
+  while unable to fail — and the fix pass closed them. The gates were 100% "covered" before that
+  fix and 100% "covered" after; Nyquist could not see the difference.
+- The security audit left **6 threat-register rows open** (T-6-20, T-6-32, T-6-44, T-6-58, T-6-70,
+  T-6-84), tracked in `06-SECURITY.md`. None is a coverage gap on this axis.
+- Two record defects (WR-04, WR-03's prose half) await human disposition.
+
+Recording that here so a future reader does not read `nyquist_compliant: true` as a quality verdict.
+It means every requirement has a running check. It does not mean every check would catch its own
+violation — that question belongs to the review and security gates, both of which found real
+defects here after this document's criteria were already satisfiable.

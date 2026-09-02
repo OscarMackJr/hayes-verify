@@ -108,7 +108,7 @@ Plans:
 - [x] 08-06-PLAN.md — IDENT-03's pure authority predicate and the live RB6G18 refusal
 
 **Wave 7** *(blocked on Wave 6 completion)*
-- [ ] 08-07-PLAN.md — REF-02's observation leg and REF-03's 18-object mutation proof
+- [x] 08-07-PLAN.md — REF-02's observation leg and REF-03's 18-object mutation proof
 
 **Success criteria:**
 

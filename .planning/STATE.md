@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v2.0
 milestone_name: Portfolio Convergence
-status: executing
-stopped_at: 08-06 complete -- IDENT-03's pure authority predicate executable; live RB6G18 refusal observed. Ready for 08-07 (REF-02/REF-03, phase 8's final plan)
-last_updated: "2026-09-02T06:36:58.997Z"
+status: verifying
+stopped_at: 08-07 complete -- REF-02/REF-03 mutation proof shipped; Phase 8 (Identity Preservation & Non-Substitution) complete, ready for verification
+last_updated: "2026-09-02T07:23:58.453Z"
 last_activity: 2026-09-02
 progress:
   total_phases: 3
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 17
-  completed_plans: 16
-  percent: 94
+  completed_plans: 17
+  percent: 100
 ---
 
 # Project State
@@ -27,7 +27,7 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 
 Phase: 08 (identity-preservation-non-substitution) — EXECUTING
 Plan: 7 of 7
-Status: Ready to execute
+Status: Phase complete — ready for verification
   developer's verbatim response was "Decline to rule now". Recorded as RULING NOT PERFORMED under
   Task 3's own heading in 07-10-SUMMARY.md, with no reason stated and none inferred. Per
   D3-29/D4-15 semantics a question presented and declined is terminal, not pending, so this does
@@ -127,6 +127,7 @@ Last activity: 2026-09-02
 | Phase 08 P04 | 75min | 3 tasks | 2 files |
 | Phase 08 P05 | 50min | 2 tasks | 1 files |
 | Phase 08 P06 | 90min | 3 tasks | 3 files |
+| Phase 08 P07 | 110min | 3 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -283,6 +284,8 @@ Recent decisions affecting current work:
 - [Phase 08-06]: stream_identity_authority.py: pure IDENT-03 predicate (Claim/Verdict/derive_authority_stream/evaluate_claim), import closure exactly {__future__, typing}, no seam needed — gives the milestone hard boundary a callable form; classifies never raises per D-05, citing PortfolioStreamSetError's docstring for which side of D-05 it sits on
 - [Phase 08-06]: Permissive non-vacuity variant skips both check 3 (substitution) and check 4 (generic divergence), not check 4 alone — check 3 is a specific instance of the same comparison; the live canonical refusal fires via check 3, so a variant skipping only check 4 would still refuse it and Task 3's own non-vacuity control could not pass against real data
 - [Phase 08-06]: CPP3 and AA4 authority-substitution arms are fixture-only by developer-ratified planner_ruling; the Ruby arm is live against the real RB6G18 envelope — measured: CPP3 and AA4 declare zero cross-stream assertions today; the absence is asserted by test_neither_cpp3_nor_aa4_declares_a_cross_stream_assertion_today so it turns red the day either record starts declaring one, rather than sitting in prose
+- [Phase 08-07]: read_blob_at("HEAD", ...) does not work against the shipped provider -- OBJECT_NAME_PATTERN refuses non-hex candidates before subprocess.run; every scratch-repo test resolves HEAD to its real object name first via _resolved_head
+- [Phase 08-07]: All three tasks' test additions landed in a single commit (c3780fb1d8) since the file was authored in one cohesive pass and CLAUDE.md's protected-worktree rule forbids the git reset that would be needed to retroactively split it -- matches 03-06-SUMMARY.md's identical precedent
 
 ### Pending Todos
 
@@ -364,8 +367,8 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-09-02T06:36:58.955Z
-Stopped at: 08-06 complete -- IDENT-03's pure authority predicate executable; live RB6G18 refusal observed. Ready for 08-07 (REF-02/REF-03, phase 8's final plan)
+Last session: 2026-09-02T07:23:58.399Z
+Stopped at: 08-07 complete -- REF-02/REF-03 mutation proof shipped; Phase 8 (Identity Preservation & Non-Substitution) complete, ready for verification
 criteria**, 0 gaps, 0 blockers. Every claim re-measured against the live tree at `96b274e060`
 rather than quoted from SUMMARYs: the ten gates the implementation review cites were re-run
 individually (10 passed), all four pin attestations re-executed (all exit 0), the preservation

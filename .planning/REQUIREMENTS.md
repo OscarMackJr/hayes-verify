@@ -58,9 +58,9 @@ discharged when every requirement decomposing from it is verified.
 
 - [x] **REF-01**: Every artifact the layer cites resolves to a committed object; an unresolvable
       citation fails the gate rather than being skipped or silently dropped
-- [ ] **REF-02**: The layer writes no stream evidence, no approval, and no certification into any
+- [x] **REF-02**: The layer writes no stream evidence, no approval, and no certification into any
       stream's record
-- [ ] **REF-03**: Running the layer leaves every stream artifact byte-identical, proven by
+- [x] **REF-03**: Running the layer leaves every stream artifact byte-identical, proven by
       comparison rather than asserted
 
 ### Portfolio Certification Gate — decomposes from PORT-04
@@ -115,8 +115,8 @@ newly tempting to cross:
 | IDENT-02 | Phase 8. Identity Preservation & Non-Substitution | Complete |
 | IDENT-03 | Phase 8. Identity Preservation & Non-Substitution | Complete |
 | REF-01 | Phase 7. Stream Evidence Readers | Complete |
-| REF-02 | Phase 8. Identity Preservation & Non-Substitution | Planned |
-| REF-03 | Phase 8. Identity Preservation & Non-Substitution | Planned |
+| REF-02 | Phase 8. Identity Preservation & Non-Substitution | Complete |
+| REF-03 | Phase 8. Identity Preservation & Non-Substitution | Complete |
 | CERT-01 | Phase 9. Coverage Matrix & Portfolio Certification Gate | Planned |
 | CERT-02 | Phase 9. Coverage Matrix & Portfolio Certification Gate | Planned |
 | CERT-03 | Phase 9. Coverage Matrix & Portfolio Certification Gate | Planned |

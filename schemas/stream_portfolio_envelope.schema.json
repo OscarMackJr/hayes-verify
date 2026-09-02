@@ -96,12 +96,45 @@
       },
       "then": {
         "properties": {
-          "identity": { "minItems": 5, "maxItems": 5 }
+          "identity": { "$ref": "#/$defs/identity_covering_the_five_kinds" }
         }
       }
     }
   ],
   "$defs": {
+    "identity_covering_the_five_kinds": {
+      "description": "The `identity` property's own description calls it a per-stream MAP of the five identity kinds, and a map implies each key appears exactly once. Until 08-REVIEW.md CR-04's repair this branch carried only `minItems: 5, maxItems: 5`, so a RESOLVED envelope declaring `target` five times and never mentioning `certification` was valid -- a stream whose certification identity had been silently dropped and whose target identity had been quintupled, which is precisely the MERGED/COLLAPSED shape IDENT-01/IDENT-02 and plan 08-04's detectors exist to refuse, admitted by the phase's own contract document. The cardinality arms are kept alongside the five `contains` arms rather than replaced by them: they produce a far more legible error for the common case of a short or long list. The negative control proving rejection actually fires is `tests/test_stream_portfolio_envelope_schema.py::test_a_resolved_record_with_a_duplicated_identity_label_is_rejected`, per CLAUDE.md's rule that a structural constraint counts as a mitigation only with one.",
+      "type": "array",
+      "minItems": 5,
+      "maxItems": 5,
+      "allOf": [
+        {
+          "contains": { "type": "object", "required": ["label"], "properties": { "label": { "const": "target" } } },
+          "minContains": 1,
+          "maxContains": 1
+        },
+        {
+          "contains": { "type": "object", "required": ["label"], "properties": { "label": { "const": "authorization" } } },
+          "minContains": 1,
+          "maxContains": 1
+        },
+        {
+          "contains": { "type": "object", "required": ["label"], "properties": { "label": { "const": "reviewer" } } },
+          "minContains": 1,
+          "maxContains": 1
+        },
+        {
+          "contains": { "type": "object", "required": ["label"], "properties": { "label": { "const": "evidence" } } },
+          "minContains": 1,
+          "maxContains": 1
+        },
+        {
+          "contains": { "type": "object", "required": ["label"], "properties": { "label": { "const": "certification" } } },
+          "minContains": 1,
+          "maxContains": 1
+        }
+      ]
+    },
     "recorded_state_entry": {
       "type": "object",
       "additionalProperties": false,

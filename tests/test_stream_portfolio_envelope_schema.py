@@ -252,10 +252,60 @@ def test_a_resolved_record_carrying_four_identity_entries_is_rejected():
 
 
 def test_a_resolved_record_carrying_six_identity_entries_is_rejected():
+    """Read quickly this looks like a uniqueness control -- it appends a duplicate `target` entry.
+    It is not: it is a *cardinality* control, and it proves only that `maxItems: 5` fires. The
+    uniqueness control is `test_a_resolved_record_with_a_duplicated_identity_label_is_rejected`
+    below, which keeps the list at five (08-REVIEW.md CR-04)."""
     record = copy.deepcopy(_resolved_record())
     record["identity"].append(copy.deepcopy(record["identity"][0]))
     with pytest.raises(ValidationError):
         Draft202012Validator(_schema()).validate(record)
+
+
+def test_a_resolved_record_with_a_duplicated_identity_label_is_rejected():
+    """CR-04's negative control, and the one CLAUDE.md's "structural constraint ... with the
+    negative control that proves rejection fires" rule requires before the new `contains` arms
+    count as a mitigation at all. The list stays exactly five entries long, so `minItems`/`maxItems`
+    cannot be what rejects it: `certification` is gone and `target` appears twice, which is a stream
+    whose certification identity has been silently dropped and whose target identity has been
+    duplicated."""
+    record = copy.deepcopy(_resolved_record())
+    assert record["identity"][4]["label"] == "certification"
+    record["identity"][4]["label"] = "target"
+    assert len(record["identity"]) == 5
+
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(record)
+
+
+def test_a_resolved_record_missing_one_identity_kind_is_rejected_even_at_five_entries():
+    """The complementary half of the control above, driven through a different label so a
+    `contains` arm that was accidentally written five times for the same kind would still fail
+    here. `reviewer` is dropped and `evidence` duplicated; the count stays five."""
+    record = copy.deepcopy(_resolved_record())
+    assert record["identity"][2]["label"] == "reviewer"
+    record["identity"][2] = copy.deepcopy(record["identity"][3])
+    assert record["identity"][2]["label"] == "evidence"
+    assert len(record["identity"]) == 5
+
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(record)
+
+
+def test_every_identity_kind_is_individually_required_by_the_resolved_branch():
+    """Drops each of the five kinds in turn -- by relabelling it as a duplicate of its neighbour,
+    so the count never changes -- and asserts each omission is rejected on its own. A single
+    `contains` arm quietly deleted from the schema would leave the other four passing and this test
+    is what turns that red."""
+    labels = ["target", "authorization", "reviewer", "evidence", "certification"]
+    for index, label in enumerate(labels):
+        record = copy.deepcopy(_resolved_record())
+        assert record["identity"][index]["label"] == label
+        stand_in = 0 if index != 0 else 1
+        record["identity"][index]["label"] = labels[stand_in]
+        assert len(record["identity"]) == 5
+        with pytest.raises(ValidationError, match="identity|contains|label"):
+            Draft202012Validator(_schema()).validate(record)
 
 
 def test_a_blocked_record_with_an_empty_identity_list_still_validates():

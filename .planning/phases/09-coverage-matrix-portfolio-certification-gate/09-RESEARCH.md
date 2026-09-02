@@ -711,6 +711,22 @@ files Phase 9 will copy from.
 
 ## Open Questions
 
+> **RESOLVED 2026-09-02 — all three settled in the plans, not here.** By design these were left to
+> the planner (09-CONTEXT.md § Specific Ideas); the recommendations below are reasoned from shipped
+> precedent but were not themselves binding. Where the plan differs from the recommendation, **the
+> plan governs.**
+>
+> | Q | Decision as shipped in the plans | Deciding test | Recorded in |
+> |---|---|---|---|
+> | B.1 | *Incomplete* = `read_state == "RESOLVED"` **and** `anchor_status.reachable_from_ref is False` **and** `is_ancestor_of_head is False`. Re-measured through the bound interpreter rather than taken from B.1 below: AA4 is `reachable True / ancestor True` (the `v1.0.1` tag), Ruby and CPP3 are `False / False` with empty `containing_refs` — so this leg has two live positive inputs and one live negative, the only CERT-02 leg that is not fixture-only | `test_the_gate_refuses_ruby_and_cpp3_as_incomplete_because_their_anchors_are_not_durable`, plus `test_the_measured_anchor_durability_of_the_three_streams_is_pinned` so repairing D7-02 turns it red | `09-04-PLAN.md` § planner_decisions |
+> | B.2 | **Classify, never raise** — for both new modules | `test_a_malformed_envelope_is_refused_rather_than_raising` | `09-02` and `09-04` § planner_decisions |
+> | B.3 | **Pin `schema_version == "1.1.0"`** by measured equality at each module's own boundary, with its own distinct refusal code on the gate | `test_the_matrix_refuses_a_schema_version_that_has_drifted_from_1_1_0` and the gate equivalent | `09-02` and `09-04` § planner_decisions |
+>
+> A fourth question, RESEARCH.md's own Assumption A3, was also settled explicitly:
+> **duplicate-then-cross-check, not sibling import**, so each module's `{__future__, typing}`
+> exact-set claim is literally true rather than true by transitivity — the WR-03 weakness. D8-10's
+> authority predicate is still consumed rather than reimplemented, at the test tier (`09-05` Task 2).
+
 ### B.1 — What "incomplete" means, precisely (CERT-02's first refusal condition, D9-10's first code)
 
 **What we know:** The envelope schema (`stream_portfolio_envelope.schema.json`) gives exactly two

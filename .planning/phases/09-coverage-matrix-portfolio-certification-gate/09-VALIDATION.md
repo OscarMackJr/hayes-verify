@@ -1,10 +1,11 @@
 ---
 phase: 9
 slug: coverage-matrix-portfolio-certification-gate
-status: draft
-nyquist_compliant: false
+status: approved
+nyquist_compliant: true
 wave_0_complete: false
 created: 2026-09-02
+updated: 2026-09-02
 ---
 
 # Phase 9 — Validation Strategy
@@ -53,21 +54,28 @@ hypothetical):**
 
 ---
 
-## Per-Task Verification Map
+## Per-Plan Verification Map
 
-Per-task rows are filled by the planner as tasks are written; the requirement-level contract each
-row must satisfy is fixed below.
+Filled from the finished plan set: **7 plans, 20 tasks, 7 strictly sequential waves.** Per-task rows
+are recorded by the executor as each task lands; the plan-level contract below is fixed.
 
-| Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
-|---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| 09-XX-XX | XX | N | CERT-01 | T-9-* | Matrix cells derive per-stream only; no portfolio-level row or column exists | unit + schema | `./.venv/Scripts/python.exe -m pytest tests/test_portfolio_coverage_matrix.py -q -x` | ❌ W0 | ⬜ pending |
-| 09-XX-XX | XX | N | CERT-01 | T-9-* | No-PASS prohibition: enum pin by measured equality **and** absence sweep with non-vacuity control | unit (AST) | `./.venv/Scripts/python.exe -m pytest tests/test_portfolio_coverage_matrix.py -k no_verdict -q -x` | ❌ W0 | ⬜ pending |
-| 09-XX-XX | XX | N | CERT-02 | T-9-* | Gate is its own module with its own non-`PORT_` namespace; bidirectional disjointness holds | unit | `./.venv/Scripts/python.exe -m pytest tests/test_portfolio_certification_gate.py -k disjoint -q -x` | ❌ W0 | ⬜ pending |
-| 09-XX-XX | XX | N | CERT-02 | T-9-* | Three refusal conditions, one dedicated driving test each: incomplete · unreadable · blocked | unit ×3 | `./.venv/Scripts/python.exe -m pytest tests/test_portfolio_certification_gate.py -k refusal -q -x` | ❌ W0 | ⬜ pending |
-| 09-XX-XX | XX | N | CERT-03 | T-9-* | Four-state record gate (RULED / NOT PERFORMED / PARTIAL / DEFECT), running continuously | unit | `./.venv/Scripts/python.exe -m pytest tests/test_portfolio_certification_record.py -q -x` | ❌ W0 | ⬜ pending |
-| 09-XX-XX | XX | N | CERT-03 | T-9-* | Layer cannot write a ruling — capability leg, anti-fabrication leg, four-state record leg | unit ×3 | `./.venv/Scripts/python.exe -m pytest tests/test_portfolio_certification_record.py -q -x` | ❌ W0 | ⬜ pending |
+| Plan | Wave | Tasks | Requirement | Secure Behavior | Test Type | Automated Command | File Exists | Status |
+|------|------|-------|-------------|-----------------|-----------|-------------------|-------------|--------|
+| 09-01 | 1 | 2 | CERT-01/02/03 | Phase 9's own governance surface: prior gates confirmed untouched (`len(_declared_port_codes()) == 28`, `MODULE_REASON_PREFIXES` pinned by `==`); the phase's doc dirs are swept | unit | `./.venv/Scripts/python.exe -m pytest tests/test_portfolio_phase_governance.py -q -x` | ❌ W0 | ⬜ pending |
+| 09-02 | 2 | 3 | CERT-01 | Matrix cells derive per-stream only; no portfolio-level row or column exists; `additionalProperties: false` at root; `schema_version` pinned by `==` | unit + schema | `./.venv/Scripts/python.exe -m pytest tests/test_portfolio_coverage_matrix.py tests/test_portfolio_coverage_matrix_schema.py -q -x` | ❌ W0 | ⬜ pending |
+| 09-03 | 3 | 3 | CERT-01 | No-PASS prohibition, both legs: enum pin by measured equality **and** absence sweep with its non-vacuity control; anti-fusion AST gate | unit (AST) | `./.venv/Scripts/python.exe -m pytest tests/test_portfolio_coverage_matrix.py -q -x` | ❌ W0 | ⬜ pending |
+| 09-04 | 4 | 3 | CERT-02 | Refusal-only outcome enum — no affirmative value exists; malformed envelope classified, never raised | unit + schema | `./.venv/Scripts/python.exe -m pytest tests/test_portfolio_certification_gate.py tests/test_portfolio_certification_outcome_schema.py -q -x` | ❌ W0 | ⬜ pending |
+| 09-05 | 5 | 3 | CERT-02 | One dedicated driving test per refusal code (incomplete · unreadable · blocked); D9-09's three-part fixture-arm shape; bidirectional disjointness against a fourth vocabulary | unit | `./.venv/Scripts/python.exe -m pytest tests/test_portfolio_certification_gate.py -q -x` | ❌ W0 | ⬜ pending |
+| 09-06 | 6 | 3 | CERT-03 | Prepared non-binding recommendation in `06-SIGNOFF-RECOMMENDATION.md`'s form; anti-fabrication leg with assembled-fragment control; § 1 attribution gate | unit | `./.venv/Scripts/python.exe -m pytest tests/test_portfolio_certification_record.py -q -x` | ❌ W0 | ⬜ pending |
+| 09-07 | 7 | 3 | CERT-03 | Four-state record gate (RULED / NOT PERFORMED / PARTIAL / DEFECT) running continuously; the blocking human checkpoint | unit + **manual** | `./.venv/Scripts/python.exe -m pytest tests/test_portfolio_certification_record.py -q -x` | ❌ W0 | ⬜ pending |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
+
+**Plan 09-07 carries `autonomous: false`** — it holds the one `checkpoint:human-verify gate="blocking"`
+task in the phase. Its automated command verifies the *record gate*, never the ruling.
+
+Purity coverage for both new modules runs from `tests/test_portfolio_purity.py`, exercised by plans
+09-02 and 09-04 as each module lands.
 
 ---
 
@@ -122,15 +130,42 @@ and flags `DEFECT` otherwise. It cannot and must not supply the ruling.
 
 ---
 
+## Known, Explicitly-Accepted Limitation
+
+**Re-measurement of the recommendation document's § 1 facts is an authorship discipline, not a gated
+property** (threat `T-9-x` in `09-06-PLAN.md`, disposition `accept`).
+
+What *is* enforced: every § 1 row must name the bound command it was measured with, checked by
+`test_every_section_one_row_names_the_bound_command_it_was_measured_with`, which is created by
+`09-06` Task 2 and carries its own non-vacuity control with genuine failing modes in both directions
+(it rejects an empty cell, a prose cell, and a cell naming the bare interpreter with no path).
+
+What is **not** enforced: that the figure in the cell was actually re-measured rather than copied out
+of a planning document. A correctly-copied figure is byte-identical to a re-measured one, and no test
+in this repository can separate them without live execution capture — which is outside the milestone's
+scope. Embedding a timestamp or hash was rejected as a control with no genuine failing mode: an agent
+authoring the document can author a fresh timestamp as easily as it can copy a figure.
+
+This is recorded here rather than left implicit because an `accept` that reads like a `mitigate` is
+the failure mode `CLAUDE.md`'s top rule exists to prevent. If the developer wants re-measurement
+genuinely gated, the mechanism is capturing measurement output at execution time into an artifact the
+test compares against — a larger change than this phase carries.
+
+---
+
 ## Validation Sign-Off
 
-- [ ] All tasks have an `<automated>` verify or a Wave 0 dependency
-- [ ] Sampling continuity: no 3 consecutive tasks without an automated verify
-- [ ] Wave 0 covers all MISSING references above
-- [ ] No watch-mode flags
-- [ ] Every command uses `./.venv/Scripts/python.exe` — no bare `python` anywhere
-- [ ] Every absence gate has its non-vacuity control
-- [ ] Feedback latency < 20s per task
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [x] All tasks have an `<automated>` verify or a Wave 0 dependency — the sole exception is `09-07`'s
+      blocking human checkpoint, which is manual **by governance requirement**, not by omission
+- [x] Sampling continuity: no 3 consecutive tasks without an automated verify
+- [x] Wave 0 covers all MISSING references above
+- [x] No watch-mode flags
+- [x] Every command uses `./.venv/Scripts/python.exe` — no bare `python` anywhere
+      (111 interpreter invocations across the 7 plans, 0 unbound, scanned with the repository's own
+      `_bare_python_invocations` from `tests/test_d8_closure_interpreter_binding.py`)
+- [x] Every absence gate has its non-vacuity control — all four in the table above
+- [x] Feedback latency < 20s per task
+- [x] `nyquist_compliant: true` set in frontmatter
+- [ ] `wave_0_complete` — set at execution, when the test files above exist
 
-**Approval:** pending
+**Approval:** approved 2026-09-02 (plan set verified; `wave_0_complete` pending execution)

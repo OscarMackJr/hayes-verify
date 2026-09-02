@@ -3,8 +3,8 @@ gsd_state_version: 1.0
 milestone: v2.0
 milestone_name: Portfolio Convergence
 status: executing
-stopped_at: Completed 07-09-PLAN.md
-last_updated: "2026-09-02T00:15:36.155Z"
+stopped_at: Blocked on 07-10 Task 3 human checkpoint (D7-02 anchor-fragility recommendation); Tasks 1-2 complete and committed
+last_updated: "2026-09-02T00:36:24.934Z"
 last_activity: 2026-09-02
 progress:
   total_phases: 3
@@ -26,8 +26,10 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 ## Current Position
 
 Phase: 07 (stream-evidence-readers) — EXECUTING
-Plan: 10 of 10
-Status: Ready to execute
+Plan: 10 of 10 (Tasks 1-2 complete; Task 3 blocking human checkpoint NOT PERFORMED)
+Status: Blocked on 07-10 Task 3 (checkpoint:human-verify gate="blocking") -- D7-02 anchor-fragility
+  recommendation not yet presented to a developer in any session. See
+  .planning/phases/07-stream-evidence-readers/07-10-SUMMARY.md and CLAUDE.md § Human checkpoints.
 Last activity: 2026-09-02
 
 ## Performance Metrics
@@ -114,6 +116,7 @@ Last activity: 2026-09-02
 | Phase 07 P07 | 70min | 2 tasks | 2 files |
 | Phase 07 P08 | 75min | 3 tasks | 2 files |
 | Phase 07 P09 | 85 | 2 tasks | 2 files |
+| Phase 07 P10 | 45min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -257,6 +260,9 @@ Recent decisions affecting current work:
 - [Phase 07-08]: read_all_streams() envelopes fixture module-scoped so 12 of the file's 17 tests share one real-git-backed call; read_blob_at kept its own pre-flight checks and delegates the raw-bytes read to the new read_blob_bytes_at so exactly one call site reads blob bytes; the commit-mutation RED observation mutated the tracked schemas/stream_manifest.json in place (backed up, restored, git diff --quiet confirmed) rather than an untracked tmp_path, since a non-git tmp_path breaks provider confinement for all three streams at once
 - [Phase 07]: D7-18's negative controls (07-09): resolve_object() asserted directly for provider_error since the citation schema carries no such field
 - [Phase 07]: Reason-code coverage gate (T-7-19, 07-09) recognizes PORT_ references as ast.Constant, ast.Name, or ast.Attribute -- not string literals alone -- since the shipped adapter tests reference codes almost exclusively via module.PORT_X
+- [Phase 07-10]: 07-ANCHOR-FRAGILITY-RECOMMENDATION.md authored per D7-02's prepared-recommendation form; every anchor fact re-measured live (for-each-ref --contains empty for both non-AA4 commits, merge-base --is-ancestor exits 1 against HEAD for both, hayes-rb0-benchmark named as the sole anchoring worktree); no ref created — Task 1 of 3; the document's own frontmatter word 'approvable' was corrected before Task 2's approval-word gate ran, mirroring 06-06's mid-task self-trip finding
+- [Phase 07-10]: tests/test_stream_phase_governance.py extended with the Phase-7-scoped interpreter-binding gate (imports Invocation/_python_invocations/_bare_python_invocations from test_d8_closure_interpreter_binding, never copies) and the two anchor-recommendation gates, the anti-fabrication one carrying a mandatory non-vacuity control over 5 assembled ruling-marker tokens — Task 2 of 3; RED observed via a scratch mutation of 07-01-PLAN.md, restored byte-identical; Phase 6's own gate re-confirmed unwidened at 8 passed
+- [Phase 07-10]: Task 3 (checkpoint:human-verify gate=blocking, the D7-02 anchor-fragility question) NOT PERFORMED in this execution session -- per CLAUDE.md an executing agent may prepare a recommendation but may never rule; recorded as NOT PERFORMED in 07-10-SUMMARY.md, no ruling authored or inferred — Phase 7 does not close on ROADMAP criterion 4 until a developer's response (or explicit non-ruling) is genuinely recorded; ROADMAP.md is left at 9/10 plans and REQUIREMENTS.md is left untouched (ADAPT-01, REF-01 contributed to, not completed)
 
 ### Pending Todos
 
@@ -293,6 +299,8 @@ None yet.
   completion semantics. Phase 6 and the milestone complete regardless; `sealed_blocked_record_
   persistence` remains `explicitly still open` in the committed D8 closure record, unchanged.
 
+- Phase 7's own 07-10-PLAN.md Task 3 (checkpoint:human-verify gate="blocking") has NOT been performed -- the D7-02 anchor-fragility recommendation (.planning/phases/07-stream-evidence-readers/07-ANCHOR-FRAGILITY-RECOMMENDATION.md) has not yet been presented to a developer in any session. Phase 7 stays at 9/10 plans on ROADMAP.md until a genuine response (or an explicit non-ruling) is recorded verbatim in 07-10-SUMMARY.md, per CLAUDE.md's Human checkpoints rule.
+
 ### Quick Tasks Completed
 
 | # | Description | Date | Commit | Directory |
@@ -316,8 +324,8 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-09-02T00:15:36.094Z
-Stopped at: Completed 07-09-PLAN.md
+Last session: 2026-09-02T00:36:24.910Z
+Stopped at: Blocked on 07-10 Task 3 human checkpoint (D7-02 anchor-fragility recommendation); Tasks 1-2 complete and committed
 criteria**, 0 gaps, 0 blockers. Every claim re-measured against the live tree at `96b274e060`
 rather than quoted from SUMMARYs: the ten gates the implementation review cites were re-run
 individually (10 passed), all four pin attestations re-executed (all exit 0), the preservation
@@ -442,7 +450,7 @@ this session opened with. 15 commits (11 fixes, 4 docs), every one staged by exp
 
 Next: `/gsd:secure-phase 4`, then `3` and `6`; then `/gsd:validate-phase 6`; then
 `/gsd:complete-milestone v1.0`.
-Resume file: None
+Resume file: .planning/phases/07-stream-evidence-readers/07-10-PLAN.md
 
 ## Operator Next Steps
 

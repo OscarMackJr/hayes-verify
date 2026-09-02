@@ -169,7 +169,22 @@ def test_the_provider_is_the_only_phase_seven_module_importing_a_network_capable
 # legitimately participates in the surface it sweeps.
 _APPROVER_DOMAIN_FRAGMENTS: tuple[str, ...] = ("twg", "global", ".com")
 
-_PHASE_SEVEN_DOC_DIR = REPO_ROOT / ".planning" / "phases" / "07-stream-evidence-readers"
+# Every phase directory this milestone's `stream_*` work spans. Widened from a single Phase 7
+# constant by 08-REVIEW.md WR-04: Phase 8 is the plan that *newly binds*
+# `review_authorization.approver` as the `reviewer` identity (`stream_adapter_cpp3.py`'s own
+# IDENTITY_SOURCES, `schemas/stream_manifest.json`'s cpp3.identity block), so Phase 8's
+# RESEARCH/PLAN/SUMMARY/REVIEW documents are exactly the prose most likely to restate the value
+# while explaining the binding -- and none of them was swept by this or any other gate.
+# `stream_adapter_cpp3.py`'s docstring names the test below as the enforcing check for "a comment,
+# a docstring, or a constant", which was accurate for source and silent for this phase's plans.
+#
+# A phase directory added to this tuple must also be pinned in
+# `test_the_approver_sweep_surface_is_not_vacuous`, so a future phase whose directory exists but is
+# never added here turns that non-vacuity guard red rather than shrinking this sweep in silence.
+_STREAM_PHASE_DOC_DIRS: tuple[Path, ...] = (
+    REPO_ROOT / ".planning" / "phases" / "07-stream-evidence-readers",
+    REPO_ROOT / ".planning" / "phases" / "08-identity-preservation-non-substitution",
+)
 
 # The two schemas plan 07-01 committed; no `aa4_*`/`test_aa4_*` sweep reaches `schemas/` at all
 # (07-PATTERNS.md's own naming-constraint note), so these are named here explicitly rather than
@@ -188,15 +203,17 @@ def _assemble_approver_domain_token() -> str:
 
 
 def _derive_approver_sweep_surface() -> set[str]:
-    """The Phase 7 code/test surface, plus every Phase 7 planning document and the two new
-    `stream_*` schema files -- the surface a personal identifier transcribed at run time could be
-    accidentally copied into as committed prose, a fixture literal, or a plan-time restatement."""
+    """The Phase 7 code/test surface, plus every planning document under each of
+    `_STREAM_PHASE_DOC_DIRS` and the two new `stream_*` schema files -- the surface a personal
+    identifier transcribed at run time could be accidentally copied into as committed prose, a
+    fixture literal, or a plan-time restatement."""
     discovered = _derive_phase_seven_surface()
 
-    if _PHASE_SEVEN_DOC_DIR.is_dir():
-        for path in sorted(_PHASE_SEVEN_DOC_DIR.glob("*.md")):
-            if path.is_file():
-                discovered.add(path.resolve().relative_to(REPO_ROOT).as_posix())
+    for doc_dir in _STREAM_PHASE_DOC_DIRS:
+        if doc_dir.is_dir():
+            for path in sorted(doc_dir.glob("*.md")):
+                if path.is_file():
+                    discovered.add(path.resolve().relative_to(REPO_ROOT).as_posix())
 
     for entry in _NEW_STREAM_SCHEMA_FILES:
         if (REPO_ROOT / entry).is_file():
@@ -207,11 +224,33 @@ def _derive_approver_sweep_surface() -> set[str]:
 
 def test_the_approver_sweep_surface_is_not_vacuous():
     """A confinement assertion over an empty sweep passes exactly as loudly as one over a clean
-    tree; this is the guard against that."""
+    tree; this is the guard against that.
+
+    One named document per entry in `_STREAM_PHASE_DOC_DIRS` (08-REVIEW.md WR-04), so a phase
+    directory that is added to the tree but never added to that tuple turns this red instead of
+    being silently unswept -- which is exactly the state Phase 8's own twenty markdown documents
+    were in until WR-04 found it.
+    """
     discovered = _derive_approver_sweep_surface()
     assert discovered, "approver-identifier sweep surface derivation found nothing -- vacuous"
     assert "src/hayes_verify/stream_adapter_cpp3.py" in discovered
     assert ".planning/phases/07-stream-evidence-readers/07-06-PLAN.md" in discovered
+    assert (
+        ".planning/phases/08-identity-preservation-non-substitution/08-CONTEXT.md" in discovered
+    )
+
+    swept_dirs = {
+        entry.rsplit("/", 1)[0] for entry in discovered if entry.startswith(".planning/phases/")
+    }
+    expected_dirs = {
+        doc_dir.resolve().relative_to(REPO_ROOT).as_posix()
+        for doc_dir in _STREAM_PHASE_DOC_DIRS
+        if doc_dir.is_dir()
+    }
+    assert swept_dirs == expected_dirs, (
+        f"the swept planning directories drifted from _STREAM_PHASE_DOC_DIRS: swept={swept_dirs}, "
+        f"declared={expected_dirs}"
+    )
 
 
 def test_the_assembled_domain_token_detector_can_actually_fire():

@@ -40,9 +40,12 @@ discharged when every requirement decomposing from it is verified.
 - [x] **ADAPT-05**: The C++ adapter reports the CPP3 closeout state from `b51c050f63` — the
       aggregate-only 22-control demonstration, `0` failures, `0` persistent control results — and
       does not imply persistent control evidence the demonstration deliberately did not retain
-      — *satisfied as measured today; one enforcing gate is partly vacuous. See
-      `07-VERIFICATION.md` § Post-Review Corrections (CR-01): the citation-set divergence check
-      cannot fire for `review_git_blob_oid`. Open, unrepaired.*
+      — *the partly-vacuous enforcing gate recorded here (`07-VERIFICATION.md` § Post-Review
+      Corrections, CR-01: the citation-set divergence check could not fire for
+      `review_git_blob_oid`) was repaired by plan 08-01. `declared_fields` now derives that field's
+      presence from the record, and `tests/test_stream_adapter_cpp3.py::
+      test_a_record_that_no_longer_declares_review_git_blob_oid_diverges` was observed red against
+      the unrepaired adapter first. Closed.*
 
 ### Identity Preservation — decomposes from PORT-02
 

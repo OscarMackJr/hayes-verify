@@ -20,7 +20,7 @@ prerequisites are all outside this repository's power to change. All three evide
 this repository's object store — verified, not assumed.
 
 - [x] Phase 7: Stream Evidence Readers (10/10 plans) — completed 2026-09-02
-- [ ] Phase 8: Identity Preservation & Non-Substitution (6/7 plans)
+- [x] Phase 8: Identity Preservation & Non-Substitution (7/7 plans) — completed 2026-09-02
 - [ ] Phase 9: Coverage Matrix & Portfolio Certification Gate (0/? plans)
 
 #### Phase 7: Stream Evidence Readers

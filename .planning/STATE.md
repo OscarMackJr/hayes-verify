@@ -2,13 +2,13 @@
 gsd_state_version: 1.0
 milestone: v2.0
 milestone_name: Portfolio Convergence
-status: verifying
+status: ready_to_plan
 stopped_at: 08-07 complete -- REF-02/REF-03 mutation proof shipped; Phase 8 (Identity Preservation & Non-Substitution) complete, ready for verification
 last_updated: "2026-09-02T07:23:58.453Z"
 last_activity: 2026-09-02
 progress:
   total_phases: 3
-  completed_phases: 2
+  completed_phases: 3
   total_plans: 17
   completed_plans: 17
   percent: 100
@@ -25,9 +25,9 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 
 ## Current Position
 
-Phase: 08 (identity-preservation-non-substitution) — EXECUTING
-Plan: 7 of 7
-Status: Phase complete — ready for verification
+Phase: 9
+Plan: Not started
+Status: Ready to plan
   developer's verbatim response was "Decline to rule now". Recorded as RULING NOT PERFORMED under
   Task 3's own heading in 07-10-SUMMARY.md, with no reason stated and none inferred. Per
   D3-29/D4-15 semantics a question presented and declined is terminal, not pending, so this does
@@ -39,7 +39,7 @@ Last activity: 2026-09-02
 
 **Velocity:**
 
-- Total plans completed: 50
+- Total plans completed: 57
 - Average duration: — min
 - Total execution time: 0 hours
 
@@ -52,6 +52,7 @@ Last activity: 2026-09-02
 | 04 | 9 | - | - |
 | 05 | 17 | - | - |
 | 07 | 10 | - | - |
+| 08 | 7 | - | - |
 
 **Recent Trend:**
 

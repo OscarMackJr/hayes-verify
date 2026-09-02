@@ -95,3 +95,11 @@ None - no external service configuration required.
 ---
 *Phase: 09-coverage-matrix-portfolio-certification-gate*
 *Completed: 2026-09-02*
+
+## Self-Check: PASSED
+
+- FOUND: `tests/test_portfolio_phase_governance.py`
+- FOUND: `.planning/phases/09-coverage-matrix-portfolio-certification-gate/09-01-SUMMARY.md`
+- FOUND: commit `f7466c1932` (Task 1)
+- FOUND: commit `68dfd251d0` (Task 2)
+- FOUND: commit `84a24e6e3c` (this SUMMARY)

@@ -26,13 +26,31 @@ below scans the identifier's domain token, assembled from fragments at module le
 control -- so this file's own source never contains a contiguous match of what it scans for, and
 this file legitimately participates in its own swept surface (its stem starts with
 `test_stream_`) without tripping its own gate.
+
+**T-7-19 / T-7-38 / T-7-51 (added by plan 07-09 Task 2).** Two further gates below close the
+phase's reason-code coverage hole. `test_every_declared_port_reason_code_is_driven_by_a_positive_
+assertion` reproduces, in miniature and scoped to this phase, the polarity rule
+`tests/aa4_suite_coverage_analyser.py` applies suite-wide: a code named only under a negated
+comparison has been mentioned, not driven. This gate deliberately does NOT reproduce that
+analyser's entry-point-driving / connectedness rule (CR-01/CR-G01) -- it asserts only that a
+declared code is named under a positive comparison somewhere in this phase's own test surface,
+which is this plan's own stated, narrower scope. `test_no_adapter_declares_another_streams_
+reason_code` asserts D7-07's namespace separation directly against the three adapters' own
+`PRIMARY_REASON_PRECEDENCE` tuples, additionally to (never a substitute for)
+`tests/test_stream_portfolio_reader.py::test_the_reason_vocabularies_do_not_overlap_across_
+streams`, which asserts the same disjointness at reader level; this file's copy also asserts each
+code's constant name equals its own value (D-16), so a constant cannot be renamed away from the
+string it carries.
 """
 
 from __future__ import annotations
 
+import ast
 from pathlib import Path
 
 from test_aa4_suite_offline import _NETWORK_CAPABLE_MODULES, _import_targets
+
+from hayes_verify import stream_adapter_aa4, stream_adapter_cpp3, stream_adapter_ruby
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -192,3 +210,179 @@ def test_no_phase_seven_file_carries_the_cpp3_approver_identifier():
     assert offenders == {}, (
         f"phase-seven files carrying the CPP3 approver's personal-identifier domain: {offenders}"
     )
+
+
+# ---- Task 2 (plan 07-09): reason-code coverage and namespace gates -----------------------------
+#
+# Both gates below derive their inputs from the tree rather than from a hand-written list, so a
+# code added to an adapter without a driving test turns this red instead of passing unnoticed.
+# Both assert their derived input sets are non-empty before asserting anything about them (T-7-51):
+# a coverage gate over zero codes and a disjointness gate over zero sets both pass exactly as
+# loudly as a clean result.
+
+_ADAPTER_MODULES: tuple = (stream_adapter_aa4, stream_adapter_ruby, stream_adapter_cpp3)
+
+
+def _declared_port_codes() -> frozenset[str]:
+    """The union of the three adapters' own `PRIMARY_REASON_PRECEDENCE` tuples -- never a
+    hand-written list. 26 members only because the three vocabularies are disjoint, which
+    `test_no_adapter_declares_another_streams_reason_code` below asserts independently."""
+    codes: set[str] = set()
+    for module in _ADAPTER_MODULES:
+        codes |= set(module.PRIMARY_REASON_PRECEDENCE)
+    return frozenset(codes)
+
+
+def _iter_port_code_references(node: ast.AST):
+    """Every `PORT_`-prefixed name referenced anywhere inside `node`, in any of the three forms a
+    reference can take: an `ast.Constant` string, a bare `ast.Name`, or a qualified `ast.Attribute`
+    (`module.CODE`) -- the shape the shipped adapter test suites actually use throughout
+    (`tests/test_stream_adapter_ruby.py`, `_cpp3.py`, `_aa4.py`). D-16 guarantees every reason
+    constant's value equals its own name, so a qualified attribute access is as unambiguous a
+    reference to the code as the bare string would be."""
+    for child in ast.walk(node):
+        if (
+            isinstance(child, ast.Constant)
+            and isinstance(child.value, str)
+            and child.value.startswith("PORT_")
+        ):
+            yield child.value
+        elif isinstance(child, ast.Name) and child.id.startswith("PORT_"):
+            yield child.id
+        elif isinstance(child, ast.Attribute) and child.attr.startswith("PORT_"):
+            yield child.attr
+
+
+class _PortCodePolarityVisitor(ast.NodeVisitor):
+    """Walks a module's AST recording, for every `PORT_`-prefixed name referenced inside an
+    `ast.Compare` node, whether that occurrence's comparison is positive (`ast.Eq`/`ast.In`,
+    outside any enclosing `ast.UnaryOp(ast.Not)`) or negative (`ast.NotEq`/`ast.NotIn`, or any
+    occurrence found inside an enclosing `Not`, regardless of that compare's own operator).
+    Reproduces, in miniature and scoped to this phase, the polarity rule
+    `tests/aa4_suite_coverage_analyser.py` applies suite-wide; deliberately does not reproduce
+    that analyser's entry-point-driving / connectedness rule (CR-01/CR-G01) -- this gate's own
+    scope is narrower, per 07-09-PLAN.md Task 2."""
+
+    def __init__(self) -> None:
+        self.positive: set[str] = set()
+        self.negative: set[str] = set()
+        self._not_depth = 0
+
+    def visit_UnaryOp(self, node: ast.UnaryOp) -> None:
+        if isinstance(node.op, ast.Not):
+            self._not_depth += 1
+            self.generic_visit(node)
+            self._not_depth -= 1
+        else:
+            self.generic_visit(node)
+
+    def visit_Compare(self, node: ast.Compare) -> None:
+        codes = set(_iter_port_code_references(node))
+        if codes:
+            has_negative_op = any(isinstance(op, (ast.NotEq, ast.NotIn)) for op in node.ops)
+            has_positive_op = any(isinstance(op, (ast.Eq, ast.In)) for op in node.ops)
+            inside_not = self._not_depth > 0
+            is_negative = has_negative_op or inside_not
+            is_positive = has_positive_op and not inside_not
+            for code in codes:
+                if is_negative:
+                    self.negative.add(code)
+                elif is_positive:
+                    self.positive.add(code)
+        self.generic_visit(node)
+
+
+def _scan_port_code_polarity(source_text: str) -> tuple[frozenset[str], frozenset[str]]:
+    """Parse `source_text` and return `(positive_codes, negative_codes)` -- the two sets are not
+    necessarily disjoint from each other across a whole file (a code could appear positively in
+    one function and negatively in another); the caller decides what a mixed result means."""
+    tree = ast.parse(source_text)
+    visitor = _PortCodePolarityVisitor()
+    visitor.visit(tree)
+    return frozenset(visitor.positive), frozenset(visitor.negative)
+
+
+def _phase_test_surface() -> tuple[Path, ...]:
+    """Every `tests/test_stream_*.py` file, sorted, derived from the tree rather than a
+    hand-written enumeration."""
+    tests_dir = REPO_ROOT / "tests"
+    discovered = [
+        path
+        for path in sorted(tests_dir.glob("test_stream_*.py"))
+        if path.is_file() and not any(part in _IGNORED_DIRS for part in path.parts)
+    ]
+    assert discovered, "phase test surface derivation found nothing -- vacuous derivation"
+    return tuple(discovered)
+
+
+def test_every_declared_port_reason_code_is_driven_by_a_positive_assertion():
+    """T-7-19's enforcing check. A code named only under a negated assertion has not been driven;
+    it has been mentioned."""
+    declared = _declared_port_codes()
+    assert declared, "declared PORT_ code set must not be empty -- vacuous gate (T-7-51)"
+    assert len(declared) == 26, (
+        f"expected 26 declared PORT_ codes (6 AA4 + 10 Ruby + 10 C++), found {len(declared)}: "
+        f"{sorted(declared)}"
+    )
+
+    # Mandatory non-vacuity control (T-7-51): the scanner must be shown to distinguish a positive
+    # occurrence from a negated one, against synthetic sources built here -- never against the
+    # real phase surface, so the control is provable independent of whatever that surface
+    # currently contains.
+    positive_source = "assert result == PORT_SYNTHETIC_CONTROL\n"
+    negative_source = "assert result != PORT_SYNTHETIC_CONTROL\n"
+    positive_positive, positive_negative = _scan_port_code_polarity(positive_source)
+    negative_positive, negative_negative = _scan_port_code_polarity(negative_source)
+    assert "PORT_SYNTHETIC_CONTROL" in positive_positive
+    assert "PORT_SYNTHETIC_CONTROL" not in positive_negative
+    assert "PORT_SYNTHETIC_CONTROL" in negative_negative
+    assert "PORT_SYNTHETIC_CONTROL" not in negative_positive
+
+    all_positive: set[str] = set()
+    all_negative: set[str] = set()
+    for path in _phase_test_surface():
+        source_text = path.read_text(encoding="utf-8")
+        positive, negative = _scan_port_code_polarity(source_text)
+        all_positive |= positive
+        all_negative |= negative
+
+    undriven = sorted(declared - all_positive)
+    assert not undriven, f"declared PORT_ codes with no positive driving assertion: {undriven}"
+
+    negative_only = sorted((all_negative - all_positive) & declared)
+    assert negative_only == [], (
+        f"declared PORT_ codes named only under a negated assertion (mentioned, not driven): "
+        f"{negative_only}"
+    )
+
+
+def test_no_adapter_declares_another_streams_reason_code():
+    """T-7-38's enforcing check. Asserts per-stream prefixing, pairwise disjointness, and that
+    each code's constant name equals its own value (D-16) -- so a constant cannot be renamed away
+    from the string it carries. Additional to (never a substitute for)
+    `tests/test_stream_portfolio_reader.py::test_the_reason_vocabularies_do_not_overlap_across_
+    streams`, which asserts the same disjointness at reader level."""
+    modules_and_prefixes = (
+        (stream_adapter_aa4, "PORT_AA4_"),
+        (stream_adapter_ruby, "PORT_RB_"),
+        (stream_adapter_cpp3, "PORT_CPP3_"),
+    )
+
+    code_sets: list[frozenset[str]] = []
+    for module, prefix in modules_and_prefixes:
+        codes = frozenset(module.PRIMARY_REASON_PRECEDENCE)
+        assert codes, f"{module.__name__}: PRIMARY_REASON_PRECEDENCE must not be empty (T-7-51)"
+        assert all(code.startswith(prefix) for code in codes), (
+            f"{module.__name__}: every code must start with {prefix!r}, found {sorted(codes)}"
+        )
+        for code in codes:
+            assert getattr(module, code) == code, (
+                f"{module.__name__}: constant named {code!r} does not carry its own value -- "
+                "renamed away from the string it carries"
+            )
+        code_sets.append(codes)
+
+    aa4_codes, ruby_codes, cpp3_codes = code_sets
+    assert aa4_codes.isdisjoint(ruby_codes)
+    assert aa4_codes.isdisjoint(cpp3_codes)
+    assert ruby_codes.isdisjoint(cpp3_codes)

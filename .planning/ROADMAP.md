@@ -21,7 +21,7 @@ this repository's object store — verified, not assumed.
 
 - [x] Phase 7: Stream Evidence Readers (10/10 plans) — completed 2026-09-02
 - [x] Phase 8: Identity Preservation & Non-Substitution (7/7 plans) — completed 2026-09-02
-- [ ] Phase 9: Coverage Matrix & Portfolio Certification Gate (2/7 plans)
+- [ ] Phase 9: Coverage Matrix & Portfolio Certification Gate (3/7 plans)
 
 #### Phase 7: Stream Evidence Readers
 
@@ -145,7 +145,7 @@ Plans:
 - [x] 09-01-PLAN.md — Phase 9's own governance surface: interpreter binding over `09-*-PLAN.md`,
       prior-gate non-widening re-confirmation, D5-16 name-marker clearance, approver-identifier sweep
 - [x] 09-02-PLAN.md — the pure coverage-matrix module and its JSON Schema (CERT-01)
-- [ ] 09-03-PLAN.md — the no-portfolio-verdict prohibition made executable, plus the anti-fusion AST
+- [x] 09-03-PLAN.md — the no-portfolio-verdict prohibition made executable, plus the anti-fusion AST
       gate (CERT-01)
 - [ ] 09-04-PLAN.md — the distinct, refusal-only certification gate module and its own schema (CERT-02)
 - [ ] 09-05-PLAN.md — one driving test per refusal code, the fixture-only-arm controls, and the

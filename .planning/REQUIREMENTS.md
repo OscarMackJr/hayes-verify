@@ -68,7 +68,7 @@ discharged when every requirement decomposing from it is verified.
 
 ### Portfolio Certification Gate — decomposes from PORT-04
 
-- [ ] **CERT-01**: A technical coverage matrix reports per-stream coverage without asserting a
+- [x] **CERT-01**: A technical coverage matrix reports per-stream coverage without asserting a
       portfolio-level PASS
 - [ ] **CERT-02**: The portfolio certification gate is distinct from every stream's own gate and
       fails closed when any stream is incomplete, unreadable, or blocked
@@ -120,7 +120,7 @@ newly tempting to cross:
 | REF-01 | Phase 7. Stream Evidence Readers | Complete |
 | REF-02 | Phase 8. Identity Preservation & Non-Substitution | Complete |
 | REF-03 | Phase 8. Identity Preservation & Non-Substitution | Complete |
-| CERT-01 | Phase 9. Coverage Matrix & Portfolio Certification Gate | Planned |
+| CERT-01 | Phase 9. Coverage Matrix & Portfolio Certification Gate | Complete |
 | CERT-02 | Phase 9. Coverage Matrix & Portfolio Certification Gate | Planned |
 | CERT-03 | Phase 9. Coverage Matrix & Portfolio Certification Gate | Planned |
 

@@ -543,6 +543,96 @@ def test_every_phase_seven_plan_contributes_at_least_one_bound_invocation():
     )
 
 
+# ---- 08-SECURITY.md: interpreter binding over Phase 8's own seven plan documents ---------------
+#
+# Closes T-8-04, T-8-13, T-8-21, T-8-32, T-8-43, T-8-54 and T-8-66. Each of those seven rows names
+# an interpreter-binding gate as its mitigation, but no gate was ever scoped to this phase: the
+# Phase 7 block above is hard-scoped to `07-*-PLAN.md` and `test_d8_closure_interpreter_binding` to
+# Phase 6's. The invariant held anyway -- the security audit grepped all seven `08-*-PLAN.md` and
+# found zero unbound invocations -- which is exactly why this was worth writing. CLAUDE.md records
+# three Phase 1 threats whose mitigation text asserted a gate that was never written; all three
+# invariants happened to hold, so nothing failed and nothing noticed. A holding invariant with no
+# enforcing check is not a mitigation.
+#
+# Same convention as the Phase 7 block: import the scanner, never copy it, and declare this phase's
+# own scoping constants rather than widening a closed phase's gate.
+
+_PHASE_EIGHT_DIR = REPO_ROOT / ".planning" / "phases" / "08-identity-preservation-non-substitution"
+_PHASE_EIGHT_PLAN_GLOB = "08-*-PLAN.md"
+_PHASE_EIGHT_EXPECTED_PLAN_COUNT = 7
+
+
+def _phase_eight_plan_files() -> tuple[Path, ...]:
+    """The phase's own seven plan documents, or fail loudly rather than scan a short or empty set.
+
+    Same discipline as `_phase_seven_plan_files`: a scan over zero or a shrunken input set is
+    indistinguishable, at the final assertion, from a scan over a genuinely clean set. The input set
+    is checked here, before anything is scanned.
+    """
+    plans = tuple(sorted(_PHASE_EIGHT_DIR.glob(_PHASE_EIGHT_PLAN_GLOB)))
+    if len(plans) != _PHASE_EIGHT_EXPECTED_PLAN_COUNT:
+        raise AssertionError(
+            f"expected exactly {_PHASE_EIGHT_EXPECTED_PLAN_COUNT} {_PHASE_EIGHT_PLAN_GLOB} "
+            f"documents under {_PHASE_EIGHT_DIR}, found {len(plans)}: "
+            f"{[plan.name for plan in plans]} -- a scan over a missing or shrunken input set "
+            "passes vacuously and proves nothing"
+        )
+    empty = [plan.name for plan in plans if not plan.read_text(encoding="utf-8").strip()]
+    if empty:
+        raise AssertionError(
+            f"these plan documents are empty and would contribute nothing to the scan: {empty}"
+        )
+    return plans
+
+
+def _phase_eight_python_invocations() -> list[Invocation]:
+    """Every `python`-as-a-command occurrence across the phase's own seven plan documents."""
+    return _python_invocations(_phase_eight_plan_files())
+
+
+def test_no_phase_eight_plan_invokes_a_bare_python():
+    """The enforcing check for T-8-04/13/21/32/43/54/66. No `08-*-PLAN.md` instructs a reader to run
+    an unbound interpreter -- a sibling worktree at
+    `C:\\temp\\standars\\hayes-aa4-runtime-promotion\\src` shadows `hayes_verify` on the system
+    interpreter (T-1-28), so a bare `python` invocation would silently analyse and test the wrong
+    repository."""
+    invocations = _phase_eight_python_invocations()
+
+    bound = [invocation for invocation in invocations if invocation.bound]
+    assert bound, (
+        "the scan found no bound `./.venv/Scripts/python` invocation in any of the seven Phase 8 "
+        "plans -- the scanner reached nothing, so the offender assertion below would pass "
+        "vacuously"
+    )
+
+    offenders = _bare_python_invocations(_phase_eight_plan_files())
+    assert not offenders, "bare `python` invocation(s) found:\n" + "\n".join(
+        f"  {offender.located()}" for offender in offenders
+    )
+
+
+def test_every_phase_eight_plan_contributes_at_least_one_bound_invocation():
+    """The sweep reached all seven documents, not one document seven times.
+
+    A global count floor is satisfied by a scanner that reads a single plan deeply and the other six
+    not at all. Per-file coverage is what makes the gate's silence meaningful; it also fails if the
+    plan count ever drifts from seven, which is deliberate -- a gap-closure plan added later to this
+    phase must be a visible, considered change to `_PHASE_EIGHT_EXPECTED_PLAN_COUNT`, not a silent
+    widening `_phase_eight_plan_files` would otherwise absorb without comment.
+    """
+    plans = _phase_eight_plan_files()
+    invocations = _phase_eight_python_invocations()
+
+    per_plan = {
+        plan.name: sum(1 for i in invocations if i.path == plan and i.bound) for plan in plans
+    }
+    unreached = sorted(name for name, count in per_plan.items() if count == 0)
+    assert not unreached, (
+        f"no bound interpreter invocation was found in {unreached} -- either the plan carries no "
+        f"command at all or the scanner is not reading it. Per-plan counts: {per_plan}"
+    )
+
+
 # ---- Task 3 (plan 07-10): the anchor-fragility recommendation gates ----------------------------
 
 _ANCHOR_RECOMMENDATION_PATH = (

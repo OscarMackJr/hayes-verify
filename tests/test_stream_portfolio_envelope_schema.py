@@ -244,6 +244,33 @@ def test_a_not_declared_identity_entry_with_a_non_null_declared_by_is_rejected()
         Draft202012Validator(_schema()).validate(record)
 
 
+def test_a_not_declared_identity_entry_with_a_non_null_field_path_is_rejected():
+    """08-REVIEW.md WR-07. CLAUDE.md is explicit that a structural constraint counts as a
+    mitigation only "with the negative control that proves rejection fires". The sibling
+    `declared_by` arm and the `value` arm each had one; this one did not, so the suite would not
+    have noticed if it were removed -- and the adapters' inline comments cite it by name as the
+    reason NOT_DECLARED entries carry nulls."""
+    record = copy.deepcopy(_resolved_record())
+    not_declared = record["identity"][3]
+    assert not_declared["presence"] == "NOT_DECLARED"
+    not_declared["field_path"] = "some.field"
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(record)
+
+
+def test_a_declared_null_identity_entry_with_a_non_null_value_is_rejected():
+    """08-REVIEW.md WR-07's second arm, which no test drove at all. DECLARED_NULL means the record
+    declares the field and states its value as null; an entry carrying both that presence and a
+    value is claiming two contradictory things, and the leaked value is the one that would be read
+    downstream."""
+    record = copy.deepcopy(_resolved_record())
+    declared_null = record["identity"][2]
+    assert declared_null["presence"] == "DECLARED_NULL"
+    declared_null["value"] = "leaked"
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(record)
+
+
 def test_a_declared_identity_entry_with_a_null_declared_by_is_rejected():
     """08-REVIEW.md WR-06. An entry whose presence records that a declaration was made must name
     where it was made. This shape was accepted by the schema and caught only by the reader's

@@ -48,6 +48,7 @@ file already uses for the CPP3 approver-identifier token above, per D9-08.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -60,7 +61,17 @@ from test_d8_closure_interpreter_binding import (
 )
 from test_stream_phase_governance import _declared_port_codes, _phase_test_surface
 
-from hayes_verify.portfolio_coverage_matrix import build_coverage_matrix
+from hayes_verify.portfolio_coverage_matrix import (
+    CELL_KEYS,
+    IDENTITY_LABELS,
+    MATRIX_KIND,
+    MATRIX_SCHEMA_VERSION,
+    MODULE_NAME_BY_STREAM,
+    PRESENCE_STATES,
+    READ_STATES,
+    STREAM_IDS,
+    build_coverage_matrix,
+)
 from hayes_verify.stream_portfolio_reader import read_all_streams
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -502,3 +513,213 @@ def test_the_matrix_key_walker_finds_a_planted_key() -> None:
     keys = _walk_dict_keys(planted)
     planted_keys = [key for key in keys if token in key]
     assert planted_keys, "the key walker failed to surface a deeply nested planted key"
+
+
+# ---- Task 2: D9-05's positive leg and D9-03's no-portfolio-level gate ---------------------------
+
+
+def _load_matrix_schema() -> dict:
+    schema_path = REPO_ROOT / "schemas" / "portfolio_coverage_matrix.schema.json"
+    assert schema_path.is_file(), f"matrix schema not found at {schema_path}"
+    return json.loads(schema_path.read_text(encoding="utf-8"))
+
+
+def test_every_matrix_cell_value_vocabulary_is_pinned_by_measured_equality() -> None:
+    """D9-05's positive leg. Every closed set the matrix schema declares is asserted with `==`
+    against a literal set written here -- never membership, never a subset relation, never any
+    other containment check -- and then asserted `==` against the module's own constants, so
+    schema and module cannot drift apart in silence."""
+    schema = _load_matrix_schema()
+    defs = schema["$defs"]
+
+    root_keys = set(schema["required"])
+    assert root_keys == {"schema_version", "matrix_kind", "streams"}
+
+    assert schema["properties"]["schema_version"]["const"] == MATRIX_SCHEMA_VERSION == "1.0.0"
+    assert (
+        schema["properties"]["matrix_kind"]["const"]
+        == MATRIX_KIND
+        == "portfolio_coverage_matrix"
+    )
+
+    stream_ids = set(schema["properties"]["streams"]["required"])
+    assert stream_ids == {"aa4", "ruby", "cpp3"} == set(STREAM_IDS)
+
+    cell_keys = set(defs["stream_column"]["properties"]["cells"]["required"])
+    assert (
+        cell_keys
+        == {"read_state", "identity_presence", "citations", "recorded_state", "anchor_durability"}
+        == set(CELL_KEYS)
+    )
+
+    read_states = set(defs["cell_read_state"]["properties"]["value"]["enum"])
+    assert read_states == {"RESOLVED", "BLOCKED"} == set(READ_STATES)
+
+    identity_value = defs["cell_identity_presence"]["properties"]["value"]
+    identity_labels = set(identity_value["required"])
+    assert (
+        identity_labels
+        == {"target", "authorization", "reviewer", "evidence", "certification"}
+        == set(IDENTITY_LABELS)
+    )
+
+    presence_states = set(identity_value["properties"]["target"]["enum"])
+    assert presence_states == {"DECLARED", "DECLARED_NULL", "NOT_DECLARED"} == set(PRESENCE_STATES)
+    for label in identity_labels:
+        assert set(identity_value["properties"][label]["enum"]) == presence_states
+
+    declared_by_modules = {
+        defs["column_is_aa4"]["properties"]["cells"]["properties"]["read_state"]["properties"][
+            "declared_by"
+        ]["const"],
+        defs["column_is_ruby"]["properties"]["cells"]["properties"]["read_state"]["properties"][
+            "declared_by"
+        ]["const"],
+        defs["column_is_cpp3"]["properties"]["cells"]["properties"]["read_state"]["properties"][
+            "declared_by"
+        ]["const"],
+    }
+    assert (
+        declared_by_modules
+        == {"stream_adapter_aa4", "stream_adapter_ruby", "stream_adapter_cpp3"}
+        == set(MODULE_NAME_BY_STREAM.values())
+    )
+
+
+_CELL_DEF_NAMES: tuple[str, ...] = (
+    "cell_read_state",
+    "cell_identity_presence",
+    "cell_citations",
+    "cell_recorded_state",
+    "cell_anchor_durability",
+)
+
+
+def test_no_matrix_cell_value_is_a_bare_open_string() -> None:
+    """D9-05's positive leg, second half. Walks every cell `$def` and asserts each `value`
+    sub-schema is constrained by `enum`, `const`, or a closed (`additionalProperties: false`)
+    object/array -- never a permissive `{"type": "string"}`. A verdict cannot validate into a cell
+    that admits only a closed set."""
+    schema = _load_matrix_schema()
+    defs = schema["$defs"]
+
+    offenders: list[str] = []
+    for cell_def_name in _CELL_DEF_NAMES:
+        value_schema = defs[cell_def_name]["properties"]["value"]
+        has_enum = value_schema.get("enum") is not None
+        has_const = value_schema.get("const") is not None
+        is_closed_object = (
+            value_schema.get("type") == "object"
+            and value_schema.get("additionalProperties") is False
+        )
+        is_closed_array = (
+            value_schema.get("type") == "array" and value_schema.get("items") is not None
+        )
+        is_constrained = has_enum or has_const or is_closed_object or is_closed_array
+        is_bare_open_string = value_schema == {"type": "string"}
+        if not is_constrained or is_bare_open_string:
+            offenders.append(cell_def_name)
+
+    assert offenders == [], f"cell value(s) not constrained to a closed set: {offenders}"
+
+
+_SET_LEVEL_WORDS: frozenset[str] = frozenset(
+    {"summary", "total", "aggregate", "overall", "portfolio", "score", "ratio", "count"}
+)
+
+
+def _stream_ids_present_in(node: object) -> set[str]:
+    """Recursively collect every value found under a `stream_id` dict key beneath `node`."""
+    found: set[str] = set()
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if key == "stream_id" and isinstance(value, str):
+                found.add(value)
+            found |= _stream_ids_present_in(value)
+    elif isinstance(node, list):
+        for item in node:
+            found |= _stream_ids_present_in(item)
+    return found
+
+
+def _set_level_word_keys_in(node: object) -> set[str]:
+    """Recursively collect every dict key beneath `node` whose lowercased form equals one of the
+    pinned set-level words."""
+    found: set[str] = set()
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if isinstance(key, str) and key.lower() in _SET_LEVEL_WORDS:
+                found.add(key)
+            found |= _set_level_word_keys_in(value)
+    elif isinstance(node, list):
+        for item in node:
+            found |= _set_level_word_keys_in(item)
+    return found
+
+
+def test_the_matrix_carries_no_row_or_column_that_spans_the_streams(real_matrix: dict) -> None:
+    """D9-03's enforcing check. Builds the matrix from the three real envelopes (via the module
+    `real_matrix` fixture) and asserts, by `==` throughout: the root key set is exactly the three
+    fixed keys; `matrix["streams"]`'s key set is exactly the three stream ids; every dict beneath a
+    given stream column carries, wherever it carries a `stream_id` at all, only that column's own
+    id; and no key anywhere in the matrix is one of a pinned set-level word (a summary, a total, an
+    aggregate, an overall, a portfolio, a score, a ratio, or a count spanning streams)."""
+    assert _SET_LEVEL_WORDS == frozenset(
+        {"summary", "total", "aggregate", "overall", "portfolio", "score", "ratio", "count"}
+    )
+
+    root_keys = set(real_matrix.keys())
+    assert root_keys == {"schema_version", "matrix_kind", "streams"}
+
+    stream_keys = set(real_matrix["streams"].keys())
+    assert stream_keys == set(STREAM_IDS)
+
+    for stream_id in STREAM_IDS:
+        column = real_matrix["streams"][stream_id]
+        span_ids = _stream_ids_present_in(column)
+        assert span_ids == {stream_id}, (
+            f"stream column {stream_id!r} names a stream_id beyond its own: "
+            f"{span_ids - {stream_id}}"
+        )
+
+    word_keys = _set_level_word_keys_in(real_matrix)
+    assert word_keys == set(), (
+        f"the matrix carries a set-level key that reads like a portfolio-level judgement: "
+        f"{word_keys}"
+    )
+
+
+def test_the_span_detector_fires_on_a_synthetic_portfolio_row() -> None:
+    """D9-03's mandatory non-vacuity control. Builds a synthetic matrix dict in this test body
+    carrying one extra root key from the pinned set-level word list, and one cell under `aa4` whose
+    `stream_id` names `ruby`, and asserts both predicates report both. Without this the structural
+    gate would pass exactly as loudly over a clean matrix as over a broken detector."""
+    synthetic_matrix = {
+        "schema_version": MATRIX_SCHEMA_VERSION,
+        "matrix_kind": MATRIX_KIND,
+        "streams": {
+            "aa4": {
+                "stream_id": "aa4",
+                "cells": {
+                    "read_state": {
+                        "stream_id": "ruby",
+                        "declared_by": "stream_adapter_aa4",
+                        "value": "RESOLVED",
+                    }
+                },
+            }
+        },
+        "summary": 3,
+    }
+
+    span_ids = _stream_ids_present_in(synthetic_matrix["streams"]["aa4"])
+    assert span_ids == {"aa4", "ruby"}, (
+        f"non-vacuity control failed: the span detector did not report the planted cross-stream "
+        f"id, found only {span_ids}"
+    )
+
+    word_keys = _set_level_word_keys_in(synthetic_matrix)
+    assert word_keys == {"summary"}, (
+        f"non-vacuity control failed: the set-level word detector did not report the planted key, "
+        f"found only {word_keys}"
+    )

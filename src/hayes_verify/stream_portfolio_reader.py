@@ -259,20 +259,26 @@ def read_stream(stream_id: str, *, repository_root: Path = REPOSITORY_ROOT) -> d
 def read_all_streams(*, repository_root: Path = REPOSITORY_ROOT) -> tuple[dict, ...]:
     """Return exactly three envelopes, in `STREAM_IDS` order, one per named stream.
 
-    Raises `PortfolioStreamSetError` if the result does not have exactly three entries, or if those
-    entries' `module` values are not three distinct adapter module names. A stream that cannot be
-    read still returns a BLOCKED envelope from its own adapter and still counts toward this check --
-    the cardinality check is about a stream vanishing entirely, never about a stream failing to
-    resolve (D7-19).
+    Raises `PortfolioStreamSetError` if those entries' `module` values are not three distinct
+    adapter module names, and `PortfolioStreamProvenanceError` if any envelope carries an identity
+    entry or a reason code belonging to another stream. A stream that cannot be read still returns a
+    BLOCKED envelope from its own adapter and still counts toward the distinctness check -- that
+    check is about a stream vanishing or being served by the wrong adapter, never about a stream
+    failing to resolve (D7-19).
+
+    D7-19's cardinality itself is structural here rather than checked: `envelopes` is built by a
+    generator over `STREAM_IDS`, so its length is `len(STREAM_IDS)` on every path that can reach
+    the end of this function, and the shrinking-set case D7-19 is actually about is refused
+    upstream -- `load_manifest` raises the instant the manifest's own `streams` keys are not
+    exactly `set(STREAM_IDS)`, and `read_stream` raises for an id outside `_ADAPTERS`. A
+    `len(envelopes) != len(STREAM_IDS)` check used to stand here and was removed by 08-REVIEW.md
+    WR-02: it could not fire on any input, while this docstring led with it as though it were the
+    function's primary protection. Per CLAUDE.md's threat-model rule, a check that cannot fire,
+    documented as a control, reads exactly like a control until someone goes looking for it.
     """
     envelopes = tuple(
         read_stream(stream_id, repository_root=repository_root) for stream_id in STREAM_IDS
     )
-
-    if len(envelopes) != len(STREAM_IDS):
-        raise PortfolioStreamSetError(
-            f"expected {len(STREAM_IDS)} envelopes, got {len(envelopes)}"
-        )
 
     modules = {envelope.get("module") for envelope in envelopes}
     if len(modules) != len(STREAM_IDS):
@@ -280,10 +286,13 @@ def read_all_streams(*, repository_root: Path = REPOSITORY_ROOT) -> tuple[dict, 
             f"expected {len(STREAM_IDS)} distinct adapter module names, got {sorted(modules)}"
         )
 
-    # D8-09: the provenance binding's primary enforcement point. `read_stream` already ran this
-    # same check per envelope on the way in (above); it is deliberately re-run here so the
-    # three-stream entry point is never trusted to have received already-verified envelopes from
-    # some other caller.
+    # D8-09: `read_stream` already ran this same check per envelope on the way in (line 255), so
+    # this re-run adds no coverage for the envelopes built directly above -- it is defence in depth
+    # against a future refactor that stops routing every envelope through `read_stream`, and that
+    # is the whole of its value. It is deliberately NOT protection against "some other caller"
+    # supplying already-verified envelopes: `envelopes` is constructed locally two statements above
+    # and has no other provenance. That older comment was corrected by 08-REVIEW.md WR-02, which
+    # found it describing a threat this function's own structure makes impossible.
     for envelope in envelopes:
         _verify_envelope_provenance(envelope)
 

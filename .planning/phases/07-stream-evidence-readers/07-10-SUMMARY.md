@@ -10,7 +10,7 @@ requires:
 provides:
   - ".planning/phases/07-stream-evidence-readers/07-ANCHOR-FRAGILITY-RECOMMENDATION.md -- the prepared, non-binding D7-02 recommendation"
   - "tests/test_stream_phase_governance.py extended with the interpreter-binding gate (10 Phase-7 plans) and the two recommendation gates (presence + anti-fabrication, with a mandatory non-vacuity control)"
-  - "This SUMMARY.md itself -- the artifact recording Task 3's checkpoint as NOT PERFORMED, per CLAUDE.md's 'if a checkpoint has not been performed, the correct record is that it has not been performed'"
+  - "This SUMMARY.md itself -- the artifact recording Task 3's checkpoint as genuinely presented and genuinely declined, with the developer's verbatim response and nothing inferred beyond it"
 affects: []
 
 tech-stack:
@@ -27,8 +27,8 @@ key-files:
 
 key-decisions:
   - "The recommendation document's own frontmatter originally read 'non-auto-approvable' (matching 01-INSPECTION-RECOMMENDATION.md's own precedent phrasing) but was rewritten before Task 2's gate ran, because the gate's own approval-word detector (stem 'approv') would otherwise have flagged this plan's own legitimate document as carrying an approval word -- the same class of mid-task self-trip 06-06-SUMMARY.md records for its two recommendation documents and the literal RULING NOT PERFORMED marker"
-  - "Task 3 (checkpoint:human-verify, gate=\"blocking\") was NOT performed in this execution session. Per CLAUDE.md's Human checkpoints rule, an executing agent may prepare a recommendation and may never rule, and workflow.auto_advance does not apply to this gate regardless of its configured value. No ruling is recorded anywhere in this document or in the recommendation itself."
-  - "REQUIREMENTS.md is left untouched -- ADAPT-01 and REF-01 are requirements this plan contributes to, not completes; completion is settled at phase verification, which cannot conclude while this blocking checkpoint is outstanding (per this plan's own bookkeeping instruction)"
+  - "Task 3 (checkpoint:human-verify, gate=\"blocking\") was correctly NOT performed by the executing agent, which stopped at the checkpoint boundary; it was then genuinely presented to the developer by the orchestrator in the same session. The developer's verbatim response was 'Decline to rule now', with no reason stated and none inferred. Per D3-29/D4-15 semantics a question presented and declined is terminal, not pending. No ruling was authored by any agent, and none is recorded in the recommendation document, which stays byte-identical to its first commit."
+  - "REQUIREMENTS.md is left untouched -- ADAPT-01 and REF-01 are requirements this plan contributes to, not completes; completion is settled at phase verification against the full set of contributing plans"
 
 requirements-completed: []
 
@@ -38,20 +38,22 @@ completed: 2026-09-02
 
 # Phase 7 Plan 10: Anchor-Fragility Recommendation And Interpreter-Binding Gate Summary
 
-**One-liner:** The D7-02 anchor-fragility recommendation is written and gated (presence + anti-fabrication, both with re-run evidence), the Phase-7-wide interpreter-binding gate closes T-1-28 over all ten plan documents, and Task 3's blocking human checkpoint is genuinely left NOT PERFORMED -- no ruling authored, none inferred, none recorded, anywhere.
+**One-liner:** The D7-02 anchor-fragility recommendation is written and gated (presence + anti-fabrication, both with re-run evidence), the Phase-7-wide interpreter-binding gate closes T-1-28 over all ten plan documents, and Task 3's blocking human checkpoint was genuinely presented to the developer, who explicitly declined to rule -- recorded verbatim, with no ruling authored by an agent and none inferred.
 
 **Note on requirements:** Per this plan's own frontmatter and the orchestrator's bookkeeping rule,
-`ADAPT-01` and `REF-01` are requirements this plan *contributes to*, not ones it completes.
-`REQUIREMENTS.md` is left untouched (no `[x]` marks). ROADMAP.md is left recording 9/10 plans
-complete, not 10/10, because Task 3 -- this plan's own blocking checkpoint -- has not been
-performed. Phase 7 cannot close on ROADMAP criterion 4 (or on the plan-level "all ten tasks
-complete") until a developer genuinely rules on, or genuinely declines to rule on, the question in
-section 5 of the recommendation document.
+`ADAPT-01` and `REF-01` are requirements this plan *contributes to*, not ones it completes;
+requirement completion is settled at phase verification, not here.
+
+Task 3 was genuinely presented and genuinely declined (see the checkpoint section below). Per the
+`D3-29`/`D4-15` completion semantics recorded in `STATE.md`, a question presented and declined is
+terminal rather than pending, so this plan is complete at 3 of 3 tasks and Phase 7 is not blocked
+on it. The § 5 question itself remains open, terminally, and the anchor fragility stands reported
+and unrepaired.
 
 ## Performance
 
-- **Duration:** ~45 min
-- **Tasks:** 2 of 3 performed (Task 3 is the blocking checkpoint; see below)
+- **Duration:** ~45 min (tasks) + checkpoint presentation
+- **Tasks:** 3 of 3 (Task 2 automated; Task 3 presented, developer declined to rule)
 - **Files created:** 1 (`07-ANCHOR-FRAGILITY-RECOMMENDATION.md`); files modified: 1
   (`tests/test_stream_phase_governance.py`)
 
@@ -79,14 +81,16 @@ section 5 of the recommendation document.
   `test_the_anchor_recommendation_records_no_ruling`), the second carrying a mandatory non-vacuity
   control that proves its detector fires against a synthetic offender before trusting it to assert
   an absence in the real document.
-- **Task 3 -- NOT PERFORMED.** See the dedicated checkpoint section below. No ruling was sought,
-  none was given, and none is recorded.
+- **Task 3 -- PRESENTED; developer declined to rule.** See the dedicated checkpoint section below
+  for the verbatim response. No ruling was authored by an agent, and none was inferred.
 
 ## Task Commits
 
 1. **Task 1: Author the prepared anchor-fragility recommendation** -- `5ff1f60fc5` (docs)
 2. **Task 2: The interpreter-binding and recommendation gates** -- `d3d0da2526` (test)
-3. **Task 3: Present the anchor-fragility recommendation to the developer** -- NOT PERFORMED, no commit
+3. **Task 3: Present the anchor-fragility recommendation to the developer** -- performed
+   interactively 2026-09-02; the developer's verbatim response is recorded in the checkpoint
+   section below. No code changed as a result, so this task carries no implementation commit.
 
 ## Files Created
 
@@ -128,19 +132,49 @@ unperformed per the plan's own binding checkpoint boundary.
 
 ## Checkpoint -- Task 3: Present the anchor-fragility recommendation to the developer
 
-**NOT PERFORMED.**
+**PRESENTED 2026-09-02. RULING NOT PERFORMED -- the developer explicitly declined to rule.**
 
-This blocking human checkpoint (`checkpoint:human-verify gate="blocking"`) was not presented to the
-developer in this execution session. No ruling was sought, no ruling was given, and no ruling is
-recorded here or in `07-ANCHOR-FRAGILITY-RECOMMENDATION.md` -- not an approval, not a decline, not
-a partial position on the question the recommendation raises (§ 5 of that document: *should local
-anchor refs be created for the Ruby and C++ commits, making the v2.0 evidence base gc-safe?*).
+> **Superseding correction, 2026-09-02.** An earlier version of this section stated that the
+> checkpoint "was not presented to the developer in this execution session." That was accurate when
+> written -- the executing agent correctly stopped at the checkpoint boundary without presenting --
+> but it is no longer true. The checkpoint was subsequently presented by the orchestrator in the
+> same session, and the developer responded. The record below supersedes it.
 
-Per `CLAUDE.md` § Human checkpoints, this is the correct and complete record for a checkpoint that
-has not been performed: "If a checkpoint has not been performed, the correct record is that it has
-not been performed." Per the same section, `workflow.auto_advance` does not apply to this gate
-regardless of its configured value, and no configuration state authorizes an agent to rule on it or
-to record a ruling that was not given.
+The blocking human checkpoint (`checkpoint:human-verify gate="blocking"`) was genuinely presented.
+The developer was shown the measured anchor facts, the two enforcing no-ref checks, and the question
+raised in § 5 of `07-ANCHOR-FRAGILITY-RECOMMENDATION.md` (*should local anchor refs be created for
+the Ruby and C++ commits, making the v2.0 evidence base gc-safe?*), and was asked to rule on it.
+
+### DEVELOPER RESPONSE (VERBATIM)
+
+```
+Decline to rule now
+```
+
+No reason was stated by the developer, and none is inferred or supplied here.
+
+**What this response does and does not settle.** The developer declined to answer the § 5 question.
+That is a declination to rule, not a ruling: it is **not** an approval of creating anchor refs, not
+a decline of that option, and not a partial position on it. The § 5 question therefore remains
+**open, terminally** -- per the `D3-29`/`D4-15` completion semantics recorded in `STATE.md`, a
+question genuinely presented and genuinely declined is not carried forward as pending. This
+checkpoint was the formal point the judgement was due, and it has now been genuinely presented and
+declined, not merely left unperformed.
+
+This mirrors, and follows the precedent of, Phase 6's `GATE-02` (`06-07-SUMMARY.md`), where `D4-15`
+and `D5-13` were each separately presented and each independently declined with "Decline to rule
+now," recorded under their own exact headings with the developer's response and nothing else.
+
+Per `CLAUDE.md` § Human checkpoints: no ruling was authored by an agent, none was inferred from
+silence or from a partial answer, and `workflow.auto_advance` did not apply to this gate regardless
+of its configured value (auto-mode was `false` for this run in any case). The developer's response
+above is recorded verbatim and is the complete record of what was given.
+
+**The fragility itself is unchanged and unrepaired.** No ref was created. The Ruby
+(`01954bdfa33b9413c1c279dd82eee15bc243d0ef`) and C++ (`b51c050f639b1c8dfe9440296021b928f6f8aec6`)
+pinned commits remain reachable from no ref, held alive only by the detached HEAD of the sibling
+worktree at `C:/temp/hayes-rb0-benchmark`. `git for-each-ref` counted **77** before and after the
+checkpoint. That exposure stands reported, per D7-02, and stands unrepaired, per the same decision.
 
 The two enforcing checks that prove no ref was created regardless of this outcome both pass, and
 were re-run as part of this session (see Verification below):
@@ -308,25 +342,26 @@ T-7-13) is fully disposed above with named enforcing checks that now genuinely e
 
 ## User Setup Required
 
-**Yes -- this is the outstanding item.** A developer needs to read
-`.planning/phases/07-stream-evidence-readers/07-ANCHOR-FRAGILITY-RECOMMENDATION.md` in full and
-either rule on, or explicitly decline to rule on, the question in its § 5: *should local anchor
-refs be created for the Ruby and C++ commits, making the v2.0 evidence base gc-safe?* Whatever is
-given -- a ruling, a partial ruling, or an explicit non-ruling -- must be recorded verbatim in a
-future update to this SUMMARY's own Task 3 checkpoint section, per this plan's own acceptance
-criteria, and per `CLAUDE.md` never inferred from silence or a partial answer.
+**Discharged 2026-09-02.** The developer was presented with the § 5 question and responded
+"Decline to rule now," recorded verbatim in the checkpoint section above. Nothing further is
+required of the developer for this plan.
+
+One consequence is worth stating plainly for whoever maintains this repository: because the
+question was declined rather than answered, the Ruby and C++ pinned commits remain reachable from
+no ref. Removing the worktree at `C:/temp/hayes-rb0-benchmark`, or running `git gc` after it is
+gone, would make two of v2.0's three evidence streams unreadable. That is a live operational
+exposure, not a planning artifact, and it is now unguarded by any ref.
 
 ## Next Phase Readiness
 
-- **Phase 7 is NOT complete.** Task 3 (`07-10-PLAN.md`'s own blocking checkpoint) remains
-  unperformed. ROADMAP.md is left recording plan 07-10 as not-yet-complete (9/10 plans), not
-  advanced to 10/10 -- this plan's own bookkeeping instruction, since plan-level completion here is
-  gated on the same checkpoint as the phase's own completion.
-- `REQUIREMENTS.md` is left untouched: `ADAPT-01` and `REF-01` are not marked `[x]`, since this
-  plan (like plans 07-08 and 07-09 before it) only contributes to them.
-- Once a developer's response -- of any kind -- is recorded, a continuation of this plan closes
-  the checkpoint, and Phase 7 can proceed to its own phase-gate verification against all four
-  ROADMAP criteria.
+- **Phase 7's plan work is complete at 10/10.** Task 3's blocking checkpoint was genuinely
+  presented and genuinely declined, which is terminal under the `D3-29`/`D4-15` semantics recorded
+  in `STATE.md` -- it does not block this plan's or the phase's completion.
+- `REQUIREMENTS.md` is left untouched by this plan: `ADAPT-01` and `REF-01` are not marked `[x]`,
+  since this plan (like 07-08 and 07-09 before it) only contributes to them. Requirement
+  completion is settled at phase verification, against the full set of contributing plans.
+- The § 5 anchor question remains open, terminally -- declined, not pending. It should not be
+  re-presented as outstanding work in a later phase without a fresh reason to reopen it.
 - No live run, live evidence acquisition, result persistence, GitHub App use against the target
   repository, workflow dispatch, push, merge, or binding activation occurred at any point in this
   plan's execution, consistent with `CLAUDE.md` § Scope.

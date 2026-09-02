@@ -41,6 +41,24 @@ reason_code` asserts D7-07's namespace separation directly against the three ada
 streams`, which asserts the same disjointness at reader level; this file's copy also asserts each
 code's constant name equals its own value (D-16), so a constant cannot be renamed away from the
 string it carries.
+
+**T-8-34 (added by plan 08-05).** Phase 8's IDENT-02 requirement has three verbs -- MERGED,
+AVERAGED, COLLAPSED -- each requiring its own red observation (D8-08). MERGED and COLLAPSED are
+`tests/test_stream_portfolio_reader.py`'s `PortfolioStreamProvenanceError` binding and
+`_collapse_offenders` (plan 08-04). AVERAGED is here: a static gate proving no transcribed value in
+any pure `stream_*` module is computed rather than carried, over a surface `_derive_pure_stream_
+module_surface` derives from the tree (never an enumerated list). `_ArithmeticVisitor` is the first
+leg (no `ast.BinOp`/`ast.AugAssign` arithmetic operator, no call to a forbidden derivation callee,
+anywhere in the derived surface, modulo the equality-pinned `_ARITHMETIC_EXEMPTIONS` set-difference
+exception in `stream_adapter_cpp3.py`); `test_the_arithmetic_visitor_fires_on_synthetic_offenders`
+is its mandatory non-vacuity control, required green before either visitor is ever pointed at real
+source (CLAUDE.md's threat-model rule). `_TranscriptionValueVisitor` is the second, sharper leg
+(`test_every_transcribed_entry_value_is_carried_not_computed`): every dict literal shaped like a
+`stream_recorded_state`/`identity` entry must bind its `"value"` key to a bare name or an explicit
+`None`, never a computed expression. This is `tests/test_stream_adapters_purity.py`'s AST-walker
+shape (`_import_targets`) and this file's own `_PortCodePolarityVisitor` shape, applied to a
+genuinely new target -- no arithmetic-detection precedent existed in this repository before this
+plan (`08-RESEARCH.md` Assumptions Log A1).
 """
 
 from __future__ import annotations
@@ -593,3 +611,209 @@ def test_the_anchor_recommendation_records_no_ruling():
         "the anchor-fragility recommendation contains a ruling-marker token -- it must record no "
         "ruling, no approval, no decline, and not the not-performed marker string"
     )
+
+
+# ---- T-8-34 (plan 08-05 Task 1): the AST no-arithmetic gate -- build and prove it fires, before --
+# ---- it ever touches real source -----------------------------------------------------------------
+#
+# D8-08 requires each of IDENT-02's three verbs (MERGED, AVERAGED, COLLAPSED) to carry its own red
+# observation. MERGED and COLLAPSED landed in `tests/test_stream_portfolio_reader.py` (plan 08-04).
+# AVERAGED is this gate. `08-RESEARCH.md` Assumptions Log A1 flags it as the phase's one genuinely
+# new mechanism: neither existing AST-walker precedent in this repository (`_import_targets`,
+# imported above from `test_aa4_suite_offline`; `_PortCodePolarityVisitor`, above in this same file)
+# inspects `ast.BinOp`, `ast.AugAssign`, or any arithmetic operator -- grep confirmed zero
+# `ast.BinOp` references anywhere under `tests/` before this section was added.
+#
+# Because the gate asserts an *absence*, it carries a mandatory non-vacuity control
+# (`test_the_arithmetic_visitor_fires_on_synthetic_offenders`, immediately below) that must be
+# green, against synthetic source strings built in the test body only, before either visitor is
+# ever pointed at a real file under `src/`. This is CLAUDE.md's own threat-model rule -- a
+# `mitigate` disposition with no named enforcing check, or an absence gate never shown able to
+# fire, is exactly the CR-01 shape plan 08-01 spent a wave repairing. Plan 08-05 Task 2 is the one
+# that points these two visitors at real source; this task (Task 1) deliberately does not.
+
+_ARITHMETIC_OPS: tuple[type[ast.operator], ...] = (
+    ast.Add,
+    ast.Sub,
+    ast.Mult,
+    ast.Div,
+    ast.FloorDiv,
+    ast.Mod,
+    ast.Pow,
+    ast.MatMult,
+)
+
+# `len` and `sorted` are deliberately absent from this set. Both compute cardinality/ordering over
+# sets of field *names* (D7-19's cardinality checks, CPP3's own `sorted(declared_fields -
+# pinned_fields)` divergence detail), never over transcribed *values* -- and the second leg below
+# (`_TranscriptionValueVisitor`) covers the value path directly and precisely, so a derivation
+# expressed purely through ordering is still caught there. Widen this set to match a genuinely new
+# forbidden callee; never narrow it to make a legitimate one pass (T-8-41's accepted-risk row names
+# this same reasoning).
+_FORBIDDEN_DERIVATION_CALLEES: frozenset[str] = frozenset(
+    {"sum", "mean", "median", "fmean", "average", "round", "abs", "min", "max"}
+)
+
+_ARITHMETIC_GATE_MODULE_SCOPE: str = "<module>"
+
+
+class _ArithmeticVisitor(ast.NodeVisitor):
+    """Walks a module's AST collecting every arithmetic `BinOp`, every arithmetic `AugAssign`, and
+    every call whose callee resolves to a name in `_FORBIDDEN_DERIVATION_CALLEES` (a bare
+    `ast.Name` callee, or an `ast.Attribute` callee resolved by its `.attr`, so `statistics.mean`
+    is caught the same way a bare `mean` would be).
+
+    Each finding is recorded as `(enclosing_function_name, kind, operator_or_callee_name)`, where
+    `kind` is one of `"BinOp"`, `"AugAssign"`, `"Call"` and the third element is the operator
+    class's own name (e.g. `"Sub"`) or the callee's bare name (e.g. `"mean"`). The enclosing
+    function is tracked with a name stack pushed and popped in `visit_FunctionDef`/
+    `visit_AsyncFunctionDef`; `_ARITHMETIC_GATE_MODULE_SCOPE` stands in for module-level code, so a
+    module-level derivation (never inside any function) is still attributable to a stable key.
+    Every override calls `self.generic_visit(node)` so traversal continues into nested nodes --
+    the same discipline `_PortCodePolarityVisitor` above uses.
+    """
+
+    def __init__(self) -> None:
+        self.found: list[tuple[str, str, str]] = []
+        self._function_stack: list[str] = [_ARITHMETIC_GATE_MODULE_SCOPE]
+
+    def _enclosing(self) -> str:
+        return self._function_stack[-1]
+
+    def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
+        self._function_stack.append(node.name)
+        self.generic_visit(node)
+        self._function_stack.pop()
+
+    def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
+        self._function_stack.append(node.name)
+        self.generic_visit(node)
+        self._function_stack.pop()
+
+    def visit_BinOp(self, node: ast.BinOp) -> None:
+        if isinstance(node.op, _ARITHMETIC_OPS):
+            self.found.append((self._enclosing(), "BinOp", type(node.op).__name__))
+        self.generic_visit(node)
+
+    def visit_AugAssign(self, node: ast.AugAssign) -> None:
+        if isinstance(node.op, _ARITHMETIC_OPS):
+            self.found.append((self._enclosing(), "AugAssign", type(node.op).__name__))
+        self.generic_visit(node)
+
+    def visit_Call(self, node: ast.Call) -> None:
+        callee_name: str | None = None
+        if isinstance(node.func, ast.Name):
+            callee_name = node.func.id
+        elif isinstance(node.func, ast.Attribute):
+            callee_name = node.func.attr
+        if callee_name is not None and callee_name in _FORBIDDEN_DERIVATION_CALLEES:
+            self.found.append((self._enclosing(), "Call", callee_name))
+        self.generic_visit(node)
+
+
+class _TranscriptionValueVisitor(ast.NodeVisitor):
+    """The gate's second, sharper leg -- the precise on-target check the whole-module sweep above
+    cannot make on its own. Walks a module's AST and, for every `ast.Dict` literal whose keys
+    include both string constants `"declared_by"` and `"field_path"` (the shape every
+    `stream_recorded_state` entry and every `identity` entry carries -- see 08-05-PLAN.md's
+    `<interfaces>` block), locates the value node paired with the string key `"value"`. An offender
+    is recorded unless that node is a bare `ast.Name` (a carried value) or an explicit
+    `ast.Constant` whose `.value is None` (the structural literal a `NOT_DECLARED`/`DECLARED_NULL`
+    entry carries). Offenders are recorded as `(enclosing_function_name, node_class_name)`.
+    """
+
+    def __init__(self) -> None:
+        self.offenders: list[tuple[str, str]] = []
+        self._function_stack: list[str] = [_ARITHMETIC_GATE_MODULE_SCOPE]
+
+    def _enclosing(self) -> str:
+        return self._function_stack[-1]
+
+    def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
+        self._function_stack.append(node.name)
+        self.generic_visit(node)
+        self._function_stack.pop()
+
+    def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
+        self._function_stack.append(node.name)
+        self.generic_visit(node)
+        self._function_stack.pop()
+
+    def visit_Dict(self, node: ast.Dict) -> None:
+        string_keys = [
+            key.value
+            for key in node.keys
+            if isinstance(key, ast.Constant) and isinstance(key.value, str)
+        ]
+        if "declared_by" in string_keys and "field_path" in string_keys:
+            for key_node, value_node in zip(node.keys, node.values, strict=True):
+                if isinstance(key_node, ast.Constant) and key_node.value == "value":
+                    is_carried_name = isinstance(value_node, ast.Name)
+                    is_explicit_none = (
+                        isinstance(value_node, ast.Constant) and value_node.value is None
+                    )
+                    if not (is_carried_name or is_explicit_none):
+                        self.offenders.append((self._enclosing(), type(value_node).__name__))
+        self.generic_visit(node)
+
+
+def test_the_arithmetic_visitor_fires_on_synthetic_offenders():
+    """T-8-35's enforcing check -- the mandatory non-vacuity control. Every offender below is a
+    source string built in this test body; none is read from any file under `src/`. This is the
+    entire point of Task 1's own boundary: both visitors must be proven capable of firing before
+    Task 2 ever trusts either of them to assert an absence against real adapter source."""
+
+    def _findings(source: str) -> list[tuple[str, str, str]]:
+        visitor = _ArithmeticVisitor()
+        visitor.visit(ast.parse(source))
+        return visitor.found
+
+    def _offenders(source: str) -> list[tuple[str, str]]:
+        visitor = _TranscriptionValueVisitor()
+        visitor.visit(ast.parse(source))
+        return visitor.offenders
+
+    # Offender 1: a plain addition of two names.
+    addition_findings = _findings("computed = declared_value_one + declared_value_two\n")
+    assert (_ARITHMETIC_GATE_MODULE_SCOPE, "BinOp", "Add") in addition_findings
+
+    # Offender 2: an augmented subtraction.
+    aug_assign_findings = _findings(
+        "computed = declared_value_one\ncomputed -= declared_value_two\n"
+    )
+    assert (_ARITHMETIC_GATE_MODULE_SCOPE, "AugAssign", "Sub") in aug_assign_findings
+
+    # Offenders 3 and 4: a division of a sum(...) by a len(...) must report both the Div and the
+    # sum callee -- and must NOT report len, proving _FORBIDDEN_DERIVATION_CALLEES' deliberate
+    # omission of len holds even with len sitting directly beside a real offender.
+    sum_len_findings = _findings("def build():\n    return sum(values) / len(values)\n")
+    assert ("build", "BinOp", "Div") in sum_len_findings
+    assert ("build", "Call", "sum") in sum_len_findings
+    assert not any(name == "len" for _enc, _kind, name in sum_len_findings)
+
+    # Offender 5: a statistics.mean(...) attribute call -- T-8-40's own driving case, proving the
+    # callee leg resolves ast.Attribute callees, not only bare ast.Name ones.
+    mean_findings = _findings("computed = statistics.mean(values)\n")
+    assert (_ARITHMETIC_GATE_MODULE_SCOPE, "Call", "mean") in mean_findings
+
+    # Offender 6: a dict literal carrying declared_by, field_path, and a computed value.
+    computed_dict_offenders = _offenders(
+        "entry = {'declared_by': artifact_path, 'field_path': field_path, "
+        "'value': declared_value_one + declared_value_two}\n"
+    )
+    assert (_ARITHMETIC_GATE_MODULE_SCOPE, "BinOp") in computed_dict_offenders
+
+    # Negative half of the control: the identical dict shape with a bare-name value must produce
+    # no offender -- proving the second leg distinguishes a carried value from a computed one, not
+    # merely the presence of the two marker keys.
+    carried_dict_offenders = _offenders(
+        "entry = {'declared_by': artifact_path, 'field_path': field_path, "
+        "'value': declared_value_one}\n"
+    )
+    assert carried_dict_offenders == []
+
+    # Independence check: sorted(a - b) must report the Sub but not the sorted callee, proving the
+    # operator leg and the callee leg fire independently of each other.
+    sorted_findings = _findings("computed = sorted(a - b)\n")
+    assert (_ARITHMETIC_GATE_MODULE_SCOPE, "BinOp", "Sub") in sorted_findings
+    assert not any(name == "sorted" for _enc, _kind, name in sorted_findings)

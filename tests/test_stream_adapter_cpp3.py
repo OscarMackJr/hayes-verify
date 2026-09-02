@@ -459,6 +459,28 @@ def test_a_citation_the_manifest_pins_but_the_record_no_longer_declares_diverges
     _validator().validate(envelope)
 
 
+def test_a_record_that_no_longer_declares_review_git_blob_oid_diverges():
+    """CR-01 (`07-VERIFICATION.md` § Post-Review Corrections). Before plan 08-01 Task 2's repair,
+    `declared_fields` unions the parsed record's `required_evidence_commits` keys with the
+    unconditional literal `{"review_git_blob_oid"}` -- never checked against the record itself. A
+    record that drops `review_git_blob_oid` entirely still produces a byte-identical `declared_fields`
+    set, so `PORT_CPP3_CITATION_SET_DIVERGED` was measured structurally incapable of firing for that
+    field. This test was observed RED against the unrepaired adapter before plan 08-01 Task 2 landed;
+    that RED observation is recorded verbatim in `08-01-SUMMARY.md` § RED Observation. Do not soften
+    this docstring's wording later -- it is the durable record."""
+    snapshot = _good_snapshot()
+    parsed = snapshot["artifacts"][module.ARTIFACT_PATHS[0]]["parsed"]
+    del parsed["review_git_blob_oid"]
+    envelope = module.build_cpp3_stream_envelope(snapshot_seam=lambda: snapshot)
+    assert envelope["primary_reason"] == module.PORT_CPP3_CITATION_SET_DIVERGED
+    reason = next(
+        r for r in envelope["reasons"] if r["code"] == module.PORT_CPP3_CITATION_SET_DIVERGED
+    )
+    manifest_only = reason["detail"]["manifest_only"]
+    assert "review_git_blob_oid" in manifest_only
+    _validator().validate(envelope)
+
+
 # ---- All ten codes named, at least once each, in a positive equality assertion (self-check) ---
 
 

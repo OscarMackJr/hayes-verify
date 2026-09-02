@@ -102,7 +102,7 @@ Plans:
 - [x] 08-04-PLAN.md — Runtime provenance binding, the MERGED offenders, the COLLAPSED control
 
 **Wave 5** *(blocked on Wave 4 completion)*
-- [ ] 08-05-PLAN.md — IDENT-02's AVERAGED verb: the AST no-arithmetic gate and its non-vacuity control
+- [x] 08-05-PLAN.md — IDENT-02's AVERAGED verb: the AST no-arithmetic gate and its non-vacuity control
 
 **Wave 6** *(blocked on Wave 5 completion)*
 - [ ] 08-06-PLAN.md — IDENT-03's pure authority predicate and the live RB6G18 refusal

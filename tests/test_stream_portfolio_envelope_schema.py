@@ -36,9 +36,51 @@ def _detail(*, pinned_commit: str) -> dict:
     }
 
 
+def _identity() -> list[dict]:
+    """Five-entry identity list in fixed label order, one representative of each of D8-05's
+    three presence states so both fixtures exercise all three without extra plumbing."""
+    return [
+        {
+            "label": "target",
+            "declared_by": "schemas/aa4_one_run_authorization.json",
+            "field_path": "target_id",
+            "presence": "DECLARED",
+            "value": "OscarMackJr/bluto",
+        },
+        {
+            "label": "authorization",
+            "declared_by": "schemas/aa4_one_run_authorization.json",
+            "field_path": "authorization_id",
+            "presence": "DECLARED",
+            "value": "AA4-BLUTO-ONE-RUN-002",
+        },
+        {
+            "label": "reviewer",
+            "declared_by": "schemas/aa4_one_run_authorization.json",
+            "field_path": "granted_by",
+            "presence": "DECLARED_NULL",
+            "value": None,
+        },
+        {
+            "label": "evidence",
+            "declared_by": None,
+            "field_path": None,
+            "presence": "NOT_DECLARED",
+            "value": None,
+        },
+        {
+            "label": "certification",
+            "declared_by": "schemas/aa4_d8_closure_record.json",
+            "field_path": "record_kind",
+            "presence": "DECLARED",
+            "value": "D8_CLOSURE_RECORD",
+        },
+    ]
+
+
 def _resolved_record() -> dict:
     return {
-        "schema_version": "1.0.0",
+        "schema_version": "1.1.0",
         "module": "stream_adapter_aa4",
         "stream_id": "aa4",
         "read_state": "RESOLVED",
@@ -55,12 +97,13 @@ def _resolved_record() -> dict:
         "reasons": [],
         "primary_reason": None,
         "detail": _detail(pinned_commit="c40a4eb8cbd78d1023c51e7f59a9b447a130fd8b"),
+        "identity": _identity(),
     }
 
 
 def _blocked_record() -> dict:
     return {
-        "schema_version": "1.0.0",
+        "schema_version": "1.1.0",
         "module": "stream_adapter_cpp3",
         "stream_id": "cpp3",
         "read_state": "BLOCKED",
@@ -97,6 +140,7 @@ def _blocked_record() -> dict:
         ],
         "primary_reason": "PORT_CPP3_CITATION_AMBIGUOUS",
         "detail": _detail(pinned_commit="b51c050f639b1c8dfe9440296021b928f6f8aec6"),
+        "identity": [],
     }
 
 
@@ -152,3 +196,69 @@ def test_a_citation_with_an_unknown_field_is_rejected():
     record["citations"][0]["extra_field"] = "should not be here"
     with pytest.raises(ValidationError, match="Additional properties are not allowed"):
         Draft202012Validator(_schema()).validate(record)
+
+
+def test_an_identity_entry_with_an_unknown_field_is_rejected():
+    record = copy.deepcopy(_resolved_record())
+    record["identity"][0]["extra_field"] = "should not be here"
+    with pytest.raises(ValidationError, match="Additional properties are not allowed"):
+        Draft202012Validator(_schema()).validate(record)
+
+
+def test_an_identity_entry_missing_presence_is_rejected():
+    record = copy.deepcopy(_resolved_record())
+    del record["identity"][0]["presence"]
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(record)
+
+
+def test_an_identity_entry_with_an_out_of_enum_label_is_rejected():
+    record = copy.deepcopy(_resolved_record())
+    record["identity"][0]["label"] = "not_a_real_label"
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(record)
+
+
+def test_an_identity_entry_with_an_out_of_enum_presence_is_rejected():
+    record = copy.deepcopy(_resolved_record())
+    record["identity"][0]["presence"] = "NOT_A_REAL_STATE"
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(record)
+
+
+def test_a_not_declared_identity_entry_with_a_non_null_value_is_rejected():
+    record = copy.deepcopy(_resolved_record())
+    not_declared = record["identity"][3]
+    assert not_declared["presence"] == "NOT_DECLARED"
+    not_declared["value"] = "should be null"
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(record)
+
+
+def test_a_not_declared_identity_entry_with_a_non_null_declared_by_is_rejected():
+    record = copy.deepcopy(_resolved_record())
+    not_declared = record["identity"][3]
+    assert not_declared["presence"] == "NOT_DECLARED"
+    not_declared["declared_by"] = "some/artifact.json"
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(record)
+
+
+def test_a_resolved_record_carrying_four_identity_entries_is_rejected():
+    record = copy.deepcopy(_resolved_record())
+    record["identity"] = record["identity"][:4]
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(record)
+
+
+def test_a_resolved_record_carrying_six_identity_entries_is_rejected():
+    record = copy.deepcopy(_resolved_record())
+    record["identity"].append(copy.deepcopy(record["identity"][0]))
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(record)
+
+
+def test_a_blocked_record_with_an_empty_identity_list_still_validates():
+    record = _blocked_record()
+    assert record["identity"] == []
+    Draft202012Validator(_schema()).validate(record)

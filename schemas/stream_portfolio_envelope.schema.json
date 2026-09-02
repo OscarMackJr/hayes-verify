@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://hayes-verify.local/schemas/stream_portfolio_envelope.schema.json",
   "title": "Stream portfolio envelope",
-  "description": "The read-only per-stream envelope Phase 7's three stream adapters (AA4, Ruby, C++) each return (D7-06). This is a new, standalone schema, deliberately not a widening of the prior v1.0 module-result schema: that older schema pins its module field to an aa4_-prefixed pattern and its mode field to a const STATIC, which would force an aa4_ identity onto the Ruby and C++ adapters -- the identity blurring IDENT-03 exists to prevent. This schema reproduces the allOf/if/then state-to-reason coupling mechanism and the $defs/$ref discipline that older schema established, but this file never $refs across to it, and that older schema is left byte-unchanged by this plan.",
+  "description": "The read-only per-stream envelope Phase 7's three stream adapters (AA4, Ruby, C++) each return (D7-06). This is a new, standalone schema, deliberately not a widening of the prior v1.0 module-result schema: that older schema pins its module field to an aa4_-prefixed pattern and its mode field to a const STATIC, which would force an aa4_ identity onto the Ruby and C++ adapters -- the identity blurring IDENT-03 exists to prevent. This schema reproduces the allOf/if/then state-to-reason coupling mechanism and the $defs/$ref discipline that older schema established, but this file never $refs across to it, and that older schema is left byte-unchanged by this plan. Compatibility statement (plan 08-02): version 1.1.0 adds the required `identity` field, a per-stream map of the five identity kinds (target, authorization, reviewer, evidence, certification) to their DECLARED/DECLARED_NULL/NOT_DECLARED presence (D8-02, D8-05). The three `build_*_stream_envelope` functions in `src/hayes_verify/stream_adapter_{aa4,ruby,cpp3}.py` are the only envelope-producing code paths in this repository, and all three were updated in this same plan to emit `identity` at both of their return sites. No golden fixture, stored artifact, or persisted record anywhere in this tree carries a 1.0.0 envelope (measured: `schema_version: \"1.0.0\"` occurred only as inline fixture data in `tests/test_stream_portfolio_envelope_schema.py`, never as a golden comparison), so no 1.0.0 instance can exist after this change. A consumer may therefore assume every envelope it reads carries `identity` without a version branch.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -16,10 +16,11 @@
     "cross_stream_assertions",
     "reasons",
     "primary_reason",
-    "detail"
+    "detail",
+    "identity"
   ],
   "properties": {
-    "schema_version": { "const": "1.0.0" },
+    "schema_version": { "const": "1.1.0" },
     "module": { "type": "string", "pattern": "^stream_adapter_[a-z0-9_]+$" },
     "stream_id": { "enum": ["aa4", "ruby", "cpp3"] },
     "read_state": { "enum": ["RESOLVED", "BLOCKED"] },
@@ -46,7 +47,11 @@
         { "type": "string" }
       ]
     },
-    "detail": { "$ref": "#/$defs/detail" }
+    "detail": { "$ref": "#/$defs/detail" },
+    "identity": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/identity_entry" }
+    }
   },
   "allOf": [
     {
@@ -81,6 +86,17 @@
       "then": {
         "properties": {
           "stream_recorded_state": { "minItems": 1 }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": ["read_state"],
+        "properties": { "read_state": { "const": "RESOLVED" } }
+      },
+      "then": {
+        "properties": {
+          "identity": { "minItems": 5, "maxItems": 5 }
         }
       }
     }
@@ -192,6 +208,48 @@
           "additionalProperties": { "type": "string" }
         }
       }
+    },
+    "identity_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label", "declared_by", "field_path", "presence", "value"],
+      "properties": {
+        "label": {
+          "enum": ["target", "authorization", "reviewer", "evidence", "certification"]
+        },
+        "declared_by": { "type": ["string", "null"] },
+        "field_path": { "type": ["string", "null"] },
+        "presence": {
+          "enum": ["DECLARED", "DECLARED_NULL", "NOT_DECLARED"]
+        },
+        "value": true
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": ["presence"],
+            "properties": { "presence": { "const": "DECLARED_NULL" } }
+          },
+          "then": {
+            "properties": {
+              "value": { "type": "null" }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": ["presence"],
+            "properties": { "presence": { "const": "NOT_DECLARED" } }
+          },
+          "then": {
+            "properties": {
+              "value": { "type": "null" },
+              "declared_by": { "type": "null" },
+              "field_path": { "type": "null" }
+            }
+          }
+        }
+      ]
     }
   }
 }

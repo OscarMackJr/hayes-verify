@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hayes-verify.local/schemas/portfolio_certification_outcome.schema.json",
+  "title": "Portfolio certification outcome",
+  "description": "CERT-02's deciding artifact (D9-06): the refusal-only outcome of `src/hayes_verify/portfolio_certification_gate.py::evaluate_portfolio_certification`, run over the three shipped portfolio envelopes. This is a new, standalone schema -- a sibling to, and deliberately separate from, `schemas/portfolio_coverage_matrix.schema.json` (CERT-02's distinctness requirement: two artifacts, one for reporting and one for deciding, each with its own schema). `additionalProperties: false` at the root and on every $def, with `required` naming exactly `schema_version`/`outcome_kind`/`outcome`/`refusals` -- negative control: `tests/test_portfolio_certification_outcome_schema.py::test_an_unknown_root_key_is_rejected`. `outcome`'s enum has exactly two members and neither is an affirmative verdict: the strongest value this gate can ever hold is that a recommendation is prepared and no ruling has been performed. The `allOf`/`if`/`then` block below couples `outcome` to `refusals` in both directions, so a BLOCKED outcome with no refusal and a RECOMMENDATION_PREPARED outcome carrying one are both structurally invalid. This schema never $refs `schemas/portfolio_coverage_matrix.schema.json` or `schemas/stream_portfolio_envelope.schema.json`, and neither of those files is touched by this plan.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "outcome_kind", "outcome", "refusals"],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "outcome_kind": { "const": "portfolio_certification_outcome" },
+    "outcome": {
+      "description": "Refusal-only by design (D9-06): exactly two members, and neither is an affirmative verdict of any kind -- there is no `default` and no third member. `RECOMMENDATION_PREPARED` means only that a recommendation is prepared and that no ruling has been performed; it is never itself a certification. Negative control: `tests/test_portfolio_certification_outcome_schema.py::test_an_affirmative_outcome_value_is_rejected`.",
+      "enum": ["BLOCKED", "RECOMMENDATION_PREPARED"]
+    },
+    "refusals": {
+      "description": "At most one refusal per stream, never more than three. Negative control: `tests/test_portfolio_certification_outcome_schema.py::test_more_than_three_refusals_is_rejected`.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/refusal" },
+      "maxItems": 3
+    }
+  },
+  "allOf": [
+    {
+      "$comment": "Negative control: tests/test_portfolio_certification_outcome_schema.py::test_a_blocked_outcome_with_no_refusal_is_rejected.",
+      "if": {
+        "required": ["outcome"],
+        "properties": { "outcome": { "const": "BLOCKED" } }
+      },
+      "then": {
+        "properties": { "refusals": { "minItems": 1 } }
+      }
+    },
+    {
+      "$comment": "Negative control: tests/test_portfolio_certification_outcome_schema.py::test_a_prepared_outcome_carrying_a_refusal_is_rejected.",
+      "if": {
+        "required": ["outcome"],
+        "properties": { "outcome": { "const": "RECOMMENDATION_PREPARED" } }
+      },
+      "then": {
+        "properties": { "refusals": { "maxItems": 0 } }
+      }
+    }
+  ],
+  "$defs": {
+    "refusal": {
+      "description": "Exactly `stream_id` and `code`. `stream_id` is one of the three streams; `code` is one of the five `CERTIFICATION_`-prefixed reason codes -- CERT-02's three refusal conditions plus the two structural codes for envelope malformation and schema-version drift. Negative controls: `tests/test_portfolio_certification_outcome_schema.py::test_a_refusal_naming_an_unknown_stream_is_rejected` and `::test_a_refusal_code_outside_the_five_is_rejected`.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stream_id", "code"],
+      "properties": {
+        "stream_id": { "enum": ["aa4", "ruby", "cpp3"] },
+        "code": {
+          "enum": [
+            "CERTIFICATION_ENVELOPE_MALFORMED",
+            "CERTIFICATION_ENVELOPE_SCHEMA_VERSION_DRIFTED",
+            "CERTIFICATION_STREAM_UNREADABLE",
+            "CERTIFICATION_STREAM_BLOCKED",
+            "CERTIFICATION_STREAM_EVIDENCE_INCOMPLETE"
+          ]
+        }
+      }
+    }
+  }
+}

@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v2.0
 milestone_name: Portfolio Convergence
 status: executing
-stopped_at: 08-03 complete -- independent re-read byte comparison landed for all three streams, ready for 08-04
-last_updated: "2026-09-02T04:40:20.758Z"
+stopped_at: 08-04 complete -- IDENT-02's MERGED and COLLAPSED verbs executable, ready for 08-05 (AVERAGED verb)
+last_updated: "2026-09-02T05:22:02.083Z"
 last_activity: 2026-09-02
 progress:
   total_phases: 3
   completed_phases: 1
   total_plans: 17
-  completed_plans: 13
-  percent: 76
+  completed_plans: 14
+  percent: 82
 ---
 
 # Project State
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 ## Current Position
 
 Phase: 08 (identity-preservation-non-substitution) — EXECUTING
-Plan: 4 of 7
+Plan: 5 of 7
 Status: Ready to execute
   developer's verbatim response was "Decline to rule now". Recorded as RULING NOT PERFORMED under
   Task 3's own heading in 07-10-SUMMARY.md, with no reason stated and none inferred. Per
@@ -124,6 +124,7 @@ Last activity: 2026-09-02
 | Phase 08 P01 | 35min | 2 tasks | 2 files |
 | Phase 08 P02 | 90min | 3 tasks | 9 files |
 | Phase 08 P03 | 70min | 3 tasks | 3 files |
+| Phase 08 P04 | 75min | 3 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -273,6 +274,8 @@ Recent decisions affecting current work:
 - [Phase 08]: 08-01: CR-01 closed by deriving declared_fields' review_git_blob_oid membership from primary_record (presence check, never truthiness), mirroring the required_evidence_commits derivation two lines above — 07-VERIFICATION.md recorded CR-01 as open: the unconditional {review_git_blob_oid} literal made PORT_CPP3_CITATION_SET_DIVERGED structurally incapable of firing when the record dropped that field; the new regression test was observed RED against the unrepaired adapter before the fix landed
 - [Phase 08]: 08-02: NOT_DECLARED identity entries null declared_by/field_path uniformly, whether IDENTITY_SOURCES names no field at all or a real record unexpectedly lacks a named field -- both are the same schema-constrained presence state, not two different rules
 - [Phase 08]: 08-03: rephrased the walker docstrings in all three adapter test files to describe the adapter's dotted-field walker by role rather than by its literal name, after the plan's own grep acceptance criterion caught the literal appearing in prose explaining why it is not imported
+- [Phase 08-04]: Test names for the three contaminating-variant tests each contain the literal substring 'provenance' rather than 'variant'/'contaminat' alone -- pytest -k selects against collected test item names, not helper-function names or docstrings
+- [Phase 08-04]: Synthetic collapsed trio uses three distinct stream-pairs (one per collapse shape) so the non-vacuity control cannot pass by accident if the detector only notices whichever shape is checked first
 
 ### Pending Todos
 
@@ -354,8 +357,8 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-09-02T04:40:20.708Z
-Stopped at: 08-03 complete -- independent re-read byte comparison landed for all three streams, ready for 08-04
+Last session: 2026-09-02T05:22:02.035Z
+Stopped at: 08-04 complete -- IDENT-02's MERGED and COLLAPSED verbs executable, ready for 08-05 (AVERAGED verb)
 criteria**, 0 gaps, 0 blockers. Every claim re-measured against the live tree at `96b274e060`
 rather than quoted from SUMMARYs: the ten gates the implementation review cites were re-run
 individually (10 passed), all four pin attestations re-executed (all exit 0), the preservation

@@ -20,7 +20,7 @@ prerequisites are all outside this repository's power to change. All three evide
 this repository's object store — verified, not assumed.
 
 - [x] Phase 7: Stream Evidence Readers (10/10 plans) — completed 2026-09-02
-- [ ] Phase 8: Identity Preservation & Non-Substitution (3/7 plans)
+- [ ] Phase 8: Identity Preservation & Non-Substitution (4/7 plans)
 - [ ] Phase 9: Coverage Matrix & Portfolio Certification Gate (0/? plans)
 
 #### Phase 7: Stream Evidence Readers
@@ -99,7 +99,7 @@ Plans:
 - [x] 08-03-PLAN.md — IDENT-01's independent re-read, two legs per stream
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 08-04-PLAN.md — Runtime provenance binding, the MERGED offenders, the COLLAPSED control
+- [x] 08-04-PLAN.md — Runtime provenance binding, the MERGED offenders, the COLLAPSED control
 
 **Wave 5** *(blocked on Wave 4 completion)*
 - [ ] 08-05-PLAN.md — IDENT-02's AVERAGED verb: the AST no-arithmetic gate and its non-vacuity control

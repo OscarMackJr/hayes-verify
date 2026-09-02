@@ -50,7 +50,7 @@ discharged when every requirement decomposing from it is verified.
       identity is carried through unchanged and is byte-comparable to its source artifact
 - [x] **IDENT-02**: The layer cannot merge, average, or collapse two streams' identities into a
       single portfolio identity, proven by a negative control that fails if it ever does
-- [ ] **IDENT-03**: One stream's authority is never substituted for another's — a CPP3 or RB-6G18
+- [x] **IDENT-03**: One stream's authority is never substituted for another's — a CPP3 or RB-6G18
       result cannot satisfy an AA4 assertion, and the gate fails if a portfolio claim rests on the
       wrong stream's authority
 
@@ -113,7 +113,7 @@ newly tempting to cross:
 | ADAPT-05 | Phase 7. Stream Evidence Readers | Complete |
 | IDENT-01 | Phase 8. Identity Preservation & Non-Substitution | Complete |
 | IDENT-02 | Phase 8. Identity Preservation & Non-Substitution | Complete |
-| IDENT-03 | Phase 8. Identity Preservation & Non-Substitution | Planned |
+| IDENT-03 | Phase 8. Identity Preservation & Non-Substitution | Complete |
 | REF-01 | Phase 7. Stream Evidence Readers | Complete |
 | REF-02 | Phase 8. Identity Preservation & Non-Substitution | Planned |
 | REF-03 | Phase 8. Identity Preservation & Non-Substitution | Planned |

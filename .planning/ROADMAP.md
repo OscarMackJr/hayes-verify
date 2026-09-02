@@ -93,7 +93,7 @@ Plans:
 - [x] 08-01-PLAN.md — CR-01's fail-open citation arm repaired before IDENT-01 is built on it
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 08-02-PLAN.md — The identity map: envelope schema 1.1.0, manifest bindings, all three adapters
+- [x] 08-02-PLAN.md — The identity map: envelope schema 1.1.0, manifest bindings, all three adapters
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 08-03-PLAN.md — IDENT-01's independent re-read, two legs per stream

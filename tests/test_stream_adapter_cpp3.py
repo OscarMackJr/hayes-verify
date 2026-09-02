@@ -196,6 +196,37 @@ def test_module_constants_match_the_manifest_pinned_values():
     assert [c["stated_sha256_field"] for c in module.CITATIONS] == [
         c["stated_sha256_field"] for c in cpp3_entry["citations"]
     ]
+
+
+_IDENTITY_LABEL_ORDER = ["target", "authorization", "reviewer", "evidence", "certification"]
+
+
+def test_the_identity_sources_match_the_manifest_identity_block():
+    """D8-09's constant-level provenance half (D8-06): the adapter's duplicated IDENTITY_SOURCES
+    must equal the manifest's own cpp3.identity block, by equality never containment, so a
+    reordering is caught and not just a membership change.
+
+    Asserts only field paths, never values -- in particular this test never reads or compares the
+    value the reviewer field path (`review_authorization.approver`) resolves to, per this plan's
+    personal-identifier rule."""
+    manifest_identity = _manifest_data()["streams"]["cpp3"]["identity"]
+
+    assert list(manifest_identity.keys()) == _IDENTITY_LABEL_ORDER
+
+    module_labels = [entry[0] for entry in module.IDENTITY_SOURCES]
+    assert module_labels == _IDENTITY_LABEL_ORDER
+
+    for label, artifact_path, field_path in module.IDENTITY_SOURCES:
+        manifest_entry = manifest_identity[label]
+        assert manifest_entry["artifact_path"] == artifact_path
+        assert manifest_entry["field_path"] == field_path
+        # A half-null binding cannot be written: artifact_path is None iff field_path is None.
+        assert (artifact_path is None) == (field_path is None)
+        # The constant-level half of D8-06's provenance binding (plan 08-04 adds the runtime half):
+        # every non-null artifact_path this adapter's identity map cites is one of its own
+        # ARTIFACT_PATHS, never another stream's artifact.
+        if artifact_path is not None:
+            assert artifact_path in module.ARTIFACT_PATHS
     assert all(field is None for field in [c["stated_sha256_field"] for c in module.CITATIONS])
 
 

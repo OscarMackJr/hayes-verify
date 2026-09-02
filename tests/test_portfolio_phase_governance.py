@@ -48,6 +48,8 @@ file already uses for the CPP3 approver-identifier token above, per D9-08.
 
 from __future__ import annotations
 
+import ast
+import copy
 import json
 from pathlib import Path
 
@@ -61,6 +63,7 @@ from test_d8_closure_interpreter_binding import (
 )
 from test_stream_phase_governance import _declared_port_codes, _phase_test_surface
 
+from hayes_verify import stream_adapter_aa4, stream_adapter_cpp3, stream_adapter_ruby
 from hayes_verify.portfolio_coverage_matrix import (
     CELL_KEYS,
     IDENTITY_LABELS,
@@ -722,4 +725,273 @@ def test_the_span_detector_fires_on_a_synthetic_portfolio_row() -> None:
     assert word_keys == {"summary"}, (
         f"non-vacuity control failed: the set-level word detector did not report the planted key, "
         f"found only {word_keys}"
+    )
+
+
+# ---- Task 3: D9-02's derivational anti-fusion gate -----------------------------------------------
+#
+# `_PortfolioArithmeticVisitor` copies `_ArithmeticVisitor`'s structure from
+# `tests/test_stream_phase_governance.py` (T-8-34/T-8-35) rather than importing it -- widening that
+# gate's scope to Phase 9's own modules is exactly what 06-CONTEXT.md's copy-and-scope convention
+# forbids (T-9-h). `git diff --quiet -- tests/test_stream_phase_governance.py` staying clean is this
+# task's own acceptance criterion, re-confirming the original is never touched or widened.
+
+_PORTFOLIO_ARITHMETIC_OPS: tuple[type[ast.operator], ...] = (
+    ast.Add,
+    ast.Sub,
+    ast.Mult,
+    ast.Div,
+    ast.FloorDiv,
+    ast.Mod,
+    ast.Pow,
+)
+
+# The built-in sum, min, max, round, abs and divmod, plus any attribute call on `statistics` --
+# pinned by `==` in the non-vacuity control below. `len` is deliberately **not** forbidden: it is
+# the cardinality of one stream's own list, never a combination of two streams' values, and the
+# single-stream property is separately enforced by plan 09-02 Task 2's provenance assertions and by
+# `test_the_matrix_carries_no_row_or_column_that_spans_the_streams` above.
+_FORBIDDEN_PORTFOLIO_CALLEES: frozenset[str] = frozenset(
+    {"sum", "min", "max", "round", "abs", "divmod"}
+)
+
+_PORTFOLIO_ARITHMETIC_MODULE_SCOPE: str = "<module>"
+
+
+class _PortfolioArithmeticVisitor(ast.NodeVisitor):
+    """Walks a module's AST collecting every arithmetic `BinOp`, every arithmetic `AugAssign`, and
+    every call whose callee is one of `_FORBIDDEN_PORTFOLIO_CALLEES` (a bare `ast.Name` callee) or
+    an attribute call on a name literally spelled `statistics` (any attribute -- `statistics.mean`,
+    `statistics.fmean`, or any other, all forbidden alike, per this plan's own action text). Each
+    finding is recorded as `(enclosing_function_name, kind, operator_or_callee_name)`, tracked with
+    the same name-stack-pushed-in-`visit_FunctionDef` shape `_ArithmeticVisitor` uses."""
+
+    def __init__(self) -> None:
+        self.found: list[tuple[str, str, str]] = []
+        self._function_stack: list[str] = [_PORTFOLIO_ARITHMETIC_MODULE_SCOPE]
+
+    def _enclosing(self) -> str:
+        return self._function_stack[-1]
+
+    def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
+        self._function_stack.append(node.name)
+        self.generic_visit(node)
+        self._function_stack.pop()
+
+    def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
+        self._function_stack.append(node.name)
+        self.generic_visit(node)
+        self._function_stack.pop()
+
+    def visit_BinOp(self, node: ast.BinOp) -> None:
+        if isinstance(node.op, _PORTFOLIO_ARITHMETIC_OPS):
+            self.found.append((self._enclosing(), "BinOp", type(node.op).__name__))
+        self.generic_visit(node)
+
+    def visit_AugAssign(self, node: ast.AugAssign) -> None:
+        if isinstance(node.op, _PORTFOLIO_ARITHMETIC_OPS):
+            self.found.append((self._enclosing(), "AugAssign", type(node.op).__name__))
+        self.generic_visit(node)
+
+    def visit_Call(self, node: ast.Call) -> None:
+        callee_name: str | None = None
+        if isinstance(node.func, ast.Name) and node.func.id in _FORBIDDEN_PORTFOLIO_CALLEES:
+            callee_name = node.func.id
+        elif (
+            isinstance(node.func, ast.Attribute)
+            and isinstance(node.func.value, ast.Name)
+            and node.func.value.id == "statistics"
+        ):
+            callee_name = f"statistics.{node.func.attr}"
+        if callee_name is not None:
+            self.found.append((self._enclosing(), "Call", callee_name))
+        self.generic_visit(node)
+
+
+def _scan_portfolio_arithmetic(source_text: str) -> dict[tuple[str, str], int]:
+    """Parse `source_text` and return every finding as a `(enclosing_function_name,
+    operator_or_callee_name)` -> occurrence-count mapping for this one source string. The real-
+    surface gate below prefixes each key with the file's own repo-relative path to build the full
+    `_ARITHMETIC_EXEMPTIONS`-shaped mapping."""
+    visitor = _PortfolioArithmeticVisitor()
+    visitor.visit(ast.parse(source_text))
+    findings: dict[tuple[str, str], int] = {}
+    for enclosing, _kind, name in visitor.found:
+        key = (enclosing, name)
+        findings[key] = findings.get(key, 0) + 1
+    return findings
+
+
+def test_the_arithmetic_visitor_fires_on_synthetic_offenders() -> None:
+    """T-9-b's mandatory non-vacuity control. Every offender below is a source string built in this
+    test body; none is read from any file under `src/`. This is the entire point of this task's own
+    boundary: the visitor must be proven capable of firing before the real-surface gate below ever
+    trusts it to assert an absence against real Phase 9 source."""
+    assert _FORBIDDEN_PORTFOLIO_CALLEES == frozenset(
+        {"sum", "min", "max", "round", "abs", "divmod"}
+    )
+
+    def _findings(source: str) -> dict[tuple[str, str], int]:
+        return _scan_portfolio_arithmetic(source)
+
+    # Offender 1: a plain BinOp addition of two stream values.
+    addition_findings = _findings(
+        "def build_column():\n"
+        "    computed = aa4_cell_value + ruby_cell_value\n"
+        "    return computed\n"
+    )
+    assert addition_findings.get(("build_column", "Add"), 0) == 1
+
+    # Offender 2: an augmented subtraction.
+    aug_assign_findings = _findings(
+        "def build_column():\n"
+        "    computed = aa4_cell_value\n"
+        "    computed -= ruby_cell_value\n"
+        "    return computed\n"
+    )
+    assert aug_assign_findings.get(("build_column", "Sub"), 0) == 1
+
+    # Offender 3: the forbidden built-in sum over a list.
+    sum_findings = _findings("def build_column():\n    return sum(stream_cell_values)\n")
+    assert sum_findings.get(("build_column", "sum"), 0) == 1
+
+    # Offender 4: any attribute call on `statistics`, proving the callee leg is not limited to a
+    # fixed attribute name.
+    statistics_findings = _findings(
+        "def build_column():\n    return statistics.mean(stream_cell_values)\n"
+    )
+    assert statistics_findings.get(("build_column", "statistics.mean"), 0) == 1
+
+    # Control: a clean synthetic source containing only a len() call must report nothing.
+    clean_findings = _findings("def build_column():\n    return len(stream_cell_values)\n")
+    assert clean_findings == {}, f"len() must never be reported as an offender: {clean_findings}"
+
+
+def _portfolio_arithmetic_surface() -> tuple[Path, ...]:
+    """Every `src/hayes_verify/portfolio_*.py` module -- the same derived surface Task 1's absence
+    sweep uses."""
+    return _portfolio_module_files()
+
+
+# Keyed by (repo_relative_path, enclosing_function_name, operator_or_callee_name), mapping to an
+# occurrence count. Asserted by EQUALITY below (never containment), so a first arithmetic node
+# anywhere in Phase 9's own modules fails rather than being silently absorbed.
+#
+# Measured against the real tree, not assumed: `_PortfolioArithmeticVisitor` finds no arithmetic
+# anywhere in Phase 9's own modules today -- `build_coverage_matrix` (plan 09-02) counts with
+# `len()` alone, forbidden by neither the operator set nor the callee set above -- so this map is
+# genuinely empty. If a future plan's module introduces a real, justified derivation, the new entry
+# must carry its own in-line comment here, per this map's own discipline (the shape
+# `tests/test_stream_phase_governance.py::_ARITHMETIC_EXEMPTIONS` already carries).
+_ARITHMETIC_EXEMPTIONS: dict[tuple[str, str, str], int] = {}
+
+
+def test_no_portfolio_module_derives_a_value_by_arithmetic() -> None:
+    """T-9-b's enforcing check. Equality, never containment, against `_ARITHMETIC_EXEMPTIONS` -- a
+    containment check would let a first arithmetic node quietly appear."""
+    surface = _portfolio_arithmetic_surface()
+    assert surface, "portfolio arithmetic surface must not be empty"
+
+    findings: dict[tuple[str, str, str], int] = {}
+    for path in surface:
+        relative = path.resolve().relative_to(REPO_ROOT).as_posix()
+        per_file = _scan_portfolio_arithmetic(path.read_text(encoding="utf-8"))
+        for (enclosing, name), count in per_file.items():
+            key = (relative, enclosing, name)
+            findings[key] = findings.get(key, 0) + count
+
+    assert findings == _ARITHMETIC_EXEMPTIONS, (
+        f"arithmetic findings drifted from the pinned exemption map. "
+        f"Newly found or widened: "
+        f"{ {k: v for k, v in findings.items() if _ARITHMETIC_EXEMPTIONS.get(k) != v} }; "
+        f"missing (pinned but not found): "
+        f"{ {k: v for k, v in _ARITHMETIC_EXEMPTIONS.items() if findings.get(k) != v} }"
+    )
+
+
+def _strings_in(node: object) -> list[str]:
+    """Recursively collect every string value found anywhere beneath `node`."""
+    strings: list[str] = []
+    if isinstance(node, dict):
+        for value in node.values():
+            strings.extend(_strings_in(value))
+    elif isinstance(node, list):
+        for item in node:
+            strings.extend(_strings_in(item))
+    elif isinstance(node, str):
+        strings.append(node)
+    return strings
+
+
+def _derive_reason_prefix(codes: tuple[str, ...]) -> str:
+    """The longest common leading substring shared by every code in `codes`, computed structurally
+    (never typed as a literal) so a future rename cannot silently drift from this gate's own
+    assumption."""
+    assert codes, "cannot derive a prefix from an empty code tuple"
+    prefix = codes[0]
+    for code in codes[1:]:
+        while not code.startswith(prefix):
+            prefix = prefix[:-1]
+    return prefix
+
+
+def _column_vocabulary_offenders(
+    matrix: dict, prefixes_by_stream: dict[str, str], modules_by_stream: dict[str, str]
+) -> dict[str, list[str]]:
+    """D8-08's COLLAPSED vocabulary-disjointness assertion re-applied one layer up (D9-02). For
+    each stream's own column, collects every string that begins with another stream's own derived
+    reason-code prefix, or that equals another stream's own adapter module name."""
+    offenders: dict[str, list[str]] = {}
+    for stream_id in STREAM_IDS:
+        column = matrix["streams"][stream_id]
+        other_streams = [candidate for candidate in STREAM_IDS if candidate != stream_id]
+        found: list[str] = []
+        for text in _strings_in(column):
+            for other in other_streams:
+                if text.startswith(prefixes_by_stream[other]) or text == modules_by_stream[other]:
+                    found.append(text)
+        if found:
+            offenders[stream_id] = found
+    return offenders
+
+
+def _portfolio_prefixes_and_modules_by_stream() -> tuple[dict[str, str], dict[str, str]]:
+    prefixes_by_stream = {
+        "aa4": _derive_reason_prefix(stream_adapter_aa4.PRIMARY_REASON_PRECEDENCE),
+        "ruby": _derive_reason_prefix(stream_adapter_ruby.PRIMARY_REASON_PRECEDENCE),
+        "cpp3": _derive_reason_prefix(stream_adapter_cpp3.PRIMARY_REASON_PRECEDENCE),
+    }
+    modules_by_stream = {
+        "aa4": stream_adapter_aa4.MODULE_NAME,
+        "ruby": stream_adapter_ruby.MODULE_NAME,
+        "cpp3": stream_adapter_cpp3.MODULE_NAME,
+    }
+    return prefixes_by_stream, modules_by_stream
+
+
+def test_no_matrix_column_carries_another_streams_vocabulary(real_matrix: dict) -> None:
+    """T-9-b's second leg -- D8-08's COLLAPSED check re-applied one layer up. Builds the matrix from
+    the three real envelopes and asserts, for each stream column, that no string anywhere in it
+    begins with another stream's reason prefix or names another stream's adapter module. Both are
+    derived from the adapters themselves (`_derive_reason_prefix`, `.MODULE_NAME`), never typed, so
+    the assertion cannot drift from the source of truth."""
+    prefixes_by_stream, modules_by_stream = _portfolio_prefixes_and_modules_by_stream()
+    offenders = _column_vocabulary_offenders(real_matrix, prefixes_by_stream, modules_by_stream)
+    assert offenders == {}, f"stream column(s) carry another stream's vocabulary: {offenders}"
+
+
+def test_the_column_vocabulary_detector_fires_on_a_contaminated_column(real_matrix: dict) -> None:
+    """Mandatory non-vacuity control. Plants another stream's reason prefix into a copied column in
+    this test body and asserts the same predicate reports it."""
+    prefixes_by_stream, modules_by_stream = _portfolio_prefixes_and_modules_by_stream()
+
+    contaminated = copy.deepcopy(real_matrix)
+    contaminated["streams"]["aa4"]["cells"]["read_state"]["value"] = (
+        prefixes_by_stream["ruby"] + "SYNTHETIC_CONTAMINATION"
+    )
+
+    offenders = _column_vocabulary_offenders(contaminated, prefixes_by_stream, modules_by_stream)
+    assert offenders != {}, "non-vacuity control failed: the contaminated column was not detected"
+    assert offenders.get("aa4"), (
+        f"non-vacuity control failed: expected the contamination under column 'aa4', got {offenders}"
     )

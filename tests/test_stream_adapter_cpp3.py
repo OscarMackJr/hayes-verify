@@ -25,13 +25,19 @@ file restating that value, and this file's own synthetic data is written so as t
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 from pathlib import Path
+from typing import Any
 
 from jsonschema import Draft202012Validator
 
 from hayes_verify import stream_adapter_cpp3 as module
-from hayes_verify.stream_git_object_provider import StreamObjectSnapshotProvider
+from hayes_verify.stream_git_object_provider import (
+    REPOSITORY_ROOT,
+    StreamObjectSnapshotProvider,
+    read_blob_bytes_at,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SCHEMA_PATH = REPO_ROOT / "schemas" / "stream_portfolio_envelope.schema.json"
@@ -228,6 +234,169 @@ def test_the_identity_sources_match_the_manifest_identity_block():
         if artifact_path is not None:
             assert artifact_path in module.ARTIFACT_PATHS
     assert all(field is None for field in [c["stated_sha256_field"] for c in module.CITATIONS])
+
+
+# ---- D8-03: independent re-read byte comparison -----------------------------------------------
+
+
+def _independent_walk(parsed: dict, field_path: str) -> tuple[Any, bool]:
+    """Walk `field_path` (dot-separated) through `parsed`.
+
+    Written fresh in this file (copied in shape, never imported) rather than the adapter's own
+    equivalent dotted-field walker: a walk borrowed from the module under test would prove only
+    that the adapter agrees with itself, not that its carried identity value matches an
+    independently-parsed re-read of the pinned blob (D8-03). Returns `(value, present)` --
+    `present` is decided by key membership, never by truthiness.
+    """
+    current: Any = parsed
+    for part in field_path.split("."):
+        if not isinstance(current, dict) or part not in current:
+            return None, False
+        current = current[part]
+    return current, True
+
+
+def test_the_independent_walk_can_distinguish_a_present_null_from_an_absent_key():
+    """Non-vacuity control for `_independent_walk` itself, before it is trusted to drive the
+    comparison tests below."""
+    sample = {"a": None, "b": {"c": 1}, "d": "not_a_dict"}
+    assert _independent_walk(sample, "a") == (None, True)
+    assert _independent_walk(sample, "z") == (None, False)
+    assert _independent_walk(sample, "d.e") == (None, False)
+
+
+def test_every_declared_identity_value_equals_an_independent_reread():
+    """D8-03 leg 1, CPP3's own three declared identity values (authorization, reviewer,
+    evidence), re-read directly through git and parsed by this file's own walker -- never through
+    the adapter under test. The reviewer entry's *value* is a personal e-mail address; this loop
+    compares it (`envelope_value == independently_reread_value`) without either side ever being a
+    literal written into this file."""
+    envelope = module.build_cpp3_stream_envelope(snapshot_seam=_real_seam())
+    compared = 0
+    for entry in envelope["identity"]:
+        if entry["presence"] == "NOT_DECLARED":
+            assert entry["declared_by"] is None
+            assert entry["field_path"] is None
+            assert entry["value"] is None
+            continue
+
+        raw_bytes = read_blob_bytes_at(
+            module.PINNED_COMMIT, entry["declared_by"], repository_root=REPOSITORY_ROOT
+        )
+        assert raw_bytes is not None
+        independently_parsed = json.loads(raw_bytes)
+        walked_value, present = _independent_walk(independently_parsed, entry["field_path"])
+        assert present
+
+        if entry["presence"] == "DECLARED_NULL":
+            assert walked_value is None
+            assert entry["value"] is None
+        else:
+            assert entry["presence"] == "DECLARED"
+            assert walked_value == entry["value"]
+            assert walked_value is not None
+        compared += 1
+
+    assert compared == 3
+
+
+def test_every_declared_identity_value_sits_in_a_blob_whose_hash_the_envelope_records():
+    """D8-03 leg 2: the blob containing each identity value hashes to the envelope's own
+    `detail.blob_sha256_by_artifact` entry, and that hash is over raw bytes rather than a
+    re-serialised parse (the shipped D7-14 non-circularity guard, kept here). CPP3 carries only
+    one artifact, so the distinct-artifact count is exactly 1."""
+    envelope = module.build_cpp3_stream_envelope(snapshot_seam=_real_seam())
+    distinct_artifacts: set[str] = set()
+    for entry in envelope["identity"]:
+        if entry["presence"] == "NOT_DECLARED":
+            continue
+
+        artifact_path = entry["declared_by"]
+        raw_bytes = read_blob_bytes_at(
+            module.PINNED_COMMIT, artifact_path, repository_root=REPOSITORY_ROOT
+        )
+        assert raw_bytes is not None
+        raw_sha256 = hashlib.sha256(raw_bytes).hexdigest()
+        assert raw_sha256 == envelope["detail"]["blob_sha256_by_artifact"][artifact_path]
+
+        parsed = json.loads(raw_bytes)
+        reserialized_sha256 = hashlib.sha256(
+            json.dumps(parsed, sort_keys=True).encode("utf-8")
+        ).hexdigest()
+        assert raw_sha256 != reserialized_sha256
+
+        distinct_artifacts.add(artifact_path)
+
+    assert len(distinct_artifacts) == 1
+
+
+def test_the_identity_presence_classes_match_the_measured_record():
+    """T-8-19's non-collapse control: the full ordered `(label, presence)` list, asserted by
+    equality against an ordered list -- never a set -- so a change in either direction fails."""
+    envelope = module.build_cpp3_stream_envelope(snapshot_seam=_real_seam())
+    observed = [(entry["label"], entry["presence"]) for entry in envelope["identity"]]
+    assert observed == [
+        ("target", "NOT_DECLARED"),
+        ("authorization", "DECLARED"),
+        ("reviewer", "DECLARED"),
+        ("evidence", "DECLARED"),
+        ("certification", "NOT_DECLARED"),
+    ]
+
+
+def test_the_reviewer_identity_is_verified_without_writing_its_value():
+    """CPP3's reviewer value is a personal e-mail address (T-8-18). Only relational facts about
+    it are asserted here -- its field path, its presence, that it equals an independent re-read,
+    that it is a non-empty string -- and this test additionally asserts, of its own source text,
+    that the value is never a substring of this file. That last assertion is a self-check: it
+    makes this file structurally unable to acquire the literal in a later edit without turning
+    red, stronger than relying on the phase-wide sweep
+    (`tests/test_stream_phase_governance.py::test_no_phase_seven_file_carries_the_cpp3_approver_
+    identifier`) alone."""
+    envelope = module.build_cpp3_stream_envelope(snapshot_seam=_real_seam())
+    reviewer_entry = next(entry for entry in envelope["identity"] if entry["label"] == "reviewer")
+    assert reviewer_entry["field_path"] == "review_authorization.approver"
+    assert reviewer_entry["presence"] == "DECLARED"
+
+    raw_bytes = read_blob_bytes_at(
+        module.PINNED_COMMIT, reviewer_entry["declared_by"], repository_root=REPOSITORY_ROOT
+    )
+    assert raw_bytes is not None
+    independently_parsed = json.loads(raw_bytes)
+    walked_value, present = _independent_walk(independently_parsed, reviewer_entry["field_path"])
+    assert present
+    assert walked_value == reviewer_entry["value"]
+    assert isinstance(reviewer_entry["value"], str)
+    assert reviewer_entry["value"] != ""
+
+    this_file_source = Path(__file__).read_text(encoding="utf-8")
+    assert reviewer_entry["value"] not in this_file_source
+
+
+def test_the_evidence_identity_is_the_field_cr01_left_unguarded():
+    """IDENT-01's CPP3 evidence arm rests on the divergence gate CR-01
+    (`07-VERIFICATION.md` § Post-Review Corrections, repaired in plan 08-01) -- before that
+    repair, `PORT_CPP3_CITATION_SET_DIVERGED` could not fire when the record dropped
+    `review_git_blob_oid` (see
+    `test_a_record_that_no_longer_declares_review_git_blob_oid_diverges` above)."""
+    envelope = module.build_cpp3_stream_envelope(snapshot_seam=_real_seam())
+    evidence_entry = next(entry for entry in envelope["identity"] if entry["label"] == "evidence")
+    assert evidence_entry["field_path"] == "review_git_blob_oid"
+    assert evidence_entry["presence"] == "DECLARED"
+
+    raw_bytes = read_blob_bytes_at(
+        module.PINNED_COMMIT, evidence_entry["declared_by"], repository_root=REPOSITORY_ROOT
+    )
+    assert raw_bytes is not None
+    independently_parsed = json.loads(raw_bytes)
+    walked_value, present = _independent_walk(independently_parsed, evidence_entry["field_path"])
+    assert present
+    assert walked_value == evidence_entry["value"]
+
+    citation = next(
+        c for c in envelope["citations"] if c["cited_by_field"] == "review_git_blob_oid"
+    )
+    assert citation["object_name"] == evidence_entry["value"]
 
 
 # ---- Positive path: real provider, real object store, no monkeypatch -------------------------

@@ -1,10 +1,11 @@
 ---
 phase: 8
 slug: identity-preservation-non-substitution
-status: open_threats
-threats_open: 7
+status: verified
+threats_open: 0
 asvs_level: 1
 created: 2026-09-02
+updated: 2026-09-02
 ---
 
 # Phase 8 — Security
@@ -56,7 +57,7 @@ the 67 (identical disposition and rationale in every plan; verified once, see §
 | T-8-01 | Repudiation | mitigate | CLOSED | `tests/test_stream_adapter_cpp3.py:699 test_a_record_that_no_longer_declares_review_git_blob_oid_diverges` — present, exercises `declared_fields` |
 | T-8-02 | Tampering | mitigate | CLOSED | `tests/test_stream_adapter_cpp3.py:680 test_a_citation_the_manifest_pins_but_the_record_no_longer_declares_diverges` — present |
 | T-8-03 | Tampering | mitigate | CLOSED | `git diff --quiet -- pyproject.toml src/hayes_verify/contracts.py` — re-run by this audit, exit 0 |
-| T-8-04 | Spoofing | mitigate | **OPEN** | See § Open — "Bare python" gate is Phase-7-scoped only |
+| T-8-04 | Spoofing | mitigate | CLOSED (2026-09-02 re-audit) | `tests/test_stream_phase_governance.py:593 test_no_phase_eight_plan_invokes_a_bare_python` and `:614 test_every_phase_eight_plan_contributes_at_least_one_bound_invocation`, scoped via `_PHASE_EIGHT_DIR`/`_PHASE_EIGHT_PLAN_GLOB`/`_PHASE_EIGHT_EXPECTED_PLAN_COUNT=7`; both re-run by this audit, 2 passed. See § Re-Audit 2026-09-02 |
 | T-8-05 | Information disclosure | accept | CLOSED | Rationale recorded in register; `test_no_phase_seven_file_carries_the_cpp3_approver_identifier` re-confirmed present and green |
 
 ### 08-02 — Schema `identity` field + adapter wiring (9 rows)
@@ -70,7 +71,7 @@ the 67 (identical disposition and rationale in every plan; verified once, see §
 | T-8-10 | Information disclosure | mitigate | CLOSED | `test_no_phase_seven_file_carries_the_cpp3_approver_identifier` present; WR-04 fix widened its sweep to include Phase 8's own docs (`_STREAM_PHASE_DOC_DIRS`, confirmed in tree) — strengthens, does not weaken, this row |
 | T-8-11 | Repudiation | mitigate | CLOSED | `tests/test_aa4_suite_coverage.py` present (`test_no_code_is_covered_only_by_a_negative_assertion_or_an_undriven_name` etc.); plan-time diff claim is historical and not independently re-checkable, but the coverage gate that would catch a future violation exists and is green |
 | T-8-12 | Tampering | mitigate | CLOSED | `git diff --quiet -- pyproject.toml src/hayes_verify/contracts.py` — re-run by this audit, exit 0 |
-| T-8-13 | Spoofing | mitigate | **OPEN** | See § Open |
+| T-8-13 | Spoofing | mitigate | CLOSED (2026-09-02 re-audit) | Same gate as T-8-04, per-file coverage confirms `08-02-PLAN.md` reached. See § Re-Audit 2026-09-02 |
 | T-8-14 | Elevation of privilege | accept | CLOSED | Rationale recorded; `read_all_streams` confirmed to return `tuple[dict, ...]` (line 315), never a merged object |
 
 ### 08-03 — Independent comparison legs (8 rows)
@@ -83,7 +84,7 @@ the 67 (identical disposition and rationale in every plan; verified once, see §
 | T-8-18 | Information disclosure | mitigate | CLOSED | `test_the_reviewer_identity_is_verified_without_writing_its_value` present (cpp3:384); paired with the governance sweep (T-8-10) |
 | T-8-19 | Spoofing | mitigate | CLOSED | `test_the_identity_presence_classes_match_the_measured_record` present in all three (aa4:328, ruby:373, cpp3:370) |
 | T-8-20 | Tampering | mitigate | CLOSED | `git status --porcelain --  src/hayes_verify schemas tests` shows no modified tracked paths (re-confirmed by this audit at the whole-phase level, § Worktree Integrity below) |
-| T-8-21 | Spoofing | mitigate | **OPEN** | See § Open |
+| T-8-21 | Spoofing | mitigate | CLOSED (2026-09-02 re-audit) | Same gate as T-8-04, per-file coverage confirms `08-03-PLAN.md` reached. See § Re-Audit 2026-09-02 |
 | T-8-22 | Denial of service | accept | CLOSED | Rationale recorded ("no test in this plan uses `tmp_path`; carried to 08-07's register") |
 
 ### 08-04 — Provenance binding at reader runtime (11 rows)
@@ -99,7 +100,7 @@ the 67 (identical disposition and rationale in every plan; verified once, see §
 | T-8-29 | Repudiation | mitigate | CLOSED | `str`-instance scoping documented and exercised in `_collapse_offenders`; the real-trio test at line 863 would fail if scoping admitted non-strings |
 | T-8-30 | Tampering | mitigate | CLOSED | `git status --porcelain -- src/hayes_verify/stream_adapter_ruby.py` — re-run by this audit, no output |
 | T-8-31 | Elevation of privilege | mitigate | CLOSED | `read_all_streams` return type confirmed `tuple[dict, ...]` (line 315), built from a `STREAM_IDS` generator — no combined object constructed |
-| T-8-32 | Spoofing | mitigate | **OPEN** | See § Open |
+| T-8-32 | Spoofing | mitigate | CLOSED (2026-09-02 re-audit) | Same gate as T-8-04, per-file coverage confirms `08-04-PLAN.md` reached. See § Re-Audit 2026-09-02 |
 | T-8-33 | Information disclosure | mitigate | CLOSED | Neither `stream_portfolio_reader.py` nor its test file writes the CPP3 approver value; governance sweep (T-8-10) covers both by stem |
 
 ### 08-05 — No-arithmetic gate (10 rows)
@@ -115,7 +116,7 @@ the 67 (identical disposition and rationale in every plan; verified once, see §
 | T-8-40 | Repudiation | mitigate | CLOSED | `_FORBIDDEN_DERIVATION_CALLEES` present (line 701), resolved via `ast.Attribute`; driven by `test_the_arithmetic_visitor_fires_on_synthetic_offenders` |
 | T-8-41 | Denial of service | accept | CLOSED | Rationale recorded (`len`/`sorted` deliberately outside the forbidden-callee set, with reasoning in the constant's own comment) |
 | T-8-42 | Tampering | mitigate | CLOSED | `git status --porcelain src/hayes_verify/` — clean, re-confirmed at whole-phase level |
-| T-8-43 | Spoofing | mitigate | **OPEN** | See § Open |
+| T-8-43 | Spoofing | mitigate | CLOSED (2026-09-02 re-audit) | Same gate as T-8-04, per-file coverage confirms `08-05-PLAN.md` reached. See § Re-Audit 2026-09-02 |
 
 ### 08-06 — Authority-substitution predicate (12 rows)
 
@@ -131,7 +132,7 @@ the 67 (identical disposition and rationale in every plan; verified once, see §
 | T-8-51 | Elevation of privilege | mitigate | CLOSED | `test_the_same_assertion_claimed_as_ruby_authority_is_upheld` present (line 415) |
 | T-8-52 | Elevation of privilege | accept | CLOSED | Rationale recorded; `Verdict` confirmed scoped to one claim/one envelope, no portfolio field |
 | T-8-53 | Tampering | mitigate | CLOSED | `_derive_pure_stream_module_surface`'s tree-walk (T-8-39) independently confirmed by this audit to discover `stream_identity_authority.py`; `test_no_pure_stream_module_derives_a_value_by_arithmetic` therefore covers it. **Caveat:** `test_the_pure_stream_module_surface_is_not_vacuous` does not itself assert this module's membership (08-REVIEW.md IN-02, disclosed, deliberately left as an Info-level, out-of-fix-scope finding) — the arithmetic gate itself is unaffected and was independently re-run green by this audit |
-| T-8-54 | Spoofing | mitigate | **OPEN** | See § Open |
+| T-8-54 | Spoofing | mitigate | CLOSED (2026-09-02 re-audit) | Same gate as T-8-04, per-file coverage confirms `08-06-PLAN.md` reached. See § Re-Audit 2026-09-02 |
 | T-8-55 | Tampering | mitigate | CLOSED | `git status --porcelain src/hayes_verify/stream_adapter_ruby.py` — clean, re-confirmed |
 
 ### 08-07 — Mutation proof (12 rows)
@@ -148,14 +149,17 @@ the 67 (identical disposition and rationale in every plan; verified once, see §
 | T-8-63 | Tampering | mitigate | CLOSED | `_scratch_repository` (line 221) asserts `repository_root_confirmed(root) is True` (line 244) before any mutation; `git status --porcelain` re-confirmed clean at whole-phase level |
 | T-8-64 | Denial of service | accept | CLOSED | Rationale recorded (cannot fix here; `pyproject.toml` pinned under D-01; operational mitigation — sequential waves) |
 | T-8-65 | Information disclosure | mitigate | CLOSED | `_assembled_scratch_author_email` (line 214) assembles from fragments under the `.invalid` TLD; `tests/test_aa4_suite_credential_sweep.py` present and covers untracked/temp paths |
-| T-8-66 | Spoofing | mitigate | **OPEN** | See § Open. Additionally: this row's mitigation text claims the gate "now sweeps the new file too" — no such sweep of `tests/test_stream_mutation_proof.py` by the interpreter-binding gate was found; that claim appears to conflate the interpreter-binding gate with the unrelated `_PHASE_SANCTIONED_IMPORTS` gate (T-8-67's actual mechanism) |
+| T-8-66 | Spoofing | mitigate | CLOSED (2026-09-02 re-audit) | Same gate as T-8-04, per-file coverage confirms `08-07-PLAN.md` reached. See § Re-Audit 2026-09-02. **Caveat carried forward:** this row's mitigation text also claims the gate "now sweeps the new file too" (i.e. `tests/test_stream_mutation_proof.py`) — the interpreter-binding gate scans only `08-*-PLAN.md` documents for bare `python` invocation text, never source/test files, so it does not and cannot perform that sweep; the claim still appears to conflate this gate with the unrelated `_PHASE_SANCTIONED_IMPORTS`/network-import gate (T-8-67's actual mechanism). This does not reopen T-8-66 — the threat this row actually registers is bare `python` in plan 08-07's own commands, which the new gate does enforce for `08-07-PLAN.md` specifically — but the stray claim remains inaccurate prose and should be corrected if this row's cell is ever edited again |
 | T-8-67 | Elevation of privilege | mitigate | CLOSED | `_PHASE_SANCTIONED_IMPORTS` present (`tests/test_stream_phase_governance.py:90`); `test_the_provider_is_the_only_phase_seven_module_importing_a_network_capable_module` present (line 141), equality-checked (not containment) |
 
 ---
 
 ## Open
 
-### The "Bare python (T-1-28)" mitigation is not enforced for this phase's own plan documents
+None. The single open item from the 2026-09-02 audit (below, preserved for record) is resolved — see
+§ Re-Audit 2026-09-02.
+
+### [RESOLVED 2026-09-02] The "Bare python (T-1-28)" mitigation was not enforced for this phase's own plan documents
 
 **Threats affected:** T-8-04, T-8-13, T-8-21, T-8-32, T-8-43, T-8-54, T-8-66 (7 of 61 `mitigate` rows,
 one per plan).
@@ -164,39 +168,107 @@ one per plan).
 `./.venv/Scripts/python.exe`; the shipped Phase-7 interpreter-binding gate inside
 `tests/test_stream_phase_governance.py` is run in Task N's sweep."
 
-**What exists in the tree:** `tests/test_stream_phase_governance.py:504
-test_no_phase_seven_plan_invokes_a_bare_python` is real, present, and green. Its subject set,
-however, is hard-scoped:
+**What existed in the tree at the time this finding was raised:** `tests/test_stream_phase_governance.py:504
+test_no_phase_seven_plan_invokes_a_bare_python` was real, present, and green. Its subject set,
+however, was hard-scoped:
 
 ```
 tests/test_stream_phase_governance.py:472  _PHASE_SEVEN_DIR = REPO_ROOT / ".planning" / "phases" / "07-stream-evidence-readers"
 tests/test_stream_phase_governance.py:473  _PLAN_GLOB = "07-*-PLAN.md"
 ```
 
-This gate scans exactly Phase 7's ten `07-*-PLAN.md` documents for bare `python` invocations. It is
+This gate scanned exactly Phase 7's ten `07-*-PLAN.md` documents for bare `python` invocations. It was
 itself a scoped copy of `tests/test_d8_closure_interpreter_binding.py`'s gate, which scans Phase 6's
-`06-*-PLAN.md` documents (`PHASE_DIR = ".../06-d8-gate-closure"`). Confirmed by grep
-(`grep -rln "_bare_python_invocations|bare_python|python_invocations|PLAN_GLOB" tests/*.py`): only
-these two files exist, covering Phases 6 and 7 respectively. **No gate anywhere in the tree scans
+`06-*-PLAN.md` documents (`PHASE_DIR = ".../06-d8-gate-closure"`). At the time, only these two files
+existed, covering Phases 6 and 7 respectively. **No gate anywhere in the tree scanned
 `08-*-PLAN.md` for a bare `python` invocation.**
 
-Re-running "the shipped Phase-7 interpreter-binding gate" during Phase 8's own tasks re-confirms only
-that Phase 7's documents have not regressed — a fact unrelated to whether Phase 8's own plan text or
-executed commands used the bound interpreter. This is the exact shape CLAUDE.md's threat-model rule
+Re-running "the shipped Phase-7 interpreter-binding gate" during Phase 8's own tasks re-confirmed only
+that Phase 7's documents had not regressed — a fact unrelated to whether Phase 8's own plan text or
+executed commands used the bound interpreter. This was the exact shape CLAUDE.md's threat-model rule
 describes: a named gate is cited, the gate genuinely exists and genuinely passes, but it does not
 cover the surface the row claims it covers.
 
-**The invariant happens to hold today.** This audit independently grepped all seven `08-*-PLAN.md`
-files for bare `python ` invocations and found zero; every Python invocation in all seven plans is
-`./.venv/Scripts/python.exe`-bound (8, 16, 13, 12, 9, 14, and 14 bound invocations respectively). Per
-CLAUDE.md: *"A row whose mitigation text describes an intention with no named, existing enforcing
-check is OPEN, not closed — even if the invariant holds today."* The invariant holding is not the
-mitigation; a gate that would catch its violation is.
+**The invariant happened to hold at the time.** The prior audit independently grepped all seven
+`08-*-PLAN.md` files for bare `python ` invocations and found zero. Per CLAUDE.md: *"A row whose
+mitigation text describes an intention with no named, existing enforcing check is OPEN, not closed —
+even if the invariant holds today."* The invariant holding was not the mitigation; a gate that would
+catch its violation is — and commit `2227e9f300` subsequently wrote that gate. See
+§ Re-Audit 2026-09-02.
 
-**What would close this:** A `_PHASE_EIGHT_DIR` / `08-*-PLAN.md`-scoped copy of the existing gate
-(mirroring the Phase 6 → Phase 7 pattern already twice-established in this codebase), or a single
-gate parameterised over all phase directories. Until such a gate exists and is named in these seven
-rows' Mitigation Plan cells, they remain OPEN.
+---
+
+## Re-Audit 2026-09-02
+
+Scope: only the seven previously-OPEN rows (T-8-04, T-8-13, T-8-21, T-8-32, T-8-43, T-8-54, T-8-66).
+The other 60 rows were not re-verified and are unchanged from the 2026-09-02 initial audit above.
+Trigger: commit `2227e9f300` ("test(08): scope the interpreter-binding gate to Phase 8's own
+plans"), reported to add a Phase-8-scoped copy of the interpreter-binding gate in
+`tests/test_stream_phase_governance.py`. Per this repository's standing rule, the commit message's
+claim is not itself evidence; the tree was independently checked.
+
+**1. The named tests exist, are not skipped, and pass.**
+`tests/test_stream_phase_governance.py:593 test_no_phase_eight_plan_invokes_a_bare_python` and
+`:614 test_every_phase_eight_plan_contributes_at_least_one_bound_invocation` are both present. Run
+directly (targeted, not the full suite):
+
+```
+$ ./.venv/Scripts/python.exe -m pytest tests/test_stream_phase_governance.py -k "phase_eight" -v
+tests/test_stream_phase_governance.py::test_no_phase_eight_plan_invokes_a_bare_python PASSED
+tests/test_stream_phase_governance.py::test_every_phase_eight_plan_contributes_at_least_one_bound_invocation PASSED
+2 passed, 15 deselected in 0.45s
+```
+
+Neither test carries a `@pytest.mark.skip`/`skipif`/`xfail` marker (confirmed by reading the
+function bodies at lines 593-611 and 614-633).
+
+**2. Scoped to Phase 8, not a widened Phase-7 gate.** Confirmed by reading
+`tests/test_stream_phase_governance.py:560-562`:
+
+```
+_PHASE_EIGHT_DIR = REPO_ROOT / ".planning" / "phases" / "08-identity-preservation-non-substitution"
+_PHASE_EIGHT_PLAN_GLOB = "08-*-PLAN.md"
+_PHASE_EIGHT_EXPECTED_PLAN_COUNT = 7
+```
+
+These are declared separately from, and do not modify, `_PHASE_SEVEN_DIR` / `_PLAN_GLOB` /
+`_EXPECTED_PLAN_COUNT` (lines 472-474) or Phase 6's constants in
+`test_d8_closure_interpreter_binding.py`.
+
+**3. Non-vacuous — the crux check.**
+- **Input-set guard raises, does not pass, on a short/empty glob.** `_phase_eight_plan_files`
+  (line 565) raises `AssertionError` if `len(plans) != 7`, before any scan runs — a missing or
+  shrunken plan set cannot pass silently.
+- **`bound` pre-assertion.** `test_no_phase_eight_plan_invokes_a_bare_python` asserts
+  `bound` (the list of bound invocations) is non-empty *before* asserting `offenders` is empty
+  (lines 601-606) — a scanner reaching nothing fails on the pre-assertion rather than passing
+  vacuously on the offender check.
+- **Per-file coverage asserted.** `test_every_phase_eight_plan_contributes_at_least_one_bound_
+  invocation` (line 614) computes a per-plan bound-invocation count and asserts `unreached` is
+  empty — one deeply-read plan cannot satisfy the sweep for all seven; each of the seven
+  `08-*-PLAN.md` files must individually contribute at least one bound invocation.
+- **Restoration confirmed independently.** This audit checked `08-01-PLAN.md` against HEAD
+  (`git diff --quiet` exit 0, no `git status --porcelain` output) and confirmed no bare `python `
+  invocation is present in the file today (`grep -n "python"` shows every occurrence is either
+  prose naming `./.venv/Scripts/python.exe`/bare `python` or a `./.venv/Scripts/python.exe`-bound
+  command). This audit additionally performed its own independent RED/GREEN cycle rather than
+  relying on the orchestrator's report alone: induced a bare `python` at
+  `08-01-PLAN.md:132` (replacing `./.venv/Scripts/python.exe` with `python` in one `<automated>`
+  verify command), re-ran `test_no_phase_eight_plan_invokes_a_bare_python`, observed it fail and
+  name the exact offender (`08-01-PLAN.md:132: <automated>python -m pytest ...`), then restored the
+  line via editor (never `git checkout --`, per the protected-worktree constraint) and confirmed
+  byte-identical restoration by SHA-256
+  (`fb0e060d5e247e0c8e8c9f6dc0295ea9e943db6bf84dbce1185be0be484244d7`, matching before and after)
+  and `git diff --quiet -- .planning/phases/08-identity-preservation-non-substitution/08-01-PLAN.md`
+  (exit 0). The two targeted tests were re-run green after restoration.
+
+**4. Scanner imported, not copied.** `tests/test_stream_phase_governance.py:71-75` imports
+`Invocation`, `_bare_python_invocations`, `_python_invocations` from
+`test_d8_closure_interpreter_binding` by name; no local reimplementation of the scan logic exists in
+the Phase 8 block (lines 560-633 contain only the scoping constants, the plan-file/invocation
+helpers, and the two test functions — no `ast`/regex invocation-parsing logic of their own).
+
+**Conclusion:** all four checks hold. The seven rows are CLOSED.
 
 ---
 
@@ -252,6 +324,17 @@ No `git clean`, `git reset`, `git stash`, or `git checkout --` was run by this a
 and no repo-wide `ruff check` was run. All Python invocations in this audit used
 `./.venv/Scripts/python.exe`.
 
+**Re-audit 2026-09-02 addendum:** one temporary edit was made to
+`.planning/phases/08-identity-preservation-non-substitution/08-01-PLAN.md` (a single bare `python`
+induced at line 132, per § Re-Audit 2026-09-02 point 3) and reverted by editor before this audit
+concluded. Confirmed restored byte-identical by SHA-256 and `git diff --quiet` (exit 0). No other
+file outside `08-SECURITY.md` was modified by this audit.
+
+```
+$ git diff --quiet -- .planning/phases/08-identity-preservation-non-substitution/08-01-PLAN.md
+exit 0
+```
+
 ---
 
 ## Security Audit Trail
@@ -259,6 +342,7 @@ and no repo-wide `ruff check` was run. All Python invocations in this audit used
 | Audit Date | Threats Total | Closed | Open | Run By |
 |------------|---------------|--------|------|--------|
 | 2026-09-02 | 67 (+7 recurring T-8-SC) | 60 | 7 | Claude (gsd-security-auditor) |
+| 2026-09-02 (re-audit) | 67 (+7 recurring T-8-SC) | 67 | 0 | Claude (gsd-security-auditor) — scope: T-8-04, T-8-13, T-8-21, T-8-32, T-8-43, T-8-54, T-8-66 only; other 60 rows not re-verified, carried forward unchanged |
 
 ---
 
@@ -266,10 +350,11 @@ and no repo-wide `ruff check` was run. All Python invocations in this audit used
 
 - [x] All threats have a disposition (mitigate / accept / transfer)
 - [x] Accepted risks documented in Accepted Risks Log
-- [ ] `threats_open: 0` confirmed — **7 open** (see § Open)
-- [ ] `status: verified` set in frontmatter — **not set**; frontmatter above records
-      `status: open_threats`. Re-run this audit after the Phase-8-scoped interpreter-binding gate is
-      created and named in the seven affected rows' Mitigation Plan cells.
+- [x] `threats_open: 0` confirmed — all 7 previously-open rows closed by the Phase-8-scoped
+      interpreter-binding gate (`tests/test_stream_phase_governance.py:593,614`), verified per
+      § Re-Audit 2026-09-02
+- [x] `status: verified` set in frontmatter
 
-**Approval:** pending — 7 threats open, all in the same category (Spoofing / bare `python` / T-1-28),
-all with the same fix (create the missing gate).
+**Approval:** granted — 0 threats open. 67/67 `mitigate`/`accept` rows CLOSED across the two audit
+passes; 6 `accept` rows CLOSED via Accepted Risks Log entries; the recurring `T-8-SC` accept row
+CLOSED once for all seven plans (§ Accepted Risks Log, AR-8-SC).

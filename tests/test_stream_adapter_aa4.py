@@ -23,13 +23,19 @@ synthetic "good" baseline is not a fiction unrelated to what the adapter will ac
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 from pathlib import Path
+from typing import Any
 
 from jsonschema import Draft202012Validator
 
 from hayes_verify import stream_adapter_aa4 as module
-from hayes_verify.stream_git_object_provider import StreamObjectSnapshotProvider
+from hayes_verify.stream_git_object_provider import (
+    REPOSITORY_ROOT,
+    StreamObjectSnapshotProvider,
+    read_blob_bytes_at,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SCHEMA_PATH = REPO_ROOT / "schemas" / "stream_portfolio_envelope.schema.json"
@@ -177,6 +183,114 @@ def test_the_identity_sources_match_the_manifest_identity_block():
         # ARTIFACT_PATHS, never another stream's artifact.
         if artifact_path is not None:
             assert artifact_path in module.ARTIFACT_PATHS
+
+
+# ---- D8-03: independent re-read byte comparison -----------------------------------------------
+
+
+def _independent_walk(parsed: dict, field_path: str) -> tuple[Any, bool]:
+    """Walk `field_path` (dot-separated) through `parsed`.
+
+    Written fresh in this file rather than importing the adapter's own equivalent dotted-field
+    walker: a walk borrowed from the module under test would prove only that the adapter agrees
+    with itself, not that its carried identity value matches an independently-parsed re-read of
+    the pinned blob (D8-03). Returns `(value, present)` -- `present` is decided by key
+    membership, never by truthiness, so a legitimately falsy value is never misclassified as
+    absent.
+    """
+    current: Any = parsed
+    for part in field_path.split("."):
+        if not isinstance(current, dict) or part not in current:
+            return None, False
+        current = current[part]
+    return current, True
+
+
+def test_the_independent_walk_can_distinguish_a_present_null_from_an_absent_key():
+    """Non-vacuity control for `_independent_walk` itself, before it is trusted to drive the
+    comparison tests below."""
+    sample = {"a": None, "b": {"c": 1}, "d": "not_a_dict"}
+    assert _independent_walk(sample, "a") == (None, True)
+    assert _independent_walk(sample, "z") == (None, False)
+    assert _independent_walk(sample, "d.e") == (None, False)
+
+
+def test_every_declared_identity_value_equals_an_independent_reread():
+    """D8-03 leg 1: the envelope's identity value equals a value re-read directly through git and
+    parsed by this file's own walker -- never through the adapter under test. The trailing count
+    assertion is what stops this loop from passing on an empty comparison; Task 1's own
+    non-vacuity demonstration (recorded in 08-03-SUMMARY.md) confirmed that removing it lets a
+    tautological comparison pass silently."""
+    envelope = module.build_aa4_stream_envelope(snapshot_seam=_real_seam())
+    compared = 0
+    for entry in envelope["identity"]:
+        if entry["presence"] == "NOT_DECLARED":
+            assert entry["declared_by"] is None
+            assert entry["field_path"] is None
+            assert entry["value"] is None
+            continue
+
+        raw_bytes = read_blob_bytes_at(
+            module.PINNED_COMMIT, entry["declared_by"], repository_root=REPOSITORY_ROOT
+        )
+        assert raw_bytes is not None
+        independently_parsed = json.loads(raw_bytes)
+        walked_value, present = _independent_walk(independently_parsed, entry["field_path"])
+        assert present
+
+        if entry["presence"] == "DECLARED_NULL":
+            assert walked_value is None
+            assert entry["value"] is None
+        else:
+            assert entry["presence"] == "DECLARED"
+            assert walked_value == entry["value"]
+            assert walked_value is not None
+        compared += 1
+
+    assert compared == 4
+
+
+def test_every_declared_identity_value_sits_in_a_blob_whose_hash_the_envelope_records():
+    """D8-03 leg 2: the blob containing each identity value hashes to the envelope's own
+    `detail.blob_sha256_by_artifact` entry, and that hash is over raw bytes rather than a
+    re-serialised parse (the shipped D7-14 non-circularity guard, kept here)."""
+    envelope = module.build_aa4_stream_envelope(snapshot_seam=_real_seam())
+    distinct_artifacts: set[str] = set()
+    for entry in envelope["identity"]:
+        if entry["presence"] == "NOT_DECLARED":
+            continue
+
+        artifact_path = entry["declared_by"]
+        raw_bytes = read_blob_bytes_at(
+            module.PINNED_COMMIT, artifact_path, repository_root=REPOSITORY_ROOT
+        )
+        assert raw_bytes is not None
+        raw_sha256 = hashlib.sha256(raw_bytes).hexdigest()
+        assert raw_sha256 == envelope["detail"]["blob_sha256_by_artifact"][artifact_path]
+
+        parsed = json.loads(raw_bytes)
+        reserialized_sha256 = hashlib.sha256(
+            json.dumps(parsed, sort_keys=True).encode("utf-8")
+        ).hexdigest()
+        assert raw_sha256 != reserialized_sha256
+
+        distinct_artifacts.add(artifact_path)
+
+    assert len(distinct_artifacts) == 2
+
+
+def test_the_identity_presence_classes_match_the_measured_record():
+    """T-8-19's non-collapse control: the full ordered `(label, presence)` list, asserted by
+    equality against an ordered list -- never a set -- so a change in either direction fails."""
+    envelope = module.build_aa4_stream_envelope(snapshot_seam=_real_seam())
+    observed = [(entry["label"], entry["presence"]) for entry in envelope["identity"]]
+    assert observed == [
+        ("target", "DECLARED"),
+        ("authorization", "DECLARED"),
+        ("reviewer", "DECLARED_NULL"),
+        ("evidence", "NOT_DECLARED"),
+        ("certification", "DECLARED"),
+    ]
 
 
 # ---- Positive path: real provider, real object store, no monkeypatch -------------------------

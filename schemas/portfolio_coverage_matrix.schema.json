@@ -1,0 +1,301 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hayes-verify.local/schemas/portfolio_coverage_matrix.schema.json",
+  "title": "Portfolio coverage matrix",
+  "description": "CERT-01's reporting artifact (D9-04): a stream-indexed technical coverage matrix built by `src/hayes_verify/portfolio_coverage_matrix.py::build_coverage_matrix` from the three shipped portfolio envelopes, transcribing five envelope dimensions per stream and recomputing nothing. `additionalProperties: false` at the root and on every $def is the structural half of D9-03's prohibition on any row, column, or key that spans the three streams: the root names exactly `schema_version`/`matrix_kind`/`streams` -- artifact metadata, never a statement about the stream set -- and `streams` names exactly the three stream columns, each validated independently. The structural half of D9-02's anti-fusion property lives in each column's own binding $def below, which pins that column's `stream_id` and every one of its five cells' `stream_id`/`declared_by` by `const`; the derivational half (no value computed across two streams) is the AST gate `tests/test_portfolio_phase_governance.py::test_no_portfolio_module_derives_a_value_by_arithmetic`, created by plan 09-03. This is a new, standalone schema; it never $refs `schemas/stream_portfolio_envelope.schema.json` and that file is left byte-unchanged by this plan.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "matrix_kind", "streams"],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "matrix_kind": { "const": "portfolio_coverage_matrix" },
+    "streams": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["aa4", "ruby", "cpp3"],
+      "properties": {
+        "aa4": {
+          "allOf": [
+            { "$ref": "#/$defs/stream_column" },
+            { "$ref": "#/$defs/column_is_aa4" }
+          ]
+        },
+        "ruby": {
+          "allOf": [
+            { "$ref": "#/$defs/stream_column" },
+            { "$ref": "#/$defs/column_is_ruby" }
+          ]
+        },
+        "cpp3": {
+          "allOf": [
+            { "$ref": "#/$defs/stream_column" },
+            { "$ref": "#/$defs/column_is_cpp3" }
+          ]
+        }
+      }
+    }
+  },
+  "$defs": {
+    "stream_column": {
+      "description": "The shape shared by every column, with no per-stream provenance pinned yet -- that pinning is the sibling `column_is_*` $def's job, applied via `allOf` above. `additionalProperties: false` plus an exact `required` is what `test_an_unknown_root_key_is_rejected`'s sibling test for a column-level stray key would catch if one were added; the shipped negative control at this level is `tests/test_portfolio_coverage_matrix_schema.py::test_an_unknown_cell_key_is_rejected`, which adds a stray key one level down inside `cells`.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stream_id", "cells"],
+      "properties": {
+        "stream_id": { "type": "string" },
+        "cells": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "read_state",
+            "identity_presence",
+            "citations",
+            "recorded_state",
+            "anchor_durability"
+          ],
+          "properties": {
+            "read_state": { "$ref": "#/$defs/cell_read_state" },
+            "identity_presence": { "$ref": "#/$defs/cell_identity_presence" },
+            "citations": { "$ref": "#/$defs/cell_citations" },
+            "recorded_state": { "$ref": "#/$defs/cell_recorded_state" },
+            "anchor_durability": { "$ref": "#/$defs/cell_anchor_durability" }
+          }
+        }
+      }
+    },
+    "cell_read_state": {
+      "description": "One of the five envelope dimensions D9-01 names, transcribed from the envelope's own `read_state`. The closed two-member `enum` is the positive half of D9-05's no-verdict vocabulary pin; `RESOLVED`/`BLOCKED` are not portfolio-verdict tokens. Negative control: `tests/test_portfolio_coverage_matrix_schema.py::test_a_missing_cell_is_rejected` (this cell dropped entirely) and the shared out-of-enum shape `::test_a_presence_token_outside_the_three_states_is_rejected` exercises for the sibling identity cell.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stream_id", "declared_by", "value"],
+      "properties": {
+        "stream_id": { "type": "string" },
+        "declared_by": { "type": "string" },
+        "value": { "enum": ["RESOLVED", "BLOCKED"] }
+      }
+    },
+    "cell_identity_presence": {
+      "description": "The three-state presence vocabulary preserved rather than flattened (D8-05, restated at the matrix layer per the `<specifics>` 'do not tidy the asymmetry' note): each of the five identity labels maps to exactly one of `DECLARED`/`DECLARED_NULL`/`NOT_DECLARED`, never collapsed to a two-state present/absent shape. Negative control: `tests/test_portfolio_coverage_matrix_schema.py::test_a_presence_token_outside_the_three_states_is_rejected` and `::test_an_identity_presence_map_missing_one_of_the_five_labels_is_rejected`.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stream_id", "declared_by", "value"],
+      "properties": {
+        "stream_id": { "type": "string" },
+        "declared_by": { "type": "string" },
+        "value": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["target", "authorization", "reviewer", "evidence", "certification"],
+          "properties": {
+            "target": { "enum": ["DECLARED", "DECLARED_NULL", "NOT_DECLARED"] },
+            "authorization": { "enum": ["DECLARED", "DECLARED_NULL", "NOT_DECLARED"] },
+            "reviewer": { "enum": ["DECLARED", "DECLARED_NULL", "NOT_DECLARED"] },
+            "evidence": { "enum": ["DECLARED", "DECLARED_NULL", "NOT_DECLARED"] },
+            "certification": { "enum": ["DECLARED", "DECLARED_NULL", "NOT_DECLARED"] }
+          }
+        }
+      }
+    },
+    "cell_citations": {
+      "description": "`pinned` is the length of the envelope's own `citations` array; `resolved` is how many of those carry `resolution_state == \"RESOLVED\"`. Both are non-negative integer counts about one stream's own citations, never a ratio or a cross-stream sum -- a count is defensibly a fact about one stream, not a verdict (D9-03's own reasoning for why a portfolio-level counts-only summary was rejected, applied here at the single-cell level instead). Negative control: `tests/test_portfolio_coverage_matrix_schema.py::test_an_unknown_cell_key_is_rejected` (a stray key added to this cell's `value`).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stream_id", "declared_by", "value"],
+      "properties": {
+        "stream_id": { "type": "string" },
+        "declared_by": { "type": "string" },
+        "value": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["pinned", "resolved"],
+          "properties": {
+            "pinned": { "type": "integer", "minimum": 0 },
+            "resolved": { "type": "integer", "minimum": 0 }
+          }
+        }
+      }
+    },
+    "cell_recorded_state": {
+      "description": "`entries` is the length of the envelope's own `stream_recorded_state`; `field_paths` is each entry's `field_path`, in the envelope's own order -- transcribed values, out of D9-07's no-verdict sweep by construction, since they name a field path rather than assert an outcome. Negative control: `tests/test_portfolio_coverage_matrix_schema.py::test_a_missing_cell_is_rejected`.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stream_id", "declared_by", "value"],
+      "properties": {
+        "stream_id": { "type": "string" },
+        "declared_by": { "type": "string" },
+        "value": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["entries", "field_paths"],
+          "properties": {
+            "entries": { "type": "integer", "minimum": 0 },
+            "field_paths": {
+              "type": "array",
+              "items": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "cell_anchor_durability": {
+      "description": "`reachable_from_ref` and `is_ancestor_of_head`, both booleans, copied from the envelope's own `anchor_status` -- transcribed facts about one stream's own git reachability, never compared across streams. Negative control: `tests/test_portfolio_coverage_matrix_schema.py::test_an_unknown_cell_key_is_rejected`.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stream_id", "declared_by", "value"],
+      "properties": {
+        "stream_id": { "type": "string" },
+        "declared_by": { "type": "string" },
+        "value": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["reachable_from_ref", "is_ancestor_of_head"],
+          "properties": {
+            "reachable_from_ref": { "type": "boolean" },
+            "is_ancestor_of_head": { "type": "boolean" }
+          }
+        }
+      }
+    },
+    "column_is_aa4": {
+      "description": "The structural half of D9-02's anti-fusion property for the `aa4` column: every `const` below pins that column's own `stream_id` and every one of its five cells' `stream_id`/`declared_by` to the AA4 stream alone, so a cell that has drifted to another stream's provenance cannot validate. Negative controls: `tests/test_portfolio_coverage_matrix_schema.py::test_a_cell_carrying_another_streams_stream_id_is_rejected` and `::test_a_cell_declared_by_another_streams_module_is_rejected`.",
+      "type": "object",
+      "properties": {
+        "stream_id": { "const": "aa4" },
+        "cells": {
+          "type": "object",
+          "properties": {
+            "read_state": {
+              "type": "object",
+              "properties": {
+                "stream_id": { "const": "aa4" },
+                "declared_by": { "const": "stream_adapter_aa4" }
+              }
+            },
+            "identity_presence": {
+              "type": "object",
+              "properties": {
+                "stream_id": { "const": "aa4" },
+                "declared_by": { "const": "stream_adapter_aa4" }
+              }
+            },
+            "citations": {
+              "type": "object",
+              "properties": {
+                "stream_id": { "const": "aa4" },
+                "declared_by": { "const": "stream_adapter_aa4" }
+              }
+            },
+            "recorded_state": {
+              "type": "object",
+              "properties": {
+                "stream_id": { "const": "aa4" },
+                "declared_by": { "const": "stream_adapter_aa4" }
+              }
+            },
+            "anchor_durability": {
+              "type": "object",
+              "properties": {
+                "stream_id": { "const": "aa4" },
+                "declared_by": { "const": "stream_adapter_aa4" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "column_is_ruby": {
+      "description": "The structural half of D9-02's anti-fusion property for the `ruby` column -- see `column_is_aa4`'s description for the shape and the shared negative controls, which parametrise across all three streams.",
+      "type": "object",
+      "properties": {
+        "stream_id": { "const": "ruby" },
+        "cells": {
+          "type": "object",
+          "properties": {
+            "read_state": {
+              "type": "object",
+              "properties": {
+                "stream_id": { "const": "ruby" },
+                "declared_by": { "const": "stream_adapter_ruby" }
+              }
+            },
+            "identity_presence": {
+              "type": "object",
+              "properties": {
+                "stream_id": { "const": "ruby" },
+                "declared_by": { "const": "stream_adapter_ruby" }
+              }
+            },
+            "citations": {
+              "type": "object",
+              "properties": {
+                "stream_id": { "const": "ruby" },
+                "declared_by": { "const": "stream_adapter_ruby" }
+              }
+            },
+            "recorded_state": {
+              "type": "object",
+              "properties": {
+                "stream_id": { "const": "ruby" },
+                "declared_by": { "const": "stream_adapter_ruby" }
+              }
+            },
+            "anchor_durability": {
+              "type": "object",
+              "properties": {
+                "stream_id": { "const": "ruby" },
+                "declared_by": { "const": "stream_adapter_ruby" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "column_is_cpp3": {
+      "description": "The structural half of D9-02's anti-fusion property for the `cpp3` column -- see `column_is_aa4`'s description for the shape and the shared negative controls, which parametrise across all three streams.",
+      "type": "object",
+      "properties": {
+        "stream_id": { "const": "cpp3" },
+        "cells": {
+          "type": "object",
+          "properties": {
+            "read_state": {
+              "type": "object",
+              "properties": {
+                "stream_id": { "const": "cpp3" },
+                "declared_by": { "const": "stream_adapter_cpp3" }
+              }
+            },
+            "identity_presence": {
+              "type": "object",
+              "properties": {
+                "stream_id": { "const": "cpp3" },
+                "declared_by": { "const": "stream_adapter_cpp3" }
+              }
+            },
+            "citations": {
+              "type": "object",
+              "properties": {
+                "stream_id": { "const": "cpp3" },
+                "declared_by": { "const": "stream_adapter_cpp3" }
+              }
+            },
+            "recorded_state": {
+              "type": "object",
+              "properties": {
+                "stream_id": { "const": "cpp3" },
+                "declared_by": { "const": "stream_adapter_cpp3" }
+              }
+            },
+            "anchor_durability": {
+              "type": "object",
+              "properties": {
+                "stream_id": { "const": "cpp3" },
+                "declared_by": { "const": "stream_adapter_cpp3" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

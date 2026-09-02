@@ -38,6 +38,12 @@ turns this gate red instead of resting on a citation nobody re-checks.
 **T-9-i / T-9-n (added by Task 2 of this plan).** Name-marker clearance against the D5-16 collision
 surface, and the CPP3 approver-identifier sweep scoped to Phase 9's own derived file surface -- see
 the second half of this file for both.
+
+**D9-05 / D9-03 / D9-02 (added by plan 09-03).** The absence and positive legs of the no-portfolio-
+verdict prohibition, the structural no-portfolio-level-row-or-column gate, and the derivational
+anti-fusion AST gate -- ROADMAP criterion 1 made executable. See the third section of this file,
+below Task 2. The verdict-token detector there follows the identical assembled-fragment shape this
+file already uses for the CPP3 approver-identifier token above, per D9-08.
 """
 
 from __future__ import annotations
@@ -53,6 +59,9 @@ from test_d8_closure_interpreter_binding import (
     _python_invocations,
 )
 from test_stream_phase_governance import _declared_port_codes, _phase_test_surface
+
+from hayes_verify.portfolio_coverage_matrix import build_coverage_matrix
+from hayes_verify.stream_portfolio_reader import read_all_streams
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -311,3 +320,185 @@ def test_no_phase_nine_file_carries_the_cpp3_approver_identifier() -> None:
     assert offenders == {}, (
         f"Phase 9 file(s) carrying the CPP3 approver's personal-identifier domain: {offenders}"
     )
+
+
+# ===================================================================================================
+# Plan 09-03: D9-05's two legs, D9-03's no-portfolio-level gate, and D9-02's derivational
+# anti-fusion gate -- ROADMAP criterion 1's no-portfolio-level-verdict clause made executable.
+# ===================================================================================================
+
+
+@pytest.fixture(scope="module")
+def real_matrix() -> dict:
+    """The real portfolio coverage matrix, built once per test session for this file from the three
+    real envelopes `read_all_streams()` returns, and shared by every test below that needs to assert
+    something about real (rather than synthetic) matrix data."""
+    aa4_envelope, ruby_envelope, cpp3_envelope = read_all_streams()
+    built = build_coverage_matrix(aa4_envelope, ruby_envelope, cpp3_envelope)
+    assert built is not None, "the real three envelopes must build a matrix, never refuse"
+    return built
+
+
+def _walk_dict_keys(value: object) -> set[str]:
+    """Recursively collect every string dict key found anywhere beneath `value`, descending through
+    nested dicts and lists. Deliberately collects only keys, never values -- D9-07 exempts
+    transcribed cell values from the verdict-token sweep by construction; see
+    `test_no_matrix_structural_key_carries_a_verdict_token`'s own docstring for the three shipped
+    mechanisms that already protect them."""
+    keys: set[str] = set()
+    if isinstance(value, dict):
+        for key, sub_value in value.items():
+            if isinstance(key, str):
+                keys.add(key)
+            keys |= _walk_dict_keys(sub_value)
+    elif isinstance(value, list):
+        for item in value:
+            keys |= _walk_dict_keys(item)
+    return keys
+
+
+# ---- Task 1: D9-05's absence leg -- the portfolio-verdict vocabulary sweep ----------------------
+#
+# Four portfolio-verdict tokens, each split into fragments joined only at call time (D9-08, T-7-18's
+# shipped answer to this file's own self-inclusion problem -- see the module docstring's own note
+# and 09-03-PLAN.md's own self-inclusion note). The detector is deliberately case-sensitive: the
+# lowercase forms of these four words occur legitimately throughout this repository as ordinary
+# English prose (a stream "passed" its own certification, a reviewer "approved" a PR, a record is
+# "certified" closed) and, in the case of the first word specifically, as a bare Python keyword
+# (`except Exception: pass`) that appears throughout this very test suite. A case-insensitive sweep
+# would fire on correct prose and correct code, never only on a verdict.
+#
+# The four constant names below are deliberately numbered rather than spelling the word each one
+# assembles -- an identifier literally named after its own token would spell that token contiguously
+# in this file's own source, defeating the self-inclusion discipline this whole section exists to
+# uphold. In call order below, the four assemble to (lowercase, for readability only -- the
+# assembled values are uppercase): pass / fail / approved / certified.
+
+_VERDICT_TOKEN_ONE_FRAGMENTS: tuple[str, ...] = ("PA", "SS")
+_VERDICT_TOKEN_TWO_FRAGMENTS: tuple[str, ...] = ("FA", "IL")
+_VERDICT_TOKEN_THREE_FRAGMENTS: tuple[str, ...] = ("AP", "PROV", "ED")
+_VERDICT_TOKEN_FOUR_FRAGMENTS: tuple[str, ...] = ("CER", "TIFI", "ED")
+
+
+def _assembled_verdict_tokens() -> tuple[str, str, str, str]:
+    """Join each fragment tuple above at call time, returning the four uppercase portfolio-verdict
+    tokens this sweep scans for. None of the four appears contiguously anywhere else in this
+    module's own source."""
+    return (
+        "".join(_VERDICT_TOKEN_ONE_FRAGMENTS),
+        "".join(_VERDICT_TOKEN_TWO_FRAGMENTS),
+        "".join(_VERDICT_TOKEN_THREE_FRAGMENTS),
+        "".join(_VERDICT_TOKEN_FOUR_FRAGMENTS),
+    )
+
+
+def _contains_a_verdict_token(text: str) -> bool:
+    """`True` if `text` contains any of the four assembled verdict tokens as a case-sensitive
+    contiguous substring."""
+    return any(token in text for token in _assembled_verdict_tokens())
+
+
+def test_the_verdict_token_detector_can_actually_fire() -> None:
+    """Mandatory non-vacuity control (CLAUDE.md's threat-model rule), run before any real surface is
+    scanned. Builds a synthetic offender string in this test body containing all four assembled
+    tokens, proving the detector fires against it, and a control string containing none, proving it
+    does not fire vacuously."""
+    tokens = _assembled_verdict_tokens()
+    assert len(tokens) == 4, f"expected exactly four assembled verdict tokens, found {len(tokens)}"
+
+    synthetic_offender = (
+        f"synthetic control sentence: the first check reported {tokens[0]}, the second reported "
+        f"{tokens[1]}, a reviewer marked it {tokens[2]}, and the record now reads {tokens[3]}."
+    )
+    for token in tokens:
+        assert token in synthetic_offender, (
+            f"non-vacuity control is broken: assembled token {token!r} does not even appear in "
+            "the synthetic offender string constructed to contain it"
+        )
+    assert _contains_a_verdict_token(synthetic_offender), (
+        "non-vacuity control failed: the detector did not fire against a synthetic string built "
+        "to contain every one of the four assembled verdict tokens"
+    )
+
+    synthetic_control = "this synthetic control sentence contains none of the scanned tokens."
+    assert not _contains_a_verdict_token(synthetic_control), (
+        "non-vacuity control failed: the detector fired against a synthetic string built to "
+        "contain none of the four assembled verdict tokens"
+    )
+
+
+def _portfolio_module_files() -> tuple[Path, ...]:
+    """Every `src/hayes_verify/portfolio_*.py` module, derived from the tree rather than a
+    hand-written enumeration."""
+    files = tuple(sorted(REPO_ROOT.joinpath("src", "hayes_verify").glob("portfolio_*.py")))
+    assert files, "portfolio module surface derivation found nothing -- vacuous derivation"
+    return files
+
+
+def _portfolio_schema_files() -> tuple[Path, ...]:
+    """Every `schemas/portfolio_*.json` schema, derived from the tree rather than a hand-written
+    enumeration."""
+    files = tuple(sorted(REPO_ROOT.joinpath("schemas").glob("portfolio_*.json")))
+    assert files, "portfolio schema surface derivation found nothing -- vacuous derivation"
+    return files
+
+
+def test_no_portfolio_module_source_carries_a_verdict_token() -> None:
+    """D9-05's absence leg, first sweep. Every `portfolio_*.py` module, scanned as raw text
+    including docstrings and comments -- deliberately with no docstring exclusion, since an
+    exclusion would need its own control and writing the module's own prose around the four tokens
+    is the cheaper discipline (09-02-PLAN.md's `<vocabulary_constraint>` block states this
+    requirement to the module author, and plan 09-04 repeats it for the certification gate)."""
+    offenders: dict[str, list[str]] = {}
+    for path in _portfolio_module_files():
+        text = path.read_text(encoding="utf-8")
+        hits = [token for token in _assembled_verdict_tokens() if token in text]
+        if hits:
+            offenders[path.resolve().relative_to(REPO_ROOT).as_posix()] = hits
+    assert offenders == {}, f"portfolio module source carrying a verdict token: {offenders}"
+
+
+def test_no_portfolio_schema_carries_a_verdict_token() -> None:
+    """D9-05's absence leg, second sweep. Every `portfolio_*.json` schema, scanned as raw text, so
+    every `description` string and every `enum`/`const` member are covered together."""
+    offenders: dict[str, list[str]] = {}
+    for path in _portfolio_schema_files():
+        text = path.read_text(encoding="utf-8")
+        hits = [token for token in _assembled_verdict_tokens() if token in text]
+        if hits:
+            offenders[path.resolve().relative_to(REPO_ROOT).as_posix()] = hits
+    assert offenders == {}, f"portfolio schema carrying a verdict token: {offenders}"
+
+
+def test_no_matrix_structural_key_carries_a_verdict_token(real_matrix: dict) -> None:
+    """D9-05's absence leg, third sweep. Walks the real matrix (built from the three real envelopes
+    via `read_all_streams()`) collecting only dict **keys**, never values, and asserts none carries
+    a verdict token.
+
+    Transcribed cell **values** are out of scope by construction (D9-07): a stream's own record can
+    legitimately carry this sweep's own scanned vocabulary verbatim, transcribed under D7-11, and a
+    sweep that fired on it would penalize correct behaviour rather than catch a defect. A
+    transcribed value reaching a matrix cell is already protected by three shipped mechanisms
+    without this sweep's help: it is stream-indexed with its own `declared_by` provenance,
+    provenance-bound at the matrix layer by D9-02's schema `column_is_*` `$def`s, and
+    byte-comparable against its source by IDENT-01's independent re-read.
+    """
+    keys = _walk_dict_keys(real_matrix)
+    offenders = {
+        key: [token for token in _assembled_verdict_tokens() if token in key]
+        for key in keys
+        if any(token in key for token in _assembled_verdict_tokens())
+    }
+    assert offenders == {}, f"matrix structural key(s) carrying a verdict token: {offenders}"
+
+
+def test_the_matrix_key_walker_finds_a_planted_key() -> None:
+    """Sweep 3's own mandatory non-vacuity control. Runs `_walk_dict_keys` over a synthetic nested
+    dict built here, in the test body, whose deep key is an assembled verdict token, and asserts the
+    walker surfaces it. A key walker that silently fails to recurse would make sweep 3 pass over
+    anything."""
+    token = _assembled_verdict_tokens()[0]
+    planted = {"streams": {"aa4": {"cells": {f"synthetic_{token}_key": {"value": 1}}}}}
+    keys = _walk_dict_keys(planted)
+    planted_keys = [key for key in keys if token in key]
+    assert planted_keys, "the key walker failed to surface a deeply nested planted key"

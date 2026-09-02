@@ -197,6 +197,14 @@ def test_module_constants_match_the_manifest_pinned_values():
     ruby_entry = _manifest_data()["streams"]["ruby"]
     assert module.PINNED_COMMIT == ruby_entry["commit"]
     assert list(module.ARTIFACT_PATHS) == ruby_entry["artifacts"]
+    # 08-REVIEW.md WR-08: the CPP3 twin of this test asserts all three citation fields; this one
+    # asserted only the latter two. `cited_by_field` is the key the adapter correlates a citation
+    # with the record's own declared evidence by -- and the key `CITED_FIELD_PATHS` and the
+    # PORT_RB_CITATION_SET_DIVERGED gate are both derived from -- so a drift between
+    # `stream_adapter_ruby.CITATIONS` and the manifest in that field would have gone unreported.
+    assert [c["cited_by_field"] for c in module.CITATIONS] == [
+        c["cited_by_field"] for c in ruby_entry["citations"]
+    ]
     assert [c["recorded_form"] for c in module.CITATIONS] == [
         c["recorded_form"] for c in ruby_entry["citations"]
     ]

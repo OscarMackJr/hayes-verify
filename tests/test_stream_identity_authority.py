@@ -220,6 +220,78 @@ def test_an_envelope_whose_three_signals_disagree_has_no_derivable_authority(env
 # ---- Claim-level refusals -----------------------------------------------------------------------
 
 
+@pytest.mark.parametrize(
+    "envelope",
+    [
+        pytest.param(None, id="none"),
+        pytest.param("not-a-dict", id="str"),
+        pytest.param(42, id="int"),
+        pytest.param([], id="list"),
+        pytest.param(("aa4",), id="tuple"),
+        pytest.param(
+            {"stream_id": "aa4", "module": stream_adapter_aa4.MODULE_NAME, "reasons": 7},
+            id="reasons_is_not_a_sequence",
+        ),
+    ],
+)
+def test_a_malformed_envelope_is_refused_rather_than_raising(envelope):
+    """08-REVIEW.md CR-03's enforcing check, named by this module's own docstring and by both
+    public functions' docstrings. All three assert, unconditionally, that neither function ever
+    raises for a malformed or contaminating input -- and until this test existed no test drove
+    either of them with anything but a well-formed dict, so the claim was prose asserting a
+    control. A `derive_authority_stream` that raises gives Phase 9's certification gate an
+    `AttributeError` where it needs a `Verdict`, which is no refusal record at all.
+
+    The last case is the reason this is not only an `isinstance(envelope, dict)` guard: a mapping
+    whose `reasons` is not a sequence is just as malformed, `for x in 7` raises just as loudly as
+    `None.get`, and malformation refuses rather than contributing no signal -- coercing it to "no
+    reason codes" would let a contaminated envelope derive an authority it has not earned.
+    """
+    assert derive_authority_stream(envelope) is None
+
+    verdict = evaluate_claim(Claim("x", True, "aa4", envelope))
+    assert verdict.upheld is False
+    assert verdict.reason == CLAIM_ENVELOPE_AUTHORITY_UNDERIVABLE
+    assert verdict.derived_authority_stream is None
+    # The refusal still carries an inspectable detail dict rather than blowing up on the way to
+    # building one -- that detail is the whole point of returning a Verdict instead of raising.
+    assert set(verdict.detail) == {"stream_id", "module"}
+
+
+def test_a_non_sequence_cross_stream_assertions_field_does_not_raise():
+    """`cross_stream_assertions` is read only by `evaluate_claim`, never by
+    `derive_authority_stream`, so it gets its own test rather than an arm of the parametrized set
+    above. It carries no authority signal, so the correct handling is to iterate nothing and let
+    check 4 decide -- the substituted claim is still refused, and the faithful one is still
+    upheld."""
+    envelope = {
+        "stream_id": "aa4",
+        "module": stream_adapter_aa4.MODULE_NAME,
+        "reasons": [],
+        "primary_reason": None,
+        "cross_stream_assertions": 7,
+    }
+    assert derive_authority_stream(envelope) == "aa4"
+
+    substituted = evaluate_claim(Claim("x", True, "cpp3", envelope))
+    assert substituted.upheld is False
+    assert substituted.reason == CLAIM_DECLARED_AUTHORITY_DIVERGES_FROM_DERIVED
+
+    faithful = evaluate_claim(Claim("x", True, "aa4", envelope))
+    assert faithful.upheld is True
+
+
+def test_the_malformed_envelope_control_is_not_vacuous():
+    """The paired positive control: a well-formed envelope of the same shape the parametrized cases
+    above malform *is* derivable, so those refusals come from the malformation and not from a
+    predicate that refuses every input it is handed."""
+    well_formed = _fixture_envelope(
+        stream_id="aa4", module_name=stream_adapter_aa4.MODULE_NAME
+    )
+    assert derive_authority_stream(well_formed) == "aa4"
+    assert evaluate_claim(Claim("x", True, "aa4", well_formed)).upheld is True
+
+
 def test_a_claim_naming_an_unknown_authority_stream_is_refused():
     envelope = _fixture_envelope(stream_id="aa4", module_name=stream_adapter_aa4.MODULE_NAME)
     verdict = evaluate_claim(Claim("x", True, "mars", envelope))

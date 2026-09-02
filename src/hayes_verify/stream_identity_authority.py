@@ -22,7 +22,12 @@ programming error at a capability boundary, not a governance condition." A claim
 stream's authority is the opposite case -- it is about data, an envelope's `stream_id` against a
 claim's declared authority -- so it is a governance condition, and this module classifies. Neither
 `derive_authority_stream` nor `evaluate_claim` ever raises for a malformed or contaminating input;
-each returns a typed, inspectable result instead.
+each returns a typed, inspectable result instead. That claim's enforcing check is
+`tests/test_stream_identity_authority.py::test_a_malformed_envelope_is_refused_rather_than_raising`,
+which drives both functions over a parametrized set of non-mapping envelopes and structurally
+malformed ones -- cited here rather than left as prose, per CLAUDE.md's threat-model rule. Before
+08-REVIEW.md CR-03's repair this paragraph was false: `envelope` was the module's one unguarded
+input, and every non-dict envelope propagated an `AttributeError` out of `evaluate_claim`.
 
 This module forms no view about whether any assertion is true. It decides whose authority a claim
 rests on, never whether the claim is correct -- reference integrity, not result adjudication
@@ -101,7 +106,19 @@ def derive_authority_stream(envelope: dict) -> str | None:
     `envelope["primary_reason"]`; when the envelope carries no reason codes at all (a RESOLVED
     envelope legitimately carries none) this signal is unconstraining and contributes nothing --
     deliberate, not an oversight.
+
+    `envelope` itself is untrusted input, exactly as every value inside it is: an argument that is
+    not a mapping, and a `reasons` value that is not a sequence, each return `None` rather than
+    propagating a `TypeError`/`AttributeError` out of `evaluate_claim`. Until 08-REVIEW.md CR-03's
+    repair the envelope was the one unguarded input in this module, so this function's own
+    never-raise contract and the module docstring's were both false for a non-dict argument -- and
+    a Phase 9 certification gate that receives an `AttributeError` instead of a `Verdict` has no
+    refusal record to cite. `tests/test_stream_identity_authority.py::
+    test_a_malformed_envelope_is_refused_rather_than_raising` is the enforcing check.
     """
+    if not isinstance(envelope, dict):
+        return None
+
     signal_one = envelope.get("stream_id")
     if signal_one not in STREAM_IDS:
         return None
@@ -114,8 +131,19 @@ def derive_authority_stream(envelope: dict) -> str | None:
     if signal_two is None:
         return None
 
+    # An absent or explicitly-null `reasons` is the RESOLVED shape and contributes no signal; a
+    # `reasons` that is present but is not a sequence is malformation, and malformation refuses --
+    # the same fail-closed treatment the unknown-prefix branch below already gives a code whose
+    # namespace matches no stream. Coercing it to "no signal" would let a contaminated envelope
+    # derive an authority it has not earned.
+    raw_reasons = envelope.get("reasons")
+    if raw_reasons is None:
+        raw_reasons = ()
+    elif not isinstance(raw_reasons, (list, tuple)):
+        return None
+
     reason_codes: list[str] = []
-    for reason in envelope.get("reasons") or []:
+    for reason in raw_reasons:
         code = reason.get("code") if isinstance(reason, dict) else None
         if isinstance(code, str):
             reason_codes.append(code)
@@ -145,6 +173,9 @@ def derive_authority_stream(envelope: dict) -> str | None:
 def evaluate_claim(claim: Claim) -> Verdict:
     """Apply D8-11's checks in order, returning at the first refusal. Never raises (D-05's
     classify branch): a claim is untrusted input about data, not a capability-boundary defect.
+    That includes `claim.sourced_envelope` itself, which may be any object at all -- a non-mapping
+    envelope has no derivable authority and is refused with
+    `CLAIM_ENVELOPE_AUTHORITY_UNDERIVABLE`, never by raising (08-REVIEW.md CR-03).
     """
     if claim.declared_authority_stream not in STREAM_IDS:
         return Verdict(
@@ -154,6 +185,10 @@ def evaluate_claim(claim: Claim) -> Verdict:
             detail={"declared_authority_stream": claim.declared_authority_stream},
         )
 
+    sourced_envelope = (
+        claim.sourced_envelope if isinstance(claim.sourced_envelope, dict) else {}
+    )
+
     derived_stream = derive_authority_stream(claim.sourced_envelope)
     if derived_stream is None:
         return Verdict(
@@ -161,8 +196,8 @@ def evaluate_claim(claim: Claim) -> Verdict:
             reason=CLAIM_ENVELOPE_AUTHORITY_UNDERIVABLE,
             derived_authority_stream=None,
             detail={
-                "stream_id": claim.sourced_envelope.get("stream_id"),
-                "module": claim.sourced_envelope.get("module"),
+                "stream_id": sourced_envelope.get("stream_id"),
+                "module": sourced_envelope.get("module"),
             },
         )
 
@@ -170,8 +205,16 @@ def evaluate_claim(claim: Claim) -> Verdict:
     # same input: criterion 3 is about substitution specifically, and a verdict that names the
     # generic divergence when the specific substitution is present would be a less useful record
     # for Phase 9 to cite.
-    own_stream_id = claim.sourced_envelope.get("stream_id")
-    for assertion in claim.sourced_envelope.get("cross_stream_assertions") or []:
+    # `cross_stream_assertions` is checked here rather than in `derive_authority_stream`, which
+    # never reads it. A non-sequence value cannot be iterated, and iterating it is the only thing
+    # this check is for -- unlike `reasons` above, it carries no authority signal, so there is
+    # nothing here to fail closed *about*: check 4's declared-versus-derived comparison below still
+    # runs and still refuses a substituted claim.
+    own_stream_id = sourced_envelope.get("stream_id")
+    raw_assertions = sourced_envelope.get("cross_stream_assertions")
+    if not isinstance(raw_assertions, (list, tuple)):
+        raw_assertions = ()
+    for assertion in raw_assertions:
         if not isinstance(assertion, dict):
             continue
         about_stream = assertion.get("about_stream")

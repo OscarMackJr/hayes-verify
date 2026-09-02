@@ -698,3 +698,158 @@ def test_a_single_stream_read_is_also_provenance_checked(monkeypatch):
     monkeypatch.setitem(reader_module._ADAPTERS, "ruby", _ruby_variant_declaring_an_aa4_artifact)
     with pytest.raises(PortfolioStreamProvenanceError, match="ruby"):
         read_stream("ruby")
+
+
+# ---- Plan 08-04 Task 3: the COLLAPSED control (IDENT-02's third verb) --------------------------
+
+
+def _collapse_offenders(envelope_by_stream: dict[str, dict]) -> list[str]:
+    """Return a list of human-readable offender strings, empty when nothing is collapsed, covering
+    three distinct ways two streams' `stream_recorded_state` / `identity` surfaces could be made to
+    look like one shared vocabulary rather than three independent ones (IDENT-02's COLLAPSED verb):
+
+    1. **Shared string vocabulary** -- any `stream_recorded_state` entry `value` that is an
+       instance of `str` and appears in two or more streams' own value sets. Non-string values are
+       deliberately excluded from this comparison: AA4's `consumed` and CPP3's
+       `new_authority_granted` are both measured `False`, and AA4's `executions` and CPP3's
+       `failure_count` are both measured `0` -- two independent measurements that happen to coincide
+       are not a shared vocabulary, and asserting disjointness over them would manufacture a false
+       collision this function must not report.
+    2. **Flattened cardinality** -- any two streams whose `stream_recorded_state` lengths are equal.
+       The measured triple is AA4 5, Ruby 3, CPP3 7; each adapter's own `RECORDED_STATE_SOURCES`
+       comment already records that the inequality is deliberate.
+    3. **Flattened identity profile** -- any two streams whose ordered tuples of
+       `(label, presence)` from `identity` are equal.
+    """
+    offenders: list[str] = []
+    stream_ids = sorted(envelope_by_stream)
+
+    string_values_by_stream = {
+        stream_id: {
+            entry["value"]
+            for entry in envelope_by_stream[stream_id]["stream_recorded_state"]
+            if isinstance(entry["value"], str)
+        }
+        for stream_id in stream_ids
+    }
+    lengths_by_stream = {
+        stream_id: len(envelope_by_stream[stream_id]["stream_recorded_state"])
+        for stream_id in stream_ids
+    }
+    profiles_by_stream = {
+        stream_id: tuple(
+            (entry["label"], entry["presence"])
+            for entry in envelope_by_stream[stream_id]["identity"]
+        )
+        for stream_id in stream_ids
+    }
+
+    for i, stream_a in enumerate(stream_ids):
+        for stream_b in stream_ids[i + 1 :]:
+            shared_strings = string_values_by_stream[stream_a] & string_values_by_stream[stream_b]
+            if shared_strings:
+                offenders.append(
+                    f"shared string vocabulary between {stream_a!r} and {stream_b!r}: "
+                    f"{sorted(shared_strings)}"
+                )
+            if lengths_by_stream[stream_a] == lengths_by_stream[stream_b]:
+                offenders.append(
+                    f"flattened cardinality between {stream_a!r} and {stream_b!r}: both "
+                    f"{lengths_by_stream[stream_a]}"
+                )
+            if profiles_by_stream[stream_a] == profiles_by_stream[stream_b]:
+                offenders.append(
+                    f"flattened identity profile between {stream_a!r} and {stream_b!r}: "
+                    f"{profiles_by_stream[stream_a]}"
+                )
+
+    return offenders
+
+
+def test_the_three_streams_do_not_collapse_onto_one_vocabulary(envelopes):
+    envelope_by_stream = {envelope["stream_id"]: envelope for envelope in envelopes}
+    assert _collapse_offenders(envelope_by_stream) == []
+
+    recorded_state_lengths = tuple(
+        len(envelope_by_stream[stream_id]["stream_recorded_state"]) for stream_id in reader_module.STREAM_IDS
+    )
+    assert recorded_state_lengths == (5, 3, 7)
+
+    aa4_strings = {
+        entry["value"]
+        for entry in envelope_by_stream["aa4"]["stream_recorded_state"]
+        if isinstance(entry["value"], str)
+    }
+    ruby_strings = {
+        entry["value"]
+        for entry in envelope_by_stream["ruby"]["stream_recorded_state"]
+        if isinstance(entry["value"], str)
+    }
+    cpp3_strings = {
+        entry["value"]
+        for entry in envelope_by_stream["cpp3"]["stream_recorded_state"]
+        if isinstance(entry["value"], str)
+    }
+    assert aa4_strings.isdisjoint(ruby_strings)
+    assert aa4_strings.isdisjoint(cpp3_strings)
+    assert ruby_strings.isdisjoint(cpp3_strings)
+
+
+def test_the_collapse_detector_fires_on_a_synthetic_collapsed_trio():
+    """Mandatory non-vacuity control: a detector that fires on nothing real is worthless unless it
+    is also shown to fire on something synthetic and deliberately broken. Three synthetic envelope
+    dicts, built here in the test body and never by mutating a real envelope, share exactly one
+    surface each: `synth_a`/`synth_b` share a recorded-state string value, `synth_a`/`synth_c`
+    share a recorded-state length, and `synth_b`/`synth_c` share an identity presence profile --
+    three distinct pairs, so a detector that only ever notices one shape still fails this test."""
+    synthetic_envelope_by_stream = {
+        "synth_a": {
+            "stream_recorded_state": [
+                {"declared_by": "x", "field_path": "f1", "value": "SHARED_STRING"},
+            ],
+            "identity": [
+                {
+                    "label": "target",
+                    "declared_by": None,
+                    "field_path": None,
+                    "presence": "NOT_DECLARED",
+                    "value": None,
+                },
+            ],
+        },
+        "synth_b": {
+            "stream_recorded_state": [
+                {"declared_by": "y", "field_path": "f2", "value": "SHARED_STRING"},
+                {"declared_by": "y2", "field_path": "f3", "value": "OTHER"},
+            ],
+            "identity": [
+                {
+                    "label": "evidence",
+                    "declared_by": "p",
+                    "field_path": "q",
+                    "presence": "DECLARED",
+                    "value": "irrelevant",
+                },
+            ],
+        },
+        "synth_c": {
+            "stream_recorded_state": [
+                {"declared_by": "z", "field_path": "f4", "value": "UNIQUE"},
+            ],
+            "identity": [
+                {
+                    "label": "evidence",
+                    "declared_by": "p",
+                    "field_path": "q",
+                    "presence": "DECLARED",
+                    "value": "irrelevant",
+                },
+            ],
+        },
+    }
+
+    offenders = _collapse_offenders(synthetic_envelope_by_stream)
+
+    assert any("shared string vocabulary" in offender for offender in offenders)
+    assert any("flattened cardinality" in offender for offender in offenders)
+    assert any("flattened identity profile" in offender for offender in offenders)

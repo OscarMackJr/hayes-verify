@@ -105,6 +105,18 @@ CITATIONS: Final[tuple[dict[str, str | None], ...]] = (
     },
 )
 
+# The dotted field paths the two citations above are cited by, derived from `CITATIONS` rather than
+# written a second time, so the citation-set divergence check below can never key on a field this
+# stream does not actually pin. `CITATIONS` is itself cross-checked against
+# `schemas/stream_manifest.json` by `tests/test_stream_adapter_ruby.py::
+# test_module_constants_match_the_manifest_pinned_values`, so the chain manifest -> CITATIONS ->
+# CITED_FIELD_PATHS is asserted end to end and no link can drift alone.
+CITED_FIELD_PATHS: Final[tuple[str, ...]] = tuple(
+    citation["cited_by_field"]
+    for citation in CITATIONS
+    if isinstance(citation["cited_by_field"], str)
+)
+
 
 class StreamSnapshotSeam(Protocol):
     """Zero-argument beyond `self`. Everything the provider needs is bound at its own
@@ -113,9 +125,10 @@ class StreamSnapshotSeam(Protocol):
     def __call__(self) -> dict: ...
 
 
-# Reason vocabulary (D7-07): exactly eleven codes, every one PORT_RB_-prefixed, each value equal to
+# Reason vocabulary (D7-07): exactly twelve codes, every one PORT_RB_-prefixed, each value equal to
 # its own name (D-16's convention, restated here for this phase's own namespace). Phase 7 shipped
-# ten; `PORT_RB_CITED_HASH_UNVERIFIABLE` is the eleventh, added by 08-REVIEW.md CR-01's repair.
+# ten; `PORT_RB_CITED_HASH_UNVERIFIABLE` and `PORT_RB_CITATION_SET_DIVERGED` are the eleventh and
+# twelfth, added by 08-REVIEW.md CR-01's and CR-02's repairs.
 PORT_RB_PROVIDER_UNAVAILABLE: Final[str] = "PORT_RB_PROVIDER_UNAVAILABLE"
 PORT_RB_PINNED_COMMIT_MALFORMED: Final[str] = "PORT_RB_PINNED_COMMIT_MALFORMED"
 PORT_RB_PINNED_COMMIT_UNRESOLVED: Final[str] = "PORT_RB_PINNED_COMMIT_UNRESOLVED"
@@ -127,6 +140,7 @@ PORT_RB_CITATION_UNRESOLVED: Final[str] = "PORT_RB_CITATION_UNRESOLVED"
 PORT_RB_CITATION_AMBIGUOUS: Final[str] = "PORT_RB_CITATION_AMBIGUOUS"
 PORT_RB_CITED_HASH_MISMATCH: Final[str] = "PORT_RB_CITED_HASH_MISMATCH"
 PORT_RB_CITED_HASH_UNVERIFIABLE: Final[str] = "PORT_RB_CITED_HASH_UNVERIFIABLE"
+PORT_RB_CITATION_SET_DIVERGED: Final[str] = "PORT_RB_CITATION_SET_DIVERGED"
 
 # Iterating this frozen tuple to build `reasons` is what makes ordering structural rather than
 # incidental (D-11), exactly as stream_adapter_aa4.py's own precedence tuple does. Seam failure
@@ -141,6 +155,12 @@ PORT_RB_CITED_HASH_UNVERIFIABLE: Final[str] = "PORT_RB_CITED_HASH_UNVERIFIABLE"
 # record claims is worse than one whose claim cannot be compared at all. Both are governed stops;
 # the mismatch is the more specific, more actionable finding, so it is the one a reader is told
 # about first when a single envelope carries both.
+#
+# `PORT_RB_CITATION_SET_DIVERGED` sits below the three per-citation resolution codes and above the
+# two hash codes, for the same reason `stream_adapter_cpp3.py`'s own precedence tuple places its
+# twin below them: an individually unresolvable citation is a more specific, more actionable
+# finding than the coarser set-level divergence its absence would also produce. It outranks the
+# hash codes because hash verification presupposes the right set of citations arrived at all.
 PRIMARY_REASON_PRECEDENCE: Final[tuple[str, ...]] = (
     PORT_RB_PROVIDER_UNAVAILABLE,
     PORT_RB_PINNED_COMMIT_MALFORMED,
@@ -151,6 +171,7 @@ PRIMARY_REASON_PRECEDENCE: Final[tuple[str, ...]] = (
     PORT_RB_CITATION_MALFORMED,
     PORT_RB_CITATION_UNRESOLVED,
     PORT_RB_CITATION_AMBIGUOUS,
+    PORT_RB_CITATION_SET_DIVERGED,
     PORT_RB_CITED_HASH_MISMATCH,
     PORT_RB_CITED_HASH_UNVERIFIABLE,
 )
@@ -192,7 +213,7 @@ _MESSAGES: Final[tuple[_Message, ...]] = (
     _Message(
         PORT_RB_CITATION_MALFORMED,
         "A cited object name did not match the object-name pattern and was refused before "
-        "resolution.",
+        "resolution, or the citation entry itself was not a mapping this adapter can classify.",
     ),
     _Message(
         PORT_RB_CITATION_UNRESOLVED,
@@ -212,6 +233,11 @@ _MESSAGES: Final[tuple[_Message, ...]] = (
         "A citation the manifest pins as hash-bearing carries no comparable pair: the record no "
         "longer states the sha256 at the pinned field, or states it as null, or the resolved "
         "citation carries no computed sha256.",
+    ),
+    _Message(
+        PORT_RB_CITATION_SET_DIVERGED,
+        "The set of citation fields the RB6G18 record itself declares differs from the set the "
+        "pinned manifest handed this adapter.",
     ),
 )
 _MESSAGE_BY_CODE: Final[dict[str, str]] = {m.code: m.text for m in _MESSAGES}
@@ -462,15 +488,31 @@ def build_ruby_stream_envelope(*, snapshot_seam: StreamSnapshotSeam) -> dict:
     primary_record = transcribed_records.get(ARTIFACT_PATHS[0])
 
     # 4. Citations: classify resolution state, verify the one hash-bearing citation, and never
-    # drop an unresolvable citation from the array (REF-01).
+    # drop an unresolvable citation from the array (REF-01). An entry that is not a mapping names
+    # no citation this adapter can classify, so it cannot be emitted into `citations` -- but it is
+    # never discarded silently either: it draws PORT_RB_CITATION_MALFORMED here, and, because it
+    # contributes nothing to `pinned_fields`, it also drives the set-divergence check below. Before
+    # 08-REVIEW.md CR-02's repair this was a bare `continue`, and a garbled entry produced a fully
+    # RESOLVED envelope with a silently shortened citation array.
     citations_snapshot = snapshot.get("citations")
     if not isinstance(citations_snapshot, list):
         citations_snapshot = []
 
     citations_out: list[dict[str, Any]] = []
+    pinned_fields: set[str] = set()
     for citation in citations_snapshot:
         if not isinstance(citation, dict):
+            _record(
+                codes,
+                detail_by_code,
+                PORT_RB_CITATION_MALFORMED,
+                entry_type=type(citation).__name__,
+            )
             continue
+
+        cited_by_field = citation.get("cited_by_field")
+        if isinstance(cited_by_field, str):
+            pinned_fields.add(cited_by_field)
 
         citation_resolution_state = citation.get("resolution_state")
         classification_code = _CITATION_CODE_BY_RESOLUTION_STATE.get(citation_resolution_state)
@@ -551,6 +593,34 @@ def build_ruby_stream_envelope(*, snapshot_seam: StreamSnapshotSeam) -> dict:
                 "hash_verified": hash_verified,
             }
         )
+
+    # 4b. The citation-set divergence check (08-REVIEW.md CR-02), mirroring
+    # `stream_adapter_cpp3.py`'s own `PORT_CPP3_CITATION_SET_DIVERGED` gate: derive which of this
+    # stream's pinned citation fields the record itself still declares, compare that against what
+    # the pinned manifest actually handed this adapter through the seam, and fail closed on a
+    # difference in either direction. Until this landed, a provider or manifest that lost both of
+    # RB6G18's declared citations produced a fully RESOLVED, fully schema-valid envelope carrying
+    # zero citations -- and Ruby's `evidence` identity binding is `published_closure.blob_oid`, the
+    # very object whose citation could silently disappear.
+    #
+    # Membership, never truthiness (`_walk_dotted_field`'s own `present` flag), so a record
+    # declaring a citation field with a falsy value still counts as declaring it. Guarded on the
+    # record having parsed at all -- if it did not, PORT_RB_RECORD_ABSENT_AT_PINNED_COMMIT or
+    # PORT_RB_RECORD_MALFORMED already carries the more specific cause.
+    if isinstance(primary_record, dict):
+        declared_fields = {
+            field_path
+            for field_path in CITED_FIELD_PATHS
+            if _walk_dotted_field(primary_record, field_path)[1]
+        }
+        if declared_fields != pinned_fields:
+            _record(
+                codes,
+                detail_by_code,
+                PORT_RB_CITATION_SET_DIVERGED,
+                declared_only=sorted(declared_fields - pinned_fields),
+                manifest_only=sorted(pinned_fields - declared_fields),
+            )
 
     # 5. Cross-stream assertions (D7-15): carried verbatim inside transcribed_records already;
     # this additionally flags the pinned claim in a typed field. A missing pinned field is not a

@@ -257,7 +257,7 @@ _ADAPTER_MODULES: tuple = (stream_adapter_aa4, stream_adapter_ruby, stream_adapt
 
 def _declared_port_codes() -> frozenset[str]:
     """The union of the three adapters' own `PRIMARY_REASON_PRECEDENCE` tuples -- never a
-    hand-written list. 27 members only because the three vocabularies are disjoint, which
+    hand-written list. 28 members only because the three vocabularies are disjoint, which
     `test_no_adapter_declares_another_streams_reason_code` below asserts independently."""
     codes: set[str] = set()
     for module in _ADAPTER_MODULES:
@@ -352,8 +352,8 @@ def test_every_declared_port_reason_code_is_driven_by_a_positive_assertion():
     it has been mentioned."""
     declared = _declared_port_codes()
     assert declared, "declared PORT_ code set must not be empty -- vacuous gate (T-7-51)"
-    assert len(declared) == 27, (
-        f"expected 27 declared PORT_ codes (6 AA4 + 11 Ruby + 10 C++), found {len(declared)}: "
+    assert len(declared) == 28, (
+        f"expected 28 declared PORT_ codes (6 AA4 + 12 Ruby + 10 C++), found {len(declared)}: "
         f"{sorted(declared)}"
     )
 
@@ -900,8 +900,17 @@ def test_the_pure_stream_module_surface_is_not_vacuous():
 # Python's `ast` cannot distinguish set difference from numeric subtraction (both are
 # `ast.BinOp`/`ast.Sub`), which is why this exemption exists at all rather than `Sub` being dropped
 # from `_ARITHMETIC_OPS` entirely.
+#
+# The second key was added by 08-REVIEW.md CR-02's repair and has exactly the same justification as
+# the first, because it is the same mechanism: `build_ruby_stream_envelope` now carries the Ruby
+# twin of CPP3's citation-set divergence check, whose two `Sub` nodes are `declared_fields -
+# pinned_fields` and `pinned_fields - declared_fields` -- both **set differences** over sets of
+# citation field *names*, never arithmetic over a transcribed value. This is the widening this
+# map's own comment above sanctions: the counts stay exact, so a third `Sub` in either function
+# still fails, and the surface is not narrowed to make anything pass.
 _ARITHMETIC_EXEMPTIONS: dict[tuple[str, str, str], int] = {
     ("src/hayes_verify/stream_adapter_cpp3.py", "build_cpp3_stream_envelope", "Sub"): 2,
+    ("src/hayes_verify/stream_adapter_ruby.py", "build_ruby_stream_envelope", "Sub"): 2,
 }
 
 

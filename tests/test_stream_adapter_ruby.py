@@ -710,6 +710,89 @@ def test_an_unresolved_citation_does_not_additionally_report_an_unverifiable_has
     _validator().validate(envelope)
 
 
+def test_dropping_every_citation_diverges_rather_than_reading_resolved():
+    """08-REVIEW.md CR-02's driving test, the coarsest direction: a provider or manifest that loses
+    both of RB6G18's declared citations used to produce a fully RESOLVED, fully schema-valid
+    envelope carrying zero citations. Ruby's `evidence` identity binding *is*
+    `published_closure.blob_oid` -- the very object whose citation vanished here."""
+    snapshot = _good_snapshot()
+    snapshot["citations"] = []
+    envelope = module.build_ruby_stream_envelope(snapshot_seam=lambda: snapshot)
+
+    assert envelope["read_state"] == "BLOCKED"
+    assert envelope["primary_reason"] == module.PORT_RB_CITATION_SET_DIVERGED
+    assert envelope["citations"] == []
+
+    detail = next(
+        reason["detail"]
+        for reason in envelope["reasons"]
+        if reason["code"] == module.PORT_RB_CITATION_SET_DIVERGED
+    )
+    assert detail["declared_only"] == [
+        ["published_closure.blob_oid", "published_closure.commit"]
+    ]
+    assert detail["manifest_only"] == [[]]
+    _validator().validate(envelope)
+
+
+def test_a_record_that_no_longer_declares_a_cited_field_diverges():
+    """The other direction, and the one CPP3's twin gate exists to catch: the manifest still pins
+    two citations, but the record itself stopped declaring one of the fields they are cited by. A
+    divergence in either direction fails closed, never only the direction that happens to be
+    convenient."""
+    snapshot = _good_snapshot()
+    del snapshot["artifacts"][module.ARTIFACT_PATHS[0]]["parsed"]["published_closure"]["commit"]
+    envelope = module.build_ruby_stream_envelope(snapshot_seam=lambda: snapshot)
+
+    assert envelope["read_state"] == "BLOCKED"
+    assert envelope["primary_reason"] == module.PORT_RB_CITATION_SET_DIVERGED
+
+    detail = next(
+        reason["detail"]
+        for reason in envelope["reasons"]
+        if reason["code"] == module.PORT_RB_CITATION_SET_DIVERGED
+    )
+    assert detail["declared_only"] == [[]]
+    assert detail["manifest_only"] == [["published_closure.commit"]]
+    _validator().validate(envelope)
+
+
+def test_a_non_dict_citation_entry_is_recorded_rather_than_silently_dropped():
+    """08-REVIEW.md CR-02's narrower half. The comment above the citation loop reads *"never drop
+    an unresolvable citation from the array (REF-01)"*, and directly underneath it a bare
+    `continue` discarded any malformed entry with no reason code at all. A garbled entry now draws
+    PORT_RB_CITATION_MALFORMED, and -- because it contributes no `cited_by_field` to the pinned set
+    -- the set-divergence gate as well."""
+    snapshot = _good_snapshot()
+    snapshot["citations"] = [snapshot["citations"][0], "not-a-mapping"]
+    envelope = module.build_ruby_stream_envelope(snapshot_seam=lambda: snapshot)
+
+    assert envelope["read_state"] == "BLOCKED"
+    assert envelope["primary_reason"] == module.PORT_RB_CITATION_MALFORMED
+
+    reported = {reason["code"] for reason in envelope["reasons"]}
+    assert module.PORT_RB_CITATION_SET_DIVERGED in reported
+
+    detail = next(
+        reason["detail"]
+        for reason in envelope["reasons"]
+        if reason["code"] == module.PORT_RB_CITATION_MALFORMED
+    )
+    assert detail["entry_type"] == ["str"]
+    _validator().validate(envelope)
+
+
+def test_the_pinned_citation_field_paths_are_derived_from_the_citation_table():
+    """`CITED_FIELD_PATHS` is what the divergence gate probes the record for. Deriving it from
+    `CITATIONS` (which `test_module_constants_match_the_manifest_pinned_values` above ties to the
+    manifest) is what stops the gate keying on a field this stream does not actually pin."""
+    assert module.CITED_FIELD_PATHS == (
+        "published_closure.commit",
+        "published_closure.blob_oid",
+    )
+    assert list(module.CITED_FIELD_PATHS) == [c["cited_by_field"] for c in module.CITATIONS]
+
+
 # ---- Every declared code named, at least once, in a positive equality assertion (self-check) ---
 
 
@@ -729,8 +812,9 @@ def test_every_declared_reason_code_is_named_in_this_file():
         module.PORT_RB_CITATION_MALFORMED,
         module.PORT_RB_CITATION_UNRESOLVED,
         module.PORT_RB_CITATION_AMBIGUOUS,
+        module.PORT_RB_CITATION_SET_DIVERGED,
         module.PORT_RB_CITED_HASH_MISMATCH,
         module.PORT_RB_CITED_HASH_UNVERIFIABLE,
     }
     assert expected == set(module.PRIMARY_REASON_PRECEDENCE)
-    assert len(expected) == 11
+    assert len(expected) == 12

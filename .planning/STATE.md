@@ -2,13 +2,13 @@
 gsd_state_version: 1.0
 milestone: v2.0
 milestone_name: Portfolio Convergence
-status: ready_to_plan
-stopped_at: 08-07 complete -- REF-02/REF-03 mutation proof shipped; Phase 8 (Identity Preservation & Non-Substitution) complete, ready for verification
-last_updated: "2026-09-02T07:23:58.453Z"
+status: planning
+stopped_at: Phase 9 context gathered
+last_updated: "2026-09-02T19:16:19.240Z"
 last_activity: 2026-09-02
 progress:
   total_phases: 3
-  completed_phases: 3
+  completed_phases: 2
   total_plans: 17
   completed_plans: 17
   percent: 100
@@ -368,8 +368,8 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-09-02T07:23:58.399Z
-Stopped at: 08-07 complete -- REF-02/REF-03 mutation proof shipped; Phase 8 (Identity Preservation & Non-Substitution) complete, ready for verification
+Last session: 2026-09-02T19:16:19.175Z
+Stopped at: Phase 9 context gathered
 criteria**, 0 gaps, 0 blockers. Every claim re-measured against the live tree at `96b274e060`
 rather than quoted from SUMMARYs: the ten gates the implementation review cites were re-run
 individually (10 passed), all four pin attestations re-executed (all exit 0), the preservation
@@ -494,7 +494,7 @@ this session opened with. 15 commits (11 fixes, 4 docs), every one staged by exp
 
 Next: `/gsd:secure-phase 4`, then `3` and `6`; then `/gsd:validate-phase 6`; then
 `/gsd:complete-milestone v1.0`.
-Resume file: None
+Resume file: .planning/phases/09-coverage-matrix-portfolio-certification-gate/09-CONTEXT.md
 
 ## Operator Next Steps
 

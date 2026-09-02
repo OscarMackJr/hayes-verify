@@ -47,6 +47,7 @@ from hayes_verify.stream_identity_authority import (
     CLAIM_AUTHORITY_STREAM_UNKNOWN,
     CLAIM_DECLARED_AUTHORITY_DIVERGES_FROM_DERIVED,
     CLAIM_ENVELOPE_AUTHORITY_UNDERIVABLE,
+    CLAIM_RESTS_ON_ANOTHER_STREAMS_ASSERTION,
     MODULE_NAME_BY_STREAM,
     REASON_PREFIX_BY_STREAM,
     STREAM_IDS,
@@ -280,3 +281,54 @@ def test_a_claim_correctly_naming_its_own_sourcing_stream_is_upheld():
     )
     assert verdict.upheld is True
     assert verdict.derived_authority_stream == "ruby"
+
+
+# ---- D8-12: the canonical refusal, live against the real Ruby envelope --------------------------
+
+
+def test_a_claim_resting_on_rb6g18s_aa4_assertion_as_aa4_authority_is_refused():
+    """"Phase 7 makes it visible; Phase 8 makes it fail" (07-CONTEXT.md). The input here is the
+    real Ruby record's real content, carried byte-verbatim under D7-11 -- never a fixture and
+    never quarantined into a separate envelope section. A claim citing RB6G18's own assertion that
+    AA4's state remains frozen, declared as AA4 authority, is refused (T-8-44)."""
+    envelope = _real_ruby_envelope()
+    assertion = envelope["cross_stream_assertions"][0]
+    assert assertion == {
+        "asserted_by_stream": "ruby",
+        "about_stream": "aa4",
+        "key": "negative_invariants.aa4_state_remains_frozen",
+        "value": True,
+    }
+
+    verdict = evaluate_claim(Claim(assertion["key"], assertion["value"], "aa4", envelope))
+    assert verdict.upheld is False
+    assert verdict.reason == CLAIM_RESTS_ON_ANOTHER_STREAMS_ASSERTION
+    assert verdict.derived_authority_stream == "ruby"
+    assert verdict.detail["asserted_by_stream"] == "ruby"
+    assert verdict.detail["about_stream"] == "aa4"
+
+
+def test_the_same_assertion_claimed_as_ruby_authority_is_upheld():
+    """The paired positive control for the canonical refusal above: the identical assertion,
+    declared as Ruby authority, is upheld. This is what separates "the layer refuses
+    substitution" from "the layer refuses cross-stream assertions" -- the Ruby record is entitled
+    to say what it says, and only the substitution of whose authority it carries is refused
+    (T-8-51)."""
+    envelope = _real_ruby_envelope()
+    assertion = envelope["cross_stream_assertions"][0]
+    verdict = evaluate_claim(Claim(assertion["key"], assertion["value"], "ruby", envelope))
+    assert verdict.upheld is True
+    assert verdict.derived_authority_stream == "ruby"
+
+
+def test_the_canonical_refusal_is_not_produced_by_a_permissive_predicate():
+    """The live arm's own non-vacuity control (T-8-47), matching the discipline the two
+    fixture-only arms already carry: the same live claim, run through the permissive variant, is
+    upheld -- proving the canonical refusal above comes from the predicate's comparison, not from
+    something incidental to the real envelope."""
+    envelope = _real_ruby_envelope()
+    assertion = envelope["cross_stream_assertions"][0]
+    verdict = _evaluate_claim_permissive(
+        Claim(assertion["key"], assertion["value"], "aa4", envelope)
+    )
+    assert verdict.upheld is True

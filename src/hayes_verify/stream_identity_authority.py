@@ -10,7 +10,11 @@ call rather than reimplement.
 This module's transitive import closure is exactly `{__future__, typing}`, provable by
 `assert_pure` verbatim -- the continuous, always-run form of that same claim is
 `tests/test_stream_adapters_purity.py::test_stream_identity_authority_import_closure_is_allowlisted`,
-created by plan 08-06 Task 2.
+created by plan 08-06 Task 2. `assert_pure` checks a **subset** relation (`tops <= ALLOWED_IMPORTS`)
+and so is the weaker half of the word "exactly" above; the exact-set pin is
+`::test_stream_identity_authority_closure_is_exactly_the_two_allowed_modules`, added by
+08-REVIEW.md WR-03 because the sentence you are reading cited the stronger claim while only the
+weaker one was enforced.
 
 Per D8-13, this module declares no seam at all, because it needs none: it is testable without git,
 a provider, or the object store. Its two public functions take the claim and/or the envelope as

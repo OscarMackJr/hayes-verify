@@ -117,6 +117,27 @@ def test_each_adapter_closure_is_exactly_the_two_allowed_modules():
     assert ALLOWED_IMPORTS == frozenset({"__future__", "typing"})
 
 
+def test_stream_identity_authority_closure_is_exactly_the_two_allowed_modules():
+    """08-REVIEW.md WR-03's enforcing check. `stream_identity_authority.py`'s own docstring claims
+    its closure is *exactly* `{__future__, typing}`, and cited
+    `test_stream_identity_authority_import_closure_is_allowlisted` above as the continuous form of
+    that claim -- but `assert_pure` asserts a **subset** relation, which is the weaker half. The
+    exact-set pin lived only in `test_each_adapter_closure_is_exactly_the_two_allowed_modules`,
+    whose `ADAPTERS` tuple was not extended when the new pure module was added, so the module got
+    the weaker check while its docstring cited the stronger claim.
+
+    The claim happens to hold today, which is precisely the Phase 1 pattern CLAUDE.md records: the
+    invariant holds, so nothing fails and nothing notices. A dedicated function rather than a
+    fourth `ADAPTERS` entry, because this module is not an adapter -- `test_the_adapters_do_not_
+    import_the_provider` iterates the same tuple and its name would stop being true.
+    """
+    tops, dynamic = import_closure(
+        SRC / "stream_identity_authority.py", "hayes_verify.stream_identity_authority"
+    )
+    assert tops == frozenset({"__future__", "typing"}), sorted(tops)
+    assert dynamic == [], dynamic
+
+
 # ---- The adapters never import the provider (T-7-15), AST-based, not a substring scan ---------
 
 

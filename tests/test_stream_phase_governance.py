@@ -90,6 +90,14 @@ _IGNORED_DIRS: frozenset[str] = frozenset({"__pycache__"})
 _PHASE_SANCTIONED_IMPORTS: dict[str, frozenset[str]] = {
     "src/hayes_verify/stream_git_object_provider.py": frozenset({"subprocess"}),
     "tests/test_stream_git_object_provider.py": frozenset({"subprocess"}),
+    # Third sanctioned entry (plan 08-07), the third this map's own comment above anticipated.
+    # `tests/test_stream_mutation_proof.py`'s `subprocess` capability is needed only to `git init`,
+    # `git add` and `git commit` inside a throwaway repository under `tmp_path` -- never against
+    # this repository. D8-17 chose that route precisely because a real git repository is what
+    # `tests/test_stream_git_object_provider.py`'s own non-git `tmp_path` decoys (07-08's original
+    # form) lacked. `src/hayes_verify/stream_git_object_provider.py` remains the only module in
+    # this repository that touches this repository's own git.
+    "tests/test_stream_mutation_proof.py": frozenset({"subprocess"}),
 }
 
 

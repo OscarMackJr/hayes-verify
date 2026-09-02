@@ -20,7 +20,7 @@ prerequisites are all outside this repository's power to change. All three evide
 this repository's object store — verified, not assumed.
 
 - [x] Phase 7: Stream Evidence Readers (10/10 plans) — completed 2026-09-02
-- [ ] Phase 8: Identity Preservation & Non-Substitution (0/? plans)
+- [ ] Phase 8: Identity Preservation & Non-Substitution (0/7 plans)
 - [ ] Phase 9: Coverage Matrix & Portfolio Certification Gate (0/? plans)
 
 #### Phase 7: Stream Evidence Readers
@@ -85,6 +85,30 @@ streams into one, cannot substitute one stream's authority for another's, and le
 artifact byte-identical.
 
 **Requirements:** IDENT-01, IDENT-02, IDENT-03, REF-02, REF-03
+
+**Plans:** 7 plans
+
+Plans:
+**Wave 1**
+- [ ] 08-01-PLAN.md — CR-01's fail-open citation arm repaired before IDENT-01 is built on it
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 08-02-PLAN.md — The identity map: envelope schema 1.1.0, manifest bindings, all three adapters
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 08-03-PLAN.md — IDENT-01's independent re-read, two legs per stream
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 08-04-PLAN.md — Runtime provenance binding, the MERGED offenders, the COLLAPSED control
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 08-05-PLAN.md — IDENT-02's AVERAGED verb: the AST no-arithmetic gate and its non-vacuity control
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 08-06-PLAN.md — IDENT-03's pure authority predicate and the live RB6G18 refusal
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [ ] 08-07-PLAN.md — REF-02's observation leg and REF-03's 18-object mutation proof
 
 **Success criteria:**
 

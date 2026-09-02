@@ -29,6 +29,7 @@ from jsonschema import Draft202012Validator
 from hayes_verify import stream_adapter_aa4 as aa4_module
 from hayes_verify import stream_adapter_cpp3 as cpp3_module
 from hayes_verify import stream_adapter_ruby as ruby_module
+from hayes_verify import stream_portfolio_reader as reader_module
 from hayes_verify.stream_git_object_provider import (
     ALLOWED_GIT_VERBS,
     MALFORMED_OBJECT_NAME,
@@ -39,9 +40,11 @@ from hayes_verify.stream_git_object_provider import (
     resolve_object,
 )
 from hayes_verify.stream_portfolio_reader import (
+    PortfolioStreamProvenanceError,
     PortfolioStreamSetError,
     load_manifest,
     read_all_streams,
+    read_stream,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -612,3 +615,86 @@ def test_the_ambiguous_prefix_control_is_still_ambiguous_today():
         )
     assert result["resolution_state"] == "AMBIGUOUS"
     assert result["match_count"] > 1
+
+
+# ---- Plan 08-04 Task 2: D8-07's contaminating-variant offenders (IDENT-02's MERGED verb) --------
+#
+# Each variant below delegates to the REAL build_ruby_stream_envelope -- so the REAL
+# StreamObjectSnapshotProvider reads this repository's real object store on the real pinned Ruby
+# commit -- and then contaminates exactly one thing in the RETURNED envelope. D8-07 rejects both a
+# monkeypatched provider (which would prove only the gate's classification, D7-18) and an in-place
+# edit of a tracked adapter file (which would touch a worktree already carrying 7 modified / 248
+# untracked Wave 2D paths, T-1-11). Delegating to the real builder and mutating only the returned
+# envelope keeps the real provider and the real object store in the path while leaving every
+# tracked source file untouched -- confirmed by this task's own `git status --porcelain` acceptance
+# criterion on `stream_adapter_ruby.py`.
+
+
+def _ruby_variant_declaring_an_aa4_artifact(*, snapshot_seam) -> dict:
+    """IDENT-02's MERGED verb in its most literal form: one stream's value attributed to another
+    stream's artifact. Rewrites the evidence identity entry's `declared_by` to an artifact path
+    that is valid for AA4 and foreign to Ruby."""
+    envelope = copy.deepcopy(ruby_module.build_ruby_stream_envelope(snapshot_seam=snapshot_seam))
+    for entry in envelope["identity"]:
+        if entry["label"] == "evidence":
+            entry["declared_by"] = aa4_module.ARTIFACT_PATHS[0]
+    return envelope
+
+
+def _ruby_variant_emitting_an_aa4_reason_code(*, snapshot_seam) -> dict:
+    """MERGED via a reason code from another stream's D7-07 namespace. The code is imported from
+    the AA4 adapter module rather than written as a string literal, so this offender cannot drift
+    from the real vocabulary it is impersonating."""
+    envelope = copy.deepcopy(ruby_module.build_ruby_stream_envelope(snapshot_seam=snapshot_seam))
+    foreign_reason = {
+        "code": aa4_module.PORT_AA4_PROVIDER_UNAVAILABLE,
+        "message": "synthetic contamination for D8-07's offender construction, never a real cause",
+        "detail": {},
+    }
+    envelope["reasons"] = [*envelope["reasons"], foreign_reason]
+    envelope["primary_reason"] = aa4_module.PORT_AA4_PROVIDER_UNAVAILABLE
+    return envelope
+
+
+def _ruby_variant_claiming_another_stream_id(*, snapshot_seam) -> dict:
+    """MERGED at the coarsest level: an envelope claiming another stream's `stream_id`, so its own
+    identity entries and reason codes become foreign relative to the id it now claims."""
+    envelope = copy.deepcopy(ruby_module.build_ruby_stream_envelope(snapshot_seam=snapshot_seam))
+    envelope["stream_id"] = "aa4"
+    return envelope
+
+
+def test_the_artifact_declaring_variant_raises_a_provenance_error(monkeypatch):
+    monkeypatch.setitem(reader_module._ADAPTERS, "ruby", _ruby_variant_declaring_an_aa4_artifact)
+    with pytest.raises(PortfolioStreamProvenanceError, match="ruby") as exc_info:
+        read_all_streams()
+    assert aa4_module.ARTIFACT_PATHS[0] in str(exc_info.value)
+
+
+def test_the_reason_code_emitting_variant_raises_a_provenance_error(monkeypatch):
+    monkeypatch.setitem(reader_module._ADAPTERS, "ruby", _ruby_variant_emitting_an_aa4_reason_code)
+    with pytest.raises(PortfolioStreamProvenanceError, match="ruby") as exc_info:
+        read_all_streams()
+    assert aa4_module.PORT_AA4_PROVIDER_UNAVAILABLE in str(exc_info.value)
+
+
+def test_the_stream_id_claiming_variant_raises_a_provenance_error(monkeypatch):
+    monkeypatch.setitem(reader_module._ADAPTERS, "ruby", _ruby_variant_claiming_another_stream_id)
+    with pytest.raises(PortfolioStreamProvenanceError, match="ruby") as exc_info:
+        read_all_streams()
+    assert ruby_module.ARTIFACT_PATHS[0] in str(exc_info.value)
+
+
+def test_the_uncontaminated_reader_raises_no_provenance_error():
+    """Positive control (T-8-26): the three negative tests above are demonstrably not passing
+    because the check fires on everything -- an unmodified, real `read_all_streams()` call raises
+    nothing and returns all three envelopes."""
+    envelopes = read_all_streams()
+    assert len(envelopes) == 3
+
+
+def test_a_single_stream_read_is_also_provenance_checked(monkeypatch):
+    """D8-09/T-8-27: `read_stream` is not a bypass of the binding `read_all_streams` enforces."""
+    monkeypatch.setitem(reader_module._ADAPTERS, "ruby", _ruby_variant_declaring_an_aa4_artifact)
+    with pytest.raises(PortfolioStreamProvenanceError, match="ruby"):
+        read_stream("ruby")

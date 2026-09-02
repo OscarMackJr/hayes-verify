@@ -380,6 +380,38 @@ def test_a_claim_resting_on_rb6g18s_aa4_assertion_as_aa4_authority_is_refused():
     assert verdict.detail["about_stream"] == "aa4"
 
 
+def test_assertion_value_is_carried_for_the_caller_and_never_consulted():
+    """08-REVIEW.md WR-01's enforcing check, named by `Claim`'s own docstring. `Claim` splits the
+    assertion into a key and a value, and the value is referenced nowhere in the module: check 3
+    matches on the key alone. Every other test in this file passes the *matching* value
+    (`assertion["value"]`), so nothing would notice if that stopped being true -- and a field
+    carried in a typed contract and never read creates the strong impression of a check that does
+    not exist.
+
+    This pins the deliberateness in both directions, against the real Ruby envelope: a fabricated
+    value neither rescues a substituted claim nor breaks a faithful one. If a future change starts
+    consulting `assertion_value`, this test goes red and `Claim`'s docstring has to be revisited
+    rather than quietly becoming wrong.
+    """
+    envelope = _real_ruby_envelope()
+    assertion = envelope["cross_stream_assertions"][0]
+    fabricated = "this value appears nowhere in the sourced envelope"
+    assert assertion["value"] != fabricated
+
+    # Ruby authority, faithful value versus fabricated value: both upheld, identically.
+    faithful = evaluate_claim(Claim(assertion["key"], assertion["value"], "ruby", envelope))
+    fabricated_verdict = evaluate_claim(Claim(assertion["key"], fabricated, "ruby", envelope))
+    assert faithful == fabricated_verdict
+    assert fabricated_verdict.upheld is True
+
+    # AA4 authority, same pair: both refused by the substitution check, identically. The value is
+    # not what the refusal turns on -- the key and the about_stream are.
+    faithful_refusal = evaluate_claim(Claim(assertion["key"], assertion["value"], "aa4", envelope))
+    fabricated_refusal = evaluate_claim(Claim(assertion["key"], fabricated, "aa4", envelope))
+    assert faithful_refusal == fabricated_refusal
+    assert fabricated_refusal.reason == CLAIM_RESTS_ON_ANOTHER_STREAMS_ASSERTION
+
+
 def test_the_same_assertion_claimed_as_ruby_authority_is_upheld():
     """The paired positive control for the canonical refusal above: the identical assertion,
     declared as Ruby authority, is upheld. This is what separates "the layer refuses

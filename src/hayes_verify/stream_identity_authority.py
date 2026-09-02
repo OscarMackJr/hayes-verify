@@ -73,7 +73,23 @@ CLAIM_RESTS_ON_ANOTHER_STREAMS_ASSERTION: Final[str] = "CLAIM_RESTS_ON_ANOTHER_S
 
 class Claim(NamedTuple):
     """D8-10's typed triple, with the assertion split into its key and value so a claim can be
-    constructed directly from a `cross_stream_assertions` entry without reassembly."""
+    constructed directly from a `cross_stream_assertions` entry without reassembly.
+
+    **`assertion_value` is deliberately never consulted by this module** (08-REVIEW.md WR-01). It
+    is carried for the caller's own record-keeping -- so a refusal can be explained in terms of the
+    claim as it was made -- and no check below compares it against anything in `sourced_envelope`.
+    Check 3 matches on `assertion.get("key") == claim.assertion_key` alone, so a claim carrying a
+    value that bears no relation to the envelope it cites is upheld exactly as the faithful one is.
+
+    That is the module's "reference integrity, not result adjudication" framing (D7-12/D7-13)
+    applied consistently: this module decides *whose authority* a claim rests on, never whether the
+    claim is correct, and a value comparison would be the beginning of adjudicating the claim's
+    content. The risk of carrying a field in a typed contract and never reading it is that it reads
+    like a check that does not exist, so the deliberateness is made executable rather than assumed:
+    `tests/test_stream_identity_authority.py::
+    test_assertion_value_is_carried_for_the_caller_and_never_consulted` is the enforcing check, and
+    it fails if a future edit starts consulting the field without revisiting this docstring.
+    """
 
     assertion_key: str
     assertion_value: Any

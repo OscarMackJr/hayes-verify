@@ -470,9 +470,14 @@ def build_cpp3_stream_envelope(*, snapshot_seam: StreamSnapshotSeam) -> dict:
         required_evidence_commits = primary_record.get("required_evidence_commits")
         if not isinstance(required_evidence_commits, dict):
             required_evidence_commits = {}
-        declared_fields = {"review_git_blob_oid"} | {
-            f"required_evidence_commits.{key}" for key in required_evidence_commits
-        }
+        # CR-01's repair (`07-VERIFICATION.md` § Post-Review Corrections): `review_git_blob_oid`
+        # is included only when the key is actually present in `primary_record` -- membership,
+        # never truthiness, so a record declaring the field with an empty or falsy value still
+        # counts as declaring it. Mirrors `required_evidence_commits` immediately below: derive
+        # from the record, never assume.
+        declared_fields = (
+            {"review_git_blob_oid"} if "review_git_blob_oid" in primary_record else set()
+        ) | {f"required_evidence_commits.{key}" for key in required_evidence_commits}
         if declared_fields != pinned_fields:
             _record(
                 codes,

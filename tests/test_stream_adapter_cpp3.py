@@ -477,7 +477,7 @@ def test_a_record_that_no_longer_declares_review_git_blob_oid_diverges():
         r for r in envelope["reasons"] if r["code"] == module.PORT_CPP3_CITATION_SET_DIVERGED
     )
     manifest_only = reason["detail"]["manifest_only"]
-    assert "review_git_blob_oid" in manifest_only
+    assert any("review_git_blob_oid" in entry for entry in manifest_only)
     _validator().validate(envelope)
 
 

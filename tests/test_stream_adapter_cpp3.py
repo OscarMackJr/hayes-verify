@@ -236,6 +236,43 @@ def test_the_identity_sources_match_the_manifest_identity_block():
     assert all(field is None for field in [c["stated_sha256_field"] for c in module.CITATIONS])
 
 
+def test_every_identity_source_artifact_is_also_a_recorded_state_source():
+    """08-REVIEW.md WR-05, first leg. The `identity = []; break` reset in
+    `build_cpp3_stream_envelope` is safe only because every artifact named in `IDENTITY_SOURCES` is
+    also named in `RECORDED_STATE_SOURCES`, so an unreadable identity artifact already forces
+    PORT_CPP3_RECORD_ABSENT_AT_PINNED_COMMIT/PORT_CPP3_RECORD_MALFORMED and therefore a BLOCKED
+    read_state. The adapter's own comment argues exactly that -- and nothing enforced the
+    containment it rests on. Add one identity binding pointing at an artifact absent from
+    `RECORDED_STATE_SOURCES` and the reset would produce a RESOLVED envelope with an empty identity
+    list. This is that dependency, made executable."""
+    identity_artifacts = {
+        artifact_path
+        for _label, artifact_path, _field_path in module.IDENTITY_SOURCES
+        if artifact_path is not None
+    }
+    recorded_artifacts = {
+        artifact_path for artifact_path, _field_path in module.RECORDED_STATE_SOURCES
+    }
+    assert identity_artifacts, "no identity-bearing artifact found -- vacuous containment check"
+    assert identity_artifacts <= recorded_artifacts, sorted(
+        identity_artifacts - recorded_artifacts
+    )
+
+
+def test_an_empty_identity_list_only_ever_accompanies_a_blocked_read_state():
+    """08-REVIEW.md WR-05, second leg: the coupling the test above asserts over the constants,
+    observed end to end through the adapter. The one identity-bearing artifact is made unparseable;
+    the identity list resets to empty and the envelope must be BLOCKED, never RESOLVED."""
+    snapshot = _good_snapshot()
+    snapshot["artifacts"][module.ARTIFACT_PATHS[0]]["parsed"] = None
+    snapshot["artifacts"][module.ARTIFACT_PATHS[0]]["parse_error"] = "JSONDecodeError"
+
+    envelope = module.build_cpp3_stream_envelope(snapshot_seam=lambda: snapshot)
+    assert envelope["identity"] == []
+    assert envelope["read_state"] == "BLOCKED"
+    _validator().validate(envelope)
+
+
 # ---- D8-03: independent re-read byte comparison -----------------------------------------------
 
 

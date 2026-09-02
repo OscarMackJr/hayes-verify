@@ -185,6 +185,52 @@ def test_the_identity_sources_match_the_manifest_identity_block():
             assert artifact_path in module.ARTIFACT_PATHS
 
 
+def test_every_identity_source_artifact_is_also_a_recorded_state_source():
+    """08-REVIEW.md WR-05, first leg. The `identity = []; break` reset in
+    `build_aa4_stream_envelope` is safe only because every artifact named in `IDENTITY_SOURCES` is
+    also named in `RECORDED_STATE_SOURCES`, so an unreadable identity artifact already forces
+    PORT_AA4_RECORD_ABSENT_AT_PINNED_COMMIT/PORT_AA4_RECORD_MALFORMED and therefore a BLOCKED
+    read_state. The adapter's own comment argues exactly that -- and nothing enforced the
+    containment it rests on. Add one identity binding pointing at an artifact absent from
+    `RECORDED_STATE_SOURCES` -- entirely plausible for a stream whose identity lives in a document
+    it does not transcribe state from, and AA4 carries two such `.md` artifacts today -- and the
+    reset would produce a RESOLVED envelope with an empty identity list. This is that dependency,
+    made executable."""
+    identity_artifacts = {
+        artifact_path
+        for _label, artifact_path, _field_path in module.IDENTITY_SOURCES
+        if artifact_path is not None
+    }
+    recorded_artifacts = {
+        artifact_path for artifact_path, _field_path in module.RECORDED_STATE_SOURCES
+    }
+    assert identity_artifacts, "no identity-bearing artifact found -- vacuous containment check"
+    assert identity_artifacts <= recorded_artifacts, sorted(
+        identity_artifacts - recorded_artifacts
+    )
+
+
+def test_an_empty_identity_list_only_ever_accompanies_a_blocked_read_state():
+    """08-REVIEW.md WR-05, second leg: the coupling the test above asserts over the constants,
+    observed end to end through the adapter. An identity-bearing artifact is made unparseable; the
+    identity list resets to empty and the envelope must be BLOCKED, never RESOLVED."""
+    identity_artifact = "schemas/aa4_d8_closure_record.json"
+    assert identity_artifact in {
+        artifact_path
+        for _label, artifact_path, _field_path in module.IDENTITY_SOURCES
+        if artifact_path is not None
+    }
+
+    snapshot = _good_snapshot()
+    snapshot["artifacts"][identity_artifact]["parsed"] = None
+    snapshot["artifacts"][identity_artifact]["parse_error"] = "JSONDecodeError"
+
+    envelope = module.build_aa4_stream_envelope(snapshot_seam=lambda: snapshot)
+    assert envelope["identity"] == []
+    assert envelope["read_state"] == "BLOCKED"
+    _validator().validate(envelope)
+
+
 # ---- D8-03: independent re-read byte comparison -----------------------------------------------
 
 

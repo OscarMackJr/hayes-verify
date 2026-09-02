@@ -312,3 +312,28 @@ def test_a_blocked_record_with_an_empty_identity_list_still_validates():
     record = _blocked_record()
     assert record["identity"] == []
     Draft202012Validator(_schema()).validate(record)
+
+
+def test_a_blocked_record_carrying_the_full_five_identity_kinds_still_validates():
+    """The positive half of WR-05's BLOCKED arm: a stream can be BLOCKED on a citation while its
+    record parsed perfectly well, and such an envelope legitimately carries all five identity
+    kinds. Without this, the negative control below would be satisfied by a schema that simply
+    banned identity entries on BLOCKED envelopes."""
+    record = copy.deepcopy(_blocked_record())
+    record["identity"] = _identity()
+    assert len(record["identity"]) == 5
+    Draft202012Validator(_schema()).validate(record)
+
+
+def test_a_blocked_record_with_a_partial_identity_list_is_rejected():
+    """08-REVIEW.md WR-05's negative control. All three adapters either build the full five-entry
+    identity list or reset it to `[]` and break -- the all-or-nothing rule each of their inline
+    comments states. Nothing enforced it: a BLOCKED envelope carrying two entries validated
+    cleanly, so the half-populated shape D8-05 exists to prevent was admissible by the phase's own
+    contract document."""
+    record = copy.deepcopy(_blocked_record())
+    record["identity"] = _identity()[:2]
+    assert len(record["identity"]) == 2
+
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(record)

@@ -74,7 +74,14 @@
       "then": {
         "properties": {
           "reasons": { "minItems": 1 },
-          "primary_reason": { "type": "string" }
+          "primary_reason": { "type": "string" },
+          "identity": {
+            "description": "The BLOCKED half of the adapters' all-or-nothing identity rule (08-REVIEW.md WR-05). All three adapters either build the full five-entry list or reset it to `[]` and break, so those are the only two shapes a BLOCKED envelope can honestly carry -- a partial list would let an unreadable artifact masquerade as a stream that declares fewer identity kinds than it actually does, the NOT_DECLARED-versus-unreadable conflation D8-05 exists to prevent. Measured before this arm existed: a BLOCKED envelope carrying a partial two-entry identity list validated cleanly, so the property had an enforcing check on neither side. The negative control is `tests/test_stream_portfolio_envelope_schema.py::test_a_blocked_record_with_a_partial_identity_list_is_rejected`; the positive control that this does not simply ban identity on BLOCKED envelopes is `::test_a_blocked_record_carrying_the_full_five_identity_kinds_still_validates`.",
+            "anyOf": [
+              { "maxItems": 0 },
+              { "$ref": "#/$defs/identity_covering_the_five_kinds" }
+            ]
+          }
         }
       }
     },

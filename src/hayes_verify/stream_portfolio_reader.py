@@ -204,7 +204,16 @@ def load_manifest(*, repository_root: Path = REPOSITORY_ROOT) -> dict:
 
     Raises `PortfolioStreamSetError` when the parsed manifest's `streams` object's keys are not
     exactly `set(STREAM_IDS)` -- a drift in either direction (a stream lost, or an unexpected one
-    gained) fails here rather than quietly producing the wrong number of envelopes downstream.
+    gained) fails here rather than quietly producing the wrong number of envelopes downstream --
+    and when any stream entry is not an object or is missing `commit` or `artifacts`.
+
+    The per-entry shape check was added by 08-REVIEW.md WR-09. Only the key set was validated
+    before, so `read_stream`'s `stream_entry["commit"]` and `tuple(stream_entry["artifacts"])`
+    raised a bare `KeyError('commit')` for a manifest whose `aa4` entry had lost its commit --
+    not the `PortfolioStreamSetError` this module's docstrings describe as the failure mode for
+    manifest drift. `citations` and `anchor` were already read defensively with `.get`, so the
+    inconsistency also read as an oversight rather than a decision. Validating here keeps the error
+    type correct and keeps the check at the layer that owns the manifest's shape.
     """
     manifest_path = repository_root / "schemas" / "stream_manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
@@ -221,6 +230,18 @@ def load_manifest(*, repository_root: Path = REPOSITORY_ROOT) -> dict:
             f"manifest stream set {sorted(manifest_stream_ids)} does not match STREAM_IDS "
             f"{STREAM_IDS}: symmetric difference {symmetric_difference}"
         )
+
+    for stream_id in STREAM_IDS:
+        entry = streams[stream_id]
+        if not isinstance(entry, dict):
+            raise PortfolioStreamSetError(
+                f"manifest stream {stream_id!r} is {type(entry).__name__}, not an object"
+            )
+        missing = [key for key in ("commit", "artifacts") if key not in entry]
+        if missing:
+            raise PortfolioStreamSetError(
+                f"manifest stream {stream_id!r} is missing required key(s) {missing}"
+            )
 
     return manifest
 

@@ -96,6 +96,55 @@ def test_a_manifest_missing_a_stream_raises_rather_than_returning_two(tmp_path):
         load_manifest(repository_root=tmp_path)
 
 
+@pytest.mark.parametrize("missing_key", ["commit", "artifacts"])
+def test_a_manifest_entry_missing_a_required_key_raises_the_set_error(tmp_path, missing_key):
+    """08-REVIEW.md WR-09. `load_manifest` validated only the `streams` key set, so `read_stream`'s
+    `stream_entry["commit"]` produced a bare `KeyError('commit')` rather than the
+    `PortfolioStreamSetError` this module's docstrings name as the failure mode for manifest drift.
+    The scratch manifest lives only under `tmp_path`; no committed file is touched."""
+    real_manifest = load_manifest()
+    mutated = copy.deepcopy(real_manifest)
+    del mutated["streams"]["aa4"][missing_key]
+
+    scratch_schemas_dir = tmp_path / "schemas"
+    scratch_schemas_dir.mkdir()
+    (scratch_schemas_dir / "stream_manifest.json").write_text(
+        json.dumps(mutated), encoding="utf-8"
+    )
+
+    with pytest.raises(PortfolioStreamSetError, match=missing_key):
+        load_manifest(repository_root=tmp_path)
+
+
+def test_a_manifest_entry_that_is_not_an_object_raises_the_set_error(tmp_path):
+    """The shape check's other half: a stream entry that is not a mapping at all cannot be missing
+    a key, so a `key not in entry` test alone would raise `TypeError` on it."""
+    real_manifest = load_manifest()
+    mutated = copy.deepcopy(real_manifest)
+    mutated["streams"]["ruby"] = "not-an-object"
+
+    scratch_schemas_dir = tmp_path / "schemas"
+    scratch_schemas_dir.mkdir()
+    (scratch_schemas_dir / "stream_manifest.json").write_text(
+        json.dumps(mutated), encoding="utf-8"
+    )
+
+    with pytest.raises(PortfolioStreamSetError, match="not an object"):
+        load_manifest(repository_root=tmp_path)
+
+
+def test_the_real_manifest_passes_the_per_entry_shape_check():
+    """The positive control for the two tests above: the shipped manifest is not rejected by the
+    new arm, so those refusals come from the mutation rather than from a check that refuses
+    everything."""
+    manifest = load_manifest()
+    for stream_id in reader_module.STREAM_IDS:
+        entry = manifest["streams"][stream_id]
+        assert isinstance(entry, dict)
+        assert "commit" in entry
+        assert "artifacts" in entry
+
+
 def test_all_three_streams_resolve_from_committed_objects(envelopes):
     """D7-03's second half at reader level: a pruned or gc'd stream object turns this test red
     rather than letting the portfolio silently degrade to two streams. The failure message names

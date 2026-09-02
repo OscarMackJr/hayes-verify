@@ -48,12 +48,13 @@ AVERAGED, COLLAPSED -- each requiring its own red observation (D8-08). MERGED an
 `_collapse_offenders` (plan 08-04). AVERAGED is here: a static gate proving no transcribed value in
 any pure `stream_*` module is computed rather than carried, over a surface `_derive_pure_stream_
 module_surface` derives from the tree (never an enumerated list). `_ArithmeticVisitor` is the first
-leg (no `ast.BinOp`/`ast.AugAssign` arithmetic operator, no call to a forbidden derivation callee,
-anywhere in the derived surface, modulo the equality-pinned `_ARITHMETIC_EXEMPTIONS` set-difference
-exception in `stream_adapter_cpp3.py`); `test_the_arithmetic_visitor_fires_on_synthetic_offenders`
-is its mandatory non-vacuity control, required green before either visitor is ever pointed at real
-source (CLAUDE.md's threat-model rule). `_TranscriptionValueVisitor` is the second, sharper leg
-(`test_every_transcribed_entry_value_is_carried_not_computed`): every dict literal shaped like a
+leg, driving `test_no_pure_stream_module_derives_a_value_by_arithmetic` (no `ast.BinOp`/
+`ast.AugAssign` arithmetic operator, no call to a forbidden derivation callee, anywhere in the
+derived surface, modulo the equality-pinned `_ARITHMETIC_EXEMPTIONS` set-difference exception in
+`stream_adapter_cpp3.py`); `test_the_arithmetic_visitor_fires_on_synthetic_offenders` is its
+mandatory non-vacuity control, required green before either visitor is ever pointed at real source
+(CLAUDE.md's threat-model rule). `_TranscriptionValueVisitor` is the second, sharper leg, driving
+`test_every_transcribed_entry_value_is_carried_not_computed`: every dict literal shaped like a
 `stream_recorded_state`/`identity` entry must bind its `"value"` key to a bare name or an explicit
 `None`, never a computed expression. This is `tests/test_stream_adapters_purity.py`'s AST-walker
 shape (`_import_targets`) and this file's own `_PortCodePolarityVisitor` shape, applied to a
@@ -817,3 +818,139 @@ def test_the_arithmetic_visitor_fires_on_synthetic_offenders():
     sorted_findings = _findings("computed = sorted(a - b)\n")
     assert (_ARITHMETIC_GATE_MODULE_SCOPE, "BinOp", "Sub") in sorted_findings
     assert not any(name == "sorted" for _enc, _kind, name in sorted_findings)
+
+
+# ---- T-8-34 (plan 08-05 Task 2): apply the proven detector to the derived pure-module surface ---
+#
+# Only after Task 1's non-vacuity control (above) is green does either visitor look at real source.
+# This section derives the pure `stream_*` module surface from the tree -- never an enumerated
+# list, so plan 08-06's new pure module is covered the moment it exists (T-8-39) -- and asserts the
+# equality-pinned exemption both visitors' findings must match.
+
+# The exclusion is a pinned exception to a derived surface, never an enumeration of the surface --
+# the same discipline `_PHASE_SANCTIONED_IMPORTS` above uses: an unlisted module still gets
+# scanned. If a later plan legitimately adds a third exempt module, the instruction is to widen
+# this mapping to match the derivation and never to narrow the derivation to match the mapping.
+#
+# Measured this session (08-05-PLAN.md's own `<planner_ruling>`):
+#   - `stream_portfolio_reader.py` carries `ast.Div` nodes at its module constant `MANIFEST_PATH`
+#     and inside `load_manifest`'s own `manifest_path` local, all `pathlib.Path` division building
+#     a file path, plus `len()` calls implementing D7-19's cardinality checks.
+#   - `stream_git_object_provider.py` is the one module Phase 7 sanctioned to touch git/paths at
+#     all; REF-02's capability leg (`ALLOWED_GIT_VERBS`) already confines it, and it constructs no
+#     `stream_recorded_state`/`identity` entry for this gate's second leg to reach. The RED
+#     observation for this exemption (08-05-SUMMARY.md) additionally measured one `ast.Add` in
+#     `_run_git` -- `config_args += ["-c", override]`, list concatenation building a subprocess
+#     argv, never numeric addition over a transcribed value.
+# Neither reason is derivation of a *transcribed value* -- the thing this gate exists to catch.
+_IMPURE_MODULES_EXEMPT_FROM_THE_ARITHMETIC_GATE: frozenset[str] = frozenset(
+    {
+        "src/hayes_verify/stream_portfolio_reader.py",
+        "src/hayes_verify/stream_git_object_provider.py",
+    }
+)
+
+
+def _derive_pure_stream_module_surface() -> set[str]:
+    """Walk `src/hayes_verify` for every `.py` file whose stem starts with `stream_`, skip
+    `__pycache__`, and subtract `_IMPURE_MODULES_EXEMPT_FROM_THE_ARITHMETIC_GATE`. Returns
+    repo-relative POSIX strings, mirroring `_derive_phase_seven_surface`'s own shape above."""
+    discovered: set[str] = set()
+    src_root = REPO_ROOT / "src" / "hayes_verify"
+    if src_root.is_dir():
+        for path in sorted(src_root.rglob("*.py")):
+            if not path.is_file() or any(part in _IGNORED_DIRS for part in path.parts):
+                continue
+            if path.stem.startswith("stream_"):
+                discovered.add(path.resolve().relative_to(REPO_ROOT).as_posix())
+    return discovered - _IMPURE_MODULES_EXEMPT_FROM_THE_ARITHMETIC_GATE
+
+
+def test_the_pure_stream_module_surface_is_not_vacuous():
+    """T-8-36's enforcing check. A confinement assertion over an empty sweep passes exactly as
+    loudly as one over a clean tree -- three named members must be present, and both exempt
+    modules must be absent."""
+    discovered = _derive_pure_stream_module_surface()
+    assert discovered, "pure stream module surface derivation found nothing -- vacuous derivation"
+    assert "src/hayes_verify/stream_adapter_aa4.py" in discovered
+    assert "src/hayes_verify/stream_adapter_ruby.py" in discovered
+    assert "src/hayes_verify/stream_adapter_cpp3.py" in discovered
+    assert "src/hayes_verify/stream_portfolio_reader.py" not in discovered
+    assert "src/hayes_verify/stream_git_object_provider.py" not in discovered
+
+
+# Keyed by (repo_relative_path, enclosing_function_name, operator_name), mapping to an occurrence
+# count. Asserted by EQUALITY below (never containment), so a third `Sub` in this function -- or a
+# `Sub` anywhere else -- fails. Line numbers are deliberately not part of the key: they drift, and
+# a gate keyed on them breaks on unrelated edits.
+#
+# Populated by running `_ArithmeticVisitor` over the derived surface and reading what it reported
+# this session, per 08-05-PLAN.md's own instruction, not assumed from the plan's figures. The
+# single key below is `build_cpp3_stream_envelope`'s two `Sub` nodes -- `declared_fields -
+# pinned_fields` and `pinned_fields - declared_fields` -- both **set differences** over sets of
+# field *names* (`declared_fields`, `pinned_fields`), never arithmetic over a transcribed value.
+# Python's `ast` cannot distinguish set difference from numeric subtraction (both are
+# `ast.BinOp`/`ast.Sub`), which is why this exemption exists at all rather than `Sub` being dropped
+# from `_ARITHMETIC_OPS` entirely.
+_ARITHMETIC_EXEMPTIONS: dict[tuple[str, str, str], int] = {
+    ("src/hayes_verify/stream_adapter_cpp3.py", "build_cpp3_stream_envelope", "Sub"): 2,
+}
+
+
+def test_no_pure_stream_module_derives_a_value_by_arithmetic():
+    """T-8-34's enforcing check. Equality, never containment, against `_ARITHMETIC_EXEMPTIONS` --
+    a containment check would let a fourth arithmetic node quietly appear."""
+    # One-line re-assertion (self-contained; does not depend on Task 1's own test having run):
+    synthetic_visitor = _ArithmeticVisitor()
+    synthetic_visitor.visit(ast.parse("computed = declared_value_one + declared_value_two\n"))
+    assert (_ARITHMETIC_GATE_MODULE_SCOPE, "BinOp", "Add") in synthetic_visitor.found
+
+    surface = _derive_pure_stream_module_surface()
+    assert surface, "pure stream module surface must not be empty"
+
+    findings: dict[tuple[str, str, str], int] = {}
+    for entry in sorted(surface):
+        source_text = (REPO_ROOT / entry).read_text(encoding="utf-8")
+        visitor = _ArithmeticVisitor()
+        visitor.visit(ast.parse(source_text))
+        for enclosing, _kind, name in visitor.found:
+            key = (entry, enclosing, name)
+            findings[key] = findings.get(key, 0) + 1
+
+    assert findings == _ARITHMETIC_EXEMPTIONS, (
+        f"arithmetic findings drifted from the pinned exemption map. "
+        f"Newly found or widened: "
+        f"{ {k: v for k, v in findings.items() if _ARITHMETIC_EXEMPTIONS.get(k) != v} }; "
+        f"missing (pinned but not found): "
+        f"{ {k: v for k, v in _ARITHMETIC_EXEMPTIONS.items() if findings.get(k) != v} }"
+    )
+
+
+def test_every_transcribed_entry_value_is_carried_not_computed():
+    """T-8-34's second-leg enforcing check -- the precise on-target check the whole-module
+    arithmetic sweep above cannot make."""
+    # One-line re-assertion (self-contained; does not depend on Task 1's own test having run):
+    synthetic_visitor = _TranscriptionValueVisitor()
+    synthetic_visitor.visit(
+        ast.parse(
+            "entry = {'declared_by': artifact_path, 'field_path': field_path, "
+            "'value': declared_value_one + declared_value_two}\n"
+        )
+    )
+    assert synthetic_visitor.offenders
+
+    surface = _derive_pure_stream_module_surface()
+    assert surface, "pure stream module surface must not be empty"
+
+    offenders: dict[str, list[tuple[str, str]]] = {}
+    for entry in sorted(surface):
+        source_text = (REPO_ROOT / entry).read_text(encoding="utf-8")
+        visitor = _TranscriptionValueVisitor()
+        visitor.visit(ast.parse(source_text))
+        if visitor.offenders:
+            offenders[entry] = visitor.offenders
+
+    assert offenders == {}, (
+        f"pure stream module(s) carry a transcribed entry whose value is computed rather than "
+        f"carried: {offenders}"
+    )

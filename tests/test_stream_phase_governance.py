@@ -49,6 +49,11 @@ import ast
 from pathlib import Path
 
 from test_aa4_suite_offline import _NETWORK_CAPABLE_MODULES, _import_targets
+from test_d8_closure_interpreter_binding import (
+    Invocation,
+    _bare_python_invocations,
+    _python_invocations,
+)
 
 from hayes_verify import stream_adapter_aa4, stream_adapter_cpp3, stream_adapter_ruby
 
@@ -386,3 +391,205 @@ def test_no_adapter_declares_another_streams_reason_code():
     assert aa4_codes.isdisjoint(ruby_codes)
     assert aa4_codes.isdisjoint(cpp3_codes)
     assert ruby_codes.isdisjoint(cpp3_codes)
+
+
+# ---- Task 3 (plan 07-10): interpreter binding over this phase's own ten plan documents ---------
+#
+# `Invocation`, `_python_invocations` and `_bare_python_invocations` are imported from
+# `test_d8_closure_interpreter_binding` -- import, never copy, per that module's own docstring and
+# this plan's action text: a copied scanner forks the gate and the prose-versus-invocation
+# distinction that module measured would have to be re-derived here. `PHASE_DIR`, `PLAN_GLOB` and
+# `EXPECTED_PLAN_COUNT` there are scoped to Phase 6's own seven plans and are deliberately not
+# touched -- this phase declares its own scoping constants below rather than widening a closed
+# phase's gate (06-CONTEXT.md's "copy and scope to the phase" convention).
+
+_PHASE_SEVEN_DIR = REPO_ROOT / ".planning" / "phases" / "07-stream-evidence-readers"
+_PLAN_GLOB = "07-*-PLAN.md"
+_EXPECTED_PLAN_COUNT = 10
+
+
+def _phase_seven_plan_files() -> tuple[Path, ...]:
+    """The phase's own ten plan documents, or fail loudly rather than scan a short or empty set.
+
+    Mirrors `test_d8_closure_interpreter_binding._plan_files`'s own discipline: a scan over zero or
+    a shrunken input set is indistinguishable, at the final assertion, from a scan over a genuinely
+    clean set. The input set is checked here, before anything is scanned.
+    """
+    plans = tuple(sorted(_PHASE_SEVEN_DIR.glob(_PLAN_GLOB)))
+    if len(plans) != _EXPECTED_PLAN_COUNT:
+        raise AssertionError(
+            f"expected exactly {_EXPECTED_PLAN_COUNT} {_PLAN_GLOB} documents under "
+            f"{_PHASE_SEVEN_DIR}, found {len(plans)}: {[plan.name for plan in plans]} -- a scan "
+            "over a missing or shrunken input set passes vacuously and proves nothing"
+        )
+    empty = [plan.name for plan in plans if not plan.read_text(encoding="utf-8").strip()]
+    if empty:
+        raise AssertionError(
+            f"these plan documents are empty and would contribute nothing to the scan: {empty}"
+        )
+    return plans
+
+
+def _phase_seven_python_invocations() -> list[Invocation]:
+    """Every `python`-as-a-command occurrence across the phase's own ten plan documents."""
+    return _python_invocations(_phase_seven_plan_files())
+
+
+def test_no_phase_seven_plan_invokes_a_bare_python():
+    """T-7-12's enforcing check. No `07-*-PLAN.md` instructs a reader to run an unbound
+    interpreter -- a sibling worktree at `C:\\temp\\standars\\hayes-aa4-runtime-promotion\\src`
+    shadows `hayes_verify` on the system interpreter (T-1-28), so a bare `python` invocation would
+    silently analyse and test the wrong repository."""
+    invocations = _phase_seven_python_invocations()
+
+    bound = [invocation for invocation in invocations if invocation.bound]
+    assert bound, (
+        "the scan found no bound `./.venv/Scripts/python` invocation in any of the ten Phase 7 "
+        "plans -- the scanner reached nothing, so the offender assertion below would pass "
+        "vacuously"
+    )
+
+    offenders = _bare_python_invocations(_phase_seven_plan_files())
+    assert not offenders, "bare `python` invocation(s) found:\n" + "\n".join(
+        f"  {offender.located()}" for offender in offenders
+    )
+
+
+def test_every_phase_seven_plan_contributes_at_least_one_bound_invocation():
+    """The sweep reached all ten documents, not one document ten times.
+
+    A global count floor is satisfied by a scanner that reads a single plan deeply and the other
+    nine not at all. Per-file coverage is what makes the gate's silence meaningful; it also fails
+    if the plan count ever drifts from ten, which is deliberate -- a gap-closure plan added later
+    to this phase must be a visible, considered change to `_EXPECTED_PLAN_COUNT`, not a silent
+    widening `_phase_seven_plan_files` would otherwise absorb without comment.
+    """
+    plans = _phase_seven_plan_files()
+    invocations = _phase_seven_python_invocations()
+
+    per_plan = {
+        plan.name: sum(1 for i in invocations if i.path == plan and i.bound) for plan in plans
+    }
+    unreached = sorted(name for name, count in per_plan.items() if count == 0)
+    assert not unreached, (
+        f"no bound interpreter invocation was found in {unreached} -- either the plan carries no "
+        f"command at all or the scanner is not reading it. Per-plan counts: {per_plan}"
+    )
+
+
+# ---- Task 3 (plan 07-10): the anchor-fragility recommendation gates ----------------------------
+
+_ANCHOR_RECOMMENDATION_PATH = (
+    _PHASE_SEVEN_DIR / "07-ANCHOR-FRAGILITY-RECOMMENDATION.md"
+)
+
+_RUBY_PINNED_COMMIT = "01954bdfa33b9413c1c279dd82eee15bc243d0ef"
+_CPP3_PINNED_COMMIT = "b51c050f639b1c8dfe9440296021b928f6f8aec6"
+_ANCHORING_WORKTREE = "hayes-rb0-benchmark"
+
+
+def test_the_anchor_recommendation_states_the_fragility_and_the_action_not_taken():
+    """T-7-16's positive half. Asserts positively on presence -- the document exists, names both
+    non-AA4 commits by full 40-character name, names the anchoring worktree, and states that no
+    ref was created -- so the gate cannot be satisfied by an empty or near-empty file."""
+    assert _ANCHOR_RECOMMENDATION_PATH.is_file(), (
+        f"the anchor-fragility recommendation does not exist at {_ANCHOR_RECOMMENDATION_PATH}"
+    )
+    text = _ANCHOR_RECOMMENDATION_PATH.read_text(encoding="utf-8")
+
+    assert _RUBY_PINNED_COMMIT in text, "the Ruby pinned commit is not named by its full 40-char name"
+    assert _CPP3_PINNED_COMMIT in text, "the C++ pinned commit is not named by its full 40-char name"
+    assert _ANCHORING_WORKTREE in text, "the anchoring worktree is not named"
+
+    lowered = text.lower()
+    no_ref_statements = (
+        "no ref was created",
+        "no tag, branch, or other ref was created",
+    )
+    assert any(needle in lowered for needle in no_ref_statements), (
+        "the document does not state that no ref was created to make the objects durable"
+    )
+
+
+# The ruling-marker detector's own vocabulary, assembled from fragments at module level rather than
+# written as contiguous literals anywhere in this file (T-7-16's anti-fabrication half) -- so this
+# file's own source text, which legitimately discusses rulings and their absence in prose and in
+# docstrings, never itself contains a contiguous match for what it scans for. Mirrors the fragment-
+# assembly shape `tests/test_aa4_suite_lint.py::_assemble_directive` and
+# `tests/test_aa4_suite_credential_sweep.py::_control_as_embedded_in_source` already use for the
+# same reason.
+_APPROVAL_WORD_FRAGMENTS: tuple[str, ...] = ("appro", "v", "ed")
+_DECLINE_WORD_FRAGMENTS: tuple[str, ...] = ("decl", "in", "ed")
+_RULED_WORD_FRAGMENTS: tuple[str, ...] = ("rul", "ed")
+_VERBATIM_HEADING_FRAGMENTS: tuple[str, ...] = ("DEVELOPER RESPONSE (", "VERBATIM", ")")
+_NOT_PERFORMED_MARKER_FRAGMENTS: tuple[str, ...] = ("RULING", " NOT ", "PERFORMED")
+
+
+def _assembled_ruling_marker_tokens() -> tuple[str, ...]:
+    """Join each fragment tuple above at call time, returning the five tokens a genuine ruling
+    record would carry: an approval word, a decline word, a ruling verb, the verbatim-response
+    heading, and the not-performed marker string. None of the five appears contiguously anywhere
+    else in this module's own source."""
+    return (
+        "".join(_APPROVAL_WORD_FRAGMENTS),
+        "".join(_DECLINE_WORD_FRAGMENTS),
+        "".join(_RULED_WORD_FRAGMENTS),
+        "".join(_VERBATIM_HEADING_FRAGMENTS),
+        "".join(_NOT_PERFORMED_MARKER_FRAGMENTS),
+    )
+
+
+def _contains_a_ruling_marker(text: str) -> bool:
+    """`True` if `text` contains any of the five assembled tokens, case-insensitively for the two
+    word-shaped tokens (approval/decline/ruled) and exactly for the two heading/marker strings."""
+    approved, declined, ruled, verbatim_heading, not_performed = _assembled_ruling_marker_tokens()
+    lowered = text.lower()
+    return (
+        approved.lower() in lowered
+        or declined.lower() in lowered
+        or ruled.lower() in lowered
+        or verbatim_heading in text
+        or not_performed in text
+    )
+
+
+def test_the_anchor_recommendation_records_no_ruling():
+    """T-7-16's enforcing check. The anti-fabrication half: the recommendation document contains no
+    approval word, no decline word, no ruling verb, no verbatim-response heading, and not the
+    not-performed marker string this repository uses in a plan's own SUMMARY.
+
+    Mandatory non-vacuity control (CLAUDE.md's threat-model rule): the same detector is first
+    driven against a synthetic string built here, in the test body, containing every one of the
+    five assembled tokens -- proving the detector can actually fire -- before it is trusted to
+    assert an absence in the real document. An absence gate whose detector was never shown to work
+    is a gate that cannot fail.
+    """
+    tokens = _assembled_ruling_marker_tokens()
+    assert len(tokens) == 5, f"expected exactly five assembled tokens, found {len(tokens)}"
+
+    synthetic_offender = (
+        "This synthetic control sentence exists only to prove the detector fires. It states the "
+        f"outcome was {tokens[0]} by the reviewer, then, in a separate synthetic sentence, that a "
+        f"different reviewer {tokens[1]} to act. A third synthetic sentence states the developer "
+        f"{tokens[2]} on the matter. A fourth line reads:\n\n"
+        f"## {tokens[3]}\n\n"
+        f"A fifth synthetic line reads exactly: {tokens[4]}\n"
+    )
+    for token in tokens:
+        assert token in synthetic_offender, (
+            f"non-vacuity control is broken: assembled token {token!r} does not even appear in "
+            "the synthetic offender string constructed to contain it"
+        )
+    assert _contains_a_ruling_marker(synthetic_offender), (
+        "non-vacuity control failed: the detector did not fire against a synthetic string built "
+        "to contain every one of the five assembled ruling-marker tokens"
+    )
+
+    assert _ANCHOR_RECOMMENDATION_PATH.is_file(), (
+        f"the anchor-fragility recommendation does not exist at {_ANCHOR_RECOMMENDATION_PATH}"
+    )
+    real_text = _ANCHOR_RECOMMENDATION_PATH.read_text(encoding="utf-8")
+    assert not _contains_a_ruling_marker(real_text), (
+        "the anchor-fragility recommendation contains a ruling-marker token -- it must record no "
+        "ruling, no approval, no decline, and not the not-performed marker string"
+    )

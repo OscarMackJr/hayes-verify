@@ -21,7 +21,7 @@ this repository's object store — verified, not assumed.
 
 - [x] Phase 7: Stream Evidence Readers (10/10 plans) — completed 2026-09-02
 - [x] Phase 8: Identity Preservation & Non-Substitution (7/7 plans) — completed 2026-09-02
-- [ ] Phase 9: Coverage Matrix & Portfolio Certification Gate (0/? plans)
+- [ ] Phase 9: Coverage Matrix & Portfolio Certification Gate (0/7 plans)
 
 #### Phase 7: Stream Evidence Readers
 
@@ -138,6 +138,22 @@ prepares a recommendation and never records a ruling.
 4. A test proves the layer cannot write a ruling — an agent may prepare a recommendation, never
    record one
 
+**Plans:** 7 plans, in 7 strictly sequential waves (`pyproject.toml` pins a fixed `--basetemp`, so no
+two plans may run concurrently in this tree).
+
+Plans:
+- [ ] 09-01-PLAN.md — Phase 9's own governance surface: interpreter binding over `09-*-PLAN.md`,
+      prior-gate non-widening re-confirmation, D5-16 name-marker clearance, approver-identifier sweep
+- [ ] 09-02-PLAN.md — the pure coverage-matrix module and its JSON Schema (CERT-01)
+- [ ] 09-03-PLAN.md — the no-portfolio-verdict prohibition made executable, plus the anti-fusion AST
+      gate (CERT-01)
+- [ ] 09-04-PLAN.md — the distinct, refusal-only certification gate module and its own schema (CERT-02)
+- [ ] 09-05-PLAN.md — one driving test per refusal code, the fixture-only-arm controls, and the
+      bidirectional vocabulary-disjointness proof (CERT-02)
+- [ ] 09-06-PLAN.md — the prepared, non-binding certification recommendation and the anti-fabrication
+      leg (CERT-03)
+- [ ] 09-07-PLAN.md — the four-state record gate and the blocking human checkpoint (CERT-03)
+
 ---
 
 <details>
@@ -176,7 +192,7 @@ prepares a recommendation and never records a ruling.
 | 6. D8 Gate Closure | v1.0 | 7/7 | Complete | 2026-08-31 |
 | 7. Stream Evidence Readers | v2.0 | 7/10 | In Progress|  |
 | 8. Identity Preservation & Non-Substitution | v2.0 | 0/? | Not started | — |
-| 9. Coverage Matrix & Portfolio Certification Gate | v2.0 | 0/? | Not started | — |
+| 9. Coverage Matrix & Portfolio Certification Gate | v2.0 | 0/7 | Planned | — |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

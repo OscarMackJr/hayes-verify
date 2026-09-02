@@ -1036,4 +1036,3 @@ built to be pasted directly into the plan's own `<threat_model>` STRIDE register
 task over code that will not change except by this phase's own plans — no external drift risk).
 Re-verify the file-surface/marker facts in § Security Domain only if a plan lands between this
 research and execution that adds new files under `tests/` or `schemas/`.
-</content>

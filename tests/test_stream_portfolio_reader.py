@@ -31,7 +31,9 @@ from hayes_verify import stream_adapter_cpp3 as cpp3_module
 from hayes_verify import stream_adapter_ruby as ruby_module
 from hayes_verify.stream_git_object_provider import (
     ALLOWED_GIT_VERBS,
+    MALFORMED_OBJECT_NAME,
     REPOSITORY_ROOT,
+    StreamObjectSnapshotProvider,
     anchor_status,
     read_blob_bytes_at,
     resolve_object,
@@ -379,3 +381,234 @@ def test_the_layer_created_no_ref_naming_any_pinned_stream_commit():
             f"{result['containing_refs']!r} -- either the anchor situation genuinely changed or "
             "this layer created one, which D7-02 forbids absolutely"
         )
+
+
+# ---- Task 1 (plan 07-09): D7-18's negative controls through the real provider -----------------
+#
+# Every test below constructs a REAL `StreamObjectSnapshotProvider` against `REPOSITORY_ROOT` --
+# real git, real object store -- differing from the manifest only in the synthetic citation
+# entries it is constructed with, and passes it to the REAL adapter. No patched-in test double,
+# no stub seam, and no throwaway repository anywhere in this section (D7-18's explicit rejection
+# of a patched-in provider): a provider swapped out for a test double would prove only the
+# adapter's classification and leave the provider's own not-found and ambiguity handling
+# untested. The record is synthetic; the repository is not.
+#
+# Three synthetic citation values, measured against this repository on 2026-09-01 and re-confirmed
+# at planning time (07-09-PLAN.md <interfaces>):
+#   - 40 hex `f`s: no such object -> NOT_FOUND -> PORT_*_CITATION_UNRESOLVED
+#   - "0000": matches many objects (>1 at planning time; asserted as "greater than 1", never the
+#     count, since it will drift as the object store grows) -> AMBIGUOUS -> PORT_*_CITATION_AMBIGUOUS
+#   - "--upload-pack=x": refused by `_require_object_name` before it ever reaches git's argv
+#     -> MALFORMED -> PORT_*_CITATION_MALFORMED
+
+_NONEXISTENT_OID = "f" * 40
+_AMBIGUOUS_PREFIX = "0000"
+_MALFORMED_CITATION = "--upload-pack=x"
+
+
+def test_a_nonexistent_cited_oid_yields_a_governed_blocked_envelope():
+    """The Ruby stream's blob citation, resolved through the real provider against a citation
+    replaced with a deliberately non-existent 40-hex object name.
+
+    Observed RED before being believed: this test was first written asserting
+    `PORT_RB_CITATION_MALFORMED` (the wrong code -- the code a malformed string produces, not a
+    well-formed-but-absent one). Run against the real provider and real adapter, that wrong
+    expectation failed with the actual `primary_reason` measured as
+    `PORT_RB_CITATION_UNRESOLVED` -- recorded in 07-09-SUMMARY.md -- and only then was this
+    assertion corrected to the code actually produced.
+    """
+    mutated_citations = tuple(
+        {**citation, "recorded_form": _NONEXISTENT_OID}
+        if citation["object_type"] == "blob"
+        else dict(citation)
+        for citation in ruby_module.CITATIONS
+    )
+    provider = StreamObjectSnapshotProvider(
+        stream_id="ruby",
+        commit=ruby_module.PINNED_COMMIT,
+        artifact_paths=ruby_module.ARTIFACT_PATHS,
+        citations=mutated_citations,
+        repository_root=REPOSITORY_ROOT,
+    )
+    envelope = ruby_module.build_ruby_stream_envelope(snapshot_seam=provider)
+
+    assert envelope["read_state"] == "BLOCKED"
+    assert envelope["primary_reason"] == "PORT_RB_CITATION_UNRESOLVED"
+    blob_citation = next(c for c in envelope["citations"] if c["recorded_form"] == _NONEXISTENT_OID)
+    assert blob_citation["resolution_state"] == "NOT_FOUND"
+
+
+def test_an_ambiguous_cited_prefix_yields_its_own_distinct_code():
+    """The C++ stream's `controlled_evaluator_host_certification` citation, resolved through the
+    real provider against a citation replaced with the `"0000"` prefix -- an abbreviation short
+    enough to match many objects in this repository's own object store today.
+
+    Observed RED before being believed: this test was first written asserting
+    `PORT_CPP3_CITATION_UNRESOLVED` (the code a genuinely absent object produces). Run against the
+    real provider and real adapter, that wrong expectation failed with the actual `primary_reason`
+    measured as `PORT_CPP3_CITATION_AMBIGUOUS` and `match_count` measured as 17 -- recorded in
+    07-09-SUMMARY.md -- and only then was this assertion corrected to the code actually produced.
+    """
+    target_field = "required_evidence_commits.controlled_evaluator_host_certification"
+    mutated_citations = tuple(
+        {**citation, "recorded_form": _AMBIGUOUS_PREFIX}
+        if citation["cited_by_field"] == target_field
+        else dict(citation)
+        for citation in cpp3_module.CITATIONS
+    )
+    provider = StreamObjectSnapshotProvider(
+        stream_id="cpp3",
+        commit=cpp3_module.PINNED_COMMIT,
+        artifact_paths=cpp3_module.ARTIFACT_PATHS,
+        citations=mutated_citations,
+        repository_root=REPOSITORY_ROOT,
+    )
+    envelope = cpp3_module.build_cpp3_stream_envelope(snapshot_seam=provider)
+
+    assert envelope["read_state"] == "BLOCKED"
+    assert envelope["primary_reason"] == "PORT_CPP3_CITATION_AMBIGUOUS"
+    assert envelope["primary_reason"] != "PORT_CPP3_CITATION_UNRESOLVED"
+    ambiguous_citation = next(c for c in envelope["citations"] if c["cited_by_field"] == target_field)
+    assert ambiguous_citation["match_count"] > 1
+
+
+def test_a_malformed_cited_oid_yields_a_third_distinct_code():
+    """The Ruby stream's commit citation, resolved through the real provider against a citation
+    replaced with a leading-dash string shaped to be read as a git option rather than an object
+    name.
+
+    Observed RED before being believed: this test was first written asserting
+    `PORT_RB_CITATION_UNRESOLVED` (the code an absent-but-well-formed object produces). Run
+    against the real provider and real adapter, that wrong expectation failed with the actual
+    `primary_reason` measured as `PORT_RB_CITATION_MALFORMED` -- recorded in 07-09-SUMMARY.md --
+    and only then was this assertion corrected to the code actually produced.
+
+    The envelope's own `citations` array carries no `provider_error` field --
+    `schemas/stream_portfolio_envelope.schema.json`'s `citation` $def is `additionalProperties:
+    false` with no such property, so that half of the plan's acceptance text is checked directly
+    against the real provider's own `resolve_object` return instead, which is where
+    `MALFORMED_OBJECT_NAME` actually appears. This divergence between plan text and the shipped
+    schema is recorded in 07-09-SUMMARY.md rather than silently reconciled.
+    """
+    mutated_citations = tuple(
+        {**citation, "recorded_form": _MALFORMED_CITATION}
+        if citation["object_type"] == "commit"
+        else dict(citation)
+        for citation in ruby_module.CITATIONS
+    )
+    provider = StreamObjectSnapshotProvider(
+        stream_id="ruby",
+        commit=ruby_module.PINNED_COMMIT,
+        artifact_paths=ruby_module.ARTIFACT_PATHS,
+        citations=mutated_citations,
+        repository_root=REPOSITORY_ROOT,
+    )
+    envelope = ruby_module.build_ruby_stream_envelope(snapshot_seam=provider)
+
+    assert envelope["read_state"] == "BLOCKED"
+    assert envelope["primary_reason"] == "PORT_RB_CITATION_MALFORMED"
+
+    direct_resolution = resolve_object(_MALFORMED_CITATION, repository_root=REPOSITORY_ROOT)
+    assert direct_resolution["resolution_state"] == "MALFORMED"
+    assert direct_resolution["provider_error"] == MALFORMED_OBJECT_NAME
+
+
+def _build_envelope_from_manifest_entry(stream_id: str, manifest: dict) -> dict:
+    """Compose one envelope exactly as `stream_portfolio_reader.read_stream` does internally --
+    same real `StreamObjectSnapshotProvider`, same real `build_*_stream_envelope`, same
+    anchor-merge shape -- except the stream entry is supplied from an already-loaded manifest
+    dict rather than re-read from `repository_root`.
+
+    `read_stream`/`read_all_streams` share a single `repository_root` parameter for both manifest
+    location and git confinement; passing a scratch directory as that one parameter would
+    correctly make `repository_root_confirmed` (CR-02) refuse, since the scratch directory is not
+    this repository's own toplevel. This helper keeps every git read against the real
+    `REPOSITORY_ROOT` while letting the manifest data come from a scratch copy, so the test above
+    it can prove ADAPT-02's "never a silent omission from the portfolio" using the same real
+    provider and real adapter D7-18 requires, without needing a change to
+    `stream_portfolio_reader.py` (outside this plan's `files_modified`).
+    """
+    stream_entry = manifest["streams"][stream_id]
+    commit = stream_entry["commit"]
+    artifact_paths = tuple(stream_entry["artifacts"])
+    citations = tuple(stream_entry.get("citations") or ())
+    anchor_pin = stream_entry.get("anchor") or {}
+
+    provider = StreamObjectSnapshotProvider(
+        stream_id=stream_id,
+        commit=commit,
+        artifact_paths=artifact_paths,
+        citations=citations,
+        repository_root=REPOSITORY_ROOT,
+    )
+
+    def _snapshot_seam() -> dict:
+        snapshot = provider()
+        anchor_snapshot = snapshot.get("anchor")
+        anchor_out = dict(anchor_snapshot) if isinstance(anchor_snapshot, dict) else {}
+        anchor_out["anchoring_worktree"] = anchor_pin.get("anchoring_worktree")
+        anchor_out["anchoring_worktree_measured_utc"] = anchor_pin.get("measured_utc")
+        return {**snapshot, "anchor": anchor_out}
+
+    build_envelope = {
+        "aa4": aa4_module.build_aa4_stream_envelope,
+        "ruby": ruby_module.build_ruby_stream_envelope,
+        "cpp3": cpp3_module.build_cpp3_stream_envelope,
+    }[stream_id]
+    return build_envelope(snapshot_seam=_snapshot_seam)
+
+
+def test_the_blocked_stream_is_still_present_in_the_portfolio(tmp_path):
+    """ADAPT-02's 'never a silent omission from the portfolio', proven at full-reader scope: the
+    Ruby stream's blob citation carries a deliberately non-existent OID via a scratch manifest
+    under `tmp_path`, while every git read still targets `REPOSITORY_ROOT` (see
+    `_build_envelope_from_manifest_entry` for why the two roots must differ). The only file
+    written under `tmp_path` is the scratch manifest JSON; no git repository is built there."""
+    real_manifest = load_manifest()
+    mutated = copy.deepcopy(real_manifest)
+    for citation in mutated["streams"]["ruby"]["citations"]:
+        if citation["object_type"] == "blob":
+            citation["recorded_form"] = _NONEXISTENT_OID
+
+    scratch_schemas_dir = tmp_path / "schemas"
+    scratch_schemas_dir.mkdir()
+    (scratch_schemas_dir / "stream_manifest.json").write_text(json.dumps(mutated), encoding="utf-8")
+
+    reloaded_manifest = load_manifest(repository_root=tmp_path)
+
+    envelopes = tuple(
+        _build_envelope_from_manifest_entry(stream_id, reloaded_manifest)
+        for stream_id in ("aa4", "ruby", "cpp3")
+    )
+    assert len(envelopes) == 3
+
+    triples = [
+        (envelope["stream_id"], envelope["read_state"], envelope["primary_reason"])
+        for envelope in envelopes
+    ]
+    blocked = [t for t in triples if t[1] == "BLOCKED"]
+    resolved = [t for t in triples if t[1] == "RESOLVED"]
+    assert len(blocked) == 1
+    assert len(resolved) == 2
+    assert blocked[0][0] == "ruby"
+    assert blocked[0][2] == "PORT_RB_CITATION_UNRESOLVED"
+    assert {t[0] for t in resolved} == {"aa4", "cpp3"}
+    assert all(t[2] is None for t in resolved)
+
+
+def test_the_ambiguous_prefix_control_is_still_ambiguous_today():
+    """Precondition guard, following the positive-control-or-skip discipline
+    `tests/test_aa4_git_object_provider.py:230-236` establishes: a control that silently stops
+    controlling is worse than one that announces it. If `"0000"` ever disambiguates to one object
+    or none, this skips with an explicit message rather than passing, since
+    `test_an_ambiguous_cited_prefix_yields_its_own_distinct_code` above would then be exercising a
+    condition that can no longer occur."""
+    result = resolve_object(_AMBIGUOUS_PREFIX, repository_root=REPOSITORY_ROOT)
+    if result["match_count"] <= 1:
+        pytest.skip(
+            f"the {_AMBIGUOUS_PREFIX!r} ambiguity control is no longer reproducible against this "
+            f"object store (match_count={result['match_count']!r}); the ambiguous-prefix gate is "
+            "unprovable, not passing"
+        )
+    assert result["resolution_state"] == "AMBIGUOUS"
+    assert result["match_count"] > 1

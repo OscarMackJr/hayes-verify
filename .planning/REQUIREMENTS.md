@@ -46,7 +46,7 @@ discharged when every requirement decomposing from it is verified.
 
 ### Identity Preservation — decomposes from PORT-02
 
-- [ ] **IDENT-01**: Each stream's target, authorization, reviewer, evidence, and certification
+- [x] **IDENT-01**: Each stream's target, authorization, reviewer, evidence, and certification
       identity is carried through unchanged and is byte-comparable to its source artifact
 - [ ] **IDENT-02**: The layer cannot merge, average, or collapse two streams' identities into a
       single portfolio identity, proven by a negative control that fails if it ever does
@@ -111,7 +111,7 @@ newly tempting to cross:
 | ADAPT-03 | Phase 7. Stream Evidence Readers | Complete |
 | ADAPT-04 | Phase 7. Stream Evidence Readers | Complete |
 | ADAPT-05 | Phase 7. Stream Evidence Readers | Complete |
-| IDENT-01 | Phase 8. Identity Preservation & Non-Substitution | Planned |
+| IDENT-01 | Phase 8. Identity Preservation & Non-Substitution | Complete |
 | IDENT-02 | Phase 8. Identity Preservation & Non-Substitution | Planned |
 | IDENT-03 | Phase 8. Identity Preservation & Non-Substitution | Planned |
 | REF-01 | Phase 7. Stream Evidence Readers | Complete |

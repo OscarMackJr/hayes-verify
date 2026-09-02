@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v2.0
 milestone_name: Portfolio Convergence
 status: executing
-stopped_at: 08-02 complete -- identity map landed, ready for 08-03
-last_updated: "2026-09-02T04:02:54.963Z"
+stopped_at: 08-03 complete -- independent re-read byte comparison landed for all three streams, ready for 08-04
+last_updated: "2026-09-02T04:40:20.758Z"
 last_activity: 2026-09-02
 progress:
   total_phases: 3
   completed_phases: 1
   total_plans: 17
-  completed_plans: 12
-  percent: 71
+  completed_plans: 13
+  percent: 76
 ---
 
 # Project State
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 ## Current Position
 
 Phase: 08 (identity-preservation-non-substitution) — EXECUTING
-Plan: 3 of 7
+Plan: 4 of 7
 Status: Ready to execute
   developer's verbatim response was "Decline to rule now". Recorded as RULING NOT PERFORMED under
   Task 3's own heading in 07-10-SUMMARY.md, with no reason stated and none inferred. Per
@@ -123,6 +123,7 @@ Last activity: 2026-09-02
 | Phase 07 P10 | 45min | 2 tasks | 2 files |
 | Phase 08 P01 | 35min | 2 tasks | 2 files |
 | Phase 08 P02 | 90min | 3 tasks | 9 files |
+| Phase 08 P03 | 70min | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -271,6 +272,7 @@ Recent decisions affecting current work:
 - [Phase 07-10]: Task 3 (checkpoint:human-verify gate=blocking, the D7-02 anchor-fragility question) NOT PERFORMED in this execution session -- per CLAUDE.md an executing agent may prepare a recommendation but may never rule; recorded as NOT PERFORMED in 07-10-SUMMARY.md, no ruling authored or inferred — Phase 7 does not close on ROADMAP criterion 4 until a developer's response (or explicit non-ruling) is genuinely recorded; ROADMAP.md is left at 9/10 plans and REQUIREMENTS.md is left untouched (ADAPT-01, REF-01 contributed to, not completed)
 - [Phase 08]: 08-01: CR-01 closed by deriving declared_fields' review_git_blob_oid membership from primary_record (presence check, never truthiness), mirroring the required_evidence_commits derivation two lines above — 07-VERIFICATION.md recorded CR-01 as open: the unconditional {review_git_blob_oid} literal made PORT_CPP3_CITATION_SET_DIVERGED structurally incapable of firing when the record dropped that field; the new regression test was observed RED against the unrepaired adapter before the fix landed
 - [Phase 08]: 08-02: NOT_DECLARED identity entries null declared_by/field_path uniformly, whether IDENTITY_SOURCES names no field at all or a real record unexpectedly lacks a named field -- both are the same schema-constrained presence state, not two different rules
+- [Phase 08]: 08-03: rephrased the walker docstrings in all three adapter test files to describe the adapter's dotted-field walker by role rather than by its literal name, after the plan's own grep acceptance criterion caught the literal appearing in prose explaining why it is not imported
 
 ### Pending Todos
 
@@ -352,8 +354,8 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-09-02T04:02:54.935Z
-Stopped at: 08-02 complete -- identity map landed, ready for 08-03
+Last session: 2026-09-02T04:40:20.708Z
+Stopped at: 08-03 complete -- independent re-read byte comparison landed for all three streams, ready for 08-04
 criteria**, 0 gaps, 0 blockers. Every claim re-measured against the live tree at `96b274e060`
 rather than quoted from SUMMARYs: the ten gates the implementation review cites were re-run
 individually (10 passed), all four pin attestations re-executed (all exit 0), the preservation

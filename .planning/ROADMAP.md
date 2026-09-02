@@ -19,7 +19,7 @@ stream's committed evidence rather than creating any. Re-sequenced ahead of D9-0
 prerequisites are all outside this repository's power to change. All three evidence chains are in
 this repository's object store — verified, not assumed.
 
-- [ ] Phase 7: Stream Evidence Readers (10/10 plans)
+- [x] Phase 7: Stream Evidence Readers (10/10 plans) — completed 2026-09-02
 - [ ] Phase 8: Identity Preservation & Non-Substitution (0/? plans)
 - [ ] Phase 9: Coverage Matrix & Portfolio Certification Gate (0/? plans)
 

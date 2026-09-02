@@ -27,19 +27,22 @@ discharged when every requirement decomposing from it is verified.
 
 ### Stream Evidence Adapters — decomposes from PORT-01
 
-- [ ] **ADAPT-01**: The reader resolves each stream's evidence chain from committed Git objects in
+- [x] **ADAPT-01**: The reader resolves each stream's evidence chain from committed Git objects in
       this repository, never from a working-tree file and never from another repository
-- [ ] **ADAPT-02**: Each stream adapter returns a governed envelope; a missing, ambiguous, or
+- [x] **ADAPT-02**: Each stream adapter returns a governed envelope; a missing, ambiguous, or
       unresolvable stream artifact produces a governed `BLOCKED` carrying its own reason code, never
       an inferred PASS and never a silent omission from the portfolio
-- [ ] **ADAPT-03**: The AA4 adapter reports that stream's own recorded state — `0` executions, an
+- [x] **ADAPT-03**: The AA4 adapter reports that stream's own recorded state — `0` executions, an
       expired and unconsumed authorization, D8 closed — by reading the committed records, without
       recomputing or re-deriving any of it
-- [ ] **ADAPT-04**: The Ruby adapter reports the RB-6G closure chain's recorded state from its
+- [x] **ADAPT-04**: The Ruby adapter reports the RB-6G closure chain's recorded state from its
       committed governance objects
-- [ ] **ADAPT-05**: The C++ adapter reports the CPP3 closeout state from `b51c050f63` — the
+- [x] **ADAPT-05**: The C++ adapter reports the CPP3 closeout state from `b51c050f63` — the
       aggregate-only 22-control demonstration, `0` failures, `0` persistent control results — and
       does not imply persistent control evidence the demonstration deliberately did not retain
+      — *satisfied as measured today; one enforcing gate is partly vacuous. See
+      `07-VERIFICATION.md` § Post-Review Corrections (CR-01): the citation-set divergence check
+      cannot fire for `review_git_blob_oid`. Open, unrepaired.*
 
 ### Identity Preservation — decomposes from PORT-02
 
@@ -53,7 +56,7 @@ discharged when every requirement decomposing from it is verified.
 
 ### Reference Integrity — decomposes from PORT-03
 
-- [ ] **REF-01**: Every artifact the layer cites resolves to a committed object; an unresolvable
+- [x] **REF-01**: Every artifact the layer cites resolves to a committed object; an unresolvable
       citation fails the gate rather than being skipped or silently dropped
 - [ ] **REF-02**: The layer writes no stream evidence, no approval, and no certification into any
       stream's record
@@ -103,15 +106,15 @@ newly tempting to cross:
 
 | Requirement | Phase | Status |
 |---|---|---|
-| ADAPT-01 | Phase 7. Stream Evidence Readers | Planned |
-| ADAPT-02 | Phase 7. Stream Evidence Readers | Planned |
-| ADAPT-03 | Phase 7. Stream Evidence Readers | Planned |
-| ADAPT-04 | Phase 7. Stream Evidence Readers | Planned |
-| ADAPT-05 | Phase 7. Stream Evidence Readers | Planned |
+| ADAPT-01 | Phase 7. Stream Evidence Readers | Complete |
+| ADAPT-02 | Phase 7. Stream Evidence Readers | Complete |
+| ADAPT-03 | Phase 7. Stream Evidence Readers | Complete |
+| ADAPT-04 | Phase 7. Stream Evidence Readers | Complete |
+| ADAPT-05 | Phase 7. Stream Evidence Readers | Complete |
 | IDENT-01 | Phase 8. Identity Preservation & Non-Substitution | Planned |
 | IDENT-02 | Phase 8. Identity Preservation & Non-Substitution | Planned |
 | IDENT-03 | Phase 8. Identity Preservation & Non-Substitution | Planned |
-| REF-01 | Phase 7. Stream Evidence Readers | Planned |
+| REF-01 | Phase 7. Stream Evidence Readers | Complete |
 | REF-02 | Phase 8. Identity Preservation & Non-Substitution | Planned |
 | REF-03 | Phase 8. Identity Preservation & Non-Substitution | Planned |
 | CERT-01 | Phase 9. Coverage Matrix & Portfolio Certification Gate | Planned |

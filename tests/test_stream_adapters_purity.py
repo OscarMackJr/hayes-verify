@@ -93,6 +93,18 @@ def test_stream_adapter_cpp3_import_closure_is_allowlisted():
     assert_pure(SRC / "stream_adapter_cpp3.py", "hayes_verify.stream_adapter_cpp3")
 
 
+def test_stream_identity_authority_import_closure_is_allowlisted():
+    """D8-13: the IDENT-03 authority predicate's transitive import closure is exactly
+    `{__future__, typing}`, proved by `assert_pure` imported verbatim. ROADMAP criterion 4 names
+    `assert_pure` and `import_closure` by name, and both are imported verbatim here, never
+    reimplemented -- `test_the_helpers_are_imported_not_copied` above is the enforcing check
+    against exactly that hand-roll, applying equally to this new pure sibling of the three
+    adapters."""
+    assert_pure(
+        SRC / "stream_identity_authority.py", "hayes_verify.stream_identity_authority"
+    )
+
+
 def test_each_adapter_closure_is_exactly_the_two_allowed_modules():
     """`assert_pure` checks a subset relation (`tops <= ALLOWED_IMPORTS`); this pins the exact set
     via `import_closure` directly, so an adapter that drops an import and gains nothing still reads

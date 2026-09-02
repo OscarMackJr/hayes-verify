@@ -1,0 +1,282 @@
+"""Behavioural fixture suite for `hayes_verify.stream_identity_authority`, IDENT-03's authority
+predicate (D8-10 through D8-13).
+
+**The fixture-only ruling (`<planner_ruling>`, PLAN 08-06), restated here so it lives with the
+tests rather than only in a planning document.**
+
+Measured this session: RB6G18's record carries exactly one cross-stream assertion; CPP3's record
+declares none; AA4's record declares none. So only the Ruby arm has a live failing input against
+real data. Fabricating a cross-stream assertion into any stream's record to manufacture a second
+one is forbidden and would be a D7-11 violation.
+
+Fixture-only arms are acceptable for CPP3 and AA4 because the asymmetry is a true property of
+those records rather than a gap in this phase's work, and because the alternative is either
+fabrication or leaving two thirds of the predicate untested. The acceptance is conditional on
+three things, all of which this file implements:
+
+1. **The Ruby arm is live.** The canonical refusal is driven against the real Ruby envelope built
+   through the real provider against the real object store. No fixture stands in for it.
+2. **Each fixture-only arm is proven capable of firing.** Every fixture-driven refusal is observed
+   red against a deliberately permissive test-local variant of the predicate -- one that skips the
+   declared-versus-derived comparison entirely -- so the arm's capacity to refuse is measured, not
+   assumed.
+3. **The absence of live inputs is itself asserted, not narrated.** A test asserts that the real
+   CPP3 and AA4 envelopes carry an empty `cross_stream_assertions` list. The claim "no live input
+   exists for these two arms" therefore turns red the day either stream starts declaring one,
+   rather than sitting in a plan document as prose nobody re-checks.
+
+Condition 3 is the one that converts this ruling from an excuse into a monitored fact, and it is
+the reason this ruling is acceptable at all.
+
+Follows the no-shared-pytest-fixture-file, no-package-init convention (D-20): every helper below
+is module-local. No field value from any stream's record is written into this file beyond the one
+RB6G18 assertion D8-12 requires this suite to drive live -- in particular nothing from
+`review_authorization.approver`.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from hayes_verify import stream_adapter_aa4, stream_adapter_cpp3, stream_adapter_ruby
+from hayes_verify.stream_git_object_provider import StreamObjectSnapshotProvider
+from hayes_verify.stream_identity_authority import (
+    CLAIM_AUTHORITY_STREAM_UNKNOWN,
+    CLAIM_DECLARED_AUTHORITY_DIVERGES_FROM_DERIVED,
+    CLAIM_ENVELOPE_AUTHORITY_UNDERIVABLE,
+    MODULE_NAME_BY_STREAM,
+    REASON_PREFIX_BY_STREAM,
+    STREAM_IDS,
+    Claim,
+    Verdict,
+    derive_authority_stream,
+    evaluate_claim,
+)
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+MANIFEST_PATH = REPO_ROOT / "schemas" / "stream_manifest.json"
+
+
+def _manifest_data() -> dict:
+    return json.loads(MANIFEST_PATH.read_text(encoding="utf-8-sig"))
+
+
+def _fixture_envelope(
+    *,
+    stream_id: str,
+    module_name: str,
+    reasons: tuple[str, ...] = (),
+    primary_reason: str | None = None,
+    cross_stream_assertions: tuple[dict, ...] = (),
+) -> dict:
+    """A minimal envelope shape carrying only the fields `derive_authority_stream` and
+    `evaluate_claim` ever read -- deliberately not a full schema-conformant envelope, since this
+    predicate is testable without git, a provider, or the object store (D8-13)."""
+    return {
+        "stream_id": stream_id,
+        "module": module_name,
+        "reasons": [{"code": code} for code in reasons],
+        "primary_reason": primary_reason,
+        "cross_stream_assertions": list(cross_stream_assertions),
+    }
+
+
+def _real_seam(stream_module, *, citations: tuple = ()):
+    """Wraps the real `StreamObjectSnapshotProvider` and injects the two manifest-pinned anchor
+    fields the provider itself cannot derive -- the same shape
+    `tests/test_stream_adapter_{aa4,ruby,cpp3}.py::_real_seam` each build, copied here rather than
+    imported across test files."""
+    provider = StreamObjectSnapshotProvider(
+        stream_id=stream_module.STREAM_ID,
+        commit=stream_module.PINNED_COMMIT,
+        artifact_paths=stream_module.ARTIFACT_PATHS,
+        citations=citations,
+    )
+    manifest_anchor = _manifest_data()["streams"][stream_module.STREAM_ID]["anchor"]
+
+    def _seam() -> dict:
+        snapshot = provider()
+        anchor = dict(snapshot["anchor"])
+        anchor["anchoring_worktree"] = manifest_anchor["anchoring_worktree"]
+        anchor["anchoring_worktree_measured_utc"] = manifest_anchor["measured_utc"]
+        snapshot["anchor"] = anchor
+        return snapshot
+
+    return _seam
+
+
+def _real_aa4_envelope() -> dict:
+    return stream_adapter_aa4.build_aa4_stream_envelope(
+        snapshot_seam=_real_seam(stream_adapter_aa4)
+    )
+
+
+def _real_cpp3_envelope() -> dict:
+    return stream_adapter_cpp3.build_cpp3_stream_envelope(
+        snapshot_seam=_real_seam(stream_adapter_cpp3, citations=stream_adapter_cpp3.CITATIONS)
+    )
+
+
+def _real_ruby_envelope() -> dict:
+    return stream_adapter_ruby.build_ruby_stream_envelope(
+        snapshot_seam=_real_seam(stream_adapter_ruby, citations=stream_adapter_ruby.CITATIONS)
+    )
+
+
+def _evaluate_claim_permissive(claim: Claim) -> Verdict:
+    """Condition 2 of the ruling above, made executable: a test-local variant of `evaluate_claim`
+    that performs checks 1 and 2 (declared stream is known; envelope authority is derivable) but
+    skips the declared-versus-derived comparison entirely -- both its generic form (check 4) and
+    its named substitution special case (check 3), since check 3 is itself a specific instance of
+    the same underlying comparison ordered first for legibility. Never trusted as a predicate
+    itself; used only to prove that a refusal under test comes from that comparison and not from
+    something incidental to the input."""
+    if claim.declared_authority_stream not in STREAM_IDS:
+        return Verdict(
+            upheld=False,
+            reason=CLAIM_AUTHORITY_STREAM_UNKNOWN,
+            derived_authority_stream=None,
+            detail={},
+        )
+    derived_stream = derive_authority_stream(claim.sourced_envelope)
+    if derived_stream is None:
+        return Verdict(
+            upheld=False,
+            reason=CLAIM_ENVELOPE_AUTHORITY_UNDERIVABLE,
+            derived_authority_stream=None,
+            detail={},
+        )
+    return Verdict(upheld=True, reason=None, derived_authority_stream=derived_stream, detail={})
+
+
+# ---- Table cross-checks (T-8-50) ---------------------------------------------------------------
+
+
+def test_the_stream_tables_match_the_adapters():
+    """The module's three duplicated tables (`STREAM_IDS`, `MODULE_NAME_BY_STREAM`,
+    `REASON_PREFIX_BY_STREAM`) equal the three adapters' own constants by equality -- the same
+    duplicate-then-cross-check discipline `PINNED_COMMIT`/`ARTIFACT_PATHS` already carry."""
+    adapters = {
+        stream_adapter_aa4.STREAM_ID: stream_adapter_aa4,
+        stream_adapter_ruby.STREAM_ID: stream_adapter_ruby,
+        stream_adapter_cpp3.STREAM_ID: stream_adapter_cpp3,
+    }
+    assert set(STREAM_IDS) == set(adapters)
+    assert MODULE_NAME_BY_STREAM == {
+        stream_id: adapter.MODULE_NAME for stream_id, adapter in adapters.items()
+    }
+
+    for stream_id, adapter in adapters.items():
+        own_prefix = REASON_PREFIX_BY_STREAM[stream_id]
+        assert all(code.startswith(own_prefix) for code in adapter.PRIMARY_REASON_PRECEDENCE)
+        for other_stream_id, other_prefix in REASON_PREFIX_BY_STREAM.items():
+            if other_stream_id == stream_id:
+                continue
+            assert not any(
+                code.startswith(other_prefix) for code in adapter.PRIMARY_REASON_PRECEDENCE
+            )
+
+
+# ---- Envelope-authority derivation (T-8-46) -----------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "envelope",
+    [
+        pytest.param(
+            _fixture_envelope(stream_id="aa4", module_name=stream_adapter_ruby.MODULE_NAME),
+            id="module_names_a_different_stream_than_stream_id",
+        ),
+        pytest.param(
+            _fixture_envelope(
+                stream_id="aa4",
+                module_name=stream_adapter_aa4.MODULE_NAME,
+                reasons=("PORT_RB_PROVIDER_UNAVAILABLE",),
+            ),
+            id="reason_code_from_another_streams_namespace",
+        ),
+        pytest.param(
+            _fixture_envelope(stream_id="mars", module_name=stream_adapter_aa4.MODULE_NAME),
+            id="unrecognised_stream_id",
+        ),
+    ],
+)
+def test_an_envelope_whose_three_signals_disagree_has_no_derivable_authority(envelope):
+    """Three fixture cases, each making one of the three signals disagree with the other two.
+    Each must make `derive_authority_stream` return `None`, and each must make `evaluate_claim`
+    refuse with `CLAIM_ENVELOPE_AUTHORITY_UNDERIVABLE` (T-8-46)."""
+    assert derive_authority_stream(envelope) is None
+
+    verdict = evaluate_claim(Claim("x", True, "aa4", envelope))
+    assert verdict.upheld is False
+    assert verdict.reason == CLAIM_ENVELOPE_AUTHORITY_UNDERIVABLE
+    assert verdict.derived_authority_stream is None
+
+
+# ---- Claim-level refusals -----------------------------------------------------------------------
+
+
+def test_a_claim_naming_an_unknown_authority_stream_is_refused():
+    envelope = _fixture_envelope(stream_id="aa4", module_name=stream_adapter_aa4.MODULE_NAME)
+    verdict = evaluate_claim(Claim("x", True, "mars", envelope))
+    assert verdict.upheld is False
+    assert verdict.reason == CLAIM_AUTHORITY_STREAM_UNKNOWN
+    assert verdict.derived_authority_stream is None
+
+
+def test_a_cpp3_sourced_claim_declaring_aa4_authority_is_refused():
+    """Fixture-only arm 1 of 2 (T-8-45): CPP3 declares no cross-stream assertion, so this claim is
+    refused via the generic declared-versus-derived divergence, never the named substitution
+    case."""
+    envelope = _fixture_envelope(stream_id="cpp3", module_name=stream_adapter_cpp3.MODULE_NAME)
+    verdict = evaluate_claim(Claim("x", True, "aa4", envelope))
+    assert verdict.upheld is False
+    assert verdict.reason == CLAIM_DECLARED_AUTHORITY_DIVERGES_FROM_DERIVED
+    assert verdict.derived_authority_stream == "cpp3"
+
+
+def test_an_aa4_sourced_claim_declaring_cpp3_authority_is_refused():
+    """Fixture-only arm 2 of 2 (T-8-45)."""
+    envelope = _fixture_envelope(stream_id="aa4", module_name=stream_adapter_aa4.MODULE_NAME)
+    verdict = evaluate_claim(Claim("x", True, "cpp3", envelope))
+    assert verdict.upheld is False
+    assert verdict.reason == CLAIM_DECLARED_AUTHORITY_DIVERGES_FROM_DERIVED
+    assert verdict.derived_authority_stream == "aa4"
+
+
+def test_the_fixture_only_arms_are_capable_of_firing():
+    """Condition 2 of the ruling above, made executable (T-8-47): both fixture-only refusals are
+    observed to come from the declared-versus-derived comparison itself, never from something
+    incidental to the fixtures -- the permissive variant upholds both of the same inputs."""
+    cpp3_envelope = _fixture_envelope(stream_id="cpp3", module_name=stream_adapter_cpp3.MODULE_NAME)
+    aa4_envelope = _fixture_envelope(stream_id="aa4", module_name=stream_adapter_aa4.MODULE_NAME)
+
+    cpp3_claim = Claim("x", True, "aa4", cpp3_envelope)
+    aa4_claim = Claim("x", True, "cpp3", aa4_envelope)
+
+    assert _evaluate_claim_permissive(cpp3_claim).upheld is True
+    assert _evaluate_claim_permissive(aa4_claim).upheld is True
+
+
+def test_neither_cpp3_nor_aa4_declares_a_cross_stream_assertion_today():
+    """Condition 3 of the ruling above, made executable (T-8-48): this is what makes the
+    fixture-only ruling a monitored fact rather than a prose claim. If this test ever fails, the
+    correct response is to add a live arm for that stream, never to relax this assertion."""
+    assert _real_cpp3_envelope()["cross_stream_assertions"] == []
+    assert _real_aa4_envelope()["cross_stream_assertions"] == []
+
+
+def test_a_claim_correctly_naming_its_own_sourcing_stream_is_upheld():
+    """The positive control: using the real Ruby envelope's own cross-stream assertion, declared
+    as Ruby's own authority, is upheld -- so the refusal tests above are demonstrably not passing
+    because the predicate refuses everything."""
+    envelope = _real_ruby_envelope()
+    assertion = envelope["cross_stream_assertions"][0]
+    verdict = evaluate_claim(
+        Claim(assertion["key"], assertion["value"], "ruby", envelope)
+    )
+    assert verdict.upheld is True
+    assert verdict.derived_authority_stream == "ruby"

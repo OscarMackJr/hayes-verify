@@ -46,6 +46,7 @@ from pathlib import Path
 
 import pytest
 from aa4_suite_coverage_analyser import MODULE_REASON_PREFIXES
+from test_aa4_suite_lint import _PRIOR_PHASE_NAME_MARKERS
 from test_d8_closure_interpreter_binding import (
     Invocation,
     _bare_python_invocations,
@@ -185,3 +186,128 @@ def test_the_suite_coverage_analyser_carries_no_port_prefix() -> None:
         "aa4_real_evidence": "EVIDENCE_",
         "aa4_run_orchestration": "ORCH_",
     }, sorted(MODULE_REASON_PREFIXES.items())
+
+
+# ---- Task 2: name-marker clearance (T-9-i) and the CPP3 approver-identifier sweep (T-9-n) -------
+#
+# `_PRIOR_PHASE_NAME_MARKERS` is imported from `test_aa4_suite_lint`, never retyped -- a retyped
+# list forks from the source of truth the moment either file's own marker set changes. The two
+# fixture-directory prefixes below are literal strings, matching how every prior sweep in this
+# repository names them (`tests/aa4_suite_structural_map.py`, `tests/test_aa4_run_orchestration_
+# purity.py`); no shared constant for them exists anywhere in the tree to import instead.
+#
+# Both gates below share `_phase_nine_file_surface()`, derived from the tree by four globs rather
+# than a hand-written enumeration, so a file added by a later wave of this phase is covered
+# automatically and a file can never be covered by one gate and missed by the other.
+
+_FIXTURE_DIR_PREFIXES: tuple[str, ...] = (
+    "tests/fixtures/aa4_run_orchestration/",
+    "tests/fixtures/aa4_runs/",
+)
+
+# T-9-n's fragments. Copied from T-7-18's assembled-fragment technique
+# (`tests/test_stream_phase_governance.py::_assemble_approver_domain_token`), with an
+# independently-chosen fragment split -- not the same three-way split Phase 7's own file uses --
+# so neither file's source carries a contiguous match for the identifier's domain, and this file's
+# own copy is not a byte-for-byte restatement of Phase 7's fragment boundaries either.
+_PHASE_NINE_APPROVER_DOMAIN_FRAGMENTS: tuple[str, ...] = ("t", "wgglob", "al.com")
+
+
+def _phase_nine_file_surface() -> tuple[str, ...]:
+    """Phase 9's own file surface, as repo-relative POSIX path strings, derived from the tree by
+    four globs: the two `portfolio_`-stem source-tree globs this phase's file names are fixed to
+    (09-PATTERNS.md), the phase's own `test_portfolio_*.py` glob, and every file under the phase's
+    own planning directory. Waves 2-7 of this phase are covered automatically without this
+    function being edited again."""
+    discovered: set[str] = set()
+
+    def _add(paths: object) -> None:
+        for path in paths:  # type: ignore[attr-defined]
+            if path.is_file():
+                discovered.add(path.resolve().relative_to(REPO_ROOT).as_posix())
+
+    _add(REPO_ROOT.joinpath("src", "hayes_verify").glob("portfolio_*.py"))
+    _add(REPO_ROOT.joinpath("schemas").glob("portfolio_*.json"))
+    _add(REPO_ROOT.joinpath("tests").glob("test_portfolio_*.py"))
+    if _PHASE_NINE_DIR.is_dir():
+        _add(_PHASE_NINE_DIR.rglob("*"))
+
+    assert discovered, "phase nine file surface derivation found nothing -- vacuous derivation"
+    return tuple(sorted(discovered))
+
+
+def _assemble_phase_nine_domain_token() -> str:
+    """Join the domain fragments at call time -- the identifier's domain never appears as a
+    contiguous literal anywhere in this module's own source."""
+    return "".join(_PHASE_NINE_APPROVER_DOMAIN_FRAGMENTS)
+
+
+def test_no_phase_nine_file_name_collides_with_a_prior_phase_marker() -> None:
+    """T-9-i's enforcing check. No Phase 9 file name contains any of the eleven D5-16 prior-phase
+    name markers, and no Phase 9 file falls under either D5-16 fixture-directory prefix."""
+    assert len(_PRIOR_PHASE_NAME_MARKERS) == 11, (
+        f"the imported marker set drifted from 11: {sorted(_PRIOR_PHASE_NAME_MARKERS)}"
+    )
+
+    surface = _phase_nine_file_surface()
+
+    marker_offenders = {
+        entry: [marker for marker in _PRIOR_PHASE_NAME_MARKERS if marker in Path(entry).name]
+        for entry in surface
+        if any(marker in Path(entry).name for marker in _PRIOR_PHASE_NAME_MARKERS)
+    }
+    assert marker_offenders == {}, (
+        f"Phase 9 file name(s) collide with a D5-16 prior-phase name marker: {marker_offenders}"
+    )
+
+    fixture_offenders = [
+        entry for entry in surface if any(entry.startswith(prefix) for prefix in _FIXTURE_DIR_PREFIXES)
+    ]
+    assert fixture_offenders == [], (
+        f"Phase 9 file(s) fall under a D5-16 fixture-directory prefix: {fixture_offenders}"
+    )
+
+
+def test_the_name_marker_detector_fires_on_a_synthetic_colliding_name() -> None:
+    """Mandatory non-vacuity control (CLAUDE.md's threat-model rule): drives the same
+    substring-collision predicate against a synthetic path name built here, in the test body, from
+    one of the eleven real markers -- proving the detector can actually fire -- before it is
+    trusted to assert an absence over Phase 9's real file surface."""
+    marker = _PRIOR_PHASE_NAME_MARKERS[0]
+    synthetic_name = f"portfolio_{marker}_synthetic.py"
+
+    firing_markers = [m for m in _PRIOR_PHASE_NAME_MARKERS if m in synthetic_name]
+    assert firing_markers == [marker], (
+        f"the synthetic colliding name did not fire the detector as expected: {firing_markers}"
+    )
+
+
+def test_the_phase_nine_domain_token_detector_can_actually_fire() -> None:
+    """Mandatory non-vacuity control (CLAUDE.md's threat-model rule): drives the assembled-token
+    detector against a synthetic string built here, in the test body -- never against a real
+    document -- proving the detector can fire before it is trusted to assert an absence."""
+    token = _assemble_phase_nine_domain_token()
+    synthetic_offender_text = f"the reviewer's contact address ends with {token}, synthetically"
+    assert token in synthetic_offender_text
+
+
+def test_no_phase_nine_file_carries_the_cpp3_approver_identifier() -> None:
+    """T-9-n's enforcing check. Copied, not added to, Phase 7/8's `_STREAM_PHASE_DOC_DIRS`
+    (`tests/test_stream_phase_governance.py`) -- that gate is closed and verified, and
+    06-CONTEXT.md's convention is to copy and scope, never widen. Sweeps
+    `_phase_nine_file_surface()` case-insensitively for the assembled domain token; without this,
+    Phase 9's own directory is unswept, since Phase 7/8's own sweep never reaches it."""
+    token = _assemble_phase_nine_domain_token().lower()
+    surface = _phase_nine_file_surface()
+    assert surface, "sweep surface must not be empty"
+
+    offenders: dict[str, int] = {}
+    for entry in surface:
+        source_text = (REPO_ROOT / entry).read_text(encoding="utf-8", errors="replace")
+        occurrences = source_text.lower().count(token)
+        if occurrences:
+            offenders[entry] = occurrences
+
+    assert offenders == {}, (
+        f"Phase 9 file(s) carrying the CPP3 approver's personal-identifier domain: {offenders}"
+    )

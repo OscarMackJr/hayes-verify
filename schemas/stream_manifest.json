@@ -19,7 +19,29 @@
         "docs/aa4-d8-implementation-review.md",
         "docs/aa4-d8-corrected-readiness-declaration.md"
       ],
-      "citations": []
+      "citations": [],
+      "identity": {
+        "target": {
+          "artifact_path": "schemas/aa4_one_run_authorization.json",
+          "field_path": "target_id"
+        },
+        "authorization": {
+          "artifact_path": "schemas/aa4_one_run_authorization.json",
+          "field_path": "authorization_id"
+        },
+        "reviewer": {
+          "artifact_path": "schemas/aa4_one_run_authorization.json",
+          "field_path": "granted_by"
+        },
+        "evidence": {
+          "artifact_path": null,
+          "field_path": null
+        },
+        "certification": {
+          "artifact_path": "schemas/aa4_d8_closure_record.json",
+          "field_path": "record_kind"
+        }
+      }
     },
     "ruby": {
       "commit": "01954bdfa33b9413c1c279dd82eee15bc243d0ef",
@@ -47,7 +69,29 @@
           "object_type": "blob",
           "stated_sha256_field": "published_closure.raw_git_blob_sha256"
         }
-      ]
+      ],
+      "identity": {
+        "target": {
+          "artifact_path": null,
+          "field_path": null
+        },
+        "authorization": {
+          "artifact_path": null,
+          "field_path": null
+        },
+        "reviewer": {
+          "artifact_path": null,
+          "field_path": null
+        },
+        "evidence": {
+          "artifact_path": "generated/ruby-benchmark/rb6g18/certification/rb6g18_final_closure_certification.json",
+          "field_path": "published_closure.blob_oid"
+        },
+        "certification": {
+          "artifact_path": "generated/ruby-benchmark/rb6g18/certification/rb6g18_final_closure_certification.json",
+          "field_path": "certification_id"
+        }
+      }
     },
     "cpp3": {
       "commit": "b51c050f639b1c8dfe9440296021b928f6f8aec6",
@@ -110,7 +154,29 @@
           "object_type": "commit",
           "stated_sha256_field": null
         }
-      ]
+      ],
+      "identity": {
+        "target": {
+          "artifact_path": null,
+          "field_path": null
+        },
+        "authorization": {
+          "artifact_path": "generated/cpp-benchmark/cpp3/roadmap-closeout-review/cpp3_roadmap_closeout_review.json",
+          "field_path": "review_authorization.decision"
+        },
+        "reviewer": {
+          "artifact_path": "generated/cpp-benchmark/cpp3/roadmap-closeout-review/cpp3_roadmap_closeout_review.json",
+          "field_path": "review_authorization.approver"
+        },
+        "evidence": {
+          "artifact_path": "generated/cpp-benchmark/cpp3/roadmap-closeout-review/cpp3_roadmap_closeout_review.json",
+          "field_path": "review_git_blob_oid"
+        },
+        "certification": {
+          "artifact_path": null,
+          "field_path": null
+        }
+      }
     }
   }
 }

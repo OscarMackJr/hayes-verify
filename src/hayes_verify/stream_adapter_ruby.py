@@ -58,7 +58,7 @@ from typing import Any, Final, NamedTuple, Protocol
 
 MODULE_NAME: Final[str] = "stream_adapter_ruby"
 STREAM_ID: Final[str] = "ruby"
-SCHEMA_VERSION: Final[str] = "1.0.0"
+SCHEMA_VERSION: Final[str] = "1.1.0"
 
 # Pinned identically to schemas/stream_manifest.json's own "ruby" entry (D7-01/D7-05). This module
 # cannot read that file -- it is pure -- so the pinned commit, artifact path and citations are
@@ -210,6 +210,20 @@ CROSS_STREAM_ASSERTION_SOURCES: Final[tuple[tuple[str, str], ...]] = (
     ("negative_invariants.aa4_state_remains_frozen", "aa4"),
 )
 
+# The five identity labels (target, authorization, reviewer, evidence, certification) are shared
+# across all three streams (D8-02); the (artifact_path, field_path) pairs below are this stream's
+# own. This adapter forms no view about any value it transcribes and never compares two of them
+# (D7-13). RB6G18's record genuinely declares no target, authorization, or reviewer identity --
+# recording that as NOT_DECLARED rather than omitting the label is what keeps this asymmetry
+# against AA4 visible instead of smoothing it away.
+IDENTITY_SOURCES: Final[tuple[tuple[str, str | None, str | None], ...]] = (
+    ("target", None, None),
+    ("authorization", None, None),
+    ("reviewer", None, None),
+    ("evidence", ARTIFACT_PATHS[0], "published_closure.blob_oid"),
+    ("certification", ARTIFACT_PATHS[0], "certification_id"),
+)
+
 # Resolution-state classification for in-record citations (REF-01). `RESOLVED` contributes no
 # code; the other three each get their own, checked in `PRIMARY_REASON_PRECEDENCE` order above.
 _CITATION_CODE_BY_RESOLUTION_STATE: Final[dict[str, str]] = {
@@ -229,6 +243,19 @@ def _walk_dotted_field(parsed: dict, field_path: str) -> tuple[Any, bool]:
             return None, False
         current = current[part]
     return current, True
+
+
+def _classify_identity_presence(parsed: dict, field_path: str) -> tuple[Any, str]:
+    """Thin wrapper over `_walk_dotted_field` producing D8-05's three-state presence
+    classification: not present is `NOT_DECLARED`; present with an explicit `null` value is
+    `DECLARED_NULL` (a deliberate governance statement, never conflated with absence); otherwise
+    `DECLARED`."""
+    value, present = _walk_dotted_field(parsed, field_path)
+    if not present:
+        return None, "NOT_DECLARED"
+    if value is None:
+        return None, "DECLARED_NULL"
+    return value, "DECLARED"
 
 
 def _record(
@@ -278,6 +305,7 @@ def _blocked_provider_unavailable_envelope(exception_type: str | None) -> dict:
             "transcribed_records": {},
             "blob_sha256_by_artifact": {},
         },
+        "identity": [],
     }
 
 
@@ -361,6 +389,44 @@ def build_ruby_stream_envelope(*, snapshot_seam: StreamSnapshotSeam) -> dict:
             continue
         stream_recorded_state.append(
             {"declared_by": artifact_path, "field_path": field_path, "value": value}
+        )
+
+    # 3b. Build the identity list (D8-02/D8-05). All-or-nothing is deliberate: a partially
+    # populated identity list would let an unreadable artifact masquerade as a stream that
+    # declares fewer identity kinds than it actually does -- the NOT_DECLARED-versus-unreadable
+    # conflation D8-05 exists to prevent. An unreadable artifact already forces
+    # PORT_RB_RECORD_ABSENT_AT_PINNED_COMMIT/PORT_RB_RECORD_MALFORMED and therefore a BLOCKED
+    # read_state, where the schema does not require five entries.
+    identity: list[dict[str, Any]] = []
+    for label, artifact_path, field_path in IDENTITY_SOURCES:
+        if field_path is None:
+            identity.append(
+                {
+                    "label": label,
+                    "declared_by": None,
+                    "field_path": None,
+                    "presence": "NOT_DECLARED",
+                    "value": None,
+                }
+            )
+            continue
+        parsed = transcribed_records.get(artifact_path)
+        if not isinstance(parsed, dict):
+            identity = []
+            break
+        value, presence = _classify_identity_presence(parsed, field_path)
+        # A field this stream is expected to declare (IDENTITY_SOURCES names a field_path) can
+        # still resolve NOT_DECLARED if the parsed record itself lacks that key. Per the schema's
+        # own identity_entry allOf (Task 1), a NOT_DECLARED entry must never carry a declared_by
+        # or field_path -- it must not smuggle evidence of an attempted declaration (T-8-07).
+        identity.append(
+            {
+                "label": label,
+                "declared_by": artifact_path if presence != "NOT_DECLARED" else None,
+                "field_path": field_path if presence != "NOT_DECLARED" else None,
+                "presence": presence,
+                "value": value,
+            }
         )
 
     primary_record = transcribed_records.get(ARTIFACT_PATHS[0])
@@ -495,4 +561,5 @@ def build_ruby_stream_envelope(*, snapshot_seam: StreamSnapshotSeam) -> dict:
             "transcribed_records": transcribed_records,
             "blob_sha256_by_artifact": blob_sha256_by_artifact,
         },
+        "identity": identity,
     }

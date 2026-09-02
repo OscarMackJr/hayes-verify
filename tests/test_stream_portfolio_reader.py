@@ -685,6 +685,51 @@ def test_the_stream_id_claiming_variant_raises_a_provenance_error(monkeypatch):
     assert ruby_module.ARTIFACT_PATHS[0] in str(exc_info.value)
 
 
+def _ruby_variant_with_a_declared_by_and_no_field_path(*, snapshot_seam) -> dict:
+    """08-REVIEW.md WR-06's offender: the half-null shape that passed both the reader and the
+    schema. The reader's co-nullity leg tested only the `declared_by is None` direction, so an
+    entry naming an artifact but no field within it was admissible at every layer."""
+    envelope = copy.deepcopy(ruby_module.build_ruby_stream_envelope(snapshot_seam=snapshot_seam))
+    for entry in envelope["identity"]:
+        if entry["label"] == "evidence":
+            entry["field_path"] = None
+    return envelope
+
+
+def _ruby_variant_smuggling_a_declaration_into_a_not_declared_entry(*, snapshot_seam) -> dict:
+    """T-8-07's own named shape, which the reader never checked: an entry claiming
+    `presence: NOT_DECLARED` while carrying a valid own-stream `declared_by`. It is own-stream, so
+    the declared_by-membership leg cannot catch it, and it was stopped only by the schema -- which
+    the reader does not run."""
+    envelope = copy.deepcopy(ruby_module.build_ruby_stream_envelope(snapshot_seam=snapshot_seam))
+    for entry in envelope["identity"]:
+        if entry["presence"] == "NOT_DECLARED":
+            entry["declared_by"] = ruby_module.ARTIFACT_PATHS[0]
+            entry["field_path"] = "published_closure.blob_oid"
+            break
+    return envelope
+
+
+def test_a_half_null_identity_binding_raises_a_provenance_error(monkeypatch):
+    monkeypatch.setitem(
+        reader_module._ADAPTERS, "ruby", _ruby_variant_with_a_declared_by_and_no_field_path
+    )
+    with pytest.raises(PortfolioStreamProvenanceError, match="co-nullity") as exc_info:
+        read_all_streams()
+    assert "evidence" in str(exc_info.value)
+
+
+def test_a_not_declared_entry_smuggling_a_declaration_raises_a_provenance_error(monkeypatch):
+    monkeypatch.setitem(
+        reader_module._ADAPTERS,
+        "ruby",
+        _ruby_variant_smuggling_a_declaration_into_a_not_declared_entry,
+    )
+    with pytest.raises(PortfolioStreamProvenanceError, match="T-8-07") as exc_info:
+        read_all_streams()
+    assert ruby_module.ARTIFACT_PATHS[0] in str(exc_info.value)
+
+
 def test_the_uncontaminated_reader_raises_no_provenance_error():
     """Positive control (T-8-26): the three negative tests above are demonstrably not passing
     because the check fires on everything -- an unmodified, real `read_all_streams()` call raises

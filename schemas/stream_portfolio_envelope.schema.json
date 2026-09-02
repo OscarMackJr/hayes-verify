@@ -266,6 +266,19 @@
       },
       "allOf": [
         {
+          "$comment": "08-REVIEW.md WR-06: the DECLARED/DECLARED_NULL mirror of the NOT_DECLARED arm below. Three half-null shapes exist and coverage was uneven -- `NOT_DECLARED` with a non-null declared_by or field_path was rejected, `DECLARED` with declared_by=null was accepted by this schema (and caught only by the reader), and `DECLARED` with field_path=null passed both layers. An entry whose presence records that a declaration WAS made must name where it was made and which field it was made in, or the binding is half-null. Negative controls: tests/test_stream_portfolio_envelope_schema.py::test_a_declared_identity_entry_with_a_null_declared_by_is_rejected and ::test_a_declared_identity_entry_with_a_null_field_path_is_rejected.",
+          "if": {
+            "required": ["presence"],
+            "properties": { "presence": { "enum": ["DECLARED", "DECLARED_NULL"] } }
+          },
+          "then": {
+            "properties": {
+              "declared_by": { "type": "string" },
+              "field_path": { "type": "string" }
+            }
+          }
+        },
+        {
           "if": {
             "required": ["presence"],
             "properties": { "presence": { "const": "DECLARED_NULL" } }

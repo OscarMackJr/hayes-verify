@@ -244,6 +244,40 @@ def test_a_not_declared_identity_entry_with_a_non_null_declared_by_is_rejected()
         Draft202012Validator(_schema()).validate(record)
 
 
+def test_a_declared_identity_entry_with_a_null_declared_by_is_rejected():
+    """08-REVIEW.md WR-06. An entry whose presence records that a declaration was made must name
+    where it was made. This shape was accepted by the schema and caught only by the reader's
+    co-nullity leg -- which the reader runs and the schema layer did not."""
+    record = copy.deepcopy(_resolved_record())
+    declared = record["identity"][0]
+    assert declared["presence"] == "DECLARED"
+    declared["declared_by"] = None
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(record)
+
+
+def test_a_declared_identity_entry_with_a_null_field_path_is_rejected():
+    """The mirror shape, and the one WR-06 measured as passing *both* layers: the schema had no arm
+    for it and the reader's check was one-directional."""
+    record = copy.deepcopy(_resolved_record())
+    declared = record["identity"][0]
+    assert declared["presence"] == "DECLARED"
+    declared["field_path"] = None
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(record)
+
+
+def test_a_declared_null_identity_entry_with_a_null_field_path_is_rejected():
+    """DECLARED_NULL is a deliberate governance statement that the field exists and its value is
+    null -- so it names both paths exactly as DECLARED does. Only its `value` is required null."""
+    record = copy.deepcopy(_resolved_record())
+    declared_null = record["identity"][2]
+    assert declared_null["presence"] == "DECLARED_NULL"
+    declared_null["field_path"] = None
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(record)
+
+
 def test_a_resolved_record_carrying_four_identity_entries_is_rejected():
     record = copy.deepcopy(_resolved_record())
     record["identity"] = record["identity"][:4]

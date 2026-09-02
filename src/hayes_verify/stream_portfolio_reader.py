@@ -145,13 +145,31 @@ def _verify_envelope_provenance(envelope: dict) -> None:
     for entry in envelope.get("identity") or []:
         declared_by = entry.get("declared_by")
         field_path = entry.get("field_path")
+
+        # 08-REVIEW.md WR-06 made this leg symmetric. It previously tested only `declared_by is
+        # None and field_path is not None`, so the mirror shape -- a `declared_by` with a null
+        # `field_path` -- passed both this reader and the schema. The iff is what the per-adapter
+        # tests already assert over each module's IDENTITY_SOURCES constants; this is the same
+        # property asserted over a *produced* envelope, which is where a code defect would show up.
+        if (declared_by is None) != (field_path is None):
+            raise PortfolioStreamProvenanceError(
+                f"{stream_id!r}: identity entry {entry.get('label')!r} carries a half-null "
+                f"binding (declared_by={declared_by!r}, field_path={field_path!r}) -- provenance "
+                "check failed on the declared_by/field_path co-nullity leg"
+            )
+
+        # T-8-07's own words: a NOT_DECLARED entry "must not smuggle evidence of an attempted
+        # declaration". The schema's identity_entry allOf says so structurally, but this reader
+        # never runs the schema, so until WR-06 the only layer that enforced it was one this code
+        # path does not reach. `presence` was not compared against the two path fields at all.
+        if entry.get("presence") == "NOT_DECLARED" and declared_by is not None:
+            raise PortfolioStreamProvenanceError(
+                f"{stream_id!r}: NOT_DECLARED identity entry {entry.get('label')!r} carries "
+                f"declared_by={declared_by!r} -- it must not smuggle evidence of an attempted "
+                "declaration (T-8-07)"
+            )
+
         if declared_by is None:
-            if field_path is not None:
-                raise PortfolioStreamProvenanceError(
-                    f"{stream_id!r}: identity entry {entry.get('label')!r} has declared_by=None "
-                    f"but a non-None field_path {field_path!r} -- provenance check failed on the "
-                    "declared_by/field_path co-nullity leg"
-                )
             continue
         if declared_by not in own_artifact_paths:
             raise PortfolioStreamProvenanceError(

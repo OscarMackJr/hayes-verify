@@ -313,7 +313,15 @@ None yet.
   completion semantics. Phase 6 and the milestone complete regardless; `sealed_blocked_record_
   persistence` remains `explicitly still open` in the committed D8 closure record, unchanged.
 
-- Phase 7's own 07-10-PLAN.md Task 3 (checkpoint:human-verify gate="blocking") has NOT been performed -- the D7-02 anchor-fragility recommendation (.planning/phases/07-stream-evidence-readers/07-ANCHOR-FRAGILITY-RECOMMENDATION.md) has not yet been presented to a developer in any session. Phase 7 stays at 9/10 plans on ROADMAP.md until a genuine response (or an explicit non-ruling) is recorded verbatim in 07-10-SUMMARY.md, per CLAUDE.md's Human checkpoints rule.
+- ~~Phase 7's own 07-10-PLAN.md Task 3 (checkpoint:human-verify gate="blocking") has NOT been performed~~
+  **PRESENTED AND DECLINED 2026-09-02.** The developer was presented with the prepared, non-binding
+  recommendation (`07-ANCHOR-FRAGILITY-RECOMMENDATION.md`) and the § 5 question — *should local
+  anchor refs be created for the Ruby and C++ commits, making the v2.0 evidence base gc-safe?* —
+  and explicitly chose "Decline to rule now". Recorded verbatim under Task 3's own heading in
+  `07-10-SUMMARY.md`, with no reason stated and none inferred. Per D3-29/D4-15's completion
+  semantics this is terminal, not pending: the question is closed unanswered and does not block
+  Phase 7, which completed at 10/10 plans. The anchor fragility itself stands reported and
+  unrepaired — see the live operational exposure recorded at the top of this section.
 
 ### Quick Tasks Completed
 

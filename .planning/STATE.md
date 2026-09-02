@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v2.0
 milestone_name: Portfolio Convergence
 status: executing
-stopped_at: Completed 07-08-PLAN.md
-last_updated: "2026-09-01T23:50:20.428Z"
-last_activity: 2026-09-01
+stopped_at: Completed 07-09-PLAN.md
+last_updated: "2026-09-02T00:15:36.155Z"
+last_activity: 2026-09-02
 progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 10
-  completed_plans: 8
-  percent: 80
+  completed_plans: 9
+  percent: 90
 ---
 
 # Project State
@@ -26,9 +26,9 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 ## Current Position
 
 Phase: 07 (stream-evidence-readers) — EXECUTING
-Plan: 9 of 10
+Plan: 10 of 10
 Status: Ready to execute
-Last activity: 2026-09-01
+Last activity: 2026-09-02
 
 ## Performance Metrics
 
@@ -113,6 +113,7 @@ Last activity: 2026-09-01
 | Phase 07 P06 | 65min | 3 tasks | 3 files |
 | Phase 07 P07 | 70min | 2 tasks | 2 files |
 | Phase 07 P08 | 75min | 3 tasks | 2 files |
+| Phase 07 P09 | 85 | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -254,6 +255,8 @@ Recent decisions affecting current work:
 - [Phase 07-07]: stream_portfolio_reader merges the manifest's pinned anchor.anchoring_worktree/measured_utc into each stream's snapshot['anchor'] dict via a closure wrapping the provider's own call, since the provider's zero-argument seam cannot derive those two fields
 - [Phase 07-07]: STREAM_IDS/_ADAPTERS declared as fixed literals in the reader, never derived from the manifest's own keys, so a dropped stream fails via PortfolioStreamSetError rather than silently shrinking the portfolio (D7-19)
 - [Phase 07-08]: read_all_streams() envelopes fixture module-scoped so 12 of the file's 17 tests share one real-git-backed call; read_blob_at kept its own pre-flight checks and delegates the raw-bytes read to the new read_blob_bytes_at so exactly one call site reads blob bytes; the commit-mutation RED observation mutated the tracked schemas/stream_manifest.json in place (backed up, restored, git diff --quiet confirmed) rather than an untracked tmp_path, since a non-git tmp_path breaks provider confinement for all three streams at once
+- [Phase 07]: D7-18's negative controls (07-09): resolve_object() asserted directly for provider_error since the citation schema carries no such field
+- [Phase 07]: Reason-code coverage gate (T-7-19, 07-09) recognizes PORT_ references as ast.Constant, ast.Name, or ast.Attribute -- not string literals alone -- since the shipped adapter tests reference codes almost exclusively via module.PORT_X
 
 ### Pending Todos
 
@@ -313,8 +316,8 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-09-01T23:50:20.413Z
-Stopped at: Completed 07-08-PLAN.md
+Last session: 2026-09-02T00:15:36.094Z
+Stopped at: Completed 07-09-PLAN.md
 criteria**, 0 gaps, 0 blockers. Every claim re-measured against the live tree at `96b274e060`
 rather than quoted from SUMMARYs: the ten gates the implementation review cites were re-run
 individually (10 passed), all four pin attestations re-executed (all exit 0), the preservation

@@ -30,6 +30,21 @@ than being buried as a `False` flag inside an otherwise-`RESOLVED` envelope; the
 of this is `tests/test_stream_adapter_ruby.py::test_a_cited_hash_mismatch_blocks_rather_than_reports`
 (created by Task 2 of this plan).
 
+**The third case: a hash claim that disappeared (08-REVIEW.md CR-01).** A mismatch is one way the
+hash path can fail; the other is that the claim the manifest pins as hash-bearing is no longer
+there to compare against. `schemas/stream_manifest.json` pins
+`stated_sha256_field: "published_closure.raw_git_blob_sha256"` for the blob citation, which is a
+declaration that *this citation is hash-bearing and must be verified*. Until this repair, an
+unwalkable or explicitly-null stated hash -- or a resolved citation carrying no computed hash --
+left `stated_value`/`computed_value` at `None` and simply skipped verification, producing a
+`RESOLVED` envelope whose blob citation was byte-indistinguishable from the commit citation, which
+legitimately states no hash at all. That renders a *declared-then-vanished* claim identical to a
+*never-declared* one, which is the same conflation D8-05's DECLARED_NULL/NOT_DECLARED split exists
+to prevent, applied to hashes instead of identities. `PORT_RB_CITED_HASH_UNVERIFIABLE` is that
+case's own governed stop; its driving tests are
+`tests/test_stream_adapter_ruby.py::test_a_vanished_stated_hash_claim_blocks_rather_than_reading_as_no_claim`
+and `::test_a_resolved_citation_with_no_computed_hash_blocks_rather_than_reading_as_no_claim`.
+
 **D7-13: this adapter never adjudicates RB6G18's own numbers.** `counts` and `negative_invariants`
 are transcribed intact, never summed, never cross-checked against each other, never asserted
 internally consistent. Confirming a cited object's bytes match a stated hash is reference
@@ -98,8 +113,9 @@ class StreamSnapshotSeam(Protocol):
     def __call__(self) -> dict: ...
 
 
-# Reason vocabulary (D7-07): exactly ten codes, every one PORT_RB_-prefixed, each value equal to
-# its own name (D-16's convention, restated here for this phase's own namespace).
+# Reason vocabulary (D7-07): exactly eleven codes, every one PORT_RB_-prefixed, each value equal to
+# its own name (D-16's convention, restated here for this phase's own namespace). Phase 7 shipped
+# ten; `PORT_RB_CITED_HASH_UNVERIFIABLE` is the eleventh, added by 08-REVIEW.md CR-01's repair.
 PORT_RB_PROVIDER_UNAVAILABLE: Final[str] = "PORT_RB_PROVIDER_UNAVAILABLE"
 PORT_RB_PINNED_COMMIT_MALFORMED: Final[str] = "PORT_RB_PINNED_COMMIT_MALFORMED"
 PORT_RB_PINNED_COMMIT_UNRESOLVED: Final[str] = "PORT_RB_PINNED_COMMIT_UNRESOLVED"
@@ -110,6 +126,7 @@ PORT_RB_CITATION_MALFORMED: Final[str] = "PORT_RB_CITATION_MALFORMED"
 PORT_RB_CITATION_UNRESOLVED: Final[str] = "PORT_RB_CITATION_UNRESOLVED"
 PORT_RB_CITATION_AMBIGUOUS: Final[str] = "PORT_RB_CITATION_AMBIGUOUS"
 PORT_RB_CITED_HASH_MISMATCH: Final[str] = "PORT_RB_CITED_HASH_MISMATCH"
+PORT_RB_CITED_HASH_UNVERIFIABLE: Final[str] = "PORT_RB_CITED_HASH_UNVERIFIABLE"
 
 # Iterating this frozen tuple to build `reasons` is what makes ordering structural rather than
 # incidental (D-11), exactly as stream_adapter_aa4.py's own precedence tuple does. Seam failure
@@ -118,6 +135,12 @@ PORT_RB_CITED_HASH_MISMATCH: Final[str] = "PORT_RB_CITED_HASH_MISMATCH"
 # state completeness outranks citation resolution; and citation resolution (malformed, then
 # unresolved, then ambiguous) outranks hash integrity -- a citation that never resolved has nothing
 # for hash verification to compare against in the first place.
+#
+# Within hash integrity, a mismatch outranks an unverifiable claim, for the reason the module
+# docstring's D7-12 paragraph already states: a citation resolving to *different bytes* than the
+# record claims is worse than one whose claim cannot be compared at all. Both are governed stops;
+# the mismatch is the more specific, more actionable finding, so it is the one a reader is told
+# about first when a single envelope carries both.
 PRIMARY_REASON_PRECEDENCE: Final[tuple[str, ...]] = (
     PORT_RB_PROVIDER_UNAVAILABLE,
     PORT_RB_PINNED_COMMIT_MALFORMED,
@@ -129,6 +152,7 @@ PRIMARY_REASON_PRECEDENCE: Final[tuple[str, ...]] = (
     PORT_RB_CITATION_UNRESOLVED,
     PORT_RB_CITATION_AMBIGUOUS,
     PORT_RB_CITED_HASH_MISMATCH,
+    PORT_RB_CITED_HASH_UNVERIFIABLE,
 )
 
 
@@ -182,6 +206,12 @@ _MESSAGES: Final[tuple[_Message, ...]] = (
         PORT_RB_CITED_HASH_MISMATCH,
         "A cited object resolved to bytes whose sha256 does not match the sha256 the record "
         "itself states.",
+    ),
+    _Message(
+        PORT_RB_CITED_HASH_UNVERIFIABLE,
+        "A citation the manifest pins as hash-bearing carries no comparable pair: the record no "
+        "longer states the sha256 at the pinned field, or states it as null, or the resolved "
+        "citation carries no computed sha256.",
     ),
 )
 _MESSAGE_BY_CODE: Final[dict[str, str]] = {m.code: m.text for m in _MESSAGES}
@@ -455,25 +485,55 @@ def build_ruby_stream_envelope(*, snapshot_seam: StreamSnapshotSeam) -> dict:
         # The snapshot's own "stated_sha256" key carries the manifest-pinned FIELD PATH (or None)
         # -- not yet the value -- because this pure adapter, not the impure provider, is the module
         # that reads the transcribed record. Walk it out here to get the actual stated value.
+        #
+        # A non-None field path is the manifest declaring this citation hash-bearing, so a stated
+        # hash that is absent from the record, or present as an explicit null, is a governed stop
+        # (PORT_RB_CITED_HASH_UNVERIFIABLE), never a silent downgrade to "no claim was ever made"
+        # -- see the module docstring's third-case paragraph. Guarded on the record having parsed
+        # at all: if it did not, PORT_RB_RECORD_ABSENT_AT_PINNED_COMMIT or PORT_RB_RECORD_MALFORMED
+        # already carries the more specific cause, the same guard `stream_adapter_cpp3.py`'s own
+        # citation-set divergence check uses.
         stated_field_path = citation.get("stated_sha256")
         stated_value: Any = None
         if isinstance(stated_field_path, str) and isinstance(primary_record, dict):
             value, present = _walk_dotted_field(primary_record, stated_field_path)
-            if present:
+            if present and value is not None:
                 stated_value = value
+            else:
+                _record(
+                    codes,
+                    detail_by_code,
+                    PORT_RB_CITED_HASH_UNVERIFIABLE,
+                    cited_by_field=citation.get("cited_by_field"),
+                    stated_sha256_field=stated_field_path,
+                )
 
         computed_value = citation.get("computed_sha256") or None
 
         hash_verified: bool | None = None
-        if stated_value is not None and computed_value is not None:
-            hash_verified = stated_value == computed_value
-            if not hash_verified:
-                _record(
-                    codes,
-                    detail_by_code,
-                    PORT_RB_CITED_HASH_MISMATCH,
-                    cited_by_field=citation.get("cited_by_field"),
-                )
+        if stated_value is not None:
+            if computed_value is None:
+                # The record states a hash and this citation carries nothing to compare it
+                # against. Recorded only when the citation drew no resolution-state code of its
+                # own: an unresolved, ambiguous or malformed citation never produced bytes to
+                # hash, and its own code is the more specific cause.
+                if classification_code is None:
+                    _record(
+                        codes,
+                        detail_by_code,
+                        PORT_RB_CITED_HASH_UNVERIFIABLE,
+                        cited_by_field=citation.get("cited_by_field"),
+                        computed_sha256=citation.get("computed_sha256"),
+                    )
+            else:
+                hash_verified = stated_value == computed_value
+                if not hash_verified:
+                    _record(
+                        codes,
+                        detail_by_code,
+                        PORT_RB_CITED_HASH_MISMATCH,
+                        cited_by_field=citation.get("cited_by_field"),
+                    )
 
         match_count = citation.get("match_count", 0)
         citations_out.append(

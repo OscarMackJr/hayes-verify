@@ -257,7 +257,7 @@ _ADAPTER_MODULES: tuple = (stream_adapter_aa4, stream_adapter_ruby, stream_adapt
 
 def _declared_port_codes() -> frozenset[str]:
     """The union of the three adapters' own `PRIMARY_REASON_PRECEDENCE` tuples -- never a
-    hand-written list. 26 members only because the three vocabularies are disjoint, which
+    hand-written list. 27 members only because the three vocabularies are disjoint, which
     `test_no_adapter_declares_another_streams_reason_code` below asserts independently."""
     codes: set[str] = set()
     for module in _ADAPTER_MODULES:
@@ -352,8 +352,8 @@ def test_every_declared_port_reason_code_is_driven_by_a_positive_assertion():
     it has been mentioned."""
     declared = _declared_port_codes()
     assert declared, "declared PORT_ code set must not be empty -- vacuous gate (T-7-51)"
-    assert len(declared) == 26, (
-        f"expected 26 declared PORT_ codes (6 AA4 + 10 Ruby + 10 C++), found {len(declared)}: "
+    assert len(declared) == 27, (
+        f"expected 27 declared PORT_ codes (6 AA4 + 11 Ruby + 10 C++), found {len(declared)}: "
         f"{sorted(declared)}"
     )
 

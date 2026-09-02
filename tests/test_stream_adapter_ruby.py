@@ -619,10 +619,106 @@ def test_a_cited_hash_mismatch_blocks_rather_than_reports():
     _validator().validate(envelope)
 
 
-# ---- All ten codes named, at least once each, in a positive equality assertion (self-check) ---
+def test_a_vanished_stated_hash_claim_blocks_rather_than_reading_as_no_claim():
+    """08-REVIEW.md CR-01's driving test. The manifest pins this citation as hash-bearing
+    (`stated_sha256_field: published_closure.raw_git_blob_sha256`). When the record stops stating
+    that hash, the old adapter left `stated_value` at `None` and skipped verification, producing a
+    `RESOLVED` envelope whose blob citation was byte-indistinguishable from the commit citation,
+    which legitimately states no hash at all -- a *declared-then-vanished* claim rendered identical
+    to a *never-declared* one. The paired assertion on the commit citation below is what makes that
+    indistinguishability the thing under test rather than an aside."""
+    snapshot = _good_snapshot()
+    del snapshot["artifacts"][module.ARTIFACT_PATHS[0]]["parsed"]["published_closure"][
+        "raw_git_blob_sha256"
+    ]
+    envelope = module.build_ruby_stream_envelope(snapshot_seam=lambda: snapshot)
+
+    assert envelope["read_state"] == "BLOCKED"
+    assert envelope["primary_reason"] == module.PORT_RB_CITED_HASH_UNVERIFIABLE
+
+    by_field = {c["cited_by_field"]: c for c in envelope["citations"]}
+    unverifiable = by_field["published_closure.blob_oid"]
+    assert unverifiable["stated_sha256"] is None
+    assert unverifiable["hash_verified"] is None
+
+    # The commit citation states no hash and never did: it must draw no code, so the new code
+    # distinguishes a vanished claim from an absent one rather than firing on both.
+    commit_citation = by_field["published_closure.commit"]
+    assert commit_citation["stated_sha256"] is None
+    assert commit_citation["hash_verified"] is None
+    detail = next(
+        reason["detail"]
+        for reason in envelope["reasons"]
+        if reason["code"] == module.PORT_RB_CITED_HASH_UNVERIFIABLE
+    )
+    assert detail["cited_by_field"] == ["published_closure.blob_oid"]
+
+    _validator().validate(envelope)
 
 
-def test_all_ten_reason_codes_are_named_in_this_file():
+def test_an_explicitly_null_stated_hash_is_also_unverifiable():
+    """A record that declares the hash field as `null` has stated no hash to compare against. The
+    manifest still pins the citation as hash-bearing, so this fails closed exactly as a vanished
+    field does -- `present` alone is not enough to trust the claim."""
+    snapshot = _good_snapshot()
+    snapshot["artifacts"][module.ARTIFACT_PATHS[0]]["parsed"]["published_closure"][
+        "raw_git_blob_sha256"
+    ] = None
+    envelope = module.build_ruby_stream_envelope(snapshot_seam=lambda: snapshot)
+    assert envelope["read_state"] == "BLOCKED"
+    assert envelope["primary_reason"] == module.PORT_RB_CITED_HASH_UNVERIFIABLE
+    _validator().validate(envelope)
+
+
+def test_a_resolved_citation_with_no_computed_hash_blocks_rather_than_reading_as_no_claim():
+    """The other half of CR-01: the record states its hash, the citation resolved, and the
+    provider computed nothing to compare it against. `computed_sha256`'s `or None` coercion turned
+    an empty string into "no computed hash" and the whole verification path evaporated."""
+    snapshot = _good_snapshot()
+    blob_citation = snapshot["citations"][1]
+    assert blob_citation["cited_by_field"] == "published_closure.blob_oid"
+    assert blob_citation["resolution_state"] == "RESOLVED"
+    blob_citation["computed_sha256"] = ""
+
+    envelope = module.build_ruby_stream_envelope(snapshot_seam=lambda: snapshot)
+    assert envelope["read_state"] == "BLOCKED"
+    assert envelope["primary_reason"] == module.PORT_RB_CITED_HASH_UNVERIFIABLE
+
+    by_field = {c["cited_by_field"]: c for c in envelope["citations"]}
+    assert by_field["published_closure.blob_oid"]["computed_sha256"] is None
+    assert by_field["published_closure.blob_oid"]["hash_verified"] is None
+    _validator().validate(envelope)
+
+
+def test_an_unresolved_citation_does_not_additionally_report_an_unverifiable_hash():
+    """The guard that keeps the new code specific: a citation that never resolved produced no
+    bytes to hash, so `PORT_RB_CITATION_UNRESOLVED` is the whole cause and
+    `PORT_RB_CITED_HASH_UNVERIFIABLE` must not pile on. Without this the coarser code would attach
+    itself to every unresolved hash-bearing citation and stop meaning anything specific."""
+    snapshot = _good_snapshot()
+    blob_citation = snapshot["citations"][1]
+    assert blob_citation["cited_by_field"] == "published_closure.blob_oid"
+    blob_citation["resolution_state"] = "NOT_FOUND"
+    blob_citation["object_name"] = ""
+    blob_citation["match_count"] = 0
+    blob_citation["computed_sha256"] = ""
+
+    envelope = module.build_ruby_stream_envelope(snapshot_seam=lambda: snapshot)
+    assert envelope["primary_reason"] == module.PORT_RB_CITATION_UNRESOLVED
+    reported = {reason["code"] for reason in envelope["reasons"]}
+    assert module.PORT_RB_CITED_HASH_UNVERIFIABLE not in reported
+    _validator().validate(envelope)
+
+
+# ---- Every declared code named, at least once, in a positive equality assertion (self-check) ---
+
+
+def test_every_declared_reason_code_is_named_in_this_file():
+    """Renamed from `test_all_ten_reason_codes_are_named_in_this_file` by 08-REVIEW.md CR-01: the
+    count is no longer in the function name, so a deliberate change to the vocabulary size does not
+    have to rename the test each time. The enumeration below stays hand-written -- deriving it from
+    `PRIMARY_REASON_PRECEDENCE` would make the equality tautological and this file's coverage of
+    each code unprovable."""
     expected = {
         module.PORT_RB_PROVIDER_UNAVAILABLE,
         module.PORT_RB_PINNED_COMMIT_MALFORMED,
@@ -634,6 +730,7 @@ def test_all_ten_reason_codes_are_named_in_this_file():
         module.PORT_RB_CITATION_UNRESOLVED,
         module.PORT_RB_CITATION_AMBIGUOUS,
         module.PORT_RB_CITED_HASH_MISMATCH,
+        module.PORT_RB_CITED_HASH_UNVERIFIABLE,
     }
     assert expected == set(module.PRIMARY_REASON_PRECEDENCE)
-    assert len(expected) == 10
+    assert len(expected) == 11

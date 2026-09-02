@@ -142,7 +142,7 @@ prepares a recommendation and never records a ruling.
 two plans may run concurrently in this tree).
 
 Plans:
-- [ ] 09-01-PLAN.md — Phase 9's own governance surface: interpreter binding over `09-*-PLAN.md`,
+- [x] 09-01-PLAN.md — Phase 9's own governance surface: interpreter binding over `09-*-PLAN.md`,
       prior-gate non-widening re-confirmation, D5-16 name-marker clearance, approver-identifier sweep
 - [ ] 09-02-PLAN.md — the pure coverage-matrix module and its JSON Schema (CERT-01)
 - [ ] 09-03-PLAN.md — the no-portfolio-verdict prohibition made executable, plus the anti-fusion AST

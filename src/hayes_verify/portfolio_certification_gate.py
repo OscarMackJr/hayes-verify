@@ -1,0 +1,243 @@
+"""CERT-02's deciding artifact: a distinct, pure, fail-closed portfolio certification gate whose
+outcome vocabulary is refusal-only (D9-06), with one named reason code per refusal condition
+(D9-10) and its own JSON Schema (`schemas/portfolio_certification_outcome.schema.json`, Task 1 of
+this plan). "The matrix reports; the gate decides" (D9-03) is this module's whole shape:
+`portfolio_coverage_matrix.py` transcribes what the three envelopes already say, and this module is
+the one place in v2.0 that forms a view about the set of them.
+
+This module's transitive import closure is exactly `{__future__, typing}`, provable by
+`assert_pure` verbatim -- the continuous, always-run form of that same claim is
+`tests/test_portfolio_purity.py::test_portfolio_certification_gate_import_closure_is_allowlisted`,
+created by Task 3 of this plan. `assert_pure` checks a **subset** relation
+(`tops <= ALLOWED_IMPORTS`) and so is the weaker half of the word "exactly" above; the exact-set
+pin is `::test_portfolio_certification_gate_closure_is_exactly_the_two_allowed_modules`, added in
+the same task so the docstring's "exactly" claim is never enforced by only the weaker check -- the
+gap 08-REVIEW.md WR-03 found and closed for `stream_identity_authority.py`, and
+`portfolio_coverage_matrix.py` already avoided from the start by shipping both halves together;
+this module follows the same discipline.
+
+This module declares no seam at all, because it needs none: it is testable without git, a
+provider, or the object store. `evaluate_portfolio_certification` takes the three envelopes as
+plain arguments; no injectable interface of any kind is declared here, and it never calls
+`stream_portfolio_reader.read_all_streams` -- that composition happens once, at the test tier, in
+`tests/test_portfolio_certification_gate.py`.
+
+**Which side of D-05 this module sits on.** `stream_portfolio_reader.PortfolioStreamSetError`'s own
+docstring names the deliberate exception to D-05's classify-never-raise rule: "a structural
+programming error at a capability boundary, not a governance condition." The three envelopes this
+module receives are the opposite case -- untrusted data arriving from outside this module's own
+capability boundary, built by adapters it does not control, exactly the kind of input
+`stream_identity_authority.derive_authority_stream` and `portfolio_coverage_matrix.
+build_coverage_matrix` already classify rather than trust. So this module classifies too:
+`evaluate_portfolio_certification` never raises for a malformed or version-drifted envelope,
+returning a typed refusal instead. Enforcing test:
+`tests/test_portfolio_certification_gate.py::test_a_malformed_envelope_is_refused_rather_than_raising`,
+parametrised over six malformed shapes.
+
+**Why the reason namespace carries no `PORT_` prefix.** None of the five `CERTIFICATION_*`
+constants below is `PORT_`-prefixed: these are not stream reason codes, they never appear in an
+envelope, and a `PORT_`-prefixed constant in a `portfolio_`-stemmed file would fall inside the
+reach of Phase 7/8's reason-code coverage and namespace gates, which this module must not join --
+it is not a stream adapter and emits no envelope. This is `stream_identity_authority.py:66-69`'s
+own precedent, restated verbatim for this module's namespace (D9-12).
+
+**D9-09's written ruling.** Measured 2026-09-02, all three streams refuse on the real portfolio
+today: AA4 on its own recorded status (its "status" field reads a blocking value under this
+module's own `BLOCKING_RECORDED_STATUS` table), and Ruby and CPP3 on non-durable anchors (their
+pinned commits are reachable from no ref and are ancestors of nothing, the D7-02 exposure
+`STATE.md` records as reported and deliberately unrepaired). So the `RECOMMENDATION_PREPARED` arm
+and the `CERTIFICATION_STREAM_UNREADABLE` refusal code are exercisable by fixture only on real data
+today. That is not a defect to engineer around; it is what fail-closed federation looks like when
+one stream is genuinely blocked and two rest on a commit no ref holds, and fabricating a live input
+that makes either arm reachable would be a D7-11 violation. Three parts make this ruling a
+monitored fact rather than static prose, all created in plan 09-05: the fixture arms proven capable
+of firing, the test asserting AA4's recorded status is a blocking one today, and the test pinning
+the measured anchor durability of all three streams.
+
+This module forms no view about whether any stream's own record is complete, correct, or
+internally consistent -- reference integrity, not result adjudication (D7-12/D7-13), applied here
+to a stream's own transcribed status and anchor durability rather than to a citation hash. It
+decides only whether the portfolio, taken as the set of three envelopes it is handed, can be
+recommended for certification; it never re-derives, re-runs, or re-certifies any stream result, and
+it never rules -- `RECOMMENDATION_PREPARED` states only that a recommendation is prepared, never
+that one has been performed.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Final
+
+OUTCOME_SCHEMA_VERSION: Final[str] = "1.0.0"
+OUTCOME_KIND: Final[str] = "portfolio_certification_outcome"
+
+# Pinned to the value every stream adapter's own SCHEMA_VERSION constant carries
+# (stream_adapter_{aa4,ruby,cpp3}.py), and to the same value portfolio_coverage_matrix.py's own
+# ENVELOPE_SCHEMA_VERSION pins. This module cannot import an adapter without breaking its own
+# import closure of exactly {__future__, typing}, so the value is duplicated here rather than
+# derived, and cross-checked against the adapters' own constants by
+# tests/test_portfolio_certification_gate.py::test_the_certification_gate_tables_match_the_adapters
+# -- the same duplicate-then-cross-check discipline stream_identity_authority.py's own STREAM_IDS/
+# MODULE_NAME_BY_STREAM tables (and portfolio_coverage_matrix.py's own copies of them) already
+# carry.
+ENVELOPE_SCHEMA_VERSION: Final[str] = "1.1.0"
+
+STREAM_IDS: Final[tuple[str, str, str]] = ("aa4", "ruby", "cpp3")
+
+MODULE_NAME_BY_STREAM: Final[dict[str, str]] = {
+    "aa4": "stream_adapter_aa4",
+    "ruby": "stream_adapter_ruby",
+    "cpp3": "stream_adapter_cpp3",
+}
+
+# All three adapters transcribe exactly one `stream_recorded_state` entry whose `field_path` is
+# `status` (RECORDED_STATE_SOURCES on each of stream_adapter_{aa4,ruby,cpp3}.py). This gate selects
+# that entry and takes its value verbatim; it forms no view about whether the value is correct,
+# sufficient, or complete -- it only compares it for membership against BLOCKING_RECORDED_STATUS
+# below, which is this gate's own judgement about the set, in this gate's own namespace, and never
+# a statement about the stream (D9-12, IDENT-03). If a stream's `stream_recorded_state` does not
+# carry exactly one entry whose field_path equals this constant, the envelope is refused as
+# CERTIFICATION_ENVELOPE_MALFORMED -- the lookup cannot honestly proceed on anything looser.
+RECORDED_STATUS_FIELD_PATH: Final[str] = "status"
+
+# This gate's own pinned judgement about which recorded status tokens are blocking, per stream --
+# never a statement about the stream's own record (D9-12). AA4's own recorded status is a single
+# lowercase token this module pins directly; Ruby's and CPP3's own recorded status tokens are
+# deliberately *not* written here (see the module docstring's D9-09 paragraph and this plan's own
+# vocabulary_constraint): both streams currently map to an empty tuple, so their transcribed status
+# never needs to be spelled in this file to be compared. The measured current status token for all
+# three streams is pinned only in tests/test_portfolio_certification_gate.py, which is outside the
+# swept surface this module and its schema both stay inside of.
+BLOCKING_RECORDED_STATUS: Final[dict[str, tuple[str, ...]]] = {
+    "aa4": ("expired",),
+    "ruby": (),
+    "cpp3": (),
+}
+
+# The refusal-only outcome vocabulary (D9-06). Exactly two members; neither is an affirmative
+# verdict of any kind. RECOMMENDATION_PREPARED means only that a recommendation is prepared and
+# that no ruling has been performed -- never a certification.
+CERTIFICATION_OUTCOMES: Final[frozenset[str]] = frozenset({"BLOCKED", "RECOMMENDATION_PREPARED"})
+
+# The five refusal reasons (D9-10). None is `PORT_`-prefixed -- see the module docstring's own
+# paragraph above. Each value equals its own name (the D-16 discipline, restated here for this
+# module's namespace, matching stream_identity_authority.py's own CLAIM_* constants).
+CERTIFICATION_ENVELOPE_MALFORMED: Final[str] = "CERTIFICATION_ENVELOPE_MALFORMED"
+CERTIFICATION_ENVELOPE_SCHEMA_VERSION_DRIFTED: Final[str] = (
+    "CERTIFICATION_ENVELOPE_SCHEMA_VERSION_DRIFTED"
+)
+CERTIFICATION_STREAM_UNREADABLE: Final[str] = "CERTIFICATION_STREAM_UNREADABLE"
+CERTIFICATION_STREAM_BLOCKED: Final[str] = "CERTIFICATION_STREAM_BLOCKED"
+CERTIFICATION_STREAM_EVIDENCE_INCOMPLETE: Final[str] = "CERTIFICATION_STREAM_EVIDENCE_INCOMPLETE"
+
+# Collected in refusal-check order (see `_certification_refusal_for_stream`'s own in-line
+# rationale for why each check precedes the next), mirroring PRIMARY_REASON_PRECEDENCE's own
+# structural-not-incidental ordering discipline on every stream adapter.
+CERTIFICATION_REASON_CODES: Final[tuple[str, ...]] = (
+    CERTIFICATION_ENVELOPE_MALFORMED,
+    CERTIFICATION_ENVELOPE_SCHEMA_VERSION_DRIFTED,
+    CERTIFICATION_STREAM_UNREADABLE,
+    CERTIFICATION_STREAM_BLOCKED,
+    CERTIFICATION_STREAM_EVIDENCE_INCOMPLETE,
+)
+
+# The three fields checked before any other field is read (checks 1-2 below). Deliberately minimal:
+# `stream_recorded_state` and `anchor_status` are read further down, inside checks 4 and 5's own
+# logic, where an absent key or a wrong-shaped value already yields CERTIFICATION_ENVELOPE_MALFORMED
+# through the same isinstance guard -- there is no need to name them twice.
+_REQUIRED_ENVELOPE_KEYS: Final[frozenset[str]] = frozenset({"schema_version", "stream_id", "read_state"})
+
+
+def _certification_refusal_for_stream(envelope: Any, expected_stream_id: str) -> str | None:
+    """The five ordered checks from the module docstring, applied to one envelope. Returns a
+    refusal code, or `None` when the stream does not refuse. Never raises: every read below is
+    guarded by the check immediately before it, mirroring `portfolio_coverage_matrix.
+    _envelope_boundary_ok`'s and `stream_identity_authority.derive_authority_stream`'s own
+    `isinstance`-guard-first shape.
+
+    **Why this order, not another.** Check 1 comes first because nothing else here can be safely
+    interpreted from an envelope whose own shape cannot be trusted -- a `stream_id` mismatch or a
+    missing key makes every later read meaningless. Check 2 (schema-version drift) is ordered
+    before every remaining field read, because a drifted envelope's fields may no longer mean what
+    this module assumes -- the same reasoning `portfolio_coverage_matrix.py`'s own docstring gives
+    for its identical ordering. Check 3 (unreadable) precedes checks 4 and 5 because a stream the
+    layer could not read has no trustworthy recorded status or anchor to inspect at all -- there is
+    nothing honest for either later check to report. Check 4 (the stream's own recorded status)
+    precedes check 5 (anchor durability) because a stream whose own record declares it blocked is a
+    more specific, more useful fact than a non-durable anchor, so a reader is told the more specific
+    finding first when an envelope satisfies both.
+    """
+    # Check 1: envelope malformed.
+    if not isinstance(envelope, dict):
+        return CERTIFICATION_ENVELOPE_MALFORMED
+    if any(key not in envelope for key in _REQUIRED_ENVELOPE_KEYS):
+        return CERTIFICATION_ENVELOPE_MALFORMED
+    if envelope.get("stream_id") != expected_stream_id:
+        return CERTIFICATION_ENVELOPE_MALFORMED
+
+    # Check 2: schema_version drift, before every other field read.
+    if envelope.get("schema_version") != ENVELOPE_SCHEMA_VERSION:
+        return CERTIFICATION_ENVELOPE_SCHEMA_VERSION_DRIFTED
+
+    # Check 3: unreadable.
+    if envelope.get("read_state") == "BLOCKED":
+        return CERTIFICATION_STREAM_UNREADABLE
+
+    # Check 4: the stream's own transcribed status. The recorded-status lookup itself can still
+    # discover malformation the earlier checks could not see (an entry count other than exactly
+    # one) -- that discovery still yields CERTIFICATION_ENVELOPE_MALFORMED, the same code check 1
+    # would have reported had it been detectable there.
+    stream_recorded_state = envelope.get("stream_recorded_state")
+    if not isinstance(stream_recorded_state, list):
+        return CERTIFICATION_ENVELOPE_MALFORMED
+    status_entries = [
+        entry
+        for entry in stream_recorded_state
+        if isinstance(entry, dict) and entry.get("field_path") == RECORDED_STATUS_FIELD_PATH
+    ]
+    if len(status_entries) != 1:
+        return CERTIFICATION_ENVELOPE_MALFORMED
+    recorded_status_value = status_entries[0].get("value")
+    if recorded_status_value in BLOCKING_RECORDED_STATUS.get(expected_stream_id, ()):
+        return CERTIFICATION_STREAM_BLOCKED
+
+    # Check 5: anchor durability (the B.1 definition of "incomplete" -- read_state RESOLVED, own
+    # recorded status not blocking, and the pinned commit reachable from no ref and an ancestor of
+    # nothing).
+    anchor_status = envelope.get("anchor_status")
+    if not isinstance(anchor_status, dict):
+        return CERTIFICATION_ENVELOPE_MALFORMED
+    if (
+        anchor_status.get("reachable_from_ref") is False
+        and anchor_status.get("is_ancestor_of_head") is False
+    ):
+        return CERTIFICATION_STREAM_EVIDENCE_INCOMPLETE
+
+    return None
+
+
+def evaluate_portfolio_certification(
+    aa4_envelope: Any, ruby_envelope: Any, cpp3_envelope: Any
+) -> dict[str, Any]:
+    """Evaluate CERT-02's certification gate over the three stream envelopes (D9-06/D9-10). Always
+    returns a well-formed outcome object conforming to
+    `schemas/portfolio_certification_outcome.schema.json`; never raises. Walks the three arguments
+    in `STREAM_IDS` order, collecting at most one refusal per stream via
+    `_certification_refusal_for_stream`. `outcome` is `BLOCKED` when the refusal list is non-empty
+    and `RECOMMENDATION_PREPARED` when it is empty -- fail-closed means any refusal at all produces
+    `BLOCKED`, never a partial credit.
+    """
+    envelopes = (aa4_envelope, ruby_envelope, cpp3_envelope)
+    refusals: list[dict[str, str]] = []
+    for stream_id, envelope in zip(STREAM_IDS, envelopes, strict=True):
+        code = _certification_refusal_for_stream(envelope, stream_id)
+        if code is not None:
+            refusals.append({"stream_id": stream_id, "code": code})
+
+    outcome = "BLOCKED" if refusals else "RECOMMENDATION_PREPARED"
+
+    return {
+        "schema_version": OUTCOME_SCHEMA_VERSION,
+        "outcome_kind": OUTCOME_KIND,
+        "outcome": outcome,
+        "refusals": refusals,
+    }

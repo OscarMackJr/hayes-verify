@@ -10,8 +10,8 @@ progress:
   total_phases: 3
   completed_phases: 0
   total_plans: 10
-  completed_plans: 9
-  percent: 90
+  completed_plans: 10
+  percent: 100
 ---
 
 # Project State
@@ -25,10 +25,13 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 
 ## Current Position
 
-Phase: 07 (stream-evidence-readers) — EXECUTING
-Plan: 10 of 10 (Tasks 1-2 complete; Task 3 blocking human checkpoint NOT PERFORMED)
-Status: Blocked on 07-10 Task 3 (checkpoint:human-verify gate="blocking") -- D7-02 anchor-fragility
-  recommendation not yet presented to a developer in any session. See
+Phase: 07 (stream-evidence-readers) — ALL PLANS EXECUTED, awaiting phase verification
+Plan: 10 of 10 complete
+Status: 07-10 Task 3 (checkpoint:human-verify gate="blocking") genuinely PRESENTED 2026-09-02; the
+  developer's verbatim response was "Decline to rule now". Recorded as RULING NOT PERFORMED under
+  Task 3's own heading in 07-10-SUMMARY.md, with no reason stated and none inferred. Per
+  D3-29/D4-15 semantics a question presented and declined is terminal, not pending, so this does
+  not block Phase 7. The D7-02 anchor question remains open, terminally. See
   .planning/phases/07-stream-evidence-readers/07-10-SUMMARY.md and CLAUDE.md § Human checkpoints.
 Last activity: 2026-09-02
 
@@ -270,6 +273,17 @@ None yet.
 
 ### Blockers/Concerns
 
+- **Live operational exposure, unguarded (D7-02, Phase 7).** Two of v2.0's three evidence streams —
+  Ruby `01954bdfa33b9413c1c279dd82eee15bc243d0ef` and C++ `b51c050f639b1c8dfe9440296021b928f6f8aec6`
+  — are reachable from **no ref**. Because the Ruby commit is an ancestor of the C++ one, the single
+  detached HEAD of the sibling worktree `C:/temp/hayes-rb0-benchmark` is the only thing keeping both
+  alive. Removing that worktree, or running `git gc` after it is gone, would make both commits
+  gc-eligible and leave Phases 7, 8 and 9 with nothing to read for those two streams. AA4 carries no
+  equivalent exposure (anchored by the `v1.0.1` tag). This was measured, reported per D7-02, and
+  deliberately **not** repaired — creating a ref is a repository mutation and the layer's identity is
+  that it creates nothing. Presented to the developer at 07-10's blocking checkpoint 2026-09-02;
+  response was "Decline to rule now", so the question is closed terminally and the exposure stands
+  unguarded. Anyone maintaining this repository should treat that worktree as load-bearing.
 - Milestone-wide: no live run, live evidence, result persistence, assessment, GitHub App use against Bluto, workflow dispatch, push, merge, or binding activation is authorized in any phase — the required one-run authorization (`AA4-BLUTO-ONE-RUN-002`) expired unused. All phase success criteria must remain checkable via fixture tests, code inspection, and written records only.
 - Secure-edit helper DPAPI failure (`0x8009000B` / `NTE_BAD_KEY_STATE`) is an environment prerequisite, not a Phase 1 code deliverable — Phase 1 must still prove it handles that failure mode as a governed BLOCKED state (LAUNCH-06), via a simulated/mocked failure, not a live helper call.
 - ~~Phase 3 not closed on ROADMAP criterion 3 -- checkpoint not performed~~ RESOLVED 2026-08-29:

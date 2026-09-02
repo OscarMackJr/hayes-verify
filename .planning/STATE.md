@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v2.0
 milestone_name: Portfolio Convergence
 status: executing
-stopped_at: Phase 8 planned -- 7 plans, ready to execute
-last_updated: "2026-09-02T03:09:05.344Z"
-last_activity: 2026-09-02 -- Phase 08 planning complete
+stopped_at: 08-01 complete -- CR-01 closed, ready for 08-02
+last_updated: "2026-09-02T03:29:50.258Z"
+last_activity: 2026-09-02
 progress:
   total_phases: 3
   completed_phases: 1
   total_plans: 17
-  completed_plans: 10
-  percent: 59
+  completed_plans: 11
+  percent: 65
 ---
 
 # Project State
@@ -21,19 +21,19 @@ progress:
 See: .planning/PROJECT.md (updated 2026-08-27)
 
 **Core value:** A missing target identity, reviewer authority, evidence, runtime binding, or execution authorization must always produce a governed stop — never an inferred PASS or FAIL.
-**Current focus:** Phase 07 — stream-evidence-readers
+**Current focus:** Phase 08 — identity-preservation-non-substitution
 
 ## Current Position
 
-Phase: 8
-Plan: Not started
+Phase: 08 (identity-preservation-non-substitution) — EXECUTING
+Plan: 2 of 7
 Status: Ready to execute
   developer's verbatim response was "Decline to rule now". Recorded as RULING NOT PERFORMED under
   Task 3's own heading in 07-10-SUMMARY.md, with no reason stated and none inferred. Per
   D3-29/D4-15 semantics a question presented and declined is terminal, not pending, so this does
   not block Phase 7. The D7-02 anchor question remains open, terminally. See
   .planning/phases/07-stream-evidence-readers/07-10-SUMMARY.md and CLAUDE.md § Human checkpoints.
-Last activity: 2026-09-02 -- Phase 08 planning complete
+Last activity: 2026-09-02
 
 ## Performance Metrics
 
@@ -121,6 +121,7 @@ Last activity: 2026-09-02 -- Phase 08 planning complete
 | Phase 07 P08 | 75min | 3 tasks | 2 files |
 | Phase 07 P09 | 85 | 2 tasks | 2 files |
 | Phase 07 P10 | 45min | 2 tasks | 2 files |
+| Phase 08 P01 | 35min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -267,6 +268,7 @@ Recent decisions affecting current work:
 - [Phase 07-10]: 07-ANCHOR-FRAGILITY-RECOMMENDATION.md authored per D7-02's prepared-recommendation form; every anchor fact re-measured live (for-each-ref --contains empty for both non-AA4 commits, merge-base --is-ancestor exits 1 against HEAD for both, hayes-rb0-benchmark named as the sole anchoring worktree); no ref created — Task 1 of 3; the document's own frontmatter word 'approvable' was corrected before Task 2's approval-word gate ran, mirroring 06-06's mid-task self-trip finding
 - [Phase 07-10]: tests/test_stream_phase_governance.py extended with the Phase-7-scoped interpreter-binding gate (imports Invocation/_python_invocations/_bare_python_invocations from test_d8_closure_interpreter_binding, never copies) and the two anchor-recommendation gates, the anti-fabrication one carrying a mandatory non-vacuity control over 5 assembled ruling-marker tokens — Task 2 of 3; RED observed via a scratch mutation of 07-01-PLAN.md, restored byte-identical; Phase 6's own gate re-confirmed unwidened at 8 passed
 - [Phase 07-10]: Task 3 (checkpoint:human-verify gate=blocking, the D7-02 anchor-fragility question) NOT PERFORMED in this execution session -- per CLAUDE.md an executing agent may prepare a recommendation but may never rule; recorded as NOT PERFORMED in 07-10-SUMMARY.md, no ruling authored or inferred — Phase 7 does not close on ROADMAP criterion 4 until a developer's response (or explicit non-ruling) is genuinely recorded; ROADMAP.md is left at 9/10 plans and REQUIREMENTS.md is left untouched (ADAPT-01, REF-01 contributed to, not completed)
+- [Phase 08]: 08-01: CR-01 closed by deriving declared_fields' review_git_blob_oid membership from primary_record (presence check, never truthiness), mirroring the required_evidence_commits derivation two lines above — 07-VERIFICATION.md recorded CR-01 as open: the unconditional {review_git_blob_oid} literal made PORT_CPP3_CITATION_SET_DIVERGED structurally incapable of firing when the record dropped that field; the new regression test was observed RED against the unrepaired adapter before the fix landed
 
 ### Pending Todos
 
@@ -348,8 +350,8 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-09-02T02:14:37.576Z
-Stopped at: Phase 8 planned -- 7 plans, ready to execute
+Last session: 2026-09-02T03:29:50.230Z
+Stopped at: 08-01 complete -- CR-01 closed, ready for 08-02
 criteria**, 0 gaps, 0 blockers. Every claim re-measured against the live tree at `96b274e060`
 rather than quoted from SUMMARYs: the ten gates the implementation review cites were re-run
 individually (10 passed), all four pin attestations re-executed (all exit 0), the preservation
@@ -474,7 +476,7 @@ this session opened with. 15 commits (11 fixes, 4 docs), every one staged by exp
 
 Next: `/gsd:secure-phase 4`, then `3` and `6`; then `/gsd:validate-phase 6`; then
 `/gsd:complete-milestone v1.0`.
-Resume file: .planning/phases/08-identity-preservation-non-substitution/08-CONTEXT.md
+Resume file: None
 
 ## Operator Next Steps
 

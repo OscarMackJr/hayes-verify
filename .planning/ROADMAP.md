@@ -90,7 +90,7 @@ artifact byte-identical.
 
 Plans:
 **Wave 1**
-- [ ] 08-01-PLAN.md — CR-01's fail-open citation arm repaired before IDENT-01 is built on it
+- [x] 08-01-PLAN.md — CR-01's fail-open citation arm repaired before IDENT-01 is built on it
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 08-02-PLAN.md — The identity map: envelope schema 1.1.0, manifest bindings, all three adapters

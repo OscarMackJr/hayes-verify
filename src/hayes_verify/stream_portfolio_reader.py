@@ -53,8 +53,9 @@ re-read performed inside this same module would not have (D8-09's own `<planner_
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from pathlib import Path
-from typing import Final
+from typing import Final, Protocol
 
 from hayes_verify import stream_adapter_aa4, stream_adapter_cpp3, stream_adapter_ruby
 from hayes_verify.stream_adapter_aa4 import build_aa4_stream_envelope
@@ -94,10 +95,26 @@ class PortfolioStreamProvenanceError(RuntimeError):
     """
 
 
+class _EnvelopeBuilder(Protocol):
+    """The one contract every value in `_ADAPTERS` satisfies: a keyword-only builder taking the
+    zero-argument snapshot seam and returning one envelope dict. The three adapters' own
+    `StreamSnapshotSeam` protocols cannot be reused here -- each is declared inside its own pure
+    module and they are three distinct types -- so the seam is spelled as its structural equivalent.
+
+    Added by 08-REVIEW.md WR-10: `_ADAPTERS` was annotated `dict[str, object]`, and `object` is not
+    callable, so `build_envelope(snapshot_seam=_snapshot_seam)` in `read_stream` is rejected by any
+    static checker. The annotation also discarded the only contract that matters about these
+    values. `tests/test_stream_portfolio_reader.py` monkeypatches entries of this mapping to inject
+    D8-07's contaminating variants, and every one of those variants already has this signature.
+    """
+
+    def __call__(self, *, snapshot_seam: Callable[[], dict]) -> dict: ...
+
+
 # stream_id -> the one build_*_stream_envelope function that owns it. A literal three-entry
 # mapping, declared here rather than derived from the manifest, so a dropped stream_id can never
 # silently shrink the set this module is willing to build (D7-19).
-_ADAPTERS: Final[dict[str, object]] = {
+_ADAPTERS: Final[dict[str, _EnvelopeBuilder]] = {
     "aa4": build_aa4_stream_envelope,
     "ruby": build_ruby_stream_envelope,
     "cpp3": build_cpp3_stream_envelope,

@@ -712,10 +712,21 @@ defect rather than deprecating a design.
 
 **If this table is empty:** N/A — two items above.
 
-## Open Questions
+## Open Questions (RESOLVED)
+
+*All three were planner-level calls, and all three were ruled on during Phase 8 planning
+(2026-09-01). Each carries its resolution inline below. The rulings themselves live in the plans;
+this section records where.*
 
 1. **Does the `schema_version` bump to `1.1.0` need a written compatibility statement for Phase 9
    to rely on?**
+
+   **RESOLVED — plan `08-02` Task 1.** No separate compatibility document. All three adapters are
+   the only envelope-producing code paths and are edited in the same plan as the schema, and no
+   golden fixture or stored artifact carries a `1.0.0` envelope. The reasoning is written into the
+   schema's own `description` field so it travels with the artifact rather than living only in a
+   planning doc — which is the "record that reasoning explicitly" the recommendation below asked
+   for.
    - What we know: CONTEXT.md's Discussion Log records this was offered as a follow-up and not
      selected for discussion; it is explicitly named as a "planner-level call" in `<specifics>`.
    - What's unclear: whether Phase 9's CERT-01..03 gates will need to distinguish "envelope carries
@@ -728,6 +739,19 @@ defect rather than deprecating a design.
 
 2. **Does the AST no-arithmetic gate cover all three adapters in full, or only their transcription
    code paths?**
+
+   **RESOLVED — plan `08-05` `<planner_ruling>`.** Whole module, and wider than this question
+   assumed: the gate applies to a *derived* surface of pure `stream_*` modules, not an enumerated
+   list of the three adapters, so `08-06`'s new pure module is covered the moment it exists.
+   `stream_portfolio_reader.py` and `stream_git_object_provider.py` are a pinned exception asserted
+   by equality. Planning also measured something this research did not: `stream_adapter_cpp3.py`
+   already carries two `ast.BinOp`/`ast.Sub` nodes — set differences (`declared_fields -
+   pinned_fields`), which Python's AST cannot distinguish from arithmetic. A naive gate would have
+   gone red on shipped code on day one. The plan handles this with an occurrence-counted exemption
+   map keyed on `(path, enclosing function, operator)` — never line numbers — plus a second,
+   sharper leg (`_TranscriptionValueVisitor`) asserting that in every dict literal carrying
+   `declared_by` and `field_path`, the node bound to `"value"` is a bare `ast.Name` or an explicit
+   `None`.
    - What we know: CONTEXT.md names this as an open planner-level call in `<specifics>`, distinct
      from the design-shape question in Assumption A1.
    - What's unclear: whether scanning the adapter's whole module (including its `_record`/
@@ -742,6 +766,16 @@ defect rather than deprecating a design.
 
 3. **Is a fixture-only IDENT-03 predicate arm for CPP3 and AA4 acceptable, given neither stream's
    record declares any cross-stream assertion?**
+
+   **RESOLVED — plan `08-06` `<planner_ruling>`.** Accepted, but under three conditions the plan
+   implements as executable tests rather than asserts in prose: the Ruby arm is live; each
+   fixture-only arm is proven capable of firing against a deliberately permissive predicate variant
+   (`test_the_fixture_only_arms_are_capable_of_firing`); and
+   `test_neither_cpp3_nor_aa4_declares_a_cross_stream_assertion_today` asserts both real envelopes
+   carry `cross_stream_assertions == []`, so "no live input exists" turns red the day that stops
+   being true instead of decaying into stale prose. The "unclear" below — whether the plan-checker
+   would accept this — was answered directly: it did, having verified all three conditions exist as
+   tests.
    - What we know: RB6G18 is the only stream with a live cross-stream assertion in the object store
      today (confirmed this session). CONTEXT.md flags this explicitly and forbids fabricating a
      cross-stream assertion into any stream's record to manufacture a second live input.

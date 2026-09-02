@@ -1,8 +1,8 @@
 ---
 phase: 8
 slug: identity-preservation-non-substitution
-status: draft
-nyquist_compliant: false
+status: approved
+nyquist_compliant: true
 wave_0_complete: false
 created: 2026-09-01
 ---
@@ -109,12 +109,28 @@ never been shown to detect a violation is the CR-01 failure class this phase exi
 
 ## Validation Sign-Off
 
-- [ ] All tasks have `<automated>` verify or Wave 0 dependencies
-- [ ] Sampling continuity: no 3 consecutive tasks without automated verify
-- [ ] Wave 0 covers all MISSING references
-- [ ] Every absence-asserting gate has a non-vacuity control that was observed RED first
-- [ ] No watch-mode flags
-- [ ] Feedback latency < 30s for per-task quick runs
-- [ ] `nyquist_compliant: true` set in frontmatter
+Signed off against the plan set `08-01-PLAN.md` … `08-07-PLAN.md` (7 plans, 7 waves, 19 tasks),
+after `gsd-plan-checker` returned VERIFICATION PASSED on 2026-09-01.
 
-**Approval:** pending
+- [x] All tasks have `<automated>` verify or Wave 0 dependencies — all 19 tasks carry an
+      `<automated>` verify command
+- [x] Sampling continuity: no 3 consecutive tasks without automated verify — 100% coverage, so
+      trivially satisfied
+- [x] Wave 0 covers all MISSING references — every gap in § Wave 0 Requirements is claimed by a
+      named task; see `wave_0_complete` note below
+- [x] Every absence-asserting gate has a non-vacuity control **planned** — each is a named
+      acceptance criterion, not prose. Plan `08-05` Task 1 drives the AST gate against six
+      synthetic offenders *before* Task 2 points it at real source. The RED **observation** itself
+      is an execution-time event and is not claimed here.
+- [x] No watch-mode flags — none appear in any plan
+- [x] Feedback latency < 30s for per-task quick runs — every per-task command targets a single test
+      module with `-x`. Structural, not stopwatch-measured; re-check at the first task commit.
+- [x] `nyquist_compliant: true` set in frontmatter
+
+**`wave_0_complete` remains `false`, deliberately.** This phase has no separate Wave 0. Every gap in
+§ Wave 0 Requirements is closed *inside* plans `08-01`..`08-07`, and none of those test files exists
+in the tree yet. The flag flips when they do. Marking it complete now would assert infrastructure
+that has not been built — the exact failure class CLAUDE.md § Threat models exists to prevent.
+
+**Approval:** approved 2026-09-01 — plan-set contract only. This sign-off certifies that the plans
+satisfy the Nyquist contract; it certifies nothing about executed code.

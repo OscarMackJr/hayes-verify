@@ -5,7 +5,9 @@ provider module and reads `schemas/stream_manifest.json` from disk.
 `tests/test_stream_adapters_purity.py::test_the_purity_gate_rejects_the_reader` is what keeps that
 impurity deliberate rather than accidental: it asserts `assert_pure` (imported verbatim from
 `tests/test_aa4_launcher_purity.py`, the same function that holds all three stream adapters to
-`{__future__, typing}`) RAISES for this module.
+`{__future__, typing}`) RAISES for this module. Importing the three adapter modules' own
+`ARTIFACT_PATHS` and `PRIMARY_REASON_PRECEDENCE` constants below (D8-09) is importing pure
+siblings, not gaining new capability, and does not change that classification.
 
 It is nevertheless not on the sanctioned network-capable-importer list: it reaches git only through
 the injected provider seam, never directly. `tests/test_stream_phase_governance.py::
@@ -36,6 +38,16 @@ docstring records this). This module closes that gap by reading the manifest's o
 snapshot's `anchor` dict before the matching adapter ever sees it, so every adapter receives both
 halves of anchor status through the one snapshot seam it already accepts, never by reading a file
 itself.
+
+**D8-09's provenance binding (Phase 8 Plan 04).** `PortfolioStreamProvenanceError` is raised at both
+`read_stream` and `read_all_streams` when an envelope's `identity` entries or reason codes belong to
+a stream other than the one that built it. Three legs are named by D8-06; this module enforces two
+of them at reader runtime -- `declared_by` membership in the owning adapter's own `ARTIFACT_PATHS`,
+and reason-code namespace membership in that stream's own `PORT_*_` prefix. The third leg, an
+independent re-read of every declared value from that stream's own pinned commit, stays in the gate
+layer (plan 08-03's per-adapter tests): performing it here would read every identity-bearing blob a
+second time on every run, and its whole value is independence from the code being checked, which a
+re-read performed inside this same module would not have (D8-09's own `<planner_ruling>`).
 """
 
 from __future__ import annotations
@@ -44,6 +56,7 @@ import json
 from pathlib import Path
 from typing import Final
 
+from hayes_verify import stream_adapter_aa4, stream_adapter_cpp3, stream_adapter_ruby
 from hayes_verify.stream_adapter_aa4 import build_aa4_stream_envelope
 from hayes_verify.stream_adapter_cpp3 import build_cpp3_stream_envelope
 from hayes_verify.stream_adapter_ruby import build_ruby_stream_envelope
@@ -65,6 +78,22 @@ class PortfolioStreamSetError(RuntimeError):
     """
 
 
+class PortfolioStreamProvenanceError(RuntimeError):
+    """Raised, never swallowed, when an envelope carries an identity entry or a reason code
+    belonging to a stream other than its own.
+
+    This is the same deliberate exception to D-05 that `PortfolioStreamSetError` is (see that
+    class's own docstring above, which this one does not restate): a structural programming error
+    at a capability boundary, not a governance condition. Cross-stream contamination cannot arise
+    from the data a stream's own record declares -- it can only arise from code that mislabels or
+    misroutes a value -- so a `BLOCKED` reason code would mis-classify a code defect as a governed
+    stop (D8-09). No adapter-level `PORT_*_IDENTITY_PROVENANCE_VIOLATION` code exists anywhere in
+    this layer, and none should be added: every new `PORT_*` code needs its own dedicated driving
+    test under the coverage analyser, and a contamination event is not a governed stop for the
+    adapter that suffers it to classify -- it is this reader's own structural invariant to enforce.
+    """
+
+
 # stream_id -> the one build_*_stream_envelope function that owns it. A literal three-entry
 # mapping, declared here rather than derived from the manifest, so a dropped stream_id can never
 # silently shrink the set this module is willing to build (D7-19).
@@ -73,6 +102,83 @@ _ADAPTERS: Final[dict[str, object]] = {
     "ruby": build_ruby_stream_envelope,
     "cpp3": build_cpp3_stream_envelope,
 }
+
+# D7-07's reason-code namespace prefixes, one per stream. Disjointness and totality (every code in
+# every stream's PRIMARY_REASON_PRECEDENCE starts with exactly its own prefix) is asserted and
+# shipped as tests/test_stream_portfolio_reader.py::
+# test_the_reason_vocabularies_do_not_overlap_across_streams -- this module reuses that already-
+# proven prefix table rather than building a second one.
+_REASON_PREFIX_BY_STREAM: Final[dict[str, str]] = {
+    "aa4": "PORT_AA4_",
+    "ruby": "PORT_RB_",
+    "cpp3": "PORT_CPP3_",
+}
+
+# stream_id -> that stream's own adapter's ARTIFACT_PATHS, read directly from each pure adapter
+# module rather than duplicated as a fourth literal copy here. An identity entry's declared_by must
+# be a member of its own stream's set, never another stream's.
+_ARTIFACT_PATHS_BY_STREAM: Final[dict[str, tuple[str, ...]]] = {
+    "aa4": stream_adapter_aa4.ARTIFACT_PATHS,
+    "ruby": stream_adapter_ruby.ARTIFACT_PATHS,
+    "cpp3": stream_adapter_cpp3.ARTIFACT_PATHS,
+}
+
+
+def _verify_envelope_provenance(envelope: dict) -> None:
+    """Enforce D8-06's first and third legs at reader runtime: every identity entry's `declared_by`
+    belongs to its own stream's `ARTIFACT_PATHS`, and every reason code (plus a non-`None`
+    `primary_reason`) belongs to its own stream's D7-07 namespace. The second leg -- an independent
+    re-read of every declared value from that stream's own pinned commit -- stays in the gate layer
+    (plan 08-03), per this module's own docstring.
+
+    Raises `PortfolioStreamProvenanceError`, never returns a verdict: a contamination event is a
+    structural programming error at a capability boundary (D8-09), not a governance condition.
+    """
+    stream_id = envelope.get("stream_id")
+    if stream_id not in STREAM_IDS:
+        raise PortfolioStreamProvenanceError(
+            f"envelope carries stream_id {stream_id!r}, not one of the declared STREAM_IDS "
+            f"{STREAM_IDS}"
+        )
+
+    own_artifact_paths = _ARTIFACT_PATHS_BY_STREAM[stream_id]
+    for entry in envelope.get("identity") or []:
+        declared_by = entry.get("declared_by")
+        field_path = entry.get("field_path")
+        if declared_by is None:
+            if field_path is not None:
+                raise PortfolioStreamProvenanceError(
+                    f"{stream_id!r}: identity entry {entry.get('label')!r} has declared_by=None "
+                    f"but a non-None field_path {field_path!r} -- provenance check failed on the "
+                    "declared_by/field_path co-nullity leg"
+                )
+            continue
+        if declared_by not in own_artifact_paths:
+            raise PortfolioStreamProvenanceError(
+                f"{stream_id!r}: identity entry {entry.get('label')!r} declares declared_by="
+                f"{declared_by!r}, which is not a member of {stream_id!r}'s own ARTIFACT_PATHS "
+                f"{own_artifact_paths} -- provenance check failed on the declared_by-membership leg"
+            )
+
+    own_prefix = _REASON_PREFIX_BY_STREAM[stream_id]
+    for reason in envelope.get("reasons") or []:
+        code = reason.get("code")
+        if not isinstance(code, str) or not code.startswith(own_prefix):
+            raise PortfolioStreamProvenanceError(
+                f"{stream_id!r}: reasons carries code {code!r}, which does not start with "
+                f"{stream_id!r}'s own reason-code prefix {own_prefix!r} -- provenance check failed "
+                "on the reason-code-namespace leg"
+            )
+
+    primary_reason = envelope.get("primary_reason")
+    if primary_reason is not None and not (
+        isinstance(primary_reason, str) and primary_reason.startswith(own_prefix)
+    ):
+        raise PortfolioStreamProvenanceError(
+            f"{stream_id!r}: primary_reason is {primary_reason!r}, which does not start with "
+            f"{stream_id!r}'s own reason-code prefix {own_prefix!r} -- provenance check failed on "
+            "the reason-code-namespace leg"
+        )
 
 
 def load_manifest(*, repository_root: Path = REPOSITORY_ROOT) -> dict:
@@ -143,7 +249,11 @@ def read_stream(stream_id: str, *, repository_root: Path = REPOSITORY_ROOT) -> d
         return {**snapshot, "anchor": anchor_out}
 
     build_envelope = _ADAPTERS[stream_id]
-    return build_envelope(snapshot_seam=_snapshot_seam)
+    envelope = build_envelope(snapshot_seam=_snapshot_seam)
+    # D8-09: enforce the provenance binding at the single-stream entry point too, so a caller that
+    # reads one stream at a time cannot bypass the check `read_all_streams` also performs below.
+    _verify_envelope_provenance(envelope)
+    return envelope
 
 
 def read_all_streams(*, repository_root: Path = REPOSITORY_ROOT) -> tuple[dict, ...]:
@@ -169,5 +279,12 @@ def read_all_streams(*, repository_root: Path = REPOSITORY_ROOT) -> tuple[dict, 
         raise PortfolioStreamSetError(
             f"expected {len(STREAM_IDS)} distinct adapter module names, got {sorted(modules)}"
         )
+
+    # D8-09: the provenance binding's primary enforcement point. `read_stream` already ran this
+    # same check per envelope on the way in (above); it is deliberately re-run here so the
+    # three-stream entry point is never trusted to have received already-verified envelopes from
+    # some other caller.
+    for envelope in envelopes:
+        _verify_envelope_provenance(envelope)
 
     return envelopes

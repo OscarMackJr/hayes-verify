@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v2.0
 milestone_name: Portfolio Convergence
 status: executing
-stopped_at: Completed 09-01-PLAN.md
-last_updated: "2026-09-02T21:56:39.871Z"
+stopped_at: Completed 09-02-PLAN.md
+last_updated: "2026-09-02T22:42:14.534Z"
 last_activity: 2026-09-02
 progress:
   total_phases: 3
   completed_phases: 2
   total_plans: 24
-  completed_plans: 18
-  percent: 75
+  completed_plans: 19
+  percent: 79
 ---
 
 # Project State
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 ## Current Position
 
 Phase: 09 (coverage-matrix-portfolio-certification-gate) — EXECUTING
-Plan: 2 of 7
+Plan: 3 of 7
 Status: Ready to execute
   developer's verbatim response was "Decline to rule now". Recorded as RULING NOT PERFORMED under
   Task 3's own heading in 07-10-SUMMARY.md, with no reason stated and none inferred. Per
@@ -130,6 +130,7 @@ Last activity: 2026-09-02
 | Phase 08 P06 | 90min | 3 tasks | 3 files |
 | Phase 08 P07 | 110min | 3 tasks | 2 files |
 | Phase 09 P01 | 40min | 2 tasks | 1 files |
+| Phase 09 P02 | 70min | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -290,6 +291,8 @@ Recent decisions affecting current work:
 - [Phase 08-07]: All three tasks' test additions landed in a single commit (c3780fb1d8) since the file was authored in one cohesive pass and CLAUDE.md's protected-worktree rule forbids the git reset that would be needed to retroactively split it -- matches 03-06-SUMMARY.md's identical precedent
 - [Phase 09]: 09-01: corrected 09-CONTEXT.md's mis-citation for D9-12's PORT_-scoped gate to test_stream_phase_governance.py's _declared_port_codes/_phase_test_surface pair, not aa4_suite_coverage_analyser.py (zero PORT_ awareness) -- pinned by two dedicated tests
 - [Phase 09]: 09-01: _phase_nine_plan_files takes an overridable phase_dir parameter so its non-vacuity control can drive it against a tmp_path without a second implementation, mirroring _plan_files's original Phase 6 shape rather than the parameter-less Phase 7/8 copies
+- [Phase 09]: 09-02: B.2/B.3/A3 settled for the coverage-matrix module -- classify-never-raise on a malformed/version-drifted envelope, schema_version pinned at 1.1.0 and checked first, STREAM_IDS/MODULE_NAME_BY_STREAM/ENVELOPE_SCHEMA_VERSION duplicated then cross-checked against the adapters (test_the_matrix_tables_match_the_adapters) rather than imported
+- [Phase 09]: 09-02: identity boundary check requires the full five-kind covering regardless of read_state, stricter than the envelope schema's own BLOCKED-may-carry-empty-identity allowance -- the matrix cannot honestly build a 5-label cell from anything looser
 
 ### Pending Todos
 
@@ -371,8 +374,8 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-09-02T21:56:39.823Z
-Stopped at: Completed 09-01-PLAN.md
+Last session: 2026-09-02T22:42:14.493Z
+Stopped at: Completed 09-02-PLAN.md
 criteria**, 0 gaps, 0 blockers. Every claim re-measured against the live tree at `96b274e060`
 rather than quoted from SUMMARYs: the ten gates the implementation review cites were re-run
 individually (10 passed), all four pin attestations re-executed (all exit 0), the preservation

@@ -46,7 +46,7 @@ discharged when every requirement decomposing from it is verified.
 
 ### Identity Preservation — decomposes from PORT-02
 
-- [x] **IDENT-01**: Each stream's target, authorization, reviewer, evidence, and certification
+- [ ] **IDENT-01**: Each stream's target, authorization, reviewer, evidence, and certification
       identity is carried through unchanged and is byte-comparable to its source artifact
 - [ ] **IDENT-02**: The layer cannot merge, average, or collapse two streams' identities into a
       single portfolio identity, proven by a negative control that fails if it ever does

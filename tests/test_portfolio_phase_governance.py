@@ -995,3 +995,181 @@ def test_the_column_vocabulary_detector_fires_on_a_contaminated_column(real_matr
     assert offenders.get("aa4"), (
         f"non-vacuity control failed: expected the contamination under column 'aa4', got {offenders}"
     )
+
+
+# ===================================================================================================
+# Plan 09-05 Task 3: D9-12's copy-and-scoped coverage and polarity gate over the CERTIFICATION_
+# namespace. Copied in structure from tests/test_stream_phase_governance.py:297-427 (the real
+# PORT_-scoped gate -- see this file's own module docstring's corrected-D9-12-analog paragraph),
+# and scoped to Phase 9's own test_portfolio_*.py surface. Never imported from that file for this
+# gate, and that file is never edited by this task -- 06-CONTEXT.md's copy-and-scope convention,
+# restated here for a fourth time in this repository.
+# ===================================================================================================
+
+import hayes_verify.portfolio_certification_gate as certification_gate_module
+
+
+def _declared_certification_codes() -> frozenset[str]:
+    """Every module-level name beginning `CERTIFICATION_` on `portfolio_certification_gate` whose
+    value equals its own name -- the same rule the shipped gate module uses to build its own
+    `CERTIFICATION_REASON_CODES` tuple, applied here independently rather than trusting that tuple
+    directly, so a code added to the module without being added to that tuple would still be
+    found."""
+    return frozenset(
+        name
+        for name, value in vars(certification_gate_module).items()
+        if name.startswith("CERTIFICATION_") and value == name
+    )
+
+
+def _iter_certification_code_references(node: ast.AST):
+    """Every `CERTIFICATION_`-prefixed name referenced anywhere inside `node`, in any of the three
+    forms a reference can take: an `ast.Constant` string, a bare `ast.Name`, or a qualified
+    `ast.Attribute` (`module.CODE`) -- the Phase-9-scoped copy of
+    `tests/test_stream_phase_governance.py::_iter_port_code_references`."""
+    for child in ast.walk(node):
+        if (
+            isinstance(child, ast.Constant)
+            and isinstance(child.value, str)
+            and child.value.startswith("CERTIFICATION_")
+        ):
+            yield child.value
+        elif isinstance(child, ast.Name) and child.id.startswith("CERTIFICATION_"):
+            yield child.id
+        elif isinstance(child, ast.Attribute) and child.attr.startswith("CERTIFICATION_"):
+            yield child.attr
+
+
+class _CertificationCodePolarityVisitor(ast.NodeVisitor):
+    """Phase-9-scoped copy, verbatim in structure, of
+    `tests/test_stream_phase_governance.py::_PortCodePolarityVisitor` -- walks a module's AST
+    recording, for every `CERTIFICATION_`-prefixed name referenced inside an `ast.Compare` node,
+    whether that occurrence's comparison is positive (`ast.Eq`/`ast.In`, outside any enclosing
+    `ast.UnaryOp(ast.Not)`) or negative (`ast.NotEq`/`ast.NotIn`, or any occurrence found inside an
+    enclosing `Not`, regardless of that compare's own operator)."""
+
+    def __init__(self) -> None:
+        self.positive: set[str] = set()
+        self.negative: set[str] = set()
+        self._not_depth = 0
+
+    def visit_UnaryOp(self, node: ast.UnaryOp) -> None:
+        if isinstance(node.op, ast.Not):
+            self._not_depth += 1
+            self.generic_visit(node)
+            self._not_depth -= 1
+        else:
+            self.generic_visit(node)
+
+    def visit_Compare(self, node: ast.Compare) -> None:
+        codes = set(_iter_certification_code_references(node))
+        if codes:
+            has_negative_op = any(isinstance(op, (ast.NotEq, ast.NotIn)) for op in node.ops)
+            has_positive_op = any(isinstance(op, (ast.Eq, ast.In)) for op in node.ops)
+            inside_not = self._not_depth > 0
+            is_negative = has_negative_op or inside_not
+            is_positive = has_positive_op and not inside_not
+            for code in codes:
+                if is_negative:
+                    self.negative.add(code)
+                elif is_positive:
+                    self.positive.add(code)
+        self.generic_visit(node)
+
+
+def _scan_certification_code_polarity(source_text: str) -> tuple[frozenset[str], frozenset[str]]:
+    """Parse `source_text` and return `(positive_codes, negative_codes)` -- the Phase-9-scoped copy
+    of `tests/test_stream_phase_governance.py::_scan_port_code_polarity`."""
+    tree = ast.parse(source_text)
+    visitor = _CertificationCodePolarityVisitor()
+    visitor.visit(tree)
+    return frozenset(visitor.positive), frozenset(visitor.negative)
+
+
+def _portfolio_test_surface() -> tuple[Path, ...]:
+    """Every `tests/test_portfolio_*.py` file, sorted, derived from the tree rather than a
+    hand-written enumeration -- the Phase-9-scoped copy of
+    `tests/test_stream_phase_governance.py::_phase_test_surface`."""
+    tests_dir = REPO_ROOT / "tests"
+    discovered = [path for path in sorted(tests_dir.glob("test_portfolio_*.py")) if path.is_file()]
+    assert discovered, "phase nine test surface derivation found nothing -- vacuous derivation"
+    return tuple(discovered)
+
+
+def test_every_declared_certification_code_is_driven_by_a_positive_assertion() -> None:
+    """D9-12's enforcing check. A code named only under a negated assertion has been mentioned, not
+    driven -- the shipped `PORT_` gate's own framing, restated here for this module's namespace."""
+    declared = _declared_certification_codes()
+    assert declared, "declared CERTIFICATION_ code set must not be empty -- vacuous gate"
+    assert len(declared) == 5, (
+        f"expected exactly 5 declared CERTIFICATION_ codes, found {len(declared)}: "
+        f"{sorted(declared)} -- a sixth code added without a driving test must be a visible "
+        "change, not a silent widening"
+    )
+
+    # Mandatory non-vacuity control, run before the real surface is scanned: the scanner must be
+    # shown to distinguish a positive occurrence from a negated one, against synthetic sources
+    # built here -- exactly as the shipped PORT_ gate's own control does.
+    positive_source = "assert result == CERTIFICATION_SYNTHETIC_CONTROL\n"
+    negative_source = "assert result != CERTIFICATION_SYNTHETIC_CONTROL\n"
+    positive_positive, positive_negative = _scan_certification_code_polarity(positive_source)
+    negative_positive, negative_negative = _scan_certification_code_polarity(negative_source)
+    assert "CERTIFICATION_SYNTHETIC_CONTROL" in positive_positive
+    assert "CERTIFICATION_SYNTHETIC_CONTROL" not in positive_negative
+    assert "CERTIFICATION_SYNTHETIC_CONTROL" in negative_negative
+    assert "CERTIFICATION_SYNTHETIC_CONTROL" not in negative_positive
+
+    all_positive: set[str] = set()
+    all_negative: set[str] = set()
+    for path in _portfolio_test_surface():
+        source_text = path.read_text(encoding="utf-8")
+        positive, negative = _scan_certification_code_polarity(source_text)
+        all_positive |= positive
+        all_negative |= negative
+
+    undriven = sorted(declared - all_positive)
+    assert not undriven, (
+        f"declared CERTIFICATION_ codes with no positive driving assertion: {undriven}"
+    )
+
+    negative_only = sorted((all_negative - all_positive) & declared)
+    assert negative_only == [], (
+        f"declared CERTIFICATION_ codes named only under a negated assertion -- a code named only "
+        f"under a negated assertion has been mentioned, not driven: {negative_only}"
+    )
+
+
+def test_the_certification_namespace_does_not_reach_into_a_streams_namespace() -> None:
+    """D9-12's namespace gate, the Phase-9-scoped analog of
+    `tests/test_stream_phase_governance.py::test_no_adapter_declares_another_streams_reason_code`.
+    Every declared certification code begins with `CERTIFICATION_`, none begins with `PORT_`, and
+    each code constant carries its own name as its value (the D-16 discipline, checked with
+    `getattr(module, code) == code`)."""
+    declared = _declared_certification_codes()
+    assert declared, "declared CERTIFICATION_ code set must not be empty -- vacuous gate"
+
+    for code in declared:
+        assert code.startswith("CERTIFICATION_"), (
+            f"{code!r} does not carry the CERTIFICATION_ prefix"
+        )
+        assert not code.startswith("PORT_"), f"{code!r} unexpectedly carries a PORT_ prefix"
+        assert getattr(certification_gate_module, code) == code, (
+            f"{code!r}: constant does not carry its own value -- renamed away from the string it "
+            "carries"
+        )
+
+
+def test_the_portfolio_test_surface_and_the_stream_test_surface_do_not_overlap() -> None:
+    """D9-12's proof that Phase 9's own coverage gate and the shipped `PORT_` gate are two gates
+    scanned over two disjoint surfaces, never one gate scanned twice -- the executable form of
+    "copy and scope, never widen"."""
+    portfolio_surface = set(_portfolio_test_surface())
+    stream_surface = set(_phase_test_surface())
+    assert portfolio_surface, "portfolio test surface must not be empty"
+    assert stream_surface, "stream test surface must not be empty"
+
+    overlap = portfolio_surface & stream_surface
+    assert overlap == set(), (
+        f"the Phase 9 test surface and the shipped PORT_ gate's own test surface overlap: "
+        f"{sorted(path.name for path in overlap)} -- these must be two distinct gates"
+    )

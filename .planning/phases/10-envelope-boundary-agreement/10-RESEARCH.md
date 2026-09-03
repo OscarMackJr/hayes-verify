@@ -494,14 +494,20 @@ def _portfolio_schema_files() -> tuple[Path, ...]:
    function and trivially agree with itself.
 2. "Non-empty" concretely means: `len(_portfolio_module_files()) >= 1` (currently 2:
    `portfolio_coverage_matrix.py`, `portfolio_certification_gate.py`) and
-   `len(_portfolio_schema_files()) >= 1` (currently 3: `stream_portfolio_envelope`,
-   `portfolio_coverage_matrix`, `portfolio_certification_outcome` schemas — confirmed by `ls
-   schemas/portfolio_*.json` equivalent). A test should pin an exact count or an exact set of
+   `len(_portfolio_schema_files()) >= 1` (**currently 2**: `portfolio_coverage_matrix.schema.json`
+   and `portfolio_certification_outcome.schema.json`). **Corrected in place 2026-09-03.** This
+   sentence originally read "currently 3" and listed `stream_portfolio_envelope` among them. That
+   was wrong: the glob is `portfolio_*.json`, and `stream_portfolio_envelope.schema.json` does not
+   match a `portfolio_*` pattern. `ls schemas/portfolio_*.json` returns exactly the two files named
+   above — found by plan 10-04, re-confirmed independently by the plan-checker, and confirmed again
+   on correction. Plan 10-04 Task 3 pins two; pinning three would ship a red test. A test should
+   pin an exact count or an exact set of
    filenames (stronger, and cheap since the module surface is small and stable), not merely `len(...) >
    0`, because a narrowing from 2 files to 1 file would still pass a bare non-empty check.
 3. The assertion form for "scope was narrowed": compare the current derived set against a **named,
    explicit set of expected filenames** written into the new regression test
-   (`{"portfolio_coverage_matrix.py", "portfolio_certification_gate.py"}` and the three schema names),
+   (`{"portfolio_coverage_matrix.py", "portfolio_certification_gate.py"}` and the two schema names —
+   corrected 2026-09-03 from "three", see point 2),
    asserted by `==`. This is the only form that catches narrowing — a `len() > 0` or `len() >= 1`
    check cannot distinguish "the sweep still covers both modules" from "the sweep now covers only one."
 
@@ -677,9 +683,13 @@ cite it as the model to mirror.
 *No other claim in this document rests on unverified inference — every other factual claim above cites
 a specific line range independently re-read against the current tree on 2026-09-03.*
 
-## Open Questions
+## Open Questions — ALL RESOLVED (2026-09-03)
 
-1. **D10-06's collector scope (whole-module vs. two-predicate-only).**
+Both questions below are answered. Each question's original text is preserved verbatim; the
+resolution is recorded inline beneath it, naming where it was resolved. Nothing else in this
+section changed.
+
+1. **D10-06's collector scope (whole-module vs. two-predicate-only). — RESOLVED.**
    - What we know: `_PortfolioArithmeticVisitor`'s own precedent (the shape D10-06 copies) walks the
      *whole module*, not one function.
    - What's unclear: whether D10-06's "each module reads" language means the two boundary predicates
@@ -693,8 +703,14 @@ a specific line range independently re-read against the current tree on 2026-09-
      module), the two-predicate-only scope appears the more literal reading of D10-06's text, but this
      research does not resolve it — CONTEXT.md's own "Claude's Discretion: None" section did not
      anticipate this sub-question.
+   - **RESOLVED in `10-03-PLAN.md` § `<decisions_this_plan_settles>` (Q1), 2026-09-03:**
+     boundary-surface scope — the boundary predicate plus its named helpers, declared as an explicit
+     entry-point set (`_BOUNDARY_SURFACE_FUNCTIONS`, `_BOUNDARY_SURFACE_CONSTANTS`), not a
+     whole-module walk. Both constants are pinned by `==` in that plan's Task 3, so narrowing the
+     declared scope is a visible source change. The resolution is carried into
+     `10-BOUNDARY-DECISIONS.md` § 2 by plan 10-05.
 
-2. **Whether `_permissive_refusal_skipping_the_read_state_check`'s test-local duplicate needs updating.**
+2. **Whether `_permissive_refusal_skipping_the_read_state_check`'s test-local duplicate needs updating. — RESOLVED (non-blocking).**
    - What we know: this function (`tests/test_portfolio_certification_gate.py:439-489`) is a hand-copied
      variant of `_certification_refusal_for_stream` used only to isolate check 3's behavior. It operates
      on `copy.deepcopy(envelopes["aa4"])` (real, well-formed data), so it will not break functionally
@@ -707,6 +723,12 @@ a specific line range independently re-read against the current tree on 2026-09-
      that this duplicate intentionally does not track the identity/citations addition (since the real
      envelope it's driven with is unaffected) would keep the "reproduced unchanged" claim honest without
      requiring a code change. Not required by any of D10-01..D10-17; flagged for completeness only.
+   - **RESOLVED as non-blocking, 2026-09-03** — declared so by this question's own Recommendation
+     above, and no plan acts on it. The function is a helper, not a test, and it is driven with real
+     well-formed AA4 data that the new `identity`/`citations` checks do not affect. Plan 10-02
+     Task 3's action limits its edits to the five clean-envelope literals and forbids any other
+     change to that file, so the optional docstring note contemplated here is deliberately not
+     taken.
 
 ## Environment Availability
 

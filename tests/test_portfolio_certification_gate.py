@@ -241,6 +241,7 @@ def test_the_gate_accepts_a_synthetic_fully_clean_stream():
     clean_envelope = {
         "schema_version": ENVELOPE_SCHEMA_VERSION,
         "stream_id": "aa4",
+        "module": MODULE_NAME_BY_STREAM["aa4"],
         "read_state": "RESOLVED",
         "stream_recorded_state": [_status_entry(declared_by="stream_adapter_aa4", value="active")],
         "anchor_status": _durable_anchor(),
@@ -443,9 +444,11 @@ def _permissive_refusal_skipping_the_read_state_check(envelope, expected_stream_
     the real function is the one check this test deliberately removes."""
     if not isinstance(envelope, dict):
         return CERTIFICATION_ENVELOPE_MALFORMED
-    if any(key not in envelope for key in ("schema_version", "stream_id", "read_state")):
+    if any(key not in envelope for key in ("schema_version", "stream_id", "module", "read_state")):
         return CERTIFICATION_ENVELOPE_MALFORMED
     if envelope.get("stream_id") != expected_stream_id:
+        return CERTIFICATION_ENVELOPE_MALFORMED
+    if envelope.get("module") != MODULE_NAME_BY_STREAM.get(expected_stream_id):
         return CERTIFICATION_ENVELOPE_MALFORMED
     # Check 1's enum guard is reproduced, not skipped: the one check this variant removes is check 3
     # below, the `read_state == "BLOCKED"` unreadable branch. Constraining the token to the enum and
@@ -532,6 +535,7 @@ def test_the_non_refusing_arm_is_reachable_at_all():
     clean_aa4 = {
         "schema_version": ENVELOPE_SCHEMA_VERSION,
         "stream_id": "aa4",
+        "module": MODULE_NAME_BY_STREAM["aa4"],
         "read_state": "RESOLVED",
         "stream_recorded_state": [_status_entry(declared_by="stream_adapter_aa4", value="active")],
         "anchor_status": _durable_anchor(),
@@ -539,6 +543,7 @@ def test_the_non_refusing_arm_is_reachable_at_all():
     clean_ruby = {
         "schema_version": ENVELOPE_SCHEMA_VERSION,
         "stream_id": "ruby",
+        "module": MODULE_NAME_BY_STREAM["ruby"],
         "read_state": "RESOLVED",
         "stream_recorded_state": [_status_entry(declared_by="stream_adapter_ruby", value="ACTIVE")],
         "anchor_status": _durable_anchor(),
@@ -546,6 +551,7 @@ def test_the_non_refusing_arm_is_reachable_at_all():
     clean_cpp3 = {
         "schema_version": ENVELOPE_SCHEMA_VERSION,
         "stream_id": "cpp3",
+        "module": MODULE_NAME_BY_STREAM["cpp3"],
         "read_state": "RESOLVED",
         "stream_recorded_state": [_status_entry(declared_by="stream_adapter_cpp3", value="ACTIVE")],
         "anchor_status": _durable_anchor(),
@@ -761,6 +767,83 @@ def test_the_gates_read_state_enum_matches_the_matrix_and_the_envelope_schema():
 
     assert list(gate_module.READ_STATES) == schema_enum
     assert gate_module.READ_STATES == portfolio_coverage_matrix.READ_STATES
+
+
+def test_an_envelope_declaring_one_streams_id_and_anothers_module_is_refused(envelopes):
+    """CR-03's driving test, on real data: Ruby's own envelope with **only** its `stream_id`
+    rewritten to `"aa4"`, evaluated in the aa4 position. The gate's only identity binding was
+    `stream_id != expected_stream_id`, so this envelope -- declaring aa4's id while carrying Ruby's
+    `module` -- was accepted and evaluated as AA4, and whatever refusal (or non-refusal) it produced
+    was attributed to `aa4` in the outcome object. `MODULE_NAME_BY_STREAM` was declared `Final`,
+    carried a nine-line comment, was imported by this file and cross-checked against every adapter's
+    own `MODULE_NAME` -- and was read by no code path in the module. A `Final`-annotated,
+    test-cross-checked table that enforces nothing is exactly the shape CLAUDE.md's threat-model
+    rule exists to catch: it reads like a control until someone greps for its use. The sibling
+    matrix refuses this identical shape at `portfolio_coverage_matrix.py:144-145`, using the same
+    table. This is also the case `tests/test_portfolio_coverage_matrix.py` intended to write and did
+    not (09-REVIEW.md WR-02)."""
+    from hayes_verify.portfolio_certification_gate import _certification_refusal_for_stream
+
+    substituted = copy.deepcopy(envelopes["ruby"])
+    substituted["stream_id"] = "aa4"
+    assert substituted["module"] == MODULE_NAME_BY_STREAM["ruby"], (
+        "vacuous control: the fixture must still carry Ruby's own module name"
+    )
+
+    assert (
+        _certification_refusal_for_stream(substituted, "aa4") == CERTIFICATION_ENVELOPE_MALFORMED
+    )
+
+
+@pytest.mark.parametrize(
+    ("case", "module_value"),
+    [
+        ("another_streams_module", "stream_adapter_ruby"),
+        ("unrecognised_module", "stream_adapter_synthetic"),
+        ("empty_string", ""),
+        ("null", None),
+        ("non_string", 42),
+    ],
+)
+def test_a_module_that_is_not_the_expected_streams_own_is_refused(case, module_value):
+    """CR-03, over the synthetic envelope: every `module` value other than the one
+    `MODULE_NAME_BY_STREAM` names for the stream being evaluated is refused as malformed."""
+    from hayes_verify.portfolio_certification_gate import _certification_refusal_for_stream
+
+    envelope = _clean_envelope("aa4")
+    envelope["module"] = module_value
+    assert _certification_refusal_for_stream(envelope, "aa4") == CERTIFICATION_ENVELOPE_MALFORMED, (
+        f"a module that is not aa4's own ({case}) must be refused as malformed, never evaluated "
+        f"as if it were aa4's"
+    )
+
+
+def test_an_envelope_missing_the_module_field_entirely_is_refused():
+    """CR-03's absence leg: `module` joins `_REQUIRED_ENVELOPE_KEYS`, so a wholly absent field is
+    refused by the presence check rather than compared as `None`."""
+    from hayes_verify.portfolio_certification_gate import _certification_refusal_for_stream
+
+    envelope = _clean_envelope("aa4")
+    del envelope["module"]
+    assert _certification_refusal_for_stream(envelope, "aa4") == CERTIFICATION_ENVELOPE_MALFORMED
+
+
+def test_each_streams_own_module_name_still_passes_the_binding_check(envelopes):
+    """CR-03's boundary control, on real data: all three real envelopes carry the module name
+    `MODULE_NAME_BY_STREAM` maps their stream to, so none of them is refused *because of* the new
+    binding check -- without this the fix above could be satisfied by a check that refused every
+    envelope. Asserts the measured triple by `==`, then asserts each real envelope's refusal (which
+    the D9-09 ruling says every stream still produces today) is not the malformed code."""
+    from hayes_verify.portfolio_certification_gate import _certification_refusal_for_stream
+
+    measured = {stream_id: envelopes[stream_id]["module"] for stream_id in STREAM_IDS}
+    assert measured == MODULE_NAME_BY_STREAM, measured
+
+    for stream_id in STREAM_IDS:
+        code = _certification_refusal_for_stream(envelopes[stream_id], stream_id)
+        assert code != CERTIFICATION_ENVELOPE_MALFORMED, (
+            f"{stream_id}'s real envelope must not be refused as malformed by the binding check"
+        )
 
 
 def test_no_certification_refusal_rests_on_another_streams_authority(envelopes):

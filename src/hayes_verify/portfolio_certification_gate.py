@@ -152,7 +152,9 @@ CERTIFICATION_REASON_CODES: Final[tuple[str, ...]] = (
 # `stream_recorded_state` and `anchor_status` are read further down, inside checks 4 and 5's own
 # logic, where an absent key or a wrong-shaped value already yields CERTIFICATION_ENVELOPE_MALFORMED
 # through the same isinstance guard -- there is no need to name them twice.
-_REQUIRED_ENVELOPE_KEYS: Final[frozenset[str]] = frozenset({"schema_version", "stream_id", "read_state"})
+_REQUIRED_ENVELOPE_KEYS: Final[frozenset[str]] = frozenset(
+    {"schema_version", "stream_id", "module", "read_state"}
+)
 
 
 def _certification_refusal_for_stream(envelope: Any, expected_stream_id: str) -> str | None:
@@ -180,6 +182,20 @@ def _certification_refusal_for_stream(envelope: Any, expected_stream_id: str) ->
     if any(key not in envelope for key in _REQUIRED_ENVELOPE_KEYS):
         return CERTIFICATION_ENVELOPE_MALFORMED
     if envelope.get("stream_id") != expected_stream_id:
+        return CERTIFICATION_ENVELOPE_MALFORMED
+    # The envelope's own declared producer must be the module MODULE_NAME_BY_STREAM names for the
+    # stream being evaluated. Without this the gate's only identity binding was the `stream_id`
+    # comparison above, so an envelope declaring one stream's id while carrying another's `module`
+    # was evaluated as -- and had its refusal attributed to -- the stream it merely claimed to be
+    # (09-REVIEW.md CR-03). This is the read that makes MODULE_NAME_BY_STREAM a control rather than
+    # a documented, cross-checked table nothing consults; it is the same check the sibling module
+    # applies at portfolio_coverage_matrix.py:144-145, using the same table. Enforcing checks:
+    # tests/test_portfolio_certification_gate.py::
+    # test_an_envelope_declaring_one_streams_id_and_anothers_module_is_refused (real data),
+    # ::test_a_module_that_is_not_the_expected_streams_own_is_refused (five values),
+    # ::test_an_envelope_missing_the_module_field_entirely_is_refused, and
+    # ::test_each_streams_own_module_name_still_passes_the_binding_check as boundary control.
+    if envelope.get("module") != MODULE_NAME_BY_STREAM.get(expected_stream_id):
         return CERTIFICATION_ENVELOPE_MALFORMED
     # The token is constrained to the schema's own enum here, in check 1, where the shape checks
     # live -- not left to check 3's single `== "BLOCKED"` comparison. Every other value (case drift,

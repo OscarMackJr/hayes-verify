@@ -16,17 +16,40 @@ A missing target identity, reviewer authority, evidence, runtime binding, or
 execution authorization must always produce a **governed stop** — never an
 inferred PASS or FAIL.
 
-## Current Milestone: none — v2.0 shipped 2026-09-03
+## Current Milestone: v2.1 Maintenance/Cleanup
 
-Both defined milestones are shipped. The next one is not yet scoped; `/gsd:new-milestone` defines
-it. Two candidates are already named and sized:
+**Goal:** Discharge the debt v1.0 and v2.0 closed over — close the remaining fail-open paths, make
+every control that *claims* to be enforced actually enforced, and give the lint and governance gates
+the teeth they were assumed to have.
 
-- **A maintenance / cleanup milestone.** The debt v2.0 closed over, enumerated in
-  [`milestones/v2.0-MILESTONE-AUDIT.md`](./milestones/v2.0-MILESTONE-AUDIT.md) and summarised under
-  § Context below. This is where the developer's 2026-09-03 deferral of the CERT-03 certification
-  decisions was directed.
-- **D9-01..03 — the one-run request package.** Still blocked on the same four prerequisites v1.0
-  enumerated, none of which this repository can change. It has not become more buildable.
+**Target features:**
+
+- **Close the remaining fail-open asymmetry** — the coverage matrix and the certification gate agree
+  on what a well-formed envelope is, in both directions, with a degradation test per field (v2.0
+  audit GAP-1; verifier W-2's unreachable check-4 arm for ruby and cpp3)
+- **Make two claimed-but-absent controls real** — `_REASON_PREFIX_BY_STREAM` genuinely cross-checked
+  rather than merely commented as such, and IDENT-03's production wiring either built or its absence
+  stated honestly in one place instead of contradicted across two (WARNING-1, GAP-2)
+- **Make lint enforcement true** — E501 selected so the declared `line-length = 100` is actually
+  enforced, the lines it surfaces fixed, and v1.0's W6 discharged (WR-07)
+- **Close governance coverage** — Phase 7's missing `SECURITY.md`, W-3's two wrong `-k` counts, and
+  the thin SUMMARY frontmatter; plus a *prepared, non-binding* CERT-03 recommendation
+- **Triage and discharge v1.0's 11 remaining `tech_debt` items**, re-derived against the live tree
+  rather than read from the v1.0 audit's deliberately un-retro-edited prose
+
+**Why this milestone exists.** v2.0 shipped as `tech_debt` with the debt enumerated rather than
+smoothed over, and its sharpest finding was not a missing control but a *present* one that could not
+fail against the input that mattered. Three of those were fixed on 2026-09-03; the audit found more
+of the same class the same day, in two independent places. This milestone is the follow-through.
+
+**Explicitly not in scope.**
+
+- **D7-02's anchor exposure stays declined.** Presented 2026-09-02 and declined; terminal under
+  D3-29/D4-15 semantics, and Phase 9 shipped gates specifically against re-presenting a closed
+  judgement. It remains recorded as a standing hazard in `ROADMAP.md`.
+- **Ruling on CERT-03.** This milestone *prepares* the recommendation and puts the question. An
+  agent may not rule and may not record a ruling that was not given.
+- **D9-01..03.** Still blocked on the same four prerequisites, none inside this repository's power.
 
 <details>
 <summary>v2.0 milestone goal and target features (shipped — click to expand)</summary>
@@ -145,19 +168,19 @@ discharged when every requirement decomposing from it is verified*. All 14 were.
 
 <!-- Current scope. Building toward these. Fresh REQ-IDs come with the next milestone. -->
 
-*Both v1.0 and v2.0 shipped every requirement in their scope. There is no active milestone; the two
-entries below are candidates awaiting `/gsd:new-milestone`, not committed scope.*
+*v1.0 and v2.0 shipped every requirement in their scope. v2.1's scope is the debt both of them
+closed over — see § Current Milestone. Fresh REQ-IDs are defined in `REQUIREMENTS.md`.*
 
-- **Candidate — maintenance / cleanup.** Discharge the debt v2.0 closed over. Named contents: the
-  16 open findings in `09-REVIEW.md` (WR-07 first — `ruff` has never enforced the declared
-  `line-length = 100`); cross-phase GAP-1, GAP-2 and WARNING-1; Phase 7's missing `SECURITY.md`; the
-  11 undischarged v1.0 tech-debt items; and the CERT-03 certification decisions the developer
-  deferred here on 2026-09-03. This is the successor with actual, enumerated work in it.
-- **Candidate — D9-01..03 (One-Run Request Package):** assemble the artifact set a fresh one-run
+- **v2.1 — Maintenance/Cleanup (active).** Close the remaining fail-open asymmetry, make two
+  claimed-but-absent controls real, make lint enforcement true, close governance coverage, and
+  triage v1.0's 11 remaining `tech_debt` items. Requirement IDs are defined in
+  [`REQUIREMENTS.md`](./REQUIREMENTS.md).
+
+- **Deferred — D9-01..03 (One-Run Request Package):** assemble the artifact set a fresh one-run
   authorization request requires, bound to a reconstructed and verified target tuple, submission
   remaining a human governance action. Still blocked on the same four external prerequisites v1.0
-  enumerated, none of which this repository can change. v2.0 did not move it: no authorization was
-  issued, requested, or consumed, and AA4 executions remain 0.
+  enumerated, none of which this repository can change. Neither v2.0 nor v2.1 moves it: no
+  authorization is issued, requested, or consumed, and AA4 executions remain 0.
 
 ### Out of Scope
 
@@ -327,7 +350,13 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-09-03 after the v2.0 milestone completed — 3 phases, 24 plans, 41 tasks, 14/14
+*Last updated: 2026-09-03 opening milestone v2.1 (Maintenance/Cleanup), scoped to the debt v1.0 and
+v2.0 closed over: the remaining fail-open asymmetry (GAP-1, W-2), two controls that claim more than
+they enforce (WARNING-1, GAP-2), lint enforcement that has never actually run (WR-07 and v1.0's W6),
+governance coverage (Phase 7's SECURITY.md, W-3, SUMMARY frontmatter), and a triage pass over v1.0's
+11 remaining tech_debt items. CERT-03 is prepared but never ruled; D7-02 stays declined and is not
+re-presented. Phases continue from 10. Previously updated: 2026-09-03 after the v2.0 milestone
+completed — 3 phases, 24 plans, 41 tasks, 14/14
 requirements, suite 1184 passed / 0 failed / 0 skipped, discharging anchors PORT-01..04. Closed as
 `tech_debt` with the debt enumerated rather than smoothed over: 16 open Phase 9 review findings,
 cross-phase GAP-1/GAP-2/WARNING-1, Phase 7's missing SECURITY.md, and 11 undischarged v1.0 items.

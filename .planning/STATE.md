@@ -1,17 +1,16 @@
 ---
 gsd_state_version: 1.0
-milestone: v2.0
-milestone_name: Portfolio Convergence
-status: Awaiting next milestone
-stopped_at: v2.0 shipped and archived; no milestone active
-last_updated: "2026-09-03T18:28:33.233Z"
-last_activity: 2026-09-03 — Milestone v2.0 completed and archived
+milestone: v2.1
+milestone_name: Maintenance/Cleanup
+status: planning
+last_updated: "2026-09-03T18:51:45.785Z"
+last_activity: 2026-09-03
 progress:
-  total_phases: 3
-  completed_phases: 3
-  total_plans: 24
-  completed_plans: 24
-  percent: 100
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
@@ -21,17 +20,18 @@ progress:
 See: .planning/PROJECT.md (updated 2026-08-27)
 
 **Core value:** A missing target identity, reviewer authority, evidence, runtime binding, or execution authorization must always produce a governed stop — never an inferred PASS or FAIL.
-**Current focus:** Planning the next milestone. v2.0 shipped 2026-09-03; `/gsd:new-milestone` scopes
-the successor. Two candidates are named in PROJECT.md § Current Milestone — a maintenance/cleanup
-milestone (which has real enumerated work, and is where the CERT-03 decisions were deferred), and
-D9-01..03 (still blocked on four prerequisites outside this repository's power).
+**Current focus:** Milestone v2.1 — Maintenance/Cleanup. Discharging the debt v1.0 and v2.0 closed
+over: the remaining fail-open asymmetry, two controls that claim more than they enforce, lint
+enforcement that has never actually run, governance coverage, and a triage pass over v1.0's 11
+remaining `tech_debt` items. CERT-03 is prepared but never ruled; D7-02 stays declined and is not
+re-presented. Phases continue from 10.
 
 ## Current Position
 
-Phase: Milestone v2.0 complete
+Phase: Not started (defining requirements)
 Plan: —
-Status: Awaiting next milestone
-Last activity: 2026-09-03 — Milestone v2.0 completed and archived
+Status: Defining requirements
+Last activity: 2026-09-03 — Milestone v2.1 started
 
 ## Performance Metrics
 
@@ -148,11 +148,14 @@ Durable homes, in order of authority:
 
 - **`PROJECT.md` § Key Decisions** — the curated, milestone-level decisions with their outcomes
   marked ✓ Good / ⚠️ Revisit / — Pending. Read this first.
+
 - **`.planning/phases/<phase>/<plan>-SUMMARY.md`** — every per-plan decision, with the measurement
   or failure that produced it.
+
 - **`.planning/MILESTONES.md`** — what each milestone delivered, and its known gaps at close.
 - **`.planning/milestones/v{1.0,2.0}-MILESTONE-AUDIT.md`** — the requirement-by-requirement
   verdicts and the cross-phase findings.
+
 - **`.planning/RETROSPECTIVE.md`** — what worked, what did not, and the lessons worth carrying.
 
 New decisions accumulate below this line as the next milestone executes.

@@ -419,3 +419,249 @@ def test_the_measured_anchor_durability_of_the_three_streams_is_pinned(envelopes
         "ruby": (False, False),
         "cpp3": (False, False),
     }, measured
+
+
+# ===================================================================================================
+# Plan 09-05 Task 2: D9-09's capability controls (each fixture-only arm proven capable of firing,
+# and the non-refusing arm proven reachable at all) and D9-11's bidirectional disjointness, plus the
+# D8-10 consumption test proving no refusal rests on another stream's authority.
+# ===================================================================================================
+
+
+def _permissive_refusal_skipping_the_read_state_check(envelope, expected_stream_id):
+    """Deliberately permissive test-local variant of `_certification_refusal_for_stream`, built
+    only to prove check 3 (the `read_state == \"BLOCKED\"` unreadable check) is what produces
+    `CERTIFICATION_STREAM_UNREADABLE` -- never trusted for anything but this one measurement. Every
+    other check is reproduced unchanged, in the same order, so the only behavioural difference from
+    the real function is the one check this test deliberately removes."""
+    if not isinstance(envelope, dict):
+        return CERTIFICATION_ENVELOPE_MALFORMED
+    if any(key not in envelope for key in ("schema_version", "stream_id", "read_state")):
+        return CERTIFICATION_ENVELOPE_MALFORMED
+    if envelope.get("stream_id") != expected_stream_id:
+        return CERTIFICATION_ENVELOPE_MALFORMED
+
+    if envelope.get("schema_version") != ENVELOPE_SCHEMA_VERSION:
+        return CERTIFICATION_ENVELOPE_SCHEMA_VERSION_DRIFTED
+
+    # Check 3 (unreadable) deliberately skipped here -- this is the permissiveness under test.
+
+    stream_recorded_state = envelope.get("stream_recorded_state")
+    if not isinstance(stream_recorded_state, list):
+        return CERTIFICATION_ENVELOPE_MALFORMED
+    status_entries = [
+        entry
+        for entry in stream_recorded_state
+        if isinstance(entry, dict) and entry.get("field_path") == RECORDED_STATUS_FIELD_PATH
+    ]
+    if len(status_entries) != 1:
+        return CERTIFICATION_ENVELOPE_MALFORMED
+    recorded_status_value = status_entries[0].get("value")
+    if recorded_status_value in gate_module.BLOCKING_RECORDED_STATUS.get(expected_stream_id, ()):
+        return CERTIFICATION_STREAM_BLOCKED
+
+    anchor_status = envelope.get("anchor_status")
+    if not isinstance(anchor_status, dict):
+        return CERTIFICATION_ENVELOPE_MALFORMED
+    if (
+        anchor_status.get("reachable_from_ref") is False
+        and anchor_status.get("is_ancestor_of_head") is False
+    ):
+        return CERTIFICATION_STREAM_EVIDENCE_INCOMPLETE
+
+    return None
+
+
+def test_the_unreadable_arm_is_proven_capable_of_firing(envelopes):
+    """D9-09 part 2, leg 1. Drives the same fixture unreadable envelope
+    `::test_the_gate_refuses_an_unreadable_stream` above uses through
+    `_permissive_refusal_skipping_the_read_state_check` -- a deliberately permissive test-local
+    variant that skips the read-state check entirely -- and asserts that variant does **not**
+    produce `CERTIFICATION_STREAM_UNREADABLE` (it falls through to the next-ordered check instead),
+    while the real gate does. This measures that check 3 is what produces the refusal, rather than
+    assuming it."""
+    from hayes_verify.portfolio_certification_gate import _certification_refusal_for_stream
+
+    unreadable = copy.deepcopy(envelopes["aa4"])
+    unreadable["read_state"] = "BLOCKED"
+    unreadable["reasons"] = [
+        {
+            "code": "SYNTHETIC_UNREADABLE_FIXTURE",
+            "message": "synthetic fixture: stream unreadable, built for this test only",
+            "detail": {},
+        }
+    ]
+    unreadable["primary_reason"] = "SYNTHETIC_UNREADABLE_FIXTURE"
+
+    real_code = _certification_refusal_for_stream(unreadable, "aa4")
+    assert real_code == CERTIFICATION_STREAM_UNREADABLE
+
+    permissive_code = _permissive_refusal_skipping_the_read_state_check(unreadable, "aa4")
+    assert permissive_code != CERTIFICATION_STREAM_UNREADABLE
+    assert permissive_code == CERTIFICATION_STREAM_BLOCKED, (
+        f"expected the permissive variant to fall through to the next-ordered check "
+        f"(the fixture's recorded status is still AA4's real blocking one), got {permissive_code!r}"
+    )
+
+
+def test_the_non_refusing_arm_is_reachable_at_all():
+    """D9-09 part 2, leg 2. Builds three fixture envelopes, one per stream, each passing every one
+    of the five ordered checks (resolved read-state, non-blocking recorded status, durable anchor,
+    correct schema version and stream ids), and asserts the outcome equals
+    `RECOMMENDATION_PREPARED` with an empty refusal list. Without this the two-member outcome enum
+    would have one member no test ever reaches, and the gate's own vocabulary would be
+    half-vacuous. This arm is unreachable on real data today -- see
+    `::test_the_gate_refuses_the_real_portfolio_as_measured` above and D9-09's ruling in the gate
+    module's own docstring -- which is honest, not a defect: the certification gate has not been
+    asked to certify anything real here, only proven able to reach its own non-refusing arm at
+    all."""
+    clean_aa4 = {
+        "schema_version": ENVELOPE_SCHEMA_VERSION,
+        "stream_id": "aa4",
+        "read_state": "RESOLVED",
+        "stream_recorded_state": [_status_entry(declared_by="stream_adapter_aa4", value="active")],
+        "anchor_status": _durable_anchor(),
+    }
+    clean_ruby = {
+        "schema_version": ENVELOPE_SCHEMA_VERSION,
+        "stream_id": "ruby",
+        "read_state": "RESOLVED",
+        "stream_recorded_state": [_status_entry(declared_by="stream_adapter_ruby", value="ACTIVE")],
+        "anchor_status": _durable_anchor(),
+    }
+    clean_cpp3 = {
+        "schema_version": ENVELOPE_SCHEMA_VERSION,
+        "stream_id": "cpp3",
+        "read_state": "RESOLVED",
+        "stream_recorded_state": [_status_entry(declared_by="stream_adapter_cpp3", value="ACTIVE")],
+        "anchor_status": _durable_anchor(),
+    }
+
+    result = evaluate_portfolio_certification(clean_aa4, clean_ruby, clean_cpp3)
+    assert result["outcome"] == "RECOMMENDATION_PREPARED"
+    assert result["refusals"] == []
+
+
+def test_the_certification_vocabulary_is_disjoint_from_every_streams_vocabulary():
+    """D9-11, extended to a fourth vocabulary. Derives the three streams' code sets from the
+    adapters' own `PRIMARY_REASON_PRECEDENCE` -- never a hand-written list -- asserts each is
+    non-empty first, then asserts disjointness in both directions: the certification code set is
+    disjoint from each of the three and from their union; no certification code begins with any of
+    the three `PORT_` prefixes; no adapter code begins with `CERTIFICATION_`; and
+    `CERTIFICATION_OUTCOMES` is disjoint from the union of all three stream vocabularies, so no
+    stream code can be spelled as a certification outcome either."""
+    aa4_codes = frozenset(stream_adapter_aa4.PRIMARY_REASON_PRECEDENCE)
+    ruby_codes = frozenset(stream_adapter_ruby.PRIMARY_REASON_PRECEDENCE)
+    cpp3_codes = frozenset(stream_adapter_cpp3.PRIMARY_REASON_PRECEDENCE)
+    cert_codes = frozenset(CERTIFICATION_REASON_CODES)
+
+    for name, codes in (
+        ("aa4", aa4_codes),
+        ("ruby", ruby_codes),
+        ("cpp3", cpp3_codes),
+        ("certification", cert_codes),
+    ):
+        assert codes, f"{name} code set must not be empty -- vacuous disjointness check"
+
+    stream_union = aa4_codes | ruby_codes | cpp3_codes
+
+    assert cert_codes.isdisjoint(aa4_codes)
+    assert cert_codes.isdisjoint(ruby_codes)
+    assert cert_codes.isdisjoint(cpp3_codes)
+    assert cert_codes.isdisjoint(stream_union)
+
+    assert all(not code.startswith("PORT_AA4_") for code in cert_codes)
+    assert all(not code.startswith("PORT_RB_") for code in cert_codes)
+    assert all(not code.startswith("PORT_CPP3_") for code in cert_codes)
+
+    assert all(not code.startswith("CERTIFICATION_") for code in stream_union)
+
+    assert CERTIFICATION_OUTCOMES.isdisjoint(stream_union)
+
+
+def _disjointness_offenders(one_code_set: frozenset[str], other_code_set: frozenset[str]) -> frozenset[str]:
+    """The intersection the test above relies on being empty (`isdisjoint`), rewritten to report
+    *what* collides rather than only whether it does -- so the control below can assert the
+    collision was actually found, not merely that a boolean changed."""
+    return one_code_set & other_code_set
+
+
+def test_the_disjointness_check_fires_on_a_deliberately_colliding_code():
+    """D9-11's mandatory control. The shipped three-way disjointness test this file extends
+    (`tests/test_stream_portfolio_reader.py::test_the_reason_vocabularies_do_not_overlap_across_
+    streams`) has never had to detect an actual overlap, so the mechanism's ability to fire is
+    assumed there and must be measured here: run the same predicate over a test-local code set
+    containing one deliberately colliding member and assert it reports the collision."""
+    synthetic_cert_codes = frozenset(CERTIFICATION_REASON_CODES) | {"PORT_AA4_SYNTHETIC_COLLISION"}
+    synthetic_adapter_codes = frozenset(stream_adapter_aa4.PRIMARY_REASON_PRECEDENCE) | {
+        "PORT_AA4_SYNTHETIC_COLLISION"
+    }
+
+    offenders = _disjointness_offenders(synthetic_cert_codes, synthetic_adapter_codes)
+    assert offenders == frozenset({"PORT_AA4_SYNTHETIC_COLLISION"}), (
+        f"non-vacuity control failed: the deliberately planted collision was not reported, "
+        f"got {offenders}"
+    )
+
+    clean_offenders = _disjointness_offenders(
+        frozenset(CERTIFICATION_REASON_CODES),
+        frozenset(stream_adapter_aa4.PRIMARY_REASON_PRECEDENCE),
+    )
+    assert clean_offenders == frozenset(), (
+        f"the real, uncontaminated code sets must report no collision, got {clean_offenders}"
+    )
+
+
+def test_no_certification_refusal_rests_on_another_streams_authority(envelopes):
+    """The D8-10 predicate consumed at the test tier, not reimplemented -- the gate module itself
+    stays pure and imports nothing (plan 09-02's A3 decision). For each refusal in the outcome over
+    the three real envelopes, constructs a `Claim` whose `declared_authority_stream` is that
+    refusal's own `stream_id` and whose `sourced_envelope` is that same stream's envelope, calls
+    `stream_identity_authority.evaluate_claim`, and asserts `verdict.upheld` is true and
+    `verdict.derived_authority_stream` equals the refusal's `stream_id`. Then constructs one
+    deliberately substituted claim -- a refusal attributed to one stream but sourced from another
+    stream's envelope -- and asserts `evaluate_claim` refuses it, so the check is proven able to
+    fire rather than assumed."""
+    from hayes_verify.stream_identity_authority import (
+        CLAIM_DECLARED_AUTHORITY_DIVERGES_FROM_DERIVED,
+        CLAIM_RESTS_ON_ANOTHER_STREAMS_ASSERTION,
+        Claim,
+        evaluate_claim,
+    )
+
+    result = evaluate_portfolio_certification(
+        envelopes["aa4"], envelopes["ruby"], envelopes["cpp3"]
+    )
+    assert result["refusals"], "the real portfolio must refuse -- vacuous control otherwise"
+
+    for refusal in result["refusals"]:
+        stream_id = refusal["stream_id"]
+        claim = Claim(
+            assertion_key="synthetic_test_09_05_own_authority_claim",
+            assertion_value=None,
+            declared_authority_stream=stream_id,
+            sourced_envelope=envelopes[stream_id],
+        )
+        verdict = evaluate_claim(claim)
+        assert verdict.upheld is True, (
+            f"a refusal's own {stream_id!r} authority claim, sourced from that same stream's own "
+            f"envelope, must be upheld: {verdict}"
+        )
+        assert verdict.derived_authority_stream == stream_id
+
+    # The deliberately substituted claim: attributed to "aa4" but sourced from Ruby's own envelope.
+    substituted_claim = Claim(
+        assertion_key="synthetic_test_09_05_substituted_authority_claim",
+        assertion_value=None,
+        declared_authority_stream="aa4",
+        sourced_envelope=envelopes["ruby"],
+    )
+    substituted_verdict = evaluate_claim(substituted_claim)
+    assert substituted_verdict.upheld is False
+    assert substituted_verdict.reason in (
+        CLAIM_DECLARED_AUTHORITY_DIVERGES_FROM_DERIVED,
+        CLAIM_RESTS_ON_ANOTHER_STREAMS_ASSERTION,
+    ), (
+        f"a claim attributing aa4's authority to Ruby's own envelope must be refused with one of "
+        f"the two substitution codes, got {substituted_verdict.reason!r}"
+    )

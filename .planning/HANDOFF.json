@@ -1,0 +1,82 @@
+{
+  "version": "1.0",
+  "timestamp": "2026-09-03T12:11:51.967Z",
+  "phase": "09",
+  "phase_name": "coverage-matrix-portfolio-certification-gate",
+  "phase_dir": ".planning/phases/09-coverage-matrix-portfolio-certification-gate",
+  "plan": 7,
+  "task": 3,
+  "total_tasks": 3,
+  "status": "paused",
+  "completed_tasks": [
+    {"id": 1, "name": "Plans 09-01..09-06 (all tasks, all waves)", "status": "done", "commit": "a093be904f"},
+    {"id": 2, "name": "09-07 Task 1: D9-13 four-state certification-record gate, scoped to Phase 9", "status": "done", "commit": "877cd05810"},
+    {"id": 3, "name": "09-07 Task 2: blocking checkpoint:human-verify on portfolio certification", "status": "done", "commit": null},
+    {"id": 4, "name": "09-07 Task 3: record the outcome verbatim and re-measure section 1", "status": "done", "commit": "5841686f22"},
+    {"id": 5, "name": "Post-phase code_review_gate", "status": "done", "commit": null},
+    {"id": 6, "name": "Post-phase verify_phase_goal", "status": "done", "commit": null}
+  ],
+  "remaining_tasks": [
+    {"id": 7, "name": "Disposition the three critical fail-open findings (CR-01/CR-02/CR-03)", "status": "blocked_on_human"},
+    {"id": 8, "name": "Close the clerical lag: ROADMAP checkbox for 09-07, CERT-03 in REQUIREMENTS, STATE.md", "status": "not_started"},
+    {"id": 9, "name": "gsd-sdk query phase.complete 09, then hand-verify the ROADMAP checkbox", "status": "not_started"},
+    {"id": 10, "name": "/gsd:secure-phase 9 -- workflow.security_enforcement is true and Phase 9 has no SECURITY.md", "status": "not_started"}
+  ],
+  "blockers": [
+    {
+      "description": "Three critical fail-open paths in src/hayes_verify/portfolio_certification_gate.py, found by the code-review gate and independently reproduced by the orchestrator against the real envelopes. CERT-02's fail-closed property is claimed more strongly than the code delivers.",
+      "type": "human_action",
+      "workaround": "None needed for the recorded outcome -- the measured BLOCKED on the real, undegraded envelopes is unaffected and still reproducible."
+    },
+    {
+      "description": "The code-review gate and the verification gate reached opposite conclusions on CERT-02. The verifier passed 15/15 having tested garbage VALUES; the defects are in missing and empty FIELDS, which it did not probe.",
+      "type": "technical",
+      "workaround": "Trust the reproduced counterexample recorded below over the 15/15 score. It was measured, not inferred."
+    }
+  ],
+  "human_actions_pending": [
+    {
+      "action": "Choose the disposition of CR-01/CR-02/CR-03: fix all three now as Phase 9 remediation; fix CR-02 only; or defer all three to the maintenance/cleanup milestone.",
+      "context": "The user deferred the certification ruling to a future maintenance/cleanup milestone on 2026-09-03. It is not established whether that deferral line also covers code defects the phase's own review gate surfaced. The question was put and the user asked to clarify it first; no answer has been given.",
+      "blocking": true
+    },
+    {
+      "action": "Decide whether Phase 9 may be marked complete with critical review findings open.",
+      "context": "phase.complete has not been run. Everything else in the phase is delivered and green.",
+      "blocking": true
+    }
+  ],
+  "decisions": [
+    {
+      "decision": "The CERT-03 checkpoint was recorded as RULING NOT PERFORMED with the developer's words quoted verbatim as the stated reason.",
+      "rationale": "The developer declined and deferred. A decline is a terminal four-state record, not a placeholder; the classifier treats a section carrying both the verbatim marker and the not-performed marker without PARTIAL RULING as a DEFECT, so the not-performed shape is the correct one.",
+      "phase": "09"
+    },
+    {
+      "decision": "09-07 Task 3 was executed inline by the orchestrating session, not delegated to a gsd-executor.",
+      "rationale": "The developer's words existed only in the orchestrating session's transcript. Relaying them through a subagent prompt is the transcription-drift path CLAUDE.md records as having produced a false fabrication flag in Phase 2, and any paraphrase in transit is indistinguishable from an invented ruling.",
+      "phase": "09"
+    },
+    {
+      "decision": "The D9-16 closed-judgement sweep was bounded per-document to a single named section rather than disabled or narrowed by needle.",
+      "rationale": "Chosen by the developer from four options. Uses the CR-01 bounded-slice precedent already in the file, and ships a three-leg non-vacuity control proving the sweep still fires outside the bounded section.",
+      "phase": "09"
+    },
+    {
+      "decision": "Section 1's full-suite row in 09-CERTIFICATION-RECOMMENDATION.md was re-measured (1155 -> 1162) with the prior figure named in the row rather than silently overwritten.",
+      "rationale": "A reader of the document that was put to the checkpoint must be able to see what it said at the time.",
+      "phase": "09"
+    },
+    {
+      "decision": "The code-review and verification gates were scoped to an explicit 11-file list, not the workflow's commit-message fallback.",
+      "rationale": "CLAUDE.md records that fallback returning a 1.1MB file list of unrelated vendored history in this repository.",
+      "phase": "09"
+    }
+  ],
+  "uncommitted_files": [
+    ".planning/phases/09-coverage-matrix-portfolio-certification-gate/09-REVIEW.md",
+    ".planning/phases/09-coverage-matrix-portfolio-certification-gate/09-VERIFICATION.md"
+  ],
+  "next_action": "Ask the developer which clarification they wanted on the CR-01/CR-02/CR-03 disposition question, then re-put the question. Do not begin editing portfolio_certification_gate.py before that answer.",
+  "context_notes": "Phase 9 is functionally complete: 7 plans, all SUMMARYs present, full suite 1162 passed / 0 failed / 0 skipped, worktree still 7 modified / 249 untracked (plus the two gate reports and these handoff files). The only substantive open item is the disposition of three fail-open paths in the certification gate. The orchestrator's provisional lean was to fix all three now -- each is a few lines inside _certification_refusal_for_stream, and the phase's whole purpose is that this gate refuses when it should -- but that is a recommendation, not a decision, and the developer has not answered."
+}

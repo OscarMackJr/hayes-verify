@@ -23,7 +23,7 @@ created: 2026-09-03
 | **Config file** | `pyproject.toml:25-28` — `[tool.pytest.ini_options]`, `testpaths = ["tests"]`, `addopts = "--basetemp=.pytest-temp"` |
 | **Quick run command** | `./.venv/Scripts/python.exe -m pytest tests/test_portfolio_envelope_boundary_agreement.py -q` |
 | **Full suite command** | `./.venv/Scripts/python.exe -m pytest -q` |
-| **Baseline** | 1184 tests collected pre-Phase-10 (measured 2026-09-03) |
+| **Baseline** | **1188** tests collected pre-Phase-10 (re-measured 2026-09-03 after quick task 260903-os4 added 4 tests; the earlier 1184 figure predates it) |
 | **Estimated runtime** | quick ~5s · full suite ~90s |
 
 **Interpreter binding (T-1-28, measured — non-negotiable).** Every command above names
@@ -99,14 +99,23 @@ one. `tests/test_portfolio_coverage_matrix.py` was checked in full and carries n
       it is a Wave 0 artifact, not a documentation afterthought.
 - [x] No framework install needed — pytest, `ast`, `copy`, `json`, `pathlib` all present.
 
-### Selector namespace (D10-17, measured against 1184 collected tests)
+### Selector namespace (D10-17, re-measured against 1188 collected tests)
 
 | Selector | Collects today | Verdict |
 |---|---|---|
 | `-k envelope` | 90 | ✗ over-collects badly — never use bare |
 | `-k boundary` | 1 unrelated collision | ✗ collides |
-| `-k agreement` | 0 | ✓ safe |
+| `-k agreement` | **1** | ✗ **no longer safe** — collides with `test_the_anchor_disagreement_detector_fires_on_synthetic_offenders`, shipped by quick task 260903-os4 on 2026-09-03 |
 | `-k degradation` | 0 | ✓ safe |
+| `-k envelope_boundary` | 0 | ✓ safe (plan-measured) |
+| `-k field_read_set` | 0 | ✓ safe (plan-measured) |
+| `-k check_4` | 0 | ✓ safe (plan-measured) |
+| `-k verdict_sweep` | 0 | ✓ safe (plan-measured) |
+
+**Lesson, recorded because it recurred within one session:** a selector measured safe at time T can
+be invalidated by unrelated work committed at T+1. `agreement` went from 0 to 1 in under two hours.
+This is exactly why D10-17 requires the count be taken at plan-write time and re-verified at
+execution — a count is a measurement with an expiry, not a fact.
 
 Every `-k` count in a plan's acceptance criteria is obtained by **running the selection at
 plan-write time and pasting the collected number** — never by counting test definitions. This is

@@ -2,15 +2,16 @@
 gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: Maintenance/Cleanup
-status: planning
-last_updated: "2026-09-03T18:51:45.785Z"
-last_activity: 2026-09-03
+status: "Roadmapped — awaiting /gsd:plan-phase 10"
+stopped_at: Phase 10 context gathered
+last_updated: "2026-09-03T21:28:39.663Z"
+last_activity: 2026-09-03 — Milestone v2.1 roadmap created (Phases 10-14, 15/15 requirements mapped)
 progress:
-  total_phases: 5
-  completed_phases: 0
-  total_plans: 0
-  completed_plans: 0
-  percent: 0
+  total_phases: 10
+  completed_phases: 9
+  total_plans: 77
+  completed_plans: 77
+  percent: 100
 ---
 
 # Project State
@@ -280,12 +281,12 @@ frontmatter field, which is the field the scanner reads. Known deferred items at
 
 ## Session Continuity
 
-Last session: 2026-09-03 (milestone close)
-Stopped at: **v2.0 shipped and archived.** Phase 9's three critical fail-open findings fixed and
+Last session: 2026-09-03T21:28:39.650Z
+Stopped at: Phase 10 context gathered
 committed; Phase 9 security audit written (`09-SECURITY.md`, threats_open 0, all 99 cited enforcing
 checks verified present); milestone audit written (14/14 requirements, status `tech_debt`); ROADMAP,
 PROJECT, MILESTONES, REQUIREMENTS archived and STATE reconciled; tagged `v2.0` locally, not pushed.
-Resume file: none — no work is mid-flight.
+Resume file: .planning/phases/10-envelope-boundary-agreement/10-CONTEXT.md
 Next: `/gsd:new-milestone` to scope the successor. See § Deferred Items for the two candidates.
 
 ---

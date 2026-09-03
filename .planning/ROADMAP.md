@@ -148,7 +148,7 @@ Plans:
 - [x] 09-03-PLAN.md — the no-portfolio-verdict prohibition made executable, plus the anti-fusion AST
       gate (CERT-01)
 - [x] 09-04-PLAN.md — the distinct, refusal-only certification gate module and its own schema (CERT-02)
-- [ ] 09-05-PLAN.md — one driving test per refusal code, the fixture-only-arm controls, and the
+- [x] 09-05-PLAN.md — one driving test per refusal code, the fixture-only-arm controls, and the
       bidirectional vocabulary-disjointness proof (CERT-02)
 - [ ] 09-06-PLAN.md — the prepared, non-binding certification recommendation and the anti-fabrication
       leg (CERT-03)

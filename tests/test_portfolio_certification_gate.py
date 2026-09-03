@@ -463,10 +463,11 @@ def _permissive_refusal_skipping_the_read_state_check(envelope, expected_stream_
     anchor_status = envelope.get("anchor_status")
     if not isinstance(anchor_status, dict):
         return CERTIFICATION_ENVELOPE_MALFORMED
-    if (
-        anchor_status.get("reachable_from_ref") is False
-        and anchor_status.get("is_ancestor_of_head") is False
-    ):
+    reachable_from_ref = anchor_status.get("reachable_from_ref")
+    is_ancestor_of_head = anchor_status.get("is_ancestor_of_head")
+    if not isinstance(reachable_from_ref, bool) or not isinstance(is_ancestor_of_head, bool):
+        return CERTIFICATION_ENVELOPE_MALFORMED
+    if not reachable_from_ref and not is_ancestor_of_head:
         return CERTIFICATION_STREAM_EVIDENCE_INCOMPLETE
 
     return None
@@ -609,6 +610,81 @@ def test_the_disjointness_check_fires_on_a_deliberately_colliding_code():
     )
     assert clean_offenders == frozenset(), (
         f"the real, uncontaminated code sets must report no collision, got {clean_offenders}"
+    )
+
+
+# ===================================================================================================
+# Phase 9 remediation of 09-REVIEW.md's three critical findings (CR-01, CR-02, CR-03): the
+# fail-open paths the post-phase code review found in `_certification_refusal_for_stream`, each
+# closed with its own driving test, and each of those tests observed RED against the unrepaired
+# gate first. Dispositioned by the developer on 2026-09-03: fix all three now, as remediation.
+# ===================================================================================================
+
+
+def _clean_envelope(stream_id: str, *, anchor: dict | None = None) -> dict:
+    """A synthetic envelope carrying exactly the fields `_certification_refusal_for_stream` reads,
+    every one of them well-formed, so that a single deliberately degraded field is the only thing a
+    test built on it can be measuring. Mirrors
+    `::test_the_gate_accepts_a_synthetic_fully_clean_stream`'s own fixture shape, extended with the
+    `module` field CR-03's binding check reads. `value="active"` is a non-member of every stream's
+    own `BLOCKING_RECORDED_STATUS` tuple, so check 4 never fires on an envelope built here."""
+    return {
+        "schema_version": ENVELOPE_SCHEMA_VERSION,
+        "stream_id": stream_id,
+        "module": MODULE_NAME_BY_STREAM[stream_id],
+        "read_state": "RESOLVED",
+        "stream_recorded_state": [
+            _status_entry(declared_by=MODULE_NAME_BY_STREAM[stream_id], value="active")
+        ],
+        "anchor_status": _durable_anchor() if anchor is None else anchor,
+    }
+
+
+@pytest.mark.parametrize(
+    ("case", "degraded_anchor"),
+    [
+        ("both_members_absent", {}),
+        ("reachable_absent", {"is_ancestor_of_head": False}),
+        ("is_ancestor_absent", {"reachable_from_ref": False}),
+        ("both_members_none", {"reachable_from_ref": None, "is_ancestor_of_head": None}),
+        ("both_members_int_zero", {"reachable_from_ref": 0, "is_ancestor_of_head": 0}),
+        ("both_members_strings", {"reachable_from_ref": "false", "is_ancestor_of_head": "false"}),
+    ],
+)
+def test_an_anchor_whose_durability_cannot_be_determined_is_malformed_never_durable(
+    case, degraded_anchor
+):
+    """CR-02's driving test. `dict.get` returns `None` for an absent key and `None is False` is
+    `False`, so the shipped `is False` pair read a **missing** anchor as a **durable** one --
+    silencing `CERTIFICATION_STREAM_EVIDENCE_INCOMPLETE`, the only refusal code that fires on two of
+    the three real streams today (the D7-02 exposure), by *deleting* two fields rather than by
+    falsifying them, which is the strictly easier mutation. 09-04-PLAN.md:109-110 wrote the
+    condition with subscript access, which would have raised on absence; the implementation
+    correctly refused to raise but kept `is False`, converting "raises loudly" into "reports durable
+    silently". Given the never-raise contract the right resolution is a third state: an anchor whose
+    durability cannot be determined is a malformed envelope, never a durable anchor."""
+    from hayes_verify.portfolio_certification_gate import _certification_refusal_for_stream
+
+    envelope = _clean_envelope("aa4", anchor=degraded_anchor)
+    assert _certification_refusal_for_stream(envelope, "aa4") == CERTIFICATION_ENVELOPE_MALFORMED, (
+        f"an anchor whose durability cannot be determined ({case}) must be refused as malformed, "
+        f"never read as durable"
+    )
+
+
+def test_the_anchor_durability_branch_still_decides_both_well_formed_cases():
+    """CR-02's boundary control: the new determinability guard must not swallow either well-formed
+    outcome. A fully durable anchor still produces no refusal at all, and the real non-durable pair
+    still produces `CERTIFICATION_STREAM_EVIDENCE_INCOMPLETE` -- without this the fix above could be
+    satisfied by a guard that simply refused every anchor."""
+    from hayes_verify.portfolio_certification_gate import _certification_refusal_for_stream
+
+    assert _certification_refusal_for_stream(_clean_envelope("aa4"), "aa4") is None
+    assert (
+        _certification_refusal_for_stream(
+            _clean_envelope("aa4", anchor=_non_durable_anchor()), "aa4"
+        )
+        == CERTIFICATION_STREAM_EVIDENCE_INCOMPLETE
     )
 
 

@@ -206,10 +206,22 @@ def _certification_refusal_for_stream(envelope: Any, expected_stream_id: str) ->
     anchor_status = envelope.get("anchor_status")
     if not isinstance(anchor_status, dict):
         return CERTIFICATION_ENVELOPE_MALFORMED
-    if (
-        anchor_status.get("reachable_from_ref") is False
-        and anchor_status.get("is_ancestor_of_head") is False
-    ):
+    # Both members must be present and boolean before either is compared. `dict.get` returns `None`
+    # for an absent key and `None is False` is `False`, so the earlier `is False` pair read a
+    # *missing* anchor as a *durable* one -- an anchor could be made to look durable by deleting two
+    # fields rather than by falsifying them, which is the strictly easier mutation, and it silenced
+    # the only refusal code that fires on two of the three real streams today (09-REVIEW.md CR-02).
+    # An anchor whose durability cannot be determined is a malformed envelope, never a durable
+    # anchor -- the third state the never-raise contract requires, since 09-04-PLAN.md:109-110's own
+    # subscript form would have raised here instead. Enforcing checks:
+    # tests/test_portfolio_certification_gate.py::
+    # test_an_anchor_whose_durability_cannot_be_determined_is_malformed_never_durable (six degraded
+    # shapes) and ::test_the_anchor_durability_branch_still_decides_both_well_formed_cases.
+    reachable_from_ref = anchor_status.get("reachable_from_ref")
+    is_ancestor_of_head = anchor_status.get("is_ancestor_of_head")
+    if not isinstance(reachable_from_ref, bool) or not isinstance(is_ancestor_of_head, bool):
+        return CERTIFICATION_ENVELOPE_MALFORMED
+    if not reachable_from_ref and not is_ancestor_of_head:
         return CERTIFICATION_STREAM_EVIDENCE_INCOMPLETE
 
     return None

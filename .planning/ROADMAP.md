@@ -4,15 +4,15 @@
 
 - ✅ **v1.0 — AA4 D8 Implementation & Readiness** — Phases 1–6 (shipped 2026-09-01)
 - ✅ **v2.0 — Portfolio Convergence** — Phases 7–9 (shipped 2026-09-03)
+- 🚧 **v2.1 — Maintenance/Cleanup** — Phases 10–14 (in progress)
 
 Full detail: [`milestones/v1.0-ROADMAP.md`](./milestones/v1.0-ROADMAP.md) ·
 [`milestones/v2.0-ROADMAP.md`](./milestones/v2.0-ROADMAP.md)
 Requirements: [`milestones/v1.0-REQUIREMENTS.md`](./milestones/v1.0-REQUIREMENTS.md) ·
-[`milestones/v2.0-REQUIREMENTS.md`](./milestones/v2.0-REQUIREMENTS.md)
+[`milestones/v2.0-REQUIREMENTS.md`](./milestones/v2.0-REQUIREMENTS.md) ·
+[`REQUIREMENTS.md`](./REQUIREMENTS.md) (current — v2.1)
 Audits: [`milestones/v1.0-MILESTONE-AUDIT.md`](./milestones/v1.0-MILESTONE-AUDIT.md) ·
 [`milestones/v2.0-MILESTONE-AUDIT.md`](./milestones/v2.0-MILESTONE-AUDIT.md)
-
-No current `REQUIREMENTS.md` — a fresh one is created by `/gsd:new-milestone`.
 
 ## Phases
 
@@ -47,6 +47,20 @@ Audit: [`milestones/v2.0-MILESTONE-AUDIT.md`](./milestones/v2.0-MILESTONE-AUDIT.
 
 </details>
 
+### 🚧 v2.1 — Maintenance/Cleanup (Phases 10–14, in progress)
+
+**Milestone Goal:** Discharge the debt v1.0 and v2.0 closed over — close the remaining fail-open
+paths, make every control that *claims* to be enforced actually enforced, and give the lint and
+governance gates the teeth they were assumed to have. Every requirement here discharges a specific,
+already-diagnosed finding with a named file, a named line, and a written record; see
+[`REQUIREMENTS.md`](./REQUIREMENTS.md).
+
+- [ ] **Phase 10: Envelope Boundary Agreement** - The coverage matrix and certification gate agree, in both directions, on what a well-formed envelope is
+- [ ] **Phase 11: Controls That Actually Enforce** - The two controls that claim more than they enforce (`_REASON_PREFIX_BY_STREAM`, IDENT-03's wiring) become genuinely checked, and the class gets a continuous gate
+- [ ] **Phase 12: Lint Enforcement** - `ruff` actually enforces the declared 100-column line length, and the surfaced lines are fixed within scope
+- [ ] **Phase 13: Governance Coverage** - Every phase carries a `SECURITY.md`, two wrong `-k` counts are corrected, v2.0 SUMMARY frontmatter names its requirements, and a prepared (never ruled) CERT-03 recommendation is re-measured
+- [ ] **Phase 14: v1.0 Debt Triage** - v1.0's 11 remaining `tech_debt` items are re-derived against the live tree and each discharged or honestly re-dispositioned
+
 ### 📋 Deferred — not yet planned
 
 - **D9-01..03 — One-Run Request Package.** Assemble the artifact set a fresh one-run authorization
@@ -55,17 +69,129 @@ Audit: [`milestones/v2.0-MILESTONE-AUDIT.md`](./milestones/v2.0-MILESTONE-AUDIT.
   enumerates the four prerequisites, so this starts from a list rather than a blank page — but none
   of the four is inside this repository's power to change. **Re-sequenced behind v2.0 on
   2026-09-01** for exactly that reason: sequencing the portfolio layer after D9 parked it behind a
-  gate no work in this repository can open.
+  gate no work in this repository can open. v2.1 does not move it either.
 - ~~**PORT-01..04 — Portfolio Convergence**~~ — **promoted to v2.0 on 2026-09-01**, decomposed into
   14 requirements across ADAPT / IDENT / REF / CERT, all 14 verified at v2.0 close. See
   [`milestones/v2.0-REQUIREMENTS.md`](./milestones/v2.0-REQUIREMENTS.md).
-- **Maintenance / cleanup milestone — carried debt.** Named at v2.0 close, not yet planned:
-  the 16 open findings in `09-REVIEW.md` (notably WR-07 — `ruff` has never enforced the declared
-  `line-length = 100`, because E501 is absent from its default select); cross-phase GAP-1, GAP-2 and
-  WARNING-1 from the v2.0 audit; Phase 7's missing `SECURITY.md`; the 11 undischarged v1.0
-  tech-debt items; and the deferred CERT-03 certification decisions.
+- ~~**Maintenance / cleanup milestone — carried debt.**~~ — **promoted to v2.1 on 2026-09-03**,
+  decomposed into 15 requirements across BOUNDARY / CONTROL / LINT / GOV / DEBT. See
+  [`REQUIREMENTS.md`](./REQUIREMENTS.md).
+
+## Phase Details
+
+### Phase 10: Envelope Boundary Agreement
+**Goal**: The coverage matrix (`portfolio_coverage_matrix.py`) and the certification gate
+(`portfolio_certification_gate.py`) agree, in both directions, on what a well-formed envelope is —
+closing GAP-1 and verifier W-2's unreachable check-4 arm for ruby and cpp3.
+**Depends on**: Phase 9 (both files, and the fixtures they read, are Phase 9's surface)
+**Requirements**: BOUNDARY-01, BOUNDARY-02, BOUNDARY-03
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. A parametrized fixture test degrades every field either module reads — absent, empty, and
+     wrong-typed — and asserts the matrix and the gate refuse or accept *together* on each case; the
+     four named divergences (`identity`, `citations`, `anchor_status` member types,
+     `stream_recorded_state` entry count) are each closed in a stated direction, with the choice
+     written down.
+  2. `BLOCKING_RECORDED_STATUS`'s check-4 arm is proven reachable for all three streams by a passing
+     test, or a named test asserts its unreachability for ruby and cpp3 rather than leaving that
+     resting only on two `==` pins and a comment — and a regression test pins the D9-05 verdict-token
+     sweep's tuple values unchanged, proving the fix did not weaken it.
+  3. A non-vacuity control (a synthetic offender or a pre-fix replay) demonstrates the
+     absence/emptiness sweep actually fires — observed red before the fix, green after.
+**Plans**: TBD
+
+### Phase 11: Controls That Actually Enforce
+**Goal**: Cross-stream module-level constants that documentation claims are "cross-checked" are
+provably read by production code or asserted by a test — closing WARNING-1 and GAP-2, and
+generalizing the fix into a continuous gate so the class doesn't get found by hand a third time.
+**Depends on**: Phase 10 (overlapping edit surface — `stream_portfolio_reader.py` and the
+certification gate both appear in this phase's checks too)
+**Requirements**: CONTROL-01, CONTROL-02, CONTROL-03
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. A new test asserts `stream_portfolio_reader._REASON_PREFIX_BY_STREAM`'s values equal the
+     corresponding stream adapters' own prefix constants — not merely present, but equal — and is
+     observed to fail when an adapter's prefix constant is mutated; the table's comment is corrected
+     to describe what the check actually does.
+  2. CONTROL-02 is resolved in exactly one direction and stated once: either `evaluate_claim` gains a
+     production call site with a test proving it is reached, or a single corrected passage records
+     test-tier-only consumption as deliberate and names the production protection that runs instead
+     — with `09-CONTEXT.md:391-394` and `09-02-PLAN.md:110-118` reconciled to agree, verified by
+     reading both passages side by side.
+  3. A new continuous test enumerates every module-level constant across the `portfolio_*.py` and
+     `stream_*.py` modules that is documented (by comment or docstring) as cross-checked,
+     duplicated-then-verified, or otherwise enforced, and asserts each is read by at least one
+     production code path or asserted by at least one test — observed to fail against a synthetic
+     constant carrying a false claim before it passes on the real modules.
+**Plans**: TBD
+
+### Phase 12: Lint Enforcement
+**Goal**: `ruff` actually enforces the `line-length = 100` this project declares, the lines it
+surfaces are corrected within the milestone's scope, and v1.0's W6 is re-measured and honestly
+dispositioned — closing WR-07 and v1.0's W6.
+**Depends on**: Phase 11 (LINT-02's blast radius is unknown until LINT-01 lands and E501 is
+selected — a real sequencing constraint, not just numbering)
+**Requirements**: LINT-01, LINT-02, LINT-03
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. `pyproject.toml`'s ruff configuration selects E501, and a documented command
+     (`ruff check --select E501 src tests`, scoped per the protected-worktree rule) demonstrates it
+     now reports violations where selecting it before reported none — proving the setting is live,
+     not merely declared.
+  2. Every E501 violation inside this milestone's scope (files this milestone touches, plus the
+     Phase 9 module surface) is corrected, with a written record naming exactly which files were in
+     scope and confirming no repo-wide `ruff check --fix` and no Wave 2D path was touched (T-1-11).
+  3. v1.0's W6 is re-measured against the live tree — current file count and file list written down
+     rather than quoted from the un-retro-edited v1.0 audit — and each file is either confirmed
+     already compliant, fixed, or explicitly re-dispositioned to `accept` with a stated rationale.
+**Plans**: TBD
+
+### Phase 13: Governance Coverage
+**Goal**: Every phase in the project carries a `SECURITY.md`, two wrong `-k` collection counts in
+plan acceptance criteria are corrected, v2.0's SUMMARY frontmatter names its requirements, and an
+updated, explicitly non-binding CERT-03 recommendation is prepared and the question re-put — closing
+Phase 7's gap, W-3, and the frontmatter gap.
+**Depends on**: Phase 12 (GOV-04's recommendation must be measured against the repaired gate and the
+current suite, so it comes after Phases 10–12 land)
+**Requirements**: GOV-01, GOV-02, GOV-03, GOV-04
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. `.planning/phases/07-stream-evidence-readers/07-SECURITY.md` exists, produced the same way
+     Phases 1–6 and 8–9 were, and a written verification record confirms every check its threat
+     register cites actually exists — the same discipline Phase 9's audit applied.
+  2. Plans `09-05` Task 2 and `09-07` Task 1's acceptance-criteria text state the arithmetically
+     correct `-k` collection counts, verified by running the named `-k` selection and comparing the
+     collected count to the corrected text; a diff shows only the count changed, not the test names
+     T-9-p cites verbatim.
+  3. Every v2.0 plan SUMMARY (all plans across Phases 7, 8, and 9) carries non-empty
+     `requirements_completed` frontmatter naming real v2.0 REQ-IDs, and a written coverage check
+     confirms all 14 v2.0 REQ-IDs (ADAPT/IDENT/REF/CERT) appear across the set with none orphaned.
+  4. An updated CERT-03 recommendation document is written with every section-1 figure naming the
+     re-runnable command it was measured with against the current suite and the Phase 10–12
+     repairs; the blocking checkpoint question is put again and the response is recorded verbatim in
+     the four-state (RULED / NOT PERFORMED / PARTIAL / DEFECT) shape, with no ruling authored or
+     inferred by an agent, and the 2026-09-03 decline not re-opened.
+**Plans**: TBD
+
+### Phase 14: v1.0 Debt Triage
+**Goal**: v1.0's 11 remaining `tech_debt` items are re-derived against the live tree, classified
+honestly, and every still-actionable item is discharged with a named enforcing check or
+re-dispositioned to `accept` with a written rationale.
+**Depends on**: Phase 13 (DEBT-01 must run and its classifications exist before DEBT-02 can discharge
+anything against them — a genuine content dependency, not just sequencing; also benefits from
+Phase 12's re-measured W6 and Phase 13's Phase-7 `SECURITY.md`, both of which are v1.0-debt-adjacent)
+**Requirements**: DEBT-01, DEBT-02
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. A written triage record re-examines each of v1.0's 11 remaining `tech_debt` items against the
+     live tree — not the deliberately un-retro-edited v1.0 audit prose — and classifies each as
+     already-closed-incidentally, still-true-and-actionable, or still-true-and-correctly-accepted,
+     with the evidence for each classification stated.
+  2. Every item DEBT-01 classifies still-true-and-actionable is discharged with its own named
+     enforcing test, or re-dispositioned to `accept` with a written rationale.
+  3. A follow-up written record confirms zero of the 11 items remain in an unclassified or ambiguous
+     state — the state DEBT-01 exists to eliminate.
+**Plans**: TBD
 
 ## Progress
+
+**Execution Order:**
+Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
@@ -78,6 +204,11 @@ Audit: [`milestones/v2.0-MILESTONE-AUDIT.md`](./milestones/v2.0-MILESTONE-AUDIT.
 | 7. Stream Evidence Readers | v2.0 | 10/10 | Complete | 2026-09-02 |
 | 8. Identity Preservation & Non-Substitution | v2.0 | 7/7 | Complete | 2026-09-02 |
 | 9. Coverage Matrix & Portfolio Certification Gate | v2.0 | 7/7 | Complete | 2026-09-03 |
+| 10. Envelope Boundary Agreement | v2.1 | 0/TBD | Not started | - |
+| 11. Controls That Actually Enforce | v2.1 | 0/TBD | Not started | - |
+| 12. Lint Enforcement | v2.1 | 0/TBD | Not started | - |
+| 13. Governance Coverage | v2.1 | 0/TBD | Not started | - |
+| 14. v1.0 Debt Triage | v2.1 | 0/TBD | Not started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).
@@ -85,6 +216,8 @@ Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).
 **v2.0 shipped:** 3 phases · 24 plans · 41 tasks · 14/14 requirements · suite 1184 passed, 0 failed,
 0 skipped. Audit status `tech_debt` — all requirements met, no blockers, debt carried to the
 maintenance milestone above. Tagged `v2.0`.
+
+**v2.1 in progress:** 5 phases planned · 15/15 requirements mapped, 0 verified. No plans written yet.
 
 ## Standing Scope Constraint
 
@@ -98,7 +231,9 @@ Carried forward into every future milestone until a fresh human authorization ch
 `AA4 executions = 0` at v1.0 close and unchanged at v2.0 close, restated from an unedited
 authorization of record. v2.0 added no execution capability of any kind: its entire surface is
 read-only, and the two Phase 9 decision modules carry a transitive import closure of exactly
-`{__future__, typing}`.
+`{__future__, typing}`. v2.1 adds no execution capability either — it is entirely fixes, tests, lint
+configuration, and governance records; AA4 executions remain 0 by construction, not by restraint
+alone.
 
 ## Standing Operational Hazard
 
@@ -113,3 +248,8 @@ Recorded at v2.0 close because v2.0's evidence base depends on it.
 > question of creating anchor refs was put to the developer on 2026-09-02 and declined, so the
 > exposure stands unrepaired by decision, not by oversight. The `v2.0` tag does **not** close it —
 > it anchors this repository's HEAD, not the two sibling-worktree commits.
+
+**v2.1 does not re-present this question.** D7-02 was declined and is terminal under D3-29/D4-15
+semantics; Phase 9 shipped gates specifically against re-presenting a closed judgement, and this
+milestone's phases must not weaken them. The hazard remains recorded here as a standing fact, not an
+open question.

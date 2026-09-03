@@ -6,7 +6,7 @@ status: planning
 last_updated: "2026-09-03T18:51:45.785Z"
 last_activity: 2026-09-03
 progress:
-  total_phases: 0
+  total_phases: 5
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
@@ -28,10 +28,10 @@ re-presented. Phases continue from 10.
 
 ## Current Position
 
-Phase: Not started (defining requirements)
+Phase: 10 of 14 (Envelope Boundary Agreement) — not yet planned
 Plan: —
-Status: Defining requirements
-Last activity: 2026-09-03 — Milestone v2.1 started
+Status: Roadmapped — awaiting /gsd:plan-phase 10
+Last activity: 2026-09-03 — Milestone v2.1 roadmap created (Phases 10-14, 15/15 requirements mapped)
 
 ## Performance Metrics
 
@@ -162,7 +162,9 @@ New decisions accumulate below this line as the next milestone executes.
 
 ### Pending Todos
 
-None yet.
+- Run `/gsd:plan-phase 10` to plan Phase 10 (Envelope Boundary Agreement), the first v2.1 phase.
+  ROADMAP.md's v2.1 section (Phases 10-14) and REQUIREMENTS.md's traceability table are both
+  written; no plan files exist yet for any v2.1 phase.
 
 ### Blockers/Concerns
 
@@ -419,4 +421,5 @@ Resume file: None
 
 ## Operator Next Steps
 
-- Start the next milestone with /gsd-new-milestone
+- v2.1 roadmap created 2026-09-03: 5 phases (10-14), 15/15 requirements mapped, no orphans.
+  Run `/gsd:plan-phase 10` to begin.

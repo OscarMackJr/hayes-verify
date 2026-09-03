@@ -138,20 +138,20 @@ makes it newly tempting to cross:
 
 | Requirement | Phase | Status |
 |---|---|---|
-| BOUNDARY-01 | TBD | Planned |
-| BOUNDARY-02 | TBD | Planned |
-| BOUNDARY-03 | TBD | Planned |
-| CONTROL-01 | TBD | Planned |
-| CONTROL-02 | TBD | Planned |
-| CONTROL-03 | TBD | Planned |
-| LINT-01 | TBD | Planned |
-| LINT-02 | TBD | Planned |
-| LINT-03 | TBD | Planned |
-| GOV-01 | TBD | Planned |
-| GOV-02 | TBD | Planned |
-| GOV-03 | TBD | Planned |
-| GOV-04 | TBD | Planned |
-| DEBT-01 | TBD | Planned |
-| DEBT-02 | TBD | Planned |
+| BOUNDARY-01 | Phase 10 | Planned |
+| BOUNDARY-02 | Phase 10 | Planned |
+| BOUNDARY-03 | Phase 10 | Planned |
+| CONTROL-01 | Phase 11 | Planned |
+| CONTROL-02 | Phase 11 | Planned |
+| CONTROL-03 | Phase 11 | Planned |
+| LINT-01 | Phase 12 | Planned |
+| LINT-02 | Phase 12 | Planned |
+| LINT-03 | Phase 12 | Planned |
+| GOV-01 | Phase 13 | Planned |
+| GOV-02 | Phase 13 | Planned |
+| GOV-03 | Phase 13 | Planned |
+| GOV-04 | Phase 13 | Planned |
+| DEBT-01 | Phase 14 | Planned |
+| DEBT-02 | Phase 14 | Planned |
 
-*Filled by the roadmap.*
+*Filled by the roadmap, 2026-09-03. All 15 requirements mapped to exactly one phase; "Planned" reflects that no plan has executed yet.*

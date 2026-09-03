@@ -97,7 +97,14 @@ closing GAP-1 and verifier W-2's unreachable check-4 arm for ruby and cpp3.
      sweep's tuple values unchanged, proving the fix did not weaken it.
   3. A non-vacuity control (a synthetic offender or a pre-fix replay) demonstrates the
      absence/emptiness sweep actually fires — observed red before the fix, green after.
-**Plans**: TBD
+**Plans**: 5 plans
+
+Plans:
+- [ ] 10-01-PLAN.md — 8x5 degradation table, agreement harness, and the pre-fix RED observation
+- [ ] 10-02-PLAN.md — the strict-union module edits and the D10-16 three-site fixture repair
+- [ ] 10-03-PLAN.md — the D10-06 AST field-set gate and its non-vacuity controls
+- [ ] 10-04-PLAN.md — check-4 unreachability (structural + driven) and the three-leg sweep regression
+- [ ] 10-05-PLAN.md — 10-BOUNDARY-DECISIONS.md and the phase-closing verification pass
 
 ### Phase 11: Controls That Actually Enforce
 **Goal**: Cross-stream module-level constants that documentation claims are "cross-checked" are
@@ -204,7 +211,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14
 | 7. Stream Evidence Readers | v2.0 | 10/10 | Complete | 2026-09-02 |
 | 8. Identity Preservation & Non-Substitution | v2.0 | 7/7 | Complete | 2026-09-02 |
 | 9. Coverage Matrix & Portfolio Certification Gate | v2.0 | 7/7 | Complete | 2026-09-03 |
-| 10. Envelope Boundary Agreement | v2.1 | 0/TBD | Not started | - |
+| 10. Envelope Boundary Agreement | v2.1 | 0/5 | Planned | - |
 | 11. Controls That Actually Enforce | v2.1 | 0/TBD | Not started | - |
 | 12. Lint Enforcement | v2.1 | 0/TBD | Not started | - |
 | 13. Governance Coverage | v2.1 | 0/TBD | Not started | - |
@@ -217,7 +224,7 @@ Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).
 0 skipped. Audit status `tech_debt` — all requirements met, no blockers, debt carried to the
 maintenance milestone above. Tagged `v2.0`.
 
-**v2.1 in progress:** 5 phases planned · 15/15 requirements mapped, 0 verified. No plans written yet.
+**v2.1 in progress:** 5 phases planned · 15/15 requirements mapped, 0 verified. Phase 10 planned (5 plans, 13 tasks, 5 waves).
 
 ## Standing Scope Constraint
 

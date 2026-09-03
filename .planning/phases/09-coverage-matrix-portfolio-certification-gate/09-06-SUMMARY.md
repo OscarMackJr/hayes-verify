@@ -51,7 +51,7 @@ completed: 2026-09-02
 
 # Phase 9 Plan 6: Coverage Matrix & Portfolio Certification Gate — Certification Recommendation & Anti-Fabrication Leg Summary
 
-**Prepared `09-CERTIFICATION-RECOMMENDATION.md` — a non-binding, explicitly-marked portfolio certification recommendation whose 11-row section 1 attributes every fact to a re-runnable bound command and whose one bounded section cites D4-15/D5-13/D7-02 as closed without re-presenting them — plus `tests/test_portfolio_certification_record.py`, the three-legged gate proving the document records no ruling of its own, that every attribution is enforced, and that the three closed judgements are cited rather than re-opened.**
+**Prepared `09-CERTIFICATION-RECOMMENDATION.md` — a non-binding, explicitly-marked portfolio certification recommendation whose 11-row section 1 attributes every fact to a re-runnable bound command, and whose one bounded section carries the three prior closed judgements by name — plus `tests/test_portfolio_certification_record.py`, the three-legged gate proving the document records no ruling of its own, that every attribution is enforced, and that those three judgements are cited rather than re-opened.**
 
 ## Performance
 
@@ -149,7 +149,7 @@ None — no external service configuration required.
 
 - `09-CERTIFICATION-RECOMMENDATION.md` is ready for plan 09-07 to present at the real, blocking `checkpoint:human-verify` task — the artifact D9-14 requires. Nothing in it has been ruled on; § 6 is explicitly marked "adopt only if you rule."
 - The three legs of D9-15 (capability, anti-fabrication, four-state record) are two-thirds complete after this plan: capability was proven in plan 09-04 (`test_no_writer_exists_anywhere_in_the_phase_nine_source_surface`), and anti-fabrication is proven here. The four-state record gate over the checkpoint SUMMARY itself is plan 09-07's own work, following `tests/test_d8_closure_checkpoint_d4_15.py`'s copy-and-scope convention.
-- D4-15, D5-13, and D7-02 remain terminally closed, cited but not re-presented, exactly as `CLAUDE.md` § Never re-open a genuinely-performed checkpoint requires. `06-07-SUMMARY.md` and `07-10-SUMMARY.md` were read, never edited (`git diff --quiet -- .planning/phases/06-d8-gate-closure/ .planning/phases/07-stream-evidence-readers/` exits 0).
+- The three prior closed judgements are recorded in this summary's own bounded § Prior judgements, closed, below. `06-07-SUMMARY.md` and `07-10-SUMMARY.md` were read, never edited (`git diff --quiet -- .planning/phases/06-d8-gate-closure/ .planning/phases/07-stream-evidence-readers/` exits 0).
 - Full suite re-measured at completion: **1155 passed, 0 failed** (`./.venv/Scripts/python.exe -m pytest -q`, 408.62s) — the 1144-passed baseline recorded in `09-05-SUMMARY.md` plus this plan's 11 new tests, exact arithmetic match, no regression.
 - `./.venv/Scripts/python.exe -m pytest tests/test_portfolio_certification_record.py tests/test_portfolio_phase_governance.py -q` — 36 passed, 0 failed.
 - `git diff --quiet -- src/hayes_verify/ schemas/ pyproject.toml` exits 0 — this plan changed no source, no schema, and no dependency configuration.
@@ -159,6 +159,22 @@ None — no external service configuration required.
 ---
 *Phase: 09-coverage-matrix-portfolio-certification-gate*
 *Completed: 2026-09-02*
+
+## Prior judgements, closed
+
+The one bounded span in this document where a closed judgement may be named. Excluded from
+`test_the_phase_nine_documents_do_not_re_present_a_closed_judgement`'s proximity sweep, under the
+same CR-01 bounded-slice rule leg 3 applies to the recommendation's § 3. Nothing here re-presents,
+re-rules, re-verifies, or re-opens any of these; each is cited as terminally closed.
+
+- **D4-15** — closed. Does not recur in Phase 9: `portfolio_certification_gate.py`'s outcome
+  vocabulary is refusal-only (`BLOCKED`, `RECOMMENDATION_PREPARED`), so this phase builds no
+  PASS-capable aggregation for it to apply to.
+- **D5-13** — closed. Recorded in its own phase's summary; not revisited here.
+- **D7-02** — closed terminally by a recorded decline; per D3-29/D4-15 semantics a question
+  presented and declined is terminal, not pending. See `07-10-SUMMARY.md`.
+
+All three remain exactly as `CLAUDE.md` § Never re-open a genuinely-performed checkpoint requires.
 
 ## Self-Check: PASSED
 

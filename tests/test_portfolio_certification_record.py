@@ -395,6 +395,53 @@ def _pairs_identifier_with_a_needle(text: str, identifier: str) -> tuple[str, ..
     return tuple(sorted(hits))
 
 
+SUMMARY_PRIOR_JUDGEMENTS_HEADING = "## Prior judgements, closed"
+
+
+def _bounded_section_slice(text: str, heading: str) -> str | None:
+    """`heading`'s own section of `text`, bounded at the next level-two heading, or `None` if the
+    heading is absent -- the same CR-01 bounded-slice technique
+    (`tests/test_d8_closure_checkpoint_d4_15.py::_ruling_section`) that
+    `_prior_judgements_section` applies to the recommendation, lifted here so the SUMMARY surface
+    can reuse it without duplicating the slicing rule.
+    """
+    if heading not in text:
+        return None
+    start = text.index(heading) + len(heading)
+    lines: list[str] = []
+    for line in text[start:].splitlines():
+        if line.startswith("## "):
+            break
+        lines.append(line)
+    return heading + "\n" + "\n".join(lines)
+
+
+def _summary_text_outside_the_prior_judgements_section(text: str) -> str:
+    """A SUMMARY's text with its one optional bounded prior-judgements span removed.
+
+    Deliberately unlike `_recommendation_text_outside_the_prior_judgements_section`, a missing
+    heading is *not* an error here. The recommendation is a single document that must always carry
+    its citation section, so its absence is a defect. The SUMMARY surface is every `*-SUMMARY.md`
+    in the phase, and most of them never cite a closed judgement at all -- requiring the heading
+    everywhere would turn an ordinary summary into a failure. Absent the heading the whole document
+    is swept, which is under-exclusive in the safe direction: nothing is exempted that did not
+    explicitly ask to be.
+
+    Why the exemption exists at all: the proximity detector below has no polarity. A SUMMARY that
+    truthfully reports *"cited as closed without re-presenting them"* pairs an identifier with the
+    `re-present` needle exactly as a genuine re-presentation would, so the unbounded sweep fires on
+    the phase's own honest governance record. Bounding one named section is the same remedy leg 3
+    already applies to the recommendation; the control below proves the sweep still fires outside
+    it, so the exemption cannot be widened into a way of passing the gate.
+    """
+    section = _bounded_section_slice(text, SUMMARY_PRIOR_JUDGEMENTS_HEADING)
+    if section is None:
+        return text
+    start = text.index(SUMMARY_PRIOR_JUDGEMENTS_HEADING)
+    end = start + len(section)
+    return text[:start] + text[end:]
+
+
 def _phase_nine_governance_record_documents() -> tuple[Path, ...]:
     """Every `*-SUMMARY.md` under the Phase 9 planning directory -- the phase's actual
     governance-record surface, as distinct from its planning/design surface (`*-PLAN.md`,
@@ -472,16 +519,62 @@ def test_the_phase_nine_documents_do_not_re_present_a_closed_judgement() -> None
     """Sweeps the phase's own governance-record surface (`*-SUMMARY.md`) for a closed identifier
     paired, within `_PAIRING_WINDOW_CHARS` characters, with a re-presentation needle. See
     `_phase_nine_governance_record_documents`'s own docstring for why the surface is scoped this
-    way rather than to every markdown file in the phase directory.
+    way rather than to every markdown file in the phase directory, and
+    `_summary_text_outside_the_prior_judgements_section`'s for why one named section per document
+    is excluded from the sweep.
     """
     offenders: dict[str, tuple[str, ...]] = {}
     for path in _phase_nine_governance_record_documents():
-        text = path.read_text(encoding="utf-8", errors="replace")
+        text = _summary_text_outside_the_prior_judgements_section(
+            path.read_text(encoding="utf-8", errors="replace")
+        )
         for identifier in CLOSED_JUDGEMENT_IDS:
             hits = _pairs_identifier_with_a_needle(text, identifier)
             if hits:
                 offenders[f"{path.name}:{identifier}"] = hits
     assert offenders == {}, f"closed judgement paired with a re-presentation needle: {offenders}"
+
+
+def test_the_summary_sweep_still_fires_outside_the_bounded_section() -> None:
+    """The non-vacuity control the bounded exclusion above is only permitted to exist with, driven
+    in both directions against synthetic summary-shaped documents built here in the test body.
+
+    Leg A: a pairing placed *outside* the bounded section is still caught -- the exemption did not
+    silently disable the sweep.
+    Leg B: the identical pairing placed *inside* the bounded section is exempt -- the exemption
+    does what it claims.
+    Leg C: a document with no bounded section at all is swept whole -- a summary cannot dodge the
+    sweep by simply omitting the heading.
+    """
+    pairing = "D4-15 is being re-presented here for a fresh ruling."
+
+    outside_doc = (
+        "# Synthetic summary\n\n"
+        f"{pairing}\n\n"
+        f"{SUMMARY_PRIOR_JUDGEMENTS_HEADING}\n\nNothing to declare.\n\n"
+        "## Later section\n\nUnrelated.\n"
+    )
+    swept = _summary_text_outside_the_prior_judgements_section(outside_doc)
+    assert _pairs_identifier_with_a_needle(swept, "D4-15"), (
+        "leg A: the sweep no longer fires outside the bounded section -- the exclusion is vacuous"
+    )
+
+    inside_doc = (
+        "# Synthetic summary\n\n"
+        "An ordinary sentence with no identifier in it.\n\n"
+        f"{SUMMARY_PRIOR_JUDGEMENTS_HEADING}\n\n{pairing}\n\n"
+        "## Later section\n\nUnrelated.\n"
+    )
+    swept_inside = _summary_text_outside_the_prior_judgements_section(inside_doc)
+    assert not _pairs_identifier_with_a_needle(swept_inside, "D4-15"), (
+        "leg B: the bounded section was not excluded from the sweep"
+    )
+
+    headingless_doc = f"# Synthetic summary\n\n{pairing}\n\n## Later section\n\nUnrelated.\n"
+    swept_headingless = _summary_text_outside_the_prior_judgements_section(headingless_doc)
+    assert _pairs_identifier_with_a_needle(swept_headingless, "D4-15"), (
+        "leg C: a summary with no bounded section must be swept whole"
+    )
 
 
 def test_the_re_presentation_needles_each_fire() -> None:

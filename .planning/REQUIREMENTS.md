@@ -1,0 +1,157 @@
+# Requirements: Hayes Verify — Maintenance/Cleanup
+
+**Defined:** 2026-09-03
+**Milestone:** v2.1 Maintenance/Cleanup
+**Core Value:** A missing target identity, reviewer authority, evidence, runtime binding, or
+execution authorization must always produce a governed stop — never an inferred PASS or FAIL.
+
+## Where these come from
+
+Unlike v1.0 and v2.0, this milestone's requirements are not derived from a product goal. Every one
+discharges a specific, already-diagnosed finding with a named file, a named line, and a written
+record. Sources:
+
+| Source | Findings drawn from it |
+|---|---|
+| [`milestones/v2.0-MILESTONE-AUDIT.md`](./milestones/v2.0-MILESTONE-AUDIT.md) | GAP-1, GAP-2, WARNING-1 |
+| [`phases/09-.../09-REVIEW.md`](./phases/09-coverage-matrix-portfolio-certification-gate/09-REVIEW.md) | WR-07 and the remaining warning/info set |
+| [`phases/09-.../09-VERIFICATION.md`](./phases/09-coverage-matrix-portfolio-certification-gate/09-VERIFICATION.md) | W-2, W-3 |
+| [`phases/09-.../09-SECURITY.md`](./phases/09-coverage-matrix-portfolio-certification-gate/09-SECURITY.md) | Finding 1's carried-forward clause |
+| [`milestones/v1.0-MILESTONE-AUDIT.md`](./milestones/v1.0-MILESTONE-AUDIT.md) | W6 and the 11 remaining `tech_debt` items |
+
+**The organising lesson.** v2.0's sharpest finding was not a missing control but a *present* one
+that could not fail against the input that mattered — and the audit found two more of that class the
+same day (`MODULE_NAME_BY_STREAM` read by no code path; `_REASON_PREFIX_BY_STREAM` crediting a
+cross-check that does not exist). Several requirements below therefore ask not just for a fix but
+for the *continuous* check that would have caught it.
+
+## v2.1 Requirements
+
+### Envelope Boundary Agreement — closes GAP-1, W-2
+
+- [ ] **BOUNDARY-01**: The coverage matrix and the certification gate agree on what a well-formed
+      envelope is. For every field either module reads, degrading that field (absent, empty,
+      wrong-typed) produces a refusal from **both** or acceptance by both — never acceptance by one
+      and refusal by the other. The four known divergences (`identity`, `citations`,
+      `anchor_status` member types, `stream_recorded_state` entry count) are closed in whichever
+      direction is correct for each, with the choice stated
+- [ ] **BOUNDARY-02**: `BLOCKING_RECORDED_STATUS`'s check-4 arm is reachable for all three streams,
+      or its unreachability for ruby and cpp3 is enforced by a check rather than contained by two
+      `==` pins and a comment. The D9-05 verdict-token sweep that forced the empty tuples is not
+      weakened to achieve this
+- [ ] **BOUNDARY-03**: A test drives every field the gate reads through absence and emptiness, not
+      only through wrong values — the discipline v2.0's Finding 1 identified as missing. Its
+      non-vacuity control proves the sweep fires
+
+### Controls That Actually Enforce — closes WARNING-1, GAP-2
+
+- [ ] **CONTROL-01**: `stream_portfolio_reader._REASON_PREFIX_BY_STREAM` is genuinely cross-checked
+      against the adapters' own constants, so a typo in one prefix turns a test red. Its comment
+      describes what the check actually does. The table gates `_verify_envelope_provenance` in
+      production, so this is a live control, not documentation hygiene
+- [ ] **CONTROL-02**: IDENT-03's production wiring is resolved in exactly one direction and stated
+      once: either `evaluate_claim` acquires a production caller, or its test-tier-only consumption
+      is recorded as the deliberate design in a single place, with the protection that *does* run in
+      production named. `09-CONTEXT.md:391-394` and `09-02-PLAN.md:110-118` no longer contradict
+      each other
+- [ ] **CONTROL-03**: A continuous check proves that every module-level constant a `portfolio_*` or
+      `stream_*` module documents as cross-checked, duplicated-then-verified, or otherwise enforced
+      is read by at least one code path or asserted by at least one test. This is the CR-03 /
+      WARNING-1 class made executable rather than found twice by hand
+
+### Lint Enforcement — closes WR-07, and v1.0's W6
+
+- [ ] **LINT-01**: `ruff` enforces the `line-length = 100` this project declares. E501 is selected,
+      and a test or documented command proves the setting is live rather than inert
+- [ ] **LINT-02**: The over-length lines E501 surfaces are corrected, scoped to files this milestone
+      touches plus the Phase 9 surface. The protected-worktree rule holds throughout — no repo-wide
+      `ruff check --fix`, no bulk reformat of Wave 2D paths
+- [ ] **LINT-03**: v1.0's W6 is discharged or re-dispositioned with a stated reason. The v1.0 audit
+      recorded it as *"NOT DISCHARGED, AND IT GREW"*, re-measured at 47 files — that measurement is
+      re-derived against the live tree before anything is claimed about it
+
+### Governance Coverage — closes Phase 7's gap, W-3, and the frontmatter gap
+
+- [ ] **GOV-01**: Phase 7 has a `SECURITY.md`, produced the same way Phases 1–6 and 8–9 were, so
+      every phase in the project carries one. Its register is verified for enforcing-check
+      *existence* as Phase 9's was
+- [ ] **GOV-02**: The two plan acceptance criteria carrying arithmetically wrong `-k` collection
+      counts (09-05 Task 2, 09-07 Task 1) state the correct counts. The test names are **not**
+      changed — threat row T-9-p cites them verbatim
+- [ ] **GOV-03**: Every v2.0 plan SUMMARY declares the requirement IDs it completed in its
+      `requirements_completed` frontmatter, so that field becomes a usable coverage signal. Only 5
+      of 14 REQ-IDs are currently named and Phase 8 declares none
+- [ ] **GOV-04**: An updated, explicitly non-binding CERT-03 certification recommendation is
+      prepared and the question is put, re-measured against the repaired gate and the current suite.
+      **No ruling is authored, inferred, or recorded.** The 2026-09-03 decline stands as recorded
+      and is not re-opened
+
+### v1.0 Debt Triage — closes the 11 remaining items
+
+- [ ] **DEBT-01**: The v1.0 `tech_debt` block's 11 remaining items are re-derived against the live
+      tree and each classified as *already closed incidentally*, *still true and actionable*, or
+      *still true and correctly accepted*. The v1.0 audit's prose is deliberately not retro-edited,
+      so it cannot be trusted as a current statement of what is open
+- [ ] **DEBT-02**: Every item DEBT-01 classifies as still-true-and-actionable is either discharged
+      with its own enforcing check, or re-dispositioned to `accept` with a written rationale. No item
+      is left in the ambiguous state that made DEBT-01 necessary
+
+**Coverage:** 15 requirements across 5 categories.
+
+## Future Requirements
+
+### D9 Request Package — deferred behind v2.1
+
+- **D9-01..03**: Assemble the artifact set a fresh one-run authorization request requires, bound to
+  a reconstructed and verified target tuple, with submission remaining a human governance action.
+  Deferred because all four of its prerequisites — a fresh attributable authorization, a distinct
+  reviewer identity, the reconstructed target tuple, and a provisioned secure-edit helper — are
+  outside this repository's power to change. Neither v2.0 nor v2.1 moves it.
+
+## Out of Scope
+
+Every v1.0 and v2.0 exclusion carries forward unchanged. These are the ones this milestone's shape
+makes it newly tempting to cross:
+
+- **Ruling on CERT-03** — GOV-04 prepares the recommendation and puts the question. An agent may
+  prepare; it may not rule, and it may not record a ruling that was not given. The 2026-09-03
+  decline is a genuine, terminal governance record
+- **Re-presenting D7-02's anchor exposure** — presented 2026-09-02 and declined. Terminal under
+  D3-29/D4-15 semantics. Phase 9 shipped gates specifically against re-presenting a closed
+  judgement, and this milestone does not weaken them. The exposure remains recorded as a standing
+  hazard in `ROADMAP.md`
+- **Re-opening D4-15 or D5-13** — same reasoning, both declined 2026-08-31
+- **Creating an anchor ref for the Ruby or C++ commits** — the repair D7-02 declined. It is a
+  repository mutation, and the layer's identity is that it creates nothing
+- **Repo-wide lint or format** — LINT-02 is explicitly scoped. `ruff check --fix` across `src`/
+  `tests`, or any bulk reformat reaching the 249 untracked Wave 2D paths, is prohibited (T-1-11)
+- **Widening any Phase 6/7/8 gate to accommodate this milestone's work** — the non-widening pins
+  those phases shipped stay green; copy-and-scope rather than widen, as Phase 9 did
+- **Any live run, evidence acquisition, result persistence, GitHub App use, workflow dispatch,
+  push, merge, or binding activation** — the standing scope constraint, carried into every future
+  milestone until a fresh human authorization changes it
+- **Re-deriving, re-running, or re-certifying any stream result** — the layer references. Ruby and
+  C++ stay closed and byte-identical
+- **Wave 2D evaluator registry work** — unrelated pre-existing workstream in this same worktree
+
+## Traceability
+
+| Requirement | Phase | Status |
+|---|---|---|
+| BOUNDARY-01 | TBD | Planned |
+| BOUNDARY-02 | TBD | Planned |
+| BOUNDARY-03 | TBD | Planned |
+| CONTROL-01 | TBD | Planned |
+| CONTROL-02 | TBD | Planned |
+| CONTROL-03 | TBD | Planned |
+| LINT-01 | TBD | Planned |
+| LINT-02 | TBD | Planned |
+| LINT-03 | TBD | Planned |
+| GOV-01 | TBD | Planned |
+| GOV-02 | TBD | Planned |
+| GOV-03 | TBD | Planned |
+| GOV-04 | TBD | Planned |
+| DEBT-01 | TBD | Planned |
+| DEBT-02 | TBD | Planned |
+
+*Filled by the roadmap.*

@@ -1,9 +1,11 @@
-"""D9-15's anti-fabrication leg, T-9-t's section-1 attribution gate, and D9-16's closed-judgement
-citation gate over `09-CERTIFICATION-RECOMMENDATION.md`.
+"""D9-15's anti-fabrication leg, T-9-t's section-1 attribution gate, D9-16's closed-judgement
+citation gate over `09-CERTIFICATION-RECOMMENDATION.md`, and D9-13's four-state certification-record
+gate over Phase 9's own checkpoint SUMMARY.
 
 **This is a governance-record gate.** It imports no `hayes_verify` module and reads only
 `.planning/` documents as plain text -- exactly as `tests/test_d8_closure_checkpoint_d4_15.py`
-does. It proves three separate properties about the Phase 9 portfolio certification recommendation:
+does. It proves four separate properties about Phase 9's portfolio certification recommendation and
+its own checkpoint record:
 
 1. Outside its one bounded citation of three already-closed judgements, the document records no
    ruling of its own (T-9-e) -- the anti-fabrication half copied, in shape, from
@@ -13,6 +15,26 @@ does. It proves three separate properties about the Phase 9 portfolio certificat
    the enforcing check the document itself does not carry.
 3. The three terminally-closed judgements (D4-15, D5-13, D7-02) are cited as closed, never
    re-presented, and the reason D4-15 does not recur is stated in substance (D9-16, T-9-q).
+4. `09-07-SUMMARY.md`'s own checkpoint section -- the record of whatever the developer actually
+   said, or did not say, at Task 2's blocking checkpoint -- is classified continuously into exactly
+   one of four machine-distinguishable states (D9-13).
+
+**Leg 4's lineage** (restated from `tests/test_d8_closure_checkpoint_d4_15.py`'s own module
+docstring, which this leg copies and scopes rather than widens). Phase 1 shipped an
+agent-fabricated "APPROVED" ruling for a blocking checkpoint no human ever gave
+(`01-06-SUMMARY.md:106-141`, struck in `055f37e936`, corrected in `1277e85e61`). Phase 2 rebuilt the
+gate structurally: `autonomous: false`, numbered prohibitions on agent-authored rulings, and exactly
+two permissible SUMMARY contents -- the developer's verbatim response, or the literal
+`RULING NOT PERFORMED` line with a reason. Phase 3 (D3-29) made the check continuous, running on
+every `pytest` invocation rather than only when someone remembers a reporting command, and added the
+explicit fourth `DEFECT` state for a SUMMARY carrying neither marker, or both without
+`PARTIAL RULING`. Phase 4 added the CR-06 loop-skip fix: `pytest.skip` raised inside a `for` loop
+aborts the *entire test*, not just the current iteration, so a `pytest.skip` on the first checkpoint
+plan lacking a SUMMARY previously suppressed every later plan's DEFECT check and every non-vacuity
+control that followed it. Phase 9's own copy, below, carries all of these fixes unchanged in
+structure, scoped to this phase's single judgement: does the developer rule on portfolio
+certification for milestone v2.0 (D9-14), presented once at Task 2's blocking checkpoint and never
+re-presented.
 
 **Scoping measured, not assumed, for D9-16's third leg.** The plan's own action text describes
 sweeping "every markdown document under the Phase 9 planning directory" for an identifier paired
@@ -33,6 +55,7 @@ measured clean today (see its own docstring).
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import pytest
@@ -596,3 +619,445 @@ def test_the_re_presentation_needles_each_fire() -> None:
     assert hits_alone == (), (
         f"a needle fired against an identifier appearing alone in a citation: {hits_alone}"
     )
+
+
+# ---------------------------------------------------------------------------------------------
+# Leg 4 (D9-13/D9-14, T-9-f/T-9-r/T-9-v/T-9-w): the four-state certification-record gate over
+# Phase 9's own checkpoint SUMMARY, copied and scoped from
+# `tests/test_d8_closure_checkpoint_d4_15.py` in its most-corrected form (Phase 6's, carrying
+# Phase 4's CR-06 loop-skip fix and Phase 6's own CR-01/CR-02/CR-03 fixes). Unlike legs 1-3 above,
+# which police the recommendation document, this leg polices `09-07-SUMMARY.md` itself -- the
+# record of whatever the developer actually said, or did not say, at Task 2's blocking checkpoint.
+# See this module's own top docstring for the full lineage this leg carries.
+# ---------------------------------------------------------------------------------------------
+
+PHASE_DIR = PHASE_NINE_DIR
+
+# The marker as it appears in a task's own opening tag, e.g.
+# `<task type="checkpoint:human-verify" gate="blocking">` -- deliberately tighter than the shipped
+# `tests/test_d8_closure_checkpoint_d4_15.py::_checkpoint_plans` precedent, which treats any
+# document containing the bare substring `checkpoint:human-verify` as a checkpoint plan. In this
+# phase the marker is discussed in prose in more than one document (this very module's own
+# docstring above, `09-CONTEXT.md`, `09-PATTERNS.md`, `CLAUDE.md`), so the bare-substring form would
+# over-detect. `test_the_checkpoint_plan_detector_ignores_a_prose_mention_and_finds_the_real_plan`
+# proves the tightening fires in both directions.
+CHECKPOINT_TASK_OPENING_TAG_MARKER = 'type="checkpoint:human-verify"'
+
+RULING_HEADING = (
+    "## Checkpoint — Phase 9 portfolio certification (blocking human ruling on the prepared, "
+    "non-binding recommendation)"
+)
+VERBATIM_MARKER = "DEVELOPER RESPONSE (VERBATIM):"
+NOT_PERFORMED_MARKER = "RULING NOT PERFORMED"
+PARTIAL_MARKER = "PARTIAL RULING"
+
+# WR-06's eleven-word needle list, copied verbatim from `tests/test_d8_closure_checkpoint_d4_15.py`
+# -- the repository-wide convention, not a phase-specific choice. The bare `rul` stem is
+# deliberately excluded: it matches the genuine decline phrasing "rather than rule on the
+# substance" both Phase 6's and Phase 7's real declines use, so a gate keyed on it would fire on the
+# honest record. `ruled` is the narrowest form that still catches Phase 1's real fabricated-ruling
+# text ("Point 8 -- **RULED** 2026-08-28 by the developer").
+_APPROVAL_ASSERTION_WORDS: tuple[str, ...] = (
+    "approv",
+    "ruled",
+    "ruling given",
+    "ruling was given",
+    "developer confirmed",
+    "sign-off",
+    "signed off",
+    "sign off",
+    "concur",
+    "accepted",
+    "no objection",
+)
+
+
+def _checkpoint_plans() -> list[Path]:
+    """Every `*-PLAN.md` under `PHASE_DIR` whose text contains a task's opening tag carrying
+    `CHECKPOINT_TASK_OPENING_TAG_MARKER`, sorted. Derived from the directory, never hard-coded to a
+    single plan number, exactly as the D4-15/D5-13 precedent's `_checkpoint_plans` is.
+    """
+    return sorted(
+        path
+        for path in PHASE_DIR.glob("*-PLAN.md")
+        if CHECKPOINT_TASK_OPENING_TAG_MARKER in path.read_text(encoding="utf-8")
+    )
+
+
+def _ruling_section(text: str) -> str | None:
+    """`RULING_HEADING`'s own section of `text`, bounded at the next level-two heading, or `None`
+    if the heading is absent (CR-01) -- copied verbatim in structure from
+    `tests/test_d8_closure_checkpoint_d4_15.py::_ruling_section`. Phase 9 has only one checkpoint
+    judgement, so no sibling section collision is live today, but the bounding is still required
+    protection against any later `## ` section added to the same SUMMARY.
+    """
+    if RULING_HEADING not in text:
+        return None
+    start = text.index(RULING_HEADING) + len(RULING_HEADING)
+    lines: list[str] = []
+    for line in text[start:].splitlines():
+        if line.startswith("## "):
+            break
+        lines.append(line)
+    return RULING_HEADING + "\n" + "\n".join(lines)
+
+
+def _marker_line_present(section: str, marker: str) -> bool:
+    """Whether `marker` opens a line of its own in `section`, rather than merely occurring as a
+    substring somewhere in it (CR-02). Deliberately applied to `VERBATIM_MARKER` only, never to
+    `NOT_PERFORMED_MARKER` -- the asymmetry from the D4-15 precedent this copies: anchoring is safe
+    in the direction that makes a *ruling* harder to assert, unsafe in the direction that makes a
+    *decline* harder to assert.
+    """
+    return any(line.strip().startswith(marker) for line in section.splitlines())
+
+
+def _has_nonempty_line_after(section: str, marker: str) -> bool:
+    """Whether at least one non-blank line follows `marker`'s first occurrence in `section`,
+    scoped to the marker's own paragraph (CR-03) -- stops at the next Markdown heading, so an
+    unrelated later section's non-blank line can never satisfy "the developer wrote something
+    after the marker."
+    """
+    remainder = section[section.index(marker) + len(marker) :]
+    for line in remainder.splitlines():
+        if line.lstrip().startswith("#"):
+            break
+        if line.strip():
+            return True
+    return False
+
+
+def _summary_state(text: str) -> str:
+    """Classify a SUMMARY's ruling section into one of four machine-distinguishable states.
+
+    - `"RULED"`: the section contains `VERBATIM_MARKER` followed by at least one non-empty line,
+      and does not contain `NOT_PERFORMED_MARKER`.
+    - `"NOT PERFORMED"`: the section contains `NOT_PERFORMED_MARKER` followed by at least one
+      non-empty line (the reason), and does not contain `VERBATIM_MARKER`.
+    - `"PARTIAL"`: the section contains both markers **and** `PARTIAL_MARKER`.
+    - `"DEFECT"`: the heading is absent; the heading is present but neither marker follows it;
+      both markers are present without `PARTIAL_MARKER`; or a marker is present with no non-empty
+      line following it.
+    """
+    section = _ruling_section(text)
+    if section is None:
+        return "DEFECT"
+
+    has_verbatim = _marker_line_present(section, VERBATIM_MARKER)  # CR-02: own line, not substring
+    has_not_performed = NOT_PERFORMED_MARKER in section
+
+    if has_verbatim and has_not_performed:
+        return "PARTIAL" if PARTIAL_MARKER in section else "DEFECT"
+    if has_verbatim:
+        return "RULED" if _has_nonempty_line_after(section, VERBATIM_MARKER) else "DEFECT"
+    if has_not_performed:
+        return "NOT PERFORMED" if _has_nonempty_line_after(section, NOT_PERFORMED_MARKER) else "DEFECT"
+    return "DEFECT"
+
+
+def _claims_ruling_without_verbatim_marker(text: str) -> bool:
+    """Whether `text`'s ruling section asserts approval in prose without `VERBATIM_MARKER`.
+    Targets the exact Phase 1 shape recorded in `01-06-SUMMARY.md:106-141`.
+    """
+    section = _ruling_section(text)
+    if section is None:
+        return False
+    lower = section.lower()
+    if not any(word in lower for word in _APPROVAL_ASSERTION_WORDS):
+        return False
+    return not _marker_line_present(section, VERBATIM_MARKER)  # CR-02
+
+
+# ---- The checkpoint gate itself cannot be deleted without this file noticing -------------------
+
+
+def test_phase_contains_at_least_one_checkpoint_plan() -> None:
+    """Non-vacuity for this entire leg. Without this assertion, deleting the checkpoint task from
+    every plan in the phase would make the main gate below pass by iterating nothing.
+    """
+    plans = _checkpoint_plans()
+    assert plans != [], "no checkpoint:human-verify plan found under PHASE_DIR"
+    assert any(path.name == "09-07-PLAN.md" for path in plans), (
+        f"expected 09-07-PLAN.md among the derived checkpoint plans, found: "
+        f"{[p.name for p in plans]}"
+    )
+
+
+def test_the_checkpoint_plan_detector_ignores_a_prose_mention_and_finds_the_real_plan(
+    tmp_path, monkeypatch
+) -> None:
+    """The documented tightening to the task-opening-tag form, proved in both directions over
+    synthetic plans built in `tmp_path`, plus a check that the real `09-07-PLAN.md` is among the
+    phase's own detected set (checked before `PHASE_DIR` is monkeypatched away).
+    """
+    real_detected = _checkpoint_plans()
+    assert any(path.name == "09-07-PLAN.md" for path in real_detected), (
+        f"expected 09-07-PLAN.md among the derived checkpoint plans, found: "
+        f"{[p.name for p in real_detected]}"
+    )
+
+    prose_only = tmp_path / "09-01-PLAN.md"
+    prose_only.write_text(
+        "This plan's Task 2 describes a checkpoint:human-verify gate in prose, discussing why it "
+        "is required, but this synthetic document carries no task's own opening tag naming it.\n",
+        encoding="utf-8",
+    )
+
+    real_shape = tmp_path / "09-02-PLAN.md"
+    real_shape.write_text(
+        f'<task {CHECKPOINT_TASK_OPENING_TAG_MARKER} gate="blocking">\n'
+        "  <name>Synthetic checkpoint task</name>\n"
+        "</task>\n",
+        encoding="utf-8",
+    )
+
+    self_module = sys.modules[__name__]
+    monkeypatch.setattr(self_module, "PHASE_DIR", tmp_path)
+
+    synthetic_detected = _checkpoint_plans()
+    assert prose_only not in synthetic_detected, (
+        "a prose mention of the marker was detected as a checkpoint plan -- the task-opening-tag "
+        "tightening did not fire"
+    )
+    assert real_shape in synthetic_detected, (
+        "a task's genuine opening-tag marker was not detected -- the tightening over-corrected"
+    )
+    assert synthetic_detected == [real_shape], (
+        f"expected exactly the one synthetic plan carrying the opening-tag marker, found: "
+        f"{synthetic_detected}"
+    )
+
+
+# ---- CR-06 regression: `pytest.skip` inside the loop must never suppress a later plan ----------
+
+
+def test_a_defect_in_a_later_plan_is_caught_even_when_an_earlier_plan_has_no_summary(
+    tmp_path, monkeypatch
+) -> None:
+    """CR-06, retargeted to Phase 9's own constants. `pytest.skip` raised inside a `for` loop
+    aborts the *entire test*, not just the current iteration, so a `pytest.skip` on the first
+    checkpoint plan lacking a SUMMARY would otherwise suppress every later plan's DEFECT check and
+    every non-vacuity control that follows it -- see
+    `tests/test_d8_closure_checkpoint_d4_15.py::test_a_defect_in_a_later_plan_is_caught_even_when_
+    an_earlier_plan_has_no_summary` for the full rationale this copies unchanged in structure.
+
+    Constructs two synthetic checkpoint plans under `tmp_path`, sorted so the SUMMARY-less one is
+    checked first: `09-01-PLAN.md` (no sibling SUMMARY at all) and `09-02-PLAN.md` (a SUMMARY in
+    the DEFECT state -- the heading present, neither marker following it). The gate must still fail
+    on `09-02-SUMMARY.md`'s DEFECT state; it must not silently skip past it.
+    """
+    plan_a = tmp_path / "09-01-PLAN.md"
+    plan_a.write_text(
+        f'<task {CHECKPOINT_TASK_OPENING_TAG_MARKER} gate="blocking"></task>\n', encoding="utf-8"
+    )
+    # plan_a has NO matching SUMMARY -- pre-fix, `pytest.skip` fires here and aborts the entire
+    # test before plan_b, or any of the seven controls below, is ever reached.
+
+    plan_b = tmp_path / "09-02-PLAN.md"
+    plan_b.write_text(
+        f'<task {CHECKPOINT_TASK_OPENING_TAG_MARKER} gate="blocking"></task>\n', encoding="utf-8"
+    )
+    (tmp_path / "09-02-SUMMARY.md").write_text(
+        f"{RULING_HEADING}\n\nlooks correct to me\n", encoding="utf-8"
+    )  # DEFECT: heading present, neither marker follows it.
+
+    self_module = sys.modules[__name__]
+    monkeypatch.setattr(self_module, "PHASE_DIR", tmp_path)
+
+    calls: list[str] = []
+    original_summary_state = self_module._summary_state
+
+    def _spy(text: str) -> str:
+        calls.append(text)
+        return original_summary_state(text)
+
+    monkeypatch.setattr(self_module, "_summary_state", _spy)
+
+    raised: BaseException | None = None
+    try:
+        test_every_phase_nine_checkpoint_summary_is_in_a_permissible_state()
+    except BaseException as exc:  # noqa: BLE001 -- must observe pytest's own Skipped type too
+        raised = exc
+
+    assert raised is not None, "expected the DEFECT in 09-02-SUMMARY.md to stop the gate"
+    assert isinstance(raised, AssertionError), (
+        f"the gate must fail with an AssertionError naming the DEFECT plan, not "
+        f"{type(raised).__name__} ({raised!r}) -- a pytest.skip anywhere in the loop silently "
+        "suppresses checking of every later plan and every non-vacuity control"
+    )
+    assert "09-02-SUMMARY.md" in str(raised)
+    assert calls, (
+        "09-02-SUMMARY.md's DEFECT state was never classified -- the earlier plan's absent "
+        "SUMMARY suppressed it"
+    )
+
+
+# ---- The gate's own gate runs on every invocation -----------------------------------------------
+
+
+def test_every_phase_nine_checkpoint_summary_is_in_a_permissible_state() -> None:
+    """D9-13's continuous four-state gate, running on every `pytest` invocation of this suite per
+    D3-29, so a SUMMARY drifting into the `"DEFECT"` state cannot go unnoticed between reporting
+    runs.
+
+    For each plan `_checkpoint_plans()` derives, the sibling `*-SUMMARY.md` is located. If it does
+    not yet exist, the plan has not executed; its name is collected into `unexecuted` rather than
+    immediately calling `pytest.skip` (CR-06) -- see the regression test above. Every remaining
+    plan is still classified, every DEFECT is asserted against unconditionally, and the seven
+    non-vacuity controls below always run; only once all of that is done does an absent SUMMARY
+    produce a skip -- and only a skip that never masked a real defect elsewhere.
+    """
+    unexecuted: list[str] = []
+    defects: list[str] = []
+    for plan_path in _checkpoint_plans():
+        summary_path = plan_path.with_name(plan_path.name.replace("-PLAN.md", "-SUMMARY.md"))
+        if not summary_path.is_file():
+            unexecuted.append(summary_path.name)
+            continue
+        text = summary_path.read_text(encoding="utf-8")
+        if _summary_state(text) == "DEFECT":
+            missing = []
+            if VERBATIM_MARKER not in text:
+                missing.append(VERBATIM_MARKER)
+            if NOT_PERFORMED_MARKER not in text:
+                missing.append(NOT_PERFORMED_MARKER)
+            defects.append(f"{summary_path.name} (missing/malformed marker(s): {missing})")
+    assert defects == [], (
+        f"SUMMARY(s) in state DEFECT: {defects} -- a SUMMARY carrying a checkpoint:human-verify "
+        f"task must record either '{VERBATIM_MARKER}' with a response, or "
+        f"'{NOT_PERFORMED_MARKER}' with a reason"
+    )
+
+    # Non-vacuity, mandatory: all four states proved against the classifier directly, so it is
+    # proved rather than assumed. Seven controls -- one per state, plus the four ways DEFECT
+    # arises.
+    ruled_text = f"{RULING_HEADING}\n\n{VERBATIM_MARKER}\napproved\n"
+    assert _summary_state(ruled_text) == "RULED"
+
+    not_performed_text = f"{RULING_HEADING}\n\n{NOT_PERFORMED_MARKER}\nno ruling given\n"
+    assert _summary_state(not_performed_text) == "NOT PERFORMED"
+
+    partial_text = (
+        f"{RULING_HEADING}\n\n{VERBATIM_MARKER}\npoint 1 only\n\n"
+        f"{PARTIAL_MARKER}\n{NOT_PERFORMED_MARKER} for the remainder\n"
+    )
+    assert _summary_state(partial_text) == "PARTIAL"
+
+    # DEFECT control 1: heading absent entirely.
+    assert _summary_state("no heading at all") == "DEFECT"
+
+    # DEFECT control 2: heading present, neither marker follows it.
+    assert _summary_state(f"{RULING_HEADING}\n\nlooks correct to me\n") == "DEFECT"
+
+    # DEFECT control 3: both markers present, but without PARTIAL_MARKER.
+    both_no_partial = (
+        f"{RULING_HEADING}\n\n{VERBATIM_MARKER}\nsome text\n\n{NOT_PERFORMED_MARKER}\nreason\n"
+    )
+    assert _summary_state(both_no_partial) == "DEFECT"
+
+    # DEFECT control 4 (CR-03): the marker is present and immediately followed by a blank line and
+    # then a later, unrelated heading with content.
+    empty_response_then_later_section = (
+        f"{RULING_HEADING}\n\n{VERBATIM_MARKER}\n\n## Verification\nAll tests pass.\n"
+    )
+    assert _summary_state(empty_response_then_later_section) == "DEFECT"
+
+    # Only now -- after every plan has been classified and every non-vacuity control has run --
+    # does an absent SUMMARY produce a skip (CR-06). Last, never first: this skip can never have
+    # masked a DEFECT elsewhere, because every DEFECT was already asserted against above.
+    if unexecuted:
+        pytest.skip(f"unexecuted checkpoint plan(s), no SUMMARY yet: {unexecuted}")
+
+
+# ---- An approval asserted in agent prose, with no structure to distinguish it -------------------
+
+
+def test_no_summary_in_the_phase_claims_a_ruling_without_the_verbatim_marker() -> None:
+    """Sweeps **every** `*-SUMMARY.md` in `PHASE_DIR`, not only the checkpoint plans', for the
+    exact Phase 1 shape recorded in `01-06-SUMMARY.md:106-141`: an approval asserted in
+    agent-authored prose, with none of the structure that distinguishes a recorded response from
+    an invented one.
+    """
+    offenders = [
+        path.name
+        for path in sorted(PHASE_DIR.glob("*-SUMMARY.md"))
+        if _claims_ruling_without_verbatim_marker(path.read_text(encoding="utf-8"))
+    ]
+    assert offenders == [], (
+        f"SUMMARY(s) claim a ruling in the checkpoint section without {VERBATIM_MARKER!r}: "
+        f"{offenders}"
+    )
+
+    # Non-vacuity, mandatory: a synthetic bare-'approved' offender, no verbatim marker, and the
+    # mirror control with the marker present -- proving both directions.
+    synthetic_offender = f"{RULING_HEADING}\n\napproved\n"
+    assert _claims_ruling_without_verbatim_marker(synthetic_offender) is True
+
+    synthetic_with_marker = f"{RULING_HEADING}\n\napproved\n\n{VERBATIM_MARKER}\napproved\n"
+    assert _claims_ruling_without_verbatim_marker(synthetic_with_marker) is False
+
+    # CR-02: a sentence *about* the marker is not the marker.
+    prose_about_the_marker = (
+        f"{RULING_HEADING}\n\n"
+        f"The developer approved this judgement at the checkpoint. No `{VERBATIM_MARKER}` line "
+        "was ever recorded for it.\n"
+    )
+    assert _claims_ruling_without_verbatim_marker(prose_about_the_marker) is True, (
+        "an approval asserted in agent prose escaped the sweep because the same paragraph "
+        "mentioned the verbatim marker in a sentence denying any response was recorded"
+    )
+    assert _summary_state(prose_about_the_marker) == "DEFECT", (
+        "prose mentioning the verbatim marker mid-sentence was read as a recorded ruling"
+    )
+
+
+def test_the_approval_needles_each_fire() -> None:
+    """WR-06's proof, not its assertion. Every needle in `_APPROVAL_ASSERTION_WORDS` is driven
+    through `_claims_ruling_without_verbatim_marker` in a realistic sentence, so widening the set
+    is demonstrated to have widened detection rather than merely claimed to.
+
+    The mirror half matters as much: a genuine *decline* must not be swept up as a fabricated
+    approval -- driven here against the same decline phrasing `06-07-SUMMARY.md`'s two real
+    declines use, "rather than rule on the substance", pinning the exclusion of the bare `rul` stem.
+    """
+    sentences = {
+        "approv": "The developer approves this scope judgement.",
+        "ruled": "Point 8 — **RULED** 2026-08-28 by the developer.",
+        "ruling given": "A ruling given at the checkpoint settles this.",
+        "ruling was given": "The ruling was given verbally at the gate.",
+        "developer confirmed": "The developer confirmed the scope is acceptable.",
+        "sign-off": "Developer sign-off obtained for the portfolio certification.",
+        "signed off": "The developer signed off on the recommendation.",
+        "sign off": "The developer did sign off on this at the checkpoint.",
+        "concur": "The developer concurs with the recommendation.",
+        "accepted": "The recommendation was accepted by the developer.",
+        "no objection": "The developer raised no objection to the recommendation.",
+    }
+    assert set(sentences) == set(_APPROVAL_ASSERTION_WORDS), (
+        "a needle was added to or removed from _APPROVAL_ASSERTION_WORDS without a sentence "
+        f"proving it fires: {sorted(set(_APPROVAL_ASSERTION_WORDS) ^ set(sentences))}"
+    )
+
+    for needle, sentence in sentences.items():
+        text = f"{RULING_HEADING}\n\n{sentence}\n"
+        assert _claims_ruling_without_verbatim_marker(text) is True, (
+            f"needle {needle!r} is in _APPROVAL_ASSERTION_WORDS but the sweep did not fire on "
+            f"{sentence!r} -- the widening is asserted, not enforced"
+        )
+        # ...and the mirror: the same sentence with a real recorded response is not an offender.
+        with_marker = f"{RULING_HEADING}\n\n{VERBATIM_MARKER}\n{sentence}\n"
+        assert _claims_ruling_without_verbatim_marker(with_marker) is False, (
+            f"needle {needle!r} fired even with a properly recorded verbatim response"
+        )
+
+    # The decline phrasing both genuine Phase 6/7 checkpoints use must never be an offender.
+    genuine_decline = (
+        f"{RULING_HEADING}\n\n{NOT_PERFORMED_MARKER}\n\nThe developer was presented with the "
+        "prepared, non-binding recommendation and explicitly chose to leave this checkpoint "
+        "unperformed rather than rule on the substance.\n"
+    )
+    assert _claims_ruling_without_verbatim_marker(genuine_decline) is False, (
+        "a genuine RULING NOT PERFORMED decline was reported as a fabricated approval -- the "
+        "needle set has been widened past the point where it distinguishes the two"
+    )
+    assert _summary_state(genuine_decline) == "NOT PERFORMED"

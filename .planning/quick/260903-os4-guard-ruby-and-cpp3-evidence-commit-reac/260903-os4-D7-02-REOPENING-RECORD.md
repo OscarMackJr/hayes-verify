@@ -22,10 +22,10 @@ They separately selected **"Record a fresh human re-opening"** — a new dated e
 developer re-opened D7-02 on 2026-09-03 and what was decided, leaving the 2026-09-02 decline
 intact and unedited. This document is that entry.
 
-**No reason was given by the developer, and none is inferred here.** State plainly: no reason was
-stated for either selection, and none is inferred. This document contains no rationale, no
-motivation, and no "because" clause for either selection. This is the same discipline the D4-15,
-D5-13, and 2026-09-02 D7-02 entries in `.planning/STATE.md` already follow.
+**No reason was given by the developer, and none is inferred here.** For either selection, no reason
+was stated. This document therefore contains no rationale, no motivation, and no "because" clause
+for either one. This is the same discipline the D4-15, D5-13, and 2026-09-02 D7-02 entries in
+`.planning/STATE.md` already follow.
 
 ## 2. What stands unchanged
 

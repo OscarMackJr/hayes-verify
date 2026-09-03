@@ -5,7 +5,7 @@ milestone_name: Maintenance/Cleanup
 status: "Roadmapped — awaiting /gsd:plan-phase 10"
 stopped_at: Phase 10 context gathered
 last_updated: "2026-09-03T21:28:39.663Z"
-last_activity: 2026-09-03 — Milestone v2.1 roadmap created (Phases 10-14, 15/15 requirements mapped)
+last_activity: 2026-09-03 — Completed quick task 260903-os4: anchor reachability guard shipped (D7-02 re-opened by developer, guarded not repaired)
 progress:
   total_phases: 10
   completed_phases: 9
@@ -32,7 +32,7 @@ re-presented. Phases continue from 10.
 Phase: 10 of 14 (Envelope Boundary Agreement) — not yet planned
 Plan: —
 Status: Roadmapped — awaiting /gsd:plan-phase 10
-Last activity: 2026-09-03 — Milestone v2.1 roadmap created (Phases 10-14, 15/15 requirements mapped)
+Last activity: 2026-09-03 — Completed quick task 260903-os4: anchor reachability guard shipped (D7-02 re-opened by developer, guarded not repaired)
 
 ## Performance Metrics
 
@@ -201,7 +201,8 @@ New decisions accumulate below this line as the next milestone executes.
   over-collections with no coverage gap, and the criteria text is what should be fixed — never the
   test names, which threat row T-9-p cites verbatim.
 
-- **Live operational exposure, unguarded (D7-02, Phase 7).** Two of v2.0's three evidence streams —
+- ~~**Live operational exposure, unguarded (D7-02, Phase 7).**~~ **DETECTED BUT UNREPAIRED — guarded
+  2026-09-03.** Two of v2.0's three evidence streams —
   Ruby `01954bdfa33b9413c1c279dd82eee15bc243d0ef` and C++ `b51c050f639b1c8dfe9440296021b928f6f8aec6`
   — are reachable from **no ref**. Because the Ruby commit is an ancestor of the C++ one, the single
   detached HEAD of the sibling worktree `C:/temp/hayes-rb0-benchmark` is the only thing keeping both
@@ -210,8 +211,17 @@ New decisions accumulate below this line as the next milestone executes.
   equivalent exposure (anchored by the `v1.0.1` tag). This was measured, reported per D7-02, and
   deliberately **not** repaired — creating a ref is a repository mutation and the layer's identity is
   that it creates nothing. Presented to the developer at 07-10's blocking checkpoint 2026-09-02;
-  response was "Decline to rule now", so the question is closed terminally and the exposure stands
-  unguarded. Anyone maintaining this repository should treat that worktree as load-bearing.
+  response was "Decline to rule now", so the question was closed terminally and the exposure stood
+  unguarded — until the 2026-09-03 amendment immediately below, which guards but does not repair it.
+  Anyone maintaining this repository should treat that worktree as load-bearing.
+
+  The developer re-opened D7-02 themselves on 2026-09-03 and selected "Enforce, don't repair —
+  create no ref"; **no reason was stated and none is inferred.** The exposure is now continuously
+  detected by `tests/test_stream_anchor_reachability_guard.py`, naming
+  `::test_every_recorded_stream_anchor_still_matches_measured_reality` and
+  `::test_every_pinned_stream_commit_is_still_present_in_the_object_store`. The exposure itself is
+  unchanged because no ref was created. See
+  [`./quick/260903-os4-guard-ruby-and-cpp3-evidence-commit-reac/260903-os4-D7-02-REOPENING-RECORD.md`](./quick/260903-os4-guard-ruby-and-cpp3-evidence-commit-reac/260903-os4-D7-02-REOPENING-RECORD.md).
 
 - Milestone-wide: no live run, live evidence, result persistence, assessment, GitHub App use against Bluto, workflow dispatch, push, merge, or binding activation is authorized in any phase — the required one-run authorization (`AA4-BLUTO-ONE-RUN-002`) expired unused. All phase success criteria must remain checkable via fixture tests, code inspection, and written records only.
 - Secure-edit helper DPAPI failure (`0x8009000B` / `NTE_BAD_KEY_STATE`) is an environment prerequisite, not a Phase 1 code deliverable — Phase 1 must still prove it handles that failure mode as a governed BLOCKED state (LAUNCH-06), via a simulated/mocked failure, not a live helper call.
@@ -263,6 +273,7 @@ New decisions accumulate below this line as the next milestone executes.
 | 260901-ejo | Lane E under Option 1: Phase 2's § Critical Anti-Patterns migrated into CLAUDE.md (append-only, because CLAUDE.md is itself line-number-cited 15× from 03-RESEARCH.md), 9 `.continue-here.md:14` citations re-pointed by content, both stale carriers `git rm`'d. T-5-51 still names a runnable check. Suite 776, delta zero | 2026-09-01 | f93b11cec3 | [260901-ejo-lane-e-retire-two-superseded-planning-ar](./quick/260901-ejo-lane-e-retire-two-superseded-planning-ar/) |
 | 260901-lane-b | Lane B executed in an isolated worktree and merged: W5's false comment corrected, and the gate arm its citation rests on given the non-vacuity control it never had. The spec's "add a structural gate" plan was wrong — that gate already existed. Suite 767 → 768, 0 failed, offline equality holds | 2026-09-01 | (merge of `debt/lane-b`) | [lanes/LaneB.md](./lanes/LaneB.md) |
 | 260901-lane-d | Lane D executed in the primary tree under Option A: the five interpreter-binding rows that named no enforcing check now cite `tests/test_d8_closure_interpreter_binding.py`, observed red against a synthetic offender before it was believed. No ruling sought, none recorded, `accepted_risks` still `[]`. T-6-10's non-standard disposition string and its false ordering claim corrected at source with C-2/C-3 retained; T-6-52's stale `open` status cell corrected and disclosed as outside the lane's six rows. Phase 6: 7 open → 1 (T-6-84, Lane C's). Suite 768 → 776, 0 failed, offline equality holds | 2026-09-01 | df191bf889, 1659dd11f7 | [lanes/LaneD.md](./lanes/LaneD.md) |
+| 260903-os4 | Ship `tests/test_stream_anchor_reachability_guard.py`, a continuous guard turning the suite red the day the ruby/cpp3 anchoring worktree disappears, either pinned commit stops resolving, or the manifest anchor block drifts from measured reality; records the developer's 2026-09-03 D7-02 re-opening ("Enforce, don't repair — create no ref"), no reason inferred | 2026-09-03 | 783a898b11 | [260903-os4-guard-ruby-and-cpp3-evidence-commit-reac](./quick/260903-os4-guard-ruby-and-cpp3-evidence-commit-reac/) |
 
 ## Deferred Items
 

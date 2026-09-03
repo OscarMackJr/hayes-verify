@@ -21,7 +21,7 @@ this repository's object store — verified, not assumed.
 
 - [x] Phase 7: Stream Evidence Readers (10/10 plans) — completed 2026-09-02
 - [x] Phase 8: Identity Preservation & Non-Substitution (7/7 plans) — completed 2026-09-02
-- [ ] Phase 9: Coverage Matrix & Portfolio Certification Gate (4/7 plans)
+- [ ] Phase 9: Coverage Matrix & Portfolio Certification Gate (6/7 plans)
 
 #### Phase 7: Stream Evidence Readers
 
@@ -150,7 +150,7 @@ Plans:
 - [x] 09-04-PLAN.md — the distinct, refusal-only certification gate module and its own schema (CERT-02)
 - [x] 09-05-PLAN.md — one driving test per refusal code, the fixture-only-arm controls, and the
       bidirectional vocabulary-disjointness proof (CERT-02)
-- [ ] 09-06-PLAN.md — the prepared, non-binding certification recommendation and the anti-fabrication
+- [x] 09-06-PLAN.md — the prepared, non-binding certification recommendation and the anti-fabrication
       leg (CERT-03)
 - [ ] 09-07-PLAN.md — the four-state record gate and the blocking human checkpoint (CERT-03)
 
@@ -192,7 +192,7 @@ Plans:
 | 6. D8 Gate Closure | v1.0 | 7/7 | Complete | 2026-08-31 |
 | 7. Stream Evidence Readers | v2.0 | 7/10 | In Progress|  |
 | 8. Identity Preservation & Non-Substitution | v2.0 | 0/? | Not started | — |
-| 9. Coverage Matrix & Portfolio Certification Gate | v2.0 | 0/7 | Planned | — |
+| 9. Coverage Matrix & Portfolio Certification Gate | v2.0 | 6/7 | In Progress | — |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

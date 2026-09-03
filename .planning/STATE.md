@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v2.0
 milestone_name: Portfolio Convergence
 status: executing
-stopped_at: Completed 09-05-PLAN.md
-last_updated: "2026-09-03T00:55:02.047Z"
+stopped_at: Completed 09-06-PLAN.md
+last_updated: "2026-09-03T01:45:33.316Z"
 last_activity: 2026-09-03
 progress:
   total_phases: 3
   completed_phases: 2
   total_plans: 24
-  completed_plans: 22
-  percent: 92
+  completed_plans: 23
+  percent: 96
 ---
 
 # Project State
@@ -26,7 +26,7 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 ## Current Position
 
 Phase: 09 (coverage-matrix-portfolio-certification-gate) — EXECUTING
-Plan: 6 of 7
+Plan: 7 of 7
 Status: Ready to execute
   developer's verbatim response was "Decline to rule now". Recorded as RULING NOT PERFORMED under
   Task 3's own heading in 07-10-SUMMARY.md, with no reason stated and none inferred. Per
@@ -134,6 +134,7 @@ Last activity: 2026-09-03
 | Phase 09 P03 | 46min | 3 tasks | 1 files |
 | Phase 09 P04 | 50min | 3 tasks | 5 files |
 | Phase 09 P05 | 65min | 3 tasks | 2 files |
+| Phase 09 P06 | 80min | 3 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -304,6 +305,8 @@ Recent decisions affecting current work:
 - [Phase 09-05]: Renamed two plan-09-04-authored tests (..._real_portfolio_today -> ..._as_measured; ..._declare_today -> ...declare) to remove a 'today' substring collision with Task 1's own literal -k acceptance-criteria count — Identifier-only rename; the un-renamed names would have made the literal -k "today or anchor_durability_of_the_three_streams" command collect 5 instead of the plan's stated 3
 - [Phase 09-05]: Did not rename test_the_disjointness_check_fires_on_a_deliberately_colliding_code despite its own -k count collision (Task 2 expected 2, measured 3) — Both plan-mandated names are cited verbatim by this plan's own T-9-p threat-model row; renaming would break that citation. Documented as an unfixable literal acceptance-criteria defect in the SUMMARY instead
 - [Phase 09-05]: test_the_unreadable_arm_is_proven_capable_of_firing asserts the permissive variant produces CERTIFICATION_STREAM_BLOCKED specifically, not merely 'not unreadable' — The fixture's AA4-derived recorded status token is still the real blocking one, so a stronger, more falsifiable assertion is possible than the plan's own stated minimum
+- [Phase 09-06]: D9-16's re-presentation sweep scoped to *-SUMMARY.md rather than every phase-9 markdown file -- measured, driving the naive check across every phase-9 .md file produces guaranteed false positives against the phase's own planning prose (including this very plan's own 09-06-PLAN.md), which none of this plan can edit
+- [Phase 09-06]: Section 6 of the recommendation deliberately does not reproduce the checkpoint SUMMARY's own literal ruling markers -- doing so would recreate the exact self-inclusion collision D9-08's fragment-assembly technique exists to prevent; describes the two shapes by reference to 06-07-SUMMARY.md/07-10-SUMMARY.md instead
 
 ### Pending Todos
 
@@ -385,8 +388,8 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-09-03T00:55:02.006Z
-Stopped at: Completed 09-05-PLAN.md
+Last session: 2026-09-03T01:45:33.251Z
+Stopped at: Completed 09-06-PLAN.md
 criteria**, 0 gaps, 0 blockers. Every claim re-measured against the live tree at `96b274e060`
 rather than quoted from SUMMARYs: the ten gates the implementation review cites were re-run
 individually (10 passed), all four pin attestations re-executed (all exit 0), the preservation

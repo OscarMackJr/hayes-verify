@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v2.0
 milestone_name: Portfolio Convergence
-status: executing
-stopped_at: Completed 09-06-PLAN.md
-last_updated: "2026-09-03T01:45:33.316Z"
+status: milestone_complete
+stopped_at: Completed 09-07-PLAN.md and the CR-01/CR-02/CR-03 post-review remediation
+last_updated: "2026-09-03T17:55:00.000Z"
 last_activity: 2026-09-03
 progress:
   total_phases: 3
-  completed_phases: 2
+  completed_phases: 3
   total_plans: 24
-  completed_plans: 23
-  percent: 96
+  completed_plans: 24
+  percent: 100
 ---
 
 # Project State
@@ -25,21 +25,27 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 
 ## Current Position
 
-Phase: 09 (coverage-matrix-portfolio-certification-gate) — EXECUTING
-Plan: 7 of 7
-Status: Ready to execute
-  developer's verbatim response was "Decline to rule now". Recorded as RULING NOT PERFORMED under
-  Task 3's own heading in 07-10-SUMMARY.md, with no reason stated and none inferred. Per
-  D3-29/D4-15 semantics a question presented and declined is terminal, not pending, so this does
-  not block Phase 7. The D7-02 anchor question remains open, terminally. See
-  .planning/phases/07-stream-evidence-readers/07-10-SUMMARY.md and CLAUDE.md § Human checkpoints.
+Phase: 09 (coverage-matrix-portfolio-certification-gate) — COMPLETE, 7/7 plans
+Plan: 7 of 7 complete
+Status: Milestone v2.0 complete. Phase 9's CERT-03 blocking checkpoint was genuinely held on
+  2026-09-03 and the developer declined, deferring to a future maintenance/cleanup milestone;
+  recorded as RULING NOT PERFORMED with their words quoted verbatim as the stated reason, in
+  09-07-SUMMARY.md. Per D3-29/D4-15 semantics a question presented and declined is terminal, not
+  pending, so it closes ROADMAP criterion 3 exactly as a ruling would. Do not re-present or
+  re-rule it — see CLAUDE.md § Never re-open a genuinely-performed checkpoint.
+
+  The post-phase code-review gate's three critical findings were dispositioned by the developer
+  the same day as **fix all three now** and are closed (see Blockers/Concerns below).
+
+  Outstanding, user-triggered: `/gsd:secure-phase 9` — `workflow.security_enforcement` is `true`
+  and Phase 9 has no SECURITY.md. The orchestrator cannot launch it.
 Last activity: 2026-09-03
 
 ## Performance Metrics
 
 **Velocity:**
 
-- Total plans completed: 57
+- Total plans completed: 64
 - Average duration: — min
 - Total execution time: 0 hours
 
@@ -53,6 +59,7 @@ Last activity: 2026-09-03
 | 05 | 17 | - | - |
 | 07 | 10 | - | - |
 | 08 | 7 | - | - |
+| 09 | 7 | - | - |
 
 **Recent Trend:**
 
@@ -308,11 +315,61 @@ Recent decisions affecting current work:
 - [Phase 09-06]: D9-16's re-presentation sweep scoped to *-SUMMARY.md rather than every phase-9 markdown file -- measured, driving the naive check across every phase-9 .md file produces guaranteed false positives against the phase's own planning prose (including this very plan's own 09-06-PLAN.md), which none of this plan can edit
 - [Phase 09-06]: Section 6 of the recommendation deliberately does not reproduce the checkpoint SUMMARY's own literal ruling markers -- doing so would recreate the exact self-inclusion collision D9-08's fragment-assembly technique exists to prevent; describes the two shapes by reference to 06-07-SUMMARY.md/07-10-SUMMARY.md instead
 
+- [Phase 09]: 09-07: the CERT-03 checkpoint recorded as `RULING NOT PERFORMED` with the developer's
+  words quoted verbatim as the stated reason, rather than under the verbatim-response marker — a
+  decline is not a ruling, and a section carrying both markers without `PARTIAL RULING` classifies
+  as `DEFECT` under the phase's own four-state gate
+- [Phase 09]: 09-07 Task 3 executed inline by the orchestrating session, never delegated to a
+  gsd-executor — the developer's words existed only in the orchestrating session's transcript, and
+  relaying a ruling through a subagent prompt is the transcription-drift path CLAUDE.md records as
+  having produced a false fabrication flag in Phase 2
+- [Phase 09]: post-review remediation 2026-09-03: the three critical fail-open findings
+  (CR-01/CR-02/CR-03) dispositioned by the developer as **fix all three now**, over the two
+  alternatives offered (CR-02 only; defer all three to the maintenance/cleanup milestone). The
+  deferral line the developer drew on 2026-09-03 covers the *certification decisions*; it was put to
+  them, and not assumed, whether it also covered code defects the phase's own review gate surfaced
+- [Phase 09]: CR-01's suggested check-5 restatement of B.1's first conjunct deliberately NOT
+  written — with the enum guard in check 1 and check 3 returning on the only other enum member it is
+  a branch no input can drive and no test could cover; discharged by a comment naming the two
+  enforcing checks and their driving tests instead, per CLAUDE.md's name-the-executable-check rule
+
 ### Pending Todos
 
 None yet.
 
 ### Blockers/Concerns
+
+- ~~**Three critical fail-open paths in `src/hayes_verify/portfolio_certification_gate.py`**~~
+  **RESOLVED 2026-09-03.** Found by Phase 9's post-phase code-review gate and independently
+  reproduced by the orchestrator against the real envelopes by degrading fields only. The composite
+  defect: with `anchor_status` emptied, `read_state` set to an unrecognised token, and AA4's
+  recorded status changed, the gate returned `RECOMMENDATION_PREPARED` with **zero** refusals — the
+  reporting layer (`portfolio_coverage_matrix.py`) validated strictly *more* than the fail-closed
+  decider. Dispositioned by the developer as **fix all three now**; closed in `5e60ddf61d` (CR-02,
+  an indeterminable anchor is malformed rather than durable), `9a07ef8ac2` (CR-01, `read_state`
+  constrained to the schema enum) and `e19566e534` (CR-03, `module` bound to the stream being
+  evaluated). Each fix carries its own driving tests, observed RED against the unrepaired gate, plus
+  a boundary control. The full mutation table was re-run and every row now refuses. **The recorded
+  `BLOCKED` outcome the developer was shown at the checkpoint is unchanged** — it rested on the
+  real, undegraded envelopes and still reproduces identically. See `09-REVIEW.md` § Remediation
+  Status.
+
+- **Phase 9's two post-phase gates reached opposite conclusions, and the disagreement was real.**
+  The code-review gate returned 19 findings (3 critical); the verification gate returned passed,
+  15/15. The verifier was not wrong about its own must-haves — it probed garbage *values*, and all
+  three defects were in missing and empty *fields*, which it never reached. A 15/15 verification
+  score is not evidence that a fail-closed decider fails closed. Worth remembering the next time a
+  green verifier is taken as settling a refusal-path question.
+
+- **09-REVIEW.md's 9 warnings and 7 info findings remain open**, carried into the
+  maintenance/cleanup milestone. The two sharpest: WR-07 — `ruff check` has never enforced this
+  project's declared `line-length = 100`, because E501 is not in ruff's default select, so every
+  plan's `ruff` acceptance criterion passed over 18 over-length lines; and verifier W-2 —
+  `BLOCKING_RECORDED_STATUS` maps ruby and cpp3 to empty tuples, so check 4 can never fire for them
+  (deliberate, and contained by two `==` pins that go red first, but the sharpest latent edge in the
+  design). Verifier W-3: two plan `-k` acceptance criteria carry wrong expected counts; both are
+  over-collections with no coverage gap, and the criteria text is what should be fixed — never the
+  test names, which threat row T-9-p cites verbatim.
 
 - **Live operational exposure, unguarded (D7-02, Phase 7).** Two of v2.0's three evidence streams —
   Ruby `01954bdfa33b9413c1c279dd82eee15bc243d0ef` and C++ `b51c050f639b1c8dfe9440296021b928f6f8aec6`

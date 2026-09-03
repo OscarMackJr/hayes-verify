@@ -72,7 +72,7 @@ discharged when every requirement decomposing from it is verified.
       portfolio-level PASS
 - [x] **CERT-02**: The portfolio certification gate is distinct from every stream's own gate and
       fails closed when any stream is incomplete, unreadable, or blocked
-- [ ] **CERT-03**: Portfolio certification is a human ruling. The layer prepares a recommendation
+- [x] **CERT-03**: Portfolio certification is a human ruling. The layer prepares a recommendation
       and never records a ruling; where no ruling has been given, the record says so
 
 **Coverage:** 14 requirements across 4 categories, decomposing 4 anchors.
@@ -122,6 +122,6 @@ newly tempting to cross:
 | REF-03 | Phase 8. Identity Preservation & Non-Substitution | Complete |
 | CERT-01 | Phase 9. Coverage Matrix & Portfolio Certification Gate | Complete |
 | CERT-02 | Phase 9. Coverage Matrix & Portfolio Certification Gate | Complete |
-| CERT-03 | Phase 9. Coverage Matrix & Portfolio Certification Gate | Planned |
+| CERT-03 | Phase 9. Coverage Matrix & Portfolio Certification Gate | Complete |
 
 *Filled by the roadmap.*

@@ -21,7 +21,7 @@ this repository's object store — verified, not assumed.
 
 - [x] Phase 7: Stream Evidence Readers (10/10 plans) — completed 2026-09-02
 - [x] Phase 8: Identity Preservation & Non-Substitution (7/7 plans) — completed 2026-09-02
-- [ ] Phase 9: Coverage Matrix & Portfolio Certification Gate (6/7 plans)
+- [x] Phase 9: Coverage Matrix & Portfolio Certification Gate (7/7 plans) — completed 2026-09-03
 
 #### Phase 7: Stream Evidence Readers
 
@@ -152,7 +152,15 @@ Plans:
       bidirectional vocabulary-disjointness proof (CERT-02)
 - [x] 09-06-PLAN.md — the prepared, non-binding certification recommendation and the anti-fabrication
       leg (CERT-03)
-- [ ] 09-07-PLAN.md — the four-state record gate and the blocking human checkpoint (CERT-03)
+- [x] 09-07-PLAN.md — the four-state record gate and the blocking human checkpoint (CERT-03)
+
+**Post-phase remediation (2026-09-03).** The post-phase code-review gate found three critical
+fail-open paths in `src/hayes_verify/portfolio_certification_gate.py`, independently reproduced
+against the real envelopes. The developer dispositioned them **fix all three now**, and they are
+closed in `5e60ddf61d` (CR-02, anchor durability), `9a07ef8ac2` (CR-01, `read_state` enum) and
+`e19566e534` (CR-03, `module`-to-stream binding). Criterion 2's *fails closed* now holds against
+field-degradation as well as value-degradation; the recorded `BLOCKED` outcome on the real,
+undegraded envelopes is unchanged. See `09-REVIEW.md` § Remediation Status.
 
 ---
 

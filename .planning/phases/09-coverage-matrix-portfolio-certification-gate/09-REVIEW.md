@@ -22,6 +22,13 @@ findings:
   info: 7
   total: 19
 status: issues_found
+remediation:
+  critical_fixed: 3
+  critical_open: 0
+  warning_open: 9
+  info_open: 7
+  dispositioned: 2026-09-03
+  commits: [5e60ddf61d, 9a07ef8ac2, e19566e534]
 ---
 
 # Phase 9: Code Review Report
@@ -30,6 +37,55 @@ status: issues_found
 **Depth:** deep (cross-module: gate ↔ matrix ↔ envelope schema ↔ plan text)
 **Files Reviewed:** 11
 **Status:** issues_found
+
+## Remediation Status
+
+Added 2026-09-03, after the review body below. The review's findings are left **exactly as
+written** — this section records what was done about them, and nothing in the body has been edited
+to match.
+
+**The three critical findings are closed.** The developer was presented with three options (fix all
+three now as Phase 9 remediation; fix CR-02 only; defer all three to the maintenance/cleanup
+milestone) and dispositioned them **fix all three now** on 2026-09-03.
+
+| Finding | Disposition | Commit | Enforcing checks added |
+|---|---|---|---|
+| CR-02 — anchor durability read via `is False` | Fixed | `5e60ddf61d` | `::test_an_anchor_whose_durability_cannot_be_determined_is_malformed_never_durable` (6 shapes), `::test_the_anchor_durability_branch_still_decides_both_well_formed_cases` |
+| CR-01 — `read_state` never checked against its enum | Fixed | `9a07ef8ac2` | `::test_a_read_state_outside_the_schema_enum_is_refused_rather_than_evaluated` (5 values), `::test_both_enum_members_of_read_state_still_reach_their_own_outcome`, `::test_the_gates_read_state_enum_matches_the_matrix_and_the_envelope_schema` |
+| CR-03 — `MODULE_NAME_BY_STREAM` read by no code path | Fixed | `e19566e534` | `::test_an_envelope_declaring_one_streams_id_and_anothers_module_is_refused` (real data), `::test_a_module_that_is_not_the_expected_streams_own_is_refused` (5 values), `::test_an_envelope_missing_the_module_field_entirely_is_refused`, `::test_each_streams_own_module_name_still_passes_the_binding_check` |
+
+Every driving test above was observed **RED against the unrepaired gate** before its fix landed.
+Each fix carries a boundary control, so none could be satisfied by a guard that simply refuses
+everything.
+
+**The composite fail-open is closed.** The four-row mutation table this review's Summary records
+was re-run against the repaired gate, degrading the same fields in the same order:
+
+| Mutation | Gate, before | Gate, after |
+|---|---|---|
+| baseline | `BLOCKED`, 3 refusals | `BLOCKED`, 3 refusals |
+| `anchor_status = {}` on ruby + cpp3 | `BLOCKED`, 1 refusal | `BLOCKED`, 3 refusals |
+| \+ `read_state = "UNKNOWN"` on all three | `BLOCKED`, 1 refusal | `BLOCKED`, 3 refusals |
+| \+ AA4 `status = "wobble"` | **`RECOMMENDATION_PREPARED`, 0 refusals** | `BLOCKED`, 3 refusals |
+| ruby envelope relabelled `stream_id: "aa4"` | no refusal at all | `BLOCKED`, 3 refusals |
+
+The reporter no longer validates more than the fail-closed decider, which was this review's central
+finding. **The baseline is unchanged**: the `BLOCKED` outcome recorded at the CERT-03 checkpoint
+rested on the real, undegraded envelopes and still reproduces identically, so nothing about the
+recorded certification outcome is altered by this remediation.
+
+**One deliberate deviation from a suggested fix.** CR-01 additionally proposed restating B.1's first
+conjunct as `read_state != "RESOLVED" -> None` at check 5. With the enum guard in check 1 and check
+3 returning on the only other enum member, that line is a branch no input can drive and no test
+could cover — and this review's own IN-01 flags a dead clause elsewhere. The conjunct is instead
+discharged by a comment at check 5 naming the two checks that jointly enforce it and their driving
+tests, per CLAUDE.md's rule to name the executable check rather than assert a control in prose.
+
+**Not addressed here.** The 9 warnings and 7 info findings are untouched, including WR-07 (`ruff
+check` never enforced the declared `line-length = 100`, because E501 is not in ruff's default
+select) and the verifier's W-2 and W-3. WR-05's lockstep requirement *was* honoured — the test-local
+permissive variant was updated alongside each fix, so its "every other check is reproduced
+unchanged" claim remains true — but the duplication WR-05 objects to remains.
 
 ## Summary
 

@@ -18,11 +18,18 @@ vocabulary_constraint).
 from __future__ import annotations
 
 import copy
+import json
+from pathlib import Path
 
 import pytest
 
 import hayes_verify.portfolio_certification_gate as gate_module
-from hayes_verify import stream_adapter_aa4, stream_adapter_cpp3, stream_adapter_ruby
+from hayes_verify import (
+    portfolio_coverage_matrix,
+    stream_adapter_aa4,
+    stream_adapter_cpp3,
+    stream_adapter_ruby,
+)
 from hayes_verify.portfolio_certification_gate import (
     CERTIFICATION_ENVELOPE_MALFORMED,
     CERTIFICATION_ENVELOPE_SCHEMA_VERSION_DRIFTED,
@@ -440,6 +447,12 @@ def _permissive_refusal_skipping_the_read_state_check(envelope, expected_stream_
         return CERTIFICATION_ENVELOPE_MALFORMED
     if envelope.get("stream_id") != expected_stream_id:
         return CERTIFICATION_ENVELOPE_MALFORMED
+    # Check 1's enum guard is reproduced, not skipped: the one check this variant removes is check 3
+    # below, the `read_state == "BLOCKED"` unreadable branch. Constraining the token to the enum and
+    # deciding what a `BLOCKED` token means are two different checks, and only the second is the
+    # permissiveness under test here.
+    if envelope.get("read_state") not in gate_module.READ_STATES:
+        return CERTIFICATION_ENVELOPE_MALFORMED
 
     if envelope.get("schema_version") != ENVELOPE_SCHEMA_VERSION:
         return CERTIFICATION_ENVELOPE_SCHEMA_VERSION_DRIFTED
@@ -686,6 +699,68 @@ def test_the_anchor_durability_branch_still_decides_both_well_formed_cases():
         )
         == CERTIFICATION_STREAM_EVIDENCE_INCOMPLETE
     )
+
+
+@pytest.mark.parametrize(
+    ("case", "read_state"),
+    [
+        ("case_drifted", "blocked"),
+        ("unrecognised_token", "UNKNOWN"),
+        ("empty_string", ""),
+        ("null", None),
+        ("non_string", 42),
+    ],
+)
+def test_a_read_state_outside_the_schema_enum_is_refused_rather_than_evaluated(case, read_state):
+    """CR-01's driving test. `_REQUIRED_ENVELOPE_KEYS` required `read_state` to be *present* and
+    check 3 compared it to the single literal `"BLOCKED"`; nothing constrained it to the envelope
+    schema's own two-member enum. Every other value -- case drift, an unrecognised token, the empty
+    string, `None`, a non-string -- fell through checks 3, 4 and 5 and was evaluated exactly as if
+    the stream had been read successfully. Under this module's own stated threat model (its
+    docstring calls the three envelopes "untrusted data arriving from outside this module's own
+    capability boundary") an unrecognised read state is precisely the input the gate must refuse.
+    The sibling module already gets this right at `portfolio_coverage_matrix.py:146-147`."""
+    from hayes_verify.portfolio_certification_gate import _certification_refusal_for_stream
+
+    envelope = _clean_envelope("aa4")
+    envelope["read_state"] = read_state
+    assert _certification_refusal_for_stream(envelope, "aa4") == CERTIFICATION_ENVELOPE_MALFORMED, (
+        f"a read_state outside the schema enum ({case}) must be refused as malformed, never "
+        f"evaluated as if the stream had been read successfully"
+    )
+
+
+def test_both_enum_members_of_read_state_still_reach_their_own_outcome():
+    """CR-01's boundary control: the new enum guard must not swallow either legitimate token.
+    `RESOLVED` still reaches checks 4 and 5 (producing no refusal on an otherwise clean envelope),
+    and `BLOCKED` still produces `CERTIFICATION_STREAM_UNREADABLE` at check 3 -- without this the
+    fix above could be satisfied by a guard that refused every read state."""
+    from hayes_verify.portfolio_certification_gate import _certification_refusal_for_stream
+
+    resolved = _clean_envelope("aa4")
+    assert resolved["read_state"] == "RESOLVED"
+    assert _certification_refusal_for_stream(resolved, "aa4") is None
+
+    blocked = _clean_envelope("aa4")
+    blocked["read_state"] = "BLOCKED"
+    assert _certification_refusal_for_stream(blocked, "aa4") == CERTIFICATION_STREAM_UNREADABLE
+
+
+def test_the_gates_read_state_enum_matches_the_matrix_and_the_envelope_schema():
+    """CR-01's duplicate-then-cross-check leg, the discipline this module's own `STREAM_IDS` /
+    `MODULE_NAME_BY_STREAM` / `ENVELOPE_SCHEMA_VERSION` constants already carry: the gate cannot
+    import the sibling module or read a file without breaking its import closure of exactly
+    `{__future__, typing}`, so `READ_STATES` is duplicated there and pinned here against both the
+    sibling module's own copy and the envelope schema's own `read_state` enum -- the single source
+    of truth neither copy may drift from."""
+    schema = json.loads(
+        (Path(__file__).resolve().parents[1] / "schemas" / "stream_portfolio_envelope.schema.json")
+        .read_text(encoding="utf-8")
+    )
+    schema_enum = schema["properties"]["read_state"]["enum"]
+
+    assert list(gate_module.READ_STATES) == schema_enum
+    assert gate_module.READ_STATES == portfolio_coverage_matrix.READ_STATES
 
 
 def test_no_certification_refusal_rests_on_another_streams_authority(envelopes):

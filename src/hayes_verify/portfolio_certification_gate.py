@@ -99,6 +99,14 @@ MODULE_NAME_BY_STREAM: Final[dict[str, str]] = {
 # CERTIFICATION_ENVELOPE_MALFORMED -- the lookup cannot honestly proceed on anything looser.
 RECORDED_STATUS_FIELD_PATH: Final[str] = "status"
 
+# The envelope schema's own `read_state` enum, duplicated here rather than derived for the same
+# reason ENVELOPE_SCHEMA_VERSION above is: this module cannot import an adapter or read a file
+# without breaking its import closure of exactly {__future__, typing}. Cross-checked against both
+# the sibling module's own copy and the schema's own enum -- the single source of truth neither
+# copy may drift from -- by tests/test_portfolio_certification_gate.py::
+# test_the_gates_read_state_enum_matches_the_matrix_and_the_envelope_schema.
+READ_STATES: Final[tuple[str, str]] = ("RESOLVED", "BLOCKED")
+
 # This gate's own pinned judgement about which recorded status tokens are blocking, per stream --
 # never a statement about the stream's own record (D9-12). AA4's own recorded status is a single
 # lowercase token this module pins directly; Ruby's and CPP3's own recorded status tokens are
@@ -173,6 +181,15 @@ def _certification_refusal_for_stream(envelope: Any, expected_stream_id: str) ->
         return CERTIFICATION_ENVELOPE_MALFORMED
     if envelope.get("stream_id") != expected_stream_id:
         return CERTIFICATION_ENVELOPE_MALFORMED
+    # The token is constrained to the schema's own enum here, in check 1, where the shape checks
+    # live -- not left to check 3's single `== "BLOCKED"` comparison. Every other value (case drift,
+    # an unrecognised token, the empty string, None, a non-string) previously fell through checks 3,
+    # 4 and 5 and was evaluated exactly as if the stream had been read successfully (09-REVIEW.md
+    # CR-01). Enforcing check: tests/test_portfolio_certification_gate.py::
+    # test_a_read_state_outside_the_schema_enum_is_refused_rather_than_evaluated, with
+    # ::test_both_enum_members_of_read_state_still_reach_their_own_outcome as its boundary control.
+    if envelope.get("read_state") not in READ_STATES:
+        return CERTIFICATION_ENVELOPE_MALFORMED
 
     # Check 2: schema_version drift, before every other field read.
     if envelope.get("schema_version") != ENVELOPE_SCHEMA_VERSION:
@@ -203,6 +220,16 @@ def _certification_refusal_for_stream(envelope: Any, expected_stream_id: str) ->
     # Check 5: anchor durability (the B.1 definition of "incomplete" -- read_state RESOLVED, own
     # recorded status not blocking, and the pinned commit reachable from no ref and an ancestor of
     # nothing).
+    #
+    # B.1's first conjunct (09-04-PLAN.md:107-110's `read_state == "RESOLVED"`) is not restated here
+    # because it is already enforced, jointly and exhaustively, by two earlier checks: check 1
+    # refuses any token outside READ_STATES, and check 3 returns on the only other member. Control
+    # reaches this line only when read_state is exactly "RESOLVED", so a restatement would be a
+    # branch no input can drive and no test could cover -- see 09-REVIEW.md CR-01, whose suggested
+    # restatement this comment discharges by naming the enforcing checks instead (CLAUDE.md
+    # § Threat models: name the executable check, never assert the control in prose). The two checks
+    # are driven by ::test_a_read_state_outside_the_schema_enum_is_refused_rather_than_evaluated and
+    # ::test_both_enum_members_of_read_state_still_reach_their_own_outcome respectively.
     anchor_status = envelope.get("anchor_status")
     if not isinstance(anchor_status, dict):
         return CERTIFICATION_ENVELOPE_MALFORMED

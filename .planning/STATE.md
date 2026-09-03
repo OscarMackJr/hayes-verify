@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: Maintenance/Cleanup
-status: "Roadmapped — awaiting /gsd:plan-phase 10"
-stopped_at: Phase 10 context gathered
-last_updated: "2026-09-03T21:28:39.663Z"
-last_activity: 2026-09-03 — Completed quick task 260903-os4: anchor reachability guard shipped (D7-02 re-opened by developer, guarded not repaired)
+status: executing
+stopped_at: Phase 10 planned — ready to execute
+last_updated: "2026-09-03T23:18:03.793Z"
+last_activity: 2026-09-03 -- Phase 10 planning complete
 progress:
   total_phases: 10
   completed_phases: 9
-  total_plans: 77
+  total_plans: 82
   completed_plans: 77
-  percent: 100
+  percent: 94
 ---
 
 # Project State
@@ -29,10 +29,10 @@ re-presented. Phases continue from 10.
 
 ## Current Position
 
-Phase: 10 of 14 (Envelope Boundary Agreement) — not yet planned
-Plan: —
-Status: Roadmapped — awaiting /gsd:plan-phase 10
-Last activity: 2026-09-03 — Completed quick task 260903-os4: anchor reachability guard shipped (D7-02 re-opened by developer, guarded not repaired)
+Phase: 10 of 14 (Envelope Boundary Agreement) — planned, 5 plans in 5 sequential waves
+Plan: none started — next is 10-01 (degradation table, ends deliberately RED per D10-13)
+Status: Ready to execute
+Last activity: 2026-09-03 -- Phase 10 planning complete
 
 ## Performance Metrics
 
@@ -163,9 +163,9 @@ New decisions accumulate below this line as the next milestone executes.
 
 ### Pending Todos
 
-- Run `/gsd:plan-phase 10` to plan Phase 10 (Envelope Boundary Agreement), the first v2.1 phase.
-  ROADMAP.md's v2.1 section (Phases 10-14) and REQUIREMENTS.md's traceability table are both
-  written; no plan files exist yet for any v2.1 phase.
+- ~~Run `/gsd:plan-phase 10`~~ **DONE 2026-09-03.** Phase 10 planned: 5 plans, 13 tasks, 5
+  sequential waves, verified by the plan-checker on iteration 2 (0 blockers, 0 warnings). Next:
+  `/gsd:execute-phase 10`. Phases 11-14 remain unplanned.
 
 ### Blockers/Concerns
 

@@ -100,10 +100,19 @@ closing GAP-1 and verifier W-2's unreachable check-4 arm for ruby and cpp3.
 **Plans**: 5 plans
 
 Plans:
+**Wave 1**
 - [ ] 10-01-PLAN.md — 8x5 degradation table, agreement harness, and the pre-fix RED observation
+
+**Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 10-02-PLAN.md — the strict-union module edits and the D10-16 three-site fixture repair
+
+**Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 10-03-PLAN.md — the D10-06 AST field-set gate and its non-vacuity controls
+
+**Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 10-04-PLAN.md — check-4 unreachability (structural + driven) and the three-leg sweep regression
+
+**Wave 5** *(blocked on Wave 4 completion)*
 - [ ] 10-05-PLAN.md — 10-BOUNDARY-DECISIONS.md and the phase-closing verification pass
 
 ### Phase 11: Controls That Actually Enforce

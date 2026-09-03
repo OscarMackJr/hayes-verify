@@ -70,7 +70,7 @@ discharged when every requirement decomposing from it is verified.
 
 - [x] **CERT-01**: A technical coverage matrix reports per-stream coverage without asserting a
       portfolio-level PASS
-- [ ] **CERT-02**: The portfolio certification gate is distinct from every stream's own gate and
+- [x] **CERT-02**: The portfolio certification gate is distinct from every stream's own gate and
       fails closed when any stream is incomplete, unreadable, or blocked
 - [ ] **CERT-03**: Portfolio certification is a human ruling. The layer prepares a recommendation
       and never records a ruling; where no ruling has been given, the record says so
@@ -121,7 +121,7 @@ newly tempting to cross:
 | REF-02 | Phase 8. Identity Preservation & Non-Substitution | Complete |
 | REF-03 | Phase 8. Identity Preservation & Non-Substitution | Complete |
 | CERT-01 | Phase 9. Coverage Matrix & Portfolio Certification Gate | Complete |
-| CERT-02 | Phase 9. Coverage Matrix & Portfolio Certification Gate | Planned |
+| CERT-02 | Phase 9. Coverage Matrix & Portfolio Certification Gate | Complete |
 | CERT-03 | Phase 9. Coverage Matrix & Portfolio Certification Gate | Planned |
 
 *Filled by the roadmap.*

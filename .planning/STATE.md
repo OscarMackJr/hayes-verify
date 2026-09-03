@@ -4,14 +4,14 @@ milestone: v2.0
 milestone_name: Portfolio Convergence
 status: executing
 stopped_at: Completed 09-03-PLAN.md
-last_updated: "2026-09-02T23:36:37.061Z"
-last_activity: 2026-09-02
+last_updated: "2026-09-03T00:15:25.630Z"
+last_activity: 2026-09-03
 progress:
   total_phases: 3
   completed_phases: 2
   total_plans: 24
-  completed_plans: 20
-  percent: 83
+  completed_plans: 21
+  percent: 88
 ---
 
 # Project State
@@ -26,14 +26,14 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 ## Current Position
 
 Phase: 09 (coverage-matrix-portfolio-certification-gate) — EXECUTING
-Plan: 4 of 7
+Plan: 5 of 7
 Status: Ready to execute
   developer's verbatim response was "Decline to rule now". Recorded as RULING NOT PERFORMED under
   Task 3's own heading in 07-10-SUMMARY.md, with no reason stated and none inferred. Per
   D3-29/D4-15 semantics a question presented and declined is terminal, not pending, so this does
   not block Phase 7. The D7-02 anchor question remains open, terminally. See
   .planning/phases/07-stream-evidence-readers/07-10-SUMMARY.md and CLAUDE.md § Human checkpoints.
-Last activity: 2026-09-02
+Last activity: 2026-09-03
 
 ## Performance Metrics
 
@@ -132,6 +132,7 @@ Last activity: 2026-09-02
 | Phase 09 P01 | 40min | 2 tasks | 1 files |
 | Phase 09 P02 | 70min | 3 tasks | 5 files |
 | Phase 09 P03 | 46min | 3 tasks | 1 files |
+| Phase 09 P04 | 50min | 3 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -297,6 +298,8 @@ Recent decisions affecting current work:
 - [Phase 09-03]: Verdict-token fragment constants renamed to numbered _VERDICT_TOKEN_{ONE,TWO,THREE,FOUR}_FRAGMENTS -- the original PASS/FAIL/APPROVED/CERTIFIED-named constants spelled their own tokens contiguously in the identifier itself, the exact self-inclusion failure D9-08 exists to prevent, caught by this plan's own acceptance-criteria grep before any commit
 - [Phase 09-03]: _derive_reason_prefix computes each stream's reason-code prefix as the longest common leading substring of PRIMARY_REASON_PRECEDENCE rather than typing PORT_AA4_/PORT_RB_/PORT_CPP3_ as literals, per the plan's explicit instruction that the assertion cannot drift from the source of truth
 - [Phase 09-03]: _ARITHMETIC_EXEMPTIONS measured empty against the real tree -- _PortfolioArithmeticVisitor finds zero arithmetic or forbidden-callee nodes anywhere in src/hayes_verify/portfolio_*.py today; left genuinely empty rather than assumed
+- [Phase 09-04]: Executed B.1/B.2/B.3 exactly as 09-04-PLAN.md's <planner_decisions> fixed them: incomplete means a durable-anchor check on a RESOLVED, non-blocked envelope; classify-never-raise; envelope schema_version pinned at 1.1.0 and checked second
+- [Phase 09-04]: Status-entry-count-not-exactly-one check moved to run lazily inside check 4's own recorded-status lookup rather than unconditionally in check 1's malformation guard — a first draft misclassified a genuinely BLOCKED envelope (legitimately empty stream_recorded_state) as CERTIFICATION_ENVELOPE_MALFORMED instead of CERTIFICATION_STREAM_UNREADABLE, reordering checks 1 and 3 in the direction the plan's own ordering rationale forbids -- self-caught during Task 2 before any commit
 
 ### Pending Todos
 
@@ -378,7 +381,7 @@ Items acknowledged and carried forward from previous milestone close:
 
 ## Session Continuity
 
-Last session: 2026-09-02T23:36:36.979Z
+Last session: 2026-09-03T00:10:13.532Z
 Stopped at: Completed 09-03-PLAN.md
 criteria**, 0 gaps, 0 blockers. Every claim re-measured against the live tree at `96b274e060`
 rather than quoted from SUMMARYs: the ten gates the implementation review cites were re-run

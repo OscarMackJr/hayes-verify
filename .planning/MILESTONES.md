@@ -1,5 +1,84 @@
 # Milestones
 
+## v2.0 Portfolio Convergence (Shipped: 2026-09-03)
+
+**Phases completed:** 3 phases, 24 plans, 41 tasks
+**Requirements:** 14/14 verified (ADAPT-01..05, IDENT-01..03, REF-01..03, CERT-01..03), discharging
+anchors PORT-01..04
+**Suite:** 1184 passed, 0 failed, 0 skipped · **Code:** 8 new modules, 4 new schemas, +14,388 lines
+across `src`/`tests`/`schemas` · **Timeline:** 2026-09-01 → 2026-09-03, 161 commits
+**Audit:** `milestones/v2.0-MILESTONE-AUDIT.md` — status `tech_debt` (no blockers)
+
+**Delivered:** a read-only federated assurance layer across the AA4, Ruby and C++ streams that
+references each stream's committed evidence rather than creating any, and decides — fail-closed —
+whether the portfolio can be recommended for certification, without ever recording a ruling.
+
+**Key accomplishments:**
+
+- A read-only git-object provider behind a four-verb allowlist (`cat-file`, `rev-parse`,
+  `for-each-ref`, `merge-base`), plus three pure stream adapters whose transitive import closure is
+  exactly `{__future__, typing}` — each transcribing its stream's recorded state from committed
+  objects at a pinned commit, with no recomputation, no consistency check, and no curation.
+- Citation resolution proven against the real object store: Ruby's cited blob verified equal to the
+  sha256 its own record states, CPP3's seven citations resolved with a new
+  `PORT_CPP3_CITATION_SET_DIVERGED` code that fails closed in either direction, and unresolvable /
+  ambiguous / malformed OIDs each producing their own distinct governed `BLOCKED` — every negative
+  control observed genuinely RED before being believed.
+- `stream_identity_authority.py` — IDENT-03's callable predicate (`Claim`, `Verdict`,
+  `derive_authority_stream`, `evaluate_claim`), giving the milestone's hard boundary an executable
+  form: a CPP3 or RB-6G18 result cannot satisfy an AA4 assertion.
+- `tests/test_stream_mutation_proof.py` — an 18-object byte-identity comparison and a
+  ref-count/working-tree attestation bracketing a real full-layer run, both legs independently
+  observed RED against a throwaway scratch repository before being trusted (REF-02, REF-03).
+- CERT-01's `portfolio_coverage_matrix.py` and CERT-02's distinct, refusal-only
+  `portfolio_certification_gate.py` — "the matrix reports; the gate decides" — each with its own
+  JSON Schema, per-cell `const` provenance bindings, and an AST anti-fusion gate proving no value is
+  derived by arithmetic across two streams.
+- CERT-03 held honestly: a prepared, explicitly non-binding recommendation whose every section-1
+  figure names the re-runnable command it was measured with, a four-state record gate
+  (RULED / NOT PERFORMED / PARTIAL / DEFECT), and the developer's blocking checkpoint response — a
+  decline — recorded verbatim in the not-performed shape rather than invented.
+
+**Post-phase remediation (2026-09-03).** Phase 9's code-review gate found three critical fail-open
+paths in the certification gate, independently reproduced against the real envelopes: with fields
+degraded rather than falsified, the gate returned `RECOMMENDATION_PREPARED` with zero refusals. The
+developer dispositioned them *fix all three now*; closed in `5e60ddf61d`, `9a07ef8ac2`,
+`e19566e534`, each with driving tests observed RED first. The recorded `BLOCKED` outcome on the
+real, undegraded envelopes is unchanged. The lesson, recorded in `09-SECURITY.md` Finding 1: the
+threat at that boundary *was* identified and *did* have a named, passing control — but "never
+raises" and "fails closed" are different properties, and only the first was tested.
+
+### Known Gaps at Close
+
+Accepted as tech debt, carried to the maintenance/cleanup milestone. None blocks the milestone.
+
+- 16 open findings in `09-REVIEW.md` (9 warning, 7 info). Sharpest: **WR-07** — `ruff check` has
+  never enforced this project's declared `line-length = 100`, because E501 is not in ruff's default
+  select, so every plan's lint acceptance criterion across nine phases passed over 18 over-length
+  lines.
+- **GAP-1** — the matrix/gate boundary-validation asymmetry is narrowed but not closed, and runs in
+  both directions (matrix stricter on `identity`/`citations`; gate stricter on anchor member types
+  and status-entry count). Not reachable from any real adapter output.
+- **GAP-2** — IDENT-03's predicate has no production caller, by documented design; protection is
+  structural-by-absence rather than by check. `09-CONTEXT.md:391-394` and `09-02-PLAN.md:110-118`
+  contradict each other on this point.
+- **WARNING-1** — `stream_portfolio_reader._REASON_PREFIX_BY_STREAM`'s comment credits a cross-check
+  that does not exist; the table gates `_verify_envelope_provenance` in production.
+- **Phase 7 has no `SECURITY.md`** — the only phase of nine without one.
+- 11 of 19 v1.0 tech-debt items remain undischarged; D4-15, D5-13 and D7-02 remain terminally
+  declined.
+
+**Known deferred items at close:** 0. The pre-close audit flagged 2 quick tasks as incomplete;
+both (`260828-cvw`, `260901-ejo`) have SUMMARY files and are recorded complete in STATE.md with
+commits `047e17c116` and `f93b11cec3`. They lack a `status:` frontmatter field, which is what the
+scanner reads — a tooling false positive, not open work.
+
+**Standing hazard, unrepaired by decision:** the Ruby and C++ evidence commits are reachable from no
+ref; the detached HEAD of `C:/temp/hayes-rb0-benchmark` is the sole reachability root for both. The
+`v2.0` tag does not close this — it anchors this repository's HEAD, not those two commits.
+
+---
+
 ## v1.0 Complete AA4 work - D8 implementation and readiness (Shipped: 2026-09-01)
 
 **Phases completed:** 6 phases, 53 plans, 114 tasks

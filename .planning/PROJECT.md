@@ -16,7 +16,20 @@ A missing target identity, reviewer authority, evidence, runtime binding, or
 execution authorization must always produce a **governed stop** — never an
 inferred PASS or FAIL.
 
-## Current Milestone: v2.0 Portfolio Convergence
+## Current Milestone: none — v2.0 shipped 2026-09-03
+
+Both defined milestones are shipped. The next one is not yet scoped; `/gsd:new-milestone` defines
+it. Two candidates are already named and sized:
+
+- **A maintenance / cleanup milestone.** The debt v2.0 closed over, enumerated in
+  [`milestones/v2.0-MILESTONE-AUDIT.md`](./milestones/v2.0-MILESTONE-AUDIT.md) and summarised under
+  § Context below. This is where the developer's 2026-09-03 deferral of the CERT-03 certification
+  decisions was directed.
+- **D9-01..03 — the one-run request package.** Still blocked on the same four prerequisites v1.0
+  enumerated, none of which this repository can change. It has not become more buildable.
+
+<details>
+<summary>v2.0 milestone goal and target features (shipped — click to expand)</summary>
 
 **Goal:** A read-only federated assurance layer across the AA4, Ruby, and C++ streams that
 references each stream's committed evidence rather than creating any, behind a distinct portfolio
@@ -51,20 +64,37 @@ not reaching across repositories.
 closed Ruby and C++ streams are never reworked. The layer references; it never re-derives. PORT-02
 is what enforces this.
 
+All four target features shipped. See
+[`milestones/v2.0-ROADMAP.md`](./milestones/v2.0-ROADMAP.md).
+
+</details>
+
 ## Current State
+
+**Shipped: v2.0 — Portfolio Convergence (2026-09-03).** 3 phases, 24 plans, 41 tasks, 14/14
+requirements, discharging anchors PORT-01..04. A read-only federated assurance layer now reads all
+three streams from committed Git objects and decides, fail-closed, whether the portfolio can be
+recommended for certification — without ever recording a ruling. 8 new modules and 4 new schemas;
+the five pure ones carry a transitive import closure of exactly `{__future__, typing}`.
+
+Suite: **1184 passed, 0 failed, 0 skipped**. Audit status `tech_debt` — every requirement met, no
+blockers, debt enumerated rather than smoothed over.
+
+The milestone's sharpest lesson is recorded in
+[`phases/09-coverage-matrix-portfolio-certification-gate/09-SECURITY.md`](./phases/09-coverage-matrix-portfolio-certification-gate/09-SECURITY.md)
+Finding 1: the certification gate's trust boundary *was* correctly identified in the threat model,
+*did* carry a named and passing control, and still leaked three fail-open paths — because "never
+raises" and "fails closed" are different properties and only the first was tested. Two independent
+gates (goal verification, 15/15; the review's own six malformed shapes) both passed the defective
+code. Found by code review, reproduced by hand, fixed the same day.
 
 **Shipped: v1.0 — AA4 D8 Implementation & Readiness (2026-09-01).** 6 phases, 53 plans, 114 tasks,
 33/33 requirements. The four approved static-only modules exist, the D8 gate is closed by a written
 implementation review and a corrected readiness declaration, and a fresh one-run authorization is
-now *requestable* — which was the milestone's entire purpose.
+now *requestable* — which was the milestone's entire purpose. Suite at close: 765 passed
+(778 at `v1.0.1`).
 
-Suite: **765 passed, 0 failed, 0 skipped**, identical under `-p tests.aa4_suite_netblock`. Roughly
-4,000 lines of AA4 module source under ~15,600 lines of test and gate code — a ratio that is itself
-the design: this milestone shipped almost no behaviour and a great deal of proof.
-
-**Next milestone: not yet defined.** D9 (one-run request package) is the natural successor and v1.0's
-readiness declaration already enumerates its four prerequisites — none of which is inside this
-repository's power to change. `/gsd:new-milestone` scopes it.
+**Next milestone: not yet defined.** See § Current Milestone above for the two named candidates.
 
 <details>
 <summary>v1.0 milestone goal and target features (shipped — click to expand)</summary>
@@ -100,25 +130,34 @@ All six shipped. See [`milestones/v1.0-ROADMAP.md`](./milestones/v1.0-ROADMAP.md
 - ✓ Run orchestration able to seal a complete blocked run — v1.0 (ORCH-01..06)
 - ✓ Fixture tests for every new module, proven offline — v1.0 (TEST-01..04)
 - ✓ Implementation review and corrected readiness closing D8 — v1.0 (GATE-01..05)
+- ✓ Read-only federated assurance layer across AA4, Ruby, and C++ — v2.0 (PORT-01, via ADAPT-01..05)
+- ✓ Each stream's immutable target, authorization, reviewer, evidence, and certification preserved
+  unchanged — v2.0 (PORT-02, via IDENT-01..03)
+- ✓ The layer references stream evidence and approvals rather than creating them — v2.0 (PORT-03,
+  via REF-01..03), proven by an 18-object byte-identity comparison bracketing a real full-layer run
+- ✓ Technical coverage matrix and certification behind a distinct portfolio gate — v2.0 (PORT-04,
+  via CERT-01..03)
+
+All four v2.0 anchors are discharged in the strict sense this project defined: *an anchor is
+discharged when every requirement decomposing from it is verified*. All 14 were.
 
 ### Active
 
 <!-- Current scope. Building toward these. Fresh REQ-IDs come with the next milestone. -->
 
-*v1.0 shipped every prior Active requirement. v2.0's scope is PORT-01..04, promoted from Deferred on
-2026-09-01 and re-sequenced ahead of D9 — see § Current Milestone for why.*
+*Both v1.0 and v2.0 shipped every requirement in their scope. There is no active milestone; the two
+entries below are candidates awaiting `/gsd:new-milestone`, not committed scope.*
 
-- **PORT-01**: Read-only federated assurance layer across AA4, Ruby, and C++
-- **PORT-02**: Layer preserves each stream's immutable target, authorization, reviewer, evidence,
-  and certification
-- **PORT-03**: Layer references stream evidence and approvals rather than creating them
-- **PORT-04**: Technical coverage matrix and executive certification behind a distinct portfolio
-  certification gate
-
-- **Deferred — D9-01..03 (One-Run Request Package):** assemble the artifact set a fresh one-run
+- **Candidate — maintenance / cleanup.** Discharge the debt v2.0 closed over. Named contents: the
+  16 open findings in `09-REVIEW.md` (WR-07 first — `ruff` has never enforced the declared
+  `line-length = 100`); cross-phase GAP-1, GAP-2 and WARNING-1; Phase 7's missing `SECURITY.md`; the
+  11 undischarged v1.0 tech-debt items; and the CERT-03 certification decisions the developer
+  deferred here on 2026-09-03. This is the successor with actual, enumerated work in it.
+- **Candidate — D9-01..03 (One-Run Request Package):** assemble the artifact set a fresh one-run
   authorization request requires, bound to a reconstructed and verified target tuple, submission
-  remaining a human governance action. Blocked on four external prerequisites v1.0 enumerated, none
-  of which this repository can change. Deferred behind PORT rather than ahead of it.
+  remaining a human governance action. Still blocked on the same four external prerequisites v1.0
+  enumerated, none of which this repository can change. v2.0 did not move it: no authorization was
+  issued, requested, or consumed, and AA4 executions remain 0.
 
 ### Out of Scope
 
@@ -131,8 +170,10 @@ All six shipped. See [`milestones/v1.0-ROADMAP.md`](./milestones/v1.0-ROADMAP.md
 - **D9 and the one-run request package** — a downstream milestone; D8 closed in v1.0, but D9's four prerequisites are all outside this repository's power, so it stays deferred behind v2.0 rather than ahead of it
 - **DPAPI secure-edit-helper repair (`0x8009000B` / `NTE_BAD_KEY_STATE`)** — an environment provisioning prerequisite handled through the helper's approved setup path, not a code deliverable; no DPAPI key copying or profile-protection deletion
 - **Target revision selection or replacement** — the target tuple is immutable and reconstructed from Git objects, never chosen
-- **Ruby (RB-6G18) and C++ (CPP3) work** — closed streams; their authority is not AA4 authority
-- ~~**Portfolio convergence layer** — planned for after D9~~ — **promoted to v2.0 scope on 2026-09-01** and re-sequenced ahead of D9; still read-only and fail-closed, and still **not active authority**. The read-only, fail-closed, and not-active-authority constraints survive the promotion unchanged — only the ordering changed
+- **Ruby (RB-6G18) and C++ (CPP3) work** — closed streams; their authority is not AA4 authority. v2.0 *read* both and changed neither: the 18-object byte-identity proof is what makes that checkable rather than asserted
+- ~~**Portfolio convergence layer** — planned for after D9~~ — **shipped as v2.0 on 2026-09-03**. Promoted from Deferred and re-sequenced ahead of D9 on 2026-09-01; the read-only, fail-closed, and not-active-authority constraints survived the promotion unchanged, and survived delivery — `RECOMMENDATION_PREPARED` states only that a recommendation is prepared, never that one was performed
+- **Re-deriving, re-running, or re-certifying any stream result** — carried in from v2.0's own requirements. The layer references. This is the constraint IDENT-03 and REF-01..03 exist to enforce, and it does not lapse now that v2.0 has shipped
+- **Portfolio certification recorded by an agent** — CERT-03. An agent may prepare a recommendation; it may not rule. Held: the one blocking checkpoint was genuinely put and genuinely declined, and the decline is what the record says
 - **Wave 2D evaluator registry work** — unrelated pre-existing workstream in this same worktree
 
 ## Context
@@ -173,6 +214,43 @@ sanctioned first-party import (D4-08). Governance records live under `docs/`.
   N1/N2)** — both read bytes and are `-text` pinned, with negative controls. A third finding closed
   with them: the contract freeze pin hashed two unpinned schemas and passed only on one machine.
 - Two false statements in shipped governance record prose (WR-04, WR-03) await human disposition.
+
+**The v2.0 portfolio layer.** Eight new modules under `src/hayes_verify/`: three pure stream
+adapters (`stream_adapter_{aa4,ruby,cpp3}.py`), one deliberately impure read-only git provider
+(`stream_git_object_provider.py`, four-verb allowlist), the composition root
+(`stream_portfolio_reader.py`), IDENT-03's predicate (`stream_identity_authority.py`), and Phase 9's
+reporter/decider pair (`portfolio_coverage_matrix.py`, `portfolio_certification_gate.py`). Five are
+pure with a closure of exactly `{__future__, typing}`. Four new schemas. Suite 778 → 1184.
+
+**Known debt carried past v2.0.** Recorded in full in
+[`milestones/v2.0-MILESTONE-AUDIT.md`](./milestones/v2.0-MILESTONE-AUDIT.md); the load-bearing ones:
+
+- **WR-07** — `ruff check` has never enforced this project's declared `line-length = 100`, because
+  E501 is not in ruff's default select. Every plan's lint acceptance criterion across nine phases
+  passed over 18 over-length lines. The cheapest real fix in the backlog.
+- **GAP-1** — the matrix/gate boundary-validation asymmetry is narrowed but not closed and now runs
+  both ways. Not reachable from any real adapter output, which is the same caveat the three fixed
+  criticals carried before they were fixed.
+- **GAP-2** — IDENT-03's predicate has no production caller (deliberate: importing it would break
+  the gate's exact import closure). Protection is structural-by-absence — nothing reads
+  `cross_stream_assertions` — rather than by check. `09-CONTEXT.md:391-394` and
+  `09-02-PLAN.md:110-118` contradict each other on this and were never reconciled.
+- **WARNING-1** — `stream_portfolio_reader._REASON_PREFIX_BY_STREAM`'s comment credits a
+  cross-check that does not exist; the table gates `_verify_envelope_provenance` in production. Same
+  class as the CR-03 defect fixed in Phase 9 — the second instance of that pattern found in one day.
+- **Phase 7 has no `SECURITY.md`** — the only phase of nine without one.
+- SUMMARY frontmatter `requirements_completed` names only 5 of 14 v2.0 REQ-IDs (Phase 8: none), so
+  it is not a usable coverage signal; the audit verified coverage from VERIFICATION.md instead.
+
+**Standing operational hazard (D7-02), unrepaired by decision.** The Ruby
+(`01954bdfa33b…`) and C++ (`b51c050f63…`) evidence commits are reachable from **no ref**. The
+detached HEAD of the sibling worktree `C:/temp/hayes-rb0-benchmark` is the sole reachability root
+for both; removing it, or running `git gc` afterwards, would leave Phases 7–9 with nothing to read
+for those two streams. Reported under D7-02 and deliberately not repaired — creating a ref is a
+repository mutation, and the layer's identity is that it creates nothing. The question was put to
+the developer on 2026-09-02 and declined. The `v2.0` tag does not close it: that tag anchors this
+repository's HEAD, not two commits in another worktree's history. Anyone maintaining this
+repository should treat that worktree as load-bearing.
 
 **Authorization ledger, carried forward unchanged.**
 
@@ -225,6 +303,11 @@ conflict, prefer the authoritative object and record the discrepancy.
 | Nyquist compliance ≠ gate strength | Phase 6's gates were 100% "covered" both before and after a fix pass that closed 4 criticals in them | ✓ Good — now stated explicitly in `06-VALIDATION.md` so the flag is not misread as a quality verdict |
 | Code review runs after verification, not before | Phases 2 and 3 both had review find critical defects in code that had already passed verification — the two gates ask different questions, verification with well-formed inputs and review with malformed ones | Validated in Phase 3: review found 3 criticals post-verification, incl. a corrupted evidence fixture yielding `READY_STATIC`/all-`PASS` |
 | A regression test must be observed failing against the pre-fix defect | A test never seen to fail proves nothing; this is the same class as a mitigation naming a gate that was never written | Validated in Phase 3: 03-06 found one of its own tests vacuous this way, and 03-07's gate file was proven by 9 neutralise-and-restore demonstrations |
+| PORT re-sequenced ahead of D9 (2026-09-01) | D9 rests on four prerequisites none of which this repository can change; PORT has no technical dependency on D9 and a layer citing AA4's `0 executions` is as valid as one citing a completed run | ✓ Good — v2.0 shipped in 3 days while D9's prerequisites are unchanged. Sequencing behind an ungateable gate would have bought nothing |
+| The matrix reports; the gate decides (D9-03) | Separating the reporting artifact from the deciding artifact keeps CERT-01's "no portfolio-level PASS" structural rather than conventional | ⚠️ Revisit — right split, but it created a *second* validation surface. The reporter validated strictly more than the fail-closed decider, which is precisely how the three CR fail-opens survived. GAP-1 shows the asymmetry is still live in both directions |
+| Phase 9's decision modules import nothing first-party, to keep an exact `{__future__, typing}` closure | The closure claim is checked by `import_closure`, which captures the top-level package name, so any first-party import breaks it | ⚠️ Revisit — bought a provable purity property, cost IDENT-03 its production caller (GAP-2). The predicate is consumed only at the test tier, and production protection is structural-by-absence rather than by check |
+| A mitigation's named check must be verified to *exist*, mechanically | Phase 1 shipped three rows naming gates nobody wrote | ✓ Good — Phase 9's audit resolved all 99 cited checks with zero misses. But existence is not sufficiency: T-9-j's check existed, passed, and still let three fail-opens through |
+| "Never raises" and "fails closed" are different properties | Learned the hard way: two independent gates passed a decider with three fail-open paths, because both probed garbage *values* and the defects were in missing and empty *fields* | ✓ Good — now the standing rule for any gate that must refuse: test absence and emptiness of every field the decision reads, not just wrong values |
 
 ## Evolution
 
@@ -244,4 +327,14 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-09-01 opening milestone v2.0 (Portfolio Convergence, PORT-01..04), promoted from Deferred and re-sequenced ahead of D9-01..03; v1.0 remains shipped and tagged at `v1.0` / `v1.0.1`, suite 778, 8 of 19 tech-debt items discharged. Previously updated: 2026-09-01 after the v1.0 milestone completed — 6 phases, 53 plans, 114 tasks, 33/33 requirements, suite 765 passed offline and identical under `-p tests.aa4_suite_netblock`. The D8 gate is closed by `docs/aa4-d8-implementation-review.md` and `docs/aa4-d8-corrected-readiness-declaration.md`. Both blocking human rulings were re-presented separately at Phase 6's GATE-02 on 2026-08-31 and independently declined ("Decline to rule now"), recorded as `RULING NOT PERFORMED` — terminal under D3-29/D4-15/D6-06 completion semantics, not pending; `sealed_blocked_record_persistence` correspondingly remains `explicitly still open` in the committed closure record. Milestone closed as `tech_debt` with the debt enumerated rather than smoothed over. AA4 executions remain 0.*
+*Last updated: 2026-09-03 after the v2.0 milestone completed — 3 phases, 24 plans, 41 tasks, 14/14
+requirements, suite 1184 passed / 0 failed / 0 skipped, discharging anchors PORT-01..04. Closed as
+`tech_debt` with the debt enumerated rather than smoothed over: 16 open Phase 9 review findings,
+cross-phase GAP-1/GAP-2/WARNING-1, Phase 7's missing SECURITY.md, and 11 undischarged v1.0 items.
+The CERT-03 blocking checkpoint was genuinely put on 2026-09-03 and genuinely declined, deferred to
+a future maintenance milestone, and recorded as `RULING NOT PERFORMED` with the developer's words
+verbatim — terminal under D3-29/D4-15 completion semantics, not pending. Three critical fail-open
+paths found by the post-phase review were dispositioned "fix all three now" and closed the same day;
+the recorded `BLOCKED` outcome on the real envelopes is unchanged. AA4 executions remain 0, no
+authorization was issued or consumed, and the D7-02 anchor exposure stands unrepaired by decision.
+Tagged `v2.0`. Previously updated: 2026-09-01 opening milestone v2.0 (Portfolio Convergence, PORT-01..04), promoted from Deferred and re-sequenced ahead of D9-01..03; v1.0 remains shipped and tagged at `v1.0` / `v1.0.1`, suite 778, 8 of 19 tech-debt items discharged. Previously updated: 2026-09-01 after the v1.0 milestone completed — 6 phases, 53 plans, 114 tasks, 33/33 requirements, suite 765 passed offline and identical under `-p tests.aa4_suite_netblock`. The D8 gate is closed by `docs/aa4-d8-implementation-review.md` and `docs/aa4-d8-corrected-readiness-declaration.md`. Both blocking human rulings were re-presented separately at Phase 6's GATE-02 on 2026-08-31 and independently declined ("Decline to rule now"), recorded as `RULING NOT PERFORMED` — terminal under D3-29/D4-15/D6-06 completion semantics, not pending; `sealed_blocked_record_persistence` correspondingly remains `explicitly still open` in the committed closure record. Milestone closed as `tech_debt` with the debt enumerated rather than smoothed over. AA4 executions remain 0.*

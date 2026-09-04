@@ -100,6 +100,30 @@ entry: `("status_entries[]", "value")`. Enforcing test:
 symmetric difference between both modules' derived field-read sets equals exactly this allowlist's
 union — not merely that the allowlist exists, but that it is the *only* asymmetry present.
 
+**Correction, 2026-09-04 (10-REVIEW.md CR-02).** The two paragraphs above name the one
+*field-read* asymmetry (`status_entries[0].get("value")`); they were silent on a larger *verdict*
+asymmetry beside it. This test file's own module docstring and `_predicates_agree`'s docstring
+(`tests/test_portfolio_envelope_boundary_agreement.py`) stated a wider, uncorrected claim — that
+the matrix and the gate "reach the same accept/refuse verdict on every envelope field either one
+reads," full stop. That claim is false, measured (10-REVIEW.md CR-02): on three legal,
+schema-valid values the matrix accepts and reports while the gate refuses, because the gate's
+checks 3–5 are the gate's own *decisions*, not boundary checks (the same D9-03 split Section 3's
+opening paragraph already invokes for check 4 alone, here shown to hold for checks 3 and 5 too):
+
+| Divergence | Stream(s) | Matrix | Gate | Agree |
+|---|---|---|---|---|
+| `read_state == "BLOCKED"` | aa4, ruby, cpp3 | accepts | `CERTIFICATION_STREAM_UNREADABLE` | No |
+| non-durable anchor (`anchor_status` both members `False`) | aa4, ruby, cpp3 | accepts | `CERTIFICATION_STREAM_EVIDENCE_INCOMPLETE` | No |
+| recorded status `"expired"` | aa4 | accepts | `CERTIFICATION_STREAM_BLOCKED` | No |
+| recorded status `"expired"` | ruby, cpp3 | accepts | none — `BLOCKING_RECORDED_STATUS` is empty (D10-09) | Yes |
+
+BOUNDARY-01's true, narrower scope is agreement on every *shape* degradation of every field
+either module reads (D10-03/D10-04's 8×5 table) — not agreement on every legal value either
+module's own decision logic can produce. The module docstring and `_predicates_agree`'s own
+docstring are corrected to this narrower, true claim, and the divergence table above is pinned,
+not merely disclosed, by
+`::test_the_envelope_boundary_predicates_diverge_only_on_the_gates_three_decision_arms`.
+
 ---
 
 ## Section 4 — What this phase did not do, and why

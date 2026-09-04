@@ -1,8 +1,15 @@
 """Phase 10's single new test file (D10-07). Closes v2.0 audit GAP-1 and verifier W-2:
 `portfolio_coverage_matrix._envelope_boundary_ok` and
 `portfolio_certification_gate._certification_refusal_for_stream` must reach the same
-accept/refuse verdict on every envelope field either one reads, and that agreement is proven
-by a test rather than asserted in prose (BOUNDARY-01/02/03).
+accept/refuse verdict on every *shape* degradation (absent/empty/wrong-typed/null/degenerate,
+D10-04) of every envelope field either one reads, and that agreement is proven by a test rather
+than asserted in prose (BOUNDARY-01/02/03). This is narrower than "every envelope field either
+one reads" on every value it can carry: the gate's checks 3-5 (`read_state == "BLOCKED"`, a
+blocking recorded status, a non-durable anchor) are the gate's own *decisions*, not boundary
+checks, and on those the matrix deliberately accepts and reports while the gate refuses (D9-03,
+"the matrix reports; the gate decides"). That divergence is pinned, not merely disclosed, by
+`::test_the_envelope_boundary_predicates_diverge_only_on_the_gates_three_decision_arms`
+(10-REVIEW.md CR-02 -- correcting the wider, false claim this docstring made before).
 
 **What this file holds, and when.** Plan 10-01 added the 8x5 degradation table, the agreement
 harness that drives both boundary predicates over one envelope, the clean-envelope control, and
@@ -169,7 +176,12 @@ def _boundary_verdicts(
 def _predicates_agree(matrix_accepted: bool, gate_refusal: str | None) -> bool:
     """`True` only when the matrix's accept/refuse verdict and the gate's refuse-or-None verdict
     point the same way: the matrix accepted and the gate did not refuse, or the matrix refused
-    and the gate did too (any reason code)."""
+    and the gate did too (any reason code). This function makes no claim about *which* inputs
+    produce `True`: callers below drive it over the 40-case shape-degradation table, where it is
+    `True` throughout, and separately over the gate's three decision-arm values
+    (`read_state == "BLOCKED"`, a blocking recorded status, a non-durable anchor), where it is
+    deliberately `False` (D9-03, "the matrix reports; the gate decides") -- pinned by
+    `::test_the_envelope_boundary_predicates_diverge_only_on_the_gates_three_decision_arms`."""
     return bool(matrix_accepted) == (gate_refusal is None)
 
 
@@ -368,6 +380,113 @@ def test_the_envelope_boundary_gate_reports_drift_before_malformed_identity_or_c
         f"report drift, not malformation -- check 2 must precede the identity check "
         f"(10-REVIEW.md CR-01)"
     )
+
+
+# ---------------------------------------------------------------------------------------------
+# CR-02 regression (10-REVIEW.md): pin the module docstring's and `_predicates_agree`'s
+# corrected, narrower invariant as an executable fact. `_predicates_agree` is `True` throughout
+# the 40-case shape-degradation table (Test 1), but the gate's checks 3-5 are *decisions*, not
+# boundary checks (D9-03, "the matrix reports; the gate decides"): on those three legal,
+# schema-valid values the matrix deliberately accepts and reports while the gate refuses, and
+# `_predicates_agree` is deliberately `False`. This test drives all three, for every stream the
+# table names, and closes with a non-vacuity control proving `_predicates_agree` can also report
+# agreement -- without it, an `_predicates_agree` that always returned `False` would pass every
+# divergence assertion below with no real divergence behind any of them.
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_envelope_boundary_predicates_diverge_only_on_the_gates_three_decision_arms() -> None:
+    """Measured (10-REVIEW.md CR-02), against `_boundary_base_envelope`:
+
+    | mutation | stream(s) | matrix accepted | gate refusal | agree |
+    |---|---|---|---|---|
+    | `read_state = "BLOCKED"` | aa4, ruby, cpp3 | `True` | `CERTIFICATION_STREAM_UNREADABLE` | `False` |
+    | `anchor_status` both `False` | aa4, ruby, cpp3 | `True` | `CERTIFICATION_STREAM_EVIDENCE_INCOMPLETE` | `False` |
+    | recorded status `"expired"` | aa4 | `True` | `CERTIFICATION_STREAM_BLOCKED` | `False` |
+    | recorded status `"expired"` | ruby, cpp3 | `True` | `None` | `True` |
+
+    The fourth row is not a fourth divergence -- it is the same decision arm (check 4,
+    `BLOCKING_RECORDED_STATUS`) landing on agreement for ruby and cpp3 because D10-09 declines to
+    populate either stream's table, so the gate's own decision is unreachable there rather than
+    merely undecided by the matrix. A future change that populates either tuple, or that makes
+    the matrix start refusing on any of the three legal values above, must turn this test red.
+    """
+    # read_state == "BLOCKED": check 3's own decision arm.
+    for stream_id in STREAM_IDS:
+        envelope = _boundary_base_envelope(stream_id)
+        envelope["read_state"] = "BLOCKED"
+        matrix_accepted, gate_refusal = _boundary_verdicts(envelope, stream_id)
+        assert matrix_accepted is True, (
+            f"{stream_id}: the matrix must still accept a BLOCKED read_state -- it is a reporter"
+        )
+        assert gate_refusal == gate.CERTIFICATION_STREAM_UNREADABLE, (
+            f"{stream_id}: the gate must refuse a BLOCKED read_state with its own decision code"
+        )
+        assert not _predicates_agree(matrix_accepted, gate_refusal), (
+            f"{stream_id}: read_state == BLOCKED is check 3's own decision arm; this divergence "
+            f"is deliberate (D9-03), not a defect"
+        )
+
+    # A non-durable anchor (both members legally False): check 5's own decision arm.
+    for stream_id in STREAM_IDS:
+        envelope = _boundary_base_envelope(stream_id)
+        envelope["anchor_status"] = {"reachable_from_ref": False, "is_ancestor_of_head": False}
+        matrix_accepted, gate_refusal = _boundary_verdicts(envelope, stream_id)
+        assert matrix_accepted is True, (
+            f"{stream_id}: the matrix must still accept a non-durable anchor -- it is a reporter"
+        )
+        assert gate_refusal == gate.CERTIFICATION_STREAM_EVIDENCE_INCOMPLETE, (
+            f"{stream_id}: the gate must refuse a non-durable anchor with its own decision code"
+        )
+        assert not _predicates_agree(matrix_accepted, gate_refusal), (
+            f"{stream_id}: a non-durable anchor is check 5's own decision arm; this divergence "
+            f"is deliberate (D9-03), not a defect"
+        )
+
+    # A blocking recorded status ("expired"): check 4's own decision arm. Diverges for aa4
+    # (BLOCKING_RECORDED_STATUS["aa4"] == ("expired",)) but agrees for ruby and cpp3, whose own
+    # tables are empty (D10-09) -- the one row of the measured table where the divergence vanishes.
+    aa4_envelope = _boundary_base_envelope("aa4")
+    aa4_envelope["stream_recorded_state"] = [
+        _status_entry(declared_by=MODULE_NAME_BY_STREAM["aa4"], value="expired")
+    ]
+    matrix_accepted, gate_refusal = _boundary_verdicts(aa4_envelope, "aa4")
+    assert matrix_accepted is True, "aa4: the matrix must still accept its own blocking status"
+    assert gate_refusal == gate.CERTIFICATION_STREAM_BLOCKED, (
+        "aa4: the gate must refuse its own recorded blocking status with its own decision code"
+    )
+    assert not _predicates_agree(matrix_accepted, gate_refusal), (
+        "aa4: 'expired' is BLOCKING_RECORDED_STATUS['aa4']'s own member; this divergence is "
+        "deliberate (D9-03), not a defect"
+    )
+
+    for stream_id in ("ruby", "cpp3"):
+        envelope = _boundary_base_envelope(stream_id)
+        envelope["stream_recorded_state"] = [
+            _status_entry(declared_by=MODULE_NAME_BY_STREAM[stream_id], value="expired")
+        ]
+        matrix_accepted, gate_refusal = _boundary_verdicts(envelope, stream_id)
+        assert matrix_accepted is True, f"{stream_id}: the matrix must still accept"
+        assert gate_refusal is None, (
+            f"{stream_id}: BLOCKING_RECORDED_STATUS[{stream_id!r}] is empty (D10-09's declined "
+            f"reachability) -- the gate must not refuse on 'expired' or any recorded status"
+        )
+        assert _predicates_agree(matrix_accepted, gate_refusal), (
+            f"{stream_id}: with an empty BLOCKING_RECORDED_STATUS the two predicates agree on "
+            f"this value -- the one row of the measured table where the divergence vanishes"
+        )
+
+    # Non-vacuity control (D10-13/D10-14): every `not _predicates_agree(...)` assertion above is
+    # only meaningful if `_predicates_agree` can also report agreement -- an always-False
+    # `_predicates_agree` would pass every leg above with no real divergence behind any of them.
+    # Driven against an unmutated clean envelope for every stream, the two real predicates agree.
+    for stream_id in STREAM_IDS:
+        clean_envelope = _boundary_base_envelope(stream_id)
+        matrix_accepted, gate_refusal = _boundary_verdicts(clean_envelope, stream_id)
+        assert _predicates_agree(matrix_accepted, gate_refusal), (
+            f"{stream_id}: non-vacuity control failed -- the real predicate pair must agree on "
+            f"an unmutated clean envelope, or the divergence assertions above prove nothing"
+        )
 
 
 # ---------------------------------------------------------------------------------------------

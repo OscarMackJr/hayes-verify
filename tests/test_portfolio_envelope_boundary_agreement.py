@@ -324,6 +324,53 @@ def test_the_envelope_boundary_predicates_both_accept_a_clean_envelope(stream_id
 
 
 # ---------------------------------------------------------------------------------------------
+# CR-01 regression (10-REVIEW.md): the identity/citations checks D10-01 folds into check 1 must
+# not precede check 2's schema_version drift comparison. `10-CONTEXT.md:24` puts "any change to
+# what the gate decides" out of this phase's scope; an envelope that is both drifted and
+# identity-malformed must still report drift -- the more specific, actionable code -- exactly as
+# it did before the two new checks existed, not CERTIFICATION_ENVELOPE_MALFORMED.
+# ---------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("stream_id", STREAM_IDS)
+def test_the_envelope_boundary_gate_reports_drift_before_malformed_identity_or_citations(
+    stream_id: str,
+) -> None:
+    """CR-01's pinned regression, for all three streams. Three legs: drift alone still reports
+    drift; a malformed identity alone still reports malformation (proving D10-01's strict union
+    survived the reordering); and both together must report drift, not malformation, because
+    check 2 precedes the identity/citations checks."""
+    drift_only = _boundary_base_envelope(stream_id)
+    drift_only["schema_version"] = "1.0.9"
+    assert (
+        _certification_refusal_for_stream(drift_only, stream_id)
+        == gate.CERTIFICATION_ENVELOPE_SCHEMA_VERSION_DRIFTED
+    ), f"{stream_id}: drift alone must report drift"
+
+    malformed_identity_only = _boundary_base_envelope(stream_id)
+    malformed_identity_only["identity"] = None
+    assert (
+        _certification_refusal_for_stream(malformed_identity_only, stream_id)
+        == gate.CERTIFICATION_ENVELOPE_MALFORMED
+    ), (
+        f"{stream_id}: a malformed identity alone must still report malformation -- the identity "
+        f"check must still run, only after check 2"
+    )
+
+    drifted_and_malformed_identity = _boundary_base_envelope(stream_id)
+    drifted_and_malformed_identity["schema_version"] = "1.0.9"
+    drifted_and_malformed_identity["identity"] = None
+    assert (
+        _certification_refusal_for_stream(drifted_and_malformed_identity, stream_id)
+        == gate.CERTIFICATION_ENVELOPE_SCHEMA_VERSION_DRIFTED
+    ), (
+        f"{stream_id}: an envelope carrying both schema drift and a malformed identity must "
+        f"report drift, not malformation -- check 2 must precede the identity check "
+        f"(10-REVIEW.md CR-01)"
+    )
+
+
+# ---------------------------------------------------------------------------------------------
 # Test 3 -- the harness non-vacuity control (D10-13/D10-14). An empty-set assertion over a
 # broken harness passes exactly as loudly as over a genuinely agreeing pair, so the harness is
 # first proven able to report a disagreement before it is trusted to assert an agreement over

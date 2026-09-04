@@ -259,6 +259,11 @@ def _certification_refusal_for_stream(envelope: Any, expected_stream_id: str) ->
     # ::test_both_enum_members_of_read_state_still_reach_their_own_outcome as its boundary control.
     if envelope.get("read_state") not in READ_STATES:
         return CERTIFICATION_ENVELOPE_MALFORMED
+
+    # Check 2: schema_version drift, before every other field read.
+    if envelope.get("schema_version") != ENVELOPE_SCHEMA_VERSION:
+        return CERTIFICATION_ENVELOPE_SCHEMA_VERSION_DRIFTED
+
     # This gate never read `identity` at all before this check: an envelope whose identity did not
     # five-kind-cover was refused by the matrix (portfolio_coverage_matrix.py:148-151) but silently
     # accepted here, so a synthetic envelope corrupting only `identity` could be reported by the
@@ -269,14 +274,18 @@ def _certification_refusal_for_stream(envelope: Any, expected_stream_id: str) ->
     # anchors -- see `test_the_gate_refuses_the_real_portfolio_as_measured`, which pins `BLOCKED`
     # with exactly 3 refusals). This asymmetry is observable only on a synthetic, otherwise-clean
     # stream -- a latent design-scope gap in a defence-in-depth boundary, not a currently
-    # exploitable fail-open; this comment must not be read as claiming otherwise. This is the gate
-    # half of D10-01's strict union with the matrix's own identity check at
-    # portfolio_coverage_matrix.py:148-151, duplicating `_identity_is_the_five_kind_covering`
-    # rather than importing it (D10-05). Enforcing tests:
-    # tests/test_portfolio_envelope_boundary_agreement.py::
+    # exploitable fail-open; this comment must not be read as claiming otherwise. This check runs
+    # after check 2 (schema_version drift), not before it: a drifted envelope's fields may no
+    # longer mean what this module assumes, so drift must be reported ahead of a shape refusal on
+    # a field the drift may itself explain (10-REVIEW.md CR-01). This is the gate half of D10-01's
+    # strict union with the matrix's own identity check at portfolio_coverage_matrix.py:148-151,
+    # duplicating `_identity_is_the_five_kind_covering` rather than importing it (D10-05).
+    # Enforcing tests: tests/test_portfolio_envelope_boundary_agreement.py::
     # test_the_envelope_boundary_predicates_agree_on_every_degradation_case[identity__absent],
     # [identity__empty], [identity__wrong_typed], [identity__null], [identity__degenerate], with
-    # ::test_the_envelope_boundary_predicates_both_accept_a_clean_envelope as the boundary control.
+    # ::test_the_envelope_boundary_predicates_both_accept_a_clean_envelope as the boundary control,
+    # and ::test_the_envelope_boundary_gate_reports_drift_before_malformed_identity_or_citations
+    # for the precedence itself.
     if not _identity_is_the_five_kind_covering(envelope.get("identity")):
         return CERTIFICATION_ENVELOPE_MALFORMED
     # This gate never read `citations` at all before this check, for the same reason and with the
@@ -284,6 +293,7 @@ def _certification_refusal_for_stream(envelope: Any, expected_stream_id: str) ->
     # non-list `citations` (portfolio_coverage_matrix.py:150-151) while this gate silently accepted
     # it, observable only on a synthetic, otherwise-clean stream -- not a currently exploitable
     # fail-open against the real portfolio (see the paragraph above for the full correction). This
+    # check runs after check 2 for the same reason the identity check immediately above does. This
     # is the gate half of D10-01's strict union with the matrix's own citations check. Enforcing
     # tests: tests/test_portfolio_envelope_boundary_agreement.py::
     # test_the_envelope_boundary_predicates_agree_on_every_degradation_case[citations__absent],
@@ -291,10 +301,6 @@ def _certification_refusal_for_stream(envelope: Any, expected_stream_id: str) ->
     # ::test_the_envelope_boundary_predicates_both_accept_a_clean_envelope as the boundary control.
     if not isinstance(envelope.get("citations"), list):
         return CERTIFICATION_ENVELOPE_MALFORMED
-
-    # Check 2: schema_version drift, before every other field read.
-    if envelope.get("schema_version") != ENVELOPE_SCHEMA_VERSION:
-        return CERTIFICATION_ENVELOPE_SCHEMA_VERSION_DRIFTED
 
     # Check 3: unreadable.
     if envelope.get("read_state") == "BLOCKED":

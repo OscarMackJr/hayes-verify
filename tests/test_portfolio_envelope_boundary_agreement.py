@@ -60,6 +60,8 @@ from typing import Any, Final
 import pytest
 from test_portfolio_certification_gate import _durable_anchor, _status_entry
 
+from hayes_verify import portfolio_certification_gate as gate
+from hayes_verify import portfolio_coverage_matrix as matrix
 from hayes_verify.portfolio_certification_gate import (
     CERTIFICATION_REASON_CODES,
     RECORDED_STATUS_FIELD_PATH,
@@ -386,3 +388,49 @@ def test_the_envelope_boundary_agreement_harness_catches_a_relaxed_predicate() -
         "harness non-vacuity control failed: the real predicate pair must agree on an unmutated "
         f"clean envelope (accepted={matrix_accepted}, refusal={gate_refusal!r})"
     )
+
+
+# ---------------------------------------------------------------------------------------------
+# Test 4 -- the duplicated-constant cross-check (T-10-12, plan 10-02 Task 2). D10-05 forbids the
+# import that would make drift between the two modules' duplicated tables impossible, so drift
+# must be caught by a check instead. Asserts each duplicated constant equals the *other* module's
+# own value (never a hand-written literal copy), and drives both modules'
+# `_identity_is_the_five_kind_covering` implementations over a shared probe table, asserting they
+# return equal booleans on every input -- proving the two implementations agree, not merely that
+# two constants match.
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_envelope_boundary_duplicated_constants_match_across_both_modules() -> None:
+    assert gate.IDENTITY_LABELS == matrix.IDENTITY_LABELS
+    assert gate.PRESENCE_STATES == matrix.PRESENCE_STATES
+    assert matrix.RECORDED_STATUS_FIELD_PATH == gate.RECORDED_STATUS_FIELD_PATH
+
+    well_formed = _boundary_identity_covering()
+    four_entries = well_formed[:4]
+    six_entries = [*well_formed, {"label": "target", "presence": "DECLARED"}]
+    duplicated_label = [well_formed[0], *well_formed[1:]]
+    duplicated_label[1] = dict(duplicated_label[0])
+    presence_outside_states = [dict(entry) for entry in well_formed]
+    presence_outside_states[0]["presence"] = "UNRECOGNISED"
+    non_dict_entry = [*well_formed[1:], "not-a-dict"]
+
+    probes: tuple[Any, ...] = (
+        well_formed,
+        four_entries,
+        six_entries,
+        duplicated_label,
+        presence_outside_states,
+        non_dict_entry,
+        {},
+        None,
+    )
+    assert len(probes) >= 8, "the probe table must cover at least eight inputs"
+
+    for probe in probes:
+        matrix_verdict = matrix._identity_is_the_five_kind_covering(probe)
+        gate_verdict = gate._identity_is_the_five_kind_covering(probe)
+        assert matrix_verdict == gate_verdict, (
+            f"the matrix's and the gate's _identity_is_the_five_kind_covering disagreed on "
+            f"probe {probe!r}: matrix={matrix_verdict}, gate={gate_verdict}"
+        )

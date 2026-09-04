@@ -107,6 +107,27 @@ RECORDED_STATUS_FIELD_PATH: Final[str] = "status"
 # test_the_gates_read_state_enum_matches_the_matrix_and_the_envelope_schema.
 READ_STATES: Final[tuple[str, str]] = ("RESOLVED", "BLOCKED")
 
+# Duplicated from portfolio_coverage_matrix.py:87-97 and :98, never imported (D10-05) -- the same
+# import-closure reason every other table on this page is duplicated. Cross-checked against the
+# matrix's own copies, by `==` against the other module's value rather than a hand-written
+# literal, by tests/test_portfolio_envelope_boundary_agreement.py::
+# test_the_envelope_boundary_duplicated_constants_match_across_both_modules, which additionally
+# drives both modules' `_identity_is_the_five_kind_covering` implementations over an eight-input
+# probe table and asserts they agree on every one. Per D10-08, this comment cites that test
+# rather than re-asserting the equality in prose.
+
+# The envelope schema's own identity_entry.label enum order (D8-02).
+IDENTITY_LABELS: Final[tuple[str, str, str, str, str]] = (
+    "target",
+    "authorization",
+    "reviewer",
+    "evidence",
+    "certification",
+)
+
+# The envelope schema's own identity_entry.presence enum -- three states, never two.
+PRESENCE_STATES: Final[tuple[str, str, str]] = ("DECLARED", "DECLARED_NULL", "NOT_DECLARED")
+
 # This gate's own pinned judgement about which recorded status tokens are blocking, per stream --
 # never a statement about the stream's own record (D9-12). AA4's own recorded status is a single
 # lowercase token this module pins directly; Ruby's and CPP3's own recorded status tokens are
@@ -157,12 +178,44 @@ _REQUIRED_ENVELOPE_KEYS: Final[frozenset[str]] = frozenset(
 )
 
 
+def _identity_is_the_five_kind_covering(identity: Any) -> bool:
+    """Duplicated from `portfolio_coverage_matrix.py:113-131`, never imported (D10-05) -- see
+    `IDENTITY_LABELS`'/`PRESENCE_STATES`' own duplication comment above for the import-closure
+    reason. Behaviourally identical to the matrix's own copy, including its parameter name
+    (`identity`) and loop variable name (`entry`): plan 10-03's AST field-set collector keys on
+    receiver names, and a rename here would produce a spurious asymmetry there. `True` only when
+    `identity` is a list of exactly `len(IDENTITY_LABELS)` entries, each a dict naming one of
+    `IDENTITY_LABELS` exactly once with a `presence` in `PRESENCE_STATES`. Cross-checked against
+    the matrix's own implementation, over an eight-input probe table, by
+    tests/test_portfolio_envelope_boundary_agreement.py::
+    test_the_envelope_boundary_duplicated_constants_match_across_both_modules."""
+    if not isinstance(identity, list) or len(identity) != len(IDENTITY_LABELS):
+        return False
+    labels_seen: set[str] = set()
+    for entry in identity:
+        if not isinstance(entry, dict):
+            return False
+        label = entry.get("label")
+        presence = entry.get("presence")
+        if label not in IDENTITY_LABELS or presence not in PRESENCE_STATES:
+            return False
+        labels_seen.add(label)
+    return labels_seen == set(IDENTITY_LABELS)
+
+
 def _certification_refusal_for_stream(envelope: Any, expected_stream_id: str) -> str | None:
-    """The five ordered checks from the module docstring, applied to one envelope. Returns a
-    refusal code, or `None` when the stream does not refuse. Never raises: every read below is
+    """Applies an ordered, `isinstance`-guard-first refusal sequence to one envelope, returning a
+    reason code or `None` when the stream does not refuse. Never raises: every read below is
     guarded by the check immediately before it, mirroring `portfolio_coverage_matrix.
-    _envelope_boundary_ok`'s and `stream_identity_authority.derive_authority_stream`'s own
-    `isinstance`-guard-first shape.
+    _envelope_boundary_ok`'s and `stream_identity_authority.derive_authority_stream`'s own shape.
+    Per D10-08, the checks themselves are not re-enumerated here (a prior "from the module
+    docstring" reference was already stale -- the module docstring contains no such enumeration).
+    Enforcing tests: `tests/test_portfolio_certification_gate.py::
+    test_a_malformed_envelope_is_refused_rather_than_raising` (six malformed shapes) for check 1
+    generally, the per-check comments inline below for checks specific to one field, and
+    `tests/test_portfolio_envelope_boundary_agreement.py::
+    test_the_envelope_boundary_predicates_agree_on_every_degradation_case` for the two checks
+    D10-02 adds.
 
     **Why this order, not another.** Check 1 comes first because nothing else here can be safely
     interpreted from an envelope whose own shape cannot be trusted -- a `stream_id` mismatch or a
@@ -205,6 +258,38 @@ def _certification_refusal_for_stream(envelope: Any, expected_stream_id: str) ->
     # test_a_read_state_outside_the_schema_enum_is_refused_rather_than_evaluated, with
     # ::test_both_enum_members_of_read_state_still_reach_their_own_outcome as its boundary control.
     if envelope.get("read_state") not in READ_STATES:
+        return CERTIFICATION_ENVELOPE_MALFORMED
+    # This gate never read `identity` at all before this check: an envelope whose identity did not
+    # five-kind-cover was refused by the matrix (portfolio_coverage_matrix.py:148-151) but silently
+    # accepted here, so a synthetic envelope corrupting only `identity` could be reported by the
+    # matrix as malformed while this gate evaluated it as if it were clean (v2.0 audit GAP-1). Per
+    # GAP-1's own correction, corrupting `identity` on any of the three real streams does not yield
+    # `RECOMMENDATION_PREPARED` against the real portfolio today: all three streams already refuse
+    # for independent reasons (AA4 on its own recorded status; Ruby and CPP3 on non-durable
+    # anchors -- see `test_the_gate_refuses_the_real_portfolio_as_measured`, which pins `BLOCKED`
+    # with exactly 3 refusals). This asymmetry is observable only on a synthetic, otherwise-clean
+    # stream -- a latent design-scope gap in a defence-in-depth boundary, not a currently
+    # exploitable fail-open; this comment must not be read as claiming otherwise. This is the gate
+    # half of D10-01's strict union with the matrix's own identity check at
+    # portfolio_coverage_matrix.py:148-151, duplicating `_identity_is_the_five_kind_covering`
+    # rather than importing it (D10-05). Enforcing tests:
+    # tests/test_portfolio_envelope_boundary_agreement.py::
+    # test_the_envelope_boundary_predicates_agree_on_every_degradation_case[identity__absent],
+    # [identity__empty], [identity__wrong_typed], [identity__null], [identity__degenerate], with
+    # ::test_the_envelope_boundary_predicates_both_accept_a_clean_envelope as the boundary control.
+    if not _identity_is_the_five_kind_covering(envelope.get("identity")):
+        return CERTIFICATION_ENVELOPE_MALFORMED
+    # This gate never read `citations` at all before this check, for the same reason and with the
+    # same GAP-1 correction as the `identity` check immediately above: the matrix already refused a
+    # non-list `citations` (portfolio_coverage_matrix.py:150-151) while this gate silently accepted
+    # it, observable only on a synthetic, otherwise-clean stream -- not a currently exploitable
+    # fail-open against the real portfolio (see the paragraph above for the full correction). This
+    # is the gate half of D10-01's strict union with the matrix's own citations check. Enforcing
+    # tests: tests/test_portfolio_envelope_boundary_agreement.py::
+    # test_the_envelope_boundary_predicates_agree_on_every_degradation_case[citations__absent],
+    # [citations__wrong_typed], [citations__null], with
+    # ::test_the_envelope_boundary_predicates_both_accept_a_clean_envelope as the boundary control.
+    if not isinstance(envelope.get("citations"), list):
         return CERTIFICATION_ENVELOPE_MALFORMED
 
     # Check 2: schema_version drift, before every other field read.

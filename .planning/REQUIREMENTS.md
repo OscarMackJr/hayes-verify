@@ -29,7 +29,7 @@ for the *continuous* check that would have caught it.
 
 ### Envelope Boundary Agreement — closes GAP-1, W-2
 
-- [ ] **BOUNDARY-01**: The coverage matrix and the certification gate agree on what a well-formed
+- [x] **BOUNDARY-01**: The coverage matrix and the certification gate agree on what a well-formed
       envelope is. For every field either module reads, degrading that field (absent, empty,
       wrong-typed) produces a refusal from **both** or acceptance by both — never acceptance by one
       and refusal by the other. The four known divergences (`identity`, `citations`,
@@ -39,7 +39,7 @@ for the *continuous* check that would have caught it.
       or its unreachability for ruby and cpp3 is enforced by a check rather than contained by two
       `==` pins and a comment. The D9-05 verdict-token sweep that forced the empty tuples is not
       weakened to achieve this
-- [ ] **BOUNDARY-03**: A test drives every field the gate reads through absence and emptiness, not
+- [x] **BOUNDARY-03**: A test drives every field the gate reads through absence and emptiness, not
       only through wrong values — the discipline v2.0's Finding 1 identified as missing. Its
       non-vacuity control proves the sweep fires
 

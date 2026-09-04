@@ -21,7 +21,9 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import re
 from pathlib import Path
+from typing import Final
 
 import pytest
 from jsonschema import Draft202012Validator
@@ -221,6 +223,92 @@ def test_the_reason_vocabularies_do_not_overlap_across_streams():
     assert all(code.startswith("PORT_AA4_") for code in aa4_codes)
     assert all(code.startswith("PORT_RB_") for code in ruby_codes)
     assert all(code.startswith("PORT_CPP3_") for code in cpp3_codes)
+
+
+# ---- Phase 11 Plan 01 (CONTROL-01): the two-derivation reason-prefix oracle -------------------
+
+
+def _common_prefix_of(codes: tuple[str, ...]) -> str:
+    """Derivation (a) per D11-02: the longest common prefix over `codes`. A single-code tuple would
+    make this return the whole code as its "prefix", which is not a derivation of anything -- so
+    `len(codes) >= 2` is asserted first, and a shorter tuple raises `AssertionError` rather than
+    returning silently."""
+    assert len(codes) >= 2, (
+        f"common-prefix derivation needs at least 2 codes to be meaningful, got {codes!r} -- a "
+        "single-code tuple would make this return that whole code as its 'prefix'"
+    )
+    shortest = min(codes, key=len)
+    for index, character in enumerate(shortest):
+        if any(code[index] != character for code in codes):
+            return shortest[:index]
+    return shortest
+
+
+_STRUCTURAL_PREFIX_PATTERN: Final[re.Pattern[str]] = re.compile(r"^(PORT_[A-Z0-9]+_)")
+
+
+def _structural_prefix_of(codes: tuple[str, ...]) -> str:
+    """Derivation (b) per D11-02: extract each code's structural `PORT_<TOKEN>_` prefix via
+    `_STRUCTURAL_PREFIX_PATTERN` and assert every code in `codes` agrees on the same captured
+    group. The character class `[A-Z0-9]` excludes `_`, so the greedy match necessarily stops at
+    the first underscore after `PORT_` -- this is what lets the structural derivation survive a
+    degenerate single-code tuple where `_common_prefix_of` cannot (it needs no second code to
+    disagree with)."""
+    matches: dict[str, re.Match[str]] = {}
+    for code in codes:
+        match = _STRUCTURAL_PREFIX_PATTERN.match(code)
+        assert match, f"code {code!r} does not match the structural PORT_<TOKEN>_ prefix pattern"
+        matches[code] = match
+
+    groups = {match.group(1) for match in matches.values()}
+    assert len(groups) == 1, (
+        f"structural prefix extraction disagrees across codes: {sorted(groups)} (from {codes!r})"
+    )
+    return next(iter(groups))
+
+
+def _derived_reason_prefix(codes: tuple[str, ...]) -> str:
+    """D11-01/D11-02's independent oracle: derive the stream's reason-code prefix twice, by two
+    unrelated methods -- `_common_prefix_of` and `_structural_prefix_of` -- and pin the two
+    derivations `==` to each other before either is compared to anything else (D11-02: "pinned `==`
+    to each other before either is compared to the table"). Raises `AssertionError` if they
+    disagree. Mutation control:
+    `::test_the_prefix_derivation_fires_on_a_mutated_adapter_reason_code`. Degeneracy control:
+    `::test_the_structural_prefix_derivation_rejects_a_degenerate_single_code_stream`."""
+    common = _common_prefix_of(codes)
+    structural = _structural_prefix_of(codes)
+    assert common == structural, (
+        f"the two independent prefix derivations disagree: common-prefix={common!r}, "
+        f"structural={structural!r} (from {codes!r}) -- an adapter's PORT_* code constants may "
+        "have drifted"
+    )
+    return common
+
+
+def test_the_readers_reason_prefix_table_equals_the_derived_adapter_prefixes():
+    """CONTROL-01 (D11-01, D11-02): `reader_module._REASON_PREFIX_BY_STREAM` is pinned by `==` to a
+    prefix derived twice, independently, from each stream's own adapter's
+    `PRIMARY_REASON_PRECEDENCE` -- not merely present, but equal -- rather than restating the same
+    hand-typed literal WARNING-1 shipped. Also asserts the table's key set is exactly the three
+    stream ids, so a table that lost an entry cannot pass by having its remaining entries agree.
+    Non-vacuity legs, both required per D11-10's directional rule:
+    `::test_the_prefix_derivation_fires_on_a_mutated_adapter_reason_code` (the equality pin itself
+    is observed capable of firing) and
+    `::test_the_structural_prefix_derivation_rejects_a_degenerate_single_code_stream` (D11-02's
+    named degeneracy fragility, demonstrated rather than merely claimed)."""
+    adapters_by_stream = {"aa4": aa4_module, "ruby": ruby_module, "cpp3": cpp3_module}
+
+    assert set(reader_module._REASON_PREFIX_BY_STREAM) == {"aa4", "ruby", "cpp3"}, (
+        "the reader's prefix table lost or gained a stream entry"
+    )
+
+    for stream_id, adapter in adapters_by_stream.items():
+        derived = _derived_reason_prefix(adapter.PRIMARY_REASON_PRECEDENCE)
+        table_value = reader_module._REASON_PREFIX_BY_STREAM[stream_id]
+        assert table_value == derived, (
+            f"stream {stream_id!r}: reader table prefix {table_value!r} != derived prefix "
+            f"{derived!r}"
+        )
 
 
 # ---- Task 2: the transcribed-not-derived gate -------------------------------------------------

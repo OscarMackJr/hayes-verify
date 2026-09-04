@@ -211,7 +211,21 @@ def test_recorded_abbreviations_expand_to_the_pinned_object_names(envelopes):
 
 def test_the_reason_vocabularies_do_not_overlap_across_streams():
     """D7-07's namespace separation: a Ruby code appearing in an AA4 envelope becomes detectable
-    by pattern rather than by inspection."""
+    by pattern rather than by inspection.
+
+    D11-03 leg 2: the three prefixes below are now derived via `::_derived_reason_prefix` from
+    each stream's own `PRIMARY_REASON_PRECEDENCE`, not hand-typed literals -- so a mutated adapter
+    code moves both sides of the assertion together instead of leaving a stale literal that
+    silently keeps passing. See
+    `::test_the_readers_reason_prefix_table_equals_the_derived_adapter_prefixes` for the
+    corresponding pin against the reader module's own dict-literal prefix table.
+
+    Load-bearing: this function reads only the adapters and must keep doing so -- it is plan
+    11-03's real historical fixture proving a resolution-only citation gate would have certified
+    WARNING-1 satisfied even though the cited test never read the table it claimed to check. If a
+    future author ever needs this function to read that reader table directly, plan 11-03's
+    `::test_the_reference_walk_catches_the_warning_one_historical_citation` must be re-pointed in
+    the same change, or it will silently stop testing what it claims to."""
     aa4_codes = set(aa4_module.PRIMARY_REASON_PRECEDENCE)
     ruby_codes = set(ruby_module.PRIMARY_REASON_PRECEDENCE)
     cpp3_codes = set(cpp3_module.PRIMARY_REASON_PRECEDENCE)
@@ -220,9 +234,18 @@ def test_the_reason_vocabularies_do_not_overlap_across_streams():
     assert aa4_codes.isdisjoint(cpp3_codes)
     assert ruby_codes.isdisjoint(cpp3_codes)
 
-    assert all(code.startswith("PORT_AA4_") for code in aa4_codes)
-    assert all(code.startswith("PORT_RB_") for code in ruby_codes)
-    assert all(code.startswith("PORT_CPP3_") for code in cpp3_codes)
+    assert all(
+        code.startswith(_derived_reason_prefix(aa4_module.PRIMARY_REASON_PRECEDENCE))
+        for code in aa4_codes
+    )
+    assert all(
+        code.startswith(_derived_reason_prefix(ruby_module.PRIMARY_REASON_PRECEDENCE))
+        for code in ruby_codes
+    )
+    assert all(
+        code.startswith(_derived_reason_prefix(cpp3_module.PRIMARY_REASON_PRECEDENCE))
+        for code in cpp3_codes
+    )
 
 
 # ---- Phase 11 Plan 01 (CONTROL-01): the two-derivation reason-prefix oracle -------------------

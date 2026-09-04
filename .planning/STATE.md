@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: Maintenance/Cleanup
 status: executing
-stopped_at: Completed 10-06-PLAN.md -- CR-03 closed by call-graph-closure derivation, pinned equal to _BOUNDARY_SURFACE_FUNCTIONS; four-leg non-vacuity control proves it fires both directions
-last_updated: "2026-09-04T14:30:40.824Z"
+stopped_at: Completed 10-07-PLAN.md -- WR-02 and WR-03 closed; 72 passed (file), 1260 passed (full suite)
+last_updated: "2026-09-04T14:54:27.937Z"
 last_activity: 2026-09-04
 progress:
   total_phases: 10
   completed_phases: 9
   total_plans: 87
-  completed_plans: 83
-  percent: 95
+  completed_plans: 84
+  percent: 97
 ---
 
 # Project State
@@ -30,13 +30,15 @@ re-presented. Phases continue from 10.
 ## Current Position
 
 Phase: 10 (envelope-boundary-agreement) — EXECUTING
-Plan: 2 of 10
+Plan: 8 of 10
 Status: Ready to execute
-truth FAILED (CR-03, the AST field-set gate's scope declaration asserts a guarantee the code does
-not provide for module-level helpers), plus CR-04 and WR-02 as reproduced warnings. Two criticals
-(CR-01, CR-02) were found by code review, independently reproduced, and fixed in `b14eab76c9` and
-`07e30d63c4`. Gap-closure planning is complete: 5 new plans (10-06..10-10, waves 6-10) close CR-03,
-CR-04 and WR-01..WR-07. Next: `/gsd:execute-phase 10`
+Plans 10-01..10-07 complete. 10-06 closed CR-03 (call-graph-closure derivation of the boundary
+surface, pinned equal to `_BOUNDARY_SURFACE_FUNCTIONS`). 10-07 closed WR-02 (the single-route
+check-4 claim -- a value-matched, branch-aware detector plus a structural return-form exclusion)
+and WR-03 (the field-read collector's five silent-drop forms -- now fail-closed, with its one
+deliberate residual gated by a named test). Remaining open from `10-VERIFICATION.md`: CR-04,
+WR-01, WR-05, WR-06, WR-07, scoped into plans 10-08..10-10 (waves 8-10). Next:
+`/gsd:execute-phase 10`
 Last activity: 2026-09-04
 
 ## Performance Metrics
@@ -145,6 +147,7 @@ Last activity: 2026-09-04
 | Phase 10 P04 | 35min | 3 tasks | 1 files |
 | Phase 10-envelope-boundary-agreement P05 | 25min | 2 tasks | 2 files |
 | Phase 10 P06 | 30min | 2 tasks | 1 files |
+| Phase 10 P07 | 50min | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -178,6 +181,7 @@ New decisions accumulate below this line as the next milestone executes.
 - [Phase 10-05]: 10-BOUNDARY-DECISIONS.md written as D10-12's closed decision record (four divergences, three open-question resolutions, the deliberate status_entries[0].get(value) asymmetry, the D10-09 decline, GAP-1's evidence correction, D10-16's three-site disclosure), citing 10-CONTEXT.md for every decision's provenance
 - [Phase 10-05]: Shipped the citation-resolution gate proving every test name the decision record cites resolves to a real, collected test; phase-close full suite 1252 passed/0 failed (1188 baseline + 64), all seven -k selectors matched their plan-stated predictions exactly, Wave 2D baseline (7 modified/249 untracked) unchanged. Phase 10 complete on all three ROADMAP criteria and all three requirements (BOUNDARY-01/02/03).
 - [Phase 10-06]: Closed CR-03 by deriving the AST field-set gate's boundary surface from an independent call-graph closure (_called_names_within) over _BOUNDARY_ENTRY_POINTS, pinned equal to the hand-declared _BOUNDARY_SURFACE_FUNCTIONS by ==; four-leg non-vacuity control proves both directions (undeclared helper, stale declaration) fire and the matched-pair leg proves it is not an always-fails detector. Closure choice (a) taken, not (b) narrowed-prose-plus-accept.
+- [Phase 10-07]: Closed WR-02 (single-route check-4 claim) by matching _blocked_return_sites return predicate by value (Name id or string Constant) plus a new in_then_branch branch-membership key, and a separate structural return-form exclusion test that rules out an alias or an index into CERTIFICATION_REASON_CODES reaching the predicate at all. Closed WR-03 (field-read collector) by widening visit_Call to _ENVELOPE_READ_METHODS={get,pop,setdefault}, adding a visit_Subscript else-arm for a non-bare-name receiver, and a visit_Compare handler resolving a string-constant-left membership test directly -- with the one deliberate residual (a loop-variable-left membership test) gated by a new named test rather than silently accepted. Both docstrings prior overclaims (provably no second path...for any input, never silently dropped) deleted. 72 passed (file), 1260 passed (full suite), 0 failed.
 
 ### Pending Todos
 
@@ -310,8 +314,8 @@ frontmatter field, which is the field the scanner reads. Known deferred items at
 
 ## Session Continuity
 
-Last session: 2026-09-04T14:30:40.808Z
-Stopped at: Completed 10-06-PLAN.md -- CR-03 closed by call-graph-closure derivation, pinned equal to _BOUNDARY_SURFACE_FUNCTIONS; four-leg non-vacuity control proves it fires both directions
+Last session: 2026-09-04T14:54:27.919Z
+Stopped at: Completed 10-07-PLAN.md -- WR-02 and WR-03 closed; 72 passed (file), 1260 passed (full suite)
 committed; Phase 9 security audit written (`09-SECURITY.md`, threats_open 0, all 99 cited enforcing
 checks verified present); milestone audit written (14/14 requirements, status `tech_debt`); ROADMAP,
 PROJECT, MILESTONES, REQUIREMENTS archived and STATE reconciled; tagged `v2.0` locally, not pushed.

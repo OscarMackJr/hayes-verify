@@ -124,7 +124,7 @@ seven open review warnings). Every plan below is sequential: all five touch
 - [x] 10-06-PLAN.md — CR-03: derive the boundary surface by call closure from the two entry points
 
 **Wave 7** *(blocked on Wave 6 completion)*
-- [ ] 10-07-PLAN.md — WR-02/WR-03: make the single-route detector and the field-read collector as sound as their docstrings claim
+- [x] 10-07-PLAN.md — WR-02/WR-03: make the single-route detector and the field-read collector as sound as their docstrings claim
 
 **Wave 8** *(blocked on Wave 7 completion)*
 - [ ] 10-08-PLAN.md — CR-04/WR-06: cross-file citation resolution and a directional asymmetry allowlist
@@ -240,7 +240,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14
 | 7. Stream Evidence Readers | v2.0 | 10/10 | Complete | 2026-09-02 |
 | 8. Identity Preservation & Non-Substitution | v2.0 | 7/7 | Complete | 2026-09-02 |
 | 9. Coverage Matrix & Portfolio Certification Gate | v2.0 | 7/7 | Complete | 2026-09-03 |
-| 10. Envelope Boundary Agreement | v2.1 | 6/10 | In Progress|  |
+| 10. Envelope Boundary Agreement | v2.1 | 7/10 | In Progress|  |
 | 11. Controls That Actually Enforce | v2.1 | 0/TBD | Not started | - |
 | 12. Lint Enforcement | v2.1 | 0/TBD | Not started | - |
 | 13. Governance Coverage | v2.1 | 0/TBD | Not started | - |

@@ -60,6 +60,7 @@ file must not risk drifting out of sync with them.
 from __future__ import annotations
 
 import ast
+import re
 from pathlib import Path
 from typing import Any, Final
 
@@ -1345,3 +1346,98 @@ def test_the_envelope_boundary_verdict_sweep_is_not_weakened() -> None:
         if hits:
             offenders[str(path)] = hits
     assert not offenders, f"verdict token(s) found in the swept surface: {offenders}"
+
+
+# --- Plan 10-05: the decision-record citation-resolution gate (T-10-46/T-10-47) -------------
+#
+# `10-BOUNDARY-DECISIONS.md` (D10-12) names shipped test functions by their full
+# `test_the_envelope_boundary_...` identifier as the enforcing check for each row. A document
+# naming a gate nobody wrote reads exactly like one naming a gate that exists -- Phase 1 shipped
+# three such rows (CLAUDE.md § Threat models). This section makes that rule executable for a
+# *document*, not just for a module: it regex-extracts every cited name from the decision
+# record, AST-collects this file's own real `test_` function names, and asserts every citation
+# resolves. Its own two non-vacuity legs prove it reports an invented name and accepts a real one.
+
+
+def _cited_envelope_boundary_test_names(document_text: str) -> frozenset[str]:
+    """Every `test_the_envelope_boundary_[a-z0-9_]+` identifier named in `document_text`,
+    regardless of how many times a given name repeats."""
+    return frozenset(re.findall(r"test_the_envelope_boundary_[a-z0-9_]+", document_text))
+
+
+def _collected_test_function_names(source_text: str) -> frozenset[str]:
+    """Every top-level `def test_...`/`async def test_...` name in `source_text`, found by
+    parsing the AST rather than by grepping for the substring `def test_` -- which would also
+    match a `test_` name mentioned inside a string literal or a comment."""
+    tree = ast.parse(source_text)
+    names: set[str] = set()
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith(
+            "test_"
+        ):
+            names.add(node.name)
+    return frozenset(names)
+
+
+def test_the_envelope_boundary_decision_record_cites_only_tests_that_exist() -> None:
+    """T-10-46/T-10-47's enforcing check. Locates `10-BOUNDARY-DECISIONS.md` by a path derived
+    from `_ENVELOPE_BOUNDARY_REPO_ROOT` and asserts it exists -- ROADMAP criterion 1's 'written
+    down' depends on it, so its absence is a test failure, not a silent gap. Extracts every
+    `test_the_envelope_boundary_...` identifier the document names and asserts the extracted set
+    is non-empty (a vacuous extraction would let this gate pass over an empty document). Parses
+    this test file's own source and collects every top-level `test_` function name, then asserts
+    every name the document cites is in that collected set, naming any that are not. The two
+    in-body legs below are D10-14's mandatory non-vacuity controls: a synthetic document citing
+    an invented name must be reported unresolved, and a synthetic document citing a real shipped
+    name must not be."""
+    decision_record_path = _ENVELOPE_BOUNDARY_REPO_ROOT.joinpath(
+        ".planning",
+        "phases",
+        "10-envelope-boundary-agreement",
+        "10-BOUNDARY-DECISIONS.md",
+    )
+    assert decision_record_path.is_file(), (
+        f"the decision record does not exist at {decision_record_path} -- ROADMAP § Phase 10 "
+        f"criterion 1's 'written down' is undischarged"
+    )
+    document_text = decision_record_path.read_text(encoding="utf-8")
+
+    cited = _cited_envelope_boundary_test_names(document_text)
+    assert cited, (
+        "extracted zero test citations from the decision record -- a vacuous extraction would "
+        "let this gate pass over an empty or renamed document"
+    )
+
+    this_file_source = Path(__file__).read_text(encoding="utf-8")
+    collected = _collected_test_function_names(this_file_source)
+    assert collected, "collected zero test_ functions from this file -- the collector itself is broken"
+
+    unresolved = cited - collected
+    assert not unresolved, (
+        f"the decision record cites test name(s) that do not resolve to a collected test in "
+        f"this file: {sorted(unresolved)}"
+    )
+
+    # Non-vacuity leg 1: a synthetic document citing an invented name must be reported
+    # unresolved -- the detector must actually be able to fire, not merely never have fired yet.
+    invented_name = "test_the_envelope_boundary_this_name_was_never_shipped_anywhere"
+    synthetic_offender = f"this synthetic record cites `{invented_name}` as its enforcing check."
+    offender_cited = _cited_envelope_boundary_test_names(synthetic_offender)
+    assert offender_cited == frozenset({invented_name}), offender_cited
+    offender_unresolved = offender_cited - collected
+    assert offender_unresolved == frozenset({invented_name}), (
+        "non-vacuity control failed: an invented citation was not reported as unresolved -- the "
+        f"detector cannot fire (got {offender_unresolved})"
+    )
+
+    # Non-vacuity leg 2: a synthetic document citing a real, shipped name must not be reported --
+    # the detector must not fire on a name that genuinely resolves, or it would be useless noise.
+    real_name = "test_the_envelope_boundary_predicates_both_accept_a_clean_envelope"
+    assert real_name in collected, f"{real_name} must itself be a real, shipped test in this file"
+    synthetic_clean = f"this synthetic record cites `{real_name}`, which genuinely exists."
+    clean_cited = _cited_envelope_boundary_test_names(synthetic_clean)
+    clean_unresolved = clean_cited - collected
+    assert clean_unresolved == frozenset(), (
+        "non-vacuity control failed: a real, shipped citation was reported as unresolved "
+        f"(got {clean_unresolved})"
+    )

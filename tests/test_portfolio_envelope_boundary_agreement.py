@@ -21,8 +21,9 @@ envelope field-read collector, its scope declaration (`_BOUNDARY_SURFACE_FUNCTIO
 `_BOUNDARY_SURFACE_CONSTANTS`), its non-vacuity controls, the commented allowlist
 (`_FIELD_SET_ASYMMETRY_ALLOWLIST`), and the real-surface equality assertion. Plan 10-04 adds the
 check-4 unreachability legs (D10-09/D10-10) and the verdict-sweep-not-weakened regression
-(D10-11). That later section does not exist yet; do not expect an `unreachab`-substring test name
-to collect anything from this plan.
+(D10-11): both are present in this file today, as
+`::test_the_envelope_boundary_check_4_arm_is_structurally_unreachable_for_ruby_and_cpp3` and
+`::test_the_envelope_boundary_verdict_sweep_is_not_weakened`.
 
 **D10-04's fifth mutation kind, resolved field-aware (this plan's Q2).** D10-04 names the five
 degradation kinds as absent, empty, wrong-typed, None, whitespace-only. "Whitespace-only" is
@@ -73,7 +74,9 @@ from typing import Any, Final
 
 import pytest
 from test_portfolio_certification_gate import (
+    _citations,
     _durable_anchor,
+    _identity_covering,
     _permissive_refusal_skipping_the_read_state_check,
     _status_entry,
 )
@@ -97,9 +100,7 @@ from hayes_verify.portfolio_certification_gate import (
 )
 from hayes_verify.portfolio_coverage_matrix import (
     ENVELOPE_SCHEMA_VERSION,
-    IDENTITY_LABELS,
     MODULE_NAME_BY_STREAM,
-    PRESENCE_STATES,
     STREAM_IDS,
     _envelope_boundary_ok,
 )
@@ -107,25 +108,15 @@ from hayes_verify.portfolio_coverage_matrix import (
 # ---------------------------------------------------------------------------------------------
 # Local well-formed value builders.
 #
-# Defined here rather than imported from tests/test_portfolio_certification_gate.py: that file's
-# own equivalent identity/citations builders do not exist yet -- plan 10-02 Task 3 adds them --
-# and this file must be writable and runnable *before* 10-02 lands, which is the whole point of
-# this plan's RED ordering. Do not "de-duplicate" these against a future helper in that file;
-# doing so would break the ordering this plan deliberately depends on.
+# `_identity_covering` and `_citations` are imported above from
+# tests/test_portfolio_certification_gate.py, alongside `_status_entry`, `_durable_anchor`, and
+# (per plan 10-09) `_permissive_refusal_skipping_the_read_state_check` -- the disclosed
+# cross-test-module import exception (10-REVIEW.md IN-03). The plan-ordering premise a prior
+# version of this comment rested on -- that file's own equivalent builders did not exist yet, so
+# this file needed writable local copies to stay runnable ahead of that plan landing -- expired
+# the day plan 10-02 landed those builders; this file has imported them, not duplicated them,
+# ever since.
 # ---------------------------------------------------------------------------------------------
-
-
-def _boundary_identity_covering() -> list[dict[str, str]]:
-    """A well-formed `identity` value: every `IDENTITY_LABELS` label covered exactly once, with
-    a presence drawn from `PRESENCE_STATES` -- the shape `_identity_is_the_five_kind_covering`
-    requires."""
-    return [{"label": label, "presence": PRESENCE_STATES[0]} for label in IDENTITY_LABELS]
-
-
-def _boundary_citations() -> list[Any]:
-    """A well-formed `citations` value. `[]` is sufficient: both boundary predicates check only
-    `isinstance(citations, list)`, never descending into individual citation entries."""
-    return []
 
 
 def _boundary_base_envelope(stream_id: str) -> dict[str, Any]:
@@ -138,8 +129,8 @@ def _boundary_base_envelope(stream_id: str) -> dict[str, Any]:
         "stream_id": stream_id,
         "module": MODULE_NAME_BY_STREAM[stream_id],
         "read_state": "RESOLVED",
-        "identity": _boundary_identity_covering(),
-        "citations": _boundary_citations(),
+        "identity": _identity_covering(),
+        "citations": _citations(),
         "stream_recorded_state": [
             _status_entry(declared_by=MODULE_NAME_BY_STREAM[stream_id], value="active")
         ],
@@ -586,14 +577,17 @@ def test_the_envelope_boundary_agreement_harness_catches_a_relaxed_predicate() -
     envelope) -- are each driven against the *real* predicate on its other side, over a case
     engineered to make that pairing provably diverge under the current, unrepaired modules.
 
-    Pairing note: the identity relaxation is driven on the `stream_recorded_state__empty`
-    mutation (not `identity__null`), and the never-refuses gate relaxation is driven on the
-    `identity__null` mutation (not `stream_recorded_state__empty`). This is deliberate, not a
-    transcription slip -- the real (pre-10-02) gate never reads `identity` and the real
-    (pre-10-02) matrix checks `stream_recorded_state` only for list-ness, so pairing each
-    relaxed copy with its *own*-named case would make both legs agree, defeating the control.
-    This pairing is the one that is a genuine, provable offender against the modules as they
-    stand today; plan 10-02's SUMMARY may re-derive this table once the strict union lands.
+    Pairing note, re-derived against the shipped, repaired modules (measured by running both
+    legs, not restated from an earlier plan): offender leg 1 pairs the relaxed matrix (identity
+    check omitted) against the real gate, on an envelope whose `stream_recorded_state` is empty --
+    the relaxed matrix, checking only list-ness, accepts it (`matrix_accepted=True`), while the
+    real gate refuses on its status-entry-count check
+    (`gate_refusal='CERTIFICATION_ENVELOPE_MALFORMED'`). Offender leg 2 pairs the real matrix
+    against the never-refuses relaxed gate, on an envelope whose `identity` is `None` -- the real
+    matrix refuses (`matrix_accepted=False`, since `identity` must five-kind-cover), while the
+    relaxed gate accepts everything (`gate_refusal=None`). Pairing either relaxed copy with the
+    *other* leg's mutation instead would make both sides agree, defeating the control -- this is
+    the pairing that stays a genuine, provable offender against the modules as they stand today.
     """
 
     def _relaxed_matrix(envelope: dict[str, Any], expected_stream_id: str) -> bool:
@@ -671,7 +665,7 @@ def test_the_envelope_boundary_duplicated_constants_match_across_both_modules() 
     assert gate.PRESENCE_STATES == matrix.PRESENCE_STATES
     assert matrix.RECORDED_STATUS_FIELD_PATH == gate.RECORDED_STATUS_FIELD_PATH
 
-    well_formed = _boundary_identity_covering()
+    well_formed = _identity_covering()
     four_entries = well_formed[:4]
     six_entries = [*well_formed, {"label": "target", "presence": "DECLARED"}]
     duplicated_label = [well_formed[0], *well_formed[1:]]

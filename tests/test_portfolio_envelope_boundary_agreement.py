@@ -1430,16 +1430,41 @@ def test_the_envelope_boundary_surface_scope_derivation_fires_on_an_undeclared_h
 # ---------------------------------------------------------------------------------------------
 
 
+# The constant's value equals its own name (the D-16 discipline `portfolio_certification_gate.py`
+# follows for every `CERTIFICATION_*` reason code -- see that module's own comment above
+# `CERTIFICATION_ENVELOPE_MALFORMED`). That is exactly why a route written as the bare string
+# literal `"CERTIFICATION_STREAM_BLOCKED"` must be matched too, not only the `ast.Name` form:
+# nothing about the runtime value distinguishes the two (WR-02(b), 10-REVIEW.md).
+_BLOCKED_RETURN_VALUE_NAMES: Final[frozenset[str]] = frozenset({"CERTIFICATION_STREAM_BLOCKED"})
+
+
 def _blocked_return_sites(source_text: str) -> list[dict[str, bool]]:
     """Parse `source_text` -- always a source string, never a path (D10-14) -- and return one
-    record per `ast.Return` whose `value` is a bare `ast.Name` with id
-    `CERTIFICATION_STREAM_BLOCKED`: `{"guard_mentions_blocking_recorded_status": bool}`, in
-    AST-walk order. The guard flag walks the return's nearest enclosing `ast.If`'s own `test`
-    expression for an `ast.Name` whose id is `BLOCKING_RECORDED_STATUS`. This is what makes the
-    structural claim below stronger than a tuple pin: emptiness of the two tuples implies
-    unreachability *for any input* only if this function also proves there is exactly one guarded
-    route to the code -- a `==` pin on the tuple alone cannot show that no second, differently
-    guarded route exists."""
+    record per `ast.Return` whose value matches `_BLOCKED_RETURN_VALUE_NAMES` by *value*, not by
+    node shape: a bare `ast.Name` whose `id` is in that set, or an `ast.Constant` whose `value` is
+    in that set. Each record is `{"guard_mentions_blocking_recorded_status": bool,
+    "in_then_branch": bool}`, in AST-walk order.
+
+    The guard flag walks the return's nearest enclosing `ast.If`'s own `test` expression for an
+    `ast.Name` whose id is `BLOCKING_RECORDED_STATUS`. `"in_then_branch"` is `True` only when the
+    return node sits somewhere under that same enclosing `ast.If`'s `body` (its `then` arm) rather
+    than its `orelse`; it is `False` when there is no enclosing `if` at all -- computed by walking
+    every statement of `if_node.body` with `ast.walk` and testing node identity against the return.
+
+    Together the two flags close WR-02(a): a branch-inverted guard
+    (`if status in BLOCKING_RECORDED_STATUS.get(sid, ()): pass else: return
+    CERTIFICATION_STREAM_BLOCKED`) still mentions `BLOCKING_RECORDED_STATUS` in its guard's test,
+    exactly as the real, correctly-guarded route does, but sits in the `else` arm -- the shape a
+    mention-only check cannot distinguish, and `in_then_branch` does.
+
+    The claim this function's callers build is bounded to returns inside
+    `_certification_refusal_for_stream`, the only function that can produce the code; see
+    `::test_the_envelope_boundary_check_4_refusal_returns_only_pinned_reason_constants` for the
+    separate, structural exclusion that rules out an alias or an index into
+    `CERTIFICATION_REASON_CODES` reaching this predicate at all -- those two forms cannot be
+    matched here by widening the value comparison, because the value at the return site (a local
+    variable, a subscript expression) is not itself `CERTIFICATION_STREAM_BLOCKED`'s own name or
+    string value at the AST level."""
     tree = ast.parse(source_text)
     parents: dict[ast.AST, ast.AST] = {}
     for parent in ast.walk(tree):
@@ -1460,20 +1485,31 @@ def _blocked_return_sites(source_text: str) -> list[dict[str, bool]]:
             for sub in ast.walk(if_node.test)
         )
 
+    def _in_then_branch(return_node: ast.Return, if_node: ast.If) -> bool:
+        return any(
+            sub is return_node for statement in if_node.body for sub in ast.walk(statement)
+        )
+
+    def _is_blocked_return_value(value: ast.expr | None) -> bool:
+        if isinstance(value, ast.Name):
+            return value.id in _BLOCKED_RETURN_VALUE_NAMES
+        if isinstance(value, ast.Constant):
+            return value.value in _BLOCKED_RETURN_VALUE_NAMES
+        return False
+
     records: list[dict[str, bool]] = []
     for node in ast.walk(tree):
-        if (
-            isinstance(node, ast.Return)
-            and isinstance(node.value, ast.Name)
-            and node.value.id == "CERTIFICATION_STREAM_BLOCKED"
-        ):
+        if isinstance(node, ast.Return) and _is_blocked_return_value(node.value):
             enclosing_if = _nearest_enclosing_if(node)
             records.append(
                 {
                     "guard_mentions_blocking_recorded_status": (
                         enclosing_if is not None
                         and _guard_mentions_blocking_recorded_status(enclosing_if)
-                    )
+                    ),
+                    "in_then_branch": (
+                        enclosing_if is not None and _in_then_branch(node, enclosing_if)
+                    ),
                 }
             )
     return records
@@ -1482,10 +1518,15 @@ def _blocked_return_sites(source_text: str) -> list[dict[str, bool]]:
 def test_the_envelope_boundary_check_4_arm_is_structurally_unreachable_for_ruby_and_cpp3() -> None:
     """W-2's complaint (09-VERIFICATION.md `:312-314`), discharged: with a synthetically durable
     anchor, ruby returned no refusal for `CERTIFIED`/`BLOCKED`/`FAILED`/`expired` alike, and the
-    only thing standing between that arm and reachability was "two `==` pins and a comment". Three
-    assertions together give what a tuple pin alone cannot: emptiness implies unreachability for
-    any input, not for a sampled set, because there is provably no second path to
-    `CERTIFICATION_STREAM_BLOCKED`.
+    only thing standing between that arm and reachability was "two `==` pins and a comment". Four
+    assertions now jointly carry the claim, and it is bounded to returns inside
+    `_certification_refusal_for_stream` -- the only function that can produce the code: the
+    return-form exclusion
+    (`::test_the_envelope_boundary_check_4_refusal_returns_only_pinned_reason_constants`, which
+    rules out an alias or an index into `CERTIFICATION_REASON_CODES` reaching this predicate at
+    all), the value match over both `ast.Name` and string-`ast.Constant` return forms in
+    `_blocked_return_sites`, the single-site count below, and the then-branch membership check
+    (`in_then_branch`) that excludes a branch-inverted guard.
     """
     # 1. Pin the whole table by `==`, not two per-stream `== ()` comparisons: populating a tuple,
     # adding a fourth stream, or removing aa4's entry all fail visibly.
@@ -1518,13 +1559,60 @@ def test_the_envelope_boundary_check_4_arm_is_structurally_unreachable_for_ruby_
         f"the single route to CERTIFICATION_STREAM_BLOCKED in {gate_path.name} must be guarded "
         f"by BLOCKING_RECORDED_STATUS"
     )
+    assert sites[0]["in_then_branch"] is True, (
+        f"the single route to CERTIFICATION_STREAM_BLOCKED in {gate_path.name} must sit in the "
+        f"guard's then-branch, not its else -- a branch-inverted guard (`if status in "
+        f"BLOCKING_RECORDED_STATUS.get(sid, ()): pass else: return CERTIFICATION_STREAM_BLOCKED`) "
+        f"fires exactly when the status is *not* blocking, which for ruby and cpp3 is always"
+    )
+
+
+def test_the_envelope_boundary_check_4_refusal_returns_only_pinned_reason_constants() -> None:
+    """The structural exclusion `_blocked_return_sites`' own docstring cites: it rules out
+    WR-02(b)'s three unmatched return forms. A local alias (`code = CERTIFICATION_STREAM_BLOCKED;
+    return code`) fails because `code` is not a reason-constant name; an index (`return
+    CERTIFICATION_REASON_CODES[3]`) fails because the returned value is an `ast.Subscript`, not a
+    bare `ast.Name`; the bare string literal is caught separately, by `_blocked_return_sites`' own
+    widened value match, not by this test. Reads the gate module through `_portfolio_module_files()`
+    -- never a hand-written path -- locates the module-level `_certification_refusal_for_stream`
+    def, and requires every `ast.Return` inside it to return either a pinned reason-constant name
+    (derived from `gate.CERTIFICATION_REASON_CODES`, never hand-typed here) or `None`. The `>= 6`
+    count guards against a refactor that deletes returns making this pass vacuously."""
+    gate_path = next(
+        path
+        for path in _portfolio_module_files()
+        if path.name == "portfolio_certification_gate.py"
+    )
+    source_text = gate_path.read_text(encoding="utf-8")
+    tree = ast.parse(source_text)
+    reason_constant_names = frozenset(gate.CERTIFICATION_REASON_CODES)
+    assert len(reason_constant_names) == 5, reason_constant_names
+
+    refusal_def = next(
+        stmt
+        for stmt in tree.body
+        if isinstance(stmt, ast.FunctionDef) and stmt.name == "_certification_refusal_for_stream"
+    )
+    returns = [node for node in ast.walk(refusal_def) if isinstance(node, ast.Return)]
+    assert len(returns) >= 6, (
+        f"expected at least 6 returns in {refusal_def.name}, found {len(returns)} -- a refactor "
+        f"that deletes returns must not make this pass vacuously"
+    )
+    for node in returns:
+        value = node.value
+        is_pinned_name = isinstance(value, ast.Name) and value.id in reason_constant_names
+        is_none_constant = isinstance(value, ast.Constant) and value.value is None
+        assert is_pinned_name or is_none_constant, (
+            f"a return in {refusal_def.name} is neither a pinned reason-constant name nor "
+            f"`None`: {ast.dump(value) if value is not None else 'bare return'}"
+        )
 
 
 def test_the_envelope_boundary_check_4_single_route_detector_fires_on_a_synthetic_second_route() -> (
     None
 ):
     """Mandatory non-vacuity control (CLAUDE.md's threat-model rule) for `_blocked_return_sites`.
-    Three legs, every source built as a string in this test's own body (D10-14) -- never on disk,
+    Six legs, every source built as a string in this test's own body (D10-14) -- never on disk,
     never by mutating the real gate module."""
     # Leg 1: two distinct `return CERTIFICATION_STREAM_BLOCKED` sites. A second route added to the
     # real module later must fail Test 1's count rather than pass unnoticed.
@@ -1573,6 +1661,97 @@ def test_the_envelope_boundary_check_4_single_route_detector_fires_on_a_syntheti
     assert clean_sites == [], (
         f"non-vacuity control failed: a source that never returns the code must report zero "
         f"sites, got {clean_sites}"
+    )
+
+    # Leg 4 (inverted guard): the exact shape WR-02(a) measured as passing both old assertions --
+    # the return sits in the guard's else-arm, firing exactly when the status is *not* blocking.
+    inverted_guard_source = (
+        "BLOCKING_RECORDED_STATUS = {'aa4': ('expired',)}\n"
+        "CERTIFICATION_STREAM_BLOCKED = 'CERTIFICATION_STREAM_BLOCKED'\n\n"
+        "def _refusal(status, stream_id):\n"
+        "    if status in BLOCKING_RECORDED_STATUS.get(stream_id, ()):\n"
+        "        pass\n"
+        "    else:\n"
+        "        return CERTIFICATION_STREAM_BLOCKED\n"
+        "    return None\n"
+    )
+    inverted_guard_sites = _blocked_return_sites(inverted_guard_source)
+    assert len(inverted_guard_sites) == 1, inverted_guard_sites
+    assert inverted_guard_sites[0]["guard_mentions_blocking_recorded_status"] is True, (
+        "non-vacuity control failed: the inverted guard still mentions "
+        "BLOCKING_RECORDED_STATUS, which is exactly why a mention-only check cannot "
+        "distinguish it"
+    )
+    assert inverted_guard_sites[0]["in_then_branch"] is False, (
+        "non-vacuity control failed: the leg WR-02(a) measured as passing both old assertions "
+        "must now fail the then-branch membership check -- the return sits in the else-arm, "
+        "firing exactly when the status is *not* blocking, which for ruby and cpp3 is always"
+    )
+
+    # Leg 5 (string-literal return): the shipped, pre-widening detector matched only a bare
+    # ast.Name and measured zero sites for this source (WR-02(b)); the value match over
+    # ast.Constant now catches it.
+    string_literal_source = (
+        "def _refusal(status):\n"
+        "    if status == 'blocked_token':\n"
+        "        return \"CERTIFICATION_STREAM_BLOCKED\"\n"
+        "    return None\n"
+    )
+    string_literal_sites = _blocked_return_sites(string_literal_source)
+    assert len(string_literal_sites) == 1, (
+        f"non-vacuity control failed: the shipped detector measured 0 sites for a bare "
+        f"string-literal return; the widened value match must report 1, got "
+        f"{len(string_literal_sites)}"
+    )
+
+    # Leg 6 (alias and index forms): _blocked_return_sites reports 0 sites for both -- proving the
+    # exclusion gate
+    # (::test_the_envelope_boundary_check_4_refusal_returns_only_pinned_reason_constants), not the
+    # site counter, is what covers these two forms. The return-form predicate below (mirroring
+    # that test's own classification) independently confirms both returns classify as non-pinned.
+    alias_and_index_source = (
+        "CERTIFICATION_STREAM_BLOCKED = 'CERTIFICATION_STREAM_BLOCKED'\n"
+        "CERTIFICATION_REASON_CODES = ('OTHER_A', 'OTHER_B', 'OTHER_C', "
+        "CERTIFICATION_STREAM_BLOCKED)\n\n"
+        "def _refusal_alias(status):\n"
+        "    code = CERTIFICATION_STREAM_BLOCKED\n"
+        "    return code\n\n"
+        "def _refusal_index(status):\n"
+        "    return CERTIFICATION_REASON_CODES[3]\n"
+    )
+    alias_and_index_sites = _blocked_return_sites(alias_and_index_source)
+    assert alias_and_index_sites == [], (
+        f"non-vacuity control failed: the site counter must report 0 for both the alias and the "
+        f"index form -- the exclusion gate covers these, not the site counter -- got "
+        f"{alias_and_index_sites}"
+    )
+    synthetic_pinned_names = frozenset(
+        {"OTHER_A", "OTHER_B", "OTHER_C", "CERTIFICATION_STREAM_BLOCKED"}
+    )
+    alias_and_index_tree = ast.parse(alias_and_index_source)
+    alias_def = next(
+        stmt
+        for stmt in alias_and_index_tree.body
+        if isinstance(stmt, ast.FunctionDef) and stmt.name == "_refusal_alias"
+    )
+    index_def = next(
+        stmt
+        for stmt in alias_and_index_tree.body
+        if isinstance(stmt, ast.FunctionDef) and stmt.name == "_refusal_index"
+    )
+    alias_return_value = next(
+        node.value for node in ast.walk(alias_def) if isinstance(node, ast.Return)
+    )
+    index_return_value = next(
+        node.value for node in ast.walk(index_def) if isinstance(node, ast.Return)
+    )
+    assert not (
+        isinstance(alias_return_value, ast.Name)
+        and alias_return_value.id in synthetic_pinned_names
+    ), "non-vacuity control failed: the return-form predicate must classify the alias as non-pinned"
+    assert not isinstance(index_return_value, ast.Name), (
+        "non-vacuity control failed: the return-form predicate must classify the index return as "
+        "non-pinned -- it is not even a bare ast.Name"
     )
 
 

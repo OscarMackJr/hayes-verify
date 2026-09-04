@@ -72,7 +72,11 @@ from pathlib import Path
 from typing import Any, Final
 
 import pytest
-from test_portfolio_certification_gate import _durable_anchor, _status_entry
+from test_portfolio_certification_gate import (
+    _durable_anchor,
+    _permissive_refusal_skipping_the_read_state_check,
+    _status_entry,
+)
 from test_portfolio_phase_governance import (
     _VERDICT_TOKEN_FOUR_FRAGMENTS,
     _VERDICT_TOKEN_ONE_FRAGMENTS,
@@ -333,6 +337,84 @@ def test_the_envelope_boundary_predicates_both_accept_a_clean_envelope(stream_id
     assert gate_refusal is None, (
         f"{stream_id}: the gate must accept a clean envelope, got refusal {gate_refusal!r}"
     )
+
+
+# ---------------------------------------------------------------------------------------------
+# WR-01 (10-REVIEW.md): the permissive mirror in the Phase 9 gate file
+# (`tests/test_portfolio_certification_gate.py::_permissive_refusal_skipping_the_read_state_check`)
+# exists to measure that check 3 is the only behavioural difference from the real gate. Phase 10
+# added two checks to the real function and not, until this plan, to the mirror -- this test
+# drives both functions over the same 40-case degradation table Test 1 uses, rather than trusting
+# the mirror's own docstring, and closes with the two rows the review measured diverging.
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_envelope_boundary_permissive_mirror_differs_from_the_real_gate_only_on_the_read_state_check() -> (
+    None
+):
+    """Leg 1: the real gate and the permissive mirror must agree on all 40 shape-degradation
+    cases -- neither identity nor citations degradation may diverge the two, now that the mirror
+    reproduces D10-01's strict union. Leg 2 (non-vacuity): a `read_state == \"BLOCKED\"` envelope
+    must diverge -- the real gate refuses with check 3's own code and the mirror does not -- proving
+    the comparison in leg 1 is capable of reporting a difference at all, and that check 3 really is
+    the one removed check. Leg 3 pins WR-01's own two measured rows: `identity = None` and
+    `citations = \"nope\"` on an otherwise-clean aa4 envelope must each produce
+    `CERTIFICATION_ENVELOPE_MALFORMED` from **both** functions -- the two inputs the review measured
+    the unrepaired mirror silently accepting."""
+    # Leg 1: agreement over all 40 shape-degradation cases. Assert the loop actually ran 40 times
+    # so a table that silently shrinks cannot make this pass vacuously.
+    ran = 0
+    for case_id, field, mutation, _expected_accepted in _DEGRADATION_CASES:
+        envelope = _boundary_base_envelope("aa4")
+        if mutation is _ABSENT:
+            del envelope[field]
+        else:
+            envelope[field] = mutation
+        real_code = _certification_refusal_for_stream(envelope, "aa4")
+        mirror_code = _permissive_refusal_skipping_the_read_state_check(envelope, "aa4")
+        assert real_code == mirror_code, (
+            f"{case_id}: the real gate (refusal={real_code!r}) and the permissive mirror "
+            f"(refusal={mirror_code!r}) must agree on every shape-degradation case"
+        )
+        ran += 1
+    assert ran == 40, f"expected to drive all 40 degradation cases, ran {ran}"
+
+    # Leg 2 (non-vacuity): a BLOCKED read_state must diverge.
+    blocked = _boundary_base_envelope("aa4")
+    blocked["read_state"] = "BLOCKED"
+    real_blocked = _certification_refusal_for_stream(blocked, "aa4")
+    mirror_blocked = _permissive_refusal_skipping_the_read_state_check(blocked, "aa4")
+    assert real_blocked == gate.CERTIFICATION_STREAM_UNREADABLE, (
+        f"the real gate must refuse a BLOCKED read_state with its own decision code, got "
+        f"{real_blocked!r}"
+    )
+    assert mirror_blocked != gate.CERTIFICATION_STREAM_UNREADABLE, (
+        f"the permissive mirror must not reproduce check 3's own refusal, got {mirror_blocked!r} "
+        f"-- if it does, the comparison in leg 1 could never report a real divergence"
+    )
+
+    # Leg 3 (WR-01's own two measured rows, pinned).
+    identity_none = _boundary_base_envelope("aa4")
+    identity_none["identity"] = None
+    assert (
+        _certification_refusal_for_stream(identity_none, "aa4")
+        == gate.CERTIFICATION_ENVELOPE_MALFORMED
+    )
+    assert (
+        _permissive_refusal_skipping_the_read_state_check(identity_none, "aa4")
+        == gate.CERTIFICATION_ENVELOPE_MALFORMED
+    ), "the unrepaired mirror accepted identity=None -- this is WR-01's first measured row"
+
+    citations_nope = _boundary_base_envelope("aa4")
+    citations_nope["citations"] = "nope"
+    assert (
+        _certification_refusal_for_stream(citations_nope, "aa4")
+        == gate.CERTIFICATION_ENVELOPE_MALFORMED
+    )
+    assert (
+        _permissive_refusal_skipping_the_read_state_check(citations_nope, "aa4")
+        == gate.CERTIFICATION_ENVELOPE_MALFORMED
+    ), "the unrepaired mirror accepted citations='nope' -- this is WR-01's second measured row"
 
 
 # ---------------------------------------------------------------------------------------------

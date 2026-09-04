@@ -456,12 +456,15 @@ def test_the_measured_anchor_durability_of_the_three_streams_is_pinned(envelopes
 def _permissive_refusal_skipping_the_read_state_check(envelope, expected_stream_id):
     """Deliberately permissive test-local variant of `_certification_refusal_for_stream`, built
     only to prove check 3 (the `read_state == \"BLOCKED\"` unreadable check) is what produces
-    `CERTIFICATION_STREAM_UNREADABLE` -- never trusted for anything but this one measurement. Every
-    other check is reproduced unchanged, in the same order, so the only behavioural difference from
-    the real function is the one check this test deliberately removes."""
+    `CERTIFICATION_STREAM_UNREADABLE` -- never trusted for anything but this one measurement. The
+    only behavioural difference from the real function is check 3, which this variant deliberately
+    removes; that claim is enforced by
+    tests/test_portfolio_envelope_boundary_agreement.py::
+    test_the_envelope_boundary_permissive_mirror_differs_from_the_real_gate_only_on_the_read_state_check,
+    not asserted here."""
     if not isinstance(envelope, dict):
         return CERTIFICATION_ENVELOPE_MALFORMED
-    if any(key not in envelope for key in ("schema_version", "stream_id", "module", "read_state")):
+    if any(key not in envelope for key in gate_module._REQUIRED_ENVELOPE_KEYS):
         return CERTIFICATION_ENVELOPE_MALFORMED
     if envelope.get("stream_id") != expected_stream_id:
         return CERTIFICATION_ENVELOPE_MALFORMED
@@ -476,6 +479,14 @@ def _permissive_refusal_skipping_the_read_state_check(envelope, expected_stream_
 
     if envelope.get("schema_version") != ENVELOPE_SCHEMA_VERSION:
         return CERTIFICATION_ENVELOPE_SCHEMA_VERSION_DRIFTED
+
+    # D10-01's strict union, reproduced here because this mirror's whole purpose is that check 3
+    # is the *only* difference from the real function -- Phase 10 added these two checks to the
+    # real function and not, until now, to this mirror (10-REVIEW.md WR-01).
+    if not gate_module._identity_is_the_five_kind_covering(envelope.get("identity")):
+        return CERTIFICATION_ENVELOPE_MALFORMED
+    if not isinstance(envelope.get("citations"), list):
+        return CERTIFICATION_ENVELOPE_MALFORMED
 
     # Check 3 (unreadable) deliberately skipped here -- this is the permissiveness under test.
 

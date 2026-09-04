@@ -866,14 +866,37 @@ def _is_pinned_table_name(name: str) -> bool:
     return bool(stripped) and stripped == stripped.upper() and stripped != stripped.lower()
 
 
+# WR-03 (10-REVIEW.md): the pre-widening collector matched only `.get`. All three of these take a
+# field key as their first positional argument and read the mapping -- `.get` returns the current
+# value or a default, `.pop` returns and removes it, `.setdefault` returns the existing value or
+# installs and returns a default -- so a `.pop`/`.setdefault` envelope read escaped the field-set
+# equality gate entirely, collected by neither `found` nor `unresolved`.
+_ENVELOPE_READ_METHODS: Final[frozenset[str]] = frozenset({"get", "pop", "setdefault"})
+
+
 class _EnvelopeFieldReadVisitor(ast.NodeVisitor):
     """Walks one module's AST, in scope of `in_scope_functions`' names (checked against the whole
     enclosing-function stack, not only its top, so a nested helper defined inside a boundary
     predicate stays in scope), collecting every envelope field key the read forms enumerated in
-    `10-RESEARCH.md` section "D10-06 AST-gate mechanics" produce -- except form 3 (a
-    frozenset-membership `in` test), which this visitor deliberately does not attempt to resolve
-    at the `Compare` node; `_module_level_constant_string_values` below handles that form as a
-    separate, module-level pass.
+    `10-RESEARCH.md` section "D10-06 AST-gate mechanics" produce.
+
+    Three categories, and nothing claimed beyond them (WR-03, 10-REVIEW.md):
+
+    1. **Resolved into `found`** -- a string-constant key on a `.get`/`.pop`/`.setdefault` call
+       (`_ENVELOPE_READ_METHODS`), a string-constant subscript, a string-constant-left membership
+       test (`visit_Compare`), and the string members of a constant declared in
+       `_BOUNDARY_SURFACE_CONSTANTS` (`_module_level_constant_string_values`, a separate,
+       module-level pass).
+    2. **Reported into `unresolved`, rather than dropped** -- a non-constant key on a read call
+       (an f-string, a `.format()` result, a concatenation, a variable key), a non-constant
+       subscript slice, and a subscript receiver that is not a bare name (a nested subscript, a
+       call result, an attribute).
+    3. **The single deliberate residual** -- a membership test whose `left` is a loop variable
+       (`key not in envelope`, iterating `_REQUIRED_ENVELOPE_KEYS`), resolved only through
+       category 1's declared-constant pass and gated by
+       `::test_the_envelope_boundary_membership_reads_resolve_through_a_declared_constant`, which
+       asserts exactly one such Compare exists across the boundary surface and that its iteration
+       constant is declared.
 
     Receiver-name sensitivity is deliberate: the collector compares receiver names verbatim, so
     renaming `anchor_status` to `anchor` in one module and not the other fails the gate. That is a
@@ -918,8 +941,11 @@ class _EnvelopeFieldReadVisitor(ast.NodeVisitor):
         """Render a `.get()` call's receiver as its verbatim source name -- a bare `ast.Name`, or
         a subscript-on-a-name rendered as the base name followed by empty square brackets (read
         form 5: `status_entries[0].get("value")` -> `"status_entries[]"`, so the pair is recorded
-        rather than dropped). `None` for any other receiver shape (out of scope for both real
-        modules today) or for a pinned-table constant (`_is_pinned_table_name`)."""
+        rather than dropped). `None` for any other receiver shape passed to a
+        `.get`/`.pop`/`.setdefault` call (out of scope for both real modules today) or for a
+        pinned-table constant (`_is_pinned_table_name`) -- not to be confused with
+        `visit_Subscript`'s own handling of a non-bare-name subscript receiver (a direct read, not
+        a method call), which reports into `unresolved` rather than returning `None` here."""
         if isinstance(node, ast.Name):
             return None if _is_pinned_table_name(node.id) else node.id
         if isinstance(node, ast.Subscript) and isinstance(node.value, ast.Name):
@@ -930,7 +956,7 @@ class _EnvelopeFieldReadVisitor(ast.NodeVisitor):
         if (
             self._in_scope()
             and isinstance(node.func, ast.Attribute)
-            and node.func.attr == "get"
+            and node.func.attr in _ENVELOPE_READ_METHODS
             and 1 <= len(node.args) <= 2
         ):
             receiver = self._receiver_name(node.func.value)
@@ -939,27 +965,57 @@ class _EnvelopeFieldReadVisitor(ast.NodeVisitor):
                 if isinstance(key_node, ast.Constant) and isinstance(key_node.value, str):
                     self.found.add((receiver, key_node.value))
                 else:
-                    # Fail closed (D10-06): an f-string, a `.format()` result, a concatenation, or
-                    # a variable key is reported, never silently dropped. Neither module does this
-                    # today for a genuine envelope receiver -- the real surface's own unresolved
-                    # list must come back empty.
+                    # Category 2 (see this class's own docstring): reported into `unresolved`,
+                    # rather than dropped. An f-string, a `.format()` result, a concatenation, or a
+                    # variable key. Neither module does this today for a genuine envelope
+                    # receiver -- the real surface's own unresolved list must come back empty.
                     self.unresolved.append((receiver, self._enclosing()))
         self.generic_visit(node)
 
     def visit_Subscript(self, node: ast.Subscript) -> None:
-        if self._in_scope() and isinstance(node.value, ast.Name):
-            receiver = node.value.id
-            if not _is_pinned_table_name(receiver):
-                slice_node = node.slice
-                if isinstance(slice_node, ast.Constant) and isinstance(slice_node.value, str):
-                    self.found.add((receiver, slice_node.value))
-                elif not isinstance(slice_node, ast.Constant):
-                    # A non-constant slice (a Name, a Call, a JoinedStr, a BinOp) could be a
-                    # dynamically-computed field name -- fail closed, per the same rule as the
-                    # `.get()` branch above. A *constant but non-string* slice (an int index, e.g.
-                    # `status_entries[0]`) is a positional list access, not a field-key read, and
-                    # is neither a finding nor an unresolved key.
-                    self.unresolved.append((receiver, self._enclosing()))
+        if self._in_scope():
+            if isinstance(node.value, ast.Name):
+                receiver = node.value.id
+                if not _is_pinned_table_name(receiver):
+                    slice_node = node.slice
+                    if isinstance(slice_node, ast.Constant) and isinstance(slice_node.value, str):
+                        self.found.add((receiver, slice_node.value))
+                    elif not isinstance(slice_node, ast.Constant):
+                        # A non-constant slice (a Name, a Call, a JoinedStr, a BinOp) could be a
+                        # dynamically-computed field name -- category 2, per the same rule as the
+                        # read-method branch above. A *constant but non-string* slice (an int
+                        # index, e.g. `status_entries[0]`) is a positional list access, not a
+                        # field-key read, and is neither a finding nor an unresolved key.
+                        self.unresolved.append((receiver, self._enclosing()))
+            else:
+                # Category 2, the receiver-shape row: a nested subscript, a call result, or an
+                # attribute as the receiver -- WR-03's own
+                # `envelope["anchor_status"]["reachable_from_ref"]` row. Reported rather than
+                # silently falling through, keyed by a truncated `ast.dump` of the receiver so the
+                # report is at least locatable.
+                self.unresolved.append((ast.dump(node.value)[:40], self._enclosing()))
+        self.generic_visit(node)
+
+    def visit_Compare(self, node: ast.Compare) -> None:
+        if (
+            self._in_scope()
+            and len(node.ops) == 1
+            and isinstance(node.ops[0], (ast.In, ast.NotIn))
+            and isinstance(node.comparators[0], ast.Name)
+            and not _is_pinned_table_name(node.comparators[0].id)
+        ):
+            comparator = node.comparators[0]
+            left = node.left
+            if isinstance(left, ast.Constant) and isinstance(left.value, str):
+                self.found.add((comparator.id, left.value))
+            # A `left` that is itself an `ast.Name` (the `key not in envelope` comprehension form,
+            # `for key in _REQUIRED_ENVELOPE_KEYS`) is deliberately NOT reported into `unresolved`
+            # here: it resolves through `_module_level_constant_string_values`'s separate,
+            # module-level pass (category 1), and reporting it here would make the real surface's
+            # own `unresolved == []` assertion fail for a read form the collector already covers by
+            # a different route. Category 3 -- the one deliberate residual -- and
+            # `::test_the_envelope_boundary_membership_reads_resolve_through_a_declared_constant`
+            # is the named gate covering it.
         self.generic_visit(node)
 
 
@@ -1032,10 +1088,11 @@ def _boundary_field_read_sets() -> dict[str, tuple[set[tuple[str, str]], list[tu
 
 
 def test_the_envelope_boundary_field_read_set_collector_fires_on_every_read_form() -> None:
-    """Six offender legs, one per read form enumerated in `10-RESEARCH.md` section "D10-06
-    AST-gate mechanics", each asserting the specific `(receiver, key)` pair the collector must
-    report. Each leg passes an `in_scope_functions` set naming only that leg's own function, so
-    scope filtering is exercised on every leg rather than assumed."""
+    """Nine offender legs, one per read form enumerated in `10-RESEARCH.md` section "D10-06
+    AST-gate mechanics" plus WR-03's three widened forms (`.pop`, `.setdefault`, a
+    string-constant-left membership test), each asserting the specific `(receiver, key)` pair the
+    collector must report. Each leg passes an `in_scope_functions` set naming only that leg's own
+    function, so scope filtering is exercised on every leg rather than assumed."""
     # Form 1: envelope.get("alpha").
     leg_one_source = "def leg_one(envelope):\n    return envelope.get('alpha')\n"
     found, _ = _scan_envelope_field_reads(leg_one_source, frozenset({"leg_one"}), frozenset())
@@ -1073,13 +1130,32 @@ def test_the_envelope_boundary_field_read_set_collector_fires_on_every_read_form
     found, _ = _scan_envelope_field_reads(leg_six_source, frozenset({"leg_six"}), frozenset())
     assert ("identity", "golf") in found, found
 
+    # Form 7 (WR-03 widening): .pop() with a default, the widened _ENVELOPE_READ_METHODS set.
+    leg_seven_source = "def leg_seven(envelope):\n    return envelope.pop('india', None)\n"
+    found, _ = _scan_envelope_field_reads(leg_seven_source, frozenset({"leg_seven"}), frozenset())
+    assert ("envelope", "india") in found, found
+
+    # Form 8 (WR-03 widening): .setdefault(), the widened _ENVELOPE_READ_METHODS set.
+    leg_eight_source = "def leg_eight(envelope):\n    return envelope.setdefault('juliett', {})\n"
+    found, _ = _scan_envelope_field_reads(leg_eight_source, frozenset({"leg_eight"}), frozenset())
+    assert ("envelope", "juliett") in found, found
+
+    # Form 9 (WR-03 widening): a membership test whose left is a string constant --
+    # visit_Compare's direct-resolve arm, distinct from the loop-variable-left form the
+    # module-level constant pass (category 3) handles.
+    leg_nine_source = "def leg_nine(envelope):\n    return 'kilo' in envelope\n"
+    found, _ = _scan_envelope_field_reads(leg_nine_source, frozenset({"leg_nine"}), frozenset())
+    assert ("envelope", "kilo") in found, found
+
 
 def test_the_envelope_boundary_field_read_set_collector_reports_a_dynamic_key_rather_than_dropping_it() -> (
     None
 ):
-    """A key that cannot be statically resolved must be reported in `unresolved`, never silently
+    """A key that cannot be statically resolved must be reported in `unresolved`, rather than
     dropped from a smaller `found`. Paired with a negative leg: the same source with the dynamic
-    keys replaced by string constants yields an empty `unresolved`."""
+    keys replaced by string constants yields an empty `unresolved`. A third leg (WR-03 widening)
+    covers a nested-subscript receiver -- `envelope["anchor_status"]["reachable_from_ref"]` --
+    which `visit_Subscript`'s else-arm now reports rather than silently falling through."""
     dynamic_source = (
         "def dynamic_leg(envelope, prefix, dynamic_key):\n"
         "    fstring_read = envelope.get(f'{prefix}_id')\n"
@@ -1103,6 +1179,18 @@ def test_the_envelope_boundary_field_read_set_collector_reports_a_dynamic_key_ra
     )
     assert unresolved_static == [], unresolved_static
 
+    nested_subscript_source = (
+        "def nested_leg(envelope):\n"
+        "    return envelope['anchor_status']['reachable_from_ref']\n"
+    )
+    _found_nested, unresolved_nested = _scan_envelope_field_reads(
+        nested_subscript_source, frozenset({"nested_leg"}), frozenset()
+    )
+    assert unresolved_nested, (
+        f"a nested-subscript receiver must be reported into unresolved, not dropped: "
+        f"{unresolved_nested}"
+    )
+
 
 def test_the_envelope_boundary_field_read_set_collector_is_silent_on_a_clean_control() -> None:
     """Two legs. First, an out-of-scope function calling `envelope.get("hotel")` must yield an
@@ -1121,6 +1209,87 @@ def test_the_envelope_boundary_field_read_set_collector_is_silent_on_a_clean_con
     )
     found, _ = _scan_envelope_field_reads(clean_source, frozenset({"in_scope"}), frozenset())
     assert found == set(), f"len() and a bare return must never be reported: {found}"
+
+
+def test_the_envelope_boundary_membership_reads_resolve_through_a_declared_constant() -> None:
+    """The gate for category 3 in `_EnvelopeFieldReadVisitor`'s own docstring -- the collector's
+    one deliberate residual. A membership test whose `left` is a loop variable is resolved only
+    through `_module_level_constant_string_values`'s declared-constant pass, never through
+    `visit_Compare` at the read site itself (`visit_Compare` deliberately does not report this
+    shape into `unresolved`, or the real surface's own `unresolved == []` assertion would fail).
+
+    Over each boundary-surface function (never a whole-module walk), every `ast.Compare` with a
+    single `In`/`NotIn` op whose non-pinned-table `comparators[0]` is an `ast.Name` must have
+    either a string-constant `left` (resolved directly by `visit_Compare`) or a `left` bound as the
+    `target` of an enclosing comprehension whose `iter` is a name declared in
+    `_BOUNDARY_SURFACE_CONSTANTS`. Asserts the total count of the loop-variable-left form is
+    exactly `1` across both modules -- a vacuous scan finding zero must not pass -- and names the
+    one it is: `key not in envelope`, iterating `_REQUIRED_ENVELOPE_KEYS`."""
+    total_loop_variable_compares = 0
+    for path in _portfolio_module_files():
+        source_text = path.read_text(encoding="utf-8")
+        tree = ast.parse(source_text)
+        parents: dict[ast.AST, ast.AST] = {}
+        for parent in ast.walk(tree):
+            for child in ast.iter_child_nodes(parent):
+                parents[child] = parent
+
+        def _enclosing_comprehension_iter_name(
+            name_node: ast.Name, parents: dict[ast.AST, ast.AST] = parents
+        ) -> str | None:
+            current: ast.AST | None = parents.get(name_node)
+            while current is not None:
+                if isinstance(current, (ast.GeneratorExp, ast.ListComp, ast.SetComp)):
+                    for generator in current.generators:
+                        target = generator.target
+                        if (
+                            isinstance(target, ast.Name)
+                            and target.id == name_node.id
+                            and isinstance(generator.iter, ast.Name)
+                        ):
+                            return generator.iter.id
+                current = parents.get(current)
+            return None
+
+        in_scope_constants = _BOUNDARY_SURFACE_CONSTANTS.get(path.name, frozenset())
+        function_names = _BOUNDARY_SURFACE_FUNCTIONS.get(path.name, frozenset())
+        for def_node in tree.body:
+            if not (
+                isinstance(def_node, (ast.FunctionDef, ast.AsyncFunctionDef))
+                and def_node.name in function_names
+            ):
+                continue
+            for node in ast.walk(def_node):
+                if not isinstance(node, ast.Compare):
+                    continue
+                if len(node.ops) != 1 or not isinstance(node.ops[0], (ast.In, ast.NotIn)):
+                    continue
+                comparator = node.comparators[0]
+                if not isinstance(comparator, ast.Name) or _is_pinned_table_name(comparator.id):
+                    continue
+                left = node.left
+                if isinstance(left, ast.Constant) and isinstance(left.value, str):
+                    continue  # resolved directly by visit_Compare -- not this residual
+                assert isinstance(left, ast.Name), (
+                    f"{path.name}: a non-pinned membership test's left operand is neither a "
+                    f"string constant nor a bare Name: {ast.dump(left)}"
+                )
+                iter_name = _enclosing_comprehension_iter_name(left)
+                assert iter_name is not None, (
+                    f"{path.name}: {left.id!r} is not bound as a comprehension target over a "
+                    f"named iteration constant"
+                )
+                assert iter_name in in_scope_constants, (
+                    f"{path.name}: the membership test's loop variable {left.id!r} iterates "
+                    f"{iter_name!r}, which is not declared in _BOUNDARY_SURFACE_CONSTANTS"
+                )
+                total_loop_variable_compares += 1
+
+    assert total_loop_variable_compares == 1, (
+        f"expected exactly one loop-variable-left membership test across the boundary surface "
+        f"(the gate's `key not in envelope` form, iterating `_REQUIRED_ENVELOPE_KEYS`); a "
+        f"vacuous scan finding zero must not pass. Found {total_loop_variable_compares}"
+    )
 
 
 # ---------------------------------------------------------------------------------------------

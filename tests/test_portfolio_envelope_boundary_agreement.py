@@ -2092,21 +2092,51 @@ def test_the_envelope_boundary_verdict_sweep_is_not_weakened() -> None:
     assert not offenders, f"verdict token(s) found in the swept surface: {offenders}"
 
 
-# --- Plan 10-05: the decision-record citation-resolution gate (T-10-46/T-10-47) -------------
+# --- Plan 10-05/10-08: the decision-record citation-resolution gate (T-10-46/T-10-47/CR-04) -
 #
-# `10-BOUNDARY-DECISIONS.md` (D10-12) names shipped test functions by their full
-# `test_the_envelope_boundary_...` identifier as the enforcing check for each row. A document
-# naming a gate nobody wrote reads exactly like one naming a gate that exists -- Phase 1 shipped
-# three such rows (CLAUDE.md § Threat models). This section makes that rule executable for a
-# *document*, not just for a module: it regex-extracts every cited name from the decision
-# record, AST-collects this file's own real `test_` function names, and asserts every citation
-# resolves. Its own two non-vacuity legs prove it reports an invented name and accepts a real one.
+# `10-BOUNDARY-DECISIONS.md` (D10-12) names shipped test functions as the enforcing check for
+# each row -- most carry the `test_the_envelope_boundary_...` identifier, but three (10-REVIEW.md
+# CR-04) live in a different file and carry no such prefix. A document naming a gate nobody wrote
+# reads exactly like one naming a gate that exists -- Phase 1 shipped three such rows (CLAUDE.md
+# § Threat models). This section makes that rule executable for a *document*, not just for a
+# module: every `test_`-prefixed identifier is extracted, real module stems named in prose
+# (e.g. "`test_portfolio_certification_gate`") are subtracted using a set derived from the
+# `tests/` directory's own glob -- never hand-written -- so a bare filename is not mistaken for a
+# cited function, and every remaining name is resolved against the union of the two files named in
+# `_CITATION_SOURCE_FILES`. Four non-vacuity legs prove: an invented prefixed name is reported
+# unresolved; a real prefixed name is not; an invented *unprefixed* name is still extracted and
+# reported unresolved (proving the widening from the old prefixed-only regex is real); and a
+# stem-versus-function pair in one synthetic document discriminates correctly (the function name
+# is kept, the module stem is dropped). 10-REVIEW.md CR-04 is the finding this replaces.
+
+_CITATION_SOURCE_FILES: Final[tuple[Path, ...]] = (
+    Path(__file__).resolve(),
+    _PHASE_9_GATE_TEST_FILE,
+)
+# Why exactly these two: the decision record's 12 measured citations (this plan's own
+# <measured_facts> block) resolve entirely within them -- 9 in this file, 3 in
+# `_PHASE_9_GATE_TEST_FILE`. A third file would be added the day a citation needs it, not
+# pre-emptively; this tuple is the single place that day's edit would touch.
 
 
-def _cited_envelope_boundary_test_names(document_text: str) -> frozenset[str]:
-    """Every `test_the_envelope_boundary_[a-z0-9_]+` identifier named in `document_text`,
-    regardless of how many times a given name repeats."""
-    return frozenset(re.findall(r"test_the_envelope_boundary_[a-z0-9_]+", document_text))
+def _test_module_stems() -> frozenset[str]:
+    """Every real `tests/test_*.py` module stem, derived from the tree rather than hand-written
+    -- the "derive from a glob, assert it non-empty" discipline `_portfolio_module_files()`
+    already uses. A bare module name mentioned in the decision record's prose (e.g. this test
+    file's own stem, named as the file containing the gate itself) must not be mistaken for a
+    cited test function."""
+    stems = frozenset(p.stem for p in _ENVELOPE_BOUNDARY_REPO_ROOT.joinpath("tests").glob("test_*.py"))
+    assert stems, "test module stem derivation found nothing -- vacuous derivation"
+    return stems
+
+
+def _cited_test_names(document_text: str, module_stems: frozenset[str]) -> frozenset[str]:
+    """Every `test_[a-z0-9_]+` identifier named in `document_text`, regardless of how many times
+    a given name repeats, minus `module_stems` -- so a bare module filename mentioned in prose is
+    not mistaken for a cited test function. `module_stems` is always derived from the real
+    `tests/` directory (`_test_module_stems()`), never hand-written."""
+    raw = frozenset(re.findall(r"\btest_[a-z0-9_]+", document_text))
+    return raw - module_stems
 
 
 def _collected_test_function_names(source_text: str) -> frozenset[str]:
@@ -2124,16 +2154,19 @@ def _collected_test_function_names(source_text: str) -> frozenset[str]:
 
 
 def test_the_envelope_boundary_decision_record_cites_only_tests_that_exist() -> None:
-    """T-10-46/T-10-47's enforcing check. Locates `10-BOUNDARY-DECISIONS.md` by a path derived
-    from `_ENVELOPE_BOUNDARY_REPO_ROOT` and asserts it exists -- ROADMAP criterion 1's 'written
-    down' depends on it, so its absence is a test failure, not a silent gap. Extracts every
-    `test_the_envelope_boundary_...` identifier the document names and asserts the extracted set
-    is non-empty (a vacuous extraction would let this gate pass over an empty document). Parses
-    this test file's own source and collects every top-level `test_` function name, then asserts
-    every name the document cites is in that collected set, naming any that are not. The two
-    in-body legs below are D10-14's mandatory non-vacuity controls: a synthetic document citing
-    an invented name must be reported unresolved, and a synthetic document citing a real shipped
-    name must not be."""
+    """T-10-46/T-10-47/CR-04's enforcing check. Locates `10-BOUNDARY-DECISIONS.md` by a path
+    derived from `_ENVELOPE_BOUNDARY_REPO_ROOT` and asserts it exists -- ROADMAP criterion 1's
+    'written down' depends on it, so its absence is a test failure, not a silent gap. Derives the
+    real module-stem set, extracts every `test_`-prefixed identifier the document names minus
+    those stems, and asserts the extracted set is non-empty and carries at least 12 names -- a
+    regression that narrows the regex back to the `test_the_envelope_boundary_`-only subset fails
+    on the count alone (T-10-85: never an equality pin on the total). Asserts the three names
+    CR-04 measured as invisible are present by name, that at least 3 cited names do not carry the
+    `test_the_envelope_boundary_` prefix (proving the widening is real and cannot be silently
+    reverted), and that the cited set and the stem set are disjoint. Collects every top-level
+    `test_` function name from the union of `_CITATION_SOURCE_FILES`, then asserts every name the
+    document cites resolves against that union, naming any that do not. The four in-body legs
+    below are D10-14's mandatory non-vacuity controls."""
     decision_record_path = _ENVELOPE_BOUNDARY_REPO_ROOT.joinpath(
         ".planning",
         "phases",
@@ -2146,27 +2179,65 @@ def test_the_envelope_boundary_decision_record_cites_only_tests_that_exist() -> 
     )
     document_text = decision_record_path.read_text(encoding="utf-8")
 
-    cited = _cited_envelope_boundary_test_names(document_text)
+    stems = _test_module_stems()
+    assert len(stems) >= 3, f"expected at least 3 real test module stems, found {len(stems)}"
+
+    cited = _cited_test_names(document_text, stems)
     assert cited, (
         "extracted zero test citations from the decision record -- a vacuous extraction would "
         "let this gate pass over an empty or renamed document"
     )
+    assert len(cited) >= 12, (
+        f"expected at least 12 distinct test citations (measured 2026-09-04), found "
+        f"{len(cited)}: {sorted(cited)} -- a regression narrowing the regex back to the "
+        f"`test_the_envelope_boundary_`-only subset must fail on this count alone"
+    )
 
-    this_file_source = Path(__file__).read_text(encoding="utf-8")
-    collected = _collected_test_function_names(this_file_source)
-    assert collected, "collected zero test_ functions from this file -- the collector itself is broken"
+    cr_04_names = frozenset(
+        {
+            "test_the_gate_accepts_a_synthetic_fully_clean_stream",
+            "test_the_gate_refuses_the_real_portfolio_as_measured",
+            "test_the_non_refusing_arm_is_reachable_at_all",
+        }
+    )
+    assert cr_04_names <= cited, (
+        f"CR-04's three unprefixed, cross-file citations must be extracted: missing "
+        f"{cr_04_names - cited}"
+    )
+
+    unprefixed = {name for name in cited if not name.startswith("test_the_envelope_boundary_")}
+    assert len(unprefixed) >= 3, (
+        f"expected at least 3 cited names outside the `test_the_envelope_boundary_` prefix, "
+        f"found {len(unprefixed)}: {sorted(unprefixed)} -- the widening from the old prefixed "
+        f"regex must not be silently reverted"
+    )
+
+    assert stems & cited == frozenset(), (
+        f"a module stem was not correctly excluded from the cited set: {stems & cited}"
+    )
+
+    collected = frozenset().union(
+        *(
+            _collected_test_function_names(path.read_text(encoding="utf-8"))
+            for path in _CITATION_SOURCE_FILES
+        )
+    )
+    assert collected, (
+        "collected zero test_ functions from `_CITATION_SOURCE_FILES` -- the collector itself "
+        "is broken"
+    )
 
     unresolved = cited - collected
     assert not unresolved, (
-        f"the decision record cites test name(s) that do not resolve to a collected test in "
-        f"this file: {sorted(unresolved)}"
+        f"the decision record cites test name(s) that do not resolve to a collected test across "
+        f"{[str(p) for p in _CITATION_SOURCE_FILES]}: {sorted(unresolved)}"
     )
 
-    # Non-vacuity leg 1: a synthetic document citing an invented name must be reported
+    # Non-vacuity leg 1: a synthetic document citing an invented, prefixed name must be reported
     # unresolved -- the detector must actually be able to fire, not merely never have fired yet.
     invented_name = "test_the_envelope_boundary_this_name_was_never_shipped_anywhere"
     synthetic_offender = f"this synthetic record cites `{invented_name}` as its enforcing check."
-    offender_cited = _cited_envelope_boundary_test_names(synthetic_offender)
+    offender_cited = _cited_test_names(synthetic_offender, stems)
     assert offender_cited == frozenset({invented_name}), offender_cited
     offender_unresolved = offender_cited - collected
     assert offender_unresolved == frozenset({invented_name}), (
@@ -2179,9 +2250,39 @@ def test_the_envelope_boundary_decision_record_cites_only_tests_that_exist() -> 
     real_name = "test_the_envelope_boundary_predicates_both_accept_a_clean_envelope"
     assert real_name in collected, f"{real_name} must itself be a real, shipped test in this file"
     synthetic_clean = f"this synthetic record cites `{real_name}`, which genuinely exists."
-    clean_cited = _cited_envelope_boundary_test_names(synthetic_clean)
+    clean_cited = _cited_test_names(synthetic_clean, stems)
     clean_unresolved = clean_cited - collected
     assert clean_unresolved == frozenset(), (
         "non-vacuity control failed: a real, shipped citation was reported as unresolved "
         f"(got {clean_unresolved})"
+    )
+
+    # Non-vacuity leg 3: an invented *unprefixed* name must still be extracted and reported
+    # unresolved -- without this leg, the widening from the prefixed-only regex to `\btest_`
+    # would itself be unproven (a narrower regex would also correctly ignore an invented name).
+    invented_unprefixed = "test_the_gate_this_name_was_never_shipped_anywhere"
+    synthetic_unprefixed_offender = (
+        f"this synthetic record cites `{invented_unprefixed}` as its enforcing check."
+    )
+    unprefixed_cited = _cited_test_names(synthetic_unprefixed_offender, stems)
+    assert unprefixed_cited == frozenset({invented_unprefixed}), unprefixed_cited
+    unprefixed_unresolved = unprefixed_cited - collected
+    assert unprefixed_unresolved == frozenset({invented_unprefixed}), (
+        "non-vacuity control failed: an invented unprefixed citation was not reported as "
+        f"unresolved -- the widening cannot fire (got {unprefixed_unresolved})"
+    )
+
+    # Non-vacuity leg 4: a document naming both a real cross-file function and the module stem
+    # it lives in must yield a cited set containing the function name and not the stem --
+    # proving the stem exclusion discriminates rather than over-reaching.
+    stem_and_function = (
+        "tests/test_portfolio_certification_gate.py::"
+        "test_the_gate_refuses_the_real_portfolio_as_measured"
+    )
+    stem_and_function_cited = _cited_test_names(stem_and_function, stems)
+    assert "test_the_gate_refuses_the_real_portfolio_as_measured" in stem_and_function_cited, (
+        stem_and_function_cited
+    )
+    assert "test_portfolio_certification_gate" not in stem_and_function_cited, (
+        stem_and_function_cited
     )

@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: Maintenance/Cleanup
 status: executing
-stopped_at: Completed 10-07-PLAN.md -- WR-02 and WR-03 closed; 72 passed (file), 1260 passed (full suite)
-last_updated: "2026-09-04T14:54:27.937Z"
+stopped_at: Completed 10-08-PLAN.md -- CR-04 and WR-06 closed; 72 passed (file), 1260 passed (full suite)
+last_updated: "2026-09-04T15:13:13.169Z"
 last_activity: 2026-09-04
 progress:
   total_phases: 10
   completed_phases: 9
   total_plans: 87
-  completed_plans: 84
-  percent: 97
+  completed_plans: 85
+  percent: 98
 ---
 
 # Project State
@@ -30,7 +30,7 @@ re-presented. Phases continue from 10.
 ## Current Position
 
 Phase: 10 (envelope-boundary-agreement) — EXECUTING
-Plan: 8 of 10
+Plan: 9 of 10
 Status: Ready to execute
 Plans 10-01..10-07 complete. 10-06 closed CR-03 (call-graph-closure derivation of the boundary
 surface, pinned equal to `_BOUNDARY_SURFACE_FUNCTIONS`). 10-07 closed WR-02 (the single-route
@@ -148,6 +148,7 @@ Last activity: 2026-09-04
 | Phase 10-envelope-boundary-agreement P05 | 25min | 2 tasks | 2 files |
 | Phase 10 P06 | 30min | 2 tasks | 1 files |
 | Phase 10 P07 | 50min | 2 tasks | 1 files |
+| Phase 10 P08 | 40min | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -182,6 +183,7 @@ New decisions accumulate below this line as the next milestone executes.
 - [Phase 10-05]: Shipped the citation-resolution gate proving every test name the decision record cites resolves to a real, collected test; phase-close full suite 1252 passed/0 failed (1188 baseline + 64), all seven -k selectors matched their plan-stated predictions exactly, Wave 2D baseline (7 modified/249 untracked) unchanged. Phase 10 complete on all three ROADMAP criteria and all three requirements (BOUNDARY-01/02/03).
 - [Phase 10-06]: Closed CR-03 by deriving the AST field-set gate's boundary surface from an independent call-graph closure (_called_names_within) over _BOUNDARY_ENTRY_POINTS, pinned equal to the hand-declared _BOUNDARY_SURFACE_FUNCTIONS by ==; four-leg non-vacuity control proves both directions (undeclared helper, stale declaration) fire and the matched-pair leg proves it is not an always-fails detector. Closure choice (a) taken, not (b) narrowed-prose-plus-accept.
 - [Phase 10-07]: Closed WR-02 (single-route check-4 claim) by matching _blocked_return_sites return predicate by value (Name id or string Constant) plus a new in_then_branch branch-membership key, and a separate structural return-form exclusion test that rules out an alias or an index into CERTIFICATION_REASON_CODES reaching the predicate at all. Closed WR-03 (field-read collector) by widening visit_Call to _ENVELOPE_READ_METHODS={get,pop,setdefault}, adding a visit_Subscript else-arm for a non-bare-name receiver, and a visit_Compare handler resolving a string-constant-left membership test directly -- with the one deliberate residual (a loop-variable-left membership test) gated by a new named test rather than silently accepted. Both docstrings prior overclaims (provably no second path...for any input, never silently dropped) deleted. 72 passed (file), 1260 passed (full suite), 0 failed.
+- [Phase 10]: [Phase 10-08]: Closed CR-04 by widening the citation extractor to \btest_[a-z0-9_]+ minus a glob-derived stem set, resolving against _CITATION_SOURCE_FILES (this file + test_portfolio_certification_gate.py); 12 measured citations resolve, including the 3 unprefixed cross-file ones, with 4 non-vacuity legs. Closed WR-06 by deriving _EXPECTED_GATE_FIELD_READS from _FIELD_SET_ASYMMETRY_ALLOWLIST and replacing the flattened union-== comparison with two directional set-difference assertions plus a wrong-direction non-vacuity leg. 72 passed (file), 1260 passed (full suite).
 
 ### Pending Todos
 
@@ -314,8 +316,8 @@ frontmatter field, which is the field the scanner reads. Known deferred items at
 
 ## Session Continuity
 
-Last session: 2026-09-04T14:54:27.919Z
-Stopped at: Completed 10-07-PLAN.md -- WR-02 and WR-03 closed; 72 passed (file), 1260 passed (full suite)
+Last session: 2026-09-04T15:13:13.154Z
+Stopped at: Completed 10-08-PLAN.md -- CR-04 and WR-06 closed; 72 passed (file), 1260 passed (full suite)
 committed; Phase 9 security audit written (`09-SECURITY.md`, threats_open 0, all 99 cited enforcing
 checks verified present); milestone audit written (14/14 requirements, status `tech_debt`); ROADMAP,
 PROJECT, MILESTONES, REQUIREMENTS archived and STATE reconciled; tagged `v2.0` locally, not pushed.

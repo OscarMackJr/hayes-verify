@@ -253,7 +253,7 @@ Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).
 0 skipped. Audit status `tech_debt` — all requirements met, no blockers, debt carried to the
 maintenance milestone above. Tagged `v2.0`.
 
-**v2.1 in progress:** 5 phases planned · 15/15 requirements mapped, 0 verified. Phase 10 planned (5 plans, 13 tasks, 5 waves).
+**v2.1 in progress:** 5 phases planned · 15/15 requirements mapped, 0 verified. Phase 10 planned (10 plans, 24 tasks, 10 waves — 5 original executed, 5 gap-closure plans added 2026-09-04 after `10-VERIFICATION.md` returned `gaps_found`).
 
 ## Standing Scope Constraint
 

@@ -130,7 +130,7 @@ seven open review warnings). Every plan below is sequential: all five touch
 - [x] 10-08-PLAN.md — CR-04/WR-06: cross-file citation resolution and a directional asymmetry allowlist
 
 **Wave 9** *(blocked on Wave 8 completion)*
-- [ ] 10-09-PLAN.md — WR-01/WR-07: repair the permissive mirror and scope the fixture gate by intent
+- [x] 10-09-PLAN.md — WR-01/WR-07: repair the permissive mirror and scope the fixture gate by intent
 
 **Wave 10** *(blocked on Wave 9 completion)*
 - [ ] 10-10-PLAN.md — WR-04/WR-05: convert line citations to gated symbol citations and retire three expired narrations
@@ -240,7 +240,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14
 | 7. Stream Evidence Readers | v2.0 | 10/10 | Complete | 2026-09-02 |
 | 8. Identity Preservation & Non-Substitution | v2.0 | 7/7 | Complete | 2026-09-02 |
 | 9. Coverage Matrix & Portfolio Certification Gate | v2.0 | 7/7 | Complete | 2026-09-03 |
-| 10. Envelope Boundary Agreement | v2.1 | 8/10 | In Progress|  |
+| 10. Envelope Boundary Agreement | v2.1 | 9/10 | In Progress|  |
 | 11. Controls That Actually Enforce | v2.1 | 0/TBD | Not started | - |
 | 12. Lint Enforcement | v2.1 | 0/TBD | Not started | - |
 | 13. Governance Coverage | v2.1 | 0/TBD | Not started | - |

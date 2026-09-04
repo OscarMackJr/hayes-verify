@@ -121,7 +121,7 @@ seven open review warnings). Every plan below is sequential: all five touch
 `tests/test_portfolio_envelope_boundary_agreement.py`, so no two can share a wave._
 
 **Wave 6** *(blocked on Wave 5 completion)*
-- [ ] 10-06-PLAN.md — CR-03: derive the boundary surface by call closure from the two entry points
+- [x] 10-06-PLAN.md — CR-03: derive the boundary surface by call closure from the two entry points
 
 **Wave 7** *(blocked on Wave 6 completion)*
 - [ ] 10-07-PLAN.md — WR-02/WR-03: make the single-route detector and the field-read collector as sound as their docstrings claim
@@ -240,7 +240,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14
 | 7. Stream Evidence Readers | v2.0 | 10/10 | Complete | 2026-09-02 |
 | 8. Identity Preservation & Non-Substitution | v2.0 | 7/7 | Complete | 2026-09-02 |
 | 9. Coverage Matrix & Portfolio Certification Gate | v2.0 | 7/7 | Complete | 2026-09-03 |
-| 10. Envelope Boundary Agreement | v2.1 | 5/5 | Gaps found | 2026-09-04 |
+| 10. Envelope Boundary Agreement | v2.1 | 6/10 | In Progress|  |
 | 11. Controls That Actually Enforce | v2.1 | 0/TBD | Not started | - |
 | 12. Lint Enforcement | v2.1 | 0/TBD | Not started | - |
 | 13. Governance Coverage | v2.1 | 0/TBD | Not started | - |

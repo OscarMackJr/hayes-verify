@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: Maintenance/Cleanup
 status: executing
-stopped_at: Phase 10 gap-closure planned (10-06..10-10) — verification still gaps_found; phase NOT complete
-last_updated: "2026-09-04T12:31:18.101Z"
-last_activity: 2026-09-04 -- Phase 10 planning complete
+stopped_at: Completed 10-06-PLAN.md -- CR-03 closed by call-graph-closure derivation, pinned equal to _BOUNDARY_SURFACE_FUNCTIONS; four-leg non-vacuity control proves it fires both directions
+last_updated: "2026-09-04T14:30:40.824Z"
+last_activity: 2026-09-04
 progress:
   total_phases: 10
   completed_phases: 9
   total_plans: 87
-  completed_plans: 82
-  percent: 94
+  completed_plans: 83
+  percent: 95
 ---
 
 # Project State
@@ -30,14 +30,14 @@ re-presented. Phases continue from 10.
 ## Current Position
 
 Phase: 10 (envelope-boundary-agreement) — EXECUTING
-Plan: 5 of 10 executed (10-01..10-05 done; 10-06..10-10 planned, not started)
-Status: NOT complete — verification returned `gaps_found` (`10-VERIFICATION.md`): one plan-level
+Plan: 2 of 10
+Status: Ready to execute
 truth FAILED (CR-03, the AST field-set gate's scope declaration asserts a guarantee the code does
 not provide for module-level helpers), plus CR-04 and WR-02 as reproduced warnings. Two criticals
 (CR-01, CR-02) were found by code review, independently reproduced, and fixed in `b14eab76c9` and
 `07e30d63c4`. Gap-closure planning is complete: 5 new plans (10-06..10-10, waves 6-10) close CR-03,
 CR-04 and WR-01..WR-07. Next: `/gsd:execute-phase 10`
-Last activity: 2026-09-04 -- Phase 10 gap-closure planning complete (10-06..10-10)
+Last activity: 2026-09-04
 
 ## Performance Metrics
 
@@ -144,6 +144,7 @@ Last activity: 2026-09-04 -- Phase 10 gap-closure planning complete (10-06..10-1
 | Phase 10 P02 | 20min | 3 tasks | 4 files |
 | Phase 10 P04 | 35min | 3 tasks | 1 files |
 | Phase 10-envelope-boundary-agreement P05 | 25min | 2 tasks | 2 files |
+| Phase 10 P06 | 30min | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -176,6 +177,7 @@ New decisions accumulate below this line as the next milestone executes.
 - [Phase 10-04]: Structural single-route AST proof (_blocked_return_sites) plus a driven companion replaces the pinned-tuple-only unreachability claim W-2 criticized; D9-05's verdict sweep pinned three ways (tokens, file-surface derivation against an independent oracle glob, and a fired-and-observed real sweep), correcting 10-RESEARCH.md's schema count from three to the measured two. BLOCKING_RECORDED_STATUS untouched (D10-09).
 - [Phase 10-05]: 10-BOUNDARY-DECISIONS.md written as D10-12's closed decision record (four divergences, three open-question resolutions, the deliberate status_entries[0].get(value) asymmetry, the D10-09 decline, GAP-1's evidence correction, D10-16's three-site disclosure), citing 10-CONTEXT.md for every decision's provenance
 - [Phase 10-05]: Shipped the citation-resolution gate proving every test name the decision record cites resolves to a real, collected test; phase-close full suite 1252 passed/0 failed (1188 baseline + 64), all seven -k selectors matched their plan-stated predictions exactly, Wave 2D baseline (7 modified/249 untracked) unchanged. Phase 10 complete on all three ROADMAP criteria and all three requirements (BOUNDARY-01/02/03).
+- [Phase 10-06]: Closed CR-03 by deriving the AST field-set gate's boundary surface from an independent call-graph closure (_called_names_within) over _BOUNDARY_ENTRY_POINTS, pinned equal to the hand-declared _BOUNDARY_SURFACE_FUNCTIONS by ==; four-leg non-vacuity control proves both directions (undeclared helper, stale declaration) fire and the matched-pair leg proves it is not an always-fails detector. Closure choice (a) taken, not (b) narrowed-prose-plus-accept.
 
 ### Pending Todos
 
@@ -308,8 +310,8 @@ frontmatter field, which is the field the scanner reads. Known deferred items at
 
 ## Session Continuity
 
-Last session: 2026-09-04T01:41:31.680Z
-Stopped at: Completed 10-05-PLAN.md — Phase 10 complete, all 5 plans done
+Last session: 2026-09-04T14:30:40.808Z
+Stopped at: Completed 10-06-PLAN.md -- CR-03 closed by call-graph-closure derivation, pinned equal to _BOUNDARY_SURFACE_FUNCTIONS; four-leg non-vacuity control proves it fires both directions
 committed; Phase 9 security audit written (`09-SECURITY.md`, threats_open 0, all 99 cited enforcing
 checks verified present); milestone audit written (14/14 requirements, status `tech_debt`); ROADMAP,
 PROJECT, MILESTONES, REQUIREMENTS archived and STATE reconciled; tagged `v2.0` locally, not pushed.

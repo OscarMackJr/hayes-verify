@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: Maintenance/Cleanup
 status: executing
-stopped_at: Phase 11 context gathered
-last_updated: "2026-09-04T22:54:17.087Z"
-last_activity: 2026-09-04 -- Phase 11 planning complete
+stopped_at: Completed 11-01-PLAN.md
+last_updated: "2026-09-04T23:43:43.736Z"
+last_activity: 2026-09-04
 progress:
   total_phases: 11
   completed_phases: 10
   total_plans: 95
-  completed_plans: 87
-  percent: 92
+  completed_plans: 88
+  percent: 93
 ---
 
 # Project State
@@ -21,7 +21,7 @@ progress:
 See: .planning/PROJECT.md (updated 2026-08-27)
 
 **Core value:** A missing target identity, reviewer authority, evidence, runtime binding, or execution authorization must always produce a governed stop — never an inferred PASS or FAIL.
-**Current focus:** Phase 11 — controls-that-actually-enforce (next; not yet discussed or planned)
+**Current focus:** Phase 11 — Controls That Actually Enforce
 over: the remaining fail-open asymmetry, two controls that claim more than they enforce, lint
 enforcement that has never actually run, governance coverage, and a triage pass over v1.0's 11
 remaining `tech_debt` items. CERT-03 is prepared but never ruled; D7-02 stays declined and is not
@@ -29,8 +29,8 @@ re-presented. Phases continue from 10.
 
 ## Current Position
 
-Phase: 10 of 14 (envelope-boundary-agreement) — complete
-Plan: All 10 complete
+Phase: 11 (Controls That Actually Enforce) — EXECUTING
+Plan: 2 of 8
 Status: Ready to execute
 Plans 10-01..10-10 complete. 10-06 closed CR-03 (call-graph-closure derivation of the boundary
 surface, pinned equal to `_BOUNDARY_SURFACE_FUNCTIONS`). 10-07 closed WR-02 (the single-route
@@ -48,7 +48,7 @@ banning reintroduction and resolving every cited symbol) and WR-05 (three expire
 exist yet" / "pre-10-02" narrations rewritten present-tense against the shipped, repaired
 modules). All nine findings `10-REVIEW.md` opened (CR-03, CR-04, WR-01..WR-07) are now closed.
 Full suite: 1263 passed, 0 failed. Next: `/gsd:verify-work` or phase transition for Phase 10.
-Last activity: 2026-09-04 -- Phase 11 planning complete
+Last activity: 2026-09-04
 
 ## Performance Metrics
 
@@ -161,6 +161,7 @@ Last activity: 2026-09-04 -- Phase 11 planning complete
 | Phase 10 P08 | 40min | 2 tasks | 1 files |
 | Phase 10 P09 | 35min | 2 tasks | 3 files |
 | Phase 10 P10 | 55min | 3 tasks | 5 files |
+| Phase 11-controls-that-actually-enforce P01 | 34min | 3 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -198,6 +199,7 @@ New decisions accumulate below this line as the next milestone executes.
 - [Phase 10]: [Phase 10-08]: Closed CR-04 by widening the citation extractor to \btest_[a-z0-9_]+ minus a glob-derived stem set, resolving against _CITATION_SOURCE_FILES (this file + test_portfolio_certification_gate.py); 12 measured citations resolve, including the 3 unprefixed cross-file ones, with 4 non-vacuity legs. Closed WR-06 by deriving _EXPECTED_GATE_FIELD_READS from _FIELD_SET_ASYMMETRY_ALLOWLIST and replacing the flattened union-== comparison with two directional set-difference assertions plus a wrong-direction non-vacuity leg. 72 passed (file), 1260 passed (full suite).
 - [Phase 10-09]: Closed WR-01 by reproducing D10-01's strict union (identity five-kind-covering, citations-is-a-list) in the permissive mirror _permissive_refusal_skipping_the_read_state_check, in the real gate's own order, and reading gate_module._REQUIRED_ENVELOPE_KEYS instead of a hard-coded tuple; the mirror's non-drift is now enforced by a named test driving both functions over all 40 degradation cases plus a non-vacuity leg and WR-01's own two measured rows (identity=None, citations='nope'). Closed WR-07 by widening the fixture-coverage gate to both portfolio test files via _PORTFOLIO_FIXTURE_TEST_FILES, honouring a new "# boundary-fixture: intentionally-malformed" exemption marker, and replacing the == 5 count pin with a >= 5 floor plus a superset assertion on D10-16's three enclosing-function names. 73 passed (file), 1261 passed (full suite), 0 failed.
 - [Phase 10-10]: Closed WR-04 by converting all eighteen measured line citations to symbol form and gating the convention with two new AST-driven tests (line-citation ban + module-symbol resolution, floored at >=12 resolved citations); closed WR-05 by rewriting three present-tense narrations (module docstring check-4 paragraph, local-builder import replacing two duplicated builders, Test 3's pairing rationale re-derived from measured verdict pairs). All nine findings 10-REVIEW.md opened (CR-03, CR-04, WR-01..WR-07) are now closed. 75 passed (file), 1263 passed / 0 failed (full suite).
+- [Phase ?]: [Phase 11-01]: CONTROL-01's two-derivation prefix oracle (_common_prefix_of / _structural_prefix_of / _derived_reason_prefix) pins reader_module._REASON_PREFIX_BY_STREAM == a doubly-derived value per stream, with both non-vacuity legs (mutation, degeneracy) observed to fire directly; test_the_reason_vocabularies_do_not_overlap_across_streams re-pointed at the derivation while confirmed to still carry no reference to _REASON_PREFIX_BY_STREAM, preserving it as plan 11-03's WARNING-1 historical fixture. 38 passed (file), 1266 passed (full suite), 0 failed.
 
 ### Pending Todos
 
@@ -330,13 +332,13 @@ frontmatter field, which is the field the scanner reads. Known deferred items at
 
 ## Session Continuity
 
-Last session: 2026-09-04T19:03:51.235Z
-Stopped at: Phase 11 context gathered
+Last session: 2026-09-04T23:43:43.676Z
+Stopped at: Completed 11-01-PLAN.md
 gated against drift over all 40 degradation cases; fixture-coverage gate widened to both
 portfolio test files, exemption marker honoured both directions, `== 5` pin replaced with a floor
 plus an enclosing-function superset assertion); both Phase 9 file edits disclosed in
 `10-BOUNDARY-DECISIONS.md` § Section 6; 73 passed (file), 1261 passed (full suite), 0 failed.
-Resume file: .planning/phases/11-controls-that-actually-enforce/11-CONTEXT.md
+Resume file: None
 Next: `/gsd:execute-phase 10` to run plan 10-10 (wave 10, WR-05), the last plan in this phase.
 
 ---

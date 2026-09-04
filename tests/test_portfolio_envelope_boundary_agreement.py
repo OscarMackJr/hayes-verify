@@ -2557,3 +2557,189 @@ def test_the_envelope_boundary_decision_record_cites_only_tests_that_exist() -> 
     assert "test_portfolio_certification_gate" not in stem_and_function_cited, (
         stem_and_function_cited
     )
+
+
+# --- Plan 10-10: the line-citation ban and the module-symbol resolution gate (WR-04) --------
+#
+# Eighteen line-number cross-citations between the two portfolio modules and their test files
+# (plus this decision record) went stale mid-phase -- Phase 10's own insertions moved the lines
+# some of them had been written against, several invalidated by a *later* plan in this same phase
+# (10-10-PLAN.md's own <measured_facts>, measured against the shipped tree). This repository
+# treats a citation as load-bearing, and the section above builds an executable gate for
+# *test-name* citations; this section builds the analogous gate for the *line-number* shape
+# (banning it outright) and the *module-symbol* shape Task 1 converted all eighteen sites to
+# (resolving each one against the real module). CLAUDE.md § Threat models: a claim can be made
+# structurally true instead of periodically re-verified.
+
+_CITATION_SCANNED_FILES: Final[tuple[Path, ...]] = (
+    _ENVELOPE_BOUNDARY_REPO_ROOT.joinpath("src", "hayes_verify", "portfolio_coverage_matrix.py"),
+    _ENVELOPE_BOUNDARY_REPO_ROOT.joinpath(
+        "src", "hayes_verify", "portfolio_certification_gate.py"
+    ),
+    _PHASE_9_GATE_TEST_FILE,
+    Path(__file__).resolve(),
+    _ENVELOPE_BOUNDARY_REPO_ROOT.joinpath(
+        ".planning", "phases", "10-envelope-boundary-agreement", "10-BOUNDARY-DECISIONS.md"
+    ),
+)
+
+
+def _line_citation_pattern() -> re.Pattern[str]:
+    """Compiled fresh per call rather than memoised at import time -- five short files, cheap to
+    scan, and a caller need not know about caching. Matches `<module-or-test-stem>.py:<digits>`,
+    the exact shape all eighteen stale citations this plan converts carried. The pattern's own
+    source contains the substring `.py:` immediately followed by `\\d+` (a regex escape, not a
+    digit), so this file scanning itself never matches its own pattern definition."""
+    return re.compile(
+        r"\b(?:portfolio_coverage_matrix|portfolio_certification_gate|test_portfolio_[a-z0-9_]+)"
+        r"\.py:\d+"
+    )
+
+
+def test_the_envelope_boundary_cross_module_citations_name_a_symbol_not_a_line() -> None:
+    """WR-04's enforcing check. A line-number cross-citation reads exactly like an accurate one
+    right up until the next insertion moves the line it names out from under it -- this phase's
+    own eighteen stale citations (10-10-PLAN.md's `<measured_facts>`) are the measured proof.
+    Scans every file in `_CITATION_SCANNED_FILES` for `_line_citation_pattern()` and asserts zero
+    matches, naming any offender as `(file, line number)` only -- the assertion message must never
+    itself embed a worked citation, or this gate would report itself the next time it runs."""
+    pattern = _line_citation_pattern()
+    offenders: list[tuple[str, int]] = []
+    for path in _CITATION_SCANNED_FILES:
+        assert path.is_file(), (
+            f"expected {path} to exist -- a rename must not silently empty the scanned surface"
+        )
+        for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+            if pattern.search(line):
+                offenders.append((path.name, line_number))
+    assert not offenders, f"line-number cross-citation(s) found: {offenders}"
+
+    # Non-vacuity leg 1 (D10-14): the pattern must be proven able to fire before it is trusted to
+    # report zero matches. Built by concatenating fragments at run time -- never one contiguous
+    # literal -- purely so this gate's own offender fixture does not trip its own pattern on a
+    # future re-run (mirroring D9-08's fragment-assembly technique one section above; no
+    # production source is involved, only a synthetic string this leg builds and discards).
+    offender_fragments = ("portfolio_coverage_matrix", ".py", ":", "42")
+    synthetic_offender_line = "".join(offender_fragments)
+    assert pattern.search(synthetic_offender_line), (
+        "non-vacuity control failed: the line-citation pattern did not fire against a synthetic "
+        "string built to contain exactly the banned shape"
+    )
+
+    # Non-vacuity leg 2: a symbol-form citation -- the replacement shape Task 1 converted all
+    # eighteen sites to -- must not match, or this gate would reject the very citations it exists
+    # to require.
+    symbol_fragments = ("portfolio_coverage_matrix", ".", "_envelope_boundary_ok")
+    synthetic_symbol_line = "".join(symbol_fragments)
+    assert not pattern.search(synthetic_symbol_line), (
+        "non-vacuity control failed: the line-citation pattern fired against a symbol-form "
+        "citation, which must be permitted"
+    )
+
+
+def _module_level_names(source_text: str) -> frozenset[str]:
+    """Every module-level `FunctionDef`/`AsyncFunctionDef`/`ClassDef` name, plus every
+    `Assign`/`AnnAssign` target `Name`, from `source_text`'s own top-level statements -- read by
+    parsing the AST directly, never by importing the module: the two portfolio modules' exact
+    `{__future__, typing}` import-closure purity must not be exercised merely to check a
+    citation."""
+    tree = ast.parse(source_text)
+    names: set[str] = set()
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            names.add(node.name)
+        elif isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name):
+                    names.add(target.id)
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+            names.add(node.target.id)
+    return frozenset(names)
+
+
+# `(?!py\b)` excludes the bare-filename mention `portfolio_coverage_matrix.py` (no digits, no
+# further symbol) that appears throughout both modules' own docstrings -- without it, every one of
+# those mentions would capture the meaningless symbol `py` and be reported unresolved. It does not
+# exclude `portfolio_coverage_matrix.schema.json`, whose captured symbol is `schema`, not `py` --
+# that false positive (measured in three places across this scanned surface) is instead caught by
+# the immediately-following-`.json`-or-`.py` check inside the test below.
+_MODULE_SYMBOL_CITATION_PATTERN: Final[re.Pattern[str]] = re.compile(
+    r"\bportfolio_(coverage_matrix|certification_gate)\.(?!py\b)([A-Za-z_][A-Za-z0-9_]*)"
+)
+
+
+def test_the_envelope_boundary_cited_module_symbols_all_resolve() -> None:
+    """T-10-A1's enforcing check, one namespace over from the test-name citation gate above: every
+    `portfolio_coverage_matrix.<symbol>` / `portfolio_certification_gate.<symbol>` citation across
+    `_CITATION_SCANNED_FILES` must name a real module-level definition, read from that module's
+    own source via `_portfolio_module_files()` (never by importing it). Skips any match
+    immediately followed by `.json` or `.py` -- the `portfolio_coverage_matrix.schema.json`
+    filename shape matches the naive pattern and is not a symbol citation. Asserts the total
+    resolved-citation count is at least 12, so this gate cannot pass over a surface from which
+    Task 1's symbol conversions were removed wholesale."""
+    module_paths = {path.stem: path for path in _portfolio_module_files()}
+    assert {"portfolio_coverage_matrix", "portfolio_certification_gate"} <= set(module_paths), (
+        f"expected both portfolio modules in _portfolio_module_files(), found "
+        f"{sorted(module_paths)}"
+    )
+    module_level_names = {
+        stem: _module_level_names(path.read_text(encoding="utf-8"))
+        for stem, path in module_paths.items()
+    }
+
+    resolved_count = 0
+    skipped_count = 0
+    unresolved: list[tuple[str, str]] = []
+    for path in _CITATION_SCANNED_FILES:
+        assert path.is_file(), (
+            f"expected {path} to exist -- a rename must not silently empty the scanned surface"
+        )
+        text = path.read_text(encoding="utf-8")
+        for match in _MODULE_SYMBOL_CITATION_PATTERN.finditer(text):
+            tail = text[match.end() : match.end() + 5]
+            if tail.startswith((".json", ".py")):
+                skipped_count += 1
+                continue
+            module_stem = f"portfolio_{match.group(1)}"
+            symbol = match.group(2)
+            if symbol in module_level_names[module_stem]:
+                resolved_count += 1
+            else:
+                unresolved.append((path.name, f"{module_stem}.{symbol}"))
+
+    assert not unresolved, f"cited module symbol(s) do not resolve: {unresolved}"
+    assert resolved_count >= 12, (
+        f"expected at least 12 resolved module-symbol citations across "
+        f"{[p.name for p in _CITATION_SCANNED_FILES]}, found {resolved_count} -- a regression "
+        f"emptying Task 1's symbol conversions must fail on this count alone"
+    )
+
+    # Non-vacuity leg 1 (D10-14): an invented symbol, assembled from fragments at run time for the
+    # same self-inclusion reason `_line_citation_pattern`'s own legs give, must be reported
+    # unresolved.
+    invented_fragments = ("portfolio_coverage_matrix", ".", "_this_symbol_was_never_shipped")
+    invented_line = "".join(invented_fragments)
+    invented_matches = list(_MODULE_SYMBOL_CITATION_PATTERN.finditer(invented_line))
+    assert len(invented_matches) == 1, invented_matches
+    invented_symbol = invented_matches[0].group(2)
+    assert invented_symbol not in module_level_names["portfolio_coverage_matrix"], (
+        "non-vacuity control failed: the invented symbol must not already exist"
+    )
+
+    # Non-vacuity leg 2: a real symbol -- the module-level predicate name each module actually
+    # defines -- must resolve.
+    assert "_envelope_boundary_ok" in module_level_names["portfolio_coverage_matrix"]
+    assert "_certification_refusal_for_stream" in module_level_names["portfolio_certification_gate"]
+
+    # Non-vacuity leg 3: a `.schema.json` filename string must be skipped, proving the exclusion
+    # is deliberate rather than accidental.
+    schema_json_line = "portfolio_coverage_matrix.schema.json"
+    schema_matches = [
+        match
+        for match in _MODULE_SYMBOL_CITATION_PATTERN.finditer(schema_json_line)
+        if not schema_json_line[match.end() : match.end() + 5].startswith((".json", ".py"))
+    ]
+    assert not schema_matches, (
+        f"non-vacuity control failed: the .schema.json filename shape must be skipped entirely, "
+        f"got {schema_matches}"
+    )

@@ -856,3 +856,159 @@ def test_the_envelope_boundary_field_read_set_collector_is_silent_on_a_clean_con
     )
     found, _ = _scan_envelope_field_reads(clean_source, frozenset({"in_scope"}), frozenset())
     assert found == set(), f"len() and a bare return must never be reported: {found}"
+
+
+# ---------------------------------------------------------------------------------------------
+# The real-surface equality assertion and its allowlist (plan 10-03 Task 3).
+# ---------------------------------------------------------------------------------------------
+
+# Module filename to the frozenset of `(receiver, key)` pairs that module is permitted to read
+# and the other is not (D10-06). `portfolio_certification_gate.py`'s single entry is check 4's
+# read of the recorded *status value* (`status_entries[0].get("value")`) -- the gate's own B.1
+# decision about which statuses block, not a boundary or shape check. D9-03 makes the matrix a
+# reporter -- it transcribes the `recorded_state` cell's entry count and field paths without
+# forming a view about the value -- so this asymmetry is deliberate and permanent, not a
+# divergence awaiting closure. `10-CONTEXT.md`'s domain section states that changing what the
+# gate decides is out of scope for this phase. Pinned by `==` in the real assertion below, so
+# adding an entry is a visible source change, and the assertion also fails if this entry stops
+# being asymmetric -- an allowlist entry cannot quietly outlive its reason.
+_FIELD_SET_ASYMMETRY_ALLOWLIST: Final[dict[str, frozenset[tuple[str, str]]]] = {
+    "portfolio_coverage_matrix.py": frozenset(),
+    "portfolio_certification_gate.py": frozenset({("status_entries[]", "value")}),
+}
+
+# Cross-checked by hand against `10-RESEARCH.md` section "Field-by-Field Read Table" and Task 1's
+# own `<verify>` probe output before being written down (D10-06's pinning requirement).
+_EXPECTED_MATRIX_FIELD_READS: Final[frozenset[tuple[str, str]]] = frozenset(
+    {
+        ("envelope", "schema_version"),
+        ("envelope", "stream_id"),
+        ("envelope", "module"),
+        ("envelope", "read_state"),
+        ("envelope", "identity"),
+        ("envelope", "citations"),
+        ("envelope", "stream_recorded_state"),
+        ("entry", "field_path"),
+        ("envelope", "anchor_status"),
+        ("anchor_status", "reachable_from_ref"),
+        ("anchor_status", "is_ancestor_of_head"),
+        ("entry", "label"),
+        ("entry", "presence"),
+    }
+)
+
+# Every pair the matrix reads, plus the gate's one allowlisted extra read.
+_EXPECTED_GATE_FIELD_READS: Final[frozenset[tuple[str, str]]] = _EXPECTED_MATRIX_FIELD_READS | (
+    frozenset({("status_entries[]", "value")})
+)
+
+
+def _asymmetric_pairs(
+    found_a: set[tuple[str, str]], found_b: set[tuple[str, str]]
+) -> set[tuple[str, str]]:
+    """The symmetric difference of two field-read sets: every `(receiver, key)` pair read by
+    exactly one side. Factored out so both the real assertion below and its own non-vacuity
+    control drive the identical comparison."""
+    return found_a ^ found_b
+
+
+def test_the_envelope_boundary_field_read_sets_are_equal_across_both_modules() -> None:
+    """The D10-06 real-surface gate. T-10-25/T-10-26/T-10-27/T-10-28's enforcing check: the two
+    boundary predicates' field-read sets must be equal modulo exactly
+    `_FIELD_SET_ASYMMETRY_ALLOWLIST`."""
+    module_names = {path.name for path in _portfolio_module_files()}
+    assert module_names == {
+        "portfolio_coverage_matrix.py",
+        "portfolio_certification_gate.py",
+    }, f"the derived module surface narrowed or widened: {module_names}"
+
+    assert _BOUNDARY_SURFACE_FUNCTIONS == {
+        "portfolio_coverage_matrix.py": frozenset(
+            {"_envelope_boundary_ok", "_identity_is_the_five_kind_covering"}
+        ),
+        "portfolio_certification_gate.py": frozenset(
+            {"_certification_refusal_for_stream", "_identity_is_the_five_kind_covering"}
+        ),
+    }, "the declared boundary-surface function scope drifted from its pinned literal"
+    assert _BOUNDARY_SURFACE_CONSTANTS == {
+        "portfolio_coverage_matrix.py": frozenset(),
+        "portfolio_certification_gate.py": frozenset({"_REQUIRED_ENVELOPE_KEYS"}),
+    }, "the declared boundary-surface constant scope drifted from its pinned literal"
+
+    read_sets = _boundary_field_read_sets()
+    for name, (_found, unresolved) in read_sets.items():
+        assert unresolved == [], (
+            f"{name}: unresolvable reads must fail this gate rather than shrink its output: "
+            f"{unresolved}"
+        )
+
+    matrix_found, _ = read_sets["portfolio_coverage_matrix.py"]
+    gate_found, _ = read_sets["portfolio_certification_gate.py"]
+    assert matrix_found, "the matrix's found set must be non-empty"
+    assert gate_found, "the gate's found set must be non-empty"
+    assert matrix_found == _EXPECTED_MATRIX_FIELD_READS, (
+        f"the matrix's field-read set drifted from its pinned expectation. "
+        f"Newly found: {matrix_found - _EXPECTED_MATRIX_FIELD_READS}; "
+        f"missing (pinned but not found): {_EXPECTED_MATRIX_FIELD_READS - matrix_found}"
+    )
+    assert gate_found == _EXPECTED_GATE_FIELD_READS, (
+        f"the gate's field-read set drifted from its pinned expectation. "
+        f"Newly found: {gate_found - _EXPECTED_GATE_FIELD_READS}; "
+        f"missing (pinned but not found): {_EXPECTED_GATE_FIELD_READS - gate_found}"
+    )
+
+    allowlist_union: frozenset[tuple[str, str]] = frozenset().union(
+        *_FIELD_SET_ASYMMETRY_ALLOWLIST.values()
+    )
+    observed_asymmetry = _asymmetric_pairs(matrix_found, gate_found)
+    assert observed_asymmetry == allowlist_union, (
+        f"field-read asymmetry drifted from the pinned allowlist. "
+        f"Newly asymmetric (not on the allowlist): {observed_asymmetry - allowlist_union}; "
+        f"allowlisted pairs no longer asymmetric (the entry has become unnecessary): "
+        f"{allowlist_union - observed_asymmetry}"
+    )
+
+
+def test_the_envelope_boundary_field_read_set_gate_fires_on_an_asymmetric_module_pair() -> None:
+    """D10-13/D10-14's mandatory non-vacuity control for the equality assertion itself. Two
+    in-memory synthetic module sources: a matched pair whose in-scope functions read the same
+    three fields, and an asymmetric pair where one reads an extra field. A third leg proves the
+    allowlist works as intended by emulating `_FIELD_SET_ASYMMETRY_ALLOWLIST`'s own shape: a
+    frozenset supplied as the allowlisted difference. Never touches either real module; never
+    writes a file."""
+    matched_a_source = (
+        "def f(envelope):\n"
+        "    return envelope.get('one'), envelope.get('two'), envelope.get('three')\n"
+    )
+    matched_b_source = (
+        "def g(envelope):\n"
+        "    return envelope.get('one'), envelope.get('two'), envelope.get('three')\n"
+    )
+    found_a, _ = _scan_envelope_field_reads(matched_a_source, frozenset({"f"}), frozenset())
+    found_b, _ = _scan_envelope_field_reads(matched_b_source, frozenset({"g"}), frozenset())
+    assert (
+        _asymmetric_pairs(found_a, found_b) == set()
+    ), "non-vacuity control failed: a matched pair must yield an empty symmetric difference"
+
+    asymmetric_b_source = (
+        "def g(envelope):\n"
+        "    return (\n"
+        "        envelope.get('one'), envelope.get('two'), envelope.get('three'),\n"
+        "        envelope.get('four'),\n"
+        "    )\n"
+    )
+    found_b_asymmetric, _ = _scan_envelope_field_reads(
+        asymmetric_b_source, frozenset({"g"}), frozenset()
+    )
+    diff = _asymmetric_pairs(found_a, found_b_asymmetric)
+    assert diff == {("envelope", "four")}, (
+        f"non-vacuity control failed: an asymmetric pair must yield exactly the extra pair, "
+        f"got {diff}"
+    )
+
+    synthetic_allowlist_union: frozenset[tuple[str, str]] = frozenset({("envelope", "four")})
+    assert diff == synthetic_allowlist_union, (
+        "non-vacuity control failed: supplying the extra pair as an allowlist entry must make "
+        f"the real assertion's own comparison agree (observed={diff}, "
+        f"allowlist={synthetic_allowlist_union})"
+    )

@@ -55,7 +55,8 @@ governance gates the teeth they were assumed to have. Every requirement here dis
 already-diagnosed finding with a named file, a named line, and a written record; see
 [`REQUIREMENTS.md`](./REQUIREMENTS.md).
 
-- [ ] **Phase 10: Envelope Boundary Agreement** - The coverage matrix and certification gate agree, in both directions, on what a well-formed envelope is (all 5 plans executed 2026-09-04; verification returned `gaps_found` — one plan-level truth FAILED, see `10-VERIFICATION.md`. NOT complete.)
+- [ ] **Phase 10: Envelope Boundary Agreement** - The coverage matrix and certification gate agree, in both directions, on what a well-formed envelope is
+ (all 5 plans executed 2026-09-04; verification returned `gaps_found` — one plan-level truth FAILED, see `10-VERIFICATION.md`. NOT complete.)
 - [ ] **Phase 11: Controls That Actually Enforce** - The two controls that claim more than they enforce (`_REASON_PREFIX_BY_STREAM`, IDENT-03's wiring) become genuinely checked, and the class gets a continuous gate
 - [ ] **Phase 12: Lint Enforcement** - `ruff` actually enforces the declared 100-column line length, and the surfaced lines are fixed within scope
 - [ ] **Phase 13: Governance Coverage** - Every phase carries a `SECURITY.md`, two wrong `-k` counts are corrected, v2.0 SUMMARY frontmatter names its requirements, and a prepared (never ruled) CERT-03 recommendation is re-measured
@@ -97,7 +98,7 @@ closing GAP-1 and verifier W-2's unreachable check-4 arm for ruby and cpp3.
      sweep's tuple values unchanged, proving the fix did not weaken it.
   3. A non-vacuity control (a synthetic offender or a pre-fix replay) demonstrates the
      absence/emptiness sweep actually fires — observed red before the fix, green after.
-**Plans**: 5 plans
+**Plans**: 10 plans (5 original, 5 gap-closure added 2026-09-04)
 
 Plans:
 **Wave 1**
@@ -114,6 +115,25 @@ Plans:
 
 **Wave 5** *(blocked on Wave 4 completion)*
 - [x] 10-05-PLAN.md — 10-BOUNDARY-DECISIONS.md and the phase-closing verification pass
+
+_Gap closure (`10-VERIFICATION.md` returned `gaps_found`, 3/4 — one FAILED plan-level truth plus
+seven open review warnings). Every plan below is sequential: all five touch
+`tests/test_portfolio_envelope_boundary_agreement.py`, so no two can share a wave._
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 10-06-PLAN.md — CR-03: derive the boundary surface by call closure from the two entry points
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [ ] 10-07-PLAN.md — WR-02/WR-03: make the single-route detector and the field-read collector as sound as their docstrings claim
+
+**Wave 8** *(blocked on Wave 7 completion)*
+- [ ] 10-08-PLAN.md — CR-04/WR-06: cross-file citation resolution and a directional asymmetry allowlist
+
+**Wave 9** *(blocked on Wave 8 completion)*
+- [ ] 10-09-PLAN.md — WR-01/WR-07: repair the permissive mirror and scope the fixture gate by intent
+
+**Wave 10** *(blocked on Wave 9 completion)*
+- [ ] 10-10-PLAN.md — WR-04/WR-05: convert line citations to gated symbol citations and retire three expired narrations
 
 ### Phase 11: Controls That Actually Enforce
 **Goal**: Cross-stream module-level constants that documentation claims are "cross-checked" are

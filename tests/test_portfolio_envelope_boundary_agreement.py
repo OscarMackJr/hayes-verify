@@ -65,7 +65,16 @@ from typing import Any, Final
 
 import pytest
 from test_portfolio_certification_gate import _durable_anchor, _status_entry
-from test_portfolio_phase_governance import _portfolio_module_files
+from test_portfolio_phase_governance import (
+    _VERDICT_TOKEN_FOUR_FRAGMENTS,
+    _VERDICT_TOKEN_ONE_FRAGMENTS,
+    _VERDICT_TOKEN_THREE_FRAGMENTS,
+    _VERDICT_TOKEN_TWO_FRAGMENTS,
+    _assembled_verdict_tokens,
+    _contains_a_verdict_token,
+    _portfolio_module_files,
+    _portfolio_schema_files,
+)
 
 from hayes_verify import portfolio_certification_gate as gate
 from hayes_verify import portfolio_coverage_matrix as matrix
@@ -317,8 +326,8 @@ def test_the_envelope_boundary_predicates_both_accept_a_clean_envelope(stream_id
 # Test 3 -- the harness non-vacuity control (D10-13/D10-14). An empty-set assertion over a
 # broken harness passes exactly as loudly as over a genuinely agreeing pair, so the harness is
 # first proven able to report a disagreement before it is trusted to assert an agreement over
-# the real predicates. Every offender below is built in this test's own body -- no `tmp_path`,
-# no file on disk, and neither real module is ever mutated.
+# the real predicates. Every offender below is built in this test's own body -- no pytest
+# fixture-provided temp directory, no file on disk, and neither real module is ever mutated.
 # ---------------------------------------------------------------------------------------------
 
 
@@ -1222,3 +1231,117 @@ def test_the_envelope_boundary_check_4_arm_does_not_fire_for_ruby_or_cpp3_on_any
         f"unreachable for ruby and cpp3 by design (D10-09), and any refusal here would mean some "
         f"other check fired on an otherwise-clean envelope"
     )
+
+
+# ---------------------------------------------------------------------------------------------
+# D10-11's three-legged "sweep not weakened" regression (plan 10-04 Task 3). D9-05's verdict-token
+# sweep is what forced BLOCKING_RECORDED_STATUS's empty tuples in the first place; this test pins
+# it three ways so the repair above cannot have been bought by quietly weakening that sweep. Copy
+# and scope (D10-07): everything here is imported from tests/test_portfolio_phase_governance.py --
+# a *read*, permitted by D10-07 -- and nothing is added to that file
+# (git diff --quiet -- tests/test_portfolio_phase_governance.py, asserted in this task's own
+# <verify>).
+# ---------------------------------------------------------------------------------------------
+
+_ENVELOPE_BOUNDARY_REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
+
+
+def test_the_envelope_boundary_verdict_sweep_is_not_weakened() -> None:
+    """D10-11's three legs, all pinned by one collected test."""
+    # Leg (a) -- the tokens. Each fragment tuple pinned by `==`, then the assembly function's
+    # output pinned as the concatenation of its own fragments -- so a fragment split rewritten to
+    # assemble a *different*, harmless token is caught. A `==` pin on the fragments alone would
+    # not catch a changed assembly function.
+    assert _VERDICT_TOKEN_ONE_FRAGMENTS == ("PA", "SS")
+    assert _VERDICT_TOKEN_TWO_FRAGMENTS == ("FA", "IL")
+    assert _VERDICT_TOKEN_THREE_FRAGMENTS == ("AP", "PROV", "ED")
+    assert _VERDICT_TOKEN_FOUR_FRAGMENTS == ("CER", "TIFI", "ED")
+
+    assembled = _assembled_verdict_tokens()
+    assert len(assembled) == 4, f"expected exactly four assembled verdict tokens, got {assembled}"
+    assert assembled[0] == "".join(_VERDICT_TOKEN_ONE_FRAGMENTS)
+    assert assembled[1] == "".join(_VERDICT_TOKEN_TWO_FRAGMENTS)
+    assert assembled[2] == "".join(_VERDICT_TOKEN_THREE_FRAGMENTS)
+    assert assembled[3] == "".join(_VERDICT_TOKEN_FOUR_FRAGMENTS)
+
+    # Leg (b) -- the file-surface derivation. The new leg, and the point of D10-11: a sweep is
+    # weakened as easily by narrowing its scope as by editing its tokens, and only this leg
+    # catches that. An independently-derived oracle (a second, locally-written glob call) is
+    # compared against the imported functions' own output, so the pin does not compare a
+    # function's output to itself and trivially agree.
+    oracle_module_names = {
+        path.name
+        for path in _ENVELOPE_BOUNDARY_REPO_ROOT.joinpath("src", "hayes_verify").glob(
+            "portfolio_*.py"
+        )
+    }
+    oracle_schema_names = {
+        path.name
+        for path in _ENVELOPE_BOUNDARY_REPO_ROOT.joinpath("schemas").glob("portfolio_*.json")
+    }
+
+    module_files = _portfolio_module_files()
+    schema_files = _portfolio_schema_files()
+    module_names = {path.name for path in module_files}
+    schema_names = {path.name for path in schema_files}
+
+    assert module_names == oracle_module_names, (
+        f"the imported module-surface derivation ({module_names}) disagreed with an "
+        f"independently-derived oracle glob ({oracle_module_names})"
+    )
+    assert schema_names == oracle_schema_names, (
+        f"the imported schema-surface derivation ({schema_names}) disagreed with an "
+        f"independently-derived oracle glob ({oracle_schema_names})"
+    )
+
+    assert module_names == {
+        "portfolio_coverage_matrix.py",
+        "portfolio_certification_gate.py",
+    }, f"the module-surface derivation narrowed or widened: {module_names}"
+    # Measured 2026-09-03 (this plan's own <measured_corrections_to_research>): the glob is
+    # "portfolio_*.json", rooted at schemas/ -- the stream-envelope schema's own filename does
+    # not match that pattern, so this derivation names two schemas, not the three
+    # 10-RESEARCH.md originally claimed.
+    assert schema_names == {
+        "portfolio_certification_outcome.schema.json",
+        "portfolio_coverage_matrix.schema.json",
+    }, f"the schema-surface derivation narrowed or widened: {schema_names}"
+
+    assert all(
+        path.suffix == ".py" and path.parent.name == "hayes_verify" for path in module_files
+    ), "every module-derivation path must be a .py file rooted at .../src/hayes_verify"
+    assert all(
+        path.suffix == ".json" and path.parent.name == "schemas" for path in schema_files
+    ), "every schema-derivation path must be a .json file rooted at .../schemas"
+
+    assert module_files, "the module-surface derivation must be non-empty"
+    assert schema_files, "the schema-surface derivation must be non-empty"
+
+    # Leg (c) -- the sweep still fires. Copies
+    # test_the_verdict_token_detector_can_actually_fire's paired shape: a synthetic offender
+    # containing all four assembled tokens, and a clean control containing none.
+    synthetic_offender = (
+        f"synthetic control sentence: the first check reported {assembled[0]}, the second "
+        f"reported {assembled[1]}, a reviewer marked it {assembled[2]}, and the record now "
+        f"reads {assembled[3]}."
+    )
+    assert _contains_a_verdict_token(synthetic_offender), (
+        "non-vacuity control failed: the detector did not fire against a synthetic string built "
+        "to contain every one of the four assembled verdict tokens"
+    )
+    synthetic_control = "this synthetic control sentence contains none of the scanned tokens."
+    assert not _contains_a_verdict_token(synthetic_control), (
+        "non-vacuity control failed: the detector fired against a synthetic string built to "
+        "contain none of the four assembled verdict tokens"
+    )
+
+    # The real sweep, driven: every file from both derivations must contain none of the four
+    # assembled tokens. This is what makes legs (a) and (b) load-bearing rather than decorative --
+    # without it, the test would pin the sweep's definition without ever exercising it.
+    offenders: dict[str, list[str]] = {}
+    for path in (*module_files, *schema_files):
+        text = path.read_text(encoding="utf-8")
+        hits = [token for token in assembled if token in text]
+        if hits:
+            offenders[str(path)] = hits
+    assert not offenders, f"verdict token(s) found in the swept surface: {offenders}"

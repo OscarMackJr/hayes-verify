@@ -1330,6 +1330,96 @@ def test_the_envelope_boundary_surface_scope_equals_the_entry_point_call_closure
         )
 
 
+def test_the_envelope_boundary_surface_scope_derivation_fires_on_an_undeclared_helper() -> None:
+    """D10-14's mandatory non-vacuity control for the equality assertion above: four legs, every
+    source a string built in this test's body and parsed with `ast.parse` -- no file written,
+    neither real module touched."""
+    # Leg 1 -- undeclared helper (CR-03's own reproduction, inverted into a control). A helper
+    # called from the entry point but never declared must be visible to the closure derivation,
+    # so the exact comparison the real assertion performs would fail here.
+    undeclared_helper_source = (
+        "def _new_helper(envelope):\n"
+        "    return isinstance(envelope.get('cross_stream_assertions'), list)\n"
+        "\n"
+        "def _envelope_boundary_ok(envelope, expected_stream_id):\n"
+        "    return _new_helper(envelope)\n"
+    )
+    undeclared_tree = ast.parse(undeclared_helper_source)
+    undeclared_closure = _called_names_within(undeclared_tree, frozenset({"_envelope_boundary_ok"}))
+    assert undeclared_closure == frozenset({"_envelope_boundary_ok", "_new_helper"}), (
+        "non-vacuity control failed: the undeclared helper must be reachable from the entry point"
+    )
+    synthetic_declared = frozenset({"_envelope_boundary_ok"})
+    assert undeclared_closure != synthetic_declared, (
+        "non-vacuity control failed: the real assertion's == comparison must fail against an "
+        "undeclared helper, exactly the CR-03 defect this test inverts into a control"
+    )
+
+    # Leg 2 -- stale declaration. A name declared as part of the surface but no longer reachable
+    # from the entry point must also make the equality comparison fail -- a subset (`<=`)
+    # assertion would not catch this direction.
+    stale_declaration_source = (
+        "def _envelope_boundary_ok(envelope, expected_stream_id):\n"
+        "    return isinstance(envelope, dict)\n"
+        "\n"
+        "def _orphan_helper(envelope):\n"
+        "    return len(envelope)\n"
+    )
+    stale_tree = ast.parse(stale_declaration_source)
+    stale_closure = _called_names_within(stale_tree, frozenset({"_envelope_boundary_ok"}))
+    assert stale_closure == frozenset({"_envelope_boundary_ok"}), (
+        "non-vacuity control failed: an uncalled module-level def must not be swept into the "
+        "closure"
+    )
+    synthetic_stale_declared = frozenset({"_envelope_boundary_ok", "_orphan_helper"})
+    assert stale_closure != synthetic_stale_declared, (
+        "non-vacuity control failed: the real assertion's == comparison must fail against a "
+        "stale declaration that has outlived its reason (T-10-61)"
+    )
+
+    # Leg 3 -- matched pair (clean control). The real surface's own shape: the entry point calls
+    # exactly one declared helper. Proves the derivation reports agreement when agreement is real,
+    # so legs 1 and 2's failures are not carried by an always-fails detector.
+    matched_pair_source = (
+        "def _envelope_boundary_ok(envelope, expected_stream_id):\n"
+        "    return _identity_is_the_five_kind_covering(envelope.get('identity'))\n"
+        "\n"
+        "def _identity_is_the_five_kind_covering(identity):\n"
+        "    return isinstance(identity, list)\n"
+    )
+    matched_tree = ast.parse(matched_pair_source)
+    matched_closure = _called_names_within(matched_tree, frozenset({"_envelope_boundary_ok"}))
+    assert matched_closure == frozenset(
+        {"_envelope_boundary_ok", "_identity_is_the_five_kind_covering"}
+    ), (
+        "non-vacuity control failed: a matched entry-point/helper pair must derive to exactly "
+        "both names, the real surface's own shape"
+    )
+
+    # Leg 4 -- a call form outside the allowlists. `helpers.read(envelope)` (an Attribute call
+    # whose attr is not on the allowed-methods list) and `sorted(envelope)` (a Name call not on
+    # the allowed-builtins list) must both be reported by `_boundary_closure_call_forms`, proving
+    # the real assertion's allowlist checks (2) and (3) would fail on this source.
+    unallowlisted_call_source = (
+        "def _envelope_boundary_ok(envelope, expected_stream_id):\n"
+        "    helpers.read(envelope)\n"
+        "    return sorted(envelope)\n"
+    )
+    unallowlisted_tree = ast.parse(unallowlisted_call_source)
+    unallowlisted_closure = _called_names_within(
+        unallowlisted_tree, frozenset({"_envelope_boundary_ok"})
+    )
+    name_call_ids, attribute_call_attrs, _other = _boundary_closure_call_forms(
+        unallowlisted_tree, unallowlisted_closure
+    )
+    assert "read" in attribute_call_attrs and "read" not in _BOUNDARY_CLOSURE_ALLOWED_METHODS, (
+        "non-vacuity control failed: an unallowlisted Attribute-call attr must be reported"
+    )
+    assert "sorted" in name_call_ids and "sorted" not in _BOUNDARY_CLOSURE_ALLOWED_BUILTINS, (
+        "non-vacuity control failed: an unallowlisted Name-call id must be reported"
+    )
+
+
 # ---------------------------------------------------------------------------------------------
 # Check-4 unreachability legs (D10-09/D10-10/D10-11, plan 10-04). BOUNDARY-02: the arm is
 # unreachable for ruby and cpp3, and that unreachability is *enforced* rather than contained by

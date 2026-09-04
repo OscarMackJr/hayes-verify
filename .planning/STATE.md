@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: Maintenance/Cleanup
-status: executing
-stopped_at: Completed 10-04-PLAN.md
-last_updated: "2026-09-04T01:25:02.111Z"
+status: verifying
+stopped_at: Completed 10-05-PLAN.md — Phase 10 complete, all 5 plans done
+last_updated: "2026-09-04T01:41:31.696Z"
 last_activity: 2026-09-04
 progress:
   total_phases: 10
-  completed_phases: 9
+  completed_phases: 10
   total_plans: 82
-  completed_plans: 81
-  percent: 99
+  completed_plans: 82
+  percent: 100
 ---
 
 # Project State
@@ -31,7 +31,7 @@ re-presented. Phases continue from 10.
 
 Phase: 10 (envelope-boundary-agreement) — EXECUTING
 Plan: 5 of 5
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Last activity: 2026-09-04
 
 ## Performance Metrics
@@ -138,6 +138,7 @@ Last activity: 2026-09-04
 | Phase 10 P01 | 45min | 2 tasks | 1 files |
 | Phase 10 P02 | 20min | 3 tasks | 4 files |
 | Phase 10 P04 | 35min | 3 tasks | 1 files |
+| Phase 10-envelope-boundary-agreement P05 | 25min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -168,6 +169,8 @@ New decisions accumulate below this line as the next milestone executes.
 - [Phase 10-02]: D10-01's strict union landed exactly as specified: matrix gains gate's exactly-one-status-entry and both-anchor-members-boolean checks; gate gains matrix's identity-five-kind-covering and citations-is-a-list checks, folded into check 1, no sixth reason code. D10-16's fixture repair confirmed at exactly three sites (research-corrected from CONTEXT.md's one), enforced by a new AST fixture-coverage gate.
 - [Phase 10-03]: Shipped D10-06's AST field-set gate (six-form collector, scope declaration, non-vacuity controls, allowlist, real-surface equality assertion); added a naming-convention filter (_is_pinned_table_name) and type-annotation exclusion not specified verbatim in the plan, both required to satisfy the plan's own UNRESOLVED: [] acceptance criterion; full suite 1239 passed, 0 failed
 - [Phase 10-04]: Structural single-route AST proof (_blocked_return_sites) plus a driven companion replaces the pinned-tuple-only unreachability claim W-2 criticized; D9-05's verdict sweep pinned three ways (tokens, file-surface derivation against an independent oracle glob, and a fired-and-observed real sweep), correcting 10-RESEARCH.md's schema count from three to the measured two. BLOCKING_RECORDED_STATUS untouched (D10-09).
+- [Phase 10-05]: 10-BOUNDARY-DECISIONS.md written as D10-12's closed decision record (four divergences, three open-question resolutions, the deliberate status_entries[0].get(value) asymmetry, the D10-09 decline, GAP-1's evidence correction, D10-16's three-site disclosure), citing 10-CONTEXT.md for every decision's provenance
+- [Phase 10-05]: Shipped the citation-resolution gate proving every test name the decision record cites resolves to a real, collected test; phase-close full suite 1252 passed/0 failed (1188 baseline + 64), all seven -k selectors matched their plan-stated predictions exactly, Wave 2D baseline (7 modified/249 untracked) unchanged. Phase 10 complete on all three ROADMAP criteria and all three requirements (BOUNDARY-01/02/03).
 
 ### Pending Todos
 
@@ -300,8 +303,8 @@ frontmatter field, which is the field the scanner reads. Known deferred items at
 
 ## Session Continuity
 
-Last session: 2026-09-04T01:25:02.079Z
-Stopped at: Completed 10-04-PLAN.md
+Last session: 2026-09-04T01:41:31.680Z
+Stopped at: Completed 10-05-PLAN.md — Phase 10 complete, all 5 plans done
 committed; Phase 9 security audit written (`09-SECURITY.md`, threats_open 0, all 99 cited enforcing
 checks verified present); milestone audit written (14/14 requirements, status `tech_debt`); ROADMAP,
 PROJECT, MILESTONES, REQUIREMENTS archived and STATE reconciled; tagged `v2.0` locally, not pushed.

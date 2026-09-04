@@ -702,16 +702,44 @@ def test_the_envelope_boundary_duplicated_constants_match_across_both_modules() 
 
 
 # ---------------------------------------------------------------------------------------------
-# Test 5 -- the fixture-coverage gate (T-10-16, plan 10-02 Task 3). D10-16 named three sites in
+# Test 5 -- the fixture-coverage gate (T-10-16, plan 10-02 Task 3; widened and rescoped by plan
+# 10-09 per 10-REVIEW.md WR-07). D10-16 named three sites in
 # tests/test_portfolio_certification_gate.py whose clean-envelope dict literals needed repair once
 # the gate started reading `identity`/`citations`. This gate keeps that three-site scope enforced
-# rather than remembered: a sixth clean-envelope literal appearing later without `identity`/
-# `citations` fails here rather than silently reintroducing the fixture gap D10-16 closed.
+# rather than remembered -- pinned by enclosing-function *name*, not by a bare literal count a
+# maintainer is trained to bump (WR-07's `== 5` pin) -- and now walks every file in
+# `_PORTFOLIO_FIXTURE_TEST_FILES` (both portfolio test modules share the same strict-union
+# boundary, WR-07b), honouring an explicit `_BOUNDARY_FIXTURE_EXEMPTION_MARKER` so a
+# deliberately-malformed literal written for a future negative test is not misreported as an
+# unrepaired fixture (WR-07a).
 # ---------------------------------------------------------------------------------------------
 
 _PHASE_9_GATE_TEST_FILE: Final[Path] = Path(__file__).resolve().with_name(
     "test_portfolio_certification_gate.py"
 )
+
+# T-10-93 (10-REVIEW.md WR-07b): both portfolio test modules share the same strict-union boundary,
+# so a clean-envelope literal missing identity/citations in either is a fixture gap this gate must
+# see. `tests/test_portfolio_coverage_matrix.py` carries zero such literals today (confirmed by
+# direct read) -- widening the surface here adds no offender and no repair, only future coverage.
+# A two-element tuple, not a glob derivation, so a rename of either file is caught by the
+# `.is_file()` assertion below rather than silently narrowing the surface to whichever file still
+# exists.
+_PORTFOLIO_FIXTURE_TEST_FILES: Final[tuple[Path, ...]] = (
+    _PHASE_9_GATE_TEST_FILE,
+    Path(__file__).resolve().with_name("test_portfolio_coverage_matrix.py"),
+)
+assert all(path.is_file() for path in _PORTFOLIO_FIXTURE_TEST_FILES), (
+    f"expected every path in _PORTFOLIO_FIXTURE_TEST_FILES to exist, so a rename cannot silently "
+    f"empty the surface: {[str(p) for p in _PORTFOLIO_FIXTURE_TEST_FILES]}"
+)
+
+# T-10-94 (10-REVIEW.md WR-07a): a future negative test for the very strict-union check Phase 10
+# added needs to write a deliberately-malformed clean-envelope-shaped literal. Without an
+# exemption, this gate would fail that legitimate test as an "unrepaired fixture," training authors
+# to widen the gate reflexively instead of marking their intent. Honoured when this marker appears
+# on the literal's own source line or the line immediately above it (see `_literal_is_exempt`).
+_BOUNDARY_FIXTURE_EXEMPTION_MARKER: Final[str] = "# boundary-fixture: intentionally-malformed"
 
 
 def _dict_literal_string_keys(node: ast.Dict) -> set[str]:
@@ -723,38 +751,95 @@ def _dict_literal_string_keys(node: ast.Dict) -> set[str]:
     }
 
 
-def _schema_version_dict_literals(source_text: str) -> list[ast.Dict]:
+def _schema_version_dict_literals(source_text: str) -> list[tuple[ast.Dict, str]]:
     """Parse `source_text` and return every `ast.Dict` node whose literal keys include the string
-    constant `"schema_version"` -- the envelope-shaped dict literals this gate is scoped to."""
-    tree = ast.parse(source_text)
-    return [
-        node
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Dict) and "schema_version" in _dict_literal_string_keys(node)
-    ]
+    constant `"schema_version"`, paired with the name of its innermost enclosing function (or
+    `_MODULE_SCOPE` for a module-level literal) -- the envelope-shaped dict literals this gate is
+    scoped to. Walks with a function-name stack, the same shape `_EnvelopeFieldReadVisitor` (below)
+    uses, so D10-16's three repair sites can be pinned by the enclosing function's own name rather
+    than approximated by a bare count."""
+
+    class _Visitor(ast.NodeVisitor):
+        def __init__(self) -> None:
+            self.function_stack: list[str] = [_MODULE_SCOPE]
+            self.literals: list[tuple[ast.Dict, str]] = []
+
+        def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
+            self.function_stack.append(node.name)
+            self.generic_visit(node)
+            self.function_stack.pop()
+
+        def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
+            self.function_stack.append(node.name)
+            self.generic_visit(node)
+            self.function_stack.pop()
+
+        def visit_Dict(self, node: ast.Dict) -> None:
+            if "schema_version" in _dict_literal_string_keys(node):
+                self.literals.append((node, self.function_stack[-1]))
+            self.generic_visit(node)
+
+    visitor = _Visitor()
+    visitor.visit(ast.parse(source_text))
+    return visitor.literals
 
 
-def test_the_envelope_boundary_repair_covers_every_clean_envelope_literal_in_the_phase_nine_gate_file() -> (
+def _literal_is_exempt(node: ast.Dict, source_lines: list[str]) -> bool:
+    """`True` when `_BOUNDARY_FIXTURE_EXEMPTION_MARKER` appears on the literal's own `lineno`
+    source line (1-indexed) or on the line immediately above it."""
+    own_index = node.lineno - 1
+    candidate_indices = (
+        index for index in (own_index - 1, own_index) if 0 <= index < len(source_lines)
+    )
+    return any(_BOUNDARY_FIXTURE_EXEMPTION_MARKER in source_lines[index] for index in candidate_indices)
+
+
+def test_the_envelope_boundary_repair_covers_every_clean_envelope_literal_in_both_portfolio_test_files() -> (
     None
 ):
-    """AST-walks `tests/test_portfolio_certification_gate.py` for every dict literal carrying a
-    `"schema_version"` key, requires each to also carry `"identity"` and `"citations"`, and pins
-    the literal count at exactly 5 (D10-16's three-site repair: `_clean_envelope`,
+    """AST-walks both `_PORTFOLIO_FIXTURE_TEST_FILES` for every dict literal carrying a
+    `"schema_version"` key. Every non-exempt literal must also carry `"identity"` and
+    `"citations"`; the non-exempt count is floored at 5, not pinned by equality, so a legitimate
+    sixth literal does not force a maintainer to edit two numbers in an unrelated file (WR-07a);
+    and the set of enclosing function names holding a non-exempt literal must be a superset of
+    D10-16's three repair sites (`_clean_envelope`,
     `test_the_gate_accepts_a_synthetic_fully_clean_stream`,
-    `test_the_non_refusing_arm_is_reachable_at_all`'s three literals)."""
-    source_text = _PHASE_9_GATE_TEST_FILE.read_text(encoding="utf-8")
-    literals = _schema_version_dict_literals(source_text)
-    assert len(literals) == 5, (
-        f"expected exactly 5 schema_version-carrying dict literals in "
-        f"{_PHASE_9_GATE_TEST_FILE.name}, found {len(literals)} -- a sixth appeared unrepaired "
-        f"or one of the original five was removed"
-    )
+    `test_the_non_refusing_arm_is_reachable_at_all`), pinning that guarantee by identity rather
+    than by the bare count WR-07 found reflexively bumped."""
+    non_exempt: list[tuple[Path, ast.Dict, str]] = []
+    for path in _PORTFOLIO_FIXTURE_TEST_FILES:
+        source_text = path.read_text(encoding="utf-8")
+        source_lines = source_text.splitlines()
+        for node, enclosing_name in _schema_version_dict_literals(source_text):
+            if _literal_is_exempt(node, source_lines):
+                continue
+            non_exempt.append((path, node, enclosing_name))
+
     offenders = [
-        node for node in literals if not {"identity", "citations"} <= _dict_literal_string_keys(node)
+        (path, node, enclosing_name)
+        for path, node, enclosing_name in non_exempt
+        if not {"identity", "citations"} <= _dict_literal_string_keys(node)
     ]
     assert not offenders, (
-        f"{len(offenders)} of {len(literals)} schema_version-carrying dict literals in "
-        f"{_PHASE_9_GATE_TEST_FILE.name} are missing 'identity' and/or 'citations'"
+        f"{len(offenders)} of {len(non_exempt)} non-exempt schema_version-carrying dict literals "
+        f"are missing 'identity' and/or 'citations': "
+        f"{[(path.name, node.lineno) for path, node, _enclosing in offenders]}"
+    )
+
+    assert len(non_exempt) >= 5, (
+        f"expected at least 5 non-exempt schema_version-carrying dict literals across "
+        f"{[p.name for p in _PORTFOLIO_FIXTURE_TEST_FILES]}, found {len(non_exempt)}"
+    )
+
+    enclosing_names = {enclosing_name for _path, _node, enclosing_name in non_exempt}
+    expected_sites = {
+        "_clean_envelope",
+        "test_the_gate_accepts_a_synthetic_fully_clean_stream",
+        "test_the_non_refusing_arm_is_reachable_at_all",
+    }
+    assert expected_sites <= enclosing_names, (
+        f"expected D10-16's three repair sites {expected_sites} to be a subset of the enclosing "
+        f"function names holding a non-exempt literal, got {enclosing_names}"
     )
 
     # Non-vacuity leg 1 (D10-13/D10-14): a synthetic offender built here, in memory, never on
@@ -768,7 +853,8 @@ def test_the_envelope_boundary_repair_covers_every_clean_envelope_literal_in_the
     )
     offender_literals = _schema_version_dict_literals(synthetic_offender_source)
     assert len(offender_literals) == 1, "non-vacuity control setup failed to build one literal"
-    assert not {"identity", "citations"} <= _dict_literal_string_keys(offender_literals[0]), (
+    offender_node, _offender_enclosing = offender_literals[0]
+    assert not {"identity", "citations"} <= _dict_literal_string_keys(offender_node), (
         "non-vacuity control failed: the detector did not report the synthetic offender as "
         "missing identity/citations"
     )
@@ -784,9 +870,46 @@ def test_the_envelope_boundary_repair_covers_every_clean_envelope_literal_in_the
     )
     clean_literals = _schema_version_dict_literals(synthetic_clean_source)
     assert len(clean_literals) == 1, "non-vacuity control setup failed to build one literal"
-    assert {"identity", "citations"} <= _dict_literal_string_keys(clean_literals[0]), (
+    clean_node, _clean_enclosing = clean_literals[0]
+    assert {"identity", "citations"} <= _dict_literal_string_keys(clean_node), (
         "non-vacuity control failed: the detector fired on a synthetic literal that already "
         "carries identity and citations"
+    )
+
+    # Non-vacuity leg 3 (T-10-94): the same synthetic offender source, once with the exemption
+    # marker on the line above the literal and once without -- the marked version must be
+    # classified exempt and the unmarked version must be classified as an offender, proving the
+    # marker is honoured and that honouring it is not blanket amnesty.
+    marked_source = (
+        "def _synthetic_marked_offender():\n"
+        "    # boundary-fixture: intentionally-malformed\n"
+        "    return {\n"
+        "        'schema_version': ENVELOPE_SCHEMA_VERSION,\n"
+        "        'stream_id': 'aa4',\n"
+        "    }\n"
+    )
+    marked_lines = marked_source.splitlines()
+    marked_literals = _schema_version_dict_literals(marked_source)
+    assert len(marked_literals) == 1, "non-vacuity control setup failed to build one literal"
+    marked_node, _marked_enclosing = marked_literals[0]
+    assert _literal_is_exempt(marked_node, marked_lines), (
+        "non-vacuity control failed: the marker on the line above the literal was not honoured"
+    )
+
+    unmarked_source = (
+        "def _synthetic_unmarked_offender():\n"
+        "    return {\n"
+        "        'schema_version': ENVELOPE_SCHEMA_VERSION,\n"
+        "        'stream_id': 'aa4',\n"
+        "    }\n"
+    )
+    unmarked_lines = unmarked_source.splitlines()
+    unmarked_literals = _schema_version_dict_literals(unmarked_source)
+    assert len(unmarked_literals) == 1, "non-vacuity control setup failed to build one literal"
+    unmarked_node, _unmarked_enclosing = unmarked_literals[0]
+    assert not _literal_is_exempt(unmarked_node, unmarked_lines), (
+        "non-vacuity control failed: an unmarked literal was classified exempt -- the check is "
+        "granting blanket amnesty rather than honouring the marker"
     )
 
 

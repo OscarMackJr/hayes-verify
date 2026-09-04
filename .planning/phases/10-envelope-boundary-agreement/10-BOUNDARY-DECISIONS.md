@@ -210,14 +210,54 @@ assertions are unchanged. `10-02-SUMMARY.md` records the executable proof:
 printed nothing at the time of the edit — Task 2 of this plan re-runs that same check at phase
 close (T-10-52's own enforcing check within its own plan, not merely a citation of plan 10-02's).
 
-**Enforced going forward, not merely remembered.** The new
-`::test_the_envelope_boundary_repair_covers_every_clean_envelope_literal_in_the_phase_nine_gate_file`
-AST-walks the Phase 9 file for every `schema_version`-carrying dict literal, requires each to carry
-`identity` and `citations`, and pins the count at exactly 5 — a sixth such literal appearing later
-without both fields fails this gate rather than silently reintroducing the fixture gap D10-16
-closed.
+**Enforced going forward, not merely remembered.** The now-renamed
+`::test_the_envelope_boundary_repair_covers_every_clean_envelope_literal_in_both_portfolio_test_files`
+(plan 10-09; see the dated sub-heading immediately below for why it was renamed and rescoped)
+AST-walks both `tests/test_portfolio_certification_gate.py` and
+`tests/test_portfolio_coverage_matrix.py` for every `schema_version`-carrying dict literal,
+requires each non-exempt one to carry `identity` and `citations`, and floors the non-exempt count
+at 5 rather than pinning it by equality — a legitimate sixth literal no longer forces a maintainer
+to edit two numbers in an unrelated file. D10-16's three repair sites
+(`_clean_envelope`, `test_the_gate_accepts_a_synthetic_fully_clean_stream`,
+`test_the_non_refusing_arm_is_reachable_at_all`) are now pinned by enclosing-function *name*, a
+superset assertion, rather than approximated by the bare count the `== 5` pin was reaching for.
+
+### Second Phase 9 edit, 2026-09-04 (10-REVIEW.md WR-01)
+
+A second, disclosed edit to the same Phase 9 file, under the same D10-16 reasoning as the first: a
+**fixture/mirror repair, not a gate change**. `_permissive_refusal_skipping_the_read_state_check`
+(`tests/test_portfolio_certification_gate.py`) is a test-local, deliberately permissive variant of
+`_certification_refusal_for_stream`, built only to prove check 3 (`read_state == "BLOCKED"`) is
+what produces `CERTIFICATION_STREAM_UNREADABLE`. Its own docstring claimed "the only behavioural
+difference from the real function is the one check this test deliberately removes" — Phase 10
+added two checks to the real function (the `identity` five-kind-covering check and the
+`citations`-is-a-list check, Section 1 above) and not, until this plan, to this mirror, so the
+claim was false: the mirror accepted `identity = None` and `citations = "nope"` where the real gate
+refused. It also hard-coded the required-key tuple
+(`("schema_version", "stream_id", "module", "read_state")`) instead of reading
+`gate_module._REQUIRED_ENVELOPE_KEYS`, a second drift channel.
+
+Both are repaired: the required-key tuple now reads `gate_module._REQUIRED_ENVELOPE_KEYS`, and the
+two checks Phase 10 added to the real function are reproduced in the mirror, in the real function's
+own order, immediately before the "Check 3 deliberately skipped" comment.
+
+**No assertion's expected outcome changed.** Same executable proof as the first edit:
+`git diff -U0 -- tests/test_portfolio_certification_gate.py | grep -E "^[+-][[:space:]]*assert"`
+printed nothing for this edit either (measured at plan 10-09's own commit, before either
+acceptance criterion was checked).
+
+**Enforced going forward, not merely remembered by the docstring.** The docstring no longer
+asserts the one-difference claim itself; it cites the test that enforces it:
+`::test_the_envelope_boundary_permissive_mirror_differs_from_the_real_gate_only_on_the_read_state_check`
+(plan 10-09), which drives both the real gate and the mirror over the same 40-case degradation
+table Section 1's enforcing tests use, asserts they agree on all 40, closes with a non-vacuity leg
+proving the comparison can report a real divergence (a `read_state == "BLOCKED"` envelope), and
+pins WR-01's own two measured rows (`identity = None`, `citations = "nope"`) as the two inputs the
+unrepaired mirror was measured accepting and the repaired mirror now refuses, matching the real
+gate.
 
 ---
 
 *Phase: 10-envelope-boundary-agreement*
 *Written: 2026-09-04, as part of plan 10-05*
+*Section 6 extended: 2026-09-04, as part of plan 10-09*

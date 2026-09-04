@@ -138,9 +138,9 @@ makes it newly tempting to cross:
 
 | Requirement | Phase | Status |
 |---|---|---|
-| BOUNDARY-01 | Phase 10 | Planned |
-| BOUNDARY-02 | Phase 10 | Planned |
-| BOUNDARY-03 | Phase 10 | Planned |
+| BOUNDARY-01 | Phase 10 | Complete |
+| BOUNDARY-02 | Phase 10 | Complete |
+| BOUNDARY-03 | Phase 10 | Complete |
 | CONTROL-01 | Phase 11 | Planned |
 | CONTROL-02 | Phase 11 | Planned |
 | CONTROL-03 | Phase 11 | Planned |

@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: Maintenance/Cleanup
-status: verifying
-stopped_at: Completed 10-10-PLAN.md -- WR-04 and WR-05 closed (eighteen line citations converted to symbol form and gated; three expired narrations rewritten present-tense); Phase 10 complete, all nine 10-REVIEW.md findings closed; 1263 passed, 0 failed
-last_updated: "2026-09-04T16:53:42.166Z"
+status: "Roadmapped — awaiting /gsd:discuss-phase 11"
+stopped_at: Phase 10 complete and re-verified `passed` (11/11 must-haves). All 10 plans executed; gap-closure plans 10-06..10-10 closed the prior `gaps_found`. One non-blocking Warning residual disclosed as GC-WR-01. 1263 passed, 0 failed. Phase 10 has no SECURITY.md.
+last_updated: "2026-09-04T18:05:00.000Z"
 last_activity: 2026-09-04
 progress:
-  total_phases: 10
+  total_phases: 14
   completed_phases: 10
   total_plans: 87
   completed_plans: 87
-  percent: 100
+  percent: 71
 ---
 
 # Project State
@@ -21,7 +21,7 @@ progress:
 See: .planning/PROJECT.md (updated 2026-08-27)
 
 **Core value:** A missing target identity, reviewer authority, evidence, runtime binding, or execution authorization must always produce a governed stop — never an inferred PASS or FAIL.
-**Current focus:** Phase 10 — envelope-boundary-agreement
+**Current focus:** Phase 11 — controls-that-actually-enforce (next; not yet discussed or planned)
 over: the remaining fail-open asymmetry, two controls that claim more than they enforce, lint
 enforcement that has never actually run, governance coverage, and a triage pass over v1.0's 11
 remaining `tech_debt` items. CERT-03 is prepared but never ruled; D7-02 stays declined and is not
@@ -29,9 +29,9 @@ re-presented. Phases continue from 10.
 
 ## Current Position
 
-Phase: 10 (envelope-boundary-agreement) — COMPLETE (10 of 10 plans)
-Plan: 10 of 10
-Status: Phase complete — ready for verification
+Phase: 10 of 14 (envelope-boundary-agreement) — complete
+Plan: All 10 complete
+Status: Phase complete, verification `passed`. Next: Phase 11 (controls-that-actually-enforce).
 Plans 10-01..10-10 complete. 10-06 closed CR-03 (call-graph-closure derivation of the boundary
 surface, pinned equal to `_BOUNDARY_SURFACE_FUNCTIONS`). 10-07 closed WR-02 (the single-route
 check-4 claim -- a value-matched, branch-aware detector plus a structural return-form exclusion)
@@ -54,7 +54,7 @@ Last activity: 2026-09-04
 
 **Velocity:**
 
-- Total plans completed: 64
+- Total plans completed: 74
 - Average duration: — min
 - Total execution time: 0 hours
 
@@ -69,6 +69,7 @@ Last activity: 2026-09-04
 | 07 | 10 | - | - |
 | 08 | 7 | - | - |
 | 09 | 7 | - | - |
+| 10 | 10 | - | - |
 
 **Recent Trend:**
 

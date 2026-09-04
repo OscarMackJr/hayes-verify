@@ -311,6 +311,54 @@ def test_the_readers_reason_prefix_table_equals_the_derived_adapter_prefixes():
         )
 
 
+def test_the_prefix_derivation_fires_on_a_mutated_adapter_reason_code():
+    """D11-02's mutation control and ROADMAP criterion 1's literal "observed to fail when an
+    adapter's prefix constant is mutated". This leg must be observed to fire in two directions,
+    backing `::test_the_readers_reason_prefix_table_equals_the_derived_adapter_prefixes`. The
+    mutated input is built here, in the test body, as a synthetic tuple derived from the real
+    `aa4_module.PRIMARY_REASON_PRECEDENCE` -- never by editing a real module (D11-13; T-1-11
+    forbids mutating tracked files in this protected worktree).
+
+    Leg 1: a single mutated code (first element re-prefixed PORT_AA4_ -> PORT_AA5_) makes the two
+    internal derivations disagree -- the common prefix collapses to "PORT_AA" while the structural
+    extraction finds two distinct groups ("PORT_AA5_" and "PORT_AA4_") -- so
+    `_derived_reason_prefix` itself raises `AssertionError`.
+
+    Leg 2: a uniformly re-prefixed synthetic tuple (every element PORT_AA4_ -> PORT_AA5_) makes the
+    two internal derivations still agree with each other, so `_derived_reason_prefix` returns
+    cleanly -- but the returned value is `!=` the reader's real table entry for "aa4", proving the
+    *equality pin itself*, not merely the internal agreement assert, is observed capable of
+    failing."""
+    real_codes = aa4_module.PRIMARY_REASON_PRECEDENCE
+
+    singly_mutated = (real_codes[0].replace("PORT_AA4_", "PORT_AA5_", 1),) + real_codes[1:]
+    with pytest.raises(AssertionError):
+        _derived_reason_prefix(singly_mutated)
+
+    uniformly_mutated = tuple(code.replace("PORT_AA4_", "PORT_AA5_", 1) for code in real_codes)
+    mutated_prefix = _derived_reason_prefix(uniformly_mutated)
+    assert mutated_prefix != reader_module._REASON_PREFIX_BY_STREAM["aa4"], (
+        "the uniformly-mutated derivation unexpectedly matched the real table entry -- the "
+        "equality pin in the positive test would not have been observed to fire"
+    )
+
+
+def test_the_structural_prefix_derivation_rejects_a_degenerate_single_code_stream():
+    """D11-02's stated one fragility, made explicit and demonstrated rather than merely claimed,
+    backing `::test_the_readers_reason_prefix_table_equals_the_derived_adapter_prefixes`. A stream
+    that ever degenerated to a single reason code would make `_common_prefix_of` return that whole
+    code as its "prefix" -- caught loudly here by its own `len(codes) >= 2` assertion -- while
+    `_structural_prefix_of` needs no second code to disagree with and still returns the correct
+    prefix. This is the property that makes the structural derivation the one that survives
+    degeneracy."""
+    single_code = ("PORT_AA4_PROVIDER_UNAVAILABLE",)
+
+    with pytest.raises(AssertionError):
+        _common_prefix_of(single_code)
+
+    assert _structural_prefix_of(single_code) == "PORT_AA4_"
+
+
 # ---- Task 2: the transcribed-not-derived gate -------------------------------------------------
 
 

@@ -39,7 +39,9 @@ from hayes_verify.portfolio_certification_gate import (
     CERTIFICATION_STREAM_EVIDENCE_INCOMPLETE,
     CERTIFICATION_STREAM_UNREADABLE,
     ENVELOPE_SCHEMA_VERSION,
+    IDENTITY_LABELS,
     MODULE_NAME_BY_STREAM,
+    PRESENCE_STATES,
     RECORDED_STATUS_FIELD_PATH,
     STREAM_IDS,
     evaluate_portfolio_certification,
@@ -69,6 +71,19 @@ def outcome(envelopes) -> dict:
 
 def _status_entry(*, declared_by: str, value: object) -> dict:
     return {"declared_by": declared_by, "field_path": RECORDED_STATUS_FIELD_PATH, "value": value}
+
+
+def _identity_covering() -> list[dict]:
+    """A well-formed `identity` value: every `IDENTITY_LABELS` label covered exactly once, with
+    a presence drawn from `PRESENCE_STATES` -- the shape `_identity_is_the_five_kind_covering`
+    requires (D10-16)."""
+    return [{"label": label, "presence": PRESENCE_STATES[0]} for label in IDENTITY_LABELS]
+
+
+def _citations() -> list:
+    """A well-formed `citations` value. `[]` is sufficient: both boundary predicates check only
+    `isinstance(citations, list)`, never descending into individual citation entries (D10-16)."""
+    return []
 
 
 def _durable_anchor() -> dict:
@@ -243,6 +258,8 @@ def test_the_gate_accepts_a_synthetic_fully_clean_stream():
         "stream_id": "aa4",
         "module": MODULE_NAME_BY_STREAM["aa4"],
         "read_state": "RESOLVED",
+        "identity": _identity_covering(),
+        "citations": _citations(),
         "stream_recorded_state": [_status_entry(declared_by="stream_adapter_aa4", value="active")],
         "anchor_status": _durable_anchor(),
     }
@@ -537,6 +554,8 @@ def test_the_non_refusing_arm_is_reachable_at_all():
         "stream_id": "aa4",
         "module": MODULE_NAME_BY_STREAM["aa4"],
         "read_state": "RESOLVED",
+        "identity": _identity_covering(),
+        "citations": _citations(),
         "stream_recorded_state": [_status_entry(declared_by="stream_adapter_aa4", value="active")],
         "anchor_status": _durable_anchor(),
     }
@@ -545,6 +564,8 @@ def test_the_non_refusing_arm_is_reachable_at_all():
         "stream_id": "ruby",
         "module": MODULE_NAME_BY_STREAM["ruby"],
         "read_state": "RESOLVED",
+        "identity": _identity_covering(),
+        "citations": _citations(),
         "stream_recorded_state": [_status_entry(declared_by="stream_adapter_ruby", value="ACTIVE")],
         "anchor_status": _durable_anchor(),
     }
@@ -553,6 +574,8 @@ def test_the_non_refusing_arm_is_reachable_at_all():
         "stream_id": "cpp3",
         "module": MODULE_NAME_BY_STREAM["cpp3"],
         "read_state": "RESOLVED",
+        "identity": _identity_covering(),
+        "citations": _citations(),
         "stream_recorded_state": [_status_entry(declared_by="stream_adapter_cpp3", value="ACTIVE")],
         "anchor_status": _durable_anchor(),
     }
@@ -652,6 +675,8 @@ def _clean_envelope(stream_id: str, *, anchor: dict | None = None) -> dict:
         "stream_id": stream_id,
         "module": MODULE_NAME_BY_STREAM[stream_id],
         "read_state": "RESOLVED",
+        "identity": _identity_covering(),
+        "citations": _citations(),
         "stream_recorded_state": [
             _status_entry(declared_by=MODULE_NAME_BY_STREAM[stream_id], value="active")
         ],

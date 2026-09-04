@@ -55,6 +55,8 @@ file must not risk drifting out of sync with them.
 
 from __future__ import annotations
 
+import ast
+from pathlib import Path
 from typing import Any, Final
 
 import pytest
@@ -434,3 +436,92 @@ def test_the_envelope_boundary_duplicated_constants_match_across_both_modules() 
             f"the matrix's and the gate's _identity_is_the_five_kind_covering disagreed on "
             f"probe {probe!r}: matrix={matrix_verdict}, gate={gate_verdict}"
         )
+
+
+# ---------------------------------------------------------------------------------------------
+# Test 5 -- the fixture-coverage gate (T-10-16, plan 10-02 Task 3). D10-16 named three sites in
+# tests/test_portfolio_certification_gate.py whose clean-envelope dict literals needed repair once
+# the gate started reading `identity`/`citations`. This gate keeps that three-site scope enforced
+# rather than remembered: a sixth clean-envelope literal appearing later without `identity`/
+# `citations` fails here rather than silently reintroducing the fixture gap D10-16 closed.
+# ---------------------------------------------------------------------------------------------
+
+_PHASE_9_GATE_TEST_FILE: Final[Path] = Path(__file__).resolve().with_name(
+    "test_portfolio_certification_gate.py"
+)
+
+
+def _dict_literal_string_keys(node: ast.Dict) -> set[str]:
+    """The set of string-constant keys a `ast.Dict` node's literal carries at its top level."""
+    return {
+        key.value
+        for key in node.keys
+        if isinstance(key, ast.Constant) and isinstance(key.value, str)
+    }
+
+
+def _schema_version_dict_literals(source_text: str) -> list[ast.Dict]:
+    """Parse `source_text` and return every `ast.Dict` node whose literal keys include the string
+    constant `"schema_version"` -- the envelope-shaped dict literals this gate is scoped to."""
+    tree = ast.parse(source_text)
+    return [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Dict) and "schema_version" in _dict_literal_string_keys(node)
+    ]
+
+
+def test_the_envelope_boundary_repair_covers_every_clean_envelope_literal_in_the_phase_nine_gate_file() -> (
+    None
+):
+    """AST-walks `tests/test_portfolio_certification_gate.py` for every dict literal carrying a
+    `"schema_version"` key, requires each to also carry `"identity"` and `"citations"`, and pins
+    the literal count at exactly 5 (D10-16's three-site repair: `_clean_envelope`,
+    `test_the_gate_accepts_a_synthetic_fully_clean_stream`,
+    `test_the_non_refusing_arm_is_reachable_at_all`'s three literals)."""
+    source_text = _PHASE_9_GATE_TEST_FILE.read_text(encoding="utf-8")
+    literals = _schema_version_dict_literals(source_text)
+    assert len(literals) == 5, (
+        f"expected exactly 5 schema_version-carrying dict literals in "
+        f"{_PHASE_9_GATE_TEST_FILE.name}, found {len(literals)} -- a sixth appeared unrepaired "
+        f"or one of the original five was removed"
+    )
+    offenders = [
+        node for node in literals if not {"identity", "citations"} <= _dict_literal_string_keys(node)
+    ]
+    assert not offenders, (
+        f"{len(offenders)} of {len(literals)} schema_version-carrying dict literals in "
+        f"{_PHASE_9_GATE_TEST_FILE.name} are missing 'identity' and/or 'citations'"
+    )
+
+    # Non-vacuity leg 1 (D10-13/D10-14): a synthetic offender built here, in memory, never on
+    # disk -- schema_version present, identity/citations absent -- must be reported.
+    synthetic_offender_source = (
+        "def _synthetic_offender():\n"
+        "    return {\n"
+        "        'schema_version': ENVELOPE_SCHEMA_VERSION,\n"
+        "        'stream_id': 'aa4',\n"
+        "    }\n"
+    )
+    offender_literals = _schema_version_dict_literals(synthetic_offender_source)
+    assert len(offender_literals) == 1, "non-vacuity control setup failed to build one literal"
+    assert not {"identity", "citations"} <= _dict_literal_string_keys(offender_literals[0]), (
+        "non-vacuity control failed: the detector did not report the synthetic offender as "
+        "missing identity/citations"
+    )
+
+    # Non-vacuity leg 2: a synthetic clean source carrying all three keys must not be reported.
+    synthetic_clean_source = (
+        "def _synthetic_clean():\n"
+        "    return {\n"
+        "        'schema_version': ENVELOPE_SCHEMA_VERSION,\n"
+        "        'identity': _identity_covering(),\n"
+        "        'citations': _citations(),\n"
+        "    }\n"
+    )
+    clean_literals = _schema_version_dict_literals(synthetic_clean_source)
+    assert len(clean_literals) == 1, "non-vacuity control setup failed to build one literal"
+    assert {"identity", "citations"} <= _dict_literal_string_keys(clean_literals[0]), (
+        "non-vacuity control failed: the detector fired on a synthetic literal that already "
+        "carries identity and citations"
+    )

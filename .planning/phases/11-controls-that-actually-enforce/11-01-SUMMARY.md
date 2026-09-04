@@ -117,3 +117,11 @@ None — no external service configuration required.
 ---
 *Phase: 11-controls-that-actually-enforce*
 *Completed: 2026-09-04*
+
+## Self-Check: PASSED
+
+- FOUND: `tests/test_stream_portfolio_reader.py`
+- FOUND: `.planning/phases/11-controls-that-actually-enforce/11-01-SUMMARY.md`
+- FOUND: commit `3600771266` (Task 1)
+- FOUND: commit `caf2066495` (Task 2)
+- FOUND: commit `f3b5177f2a` (Task 3)

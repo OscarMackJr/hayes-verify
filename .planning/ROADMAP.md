@@ -107,7 +107,7 @@ Plans:
 - [x] 10-02-PLAN.md — the strict-union module edits and the D10-16 three-site fixture repair
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 10-03-PLAN.md — the D10-06 AST field-set gate and its non-vacuity controls
+- [x] 10-03-PLAN.md — the D10-06 AST field-set gate and its non-vacuity controls
 
 **Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 10-04-PLAN.md — check-4 unreachability (structural + driven) and the three-leg sweep regression
@@ -220,7 +220,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14
 | 7. Stream Evidence Readers | v2.0 | 10/10 | Complete | 2026-09-02 |
 | 8. Identity Preservation & Non-Substitution | v2.0 | 7/7 | Complete | 2026-09-02 |
 | 9. Coverage Matrix & Portfolio Certification Gate | v2.0 | 7/7 | Complete | 2026-09-03 |
-| 10. Envelope Boundary Agreement | v2.1 | 2/5 | In Progress|  |
+| 10. Envelope Boundary Agreement | v2.1 | 3/5 | In Progress|  |
 | 11. Controls That Actually Enforce | v2.1 | 0/TBD | Not started | - |
 | 12. Lint Enforcement | v2.1 | 0/TBD | Not started | - |
 | 13. Governance Coverage | v2.1 | 0/TBD | Not started | - |

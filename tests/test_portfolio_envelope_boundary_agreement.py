@@ -725,13 +725,19 @@ def test_the_envelope_boundary_repair_covers_every_clean_envelope_literal_in_the
 # closes -- including them would inflate the allowlist past what D10-06's own framing implies. A
 # bare single-function walk is also wrong: _identity_is_the_five_kind_covering is called from the
 # boundary predicate in both modules (after plan 10-02) and its reads are genuinely part of the
-# boundary surface. So the scope is the boundary predicate plus its named helpers, declared
-# explicitly rather than inferred by call-graph analysis -- the same "derive from a written
-# surface, assert it non-empty" discipline `_portfolio_module_files()` uses below. Both constants
-# are pinned by `==` in
-# ::test_the_envelope_boundary_field_read_sets_are_equal_across_both_modules, so adding a helper
-# to a boundary predicate without adding it here is a visible failure, not a silent narrowing of
-# the gate.
+# boundary surface. The scope is *declared* in `_BOUNDARY_SURFACE_FUNCTIONS` and *derived
+# independently* by call-graph closure from `_BOUNDARY_ENTRY_POINTS` (the same two named
+# functions). The two are pinned equal, in both directions, by
+# ::test_the_envelope_boundary_surface_scope_equals_the_entry_point_call_closure -- an undeclared
+# helper reachable from either entry point, or a declared name no longer reachable from it, both
+# turn that assertion red. The derivation's own reach is bounded: every `ast.Call` inside the
+# closure must have a `func` that is either an allowlisted builtin
+# (`_BOUNDARY_CLOSURE_ALLOWED_BUILTINS`), an allowlisted dict/set method
+# (`_BOUNDARY_CLOSURE_ALLOWED_METHODS`), or itself a module-level def already inside the closure
+# -- anything else fails the same test. This replaces a prior version of this comment
+# (10-REVIEW.md CR-03) that asserted the same completeness guarantee while nothing checked
+# `_BOUNDARY_SURFACE_FUNCTIONS` against the real call graph; that claim was false as written
+# until this derivation existed.
 # ---------------------------------------------------------------------------------------------
 
 _BOUNDARY_SURFACE_FUNCTIONS: Final[dict[str, frozenset[str]]] = {
@@ -756,7 +762,90 @@ _BOUNDARY_SURFACE_CONSTANTS: Final[dict[str, frozenset[str]]] = {
     "portfolio_certification_gate.py": frozenset({"_REQUIRED_ENVELOPE_KEYS"}),
 }
 
+# CR-03's fix (10-06-PLAN.md, closure choice (a)): the two functions the phase's own domain
+# statement names as the boundary entry points -- not `_identity_is_the_five_kind_covering`,
+# which is a declared helper, not a root; seeding it as its own root would let it self-justify and
+# the derivation would prove nothing. `_called_names_within` walks the transitive call closure
+# from these roots, independently of `_BOUNDARY_SURFACE_FUNCTIONS`, and
+# ::test_the_envelope_boundary_surface_scope_equals_the_entry_point_call_closure pins the two
+# equal.
+_BOUNDARY_ENTRY_POINTS: Final[dict[str, frozenset[str]]] = {
+    "portfolio_coverage_matrix.py": frozenset({"_envelope_boundary_ok"}),
+    "portfolio_certification_gate.py": frozenset({"_certification_refusal_for_stream"}),
+}
+
+# The two call-form allowlists that bound the derivation's own reach (T-10-62): a Name-call not a
+# closure member must be one of these pure builtins, which read no envelope field.
+_BOUNDARY_CLOSURE_ALLOWED_BUILTINS: Final[frozenset[str]] = frozenset(
+    {"isinstance", "len", "set", "any"}
+)
+# An Attribute-call's `attr` must be one of these two: `.get` is the read form
+# `_EnvelopeFieldReadVisitor.visit_Call` already collects; `.add` is `labels_seen.add`, a set
+# write, never a read.
+_BOUNDARY_CLOSURE_ALLOWED_METHODS: Final[frozenset[str]] = frozenset({"get", "add"})
+
 _MODULE_SCOPE: Final[str] = "<module>"
+
+
+def _called_names_within(tree: ast.Module, roots: frozenset[str]) -> frozenset[str]:
+    """Build the module-level function/async-function def table from `tree.body`, then walk the
+    transitive closure of names reachable from `roots`, following an `ast.Call` only when
+    `node.func` is an `ast.Name` whose `id` is itself in the def table. Returns the visited-name
+    frozenset (including the roots). This is the independent derivation
+    `_BOUNDARY_SURFACE_FUNCTIONS` is pinned against -- it never reads that constant."""
+    def_table: dict[str, ast.FunctionDef | ast.AsyncFunctionDef] = {
+        stmt.name: stmt
+        for stmt in tree.body
+        if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef))
+    }
+    visited: set[str] = set()
+    frontier: list[str] = [name for name in roots if name in def_table]
+    while frontier:
+        name = frontier.pop()
+        if name in visited:
+            continue
+        visited.add(name)
+        for node in ast.walk(def_table[name]):
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Name)
+                and node.func.id in def_table
+                and node.func.id not in visited
+            ):
+                frontier.append(node.func.id)
+    return frozenset(visited)
+
+
+def _boundary_closure_call_forms(
+    tree: ast.Module, closure: frozenset[str]
+) -> tuple[frozenset[str], frozenset[str], list[str]]:
+    """Over every function named in `closure` (module-level defs on `tree`), classify every
+    `ast.Call`'s `func` shape: an `ast.Name` id, an `ast.Attribute`'s `attr`, or -- for any other
+    shape -- an `ast.dump` prefix recorded as an "other call shape" the closure derivation cannot
+    follow. Without this, `_called_names_within` would silently follow only `Name` calls while
+    implying it accounted for every call inside the closure."""
+    def_table: dict[str, ast.FunctionDef | ast.AsyncFunctionDef] = {
+        stmt.name: stmt
+        for stmt in tree.body
+        if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef))
+    }
+    name_call_ids: set[str] = set()
+    attribute_call_attrs: set[str] = set()
+    other_call_shapes: list[str] = []
+    for func_name in closure:
+        func_node = def_table.get(func_name)
+        if func_node is None:
+            continue
+        for node in ast.walk(func_node):
+            if not isinstance(node, ast.Call):
+                continue
+            if isinstance(node.func, ast.Name):
+                name_call_ids.add(node.func.id)
+            elif isinstance(node.func, ast.Attribute):
+                attribute_call_attrs.add(node.func.attr)
+            else:
+                other_call_shapes.append(ast.dump(node.func)[:120])
+    return frozenset(name_call_ids), frozenset(attribute_call_attrs), other_call_shapes
 
 
 def _is_pinned_table_name(name: str) -> bool:
@@ -1188,6 +1277,57 @@ def test_the_envelope_boundary_field_read_set_gate_fires_on_an_asymmetric_module
         f"the real assertion's own comparison agree (observed={diff}, "
         f"allowlist={synthetic_allowlist_union})"
     )
+
+
+# ---------------------------------------------------------------------------------------------
+# CR-03's fix (10-06-PLAN.md). The AST field-set gate's scope declaration
+# (`_BOUNDARY_SURFACE_FUNCTIONS`) previously covered only functions literally named in it; a
+# module-level helper called from either boundary predicate but not itself declared was invisible
+# to the field-read collector, while the module docstring above claimed the opposite. This section
+# pins the declared scope equal to an independently-derived call-graph closure from the two named
+# entry points, and proves the derivation can fire against four synthetic offenders, none on disk
+# (D10-14).
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_envelope_boundary_surface_scope_equals_the_entry_point_call_closure() -> None:
+    """CR-03's own fix. `_BOUNDARY_SURFACE_FUNCTIONS` must equal, per module, the call-graph
+    closure independently derived from `_BOUNDARY_ENTRY_POINTS` -- equality, not `<=`, so an
+    undeclared helper (T-10-60) and a stale declaration (T-10-61) both turn this red. The
+    derivation's own blind spots are bounded by two named call-form allowlists (T-10-62): every
+    `ast.Call` inside the closure must be an allowlisted builtin, an allowlisted dict/set method,
+    or itself a module-level def already in the closure."""
+    for path in _portfolio_module_files():
+        source_text = path.read_text(encoding="utf-8")
+        tree = ast.parse(source_text)
+        roots = _BOUNDARY_ENTRY_POINTS[path.name]
+        closure = _called_names_within(tree, roots)
+        declared = _BOUNDARY_SURFACE_FUNCTIONS[path.name]
+
+        assert closure == declared, (
+            f"{path.name}: the declared boundary surface disagrees with the entry-point call "
+            f"closure. Undeclared but reachable (T-10-60): {closure - declared}; declared but no "
+            f"longer reachable (T-10-61): {declared - closure}"
+        )
+        assert closure, f"{path.name}: the derived closure must not be vacuously empty"
+
+        name_call_ids, attribute_call_attrs, other_call_shapes = _boundary_closure_call_forms(
+            tree, closure
+        )
+        unfollowed_name_calls = name_call_ids - closure
+        assert unfollowed_name_calls <= _BOUNDARY_CLOSURE_ALLOWED_BUILTINS, (
+            f"{path.name}: a Name-call inside the boundary closure is neither a closure member "
+            f"nor an allowlisted builtin: "
+            f"{unfollowed_name_calls - _BOUNDARY_CLOSURE_ALLOWED_BUILTINS}"
+        )
+        assert attribute_call_attrs <= _BOUNDARY_CLOSURE_ALLOWED_METHODS, (
+            f"{path.name}: an Attribute-call inside the boundary closure is not on the "
+            f"allowlisted-methods list: {attribute_call_attrs - _BOUNDARY_CLOSURE_ALLOWED_METHODS}"
+        )
+        assert other_call_shapes == [], (
+            f"{path.name}: a call form inside the boundary closure is neither an allowlisted "
+            f"builtin, an allowlisted method, nor a module-level def: {other_call_shapes}"
+        )
 
 
 # ---------------------------------------------------------------------------------------------

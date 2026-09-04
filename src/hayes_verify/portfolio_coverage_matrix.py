@@ -100,6 +100,15 @@ PRESENCE_STATES: Final[tuple[str, str, str]] = ("DECLARED", "DECLARED_NULL", "NO
 # The envelope schema's own read_state enum.
 READ_STATES: Final[tuple[str, str]] = ("RESOLVED", "BLOCKED")
 
+# Duplicated from portfolio_certification_gate.py:100, never imported -- the same import-closure
+# reason ENVELOPE_SCHEMA_VERSION/STREAM_IDS/MODULE_NAME_BY_STREAM/READ_STATES above are already
+# duplicated (D10-05). Cross-checked against the gate's own copy, by `==` against the other
+# module's value rather than a hand-written literal, by
+# tests/test_portfolio_envelope_boundary_agreement.py::
+# test_the_envelope_boundary_duplicated_constants_match_across_both_modules (added by plan 10-02
+# Task 2). Per D10-08, this comment cites that test rather than re-asserting the equality in prose.
+RECORDED_STATUS_FIELD_PATH: Final[str] = "status"
+
 # The five cell keys D9-01 names, in the fixed order every column's own `cells` dict below uses.
 CELL_KEYS: Final[tuple[str, str, str, str, str]] = (
     "read_state",
@@ -132,9 +141,15 @@ def _identity_is_the_five_kind_covering(identity: Any) -> bool:
 
 
 def _envelope_boundary_ok(envelope: Any, expected_stream_id: str) -> bool:
-    """The ordered refusal checks documented in the module docstring, applied to one envelope.
-    Never raises: every read below is guarded by the check immediately before it, mirroring
-    `stream_identity_authority.derive_authority_stream`'s own `isinstance`-guard-first shape."""
+    """Applies an ordered, `isinstance`-guard-first refusal sequence that never raises to one
+    envelope; every read below is guarded by the check immediately before it, mirroring
+    `stream_identity_authority.derive_authority_stream`'s own shape. Per D10-08, the checks
+    themselves are not re-enumerated here (a prior "documented in the module docstring" reference
+    was already stale -- the module docstring contains no such enumeration). Enforcing tests:
+    `tests/test_portfolio_envelope_boundary_agreement.py::
+    test_the_envelope_boundary_predicates_agree_on_every_degradation_case` (the full 40-case
+    degradation table) and `tests/test_portfolio_coverage_matrix.py::
+    test_a_malformed_envelope_is_refused_rather_than_raising`."""
     if not isinstance(envelope, dict):
         return False
     if envelope.get("schema_version") != ENVELOPE_SCHEMA_VERSION:
@@ -149,9 +164,49 @@ def _envelope_boundary_ok(envelope: Any, expected_stream_id: str) -> bool:
         return False
     if not isinstance(envelope.get("citations"), list):
         return False
-    if not isinstance(envelope.get("stream_recorded_state"), list):
+    # The recorded-state list must carry exactly one `status` entry before this module trusts it
+    # is present at all -- checking only "is a list" let an envelope with zero or many status
+    # entries through, silently narrower than the certification gate's own check 4 (v2.0 audit
+    # GAP-1 / verifier W-2: "never raises" and "fails closed" are different properties, and this
+    # module's prior check satisfied only the first). This is the matrix half of D10-01's strict
+    # union with `portfolio_certification_gate.py:225-231`'s own status-entry-count check, using
+    # the same comprehension variable name (`entry`) so plan 10-03's field-read collector sees no
+    # spurious asymmetry. Enforcing tests: tests/test_portfolio_envelope_boundary_agreement.py::
+    # test_the_envelope_boundary_predicates_agree_on_every_degradation_case[stream_recorded_state__empty]
+    # and [stream_recorded_state__degenerate], with
+    # ::test_the_envelope_boundary_predicates_both_accept_a_clean_envelope as the boundary control.
+    stream_recorded_state = envelope.get("stream_recorded_state")
+    if not isinstance(stream_recorded_state, list):
         return False
-    return isinstance(envelope.get("anchor_status"), dict)
+    status_entries = [
+        entry
+        for entry in stream_recorded_state
+        if isinstance(entry, dict) and entry.get("field_path") == RECORDED_STATUS_FIELD_PATH
+    ]
+    if len(status_entries) != 1:
+        return False
+    # Both anchor_status members must be present and boolean before this module trusts the anchor
+    # is durable-or-not at all -- checking only "is a dict" let an envelope with absent or
+    # non-boolean members through, and `_build_column`'s own `bool(anchor_status.get(..., False))`
+    # coercion below would then silently read a missing member as non-durable rather than refusing
+    # the envelope outright: an anchor could be made to look non-durable by *deleting* two fields,
+    # the mirror image of the CR-02 defect the gate already fixed in the other direction (v2.0
+    # audit GAP-1 / verifier W-2). This is the matrix half of D10-01's strict union with
+    # `portfolio_certification_gate.py:263-266`'s own member-type check, using the same local name
+    # (`anchor_status`) so plan 10-03's field-read collector sees no spurious asymmetry. This
+    # boundary read takes no default, unlike `_build_column`'s reporting read below, which stays
+    # unreachable-for-degraded-input rather than removed (removing it would change the emitted
+    # cell shape and force a schema edit, which D10-15 forbids). Enforcing tests:
+    # tests/test_portfolio_envelope_boundary_agreement.py::
+    # test_the_envelope_boundary_predicates_agree_on_every_degradation_case[anchor_status__empty]
+    # and [anchor_status__degenerate], with
+    # ::test_the_envelope_boundary_predicates_both_accept_a_clean_envelope as the boundary control.
+    anchor_status = envelope.get("anchor_status")
+    if not isinstance(anchor_status, dict):
+        return False
+    reachable_from_ref = anchor_status.get("reachable_from_ref")
+    is_ancestor_of_head = anchor_status.get("is_ancestor_of_head")
+    return isinstance(reachable_from_ref, bool) and isinstance(is_ancestor_of_head, bool)
 
 
 def _build_column(stream_id: str, envelope: dict) -> dict:

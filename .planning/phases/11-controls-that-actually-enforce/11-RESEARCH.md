@@ -632,9 +632,13 @@ against the live tree (grep, AST inspection, direct file reads, or an actual pyt
 than assumed from training knowledge — this is a code-archaeology research task, not a
 library/ecosystem one, so the usual "training data is stale" risk barely applies.
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Which of the two false-positive candidates (#9 `PRIMARY_REASON_PRECEDENCE`, #12
+Both questions were open at research time and are settled by phase-11 planning artifacts.
+Only resolution status is added below — no finding, measurement or citation in this
+document is altered.
+
+1. **(RESOLVED)** **Which of the two false-positive candidates (#9 `PRIMARY_REASON_PRECEDENCE`, #12
    `_ARTIFACT_PATHS_BY_STREAM`) does the planner choose to exempt vs. reword?**
    - What we know: both are demonstrated false positives under the word-boundary-anchored
      vocabulary this research validated.
@@ -644,14 +648,34 @@ library/ecosystem one, so the usual "training data is stale" risk barely applies
    - Recommendation: reword is lower-risk (no new exemption-detection logic to itself get wrong);
      `_ARTIFACT_PATHS_BY_STREAM`'s comment already reads correctly and needs no substantive change,
      only avoiding the trigger word if the chosen vocabulary is that blunt.
+   - **RESOLVED, and the recommendation was taken.** Reword-vs-marker is decided **per hit**,
+     per 11-CONTEXT.md § *Claude's Discretion* ("decide per hit; both are legitimate
+     outcomes"). 11-02-PLAN.md § `<context>` adopts **no exemption logic** — no negation
+     detector, no per-constant allowlist — so the vocabulary-level exemption this question
+     raised is ruled out, for the reason this question itself gave. 11-04-PLAN.md's inventory
+     records both hits with rationales: #9 `PRIMARY_REASON_PRECEDENCE` → **MARKER** (the
+     constant genuinely is asserted, so marking is more honest than mutilating domain prose),
+     applied by plan 11-07; #12 `_ARTIFACT_PATHS_BY_STREAM` → **REWORD**, no marker,
+     applied by plan 11-05. The chosen vocabulary did reproduce both hits: it is this
+     document's ten stems adopted verbatim, re-measured at 12 hits over 115 constants on
+     2026-09-04.
 
-2. **Exact marker syntax and whether it accepts a list of tests.**
+2. **(RESOLVED)** **Exact marker syntax and whether it accepts a list of tests.**
    - What we know: the `# boundary-fixture:` precedent is a single-value, substring-matched marker.
    - What's unclear: whether any of the 9 true-claim constants above ever need to cite more than one
      enforcing test (spot check: none of the 9 currently cite more than one test each, so a
      single-value marker appears sufficient for the current retrofit).
    - Recommendation: single-value marker unless a specific constant is found needing more during
      implementation.
+   - **RESOLVED, and the recommendation was taken.** 11-02-PLAN.md § `<context>` fixes the
+     spelling as `# enforced-by: tests/<module>.py::<test_name>` — explicit file plus test
+     name, one test per marker line, the line repeatable if a constant ever needs more than
+     one. The single-value form is adopted (the spot check held: no constant in the measured
+     retrofit cites more than one test); the file half is added so resolution is
+     unambiguous. 11-02-PLAN.md Task 2 declares `_ENFORCED_BY_PATTERN` accordingly, and
+     11-03-PLAN.md Task 1 resolves both halves against the tree — with
+     `::test_a_marker_naming_a_real_test_in_the_wrong_file_is_not_resolved` proving the file
+     half is load-bearing rather than decorative.
 
 ## Environment Availability
 

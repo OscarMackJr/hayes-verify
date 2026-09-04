@@ -1168,3 +1168,57 @@ def test_the_envelope_boundary_check_4_single_route_detector_fires_on_a_syntheti
         f"non-vacuity control failed: a source that never returns the code must report zero "
         f"sites, got {clean_sites}"
     )
+
+
+# ---------------------------------------------------------------------------------------------
+# The driven companion (D10-10's driven leg, plan 10-04 Task 2). A structural assertion with no
+# driven companion is precisely the shape W-2 already calls inadequate. Both tests build envelopes
+# from `_boundary_base_envelope`, replacing only the `stream_recorded_state` status entry's
+# `value`, so exactly one thing differs per case.
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_envelope_boundary_check_4_arm_still_fires_for_aa4_on_its_blocking_status() -> None:
+    """The non-vacuity companion D10-10's structural leg requires. This is also the positive
+    assertion that keeps `CERTIFICATION_STREAM_BLOCKED` off
+    `tests/test_portfolio_phase_governance.py::
+    test_every_declared_certification_code_is_driven_by_a_positive_assertion`'s negative-only
+    list, now that this file names the code."""
+    envelope = _boundary_base_envelope("aa4")
+    envelope["stream_recorded_state"][0]["value"] = "expired"
+    assert (
+        _certification_refusal_for_stream(envelope, "aa4") == gate.CERTIFICATION_STREAM_BLOCKED
+    ), "aa4's own blocking status must still fire check 4 -- the unreachability pinned above is a property of the table, not of a broken check"
+
+
+@pytest.mark.parametrize(
+    ("stream_id", "recorded_status"),
+    [
+        (stream_id, recorded_status)
+        for stream_id in ("ruby", "cpp3")
+        for recorded_status in ("CERTIFIED", "expired", "BLOCKED", "FAILED")
+    ],
+    ids=[
+        f"{stream_id}__{recorded_status}"
+        for stream_id in ("ruby", "cpp3")
+        for recorded_status in ("CERTIFIED", "expired", "BLOCKED", "FAILED")
+    ],
+)
+def test_the_envelope_boundary_check_4_arm_does_not_fire_for_ruby_or_cpp3_on_any_recorded_status(
+    stream_id: str, recorded_status: str
+) -> None:
+    """D10-09's declined repair, recorded as an enforced property. The arm is unreachable for
+    ruby and cpp3 by design: making it reachable was considered and declined, because ruby's real
+    recorded status token is `CERTIFIED` and carrying it in production source would defeat the
+    D9-05 sweep BOUNDARY-02 forbids weakening (see `10-CONTEXT.md` D10-09, and the module
+    docstring's own D9-09 paragraph). The four values are exactly the set W-2 measured
+    (09-VERIFICATION.md `:312-314`). `is None` rather than merely "not
+    CERTIFICATION_STREAM_BLOCKED" is the stronger and correct assertion here: the base envelope is
+    otherwise clean, so any refusal at all would mean something other than check 4 fired."""
+    envelope = _boundary_base_envelope(stream_id)
+    envelope["stream_recorded_state"][0]["value"] = recorded_status
+    assert _certification_refusal_for_stream(envelope, stream_id) is None, (
+        f"{stream_id} recorded as {recorded_status!r} must not refuse -- check 4's arm is "
+        f"unreachable for ruby and cpp3 by design (D10-09), and any refusal here would mean some "
+        f"other check fired on an otherwise-clean envelope"
+    )

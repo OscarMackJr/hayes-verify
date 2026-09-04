@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: Maintenance/Cleanup
 status: executing
-stopped_at: Completed 10-03-PLAN.md
-last_updated: "2026-09-04T00:57:43.742Z"
+stopped_at: Completed 10-04-PLAN.md
+last_updated: "2026-09-04T01:25:02.111Z"
 last_activity: 2026-09-04
 progress:
   total_phases: 10
   completed_phases: 9
   total_plans: 82
-  completed_plans: 80
-  percent: 98
+  completed_plans: 81
+  percent: 99
 ---
 
 # Project State
@@ -30,7 +30,7 @@ re-presented. Phases continue from 10.
 ## Current Position
 
 Phase: 10 (envelope-boundary-agreement) — EXECUTING
-Plan: 4 of 5
+Plan: 5 of 5
 Status: Ready to execute
 Last activity: 2026-09-04
 
@@ -137,6 +137,7 @@ Last activity: 2026-09-04
 | Phase 09 P06 | 80min | 3 tasks | 2 files |
 | Phase 10 P01 | 45min | 2 tasks | 1 files |
 | Phase 10 P02 | 20min | 3 tasks | 4 files |
+| Phase 10 P04 | 35min | 3 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -166,6 +167,7 @@ New decisions accumulate below this line as the next milestone executes.
 - [Phase 10]: 10-01: Q2/Q3 recorded verbatim in the new test file docstring; Test 3 offender-leg pairing corrected from the plan's literal text since the literal pairing does not diverge under current pre-fix modules (Rule 1 fix)
 - [Phase 10-02]: D10-01's strict union landed exactly as specified: matrix gains gate's exactly-one-status-entry and both-anchor-members-boolean checks; gate gains matrix's identity-five-kind-covering and citations-is-a-list checks, folded into check 1, no sixth reason code. D10-16's fixture repair confirmed at exactly three sites (research-corrected from CONTEXT.md's one), enforced by a new AST fixture-coverage gate.
 - [Phase 10-03]: Shipped D10-06's AST field-set gate (six-form collector, scope declaration, non-vacuity controls, allowlist, real-surface equality assertion); added a naming-convention filter (_is_pinned_table_name) and type-annotation exclusion not specified verbatim in the plan, both required to satisfy the plan's own UNRESOLVED: [] acceptance criterion; full suite 1239 passed, 0 failed
+- [Phase 10-04]: Structural single-route AST proof (_blocked_return_sites) plus a driven companion replaces the pinned-tuple-only unreachability claim W-2 criticized; D9-05's verdict sweep pinned three ways (tokens, file-surface derivation against an independent oracle glob, and a fired-and-observed real sweep), correcting 10-RESEARCH.md's schema count from three to the measured two. BLOCKING_RECORDED_STATUS untouched (D10-09).
 
 ### Pending Todos
 
@@ -298,8 +300,8 @@ frontmatter field, which is the field the scanner reads. Known deferred items at
 
 ## Session Continuity
 
-Last session: 2026-09-04T00:57:43.715Z
-Stopped at: Completed 10-03-PLAN.md
+Last session: 2026-09-04T01:25:02.079Z
+Stopped at: Completed 10-04-PLAN.md
 committed; Phase 9 security audit written (`09-SECURITY.md`, threats_open 0, all 99 cited enforcing
 checks verified present); milestone audit written (14/14 requirements, status `tech_debt`); ROADMAP,
 PROJECT, MILESTONES, REQUIREMENTS archived and STATE reconciled; tagged `v2.0` locally, not pushed.

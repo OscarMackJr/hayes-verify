@@ -35,7 +35,7 @@ for the *continuous* check that would have caught it.
       and refusal by the other. The four known divergences (`identity`, `citations`,
       `anchor_status` member types, `stream_recorded_state` entry count) are closed in whichever
       direction is correct for each, with the choice stated
-- [ ] **BOUNDARY-02**: `BLOCKING_RECORDED_STATUS`'s check-4 arm is reachable for all three streams,
+- [x] **BOUNDARY-02**: `BLOCKING_RECORDED_STATUS`'s check-4 arm is reachable for all three streams,
       or its unreachability for ruby and cpp3 is enforced by a check rather than contained by two
       `==` pins and a comment. The D9-05 verdict-token sweep that forced the empty tuples is not
       weakened to achieve this

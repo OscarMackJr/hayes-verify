@@ -164,13 +164,24 @@ certification gate both appear in this phase's checks too)
 **Plans**: 8 plans in 6 waves
 
 Plans:
+**Wave 1**
 - [ ] 11-01-PLAN.md — CONTROL-01: two-derivation reason-prefix oracle pinned `==` to the reader's table, with its mutation and degeneracy controls (wave 1)
 - [ ] 11-02-PLAN.md — CONTROL-03: new gate file, eight-module discovery pin, constant/claim-text analyser, frozen claim vocabulary, marker parser (wave 1)
+
+**Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 11-03-PLAN.md — CONTROL-03: marker resolution plus the constant-name reference walk, with the real WARNING-1 historical negative leg (wave 2)
+
+**Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 11-04-PLAN.md — CONTROL-03: blast radius measured by the shipped analyser against the uncleaned tree, per-hit dispositions recorded (wave 3)
+
+**Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 11-05-PLAN.md — CONTROL-01: WARNING-1's comment corrected and marked, with a named no-collateral-change proof (wave 4)
 - [ ] 11-06-PLAN.md — CONTROL-02: absence pin, canonical docstring statement, and D11-03 leg 3's equality strengthening (wave 4)
+
+**Wave 5** *(blocked on Wave 4 completion)*
 - [ ] 11-07-PLAN.md — CONTROL-03: real-surface sweep observed red on nine real hits, then the retrofit that turns it green (wave 5)
+
+**Wave 6** *(blocked on Wave 5 completion)*
 - [ ] 11-08-PLAN.md — CONTROL-02: the two Phase 9 passages reconciled, disclosed in 11-CONTROL-DECISIONS.md, validation contract completed (wave 6)
 
 ### Phase 12: Lint Enforcement

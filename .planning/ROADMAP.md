@@ -55,7 +55,8 @@ governance gates the teeth they were assumed to have. Every requirement here dis
 already-diagnosed finding with a named file, a named line, and a written record; see
 [`REQUIREMENTS.md`](./REQUIREMENTS.md).
 
-- [x] **Phase 10: Envelope Boundary Agreement** - The coverage matrix and certification gate agree, in both directions, on what a well-formed envelope is (completed 2026-09-04)
+- [x] **Phase 10: Envelope Boundary Agreement** - The coverage matrix and certification gate agree, in both directions, on what a well-formed envelope is
+ (completed 2026-09-04)
  (all 10 plans executed 2026-09-04; the first verification pass returned `gaps_found`, five gap-closure
   plans 10-06..10-10 closed it, and re-verification returned `passed` at 11/11 must-haves. One
   non-blocking Warning residual is disclosed in `10-VERIFICATION.md` and `10-REVIEW-GAP-CLOSURE.md`
@@ -160,7 +161,17 @@ certification gate both appear in this phase's checks too)
      duplicated-then-verified, or otherwise enforced, and asserts each is read by at least one
      production code path or asserted by at least one test — observed to fail against a synthetic
      constant carrying a false claim before it passes on the real modules.
-**Plans**: TBD
+**Plans**: 8 plans in 6 waves
+
+Plans:
+- [ ] 11-01-PLAN.md — CONTROL-01: two-derivation reason-prefix oracle pinned `==` to the reader's table, with its mutation and degeneracy controls (wave 1)
+- [ ] 11-02-PLAN.md — CONTROL-03: new gate file, eight-module discovery pin, constant/claim-text analyser, frozen claim vocabulary, marker parser (wave 1)
+- [ ] 11-03-PLAN.md — CONTROL-03: marker resolution plus the constant-name reference walk, with the real WARNING-1 historical negative leg (wave 2)
+- [ ] 11-04-PLAN.md — CONTROL-03: blast radius measured by the shipped analyser against the uncleaned tree, per-hit dispositions recorded (wave 3)
+- [ ] 11-05-PLAN.md — CONTROL-01: WARNING-1's comment corrected and marked, with a named no-collateral-change proof (wave 4)
+- [ ] 11-06-PLAN.md — CONTROL-02: absence pin, canonical docstring statement, and D11-03 leg 3's equality strengthening (wave 4)
+- [ ] 11-07-PLAN.md — CONTROL-03: real-surface sweep observed red on nine real hits, then the retrofit that turns it green (wave 5)
+- [ ] 11-08-PLAN.md — CONTROL-02: the two Phase 9 passages reconciled, disclosed in 11-CONTROL-DECISIONS.md, validation contract completed (wave 6)
 
 ### Phase 12: Lint Enforcement
 **Goal**: `ruff` actually enforces the `line-length = 100` this project declares, the lines it

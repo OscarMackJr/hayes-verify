@@ -94,6 +94,20 @@ All four target features shipped. See
 
 ## Current State
 
+**In flight: v2.1 — Maintenance/Cleanup.** Phase 10 (Envelope Boundary Agreement) completed
+2026-09-04, discharging BOUNDARY-01..03: the coverage matrix and the certification gate now agree
+in both directions on what a well-formed envelope is, and check 4's arm is proven unreachable for
+ruby and cpp3 by a named test rather than by two `==` pins and a comment. 10 plans; the first
+verification pass returned `gaps_found` and five gap-closure plans (10-06..10-10) closed it, with
+re-verification `passed` at 11/11 must-haves. Suite **1263 passed, 0 failed**.
+
+The phase's own lesson is a narrower restatement of v2.0's: nine of the fourteen round-1 review
+findings were prose asserting a control the mechanism beneath it did not provide — a docstring
+claiming "provably no second path", a comment claiming a helper could not be added invisibly, a
+per-module allowlist whose consumer flattened the direction away. Every one read exactly like a
+control. Phases 11–14 remain open; Phase 10 carries no `SECURITY.md`, which Phase 13 is scoped to
+address across all phases.
+
 **Shipped: v2.0 — Portfolio Convergence (2026-09-03).** 3 phases, 24 plans, 41 tasks, 14/14
 requirements, discharging anchors PORT-01..04. A read-only federated assurance layer now reads all
 three streams from committed Git objects and decides, fail-closed, whether the portfolio can be

@@ -55,7 +55,7 @@ governance gates the teeth they were assumed to have. Every requirement here dis
 already-diagnosed finding with a named file, a named line, and a written record; see
 [`REQUIREMENTS.md`](./REQUIREMENTS.md).
 
-- [ ] **Phase 10: Envelope Boundary Agreement** - The coverage matrix and certification gate agree, in both directions, on what a well-formed envelope is
+- [x] **Phase 10: Envelope Boundary Agreement** - The coverage matrix and certification gate agree, in both directions, on what a well-formed envelope is (completed 2026-09-04)
  (all 5 plans executed 2026-09-04; verification returned `gaps_found` — one plan-level truth FAILED, see `10-VERIFICATION.md`. NOT complete.)
 - [ ] **Phase 11: Controls That Actually Enforce** - The two controls that claim more than they enforce (`_REASON_PREFIX_BY_STREAM`, IDENT-03's wiring) become genuinely checked, and the class gets a continuous gate
 - [ ] **Phase 12: Lint Enforcement** - `ruff` actually enforces the declared 100-column line length, and the surfaced lines are fixed within scope
@@ -133,7 +133,7 @@ seven open review warnings). Every plan below is sequential: all five touch
 - [x] 10-09-PLAN.md — WR-01/WR-07: repair the permissive mirror and scope the fixture gate by intent
 
 **Wave 10** *(blocked on Wave 9 completion)*
-- [ ] 10-10-PLAN.md — WR-04/WR-05: convert line citations to gated symbol citations and retire three expired narrations
+- [x] 10-10-PLAN.md — WR-04/WR-05: convert line citations to gated symbol citations and retire three expired narrations
 
 ### Phase 11: Controls That Actually Enforce
 **Goal**: Cross-stream module-level constants that documentation claims are "cross-checked" are
@@ -240,7 +240,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14
 | 7. Stream Evidence Readers | v2.0 | 10/10 | Complete | 2026-09-02 |
 | 8. Identity Preservation & Non-Substitution | v2.0 | 7/7 | Complete | 2026-09-02 |
 | 9. Coverage Matrix & Portfolio Certification Gate | v2.0 | 7/7 | Complete | 2026-09-03 |
-| 10. Envelope Boundary Agreement | v2.1 | 9/10 | In Progress|  |
+| 10. Envelope Boundary Agreement | v2.1 | 10/10 | Complete   | 2026-09-04 |
 | 11. Controls That Actually Enforce | v2.1 | 0/TBD | Not started | - |
 | 12. Lint Enforcement | v2.1 | 0/TBD | Not started | - |
 | 13. Governance Coverage | v2.1 | 0/TBD | Not started | - |

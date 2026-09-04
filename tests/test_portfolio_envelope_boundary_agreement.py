@@ -757,3 +757,102 @@ def _boundary_field_read_sets() -> dict[str, tuple[set[tuple[str, str]], list[tu
             source_text, in_scope_functions, in_scope_constants
         )
     return result
+
+
+# ---------------------------------------------------------------------------------------------
+# Proving the collector fires (T-10-23/T-10-24/T-10-30, plan 10-03 Task 2). Every offender below
+# is a source string built in the test body -- never on disk, never by mutating either real
+# module (D10-14).
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_envelope_boundary_field_read_set_collector_fires_on_every_read_form() -> None:
+    """Six offender legs, one per read form enumerated in `10-RESEARCH.md` section "D10-06
+    AST-gate mechanics", each asserting the specific `(receiver, key)` pair the collector must
+    report. Each leg passes an `in_scope_functions` set naming only that leg's own function, so
+    scope filtering is exercised on every leg rather than assumed."""
+    # Form 1: envelope.get("alpha").
+    leg_one_source = "def leg_one(envelope):\n    return envelope.get('alpha')\n"
+    found, _ = _scan_envelope_field_reads(leg_one_source, frozenset({"leg_one"}), frozenset())
+    assert ("envelope", "alpha") in found, found
+
+    # Form 2: a local's own .get() with a default -- receiver is not literally "envelope".
+    leg_two_source = "def leg_two(anchor_status):\n    return anchor_status.get('bravo', False)\n"
+    found, _ = _scan_envelope_field_reads(leg_two_source, frozenset({"leg_two"}), frozenset())
+    assert ("anchor_status", "bravo") in found, found
+
+    # Form 3: a module-level frozenset constant consumed by `key not in envelope`.
+    leg_three_source = (
+        "_LEG_THREE_KEYS = frozenset({'charlie', 'delta'})\n\n"
+        "def leg_three(envelope):\n"
+        "    return any(key not in envelope for key in _LEG_THREE_KEYS)\n"
+    )
+    found, _ = _scan_envelope_field_reads(
+        leg_three_source, frozenset({"leg_three"}), frozenset({"_LEG_THREE_KEYS"})
+    )
+    assert ("envelope", "charlie") in found, found
+    assert ("envelope", "delta") in found, found
+
+    # Form 4: .get() captured at the call site, on a destructured local used afterward.
+    leg_four_source = "def leg_four(payload):\n    x = payload.get('echo')\n    return x\n"
+    found, _ = _scan_envelope_field_reads(leg_four_source, frozenset({"leg_four"}), frozenset())
+    assert ("payload", "echo") in found, found
+
+    # Form 5: a subscript receiver, rendered as the base name plus empty square brackets.
+    leg_five_source = "def leg_five(entries):\n    return entries[0].get('foxtrot')\n"
+    found, _ = _scan_envelope_field_reads(leg_five_source, frozenset({"leg_five"}), frozenset())
+    assert ("entries[]", "foxtrot") in found, found
+
+    # Form 6: direct subscript on a parameter not literally named "envelope".
+    leg_six_source = "def leg_six(identity):\n    return identity['golf']\n"
+    found, _ = _scan_envelope_field_reads(leg_six_source, frozenset({"leg_six"}), frozenset())
+    assert ("identity", "golf") in found, found
+
+
+def test_the_envelope_boundary_field_read_set_collector_reports_a_dynamic_key_rather_than_dropping_it() -> (
+    None
+):
+    """A key that cannot be statically resolved must be reported in `unresolved`, never silently
+    dropped from a smaller `found`. Paired with a negative leg: the same source with the dynamic
+    keys replaced by string constants yields an empty `unresolved`."""
+    dynamic_source = (
+        "def dynamic_leg(envelope, prefix, dynamic_key):\n"
+        "    fstring_read = envelope.get(f'{prefix}_id')\n"
+        "    variable_read = envelope.get(dynamic_key)\n"
+        "    return fstring_read, variable_read\n"
+    )
+    _found, unresolved = _scan_envelope_field_reads(
+        dynamic_source, frozenset({"dynamic_leg"}), frozenset()
+    )
+    assert unresolved, "a dynamically-keyed read must be reported in unresolved, not dropped"
+    assert all(enclosing == "dynamic_leg" for _receiver, enclosing in unresolved), unresolved
+
+    static_source = (
+        "def dynamic_leg(envelope, prefix, dynamic_key):\n"
+        "    fstring_read = envelope.get('prefix_id')\n"
+        "    variable_read = envelope.get('dynamic_key_id')\n"
+        "    return fstring_read, variable_read\n"
+    )
+    _, unresolved_static = _scan_envelope_field_reads(
+        static_source, frozenset({"dynamic_leg"}), frozenset()
+    )
+    assert unresolved_static == [], unresolved_static
+
+
+def test_the_envelope_boundary_field_read_set_collector_is_silent_on_a_clean_control() -> None:
+    """Two legs. First, an out-of-scope function calling `envelope.get("hotel")` must yield an
+    empty `found` -- proving scope filtering is real, not decorative. Second, an in-scope function
+    performing only a `len()` call and a bare `return True` must yield an empty `found`, copying
+    the closing clean leg of
+    `tests/test_portfolio_phase_governance.py::test_the_arithmetic_visitor_fires_on_synthetic_offenders`."""
+    out_of_scope_source = "def not_in_scope(envelope):\n    return envelope.get('hotel')\n"
+    found, _ = _scan_envelope_field_reads(
+        out_of_scope_source, frozenset({"some_other_function"}), frozenset()
+    )
+    assert found == set(), f"scope filtering failed, found reads outside the in-scope set: {found}"
+
+    clean_source = (
+        "def in_scope(stream_cell_values):\n    len(stream_cell_values)\n    return True\n"
+    )
+    found, _ = _scan_envelope_field_reads(clean_source, frozenset({"in_scope"}), frozenset())
+    assert found == set(), f"len() and a bare return must never be reported: {found}"

@@ -1012,3 +1012,159 @@ def test_the_envelope_boundary_field_read_set_gate_fires_on_an_asymmetric_module
         f"the real assertion's own comparison agree (observed={diff}, "
         f"allowlist={synthetic_allowlist_union})"
     )
+
+
+# ---------------------------------------------------------------------------------------------
+# Check-4 unreachability legs (D10-09/D10-10/D10-11, plan 10-04). BOUNDARY-02: the arm is
+# unreachable for ruby and cpp3, and that unreachability is *enforced* rather than contained by
+# two `==` pins and a comment -- verifier W-2's complaint (09-VERIFICATION.md). D10-09 is a
+# decline, not a deferral: BLOCKING_RECORDED_STATUS keeps `()` for ruby and cpp3, and nothing
+# below opens a route to populate them -- see the module docstring's D9-09 paragraph and
+# `portfolio_certification_gate.py:131-138`'s own comment for why.
+# ---------------------------------------------------------------------------------------------
+
+
+def _blocked_return_sites(source_text: str) -> list[dict[str, bool]]:
+    """Parse `source_text` -- always a source string, never a path (D10-14) -- and return one
+    record per `ast.Return` whose `value` is a bare `ast.Name` with id
+    `CERTIFICATION_STREAM_BLOCKED`: `{"guard_mentions_blocking_recorded_status": bool}`, in
+    AST-walk order. The guard flag walks the return's nearest enclosing `ast.If`'s own `test`
+    expression for an `ast.Name` whose id is `BLOCKING_RECORDED_STATUS`. This is what makes the
+    structural claim below stronger than a tuple pin: emptiness of the two tuples implies
+    unreachability *for any input* only if this function also proves there is exactly one guarded
+    route to the code -- a `==` pin on the tuple alone cannot show that no second, differently
+    guarded route exists."""
+    tree = ast.parse(source_text)
+    parents: dict[ast.AST, ast.AST] = {}
+    for parent in ast.walk(tree):
+        for child in ast.iter_child_nodes(parent):
+            parents[child] = parent
+
+    def _nearest_enclosing_if(node: ast.AST) -> ast.If | None:
+        current: ast.AST | None = parents.get(node)
+        while current is not None:
+            if isinstance(current, ast.If):
+                return current
+            current = parents.get(current)
+        return None
+
+    def _guard_mentions_blocking_recorded_status(if_node: ast.If) -> bool:
+        return any(
+            isinstance(sub, ast.Name) and sub.id == "BLOCKING_RECORDED_STATUS"
+            for sub in ast.walk(if_node.test)
+        )
+
+    records: list[dict[str, bool]] = []
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, ast.Return)
+            and isinstance(node.value, ast.Name)
+            and node.value.id == "CERTIFICATION_STREAM_BLOCKED"
+        ):
+            enclosing_if = _nearest_enclosing_if(node)
+            records.append(
+                {
+                    "guard_mentions_blocking_recorded_status": (
+                        enclosing_if is not None
+                        and _guard_mentions_blocking_recorded_status(enclosing_if)
+                    )
+                }
+            )
+    return records
+
+
+def test_the_envelope_boundary_check_4_arm_is_structurally_unreachable_for_ruby_and_cpp3() -> None:
+    """W-2's complaint (09-VERIFICATION.md `:312-314`), discharged: with a synthetically durable
+    anchor, ruby returned no refusal for `CERTIFIED`/`BLOCKED`/`FAILED`/`expired` alike, and the
+    only thing standing between that arm and reachability was "two `==` pins and a comment". Three
+    assertions together give what a tuple pin alone cannot: emptiness implies unreachability for
+    any input, not for a sampled set, because there is provably no second path to
+    `CERTIFICATION_STREAM_BLOCKED`.
+    """
+    # 1. Pin the whole table by `==`, not two per-stream `== ()` comparisons: populating a tuple,
+    # adding a fourth stream, or removing aa4's entry all fail visibly.
+    assert gate.BLOCKING_RECORDED_STATUS == {"aa4": ("expired",), "ruby": (), "cpp3": ()}
+
+    # 2. Every stream in STREAM_IDS has an explicit entry -- the table covers the whole portfolio,
+    # so an absent key falling through to `.get(..., ())`'s own default is never mistaken for a
+    # deliberate empty tuple.
+    assert set(STREAM_IDS) <= gate.BLOCKING_RECORDED_STATUS.keys(), (
+        "every stream must carry an explicit BLOCKING_RECORDED_STATUS entry -- an absent key "
+        "falling through to .get(..., ())'s default must never be mistaken for a deliberate "
+        "empty tuple"
+    )
+
+    # 3. The single-route structural claim, read through the same derived module surface D10-06's
+    # collector uses -- never a hand-written path.
+    gate_path = next(
+        path
+        for path in _portfolio_module_files()
+        if path.name == "portfolio_certification_gate.py"
+    )
+    source_text = gate_path.read_text(encoding="utf-8")
+    sites = _blocked_return_sites(source_text)
+    assert len(sites) == 1, (
+        f"expected exactly one route to CERTIFICATION_STREAM_BLOCKED in "
+        f"{gate_path.name}, found {len(sites)} -- a second route would mean the empty tuples "
+        f"pinned above no longer imply unreachability for ruby and cpp3"
+    )
+    assert sites[0]["guard_mentions_blocking_recorded_status"], (
+        f"the single route to CERTIFICATION_STREAM_BLOCKED in {gate_path.name} must be guarded "
+        f"by BLOCKING_RECORDED_STATUS"
+    )
+
+
+def test_the_envelope_boundary_check_4_single_route_detector_fires_on_a_synthetic_second_route() -> (
+    None
+):
+    """Mandatory non-vacuity control (CLAUDE.md's threat-model rule) for `_blocked_return_sites`.
+    Three legs, every source built as a string in this test's own body (D10-14) -- never on disk,
+    never by mutating the real gate module."""
+    # Leg 1: two distinct `return CERTIFICATION_STREAM_BLOCKED` sites. A second route added to the
+    # real module later must fail Test 1's count rather than pass unnoticed.
+    two_route_source = (
+        "BLOCKING_RECORDED_STATUS = {'aa4': ('expired',)}\n"
+        "CERTIFICATION_STREAM_BLOCKED = 'CERTIFICATION_STREAM_BLOCKED'\n\n"
+        "def _refusal(status, stream_id):\n"
+        "    if status in BLOCKING_RECORDED_STATUS.get(stream_id, ()):\n"
+        "        return CERTIFICATION_STREAM_BLOCKED\n"
+        "    if status == 'synthetic_second_route':\n"
+        "        return CERTIFICATION_STREAM_BLOCKED\n"
+        "    return None\n"
+    )
+    two_route_sites = _blocked_return_sites(two_route_source)
+    assert len(two_route_sites) == 2, (
+        "non-vacuity control failed: a synthetic source with two distinct return sites must be "
+        f"reported as 2, got {len(two_route_sites)}"
+    )
+
+    # Leg 2: one return site, guarded by an `if` that does not mention BLOCKING_RECORDED_STATUS.
+    # This is the leg that matters most -- a count-only check would pass a rewritten guard, since
+    # the count stays at 1.
+    rewritten_guard_source = (
+        "CERTIFICATION_STREAM_BLOCKED = 'CERTIFICATION_STREAM_BLOCKED'\n\n"
+        "def _refusal(status):\n"
+        "    if status == 'some_other_condition':\n"
+        "        return CERTIFICATION_STREAM_BLOCKED\n"
+        "    return None\n"
+    )
+    rewritten_guard_sites = _blocked_return_sites(rewritten_guard_source)
+    assert len(rewritten_guard_sites) == 1, rewritten_guard_sites
+    assert rewritten_guard_sites[0]["guard_mentions_blocking_recorded_status"] is False, (
+        "non-vacuity control failed: a route reachable through some other condition must be "
+        "caught even when the count stays at 1"
+    )
+
+    # Leg 3 (clean control): a source that never returns the code, despite the constant's name
+    # appearing in it as a plain assignment target -- proving the helper matches on the `Return`
+    # node's shape, never on the constant's mere textual presence.
+    clean_source = (
+        "CERTIFICATION_STREAM_BLOCKED = 'CERTIFICATION_STREAM_BLOCKED'\n\n"
+        "def _refusal(status):\n"
+        "    return None\n"
+    )
+    clean_sites = _blocked_return_sites(clean_source)
+    assert clean_sites == [], (
+        f"non-vacuity control failed: a source that never returns the code must report zero "
+        f"sites, got {clean_sites}"
+    )

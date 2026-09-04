@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: Maintenance/Cleanup
-status: verifying
-stopped_at: Completed 10-05-PLAN.md — Phase 10 complete, all 5 plans done
+status: executing
+stopped_at: Phase 10 executed (5/5 plans) — verification returned gaps_found; phase NOT complete
 last_updated: "2026-09-04T01:41:31.696Z"
 last_activity: 2026-09-04
 progress:
   total_phases: 10
-  completed_phases: 10
+  completed_phases: 9
   total_plans: 82
   completed_plans: 82
-  percent: 100
+  percent: 94
 ---
 
 # Project State
@@ -30,8 +30,12 @@ re-presented. Phases continue from 10.
 ## Current Position
 
 Phase: 10 (envelope-boundary-agreement) — EXECUTING
-Plan: 5 of 5
-Status: Phase complete — ready for verification
+Plan: 5 of 5 executed
+Status: NOT complete — verification returned `gaps_found` (`10-VERIFICATION.md`): one plan-level
+truth FAILED (CR-03, the AST field-set gate's scope declaration asserts a guarantee the code does
+not provide for module-level helpers), plus CR-04 and WR-02 as reproduced warnings. Two criticals
+(CR-01, CR-02) were found by code review, independently reproduced, and fixed in `b14eab76c9` and
+`07e30d63c4`. Next: `/gsd:plan-phase 10 --gaps`
 Last activity: 2026-09-04
 
 ## Performance Metrics

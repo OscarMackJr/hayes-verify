@@ -1303,9 +1303,14 @@ def test_the_envelope_boundary_membership_reads_resolve_through_a_declared_const
 # reporter -- it transcribes the `recorded_state` cell's entry count and field paths without
 # forming a view about the value -- so this asymmetry is deliberate and permanent, not a
 # divergence awaiting closure. `10-CONTEXT.md`'s domain section states that changing what the
-# gate decides is out of scope for this phase. Pinned by `==` in the real assertion below, so
-# adding an entry is a visible source change, and the assertion also fails if this entry stops
-# being asymmetric -- an allowlist entry cannot quietly outlive its reason.
+# gate decides is out of scope for this phase. Pinned by two *directional* assertions in
+# `test_the_envelope_boundary_field_read_sets_are_equal_across_both_modules` (WR-06's fix, plan
+# 10-08 Task 2): `gate_found - matrix_found` must equal exactly this dict's
+# `"portfolio_certification_gate.py"` entry, and `matrix_found - gate_found` must equal exactly
+# its `"portfolio_coverage_matrix.py"` entry -- so an asymmetry filed under one module's key can
+# no longer excuse an asymmetry in the other direction, and an entry that stops being asymmetric
+# in its own direction still fails. `_EXPECTED_GATE_FIELD_READS` below is derived from this dict
+# rather than duplicating it, so editing the allowlist necessarily moves that constant with it.
 _FIELD_SET_ASYMMETRY_ALLOWLIST: Final[dict[str, frozenset[tuple[str, str]]]] = {
     "portfolio_coverage_matrix.py": frozenset(),
     "portfolio_certification_gate.py": frozenset({("status_entries[]", "value")}),
@@ -1331,18 +1336,27 @@ _EXPECTED_MATRIX_FIELD_READS: Final[frozenset[tuple[str, str]]] = frozenset(
     }
 )
 
-# Every pair the matrix reads, plus the gate's one allowlisted extra read.
-_EXPECTED_GATE_FIELD_READS: Final[frozenset[tuple[str, str]]] = _EXPECTED_MATRIX_FIELD_READS | (
-    frozenset({("status_entries[]", "value")})
-)
+# Derived from `_FIELD_SET_ASYMMETRY_ALLOWLIST` rather than hand-copied (WR-06's fix, plan
+# 10-08 Task 2): the matrix's own expected set, plus whatever the gate's allowlist entry says it
+# reads that the matrix does not, minus whatever the matrix's own allowlist entry says it reads
+# that the gate does not (empty today). The pair `("status_entries[]", "value")` is now written
+# down in exactly one place -- the allowlist above -- so editing the allowlist necessarily moves
+# this constant with it; it can no longer go stale as a second, uncoupled copy of the same fact.
+_EXPECTED_GATE_FIELD_READS: Final[frozenset[tuple[str, str]]] = (
+    _EXPECTED_MATRIX_FIELD_READS
+    | _FIELD_SET_ASYMMETRY_ALLOWLIST["portfolio_certification_gate.py"]
+) - _FIELD_SET_ASYMMETRY_ALLOWLIST["portfolio_coverage_matrix.py"]
 
 
 def _asymmetric_pairs(
     found_a: set[tuple[str, str]], found_b: set[tuple[str, str]]
 ) -> set[tuple[str, str]]:
     """The symmetric difference of two field-read sets: every `(receiver, key)` pair read by
-    exactly one side. Factored out so both the real assertion below and its own non-vacuity
-    control drive the identical comparison."""
+    exactly one side. Its only remaining caller (WR-06's fix, plan 10-08 Task 2) is
+    `test_the_envelope_boundary_field_read_set_gate_fires_on_an_asymmetric_module_pair` below --
+    the real assertion above compares each direction separately against its own allowlist entry
+    and no longer calls this helper, since a flattened symmetric difference is exactly the
+    property WR-06 found erased direction."""
     return found_a ^ found_b
 
 
@@ -1391,25 +1405,43 @@ def test_the_envelope_boundary_field_read_sets_are_equal_across_both_modules() -
         f"missing (pinned but not found): {_EXPECTED_GATE_FIELD_READS - gate_found}"
     )
 
-    allowlist_union: frozenset[tuple[str, str]] = frozenset().union(
-        *_FIELD_SET_ASYMMETRY_ALLOWLIST.values()
-    )
-    observed_asymmetry = _asymmetric_pairs(matrix_found, gate_found)
-    assert observed_asymmetry == allowlist_union, (
-        f"field-read asymmetry drifted from the pinned allowlist. "
-        f"Newly asymmetric (not on the allowlist): {observed_asymmetry - allowlist_union}; "
+    # WR-06's fix: two *directional* assertions replace the single flattened
+    # `observed_asymmetry == <the union of every allowlist value>` comparison. The flattened
+    # form erased direction --
+    # an asymmetry newly appearing in either direction was excused as long as *some* allowlist
+    # entry, filed under *either* key, matched it. Each assertion below compares one direction's
+    # observed difference against exactly that direction's own allowlist entry, so an asymmetry
+    # filed under the gate's key can no longer excuse one that appears in the matrix's direction,
+    # or vice versa -- the property the flattened comparison could not express.
+    gate_only = gate_found - matrix_found
+    matrix_only = matrix_found - gate_found
+    assert gate_only == _FIELD_SET_ASYMMETRY_ALLOWLIST["portfolio_certification_gate.py"], (
+        f"the gate-direction asymmetry drifted from its own allowlist entry. "
+        f"Newly asymmetric (not on the allowlist): "
+        f"{gate_only - _FIELD_SET_ASYMMETRY_ALLOWLIST['portfolio_certification_gate.py']}; "
         f"allowlisted pairs no longer asymmetric (the entry has become unnecessary): "
-        f"{allowlist_union - observed_asymmetry}"
+        f"{_FIELD_SET_ASYMMETRY_ALLOWLIST['portfolio_certification_gate.py'] - gate_only}"
+    )
+    assert matrix_only == _FIELD_SET_ASYMMETRY_ALLOWLIST["portfolio_coverage_matrix.py"], (
+        f"the matrix-direction asymmetry drifted from its own allowlist entry. "
+        f"Newly asymmetric (not on the allowlist): "
+        f"{matrix_only - _FIELD_SET_ASYMMETRY_ALLOWLIST['portfolio_coverage_matrix.py']}; "
+        f"allowlisted pairs no longer asymmetric (the entry has become unnecessary): "
+        f"{_FIELD_SET_ASYMMETRY_ALLOWLIST['portfolio_coverage_matrix.py'] - matrix_only}"
     )
 
 
 def test_the_envelope_boundary_field_read_set_gate_fires_on_an_asymmetric_module_pair() -> None:
     """D10-13/D10-14's mandatory non-vacuity control for the equality assertion itself. Two
     in-memory synthetic module sources: a matched pair whose in-scope functions read the same
-    three fields, and an asymmetric pair where one reads an extra field. A third leg proves the
-    allowlist works as intended by emulating `_FIELD_SET_ASYMMETRY_ALLOWLIST`'s own shape: a
-    frozenset supplied as the allowlisted difference. Never touches either real module; never
-    writes a file."""
+    three fields, and an asymmetric pair where one reads an extra field (the gate-direction leg).
+    A third leg proves the allowlist works as intended by emulating
+    `_FIELD_SET_ASYMMETRY_ALLOWLIST`'s own shape: a frozenset supplied as the allowlisted
+    difference. A fourth, wrong-direction leg (WR-06's fix, plan 10-08 Task 2) proves the
+    directional comparison itself: an asymmetry appearing in the *matrix*'s direction is not
+    excused by a synthetic allowlist entry filed under the *gate*'s key -- the property the old
+    flattened symmetric-difference comparison could not express. Never touches either real
+    module; never writes a file."""
     matched_a_source = (
         "def f(envelope):\n"
         "    return envelope.get('one'), envelope.get('two'), envelope.get('three')\n"
@@ -1440,11 +1472,45 @@ def test_the_envelope_boundary_field_read_set_gate_fires_on_an_asymmetric_module
         f"got {diff}"
     )
 
-    synthetic_allowlist_union: frozenset[tuple[str, str]] = frozenset({("envelope", "four")})
-    assert diff == synthetic_allowlist_union, (
+    synthetic_allowlisted_diff: frozenset[tuple[str, str]] = frozenset({("envelope", "four")})
+    assert diff == synthetic_allowlisted_diff, (
         "non-vacuity control failed: supplying the extra pair as an allowlist entry must make "
         f"the real assertion's own comparison agree (observed={diff}, "
-        f"allowlist={synthetic_allowlist_union})"
+        f"allowlist={synthetic_allowlisted_diff})"
+    )
+
+    # Wrong-direction leg: the *first* source (standing in for the matrix) now reads an extra
+    # field the second (standing in for the gate) does not -- the asymmetry has flipped
+    # direction relative to the leg above. A synthetic allowlist filed under the *gate*'s key
+    # must not excuse it: the matrix-direction difference is non-empty, and is not equal to
+    # (i.e. not excused by) an allowlist entry filed under the wrong key. This is exactly WR-06's
+    # defect inverted into a control -- the old flattened comparison would have accepted this
+    # allowlist as excusing the observed asymmetry, since it only checked the union.
+    asymmetric_a_source = (
+        "def f(envelope):\n"
+        "    return (\n"
+        "        envelope.get('one'), envelope.get('two'), envelope.get('three'),\n"
+        "        envelope.get('five'),\n"
+        "    )\n"
+    )
+    found_a_asymmetric, _ = _scan_envelope_field_reads(
+        asymmetric_a_source, frozenset({"f"}), frozenset()
+    )
+    matrix_direction_diff = found_a_asymmetric - found_b
+    gate_direction_diff = found_b - found_a_asymmetric
+    synthetic_gate_side_allowlist: frozenset[tuple[str, str]] = frozenset()
+    assert matrix_direction_diff == {("envelope", "five")}, (
+        f"non-vacuity control failed: the matrix-direction leg must yield exactly the extra "
+        f"pair, got {matrix_direction_diff}"
+    )
+    assert matrix_direction_diff != synthetic_gate_side_allowlist, (
+        "non-vacuity control failed: a matrix-direction asymmetry must NOT be excused by an "
+        "allowlist entry filed under the gate's key -- the property the flattened comparison "
+        "could not express"
+    )
+    assert gate_direction_diff == synthetic_gate_side_allowlist, (
+        f"non-vacuity control failed: the gate-direction leg of this pair must be empty, got "
+        f"{gate_direction_diff}"
     )
 
 

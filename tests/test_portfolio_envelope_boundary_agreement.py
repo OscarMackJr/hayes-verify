@@ -1866,7 +1866,7 @@ def test_the_envelope_boundary_surface_scope_derivation_fires_on_an_undeclared_h
 # two `==` pins and a comment -- verifier W-2's complaint (09-VERIFICATION.md). D10-09 is a
 # decline, not a deferral: BLOCKING_RECORDED_STATUS keeps `()` for ruby and cpp3, and nothing
 # below opens a route to populate them -- see the module docstring's D9-09 paragraph and
-# `portfolio_certification_gate.py:131-138`'s own comment for why.
+# `portfolio_certification_gate.BLOCKING_RECORDED_STATUS`'s own comment for why.
 # ---------------------------------------------------------------------------------------------
 
 

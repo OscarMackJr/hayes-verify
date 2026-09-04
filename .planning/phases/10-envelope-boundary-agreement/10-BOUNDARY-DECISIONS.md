@@ -27,10 +27,10 @@ Landed by plan 10-02.
 
 | Divergence | Direction chosen | Why | Enforcing test(s) |
 |---|---|---|---|
-| `identity` five-kind covering — matrix refused (`_build_column`'s `identity_presence_value = {label: presence_by_label[label] for label in IDENTITY_LABELS}` comprehension at `portfolio_coverage_matrix.py:226` raises `KeyError` on a short identity list, so the matrix cannot simply drop its own check), gate never read it | **The gate gains the check** (D10-01's strict union) | The matrix's check cannot be relaxed without emitting a degraded cell and editing `portfolio_coverage_matrix.schema.json` — an option D10-01 rejects. Folding the gate's new check into check 1 keeps D9-10's five-code vocabulary intact (D10-02) | `tests/test_portfolio_envelope_boundary_agreement.py::test_the_envelope_boundary_predicates_agree_on_every_degradation_case[identity__absent]` / `[identity__empty]` / `[identity__wrong_typed]` / `[identity__null]` / `[identity__degenerate]`, plus `::test_the_envelope_boundary_duplicated_constants_match_across_both_modules` (cross-checks the duplicated `_identity_is_the_five_kind_covering` implementation itself, not merely the constants) |
+| `identity` five-kind covering — matrix refused (`_build_column`'s `identity_presence_value = {label: presence_by_label[label] for label in IDENTITY_LABELS}` comprehension in `portfolio_coverage_matrix._build_column` raises `KeyError` on a short identity list, so the matrix cannot simply drop its own check), gate never read it | **The gate gains the check** (D10-01's strict union) | The matrix's check cannot be relaxed without emitting a degraded cell and editing `portfolio_coverage_matrix.schema.json` — an option D10-01 rejects. Folding the gate's new check into check 1 keeps D9-10's five-code vocabulary intact (D10-02) | `tests/test_portfolio_envelope_boundary_agreement.py::test_the_envelope_boundary_predicates_agree_on_every_degradation_case[identity__absent]` / `[identity__empty]` / `[identity__wrong_typed]` / `[identity__null]` / `[identity__degenerate]`, plus `::test_the_envelope_boundary_duplicated_constants_match_across_both_modules` (cross-checks the duplicated `_identity_is_the_five_kind_covering` implementation itself, not merely the constants) |
 | `citations` is a list — same direction, same reason class | **The gate gains the check**, same fold, same reason code | Same class as `identity`: the matrix's `citations`-is-a-list check has no relaxation path that preserves `_build_column`'s existing reads | `::test_the_envelope_boundary_predicates_agree_on_every_degradation_case[citations__absent]` / `[citations__wrong_typed]` / `[citations__null]` |
-| `anchor_status` member types — gate refused `CERTIFICATION_ENVELOPE_MALFORMED` on a non-`bool` member (`portfolio_certification_gate.py:263-266` as it stood before this phase), matrix coerced via `bool(anchor_status.get(..., False))` | **The matrix gains the check** | An anchor could be made to look non-durable by *deleting* two fields rather than falsifying them — the mirror image of the CR-02 defect the gate already fixed in Phase 9 (09-REVIEW.md, `5e60ddf61d`). Silent coercion to `False` is not a refusal; it is a wrong answer with no record of why | `::test_the_envelope_boundary_predicates_agree_on_every_degradation_case[anchor_status__empty]` / `[anchor_status__degenerate]` |
-| `stream_recorded_state` entry count — gate required exactly one `status`-field-path entry (`portfolio_certification_gate.py:313-317`, `RECORDED_STATUS_FIELD_PATH`), matrix checked only "is a list" | **The matrix gains the check** | Zero or many `status` entries let the matrix report a cell it had no principled basis for; "is a list" is strictly weaker than the gate's own cardinality check and was the entry-count half of GAP-1's asymmetry table | `::test_the_envelope_boundary_predicates_agree_on_every_degradation_case[stream_recorded_state__empty]` / `[stream_recorded_state__degenerate]` |
+| `anchor_status` member types — gate refused `CERTIFICATION_ENVELOPE_MALFORMED` on a non-`bool` member (`portfolio_certification_gate._certification_refusal_for_stream`'s anchor member-type check, as it stood before this phase), matrix coerced via `bool(anchor_status.get(..., False))` | **The matrix gains the check** | An anchor could be made to look non-durable by *deleting* two fields rather than falsifying them — the mirror image of the CR-02 defect the gate already fixed in Phase 9 (09-REVIEW.md, `5e60ddf61d`). Silent coercion to `False` is not a refusal; it is a wrong answer with no record of why | `::test_the_envelope_boundary_predicates_agree_on_every_degradation_case[anchor_status__empty]` / `[anchor_status__degenerate]` |
+| `stream_recorded_state` entry count — gate required exactly one `status`-field-path entry (`portfolio_certification_gate._certification_refusal_for_stream`'s status-entry-count check), matrix checked only "is a list" | **The matrix gains the check** | Zero or many `status` entries let the matrix report a cell it had no principled basis for; "is a list" is strictly weaker than the gate's own cardinality check and was the entry-count half of GAP-1's asymmetry table | `::test_the_envelope_boundary_predicates_agree_on_every_degradation_case[stream_recorded_state__empty]` / `[stream_recorded_state__degenerate]` |
 
 All twelve case IDs above were independently observed **RED** before plan 10-02's fix landed (12
 failed, 28 passed against the unrepaired modules — recorded verbatim in `10-01-SUMMARY.md` §
@@ -75,7 +75,7 @@ applied silently — done here and in the new file's own module docstring. Enfor
 **Literal verdict tokens in the new test file** (settled in plan 10-01). Chosen: **permitted, no
 fragment-assembly scheme required**. Reason: D9-05's verdict-token sweep globs
 `src/hayes_verify/portfolio_*.py` and `schemas/portfolio_*.json` only (`_portfolio_module_files`,
-`_portfolio_schema_files`, `tests/test_portfolio_phase_governance.py:444-457`) and never reaches
+`_portfolio_schema_files`, `test_portfolio_phase_governance.py::_portfolio_module_files` / `::_portfolio_schema_files`) and never reaches
 `tests/`, confirmed by direct read (`10-RESEARCH.md` § D10-05 Closure-Pin Risk). The derivation is
 now additionally pinned by plan 10-04's leg (b), so a future narrowing of that glob to include
 `tests/` would be caught before it could silently force fragment-assembly retrofits across this
@@ -87,14 +87,14 @@ derivations by `==` against an independently-written second `glob` call.
 
 ## Section 3 — The deliberate, permanent asymmetry
 
-One row. The gate reads `status_entries[0].get("value")` (`portfolio_certification_gate.py:317`)
+One row. The gate reads `status_entries[0].get("value")` (`portfolio_certification_gate._certification_refusal_for_stream`'s recorded-status value read)
 and the matrix does not. This is **not** a boundary/shape gap this phase closes — it is check 4's
 own B.1 decision about *which recorded-status values block certification*, a decision D9-03 assigns
 to the gate alone ("the matrix reports; the gate decides"). The matrix stays a reporter that
 transcribes the recorded-state cell without forming a view about the value.
 
 Allowlist constant naming this asymmetry explicitly, with its own four-part justification comment:
-`_FIELD_SET_ASYMMETRY_ALLOWLIST` (`tests/test_portfolio_envelope_boundary_agreement.py:884`), one
+`::_FIELD_SET_ASYMMETRY_ALLOWLIST`, one
 entry: `("status_entries[]", "value")`. Enforcing test:
 `::test_the_envelope_boundary_field_read_sets_are_equal_across_both_modules`, which asserts the
 symmetric difference between both modules' derived field-read sets equals exactly this allowlist's

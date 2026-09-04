@@ -761,7 +761,7 @@ def test_a_read_state_outside_the_schema_enum_is_refused_rather_than_evaluated(c
     the stream had been read successfully. Under this module's own stated threat model (its
     docstring calls the three envelopes "untrusted data arriving from outside this module's own
     capability boundary") an unrecognised read state is precisely the input the gate must refuse.
-    The sibling module already gets this right at `portfolio_coverage_matrix.py:146-147`."""
+    The sibling module already gets this right at `portfolio_coverage_matrix._envelope_boundary_ok`'s read_state enum check."""
     from hayes_verify.portfolio_certification_gate import _certification_refusal_for_stream
 
     envelope = _clean_envelope("aa4")
@@ -815,7 +815,7 @@ def test_an_envelope_declaring_one_streams_id_and_anothers_module_is_refused(env
     own `MODULE_NAME` -- and was read by no code path in the module. A `Final`-annotated,
     test-cross-checked table that enforces nothing is exactly the shape CLAUDE.md's threat-model
     rule exists to catch: it reads like a control until someone greps for its use. The sibling
-    matrix refuses this identical shape at `portfolio_coverage_matrix.py:144-145`, using the same
+    matrix refuses this identical shape at `portfolio_coverage_matrix._envelope_boundary_ok`'s module binding check, using the same
     table. This is also the case `tests/test_portfolio_coverage_matrix.py` intended to write and did
     not (09-REVIEW.md WR-02)."""
     from hayes_verify.portfolio_certification_gate import _certification_refusal_for_stream

@@ -4,14 +4,18 @@
 accept/refuse verdict on every envelope field either one reads, and that agreement is proven
 by a test rather than asserted in prose (BOUNDARY-01/02/03).
 
-**What this file holds, and when.** This plan (10-01) adds the 8x5 degradation table, the
-agreement harness that drives both boundary predicates over one envelope, the clean-envelope
-control, and the harness's own non-vacuity control -- and records the pre-fix RED this plan's
-own SUMMARY carries verbatim. Plan 10-02 turns that RED green by extending both production
-modules under D10-01's strict-union rule. Plan 10-03 adds the AST field-set gate (D10-06) to
-this same file. Plan 10-04 adds the check-4 unreachability legs (D10-09/D10-10) and the
-verdict-sweep-not-weakened regression (D10-11). Neither later section exists yet; do not expect
-`field_set`, `unreachab`, `sweep`, or `surface` selectors to collect anything from this plan.
+**What this file holds, and when.** Plan 10-01 added the 8x5 degradation table, the agreement
+harness that drives both boundary predicates over one envelope, the clean-envelope control, and
+the harness's own non-vacuity control -- and recorded the pre-fix RED that plan's own SUMMARY
+carries verbatim. Plan 10-02 turned that RED green by extending both production modules under
+D10-01's strict-union rule, and added the duplicated-constant cross-check and the
+fixture-coverage AST gate. Plan 10-03 (this plan) adds D10-06's AST field-set gate: the six-form
+envelope field-read collector, its scope declaration (`_BOUNDARY_SURFACE_FUNCTIONS`/
+`_BOUNDARY_SURFACE_CONSTANTS`), its non-vacuity controls, the commented allowlist
+(`_FIELD_SET_ASYMMETRY_ALLOWLIST`), and the real-surface equality assertion. Plan 10-04 adds the
+check-4 unreachability legs (D10-09/D10-10) and the verdict-sweep-not-weakened regression
+(D10-11). That later section does not exist yet; do not expect an `unreachab`-substring test name
+to collect anything from this plan.
 
 **D10-04's fifth mutation kind, resolved field-aware (this plan's Q2).** D10-04 names the five
 degradation kinds as absent, empty, wrong-typed, None, whitespace-only. "Whitespace-only" is
@@ -61,6 +65,7 @@ from typing import Any, Final
 
 import pytest
 from test_portfolio_certification_gate import _durable_anchor, _status_entry
+from test_portfolio_phase_governance import _portfolio_module_files
 
 from hayes_verify import portfolio_certification_gate as gate
 from hayes_verify import portfolio_coverage_matrix as matrix
@@ -525,3 +530,230 @@ def test_the_envelope_boundary_repair_covers_every_clean_envelope_literal_in_the
         "non-vacuity control failed: the detector fired on a synthetic literal that already "
         "carries identity and citations"
     )
+
+
+# ---------------------------------------------------------------------------------------------
+# The AST field-set gate (D10-06, plan 10-03). Walks each module's boundary-predicate surface,
+# collects every envelope field key it reads, and asserts the two key sets are equal modulo an
+# explicit, commented allowlist -- the structural gate that catches a field added later and read
+# by one predicate and not the other, which the degradation table above cannot: the table only
+# proves agreement for cases someone wrote down.
+#
+# Scope (this plan's Q1, decisions_this_plan_settles): boundary-surface scope, not a whole-module
+# walk. The phase's own domain statement names exactly two functions -- _envelope_boundary_ok and
+# _certification_refusal_for_stream -- and D10-01's strict union is defined over the fields those
+# two read. A whole-module walk (the shape test_portfolio_phase_governance.py's own arithmetic
+# visitor uses over these same two modules) would sweep in _build_column's reporting-only reads
+# of identity/citations/stream_recorded_state/anchor_status, which happen only after
+# _envelope_boundary_ok has already accepted and were never part of the divergence this phase
+# closes -- including them would inflate the allowlist past what D10-06's own framing implies. A
+# bare single-function walk is also wrong: _identity_is_the_five_kind_covering is called from the
+# boundary predicate in both modules (after plan 10-02) and its reads are genuinely part of the
+# boundary surface. So the scope is the boundary predicate plus its named helpers, declared
+# explicitly rather than inferred by call-graph analysis -- the same "derive from a written
+# surface, assert it non-empty" discipline `_portfolio_module_files()` uses below. Both constants
+# are pinned by `==` in
+# ::test_the_envelope_boundary_field_read_sets_are_equal_across_both_modules, so adding a helper
+# to a boundary predicate without adding it here is a visible failure, not a silent narrowing of
+# the gate.
+# ---------------------------------------------------------------------------------------------
+
+_BOUNDARY_SURFACE_FUNCTIONS: Final[dict[str, frozenset[str]]] = {
+    "portfolio_coverage_matrix.py": frozenset(
+        {"_envelope_boundary_ok", "_identity_is_the_five_kind_covering"}
+    ),
+    "portfolio_certification_gate.py": frozenset(
+        {"_certification_refusal_for_stream", "_identity_is_the_five_kind_covering"}
+    ),
+}
+
+# Module filename to the frozenset of module-level constant names whose string-literal members
+# count as envelope-level key reads (read form 3: `key not in envelope` against a frozenset
+# constant, never a `.get()`/subscript at the read site at all). Only `_REQUIRED_ENVELOPE_KEYS`
+# qualifies -- it is the only module-level constant in either file whose members are themselves
+# envelope field names; every other ALL_CAPS constant (`MODULE_NAME_BY_STREAM`,
+# `BLOCKING_RECORDED_STATUS`, `READ_STATES`, `IDENTITY_LABELS`, `PRESENCE_STATES`, ...) holds a
+# different kind of value (stream ids, module names, states, labels) and is not an envelope-key
+# container.
+_BOUNDARY_SURFACE_CONSTANTS: Final[dict[str, frozenset[str]]] = {
+    "portfolio_coverage_matrix.py": frozenset(),
+    "portfolio_certification_gate.py": frozenset({"_REQUIRED_ENVELOPE_KEYS"}),
+}
+
+_MODULE_SCOPE: Final[str] = "<module>"
+
+
+def _is_pinned_table_name(name: str) -> bool:
+    """`True` for a receiver name that is this codebase's own module-level `Final` constant shape
+    (SCREAMING_SNAKE_CASE, optionally leading-underscore-prefixed) rather than an envelope-derived
+    parameter or local. Both boundary predicates call `.get()` on at least one such constant
+    directly -- `MODULE_NAME_BY_STREAM.get(expected_stream_id)` (both modules) and
+    `BLOCKING_RECORDED_STATUS.get(expected_stream_id, ())` (the gate, check 4) -- and in every one
+    of those calls the key argument is a *variable* (`expected_stream_id`), not a field-name
+    literal: a lookup into a pinned table, keyed by which stream is being evaluated, never an
+    envelope field read. Without this filter the collector would either fabricate a bogus finding
+    (if the key happened to be a literal) or, as actually happens here, a bogus `unresolved` entry
+    for every one of these calls -- breaking the real-surface non-vacuity this gate exists to
+    prove. Every genuine envelope-derived receiver in either module (`envelope`, `anchor_status`,
+    `entry`, `status_entries`) is lowercase, matching this codebase's own naming convention for
+    everything that is *not* a module-level constant."""
+    stripped = name.lstrip("_")
+    return bool(stripped) and stripped == stripped.upper() and stripped != stripped.lower()
+
+
+class _EnvelopeFieldReadVisitor(ast.NodeVisitor):
+    """Walks one module's AST, in scope of `in_scope_functions`' names (checked against the whole
+    enclosing-function stack, not only its top, so a nested helper defined inside a boundary
+    predicate stays in scope), collecting every envelope field key the read forms enumerated in
+    `10-RESEARCH.md` section "D10-06 AST-gate mechanics" produce -- except form 3 (a
+    frozenset-membership `in` test), which this visitor deliberately does not attempt to resolve
+    at the `Compare` node; `_module_level_constant_string_values` below handles that form as a
+    separate, module-level pass.
+
+    Receiver-name sensitivity is deliberate: the collector compares receiver names verbatim, so
+    renaming `anchor_status` to `anchor` in one module and not the other fails the gate. That is a
+    false positive in the safe direction -- it forces a human to look at a rename that changed one
+    module's boundary surface and not the other's. Do not normalise receiver names away."""
+
+    def __init__(self, in_scope_functions: frozenset[str]) -> None:
+        self._in_scope_functions = in_scope_functions
+        self._function_stack: list[str] = [_MODULE_SCOPE]
+        self.found: set[tuple[str, str]] = set()
+        self.unresolved: list[tuple[str, str]] = []
+
+    def _in_scope(self) -> bool:
+        return any(name in self._in_scope_functions for name in self._function_stack)
+
+    def _enclosing(self) -> str:
+        return self._function_stack[-1]
+
+    def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
+        # Visit only the body -- never `node.args` or `node.returns`. A parameter or return type
+        # annotation (`labels_seen: set[str] = set()`'s own `set[str]`) uses the identical
+        # Subscript(Name, ...) AST shape a real subscript read does, and is not a field read.
+        self._function_stack.append(node.name)
+        for statement in node.body:
+            self.visit(statement)
+        self._function_stack.pop()
+
+    def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
+        self._function_stack.append(node.name)
+        for statement in node.body:
+            self.visit(statement)
+        self._function_stack.pop()
+
+    def visit_AnnAssign(self, node: ast.AnnAssign) -> None:
+        # Visit only the assigned value, never the annotation itself, for the same reason as
+        # above -- `labels_seen: set[str] = set()`'s annotation is `Subscript(Name('set'),
+        # Name('str'))`, structurally identical to `envelope["field"]` but not a field read.
+        if node.value is not None:
+            self.visit(node.value)
+
+    def _receiver_name(self, node: ast.expr) -> str | None:
+        """Render a `.get()` call's receiver as its verbatim source name -- a bare `ast.Name`, or
+        a subscript-on-a-name rendered as the base name followed by empty square brackets (read
+        form 5: `status_entries[0].get("value")` -> `"status_entries[]"`, so the pair is recorded
+        rather than dropped). `None` for any other receiver shape (out of scope for both real
+        modules today) or for a pinned-table constant (`_is_pinned_table_name`)."""
+        if isinstance(node, ast.Name):
+            return None if _is_pinned_table_name(node.id) else node.id
+        if isinstance(node, ast.Subscript) and isinstance(node.value, ast.Name):
+            return None if _is_pinned_table_name(node.value.id) else f"{node.value.id}[]"
+        return None
+
+    def visit_Call(self, node: ast.Call) -> None:
+        if (
+            self._in_scope()
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "get"
+            and 1 <= len(node.args) <= 2
+        ):
+            receiver = self._receiver_name(node.func.value)
+            if receiver is not None:
+                key_node = node.args[0]
+                if isinstance(key_node, ast.Constant) and isinstance(key_node.value, str):
+                    self.found.add((receiver, key_node.value))
+                else:
+                    # Fail closed (D10-06): an f-string, a `.format()` result, a concatenation, or
+                    # a variable key is reported, never silently dropped. Neither module does this
+                    # today for a genuine envelope receiver -- the real surface's own unresolved
+                    # list must come back empty.
+                    self.unresolved.append((receiver, self._enclosing()))
+        self.generic_visit(node)
+
+    def visit_Subscript(self, node: ast.Subscript) -> None:
+        if self._in_scope() and isinstance(node.value, ast.Name):
+            receiver = node.value.id
+            if not _is_pinned_table_name(receiver):
+                slice_node = node.slice
+                if isinstance(slice_node, ast.Constant) and isinstance(slice_node.value, str):
+                    self.found.add((receiver, slice_node.value))
+                elif not isinstance(slice_node, ast.Constant):
+                    # A non-constant slice (a Name, a Call, a JoinedStr, a BinOp) could be a
+                    # dynamically-computed field name -- fail closed, per the same rule as the
+                    # `.get()` branch above. A *constant but non-string* slice (an int index, e.g.
+                    # `status_entries[0]`) is a positional list access, not a field-key read, and
+                    # is neither a finding nor an unresolved key.
+                    self.unresolved.append((receiver, self._enclosing()))
+        self.generic_visit(node)
+
+
+def _module_level_constant_string_values(
+    tree: ast.Module, in_scope_constants: frozenset[str]
+) -> set[str]:
+    """Read form 3: a separate, module-level pass over the parsed tree's top-level `Assign` and
+    `AnnAssign` statements whose target name is in `in_scope_constants`, extracting every string
+    `ast.Constant` anywhere inside the assigned value. Never attempted at the `Compare` node
+    itself (`key not in envelope`) -- the field names live in the constant's own definition, not
+    at the read site."""
+    values: set[str] = set()
+    for stmt in tree.body:
+        target_ids: set[str] = set()
+        value_node: ast.expr | None = None
+        if isinstance(stmt, ast.Assign):
+            target_ids = {t.id for t in stmt.targets if isinstance(t, ast.Name)}
+            value_node = stmt.value
+        elif isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name):
+            target_ids = {stmt.target.id}
+            value_node = stmt.value
+        if not target_ids & in_scope_constants or value_node is None:
+            continue
+        for node in ast.walk(value_node):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                values.add(node.value)
+    return values
+
+
+def _scan_envelope_field_reads(
+    source_text: str,
+    in_scope_functions: frozenset[str],
+    in_scope_constants: frozenset[str],
+) -> tuple[set[tuple[str, str]], list[tuple[str, str]]]:
+    """Parse `source_text` -- always a source string, never a path (D10-14: so the non-vacuity
+    controls below can drive this exact function over in-memory synthetic sources) -- and return
+    `(found, unresolved)`: every `(receiver, key)` pair the visitor and the module-level constant
+    pass collect, and every `(receiver, enclosing_function)` pair whose key could not be
+    statically resolved."""
+    tree = ast.parse(source_text)
+    visitor = _EnvelopeFieldReadVisitor(in_scope_functions)
+    visitor.visit(tree)
+    found = set(visitor.found)
+    for key in _module_level_constant_string_values(tree, in_scope_constants):
+        found.add(("envelope", key))
+    return found, list(visitor.unresolved)
+
+
+def _boundary_field_read_sets() -> dict[str, tuple[set[tuple[str, str]], list[tuple[str, str]]]]:
+    """Module filename -> `(found, unresolved)`, over the real, current source of both modules.
+    File surface is `_portfolio_module_files()` -- glob-derived and non-empty-asserted at its own
+    source, never a hand-written path list -- read via `path.read_text(encoding="utf-8")`, never
+    an import of the module under analysis (T-10-31)."""
+    result: dict[str, tuple[set[tuple[str, str]], list[tuple[str, str]]]] = {}
+    for path in _portfolio_module_files():
+        in_scope_functions = _BOUNDARY_SURFACE_FUNCTIONS.get(path.name, frozenset())
+        in_scope_constants = _BOUNDARY_SURFACE_CONSTANTS.get(path.name, frozenset())
+        source_text = path.read_text(encoding="utf-8")
+        result[path.name] = _scan_envelope_field_reads(
+            source_text, in_scope_functions, in_scope_constants
+        )
+    return result

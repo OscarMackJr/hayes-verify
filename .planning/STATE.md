@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: Maintenance/Cleanup
 status: executing
-stopped_at: Completed 11-04-PLAN.md
-last_updated: "2026-09-05T01:16:18.671Z"
+stopped_at: Completed 11-05-PLAN.md
+last_updated: "2026-09-05T01:37:06.926Z"
 last_activity: 2026-09-05
 progress:
   total_phases: 11
   completed_phases: 10
   total_plans: 95
-  completed_plans: 91
-  percent: 96
+  completed_plans: 92
+  percent: 97
 ---
 
 # Project State
@@ -30,7 +30,7 @@ re-presented. Phases continue from 10.
 ## Current Position
 
 Phase: 11 (Controls That Actually Enforce) — EXECUTING
-Plan: 5 of 8
+Plan: 6 of 8
 Status: Ready to execute
 Plans 10-01..10-10 complete. 10-06 closed CR-03 (call-graph-closure derivation of the boundary
 surface, pinned equal to `_BOUNDARY_SURFACE_FUNCTIONS`). 10-07 closed WR-02 (the single-route
@@ -165,6 +165,7 @@ Last activity: 2026-09-05
 | Phase 11 P02 | 45min | 2 tasks | 1 files |
 | Phase 11 P03 | 35min | 2 tasks | 1 files |
 | Phase 11 P04 | 40min | 2 tasks | 1 files |
+| Phase 11 P05 | 25min | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -206,6 +207,8 @@ New decisions accumulate below this line as the next milestone executes.
 - [Phase 11-02]: Built CONTROL-03's claim-text analyser, frozen ten-stem vocabulary and enforced-by marker parser. Real-tree probe reproduced 11-RESEARCH.md's measured blast radius exactly (115 module-level constants, 12 unmarked claim hits) on the first run, with no tuning of the vocabulary or extraction logic. Marker spelling, vocabulary, and no-exemption-logic decisions recorded per plan for 11-08's decision record. 6 passed (file), 1272 passed (full suite), 0 failed.
 - [Phase 11]: [Phase 11-03]: Built CONTROL-03's marker resolution (_marker_resolution_failure) and D11-10's constant-name reference walk (_constant_is_referenced_by) over _called_names_within's closure. Real historical WARNING-1 citation proven to resolve cleanly and still be caught (False True probe) -- the phase's central evidence that a resolution-only gate would have certified it satisfied. 12 passed (file), 1278 passed (full suite), 0 failed.
 - [Phase 11-04]: 11-CLAIM-INVENTORY.md written as CONTROL-03's phase-close decision record: shipped analyser re-measured 115/12 for a third independent time (matching planning research and 11-02's own execution exactly, same twelve file:line/constant identities); the pinned/checked vocabulary exclusion measured at +7 (12 to 19) rather than left silent; both 11-VALIDATION.md historical regression questions answered in writing, citing the settling test each time. 12 hits dispositioned (MARKER/REWORD/REWORD + MARKER/STRENGTHEN-THEN-MARKER) with rationale and the plan (11-05/11-06/11-07) that applies each. 1278 passed (full suite), 0 failed, no src/ file touched.
+- [Phase 11]: 11-05: marker/citation lines kept unwrapped on one physical comment line — the comment-block joiner concatenates wrapped lines with a single space; wrapping between .py:: and the test name would insert a space the enforced-by marker regex does not tolerate
+- [Phase 11]: 11-05: hit 12 reword took the plan's own suggested phrasing verbatim (duplicated -> re-declared) — preserves the negated contrast exactly and removes only the one word the claim-phrase ban matched inside its own negation
 
 ### Pending Todos
 
@@ -338,8 +341,8 @@ frontmatter field, which is the field the scanner reads. Known deferred items at
 
 ## Session Continuity
 
-Last session: 2026-09-05T01:16:18.648Z
-Stopped at: Completed 11-04-PLAN.md
+Last session: 2026-09-05T01:37:06.900Z
+Stopped at: Completed 11-05-PLAN.md
 gated against drift over all 40 degradation cases; fixture-coverage gate widened to both
 portfolio test files, exemption marker honoured both directions, `== 5` pin replaced with a floor
 plus an enclosing-function superset assertion); both Phase 9 file edits disclosed in

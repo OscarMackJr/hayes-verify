@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: Maintenance/Cleanup
 status: executing
-stopped_at: Completed 11-06-PLAN.md
-last_updated: "2026-09-05T02:09:35.233Z"
+stopped_at: Completed 11-07-PLAN.md
+last_updated: "2026-09-05T03:10:42.384Z"
 last_activity: 2026-09-05
 progress:
   total_phases: 11
   completed_phases: 10
   total_plans: 95
-  completed_plans: 93
-  percent: 98
+  completed_plans: 94
+  percent: 99
 ---
 
 # Project State
@@ -30,7 +30,7 @@ re-presented. Phases continue from 10.
 ## Current Position
 
 Phase: 11 (Controls That Actually Enforce) — EXECUTING
-Plan: 7 of 8
+Plan: 8 of 8
 Status: Ready to execute
 Plans 10-01..10-10 complete. 10-06 closed CR-03 (call-graph-closure derivation of the boundary
 surface, pinned equal to `_BOUNDARY_SURFACE_FUNCTIONS`). 10-07 closed WR-02 (the single-route
@@ -167,6 +167,7 @@ Last activity: 2026-09-05
 | Phase 11 P04 | 40min | 2 tasks | 1 files |
 | Phase 11 P05 | 25min | 2 tasks | 1 files |
 | Phase 11 P06 | 55min | 3 tasks | 2 files |
+| Phase 11 P07 | 95min | 3 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -213,6 +214,8 @@ New decisions accumulate below this line as the next milestone executes.
 - [Phase 11]: D11-03 leg 3: strengthened test_the_stream_tables_match_the_adapters from startswith to equality against the shared _derived_reason_prefix derivation — Deliberate strengthening of a Phase 8 test, disclosed for plan 11-08
 - [Phase 11]: D11-08: added a named absence pin with a synthetic-importer non-vacuity leg for stream_identity_authority — A claim about an absence is exactly the shape Phase 11 closes; D11-05's test-tier-only direction for evaluate_claim was not re-opened
 - [Phase 11]: D11-06: CONTROL-02's canonical statement lives once in stream_identity_authority.py's module docstring — Names the production protection that runs and the D11-08 test that keeps the statement honest
+- [Phase 11]: 11-07 Row 8 (CITED_FIELD_PATHS) strengthened, not reworded: pinned directly by == against a fresh CITATIONS-derivation in the manifest test — Retreating from a true claim would be a scope reduction disguised as a fix
+- [Phase 11]: 11-07 Gate file's verdict-token non-coverage recorded as accept, not mitigate — A test file emits no artifact, so extending D9-05's ban to tests/ would widen a closed phase's rationale rather than copy-and-scope it
 
 ### Pending Todos
 
@@ -345,8 +348,8 @@ frontmatter field, which is the field the scanner reads. Known deferred items at
 
 ## Session Continuity
 
-Last session: 2026-09-05T02:09:35.195Z
-Stopped at: Completed 11-06-PLAN.md
+Last session: 2026-09-05T03:10:42.352Z
+Stopped at: Completed 11-07-PLAN.md
 gated against drift over all 40 degradation cases; fixture-coverage gate widened to both
 portfolio test files, exemption marker honoured both directions, `== 5` pin replaced with a floor
 plus an enclosing-function superset assertion); both Phase 9 file edits disclosed in

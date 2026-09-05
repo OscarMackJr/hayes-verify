@@ -40,6 +40,7 @@ import json
 from pathlib import Path
 
 import pytest
+from test_aa4_suite_offline import _import_targets
 from test_stream_portfolio_reader import _derived_reason_prefix
 
 from hayes_verify import stream_adapter_aa4, stream_adapter_cpp3, stream_adapter_ruby
@@ -452,3 +453,72 @@ def test_the_canonical_refusal_is_not_produced_by_a_permissive_predicate():
         Claim(assertion["key"], assertion["value"], "aa4", envelope)
     )
     assert verdict.upheld is True
+
+
+# ---- D11-08: the absence of a production caller, pinned rather than narrated -------------------
+
+
+def _production_modules_other_than_the_identity_authority() -> tuple[Path, ...]:
+    """The derived surface D11-08's absence pin sweeps: every `src/hayes_verify/*.py` file except
+    `stream_identity_authority.py` itself. Non-empty and more than one entry is asserted here so a
+    sweep that reached almost nothing cannot pass silently."""
+    src_root = REPO_ROOT / "src" / "hayes_verify"
+    discovered = tuple(
+        sorted(
+            path
+            for path in src_root.glob("*.py")
+            if path.is_file() and path.name != "stream_identity_authority.py"
+        )
+    )
+    assert discovered, "production module derivation found nothing -- vacuous derivation"
+    return discovered
+
+
+def test_no_production_module_imports_the_stream_identity_authority():
+    """D11-08's enforcing check. GAP-2 is a contradiction between two Phase 9 documents about
+    whether `evaluate_claim` has a production caller -- it does not, and D11-05 chose to record
+    that as deliberate rather than manufacture one. A claim about an absence is exactly the shape
+    this phase closes, so the absence gets its own named enforcing test rather than being narrated
+    in a docstring nobody re-checks.
+
+    If a production caller is ever added deliberately, this test turns the suite red on that same
+    change, and the canonical statement in `stream_identity_authority.py`'s module docstring must
+    be updated in the same change rather than being left quietly false."""
+    discovered = _production_modules_other_than_the_identity_authority()
+    assert len(discovered) > 1, (
+        f"production module derivation found only {discovered!r} -- a sweep that reached "
+        "almost nothing cannot be trusted to assert an absence over the real surface"
+    )
+
+    offenders: dict[str, frozenset[str]] = {}
+    for path in discovered:
+        source_text = path.read_text(encoding="utf-8")
+        targets = _import_targets(source_text)
+        found = frozenset(
+            target
+            for target in targets
+            if target == "hayes_verify.stream_identity_authority"
+            or target.startswith("hayes_verify.stream_identity_authority.")
+        )
+        if found:
+            offenders[path.name] = found
+
+    assert offenders == {}, (
+        f"the following production module(s) import hayes_verify.stream_identity_authority, "
+        f"which D11-05/D11-08 record as deliberately absent: {offenders}. If this production "
+        "caller is being added deliberately, stream_identity_authority.py's module docstring "
+        "canonical CONTROL-02 paragraph must be updated in the same change rather than left "
+        "quietly false."
+    )
+
+
+def test_the_identity_authority_import_sweep_fires_on_a_synthetic_importer():
+    """The required non-vacuity leg for the absence pin above (T-11-06-b): the sweep is proven
+    capable of firing before it is trusted to assert an absence over the real surface. Drives
+    `_import_targets` over two in-test source strings -- no files written (D11-13) -- one that does
+    import `stream_identity_authority` and one that does not."""
+    importing_source = "from hayes_verify.stream_identity_authority import evaluate_claim\n"
+    non_importing_source = "import hayes_verify.stream_portfolio_reader\n"
+
+    assert "hayes_verify.stream_identity_authority" in _import_targets(importing_source)
+    assert "hayes_verify.stream_identity_authority" not in _import_targets(non_importing_source)

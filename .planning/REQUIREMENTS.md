@@ -45,16 +45,16 @@ for the *continuous* check that would have caught it.
 
 ### Controls That Actually Enforce — closes WARNING-1, GAP-2
 
-- [ ] **CONTROL-01**: `stream_portfolio_reader._REASON_PREFIX_BY_STREAM` is genuinely cross-checked
+- [x] **CONTROL-01**: `stream_portfolio_reader._REASON_PREFIX_BY_STREAM` is genuinely cross-checked
       against the adapters' own constants, so a typo in one prefix turns a test red. Its comment
       describes what the check actually does. The table gates `_verify_envelope_provenance` in
       production, so this is a live control, not documentation hygiene
-- [ ] **CONTROL-02**: IDENT-03's production wiring is resolved in exactly one direction and stated
+- [x] **CONTROL-02**: IDENT-03's production wiring is resolved in exactly one direction and stated
       once: either `evaluate_claim` acquires a production caller, or its test-tier-only consumption
       is recorded as the deliberate design in a single place, with the protection that *does* run in
       production named. `09-CONTEXT.md:391-394` and `09-02-PLAN.md:110-118` no longer contradict
       each other
-- [ ] **CONTROL-03**: A continuous check proves that every module-level constant a `portfolio_*` or
+- [x] **CONTROL-03**: A continuous check proves that every module-level constant a `portfolio_*` or
       `stream_*` module documents as cross-checked, duplicated-then-verified, or otherwise enforced
       is read by at least one code path or asserted by at least one test. This is the CR-03 /
       WARNING-1 class made executable rather than found twice by hand
@@ -141,9 +141,9 @@ makes it newly tempting to cross:
 | BOUNDARY-01 | Phase 10 | Complete |
 | BOUNDARY-02 | Phase 10 | Complete |
 | BOUNDARY-03 | Phase 10 | Complete |
-| CONTROL-01 | Phase 11 | Planned |
-| CONTROL-02 | Phase 11 | Planned |
-| CONTROL-03 | Phase 11 | Planned |
+| CONTROL-01 | Phase 11 | Complete |
+| CONTROL-02 | Phase 11 | Complete |
+| CONTROL-03 | Phase 11 | Complete |
 | LINT-01 | Phase 12 | Planned |
 | LINT-02 | Phase 12 | Planned |
 | LINT-03 | Phase 12 | Planned |

@@ -169,7 +169,7 @@ Plans:
 - [x] 11-02-PLAN.md — CONTROL-03: new gate file, eight-module discovery pin, constant/claim-text analyser, frozen claim vocabulary, marker parser (wave 1)
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 11-03-PLAN.md — CONTROL-03: marker resolution plus the constant-name reference walk, with the real WARNING-1 historical negative leg (wave 2)
+- [x] 11-03-PLAN.md — CONTROL-03: marker resolution plus the constant-name reference walk, with the real WARNING-1 historical negative leg (wave 2)
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 11-04-PLAN.md — CONTROL-03: blast radius measured by the shipped analyser against the uncleaned tree, per-hit dispositions recorded (wave 3)
@@ -266,7 +266,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14
 | 8. Identity Preservation & Non-Substitution | v2.0 | 7/7 | Complete | 2026-09-02 |
 | 9. Coverage Matrix & Portfolio Certification Gate | v2.0 | 7/7 | Complete | 2026-09-03 |
 | 10. Envelope Boundary Agreement | v2.1 | 10/10 | Complete    | 2026-09-04 |
-| 11. Controls That Actually Enforce | v2.1 | 2/8 | In Progress|  |
+| 11. Controls That Actually Enforce | v2.1 | 3/8 | In Progress|  |
 | 12. Lint Enforcement | v2.1 | 0/TBD | Not started | - |
 | 13. Governance Coverage | v2.1 | 0/TBD | Not started | - |
 | 14. v1.0 Debt Triage | v2.1 | 0/TBD | Not started | - |

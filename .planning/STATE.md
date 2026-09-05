@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: Maintenance/Cleanup
 status: executing
-stopped_at: Completed 11-02-PLAN.md
-last_updated: "2026-09-05T00:31:16.200Z"
+stopped_at: Completed 11-03-PLAN.md
+last_updated: "2026-09-05T00:54:08.950Z"
 last_activity: 2026-09-05
 progress:
   total_phases: 11
   completed_phases: 10
   total_plans: 95
-  completed_plans: 89
-  percent: 94
+  completed_plans: 90
+  percent: 95
 ---
 
 # Project State
@@ -30,7 +30,7 @@ re-presented. Phases continue from 10.
 ## Current Position
 
 Phase: 11 (Controls That Actually Enforce) — EXECUTING
-Plan: 3 of 8
+Plan: 4 of 8
 Status: Ready to execute
 Plans 10-01..10-10 complete. 10-06 closed CR-03 (call-graph-closure derivation of the boundary
 surface, pinned equal to `_BOUNDARY_SURFACE_FUNCTIONS`). 10-07 closed WR-02 (the single-route
@@ -163,6 +163,7 @@ Last activity: 2026-09-05
 | Phase 10 P10 | 55min | 3 tasks | 5 files |
 | Phase 11-controls-that-actually-enforce P01 | 34min | 3 tasks | 1 files |
 | Phase 11 P02 | 45min | 2 tasks | 1 files |
+| Phase 11 P03 | 35min | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -202,6 +203,7 @@ New decisions accumulate below this line as the next milestone executes.
 - [Phase 10-10]: Closed WR-04 by converting all eighteen measured line citations to symbol form and gating the convention with two new AST-driven tests (line-citation ban + module-symbol resolution, floored at >=12 resolved citations); closed WR-05 by rewriting three present-tense narrations (module docstring check-4 paragraph, local-builder import replacing two duplicated builders, Test 3's pairing rationale re-derived from measured verdict pairs). All nine findings 10-REVIEW.md opened (CR-03, CR-04, WR-01..WR-07) are now closed. 75 passed (file), 1263 passed / 0 failed (full suite).
 - [Phase ?]: [Phase 11-01]: CONTROL-01's two-derivation prefix oracle (_common_prefix_of / _structural_prefix_of / _derived_reason_prefix) pins reader_module._REASON_PREFIX_BY_STREAM == a doubly-derived value per stream, with both non-vacuity legs (mutation, degeneracy) observed to fire directly; test_the_reason_vocabularies_do_not_overlap_across_streams re-pointed at the derivation while confirmed to still carry no reference to _REASON_PREFIX_BY_STREAM, preserving it as plan 11-03's WARNING-1 historical fixture. 38 passed (file), 1266 passed (full suite), 0 failed.
 - [Phase 11-02]: Built CONTROL-03's claim-text analyser, frozen ten-stem vocabulary and enforced-by marker parser. Real-tree probe reproduced 11-RESEARCH.md's measured blast radius exactly (115 module-level constants, 12 unmarked claim hits) on the first run, with no tuning of the vocabulary or extraction logic. Marker spelling, vocabulary, and no-exemption-logic decisions recorded per plan for 11-08's decision record. 6 passed (file), 1272 passed (full suite), 0 failed.
+- [Phase 11]: [Phase 11-03]: Built CONTROL-03's marker resolution (_marker_resolution_failure) and D11-10's constant-name reference walk (_constant_is_referenced_by) over _called_names_within's closure. Real historical WARNING-1 citation proven to resolve cleanly and still be caught (False True probe) -- the phase's central evidence that a resolution-only gate would have certified it satisfied. 12 passed (file), 1278 passed (full suite), 0 failed.
 
 ### Pending Todos
 
@@ -334,8 +336,8 @@ frontmatter field, which is the field the scanner reads. Known deferred items at
 
 ## Session Continuity
 
-Last session: 2026-09-05T00:31:16.179Z
-Stopped at: Completed 11-02-PLAN.md
+Last session: 2026-09-05T00:54:08.875Z
+Stopped at: Completed 11-03-PLAN.md
 gated against drift over all 40 degradation cases; fixture-coverage gate widened to both
 portfolio test files, exemption marker honoured both directions, `== 5` pin replaced with a floor
 plus an enclosing-function superset assertion); both Phase 9 file edits disclosed in

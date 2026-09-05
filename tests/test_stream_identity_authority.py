@@ -40,6 +40,7 @@ import json
 from pathlib import Path
 
 import pytest
+from test_stream_portfolio_reader import _derived_reason_prefix
 
 from hayes_verify import stream_adapter_aa4, stream_adapter_cpp3, stream_adapter_ruby
 from hayes_verify.stream_git_object_provider import StreamObjectSnapshotProvider
@@ -159,7 +160,20 @@ def _evaluate_claim_permissive(claim: Claim) -> Verdict:
 def test_the_stream_tables_match_the_adapters():
     """The module's three duplicated tables (`STREAM_IDS`, `MODULE_NAME_BY_STREAM`,
     `REASON_PREFIX_BY_STREAM`) equal the three adapters' own constants by equality -- the same
-    duplicate-then-cross-check discipline `PINNED_COMMIT`/`ARTIFACT_PATHS` already carry."""
+    duplicate-then-cross-check discipline `PINNED_COMMIT`/`ARTIFACT_PATHS` already carry.
+
+    D11-03 leg 3: `REASON_PREFIX_BY_STREAM`'s leg was `startswith`-only until this change: a
+    per-code totality check rather than an equality pin against the table. It is now pinned by
+    `==` to the same `::_derived_reason_prefix` (tests/test_stream_portfolio_reader.py, plan 11-01)
+    the reader module's own prefix table is pinned against, so a change to the derivation moves
+    every pin at once. This is a deliberate *strengthening* of a Phase 8 test -- not a widening to
+    accommodate new work -- because CONTROL-01's criterion is "not merely present, but equal", and
+    11-08's decision record discloses this strengthening as such. The non-vacuity control this pin
+    inherits from the shared derivation is
+    `tests/test_stream_portfolio_reader.py::test_the_prefix_derivation_fires_on_a_mutated_adapter_reason_code`.
+    The cross-stream non-membership loop below is retained unchanged: it asserts a different
+    property (no adapter's codes start with another stream's prefix) that equality does not
+    imply."""
     adapters = {
         stream_adapter_aa4.STREAM_ID: stream_adapter_aa4,
         stream_adapter_ruby.STREAM_ID: stream_adapter_ruby,
@@ -169,10 +183,12 @@ def test_the_stream_tables_match_the_adapters():
     assert MODULE_NAME_BY_STREAM == {
         stream_id: adapter.MODULE_NAME for stream_id, adapter in adapters.items()
     }
+    assert REASON_PREFIX_BY_STREAM == {
+        stream_id: _derived_reason_prefix(adapter.PRIMARY_REASON_PRECEDENCE)
+        for stream_id, adapter in adapters.items()
+    }
 
     for stream_id, adapter in adapters.items():
-        own_prefix = REASON_PREFIX_BY_STREAM[stream_id]
-        assert all(code.startswith(own_prefix) for code in adapter.PRIMARY_REASON_PRECEDENCE)
         for other_stream_id, other_prefix in REASON_PREFIX_BY_STREAM.items():
             if other_stream_id == stream_id:
                 continue

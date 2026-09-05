@@ -647,3 +647,168 @@ def test_a_marker_naming_a_real_test_in_the_wrong_file_is_not_resolved() -> None
         )
     )
     assert right_file_failure is None, right_file_failure
+
+
+# ---------------------------------------------------------------------------------------------
+# Plan 11-03 Task 2: the constant-name reference walk (D11-10)
+# ---------------------------------------------------------------------------------------------
+
+
+def _constant_is_referenced_by(test_source_text: str, test_name: str, constant_name: str) -> bool:
+    """`True` only when `test_name`'s own body, or the body of any helper function reachable
+    through `_called_names_within`'s transitive call-graph closure, contains an `ast.Name` whose
+    `id == constant_name` or an `ast.Attribute` whose `attr == constant_name` -- both forms are
+    checked because a constant may be reached either as a bare name (a direct import) or as
+    `module.CONSTANT` (a module-alias attribute access). Returns `False` when `test_name` is
+    absent from the module's own top-level def table; an unresolvable test cannot reference
+    anything, and it is `_marker_resolution_failure`, not this helper, that reports that case with
+    a diagnosable message.
+
+    Deliberately does **not** count a string-literal occurrence of the constant name. Matching a
+    name mentioned only inside a docstring or an assertion message is exactly the "the citation
+    looks right" failure this gate exists to catch -- a citation whose named test merely *talks
+    about* the constant, without a real reference to it, must not pass.
+
+    **Inherited limit, disclosed rather than left implicit (T-11-03-j, `accept` disposition):**
+    `_called_names_within` follows only an `ast.Call` whose `func` is a bare `ast.Name` present in
+    the same module's top-level def table -- it does not follow `ast.Attribute` calls
+    (`self.helper()`) and does not descend into class-scoped methods. A constant reachable only
+    through either form is therefore reported unreferenced by this walk. That is a false
+    *negative* in the permissive direction: it fails closed by refusing the marker rather than
+    accepting an unenforced claim. No test file across the eight swept modules uses either form
+    today (11-CONTEXT.md D11-10; measured during planning)."""
+    tree = ast.parse(test_source_text)
+    def_table: dict[str, ast.FunctionDef | ast.AsyncFunctionDef] = {
+        stmt.name: stmt
+        for stmt in tree.body
+        if isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef))
+    }
+    if test_name not in def_table:
+        return False
+    closure = _called_names_within(tree, frozenset({test_name}))
+    for name in closure:
+        for node in ast.walk(def_table[name]):
+            if isinstance(node, ast.Name) and node.id == constant_name:
+                return True
+            if isinstance(node, ast.Attribute) and node.attr == constant_name:
+                return True
+    return False
+
+
+def test_the_reference_walk_catches_the_warning_one_historical_citation() -> None:
+    """D11-10's decisive negative leg, driven against the real historical instance rather than a
+    synthetic one. `stream_portfolio_reader._REASON_PREFIX_BY_STREAM`'s own comment cited
+    `tests/test_stream_portfolio_reader.py::
+    test_the_reason_vocabularies_do_not_overlap_across_streams` as its enforcing check --
+    WARNING-1. That citation genuinely resolves: the file and the test both exist and are
+    collected. But the cited test never reads `_REASON_PREFIX_BY_STREAM` at all -- it reads only
+    the three adapters' own `PRIMARY_REASON_PRECEDENCE` tables. `09-SECURITY.md` Finding 1 states
+    the same lesson this phase exists to close: "T-9-j's check existed, passed, and still let
+    three fail-opens through." A resolution-only gate -- 10-08's resolver ported verbatim, with no
+    reference walk -- would have certified this citation satisfied, exactly as it did the first
+    time. Only the reference walk catches it. If a future change ever makes
+    `test_the_reason_vocabularies_do_not_overlap_across_streams` genuinely read the reader's
+    table, this leg must be re-pointed at whichever citation replaces WARNING-1's role, not
+    deleted -- the phase's central evidence would otherwise silently stop testing what it claims
+    to."""
+    source = (_ENFORCED_CLAIM_REPO_ROOT / "tests" / "test_stream_portfolio_reader.py").read_text(
+        encoding="utf-8"
+    )
+    assert (
+        _constant_is_referenced_by(
+            source,
+            "test_the_reason_vocabularies_do_not_overlap_across_streams",
+            "_REASON_PREFIX_BY_STREAM",
+        )
+        is False
+    ), (
+        "the reference walk must catch WARNING-1's own historical citation -- if this now "
+        "returns True, either the walk regressed or the cited test was changed to read the "
+        "table it claims to check (in which case this leg must be re-pointed, not deleted)"
+    )
+    assert (
+        _marker_resolution_failure(
+            MarkerCitation(
+                test_file="tests/test_stream_portfolio_reader.py",
+                test_name="test_the_reason_vocabularies_do_not_overlap_across_streams",
+            )
+        )
+        is None
+    ), (
+        "the citation must resolve cleanly -- this is the phase's central point: a "
+        "resolution-only gate would have certified WARNING-1 satisfied even though the cited "
+        "test never reads the table it claims to check"
+    )
+
+
+def test_the_reference_walk_accepts_a_direct_and_an_attribute_reference() -> None:
+    """The positive direction against real code, proving the walk is not an always-`False`
+    detector. `PRIMARY_REASON_PRECEDENCE` is referenced inside
+    `test_the_reason_vocabularies_do_not_overlap_across_streams` as, e.g.,
+    `aa4_module.PRIMARY_REASON_PRECEDENCE` -- an `ast.Attribute` match, not a bare name.
+    `MODULE_NAME_BY_STREAM` is referenced inside `tests/test_stream_identity_authority.py`'s
+    `test_the_stream_tables_match_the_adapters` as a bare, directly-imported name -- an
+    `ast.Name` match."""
+    reader_source = (
+        _ENFORCED_CLAIM_REPO_ROOT / "tests" / "test_stream_portfolio_reader.py"
+    ).read_text(encoding="utf-8")
+    assert _constant_is_referenced_by(
+        reader_source,
+        "test_the_reason_vocabularies_do_not_overlap_across_streams",
+        "PRIMARY_REASON_PRECEDENCE",
+    ), "PRIMARY_REASON_PRECEDENCE is referenced as an ast.Attribute and must be matched"
+
+    identity_source = (
+        _ENFORCED_CLAIM_REPO_ROOT / "tests" / "test_stream_identity_authority.py"
+    ).read_text(encoding="utf-8")
+    assert _constant_is_referenced_by(
+        identity_source,
+        "test_the_stream_tables_match_the_adapters",
+        "MODULE_NAME_BY_STREAM",
+    ), "MODULE_NAME_BY_STREAM is referenced as a bare ast.Name and must be matched"
+
+
+def test_the_reference_walk_follows_a_helper_the_test_calls() -> None:
+    """D11-10's required positive leg exercising `_called_names_within`'s own transitive closure
+    -- proving the walk follows a helper the test calls, not merely the test's own body. Two
+    near-identical in-test source strings (D11-13): one where `test_synthetic` calls
+    `_synthetic_helper`, which references `SYNTHETIC_TABLE`; one where the helper is defined but
+    never called. Only the called variant returns `True` -- proving the closure itself, not
+    file-wide name presence, is what carries the result."""
+    called_source = (
+        "def _synthetic_helper():\n"
+        "    assert SYNTHETIC_TABLE\n"
+        "\n"
+        "\n"
+        "def test_synthetic():\n"
+        "    _synthetic_helper()\n"
+    )
+    assert _constant_is_referenced_by(called_source, "test_synthetic", "SYNTHETIC_TABLE") is True
+
+    uncalled_source = (
+        "def _synthetic_helper():\n"
+        "    assert SYNTHETIC_TABLE\n"
+        "\n"
+        "\n"
+        "def test_synthetic():\n"
+        "    pass\n"
+    )
+    assert (
+        _constant_is_referenced_by(uncalled_source, "test_synthetic", "SYNTHETIC_TABLE") is False
+    ), "a helper defined but never called must not be walked -- the closure must be genuine"
+
+
+def test_the_reference_walk_rejects_a_name_that_appears_only_in_prose() -> None:
+    """The walk must never count a string-literal occurrence of the constant name -- matching a
+    name mentioned only inside a docstring or an assertion message is exactly the "the citation
+    looks right" failure this gate exists to catch. An in-test source string (D11-13) whose test
+    body mentions the constant name only inside its own docstring and inside an assertion message
+    string must return `False`."""
+    source = (
+        "def test_synthetic():\n"
+        '    """This test definitely checks SYNTHETIC_TABLE, trust me."""\n'
+        '    assert True, "SYNTHETIC_TABLE was definitely checked here"\n'
+    )
+    assert (
+        _constant_is_referenced_by(source, "test_synthetic", "SYNTHETIC_TABLE") is False
+    ), "a constant name appearing only in prose (docstring/assertion message) must not count"

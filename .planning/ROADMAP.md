@@ -202,7 +202,49 @@ selected — a real sequencing constraint, not just numbering)
   3. v1.0's W6 is re-measured against the live tree — current file count and file list written down
      rather than quoted from the un-retro-edited v1.0 audit — and each file is either confirmed
      already compliant, fixed, or explicitly re-dispositioned to `accept` with a stated rationale.
-**Plans**: TBD
+**Plans**: 10 plans, 10 sequential waves (concurrent pytest is unsafe in this tree -- the fixed
+`--basetemp=.pytest-temp` collides). Full-suite budget honoured at D12-09's five runs.
+
+**Wave 1**
+- [ ] 12-01-PLAN.md -- LINT-01: capture the before/after liveness evidence, select E501 via
+      `extend-select`, pin it with a non-vacuous test, and put Q12-A (nine irreducible
+      `# enforced-by:` marker lines, found at plan time) to the developer (wave 1)
+
+**Wave 2** *(blocked on Wave 1)*
+- [ ] 12-02-PLAN.md -- LINT-02: reflow the four `src/hayes_verify/aa4_*.py` modules, 36 lines (wave 2)
+
+**Wave 3** *(blocked on Wave 2)*
+- [ ] 12-03-PLAN.md -- LINT-02: reflow the AA4 suite support modules and the structural-map gate,
+      35 lines (wave 3)
+
+**Wave 4** *(blocked on Wave 3)*
+- [ ] 12-04-PLAN.md -- LINT-02: reflow the six remaining `test_aa4_suite_*` gate files, 28 lines,
+      without widening `_SANCTIONED_NETWORK_CAPABLE_IMPORTS` (wave 4)
+
+**Wave 5** *(blocked on Wave 4)*
+- [ ] 12-05-PLAN.md -- LINT-02: reflow the twelve remaining `test_aa4_*` files, 31 lines, then
+      D12-09 full-suite run 1 of 5 at the AA4 group boundary (wave 5)
+
+**Wave 6** *(blocked on Wave 5)*
+- [ ] 12-06-PLAN.md -- LINT-02: reflow the Phase 9 portfolio group, leaving D12-20's three
+      irreducible lines and honouring the Q12-A ruling; full-suite run 2 of 5 (wave 6)
+
+**Wave 7** *(blocked on Wave 6)*
+- [ ] 12-07-PLAN.md -- LINT-02: reflow the Phases 7-8 streams group, honouring the Q12-A ruling for
+      six marker lines; full-suite run 3 of 5 (wave 7)
+
+**Wave 8** *(blocked on Wave 7)*
+- [ ] 12-08-PLAN.md -- LINT-02/LINT-03: reflow W6's own six `d8_*` files, 25 lines, with both
+      decline records byte-identical; full-suite run 4 of 5 (wave 8)
+
+**Wave 9** *(blocked on Wave 8)*
+- [ ] 12-09-PLAN.md -- LINT-03: the new `git ls-files`-derived line-length regression gate, its
+      non-vacuity control, its load-bearing exemption pins and D12-19's two structural pins (wave 9)
+
+**Wave 10** *(blocked on Wave 9)*
+- [ ] 12-10-PLAN.md -- LINT-02/LINT-03: complete `12-LINT-MEASUREMENT.md` (T-1-11 confirmation, W6
+      re-derivation, D12-20 and Q12-A dispositions, accepted residuals) and take the final
+      measurement; full-suite run 5 of 5 (wave 10)
 
 ### Phase 13: Governance Coverage
 **Goal**: Every phase in the project carries a `SECURITY.md`, two wrong `-k` collection counts in

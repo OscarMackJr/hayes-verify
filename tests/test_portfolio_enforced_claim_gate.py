@@ -818,3 +818,85 @@ def test_the_reference_walk_rejects_a_name_that_appears_only_in_prose() -> None:
     assert (
         _constant_is_referenced_by(source, "test_synthetic", "SYNTHETIC_TABLE") is False
     ), "a constant name appearing only in prose (docstring/assertion message) must not count"
+
+
+# ---------------------------------------------------------------------------------------------
+# Plan 11-07 Task 1: the real-surface enforcing sweep (ROADMAP criterion 3)
+# ---------------------------------------------------------------------------------------------
+
+# A floor, not an `==` pin -- contrast with `_SWEPT_MODULE_STEMS` above, whose D11-14 discipline is
+# equality because the *module* set is closed and hand-enumerable. The *constant* count across
+# those eight modules is genuinely open-ended -- new constants are added over time -- so pinning it
+# by equality would fail this gate on every future addition unrelated to what it exists to check.
+# The measured count as of this plan is 115 (11-CLAIM-INVENTORY.md § Measurement).
+_MINIMUM_SWEPT_CONSTANTS: Final[int] = 100
+
+
+def test_every_claimed_module_level_constant_names_a_test_that_reads_it() -> None:
+    """T-11-07-a/b's enforcing check -- the continuous form of CONTROL-03's own analyser, run for
+    real against the eight swept modules rather than only against synthetic in-test sources. Every
+    module-level constant whose attached claim text matches the frozen claim-phrase vocabulary must
+    carry an `# enforced-by:` marker whose named test both resolves against the real collected test
+    surface and, per the reference walk, genuinely reads the constant it cites -- resolution alone,
+    the WARNING-1 shape, is not enough (`test_the_reference_walk_catches_the_warning_one_historical_
+    citation` above proves why).
+
+    **Observed to fail before it passed.** Run against the tree as left by plan 11-04 -- before
+    plans 11-05 through 11-07 touch any of the eight modules' comments -- this test reported
+    exactly the nine offenders `11-CLAIM-INVENTORY.md`'s Per-Hit Disposition table records as rows
+    1-9 (rows 10-12 were already dispositioned by plans 11-05 and 11-06, ahead of this plan in wave
+    order). That failing run and its verbatim output are recorded in `11-07-SUMMARY.md`, not here
+    -- this docstring states the fact of the observation, not its evidence, so a future reader does
+    not have to trust an assertion this file could not itself still carry once the tree turned
+    green.
+    """
+    files = _swept_module_files()
+    all_constants: list[ModuleConstant] = []
+    offenders: dict[str, str] = {}
+
+    for path in files:
+        source_text = path.read_text(encoding="utf-8")
+        constants = _module_level_constants(source_text, path.stem)
+        all_constants.extend(constants)
+        for constant in constants:
+            if not _claim_phrases_in(constant.claim_text):
+                continue
+            key = f"{constant.module_stem}.{constant.name}"
+            citations = _enforced_by_markers_in(constant.claim_text)
+            if not citations:
+                offenders[key] = "claims enforcement but carries no enforced-by marker"
+                continue
+            reason: str | None = None
+            for citation in citations:
+                failure = _marker_resolution_failure(citation)
+                if failure is not None:
+                    reason = failure
+                    break
+                test_path = _ENFORCED_CLAIM_REPO_ROOT / citation.test_file
+                test_source = test_path.read_text(encoding="utf-8")
+                if not _constant_is_referenced_by(test_source, citation.test_name, constant.name):
+                    reason = (
+                        f"marker names {citation.test_file}::{citation.test_name}, which "
+                        f"resolves but never references {constant.name}"
+                    )
+                    break
+            if reason is not None:
+                offenders[key] = reason
+
+    assert len(files) == 8, (
+        f"expected exactly 8 swept module files, found {len(files)} -- a sweep that reached "
+        "fewer modules than the declared surface proves nothing about the modules it never "
+        "examined"
+    )
+    assert len(all_constants) >= _MINIMUM_SWEPT_CONSTANTS, (
+        f"expected at least {_MINIMUM_SWEPT_CONSTANTS} module-level constants examined, found "
+        f"{len(all_constants)} -- a sweep that reached fewer constants than this floor proves "
+        "nothing; an extractor that silently returned less than expected must not be trusted "
+        "just because the offender mapping below happens to be empty"
+    )
+    assert offenders == {}, (
+        "the following module-level constants claim enforcement but the claim does not hold, "
+        "per 11-CLAIM-INVENTORY.md's recorded per-hit disposition table -- fix each by adding an "
+        "`# enforced-by:` marker or rewording the claim, never by loosening the claim-phrase "
+        f"vocabulary: {dict(sorted(offenders.items()))}"
+    )

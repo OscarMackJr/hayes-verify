@@ -120,11 +120,17 @@ _ADAPTERS: Final[dict[str, _EnvelopeBuilder]] = {
     "cpp3": build_cpp3_stream_envelope,
 }
 
-# D7-07's reason-code namespace prefixes, one per stream. Disjointness and totality (every code in
-# every stream's PRIMARY_REASON_PRECEDENCE starts with exactly its own prefix) is asserted and
-# shipped as tests/test_stream_portfolio_reader.py::
-# test_the_reason_vocabularies_do_not_overlap_across_streams -- this module reuses that already-
-# proven prefix table rather than building a second one.
+# D7-07's reason-code namespace prefixes, one per stream, hand-declared here rather than derived
+# at import time so this module keeps its existing import shape. Each entry is pinned `==` by
+# tests/test_stream_portfolio_reader.py::test_the_readers_reason_prefix_table_equals_the_derived_adapter_prefixes
+# to a prefix derived twice and independently from that stream's own adapter's
+# PRIMARY_REASON_PRECEDENCE -- a longest-common-prefix derivation and a structural
+# `^(PORT_[A-Z0-9]+_)` extraction, themselves pinned `==` to each other before either is compared
+# to this table. The pin's own capacity to fail is demonstrated, not merely claimed, by
+# ::test_the_prefix_derivation_fires_on_a_mutated_adapter_reason_code. This table gates
+# `_verify_envelope_provenance` below at runtime, so a drift here is a live control failure, not
+# documentation hygiene.
+# enforced-by: tests/test_stream_portfolio_reader.py::test_the_readers_reason_prefix_table_equals_the_derived_adapter_prefixes
 _REASON_PREFIX_BY_STREAM: Final[dict[str, str]] = {
     "aa4": "PORT_AA4_",
     "ruby": "PORT_RB_",
@@ -132,8 +138,8 @@ _REASON_PREFIX_BY_STREAM: Final[dict[str, str]] = {
 }
 
 # stream_id -> that stream's own adapter's ARTIFACT_PATHS, read directly from each pure adapter
-# module rather than duplicated as a fourth literal copy here. An identity entry's declared_by must
-# be a member of its own stream's set, never another stream's.
+# module rather than re-declared as a fourth literal copy here. An identity entry's declared_by
+# must be a member of its own stream's set, never another stream's.
 _ARTIFACT_PATHS_BY_STREAM: Final[dict[str, tuple[str, ...]]] = {
     "aa4": stream_adapter_aa4.ARTIFACT_PATHS,
     "ruby": stream_adapter_ruby.ARTIFACT_PATHS,

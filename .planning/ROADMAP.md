@@ -166,7 +166,7 @@ certification gate both appear in this phase's checks too)
 Plans:
 **Wave 1**
 - [x] 11-01-PLAN.md — CONTROL-01: two-derivation reason-prefix oracle pinned `==` to the reader's table, with its mutation and degeneracy controls (wave 1)
-- [ ] 11-02-PLAN.md — CONTROL-03: new gate file, eight-module discovery pin, constant/claim-text analyser, frozen claim vocabulary, marker parser (wave 1)
+- [x] 11-02-PLAN.md — CONTROL-03: new gate file, eight-module discovery pin, constant/claim-text analyser, frozen claim vocabulary, marker parser (wave 1)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 11-03-PLAN.md — CONTROL-03: marker resolution plus the constant-name reference walk, with the real WARNING-1 historical negative leg (wave 2)
@@ -266,7 +266,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14
 | 8. Identity Preservation & Non-Substitution | v2.0 | 7/7 | Complete | 2026-09-02 |
 | 9. Coverage Matrix & Portfolio Certification Gate | v2.0 | 7/7 | Complete | 2026-09-03 |
 | 10. Envelope Boundary Agreement | v2.1 | 10/10 | Complete    | 2026-09-04 |
-| 11. Controls That Actually Enforce | v2.1 | 1/8 | In Progress|  |
+| 11. Controls That Actually Enforce | v2.1 | 2/8 | In Progress|  |
 | 12. Lint Enforcement | v2.1 | 0/TBD | Not started | - |
 | 13. Governance Coverage | v2.1 | 0/TBD | Not started | - |
 | 14. v1.0 Debt Triage | v2.1 | 0/TBD | Not started | - |

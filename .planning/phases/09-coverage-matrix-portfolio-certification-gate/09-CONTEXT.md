@@ -396,8 +396,17 @@ recorded in `<specifics>` rather than decided here.
   no production module calls it, and `stream_identity_authority.py`'s own module docstring is this
   claim's canonical, up-to-date statement, naming the production protection that runs instead.
   *(Corrected by plan 11-08, D11-07 — this clause previously implied production consumption of
-  `evaluate_claim` by Phase 9's gate; measured, the predicate has exactly one call site anywhere and
-  it is the test cited above.)*
+  `evaluate_claim` by Phase 9's gate; measured, no production module calls it. Re-corrected
+  2026-09-05, per the phase-11 verifier's finding — the intervening text here additionally claimed
+  "exactly one call site, anywhere [in this repository]" (comma inserted so this correction does not
+  itself reproduce the false claim's exact wording), which is checkably false:
+  `evaluate_claim` is called seventeen times across `tests/`, fifteen of them inside its own
+  dedicated unit-test file, `tests/test_stream_identity_authority.py`. The claim this repository
+  actually enforces, restated above, is narrower: no module under `src/hayes_verify/` imports or
+  calls `evaluate_claim`, and every call site lives under `tests/` — pinned by
+  `tests/test_stream_identity_authority.py::
+  test_no_production_module_imports_the_stream_identity_authority`. Full disclosure:
+  `11-CONTROL-DECISIONS.md` § Section 7.)*
 - `schemas/stream_portfolio_envelope.schema.json` — schema_version `1.1.0`, twelve required
   properties, `additionalProperties: false`, `$defs.identity_covering_the_five_kinds` with five
   `contains`/`minContains: 1`/`maxContains: 1` arms. D9-01's cells derive from `identity`,

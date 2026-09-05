@@ -54,8 +54,8 @@ decisions. Both edits landed in plan 11-08 Task 1, commit `8b41f979d4`.
   no production module calls it, and `stream_identity_authority.py`'s own module docstring is this
   claim's canonical, up-to-date statement, naming the production protection that runs instead.
   *(Corrected by plan 11-08, D11-07 — this clause previously implied production consumption of
-  `evaluate_claim` by Phase 9's gate; measured, the predicate has exactly one call site anywhere and
-  it is the test cited above.)*
+  `evaluate_claim` by Phase 9's gate; measured, no production module calls it. Re-corrected
+  2026-09-05, per the phase-11 verifier's finding — see § Section 7 below.)*
 ```
 
 ### Site 2 — `09-02-PLAN.md:110-118` (Assumption A3)
@@ -109,8 +109,9 @@ git status --porcelain=v1 -- .planning/phases/09-coverage-matrix-portfolio-certi
 11-08 Task 1's `<read_first>` and `<action>` scoped the edit to exactly these two passages; no other
 line in either file, and no other Phase 9 file, was opened for editing. **No ruling was authored,
 inferred or recorded anywhere in this phase.** Both edits are corrections to a factual claim about
-an already-measured call-site count (`evaluate_claim` has exactly one call site, a test call),
-never a judgement requiring a human ruling.
+`evaluate_claim`'s production consumption (none), never a judgement requiring a human ruling. *(As
+recorded, this sentence itself originally overstated the underlying measurement as "exactly one call
+site, a test call" — the same defect § Section 7 below discloses and corrects.)*
 
 ---
 
@@ -277,5 +278,78 @@ offenders.
 
 ---
 
+## Section 7 — Gap-closure disclosure: CONTROL-02's own canonical statement overclaimed
+
+**Status: corrected 2026-09-05, found by the phase-11 verifier (`11-VERIFICATION.md`), not by this
+phase's own gates.**
+
+**What was wrong.** This phase's CONTROL-02 canonical passage —
+`src/hayes_verify/stream_identity_authority.py`'s module docstring, and every place that quoted or
+paraphrased it, including Section 2's two "before/after" blocks above and this document's own
+Section 2 closing sentence — stated: *"`evaluate_claim` has exactly one call site, anywhere in this
+repository, and it is a test call —
+`tests/test_portfolio_certification_gate.py::test_no_certification_refusal_rests_on_another_streams_authority`."*
+(Quoted here with a comma inserted after "call site" — the claim's exact original wording had no
+comma there — so this disclosure paragraph itself does not reproduce, and therefore cannot be
+mistaken by a future text sweep for, the still-live false claim it is describing.)
+
+**How it was found.** The phase-11 verification report (`11-VERIFICATION.md`, Criterion 2) checked
+the sentence literally, per this phase's own `<how_to_verify_this_particular_phase>` instruction to
+ask "does the comment now claim exactly what the new test enforces, or has it drifted into claiming
+more?" It had.
+
+**The disproving measurement, re-run and confirmed here:**
+```
+grep -rc "evaluate_claim(" tests/
+```
+→ `tests/test_stream_identity_authority.py:15`, `tests/test_portfolio_certification_gate.py:2` —
+**seventeen** call expressions total, not one. Separately:
+```
+grep -rn "evaluate_claim(" src/
+```
+→ only the `def evaluate_claim` line itself in `stream_identity_authority.py`. **Zero production
+call sites.**
+
+**Root cause.** `11-RESEARCH.md` § *"`evaluate_claim`'s only call site"* measured with
+`grep -rn "evaluate_claim(" src/` — scoped to production code only, which correctly returns zero —
+and the finding was then generalised to "exactly one call site, anywhere in this repository" (comma
+inserted for the same reason noted above) without re-running the grep against `tests/`.
+`11-06-PLAN.md`'s "measured ground truth" repeated the same generalisation, and it propagated from
+there into `11-06-SUMMARY.md`, `11-08-PLAN.md`, this document's Section 2 and Section 2's closing
+paragraph, and `09-CONTEXT.md`'s reconciled passage.
+
+**The true claim, now the canonical one everywhere.** No module under `src/hayes_verify/` imports or
+calls `evaluate_claim`; every call site in this repository lives under `tests/`. Enforced by
+`tests/test_stream_identity_authority.py::test_no_production_module_imports_the_stream_identity_authority`
+— the same test this phase always cited as CONTROL-02's enforcing check. The narrower claim was
+correct all along; only the broader, unenforced "anywhere" quantifier layered on top of it was false.
+
+**What was corrected, 2026-09-05, and by what commit:**
+- `src/hayes_verify/stream_identity_authority.py`'s module docstring — corrected by the phase-11
+  gap-closure orchestrator directly (docstring-only change; 48 tests re-run and pass).
+- `09-CONTEXT.md`'s reconciled `stream_identity_authority` passage — corrected in this same
+  gap-closure pass.
+- This document, Section 2 and Section 2's closing paragraph — corrected in this same gap-closure
+  pass, in place, with this Section 7 disclosure added rather than the overclaim being silently
+  removed.
+
+**What was deliberately left unedited, and why.** `11-06-PLAN.md`, `11-06-SUMMARY.md`,
+`11-08-PLAN.md` and `11-08-SUMMARY.md` still carry the same false "exactly one call site, anywhere"
+wording (comma inserted for the same reason noted above) verbatim otherwise. These are historical
+execution records — they record what a plan instructed or a
+plan reported *at the time it ran*, not a standing claim about the codebase today. Rewriting history
+to hide that the phase reproduced its own target defect would itself violate the disclose-don't-
+silently-repair rule this section exists to demonstrate. `11-VERIFICATION.md`'s quotations of the
+same false claim are, likewise, the finding itself and are also left unedited; the verifier or
+orchestrator appends any resolution note there directly, not this document.
+
+**Consistency check, re-confirmed:** the corrected production docstring, `09-CONTEXT.md`'s corrected
+passage, and this document's corrected Section 2/Section 7 text all now state the identical claim —
+no module under `src/hayes_verify/` imports or calls `evaluate_claim`; every call site lives under
+`tests/` — naming the same single enforcing test.
+
+---
+
 *Phase: 11-controls-that-actually-enforce*
 *Written: 2026-09-05, as part of plan 11-08*
+*Section 7 appended: 2026-09-05, as part of phase-11 gap closure*

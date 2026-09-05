@@ -200,6 +200,52 @@ plan `10-09` and has nothing to do with lint.
   Convention inherited from D11-04 / plan `10-10`; that phase's AST gate scopes to the Phase 10 test
   file, so this is convention rather than enforcement here.
 
+### Decided at plan time — 2026-09-05, after research
+
+Two questions `12-RESEARCH.md` surfaced but deliberately did not resolve (§"What I could not
+determine") were put to the developer during `/gsd:plan-phase 12` and ruled on. Both are locked.
+
+- **D12-19: The D12-14/15/16 line-length gate lives in a new file whose name does NOT start with
+  `aa4_` / `test_aa4_`** — e.g. `tests/test_lint_line_length_regression.py` (exact name the
+  planner's). Rationale: `_derive_aa4_suite_surface()` (`tests/test_aa4_suite_offline.py:521-553`)
+  keys membership on exactly that filename prefix, so a differently-named file is never discovered
+  and `test_suite_wide_network_capable_imports_are_confined` is **structurally** unaffected by the
+  new `subprocess` import. No shipped Phase 5 file is edited at all — the strictest reading of
+  copy-and-scope-never-widen. **This overrides any reading of D12-04 that would place the
+  `subprocess`-using gate in `tests/test_aa4_suite_lint.py`.** D12-04 still stands for the
+  LINT-01 E501 config pin, which uses `tomllib` only and imports no `subprocess` — that pin stays
+  in `tests/test_aa4_suite_lint.py` beside `:257` exactly as D12-04 says.
+  *Rejected — keeping the gate in `tests/test_aa4_suite_lint.py` and widening
+  `_SANCTIONED_NETWORK_CAPABLE_IMPORTS["tests/test_aa4_suite_lint.py"]` from `frozenset({"importlib"})`
+  to `frozenset({"importlib", "subprocess"})` (`tests/test_aa4_suite_offline.py:435-456`):*
+  precedent-consistent — that file's own 90-line comment block (`:326-434`) documents five prior
+  rounds of measure-and-widen and calls it required practice, and it touches shipped *data* rather
+  than shipped *logic*. Rejected because the alternative requires touching nothing shipped at all.
+  Cost accepted: Phase 12's lint gates live in two files rather than one.
+  **Consequence the plan must carry:** no task widens `_SANCTIONED_NETWORK_CAPABLE_IMPORTS`, and the
+  new gate file's name must be asserted somewhere to not begin with those prefixes, or the exemption
+  is a fact nothing protects. Closes research threat T-12-7 by route (a).
+
+- **D12-20: The three irreducible lines are dispositioned `accept`, with the measured rationale
+  recorded in `12-LINT-MEASUREMENT.md`.** They are
+  `tests/test_portfolio_envelope_boundary_agreement.py:343`, `:791`, `:1350` — zero-parameter test
+  functions already using the return-type-continuation trick, whose bare `def <name>():` form
+  measures 107 / 105 / 104 characters from the identifier alone. No reflow technique reaches them;
+  D12-08's "restructure, never suppress" has no path here, and this is a gap between that locked
+  decision and measured reality rather than an oversight. The record must name all three lines, give
+  this rationale, and state plainly that ROADMAP SC2's *"every E501 violation ... is corrected"* has
+  exactly three named, argued exceptions — not an unexplained shortfall. **`accept` here means a
+  written disposition, not a `# noqa: E501`** — D12-08's no-new-suppression rule is untouched and
+  `test_the_only_ruff_suppression_is_the_documented_one` stays green.
+  *Rejected — renaming the three functions:* satisfies SC2 with zero exceptions, but each name is
+  cited across multiple shipped, closed governance records (`10-BOUNDARY-DECISIONS.md`,
+  `10-09-SUMMARY.md`, `10-10-SUMMARY.md`, `11-RESEARCH.md`, `11-PATTERNS.md`) and is resolved as an
+  exact string by the citation gate at `test_portfolio_envelope_boundary_agreement.py:2421-2539`.
+  A rename is a larger governance action, requiring D11-07 disclosure, than three lines warrant.
+  *Rejected — deferring the three to Phase 14:* leaves SC2 visibly unmet at phase close with the
+  resolution owned by a phase CONTEXT.md § Deferred Ideas says not to pre-empt.
+  Closes research threat T-12-8.
+
 </decisions>
 
 <canonical_refs>

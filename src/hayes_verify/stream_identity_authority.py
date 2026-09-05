@@ -36,6 +36,31 @@ input, and every non-dict envelope propagated an `AttributeError` out of `evalua
 This module forms no view about whether any assertion is true. It decides whose authority a claim
 rests on, never whether the claim is correct -- reference integrity, not result adjudication
 (D7-12, D7-13), applied here to authority binding rather than to citation hashes.
+
+**CONTROL-02: `evaluate_claim`'s test-tier-only consumption, stated once, here (D11-06).**
+`evaluate_claim` has exactly one call site anywhere in this repository, and it is a test call --
+`tests/test_portfolio_certification_gate.py::
+test_no_certification_refusal_rests_on_another_streams_authority`. That is **deliberate, not an
+oversight** (D11-05): no production module calls this predicate, and none should.
+
+Two wirings were considered and both are closed. A caller inside `stream_portfolio_reader` would
+manufacture a `Claim` at read time and add a new refusal path to a shipped, fail-closed layer whose
+recorded `BLOCKED` outcome is already load-bearing. A caller inside `portfolio_certification_gate`
+would break that module's own exact `{__future__, typing}` import-closure pin, itself a shipped,
+named, passing test. Neither cost was worth paying to reach a predicate that is already exercised,
+at the test tier, against the real Ruby record.
+
+The production protection that runs instead, in its place, is
+`stream_portfolio_reader._verify_envelope_provenance`'s `declared_by`-membership leg and its
+reason-code-namespace leg, together with `portfolio_certification_gate`'s own checks -- not this
+module's predicate, reimplemented in each reader at the boundary it actually guards.
+
+A claim about an absence is exactly the shape this phase exists to close, so the absence is pinned
+by a named test rather than left as prose: `tests/test_stream_identity_authority.py::
+test_no_production_module_imports_the_stream_identity_authority`. The day a production caller is
+added, that test turns the suite red on the same change, and this paragraph must be updated with
+it -- rather than being left to quietly become false, which is exactly how GAP-2 arose the first
+time.
 """
 
 from __future__ import annotations
@@ -48,9 +73,10 @@ STREAM_IDS: Final[tuple[str, str, str]] = ("aa4", "ruby", "cpp3")
 # Duplicated here rather than imported from the three adapters, because importing any adapter (or
 # the reader) would break this module's own import closure of exactly `{__future__, typing}`.
 # `test_the_stream_tables_match_the_adapters` (tests/test_stream_identity_authority.py, created by
-# plan 08-06 Task 2) cross-checks all three of these tables against the adapters' own constants --
-# the same duplicate-then-cross-check discipline `PINNED_COMMIT` and `ARTIFACT_PATHS` already carry
-# on every stream adapter.
+# plan 08-06 Task 2, strengthened by plan 11-06) cross-checks all three of these tables against the
+# adapters' own constants by equality -- the same duplicate-then-cross-check discipline
+# `PINNED_COMMIT` and `ARTIFACT_PATHS` already carry on every stream adapter.
+# enforced-by: tests/test_stream_identity_authority.py::test_the_stream_tables_match_the_adapters
 MODULE_NAME_BY_STREAM: Final[dict[str, str]] = {
     "aa4": "stream_adapter_aa4",
     "ruby": "stream_adapter_ruby",

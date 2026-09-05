@@ -30,13 +30,19 @@ scope to `09-*-PLAN.md` under Phase 9's own planning directory and to `src/`/`sc
 respectively -- neither glob reaches this file. This file's own scoped bare-`python` check and its
 verdict-token disposition are supplied later in this phase (plan 11-07), not here and not inherited.
 
-**What this plan builds, and what it does not.** This file carries the eight-module discovery pin
-(D11-14), the module-level-constant-plus-attached-claim-text analyser, the frozen claim-phrase
-vocabulary (D11-09), and the `# enforced-by:` marker parser -- each with its own non-vacuity leg,
-per this repository's standing rule that a control never observed to fire proves nothing
-(`CLAUDE.md`). It does **not** yet resolve a marker's named test against the real collected test
-surface, walk that test's own call graph for a genuine name-reference to the constant, or run the
-analyser against the real eight-module surface -- those are plan 11-03's and plan 11-07's halves.
+**What this file carries, and what it does not (updated by plan 11-03).** Plan 11-02 built the
+eight-module discovery pin (D11-14), the module-level-constant-plus-attached-claim-text analyser,
+the frozen claim-phrase vocabulary (D11-09), and the `# enforced-by:` marker parser. Plan 11-03
+(this addition) built marker *resolution* against the real collected test surface
+(`_marker_resolution_failure`) and the constant-name reference walk (D11-10,
+`_constant_is_referenced_by`), following helpers the named test calls -- proven against the real
+historical WARNING-1 citation, which resolves cleanly and is still caught, discharging
+`11-VALIDATION.md`'s first historical regression case. Each of these carries its own non-vacuity
+leg, per this repository's standing rule that a control never observed to fire proves nothing
+(`CLAUDE.md`). It does **not** yet run the analyser, resolver, and reference walk together against
+the real eight-module surface as an *enforcing* (not merely measuring) sweep -- that is plan
+11-07's half, which also supplies this file's own scoped bare-`python` check and verdict-token
+disposition.
 """
 
 from __future__ import annotations

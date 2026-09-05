@@ -38,8 +38,12 @@ rests on, never whether the claim is correct -- reference integrity, not result 
 (D7-12, D7-13), applied here to authority binding rather than to citation hashes.
 
 **CONTROL-02: `evaluate_claim`'s test-tier-only consumption, stated once, here (D11-06).**
-`evaluate_claim` has exactly one call site anywhere in this repository, and it is a test call --
-`tests/test_portfolio_certification_gate.py::
+No module under `src/hayes_verify/` imports or calls `evaluate_claim` -- every call site in this
+repository lives under `tests/`. That absence carries its own named test,
+`tests/test_stream_identity_authority.py::
+test_no_production_module_imports_the_stream_identity_authority`, so a later production caller turns
+the suite red instead of letting this paragraph quietly go false. The consumer that motivated D8-10
+is `tests/test_portfolio_certification_gate.py::
 test_no_certification_refusal_rests_on_another_streams_authority`. That is **deliberate, not an
 oversight** (D11-05): no production module calls this predicate, and none should.
 

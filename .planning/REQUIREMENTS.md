@@ -45,7 +45,7 @@ for the *continuous* check that would have caught it.
 
 ### Controls That Actually Enforce — closes WARNING-1, GAP-2
 
-- [x] **CONTROL-01**: `stream_portfolio_reader._REASON_PREFIX_BY_STREAM` is genuinely cross-checked
+- [ ] **CONTROL-01**: `stream_portfolio_reader._REASON_PREFIX_BY_STREAM` is genuinely cross-checked
       against the adapters' own constants, so a typo in one prefix turns a test red. Its comment
       describes what the check actually does. The table gates `_verify_envelope_provenance` in
       production, so this is a live control, not documentation hygiene

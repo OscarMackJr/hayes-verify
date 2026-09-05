@@ -39,10 +39,27 @@ the frozen claim-phrase vocabulary (D11-09), and the `# enforced-by:` marker par
 historical WARNING-1 citation, which resolves cleanly and is still caught, discharging
 `11-VALIDATION.md`'s first historical regression case. Each of these carries its own non-vacuity
 leg, per this repository's standing rule that a control never observed to fire proves nothing
-(`CLAUDE.md`). It does **not** yet run the analyser, resolver, and reference walk together against
-the real eight-module surface as an *enforcing* (not merely measuring) sweep -- that is plan
-11-07's half, which also supplies this file's own scoped bare-`python` check and verdict-token
-disposition.
+(`CLAUDE.md`). Plan 11-07 (below) runs the analyser, resolver, and reference walk together against
+the real eight-module surface as an *enforcing* (not merely measuring) sweep.
+
+**Plan 11-07: this file's own interpreter-binding check, and the disclosed verdict-token
+non-coverage.** Run this file with
+`./.venv/Scripts/python.exe -m pytest tests/test_portfolio_enforced_claim_gate.py -q` -- always
+bound to this repository's own venv, never bare `python` (T-1-28): a sibling worktree at
+`C:\\temp\\standars\\hayes-aa4-runtime-promotion\\src` shadows `hayes_verify` on the system
+interpreter, so a bare invocation silently analyses and tests the wrong tree. This file names its
+own bare-`python` check, `test_this_gate_file_names_no_bare_python_invocation` below, rather than
+inheriting one, because D11-12's premise that Phase 9's sweeps already reach a new
+`portfolio_`-stemmed test file is only true for the name-marker-collision sweep documented above;
+Phase 9's interpreter-binding sweep is scoped to its own `09-*-PLAN.md` documents and does not
+reach this file. The check imports `_bare_python_invocations`/`_python_invocations` bare from
+`tests/test_d8_closure_interpreter_binding.py` and scopes them to this one file, never widening
+Phase 6's or Phase 9's scanner onto `tests/` generally. Phase 9's two verdict-token sweeps
+(rooted at `src/` and `schemas/`) are separately, deliberately **not** reproduced here -- an
+`accept` disposition, recorded in `11-CLAIM-INVENTORY.md` and plan 11-08's decision record: D9-05's
+ban exists so production artifacts and schemas never emit a portfolio verdict, and a test file
+emits no artifact and reaches no reader of a verdict, so extending that ban to `tests/` would widen
+a closed phase's rationale rather than copy-and-scope it.
 """
 
 from __future__ import annotations
@@ -53,6 +70,7 @@ from pathlib import Path
 from typing import Final, NamedTuple
 
 from test_aa4_suite_lint import _PRIOR_PHASE_NAME_MARKERS
+from test_d8_closure_interpreter_binding import _bare_python_invocations, _python_invocations
 
 # Imported rather than re-derived (11-PATTERNS.md's import-don't-copy rule): these four are
 # generic analysis primitives with no phase-specific knowledge baked in -- 10-06's call-graph
@@ -899,4 +917,46 @@ def test_every_claimed_module_level_constant_names_a_test_that_reads_it() -> Non
         "per 11-CLAIM-INVENTORY.md's recorded per-hit disposition table -- fix each by adding an "
         "`# enforced-by:` marker or rewording the claim, never by loosening the claim-phrase "
         f"vocabulary: {dict(sorted(offenders.items()))}"
+    )
+
+
+# ---------------------------------------------------------------------------------------------
+# Plan 11-07 Task 3: this gate file's own interpreter-binding check (T-11-07-g/i)
+# ---------------------------------------------------------------------------------------------
+
+
+def test_this_gate_file_names_no_bare_python_invocation() -> None:
+    """T-11-07-g's enforcing check. Imports `_bare_python_invocations` and `_python_invocations`
+    bare from `tests/test_d8_closure_interpreter_binding.py` -- never copied, so this file itself
+    contains no fresh definition of either helper -- and scopes them to this one file,
+    `(Path(__file__).resolve(),)`, following this repository's copy-and-scope-never-widen
+    convention (T-11-07-i): this does not widen Phase 6's or Phase 9's scanner onto `tests/`
+    generally, and does not scan any file this phase does not own.
+
+    A file whose whole job is enforcing interpreter binding across the eight swept modules must not
+    itself instruct a reader to run a bare `python` -- doing so would reintroduce T-1-28 (a sibling
+    worktree at `C:\\temp\\standars\\hayes-aa4-runtime-promotion\\src` shadows `hayes_verify` on the
+    system interpreter) in the one file whose job is to catch exactly that.
+
+    The non-vacuity leg matters as much as the positive assertion: a file containing no interpreter
+    invocation at all would pass the first assertion vacuously, proving nothing. This module's own
+    docstring names its own bound run command
+    (`./.venv/Scripts/python.exe -m pytest tests/test_portfolio_enforced_claim_gate.py -q`), so the
+    scan is guaranteed non-vacuous rather than merely observed to be so today.
+    """
+    own_file = (Path(__file__).resolve(),)
+
+    offenders = _bare_python_invocations(own_file)
+    assert offenders == [], (
+        "this gate file itself names a bare `python` invocation -- T-1-28: a sibling worktree at "
+        "C:\\temp\\standars\\hayes-aa4-runtime-promotion\\src shadows hayes_verify on the system "
+        f"interpreter, so this must always be ./.venv/Scripts/python.exe: {offenders}"
+    )
+
+    invocations = _python_invocations(own_file)
+    bound = [invocation for invocation in invocations if invocation.bound]
+    assert bound, (
+        "this gate file contributes no bound ./.venv/Scripts/python invocation at all -- the "
+        "assertion above would then pass vacuously over a file the scanner never really reached; "
+        "the module docstring must name this file's own bound run command"
     )

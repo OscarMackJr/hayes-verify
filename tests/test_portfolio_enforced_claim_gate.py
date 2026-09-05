@@ -41,8 +41,10 @@ analyser against the real eight-module surface -- those are plan 11-03's and pla
 
 from __future__ import annotations
 
+import ast
+import re
 from pathlib import Path
-from typing import Final
+from typing import Final, NamedTuple
 
 from test_aa4_suite_lint import _PRIOR_PHASE_NAME_MARKERS
 
@@ -152,3 +154,344 @@ def test_the_gate_file_name_clears_every_prior_phase_name_marker() -> None:
     assert colliding == [], (
         f"this gate file's own name collides with prior-phase marker(s): {colliding}"
     )
+
+
+# ---------------------------------------------------------------------------------------------
+# Task 2: the constant-plus-attached-claim-text analyser, the frozen claim vocabulary (D11-09),
+# and the `# enforced-by:` marker parser
+# ---------------------------------------------------------------------------------------------
+
+
+class ModuleConstant(NamedTuple):
+    """One top-level `UPPER_SNAKE`/`_leading_underscore` constant found in a swept module, paired
+    with the whole prose that claims something about it -- the contiguous `#` comment block
+    immediately above it, plus any attribute docstring immediately below it, joined by a single
+    space. `claim_text` is `""` when neither is present."""
+
+    module_stem: str
+    name: str
+    lineno: int
+    claim_text: str
+
+
+# D11-09's frozen vocabulary: the ten word-boundary-anchored stems 11-RESEARCH.md validated,
+# adopted verbatim (11-CONTEXT.md D11-09, recorded in this plan's own frontmatter and again in
+# `11-02-SUMMARY.md`). Typed out, in this order, so `test_the_claim_vocabulary_is_frozen_and_
+# word_boundary_anchored` has a declared side to pin `==` against -- narrowing this tuple to make
+# the gate tractable later is exactly the failure mode this phase exists to prevent.
+_CLAIM_PHRASE_STEMS: Final[tuple[str, ...]] = (
+    r"cross-check\w*",
+    r"duplicat\w*",
+    r"enforc\w*",
+    r"prove[sd]?",
+    r"proven",
+    r"proving",
+    r"verif\w*",
+    r"guarant\w*",
+    r"assert(?:ed|s)?",
+    r"consumed",
+)
+
+# The `\b` anchors are load-bearing, not stylistic: an unanchored `verif` root self-matches this
+# project's own package name `hayes_verify` -- underscore is a `\w` character, so "hayes_verify"
+# carries no internal word boundary for an unanchored root to land on, but the *anchored* pattern
+# below still correctly refuses to match inside it, because `\bverif` requires the character
+# immediately before "verif" to be a non-word character or the start of the string, and in
+# "hayes_verify" that character is "_" -- itself a word character. This false positive was
+# demonstrated in 11-RESEARCH.md against `stream_git_object_provider.py`'s
+# `ALLOWED_GIT_ENV_NAMES` comment.
+_CLAIM_PHRASE_PATTERN: Final[re.Pattern[str]] = re.compile(
+    r"\b(?:" + "|".join(_CLAIM_PHRASE_STEMS) + r")\b", re.IGNORECASE
+)
+
+# Four verbatim claim texts frozen as string literals, transcribed from the pre-retrofit tree
+# (each comment block's lines, `#` markers preserved, joined by a single space -- exactly the
+# shape `_contiguous_comment_block_above` below produces). Frozen copies, deliberately not
+# re-read from the tree, precisely because plans 11-05 through 11-07 reword the originals; a
+# vocabulary later narrowed to stop matching these would be caught here, not discovered live
+# against a tree that has already changed out from under it.
+_HISTORICAL_CLAIM_TEXTS: Final[tuple[str, ...]] = (
+    # `_REASON_PREFIX_BY_STREAM`, src/hayes_verify/stream_portfolio_reader.py:123-127
+    (
+        "# D7-07's reason-code namespace prefixes, one per stream. Disjointness and totality "
+        "(every code in # every stream's PRIMARY_REASON_PRECEDENCE starts with exactly its own "
+        "prefix) is asserted and # shipped as tests/test_stream_portfolio_reader.py:: # "
+        "test_the_reason_vocabularies_do_not_overlap_across_streams -- this module reuses that "
+        "already- # proven prefix table rather than building a second one."
+    ),
+    # `PINNED_COMMIT`, src/hayes_verify/stream_adapter_aa4.py:52-55
+    (
+        '# Pinned identically to schemas/stream_manifest.json\'s own "aa4" entry (D7-01/D7-05). '
+        "This module # cannot read that file -- it is pure -- so the pinned commit and artifact "
+        "paths are declared here # as their own literal constants, deliberately duplicating the "
+        "manifest's data rather than # deriving from it. Task 2's own fixture suite "
+        "cross-checks these constants against the manifest."
+    ),
+    # `MODULE_NAME_BY_STREAM`, src/hayes_verify/stream_identity_authority.py:48-53
+    (
+        "# Duplicated here rather than imported from the three adapters, because importing any "
+        "adapter (or # the reader) would break this module's own import closure of exactly "
+        "`{__future__, typing}`. # `test_the_stream_tables_match_the_adapters` "
+        "(tests/test_stream_identity_authority.py, created by # plan 08-06 Task 2) cross-checks "
+        "all three of these tables against the adapters' own constants -- # the same "
+        "duplicate-then-cross-check discipline `PINNED_COMMIT` and `ARTIFACT_PATHS` already "
+        "carry # on every stream adapter."
+    ),
+    # `ENVELOPE_SCHEMA_VERSION`, src/hayes_verify/portfolio_certification_gate.py:73-81
+    (
+        "# Pinned to the value every stream adapter's own SCHEMA_VERSION constant carries "
+        "# (stream_adapter_{aa4,ruby,cpp3}.py), and to the same value "
+        "portfolio_coverage_matrix.py's own # ENVELOPE_SCHEMA_VERSION pins. This module cannot "
+        "import an adapter without breaking its own # import closure of exactly {__future__, "
+        "typing}, so the value is duplicated here rather than # derived, and cross-checked "
+        "against the adapters' own constants by # tests/test_portfolio_certification_gate.py::"
+        "test_the_certification_gate_tables_match_the_adapters # -- the same "
+        "duplicate-then-cross-check discipline stream_identity_authority.py's own STREAM_IDS/ "
+        "# MODULE_NAME_BY_STREAM tables (and portfolio_coverage_matrix.py's own copies of them) "
+        "already # carry."
+    ),
+)
+
+# D11-09's marker spelling (Claude's discretion, recorded in `11-02-SUMMARY.md`): explicit file
+# plus test name, one test per marker line, the line repeatable if a constant ever needs more
+# than one citation.
+_ENFORCED_BY_PATTERN: Final[re.Pattern[str]] = re.compile(
+    r"#\s*enforced-by:\s*(tests/[A-Za-z0-9_]+\.py)::(test_[a-z0-9_]+)"
+)
+
+
+class MarkerCitation(NamedTuple):
+    """One `# enforced-by: tests/<module>.py::<test_name>` marker match, in source order."""
+
+    test_file: str
+    test_name: str
+
+
+def _contiguous_comment_block_above(lineno: int, source_lines: list[str]) -> str:
+    """Starting at the line immediately above the constant at `lineno` (1-indexed AST `.lineno`,
+    so index `lineno - 2` 0-indexed), walk upward while each line, stripped, still starts with
+    `#`; collect the stripped lines (the `#` itself is kept -- `_enforced_by_markers_in` below
+    needs it still present in the returned text to find an `# enforced-by:` marker inside a claim
+    block), reverse to restore source order, and join with a single space. Joining with a space
+    rather than concatenating is what keeps a claim word intact even when the original comment
+    hyphen-wraps it across two lines (`already-` / `proven` on adjacent lines still reads as the
+    separate token "proven" after the join, which is what the word-boundary claim-phrase pattern
+    needs to see). Returns `""` when the line immediately above the constant is not a comment
+    line at all -- a blank line or a code line stops the walk before it starts, and this is the
+    only way a constant's `claim_text` half can come back empty from this helper."""
+    index = lineno - 2
+    if index < 0 or not source_lines[index].strip().startswith("#"):
+        return ""
+    collected: list[str] = []
+    while index >= 0 and source_lines[index].strip().startswith("#"):
+        collected.append(source_lines[index].strip())
+        index -= 1
+    collected.reverse()
+    return " ".join(collected)
+
+
+def _attribute_docstring_below(index: int, body: list[ast.stmt]) -> str:
+    """`body[index]` is the constant's own statement inside `tree.body`; returns the string value
+    of `body[index + 1]` when that next top-level statement is a bare string-literal `ast.Expr`
+    (an attribute docstring), else `""`. This form has zero instances across the eight swept
+    modules today, and is covered anyway because ROADMAP criterion 3 says a claim may be carried
+    "by comment *or docstring*" -- leaving this form uncovered would create a one-line evasion
+    path: move a claim below the assignment instead of above it, and a comment-only extractor
+    would never see it again."""
+    if index + 1 >= len(body):
+        return ""
+    following = body[index + 1]
+    if (
+        isinstance(following, ast.Expr)
+        and isinstance(following.value, ast.Constant)
+        and isinstance(following.value.value, str)
+    ):
+        return following.value.value
+    return ""
+
+
+def _module_level_constants(source_text: str, module_stem: str) -> tuple[ModuleConstant, ...]:
+    """Every top-level `ast.Assign`/`ast.AnnAssign` in `source_text` whose target is an
+    `ast.Name` that is `UPPER_SNAKE` or a leading-underscore upper name (`id.isupper() or
+    (id.startswith("_") and id.lstrip("_").isupper())`), paired with its attached claim text.
+    Iterates `tree.body` **by index only** -- never `ast.walk` -- so a same-named constant
+    assigned inside a nested function or class body never leaks into the returned tuple; lowercase
+    module-level assignments and non-`Name` targets (e.g. a tuple-unpacking assignment) are
+    skipped the same way. `claim_text` is the comment block above joined with the attribute
+    docstring below, separated by a single space when both are present, and `""` when neither
+    is."""
+    tree = ast.parse(source_text)
+    source_lines = source_text.splitlines()
+    constants: list[ModuleConstant] = []
+    for index, stmt in enumerate(tree.body):
+        if isinstance(stmt, ast.Assign):
+            targets: list[ast.expr] = list(stmt.targets)
+        elif isinstance(stmt, ast.AnnAssign):
+            targets = [stmt.target]
+        else:
+            continue
+        for target in targets:
+            if not isinstance(target, ast.Name):
+                continue
+            name = target.id
+            if not (name.isupper() or (name.startswith("_") and name.lstrip("_").isupper())):
+                continue
+            comment_block = _contiguous_comment_block_above(stmt.lineno, source_lines)
+            docstring = _attribute_docstring_below(index, tree.body)
+            claim_text = " ".join(part for part in (comment_block, docstring) if part)
+            constants.append(
+                ModuleConstant(
+                    module_stem=module_stem, name=name, lineno=stmt.lineno, claim_text=claim_text
+                )
+            )
+    return tuple(constants)
+
+
+def _claim_phrases_in(text: str) -> frozenset[str]:
+    """Lowercased set of every `_CLAIM_PHRASE_PATTERN` match found in `text`."""
+    return frozenset(match.lower() for match in _CLAIM_PHRASE_PATTERN.findall(text))
+
+
+def _enforced_by_markers_in(text: str) -> tuple[MarkerCitation, ...]:
+    """Every `_ENFORCED_BY_PATTERN` match in `text`, in source order, as `MarkerCitation`
+    values."""
+    return tuple(
+        MarkerCitation(test_file=match.group(1), test_name=match.group(2))
+        for match in _ENFORCED_BY_PATTERN.finditer(text)
+    )
+
+
+def test_the_claim_vocabulary_is_frozen_and_word_boundary_anchored() -> None:
+    """T-11-02-c and T-11-02-d's enforcing check. Pins `_CLAIM_PHRASE_STEMS` `==` to a literal
+    written out again here, so narrowing the vocabulary later to make the gate tractable -- the
+    exact failure mode this phase exists to prevent -- fails this test, not merely a code-review
+    read; any genuine change to this tuple must be disclosed in the phase's decision record.
+    Then proves the frozen pattern still fires on all four `_HISTORICAL_CLAIM_TEXTS`, naming
+    whichever one failed, and proves the word-boundary anchoring holds against the demonstrated
+    `hayes_verify` self-match regression."""
+    assert _CLAIM_PHRASE_STEMS == (
+        r"cross-check\w*",
+        r"duplicat\w*",
+        r"enforc\w*",
+        r"prove[sd]?",
+        r"proven",
+        r"proving",
+        r"verif\w*",
+        r"guarant\w*",
+        r"assert(?:ed|s)?",
+        r"consumed",
+    ), (
+        "the claim-phrase vocabulary drifted from its frozen ten-stem pin -- narrowing this "
+        "vocabulary to make the gate tractable is the exact failure mode this phase exists to "
+        "prevent, and any genuine change here must be disclosed in the phase's decision record"
+    )
+
+    for historical_text in _HISTORICAL_CLAIM_TEXTS:
+        assert _claim_phrases_in(historical_text), (
+            f"the frozen claim-phrase pattern no longer fires on a historical claim text: "
+            f"{historical_text!r}"
+        )
+
+    assert _claim_phrases_in("hayes_verify") == frozenset(), (
+        "the vocabulary self-matched this project's own package name -- the word-boundary "
+        "anchoring regressed"
+    )
+    assert (
+        _claim_phrases_in("Copied verbatim from src/hayes_verify/aa4_git_object_provider.py")
+        == frozenset()
+    ), "the vocabulary self-matched a path containing this project's own package name"
+
+
+def test_the_claim_text_extractor_reads_a_block_a_blank_line_boundary_and_an_attribute_docstring() -> (
+    None
+):
+    """T-11-02-e and T-11-02-f's enforcing check. Drives `_module_level_constants` over an
+    in-test Python source string (D11-13) containing: a constant with a six-line comment block
+    above it; a second constant separated from that block by a blank line; a third constant with
+    no comment but a bare string literal immediately below it; a lowercase module-level
+    assignment; and a constant assigned inside a function body. Asserts the first constant's
+    `claim_text` carries wording from the first of its six comment lines (proving the walker
+    reaches all the way up, not just one line), the second's is `""` (proving the blank line
+    stops the walk), the third's carries the docstring text (proving the attribute-docstring form
+    is covered), and neither the lowercase name nor the function-scoped name appears in the
+    returned tuple at all (proving the module-scope-only, by-index iteration)."""
+    source = (
+        "# Line one of a six-line comment block, claiming this table is cross-checked against\n"
+        "# the adapter's own values so a drift here would be caught immediately by a paired\n"
+        "# test rather than silently drifting apart from what it claims to duplicate, and this\n"
+        "# same block keeps going for six total lines so the walker is proven not to stop\n"
+        "# early at some arbitrary line count -- it must walk all the way from the assignment\n"
+        "# below back up through every one of these six lines without skipping any.\n"
+        "FIRST_CONSTANT: Final[int] = 1\n"
+        "\n"
+        "SECOND_CONSTANT: Final[int] = 2\n"
+        "\n"
+        "THIRD_CONSTANT: Final[int] = 3\n"
+        '"claim text carried as an attribute docstring below the assignment, not a comment '
+        'above it"\n'
+        "\n"
+        "lowercase_name = 4\n"
+        "\n"
+        "\n"
+        "def _synthetic_function() -> None:\n"
+        "    FUNCTION_SCOPED_CONSTANT = 5\n"
+        "    return FUNCTION_SCOPED_CONSTANT\n"
+    )
+    constants = _module_level_constants(source, "synthetic_module")
+    by_name = {constant.name: constant for constant in constants}
+
+    assert set(by_name) == {"FIRST_CONSTANT", "SECOND_CONSTANT", "THIRD_CONSTANT"}, (
+        f"expected exactly the three module-level upper-name constants, got {sorted(by_name)} "
+        f"-- the lowercase and/or function-scoped names leaked into the returned tuple"
+    )
+    assert "Line one of a six-line comment block" in by_name["FIRST_CONSTANT"].claim_text, (
+        by_name["FIRST_CONSTANT"].claim_text
+    )
+    assert by_name["SECOND_CONSTANT"].claim_text == "", (
+        f"a blank line above the constant should stop the walk, got: "
+        f"{by_name['SECOND_CONSTANT'].claim_text!r}"
+    )
+    assert (
+        "attribute docstring below the assignment" in by_name["THIRD_CONSTANT"].claim_text
+    ), by_name["THIRD_CONSTANT"].claim_text
+
+
+def test_the_analyser_fires_on_a_synthetic_unmarked_claim() -> None:
+    """T-11-02-g's enforcing check, D11-13's own required non-vacuity leg, its own separate
+    adjacent function. Builds an in-test source string declaring `SYNTHETIC_TABLE` under a
+    comment claiming it is cross-checked against the adapters, with no `# enforced-by:` marker,
+    and proves the analyser classifies it as an unmarked claim -- non-empty `_claim_phrases_in`,
+    empty `_enforced_by_markers_in` -- before plan 11-07 ever trusts this analyser against a real
+    module. Then proves the detector discriminates rather than always firing: the same source
+    with an `# enforced-by:` marker added returns exactly one `MarkerCitation` naming the marker's
+    two field values."""
+    unmarked_source = (
+        "# This table is cross-checked against the adapters, keeping the two in agreement.\n"
+        "SYNTHETIC_TABLE: Final[dict[str, str]] = {}\n"
+    )
+    unmarked_constants = _module_level_constants(unmarked_source, "synthetic_module")
+    assert len(unmarked_constants) == 1, unmarked_constants
+    unmarked_claim_text = unmarked_constants[0].claim_text
+    assert _claim_phrases_in(unmarked_claim_text), (
+        "the synthetic unmarked claim did not fire the claim-phrase detector -- the analyser is "
+        "not proven capable of catching it"
+    )
+    assert _enforced_by_markers_in(unmarked_claim_text) == (), (
+        "the unmarked synthetic source should carry no enforced-by marker"
+    )
+
+    marked_source = (
+        "# This table is cross-checked against the adapters, keeping the two in agreement.\n"
+        "# enforced-by: tests/test_synthetic.py::test_synthetic_check\n"
+        "SYNTHETIC_TABLE: Final[dict[str, str]] = {}\n"
+    )
+    marked_constants = _module_level_constants(marked_source, "synthetic_module")
+    assert len(marked_constants) == 1, marked_constants
+    marked_claim_text = marked_constants[0].claim_text
+    assert _claim_phrases_in(marked_claim_text), (
+        "adding the marker line should not remove the claim phrase from the block"
+    )
+    citations = _enforced_by_markers_in(marked_claim_text)
+    assert citations == (
+        MarkerCitation(test_file="tests/test_synthetic.py", test_name="test_synthetic_check"),
+    ), citations

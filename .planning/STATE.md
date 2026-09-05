@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: Maintenance/Cleanup
 status: executing
-stopped_at: Completed 11-05-PLAN.md
-last_updated: "2026-09-05T01:37:06.926Z"
+stopped_at: Completed 11-06-PLAN.md
+last_updated: "2026-09-05T02:09:35.233Z"
 last_activity: 2026-09-05
 progress:
   total_phases: 11
   completed_phases: 10
   total_plans: 95
-  completed_plans: 92
-  percent: 97
+  completed_plans: 93
+  percent: 98
 ---
 
 # Project State
@@ -30,7 +30,7 @@ re-presented. Phases continue from 10.
 ## Current Position
 
 Phase: 11 (Controls That Actually Enforce) — EXECUTING
-Plan: 6 of 8
+Plan: 7 of 8
 Status: Ready to execute
 Plans 10-01..10-10 complete. 10-06 closed CR-03 (call-graph-closure derivation of the boundary
 surface, pinned equal to `_BOUNDARY_SURFACE_FUNCTIONS`). 10-07 closed WR-02 (the single-route
@@ -166,6 +166,7 @@ Last activity: 2026-09-05
 | Phase 11 P03 | 35min | 2 tasks | 1 files |
 | Phase 11 P04 | 40min | 2 tasks | 1 files |
 | Phase 11 P05 | 25min | 2 tasks | 1 files |
+| Phase 11 P06 | 55min | 3 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -209,6 +210,9 @@ New decisions accumulate below this line as the next milestone executes.
 - [Phase 11-04]: 11-CLAIM-INVENTORY.md written as CONTROL-03's phase-close decision record: shipped analyser re-measured 115/12 for a third independent time (matching planning research and 11-02's own execution exactly, same twelve file:line/constant identities); the pinned/checked vocabulary exclusion measured at +7 (12 to 19) rather than left silent; both 11-VALIDATION.md historical regression questions answered in writing, citing the settling test each time. 12 hits dispositioned (MARKER/REWORD/REWORD + MARKER/STRENGTHEN-THEN-MARKER) with rationale and the plan (11-05/11-06/11-07) that applies each. 1278 passed (full suite), 0 failed, no src/ file touched.
 - [Phase 11]: 11-05: marker/citation lines kept unwrapped on one physical comment line — the comment-block joiner concatenates wrapped lines with a single space; wrapping between .py:: and the test name would insert a space the enforced-by marker regex does not tolerate
 - [Phase 11]: 11-05: hit 12 reword took the plan's own suggested phrasing verbatim (duplicated -> re-declared) — preserves the negated contrast exactly and removes only the one word the claim-phrase ban matched inside its own negation
+- [Phase 11]: D11-03 leg 3: strengthened test_the_stream_tables_match_the_adapters from startswith to equality against the shared _derived_reason_prefix derivation — Deliberate strengthening of a Phase 8 test, disclosed for plan 11-08
+- [Phase 11]: D11-08: added a named absence pin with a synthetic-importer non-vacuity leg for stream_identity_authority — A claim about an absence is exactly the shape Phase 11 closes; D11-05's test-tier-only direction for evaluate_claim was not re-opened
+- [Phase 11]: D11-06: CONTROL-02's canonical statement lives once in stream_identity_authority.py's module docstring — Names the production protection that runs and the D11-08 test that keeps the statement honest
 
 ### Pending Todos
 
@@ -341,8 +345,8 @@ frontmatter field, which is the field the scanner reads. Known deferred items at
 
 ## Session Continuity
 
-Last session: 2026-09-05T01:37:06.900Z
-Stopped at: Completed 11-05-PLAN.md
+Last session: 2026-09-05T02:09:35.195Z
+Stopped at: Completed 11-06-PLAN.md
 gated against drift over all 40 degradation cases; fixture-coverage gate widened to both
 portfolio test files, exemption marker honoured both directions, `== 5` pin replaced with a floor
 plus an enclosing-function superset assertion); both Phase 9 file edits disclosed in

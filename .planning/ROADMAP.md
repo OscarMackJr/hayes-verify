@@ -176,7 +176,7 @@ Plans:
 
 **Wave 4** *(blocked on Wave 3 completion)*
 - [x] 11-05-PLAN.md — CONTROL-01: WARNING-1's comment corrected and marked, with a named no-collateral-change proof (wave 4)
-- [ ] 11-06-PLAN.md — CONTROL-02: absence pin, canonical docstring statement, and D11-03 leg 3's equality strengthening (wave 4)
+- [x] 11-06-PLAN.md — CONTROL-02: absence pin, canonical docstring statement, and D11-03 leg 3's equality strengthening (wave 4)
 
 **Wave 5** *(blocked on Wave 4 completion)*
 - [ ] 11-07-PLAN.md — CONTROL-03: real-surface sweep observed red on nine real hits, then the retrofit that turns it green (wave 5)
@@ -266,7 +266,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14
 | 8. Identity Preservation & Non-Substitution | v2.0 | 7/7 | Complete | 2026-09-02 |
 | 9. Coverage Matrix & Portfolio Certification Gate | v2.0 | 7/7 | Complete | 2026-09-03 |
 | 10. Envelope Boundary Agreement | v2.1 | 10/10 | Complete    | 2026-09-04 |
-| 11. Controls That Actually Enforce | v2.1 | 5/8 | In Progress|  |
+| 11. Controls That Actually Enforce | v2.1 | 6/8 | In Progress|  |
 | 12. Lint Enforcement | v2.1 | 0/TBD | Not started | - |
 | 13. Governance Coverage | v2.1 | 0/TBD | Not started | - |
 | 14. v1.0 Debt Triage | v2.1 | 0/TBD | Not started | - |

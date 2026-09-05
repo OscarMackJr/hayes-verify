@@ -79,6 +79,7 @@ OUTCOME_KIND: Final[str] = "portfolio_certification_outcome"
 # -- the same duplicate-then-cross-check discipline stream_identity_authority.py's own STREAM_IDS/
 # MODULE_NAME_BY_STREAM tables (and portfolio_coverage_matrix.py's own copies of them) already
 # carry.
+# enforced-by: tests/test_portfolio_certification_gate.py::test_the_certification_gate_tables_match_the_adapters
 ENVELOPE_SCHEMA_VERSION: Final[str] = "1.1.0"
 
 STREAM_IDS: Final[tuple[str, str, str]] = ("aa4", "ruby", "cpp3")
@@ -105,6 +106,7 @@ RECORDED_STATUS_FIELD_PATH: Final[str] = "status"
 # the sibling module's own copy and the schema's own enum -- the single source of truth neither
 # copy may drift from -- by tests/test_portfolio_certification_gate.py::
 # test_the_gates_read_state_enum_matches_the_matrix_and_the_envelope_schema.
+# enforced-by: tests/test_portfolio_certification_gate.py::test_the_gates_read_state_enum_matches_the_matrix_and_the_envelope_schema
 READ_STATES: Final[tuple[str, str]] = ("RESOLVED", "BLOCKED")
 
 # Duplicated from portfolio_coverage_matrix.IDENTITY_LABELS and .PRESENCE_STATES, never imported (D10-05) -- the same

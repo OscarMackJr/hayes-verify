@@ -78,8 +78,9 @@ SCHEMA_VERSION: Final[str] = "1.1.0"
 # Pinned identically to schemas/stream_manifest.json's own "ruby" entry (D7-01/D7-05). This module
 # cannot read that file -- it is pure -- so the pinned commit, artifact path and citations are
 # declared here as their own literal constants, deliberately duplicating the manifest's data rather
-# than deriving from it. Task 2's own fixture suite cross-checks these constants against the
-# manifest.
+# than deriving from it. Cross-checked against the manifest by
+# tests/test_stream_adapter_ruby.py::test_module_constants_match_the_manifest_pinned_values.
+# enforced-by: tests/test_stream_adapter_ruby.py::test_module_constants_match_the_manifest_pinned_values
 PINNED_COMMIT: Final[str] = "01954bdfa33b9413c1c279dd82eee15bc243d0ef"
 
 ARTIFACT_PATHS: Final[tuple[str, ...]] = (
@@ -110,7 +111,10 @@ CITATIONS: Final[tuple[dict[str, str | None], ...]] = (
 # stream does not actually pin. `CITATIONS` is itself cross-checked against
 # `schemas/stream_manifest.json` by `tests/test_stream_adapter_ruby.py::
 # test_module_constants_match_the_manifest_pinned_values`, so the chain manifest -> CITATIONS ->
-# CITED_FIELD_PATHS is asserted end to end and no link can drift alone.
+# CITED_FIELD_PATHS is asserted end to end and no link can drift alone. That same test additionally
+# pins this constant directly, by `==` against a fresh derivation from `CITATIONS`, so a change to
+# how this tuple is built (not merely to the manifest data it traces back to) is also caught.
+# enforced-by: tests/test_stream_adapter_ruby.py::test_module_constants_match_the_manifest_pinned_values
 CITED_FIELD_PATHS: Final[tuple[str, ...]] = tuple(
     citation["cited_by_field"]
     for citation in CITATIONS
@@ -161,6 +165,7 @@ PORT_RB_CITATION_SET_DIVERGED: Final[str] = "PORT_RB_CITATION_SET_DIVERGED"
 # twin below them: an individually unresolvable citation is a more specific, more actionable
 # finding than the coarser set-level divergence its absence would also produce. It outranks the
 # hash codes because hash verification presupposes the right set of citations arrived at all.
+# enforced-by: tests/test_stream_portfolio_reader.py::test_the_reason_vocabularies_do_not_overlap_across_streams
 PRIMARY_REASON_PRECEDENCE: Final[tuple[str, ...]] = (
     PORT_RB_PROVIDER_UNAVAILABLE,
     PORT_RB_PINNED_COMMIT_MALFORMED,

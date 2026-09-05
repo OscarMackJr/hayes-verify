@@ -73,6 +73,7 @@ MATRIX_KIND: Final[str] = "portfolio_coverage_matrix"
 # tests/test_portfolio_coverage_matrix.py::test_the_matrix_tables_match_the_adapters -- the same
 # duplicate-then-cross-check discipline stream_identity_authority.py's own STREAM_IDS/
 # MODULE_NAME_BY_STREAM tables (and the adapters' own PINNED_COMMIT/ARTIFACT_PATHS) already carry.
+# enforced-by: tests/test_portfolio_coverage_matrix.py::test_the_matrix_tables_match_the_adapters
 ENVELOPE_SCHEMA_VERSION: Final[str] = "1.1.0"
 
 STREAM_IDS: Final[tuple[str, str, str]] = ("aa4", "ruby", "cpp3")
@@ -107,6 +108,7 @@ READ_STATES: Final[tuple[str, str]] = ("RESOLVED", "BLOCKED")
 # tests/test_portfolio_envelope_boundary_agreement.py::
 # test_the_envelope_boundary_duplicated_constants_match_across_both_modules (added by plan 10-02
 # Task 2). Per D10-08, this comment cites that test rather than re-asserting the equality in prose.
+# enforced-by: tests/test_portfolio_envelope_boundary_agreement.py::test_the_envelope_boundary_duplicated_constants_match_across_both_modules
 RECORDED_STATUS_FIELD_PATH: Final[str] = "status"
 
 # The five cell keys D9-01 names, in the fixed order every column's own `cells` dict below uses.

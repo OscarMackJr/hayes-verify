@@ -75,8 +75,9 @@ SCHEMA_VERSION: Final[str] = "1.1.0"
 # Pinned identically to schemas/stream_manifest.json's own "cpp3" entry (D7-01/D7-05). This module
 # cannot read that file -- it is pure -- so the pinned commit, artifact path and citations are
 # declared here as their own literal constants, deliberately duplicating the manifest's data rather
-# than deriving from it. Task 2's own fixture suite cross-checks these constants against the
-# manifest.
+# than deriving from it. Cross-checked against the manifest by
+# tests/test_stream_adapter_cpp3.py::test_module_constants_match_the_manifest_pinned_values.
+# enforced-by: tests/test_stream_adapter_cpp3.py::test_module_constants_match_the_manifest_pinned_values
 PINNED_COMMIT: Final[str] = "b51c050f639b1c8dfe9440296021b928f6f8aec6"
 
 ARTIFACT_PATHS: Final[tuple[str, ...]] = (

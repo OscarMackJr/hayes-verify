@@ -52,7 +52,9 @@ SCHEMA_VERSION: Final[str] = "1.1.0"
 # Pinned identically to schemas/stream_manifest.json's own "aa4" entry (D7-01/D7-05). This module
 # cannot read that file -- it is pure -- so the pinned commit and artifact paths are declared here
 # as their own literal constants, deliberately duplicating the manifest's data rather than
-# deriving from it. Task 2's own fixture suite cross-checks these constants against the manifest.
+# deriving from it. Cross-checked against the manifest by
+# tests/test_stream_adapter_aa4.py::test_module_constants_match_the_manifest_pinned_values.
+# enforced-by: tests/test_stream_adapter_aa4.py::test_module_constants_match_the_manifest_pinned_values
 PINNED_COMMIT: Final[str] = "c40a4eb8cbd78d1023c51e7f59a9b447a130fd8b"
 
 ARTIFACT_PATHS: Final[tuple[str, ...]] = (

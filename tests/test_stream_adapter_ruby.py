@@ -211,6 +211,20 @@ def test_module_constants_match_the_manifest_pinned_values():
     assert [c["stated_sha256_field"] for c in module.CITATIONS] == [
         c["stated_sha256_field"] for c in ruby_entry["citations"]
     ]
+    # 11-CLAIM-INVENTORY.md row 8 (STRENGTHEN-THEN-MARKER): `CITED_FIELD_PATHS` is a pure
+    # derivation from `CITATIONS`, and the assertions above already pin `CITATIONS` to the
+    # manifest -- but no assertion anywhere named `CITED_FIELD_PATHS` itself, so the module's own
+    # gate's reference walk reported it unreferenced. Rather than retreat from a claim that is
+    # actually true, this pins `CITED_FIELD_PATHS` directly, by `==` against a derivation built
+    # fresh here from `CITATIONS` (never a restated literal copy of the paths), so a future change
+    # to how the tuple comprehension itself is built -- not merely to the manifest data it traces
+    # back to -- is caught too.
+    expected_cited_field_paths = tuple(
+        citation["cited_by_field"]
+        for citation in module.CITATIONS
+        if isinstance(citation["cited_by_field"], str)
+    )
+    assert module.CITED_FIELD_PATHS == expected_cited_field_paths
 
 
 _IDENTITY_LABEL_ORDER = ["target", "authorization", "reviewer", "evidence", "certification"]

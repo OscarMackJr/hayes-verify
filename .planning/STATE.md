@@ -3,8 +3,8 @@ gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: Maintenance/Cleanup
 status: in_progress
-stopped_at: Phase 11 complete and verified (11-VERIFICATION.md status: passed); next is Phase 12 Lint Enforcement
-last_updated: "2026-09-05T03:45:39.972Z"
+stopped_at: Phase 12 context gathered
+last_updated: "2026-09-05T20:34:27.541Z"
 last_activity: 2026-09-05
 progress:
   total_phases: 14
@@ -31,7 +31,7 @@ re-presented. Phases continue from 10.
 
 Phase: 11 (Controls That Actually Enforce) - COMPLETE
 Plan: 8 of 8
-Status: Phase complete and verified; milestone v2.1 continues at Phase 12
+Status: in_progress
 Plans 10-01..10-10 complete. 10-06 closed CR-03 (call-graph-closure derivation of the boundary
 surface, pinned equal to `_BOUNDARY_SURFACE_FUNCTIONS`). 10-07 closed WR-02 (the single-route
 check-4 claim -- a value-matched, branch-aware detector plus a structural return-form exclusion)
@@ -352,13 +352,13 @@ frontmatter field, which is the field the scanner reads. Known deferred items at
 
 ## Session Continuity
 
-Last session: 2026-09-05T03:45:39.945Z
-Stopped at: Completed 11-08-PLAN.md (phase 11 complete, ready for orchestrator phase-close verification)
+Last session: 2026-09-05T20:32:38.233Z
+Stopped at: Phase 12 context gathered
 gated against drift over all 40 degradation cases; fixture-coverage gate widened to both
 portfolio test files, exemption marker honoured both directions, `== 5` pin replaced with a floor
 plus an enclosing-function superset assertion); both Phase 9 file edits disclosed in
 `10-BOUNDARY-DECISIONS.md` § Section 6; 73 passed (file), 1261 passed (full suite), 0 failed.
-Resume file: None
+Resume file: .planning/phases/12-lint-enforcement/12-CONTEXT.md
 Next: `/gsd:execute-phase 10` to run plan 10-10 (wave 10, WR-05), the last plan in this phase.
 
 ---

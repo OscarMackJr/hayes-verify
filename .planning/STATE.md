@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: Maintenance/Cleanup
-status: in_progress
-stopped_at: Phase 12 context gathered
-last_updated: "2026-09-05T20:34:27.541Z"
-last_activity: 2026-09-05
+status: executing
+stopped_at: Phase 12 planned — awaiting Q12-A ruling, then execute
+last_updated: "2026-09-05T22:38:41.250Z"
+last_activity: 2026-09-05 -- Phase 12 planning complete
 progress:
-  total_phases: 14
+  total_phases: 12
   completed_phases: 11
-  total_plans: 95
+  total_plans: 105
   completed_plans: 95
-  percent: 79
+  percent: 90
 ---
 
 # Project State
@@ -29,9 +29,29 @@ re-presented. Phases continue from 10.
 
 ## Current Position
 
-Phase: 11 (Controls That Actually Enforce) - COMPLETE
-Plan: 8 of 8
-Status: in_progress
+Phase: 12 (Lint Enforcement) - PLANNED
+Plan: 0 of 10
+Status: Ready to execute, with one blocking human checkpoint outstanding
+
+Phase 12 planned 2026-09-05: research → pattern map → 10 plans in 10 sequential waves (concurrent
+pytest is unsafe here; the fixed `--basetemp=.pytest-temp` collides). Plan-checker: 0 blockers,
+4 warnings, all dispositioned. Real baseline measured at **234 E501 violations across 53 tracked
+files** (ruff 0.16.3), superseding 12-CONTEXT.md's awk-proxy 254/55.
+
+Two plan-time developer rulings recorded as D12-19 (the new subprocess-using line-length gate is
+named outside the `aa4_`/`test_aa4_` pattern, so nothing shipped is touched) and D12-20 (three
+irreducible lines in `test_portfolio_envelope_boundary_agreement.py` dispositioned `accept` in the
+measurement record — a written disposition, never a `# noqa`).
+
+**Outstanding — Q12-A.** Plan 12-01 Task 3 is an unruled `checkpoint:decision`, `gate="blocking-human"`,
+not auto-approvable. Nine Phase 11 `# enforced-by:` CONTROL-03 marker comments are irreducible even
+in their shortest legal form (101–139 chars at column 0). The planner prepared a recommendation
+(`accept-nine`) and did not rule, per CLAUDE.md § Human checkpoints. Plans 12-06..12-10 branch on
+the recorded ruling; final residual is 12 under `accept-nine`, 3 under `docstring-nine`. Do not
+infer this ruling — obtain it from the developer.
+
+*Prior-phase history below, carried forward unedited:*
+
 Plans 10-01..10-10 complete. 10-06 closed CR-03 (call-graph-closure derivation of the boundary
 surface, pinned equal to `_BOUNDARY_SURFACE_FUNCTIONS`). 10-07 closed WR-02 (the single-route
 check-4 claim -- a value-matched, branch-aware detector plus a structural return-form exclusion)
@@ -48,7 +68,7 @@ banning reintroduction and resolving every cited symbol) and WR-05 (three expire
 exist yet" / "pre-10-02" narrations rewritten present-tense against the shipped, repaired
 modules). All nine findings `10-REVIEW.md` opened (CR-03, CR-04, WR-01..WR-07) are now closed.
 Full suite: 1263 passed, 0 failed. Next: `/gsd:verify-work` or phase transition for Phase 10.
-Last activity: 2026-09-05
+Last activity: 2026-09-05 -- Phase 12 planning complete
 
 ## Performance Metrics
 

@@ -1,11 +1,25 @@
 ---
 phase: 12
 slug: lint-enforcement
-status: draft
-nyquist_compliant: false
+status: planned
+nyquist_compliant: true
 wave_0_complete: false
 created: 2026-09-05
+updated: 2026-09-05
 ---
+
+<!--
+`nyquist_compliant: true` — set after the gsd-plan-checker verified, against the ten authored plans,
+that every row of the requirement→command contract below has a matching task, that each manual-only
+row is labelled manual in its owning plan, that no watch-mode flag appears, that sampling continuity
+holds, and that D12-09's five-run budget is honoured exactly.
+
+`wave_0_complete: false` — deliberately left false. The two gates this phase's automation depends on
+(the E501 config pin in `tests/test_aa4_suite_lint.py`, and the new line-length regression gate) do
+not exist yet; plans 12-01 and 12-09 create them. Flipping this to `true` at plan time would assert
+infrastructure that is not in the tree. Execute-phase sets it when the gates land and pass.
+-->
+
 
 # Phase 12 — Validation Strategy
 
@@ -46,10 +60,31 @@ check for a second pytest process.
 
 ---
 
-## Per-Task Verification Map
+## Plan → Requirement → Verification Map
 
-*Populated by the planner — one row per task, once `12-*-PLAN.md` files exist. The requirement →
-behavior → command mapping below is the contract those rows must satisfy.*
+*Populated 2026-09-05 from the ten authored plans (22 tasks, one plan per wave, single linear
+dependency chain `12-01 → … → 12-10`). Requirement rows are the contract; the Owning plan column is
+where each is discharged.*
+
+| Plan | Wave | Tasks | Reqs | Autonomous | Discharges | Full suite |
+|---|---|---|---|---|---|---|
+| 12-01 | 1 | 3 | LINT-01 | **no** — Task 3 is a blocking human checkpoint (Q12-A) | Before/after liveness capture, `extend-select = ["E501"]`, the config pin + non-vacuity control | — |
+| 12-02 | 2 | 2 | LINT-02 | yes | Four `src/hayes_verify/aa4_*.py` modules (36 lines) | — |
+| 12-03 | 3 | 2 | LINT-02 | yes | AA4 suite support modules + structural-map gate (35) | — |
+| 12-04 | 4 | 2 | LINT-02 | yes | Six `test_aa4_suite_*` gates (28), incl. 4 lines in `test_aa4_suite_offline.py` under the no-widen safeguards | — |
+| 12-05 | 5 | 2 | LINT-02 | yes | Twelve remaining `test_aa4_*` files (31) | 1/5 |
+| 12-06 | 6 | 2 | LINT-02 | yes | Phase 9 portfolio group; leaves D12-20's three; honours the Q12-A ruling | 2/5 |
+| 12-07 | 7 | 2 | LINT-02 | yes | Phases 7–8 streams group; six Q12-A marker lines | 3/5 |
+| 12-08 | 8 | 2 | LINT-02, LINT-03 | yes | W6's own six `d8_*` files (25) | 4/5 |
+| 12-09 | 9 | 3 | LINT-03, LINT-02 | yes | The new `git ls-files`-derived line-length gate + non-vacuity control + D12-19's structural pins | — |
+| 12-10 | 10 | 2 | LINT-02, LINT-03 | yes | Completes `12-LINT-MEASUREMENT.md`; final measurement | 5/5 |
+
+**Sampling continuity holds:** no three consecutive tasks lack an automated verify — every reflow
+plan's second task runs the touched files' own tests, and waves 5–8 and 10 close on a full suite.
+
+**Requirement → owning plan:** LINT-01 → 12-01. LINT-02 → 12-02…12-10. LINT-03 → 12-08, 12-09, 12-10.
+
+The requirement → behavior → command contract those plans satisfy:
 
 | Req ID | Behavior | Test Type | Automated Command | File Exists |
 |--------|----------|-----------|-------------------|-------------|
@@ -99,12 +134,28 @@ shape CLAUDE.md's threat-model rule was written for.
 
 ## Validation Sign-Off
 
-- [ ] All tasks have an automated `verify` or a named Wave 0 dependency
-- [ ] Sampling continuity: no 3 consecutive tasks without an automated verify
-- [ ] Wave 0 covers all ❌ references above
-- [ ] No watch-mode flags
-- [ ] Every manual-only row above is named as manual in the plan that owns it — never described as a gate
-- [ ] Full-suite budget honours D12-09's five runs at up to 30 min each
-- [ ] `nyquist_compliant: true` set in frontmatter
+Checked 2026-09-05 by the gsd-plan-checker against the ten authored plans (0 blockers).
 
-**Approval:** pending
+- [x] All tasks have an automated `verify` or a named Wave 0 dependency
+- [x] Sampling continuity: no 3 consecutive tasks without an automated verify
+- [x] Wave 0 covers all ❌ references above — plans 12-01 (config pin) and 12-09 (line-length gate)
+- [x] No watch-mode flags
+- [x] Every manual-only row above is named as manual in the plan that owns it — never described as a gate
+- [x] Full-suite budget honours D12-09's five runs at up to 30 min each
+- [x] `nyquist_compliant: true` set in frontmatter
+- [ ] **Wave 0 infrastructure actually exists and passes** — deliberately unchecked. The two gates
+      are authored in the plans but not yet in the tree; execute-phase checks this box when they land.
+
+**Two thresholds accepted rather than met**, both flagged by the plan-checker and both consequences
+of locked decisions rather than planning oversight:
+
+- *Feedback latency.* Dimension 8b warns on any verify slower than 30 seconds. Five of this phase's
+  verifies are full-suite runs measured at 8.5–30 minutes. Forced by D12-09's five-run budget and by
+  the fixed `--basetemp=.pytest-temp`, which makes parallel or sampled runs unsafe in this tree. No
+  cheaper substitute exists. Accepted.
+- *Files per plan.* Dimension 5 warns at 10 files; plans 12-05 (12) and 12-07 (13) sit in that band.
+  Task count stays at 2, every file's violation coordinates are pre-enumerated, and the work is
+  mechanical line reflow rather than novel design. Accepted.
+
+**Approval:** validation contract approved 2026-09-05. Execution gated separately on the Q12-A
+blocking human checkpoint in plan 12-01 Task 3, which is unruled by design and not auto-approvable.

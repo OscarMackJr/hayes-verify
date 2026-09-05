@@ -61,7 +61,7 @@ already-diagnosed finding with a named file, a named line, and a written record;
   plans 10-06..10-10 closed it, and re-verification returned `passed` at 11/11 must-haves. One
   non-blocking Warning residual is disclosed in `10-VERIFICATION.md` and `10-REVIEW-GAP-CLOSURE.md`
   as GC-WR-01.)
-- [ ] **Phase 11: Controls That Actually Enforce** - The two controls that claim more than they enforce (`_REASON_PREFIX_BY_STREAM`, IDENT-03's wiring) become genuinely checked, and the class gets a continuous gate
+- [x] **Phase 11: Controls That Actually Enforce** - The two controls that claim more than they enforce (`_REASON_PREFIX_BY_STREAM`, IDENT-03's wiring) become genuinely checked, and the class gets a continuous gate (completed 2026-09-05)
 - [ ] **Phase 12: Lint Enforcement** - `ruff` actually enforces the declared 100-column line length, and the surfaced lines are fixed within scope
 - [ ] **Phase 13: Governance Coverage** - Every phase carries a `SECURITY.md`, two wrong `-k` counts are corrected, v2.0 SUMMARY frontmatter names its requirements, and a prepared (never ruled) CERT-03 recommendation is re-measured
 - [ ] **Phase 14: v1.0 Debt Triage** - v1.0's 11 remaining `tech_debt` items are re-derived against the live tree and each discharged or honestly re-dispositioned
@@ -182,7 +182,7 @@ Plans:
 - [x] 11-07-PLAN.md — CONTROL-03: real-surface sweep observed red on nine real hits, then the retrofit that turns it green (wave 5)
 
 **Wave 6** *(blocked on Wave 5 completion)*
-- [ ] 11-08-PLAN.md — CONTROL-02: the two Phase 9 passages reconciled, disclosed in 11-CONTROL-DECISIONS.md, validation contract completed (wave 6)
+- [x] 11-08-PLAN.md — CONTROL-02: the two Phase 9 passages reconciled, disclosed in 11-CONTROL-DECISIONS.md, validation contract completed (wave 6)
 
 ### Phase 12: Lint Enforcement
 **Goal**: `ruff` actually enforces the `line-length = 100` this project declares, the lines it
@@ -266,7 +266,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14
 | 8. Identity Preservation & Non-Substitution | v2.0 | 7/7 | Complete | 2026-09-02 |
 | 9. Coverage Matrix & Portfolio Certification Gate | v2.0 | 7/7 | Complete | 2026-09-03 |
 | 10. Envelope Boundary Agreement | v2.1 | 10/10 | Complete    | 2026-09-04 |
-| 11. Controls That Actually Enforce | v2.1 | 7/8 | In Progress|  |
+| 11. Controls That Actually Enforce | v2.1 | 8/8 | Complete   | 2026-09-05 |
 | 12. Lint Enforcement | v2.1 | 0/TBD | Not started | - |
 | 13. Governance Coverage | v2.1 | 0/TBD | Not started | - |
 | 14. v1.0 Debt Triage | v2.1 | 0/TBD | Not started | - |

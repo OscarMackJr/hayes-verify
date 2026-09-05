@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: Maintenance/Cleanup
-status: executing
-stopped_at: Completed 11-07-PLAN.md
-last_updated: "2026-09-05T03:10:42.384Z"
+status: verifying
+stopped_at: Completed 11-08-PLAN.md (phase 11 complete, ready for orchestrator phase-close verification)
+last_updated: "2026-09-05T03:45:39.972Z"
 last_activity: 2026-09-05
 progress:
   total_phases: 11
-  completed_phases: 10
+  completed_phases: 11
   total_plans: 95
-  completed_plans: 94
-  percent: 99
+  completed_plans: 95
+  percent: 100
 ---
 
 # Project State
@@ -31,7 +31,7 @@ re-presented. Phases continue from 10.
 
 Phase: 11 (Controls That Actually Enforce) — EXECUTING
 Plan: 8 of 8
-Status: Ready to execute
+Status: Phase complete — ready for verification
 Plans 10-01..10-10 complete. 10-06 closed CR-03 (call-graph-closure derivation of the boundary
 surface, pinned equal to `_BOUNDARY_SURFACE_FUNCTIONS`). 10-07 closed WR-02 (the single-route
 check-4 claim -- a value-matched, branch-aware detector plus a structural return-form exclusion)
@@ -168,6 +168,7 @@ Last activity: 2026-09-05
 | Phase 11 P05 | 25min | 2 tasks | 1 files |
 | Phase 11 P06 | 55min | 3 tasks | 2 files |
 | Phase 11 P07 | 95min | 3 tasks | 7 files |
+| Phase 11 P08 | 70 | 3 tasks | 4 files |
 
 ## Accumulated Context
 
@@ -216,6 +217,8 @@ New decisions accumulate below this line as the next milestone executes.
 - [Phase 11]: D11-06: CONTROL-02's canonical statement lives once in stream_identity_authority.py's module docstring — Names the production protection that runs and the D11-08 test that keeps the statement honest
 - [Phase 11]: 11-07 Row 8 (CITED_FIELD_PATHS) strengthened, not reworded: pinned directly by == against a fresh CITATIONS-derivation in the manifest test — Retreating from a true claim would be a scope reduction disguised as a fix
 - [Phase 11]: 11-07 Gate file's verdict-token non-coverage recorded as accept, not mitigate — A test file emits no artifact, so extending D9-05's ban to tests/ would widen a closed phase's rationale rather than copy-and-scope it
+- [Phase 11]: D11-07 executed: both Phase 9 passages rewritten in place and disclosed in a standalone 11-CONTROL-DECISIONS.md, following 10-BOUNDARY-DECISIONS.md's precedent — Bounded to exactly two passages; no checkpoint record touched; no ruling authored
+- [Phase 11]: 11-VALIDATION.md's nyquist_compliant: true was set on disclosed evidence rather than a fresh full-suite run — This plan was explicitly instructed not to run the full suite itself; the orchestrator's own phase-close run is authoritative and may revert the flag if it finds a non-environmental failure
 
 ### Pending Todos
 
@@ -348,8 +351,8 @@ frontmatter field, which is the field the scanner reads. Known deferred items at
 
 ## Session Continuity
 
-Last session: 2026-09-05T03:10:42.352Z
-Stopped at: Completed 11-07-PLAN.md
+Last session: 2026-09-05T03:45:39.945Z
+Stopped at: Completed 11-08-PLAN.md (phase 11 complete, ready for orchestrator phase-close verification)
 gated against drift over all 40 degradation cases; fixture-coverage gate widened to both
 portfolio test files, exemption marker honoured both directions, `== 5` pin replaced with a floor
 plus an enclosing-function superset assertion); both Phase 9 file edits disclosed in

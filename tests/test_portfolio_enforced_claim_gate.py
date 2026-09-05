@@ -48,6 +48,19 @@ from typing import Final, NamedTuple
 
 from test_aa4_suite_lint import _PRIOR_PHASE_NAME_MARKERS
 
+# Imported rather than re-derived (11-PATTERNS.md's import-don't-copy rule): these four are
+# generic analysis primitives with no phase-specific knowledge baked in -- 10-06's call-graph
+# closure and 10-08's citation-resolution trio. `_CITATION_SOURCE_FILES` is deliberately NOT
+# imported alongside them: it is scope-specific to Phase 10's own citations (10-BOUNDARY-
+# DECISIONS.md's cross-file resolution surface), and this gate's markers always name their own
+# file explicitly, so it needs no equivalent.
+from test_portfolio_envelope_boundary_agreement import (
+    _called_names_within,
+    _cited_test_names,
+    _collected_test_function_names,
+    _test_module_stems,
+)
+
 # ---------------------------------------------------------------------------------------------
 # Task 1: the swept-module discovery pin (D11-14)
 # ---------------------------------------------------------------------------------------------
@@ -495,3 +508,142 @@ def test_the_analyser_fires_on_a_synthetic_unmarked_claim() -> None:
     assert citations == (
         MarkerCitation(test_file="tests/test_synthetic.py", test_name="test_synthetic_check"),
     ), citations
+
+
+# ---------------------------------------------------------------------------------------------
+# Plan 11-03 Task 1: marker resolution against the real collected test surface
+# ---------------------------------------------------------------------------------------------
+
+
+def _resolution_cache_for(test_file: str) -> frozenset[str]:
+    """Every top-level `test_`-prefixed function name collected from `test_file` (a `tests/...`
+    relative path string, matching a marker's own `test_file` field, resolved against
+    `_ENFORCED_CLAIM_REPO_ROOT`), or an empty frozenset when that path does not exist. A real file
+    with zero `test_` functions would also return an empty frozenset, indistinguishable from a
+    missing file from this helper alone -- `_marker_resolution_failure` below makes the
+    file-exists check itself, once, and does not infer it from this return value."""
+    path = _ENFORCED_CLAIM_REPO_ROOT / test_file
+    if not path.is_file():
+        return frozenset()
+    return _collected_test_function_names(path.read_text(encoding="utf-8"))
+
+
+def _marker_resolution_failure(citation: MarkerCitation) -> str | None:
+    """`None` when `citation.test_file` exists under `_ENFORCED_CLAIM_REPO_ROOT` **and**
+    `citation.test_name` is among that file's collected top-level `test_` function names.
+    Otherwise a one-line, human-readable failure string naming which half failed -- so plan
+    11-07's real-surface offender report can tell a missing file apart from a present file whose
+    collected names simply do not include the cited test (which is also what a marker naming a
+    real test in the *wrong* file looks like: the file exists, the name just is not in it)."""
+    path = _ENFORCED_CLAIM_REPO_ROOT / citation.test_file
+    if not path.is_file():
+        return (
+            f"enforced-by marker names a file that does not exist: {citation.test_file} "
+            f"(cited test: {citation.test_name})"
+        )
+    collected = _resolution_cache_for(citation.test_file)
+    if citation.test_name not in collected:
+        return (
+            f"enforced-by marker names a test not found in {citation.test_file}: "
+            f"{citation.test_name}"
+        )
+    return None
+
+
+def test_the_imported_citation_helpers_still_behave_as_this_gate_assumes() -> None:
+    """T-11-03-e's enforcing check. This gate depends on four helpers imported bare from Phase
+    10's `test_portfolio_envelope_boundary_agreement.py`, a file this phase does not own and does
+    not freeze -- so their contract is re-pinned at this file's own boundary, re-running 10-08's
+    four non-vacuity legs (`test_portfolio_envelope_boundary_agreement.py:2501-2553`) against this
+    gate's own `_marker_resolution_failure`, not merely re-reading Phase 10's own passing test.
+    Leg 1: an invented, prefixed name is extracted and fails resolution. Leg 2: a real, shipped
+    name resolves cleanly. Leg 3: an invented, *unprefixed* name is still extracted and still
+    fails resolution -- proving the `\\btest_` widening is real rather than scoped to a fixed
+    prefix. Leg 4: a comment block written in this repo's real citation style yields the function
+    name and not the module stem it lives in. Also asserts `_test_module_stems()` is non-empty so
+    leg 4 cannot pass vacuously over an empty stem set."""
+    stems = _test_module_stems()
+    assert stems, "the imported test-module-stem derivation found nothing -- vacuous derivation"
+
+    # Leg 1: an invented, prefixed name is extracted and fails resolution.
+    invented_name = "test_the_enforced_claim_gate_invented_name"
+    offender_cited = _cited_test_names(
+        f"this synthetic marker cites `{invented_name}` as its enforcing check.", stems
+    )
+    assert offender_cited == frozenset({invented_name}), offender_cited
+    assert (
+        _marker_resolution_failure(
+            MarkerCitation(
+                test_file="tests/test_stream_identity_authority.py", test_name=invented_name
+            )
+        )
+        is not None
+    ), "an invented test name must not resolve"
+
+    # Leg 2: the real, shipped name resolves cleanly.
+    real_name = "test_the_stream_tables_match_the_adapters"
+    real_cited = _cited_test_names(
+        f"this synthetic marker cites `{real_name}`, which genuinely exists.", stems
+    )
+    assert real_cited == frozenset({real_name}), real_cited
+    assert (
+        _marker_resolution_failure(
+            MarkerCitation(test_file="tests/test_stream_identity_authority.py", test_name=real_name)
+        )
+        is None
+    ), "a real, shipped test name in its own real file must resolve"
+
+    # Leg 3: an invented, unprefixed name is still extracted and still fails resolution.
+    invented_unprefixed = "test_nothing_here_at_all"
+    unprefixed_cited = _cited_test_names(
+        f"this synthetic marker cites `{invented_unprefixed}` as its enforcing check.", stems
+    )
+    assert unprefixed_cited == frozenset({invented_unprefixed}), unprefixed_cited
+    assert (
+        _marker_resolution_failure(
+            MarkerCitation(
+                test_file="tests/test_stream_identity_authority.py",
+                test_name=invented_unprefixed,
+            )
+        )
+        is not None
+    ), "an invented unprefixed test name must not resolve either"
+
+    # Leg 4: a comment block written in this repo's real citation style yields the function name,
+    # not the module stem it lives in -- proving the stem exclusion discriminates.
+    stem_and_function = (
+        "# enforced-by: tests/test_stream_identity_authority.py::"
+        "test_the_stream_tables_match_the_adapters"
+    )
+    stem_and_function_cited = _cited_test_names(stem_and_function, stems)
+    assert "test_the_stream_tables_match_the_adapters" in stem_and_function_cited, (
+        stem_and_function_cited
+    )
+    assert "test_stream_identity_authority" not in stem_and_function_cited, (
+        stem_and_function_cited
+    )
+
+
+def test_a_marker_naming_a_real_test_in_the_wrong_file_is_not_resolved() -> None:
+    """T-11-03-f's enforcing check. A marker's two halves -- its file and its test name -- must
+    both resolve; the file half is load-bearing, not decorative. `test_the_stream_tables_match_
+    the_adapters` is real and collected in `tests/test_stream_identity_authority.py`, but does not
+    exist in `tests/test_stream_portfolio_reader.py`. A citation naming the right test in the
+    wrong file must still fail resolution, or a spoofed marker pointing at an unrelated but real
+    file would be silently accepted."""
+    wrong_file_failure = _marker_resolution_failure(
+        MarkerCitation(
+            test_file="tests/test_stream_portfolio_reader.py",
+            test_name="test_the_stream_tables_match_the_adapters",
+        )
+    )
+    assert wrong_file_failure is not None, "naming the right test in the wrong file must fail"
+    assert "test_stream_portfolio_reader.py" in wrong_file_failure, wrong_file_failure
+
+    right_file_failure = _marker_resolution_failure(
+        MarkerCitation(
+            test_file="tests/test_stream_identity_authority.py",
+            test_name="test_the_stream_tables_match_the_adapters",
+        )
+    )
+    assert right_file_failure is None, right_file_failure

@@ -390,8 +390,14 @@ recorded in `<specifics>` rather than decided here.
   states the raise-vs-classify rule and D8-09's binding
 - `src/hayes_verify/stream_identity_authority.py` — **the precedent D9-12 follows verbatim.** Its
   four `CLAIM_*` constants and the docstring paragraph at `:66-69` explaining why they are not
-  `PORT_`-prefixed. `Claim`, `Verdict`, `derive_authority_stream`, `evaluate_claim` — Phase 9's gate
-  consumes this predicate rather than reimplementing it (D8-10)
+  `PORT_`-prefixed. `Claim`, `Verdict`, `derive_authority_stream`, `evaluate_claim` — `evaluate_claim`
+  is consumed at the test tier only, by
+  `tests/test_portfolio_certification_gate.py::test_no_certification_refusal_rests_on_another_streams_authority`;
+  no production module calls it, and `stream_identity_authority.py`'s own module docstring is this
+  claim's canonical, up-to-date statement, naming the production protection that runs instead.
+  *(Corrected by plan 11-08, D11-07 — this clause previously implied production consumption of
+  `evaluate_claim` by Phase 9's gate; measured, the predicate has exactly one call site anywhere and
+  it is the test cited above.)*
 - `schemas/stream_portfolio_envelope.schema.json` — schema_version `1.1.0`, twelve required
   properties, `additionalProperties: false`, `$defs.identity_covering_the_five_kinds` with five
   `contains`/`minContains: 1`/`maxContains: 1` arms. D9-01's cells derive from `identity`,

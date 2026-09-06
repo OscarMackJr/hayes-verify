@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: Maintenance/Cleanup
 status: executing
-stopped_at: Completed 12-04-PLAN.md
-last_updated: "2026-09-06T02:10:49.022Z"
+stopped_at: Completed 12-05-PLAN.md
+last_updated: "2026-09-06T02:39:11.225Z"
 last_activity: 2026-09-06
 progress:
   total_phases: 12
   completed_phases: 11
   total_plans: 105
-  completed_plans: 99
-  percent: 94
+  completed_plans: 100
+  percent: 95
 ---
 
 # Project State
@@ -30,7 +30,7 @@ re-presented. Phases continue from 10.
 ## Current Position
 
 Phase: 12 (lint-enforcement) — EXECUTING
-Plan: 5 of 10
+Plan: 6 of 10
 Status: Ready to execute
 
 Phase 12 planned 2026-09-05: research → pattern map → 10 plans in 10 sequential waves (concurrent
@@ -194,6 +194,7 @@ Last activity: 2026-09-06
 | Phase 12 P02 | 35min | 2 tasks | 4 files |
 | Phase 12 P03 | 40min | 2 tasks | 4 files |
 | Phase 12 P04 | 55min | 2 tasks | 6 files |
+| Phase 12 P05 | 45min | 2 tasks | 12 files |
 
 ## Accumulated Context
 
@@ -248,6 +249,7 @@ New decisions accumulate below this line as the next milestone executes.
 - [Phase ?]: [Phase 12-02]: 36 E501 violations reflowed by hand across aa4_run_orchestration.py (24), aa4_run_record_sink.py (2), aa4_live_runtime.py (6), aa4_github_app_launcher.py (4); repository running total confirmed exactly 198. Two aa4_run_orchestration.py line-number citations invalidated by this plan's own reflow (into launcher's PRIMARY_REASON_PRECEDENCE and live_runtime's _all_chars_in) converted to symbol form; a third, unmoved citation left as-is per T-12-9's narrow scope.
 - [Phase ?]: [Phase 12-03]: 35 E501 violations reflowed by hand across aa4_suite_coverage_analyser.py (16), aa4_suite_structural_map.py (8), test_aa4_suite_structural_map.py (10), aa4_suite_netblock.py (1); repository running total confirmed exactly 163. Structural-map golden proven byte-identical after its own generator was reflowed. One line-number citation (test_aa4_live_runtime_purity.py:265) repaired to symbol form (_PHASE_TWO_IGNORED_DIRS). Self-caught and corrected a transcription slip (aa4_governed_result mistyped as aa4_governed_real_evidence) before commit.
 - [Phase 12-04]: 28 E501 violations reflowed by hand across test_aa4_suite_lint.py (8), test_aa4_suite_offline.py (4), test_aa4_suite_credential_sweep.py (6), test_aa4_suite_analyser.py (5), test_aa4_suite_checkpoint_record.py (3), test_aa4_suite_coverage.py (2); repository running total confirmed exactly 135. _SANCTIONED_NETWORK_CAPABLE_IMPORTS (D12-19) proven unwidened at 20 entries after test_aa4_suite_offline.py was opened for the first time this phase; _LINT_COMMAND_PATTERNS (D12-13) byte-identical. Preserved a D12-19-gated 128-char claim substring via Python backslash-newline string continuation inside a docstring rather than an ordinary word-wrap.
+- [Phase 12-05]: 31 E501 violations reflowed by hand across the twelve remaining test_aa4_*.py files; AA4 lint surface (26 files, 130 violations across plans 12-02..12-05) fully discharged, confirmed All checks passed! under --select E501; repository running total confirmed exactly 104. D12-09 full-suite run 1 of 5: 1283 passed, 0 failed in 359.78s -- 4 more than the plan's 1279 expectation, investigated and attributed to the 24 untracked Wave 2D .py test files (46 items collected today) rather than any tracked-file change in this phase.
 
 ### Pending Todos
 
@@ -380,8 +382,8 @@ frontmatter field, which is the field the scanner reads. Known deferred items at
 
 ## Session Continuity
 
-Last session: 2026-09-06T02:10:49.008Z
-Stopped at: Completed 12-04-PLAN.md
+Last session: 2026-09-06T02:39:11.201Z
+Stopped at: Completed 12-05-PLAN.md
 gated against drift over all 40 degradation cases; fixture-coverage gate widened to both
 portfolio test files, exemption marker honoured both directions, `== 5` pin replaced with a floor
 plus an enclosing-function superset assertion); both Phase 9 file edits disclosed in

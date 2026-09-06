@@ -220,7 +220,9 @@ def _summary_state(text: str) -> str:
     if has_verbatim:
         return "RULED" if _has_nonempty_line_after(section, VERBATIM_MARKER) else "DEFECT"
     if has_not_performed:
-        return "NOT PERFORMED" if _has_nonempty_line_after(section, NOT_PERFORMED_MARKER) else "DEFECT"
+        return (
+            "NOT PERFORMED" if _has_nonempty_line_after(section, NOT_PERFORMED_MARKER) else "DEFECT"
+        )
     return "DEFECT"
 
 
@@ -319,7 +321,7 @@ def test_a_defect_in_a_later_plan_is_caught_even_when_an_earlier_plan_has_no_sum
     )
 
 
-# ---- The gate's own gate runs on every invocation -------------------------------------------------
+# ---- The gate's own gate runs on every invocation ------------------------------------------------
 
 
 def test_every_d5_13_checkpoint_summary_is_in_a_permissible_state():
@@ -386,7 +388,9 @@ def test_every_d5_13_checkpoint_summary_is_in_a_permissible_state():
 
     # DEFECT control 3: both markers present, but without PARTIAL_MARKER -- a silent both-markers
     # record must not pass as either RULED or NOT PERFORMED.
-    both_no_partial = f"{RULING_HEADING}\n\n{VERBATIM_MARKER}\nsome text\n\n{NOT_PERFORMED_MARKER}\nreason\n"
+    both_no_partial = (
+        f"{RULING_HEADING}\n\n{VERBATIM_MARKER}\nsome text\n\n{NOT_PERFORMED_MARKER}\nreason\n"
+    )
     assert _summary_state(both_no_partial) == "DEFECT"
 
     # DEFECT control 4 (CR-03): the marker is present and immediately followed by a blank line and
@@ -512,12 +516,12 @@ def test_the_approval_needles_each_fire():
 
 def test_the_two_phase_six_ruling_headings_are_distinct():
     """T-6-63. Both Phase 6 checkpoint files share a `PHASE_DIR`
-    (`.planning/phases/06-d8-gate-closure`), so the `RULING_HEADING` literal is the *whole* of
-    their separation -- there is no second directory boundary to fall back on the way Phase 4's
-    and Phase 5's own instances have. A collision here would mean a developer's response recorded
-    under one heading silently classifies as a ruling on the other judgement, since `_ruling_section`
-    slices from the first occurrence of its own heading onward with no further check that the text
-    belongs to the judgement it claims to.
+    (`.planning/phases/06-d8-gate-closure`), so the `RULING_HEADING` literal is the *whole* of their
+    separation -- there is no second directory boundary to fall back on the way Phase 4's and Phase
+    5's own instances have. A collision here would mean a developer's response recorded under one
+    heading silently classifies as a ruling on the other judgement, since `_ruling_section` slices
+    from the first occurrence of its own heading onward with no further check that the text belongs
+    to the judgement it claims to.
 
     `06-CONTEXT.md` claims a "contains zero references to Phase 4's plan" assertion already exists
     in `tests/test_aa4_suite_checkpoint_record.py`. No such assertion exists anywhere in the tree

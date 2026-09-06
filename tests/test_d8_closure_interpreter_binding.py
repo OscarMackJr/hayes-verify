@@ -189,7 +189,8 @@ def test_every_plan_contributes_at_least_one_bound_invocation() -> None:
 
 
 def test_a_bare_invocation_is_reported_with_its_file_and_line(tmp_path: Path) -> None:
-    """The positive arm: a synthetic plan carrying `python -m pytest -q` is reported, by location."""
+    """The positive arm: a synthetic plan carrying `python -m pytest -q` is reported, by
+    location."""
     plan = tmp_path / "06-02-PLAN.md"
     plan.write_text(
         "# Synthetic plan\n"
@@ -201,7 +202,9 @@ def test_a_bare_invocation_is_reported_with_its_file_and_line(tmp_path: Path) ->
 
     offenders = _bare_python_invocations((plan,))
 
-    assert len(offenders) == 1, f"expected exactly one offender, got {[o.located() for o in offenders]}"
+    assert len(offenders) == 1, (
+        f"expected exactly one offender, got {[o.located() for o in offenders]}"
+    )
     assert offenders[0].lineno == 4
     assert offenders[0].located() == "06-02-PLAN.md:4: Then run `python -m pytest -q` to confirm."
 

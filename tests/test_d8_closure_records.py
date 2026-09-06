@@ -410,7 +410,8 @@ def test_the_records_name_no_personal_identifier() -> None:
 # ---- Citation integrity: every cited test resolves to a defined function -----------------------
 
 # Adapted from the Phase 4 analog,
-# tests/test_aa4_run_orchestration_purity.py::test_phase_four_gate_names_referenced_by_plan_threat_models_all_exist:
+# tests/test_aa4_run_orchestration_purity.py::
+# test_phase_four_gate_names_referenced_by_plan_threat_models_all_exist:
 # the citation source there is a <threat_model> block inside a plan file; here it is the prose of
 # the two docs/*.md records themselves.
 _CITATION_PATTERN = re.compile(r"(tests/[A-Za-z0-9_./]+\.py)::(test_[A-Za-z0-9_]+)")
@@ -668,7 +669,10 @@ def test_a_missing_citation_source_fails_the_gate_rather_than_skipping_it() -> N
 def test_the_citation_regex_matches_the_notation_the_records_actually_use() -> None:
     """Guards against the regex silently matching nothing, which would make the gate above pass on
     an empty reference list -- kept alongside the `len(references) >= 12` vacuity assertion."""
-    positive = "confirmed by tests/test_aa4_launcher_purity.py::test_launcher_import_closure_is_allowlisted."
+    positive = (
+        "confirmed by tests/test_aa4_launcher_purity.py::"
+        "test_launcher_import_closure_is_allowlisted."
+    )
     assert _CITATION_PATTERN.search(positive) is not None
 
     prose_only = "confirmed by test_launcher_import_closure_is_allowlisted, with no path given."

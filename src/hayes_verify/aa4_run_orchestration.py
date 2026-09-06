@@ -673,7 +673,11 @@ def classify_upstream_envelope(source_module: str, provider_result: object) -> _
             )
         }
         return _UnderlyingOutcome(
-            source_module, "UNRESOLVED", provider_unavailable_code, (provider_unavailable_code,), detail
+            source_module,
+            "UNRESOLVED",
+            provider_unavailable_code,
+            (provider_unavailable_code,),
+            detail,
         )
 
     envelope = provider_result.get("envelope")
@@ -706,7 +710,9 @@ def classify_upstream_envelope(source_module: str, provider_result: object) -> _
         # The first tier-1 code among the envelope's own codes, in the order the upstream
         # envelope reported them -- could-not-verify outranks verified-and-failed (D-11).
         primary = next(code for code in codes if code in UPSTREAM_TIER_ONE_REASON_CODES)
-        return _UnderlyingOutcome(source_module, "UNRESOLVED", primary, codes, {"codes": list(codes)})
+        return _UnderlyingOutcome(
+            source_module, "UNRESOLVED", primary, codes, {"codes": list(codes)}
+        )
 
     if codes and code_set <= UPSTREAM_TIER_TWO_REASON_CODES:
         return _UnderlyingOutcome(source_module, "FAIL", codes[0], codes, {"codes": list(codes)})
@@ -740,7 +746,9 @@ def classify_upstream_envelope(source_module: str, provider_result: object) -> _
         return _UnderlyingOutcome(source_module, "PASS", None, (), {"codes": []})
 
     detail = {"envelope_present": True, "state": state}
-    return _UnderlyingOutcome(source_module, "UNRESOLVED", malformed_code, (malformed_code,), detail)
+    return _UnderlyingOutcome(
+        source_module, "UNRESOLVED", malformed_code, (malformed_code,), detail
+    )
 
 
 def aggregate_underlying_results(classifications: object) -> str:
@@ -825,7 +833,10 @@ def evaluate_run_authorization(
     into its codes tuple when it is not `None`, so a broken clock is never invisible just because
     the authorization also failed.
     """
-    if not isinstance(authorization_result, dict) or "authorization_present" not in authorization_result:
+    if (
+        not isinstance(authorization_result, dict)
+        or "authorization_present" not in authorization_result
+    ):
         codes: tuple[str, ...] = (ORCH_AUTHORIZATION_PROVIDER_UNAVAILABLE,)
         if clock_code is not None:
             codes = codes + (clock_code,)
@@ -872,11 +883,19 @@ def evaluate_run_authorization(
 
     metadata = {
         "authorization_id": record.get("authorization_id"),
-        "window_start_utc": record.get("window_start_utc") if isinstance(record.get("window_start_utc"), str) else None,
-        "window_end_utc": record.get("window_end_utc") if isinstance(record.get("window_end_utc"), str) else None,
+        "window_start_utc": (
+            record.get("window_start_utc")
+            if isinstance(record.get("window_start_utc"), str)
+            else None
+        ),
+        "window_end_utc": (
+            record.get("window_end_utc") if isinstance(record.get("window_end_utc"), str) else None
+        ),
         "status": record.get("status") if isinstance(record.get("status"), str) else None,
         "consumed": record.get("consumed") if isinstance(record.get("consumed"), bool) else None,
-        "record_kind": record.get("record_kind") if isinstance(record.get("record_kind"), str) else None,
+        "record_kind": (
+            record.get("record_kind") if isinstance(record.get("record_kind"), str) else None
+        ),
     }
 
     # The clock was already evaluated by `evaluate_clock`, above this function, so that its
@@ -919,7 +938,9 @@ def evaluate_run_authorization(
     return _AuthorizationOutcome(tuple(codes), metadata, detail)
 
 
-def _merge_detail(detail_by_code: dict[str, dict], code: str, check_name: str, detail: dict) -> None:
+def _merge_detail(
+    detail_by_code: dict[str, dict], code: str, check_name: str, detail: dict
+) -> None:
     """Additive per-code detail merge (CR-02(b)) -- never last-write-wins. A code shared by more
     than one check keeps every contributing check's own evidence, keyed by the check name that
     produced it, instead of the second detail silently replacing the first."""
@@ -954,7 +975,10 @@ def _normalize_provenance(result: object) -> tuple[dict, str | None]:
     non-string, non-null value is ORCH_PROVENANCE_MALFORMED and is coerced, never left as a
     survived arbitrary value."""
     if not isinstance(result, dict) or any(key not in result for key in _GOVERNED_PROVENANCE_KEYS):
-        return {key: None for key in _GOVERNED_PROVENANCE_KEYS}, ORCH_PROVENANCE_PROVIDER_UNAVAILABLE
+        return (
+            {key: None for key in _GOVERNED_PROVENANCE_KEYS},
+            ORCH_PROVENANCE_PROVIDER_UNAVAILABLE,
+        )
     raw = {key: result.get(key) for key in _GOVERNED_PROVENANCE_KEYS}
     if all(value is None or isinstance(value, str) for value in raw.values()):
         return raw, None
@@ -1005,7 +1029,9 @@ def seal_blocked_run(
             gate1_codes.append(ORCH_UNDERLYING_RESULT_EXECUTION_BLOCKED)
         elif outcome.classification == "FAIL":
             gate1_codes.append(ORCH_UNDERLYING_RESULT_FAILED)
-    gate1_unusable = next((outcome for outcome in outcomes if outcome.classification != "PASS"), None)
+    gate1_unusable = next(
+        (outcome for outcome in outcomes if outcome.classification != "PASS"), None
+    )
     gate1_outcome_value = "PASSED" if gate1_unusable is None else "STOPPED"
     gate1_unmet = (
         None
@@ -1115,9 +1141,21 @@ def seal_blocked_run(
         record_primary_reason = record_reason_codes[0] if record_reason_codes else None
 
         record_gate_trail = [
-            {"gate": "underlying_results", "outcome": gate1_outcome_value, "unmet_prerequisite": gate1_unmet},
-            {"gate": "run_authorization", "outcome": gate2_outcome_value, "unmet_prerequisite": gate2_unmet},
-            {"gate": "result_aggregation", "outcome": gate3_outcome_value, "unmet_prerequisite": gate3_unmet},
+            {
+                "gate": "underlying_results",
+                "outcome": gate1_outcome_value,
+                "unmet_prerequisite": gate1_unmet,
+            },
+            {
+                "gate": "run_authorization",
+                "outcome": gate2_outcome_value,
+                "unmet_prerequisite": gate2_unmet,
+            },
+            {
+                "gate": "result_aggregation",
+                "outcome": gate3_outcome_value,
+                "unmet_prerequisite": gate3_unmet,
+            },
             {"gate": "record_conformance", "outcome": "ENTERED", "unmet_prerequisite": None},
             {"gate": "record_persistence", "outcome": "ENTERED", "unmet_prerequisite": None},
         ]
@@ -1141,7 +1179,9 @@ def seal_blocked_run(
         # write failure can never yield a partial or half-written record.
         validator_result = _call_record_validator(record_validator, record)
         validator_available = (
-            validator_result.get("validator_available") if isinstance(validator_result, dict) else False
+            validator_result.get("validator_available")
+            if isinstance(validator_result, dict)
+            else False
         )
         valid = validator_result.get("valid") if isinstance(validator_result, dict) else False
         if validator_available is not True:
@@ -1176,19 +1216,59 @@ def seal_blocked_run(
                 gate5_unmet = _first_by_precedence(gate5_codes)
 
     envelope_gate_trail = [
-        {"gate": "underlying_results", "outcome": gate1_outcome_value, "unmet_prerequisite": gate1_unmet},
-        {"gate": "run_authorization", "outcome": gate2_outcome_value, "unmet_prerequisite": gate2_unmet},
-        {"gate": "result_aggregation", "outcome": gate3_outcome_value, "unmet_prerequisite": gate3_unmet},
-        {"gate": "record_conformance", "outcome": gate4_outcome_value, "unmet_prerequisite": gate4_unmet},
-        {"gate": "record_persistence", "outcome": gate5_outcome_value, "unmet_prerequisite": gate5_unmet},
+        {
+            "gate": "underlying_results",
+            "outcome": gate1_outcome_value,
+            "unmet_prerequisite": gate1_unmet,
+        },
+        {
+            "gate": "run_authorization",
+            "outcome": gate2_outcome_value,
+            "unmet_prerequisite": gate2_unmet,
+        },
+        {
+            "gate": "result_aggregation",
+            "outcome": gate3_outcome_value,
+            "unmet_prerequisite": gate3_unmet,
+        },
+        {
+            "gate": "record_conformance",
+            "outcome": gate4_outcome_value,
+            "unmet_prerequisite": gate4_unmet,
+        },
+        {
+            "gate": "record_persistence",
+            "outcome": gate5_outcome_value,
+            "unmet_prerequisite": gate5_unmet,
+        },
     ]
 
     checks = [
-        {"check": "underlying_results", "verdict": _verdict(gate1_codes), "reason_codes": list(gate1_codes)},
-        {"check": "run_authorization", "verdict": _verdict(gate2_codes), "reason_codes": list(gate2_codes)},
-        {"check": "result_aggregation", "verdict": _verdict(gate3_codes), "reason_codes": list(gate3_codes)},
-        {"check": "record_conformance", "verdict": _verdict(gate4_codes), "reason_codes": list(gate4_codes)},
-        {"check": "record_persistence", "verdict": _verdict(gate5_codes), "reason_codes": list(gate5_codes)},
+        {
+            "check": "underlying_results",
+            "verdict": _verdict(gate1_codes),
+            "reason_codes": list(gate1_codes),
+        },
+        {
+            "check": "run_authorization",
+            "verdict": _verdict(gate2_codes),
+            "reason_codes": list(gate2_codes),
+        },
+        {
+            "check": "result_aggregation",
+            "verdict": _verdict(gate3_codes),
+            "reason_codes": list(gate3_codes),
+        },
+        {
+            "check": "record_conformance",
+            "verdict": _verdict(gate4_codes),
+            "reason_codes": list(gate4_codes),
+        },
+        {
+            "check": "record_persistence",
+            "verdict": _verdict(gate5_codes),
+            "reason_codes": list(gate5_codes),
+        },
     ]
 
     detail_by_code: dict[str, dict] = {}

@@ -1,10 +1,10 @@
 """The single deliberately-impure Phase 4 module: the write capability, the sealed-record
 validator, the deterministic serializer and digest, and the three injectable sources.
 
-This is the only file in the Phase 4 surface permitted to call the file-open builtin --
-enforced by `tests/test_aa4_run_orchestration_purity.py::test_sink_module_is_the_only_writer_in_phase_four`
-(plan 04-08). `src/hayes_verify/aa4_run_orchestration.py` must never import this module --
-enforced by `tests/test_aa4_run_orchestration_purity.py::test_orchestration_import_closure_is_allowlisted`.
+This is the only file in the Phase 4 surface permitted to call the file-open builtin -- enforced
+by `tests/test_aa4_run_orchestration_purity.py::test_sink_module_is_the_only_writer_in_phase_four`
+(plan 04-08). `src/hayes_verify/aa4_run_orchestration.py` must never import this module -- enforced
+by `tests/test_aa4_run_orchestration_purity.py::test_orchestration_import_closure_is_allowlisted`.
 Both checks discriminate on the same control fixture Phase 1 already committed
 (`tests/fixtures/aa4_purity/violator_file_write.py`), which this module is the one deliberate,
 sanctioned instance of.

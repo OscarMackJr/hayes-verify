@@ -62,7 +62,7 @@ already-diagnosed finding with a named file, a named line, and a written record;
   non-blocking Warning residual is disclosed in `10-VERIFICATION.md` and `10-REVIEW-GAP-CLOSURE.md`
   as GC-WR-01.)
 - [x] **Phase 11: Controls That Actually Enforce** - The two controls that claim more than they enforce (`_REASON_PREFIX_BY_STREAM`, IDENT-03's wiring) become genuinely checked, and the class gets a continuous gate (completed 2026-09-05)
-- [ ] **Phase 12: Lint Enforcement** - `ruff` actually enforces the declared 100-column line length, and the surfaced lines are fixed within scope (plans 12-01..12-10 executed 2026-09-06; verification `gaps_found` 3/5 -- CR-01 test fail-open, CR-02 undisclosed repo-wide scope. Gap-closure plans 12-11..12-14 planned 2026-09-06; CR-02's disposition was ruled by the developer the same day ("Disposition in writing") -- the 345 E501 violations across 137 tracked `scripts/*.py` files are recorded and pinned, not corrected, so `ruff check .` still fails. Plans 12-11..12-14 executed 2026-09-06; full suite closed at 1291 passed, 0 failed, 0 errors under a stated one-run budget extension (run 6 of 6). Re-verification pending; see `12-VERIFICATION.md`.)
+- [ ] **Phase 12: Lint Enforcement** - `ruff` actually enforces the declared 100-column line length, and the surfaced lines are fixed within scope (plans 12-01..12-10 executed 2026-09-06; verification `gaps_found` 3/5 -- CR-01 test fail-open, CR-02 undisclosed repo-wide scope. Gap-closure plans 12-11..12-14 planned 2026-09-06; CR-02's disposition was ruled by the developer the same day ("Disposition in writing") -- the 345 E501 violations across 137 tracked `scripts/*.py` files are recorded and pinned, not corrected, so `ruff check .` still fails. Plans 12-11..12-14 executed 2026-09-06; full suite closed at 1291 passed, 0 failed, 0 errors under a stated one-run budget extension (run 6 of 6). Re-verified 2026-09-06: CR-01 and CR-02 confirmed genuinely closed, but a code review the same session (`12-REVIEW-GAPS.md`) found five NEW blocker-class fail-opens in the same defect class inside the two files that closed them, four reproduced live against ruff 0.16.3. Second gap-closure wave, plans 12-15..12-18, planned 2026-09-06; not yet executed.)
 - [ ] **Phase 13: Governance Coverage** - Every phase carries a `SECURITY.md`, two wrong `-k` counts are corrected, v2.0 SUMMARY frontmatter names its requirements, and a prepared (never ruled) CERT-03 recommendation is re-measured
 - [ ] **Phase 14: v1.0 Debt Triage** - v1.0's 11 remaining `tech_debt` items are re-derived against the live tree and each discharged or honestly re-dispositioned
 
@@ -202,10 +202,13 @@ selected — a real sequencing constraint, not just numbering)
   3. v1.0's W6 is re-measured against the live tree — current file count and file list written down
      rather than quoted from the un-retro-edited v1.0 audit — and each file is either confirmed
      already compliant, fixed, or explicitly re-dispositioned to `accept` with a stated rationale.
-**Plans**: 14 plans, 14 sequential waves (concurrent pytest is unsafe in this tree -- the fixed
+**Plans**: 18 plans, 18 sequential waves (concurrent pytest is unsafe in this tree -- the fixed
 `--basetemp=.pytest-temp` collides). Plans 12-01..12-10 executed 2026-09-06; plans 12-11..12-14 are
-gap closure for `12-VERIFICATION.md`'s CR-01 and CR-02. Full-suite budget: D12-09's five runs, plus
-one stated extension for gap closure (run 6 of 6, plan `12-14`).
+gap closure for `12-VERIFICATION.md`'s CR-01 and CR-02, executed 2026-09-06; plans 12-15..12-18 are
+a second gap-closure wave for the five new blocker-class fail-opens `12-REVIEW-GAPS.md` found
+inside the machinery the first wave built. Full-suite budget: D12-09's five runs, plus one stated
+extension for the first gap wave (run 6 of 6, plan `12-14`). **The second wave takes no further
+extension** -- it verifies by targeted per-file runs only and cites run 6 as standing evidence.
 
 **Wave 1**
 - [x] 12-01-PLAN.md -- LINT-01: capture the before/after liveness evidence, select E501 via
@@ -267,6 +270,28 @@ one stated extension for gap closure (run 6 of 6, plan `12-14`).
 - [x] 12-14-PLAN.md -- LINT-01/02/03: close CR-02's written half -- the fourth accepted residual
       under the developer's 2026-09-06 "disposition in writing" ruling, a disposition for every
       remaining review finding, and full-suite run 6 under a stated budget extension (wave 14)
+
+**Wave 15** *(second gap-closure wave -- blocked on Wave 14)*
+- [ ] 12-15-PLAN.md -- LINT-01: close GR-01 and GR-02 -- a gate that notices a competing
+      `.ruff.toml`/`ruff.toml` (which overrides `[tool.ruff]` entirely rather than merging), and a
+      `_selects_e501` that rejects a raised E501 threshold (wave 15)
+
+**Wave 16** *(blocked on Wave 15)*
+- [ ] 12-16-PLAN.md -- LINT-02: close GR-03, GR-04 and GW-02 -- read ruff's whitespace-separated
+      noqa codes, pin the suppressions by count rather than by membership (22 directives against 10
+      pinned pairs today), and make the tokenizer-failure path reachable and driven (wave 16)
+
+**Wave 17** *(blocked on Wave 16)*
+- [ ] 12-17-PLAN.md -- LINT-02/LINT-03: close GR-05 and GW-01 -- split physical lines the way ruff
+      splits them rather than the way `str.splitlines()` does, pin the divergence as absent, derive
+      the ungated surface independently so the boundary claim can fail, and re-measure the
+      345/94/137 pins under the corrected gate (wave 17)
+
+**Wave 18** *(blocked on Wave 17)*
+- [ ] 12-18-PLAN.md -- LINT-01/02/03: the written record -- an eighteen-row disposition table for
+      every `12-REVIEW-GAPS.md` finding, the gap-closure evidence for the seven closed in code, any
+      dated re-measurement note beside (never over) the figures under the 2026-09-06 ruling, and
+      the ROADMAP entry (wave 18)
 
 ### Phase 13: Governance Coverage
 **Goal**: Every phase in the project carries a `SECURITY.md`, two wrong `-k` collection counts in

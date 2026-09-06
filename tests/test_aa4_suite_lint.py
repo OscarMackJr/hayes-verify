@@ -229,17 +229,29 @@ def test_pytest_configuration_is_unmodified_and_declares_no_addopts_change() -> 
 # ---- CR-02 / T-5-121: ruff's own configuration is pinned too ------------------------------------
 
 # A repository-wide suppression key: found either at the top level of `[tool.ruff]` (an `exclude`
-# or `extend-exclude` that removes files from linting entirely, or a bare `ignore`/
-# `per-file-ignores`) or nested one level under `lint`. Any of these suppresses rules with no
-# `noqa`-shaped comment anywhere and no detection by the scanner below -- the repository-wide
-# analogue of CR-02's blanket-comment hole.
+# or `extend-exclude` that removes files from linting entirely, a bare `ignore`/
+# `per-file-ignores`, or ruff's deprecated top-level `extend-ignore`/`extend-per-file-ignores`
+# forms) or nested one level under `lint`. Any of these suppresses rules with no `noqa`-shaped
+# comment anywhere and no detection by the scanner below -- the repository-wide analogue of
+# CR-02's blanket-comment hole. `extend-ignore` is the key measured this session (CR-01) to fully
+# disable E501 under ruff 0.16.3 while leaving `extend-select` untouched, so it is not merely a
+# theoretical bypass.
 _RUFF_TOP_LEVEL_SUPPRESSION_KEYS: tuple[str, ...] = (
     "exclude",
     "extend-exclude",
     "ignore",
     "per-file-ignores",
+    "extend-ignore",
+    "extend-per-file-ignores",
 )
-_RUFF_LINT_TABLE_SUPPRESSION_KEYS: tuple[str, ...] = ("ignore", "per-file-ignores")
+_RUFF_LINT_TABLE_SUPPRESSION_KEYS: tuple[str, ...] = (
+    "ignore",
+    "extend-ignore",
+    "per-file-ignores",
+    "extend-per-file-ignores",
+    "exclude",
+    "extend-exclude",
+)
 
 
 def _ruff_config_offenders(ruff_table: dict[str, object]) -> list[str]:
@@ -278,14 +290,32 @@ def test_ruff_configuration_carries_no_repository_wide_suppression_key() -> None
     synthetic_config = {"line-length": 100, "lint": {"ignore": ["SIM103"]}}
     assert _ruff_config_offenders(synthetic_config) == ["lint.ignore"]
 
+    # CR-01, two-directional: `extend-ignore` and `exclude` are the two suppression forms the
+    # gap-closure review measured bypassing the shipped predicate; both must now be reported.
+    assert _ruff_config_offenders({"lint": {"extend-ignore": ["E501"]}}) == [
+        "lint.extend-ignore"
+    ]
+    assert _ruff_config_offenders({"lint": {"exclude": ["tests"]}}) == ["lint.exclude"]
+
 
 def _selects_e501(ruff_table: dict[str, object]) -> bool:
-    """Whether a `[tool.ruff]`-shaped dict selects E501 via `[tool.ruff.lint] extend-select`. The
-    single predicate the real assertion and its inline synthetic non-vacuity control both call.
+    """Whether a `[tool.ruff]`-shaped dict actually enforces E501, not merely names it.
+    `[tool.ruff.lint] extend-select` must carry `"E501"`, a bare `select` key -- D12-02's own
+    named trap, which silently replaces ruff's default `E4`/`E7`/`E9`/`F` set instead of
+    extending it -- must be absent at either level, and `_ruff_config_offenders` must report no
+    suppression key at either level (CR-01: `extend-ignore` alongside `extend-select` reports
+    zero E501 findings under real ruff 0.16.3 despite naming E501 as selected). The single
+    predicate the real assertion and its inline synthetic non-vacuity controls both call.
     Tolerates an absent `lint` table and an absent `extend-select` key without raising.
     """
+    if "select" in ruff_table:
+        return False
     lint_table = ruff_table.get("lint")
     if not isinstance(lint_table, dict):
+        return False
+    if "select" in lint_table:
+        return False
+    if _ruff_config_offenders(ruff_table):
         return False
     extend_select = lint_table.get("extend-select")
     if not isinstance(extend_select, list):
@@ -311,6 +341,15 @@ def test_ruff_configuration_selects_e501() -> None:
     # discrimination in both directions, not merely a predicate that can say no.
     assert _selects_e501({"line-length": 100, "lint": {"extend-select": ["F401"]}}) is False
     assert _selects_e501({"line-length": 100, "lint": {"extend-select": ["E501"]}}) is True
+
+    # CR-01, two-directional: each config below is measured (ruff 0.16.3) to report zero E501
+    # findings despite naming E501 in `extend-select`; the widened predicate must reject all three.
+    assert _selects_e501({"lint": {"select": [], "extend-select": ["E501"]}}) is False
+    assert _selects_e501({"select": [], "lint": {"extend-select": ["E501"]}}) is False
+    assert (
+        _selects_e501({"lint": {"extend-select": ["E501"], "extend-ignore": ["E501"]}})
+        is False
+    )
 
 
 # ---- D5-05: the ruff suppression gate ------------------------------------------------------------

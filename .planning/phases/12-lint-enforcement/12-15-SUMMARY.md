@@ -250,7 +250,10 @@ of 6 measured **1291 passed / 0 failed / 0 errors in 425.71s** at commit `ca043e
 the last commit to touch a non-`.planning` path before this plan). That figure is cited as the
 standing full-suite evidence; this plan verifies with targeted per-file pytest runs only.
 
-## Self-Check
+## Self-Check: PASSED
 
-- `tests/test_aa4_suite_lint.py` exists: checked below.
-- Commits `d431e5f3f6` and `b660cd058a` exist: checked below.
+- FOUND: `tests/test_aa4_suite_lint.py`
+- FOUND: `.planning/phases/12-lint-enforcement/12-15-SUMMARY.md`
+- FOUND: commit `d431e5f3f6` (Task 1)
+- FOUND: commit `b660cd058a` (Task 2)
+- FOUND: commit `a464eef87d` (this SUMMARY)

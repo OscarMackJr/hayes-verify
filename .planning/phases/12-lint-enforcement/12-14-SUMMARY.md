@@ -322,3 +322,15 @@ below) is recorded in the next commit's diff.
 ---
 *Phase: 12-lint-enforcement*
 *Completed: 2026-09-06*
+
+## Self-Check: PASSED
+
+- FOUND: `.planning/phases/12-lint-enforcement/12-LINT-MEASUREMENT.md`
+- FOUND: `.planning/phases/12-lint-enforcement/12-01-SUMMARY.md`
+- FOUND: `.planning/phases/12-lint-enforcement/12-09-SUMMARY.md`
+- FOUND: `.planning/phases/12-lint-enforcement/12-14-SUMMARY.md`
+- FOUND: `.planning/ROADMAP.md`
+- FOUND commit `9e3bc04b9e` (Task 1)
+- FOUND commit `5e03fa8328` (Task 2)
+- FOUND commit `ca043e7122` (Task 3)
+- FOUND commit `34df59c2cd` (this SUMMARY)

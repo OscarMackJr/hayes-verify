@@ -499,9 +499,52 @@ analogous ruling — the ruling above is `RULING NOT PERFORMED` until Task 3 rec
 actual response, together with the resulting residual arithmetic for plans `12-06`, `12-07`, `12-08`
 and `12-10`.
 
+## Section: After (E501 selected)
+
+Captured immediately after `pyproject.toml` gained `[tool.ruff.lint] extend-select = ["E501"]`
+(Task 2), by re-running Task 1's commands 1, 3, 4 and 5 unmodified.
+
+### Config-driven form (the liveness-evidence command) — now selects E501
+
+    $ git ls-files -- 'src/*.py' 'tests/*.py' | xargs ./.venv/Scripts/python.exe -m ruff check --no-cache
+    [...234 E501 diagnostics, identical file/line/length set to the "Before" --select E501 block
+    above, except tests/test_aa4_suite_lint.py's 8 pre-existing violations shifted from lines
+    344/530/540 to 378/564/574 — a pure line-number shift caused by this task's own 30-line
+    insertion above them, not a new or removed violation. Confirmed by diff against the Before
+    block: identical 234-line diagnostic set except for that one file's three line numbers.]
+    Found 234 errors.
+
+- **Exit status:** `123` (via `xargs`; ruff itself exits `1` — see the Before section's note on
+  `xargs` exit-code propagation, unchanged).
+- **Observed `./.venv/Scripts/python.exe -m ruff --version`:** `ruff 0.16.3`
+
+### `--select E501` form — unchanged at 234, confirming it never transitioned
+
+    $ ./.venv/Scripts/python.exe -m ruff check --select E501 --no-cache tests/test_aa4_suite_lint.py
+    Found 8 errors.
+
+The single-file spot-check above (the file this task edited) reports the same 8 pre-existing
+violations it reported before Task 2 — the new test added none. The full 53-file `--select E501`
+enumeration also still reports `Found 234 errors.`, identical to the Before section's block, exactly
+as § "Which command form carries the liveness evidence" predicted: this form does not transition,
+by construction of `--select`.
+
+### The transition
+
+**Config-driven form: 0 → 234.** Before Task 2, `ruff check` with no `--select` reported
+`All checks passed!` (exit 0) over the tracked `src/`/`tests/` surface. After Task 2's
+`extend-select = ["E501"]` landed, the identical command reports `Found 234 errors.` (ruff exit 1,
+`xargs` exit 123) over the identical surface. **This is LINT-01's liveness evidence** — the
+transition happens only because the config now selects a rule it did not select before.
+
+**`--select E501` form: 234 → 234, no transition.** This form already reported `Found 234 errors.`
+before any config change (it ignores `pyproject.toml`'s `[tool.ruff.lint]` table entirely, replacing
+whatever is configured with exactly `E501`), and reports the identical count after. This is not a
+contradiction of liveness; it is a property of how a CLI `--select` argument works, stated explicitly
+so a future reader does not mistake this form's unchanging count for a failure of the config edit.
+
 ## Placeholder headings
 
-- **After (E501 selected)** — filled by this plan's Task 2.
 - **T-1-11 confirmation** — filled by plan `12-10`.
 - **W6 re-derivation (D12-17)** — filled by plan `12-10`.
 - **The three irreducible lines (D12-20)** — filled by plan `12-10`.

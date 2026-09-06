@@ -277,6 +277,40 @@ def test_ruff_configuration_carries_no_repository_wide_suppression_key() -> None
     assert _ruff_config_offenders(synthetic_config) == ["lint.ignore"]
 
 
+def _selects_e501(ruff_table: dict[str, object]) -> bool:
+    """Whether a `[tool.ruff]`-shaped dict selects E501 via `[tool.ruff.lint] extend-select`. The
+    single predicate the real assertion and its inline synthetic non-vacuity control both call.
+    Tolerates an absent `lint` table and an absent `extend-select` key without raising.
+    """
+    lint_table = ruff_table.get("lint")
+    if not isinstance(lint_table, dict):
+        return False
+    extend_select = lint_table.get("extend-select")
+    if not isinstance(extend_select, list):
+        return False
+    return "E501" in extend_select
+
+
+def test_ruff_configuration_selects_e501() -> None:
+    """D12-01/D12-02: E501 must be selected via `[tool.ruff.lint] extend-select`, additive to
+    ruff's default rule set -- D12-02's trap is a bare `select` key, which silently replaces the
+    default `E4`/`E7`/`E9`/`F` selection instead of extending it.
+    """
+    pyproject_path = REPO_ROOT / "pyproject.toml"
+    with pyproject_path.open("rb") as handle:
+        config = tomllib.load(handle)
+    ruff_table = config["tool"]["ruff"]
+    assert _selects_e501(ruff_table), (
+        "pyproject.toml [tool.ruff.lint] extend-select does not select E501"
+    )
+
+    # Non-vacuity, mandatory: a synthetic lint table without E501 must not be reported as
+    # selecting it, and a synthetic lint table with E501 must be reported as selecting it --
+    # discrimination in both directions, not merely a predicate that can say no.
+    assert _selects_e501({"line-length": 100, "lint": {"extend-select": ["F401"]}}) is False
+    assert _selects_e501({"line-length": 100, "lint": {"extend-select": ["E501"]}}) is True
+
+
 # ---- D5-05: the ruff suppression gate ------------------------------------------------------------
 
 # CR-G02/WR-G06 (gap-closure): the enumeration below is exactly what the inline controls in

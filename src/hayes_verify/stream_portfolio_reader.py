@@ -122,9 +122,10 @@ _ADAPTERS: Final[dict[str, _EnvelopeBuilder]] = {
 
 # D7-07's reason-code namespace prefixes, one per stream, hand-declared here rather than derived
 # at import time so this module keeps its existing import shape. Each entry is pinned `==` by
-# tests/test_stream_portfolio_reader.py::test_the_readers_reason_prefix_table_equals_the_derived_adapter_prefixes
-# to a prefix derived twice and independently from that stream's own adapter's
-# PRIMARY_REASON_PRECEDENCE -- a longest-common-prefix derivation and a structural
+# tests/test_stream_portfolio_reader.py::
+# test_the_readers_reason_prefix_table_equals_the_derived_adapter_prefixes to a prefix derived
+# twice and independently from that stream's own adapter's PRIMARY_REASON_PRECEDENCE -- a
+# longest-common-prefix derivation and a structural
 # `^(PORT_[A-Z0-9]+_)` extraction, themselves pinned `==` to each other before either is compared
 # to this table. The pin's own capacity to fail is demonstrated, not merely claimed, by
 # ::test_the_prefix_derivation_fires_on_a_mutated_adapter_reason_code. This table gates

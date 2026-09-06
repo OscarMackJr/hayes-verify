@@ -27,7 +27,8 @@ hashes to what the record itself states is REF-01's job -- it is not re-deriving
 result. A citation resolving to *different bytes* than the record claims is worse than one that
 fails to resolve at all, so a mismatch sets `read_state` `BLOCKED` with its own reason code rather
 than being buried as a `False` flag inside an otherwise-`RESOLVED` envelope; the observed-red proof
-of this is `tests/test_stream_adapter_ruby.py::test_a_cited_hash_mismatch_blocks_rather_than_reports`
+of this is
+`tests/test_stream_adapter_ruby.py::test_a_cited_hash_mismatch_blocks_rather_than_reports`
 (created by Task 2 of this plan).
 
 **The third case: a hash claim that disappeared (08-REVIEW.md CR-01).** A mismatch is one way the
@@ -392,9 +393,19 @@ def build_ruby_stream_envelope(*, snapshot_seam: StreamSnapshotSeam) -> dict:
         commit_resolution.get("resolution_state") if isinstance(commit_resolution, dict) else None
     )
     if resolution_state == "MALFORMED":
-        _record(codes, detail_by_code, PORT_RB_PINNED_COMMIT_MALFORMED, resolution_state=resolution_state)
+        _record(
+            codes,
+            detail_by_code,
+            PORT_RB_PINNED_COMMIT_MALFORMED,
+            resolution_state=resolution_state,
+        )
     elif resolution_state in ("NOT_FOUND", "AMBIGUOUS"):
-        _record(codes, detail_by_code, PORT_RB_PINNED_COMMIT_UNRESOLVED, resolution_state=resolution_state)
+        _record(
+            codes,
+            detail_by_code,
+            PORT_RB_PINNED_COMMIT_UNRESOLVED,
+            resolution_state=resolution_state,
+        )
 
     # 2. The one artifact path: classify presence/parse state and, if parseable, transcribe the
     # parsed content unmodified (D7-11).
@@ -409,7 +420,10 @@ def build_ruby_stream_envelope(*, snapshot_seam: StreamSnapshotSeam) -> dict:
         artifact_result = artifacts_snapshot.get(artifact_path)
         if not isinstance(artifact_result, dict) or not artifact_result.get("blob_present", False):
             _record(
-                codes, detail_by_code, PORT_RB_RECORD_ABSENT_AT_PINNED_COMMIT, artifact_path=artifact_path
+                codes,
+                detail_by_code,
+                PORT_RB_RECORD_ABSENT_AT_PINNED_COMMIT,
+                artifact_path=artifact_path,
             )
             continue
 
@@ -590,7 +604,9 @@ def build_ruby_stream_envelope(*, snapshot_seam: StreamSnapshotSeam) -> dict:
                 "object_name": citation.get("object_name") or "",
                 "object_type": citation.get("object_type") or "",
                 "resolution_state": (
-                    citation_resolution_state if isinstance(citation_resolution_state, str) else "NOT_FOUND"
+                    citation_resolution_state
+                    if isinstance(citation_resolution_state, str)
+                    else "NOT_FOUND"
                 ),
                 "match_count": match_count if isinstance(match_count, int) else 0,
                 "stated_sha256": stated_value,

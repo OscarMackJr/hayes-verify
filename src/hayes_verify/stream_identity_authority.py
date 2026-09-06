@@ -204,7 +204,11 @@ def derive_authority_stream(envelope: dict) -> str | None:
     signal_three_streams: set[str] = set()
     for code in reason_codes:
         matched_stream = next(
-            (stream for stream, prefix in REASON_PREFIX_BY_STREAM.items() if code.startswith(prefix)),
+            (
+                stream
+                for stream, prefix in REASON_PREFIX_BY_STREAM.items()
+                if code.startswith(prefix)
+            ),
             None,
         )
         if matched_stream is None:

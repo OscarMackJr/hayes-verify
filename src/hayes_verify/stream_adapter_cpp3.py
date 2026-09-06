@@ -378,11 +378,17 @@ def build_cpp3_stream_envelope(*, snapshot_seam: StreamSnapshotSeam) -> dict:
     )
     if resolution_state == "MALFORMED":
         _record(
-            codes, detail_by_code, PORT_CPP3_PINNED_COMMIT_MALFORMED, resolution_state=resolution_state
+            codes,
+            detail_by_code,
+            PORT_CPP3_PINNED_COMMIT_MALFORMED,
+            resolution_state=resolution_state,
         )
     elif resolution_state in ("NOT_FOUND", "AMBIGUOUS"):
         _record(
-            codes, detail_by_code, PORT_CPP3_PINNED_COMMIT_UNRESOLVED, resolution_state=resolution_state
+            codes,
+            detail_by_code,
+            PORT_CPP3_PINNED_COMMIT_UNRESOLVED,
+            resolution_state=resolution_state,
         )
 
     # 2. The one artifact path: classify presence/parse state and, if parseable, transcribe the

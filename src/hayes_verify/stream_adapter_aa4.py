@@ -278,9 +278,19 @@ def build_aa4_stream_envelope(*, snapshot_seam: StreamSnapshotSeam) -> dict:
         commit_resolution.get("resolution_state") if isinstance(commit_resolution, dict) else None
     )
     if resolution_state == "MALFORMED":
-        _record(codes, detail_by_code, PORT_AA4_PINNED_COMMIT_MALFORMED, resolution_state=resolution_state)
+        _record(
+            codes,
+            detail_by_code,
+            PORT_AA4_PINNED_COMMIT_MALFORMED,
+            resolution_state=resolution_state,
+        )
     elif resolution_state in ("NOT_FOUND", "AMBIGUOUS"):
-        _record(codes, detail_by_code, PORT_AA4_PINNED_COMMIT_UNRESOLVED, resolution_state=resolution_state)
+        _record(
+            codes,
+            detail_by_code,
+            PORT_AA4_PINNED_COMMIT_UNRESOLVED,
+            resolution_state=resolution_state,
+        )
 
     # 3-4. For each of the four artifact paths, classify presence/parse state and, for the two
     # JSON artifacts, transcribe the parsed content and walk the five named fields out of it.
@@ -295,7 +305,10 @@ def build_aa4_stream_envelope(*, snapshot_seam: StreamSnapshotSeam) -> dict:
         artifact_result = artifacts_snapshot.get(artifact_path)
         if not isinstance(artifact_result, dict) or not artifact_result.get("blob_present", False):
             _record(
-                codes, detail_by_code, PORT_AA4_RECORD_ABSENT_AT_PINNED_COMMIT, artifact_path=artifact_path
+                codes,
+                detail_by_code,
+                PORT_AA4_RECORD_ABSENT_AT_PINNED_COMMIT,
+                artifact_path=artifact_path,
             )
             continue
 

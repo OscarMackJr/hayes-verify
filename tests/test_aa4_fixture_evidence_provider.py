@@ -118,7 +118,9 @@ def _source_is_offending(source: str) -> bool:
     return not (candidate == fixture_dir or fixture_dir in candidate.parents)
 
 
-def _default_evidence_source(**overrides: object) -> aa4_fixture_evidence_provider.FixtureEvidenceSource:
+def _default_evidence_source(
+    **overrides: object,
+) -> aa4_fixture_evidence_provider.FixtureEvidenceSource:
     kwargs: dict[str, object] = {
         "request_id": "REQ-FIXTURE-001",
         "collected_at_utc": "2026-08-28T00:00:00+00:00",

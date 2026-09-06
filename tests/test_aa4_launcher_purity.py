@@ -341,8 +341,8 @@ def _contains_key_material(text: str) -> bool:
 
 def test_no_key_material_in_repository():
     """Sweeps the thirteen phase files this plan can itself guarantee are on disk when it runs
-    (twelve from plan 01-05 plus the CR-04 eighth violator fixture, `violator_uninstalled_package.py`,
-    added by the code-review fix pass).
+    (twelve from plan 01-05 plus the CR-04 eighth violator fixture,
+    `violator_uninstalled_package.py`, added by the code-review fix pass).
 
     A fourteenth phase file, tests/test_aa4_github_app_launcher.py, is plan 01-04's own-wave
     sibling output and is deliberately excluded from PHASE_FILES_OWNED -- see PLAN 01-05

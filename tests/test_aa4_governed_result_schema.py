@@ -52,7 +52,9 @@ def _blocked_dpapi_record() -> dict:
         "reasons": [
             {
                 "code": "LAUNCH_CREDENTIAL_PROVISIONING_FAILED",
-                "message": "Credential provider reported the DPAPI secure-edit helper is unavailable.",
+                "message": (
+                    "Credential provider reported the DPAPI secure-edit helper is unavailable."
+                ),
                 "detail": {
                     "provider_failure_code": "0x8009000B",
                     "recognized_failure": True,
@@ -143,7 +145,9 @@ def test_phase_two_check_names_validate():
         "identity_collision",
     ]
     schema = _schema()
-    assert set(phase_two_check_names) <= set(schema["$defs"]["check"]["properties"]["check"]["enum"])
+    assert set(phase_two_check_names) <= set(
+        schema["$defs"]["check"]["properties"]["check"]["enum"]
+    )
 
     record = {
         "schema_version": "1.0.0",

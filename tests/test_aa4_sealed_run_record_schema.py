@@ -176,7 +176,11 @@ def test_underlying_result_classification_can_express_pass():
 
     record = copy.deepcopy(_sealed_record())
     record["underlying_results"] = [
-        {"source_module": "aa4_github_app_launcher", "classification": "PASS", "primary_reason": None},
+        {
+            "source_module": "aa4_github_app_launcher",
+            "classification": "PASS",
+            "primary_reason": None,
+        },
         {"source_module": "aa4_live_runtime", "classification": "PASS", "primary_reason": None},
         {"source_module": "aa4_real_evidence", "classification": "PASS", "primary_reason": None},
     ]

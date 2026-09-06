@@ -233,7 +233,9 @@ def test_no_duplicate_contracts_schema_exists_outside_the_frozen_bundle():
             if _is_forbidden_duplicate(parsed):
                 offenders.append(path)
 
-    assert offenders == [], f"duplicate contracts schema found outside the frozen bundle: {offenders}"
+    assert offenders == [], (
+        f"duplicate contracts schema found outside the frozen bundle: {offenders}"
+    )
 
     # Non-vacuity: the walk must have visited at least one file under each searched directory.
     for directory in ("schemas", "tests"):

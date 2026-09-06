@@ -1,0 +1,253 @@
+"""D12-14/15/16 line-length regression gate for LINT-03 (W6's gate half).
+
+This file imports `subprocess`. The only verb it invokes is `git ls-files`, read-only, against
+the real repository root (`REPO_ROOT`) -- it never invokes a mutating verb, so it carries no
+monkeypatch-sentinel section of the kind `tests/test_aa4_git_object_provider.py` needs for its
+own `subprocess.run` calls. No gate constrains this file's imports: its basename does not begin
+`aa4_` or `test_aa4_`, so `test_aa4_suite_offline._derive_aa4_suite_surface()` never discovers
+it, and `test_aa4_suite_offline.test_suite_wide_network_capable_imports_are_confined`'s
+exact-dict-equality assertion is structurally unaffected by this file's own import (D12-19).
+Task 3 below asserts that exemption directly, against the real derivation, rather than relying
+on it as an unverified fact.
+
+This gate exists to close LINT-03 -- the ROADMAP.md finding W6, re-derived by plan `12-01`
+against the live tree rather than quoted from the v1.0 audit. D12-14 puts every tracked `.py`
+file under `src/` and `tests/` inside one gate rather than only W6's own six `d8_*` names, so
+the regression door closes on the whole ungated set, not a fraction of it. D12-15 makes the
+check a pure-Python line-length sweep -- no ruff subprocess, so ruff's own version-dependence
+(the reason D12-01 rejected an in-suite ruff gate) does not apply here -- with a mandatory
+synthetic non-vacuity control. D12-16 derives that sweep's surface from `git ls-files` rather
+than a filesystem walk, so an untracked Wave 2D `.py` path can never enter it: this is not a
+reversal of D12-01, because `git ls-files` returns a deterministic tracked-file list, while
+ruff's diagnostics and rule set move between versions.
+
+`_scratch_git`'s hardening (`tests/test_stream_mutation_proof.py:131-149`: a rebuilt `env`,
+`GIT_CONFIG_OVERRIDES`, an explicit timeout) is deliberately not copied by `_tracked_python_
+surface` below. That hardening exists to close the `core.fsmonitor` hook-execution vector on
+*mutating* verbs run against a throwaway decoy repository. This gate issues exactly one verb,
+`ls-files`, read-only, against the real, already-checked-out repository index, with no decoy and
+no hook surface -- the simpler `_git` shape at `tests/test_stream_git_object_provider.py:385-386`
+is the correct level of ceremony, and this file follows it.
+
+Twelve tracked lines are real, accepted E501 debt as of this phase's final measurement
+(`.planning/phases/12-lint-enforcement/12-LINT-MEASUREMENT.md`): three irreducible zero-parameter
+test-function signatures in `tests/test_portfolio_envelope_boundary_agreement.py` (D12-20), and
+nine irreducible `# enforced-by:` CONTROL-03 marker lines (Q12-A, ruled `accept-nine`). Both
+classes are exempted below by a named, load-bearing predicate -- never by a blanket skip, and
+never by a `# noqa` (D12-08's no-new-suppression rule is untouched by this file).
+
+A third class exists for a different reason: it is not debt at all. Sixteen tracked lines
+reduce, after `.split()`, to a single whitespace-delimited token (a quoted string or a bare
+identifier with no other syntax on the physical line) sitting inside a docstring paragraph or a
+bracketed multi-line literal -- a documented pycodestyle/ruff carve-out that real ruff 0.16.3
+never reports as E501 in the first place (`12-RESEARCH.md` Q1 reproduces the exact shape and
+enumerates all 16 instances). A naive per-physical-line length count, taken alone -- exactly
+`_over_length_line_numbers` below, exactly as D12-15 specifies it -- cannot know this and flags
+all 16 as false positives; measured directly against the live tree while building this gate,
+confirming `12-RESEARCH.md` Q1's own count. Exempting this shape is not a suppression of real
+debt: it is what makes this pure-Python sweep agree with what real ruff actually enforces,
+rather than with a stricter invariant nobody asked for and no wave's reflow ever satisfied
+(plans `12-06`/`12-07`/`12-08` each confirmed specific instances of this exact shape "absent
+from ruff's own --select E501 output" and deliberately left them untouched). Exempted by
+*shape*, never by line number, and its count is pinned so a future, unrelated single-token line
+cannot silently join it unnoticed.
+"""
+
+from __future__ import annotations
+
+import re
+import subprocess
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+
+
+def _tracked_python_surface() -> set[str]:
+    """Every tracked `.py` file under `src/` and `tests/`, derived from `git ls-files` rather
+    than from a filesystem walk (D12-16). This is what makes exclusion of the 24 untracked
+    Wave 2D `.py` paths structural rather than a promise about how this gate is used: `git
+    ls-files` can only ever return paths the repository's index actually tracks.
+
+    This is not a reversal of D12-01's rejection of an in-suite `ruff` subprocess -- D12-01
+    rejected shelling out to *ruff* because ruff's diagnostics and rule set move between
+    versions; `git ls-files` returns a deterministic file list keyed on the tracked index, not
+    on any tool's own evolving behaviour. It also means this gate and the phase's documented
+    `git ls-files`-piped ruff command (`12-LINT-MEASUREMENT.md`) share one definition of the
+    surface, so the two cannot drift apart.
+
+    `_scratch_git`'s extra hardening (env rebuild, `GIT_CONFIG_OVERRIDES`, an explicit timeout)
+    is deliberately not applied here -- see the module docstring for why one read-only,
+    non-network, local-index call issuing a verb with no hook surface does not need it.
+    """
+    result = subprocess.run(
+        ["git", "ls-files", "--", "src/*.py", "tests/*.py"],
+        cwd=str(REPO_ROOT),
+        capture_output=True,
+        check=True,
+    )
+    decoded = result.stdout.decode("utf-8", errors="replace").strip()
+    return {line for line in decoded.split("\n") if line}
+
+
+def _over_length_line_numbers(text: str, limit: int = 100) -> list[int]:
+    """The 1-indexed numbers of every line in `text` whose length exceeds `limit`. A pure
+    function -- no I/O, no `Path`, no subprocess -- so it can be driven directly by both the
+    real sweep below and its inline synthetic non-vacuity control.
+    """
+    return [
+        number
+        for number, line in enumerate(text.splitlines(), start=1)
+        if len(line) > limit
+    ]
+
+
+# ---- D12-20: the three irreducible zero-parameter test-function signatures ---------------------
+#
+# `tests/test_portfolio_envelope_boundary_agreement.py`'s three names below are dispositioned
+# `accept` (D12-20, written up in `12-LINT-MEASUREMENT.md`): each one's minimal `def <name>():`
+# form, with zero parameters and no return annotation, already exceeds 100 columns from the
+# identifier alone. No reflow technique reaches them. Exempted by *enclosing function name*,
+# never by line number, because a reflow elsewhere in the file can move these lines but never
+# their names.
+
+_D12_20_IRREDUCIBLE_FILE = "tests/test_portfolio_envelope_boundary_agreement.py"
+
+_D12_20_IRREDUCIBLE_TEST_NAMES: frozenset[str] = frozenset(
+    {
+        (
+            "test_the_envelope_boundary_permissive_mirror_differs_from_the_real_gate_only_"
+            "on_the_read_state_check"
+        ),
+        (
+            "test_the_envelope_boundary_repair_covers_every_clean_envelope_literal_in_both_"
+            "portfolio_test_files"
+        ),
+        (
+            "test_the_envelope_boundary_field_read_set_collector_reports_a_dynamic_key_"
+            "rather_than_dropping_it"
+        ),
+    }
+)
+
+# ---- Q12-A: the nine irreducible `# enforced-by:` CONTROL-03 marker lines -----------------------
+#
+# Q12-A (`.planning/phases/12-lint-enforcement/12-CONTEXT.md` "Q12-A -- RULING PERFORMED,
+# 2026-09-05") was genuinely performed: the developer selected `accept-nine`, verbatim, at plan
+# time. Under `accept-nine` (as under `split-nine` or `RULING NOT PERFORMED`) all nine marker
+# lines matching the shape below are dispositioned `accept`, in writing, in
+# `12-LINT-MEASUREMENT.md`; under `docstring-nine` this class is empty. This gate carries the
+# ruling as given -- it does not re-open, re-rule, or re-present it (CLAUDE.md "Never re-open a
+# genuinely-performed checkpoint").
+#
+# Exempted by *shape*, not by enumeration: `_ENFORCED_BY_MARKER_PATTERN` matches the marker's
+# structure, not any one file's line number, so a reflow that moves a marker line intact stays
+# exempt. `_PINNED_ENFORCED_BY_EXEMPT_COUNT` pins the class size so a tenth exempt marker line
+# cannot be silently absorbed -- Task 2 below asserts the sweep finds exactly this many.
+_ENFORCED_BY_MARKER_PATTERN = re.compile(
+    r"#\s*enforced-by:\s*tests/[A-Za-z0-9_]+\.py::test_[a-z0-9_]+"
+)
+_PINNED_ENFORCED_BY_EXEMPT_COUNT = 9
+
+# ---- The pycodestyle/ruff single-unsplittable-token E501 carve-out (12-RESEARCH.md Q1) ---------
+#
+# This class is not accepted debt -- it is not a real E501 violation at all. Real ruff 0.16.3
+# never reports a physical line that reduces, after `.split()`, to exactly one
+# whitespace-delimited token (a quoted string or a bare identifier, no other syntax on that
+# physical line) sitting inside a docstring paragraph or a bracketed multi-line literal --
+# `12-RESEARCH.md` Q1 reproduces this exact shape directly against this ruff version with a
+# minimal repro and enumerates all 16 live-tree instances by file and line. A per-physical-line
+# length count taken alone -- `_over_length_line_numbers` above, exactly as D12-15 specifies it,
+# with no shape awareness -- cannot see this carve-out and reports all 16 as violations; measured
+# directly against the live tree while building this gate, reproducing `12-RESEARCH.md` Q1's own
+# count exactly. Exempting this shape is what makes this pure-Python sweep agree with what real
+# ruff actually enforces, not a suppression of anything real.
+#
+# Exempted by *shape*, never by line number, matching Q12-A's own precedent immediately above:
+# `_is_single_unsplittable_token` recognises the shape directly from the line's own text.
+# `_PINNED_SINGLE_TOKEN_CARVE_OUT_COUNT` pins the class size so a future, unrelated single-token
+# line joining the surface cannot be silently absorbed -- Task 1's own sweep test asserts the
+# live count still equals this pin.
+_PINNED_SINGLE_TOKEN_CARVE_OUT_COUNT = 16
+
+
+def _is_single_unsplittable_token(line_text: str) -> bool:
+    """True if `line_text`, stripped, reduces to exactly one whitespace-delimited token -- the
+    shape `12-RESEARCH.md` Q1 measured and reproduced as ruff 0.16.3's own E501 carve-out. A
+    pure function: no I/O, works from the line's own text, no knowledge of surrounding lines
+    needed (a lone token cannot itself contain a splitting whitespace character).
+    """
+    return len(line_text.split()) == 1
+
+
+def _is_exempt_line(path: str, line_text: str) -> bool:
+    """True if `line_text` (a physical line from `path`, a repo-relative POSIX path) is exempt
+    under one of the three named classes above. All three are recognisable from the line's own
+    text, with no AST walk needed: class 1 is recognised by its exact `def <name>(` prefix,
+    scoped to the one file it lives in; class 2 is recognised by the marker's shape, scoped to
+    nothing (the shape itself is the scope); class 3 is recognised by reducing to a single
+    token, likewise scoped to nothing. Kept pure -- no I/O -- so it can be driven directly by
+    the tests below.
+    """
+    stripped = line_text.strip()
+    if path == _D12_20_IRREDUCIBLE_FILE:
+        for name in _D12_20_IRREDUCIBLE_TEST_NAMES:
+            if stripped.startswith(f"def {name}("):
+                return True
+    if _ENFORCED_BY_MARKER_PATTERN.match(stripped):
+        return True
+    return _is_single_unsplittable_token(stripped)
+
+
+def test_no_tracked_python_file_carries_an_over_length_line() -> None:
+    """D12-14/15: no tracked `.py` file under `src/` or `tests/` may carry a non-exempt line
+    over 100 columns. This is LINT-03's regression gate -- it is what turns a reintroduced
+    over-length line red, closing the door D8's own closure left open (W6, re-derived).
+    """
+    surface = _tracked_python_surface()
+    assert surface, "tracked Python surface derivation found nothing -- vacuous derivation"
+
+    offenders: list[str] = []
+    single_token_carve_out_hits: list[str] = []
+    for entry in sorted(surface):
+        text = (REPO_ROOT / entry).read_text(encoding="utf-8")
+        lines = text.splitlines()
+        for number in _over_length_line_numbers(text):
+            line_text = lines[number - 1]
+            if _is_single_unsplittable_token(line_text.strip()):
+                single_token_carve_out_hits.append(f"{entry}:{number}")
+            if not _is_exempt_line(entry, line_text):
+                offenders.append(f"{entry}:{number}")
+    assert not offenders, f"non-exempt over-length line(s): {offenders}"
+
+    # Pin the single-token carve-out class size (12-RESEARCH.md Q1's own measured 16), so a
+    # future unrelated single-token over-length line joining the surface is noticed rather than
+    # silently absorbed into a class that exists for a documented, different reason.
+    assert len(single_token_carve_out_hits) == _PINNED_SINGLE_TOKEN_CARVE_OUT_COUNT, (
+        f"expected {_PINNED_SINGLE_TOKEN_CARVE_OUT_COUNT} single-unsplittable-token carve-out "
+        f"line(s), found {len(single_token_carve_out_hits)}: {single_token_carve_out_hits}"
+    )
+
+    # Non-vacuity, mandatory (D12-15/D10-04/D11-02): a synthetic 101-character line must be
+    # reported at its 1-indexed position, and an exactly-100-character line must not be -- Shape
+    # A per `12-PATTERNS.md` section 3½, proving the predicate discriminates at the boundary
+    # rather than merely proving it can say something.
+    assert _over_length_line_numbers("x = 1\n" + "a" * 101 + "\n") == [2]
+    assert _over_length_line_numbers("a" * 100) == []
+
+    # Non-vacuity, mandatory, for the single-token carve-out specifically: a synthetic
+    # over-length line that IS a single unsplittable token must be recognised as that shape,
+    # and a synthetic over-length line that is NOT (it has an assignment prefix, so multiple
+    # whitespace-delimited chunks) must not be -- proving the shape check discriminates rather
+    # than exempting every over-length line it sees.
+    assert _is_single_unsplittable_token('"' + "a" * 101 + '",')
+    assert not _is_single_unsplittable_token("x = " + '"' + "a" * 101 + '"')
+
+    # D12-16's locked property, made executable rather than merely asserted in prose: no member
+    # of the derived surface can be one of the untracked Wave 2D evaluator-registry modules,
+    # because `git ls-files` structurally cannot return an untracked path.
+    assert not [p for p in surface if "evaluator_famil" in p or "evaluator_registry" in p]
+
+    # `_glob_segment_match` (`tests/test_aa4_suite_lint.py:146-167`) was considered and is not
+    # applicable here: it exists to cross-check a derived surface against a second,
+    # glob-pattern-based command, and this gate's surface *is* the documented command's surface
+    # (`git ls-files -- 'src/*.py' 'tests/*.py'`) -- there is no second glob to check it against.

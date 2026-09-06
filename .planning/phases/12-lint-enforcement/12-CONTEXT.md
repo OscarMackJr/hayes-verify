@@ -246,6 +246,45 @@ determine") were put to the developer during `/gsd:plan-phase 12` and ruled on. 
   resolution owned by a phase CONTEXT.md § Deferred Ideas says not to pre-empt.
   Closes research threat T-12-8.
 
+### Q12-A — RULING PERFORMED, 2026-09-05
+
+**This checkpoint was genuinely performed. Do not re-open it, do not re-rule it, and do not treat
+this record as suspect.** CLAUDE.md § "Never re-open a genuinely-performed checkpoint" governs.
+
+**Where and how.** Plan `12-01` Task 3 is a `checkpoint:decision` with `gate="blocking-human"`.
+The question was surfaced to the developer during the `/gsd:plan-phase 12` orchestration session on
+2026-09-05, *before* `/gsd:execute-phase 12`, with all four options and the planner's prepared
+recommendation presented in full. The developer selected:
+
+> accept-nine
+
+**That is the entire ruling as given.** The developer selected the option; they did not supply
+separate prose. No rationale beyond the selection itself was stated, and none is attributed to them
+below.
+
+**Consequences of the ruling** — *these are the plan's own pre-computed arithmetic, not developer
+statements:*
+- All nine `# enforced-by:` CONTROL-03 marker lines are dispositioned `accept`, in writing, in
+  `12-LINT-MEASUREMENT.md`. As with D12-20, `accept` means a **written disposition, never a
+  `# noqa: E501`** — D12-08's no-new-suppression rule is untouched and
+  `test_the_only_ruff_suppression_is_the_documented_one` stays green.
+- Three of the nine belong to plan `12-06` (Phase 9 portfolio group), six to plan `12-07`
+  (Phases 7–8 streams group).
+- Branch-selected residual arithmetic, per plan `12-01`'s `<on-resume>` block: portfolio corrects
+  37 of 43 (running total 104 → 67); streams corrects 30 of 36 (67 → 37); the `d8_*` group corrects
+  25 (37 → 12). **Phase-final residual: 12** — D12-20's three plus these nine.
+- ROADMAP SC2's *"every E501 violation ... is corrected"* therefore closes with **twelve** named,
+  argued exceptions. `12-LINT-MEASUREMENT.md` must state that count plainly rather than leaving a
+  reader to discover it.
+
+**What plan `12-01` Task 3 must now do.** Transcribe the verbatim ruling above into
+`12-LINT-MEASUREMENT.md` § Q12-A, replacing the `RULING NOT PERFORMED` placeholder, together with
+the date and the residual arithmetic. **Do not re-ask the developer** — the checkpoint is
+discharged. Label every inference in that section as an agent inference, per the task's own
+acceptance criteria. The `accept-nine` recommendation the planner prepared was a recommendation;
+the ruling is the developer's selection recorded verbatim above, and the two must not be conflated
+in the written record.
+
 </decisions>
 
 <canonical_refs>

@@ -277,7 +277,7 @@ extension** -- it verifies by targeted per-file runs only and cites run 6 as sta
       `_selects_e501` that rejects a raised E501 threshold (wave 15)
 
 **Wave 16** *(blocked on Wave 15)*
-- [ ] 12-16-PLAN.md -- LINT-02: close GR-03, GR-04 and GW-02 -- read ruff's whitespace-separated
+- [x] 12-16-PLAN.md -- LINT-02: close GR-03, GR-04 and GW-02 -- read ruff's whitespace-separated
       noqa codes, pin the suppressions by count rather than by membership (22 directives against 10
       pinned pairs today), and make the tokenizer-failure path reachable and driven (wave 16)
 
@@ -356,7 +356,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14
 | 9. Coverage Matrix & Portfolio Certification Gate | v2.0 | 7/7 | Complete | 2026-09-03 |
 | 10. Envelope Boundary Agreement | v2.1 | 10/10 | Complete    | 2026-09-04 |
 | 11. Controls That Actually Enforce | v2.1 | 8/8 | Complete    | 2026-09-05 |
-| 12. Lint Enforcement | v2.1 | 15/18 | In Progress|  |
+| 12. Lint Enforcement | v2.1 | 16/18 | In Progress|  |
 | 13. Governance Coverage | v2.1 | 0/TBD | Not started | - |
 | 14. v1.0 Debt Triage | v2.1 | 0/TBD | Not started | - |
 

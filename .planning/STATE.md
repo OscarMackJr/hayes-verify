@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: Maintenance/Cleanup
 status: executing
-stopped_at: Completed 12-15-PLAN.md (GR-01/GR-02 closed)
-last_updated: "2026-09-06T22:52:35.745Z"
+stopped_at: Completed 12-16-PLAN.md (GR-03/GR-04/GW-02 closed)
+last_updated: "2026-09-06T23:23:15.899Z"
 last_activity: 2026-09-06
 progress:
   total_phases: 12
   completed_phases: 11
   total_plans: 113
-  completed_plans: 110
-  percent: 97
+  completed_plans: 111
+  percent: 98
 ---
 
 # Project State
@@ -30,7 +30,7 @@ re-presented. Phases continue from 10.
 ## Current Position
 
 Phase: 12 (lint-enforcement) — EXECUTING
-Plan: 16 of 18 (15 SUMMARY.md files on disk: 12-01..12-15; 12-16..12-18 planned, not executed)
+Plan: 17 of 18 (16 SUMMARY.md files on disk: 12-01..12-16; 12-17..12-18 planned, not executed)
 Status: Ready to execute
 
 Phase 12 planned 2026-09-05: research → pattern map → 10 plans in 10 sequential waves (concurrent
@@ -227,6 +227,7 @@ Last activity: 2026-09-06
 | Phase 12 P13 | 55min | 3 tasks | 1 files |
 | Phase 12 P14 | 20min | 3 tasks | 4 files |
 | Phase 12 P15 | 25min | 3 tasks | 1 files |
+| Phase 12 P16 | 38min | 3 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -292,6 +293,7 @@ New decisions accumulate below this line as the next milestone executes.
 - [Phase ?]: [Phase 12-13]: CR-02's executable half closed -- ungated-surface pin (137/345/94, two independent routes agreeing) makes the config's repo-wide E501 reach and the gate's src/+tests/ reach one invariant; sweep uses only _is_single_unsplittable_token, never _is_exempt_line (D12-20/Q12-A never ruled on scripts/). WR-06/08/09 closed: tab/wide-char display-width assumption pinned, dynamic-import gap narrowed not closed plus import_module/__import__ block, third-exemption-class docstring restated to match the predicate. _git_ls_files hardened (timeout=30, GIT_-var env strip). pyproject.toml and scripts/ untouched. Full suite 1291 passed, 0 failed.
 - [Phase 12-14]: 12-LINT-MEASUREMENT.md now names a fourth accepted residual (345 E501 violations across 94 of 137 ungated scripts/*.py files) under the developer's verbatim 2026-09-06 ruling ('Disposition in writing'); a 19-row disposition table closes every remaining 12-REVIEW.md finding; full-suite run 6 of 6 confirmed 1291 passed, 0 failed under a stated one-run D12-09 budget extension
 - [Phase ?]: [Phase 12-15]: Closed GR-01 (competing .ruff.toml/ruff.toml absence gate) and GR-02 (_selects_e501 rejects both max-line-length threshold-override spellings, lint-nested and deprecated top-level); both confirmed against real ruff 0.16.3 two-directionally in the session scratchpad; pyproject.toml untouched; 10->11 passed (file), 19 passed (pair)
+- [Phase 12-16]: Closed GR-03 (noqa scanner widened to ruff's [\s,]+ code-separator vocabulary), GR-04 (_find_ruff_suppressions returns Counter, _DOCUMENTED_RUFF_SUPPRESSION_COUNTS measured fresh at 22 occurrences/10 pairs, matching the review exactly), and GW-02 (dead tokenize.TokenizeError except clause extracted into pure _noqa_codes_or_loud_failure naming tokenize.TokenError/SyntaxError/UnicodeDecodeError, driven by a new named test). Two Rule-1 deviations disclosed: the helper returns list[str] not the plan-sketched set[str], and _noqa_codes_in_comment_tokens's docstring corrected once the real scan stopped calling it. 11->12 tests in file; six-file consumer gate 92 passed.
 
 ### Pending Todos
 
@@ -424,8 +426,8 @@ frontmatter field, which is the field the scanner reads. Known deferred items at
 
 ## Session Continuity
 
-Last session: 2026-09-06T22:52:35.725Z
-Stopped at: Completed 12-15-PLAN.md (GR-01/GR-02 closed)
+Last session: 2026-09-06T23:23:15.871Z
+Stopped at: Completed 12-16-PLAN.md (GR-03/GR-04/GW-02 closed)
 gated against drift over all 40 degradation cases; fixture-coverage gate widened to both
 portfolio test files, exemption marker honoured both directions, `== 5` pin replaced with a floor
 plus an enclosing-function superset assertion); both Phase 9 file edits disclosed in

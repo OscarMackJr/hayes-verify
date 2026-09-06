@@ -143,10 +143,11 @@ def test_sink_path_outside_root_refusal_is_reachable_and_load_bearing(tmp_path, 
     """
     root = tmp_path / "runs"
     root.mkdir()
-    # Constructed from the `tmp_path`-bearing expression rather than the `root` alias: D4-16's arm
-    # two (`test_full_suite_never_writes_the_real_evidence_root`) requires every `RunRecordSink(...)`
-    # construction in the derived Phase 4 files to pass an argument whose *source text* contains
-    # `tmp_path`. It caught this test on first run; complying is correct, weakening that gate is not.
+    # Constructed from the `tmp_path`-bearing expression rather than the `root` alias: D4-16's
+    # arm two (`test_full_suite_never_writes_the_real_evidence_root`) requires every
+    # `RunRecordSink(...)` construction in the derived Phase 4 files to pass an argument whose
+    # *source text* contains `tmp_path`. It caught this test on first run; complying is correct,
+    # weakening that gate is not.
     sink = aa4_run_record_sink.RunRecordSink(tmp_path / "runs")
 
     # Arm 1 -- the guard itself refuses an escaping candidate and admits a legitimate one.

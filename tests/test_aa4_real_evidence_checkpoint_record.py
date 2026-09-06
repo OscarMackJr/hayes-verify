@@ -119,7 +119,11 @@ def _summary_state(text: str) -> str:
     if has_verbatim:
         return "RULED" if _has_nonempty_line_after(section, VERBATIM_MARKER) else "DEFECT"
     if has_not_performed:
-        return "NOT PERFORMED" if _has_nonempty_line_after(section, NOT_PERFORMED_MARKER) else "DEFECT"
+        return (
+            "NOT PERFORMED"
+            if _has_nonempty_line_after(section, NOT_PERFORMED_MARKER)
+            else "DEFECT"
+        )
     return "DEFECT"
 
 
@@ -214,7 +218,9 @@ def test_every_phase_three_checkpoint_summary_is_in_a_permissible_state():
 
     # DEFECT control 3: both markers present, but without PARTIAL_MARKER -- a silent both-markers
     # record must not pass as either RULED or NOT PERFORMED.
-    both_no_partial = f"{RULING_HEADING}\n\n{VERBATIM_MARKER}\nsome text\n\n{NOT_PERFORMED_MARKER}\nreason\n"
+    both_no_partial = (
+        f"{RULING_HEADING}\n\n{VERBATIM_MARKER}\nsome text\n\n{NOT_PERFORMED_MARKER}\nreason\n"
+    )
     assert _summary_state(both_no_partial) == "DEFECT"
 
     # DEFECT control 4 (CR-03): the marker is present and immediately followed by a blank line and

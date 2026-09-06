@@ -111,7 +111,9 @@ def test_committed_authorization_grantee_is_null_and_carries_no_personal_identif
     synthetic_record["grantee_note"] = "Requested by James O'Meara"
     synthetic_text = json.dumps(synthetic_record)
     synthetic_offenders = _contains_personal_identifier(synthetic_text)
-    assert synthetic_offenders != [], "non-vacuity control failed: synthetic grantee_note undetected"
+    assert synthetic_offenders != [], (
+        "non-vacuity control failed: synthetic grantee_note undetected"
+    )
 
 
 def test_absent_granted_to_key_and_explicit_null_are_distinguishable():
@@ -196,7 +198,9 @@ def test_no_committed_artifact_outside_the_fixture_directory_uses_the_reserved_p
             if _contains_reserved_prefix(text):
                 offenders.append(str(path.relative_to(REPO_ROOT)))
 
-    assert offenders == [], f"reserved fixture prefix found outside the fixture directory: {offenders}"
+    assert offenders == [], (
+        f"reserved fixture prefix found outside the fixture directory: {offenders}"
+    )
     # Non-emptiness: the sweep must genuinely have visited files, not silently found nothing.
     assert "schemas" in visited_top_dirs
     assert "contracts" in visited_top_dirs

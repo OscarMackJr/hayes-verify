@@ -401,7 +401,11 @@ def test_authorization_metadata_matches_the_committed_record(tmp_path):
     outcome = _seal(tmp_path=tmp_path)
     authorization = outcome.sealed_record["authorization"]
 
-    assert authorization["authorization_id"] == committed["authorization_id"] == "AA4-BLUTO-ONE-RUN-002"
+    assert (
+        authorization["authorization_id"]
+        == committed["authorization_id"]
+        == "AA4-BLUTO-ONE-RUN-002"
+    )
     assert authorization["window_start_utc"] == committed["window_start_utc"]
     assert authorization["window_end_utc"] == committed["window_end_utc"]
     assert authorization["consumed"] == committed["consumed"] is False
@@ -498,10 +502,16 @@ def test_sealed_record_matches_the_golden_fixture_byte_for_byte(tmp_path):
             ),
             min(len(produced_lines), len(golden_lines)),
         )
+        produced_display = (
+            produced_lines[first_diff] if first_diff < len(produced_lines) else "<missing>"
+        )
+        golden_display = (
+            golden_lines[first_diff] if first_diff < len(golden_lines) else "<missing>"
+        )
         raise AssertionError(
             f"golden fixture diverged at line {first_diff + 1}:\n"
-            f"  produced: {produced_lines[first_diff] if first_diff < len(produced_lines) else '<missing>'}\n"
-            f"  golden:   {golden_lines[first_diff] if first_diff < len(golden_lines) else '<missing>'}"
+            f"  produced: {produced_display}\n"
+            f"  golden:   {golden_display}"
         )
 
 
@@ -964,7 +974,9 @@ def test_malformed_upstream_envelope_is_a_tier_one_stop():
     for source_module in module.REQUIRED_UNDERLYING_MODULES:
         provider_unavailable_code = module._SEAM_CODES[source_module][0]
         for broken_provider in (_raises, _returns_non_dict, _returns_envelope_absent):
-            provider_result = module._call_upstream_envelope_provider(source_module, broken_provider)
+            provider_result = module._call_upstream_envelope_provider(
+                source_module, broken_provider
+            )
             outcome = module.classify_upstream_envelope(source_module, provider_result)
             assert outcome.classification == "UNRESOLVED"
             assert outcome.primary_reason == provider_unavailable_code
@@ -973,14 +985,25 @@ def test_malformed_upstream_envelope_is_a_tier_one_stop():
     unknown_code_envelope = {
         "state": "BLOCKED",
         "reasons": [
-            {"code": "ORCH_TEST_FIXTURE_UNKNOWN_CODE_NOT_REAL", "message": "synthetic", "detail": {}}
+            {
+                "code": "ORCH_TEST_FIXTURE_UNKNOWN_CODE_NOT_REAL",
+                "message": "synthetic",
+                "detail": {},
+            }
         ],
     }
-    provider_result = {"envelope_present": True, "envelope": unknown_code_envelope, "parse_error": None}
+    provider_result = {
+        "envelope_present": True,
+        "envelope": unknown_code_envelope,
+        "parse_error": None,
+    }
     outcome = module.classify_upstream_envelope("aa4_real_evidence", provider_result)
     assert outcome.classification == "EXECUTION_BLOCKED"
     assert outcome.primary_reason == module.ORCH_UPSTREAM_REASON_CODE_UNCLASSIFIED
-    assert module.ORCH_UPSTREAM_REASON_CODE_UNCLASSIFIED not in module.UPSTREAM_TIER_TWO_REASON_CODES
+    assert (
+        module.ORCH_UPSTREAM_REASON_CODE_UNCLASSIFIED
+        not in module.UPSTREAM_TIER_TWO_REASON_CODES
+    )
 
 
 def test_required_underlying_result_set_is_frozen_at_three(tmp_path):
@@ -1163,7 +1186,9 @@ def _malformed_instant_clock() -> dict:
     ],
     ids=["raises", "non_dict_result", "unnormalizable_instant"],
 )
-def test_broken_clock_never_reports_an_authorization_pass(tmp_path, clock_provider, expected_clock_code):
+def test_broken_clock_never_reports_an_authorization_pass(
+    tmp_path, clock_provider, expected_clock_code
+):
     """A window comparison that cannot be performed must never resolve to 'unexpired'. Three arms:
     a raising clock, a non-dict result, and an instant normalize_utc_instant cannot normalize --
     each yields a tier-1 clock code, never ORCH_AUTHORIZATION_EXPIRED, and stops the

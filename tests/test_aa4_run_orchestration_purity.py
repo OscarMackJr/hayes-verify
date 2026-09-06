@@ -188,7 +188,9 @@ def test_phase_four_file_surface_is_derived_from_the_tree():
     # Non-vacuity: the fixture-directory clause must actually be doing work, not merely being
     # carried by the name markers -- at least seven of the sixteen owned files match no marker.
     fixture_dir_count = sum(
-        1 for entry in discovered if any(entry.startswith(prefix) for prefix in _PHASE_FOUR_FIXTURE_DIRS)
+        1
+        for entry in discovered
+        if any(entry.startswith(prefix) for prefix in _PHASE_FOUR_FIXTURE_DIRS)
     )
     assert fixture_dir_count >= 7, (
         f"expected at least 7 discovered entries under the two fixture directories, found "
@@ -354,7 +356,9 @@ def test_orchestration_does_not_import_its_providers():
     assert offenders == set(), f"orchestration module imports forbidden provider(s): {offenders}"
 
     hayes_verify_targets = {
-        target for target in targets if target == FIRST_PARTY or target.startswith(FIRST_PARTY + ".")
+        target
+        for target in targets
+        if target == FIRST_PARTY or target.startswith(FIRST_PARTY + ".")
     }
     assert hayes_verify_targets == {
         _SANCTIONED_FIRST_PARTY_IMPORT,
@@ -396,7 +400,9 @@ def test_the_sanctioned_import_set_arm_catches_an_unlisted_first_party_import():
     }
     real_source = ORCHESTRATION_MODULE.read_text(encoding="utf-8")
     sanctioned_line = f"from {_SANCTIONED_FIRST_PARTY_IMPORT} import {_SANCTIONED_IMPORTED_NAME}"
-    assert sanctioned_line in real_source, "the sanctioned import line is no longer present verbatim"
+    assert sanctioned_line in real_source, (
+        "the sanctioned import line is no longer present verbatim"
+    )
 
     synthetic = real_source.replace(
         sanctioned_line, f"{sanctioned_line}\nfrom hayes_verify import aa4_git_object_provider", 1
@@ -674,7 +680,9 @@ def test_phase_four_emits_no_evaluation_result():
     before this scoping was written, not assumed.
     """
     scanned = [
-        entry for entry in PHASE_FOUR_FILES_OWNED if entry.endswith(".py") and entry != _THIS_FILE_ENTRY
+        entry
+        for entry in PHASE_FOUR_FILES_OWNED
+        if entry.endswith(".py") and entry != _THIS_FILE_ENTRY
     ]
     assert len(scanned) >= 3, f"evaluation-result scan set suspiciously small: {scanned}"
 
@@ -692,7 +700,9 @@ def test_phase_four_emits_no_evaluation_result():
         if reasons:
             offenders[entry] = reasons
 
-    assert offenders == {}, f"phase 4 file references the wave2d evaluation-result shape: {offenders}"
+    assert offenders == {}, (
+        f"phase 4 file references the wave2d evaluation-result shape: {offenders}"
+    )
 
     # Non-vacuity, mandatory: the dict-key predicate must report a synthetic offender.
     synthetic = "def f():\n    return {'result_state': 'PASS', 'evaluation_state': 'COMPLETE'}\n"
@@ -828,7 +838,9 @@ def test_phase_four_gate_names_referenced_by_plan_threat_models_all_exist():
     missing_self = [
         name for name in self_gate_names if not callable(getattr(this_module, name, None))
     ]
-    assert missing_self == [], f"gate name(s) defined in this module are not callable: {missing_self}"
+    assert missing_self == [], (
+        f"gate name(s) defined in this module are not callable: {missing_self}"
+    )
 
     plan_dir = REPO_ROOT / ".planning" / "phases" / "04-run-orchestration"
     reference_pattern = re.compile(r"(tests/[A-Za-z0-9_./]+\.py)::(test_[A-Za-z0-9_]+)")

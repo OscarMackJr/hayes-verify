@@ -993,6 +993,125 @@ observed failing against the pre-fix code before the fix landed, not merely reas
   side (a real member's difference against the surface, which must be empty), proving the operation
   can discriminate in both directions — `12-12-SUMMARY.md` § Accomplishments, WR-05.
 
+## Section: Gap closure round two (plans 12-15..12-18)
+
+**A code review completed the same session as the first wave's closure** (`12-REVIEW-GAPS.md`,
+2026-09-06) **found five new blocker-class fail-opens inside the machinery the first wave built**,
+four of them independently reproduced live against ruff 0.16.3 and the fifth confirmed by direct
+code read, all five leaving the shipped eighteen-test suite green:
+
+1. A root `.ruff.toml`/`ruff.toml` overrides `[tool.ruff]` entirely rather than merging with it —
+   defeated GR-01: both config gates read `pyproject.toml` alone, so a repository-wide E501
+   suppression could arrive undetected.
+2. `[tool.ruff.lint.pycodestyle] max-line-length` raises E501's own threshold without touching
+   `line-length` or `extend-select` — defeated GR-02: CR-01's own defect class, reproduced through
+   a key the widened suppression-key tuples do not enumerate.
+3. Ruff honours whitespace-separated `noqa` codes, not only comma-separated ones — defeated GR-03:
+   a second code appended after whitespace on an already-pinned line suppressed a rule invisibly.
+4. The suppression pin was a set of `(file, code)` pairs, losing multiplicity — defeated GR-04:
+   twelve of the tree's twenty-two live suppression directives were already invisible to a gate
+   whose own comment called it "the true, complete set found on disk."
+5. `str.splitlines()` breaks on eight code points ruff does not treat as line terminators — defeated
+   GR-05: a form-feed-carrying line ruff reports as over-length was invisible to the sweep.
+
+Beyond those, two warnings deepened the same pattern: the two assertions
+`test_the_gate_surface_and_the_ruff_config_reach_agree` labelled "the executable statement of the
+boundary itself" were set-theoretic tautologies that could not fail on any input (GW-01), and
+`tokenize.TokenizeError` — named in an `except` clause meant to make a failure "loud" — does not
+exist in Python 3.12.10, so the first genuinely untokenizable file would have raised `AttributeError`
+rather than the documented diagnosis (GW-02).
+
+**The first wave's own table (§ Gap closure, plans 12-11..12-14, above) asserted nineteen findings
+all dispositioned, eleven of them `closed` with a named check.** This is the second consecutive round
+in which a named check did not enforce what its docstring claimed — first `12-REVIEW.md`'s eleven
+closures, now `12-REVIEW-GAPS.md`'s seven. That is stated plainly here rather than left for a third
+review to discover.
+
+**All seven code-closable findings (GR-01..GR-05, GW-01, GW-02) are closed below, each by a check
+confirmed present in the tree by a scoped `grep -n` before being named** (see § Gap-closure evidence
+for the observed failing leg, and the confirmations recorded in `12-18-SUMMARY.md`). The remaining
+eleven are dispositioned in writing, as this plan's own reasoning, prepared from the material
+`12-REVIEW-GAPS.md` and this wave's own plans record:
+
+| Finding | Disposition | Enforcing check or reason |
+|---|---|---|
+| GR-01 | closed | `test_no_competing_ruff_configuration_file_exists` and its `_competing_ruff_config_hits` predicate (plan `12-15`) — walks the whole repository tree and fails on any `.ruff.toml`/`ruff.toml` found anywhere, the file-resolution route neither shipped config gate reads |
+| GR-02 | closed | `test_ruff_configuration_selects_e501`'s new `pycodestyle`/`max-line-length` controls, via `_selects_e501` (plan `12-15`) — rejects the threshold override at both the `lint`-nested and deprecated top-level `pycodestyle` locations |
+| GR-03 | closed | `test_the_only_ruff_suppression_is_the_documented_one`'s whitespace-separated-codes controls, via `_NOQA_DIRECTIVE` (plan `12-16`) — the codes group now splits on `[\s,]+`, matching ruff's own separator vocabulary |
+| GR-04 | closed | `test_the_only_ruff_suppression_is_the_documented_one`'s `Counter` equality against `_DOCUMENTED_RUFF_SUPPRESSION_COUNTS` (plan `12-16`) — pins all 22 measured directive occurrences across 10 pairs, not merely their membership |
+| GR-05 | closed | `test_no_tracked_python_file_carries_an_over_length_line`'s form-feed control and `test_the_swept_surfaces_contain_no_tab_or_wide_character`'s divergent-terminator sweep, via `_physical_lines` (plan `12-17`) — splits on ruff's own `\r\n`/`\r`/`\n` terminators, routed through at all six sites in the file that split swept source text |
+| GW-01 | closed | `test_the_gate_surface_and_the_ruff_config_reach_agree`'s totality and disjointness assertions over an independently-derived `_ungated_tracked_python_surface` (plan `12-17`) — the ungated surface is now a separate exclude pathspec, not `all_tracked - gated`, so the union/disjointness assertions can fail on a real input |
+| GW-02 | closed | `test_an_untokenizable_surface_file_is_a_loud_failure`, via `_noqa_codes_or_loud_failure` (plan `12-16`) — names `tokenize.TokenError`, `SyntaxError`, `UnicodeDecodeError`, none of which is the non-existent `tokenize.TokenizeError` |
+| GW-03 | accept | Ruff's second `is_overlong` carve-out (a line whose last whitespace-delimited chunk contains `://` and whose width without it is within the limit) is unimplemented by `_is_single_unsplittable_token`/`_is_exempt_line`. Currently latent: `12-REVIEW-GAPS.md`'s reviewer recomputed the ungated 345-line set and found **0 of the 345** URL-shaped. Stated explicitly, per this finding's own qualification: the 345/94 figures in § CR-02 above are a pure-Python measurement that agrees with ruff on today's tree, not a ruff output — a future URL-shaped line would move them without either count having become wrong |
+| GW-04 | accept | The `aa4_real_evidence.py` directive count (`tests/test_aa4_suite_lint.py`'s `noqa_lines`/`sim103_lines` check) is a case-sensitive raw-text scan while `_NOQA_DIRECTIVE` reads comment tokens with `re.IGNORECASE`. Materially narrowed by GR-04, which already pins the file's `(file, code)` pair by count; the residual is the fail-closed direction only — prose merely mentioning `noqa` or `SIM103` in this file's own docstrings can redden the count for no suppression, a readability cost, not a fail-open. Referred to Phase 14 |
+| GW-05 | accept | Leg (b) of the W6 coverage claim (`d8_population & aa4_lint_surface` being empty) is unfalsifiable by naming: no `d8_`-prefixed basename at `tests/` depth can satisfy `_is_lint_surface_member`'s `aa4_*`/`test_aa4_*` predicate, so the intersection is empty for every possible content of `aa4_lint_surface`, including an empty one. Leg (a) — `_W6_D8_BASENAMES` declared independently of `tracked` — is real (WR-04, closed in the first wave), and the operator two-sidedness fix (WR-05) is real; it is this coverage claim's naming, not W6's actual coverage, that is overstated. Referred to Phase 14 |
+| GW-06 | accept | `git ls-files` path quoting (`core.quotePath` defaults on, no `-z` passed) and the index-versus-working-tree read are both fail-closed today (a mangled or missing path raises, it does not silently pass). Measured this session, read-only: `git ls-files -- '*.py' \| grep -c '^"'` → `0`, and `git ls-files -- '*.py' \| grep -P '[^\x00-\x7F]'` → `0` — no tracked `.py` path in this repository requires C-style quoting today. Referred to Phase 14 |
+| GW-07 | accept | `_carrier_line_indices` and `_adjacent_comment_block` still read raw lines rather than comment tokens, so a directive quoted inside a docstring or string literal would count as a carrier line. Its practical weight drops once GR-04 landed in this wave: `assert len(carrier_indices) == 1` stops being the only duplicate-suppression protection in the file, since `_DOCUMENTED_RUFF_SUPPRESSION_COUNTS`'s `Counter` equality now covers the same ground by count. Referred to Phase 14 |
+| GI-01 | accept | The CR-01 controls (`_ruff_config_offenders` list-equality assertions) are order-dependent on the two suppression-key tuples' declaration order; reordering either tuple as a tidy-up would break a control meant to test detection, not ordering. Readability/fragility debt, not a fail-open on today's tree. Referred to Phase 14 |
+| GI-02 | accept | `_RUFF_TOP_LEVEL_SUPPRESSION_KEYS` and `_RUFF_LINT_TABLE_SUPPRESSION_KEYS` are identical modulo order after CR-01's widening — two constants that must stay in sync but are written twice, the drift shape this file otherwise exists to prevent. Merging them is blocked by GI-01's order-sensitive control unless done carefully; both referred to Phase 14 together |
+| GI-03 | corrected | The module docstring's claim of a "self-scan assertion" that does not exist was reworded, not replaced with a new assertion (plan `12-16` Task 1 Step D, per this wave's own instruction). Read post-`12-16`: the comment beside `_NOQA_DIRECTIVE` now names the real mechanism — this module is itself a member of the derived lint surface (`_lint_surface_paths`), so a self-match would appear in `found` and break `test_the_only_ruff_suppression_is_the_documented_one`'s equality assertion — rather than citing a check that never existed. Nothing new needed creating: the property already held structurally, and CLAUDE.md's rule is satisfied by naming the real mechanism, not by adding a check for a property that was never in question |
+| GI-04 | accept | The WR-08 caveat's premise that `importlib.import_module` is a bound name inside `tests/test_aa4_suite_lint.py` is inaccurate — that file contains zero occurrences of `importlib`; the capability is inherited transitively from `test_aa4_launcher_purity`, which the pin file does import for `REPO_ROOT`. The operative source-text assertion (blocking a direct `import_module`/`__import__`) is correct and unaffected. Referred to Phase 14 |
+| GI-05 | accept | `_PINNED_UNGATED_E501_LINE_COUNT` (345) and `_PINNED_UNGATED_E501_FILE_COUNT` (94) are exact pins held over 137 files of unrelated `scripts/` work this phase does not own; any long-line edit there turns a Phase 12 gate red. The "cannot grow silently" property is what the 2026-09-06 "Disposition in writing" ruling asked for (§ CR-02 above); a ceiling-plus-generous-floor would weaken exactly that property, and the failure messages already name both hypotheses and point at this record. Recorded because the cost lands on people not working on Phase 12, not because the pin is wrong |
+| GI-06 | accept | `_is_exempt_line` compares `line_text.strip()` while its load-bearing test (`test_the_irreducible_line_exemptions_are_still_load_bearing`) asserts against unstripped lines, so the two predicates admit different sets. Fail-closed and harmless today — all three real D12-20 definitions sit at column 0 (confirmed at `tests/test_portfolio_envelope_boundary_agreement.py:343` and its siblings) — and plan `12-17` changed this test's line splitter (GR-05) but not its strip semantics, so the mismatch survives this wave unchanged. Referred to Phase 14 |
+
+**18 findings, all dispositioned: 7 `closed` with a named check (GR-01..GR-05, GW-01, GW-02), 10
+`accept` with a stated reason (GW-03..GW-07, GI-01, GI-02, GI-04, GI-05, GI-06), 1 `corrected`
+(GI-03).**
+
+**Stated bounds, not silent gaps** — what this wave narrowed rather than closed:
+
+- No test can enumerate a future ruff release's full settings vocabulary. `_selects_e501` and
+  `test_no_competing_ruff_configuration_file_exists` narrow the config-neutralisation surface to
+  every vector this wave measured against real ruff 0.16.3; they do not close the general problem
+  of a not-yet-discovered ruff setting or config-file name that neutralises E501 some third way.
+- Per GW-03, the 345/94 figures in § CR-02 above are a pure-Python measurement that agrees with
+  ruff on today's tree, not a ruff output. `12-17-SUMMARY.md`'s six-figure reconciliation (below)
+  confirms they did not move under this wave's own corrected splitter and boundary derivation; that
+  is agreement observed twice, not a guarantee for every future tree state.
+- Plan `12-16` Task 1 Step E widened `_NOQA_DIRECTIVE`'s separator to `[\s,]+` and then re-scanned
+  the live tree: **no new, previously-invisible suppression surfaced** — the tree carries no
+  whitespace-separated multi-code directive today, a negative result stated rather than assumed
+  (`12-16-SUMMARY.md` § Task 1 Step E).
+- Plan `12-17` Task 1 Step A swept both the gated (`src/`+`tests/`) and ungated (`scripts/`)
+  surfaces for all eight divergent line-terminator code points before applying any fix: **zero
+  occurrences on either surface, across all 237 files** — the fail-open in the splitter was real,
+  but nothing on the live tree today was actually hidden by it (`12-17-SUMMARY.md` § Task 1 Step A).
+
+**Gap-closure evidence — the observed failing leg for each of the seven findings closed in code.**
+This is what distinguishes a genuinely widened predicate from a cosmetically rewritten one: each
+fix was observed failing against the pre-fix code or a real-ruff probe before the fix landed, not
+merely reasoned about.
+
+- **GR-01.** No shipped gate existed to drive red before this wave — the observed failing leg is a
+  two-directional real-ruff probe: `ruff check m.py` reported `All checks passed!` with a sibling
+  `.ruff.toml` present beside a `pyproject.toml` `[tool.ruff]` selecting E501, and reported
+  `E501 Line too long (131 > 100)` immediately after the `.ruff.toml` was removed, nothing else
+  changed — `12-15-SUMMARY.md` § Task 3, Probe 2.
+- **GR-02.** Pre-fix, `_selects_e501` returned `True` and `_ruff_config_offenders` returned `[]` on
+  both the `lint`-nested and the deprecated top-level `pycodestyle.max-line-length` bypass configs —
+  `12-15-SUMMARY.md` § Task 1 Step A.
+- **GR-03.** Pre-fix, `_noqa_codes_in_source` returned `{'BLE001'}` on both
+  `# noqa: BLE001 SIM103` and its prose-suffixed form, losing the whitespace-separated `SIM103` code
+  entirely — `12-16-SUMMARY.md` § Task 1 Step A.
+- **GR-04.** A one-count decrement applied to one pinned pair inside a `try`/`finally` block (module
+  state restored immediately after) turned the real test function red with a multiset-difference
+  message naming exactly that pair; the pre-fix `found == set(_DOCUMENTED_RUFF_SUPPRESSIONS)`
+  assertion would have stayed green under the identical mutation, since set membership does not
+  encode counts at all — `12-16-SUMMARY.md` § Task 2 — Observed RED against a fabricated duplicate.
+- **GR-05.** Pre-fix, `_over_length_line_numbers` returned `[]` on a 147-character line carrying one
+  form feed that real ruff 0.16.3 reports as `E501 Line too long (146 > 100)` — `12-17-SUMMARY.md`
+  § Task 1 Step A.
+- **GW-01.** The pre-fix subtraction-built `ungated = all_tracked - gated` construction could not be
+  driven red under a fabricated path injected via monkeypatch (proven algebraically: the fabrication
+  flows into `gated` only, not into `all_tracked`, so the subtraction-derived `ungated` never
+  contains it and the union identity holds regardless); the post-fix independent exclude-pathspec
+  derivation, driven under the identical fabrication, was observed failing red — `12-17-SUMMARY.md`
+  § Task 2 — Observed RED under a fabricated path.
+- **GW-02.** Driving the shipped pre-fix `except (tokenize.TokenizeError, SyntaxError)` clause on
+  unterminated-bracket source (`"x = (\n"`) raised `AttributeError: module 'tokenize' has no
+  attribute 'TokenizeError'` instead of the documented `AssertionError` naming the path — proof the
+  handler was dead code, not merely undertested — `12-16-SUMMARY.md` § Task 3 Step A.
+
 ## Section: Final measurement
 
 Captured 2026-09-06, plan `12-10` Task 2, from the repository root, immediately after Task 1's

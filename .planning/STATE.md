@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: Maintenance/Cleanup
 status: executing
-stopped_at: Phase 12 planned — awaiting Q12-A ruling, then execute
-last_updated: "2026-09-05T22:38:41.250Z"
-last_activity: 2026-09-05 -- Phase 12 planning complete
+stopped_at: Completed 12-01-PLAN.md
+last_updated: "2026-09-06T01:18:44.440Z"
+last_activity: 2026-09-06
 progress:
   total_phases: 12
   completed_phases: 11
   total_plans: 105
-  completed_plans: 95
-  percent: 90
+  completed_plans: 96
+  percent: 91
 ---
 
 # Project State
@@ -21,7 +21,7 @@ progress:
 See: .planning/PROJECT.md (updated 2026-08-27)
 
 **Core value:** A missing target identity, reviewer authority, evidence, runtime binding, or execution authorization must always produce a governed stop — never an inferred PASS or FAIL.
-**Current focus:** Phase 11 — Controls That Actually Enforce
+**Current focus:** Phase 12 — lint-enforcement
 over: the remaining fail-open asymmetry, two controls that claim more than they enforce, lint
 enforcement that has never actually run, governance coverage, and a triage pass over v1.0's 11
 remaining `tech_debt` items. CERT-03 is prepared but never ruled; D7-02 stays declined and is not
@@ -29,9 +29,9 @@ re-presented. Phases continue from 10.
 
 ## Current Position
 
-Phase: 12 (Lint Enforcement) - PLANNED
-Plan: 0 of 10
-Status: Ready to execute, with one blocking human checkpoint outstanding
+Phase: 12 (lint-enforcement) — EXECUTING
+Plan: 2 of 10
+Status: Ready to execute
 
 Phase 12 planned 2026-09-05: research → pattern map → 10 plans in 10 sequential waves (concurrent
 pytest is unsafe here; the fixed `--basetemp=.pytest-temp` collides). Plan-checker: 0 blockers,
@@ -68,7 +68,7 @@ banning reintroduction and resolving every cited symbol) and WR-05 (three expire
 exist yet" / "pre-10-02" narrations rewritten present-tense against the shipped, repaired
 modules). All nine findings `10-REVIEW.md` opened (CR-03, CR-04, WR-01..WR-07) are now closed.
 Full suite: 1263 passed, 0 failed. Next: `/gsd:verify-work` or phase transition for Phase 10.
-Last activity: 2026-09-05 -- Phase 12 planning complete
+Last activity: 2026-09-06
 
 ## Performance Metrics
 
@@ -190,6 +190,7 @@ Last activity: 2026-09-05 -- Phase 12 planning complete
 | Phase 11 P06 | 55min | 3 tasks | 2 files |
 | Phase 11 P07 | 95min | 3 tasks | 7 files |
 | Phase 11 P08 | 70 | 3 tasks | 4 files |
+| Phase 12 P01 | 50min | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -240,6 +241,7 @@ New decisions accumulate below this line as the next milestone executes.
 - [Phase 11]: 11-07 Gate file's verdict-token non-coverage recorded as accept, not mitigate — A test file emits no artifact, so extending D9-05's ban to tests/ would widen a closed phase's rationale rather than copy-and-scope it
 - [Phase 11]: D11-07 executed: both Phase 9 passages rewritten in place and disclosed in a standalone 11-CONTROL-DECISIONS.md, following 10-BOUNDARY-DECISIONS.md's precedent — Bounded to exactly two passages; no checkpoint record touched; no ruling authored
 - [Phase 11]: 11-VALIDATION.md's nyquist_compliant: true was set on disclosed evidence rather than a fresh full-suite run — This plan was explicitly instructed not to run the full suite itself; the orchestrator's own phase-close run is authoritative and may revert the flag if it finds a non-environmental failure
+- [Phase 12-01]: Config-driven ruff run (no --select) carries the LINT-01 liveness evidence; --select E501 is enumeration-only and does not transition, by construction. Q12-A (nine irreducible enforced-by marker lines): developer ruled accept-nine at plan time on 2026-09-05; transcribed verbatim into 12-LINT-MEASUREMENT.md with residual arithmetic (portfolio 104->67, streams 67->37, d8_* 37->12, phase-final residual 12), not re-opened or re-ruled.
 
 ### Pending Todos
 
@@ -372,13 +374,13 @@ frontmatter field, which is the field the scanner reads. Known deferred items at
 
 ## Session Continuity
 
-Last session: 2026-09-05T20:32:38.233Z
-Stopped at: Phase 12 context gathered
+Last session: 2026-09-06T01:18:44.417Z
+Stopped at: Completed 12-01-PLAN.md
 gated against drift over all 40 degradation cases; fixture-coverage gate widened to both
 portfolio test files, exemption marker honoured both directions, `== 5` pin replaced with a floor
 plus an enclosing-function superset assertion); both Phase 9 file edits disclosed in
 `10-BOUNDARY-DECISIONS.md` § Section 6; 73 passed (file), 1261 passed (full suite), 0 failed.
-Resume file: .planning/phases/12-lint-enforcement/12-CONTEXT.md
+Resume file: None
 Next: `/gsd:execute-phase 10` to run plan 10-10 (wave 10, WR-05), the last plan in this phase.
 
 ---

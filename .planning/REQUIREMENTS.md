@@ -61,7 +61,7 @@ for the *continuous* check that would have caught it.
 
 ### Lint Enforcement — closes WR-07, and v1.0's W6
 
-- [ ] **LINT-01**: `ruff` enforces the `line-length = 100` this project declares. E501 is selected,
+- [x] **LINT-01**: `ruff` enforces the `line-length = 100` this project declares. E501 is selected,
       and a test or documented command proves the setting is live rather than inert
 - [ ] **LINT-02**: The over-length lines E501 surfaces are corrected, scoped to files this milestone
       touches plus the Phase 9 surface. The protected-worktree rule holds throughout — no repo-wide

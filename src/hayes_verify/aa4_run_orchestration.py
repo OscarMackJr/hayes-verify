@@ -302,7 +302,8 @@ RUN_STATE_FROZEN_VOCABULARY_MAP: Final[tuple[tuple[str, str, str], ...]] = (
 
 # The upstream tier sets, transcribed by reading each of the three upstream modules' own
 # PRIMARY_REASON_PRECEDENCE tuples and splitting at each file's own tier-boundary comment:
-#   - aa4_github_app_launcher.py:70-89 -- "the first three entries are 'we could not verify'".
+#   - aa4_github_app_launcher.py's PRIMARY_REASON_PRECEDENCE -- "the first three entries are
+#     'we could not verify'".
 #   - aa4_live_runtime.py:84-130 -- "entries 1-10 (through RUNTIME_PROVENANCE_MALFORMED)".
 #   - aa4_real_evidence.py:56-111 -- Group 1 (eight codes) and Group 2 (seven codes); its own
 #     derived-consequence code, EVIDENCE_ACQUISITION_NOT_ATTEMPTED, is placed in the tier-two set
@@ -427,9 +428,10 @@ def describe_result_state(value: object) -> dict:
     }
 
 
-# Pure character predicate, in the style of aa4_live_runtime.py:363-402, matching plan 04-02's
-# run_id pattern character class so a value this predicate accepts cannot produce a run_id the
-# schema rejects or a filename the sink refuses.
+# Pure character predicate, in the style of aa4_live_runtime.py's `_all_chars_in`-based
+# well-formedness predicates, matching plan 04-02's run_id pattern character class so a value
+# this predicate accepts cannot produce a run_id the schema rejects or a filename the sink
+# refuses.
 _IDENTIFIER_ALLOWED_CHARACTERS: Final[str] = (
     "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-"
 )

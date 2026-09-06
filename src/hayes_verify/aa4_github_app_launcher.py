@@ -38,7 +38,9 @@ REQUIRED_PERMISSIONS: Final[frozenset[tuple[str, str]]] = frozenset(
         ("security_events", "read"),
     }
 )
-REQUIRED_PERMISSION_KEYS: Final[frozenset[str]] = frozenset(name for name, _level in REQUIRED_PERMISSIONS)
+REQUIRED_PERMISSION_KEYS: Final[frozenset[str]] = frozenset(
+    name for name, _level in REQUIRED_PERMISSIONS
+)
 REQUIRED_PERMISSION_NAMES: Final[tuple[str, ...]] = tuple(
     sorted(f"{name}:{level}" for name, level in REQUIRED_PERMISSIONS)
 )
@@ -371,7 +373,10 @@ def _call_state_provider(provider: InstallationStateProvider) -> tuple[dict, str
     try:
         result = provider()
     except Exception as exc:  # noqa: BLE001 -- a provider exception must never propagate (D-05)
-        return {"provider_exception_type": type(exc).__name__}, LAUNCH_INSTALLATION_STATE_UNAVAILABLE
+        return (
+            {"provider_exception_type": type(exc).__name__},
+            LAUNCH_INSTALLATION_STATE_UNAVAILABLE,
+        )
     if not isinstance(result, dict):
         return {"provider_result_type": type(result).__name__}, LAUNCH_INSTALLATION_STATE_MALFORMED
     return result, None
@@ -381,7 +386,10 @@ def _call_credential_provider(provider: CredentialProvider) -> tuple[dict, str |
     try:
         result = provider()
     except Exception as exc:  # noqa: BLE001 -- a provider exception must never propagate (D-05)
-        return {"provider_exception_type": type(exc).__name__}, LAUNCH_CREDENTIAL_PROVIDER_UNAVAILABLE
+        return (
+            {"provider_exception_type": type(exc).__name__},
+            LAUNCH_CREDENTIAL_PROVIDER_UNAVAILABLE,
+        )
     if not isinstance(result, dict):
         # CR-02(a): this is the credential seam, not the installation-state seam -- name it with
         # the credential-specific code so a "could not verify" record never misattributes which
@@ -476,7 +484,9 @@ def build_github_app_binding(
     if provenance_failure_code is not None:
         _merge_detail(provenance_failure_code, "provenance", provenance_detail)
 
-    present_codes = set(identity_codes) | set(scope_codes) | set(permissions_codes) | set(credential_codes)
+    present_codes = (
+        set(identity_codes) | set(scope_codes) | set(permissions_codes) | set(credential_codes)
+    )
     if provenance_failure_code is not None:
         present_codes = present_codes | {provenance_failure_code}
     reasons = [

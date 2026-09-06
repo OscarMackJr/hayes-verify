@@ -341,7 +341,10 @@ def _call_git_object_provider(provider: GitObjectProvider) -> tuple[dict, str | 
     try:
         result = provider()
     except Exception as exc:  # noqa: BLE001 -- a provider exception must never propagate (D-05)
-        return {"provider_exception_type": type(exc).__name__}, RUNTIME_GIT_OBJECT_PROVIDER_UNAVAILABLE
+        return (
+            {"provider_exception_type": type(exc).__name__},
+            RUNTIME_GIT_OBJECT_PROVIDER_UNAVAILABLE,
+        )
     if not isinstance(result, dict):
         return {"provider_result_type": type(result).__name__}, RUNTIME_GIT_OBJECT_RESULT_MALFORMED
     return result, None
@@ -446,8 +449,12 @@ def reconstruct_frozen_target_binding(
     if committed_present is not True:
         detail = {
             "artifact_path": artifact_path if isinstance(artifact_path, str) else None,
-            "artifact_source_ref": artifact_source_ref if isinstance(artifact_source_ref, str) else None,
-            "committed_blob_present": committed_present if isinstance(committed_present, bool) else None,
+            "artifact_source_ref": (
+                artifact_source_ref if isinstance(artifact_source_ref, str) else None
+            ),
+            "committed_blob_present": (
+                committed_present if isinstance(committed_present, bool) else None
+            ),
         }
         return None, [RUNTIME_BINDING_ARTIFACT_ABSENT_FROM_HEAD], detail
 
@@ -534,7 +541,9 @@ def _check_revision_match(
         # The reconstruction itself failed, so the comparison cannot be performed. Propagate the
         # reconstruction's own codes rather than silently reporting a pass (D-11).
         return list(reconstruction_codes), {"supplied_revision": supplied_revision, "matches": None}
-    matches = supplied_revision.strip().lower() == binding.immutable_repository_revision.strip().lower()
+    matches = (
+        supplied_revision.strip().lower() == binding.immutable_repository_revision.strip().lower()
+    )
     detail = {"supplied_revision": supplied_revision, "matches": matches}
     if matches:
         return [], detail
@@ -548,7 +557,10 @@ def _check_request_method(
     """Validates a field this phase owns (D2-10) rather than parsed CLI arguments --
     `src/hayes_verify/pilots/github_collectors.py` never enforces GET structurally, so this check
     builds the constraint rather than delegating to one that does not exist."""
-    if not isinstance(live_source_description, dict) or live_source_description.get("accepted") is not True:
+    if (
+        not isinstance(live_source_description, dict)
+        or live_source_description.get("accepted") is not True
+    ):
         return [RUNTIME_LIVE_SOURCE_SUBSTITUTION_REFUSED], {"live_source_accepted": False}
 
     # `.strip()`, never bare truthiness -- the same conflation class as CR-01, on the request side
@@ -605,7 +617,10 @@ def _check_identity_collision(
     if binding is None:
         # The reviewer of record is unknown because reconstruction failed -- propagate its codes
         # rather than concluding no collision.
-        return list(reconstruction_codes), {"operator_identity_usable": True, "collision_observed": None}
+        return list(reconstruction_codes), {
+            "operator_identity_usable": True,
+            "collision_observed": None,
+        }
 
     collision = login.strip().casefold() == binding.reviewer_identity.strip().casefold()
     detail = {

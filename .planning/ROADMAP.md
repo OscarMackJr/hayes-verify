@@ -62,7 +62,7 @@ already-diagnosed finding with a named file, a named line, and a written record;
   non-blocking Warning residual is disclosed in `10-VERIFICATION.md` and `10-REVIEW-GAP-CLOSURE.md`
   as GC-WR-01.)
 - [x] **Phase 11: Controls That Actually Enforce** - The two controls that claim more than they enforce (`_REASON_PREFIX_BY_STREAM`, IDENT-03's wiring) become genuinely checked, and the class gets a continuous gate (completed 2026-09-05)
-- [x] **Phase 12: Lint Enforcement** - `ruff` actually enforces the declared 100-column line length, and the surfaced lines are fixed within scope (completed 2026-09-06)
+- [ ] **Phase 12: Lint Enforcement** - `ruff` actually enforces the declared 100-column line length, and the surfaced lines are fixed within scope (all 10 plans executed 2026-09-06; verification `gaps_found` 3/5 -- CR-01 test fail-open, CR-02 undisclosed repo-wide scope; see `12-VERIFICATION.md`)
 - [ ] **Phase 13: Governance Coverage** - Every phase carries a `SECURITY.md`, two wrong `-k` counts are corrected, v2.0 SUMMARY frontmatter names its requirements, and a prepared (never ruled) CERT-03 recommendation is re-measured
 - [ ] **Phase 14: v1.0 Debt Triage** - v1.0's 11 remaining `tech_debt` items are re-derived against the live tree and each discharged or honestly re-dispositioned
 

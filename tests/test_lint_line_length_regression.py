@@ -593,24 +593,45 @@ def test_the_enforced_by_marker_exemptions_are_still_load_bearing() -> None:
     assert synthetic_match.group(0) != synthetic_marker_with_prose
 
 
+# W6's six d8_* basenames, verified present in the derived tracked surface this session
+# (`12-12-PLAN.md` <interfaces>) and declared here independently of `tracked` -- never
+# constructed by comprehension over it (WR-04). This is the only shape of this constant that can
+# make the membership check below fail.
+_W6_D8_BASENAMES: frozenset[str] = frozenset(
+    {
+        "d8_closure_structural_map.py",
+        "test_d8_closure_checkpoint_d4_15.py",
+        "test_d8_closure_checkpoint_d5_13.py",
+        "test_d8_closure_interpreter_binding.py",
+        "test_d8_closure_records.py",
+        "test_d8_closure_structural_map.py",
+    }
+)
+
+
 def test_the_tracked_surface_covers_w6s_ungated_population() -> None:
     """D12-14: LINT-03's coverage claim, made executable. W6's own `d8_*` population must be
     (a) inside this gate's derived surface and (b) outside the shipped AA4 lint surface
     (`test_aa4_suite_lint._derive_aa4_lint_surface`, imported rather than reimplemented, because
     the comparison is only meaningful against the *same* derivation the shipped gate uses) --
-    together, "W6's population was ungated and is now gated," stated as an assertion. The
-    remainder of the tracked surface outside the shipped AA4 surface is pinned as a floor of 52,
-    not an equality (plan `10-09`'s precedent), so this test catches shrinkage without breaking
-    the day unrelated Wave 2D work becomes tracked and legitimately grows the surface.
+    together, "W6's population was ungated and is now gated," stated as an assertion that can
+    fail on both legs (WR-04, WR-05): leg (a) is checked against `_W6_D8_BASENAMES`, declared
+    independently of `tracked` rather than derived from it by comprehension, so a missing member
+    is visible; leg (b) is checked two-sidedly, proving the set-difference operation
+    discriminates in both directions rather than only ever returning non-empty. The remainder of
+    the tracked surface outside the shipped AA4 surface is pinned as a floor of 52, not an
+    equality (plan `10-09`'s precedent), so this test catches shrinkage without breaking the day
+    unrelated Wave 2D work becomes tracked and legitimately grows the surface.
     """
     from test_aa4_suite_lint import _derive_aa4_lint_surface
 
     tracked = _tracked_python_surface()
     aa4_lint_surface = _derive_aa4_lint_surface()
 
-    d8_population = {entry for entry in tracked if "d8_" in entry.rsplit("/", 1)[-1]}
-    assert len(d8_population) == 6, f"expected 6 d8_* files, found {len(d8_population)}"
-    assert d8_population <= tracked, "d8_* population is not fully inside the tracked surface"
+    assert len(_W6_D8_BASENAMES) == 6, f"expected 6 d8_* basenames, found {len(_W6_D8_BASENAMES)}"
+    d8_population = {f"tests/{name}" for name in _W6_D8_BASENAMES}
+    missing = d8_population - tracked
+    assert not missing, f"W6's d8_* population is not inside this gate's surface: {sorted(missing)}"
     assert not (d8_population & aa4_lint_surface), (
         "d8_* population overlaps the shipped AA4 lint surface -- W6's population must remain "
         "outside it"
@@ -621,8 +642,17 @@ def test_the_tracked_surface_covers_w6s_ungated_population() -> None:
         f"tracked-surface-minus-AA4-lint-surface floor breached: {len(outside_aa4)} < 52"
     )
 
-    # Non-vacuity, mandatory: a synthetic set carrying one path not in the AA4 surface must
-    # yield a non-empty difference, proving the set-difference operation is real.
+    # Non-vacuity, mandatory (WR-04's own closed hole): a synthetic d8_-named entry that is NOT
+    # tracked must produce a non-empty difference against `tracked`, proving the membership
+    # check can fail rather than being a restatement of "this is a subset of itself."
+    synthetic_untracked_d8_population = {"tests/d8_not_actually_tracked_anywhere.py"}
+    assert synthetic_untracked_d8_population - tracked
+
+    # Non-vacuity, mandatory (WR-05's own closed hole): the same set-difference operation must
+    # yield EMPTY for a real AA4-surface member and non-empty for a genuine non-member --
+    # discrimination in both directions, which the single-sided form did not prove.
+    a_real_aa4_member = next(iter(aa4_lint_surface))
+    assert not ({a_real_aa4_member} - aa4_lint_surface)
     synthetic_outside = {"tests/not_in_the_aa4_surface_at_all.py"} - aa4_lint_surface
     assert synthetic_outside
 

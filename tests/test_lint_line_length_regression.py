@@ -57,9 +57,23 @@ from __future__ import annotations
 
 import re
 import subprocess
+from collections import Counter
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+
+
+def _multiset_symmetric_difference_message(
+    found: tuple[tuple[str, str], ...], expected: tuple[tuple[str, str], ...]
+) -> str:
+    """A WR-03 failure message naming what arrived and what left, respecting multiplicity --
+    `Counter`, not a bare set difference, because `_Q12A_EXEMPT_MARKER_CITATIONS` deliberately
+    carries one pair twice and a plain set would hide a substitution of the duplicate.
+    """
+    found_counts, expected_counts = Counter(found), Counter(expected)
+    arrived = sorted((found_counts - expected_counts).elements())
+    left = sorted((expected_counts - found_counts).elements())
+    return f"arrived: {arrived}; left: {left}"
 
 
 def _tracked_python_surface() -> set[str]:
@@ -146,12 +160,90 @@ _D12_20_IRREDUCIBLE_TEST_NAMES: frozenset[str] = frozenset(
 #
 # Exempted by *shape*, not by enumeration: `_ENFORCED_BY_MARKER_PATTERN` matches the marker's
 # structure, not any one file's line number, so a reflow that moves a marker line intact stays
-# exempt. `_PINNED_ENFORCED_BY_EXEMPT_COUNT` pins the class size so a tenth exempt marker line
-# cannot be silently absorbed -- Task 2 below asserts the sweep finds exactly this many.
+# exempt. A cardinality pin alone (`_PINNED_ENFORCED_BY_EXEMPT_COUNT == 9`) catches growth and
+# shrinkage but not a one-out-one-in substitution -- WR-03. `_Q12A_EXEMPT_MARKER_CITATIONS`
+# below pins the class by *identity*, as a sorted tuple of `(file, cited-test)` pairs; that is
+# what genuinely cannot be silently absorbed -- Task 2's load-bearing test asserts the live-tree
+# sweep equals this tuple exactly, not merely that its length matches.
 _ENFORCED_BY_MARKER_PATTERN = re.compile(
     r"#\s*enforced-by:\s*tests/[A-Za-z0-9_]+\.py::test_[a-z0-9_]+"
 )
 _PINNED_ENFORCED_BY_EXEMPT_COUNT = 9
+
+# The nine marker citations Q12-A's accept-nine ruling covers, by (file, cited-test) pair,
+# enumerated from the live tree (never hand-transcribed from a document). A sorted tuple, not a
+# frozenset: `src/hayes_verify/stream_adapter_ruby.py` carries the identical citation
+# `tests/test_stream_adapter_ruby.py::test_module_constants_match_the_manifest_pinned_values` on
+# two separate physical lines, so there are 9 occurrences but only 8 distinct pairs. A frozenset
+# would collapse the class to 8 and understate it. Anyone tempted to "clean this up" to a set
+# should find that reason here, not rediscover it. Line numbers stay out of both tuples below,
+# per this file's own stated principle -- they key on (file, text) alone.
+_Q12A_EXEMPT_MARKER_CITATIONS: tuple[tuple[str, str], ...] = (
+    (
+        "src/hayes_verify/portfolio_certification_gate.py",
+        (
+            "tests/test_portfolio_certification_gate.py::"
+            "test_the_certification_gate_tables_match_the_adapters"
+        ),
+    ),
+    (
+        "src/hayes_verify/portfolio_certification_gate.py",
+        (
+            "tests/test_portfolio_certification_gate.py::"
+            "test_the_gates_read_state_enum_matches_the_matrix_and_the_envelope_schema"
+        ),
+    ),
+    (
+        "src/hayes_verify/portfolio_coverage_matrix.py",
+        (
+            "tests/test_portfolio_envelope_boundary_agreement.py::"
+            "test_the_envelope_boundary_duplicated_constants_match_across_both_modules"
+        ),
+    ),
+    (
+        "src/hayes_verify/stream_adapter_aa4.py",
+        (
+            "tests/test_stream_adapter_aa4.py::"
+            "test_module_constants_match_the_manifest_pinned_values"
+        ),
+    ),
+    (
+        "src/hayes_verify/stream_adapter_cpp3.py",
+        (
+            "tests/test_stream_adapter_cpp3.py::"
+            "test_module_constants_match_the_manifest_pinned_values"
+        ),
+    ),
+    (
+        "src/hayes_verify/stream_adapter_ruby.py",
+        (
+            "tests/test_stream_adapter_ruby.py::"
+            "test_module_constants_match_the_manifest_pinned_values"
+        ),
+    ),
+    (
+        "src/hayes_verify/stream_adapter_ruby.py",
+        (
+            "tests/test_stream_adapter_ruby.py::"
+            "test_module_constants_match_the_manifest_pinned_values"
+        ),
+    ),
+    (
+        "src/hayes_verify/stream_adapter_ruby.py",
+        (
+            "tests/test_stream_portfolio_reader.py::"
+            "test_the_reason_vocabularies_do_not_overlap_across_streams"
+        ),
+    ),
+    (
+        "src/hayes_verify/stream_portfolio_reader.py",
+        (
+            "tests/test_stream_portfolio_reader.py::"
+            "test_the_readers_reason_prefix_table_equals_the_derived_adapter_prefixes"
+        ),
+    ),
+)
+assert len(_Q12A_EXEMPT_MARKER_CITATIONS) == _PINNED_ENFORCED_BY_EXEMPT_COUNT
 
 # ---- The pycodestyle/ruff single-unsplittable-token E501 carve-out (12-RESEARCH.md Q1) ---------
 #
@@ -168,11 +260,132 @@ _PINNED_ENFORCED_BY_EXEMPT_COUNT = 9
 # ruff actually enforces, not a suppression of anything real.
 #
 # Exempted by *shape*, never by line number, matching Q12-A's own precedent immediately above:
-# `_is_single_unsplittable_token` recognises the shape directly from the line's own text.
-# `_PINNED_SINGLE_TOKEN_CARVE_OUT_COUNT` pins the class size so a future, unrelated single-token
-# line joining the surface cannot be silently absorbed -- Task 1's own sweep test asserts the
-# live count still equals this pin.
+# `_is_single_unsplittable_token` recognises the shape directly from the line's own text. A
+# cardinality pin alone (`_PINNED_SINGLE_TOKEN_CARVE_OUT_COUNT == 16`) catches growth and
+# shrinkage but not a one-out-one-in substitution -- WR-03, the same defect class as Q12-A's
+# marker pin above. `_SINGLE_TOKEN_CARVE_OUT_LINES` below pins the class by *identity*, as a
+# sorted tuple of `(file, stripped-line-text)` pairs -- all 16 distinct, so a plain tuple is
+# used here for symmetry with the marker pin rather than because a set would misbehave.
 _PINNED_SINGLE_TOKEN_CARVE_OUT_COUNT = 16
+
+# The sixteen single-unsplittable-token lines `12-RESEARCH.md` Q1 measured, by
+# (file, stripped-line-text) pair, enumerated from the live tree (never hand-transcribed from a
+# document). Line numbers stay out of this tuple, per this file's own stated principle.
+_SINGLE_TOKEN_CARVE_OUT_LINES: tuple[tuple[str, str], ...] = (
+    (
+        "src/hayes_verify/portfolio_certification_gate.py",
+        (
+            "`tests/test_portfolio_certification_gate.py::"
+            "test_a_malformed_envelope_is_refused_rather_than_raising`,"
+        ),
+    ),
+    (
+        "src/hayes_verify/stream_adapter_ruby.py",
+        (
+            "`tests/test_stream_adapter_ruby.py::"
+            "test_a_vanished_stated_hash_claim_blocks_rather_than_reading_as_no_claim`"
+        ),
+    ),
+    (
+        "src/hayes_verify/stream_identity_authority.py",
+        (
+            "`tests/test_stream_adapters_purity.py::"
+            "test_stream_identity_authority_import_closure_is_allowlisted`,"
+        ),
+    ),
+    (
+        "tests/d8_closure_structural_map.py",
+        (
+            '"tests/test_aa4_run_orchestration_purity.py::'
+            'test_orchestration_import_closure_is_allowlisted",'
+        ),
+    ),
+    (
+        "tests/d8_closure_structural_map.py",
+        (
+            '"tests/test_aa4_run_orchestration_purity.py::'
+            'test_sink_module_is_the_only_writer_in_phase_four",'
+        ),
+    ),
+    (
+        "tests/test_aa4_run_orchestration_purity.py",
+        (
+            '"tests/fixtures/aa4_run_orchestration/'
+            'authorization_synthetic_consumed_FIXTURE_NOT_A_REAL_GRANT.json",'
+        ),
+    ),
+    (
+        "tests/test_aa4_run_orchestration_purity.py",
+        (
+            '"tests/fixtures/aa4_run_orchestration/'
+            'evidence_envelope_blocked_tier_two_FIXTURE_NOT_A_REAL_RUN.json",'
+        ),
+    ),
+    (
+        "tests/test_aa4_run_orchestration_purity.py",
+        (
+            '"tests/fixtures/aa4_run_orchestration/'
+            'evidence_envelope_ready_static_FIXTURE_NOT_A_REAL_RUN.json",'
+        ),
+    ),
+    (
+        "tests/test_aa4_run_orchestration_purity.py",
+        (
+            '"tests/fixtures/aa4_run_orchestration/'
+            'launcher_envelope_blocked_tier_one_FIXTURE_NOT_A_REAL_RUN.json",'
+        ),
+    ),
+    (
+        "tests/test_aa4_run_orchestration_purity.py",
+        (
+            '"tests/fixtures/aa4_run_orchestration/'
+            'launcher_envelope_ready_static_FIXTURE_NOT_A_REAL_RUN.json",'
+        ),
+    ),
+    (
+        "tests/test_aa4_run_orchestration_purity.py",
+        (
+            '"tests/fixtures/aa4_run_orchestration/'
+            'runtime_envelope_blocked_tier_two_FIXTURE_NOT_A_REAL_RUN.json",'
+        ),
+    ),
+    (
+        "tests/test_aa4_run_orchestration_purity.py",
+        (
+            '"tests/fixtures/aa4_run_orchestration/'
+            'runtime_envelope_ready_static_FIXTURE_NOT_A_REAL_RUN.json",'
+        ),
+    ),
+    (
+        "tests/test_portfolio_certification_gate.py",
+        (
+            "test_the_envelope_boundary_permissive_mirror_differs_from_the_real_gate_only"
+            "_on_the_read_state_check,"
+        ),
+    ),
+    (
+        "tests/test_portfolio_envelope_boundary_agreement.py",
+        (
+            "`tests/test_portfolio_phase_governance.py::"
+            'test_the_arithmetic_visitor_fires_on_synthetic_offenders`."""'
+        ),
+    ),
+    (
+        "tests/test_stream_anchor_reachability_guard.py",
+        (
+            "`tests/test_stream_portfolio_reader.py::"
+            "test_the_layer_created_no_ref_naming_any_pinned_stream_commit`"
+        ),
+    ),
+    (
+        "tests/test_stream_identity_authority.py",
+        (
+            "`tests/test_stream_portfolio_reader.py::"
+            "test_the_prefix_derivation_fires_on_a_mutated_adapter_reason_code`."
+        ),
+    ),
+)
+assert len(_SINGLE_TOKEN_CARVE_OUT_LINES) == _PINNED_SINGLE_TOKEN_CARVE_OUT_COUNT
 
 
 def _is_single_unsplittable_token(line_text: str) -> bool:
@@ -214,24 +427,29 @@ def test_no_tracked_python_file_carries_an_over_length_line() -> None:
     assert surface, "tracked Python surface derivation found nothing -- vacuous derivation"
 
     offenders: list[str] = []
-    single_token_carve_out_hits: list[str] = []
+    single_token_carve_out_hits: list[tuple[str, str]] = []
     for entry in sorted(surface):
         text = (REPO_ROOT / entry).read_text(encoding="utf-8")
         lines = text.splitlines()
         for number in _over_length_line_numbers(text):
             line_text = lines[number - 1]
-            if _is_single_unsplittable_token(line_text.strip()):
-                single_token_carve_out_hits.append(f"{entry}:{number}")
+            stripped = line_text.strip()
+            if _is_single_unsplittable_token(stripped):
+                single_token_carve_out_hits.append((entry, stripped))
             if not _is_exempt_line(entry, line_text):
                 offenders.append(f"{entry}:{number}")
     assert not offenders, f"non-exempt over-length line(s): {offenders}"
 
-    # Pin the single-token carve-out class size (12-RESEARCH.md Q1's own measured 16), so a
-    # future unrelated single-token over-length line joining the surface is noticed rather than
-    # silently absorbed into a class that exists for a documented, different reason.
-    assert len(single_token_carve_out_hits) == _PINNED_SINGLE_TOKEN_CARVE_OUT_COUNT, (
-        f"expected {_PINNED_SINGLE_TOKEN_CARVE_OUT_COUNT} single-unsplittable-token carve-out "
-        f"line(s), found {len(single_token_carve_out_hits)}: {single_token_carve_out_hits}"
+    # Pin the single-token carve-out class by *identity* (WR-03), not merely by count: a
+    # one-out-one-in substitution inside this class is invisible to a length check but not to
+    # tuple equality against the enumerated pin. The failure message names the symmetric
+    # difference -- what arrived and what left -- rather than just the counts, because that
+    # visibility is the entire point of this class of fix.
+    found = tuple(sorted(single_token_carve_out_hits))
+    expected = tuple(sorted(_SINGLE_TOKEN_CARVE_OUT_LINES))
+    assert found == expected, (
+        "single-unsplittable-token carve-out class drifted from the pinned identity set -- "
+        f"{_multiset_symmetric_difference_message(found, expected)}"
     )
 
     # Non-vacuity, mandatory (D12-15/D10-04/D11-02): a synthetic 101-character line must be
@@ -317,13 +535,22 @@ def test_the_enforced_by_marker_exemptions_are_still_load_bearing() -> None:
     """
     surface = _tracked_python_surface()
     marker_lines: list[tuple[str, str]] = []
+    citation_pairs: list[tuple[str, str]] = []
     for entry in sorted(surface):
         text = (REPO_ROOT / entry).read_text(encoding="utf-8")
         for number in _over_length_line_numbers(text):
             line_text = text.splitlines()[number - 1]
             stripped = line_text.strip()
-            if _ENFORCED_BY_MARKER_PATTERN.match(stripped):
+            match = _ENFORCED_BY_MARKER_PATTERN.match(stripped)
+            if match is not None:
                 marker_lines.append((f"{entry}:{number}", stripped))
+                assert match.group(0) == stripped, (
+                    f"{entry}:{number}: the enforced-by marker line carries text beyond the "
+                    f"marker itself, so its length is not evidence of irreducibility: "
+                    f"{stripped!r}"
+                )
+                citation = match.group(0).split("enforced-by:", 1)[1].strip()
+                citation_pairs.append((entry, citation))
 
     assert len(marker_lines) == _PINNED_ENFORCED_BY_EXEMPT_COUNT, (
         f"expected {_PINNED_ENFORCED_BY_EXEMPT_COUNT} exempt enforced-by marker line(s) "
@@ -331,16 +558,21 @@ def test_the_enforced_by_marker_exemptions_are_still_load_bearing() -> None:
         f"{marker_lines}"
     )
 
-    for location, stripped in marker_lines:
-        match = _ENFORCED_BY_MARKER_PATTERN.match(stripped)
-        assert match is not None and match.group(0) == stripped, (
-            f"{location}: the enforced-by marker line carries text beyond the marker itself, "
-            f"so its length is not evidence of irreducibility: {stripped!r}"
-        )
-        citation = match.group(0).split("enforced-by:", 1)[1].strip()
+    # Pin the marker citation class by *identity* (WR-03), not merely by count: a
+    # one-out-one-in substitution inside this class is invisible to a length check but not to
+    # tuple equality against the enumerated pin. The failure message names the symmetric
+    # difference -- what arrived and what left -- rather than just the counts.
+    found_citations = tuple(sorted(citation_pairs))
+    expected_citations = tuple(sorted(_Q12A_EXEMPT_MARKER_CITATIONS))
+    assert found_citations == expected_citations, (
+        "Q12-A enforced-by marker citation class drifted from the pinned identity set -- "
+        f"{_multiset_symmetric_difference_message(found_citations, expected_citations)}"
+    )
+
+    for entry, citation in citation_pairs:
         shortest_legal_form_length = len("#enforced-by:") + len(citation)
         assert shortest_legal_form_length > 100, (
-            f"{location}'s enforced-by marker is no longer load-bearing -- shortest legal "
+            f"{entry}'s enforced-by marker is no longer load-bearing -- shortest legal "
             f"comment form length {shortest_legal_form_length} no longer exceeds 100"
         )
 

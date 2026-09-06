@@ -234,7 +234,7 @@ selected — a real sequencing constraint, not just numbering)
       six marker lines; full-suite run 3 of 5 (wave 7)
 
 **Wave 8** *(blocked on Wave 7)*
-- [ ] 12-08-PLAN.md -- LINT-02/LINT-03: reflow W6's own six `d8_*` files, 25 lines, with both
+- [x] 12-08-PLAN.md -- LINT-02/LINT-03: reflow W6's own six `d8_*` files, 25 lines, with both
       decline records byte-identical; full-suite run 4 of 5 (wave 8)
 
 **Wave 9** *(blocked on Wave 8)*
@@ -309,7 +309,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14
 | 9. Coverage Matrix & Portfolio Certification Gate | v2.0 | 7/7 | Complete | 2026-09-03 |
 | 10. Envelope Boundary Agreement | v2.1 | 10/10 | Complete    | 2026-09-04 |
 | 11. Controls That Actually Enforce | v2.1 | 8/8 | Complete    | 2026-09-05 |
-| 12. Lint Enforcement | v2.1 | 7/10 | In Progress|  |
+| 12. Lint Enforcement | v2.1 | 8/10 | In Progress|  |
 | 13. Governance Coverage | v2.1 | 0/TBD | Not started | - |
 | 14. v1.0 Debt Triage | v2.1 | 0/TBD | Not started | - |
 

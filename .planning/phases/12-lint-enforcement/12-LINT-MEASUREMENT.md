@@ -835,4 +835,143 @@ Three residuals, each named as a residual with what would have caught it and why
 
 ## Section: Final measurement
 
-Filled by plan `12-10` Task 2, below.
+Captured 2026-09-06, plan `12-10` Task 2, from the repository root, immediately after Task 1's
+document edits were committed. Every count below is measured this session, not carried forward from
+an earlier plan's SUMMARY without re-checking.
+
+### Command 1 — observed ruff version
+
+    $ ./.venv/Scripts/python.exe -m ruff --version
+    ruff 0.16.3
+
+Unchanged from every earlier capture in this document (Before, After, and every intervening plan's own
+measurement) — no version drift across the phase.
+
+### Command 2 — config-driven form (the liveness-evidence command)
+
+    $ git ls-files -- 'src/*.py' 'tests/*.py' | xargs ./.venv/Scripts/python.exe -m ruff check --no-cache
+    E501 Line too long (112 > 100)
+      --> src\hayes_verify\portfolio_certification_gate.py:82:101
+    E501 Line too long (132 > 100)
+       --> src\hayes_verify\portfolio_certification_gate.py:109:101
+    E501 Line too long (141 > 100)
+        --> src\hayes_verify\portfolio_coverage_matrix.py:112:101
+    E501 Line too long (103 > 100)
+      --> src\hayes_verify\stream_adapter_aa4.py:57:101
+    E501 Line too long (104 > 100)
+      --> src\hayes_verify\stream_adapter_cpp3.py:80:101
+    E501 Line too long (104 > 100)
+      --> src\hayes_verify\stream_adapter_ruby.py:84:101
+    E501 Line too long (104 > 100)
+       --> src\hayes_verify\stream_adapter_ruby.py:118:101
+    E501 Line too long (112 > 100)
+       --> src\hayes_verify\stream_adapter_ruby.py:169:101
+    E501 Line too long (126 > 100)
+       --> src\hayes_verify\stream_portfolio_reader.py:134:101
+    E501 Line too long (111 > 100)
+        --> tests\test_portfolio_envelope_boundary_agreement.py:343:101
+    E501 Line too long (109 > 100)
+        --> tests\test_portfolio_envelope_boundary_agreement.py:795:101
+    E501 Line too long (108 > 100)
+         --> tests\test_portfolio_envelope_boundary_agreement.py:1354:101
+    Found 12 errors.
+
+- **Exit status:** `123` (via `xargs`; ruff itself exits `1` on violations — unchanged propagation
+  behaviour from the Before/After sections' own note).
+- **Observed `./.venv/Scripts/python.exe -m ruff --version`:** `ruff 0.16.3`
+
+### Command 3 — `--select E501` form (the enumeration command), concise output
+
+    $ git ls-files -- 'src/*.py' 'tests/*.py' | xargs ./.venv/Scripts/python.exe -m ruff check --select E501 --no-cache --output-format concise
+    src\hayes_verify\portfolio_certification_gate.py:82:101: E501 Line too long (112 > 100)
+    src\hayes_verify\portfolio_certification_gate.py:109:101: E501 Line too long (132 > 100)
+    src\hayes_verify\portfolio_coverage_matrix.py:112:101: E501 Line too long (141 > 100)
+    src\hayes_verify\stream_adapter_aa4.py:57:101: E501 Line too long (103 > 100)
+    src\hayes_verify\stream_adapter_cpp3.py:80:101: E501 Line too long (104 > 100)
+    src\hayes_verify\stream_adapter_ruby.py:84:101: E501 Line too long (104 > 100)
+    src\hayes_verify\stream_adapter_ruby.py:118:101: E501 Line too long (104 > 100)
+    src\hayes_verify\stream_adapter_ruby.py:169:101: E501 Line too long (112 > 100)
+    src\hayes_verify\stream_portfolio_reader.py:134:101: E501 Line too long (126 > 100)
+    tests\test_portfolio_envelope_boundary_agreement.py:343:101: E501 Line too long (111 > 100)
+    tests\test_portfolio_envelope_boundary_agreement.py:795:101: E501 Line too long (109 > 100)
+    tests\test_portfolio_envelope_boundary_agreement.py:1354:101: E501 Line too long (108 > 100)
+    Found 12 errors.
+
+- **Exit status:** `123` (same `xargs` propagation as Command 2).
+- **Observed `./.venv/Scripts/python.exe -m ruff --version`:** `ruff 0.16.3`
+
+**Both forms report the same residual — 12 — and it equals the branch value under the recorded
+`accept-nine` ruling.** Every line in the concise output above was read, not merely counted: the first
+nine are exactly the Q12-A `# enforced-by:` marker lines named in § Q12-A final state (three
+`portfolio_*` lines from plan `12-06`'s group, six `stream_*` lines from plan `12-07`'s group); the
+last three are exactly the D12-20 irreducible `def` signatures named in § The three irreducible lines,
+identified this time by function name in the full-context Command 2 output above. No other line
+appears in either form's output — the residual is fully accounted for by named dispositions, not left
+to be discovered.
+
+### Command 4 — the new gate, green
+
+    $ ./.venv/Scripts/python.exe -m pytest tests/test_lint_line_length_regression.py -q
+    ......                                                                   [100%]
+    6 passed in 1.14s
+
+### Command 5 — the T-1-11 delta
+
+    $ git status --porcelain -- 'src/*.py' 'tests/*.py' | grep -c '^??'
+    24
+
+Unchanged from every earlier capture in this document — the Wave 2D baseline held for the whole phase.
+
+### Command 6 — D12-09 run 5 of 5, the full suite
+
+No other pytest process was running before launch (`tasklist | grep -i python` checked clean).
+Launched in the background per this plan's own operating note (measured range 8.5–30 minutes; the
+foreground tool timeout is 10 minutes) and polled to completion:
+
+    $ ./.venv/Scripts/python.exe -m pytest -q
+    ....................................................................... [100%]
+    1289 passed in 446.49s (0:07:26)
+
+**1289 passed, 0 failed, 0 errors, 0 skipped, in 446.49s (7:26).** This is **exactly** the expected
+figure — plan `12-05`'s own group-boundary baseline of 1283 (§ Full-suite run ledger below), plus
+plan `12-09`'s six new tests in `tests/test_lint_line_length_regression.py` (1283 + 6 = 1289) — no
+deviation to investigate. `All checks passed!` did **not** appear in Commands 2 or 3, matching the
+dispositions' own expectation exactly: under `accept-nine`, a clean report would mean something in this
+phase's twelve named exceptions was changed without being recorded, and would have required stopping
+to investigate rather than being recorded as a cleaner-looking result.
+
+### Reading the residual
+
+A reader running the documented command tomorrow and seeing `Found 12 errors.` should read it as
+follows, one sentence per line-class:
+
+- **The three `tests/test_portfolio_envelope_boundary_agreement.py` `def`-signature lines** are D12-20's
+  irreducible test-function names, dispositioned `accept` — see § The three irreducible lines (D12-20).
+- **The nine `# enforced-by:` marker lines** across `portfolio_certification_gate.py`,
+  `portfolio_coverage_matrix.py`, `stream_adapter_aa4.py`, `stream_adapter_cpp3.py`,
+  `stream_adapter_ruby.py` (×3) and `stream_portfolio_reader.py` are Q12-A's irreducible CONTROL-03
+  markers, dispositioned `accept` under the developer's genuinely-performed `accept-nine` ruling — see
+  § Q12-A final state.
+- **No other line appears, and none should.** If a future run of the documented command reports any
+  line not in this list, or reports a different count, that is a regression this phase's own gate
+  (`tests/test_lint_line_length_regression.py`) should have caught first — investigate the gate before
+  trusting a fresh manual ruff run over it.
+- **The sixteen single-unsplittable-token carve-out lines named in § A third exemption class never
+  appear in this output at all** — they are not E501 violations under real ruff, by design, and neither
+  Command 2 nor Command 3 above reports them. Do not conflate that count with this section's twelve.
+
+### Full-suite run ledger (D12-09's five-run budget)
+
+| Run | Plan | Group | Passed | Failed | Errors | Duration |
+|---|---|---|---|---|---|---|
+| 1 of 5 | `12-05` | AA4 lint surface group boundary | 1283 | 0 | 0 | 359.78s (5:59.78) |
+| 2 of 5 | `12-06` | Phase 9 portfolio group boundary | 1283 | 0 | 0 | 221.92s (3:41) |
+| 3 of 5 | `12-07` | Phases 7–8 streams group boundary | 1283 | 0 | 0 | 406.62s (6:46) |
+| 4 of 5 | `12-08` | Phase 6 `d8_*` closure group boundary | 1283 | 0 | 0 | 418.89s (6:58) |
+| 5 of 5 | `12-10` | Phase-final, after plan `12-09`'s 6 new tests | **1289** | **0** | **0** | **446.49s (7:26)** |
+
+**Exactly five full-suite runs across the phase**, one per each of D12-07's four group boundaries plus
+this final run — D12-09's budget honoured exactly, not exceeded. The passed count is flat at 1283
+across runs 1–4 (no test-collection surface changed by any reflow-only plan) and rises to 1289 only at
+run 5, exactly matching plan `12-09`'s addition of six new tests in the interim — a fully explained,
+not a rounded-past, delta.

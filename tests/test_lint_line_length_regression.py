@@ -106,9 +106,14 @@ def _over_length_line_numbers(text: str, limit: int = 100) -> list[int]:
 # `tests/test_portfolio_envelope_boundary_agreement.py`'s three names below are dispositioned
 # `accept` (D12-20, written up in `12-LINT-MEASUREMENT.md`): each one's minimal `def <name>():`
 # form, with zero parameters and no return annotation, already exceeds 100 columns from the
-# identifier alone. No reflow technique reaches them. Exempted by *enclosing function name*,
-# never by line number, because a reflow elsewhere in the file can move these lines but never
-# their names.
+# identifier alone -- 107/105/104 characters, the arithmetic this pin's load-bearing test still
+# checks. No reflow technique reaches them. The line actually present in the tree is longer still
+# -- each signature is written with the return-type-continuation trick, `def <name>() -> (`, at
+# 111/109/108 characters -- and the exemption is pinned to that *exact* physical form, not to a
+# `def <name>(` prefix: a prefix match would inherit the exemption for a future edit that adds
+# parameters to the same name, which is a different line for a different reason (WR-01). Exempted
+# by *exact form*, never by line number, because a reflow elsewhere in the file can move these
+# lines but never their names or their `() -> (` suffix.
 
 _D12_20_IRREDUCIBLE_FILE = "tests/test_portfolio_envelope_boundary_agreement.py"
 
@@ -182,16 +187,18 @@ def _is_single_unsplittable_token(line_text: str) -> bool:
 def _is_exempt_line(path: str, line_text: str) -> bool:
     """True if `line_text` (a physical line from `path`, a repo-relative POSIX path) is exempt
     under one of the three named classes above. All three are recognisable from the line's own
-    text, with no AST walk needed: class 1 is recognised by its exact `def <name>(` prefix,
-    scoped to the one file it lives in; class 2 is recognised by the marker's shape, scoped to
-    nothing (the shape itself is the scope); class 3 is recognised by reducing to a single
-    token, likewise scoped to nothing. Kept pure -- no I/O -- so it can be driven directly by
-    the tests below.
+    text, with no AST walk needed: class 1 is recognised by exact equality against the measured
+    zero-parameter return-type-continuation form `def <name>() -> (`, scoped to the one file it
+    lives in -- equality, not a prefix, so a future edit adding parameters to one of these three
+    names loses the exemption rather than inheriting one granted for a different reason (WR-01);
+    class 2 is recognised by the marker's shape, scoped to nothing (the shape itself is the
+    scope); class 3 is recognised by reducing to a single token, likewise scoped to nothing. Kept
+    pure -- no I/O -- so it can be driven directly by the tests below.
     """
     stripped = line_text.strip()
     if path == _D12_20_IRREDUCIBLE_FILE:
         for name in _D12_20_IRREDUCIBLE_TEST_NAMES:
-            if stripped.startswith(f"def {name}("):
+            if stripped == f"def {name}() -> (":
                 return True
     if _ENFORCED_BY_MARKER_PATTERN.match(stripped):
         return True
@@ -257,16 +264,22 @@ def test_no_tracked_python_file_carries_an_over_length_line() -> None:
 
 
 def test_the_irreducible_line_exemptions_are_still_load_bearing() -> None:
-    """D12-20: each of the three exempt function names must still exist in
-    `tests/test_portfolio_envelope_boundary_agreement.py`, and each one's minimal `def <name>():`
-    form -- zero parameters, no return annotation -- must still exceed 100 columns. This is the
-    executable form of D12-20's measured rationale (107/105/104 characters,
+    """D12-20: each of the three exempt function names must still be present in
+    `tests/test_portfolio_envelope_boundary_agreement.py` in the exact, physical
+    return-type-continuation form `def <name>() -> (` that `_is_exempt_line` actually exempts --
+    membership of the exact line, not a substring check on the name -- and the minimal
+    zero-parameter, no-annotation form `def <name>():` must still exceed 100 columns. This is
+    the executable form of D12-20's measured rationale (107/105/104 characters,
     `12-LINT-MEASUREMENT.md`); it turns red the day a rename or a shortening makes the exemption
     unnecessary, catching a stale exemption rather than inheriting it silently.
     """
     source = (REPO_ROOT / _D12_20_IRREDUCIBLE_FILE).read_text(encoding="utf-8")
+    source_lines = source.splitlines()
     for name in _D12_20_IRREDUCIBLE_TEST_NAMES:
-        assert f"def {name}(" in source, f"D12-20 exempt name no longer defined: {name}"
+        exact_form = f"def {name}() -> ("
+        assert exact_form in source_lines, (
+            f"D12-20 exempt name no longer carries the exact exempted physical line: {name}"
+        )
         minimal_length = len("def ") + len(name) + len("():")
         assert minimal_length > 100, (
             f"D12-20 exemption for {name!r} is no longer load-bearing -- minimal signature "
@@ -279,14 +292,28 @@ def test_the_irreducible_line_exemptions_are_still_load_bearing() -> None:
     synthetic_length = len("def ") + len(synthetic_short_name) + len("():")
     assert synthetic_length <= 100
 
+    # Non-vacuity, mandatory (WR-01's own closed hole): a signature built from one of the three
+    # real exempt names with parameters inserted -- the 177-column shape 12-REVIEW.md measured --
+    # must NOT be exempt, proving the exact-form pin no longer inherits an exemption granted for
+    # the minimal zero-parameter form.
+    a_real_name = min(_D12_20_IRREDUCIBLE_TEST_NAMES)
+    parameterised_signature = (
+        f"def {a_real_name}(alpha, beta, gamma, delta, epsilon, zeta, eta, theta, iota, "
+        "kappa) -> None:"
+    )
+    assert len(parameterised_signature) > 100
+    assert not _is_exempt_line(_D12_20_IRREDUCIBLE_FILE, parameterised_signature)
+
 
 def test_the_enforced_by_marker_exemptions_are_still_load_bearing() -> None:
     """Q12-A: the number of exempt `# enforced-by:` marker lines found across the derived
     surface must equal the pinned count for the recorded ruling (9, under `accept-nine`) --
-    `12-LINT-MEASUREMENT.md`. For each one found, the shortest legal comment form the marker
-    pattern will still match, `#enforced-by:<token>`, must still exceed 100 characters --
-    proving the line genuinely cannot be brought under the limit as a comment, not merely that
-    it happens not to be today.
+    `12-LINT-MEASUREMENT.md`. For each one found, the marker must be the *whole* stripped line --
+    proving trailing prose cannot be silently carried into the exemption and counted into the
+    length that is supposed to prove irreducibility (WR-02) -- and the shortest legal comment
+    form the marker pattern will still match, `#enforced-by:<citation>`, must still exceed 100
+    characters, proving the line genuinely cannot be brought under the limit as a comment, not
+    merely that it happens not to be today.
     """
     surface = _tracked_python_surface()
     marker_lines: list[tuple[str, str]] = []
@@ -305,8 +332,13 @@ def test_the_enforced_by_marker_exemptions_are_still_load_bearing() -> None:
     )
 
     for location, stripped in marker_lines:
-        token = stripped.split("enforced-by:", 1)[1].strip()
-        shortest_legal_form_length = len("#enforced-by:") + len(token)
+        match = _ENFORCED_BY_MARKER_PATTERN.match(stripped)
+        assert match is not None and match.group(0) == stripped, (
+            f"{location}: the enforced-by marker line carries text beyond the marker itself, "
+            f"so its length is not evidence of irreducibility: {stripped!r}"
+        )
+        citation = match.group(0).split("enforced-by:", 1)[1].strip()
+        shortest_legal_form_length = len("#enforced-by:") + len(citation)
         assert shortest_legal_form_length > 100, (
             f"{location}'s enforced-by marker is no longer load-bearing -- shortest legal "
             f"comment form length {shortest_legal_form_length} no longer exceeds 100"
@@ -317,6 +349,16 @@ def test_the_enforced_by_marker_exemptions_are_still_load_bearing() -> None:
     synthetic_short_token = "tests/x.py::test_x"
     synthetic_length = len("#enforced-by:") + len(synthetic_short_token)
     assert synthetic_length <= 100
+
+    # Non-vacuity, mandatory (WR-02's own closed hole): a synthetic marker line with prose
+    # appended must fail the whole-line-match condition, driven directly against the pattern
+    # rather than by calling this test -- proving appended prose can no longer inflate the
+    # length that is supposed to prove the marker irreducible.
+    a_real_marker_line = marker_lines[0][1]
+    synthetic_marker_with_prose = a_real_marker_line + " and more prose"
+    synthetic_match = _ENFORCED_BY_MARKER_PATTERN.match(synthetic_marker_with_prose)
+    assert synthetic_match is not None
+    assert synthetic_match.group(0) != synthetic_marker_with_prose
 
 
 def test_the_tracked_surface_covers_w6s_ungated_population() -> None:

@@ -3,9 +3,9 @@
 This file imports `subprocess`. The only verb it invokes is `git ls-files`, read-only, against
 the real repository root (`REPO_ROOT`) -- it never invokes a mutating verb, so it carries no
 monkeypatch-sentinel section of the kind `tests/test_aa4_git_object_provider.py` needs for its
-own `subprocess.run` calls. No gate constrains this file's imports: its basename does not begin
-`aa4_` or `test_aa4_`, so `test_aa4_suite_offline._derive_aa4_suite_surface()` never discovers
-it, and `test_aa4_suite_offline.test_suite_wide_network_capable_imports_are_confined`'s
+own mutating-verb subprocess calls. No gate constrains this file's imports: its basename does
+not begin `aa4_` or `test_aa4_`, so `test_aa4_suite_offline._derive_aa4_suite_surface()` never
+discovers it, and `test_aa4_suite_offline.test_suite_wide_network_capable_imports_are_confined`'s
 exact-dict-equality assertion is structurally unaffected by this file's own import (D12-19).
 Task 3 below asserts that exemption directly, against the real derivation, rather than relying
 on it as an unverified fact.
@@ -22,12 +22,22 @@ reversal of D12-01, because `git ls-files` returns a deterministic tracked-file 
 ruff's diagnostics and rule set move between versions.
 
 `_scratch_git`'s hardening (`tests/test_stream_mutation_proof.py:131-149`: a rebuilt `env`,
-`GIT_CONFIG_OVERRIDES`, an explicit timeout) is deliberately not copied by `_tracked_python_
-surface` below. That hardening exists to close the `core.fsmonitor` hook-execution vector on
-*mutating* verbs run against a throwaway decoy repository. This gate issues exactly one verb,
-`ls-files`, read-only, against the real, already-checked-out repository index, with no decoy and
-no hook surface -- the simpler `_git` shape at `tests/test_stream_git_object_provider.py:385-386`
-is the correct level of ceremony, and this file follows it.
+`GIT_CONFIG_OVERRIDES`, an explicit timeout) exists to close the `core.fsmonitor` hook-execution
+vector on *mutating* verbs run against a throwaway decoy repository. That vector genuinely does
+not apply here: this gate issues exactly one verb, `ls-files`, read-only, against the real,
+already-checked-out repository index, with no decoy and no hook surface.
+
+That argument, though, never addressed the two things `_git_ls_files` below adds regardless
+(T-12G-19/T-12G-20, plan `12-13` Task 1): a `timeout=30`, because a blocked index read would
+otherwise hang the whole pytest run with no diagnostic, and an `env` rebuilt to drop every
+`GIT_`-prefixed variable, because `GIT_INDEX_FILE`/`GIT_DIR`/`GIT_WORK_TREE` decide which index
+defines the surface every downstream assertion in this file rests on -- a redirected or
+truncated index would otherwise shrink the swept surface silently. `_tracked_python_surface`'s
+`>= 100` floor assertion is the check that makes a shrunken surface loud rather than silent; it
+was observed firing under a redirected `GIT_INDEX_FILE` (`12-13-SUMMARY.md` carries the verbatim
+failure). The simpler `_git` shape at `tests/test_stream_git_object_provider.py:385-386` remains
+the correct level of ceremony for the *verb itself* -- no `-C`, no `GIT_CONFIG_OVERRIDES` -- this
+file adds only the two defenses above, not the full `_scratch_git` treatment.
 
 Twelve tracked lines are real, accepted E501 debt as of this phase's final measurement
 (`.planning/phases/12-lint-enforcement/12-LINT-MEASUREMENT.md`): three irreducible zero-parameter
@@ -55,6 +65,7 @@ cannot silently join it unnoticed.
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 from collections import Counter
@@ -76,8 +87,38 @@ def _multiset_symmetric_difference_message(
     return f"arrived: {arrived}; left: {left}"
 
 
+def _git_ls_files(*pathspecs: str) -> list[str]:
+    """The one hardened `git ls-files` invocation shape this file uses, shared by
+    `_tracked_python_surface` and `_ungated_tracked_python_surface` (Task 1/Task 2 of plan
+    `12-13`) so there is exactly one git-invocation shape in this file, not two that could drift
+    apart.
+
+    Built as an argv list, never `shell=True`; `cwd` pinned to `REPO_ROOT` explicitly rather than
+    relying on the process's ambient working directory; `capture_output=True` and `check=True`,
+    matching this codebase's house `_git` shape (`tests/test_stream_git_object_provider.py:
+    380-381`). Two defenses this simpler analog does not carry are added regardless (T-12G-19/
+    T-12G-20, see the module docstring for why): `timeout=30`, so a blocked index read cannot
+    hang the whole pytest run silently, and `env` rebuilt to drop every `GIT_`-prefixed variable
+    from `os.environ`, so `GIT_INDEX_FILE`/`GIT_DIR`/`GIT_WORK_TREE` cannot redirect which index
+    defines the surface every downstream assertion in this file rests on. `stdout` is `bytes`
+    (no `text=True`), decoded explicitly with `.decode("utf-8", errors="replace")`, matching this
+    tree's other git call sites.
+    """
+    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    result = subprocess.run(
+        ["git", "ls-files", "--", *pathspecs],
+        cwd=str(REPO_ROOT),
+        capture_output=True,
+        check=True,
+        timeout=30,
+        env=env,
+    )
+    decoded = result.stdout.decode("utf-8", errors="replace")
+    return [line for line in decoded.split("\n") if line]
+
+
 def _tracked_python_surface() -> set[str]:
-    """Every tracked `.py` file under `src/` and `tests/`, derived from `git ls-files` rather
+    """Every tracked `.py` file under `src/` and `tests/`, derived from `_git_ls_files` rather
     than from a filesystem walk (D12-16). This is what makes exclusion of the 24 untracked
     Wave 2D `.py` paths structural rather than a promise about how this gate is used: `git
     ls-files` can only ever return paths the repository's index actually tracks.
@@ -89,18 +130,19 @@ def _tracked_python_surface() -> set[str]:
     `git ls-files`-piped ruff command (`12-LINT-MEASUREMENT.md`) share one definition of the
     surface, so the two cannot drift apart.
 
-    `_scratch_git`'s extra hardening (env rebuild, `GIT_CONFIG_OVERRIDES`, an explicit timeout)
-    is deliberately not applied here -- see the module docstring for why one read-only,
-    non-network, local-index call issuing a verb with no hook surface does not need it.
+    The `>= 100` floor below (T-12G-19, plan `12-13` Task 1) is a floor, not an equality --
+    matching this file's own `>= 52` precedent elsewhere -- so a legitimately-tracked new file
+    does not redden this gate merely by existing. It is what makes a redirected `GIT_INDEX_FILE`
+    or a truncated index loud rather than quiet: the 100-file count measured this session is the
+    lowest this surface should ever legitimately read.
     """
-    result = subprocess.run(
-        ["git", "ls-files", "--", "src/*.py", "tests/*.py"],
-        cwd=str(REPO_ROOT),
-        capture_output=True,
-        check=True,
+    surface = set(_git_ls_files("src/*.py", "tests/*.py"))
+    assert len(surface) >= 100, (
+        f"tracked Python surface has only {len(surface)} entries, fewer than the 100 measured "
+        "this session -- this gate would sweep less than it claims to; a redirected or "
+        "truncated git index is one way this can happen"
     )
-    decoded = result.stdout.decode("utf-8", errors="replace").strip()
-    return {line for line in decoded.split("\n") if line}
+    return surface
 
 
 def _over_length_line_numbers(text: str, limit: int = 100) -> list[int]:

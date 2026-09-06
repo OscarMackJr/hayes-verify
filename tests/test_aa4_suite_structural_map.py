@@ -80,7 +80,9 @@ def _diverging_map_message(produced: str, golden: str) -> str:
     assert first_diff is not None, (
         "unreachable: the line lists were already known to differ (produced_lines != golden_lines)"
     )
-    produced_display = produced_lines[first_diff] if first_diff < len(produced_lines) else "<missing>"
+    produced_display = (
+        produced_lines[first_diff] if first_diff < len(produced_lines) else "<missing>"
+    )
     golden_display = golden_lines[first_diff] if first_diff < len(golden_lines) else "<missing>"
     return (
         f"golden structural map diverged at line {first_diff + 1}:\n"
@@ -165,7 +167,8 @@ def test_a_trailing_byte_only_divergence_is_diagnosed_by_name() -> None:
     message = _diverging_map_message(produced, golden)
     assert "trailing" in message, f"trailing-byte divergence was not diagnosed by name: {message}"
     assert "<missing>" not in message, (
-        f"trailing-byte divergence still fell through to the uninformative <missing> report: {message}"
+        "trailing-byte divergence still fell through to the uninformative <missing> report: "
+        f"{message}"
     )
 
 
@@ -192,8 +195,12 @@ def test_a_diverging_line_divergence_names_the_line_and_shows_both_sides() -> No
 
     message = _diverging_map_message(produced, golden)
     assert "line 2" in message, f"differing-line divergence did not name the line number: {message}"
-    assert "line two" in message, f"differing-line divergence did not show the produced side: {message}"
-    assert "DIFFERENT" in message, f"differing-line divergence did not show the golden side: {message}"
+    assert "line two" in message, (
+        f"differing-line divergence did not show the produced side: {message}"
+    )
+    assert "DIFFERENT" in message, (
+        f"differing-line divergence did not show the golden side: {message}"
+    )
 
 
 def test_the_committed_map_carries_the_expected_structural_properties() -> None:
@@ -208,7 +215,8 @@ def test_the_committed_map_carries_the_expected_structural_properties() -> None:
 
     reason_codes = record["reason_codes"]
     assert set(reason_codes) == expected_codes, (
-        "committed map's reason-code keys disagree with the four modules' own frozen vocabularies -- "
+        "committed map's reason-code keys disagree with the four modules' own frozen "
+        "vocabularies -- "
         f"missing: {sorted(expected_codes - set(reason_codes))}; "
         f"extra: {sorted(set(reason_codes) - expected_codes)}"
     )
@@ -277,7 +285,8 @@ def test_exclusion_reasons_are_derived_from_phase_and_refuse_unclassifiable_entr
         ".planning/phases/05-fixture-test-suite-static-verification/05-SOMETHING.md"
     )
     assert "this phase's own" in this_phase_reason, (
-        f"a genuine Phase 5 planning document was not labelled as this phase's own: {this_phase_reason!r}"
+        "a genuine Phase 5 planning document was not labelled as this phase's own: "
+        f"{this_phase_reason!r}"
     )
 
     gate_test_reason = _classify_credential_sweep_exclusion("tests/test_aa4_suite_something.py")
@@ -323,7 +332,9 @@ def test_the_map_contains_no_volatile_measurement() -> None:
         "widened 'version' marker did not fire"
     )
     assert contains_volatile_measurement({"elapsed": 12.3}), "widened 'elapsed' marker did not fire"
-    assert contains_volatile_measurement({"generated": "x"}), "widened 'generated' marker did not fire"
+    assert contains_volatile_measurement({"generated": "x"}), (
+        "widened 'generated' marker did not fire"
+    )
 
     # WR-10, one control per new *value*-shape check, under a key name that carries no marker at
     # all -- these are what a key-name-only predicate cannot see.
@@ -355,7 +366,9 @@ def test_the_map_contains_no_volatile_measurement() -> None:
 
     # And the narrowing itself: the legitimate module_code_counts key must still pass clean even
     # though its last token ('counts') contains the widened 'count' marker as a raw substring.
-    assert not contains_volatile_measurement({"module_code_counts": {"aa4_run_orchestration": 29}}), (
+    assert not contains_volatile_measurement(
+        {"module_code_counts": {"aa4_run_orchestration": 29}}
+    ), (
         "the token-exact narrowing of the 'count' marker regressed -- module_code_counts must not "
         "be flagged"
     )
@@ -364,7 +377,12 @@ def test_the_map_contains_no_volatile_measurement() -> None:
     # must never trip the widened predicate. A widened pattern that flags one of these is a false
     # positive that must be visible as a failing control here, not as a mysterious red golden gate.
     assert not contains_volatile_measurement(
-        {"entry": "tests/test_aa4_suite_governed_stops.py::test_result_state_guard_refuses_a_non_result_state_value"}
+        {
+            "entry": (
+                "tests/test_aa4_suite_governed_stops.py::"
+                "test_result_state_guard_refuses_a_non_result_state_value"
+            )
+        }
     ), "a test node id was flagged as volatile"
     assert not contains_volatile_measurement({"code": "ORCH_AUTHORIZATION_NOT_ACTIVE"}), (
         "a governed-stop reason-code name was flagged as volatile"
@@ -373,5 +391,10 @@ def test_the_map_contains_no_volatile_measurement() -> None:
         "a repo-relative POSIX path was flagged as volatile"
     )
     assert not contains_volatile_measurement(
-        {"reason": "gate test file: carries the known synthetic PEM control as its own non-vacuity proof"}
+        {
+            "reason": (
+                "gate test file: carries the known synthetic PEM control as its own "
+                "non-vacuity proof"
+            )
+        }
     ), "a credential-sweep exclusion reason sentence was flagged as volatile"

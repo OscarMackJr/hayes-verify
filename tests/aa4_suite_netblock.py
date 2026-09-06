@@ -40,9 +40,10 @@ regardless of whether the specific `TypeError` reproduces, not because the `Type
 reconfirmed. Do not read this docstring as asserting that `TypeError` as fact.
 
 **Installation timing.** Installation happens only inside `pytest_configure`, never at module
-import time. This is what keeps the opt-in property true even after `tests/test_aa4_suite_offline.py`
-imports this module to test it: importing this module alone leaves `socket` untouched, because the
-hook body -- not any module-level statement -- is what calls `install_network_block()`.
+import time. This is what keeps the opt-in property true even after
+`tests/test_aa4_suite_offline.py` imports this module to test it: importing this module alone
+leaves `socket` untouched, because the hook body -- not any module-level statement -- is what
+calls `install_network_block()`.
 
 **Idempotence (WR-03/CR-G03).** `install_network_block()` refuses a nested call while already
 installed, and `restore_network_block()` returns every patched target -- including

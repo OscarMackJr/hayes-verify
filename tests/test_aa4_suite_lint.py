@@ -47,8 +47,13 @@ never be silently absent from the pinned set. A rule code is matched as a code t
 letters followed by a run of digits), never as a slurped span, so a rationale written with no
 punctuation separator yields the real code rather than the whole sentence. The scan itself reads
 **comment tokens** via `tokenize.generate_tokens` (WR-G07), not raw file text, so a directive quoted
-inside a docstring or string literal is never scored; a surface file this scan cannot tokenize is a
-hard failure that stops the run, never a silently skipped file. The set is not empty at this phase's
+inside a docstring or string literal is never scored; a surface file `_noqa_codes_or_loud_failure`
+cannot tokenize is a hard failure -- a plain `AssertionError` naming the path and the tokenizer's
+own error -- that stops the run, never a silently skipped file, named and driven by
+`test_an_untokenizable_surface_file_is_a_loud_failure` (GW-02: the pre-fix `except` clause named
+an exception attribute this interpreter's `tokenize` module has never defined -- measured:
+`dir(tokenize)` names only `TokenError` -- so the handler itself raised `AttributeError` the one
+time it was ever reached). The set is not empty at this phase's
 start: eight files already carry pre-existing line-scoped BLE001 suppressions across Phases 1-4
 (D-05's "classify, never propagate" convention, predating this phase --
 `_PRE_EXISTING_RUFF_SUPPRESSIONS` below pins the 8 distinct `(file, code)` pairs; the
@@ -558,16 +563,51 @@ def _noqa_codes_in_comment_tokens(source_text: str) -> set[str]:
     cannot tell "two directives on this file name BLE001" from "one directive names it" -- that
     dedup is exactly what let twelve of the tree's twenty-two live suppression directives sit
     outside a set-based pin. The real scan (`_find_ruff_suppressions`) therefore does not call
-    this function; it drives the same per-token predicate this function's loop body does
-    (`_noqa_codes_in_source` applied to each `COMMENT` token's own text) directly, counting rather
-    than deduping. The quoted-directive reverse-control below is the one caller of this function
-    that genuinely wants the deduped, whole-file view -- it asks only "is this code suppressed
-    anywhere in this file's real comment tokens," never "how many times."
+    this function; it calls `_noqa_codes_or_loud_failure`, which drives the same per-token
+    predicate this function's loop body does (`_noqa_codes_in_source` applied to each `COMMENT`
+    token's own text), counting rather than deduping. The quoted-directive reverse-control below
+    is the one caller of this function that genuinely wants the deduped, whole-file view -- it
+    asks only "is this code suppressed anywhere in this file's real comment tokens," never "how
+    many times."
     """
     codes: set[str] = set()
     for token in tokenize.generate_tokens(io.StringIO(source_text).readline):
         if token.type == tokenize.COMMENT:
             codes.update(_noqa_codes_in_source(token.string))
+    return codes
+
+
+def _noqa_codes_or_loud_failure(entry: str, source_text: str) -> list[str]:
+    """Every rule code named by a suppression directive found in `source_text`'s own comment
+    tokens (WR-G07), one list entry per code per directive occurrence -- not deduped across the
+    file (GR-04), so a caller can count directive occurrences rather than merely detect a code's
+    presence. Deviation from this module's own interface sketch, disclosed in the plan `12-16`
+    SUMMARY: the sketch names this helper's return type `set[str]`; a `set` is exactly the shape
+    that loses the multiplicity GR-04 exists to restore, so it returns `list[str]` instead, with
+    duplicates preserved.
+
+    GW-02: a file whose comment tokens cannot be extracted -- an unterminated string, an
+    unbalanced bracket, or a syntax error -- is a loud failure here: a plain `AssertionError`
+    naming `entry` and the tokenizer's own error, never a silently skipped file (the accounting
+    hole WR-07 closed on the credential-sweep side). The pre-fix `except` clause named an
+    exception attribute this interpreter's `tokenize` module has never defined (measured:
+    `dir(tokenize)` names only `TokenError`); the wrong name evaluated only when an exception
+    actually propagated out of the `try`, so the module imported and every test passed while the
+    handler itself was dead code -- the first genuinely untokenizable file would have raised
+    `AttributeError`, uncaught, instead of this docstring's promised `AssertionError`.
+    `test_an_untokenizable_surface_file_is_a_loud_failure` below is the named test that drives
+    this exact function and proves the handler is reachable.
+
+    Pure -- no `Path`, no file I/O -- so that test can drive this exact code path directly with a
+    literal string, never writing an untokenizable file into this protected worktree.
+    """
+    codes: list[str] = []
+    try:
+        for token in tokenize.generate_tokens(io.StringIO(source_text).readline):
+            if token.type == tokenize.COMMENT:
+                codes.extend(_noqa_codes_in_source(token.string))
+    except (tokenize.TokenError, SyntaxError, UnicodeDecodeError) as exc:
+        raise AssertionError(f"{entry} could not be tokenized: {exc}") from exc
     return codes
 
 
@@ -580,23 +620,16 @@ def _find_ruff_suppressions(paths: list[Path]) -> Counter[tuple[str, str]]:
     GR-04) cannot see the 12 directives that share a pair with another directive already
     counted. `tests/test_lint_line_length_regression.py`'s `_multiset_symmetric_difference_message`
     solved the identical defect class for its own duplicate-carrying identity pin, with `Counter`
-    rather than a set; this is the same fix applied here. A file that cannot be tokenized is a
-    loud failure -- a plain `AssertionError` naming the path and the tokenizer's own error --
-    never a silently skipped file, which is the exact accounting hole WR-07 closed on the
-    credential-sweep side.
+    rather than a set; this is the same fix applied here. Delegates the per-file scan and its
+    loud-failure guard entirely to `_noqa_codes_or_loud_failure` (GW-02) rather than carrying its
+    own `try`/`except`, so the control driving that guard drives this function's real code path.
     """
     offenders: Counter[tuple[str, str]] = Counter()
     for path in paths:
         entry = path.resolve().relative_to(REPO_ROOT).as_posix()
         source_text = path.read_text(encoding="utf-8")
-        try:
-            for token in tokenize.generate_tokens(io.StringIO(source_text).readline):
-                if token.type != tokenize.COMMENT:
-                    continue
-                for code in _noqa_codes_in_source(token.string):
-                    offenders[(entry, code)] += 1
-        except (tokenize.TokenizeError, SyntaxError) as exc:
-            raise AssertionError(f"{entry} could not be tokenized: {exc}") from exc
+        for code in _noqa_codes_or_loud_failure(entry, source_text):
+            offenders[(entry, code)] += 1
     return offenders
 
 
@@ -877,6 +910,38 @@ def test_quoted_directive_is_not_scored_by_the_comment_token_path() -> None:
     # The comment-token scanner can: the directive sits inside a STRING token, never a COMMENT
     # token, so it is not scored.
     assert _noqa_codes_in_comment_tokens(synthetic_source) == set()
+
+
+def test_an_untokenizable_surface_file_is_a_loud_failure() -> None:
+    """GW-02's accounting hole, driven rather than asserted: the handler must be reachable and
+    must name the path, not merely be described as reachable in prose. An unterminated bracket
+    (`"x = (\\n"`) is the shape that arises from a truncated file on the real surface -- measured
+    (this interpreter): `tokenize.generate_tokens` raises `tokenize.TokenError` on it, and
+    `dir(tokenize)` names no other exception attribute at all, so the pre-fix `except` clause
+    naming one raised `AttributeError` instead of ever reaching its own `AssertionError`. Uses a
+    plain `try`/`except AssertionError`/`else` rather than `pytest.raises`, so this file gains no
+    new import and the exact-equality sanctioned-imports pin needs no thought.
+    """
+    synthetic_entry = "synthetic/untokenizable_probe.py"
+    try:
+        _noqa_codes_or_loud_failure(synthetic_entry, "x = (\n")
+    except AssertionError as exc:
+        message = str(exc)
+        assert synthetic_entry in message, f"failure message omits the path: {message!r}"
+        assert "could not be tokenized" in message, f"failure message wrong shape: {message!r}"
+    else:
+        raise AssertionError(
+            "_noqa_codes_or_loud_failure did not raise on unterminated-bracket source -- the "
+            "loud-failure handler is not reachable"
+        )
+
+    # Reverse control, mandatory: the same helper on ordinary tokenizable source returns the
+    # codes that source's comment tokens name, proving this is a scanner with a guard, not a
+    # guard that always raises.
+    ordinary_source = "x = 1  " + _assemble_directive("noqa: BLE001") + "\n"
+    assert _noqa_codes_or_loud_failure("synthetic/ordinary_probe.py", ordinary_source) == [
+        "BLE001"
+    ]
 
 
 def test_carrier_line_rationale_check_rejects_a_rationale_present_elsewhere_in_the_file() -> None:

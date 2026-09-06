@@ -304,7 +304,14 @@ def _selects_e501(ruff_table: dict[str, object]) -> bool:
     named trap, which silently replaces ruff's default `E4`/`E7`/`E9`/`F` set instead of
     extending it -- must be absent at either level, and `_ruff_config_offenders` must report no
     suppression key at either level (CR-01: `extend-ignore` alongside `extend-select` reports
-    zero E501 findings under real ruff 0.16.3 despite naming E501 as selected). The single
+    zero E501 findings under real ruff 0.16.3 despite naming E501 as selected). E501's threshold
+    is `line-length` unless `[tool.ruff.lint.pycodestyle] max-line-length` overrides it for E501
+    alone -- measured (ruff 0.16.3): `max-line-length = 500` alongside an untouched
+    `line-length = 100` and `extend-select = ["E501"]` reports zero findings on a 129-column
+    line, while `line-length = 100` continues to govern formatting. A rule whose threshold has
+    been raised is named, not enforced (GR-02). The deprecated top-level `[tool.ruff.pycodestyle]`
+    spelling of the same table is rejected fail-closed too, so this predicate never has to be
+    right about which spelling a future ruff honours (GR-02's second vector). The single
     predicate the real assertion and its inline synthetic non-vacuity controls both call.
     Tolerates an absent `lint` table and an absent `extend-select` key without raising.
     """
@@ -316,6 +323,12 @@ def _selects_e501(ruff_table: dict[str, object]) -> bool:
     if "select" in lint_table:
         return False
     if _ruff_config_offenders(ruff_table):
+        return False
+    lint_pycodestyle = lint_table.get("pycodestyle")
+    if isinstance(lint_pycodestyle, dict) and "max-line-length" in lint_pycodestyle:
+        return False
+    top_level_pycodestyle = ruff_table.get("pycodestyle")
+    if isinstance(top_level_pycodestyle, dict) and "max-line-length" in top_level_pycodestyle:
         return False
     extend_select = lint_table.get("extend-select")
     if not isinstance(extend_select, list):
@@ -349,6 +362,50 @@ def test_ruff_configuration_selects_e501() -> None:
     assert (
         _selects_e501({"lint": {"extend-select": ["E501"], "extend-ignore": ["E501"]}})
         is False
+    )
+
+    # GR-02, three-directional: `[tool.ruff.lint.pycodestyle] max-line-length` overrides E501's
+    # threshold alone while `line-length` keeps governing formatting -- measured (ruff 0.16.3):
+    # max-line-length = 500 alongside line-length = 100 and extend-select = ["E501"] reports
+    # zero findings on a 129-column line.
+    assert (
+        _selects_e501(
+            {
+                "line-length": 100,
+                "lint": {
+                    "extend-select": ["E501"],
+                    "pycodestyle": {"max-line-length": 500},
+                },
+            }
+        )
+        is False
+    )
+    # The deprecated top-level `[tool.ruff.pycodestyle]` spelling of the same override, rejected
+    # fail-closed the same way.
+    assert (
+        _selects_e501(
+            {
+                "line-length": 100,
+                "pycodestyle": {"max-line-length": 500},
+                "lint": {"extend-select": ["E501"]},
+            }
+        )
+        is False
+    )
+    # Non-vacuity, mandatory: a `pycodestyle` table with no `max-line-length` key must still
+    # select E501 -- proving the rejection keys on the threshold override, not on the mere
+    # presence of a `pycodestyle` table.
+    assert (
+        _selects_e501(
+            {
+                "line-length": 100,
+                "lint": {
+                    "extend-select": ["E501"],
+                    "pycodestyle": {"ignore-overlong-task-comments": True},
+                },
+            }
+        )
+        is True
     )
 
 

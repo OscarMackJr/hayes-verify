@@ -47,11 +47,17 @@ classes are exempted below by a named, load-bearing predicate -- never by a blan
 never by a `# noqa` (D12-08's no-new-suppression rule is untouched by this file).
 
 A third class exists for a different reason: it is not debt at all. Sixteen tracked lines
-reduce, after `.split()`, to a single whitespace-delimited token (a quoted string or a bare
-identifier with no other syntax on the physical line) sitting inside a docstring paragraph or a
-bracketed multi-line literal -- a documented pycodestyle/ruff carve-out that real ruff 0.16.3
-never reports as E501 in the first place (`12-RESEARCH.md` Q1 reproduces the exact shape and
-enumerates all 16 instances). A naive per-physical-line length count, taken alone -- exactly
+reduce, after `.split()`, to a single whitespace-delimited token -- the rule
+`_is_single_unsplittable_token` actually implements is broader than an earlier version of this
+paragraph claimed (WR-09): not "a quoted string or a bare identifier ... sitting inside a
+docstring paragraph or a bracketed multi-line literal," but any physical line with fewer than
+two whitespace-delimited chunks, wherever it occurs and whatever the chunk contains -- ruff
+0.16.3 never reports such a line as E501 (`12-REVIEW.md` WR-09 verified this directly against
+the running ruff version, not merely inferred from the naive length count). Every one of today's
+sixteen instances happens to be a quoted path or test name (`12-RESEARCH.md` Q1 enumerates all
+16), but that is an observation about this tree, not the rule ruff or
+`_is_single_unsplittable_token` actually applies. A naive per-physical-line length count, taken
+alone -- exactly
 `_over_length_line_numbers` below, exactly as D12-15 specifies it -- cannot know this and flags
 all 16 as false positives; measured directly against the live tree while building this gate,
 confirming `12-RESEARCH.md` Q1's own count. Exempting this shape is not a suppression of real
@@ -68,6 +74,7 @@ from __future__ import annotations
 import os
 import re
 import subprocess
+import unicodedata
 from collections import Counter
 from pathlib import Path
 
@@ -318,7 +325,8 @@ assert len(_Q12A_EXEMPT_MARKER_CITATIONS) == _PINNED_ENFORCED_BY_EXEMPT_COUNT
 # This class is not accepted debt -- it is not a real E501 violation at all. Real ruff 0.16.3
 # never reports a physical line that reduces, after `.split()`, to exactly one
 # whitespace-delimited token (a quoted string or a bare identifier, no other syntax on that
-# physical line) sitting inside a docstring paragraph or a bracketed multi-line literal --
+# physical line), wherever it occurs and whatever the chunk contains -- not scoped to a
+# docstring paragraph or a bracketed multi-line literal, per WR-09's correction above.
 # `12-RESEARCH.md` Q1 reproduces this exact shape directly against this ruff version with a
 # minimal repro and enumerates all 16 live-tree instances by file and line. A per-physical-line
 # length count taken alone -- `_over_length_line_numbers` above, exactly as D12-15 specifies it,
@@ -458,9 +466,12 @@ assert len(_SINGLE_TOKEN_CARVE_OUT_LINES) == _PINNED_SINGLE_TOKEN_CARVE_OUT_COUN
 
 def _is_single_unsplittable_token(line_text: str) -> bool:
     """True if `line_text`, stripped, reduces to exactly one whitespace-delimited token -- the
-    shape `12-RESEARCH.md` Q1 measured and reproduced as ruff 0.16.3's own E501 carve-out. A
-    pure function: no I/O, works from the line's own text, no knowledge of surrounding lines
-    needed (a lone token cannot itself contain a splitting whitespace character).
+    exact rule ruff 0.16.3 applies to skip E501 on such a line, wherever it occurs and whatever
+    the chunk contains, not scoped to a docstring paragraph or a bracketed multi-line literal
+    (`12-REVIEW.md` WR-09 verified this directly against the running ruff version;
+    `12-RESEARCH.md` Q1 measured the shape and enumerated all 16 live-tree instances). A pure
+    function: no I/O, works from the line's own text, no knowledge of surrounding lines needed (a
+    lone token cannot itself contain a splitting whitespace character).
     """
     return len(line_text.split()) == 1
 
@@ -809,6 +820,50 @@ def test_the_tracked_surface_covers_w6s_ungated_population() -> None:
     assert synthetic_outside
 
 
+# ---- Task 3 of plan 12-13: WR-06 -- the display-width assumption made executable --------------
+
+
+def _has_tab_or_wide_character(line: str) -> bool:
+    """True if `line` contains a tab character or a character whose `unicodedata.east_asian_width`
+    is `W` (wide) or `F` (fullwidth) -- the two cases where a Unicode code-point count
+    (`_over_length_line_numbers`'s own measurement) and ruff's own display-column count diverge
+    (WR-06). A pure function, no I/O.
+    """
+    return any(char == "\t" or unicodedata.east_asian_width(char) in ("W", "F") for char in line)
+
+
+def test_the_swept_surfaces_contain_no_tab_or_wide_character() -> None:
+    """WR-06: `_over_length_line_numbers` counts Unicode code points, but ruff's own E501 counts
+    display columns -- the two agree only while every swept line is tab-free and single-width.
+    Measured this session: zero tabs and zero East-Asian-wide/fullwidth characters across both
+    the gated (`src/`+`tests/`) and ungated (`scripts/`) surfaces, so the assumption holds today
+    and is pinned here rather than merely assumed. A tab-indented or wide-character line would be
+    silent to this gate's code-point count while ruff itself reports it -- the wrong direction
+    for a regression gate -- and would also make `_PINNED_UNGATED_E501_LINE_COUNT`/
+    `_PINNED_UNGATED_E501_FILE_COUNT` under-report.
+    """
+    offenders: list[str] = []
+    for entry in sorted(_tracked_python_surface() | _ungated_tracked_python_surface()):
+        text = (REPO_ROOT / entry).read_text(encoding="utf-8")
+        for number, line in enumerate(text.splitlines(), start=1):
+            if _has_tab_or_wide_character(line):
+                offenders.append(f"{entry}:{number}")
+    assert not offenders, (
+        "tab or East-Asian-wide/fullwidth character found -- the code-point count no longer "
+        f"equals display width and both the sweep and the ungated pin are now under-reporting: "
+        f"{offenders}"
+    )
+
+    # Non-vacuity, mandatory: the same predicate must fire on a synthetic tabbed string and on a
+    # synthetic wide character, proving it discriminates rather than trivially passing. The wide
+    # character is built via chr() rather than written as a literal, so this test's own source
+    # line is never itself a member of the population the sweep above checks.
+    synthetic_fullwidth_char = chr(0xFF21)  # FULLWIDTH LATIN CAPITAL LETTER A
+    assert _has_tab_or_wide_character("has\ta\ttab")
+    assert _has_tab_or_wide_character("has a wide " + synthetic_fullwidth_char + " character")
+    assert not _has_tab_or_wide_character("no tab or wide character here")
+
+
 # ---- Task 3: D12-19's naming exemption and its consequence, each asserted directly --------------
 
 
@@ -859,14 +914,28 @@ def test_the_lint_config_pin_file_imports_no_subprocess() -> None:
     `frozenset({"importlib"})` and nothing shipped is widened. The shipped
     `test_suite_wide_network_capable_imports_are_confined` catches a *spurious* widening of
     `_SANCTIONED_NETWORK_CAPABLE_IMPORTS` by exact equality, but it cannot catch a genuine new
-    import paired with a matching widening -- this test closes exactly that gap.
+    import paired with a matching widening.
+
+    This test only *narrows* that gap, it does not close it (WR-08): `_imported_top_level_
+    modules` is a static `ast.Import`/`ast.ImportFrom` walk, and `importlib.import_module(
+    "subprocess")` -- a dynamic import this file's own one sanctioned network-capable import,
+    `importlib`, makes available -- evades a static walk entirely. The source-text assertion
+    below blocks that one dynamic route directly (`import_module` and `__import__` are both
+    source-text-absent from the pin file today), but a sufficiently indirect dynamic import
+    (e.g. built from a concatenated or computed string) could still evade both checks.
     """
     pin_file = REPO_ROOT / "tests" / "test_aa4_suite_lint.py"
-    modules = _imported_top_level_modules(pin_file.read_text(encoding="utf-8"))
+    source_text = pin_file.read_text(encoding="utf-8")
+    modules = _imported_top_level_modules(source_text)
     assert "subprocess" not in modules, (
         "D12-19: tests/test_aa4_suite_lint.py must never import subprocess -- the "
         "subprocess-using line-length gate lives in this file instead, precisely so this one "
         "does not have to"
+    )
+    assert "import_module" not in source_text and "__import__" not in source_text, (
+        "D12-19/WR-08: tests/test_aa4_suite_lint.py's source now contains a dynamic-import "
+        "route (import_module or __import__) the static ast walk above cannot see -- "
+        "investigate whether subprocess is now reachable dynamically"
     )
 
     # Non-vacuity, mandatory: the same extractor must report `subprocess` for both import

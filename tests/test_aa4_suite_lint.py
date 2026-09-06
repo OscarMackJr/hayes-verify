@@ -10,52 +10,53 @@ verbatim output, exit status, and observed `ruff --version` are recorded in `05-
 under an "observed failing" heading -- that record, not a test, is what proves criterion 4 was
 genuinely red before this plan closed it.
 
-**D5-07's lint surface (T-5-34).** The named command is
-`./.venv/Scripts/python.exe -m ruff check src/hayes_verify/aa4_*.py tests/aa4_*.py
-tests/test_aa4_*.py tests/fixtures/aa4_*/**/*.py`. `test_the_lint_command_reaches_every_derived_aa4_file`
-derives the AA4 surface from the tree independently of that command and asserts every derived path
-is matched by one of the four patterns -- so the surface can never silently shrink away from a
-file the way `05-PATTERNS.md`'s own "No Analog Found" caveat predicted (confirmed this planning
-session: the two non-`test_`-prefixed Phase 5 support modules match no three-pattern reading, which
-is why a fourth pattern, `tests/aa4_*.py`, exists at all).
+**D5-07's lint surface (T-5-34).** The named command is `./.venv/Scripts/python.exe -m ruff check
+src/hayes_verify/aa4_*.py tests/aa4_*.py tests/test_aa4_*.py tests/fixtures/aa4_*/**/*.py`.
+`test_the_lint_command_reaches_every_derived_aa4_file` derives the AA4 surface from the tree
+independently of that command and asserts every derived path is matched by one of the four patterns
+-- so the surface can never silently shrink away from a file the way `05-PATTERNS.md`'s own "No
+Analog Found" caveat predicted (confirmed this planning session: the two non-`test_`-prefixed Phase
+5 support modules match no three-pattern reading, which is why a fourth pattern, `tests/aa4_*.py`,
+exists at all).
 
 **The `**` matcher note.** `PurePath.match` has no recursive-glob form on Python 3.12
 (`PurePath.full_match` arrives in 3.13), and plain `fnmatch.fnmatch` collapses `**` into one atomic
 `.*?/` group that still demands exactly one path separator -- wrongly reporting
-`tests/fixtures/aa4_purity/clean_control.py` (one directory deep) as unmatched. `_glob_segment_match`
-below is a small recursive matcher, built on `fnmatch.fnmatchcase` for each single path segment,
-that treats a `**` segment as zero-or-more path segments -- agreeing with what ruff itself resolves
-(measured this session: `--show-files` reaches all nine `tests/fixtures/aa4_purity/*.py` files) and
-with `05-04-PLAN.md`'s own `<glob_correction>` shell note.
+`tests/fixtures/aa4_purity/clean_control.py` (one directory deep) as unmatched.
+`_glob_segment_match` below is a small recursive matcher, built on `fnmatch.fnmatchcase` for each
+single path segment, that treats a `**` segment as zero-or-more path segments -- agreeing with what
+ruff itself resolves (measured this session: `--show-files` reaches all nine
+`tests/fixtures/aa4_purity/*.py` files) and with `05-04-PLAN.md`'s own `<glob_correction>` shell
+note.
 
-**D5-05's suppression gate (T-5-35/T-5-36/T-5-122).** `test_the_only_ruff_suppression_is_the_documented_one`
-pins the exact `(file, rule-code)` set of suppression comments across the *full derived AA4 lint
-surface* -- widened this phase from the `src/hayes_verify/aa4_*.py` subset (CR-04: the narrower
-scan is what let a second suppression added by this phase arrive without ever widening the pin).
-The scanner enumerates the forms its controls exercise (CR-G02/WR-G06, gap-closure round): a
-line-scoped `ruff:`-prefixed directive naming one or more comma-separated code tokens, a
-file-scoped bare `noqa` directive naming no code (the widest possible suppression, applying to
-every rule in the whole file), a file-scoped `ruff:`-prefixed directive naming codes, a file-scoped
-`flake8:`-prefixed bare directive, a file-scoped `flake8:`-prefixed coded directive (which ruff
-itself treats as a **blanket** suppression, not a coded one -- so this scanner reports the sentinel
-for it too, matching ruff's own semantics rather than the scanner's own convenience), and any of
-these written in upper case. A directive naming no code -- or a flake8-coded directive, mapped to
-blanket by an explicit branch on which prefix matched -- is reported as a sentinel string rather
-than as an empty result, so the widest suppression can never be silently absent from the pinned
-set. A rule code is matched as a code token (a run of letters followed by a run of digits), never
-as a slurped span, so a rationale written with no punctuation separator yields the real code rather
-than the whole sentence. The scan itself reads **comment tokens** via `tokenize.generate_tokens`
-(WR-G07), not raw file text, so a directive quoted inside a docstring or string literal is never
-scored; a surface file this scan cannot tokenize is a hard failure that stops the run, never a
-silently skipped file. The set is not empty at this phase's start: eight pre-existing line-scoped
-BLE001 suppressions already exist across Phases 1-4 (D-05's "classify, never propagate" convention,
-predating this phase -- `_PRE_EXISTING_RUFF_SUPPRESSIONS` below). This phase adds two: `SIM103` on
-`aa4_real_evidence.py`'s flagged `second` clause, and a BLE001 suppression on
-`tests/test_aa4_suite_checkpoint_record.py`'s broad catch that must also observe pytest's own
-`Skipped` type (`_PHASE_5_ADDED_RUFF_SUPPRESSIONS`), each checked for its own rationale words on
-the suppression's own carrier line -- the one line in the file that both names the code and carries
-a directive -- never anywhere else in the file, so a bare suppression can't survive a future edit
-that strips the explanation and leaves the phrase sitting elsewhere.
+**D5-05's suppression gate (T-5-35/T-5-36/T-5-122).**
+`test_the_only_ruff_suppression_is_the_documented_one` pins the exact `(file, rule-code)` set of
+suppression comments across the *full derived AA4 lint surface* -- widened this phase from the
+`src/hayes_verify/aa4_*.py` subset (CR-04: the narrower scan is what let a second suppression added
+by this phase arrive without ever widening the pin). The scanner enumerates the forms its controls
+exercise (CR-G02/WR-G06, gap-closure round): a line-scoped `ruff:`-prefixed directive naming one or
+more comma-separated code tokens, a file-scoped bare `noqa` directive naming no code (the widest
+possible suppression, applying to every rule in the whole file), a file-scoped `ruff:`-prefixed
+directive naming codes, a file-scoped `flake8:`-prefixed bare directive, a file-scoped
+`flake8:`-prefixed coded directive (which ruff itself treats as a **blanket** suppression, not a
+coded one -- so this scanner reports the sentinel for it too, matching ruff's own semantics rather
+than the scanner's own convenience), and any of these written in upper case. A directive naming no
+code -- or a flake8-coded directive, mapped to blanket by an explicit branch on which prefix matched
+-- is reported as a sentinel string rather than as an empty result, so the widest suppression can
+never be silently absent from the pinned set. A rule code is matched as a code token (a run of
+letters followed by a run of digits), never as a slurped span, so a rationale written with no
+punctuation separator yields the real code rather than the whole sentence. The scan itself reads
+**comment tokens** via `tokenize.generate_tokens` (WR-G07), not raw file text, so a directive quoted
+inside a docstring or string literal is never scored; a surface file this scan cannot tokenize is a
+hard failure that stops the run, never a silently skipped file. The set is not empty at this phase's
+start: eight pre-existing line-scoped BLE001 suppressions already exist across Phases 1-4 (D-05's
+"classify, never propagate" convention, predating this phase -- `_PRE_EXISTING_RUFF_SUPPRESSIONS`
+below). This phase adds two: `SIM103` on `aa4_real_evidence.py`'s flagged `second` clause, and a
+BLE001 suppression on `tests/test_aa4_suite_checkpoint_record.py`'s broad catch that must also
+observe pytest's own `Skipped` type (`_PHASE_5_ADDED_RUFF_SUPPRESSIONS`), each checked for its own
+rationale words on the suppression's own carrier line -- the one line in the file that both names
+the code and carries a directive -- never anywhere else in the file, so a bare suppression can't
+survive a future edit that strips the explanation and leaves the phrase sitting elsewhere.
 
 **The ruff-configuration gate (T-5-121, CR-02).** `pyproject.toml`'s `[tool.ruff]` table is pinned
 too: `test_ruff_configuration_carries_no_repository_wide_suppression_key` asserts it carries no
@@ -63,17 +64,18 @@ repository-wide suppression key (a list-based ignore or a per-file exemption map
 or nested under the lint table) and that `line-length` is still `100`, so a later addition that
 suppresses rules for the whole repository with no comment anywhere cannot arrive undetected.
 
-**TEST-04's second half (T-5-42).** `test_pytest_configuration_is_unmodified_and_declares_no_addopts_change`
-makes "the suite runs under the project's existing pytest configuration without modification" an
-executable claim: the two `[tool.pytest.ini_options]` values, no `conftest.py` anywhere outside
-`.venv`, and no `tests/__init__.py`.
+**TEST-04's second half (T-5-42).**
+`test_pytest_configuration_is_unmodified_and_declares_no_addopts_change` makes "the suite runs under
+the project's existing pytest configuration without modification" an executable claim: the two
+`[tool.pytest.ini_options]` values, no `conftest.py` anywhere outside `.venv`, and no
+`tests/__init__.py`.
 
-**D5-04's extended pin (T-5-37/T-5-38), added in Task 3.** `test_the_extended_pin_names_every_prior_phase_test_file_this_phase_reads`
-derives the prior-phase (Phases 1-4) `tests/test_aa4_*.py` surface by the eleven name markers
-Phases 2, 3 and 4's own file-surface gates use, and asserts it is a subset of `_EXTENDED_PIN_PATHS`
--- the path list the named `git diff --quiet` pin actually runs against, held here as a module-level
-constant so a later prior-phase test file absent from the pin fails this test rather than silently
-going unpinned.
+**D5-04's extended pin (T-5-37/T-5-38), added in Task 3.**
+`test_the_extended_pin_names_every_prior_phase_test_file_this_phase_reads` derives the prior-phase
+(Phases 1-4) `tests/test_aa4_*.py` surface by the eleven name markers Phases 2, 3 and 4's own
+file-surface gates use, and asserts it is a subset of `_EXTENDED_PIN_PATHS` -- the path list the
+named `git diff --quiet` pin actually runs against, held here as a module-level constant so a later
+prior-phase test file absent from the pin fails this test rather than silently going unpinned.
 """
 
 from __future__ import annotations
@@ -375,7 +377,9 @@ def _noqa_codes_in_source(source_text: str) -> set[str]:
             # The flake8-coded-to-blanket mapping named above, kept as its own named decision
             # rather than folded silently into "raw is None" so a reader sees it is a choice, not
             # an accident of the codes group failing to match.
-            is_flake8_coded_blanket = raw is not None and prefix is not None and prefix.lower() == "flake8"
+            is_flake8_coded_blanket = (
+                raw is not None and prefix is not None and prefix.lower() == "flake8"
+            )
             if raw is None or is_flake8_coded_blanket:
                 codes.add(_BLANKET_SUPPRESSION_SENTINEL)
             else:
@@ -561,9 +565,8 @@ def test_the_only_ruff_suppression_is_the_documented_one() -> None:
     }
     assert _noqa_codes_in_source(_assemble_directive("ruff: noqa: SIM103")) == {"SIM103"}
     assert _noqa_codes_in_source(_assemble_directive("NOQA: E501")) == {"E501"}
-    assert _noqa_codes_in_source("if True:  " + _assemble_directive("noqa: SIM999") + "\n    pass\n") == {
-        "SIM999"
-    }
+    synthetic_inline_directive = "if True:  " + _assemble_directive("noqa: SIM999") + "\n    pass\n"
+    assert _noqa_codes_in_source(synthetic_inline_directive) == {"SIM999"}
 
     # Non-vacuity, mandatory (CR-G02): the flake8-compatibility blanket forms are also detected.
     # A single line at the top of a source file that ruff's own `--isolated` run confirms silences
@@ -571,8 +574,8 @@ def test_the_only_ruff_suppression_is_the_documented_one() -> None:
     assert _noqa_codes_in_source(_assemble_directive("flake8: noqa")) == {
         _BLANKET_SUPPRESSION_SENTINEL
     }
-    # Ruff itself treats the coded flake8 form as a blanket file suppression, not a coded one -- this
-    # is ruff's own semantics being reported faithfully, not a limitation of this parser.
+    # Ruff itself treats the coded flake8 form as a blanket file suppression, not a coded one --
+    # this is ruff's own semantics being reported faithfully, not a limitation of this parser.
     assert _noqa_codes_in_source(_assemble_directive("flake8: noqa: BLE001")) == {
         _BLANKET_SUPPRESSION_SENTINEL
     }

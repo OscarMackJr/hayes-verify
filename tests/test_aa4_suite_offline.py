@@ -4,10 +4,11 @@ two-limits record.
 **The pair this module and `tests/aa4_suite_netblock.py` write down together, as an asserted fact
 rather than prose a reader has to trust (WR-G13: narrowed to what the block actually does, not
 what would be flattering to claim):**
-the socket block covers the seven named in-process entry points and not the subprocess channel, and not every in-process channel; the
-import-confinement gate below bounds *who may import* a network-capable module and says nothing
-about what any test *attempts at run time*. Neither mechanism alone supports the sentence "the
-suite cannot reach the network," and the phase record must not contain that sentence.
+the socket block covers the seven named in-process entry points and not the subprocess channel, \
+and not every in-process channel; the import-confinement gate below bounds *who may import* a
+network-capable module and says nothing about what any test *attempts at run time*. Neither
+mechanism alone supports the sentence "the suite cannot reach the network," and the phase record
+must not contain that sentence.
 
 This file supplies the cheap, always-running proof D5-10 requires: `tests/aa4_suite_netblock.py`
 is only ever loaded via `-p tests.aa4_suite_netblock`, so its own hook never fires under a plain
@@ -100,7 +101,9 @@ def test_network_block_raises_on_each_patched_channel(channel: str) -> None:
     """
     already_installed = aa4_suite_netblock._is_installed()
     originals = None if already_installed else install_network_block()
-    expected_exception: type[BaseException] = OSError if already_installed else NetworkAccessBlockedError
+    expected_exception: type[BaseException] = (
+        OSError if already_installed else NetworkAccessBlockedError
+    )
     try:
         with pytest.raises(expected_exception):
             _invoke_channel(channel)
@@ -572,12 +575,16 @@ def test_suite_wide_network_capable_imports_are_confined() -> None:
         if found:
             offenders[entry] = frozenset(found)
 
+    unsanctioned_offenders = {
+        k: v for k, v in offenders.items() if _SANCTIONED_NETWORK_CAPABLE_IMPORTS.get(k) != v
+    }
+    stale_sanctioned_entries = {
+        k: v for k, v in _SANCTIONED_NETWORK_CAPABLE_IMPORTS.items() if offenders.get(k) != v
+    }
     assert offenders == _SANCTIONED_NETWORK_CAPABLE_IMPORTS, (
         "network-capable-import offender mapping disagrees with the sanctioned exceptions -- "
-        f"unsanctioned offenders: "
-        f"{ {k: v for k, v in offenders.items() if _SANCTIONED_NETWORK_CAPABLE_IMPORTS.get(k) != v} }; "
-        f"sanctioned entries no longer offending: "
-        f"{ {k: v for k, v in _SANCTIONED_NETWORK_CAPABLE_IMPORTS.items() if offenders.get(k) != v} }"
+        f"unsanctioned offenders: {unsanctioned_offenders}; "
+        f"sanctioned entries no longer offending: {stale_sanctioned_entries}"
     )
 
     for entry in _SANCTIONED_NETWORK_CAPABLE_IMPORTS:

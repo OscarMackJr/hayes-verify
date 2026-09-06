@@ -808,9 +808,82 @@ Plan. The config-driven and `--select E501` ruff commands this document runs nev
 lines (they are not E501 violations), and the regression gate's own sweep test asserts this count by
 name (`test_no_tracked_python_file_carries_an_over_length_line`).
 
+## Section: CR-02 — the config's repository-wide reach (ruled 2026-09-06)
+
+**The developer's ruling, verbatim and complete:**
+
+> Disposition in writing (Recommended)
+
+**That is the entire ruling as given.** No further prose was supplied and none is attributed to the
+developer below. The option they selected, as it was presented to them: add a fourth accepted
+residual to this document naming the 345 violations across 137 `scripts/*.py` files and why they sit
+outside this milestone's scope, and extend the regression gate to pin the `scripts/` count so it
+cannot grow silently — consistent with how D12-20 and Q12-A were handled. Everything below this
+point in this section — the arithmetic, the scope argument, the wording of the residual itself — is
+this plan's own preparation, an agent inference from the ruled option, not developer statements, and
+it is labelled as such throughout.
+
+**What.** `[tool.ruff.lint] extend-select = ["E501"]` at `pyproject.toml`'s project root is a
+repository-wide switch — it is not scoped to `src/` and `tests/`, the two directories this phase's
+gate and every command elsewhere in this document cover. Measured this session:
+
+| Fact | Value |
+|---|---|
+| Tracked `.py` files, repository-wide | 237 |
+| Corrected and gated surface (`src/` + `tests/`) | 100 |
+| Ungated remainder, all under `scripts/` | 137 |
+| E501 violations in that remainder | 345 |
+| Ungated files carrying at least one | 94 |
+| In-scope residual, unchanged | 12 (D12-20's three, Q12-A's nine) |
+| Single-unsplittable-token carve-out, unchanged | 16 (not debt) |
+
+**Where.** All 137 ungated files are under `scripts/`. The 94 carrying at least one violation are
+enumerable by the scoped command, re-run this session:
+
+    $ git ls-files -- 'scripts/*.py' | xargs ./.venv/Scripts/python.exe -m ruff check --select E501 --no-cache
+
+Verbatim tail:
+
+    scripts\validate_ctrl010_return_envelope.py:21:101: E501 Line too long (114 > 100)
+    scripts\validate_ctrl010_return_envelope.py:22:101: E501 Line too long (177 > 100)
+    Found 345 errors.
+
+- **Exit status:** `123` (via `xargs`; ruff itself exits `1` on violations — the same propagation
+  behaviour every other command in this document notes).
+- **Observed `./.venv/Scripts/python.exe -m ruff --version`:** `ruff 0.16.3`
+- **Distinct offending files, counted from the same run:** `94`.
+- **Tracked file count under `scripts/`, re-confirmed:** `git ls-files -- 'scripts/*.py' | wc -l` →
+  `137`.
+
+**Why they are not corrected.** `scripts/` is outside LINT-02's declared scope (D12-07 scopes
+correction to tracked `.py` under `src/` and `tests/`) and outside every group `12-CONTEXT.md` §
+Measured Baseline enumerates. Correcting 345 lines across 94 files is a second milestone's worth of
+reflow, and `12-CONTEXT.md` § Deferred Ideas reserves unrelated debt for Phase 14.
+
+**Alternatives rejected**, with the reason each was not taken:
+- **Narrowing the config with a `scripts/*.py` `per-file-ignores` entry.** Rejected — the
+  developer's ruling did not select it, and it is in direct tension with
+  `test_ruff_configuration_carries_no_repository_wide_suppression_key`, which plan `12-11` widened
+  to forbid exactly those keys.
+- **Widening the gate's surface to `git ls-files -- '*.py'` and dispositioning all 345 the way the
+  12 in-scope lines are.** Rejected — the ruling did not select it, and it would put 345
+  undischarged lines inside a gate whose green state is meant to mean "no debt."
+
+**Stated honestly.** `ruff check .` and `ruff check scripts/` fail today, with approximately 345
+E501 findings, and they did not before this phase. This phase made that true and did not disclose it
+until `12-VERIFICATION.md` gap CR-02 found it. The repository is **not** lint-clean; the 100-file
+surface this milestone scoped is.
+
+**The enforcing check that keeps this disposition honest:**
+`test_the_gate_surface_and_the_ruff_config_reach_agree` in
+`tests/test_lint_line_length_regression.py` (plan `12-13`), which pins the ungated remainder at
+exactly 345 lines and 94 files, floors the ungated file count at 137, and asserts the boundary
+between the config's reach and the gate's reach is total and disjoint — turning red the day the two
+drift apart without a record noticing.
+
 ## Section: Accepted residuals
 
-Three residuals, each named as a residual with what would have caught it and why nothing does:
+Four residuals, each named as a residual with what would have caught it and why nothing does:
 
 - **Docstring and comment meaning (T-12-1b).** 156 of the 234 real violations were prose (comments and
   docstrings). No test in this repository asserts docstring *semantics* — only structural facts (reason
@@ -832,6 +905,16 @@ Three residuals, each named as a residual with what would have caught it and why
   § T-1-11 confirmation above rather than left implicit here. The check a reviewer runs is the same
   `git status --porcelain -- 'src/*.py' 'tests/*.py' | grep -c '^??'` returning `24`, and no executable
   gate stops a future agent from running a forbidden command in the first place.
+- **The config's repository-wide E501 reach (T-12G-27 / CR-02).** `[tool.ruff.lint] extend-select =
+  ["E501"]` at the project root governs all 237 tracked `.py` files, not only the 100 this phase's
+  gate sweeps — 345 E501 violations across 94 of the 137 ungated `scripts/*.py` files, dispositioned
+  in writing under the developer's 2026-09-06 "Disposition in writing" ruling. See § CR-02 — the
+  config's repository-wide reach, above, for the full five-part disposition and the ruling's exact
+  text. What would have caught it: a boundary check comparing the config's reach to the gate's reach,
+  which did not exist before this gap-closure wave. What does now:
+  `test_the_gate_surface_and_the_ruff_config_reach_agree` in
+  `tests/test_lint_line_length_regression.py`, pinning 345 and 94 exactly and the ungated file count
+  as a floor of 137 (plan `12-13`).
 
 ## Section: Final measurement
 
@@ -959,6 +1042,11 @@ follows, one sentence per line-class:
 - **The sixteen single-unsplittable-token carve-out lines named in § A third exemption class never
   appear in this output at all** — they are not E501 violations under real ruff, by design, and neither
   Command 2 nor Command 3 above reports them. Do not conflate that count with this section's twelve.
+- **This section's twelve and § A third exemption class's sixteen both scope to the 100-file gated
+  surface (`src/` + `tests/`).** The 345 E501 violations named in § CR-02 — the config's
+  repository-wide reach are a fourth, disjoint population, entirely outside that surface, in the
+  137 ungated `scripts/*.py` files. Do not add or conflate any of these three counts — they answer
+  three different questions about three non-overlapping populations.
 
 ### Full-suite run ledger (D12-09's five-run budget)
 

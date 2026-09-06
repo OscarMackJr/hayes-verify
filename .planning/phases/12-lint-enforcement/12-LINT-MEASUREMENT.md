@@ -5,9 +5,9 @@
 This is the single home for every measurement this phase (LINT-01/02/03) makes (D12-06). It is
 written incrementally, by plan, across the phase: plan `12-01` creates it and fills every section a
 before-capture can fill; plan `12-01` Task 2 fills the "After" section and the transition; plan
-`12-01` Task 3 fills the Q12-A ruling; plans `12-06`..`12-10` fill the remaining placeholders. Nothing
-in this document is quoted from `12-CONTEXT.md`'s awk-proxy baseline without being re-derived here
-against the live tree.
+`12-01` Task 3 fills the Q12-A ruling; plans `12-06`..`12-10` fill every remaining unfilled section,
+completed by `12-10`, below. Nothing in this document is quoted from `12-CONTEXT.md`'s awk-proxy
+baseline without being re-derived here against the live tree.
 
 **Written:** 2026-09-05 (Task 1, before `pyproject.toml` is touched).
 
@@ -530,6 +530,75 @@ an agent inference from the ruled option, not developer statements*:
   them are in `src/` production modules rather than a test file. Plans `12-06`, `12-07`, `12-08` and
   `12-10` read this residual arithmetic rather than hard-coding either branch.
 
+### Final state (plan `12-10`) — what was carried out, in the same five-part shape as D12-20's
+
+**The ruling, restated verbatim, one more time, unchanged from above:** the developer selected
+`accept-nine`. Nothing below adds to, subtracts from, or re-interprets that selection; it names what
+was actually done in consequence and re-measures it against the live tree at phase close, rather than
+trusting the plan's own pre-computed arithmetic on its word.
+
+**What / Where.** All nine lines named in the table above, re-measured this session by re-running
+`./.venv/Scripts/python.exe -m ruff check --select E501 --no-cache --output-format concise` against
+each of the six files that carry one. Three post-reflow line numbers moved by exactly `+1` as a
+byproduct of an unrelated correctable line being reflowed above them in the same file — the marker
+text itself, confirmed byte-identical, is what is being tracked, not the line number:
+
+| File | Line (plan time) | Line (now) | Current length | Shortest legal comment form |
+|---|---|---|---|---|
+| `src/hayes_verify/portfolio_certification_gate.py` | 82 | **82** (unchanged) | 112 | 110 |
+| `src/hayes_verify/portfolio_certification_gate.py` | 109 | **109** (unchanged) | 132 | 130 |
+| `src/hayes_verify/portfolio_coverage_matrix.py` | 111 | **112** (+1, plan `12-06`) | 141 | 139 |
+| `src/hayes_verify/stream_portfolio_reader.py` | 133 | **134** (+1, plan `12-07`) | 126 | 124 |
+| `src/hayes_verify/stream_adapter_ruby.py` | 83 | **84** (+1, plan `12-07`) | 104 | 102 |
+| `src/hayes_verify/stream_adapter_ruby.py` | 117 | **118** (+1, plan `12-07`) | 104 | 102 |
+| `src/hayes_verify/stream_adapter_ruby.py` | 168 | **169** (+1, plan `12-07`) | 112 | 110 |
+| `src/hayes_verify/stream_adapter_aa4.py` | 57 | **57** (unchanged) | 103 | 101 |
+| `src/hayes_verify/stream_adapter_cpp3.py` | 80 | **80** (unchanged) | 104 | 102 |
+
+Every one is still over 100 in its shortest legal comment form, re-measured this session — none has
+become reflowable since plan time.
+
+**Why.** Unchanged from plan time: each is a fixed-format `# enforced-by: tests/<module>.py::<test
+name>` marker consumed by CONTROL-03's marker resolver (`_marker_resolution_failure`), and the marker
+token itself cannot be shortened without breaking resolution.
+
+**What plans `12-06` and `12-07` did in consequence — confirmed against their own SUMMARYs and
+re-verified against the live tree this session, not merely cited:** all nine lines were left **exactly
+as they were** — unreflowed, unsuppressed, unrenamed, no comment added beside them, no `# noqa` of any
+form. `12-06-SUMMARY.md` names this group's three lines (`portfolio_certification_gate.py:82`, `:109`,
+`portfolio_coverage_matrix.py:112`) as "left exactly as-is"; `12-07-SUMMARY.md` names the other six
+(`stream_adapter_ruby.py:84,118,169`, `stream_adapter_aa4.py:57`, `stream_adapter_cpp3.py:80`,
+`stream_portfolio_reader.py:134`) the same way. Re-confirmed this session: the `--select E501`
+enumeration over the six carrying files reports exactly these nine lines and no others (see § Final
+measurement below).
+
+**The three tested escape routes, and why each was rejected** (from the table above, transcribed once
+more so this section is self-contained rather than requiring a reader to cross to the earlier table):
+1. Wrapping the marker across two `#` comment lines — **fails**: `_contiguous_comment_block_above`
+   joins wrapped `#` lines with a single space, producing `# enforced-by: # tests/...`, which the
+   marker pattern's `\s*` cannot match past the second `#`. The claim would then read as unmarked.
+2. Renaming the nine cited tests — **rejected on cost**: each name is cited in shipped, closed records
+   (`11-CLAIM-INVENTORY.md`, the Phase 11 plan SUMMARYs) and resolved as an exact string by the marker
+   resolver; this is the same D12-20 rejected for the analogous three-line case, for the same reason.
+3. `# noqa: E501` — **forbidden absolutely**: D12-08 is unconditional; a second suppression turns
+   `test_the_only_ruff_suppression_is_the_documented_one` red.
+
+(A fourth route — moving the marker into an attribute docstring — was measured at plan time to *work*
+technically, but was not the ruled option; `accept-nine` was selected over it, and this record does not
+substitute the unruled alternative for the ruling given.)
+
+**Stated honestly.** ROADMAP SC2's "every E501 violation ... is corrected" closes with these nine plus
+D12-20's three — **twelve** total, not three. Nine of the twelve sit in `src/` production modules, not
+test files.
+
+**The enforcing check that keeps this disposition honest:**
+`test_the_enforced_by_marker_exemptions_are_still_load_bearing` in
+`tests/test_lint_line_length_regression.py` (built by plan `12-09`), which re-derives the tracked
+surface, finds every exempt `# enforced-by:` marker line, asserts the count still equals the pinned
+`accept-nine` value of **9**, and asserts each one's shortest legal comment form still exceeds 100
+characters — turning red the day a rename, a resolver change, or a shortening makes any one of these
+nine exemptions unnecessary, rather than silently inheriting a stale exemption.
+
 ## Section: After (E501 selected)
 
 Captured immediately after `pyproject.toml` gained `[tool.ruff.lint] extend-select = ["E501"]`
@@ -574,10 +643,196 @@ whatever is configured with exactly `E501`), and reports the identical count aft
 contradiction of liveness; it is a property of how a CLI `--select` argument works, stated explicitly
 so a future reader does not mistake this form's unchanging count for a failure of the config edit.
 
-## Placeholder headings
+## Section: T-1-11 confirmation (ROADMAP SC2's second clause)
 
-- **T-1-11 confirmation** — filled by plan `12-10`.
-- **W6 re-derivation (D12-17)** — filled by plan `12-10`.
-- **The three irreducible lines (D12-20)** — filled by plan `12-10`.
-- **Accepted residuals** — filled by plan `12-10`.
-- **Final measurement** — filled by plan `12-10`.
+Confirmed against the recorded evidence in every phase SUMMARY (`12-01` through `12-09`), not
+re-asserted from memory:
+
+- **No `ruff check --fix` was run at any scope, by any plan.** Every SUMMARY's "Deviations from Plan"
+  or "Issues Encountered" section states this explicitly (e.g. `12-06-SUMMARY.md`: "no formatter or
+  `--fix` was invoked at any point (D12-10 respected)"; identical language in `12-07`, `12-08`).
+- **No `ruff format` was run at any scope, including on a single explicitly named file (D12-10).** No
+  SUMMARY in this phase records a `ruff format` invocation anywhere; D12-10 forbids it unconditionally
+  and every reflow plan's commits are hand edits, verified by reading each plan's own diff description.
+- **No repo-wide `ruff check src tests` was run; every invocation was `git ls-files`-driven or named
+  explicit tracked paths.** Every ruff command recorded in this document, and in every phase SUMMARY,
+  is one of: the `git ls-files -- 'src/*.py' 'tests/*.py' | xargs ...` piped form, or a `ruff check`
+  invocation naming one or more explicit tracked file paths (e.g. `12-09-SUMMARY.md`'s
+  `./.venv/Scripts/python.exe -m ruff check --no-cache tests/test_lint_line_length_regression.py`).
+  No plan ever passed the bare literal `src tests` to ruff.
+- **No `git clean`, `git reset`, `git stash` or `git checkout --` was run.** No SUMMARY in this phase
+  records any of these commands; every file-level revert this phase performed (none were needed) would
+  have used `git checkout -- <path>` scoped to a single file, and none was needed because no plan's
+  edits required reverting.
+- **No untracked Wave 2D `.py` path under `src/` or `tests/` was read, edited, linted or staged.** The
+  reviewer-runnable check, and its expected output, re-run this session:
+
+      $ git status --porcelain -- 'src/*.py' 'tests/*.py' | grep -c '^??'
+      24
+
+  Unchanged from the baseline recorded before the phase began (§ "Wave 2D baseline confirmation
+  (T-1-11)" above) and re-confirmed after every plan's task commits per that plan's own SUMMARY
+  (`12-05` through `12-09` each independently re-measure and record this same `24`).
+- **The two untracked Wave 2D paths under `src/` that make ROADMAP SC1's literal `src tests` argument
+  unsafe**, cross-referenced against the command-form section plan `12-01` wrote above (§ "Which
+  command form carries the liveness evidence"): `src/hayes_verify/evaluator_families/` (a directory of
+  ten untracked modules) and `src/hayes_verify/evaluator_registry.py`. A bare `ruff check ... src
+  tests` invocation, as opposed to the `git ls-files`-piped form this document and every plan actually
+  ran, would reach both.
+- **This confirmation is process discipline plus an after-the-fact check, not a gate.** No executable
+  control in this repository prevents a future agent from running `git clean`, `ruff check --fix`, or a
+  repo-wide `ruff check src tests`. The check above — `git status --porcelain -- 'src/*.py' 'tests/*.py'
+  | grep -c '^??'` returning `24` — is what a reviewer runs after the fact to confirm nothing was
+  touched; it is not a control that stops the action from happening, and this record does not claim
+  otherwise.
+
+## Section: W6 re-derived (LINT-03 / D12-17)
+
+**What the v1.0 audit recorded.** `v1.0-MILESTONE-AUDIT.md`'s W6 entry reads `NOT DISCHARGED, AND IT
+GREW`, re-measured 2026-09-01 at **47 files**, characterised as *"no debt, only no gate"* and naming
+**six** `d8_*` files outside `_derive_aa4_lint_surface()`. That entry is not edited by this phase or
+this document — see "Stated honestly" below.
+
+**What the live tree says, measured this phase** (`12-RESEARCH.md` § Corrected Measured Baseline,
+independently re-confirmed this session): `_derive_aa4_lint_surface()` is **47** files, unchanged from
+the audit. The six `d8_*` files (`tests/d8_closure_structural_map.py`,
+`tests/test_d8_closure_checkpoint_d4_15.py`, `tests/test_d8_closure_checkpoint_d5_13.py`,
+`tests/test_d8_closure_interpreter_binding.py`, `tests/test_d8_closure_records.py`,
+`tests/test_d8_closure_structural_map.py`) are still six and still outside it. But the ungated tracked
+set is **52** files, not six — the audit's "six" understated the ungated population by a factor of
+**8.7** (52 ÷ 6 ≈ 8.67). The arithmetic: **99** tracked `.py` files under `src/`/`tests/` (measured at
+this phase's start, before this phase's own new gate file existed), minus the **47**-file AA4 lint
+surface, is **52**. The total `.py` count under those two directories is **123** (99 tracked plus 24
+untracked Wave 2D), so a reader can see where every file went: 47 (AA4-gated) + 52 (ungated, tracked)
++ 24 (untracked, Wave 2D, permanently out of scope per D12-16) = 123.
+
+**That the "no debt, only no gate" clause stopped being true the moment E501 was selected.** Those six
+`d8_*` files carried **25** real over-length lines — measured by ruff 0.16.3
+(`12-RESEARCH.md` § Q1, re-confirmed this session), not by the `12-CONTEXT.md` `awk` proxy's 28.
+LINT-01 created measurable debt inside W6's own population before LINT-02 discharged it. Plan `12-08`
+discharged all 25 unconditionally (no Q12-A marker line exists in this group — see `12-08-SUMMARY.md`),
+and, re-confirmed this session:
+
+    $ ./.venv/Scripts/python.exe -m ruff check --select E501 --no-cache tests/d8_closure_structural_map.py tests/test_d8_closure_structural_map.py tests/test_d8_closure_checkpoint_d4_15.py tests/test_d8_closure_checkpoint_d5_13.py tests/test_d8_closure_records.py tests/test_d8_closure_interpreter_binding.py
+    All checks passed!
+
+**That the gate half is now closed too, and by what.** `tests/test_lint_line_length_regression.py`,
+created by plan `12-09`, whose derived surface (`_tracked_python_surface`) is every tracked `.py` file
+under `src/`/`tests/` via `git ls-files`, not a filesystem walk. `test_the_tracked_surface_covers_
+w6s_ungated_population` asserts by name that all six `d8_*` files are inside that surface and none is
+inside `_derive_aa4_lint_surface()` (imported from `test_aa4_suite_lint`, not reimplemented), floors
+the remainder of the tracked-minus-AA4-surface population at `>= 52` (plan `10-09`'s precedent, not an
+equality — this file's own self-inclusion the moment it was committed legitimately grew the live count
+to 53, per `12-09-SUMMARY.md`'s own recorded observation), and carries a non-vacuity control proving the
+set-difference is real. `_derive_aa4_lint_surface()` was **not** widened to reach W6's population — the
+new gate is a sibling (D12-14), confirmed unchanged at 47 files (measured above).
+
+**Alternatives rejected** (D12-14): gating only W6's six names — literal W6 closure, but leaves 46
+tracked files ungated and rewrites W6 as smaller than the tree says it is; accepting the gate half
+without building it — cheap and honest, but leaves the regression door open in the one phase whose
+purpose is to close it.
+
+**Stated honestly.** No shipped governance record was edited. `v1.0-MILESTONE-AUDIT.md`'s W6 entry
+still reads exactly as it did on 2026-09-01; this section **supersedes** it and names it explicitly,
+per D12-17's locked decision and Phase 6's never-edit-a-shipped-record precedent — the correction lives
+here, not there.
+
+## Section: The three irreducible lines (D12-20)
+
+**What / Where.** Three zero-parameter test functions in
+`tests/test_portfolio_envelope_boundary_agreement.py`, re-measured this session by direct read and by
+`./.venv/Scripts/python.exe -m ruff check --select E501 --no-cache --output-format concise
+tests/test_portfolio_envelope_boundary_agreement.py`. Post-reflow line numbers moved during plan
+`12-06`'s reflow of the other six violations in this same file (the enclosing function's own name is
+what identifies each line, not the number, which a reflow of unrelated lines elsewhere in the file can
+and did move):
+
+| Line (plan time) | Line (now) | Enclosing function name | Length |
+|---|---|---|---|
+| `:343` | **`:343`** (unchanged) | `test_the_envelope_boundary_permissive_mirror_differs_from_the_real_gate_only_on_the_read_state_check` | 111 |
+| `:791` | **`:795`** (+4) | `test_the_envelope_boundary_repair_covers_every_clean_envelope_literal_in_both_portfolio_test_files` | 109 |
+| `:1350` | **`:1354`** (+4) | `test_the_envelope_boundary_field_read_set_collector_reports_a_dynamic_key_rather_than_dropping_it` | 108 |
+
+**Why.** The measured minimal `def <name>():` lengths — **107**, **105** and **104** characters —
+from function names of **100**, **98** and **97** characters respectively (`"def "` = 4 chars, `"():"`
+= 3 chars, plus the identifier). No reflow technique shortens a signature below its own identifier;
+each of these three already uses the maximal available continuation trick (`-> (\n    None\n):`,
+moving the return annotation to its own line), and each is still over 100 columns because `def
+<name>(` alone exceeds the limit before a single parenthesis is considered further.
+
+**Alternatives rejected**:
+1. **Renaming** — each name is cited across `10-BOUNDARY-DECISIONS.md`, `10-09-SUMMARY.md`,
+   `10-10-SUMMARY.md`, `11-RESEARCH.md` and `11-PATTERNS.md`, and resolved as an exact string by the
+   citation-resolution gate at `test_portfolio_envelope_boundary_agreement.py:2421-2539` (offsets as of
+   plan-time measurement). A rename is a larger governance action, requiring D11-07 disclosure, than
+   three lines warrant.
+2. **Deferring to Phase 14** — leaves SC2 visibly unmet with the resolution owned by a phase this
+   phase's `12-CONTEXT.md` § Deferred Ideas says not to pre-empt.
+3. **`# noqa: E501`** — forbidden by D12-08; a second suppression turns
+   `test_the_only_ruff_suppression_is_the_documented_one` red.
+
+**Stated honestly.** ROADMAP SC2's *"every E501 violation ... is corrected"* has exactly these three
+named, argued exceptions, plus Q12-A's nine (see above) — **twelve** in total for the phase, under the
+recorded `accept-nine` ruling.
+
+**The enforcing check that keeps this disposition honest:**
+`test_the_irreducible_line_exemptions_are_still_load_bearing` in
+`tests/test_lint_line_length_regression.py` (plan `12-09`), which asserts each of the three names is
+still defined in the file and that each name's minimal `def <name>():` signature still exceeds 100
+columns — turning red the day a rename or a shortening makes the exemption unnecessary, with its own
+non-vacuity leg proving the arithmetic is a real threshold check, not a predicate that always passes.
+
+## Section: A third exemption class, discovered at phase close — not debt, and not part of the twelve
+
+Plan `12-09`, while building the regression gate, drove a naive `len(line) > 100` sweep — exactly what
+D12-15 specifies for `_over_length_line_numbers` — against the live tree before believing the gate
+green, and found **16** additional over-length lines that real ruff 0.16.3 **never reports as E501 at
+all**. Every one matches the documented pycodestyle/ruff single-unsplittable-token carve-out
+`12-RESEARCH.md` Q1 measured and reproduced with a minimal repro at plan time: a physical line that
+reduces, after `.split()`, to exactly one whitespace-delimited token, sitting inside a docstring
+paragraph or a bracketed multi-line literal. Two files this phase's own `awk`-proxy baseline counted as
+"in scope" — `tests/test_stream_anchor_reachability_guard.py` and
+`tests/test_stream_identity_authority.py` — turned out to be **already fully E501-compliant** under
+real ruff for exactly this reason (`12-RESEARCH.md` § Q1).
+
+**This is a third, distinct exemption class from the twelve named debt lines above, and this document
+does not blur the two.** "Twelve" is ROADMAP SC2's accepted-debt count (D12-20's three plus Q12-A's
+nine) — real E501 violations, dispositioned `accept` in writing. "Sixteen" is not debt at all: it is
+the count of lines a naive per-physical-line length count flags that real ruff's own E501 check does
+not, because ruff/pycodestyle exempt this shape by design. `tests/test_lint_line_length_regression.py`
+exempts this shape by a dedicated, shape-derived, count-pinned predicate
+(`_is_single_unsplittable_token`, pinned at `_PINNED_SINGLE_TOKEN_CARVE_OUT_COUNT = 16`) so a future,
+unrelated single-token line joining the surface is noticed rather than silently absorbed into a class
+that exists for a documented, different reason — full account in `12-09-SUMMARY.md` § Deviations from
+Plan. The config-driven and `--select E501` ruff commands this document runs never report these 16
+lines (they are not E501 violations), and the regression gate's own sweep test asserts this count by
+name (`test_no_tracked_python_file_carries_an_over_length_line`).
+
+## Section: Accepted residuals
+
+Three residuals, each named as a residual with what would have caught it and why nothing does:
+
+- **Docstring and comment meaning (T-12-1b).** 156 of the 234 real violations were prose (comments and
+  docstrings). No test in this repository asserts docstring *semantics* — only structural facts (reason
+  code names, test names, file paths, pinned constants). A rewrap that softened a claim's precision
+  without breaking any existing assertion would not be caught. The full-suite runs prove no
+  *structural* breakage across all five D12-09 boundaries (§ Final measurement below carries the
+  ledger); they do not prove meaning preservation, and this record does not imply that they do.
+- **Stale `module.py:NNN` prose citations elsewhere in the tree (T-12-9).** `12-RESEARCH.md` § Q3
+  measured dozens of unenforced `module.py:NNN`/`module.py:NNN-MMM` citations across the AA4-surface
+  files, concentrated in files this phase's reflow touched — e.g. `aa4_run_orchestration.py:305-307`
+  citing into `aa4_github_app_launcher.py:70-89` and `aa4_live_runtime.py:84-130`, both reflowed by
+  plan `12-02`. No test resolves these citations against the real, current line count of the cited
+  file, and reflowing a cited-to file shifts its line numbers with nothing to notice the resulting
+  staleness. Plan `12-02` repaired the subset whose targets its own edits moved (two citations
+  converted to symbol form, a third left unmoved and correctly left alone — `12-02-SUMMARY.md`); the
+  rest is out of LINT-01/02/03's stated scope and is Phase 14's tech-debt-triage territory
+  (`12-CONTEXT.md` § Deferred Ideas).
+- **The protected-worktree rule itself (T-12-4).** Process discipline, not a control — restated from
+  § T-1-11 confirmation above rather than left implicit here. The check a reviewer runs is the same
+  `git status --porcelain -- 'src/*.py' 'tests/*.py' | grep -c '^??'` returning `24`, and no executable
+  gate stops a future agent from running a forbidden command in the first place.
+
+## Section: Final measurement
+
+Filled by plan `12-10` Task 2, below.

@@ -1100,6 +1100,49 @@ dispositions' own expectation exactly: under `accept-nine`, a clean report would
 phase's twelve named exceptions was changed without being recorded, and would have required stopping
 to investigate rather than being recorded as a cleaner-looking result.
 
+### Command 7 — D12-09 budget extension, run 6 of 6, the full suite
+
+**Budget extension, stated explicitly.** D12-09 budgeted five full-suite runs and all five were
+spent at phase close (Command 6 above, run 5 of 5). Gap closure adds exactly **one** more — run 6
+of 6, and no further — per this plan's own `<interfaces>` § Full-suite budget: three gap plans
+changed two test files, one of which (`tests/test_aa4_suite_lint.py`) is inside the AA4 surface and
+is imported by the regression gate and read by the structural-map and coverage-analyser gates.
+Targeted per-file runs cannot see a cross-file break there, and the phase's closing figure would
+otherwise be carried forward from before the gap work.
+
+No other pytest process was running before launch (`tasklist | grep -i python` checked clean — the
+same check this document's Command 6 capture used). Launched in the background per this plan's own
+operating note (measured range 8.5–30 minutes across this phase's prior runs; the foreground tool
+timeout is shorter) and polled to completion:
+
+    $ ./.venv/Scripts/python.exe -m pytest -q
+    ........................................................................ [  5%]
+    ........................................................................ [ 11%]
+    ........................................................................ [ 16%]
+    ........................................................................ [ 22%]
+    ........................................................................ [ 27%]
+    ........................................................................ [ 33%]
+    ........................................................................ [ 39%]
+    ........................................................................ [ 44%]
+    ........................................................................ [ 50%]
+    ........................................................................ [ 55%]
+    ........................................................................ [ 61%]
+    ........................................................................ [ 66%]
+    ........................................................................ [ 72%]
+    ........................................................................ [ 78%]
+    ........................................................................ [ 83%]
+    ........................................................................ [ 89%]
+    ........................................................................ [ 94%]
+    ...................................................................      [100%]
+    1291 passed in 425.71s (0:07:05)
+
+**1291 passed, 0 failed, 0 errors, 0 skipped, in 425.71s (7:05).** This is **exactly** the expected
+figure stated in this plan's own `<interfaces>` § Full-suite budget: 1289 (run 5 of 5's own count)
+plus plan `12-13`'s two new test functions
+(`test_the_gate_surface_and_the_ruff_config_reach_agree`,
+`test_the_swept_surfaces_contain_no_tab_or_wide_character`) — `1289 + 2 = 1291`. No deviation to
+investigate.
+
 ### Reading the residual
 
 A reader running the documented command tomorrow and seeing `Found 12 errors.` should read it as
@@ -1134,9 +1177,13 @@ follows, one sentence per line-class:
 | 3 of 5 | `12-07` | Phases 7–8 streams group boundary | 1283 | 0 | 0 | 406.62s (6:46) |
 | 4 of 5 | `12-08` | Phase 6 `d8_*` closure group boundary | 1283 | 0 | 0 | 418.89s (6:58) |
 | 5 of 5 | `12-10` | Phase-final, after plan `12-09`'s 6 new tests | **1289** | **0** | **0** | **446.49s (7:26)** |
+| 6 of 6 | `12-14` | Gap closure (plans 12-11..12-13) | **1291** | **0** | **0** | **425.71s (7:05)** |
 
-**Exactly five full-suite runs across the phase**, one per each of D12-07's four group boundaries plus
-this final run — D12-09's budget honoured exactly, not exceeded. The passed count is flat at 1283
-across runs 1–4 (no test-collection surface changed by any reflow-only plan) and rises to 1289 only at
-run 5, exactly matching plan `12-09`'s addition of six new tests in the interim — a fully explained,
-not a rounded-past, delta.
+**Five full-suite runs across the phase's own ten plans, one per each of D12-07's four group
+boundaries plus the phase-final run, plus one stated budget-extension run for gap closure** — D12-09's
+five-run budget honoured exactly at phase close, and extended by exactly one, not silently exceeded
+(§ Command 7 above states the extension and its justification). The passed count is flat at 1283
+across runs 1–4 (no test-collection surface changed by any reflow-only plan), rises to 1289 at run 5,
+exactly matching plan `12-09`'s addition of six new tests in the interim, and rises again to 1291 at
+run 6, exactly matching plan `12-13`'s addition of two new tests in the interim — a fully explained,
+not a rounded-past, delta at every step.

@@ -465,21 +465,28 @@ def test_no_competing_ruff_configuration_file_exists() -> None:
 # `test_the_only_ruff_suppression_is_the_documented_one` exercise, no wider and no narrower.
 # Recognised forms: a bare line-scoped directive naming no code (blanket); a `ruff:`-prefixed
 # file-scoped directive naming no code (blanket); a `ruff:`-prefixed file-scoped directive naming
-# one or more comma-separated code tokens; a `flake8:`-prefixed file-scoped directive naming no
-# code (blanket); a `flake8:`-prefixed file-scoped directive naming code(s) -- which ruff treats as
+# one or more code tokens, separated by commas, whitespace, or both (GR-03: measured, ruff 0.16.3,
+# ruff itself honours whitespace-separated codes just as it honours comma-separated ones); a
+# `flake8:`-prefixed file-scoped directive naming no code (blanket); a `flake8:`-prefixed
+# file-scoped directive naming code(s) -- which ruff treats as
 # a **blanket** file suppression, not a coded one, so this scanner maps it to the sentinel too (see
 # `_noqa_codes_in_source`'s explicit prefix-keyed branch below); any of the above in any letter
 # case. The prefix group is captured under its own name (`prefix`) so the flake8-coded-to-blanket
 # mapping is a visible decision, not an accident of the codes group failing to match. The codes
-# group matches code *tokens* (a run of letters followed by a run of digits, comma-separated), never
+# group matches code *tokens* (a run of letters followed by a run of digits), continuations
+# separated by commas, whitespace, or both (GR-03), never
 # a slurped span, so a rationale written with no punctuation separator after the code yields the
-# code alone. The pattern source reads `#\s*(?:(?P<prefix>ruff|flake8)\s*:\s*)?noqa`; after the `#`
+# code alone -- widening the separator to include whitespace does not start slurping that prose,
+# because a rationale word such as `deliberately` is not itself shaped like a code token. The
+# pattern source reads `#\s*(?:(?P<prefix>ruff|flake8)\s*:\s*)?noqa`; after the `#`
 # comes a backslash rather than whitespace or the words `ruff`/`flake8`/`noqa`, so this definition
-# does not match its own text (confirmed by
-# `test_the_only_ruff_suppression_is_the_documented_one`'s self-scan assertion below).
+# does not match its own text -- this module is itself a member of the derived lint surface
+# (`_lint_surface_paths`), so a self-match would appear in `found` and break
+# `test_the_only_ruff_suppression_is_the_documented_one`'s equality assertion below (GI-03: naming
+# the derived-surface mechanism, not a self-scan assertion that does not exist).
 _NOQA_DIRECTIVE = re.compile(
     r"#\s*(?:(?P<prefix>ruff|flake8)\s*:\s*)?noqa"
-    r"(?:\s*:\s*(?P<codes>[A-Za-z]+[0-9]+(?:\s*,\s*[A-Za-z]+[0-9]+)*))?",
+    r"(?:\s*:\s*(?P<codes>[A-Za-z]+[0-9]+(?:[\s,]+[A-Za-z]+[0-9]+)*))?",
     re.IGNORECASE,
 )
 
@@ -529,7 +536,11 @@ def _noqa_codes_in_source(source_text: str) -> set[str]:
             if raw is None or is_flake8_coded_blanket:
                 codes.add(_BLANKET_SUPPRESSION_SENTINEL)
             else:
-                codes.update(code.strip().upper() for code in raw.split(",") if code.strip())
+                # GR-03: ruff itself honours whitespace-separated codes as well as
+                # comma-separated ones, so the split must read both -- `raw.split(",")` alone
+                # left a whitespace-separated second code invisible to this scanner while ruff
+                # suppressed it.
+                codes.update(code.upper() for code in re.split(r"[\s,]+", raw) if code)
     return codes
 
 
@@ -736,6 +747,19 @@ def test_the_only_ruff_suppression_is_the_documented_one() -> None:
     assert _noqa_codes_in_source(
         _assemble_directive("noqa: BLE001 -- rationale after a dash")
     ) == {"BLE001"}
+
+    # GR-03, two-directional: ruff itself honours whitespace-separated codes as well as
+    # comma-separated ones -- measured (ruff 0.16.3): a 126-column line carrying
+    # `noqa: BLE001 E501` draws no E501, while the same line carrying `noqa: BLE001` alone does.
+    # A second whitespace-separated code must be returned, both with and without a following
+    # dash-introduced rationale.
+    assert _noqa_codes_in_source(_assemble_directive("noqa: BLE001 SIM103")) == {
+        "BLE001",
+        "SIM103",
+    }
+    assert _noqa_codes_in_source(
+        _assemble_directive("noqa: BLE001 SIM103 -- classify, never propagate")
+    ) == {"BLE001", "SIM103"}
 
     # T-5-36/WR-G07: each phase-added suppression's rationale must be present on the suppression's
     # own carrier line -- the one line that both names the code and carries a directive -- never

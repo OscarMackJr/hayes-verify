@@ -16,7 +16,13 @@ file under `src/` and `tests/` inside one gate rather than only W6's own six `d8
 the regression door closes on the whole ungated set, not a fraction of it. D12-15 makes the
 check a pure-Python line-length sweep -- no ruff subprocess, so ruff's own version-dependence
 (the reason D12-01 rejected an in-suite ruff gate) does not apply here -- with a mandatory
-synthetic non-vacuity control. D12-16 derives that sweep's surface from `git ls-files` rather
+synthetic non-vacuity control. Plan `12-17` corrected that sweep's own line-splitting: every
+site below that once split with Python's built-in per-line split now splits with
+`_physical_lines`, on `\n`, `\r\n` and `\r` only -- the same three terminators ruff itself
+uses -- because the built-in split additionally breaks on eight other code points that ruff
+does not treat as line terminators, and a line carrying one of them could previously hide an
+over-length line from this gate entirely (GR-05). D12-16 derives that sweep's surface from
+`git ls-files` rather
 than a filesystem walk, so an untracked Wave 2D `.py` path can never enter it: this is not a
 reversal of D12-01, because `git ls-files` returns a deterministic tracked-file list, while
 ruff's diagnostics and rule set move between versions.
@@ -152,14 +158,39 @@ def _tracked_python_surface() -> set[str]:
     return surface
 
 
+_RUFF_PHYSICAL_LINE_SPLIT = re.compile(r"\r\n|\r|\n")
+
+
+def _physical_lines(text: str) -> list[str]:
+    """Split `text` into physical lines the way ruff 0.16.3 does -- on carriage-return-newline,
+    carriage-return and newline only (`\\r\\n` matched first in the alternation, so a CRLF
+    terminator counts as one break, not two). Python's built-in `str.splitlines` method
+    additionally breaks on eight other code points ruff does not treat as line terminators:
+    line/paragraph separators, the vertical/form-feed pair, three C1 control codes, and next
+    line (chr(0x0B), chr(0x0C), chr(0x1C), chr(0x1D), chr(0x1E), chr(0x85), chr(0x2028),
+    chr(0x2029) -- see `_DIVERGENT_LINE_TERMINATORS`, which pins their absence). GR-05, measured
+    (ruff 0.16.3): a 147-column physical line carrying one form feed is
+    `E501 Line too long (146 > 100)` to ruff and two sub-limit pieces (75 and 71 characters) to
+    that built-in method -- the gate was silent on a line ruff reports, the wrong direction for
+    a regression gate. A trailing empty element produced when `text` ends in a terminator is
+    dropped, so line numbering here matches the built-in method's on any file with no divergent
+    terminator -- i.e. every file this gate has ever swept until this function existed.
+    """
+    lines = _RUFF_PHYSICAL_LINE_SPLIT.split(text)
+    if lines and lines[-1] == "":
+        return lines[:-1]
+    return lines
+
+
 def _over_length_line_numbers(text: str, limit: int = 100) -> list[int]:
-    """The 1-indexed numbers of every line in `text` whose length exceeds `limit`. A pure
-    function -- no I/O, no `Path`, no subprocess -- so it can be driven directly by both the
-    real sweep below and its inline synthetic non-vacuity control.
+    """The 1-indexed numbers of every line in `text` whose length exceeds `limit`, splitting the
+    way ruff splits (`_physical_lines`, GR-05) rather than with Python's built-in per-line split.
+    A pure function -- no I/O, no `Path`, no subprocess -- so it can be driven directly by both
+    the real sweep below and its inline synthetic non-vacuity control.
     """
     return [
         number
-        for number, line in enumerate(text.splitlines(), start=1)
+        for number, line in enumerate(_physical_lines(text), start=1)
         if len(line) > limit
     ]
 
@@ -509,7 +540,7 @@ def test_no_tracked_python_file_carries_an_over_length_line() -> None:
     single_token_carve_out_hits: list[tuple[str, str]] = []
     for entry in sorted(surface):
         text = (REPO_ROOT / entry).read_text(encoding="utf-8")
-        lines = text.splitlines()
+        lines = _physical_lines(text)
         for number in _over_length_line_numbers(text):
             line_text = lines[number - 1]
             stripped = line_text.strip()
@@ -537,6 +568,16 @@ def test_no_tracked_python_file_carries_an_over_length_line() -> None:
     # rather than merely proving it can say something.
     assert _over_length_line_numbers("x = 1\n" + "a" * 101 + "\n") == [2]
     assert _over_length_line_numbers("a" * 100) == []
+
+    # Non-vacuity, mandatory (GR-05's own closed hole): a 147-character physical line carrying
+    # one form feed -- built with chr(0x0C), never as a source literal, so this file's own text
+    # never joins the divergent-terminator population it sweeps -- is now reported at position 1.
+    # Driving the pre-fix sweep (built on Python's built-in per-line split) on the identical
+    # line returned [] (its length pinned as evidence: raw physical length 147, the boundary
+    # limit above it 100).
+    form_feed_line = 'x = "' + "a" * 70 + chr(0x0C) + "b" * 70 + '"'
+    assert len(form_feed_line) == 147
+    assert _over_length_line_numbers(form_feed_line) == [1]
 
     # Non-vacuity, mandatory, for the single-token carve-out specifically: a synthetic
     # over-length line that IS a single unsplittable token must be recognised as that shape,
@@ -571,7 +612,7 @@ def test_the_irreducible_line_exemptions_are_still_load_bearing() -> None:
     unnecessary, catching a stale exemption rather than inheriting it silently.
     """
     source = (REPO_ROOT / _D12_20_IRREDUCIBLE_FILE).read_text(encoding="utf-8")
-    source_lines = source.splitlines()
+    source_lines = _physical_lines(source)
     for name in _D12_20_IRREDUCIBLE_TEST_NAMES:
         exact_form = f"def {name}() -> ("
         assert exact_form in source_lines, (
@@ -618,7 +659,7 @@ def test_the_enforced_by_marker_exemptions_are_still_load_bearing() -> None:
     for entry in sorted(surface):
         text = (REPO_ROOT / entry).read_text(encoding="utf-8")
         for number in _over_length_line_numbers(text):
-            line_text = text.splitlines()[number - 1]
+            line_text = _physical_lines(text)[number - 1]
             stripped = line_text.strip()
             match = _ENFORCED_BY_MARKER_PATTERN.match(stripped)
             if match is not None:
@@ -725,7 +766,7 @@ def test_the_gate_surface_and_the_ruff_config_reach_agree() -> None:
     offending_files: set[str] = set()
     for entry in sorted(ungated):
         text = (REPO_ROOT / entry).read_text(encoding="utf-8")
-        lines = text.splitlines()
+        lines = _physical_lines(text)
         for number in _over_length_line_numbers(text):
             stripped = lines[number - 1].strip()
             if not _is_single_unsplittable_token(stripped):
@@ -832,26 +873,70 @@ def _has_tab_or_wide_character(line: str) -> bool:
     return any(char == "\t" or unicodedata.east_asian_width(char) in ("W", "F") for char in line)
 
 
-def test_the_swept_surfaces_contain_no_tab_or_wide_character() -> None:
-    """WR-06: `_over_length_line_numbers` counts Unicode code points, but ruff's own E501 counts
-    display columns -- the two agree only while every swept line is tab-free and single-width.
-    Measured this session: zero tabs and zero East-Asian-wide/fullwidth characters across both
-    the gated (`src/`+`tests/`) and ungated (`scripts/`) surfaces, so the assumption holds today
-    and is pinned here rather than merely assumed. A tab-indented or wide-character line would be
-    silent to this gate's code-point count while ruff itself reports it -- the wrong direction
-    for a regression gate -- and would also make `_PINNED_UNGATED_E501_LINE_COUNT`/
-    `_PINNED_UNGATED_E501_FILE_COUNT` under-report.
+# The eight code points Python's built-in per-line split treats as a line terminator but ruff
+# 0.16.3 does not (GR-05, `_physical_lines`'s own docstring). Built from `chr()` calls, never as
+# source literals
+# -- one of these characters written literally into this file's own text would make the sweep
+# below report this very file, the same reason `_has_tab_or_wide_character`'s synthetic control
+# uses `chr(0xFF21)` rather than a literal fullwidth character.
+_DIVERGENT_LINE_TERMINATORS: frozenset[str] = frozenset(
+    {
+        chr(0x0B),
+        chr(0x0C),
+        chr(0x1C),
+        chr(0x1D),
+        chr(0x1E),
+        chr(0x85),
+        chr(0x2028),
+        chr(0x2029),
+    }
+)
+
+
+def _has_divergent_line_terminator(line: str) -> bool:
+    """True if `line` contains one of the eight code points in `_DIVERGENT_LINE_TERMINATORS` --
+    the characters Python's built-in per-line split breaks on that ruff does not (GR-05). A pure
+    function, no I/O, so it can be driven directly by both the real sweep below and its inline
+    synthetic non-vacuity control.
     """
-    offenders: list[str] = []
+    return any(char in _DIVERGENT_LINE_TERMINATORS for char in line)
+
+
+def test_the_swept_surfaces_contain_no_tab_or_wide_character() -> None:
+    """WR-06/GR-05: this test now pins two independent measurement divergences as absent from
+    both the gated (`src/`+`tests/`) and ungated (`scripts/`) surfaces, driven by two named
+    predicates. WR-06: `_over_length_line_numbers` counts Unicode code points, but ruff's own
+    E501 counts display columns -- the two agree only while every swept line is tab-free and
+    single-width; measured this session: zero tabs and zero East-Asian-wide/fullwidth characters
+    across both surfaces. GR-05: `_physical_lines` (used throughout this file since plan `12-17`)
+    still leaves one channel where the sweep and ruff could disagree about where a line *ends*
+    if one of the eight divergent terminator code points arrived inside a line's own text
+    without itself being a terminator ruff recognises -- measured this session: zero occurrences
+    across both surfaces (`_has_divergent_line_terminator`). A tab-indented or wide-character
+    line, or a line carrying a divergent terminator character, would be silent to this gate's
+    code-point count while ruff itself reports it -- the wrong direction for a regression gate --
+    and would also make `_PINNED_UNGATED_E501_LINE_COUNT`/`_PINNED_UNGATED_E501_FILE_COUNT`
+    under-report.
+    """
+    tab_or_wide_offenders: list[str] = []
+    divergent_terminator_offenders: list[str] = []
     for entry in sorted(_tracked_python_surface() | _ungated_tracked_python_surface()):
         text = (REPO_ROOT / entry).read_text(encoding="utf-8")
-        for number, line in enumerate(text.splitlines(), start=1):
+        for number, line in enumerate(_physical_lines(text), start=1):
             if _has_tab_or_wide_character(line):
-                offenders.append(f"{entry}:{number}")
-    assert not offenders, (
+                tab_or_wide_offenders.append(f"{entry}:{number}")
+            if _has_divergent_line_terminator(line):
+                divergent_terminator_offenders.append(f"{entry}:{number}")
+    assert not tab_or_wide_offenders, (
         "tab or East-Asian-wide/fullwidth character found -- the code-point count no longer "
         f"equals display width and both the sweep and the ungated pin are now under-reporting: "
-        f"{offenders}"
+        f"{tab_or_wide_offenders}"
+    )
+    assert not divergent_terminator_offenders, (
+        "a character Python's built-in per-line split treats as a line terminator but ruff "
+        "does not was found inside a physical line -- this makes the sweep and ruff disagree "
+        f"about where that line ends, and both the sweep and the ungated pin are now "
+        f"unreliable near it: {divergent_terminator_offenders}"
     )
 
     # Non-vacuity, mandatory: the same predicate must fire on a synthetic tabbed string and on a
@@ -862,6 +947,12 @@ def test_the_swept_surfaces_contain_no_tab_or_wide_character() -> None:
     assert _has_tab_or_wide_character("has\ta\ttab")
     assert _has_tab_or_wide_character("has a wide " + synthetic_fullwidth_char + " character")
     assert not _has_tab_or_wide_character("no tab or wide character here")
+
+    # Non-vacuity, mandatory (GR-05's own closed hole): the divergent-terminator predicate must
+    # fire on a synthetic string carrying a form feed (chr(0x0C)) and must not fire on ordinary
+    # text, proving it discriminates rather than trivially passing or trivially failing.
+    assert _has_divergent_line_terminator("before" + chr(0x0C) + "after")
+    assert not _has_divergent_line_terminator("no divergent terminator here")
 
 
 # ---- Task 3: D12-19's naming exemption and its consequence, each asserted directly --------------

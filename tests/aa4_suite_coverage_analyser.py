@@ -72,27 +72,29 @@ against the live tree and pins its boundary with a named test asserting none of 
 descriptive helpers ever appears in it.
 
 **A stated bound, not a silent gap (accepted, plan 05-15).** Connectedness is a within-comparison
-name-reference rule, evaluated without regard to statement order: `connected_names` is a set, not a
-sequence, and nothing in `_entry_point_bound_names`'s fixpoint or in `_polarity_refs`'s per-`Compare`
-check tracks *when* in the function body a name was bound relative to when it is compared. A
-rebinding before or after the driving call is therefore not tracked, so `result = drive(); result =
-PRECEDENCE_TUPLE; assert CODE in result` and `codes = _describe(outcome); outcome = drive(); assert
-CODE in codes` are both still credited, exactly as they were before this plan. Making the seed
-order-aware is a real change to the fixpoint's shape, with regression risk to the genuine
-`codes = _orch_codes(outcome)` case the fixpoint exists to serve, and neither shape is present in the
-tree today -- accepted here rather than fixed, so a reader of the governance map knows the bound
-rather than assuming a dataflow analysis this rule does not perform.
+name-reference rule, evaluated without regard to statement order: `connected_names` is a set, not
+a sequence, and nothing in `_entry_point_bound_names`'s fixpoint or in `_polarity_refs`'s
+per-`Compare` check tracks *when* in the function body a name was bound relative to when it is
+compared. A rebinding before or after the driving call is therefore not tracked, so
+`result = drive(); result = PRECEDENCE_TUPLE; assert CODE in result` and
+`codes = _describe(outcome); outcome = drive(); assert CODE in codes` are both still credited,
+exactly as they were before this plan. Making the seed order-aware is a real change to the
+fixpoint's shape, with regression risk to the genuine `codes = _orch_codes(outcome)` case the
+fixpoint exists to serve, and neither shape is present in the tree today -- accepted here rather
+than fixed, so a reader of the governance map knows the bound rather than assuming a dataflow
+analysis this rule does not perform.
 
 **The connectedness seed's binding forms, and its stated remaining bound (WR-G03, plan 05-16).**
 `_entry_point_bound_names` seeds `connected_names` from five binding forms, each treated identically
 by the fixpoint that follows: `ast.Assign` and `ast.AnnAssign` targets (the original seed), an
-`ast.NamedExpr` (walrus) target -- found anywhere in the function's own statements, including inside
-an `assert`'s own test expression, not only inside assignment statements -- an `ast.For`/`ast.AsyncFor`
-target bound to its iterable, and an `ast.withitem`'s `optional_vars` bound to its own context
-expression. Tuple/list unpacking is recognised in all five forms via the one shared extractor,
-`_target_names`. **The seed does not recognise, and this is a stated bound rather than a silent
-gap:** a comprehension's own target (`[x for x in drive()]`), an augmented assignment (`total +=
-drive()`), an `except ... as name` clause, or a match-statement capture pattern. A driving call bound
+`ast.NamedExpr` (walrus) target -- found anywhere in the function's own statements, including
+inside an `assert`'s own test expression, not only inside assignment statements -- an
+`ast.For`/`ast.AsyncFor` target bound to its iterable, and an `ast.withitem`'s `optional_vars`
+bound to its own context expression. Tuple/list unpacking is recognised in all five forms via the
+one shared extractor, `_target_names`. **The seed does not recognise, and this is a stated bound
+rather than a silent gap:** a comprehension's own target (`[x for x in drive()]`), an augmented
+assignment (`total += drive()`), an `except ... as name` clause, or a match-statement capture
+pattern. A driving call bound
 by one of these four remaining forms still lands in `uncovered` with no diagnostic bucket recording
 why -- exactly WR-G03's finding, narrowed rather than eliminated. A maintainer who hits one of these
 four should read this paragraph before reaching for another `MODULE_ENTRY_POINTS` widening.
@@ -130,11 +132,12 @@ MODULE_REASON_PREFIXES: dict[str, str] = {
 # unreachable via any *public* governed entry point:
 #   - aa4_run_orchestration.describe_execution_state: sole producer of
 #     ORCH_EXECUTION_STATE_SUBSTITUTION_REFUSED (aa4_run_orchestration.py:404); driven by
-#     tests/test_aa4_run_orchestration.py::test_execution_state_and_result_state_are_not_interchangeable
+# tests/test_aa4_run_orchestration.py::test_execution_state_and_result_state_are_not_interchangeable
 #   - aa4_run_orchestration.describe_result_state: sole producer of
 #     ORCH_RESULT_STATE_SUBSTITUTION_REFUSED (aa4_run_orchestration.py:415); driven by both
-#     tests/test_aa4_run_orchestration.py::test_execution_state_and_result_state_are_not_interchangeable
-#     and tests/test_aa4_suite_governed_stops.py::test_result_state_guard_refuses_a_non_result_state_value
+# tests/test_aa4_run_orchestration.py::test_execution_state_and_result_state_are_not_interchangeable
+# and
+# tests/test_aa4_suite_governed_stops.py::test_result_state_guard_refuses_a_non_result_state_value
 #   - aa4_live_runtime.describe_frozen_target_binding: sole producer of
 #     RUNTIME_FROZEN_BINDING_SUBSTITUTION_REFUSED (aa4_live_runtime.py:323); driven by
 #     tests/test_aa4_live_runtime.py::test_binding_and_live_source_are_not_interchangeable
@@ -184,8 +187,8 @@ def module_owned_reason_codes(module_name: str) -> frozenset[str]:
 def derive_test_surface() -> tuple[Path, ...]:
     """Every `tests/test_aa4_*.py`, sorted, derived from the tree -- excluding `__pycache__`,
     `.pytest-temp` (`--basetemp=.pytest-temp` puts `tmp_path` inside the repository and this
-    construct has already bitten a tree derivation once, `tests/test_aa4_live_runtime_purity.py:265`),
-    `.venv`, and `.git`."""
+    construct has already bitten a tree derivation once, `tests/test_aa4_live_runtime_purity.py`'s
+    `_PHASE_TWO_IGNORED_DIRS`), `.venv`, and `.git`."""
     tests_dir = REPO_ROOT / "tests"
     discovered = [
         path
@@ -311,10 +314,10 @@ def _function_named_codes(
     reference counts only when it sits inside the same `ast.Compare` node as a reference to a name
     in `connected_names` (a name bound, directly or transitively, from an entry-point-driving call
     -- WR-G02 deleted the function-parameter term from this set). A `parametrize` decorator's codes
-    are governed by the identical rule, never exempted from it: they count as positive only when one
-    of the decorator's own bound parameter names (`_parametrize_bound_param_names`) is itself
-    referenced under positive polarity inside a connected comparison in the function's own body; when
-    the only such reference is negative, the decorator's codes are negative-only instead."""
+    are governed by the identical rule, never exempted from it: they count as positive only when
+    one of the decorator's own bound parameter names (`_parametrize_bound_param_names`) is itself
+    referenced under positive polarity inside a connected comparison in the function's own body;
+    when the only such reference is negative, the decorator's codes are negative-only instead."""
     positive: set[str] = set()
     negative_candidates: set[str] = set()
     asserts = [stmt for stmt in _statements_in_function(func_node) if isinstance(stmt, ast.Assert)]
@@ -339,7 +342,9 @@ def _function_named_codes(
         credited_positive = False
         credited_negative = False
         for stmt in asserts:
-            for _name, polarity, connected in _polarity_refs(stmt.test, bound_params, connected_names):
+            for _name, polarity, connected in _polarity_refs(
+                stmt.test, bound_params, connected_names
+            ):
                 if polarity == "positive" and connected:
                     credited_positive = True
                 elif polarity == "negative":
@@ -401,7 +406,9 @@ def _function_drives_entry_point(
     """True when `func_node`'s own body calls an allowlisted entry point directly, or calls a
     same-file top-level helper (exactly one level, never more) whose own body calls one."""
     called = _called_names(func_node)
-    return any(_call_drives_entry_point(name, top_level_funcs, allowlist, func_node) for name in called)
+    return any(
+        _call_drives_entry_point(name, top_level_funcs, allowlist, func_node) for name in called
+    )
 
 
 def _target_names(target: ast.expr) -> list[str]:
@@ -475,16 +482,16 @@ def _entry_point_bound_names(
     top_level_funcs: dict[str, ast.FunctionDef | ast.AsyncFunctionDef],
     allowlist: frozenset[str],
 ) -> set[str]:
-    """CR-01's connectedness seed, widened by WR-G03 to five binding forms. Names bound, directly or
-    transitively, from an entry-point-driving call in `func_node`'s own body (never a nested scope --
-    `_statements_in_function`'s own rule). Seeded from every `ast.Assign`/`ast.AnnAssign` target, every
-    `ast.NamedExpr` (walrus) target, every `ast.For`/`ast.AsyncFor` target, and every `ast.withitem`'s
-    `optional_vars`, whenever that binding's own value/iterable/context expression contains an
-    `ast.Call` that `_call_drives_entry_point` accepts; then propagated to a fixpoint -- any binding
-    whose value references an already-bound `ast.Name` binds its own targets too. This transitive step
-    is what correctly classifies the genuine `codes = _orch_codes(outcome)` shape: without it, only
-    the call's own immediate result name would be recognised. The module docstring names the four
-    binding forms this seed still does not recognise."""
+    """CR-01's connectedness seed, widened by WR-G03 to five binding forms. Names bound, directly
+    or transitively, from an entry-point-driving call in `func_node`'s own body (never a nested
+    scope -- `_statements_in_function`'s own rule). Seeded from every `ast.Assign`/`ast.AnnAssign`
+    target, every `ast.NamedExpr` (walrus) target, every `ast.For`/`ast.AsyncFor` target, and every
+    `ast.withitem`'s `optional_vars`, whenever that binding's own value/iterable/context expression
+    contains an `ast.Call` that `_call_drives_entry_point` accepts; then propagated to a fixpoint --
+    any binding whose value references an already-bound `ast.Name` binds its own targets too. This
+    transitive step is what correctly classifies the genuine `codes = _orch_codes(outcome)` shape:
+    without it, only the call's own immediate result name would be recognised. The module
+    docstring names the four binding forms this seed still does not recognise."""
     statements = _statements_in_function(func_node)
     assign_stmts: list[ast.Assign | ast.AnnAssign] = [
         stmt
@@ -561,7 +568,9 @@ def analyse_coverage() -> CoverageReport:
             owning_module[code] = module_name
     target_codes = frozenset(owning_module)
     codes_by_module: dict[str, frozenset[str]] = {
-        module_name: frozenset(code for code, owner in owning_module.items() if owner == module_name)
+        module_name: frozenset(
+            code for code, owner in owning_module.items() if owner == module_name
+        )
         for module_name in MODULE_REASON_PREFIXES
     }
 

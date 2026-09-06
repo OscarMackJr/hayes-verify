@@ -11,9 +11,9 @@ coverage-analyser test surface), each a sorted list of repo-relative POSIX paths
 **What must never appear here (D5-15), stated as a hard rule, not a style preference.** No suite
 pass count, no `ruff --version` string, no blocked-run result, no `git status` count, no total
 scanned-path count, no timestamp, no duration. Every one of those is volatile: it changes with an
-unrelated Wave 2D commit, a ruff upgrade, or the wall clock, and if it lived in this file it would
-break `test_structural_map_matches_the_golden_byte_for_byte` for a reason that has nothing to do with
-Phase 5. Those numbers belong in the plan SUMMARYs instead. `VOLATILE_KEY_MARKERS` and
+unrelated Wave 2D commit, a ruff upgrade, or the wall clock, and if it lived in this file it
+would break `test_structural_map_matches_the_golden_byte_for_byte` for a reason that has nothing
+to do with Phase 5. Those numbers belong in the plan SUMMARYs instead. `VOLATILE_KEY_MARKERS` and
 `contains_volatile_measurement` below are the executable form of this rule --
 `tests/test_aa4_suite_structural_map.py::test_the_map_contains_no_volatile_measurement` asserts the
 committed map never carries a key matching one of these markers, with a synthetic-offender control
@@ -21,28 +21,32 @@ proving the predicate can actually fire. WR-10 widened this to also inspect *val
 names: a git object id or an ISO-8601 timestamp committed as a value under an innocuous key (e.g.
 `{"head": "<full sha>"}`) is caught even though no key-name marker fires.
 
-**Determinism is a hard constraint on every field.** `analyse_coverage()`, `module_owned_reason_codes`,
-`_derive_aa4_lint_surface`, and `derive_test_surface` are all pure static-analysis reads of the tree;
-none consults the clock, the environment, or any prior run's output. `serialize_structural_map` fixes
-the exact bytes with one serializer (`json.dumps(..., indent=2, sort_keys=True, ensure_ascii=False)`
+**Determinism is a hard constraint on every field.** `analyse_coverage()`,
+`module_owned_reason_codes`, `_derive_aa4_lint_surface`, and `derive_test_surface` are all pure
+static-analysis reads of the tree; none consults the clock, the environment, or any prior run's
+output. `serialize_structural_map` fixes the exact bytes with one serializer
+(`json.dumps(..., indent=2, sort_keys=True, ensure_ascii=False)`
 plus a trailing newline) so two fresh builds in the same session are byte-identical. If a future
 golden-comparison failure appears, the correct response is to find which field stopped being purely
 derived from the tree -- never to relax the comparison to a structural one (the same discipline
 `tests/test_aa4_run_orchestration.py:474-505`'s docstring states for D4-03's golden record).
 
-**`GOLDEN_PATH` collision check (D5-16), confirmed rather than assumed.** `tests/fixtures/aa4_suite/`
-matches neither Phase 4 fixture-directory prefix (`tests/fixtures/aa4_run_orchestration/`,
-`tests/fixtures/aa4_runs/`), and `aa4_suite_governance_map.json` contains none of the eleven
-prior-phase name markers (`aa4_ctrl039`, `aa4_live_runtime`, `aa4_git_object_provider`,
-`aa4_governed_result`, `aa4_real_evidence`, `aa4_fixture_evidence`, `aa4_evidence_contract`,
-`aa4_one_run_authorization`, `aa4_run_orchestration`, `aa4_run_record_sink`, `aa4_sealed_run_record`).
+**`GOLDEN_PATH` collision check (D5-16), confirmed rather than assumed.**
+`tests/fixtures/aa4_suite/` matches neither Phase 4 fixture-directory prefix
+(`tests/fixtures/aa4_run_orchestration/`, `tests/fixtures/aa4_runs/`), and
+`aa4_suite_governance_map.json` contains none of the eleven prior-phase name markers
+(`aa4_ctrl039`, `aa4_live_runtime`, `aa4_git_object_provider`, `aa4_governed_result`,
+`aa4_real_evidence`, `aa4_fixture_evidence`, `aa4_evidence_contract`, `aa4_one_run_authorization`,
+`aa4_run_orchestration`, `aa4_run_record_sink`, `aa4_sealed_run_record`).
 `tests/test_aa4_suite_structural_map.py`'s acceptance criteria re-run the two prior-phase
 file-surface gates that would catch a collision, rather than trusting this confirmation alone.
 
 **The generation command (named, per `CLAUDE.md`):**
 
 ```
-./.venv/Scripts/python.exe -c "import sys; sys.path.insert(0,'tests'); import aa4_suite_structural_map as m; m.GOLDEN_PATH.write_text(m.serialize_structural_map(m.build_structural_map()), encoding='utf-8')"
+./.venv/Scripts/python.exe -c "import sys; sys.path.insert(0,'tests'); \
+import aa4_suite_structural_map as m; \
+m.GOLDEN_PATH.write_text(m.serialize_structural_map(m.build_structural_map()), encoding='utf-8')"
 ```
 
 Import only the standard library, `aa4_suite_coverage_analyser` (this phase's own analyser, plan
@@ -202,7 +206,10 @@ def _classify_credential_sweep_exclusion(entry: str) -> str:
             "control"
         )
     if entry.startswith("tests/"):
-        return "gate test file: carries the known synthetic PEM control as its own non-vacuity proof"
+        return (
+            "gate test file: carries the known synthetic PEM control as its own non-vacuity "
+            "proof"
+        )
     raise AssertionError(f"unclassifiable credential-sweep exclusion entry: {entry!r}")
 
 

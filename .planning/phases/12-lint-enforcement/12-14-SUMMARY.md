@@ -399,3 +399,32 @@ body asserts that either.
 - FOUND commit `5e03fa8328` (Task 2)
 - FOUND commit `ca043e7122` (Task 3)
 - FOUND commit `34df59c2cd` (this SUMMARY)
+
+## Amendment — a second gap-closure wave was required (2026-09-06)
+
+This plan's own § Gap closure (plans 12-11..12-14) table, in `12-LINT-MEASUREMENT.md`, recorded
+nineteen `12-REVIEW.md` findings all dispositioned — eleven of them `closed`, each naming a
+`test_` identifier claimed to enforce it.
+
+A code review completed the same session (`12-REVIEW-GAPS.md`) found five new blocker-class
+fail-opens inside the very machinery those eleven closures created — four of them independently
+reproduced live against ruff 0.16.3, the fifth confirmed by direct code read — all five leaving
+the shipped eighteen-test suite (`tests/test_aa4_suite_lint.py` +
+`tests/test_lint_line_length_regression.py`) green throughout. A competing `.ruff.toml` overrides
+`[tool.ruff]` entirely and neither config gate reads for its absence (GR-01); a
+`[tool.ruff.lint.pycodestyle] max-line-length` override raises E501's own threshold while every
+pinned key stays exactly as expected (GR-02); ruff's whitespace-separated `noqa` codes were
+invisible to a scanner that only split on commas (GR-03); the suppression pin was a set of pairs
+that could not see 12 of 22 live directive occurrences (GR-04); and `str.splitlines()` breaks on
+eight code points ruff does not treat as line terminators, hiding an over-length line from the
+sweep (GR-05).
+
+Plans `12-15` through `12-18` close them. `12-LINT-MEASUREMENT.md`'s
+`## Section: Gap closure round two (plans 12-15..12-18)` carries the full eighteen-row disposition
+table for `12-REVIEW-GAPS.md`'s findings — seven closed in code by plans `12-15`/`12-16`/`12-17`,
+each naming a check confirmed present in the tree, and eleven dispositioned in writing by plan
+`12-18`.
+
+This amendment adds text only. No line above this section was rewritten, and neither the
+2026-09-06 "Disposition in writing" ruling recorded above nor the run-6 full-suite figure
+(1291 passed, 0 failed, 0 errors, commit `ca043e7122`) is touched by it.

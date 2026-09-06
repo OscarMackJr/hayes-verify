@@ -881,6 +881,22 @@ exactly 345 lines and 94 files, floors the ungated file count at 137, and assert
 between the config's reach and the gate's reach is total and disjoint — turning red the day the two
 drift apart without a record noticing.
 
+**Re-measured 2026-09-06 under plan `12-17`'s corrected physical-line splitter (`_physical_lines`)
+and independently-derived ungated surface: the 137/345/94 figures above did not move.** The
+measurement that produced them was taken with `str.splitlines()` (since found to break on eight
+line-terminator code points ruff does not, GR-05) and a subtraction-built
+`ungated = all_tracked - gated` boundary (since found unable to fail on any input, GW-01) — both
+genuine fail-opens in the *mechanism*, confirmed by `12-REVIEW-GAPS.md`. But the original figures
+were right for a reason, not by luck: plan `12-17`'s own sweep
+(`_has_divergent_line_terminator`, driven over both the 100-file gated and the 137-file ungated
+surface) now pins the absence of all eight divergent code points from this tree as an asserted
+fact rather than an accident of a splitter that happened not to encounter one, and the
+independently-derived exclude-pathspec boundary (`_ungated_tracked_python_surface`) reproduces the
+identical 137/345/94 set the subtraction-built one produced. **Agent inference, stated as such:**
+the 2026-09-06 "Disposition in writing" ruling's substance — that this residual is dispositioned in
+writing rather than corrected — is unaffected by the arithmetic being re-verified; this note does
+not re-open, re-present, or qualify the ruling itself, and the verbatim ruling above is unedited.
+
 ## Section: Accepted residuals
 
 Four residuals, each named as a residual with what would have caught it and why nothing does:
@@ -916,6 +932,12 @@ Four residuals, each named as a residual with what would have caught it and why 
   `test_the_gate_surface_and_the_ruff_config_reach_agree` in
   `tests/test_lint_line_length_regression.py`, pinning 345 and 94 exactly and the ungated file count
   as a floor of 137 (plan `12-13`).
+
+  **Re-measured 2026-09-06 under plan `12-17`'s corrected physical-line splitter (`_physical_lines`)
+  and independently-derived ungated surface: unchanged.** `12-17-SUMMARY.md`'s six-figure
+  reconciliation (Task 3) drove all three figures fresh under both fixes and found them identical
+  to the values recorded above — 137, 345, 94 — so this residual needs no correction, only this
+  note stating it was re-verified and found to hold.
 
 ## Section: Gap closure (plans 12-11..12-14)
 

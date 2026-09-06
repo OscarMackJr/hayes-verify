@@ -409,6 +409,56 @@ def test_ruff_configuration_selects_e501() -> None:
     )
 
 
+# ---- GR-01: ruff resolves the nearest config file, and does not merge it with pyproject.toml -----
+
+# The two filenames ruff resolves ahead of `pyproject.toml`'s `[tool.ruff]`, replacing it entirely
+# rather than merging with it -- measured (ruff 0.16.3): a root file carrying `[lint]
+# extend-select = []` beside an untouched `pyproject.toml` reports `All checks passed!` on a
+# 129-column line, and the same works one directory down for that subtree alone.
+_COMPETING_RUFF_CONFIG_NAMES: tuple[str, ...] = (".ruff.toml", "ruff.toml")
+
+
+def _competing_ruff_config_hits(dirpath: str, filenames: list[str]) -> list[str]:
+    """Every competing-config filename present in one directory's filename list, as repo-relative
+    POSIX paths. Pure: no I/O, no walk, so the real gate and its synthetic control drive the same
+    code path -- `_ruff_config_offenders`'s shape applied to filenames instead of config keys.
+    """
+    return [
+        (Path(dirpath) / name).as_posix()
+        for name in _COMPETING_RUFF_CONFIG_NAMES
+        if name in filenames
+    ]
+
+
+def test_no_competing_ruff_configuration_file_exists() -> None:
+    """GR-01: ruff resolves the *nearest* config file, and a `.ruff.toml`/`ruff.toml` takes
+    precedence over `[tool.ruff]` in `pyproject.toml` entirely rather than merging with it
+    (measured, ruff 0.16.3: a root `.ruff.toml` carrying `[lint] extend-select = []` reports zero
+    E501 findings on a 129-column line while `[tool.ruff]` still reads exactly as pinned). Both
+    `_selects_e501` and `test_ruff_configuration_carries_no_repository_wide_suppression_key` read
+    `pyproject.toml` alone, so this absence is what makes them mean anything.
+    """
+    visited = 0
+    hits: list[str] = []
+    for dirpath, dirnames, filenames in os.walk(REPO_ROOT):
+        dirnames[:] = [d for d in dirnames if d not in _IGNORED_DIRS]
+        visited += 1
+        hits.extend(_competing_ruff_config_hits(dirpath, filenames))
+
+    assert visited > 1, "competing-config search walked no subdirectories -- vacuous absence"
+    assert not hits, (
+        f"a ruff config file that overrides [tool.ruff] entirely exists: {hits}"
+    )
+
+    # Non-vacuity, mandatory, two-directional: the same predicate applied to a synthetic filename
+    # list containing a competing name must return exactly the one expected path, and applied to a
+    # synthetic list of ordinary filenames must return the empty list.
+    assert _competing_ruff_config_hits("tests", [".ruff.toml", "README.md"]) == [
+        "tests/.ruff.toml"
+    ]
+    assert _competing_ruff_config_hits("tests", ["README.md", "pyproject.toml"]) == []
+
+
 # ---- D5-05: the ruff suppression gate ------------------------------------------------------------
 
 # CR-G02/WR-G06 (gap-closure): the enumeration below is exactly what the inline controls in

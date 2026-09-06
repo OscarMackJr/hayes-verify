@@ -351,3 +351,69 @@ def test_the_tracked_surface_covers_w6s_ungated_population() -> None:
     # yield a non-empty difference, proving the set-difference operation is real.
     synthetic_outside = {"tests/not_in_the_aa4_surface_at_all.py"} - aa4_lint_surface
     assert synthetic_outside
+
+
+# ---- Task 3: D12-19's naming exemption and its consequence, each asserted directly --------------
+
+
+def test_this_gate_file_is_outside_the_aa4_suite_surface() -> None:
+    """D12-19: this file's own `subprocess` import must stay structurally outside
+    `test_aa4_suite_offline.test_suite_wide_network_capable_imports_are_confined`'s
+    exact-dict-equality assertion, so `_SANCTIONED_NETWORK_CAPABLE_IMPORTS` never has to be
+    widened for this file. Pinned against the real derivation, `_derive_aa4_suite_surface()`,
+    not merely against a restatement of the naming rule that governs it.
+    """
+    from test_aa4_suite_offline import _derive_aa4_suite_surface, _is_aa4_suite_member
+
+    own_path = Path(__file__).resolve()
+    own_entry = own_path.relative_to(REPO_ROOT).as_posix()
+    own_name = own_path.name
+
+    assert not own_name.startswith(("aa4_", "test_aa4_"))
+    assert not _is_aa4_suite_member(own_entry, own_name)
+    assert own_entry not in _derive_aa4_suite_surface()
+
+    # Non-vacuity, mandatory: the same predicate and derivation must report the opposite for a
+    # real AA4-surface member, proving they discriminate rather than always returning False.
+    assert _is_aa4_suite_member("tests/test_aa4_suite_lint.py", "test_aa4_suite_lint.py")
+    assert "tests/test_aa4_suite_lint.py" in _derive_aa4_suite_surface()
+
+
+def _imported_top_level_modules(source_text: str) -> set[str]:
+    """The set of top-level module names `source_text` imports -- the first dotted component of
+    each `import` alias, and of each `from ... import` module where it is not `None`. A pure
+    function: `ast.parse` plus a walk, no I/O.
+    """
+    import ast
+
+    tree = ast.parse(source_text)
+    modules: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                modules.add(alias.name.split(".")[0])
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            modules.add(node.module.split(".")[0])
+    return modules
+
+
+def test_the_lint_config_pin_file_imports_no_subprocess() -> None:
+    """D12-19's consequence: `tests/test_aa4_suite_lint.py` (the LINT-01 config pin file) must
+    stay `subprocess`-free, so its sanctioned network-capable-import entry can remain
+    `frozenset({"importlib"})` and nothing shipped is widened. The shipped
+    `test_suite_wide_network_capable_imports_are_confined` catches a *spurious* widening of
+    `_SANCTIONED_NETWORK_CAPABLE_IMPORTS` by exact equality, but it cannot catch a genuine new
+    import paired with a matching widening -- this test closes exactly that gap.
+    """
+    pin_file = REPO_ROOT / "tests" / "test_aa4_suite_lint.py"
+    modules = _imported_top_level_modules(pin_file.read_text(encoding="utf-8"))
+    assert "subprocess" not in modules, (
+        "D12-19: tests/test_aa4_suite_lint.py must never import subprocess -- the "
+        "subprocess-using line-length gate lives in this file instead, precisely so this one "
+        "does not have to"
+    )
+
+    # Non-vacuity, mandatory: the same extractor must report `subprocess` for both import
+    # shapes on a synthetic source string, proving it sees both forms rather than only one.
+    synthetic_source = "import subprocess\nfrom subprocess import run\n"
+    assert "subprocess" in _imported_top_level_modules(synthetic_source)

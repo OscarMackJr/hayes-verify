@@ -249,7 +249,7 @@ one stated extension for gap closure (run 6 of 6, plan `12-14`).
       measurement; full-suite run 5 of 5 (wave 10)
 
 **Wave 11** *(gap closure -- blocked on Wave 10)*
-- [ ] 12-11-PLAN.md -- LINT-01: close CR-01, the measured fail-open in `_selects_e501` and
+- [x] 12-11-PLAN.md -- LINT-01: close CR-01, the measured fail-open in `_selects_e501` and
       `_RUFF_LINT_TABLE_SUPPRESSION_KEYS` -- both stay green today on a config under which ruff
       reports zero E501 findings (wave 11)
 
@@ -331,7 +331,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14
 | 9. Coverage Matrix & Portfolio Certification Gate | v2.0 | 7/7 | Complete | 2026-09-03 |
 | 10. Envelope Boundary Agreement | v2.1 | 10/10 | Complete    | 2026-09-04 |
 | 11. Controls That Actually Enforce | v2.1 | 8/8 | Complete    | 2026-09-05 |
-| 12. Lint Enforcement | v2.1 | 10/10 | Complete   | 2026-09-06 |
+| 12. Lint Enforcement | v2.1 | 11/14 | In Progress|  |
 | 13. Governance Coverage | v2.1 | 0/TBD | Not started | - |
 | 14. v1.0 Debt Triage | v2.1 | 0/TBD | Not started | - |
 

@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: Maintenance/Cleanup
-status: executing
-stopped_at: Completed 12-17-PLAN.md (GR-05/GW-01 closed)
-last_updated: "2026-09-06T23:37:08.773Z"
+status: verifying
+stopped_at: Completed 12-18-PLAN.md (eighteen-row disposition table written; second gap-closure wave complete)
+last_updated: "2026-09-06T23:55:45.222Z"
 last_activity: 2026-09-06
 progress:
   total_phases: 12
-  completed_phases: 11
+  completed_phases: 12
   total_plans: 113
-  completed_plans: 112
-  percent: 99
+  completed_plans: 113
+  percent: 100
 ---
 
 # Project State
@@ -29,9 +29,9 @@ re-presented. Phases continue from 10.
 
 ## Current Position
 
-Phase: 12 (lint-enforcement) — EXECUTING
-Plan: 18 of 18 (17 SUMMARY.md files on disk: 12-01..12-17; 12-18 planned, not executed)
-Status: Ready to execute
+Phase: 12 (lint-enforcement) — EXECUTED, AWAITING RE-VERIFICATION
+Plan: 18 of 18 (18 SUMMARY.md files on disk: 12-01..12-18)
+Status: Phase complete — ready for verification
 
 Phase 12 planned 2026-09-05: research → pattern map → 10 plans in 10 sequential waves (concurrent
 pytest is unsafe here; the fixed `--basetemp=.pytest-temp` collides). Plan-checker: 0 blockers,
@@ -229,6 +229,7 @@ Last activity: 2026-09-06
 | Phase 12 P15 | 25min | 3 tasks | 1 files |
 | Phase 12 P16 | 38min | 3 tasks | 1 files |
 | Phase 12 P17 | 40min | 3 tasks | 1 files |
+| Phase 12 P18 | 35min | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -296,6 +297,7 @@ New decisions accumulate below this line as the next milestone executes.
 - [Phase ?]: [Phase 12-15]: Closed GR-01 (competing .ruff.toml/ruff.toml absence gate) and GR-02 (_selects_e501 rejects both max-line-length threshold-override spellings, lint-nested and deprecated top-level); both confirmed against real ruff 0.16.3 two-directionally in the session scratchpad; pyproject.toml untouched; 10->11 passed (file), 19 passed (pair)
 - [Phase 12-16]: Closed GR-03 (noqa scanner widened to ruff's [\s,]+ code-separator vocabulary), GR-04 (_find_ruff_suppressions returns Counter, _DOCUMENTED_RUFF_SUPPRESSION_COUNTS measured fresh at 22 occurrences/10 pairs, matching the review exactly), and GW-02 (dead tokenize.TokenizeError except clause extracted into pure _noqa_codes_or_loud_failure naming tokenize.TokenError/SyntaxError/UnicodeDecodeError, driven by a new named test). Two Rule-1 deviations disclosed: the helper returns list[str] not the plan-sketched set[str], and _noqa_codes_in_comment_tokens's docstring corrected once the real scan stopped calling it. 11->12 tests in file; six-file consumer gate 92 passed.
 - [Phase 12-17]: Closed GR-05 (_physical_lines splits on ruff's own \r\n|\r|\n terminators, routed through at all six sites that split swept source text; a 147-column line carrying one form feed was invisible to the pre-fix str.splitlines()-based sweep and is now reported at [1]) and GW-01 (_ungated_tracked_python_surface now derives from an independent exclude pathspec instead of all_tracked - gated, so the totality/disjointness boundary assertions in test_the_gate_surface_and_the_ruff_config_reach_agree can fail on a real input -- observed failing red under a monkeypatched fabricated path, which the pre-fix subtraction-built version could never have done). All three CR-02 pinned figures (137/345/94) plus the gated floor (100), gated non-exempt count (0) and single-token carve-out count (16) re-measured under both fixes: none moved, no module constant edited. 8 tests unchanged (file); 20 passed (pair with test_aa4_suite_lint.py); 29 passed (plus test_aa4_suite_structural_map.py).
+- [Phase 12-18]: Eighteen-row disposition table for 12-REVIEW-GAPS.md written: 7 closed in code (GR-01..GR-05, GW-01, GW-02), each naming a test_ identifier confirmed present in the tree; 10 accept with a stated reason; 1 corrected (GI-03). Dated re-measurement notes placed beside (never over) the CR-02 figures, confirming 137/345/94 did not move under plan 12-17's corrected splitter. Append-only amendment added to 12-14-SUMMARY.md. ROADMAP's four gap-closure boxes ticked; Phase 12 checkbox and REQUIREMENTS.md left untouched -- re-verification decides phase completion.
 
 ### Pending Todos
 
@@ -428,10 +430,13 @@ frontmatter field, which is the field the scanner reads. Known deferred items at
 
 ## Session Continuity
 
-Last session: 2026-09-06T23:36:39.676Z
-Stopped at: Completed 12-17-PLAN.md (GR-05/GW-01 closed)
+Last session: 2026-09-06T23:55:45.198Z
+Stopped at: Completed 12-18-PLAN.md (eighteen-row disposition table written; second gap-closure wave complete)
 Resume file: None
-Next: `/gsd:execute-phase 12` to run plan 12-18 (wave 18), the last plan in this phase.
+Next: `/gsd:verify-work` (or equivalent re-verification) for Phase 12 — all 18 plans executed;
+Phase 12's own top checklist checkbox and REQUIREMENTS.md's LINT-01/02/03 status were left
+untouched by plan `12-18`, per its own binding constraint that re-verification decides phase
+completion.
 
 ---
 

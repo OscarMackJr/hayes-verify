@@ -157,6 +157,32 @@ def _over_length_line_numbers(text: str, limit: int = 100) -> list[int]:
     ]
 
 
+def _ungated_tracked_python_surface() -> set[str]:
+    """Every tracked `.py` file (`_git_ls_files("*.py")`) minus `_tracked_python_surface()` --
+    the set the project-root `[tool.ruff.lint] extend-select = ["E501"]` (`pyproject.toml`)
+    governs and this gate does not sweep. This is the boundary CR-02 found unstated: the config's
+    repository-wide reach and this gate's `src/`+`tests/` reach were two independent numbers that
+    happened to be measured on the same day, never checked as one invariant (plan `12-13` Task 2,
+    T-12G-17).
+    """
+    return set(_git_ls_files("*.py")) - _tracked_python_surface()
+
+
+# ---- Task 2 of plan 12-13: CR-02's boundary pin -- the ungated remainder the repo-wide config
+# governs but this gate does not sweep --------------------------------------------------------
+#
+# `[tool.ruff.lint] extend-select = ["E501"]` at the project root applies to every tracked `.py`
+# file, not only the `src/`+`tests/` surface `_tracked_python_surface` sweeps. The 137 files
+# below are governed by that rule and swept by nothing. The developer's 2026-09-06 ruling
+# ("Disposition in writing") requires this boundary pinned so it cannot diverge silently again;
+# `12-LINT-MEASUREMENT.md` § Accepted residuals (written by plan `12-14`) is the written
+# disposition these pins encode -- cited here by section name, not by line number, because this
+# plan runs before that section exists.
+_PINNED_UNGATED_FILE_FLOOR = 137
+_PINNED_UNGATED_E501_LINE_COUNT = 345
+_PINNED_UNGATED_E501_FILE_COUNT = 94
+
+
 # ---- D12-20: the three irreducible zero-parameter test-function signatures ---------------------
 #
 # `tests/test_portfolio_envelope_boundary_agreement.py`'s three names below are dispositioned
@@ -633,6 +659,90 @@ def test_the_enforced_by_marker_exemptions_are_still_load_bearing() -> None:
     synthetic_match = _ENFORCED_BY_MARKER_PATTERN.match(synthetic_marker_with_prose)
     assert synthetic_match is not None
     assert synthetic_match.group(0) != synthetic_marker_with_prose
+
+
+# ---- Task 2 of plan 12-13: CR-02's executable half -- the config's reach and the gate's reach
+# are one invariant, not two independently-measured numbers ---------------------------------
+
+
+def test_the_gate_surface_and_the_ruff_config_reach_agree() -> None:
+    """CR-02's executable half. `pyproject.toml`'s repository-wide `[tool.ruff.lint]
+    extend-select = ["E501"]` governs every tracked `.py` file, not only the `src/`+`tests/`
+    surface this gate sweeps. The 137 files under `scripts/` this gate does not sweep carry 345
+    E501 violations across 94 files -- accepted, undischarged debt per the developer's
+    2026-09-06 ruling (`12-LINT-MEASUREMENT.md` § Accepted residuals, written by plan `12-14`),
+    not corrected here and not implied clean. `ruff check .` and `ruff check scripts/` both fail
+    today because of these 345 lines; this test pins the boundary and the count so neither can
+    grow silently -- it does not fix them, and it must not be read as saying the repository is
+    lint-clean.
+    """
+    gated = _tracked_python_surface()
+    ungated = _ungated_tracked_python_surface()
+    all_tracked = set(_git_ls_files("*.py"))
+
+    # 1. The boundary is total and disjoint -- the executable statement of the boundary itself;
+    # the counts below are the disposition.
+    assert gated | ungated == all_tracked, (
+        "the gated and ungated surfaces no longer union to every tracked .py file -- the "
+        "boundary between what the config governs and what this gate sweeps is no longer total"
+    )
+    assert not (gated & ungated), (
+        "the gated and ungated surfaces overlap -- the boundary between what the config governs "
+        "and what this gate sweeps is no longer disjoint"
+    )
+
+    # 2. The remainder is where the record says it is.
+    not_under_scripts = sorted(entry for entry in ungated if not entry.startswith("scripts/"))
+    assert not not_under_scripts, (
+        "the ungated remainder is no longer entirely under scripts/, so "
+        "12-LINT-MEASUREMENT.md's fourth accepted residual is stale and must be re-measured: "
+        f"{not_under_scripts}"
+    )
+
+    # 3. File-count floor -- a floor, not an equality, so an unrelated new tracked script does
+    # not redden this test by existing.
+    assert len(ungated) >= _PINNED_UNGATED_FILE_FLOOR, (
+        f"ungated remainder shrank to {len(ungated)} files, below the pinned floor of "
+        f"{_PINNED_UNGATED_FILE_FLOOR} -- re-measure and update 12-LINT-MEASUREMENT.md"
+    )
+
+    # 4. The violation counts are exact -- this is the "cannot grow silently" the developer's
+    # ruling asks for. Uses only `_is_single_unsplittable_token`, never `_is_exempt_line`: the
+    # ungated population was never ruled on under D12-20/Q12-A, and applying those exemptions
+    # here would silently import a disposition into a population it was never given for.
+    offending_lines: list[str] = []
+    offending_files: set[str] = set()
+    for entry in sorted(ungated):
+        text = (REPO_ROOT / entry).read_text(encoding="utf-8")
+        lines = text.splitlines()
+        for number in _over_length_line_numbers(text):
+            stripped = lines[number - 1].strip()
+            if not _is_single_unsplittable_token(stripped):
+                offending_lines.append(f"{entry}:{number}")
+                offending_files.add(entry)
+    assert len(offending_lines) == _PINNED_UNGATED_E501_LINE_COUNT, (
+        f"ungated E501 line count drifted from the pinned {_PINNED_UNGATED_E501_LINE_COUNT} to "
+        f"{len(offending_lines)} -- either new E501 debt entered scripts/ (investigate it) or a "
+        "correction landed (re-measure and re-pin, recording the new figure in "
+        "12-LINT-MEASUREMENT.md); this count is accepted, undischarged debt, not a clean "
+        "result, and `ruff check .` fails today because of it"
+    )
+    assert len(offending_files) == _PINNED_UNGATED_E501_FILE_COUNT, (
+        f"ungated E501 file count drifted from the pinned {_PINNED_UNGATED_E501_FILE_COUNT} to "
+        f"{len(offending_files)} -- either new E501 debt entered scripts/ (investigate it) or a "
+        "correction landed (re-measure and re-pin, recording the new figure in "
+        "12-LINT-MEASUREMENT.md)"
+    )
+
+    # 5. Non-vacuity, mandatory -- Shape A per 12-PATTERNS.md section 3½: a synthetic
+    # over-length multi-token line must be reported by the counting predicate, and a synthetic
+    # over-length single-token line must not be.
+    synthetic_multi_token_line = "x = " + '"' + "a" * 101 + '"'
+    synthetic_single_token_line = '"' + "a" * 101 + '",'
+    assert len(synthetic_multi_token_line) > 100
+    assert not _is_single_unsplittable_token(synthetic_multi_token_line)
+    assert len(synthetic_single_token_line) > 100
+    assert _is_single_unsplittable_token(synthetic_single_token_line)
 
 
 # W6's six d8_* basenames, verified present in the derived tracked surface this session

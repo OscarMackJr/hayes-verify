@@ -272,7 +272,7 @@ extension** -- it verifies by targeted per-file runs only and cites run 6 as sta
       remaining review finding, and full-suite run 6 under a stated budget extension (wave 14)
 
 **Wave 15** *(second gap-closure wave -- blocked on Wave 14)*
-- [ ] 12-15-PLAN.md -- LINT-01: close GR-01 and GR-02 -- a gate that notices a competing
+- [x] 12-15-PLAN.md -- LINT-01: close GR-01 and GR-02 -- a gate that notices a competing
       `.ruff.toml`/`ruff.toml` (which overrides `[tool.ruff]` entirely rather than merging), and a
       `_selects_e501` that rejects a raised E501 threshold (wave 15)
 
@@ -356,7 +356,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14
 | 9. Coverage Matrix & Portfolio Certification Gate | v2.0 | 7/7 | Complete | 2026-09-03 |
 | 10. Envelope Boundary Agreement | v2.1 | 10/10 | Complete    | 2026-09-04 |
 | 11. Controls That Actually Enforce | v2.1 | 8/8 | Complete    | 2026-09-05 |
-| 12. Lint Enforcement | v2.1 | 14/14 | Complete   | 2026-09-06 |
+| 12. Lint Enforcement | v2.1 | 15/18 | In Progress|  |
 | 13. Governance Coverage | v2.1 | 0/TBD | Not started | - |
 | 14. v1.0 Debt Triage | v2.1 | 0/TBD | Not started | - |
 

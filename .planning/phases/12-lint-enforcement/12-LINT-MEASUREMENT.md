@@ -1134,6 +1134,34 @@ merely reasoned about.
   attribute 'TokenizeError'` instead of the documented `AssertionError` naming the path — proof the
   handler was dead code, not merely undertested — `12-16-SUMMARY.md` § Task 3 Step A.
 
+### What this wave deliberately did not do
+
+Three non-actions, named so a later reader does not mistake silence for completion:
+
+1. **`REQUIREMENTS.md` is not edited.** All three of LINT-01/02/03 are still marked `Complete`, and
+   `12-VERIFICATION.md` § Requirements Coverage records that the marking is premature relative to
+   the invariants those requirement texts name (each requirement's own text asserts something —
+   liveness that cannot be silently defeated, no undisclosed suppression, W6 discharged with a
+   regression gate that holds — that a newly-reproduced fail-open in this wave's predecessor
+   contradicted before this wave closed it). Whether the `Complete` marking now stands, after this
+   wave's seven code closures, is re-verification's call, not this wave's. **Agent inference,
+   stated as such:** this plan changed no requirement status, and `git diff --quiet --
+   .planning/REQUIREMENTS.md` exits 0 for the whole of this wave.
+2. **No full-suite run was taken.** D12-09's five-run budget plus one stated extension closed at
+   run 6 of 6 — **1291 passed, 0 failed, 0 errors, 425.71s, commit `ca043e7122`** (plan `12-14`).
+   This wave's four plans (`12-15`..`12-18`) touched exactly two test files
+   (`tests/test_aa4_suite_lint.py`, `tests/test_lint_line_length_regression.py`), and each of the
+   three code-editing plans verified with targeted per-file pytest runs covering the edited file,
+   the file that imports it, the structural-map gate, the import-confinement gate
+   (`test_aa4_suite_offline.py`), and the coverage-analyser gates — not the full suite. That
+   run-6 figure is cited as the standing full-suite evidence for this wave, not re-measured. This
+   is a stated bound, not an assertion that nothing else in the 1291-test suite could have broken.
+3. **Eleven findings remain open by written disposition, not by oversight** — GW-03 through GW-07
+   and GI-01 through GI-06, each with its own row in § Gap closure round two above, most referred to
+   Phase 14's tech-debt triage. The one that is itself an instance of the CLAUDE.md rule this phase
+   exists to enforce, GI-03, is called out as such in its own row (`corrected`, not `closed` — the
+   removed text asserted a check rather than performing one).
+
 ## Section: Final measurement
 
 Captured 2026-09-06, plan `12-10` Task 2, from the repository root, immediately after Task 1's

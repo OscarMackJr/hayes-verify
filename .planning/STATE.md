@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: Maintenance/Cleanup
 status: executing
-stopped_at: Completed 12-11-PLAN.md (CR-01 closed)
-last_updated: "2026-09-06T13:50:42.428Z"
+stopped_at: Completed 12-12-PLAN.md (WR-01..05 closed)
+last_updated: "2026-09-06T14:12:07.061Z"
 last_activity: 2026-09-06
 progress:
   total_phases: 12
   completed_phases: 11
   total_plans: 109
-  completed_plans: 106
-  percent: 97
+  completed_plans: 107
+  percent: 98
 ---
 
 # Project State
@@ -30,7 +30,7 @@ re-presented. Phases continue from 10.
 ## Current Position
 
 Phase: 12 (lint-enforcement) — EXECUTING
-Plan: 2 of 14
+Plan: 3 of 14
 Status: Ready to execute
 
 Phase 12 planned 2026-09-05: research → pattern map → 10 plans in 10 sequential waves (concurrent
@@ -201,6 +201,7 @@ Last activity: 2026-09-06
 | Phase 12 P09 | 70min | 3 tasks | 1 files |
 | Phase 12 P10 | 50min | 2 tasks | 2 files |
 | Phase 12 P11 | 20min | 2 tasks | 1 files |
+| Phase 12 P12 | 25min | 3 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -262,6 +263,7 @@ New decisions accumulate below this line as the next milestone executes.
 - [Phase ?]: [Phase 12-09]: Built the D12-14/15/16 line-length regression gate (tests/test_lint_line_length_regression.py, named outside aa4_/test_aa4_ per D12-19), closing LINT-03/W6's gate half. Discovered a genuine gap between the plan's two-class exemption design (D12-20 x3, Q12-A x9) and the live tree: a naive len(line)>100 sweep flags 16 additional lines matching a documented pycodestyle/ruff single-unsplittable-token E501 carve-out (12-RESEARCH.md Q1) that real ruff never reports as debt. Fixed with a third shape-derived, count-pinned (16) exemption class rather than rounding past it (Rule 1). 6 tests green; combined run with test_aa4_suite_offline.py/test_aa4_suite_lint.py: 44 passed; neither shipped file touched.
 - [Phase 12-10]: Completed 12-LINT-MEASUREMENT.md: T-1-11 confirmation, W6 re-derivation (47/6/52/99/123/25/8.7x), D12-20's three irreducible lines and Q12-A's nine accept-nine markers each in full five-part disposition form, a distinct third exemption class (16-line pycodestyle carve-out, not debt), and three named accepted residuals. Phase-final residual confirmed at exactly 12 (all named); D12-09 run 5 of 5 green at 1289 passed/0 failed/446.49s, closing the five-run budget exactly. LINT-01/02/03 all marked Complete.
 - [Phase 12-11]: _selects_e501 composes _ruff_config_offenders directly instead of duplicating its suppression-key list, so the two predicates cannot silently diverge; pyproject.toml left untouched per the 2026-09-06 developer ruling that its repo-wide reach is dispositioned in writing by plan 12-14, not narrowed here
+- [Phase 12-12]: WR-01's exempt form pinned to def <name>() -> ( (the measured return-type-continuation form), superseding 12-REVIEW.md's def <name>(): suggested fix which was wrong for this tree; WR-03's marker-citation pin uses a sorted tuple (not frozenset) because stream_adapter_ruby.py cites the same test twice (9 occurrences, 8 distinct pairs); WR-04's d8_ population declared independently of tracked, never by comprehension over it
 
 ### Pending Todos
 
@@ -394,8 +396,8 @@ frontmatter field, which is the field the scanner reads. Known deferred items at
 
 ## Session Continuity
 
-Last session: 2026-09-06T13:50:42.409Z
-Stopped at: Completed 12-11-PLAN.md (CR-01 closed)
+Last session: 2026-09-06T14:12:07.023Z
+Stopped at: Completed 12-12-PLAN.md (WR-01..05 closed)
 gated against drift over all 40 degradation cases; fixture-coverage gate widened to both
 portfolio test files, exemption marker honoured both directions, `== 5` pin replaced with a floor
 plus an enclosing-function superset assertion); both Phase 9 file edits disclosed in

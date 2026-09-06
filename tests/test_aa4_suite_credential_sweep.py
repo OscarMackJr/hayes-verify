@@ -98,31 +98,32 @@ control, so a real key later added to one of the five still fails this gate.
 
 **Why the expected control string is assembled from fragments, never quoted whole, in two different
 forms.** The five excluded files each embed the control as a *quoted Python string literal* (three
-of them) or its *verbatim Markdown quotation* (two of them) -- this sweep reads raw file bytes, never
-evaluated Python, so what it actually finds is the source form of that literal: a two-character
-backslash-`n` escape sequence between segments, not an actual newline byte. `_control_as_embedded_
-in_source` reconstructs exactly that byte sequence from separately-declared fragments joined at call
-time, so no single contiguous run of characters in *this* file's own source ever forms a complete
-PEM header immediately followed (same key type) by a matching END -- which would make this file a
-sixth offender needing its own exclusion, exactly the circularity D5-12 rejected for the other three.
-The two real-shaped mandatory controls below use a second, independent construction (an f-string with
-an interpolated key-type placeholder) for the same reason: the *source* text reads
-`-----BEGIN {key_type}-----`, which the tightened PEM pattern's `[A-Z ]+` class cannot match against
-literal `{`/`k`/`e`/`y`/`_`/`t`/`y`/`p`/`e`/`}` characters; only the *rendered* value, held only in
-memory or written to a temp file, ever forms the real pattern.
+of them) or its *verbatim Markdown quotation* (two of them) -- this sweep reads raw file bytes,
+never evaluated Python, so what it actually finds is the source form of that literal: a
+two-character backslash-`n` escape sequence between segments, not an actual newline byte.
+`_control_as_embedded_in_source` reconstructs exactly that byte sequence from separately-declared
+fragments joined at call time, so no single contiguous run of characters in *this* file's own source
+ever forms a complete PEM header immediately followed (same key type) by a matching END -- which
+would make this file a sixth offender needing its own exclusion, exactly the circularity D5-12
+rejected for the other three.
+The two real-shaped mandatory controls below use a second, independent construction (an f-string
+with an interpolated key-type placeholder) for the same reason: the *source* text reads `-----BEGIN
+{key_type}-----`, which the tightened PEM pattern's `[A-Z ]+` class cannot match against literal
+`{`/`k`/`e`/`y`/`_`/`t`/`y`/`p`/`e`/`}` characters; only the *rendered* value, held only in memory
+or written to a temp file, ever forms the real pattern.
 
-**Why this file imports `subprocess`.** Deriving the scanned surface requires two read-only
-`git ls-files` invocations. `tests/test_aa4_suite_offline.py::_SANCTIONED_NETWORK_CAPABLE_IMPORTS`
+**Why this file imports `subprocess`.** Deriving the scanned surface requires two read-only `git
+ls-files` invocations. `tests/test_aa4_suite_offline.py::_SANCTIONED_NETWORK_CAPABLE_IMPORTS`
 records this file as a ninth sanctioned exception, alongside the pre-existing `subprocess` grant to
 `src/hayes_verify/aa4_git_object_provider.py` and `tests/test_aa4_git_object_provider.py` -- a
 derivation-widening in the same shape as that file's own docstring already describes (05-01: three
 entries widened to eight; this task widens eight to nine). The child git's environment is rebuilt
-from `hayes_verify.aa4_git_object_provider.ALLOWED_GIT_ENV_NAMES` (closing `GIT_DIR`/`GIT_WORK_TREE`,
-which silently override `-C`) and `GIT_CONFIG_OVERRIDES` is passed as `-c` before the verb (closing an
-injected `core.*` setting from executing a program) -- the same CR-02/CR-03 hardening
-`aa4_git_object_provider._run_git` applies, reused here rather than duplicated as a second literal
-list. The verb itself is the fixed literal `"ls-files"`, never a caller-supplied string, so no verb
-allowlist is needed in this file.
+from `hayes_verify.aa4_git_object_provider.ALLOWED_GIT_ENV_NAMES` (closing
+`GIT_DIR`/`GIT_WORK_TREE`, which silently override `-C`) and `GIT_CONFIG_OVERRIDES` is passed as
+`-c` before the verb (closing an injected `core.*` setting from executing a program) -- the same
+CR-02/CR-03 hardening `aa4_git_object_provider._run_git` applies, reused here rather than duplicated
+as a second literal list. The verb itself is the fixed literal `"ls-files"`, never a caller-supplied
+string, so no verb allowlist is needed in this file.
 """
 
 from __future__ import annotations
@@ -385,7 +386,9 @@ def test_no_real_credential_or_key_material_in_the_repository():
 
 
 def test_the_exclusion_set_is_exactly_the_pinned_tuple():
-    """T-5-49. An addition to the offender set requires a deliberate edit to `_PINNED_EXCLUDED_FILES`."""
+    """T-5-49. An addition to the offender set requires a deliberate edit to
+    `_PINNED_EXCLUDED_FILES`.
+    """
     derived = _derive_offender_set()
     assert derived == set(_PINNED_EXCLUDED_FILES), (
         "offender set disagrees with the pinned exclusion tuple -- "

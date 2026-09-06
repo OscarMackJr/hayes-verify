@@ -71,8 +71,8 @@ def _diagnostic_buckets(report: analyser.CoverageReport) -> list[str]:
     if len(report.named_but_not_driven) < _NAMED_BUT_NOT_DRIVEN_FLOOR:
         problems.append(
             f"named_but_not_driven has collapsed to {len(report.named_but_not_driven)} code(s), "
-            f"below the floor of {_NAMED_BUT_NOT_DRIVEN_FLOOR} -- the diagnostic bucket is derived, "
-            "not decorative"
+            f"below the floor of {_NAMED_BUT_NOT_DRIVEN_FLOOR} -- the diagnostic bucket is "
+            "derived, not decorative"
         )
 
     return problems
@@ -162,4 +162,6 @@ def test_a_collapsed_diagnostic_bucket_is_reported_by_the_gate_predicate():
         named_but_not_driven=(),
     )
     problems = _diagnostic_buckets(collapsed_report)
-    assert problems, "a collapsed diagnostic bucket must be reported as a problem, not pass silently"
+    assert problems, (
+        "a collapsed diagnostic bucket must be reported as a problem, not pass silently"
+    )

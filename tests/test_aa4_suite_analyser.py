@@ -28,9 +28,9 @@ against its owning module's test file:
   these six is referenced exactly once in `tests/test_aa4_real_evidence.py`, and that one reference
   is inside `_TIER_1_CODES`/`_TIER_2_CODES`, consumed only by
   `test_reason_vocabulary_is_internally_consistent` -- the pre-written false green this analyser
-  exists to refuse. No other reference exists. **Genuine gap for all six -- deferred to plan 05-03.**
-  These are six of the nine codes the naive lexical scan credited as "covered"; the behaviour-coupled
-  rule correctly refuses all six.
+  exists to refuse. No other reference exists. **Genuine gap for all six -- deferred to plan
+  05-03.** These are six of the nine codes the naive lexical scan credited as "covered"; the
+  behaviour-coupled rule correctly refuses all six.
 
 **Update, plan 05-03.** All seven of the genuine gaps recorded above are now closed by
 `tests/test_aa4_suite_governed_stops.py`; `analyse_coverage()` reports 0 uncovered. The parametrized
@@ -104,7 +104,9 @@ def _analyse_synthetic(
     same code path the real gate runs, not a parallel one."""
     top_level_funcs = _parse_top_level_funcs(source)
     func_node = top_level_funcs[func_name]
-    connected_names = analyser._entry_point_bound_names(func_node, top_level_funcs, _SYNTHETIC_ALLOWLIST)
+    connected_names = analyser._entry_point_bound_names(
+        func_node, top_level_funcs, _SYNTHETIC_ALLOWLIST
+    )
     positive, negative_only = analyser._function_named_codes(
         func_node, _SYNTHETIC_TARGET_CODES, connected_names
     )
@@ -188,7 +190,8 @@ def test_synthetic_asserted_but_undriven_is_not_covered():
     function calls no entry point at all. Under CR-01's connectedness rule this is refused one
     layer earlier than before Task 1: with no entry-point-driving call anywhere in the function,
     no name is ever bound, so the assert's own reference to `codes` can never be connected and the
-    code is never even positively named -- not merely bucketed as named-but-not-driven downstream."""
+    code is never even positively named -- not merely bucketed as named-but-not-driven downstream.
+    """
     source = """
 def test_example():
     assert EVIDENCE_SYNTHETIC_CODE in codes
@@ -252,8 +255,9 @@ def test_synthetic_parametrize_negative_only_reference_is_not_credited_as_positi
     """CR-G01 hole (b), verbatim: a decorator names a code, the body drives the entry point, and the
     decorator's own bound parameter is referenced only as *absent*. Before CR-G01's fix, the
     decorator path never consulted polarity at all, so this negative-only reference was credited as
-    positive -- simultaneously CR-01's shape and the negative-only shape this module's docstring says
-    it refuses. The code must land in `negative_only`, never in `positive`."""
+    positive -- simultaneously CR-01's shape and the negative-only shape this module's docstring
+    says it refuses. The code must land in `negative_only`, never in `positive`.
+    """
     source = """
 import pytest
 

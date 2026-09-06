@@ -2,7 +2,7 @@
 gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: Maintenance/Cleanup
-status: completed
+status: executing
 stopped_at: Completed 12-13-PLAN.md (CR-02 executable half, WR-06..09 closed)
 last_updated: "2026-09-06T14:38:41.296Z"
 last_activity: 2026-09-06

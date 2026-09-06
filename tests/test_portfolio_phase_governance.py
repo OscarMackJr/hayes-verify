@@ -284,7 +284,9 @@ def test_no_phase_nine_file_name_collides_with_a_prior_phase_marker() -> None:
     )
 
     fixture_offenders = [
-        entry for entry in surface if any(entry.startswith(prefix) for prefix in _FIXTURE_DIR_PREFIXES)
+        entry
+        for entry in surface
+        if any(entry.startswith(prefix) for prefix in _FIXTURE_DIR_PREFIXES)
     ]
     assert fixture_offenders == [], (
         f"Phase 9 file(s) fall under a D5-16 fixture-directory prefix: {fixture_offenders}"
@@ -336,10 +338,10 @@ def test_no_phase_nine_file_carries_the_cpp3_approver_identifier() -> None:
     )
 
 
-# ===================================================================================================
+# ==================================================================================================
 # Plan 09-03: D9-05's two legs, D9-03's no-portfolio-level gate, and D9-02's derivational
 # anti-fusion gate -- ROADMAP criterion 1's no-portfolio-level-verdict clause made executable.
-# ===================================================================================================
+# ==================================================================================================
 
 
 @pytest.fixture(scope="module")
@@ -993,18 +995,19 @@ def test_the_column_vocabulary_detector_fires_on_a_contaminated_column(real_matr
     offenders = _column_vocabulary_offenders(contaminated, prefixes_by_stream, modules_by_stream)
     assert offenders != {}, "non-vacuity control failed: the contaminated column was not detected"
     assert offenders.get("aa4"), (
-        f"non-vacuity control failed: expected the contamination under column 'aa4', got {offenders}"
+        f"non-vacuity control failed: expected the contamination under column 'aa4', got "
+        f"{offenders}"
     )
 
 
-# ===================================================================================================
+# ==================================================================================================
 # Plan 09-05 Task 3: D9-12's copy-and-scoped coverage and polarity gate over the CERTIFICATION_
 # namespace. Copied in structure from tests/test_stream_phase_governance.py:297-427 (the real
 # PORT_-scoped gate -- see this file's own module docstring's corrected-D9-12-analog paragraph),
 # and scoped to Phase 9's own test_portfolio_*.py surface. Never imported from that file for this
 # gate, and that file is never edited by this task -- 06-CONTEXT.md's copy-and-scope convention,
 # restated here for a fourth time in this repository.
-# ===================================================================================================
+# ==================================================================================================
 
 import hayes_verify.portfolio_certification_gate as certification_gate_module
 

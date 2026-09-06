@@ -473,8 +473,10 @@ def test_the_envelope_boundary_predicates_diverge_only_on_the_gates_three_decisi
 
     | mutation | stream(s) | matrix accepted | gate refusal | agree |
     |---|---|---|---|---|
-    | `read_state = "BLOCKED"` | aa4, ruby, cpp3 | `True` | `CERTIFICATION_STREAM_UNREADABLE` | `False` |
-    | `anchor_status` both `False` | aa4, ruby, cpp3 | `True` | `CERTIFICATION_STREAM_EVIDENCE_INCOMPLETE` | `False` |
+    | `read_state = "BLOCKED"` | aa4, ruby, cpp3 | `True` | `CERTIFICATION_STREAM_UNREADABLE` | \
+`False` |
+    | `anchor_status` both `False` | aa4, ruby, cpp3 | \
+`True` | `CERTIFICATION_STREAM_EVIDENCE_INCOMPLETE` | `False` |
     | recorded status `"expired"` | aa4 | `True` | `CERTIFICATION_STREAM_BLOCKED` | `False` |
     | recorded status `"expired"` | ruby, cpp3 | `True` | `None` | `True` |
 
@@ -785,7 +787,9 @@ def _literal_is_exempt(node: ast.Dict, source_lines: list[str]) -> bool:
     candidate_indices = (
         index for index in (own_index - 1, own_index) if 0 <= index < len(source_lines)
     )
-    return any(_BOUNDARY_FIXTURE_EXEMPTION_MARKER in source_lines[index] for index in candidate_indices)
+    return any(
+        _BOUNDARY_FIXTURE_EXEMPTION_MARKER in source_lines[index] for index in candidate_indices
+    )
 
 
 def test_the_envelope_boundary_repair_covers_every_clean_envelope_literal_in_both_portfolio_test_files() -> (
@@ -2042,9 +2046,8 @@ def test_the_envelope_boundary_check_4_refusal_returns_only_pinned_reason_consta
         )
 
 
-def test_the_envelope_boundary_check_4_single_route_detector_fires_on_a_synthetic_second_route() -> (
-    None
-):
+def test_the_envelope_boundary_check_4_single_route_detector_fires_on_a_synthetic_second_route(
+) -> None:
     """Mandatory non-vacuity control (CLAUDE.md's threat-model rule) for `_blocked_return_sites`.
     Six legs, every source built as a string in this test's own body (D10-14) -- never on disk,
     never by mutating the real gate module."""
@@ -2207,7 +2210,10 @@ def test_the_envelope_boundary_check_4_arm_still_fires_for_aa4_on_its_blocking_s
     envelope["stream_recorded_state"][0]["value"] = "expired"
     assert (
         _certification_refusal_for_stream(envelope, "aa4") == gate.CERTIFICATION_STREAM_BLOCKED
-    ), "aa4's own blocking status must still fire check 4 -- the unreachability pinned above is a property of the table, not of a broken check"
+    ), (
+        "aa4's own blocking status must still fire check 4 -- the unreachability pinned above "
+        "is a property of the table, not of a broken check"
+    )
 
 
 @pytest.mark.parametrize(
@@ -2390,7 +2396,9 @@ def _test_module_stems() -> frozenset[str]:
     already uses. A bare module name mentioned in the decision record's prose (e.g. this test
     file's own stem, named as the file containing the gate itself) must not be mistaken for a
     cited test function."""
-    stems = frozenset(p.stem for p in _ENVELOPE_BOUNDARY_REPO_ROOT.joinpath("tests").glob("test_*.py"))
+    stems = frozenset(
+        p.stem for p in _ENVELOPE_BOUNDARY_REPO_ROOT.joinpath("tests").glob("test_*.py")
+    )
     assert stems, "test module stem derivation found nothing -- vacuous derivation"
     return stems
 

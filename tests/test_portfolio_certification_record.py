@@ -61,7 +61,9 @@ from pathlib import Path
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-PHASE_NINE_DIR = REPO_ROOT / ".planning" / "phases" / "09-coverage-matrix-portfolio-certification-gate"
+PHASE_NINE_DIR = (
+    REPO_ROOT / ".planning" / "phases" / "09-coverage-matrix-portfolio-certification-gate"
+)
 RECOMMENDATION_PATH = PHASE_NINE_DIR / "09-CERTIFICATION-RECOMMENDATION.md"
 
 RECOMMENDATION_ONLY_MARKER = "RECOMMENDATION ONLY"
@@ -222,7 +224,8 @@ def test_the_section_exclusion_is_bounded_and_not_a_blanket_disable() -> None:
 
     after_section_doc = (
         f"# Doc\n\n{PRIOR_JUDGEMENTS_HEADING}\n\nNothing here.\n\n"
-        f"## 4. Next section\n\nA synthetic sentence stating the outcome was {token} historically.\n"
+        f"## 4. Next section\n\nA synthetic sentence stating the outcome was {token} "
+        f"historically.\n"
     )
     outside_after = _recommendation_text_outside_the_prior_judgements_section(after_section_doc)
     assert _contains_a_ruling_marker(outside_after), (
@@ -410,7 +413,9 @@ def _pairs_identifier_with_a_needle(text: str, identifier: str) -> tuple[str, ..
         idx = text.find(identifier, start)
         if idx == -1:
             break
-        window = lowered[max(0, idx - _PAIRING_WINDOW_CHARS) : idx + len(identifier) + _PAIRING_WINDOW_CHARS]
+        window = lowered[
+            max(0, idx - _PAIRING_WINDOW_CHARS) : idx + len(identifier) + _PAIRING_WINDOW_CHARS
+        ]
         for needle in RE_PRESENTATION_NEEDLES:
             if needle in window:
                 hits.add(needle)
@@ -751,7 +756,9 @@ def _summary_state(text: str) -> str:
     if has_verbatim:
         return "RULED" if _has_nonempty_line_after(section, VERBATIM_MARKER) else "DEFECT"
     if has_not_performed:
-        return "NOT PERFORMED" if _has_nonempty_line_after(section, NOT_PERFORMED_MARKER) else "DEFECT"
+        return (
+            "NOT PERFORMED" if _has_nonempty_line_after(section, NOT_PERFORMED_MARKER) else "DEFECT"
+        )
     return "DEFECT"
 
 

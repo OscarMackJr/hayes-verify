@@ -204,7 +204,9 @@ def test_no_writer_exists_anywhere_in_the_phase_nine_source_surface():
         found = _scan_write_capable_calls(path.read_text(encoding="utf-8"))
         if found:
             findings[path.resolve().relative_to(REPO_ROOT).as_posix()] = found
-    assert findings == {}, f"write-capable call site(s) found in the Phase 9 source surface: {findings}"
+    assert findings == {}, (
+        f"write-capable call site(s) found in the Phase 9 source surface: {findings}"
+    )
 
 
 def test_the_writer_detector_fires_on_a_synthetic_writer():

@@ -439,9 +439,8 @@ def test_the_claim_vocabulary_is_frozen_and_word_boundary_anchored() -> None:
     ), "the vocabulary self-matched a path containing this project's own package name"
 
 
-def test_the_claim_text_extractor_reads_a_block_a_blank_line_boundary_and_an_attribute_docstring() -> (
-    None
-):
+def test_the_claim_text_extractor_reads_a_block_a_blank_line_boundary_and_an_attribute_docstring(
+) -> None:
     """T-11-02-e and T-11-02-f's enforcing check. Drives `_module_level_constants` over an
     in-test Python source string (D11-13) containing: a constant with a six-line comment block
     above it; a second constant separated from that block by a blank line; a third constant with

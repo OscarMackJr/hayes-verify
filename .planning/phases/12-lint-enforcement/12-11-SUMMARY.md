@@ -223,3 +223,9 @@ None - no external service configuration required.
 ---
 *Phase: 12-lint-enforcement*
 *Completed: 2026-09-06*
+
+## Self-Check: PASSED
+
+- FOUND: `.planning/phases/12-lint-enforcement/12-11-SUMMARY.md`
+- FOUND: `de92baba21` (Task 1 commit)
+- FOUND: `b8d997cc31` (SUMMARY commit)

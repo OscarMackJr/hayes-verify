@@ -223,3 +223,41 @@ None -- no external service configuration required.
 ---
 *Phase: 12-lint-enforcement*
 *Completed: 2026-09-06*
+
+## Self-Check: PASSED
+
+Re-verified directly against the live tree after the final metadata commit, not taken on the
+plan's own word:
+
+- **W6 group closure gate.** `./.venv/Scripts/python.exe -m ruff check --select E501 --no-cache`
+  over all six `d8_*` files (`tests/d8_closure_structural_map.py`,
+  `tests/test_d8_closure_structural_map.py`, `tests/test_d8_closure_checkpoint_d4_15.py`,
+  `tests/test_d8_closure_checkpoint_d5_13.py`, `tests/test_d8_closure_records.py`,
+  `tests/test_d8_closure_interpreter_binding.py`) re-run just now: **`All checks passed!`**
+- **Repository-wide running total.** `git ls-files -- 'src/*.py' 'tests/*.py' | xargs
+  ./.venv/Scripts/python.exe -m ruff check --no-cache` re-run just now: **`Found 12 errors.`**
+  — matches the accept-nine branch's predicted phase-final residual exactly.
+- **Full suite, D12-09 run 4 of 5.** Not re-run for this self-check (orchestrator confirmed no
+  re-run needed). Citing the number actually measured during execution, from this session's own
+  background-task output (`fullsuite_12_08.log`, exit code 0): **1283 passed, 0 failed, 0 errors,
+  0 skipped, 418.89s (0:06:58)**.
+- **D4-15/D5-13 byte-identical confirmation.** `git diff -U0 41a7593233~1 --
+  tests/test_d8_closure_checkpoint_d4_15.py tests/test_d8_closure_checkpoint_d5_13.py` re-run just
+  now: every hunk (`@@ -212 +212,3`, `@@ -311 +313`, `@@ -378 +380,3` in the D4-15 file; the mirror
+  set in the D5-13 file) is confined to the shared `_summary_state` ternary, the divider-comment
+  trim, and the synthetic `both_no_partial` control string — none overlaps either file's
+  `RULING NOT PERFORMED` heading, verbatim developer-statement quote, or disposition text.
+- **Carve-out lines untouched.** `git diff -U0 ad1b41e427~1 -- tests/d8_closure_structural_map.py`
+  re-run just now: hunks at `@@ -49` and `@@ -141,6 +144,7` only — no hunk overlaps `:97` or `:101`.
+  `git diff -U0 41a7593233~1 -- tests/test_d8_closure_checkpoint_d4_15.py`: no hunk overlaps `:56`.
+- **Worktree baseline.** `git status --porcelain -- 'src/*.py' 'tests/*.py' | grep -c '^??'`
+  re-run just now: **24** (unchanged from the plan's opening measurement). Repo-wide,
+  `git status --porcelain` currently shows **250 untracked** and **7 modified tracked** paths,
+  matching the orchestrator's independent count.
+- FOUND: commit `ad1b41e427` (Task 1)
+- FOUND: commit `41a7593233` (Task 2, includes D12-09 run 4 of 5)
+- FOUND: commit `a209d78db5` (SUMMARY)
+- FOUND: commit `314c3fa060` (STATE.md/ROADMAP.md metadata)
+- FOUND: all six modified files present on disk at their expected paths.
+
+No discrepancy found between this SUMMARY's claims and the live tree at self-check time.

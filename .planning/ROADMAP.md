@@ -214,7 +214,7 @@ selected — a real sequencing constraint, not just numbering)
 - [x] 12-02-PLAN.md -- LINT-02: reflow the four `src/hayes_verify/aa4_*.py` modules, 36 lines (wave 2)
 
 **Wave 3** *(blocked on Wave 2)*
-- [ ] 12-03-PLAN.md -- LINT-02: reflow the AA4 suite support modules and the structural-map gate,
+- [x] 12-03-PLAN.md -- LINT-02: reflow the AA4 suite support modules and the structural-map gate,
       35 lines (wave 3)
 
 **Wave 4** *(blocked on Wave 3)*
@@ -309,7 +309,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14
 | 9. Coverage Matrix & Portfolio Certification Gate | v2.0 | 7/7 | Complete | 2026-09-03 |
 | 10. Envelope Boundary Agreement | v2.1 | 10/10 | Complete    | 2026-09-04 |
 | 11. Controls That Actually Enforce | v2.1 | 8/8 | Complete    | 2026-09-05 |
-| 12. Lint Enforcement | v2.1 | 2/10 | In Progress|  |
+| 12. Lint Enforcement | v2.1 | 3/10 | In Progress|  |
 | 13. Governance Coverage | v2.1 | 0/TBD | Not started | - |
 | 14. v1.0 Debt Triage | v2.1 | 0/TBD | Not started | - |
 

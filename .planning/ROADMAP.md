@@ -259,7 +259,7 @@ one stated extension for gap closure (run 6 of 6, plan `12-14`).
       coverage assertions falsifiable (wave 12)
 
 **Wave 13** *(blocked on Wave 12)*
-- [ ] 12-13-PLAN.md -- LINT-02/LINT-03: close CR-02's executable half and WR-06..WR-09 -- pin the
+- [x] 12-13-PLAN.md -- LINT-02/LINT-03: close CR-02's executable half and WR-06..WR-09 -- pin the
       137-file / 345-violation ungated `scripts/` remainder the repo-wide config governs, harden
       the `git ls-files` surface derivation, and narrow two overstated claims (wave 13)
 
@@ -331,7 +331,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14
 | 9. Coverage Matrix & Portfolio Certification Gate | v2.0 | 7/7 | Complete | 2026-09-03 |
 | 10. Envelope Boundary Agreement | v2.1 | 10/10 | Complete    | 2026-09-04 |
 | 11. Controls That Actually Enforce | v2.1 | 8/8 | Complete    | 2026-09-05 |
-| 12. Lint Enforcement | v2.1 | 12/14 | In Progress|  |
+| 12. Lint Enforcement | v2.1 | 13/14 | In Progress|  |
 | 13. Governance Coverage | v2.1 | 0/TBD | Not started | - |
 | 14. v1.0 Debt Triage | v2.1 | 0/TBD | Not started | - |
 

@@ -336,11 +336,11 @@ None - no external service configuration required.
   reflowed, no `# noqa` was added, and no claim in the shipped code implies `ruff check .` now
   passes -- it does not, and the shipped docstring says so twice.
 - Full-suite verification (`./.venv/Scripts/python.exe -m pytest -q`) was launched in the
-  background at close of this plan; its result was not required to gate this plan's own
-  acceptance criteria (both scoped `pytest` invocations above already report the plan's full
-  success condition), and per the memory note on 8.5-30 min full-suite runtime variance, its
-  completion is left for the phase-level orchestrator's own gate rather than blocking this
-  plan's commit sequence.
+  background at close of this plan and completed before state updates finished:
+  **1291 passed, 0 failed in 392.72s (0:06:32)**. Not required to gate this plan's own
+  acceptance criteria (both scoped `pytest` invocations above already reported the plan's full
+  success condition before the background run finished), but confirms nothing outside this
+  plan's single-file surface regressed.
 
 ---
 *Phase: 12-lint-enforcement*

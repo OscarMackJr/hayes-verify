@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: Maintenance/Cleanup
-status: executing
-stopped_at: Completed 12-12-PLAN.md (WR-01..05 closed)
-last_updated: "2026-09-06T14:12:07.061Z"
+status: completed
+stopped_at: Completed 12-13-PLAN.md (CR-02 executable half, WR-06..09 closed)
+last_updated: "2026-09-06T14:38:41.296Z"
 last_activity: 2026-09-06
 progress:
   total_phases: 12
   completed_phases: 11
   total_plans: 109
-  completed_plans: 107
-  percent: 98
+  completed_plans: 108
+  percent: 99
 ---
 
 # Project State
@@ -30,8 +30,8 @@ re-presented. Phases continue from 10.
 ## Current Position
 
 Phase: 12 (lint-enforcement) — EXECUTING
-Plan: 3 of 14
-Status: Ready to execute
+Plan: 13 of 14 (13 SUMMARY.md files on disk: 12-01..12-13)
+Status: Plan 12-13 complete; 12-14 remains
 
 Phase 12 planned 2026-09-05: research → pattern map → 10 plans in 10 sequential waves (concurrent
 pytest is unsafe here; the fixed `--basetemp=.pytest-temp` collides). Plan-checker: 0 blockers,
@@ -202,6 +202,7 @@ Last activity: 2026-09-06
 | Phase 12 P10 | 50min | 2 tasks | 2 files |
 | Phase 12 P11 | 20min | 2 tasks | 1 files |
 | Phase 12 P12 | 25min | 3 tasks | 1 files |
+| Phase 12 P13 | 55min | 3 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -264,6 +265,7 @@ New decisions accumulate below this line as the next milestone executes.
 - [Phase 12-10]: Completed 12-LINT-MEASUREMENT.md: T-1-11 confirmation, W6 re-derivation (47/6/52/99/123/25/8.7x), D12-20's three irreducible lines and Q12-A's nine accept-nine markers each in full five-part disposition form, a distinct third exemption class (16-line pycodestyle carve-out, not debt), and three named accepted residuals. Phase-final residual confirmed at exactly 12 (all named); D12-09 run 5 of 5 green at 1289 passed/0 failed/446.49s, closing the five-run budget exactly. LINT-01/02/03 all marked Complete.
 - [Phase 12-11]: _selects_e501 composes _ruff_config_offenders directly instead of duplicating its suppression-key list, so the two predicates cannot silently diverge; pyproject.toml left untouched per the 2026-09-06 developer ruling that its repo-wide reach is dispositioned in writing by plan 12-14, not narrowed here
 - [Phase 12-12]: WR-01's exempt form pinned to def <name>() -> ( (the measured return-type-continuation form), superseding 12-REVIEW.md's def <name>(): suggested fix which was wrong for this tree; WR-03's marker-citation pin uses a sorted tuple (not frozenset) because stream_adapter_ruby.py cites the same test twice (9 occurrences, 8 distinct pairs); WR-04's d8_ population declared independently of tracked, never by comprehension over it
+- [Phase ?]: [Phase 12-13]: CR-02's executable half closed -- ungated-surface pin (137/345/94, two independent routes agreeing) makes the config's repo-wide E501 reach and the gate's src/+tests/ reach one invariant; sweep uses only _is_single_unsplittable_token, never _is_exempt_line (D12-20/Q12-A never ruled on scripts/). WR-06/08/09 closed: tab/wide-char display-width assumption pinned, dynamic-import gap narrowed not closed plus import_module/__import__ block, third-exemption-class docstring restated to match the predicate. _git_ls_files hardened (timeout=30, GIT_-var env strip). pyproject.toml and scripts/ untouched. Full suite 1291 passed, 0 failed.
 
 ### Pending Todos
 
@@ -396,8 +398,8 @@ frontmatter field, which is the field the scanner reads. Known deferred items at
 
 ## Session Continuity
 
-Last session: 2026-09-06T14:12:07.023Z
-Stopped at: Completed 12-12-PLAN.md (WR-01..05 closed)
+Last session: 2026-09-06T14:38:41.274Z
+Stopped at: Completed 12-13-PLAN.md (CR-02 executable half, WR-06..09 closed)
 gated against drift over all 40 degradation cases; fixture-coverage gate widened to both
 portfolio test files, exemption marker honoured both directions, `== 5` pin replaced with a floor
 plus an enclosing-function superset assertion); both Phase 9 file edits disclosed in

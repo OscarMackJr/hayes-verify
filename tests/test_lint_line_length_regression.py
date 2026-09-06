@@ -196,14 +196,38 @@ def _over_length_line_numbers(text: str, limit: int = 100) -> list[int]:
 
 
 def _ungated_tracked_python_surface() -> set[str]:
-    """Every tracked `.py` file (`_git_ls_files("*.py")`) minus `_tracked_python_surface()` --
-    the set the project-root `[tool.ruff.lint] extend-select = ["E501"]` (`pyproject.toml`)
-    governs and this gate does not sweep. This is the boundary CR-02 found unstated: the config's
-    repository-wide reach and this gate's `src/`+`tests/` reach were two independent numbers that
-    happened to be measured on the same day, never checked as one invariant (plan `12-13` Task 2,
-    T-12G-17).
+    """Every tracked `.py` file the project-root `[tool.ruff.lint] extend-select = ["E501"]`
+    (`pyproject.toml`) governs and this gate does not sweep, derived from an *independent*
+    exclude pathspec (`git ls-files -- :(exclude)src/*.py :(exclude)tests/*.py *.py`) rather
+    than as `all - gated`.
+
+    GW-01: constructing this set by subtraction (`set(_git_ls_files("*.py")) -
+    _tracked_python_surface()`) would make `test_the_gate_surface_and_the_ruff_config_reach_
+    agree`'s totality (`gated | ungated == all_tracked`) and disjointness (`not (gated &
+    ungated)`) assertions true *by definition* of set difference, for any pathspec narrowing of
+    the same tracked index -- neither assertion could ever fail, on any input. That test names
+    those two assertions "the executable statement of the boundary itself"; a boundary claim an
+    assertion cannot fail is not a control, it is a restatement of how one of its operands was
+    built (the same defect class WR-04 closed four commits earlier in this phase, for a
+    different pair of sets). Deriving this surface from its own independent pathspec instead
+    means a tracked `.py` file matched by *neither* `_tracked_python_surface`'s `src/*.py`/
+    `tests/*.py` pathspec nor this function's exclude pathspec is possible in principle, and
+    `test_the_gate_surface_and_the_ruff_config_reach_agree`'s totality assertion is what would
+    catch it -- Task 2 of plan `12-17` observed that assertion fail red under a monkeypatched
+    fabricated path, which the pre-fix subtraction-built version could never have done.
+
+    This is the boundary CR-02 found unstated: the config's repository-wide reach and this
+    gate's `src/`+`tests/` reach were two independent numbers that happened to be measured on
+    the same day, never checked as one invariant (plan `12-13` Task 2, T-12G-17).
     """
-    return set(_git_ls_files("*.py")) - _tracked_python_surface()
+    surface = set(_git_ls_files(":(exclude)src/*.py", ":(exclude)tests/*.py", "*.py"))
+    assert len(surface) >= _PINNED_UNGATED_FILE_FLOOR, (
+        f"independently-derived ungated surface has only {len(surface)} entries, fewer than "
+        f"the pinned floor of {_PINNED_UNGATED_FILE_FLOOR} -- this gate would consider less of "
+        "the repository ungated than it claims to; a redirected or truncated git index is one "
+        "way this can happen"
+    )
+    return surface
 
 
 # ---- Task 2 of plan 12-13: CR-02's boundary pin -- the ungated remainder the repo-wide config
@@ -727,13 +751,23 @@ def test_the_gate_surface_and_the_ruff_config_reach_agree() -> None:
     today because of these 345 lines; this test pins the boundary and the count so neither can
     grow silently -- it does not fix them, and it must not be read as saying the repository is
     lint-clean.
+
+    GW-01, closed by plan `12-17`: `gated` and `ungated` below now come from two *independent*
+    pathspecs (`_tracked_python_surface`'s `src/*.py`/`tests/*.py` and
+    `_ungated_tracked_python_surface`'s own exclude pathspec), not from `ungated = all_tracked -
+    gated`. Deriving `ungated` by subtraction would make item 1's totality and disjointness
+    assertions true *by definition* of set difference for any pathspec narrowing of the same
+    tracked index -- neither could ever fail, on any input, which is the defect this replaces.
+    With two independent pathspecs, a tracked `.py` file matched by *neither* fails the totality
+    assertion, and a file matched by both fails the disjointness assertion.
     """
     gated = _tracked_python_surface()
     ungated = _ungated_tracked_python_surface()
     all_tracked = set(_git_ls_files("*.py"))
 
-    # 1. The boundary is total and disjoint -- the executable statement of the boundary itself;
-    # the counts below are the disposition.
+    # 1. The boundary is total and disjoint -- now an assertion that can fail, because `gated`
+    # and `ungated` are derived from two independent pathspecs rather than one being built as
+    # `all_tracked - gated`. The counts below are the disposition.
     assert gated | ungated == all_tracked, (
         "the gated and ungated surfaces no longer union to every tracked .py file -- the "
         "boundary between what the config governs and what this gate sweeps is no longer total"
@@ -742,6 +776,20 @@ def test_the_gate_surface_and_the_ruff_config_reach_agree() -> None:
         "the gated and ungated surfaces overlap -- the boundary between what the config governs "
         "and what this gate sweeps is no longer disjoint"
     )
+
+    # Non-vacuity, mandatory (GW-01's own closed hole): the identical two operations applied to
+    # a synthetic pair of surfaces that neither covers nor partitions the whole must report
+    # exactly that -- a union that does not cover the whole, and a non-empty intersection --
+    # proving these operations discriminate rather than being tautologies of how `ungated` was
+    # built. Under the pre-fix `all_tracked - gated` construction there is no synthetic input
+    # that could ever fail the real assertions above; this control exercises the operations
+    # directly instead.
+    synthetic_all = {"a.py", "b.py", "c.py"}
+    synthetic_gated = {"a.py"}
+    synthetic_ungated_incomplete = {"b.py"}
+    synthetic_ungated_overlapping = {"a.py", "b.py"}
+    assert synthetic_gated | synthetic_ungated_incomplete != synthetic_all
+    assert synthetic_gated & synthetic_ungated_overlapping
 
     # 2. The remainder is where the record says it is.
     not_under_scripts = sorted(entry for entry in ungated if not entry.startswith("scripts/"))

@@ -101,7 +101,8 @@ PRESENCE_STATES: Final[tuple[str, str, str]] = ("DECLARED", "DECLARED_NULL", "NO
 # The envelope schema's own read_state enum.
 READ_STATES: Final[tuple[str, str]] = ("RESOLVED", "BLOCKED")
 
-# Duplicated from portfolio_certification_gate.RECORDED_STATUS_FIELD_PATH, never imported -- the same import-closure
+# Duplicated from portfolio_certification_gate.RECORDED_STATUS_FIELD_PATH, never imported --
+# the same import-closure
 # reason ENVELOPE_SCHEMA_VERSION/STREAM_IDS/MODULE_NAME_BY_STREAM/READ_STATES above are already
 # duplicated (D10-05). Cross-checked against the gate's own copy, by `==` against the other
 # module's value rather than a hand-written literal, by
@@ -171,11 +172,12 @@ def _envelope_boundary_ok(envelope: Any, expected_stream_id: str) -> bool:
     # entries through, silently narrower than the certification gate's own check 4 (v2.0 audit
     # GAP-1 / verifier W-2: "never raises" and "fails closed" are different properties, and this
     # module's prior check satisfied only the first). This is the matrix half of D10-01's strict
-    # union with `portfolio_certification_gate._certification_refusal_for_stream`'s own status-entry-count check, using
+    # union with `portfolio_certification_gate._certification_refusal_for_stream`'s own
+    # status-entry-count check, using
     # the same comprehension variable name (`entry`) so plan 10-03's field-read collector sees no
     # spurious asymmetry. Enforcing tests: tests/test_portfolio_envelope_boundary_agreement.py::
-    # test_the_envelope_boundary_predicates_agree_on_every_degradation_case[stream_recorded_state__empty]
-    # and [stream_recorded_state__degenerate], with
+    # test_the_envelope_boundary_predicates_agree_on_every_degradation_case
+    # [stream_recorded_state__empty] and [stream_recorded_state__degenerate], with
     # ::test_the_envelope_boundary_predicates_both_accept_a_clean_envelope as the boundary control.
     stream_recorded_state = envelope.get("stream_recorded_state")
     if not isinstance(stream_recorded_state, list):
@@ -194,7 +196,8 @@ def _envelope_boundary_ok(envelope: Any, expected_stream_id: str) -> bool:
     # the envelope outright: an anchor could be made to look non-durable by *deleting* two fields,
     # the mirror image of the CR-02 defect the gate already fixed in the other direction (v2.0
     # audit GAP-1 / verifier W-2). This is the matrix half of D10-01's strict union with
-    # `portfolio_certification_gate._certification_refusal_for_stream`'s own anchor member-type check, using the same local name
+    # `portfolio_certification_gate._certification_refusal_for_stream`'s own anchor member-type
+    # check, using the same local name
     # (`anchor_status`) so plan 10-03's field-read collector sees no spurious asymmetry. This
     # boundary read takes no default, unlike `_build_column`'s reporting read below, which stays
     # unreachable-for-degraded-input rather than removed (removing it would change the emitted

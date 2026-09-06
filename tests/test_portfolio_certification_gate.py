@@ -316,10 +316,10 @@ def test_every_certification_reason_code_carries_its_own_name_as_its_value():
     assert CERTIFICATION_STREAM_EVIDENCE_INCOMPLETE in CERTIFICATION_REASON_CODES
 
 
-# ===================================================================================================
+# ==================================================================================================
 # Plan 09-05 Task 1: one dedicated driving test per certification reason code, plus D9-09 part 3's
 # three monitored-fact tests that keep the fixture-only arms honest rather than narrated.
-# ===================================================================================================
+# ==================================================================================================
 
 
 def test_the_gate_refuses_aa4_as_blocked_by_its_own_recorded_status(envelopes):
@@ -446,11 +446,11 @@ def test_the_measured_anchor_durability_of_the_three_streams_is_pinned(envelopes
     }, measured
 
 
-# ===================================================================================================
+# ==================================================================================================
 # Plan 09-05 Task 2: D9-09's capability controls (each fixture-only arm proven capable of firing,
 # and the non-refusing arm proven reachable at all) and D9-11's bidirectional disjointness, plus the
 # D8-10 consumption test proving no refusal rests on another stream's authority.
-# ===================================================================================================
+# ==================================================================================================
 
 
 def _permissive_refusal_skipping_the_read_state_check(envelope, expected_stream_id):
@@ -633,7 +633,9 @@ def test_the_certification_vocabulary_is_disjoint_from_every_streams_vocabulary(
     assert CERTIFICATION_OUTCOMES.isdisjoint(stream_union)
 
 
-def _disjointness_offenders(one_code_set: frozenset[str], other_code_set: frozenset[str]) -> frozenset[str]:
+def _disjointness_offenders(
+    one_code_set: frozenset[str], other_code_set: frozenset[str]
+) -> frozenset[str]:
     """The intersection the test above relies on being empty (`isdisjoint`), rewritten to report
     *what* collides rather than only whether it does -- so the control below can assert the
     collision was actually found, not merely that a boolean changed."""
@@ -666,12 +668,12 @@ def test_the_disjointness_check_fires_on_a_deliberately_colliding_code():
     )
 
 
-# ===================================================================================================
+# ==================================================================================================
 # Phase 9 remediation of 09-REVIEW.md's three critical findings (CR-01, CR-02, CR-03): the
 # fail-open paths the post-phase code review found in `_certification_refusal_for_stream`, each
 # closed with its own driving test, and each of those tests observed RED against the unrepaired
 # gate first. Dispositioned by the developer on 2026-09-03: fix all three now, as remediation.
-# ===================================================================================================
+# ==================================================================================================
 
 
 def _clean_envelope(stream_id: str, *, anchor: dict | None = None) -> dict:
@@ -761,7 +763,8 @@ def test_a_read_state_outside_the_schema_enum_is_refused_rather_than_evaluated(c
     the stream had been read successfully. Under this module's own stated threat model (its
     docstring calls the three envelopes "untrusted data arriving from outside this module's own
     capability boundary") an unrecognised read state is precisely the input the gate must refuse.
-    The sibling module already gets this right at `portfolio_coverage_matrix._envelope_boundary_ok`'s read_state enum check."""
+    The sibling module already gets this right at
+    `portfolio_coverage_matrix._envelope_boundary_ok`'s read_state enum check."""
     from hayes_verify.portfolio_certification_gate import _certification_refusal_for_stream
 
     envelope = _clean_envelope("aa4")
@@ -815,7 +818,8 @@ def test_an_envelope_declaring_one_streams_id_and_anothers_module_is_refused(env
     own `MODULE_NAME` -- and was read by no code path in the module. A `Final`-annotated,
     test-cross-checked table that enforces nothing is exactly the shape CLAUDE.md's threat-model
     rule exists to catch: it reads like a control until someone greps for its use. The sibling
-    matrix refuses this identical shape at `portfolio_coverage_matrix._envelope_boundary_ok`'s module binding check, using the same
+    matrix refuses this identical shape at
+    `portfolio_coverage_matrix._envelope_boundary_ok`'s module binding check, using the same
     table. This is also the case `tests/test_portfolio_coverage_matrix.py` intended to write and did
     not (09-REVIEW.md WR-02)."""
     from hayes_verify.portfolio_certification_gate import _certification_refusal_for_stream

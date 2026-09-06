@@ -258,16 +258,42 @@ Phase 12 top checklist line (first 6 chars)        -> "- [ ] "  (unticked, as re
 - **Verification:** `difflib` unified diff over line-ending-normalized content shows exactly the
   two intended changes and nothing else; line count unchanged (383 before, 383 after).
 
+**3. [Rule 1 - Bug] `gsd-sdk query roadmap.update-plan-progress 12` ticked the Phase 12 checkbox and appended a completion date, contradicting this plan's own binding constraint**
+- **Found during:** State-updates step, immediately after calling `roadmap update-plan-progress 12`
+- **Issue:** The verb's own documented purpose is "Updates ROADMAP.md progress table row with PLAN
+  vs SUMMARY counts." Its actual effect also changed the top-level Phase 12 checklist line from
+  `- [ ]` to `- [x]` and appended `(completed 2026-09-06)` to the end of the parenthetical this
+  plan had just finished writing — both direct violations of this plan's Task 3 instruction ("Do
+  **not** tick the Phase 12 checkbox itself. Re-verification decides phase completion, not this
+  plan.") and of the acceptance criterion requiring the checkbox to stay `- [ ]`. Re-read
+  immediately after the call, per this plan's own re-read-after-every-write discipline, rather than
+  trusted from the tool's `{"updated": true, ..., "complete": true}` return value.
+- **Fix:** Reverted both changes via a targeted binary-mode byte replacement (the same technique
+  Deviation 1 used, since the same bare-`\r` line is involved): the checkbox restored to `- [ ]`,
+  and the `(completed 2026-09-06)` suffix removed, leaving the rest of the parenthetical — the
+  execution date, the 1291-passed figure, and the `ruff check .` still-fails honesty clause — intact
+  exactly as Task 3 wrote it.
+- **Files modified:** `.planning/ROADMAP.md`
+- **Verification:** `grep -c "^- \[x\] \*\*Phase 12" ROADMAP.md` → `0`;
+  `grep -c "^- \[ \] \*\*Phase 12" ROADMAP.md` → `1`; `grep -c "(completed 2026-09-06)"` in the
+  Phase 12 line → `0`; `grep -c "still fails"` → `1` (unaffected). The Wave 11-14 block's own four
+  ticked boxes and the `**Plans**:`/`**Wave N**` per-plan checkmarks that `roadmap
+  update-plan-progress` is actually meant to maintain were confirmed unaffected by both the
+  original call and the revert.
+- **Committed in:** part of the final metadata commit below (not a separate task commit, since this
+  was corrected during the state-updates step, after Task 3's own commit had already landed).
+
 ---
 
-**Total deviations:** 2 (1 Rule 3 blocking-tooling workaround, 1 observation with no code/content
-impact). **Impact on plan:** No scope creep. Both are confined to the mechanics of editing
-`ROADMAP.md`'s pre-existing mixed line-ending convention; the resulting content is correct and
-verified against a normalized diff.
+**Total deviations:** 3 (1 Rule 3 blocking-tooling workaround, 1 observation with no code/content
+impact, 1 Rule 1 bug in a `gsd-sdk` verb caught and reverted before the final commit). **Impact on
+plan:** No scope creep. All three are confined to the mechanics of editing `ROADMAP.md` and to a
+tooling overreach this plan's own re-read discipline caught immediately; the resulting content
+matches Task 3's own acceptance criteria exactly.
 
 ## Issues Encountered
 
-None beyond the two items recorded under Deviations above.
+None beyond the three items recorded under Deviations above.
 
 ## User Setup Required
 
@@ -309,15 +335,54 @@ progress:
 ```
 Body: `Plan: 13 of 14 (13 SUMMARY.md files on disk: 12-01..12-13)`
 
-**After** `state.advance-plan` (`{"advanced": true, "previous_plan": 13, "current_plan": 14,
-"total_plans": 14}`) and `state.update-progress` (`{"updated": false, "reason": "Progress field
-not found in STATE.md"}` — a no-op against the frontmatter, confirmed by re-reading it):
-frontmatter `progress:` block is **unchanged** (still `completed_plans: 108`, `percent: 99`) —
-`state.update-progress` did not rederive from SUMMARY presence in this run, contrary to this
-project's own MEMORY.md note about that verb; investigated and confirmed a genuine no-op, not a
-silent milestone-completion flip. Body's `Plan:` line updated to `14 of 14`. `status:` remains
-`executing`, not `completed`, at both checkpoints. Final state (after the remaining `state.*` calls
-below) is recorded in the next commit's diff.
+**After `state.advance-plan`** (`{"advanced": true, "previous_plan": 13, "current_plan": 14,
+"total_plans": 14}`): frontmatter `progress:` block unchanged; body's `Plan:` line updated to
+`14 of 14`.
+
+**After the first `state.update-progress` call** (made before `12-14-SUMMARY.md` existed on disk):
+`{"updated": false, "reason": "Progress field not found in STATE.md"}` — genuinely a no-op,
+confirmed by re-reading the frontmatter (still `completed_plans: 108`, `percent: 99`).
+
+**After the second `state.update-progress` call** (made after `12-14-SUMMARY.md` was written and
+committed): the same `{"updated": false, "reason": "Progress field not found in STATE.md"}` return
+value, but the frontmatter had in fact changed:
+```yaml
+progress:
+  total_phases: 12
+  completed_phases: 12
+  total_plans: 109
+  completed_plans: 109
+  percent: 100
+```
+The verb's return value and its actual file effect disagree — a second, milder instance of the
+same class of unreliability `roadmap.update-plan-progress` showed later (see Deviation 3). Verified
+this is an accurate reflection, not a false completeness claim: `total_phases: 12` counts phase
+*directories* (`.planning/phases/01-...` through `12-...`), and all 12 now have every plan's
+SUMMARY on disk — phases 13-14 are roadmapped but have no phase directory yet, so they are
+correctly excluded from this count rather than silently marked done.
+
+**After `state.record-metric`, `state.add-decision`, `state.record-session`:** all three reported
+`recorded`/`added: true` and were re-confirmed by reading the relevant STATE.md section afterward
+(Performance Metrics table gained a `Phase 12 P14` row; Decisions section gained the
+`[Phase 12-14]` entry; `stopped_at` updated to name this plan).
+
+**Final frontmatter state, re-read after every call in this section:**
+```yaml
+status: executing
+stopped_at: Completed 12-14-PLAN.md (CR-02 written half closed; every 12-REVIEW.md finding
+  dispositioned; full-suite run 6 of 6, 1291 passed)
+progress:
+  total_phases: 12
+  completed_phases: 12
+  total_plans: 109
+  completed_plans: 109
+  percent: 100
+```
+`status:` is `executing` at every checkpoint in this plan, never `completed` — the milestone-level
+flip this plan's hard constraint 5 warns against did **not** occur. `percent: 100` reflects that
+all currently-planned phases (01-12) are fully executed, which is true; it does not claim the
+milestone (v2.1, which also needs unplanned phases 13-14) is complete, and nothing in this file's
+body asserts that either.
 
 ---
 *Phase: 12-lint-enforcement*

@@ -653,8 +653,12 @@ def test_the_anchor_recommendation_states_the_fragility_and_the_action_not_taken
     )
     text = _ANCHOR_RECOMMENDATION_PATH.read_text(encoding="utf-8")
 
-    assert _RUBY_PINNED_COMMIT in text, "the Ruby pinned commit is not named by its full 40-char name"
-    assert _CPP3_PINNED_COMMIT in text, "the C++ pinned commit is not named by its full 40-char name"
+    assert _RUBY_PINNED_COMMIT in text, (
+        "the Ruby pinned commit is not named by its full 40-char name"
+    )
+    assert _CPP3_PINNED_COMMIT in text, (
+        "the C++ pinned commit is not named by its full 40-char name"
+    )
     assert _ANCHORING_WORKTREE in text, "the anchoring worktree is not named"
 
     lowered = text.lower()

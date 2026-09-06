@@ -418,7 +418,10 @@ def test_the_transcribed_records_are_byte_faithful():
         "schemas/aa4_one_run_authorization.json",
         "schemas/aa4_d8_closure_record.json",
     ):
-        assert envelope["detail"]["transcribed_records"][path] == raw_snapshot["artifacts"][path]["parsed"]
+        assert (
+            envelope["detail"]["transcribed_records"][path]
+            == raw_snapshot["artifacts"][path]["parsed"]
+        )
 
     assert set(envelope["detail"]["blob_sha256_by_artifact"]) == set(module.ARTIFACT_PATHS)
 

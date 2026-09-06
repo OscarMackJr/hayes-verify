@@ -608,7 +608,8 @@ def test_the_layer_created_no_ref_naming_any_pinned_stream_commit():
 # at planning time (07-09-PLAN.md <interfaces>):
 #   - 40 hex `f`s: no such object -> NOT_FOUND -> PORT_*_CITATION_UNRESOLVED
 #   - "0000": matches many objects (>1 at planning time; asserted as "greater than 1", never the
-#     count, since it will drift as the object store grows) -> AMBIGUOUS -> PORT_*_CITATION_AMBIGUOUS
+#     count, since it will drift as the object store grows) -> AMBIGUOUS
+#     -> PORT_*_CITATION_AMBIGUOUS
 #   - "--upload-pack=x": refused by `_require_object_name` before it ever reaches git's argv
 #     -> MALFORMED -> PORT_*_CITATION_MALFORMED
 
@@ -679,7 +680,9 @@ def test_an_ambiguous_cited_prefix_yields_its_own_distinct_code():
     assert envelope["read_state"] == "BLOCKED"
     assert envelope["primary_reason"] == "PORT_CPP3_CITATION_AMBIGUOUS"
     assert envelope["primary_reason"] != "PORT_CPP3_CITATION_UNRESOLVED"
-    ambiguous_citation = next(c for c in envelope["citations"] if c["cited_by_field"] == target_field)
+    ambiguous_citation = next(
+        c for c in envelope["citations"] if c["cited_by_field"] == target_field
+    )
     assert ambiguous_citation["match_count"] > 1
 
 
@@ -1024,7 +1027,8 @@ def test_the_three_streams_do_not_collapse_onto_one_vocabulary(envelopes):
     assert _collapse_offenders(envelope_by_stream) == []
 
     recorded_state_lengths = tuple(
-        len(envelope_by_stream[stream_id]["stream_recorded_state"]) for stream_id in reader_module.STREAM_IDS
+        len(envelope_by_stream[stream_id]["stream_recorded_state"])
+        for stream_id in reader_module.STREAM_IDS
     )
     assert recorded_state_lengths == (5, 3, 7)
 

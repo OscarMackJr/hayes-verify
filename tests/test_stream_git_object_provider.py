@@ -133,7 +133,9 @@ def test_malformed_object_name_is_refused_before_subprocess_is_reached(monkeypat
     """The boundary raises. T-7-01's enforcing check."""
 
     def _fail_if_called(*args, **kwargs):
-        pytest.fail(f"subprocess.run must not be invoked for a malformed object name: {candidate!r}")
+        pytest.fail(
+            f"subprocess.run must not be invoked for a malformed object name: {candidate!r}"
+        )
 
     monkeypatch.setattr(subprocess, "run", _fail_if_called)
 
@@ -286,7 +288,8 @@ def test_nine_citations_are_collected_individually():
     "stream_id,citation",
     _ABBREVIATED_CITATIONS,
     ids=[
-        f"{stream_id}:{citation['cited_by_field']}" for stream_id, citation in _ABBREVIATED_CITATIONS
+        f"{stream_id}:{citation['cited_by_field']}"
+        for stream_id, citation in _ABBREVIATED_CITATIONS
     ],
 )
 def test_each_recorded_abbreviation_expands_to_exactly_one_object(stream_id, citation):
@@ -360,7 +363,9 @@ def test_a_path_absent_at_the_pinned_commit_is_a_governed_absence_not_a_raise():
     """D-05: a missing path at a valid commit classifies, it never raises."""
     aa4 = _MANIFEST_DATA["streams"]["aa4"]
     result = read_blob_at(
-        aa4["commit"], "schemas/this_path_does_not_exist_anywhere.json", repository_root=REPOSITORY_ROOT
+        aa4["commit"],
+        "schemas/this_path_does_not_exist_anywhere.json",
+        repository_root=REPOSITORY_ROOT,
     )
     assert result["blob_present"] is False
     assert result["blob_sha256"] == ""

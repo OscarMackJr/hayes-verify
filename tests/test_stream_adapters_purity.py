@@ -48,7 +48,9 @@ ADAPTERS: tuple[tuple[Path, str], ...] = (
     (SRC / "stream_adapter_cpp3.py", "hayes_verify.stream_adapter_cpp3"),
 )
 
-_PROVIDER_TARGETS = frozenset({"hayes_verify.stream_git_object_provider", "stream_git_object_provider"})
+_PROVIDER_TARGETS = frozenset(
+    {"hayes_verify.stream_git_object_provider", "stream_git_object_provider"}
+)
 
 
 # ---- The analyser-identity check: this IS the proved analyser, never a copy -------------------
@@ -62,7 +64,8 @@ def test_the_helpers_are_imported_not_copied():
     The two forbidden needles are assembled from fragments at call time, never written as a
     contiguous literal, because this file's own source necessarily discusses both helper names --
     a literal `"def " + "assert_pure"` written whole would make this test its own first offender,
-    mirroring `tests/test_stream_phase_governance.py`'s `_assemble_approver_domain_token` discipline.
+    mirroring `tests/test_stream_phase_governance.py`'s `_assemble_approver_domain_token`
+    discipline.
     """
     source = Path(__file__).read_text(encoding="utf-8")
     def_keyword = "def" + " "

@@ -334,7 +334,9 @@ def test_a_full_layer_run_leaves_every_one_of_the_eighteen_objects_byte_identica
     after_attestation = _repository_attestation(REPOSITORY_ROOT)
 
     hash_diffs = _compare(before, after)
-    assert hash_diffs == [], f"a full layer run mutated at least one of the 18 objects: {hash_diffs}"
+    assert hash_diffs == [], (
+        f"a full layer run mutated at least one of the 18 objects: {hash_diffs}"
+    )
 
     attestation_diffs = _compare(before_attestation, after_attestation)
     assert attestation_diffs == [], (
@@ -346,7 +348,10 @@ def test_a_full_layer_run_leaves_every_one_of_the_eighteen_objects_byte_identica
     )
     hex_digits = frozenset("0123456789abcdef")
     for key, value in before.items():
-        assert isinstance(value, str) and len(value) == 64 and all(c in hex_digits for c in value), (
+        is_valid_sha256 = (
+            isinstance(value, str) and len(value) == 64 and all(c in hex_digits for c in value)
+        )
+        assert is_valid_sha256, (
             f"{key}: {value!r} is not a 64-character lowercase hexadecimal sha256"
         )
 

@@ -74,8 +74,8 @@ def _real_provider() -> StreamObjectSnapshotProvider:
 def _real_seam():
     """Wraps the real `StreamObjectSnapshotProvider` and injects the two manifest-pinned anchor
     fields the provider itself cannot derive (D7-02's own `worktree`-verb-exclusion rationale) --
-    exactly the "arrive through the snapshot" shape `stream_adapter_cpp3.build_cpp3_stream_envelope`'s
-    docstring names."""
+    exactly the "arrive through the snapshot"
+    shape `stream_adapter_cpp3.build_cpp3_stream_envelope`'s docstring names."""
     provider = _real_provider()
     manifest_anchor = _manifest_data()["streams"]["cpp3"]["anchor"]
 
@@ -700,9 +700,11 @@ def test_a_record_that_no_longer_declares_review_git_blob_oid_diverges():
     """CR-01 (`07-VERIFICATION.md` § Post-Review Corrections). Before plan 08-01 Task 2's repair,
     `declared_fields` unions the parsed record's `required_evidence_commits` keys with the
     unconditional literal `{"review_git_blob_oid"}` -- never checked against the record itself. A
-    record that drops `review_git_blob_oid` entirely still produces a byte-identical `declared_fields`
+    record that drops `review_git_blob_oid` entirely still produces a byte-identical
+    `declared_fields`
     set, so `PORT_CPP3_CITATION_SET_DIVERGED` was measured structurally incapable of firing for that
-    field. This test was observed RED against the unrepaired adapter before plan 08-01 Task 2 landed;
+    field. This test was observed RED against the unrepaired adapter before plan 08-01 Task 2
+    landed;
     that RED observation is recorded verbatim in `08-01-SUMMARY.md` § RED Observation. Do not soften
     this docstring's wording later -- it is the durable record."""
     snapshot = _good_snapshot()

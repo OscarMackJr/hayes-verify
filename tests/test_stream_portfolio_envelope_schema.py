@@ -8,6 +8,9 @@ from jsonschema.exceptions import ValidationError
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = REPO_ROOT / "schemas" / "stream_portfolio_envelope.schema.json"
+_CPP3_ARTIFACT_PATH = (
+    "generated/cpp-benchmark/cpp3/roadmap-closeout-review/cpp3_roadmap_closeout_review.json"
+)
 
 
 def _schema() -> dict:
@@ -16,7 +19,11 @@ def _schema() -> dict:
 
 def _anchor_status(*, reachable: bool, anchoring_worktree: str | None) -> dict:
     return {
-        "commit": "c40a4eb8cbd78d1023c51e7f59a9b447a130fd8b" if reachable else "b51c050f639b1c8dfe9440296021b928f6f8aec6",
+        "commit": (
+            "c40a4eb8cbd78d1023c51e7f59a9b447a130fd8b"
+            if reachable
+            else "b51c050f639b1c8dfe9440296021b928f6f8aec6"
+        ),
         "reachable_from_ref": reachable,
         "containing_refs": ["refs/tags/v1.0.1"] if reachable else [],
         "is_ancestor_of_head": reachable,
@@ -109,7 +116,7 @@ def _blocked_record() -> dict:
         "read_state": "BLOCKED",
         "stream_recorded_state": [
             {
-                "declared_by": "generated/cpp-benchmark/cpp3/roadmap-closeout-review/cpp3_roadmap_closeout_review.json",
+                "declared_by": _CPP3_ARTIFACT_PATH,
                 "field_path": "status",
                 "value": "COMPLETE",
             }

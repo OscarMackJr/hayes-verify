@@ -448,11 +448,21 @@ divergent lines.
 
 ## Section: Q12-A — the nine over-length `enforced-by:` marker lines
 
-**RULING NOT PERFORMED** (as of this document's creation by Task 1). This plan's Task 3 is a
-`checkpoint:decision` with `gate="blocking-human"`; it is never auto-approvable regardless of
-`workflow.auto_advance`, per CLAUDE.md § Human checkpoints. This section is filled with the
-developer's verbatim ruling by Task 3, in its own commit — not by this task, and not by any agent
-inference in advance of that ruling.
+**Q12-A ruling recorded, 2026-09-05.**
+
+This checkpoint (plan `12-01` Task 3, `checkpoint:decision`, `gate="blocking-human"`) was genuinely
+performed. It was presented to the developer during the `/gsd:plan-phase 12` orchestration session on
+2026-09-05, before `/gsd:execute-phase 12` began, with all four options and the planner's prepared
+recommendation shown in full — see `.planning/phases/12-lint-enforcement/12-CONTEXT.md` § "Q12-A —
+RULING PERFORMED, 2026-09-05" for the complete governance record this section transcribes from. The
+developer's verbatim response, exactly as recorded there:
+
+> accept-nine
+
+**That is the entire ruling as given.** The developer selected the option; they did not supply
+separate rationale prose, and none is attributed to them below. This transcription does not re-open,
+re-run, or re-present the checkpoint — per CLAUDE.md § "Never re-open a genuinely-performed
+checkpoint," a genuinely-performed ruling is carried into this document, not re-obtained.
 
 **The nine irreducible lines** (measured at plan time, all at column 0; "shortest legal comment form"
 is `#enforced-by:` with every optional space removed — the minimum the shipped pattern
@@ -494,10 +504,31 @@ verbatim from this plan's `<q12a_the_nine_enforced_by_marker_lines>` block):
 4. **`# noqa: E501` — forbidden.** D12-08 is unconditional; a second suppression turns
    `test_the_only_ruff_suppression_is_the_documented_one` red.
 
-Do not infer a disposition from this list, from the prepared recommendation, or from D12-20's
-analogous ruling — the ruling above is `RULING NOT PERFORMED` until Task 3 records the developer's
-actual response, together with the resulting residual arithmetic for plans `12-06`, `12-07`, `12-08`
-and `12-10`.
+**Consequences of the `accept-nine` ruling** — *these are the plan's own pre-computed arithmetic,
+an agent inference from the ruled option, not developer statements*:
+
+- All nine `# enforced-by:` CONTROL-03 marker lines are dispositioned **`accept`, in writing** — as
+  with D12-20, `accept` here means a written disposition, never a `# noqa: E501`. D12-08's
+  no-new-suppression rule is untouched and `test_the_only_ruff_suppression_is_the_documented_one`
+  stays green.
+- Three of the nine belong to plan `12-06` (Phase 9 portfolio group):
+  `src/hayes_verify/portfolio_certification_gate.py:82`,
+  `src/hayes_verify/portfolio_certification_gate.py:109`,
+  `src/hayes_verify/portfolio_coverage_matrix.py:111`.
+- Six of the nine belong to plan `12-07` (Phases 7–8 streams group):
+  `src/hayes_verify/stream_portfolio_reader.py:133`, `src/hayes_verify/stream_adapter_ruby.py:83`,
+  `src/hayes_verify/stream_adapter_ruby.py:117`, `src/hayes_verify/stream_adapter_ruby.py:168`,
+  `src/hayes_verify/stream_adapter_aa4.py:57`, `src/hayes_verify/stream_adapter_cpp3.py:80`.
+- **Branch-selected residual arithmetic, under `accept-nine`** (per this plan's Task 3 `<on-resume>`
+  table): portfolio group corrects 37 of 43 (running total 104 → 67, six residual — the three lines
+  named above plus D12-20's residuals do not overlap this group); streams group corrects 30 of 36
+  (67 → 37, six residual); the `d8_*` group corrects all 25 (37 → 12). **Phase-final residual: 12** —
+  D12-20's three (`tests/test_portfolio_envelope_boundary_agreement.py:343`, `:791`, `:1350`) plus
+  these nine.
+- ROADMAP SC2's "every E501 violation ... is corrected" therefore closes with **twelve** named,
+  argued exceptions rather than three — a four-fold increase in the size of the carve-out, and nine of
+  them are in `src/` production modules rather than a test file. Plans `12-06`, `12-07`, `12-08` and
+  `12-10` read this residual arithmetic rather than hard-coding either branch.
 
 ## Section: After (E501 selected)
 

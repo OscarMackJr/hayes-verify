@@ -251,3 +251,103 @@ def test_no_tracked_python_file_carries_an_over_length_line() -> None:
     # applicable here: it exists to cross-check a derived surface against a second,
     # glob-pattern-based command, and this gate's surface *is* the documented command's surface
     # (`git ls-files -- 'src/*.py' 'tests/*.py'`) -- there is no second glob to check it against.
+
+
+# ---- Task 2: every exemption this gate grants is proved still load-bearing ----------------------
+
+
+def test_the_irreducible_line_exemptions_are_still_load_bearing() -> None:
+    """D12-20: each of the three exempt function names must still exist in
+    `tests/test_portfolio_envelope_boundary_agreement.py`, and each one's minimal `def <name>():`
+    form -- zero parameters, no return annotation -- must still exceed 100 columns. This is the
+    executable form of D12-20's measured rationale (107/105/104 characters,
+    `12-LINT-MEASUREMENT.md`); it turns red the day a rename or a shortening makes the exemption
+    unnecessary, catching a stale exemption rather than inheriting it silently.
+    """
+    source = (REPO_ROOT / _D12_20_IRREDUCIBLE_FILE).read_text(encoding="utf-8")
+    for name in _D12_20_IRREDUCIBLE_TEST_NAMES:
+        assert f"def {name}(" in source, f"D12-20 exempt name no longer defined: {name}"
+        minimal_length = len("def ") + len(name) + len("():")
+        assert minimal_length > 100, (
+            f"D12-20 exemption for {name!r} is no longer load-bearing -- minimal signature "
+            f"length {minimal_length} no longer exceeds 100"
+        )
+
+    # Non-vacuity, mandatory: the identical arithmetic applied to a short synthetic name must
+    # NOT exceed 100, proving this is a real threshold test rather than one that always passes.
+    synthetic_short_name = "test_short"
+    synthetic_length = len("def ") + len(synthetic_short_name) + len("():")
+    assert synthetic_length <= 100
+
+
+def test_the_enforced_by_marker_exemptions_are_still_load_bearing() -> None:
+    """Q12-A: the number of exempt `# enforced-by:` marker lines found across the derived
+    surface must equal the pinned count for the recorded ruling (9, under `accept-nine`) --
+    `12-LINT-MEASUREMENT.md`. For each one found, the shortest legal comment form the marker
+    pattern will still match, `#enforced-by:<token>`, must still exceed 100 characters --
+    proving the line genuinely cannot be brought under the limit as a comment, not merely that
+    it happens not to be today.
+    """
+    surface = _tracked_python_surface()
+    marker_lines: list[tuple[str, str]] = []
+    for entry in sorted(surface):
+        text = (REPO_ROOT / entry).read_text(encoding="utf-8")
+        for number in _over_length_line_numbers(text):
+            line_text = text.splitlines()[number - 1]
+            stripped = line_text.strip()
+            if _ENFORCED_BY_MARKER_PATTERN.match(stripped):
+                marker_lines.append((f"{entry}:{number}", stripped))
+
+    assert len(marker_lines) == _PINNED_ENFORCED_BY_EXEMPT_COUNT, (
+        f"expected {_PINNED_ENFORCED_BY_EXEMPT_COUNT} exempt enforced-by marker line(s) "
+        f"under the recorded Q12-A ruling (accept-nine), found {len(marker_lines)}: "
+        f"{marker_lines}"
+    )
+
+    for location, stripped in marker_lines:
+        token = stripped.split("enforced-by:", 1)[1].strip()
+        shortest_legal_form_length = len("#enforced-by:") + len(token)
+        assert shortest_legal_form_length > 100, (
+            f"{location}'s enforced-by marker is no longer load-bearing -- shortest legal "
+            f"comment form length {shortest_legal_form_length} no longer exceeds 100"
+        )
+
+    # Non-vacuity, mandatory: the identical arithmetic applied to a short synthetic token must
+    # NOT exceed 100, proving this is a real threshold test rather than one that always passes.
+    synthetic_short_token = "tests/x.py::test_x"
+    synthetic_length = len("#enforced-by:") + len(synthetic_short_token)
+    assert synthetic_length <= 100
+
+
+def test_the_tracked_surface_covers_w6s_ungated_population() -> None:
+    """D12-14: LINT-03's coverage claim, made executable. W6's own `d8_*` population must be
+    (a) inside this gate's derived surface and (b) outside the shipped AA4 lint surface
+    (`test_aa4_suite_lint._derive_aa4_lint_surface`, imported rather than reimplemented, because
+    the comparison is only meaningful against the *same* derivation the shipped gate uses) --
+    together, "W6's population was ungated and is now gated," stated as an assertion. The
+    remainder of the tracked surface outside the shipped AA4 surface is pinned as a floor of 52,
+    not an equality (plan `10-09`'s precedent), so this test catches shrinkage without breaking
+    the day unrelated Wave 2D work becomes tracked and legitimately grows the surface.
+    """
+    from test_aa4_suite_lint import _derive_aa4_lint_surface
+
+    tracked = _tracked_python_surface()
+    aa4_lint_surface = _derive_aa4_lint_surface()
+
+    d8_population = {entry for entry in tracked if "d8_" in entry.rsplit("/", 1)[-1]}
+    assert len(d8_population) == 6, f"expected 6 d8_* files, found {len(d8_population)}"
+    assert d8_population <= tracked, "d8_* population is not fully inside the tracked surface"
+    assert not (d8_population & aa4_lint_surface), (
+        "d8_* population overlaps the shipped AA4 lint surface -- W6's population must remain "
+        "outside it"
+    )
+
+    outside_aa4 = tracked - aa4_lint_surface
+    assert len(outside_aa4) >= 52, (
+        f"tracked-surface-minus-AA4-lint-surface floor breached: {len(outside_aa4)} < 52"
+    )
+
+    # Non-vacuity, mandatory: a synthetic set carrying one path not in the AA4 surface must
+    # yield a non-empty difference, proving the set-difference operation is real.
+    synthetic_outside = {"tests/not_in_the_aa4_surface_at_all.py"} - aa4_lint_surface
+    assert synthetic_outside

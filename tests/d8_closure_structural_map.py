@@ -46,7 +46,10 @@ this file's own name nor `schemas/aa4_d8_closure_record.json` (the future golden
 **The generation command (named, per `CLAUDE.md`):**
 
 ```
-./.venv/Scripts/python.exe -c "import sys; sys.path.insert(0,'tests'); import d8_closure_structural_map as m; m.GOLDEN_PATH.write_text(m.serialize_d8_closure_record(m.build_d8_closure_record()), encoding='utf-8')"
+./.venv/Scripts/python.exe -c "import sys; sys.path.insert(0,'tests'); \
+import d8_closure_structural_map as m; \
+m.GOLDEN_PATH.write_text(m.serialize_d8_closure_record(m.build_d8_closure_record()), \
+encoding='utf-8')"
 ```
 
 This is a `tests/`-owned support module, not a test module: it defines no `test_`-prefixed function
@@ -138,12 +141,13 @@ assert contains_volatile_measurement({"window_start_utc": "2026-08-27T16:29:37Z"
 
 # The four modules held to the shared `{"__future__", "typing"}` import-closure allowlist by their
 # own dedicated `*_import_closure_is_allowlisted` gate -- every sibling purity test file pins this
-# identical set via `non_first_party_tops <= ALLOWED_IMPORTS` (see `tests/test_aa4_live_runtime_
-# purity.py`, `tests/test_aa4_real_evidence_purity.py`, `tests/test_aa4_run_orchestration_purity.py`).
-# `aa4_run_record_sink.py` is deliberately excluded: its own enforcing gate,
-# `test_sink_module_is_the_only_writer_in_phase_four`, asserts a different property (sole-writer
-# status), not import purity -- consistent with it not being one of the four modules `handoff.md:25`
-# names as the approved static-only scope (see the `REVIEWED_MODULES` comment above).
+# identical set via `non_first_party_tops <= ALLOWED_IMPORTS` (see
+# `tests/test_aa4_live_runtime_purity.py`, `tests/test_aa4_real_evidence_purity.py`,
+# `tests/test_aa4_run_orchestration_purity.py`). `aa4_run_record_sink.py` is deliberately excluded:
+# its own enforcing gate, `test_sink_module_is_the_only_writer_in_phase_four`, asserts a different
+# property (sole-writer status), not import purity -- consistent with it not being one of the four
+# modules `handoff.md:25` names as the approved static-only scope (see the `REVIEWED_MODULES`
+# comment above).
 _IMPORT_CLOSURE_ALLOWLISTED_MODULES = frozenset(
     filename for filename, gate in REVIEWED_MODULES if "import_closure_is_allowlisted" in gate
 )

@@ -96,7 +96,9 @@ def _diverging_map_message(produced: str, golden: str) -> str:
     assert first_diff is not None, (
         "unreachable: the line lists were already known to differ (produced_lines != golden_lines)"
     )
-    produced_display = produced_lines[first_diff] if first_diff < len(produced_lines) else "<missing>"
+    produced_display = (
+        produced_lines[first_diff] if first_diff < len(produced_lines) else "<missing>"
+    )
     golden_display = golden_lines[first_diff] if first_diff < len(golden_lines) else "<missing>"
     return (
         f"golden D8 closure record diverged at line {first_diff + 1}:\n"
@@ -169,7 +171,8 @@ def test_a_trailing_byte_only_divergence_is_diagnosed_by_name() -> None:
     message = _diverging_map_message(produced, golden)
     assert "trailing" in message, f"trailing-byte divergence was not diagnosed by name: {message}"
     assert "<missing>" not in message, (
-        f"trailing-byte divergence still fell through to the uninformative <missing> report: {message}"
+        "trailing-byte divergence still fell through to the uninformative <missing> report: "
+        f"{message}"
     )
 
 
@@ -181,8 +184,12 @@ def test_a_diverging_line_divergence_names_the_line_and_shows_both_sides() -> No
 
     message = _diverging_map_message(produced, golden)
     assert "line 2" in message, f"differing-line divergence did not name the line number: {message}"
-    assert "line two" in message, f"differing-line divergence did not show the produced side: {message}"
-    assert "DIFFERENT" in message, f"differing-line divergence did not show the golden side: {message}"
+    assert "line two" in message, (
+        f"differing-line divergence did not show the produced side: {message}"
+    )
+    assert "DIFFERENT" in message, (
+        f"differing-line divergence did not show the golden side: {message}"
+    )
 
 
 # WR-05. The two prior-phase checkpoint states, anchored to the value each phase's own SUMMARY
@@ -318,7 +325,8 @@ def test_the_committed_record_carries_the_expected_structural_properties() -> No
         "sealed_blocked_record_persistence",
     }
     assert set(gap_dispositions) == expected_gap_ids, (
-        "committed record's gap_dispositions keys disagree with the fixed four-gap identifier set -- "
+        "committed record's gap_dispositions keys disagree with the fixed four-gap identifier "
+        "set -- "
         f"missing: {sorted(expected_gap_ids - set(gap_dispositions))}; "
         f"extra: {sorted(set(gap_dispositions) - expected_gap_ids)}"
     )
@@ -369,10 +377,11 @@ def test_the_committed_record_carries_the_expected_structural_properties() -> No
         "no_persistence_beyond_sealed_blocked_records",
         "no_evidence_promotion_into_the_ems_authoritative_set",
     }
+    missing_scope_ids = expected_scope_confirmation_ids - set(record["scope_confirmation"])
+    extra_scope_ids = set(record["scope_confirmation"]) - expected_scope_confirmation_ids
     assert set(record["scope_confirmation"]) == expected_scope_confirmation_ids, (
         "committed record's scope_confirmation keys disagree with the fixed three-claim identifier "
-        f"set -- missing: {sorted(expected_scope_confirmation_ids - set(record['scope_confirmation']))}; "
-        f"extra: {sorted(set(record['scope_confirmation']) - expected_scope_confirmation_ids)}"
+        f"set -- missing: {sorted(missing_scope_ids)}; extra: {sorted(extra_scope_ids)}"
     )
 
     assert _scope_confirmation_defects(record) == [], (
@@ -394,16 +403,18 @@ def test_the_committed_record_carries_the_expected_structural_properties() -> No
     )
 
     expected_checkpoint_ids = {"D4-15", "D5-13"}
+    missing_checkpoint_ids = expected_checkpoint_ids - set(record["prior_checkpoint_states"])
+    extra_checkpoint_ids = set(record["prior_checkpoint_states"]) - expected_checkpoint_ids
     assert set(record["prior_checkpoint_states"]) == expected_checkpoint_ids, (
         "committed record's prior_checkpoint_states keys disagree with the fixed two-checkpoint "
-        f"identifier set -- missing: {sorted(expected_checkpoint_ids - set(record['prior_checkpoint_states']))}; "
-        f"extra: {sorted(set(record['prior_checkpoint_states']) - expected_checkpoint_ids)}"
+        f"identifier set -- missing: {sorted(missing_checkpoint_ids)}; "
+        f"extra: {sorted(extra_checkpoint_ids)}"
     )
     allowed_checkpoint_states = {"RULED", "NOT PERFORMED", "PARTIAL", "DEFECT"}
     for checkpoint_id, checkpoint in record["prior_checkpoint_states"].items():
         assert checkpoint["state"] in allowed_checkpoint_states, (
-            f"checkpoint {checkpoint_id!r} carries a state outside the fixed four-state vocabulary: "
-            f"{checkpoint['state']!r}"
+            f"checkpoint {checkpoint_id!r} carries a state outside the fixed "
+            f"four-state vocabulary: {checkpoint['state']!r}"
         )
 
     # WR-05: the vocabulary check above says the state is one of four; it never says which. The
@@ -432,7 +443,8 @@ def test_a_near_miss_disposition_is_rejected_by_the_schema() -> None:
     messages = [e.message for e in Draft202012Validator(_schema()).iter_errors(instance)]
     assert messages, "a capitalised near-miss disposition ('Closed') was not rejected"
     assert any("'Closed' is not one of" in m or "enum" in m for m in messages), (
-        f"rejection message did not name the near-miss disposition or the enum constraint: {messages}"
+        f"rejection message did not name the near-miss disposition or the enum "
+        f"constraint: {messages}"
     )
 
     instance = json.loads(json.dumps(_record()))
@@ -440,7 +452,8 @@ def test_a_near_miss_disposition_is_rejected_by_the_schema() -> None:
     messages = [e.message for e in Draft202012Validator(_schema()).iter_errors(instance)]
     assert messages, "a synonym near-miss disposition ('resolved') was not rejected"
     assert any("'resolved' is not one of" in m or "enum" in m for m in messages), (
-        f"rejection message did not name the near-miss disposition or the enum constraint: {messages}"
+        f"rejection message did not name the near-miss disposition or the enum "
+        f"constraint: {messages}"
     )
 
 
@@ -488,7 +501,8 @@ def test_pinned_counters_match_the_frozen_authorization_note() -> None:
 
     parsed = counters_from_note(note)
     assert set(parsed) == {"issued_tokens", "evidence", "results", "executions"}, (
-        "counters_from_note no longer names all four counter labels against the real frozen note -- "
+        "counters_from_note no longer names all four counter labels against the real "
+        "frozen note -- "
         f"a note that stopped naming a counter must fail as a missing key, not pass on a partial "
         f"comparison. parsed keys: {sorted(parsed)}"
     )
@@ -512,7 +526,9 @@ def test_a_pinned_counter_that_disagrees_with_the_note_fails_the_comparison() ->
         f"detected as a disagreement: {disagreeing_parsed}"
     )
 
-    missing_label_note = "This authorization expired unused: issued tokens 0, evidence 0, results 0."
+    missing_label_note = (
+        "This authorization expired unused: issued tokens 0, evidence 0, results 0."
+    )
     missing_label_parsed = counters_from_note(missing_label_note)
     assert set(missing_label_parsed) < set(PINNED_LEDGER_COUNTERS), (
         "a note that omits the executions label entirely must parse to a dict whose key set is a "

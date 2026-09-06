@@ -63,10 +63,10 @@ for the *continuous* check that would have caught it.
 
 - [x] **LINT-01**: `ruff` enforces the `line-length = 100` this project declares. E501 is selected,
       and a test or documented command proves the setting is live rather than inert
-- [ ] **LINT-02**: The over-length lines E501 surfaces are corrected, scoped to files this milestone
+- [x] **LINT-02**: The over-length lines E501 surfaces are corrected, scoped to files this milestone
       touches plus the Phase 9 surface. The protected-worktree rule holds throughout — no repo-wide
       `ruff check --fix`, no bulk reformat of Wave 2D paths
-- [ ] **LINT-03**: v1.0's W6 is discharged or re-dispositioned with a stated reason. The v1.0 audit
+- [x] **LINT-03**: v1.0's W6 is discharged or re-dispositioned with a stated reason. The v1.0 audit
       recorded it as *"NOT DISCHARGED, AND IT GREW"*, re-measured at 47 files — that measurement is
       re-derived against the live tree before anything is claimed about it
 
@@ -144,9 +144,9 @@ makes it newly tempting to cross:
 | CONTROL-01 | Phase 11 | Complete |
 | CONTROL-02 | Phase 11 | Complete |
 | CONTROL-03 | Phase 11 | Complete |
-| LINT-01 | Phase 12 | Planned |
-| LINT-02 | Phase 12 | Planned |
-| LINT-03 | Phase 12 | Planned |
+| LINT-01 | Phase 12 | Complete |
+| LINT-02 | Phase 12 | Complete |
+| LINT-03 | Phase 12 | Complete |
 | GOV-01 | Phase 13 | Planned |
 | GOV-02 | Phase 13 | Planned |
 | GOV-03 | Phase 13 | Planned |

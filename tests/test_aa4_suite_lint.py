@@ -49,9 +49,13 @@ punctuation separator yields the real code rather than the whole sentence. The s
 **comment tokens** via `tokenize.generate_tokens` (WR-G07), not raw file text, so a directive quoted
 inside a docstring or string literal is never scored; a surface file this scan cannot tokenize is a
 hard failure that stops the run, never a silently skipped file. The set is not empty at this phase's
-start: eight pre-existing line-scoped BLE001 suppressions already exist across Phases 1-4 (D-05's
-"classify, never propagate" convention, predating this phase -- `_PRE_EXISTING_RUFF_SUPPRESSIONS`
-below). This phase adds two: `SIM103` on `aa4_real_evidence.py`'s flagged `second` clause, and a
+start: eight files already carry pre-existing line-scoped BLE001 suppressions across Phases 1-4
+(D-05's "classify, never propagate" convention, predating this phase --
+`_PRE_EXISTING_RUFF_SUPPRESSIONS` below pins the 8 distinct `(file, code)` pairs; the
+count-carrying `_DOCUMENTED_RUFF_SUPPRESSION_COUNTS` pins the 20 directive occurrences those 8
+files actually carry -- GR-04 found a plain set could not tell "20 occurrences across 8 files"
+from "8 occurrences," and that distinction is exactly what a duplicate-suppression gate needs).
+This phase adds two: `SIM103` on `aa4_real_evidence.py`'s flagged `second` clause, and a
 BLE001 suppression on `tests/test_aa4_suite_checkpoint_record.py`'s broad catch that must also
 observe pytest's own `Skipped` type (`_PHASE_5_ADDED_RUFF_SUPPRESSIONS`), each checked for its own
 rationale words on the suppression's own carrier line -- the one line in the file that both names
@@ -86,6 +90,7 @@ import os
 import re
 import tokenize
 import tomllib
+from collections import Counter
 from pathlib import Path
 
 from test_aa4_launcher_purity import REPO_ROOT
@@ -547,9 +552,17 @@ def _noqa_codes_in_source(source_text: str) -> set[str]:
 def _noqa_codes_in_comment_tokens(source_text: str) -> set[str]:
     """Return every rule code named by a suppression directive found in `source_text`'s own
     **comment tokens**, via Python's own tokenizer -- not in raw text (WR-G07). A directive quoted
-    inside a string literal or docstring is not a comment token and is therefore never scored. This
-    is the one code path both the real scan (`_find_ruff_suppressions`) and the quoted-directive
-    reverse-control below call, so the control pins the real behaviour rather than a parallel one.
+    inside a string literal or docstring is not a comment token and is therefore never scored.
+
+    GR-04: this function unions every comment token's own codes into one whole-file set, so it
+    cannot tell "two directives on this file name BLE001" from "one directive names it" -- that
+    dedup is exactly what let twelve of the tree's twenty-two live suppression directives sit
+    outside a set-based pin. The real scan (`_find_ruff_suppressions`) therefore does not call
+    this function; it drives the same per-token predicate this function's loop body does
+    (`_noqa_codes_in_source` applied to each `COMMENT` token's own text) directly, counting rather
+    than deduping. The quoted-directive reverse-control below is the one caller of this function
+    that genuinely wants the deduped, whole-file view -- it asks only "is this code suppressed
+    anywhere in this file's real comment tokens," never "how many times."
     """
     codes: set[str] = set()
     for token in tokenize.generate_tokens(io.StringIO(source_text).readline):
@@ -558,22 +571,32 @@ def _noqa_codes_in_comment_tokens(source_text: str) -> set[str]:
     return codes
 
 
-def _find_ruff_suppressions(paths: list[Path]) -> set[tuple[str, str]]:
-    """Scan every path's own comment tokens for suppression directives (WR-G07). A file that
-    cannot be tokenized is a loud failure -- a plain `AssertionError` naming the path and the
-    tokenizer's own error -- never a silently skipped file, which is the exact accounting hole
-    WR-07 closed on the credential-sweep side.
+def _find_ruff_suppressions(paths: list[Path]) -> Counter[tuple[str, str]]:
+    """Scan every path's own comment tokens for suppression directives (WR-G07), counting one
+    occurrence per matched directive per file -- never one per distinct code per file (GR-04).
+    A file carrying two directives that each name the same code contributes 2 to that pair's
+    count, not 1: the tree carries 22 live suppression directives across 10 distinct `(file,
+    code)` pairs, and a scan that returns a plain `set[tuple[str, str]]` (as this one did before
+    GR-04) cannot see the 12 directives that share a pair with another directive already
+    counted. `tests/test_lint_line_length_regression.py`'s `_multiset_symmetric_difference_message`
+    solved the identical defect class for its own duplicate-carrying identity pin, with `Counter`
+    rather than a set; this is the same fix applied here. A file that cannot be tokenized is a
+    loud failure -- a plain `AssertionError` naming the path and the tokenizer's own error --
+    never a silently skipped file, which is the exact accounting hole WR-07 closed on the
+    credential-sweep side.
     """
-    offenders: set[tuple[str, str]] = set()
+    offenders: Counter[tuple[str, str]] = Counter()
     for path in paths:
         entry = path.resolve().relative_to(REPO_ROOT).as_posix()
         source_text = path.read_text(encoding="utf-8")
         try:
-            codes = _noqa_codes_in_comment_tokens(source_text)
+            for token in tokenize.generate_tokens(io.StringIO(source_text).readline):
+                if token.type != tokenize.COMMENT:
+                    continue
+                for code in _noqa_codes_in_source(token.string):
+                    offenders[(entry, code)] += 1
         except (tokenize.TokenizeError, SyntaxError) as exc:
             raise AssertionError(f"{entry} could not be tokenized: {exc}") from exc
-        for code in codes:
-            offenders.add((entry, code))
     return offenders
 
 
@@ -603,9 +626,14 @@ def _find_ruff_suppressions(paths: list[Path]) -> set[tuple[str, str]]:
 #
 # Splitting the pinned set into "pre-existing" and "added by this phase" keeps D5-05's literal claim
 # ("SIM103 is closed by exactly one line-scoped suppression, this phase's one documented exception")
-# checkable against the pre-existing-BLE001 subset, while pinning the scanner to the true, complete
-# set found on disk -- never a hand-picked subset compared only to itself (T-2-43's shape). This
-# phase in fact adds two documented suppressions; see `_PHASE_5_ADDED_RUFF_SUPPRESSIONS` below.
+# checkable against the pre-existing-BLE001 subset. GR-04 correction: the two frozensets below pin
+# the *distinct pairs* found on disk, never a hand-picked subset compared only to itself (T-2-43's
+# shape) -- but a set of pairs cannot by itself distinguish "the true, complete set" from "a subset
+# standing in for a larger one with duplicates," which is exactly what let 12 of 22 live directives
+# arrive unseen. `_DOCUMENTED_RUFF_SUPPRESSION_COUNTS` below is the constant that carries the
+# multiplicity these two frozensets cannot: it is asserted equal in key-set to their union
+# (`_DOCUMENTED_RUFF_SUPPRESSIONS`), so the three constants cannot drift apart. This phase in fact
+# adds two documented suppressions; see `_PHASE_5_ADDED_RUFF_SUPPRESSIONS` below.
 _PRE_EXISTING_RUFF_SUPPRESSIONS: frozenset[tuple[str, str]] = frozenset(
     {
         ("src/hayes_verify/aa4_fixture_evidence_provider.py", "BLE001"),
@@ -622,8 +650,12 @@ assert len(_PRE_EXISTING_RUFF_SUPPRESSIONS) == 8
 
 # The two suppressions this phase adds -- D5-05's documented exceptions. CR-04 found the second: a
 # suppression comment naming BLE001 on `tests/test_aa4_suite_checkpoint_record.py`'s broad catch,
-# added by this phase but invisible to the pre-05-11 `src/`-only scan. A third suppression added by
-# this phase now requires a deliberate edit to this constant and cannot arrive quietly (T-5-35).
+# added by this phase but invisible to the pre-05-11 `src/`-only scan. A third suppression naming a
+# pair not already in `_DOCUMENTED_RUFF_SUPPRESSIONS` now requires a deliberate edit to this
+# constant and cannot arrive quietly (T-5-35). GR-04 correction: a *duplicate* of an
+# already-pinned pair -- a second directive naming a pair already in this set -- is caught only by
+# `_DOCUMENTED_RUFF_SUPPRESSION_COUNTS`'s multiset equality below, not by this frozenset, which can
+# only ever grow or shrink membership, never count repetition.
 _PHASE_5_ADDED_RUFF_SUPPRESSIONS: frozenset[tuple[str, str]] = frozenset(
     {
         ("src/hayes_verify/aa4_real_evidence.py", "SIM103"),
@@ -643,6 +675,30 @@ _SUPPRESSION_RATIONALE_WORDS: dict[tuple[str, str], tuple[str, ...]] = {
 _DOCUMENTED_RUFF_SUPPRESSIONS: frozenset[tuple[str, str]] = (
     _PRE_EXISTING_RUFF_SUPPRESSIONS | _PHASE_5_ADDED_RUFF_SUPPRESSIONS
 )
+
+# GR-04: the true, complete count of directive *occurrences* found on disk, measured from the
+# post-GR-03 scanner over `_lint_surface_paths()` -- 22 directives across the 10 distinct pairs
+# `_DOCUMENTED_RUFF_SUPPRESSIONS` pins by membership alone. A set of pairs cannot tell "22
+# occurrences across 10 pairs" from "10 occurrences," which is precisely the gap that let 12 live
+# directives sit outside a membership-only pin. This constant is what
+# `test_the_only_ruff_suppression_is_the_documented_one` asserts `Counter` equality against, so a
+# second directive naming an already-pinned pair is visible, not merely a second pair.
+_DOCUMENTED_RUFF_SUPPRESSION_COUNTS: dict[tuple[str, str], int] = {
+    ("src/hayes_verify/aa4_fixture_evidence_provider.py", "BLE001"): 2,
+    ("src/hayes_verify/aa4_git_object_provider.py", "BLE001"): 1,
+    ("src/hayes_verify/aa4_github_app_launcher.py", "BLE001"): 2,
+    ("src/hayes_verify/aa4_live_runtime.py", "BLE001"): 2,
+    ("src/hayes_verify/aa4_real_evidence.py", "BLE001"): 4,
+    ("src/hayes_verify/aa4_real_evidence.py", "SIM103"): 1,
+    ("src/hayes_verify/aa4_run_orchestration.py", "BLE001"): 6,
+    ("src/hayes_verify/aa4_run_record_sink.py", "BLE001"): 2,
+    ("tests/test_aa4_run_orchestration_checkpoint_record.py", "BLE001"): 1,
+    ("tests/test_aa4_suite_checkpoint_record.py", "BLE001"): 1,
+}
+assert sum(_DOCUMENTED_RUFF_SUPPRESSION_COUNTS.values()) == 22
+# The counted pin and the two shipped frozensets must never drift apart (T-12H-17): the same key
+# set, pinned by every one of this phase's three constants.
+assert set(_DOCUMENTED_RUFF_SUPPRESSION_COUNTS) == _DOCUMENTED_RUFF_SUPPRESSIONS
 
 
 def _lint_surface_paths() -> list[Path]:
@@ -683,16 +739,33 @@ def _adjacent_comment_block(lines: list[str], carrier_index: int) -> str:
     return " ".join(lines[block_start : carrier_index + 1])
 
 
+def _suppression_multiset_difference_message(
+    found: Counter[tuple[str, str]], expected: dict[tuple[str, str], int]
+) -> str:
+    """A GR-04 failure message naming what arrived and what left, respecting multiplicity --
+    `Counter` subtraction in both directions, the same shape
+    `tests/test_lint_line_length_regression.py`'s `_multiset_symmetric_difference_message` uses
+    for its own duplicate-carrying identity pin: a plain set difference would hide a second
+    directive landing on an already-pinned pair, reporting no difference at all.
+    """
+    expected_counts = Counter(expected)
+    arrived = sorted((found - expected_counts).elements())
+    left = sorted((expected_counts - found).elements())
+    return f"arrived: {arrived}; left: {left}"
+
+
 def test_the_only_ruff_suppression_is_the_documented_one() -> None:
     """T-5-35/T-5-36/T-5-122: "passes clean" must not come to mean "everything inconvenient was
     suppressed," and the one documented `src/` exception must not widen into an edit of verified
     Phase 3 logic. Scoped to the full derived AA4 lint surface (CR-04) -- not a `src/`-only subset
     that cannot see a suppression added to a test file.
 
-    Pins the *complete* set found on disk (`_PRE_EXISTING_RUFF_SUPPRESSIONS |
-    _PHASE_5_ADDED_RUFF_SUPPRESSIONS`), not a hand-picked subset -- see the module-level comment
-    above for why the pre-existing D-05 `BLE001` suppressions are accounted for separately from
-    what this phase itself adds.
+    Pins the *complete* count found on disk (`_DOCUMENTED_RUFF_SUPPRESSION_COUNTS`), not a
+    hand-picked subset and not a bare set of distinct pairs (GR-04): a `Counter` equality is what
+    makes a second directive landing on an already-pinned pair visible, since a set-of-pairs
+    equality cannot distinguish one occurrence of a pair from two. See the module-level comment
+    above `_PRE_EXISTING_RUFF_SUPPRESSIONS` for why the pre-existing D-05 `BLE001` suppressions are
+    accounted for separately from what this phase itself adds.
     """
     surface = _lint_surface_paths()
     assert surface, "AA4 lint surface derivation found nothing -- vacuous"
@@ -707,10 +780,8 @@ def test_the_only_ruff_suppression_is_the_documented_one() -> None:
     )
 
     found = _find_ruff_suppressions(surface)
-    assert found == set(_DOCUMENTED_RUFF_SUPPRESSIONS), (
-        f"undocumented ruff suppression(s) found: {found - set(_DOCUMENTED_RUFF_SUPPRESSIONS)}; "
-        f"documented suppression(s) no longer present: "
-        f"{set(_DOCUMENTED_RUFF_SUPPRESSIONS) - found}"
+    assert found == Counter(_DOCUMENTED_RUFF_SUPPRESSION_COUNTS), (
+        _suppression_multiset_difference_message(found, _DOCUMENTED_RUFF_SUPPRESSION_COUNTS)
     )
 
     # Non-vacuity, mandatory (CR-02): all five previously-pinned directive shapes must still be

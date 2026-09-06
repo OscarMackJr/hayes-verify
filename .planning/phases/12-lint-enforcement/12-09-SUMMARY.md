@@ -283,3 +283,47 @@ document's own word:
 - FOUND: `tests/test_lint_line_length_regression.py` present on disk at its expected path.
 
 No discrepancy found between this SUMMARY's claims and the live tree at self-check time.
+
+## Amendment — WR-01..WR-09 and CR-02's gate half closed by plans 12-12 and 12-13 (2026-09-06)
+
+Phase 12's post-phase code review (`12-REVIEW.md`) and independent verification
+(`12-VERIFICATION.md`) found nine warnings in the gate this plan built, plus the executable half of
+gap CR-02 (the config's repository-wide E501 reach exceeding the gate's 100-file surface). Plans
+`12-12` and `12-13` closed all nine and CR-02's gate half in code, without reopening or re-ruling
+anything this plan or `12-10` recorded.
+
+**What was pinned to identity or exact form (plan `12-12`, WR-01..WR-05).** `_is_exempt_line`'s
+D12-20 exemption is now the exact minimal form, not a prefix match. `_Q12A_EXEMPT_MARKER_CITATIONS`
+and `_SINGLE_TOKEN_CARVE_OUT_LINES` are now `(file, text)` identity-pinned tuples, replacing the
+count-only pins this plan shipped — a cardinality pin catches growth or shrinkage but not a
+one-out-one-in substitution, which both new load-bearing tests now catch directly.
+`_W6_D8_BASENAMES` is now declared independently of `tracked`, not by comprehension over it, and the
+AA4-surface non-vacuity control is now two-sided.
+
+**Where this plan's own text was wrong, corrected by live measurement, not by the review's suggested
+fix.** `12-REVIEW.md`'s suggested fix for WR-01 proposed exempting the form `def <name>():`. That
+form is wrong for this tree: the real, measured exempt form is the return-type-continuation shape
+`def <name>() -> (`. Plan `12-12` trusted its own live measurement over the review's code block and
+pinned the correct form. Separately, `12-REVIEW.md`'s suggested fix for WR-03 proposed a
+`frozenset[tuple[str, str]]` for the marker-citation pin; a `frozenset` would have silently collapsed
+nine real occurrences to eight distinct pairs, because
+`src/hayes_verify/stream_adapter_ruby.py` carries the identical citation on two distinct physical
+lines. Plan `12-12` used a sorted tuple instead, so the deliberate duplicate is preserved rather than
+lost.
+
+**CR-02's gate half (plan `12-13`).** The gate's surface now carries a stated, pinned boundary
+against the 137-file ungated `scripts/` remainder the repo-wide config also governs:
+`test_the_gate_surface_and_the_ruff_config_reach_agree` asserts the boundary between the config's
+reach and the gate's reach is total and disjoint, pins the remainder at exactly 345 E501 violations
+across 94 files, and floors the ungated file count at 137. The sweep applies only
+`_is_single_unsplittable_token` to that remainder, never `_is_exempt_line` — D12-20 and Q12-A never
+ruled on `scripts/`, and reusing either exemption there would silently import a disposition into a
+population it was never given for. WR-06 through WR-09 (display-width assumption, `git ls-files`
+hardening, the dynamic-import gap, and the third exemption class's documentation) were also closed
+by plan `12-13`; full account in `.planning/phases/12-lint-enforcement/12-13-SUMMARY.md`.
+
+Full accounts, including every observed pre-fix RED, are in
+`.planning/phases/12-lint-enforcement/12-12-SUMMARY.md` and
+`.planning/phases/12-lint-enforcement/12-13-SUMMARY.md`. Nothing in this file
+(`tests/test_lint_line_length_regression.py`) was touched by this amendment itself; the amendment
+only records what those two later plans changed.

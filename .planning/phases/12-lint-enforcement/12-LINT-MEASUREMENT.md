@@ -897,10 +897,11 @@ Four residuals, each named as a residual with what would have caught it and why 
   citing into `aa4_github_app_launcher.py:70-89` and `aa4_live_runtime.py:84-130`, both reflowed by
   plan `12-02`. No test resolves these citations against the real, current line count of the cited
   file, and reflowing a cited-to file shifts its line numbers with nothing to notice the resulting
-  staleness. Plan `12-02` repaired the subset whose targets its own edits moved (two citations
-  converted to symbol form, a third left unmoved and correctly left alone — `12-02-SUMMARY.md`); the
-  rest is out of LINT-01/02/03's stated scope and is Phase 14's tech-debt-triage territory
-  (`12-CONTEXT.md` § Deferred Ideas).
+  staleness. Plan `12-02` repaired the two citations it identified (converted to symbol form, a third
+  left unmoved and correctly left alone — `12-02-SUMMARY.md`); other citations into
+  `aa4_run_orchestration.py` also shifted by one line and are left to Phase 14 with the rest
+  (`12-REVIEW.md` IN-02) — the rest is out of LINT-01/02/03's stated scope and is Phase 14's
+  tech-debt-triage territory (`12-CONTEXT.md` § Deferred Ideas).
 - **The protected-worktree rule itself (T-12-4).** Process discipline, not a control — restated from
   § T-1-11 confirmation above rather than left implicit here. The check a reviewer runs is the same
   `git status --porcelain -- 'src/*.py' 'tests/*.py' | grep -c '^??'` returning `24`, and no executable
@@ -915,6 +916,82 @@ Four residuals, each named as a residual with what would have caught it and why 
   `test_the_gate_surface_and_the_ruff_config_reach_agree` in
   `tests/test_lint_line_length_regression.py`, pinning 345 and 94 exactly and the ungated file count
   as a floor of 137 (plan `12-13`).
+
+## Section: Gap closure (plans 12-11..12-14)
+
+Every finding `12-REVIEW.md` opened is dispositioned below — either `closed`, naming the test
+function that now enforces it, or `accept`, with a stated reason. No row says `closed` without
+naming a check; that is CLAUDE.md's "a mitigation must name what enforces it" rule, applied to the
+record of this phase's own repair.
+
+| Finding | Disposition | Enforcing check or reason |
+|---|---|---|
+| CR-01 | closed | `test_ruff_configuration_selects_e501` (plan `12-11`) — `_selects_e501` rejects a bare `select` key and any `_ruff_config_offenders` hit; both suppression-key tuples widened to ruff's real suppression surface |
+| CR-02 | closed | `test_the_gate_surface_and_the_ruff_config_reach_agree` (plan `12-13`) — pins the 345-line/94-file ungated remainder and a 137-file floor; § CR-02 above completes the written half under the developer's 2026-09-06 ruling |
+| WR-01 | closed | `test_the_irreducible_line_exemptions_are_still_load_bearing` (plan `12-12`) — exempts the exact minimal `def <name>() -> (` form, not a `def <name>(` prefix |
+| WR-02 | closed | `test_the_enforced_by_marker_exemptions_are_still_load_bearing` (plan `12-12`) — asserts `match.group(0) == stripped`, so trailing prose can no longer inflate the "irreducible" length |
+| WR-03 | closed | `test_the_enforced_by_marker_exemptions_are_still_load_bearing` and `test_no_tracked_python_file_carries_an_over_length_line` (plan `12-12`) — both shape-based exemption classes pinned by `(file, text)` identity, not count |
+| WR-04 | closed | `test_the_tracked_surface_covers_w6s_ungated_population` (plan `12-12`) — `_W6_D8_BASENAMES` declared independently of `tracked`, not by comprehension over it |
+| WR-05 | closed | `test_the_tracked_surface_covers_w6s_ungated_population` (plan `12-12`) — the AA4-surface set-difference non-vacuity control is now two-sided |
+| WR-06 | closed | `test_the_swept_surfaces_contain_no_tab_or_wide_character` (plan `12-13`) — pins the tab-free/single-width assumption the code-point count rests on (stated bound, see below) |
+| WR-07 | closed | `test_no_tracked_python_file_carries_an_over_length_line`, via `_tracked_python_surface`'s own `>= 100` floor over the hardened `_git_ls_files` (plan `12-13` Task 1) — `timeout=30` and a `GIT_`-prefixed environment strip |
+| WR-08 | closed | `test_the_lint_config_pin_file_imports_no_subprocess` (plan `12-13`) — docstring corrected from "closes exactly that gap" to "narrows, does not close"; a source-text assertion now also blocks `import_module`/`__import__` (stated bound, see below) |
+| WR-09 | closed | `test_no_tracked_python_file_carries_an_over_length_line`'s pinned 16-entry `_SINGLE_TOKEN_CARVE_OUT_LINES` (plan `12-13`) — module docstring, section comment, and the predicate's own docstring restated to the rule the predicate actually implements |
+| WR-10 | accept | Review scoping, not a code defect: the mechanical AST/string-constant/comment-token comparison did cover all 54 changed files, which is what supports `12-REVIEW.md`'s "the reflow is clean" claim; a line-by-line re-review of the 37 unread files would spend budget on a defect class (semantic drift hidden inside a rewrap) that comparison already measured absent |
+| IN-01 | accept | Absorbed into the existing T-12-9 residual (stale `module.py:NNN` citations). The four fresh citations this phase's own gate file added are currently accurate (verified) but carry the same drift risk T-12-9 already names |
+| IN-02 | accept | Absorbed into T-12-9; this plan corrects T-12-9's wording (above) to name the two citations plan `12-02` actually repaired, rather than characterising the repaired subset more broadly than what moved |
+| IN-03 | accept | Readability debt (hardcoded `100` in four places rather than derived from `[tool.ruff] line-length`) in a file whose correctness is now pinned by eight named test functions; referred to Phase 14 |
+| IN-04 | accept | Readability debt (the over-length sweep loop duplicated between two tests, with a per-line re-split); referred to Phase 14, same reasoning as IN-03 |
+| IN-05 | accept | Readability debt (a function-local `import ast` with an unstated reason); referred to Phase 14, same reasoning as IN-03 |
+| IN-06 | accept | Pre-existing cosmetic formatting in `pyproject.toml` (no blank line between the pytest and ruff tables); that file sits inside `_EXTENDED_PIN_PATHS`, so any edit must be deliberate and is out of this plan's scope |
+| IN-07 | accept — investigated and dismissed | Raised and resolved in `12-REVIEW.md` with three reasons: the load-bearing `# enforced-by:` marker at the same site is intact and passing; the split-comment form is a pre-existing repository convention (28 instances at review base, in files this phase never touched); `12-LINT-MEASUREMENT.md`'s T-12-1b residual already disposes of prose-meaning effects of the rewrap. Must not be re-raised. |
+
+**19 findings, all dispositioned: 11 `closed` with a named check (CR-01, CR-02, WR-01..WR-09), 8
+`accept` with a stated reason (WR-10, IN-01..IN-07).**
+
+**Stated bounds, not silent gaps** — two things the gap work produced rather than removed:
+
+- The gate measures Unicode code points, not display width, and this is valid only while both swept
+  surfaces stay tab-free and single-width. Now pinned by
+  `test_the_swept_surfaces_contain_no_tab_or_wide_character` (WR-06), which sweeps both surfaces live
+  and carries a synthetic-tab non-vacuity leg.
+- The config-pin file's dynamic-import check (`test_the_lint_config_pin_file_imports_no_subprocess`,
+  WR-08) covers static `import`/`from...import` plus the two dynamic-import spellings
+  `importlib.import_module` and `__import__`. This narrows the dynamic-import gap the shipped
+  exact-equality assertion left; it does not close it (a further obfuscated dynamic reach — e.g.
+  string concatenation building the module name — is still unseen).
+
+**Gap-closure evidence — the observed failing leg for each of CR-01, CR-02 and WR-01..WR-05.** This
+is what distinguishes a genuinely widened predicate from a cosmetically rewritten one: each fix was
+observed failing against the pre-fix code before the fix landed, not merely reasoned about.
+
+- **CR-01.** Pre-fix, both shipped predicates returned `True`/`[]` on all four measured bypass
+  configs (`_selects_e501` selected on all four; `_ruff_config_offenders` flagged none) —
+  `12-11-SUMMARY.md` § Verbatim Captures, Task 1 Step A.
+- **CR-02.** Pre-fix, no test or record in this phase named the 137-file/345-violation ungated
+  remainder at all; the two independent measurement routes (`ruff check --select E501` and a
+  pure-Python sweep) agreed on 345/94 before either was pinned — `12-13-SUMMARY.md` § Verbatim
+  Captures, Task 2.
+- **WR-01.** Pre-fix, the shipped `_is_exempt_line` returned `True` (exempt) on a synthetic
+  177-column signature built from a real D12-20 name with ten parameters inserted — `12-REVIEW.md` §
+  WR-01. Post-fix it returns `False` — `12-12-SUMMARY.md` § Verbatim Captures, Task 1.
+- **WR-02.** Pre-fix, `shortest_legal_form_length` was computed from the line's remainder (not the
+  regex match), so the "irreducibility" assertion passed on a marker line with `" and more prose"`
+  appended; post-fix, `match.group(0) != stripped` fails first — `12-12-SUMMARY.md` § Verbatim
+  Captures, Task 1.
+- **WR-03.** A one-out-one-in substitution on each identity pin (applied to the live module object in
+  a `try`/`finally` block, reverted immediately) turned both load-bearing tests red with a
+  symmetric-difference message naming the fabricated arrival and the true departure; the pre-fix
+  count-only pins (`len(...) == 9` / `== 16`) would have stayed green under the identical substitution
+  — `12-12-SUMMARY.md` § Verbatim Captures, Task 2.
+- **WR-04.** `_W6_D8_BASENAMES` with one real basename swapped for a non-existent name produced a
+  non-empty `d8_population - tracked`; the pre-fix comprehension-over-`tracked` construction made
+  that difference structurally impossible to observe — `12-12-SUMMARY.md` § Verbatim Captures, Task
+  3.
+- **WR-05.** The pre-fix control (`{"tests/not_in_the_aa4_surface_at_all.py"} - aa4_lint_surface`) is
+  non-empty for every possible input by construction, proving nothing; the fix adds the missing other
+  side (a real member's difference against the surface, which must be empty), proving the operation
+  can discriminate in both directions — `12-12-SUMMARY.md` § Accomplishments, WR-05.
 
 ## Section: Final measurement
 

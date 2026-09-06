@@ -153,3 +153,28 @@ None - no external service configuration required.
 - FOUND commit `53968590bc` (Task 2)
 - FOUND commit `7282bea603` (Task 3)
 - FOUND commit `1fb6fdbb33` (this SUMMARY)
+
+## Amendment — CR-01 closed by plan 12-11 (2026-09-06)
+
+Phase 12's post-phase code review (`12-REVIEW.md` CR-01) and independent verification
+(`12-VERIFICATION.md` gap CR-01) found that `test_ruff_configuration_selects_e501`, the permanent
+non-vacuous pin this plan built, carried a measured fail-open. `_selects_e501` returned `True` on
+each of four measured `pyproject.toml` bypass shapes — including one carrying
+`extend-select = ["E501"]` alongside `extend-ignore = ["E501"]` — under which real ruff 0.16.3
+reported **zero** E501 findings, exit 0. This plan's own throwaway acceptance command, quoted in
+`12-01-PLAN.md:411`, asserted `'select' not in r['lint']`; that assertion was written for the
+one-off check but was not carried forward into the permanent test this plan shipped, so the
+throwaway check was stronger than the shipped gate.
+
+**What now enforces it.** Plan `12-11` widened `_selects_e501` to reject a config carrying a bare
+`select` key and to compose `_ruff_config_offenders` directly (rather than re-implementing a second
+suppression-key scan), and widened `_RUFF_LINT_TABLE_SUPPRESSION_KEYS` /
+`_RUFF_TOP_LEVEL_SUPPRESSION_KEYS` to ruff's real suppression surface (`extend-ignore`,
+`extend-per-file-ignores`, `exclude`, `extend-exclude`). `test_ruff_configuration_selects_e501` is
+the same test name; its predicate is what changed. Full account, including the observed pre-fix RED
+against all four bypass configs and the post-fix discrimination check, is in
+`.planning/phases/12-lint-enforcement/12-11-SUMMARY.md`.
+
+`pyproject.toml` itself is unchanged by this amendment or by plan `12-11` — the config's separate,
+repository-wide reach (CR-02) is dispositioned in writing by plan `12-14`
+(`.planning/phases/12-lint-enforcement/12-LINT-MEASUREMENT.md` § CR-02), not narrowed here.

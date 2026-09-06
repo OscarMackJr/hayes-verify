@@ -4,14 +4,14 @@ milestone: v2.1
 milestone_name: Maintenance/Cleanup
 status: executing
 stopped_at: Completed 12-14-PLAN.md (CR-02 written half closed; every 12-REVIEW.md finding dispositioned; full-suite run 6 of 6, 1291 passed)
-last_updated: "2026-09-06T15:10:33.889Z"
-last_activity: 2026-09-06
+last_updated: "2026-09-06T22:24:31.263Z"
+last_activity: 2026-09-06 -- Phase 12 planning complete
 progress:
   total_phases: 12
-  completed_phases: 12
-  total_plans: 109
+  completed_phases: 11
+  total_plans: 113
   completed_plans: 109
-  percent: 100
+  percent: 96
 ---
 
 # Project State
@@ -30,7 +30,7 @@ re-presented. Phases continue from 10.
 ## Current Position
 
 Phase: 12 (lint-enforcement) — EXECUTING
-Plan: 14 of 14 (13 SUMMARY.md files on disk: 12-01..12-13)
+Plan: 14 of 18 (14 SUMMARY.md files on disk: 12-01..12-14; 12-15..12-18 planned, not executed)
 Status: Ready to execute
 
 Phase 12 planned 2026-09-05: research → pattern map → 10 plans in 10 sequential waves (concurrent
@@ -38,17 +38,39 @@ pytest is unsafe here; the fixed `--basetemp=.pytest-temp` collides). Plan-check
 4 warnings, all dispositioned. Real baseline measured at **234 E501 violations across 53 tracked
 files** (ruff 0.16.3), superseding 12-CONTEXT.md's awk-proxy 254/55.
 
+**Two gap-closure waves since.** 12-VERIFICATION.md verified the phase `gaps_found` (3/5), plans
+12-11..12-14 closed CR-01 and CR-02, and the 2026-09-06 re-verification confirmed both genuinely
+closed — but found five NEW blocker-class fail-opens (GR-01..GR-05) inside the very two test files
+that closed them, all leaving the shipped 18-test suite green. Re-verification status:
+`gaps_found`, 4/7 truths. Plans **12-15..12-18** (waves 15-18, planned 2026-09-06) are the second
+gap-closure wave: GR-01/GR-02 (competing `.ruff.toml`, `pycodestyle.max-line-length`), GR-03/GR-04
+(whitespace-separated `noqa` codes, `set` losing multiplicity), GR-05/GW-01 (`str.splitlines()` vs
+ruff's physical-line splitter, tautological boundary assertions), GW-02 (`tokenize.TokenizeError`
+does not exist), plus written dispositions for GW-03..GW-07 and GI-01..GI-06. Plan-checker:
+0 blockers, 1 warning (12-VALIDATION.md's plan map still describes only 12-01..12-10).
+
+**Full-suite budget is exhausted.** D12-09's five runs plus one stated extension are spent — run 6
+of 6 measured 1291 passed / 0 failed / 0 errors in 425.71s at commit `ca043e7122`. Plans
+12-15..12-18 verify with targeted per-file pytest runs only and cite that figure rather than
+re-measuring it.
+
 Two plan-time developer rulings recorded as D12-19 (the new subprocess-using line-length gate is
 named outside the `aa4_`/`test_aa4_` pattern, so nothing shipped is touched) and D12-20 (three
 irreducible lines in `test_portfolio_envelope_boundary_agreement.py` dispositioned `accept` in the
 measurement record — a written disposition, never a `# noqa`).
 
-**Outstanding — Q12-A.** Plan 12-01 Task 3 is an unruled `checkpoint:decision`, `gate="blocking-human"`,
-not auto-approvable. Nine Phase 11 `# enforced-by:` CONTROL-03 marker comments are irreducible even
-in their shortest legal form (101–139 chars at column 0). The planner prepared a recommendation
-(`accept-nine`) and did not rule, per CLAUDE.md § Human checkpoints. Plans 12-06..12-10 branch on
-the recorded ruling; final residual is 12 under `accept-nine`, 3 under `docstring-nine`. Do not
-infer this ruling — obtain it from the developer.
+**Q12-A — RULED 2026-09-05. Do not re-open.** Plan 12-01 Task 3 was a `checkpoint:decision`,
+`gate="blocking-human"`, not auto-approvable. Nine Phase 11 `# enforced-by:` CONTROL-03 marker
+comments are irreducible even in their shortest legal form (101–139 chars at column 0). The planner
+prepared a recommendation (`accept-nine`) and did not rule. **The developer then selected
+`accept-nine`**, transcribed verbatim and identically in both `12-CONTEXT.md` (§ "Q12-A — RULING
+PERFORMED, 2026-09-05") and `12-LINT-MEASUREMENT.md`; no separate rationale prose was supplied and
+none is attributed to them. Final residual is 12 lines under that ruling. A second developer ruling
+("Disposition in writing", 2026-09-06) governs CR-02's fourth accepted residual (345 E501
+violations / 94 of 137 ungated `scripts/*.py` files). Per CLAUDE.md § "Never re-open a
+genuinely-performed checkpoint", neither ruling may be re-ruled, re-verified, or treated as
+suspect. This entry previously read "unruled" long after the ruling was given — corrected
+2026-09-06.
 
 *Prior-phase history below, carried forward unedited:*
 
@@ -68,7 +90,7 @@ banning reintroduction and resolving every cited symbol) and WR-05 (three expire
 exist yet" / "pre-10-02" narrations rewritten present-tense against the shipped, repaired
 modules). All nine findings `10-REVIEW.md` opened (CR-03, CR-04, WR-01..WR-07) are now closed.
 Full suite: 1263 passed, 0 failed. Next: `/gsd:verify-work` or phase transition for Phase 10.
-Last activity: 2026-09-06
+Last activity: 2026-09-06 -- Phase 12 planning complete
 
 ## Performance Metrics
 

@@ -62,7 +62,7 @@ already-diagnosed finding with a named file, a named line, and a written record;
   non-blocking Warning residual is disclosed in `10-VERIFICATION.md` and `10-REVIEW-GAP-CLOSURE.md`
   as GC-WR-01.)
 - [x] **Phase 11: Controls That Actually Enforce** - The two controls that claim more than they enforce (`_REASON_PREFIX_BY_STREAM`, IDENT-03's wiring) become genuinely checked, and the class gets a continuous gate (completed 2026-09-05)
-- [ ] **Phase 12: Lint Enforcement** - `ruff` actually enforces the declared 100-column line length, and the surfaced lines are fixed within scope (all 10 plans executed 2026-09-06; verification `gaps_found` 3/5 -- CR-01 test fail-open, CR-02 undisclosed repo-wide scope; see `12-VERIFICATION.md`)
+- [ ] **Phase 12: Lint Enforcement** - `ruff` actually enforces the declared 100-column line length, and the surfaced lines are fixed within scope (plans 12-01..12-10 executed 2026-09-06; verification `gaps_found` 3/5 -- CR-01 test fail-open, CR-02 undisclosed repo-wide scope. Gap-closure plans 12-11..12-14 planned 2026-09-06; CR-02's disposition was ruled by the developer the same day ("Disposition in writing") -- the 345 E501 violations across 137 tracked `scripts/*.py` files are recorded and pinned, not corrected, so `ruff check .` still fails. Not yet executed; see `12-VERIFICATION.md`.)
 - [ ] **Phase 13: Governance Coverage** - Every phase carries a `SECURITY.md`, two wrong `-k` counts are corrected, v2.0 SUMMARY frontmatter names its requirements, and a prepared (never ruled) CERT-03 recommendation is re-measured
 - [ ] **Phase 14: v1.0 Debt Triage** - v1.0's 11 remaining `tech_debt` items are re-derived against the live tree and each discharged or honestly re-dispositioned
 
@@ -202,8 +202,10 @@ selected — a real sequencing constraint, not just numbering)
   3. v1.0's W6 is re-measured against the live tree — current file count and file list written down
      rather than quoted from the un-retro-edited v1.0 audit — and each file is either confirmed
      already compliant, fixed, or explicitly re-dispositioned to `accept` with a stated rationale.
-**Plans**: 10 plans, 10 sequential waves (concurrent pytest is unsafe in this tree -- the fixed
-`--basetemp=.pytest-temp` collides). Full-suite budget honoured at D12-09's five runs.
+**Plans**: 14 plans, 14 sequential waves (concurrent pytest is unsafe in this tree -- the fixed
+`--basetemp=.pytest-temp` collides). Plans 12-01..12-10 executed 2026-09-06; plans 12-11..12-14 are
+gap closure for `12-VERIFICATION.md`'s CR-01 and CR-02. Full-suite budget: D12-09's five runs, plus
+one stated extension for gap closure (run 6 of 6, plan `12-14`).
 
 **Wave 1**
 - [x] 12-01-PLAN.md -- LINT-01: capture the before/after liveness evidence, select E501 via
@@ -245,6 +247,26 @@ selected — a real sequencing constraint, not just numbering)
 - [x] 12-10-PLAN.md -- LINT-02/LINT-03: complete `12-LINT-MEASUREMENT.md` (T-1-11 confirmation, W6
       re-derivation, D12-20 and Q12-A dispositions, accepted residuals) and take the final
       measurement; full-suite run 5 of 5 (wave 10)
+
+**Wave 11** *(gap closure -- blocked on Wave 10)*
+- [ ] 12-11-PLAN.md -- LINT-01: close CR-01, the measured fail-open in `_selects_e501` and
+      `_RUFF_LINT_TABLE_SUPPRESSION_KEYS` -- both stay green today on a config under which ruff
+      reports zero E501 findings (wave 11)
+
+**Wave 12** *(blocked on Wave 11)*
+- [ ] 12-12-PLAN.md -- LINT-03: close WR-01..WR-05 -- pin every exemption the regression gate
+      grants to the identity and exact form of the thing exempted, and make both unfalsifiable
+      coverage assertions falsifiable (wave 12)
+
+**Wave 13** *(blocked on Wave 12)*
+- [ ] 12-13-PLAN.md -- LINT-02/LINT-03: close CR-02's executable half and WR-06..WR-09 -- pin the
+      137-file / 345-violation ungated `scripts/` remainder the repo-wide config governs, harden
+      the `git ls-files` surface derivation, and narrow two overstated claims (wave 13)
+
+**Wave 14** *(blocked on Wave 13)*
+- [ ] 12-14-PLAN.md -- LINT-01/02/03: close CR-02's written half -- the fourth accepted residual
+      under the developer's 2026-09-06 "disposition in writing" ruling, a disposition for every
+      remaining review finding, and full-suite run 6 under a stated budget extension (wave 14)
 
 ### Phase 13: Governance Coverage
 **Goal**: Every phase in the project carries a `SECURITY.md`, two wrong `-k` collection counts in

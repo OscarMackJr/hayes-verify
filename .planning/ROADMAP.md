@@ -62,7 +62,7 @@ already-diagnosed finding with a named file, a named line, and a written record;
   non-blocking Warning residual is disclosed in `10-VERIFICATION.md` and `10-REVIEW-GAP-CLOSURE.md`
   as GC-WR-01.)
 - [x] **Phase 11: Controls That Actually Enforce** - The two controls that claim more than they enforce (`_REASON_PREFIX_BY_STREAM`, IDENT-03's wiring) become genuinely checked, and the class gets a continuous gate (completed 2026-09-05)
-- [ ] **Phase 12: Lint Enforcement** - `ruff` actually enforces the declared 100-column line length, and the surfaced lines are fixed within scope
+- [x] **Phase 12: Lint Enforcement** - `ruff` actually enforces the declared 100-column line length, and the surfaced lines are fixed within scope (completed 2026-09-06)
 - [ ] **Phase 13: Governance Coverage** - Every phase carries a `SECURITY.md`, two wrong `-k` counts are corrected, v2.0 SUMMARY frontmatter names its requirements, and a prepared (never ruled) CERT-03 recommendation is re-measured
 - [ ] **Phase 14: v1.0 Debt Triage** - v1.0's 11 remaining `tech_debt` items are re-derived against the live tree and each discharged or honestly re-dispositioned
 
@@ -242,7 +242,7 @@ selected — a real sequencing constraint, not just numbering)
       non-vacuity control, its load-bearing exemption pins and D12-19's two structural pins (wave 9)
 
 **Wave 10** *(blocked on Wave 9)*
-- [ ] 12-10-PLAN.md -- LINT-02/LINT-03: complete `12-LINT-MEASUREMENT.md` (T-1-11 confirmation, W6
+- [x] 12-10-PLAN.md -- LINT-02/LINT-03: complete `12-LINT-MEASUREMENT.md` (T-1-11 confirmation, W6
       re-derivation, D12-20 and Q12-A dispositions, accepted residuals) and take the final
       measurement; full-suite run 5 of 5 (wave 10)
 
@@ -309,7 +309,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14
 | 9. Coverage Matrix & Portfolio Certification Gate | v2.0 | 7/7 | Complete | 2026-09-03 |
 | 10. Envelope Boundary Agreement | v2.1 | 10/10 | Complete    | 2026-09-04 |
 | 11. Controls That Actually Enforce | v2.1 | 8/8 | Complete    | 2026-09-05 |
-| 12. Lint Enforcement | v2.1 | 9/10 | In Progress|  |
+| 12. Lint Enforcement | v2.1 | 10/10 | Complete   | 2026-09-06 |
 | 13. Governance Coverage | v2.1 | 0/TBD | Not started | - |
 | 14. v1.0 Debt Triage | v2.1 | 0/TBD | Not started | - |
 

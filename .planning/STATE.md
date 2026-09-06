@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: Maintenance/Cleanup
-status: executing
-stopped_at: Completed 12-08-PLAN.md
-last_updated: "2026-09-06T04:33:39.368Z"
+status: verifying
+stopped_at: Completed 12-10-PLAN.md (Phase 12 complete, all 10 plans)
+last_updated: "2026-09-06T04:57:35.490Z"
 last_activity: 2026-09-06
 progress:
   total_phases: 12
-  completed_phases: 11
+  completed_phases: 12
   total_plans: 105
-  completed_plans: 104
-  percent: 99
+  completed_plans: 105
+  percent: 100
 ---
 
 # Project State
@@ -31,7 +31,7 @@ re-presented. Phases continue from 10.
 
 Phase: 12 (lint-enforcement) — EXECUTING
 Plan: 10 of 10
-Status: Ready to execute
+Status: Phase complete — ready for verification
 
 Phase 12 planned 2026-09-05: research → pattern map → 10 plans in 10 sequential waves (concurrent
 pytest is unsafe here; the fixed `--basetemp=.pytest-temp` collides). Plan-checker: 0 blockers,
@@ -199,6 +199,7 @@ Last activity: 2026-09-06
 | Phase 12 P07 | 75min | 2 tasks | 13 files |
 | Phase 12 P08 | 110min | 2 tasks | 6 files |
 | Phase 12 P09 | 70min | 3 tasks | 1 files |
+| Phase 12 P10 | 50min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -258,6 +259,7 @@ New decisions accumulate below this line as the next milestone executes.
 - [Phase 12-07]: Q12-A accept-nine ruling applied verbatim to this group's six enforced-by marker lines (stream_adapter_ruby.py:84,:118,:169; stream_adapter_aa4.py:57; stream_adapter_cpp3.py:80; stream_portfolio_reader.py:134, post-reflow line numbers) -- left exactly as-is, no reflow, no noqa, no rename; 30 of 36 violations corrected, running total 67 -> 37. D12-09 run 3 of 5: 1283 passed, 0 failed, 406.62s. Plan's read_first claim that stream_identity_authority.py's violation sits at line 83 did not hold; real violation was at line 207, reflowed there instead.
 - [Phase 12-08]: No Q12-A marker lines exist in this group's six d8_* files; all 25 violations corrected unconditionally, repository running total confirmed exactly 12 (phase-final residual). D12-09 run 4 of 5: 1283 passed, 0 failed, 418.89s. Both D4-15/D5-13 checkpoint records confirmed byte-identical after reflow; interpreter-binding gate's bare-python patterns unchanged.
 - [Phase ?]: [Phase 12-09]: Built the D12-14/15/16 line-length regression gate (tests/test_lint_line_length_regression.py, named outside aa4_/test_aa4_ per D12-19), closing LINT-03/W6's gate half. Discovered a genuine gap between the plan's two-class exemption design (D12-20 x3, Q12-A x9) and the live tree: a naive len(line)>100 sweep flags 16 additional lines matching a documented pycodestyle/ruff single-unsplittable-token E501 carve-out (12-RESEARCH.md Q1) that real ruff never reports as debt. Fixed with a third shape-derived, count-pinned (16) exemption class rather than rounding past it (Rule 1). 6 tests green; combined run with test_aa4_suite_offline.py/test_aa4_suite_lint.py: 44 passed; neither shipped file touched.
+- [Phase 12-10]: Completed 12-LINT-MEASUREMENT.md: T-1-11 confirmation, W6 re-derivation (47/6/52/99/123/25/8.7x), D12-20's three irreducible lines and Q12-A's nine accept-nine markers each in full five-part disposition form, a distinct third exemption class (16-line pycodestyle carve-out, not debt), and three named accepted residuals. Phase-final residual confirmed at exactly 12 (all named); D12-09 run 5 of 5 green at 1289 passed/0 failed/446.49s, closing the five-run budget exactly. LINT-01/02/03 all marked Complete.
 
 ### Pending Todos
 
@@ -390,8 +392,8 @@ frontmatter field, which is the field the scanner reads. Known deferred items at
 
 ## Session Continuity
 
-Last session: 2026-09-06T04:30:17.050Z
-Stopped at: Completed 12-08-PLAN.md
+Last session: 2026-09-06T04:57:35.457Z
+Stopped at: Completed 12-10-PLAN.md (Phase 12 complete, all 10 plans)
 gated against drift over all 40 degradation cases; fixture-coverage gate widened to both
 portfolio test files, exemption marker honoured both directions, `== 5` pin replaced with a floor
 plus an enclosing-function superset assertion); both Phase 9 file edits disclosed in

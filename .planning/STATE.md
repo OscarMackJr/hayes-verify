@@ -3,8 +3,8 @@ gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: Maintenance/Cleanup
 status: executing
-stopped_at: Completed 13.1-01-PLAN.md (developer-authorised side task, not ROADMAP.md's Phase 14)
-last_updated: "2026-09-07T18:48:00.000Z"
+stopped_at: Completed 13.1-02-SUMMARY.md (developer-authorised follow-on, not ROADMAP.md's Phase 14)
+last_updated: "2026-09-07T22:00:41.000Z"
 last_activity: 2026-09-07
 progress:
   total_phases: 13
@@ -317,6 +317,7 @@ New decisions accumulate below this line as the next milestone executes.
 - [Phase 13-07]: New 13-CERTIFICATION-RECOMMENDATION.md written, seven sections, section 1's 12 rows re-measured fresh against the current tree (untracked path count drifted 249 -> 250, certification-gate JSON gained schema_version/outcome_kind keys, everything else byte-identical to the Phase 9 document); D4-15/D5-13/D7-02 cited and confined strictly to section 3; full-suite row explicitly deferred to plan 13-08 Task 2; Phase 9 document, its checkpoint SUMMARY, and its gate confirmed byte-identical throughout
 - [Phase 13-08]: No closed-judgement re-presentation sweep shipped -- Phase 13 has no third-party closed judgement of its own to re-present; full suite measured once, 1304 passed / 0 failed / 1 skipped in 385.46s at commit 2e0ab09f62
 - [Plan 14-01, `.planning/phases/13.1-anchor-durability/`, developer-authorised side task -- NOT ROADMAP.md's Phase 14 "v1.0 Debt Triage", a numbering collision only]: Created two annotated local tags (`evidence/ruby-rb6g18-final-closure`, `evidence/cpp3-roadmap-closeout`) anchoring the ruby/cpp3 evidence commits, and migrated `schemas/stream_manifest.json`'s ruby/cpp3 anchor blocks from `WORKTREE_DETACHED_HEAD` to `TAG` in the same commit, per the developer's 2026-09-07 authorisation ("making the two floating anchors durable") volunteered alongside, and explicitly separate from, the CERT-03 ruling. Portfolio outcome re-measured, stays `BLOCKED` (aa4 independently blocks); refusal list shrank 3->1. `13-CERTIFICATION-RECOMMENDATION.md`, `13-09-SUMMARY.md`, `09-07-SUMMARY.md` confirmed byte-unchanged. **Discovered 7 failing tests across 3 files** (`test_stream_anchor_reachability_guard.py`, `test_stream_portfolio_reader.py`, `test_portfolio_certification_gate.py`), all hardcoding the pre-migration ground truth this plan was authorised to end; none edited -- one file is explicitly forbidden from editing by the plan itself, another test carries its own embedded "STOP and report" instruction. Full suite: 7 failed, 1298 passed, 439.43s -- reconciles exactly against the prior 1304/0/1-skip figure (skip->pass since 13-09 completed, 7 pass->fail for the disclosed cause). Full enumeration and disclosure in `.planning/phases/13.1-anchor-durability/13.1-ANCHOR-DURABILITY-RECORD.md`. ANCH-01 does not exist in REQUIREMENTS.md -- not marked complete. ROADMAP.md's Phase 14 and STATE.md's frontmatter progress counters deliberately left untouched (see 13.1-01-SUMMARY.md's Next Phase Readiness).
+- [Plan 13.1-02, `.planning/phases/13.1-anchor-durability/`, developer-authorised follow-on to plan 14-01/13.1-01 -- still NOT ROADMAP.md's Phase 14]: Three pieces of work. (1) Renamed `.planning/phases/14-anchor-durability/` to `13.1-anchor-durability/` and its four files to their `13.1-*` equivalents via `git mv`, resolving the directory-number collision with ROADMAP.md's real Phase 14 before Phase 13 completes; all internal cross-references updated; ROADMAP.md's real Phase 14 entry confirmed byte-unchanged; `13.1-01-PLAN.md`'s fabricated `requirements: [ANCH-01]` replaced with `requirements: []` and disclosed in the plan's own objective, not added to REQUIREMENTS.md. (2) Updated the 7 stale tests named in `13.1-D7-02-SUPERSESSION-RECORD.md` (the developer's 2026-09-07T21:35Z decision affirming the anchor tags and directing a stronger, never-weaker rewrite) -- each docstring cites the supersession record and states what changed; the no-unauthorised-ref protection was tightened to assert the only refs naming either pinned commit are exactly the two authorised tags by exact name; no assertion deleted, relaxed, skipped, or xfailed. (3) Full suite re-measured once in background: **1305 passed, 0 failed, 412.12s (0:06:52)** -- reconciles exactly against the prior 1298/7/439.43s figure. Full record: `.planning/phases/13.1-anchor-durability/13.1-02-SUMMARY.md`.
 
 ### Pending Todos
 
@@ -326,21 +327,29 @@ New decisions accumulate below this line as the next milestone executes.
 
 ### Blockers/Concerns
 
-- **7 tests now red after plan 14-01's authorised ruby/cpp3 anchor-durability migration, pending a
-  developer decision.** `tests/test_stream_anchor_reachability_guard.py::test_the_aa4_stream_passes_
-  for_a_different_measured_reason_than_ruby_and_cpp3`, three tests in `test_stream_portfolio_reader.py`
+- ~~**7 tests now red after plan 14-01's authorised ruby/cpp3 anchor-durability migration, pending a
+  developer decision.**~~ **RESOLVED 2026-09-07.** The developer decision arrived at
+  2026-09-07T21:35Z, recorded verbatim in
+  `.planning/phases/13.1-anchor-durability/13.1-D7-02-SUPERSESSION-RECORD.md`: affirm the tags,
+  update the 7 tests to pin the new reality as a *stronger* invariant (exactly the two authorised
+  evidence tags exist, the layer still creates none, any other ref or a missing tag turns the
+  suite red), recorded as a new dated ruling that supersedes D7-02 prospectively without
+  re-opening it. Plan `13.1-02` updated all seven tests accordingly --
+  `tests/test_stream_anchor_reachability_guard.py::test_the_aa4_stream_passes_for_a_different_measured_reason_than_ruby_and_cpp3`,
+  three in `test_stream_portfolio_reader.py`
   (`test_the_ruby_and_cpp3_streams_are_reachable_from_no_ref`,
   `test_the_anchor_asymmetry_is_reported_not_flattened`,
   `test_the_layer_created_no_ref_naming_any_pinned_stream_commit`), and three in
   `test_portfolio_certification_gate.py` (`test_the_gate_refuses_the_real_portfolio_as_measured`,
   `test_the_gate_refuses_ruby_and_cpp3_as_incomplete_because_their_anchors_are_not_durable`,
-  `test_the_measured_anchor_durability_of_the_three_streams_is_pinned`) all hardcode ruby/cpp3 staying
-  unreachable from any ref, permanently -- a premise plan 14-01 was explicitly authorised to end. One
-  of them (`test_the_ruby_and_cpp3_streams_are_reachable_from_no_ref`) carries its own embedded
-  instruction: "the correct response is to STOP and report." None was edited. Full enumeration,
-  measurement, and disclosure: `.planning/phases/13.1-anchor-durability/13.1-ANCHOR-DURABILITY-RECORD.md`
-  § 4/§ 4a. This needs a developer decision (analogous to D7-02's) before these 7 tests can be
-  updated to the new measured reality without weakening any assertion.
+  `test_the_measured_anchor_durability_of_the_three_streams_is_pinned`) -- each docstring citing the
+  supersession record; no assertion deleted, relaxed, skipped, or xfailed. The no-unauthorised-ref
+  protection (`test_the_layer_created_no_ref_naming_any_pinned_stream_commit`) was preserved and
+  tightened rather than inverted: it now asserts the only refs naming either pinned commit are
+  exactly the two authorised tags by exact name. Full suite re-measured once, in background:
+  **1305 passed, 0 failed, 412.12s (0:06:52)** -- reconciles exactly against the prior 1298
+  passed / 7 failed / 439.43s figure (1298 + 7 = 1305; all seven now pass, nothing else moved).
+  Full record: `.planning/phases/13.1-anchor-durability/13.1-02-SUMMARY.md`.
 
 - ~~**Three critical fail-open paths in `src/hayes_verify/portfolio_certification_gate.py`**~~
   **RESOLVED 2026-09-03.** Found by Phase 9's post-phase code-review gate and independently
@@ -465,13 +474,13 @@ frontmatter field, which is the field the scanner reads. Known deferred items at
 
 ## Session Continuity
 
-Last session: 2026-09-07T18:48:00.000Z
-Stopped at: Completed 13.1-01-PLAN.md (`.planning/phases/13.1-anchor-durability/`, developer-authorised
-side task -- not ROADMAP.md's Phase 14 "v1.0 Debt Triage")
+Last session: 2026-09-07T22:00:41.000Z
+Stopped at: Completed 13.1-02-SUMMARY.md (`.planning/phases/13.1-anchor-durability/`,
+developer-authorised follow-on to 13.1-01 -- not ROADMAP.md's Phase 14 "v1.0 Debt Triage")
 Resume file: None
-Next: A developer decision on the 7 tests plan 14-01 left red (see Blockers/Concerns above and
-`.planning/phases/13.1-anchor-durability/13.1-ANCHOR-DURABILITY-RECORD.md` § 4/§ 4a), analogous to
-D7-02's prior ruling, before those tests can be updated. Separately and still outstanding:
+Next: No pending blocker from the anchor-durability work -- the developer's 2026-09-07T21:35Z
+decision (`13.1-D7-02-SUPERSESSION-RECORD.md`) was exercised, the 7 stale tests were updated, and
+the full suite is green (1305 passed, 0 failed). Separately and still outstanding:
 `/gsd:verify-work` (or equivalent re-verification) for Phase 12 — all 18 plans executed; Phase 12's
 own top checklist checkbox and REQUIREMENTS.md's LINT-01/02/03 status were left untouched by plan
 `12-18`, per its own binding constraint that re-verification decides phase completion. Phase 13

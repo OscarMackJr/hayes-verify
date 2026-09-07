@@ -1,0 +1,538 @@
+"""Governance Coverage Phase 13, plan 13-02 (D13-02/D13-04).
+
+Builds two things over
+`.planning/phases/07-stream-evidence-readers/07-SECURITY.md` -- Phase 7's threat register:
+
+1. An AST-based resolver proving every `test_*` identifier the register's mitigation cells cite
+   resolves to a real, collected test function in the tree, or is named as a declared Finding.
+2. A three-way enforcement-kind classifier (resolvable test / named shell command / `accept`
+   disposition) that fails closed on any row that is none of the three.
+
+Resolution here is `ast.parse` over source text -- exactly the shape
+`_collected_test_function_names` and `_test_module_stems` already take in
+`tests/test_portfolio_envelope_boundary_agreement.py` -- never a nested pytest invocation, which
+would spin up a second session sharing this repository's fixed temporary-directory root with
+whatever invoked this file. This module declares its own, fresh module-level constants; it
+imports nothing from, and edits nothing in, that file, the Phase 9 certification-record gate
+file, or either checkpoint-classifier copy scoped to Phase 6/`d4_15` and `d5_13`.
+
+**What this gate does not cover.** It does not execute any of the shell commands the register
+names as an enforcing check (a `git`- or interpreter-prefixed backtick string) -- it only
+recognises that such a citation exists and classifies it `"command"`, never `"test"`. It does not
+judge whether an `accept` row's own rationale is an adequate justification for the risk taken --
+an `accept` disposition always classifies `"accept"`, regardless of what its rationale text
+happens to contain.
+"""
+
+from __future__ import annotations
+
+import ast
+import re
+from functools import lru_cache
+from pathlib import Path
+from typing import Final
+
+REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
+PHASE_SEVEN_DIR: Final[Path] = REPO_ROOT / ".planning" / "phases" / "07-stream-evidence-readers"
+SECURITY_PATH: Final[Path] = PHASE_SEVEN_DIR / "07-SECURITY.md"
+TESTS_DIR: Final[Path] = REPO_ROOT / "tests"
+
+
+@lru_cache(maxsize=1)
+def _security_document_text() -> str:
+    """`07-SECURITY.md`'s full text, read once and cached. Not memoised at import time: a
+    missing file must fail loudly the first time a test actually needs it, not at collection
+    time for every other test module in the suite."""
+    return SECURITY_PATH.read_text(encoding="utf-8")
+
+
+@lru_cache(maxsize=1)
+def _test_module_stems() -> frozenset[str]:
+    """Every real `tests/test_*.py` module stem, derived from the tree rather than hand-written --
+    the same "derive from a glob, assert non-empty" discipline
+    `tests/test_portfolio_envelope_boundary_agreement.py`'s own `_test_module_stems` uses. A bare
+    module filename mentioned in a register cell's prose must not be mistaken for a cited test
+    function."""
+    stems = frozenset(p.stem for p in TESTS_DIR.glob("test_*.py"))
+    assert stems, "test module stem derivation found nothing -- vacuous derivation"
+    return stems
+
+
+def _collected_test_function_names(source_text: str) -> frozenset[str]:
+    """Every top-level `def test_...`/`async def test_...` name in `source_text`, found by
+    parsing the AST rather than grepping for the substring `def test_` -- which would also match
+    a `test_` name mentioned inside a string literal or a comment. Copied verbatim in shape from
+    the analog's own helper of the same name; no Phase 7-specific change is needed."""
+    tree = ast.parse(source_text)
+    names: set[str] = set()
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith(
+            "test_"
+        ):
+            names.add(node.name)
+    return frozenset(names)
+
+
+@lru_cache(maxsize=1)
+def _all_collected_test_function_names() -> frozenset[str]:
+    """The union of `_collected_test_function_names` over every real `tests/test_*.py` file --
+    the resolution target for every citation the register makes, against whichever file each
+    citation itself names."""
+    names: set[str] = set()
+    for path in TESTS_DIR.glob("test_*.py"):
+        names |= _collected_test_function_names(path.read_text(encoding="utf-8"))
+    assert names, "collected test function derivation found nothing -- vacuous derivation"
+    return frozenset(names)
+
+
+# --- Register and header parsing ---------------------------------------------------------
+
+_REGISTER_ROW_PATTERN: Final[re.Pattern[str]] = re.compile(
+    r"^\|\s*T-7-\d+\s*\|.*\|\s*$", re.MULTILINE
+)
+_HEADER_ROW_PATTERN: Final[re.Pattern[str]] = re.compile(
+    r"^\|\s*Threat ID\s*\|.*\|\s*$", re.MULTILINE
+)
+_UNESCAPED_PIPE_PATTERN: Final[re.Pattern[str]] = re.compile(r"(?<!\\)\|")
+
+
+def _split_table_row(row_line: str) -> tuple[str, ...]:
+    """A markdown table row split on unescaped `|` only -- a cell containing a shell pipe (e.g.
+    a `grep` pipeline) escapes it as a backslash-pipe, and a naive split on every `|` miscounts
+    such a row's cells."""
+    cells = _UNESCAPED_PIPE_PATTERN.split(row_line)
+    return tuple(cell.strip() for cell in cells[1:-1])
+
+
+def _register_rows(document_text: str) -> tuple[tuple[str, ...], ...]:
+    """Every threat-register row in `document_text`, split into its own cells. Asserted
+    non-empty: a renamed heading or an emptied table must fail loudly, not pass over nothing."""
+    lines = [line for line in document_text.splitlines() if _REGISTER_ROW_PATTERN.match(line)]
+    assert lines, "register-row derivation found nothing -- vacuous derivation"
+    return tuple(_split_table_row(line) for line in lines)
+
+
+def _header_cells(document_text: str) -> tuple[str, ...]:
+    """The threat-register table's own header row, split the same way a data row is -- so
+    column position is derived from the document, never hard-coded."""
+    match = _HEADER_ROW_PATTERN.search(document_text)
+    assert match, "threat register header row not found -- vacuous derivation"
+    return _split_table_row(match.group(0))
+
+
+@lru_cache(maxsize=1)
+def _real_header_cells() -> tuple[str, ...]:
+    return _header_cells(_security_document_text())
+
+
+def _column_index(header_cells: tuple[str, ...], name_prefix: str) -> int:
+    """The index of the first header cell whose text (case-insensitively) starts with
+    `name_prefix` -- e.g. `"Mitigation Plan"` matches the real header's longer cell text
+    without a hard-coded position."""
+    lowered_prefix = name_prefix.lower()
+    for index, cell in enumerate(header_cells):
+        if cell.strip().lower().startswith(lowered_prefix):
+            return index
+    raise AssertionError(f"no header column starts with {name_prefix!r}: {header_cells}")
+
+
+def _mitigation_cell(row_cells: tuple[str, ...], header_cells: tuple[str, ...]) -> str:
+    """The row's Mitigation Plan cell, located by the header's own column position."""
+    return row_cells[_column_index(header_cells, "Mitigation Plan")]
+
+
+# --- Per-cell citation extraction ---------------------------------------------------------
+
+_FILE_PATH_PATTERN: Final[str] = r"tests/[A-Za-z0-9_./-]+\.py"
+_CELL_TOKEN_PATTERN: Final[re.Pattern[str]] = re.compile(
+    rf"(?P<file>{_FILE_PATH_PATTERN})|(?P<name>\btest_[a-z0-9_]+)"
+)
+_BACKTICK_SPAN_PATTERN: Final[re.Pattern[str]] = re.compile(r"`([^`]*)`")
+_COMMAND_FIRST_TOKENS: Final[tuple[str, ...]] = ("git", "pytest", "./.venv/Scripts/python.exe")
+
+
+def _is_glob_mention(text: str, match: re.Match[str]) -> bool:
+    """`True` when `match` is immediately followed by `*` in `text` -- the derive-not-enumerate
+    answer to a bare naming-convention glob mention (a prose reference to every file under one
+    prefix), which names a convention, not a citation of a real function or file."""
+    end = match.end()
+    return end < len(text) and text[end] == "*"
+
+
+def _command_backtick_spans(cell_text: str) -> tuple[tuple[int, int], ...]:
+    """Every backtick-quoted span in `cell_text` whose own content, stripped, begins `git`,
+    `pytest`, or the pinned interpreter path -- a shell-command citation (this gate's Task 2
+    classifies these), not a test-name citation, even when the command embeds a
+    `path::test_name` argument or names several test files."""
+    spans: list[tuple[int, int]] = []
+    for match in _BACKTICK_SPAN_PATTERN.finditer(cell_text):
+        content = match.group(1).strip()
+        first_token = content.split()[0] if content else ""
+        if first_token in _COMMAND_FIRST_TOKENS:
+            spans.append((match.start(1), match.end(1)))
+    return tuple(spans)
+
+
+def _inside_any_span(position: int, spans: tuple[tuple[int, int], ...]) -> bool:
+    return any(start <= position < end for start, end in spans)
+
+
+def _cell_citations(
+    cell_text: str, module_stems: frozenset[str]
+) -> frozenset[tuple[str | None, str]]:
+    """Every test-name citation in one mitigation cell, as `(file_or_none, name)` pairs. Scans
+    left to right, tracking the last `tests/*.py` path seen; a `test_[a-z0-9_]+` match bound to
+    that path (immediately preceded by `::`, or directly adjacent to the path itself) is emitted
+    as `(current_file, name)`; any other match is emitted as `(None, name)`. Excludes a match
+    equal to a real module stem (a bare file mention, not a function citation), a match
+    immediately followed by `*` (a naming-convention glob mention), and any match lexically
+    inside a command backtick span -- those are shell-command citations, classified separately.
+    This is the one place the analog's simpler citation extractor is extended rather than
+    pasted: Phase 7's cells carry bare `::name` continuations and embedded multi-file command
+    citations that a document-wide, file-unaware scan cannot tell apart."""
+    command_spans = _command_backtick_spans(cell_text)
+    citations: set[tuple[str | None, str]] = set()
+    current_file: str | None = None
+    for match in _CELL_TOKEN_PATTERN.finditer(cell_text):
+        if _inside_any_span(match.start(), command_spans):
+            continue
+        file_group = match.group("file")
+        if file_group is not None:
+            # Only a full `path::name` pairing opens a new citation context. A bare file
+            # mention with no `::` immediately following it (form 3 -- a whole-file gate
+            # reference in prose) must not hijack a later bare `::name` continuation that
+            # belongs to the citation context opened earlier in the same cell.
+            if cell_text[match.end() : match.end() + 2] == "::":
+                current_file = file_group
+            continue
+        name = match.group("name")
+        if name is None or _is_glob_mention(cell_text, match) or name in module_stems:
+            continue
+        preceding = cell_text[: match.start()]
+        bound = preceding.endswith("::") or (
+            current_file is not None and preceding.endswith(current_file)
+        )
+        citations.add((current_file if bound else None, name))
+    return frozenset(citations)
+
+
+def _cell_has_command_citation(cell_text: str) -> bool:
+    """`True` when at least one backtick-quoted span in `cell_text` begins `git`, `pytest`, or
+    the pinned interpreter path -- D13-04's second machine-recognisable enforcement kind."""
+    return bool(_command_backtick_spans(cell_text))
+
+
+# --- Findings-section derivation ---------------------------------------------------------
+
+
+def _section_text(document_text: str, heading: str) -> str:
+    """`document_text` sliced from `heading` (an exact `## ...` line) to the next level-two
+    heading or the end of the document. Asserts the heading exists -- a renamed or removed
+    heading is a loud failure, not a silently empty section."""
+    pattern = re.compile(rf"^{re.escape(heading)}\s*$(.*?)(?=^## |\Z)", re.MULTILINE | re.DOTALL)
+    match = pattern.search(document_text)
+    assert match, f"heading {heading!r} not found -- vacuous derivation"
+    return match.group(1)
+
+
+def _bare_cited_test_names(text: str, module_stems: frozenset[str]) -> frozenset[str]:
+    """Every `test_[a-z0-9_]+` identifier named anywhere in `text`, minus real module stems and
+    glob-pattern mentions -- the document-wide scan used for prose sections (Findings) that
+    carry no per-cell file-binding structure to track."""
+    names: set[str] = set()
+    for match in re.finditer(r"\btest_[a-z0-9_]+", text):
+        if _is_glob_mention(text, match):
+            continue
+        names.add(match.group(0))
+    return frozenset(names) - module_stems
+
+
+_FINDING_HEADING_PATTERN: Final[re.Pattern[str]] = re.compile(r"^### Finding \d+.*$", re.MULTILINE)
+_UNRESOLVED_KEYWORD_PATTERN: Final[re.Pattern[str]] = re.compile(r"unresolv", re.IGNORECASE)
+
+
+def _finding_subsections(findings_section_text: str) -> tuple[str, ...]:
+    """Every `### Finding N ...` subsection's own text, bounded to the next `### ` heading or the
+    end of the section -- so a keyword or identifier in one Finding's prose is never attributed
+    to a different, adjacent Finding."""
+    headings = list(_FINDING_HEADING_PATTERN.finditer(findings_section_text))
+    assert headings, "no `### Finding N` subsections found -- vacuous derivation"
+    sections = []
+    for index, heading in enumerate(headings):
+        end = (
+            headings[index + 1].start()
+            if index + 1 < len(headings)
+            else len(findings_section_text)
+        )
+        sections.append(findings_section_text[heading.start() : end])
+    return tuple(sections)
+
+
+@lru_cache(maxsize=None)
+def _declared_unresolvable(document_text: str) -> frozenset[str]:
+    """The `test_*` identifiers named inside a `### Finding` subsection whose own text declares
+    the citation unresolved/unresolvable -- detected by the keyword `unresolv`, never a
+    hand-listed name. A Finding that merely mentions a real test's name as supporting evidence
+    (e.g. explaining a disposition escalation) contributes no names, because its own subsection
+    carries no such keyword."""
+    findings_text = _section_text(document_text, "## Findings")
+    stems = _test_module_stems()
+    names: set[str] = set()
+    for subsection in _finding_subsections(findings_text):
+        if _UNRESOLVED_KEYWORD_PATTERN.search(subsection):
+            names |= _bare_cited_test_names(subsection, stems)
+    return frozenset(names)
+
+
+# --- Task 1: the citation resolver gate ---------------------------------------------------
+
+
+def test_every_phase_seven_security_test_citation_resolves() -> None:
+    """D13-02's executable resolver gate. Every `test_*` identifier cited across
+    `07-SECURITY.md`'s register must resolve to a real, collected test function -- unless
+    `07-SECURITY.md`'s own `## Findings` section names it, in which case it is a declared, known
+    gap, not a silent one. The equality below is checked in both directions: an unresolved
+    citation the Findings section does not declare is red, and a declared Finding whose citation
+    in fact resolves is also red."""
+    assert SECURITY_PATH.is_file(), f"expected {SECURITY_PATH} to exist -- the register is missing"
+    text = _security_document_text()
+    stems = _test_module_stems()
+    header = _real_header_cells()
+    rows = _register_rows(text)
+    collected = _all_collected_test_function_names()
+
+    cited: set[tuple[str | None, str]] = set()
+    for row in rows:
+        cited |= _cell_citations(_mitigation_cell(row, header), stems)
+    assert cited, (
+        "extracted zero test citations from the register -- a vacuous extraction would let "
+        "this gate pass over an empty or renamed document"
+    )
+
+    unresolved = frozenset(name for _, name in cited if name not in collected)
+    declared = _declared_unresolvable(text)
+    assert unresolved == declared, (
+        f"unresolved citation set does not equal the register's own declared Findings -- "
+        f"unresolved but undeclared: {sorted(unresolved - declared)}, "
+        f"declared but resolving: {sorted(declared - unresolved)}"
+    )
+
+    wrong_file_offenders: list[tuple[str, str]] = []
+    for file, name in cited:
+        if file is None or name in declared:
+            continue
+        candidate_path = REPO_ROOT / file
+        assert candidate_path.is_file(), f"cited file {file} does not exist"
+        resolved_here = _collected_test_function_names(candidate_path.read_text(encoding="utf-8"))
+        if name not in resolved_here:
+            wrong_file_offenders.append((file, name))
+    assert not wrong_file_offenders, (
+        f"citation(s) resolve somewhere in the tree but not in their own cited file: "
+        f"{wrong_file_offenders}"
+    )
+
+
+def test_the_phase_seven_citation_resolver_can_actually_fire() -> None:
+    """D10-04/D11-02's mandatory non-vacuity control, reproduced Phase-7-shaped. Six legs: the
+    analog's four (invented prefixed name, real name, invented unprefixed name, stem-versus-
+    function discrimination), plus a fifth proving the Findings pin is checked in both
+    directions, plus a sixth proving the bare `::name` continuation form binds to the file named
+    earlier in the same cell."""
+    stems = _test_module_stems()
+    collected = _all_collected_test_function_names()
+
+    invented = "test_this_name_was_never_shipped_in_phase_seven"
+    cited_1 = _cell_citations(f"the enforcing check is `{invented}`.", stems)
+    assert cited_1 == frozenset({(None, invented)}), cited_1
+    unresolved_1 = frozenset(name for _, name in cited_1 if name not in collected)
+    assert unresolved_1 == frozenset({invented}), (
+        f"leg 1 failed: an invented citation was not reported unresolved (got {unresolved_1})"
+    )
+
+    real_name = sorted(collected)[0]
+    real_cell = f"the enforcing check is `{real_name}`, which genuinely exists."
+    cited_2 = _cell_citations(real_cell, stems)
+    unresolved_2 = frozenset(name for _, name in cited_2 if name not in collected)
+    assert unresolved_2 == frozenset(), (
+        f"leg 2 failed: a real citation was reported unresolved (got {unresolved_2})"
+    )
+
+    invented_unprefixed = "test_zzz_never_shipped_anywhere_in_phase_seven_at_all"
+    cited_3 = _cell_citations(f"see `{invented_unprefixed}`.", stems)
+    assert cited_3 == frozenset({(None, invented_unprefixed)}), cited_3
+    unresolved_3 = frozenset(name for _, name in cited_3 if name not in collected)
+    assert unresolved_3 == frozenset({invented_unprefixed}), unresolved_3
+
+    stem = sorted(stems)[0]
+    stem_cell = f"`tests/{stem}.py::{real_name}` and also the module `{stem}`."
+    cited_4 = _cell_citations(stem_cell, stems)
+    cited_names_4 = {name for _, name in cited_4}
+    assert real_name in cited_names_4, cited_names_4
+    assert stem not in cited_names_4, cited_names_4
+
+    synthetic_document = (
+        "## Findings\n\n"
+        "### Finding 1 -- a synthetic over-declaration\n\n"
+        f"This Finding declares `{real_name}` as unresolved, but it genuinely resolves "
+        "against the real tree.\n\n"
+        "## Verification Method\n"
+    )
+    declared_5 = _declared_unresolvable(synthetic_document)
+    unresolved_5 = frozenset(name for name in (real_name,) if name not in collected)
+    assert real_name in declared_5, declared_5
+    assert unresolved_5 == frozenset(), unresolved_5
+    assert unresolved_5 != declared_5, (
+        "leg 5 failed: an over-declared Finding naming a citation that genuinely resolves must "
+        "mismatch the (empty) unresolved set -- a subtraction-only check would wrongly pass this"
+    )
+
+    other_real_name = sorted(collected)[1]
+    continuation_cell = f"`tests/{stem}.py::{real_name}`, `::{other_real_name}`"
+    cited_6 = _cell_citations(continuation_cell, stems)
+    assert cited_6 == frozenset(
+        {(f"tests/{stem}.py", real_name), (f"tests/{stem}.py", other_real_name)}
+    ), cited_6
+
+
+# --- Task 2: the three-way enforcement-kind classifier ------------------------------------
+
+_UNCLASSIFIABLE_KEYWORD_PATTERN: Final[re.Pattern[str]] = re.compile(r"unclassif", re.IGNORECASE)
+_THREAT_ID_PATTERN: Final[re.Pattern[str]] = re.compile(r"T-7-\d+")
+
+
+def _findings_declared_unclassifiable_row_ids(document_text: str) -> frozenset[str]:
+    """The `T-7-NN` IDs named inside a `### Finding` subsection whose own text declares the row
+    unclassifiable under D13-04's three-way split -- detected by the keyword `unclassif`
+    (covering both adjective and noun forms), never by a hand-listed ID. A Finding about a
+    different concern (register-identifier reuse, a disposition escalation) contributes no IDs
+    even though it names a `T-7-NN` identifier of its own."""
+    findings_text = _section_text(document_text, "## Findings")
+    ids: set[str] = set()
+    for subsection in _finding_subsections(findings_text):
+        if _UNCLASSIFIABLE_KEYWORD_PATTERN.search(subsection):
+            ids.update(_THREAT_ID_PATTERN.findall(subsection))
+    return frozenset(ids)
+
+
+def _row_enforcement_kind(
+    row_cells: tuple[str, ...], module_stems: frozenset[str], collected: frozenset[str]
+) -> str:
+    """Classifies one register row into exactly one of `"test"`, `"command"`, `"accept"`,
+    `"unclassified"`, in that precedence order: `accept` first, from the Disposition cell
+    (located by header-derived column position, matched case-insensitively); then `test`, if the
+    Mitigation Plan cell cites at least one name that is collected or already a declared
+    Finding; then `command`, if that cell carries a shell-command backtick span; else
+    `unclassified` -- D13-04's fail-closed rule made executable."""
+    header = _real_header_cells()
+    disposition = row_cells[_column_index(header, "Disposition")].strip().lower()
+    if disposition == "accept":
+        return "accept"
+
+    mitigation = _mitigation_cell(row_cells, header)
+    citations = _cell_citations(mitigation, module_stems)
+    declared = _declared_unresolvable(_security_document_text())
+    if any(name in collected or name in declared for _, name in citations):
+        return "test"
+    if _cell_has_command_citation(mitigation):
+        return "command"
+    return "unclassified"
+
+
+def _enforcement_kind_census() -> dict[str, int]:
+    """Per-kind row counts over the real register -- exposed so plan `13-03` can re-derive the
+    measured split rather than quote it from this file's own commit."""
+    rows = _register_rows(_security_document_text())
+    stems = _test_module_stems()
+    collected = _all_collected_test_function_names()
+    census: dict[str, int] = {"test": 0, "command": 0, "accept": 0, "unclassified": 0}
+    for row in rows:
+        census[_row_enforcement_kind(row, stems, collected)] += 1
+    return census
+
+
+def _unclassified_row_ids() -> frozenset[str]:
+    """The `T-7-NN` IDs of every register row this classifier could not place in one of the
+    three machine-recognised kinds."""
+    header = _real_header_cells()
+    rows = _register_rows(_security_document_text())
+    stems = _test_module_stems()
+    collected = _all_collected_test_function_names()
+    threat_id_index = _column_index(header, "Threat ID")
+    return frozenset(
+        row[threat_id_index]
+        for row in rows
+        if _row_enforcement_kind(row, stems, collected) == "unclassified"
+    )
+
+
+def test_every_phase_seven_register_row_is_one_of_the_three_enforcement_kinds() -> None:
+    """D13-04's fail-closed rule, made executable. Every register row classifies as a resolvable
+    test, a named shell command, or an `accept` disposition; a row that is none of the three is
+    a Finding, and the set of such rows must equal `07-SECURITY.md`'s own declared unclassifiable
+    set by `==`, checked in both directions -- an undeclared unclassifiable row is red, and a
+    declared-but-now-classifiable row is also red."""
+    text = _security_document_text()
+    unclassified = _unclassified_row_ids()
+    declared = _findings_declared_unclassifiable_row_ids(text)
+    assert unclassified == declared, (
+        f"unclassified row-ID set does not equal the register's declared Findings -- "
+        f"unclassified but undeclared: {sorted(unclassified - declared)}, "
+        f"declared but now classifiable: {sorted(declared - unclassified)}"
+    )
+
+
+def test_the_enforcement_kind_classifier_fires_on_each_kind_and_on_none_of_them() -> None:
+    """D10-04/D11-02's mandatory non-vacuity control for the three-way classifier. Six legs: one
+    synthetic row of each recognised kind classifies as that kind; a synthetic row shaped like
+    `T-7-52` (a checkpoint task type plus an `autonomous: false` frontmatter mention -- neither a
+    test, a command, nor an `accept`) classifies `unclassified`; the `accept` precedence holds
+    even when an `accept` row's own rationale contains a genuinely resolvable `test_` name; and
+    the real register's own census is non-vacuous."""
+    stems = _test_module_stems()
+    collected = _all_collected_test_function_names()
+    real_name = sorted(collected)[0]
+
+    def _synthetic_row(threat_id: str, disposition: str, mitigation: str) -> tuple[str, ...]:
+        return (
+            threat_id,
+            "Tampering",
+            "a synthetic component",
+            "07-01",
+            disposition,
+            mitigation,
+            "closed",
+        )
+
+    test_row = _synthetic_row("T-99-01", "mitigate", f"enforced by `{real_name}`")
+    assert _row_enforcement_kind(test_row, stems, collected) == "test"
+
+    command_row = _synthetic_row(
+        "T-99-02", "mitigate", "`git diff --quiet -- some/synthetic/file` exits 0"
+    )
+    assert _row_enforcement_kind(command_row, stems, collected) == "command"
+
+    accept_row = _synthetic_row(
+        "T-99-03", "accept", "the risk is taken deliberately; no control is written"
+    )
+    assert _row_enforcement_kind(accept_row, stems, collected) == "accept"
+
+    checkpoint_row = _synthetic_row(
+        "T-99-04",
+        "mitigate",
+        'Task 3 is `checkpoint:human-verify gate="blocking"`; the plan carries '
+        "`autonomous: false`.",
+    )
+    assert _row_enforcement_kind(checkpoint_row, stems, collected) == "unclassified"
+
+    accept_with_test_name_row = _synthetic_row(
+        "T-99-05",
+        "accept",
+        f"the risk is taken; unrelated to this rationale, `{real_name}` genuinely exists",
+    )
+    assert _row_enforcement_kind(accept_with_test_name_row, stems, collected) == "accept"
+
+    census = _enforcement_kind_census()
+    real_row_count = len(_register_rows(_security_document_text()))
+    assert sum(census.values()) == real_row_count, (
+        f"census {census} does not sum to the real register's row count {real_row_count}"
+    )

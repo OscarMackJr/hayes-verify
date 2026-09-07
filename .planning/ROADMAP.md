@@ -321,7 +321,27 @@ current suite, so it comes after Phases 10–12 land)
      repairs; the blocking checkpoint question is put again and the response is recorded verbatim in
      the four-state (RULED / NOT PERFORMED / PARTIAL / DEFECT) shape, with no ruling authored or
      inferred by an agent, and the 2026-09-03 decline not re-opened.
-**Plans**: TBD
+**Plans**: 9 plans in 9 sequential waves (concurrent pytest is unsafe here -- the fixed
+`--basetemp=.pytest-temp` collides, so each plan owns its own wave)
+Plans:
+- [ ] 13-01-PLAN.md -- GOV-01: produce `07-SECURITY.md` via the secure-phase workflow, register
+      counts re-derived, Findings recorded not repaired, T-7-23 absence stated (wave 1)
+- [ ] 13-02-PLAN.md -- GOV-01: the AST citation resolver and the three-way enforcement-kind
+      classifier, fail-closed on the unclassifiable, copy-and-scope from plan 10-08 (wave 2)
+- [ ] 13-03-PLAN.md -- GOV-01: 13-CITATION-VERIFICATION-RECORD.md, every figure re-derived, and
+      what no gate enforces stated plainly (wave 3)
+- [ ] 13-04-PLAN.md -- GOV-02: sweep every `collects exactly N` criterion once, correct every
+      wrong one in place, disclose in 13-K-COUNT-SWEEP.md with the no-gate statement (wave 4)
+- [ ] 13-05-PLAN.md -- GOV-03: fill `requirements-completed` across the 24 v2.0 SUMMARYs,
+      frontmatter only, evidence captured per file (wave 5)
+- [ ] 13-06-PLAN.md -- GOV-03: 13-COVERAGE-RECORD.md, the derived all-14/none-orphaned proof, and
+      the D13-09/D13-12 corrections to REQUIREMENTS.md and SC3 (wave 6)
+- [ ] 13-07-PLAN.md -- GOV-04: the new, non-binding 13-CERTIFICATION-RECOMMENDATION.md, seven
+      sections, every section-1 row naming its bound command (wave 7)
+- [ ] 13-08-PLAN.md -- GOV-04: the copy-and-scope gate sibling, then the phase's single full-suite
+      run and section 1's final figure (wave 8)
+- [ ] 13-09-PLAN.md -- GOV-04: the blocking CERT-03 checkpoint, held inline per D13-16, its
+      four-state record, and the 13-VALIDATION.md reconciliation (wave 9)
 
 ### Phase 14: v1.0 Debt Triage
 **Goal**: v1.0's 11 remaining `tech_debt` items are re-derived against the live tree, classified

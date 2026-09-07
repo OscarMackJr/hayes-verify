@@ -40,9 +40,11 @@ production code.
 <decisions>
 ## Implementation Decisions
 
-Sixteen decisions, four per requirement, all taken by the developer on 2026-09-07 during
-`/gsd:discuss-phase 13`. Where a decision names a "rejected" alternative, that alternative was
-presented and declined — it is recorded so a downstream agent does not re-derive it.
+Seventeen decisions, all taken by the developer on 2026-09-07. D13-01..D13-16 (four per
+requirement) were taken during `/gsd:discuss-phase 13`; **D13-17 was taken during
+`/gsd:plan-phase 13`**, after `13-RESEARCH.md` surfaced evidence the discuss-phase session did not
+have. Where a decision names a "rejected" alternative, that alternative was presented and declined —
+it is recorded so a downstream agent does not re-derive it.
 
 ### GOV-01 — Phase 7's SECURITY.md
 
@@ -195,6 +197,37 @@ presented and declined — it is recorded so a downstream agent does not re-deri
   opposite of GOV-03's stated purpose.
   *Rejected — add a second "contributed-to" key:* more expressive, but it invents a project-wide
   frontmatter key mid-milestone that no requirement or tool asks for.
+
+- **D13-17: `07-VERIFICATION.md`'s Requirements Coverage row is admissible evidence under D13-10.
+  ADAPT-02..05 are filled; SC3's "none orphaned" half survives intact.** Added 2026-09-07 after
+  `13-RESEARCH.md` § Concerns C-1 measured a collision D13-10's framing did not anticipate: every
+  Phase 7 adapter SUMMARY (`07-03`…`07-08`, `07-10`) carries a first-person disclaimer in its own
+  body — *"names requirements this plan contributes to, not requirements it completes… Completion
+  is settled at phase verification once every contributing plan has landed, not per-plan."* Read
+  literally, D13-10's "that file's own body … states what it delivered" leaves `ADAPT-02`,
+  `ADAPT-03`, `ADAPT-04` and `ADAPT-05` with no honest host, which would orphan 4 of the 14 and
+  break the one half of SC3 that D13-12 deliberately left standing.
+  **Put to the developer on 2026-09-07, who selected "Admit the phase-verification row as
+  evidence."** D13-10's evidence rule is therefore widened by exactly one admissible source: the
+  per-requirement row in that phase's own `*-VERIFICATION.md` Requirements Coverage table, which
+  names its Source Plan(s) and its evidence. Each of `ADAPT-02..05` is written into the
+  `requirements-completed` frontmatter of **every** SUMMARY that row names as a Source Plan, citing
+  the `07-VERIFICATION.md` row as the passage. The five clean orphans (`IDENT-01`→`08-03`,
+  `IDENT-02`→`08-05`, `IDENT-03`→`08-06`, `REF-02`/`REF-03`→`08-07`) are unaffected and still rest
+  on their own bodies' unhedged language, per D13-10 unmodified.
+  **Consequence the plan must carry:** this creates a visible contradiction inside seven shipped
+  files — `07-04-SUMMARY.md` will carry `requirements-completed: [ADAPT-03]` in frontmatter directly
+  above a paragraph stating it does not complete ADAPT-03. `13-COVERAGE-RECORD.md` must disclose
+  that contradiction **per file**, quoting the disclaimer verbatim and naming the
+  `07-VERIFICATION.md` row that overrides it, so a later reader finds the reconciliation rather than
+  the discrepancy. A silent fill here would be indistinguishable from the manufactured-claim shape
+  D13-10 exists to prevent.
+  *Rejected — accept 4 orphans and correct SC3's "none orphaned" clause too:* the D11-07 route
+  D13-12 already used on this same criterion's other clause, and the reading most faithful to
+  D13-10's text, but D13-12 explicitly preserved this half and the developer declined to move it.
+  *Rejected — defer to a second blocking checkpoint at execute time:* would put the passages in the
+  developer's hand before the fill, but it adds a second non-delegable checkpoint to a phase that
+  already carries GOV-04's, and the question was answerable now.
 
 ### GOV-04 — the CERT-03 re-put
 

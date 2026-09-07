@@ -39,7 +39,7 @@ key-decisions:
   - "_ADAPTERS is typed dict[str, object] rather than dict[str, Callable[..., dict]] -- typing.Callable trips ruff UP035 (which wants collections.abc.Callic), and collections.abc is outside this module's own stated permitted-import list; the looser value type costs nothing at runtime since the dict is only ever indexed and called, never type-checked."
   - "read_stream raises PortfolioStreamSetError for a stream_id outside _ADAPTERS before touching the manifest at all -- a defensive guard beyond what the interfaces block strictly requires, since STREAM_IDS is the only sanctioned input space and a bad id reaching a KeyError deep inside a dict lookup would be a less legible failure than a named exception at the function's own entry."
 
-requirements-completed: []
+requirements-completed: [ADAPT-03, ADAPT-04, ADAPT-05]
 
 duration: 70min
 completed: 2026-09-01

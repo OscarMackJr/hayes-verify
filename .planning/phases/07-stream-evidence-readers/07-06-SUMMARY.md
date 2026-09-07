@@ -42,7 +42,7 @@ key-decisions:
   - "The divergence reason's detail carries declared_only/manifest_only as sorted lists via the shared _record() accumulator, which appends per-call values onto a list -- so the detail actually holds a one-element list of a list (e.g. declared_only: [[\"required_evidence_commits.<key>\"]]). Both new tests assert containment (`any(... in entry for entry in declared_only)`) rather than a flat-list equality, matching this accumulator's existing multi-contributor shape rather than special-casing this one code."
   - "T-7-18's sweep surface is _derive_phase_seven_surface() (imported, not re-derived) plus a glob over .planning/phases/07-stream-evidence-readers/*.md plus the two schemas/stream_*.json files named explicitly (not globbed), since schemas/ carries no aa4_*/stream_* sweep precedent anywhere else in this repository and an unreviewed glob there could silently absorb a future unrelated schemas/stream_* file."
 
-requirements-completed: []
+requirements-completed: [ADAPT-05]
 
 duration: 65min
 completed: 2026-09-01

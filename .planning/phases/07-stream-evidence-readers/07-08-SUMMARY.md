@@ -34,7 +34,7 @@ key-decisions:
   - "The one-character-commit-mutation RED observation (test_all_three_streams_resolve_from_committed_objects) was performed against the real, tracked schemas/stream_manifest.json in place, not an untracked scratch copy under a fresh tmp_path -- a fresh tmp_path is not a git repository, so repository_root_confirmed fails for it regardless of the mutation, which would make all three streams read BLOCKED for the wrong reason (confinement failure) rather than isolating the one mutated stream. Backed up before mutating, restored immediately after, confirmed via git diff --quiet -- schemas/stream_manifest.json both before and after."
   - "read_blob_at is refactored to delegate its raw-bytes read to the new read_blob_bytes_at, but keeps its own pre-flight _require_object_name/repository_root_confirmed checks rather than inferring the failure class from read_blob_bytes_at's bare None return -- read_blob_bytes_at's contract (bytes | None) cannot distinguish 'malformed object name' from 'confinement failed' from 'blob absent', and read_blob_at's existing callers depend on the distinct provider_error codes it already reports."
 
-requirements-completed: []
+requirements-completed: [ADAPT-02]
 
 duration: ~75min
 completed: 2026-09-01

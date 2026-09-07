@@ -39,6 +39,7 @@ decisions:
     ast.Name, ast.Attribute), not string literals alone -- the shipped adapter test suites
     reference codes almost exclusively via module.PORT_X (ast.Attribute); a literal-only scanner
     would find zero positive occurrences for 23 of the 26 declared codes"
+requirements-completed: [ADAPT-02]
 metrics:
   duration_minutes: 85
   completed: 2026-09-01

@@ -23,6 +23,7 @@ key-files:
   modified: []
 decisions:
   - "Rewrote the schema's own description field mid-task to remove a literal textual reference to the prior schema's filename, after Task 1's own acceptance criterion ('aa4_governed_result' not in file text) caught it in self-verification -- the design rationale is preserved in prose, only the literal filename string was removed"
+requirements-completed: [ADAPT-02]
 metrics:
   duration: "~55min"
   completed: "2026-09-01"

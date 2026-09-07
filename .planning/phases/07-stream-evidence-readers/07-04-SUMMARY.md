@@ -35,7 +35,7 @@ key-decisions:
   - "Detail accumulation per reason code uses a list-valued dict (via a local _record helper) rather than aa4_real_evidence.py's dict-additive _merge_detail, since this adapter has no per-check identity to merge across -- multiple artifacts or fields contributing the same code append to that code's own list instead of overwriting."
   - "The module docstring's early draft named the sibling provider module by its literal filename; Task 1's own acceptance criterion (grep -c stream_git_object_provider prints 0) caught this in self-verification and it was rephrased to describe the module by role only, before the task's commit."
 
-requirements-completed: []
+requirements-completed: [ADAPT-03]
 
 duration: 55min
 completed: 2026-09-01

@@ -37,7 +37,7 @@ key-decisions:
   - "RECORDED_STATE_SOURCES intentionally has 3 entries against AA4's 5 -- not normalized to a common shape. test_the_ruby_stream_records_three_entries_where_aa4_records_five asserts both lengths directly, a phase-early guard against IDENT-02's identity collapse."
   - "match_count, object_name and object_type in the output citation entries default to schema-valid values (0, empty string) when a hand-built test snapshot omits them, so a malformed/ambiguous synthetic citation still validates against the portfolio schema without requiring every test to spell out every field."
 
-requirements-completed: []
+requirements-completed: [ADAPT-04]
 
 duration: 70min
 completed: 2026-09-01

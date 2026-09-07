@@ -55,6 +55,7 @@ decisions:
      whether IDENTITY_SOURCES itself declared no field_path (structural) or the classifier
      discovered the field missing at read time (measured-absent). Applied identically across all
      three adapters."
+requirements-completed: []
 metrics:
   duration: ~90min
   completed: 2026-09-02

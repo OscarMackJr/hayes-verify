@@ -74,6 +74,7 @@ decisions:
     The synthetic collapsed trio in the non-vacuity control uses three distinct stream-pairs (one
     per collapse shape) rather than letting two shapes share one pair, so the test cannot pass by
     accident if the detector only ever notices whichever shape happens to be checked first.
+requirements-completed: [IDENT-02]
 
 metrics:
   duration: ~75min

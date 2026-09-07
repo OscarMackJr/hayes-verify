@@ -73,6 +73,7 @@ decisions:
     the exemption's own comment rather than silently absorbed, since the plan's acceptance
     criterion named only the `Div` nodes and this is additional, real information the RED
     observation produced.
+requirements-completed: [IDENT-02]
 
 metrics:
   duration: ~50min

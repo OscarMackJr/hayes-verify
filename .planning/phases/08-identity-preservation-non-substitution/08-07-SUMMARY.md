@@ -77,6 +77,7 @@ decisions:
     independently, and CLAUDE.md's protected-worktree rule forbids the `git reset` that would be
     needed to retroactively split the already-committed content back into per-task diffs. Matches
     `03-06-SUMMARY.md`'s identical precedent and disposition.
+requirements-completed: [REF-02, REF-03]
 
 metrics:
   duration: ~110min

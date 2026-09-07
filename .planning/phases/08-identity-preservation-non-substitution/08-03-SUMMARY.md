@@ -59,6 +59,7 @@ decisions:
     appearing in prose explaining why it is not imported -- the design is unchanged, only the
     literal mention was removed, mirroring 07-01's and 07-03's precedent for the same class of
     self-trip.
+requirements-completed: [IDENT-01]
 
 metrics:
   duration: ~70min

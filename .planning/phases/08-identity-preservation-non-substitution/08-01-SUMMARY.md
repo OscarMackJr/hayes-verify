@@ -27,6 +27,7 @@ decisions:
      The RED observation recorded below was captured before this correction and is unaffected --
      the failure it captured was on the earlier primary_reason assertion, never reached the
      manifest_only line."
+requirements-completed: []
 metrics:
   duration: ~35min
   completed: 2026-09-02

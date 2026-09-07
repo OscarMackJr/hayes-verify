@@ -82,6 +82,7 @@ decisions:
     the one import they need were removed before Task 2's commit, then re-added for Task 3's own
     commit, so each commit's diff matches its own task's action text and each task's own
     acceptance-criteria commands were run against the file state that commit actually produced.
+requirements-completed: [IDENT-03]
 
 metrics:
   duration: ~90min

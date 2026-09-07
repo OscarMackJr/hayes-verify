@@ -2,7 +2,7 @@
 gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: Maintenance/Cleanup
-status: verifying
+status: completed
 stopped_at: Completed 12-18-PLAN.md (eighteen-row disposition table written; second gap-closure wave complete)
 last_updated: "2026-09-06T23:55:45.222Z"
 last_activity: 2026-09-06
@@ -29,9 +29,10 @@ re-presented. Phases continue from 10.
 
 ## Current Position
 
-Phase: 12 (lint-enforcement) — EXECUTED, AWAITING RE-VERIFICATION
+Phase: 12 (lint-enforcement) — COMPLETE, verified 2026-09-06 (`12-VERIFICATION.md` pass 3, passed 7/7)
 Plan: 18 of 18 (18 SUMMARY.md files on disk: 12-01..12-18)
-Status: Phase complete — ready for verification
+Status: Phase 12 complete. The MILESTONE IS NOT COMPLETE — Phases 13 (Governance Coverage) and
+14 (v1.0 Debt Triage) remain, both `- [ ]` and "Not started" in ROADMAP.md. Next: plan Phase 13.
 
 Phase 12 planned 2026-09-05: research → pattern map → 10 plans in 10 sequential waves (concurrent
 pytest is unsafe here; the fixed `--basetemp=.pytest-temp` collides). Plan-checker: 0 blockers,
@@ -96,7 +97,7 @@ Last activity: 2026-09-06
 
 **Velocity:**
 
-- Total plans completed: 82
+- Total plans completed: 100
 - Average duration: — min
 - Total execution time: 0 hours
 
@@ -113,6 +114,7 @@ Last activity: 2026-09-06
 | 09 | 7 | - | - |
 | 10 | 10 | - | - |
 | 11 | 8 | - | - |
+| 12 | 18 | - | - |
 
 **Recent Trend:**
 

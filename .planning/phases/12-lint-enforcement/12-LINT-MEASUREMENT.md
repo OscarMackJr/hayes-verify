@@ -1356,3 +1356,29 @@ across runs 1–4 (no test-collection surface changed by any reflow-only plan), 
 exactly matching plan `12-09`'s addition of six new tests in the interim, and rises again to 1291 at
 run 6, exactly matching plan `12-13`'s addition of two new tests in the interim — a fully explained,
 not a rounded-past, delta at every step.
+
+### Addendum 2026-09-06 — run 7, taken outside the stated budget
+
+| Run | Plan | Group | Passed | Failed | Errors | Duration |
+|---|---|---|---|---|---|---|
+| 7 — **unbudgeted** | none (orchestrator) | Post-merge integration gate, plans 12-15..12-18 | **1293** | **0** | **0** | **396.36s (6:36)** |
+
+This run was **not authorised by any budget in this record or in `ROADMAP.md`.** The ROADMAP's
+Phase 12 entry states in bold that the second gap-closure wave "takes no further extension -- it
+verifies by targeted per-file runs only and cites run 6 as standing evidence," and plans `12-15`,
+`12-16` and `12-17` each honoured that constraint, citing run 6 rather than spending a seventh.
+
+The `/gsd-execute-phase` orchestrator ran the full suite anyway, as a post-merge integration gate,
+on the reasoning that three test files had changed and no run had covered the tree since. That
+reasoning does not override a written constraint, and the constraint was not read until after the
+run had completed. Recorded here because a budget that is exceeded silently is indistinguishable
+from a budget that was never real — the failure class this phase exists to remediate.
+
+The run itself passed: **1293 passed, 0 failed, 0 errors.** The delta from run 6's 1291 is exactly
++2, matching the two tests added to `tests/test_aa4_suite_lint.py` by plans `12-15` and `12-16`
+(10 -> 11 -> 12) — a fully explained delta, on the same pattern as runs 5 and 6 above. Nothing in
+the phase's technical conclusions changes; what changes is that the ledger above now states seven
+runs rather than six, and names the one that had no authorisation.
+
+Raised as a new finding by the third verification pass
+(`12-VERIFICATION.md` § Budget Disclosure), not self-reported after the fact.

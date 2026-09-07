@@ -313,8 +313,10 @@ current suite, so it comes after Phases 10–12 land)
      correct `-k` collection counts, verified by running the named `-k` selection and comparing the
      collected count to the corrected text; a diff shows only the count changed, not the test names
      T-9-p cites verbatim.
-  3. Every v2.0 plan SUMMARY (all plans across Phases 7, 8, and 9) carries non-empty
-     `requirements_completed` frontmatter naming real v2.0 REQ-IDs, and a written coverage check
+  3. Every v2.0 plan SUMMARY (all plans across Phases 7, 8, and 9) carries `requirements-completed`
+     frontmatter, filled with what its own body or its phase's `*-VERIFICATION.md` Requirements
+     Coverage row supports -- a plan that completed no requirement carries an empty list, named
+     in `13-COVERAGE-RECORD.md` with what it delivered instead -- and a written coverage check
      confirms all 14 v2.0 REQ-IDs (ADAPT/IDENT/REF/CERT) appear across the set with none orphaned.
   4. An updated CERT-03 recommendation document is written with every section-1 figure naming the
      re-runnable command it was measured with against the current suite and the Phase 10–12

@@ -209,6 +209,10 @@ a second gap-closure wave for the five new blocker-class fail-opens `12-REVIEW-G
 inside the machinery the first wave built. Full-suite budget: D12-09's five runs, plus one stated
 extension for the first gap wave (run 6 of 6, plan `12-14`). **The second wave takes no further
 extension** -- it verifies by targeted per-file runs only and cites run 6 as standing evidence.
+Plans 12-15..12-18 executed 2026-09-06 and each honoured that constraint. The execute-phase
+orchestrator did not: it took an unbudgeted full-suite run 7 (1293 passed, 0 failed, +2 over run 6,
+matching the two tests added) as a post-merge gate. Recorded in `12-LINT-MEASUREMENT.md`
+§ Addendum 2026-09-06, and raised by `12-VERIFICATION.md` pass 3, not self-reported after the fact.
 
 **Wave 1**
 - [x] 12-01-PLAN.md -- LINT-01: capture the before/after liveness evidence, select E501 via

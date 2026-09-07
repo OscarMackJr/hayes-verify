@@ -213,3 +213,168 @@ theoretical ones (D13-08):
 invocation per row, in the foreground, one at a time — is the only way to re-establish it. The exact
 command for every row is named in its own table cell; there is no other mechanism, named or implied,
 that keeps any of these 26 numbers true over time.
+
+---
+
+## Corrections, disclosed
+
+Four criteria were found wrong (rows 2, 3, 10, 15 above). All four are corrected in place, digit
+only, `exactly` form preserved, `-k` expressions and every test name inside them byte-identical to
+before. D13-06's rule ("change the digit and nothing else") is applied uniformly across all four,
+not just the two GOV-02 named them by number (`09-05` Task 2, `09-07` Task 1) — D13-07 requires the
+whole sweep corrected, not just the two W-3 named, and leaving `09-01`/`09-02`'s equally-wrong text
+standing when the fix costs two characters is not an option this requirement offers. Both
+`09-01-PLAN.md` and `09-02-PLAN.md` are added to `13-04-SUMMARY.md`'s file list accordingly.
+
+### Site 1 — `09-01-PLAN.md:244`
+
+**Before:**
+```
+    - `./.venv/Scripts/python.exe -m pytest tests/test_portfolio_phase_governance.py -q -x -k "detector_fires or detector_can_actually_fire"` exits 0 and collects exactly 2 tests — both non-vacuity controls run.
+```
+
+**After:**
+```
+    - `./.venv/Scripts/python.exe -m pytest tests/test_portfolio_phase_governance.py -q -x -k "detector_fires or detector_can_actually_fire"` exits 0 and collects exactly 5 tests — both non-vacuity controls run.
+```
+
+**Measuring command and output:**
+```
+./.venv/Scripts/python.exe -m pytest tests/test_portfolio_phase_governance.py -q --collect-only -k "detector_fires or detector_can_actually_fire"
+```
+```
+tests/test_portfolio_phase_governance.py::test_the_name_marker_detector_fires_on_a_synthetic_colliding_name
+tests/test_portfolio_phase_governance.py::test_the_phase_nine_domain_token_detector_can_actually_fire
+tests/test_portfolio_phase_governance.py::test_the_verdict_token_detector_can_actually_fire
+tests/test_portfolio_phase_governance.py::test_the_span_detector_fires_on_a_synthetic_portfolio_row
+tests/test_portfolio_phase_governance.py::test_the_column_vocabulary_detector_fires_on_a_contaminated_column
+
+5/25 tests collected (20 deselected) in 0.29s
+```
+**Root cause:** the selector's two keywords, `detector_fires` and `detector_can_actually_fire`,
+are substrings shared by five distinct detector-control tests across this file (name-marker, phase
+nine domain token, verdict token, span, and column-vocabulary detectors), not the two the author
+had in mind when the criterion was written — the same substring-collision shape W-3 already found
+in `09-05`, here undiscovered until this sweep.
+
+### Site 2 — `09-02-PLAN.md:392`
+
+**Before:**
+```
+    - `./.venv/Scripts/python.exe -m pytest tests/test_portfolio_purity.py -q -x -k "exactly_the_two_allowed_modules or rejects_an_impure_module"` exits 0 and collects exactly 2 tests.
+```
+
+**After:**
+```
+    - `./.venv/Scripts/python.exe -m pytest tests/test_portfolio_purity.py -q -x -k "exactly_the_two_allowed_modules or rejects_an_impure_module"` exits 0 and collects exactly 3 tests.
+```
+
+**Measuring command and output:**
+```
+./.venv/Scripts/python.exe -m pytest tests/test_portfolio_purity.py -q --collect-only -k "exactly_the_two_allowed_modules or rejects_an_impure_module"
+```
+```
+tests/test_portfolio_purity.py::test_portfolio_coverage_matrix_closure_is_exactly_the_two_allowed_modules
+tests/test_portfolio_purity.py::test_portfolio_certification_gate_closure_is_exactly_the_two_allowed_modules
+tests/test_portfolio_purity.py::test_the_impure_module_probe_rejects_an_impure_module
+
+3/10 tests collected (7 deselected) in 0.13s
+```
+**Root cause:** `exactly_the_two_allowed_modules` matches **both** the coverage-matrix closure test
+and the certification-gate closure test (each proving a different module's import closure), not one
+— the criterion's author evidently had only one of the two purity gates in mind.
+
+### Site 3 — `09-05-PLAN.md:228` (the W-3 named criterion)
+
+**Before:**
+```
+    - `./.venv/Scripts/python.exe -m pytest tests/test_portfolio_certification_gate.py -q -x -k "disjoint or another_streams_authority"` exits 0 and collects exactly 2 tests.
+```
+
+**After:**
+```
+    - `./.venv/Scripts/python.exe -m pytest tests/test_portfolio_certification_gate.py -q -x -k "disjoint or another_streams_authority"` exits 0 and collects exactly 3 tests.
+```
+
+**Measuring command and output:**
+```
+./.venv/Scripts/python.exe -m pytest tests/test_portfolio_certification_gate.py -q --collect-only -k "disjoint or another_streams_authority"
+```
+```
+tests/test_portfolio_certification_gate.py::test_the_certification_vocabulary_is_disjoint_from_every_streams_vocabulary
+tests/test_portfolio_certification_gate.py::test_the_disjointness_check_fires_on_a_deliberately_colliding_code
+tests/test_portfolio_certification_gate.py::test_no_certification_refusal_rests_on_another_streams_authority
+
+3/50 tests collected (47 deselected) in 0.07s
+```
+**Root cause (established by `13-RESEARCH.md`, re-confirmed here):** `09-05-PLAN.md`'s own threat
+row `T-9-p` cites only **two** of these three tests
+(`test_the_certification_vocabulary_is_disjoint_from_every_streams_vocabulary`,
+`test_the_disjointness_check_fires_on_a_deliberately_colliding_code`) in its mitigation cell; the
+third, `test_no_certification_refusal_rests_on_another_streams_authority`, is cited under a
+**different** threat row (`T-9-e`, per `09-SECURITY.md`) but still matches the `-k` expression's
+`another_streams_authority` keyword. The criterion's author counted threat-row citations, not `-k`
+collection — the two are different populations, and this is the gap between them.
+
+### Site 4 — `09-07-PLAN.md:183` (the W-3 named criterion)
+
+**Before:**
+```
+    - `./.venv/Scripts/python.exe -m pytest tests/test_portfolio_certification_record.py -q -x -k "needles_each_fire or checkpoint_plan_detector or at_least_one_checkpoint_plan or defect_in_a_later_plan"` exits 0 and collects exactly 4 tests.
+```
+
+**After:**
+```
+    - `./.venv/Scripts/python.exe -m pytest tests/test_portfolio_certification_record.py -q -x -k "needles_each_fire or checkpoint_plan_detector or at_least_one_checkpoint_plan or defect_in_a_later_plan"` exits 0 and collects exactly 5 tests.
+```
+
+**Measuring command and output:**
+```
+./.venv/Scripts/python.exe -m pytest tests/test_portfolio_certification_record.py -q --collect-only -k "needles_each_fire or checkpoint_plan_detector or at_least_one_checkpoint_plan or defect_in_a_later_plan"
+```
+```
+tests/test_portfolio_certification_record.py::test_the_approval_needles_each_fire
+tests/test_portfolio_certification_record.py::test_the_re_presentation_needles_each_fire
+tests/test_portfolio_certification_record.py::test_the_checkpoint_plan_detector_ignores_a_prose_mention_and_finds_the_real_plan
+tests/test_portfolio_certification_record.py::test_phase_contains_at_least_one_checkpoint_plan
+tests/test_portfolio_certification_record.py::test_a_defect_in_a_later_plan_does_not_mask_an_earlier_ones_ruling
+
+5/18 tests collected (13 deselected) in 0.05s
+```
+**Root cause:** the `needles_each_fire` keyword alone matches **two** distinct tests (the approval
+needle and the re-presentation needle), where the author's count of 4 apparently treated
+`needles_each_fire` as naming a single test.
+
+### No-collateral-change proof, named and run
+
+**Digit-only diff proof, all four edited files, one command, Python-side (not `awk`/`sed`/`cmp`):**
+```
+./.venv/Scripts/python.exe -c "import re,subprocess,sys;p=['.planning/phases/09-coverage-matrix-portfolio-certification-gate/09-01-PLAN.md','.planning/phases/09-coverage-matrix-portfolio-certification-gate/09-02-PLAN.md','.planning/phases/09-coverage-matrix-portfolio-certification-gate/09-05-PLAN.md','.planning/phases/09-coverage-matrix-portfolio-certification-gate/09-07-PLAN.md'];d=subprocess.run(['git','diff','-U0','--']+p,capture_output=True,text=True).stdout;rem=[l[1:] for l in d.splitlines() if l.startswith('-') and not l.startswith('---')];add=[l[1:] for l in d.splitlines() if l.startswith('+') and not l.startswith('+++')];assert len(rem)==len(add),(len(rem),len(add));strip=lambda s:re.sub(r'[0-9]','',s);assert [strip(x) for x in rem]==[strip(y) for y in add],'more than the count changed';print('pairs',len(rem))"
+```
+Output: `pairs 4` — four removed/added line pairs, one per corrected criterion, and every pair is
+byte-identical once ASCII digits are stripped from both sides. Nothing but a digit moved, on any of
+the four files.
+
+**Raw-byte line-ending check, all four edited files, Python-side, `git show HEAD:<path>` vs the
+working file, split on `b"\n"`:** every line's TEXT (ending `\r` stripped before comparison) is
+identical to the committed blob except the one intended line in each file. Full result:
+
+| File | Lines w/ text changed | Result |
+|---|---|---|
+| `09-01-PLAN.md` | 1 (line 244) | Clean — 0 unrelated ending-only differences |
+| `09-02-PLAN.md` | 1 (line 392) | Clean — 0 unrelated ending-only differences |
+| `09-05-PLAN.md` | 1 (line 228) | Clean — 0 unrelated ending-only differences |
+| `09-07-PLAN.md` | 1 (line 183) | 381 lines show a bare CR present in the working file and absent from the blob — **pre-existing**, confirmed present before this plan made any edit (measured at session start: 382/382 lines CRLF on disk against an LF blob), consistent with this repository's own documented `core.autocrlf=true` checkout convention (`.gitattributes`: *"782 tracked files in this repository check out CRLF from an LF blob; that is `core.autocrlf` working as configured and is harmless everywhere the bytes are not asserted"*). Not introduced by this plan. |
+
+**Self-caught deviation, disclosed (Rule 1 — bug, fixed inline):** the Edit tool's write to
+`09-01-PLAN.md` and `09-02-PLAN.md` initially converted **every** line in each file from LF to CRLF
+(confirmed: pre-normalization, both files were 100% CRLF on disk against an LF blob and LF-only
+sibling files `09-03`/`09-04`/`09-06` in the same directory — the opposite direction from this
+project's known ROADMAP.md CRLF-to-LF hazard, but the same class of defect: an edit touching more of
+a file's byte representation than the one intended line). **Caught before commit** by the raw-byte
+comparison this acceptance criterion requires, and **fixed** by rewriting both files with `\r\n`
+replaced by `\n` throughout (content, including the intended digit change, otherwise untouched),
+restoring them to the LF-only convention their own git blob and every untouched sibling file in the
+directory already carry. Re-verified clean (table above) after the fix. `09-05-PLAN.md` and
+`09-07-PLAN.md` were not affected by this defect — `09-05` was LF before and after, `09-07` was
+CRLF before and after (pre-existing, unrelated to this plan, per the table above).

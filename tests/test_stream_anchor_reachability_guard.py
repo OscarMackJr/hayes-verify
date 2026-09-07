@@ -338,14 +338,32 @@ def test_every_recorded_stream_anchor_still_matches_measured_reality():
 
 
 def test_the_aa4_stream_passes_for_a_different_measured_reason_than_ruby_and_cpp3():
-    """Proves the guard distinguishes ref-anchored from worktree-held rather than passing
-    everything for the same reason. If this test ever passes with all three streams in the same
-    state, the guard above is no longer measuring the asymmetry it claims to measure.
+    """Updated 2026-09-07 per
+    `.planning/phases/13.1-anchor-durability/13.1-D7-02-SUPERSESSION-RECORD.md` (D7-02 superseded
+    prospectively by a new dated developer ruling, not re-opened, not re-verified). Before that
+    ruling this test proved the guard distinguished ref-anchored (aa4) from worktree-held
+    (ruby/cpp3) rather than passing everything for the same reason. The developer's 2026-09-07
+    authorisation created two annotated evidence tags for ruby and cpp3
+    (`evidence/ruby-rb6g18-final-closure`, `evidence/cpp3-roadmap-closeout`), so all three streams
+    are now ref-anchored -- pinning `reachable_from_ref is False` for ruby/cpp3 would now pin a
+    falsehood, not a stronger invariant, and worktree-held no longer exists as a state any stream is
+    in.
+
+    The measured reason that now distinguishes aa4 from ruby/cpp3, asserted below by exact tag name
+    for all three streams: aa4 is reachable via the pre-existing release tag `v1.0.1` and *is* an
+    ancestor of HEAD -- it is part of this repository's own mainline history. Ruby and cpp3 are
+    reachable only via their own dedicated evidence tag, created specifically to anchor them, and
+    are *not* ancestors of HEAD -- they remain off-branch evidence, durable solely because of their
+    own standalone tag rather than because they ever became part of this repository's history. If
+    this test ever passes with all three streams sharing the same `is_ancestor_of_head` value, or
+    with ruby/cpp3 reachable via any ref other than their own named evidence tag, the guard above is
+    no longer measuring the asymmetry it claims to measure.
 
     Deliberately overlaps
     `tests/test_stream_portfolio_reader.py::test_the_layer_created_no_ref_naming_any_pinned_stream_commit`
-    on the ruby/cpp3 half -- that gate proves the *layer* created no ref, this one proves the
-    *record's asymmetry* still holds; two claims, one shared measurement.
+    on the ruby/cpp3 half -- that gate proves the *layer* created no ref (only a human did, under
+    the authorisation above), this one proves the *record's asymmetry* still holds; two claims, one
+    shared measurement.
     """
     manifest = load_manifest()
 
@@ -353,9 +371,19 @@ def test_the_aa4_stream_passes_for_a_different_measured_reason_than_ruby_and_cpp
     aa4_measured = anchor_status(aa4_commit, repository_root=REPO_ROOT)
     assert aa4_measured["reachable_from_ref"] is True
     assert any("refs/tags/v1.0.1" in line for line in aa4_measured["containing_refs"])
+    assert aa4_measured["is_ancestor_of_head"] is True
 
-    for stream_id in ("ruby", "cpp3"):
+    expected_tag_by_stream = {
+        "ruby": "evidence/ruby-rb6g18-final-closure",
+        "cpp3": "evidence/cpp3-roadmap-closeout",
+    }
+    for stream_id, expected_tag in expected_tag_by_stream.items():
         commit = manifest["streams"][stream_id]["commit"]
         measured = anchor_status(commit, repository_root=REPO_ROOT)
-        assert measured["reachable_from_ref"] is False
-        assert measured["containing_refs"] == []
+        assert measured["reachable_from_ref"] is True
+        assert measured["is_ancestor_of_head"] is False
+        expected_ref = f"refs/tags/{expected_tag}"
+        assert any(expected_ref in line for line in measured["containing_refs"]), (
+            f"{stream_id}'s commit {commit} is reachable but not via its own expected evidence "
+            f"tag {expected_ref!r}; measured containing_refs={measured['containing_refs']!r}"
+        )

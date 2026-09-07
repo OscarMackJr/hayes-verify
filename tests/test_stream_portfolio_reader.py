@@ -529,37 +529,98 @@ def test_the_aa4_stream_is_anchored_by_a_ref(envelopes):
 
 
 def test_the_ruby_and_cpp3_streams_are_reachable_from_no_ref(envelopes):
-    """Removing or pruning `C:/temp/hayes-rb0-benchmark` makes the entire v2.0 evidence base
-    eligible for `git gc`; this test is the run-time record of that fragility, not a defect report
-    (D7-02). If this ever fails because a ref now contains either commit, the correct response is
-    to STOP and report -- either the anchor situation genuinely changed, which Phase 8 and 9 must
-    know about, or this layer created a ref, which D7-02 forbids absolutely."""
+    """Updated 2026-09-07 per
+    `.planning/phases/13.1-anchor-durability/13.1-D7-02-SUPERSESSION-RECORD.md`. This test's own
+    prior docstring anticipated exactly this day: "If this ever fails because a ref now contains
+    either commit, the correct response is to STOP and report -- either the anchor situation
+    genuinely changed... or this layer created a ref, which D7-02 forbids absolutely." That STOP
+    happened (`.planning/phases/13.1-anchor-durability/13.1-ANCHOR-DURABILITY-RECORD.md` § 4), and
+    it was reported rather than silently repaired. The developer ruled, on 2026-09-07, that the
+    anchor situation genuinely changed by their own explicit, dated authorisation -- two annotated
+    tags created outside this reader layer, not by this layer creating a ref. D7-02's constraint on
+    the *layer* -- it creates no refs -- is untouched and is enforced separately by
+    `test_the_layer_created_no_ref_naming_any_pinned_stream_commit` below.
+
+    This test now pins the new reality as tightly as it pinned the old one: both commits are
+    reachable, each via its own specific authorised evidence tag (checked by exact ref name, not
+    merely "some ref"), and neither is an ancestor of HEAD -- both remain off-branch evidence,
+    durable only because of their own dedicated tag. A regression to `reachable_from_ref is False`
+    would mean a tag was deleted or moved (T-14-01 in `13.1-01-PLAN.md`'s threat register), and this
+    test would go red for that reason."""
     manifest = load_manifest()
-    for stream_id in ("ruby", "cpp3"):
+    expected_tag_by_stream = {
+        "ruby": "evidence/ruby-rb6g18-final-closure",
+        "cpp3": "evidence/cpp3-roadmap-closeout",
+    }
+    for stream_id, expected_tag in expected_tag_by_stream.items():
         envelope = next(e for e in envelopes if e["stream_id"] == stream_id)
         anchor = envelope["anchor_status"]
-        assert anchor["reachable_from_ref"] is False
-        assert anchor["containing_refs"] == []
+        assert anchor["reachable_from_ref"] is True
+        expected_ref = f"refs/tags/{expected_tag}"
+        assert any(expected_ref in line for line in anchor["containing_refs"]), (
+            f"{stream_id}'s commit is reachable but not via its own expected evidence tag "
+            f"{expected_ref!r}; measured containing_refs={anchor['containing_refs']!r}"
+        )
         assert anchor["is_ancestor_of_head"] is False
+        assert anchor["anchoring_worktree"] is None
         assert (
             anchor["anchoring_worktree"]
             == manifest["streams"][stream_id]["anchor"]["anchoring_worktree"]
         )
-        assert anchor["anchoring_worktree"] == "C:/temp/hayes-rb0-benchmark"
+        assert manifest["streams"][stream_id]["anchor"]["kind"] == "TAG"
+        assert manifest["streams"][stream_id]["anchor"]["name"] == expected_tag
 
 
 def test_the_anchor_asymmetry_is_reported_not_flattened(envelopes):
-    """Flattening the three anchor statuses into a uniform shape is IDENT-02's collapse."""
+    """Flattening the three anchor statuses into a uniform shape is IDENT-02's collapse.
+
+    Updated 2026-09-07 per
+    `.planning/phases/13.1-anchor-durability/13.1-D7-02-SUPERSESSION-RECORD.md`. Before the
+    developer's 2026-09-07 tag authorisation, the asymmetry measured here was
+    `reachable_from_ref` (1 True of 3) and `anchoring_worktree` (2 pinned of 3). Both axes are now
+    flat -- all three streams are `reachable_from_ref` True, and none carries a worktree pin any
+    longer, because ruby and cpp3 were migrated from `WORKTREE_DETACHED_HEAD` to `TAG`. That
+    flatness is asserted explicitly below as the new measured truth, not silently dropped, and the
+    test is strengthened by pinning the axis that survives the migration: `is_ancestor_of_head`
+    (still exactly one `True`, aa4's) and each stream's exact containing ref, which the mere counts
+    above could never distinguish (they'd pass even if ruby and cpp3 wrongly shared aa4's tag)."""
     anchors = {envelope["stream_id"]: envelope["anchor_status"] for envelope in envelopes}
     assert not (anchors["aa4"] == anchors["ruby"] == anchors["cpp3"])
 
     reachable_flags = [anchor["reachable_from_ref"] for anchor in anchors.values()]
-    assert reachable_flags.count(True) == 1
+    assert reachable_flags.count(True) == 3, (
+        "all three streams are TAG-anchored after the 2026-09-07 migration; a count below 3 "
+        "would mean a tag was deleted or moved, or a manifest entry reverted to "
+        "WORKTREE_DETACHED_HEAD"
+    )
 
     worktree_pinned_count = sum(
         1 for anchor in anchors.values() if anchor["anchoring_worktree"] is not None
     )
-    assert worktree_pinned_count == 2
+    assert worktree_pinned_count == 0, (
+        "no stream should carry a worktree pin after the 2026-09-07 TAG migration; a nonzero "
+        "count would mean a stream reverted to WORKTREE_DETACHED_HEAD"
+    )
+
+    ancestor_flags = [anchor["is_ancestor_of_head"] for anchor in anchors.values()]
+    assert ancestor_flags.count(True) == 1, (
+        "aa4's tag anchors mainline history; ruby's and cpp3's evidence tags anchor off-branch "
+        "commits that are not ancestors of HEAD -- this is the asymmetry that survives the TAG "
+        "migration, and a different count would mean that changed"
+    )
+    assert anchors["aa4"]["is_ancestor_of_head"] is True
+    assert anchors["ruby"]["is_ancestor_of_head"] is False
+    assert anchors["cpp3"]["is_ancestor_of_head"] is False
+
+    assert any("refs/tags/v1.0.1" in line for line in anchors["aa4"]["containing_refs"])
+    assert any(
+        "refs/tags/evidence/ruby-rb6g18-final-closure" in line
+        for line in anchors["ruby"]["containing_refs"]
+    )
+    assert any(
+        "refs/tags/evidence/cpp3-roadmap-closeout" in line
+        for line in anchors["cpp3"]["containing_refs"]
+    )
 
 
 def test_the_anchoring_worktree_is_pinned_and_dated_not_derived(envelopes):
@@ -579,19 +640,64 @@ def test_the_anchoring_worktree_is_pinned_and_dated_not_derived(envelopes):
     assert "worktree" not in ALLOWED_GIT_VERBS
 
 
+_AUTHORISED_EVIDENCE_TAGS: Final = (
+    "refs/tags/evidence/ruby-rb6g18-final-closure",
+    "refs/tags/evidence/cpp3-roadmap-closeout",
+)
+
+
 def test_the_layer_created_no_ref_naming_any_pinned_stream_commit():
     """D7-02 forbids the layer creating a ref to make the objects durable absolutely: an agent may
     prepare the recommendation, it may not act on it. If a future run of this layer ever created a
-    tag or branch to make the objects durable, this test goes red."""
+    tag or branch to make the objects durable, this test goes red.
+
+    Updated 2026-09-07 per
+    `.planning/phases/13.1-anchor-durability/13.1-D7-02-SUPERSESSION-RECORD.md` -- a strengthening
+    of this invariant, not a weakening or a deletion of it. D7-02's constraint on the *layer*
+    (`src/hayes_verify/...`) is untouched: nothing in `src/` changed, and this test still proves
+    the constraint by construction -- it calls only the read-only `anchor_status` provider, never a
+    mutating git verb, so it cannot itself create the ref it is checking for.
+
+    What changed is that a HUMAN, not this layer, created two refs on 2026-09-07 under an explicit,
+    dated authorisation (`13-09-SUMMARY.md`, exercised in
+    `13.1-D7-02-SUPERSESSION-RECORD.md`). Pinning `containing_refs == []` is now pinning a
+    falsehood, not a stronger invariant, so the replacement is the *stronger* invariant the
+    developer selected: exactly these two authorised evidence tags name either pinned commit, and
+    nothing else does. An unauthorised third ref naming either commit, or a rename/deletion of
+    either authorised tag, must still turn this test red -- both are checked explicitly below,
+    never merely implied by an unqualified equality against today's two-tag set."""
     manifest = load_manifest()
-    for stream_id in ("ruby", "cpp3"):
+    expected_ref_by_stream = {
+        "ruby": "refs/tags/evidence/ruby-rb6g18-final-closure",
+        "cpp3": "refs/tags/evidence/cpp3-roadmap-closeout",
+    }
+    all_containing_refs: set[str] = set()
+    for stream_id, expected_ref in expected_ref_by_stream.items():
         commit = manifest["streams"][stream_id]["commit"]
         result = anchor_status(commit, repository_root=REPOSITORY_ROOT)
-        assert result["containing_refs"] == [], (
-            f"{stream_id}'s pinned commit {commit} is now contained by a ref: "
-            f"{result['containing_refs']!r} -- either the anchor situation genuinely changed or "
-            "this layer created one, which D7-02 forbids absolutely"
+        containing_ref_names = {
+            line.split("\t", 1)[1] for line in result["containing_refs"] if "\t" in line
+        }
+        all_containing_refs |= containing_ref_names
+
+        unauthorised = containing_ref_names - set(_AUTHORISED_EVIDENCE_TAGS)
+        assert unauthorised == set(), (
+            f"{stream_id}'s pinned commit {commit} is contained by an unauthorised ref: "
+            f"{sorted(unauthorised)!r} -- this layer creates no refs (D7-02), so either the "
+            "anchor situation changed again without a new dated authorisation, or this layer "
+            "created one, which D7-02 forbids absolutely"
         )
+        assert expected_ref in containing_ref_names, (
+            f"{stream_id}'s own authorised evidence tag {expected_ref!r} is missing from "
+            f"measured containing_refs={result['containing_refs']!r} -- the tag may have been "
+            "deleted or moved, which this test must catch"
+        )
+
+    assert all_containing_refs == set(_AUTHORISED_EVIDENCE_TAGS), (
+        f"the refs naming ruby's or cpp3's pinned commit are {sorted(all_containing_refs)!r}, "
+        f"not exactly the two authorised evidence tags "
+        f"{sorted(_AUTHORISED_EVIDENCE_TAGS)!r}"
+    )
 
 
 # ---- Task 1 (plan 07-09): D7-18's negative controls through the real provider -----------------

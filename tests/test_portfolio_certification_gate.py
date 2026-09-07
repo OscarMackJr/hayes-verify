@@ -130,13 +130,28 @@ def test_the_certification_outcome_enum_admits_no_affirmative_value():
 
 
 def test_the_gate_refuses_the_real_portfolio_as_measured(outcome, envelopes):
-    """Re-measured, never restated (D9-09): the outcome over the three real envelopes is BLOCKED
-    and carries exactly one refusal per stream."""
+    """Re-measured, never restated (D9-09): the outcome over the three real envelopes is BLOCKED.
+
+    Updated 2026-09-07 per
+    `.planning/phases/13.1-anchor-durability/13.1-D7-02-SUPERSESSION-RECORD.md`. Before the
+    developer's 2026-09-07 tag authorisation, the real portfolio carried one refusal per stream (3
+    total): `aa4`/`CERTIFICATION_STREAM_BLOCKED`, `ruby`/`CERTIFICATION_STREAM_EVIDENCE_INCOMPLETE`,
+    `cpp3`/`CERTIFICATION_STREAM_EVIDENCE_INCOMPLETE`. Ruby's and cpp3's evidence commits are now
+    `reachable_from_ref` (two annotated tags created under that authorisation), so check 5 in
+    `evaluate_portfolio_certification` (`not reachable_from_ref and not is_ancestor_of_head`) no
+    longer fires for either stream, and the refusal list has genuinely shrunk from 3 to 1 --
+    measured directly here, not assumed from the disclosure record. The outcome itself does not
+    move (still `BLOCKED`), because aa4 is independently blocked by its own `expired` status, which
+    this test now pins by its exact code rather than only by membership in the reason-code set."""
     assert outcome["outcome"] == "BLOCKED"
     assert outcome["schema_version"] == "1.0.0"
     assert outcome["outcome_kind"] == "portfolio_certification_outcome"
-    assert len(outcome["refusals"]) == 3
-    assert {refusal["stream_id"] for refusal in outcome["refusals"]} == set(STREAM_IDS)
+    assert len(outcome["refusals"]) == 1, (
+        f"expected exactly 1 refusal (aa4 only; ruby/cpp3 now durable) but measured "
+        f"{outcome['refusals']!r}"
+    )
+    assert {refusal["stream_id"] for refusal in outcome["refusals"]} == {"aa4"}
+    assert outcome["refusals"][0]["code"] == CERTIFICATION_STREAM_BLOCKED
     for refusal in outcome["refusals"]:
         assert refusal["code"] in CERTIFICATION_REASON_CODES
 
@@ -336,17 +351,29 @@ def test_the_gate_refuses_aa4_as_blocked_by_its_own_recorded_status(envelopes):
 def test_the_gate_refuses_ruby_and_cpp3_as_incomplete_because_their_anchors_are_not_durable(
     envelopes,
 ):
-    """D9-10's dedicated driving test for `CERTIFICATION_STREAM_EVIDENCE_INCOMPLETE` -- B.1's
-    deciding test. Live input: drives the real Ruby and CPP3 envelopes and asserts both refusal
-    codes equal this code, the D7-02 anchor exposure `STATE.md` records as reported and
-    deliberately unrepaired (both pinned commits are reachable from no ref and an ancestor of
-    nothing)."""
+    """Updated 2026-09-07 per
+    `.planning/phases/13.1-anchor-durability/13.1-D7-02-SUPERSESSION-RECORD.md`. Before the
+    developer's 2026-09-07 tag authorisation, this was D9-10's dedicated driving test for
+    `CERTIFICATION_STREAM_EVIDENCE_INCOMPLETE` -- B.1's deciding test -- using the real, unmutated
+    Ruby and CPP3 envelopes as live input, because both were then `reachable_from_ref` is False.
+    That live input no longer exists: both commits are now durable via their own authorised
+    evidence tag (`13.1-ANCHOR-DURABILITY-RECORD.md` § 2), so driving the real envelopes through
+    the gate now produces **no** refusal for either stream at all -- measured explicitly below by
+    `next(..., None) is None`, not by a bare absence of assertion, which is the stronger form of
+    this claim, not a weaker one. `CERTIFICATION_STREAM_EVIDENCE_INCOMPLETE`'s own proof that the
+    code still fires when its condition is met now lives entirely in
+    `test_the_anchor_durability_branch_still_decides_both_well_formed_cases` elsewhere in this
+    file, against a synthetic non-durable anchor built by `_non_durable_anchor()`, since no real
+    stream is non-durable today."""
     result = evaluate_portfolio_certification(
         envelopes["aa4"], envelopes["ruby"], envelopes["cpp3"]
     )
     for stream_id in ("ruby", "cpp3"):
-        refusal = next(r for r in result["refusals"] if r["stream_id"] == stream_id)
-        assert refusal["code"] == CERTIFICATION_STREAM_EVIDENCE_INCOMPLETE
+        refusal = next((r for r in result["refusals"] if r["stream_id"] == stream_id), None)
+        assert refusal is None, (
+            f"{stream_id} is now durable (13.1-ANCHOR-DURABILITY-RECORD.md § 2) and must not be "
+            f"refused for evidence-incompleteness by the real gate; measured refusal={refusal!r}"
+        )
 
 
 def test_the_gate_refuses_an_unreadable_stream(envelopes):
@@ -429,9 +456,16 @@ def test_all_three_streams_read_cleanly_today(envelopes):
 def test_the_measured_anchor_durability_of_the_three_streams_is_pinned(envelopes):
     """D9-09 part 3, leg 3. Pins, by `==`, the measured mapping of each stream id to its
     `(reachable_from_ref, is_ancestor_of_head)` pair -- re-measured directly from the real
-    envelopes here, never copied from any planning document. The day D7-02's exposure is repaired,
-    this turns red and the change in what the *incomplete* leg covers is a considered one, not a
-    silent one."""
+    envelopes here, never copied from any planning document.
+
+    Updated 2026-09-07 per
+    `.planning/phases/13.1-anchor-durability/13.1-D7-02-SUPERSESSION-RECORD.md`. This docstring's
+    own prior text named this exact day: "The day D7-02's exposure is repaired, this turns red and
+    the change in what the incomplete leg covers is a considered one, not a silent one." That day
+    arrived -- the developer's 2026-09-07 authorisation created two annotated evidence tags, ruby
+    and cpp3 are now `reachable_from_ref` True (via their own dedicated tag, not via becoming part
+    of mainline history -- both remain `is_ancestor_of_head` False), and this test is updated,
+    considered and disclosed here, exactly as anticipated -- not silently."""
     measured = {
         stream_id: (
             envelopes[stream_id]["anchor_status"]["reachable_from_ref"],
@@ -441,8 +475,8 @@ def test_the_measured_anchor_durability_of_the_three_streams_is_pinned(envelopes
     }
     assert measured == {
         "aa4": (True, True),
-        "ruby": (False, False),
-        "cpp3": (False, False),
+        "ruby": (True, False),
+        "cpp3": (True, False),
     }, measured
 
 

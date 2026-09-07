@@ -167,3 +167,143 @@ than the gate. Recorded here because this plan's own record is written under tha
 
 Exact invocations and their captured output are reproduced in the phase record; each command above
 is re-runnable as written under `./.venv/Scripts/python.exe`.
+
+## Task 3 — 13-VALIDATION.md reconciliation record
+
+Task 3 (`.planning/phases/13-governance-coverage/13-09-PLAN.md`) reconciled
+`.planning/phases/13-governance-coverage/13-VALIDATION.md`'s Per-Task Verification Map against the
+nine plans that actually executed. This section records the specific checks Task 3's acceptance
+criteria require. No content above this heading was touched by Task 3; Tasks 1 and 2 remain exactly
+as recorded above, under their own already-adjudicated checkpoint ruling.
+
+### Plan/Wave cross-check (Python, against the nine `13-0N-PLAN.md` frontmatter blocks)
+
+```
+plan_wave map: {'13-01': 1, '13-02': 2, '13-03': 3, '13-04': 4, '13-05': 5, '13-06': 6, '13-07': 7, '13-08': 8, '13-09': 9}
+('13-01 Task 1', '13-01', '1')
+('13-02 Task 1', '13-02', '2')
+('13-02 Task 1', '13-02', '2')
+('13-04 Task 2', '13-04', '4')
+('13-04 Task 1', '13-04', '4')
+('13-06 Task 1', '13-06', '6')
+('13-06 Task 2', '13-06', '6')
+('13-06 Task 1', '13-06', '6')
+('13-08 Task 1', '13-08', '8')
+('13-08 Task 1', '13-08', '8')
+('13-09 Task 2', '13-09', '9')
+('13-07 Task 2 (manual only — no fixture shipped; see 13-08 Task 1)', '13-07', '7')
+('13-09 Task 1', '13-09', '9')
+CROSS-CHECK OK: every row's Plan exists on disk and Wave matches frontmatter
+```
+
+Every row's `Plan` cell names a plan directory that exists on disk, and every row's `Wave` cell
+equals that plan's own `wave:` frontmatter value. Four of the original table's five indicative
+wave numbers (1-5, written at validation-authoring time before the phase decomposed into nine
+sequential waves) needed correcting: GOV-02's two rows moved from the indicative `3` to the real
+`4` (plan `13-04`); GOV-03's three rows moved from the indicative `4` to the real `6` (plan `13-06`,
+since plan `13-05` only filled frontmatter and plan `13-06` is where the disclosure/derivation rows'
+own work landed); and GOV-04's five rows, indicatively all `5`, split across the real `7`
+(plan `13-07`), `8` (plan `13-08`), and `9` (plan `13-09`) — GOV-04 alone spans three plans, so a
+single indicative wave number could never have been right for all five of its rows.
+
+### `nyquist_compliant: false` — justified
+
+**Left `false`, not set to `true`.** The Per-Task Verification Map row whose Secure Behavior reads
+*"The Phase 13 documents do not re-present a closed judgement (D4-15, D5-13, D7-02 stay terminal)"*
+names a Test Type of *"fixture (copy-and-scope re-presentation sweep + three-leg non-vacuity
+control)"*. No such fixture exists: `tests/test_governance_coverage_certification_recommendation.py`
+carries eight `test_*` functions (verified by
+`grep -c "^def test_" tests/test_governance_coverage_certification_recommendation.py` → `8`, and by
+listing every one of the eight names — the marker gate, the bound-command gate and its
+non-vacuity/malformed-document controls, the seven-control classifier, the checkpoint-plan detector
+and its prose-mention control, and the anti-fabrication sweep and its own control), and none of
+them sweeps for a re-presented closed judgement. `13-08-SUMMARY.md`'s own `key-decisions` record the
+choice explicitly: *"No Phase-13-scoped closed-judgement re-presentation sweep shipped — Phase 13
+has no third-party closed judgement of its own that its own document could accidentally represent;
+D4-15/D5-13/D7-02 stay Phase 9's own gate's concern and CERT-03 is not a prior closed judgement but
+the live question plan 13-09 puts."* That is a real, disclosed, reasoned decision — but it is a
+decision not to build the fixture the validation contract's own Test Type column calls for, and
+CLAUDE.md's threat-model rule is explicit that a row asserting a control with no named enforcing
+check is not a mitigation, however sound the reasoning behind not building one. The row's `Status`
+is therefore set `❌ red` in `13-VALIDATION.md`, a Manual-Only row now names the same behavior with
+plan `13-08`'s own disclosed rationale, and `nyquist_compliant` stays `false` because of this one
+row — every other row measured genuinely `✅ green`.
+
+**A secondary, non-blocking discrepancy is also recorded here rather than smoothed over.** The
+GOV-03 row reading *"The seven files where frontmatter now contradicts the body's 'contributes to'
+disclaimer are disclosed per file"* names seven as a candidate count from validation-authoring
+time (the seven Phase 7 SUMMARYs plan `13-05` Task 1 was scoped to touch). The measured count of
+those seven that actually carry the disclaimer text is five (`07-04`, `07-05`, `07-06`, `07-07`,
+`07-08` — confirmed independently by both `13-05-SUMMARY.md` and `13-06-SUMMARY.md`'s own
+`grep -l "contributes to"` runs), not seven; `07-01` and `07-09` carry no disclaimer at all and
+have no in-file contradiction to reconcile. `13-06-SUMMARY.md`'s `13-COVERAGE-RECORD.md` correctly
+reconciles all five that do carry it, and this row's `Status` is set `✅ green` on that basis — the
+row's behavior (every file that genuinely carries the contradiction is disclosed) holds; only the
+row's own candidate-count language, fixed at validation-authoring time, undercounted which of the
+seven candidates would actually need reconciling.
+
+### `wave_0_complete: true` — justified
+
+Wave 0's two named test files both exist and are green:
+`tests/test_governance_coverage_phase_seven_security.py` (plan `13-02`, confirmed present and
+passing per `13-02-SUMMARY.md` and `13-03-SUMMARY.md`'s own re-run) and
+`tests/test_governance_coverage_certification_recommendation.py` (plan `13-08`, confirmed present
+and green per `13-08-SUMMARY.md`, including its later §1 re-run). GOV-03's SC3-half derivation also
+exists, but not as the tracked script file the Wave 0 checklist originally named: per plan `13-06`'s
+own environment invariant 3, a new tracked `scripts/*.py` file would move
+`test_lint_line_length_regression.py`'s pinned 137/345/94 ungated-surface figures, so the derivation
+was shipped instead as a one-shot `./.venv/Scripts/python.exe -c "..."` invocation recorded verbatim
+in `13-COVERAGE-RECORD.md` § Coverage arithmetic (plan `13-06` Task 2) — confirmed present by
+`grep -c "v2.0-REQUIREMENTS" .planning/phases/13-governance-coverage/13-COVERAGE-RECORD.md`
+returning `2`. `13-VALIDATION.md`'s Wave 0 checklist item for this derivation is corrected in place
+to describe the one-shot-invocation shape actually shipped, with the reason. All three Wave 0
+dependencies being satisfied — two files present and green, one derivation present as a disclosed
+substitute for a script file — is why `wave_0_complete` is set `true`.
+
+### Raw-byte line-ending check on `13-VALIDATION.md`
+
+```
+before line count 125
+after line count 151
+before has CR: False
+after has CR: False
+changed opcodes: [('replace', 5, 6, 5, 6), ('replace', 55, 68, 55, 68), ('replace', 75, 76, 75, 76),
+                  ('replace', 78, 79, 78, 79), ('replace', 82, 84, 82, 87),
+                  ('insert', 108, 108, 111, 112), ('replace', 113, 122, 117, 141),
+                  ('replace', 123, 124, 142, 150)]
+OK - all equal-range lines byte-identical, including line endings (both files pure LF, no CR anywhere)
+```
+
+Run in Python against `git show HEAD:<path>` at the pre-Task-3 commit (`3c94e74eb1`), splitting on
+`b"\n"`, with `difflib.SequenceMatcher` isolating the changed opcode ranges and asserting every
+`equal`-range line list is byte-identical between before and after. The file was pure LF before this
+task and is pure LF after it — no CR byte anywhere in either version. The eight changed opcode
+ranges correspond exactly to: the `wave_0_complete` frontmatter line; the thirteen table rows;
+the three Wave 0 checklist lines; the Manual-Only table's new inserted row; and the Validation
+Sign-Off block plus Approval line.
+
+### Contract-cell non-modification check (Python, against `git diff` opcodes)
+
+```
+contract-cell violations: []
+OK: no Requirement/Secure Behavior/Test Type/Automated Command cell changed
+```
+
+For every changed opcode range in the table, the old and new `Requirement`, `Secure Behavior`,
+`Test Type` and `Automated Command` cells (columns 4, 6, 7, 8 of the pipe-delimited row) were
+compared pairwise and found identical in every row. Only `Task ID`, `Plan`, `Wave`, `Threat Ref` and
+`Status` were written by this task, per `CLAUDE.md`'s prohibition on rewriting contract text.
+
+### `gsd-sdk` state/phase command re-read check
+
+**No `gsd-sdk` state or phase command was run during Task 3.** This task's only file write was a
+direct, targeted Python edit to `13-VALIDATION.md`, staged and committed by explicit path
+(`git add .planning/phases/13-governance-coverage/13-VALIDATION.md`). `.planning/STATE.md` and
+`.planning/ROADMAP.md` were not touched by this task and this check is therefore vacuously satisfied
+— there is no SDK-written value to distrust because no SDK call was made.
+
+### Commit
+
+- `46d2b241e7` — `docs(13-09): reconcile 13-VALIDATION.md against the nine plans that executed`
+  (Task 3, staged by explicit path; `git diff --diff-filter=D --name-only HEAD~1 HEAD` empty — no
+  file deleted).

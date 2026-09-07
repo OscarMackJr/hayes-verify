@@ -75,9 +75,45 @@ Widening the investigation to the file the guard's own docstring cites as overla
 `./.venv/Scripts/python.exe -m pytest -q tests/test_stream_portfolio_reader.py` → **35 passed, 3
 failed** in 80.07s.
 
-**Total: 4 failing tests across 2 files, all attributable to the same cause** — none is a new bug in
-the migration; each fails because it hardcodes the pre-migration ground truth (ruby/cpp3 unreachable
-from any ref) as a permanent invariant, and this plan's entire purpose was to end that invariant.
+**Task 4's full-suite run (below, § 4a) found three more still**, in a third file this manual
+investigation had not yet reached — `tests/test_portfolio_certification_gate.py`. **Total: 7 failing
+tests across 3 files, all attributable to the same cause** — none is a new bug in the migration; each
+fails because it hardcodes the pre-migration ground truth (ruby/cpp3 unreachable from any ref, and/or
+the gate's three-refusal shape that ground truth used to produce) as a permanent invariant, and this
+plan's entire purpose was to end that invariant. This is exactly why Task 4 specifies a real,
+complete, background full-suite run rather than trusting a manual, partial file-by-file sweep: the
+manual sweep above, however careful, still missed three failures that only the full run surfaced.
+
+### 4a. Task 4 — full suite, once, in background
+
+`./.venv/Scripts/python.exe -m pytest -q` (backgrounded; foreground would have exceeded this
+executor's tool timeout, per the plan's own constraint 5 and the 6–30 minute range previously
+measured). **Result: 7 failed, 1298 passed in 439.43s (0:07:19).** The prior recorded figure was
+1304 passed / 0 failed / 1 skipped at commit `2e0ab09f62`. Reconciling the two: same total collected
+(1305 = 1298+7 now; 1304+1 before) — the one prior skip (13-09's own checkpoint gate, then
+not-yet-performed) now passes, since 13-09 has since completed, and seven tests that previously
+passed now fail, for the one reason disclosed throughout this record. `1304 + 1(skip→pass) −
+7(pass→fail) = 1298`, which matches exactly.
+
+The three additional failures, all in `tests/test_portfolio_certification_gate.py`:
+
+- `test_the_gate_refuses_the_real_portfolio_as_measured` — pins `len(outcome["refusals"]) == 3`;
+  measured `1` (only `aa4`'s). Same cause as § 3 above.
+- `test_the_gate_refuses_ruby_and_cpp3_as_incomplete_because_their_anchors_are_not_durable` —
+  D9-10's dedicated driving test for `CERTIFICATION_STREAM_EVIDENCE_INCOMPLETE`; looks up a ruby/cpp3
+  refusal by `stream_id` and gets `StopIteration`, because neither stream is refused for that reason
+  any longer.
+- `test_the_measured_anchor_durability_of_the_three_streams_is_pinned` — pins, by `==`, `ruby` and
+  `cpp3` to `(reachable_from_ref, is_ancestor_of_head) == (False, False)`; measured `(True, False)`
+  for both. This test's own docstring reads, verbatim: *"The day D7-02's exposure is repaired, this
+  turns red and the change in what the incomplete leg covers is a considered one, not a silent one."*
+  That is exactly what happened — the test's own author anticipated this exact day, and the change
+  is disclosed here, deliberately, per that anticipation.
+
+None of these three was touched, for the identical reason given for the other four: each hardcodes
+the pre-migration measurement as a permanent invariant, and this plan's whole purpose was to end that
+invariant for ruby and cpp3. Fixing them requires the same developer decision the other four are
+pending.
 
 **Why this was not auto-fixed:**
 
@@ -104,10 +140,30 @@ from any ref) as a permanent invariant, and this plan's entire purpose was to en
    `test_the_layer_created_no_ref_naming_any_pinned_stream_commit` fail for the identical structural
    reason as #2 and share its file; the same STOP applies to all three by association, since fixing
    any one without a human decision on the D7-02 question would be fixing the others too.
+4. The three `tests/test_portfolio_certification_gate.py` failures found by Task 4's full-suite run
+   (§ 4a) are downstream consequences of the same measured fact (ruby/cpp3 now `reachable_from_ref is
+   True`), not independent defects to triage separately. One of the three
+   (`test_the_measured_anchor_durability_of_the_three_streams_is_pinned`) carries the same kind of
+   embedded anticipation as `test_the_ruby_and_cpp3_streams_are_reachable_from_no_ref` — its own
+   docstring names "the day D7-02's exposure is repaired" as the day it turns red, and says the
+   resulting change should be "considered," not silent. This record is that considered disclosure;
+   updating the assertion itself is left to the same developer decision as the other six.
+
+**Complete list of the 7 failing tests, for a reader who wants only the enumeration:**
+
+| # | File | Test | What it pinned |
+|---|------|------|-----------------|
+| 1 | `tests/test_stream_anchor_reachability_guard.py` | `test_the_aa4_stream_passes_for_a_different_measured_reason_than_ruby_and_cpp3` | ruby/cpp3 `reachable_from_ref is False`, forever |
+| 2 | `tests/test_stream_portfolio_reader.py` | `test_the_ruby_and_cpp3_streams_are_reachable_from_no_ref` | same, plus explicit embedded "STOP and report" instruction |
+| 3 | `tests/test_stream_portfolio_reader.py` | `test_the_anchor_asymmetry_is_reported_not_flattened` | exactly one stream `reachable_from_ref is True` (now three) |
+| 4 | `tests/test_stream_portfolio_reader.py` | `test_the_layer_created_no_ref_naming_any_pinned_stream_commit` | no ref ever contains ruby/cpp3's commit |
+| 5 | `tests/test_portfolio_certification_gate.py` | `test_the_gate_refuses_the_real_portfolio_as_measured` | exactly 3 refusals (now 1) |
+| 6 | `tests/test_portfolio_certification_gate.py` | `test_the_gate_refuses_ruby_and_cpp3_as_incomplete_because_their_anchors_are_not_durable` | ruby/cpp3 each carry a `CERTIFICATION_STREAM_EVIDENCE_INCOMPLETE` refusal (now neither does) |
+| 7 | `tests/test_portfolio_certification_gate.py` | `test_the_measured_anchor_durability_of_the_three_streams_is_pinned` | ruby/cpp3 `(reachable_from_ref, is_ancestor_of_head) == (False, False)` (now `(True, False)`) |
 
 **No tag was deleted or moved, no worktree was removed, and no forbidden file was edited to make
 any check pass.** The tags and the manifest migration are correct, verified, and committed
-(`68ac865a97`). The 4 failing tests are left red, undisturbed, pending a developer decision on
+(`68ac865a97`). All 7 failing tests are left red, undisturbed, pending a developer decision on
 whether and how to update their pre-migration assumptions — a decision this record explicitly
 declines to make on the developer's behalf, per `CLAUDE.md` § Human checkpoints ("an agent may
 prepare a recommendation; it may not rule").

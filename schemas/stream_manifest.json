@@ -46,10 +46,10 @@
     "ruby": {
       "commit": "01954bdfa33b9413c1c279dd82eee15bc243d0ef",
       "anchor": {
-        "kind": "WORKTREE_DETACHED_HEAD",
-        "name": null,
-        "anchoring_worktree": "C:/temp/hayes-rb0-benchmark",
-        "measured_utc": "2026-09-01"
+        "kind": "TAG",
+        "name": "evidence/ruby-rb6g18-final-closure",
+        "anchoring_worktree": null,
+        "measured_utc": "2026-09-07"
       },
       "artifacts": [
         "generated/ruby-benchmark/rb6g18/certification/rb6g18_final_closure_certification.json"
@@ -96,10 +96,10 @@
     "cpp3": {
       "commit": "b51c050f639b1c8dfe9440296021b928f6f8aec6",
       "anchor": {
-        "kind": "WORKTREE_DETACHED_HEAD",
-        "name": null,
-        "anchoring_worktree": "C:/temp/hayes-rb0-benchmark",
-        "measured_utc": "2026-09-01"
+        "kind": "TAG",
+        "name": "evidence/cpp3-roadmap-closeout",
+        "anchoring_worktree": null,
+        "measured_utc": "2026-09-07"
       },
       "artifacts": [
         "generated/cpp-benchmark/cpp3/roadmap-closeout-review/cpp3_roadmap_closeout_review.json"

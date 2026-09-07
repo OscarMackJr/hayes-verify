@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: Maintenance/Cleanup
 status: executing
-stopped_at: Completed 13-03-PLAN.md
-last_updated: "2026-09-07T16:06:13.483Z"
+stopped_at: Completed 13-04-PLAN.md
+last_updated: "2026-09-07T16:28:03.246Z"
 last_activity: 2026-09-07
 progress:
   total_phases: 13
   completed_phases: 12
   total_plans: 122
-  completed_plans: 116
-  percent: 95
+  completed_plans: 117
+  percent: 96
 ---
 
 # Project State
@@ -30,7 +30,7 @@ re-presented. Phases continue from 10.
 ## Current Position
 
 Phase: 13 (governance-coverage) — EXECUTING
-Plan: 4 of 9
+Plan: 5 of 9
 Status: Ready to execute
 14 (v1.0 Debt Triage) remain, both `- [ ]` and "Not started" in ROADMAP.md. Next: plan Phase 13.
 
@@ -235,6 +235,7 @@ Last activity: 2026-09-07
 | Phase 13 P01 | ~50min | 2 tasks | 1 files |
 | Phase 13 P02 | 55min | 2 tasks | 1 files |
 | Phase 13 P03 | 50min | 2 tasks | 1 files |
+| Phase 13 P04 | 20min | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -306,6 +307,7 @@ New decisions accumulate below this line as the next milestone executes.
 - [Phase 13]: 13-01: Used Shape A condensed register (09-SECURITY.md shape) for 07-SECURITY.md; performed secure-phase Step 5 audit inline (no subagent nesting available to delegated executor); T-7-52/T-7-10/T-7-21 recorded as Findings 1-3, none repaired
 - [Phase 13-02]: Built the AST citation resolver and three-way enforcement-kind classifier over 07-SECURITY.md. Census: {test:47, command:3, accept:2, unclassified:1} = 53 rows; unclassified row IDs == [T-7-52] exactly as predicted. Fixed two self-caught Rule 1 bugs: Findings-section over-collection (bounded to keyword-gated Finding subsections) and a file-binding hijack by an intervening bare file mention (current_file now only updates on a full path::name pairing).
 - [Phase 13-03]: Wrote GOV-01's citation verification record, re-deriving every figure fresh from the gate module rather than quoting prior SUMMARYs; reconciled the row-occurrence (91) vs distinct-ID (53) unit mismatch by naming T-7-13's command-span exclusion and T-7-21's Finding-3 accept-to-mitigate escalation as the two structural causes; recorded a genuine 830/73 vs 834/74 collected-test-function drift attributed to untracked Wave 2D test files
+- [Phase ?]: 13-04: independently re-derived the 26-criterion GOV-02 population (converging with 13-RESEARCH.md without copying it); corrected 4 wrong collects-exactly-N criteria (2 W-3 named plus 2 newly discovered: 09-01:244, 09-02:392); evaluated and left uncorrected a third discovered shape (11-02/11-03 whole-file growth-checkpoint criteria, correct at their own task's moment, superseded by plan 11-07's later additions); self-caught and fixed an Edit-tool LF-to-CRLF whole-file conversion on 09-01/09-02 before commit
 
 ### Pending Todos
 
@@ -438,8 +440,8 @@ frontmatter field, which is the field the scanner reads. Known deferred items at
 
 ## Session Continuity
 
-Last session: 2026-09-07T16:06:13.464Z
-Stopped at: Completed 13-03-PLAN.md
+Last session: 2026-09-07T16:28:03.226Z
+Stopped at: Completed 13-04-PLAN.md
 Resume file: None
 Next: `/gsd:verify-work` (or equivalent re-verification) for Phase 12 — all 18 plans executed;
 Phase 12's own top checklist checkbox and REQUIREMENTS.md's LINT-01/02/03 status were left

@@ -78,7 +78,7 @@ for the *continuous* check that would have caught it.
       Per D13-01 this requirement has two halves; the independent verification half — the
       resolver gate and written record — lands in plans 13-02/13-03. Not checked complete until
       both halves land.)
-- [ ] **GOV-02**: The two plan acceptance criteria carrying arithmetically wrong `-k` collection
+- [x] **GOV-02**: The two plan acceptance criteria carrying arithmetically wrong `-k` collection
       counts (09-05 Task 2, 09-07 Task 1) state the correct counts. The test names are **not**
       changed — threat row T-9-p cites them verbatim
 - [ ] **GOV-03**: Every v2.0 plan SUMMARY declares the requirement IDs it completed in its

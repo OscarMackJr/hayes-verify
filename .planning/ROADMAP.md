@@ -332,7 +332,7 @@ Plans:
       what no gate enforces stated plainly (wave 3)
 - [x] 13-04-PLAN.md -- GOV-02: sweep every `collects exactly N` criterion once, correct every
       wrong one in place, disclose in 13-K-COUNT-SWEEP.md with the no-gate statement (wave 4)
-- [ ] 13-05-PLAN.md -- GOV-03: fill `requirements-completed` across the 24 v2.0 SUMMARYs,
+- [x] 13-05-PLAN.md -- GOV-03: fill `requirements-completed` across the 24 v2.0 SUMMARYs,
       frontmatter only, evidence captured per file (wave 5)
 - [ ] 13-06-PLAN.md -- GOV-03: 13-COVERAGE-RECORD.md, the derived all-14/none-orphaned proof, and
       the D13-09/D13-12 corrections to REQUIREMENTS.md and SC3 (wave 6)
@@ -381,7 +381,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14
 | 10. Envelope Boundary Agreement | v2.1 | 10/10 | Complete    | 2026-09-04 |
 | 11. Controls That Actually Enforce | v2.1 | 8/8 | Complete    | 2026-09-05 |
 | 12. Lint Enforcement | v2.1 | 18/18 | Complete    | 2026-09-06 |
-| 13. Governance Coverage | v2.1 | 4/9 | In Progress|  |
+| 13. Governance Coverage | v2.1 | 5/9 | In Progress|  |
 | 14. v1.0 Debt Triage | v2.1 | 0/TBD | Not started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.

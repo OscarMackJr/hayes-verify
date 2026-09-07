@@ -1,0 +1,522 @@
+"""D13-15's copy-and-scope sibling of `tests/test_portfolio_certification_record.py`, itself copied
+from `tests/test_d8_closure_checkpoint_d4_15.py`, scoped to Phase 13's own re-put CERT-03
+recommendation and its own checkpoint SUMMARY.
+
+**This is a governance-record gate.** It imports no `hayes_verify` module and reads only
+`.planning/` documents as plain text -- exactly as both prior copies do. It proves four separate
+properties about Phase 13's `13-CERTIFICATION-RECOMMENDATION.md` and its own checkpoint record:
+
+1. The document's first heading line carries the non-binding marker (GOV-04's own restatement of
+   T-9-e's marker half), so a future edit that quietly promotes it turns this red.
+2. Every row of the document's section 1 names the bound command it was measured with -- the
+   Phase-13 sibling of T-9-t's attribution gate.
+3. `13-09-SUMMARY.md` -- the record of whatever the developer actually said, or did not say, at
+   plan `13-09` Task 1's blocking checkpoint -- is classified continuously into exactly one of four
+   machine-distinguishable states (the Phase-13 sibling of D9-13).
+4. No `*-SUMMARY.md` under this phase's own planning directory asserts an approval in agent prose
+   without the verbatim-response marker on its own line (the Phase-13 sibling of the Phase 1
+   anti-fabrication sweep).
+
+**Two copies is what this project's precedent has already chosen, twice** (D13-15). Every constant
+below is declared fresh and locally in this module's own namespace. Nothing in
+`tests/test_portfolio_certification_record.py` or `tests/test_d8_closure_checkpoint_d4_15.py` is
+read from, imported, or modified by this file.
+
+**The house recipe for copy three.** `tests/test_d8_closure_checkpoint_d4_15.py`'s original
+`_checkpoint_plans` matched on the bare substring `checkpoint:human-verify`. Phase 9's copy
+tightened this to a task's own opening-tag form, because Phase 9's own planning prose discussed the
+marker narratively more than once and the bare form over-detected those prose mentions as
+checkpoint plans. Phase 13's planning prose discusses the marker the same way -- this very module's
+own docstring, `13-CONTEXT.md`, `13-PATTERNS.md`, `CLAUDE.md`, and, measured directly against the
+real tree, `13-01-PLAN.md` itself -- so this copy carries the same tightened form, unwidened, its
+value copied verbatim from the analog rather than retyped from any plan's prose.
+
+**Why this file ships no closed-judgement re-presentation sweep.** Phase 9's copy carries one,
+scoped to `D4-15`/`D5-13`/`D7-02` -- third-party judgements Phase 9's own document could
+accidentally re-present. Phase 13 has no equivalent: this phase's own recommendation cites those
+same three identifiers only inside its own bounded `## 3. Prior judgements, closed` section, and
+this phase's one live judgement, CERT-03, is not a *prior* closed judgement this phase could
+re-present -- it is the very question plan `13-09` puts. Building a sweep with nothing of substance
+to sweep for would be a fourth copy of a mechanism this phase does not need; the decision and its
+reasoning are recorded in `13-08-SUMMARY.md` rather than mechanically copied here.
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+PHASE_THIRTEEN_DIR = REPO_ROOT / ".planning" / "phases" / "13-governance-coverage"
+RECOMMENDATION_PATH = PHASE_THIRTEEN_DIR / "13-CERTIFICATION-RECOMMENDATION.md"
+PHASE_DIR = PHASE_THIRTEEN_DIR
+
+RECOMMENDATION_ONLY_MARKER = "RECOMMENDATION ONLY"
+SECTION_ONE_HEADING = "## 1. What is actually true today, re-measured rather than restated"
+
+_ALLOWED_BOUND_COMMAND_PREFIXES: tuple[str, str] = ("./.venv/Scripts/python.exe", "git ")
+
+# ---------------------------------------------------------------------------------------------
+# Leg 1 (marker gate) and Leg 2 (T-13-t's own sibling: section-1 bound-command attribution).
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_phase_thirteen_recommendation_carries_the_recommendation_only_marker() -> None:
+    """The document's own header asserts its non-binding status, on the first heading line only --
+    do not relax this to "anywhere in the document"; if drafting makes it awkward, the document's
+    first line is what changes, not this assertion."""
+    real_text = RECOMMENDATION_PATH.read_text(encoding="utf-8")
+    first_line = real_text.splitlines()[0]
+    assert RECOMMENDATION_ONLY_MARKER in first_line, (
+        f"the recommendation's first heading line does not carry {RECOMMENDATION_ONLY_MARKER!r}: "
+        f"{first_line!r}"
+    )
+
+
+def _split_table_row(line: str) -> list[str]:
+    """Split a markdown table row on unescaped `|`, treating `\\|` as a literal pipe rather than a
+    cell delimiter, and drop the empty leading/trailing cell a row of the form `| a | b | c |`
+    otherwise produces."""
+    stripped = line.strip()
+    protected = stripped.replace("\\|", "\x00")
+    cells = [part.replace("\x00", "\\|") for part in protected.split("|")]
+    if cells and cells[0].strip() == "":
+        cells = cells[1:]
+    if cells and cells[-1].strip() == "":
+        cells = cells[:-1]
+    return cells
+
+
+def _is_table_separator_row(cells: list[str]) -> bool:
+    """`True` for a markdown table's own `|---|---|---|`-shaped separator row."""
+    return bool(cells) and all(set(cell.strip()) <= {"-", ":"} for cell in cells if cell.strip())
+
+
+def _section_one_rows(text: str) -> tuple[tuple[str, str, str], ...]:
+    """Slice section 1 of `text` by its level-two heading, bounded at the next level-two heading,
+    and return its table's data rows as three-cell tuples. Raises if the section 1 heading is
+    absent, if the slice holds no table, or if fewer than six data rows parse -- an emptied,
+    renamed, or reshaped section 1 must fail loudly rather than let the gate pass over nothing.
+    """
+    if SECTION_ONE_HEADING not in text:
+        raise AssertionError(f"section 1 heading {SECTION_ONE_HEADING!r} not found")
+    start = text.index(SECTION_ONE_HEADING) + len(SECTION_ONE_HEADING)
+    section_lines: list[str] = []
+    for line in text[start:].splitlines():
+        if line.startswith("## "):
+            break
+        section_lines.append(line)
+
+    data_rows: list[tuple[str, str, str]] = []
+    for line in section_lines:
+        if not line.strip().startswith("|"):
+            continue
+        cells = _split_table_row(line)
+        if len(cells) < 3:
+            continue
+        if _is_table_separator_row(cells):
+            continue
+        if cells[0].strip().lower() == "fact" and cells[1].strip().lower() == "bound command":
+            continue
+        data_rows.append((cells[0].strip(), cells[1].strip(), cells[2].strip()))
+
+    if not data_rows:
+        raise AssertionError("section 1 holds no table")
+    if len(data_rows) < 6:
+        raise AssertionError(
+            f"section 1 holds only {len(data_rows)} data row(s), expected at least six"
+        )
+    return tuple(data_rows)
+
+
+def _row_names_a_bound_command(cells: tuple[str, str, str]) -> bool:
+    """`True` only when the middle cell (`Bound command`), stripped of whitespace and backticks,
+    begins `./.venv/Scripts/python.exe` or `git `. An empty cell, a prose cell, and a cell naming
+    the bare interpreter are all `False` -- the last is the T-1-28 direction.
+    """
+    bound_command = cells[1].strip().strip("`").strip()
+    return any(bound_command.startswith(prefix) for prefix in _ALLOWED_BOUND_COMMAND_PREFIXES)
+
+
+def test_every_phase_thirteen_section_one_row_names_the_bound_command_it_was_measured_with() -> (
+    None
+):
+    """The Phase-13 sibling of T-9-t's enforcing check. Parses the real document's section 1 rows
+    and asserts `_row_names_a_bound_command` holds for every one, naming the offending Fact cell in
+    the assertion message. A section 1 row that states a figure with no command a reader can re-run
+    turns this red.
+    """
+    real_text = RECOMMENDATION_PATH.read_text(encoding="utf-8")
+    rows = _section_one_rows(real_text)
+    assert len(rows) >= 6, f"expected at least six section 1 data rows, found {len(rows)}"
+
+    unattributed = [row[0] for row in rows if not _row_names_a_bound_command(row)]
+    assert unattributed == [], f"section 1 row(s) with no re-runnable bound command: {unattributed}"
+
+
+def test_the_phase_thirteen_bound_command_detector_rejects_an_unattributed_row() -> None:
+    """Its non-vacuity control, in both directions, over rows and documents built in the test body.
+    Accepted: `./.venv/Scripts/python.exe -m pytest -q` and `git diff --quiet -- pyproject.toml`.
+    Rejected: an empty cell, the prose cell `measured earlier in the phase`, and a cell naming the
+    bare interpreter with no path. Also asserts `_section_one_rows` raises for a synthetic document
+    with no section 1 heading, for one whose section 1 holds no table, and for one whose section 1
+    holds only two data rows -- the three ways the gate could otherwise pass vacuously.
+    """
+    accepted_python = ("Fact A", "`./.venv/Scripts/python.exe -m pytest -q`", "Measured A")
+    accepted_git = ("Fact B", "`git diff --quiet -- pyproject.toml`", "Measured B")
+    assert _row_names_a_bound_command(accepted_python)
+    assert _row_names_a_bound_command(accepted_git)
+
+    rejected_empty = ("Fact C", "", "Measured C")
+    rejected_prose = ("Fact D", "measured earlier in the phase", "Measured D")
+    rejected_bare_interpreter = ("Fact E", "`python -m pytest -q`", "Measured E")
+    assert not _row_names_a_bound_command(rejected_empty)
+    assert not _row_names_a_bound_command(rejected_prose)
+    assert not _row_names_a_bound_command(rejected_bare_interpreter)
+
+    no_heading_doc = "# Doc\n\nNo section 1 heading anywhere in this synthetic document.\n"
+    with pytest.raises(AssertionError):
+        _section_one_rows(no_heading_doc)
+
+    no_table_doc = f"# Doc\n\n{SECTION_ONE_HEADING}\n\nProse only, no table at all.\n\n## 2. Next\n"
+    with pytest.raises(AssertionError):
+        _section_one_rows(no_table_doc)
+
+    two_row_doc = (
+        f"# Doc\n\n{SECTION_ONE_HEADING}\n\n"
+        "| Fact | Bound command | Measured |\n"
+        "|---|---|---|\n"
+        "| A | `git status` | x |\n"
+        "| B | `git status` | y |\n"
+        "\n## 2. Next\n"
+    )
+    with pytest.raises(AssertionError):
+        _section_one_rows(two_row_doc)
+
+
+# ---------------------------------------------------------------------------------------------
+# Leg 3: the four-state `_summary_state` classifier over Phase 13's own checkpoint SUMMARY, copied
+# in structure from `tests/test_portfolio_certification_record.py`, scoped to a fresh,
+# Phase-13-authored `RULING_HEADING` and this phase's own `PHASE_DIR`.
+# ---------------------------------------------------------------------------------------------
+
+# The marker as it appears in a task's own opening tag, e.g.
+# `<task type="checkpoint:human-verify" gate="blocking">` -- copied verbatim in value from the
+# analog rather than retyped from this file's own prose above, which discusses the marker
+# narratively. See this module's own docstring for why the tightened form is required here too.
+CHECKPOINT_TASK_OPENING_TAG_MARKER = 'type="checkpoint:human-verify"'
+
+RULING_HEADING = (
+    "## Checkpoint — Phase 13 CERT-03 re-put (blocking human ruling on the prepared, "
+    "non-binding recommendation)"
+)
+VERBATIM_MARKER = "DEVELOPER RESPONSE (VERBATIM):"
+NOT_PERFORMED_MARKER = "RULING NOT PERFORMED"
+PARTIAL_MARKER = "PARTIAL RULING"
+
+# The repository-wide convention, copied verbatim from the analog -- not a phase-specific choice.
+# The bare `rul` stem is deliberately excluded: it matches genuine decline phrasing ("rather than
+# rule on the substance") this repository's real declines use.
+_APPROVAL_ASSERTION_WORDS: tuple[str, ...] = (
+    "approv",
+    "ruled",
+    "ruling given",
+    "ruling was given",
+    "developer confirmed",
+    "sign-off",
+    "signed off",
+    "sign off",
+    "concur",
+    "accepted",
+    "no objection",
+)
+
+
+def _checkpoint_plans() -> list[Path]:
+    """Every `*-PLAN.md` under `PHASE_DIR` whose text contains a task's opening tag carrying
+    `CHECKPOINT_TASK_OPENING_TAG_MARKER`, sorted. Derived from the directory, never hard-coded to a
+    single plan number, exactly as both prior copies' `_checkpoint_plans` are.
+    """
+    return sorted(
+        path
+        for path in PHASE_DIR.glob("*-PLAN.md")
+        if CHECKPOINT_TASK_OPENING_TAG_MARKER in path.read_text(encoding="utf-8")
+    )
+
+
+def _ruling_section(text: str) -> str | None:
+    """`RULING_HEADING`'s own section of `text`, bounded at the next level-two heading, or `None`
+    if the heading is absent -- copied verbatim in structure from the analog. Phase 13 has only one
+    checkpoint judgement, so no sibling section collision is live today, but the bounding is still
+    required protection against any later `## ` section added to the same SUMMARY.
+    """
+    if RULING_HEADING not in text:
+        return None
+    start = text.index(RULING_HEADING) + len(RULING_HEADING)
+    lines: list[str] = []
+    for line in text[start:].splitlines():
+        if line.startswith("## "):
+            break
+        lines.append(line)
+    return RULING_HEADING + "\n" + "\n".join(lines)
+
+
+def _marker_line_present(section: str, marker: str) -> bool:
+    """Whether `marker` opens a line of its own in `section`, rather than merely occurring as a
+    substring somewhere in it. Deliberately applied to `VERBATIM_MARKER` only, never to
+    `NOT_PERFORMED_MARKER` -- the asymmetry copied from the analog: anchoring is safe in the
+    direction that makes a *ruling* harder to assert, unsafe in the direction that makes a *decline*
+    harder to assert.
+    """
+    return any(line.strip().startswith(marker) for line in section.splitlines())
+
+
+def _has_nonempty_line_after(section: str, marker: str) -> bool:
+    """Whether at least one non-blank line follows `marker`'s first occurrence in `section`, scoped
+    to the marker's own paragraph -- stops at the next Markdown heading, so an unrelated later
+    section's non-blank line can never satisfy "the developer wrote something after the marker."
+    """
+    remainder = section[section.index(marker) + len(marker) :]
+    for line in remainder.splitlines():
+        if line.lstrip().startswith("#"):
+            break
+        if line.strip():
+            return True
+    return False
+
+
+def _summary_state(text: str) -> str:
+    """Classify a SUMMARY's ruling section into one of four machine-distinguishable states.
+
+    - `"RULED"`: the section contains `VERBATIM_MARKER` followed by at least one non-empty line,
+      and does not contain `NOT_PERFORMED_MARKER`.
+    - `"NOT PERFORMED"`: the section contains `NOT_PERFORMED_MARKER` followed by at least one
+      non-empty line (the reason), and does not contain `VERBATIM_MARKER`.
+    - `"PARTIAL"`: the section contains both markers **and** `PARTIAL_MARKER`.
+    - `"DEFECT"`: the heading is absent; the heading is present but neither marker follows it;
+      both markers are present without `PARTIAL_MARKER`; or a marker is present with no non-empty
+      line following it.
+    """
+    section = _ruling_section(text)
+    if section is None:
+        return "DEFECT"
+
+    has_verbatim = _marker_line_present(section, VERBATIM_MARKER)
+    has_not_performed = NOT_PERFORMED_MARKER in section
+
+    if has_verbatim and has_not_performed:
+        return "PARTIAL" if PARTIAL_MARKER in section else "DEFECT"
+    if has_verbatim:
+        return "RULED" if _has_nonempty_line_after(section, VERBATIM_MARKER) else "DEFECT"
+    if has_not_performed:
+        return (
+            "NOT PERFORMED" if _has_nonempty_line_after(section, NOT_PERFORMED_MARKER) else "DEFECT"
+        )
+    return "DEFECT"
+
+
+def _claims_ruling_without_verbatim_marker(text: str) -> bool:
+    """Whether `text`'s ruling section asserts approval in prose without `VERBATIM_MARKER`. Targets
+    the exact Phase 1 shape (an agent-fabricated ruling with none of the structure that
+    distinguishes a recorded response from an invented one)."""
+    section = _ruling_section(text)
+    if section is None:
+        return False
+    lower = section.lower()
+    if not any(word in lower for word in _APPROVAL_ASSERTION_WORDS):
+        return False
+    return not _marker_line_present(section, VERBATIM_MARKER)
+
+
+def _phase_thirteen_governance_record_documents() -> tuple[Path, ...]:
+    """Every `*-SUMMARY.md` under the Phase 13 planning directory -- the phase's actual
+    governance-record surface, as distinct from its planning/design surface (`*-PLAN.md`,
+    `13-CONTEXT.md`, `13-RESEARCH.md`, `13-PATTERNS.md`, `13-VALIDATION.md`,
+    `13-CERTIFICATION-RECOMMENDATION.md`, `13-COVERAGE-RECORD.md`).
+    """
+    discovered = tuple(sorted(PHASE_THIRTEEN_DIR.glob("*-SUMMARY.md")))
+    assert discovered, (
+        "phase thirteen SUMMARY surface derivation found nothing -- vacuous derivation"
+    )
+    return discovered
+
+
+def test_the_phase_thirteen_summary_state_classifier_distinguishes_all_seven_controls() -> None:
+    """All seven state controls reproduced, not a subset -- proved directly against the classifier
+    over synthetic text built here, before the classifier is trusted to assert anything about the
+    real `13-09-SUMMARY.md`."""
+    ruled_text = f"{RULING_HEADING}\n\n{VERBATIM_MARKER}\napproved\n"
+    assert _summary_state(ruled_text) == "RULED"
+
+    not_performed_text = f"{RULING_HEADING}\n\n{NOT_PERFORMED_MARKER}\nno ruling given\n"
+    assert _summary_state(not_performed_text) == "NOT PERFORMED"
+
+    partial_text = (
+        f"{RULING_HEADING}\n\n{VERBATIM_MARKER}\npoint 1 only\n\n"
+        f"{PARTIAL_MARKER}\n{NOT_PERFORMED_MARKER} for the remainder\n"
+    )
+    assert _summary_state(partial_text) == "PARTIAL"
+
+    # DEFECT control 1: heading absent entirely.
+    assert _summary_state("no heading at all") == "DEFECT"
+
+    # DEFECT control 2: heading present, neither marker follows it.
+    assert _summary_state(f"{RULING_HEADING}\n\nlooks correct to me\n") == "DEFECT"
+
+    # DEFECT control 3: both markers present, but without PARTIAL_MARKER.
+    both_no_partial = (
+        f"{RULING_HEADING}\n\n{VERBATIM_MARKER}\nsome text\n\n{NOT_PERFORMED_MARKER}\nreason\n"
+    )
+    assert _summary_state(both_no_partial) == "DEFECT"
+
+    # DEFECT control 4 (CR-03): the marker is present and immediately followed by a blank line and
+    # then a later, unrelated heading with content.
+    empty_response_then_later_section = (
+        f"{RULING_HEADING}\n\n{VERBATIM_MARKER}\n\n## Verification\nAll tests pass.\n"
+    )
+    assert _summary_state(empty_response_then_later_section) == "DEFECT"
+
+
+def test_phase_thirteen_contains_at_least_one_checkpoint_plan() -> None:
+    """Non-vacuity for this entire leg. Without this assertion, deleting the checkpoint task from
+    every plan in the phase would make the main gate below pass by iterating nothing.
+    """
+    plans = _checkpoint_plans()
+    assert plans != [], "no checkpoint:human-verify plan found under PHASE_DIR"
+    assert [path.name for path in plans] == ["13-09-PLAN.md"], (
+        f"expected exactly ['13-09-PLAN.md'] among the derived checkpoint plans, found: "
+        f"{[p.name for p in plans]}"
+    )
+
+
+def test_the_phase_thirteen_checkpoint_plan_detector_ignores_a_prose_mention_and_finds_real_plan(
+    tmp_path, monkeypatch
+) -> None:
+    """The documented tightening to the task-opening-tag form, proved in both directions over
+    synthetic plans built in `tmp_path`, plus a check that the real `13-09-PLAN.md` is among the
+    phase's own detected set (checked before `PHASE_DIR` is monkeypatched away). `13-01-PLAN.md` is
+    the real, measured example of a document that discusses the marker in prose without carrying a
+    task's own opening tag; the bare-substring form would have over-detected it.
+    """
+    real_detected = _checkpoint_plans()
+    assert [path.name for path in real_detected] == ["13-09-PLAN.md"], (
+        f"expected exactly ['13-09-PLAN.md'] among the derived checkpoint plans, found: "
+        f"{[p.name for p in real_detected]}"
+    )
+
+    prose_only = tmp_path / "13-01-PLAN.md"
+    prose_only.write_text(
+        "This plan's Task 2 describes a checkpoint:human-verify gate in prose, discussing why it "
+        "is required, but this synthetic document carries no task's own opening tag naming it.\n",
+        encoding="utf-8",
+    )
+
+    real_shape = tmp_path / "13-02-PLAN.md"
+    real_shape.write_text(
+        f'<task {CHECKPOINT_TASK_OPENING_TAG_MARKER} gate="blocking">\n'
+        "  <name>Synthetic checkpoint task</name>\n"
+        "</task>\n",
+        encoding="utf-8",
+    )
+
+    self_module = sys.modules[__name__]
+    monkeypatch.setattr(self_module, "PHASE_DIR", tmp_path)
+
+    synthetic_detected = _checkpoint_plans()
+    assert prose_only not in synthetic_detected, (
+        "a prose mention of the marker was detected as a checkpoint plan -- the task-opening-tag "
+        "tightening did not fire"
+    )
+    assert real_shape in synthetic_detected, (
+        "a task's genuine opening-tag marker was not detected -- the tightening over-corrected"
+    )
+    assert synthetic_detected == [real_shape], (
+        f"expected exactly the one synthetic plan carrying the opening-tag marker, found: "
+        f"{synthetic_detected}"
+    )
+
+
+def test_no_phase_thirteen_summary_claims_a_ruling_without_the_verbatim_marker() -> None:
+    """Sweeps **every** `*-SUMMARY.md` in `PHASE_DIR` for the exact Phase 1 shape: an approval
+    asserted in agent-authored prose, with none of the structure that distinguishes a recorded
+    response from an invented one. The two-direction non-vacuity control: a synthetic offender with
+    an approval word and no verbatim marker fires; an honest decline, phrased the way this
+    repository's genuine declines are, does not.
+    """
+    offenders = [
+        path.name
+        for path in _phase_thirteen_governance_record_documents()
+        if _claims_ruling_without_verbatim_marker(path.read_text(encoding="utf-8"))
+    ]
+    assert offenders == [], (
+        f"SUMMARY(s) claim a ruling in the checkpoint section without {VERBATIM_MARKER!r}: "
+        f"{offenders}"
+    )
+
+    synthetic_offender = f"{RULING_HEADING}\n\napproved\n"
+    assert _claims_ruling_without_verbatim_marker(synthetic_offender) is True, (
+        "non-vacuity control failed: a synthetic bare-approval offender did not fire"
+    )
+
+    genuine_decline = (
+        f"{RULING_HEADING}\n\n{NOT_PERFORMED_MARKER}\n\nThe developer was presented with the "
+        "prepared, non-binding recommendation and explicitly chose to leave this checkpoint "
+        "unperformed rather than rule on the substance.\n"
+    )
+    assert _claims_ruling_without_verbatim_marker(genuine_decline) is False, (
+        "a genuine RULING NOT PERFORMED decline was reported as a fabricated approval"
+    )
+    assert _summary_state(genuine_decline) == "NOT PERFORMED"
+
+
+# ---- The gate's own gate runs on every invocation; the skip is last, after every DEFECT assertion
+# ---- and every non-vacuity control above has already run, and is not lexically inside any `for`
+# ---- block. ---------------------------------------------------------------------------------
+
+
+def test_the_phase_thirteen_ruling_record_classifies_into_exactly_one_state() -> None:
+    """D13-15's own sibling of D9-13's continuous gate, running on every `pytest` invocation of this
+    suite. For each plan `_checkpoint_plans()` derives, the sibling `*-SUMMARY.md` is located. If it
+    does not yet exist, the plan has not executed; its name is collected into `unexecuted` rather
+    than immediately calling `pytest.skip` -- so every remaining plan is still classified and every
+    non-vacuity control above still runs regardless of how early an unexecuted plan is encountered.
+
+    Every other Phase 13 `*-SUMMARY.md` is separately checked: either it is free of `RULING_HEADING`
+    entirely, or, if it does carry that exact heading, it must classify as something other than
+    `DEFECT` -- a SUMMARY that merely mentions a marker in prose, with no real ruling section
+    following the heading, is exactly the `DEFECT` shape this asserts against.
+
+    Only once both loops above have completed does an absent SUMMARY produce a skip -- last, never
+    first: this skip can never have masked a DEFECT elsewhere, because every DEFECT was already
+    asserted against above, and every non-vacuity control in this file already ran, in file order,
+    before this test began.
+    """
+    unexecuted: list[str] = []
+    defects: list[str] = []
+    for plan_path in _checkpoint_plans():
+        summary_path = plan_path.with_name(plan_path.name.replace("-PLAN.md", "-SUMMARY.md"))
+        if not summary_path.is_file():
+            unexecuted.append(summary_path.name)
+            continue
+        text = summary_path.read_text(encoding="utf-8")
+        if _summary_state(text) == "DEFECT":
+            defects.append(summary_path.name)
+    assert defects == [], (
+        f"SUMMARY(s) in state DEFECT: {defects} -- a SUMMARY carrying a checkpoint:human-verify "
+        f"task must record either '{VERBATIM_MARKER}' with a response, or "
+        f"'{NOT_PERFORMED_MARKER}' with a reason"
+    )
+
+    ruling_heading_offenders: list[str] = []
+    for path in _phase_thirteen_governance_record_documents():
+        text = path.read_text(encoding="utf-8")
+        if RULING_HEADING in text and _summary_state(text) == "DEFECT":
+            ruling_heading_offenders.append(path.name)
+    assert ruling_heading_offenders == [], (
+        f"SUMMARY(s) carrying {RULING_HEADING!r} but classifying DEFECT: {ruling_heading_offenders}"
+    )
+
+    if unexecuted:
+        pytest.skip(f"unexecuted checkpoint plan(s), no SUMMARY yet: {unexecuted}")

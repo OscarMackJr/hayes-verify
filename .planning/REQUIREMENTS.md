@@ -72,7 +72,7 @@ for the *continuous* check that would have caught it.
 
 ### Governance Coverage — closes Phase 7's gap, W-3, and the frontmatter gap
 
-- [ ] **GOV-01**: Phase 7 has a `SECURITY.md`, produced the same way Phases 1–6 and 8–9 were, so
+- [x] **GOV-01**: Phase 7 has a `SECURITY.md`, produced the same way Phases 1–6 and 8–9 were, so
       every phase in the project carries one. Its register is verified for enforcing-check
       *existence* as Phase 9's was. (Register produced by plan 13-01, committed `659863d850`.
       Per D13-01 this requirement has two halves; the independent verification half — the

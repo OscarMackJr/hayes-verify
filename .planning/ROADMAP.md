@@ -326,7 +326,7 @@ current suite, so it comes after Phases 10–12 land)
 Plans:
 - [x] 13-01-PLAN.md -- GOV-01: produce `07-SECURITY.md` via the secure-phase workflow, register
       counts re-derived, Findings recorded not repaired, T-7-23 absence stated (wave 1)
-- [ ] 13-02-PLAN.md -- GOV-01: the AST citation resolver and the three-way enforcement-kind
+- [x] 13-02-PLAN.md -- GOV-01: the AST citation resolver and the three-way enforcement-kind
       classifier, fail-closed on the unclassifiable, copy-and-scope from plan 10-08 (wave 2)
 - [ ] 13-03-PLAN.md -- GOV-01: 13-CITATION-VERIFICATION-RECORD.md, every figure re-derived, and
       what no gate enforces stated plainly (wave 3)
@@ -381,7 +381,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14
 | 10. Envelope Boundary Agreement | v2.1 | 10/10 | Complete    | 2026-09-04 |
 | 11. Controls That Actually Enforce | v2.1 | 8/8 | Complete    | 2026-09-05 |
 | 12. Lint Enforcement | v2.1 | 18/18 | Complete    | 2026-09-06 |
-| 13. Governance Coverage | v2.1 | 1/9 | In Progress|  |
+| 13. Governance Coverage | v2.1 | 2/9 | In Progress|  |
 | 14. v1.0 Debt Triage | v2.1 | 0/TBD | Not started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.

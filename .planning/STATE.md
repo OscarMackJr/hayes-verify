@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: Maintenance/Cleanup
 status: executing
-stopped_at: Completed 13-01-PLAN.md
-last_updated: "2026-09-07T15:26:19.789Z"
+stopped_at: Completed 13-02-PLAN.md
+last_updated: "2026-09-07T15:51:44.059Z"
 last_activity: 2026-09-07
 progress:
   total_phases: 13
   completed_phases: 12
   total_plans: 122
-  completed_plans: 114
-  percent: 93
+  completed_plans: 115
+  percent: 94
 ---
 
 # Project State
@@ -30,7 +30,7 @@ re-presented. Phases continue from 10.
 ## Current Position
 
 Phase: 13 (governance-coverage) — EXECUTING
-Plan: 2 of 9
+Plan: 3 of 9
 Status: Ready to execute
 14 (v1.0 Debt Triage) remain, both `- [ ]` and "Not started" in ROADMAP.md. Next: plan Phase 13.
 
@@ -233,6 +233,7 @@ Last activity: 2026-09-07
 | Phase 12 P17 | 40min | 3 tasks | 1 files |
 | Phase 12 P18 | 35min | 3 tasks | 3 files |
 | Phase 13 P01 | ~50min | 2 tasks | 1 files |
+| Phase 13 P02 | 55min | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -302,6 +303,7 @@ New decisions accumulate below this line as the next milestone executes.
 - [Phase 12-17]: Closed GR-05 (_physical_lines splits on ruff's own \r\n|\r|\n terminators, routed through at all six sites that split swept source text; a 147-column line carrying one form feed was invisible to the pre-fix str.splitlines()-based sweep and is now reported at [1]) and GW-01 (_ungated_tracked_python_surface now derives from an independent exclude pathspec instead of all_tracked - gated, so the totality/disjointness boundary assertions in test_the_gate_surface_and_the_ruff_config_reach_agree can fail on a real input -- observed failing red under a monkeypatched fabricated path, which the pre-fix subtraction-built version could never have done). All three CR-02 pinned figures (137/345/94) plus the gated floor (100), gated non-exempt count (0) and single-token carve-out count (16) re-measured under both fixes: none moved, no module constant edited. 8 tests unchanged (file); 20 passed (pair with test_aa4_suite_lint.py); 29 passed (plus test_aa4_suite_structural_map.py).
 - [Phase 12-18]: Eighteen-row disposition table for 12-REVIEW-GAPS.md written: 7 closed in code (GR-01..GR-05, GW-01, GW-02), each naming a test_ identifier confirmed present in the tree; 10 accept with a stated reason; 1 corrected (GI-03). Dated re-measurement notes placed beside (never over) the CR-02 figures, confirming 137/345/94 did not move under plan 12-17's corrected splitter. Append-only amendment added to 12-14-SUMMARY.md. ROADMAP's four gap-closure boxes ticked; Phase 12 checkbox and REQUIREMENTS.md left untouched -- re-verification decides phase completion.
 - [Phase 13]: 13-01: Used Shape A condensed register (09-SECURITY.md shape) for 07-SECURITY.md; performed secure-phase Step 5 audit inline (no subagent nesting available to delegated executor); T-7-52/T-7-10/T-7-21 recorded as Findings 1-3, none repaired
+- [Phase 13-02]: Built the AST citation resolver and three-way enforcement-kind classifier over 07-SECURITY.md. Census: {test:47, command:3, accept:2, unclassified:1} = 53 rows; unclassified row IDs == [T-7-52] exactly as predicted. Fixed two self-caught Rule 1 bugs: Findings-section over-collection (bounded to keyword-gated Finding subsections) and a file-binding hijack by an intervening bare file mention (current_file now only updates on a full path::name pairing).
 
 ### Pending Todos
 
@@ -434,8 +436,8 @@ frontmatter field, which is the field the scanner reads. Known deferred items at
 
 ## Session Continuity
 
-Last session: 2026-09-07T15:26:19.767Z
-Stopped at: Completed 13-01-PLAN.md
+Last session: 2026-09-07T15:51:44.038Z
+Stopped at: Completed 13-02-PLAN.md
 Resume file: None
 Next: `/gsd:verify-work` (or equivalent re-verification) for Phase 12 — all 18 plans executed;
 Phase 12's own top checklist checkbox and REQUIREMENTS.md's LINT-01/02/03 status were left

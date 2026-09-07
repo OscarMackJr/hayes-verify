@@ -138,17 +138,25 @@ Each task was committed atomically:
 1 ['13-09-PLAN.md']
 ```
 
-## `RULING_HEADING` repr (verbatim, for plan 13-09 to copy character for character)
+## `RULING_HEADING`, by reference (not reproduced here -- see below)
 
-```
-'## Checkpoint — Phase 13 CERT-03 re-put (blocking human ruling on the prepared, non-binding recommendation)'
-```
+**Deliberately not quoted verbatim in this document.** This gate's own
+`_phase_thirteen_governance_record_documents()` sweeps every `*-SUMMARY.md` in this phase
+directory, including this one, for the literal `RULING_HEADING` text; a SUMMARY carrying that
+heading with no ruling section following it classifies `DEFECT`, correctly, because no ruling has
+been made yet. Reproducing the literal here the first time tripped the gate on this very file
+(caught by the orchestrator's post-return spot-check, not by this plan's own verification pass,
+because the SUMMARY was written after the gate's last run -- see Deviations below).
 
-Confirmed byte-identical to the literal heading text `13-09-PLAN.md` Task 2 already specifies, by
-direct string comparison (`r.RULING_HEADING == target` printed `True`) against the exact line
-`13-09-PLAN.md` carries. Its own permissible ruling states are referred to here only by constant
-name (`VERBATIM_MARKER`, `NOT_PERFORMED_MARKER`, `PARTIAL_MARKER`) per this plan's output
-instruction -- never by literal value in this document.
+The authoritative source is `RULING_HEADING` in
+`tests/test_governance_coverage_certification_recommendation.py`. Plan `13-09` copies the constant's
+value from that module -- e.g. by importing the module and reading `r.RULING_HEADING`, or by
+reading the constant's own source line -- character for character, exactly as this plan's own
+acceptance criteria already required (`r.RULING_HEADING == target` printed `True` against the
+literal `13-09-PLAN.md` Task 2 specifies, confirmed during this plan's execution and not
+re-quoted here). Its own permissible ruling states are referred to here only by constant name
+(`VERBATIM_MARKER`, `NOT_PERFORMED_MARKER`, `PARTIAL_MARKER`) for the same reason -- never by
+literal value in this document.
 
 ## Full-suite measurement
 
@@ -168,10 +176,72 @@ occurred anywhere in this plan.
 
 ## Deviations from Plan
 
-None - plan executed exactly as written. The one plan-flagged judgement call (whether to ship a
-Phase-13-scoped closed-judgement sweep) was resolved as "no", with the reasoning recorded above
-under Decisions Made, exactly as the plan's action text requested ("Record the decision either way
-in `13-08-SUMMARY.md`").
+**One auto-fixed defect, found post-return, not by this plan's own verification pass.**
+
+### Auto-fixed Issues
+
+**1. [Rule 1 - Bug] This plan shipped a gate its own SUMMARY then tripped**
+- **Found during:** post-return orchestrator spot-check, after this plan had already reported
+  completion.
+- **Issue:** the first version of this document's own `RULING_HEADING` section reproduced the
+  constant's literal value verbatim, in a fenced code block, "so plan `13-09` could copy it
+  character for character." `_phase_thirteen_governance_record_documents()` -- the gate this
+  same plan shipped in Task 1 -- sweeps every `*-SUMMARY.md` in the phase directory, including
+  this one, for exactly that literal; a SUMMARY carrying `RULING_HEADING` with no ruling section
+  following it (because no ruling has been made yet) correctly classifies `DEFECT`. This is the
+  third time in this phase a draft has reproduced the exact string one of its own gate's
+  acceptance criteria forbids -- the precise hazard named in this plan's own prompt context and
+  in plan `13-06`'s precedent. This plan's own verification pass did not catch it because the
+  SUMMARY was written, and the literal introduced, *after* the last gate run in this plan's own
+  session; the self-check step confirmed the file existed and the commits existed, but did not
+  re-run the gate against the file it had just written. The orchestrator's independent spot-check
+  caught it; this plan's own process did not.
+- **Fix:** the literal was removed from this document and replaced with a by-reference pointer
+  naming `RULING_HEADING` by file and constant name
+  (`tests/test_governance_coverage_certification_recommendation.py`), directing plan `13-09` to
+  copy the constant's value from that module -- the authoritative source -- rather than from a
+  quoted copy in this SUMMARY. The gate itself was **not** touched, weakened, rescoped, or
+  line-anchored; the document was wrong, not the gate, and the remedy is the same one plan
+  `13-06` applied to the identical hazard: describe the string by reference rather than
+  reproduce it.
+- **Files modified:** `.planning/phases/13-governance-coverage/13-08-SUMMARY.md` only (this
+  file). `tests/test_governance_coverage_certification_recommendation.py` is untouched --
+  confirmed by `git diff --quiet` against it before and after this fix.
+- **Verification:** `./.venv/Scripts/python.exe -m pytest tests/test_governance_coverage_certification_recommendation.py tests/test_governance_coverage_phase_seven_security.py -q` now reports 11 passed, 1 skipped, 0
+  failed (12 collected total across both files) -- the same 1 skip this plan's Task 1 always
+  expected (naming `13-09-SUMMARY.md` as unexecuted), now reachable because the earlier
+  assertion no longer raises before the loop's `pytest.skip(` call is reached. A phase-wide sweep
+  (documented below) confirmed no other `*-SUMMARY.md` in the phase carries `RULING_HEADING` or
+  either ruling-marker literal.
+- **Committed in:** a disclosed follow-up commit, separate from this plan's two task commits.
+
+---
+
+**Total deviations:** 1 auto-fixed (1 bug, Rule 1).
+**Impact on plan:** The defect was confined to this plan's own SUMMARY narration -- no test, no
+gate, and no other governance record was altered. The gate's correctness is exactly what caught
+the mistake; nothing about the gate's behavior was wrong or was changed.
+
+### Phase-wide self-inclusion sweep (required by the orchestrator's remedy, item 2)
+
+Every `.planning/phases/13-governance-coverage/*.md` file was checked for the `RULING_HEADING`
+literal and for all three ruling-marker literals (`VERBATIM_MARKER`, `NOT_PERFORMED_MARKER`,
+`PARTIAL_MARKER`), then the result was narrowed to files this gate actually sweeps --
+`*-SUMMARY.md` only, per `_phase_thirteen_governance_record_documents()`'s own scoping.
+
+| File | Literal(s) found | Swept by this gate? | Action |
+|---|---|---|---|
+| `13-08-SUMMARY.md` | `RULING_HEADING` | Yes | **Fixed above** -- the only offender |
+| `13-08-PLAN.md` | `RULING_HEADING` | No -- `*-PLAN.md` is not in the swept glob | None needed; a plan document stating what heading a future task will write is expected prose, not a governance record |
+| `13-09-PLAN.md` | `RULING_HEADING` | No -- `*-PLAN.md` is not in the swept glob | None needed; this is the plan that specifies the literal the checkpoint SUMMARY must carry |
+| `13-07-PLAN.md` | `VERBATIM_MARKER`, `NOT_PERFORMED_MARKER` | No -- `*-PLAN.md` is not in the swept glob | None needed |
+| `13-CONTEXT.md` | `NOT_PERFORMED_MARKER` | No -- not a `*-SUMMARY.md` | None needed |
+| `13-PATTERNS.md` | `VERBATIM_MARKER`, `NOT_PERFORMED_MARKER`, `PARTIAL_MARKER` | No -- not a `*-SUMMARY.md` | None needed; this is the pattern-map document quoting the analog's own constants for reference |
+| `13-RESEARCH.md` | `VERBATIM_MARKER`, `NOT_PERFORMED_MARKER`, `PARTIAL_MARKER` | No -- not a `*-SUMMARY.md` | None needed |
+
+**Every other `13-0N-SUMMARY.md` (01 through 07) was checked individually and carries none of
+the four literals.** `13-08-SUMMARY.md` was the only offender, and it is now fixed. No fourth
+self-inclusion instance was found.
 
 ## Issues Encountered
 

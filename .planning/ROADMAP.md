@@ -340,7 +340,7 @@ Plans:
       the D13-09/D13-12 corrections to REQUIREMENTS.md and SC3 (wave 6)
 - [x] 13-07-PLAN.md -- GOV-04: the new, non-binding 13-CERTIFICATION-RECOMMENDATION.md, seven
       sections, every section-1 row naming its bound command (wave 7)
-- [ ] 13-08-PLAN.md -- GOV-04: the copy-and-scope gate sibling, then the phase's single full-suite
+- [x] 13-08-PLAN.md -- GOV-04: the copy-and-scope gate sibling, then the phase's single full-suite
       run and section 1's final figure (wave 8)
 - [ ] 13-09-PLAN.md -- GOV-04: the blocking CERT-03 checkpoint, held inline per D13-16, its
       four-state record, and the 13-VALIDATION.md reconciliation (wave 9)
@@ -383,7 +383,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14
 | 10. Envelope Boundary Agreement | v2.1 | 10/10 | Complete    | 2026-09-04 |
 | 11. Controls That Actually Enforce | v2.1 | 8/8 | Complete    | 2026-09-05 |
 | 12. Lint Enforcement | v2.1 | 18/18 | Complete    | 2026-09-06 |
-| 13. Governance Coverage | v2.1 | 7/9 | In Progress|  |
+| 13. Governance Coverage | v2.1 | 8/9 | In Progress|  |
 | 14. v1.0 Debt Triage | v2.1 | 0/TBD | Not started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.

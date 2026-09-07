@@ -74,7 +74,10 @@ for the *continuous* check that would have caught it.
 
 - [ ] **GOV-01**: Phase 7 has a `SECURITY.md`, produced the same way Phases 1–6 and 8–9 were, so
       every phase in the project carries one. Its register is verified for enforcing-check
-      *existence* as Phase 9's was
+      *existence* as Phase 9's was. (Register produced by plan 13-01, committed `659863d850`.
+      Per D13-01 this requirement has two halves; the independent verification half — the
+      resolver gate and written record — lands in plans 13-02/13-03. Not checked complete until
+      both halves land.)
 - [ ] **GOV-02**: The two plan acceptance criteria carrying arithmetically wrong `-k` collection
       counts (09-05 Task 2, 09-07 Task 1) state the correct counts. The test names are **not**
       changed — threat row T-9-p cites them verbatim

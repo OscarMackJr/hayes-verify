@@ -545,3 +545,102 @@ def test_the_six_tautology_only_evidence_codes_are_now_closed_by_plan_05_03(code
     of these six is caught here, not just by the suite-wide gate re-observing it as uncovered."""
     report = analyser.analyse_coverage()
     assert code in report.covered
+
+
+# ---- V1-08 (W7): MODULE_ENTRY_POINTS totality against the same live module population ----------
+
+# Declared independently of MODULE_ENTRY_POINTS and of the population glob below (WR-04): a set
+# derived from either operand cannot detect a missing member. Population compared by module
+# *stem* here (MODULE_ENTRY_POINTS is keyed without the ".py" suffix), derived from the same glob
+# Task 1 uses, not from a second hand-written list. Each reason is derived from the named
+# module's own docstring, from analyser.MODULE_REASON_PREFIXES's own four-module population, and
+# -- for aa4_run_record_sink -- from a direct check of its own source for a module-owned
+# reason-code prefix constant (there is none), not assumed.
+_AA4_MODULES_WITH_NO_ENTRY_POINT_ALLOWLIST: dict[str, str] = {
+    "aa4_evidence_contract": (
+        "Phase 3 schema-validation loader; not one of analyser.MODULE_REASON_PREFIXES's "
+        "four-module population (aa4_github_app_launcher, aa4_live_runtime, aa4_real_evidence, "
+        "aa4_run_orchestration) that MODULE_ENTRY_POINTS is keyed against, and defines no "
+        "module-owned governed-stop reason-code prefix of its own."
+    ),
+    "aa4_fixture_evidence_provider": (
+        "its own docstring names it 'the single deliberately-impure Phase 3 module'; not in "
+        "MODULE_REASON_PREFIXES's four-module population, and defines no module-owned "
+        "governed-stop reason-code prefix of its own."
+    ),
+    "aa4_git_object_provider": (
+        "its own docstring names it 'the single deliberately-impure Phase 2 module'; not in "
+        "MODULE_REASON_PREFIXES's four-module population, and defines no module-owned "
+        "governed-stop reason-code prefix of its own."
+    ),
+    "aa4_run_record_sink": (
+        "asymmetric against Task 1's D8 review allowlist, deliberately: this module IS in "
+        "REVIEWED_MODULES (tests/d8_closure_structural_map.py) because D8's import-closure "
+        "review covers it, but it is a writer/serializer with no module-owned governed-stop "
+        "reason-code prefix constant anywhere in its own source (confirmed by direct read) -- "
+        "an entry-point allowlist exists to credit tests that drive a module's *own* reason "
+        "codes, and this module produces none of its own to drive. This is not a D4-15 question; "
+        "it is a statement about what MODULE_ENTRY_POINTS is for."
+    ),
+}
+
+
+def test_every_aa4_module_has_an_entry_point_allowlist_or_is_explicitly_out_of_scope() -> None:
+    """Closes V1-08 (W7; `14-DEBT-TRIAGE.md` row V1-08) for `MODULE_ENTRY_POINTS`, the sibling of
+    `tests/test_d8_closure_structural_map.py::test_every_aa4_module_is_reviewed_or_explicitly_
+    out_of_scope` (plan 14-04 Task 1), same shape applied to the other hand-maintained set. The
+    two pre-existing gates above --
+    `test_every_module_vocabulary_and_allowlist_is_non_empty` (per-key non-emptiness) and
+    `test_the_entry_point_allowlist_excludes_the_descriptive_helpers` (helper exclusion) -- both
+    iterate `analyser.MODULE_ENTRY_POINTS` itself and so cannot notice a module that has no key
+    in it at all. This test closes that different gap: totality against the live population.
+
+    **Equality, not a floor -- the same reasoning as Task 1's sibling test, restated for this
+    set.** A ninth `aa4_*.py` module arriving with neither a `MODULE_ENTRY_POINTS` key nor an
+    explicit out-of-scope entry is precisely the event W7 says must not pass silently, so both
+    directions of the set difference below must be exactly empty -- never loosened into a floor.
+
+    `_AA4_MODULES_WITH_NO_ENTRY_POINT_ALLOWLIST` has **four** entries today, one more than Task
+    1's allowlist: `aa4_run_record_sink` is reviewed under D8 (`REVIEWED_MODULES`) but has no
+    entry-point allowlist here, because it owns no governed-stop reason-code prefix to have one
+    for. That asymmetry is stated in its own reason string above, not left for a reader to
+    puzzle over by comparing the two allowlists cold, and it is not a re-framing of D4-15 -- it
+    is a statement about what an entry-point allowlist is for, not about D8 review scope.
+    """
+    population_stems = {
+        p.stem for p in (analyser.REPO_ROOT / "src" / "hayes_verify").glob("aa4_*.py")
+    }
+    assert population_stems, "the aa4_*.py glob over src/hayes_verify/ found nothing"
+
+    keyed = set(analyser.MODULE_ENTRY_POINTS)
+    accounted = keyed | set(_AA4_MODULES_WITH_NO_ENTRY_POINT_ALLOWLIST)
+
+    unaccounted = population_stems - accounted
+    assert not unaccounted, (
+        f"module(s) with neither a MODULE_ENTRY_POINTS key nor an explicit out-of-scope entry: "
+        f"{sorted(unaccounted)} -- add each as a MODULE_ENTRY_POINTS key, or to "
+        "_AA4_MODULES_WITH_NO_ENTRY_POINT_ALLOWLIST with a stated reason"
+    )
+
+    # Reverse direction: a MODULE_ENTRY_POINTS key (or out-of-scope entry) with no module on disk.
+    vanished = accounted - population_stems
+    assert not vanished, (
+        "module stem(s) named in MODULE_ENTRY_POINTS or "
+        f"_AA4_MODULES_WITH_NO_ENTRY_POINT_ALLOWLIST no longer exist on disk: {sorted(vanished)}"
+    )
+
+    assert keyed.isdisjoint(_AA4_MODULES_WITH_NO_ENTRY_POINT_ALLOWLIST), (
+        "a module stem cannot be both a MODULE_ENTRY_POINTS key and deliberately out of scope"
+    )
+
+    for module_stem, reason in _AA4_MODULES_WITH_NO_ENTRY_POINT_ALLOWLIST.items():
+        assert len(reason.strip()) >= 20, (
+            f"{module_stem}: out-of-scope reason is missing or too short to be substantive"
+        )
+
+    # Mandatory non-vacuity control (T-14-27): the difference operator above must be able to
+    # return non-empty, or the totality assertions above would be proving nothing.
+    assert {"aa4_synthetic_module_not_on_disk"} - population_stems, (
+        "the set-difference operator itself returned empty for a stem that is not in the live "
+        "population -- the totality assertion above would be vacuous"
+    )

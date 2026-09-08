@@ -44,6 +44,21 @@ classifier -- copying Phase 13's **repaired semantics**, not its code.
   so the unanchored scan is kept and this residual is accepted rather than chased away, exactly as
   `13-REVIEW-DISPOSITIONS.md`'s WR-10 row disposes it.
 
+**WR-02's accepted residual (`14-REVIEW.md`), documented and tested by plan `14-09`.**
+`_has_nonempty_response_after` consults only the first line-anchored occurrence of its marker in a
+section -- once that occurrence's own paragraph search concludes, the function returns, and any
+later occurrence of the same marker is never examined. Concretely: a genuinely non-empty *second*
+occurrence of `DEVELOPER RESPONSE (VERBATIM):`, following an empty *first* occurrence that is
+itself terminated by a line opening a different field marker, classifies `"DEFECT"`, never
+`"RULED"` -- a real ruling reported as a malformed record for a human to look at, never silently
+accepted. This is fail-closed: WR-02's own review text offers scanning every occurrence as an
+alternative fix, and this plan deliberately declines it, because widening the scan would let an
+empty first block followed by any later non-empty text classify `"RULED"` -- the same fail-open
+shape `14-REVIEW.md`'s CR-01 (above) just cost this phase a critical finding over. The behaviour is
+not claimed to be correct in general; it is accepted, for the reason just given, and pinned in both
+directions -- plus a positive anchor and the absence case -- by
+`test_the_verbatim_response_scan_is_first_occurrence_only_and_fails_closed`.
+
 **`14-REVIEW.md`'s own CR-01, repaired by plan `14-09` (distinct from the "CR-01's repair" bullet
 above, which is Phase 13's finding, copied in behaviour).** `_checkpoint_sections` used to treat
 any line matching `_HEADING_RE` as a heading candidate regardless of whether it sat inside a fenced
@@ -474,6 +489,61 @@ def test_the_checkpoint_section_scanner_ignores_headings_inside_a_fenced_block()
     assert len(leg7_fenced_sections) == 1, (
         "leg 7 (fenced malformed): a malformed checkpoint heading inside a fence must not raise "
         "and must not be counted"
+    )
+
+
+def test_the_verbatim_response_scan_is_first_occurrence_only_and_fails_closed() -> None:
+    """WR-02 (`14-REVIEW.md`), pinned in both directions plus a positive anchor and the absence
+    case, so the behaviour is a documented, tested, deliberate residual rather than an untested
+    accident a later reader could mistake for a considered choice.
+
+    `_has_nonempty_response_after` consults only the *first* line-anchored occurrence of its
+    marker; the naive two-consecutive-marker-lines shape does not reproduce this -- the shape that
+    does is an empty first occurrence terminated by a line opening a *different* field marker,
+    with a genuinely non-empty second occurrence afterwards.
+    """
+    heading = "## Task 3 -- Checkpoint Status"
+
+    # Leg 1 (the residual, fail-closed). An empty first VERBATIM_MARKER occurrence, terminated by
+    # a line opening a different field marker (RULED_MARKER), then a second VERBATIM_MARKER
+    # occurrence carrying a real response. The first occurrence alone decides the outcome.
+    leg1_section = (
+        f"{heading}\n\n{RULED_MARKER}\n\n{VERBATIM_MARKER}\n{RULED_MARKER}\n\n"
+        f"{VERBATIM_MARKER}\nactual response here\n"
+    )
+    assert _has_nonempty_response_after(leg1_section, VERBATIM_MARKER) is False, (
+        "leg 1 (WR-02 residual): a genuinely non-empty second occurrence retracted an empty "
+        "first occurrence's False -- first-occurrence-only semantics broke"
+    )
+    assert classify_checkpoint_section(leg1_section) == "DEFECT", (
+        "leg 1 (WR-02 residual): a real second-occurrence response was silently accepted as RULED"
+    )
+
+    # Leg 2 (the reverse direction). Non-empty first occurrence, empty second occurrence -> True.
+    # A later empty block cannot retract an earlier real response.
+    leg2_section = (
+        f"{heading}\n\n{RULED_MARKER}\n\n{VERBATIM_MARKER}\napproved this really happened\n\n"
+        f"{VERBATIM_MARKER}\n\n"
+    )
+    assert _has_nonempty_response_after(leg2_section, VERBATIM_MARKER) is True, (
+        "leg 2 (reverse direction): a later empty occurrence retracted an earlier real response"
+    )
+    assert classify_checkpoint_section(leg2_section) == "RULED", (
+        "leg 2: the genuinely-ruled section misclassified"
+    )
+
+    # Leg 3 (positive anchor / non-vacuity). A single non-empty occurrence -> True.
+    leg3_section = f"{heading}\n\n{RULED_MARKER}\n\n{VERBATIM_MARKER}\napproved\n"
+    assert _has_nonempty_response_after(leg3_section, VERBATIM_MARKER) is True, (
+        "leg 3 (positive anchor): a single non-empty occurrence must return True"
+    )
+
+    # Leg 4 (absence). No VERBATIM_MARKER line at all -> False.
+    leg4_section = (
+        f"{heading}\n\n{RULED_MARKER}\n\nno verbatim marker present anywhere in this section.\n"
+    )
+    assert _has_nonempty_response_after(leg4_section, VERBATIM_MARKER) is False, (
+        "leg 4 (absence): no marker occurrence at all must return False"
     )
 
 

@@ -7,8 +7,12 @@ v1.0's 19 `tech_debt` items.
 Every constant and function below is declared fresh in this module's own namespace, copying the
 **repaired semantics** those two files' own review history established -- CR-03 (a malformed row
 raises rather than being silently dropped), CR-04 (a citation written inside a backtick span is
-extracted, not discarded), and WR-07 (a `../` traversal is caught by `Path.resolve()` containment,
-not by a hopeful regex) -- in behaviour, not in code.
+extracted, not discarded), WR-07 (a `../` traversal is caught by `Path.resolve()` containment, not
+by a hopeful regex), and **WR-01's repair** (a row-shaped line inside a fenced code block is never
+a row candidate, copying `tests/test_governance_coverage_phase_fourteen_checkpoint.py`'s
+`_fenced_line_mask` semantics -- declared fresh here, not imported, per this module's own
+self-containment design; `14-11` deliberately adds a fenced row-shaped line to
+`14-DEBT-CLOSURE.md` as a live regression pin) -- in behaviour, not in code.
 
 **What this gate proves.** `14-DEBT-CLOSURE.md`'s disposition table names, for every `discharged`
 row, a `tests/<file>.py::<test_name>` citation. A citation is a sentence until something resolves
@@ -49,6 +53,7 @@ _ALLOWED_DISPOSITIONS: Final[frozenset[str]] = frozenset(
 
 _ROW_LINE_PATTERN: Final[re.Pattern[str]] = re.compile(r"^\| V1-\d\d \|.*\|\s*$", re.MULTILINE)
 _UNESCAPED_PIPE_PATTERN: Final[re.Pattern[str]] = re.compile(r"(?<!\\)\|")
+_FENCE_RE: Final[re.Pattern[str]] = re.compile(r"^(`{3,}|~{3,})\s*$")
 
 # A `tests/` path (word characters, `.`, `/`, `-` -- deliberately permissive, including `.` so a
 # `../` traversal probe still matches the pattern rather than being rejected by the regex itself;
@@ -71,6 +76,40 @@ def _split_row(line: str) -> tuple[str, ...]:
     return tuple(cell.strip() for cell in cells[1:-1])
 
 
+def _fenced_line_mask(lines: list[str]) -> list[bool]:
+    """`True` at index `i` when `lines[i]` is either fence content or a fence delimiter line
+    itself -- i.e. a line that must never be treated as a row candidate.
+
+    WR-01's repair (`14-REVIEW.md`), copying
+    `tests/test_governance_coverage_phase_fourteen_checkpoint.py::_fenced_line_mask`'s semantics
+    exactly (declared fresh here, not imported, per this module's self-containment design): a line
+    whose stripped text is a run of three or more backtick characters, or three or more tilde
+    characters, opens a fence when none is open; while a fence is open, only a line whose stripped
+    text is a run of the *same* fence character, of length greater than or equal to the opening
+    run's length, closes it -- a shorter or differently-charactered run is ordinary fenced content,
+    which is what makes nested fences of mismatched lengths resolve correctly rather than closing
+    the outer fence early. A fence left open at end of document stays open for the rest of the
+    document.
+    """
+    mask = [False] * len(lines)
+    fence_char: str | None = None
+    fence_len = 0
+    for index, line in enumerate(lines):
+        stripped = line.strip()
+        if fence_char is None:
+            match = _FENCE_RE.match(stripped)
+            if match:
+                fence_char = match.group(1)[0]
+                fence_len = len(match.group(1))
+                mask[index] = True
+            continue
+        mask[index] = True
+        if stripped and set(stripped) == {fence_char} and len(stripped) >= fence_len:
+            fence_char = None
+            fence_len = 0
+    return mask
+
+
 def _closure_rows(document_text: str) -> tuple[tuple[str, str, str, str], ...]:
     """Every `V1-NN` row in `document_text`, split into `(id, item, disposition, evidence)`.
 
@@ -78,8 +117,23 @@ def _closure_rows(document_text: str) -> tuple[tuple[str, str, str, str], ...]:
     exactly 4 cells **raises** `AssertionError` rather than being silently dropped -- a row missing
     a cell (an unescaped `|` inside a citation's command example, for instance) must fail loudly,
     not vanish from the 19-row count.
+
+    WR-01's repair: a row-shaped line inside a fenced code block (backtick- or tilde-delimited,
+    including nested fences of mismatched lengths and a fence left unterminated at end of
+    document) is never a row candidate -- see `_fenced_line_mask`.
+    `test_the_closure_row_parser_ignores_rows_inside_a_fenced_block` is the check that proves this,
+    in both directions: legs 1, 3 and 5 pin the inflation/fabrication direction across a plain
+    fence, a duplicate-ID fence and a nested fence; leg 4 proves a real row after a closed fence is
+    still found (no over-suppression); leg 6 proves CR-03's raise still fires for a genuinely
+    unfenced malformed row while no longer firing for the same shape inside a fence.
     """
-    lines = [line for line in document_text.splitlines() if _ROW_LINE_PATTERN.match(line)]
+    all_lines = document_text.splitlines()
+    fenced = _fenced_line_mask(all_lines)
+    lines = [
+        line
+        for index, line in enumerate(all_lines)
+        if not fenced[index] and _ROW_LINE_PATTERN.match(line)
+    ]
     assert lines, "no V1-NN rows found in the closure record -- vacuous derivation"
     rows: list[tuple[str, str, str, str]] = []
     for line in lines:

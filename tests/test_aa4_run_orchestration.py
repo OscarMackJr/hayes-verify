@@ -1466,3 +1466,119 @@ def test_every_gate_name_appears_in_the_schema_enum():
     schema = json.loads(schema_path.read_bytes().decode("utf-8-sig"))
     gate_enum = schema["$defs"]["gate_trail_entry"]["properties"]["gate"]["enum"]
     assert list(module.GATE_NAMES) == gate_enum
+
+
+# ================================================================================================
+# Plan 14-06: W1 (V1-02) and W3/W4 (V1-04, V1-05). Both discharge a `still-true-and-actionable`
+# row from `14-DEBT-TRIAGE.md` by test alone; neither touches `src/`.
+# ================================================================================================
+
+
+def test_every_sealed_record_passed_through_the_single_validation_site(tmp_path):
+    """W1 (DEBT-TRIAGE row V1-02). The audit says Phase 4 has "~32 `_seal` paths and one
+    validated." Measured directly against this tree, not against the audit's own recollection of
+    it: `seal_blocked_run` is single-exit (exactly one `return`), `record` is assigned exactly
+    once, and `_call_record_validator` (the sole validation seam) has exactly one call site in the
+    function and exactly one in the whole module. The property this proves is therefore not "one
+    of ~32 return arms is validated" -- it is "there is one record-construction site, one
+    validation site, they are adjacent, and there is no second, unvalidated construction path."
+    `SealedRunOutcome`'s own docstring claims `sealed_record` is `None` exactly when no record
+    could be built; that claim was prose with nothing behind it until this test.
+    """
+    import ast
+
+    # -- Leg 1: structural, by AST. Never a text scan -- this module's own docstrings discuss
+    # `_call_record_validator` at length (this one included), and a bare `grep -c` would count
+    # the prose along with the real call sites.
+    source = (REPO_ROOT / "src" / "hayes_verify" / "aa4_run_orchestration.py").read_text(
+        encoding="utf-8"
+    )
+    tree = ast.parse(source)
+    func_node = next(
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.FunctionDef) and node.name == "seal_blocked_run"
+    )
+    record_assigns = [
+        target
+        for assign_node in ast.walk(func_node)
+        if isinstance(assign_node, ast.Assign)
+        for target in assign_node.targets
+        if isinstance(target, ast.Name) and target.id == "record"
+    ]
+    returns_in_func = [node for node in ast.walk(func_node) if isinstance(node, ast.Return)]
+
+    def _is_record_validator_call(node: ast.AST) -> bool:
+        return (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "_call_record_validator"
+        )
+
+    validator_calls_in_func = [
+        node for node in ast.walk(func_node) if _is_record_validator_call(node)
+    ]
+    validator_calls_in_module = [
+        node for node in ast.walk(tree) if _is_record_validator_call(node)
+    ]
+
+    assert len(record_assigns) == 1, (
+        f"expected exactly one `record` assignment in seal_blocked_run, found "
+        f"{len(record_assigns)}"
+    )
+    assert len(returns_in_func) == 1, (
+        f"expected exactly one return statement in seal_blocked_run, found {len(returns_in_func)}"
+    )
+    assert len(validator_calls_in_func) == 1, (
+        f"expected exactly one _call_record_validator call in seal_blocked_run, found "
+        f"{len(validator_calls_in_func)}"
+    )
+    assert len(validator_calls_in_module) == 1, (
+        f"expected exactly one _call_record_validator call in the whole module, found "
+        f"{len(validator_calls_in_module)}"
+    )
+
+    # -- Leg 2: behavioural. At least three distinct paths that genuinely leave `sealed_record`
+    # as `None`, driven through the file's own `_seal` harness -- re-derived against the live tree
+    # rather than the plan's assumed "gate 1, gate 2, gate 3 unmet" framing. Measured: gate 1
+    # unmet and gate 2 unmet do NOT, by themselves, force `sealed_record is None` -- by design
+    # (ORCH-01/ORCH-03 require the record to seal *regardless* of the upstream-results and
+    # authorization outcomes; already proved by this file's own
+    # `test_absent_authorization_still_seals_a_complete_record` and
+    # `test_required_underlying_result_set_is_frozen_at_three`, neither disturbed here). The three
+    # paths that actually leave `record` as `None` are: gate 3 (result_aggregation) refusing a
+    # computed PASS aggregate (ORCH-04), a clock seam that cannot deliver a usable instant, and a
+    # provenance seam that fails -- named here individually rather than silently substituting the
+    # plan's assumed pair.
+
+    # Path 1 -- gate 3 (result_aggregation) unmet: the aggregate computes PASS and sealing is
+    # refused under its own code.
+    gate3_outcome = _seal(
+        tmp_path=tmp_path / "gate3",
+        evidence_envelope_provider=_evidence("ready_static"),
+        authorization_provider=_clean_authorization_provider(),
+    )
+    assert gate3_outcome.sealed_record is None, "gate 3 (result_aggregation) unmet path"
+    assert _gate(gate3_outcome.envelope, "result_aggregation")["outcome"] == "STOPPED"
+
+    # Path 2 -- the clock seam cannot deliver a usable instant (module-level `_raising_clock`,
+    # defined above for `test_broken_clock_never_reports_an_authorization_pass`).
+    clock_outcome = _seal(tmp_path=tmp_path / "clock", clock_provider=_raising_clock)
+    assert clock_outcome.sealed_record is None, "clock-seam-unusable path"
+
+    # Path 3 -- the provenance seam fails (module-level `_raising_provenance`, defined above for
+    # `test_raising_provenance_seam_names_its_own_code_and_blocks_sealing`).
+    provenance_outcome = _seal(
+        tmp_path=tmp_path / "provenance", provenance_provider=_raising_provenance
+    )
+    assert provenance_outcome.sealed_record is None, "provenance-seam-failure path"
+
+    # -- Leg 3: the positive path. A record is built, and it demonstrably reached gate 4 --
+    # `_call_record_validator`, the sole validation site -- rather than being an empty dict that
+    # never reached validation at all.
+    positive_outcome = _seal(tmp_path=tmp_path / "positive")
+    assert positive_outcome.sealed_record is not None
+    assert _gate(positive_outcome.envelope, "record_conformance")["outcome"] != "NOT_REACHED"
+    assert positive_outcome.sealed_record["schema_version"] == module.RECORD_SCHEMA_VERSION
+    assert positive_outcome.sealed_record["record_kind"] == module.RECORD_KIND
+

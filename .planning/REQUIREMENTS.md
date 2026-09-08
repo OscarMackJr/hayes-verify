@@ -116,28 +116,44 @@ for the *continuous* check that would have caught it.
       tree and each classified as *already closed incidentally*, *still true and actionable*, or
       *still true and correctly accepted*. The v1.0 audit's prose is deliberately not retro-edited,
       so it cannot be trusted as a current statement of what is open
-- [ ] **DEBT-02**: Every item DEBT-01 classifies as still-true-and-actionable is either discharged
+- [x] **DEBT-02**: Every item DEBT-01 classifies as still-true-and-actionable is either discharged
       with its own enforcing check, or re-dispositioned to `accept` with a written rationale. No item
       is left in the ambiguous state that made DEBT-01 necessary
 
-      *(Not yet complete after plan 14-06: plans 14-01 through 14-06 together discharge V1-02
-      (W1), V1-03 (W2), and V1-04/V1-05 (W3/W4) -- three of ten still-true-and-actionable items.
-      `ROADMAP.md`'s Phase 14 plan list still names plan `14-07-PLAN.md` (the final 19-row
-      disposition record) as outstanding DEBT-02 work. `requirements.mark-complete` ticked this
-      box automatically again on this plan (14-06), exactly as it did on plan 14-05 -- corrected
-      here per the same known SDK behavior of checking a multi-plan requirement box on the first
-      contributing plan rather than the last.)*
+      *(Ticked 2026-09-08 by plan 14-11 Task 2, by hand -- not by `requirements.mark-complete`.
+      That SDK helper ticked this same box prematurely twice earlier in this phase, on plan 14-06
+      and again on plan 14-09, and both times was reverted with a dated correction (preserved
+      below); this tick is made deliberately in this plan specifically to be distinguishable from
+      those two in kind, not merely in outcome. It follows from four named, individually-commanded
+      evidence conditions, all four run and recorded verbatim in `14-11-SUMMARY.md`: (1) zero rows
+      in `14-DEBT-CLOSURE.md` carry `requires-developer-disposition` -- the `Counter` probe over
+      the amended document's own parse reports `Counter({'already-closed-deliberately': 9,
+      'discharged': 8, 'accept': 2})`, no pending key at all; (2)
+      `pytest -k "cites_a_resolvable_test"` against
+      `tests/test_governance_coverage_phase_fourteen_debt_closure.py` reports `1 passed`; (3)
+      `pytest -k "nonempty_rationale"` against the same file reports `1 passed`; (4)
+      `pytest --collect-only -k "validate_evidence_record"` against
+      `tests/test_aa4_evidence_contract.py` collects `3` tests (at least 2 required). All four
+      conditions held, so this box is ticked from evidence, not from the plans having finished.
+      `.planning/ROADMAP.md`'s Phase 14 checkbox is deliberately left unticked by this same plan --
+      phase completion is `/gsd:verify-work`'s determination, never this plan's.)*
 
-      *(Still not complete after plan 14-09: 14-07's own final disposition record left V1-12
+      *(Preserved: earlier reverted auto-ticks, for the record. Not yet complete after plan 14-06:
+      plans 14-01 through 14-06 together discharge V1-02 (W1), V1-03 (W2), and V1-04/V1-05
+      (W3/W4) -- three of ten still-true-and-actionable items. `ROADMAP.md`'s Phase 14 plan list
+      still named plan `14-07-PLAN.md` (the final 19-row disposition record) as outstanding
+      DEBT-02 work. `requirements.mark-complete` ticked this box automatically again on this plan
+      (14-06), exactly as it did on plan 14-05 -- corrected per the same known SDK behavior of
+      checking a multi-plan requirement box on the first contributing plan rather than the last.
+      Still not complete after plan 14-09: 14-07's own final disposition record left V1-12
       outstanding; plan 14-08 discharged it. Plans 14-09 through 14-11 (waves 9-11) are a
       second, distinct gap-closure pass -- not new `tech_debt` items, but findings against the
       phase's own governance gates (`14-REVIEW.md`). Plan 14-09 closed CR-01 (a fence-aware
       `_checkpoint_sections`, plus the negative control its own suite lacked) and WR-02
-      (documented and tested as an accepted, fail-closed residual); `14-10-PLAN.md` and
-      `14-11-PLAN.md` are still outstanding. `requirements.mark-complete` ticked this box again
-      on this plan (14-09), the same known SDK behavior noted above -- corrected here rather
-      than left standing, since `STATE.md`'s own position record still reads "DEBT-02 not
-      complete" and this correction agrees with it.)*
+      (documented and tested as an accepted, fail-closed residual); `requirements.mark-complete`
+      ticked this box again on this plan (14-09), the same known SDK behavior noted above --
+      corrected rather than left standing, since `STATE.md`'s own position record still read
+      "DEBT-02 not complete" and that correction agreed with it.)*
 
   *(Corrected 2026-09-08: this section's earlier count, and the source-table row above
   naming it, were accurate when authored 2026-09-03: eleven items remained then. Phase 12

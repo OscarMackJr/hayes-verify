@@ -1,0 +1,75 @@
+{
+  "version": "1.0",
+  "timestamp": "2026-09-08T23:17:57.561Z",
+  "phase": "14",
+  "phase_name": "v1-0-debt-triage",
+  "phase_dir": ".planning/phases/14-v1-0-debt-triage",
+  "plan": 11,
+  "task": 0,
+  "total_tasks": 4,
+  "status": "paused",
+  "completed_tasks": [
+    {"id": "14-09-T1", "name": "CR-01 negative control, RED against unfixed scanner", "status": "done", "commit": "f63b3f3a68"},
+    {"id": "14-09-T2", "name": "Fence-aware _checkpoint_sections via _fenced_line_mask, GREEN", "status": "done", "commit": "e98d1a6177"},
+    {"id": "14-09-T3", "name": "WR-02 pinned as documented fail-closed residual", "status": "done", "commit": "bc32968549"},
+    {"id": "14-09-SUMMARY", "name": "14-09 SUMMARY + tracking updates", "status": "done", "commit": "31c78feb02"},
+    {"id": "14-10-T1a", "name": "WR-01 fence negative control, RED against unfixed parser", "status": "done", "commit": "10a883c790"},
+    {"id": "14-10-T1b", "name": "Fence-aware _closure_rows, GREEN", "status": "done", "commit": "76e666e1ac"},
+    {"id": "14-10-T2", "name": "IN-01 closed: docstrings corrected, _matches_pytest_python_files wired into _resolve_citation", "status": "done", "commit": "353f281cfc"},
+    {"id": "14-10-SUMMARY", "name": "14-10 SUMMARY + tracking updates", "status": "done", "commit": "d91f8cb8d0"}
+  ],
+  "remaining_tasks": [
+    {"id": "14-11-T1", "name": "V1-12 row -> discharged; recompute counts to 9/8/2/0 via the record's own embedded self-count commands", "status": "not_started"},
+    {"id": "14-11-T2", "name": "Additive dated amendment superseding section 3's DEBT-02 paragraph (never delete or rewrite in place)", "status": "not_started"},
+    {"id": "14-11-T3", "name": "Decide DEBT-02 from four named, individually-commanded evidence conditions; write the reasoning down", "status": "not_started"},
+    {"id": "14-11-T4", "name": "SC1 count correction in ROADMAP.md + written disclosure of STATE.md's impossible progress block; take the one budgeted full-suite run", "status": "not_started"},
+    {"id": "GATE-review", "name": "code_review_gate (workflow.code_review=true) — see anti-pattern: do NOT let it overwrite 14-REVIEW.md", "status": "not_started"},
+    {"id": "GATE-regression", "name": "regression_gate over prior phases' test files", "status": "not_started"},
+    {"id": "GATE-verify", "name": "gsd-verifier produces 14-VERIFICATION.md (re-verification decides phase completion)", "status": "not_started"},
+    {"id": "GATE-security", "name": "workflow.security_enforcement=true and no 14-SECURITY.md exists -> /gsd:secure-phase 14 will be required before advancing", "status": "not_started"}
+  ],
+  "blockers": [
+    {
+      "description": "DEBT-02 is undecided by design. It must stay '- [ ]' in REQUIREMENTS.md until plan 14-11 decides it from four commanded evidence conditions. gsd-sdk query requirements.mark-complete has now ticked it prematurely in plans 14-05, 14-06 and 14-09 and been reverted each time.",
+      "type": "technical",
+      "workaround": "After any requirements.* call, re-read line 119 of REQUIREMENTS.md and revert to '- [ ]' with a dated correction."
+    },
+    {
+      "description": "STATE.md's progress frontmatter block (total_plans 135 / completed_plans 136 / percent 100) is arithmetically impossible and MUST be preserved byte-exact. It is the subject of plan 14-11's contracted written disclosure. Every gsd-sdk state.* verb silently regenerates it, including on calls that report no-op or failure.",
+      "type": "technical",
+      "workaround": "After EVERY gsd-sdk query state.* call, diff the block against 'git show HEAD:.planning/STATE.md' and restore byte-identically."
+    },
+    {
+      "description": "REQUIREMENTS.md Traceability table still reads 'Planned' for DEBT-01/DEBT-02 (line 206) and the Phase 14 ROADMAP checkbox is still '[ ]'. Both are deliberate, not oversights — phase completion is the verifier's call.",
+      "type": "external",
+      "workaround": "Leave as-is. Do not self-certify phase completion."
+    }
+  ],
+  "human_actions_pending": [
+    {
+      "action": "Decide whether to run wave 11 (plan 14-11) now or defer",
+      "context": "Waves 9 and 10 are complete and verified. 14-11 is the phase closer: it writes to four tracking files at once, spends the phase's LAST budgeted full-suite run, and is the plan that finally decides DEBT-02.",
+      "blocking": true
+    },
+    {
+      "action": "/gsd:secure-phase 14 before advancing past this phase",
+      "context": "workflow.security_enforcement=true and the phase directory contains no 14-SECURITY.md.",
+      "blocking": false
+    }
+  ],
+  "decisions": [
+    {"decision": "Restored STATE.md's impossible progress block after state.begin-phase overwrote it during pre-flight", "rationale": "That block is plan 14-11's contracted disclosure subject; letting a tracking side effect erase it would destroy the evidence the plan exists to record. Restored byte-exact from a pre-call snapshot; line endings verified unchanged (0 CRLF, 898 LF at the time).", "phase": "14"},
+    {"decision": "Replaced state.begin-phase's false 'Plan: 1 of 11' with an accurate position line", "rationale": "8 of 11 plans had summaries; '1 of 11' was a new false statement introduced by the tracking call, not a pre-existing one.", "phase": "14"},
+    {"decision": "Treated verify.key-links 0/3 for 14-10 as 'no gap' rather than a blocker", "rationale": "All three links target artifacts 14-10 itself creates, so per execute-phase step 7b they are current-wave references and are correctly skipped. The 'Source file not found' text is an SDK artifact on symbol-form 'from' fields.", "phase": "14"},
+    {"decision": "Executed waves sequentially on the main tree with no worktree isolation", "rationale": "workflow.use_worktrees=false, and each wave holds exactly one plan, so isolation would add merge-back risk in a protected worktree for no parallelism benefit.", "phase": "14"},
+    {"decision": "14-10 Task 2 new test 1 leg 1 was recorded as passing at RED rather than forced to fail", "rationale": "The plan's action narrative said legs 1-3 must fail, but its own measured_facts item 1 showed the retired word never occurred in the module docstring. The executor recorded the contradiction instead of manufacturing a RED. This is correct behaviour.", "phase": "14"}
+  ],
+  "uncommitted_files": [],
+  "pre_existing_unrelated_modifications": {
+    "note": "These 7 modified tracked paths and ~251 untracked paths belong to unrelated Wave 2D work and predate this session. They are NOT part of phase 14. CLAUDE.md forbids git clean/reset/stash/checkout-- in this tree (T-1-11).",
+    "modified_tracked_count": 7,
+    "untracked_count": 251
+  },
+  "next_action": "Spot-check nothing further — waves 9 and 10 are verified. Decide whether to dispatch wave 11 (plan 14-11) via /gsd:execute-phase 14 --gaps-only, which will select only 14-11 since 14-09 and 14-10 now have summaries.",
+  "context_notes": "Phase 14 gap closure is 2 of 3 waves done. Wave 9 closed CR-01 (fence-aware checkpoint scanner) and WR-02; wave 10 closed WR-01 (fence-aware closure-row parser) and IN-01 (the resolver no longer claims to prove pytest collection, and gained a genuine _matches_pytest_python_files necessary-condition check pinned by a discriminating control that asserts WHICH assertion fired). Both gates verified green by the orchestrator independently of the executors' claims: 13 passed across the two files, closure record still 19 rows at 9/7/2/1, all byte profiles at baseline. The recurring theme of this session is that the GSD tracking SDK actively corrupts this phase's governance record on almost every call, and that the executors caught and repaired it each time. Wave 11 is the highest-risk plan of the three."
+}

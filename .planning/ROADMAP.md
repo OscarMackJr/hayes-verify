@@ -387,9 +387,12 @@ back-propagated into this entry. The live count is 10 today, not that earlier fi
 recorded here rather than silently amended, per
 `.planning/phases/14-v1-0-debt-triage/14-DEBT-TRIAGE.md`, plan `14-01`'s own triage record and
 this correction's cited evidence.
-**Plans**: 7 plans in 7 sequential waves (concurrent pytest is unsafe here -- the fixed
-`--basetemp=.pytest-temp` collides, so each plan owns its own wave; one full-suite run total,
-in the final plan)
+**Plans**: 11 plans in 11 sequential waves (concurrent pytest is unsafe here -- the fixed
+`--basetemp=.pytest-temp` collides, so each plan owns its own wave; one full-suite run in the
+final plan of the original seven, and one in the final plan of the gap closure). Plans 14-08
+through 14-11 are gap-closure plans authored 2026-09-08 after `/gsd:verify-work` scored this
+phase 2/3 and named V1-12 as SC2's sole blocker; they carry `gap_closure: true` and are
+selected by `/gsd:execute-phase 14 --gaps-only`.
 Plans:
 - [x] 14-01-PLAN.md -- DEBT-01: the 19-row 14-DEBT-TRIAGE.md census, the four-label vocabulary
       with `already-closed-incidentally` shown empty, and the stale eleven-item count corrected
@@ -410,6 +413,18 @@ Plans:
 - [x] 14-07-PLAN.md -- DEBT-01/DEBT-02: 14-DEBT-CLOSURE.md's 19-row final disposition, the
       resolver that proves every named enforcing test exists, and the phase's one full-suite
       run (wave 7)
+- [ ] 14-08-PLAN.md -- DEBT-02 (gap closure): V1-12 discharged per the developer's 2026-09-08
+      ruling -- the first tests ever to reference validate_evidence_record, proving its
+      registry kwarg load-bearing by mutation control and by AST pin (wave 8)
+- [ ] 14-09-PLAN.md -- DEBT-02 (gap closure): CR-01 -- a fence-aware checkpoint-section
+      scanner and the negative control its own suite lacked, plus WR-02's residual documented
+      and pinned in both directions (wave 9)
+- [ ] 14-10-PLAN.md -- DEBT-02 (gap closure): WR-01's fence-aware closure-row parser, and
+      IN-01's overclaimed collection guarantee retired and gated so it cannot reappear
+      (wave 10)
+- [ ] 14-11-PLAN.md -- DEBT-01/DEBT-02 (gap closure): the V1-12 row amended to discharged,
+      counts recomputed to 9/8/2/0, DEBT-02 decided from four commanded conditions, and the
+      one budgeted full-suite run (wave 11)
 
 ## Progress
 

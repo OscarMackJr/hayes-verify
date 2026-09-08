@@ -3,16 +3,18 @@ gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: Maintenance/Cleanup
 status: executing
-stopped_at: "Plan 13-11 executed 2026-09-08: closed CR-04 and CR-05 (two of the three remaining
-  criticals in tests/test_governance_coverage_phase_seven_security.py) plus WR-07/IN-01/IN-03/IN-04.
-  CR-06 -- the last open critical in that file -- remains, pending plans 13-12..13-14."
-last_updated: "2026-09-08T05:20:00.000Z"
+stopped_at: "Plan 13-12 executed 2026-09-08: closed CR-06 (the last of the six CRITICALs
+  13-REVIEW.md found) plus WR-03/WR-08 in tests/test_governance_coverage_phase_seven_security.py,
+  and declared T-7-21 unclassifiable in 07-SECURITY.md's Finding 3 (recorded, not repaired, per
+  D13-03). All six criticals (CR-01..CR-06) are now closed. Plans 13-13/13-14 remain (WARNING/INFO
+  findings, one budgeted full-suite run)."
+last_updated: "2026-09-08T07:10:00.000Z"
 last_activity: 2026-09-08
 progress:
   total_phases: 13
   completed_phases: 12
-  total_plans: 123
-  completed_plans: 122
+  total_plans: 124
+  completed_plans: 123
   percent: 99
 ---
 
@@ -32,11 +34,15 @@ re-presented. Phases continue from 10.
 ## Current Position
 
 Phase: 13 (governance-coverage) — ALL 9 PLANS EXECUTED, VERIFICATION `gaps_found`, PHASE NOT CLOSED
-Plan: 9 of 9 executed; gap-closure plans 13-10 and 13-11 of 13-10..13-14 also executed (see below)
-Status: Blocked on CR-06 closure -- the last open CRITICAL in
-tests/test_governance_coverage_phase_seven_security.py. Plan 13-10 closed CR-01/CR-02/CR-03 (the
-other gate file) plus five hygiene findings; plan 13-11 closed CR-04/CR-05 plus four hygiene
-findings in this file. Re-verification decides phase completion once CR-06 lands.
+Plan: 9 of 9 executed; gap-closure plans 13-10, 13-11 and 13-12 of 13-10..13-14 also executed
+(see below)
+Status: All six `13-REVIEW.md` CRITICALs (CR-01..CR-06) are now closed. Plan 13-10 closed
+CR-01/CR-02/CR-03 (the certification-recommendation gate file) plus five hygiene findings; plan
+13-11 closed CR-04/CR-05 plus four hygiene findings in the phase-seven security gate file; plan
+13-12 closed CR-06 (the per-plan-block enforcement classifier) plus WR-03/WR-08, and declared
+`T-7-21` unclassifiable in `07-SECURITY.md`'s Finding 3. Remaining: plans 13-13/13-14 (the
+review's WARNING/INFO findings not yet dispositioned, and the phase's one remaining full-suite
+run). Re-verification decides phase completion once those land.
 
 **Phase 13 verified 2026-09-07 (`13-VERIFICATION.md`, commit `9b70cd3377`): `gaps_found`, 3/4.**
 SC2 (GOV-02) and SC3 (GOV-03) fully verified against the live tree at `2c944f7202`. SC4 (GOV-04)
@@ -261,6 +267,7 @@ Last activity: 2026-09-07
 | Phase 13 P08 | ~20min | 2 tasks | 2 files |
 | Phase 13 P10 (gap closure) | ~30min | 3 tasks | 1 files |
 | Phase 13 P11 (gap closure) | ~65min | 3 tasks | 1 files |
+| Phase 13 P12 (gap closure) | ~70min | 3 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -341,6 +348,7 @@ New decisions accumulate below this line as the next milestone executes.
 - [Plan 13.1-02, `.planning/phases/13.1-anchor-durability/`, developer-authorised follow-on to plan 14-01/13.1-01 -- still NOT ROADMAP.md's Phase 14]: Three pieces of work. (1) Renamed `.planning/phases/14-anchor-durability/` to `13.1-anchor-durability/` and its four files to their `13.1-*` equivalents via `git mv`, resolving the directory-number collision with ROADMAP.md's real Phase 14 before Phase 13 completes; all internal cross-references updated; ROADMAP.md's real Phase 14 entry confirmed byte-unchanged; `13.1-01-PLAN.md`'s fabricated `requirements: [ANCH-01]` replaced with `requirements: []` and disclosed in the plan's own objective, not added to REQUIREMENTS.md. (2) Updated the 7 stale tests named in `13.1-D7-02-SUPERSESSION-RECORD.md` (the developer's 2026-09-07T21:35Z decision affirming the anchor tags and directing a stronger, never-weaker rewrite) -- each docstring cites the supersession record and states what changed; the no-unauthorised-ref protection was tightened to assert the only refs naming either pinned commit are exactly the two authorised tags by exact name; no assertion deleted, relaxed, skipped, or xfailed. (3) Full suite re-measured once in background: **1305 passed, 0 failed, 412.12s (0:06:52)** -- reconciles exactly against the prior 1298/7/439.43s figure. Full record: `.planning/phases/13.1-anchor-durability/13.1-02-SUMMARY.md`.
 - [Plan 13-10, gap-closure wave 1 of 5 (13-10..13-14) for `13-REVIEW.md`, targeting `tests/test_governance_coverage_certification_recommendation.py` only]: Closed CR-01 (`_summary_state`'s PARTIAL branch now requires both markers to carry a non-empty response before returning `PARTIAL`), CR-02 (`_has_nonempty_line_after` now scans from the marker's own line-anchored occurrence, not the first substring occurrence anywhere), and CR-03 (`_section_one_rows` now reports malformed section-1 rows -- missing Bound command column, or entirely blank -- instead of silently discarding them), each backed by an observed-RED capture against the unrepaired predicate (`PARTIAL`, `True/True/RULED`, and `6 rows parsed` respectively, all reproducing `13-REVIEW.md`'s own measurements exactly). Also corrected WR-10 (new named control `test_a_developer_response_quoting_the_not_performed_marker_classifies_defect` pins the deliberate fail-closed inversion rather than re-scoping the scan), WR-11 (checkpoint-plan set now asserted by membership, not exact-set equality), IN-02 (deleted the `PHASE_DIR`/`PHASE_THIRTEEN_DIR` alias), IN-05 (parameter annotations), and IN-06 (`_row_names_a_bound_command` compares the first whitespace-delimited token, not a prefix). Test count 8 -> 9. **Deviated from `13-REVIEW.md`'s literal CR-01 suggested fix**: driving the review's own suggested code for CR-01+CR-02 together still classified CR-01's own `partial_empty` regression document `PARTIAL`, not `DEFECT`, because a blank line between `VERBATIM_MARKER` and `PARTIAL_MARKER` let the emptiness scan walk forward and find `PARTIAL_MARKER`'s own line as content; added a field-marker boundary to `_has_nonempty_line_after` (stops at a different ruling-section field marker's own line, the same way it already stopped at a Markdown heading) so the plan's own acceptance criterion is actually met. Real `13-CERTIFICATION-RECOMMENDATION.md` still parses to 12 rows; real `13-09-SUMMARY.md` still classifies `RULED` under the repaired classifier (a regression check on the code -- the CERT-03 checkpoint was not re-opened, re-ruled, or re-verified). `13-REVIEW.md` untouched (`git diff --quiet` exits 0); no other `.planning/` document edited; worktree baseline (7 pre-existing modified + 250 untracked) intact aside from this plan's own file. CR-04/CR-05/CR-06 -- the three criticals in the *other* Phase 13 gate file, `tests/test_governance_coverage_phase_seven_security.py` -- remain open, targeted by plans 13-11..13-14. Full record: `.planning/phases/13-governance-coverage/13-10-SUMMARY.md`.
 - [Plan 13-11, gap-closure wave 2 of 5 (13-10..13-14) for `13-REVIEW.md`, targeting `tests/test_governance_coverage_phase_seven_security.py`]: Closed CR-04 (`_command_span_citations`, unioned into `_cell_citations`, now resolves `path::name` pytest arguments written inside command backtick spans instead of dropping them -- the two genuine citations measured inside the pre-fix hole now resolve by the gate, not by luck) and CR-05 (`_cell_has_command_citation` now requires an assertion, drawn from a register-derived `_COMMAND_ASSERTION_PATTERN`, within the command span's own sentence -- CR-05's `git clean -fd` risk mention now classifies `unclassified`, not `command`), each backed by an observed-RED capture reproducing `13-REVIEW.md`'s own measurements exactly. Also corrected WR-07 (`_FILE_PATH_PATTERN` narrowed against `.`-bearing traversal segments, plus a resolved-path `is_relative_to(TESTS_DIR)` containment assertion at the read site), IN-01 (dead disjunct in `_cell_citations`'s `bound` expression deleted, proved dead by a byte-identical 75-pair citation-set comparison before/after), IN-03 (module docstring now states `_COMMAND_FIRST_TOKENS`'s exact membership and its deliberate, fail-closed narrowness), and IN-04 (`_declared_unresolvable`'s cache bounded to `maxsize=8`, confirmed hitting on the real call site). Test count unchanged at 4 (all four functions extended, none renamed). Row-level census moved exactly as measured at plan time (`command` 3->2, `test` 47->48, `_unclassified_row_ids()` unchanged at `['T-7-52']`). Full 20-span command enumeration recorded per span. **Two disclosed deviations**: (1) CR-05's assertion vocabulary was built from a live 20-span enumeration rather than pasted from `13-REVIEW.md`'s suggested `stays?\s+green` pattern, which would have reclassified 9 of the register's genuine command spans as unenforced -- explicitly required by this plan's own Task 2 text, following the `12-12` precedent; (2) WR-07's traversal-probe control leg asserts `(None, 'test_x')`, not the empty set this plan's own Step A text anticipated -- the narrowed pattern correctly prevents a file-bound traversal citation, but a bare `test_x` token still surfaces unbound via a separate regex alternative, which is the correct, non-over-corrected behaviour (confirmed via a forced-path simulation that the read-site containment guard still fires). Rule 3 (blocking): 4 pre-existing ruff findings (unrelated to this plan's diff, confirmed identical against `HEAD`) were fixed in Task 1 to unblock every task's required ruff-clean acceptance criterion. `13-REVIEW.md` and `07-SECURITY.md` untouched (`git diff --quiet` exits 0 for both); worktree baseline (7 pre-existing modified + 250 untracked) intact. **CR-06 -- the last of the six criticals -- remains open**, targeted by plans 13-12..13-14. Full record: `.planning/phases/13-governance-coverage/13-11-SUMMARY.md`.
+- [Plan 13-12, gap-closure wave 3 of 5 (13-10..13-14) for `13-REVIEW.md`, targeting `tests/test_governance_coverage_phase_seven_security.py` and `.planning/phases/07-stream-evidence-readers/07-SECURITY.md`]: Closed **CR-06** -- the last of the six criticals -- by adding `_plan_blocks` (splits an aggregate `Mitigation Plan` cell on the register's own `**07-NN:**` label into per-plan blocks) and `_block_enforcement_kind` (classifies each block individually), then rewriting `_row_enforcement_kind` as a rollup (`unclassified` if any block is, else the weakest kind present) and rewiring `_enforcement_kind_census`/`_unclassified_row_ids` to per-block granularity (denominator 91, the register's own `threats_total`, not 53 table rows). Also closed **WR-03** (a compound `accept / mitigate` disposition now splits on `/`/`,` and fails closed rather than misclassifying as `test`) and **WR-08** (synthetic controls now pass an explicit synthetic header and declared set; `_row_enforcement_kind`'s real-document default routes through `_header_cells(_security_document_text())`, not the ambient `_real_header_cells()` cache, satisfying the acceptance criterion that the function's own source contain no literal reference to that name). The live gate was observed RED against the real register exactly as predicted at plan time: `unclassified but undeclared: ['T-7-21']`, nothing else -- the safeguard requiring a STOP on any other row was not triggered. `07-SECURITY.md` amended per D13-03 (recorded, not repaired): Finding 3 gained a dated paragraph declaring `T-7-21` unclassifiable, explicit that `AR-3` is neither withdrawn nor qualified, and a new `## Per-plan enforcement census` section records the measured 69/12/6/4=91 split beside the row-level Headline with a re-runnable command; `git diff -U0` on the file shows zero deletion lines. **All six of `13-REVIEW.md`'s CRITICALs (CR-01..CR-06) are now closed.** One disclosed Rule-1 fix: the now-stale row-count-based non-vacuity leg in the classifier's own non-vacuity test was updated to compare against an independently-derived block count instead, since the census denominator moved from 53 to 91. `13-REVIEW.md` untouched; `git status --porcelain -- .planning/phases/07-stream-evidence-readers/` lists exactly one path. Full record: `.planning/phases/13-governance-coverage/13-12-SUMMARY.md`.
 
 ### Pending Todos
 
@@ -409,6 +417,20 @@ New decisions accumulate below this line as the next milestone executes.
   **CR-06 — the last of the six criticals — is still open**, targeted by plans 13-12..13-14; this
   blocker is not resolved until it is closed or dispositioned and a phase re-verification
   confirms it. Five criticals of six now closed (CR-01/02/03/04/05); one remains (CR-06).
+
+  **Update, plan 13-12 (2026-09-08):** closed **CR-06** — the last of the six criticals — in
+  `tests/test_governance_coverage_phase_seven_security.py`, by making the enforcement-kind
+  classifier operate on the register's own 91 plan-time mitigation blocks individually instead
+  of one aggregate cell per row; observed RED against the live register exactly as predicted
+  (`unclassified but undeclared: ['T-7-21']`, nothing else). Also closed WR-03 (compound
+  disposition now fails closed) and WR-08 (synthetic controls no longer read ambient real-document
+  state), both forced by CR-06's fix. `07-SECURITY.md` amended per D13-03 to declare `T-7-21`
+  unclassifiable (Finding 3) and record the per-plan census beside the row-level Headline, with
+  zero deletion lines in the diff. Full record, the observed-RED capture, and the both-direction
+  post-fix equality: `13-12-SUMMARY.md`. **All six of `13-REVIEW.md`'s criticals (CR-01..CR-06)
+  are now closed.** This blocker is not resolved until the review's remaining WARNING/INFO
+  findings are dispositioned (plans 13-13/13-14) and a phase re-verification confirms it, but the
+  CRITICAL-severity portion of this blocker is fully discharged.
 
 - **Two fabricated test names in `13-K-COUNT-SWEEP.md`'s quoted "measured output"** (opened
   2026-09-07, non-blocking). Site 2 (~line 279) quotes
@@ -570,10 +592,11 @@ frontmatter field, which is the field the scanner reads. Known deferred items at
 
 ## Session Continuity
 
-Last session: 2026-09-08T05:20:00.000Z
-Stopped at: Completed 13-11-PLAN.md (gap-closure wave 2 of 5: CR-04/CR-05 closed in
-`tests/test_governance_coverage_phase_seven_security.py`, plus WR-07/IN-01/IN-03/IN-04; CR-06
-remains, targeted by plans 13-12..13-14)
+Last session: 2026-09-08T07:10:00.000Z
+Stopped at: Completed 13-12-PLAN.md (gap-closure wave 3 of 5: CR-06 -- the last of the six
+criticals -- closed in `tests/test_governance_coverage_phase_seven_security.py`, plus WR-03/WR-08;
+`T-7-21` declared unclassifiable in `07-SECURITY.md`'s Finding 3, recorded not repaired per
+D13-03. All six CR-01..CR-06 criticals now closed. Plans 13-13/13-14 remain.)
 Resume file: None
 
 **Session resumed 2026-09-07 (later); Phase 13 verified, NOT closed.** `13-VERIFICATION.md` was

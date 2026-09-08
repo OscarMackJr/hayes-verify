@@ -323,7 +323,7 @@ current suite, so it comes after Phases 10–12 land)
      repairs; the blocking checkpoint question is put again and the response is recorded verbatim in
      the four-state (RULED / NOT PERFORMED / PARTIAL / DEFECT) shape, with no ruling authored or
      inferred by an agent, and the 2026-09-03 decline not re-opened.
-**Plans**: 9 plans in 9 sequential waves (concurrent pytest is unsafe here -- the fixed
+**Plans**: 14 plans in 14 sequential waves (concurrent pytest is unsafe here -- the fixed
 `--basetemp=.pytest-temp` collides, so each plan owns its own wave)
 Plans:
 - [x] 13-01-PLAN.md -- GOV-01: produce `07-SECURITY.md` via the secure-phase workflow, register
@@ -344,6 +344,24 @@ Plans:
       run and section 1's final figure (wave 8)
 - [x] 13-09-PLAN.md -- GOV-04: the blocking CERT-03 checkpoint, held inline per D13-16, its
       four-state record, and the 13-VALIDATION.md reconciliation (wave 9)
+
+Gap closure (waves 10-14) -- planned 2026-09-07 after 13-VERIFICATION.md returned `gaps_found`
+3/4 and 13-REVIEW.md's 6 CRITICAL fail-opens were re-driven and confirmed live at HEAD. Full
+closure on the Phase 12 precedent (plans 12-15..12-18): every critical closed in code with a
+control observed RED first, and all 23 findings dispositioned in writing.
+- [ ] 13-10-PLAN.md -- CR-01/CR-02/CR-03: the four-state checkpoint classifier can no longer
+      pass an empty ruling or drop a malformed section-1 row; WR-10/WR-11/IN-02/IN-05/IN-06
+      (wave 10)
+- [ ] 13-11-PLAN.md -- CR-04/CR-05: command-argument citations are resolved, and a command named
+      as a threat is no longer credited as a control; WR-07/IN-01/IN-03/IN-04 (wave 11)
+- [ ] 13-12-PLAN.md -- CR-06: the classifier runs at the register's own per-plan granularity (91
+      blocks, not 53 rows); WR-03/WR-08, and the 07-SECURITY.md Finding it surfaces (wave 12)
+- [ ] 13-13-PLAN.md -- WR-01/WR-02/WR-04/WR-06/WR-09: a census pinned by an assertion that can
+      fail, a declared gap that is not a control, and a ragged register row that fails loudly
+      (wave 13)
+- [ ] 13-14-PLAN.md -- WR-05, the 23-row 13-REVIEW-DISPOSITIONS.md, the phase's single remaining
+      full-suite run, and the VALIDATION/ROADMAP/STATE entries that make the review findable
+      (wave 14)
 
 ### Phase 14: v1.0 Debt Triage
 **Goal**: v1.0's 11 remaining `tech_debt` items are re-derived against the live tree, classified

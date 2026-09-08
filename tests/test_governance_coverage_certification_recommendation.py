@@ -51,12 +51,16 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PHASE_THIRTEEN_DIR = REPO_ROOT / ".planning" / "phases" / "13-governance-coverage"
 RECOMMENDATION_PATH = PHASE_THIRTEEN_DIR / "13-CERTIFICATION-RECOMMENDATION.md"
-PHASE_DIR = PHASE_THIRTEEN_DIR
 
 RECOMMENDATION_ONLY_MARKER = "RECOMMENDATION ONLY"
 SECTION_ONE_HEADING = "## 1. What is actually true today, re-measured rather than restated"
 
-_ALLOWED_BOUND_COMMAND_PREFIXES: tuple[str, str] = ("./.venv/Scripts/python.exe", "git ")
+# Command tokens compared against the first whitespace-delimited token of a cell (IN-06): the
+# previous prefix form carried a trailing space on "git " to stop "github-something" matching, but
+# no matching delimiter on the interpreter entry, so a cell reading
+# "./.venv/Scripts/python.exeX -m pytest -q" -- a single, mangled token -- would have been
+# accepted as a prefix match even though it is not the pinned interpreter.
+_ALLOWED_BOUND_COMMAND_TOKENS: tuple[str, str] = ("./.venv/Scripts/python.exe", "git")
 
 # ---------------------------------------------------------------------------------------------
 # Leg 1 (marker gate) and Leg 2 (T-13-t's own sibling: section-1 bound-command attribution).
@@ -154,11 +158,18 @@ def _section_one_rows(text: str) -> tuple[tuple[str, str, str], ...]:
 
 def _row_names_a_bound_command(cells: tuple[str, str, str]) -> bool:
     """`True` only when the middle cell (`Bound command`), stripped of whitespace and backticks,
-    begins `./.venv/Scripts/python.exe` or `git `. An empty cell, a prose cell, and a cell naming
-    the bare interpreter are all `False` -- the last is the T-1-28 direction.
+    has `./.venv/Scripts/python.exe` or `git` as its first whitespace-delimited token (IN-06). An
+    empty cell, a prose cell, a cell naming the bare interpreter, and a cell whose first token
+    merely starts with the pinned interpreter's path (e.g. a mangled
+    `./.venv/Scripts/python.exeX`) are all `False` -- the last is the T-1-28 direction's own
+    asymmetry made exact: comparing the *whole first token*, not a prefix of the cell, is what
+    keeps a mangled interpreter path from matching.
     """
     bound_command = cells[1].strip().strip("`").strip()
-    return any(bound_command.startswith(prefix) for prefix in _ALLOWED_BOUND_COMMAND_PREFIXES)
+    if not bound_command:
+        return False
+    first_token = bound_command.split(maxsplit=1)[0]
+    return first_token in _ALLOWED_BOUND_COMMAND_TOKENS
 
 
 def test_every_phase_thirteen_section_one_row_names_the_bound_command_it_was_measured_with() -> (
@@ -199,6 +210,16 @@ def test_the_phase_thirteen_bound_command_detector_rejects_an_unattributed_row()
     assert not _row_names_a_bound_command(rejected_empty)
     assert not _row_names_a_bound_command(rejected_prose)
     assert not _row_names_a_bound_command(rejected_bare_interpreter)
+
+    # IN-06: a cell whose first token merely starts with the pinned interpreter's path -- a
+    # mangled "./.venv/Scripts/python.exeX" -- is rejected too. Comparing on the first
+    # whitespace-delimited token, not on a bare `str.startswith` prefix, is what this control pins.
+    rejected_mangled_interpreter = (
+        "Fact F",
+        "`./.venv/Scripts/python.exeX -m pytest -q`",
+        "Measured F",
+    )
+    assert not _row_names_a_bound_command(rejected_mangled_interpreter)
 
     no_heading_doc = "# Doc\n\nNo section 1 heading anywhere in this synthetic document.\n"
     with pytest.raises(AssertionError):
@@ -267,7 +288,7 @@ def test_the_phase_thirteen_bound_command_detector_rejects_an_unattributed_row()
 # ---------------------------------------------------------------------------------------------
 # Leg 3: the four-state `_summary_state` classifier over Phase 13's own checkpoint SUMMARY, copied
 # in structure from `tests/test_portfolio_certification_record.py`, scoped to a fresh,
-# Phase-13-authored `RULING_HEADING` and this phase's own `PHASE_DIR`.
+# Phase-13-authored `RULING_HEADING` and this phase's own `PHASE_THIRTEEN_DIR`.
 # ---------------------------------------------------------------------------------------------
 
 # The marker as it appears in a task's own opening tag, e.g.
@@ -312,13 +333,13 @@ _APPROVAL_ASSERTION_WORDS: tuple[str, ...] = (
 
 
 def _checkpoint_plans() -> list[Path]:
-    """Every `*-PLAN.md` under `PHASE_DIR` whose text contains a task's opening tag carrying
-    `CHECKPOINT_TASK_OPENING_TAG_MARKER`, sorted. Derived from the directory, never hard-coded to a
-    single plan number, exactly as both prior copies' `_checkpoint_plans` are.
+    """Every `*-PLAN.md` under `PHASE_THIRTEEN_DIR` whose text contains a task's opening tag
+    carrying `CHECKPOINT_TASK_OPENING_TAG_MARKER`, sorted. Derived from the directory, never
+    hard-coded to a single plan number, exactly as both prior copies' `_checkpoint_plans` are.
     """
     return sorted(
         path
-        for path in PHASE_DIR.glob("*-PLAN.md")
+        for path in PHASE_THIRTEEN_DIR.glob("*-PLAN.md")
         if CHECKPOINT_TASK_OPENING_TAG_MARKER in path.read_text(encoding="utf-8")
     )
 
@@ -539,32 +560,79 @@ def test_the_phase_thirteen_summary_state_classifier_distinguishes_all_seven_con
     assert _summary_state(partial_text) == "PARTIAL"
 
 
+def test_a_developer_response_quoting_the_not_performed_marker_classifies_defect() -> None:
+    """WR-10, pinned rather than silently re-scoped. `has_not_performed = NOT_PERFORMED_MARKER in
+    section` (`_summary_state`) is a plain, deliberately unanchored substring test. A genuine
+    verbatim developer response that happens to *quote* the decline phrase -- e.g. "don't record
+    this as RULING NOT PERFORMED, I'm approving it" -- therefore sets both `has_verbatim` and
+    `has_not_performed`, and without `PARTIAL_MARKER` present the record classifies `DEFECT`.
+
+    (1) **This is fail-closed, not a fail-open.** A genuinely-performed checkpoint is reported as a
+    malformed record, never as an unperformed one -- the record does not silently disappear or get
+    misread as a decline; it surfaces as something a human must look at.
+
+    (2) **The scan stays unanchored on purpose.** `_marker_line_present`'s own docstring records the
+    asymmetry this control pins: "anchoring is safe in the direction that makes a *ruling* harder to
+    assert, unsafe in the direction that makes a *decline* harder to assert." Anchoring
+    `NOT_PERFORMED_MARKER` the same way `VERBATIM_MARKER` is anchored would make a genuine decline
+    easier to miss, which is the exact direction the analog this file copies exists to protect
+    against. No regex can distinguish a quoted phrase inside a developer's own words from a
+    genuinely recorded one, so the unanchored scan is kept and the false-DEFECT direction is
+    accepted instead (`13-REVIEW.md` WR-10, disposition `accept` in plan `13-14`'s table).
+
+    (3) **This control pins the behaviour rather than removing it.** A future adjudicator meeting a
+    surprising `DEFECT` against a record they believe genuine should find the explanation here, not
+    have to rediscover it from the source.
+
+    (4) **No real record is affected today.** `13-09-SUMMARY.md`'s live ruling section contains no
+    occurrence of `NOT_PERFORMED_MARKER` (measured directly against the real file, not asserted
+    here -- this control is built entirely from synthetic text in both directions, never from the
+    real record's own words).
+    """
+    quoting_response = (
+        f"{RULING_HEADING}\n\n{VERBATIM_MARKER}\n"
+        f"don't record this as {NOT_PERFORMED_MARKER}, I'm approving it\n"
+    )
+    assert _summary_state(quoting_response) == "DEFECT"
+
+    non_quoting_response = (
+        f"{RULING_HEADING}\n\n{VERBATIM_MARKER}\n" "don't decline this, I'm approving it\n"
+    )
+    assert _summary_state(non_quoting_response) == "RULED"
+
+
 def test_phase_thirteen_contains_at_least_one_checkpoint_plan() -> None:
     """Non-vacuity for this entire leg. Without this assertion, deleting the checkpoint task from
     every plan in the phase would make the main gate below pass by iterating nothing.
+
+    Asserted by membership, not exact-set equality (WR-11): `_checkpoint_plans`' own docstring
+    promises the set is "derived from the directory, never hard-coded to a single plan number", but
+    this test used to assert `== ["13-09-PLAN.md"]` -- the identical hard-coded expectation this
+    docstring disclaims. A later Phase 13 plan carrying a `checkpoint:human-verify` task must be
+    *classified* by `test_the_phase_thirteen_ruling_record_classifies_into_exactly_one_state`, not
+    treated as a gate defect here just because it enlarges the derived set.
     """
     plans = _checkpoint_plans()
-    assert plans != [], "no checkpoint:human-verify plan found under PHASE_DIR"
-    assert [path.name for path in plans] == ["13-09-PLAN.md"], (
-        f"expected exactly ['13-09-PLAN.md'] among the derived checkpoint plans, found: "
-        f"{[p.name for p in plans]}"
+    assert plans != [], "no checkpoint:human-verify plan found under PHASE_THIRTEEN_DIR"
+    assert "13-09-PLAN.md" in [path.name for path in plans], (
+        f"the known checkpoint plan is absent from the derived set: {[p.name for p in plans]}"
     )
 
 
 def test_the_phase_thirteen_checkpoint_plan_detector_ignores_a_prose_mention_and_finds_real_plan(
-    tmp_path, monkeypatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The documented tightening to the task-opening-tag form, proved in both directions over
-    synthetic plans built in `tmp_path`, plus a check that the real `13-09-PLAN.md` is among the
-    phase's own detected set (checked before `PHASE_DIR` is monkeypatched away). `13-01-PLAN.md` is
-    the real, measured example of a document that discusses the marker in prose without carrying a
-    task's own opening tag; the bare-substring form would have over-detected it.
+    synthetic plans built in `tmp_path`. The real-plan-set membership check lives in
+    `test_phase_thirteen_contains_at_least_one_checkpoint_plan` (WR-11); this test's own
+    responsibility is only the pre-monkeypatch non-vacuity of the real derived set, checked before
+    `PHASE_THIRTEEN_DIR` is monkeypatched away, and the detector's both-direction behaviour over
+    `tmp_path`. `13-01-PLAN.md` is the real, measured example of a document that discusses the
+    marker in prose without carrying a task's own opening tag; the bare-substring form would have
+    over-detected it.
     """
     real_detected = _checkpoint_plans()
-    assert [path.name for path in real_detected] == ["13-09-PLAN.md"], (
-        f"expected exactly ['13-09-PLAN.md'] among the derived checkpoint plans, found: "
-        f"{[p.name for p in real_detected]}"
-    )
+    assert real_detected != [], "no checkpoint:human-verify plan found under PHASE_THIRTEEN_DIR"
 
     prose_only = tmp_path / "13-01-PLAN.md"
     prose_only.write_text(
@@ -582,7 +650,7 @@ def test_the_phase_thirteen_checkpoint_plan_detector_ignores_a_prose_mention_and
     )
 
     self_module = sys.modules[__name__]
-    monkeypatch.setattr(self_module, "PHASE_DIR", tmp_path)
+    monkeypatch.setattr(self_module, "PHASE_THIRTEEN_DIR", tmp_path)
 
     synthetic_detected = _checkpoint_plans()
     assert prose_only not in synthetic_detected, (
@@ -599,11 +667,11 @@ def test_the_phase_thirteen_checkpoint_plan_detector_ignores_a_prose_mention_and
 
 
 def test_no_phase_thirteen_summary_claims_a_ruling_without_the_verbatim_marker() -> None:
-    """Sweeps **every** `*-SUMMARY.md` in `PHASE_DIR` for the exact Phase 1 shape: an approval
-    asserted in agent-authored prose, with none of the structure that distinguishes a recorded
-    response from an invented one. The two-direction non-vacuity control: a synthetic offender with
-    an approval word and no verbatim marker fires; an honest decline, phrased the way this
-    repository's genuine declines are, does not.
+    """Sweeps **every** `*-SUMMARY.md` in `PHASE_THIRTEEN_DIR` for the exact Phase 1 shape: an
+    approval asserted in agent-authored prose, with none of the structure that distinguishes a
+    recorded response from an invented one. The two-direction non-vacuity control: a synthetic
+    offender with an approval word and no verbatim marker fires; an honest decline, phrased the way
+    this repository's genuine declines are, does not.
     """
     offenders = [
         path.name

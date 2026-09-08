@@ -839,13 +839,45 @@ def _row_enforcement_kind(
     return "unclassified"
 
 
+_THREATS_TOTAL_FRONTMATTER_PATTERN: Final[re.Pattern[str]] = re.compile(
+    r"^threats_total:\s*(\d+)\s*$", re.MULTILINE
+)
+
+
+def _declared_threats_total(document_text: str) -> int:
+    """`07-SECURITY.md`'s own frontmatter `threats_total` value, parsed from `document_text` and
+    returned as an `int`. Asserts the key is present -- a renamed or removed key fails loudly.
+
+    WR-01/WR-02: this is the census's oracle. `_enforcement_kind_census`'s total must be pinned
+    to a figure the *register itself records*, not to a literal quoted from this file's own
+    commit -- which is precisely the objection `_enforcement_kind_census`'s own docstring raises
+    about a future reader (plan `13-03`) quoting figures from here instead of re-deriving them.
+    The value is read from the document's frontmatter text, a source `_plan_blocks` never
+    touches, so the equality this enables (`sum(census.values()) == _declared_threats_total(...)`)
+    is genuinely falsifiable: a `_plan_blocks` that under- or over-splits moves the derived total
+    away from this independently-sourced figure, which the pre-WR-01/WR-02 self-referential
+    `block_count` comparison could never detect (demonstrated in `13-13-SUMMARY.md`: a
+    deliberately mis-split synthetic splitter still satisfied that comparison)."""
+    match = _THREATS_TOTAL_FRONTMATTER_PATTERN.search(document_text)
+    assert match, "frontmatter key 'threats_total' not found -- vacuous derivation"
+    return int(match.group(1))
+
+
 def _enforcement_kind_census() -> dict[str, int]:
     """Per-*plan-block* counts over the real register (CR-06), not per row -- exposed so plan
     `13-03` can re-derive the measured split rather than quote it from this file's own commit.
     This answers a different question from `07-SECURITY.md`'s own row-level Headline: the
     Headline asks "does this row cite a test anywhere", and this census asks "does this plan's
     own cell name one" -- so its denominator is the register's own 91 plan-time occurrences
-    (`threats_total`), not the table's 53 distinct threat rows."""
+    (`threats_total`), not the table's 53 distinct threat rows.
+
+    WR-01: a reader following this docstring's instruction to re-derive the split now
+    re-derives figures that *agree* with the register, checkably rather than coincidentally --
+    `test_the_enforcement_kind_classifier_fires_on_each_kind_and_on_none_of_them` pins
+    `sum(census.values()) == _declared_threats_total(_security_document_text())`, parsed from
+    this same document's own frontmatter, not hard-coded here. `07-SECURITY.md`'s own
+    `## Per-plan enforcement census` section (added by plan `13-12`) is where the two are
+    reconciled in writing."""
     header = _header_cells(_security_document_text())
     declared = _declared_unresolvable(_security_document_text())
     rows = _register_rows(_security_document_text())
@@ -893,6 +925,25 @@ def _unclassified_row_ids() -> frozenset[str]:
     block (CR-06) -- a row is unclassified if any of its own plan cells is, so an unenforced
     block can no longer hide behind a sibling block that cites a real test."""
     return frozenset(row_id for row_id, _plan in _unclassified_row_plan_pairs())
+
+
+# WR-01: measured fresh in plan 13-13 (2026-09-08), never copied from a prior plan's SUMMARY --
+# run `_enforcement_kind_census()` and read the result. Agrees exactly with plan 13-12's own
+# recorded census (13-12-SUMMARY.md's Task 2 capture: `{'test': 69, 'command': 12, 'accept': 6,
+# 'unclassified': 4}`), sourced independently in this session. This is an exact pin, and the
+# cost is stated honestly: any legitimate register edit or cited-test rename turns
+# `test_the_enforcement_kind_classifier_fires_on_each_kind_and_on_none_of_them` red until this
+# constant is re-derived and 13-CITATION-VERIFICATION-RECORD.md / 07-SECURITY.md's own
+# per-plan-census section are reconciled against the new figure. That is the intended property,
+# not a defect -- the census must not be able to drift silently, which is what
+# `_enforcement_kind_census`'s own docstring promises plan `13-03`. Same trade-off, deliberately,
+# as `12-LINT-MEASUREMENT.md`'s `GI-05` row.
+_EXPECTED_PER_PLAN_CENSUS: Final[dict[str, int]] = {
+    "test": 69,
+    "command": 12,
+    "accept": 6,
+    "unclassified": 4,
+}
 
 
 def test_every_phase_seven_register_row_is_one_of_the_three_enforcement_kinds() -> None:
@@ -1073,17 +1124,50 @@ def test_the_enforcement_kind_classifier_fires_on_each_kind_and_on_none_of_them(
     )
     assert _classify(capitalised_accept_row) == "accept"
 
-    # The real register's own census is non-vacuous, and its own denominator (block count, not
-    # row count -- CR-06) is consistent between the two independent per-row derivations: summing
-    # _plan_blocks over every row directly, and summing _enforcement_kind_census's own per-kind
-    # tally, must agree.
+    # WR-02: the real register's own census, pinned by assertions that can actually fail --
+    # replacing the tautological `sum(census.values()) == block_count` comparison, which held
+    # even when `_plan_blocks` was deliberately mis-split to return one block per row instead of
+    # the register's real 91 (demonstrated in 13-13-SUMMARY.md's Step A capture), because both
+    # sides of that comparison were derived by re-invoking the same (possibly buggy) splitter --
+    # never an independent oracle.
     census = _enforcement_kind_census()
-    header = _header_cells(_security_document_text())
-    block_count = sum(
-        len(_plan_blocks(_mitigation_cell(row, header)))
-        for row in _register_rows(_security_document_text())
+
+    # Leg (i): every kind the classifier recognises is actually exercised by the real register --
+    # an empty kind means the classifier is not exercising all three machine-recognised kinds
+    # against real input.
+    assert census["test"] > 0 and census["command"] > 0 and census["accept"] > 0, (
+        f"census {census} has an empty kind -- the classifier is not exercising all three kinds "
+        f"against the real register"
     )
-    assert sum(census.values()) == block_count, (
-        f"census {census} does not sum to the real register's own per-plan block count "
-        f"{block_count}"
+
+    # Leg (ii) (WR-01's reconciliation): the census's own total is pinned to
+    # `07-SECURITY.md`'s own frontmatter `threats_total` -- a source independent of
+    # `_plan_blocks` and every other function under test here. This is falsifiable: a
+    # `_plan_blocks` that under- or over-splits moves `sum(census.values())` away from this
+    # independently-sourced figure. The failure message names both hypotheses a reader should
+    # check.
+    declared_total = _declared_threats_total(_security_document_text())
+    assert sum(census.values()) == declared_total, (
+        f"census {census} sums to {sum(census.values())}, not 07-SECURITY.md's own frontmatter "
+        f"threats_total ({declared_total}) -- either the register's own threats_total or its "
+        f"register rows changed, or _plan_blocks is now splitting mitigation cells differently; "
+        f"reconcile against 13-CITATION-VERIFICATION-RECORD.md and 07-SECURITY.md's own "
+        f"'## Per-plan enforcement census' section (added by plan 13-12)"
+    )
+
+    # Leg (iii) (WR-01's exact pin): the measured per-kind split itself, so a silent drift in any
+    # one kind -- not just the total -- turns this test red. Derived fresh in this session (see
+    # 13-13-SUMMARY.md), not copied from any prior plan's SUMMARY; the value agrees with plan
+    # 13-12's own recorded census. This is an exact pin, deliberately: any legitimate register
+    # edit or cited-test rename turns it red until the figure is re-derived and the record
+    # updated -- the same trade-off 12-LINT-MEASUREMENT.md's GI-05 row records, and precisely
+    # what stops the census from drifting silently, which is what its own docstring promises
+    # plan 13-03.
+    assert census == _EXPECTED_PER_PLAN_CENSUS, (
+        f"census {census} no longer matches the measured per-plan split "
+        f"{_EXPECTED_PER_PLAN_CENSUS} -- either 07-SECURITY.md's register changed, or a test "
+        f"this register cites was renamed, moved or deleted; reconcile against "
+        f"13-CITATION-VERIFICATION-RECORD.md and 07-SECURITY.md's own "
+        f"'## Per-plan enforcement census' section (added by plan 13-12), then re-derive this "
+        f"constant and update both records"
     )

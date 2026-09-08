@@ -1,0 +1,325 @@
+"""Plan `14-02` Task 1's four-state checkpoint-record gate, scoped to
+`.planning/phases/14-v1-0-debt-triage/`.
+
+**This is a governance-record gate.** It imports no `hayes_verify` module and reads only
+`.planning/` documents as plain text. It is a **self-contained** sibling of
+`tests/test_governance_coverage_certification_recommendation.py` (Phase 13's own copy of this
+shape) and `tests/test_d8_closure_checkpoint_d4_15.py` /
+`tests/test_portfolio_certification_record.py` (the two earlier copies that file's own docstring
+names). Nothing is imported from any of them -- every constant and helper below is declared fresh,
+in this module's own namespace, so a later change to Phase 13's file cannot silently alter this
+phase's guarantee (CLAUDE.md § "Threat models: a mitigation must name what enforces it").
+
+**Why this file exists rather than extending Phase 13's.** That file's own `_checkpoint_plans` and
+`_phase_thirteen_governance_record_documents` are hard-scoped to `PHASE_THIRTEEN_DIR` and do not
+scan this phase's SUMMARYs at all. Plan `14-02` puts a *new* blocking checkpoint (Task 3, the
+disposition on V1-01/V1-12/V1-15) whose record needs its own scoped, fabrication-resistant
+classifier -- copying Phase 13's **repaired semantics**, not its code.
+
+**What "repaired semantics" means, concretely (copied in behaviour from
+`tests/test_governance_coverage_certification_recommendation.py`, re-derived independently here):**
+
+- **CR-01's repair, applied to both the RULED and PARTIAL branches.** A ruling marker (or the
+  partial marker) with an *empty* recorded response is `"DEFECT"`, never the state the marker names.
+  A governance record asserting a ruling with zero recorded developer words is not a ruling.
+- **CR-02's repair.** Every marker is matched **line-anchored** -- a line whose stripped text starts
+  with the marker -- never as a bare substring. A narrative sentence that merely *mentions* a marker
+  in passing must not satisfy a presence check the way the marker's own recorded line does.
+- **CR-03's repair, generalised to section-splitting itself.** A checkpoint-headed section that
+  carries *no* recognisable field marker at all -- not even an attempt at one -- is malformed, and
+  `_checkpoint_sections` **raises** rather than silently dropping it. A dropped malformed section
+  vanishes from the count; a raised one fails loudly and is impossible to miss.
+- **WR-10's accepted residual, carried forward unchanged, not silently re-scoped.**
+  `has_not_performed` is deliberately an *unanchored* substring test for `NOT_PERFORMED_MARKER`
+  (never line-anchored the way `VERBATIM_MARKER` and `RULED_MARKER` are). This is the same
+  asymmetry Phase 13's analog states explicitly: anchoring is safe in the direction that makes a
+  *ruling* harder to assert, unsafe in the direction that makes a *decline* harder to assert. The
+  accepted false-positive this buys: a genuine verbatim developer response that happens to *quote*
+  the decline phrase (e.g. "don't record this as RULING NOT PERFORMED, I'm ruling now") sets both
+  `has_ruled`-or-`has_partial` and `has_not_performed`, and without `PARTIAL_MARKER` present the
+  record classifies `DEFECT` rather than the state the developer actually gave. This is
+  fail-closed, not fail-open -- a genuinely-ruled checkpoint is reported as a malformed record for
+  a human to look at, never silently misread as a decline or silently accepted as ruled. No regex
+  can distinguish a quoted phrase inside a developer's own words from a genuinely recorded marker,
+  so the unanchored scan is kept and this residual is accepted rather than chased away, exactly as
+  `13-REVIEW-DISPOSITIONS.md`'s WR-10 row disposes it.
+
+**Marker literals.** Four states, matched via three state markers plus one response marker (a
+`RULED`/`PARTIAL RULING`/`RULING NOT PERFORMED` line naming what happened, and a
+`DEVELOPER RESPONSE (VERBATIM):` line introducing the developer's own quoted words) -- see the
+module constants below. `"DEFECT"` itself carries no dedicated marker; it is always derived from
+the absence or malformation of the other three.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+PHASE_FOURTEEN_DIR = REPO_ROOT / ".planning" / "phases" / "14-v1-0-debt-triage"
+
+# The three state markers, plus the one response marker. Matched line-anchored (a line whose
+# stripped text starts with the marker) everywhere except NOT_PERFORMED_MARKER -- see WR-10 above.
+RULED_MARKER = "RULED"
+PARTIAL_MARKER = "PARTIAL RULING"
+NOT_PERFORMED_MARKER = "RULING NOT PERFORMED"
+VERBATIM_MARKER = "DEVELOPER RESPONSE (VERBATIM):"
+
+# Every marker this file recognises, used both to bound a response's own paragraph (stop at the
+# next field marker's line, never at the first blank line, so a multi-line response is not
+# truncated) and to decide whether a checkpoint-headed section is a genuine attempt at a record at
+# all, rather than nothing.
+_FIELD_MARKERS: tuple[str, ...] = (
+    RULED_MARKER,
+    PARTIAL_MARKER,
+    NOT_PERFORMED_MARKER,
+    VERBATIM_MARKER,
+)
+
+_HEADING_RE = re.compile(r"^(#{1,6})\s+(.*)$")
+
+
+def _marker_line_present(text: str, marker: str) -> bool:
+    """Whether `marker` opens a line of its own in `text`, rather than merely occurring as a
+    substring somewhere in it (CR-02). Applied to `RULED_MARKER`, `PARTIAL_MARKER`, and
+    `VERBATIM_MARKER` -- never to `NOT_PERFORMED_MARKER`, which stays an unanchored substring test
+    per WR-10's accepted residual.
+    """
+    return any(line.strip().startswith(marker) for line in text.splitlines())
+
+
+def _has_nonempty_response_after(section: str, marker: str) -> bool:
+    """Whether at least one non-blank line follows `marker`'s own line-anchored occurrence in
+    `section`, scoped to that marker's own paragraph. The scan stops at the next Markdown heading
+    or at the next line opening a *different* member of `_FIELD_MARKERS` -- whichever comes first
+    -- so a response is never accidentally absorbed from a sibling marker's own paragraph (the same
+    boundary discipline CR-01's fix requires). Whitespace-only lines are treated as empty (a lone
+    space or tab does not count as a recorded response). Returns `False` if `marker` has no
+    line-anchored occurrence at all.
+    """
+    lines = section.splitlines()
+    for index, line in enumerate(lines):
+        if not line.strip().startswith(marker):
+            continue
+        trailing = line.strip()[len(marker) :].strip()
+        if trailing:
+            return True
+        for following in lines[index + 1 :]:
+            stripped_following = following.strip()
+            if stripped_following.startswith("#"):
+                break
+            if any(
+                stripped_following.startswith(other_marker)
+                for other_marker in _FIELD_MARKERS
+                if other_marker != marker
+            ):
+                break
+            if stripped_following:
+                return True
+        return False
+    return False
+
+
+def classify_checkpoint_section(section: str) -> str:
+    """Classify one checkpoint-headed section's text into one of four machine-distinguishable
+    states.
+
+    - `"RULED"`: `RULED_MARKER` opens a line of its own, and `VERBATIM_MARKER` is followed by a
+      non-empty response. `RULED_MARKER` present with an empty response is `"DEFECT"`, not
+      `"RULED"` -- CR-01's repair, applied here exactly as it is applied to the `PARTIAL` branch.
+    - `"PARTIAL"`: `PARTIAL_MARKER` opens a line of its own, and `VERBATIM_MARKER` is followed by
+      a non-empty response. `PARTIAL_MARKER` present with an empty response is `"DEFECT"`.
+    - `"NOT PERFORMED"`: `NOT_PERFORMED_MARKER` occurs (unanchored, WR-10) and neither
+      `RULED_MARKER` nor `PARTIAL_MARKER` opens a line of its own.
+    - `"DEFECT"`: everything else -- in particular, both a ruling claim (`RULED_MARKER` or
+      `PARTIAL_MARKER` present) and `NOT_PERFORMED_MARKER` present, with no `PARTIAL_MARKER` to
+      reconcile them, is deliberately fail-closed `"DEFECT"` rather than an inferred `"RULED"` or
+      `"NOT PERFORMED"` -- this is WR-10's accepted residual: a genuine verbatim response that
+      *quotes* the decline phrase trips this branch. That is a known, accepted false positive, not
+      an oversight -- see the module docstring.
+    """
+    has_ruled = _marker_line_present(section, RULED_MARKER)
+    has_partial = _marker_line_present(section, PARTIAL_MARKER)
+    has_not_performed = NOT_PERFORMED_MARKER in section  # WR-10: deliberately unanchored
+
+    if has_partial:
+        return "PARTIAL" if _has_nonempty_response_after(section, VERBATIM_MARKER) else "DEFECT"
+
+    ruling_claim = has_ruled
+    if ruling_claim and has_not_performed:
+        return "DEFECT"
+
+    if has_ruled:
+        return "RULED" if _has_nonempty_response_after(section, VERBATIM_MARKER) else "DEFECT"
+
+    if has_not_performed:
+        return "NOT PERFORMED"
+
+    return "DEFECT"
+
+
+def _looks_like_a_ruling_attempt(section_text: str) -> bool:
+    """`True` when `section_text` contains at least one of `_FIELD_MARKERS` anywhere -- the
+    deliberately loose check that separates a genuine (if malformed) attempt at a record from a
+    checkpoint-headed section with nothing recognisable in it at all.
+    """
+    return any(marker in section_text for marker in _FIELD_MARKERS)
+
+
+def _checkpoint_sections(text: str) -> tuple[str, ...]:
+    """Split `text` into checkpoint-headed sections: every Markdown heading whose own text contains
+    `checkpoint`, case-insensitively, taken from its heading line to the next heading of the *same
+    or higher* level (fewer or equal `#` characters), or to the end of the document.
+
+    A malformed section -- a checkpoint heading with no recognisable field marker anywhere beneath
+    it (`_looks_like_a_ruling_attempt` is `False`) -- **raises** `AssertionError` rather than being
+    silently dropped (CR-03, generalised here to section-splitting itself: a dropped malformed row
+    vanishes from a count; a raised one fails loudly and cannot be missed).
+    """
+    lines = text.splitlines()
+    headings = [
+        (index, len(match.group(1)))
+        for index, line in enumerate(lines)
+        if (match := _HEADING_RE.match(line))
+    ]
+
+    sections: list[str] = []
+    for position, (line_no, level) in enumerate(headings):
+        heading_line = lines[line_no]
+        if "checkpoint" not in heading_line.lower():
+            continue
+        end = len(lines)
+        for later_no, later_level in headings[position + 1 :]:
+            if later_level <= level:
+                end = later_no
+                break
+        section_text = "\n".join(lines[line_no:end])
+        if not _looks_like_a_ruling_attempt(section_text):
+            raise AssertionError(
+                f"malformed checkpoint section, no recognisable field marker: {heading_line!r}"
+            )
+        sections.append(section_text)
+    return tuple(sections)
+
+
+def _summary_paths(directory: Path) -> tuple[Path, ...]:
+    return tuple(sorted(directory.glob("*-SUMMARY.md")))
+
+
+def _classified_sections(path: Path) -> tuple[tuple[str, str], ...]:
+    """`(heading_line, state)` for every checkpoint-headed section in `path`."""
+    text = path.read_text(encoding="utf-8")
+    results = []
+    for section in _checkpoint_sections(text):
+        heading = section.splitlines()[0]
+        results.append((heading, classify_checkpoint_section(section)))
+    return tuple(results)
+
+
+def test_the_phase_fourteen_checkpoint_classifier_distinguishes_all_four_states() -> None:
+    """Drives `classify_checkpoint_section` directly against synthetic sections, one per state,
+    plus four fabrication controls (each must classify `"DEFECT"`) and confirms
+    `_checkpoint_sections` raises on a malformed section (CR-03) rather than dropping it. Every
+    one of the ten legs below is asserted individually so a single regression names exactly which
+    shape broke.
+    """
+    heading = "## Task 3 -- Checkpoint Status"
+
+    # Positive control 1: a genuine RULED section with a non-empty response.
+    ruled_text = f"{heading}\n\n{RULED_MARKER}\n\n{VERBATIM_MARKER}\napproved, ship it\n"
+    assert classify_checkpoint_section(ruled_text) == "RULED", "genuine RULED control misclassified"
+
+    # Positive control 2: a genuine NOT PERFORMED section.
+    not_performed_text = (
+        f"{heading}\n\n{NOT_PERFORMED_MARKER}\n\nno response was given this session.\n"
+    )
+    assert classify_checkpoint_section(not_performed_text) == "NOT PERFORMED", (
+        "genuine NOT PERFORMED control misclassified"
+    )
+
+    # Positive control 3: a genuine PARTIAL section with a non-empty response.
+    partial_text = f"{heading}\n\n{PARTIAL_MARKER}\n\n{VERBATIM_MARKER}\nV1-01 only: accept\n"
+    assert classify_checkpoint_section(partial_text) == "PARTIAL", (
+        "genuine PARTIAL control misclassified"
+    )
+
+    # Fabrication control 1 (CR-01 shape): ruling marker present, verbatim block empty.
+    empty_verbatim = (
+        f"{heading}\n\n{RULED_MARKER}\n\n{VERBATIM_MARKER}\n\n## Next section\nunrelated text\n"
+    )
+    assert classify_checkpoint_section(empty_verbatim) == "DEFECT", (
+        "CR-01 empty-verbatim control did not classify DEFECT"
+    )
+
+    # Fabrication control 2: the ruling marker's only "verbatim" content is whitespace.
+    whitespace_only_verbatim = f"{heading}\n\n{RULED_MARKER}\n\n{VERBATIM_MARKER}\n   \n\t\n"
+    assert classify_checkpoint_section(whitespace_only_verbatim) == "DEFECT", (
+        "whitespace-only verbatim control did not classify DEFECT"
+    )
+
+    # Fabrication control 3 (CR-02 shape): the verbatim marker appears only inside a prose
+    # sentence mid-line, never line-anchored.
+    narrative_only = (
+        f"{heading}\n\n{RULED_MARKER}\n\n"
+        f"The convention records a response under {VERBATIM_MARKER} on its own line.\n"
+    )
+    assert classify_checkpoint_section(narrative_only) == "DEFECT", (
+        "CR-02 narrative-mention control did not classify DEFECT"
+    )
+
+    # Fabrication control 4: both a ruling claim and the not-performed marker present, no partial
+    # marker -- fail-closed, WR-10's accepted residual.
+    both_claims = (
+        f"{heading}\n\n{RULED_MARKER}\n\n{VERBATIM_MARKER}\napproved\n\n"
+        f"{NOT_PERFORMED_MARKER}\nunused\n"
+    )
+    assert classify_checkpoint_section(both_claims) == "DEFECT", (
+        "both-claims-no-partial control did not classify DEFECT"
+    )
+
+    # Partial marker present, empty response -> DEFECT (CR-01 applied to the PARTIAL branch too).
+    partial_empty = f"{heading}\n\n{PARTIAL_MARKER}\n\n{VERBATIM_MARKER}\n\n"
+    assert classify_checkpoint_section(partial_empty) == "DEFECT", (
+        "PARTIAL-marker-empty-response control did not classify DEFECT"
+    )
+
+    # CR-03: a malformed checkpoint section (no recognisable field marker anywhere) must raise,
+    # not be silently dropped.
+    malformed_doc = (
+        "# Doc\n\n## Checkpoint -- nothing recorded\n\n"
+        "No field marker anywhere in this section.\n"
+    )
+    with pytest.raises(AssertionError, match="malformed checkpoint section"):
+        _checkpoint_sections(malformed_doc)
+
+
+def test_no_phase_fourteen_summary_claims_a_ruling_without_a_verbatim_response() -> None:
+    """Globs `PHASE_FOURTEEN_DIR / "*-SUMMARY.md"`, splits each into checkpoint sections, and
+    asserts none classifies `"DEFECT"`. Reports the offending file, section heading, and computed
+    state by name in the assertion message, per this task's own acceptance criteria.
+    """
+    offenders = []
+    for path in _summary_paths(PHASE_FOURTEEN_DIR):
+        for heading, state in _classified_sections(path):
+            if state == "DEFECT":
+                offenders.append(f"{path.name} :: {heading!r} -> {state}")
+    assert offenders == [], (
+        f"Phase 14 SUMMARY(s) carry a checkpoint section classifying DEFECT: {offenders}"
+    )
+
+
+def test_the_phase_fourteen_checkpoint_summary_is_present_once_it_exists() -> None:
+    """Conditional on `14-02-SUMMARY.md` existing -- this task runs before that file is written.
+    Once it exists, it becomes load-bearing: this assertion is what stops the previous test from
+    passing vacuously forever by finding nothing to check (T-14-12's own shape, generalised from
+    Phase 12's W6 non-vacuity discipline).
+    """
+    summary_path = PHASE_FOURTEEN_DIR / "14-02-SUMMARY.md"
+    if not summary_path.is_file():
+        pytest.skip("14-02-SUMMARY.md does not exist yet -- this plan has not reached its output")
+    text = summary_path.read_text(encoding="utf-8")
+    sections = _checkpoint_sections(text)
+    assert sections, "14-02-SUMMARY.md exists but contains no checkpoint-headed section"

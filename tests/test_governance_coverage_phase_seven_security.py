@@ -115,10 +115,28 @@ def _split_table_row(row_line: str) -> tuple[str, ...]:
 
 def _register_rows(document_text: str) -> tuple[tuple[str, ...], ...]:
     """Every threat-register row in `document_text`, split into its own cells. Asserted
-    non-empty: a renamed heading or an emptied table must fail loudly, not pass over nothing."""
+    non-empty: a renamed heading or an emptied table must fail loudly, not pass over nothing.
+
+    WR-06: every row is also asserted to carry exactly the header's own cell count, derived from
+    this same `document_text` via the module-level header parser -- never the cached
+    real-document accessor, which would reintroduce the ambient-dependency shape WR-08 was fixed
+    for. All 53 live rows currently have exactly 7 cells (measured: header 7,
+    `Counter({7: 53})`), so nothing is broken today -- but an unescaped `|` in a future register
+    edit shifts every later cell, silently truncating the Mitigation Plan cell or raising a bare
+    `IndexError`, in a document whose entire premise is verbatim transcription of prose that
+    routinely contains shell pipelines. The guard names the offending row(s) by their first cell
+    rather than failing opaquely."""
     lines = [line for line in document_text.splitlines() if _REGISTER_ROW_PATTERN.match(line)]
     assert lines, "register-row derivation found nothing -- vacuous derivation"
-    return tuple(_split_table_row(line) for line in lines)
+    rows = tuple(_split_table_row(line) for line in lines)
+    width = len(_header_cells(document_text))
+    ragged = [row[0] for row in rows if len(row) != width]
+    assert not ragged, (
+        f"register row(s) do not have the header's {width} cells -- an unescaped `|` shifts "
+        f"every later cell and silently truncates the Mitigation Plan, dropping citations: "
+        f"{ragged}"
+    )
+    return rows
 
 
 def _header_cells(document_text: str) -> tuple[str, ...]:
@@ -615,6 +633,49 @@ def test_the_phase_seven_citation_resolver_can_actually_fire() -> None:
     assert wr09_missing_heading_raised, (
         "leg 13 failed: a document with no '## Findings' heading did not raise"
     )
+
+
+def test_a_ragged_register_row_is_a_loud_failure() -> None:
+    """WR-06: `_register_rows` asserts every row carries the header's own cell count before
+    returning, so an unescaped `|` in a future register edit -- which shifts every later cell
+    and silently truncates the Mitigation Plan, dropping citations -- fails loudly instead of
+    passing over a shortened or lengthened row. Measured live distribution over the real
+    register: header cell count 7, and every one of its 53 rows also carries 7 cells
+    (`Counter({7: 53})`) -- recorded so this guard's own addition is demonstrably a no-op
+    against today's tree. A synthetic register is built in this test's own body, in both
+    directions plus the clean-parse control, so the guard is what is under test, never the real
+    fixture."""
+    # Row IDs must match `_REGISTER_ROW_PATTERN`'s literal `T-7-\d+` prefix -- the same pattern
+    # that scopes `_register_rows` to real threat-register rows in `07-SECURITY.md`.
+    header_line = "| Threat ID | Category | Component | Disposition | Mitigation Plan |"
+    clean_row_line = "| T-7-901 | Tampering | synthetic | mitigate | enforced by `x` |"
+    clean_document = f"{header_line}\n{clean_row_line}\n"
+    clean_rows = _register_rows(clean_document)
+    assert clean_rows == (("T-7-901", "Tampering", "synthetic", "mitigate", "enforced by `x`"),), (
+        f"clean-parse control failed: {clean_rows}"
+    )
+
+    too_wide_row_line = (
+        "| T-7-902 | Tampering | synthetic | mitigate | enforced by `x` | one cell too many |"
+    )
+    too_wide_document = f"{header_line}\n{too_wide_row_line}\n"
+    too_wide_raised = False
+    try:
+        _register_rows(too_wide_document)
+    except AssertionError as exc:
+        too_wide_raised = True
+        assert "T-7-902" in str(exc), f"too-wide leg failed: row not named in message: {exc}"
+    assert too_wide_raised, "too-wide leg failed: an over-width row did not raise"
+
+    too_narrow_row_line = "| T-7-903 | Tampering | synthetic | mitigate |"
+    too_narrow_document = f"{header_line}\n{too_narrow_row_line}\n"
+    too_narrow_raised = False
+    try:
+        _register_rows(too_narrow_document)
+    except AssertionError as exc:
+        too_narrow_raised = True
+        assert "T-7-903" in str(exc), f"too-narrow leg failed: row not named in message: {exc}"
+    assert too_narrow_raised, "too-narrow leg failed: an under-width row did not raise"
 
 
 # --- Task 2: the three-way enforcement-kind classifier ------------------------------------

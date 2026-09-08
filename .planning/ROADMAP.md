@@ -391,7 +391,7 @@ this correction's cited evidence.
 `--basetemp=.pytest-temp` collides, so each plan owns its own wave; one full-suite run total,
 in the final plan)
 Plans:
-- [ ] 14-01-PLAN.md -- DEBT-01: the 19-row 14-DEBT-TRIAGE.md census, the four-label vocabulary
+- [x] 14-01-PLAN.md -- DEBT-01: the 19-row 14-DEBT-TRIAGE.md census, the four-label vocabulary
       with `already-closed-incidentally` shown empty, and the stale eleven-item count corrected
       to 10 in place in ROADMAP.md and REQUIREMENTS.md (wave 1)
 - [ ] 14-02-PLAN.md -- DEBT-01/DEBT-02: the four-state Phase 14 checkpoint gate, three
@@ -431,7 +431,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14
 | 11. Controls That Actually Enforce | v2.1 | 8/8 | Complete    | 2026-09-05 |
 | 12. Lint Enforcement | v2.1 | 18/18 | Complete    | 2026-09-06 |
 | 13. Governance Coverage | v2.1 | 14/14 | Complete    | 2026-09-08 |
-| 14. v1.0 Debt Triage | v2.1 | 0/7 | Not started | - |
+| 14. v1.0 Debt Triage | v2.1 | 1/7 | In Progress|  |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

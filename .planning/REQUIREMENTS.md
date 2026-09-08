@@ -112,7 +112,7 @@ for the *continuous* check that would have caught it.
 
 ### v1.0 Debt Triage — closes the 10 remaining items
 
-- [ ] **DEBT-01**: The v1.0 `tech_debt` block's 10 remaining items are re-derived against the live
+- [x] **DEBT-01**: The v1.0 `tech_debt` block's 10 remaining items are re-derived against the live
       tree and each classified as *already closed incidentally*, *still true and actionable*, or
       *still true and correctly accepted*. The v1.0 audit's prose is deliberately not retro-edited,
       so it cannot be trusted as a current statement of what is open

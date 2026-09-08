@@ -218,6 +218,24 @@ discovered by this audit; it is recorded here because a reader indexing by ID al
 otherwise see `T-7-21` as inconsistently dispositioned rather than deliberately escalated once a
 sound positive-gate shape became available.
 
+**Amendment, recorded 2026-09-08 (plan `13-12`).** The per-plan-block enforcement classifier plan
+`13-12` introduced (`_block_enforcement_kind` / `_plan_blocks`, in
+`tests/test_governance_coverage_phase_seven_security.py`) **cannot place this row.** A single
+`Disposition` cell reading `accept / mitigate` cannot be resolved to one kind per plan, and the
+classifier fails closed rather than guessing which of `07-04`'s, `07-05`'s, or `07-06`'s own block
+the `accept` half or the `mitigate` half belongs to. `T-7-21` is therefore **declared
+unclassifiable** under D13-04's three-way split, exactly as `T-7-52` is in Finding 1 above.
+
+This **does not withdraw or qualify `AR-3`**: the `07-04` and `07-05` occurrences are genuinely
+accepted, the Accepted Risks Log below records them, and the classifier's inability to attribute a
+compound cell to one plan or the other is a limitation of the machine reading, not of the
+acceptance itself. What this leaves consequently **unproven by the gate** is `07-06`'s own
+control, `test_the_adapter_does_not_assert_internal_consistency` -- it exists, and this specific
+row is not credited by the classifier for citing it, because a compound disposition cell fails the
+whole row closed rather than being read per plan. That is the fail-closed direction, and it is the
+same direction `CLAUDE.md` requires everywhere else in this register. See the new `## Per-plan
+enforcement census` section below for the measured population this amendment is one row of.
+
 ---
 
 ## Accepted Risks Log
@@ -271,6 +289,57 @@ agent's own inline script) that re-derives citation resolution from scratch, and
 writes the independent written verification record. Nothing in this document should be read as
 having discharged that verification -- see Threat `T-13-04` in `13-01-PLAN.md`'s own threat
 model.
+
+---
+
+## Per-plan enforcement census (recorded 2026-09-08, plan 13-12)
+
+**This section adds a finer-grained measurement beside the Headline above. It withdraws nothing:
+the Headline's row-level figures -- `80 of those 83 rows`, `accept_rows: 8`, and every other
+figure stated above -- are not rewritten by this note, and no cell of the register table itself is
+edited by this section.**
+
+Plan `13-12` built a per-plan-block enforcement classifier (`_plan_blocks` /
+`_block_enforcement_kind` / `_enforcement_kind_census`, in
+`tests/test_governance_coverage_phase_seven_security.py`) that classifies each of the register's
+own `**07-NN:**`-labelled plan-time mitigation cells individually, instead of treating a row's
+whole aggregated cell as one unit. Measured over the live register:
+
+    test 69, command 12, accept 6, unclassified 4 -- total 91
+
+**91 is this document's own frontmatter `threats_total`** -- the per-plan-block census's
+denominator is the register's own accounting exactly, not an approximation of it.
+
+Re-run it yourself:
+
+    ./.venv/Scripts/python.exe -c "import sys;sys.path.insert(0,'tests');import test_governance_coverage_phase_seven_security as g;print(g._enforcement_kind_census())"
+
+**Three reconciliations, each answering a different question from the row-level Headline above --
+none of them means a recorded figure was wrong:**
+
+1. **69 test blocks, not "80 of 83 rows cite a test."** The row-level figure asks "does this row
+   cite a test anywhere in its aggregated cell"; the per-block figure asks "does *this plan's own
+   cell* name one". `T-7-13`'s nine `07-01`..`07-09` blocks each name a `pytest` command with its
+   own assertion but no `path::name` pairing, so those nine classify `command` at plan-block
+   granularity even though the row itself was, and still is, correctly called test-enforced (its
+   tenth block, `07-10`, cites a resolvable test).
+2. **6 accept blocks, not the register's 8 `accept` rows.** The register counts `T-7-21`'s
+   `07-04` and `07-05` occurrences as accepted -- correctly, and `AR-3` in the Accepted Risks Log
+   records them. The classifier cannot attribute a compound `accept / mitigate` cell to one plan
+   or the other, so it fails closed to `unclassified` instead of guessing (see Finding 3's
+   amendment above). That is a limitation of the machine reading, not a contradiction of `AR-3`.
+3. **4 unclassified blocks, not the register's 1 unclassifiable row.** `T-7-52` was already
+   declared in Finding 1; `T-7-21`'s three compound-disposition blocks (`07-04`, `07-05`, `07-06`)
+   are the ones newly surfaced by this finer granularity, declared above in Finding 3's amendment.
+
+**What the per-plan granularity newly makes visible:** twelve plan-time mitigation blocks across
+the register whose only named control is a shell command rather than a `test_*` citation -- more
+than the row-level Headline's own count of "2 rows cite a named shell command instead of a test",
+because the row-level `any()` roll-up absorbed most command-only blocks into whichever row they sat
+beside a test-citing sibling in, reporting only the two rows (`T-7-26`, `T-7-34`) where *no* block
+in the row cited a test at all. These twelve blocks were always there and always enforced by their
+own named command; the per-plan census is what makes them individually visible, not what changes
+what they enforce.
 
 ---
 

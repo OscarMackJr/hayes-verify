@@ -90,15 +90,32 @@ def _split_table_row(line: str) -> list[str]:
 
 
 def _is_table_separator_row(cells: list[str]) -> bool:
-    """`True` for a markdown table's own `|---|---|---|`-shaped separator row."""
-    return bool(cells) and all(set(cell.strip()) <= {"-", ":"} for cell in cells if cell.strip())
+    """`True` for a markdown table's own `|---|---|---|`-shaped separator row. Requires at least
+    one non-blank cell (CR-03): `all(...)` over an empty generator is vacuously `True`, so a row of
+    entirely blank cells (`|  |  |  |`) used to be classified a separator and silently dropped by
+    `_section_one_rows`, exactly like the column-dropping row CR-03 also fixes."""
+    return (
+        bool(cells)
+        and any(cell.strip() for cell in cells)
+        and all(set(cell.strip()) <= {"-", ":"} for cell in cells if cell.strip())
+    )
 
 
 def _section_one_rows(text: str) -> tuple[tuple[str, str, str], ...]:
     """Slice section 1 of `text` by its level-two heading, bounded at the next level-two heading,
     and return its table's data rows as three-cell tuples. Raises if the section 1 heading is
-    absent, if the slice holds no table, or if fewer than six data rows parse -- an emptied,
-    renamed, or reshaped section 1 must fail loudly rather than let the gate pass over nothing.
+    absent, if the slice holds no table, if any row is malformed, or if fewer than six data rows
+    parse -- an emptied, renamed, or reshaped section 1 must fail loudly rather than let the gate
+    pass over nothing.
+
+    A malformed row -- fewer than three cells, or every cell blank -- is collected and reported
+    rather than silently discarded (CR-03). The rows this gate exists to catch are precisely the
+    ones that state a figure with no command a reader can re-run, and a row too narrow to carry one
+    (`| Fact | Measured |`, two cells) is the shape most likely to violate that property; discarding
+    it let the gate report no unattributed rows even though one was present. The separator test
+    runs before the malformed-row test, and `_is_table_separator_row` itself now requires at least
+    one non-blank cell, so an all-blank row is reported as malformed rather than absorbed as a
+    separator.
     """
     if SECTION_ONE_HEADING not in text:
         raise AssertionError(f"section 1 heading {SECTION_ONE_HEADING!r} not found")
@@ -110,18 +127,22 @@ def _section_one_rows(text: str) -> tuple[tuple[str, str, str], ...]:
         section_lines.append(line)
 
     data_rows: list[tuple[str, str, str]] = []
+    malformed: list[str] = []
     for line in section_lines:
         if not line.strip().startswith("|"):
             continue
         cells = _split_table_row(line)
-        if len(cells) < 3:
-            continue
         if _is_table_separator_row(cells):
+            continue
+        if len(cells) < 3 or not any(cell.strip() for cell in cells):
+            malformed.append(line.strip())
             continue
         if cells[0].strip().lower() == "fact" and cells[1].strip().lower() == "bound command":
             continue
         data_rows.append((cells[0].strip(), cells[1].strip(), cells[2].strip()))
 
+    if malformed:
+        raise AssertionError(f"section 1 holds malformed table row(s): {malformed}")
     if not data_rows:
         raise AssertionError("section 1 holds no table")
     if len(data_rows) < 6:
@@ -161,8 +182,11 @@ def test_the_phase_thirteen_bound_command_detector_rejects_an_unattributed_row()
     Accepted: `./.venv/Scripts/python.exe -m pytest -q` and `git diff --quiet -- pyproject.toml`.
     Rejected: an empty cell, the prose cell `measured earlier in the phase`, and a cell naming the
     bare interpreter with no path. Also asserts `_section_one_rows` raises for a synthetic document
-    with no section 1 heading, for one whose section 1 holds no table, and for one whose section 1
-    holds only two data rows -- the three ways the gate could otherwise pass vacuously.
+    with no section 1 heading, for one whose section 1 holds no table, for one whose section 1
+    holds only two data rows, for one whose section 1 carries a row that drops its Bound command
+    column (CR-03), and for one whose section 1 carries a row of entirely blank cells (CR-03) --
+    the five ways the gate could otherwise pass vacuously. A final leg confirms the CR-03 raise
+    does not over-fire: a clean six-row document with a normal separator row still parses.
     """
     accepted_python = ("Fact A", "`./.venv/Scripts/python.exe -m pytest -q`", "Measured A")
     accepted_git = ("Fact B", "`git diff --quiet -- pyproject.toml`", "Measured B")
@@ -194,6 +218,50 @@ def test_the_phase_thirteen_bound_command_detector_rejects_an_unattributed_row()
     )
     with pytest.raises(AssertionError):
         _section_one_rows(two_row_doc)
+
+    def _six_good_rows() -> str:
+        return "".join(f"| F{n} | `git status` | m{n} |\n" for n in range(6))
+
+    # CR-03, direction 1: a row that drops its Bound command column (two cells, Fact cell reads
+    # F-UNATTRIBUTED) is reported, not silently discarded. Measured pre-fix: this row vanished and
+    # _section_one_rows returned six clean rows with no unattributed row found.
+    column_dropping_doc = (
+        f"# Doc\n\n{SECTION_ONE_HEADING}\n\n"
+        "| Fact | Bound command | Measured |\n"
+        "|---|---|---|\n"
+        f"{_six_good_rows()}"
+        "| F-UNATTRIBUTED | measured earlier |\n"
+        "\n## 2. Next\n"
+    )
+    with pytest.raises(AssertionError):
+        _section_one_rows(column_dropping_doc)
+
+    # CR-03, direction 2: a row of entirely blank cells is reported too, not absorbed by
+    # `_is_table_separator_row`'s vacuous `all()` over an empty generator.
+    blank_row_doc = (
+        f"# Doc\n\n{SECTION_ONE_HEADING}\n\n"
+        "| Fact | Bound command | Measured |\n"
+        "|---|---|---|\n"
+        f"{_six_good_rows()}"
+        "|  |  |  |\n"
+        "\n## 2. Next\n"
+    )
+    with pytest.raises(AssertionError):
+        _section_one_rows(blank_row_doc)
+
+    # CR-03, direction 3 (non-over-fire): a clean six-row document with a normal separator row
+    # still parses to exactly six rows -- the new raise is not keying on the separator row itself.
+    clean_doc = (
+        f"# Doc\n\n{SECTION_ONE_HEADING}\n\n"
+        "| Fact | Bound command | Measured |\n"
+        "|---|---|---|\n"
+        f"{_six_good_rows()}"
+        "\n## 2. Next\n"
+    )
+    clean_rows = _section_one_rows(clean_doc)
+    assert len(clean_rows) == 6, (
+        f"expected exactly six rows from a clean document, got {len(clean_rows)}"
+    )
 
 
 # ---------------------------------------------------------------------------------------------

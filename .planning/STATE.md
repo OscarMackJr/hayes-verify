@@ -3,8 +3,8 @@ gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: Maintenance/Cleanup
 status: executing
-stopped_at: Completed 13.1-02-SUMMARY.md (developer-authorised follow-on, not ROADMAP.md's Phase 14)
-last_updated: "2026-09-07T22:00:41.000Z"
+stopped_at: "Phase 13 verified 2026-09-07: gaps_found, 3/4 criteria. Phase NOT closed -- 13-REVIEW.md's 6 criticals are unremediated and uncited. Awaiting developer direction."
+last_updated: "2026-09-07T23:45:00.000Z"
 last_activity: 2026-09-07
 progress:
   total_phases: 13
@@ -29,10 +29,24 @@ re-presented. Phases continue from 10.
 
 ## Current Position
 
-Phase: 13 (governance-coverage) — EXECUTING
-Plan: 9 of 9
-Status: Ready to execute
-14 (v1.0 Debt Triage) remain, both `- [ ]` and "Not started" in ROADMAP.md. Next: plan Phase 13.
+Phase: 13 (governance-coverage) — ALL 9 PLANS EXECUTED, VERIFICATION `gaps_found`, PHASE NOT CLOSED
+Plan: 9 of 9 executed
+Status: Blocked on a developer decision (see § Blockers/Concerns, first entry)
+
+**Phase 13 verified 2026-09-07 (`13-VERIFICATION.md`, commit `9b70cd3377`): `gaps_found`, 3/4.**
+SC2 (GOV-02) and SC3 (GOV-03) fully verified against the live tree at `2c944f7202`. SC4 (GOV-04)
+verified for its literal ROADMAP text — the CERT-03 checkpoint was genuinely put on 2026-09-07 and
+the developer's response classifies `RULED`; that ruling is **not** re-opened, re-ruled, or treated
+as suspect by the verification pass or by this entry. SC1 (GOV-01) **FAILED**. The phase is not
+complete and its ROADMAP checkbox stays `[ ]`; `13-09-PLAN.md`'s own line and the progress-table
+row were corrected to `[x]` / `9/9` because plans-executed is a separate fact from phase-verified.
+
+`REQUIREMENTS.md` was deliberately left untouched: GOV-03/GOV-04 stay `[ ]`, and GOV-01's existing
+`[x]` was neither removed nor confirmed, because whether GOV-01 is genuinely discharged is exactly
+the open question below. Its Traceability table still reads `Planned` for all four GOV rows — stale,
+and left stale on purpose until the decision lands.
+
+Phase 14 (v1.0 Debt Triage) remains unplanned, `- [ ]` and "Not started", `Plans: TBD`.
 
 Phase 12 planned 2026-09-05: research → pattern map → 10 plans in 10 sequential waves (concurrent
 pytest is unsafe here; the fixed `--basetemp=.pytest-temp` collides). Plan-checker: 0 blockers,
@@ -327,6 +341,62 @@ New decisions accumulate below this line as the next milestone executes.
 
 ### Blockers/Concerns
 
+- **BLOCKING (opened 2026-09-07): Phase 13's own code review found 6 CRITICAL fail-opens in the two
+  gate files Phase 13 shipped, and nothing has been done about them.** `13-REVIEW.md` was committed
+  as `32bdd3ccc4` at 16:40 on 2026-09-07 — 29 minutes *after* plan 13-09 closed the phase's last
+  plan at 16:11 — with the commit message "6 critical fail-opens in the phase's own gates". The
+  session then moved to the 14-01/13.1 anchor-durability side task and never returned. Measured
+  this session: `git log --all` shows **no commit has touched either gate file** since its own
+  creation commit (`5cf37c03b0` for the resolver, `2e0ab09f62` for the classifier), and
+  `git grep -l "13-REVIEW"` across the entire worktree returns **nothing** — no closure document
+  (`13-VALIDATION.md`, `13-09-SUMMARY.md`, `STATE.md`, `ROADMAP.md`) cited the review at all until
+  this entry.
+
+  The two files are the ones the phase built *specifically* to make its own claims durable:
+  `tests/test_governance_coverage_phase_seven_security.py` (the resolver
+  `13-CITATION-VERIFICATION-RECORD.md` calls "what keeps this true after Phase 13 closes") and
+  `tests/test_governance_coverage_certification_recommendation.py` (the four-state classifier
+  `13-CONTEXT.md` D13-15 says exists to make "a fabricated or malformed ruling detectable").
+  Both are green; green was never the question.
+
+  Three of the six criticals were independently re-executed against HEAD in this session, not taken
+  on any agent's word:
+  - **CR-04** — driven directly: a fabricated test name written plainly is extracted by
+    `_cell_citations` (and would fail resolution), but the *same* fabricated name written as an
+    argument inside a `pytest` backtick span returns `frozenset()` — invisible to the resolver —
+    while `_cell_has_command_citation` still returns `True`, crediting the row as enforced. Two
+    genuine citations already sit in that hole in the live register.
+  - **CR-06** — 91 plan-level mitigation cells condense into 53 register rows and the classifier is
+    satisfied if any *one* of a row's plan blocks cites a real test, so up to 38 plan-level cells
+    are never individually checked against CLAUDE.md's own per-cell rule.
+  - **CR-01** — an empty-verbatim `PARTIAL`-shaped checkpoint section classifies `PARTIAL` (a
+    passing state) rather than `DEFECT`.
+
+  This is the failure shape CLAUDE.md § "Threat models: a mitigation must name what enforces it"
+  was written about, located inside the gate that rule was invoked to build. **The live CERT-03
+  ruling is genuine and trips none of these defects** — its verbatim response is non-empty — so no
+  existing governance record is falsified. What is unreliable is the standing guarantee going
+  forward.
+
+  **Decision required, and it is the developer's:** either (a) gap-closure plans on this project's
+  own Phase 12 precedent (plans 12-15..12-18 closed an equivalent post-phase review's criticals
+  before Phase 12 was allowed to verify `passed`), or (b) written `accept` dispositions for each of
+  the six criticals in the shape `12-LINT-MEASUREMENT.md`'s 18-row table used — which CLAUDE.md
+  explicitly permits. What is *not* available is silence, which is the current state.
+
+- **Two fabricated test names in `13-K-COUNT-SWEEP.md`'s quoted "measured output"** (opened
+  2026-09-07, non-blocking). Site 2 (~line 279) quotes
+  `test_the_impure_module_probe_rejects_an_impure_module`; the real third collected test is
+  `test_the_purity_gate_rejects_an_impure_module`. Site 4 (~line 340) quotes
+  `test_a_defect_in_a_later_plan_does_not_mask_an_earlier_ones_ruling`; the real one is
+  `test_a_defect_in_a_later_plan_is_caught_even_when_an_earlier_plan_has_no_summary`. Neither quoted
+  spelling has ever existed in `tests/` — confirmed by `git log --all -S` over the path. Both
+  `--collect-only` commands were re-run this session: **the counts (3 and 5) are correct and the
+  corrections they justify stand**, and T-9-p's verbatim citation is unaffected, so GOV-02/SC2 is
+  not invalidated. But this is a transcription defect in a document whose stated premise is that
+  every figure was re-measured and never quoted from memory. Repair is a one-line correction per
+  site plus a dated note; it has not been made.
+
 - ~~**7 tests now red after plan 14-01's authorised ruby/cpp3 anchor-durability migration, pending a
   developer decision.**~~ **RESOLVED 2026-09-07.** The developer decision arrived at
   2026-09-07T21:35Z, recorded verbatim in
@@ -478,6 +548,27 @@ Last session: 2026-09-07T22:00:41.000Z
 Stopped at: Completed 13.1-02-SUMMARY.md (`.planning/phases/13.1-anchor-durability/`,
 developer-authorised follow-on to 13.1-01 -- not ROADMAP.md's Phase 14 "v1.0 Debt Triage")
 Resume file: None
+
+**Session resumed 2026-09-07 (later); Phase 13 verified, NOT closed.** `13-VERIFICATION.md` was
+produced by the `gsd-verifier` agent (the same artifact Phases 10–12 carry — note `/gsd:verify-work`
+is conversational UAT and writes `*-UAT.md`, a different thing) and returned `gaps_found`, 3/4.
+Phase 13 is **not** closed; see § Blockers/Concerns, first two entries, for the 6 unremediated
+criticals and the two fabricated test names. Next action is a developer decision between
+gap-closure plans and written `accept` dispositions.
+
+Of the six discrepancies enumerated at resume, three were corrected (`ROADMAP.md`'s `13-09-PLAN.md`
+tick and its `8/9` -> `9/9` progress row, plus this file's stale § Current Position), and three were
+deliberately left: `ROADMAP.md`'s Phase 13 checkbox and `REQUIREMENTS.md`'s GOV rows must not be
+ticked while verification reads `gaps_found`, and `13.1-02-SUMMARY.md`'s missing companion PLAN is
+unresolved. Original enumeration, retained: (1) this file's frontmatter
+and § Current Position still say Phase 13 "Plan 9 of 9 -- Ready to execute" when `13-09-SUMMARY.md`
+exists and its CERT-03 checkpoint classifies `RULED`; (2) the paragraph below naming Phase 12's
+`/gsd:verify-work` as outstanding is stale -- `12-VERIFICATION.md` records `status: passed`, 7/7,
+2026-09-06; (3) `ROADMAP.md`'s Phase 13 top checkbox is `[ ]`; (4) `ROADMAP.md`'s `13-09-PLAN.md`
+line is unticked and its progress-table row reads `8/9 In Progress`; (5) `REQUIREMENTS.md` leaves
+GOV-03 and GOV-04 `[ ]` and its coverage table calls all four GOV rows `Planned`; (6)
+`.planning/phases/13.1-anchor-durability/13.1-02-SUMMARY.md` has no companion `13.1-02-PLAN.md`.
+`ROADMAP.md` is mixed-ending (428 CRLF / 3 bare LF / 2 bare CR) and must be edited in raw bytes.
 Next: No pending blocker from the anchor-durability work -- the developer's 2026-09-07T21:35Z
 decision (`13.1-D7-02-SUPERSESSION-RECORD.md`) was exercised, the 7 stale tests were updated, and
 the full suite is green (1305 passed, 0 failed). Separately and still outstanding:

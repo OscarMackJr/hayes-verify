@@ -62,11 +62,15 @@ Read-only against every prior-phase test file (D5-04) -- nothing in this file mo
 from __future__ import annotations
 
 import ast
+import json
 
 import aa4_suite_coverage_analyser as analyser
 import pytest
 
+from hayes_verify import aa4_github_app_launcher as launcher_module
+from hayes_verify import aa4_live_runtime as runtime_module
 from hayes_verify import aa4_real_evidence as evidence_module
+from hayes_verify import aa4_run_orchestration as orchestration_module
 
 _SYNTHETIC_CODE = "EVIDENCE_SYNTHETIC_CODE"
 _SYNTHETIC_TARGET_CODES = frozenset({_SYNTHETIC_CODE})
@@ -643,4 +647,75 @@ def test_every_aa4_module_has_an_entry_point_allowlist_or_is_explicitly_out_of_s
     assert {"aa4_synthetic_module_not_on_disk"} - population_stems, (
         "the set-difference operator itself returned empty for a stem that is not in the live "
         "population -- the totality assertion above would be vacuous"
+    )
+
+
+# ---- V1-03 (W2), second half: the reverse direction -- every enum value emitted somewhere ------
+
+
+def test_every_governed_check_enum_value_is_emitted_by_exactly_one_module() -> None:
+    """Closes W2's second half (`14-DEBT-TRIAGE.md` row V1-03), which the audit states is
+    *"derived nowhere"*: the enum-to-emitted-names correspondence is derived for Phases 2/3/4 via
+    each module's own `CHECK_NAMES`, and forward correspondence for Phase 1 was closed by plan
+    14-05's own `tests/test_aa4_github_app_launcher.py::test_the_launcher_emits_check_names_in_
+    order_and_each_is_in_the_schema_enum` -- but nothing anywhere asserted the four modules
+    *between them* cover the schema's check enum. This test is that assertion.
+
+    Measured at plan time: the enum holds 18 values, and the four modules' `CHECK_NAMES` union
+    equals it exactly -- `enum - union` and `union - enum` both empty. Equality, not a floor: an
+    enum value with no emitter is exactly the drift this closes.
+    """
+    schema = json.loads(
+        (analyser.REPO_ROOT / "schemas" / "aa4_governed_result.schema.json").read_text(
+            encoding="utf-8-sig"
+        )
+    )
+    enum = schema["$defs"]["check"]["properties"]["check"]["enum"]
+    assert len(enum) == len(set(enum)), "the schema's own check enum has a duplicate value"
+
+    per_module = {
+        "aa4_github_app_launcher": set(launcher_module.CHECK_NAMES),
+        "aa4_live_runtime": set(runtime_module.CHECK_NAMES),
+        "aa4_real_evidence": set(evidence_module.CHECK_NAMES),
+        "aa4_run_orchestration": set(orchestration_module.CHECK_NAMES),
+    }
+    emitted: set[str] = set()
+    for names in per_module.values():
+        emitted |= names
+
+    # Forward direction: an enum value no module ever emits.
+    unemitted = set(enum) - emitted
+    assert not unemitted, f"enum value(s) emitted by no module: {sorted(unemitted)}"
+
+    # Reverse direction: a module emitting a name the schema does not admit.
+    unschemad = emitted - set(enum)
+    assert not unschemad, f"emitted name(s) absent from the schema enum: {sorted(unschemad)}"
+
+    # Disjointness: the four modules partition the enum -- no name is claimed by two modules.
+    seen: dict[str, str] = {}
+    overlaps: dict[str, list[str]] = {}
+    for module_name, names in per_module.items():
+        for name in names:
+            if name in seen:
+                overlaps.setdefault(name, [seen[name]]).append(module_name)
+            else:
+                seen[name] = module_name
+    assert not overlaps, f"check name(s) claimed by more than one module: {overlaps}"
+
+    # Exact counts, measured at plan time: 18 enum values, contributed 4 + 4 + 5 + 5. A legitimate
+    # new check means updating this number in the same commit that adds it -- equality, not a
+    # floor, is deliberate: an enum value with no emitter is exactly the drift this test closes.
+    assert len(enum) == 18, (
+        f"schema check enum has {len(enum)} values, expected 18 -- update this test's exact "
+        "count in the same commit that adds or removes a governed check"
+    )
+    assert len(emitted) == 18, (
+        f"the four modules' CHECK_NAMES union has {len(emitted)} values, expected 18 -- update "
+        "this test's exact count in the same commit that adds or removes a governed check"
+    )
+
+    # Mandatory non-vacuity control: proves the set differences above can return non-empty.
+    assert {"synthetic_check_no_module_emits"} - emitted, (
+        "the set-difference operator itself returned empty for a name no module emits -- the "
+        "totality assertions above would be vacuous"
     )

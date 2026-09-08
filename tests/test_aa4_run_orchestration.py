@@ -954,6 +954,41 @@ def test_upstream_tier_sets_classify_every_code_each_module_declares():
         )
 
 
+def test_upstream_tier_sets_classify_no_code_no_module_declares():
+    """The reverse direction of the forward leg above (V1-11, DEBT-TRIAGE row N3): every code
+    Phase 4 classifies into either tier set must actually be declared by one of the three
+    upstream modules' own PRIMARY_REASON_PRECEDENCE. A code removed upstream (or never declared
+    in the first place) that still sits in a Phase 4 tier set fails here by name -- a stale tier
+    entry that nothing else in this suite would notice, since the forward leg only ever checks
+    that declared codes are covered, never that classified codes are declared. Deleting this test
+    removes the only assertion that would catch a Phase 4 tier set drifting ahead of what upstream
+    actually emits."""
+    from hayes_verify import aa4_github_app_launcher, aa4_live_runtime, aa4_real_evidence
+
+    upstream_modules = (aa4_github_app_launcher, aa4_live_runtime, aa4_real_evidence)
+    declared_union = {
+        code
+        for upstream_module in upstream_modules
+        for code in set(upstream_module.PRIMARY_REASON_PRECEDENCE)
+    }
+    combined = module.UPSTREAM_TIER_ONE_REASON_CODES | module.UPSTREAM_TIER_TWO_REASON_CODES
+
+    assert module.UPSTREAM_TIER_ONE_REASON_CODES
+    assert module.UPSTREAM_TIER_TWO_REASON_CODES
+    assert declared_union
+
+    stale = combined - declared_union
+    assert stale == set(), (
+        f"tier sets classify codes no upstream module declares: {sorted(stale)}"
+    )
+
+    # Mandatory non-vacuity control: a synthetic code guaranteed absent from declared_union
+    # must survive the set difference, proving the assertion above discriminates rather than
+    # trivially returning empty regardless of input.
+    synthetic = combined | {"SYNTHETIC_CODE_DECLARED_BY_NO_MODULE"}
+    assert synthetic - declared_union == {"SYNTHETIC_CODE_DECLARED_BY_NO_MODULE"}
+
+
 def test_malformed_upstream_envelope_is_a_tier_one_stop():
     """Three arms per required module: a provider that raises, one that returns a non-dict, and
     one returning envelope_present: False -- each yields the seam's own tier-1 code, a

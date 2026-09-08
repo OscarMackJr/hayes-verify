@@ -688,38 +688,70 @@ def _row_enforcement_kind(
 
 
 def _enforcement_kind_census() -> dict[str, int]:
-    """Per-kind row counts over the real register -- exposed so plan `13-03` can re-derive the
-    measured split rather than quote it from this file's own commit."""
+    """Per-*plan-block* counts over the real register (CR-06), not per row -- exposed so plan
+    `13-03` can re-derive the measured split rather than quote it from this file's own commit.
+    This answers a different question from `07-SECURITY.md`'s own row-level Headline: the
+    Headline asks "does this row cite a test anywhere", and this census asks "does this plan's
+    own cell name one" -- so its denominator is the register's own 91 plan-time occurrences
+    (`threats_total`), not the table's 53 distinct threat rows."""
+    header = _header_cells(_security_document_text())
+    declared = _declared_unresolvable(_security_document_text())
     rows = _register_rows(_security_document_text())
     stems = _test_module_stems()
     collected = _all_collected_test_function_names()
+    disposition_index = _column_index(header, "Disposition")
     census: dict[str, int] = {"test": 0, "command": 0, "accept": 0, "unclassified": 0}
     for row in rows:
-        census[_row_enforcement_kind(row, stems, collected)] += 1
+        disposition_cell = row[disposition_index]
+        mitigation = _mitigation_cell(row, header)
+        for _, block_text in _plan_blocks(mitigation):
+            kind = _block_enforcement_kind(
+                block_text, disposition_cell, stems, collected, declared
+            )
+            census[kind] += 1
     return census
 
 
-def _unclassified_row_ids() -> frozenset[str]:
-    """The `T-7-NN` IDs of every register row this classifier could not place in one of the
-    three machine-recognised kinds."""
-    header = _real_header_cells()
+def _unclassified_row_plan_pairs() -> frozenset[tuple[str, str]]:
+    """Every `(T-7-NN, plan)` pair whose own plan-time mitigation block this classifier could not
+    place in one of the three machine-recognised kinds (CR-06) -- reported per plan so the gate's
+    own failure message can name the offending cell, not only the threat ID it belongs to."""
+    header = _header_cells(_security_document_text())
+    declared = _declared_unresolvable(_security_document_text())
     rows = _register_rows(_security_document_text())
     stems = _test_module_stems()
     collected = _all_collected_test_function_names()
     threat_id_index = _column_index(header, "Threat ID")
-    return frozenset(
-        row[threat_id_index]
-        for row in rows
-        if _row_enforcement_kind(row, stems, collected) == "unclassified"
-    )
+    disposition_index = _column_index(header, "Disposition")
+    pairs: set[tuple[str, str]] = set()
+    for row in rows:
+        disposition_cell = row[disposition_index]
+        mitigation = _mitigation_cell(row, header)
+        for plan, block_text in _plan_blocks(mitigation):
+            kind = _block_enforcement_kind(
+                block_text, disposition_cell, stems, collected, declared
+            )
+            if kind == "unclassified":
+                pairs.add((row[threat_id_index], plan))
+    return frozenset(pairs)
+
+
+def _unclassified_row_ids() -> frozenset[str]:
+    """The `T-7-NN` IDs of every register row carrying **at least one** unclassified plan-time
+    block (CR-06) -- a row is unclassified if any of its own plan cells is, so an unenforced
+    block can no longer hide behind a sibling block that cites a real test."""
+    return frozenset(row_id for row_id, _plan in _unclassified_row_plan_pairs())
 
 
 def test_every_phase_seven_register_row_is_one_of_the_three_enforcement_kinds() -> None:
-    """D13-04's fail-closed rule, made executable. Every register row classifies as a resolvable
-    test, a named shell command, or an `accept` disposition; a row that is none of the three is
-    a Finding, and the set of such rows must equal `07-SECURITY.md`'s own declared unclassifiable
-    set by `==`, checked in both directions -- an undeclared unclassifiable row is red, and a
-    declared-but-now-classifiable row is also red."""
+    """D13-04's fail-closed rule, made executable at plan-block granularity (CR-06). A row is
+    unclassified if **any** of its own plan-time mitigation cells is -- an unenforced plan block
+    can no longer hide behind a sibling block that cites a real test. The set of unclassified row
+    IDs must equal `07-SECURITY.md`'s own declared unclassifiable set by `==`, checked in both
+    directions -- an undeclared unclassifiable row is red, and a declared-but-now-classifiable row
+    is also red. A non-vacuity guard additionally asserts the derived block count strictly exceeds
+    the row count: without it, a future change silently collapsing `_plan_blocks` back to one
+    block per row would restore CR-06's fail-open with every test in this file still green."""
     text = _security_document_text()
     unclassified = _unclassified_row_ids()
     declared = _findings_declared_unclassifiable_row_ids(text)
@@ -727,6 +759,15 @@ def test_every_phase_seven_register_row_is_one_of_the_three_enforcement_kinds() 
         f"unclassified row-ID set does not equal the register's declared Findings -- "
         f"unclassified but undeclared: {sorted(unclassified - declared)}, "
         f"declared but now classifiable: {sorted(declared - unclassified)}"
+    )
+
+    census = _enforcement_kind_census()
+    block_count = sum(census.values())
+    row_count = len(_register_rows(text))
+    assert block_count > row_count, (
+        f"block count {block_count} does not exceed row count {row_count} -- a classifier that "
+        f"collapsed back to one block per row would restore CR-06's fail-open beneath a green "
+        f"gate, and this is the guard that would catch it"
     )
 
 
@@ -880,8 +921,17 @@ def test_the_enforcement_kind_classifier_fires_on_each_kind_and_on_none_of_them(
     )
     assert _classify(capitalised_accept_row) == "accept"
 
+    # The real register's own census is non-vacuous, and its own denominator (block count, not
+    # row count -- CR-06) is consistent between the two independent per-row derivations: summing
+    # _plan_blocks over every row directly, and summing _enforcement_kind_census's own per-kind
+    # tally, must agree.
     census = _enforcement_kind_census()
-    real_row_count = len(_register_rows(_security_document_text()))
-    assert sum(census.values()) == real_row_count, (
-        f"census {census} does not sum to the real register's row count {real_row_count}"
+    header = _header_cells(_security_document_text())
+    block_count = sum(
+        len(_plan_blocks(_mitigation_cell(row, header)))
+        for row in _register_rows(_security_document_text())
+    )
+    assert sum(census.values()) == block_count, (
+        f"census {census} does not sum to the real register's own per-plan block count "
+        f"{block_count}"
     )

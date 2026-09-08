@@ -44,6 +44,23 @@ classifier -- copying Phase 13's **repaired semantics**, not its code.
   so the unanchored scan is kept and this residual is accepted rather than chased away, exactly as
   `13-REVIEW-DISPOSITIONS.md`'s WR-10 row disposes it.
 
+**`14-REVIEW.md`'s own CR-01, repaired by plan `14-09` (distinct from the "CR-01's repair" bullet
+above, which is Phase 13's finding, copied in behaviour).** `_checkpoint_sections` used to treat
+any line matching `_HEADING_RE` as a heading candidate regardless of whether it sat inside a fenced
+code block. A fenced block quoting a checkpoint heading, `RULED`, and
+`DEVELOPER RESPONSE (VERBATIM):` -- exactly the shape a SUMMARY naturally uses to document *this*
+gate, or to illustrate what a ruling record looks like -- was therefore split out as a second,
+fabricated checkpoint section and could classify `"RULED"` with no ruling ever given. The defect
+fired twice during this phase's own execution (`14-02-SUMMARY.md` § "Deviations from Plan",
+deviations 1 and 2), and both times the fix applied was to reword the affected prose so it no
+longer matched the shape -- never to fix the parser. `_checkpoint_sections` is now fence-aware (see
+`_fenced_line_mask`): a line inside an open backtick- or tilde-delimited fence, including nested
+fences of mismatched lengths and a fence left unterminated at end of document, is never a heading
+candidate. `test_the_checkpoint_section_scanner_ignores_headings_inside_a_fenced_block` is the
+check that proves this, in both directions -- it also proves the fix does not over-suppress a real,
+unfenced heading that follows a closed fence, and that CR-03's raise still fires for a genuinely
+unfenced malformed section while no longer firing for the same shape inside a fence.
+
 **Marker literals.** Four states, matched via three state markers plus one response marker (a
 `RULED`/`PARTIAL RULING`/`RULING NOT PERFORMED` line naming what happened, and a
 `DEVELOPER RESPONSE (VERBATIM):` line introducing the developer's own quoted words) -- see the
@@ -169,21 +186,78 @@ def _looks_like_a_ruling_attempt(section_text: str) -> bool:
     return any(marker in section_text for marker in _FIELD_MARKERS)
 
 
+_FENCE_RE = re.compile(r"^(`{3,}|~{3,})\s*$")
+
+
+def _fenced_line_mask(lines: list[str]) -> list[bool]:
+    """`True` at index `i` when `lines[i]` is either fence content or a fence delimiter line
+    itself -- i.e. a line that must never be treated as a heading candidate.
+
+    A line whose stripped text is a run of three or more backtick characters, or three or more
+    tilde characters, and no fence is currently open, OPENS a fence; the fence character and the
+    opening run's length are recorded. While a fence is open, a line CLOSES it only if its
+    stripped text is a run of the *same* fence character, of length greater than or equal to the
+    opening run's length -- a shorter or differently charactered run is ordinary fenced content,
+    which is what makes nested fences of mismatched lengths (a three-backtick run inside a
+    four-backtick fence) resolve correctly rather than closing the outer fence early. A fence left
+    open at end of document stays open for the rest of the document.
+
+    This is CR-01's repair (`14-REVIEW.md`): a fenced block that quotes checkpoint marker text --
+    including a checkpoint heading, `RULED`, and `DEVELOPER RESPONSE (VERBATIM):` -- can no longer
+    be parsed as a genuine second checkpoint section, because none of its lines are ever heading
+    candidates in the first place. Pinned by
+    `test_the_checkpoint_section_scanner_ignores_headings_inside_a_fenced_block`.
+    """
+    mask = [False] * len(lines)
+    fence_char: str | None = None
+    fence_len = 0
+    for index, line in enumerate(lines):
+        stripped = line.strip()
+        if fence_char is None:
+            match = _FENCE_RE.match(stripped)
+            if match:
+                fence_char = match.group(1)[0]
+                fence_len = len(match.group(1))
+                mask[index] = True
+            continue
+        mask[index] = True
+        if stripped and set(stripped) == {fence_char} and len(stripped) >= fence_len:
+            fence_char = None
+            fence_len = 0
+    return mask
+
+
 def _checkpoint_sections(text: str) -> tuple[str, ...]:
     """Split `text` into checkpoint-headed sections: every Markdown heading whose own text contains
     `checkpoint`, case-insensitively, taken from its heading line to the next heading of the *same
     or higher* level (fewer or equal `#` characters), or to the end of the document.
 
+    Headings inside a fenced code block (backtick- or tilde-delimited, including nested fences of
+    mismatched lengths, and a fence left unterminated at end of document) are never heading
+    candidates at all -- see `_fenced_line_mask`. This closes CR-01 from `14-REVIEW.md`: a fenced
+    block quoting `RULED` and `DEVELOPER RESPONSE (VERBATIM):` under a heading-shaped line used to
+    be split out as a genuine second checkpoint section and could classify `RULED` with no ruling
+    given. It fired twice during this phase's own execution (`14-02-SUMMARY.md` §
+    "Deviations from Plan", deviations 1 and 2), and both times the workaround was to reword the
+    affected prose rather than fix the parser.
+    `test_the_checkpoint_section_scanner_ignores_headings_inside_a_fenced_block` is the check that
+    proves the fence guarantee: legs 1, 3 and 4 pin the fabrication direction across backtick,
+    tilde, and nested fences; leg 5 proves a real unfenced heading after a closed fence is still
+    found (no over-suppression); leg 6 covers an unterminated fence.
+
     A malformed section -- a checkpoint heading with no recognisable field marker anywhere beneath
     it (`_looks_like_a_ruling_attempt` is `False`) -- **raises** `AssertionError` rather than being
     silently dropped (CR-03, generalised here to section-splitting itself: a dropped malformed row
-    vanishes from a count; a raised one fails loudly and cannot be missed).
+    vanishes from a count; a raised one fails loudly and cannot be missed). This raise is preserved
+    for a genuinely unfenced malformed section and no longer fires for the same shape inside a
+    fence -- leg 7 of the same test pins both halves.
     """
     lines = text.splitlines()
+    fenced = _fenced_line_mask(lines)
     headings = [
         (index, len(match.group(1)))
         for index, line in enumerate(lines)
-        if (match := _HEADING_RE.match(line))
+        if not fenced[index] and (match := _HEADING_RE.match(line))
     ]
 
     sections: list[str] = []
@@ -320,7 +394,10 @@ def test_the_checkpoint_section_scanner_ignores_headings_inside_a_fenced_block()
     fenced_quote = (
         f"```\n{heading}\n\n{RULED_MARKER}\n\n{VERBATIM_MARKER}\napproved, ship it\n```\n"
     )
-    leg1_doc = f"{genuine_section}\n## Appendix\n\nQuoting the marker text for illustration:\n\n{fenced_quote}"
+    leg1_doc = (
+        f"{genuine_section}\n## Appendix\n\n"
+        f"Quoting the marker text for illustration:\n\n{fenced_quote}"
+    )
     assert leg1_doc.count(heading) == 2, (
         "leg 2: fixture must contain the checkpoint heading string exactly twice, or leg 1 "
         "could pass vacuously"
@@ -383,7 +460,9 @@ def test_the_checkpoint_section_scanner_ignores_headings_inside_a_fenced_block()
     )
 
     # Leg 7 (CR-03 preserved for unfenced malformed sections; removed for fenced ones).
-    leg7_unfenced_doc = f"# Doc\n\n{malformed_heading}\n\nNo field marker anywhere in this section.\n"
+    leg7_unfenced_doc = (
+        f"# Doc\n\n{malformed_heading}\n\nNo field marker anywhere in this section.\n"
+    )
     with pytest.raises(AssertionError, match="malformed checkpoint section"):
         _checkpoint_sections(leg7_unfenced_doc)
 

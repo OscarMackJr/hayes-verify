@@ -23,7 +23,7 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 **Core value:** A missing target identity, reviewer authority, evidence, runtime binding, or execution authorization must always produce a governed stop — never an inferred PASS or FAIL.
 **Current focus:** Phase 14 — v1-0-debt-triage
 over: the remaining fail-open asymmetry, two controls that claim more than they enforce, lint
-enforcement that has never actually run, governance coverage, and a triage pass over v1.0's 11
+enforcement that has never actually run, governance coverage, and a triage pass over v1.0's 10
 remaining `tech_debt` items. CERT-03 is prepared but never ruled; D7-02 stays declined and is not
 re-presented. Phases continue from 10.
 
@@ -914,3 +914,61 @@ Resume file: None
 
 - v2.1 roadmap created 2026-09-03: 5 phases (10-14), 15/15 requirements mapped, no orphans.
   Run `/gsd:plan-phase 10` to begin.
+
+## Known Defect — progress frontmatter is SDK-derived and currently impossible (recorded 2026-09-08)
+
+**Observations**, each measured fresh at the time of writing rather than carried forward from an
+earlier session's figures:
+
+1. This file's own frontmatter reads `completed_plans: 136` against `total_plans: 135` --
+   `completed_plans` exceeds `total_plans`, which is impossible under any counting convention.
+2. The same frontmatter reads `completed_phases: 15` of `total_phases: 15` and `percent: 100`,
+   asserting full completion, while `status: verifying` and `.planning/ROADMAP.md`'s Phase 14
+   checkbox is still `- [ ]`. The block contradicts two other fields in the same repository.
+3. The actual count of `*-SUMMARY.md` files on disk under `.planning/phases/` is `139`, measured by
+   `len(list(pathlib.Path('.planning/phases').glob('*/*-SUMMARY.md')))` -- matching neither `135`
+   nor `136`.
+4. `stopped_at` currently reads "Completed 14-10-PLAN.md -- ... next: plan 14-11", which correctly
+   names this plan's own predecessor as the last completed plan. This is worth stating precisely
+   because this plan's own planning session recorded, at an earlier point in the same day, that
+   `stopped_at` "still names plan 14-07 as the stopping point, three plans out of date." That was
+   true when written and is not true at the time of this disclosure -- an intervening correction (a
+   session note in `.continue-here.md` records replacing `state.begin-phase`'s false position line)
+   brought `stopped_at` current before this plan executed. This is recorded as a genuine discrepancy
+   between an earlier measurement and this one, not silently reconciled: `stopped_at` and the five
+   numeric fields above are evidently derived by different logic paths inside `state.*`, since one
+   can be accurate while the other four remain impossible in the same frontmatter block at the same
+   moment.
+
+**Decision, with reasoning, stated as a decision and not as an apology:**
+
+1. **The figures are not corrected by this plan.** They are derived, not authored: `state.*`
+   recomputes them from `*-SUMMARY.md` presence rather than from verified outcomes, so any
+   hand-correction would be overwritten by the next `state.*` call this milestone makes.
+2. **A silently re-corrupted figure would be worse than a known-wrong one.** The internal
+   contradiction -- more completed plans than plans -- is at present the only signal a reader has
+   that this block is untrustworthy. Correcting the arithmetic without fixing the derivation would
+   remove that signal while leaving the underlying unreliability in place. Destroying the evidence to
+   make the numbers look right is the same class of act as rewriting `14-DEBT-CLOSURE.md` § 3 to read
+   as if it had always said something else, which this milestone's own gap-closure plan (`14-11`)
+   refuses on the same grounds.
+3. **No executable gate is placed over the figures, and the reason is stated rather than omitted.**
+   A test asserting `completed_plans <= total_plans` would ship red, because this plan deliberately
+   leaves the figures wrong. The enforceable object is therefore the disclosure, not the number: the
+   named command below prints the four progress figures, the measured `*-SUMMARY.md` count on disk,
+   whether the arithmetic is impossible, and whether this section is present -- requiring the section
+   present for as long as the arithmetic is impossible.
+4. **Nothing here ticks anything.** This section asserts no completion, changes no phase checkbox,
+   and does not touch the frontmatter above. `percent: 100` is disclosed as false, not corrected into
+   a different false number.
+
+**The named enforcing check**, runnable by any later reader, printing all five figures plus the
+binding assertion that `impossible True` requires `disclosure-present True`:
+
+```
+./.venv/Scripts/python.exe -c "import pathlib,re; s=pathlib.Path('.planning/STATE.md').read_text(encoding='utf-8'); fm=s.split('---')[1]; g=lambda k: re.search(k+r':\s*(\d+)', fm).group(1); print('total_plans',g('total_plans'),'completed_plans',g('completed_plans'),'total_phases',g('total_phases'),'completed_phases',g('completed_phases'),'percent',g('percent')); print('summaries-on-disk', len(list(pathlib.Path('.planning/phases').glob('*/*-SUMMARY.md')))); print('impossible', int(g('completed_plans'))>int(g('total_plans'))); print('disclosure-present', 'progress frontmatter is SDK-derived' in s); print('stale-prose-count-present', chr(39).join(['v1.0','s 11']) in s)"
+```
+
+This section is written to describe the defect in kind, not one snapshot's digits alone, so that a
+later `state.*` call that overwrites the frontmatter above leaves this section still readable and
+still correct.

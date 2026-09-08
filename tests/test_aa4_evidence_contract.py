@@ -23,6 +23,7 @@ from pathlib import Path
 import pytest
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
+from referencing import Registry
 from referencing.exceptions import Unresolvable
 
 from hayes_verify import aa4_evidence_contract
@@ -169,6 +170,88 @@ def test_validate_evidence_record_raises_only_where_the_frozen_schema_says_so():
             f"leg {leg_name!r}: expected ValidationError matching {expected_substring!r}, "
             f"got: {excinfo.value}"
         )
+
+
+def test_validate_evidence_records_registry_kwarg_is_load_bearing():
+    """Closes the v1.0 audit's N4 risk in its own words -- "it would go silent if an edit dropped
+    the registry kwarg" -- behaviourally. Covers leg (iii) of the developer's ruled option (a),
+    alongside the structural pin below. The behavioural legs here would still fire today if
+    someone dropped the kwarg, but they are sensitive to the frozen schema keeping a cross-file
+    `$ref`; the structural test below is not, which is why both exist.
+    """
+    record = _valid_record()
+
+    # Positive anchor: the exact same record every negative leg below is driven against.
+    assert aa4_evidence_contract.validate_evidence_record(record) is None
+
+    evidence_schema = aa4_evidence_contract._load_schema(
+        aa4_evidence_contract.EVIDENCE_RECORD_SCHEMA_NAME
+    )
+
+    # Mutation A: the kwarg omitted entirely.
+    with pytest.raises(Unresolvable) as excinfo_a:
+        Draft202012Validator(evidence_schema).validate(record)
+    assert not isinstance(excinfo_a.value, ValidationError), (
+        "mutation A (kwarg omitted) raised Unresolvable but it is also a ValidationError -- "
+        "the two exception types must stay distinct for this pin to mean anything"
+    )
+
+    # Mutation B: the kwarg present but pointed at an empty registry.
+    with pytest.raises(Unresolvable):
+        Draft202012Validator(evidence_schema, registry=Registry()).validate(record)
+
+    # The recorded non-proof (measured this session, per this plan's <measured_facts> item 4):
+    # a registry-less validator driven against the control_id mutation raises a plain
+    # ValidationError, not Unresolvable -- proving leg (ii) alone does NOT establish that the
+    # registry kwarg is load-bearing, and mutations A and B above are therefore necessary.
+    mutated_record = {**_valid_record(), "control_id": "CTRL-039"}
+    with pytest.raises(ValidationError) as excinfo_nonproof:
+        Draft202012Validator(evidence_schema).validate(mutated_record)
+    assert not isinstance(excinfo_nonproof.value, Unresolvable), (
+        "the recorded non-proof mutation was expected to raise a plain ValidationError, not "
+        "Unresolvable -- if this changes, the non-proof this test documents no longer holds"
+    )
+
+
+def test_validate_evidence_record_constructs_its_validator_with_the_registry_kwarg():
+    """Structural companion to `test_validate_evidence_records_registry_kwarg_is_load_bearing`.
+    Closes the v1.0 audit's N4 risk in its own words -- "it would go silent if an edit dropped the
+    registry kwarg" -- structurally, by pinning the production function's own AST rather than its
+    behaviour, so the pin is not sensitive to what the frozen schema happens to require.
+    """
+    module_path = Path(aa4_evidence_contract.__file__).resolve()
+    source = module_path.read_text(encoding="utf-8")
+    tree = ast.parse(source)
+
+    target = None
+    for node in ast.walk(tree):
+        if isinstance(node, ast.FunctionDef) and node.name == "validate_evidence_record":
+            target = node
+            break
+    assert target is not None, "validate_evidence_record not found in its own module's AST"
+
+    calls = [
+        node
+        for node in ast.walk(target)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "Draft202012Validator"
+    ]
+    assert len(calls) == 1, (
+        f"validate_evidence_record: expected exactly one Draft202012Validator call, "
+        f"found {len(calls)}"
+    )
+    call = calls[0]
+
+    assert not any(kw.arg is None for kw in call.keywords), (
+        "validate_evidence_record's Draft202012Validator call hides its keywords behind a "
+        "**kwargs splat -- the registry pin cannot be satisfied by a construction like this"
+    )
+    keyword_names = [kw.arg for kw in call.keywords]
+    assert "registry" in keyword_names, (
+        f"validate_evidence_record's Draft202012Validator call has no registry keyword "
+        f"(found keywords: {keyword_names})"
+    )
 
 
 def test_record_missing_provenance_is_rejected_for_the_right_reason():

@@ -3,8 +3,8 @@ gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: Maintenance/Cleanup
 status: executing
-stopped_at: "Completed 14-09-PLAN.md -- CR-01 fence-awareness closed, WR-02 documented as accepted fail-closed residual; next: plan 14-10"
-last_updated: "2026-09-08T20:42:24.315Z"
+stopped_at: "Completed 14-10-PLAN.md -- WR-01 fence-awareness closed, IN-01 claim-alignment closed; next: plan 14-11"
+last_updated: "2026-09-08T23:14:21.707Z"
 last_activity: 2026-09-08
 progress:
   total_phases: 15
@@ -31,8 +31,15 @@ re-presented. Phases continue from 10.
 
 Phase: 14 (v1-0-debt-triage) — EXECUTING
 CLOSED pending re-verification
-Plan: 10 of 11 — gap closure, waves 9-11 (plans 14-01..14-09 complete)
+Plan: 11 of 11 — gap closure, waves 9-11 (plans 14-01..14-10 complete)
 Status: Ready to execute
+Plan 14-10 closed `14-REVIEW.md`'s WR-01 (`_closure_rows` is now fence-aware, the sibling defect
+to CR-01 in the checkpoint gate, closed the same way by copying `14-09`'s fence semantics in
+behaviour) and IN-01 (the citation resolver's docstrings no longer claim pytest collection is
+proven; a genuine `_matches_pytest_python_files` strengthening was added and pinned by a
+discriminating control after the plan's own first draft reproduced IN-01 inside itself and was
+repaired before landing). See `14-10-SUMMARY.md` for both RED/GREEN captures, the six-leg
+before/after table, and the pre-existing-control confirmations.
 Plan 14-09 closed `14-REVIEW.md`'s CR-01 (`_checkpoint_sections` is now fence-aware -- a fenced
 block quoting `RULED` and `DEVELOPER RESPONSE (VERBATIM):` can no longer be parsed as a genuine
 second checkpoint section) and WR-02 (`_has_nonempty_response_after`'s first-occurrence-only
@@ -286,6 +293,7 @@ Last activity: 2026-09-08
 | Phase 14 P06 | 40min | 2 tasks | 1 files |
 | Phase 14 P07 | 55min | 3 tasks | 2 files |
 | Phase 14 P09 | ~30min | 3 tasks | 1 files |
+| Phase 14 P10 | 55min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -383,6 +391,7 @@ New decisions accumulate below this line as the next milestone executes.
 - [Phase 14-07]: DEBT-02 not ticked: 14-DEBT-CLOSURE.md's evidence shows V1-12 is neither discharged nor accepted, so one of ten still-true-and-actionable items remains outstanding; requirements.mark-complete not invoked for this plan, per its own binding constraint.
 - [Phase 14-09]: WR-02 kept first-occurrence-only (fail-closed); scanning every occurrence declined as it reproduces CR-01's fail-open shape
 - [Phase 14-09]: Two pre-existing E501 findings in Task 1's new test fixed inside Task 2's commit rather than deferred, since ruff-clean is one of Task 2's own acceptance criteria
+- [Phase 14]: Predicate route (unit-tested against synthetic filenames, pinned behaviourally and structurally) chosen over a fixture-file route for IN-01's python_files strengthening — A fixture file's obvious safe naming space collides with Phase 5's aa4_* lint-surface sweep; the predicate proves semantics across 11 filename shapes rather than one, and legs 4-6 close (b)'s own acknowledged weakness -- proving integration, not just semantics
 
 ### Pending Todos
 
@@ -734,8 +743,8 @@ frontmatter field, which is the field the scanner reads. Known deferred items at
 
 ## Session Continuity
 
-Last session: 2026-09-08T20:42:24.296Z
-Stopped at: Completed 14-09-PLAN.md -- CR-01 fence-awareness closed, WR-02 documented as accepted fail-closed residual; next: plan 14-10
+Last session: 2026-09-08T23:14:21.685Z
+Stopped at: Completed 14-10-PLAN.md -- WR-01 fence-awareness closed, IN-01 claim-alignment closed; next: plan 14-11
 criticals -- closed in `tests/test_governance_coverage_phase_seven_security.py`, plus WR-03/WR-08;
 `T-7-21` declared unclassifiable in `07-SECURITY.md`'s Finding 3, recorded not repaired per
 D13-03. All six CR-01..CR-06 criticals now closed. Plans 13-13/13-14 remain.)

@@ -264,11 +264,11 @@ _SENTENCE_BOUNDARY_PATTERN: Final[re.Pattern[str]] = re.compile(r";|<br>|\.\s")
 
 # The assertion vocabulary, derived from a live enumeration of all twenty command spans in
 # 07-SECURITY.md's register (recorded in 13-11-SUMMARY.md), not pasted from 13-REVIEW.md's
-# suggested `stays?\s+green` -- eight of the twenty spans write a bare `` ` green,`` with no
-# preceding verb, and pasting the review's pattern verbatim would reclassify those eight
+# suggested `stays?\s+green` -- nine of the twenty spans write a bare `` ` green,`` with no
+# preceding verb, and pasting the review's pattern verbatim would reclassify those nine
 # genuine, named, asserted controls as unenforced. Per-form span counts measured at plan/task
-# time: `exit(s|ing) 0` (3: T-7-10, T-7-11, T-7-26), `green` (9: T-7-13, one `stays green` plus
-# eight bare), `is unchanged` (1: T-7-17), `no longer shows`/`shows?` (2: T-7-27, T-7-34),
+# time: `exit(s|ing) 0` (3: T-7-10, T-7-11, T-7-26), `green` (10: T-7-13, one `stays green`
+# plus nine bare), `is unchanged` (1: T-7-17), `no longer shows`/`shows?` (2: T-7-27, T-7-34),
 # `equality` (1: T-7-17), `passes` (1: T-7-54). The two remaining spans (T-7-12's sentence-final
 # form and T-7-24's `disambiguates` form) are not credited by this vocabulary; both rows already
 # classify `"test"` via a separate citation in the same cell, so this does not move the census.

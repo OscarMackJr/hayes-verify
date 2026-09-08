@@ -322,6 +322,88 @@ def test_the_closure_record_resolver_can_actually_fire() -> None:
     )
 
 
+def test_the_closure_row_parser_ignores_rows_inside_a_fenced_block() -> None:
+    """WR-01 (`14-REVIEW.md`), the sibling defect to CR-01 in the checkpoint gate: a `V1-NN`
+    row-shaped line inside a fenced code block must not be parsed as a real disposition row. Six
+    legs, each asserted individually so a regression names exactly which shape broke.
+    """
+    row_a = _synthetic_row_line("V1-01", "Item A", "discharged", "closes via `tests/x.py::test_a`.")
+    row_b = _synthetic_row_line("V1-02", "Item B", "accept", "a rationale, not a citation at all.")
+
+    # Legs 1-2 (WR-01, the inflation direction; and the setup is real, not vacuous).
+    fenced_impostor = _synthetic_row_line(
+        "V1-91", "fenced impostor", "discharged", "closes via `tests/x.py::test_fake`."
+    )
+    leg1_doc = f"{row_a}\n{row_b}\n\n```\n{fenced_impostor}\n```\n"
+    raw_row_shaped_lines = sum(
+        1 for line in leg1_doc.splitlines() if _ROW_LINE_PATTERN.match(line)
+    )
+    assert raw_row_shaped_lines == 3, (
+        "leg 2 (setup non-vacuity): the fixture must contain three row-shaped lines when scanned "
+        "without fence awareness, or leg 1 could pass vacuously"
+    )
+    leg1_rows = _closure_rows(leg1_doc)
+    leg1_ids = [row[0] for row in leg1_rows]
+    assert len(leg1_rows) == 2, (
+        f"leg 1 (WR-01 inflation direction): a fenced row-shaped line inflated the row count: "
+        f"{leg1_ids}"
+    )
+    assert "V1-91" not in leg1_ids, (
+        "leg 1 (WR-01 inflation direction): a fenced impostor row's ID was returned as real"
+    )
+
+    # Leg 3 (duplicate-ID direction). A fenced block repeats an ID that also appears as a real
+    # row -- exactly one occurrence of that ID must survive the parse.
+    fenced_duplicate = _synthetic_row_line(
+        "V1-01", "fenced duplicate", "accept", "a fabricated duplicate of a real ID."
+    )
+    leg3_doc = f"{row_a}\n{row_b}\n\n```\n{fenced_duplicate}\n```\n"
+    leg3_ids = [row[0] for row in _closure_rows(leg3_doc)]
+    assert leg3_ids.count("V1-01") == 1, (
+        f"leg 3 (duplicate-ID direction): a fenced block repeating a real row's ID inflated its "
+        f"count: {leg3_ids}"
+    )
+
+    # Leg 4 (no over-suppression). A real row appearing after a closed fenced block is still
+    # returned.
+    row_c = _synthetic_row_line("V1-03", "Item C", "discharged", "closes via `tests/x.py::test_c`.")
+    leg4_doc = f"{row_a}\n\n```\nno row-shaped line in here, just prose\n```\n\n{row_c}\n"
+    leg4_ids = [row[0] for row in _closure_rows(leg4_doc)]
+    assert leg4_ids == ["V1-01", "V1-03"], (
+        f"leg 4 (no over-suppression): a real row after a closed fence went missing: {leg4_ids}"
+    )
+
+    # Leg 5 (nested fences). A four-backtick fence containing a three-backtick fence and a
+    # row-shaped line -- that row must not be returned, and the inner fence must not
+    # desynchronise the tracker and close the outer fence early.
+    nested_impostor = _synthetic_row_line(
+        "V1-92", "nested impostor", "discharged", "closes via `tests/x.py::test_nested`."
+    )
+    leg5_doc = (
+        f"{row_a}\n\n"
+        f"````\nouter fence opens\n\n```\ninner fence\n{nested_impostor}\n```\n\n"
+        f"more outer content\n````\n"
+    )
+    leg5_ids = [row[0] for row in _closure_rows(leg5_doc)]
+    assert leg5_ids == ["V1-01"], (
+        f"leg 5 (nested fences): the inner three-backtick run desynchronised the tracker and "
+        f"either closed the outer four-backtick fence early or dropped the real row: {leg5_ids}"
+    )
+
+    # Leg 6 (CR-03 preserved). A genuinely malformed unfenced row still raises; the same
+    # malformed row inside a fence does not raise and is not returned.
+    malformed_row = "| V1-95 | synthetic control 6 | discharged |"
+    with pytest.raises(AssertionError, match="malformed closure row"):
+        _closure_rows(malformed_row)
+
+    leg6_fenced_doc = f"{row_a}\n\n```\n{malformed_row}\n```\n"
+    leg6_ids = [row[0] for row in _closure_rows(leg6_fenced_doc)]
+    assert leg6_ids == ["V1-01"], (
+        f"leg 6 (fenced malformed): a malformed row inside a fence must not raise and must not "
+        f"be counted: {leg6_ids}"
+    )
+
+
 def _fails_to_resolve(citation: str) -> bool:
     try:
         _resolve_citation(citation)

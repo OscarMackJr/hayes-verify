@@ -17,7 +17,7 @@ record. Sources:
 | [`phases/09-.../09-REVIEW.md`](./phases/09-coverage-matrix-portfolio-certification-gate/09-REVIEW.md) | WR-07 and the remaining warning/info set |
 | [`phases/09-.../09-VERIFICATION.md`](./phases/09-coverage-matrix-portfolio-certification-gate/09-VERIFICATION.md) | W-2, W-3 |
 | [`phases/09-.../09-SECURITY.md`](./phases/09-coverage-matrix-portfolio-certification-gate/09-SECURITY.md) | Finding 1's carried-forward clause |
-| [`milestones/v1.0-MILESTONE-AUDIT.md`](./milestones/v1.0-MILESTONE-AUDIT.md) | W6 and the 11 remaining `tech_debt` items |
+| [`milestones/v1.0-MILESTONE-AUDIT.md`](./milestones/v1.0-MILESTONE-AUDIT.md) | W6 and the 10 remaining `tech_debt` items |
 
 **The organising lesson.** v2.0's sharpest finding was not a missing control but a *present* one
 that could not fail against the input that mattered — and the audit found two more of that class the
@@ -110,15 +110,23 @@ for the *continuous* check that would have caught it.
       this correction removes: GOV-03 was **fully** verified and is still `[ ]`, so leaving GOV-04
       `[x]` would have marked the weaker of the two complete and the stronger incomplete.)*
 
-### v1.0 Debt Triage — closes the 11 remaining items
+### v1.0 Debt Triage — closes the 10 remaining items
 
-- [ ] **DEBT-01**: The v1.0 `tech_debt` block's 11 remaining items are re-derived against the live
+- [ ] **DEBT-01**: The v1.0 `tech_debt` block's 10 remaining items are re-derived against the live
       tree and each classified as *already closed incidentally*, *still true and actionable*, or
       *still true and correctly accepted*. The v1.0 audit's prose is deliberately not retro-edited,
       so it cannot be trusted as a current statement of what is open
 - [ ] **DEBT-02**: Every item DEBT-01 classifies as still-true-and-actionable is either discharged
       with its own enforcing check, or re-dispositioned to `accept` with a written rationale. No item
       is left in the ambiguous state that made DEBT-01 necessary
+
+  *(Corrected 2026-09-08: this section's earlier count, and the source-table row above
+  naming it, were accurate when authored 2026-09-03: eleven items remained then. Phase 12
+  discharged v1.0's W6 under its own named requirement LINT-03 on 2026-09-06, and the count
+  was never back-propagated. The live count is 10 today, not that earlier figure —
+  recorded here rather than silently amended, per
+  `.planning/phases/14-v1-0-debt-triage/14-DEBT-TRIAGE.md`, plan `14-01`'s own triage record
+  and this correction's cited evidence.)*
 
 **Coverage:** 15 requirements across 5 categories.
 

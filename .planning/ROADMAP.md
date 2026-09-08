@@ -364,7 +364,7 @@ control observed RED first, and all 23 findings dispositioned in writing.
       (wave 14)
 
 ### Phase 14: v1.0 Debt Triage
-**Goal**: v1.0's 11 remaining `tech_debt` items are re-derived against the live tree, classified
+**Goal**: v1.0's 10 remaining `tech_debt` items are re-derived against the live tree, classified
 honestly, and every still-actionable item is discharged with a named enforcing check or
 re-dispositioned to `accept` with a written rationale.
 **Depends on**: Phase 13 (DEBT-01 must run and its classifications exist before DEBT-02 can discharge
@@ -372,21 +372,28 @@ anything against them — a genuine content dependency, not just sequencing; als
 Phase 12's re-measured W6 and Phase 13's Phase-7 `SECURITY.md`, both of which are v1.0-debt-adjacent)
 **Requirements**: DEBT-01, DEBT-02
 **Success Criteria** (checkable by fixture test, code inspection, or written record):
-  1. A written triage record re-examines each of v1.0's 11 remaining `tech_debt` items against the
+  1. A written triage record re-examines each of v1.0's 10 remaining `tech_debt` items against the
      live tree — not the deliberately un-retro-edited v1.0 audit prose — and classifies each as
      already-closed-incidentally, still-true-and-actionable, or still-true-and-correctly-accepted,
      with the evidence for each classification stated.
   2. Every item DEBT-01 classifies still-true-and-actionable is discharged with its own named
      enforcing test, or re-dispositioned to `accept` with a written rationale.
-  3. A follow-up written record confirms zero of the 11 items remain in an unclassified or ambiguous
+  3. A follow-up written record confirms zero of the 10 items remain in an unclassified or ambiguous
      state — the state DEBT-01 exists to eliminate.
+**Corrected 2026-09-08:** this entry's earlier count (Goal, Success Criteria 1 and 3, above)
+was accurate when authored 2026-09-03: eleven items remained then. Phase 12 discharged v1.0's
+W6 under its own named requirement LINT-03 on 2026-09-06, and the count was never
+back-propagated into this entry. The live count is 10 today, not that earlier figure —
+recorded here rather than silently amended, per
+`.planning/phases/14-v1-0-debt-triage/14-DEBT-TRIAGE.md`, plan `14-01`'s own triage record and
+this correction's cited evidence.
 **Plans**: 7 plans in 7 sequential waves (concurrent pytest is unsafe here -- the fixed
 `--basetemp=.pytest-temp` collides, so each plan owns its own wave; one full-suite run total,
 in the final plan)
 Plans:
 - [ ] 14-01-PLAN.md -- DEBT-01: the 19-row 14-DEBT-TRIAGE.md census, the four-label vocabulary
-      with `already-closed-incidentally` shown empty, and the stale "11 remaining" corrected to
-      10 in place in ROADMAP.md and REQUIREMENTS.md (wave 1)
+      with `already-closed-incidentally` shown empty, and the stale eleven-item count corrected
+      to 10 in place in ROADMAP.md and REQUIREMENTS.md (wave 1)
 - [ ] 14-02-PLAN.md -- DEBT-01/DEBT-02: the four-state Phase 14 checkpoint gate, three
       explicitly non-binding recommendations, and the blocking developer disposition on
       Boundary 5, N4 and the Phase 2 fsmonitor flake (wave 2)

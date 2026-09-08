@@ -25,6 +25,19 @@ from typing import Final, Protocol
 MODULE_NAME: Final[str] = "aa4_github_app_launcher"
 SCHEMA_VERSION: Final[str] = "1.0.0"
 MODE: Final[str] = "STATIC"
+
+# The four check names, in the order build_github_app_binding emits them. Each is a member of
+# schemas/aa4_governed_result.schema.json's $defs.check.properties.check.enum. Plan 14-05 (V1-03 /
+# W2) added this constant so Phase 1's emitted names are derived rather than hand-listed, matching
+# aa4_real_evidence.py:48 and aa4_run_orchestration.py:60 (the same discipline, aliased there
+# instead of a fresh literal).
+CHECK_NAMES: Final[tuple[str, ...]] = (
+    "identity",
+    "scope",
+    "permissions",
+    "credential",
+)
+
 APP_ID: Final[str] = "4738698"
 INSTALLATION_ID: Final[str] = "157004879"
 REPOSITORY_REGISTRY_IDENTITY: Final[str] = "REPO-001"
@@ -437,25 +450,15 @@ def build_github_app_binding(
 
     checks = [
         {
-            "check": "identity",
-            "verdict": "PASS" if not identity_codes else "FAIL",
-            "reason_codes": identity_codes,
-        },
-        {
-            "check": "scope",
-            "verdict": "PASS" if not scope_codes else "FAIL",
-            "reason_codes": scope_codes,
-        },
-        {
-            "check": "permissions",
-            "verdict": "PASS" if not permissions_codes else "FAIL",
-            "reason_codes": permissions_codes,
-        },
-        {
-            "check": "credential",
-            "verdict": "PASS" if not credential_codes else "FAIL",
-            "reason_codes": credential_codes,
-        },
+            "check": check_name,
+            "verdict": "PASS" if not codes else "FAIL",
+            "reason_codes": codes,
+        }
+        for check_name, codes in zip(
+            CHECK_NAMES,
+            (identity_codes, scope_codes, permissions_codes, credential_codes),
+            strict=True,
+        )
     ]
 
     # CR-02(b)/D-11: reason detail is additive, never last-write-wins. A code shared by more than

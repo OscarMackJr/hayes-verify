@@ -64,7 +64,7 @@ already-diagnosed finding with a named file, a named line, and a written record;
 - [x] **Phase 11: Controls That Actually Enforce** - The two controls that claim more than they enforce (`_REASON_PREFIX_BY_STREAM`, IDENT-03's wiring) become genuinely checked, and the class gets a continuous gate (completed 2026-09-05)
 - [x] **Phase 12: Lint Enforcement** - `ruff` actually enforces the declared 100-column line length, and the surfaced lines are fixed within scope (plans 12-01..12-10 executed 2026-09-06; verification `gaps_found` 3/5 -- CR-01 test fail-open, CR-02 undisclosed repo-wide scope. Gap-closure plans 12-11..12-14 planned 2026-09-06; CR-02's disposition was ruled by the developer the same day ("Disposition in writing") -- the 345 E501 violations across 137 tracked `scripts/*.py` files are recorded and pinned, not corrected, so `ruff check .` still fails. Plans 12-11..12-14 executed 2026-09-06; full suite closed at 1291 passed, 0 failed, 0 errors under a stated one-run budget extension (run 6 of 6). Re-verified 2026-09-06: CR-01 and CR-02 confirmed genuinely closed, but a code review the same session (`12-REVIEW-GAPS.md`) found five NEW blocker-class fail-opens in the same defect class inside the two files that closed them, four reproduced live against ruff 0.16.3. Second gap-closure wave, plans 12-15..12-18, planned 2026-09-06; executed 2026-09-06 -- GR-01..GR-05, GW-01 and GW-02 closed in code, each naming a confirmed-present test, and GW-03..GW-07 and GI-01..GI-06 dispositioned in writing (18-row table, `12-LINT-MEASUREMENT.md` § Gap closure round two).) (completed 2026-09-06)
 - [x] **Phase 13: Governance Coverage** - Every phase carries a `SECURITY.md`, two wrong `-k` counts are corrected, v2.0 SUMMARY frontmatter names its requirements, and a prepared (never ruled) CERT-03 recommendation is re-measured (all 9 plans executed 2026-09-07; the CERT-03 checkpoint was genuinely put and RULED in plan 13-09. **Not complete.** `13-VERIFICATION.md` 2026-09-07 returned `gaps_found`, 3/4 criteria: SC2/SC3 fully verified, SC4 verified for its literal text with a disclosed warning, SC1 FAILED. `13-REVIEW.md` (commit `32bdd3ccc4`) found 6 CRITICAL fail-opens in the two gate files the phase shipped to make GOV-01 and GOV-04 durable; three were independently re-executed and are still live at HEAD, and no closure document cites the review at all. Plans `13-10`..`13-14` executed gap closure on that precedent: all six CRITICALs are closed in code, each with a control observed RED against the unrepaired predicate first, and `13-REVIEW-DISPOSITIONS.md` dispositions all twenty-three findings.)
-- [ ] **Phase 14: v1.0 Debt Triage** - v1.0's 11 remaining `tech_debt` items are re-derived against the live tree and each discharged or honestly re-dispositioned
+- [ ] **Phase 14: v1.0 Debt Triage** - v1.0's 11 remaining `tech_debt` items are re-derived against the live tree and each discharged or honestly re-dispositioned (all 7 plans executed 2026-09-08; `14-DEBT-CLOSURE.md` records 7 `discharged`, 2 `accept`, 9 `already-closed-deliberately`, and 1 -- V1-12 -- ruled by the developer ("Pin by test") but not yet discharged, needing a follow-up plan not yet authored. Phase completion is `/gsd:verify-work`'s call, not self-certified here.)
 
 ### 📋 Deferred — not yet planned
 
@@ -407,7 +407,7 @@ Plans:
       (wave 5)
 - [x] 14-06-PLAN.md -- DEBT-02: W1's single-validation-site AST-and-behaviour gate, and the
       W3/W4 interlock pinning Phase 4's codes[0] to Phase 3's ordering guarantee (wave 6)
-- [ ] 14-07-PLAN.md -- DEBT-01/DEBT-02: 14-DEBT-CLOSURE.md's 19-row final disposition, the
+- [x] 14-07-PLAN.md -- DEBT-01/DEBT-02: 14-DEBT-CLOSURE.md's 19-row final disposition, the
       resolver that proves every named enforcing test exists, and the phase's one full-suite
       run (wave 7)
 
@@ -431,7 +431,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14
 | 11. Controls That Actually Enforce | v2.1 | 8/8 | Complete    | 2026-09-05 |
 | 12. Lint Enforcement | v2.1 | 18/18 | Complete    | 2026-09-06 |
 | 13. Governance Coverage | v2.1 | 14/14 | Complete    | 2026-09-08 |
-| 14. v1.0 Debt Triage | v2.1 | 6/7 | In Progress|  |
+| 14. v1.0 Debt Triage | v2.1 | 7/7 | Complete    | 2026-09-08 |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

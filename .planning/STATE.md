@@ -2,15 +2,15 @@
 gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: Maintenance/Cleanup
-status: executing
-stopped_at: Completed 14-06-PLAN.md
-last_updated: "2026-09-08T17:01:08.258Z"
+status: verifying
+stopped_at: Completed 14-07-PLAN.md -- phase's engineering closed; V1-12 outstanding, requires-developer-disposition, needs a follow-up plan; DEBT-02 not complete
+last_updated: "2026-09-08T17:38:29.439Z"
 last_activity: 2026-09-08
 progress:
   total_phases: 15
-  completed_phases: 14
+  completed_phases: 15
   total_plans: 135
-  completed_plans: 135
+  completed_plans: 136
   percent: 100
 ---
 
@@ -32,7 +32,7 @@ re-presented. Phases continue from 10.
 Phase: 14 (v1-0-debt-triage) — EXECUTING
 CLOSED pending re-verification
 Plan: 7 of 7
-Status: Ready to execute
+Status: Phase complete — ready for verification
 `13-REVIEW.md`'s findings are now dispositioned. Plan 13-10 closed CR-01/CR-02/CR-03 (the
 certification-recommendation gate file) plus five hygiene findings; plan 13-11 closed CR-04/CR-05
 plus four hygiene findings in the phase-seven security gate file; plan 13-12 closed CR-06 (the
@@ -278,6 +278,7 @@ Last activity: 2026-09-08
 | Phase 14 P04 | 35min | 2 tasks | 2 files |
 | Phase 14 P05 | 45min | 3 tasks | 3 files |
 | Phase 14 P06 | 40min | 2 tasks | 1 files |
+| Phase 14 P07 | 55min | 3 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -371,6 +372,8 @@ New decisions accumulate below this line as the next milestone executes.
 - [Phase 14]: Phase 14 Plan 05: V1-03 (W2) discharged both halves -- test_the_launcher_emits_check_names_in_order_and_each_is_in_the_schema_enum (forward) and test_every_governed_check_enum_value_is_emitted_by_exactly_one_module (reverse, exact equality not subset)
 - [Phase 14]: Task 1's Leg 2 drives gate 3 (result_aggregation), clock-seam, and provenance-seam failure instead of the plan's assumed gate 1/2/3, since gate 1 and gate 2 do not force sealed_record to None by design — Re-derived against the live tree per binding_constraints Measurement beats this plan
 - [Phase 14]: Leg 2's RED capture disabled the actual blocking condition (pass_refused or not clock_usable or provenance_seam_failed) rather than mutating a gate-1 path, since gate 1 was never blocking — Substitutes the plan's suggested stronger control for the paths that are actually real
+- [Phase 14-07]: V1-12 recorded as requires-developer-disposition (closest of 4 allowed closure-record values, not accept/discharged): developer's 'Pin by test' ruling directs a fix that remains unimplemented and unplanned; follow-up plan needed, not yet authored.
+- [Phase 14-07]: DEBT-02 not ticked: 14-DEBT-CLOSURE.md's evidence shows V1-12 is neither discharged nor accepted, so one of ten still-true-and-actionable items remains outstanding; requirements.mark-complete not invoked for this plan, per its own binding constraint.
 
 ### Pending Todos
 
@@ -417,7 +420,7 @@ New decisions accumulate below this line as the next milestone executes.
 
   This is the failure shape CLAUDE.md § "Threat models: a mitigation must name what enforces it"
   was written about, located inside the gate that rule was invoked to build. **The live CERT-03
-  ruling is genuine and trips none of these defects** — its verbatim response is non-empty — so no
+  ruling is genuine and trips of these defects** — its verbatim response is non-empty — so no
   existing governance record is falsified. What is unreliable is the standing guarantee going
   forward.
 
@@ -460,7 +463,7 @@ New decisions accumulate below this line as the next milestone executes.
 
   **Update, plan 13-13 (2026-09-08):** closed **WR-01, WR-02, WR-04, WR-06 and WR-09** — five of
   `13-REVIEW.md`'s remaining WARNING findings — in
-  `tests/test_governance_coverage_phase_seven_security.py`, none of which changed `07-SECURITY.md`
+  `tests/test_governance_coverage_phase_seven_security.py`, of which changed `07-SECURITY.md`
   or any other planning document. WR-04 (a declared-unresolvable Finding manufacturing a `"test"`
   verdict): `_block_enforcement_kind`'s single `any(collected or declared)` check split into two,
   so a citation resolving only via `declared` now classifies `"unclassified"`, observed RED
@@ -516,7 +519,7 @@ New decisions accumulate below this line as the next milestone executes.
   `2c944f7202` plus the two test functions this wave added (plan `13-10`'s
   `test_a_developer_response_quoting_the_not_performed_marker_classifies_defect`, plan `13-13`'s
   `test_a_ragged_register_row_is_a_loud_failure`). **The live CERT-03 ruling in `13-09-SUMMARY.md`
-  is genuine and trips none of these defects, and was not re-opened, re-ruled, or treated as
+  is genuine and trips of these defects, and was not re-opened, re-ruled, or treated as
   suspect at any point across this entire gap-closure wave.** Whether Phase 13 is now complete,
   and whether GOV-01/GOV-03/GOV-04's requirement checkboxes now stand, is **re-verification's
   call, not this wave's** — `.planning/REQUIREMENTS.md` was not edited by any plan in this wave
@@ -559,7 +562,7 @@ New decisions accumulate below this line as the next milestone executes.
   2026-09-07 in commit `e98da87785`**, the same day it was opened — both blocks re-measured and
   replaced, each invented spelling preserved once inside its own dated correction note, plus a
   top-of-document amendment. Counts (3 and 5) re-collected and unmoved; GOV-02/SC2 unaffected. Note
-  that the 2026-09-08 pass-2 verification report nonetheless described this as unfixed in four
+  that the 2026-09-08 pass-2 verification report theless described this as unfixed in four
   places; that was corrected in `a4345be01d` and is recorded in the entry above. Original detail
   retained: (opened 2026-09-07, non-blocking). Site 2 (~line 279) quoted
   `test_the_impure_module_probe_rejects_an_impure_module`; the real third collected test is
@@ -578,7 +581,7 @@ New decisions accumulate below this line as the next milestone executes.
   2026-09-07T21:35Z, recorded verbatim in
   `.planning/phases/13.1-anchor-durability/13.1-D7-02-SUPERSESSION-RECORD.md`: affirm the tags,
   update the 7 tests to pin the new reality as a *stronger* invariant (exactly the two authorised
-  evidence tags exist, the layer still creates none, any other ref or a missing tag turns the
+  evidence tags exist, the layer still creates , any other ref or a missing tag turns the
   suite red), recorded as a new dated ruling that supersedes D7-02 prospectively without
   re-opening it. Plan `13.1-02` updated all seven tests accordingly --
   `tests/test_stream_anchor_reachability_guard.py::test_the_aa4_stream_passes_for_a_different_measured_reason_than_ruby_and_cpp3`,
@@ -644,7 +647,7 @@ New decisions accumulate below this line as the next milestone executes.
   Anyone maintaining this repository should treat that worktree as load-bearing.
 
   The developer re-opened D7-02 themselves on 2026-09-03 and selected "Enforce, don't repair —
-  create no ref"; **no reason was stated and none is inferred.** The exposure is now continuously
+  create no ref"; **no reason was stated and is inferred.** The exposure is now continuously
   detected by `tests/test_stream_anchor_reachability_guard.py`, naming
   `::test_every_recorded_stream_anchor_still_matches_measured_reality` and
   `::test_every_pinned_stream_commit_is_still_present_in_the_object_store`. The exposure itself is
@@ -685,10 +688,12 @@ New decisions accumulate below this line as the next milestone executes.
   recommendation (`07-ANCHOR-FRAGILITY-RECOMMENDATION.md`) and the § 5 question — *should local
   anchor refs be created for the Ruby and C++ commits, making the v2.0 evidence base gc-safe?* —
   and explicitly chose "Decline to rule now". Recorded verbatim under Task 3's own heading in
-  `07-10-SUMMARY.md`, with no reason stated and none inferred. Per D3-29/D4-15's completion
+  `07-10-SUMMARY.md`, with no reason stated and inferred. Per D3-29/D4-15's completion
   semantics this is terminal, not pending: the question is closed unanswered and does not block
   Phase 7, which completed at 10/10 plans. The anchor fragility itself stands reported and
   unrepaired — see the live operational exposure recorded at the top of this section.
+
+- OPEN (V1-12/N4, Phase 14): developer ruled 'Pin by test' on 2026-09-08 (14-02-SUMMARY.md), directing a test pinning validate_evidence_record's own correctness. Not implemented in any Phase 14 plan; no test exists (verified 14-07). A follow-up plan is needed to author it. DEBT-02 is not complete until this is discharged or re-dispositioned. Not a re-opened ruling -- the ruling stands; only its engineering follow-through is outstanding.
 
 ### Quick Tasks Completed
 
@@ -720,8 +725,8 @@ frontmatter field, which is the field the scanner reads. Known deferred items at
 
 ## Session Continuity
 
-Last session: 2026-09-08T17:01:08.240Z
-Stopped at: Completed 14-06-PLAN.md
+Last session: 2026-09-08T17:38:13.396Z
+Stopped at: Completed 14-07-PLAN.md -- phase's engineering closed; V1-12 outstanding, requires-developer-disposition, needs a follow-up plan; DEBT-02 not complete
 criticals -- closed in `tests/test_governance_coverage_phase_seven_security.py`, plus WR-03/WR-08;
 `T-7-21` declared unclassifiable in `07-SECURITY.md`'s Finding 3, recorded not repaired per
 D13-03. All six CR-01..CR-06 criticals now closed. Plans 13-13/13-14 remain.)

@@ -177,19 +177,48 @@ def _inside_any_span(position: int, spans: tuple[tuple[int, int], ...]) -> bool:
     return any(start <= position < end for start, end in spans)
 
 
+_COMMAND_ARG_CITATION_PATTERN: Final[re.Pattern[str]] = re.compile(
+    rf"(?P<file>{_FILE_PATH_PATTERN})::(?P<name>test_[a-z0-9_]+)"
+)
+
+
+def _command_span_citations(cell_text: str) -> frozenset[tuple[str | None, str]]:
+    """`path::name` pairs passed as arguments inside `cell_text`'s command backtick spans.
+    These are real citations of real functions -- the command form (recognised by
+    `_command_backtick_spans`) is a *classification* fact that Task 2's
+    `_cell_has_command_citation` acts on, not a licence for the resolver to skip the name the
+    command names. Measured against the live register before this existed: two genuine,
+    resolvable citations
+    (`test_no_real_credential_or_key_material_in_the_repository`,
+    `test_suite_wide_network_capable_imports_are_confined`, both `T-7-13`'s `07-10` block) sat
+    inside this exact hole. Only a full `path::name` pairing is recovered here -- a bare
+    `test_`-prefixed word inside a command (a filename fragment, a `-k` needle) is not, because
+    it never matches this pattern's `::` requirement."""
+    found: set[tuple[str | None, str]] = set()
+    for start, end in _command_backtick_spans(cell_text):
+        for match in _COMMAND_ARG_CITATION_PATTERN.finditer(cell_text[start:end]):
+            found.add((match.group("file"), match.group("name")))
+    return frozenset(found)
+
+
 def _cell_citations(
     cell_text: str, module_stems: frozenset[str]
 ) -> frozenset[tuple[str | None, str]]:
-    """Every test-name citation in one mitigation cell, as `(file_or_none, name)` pairs. Scans
-    left to right, tracking the last `tests/*.py` path seen; a `test_[a-z0-9_]+` match bound to
-    that path (immediately preceded by `::`, or directly adjacent to the path itself) is emitted
-    as `(current_file, name)`; any other match is emitted as `(None, name)`. Excludes a match
-    equal to a real module stem (a bare file mention, not a function citation), a match
-    immediately followed by `*` (a naming-convention glob mention), and any match lexically
-    inside a command backtick span -- those are shell-command citations, classified separately.
-    This is the one place the analog's simpler citation extractor is extended rather than
-    pasted: Phase 7's cells carry bare `::name` continuations and embedded multi-file command
-    citations that a document-wide, file-unaware scan cannot tell apart."""
+    """Every test-name citation in one mitigation cell, as `(file_or_none, name)` pairs --
+    the union of two sources. First, a left-to-right positional scan, tracking the last
+    `tests/*.py` path seen; a `test_[a-z0-9_]+` match bound to that path (immediately preceded
+    by `::`, or directly adjacent to the path itself) is emitted as `(current_file, name)`; any
+    other match is emitted as `(None, name)`. This scan excludes a match equal to a real module
+    stem (a bare file mention, not a function citation), a match immediately followed by `*` (a
+    naming-convention glob mention), and any match lexically inside a command backtick span --
+    a bare `test_`-prefixed word inside a command (a filename fragment, a `-k` needle) must not
+    be mistaken for a citation by the scan. Second, `_command_span_citations`: a `path::name`
+    pair written as a pytest *argument* inside a command span is nonetheless a citation of a
+    real function, and is resolved here rather than dropped -- measured against the live
+    register, two genuine, resolvable citations were inside that exact hole before this union
+    existed. This is the one place the analog's simpler citation extractor is extended rather
+    than pasted: Phase 7's cells carry bare `::name` continuations and embedded multi-file
+    command citations that a document-wide, file-unaware scan cannot tell apart."""
     command_spans = _command_backtick_spans(cell_text)
     citations: set[tuple[str | None, str]] = set()
     current_file: str | None = None
@@ -213,6 +242,7 @@ def _cell_citations(
             current_file is not None and preceding.endswith(current_file)
         )
         citations.add((current_file if bound else None, name))
+    citations |= _command_span_citations(cell_text)
     return frozenset(citations)
 
 
@@ -268,7 +298,7 @@ def _finding_subsections(findings_section_text: str) -> tuple[str, ...]:
     return tuple(sections)
 
 
-@lru_cache(maxsize=None)
+@lru_cache(maxsize=8)
 def _declared_unresolvable(document_text: str) -> frozenset[str]:
     """The `test_*` identifiers named inside a `### Finding` subsection whose own text declares
     the citation unresolved/unresolvable -- detected by the keyword `unresolv`, never a
@@ -333,11 +363,14 @@ def test_every_phase_seven_security_test_citation_resolves() -> None:
 
 
 def test_the_phase_seven_citation_resolver_can_actually_fire() -> None:
-    """D10-04/D11-02's mandatory non-vacuity control, reproduced Phase-7-shaped. Six legs: the
+    """D10-04/D11-02's mandatory non-vacuity control, reproduced Phase-7-shaped. Eight legs: the
     analog's four (invented prefixed name, real name, invented unprefixed name, stem-versus-
-    function discrimination), plus a fifth proving the Findings pin is checked in both
-    directions, plus a sixth proving the bare `::name` continuation form binds to the file named
-    earlier in the same cell."""
+    function discrimination), a fifth proving the Findings pin is checked in both directions, a
+    sixth proving the bare `::name` continuation form binds to the file named earlier in the
+    same cell, a seventh (CR-04) proving an invented name written as a `path::name` pytest
+    argument *inside* a command span is extracted and reported unresolved, and an eighth proving
+    the recovery does not over-correct: a command span naming a real test file with no `::name`
+    pairing, plus a bare module-stem mention outside the span, still contributes no citation."""
     stems = _test_module_stems()
     collected = _all_collected_test_function_names()
 
@@ -349,7 +382,7 @@ def test_the_phase_seven_citation_resolver_can_actually_fire() -> None:
         f"leg 1 failed: an invented citation was not reported unresolved (got {unresolved_1})"
     )
 
-    real_name = sorted(collected)[0]
+    real_name = min(collected)
     real_cell = f"the enforcing check is `{real_name}`, which genuinely exists."
     cited_2 = _cell_citations(real_cell, stems)
     unresolved_2 = frozenset(name for _, name in cited_2 if name not in collected)
@@ -363,7 +396,7 @@ def test_the_phase_seven_citation_resolver_can_actually_fire() -> None:
     unresolved_3 = frozenset(name for _, name in cited_3 if name not in collected)
     assert unresolved_3 == frozenset({invented_unprefixed}), unresolved_3
 
-    stem = sorted(stems)[0]
+    stem = min(stems)
     stem_cell = f"`tests/{stem}.py::{real_name}` and also the module `{stem}`."
     cited_4 = _cell_citations(stem_cell, stems)
     cited_names_4 = {name for _, name in cited_4}
@@ -392,6 +425,32 @@ def test_the_phase_seven_citation_resolver_can_actually_fire() -> None:
     assert cited_6 == frozenset(
         {(f"tests/{stem}.py", real_name), (f"tests/{stem}.py", other_real_name)}
     ), cited_6
+
+    # Leg 7 (CR-04, the fail-open direction): an invented name written as a `path::name`
+    # pytest argument inside a command span is extracted and reported unresolved -- this is
+    # the leg that would have caught the defect.
+    invented_command_arg = "test_a_control_that_was_never_written"
+    command_cell = (
+        f"enforced by `./.venv/Scripts/python.exe -m pytest -q "
+        f"tests/{stem}.py::{invented_command_arg} -x` staying green"
+    )
+    cited_7 = _cell_citations(command_cell, stems)
+    assert cited_7 == frozenset({(f"tests/{stem}.py", invented_command_arg)}), cited_7
+    unresolved_7 = frozenset(name for _, name in cited_7 if name not in collected)
+    assert unresolved_7 == frozenset({invented_command_arg}), (
+        f"leg 7 failed: an invented path::name citation inside a command span was not "
+        f"reported unresolved (got {unresolved_7})"
+    )
+
+    # Leg 8 (the non-over-correction direction): a command span naming a real test file with
+    # no `::name` pairing, plus a bare `test_`-prefixed word that is a module stem, still
+    # contributes no citation -- the positional scan's span exclusion is intact.
+    no_pairing_cell = f"`git diff --quiet -- tests/{stem}.py` exits 0, and also `{stem}`."
+    cited_8 = _cell_citations(no_pairing_cell, stems)
+    assert cited_8 == frozenset(), (
+        f"leg 8 failed: a command span with no ::name pairing plus a bare module-stem "
+        f"mention contributed a citation (got {cited_8})"
+    )
 
 
 # --- Task 2: the three-way enforcement-kind classifier ------------------------------------
@@ -490,7 +549,7 @@ def test_the_enforcement_kind_classifier_fires_on_each_kind_and_on_none_of_them(
     the real register's own census is non-vacuous."""
     stems = _test_module_stems()
     collected = _all_collected_test_function_names()
-    real_name = sorted(collected)[0]
+    real_name = min(collected)
 
     def _synthetic_row(threat_id: str, disposition: str, mitigation: str) -> tuple[str, ...]:
         return (

@@ -565,27 +565,125 @@ def _findings_declared_unclassifiable_row_ids(document_text: str) -> frozenset[s
     return frozenset(ids)
 
 
-def _row_enforcement_kind(
-    row_cells: tuple[str, ...], module_stems: frozenset[str], collected: frozenset[str]
-) -> str:
-    """Classifies one register row into exactly one of `"test"`, `"command"`, `"accept"`,
-    `"unclassified"`, in that precedence order: `accept` first, from the Disposition cell
-    (located by header-derived column position, matched case-insensitively); then `test`, if the
-    Mitigation Plan cell cites at least one name that is collected or already a declared
-    Finding; then `command`, if that cell carries a shell-command backtick span; else
-    `unclassified` -- D13-04's fail-closed rule made executable."""
-    header = _real_header_cells()
-    disposition = row_cells[_column_index(header, "Disposition")].strip().lower()
-    if disposition == "accept":
-        return "accept"
+_PLAN_BLOCK_PATTERN: Final[re.Pattern[str]] = re.compile(r"\*\*(?P<plan>07-\d{2}):\*\*")
 
-    mitigation = _mitigation_cell(row_cells, header)
-    citations = _cell_citations(mitigation, module_stems)
-    declared = _declared_unresolvable(_security_document_text())
+
+def _plan_blocks(mitigation_cell: str) -> tuple[tuple[str, str], ...]:
+    """Each `**07-NN:**`-labelled block of an aggregate `Mitigation Plan` cell, as `(plan, text)`
+    pairs. The delimiter is the plan label, never `<br><br>` -- the register's own note above the
+    threat table states the transcription convention ("every plan's own cell is transcribed
+    verbatim below, labelled by plan"), and a single plan's own cell can itself contain a
+    `<br><br>`. A cell carrying no plan label at all (a row cited by exactly one plan) is returned
+    as one block whose plan is the empty string. Measured, re-derived at task time rather than
+    quoted from the plan: 91 blocks total over the live register's 53 rows -- exactly
+    `07-SECURITY.md`'s own frontmatter `threats_total`."""
+    marks = list(_PLAN_BLOCK_PATTERN.finditer(mitigation_cell))
+    if not marks:
+        return (("", mitigation_cell),)
+    bounds = [m.start() for m in marks] + [len(mitigation_cell)]
+    return tuple(
+        (marks[i].group("plan"), mitigation_cell[bounds[i] : bounds[i + 1]])
+        for i in range(len(marks))
+    )
+
+
+def _block_enforcement_kind(
+    block_text: str,
+    disposition_cell: str,
+    module_stems: frozenset[str],
+    collected: frozenset[str],
+    declared: frozenset[str],
+) -> str:
+    """Classifies one `(plan, text)` block into exactly one of `"test"`, `"command"`,
+    `"accept"`, `"unclassified"`, in that precedence order: `accept` first, from the row's shared
+    Disposition cell; then `test`, if this block's own text cites at least one name that is
+    collected or already a declared Finding; then `command`, if this block's own text carries a
+    shell-command backtick span with its own assertion; else `unclassified`. This is D13-04's
+    fail-closed rule made executable at plan-time-cell granularity rather than at row granularity
+    (CR-06).
+
+    WR-03: the disposition cell is split on `/` and `,`, and each part stripped and lowered;
+    `accept` is returned only when the resulting set is exactly `{"accept"}`. A compound cell such
+    as `T-7-21`'s `accept / mitigate` cannot be resolved to one kind at the granularity the cell is
+    written at, so it returns `unclassified` rather than falling through to whatever the block's
+    own text happens to cite -- failing closed is the only honest answer for a cell that names two
+    answers at once.
+
+    WR-08: `declared` arrives as a parameter. No module-level read of the real document occurs
+    inside this function, so a synthetic caller controls its own declared-unresolvable set instead
+    of being silently classified against `07-SECURITY.md`'s real Findings.
+    """
+    dispositions = {
+        part.strip()
+        for part in re.split(r"[/,]", disposition_cell.strip().lower())
+        if part.strip()
+    }
+    if dispositions == {"accept"}:
+        return "accept"
+    if "accept" in dispositions:
+        # A compound disposition cannot be classified as one kind at plan-block granularity
+        # either -- see the measured T-7-21 case in 13-REVIEW.md's WR-03.
+        return "unclassified"
+
+    citations = _cell_citations(block_text, module_stems)
     if any(name in collected or name in declared for _, name in citations):
         return "test"
-    if _cell_has_command_citation(mitigation):
+    if _cell_has_command_citation(block_text):
         return "command"
+    return "unclassified"
+
+
+_ROW_KIND_PRECEDENCE: Final[tuple[str, ...]] = ("accept", "test", "command")
+
+
+def _row_enforcement_kind(
+    row_cells: tuple[str, ...],
+    module_stems: frozenset[str],
+    collected: frozenset[str],
+    header_cells: tuple[str, ...] | None = None,
+    declared: frozenset[str] | None = None,
+) -> str:
+    """Classifies one register row as the rollup of its own per-plan-time mitigation blocks
+    (CR-06), never as a single aggregate unit. `_plan_blocks` splits the row's Mitigation Plan
+    cell on the register's own `**07-NN:**` label convention, and `_block_enforcement_kind`
+    classifies each resulting block individually, with the row's one shared Disposition cell
+    passed to every one of them.
+
+    Rollup rule: `unclassified` if *any* block is `unclassified` -- a green verdict driven by one
+    enforced block must never hide an unenforced sibling, which is exactly how the pre-fix `any()`
+    roll-up let nine empty `07-01`..`07-09` blocks hide beneath one real `07-10` citation.
+    Otherwise, where more than one genuine kind is present across the row's blocks, the row takes
+    the *weakest* one present: `_ROW_KIND_PRECEDENCE` is scanned from its weak end (`command`)
+    toward its strong end (`accept`), returning the first kind actually present -- so a row mixing
+    a command-only block with a test-citing block is described by its weaker `command` control,
+    never inflated by its stronger `test` sibling. This is why the old `any()` roll-up was wrong in
+    the first place: `CLAUDE.md`'s rule is per-cell, and the register's own accounting
+    (`threats_total: 91`) is per plan, not per distinct threat identifier.
+
+    `header_cells` and `declared` default to `None` and, when omitted, are each resolved from the
+    real document at call time (`_header_cells(_security_document_text())` and
+    `_declared_unresolvable(_security_document_text())` respectively) -- so the two real call
+    sites (`_enforcement_kind_census`, `_unclassified_row_ids`) are unchanged in behaviour. A
+    caller may instead pass an explicit synthetic header and an explicit synthetic declared set
+    (WR-08), so a synthetic control is never interpreted against the real register's column order
+    or the real document's Findings.
+    """
+    if header_cells is None:
+        header_cells = _header_cells(_security_document_text())
+    if declared is None:
+        declared = _declared_unresolvable(_security_document_text())
+
+    disposition_cell = row_cells[_column_index(header_cells, "Disposition")]
+    mitigation = _mitigation_cell(row_cells, header_cells)
+    kinds = [
+        _block_enforcement_kind(text, disposition_cell, module_stems, collected, declared)
+        for _, text in _plan_blocks(mitigation)
+    ]
+    if "unclassified" in kinds:
+        return "unclassified"
+    for kind in reversed(_ROW_KIND_PRECEDENCE):
+        if kind in kinds:
+            return kind
     return "unclassified"
 
 
@@ -633,19 +731,38 @@ def test_every_phase_seven_register_row_is_one_of_the_three_enforcement_kinds() 
 
 
 def test_the_enforcement_kind_classifier_fires_on_each_kind_and_on_none_of_them() -> None:
-    """D10-04/D11-02's mandatory non-vacuity control for the three-way classifier. Eight legs:
-    one synthetic row of each recognised kind classifies as that kind; a synthetic row shaped
-    like `T-7-52` (a checkpoint task type plus an `autonomous: false` frontmatter mention --
-    neither a test, a command, nor an `accept`) classifies `unclassified`; the `accept`
-    precedence holds even when an `accept` row's own rationale contains a genuinely resolvable
-    `test_` name; a seventh leg (CR-05) proves a command named as the *threat* rather than as
-    the control -- CR-05's own `git clean -fd` risk mention -- classifies `unclassified`; an
-    eighth leg proves an assertion word lying beyond the command's own sentence boundary does
-    not satisfy the detector (the window is bounded, not merely split on `;`); and the real
-    register's own census is non-vacuous."""
+    """D10-04/D11-02's mandatory non-vacuity control for the three-way classifier, now driven at
+    plan-block granularity (CR-06). Every synthetic row is classified against a synthetic header
+    and an explicit (empty) declared set built in this test body, never the real document's (WR-08)
+    -- so a reordered real header or a new real Finding cannot silently change what a synthetic
+    control means. Twelve legs: one synthetic row of each recognised kind classifies as that kind;
+    a synthetic row shaped like `T-7-52` (a checkpoint task type plus an `autonomous: false`
+    frontmatter mention -- neither a test, a command, nor an `accept`) classifies `unclassified`;
+    the `accept` precedence holds even when an `accept` row's own rationale contains a genuinely
+    resolvable `test_` name; a seventh leg (CR-05) proves a command named as the *threat* rather
+    than as the control classifies `unclassified`; an eighth leg proves an assertion word lying
+    beyond the command's own sentence boundary does not satisfy the detector; a ninth leg (CR-06)
+    proves nine unenforced plan blocks hiding beneath one genuinely enforced tenth block classify
+    `unclassified`, and that `_plan_blocks` itself reports all ten blocks; a tenth leg proves the
+    rollup does not over-fire (three blocks each citing a resolvable test still classify `test`);
+    an eleventh and twelfth leg (WR-03) prove a compound `accept / mitigate` disposition fails
+    closed to `unclassified` while the plain lowercase and capitalised `accept` forms still
+    classify `accept`; and the real register's own census is non-vacuous."""
     stems = _test_module_stems()
     collected = _all_collected_test_function_names()
     real_name = min(collected)
+    other_real_name = sorted(collected)[1]
+
+    synthetic_header: tuple[str, ...] = (
+        "Threat ID",
+        "Category",
+        "Component",
+        "Plans",
+        "Disposition",
+        "Mitigation Plan",
+        "Status",
+    )
+    synthetic_declared: frozenset[str] = frozenset()
 
     def _synthetic_row(threat_id: str, disposition: str, mitigation: str) -> tuple[str, ...]:
         return (
@@ -658,18 +775,23 @@ def test_the_enforcement_kind_classifier_fires_on_each_kind_and_on_none_of_them(
             "closed",
         )
 
+    def _classify(row: tuple[str, ...]) -> str:
+        return _row_enforcement_kind(
+            row, stems, collected, synthetic_header, synthetic_declared
+        )
+
     test_row = _synthetic_row("T-99-01", "mitigate", f"enforced by `{real_name}`")
-    assert _row_enforcement_kind(test_row, stems, collected) == "test"
+    assert _classify(test_row) == "test"
 
     command_row = _synthetic_row(
         "T-99-02", "mitigate", "`git diff --quiet -- some/synthetic/file` exits 0"
     )
-    assert _row_enforcement_kind(command_row, stems, collected) == "command"
+    assert _classify(command_row) == "command"
 
     accept_row = _synthetic_row(
         "T-99-03", "accept", "the risk is taken deliberately; no control is written"
     )
-    assert _row_enforcement_kind(accept_row, stems, collected) == "accept"
+    assert _classify(accept_row) == "accept"
 
     checkpoint_row = _synthetic_row(
         "T-99-04",
@@ -677,14 +799,14 @@ def test_the_enforcement_kind_classifier_fires_on_each_kind_and_on_none_of_them(
         'Task 3 is `checkpoint:human-verify gate="blocking"`; the plan carries '
         "`autonomous: false`.",
     )
-    assert _row_enforcement_kind(checkpoint_row, stems, collected) == "unclassified"
+    assert _classify(checkpoint_row) == "unclassified"
 
     accept_with_test_name_row = _synthetic_row(
         "T-99-05",
         "accept",
         f"the risk is taken; unrelated to this rationale, `{real_name}` genuinely exists",
     )
-    assert _row_enforcement_kind(accept_with_test_name_row, stems, collected) == "accept"
+    assert _classify(accept_with_test_name_row) == "accept"
 
     # Leg 7 (CR-05): a command named as the threat rather than as the control -- CR-05's own
     # synthetic cell, reproduced verbatim -- classifies unclassified, not command.
@@ -694,7 +816,7 @@ def test_the_enforcement_kind_classifier_fires_on_each_kind_and_on_none_of_them(
         "The risk is that a stray `git clean -fd` would destroy the worktree; nothing "
         "prevents it.",
     )
-    assert _row_enforcement_kind(cr05_risk_mention_row, stems, collected) == "unclassified", (
+    assert _classify(cr05_risk_mention_row) == "unclassified", (
         "CR-05 leg failed: a command named as the threat rather than as the control still "
         "classified command"
     )
@@ -707,12 +829,56 @@ def test_the_enforcement_kind_classifier_fires_on_each_kind_and_on_none_of_them(
         "mitigate",
         "`git clean -fd` would be destructive. The command is asserted to exit 0 elsewhere.",
     )
-    assert (
-        _row_enforcement_kind(assertion_beyond_sentence_row, stems, collected) == "unclassified"
-    ), (
+    assert _classify(assertion_beyond_sentence_row) == "unclassified", (
         "sentence-boundary leg failed: an assertion word beyond the command's own sentence "
         "satisfied the detector"
     )
+
+    # Leg 9 (CR-06): nine unenforced 07-01 blocks plus one genuinely-enforced 07-10 block
+    # classify unclassified, not test -- and _plan_blocks itself must report all ten blocks, so
+    # the fail-open this leg exists to close cannot resurface as a rollup-counting bug instead.
+    cr06_mitigation = "**07-01:** no control is named at all <br><br> " * 9 + (
+        f"**07-10:** `{real_name}`"
+    )
+    cr06_row = _synthetic_row("T-99-08", "mitigate", cr06_mitigation)
+    assert _classify(cr06_row) == "unclassified", (
+        "CR-06 leg failed: nine unenforced plan blocks hid beneath one enforced sibling"
+    )
+    assert len(_plan_blocks(cr06_mitigation)) == 10, (
+        f"CR-06 leg failed: expected ten plan blocks, got {len(_plan_blocks(cr06_mitigation))}"
+    )
+
+    # Leg 10 (the non-over-correction direction): three blocks, each citing a resolvable test,
+    # classify test -- proves the rollup keys on an unenforced block and not merely on more than
+    # one block being present.
+    three_test_mitigation = (
+        f"**07-01:** `{real_name}` <br><br> "
+        f"**07-02:** `{other_real_name}` <br><br> "
+        f"**07-03:** `{real_name}`"
+    )
+    three_test_row = _synthetic_row("T-99-09", "mitigate", three_test_mitigation)
+    assert _classify(three_test_row) == "test", (
+        "over-correction leg failed: three genuinely test-enforced blocks did not classify test"
+    )
+
+    # Legs 11-12 (WR-03): a compound disposition fails closed; the plain lowercase and
+    # capitalised forms still classify accept.
+    compound_row = _synthetic_row(
+        "T-99-10", "accept / mitigate", "the risk is taken; no control is written"
+    )
+    assert _classify(compound_row) == "unclassified", (
+        "WR-03 leg failed: a compound accept / mitigate disposition did not fail closed"
+    )
+
+    lowercase_accept_row = _synthetic_row(
+        "T-99-11", "accept", "the risk is taken deliberately; no control is written"
+    )
+    assert _classify(lowercase_accept_row) == "accept"
+
+    capitalised_accept_row = _synthetic_row(
+        "T-99-12", "Accept", "the risk is taken deliberately; no control is written"
+    )
+    assert _classify(capitalised_accept_row) == "accept"
 
     census = _enforcement_kind_census()
     real_row_count = len(_register_rows(_security_document_text()))

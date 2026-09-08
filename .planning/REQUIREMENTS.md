@@ -120,13 +120,13 @@ for the *continuous* check that would have caught it.
       with its own enforcing check, or re-dispositioned to `accept` with a written rationale. No item
       is left in the ambiguous state that made DEBT-01 necessary
 
-      *(Not yet complete after plan 14-05: this plan discharges V1-03 (W2) only, one of ten
-      still-true-and-actionable items. `ROADMAP.md`'s Phase 14 plan list still names plan
-      `14-06-PLAN.md` (W1's gate) and `14-07-PLAN.md` (the final 19-row disposition record) as
-      DEBT-02 work not yet executed. `requirements.mark-complete` ticked this box automatically
-      when this plan's frontmatter listed `DEBT-02` among its requirements; corrected here per the
-      known SDK behavior of checking a multi-plan requirement box on the first contributing plan
-      rather than the last.)*
+      *(Not yet complete after plan 14-06: plans 14-01 through 14-06 together discharge V1-02
+      (W1), V1-03 (W2), and V1-04/V1-05 (W3/W4) -- three of ten still-true-and-actionable items.
+      `ROADMAP.md`'s Phase 14 plan list still names plan `14-07-PLAN.md` (the final 19-row
+      disposition record) as outstanding DEBT-02 work. `requirements.mark-complete` ticked this
+      box automatically again on this plan (14-06), exactly as it did on plan 14-05 -- corrected
+      here per the same known SDK behavior of checking a multi-plan requirement box on the first
+      contributing plan rather than the last.)*
 
   *(Corrected 2026-09-08: this section's earlier count, and the source-table row above
   naming it, were accurate when authored 2026-09-03: eleven items remained then. Phase 12

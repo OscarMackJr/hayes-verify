@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: Maintenance/Cleanup
 status: executing
-stopped_at: Completed 14-05-PLAN.md
-last_updated: "2026-09-08T16:38:36.678Z"
+stopped_at: Completed 14-06-PLAN.md
+last_updated: "2026-09-08T17:01:08.258Z"
 last_activity: 2026-09-08
 progress:
   total_phases: 15
   completed_phases: 14
   total_plans: 135
-  completed_plans: 134
-  percent: 99
+  completed_plans: 135
+  percent: 100
 ---
 
 # Project State
@@ -31,7 +31,7 @@ re-presented. Phases continue from 10.
 
 Phase: 14 (v1-0-debt-triage) — EXECUTING
 CLOSED pending re-verification
-Plan: 6 of 7
+Plan: 7 of 7
 Status: Ready to execute
 `13-REVIEW.md`'s findings are now dispositioned. Plan 13-10 closed CR-01/CR-02/CR-03 (the
 certification-recommendation gate file) plus five hygiene findings; plan 13-11 closed CR-04/CR-05
@@ -277,6 +277,7 @@ Last activity: 2026-09-08
 | Phase 14 P03 | 30min | 2 tasks | 2 files |
 | Phase 14 P04 | 35min | 2 tasks | 2 files |
 | Phase 14 P05 | 45min | 3 tasks | 3 files |
+| Phase 14 P06 | 40min | 2 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -368,6 +369,8 @@ New decisions accumulate below this line as the next milestone executes.
 - [Phase 14-04]: Both V1-08 allowlists reject the 'no recorded reason found' fallback -- all 7 entries carry a tree-derived reason (handoff.md:25 four-module D8 scope + each module's own docstring); aa4_run_record_sink is asymmetric between the two allowlists by design (D8-reviewed, no reason-code prefix)
 - [Phase 14]: Phase 14 Plan 05: reorder RED capture fires leg 1 (literal-pinned constant), not leg 3 (emission order) -- Task 1's derivation makes emission self-consistent with a monkeypatched CHECK_NAMES; determined empirically per plan instruction, not assumed
 - [Phase 14]: Phase 14 Plan 05: V1-03 (W2) discharged both halves -- test_the_launcher_emits_check_names_in_order_and_each_is_in_the_schema_enum (forward) and test_every_governed_check_enum_value_is_emitted_by_exactly_one_module (reverse, exact equality not subset)
+- [Phase 14]: Task 1's Leg 2 drives gate 3 (result_aggregation), clock-seam, and provenance-seam failure instead of the plan's assumed gate 1/2/3, since gate 1 and gate 2 do not force sealed_record to None by design — Re-derived against the live tree per binding_constraints Measurement beats this plan
+- [Phase 14]: Leg 2's RED capture disabled the actual blocking condition (pass_refused or not clock_usable or provenance_seam_failed) rather than mutating a gate-1 path, since gate 1 was never blocking — Substitutes the plan's suggested stronger control for the paths that are actually real
 
 ### Pending Todos
 
@@ -717,8 +720,8 @@ frontmatter field, which is the field the scanner reads. Known deferred items at
 
 ## Session Continuity
 
-Last session: 2026-09-08T16:38:36.653Z
-Stopped at: Completed 14-05-PLAN.md
+Last session: 2026-09-08T17:01:08.240Z
+Stopped at: Completed 14-06-PLAN.md
 criticals -- closed in `tests/test_governance_coverage_phase_seven_security.py`, plus WR-03/WR-08;
 `T-7-21` declared unclassifiable in `07-SECURITY.md`'s Finding 3, recorded not repaired per
 D13-03. All six CR-01..CR-06 criticals now closed. Plans 13-13/13-14 remain.)

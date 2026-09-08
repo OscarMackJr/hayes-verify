@@ -366,3 +366,13 @@ None -- no external service configuration required.
 ---
 *Phase: 13-governance-coverage*
 *Completed: 2026-09-08*
+
+## Self-Check: PASSED
+
+- FOUND: `tests/test_governance_coverage_phase_seven_security.py`
+- FOUND: `.planning/phases/13-governance-coverage/13-11-SUMMARY.md`
+- FOUND commit: `1b5ef85c85` (Task 1)
+- FOUND commit: `63e7fd8a6a` (Task 2)
+- FOUND commit: `fb930ffbe1` (Task 3)
+- FOUND commit: `4b6fd95ce7` (span-count comment correction, self-caught before this SUMMARY)
+- FOUND commit: `ef425d4c8a` (this SUMMARY)

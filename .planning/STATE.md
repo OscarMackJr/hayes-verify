@@ -2,9 +2,9 @@
 gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: Maintenance/Cleanup
-status: verifying
-stopped_at: Completed 14-07-PLAN.md -- phase's engineering closed; V1-12 outstanding, requires-developer-disposition, needs a follow-up plan; DEBT-02 not complete
-last_updated: "2026-09-08T17:38:29.439Z"
+status: executing
+stopped_at: "Completed 14-09-PLAN.md -- CR-01 fence-awareness closed, WR-02 documented as accepted fail-closed residual; next: plan 14-10"
+last_updated: "2026-09-08T20:42:24.315Z"
 last_activity: 2026-09-08
 progress:
   total_phases: 15
@@ -31,8 +31,14 @@ re-presented. Phases continue from 10.
 
 Phase: 14 (v1-0-debt-triage) — EXECUTING
 CLOSED pending re-verification
-Plan: 7 of 7
-Status: Phase complete — ready for verification
+Plan: 10 of 11 — gap closure, waves 9-11 (plans 14-01..14-09 complete)
+Status: Ready to execute
+Plan 14-09 closed `14-REVIEW.md`'s CR-01 (`_checkpoint_sections` is now fence-aware -- a fenced
+block quoting `RULED` and `DEVELOPER RESPONSE (VERBATIM):` can no longer be parsed as a genuine
+second checkpoint section) and WR-02 (`_has_nonempty_response_after`'s first-occurrence-only
+semantics converted from an untested accident into a documented, tested, fail-closed residual).
+See `14-09-SUMMARY.md` for the RED/GREEN captures, the seven-leg before/after table, and the
+live phase-directory sweep proving no real SUMMARY's classification changed.
 `13-REVIEW.md`'s findings are now dispositioned. Plan 13-10 closed CR-01/CR-02/CR-03 (the
 certification-recommendation gate file) plus five hygiene findings; plan 13-11 closed CR-04/CR-05
 plus four hygiene findings in the phase-seven security gate file; plan 13-12 closed CR-06 (the
@@ -279,6 +285,7 @@ Last activity: 2026-09-08
 | Phase 14 P05 | 45min | 3 tasks | 3 files |
 | Phase 14 P06 | 40min | 2 tasks | 1 files |
 | Phase 14 P07 | 55min | 3 tasks | 2 files |
+| Phase 14 P09 | ~30min | 3 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -374,6 +381,8 @@ New decisions accumulate below this line as the next milestone executes.
 - [Phase 14]: Leg 2's RED capture disabled the actual blocking condition (pass_refused or not clock_usable or provenance_seam_failed) rather than mutating a gate-1 path, since gate 1 was never blocking — Substitutes the plan's suggested stronger control for the paths that are actually real
 - [Phase 14-07]: V1-12 recorded as requires-developer-disposition (closest of 4 allowed closure-record values, not accept/discharged): developer's 'Pin by test' ruling directs a fix that remains unimplemented and unplanned; follow-up plan needed, not yet authored.
 - [Phase 14-07]: DEBT-02 not ticked: 14-DEBT-CLOSURE.md's evidence shows V1-12 is neither discharged nor accepted, so one of ten still-true-and-actionable items remains outstanding; requirements.mark-complete not invoked for this plan, per its own binding constraint.
+- [Phase 14-09]: WR-02 kept first-occurrence-only (fail-closed); scanning every occurrence declined as it reproduces CR-01's fail-open shape
+- [Phase 14-09]: Two pre-existing E501 findings in Task 1's new test fixed inside Task 2's commit rather than deferred, since ruff-clean is one of Task 2's own acceptance criteria
 
 ### Pending Todos
 
@@ -725,8 +734,8 @@ frontmatter field, which is the field the scanner reads. Known deferred items at
 
 ## Session Continuity
 
-Last session: 2026-09-08T17:38:13.396Z
-Stopped at: Completed 14-07-PLAN.md -- phase's engineering closed; V1-12 outstanding, requires-developer-disposition, needs a follow-up plan; DEBT-02 not complete
+Last session: 2026-09-08T20:42:24.296Z
+Stopped at: Completed 14-09-PLAN.md -- CR-01 fence-awareness closed, WR-02 documented as accepted fail-closed residual; next: plan 14-10
 criticals -- closed in `tests/test_governance_coverage_phase_seven_security.py`, plus WR-03/WR-08;
 `T-7-21` declared unclassifiable in `07-SECURITY.md`'s Finding 3, recorded not repaired per
 D13-03. All six CR-01..CR-06 criticals now closed. Plans 13-13/13-14 remain.)

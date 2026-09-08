@@ -128,6 +128,17 @@ for the *continuous* check that would have caught it.
       here per the same known SDK behavior of checking a multi-plan requirement box on the first
       contributing plan rather than the last.)*
 
+      *(Still not complete after plan 14-09: 14-07's own final disposition record left V1-12
+      outstanding; plan 14-08 discharged it. Plans 14-09 through 14-11 (waves 9-11) are a
+      second, distinct gap-closure pass -- not new `tech_debt` items, but findings against the
+      phase's own governance gates (`14-REVIEW.md`). Plan 14-09 closed CR-01 (a fence-aware
+      `_checkpoint_sections`, plus the negative control its own suite lacked) and WR-02
+      (documented and tested as an accepted, fail-closed residual); `14-10-PLAN.md` and
+      `14-11-PLAN.md` are still outstanding. `requirements.mark-complete` ticked this box again
+      on this plan (14-09), the same known SDK behavior noted above -- corrected here rather
+      than left standing, since `STATE.md`'s own position record still reads "DEBT-02 not
+      complete" and this correction agrees with it.)*
+
   *(Corrected 2026-09-08: this section's earlier count, and the source-table row above
   naming it, were accurate when authored 2026-09-03: eleven items remained then. Phase 12
   discharged v1.0's W6 under its own named requirement LINT-03 on 2026-09-06, and the count

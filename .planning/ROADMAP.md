@@ -413,10 +413,10 @@ Plans:
 - [x] 14-07-PLAN.md -- DEBT-01/DEBT-02: 14-DEBT-CLOSURE.md's 19-row final disposition, the
       resolver that proves every named enforcing test exists, and the phase's one full-suite
       run (wave 7)
-- [ ] 14-08-PLAN.md -- DEBT-02 (gap closure): V1-12 discharged per the developer's 2026-09-08
+- [x] 14-08-PLAN.md -- DEBT-02 (gap closure): V1-12 discharged per the developer's 2026-09-08
       ruling -- the first tests ever to reference validate_evidence_record, proving its
       registry kwarg load-bearing by mutation control and by AST pin (wave 8)
-- [ ] 14-09-PLAN.md -- DEBT-02 (gap closure): CR-01 -- a fence-aware checkpoint-section
+- [x] 14-09-PLAN.md -- DEBT-02 (gap closure): CR-01 -- a fence-aware checkpoint-section
       scanner and the negative control its own suite lacked, plus WR-02's residual documented
       and pinned in both directions (wave 9)
 - [ ] 14-10-PLAN.md -- DEBT-02 (gap closure): WR-01's fence-aware closure-row parser, and
@@ -446,7 +446,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14
 | 11. Controls That Actually Enforce | v2.1 | 8/8 | Complete    | 2026-09-05 |
 | 12. Lint Enforcement | v2.1 | 18/18 | Complete    | 2026-09-06 |
 | 13. Governance Coverage | v2.1 | 14/14 | Complete    | 2026-09-08 |
-| 14. v1.0 Debt Triage | v2.1 | 7/7 | Executed -- not verified | - |
+| 14. v1.0 Debt Triage | v2.1 | 9/11 | In Progress|  |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

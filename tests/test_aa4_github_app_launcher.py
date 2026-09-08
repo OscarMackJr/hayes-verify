@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 from jsonschema import Draft202012Validator
 
+from hayes_verify import aa4_github_app_launcher as module
 from hayes_verify.aa4_github_app_launcher import (
     LAUNCH_CREDENTIAL_PROVIDER_UNAVAILABLE,
     LAUNCH_CREDENTIAL_PROVISIONING_FAILED,
@@ -50,9 +51,12 @@ _PERMISSION_DETAIL_KEY = {
 }
 
 
+def _governed_schema() -> dict:
+    return json.loads(SCHEMA.read_text(encoding="utf-8-sig"))
+
+
 def _validator() -> Draft202012Validator:
-    schema = json.loads(SCHEMA.read_text(encoding="utf-8-sig"))
-    return Draft202012Validator(schema)
+    return Draft202012Validator(_governed_schema())
 
 
 def _provenance() -> dict:
@@ -608,3 +612,37 @@ def test_well_formed_provenance_is_preserved_and_never_blocks():
     assert result["state"] == "READY_STATIC"
     assert LAUNCH_PROVENANCE_MALFORMED not in _codes(result)
     assert result["provenance"] == _provenance()
+
+
+# ---- V1-03 (W2), first half: Phase 1's own forward correspondence gate ------------------------
+
+
+def test_the_launcher_emits_check_names_in_order_and_each_is_in_the_schema_enum():
+    """Closes V1-03 (W2)'s first half (`14-DEBT-TRIAGE.md` row V1-03): Phase 1 is the only one of
+    the four governed modules whose emitted check names had nothing tying them to the schema.
+    This is the gate that would fail if the constant and the emission ever drift, the same
+    sentence `tests/test_aa4_real_evidence.py::test_check_names_are_accepted_by_the_shared_
+    schema_enum` uses for its own sibling.
+
+    Three legs:
+    1. Constant leg -- `CHECK_NAMES` equals a literal spelled here, not derived from the module.
+       Deriving the expected value from the module under test would be the tautology class this
+       repo has already shipped twice (T-1-19, T-1-22).
+    2. Schema leg -- every member of `CHECK_NAMES` is in the governed-result schema's own check
+       enum, read from `schemas/aa4_governed_result.schema.json` as an independent oracle.
+    3. Emission leg -- the names `build_github_app_binding` actually emits, in order, equal
+       `list(module.CHECK_NAMES)`.
+    """
+    # Leg 1: the constant, spelled as a literal -- not read from the module.
+    assert module.CHECK_NAMES == ("identity", "scope", "permissions", "credential")
+
+    # Leg 2: every member is in the schema's own check enum.
+    schema_enum = _governed_schema()["$defs"]["check"]["properties"]["check"]["enum"]
+    assert set(module.CHECK_NAMES) <= set(schema_enum)
+
+    # Leg 3: the emitted order matches CHECK_NAMES's order, and each emitted name is in the enum.
+    result = _build()
+    emitted = [entry["check"] for entry in result["checks"]]
+    assert emitted == list(module.CHECK_NAMES)
+    for name in emitted:
+        assert name in schema_enum

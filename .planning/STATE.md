@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: Maintenance/Cleanup
 status: executing
-stopped_at: Completed 14-01-PLAN.md
-last_updated: "2026-09-08T15:04:42.083Z"
+stopped_at: Completed 14-02-PLAN.md
+last_updated: "2026-09-08T15:43:09.647Z"
 last_activity: 2026-09-08
 progress:
   total_phases: 15
   completed_phases: 14
   total_plans: 135
-  completed_plans: 130
-  percent: 96
+  completed_plans: 131
+  percent: 97
 ---
 
 # Project State
@@ -31,7 +31,7 @@ re-presented. Phases continue from 10.
 
 Phase: 14 (v1-0-debt-triage) — EXECUTING
 CLOSED pending re-verification
-Plan: 2 of 7
+Plan: 3 of 7
 Status: Ready to execute
 `13-REVIEW.md`'s findings are now dispositioned. Plan 13-10 closed CR-01/CR-02/CR-03 (the
 certification-recommendation gate file) plus five hygiene findings; plan 13-11 closed CR-04/CR-05
@@ -273,6 +273,7 @@ Last activity: 2026-09-08
 | Phase 13 P13 (gap closure) | ~55min | 3 tasks | 1 files |
 | Phase 13 P14 (gap closure) | ~45min | 3 tasks | 4 files |
 | Phase 14 P01 | 25min | 2 tasks | 3 files |
+| Phase 14 P02 | ~40min | 3 tasks | 3 files |
 
 ## Accumulated Context
 
@@ -358,6 +359,7 @@ New decisions accumulate below this line as the next milestone executes.
 - [Plan 13-14, gap-closure wave 5 of 5 (13-10..13-14) for `13-REVIEW.md`, targeting `tests/test_governance_coverage_certification_recommendation.py` plus `.planning/phases/13-governance-coverage/13-VALIDATION.md`, `.planning/ROADMAP.md`, `.planning/STATE.md`, and a new `13-REVIEW-DISPOSITIONS.md`]: Closed **WR-05** -- the last of `13-REVIEW.md`'s twenty-three findings still open -- by rescoping `_claims_ruling_without_verbatim_marker` from an exact `RULING_HEADING`-string match to any `## `-level section whose heading contains `checkpoint` case-insensitively (new `_checkpoint_headed_sections` helper), with a control proving a fabricated approval under a *drifted* checkpoint heading now fires. The whole-document alternative was re-measured against the directory as it stands after this wave, not assumed from `13-REVIEW.md`'s plan-time figure: it fires on **five** genuine SUMMARYs today (`13-01`/`13-05`/`13-08`/`13-10`/`13-12`), up from the plan-time-measured three, because this wave's own `accept`-dense gap-closure SUMMARYs (`13-10`, `13-12`) added two more false positives; the checkpoint-scoped variant stayed clean at zero throughout. Wrote **`13-REVIEW-DISPOSITIONS.md`**, a standalone 23-row disposition record over every one of `13-REVIEW.md`'s findings: 21 `closed` with a named check (every symbol confirmed present by a scoped `grep -n` before the row was written), 1 `corrected` (IN-03), 1 `accept` with a stated reason (WR-10 -- a deliberate, non-bulk judgement naming its own control and the fail-closed direction it protects). Took **the phase's single remaining full-suite run**, in Task 1, immediately after the last code change: `1307 passed, 0 failed, 0 errors, 214.42s`, reconciled arithmetically against the 1305-passed baseline at commit `2c944f7202` plus the two test functions this wave added (plan `13-10`'s WR-10 control, plan `13-13`'s ragged-row gate) -- exact match. Made `13-VALIDATION.md` (append-only amendment, 27 insertions/0 deletions), `.planning/ROADMAP.md` (five gap-closure plan lines ticked, top-checklist outcome clause updated, Phase 13's own checkbox left `- [ ]`, line-ending profile re-confirmed unchanged at 446 CRLF/3 bare LF/2 bare CR via a targeted byte-level substitution script) and `.planning/STATE.md` (first Blockers/Concerns entry re-headed `RESOLVED` with a closing update paragraph, CERT-03's genuine-and-not-reopened statement preserved verbatim) all cite the review for the first time. One disclosed Rule-1 deviation, self-caught before commit: the rescoped function's first-draft docstring cited the literal string `RULING_HEADING` in prose, tripping the plan's own `inspect.getsource(...)`-must-print-`False` acceptance check -- reworded without the literal symbol name, no behaviour change. `13-REVIEW.md` and `.planning/REQUIREMENTS.md` both untouched; worktree baseline (7 pre-existing modified + 250 untracked) intact. **All 14 plans of Phase 13 (9 original + 5 gap-closure) now executed; all six CRITICALs closed in code; all 23 findings dispositioned in writing.** Phase completion and every GOV requirement status remain re-verification's call. Full record: `.planning/phases/13-governance-coverage/13-14-SUMMARY.md`.
 - [Phase 14]: Phase 14-01: D14-01 four-label vocabulary -- kept ROADMAP SC1's three labels and added already-closed-deliberately, since all nine closures were deliberate remediation or a specific developer ruling, not incidental — already-closed-incidentally means a phase working on something else happened to fix it -- none of the nine did. W6 was Phase 12's named LINT-03 target; the other eight were Lanes A-E's aimed remediation or a developer ruling. Disclosed as a finding about SC1's 2026-09-03 vocabulary predating Phase 12's 2026-09-06 W6 closure, per 14-DEBT-TRIAGE.md Section 2.
 - [Phase 14]: Phase 14-01: disclosure prose spells superseded count as "eleven" not the digit 11, to avoid re-tripping the plan's own digit-literal verify (roadmap_11_left / req_11_left) — The D13-09/D13-12 disclosure shape requires stating the superseded figure was 11. Writing it as a digit matched the same word-boundary/substring check the correction exists to satisfy, including one pre-existing ROADMAP Plans-list bullet quoting "11 remaining" to describe this task's own action. Spelling it "eleven" preserves meaning while passing the verify (roadmap_11_left: 0, req_11_left: 0, roadmap_10_present: 5).
+- [Phase 14]: D14-06: developer ruled all three Phase 14 judgement calls (V1-01 accept, V1-12 pin by test -- needs follow-up plan, V1-15 accept with residual stated); no fix implemented in plan 14-02
 
 ### Pending Todos
 
@@ -707,8 +709,8 @@ frontmatter field, which is the field the scanner reads. Known deferred items at
 
 ## Session Continuity
 
-Last session: 2026-09-08T15:04:42.054Z
-Stopped at: Completed 14-01-PLAN.md
+Last session: 2026-09-08T15:43:09.629Z
+Stopped at: Completed 14-02-PLAN.md
 criticals -- closed in `tests/test_governance_coverage_phase_seven_security.py`, plus WR-03/WR-08;
 `T-7-21` declared unclassifiable in `07-SECURITY.md`'s Finding 3, recorded not repaired per
 D13-03. All six CR-01..CR-06 criticals now closed. Plans 13-13/13-14 remain.)

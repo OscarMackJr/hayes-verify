@@ -979,3 +979,64 @@ def test_no_envelope_carries_an_evaluation_result_shape():
         assert not _contains_key(envelope, "result_state")
         assert envelope["state"] in ("READY_STATIC", "BLOCKED")
         assert envelope["state"] not in ("PASS", "FAIL", "WARNING", "NOT_EVALUATED")
+
+
+def test_envelope_by_code_keeps_every_contributing_checks_detail():
+    """T-3-37 (`14-DEBT-TRIAGE.md` row V1-16). The audit's own words: *"replacing `_merge_detail`
+    with last-write-wins leaves the full suite green -- nothing in tests/ reads
+    envelope['detail']['by_code']"*. This test is what makes that mutation loud.
+
+    Part 1 reads `envelope['detail']['by_code']` directly (confirmed at zero references anywhere
+    under `tests/` before this test existed) against the real D3-04 path: a committed-and-expired
+    authorization blocks before the fixture evidence seam is ever called, so all four dependent
+    checks (`provenance_stamp`, `contract_conformance`, `evidence_source`, `promotion_boundary`)
+    report `EVIDENCE_ACQUISITION_NOT_ATTEMPTED` from the same envelope, confirming the shared-code
+    case `_merge_detail`'s own docstring names is real and not hypothetical.
+
+    Part 2 exercises `_merge_detail` directly -- the same helper `acquire_governed_evidence`
+    itself calls -- with two checks contributing distinguishable, non-empty detail under one
+    shared code. The real D3-04 path cannot be used for this leg: production hard-codes `{}` as
+    every dependent check's detail on that path (`aa4_real_evidence.py:760-763`), so a mutation
+    that discards values while keeping keys would be indistinguishable from correct behaviour
+    there -- the natural fixture proves the shared-code shape exists (Part 1) but not that its
+    values survive (Part 2 is what proves that)."""
+    # Part 1: the real envelope, real shared code, real check names -- confirmed present under
+    # `by_code` and each key is a code the envelope's own `reasons` list actually carries.
+    envelope = _run(
+        authorization_provider=provider.CommittedAuthorizationSource(),
+        evidence_provider=_empty_evidence_seam(),
+    )
+    by_code = envelope["detail"]["by_code"]
+    assert by_code
+    reason_codes_present = {reason["code"] for reason in envelope["reasons"]}
+    for code in by_code:
+        assert code in reason_codes_present, f"by_code carries a code absent from reasons: {code}"
+
+    shared_code = module.EVIDENCE_ACQUISITION_NOT_ATTEMPTED
+    assert shared_code in by_code
+    # Literal, not derived from the same call that produced it (the tautology class this repo
+    # has already shipped twice).
+    assert set(by_code[shared_code]) == {
+        "provenance_stamp",
+        "contract_conformance",
+        "evidence_source",
+        "promotion_boundary",
+    }
+
+    # Part 2: distinguishable, non-empty detail under a shared code, driven through the actual
+    # production helper directly since the real envelope path's own hard-coded `{}` details
+    # cannot demonstrate value-survival.
+    synthetic_detail_by_code: dict[str, dict] = {}
+    module._merge_detail(
+        synthetic_detail_by_code, shared_code, "provenance_stamp", {"marker": "PROVENANCE-ONLY"}
+    )
+    module._merge_detail(
+        synthetic_detail_by_code, shared_code, "evidence_source", {"marker": "EVIDENCE-SOURCE-ONLY"}
+    )
+    assert set(synthetic_detail_by_code[shared_code]) == {"provenance_stamp", "evidence_source"}
+    assert synthetic_detail_by_code[shared_code]["provenance_stamp"] == {
+        "marker": "PROVENANCE-ONLY"
+    }
+    assert synthetic_detail_by_code[shared_code]["evidence_source"] == {
+        "marker": "EVIDENCE-SOURCE-ONLY"
+    }

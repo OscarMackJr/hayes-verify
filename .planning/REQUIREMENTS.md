@@ -91,7 +91,7 @@ for the *continuous* check that would have caught it.
       none" clause is a statement of the state at requirement-definition time, 2026-09-03, and
       is left exactly as written — that state is now closed by plans 13-05/13-06; see
       `13-COVERAGE-RECORD.md`.)*
-- [ ] **GOV-04**: An updated, explicitly non-binding CERT-03 certification recommendation is
+- [x] **GOV-04**: An updated, explicitly non-binding CERT-03 certification recommendation is
       prepared and the question is put, re-measured against the repaired gate and the current suite.
       **No ruling is authored, inferred, or recorded.** The 2026-09-03 decline stands as recorded
       and is not re-opened

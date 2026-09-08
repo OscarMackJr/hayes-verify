@@ -3,8 +3,8 @@ gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: Maintenance/Cleanup
 status: executing
-stopped_at: "Phase 13 verified 2026-09-07: gaps_found, 3/4 criteria. Phase NOT closed -- 13-REVIEW.md's 6 criticals are unremediated and uncited. Awaiting developer direction."
-last_updated: "2026-09-07T23:45:00.000Z"
+stopped_at: "Phase 13 verified 2026-09-07: gaps_found, 3/4 criteria. Phase NOT closed -- 13-REVIEW.md's 6 criticals are unremediated and uncited. Plan 13-10 closed CR-01/CR-02/CR-03 and five same-file INFO/WARNING findings; CR-04/CR-05/CR-06 (the other gate file) remain open, pending plans 13-11..13-14."
+last_updated: "2026-09-08T03:20:00.000Z"
 last_activity: 2026-09-07
 progress:
   total_phases: 13
@@ -30,8 +30,9 @@ re-presented. Phases continue from 10.
 ## Current Position
 
 Phase: 13 (governance-coverage) — ALL 9 PLANS EXECUTED, VERIFICATION `gaps_found`, PHASE NOT CLOSED
-Plan: 9 of 9 executed
-Status: Blocked on a developer decision (see § Blockers/Concerns, first entry)
+Plan: 9 of 9 executed; gap-closure plan 13-10 of 13-10..13-14 also executed (see below)
+Status: Blocked on a developer decision (see § Blockers/Concerns, first entry) -- unchanged by
+plan 13-10, which closed three of the six CRITICAL findings but the decision covers all six
 
 **Phase 13 verified 2026-09-07 (`13-VERIFICATION.md`, commit `9b70cd3377`): `gaps_found`, 3/4.**
 SC2 (GOV-02) and SC3 (GOV-03) fully verified against the live tree at `2c944f7202`. SC4 (GOV-04)
@@ -254,6 +255,7 @@ Last activity: 2026-09-07
 | Phase 13 P06 | 50min | 2 tasks | 3 files |
 | Phase 13 P07 | ~40min | 2 tasks | 1 files |
 | Phase 13 P08 | ~20min | 2 tasks | 2 files |
+| Phase 13 P10 (gap closure) | ~30min | 3 tasks | 1 files |
 
 ## Accumulated Context
 
@@ -332,6 +334,7 @@ New decisions accumulate below this line as the next milestone executes.
 - [Phase 13-08]: No closed-judgement re-presentation sweep shipped -- Phase 13 has no third-party closed judgement of its own to re-present; full suite measured once, 1304 passed / 0 failed / 1 skipped in 385.46s at commit 2e0ab09f62
 - [Plan 14-01, `.planning/phases/13.1-anchor-durability/`, developer-authorised side task -- NOT ROADMAP.md's Phase 14 "v1.0 Debt Triage", a numbering collision only]: Created two annotated local tags (`evidence/ruby-rb6g18-final-closure`, `evidence/cpp3-roadmap-closeout`) anchoring the ruby/cpp3 evidence commits, and migrated `schemas/stream_manifest.json`'s ruby/cpp3 anchor blocks from `WORKTREE_DETACHED_HEAD` to `TAG` in the same commit, per the developer's 2026-09-07 authorisation ("making the two floating anchors durable") volunteered alongside, and explicitly separate from, the CERT-03 ruling. Portfolio outcome re-measured, stays `BLOCKED` (aa4 independently blocks); refusal list shrank 3->1. `13-CERTIFICATION-RECOMMENDATION.md`, `13-09-SUMMARY.md`, `09-07-SUMMARY.md` confirmed byte-unchanged. **Discovered 7 failing tests across 3 files** (`test_stream_anchor_reachability_guard.py`, `test_stream_portfolio_reader.py`, `test_portfolio_certification_gate.py`), all hardcoding the pre-migration ground truth this plan was authorised to end; none edited -- one file is explicitly forbidden from editing by the plan itself, another test carries its own embedded "STOP and report" instruction. Full suite: 7 failed, 1298 passed, 439.43s -- reconciles exactly against the prior 1304/0/1-skip figure (skip->pass since 13-09 completed, 7 pass->fail for the disclosed cause). Full enumeration and disclosure in `.planning/phases/13.1-anchor-durability/13.1-ANCHOR-DURABILITY-RECORD.md`. ANCH-01 does not exist in REQUIREMENTS.md -- not marked complete. ROADMAP.md's Phase 14 and STATE.md's frontmatter progress counters deliberately left untouched (see 13.1-01-SUMMARY.md's Next Phase Readiness).
 - [Plan 13.1-02, `.planning/phases/13.1-anchor-durability/`, developer-authorised follow-on to plan 14-01/13.1-01 -- still NOT ROADMAP.md's Phase 14]: Three pieces of work. (1) Renamed `.planning/phases/14-anchor-durability/` to `13.1-anchor-durability/` and its four files to their `13.1-*` equivalents via `git mv`, resolving the directory-number collision with ROADMAP.md's real Phase 14 before Phase 13 completes; all internal cross-references updated; ROADMAP.md's real Phase 14 entry confirmed byte-unchanged; `13.1-01-PLAN.md`'s fabricated `requirements: [ANCH-01]` replaced with `requirements: []` and disclosed in the plan's own objective, not added to REQUIREMENTS.md. (2) Updated the 7 stale tests named in `13.1-D7-02-SUPERSESSION-RECORD.md` (the developer's 2026-09-07T21:35Z decision affirming the anchor tags and directing a stronger, never-weaker rewrite) -- each docstring cites the supersession record and states what changed; the no-unauthorised-ref protection was tightened to assert the only refs naming either pinned commit are exactly the two authorised tags by exact name; no assertion deleted, relaxed, skipped, or xfailed. (3) Full suite re-measured once in background: **1305 passed, 0 failed, 412.12s (0:06:52)** -- reconciles exactly against the prior 1298/7/439.43s figure. Full record: `.planning/phases/13.1-anchor-durability/13.1-02-SUMMARY.md`.
+- [Plan 13-10, gap-closure wave 1 of 5 (13-10..13-14) for `13-REVIEW.md`, targeting `tests/test_governance_coverage_certification_recommendation.py` only]: Closed CR-01 (`_summary_state`'s PARTIAL branch now requires both markers to carry a non-empty response before returning `PARTIAL`), CR-02 (`_has_nonempty_line_after` now scans from the marker's own line-anchored occurrence, not the first substring occurrence anywhere), and CR-03 (`_section_one_rows` now reports malformed section-1 rows -- missing Bound command column, or entirely blank -- instead of silently discarding them), each backed by an observed-RED capture against the unrepaired predicate (`PARTIAL`, `True/True/RULED`, and `6 rows parsed` respectively, all reproducing `13-REVIEW.md`'s own measurements exactly). Also corrected WR-10 (new named control `test_a_developer_response_quoting_the_not_performed_marker_classifies_defect` pins the deliberate fail-closed inversion rather than re-scoping the scan), WR-11 (checkpoint-plan set now asserted by membership, not exact-set equality), IN-02 (deleted the `PHASE_DIR`/`PHASE_THIRTEEN_DIR` alias), IN-05 (parameter annotations), and IN-06 (`_row_names_a_bound_command` compares the first whitespace-delimited token, not a prefix). Test count 8 -> 9. **Deviated from `13-REVIEW.md`'s literal CR-01 suggested fix**: driving the review's own suggested code for CR-01+CR-02 together still classified CR-01's own `partial_empty` regression document `PARTIAL`, not `DEFECT`, because a blank line between `VERBATIM_MARKER` and `PARTIAL_MARKER` let the emptiness scan walk forward and find `PARTIAL_MARKER`'s own line as content; added a field-marker boundary to `_has_nonempty_line_after` (stops at a different ruling-section field marker's own line, the same way it already stopped at a Markdown heading) so the plan's own acceptance criterion is actually met. Real `13-CERTIFICATION-RECOMMENDATION.md` still parses to 12 rows; real `13-09-SUMMARY.md` still classifies `RULED` under the repaired classifier (a regression check on the code -- the CERT-03 checkpoint was not re-opened, re-ruled, or re-verified). `13-REVIEW.md` untouched (`git diff --quiet` exits 0); no other `.planning/` document edited; worktree baseline (7 pre-existing modified + 250 untracked) intact aside from this plan's own file. CR-04/CR-05/CR-06 -- the three criticals in the *other* Phase 13 gate file, `tests/test_governance_coverage_phase_seven_security.py` -- remain open, targeted by plans 13-11..13-14. Full record: `.planning/phases/13-governance-coverage/13-10-SUMMARY.md`.
 
 ### Pending Todos
 
@@ -383,6 +386,15 @@ New decisions accumulate below this line as the next milestone executes.
   before Phase 12 was allowed to verify `passed`), or (b) written `accept` dispositions for each of
   the six criticals in the shape `12-LINT-MEASUREMENT.md`'s 18-row table used — which CLAUDE.md
   explicitly permits. What is *not* available is silence, which is the current state.
+
+  **Update, plan 13-10 (2026-09-08 UTC):** option (a) is the one being exercised — gap-closure plans
+  13-10..13-14 were planned and are executing. Plan 13-10 closed **CR-01, CR-02, and CR-03** in
+  `tests/test_governance_coverage_certification_recommendation.py`, each with an observed-RED
+  capture against the unrepaired predicate, plus WR-10/WR-11/IN-02/IN-05/IN-06 in the same file. Full
+  record and both-direction post-fix captures: `13-10-SUMMARY.md`. **CR-04, CR-05, and CR-06 — the
+  three criticals in `tests/test_governance_coverage_phase_seven_security.py` — are still open**,
+  targeted by plans 13-11..13-14; this blocker is not resolved until all six are closed or
+  dispositioned and a phase re-verification confirms it.
 
 - **Two fabricated test names in `13-K-COUNT-SWEEP.md`'s quoted "measured output"** (opened
   2026-09-07, non-blocking). Site 2 (~line 279) quotes

@@ -261,3 +261,12 @@ None — no external service configuration required.
 ---
 *Phase: 13-governance-coverage*
 *Completed: 2026-09-07*
+
+## Self-Check: PASSED
+
+- FOUND: `tests/test_governance_coverage_certification_recommendation.py`
+- FOUND: `.planning/phases/13-governance-coverage/13-10-SUMMARY.md`
+- FOUND commit: `9cf95c90ad` (Task 1)
+- FOUND commit: `b359d4177f` (Task 2)
+- FOUND commit: `ec464ab29a` (Task 3)
+- FOUND commit: `d201c8d143` (this SUMMARY)

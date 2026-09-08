@@ -349,7 +349,7 @@ Gap closure (waves 10-14) -- planned 2026-09-07 after 13-VERIFICATION.md returne
 3/4 and 13-REVIEW.md's 6 CRITICAL fail-opens were re-driven and confirmed live at HEAD. Full
 closure on the Phase 12 precedent (plans 12-15..12-18): every critical closed in code with a
 control observed RED first, and all 23 findings dispositioned in writing.
-- [ ] 13-10-PLAN.md -- CR-01/CR-02/CR-03: the four-state checkpoint classifier can no longer
+- [x] 13-10-PLAN.md -- CR-01/CR-02/CR-03: the four-state checkpoint classifier can no longer
       pass an empty ruling or drop a malformed section-1 row; WR-10/WR-11/IN-02/IN-05/IN-06
       (wave 10)
 - [ ] 13-11-PLAN.md -- CR-04/CR-05: command-argument citations are resolved, and a command named
@@ -401,7 +401,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14
 | 10. Envelope Boundary Agreement | v2.1 | 10/10 | Complete    | 2026-09-04 |
 | 11. Controls That Actually Enforce | v2.1 | 8/8 | Complete    | 2026-09-05 |
 | 12. Lint Enforcement | v2.1 | 18/18 | Complete    | 2026-09-06 |
-| 13. Governance Coverage | v2.1 | 9/9 | In Progress|  |
+| 13. Governance Coverage | v2.1 | 10/14 | In Progress|  |
 | 14. v1.0 Debt Triage | v2.1 | 0/TBD | Not started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.

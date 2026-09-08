@@ -41,6 +41,50 @@ gaps:
       - "Or, if the developer judges the residual risk acceptable as-is, a written accept disposition
         for each of the six 13-REVIEW.md findings, in the same shape 12-LINT-MEASUREMENT.md's
         18-row disposition table used for GW-03..GW-07/GI-01..GI-06 — not silence."
+  - truth: "The four-state checkpoint classifier makes a fabricated or malformed ruling detectable
+      (13-CONTEXT.md D13-15's standing claim for tests/test_governance_coverage_certification_recommendation.py)"
+    status: failed
+    reason: >-
+      Added 2026-09-07 after the developer selected full gap closure on the Phase 12 precedent,
+      widening this report's original scope (which named CR-04 and CR-06 as the minimum). The
+      classifier carries three criticals: CR-01 (a PARTIAL-shaped section with an empty verbatim
+      response classifies PARTIAL, a passing state, because the PARTIAL branch alone omits the
+      _has_nonempty_line_after check the RULED and NOT PERFORMED branches both apply), CR-02
+      (_has_nonempty_line_after scans from the first *substring* occurrence while _marker_line_present
+      requires a *line-anchored* one, so an earlier narrative mention of the marker satisfies the
+      emptiness check and an empty ruling classifies RULED), and CR-03 (_section_one_rows silently
+      drops a malformed row, so a section-1 row omitting its Bound command column is never reported
+      unattributed). The live CERT-03 record trips none of these — its verbatim response is genuinely
+      non-empty — so no existing governance record is falsified and the RULED classification stands.
+      What fails is the forward guarantee.
+    artifacts:
+      - path: tests/test_governance_coverage_certification_recommendation.py
+        issue: >-
+          CR-01 (lines ~290-317, defect at 309-310), CR-02 (lines ~276-287, used at 306/312),
+          CR-03 (_section_one_rows). CR-01 and CR-02 independently re-executed and confirmed live;
+          CR-03 reviewed but not independently re-executed by the verification pass.
+    missing:
+      - "Fixes for CR-01, CR-02 and CR-03, each with a control leg observed RED against the
+        unrepaired predicate before it is believed — 13-REVIEW.md supplies a concrete fix and a
+        concrete control for each."
+  - truth: "Every 13-REVIEW.md finding is either closed by a named enforcing check or carries a
+      written accept disposition with a stated rationale (CLAUDE.md § Threat models)"
+    status: failed
+    reason: >-
+      Added 2026-09-07 alongside the entry above. Beyond the 6 criticals, 13-REVIEW.md records 11
+      warnings (WR-01..WR-11) and 6 info findings (IN-01..IN-06), none of which is closed or
+      dispositioned anywhere. Two warnings are governance-load-bearing on their face and should be
+      read before being accepted: WR-10 (NOT_PERFORMED_MARKER is matched as an unanchored substring,
+      so a developer response that *quotes* the marker can flip a genuine RULED to DEFECT — the
+      inverse of CR-01/CR-02 and a live risk to a real ruling) and WR-05 (the anti-fabrication sweep
+      is effectively single-file while its docstring claims broader reach). Phase 12's precedent for
+      this exact situation is 12-LINT-MEASUREMENT.md's 18-row table: every finding named, each either
+      closed in code with its test identifier or accepted with a reason.
+    artifacts: []
+    missing:
+      - "A disposition table covering all 23 findings (6 critical, 11 warning, 6 info), in
+        12-LINT-MEASUREMENT.md § 'Gap closure round two' shape — each row either naming the test that
+        closes it or carrying `accept` with a stated rationale."
 deferred: []
 human_verification: []
 ---

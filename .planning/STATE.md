@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: Maintenance/Cleanup
 status: executing
-stopped_at: Completed 14-03-PLAN.md
-last_updated: "2026-09-08T15:59:46.857Z"
+stopped_at: Completed 14-04-PLAN.md
+last_updated: "2026-09-08T16:16:31.002Z"
 last_activity: 2026-09-08
 progress:
   total_phases: 15
   completed_phases: 14
   total_plans: 135
-  completed_plans: 132
-  percent: 98
+  completed_plans: 133
+  percent: 99
 ---
 
 # Project State
@@ -31,7 +31,7 @@ re-presented. Phases continue from 10.
 
 Phase: 14 (v1-0-debt-triage) — EXECUTING
 CLOSED pending re-verification
-Plan: 4 of 7
+Plan: 5 of 7
 Status: Ready to execute
 `13-REVIEW.md`'s findings are now dispositioned. Plan 13-10 closed CR-01/CR-02/CR-03 (the
 certification-recommendation gate file) plus five hygiene findings; plan 13-11 closed CR-04/CR-05
@@ -275,6 +275,7 @@ Last activity: 2026-09-08
 | Phase 14 P01 | 25min | 2 tasks | 3 files |
 | Phase 14 P02 | ~40min | 3 tasks | 3 files |
 | Phase 14 P03 | 30min | 2 tasks | 2 files |
+| Phase 14 P04 | 35min | 2 tasks | 2 files |
 
 ## Accumulated Context
 
@@ -363,6 +364,7 @@ New decisions accumulate below this line as the next milestone executes.
 - [Phase 14]: D14-06: developer ruled all three Phase 14 judgement calls (V1-01 accept, V1-12 pin by test -- needs follow-up plan, V1-15 accept with residual stated); no fix implemented in plan 14-02
 - [Phase 14-03]: N3 shipped as a sibling test function (test_upstream_tier_sets_classify_no_code_no_module_declares), not a second leg inside the forward test, so a red run's failing test name alone shows which direction broke
 - [Phase 14-03]: T-3-37's by_code test reads the real D3-04 envelope for the shared-code shape but drives _merge_detail directly (Part 2) for value-survival, since the real path hard-codes {} for all four dependent checks and cannot itself distinguish a values-discarded mutation from correct behavior
+- [Phase 14-04]: Both V1-08 allowlists reject the 'no recorded reason found' fallback -- all 7 entries carry a tree-derived reason (handoff.md:25 four-module D8 scope + each module's own docstring); aa4_run_record_sink is asymmetric between the two allowlists by design (D8-reviewed, no reason-code prefix)
 
 ### Pending Todos
 
@@ -712,8 +714,8 @@ frontmatter field, which is the field the scanner reads. Known deferred items at
 
 ## Session Continuity
 
-Last session: 2026-09-08T15:59:46.835Z
-Stopped at: Completed 14-03-PLAN.md
+Last session: 2026-09-08T16:16:30.897Z
+Stopped at: Completed 14-04-PLAN.md
 criticals -- closed in `tests/test_governance_coverage_phase_seven_security.py`, plus WR-03/WR-08;
 `T-7-21` declared unclassifiable in `07-SECURITY.md`'s Finding 3, recorded not repaired per
 D13-03. All six CR-01..CR-06 criticals now closed. Plans 13-13/13-14 remain.)

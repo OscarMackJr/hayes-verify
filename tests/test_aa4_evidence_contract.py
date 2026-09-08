@@ -17,10 +17,12 @@ from __future__ import annotations
 import ast
 import hashlib
 import json
+import re
 from pathlib import Path
 
 import pytest
 from jsonschema import Draft202012Validator
+from jsonschema.exceptions import ValidationError
 from referencing.exceptions import Unresolvable
 
 from hayes_verify import aa4_evidence_contract
@@ -118,6 +120,55 @@ def test_naive_no_registry_form_is_the_trap_this_module_avoids():
 
     # The same record, through this module's registry-backed validator, returns zero errors.
     assert aa4_evidence_contract.evidence_record_errors(record) == []
+
+
+def test_validate_evidence_record_raises_only_where_the_frozen_schema_says_so():
+    """Pins legs (i) and (ii) of the developer's genuine 2026-09-08 ruling on V1-12
+    ("Pin by test", recorded verbatim in `14-02-SUMMARY.md` § "Task 3 -- Checkpoint Status"),
+    per `14-JUDGEMENT-CALLS.md` § V1-12 option (a). This test does not quote the developer's own
+    words -- it cites the record's location instead; this file is not a governance record.
+
+    Leg (i): a contract-valid record raises nothing and returns `None` explicitly (so the leg
+    cannot be satisfied by a function changed to return an error list instead of raising).
+
+    Leg (ii): three mutations of `_valid_record()`, each asserted individually so a regression
+    names which shape broke, each raising `jsonschema.exceptions.ValidationError` -- never a bare
+    `Exception`, so an `Unresolvable` raised in its place would fail this test rather than satisfy
+    it.
+
+    Leg (iii) -- proving the `registry=` kwarg is genuinely load-bearing, not merely present --
+    lives in the sibling test `test_validate_evidence_records_registry_kwarg_is_load_bearing` and
+    its structural companion below. A registry-less validator driven against the `control_id`
+    mutation alone also raises a plain `ValidationError` (measured this session), so leg (ii) does
+    not by itself prove the kwarg is load-bearing -- that is exactly why leg (iii) is separate.
+    """
+    valid_record = _valid_record()
+    assert aa4_evidence_contract.validate_evidence_record(valid_record) is None
+
+    mutations = [
+        (
+            "control_id",
+            {**_valid_record(), "control_id": "CTRL-039"},
+            r"does not match '\^EMS-CTRL-",
+        ),
+        (
+            "sha256",
+            {**_valid_record(), "sha256": "short"},
+            r"does not match '\^\[a-fA-F0-9\]\{64\}\$'",
+        ),
+        (
+            "authorization_id",
+            {**_valid_record(), "authorization_id": "AA4-BLUTO-ONE-RUN-002"},
+            "Additional properties are not allowed",
+        ),
+    ]
+    for leg_name, mutated_record, expected_substring in mutations:
+        with pytest.raises(ValidationError) as excinfo:
+            aa4_evidence_contract.validate_evidence_record(mutated_record)
+        assert re.search(expected_substring, str(excinfo.value)), (
+            f"leg {leg_name!r}: expected ValidationError matching {expected_substring!r}, "
+            f"got: {excinfo.value}"
+        )
 
 
 def test_record_missing_provenance_is_rejected_for_the_right_reason():

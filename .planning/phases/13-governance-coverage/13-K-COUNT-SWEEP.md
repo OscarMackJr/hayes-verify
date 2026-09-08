@@ -12,6 +12,17 @@ whole-file, intra-plan growth-checkpoint shape — correct for their own task's 
 superseded by legitimate later growth of the same shared file — and are likewise not corrected.
 This record, and only this record, is what proves any of the 26 counts today; nothing re-runs them.
 
+> **Amendment, 2026-09-07 — two transcription defects corrected.** Phase 13's verification pass
+> (`13-VERIFICATION.md`) found that the "Measuring command and output" blocks at **Site 2** and
+> **Site 4** each quoted a test name that has never existed in this repository, and each transcribed
+> the collection order wrongly. Both blocks have been re-measured and replaced, and each carries an
+> inline dated correction note stating verbatim what it previously said. **Neither count moved** — 3
+> and 5 respectively, re-collected and confirmed — so all four corrections this sweep justifies, and
+> T-9-p's verbatim citation, stand entirely unaffected. The defect was in transcribed output, not in
+> arithmetic. It is recorded here at the top because the sentence immediately above claims this
+> record is the sole proof of these counts, which makes an invented line in it materially
+> misleading rather than cosmetic.
+
 **Rule applied throughout.** Per `CLAUDE.md` § *Threat models: a mitigation must name what enforces
 it*: a row asserting that something is enforced must name the executable check that enforces it, or
 carry `accept` with a rationale. This sweep is the written record D13-02/D13-08 require to exist in
@@ -275,11 +286,22 @@ in `09-05`, here undiscovered until this sweep.
 ```
 ```
 tests/test_portfolio_purity.py::test_portfolio_coverage_matrix_closure_is_exactly_the_two_allowed_modules
+tests/test_portfolio_purity.py::test_the_purity_gate_rejects_an_impure_module
 tests/test_portfolio_purity.py::test_portfolio_certification_gate_closure_is_exactly_the_two_allowed_modules
-tests/test_portfolio_purity.py::test_the_impure_module_probe_rejects_an_impure_module
 
-3/10 tests collected (7 deselected) in 0.13s
+3/10 tests collected (7 deselected) in 0.10s
 ```
+
+> **Correction, 2026-09-07.** The block above was re-measured and replaced. As originally written it
+> named a third test `tests/test_portfolio_purity.py::test_the_impure_module_probe_rejects_an_impure_module`,
+> **which has never existed in this repository** — `git log --all -S` over `tests/` returns no commit
+> introducing that spelling. The real third collected test is `test_the_purity_gate_rejects_an_impure_module`,
+> and the real collection order places it second, not third. Collection order was confirmed stable
+> across two consecutive runs (no `pytest-randomly` or `pytest-random-order` is installed; pytest
+> 8.4.2). **The count did not move: 3 collected, 7 deselected, both before and after.** The root
+> cause below and the correction this site justifies are unaffected — what was wrong was the
+> transcription of the output, in a document whose premise is that every figure was re-measured
+> rather than recalled.
 **Root cause:** `exactly_the_two_allowed_modules` matches **both** the coverage-matrix closure test
 and the certification-gate closure test (each proving a different module's import closure), not one
 — the criterion's author evidently had only one of the two purity gates in mind.
@@ -333,14 +355,24 @@ collection — the two are different populations, and this is the gap between th
 ./.venv/Scripts/python.exe -m pytest tests/test_portfolio_certification_record.py -q --collect-only -k "needles_each_fire or checkpoint_plan_detector or at_least_one_checkpoint_plan or defect_in_a_later_plan"
 ```
 ```
-tests/test_portfolio_certification_record.py::test_the_approval_needles_each_fire
 tests/test_portfolio_certification_record.py::test_the_re_presentation_needles_each_fire
-tests/test_portfolio_certification_record.py::test_the_checkpoint_plan_detector_ignores_a_prose_mention_and_finds_the_real_plan
 tests/test_portfolio_certification_record.py::test_phase_contains_at_least_one_checkpoint_plan
-tests/test_portfolio_certification_record.py::test_a_defect_in_a_later_plan_does_not_mask_an_earlier_ones_ruling
+tests/test_portfolio_certification_record.py::test_the_checkpoint_plan_detector_ignores_a_prose_mention_and_finds_the_real_plan
+tests/test_portfolio_certification_record.py::test_a_defect_in_a_later_plan_is_caught_even_when_an_earlier_plan_has_no_summary
+tests/test_portfolio_certification_record.py::test_the_approval_needles_each_fire
 
-5/18 tests collected (13 deselected) in 0.05s
+5/18 tests collected (13 deselected) in 0.03s
 ```
+
+> **Correction, 2026-09-07.** The block above was re-measured and replaced. As originally written it
+> named a fifth test `tests/test_portfolio_certification_record.py::test_a_defect_in_a_later_plan_does_not_mask_an_earlier_ones_ruling`,
+> **which has never existed in this repository** — `git log --all -S` over `tests/` returns no commit
+> introducing that spelling. The real test is
+> `test_a_defect_in_a_later_plan_is_caught_even_when_an_earlier_plan_has_no_summary`, and the real
+> collection order differs from the order originally transcribed. Order was confirmed stable across
+> two consecutive runs. **The count did not move: 5 collected, 13 deselected, both before and after** —
+> so the root cause below (`needles_each_fire` matching two distinct tests, not one) and the
+> correction this site justifies both stand exactly as written.
 **Root cause:** the `needles_each_fire` keyword alone matches **two** distinct tests (the approval
 needle and the re-presentation needle), where the author's count of 4 apparently treated
 `needles_each_fire` as naming a single test.

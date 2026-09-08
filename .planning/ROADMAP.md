@@ -397,7 +397,7 @@ Plans:
 - [x] 14-02-PLAN.md -- DEBT-01/DEBT-02: the four-state Phase 14 checkpoint gate, three
       explicitly non-binding recommendations, and the blocking developer disposition on
       Boundary 5, N4 and the Phase 2 fsmonitor flake (wave 2)
-- [ ] 14-03-PLAN.md -- DEBT-02: N3's reverse-direction tier-set leg and T-3-37's first-ever read
+- [x] 14-03-PLAN.md -- DEBT-02: N3's reverse-direction tier-set leg and T-3-37's first-ever read
       of envelope['detail']['by_code'], both RED-observed first (wave 3)
 - [ ] 14-04-PLAN.md -- DEBT-02: W7's totality assertions over REVIEWED_MODULES and
       MODULE_ENTRY_POINTS against the live 8-module aa4_*.py population, with independently
@@ -431,7 +431,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14
 | 11. Controls That Actually Enforce | v2.1 | 8/8 | Complete    | 2026-09-05 |
 | 12. Lint Enforcement | v2.1 | 18/18 | Complete    | 2026-09-06 |
 | 13. Governance Coverage | v2.1 | 14/14 | Complete    | 2026-09-08 |
-| 14. v1.0 Debt Triage | v2.1 | 2/7 | In Progress|  |
+| 14. v1.0 Debt Triage | v2.1 | 3/7 | In Progress|  |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

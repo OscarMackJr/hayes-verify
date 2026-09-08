@@ -81,7 +81,7 @@ for the *continuous* check that would have caught it.
 - [x] **GOV-02**: The two plan acceptance criteria carrying arithmetically wrong `-k` collection
       counts (09-05 Task 2, 09-07 Task 1) state the correct counts. The test names are **not**
       changed — threat row T-9-p cites them verbatim
-- [ ] **GOV-03**: Every v2.0 plan SUMMARY declares the requirement IDs it completed in its
+- [x] **GOV-03**: Every v2.0 plan SUMMARY declares the requirement IDs it completed in its
       `requirements-completed` frontmatter, so that field becomes a usable coverage signal. Only 5
       of 14 REQ-IDs are currently named and Phase 8 declares none. *(Dated note, 2026-09-07, plan
       13-06: the underscore-joined spelling this bullet previously used above was a
@@ -91,7 +91,7 @@ for the *continuous* check that would have caught it.
       none" clause is a statement of the state at requirement-definition time, 2026-09-03, and
       is left exactly as written — that state is now closed by plans 13-05/13-06; see
       `13-COVERAGE-RECORD.md`.)*
-- [ ] **GOV-04**: An updated, explicitly non-binding CERT-03 certification recommendation is
+- [x] **GOV-04**: An updated, explicitly non-binding CERT-03 certification recommendation is
       prepared and the question is put, re-measured against the repaired gate and the current suite.
       **No ruling is authored, inferred, or recorded.** The 2026-09-03 decline stands as recorded
       and is not re-opened
@@ -171,10 +171,10 @@ makes it newly tempting to cross:
 | LINT-01 | Phase 12 | Complete |
 | LINT-02 | Phase 12 | Complete |
 | LINT-03 | Phase 12 | Complete |
-| GOV-01 | Phase 13 | Planned |
-| GOV-02 | Phase 13 | Planned |
-| GOV-03 | Phase 13 | Planned |
-| GOV-04 | Phase 13 | Planned |
+| GOV-01 | Phase 13 | Complete |
+| GOV-02 | Phase 13 | Complete |
+| GOV-03 | Phase 13 | Complete |
+| GOV-04 | Phase 13 | Complete |
 | DEBT-01 | Phase 14 | Planned |
 | DEBT-02 | Phase 14 | Planned |
 

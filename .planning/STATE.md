@@ -512,8 +512,43 @@ New decisions accumulate below this line as the next milestone executes.
   own deliberate choice. This blocker entry is closed; the CRITICAL-and-WARNING-and-INFO portion of
   Phase 13's own code-review finding set is fully discharged.
 
-- **Two fabricated test names in `13-K-COUNT-SWEEP.md`'s quoted "measured output"** (opened
-  2026-09-07, non-blocking). Site 2 (~line 279) quotes
+  **Re-verification, 2026-09-08 — Phase 13 CLOSED.** `13-VERIFICATION.md` pass 2 returned
+  **`passed`, 4/4**, with pass 1's `gaps_found` 3/4 verdict preserved in full as an appendix and the
+  `re_verification:` frontmatter naming each gap closed. The verifier independently re-drove all six
+  criticals against the live tree using `13-REVIEW.md`'s own adversarial inputs, and the orchestrator
+  separately re-drove CR-01, CR-02, CR-04 and CR-06 — CR-04 being the one measured at the very start
+  of this session, before any repair, as the opening evidence that the blocker was real. Both
+  confirmed `_summary_state` on the real `13-09-SUMMARY.md` still returns `RULED`. On that verdict
+  the Phase 13 ROADMAP checkbox, its progress row (`14/14 Complete`), and GOV-01..GOV-04 in
+  `REQUIREMENTS.md` (checkboxes and Traceability rows) were ticked by the orchestrator — deliberately
+  *after* the verdict, never by a plan.
+
+  **Two process failures from this wave are worth carrying forward, because both are the phase's own
+  defect class recurring inside the repair:**
+
+  1. Plan `13-13` found that plan `13-12` had replaced one tautological assertion with a *different*
+     tautological assertion while fixing it — a block-count comparison that still could not fail. It
+     was caught only because every plan in this wave mandated a control observed RED first, and only
+     by feeding in a deliberately mis-split synthetic. Three hours separated the defect from its
+     detection.
+  2. The pass-2 verification report itself asserted, in four separate live passages, that
+     `13-K-COUNT-SWEEP.md`'s two non-genuine test names "remain unfixed" — false when written, since
+     commit `e98da87785` had repaired them the previous day. It inherited the finding from
+     `13-REVIEW-DISPOSITIONS.md`'s (correct) scoping note instead of re-reading the file. Corrected
+     in `a4345be01d`, struck through rather than deleted, with the procedural cause named. A
+     verification pass quoting a prior finding rather than re-measuring it is exactly what this phase
+     exists to make impossible, and it happened in the document certifying the phase.
+
+  Neither changed the verdict. Both are recorded because the pattern this repository keeps
+  rediscovering is that a green gate and a correct gate are different things.
+
+- ~~**Two fabricated test names in `13-K-COUNT-SWEEP.md`'s quoted "measured output"**~~ **RESOLVED
+  2026-09-07 in commit `e98da87785`**, the same day it was opened — both blocks re-measured and
+  replaced, each invented spelling preserved once inside its own dated correction note, plus a
+  top-of-document amendment. Counts (3 and 5) re-collected and unmoved; GOV-02/SC2 unaffected. Note
+  that the 2026-09-08 pass-2 verification report nonetheless described this as unfixed in four
+  places; that was corrected in `a4345be01d` and is recorded in the entry above. Original detail
+  retained: (opened 2026-09-07, non-blocking). Site 2 (~line 279) quoted
   `test_the_impure_module_probe_rejects_an_impure_module`; the real third collected test is
   `test_the_purity_gate_rejects_an_impure_module`. Site 4 (~line 340) quotes
   `test_a_defect_in_a_later_plan_does_not_mask_an_earlier_ones_ruling`; the real one is

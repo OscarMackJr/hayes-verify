@@ -354,7 +354,7 @@ control observed RED first, and all 23 findings dispositioned in writing.
       (wave 10)
 - [x] 13-11-PLAN.md -- CR-04/CR-05: command-argument citations are resolved, and a command named
       as a threat is no longer credited as a control; WR-07/IN-01/IN-03/IN-04 (wave 11)
-- [ ] 13-12-PLAN.md -- CR-06: the classifier runs at the register's own per-plan granularity (91
+- [x] 13-12-PLAN.md -- CR-06: the classifier runs at the register's own per-plan granularity (91
       blocks, not 53 rows); WR-03/WR-08, and the 07-SECURITY.md Finding it surfaces (wave 12)
 - [ ] 13-13-PLAN.md -- WR-01/WR-02/WR-04/WR-06/WR-09: a census pinned by an assertion that can
       fail, a declared gap that is not a control, and a ragged register row that fails loudly
@@ -401,7 +401,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14
 | 10. Envelope Boundary Agreement | v2.1 | 10/10 | Complete    | 2026-09-04 |
 | 11. Controls That Actually Enforce | v2.1 | 8/8 | Complete    | 2026-09-05 |
 | 12. Lint Enforcement | v2.1 | 18/18 | Complete    | 2026-09-06 |
-| 13. Governance Coverage | v2.1 | 11/14 | In Progress|  |
+| 13. Governance Coverage | v2.1 | 12/14 | In Progress|  |
 | 14. v1.0 Debt Triage | v2.1 | 0/TBD | Not started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.

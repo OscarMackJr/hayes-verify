@@ -345,9 +345,18 @@ _UNRESOLVED_KEYWORD_PATTERN: Final[re.Pattern[str]] = re.compile(r"unresolv", re
 def _finding_subsections(findings_section_text: str) -> tuple[str, ...]:
     """Every `### Finding N ...` subsection's own text, bounded to the next `### ` heading or the
     end of the section -- so a keyword or identifier in one Finding's prose is never attributed
-    to a different, adjacent Finding."""
+    to a different, adjacent Finding.
+
+    WR-09: returns an empty tuple when the `## Findings` section exists but declares no findings
+    at all. A clean register -- the desirable end state -- is a valid, green state, distinct from
+    a renamed or deleted `## Findings` heading, which `_section_text` already fails on loudly
+    before this function ever runs. The `unresolved == declared` and `unclassified == declared`
+    equalities in the two gates below still bind against the empty set produced here, which is
+    the behaviour that makes this relaxation safe -- asserted directly by
+    `test_the_phase_seven_citation_resolver_can_actually_fire`'s empty-Findings leg, not assumed."""
     headings = list(_FINDING_HEADING_PATTERN.finditer(findings_section_text))
-    assert headings, "no `### Finding N` subsections found -- vacuous derivation"
+    if not headings:
+        return ()
     sections = []
     for index, heading in enumerate(headings):
         end = (
@@ -427,17 +436,22 @@ def test_every_phase_seven_security_test_citation_resolves() -> None:
 
 
 def test_the_phase_seven_citation_resolver_can_actually_fire() -> None:
-    """D10-04/D11-02's mandatory non-vacuity control, reproduced Phase-7-shaped. Ten legs: the
-    analog's four (invented prefixed name, real name, invented unprefixed name, stem-versus-
+    """D10-04/D11-02's mandatory non-vacuity control, reproduced Phase-7-shaped. Thirteen legs:
+    the analog's four (invented prefixed name, real name, invented unprefixed name, stem-versus-
     function discrimination), a fifth proving the Findings pin is checked in both directions, a
     sixth proving the bare `::name` continuation form binds to the file named earlier in the
     same cell, a seventh (CR-04) proving an invented name written as a `path::name` pytest
     argument *inside* a command span is extracted and reported unresolved, an eighth proving
     the recovery does not over-correct (a command span naming a real test file with no `::name`
     pairing, plus a bare module-stem mention outside the span, still contributes no citation),
-    a ninth (WR-07) proving a traversal-shaped path contributes no citation, and a tenth
+    a ninth (WR-07) proving a traversal-shaped path contributes no citation, a tenth
     proving the narrowed path pattern did not also drop the ordinary, non-traversal
-    `path::name` form."""
+    `path::name` form, an eleventh (WR-04) proving a block citing only a declared-unresolvable
+    name classifies `"unclassified"`, not `"test"`, a twelfth (the WR-04 non-over-correction
+    direction) proving the same name genuinely resolving still classifies `"test"`, and a
+    thirteenth (WR-09, both directions) proving `_declared_unresolvable` returns the empty
+    frozenset for a document whose `## Findings` section exists but declares nothing, while
+    still raising for a document with no `## Findings` heading at all."""
     stems = _test_module_stems()
     collected = _all_collected_test_function_names()
 
@@ -544,6 +558,64 @@ def test_the_phase_seven_citation_resolver_can_actually_fire() -> None:
     cited_10 = _cell_citations(ordinary_cell, stems)
     assert cited_10 == frozenset({(f"tests/{stem}.py", real_name)}), cited_10
 
+    # Leg 11 (WR-04, the fail-open direction): a block whose only citation exists solely as a
+    # declared-unresolvable Finding classifies "unclassified", not "test" -- the escape hatch
+    # CLAUDE.md names first (a register naming a check that does not exist, declaring it in
+    # `## Findings`, and being credited as enforced). Measured pre-fix: this exact synthetic
+    # classified "test".
+    wr04_invented = "test_wr04_synthetic_never_shipped_anywhere"
+    wr04_declared_doc = (
+        "## Findings\n\n"
+        f"### Finding 1 -- a synthetic declared-unresolvable citation\n\n"
+        f"This Finding declares `{wr04_invented}` as unresolved.\n\n"
+        "## Verification Method\n"
+    )
+    wr04_declared = _declared_unresolvable(wr04_declared_doc)
+    wr04_block = f"the enforcing check is `{wr04_invented}`, declared as a Finding."
+    wr04_kind = _block_enforcement_kind(wr04_block, "mitigate", stems, collected, wr04_declared)
+    assert wr04_kind == "unclassified", (
+        f"leg 11 failed: a block citing only a declared-unresolvable name classified "
+        f"{wr04_kind!r}, not 'unclassified' -- a declared gap must not be credited as enforced"
+    )
+
+    # Leg 12 (the non-over-correction direction): the *same* name, when it genuinely resolves,
+    # still classifies "test" -- proves the WR-04 fix keys on non-existence in `collected`, not
+    # merely on the name's presence in `declared`.
+    wr04_resolving_block = f"the enforcing check is `{real_name}`, declared as a Finding."
+    wr04_resolving_declared = frozenset({real_name})
+    wr04_resolving_kind = _block_enforcement_kind(
+        wr04_resolving_block, "mitigate", stems, collected, wr04_resolving_declared
+    )
+    assert wr04_resolving_kind == "test", (
+        f"leg 12 failed: a genuinely resolving name that also happens to be declared classified "
+        f"{wr04_resolving_kind!r}, not 'test'"
+    )
+
+    # Leg 13 (WR-09, both directions): `_declared_unresolvable` returns the empty frozenset for
+    # a document whose `## Findings` section exists but declares no findings, and still raises
+    # for a document with no `## Findings` heading at all. Measured pre-fix: the empty-Findings
+    # direction raised `AssertionError: no '### Finding N' subsections found`.
+    wr09_empty_doc = (
+        "## Findings\n\nNothing to declare in this register right now.\n\n## Verification Method\n"
+    )
+    wr09_empty_declared = _declared_unresolvable(wr09_empty_doc)
+    assert wr09_empty_declared == frozenset(), (
+        f"leg 13 failed: an empty (but present) Findings section did not derive to the empty "
+        f"set (got {wr09_empty_declared})"
+    )
+    wr09_missing_heading_doc = "## Verification Method\nno Findings heading at all here.\n"
+    wr09_missing_heading_raised = False
+    try:
+        _declared_unresolvable(wr09_missing_heading_doc)
+    except AssertionError as exc:
+        wr09_missing_heading_raised = True
+        assert "not found" in str(exc), (
+            f"leg 13 failed: wrong-shaped failure for a missing '## Findings' heading: {exc}"
+        )
+    assert wr09_missing_heading_raised, (
+        "leg 13 failed: a document with no '## Findings' heading did not raise"
+    )
+
 
 # --- Task 2: the three-way enforcement-kind classifier ------------------------------------
 
@@ -597,10 +669,25 @@ def _block_enforcement_kind(
     """Classifies one `(plan, text)` block into exactly one of `"test"`, `"command"`,
     `"accept"`, `"unclassified"`, in that precedence order: `accept` first, from the row's shared
     Disposition cell; then `test`, if this block's own text cites at least one name that is
-    collected or already a declared Finding; then `command`, if this block's own text carries a
-    shell-command backtick span with its own assertion; else `unclassified`. This is D13-04's
-    fail-closed rule made executable at plan-time-cell granularity rather than at row granularity
-    (CR-06).
+    genuinely collected; then `unclassified`, if this block's own text instead cites a name that
+    exists only as a declared-unresolvable Finding; then `command`, if this block's own text
+    carries a shell-command backtick span with its own assertion; else `unclassified`. This is
+    D13-04's fail-closed rule made executable at plan-time-cell granularity rather than at row
+    granularity (CR-06).
+
+    WR-04: a citation that resolves only via `declared` -- i.e. exists nowhere in the collected
+    tree and is named solely inside a `## Findings` subsection declaring it unresolved -- no
+    longer manufactures a `"test"` verdict. `declared` suppresses `test_every_phase_seven_
+    security_test_citation_resolves`'s *resolution* failure (the `unresolved == declared`
+    equality there is unchanged and correct), not this function's *enforcement* verdict. A row
+    whose only citation is a declared-unresolvable name is a known, recorded gap -- it must
+    itself be declared in `07-SECURITY.md`'s unclassifiable Findings, which is the governance
+    record this split makes possible: crediting it `"test"` would let a register name an
+    enforcing check that does not exist, declare the gap in prose, and still be credited as
+    enforced -- the exact escape hatch `CLAUDE.md` § "What does not satisfy it" names first.
+    Measured pre-fix: a synthetic block citing only a declared-unresolvable name classified
+    `"test"`; the same name, genuinely resolving, still classifies `"test"` after this split --
+    proving the change keys on non-existence, not on the declaration itself.
 
     WR-03: the disposition cell is split on `/` and `,`, and each part stripped and lowered;
     `accept` is returned only when the resulting set is exactly `{"accept"}`. A compound cell such
@@ -626,8 +713,12 @@ def _block_enforcement_kind(
         return "unclassified"
 
     citations = _cell_citations(block_text, module_stems)
-    if any(name in collected or name in declared for _, name in citations):
+    if any(name in collected for _, name in citations):
         return "test"
+    if any(name in declared for _, name in citations):
+        # WR-04: a declared-unresolvable citation is a known gap, not an enforcing check --
+        # it must not be credited as "test" merely because a Finding paragraph names it.
+        return "unclassified"
     if _cell_has_command_citation(block_text):
         return "command"
     return "unclassified"

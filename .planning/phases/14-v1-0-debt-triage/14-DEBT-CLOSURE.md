@@ -135,11 +135,65 @@ step (`/gsd:verify-work`) makes that determination.
 
 ## 4. Full-suite verification
 
-Filled in by Task 3, after every other task in this plan is complete. See this plan's own
-`14-07-SUMMARY.md` for the full verbatim record; this section restates it for a reader who opens only
-this document.
+Taken by Task 3, after every other task in this plan (Tasks 1 and 2, both above) was complete, and
+after confirming no other pytest process was running in this tree.
 
-*(placeholder — completed by Task 3 below)*
+**Command:**
+```
+./.venv/Scripts/python.exe -m pytest -q --basetemp=.pytest-temp
+```
+
+**Final line, verbatim:**
+```
+1323 passed in 360.02s (0:06:00)
+```
+Exit code `0`. No failures, no errors, no skips.
+
+**Reconciliation against the standing pre-phase figure (1307 passed / 0 failed / 214.42s at HEAD).**
+This phase added exactly 16 new test functions across six prior plans and this one:
+
+```
+14-02:  3  (tests/test_governance_coverage_phase_fourteen_checkpoint.py, all three new)
+14-03:  2  (test_upstream_tier_sets_classify_no_code_no_module_declares,
+            test_envelope_by_code_keeps_every_contributing_checks_detail)
+14-04:  2  (test_every_aa4_module_is_reviewed_or_explicitly_out_of_scope,
+            test_every_aa4_module_has_an_entry_point_allowlist_or_is_explicitly_out_of_scope)
+14-05:  2  (test_the_launcher_emits_check_names_in_order_and_each_is_in_the_schema_enum,
+            test_every_governed_check_enum_value_is_emitted_by_exactly_one_module)
+14-06:  2  (test_every_sealed_record_passed_through_the_single_validation_site,
+            test_the_tier_two_primary_reason_rests_on_phase_threes_ordering)
+14-07:  5  (this plan's own tests/test_governance_coverage_phase_fourteen_debt_closure.py)
+──────
+   16  total added
+```
+
+`1307 + 16 = 1323` -- an **exact match** against this run's own total. No discrepancy to investigate;
+nothing was dropped, silently skipped, or double-counted.
+
+**The fsmonitor test's status in this run.** `tests/test_aa4_git_object_provider.py::
+test_injected_fsmonitor_config_cannot_execute_a_program` (V1-15's own enforcing gate) is not named
+individually in `-q` output, but this run's summary line reads "1323 passed" with **no skipped
+count at all** -- pytest's `-q` summary always reports a nonzero skip count explicitly when one
+exists (e.g. "N passed, M skipped"), and none appears here. This run's total (1323) also matches the
+reconciliation above exactly, which would not hold if one test had skipped instead of passed. **This
+run's observation: the fsmonitor test passed, not skipped.** Per this plan's own action text, this is
+recorded as an evidence update to V1-15's row only -- **not** a disposition change. V1-15's row (§ 1)
+still reads `accept`, exactly as the developer ruled; a single passing observation neither confirms
+nor refutes the flake's own non-determinism (`14-RESEARCH.md` Open Question 2), any more than a
+single skip would have.
+
+**Closing assertions, all re-run after the full-suite run above:**
+
+| Assertion | Command | Result |
+|---|---|---|
+| Production code unchanged, this plan | `git diff --quiet -- src/; echo $?` | `src-unchanged-this-plan-exit=0` |
+| Frozen surfaces unchanged | `git diff --quiet -- .planning/milestones/v1.0-MILESTONE-AUDIT.md pyproject.toml schemas/; echo $?` | `frozen-surfaces-unchanged-exit=0` |
+| Worktree baseline | `git status --porcelain`, parsed | `untracked: 250 >=245: True`; `wave2d_modified_tracked: 7` -- the same seven paths this plan started with (`examples/pilot_request.json`, `generated/wave2d/evaluator-expansion/priority2_remaining_family_plan.json`, `generated/wave2d/evaluator-expansion/priority2_remaining_implementation_backlog.json`, `generated/wave2d/evaluator-expansion/priority2_remaining_summary.json`, `scripts/Build-Wave2DPriority2RemainingBacklog.ps1`, `scripts/Protect-HayesVerifyDefaultBranch.ps1`, `scripts/build_priority2_remaining_backlog.py`) |
+| ROADMAP.md raw-byte profile | `./.venv/Scripts/python.exe -c "d=open('.planning/ROADMAP.md','rb').read(); print('CRLF',d.count(b'\r\n'),'bareCR',d.count(b'\r')-d.count(b'\r\n'),'bareLF',d.count(b'\n')-d.count(b'\r\n'))"` (CLAUDE.md's own command shape) | `CRLF 475 bareCR 2 bareLF 3` -- identical to the baseline stated in CLAUDE.md |
+| No ROADMAP/REQUIREMENTS checkbox ticked | `grep -n "DEBT-02" .planning/REQUIREMENTS.md`; `grep -n "Phase 14" .planning/ROADMAP.md` | `- [ ] **DEBT-02**` (unticked); `- [ ] **Phase 14: v1.0 Debt Triage**` (unticked) |
+
+Every frozen surface and the protected worktree are provably intact after the phase's one budgeted
+full-suite run.
 
 ---
 

@@ -91,10 +91,24 @@ for the *continuous* check that would have caught it.
       none" clause is a statement of the state at requirement-definition time, 2026-09-03, and
       is left exactly as written — that state is now closed by plans 13-05/13-06; see
       `13-COVERAGE-RECORD.md`.)*
-- [x] **GOV-04**: An updated, explicitly non-binding CERT-03 certification recommendation is
+- [ ] **GOV-04**: An updated, explicitly non-binding CERT-03 certification recommendation is
       prepared and the question is put, re-measured against the repaired gate and the current suite.
       **No ruling is authored, inferred, or recorded.** The 2026-09-03 decline stands as recorded
       and is not re-opened
+
+      *(Two notes, 2026-09-07, in the same shape as GOV-03's above — original text left exactly as
+      written. **First**, the sentence "No ruling is authored, inferred, or recorded" is a
+      requirement-definition-time constraint on the **agent**: GOV-04 delivers the recommendation and
+      puts the question, and an agent may never author the answer. It is not a claim that no ruling
+      exists. A ruling was in fact genuinely given by the developer at plan 13-09's blocking
+      checkpoint on 2026-09-07, is recorded verbatim in `13-09-SUMMARY.md`, and classifies `RULED`.
+      That ruling stands and is not re-opened. **Second**, this checkbox was flipped to `[x]` by the
+      `requirements.mark-complete` SDK call during plan 13-10 and has been reverted to `[ ]`:
+      Phase 13's `13-VERIFICATION.md` reads `gaps_found`, SC4 carries a disclosed warning, and plans
+      13-11..13-14 are still outstanding. Per this project's convention — the same one plan 12-18
+      operated under — re-verification decides completion, not any single plan. Note the asymmetry
+      this correction removes: GOV-03 was **fully** verified and is still `[ ]`, so leaving GOV-04
+      `[x]` would have marked the weaker of the two complete and the stronger incomplete.)*
 
 ### v1.0 Debt Triage — closes the 11 remaining items
 

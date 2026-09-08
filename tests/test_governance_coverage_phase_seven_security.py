@@ -246,10 +246,57 @@ def _cell_citations(
     return frozenset(citations)
 
 
+_SENTENCE_BOUNDARY_PATTERN: Final[re.Pattern[str]] = re.compile(r";|<br>|\.\s")
+
+# The assertion vocabulary, derived from a live enumeration of all twenty command spans in
+# 07-SECURITY.md's register (recorded in 13-11-SUMMARY.md), not pasted from 13-REVIEW.md's
+# suggested `stays?\s+green` -- eight of the twenty spans write a bare `` ` green,`` with no
+# preceding verb, and pasting the review's pattern verbatim would reclassify those eight
+# genuine, named, asserted controls as unenforced. Per-form span counts measured at plan/task
+# time: `exit(s|ing) 0` (3: T-7-10, T-7-11, T-7-26), `green` (9: T-7-13, one `stays green` plus
+# eight bare), `is unchanged` (1: T-7-17), `no longer shows`/`shows?` (2: T-7-27, T-7-34),
+# `equality` (1: T-7-17), `passes` (1: T-7-54). The two remaining spans (T-7-12's sentence-final
+# form and T-7-24's `disambiguates` form) are not credited by this vocabulary; both rows already
+# classify `"test"` via a separate citation in the same cell, so this does not move the census.
+_COMMAND_ASSERTION_PATTERN: Final[re.Pattern[str]] = re.compile(
+    r"exit(?:s|ing)\s+0|green|passes|is unchanged|no longer shows|shows?|equality",
+    re.IGNORECASE,
+)
+
+
+def _command_assertion_window(cell_text: str, span_end: int) -> str:
+    """Up to 120 characters of `cell_text` following a command span's end, truncated at the
+    first `;`, `<br>`, or sentence terminator (a `.` followed by whitespace) -- the span's own
+    sentence, not the whole cell. Bounding here, rather than splitting only on `;`, is what
+    makes CR-05's reproduction fail (its assertion-free clause ends at a `;`) and what correctly
+    excludes the one measured span whose own sentence ends immediately
+    (`` `. The continuous form ...``, T-7-12)."""
+    window = cell_text[span_end : span_end + 120]
+    boundary = _SENTENCE_BOUNDARY_PATTERN.search(window)
+    return window[: boundary.start()] if boundary else window
+
+
 def _cell_has_command_citation(cell_text: str) -> bool:
-    """`True` when at least one backtick-quoted span in `cell_text` begins `git`, `pytest`, or
-    the pinned interpreter path -- D13-04's second machine-recognisable enforcement kind."""
-    return bool(_command_backtick_spans(cell_text))
+    """`True` only when at least one `git`/`pytest`/interpreter-prefixed backtick span in
+    `cell_text` is followed, within its own sentence, by an assertion drawn from
+    `_COMMAND_ASSERTION_PATTERN` -- `CLAUDE.md` requires "a named command *with its assertion*",
+    so a command named as a threat rather than as a control (CR-05's `git clean -fd` risk
+    mention) no longer classifies `"command"`.
+
+    What this predicate does and does not assert: it asserts that a command is *named with its
+    assertion*, satisfying the letter of `CLAUDE.md`'s rule. It does not, and cannot, assert
+    that the command is re-runnable today. `T-7-34`'s trailing text
+    (`` ` to show the scratch file gone before committing``) is a genuine assertion attached to
+    a named command, so it still classifies `"command"` after this fix -- even though
+    `07-SECURITY.md`'s own Verification Method calls that command "a one-time Task-3 attestation
+    ... not independently re-runnable today." That re-runnability question is a semantic
+    judgement no regular expression settles; plan `13-14`'s disposition table records it
+    `accept` with this reasoning, and this predicate is deliberately not widened to exclude
+    `T-7-34` by an accident of wording."""
+    for _, end in _command_backtick_spans(cell_text):
+        if _COMMAND_ASSERTION_PATTERN.search(_command_assertion_window(cell_text, end)):
+            return True
+    return False
 
 
 # --- Findings-section derivation ---------------------------------------------------------
@@ -541,12 +588,16 @@ def test_every_phase_seven_register_row_is_one_of_the_three_enforcement_kinds() 
 
 
 def test_the_enforcement_kind_classifier_fires_on_each_kind_and_on_none_of_them() -> None:
-    """D10-04/D11-02's mandatory non-vacuity control for the three-way classifier. Six legs: one
-    synthetic row of each recognised kind classifies as that kind; a synthetic row shaped like
-    `T-7-52` (a checkpoint task type plus an `autonomous: false` frontmatter mention -- neither a
-    test, a command, nor an `accept`) classifies `unclassified`; the `accept` precedence holds
-    even when an `accept` row's own rationale contains a genuinely resolvable `test_` name; and
-    the real register's own census is non-vacuous."""
+    """D10-04/D11-02's mandatory non-vacuity control for the three-way classifier. Eight legs:
+    one synthetic row of each recognised kind classifies as that kind; a synthetic row shaped
+    like `T-7-52` (a checkpoint task type plus an `autonomous: false` frontmatter mention --
+    neither a test, a command, nor an `accept`) classifies `unclassified`; the `accept`
+    precedence holds even when an `accept` row's own rationale contains a genuinely resolvable
+    `test_` name; a seventh leg (CR-05) proves a command named as the *threat* rather than as
+    the control -- CR-05's own `git clean -fd` risk mention -- classifies `unclassified`; an
+    eighth leg proves an assertion word lying beyond the command's own sentence boundary does
+    not satisfy the detector (the window is bounded, not merely split on `;`); and the real
+    register's own census is non-vacuous."""
     stems = _test_module_stems()
     collected = _all_collected_test_function_names()
     real_name = min(collected)
@@ -589,6 +640,34 @@ def test_the_enforcement_kind_classifier_fires_on_each_kind_and_on_none_of_them(
         f"the risk is taken; unrelated to this rationale, `{real_name}` genuinely exists",
     )
     assert _row_enforcement_kind(accept_with_test_name_row, stems, collected) == "accept"
+
+    # Leg 7 (CR-05): a command named as the threat rather than as the control -- CR-05's own
+    # synthetic cell, reproduced verbatim -- classifies unclassified, not command.
+    cr05_risk_mention_row = _synthetic_row(
+        "T-99-06",
+        "mitigate",
+        "The risk is that a stray `git clean -fd` would destroy the worktree; nothing "
+        "prevents it.",
+    )
+    assert _row_enforcement_kind(cr05_risk_mention_row, stems, collected) == "unclassified", (
+        "CR-05 leg failed: a command named as the threat rather than as the control still "
+        "classified command"
+    )
+
+    # Leg 8: an assertion word lying beyond the command's own sentence boundary (here, a
+    # period-plus-whitespace after "destructive.") does not satisfy the detector -- proves the
+    # window is bounded at the sentence, not merely split on ";".
+    assertion_beyond_sentence_row = _synthetic_row(
+        "T-99-07",
+        "mitigate",
+        "`git clean -fd` would be destructive. The command is asserted to exit 0 elsewhere.",
+    )
+    assert (
+        _row_enforcement_kind(assertion_beyond_sentence_row, stems, collected) == "unclassified"
+    ), (
+        "sentence-boundary leg failed: an assertion word beyond the command's own sentence "
+        "satisfied the detector"
+    )
 
     census = _enforcement_kind_census()
     real_row_count = len(_register_rows(_security_document_text()))

@@ -148,3 +148,30 @@ This validation contract's own sign-off is **not** fully green: `nyquist_complia
 because the re-presentation-sweep row above has no shipped fixture. A declined checkpoint would
 not have made this contract unapprovable; an honestly-red coverage row is a different thing and
 is recorded as such, not smoothed over.
+
+## Amendment — the phase's own code review, and its gap closure (2026-09-07)
+
+`.planning/phases/13-governance-coverage/13-REVIEW.md` exists and is not cited anywhere above.
+It is a full adversarial code review of this phase's own two governance gate files
+(`tests/test_governance_coverage_phase_seven_security.py`,
+`tests/test_governance_coverage_certification_recommendation.py`), completed 2026-09-07 and
+committed 29 minutes after the phase's last plan (`13-09`) closed. It found **6 CRITICAL, 11
+WARNING, and 6 INFO findings** — every one of them inside the two files this phase shipped
+specifically to make GOV-01's and GOV-04's claims durable.
+
+`.planning/phases/13-governance-coverage/13-VERIFICATION.md`, run separately and independently,
+returned `gaps_found` at **3/4** success criteria: SC2 and SC3 fully verified, SC4 verified for its
+literal text with a disclosed warning, and SC1 FAILED. It independently re-executed three of
+`13-REVIEW.md`'s six CRITICAL reproduction snippets (CR-01, CR-04, CR-06) against the live tree and
+confirmed the identical defective results the review reported, before any gap-closure plan ran.
+
+Plans `13-10` through `13-14` are the gap-closure wave, executed on the Phase 12 precedent
+(`12-LINT-MEASUREMENT.md` § "Gap closure round two"): every CRITICAL closed in code with a control
+observed RED against the unrepaired predicate first, and every one of `13-REVIEW.md`'s twenty-three
+findings dispositioned in writing.
+`.planning/phases/13-governance-coverage/13-REVIEW-DISPOSITIONS.md` carries that finding-by-finding
+disposition — twenty-one `closed` with a named, grep-confirmed check, one `corrected`, and one
+`accept` with a stated reason (WR-10, a deliberate, non-bulk judgement). Whether this amendment,
+together with the gap-closure wave it records, is sufficient to change `nyquist_compliant` from
+`false` to `true` is re-verification's call, not this plan's own — this section states what
+happened and cites where the full record lives; it does not re-score the sign-off above.

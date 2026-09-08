@@ -361,8 +361,9 @@ New decisions accumulate below this line as the next milestone executes.
 
 ### Blockers/Concerns
 
-- **BLOCKING (opened 2026-09-07): Phase 13's own code review found 6 CRITICAL fail-opens in the two
-  gate files Phase 13 shipped, and nothing has been done about them.** `13-REVIEW.md` was committed
+- **RESOLVED (opened 2026-09-07, closed 2026-09-08 by plans 13-10..13-14): Phase 13's own code
+  review found 6 CRITICAL fail-opens in the two gate files Phase 13 shipped.** `13-REVIEW.md` was
+  committed
   as `32bdd3ccc4` at 16:40 on 2026-09-07 — 29 minutes *after* plan 13-09 closed the phase's last
   plan at 16:11 — with the commit message "6 critical fail-opens in the phase's own gates". The
   session then moved to the 14-01/13.1 anchor-durability side task and never returned. Measured
@@ -469,6 +470,37 @@ New decisions accumulate below this line as the next milestone executes.
   the one `13-REVIEW.md` finding still open**, targeted by plan `13-14`, which also carries the
   phase's one remaining full-suite run. This blocker is not resolved until WR-05 is closed or
   dispositioned and a phase re-verification confirms it.
+
+  **Update, plan 13-14 (2026-09-08), closing this entry:** closed **WR-05** — the last of
+  `13-REVIEW.md`'s twenty-three findings still open — by rescoping
+  `_claims_ruling_without_verbatim_marker` from an exact `RULING_HEADING` string match to any
+  `## `-level section whose heading contains `checkpoint` case-insensitively, with a new control
+  proving a fabricated approval recorded under a drifted checkpoint heading now fires (the leg
+  that would have caught WR-05). The whole-document scope the review offered as an alternative was
+  measured against the real thirteen-SUMMARY directory and rejected: it fires on five genuine
+  SUMMARYs' ordinary prose (`13-01`, `13-05`, `13-08`, `13-10`, `13-12`), growing from the
+  plan-time-measured three exactly as this wave's own gap-closure SUMMARYs' `accept`-dense prose
+  predicted it would.
+
+  The developer's decision recorded above — full gap closure on the Phase 12 precedent — was
+  carried out in full: **all six CRITICALs (CR-01..CR-06) are closed in code**, each backed by a
+  control observed RED against the unrepaired predicate first, and **all twenty-three of
+  `13-REVIEW.md`'s findings (6 CRITICAL, 11 WARNING, 6 INFO) are dispositioned in writing** in
+  `.planning/phases/13-governance-coverage/13-REVIEW-DISPOSITIONS.md` — 21 `closed` with a named,
+  grep-confirmed check, 1 `corrected` (IN-03), 1 `accept` with a stated reason (WR-10, a
+  deliberate, non-bulk judgement). The phase's one remaining full-suite run was taken once, in
+  this plan's Task 1, immediately after the last code change: **1307 passed, 0 failed, 0 errors,
+  214.42s**, reconciled arithmetically against the standing 1305-passed baseline at commit
+  `2c944f7202` plus the two test functions this wave added (plan `13-10`'s
+  `test_a_developer_response_quoting_the_not_performed_marker_classifies_defect`, plan `13-13`'s
+  `test_a_ragged_register_row_is_a_loud_failure`). **The live CERT-03 ruling in `13-09-SUMMARY.md`
+  is genuine and trips none of these defects, and was not re-opened, re-ruled, or treated as
+  suspect at any point across this entire gap-closure wave.** Whether Phase 13 is now complete,
+  and whether GOV-01/GOV-03/GOV-04's requirement checkboxes now stand, is **re-verification's
+  call, not this wave's** — `.planning/REQUIREMENTS.md` was not edited by any plan in this wave
+  and the Phase 13 checkbox in `.planning/ROADMAP.md`'s top checklist stays `- [ ]` by this plan's
+  own deliberate choice. This blocker entry is closed; the CRITICAL-and-WARNING-and-INFO portion of
+  Phase 13's own code-review finding set is fully discharged.
 
 - **Two fabricated test names in `13-K-COUNT-SWEEP.md`'s quoted "measured output"** (opened
   2026-09-07, non-blocking). Site 2 (~line 279) quotes

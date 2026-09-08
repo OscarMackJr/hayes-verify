@@ -220,8 +220,36 @@ section states explicitly why the two denominators (53 rows vs. 91 plan-time blo
 either being wrong — see `07-SECURITY.md`'s own `## Per-plan enforcement census` section, and
 `13-12-SUMMARY.md` § Accomplishments for the amendment's own description.
 
+## Named non-actions
+
+Three things this wave deliberately did not do, so a later reader does not mistake silence for
+completion:
+
+1. **`.planning/REQUIREMENTS.md` is not edited.** `13-VERIFICATION.md` records GOV-01's `[x]` as not
+   fully supportable given the then-live defects, and GOV-03/GOV-04 as `[ ]` although the underlying
+   work is done, with its Traceability table stale. Whether those markings now stand, after this
+   wave's six code closures and twenty-three written dispositions, is **re-verification's call, not
+   this wave's**. This plan changed no requirement status:
+   `git diff --quiet -- .planning/REQUIREMENTS.md` exits `0` for the whole of plan `13-14`, as it did
+   for every gap-closure plan before it.
+2. **The Phase 13 checkbox in `.planning/ROADMAP.md`'s top checklist is not ticked**, for the same
+   reason. It reads, unchanged by this plan:
+
+   > `- [ ] **Phase 13: Governance Coverage** - ...`
+
+   Re-verification decides phase completion, not this wave.
+3. **What this wave did not repair.** `07-SECURITY.md` gained a Finding and a per-plan census note
+   (plan `13-12`) and nothing else — D13-03 records rather than repairs, and no new check was
+   authored into Phase 7 itself. No Phase 7, 8, or 9 plan or SUMMARY was edited by any plan in this
+   wave. The `13-K-COUNT-SWEEP.md` quoted-test-name defect `13-VERIFICATION.md` flagged under GOV-02
+   (two of its quoted "measured output" test names are not genuine — see `.planning/STATE.md` §
+   Blockers/Concerns, second entry) is **out of this wave's scope**: it belongs to GOV-02, which
+   `13-VERIFICATION.md` verified `SATISFIED`, and none of this wave's own measurements (the arithmetic
+   underlying GOV-02's counts, or `T-9-p`'s own citation) are affected by it. Named here so it is not
+   lost rather than silently absorbed into this wave's closure.
+
 ---
 
 *Phase: 13-governance-coverage*
-*Plan: 13-14, Task 2*
+*Plan: 13-14, Tasks 2-3*
 *Written: 2026-09-08*

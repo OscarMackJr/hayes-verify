@@ -1582,3 +1582,97 @@ def test_every_sealed_record_passed_through_the_single_validation_site(tmp_path)
     assert positive_outcome.sealed_record["schema_version"] == module.RECORD_SCHEMA_VERSION
     assert positive_outcome.sealed_record["record_kind"] == module.RECORD_KIND
 
+
+def test_the_tier_two_primary_reason_rests_on_phase_threes_ordering():
+    """W3 and W4 (DEBT-TRIAGE rows V1-04, V1-05) interlock, and this one test covers both because
+    the audit says they must be read together. W3: "the guarantee is real but lives entirely on
+    Phase 3's side; no Phase 4 test asserts it." W4: the symptom's tier-2 placement "is deliberate
+    and correct, but only because W3 holds." This is the missing Phase 4 assertion.
+    """
+    from hayes_verify import aa4_real_evidence
+
+    cause = "EVIDENCE_AUTHORIZATION_EXPIRED"
+    second_cause = "EVIDENCE_PROMOTION_MARKER_PRESENT"
+    symptom = "EVIDENCE_ACQUISITION_NOT_ATTEMPTED"
+
+    # -- Leg 1: W4's placement. The symptom is tier-2, and never tier-1, in both directions.
+    assert symptom in module.UPSTREAM_TIER_TWO_REASON_CODES, "symptom must be classified tier-2"
+    assert symptom not in module.UPSTREAM_TIER_ONE_REASON_CODES, "symptom must not be tier-1"
+
+    # -- Leg 2: Phase 3's ordering guarantee this placement depends on. The symptom sits last in
+    # PRIMARY_REASON_PRECEDENCE, so it can never outrank a cause Phase 3 also emits. Two named
+    # causes, spelled as literals (not derived from the tuple under test) at strictly lower
+    # indices, so this does not reduce to "the last element is the last element".
+    precedence = aa4_real_evidence.PRIMARY_REASON_PRECEDENCE
+    assert precedence[-1] == symptom, "symptom must be the last entry in PRIMARY_REASON_PRECEDENCE"
+    assert precedence.index(cause) < precedence.index(symptom)
+    assert precedence.index(second_cause) < precedence.index(symptom)
+
+    # -- Leg 3: driven, precedence-correct order -- cause reported before symptom, the order
+    # Phase 3 actually emits them in. This is the Phase 4 assertion the audit says is missing.
+    correct_order_envelope = {
+        "state": "BLOCKED",
+        "reasons": [
+            {"code": cause, "message": "synthetic", "detail": {}},
+            {"code": symptom, "message": "synthetic", "detail": {}},
+        ],
+    }
+    correct_outcome = _classify("aa4_real_evidence", correct_order_envelope)
+    assert correct_outcome.classification == "FAIL"
+    assert correct_outcome.codes == (cause, symptom)
+    assert correct_outcome.primary_reason == cause, (
+        "with the cause reported first (Phase 3's real order), the cause must be primary"
+    )
+
+    # -- Leg 4: the order-sensitivity control, and the point of the whole test. With the same two
+    # codes REVERSED, the tier-2 arm's bare `codes[0]` makes the symptom primary instead --
+    # displacing its cause, the exact outcome `aa4_real_evidence.py:86-90` warns must never
+    # happen. This is not a bug report: it is currently true and currently harmless, because
+    # Phase 3 never emits this order (leg 2 pins that guarantee). If a future change makes this
+    # arm precedence-aware, THIS ASSERTION WILL FAIL, and that failure is correct: the interlock
+    # W3/W4 depends on will have been dissolved, and this test must be re-derived, never patched.
+    reversed_order_envelope = {
+        "state": "BLOCKED",
+        "reasons": [
+            {"code": symptom, "message": "synthetic", "detail": {}},
+            {"code": cause, "message": "synthetic", "detail": {}},
+        ],
+    }
+    reversed_outcome = _classify("aa4_real_evidence", reversed_order_envelope)
+    assert reversed_outcome.classification == "FAIL"
+    assert reversed_outcome.codes == (symptom, cause)
+    assert reversed_outcome.primary_reason == symptom, (
+        "the tier-2 arm takes codes[0] bare -- reversing the two codes must flip primary_reason "
+        "too, proving the arm is order-dependent and therefore that leg 2's Phase 3 ordering "
+        "guarantee is what makes leg 3 correct, not anything classify_upstream_envelope computes"
+    )
+
+    # -- Leg 5: contrast with the tier-1 arm. A tier-1 code mixed with a tier-2 code resolves to
+    # the tier-1 code regardless of which comes first, because tier-1 always outranks tier-2
+    # (D-11) -- proving leg 4's order-sensitivity is a real, distinguishing property of the
+    # tier-2 arm, not an artefact of how this test builds envelopes.
+    tier_one_code = "EVIDENCE_AUTHORIZATION_PROVIDER_UNAVAILABLE"
+    forward_mixed_envelope = {
+        "state": "BLOCKED",
+        "reasons": [
+            {"code": cause, "message": "synthetic", "detail": {}},
+            {"code": tier_one_code, "message": "synthetic", "detail": {}},
+        ],
+    }
+    reversed_mixed_envelope = {
+        "state": "BLOCKED",
+        "reasons": [
+            {"code": tier_one_code, "message": "synthetic", "detail": {}},
+            {"code": cause, "message": "synthetic", "detail": {}},
+        ],
+    }
+    forward_mixed_outcome = _classify("aa4_real_evidence", forward_mixed_envelope)
+    reversed_mixed_outcome = _classify("aa4_real_evidence", reversed_mixed_envelope)
+    assert forward_mixed_outcome.classification == "UNRESOLVED"
+    assert reversed_mixed_outcome.classification == "UNRESOLVED"
+    assert forward_mixed_outcome.primary_reason == tier_one_code
+    assert reversed_mixed_outcome.primary_reason == tier_one_code
+    assert forward_mixed_outcome.primary_reason == reversed_mixed_outcome.primary_reason, (
+        "the tier-1 arm uses its own precedence rule (tier-1 always outranks tier-2, D-11), so "
+        "reversing the codes must not change primary_reason -- unlike leg 4's tier-2 arm"
+    )

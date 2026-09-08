@@ -50,7 +50,7 @@ Allowed values in **Final disposition**, and nothing else: `already-closed-delib
 | V1-09 | N1 | already-closed-deliberately | Lane A, 2026-09-01 (`e688f9a006`, merged `5ec76de811`). Enforcing check: `tests/test_aa4_suite_structural_map.py::test_structural_map_matches_the_golden_byte_for_byte`, with mandatory negative control `tests/test_aa4_suite_structural_map.py::test_a_crlf_golden_is_caught_rather_than_hidden_by_the_reader`. |
 | V1-10 | N2 | already-closed-deliberately | Lane A, 2026-09-01 (`e688f9a006`, merged `5ec76de811`). Enforcing check: `tests/test_aa4_run_orchestration.py::test_no_reserved_fixture_prefix_leaked_into_the_golden_record`, with mandatory negative control `tests/test_aa4_run_orchestration.py::test_the_golden_contract_predicate_catches_each_synthetic_offender`. |
 | V1-11 | N3 | discharged | `tests/test_aa4_run_orchestration.py::test_upstream_tier_sets_classify_no_code_no_module_declares` (plan `14-03` Task 1). |
-| V1-12 | N4 | requires-developer-disposition | **This is the row this closure record must not paper over.** The developer *did* rule, on 2026-09-08 (plan `14-02` Task 3): verbatim, "V1-12: Pin by test" (`14-02-SUMMARY.md` § "Task 3 -- Status", `DEVELOPER RESPONSE (VERBATIM):` block). That ruling directs a fix -- a new test asserting `validate_evidence_record`'s own correctness, including that its `registry=` construction is genuinely load-bearing (`14-JUDGEMENT-CALLS.md` § V1-12, option (a)). Plan `14-02`'s own binding constraint required that no fix be implemented in that plan regardless of what was ruled, and verified this session, no later plan implemented it either: `./.venv/Scripts/python.exe -c "import subprocess; out = subprocess.run(['git','grep','-rn','--','validate_evidence_record','--','*.py'], capture_output=True, text=True, cwd='.'); print(out.stdout)"` finds exactly one hit anywhere in the tree, `src/hayes_verify/aa4_evidence_contract.py:162`'s own `def` -- no test file references the name. This row therefore is **not** `discharged` (no enforcing test exists) and is **not** `accept` (the developer did not accept the risk; they directed engineering work). Recorded here under `requires-developer-disposition` as the closest of the four allowed values, with the mismatch stated explicitly rather than smoothed over: this value's literal definition elsewhere in this document ("routed, presented, and not answered") does not describe V1-12 precisely -- a ruling **was** given. What genuinely remains outstanding is not a developer decision but an unimplemented, unplanned engineering task the ruling directs. Next action: author a follow-up plan adding a test that constructs `validate_evidence_record` directly and asserts (i) a valid record raises nothing, (ii) an invalid record raises `jsonschema.exceptions.ValidationError`, and (iii) the `registry=` kwarg is genuinely load-bearing, per `14-JUDGEMENT-CALLS.md`'s own option (a). Date ruling given: 2026-09-08. Date follow-up plan authored: none yet. |
+| V1-12 | N4 | discharged | Discharged by plan `14-08`, which implemented the developer's ruled option (a) from `14-JUDGEMENT-CALLS.md` § V1-12. The developer ruled, on 2026-09-08 (plan `14-02` Task 3): verbatim, "V1-12: Pin by test" (`14-02-SUMMARY.md` § "Task 3 -- Status", `DEVELOPER RESPONSE (VERBATIM):` block). Three new tests, all in `tests/test_aa4_evidence_contract.py`, cover the ruling's three legs: `tests/test_aa4_evidence_contract.py::test_validate_evidence_record_raises_only_where_the_frozen_schema_says_so` covers legs (i) and (ii) -- a valid record raises nothing, an invalid record raises `jsonschema.exceptions.ValidationError` on three distinct malformed shapes; `tests/test_aa4_evidence_contract.py::test_validate_evidence_records_registry_kwarg_is_load_bearing` covers leg (iii) behaviourally, via the dropped-registry-kwarg mutation (a twin validator built without `registry=` raises `Unresolvable` where the real function does not); `tests/test_aa4_evidence_contract.py::test_validate_evidence_record_constructs_its_validator_with_the_registry_kwarg` covers leg (iii) structurally, via an `ast` walk asserting the real call site carries a `registry=` keyword, pinned by the deleted-kwarg-text mutation (an in-memory copy of the real source with the literal text `, registry=registry` removed fails the same structural assertion). **What is not closed, said plainly:** the audit's literal N4 complaint was "zero call sites anywhere," and pinning a function's correctness by test does not give it a caller -- `validate_evidence_record` still has zero *production* call sites; the only call sites anywhere in the tree are these three tests' own direct invocations, confirmed this session (`git grep -n -- "validate_evidence_record" -- "*.py"` finds the function's own `def` in `src/` and references only inside `tests/test_aa4_evidence_contract.py`). Being tested is not the same claim as being called from production code, and this row does not conflate the two. |
 | V1-13 | WR-04/WR-03 prose | already-closed-deliberately | Developer ruling, 2026-09-01 (`3d5dcc701f`). Enforcing check: `tests/test_d8_closure_records.py::test_the_readiness_record_transcribes_every_pinned_disposition`. |
 | V1-14 | two stale planning artifacts | already-closed-deliberately | Lane E, Option 1, 2026-09-01 (quick task 260901-ejo; `1d37a42441`, `de0121708a`, `f93b11cec3`). No automated test pins this absence -- `14-DEBT-TRIAGE.md` records this explicitly. The check named there and reproduced here is the command itself: `./.venv/Scripts/python.exe -c "import pathlib; print('HANDOFF.json exists:', pathlib.Path('.planning/HANDOFF.json').is_file()); print('continue-here.md exists:', pathlib.Path('.planning/phases/02-ctrl-039-live-runtime-frozen-binding/.continue-here.md').is_file())"` -- both print `False` in this session. |
 | V1-15 | Phase 2 fsmonitor flake | accept | Developer's verbatim ruling (`14-02-SUMMARY.md` § "Task 3 -- Status"): "V1-15: accept with residual stated". That phrase is, word for word, `14-JUDGEMENT-CALLS.md`'s own label for its option (a): accept the flake's load-conditional gate, with the residual explicitly named rather than silently accepted -- a critical security gate's enforcement (`tests/test_aa4_git_object_provider.py::test_injected_fsmonitor_config_cannot_execute_a_program`) remains load-conditional, and any "0 skipped" full-suite attestation over it remains not reliably reproducible. See § 4, below, for this run's own observed skip-or-pass status, added as an evidence update only -- not a disposition change. |
@@ -68,14 +68,19 @@ Arithmetic, shown once:
 ```
 19 total
  − 9  already-closed-deliberately  (V1-06, V1-07, V1-09, V1-10, V1-13, V1-14, V1-17, V1-18, V1-19)
- − 7  discharged                   (V1-02, V1-03, V1-04, V1-05, V1-08, V1-11, V1-16)
+ − 8  discharged                   (V1-02, V1-03, V1-04, V1-05, V1-08, V1-11, V1-12, V1-16)
  − 2  accept                       (V1-01, V1-15)
- − 1  requires-developer-disposition (V1-12)
+ − 0  requires-developer-disposition
  ────
  =  0
 ```
 
-9 + 7 + 2 + 1 = 19.
+9 + 8 + 2 + 0 = 19.
+
+**Amended 2026-09-08 (gap closure, plan `14-11`).** V1-12 moved from `requires-developer-disposition`
+to `discharged`; see § 7 for the amendment record. The arithmetic above and the two self-count
+commands immediately below reflect the amended document, re-run against it rather than hand-edited to
+match.
 
 **Programmatic self-count**, run against this document's own table:
 
@@ -95,11 +100,12 @@ t = pathlib.Path('.planning/phases/14-v1-0-debt-triage/14-DEBT-CLOSURE.md').read
 rows = re.findall(r'^\| (V1-\d\d) \|[^|]*\|([^|]*)\|', t, re.M)
 print(len(rows), Counter(d.strip() for _, d in rows))
 "
-19 Counter({'already-closed-deliberately': 9, 'discharged': 7, 'accept': 2, 'requires-developer-disposition': 1})
+19 Counter({'already-closed-deliberately': 9, 'discharged': 8, 'accept': 2})
 ```
 
-Matches the arithmetic above exactly: 9 already-closed, 7 discharged, 2 accept, 1
-requires-developer-disposition, 19 total.
+Matches the arithmetic above exactly: 9 already-closed, 8 discharged, 2 accept, 0
+requires-developer-disposition, 19 total. No `requires-developer-disposition` key is present in the
+`Counter` at all -- the amended document has zero rows in that disposition.
 
 ---
 
@@ -130,6 +136,13 @@ discharged with its own enforcing check, or re-dispositioned to accept with a wr
 V1-12 is neither. **DEBT-02 is therefore not complete after this plan**, and this document does not
 tick it (§ Named non-actions, item 2) -- stated here as the reasoned evidence for whichever later
 step (`/gsd:verify-work`) makes that determination.
+
+**Superseded 2026-09-08.** This paragraph was true when plan `14-07` wrote it and is preserved above
+verbatim, unedited and unrewritten. It no longer describes the current state of V1-12: plan `14-08`
+discharged it with the three tests § 1's amended V1-12 row cites. See § 7, "Amendment --
+2026-09-08 (gap closure, plan `14-11`)," for what changed, how the change was authorised, and what is
+actually true now. This plan's own DEBT-02 checkbox determination is recorded separately, in
+`.planning/REQUIREMENTS.md` itself, not in this document.
 
 ---
 
@@ -291,5 +304,53 @@ completion or for an oversight:
 
 ---
 
+## 7. Amendment — 2026-09-08 (gap closure, plan `14-11`)
+
+In the shape § 5 already uses: what changed, how the change was authorised, what is actually true
+now, and that it is recorded here rather than silently amended.
+
+**What changed.** V1-12's row (§ 1) moved from `requires-developer-disposition` to `discharged`, and
+§ 2's counts were recomputed from 9/7/2/1 to 9/8/2/0, both by re-running this document's own two
+embedded self-count commands against the amended text rather than by hand-editing the numbers first.
+No other row changed.
+
+**How the change came to be authorised.** `14-VERIFICATION.md`'s `gaps_found` report named this
+document's V1-12 row as SC2's sole blocker and stated its own remedy in these words: "author a
+follow-up plan ... and then re-run `/gsd:verify-work` ... at which point `14-DEBT-CLOSURE.md`'s
+V1-12 row can be updated from `requires-developer-disposition` to `discharged`." Plan `14-08` is that
+follow-up plan: it implemented the developer's genuine 2026-09-08 ruling on V1-12 ("Pin by test",
+`14-02-SUMMARY.md` § "Task 3 -- Status") by adding the three tests § 1's amended row now cites,
+executing `14-JUDGEMENT-CALLS.md`'s ruled option (a) in full. This amendment does not re-open,
+re-present, or re-rule that checkpoint; it records the engineering consequence of a ruling already
+given.
+
+**What is actually true now.** `validate_evidence_record` (`src/hayes_verify/aa4_evidence_contract.py:162`)
+has thirteen test references across `tests/test_aa4_evidence_contract.py`, confirmed this session
+(`git grep -n -- "validate_evidence_record" -- "*.py"`), where before plan `14-08` it had exactly one
+(its own `def`). All three of the ruling's legs are pinned by a named test, both behaviourally and
+structurally for leg (iii). The audit's literal N4 complaint -- "zero call sites anywhere" -- is not
+fully closed by this: `validate_evidence_record` still has zero production call sites, only these
+three tests' own direct invocations. § 1's amended row states this plainly rather than letting
+"discharged" imply more than the tests prove.
+
+**Recorded rather than silently amended.** Before/after of the amended row, in row-shaped form:
+
+```
+before: | V1-12 | N4 | requires-developer-disposition | Ruled by the developer 2026-09-08 ("Pin by test"); no enforcing test existed anywhere in the tree; next action was to author a follow-up plan. |
+after:  | V1-12 | N4 | discharged | Discharged by plan 14-08 -- see tests/test_aa4_evidence_contract.py::test_validate_evidence_record_raises_only_where_the_frozen_schema_says_so and its two sibling tests covering the ruling's three legs. |
+```
+
+That fenced pair is deliberate and load-bearing, not merely illustrative. Under the fence-unaware
+row parser that plan `14-10` replaced, those two `| V1-12 | ... |` lines would have been read as two
+additional real rows, inflating the census from 19 to 21 and tripping the duplicate-ID check (two
+rows sharing the ID `V1-12`). Under the fence-aware parser (`14-10`'s `_fenced_line_mask` repair),
+both lines fall inside this backtick fence and are correctly ignored -- confirmed directly in this
+plan's own acceptance criteria, which re-derive `19` rows and `19` distinct IDs from this document's
+real, amended text with this very fence present. It is a live regression pin: if `14-10`'s fence
+repair were ever reverted, this document would fail the gate loudly (a 21-row, duplicate-ID census)
+instead of silently accepting a fenced impostor as real.
+
+---
+
 *Phase: 14-v1-0-debt-triage*
-*Plan: 14-07, Task 1*
+*Plan: 14-07, Task 1 (amended by plan `14-11`, Task 1, on 2026-09-08 -- see § 7)*

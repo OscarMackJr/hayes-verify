@@ -216,6 +216,15 @@ VERBATIM_MARKER = "DEVELOPER RESPONSE (VERBATIM):"
 NOT_PERFORMED_MARKER = "RULING NOT PERFORMED"
 PARTIAL_MARKER = "PARTIAL RULING"
 
+# The three field markers a ruling section can carry. Used by `_has_nonempty_line_after` to bound
+# a marker's own response paragraph at the *next* field marker's line, not only at a Markdown
+# heading -- see that function's docstring for the CR-01 measurement this fixes.
+_RULING_SECTION_FIELD_MARKERS: tuple[str, ...] = (
+    VERBATIM_MARKER,
+    PARTIAL_MARKER,
+    NOT_PERFORMED_MARKER,
+)
+
 # The repository-wide convention, copied verbatim from the analog -- not a phase-specific choice.
 # The bare `rul` stem is deliberately excluded: it matches genuine decline phrasing ("rather than
 # rule on the substance") this repository's real declines use.
@@ -274,16 +283,52 @@ def _marker_line_present(section: str, marker: str) -> bool:
 
 
 def _has_nonempty_line_after(section: str, marker: str) -> bool:
-    """Whether at least one non-blank line follows `marker`'s first occurrence in `section`, scoped
-    to the marker's own paragraph -- stops at the next Markdown heading, so an unrelated later
-    section's non-blank line can never satisfy "the developer wrote something after the marker."
+    """Whether at least one non-blank line follows `marker`'s own *line-anchored* occurrence in
+    `section` -- the same occurrence `_marker_line_present` keys on -- scoped to the marker's own
+    paragraph. The scan stops at the next Markdown heading, or at the next line opening a
+    *different* member of `_RULING_SECTION_FIELD_MARKERS` -- whichever comes first.
+
+    Scoping to the line-anchored occurrence, rather than the first substring occurrence anywhere,
+    is CR-02's fix: a section that discusses `marker` narratively in prose before recording it
+    empty on its own line used to have this function scan from the *prose* occurrence, so the tail
+    of the prose sentence satisfied "the developer wrote something after it" even though the
+    marker's own line-anchored occurrence had nothing following it. Measured before this fix:
+    `_marker_line_present` returned `True` (the second, line-anchored occurrence) while this
+    function returned `True` from the tail of a sentence after the FIRST, inline occurrence, so
+    `_summary_state` classified `RULED` on a ruling section with no recorded response.
+
+    Stopping at a different field marker's own line is CR-01's fix, applied here rather than only
+    in `_summary_state`'s PARTIAL branch, because the PARTIAL branch's non-emptiness check calls
+    this same function. Without this stop, a PARTIAL-shaped section whose verbatim response is
+    empty -- `VERBATIM_MARKER` immediately followed by a blank line and then `PARTIAL_MARKER`'s own
+    line, with no response text of its own -- has this function walk past the blank line, find
+    `PARTIAL_MARKER`'s line non-blank, and report a response that was never written for
+    `VERBATIM_MARKER`. Measured: driving the CR-01/CR-02 fixes *without* this marker-boundary
+    still classified CR-01's `partial_empty` document `PARTIAL`, not `DEFECT` -- `13-REVIEW.md`'s
+    suggested fix for CR-01 is silent on this interaction, and the fix in this file adds it so the
+    plan's own acceptance criterion (both Step A documents classify `DEFECT`) is met. If no
+    line-anchored occurrence of `marker` exists at all, this returns `False`.
     """
-    remainder = section[section.index(marker) + len(marker) :]
-    for line in remainder.splitlines():
-        if line.lstrip().startswith("#"):
-            break
-        if line.strip():
+    lines = section.splitlines()
+    for index, line in enumerate(lines):
+        if not line.strip().startswith(marker):
+            continue
+        trailing = line.strip()[len(marker) :].strip()
+        if trailing:
             return True
+        for following in lines[index + 1 :]:
+            stripped_following = following.lstrip()
+            if stripped_following.startswith("#"):
+                break
+            if any(
+                stripped_following.startswith(other_marker)
+                for other_marker in _RULING_SECTION_FIELD_MARKERS
+                if other_marker != marker
+            ):
+                break
+            if following.strip():
+                return True
+        return False
     return False
 
 
@@ -294,10 +339,15 @@ def _summary_state(text: str) -> str:
       and does not contain `NOT_PERFORMED_MARKER`.
     - `"NOT PERFORMED"`: the section contains `NOT_PERFORMED_MARKER` followed by at least one
       non-empty line (the reason), and does not contain `VERBATIM_MARKER`.
-    - `"PARTIAL"`: the section contains both markers **and** `PARTIAL_MARKER`.
+    - `"PARTIAL"`: the section contains both markers **and** `PARTIAL_MARKER`, **and** both
+      `VERBATIM_MARKER` and `NOT_PERFORMED_MARKER` are each followed by at least one non-empty
+      line -- a partial ruling with no recorded response for either half closes nothing and must
+      not classify as one (CLAUDE.md § Human checkpoints: "A partial ruling closes only the part
+      ruled on").
     - `"DEFECT"`: the heading is absent; the heading is present but neither marker follows it;
-      both markers are present without `PARTIAL_MARKER`; or a marker is present with no non-empty
-      line following it.
+      both markers are present without `PARTIAL_MARKER`; the PARTIAL shape is present but either
+      marker has no non-empty line following it; or a marker is present with no non-empty line
+      following it.
     """
     section = _ruling_section(text)
     if section is None:
@@ -307,7 +357,18 @@ def _summary_state(text: str) -> str:
     has_not_performed = NOT_PERFORMED_MARKER in section
 
     if has_verbatim and has_not_performed:
-        return "PARTIAL" if PARTIAL_MARKER in section else "DEFECT"
+        # CR-01: this branch used to return "PARTIAL" as soon as PARTIAL_MARKER was present,
+        # without checking that either marker was followed by a recorded response. Measured
+        # before this fix: a section carrying VERBATIM_MARKER with nothing after it, plus
+        # PARTIAL_MARKER and NOT_PERFORMED_MARKER, classified 'PARTIAL' -- a passing state for a
+        # governance record asserting a developer partially ruled with zero recorded words.
+        if PARTIAL_MARKER not in section:
+            return "DEFECT"
+        if not _has_nonempty_line_after(section, VERBATIM_MARKER):
+            return "DEFECT"
+        if not _has_nonempty_line_after(section, NOT_PERFORMED_MARKER):
+            return "DEFECT"
+        return "PARTIAL"
     if has_verbatim:
         return "RULED" if _has_nonempty_line_after(section, VERBATIM_MARKER) else "DEFECT"
     if has_not_performed:
@@ -344,9 +405,14 @@ def _phase_thirteen_governance_record_documents() -> tuple[Path, ...]:
 
 
 def test_the_phase_thirteen_summary_state_classifier_distinguishes_all_seven_controls() -> None:
-    """All seven state controls reproduced, not a subset -- proved directly against the classifier
-    over synthetic text built here, before the classifier is trusted to assert anything about the
-    real `13-09-SUMMARY.md`."""
+    """The seven controls named in this function's name are the set inherited from
+    `tests/test_portfolio_certification_record.py` and `tests/test_d8_closure_checkpoint_d4_15.py`
+    (`RULED`, `NOT PERFORMED`, `PARTIAL`, and DEFECT controls 1-4), proved directly against the
+    classifier over synthetic text built here, before the classifier is trusted to assert anything
+    about the real `13-09-SUMMARY.md`. DEFECT controls 5 and 6 below were added by this gap-closure
+    wave (CR-01, CR-02) and are additional to that inherited seven -- this function is not renamed
+    (see `<interfaces>` in `13-10-PLAN.md`), so a later reader of the "seven" in its own name should
+    read this docstring for the actual, current count of nine."""
     ruled_text = f"{RULING_HEADING}\n\n{VERBATIM_MARKER}\napproved\n"
     assert _summary_state(ruled_text) == "RULED"
 
@@ -377,6 +443,32 @@ def test_the_phase_thirteen_summary_state_classifier_distinguishes_all_seven_con
         f"{RULING_HEADING}\n\n{VERBATIM_MARKER}\n\n## Verification\nAll tests pass.\n"
     )
     assert _summary_state(empty_response_then_later_section) == "DEFECT"
+
+    # DEFECT control 5 (CR-01): the PARTIAL shape (both markers plus PARTIAL_MARKER) but with an
+    # empty verbatim response. Measured pre-fix result: 'PARTIAL' -- this is the exact defect CR-01
+    # names, a governance record asserting a partial ruling with zero recorded developer words.
+    partial_empty = (
+        f"{RULING_HEADING}\n\n{VERBATIM_MARKER}\n\n"
+        f"{PARTIAL_MARKER}\n{NOT_PERFORMED_MARKER} for the remainder\n"
+    )
+    assert _summary_state(partial_empty) == "DEFECT"
+
+    # DEFECT control 6 (CR-02): a narrative, inline mention of VERBATIM_MARKER precedes its own
+    # line-anchored occurrence, which has nothing recorded after it. Measured pre-fix result:
+    # 'RULED' -- the tail of the prose sentence after the first, inline occurrence satisfied the
+    # emptiness check for the second, line-anchored one.
+    narrative_then_empty = (
+        f"{RULING_HEADING}\n\n"
+        "The convention is that a ruling is recorded under DEVELOPER RESPONSE (VERBATIM): on its "
+        "own line.\n\n"
+        f"{VERBATIM_MARKER}\n\n## Verification\nAll tests pass.\n"
+    )
+    assert _summary_state(narrative_then_empty) == "DEFECT"
+
+    # Confirms CR-01's new rejection keys on emptiness, not on the PARTIAL shape itself: the
+    # positive partial_text control above (non-empty response on both markers) still classifies
+    # PARTIAL after this fix.
+    assert _summary_state(partial_text) == "PARTIAL"
 
 
 def test_phase_thirteen_contains_at_least_one_checkpoint_plan() -> None:

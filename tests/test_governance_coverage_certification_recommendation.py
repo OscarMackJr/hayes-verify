@@ -467,17 +467,76 @@ def _summary_state(text: str) -> str:
     return "DEFECT"
 
 
+def _checkpoint_headed_sections(text: str) -> list[str]:
+    """Every `## `-level section of `text` whose heading contains `checkpoint`, case-insensitively,
+    each bounded at the next `## ` heading (or the end of the document) and including its own
+    heading line. A document with no checkpoint-headed section returns an empty list.
+
+    Two such sections exist across the real Phase 13 SUMMARY surface today, in `13-08-SUMMARY.md`
+    (`` ## `_checkpoint_plans()` output `` -- an incidental substring match, not a ruling section)
+    and `13-09-SUMMARY.md` (the genuine `RULING_HEADING`); neither carries an offending combination
+    (measured in `_claims_ruling_without_verbatim_marker`'s own docstring, below).
+    """
+    lines = text.splitlines()
+    sections: list[str] = []
+    current: list[str] | None = None
+    for line in lines:
+        if line.startswith("## "):
+            if current is not None:
+                sections.append("\n".join(current))
+            current = [line] if "checkpoint" in line.lower() else None
+            continue
+        if current is not None:
+            current.append(line)
+    if current is not None:
+        sections.append("\n".join(current))
+    return sections
+
+
 def _claims_ruling_without_verbatim_marker(text: str) -> bool:
-    """Whether `text`'s ruling section asserts approval in prose without `VERBATIM_MARKER`. Targets
-    the exact Phase 1 shape (an agent-fabricated ruling with none of the structure that
-    distinguishes a recorded response from an invented one)."""
-    section = _ruling_section(text)
-    if section is None:
-        return False
-    lower = section.lower()
-    if not any(word in lower for word in _APPROVAL_ASSERTION_WORDS):
-        return False
-    return not _marker_line_present(section, VERBATIM_MARKER)
+    """Whether any `## `-level, checkpoint-headed section of `text` asserts approval in prose
+    without `VERBATIM_MARKER` opening a line of its own *inside that same section* (WR-05).
+
+    **Not scoped to this module's one 118-character exact ruling-heading string.** The pre-fix
+    version returned `False` outright whenever the document lacked that one heading verbatim, em
+    dash and all. Eight of the phase's nine real SUMMARYs at review time passed unconditionally,
+    with no content inspected, and a fabricated approval recorded under a drifted or renamed
+    checkpoint heading was invisible to the sweep. Scoping to an exact heading string is exactly
+    what would let that fabrication through; this scope instead matches any `## `-level heading
+    containing `checkpoint`, case-insensitively, so a heading that drifts in punctuation, wording,
+    or the exact phrase still falls inside the sweep.
+
+    **The whole-document scope (the review's first-offered fix) was measured against this very
+    directory, not left untried, and rejected.** Re-measured immediately before this rescope
+    landed, over all thirteen `*-SUMMARY.md` files then on disk: an unscoped "approval word
+    anywhere, `VERBATIM_MARKER` opening a line anywhere in the document" test fires on **five**
+    genuine SUMMARYs -- `13-01-SUMMARY.md` (`approv`, `accepted`), `13-05-SUMMARY.md` (`ruled`),
+    `13-08-SUMMARY.md` (`ruled`), `13-10-SUMMARY.md` (`approv`, `ruled`, `accepted`), and
+    `13-12-SUMMARY.md` (`sign-off`, `accepted`) -- every one of them ordinary technical prose, none
+    a fabricated ruling. (`13-REVIEW.md`'s own plan-time measurement, taken over the nine SUMMARYs
+    that existed then, found three of these five; the other two are this gap-closure wave's own
+    `accept`-dense dispositions, growing the false-positive set exactly as this file's
+    `13-14-PLAN.md` context predicted it would.) The checkpoint-headed scope below fires on none of
+    the thirteen.
+
+    **The marker check is scoped to the same section as the approval word, never to the whole
+    document.** `_marker_line_present` is called on `section`, the one checkpoint-headed section
+    under test, not on `text` -- a `VERBATIM_MARKER` recorded honestly under an unrelated `##`
+    heading elsewhere in the same SUMMARY does not excuse a fabricated approval under a *different*
+    checkpoint heading.
+
+    **A false positive here is answered by renaming the offending SUMMARY's heading, never by
+    relaxing this assertion.** A gap-closure SUMMARY records a code repair, not a ruling; if one
+    ever grows a `## `-level heading containing `checkpoint` that also carries an approval word
+    with no recorded marker, the fix is that heading's own wording, not a widened exemption here.
+    """
+    for section in _checkpoint_headed_sections(text):
+        lower = section.lower()
+        if not any(word in lower for word in _APPROVAL_ASSERTION_WORDS):
+            continue
+        if not _marker_line_present(section, VERBATIM_MARKER):
+            return True
+    return False
 
 
 def _phase_thirteen_governance_record_documents() -> tuple[Path, ...]:
@@ -697,6 +756,47 @@ def test_no_phase_thirteen_summary_claims_a_ruling_without_the_verbatim_marker()
         "a genuine RULING NOT PERFORMED decline was reported as a fabricated approval"
     )
     assert _summary_state(genuine_decline) == "NOT PERFORMED"
+
+    # WR-05, leg 1: a fabricated approval recorded under a checkpoint heading that DRIFTS from the
+    # exact RULING_HEADING string -- different wording entirely, only the word "Checkpoint" shared
+    # -- fires. This is the leg that would have caught WR-05: the pre-fix version returned False
+    # unconditionally whenever RULING_HEADING's own 118-character string was absent, so a
+    # fabrication recorded under any other checkpoint-headed section was invisible.
+    drifted_heading_fabrication = (
+        "## Checkpoint -- an entirely different re-put, worded nothing like RULING_HEADING\n\n"
+        "approved\n"
+    )
+    assert _claims_ruling_without_verbatim_marker(drifted_heading_fabrication) is True, (
+        "a fabricated approval under a drifted checkpoint heading was not caught -- WR-05's "
+        "single-heading scoping is still in effect"
+    )
+
+    # WR-05, leg 2: approval words in ordinary prose, with NO checkpoint-headed section anywhere in
+    # the document, do not fire -- the direction that keeps the sweep usable against the gap-closure
+    # wave's own accept-dense SUMMARYs (measured: 13-01/13-05/13-08/13-10/13-12 all use these words
+    # in ordinary prose outside any checkpoint-headed section; see the module docstring above).
+    ordinary_prose_no_checkpoint_section = (
+        "## Accomplishments\n\n"
+        "This plan's disposition table records six findings as accepted, with the developer's "
+        "prior ruled decision cited by name and no re-opening of it.\n"
+    )
+    assert _claims_ruling_without_verbatim_marker(ordinary_prose_no_checkpoint_section) is False, (
+        "ordinary prose using approval words outside any checkpoint-headed section fired -- the "
+        "rescoped sweep over-fires on genuine SUMMARY prose"
+    )
+
+    # WR-05, leg 3: a checkpoint-headed section carrying an approval word AND VERBATIM_MARKER
+    # opening a line of its own, inside that same section, does not fire -- a genuinely recorded
+    # ruling under a drifted heading is not an offender merely because the heading is not
+    # RULING_HEADING verbatim.
+    checkpoint_with_recorded_marker = (
+        "## Checkpoint -- a drifted heading, this time with a real recorded response\n\n"
+        f"approved\n\n{VERBATIM_MARKER}\nI read them end to end and approve.\n"
+    )
+    assert _claims_ruling_without_verbatim_marker(checkpoint_with_recorded_marker) is False, (
+        "a checkpoint-headed section carrying both an approval word and the verbatim marker on "
+        "its own line was reported as fabricated"
+    )
 
 
 # ---- The gate's own gate runs on every invocation; the skip is last, after every DEFECT assertion

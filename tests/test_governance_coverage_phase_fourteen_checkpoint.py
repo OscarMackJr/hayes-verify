@@ -296,6 +296,108 @@ def test_the_phase_fourteen_checkpoint_classifier_distinguishes_all_four_states(
         _checkpoint_sections(malformed_doc)
 
 
+def test_the_checkpoint_section_scanner_ignores_headings_inside_a_fenced_block() -> None:
+    """CR-01's negative control (`14-REVIEW.md`), the one the ten-leg synthetic suite above never
+    had. Seven legs, each asserted individually so a regression names exactly which shape broke.
+
+    Legs 1-2 pin the fabrication direction CR-01 describes: a fenced block quoting a checkpoint
+    heading plus `RULED_MARKER` plus a verbatim response must not be counted as a genuine second
+    section. Legs 3-4 extend that to tilde fences and to nested fences of mismatched lengths, where
+    a naive toggle-on-any-fence-line tracker fails. Leg 5 is the converse control -- the fix must
+    not over-suppress a real, unfenced heading that follows a closed fence. Leg 6 covers a fence
+    left open at end of document. Leg 7 confirms CR-03's raise survives for a genuinely unfenced
+    malformed section while no longer firing for the same shape inside a fence.
+    """
+    heading = "## Task 3 -- Checkpoint Status"
+    heading_b = "## Task 5 -- Checkpoint Status"
+    malformed_heading = "## Checkpoint -- nothing recorded here at all"
+
+    genuine_section = (
+        f"{heading}\n\n{NOT_PERFORMED_MARKER}\n\nno response was given this session.\n"
+    )
+
+    # Legs 1-2 (CR-01, the fabrication direction; and the setup is real, not vacuous).
+    fenced_quote = (
+        f"```\n{heading}\n\n{RULED_MARKER}\n\n{VERBATIM_MARKER}\napproved, ship it\n```\n"
+    )
+    leg1_doc = f"{genuine_section}\n## Appendix\n\nQuoting the marker text for illustration:\n\n{fenced_quote}"
+    assert leg1_doc.count(heading) == 2, (
+        "leg 2: fixture must contain the checkpoint heading string exactly twice, or leg 1 "
+        "could pass vacuously"
+    )
+    leg1_sections = _checkpoint_sections(leg1_doc)
+    assert len(leg1_sections) == 1, (
+        "leg 1 (CR-01 fabrication direction): a fenced quote of the checkpoint heading was "
+        "counted as a genuine second section"
+    )
+    assert classify_checkpoint_section(leg1_sections[0]) == "NOT PERFORMED", (
+        "leg 1: the one real section misclassified"
+    )
+
+    # Leg 3 (tilde fences).
+    fenced_quote_tilde = (
+        f"~~~\n{heading}\n\n{RULED_MARKER}\n\n{VERBATIM_MARKER}\napproved, ship it\n~~~\n"
+    )
+    leg3_doc = f"{genuine_section}\n## Appendix\n\n{fenced_quote_tilde}"
+    leg3_sections = _checkpoint_sections(leg3_doc)
+    assert len(leg3_sections) == 1, (
+        "leg 3 (tilde fences): a tilde-fenced quote of the checkpoint heading was counted as a "
+        "genuine second section"
+    )
+
+    # Leg 4 (nested fences -- a four-backtick fence containing a three-backtick fence).
+    leg4_doc = (
+        f"{genuine_section}\n## Appendix\n\n"
+        "````\nouter fence opens\n\n```\ninner fence, closes at three backticks\n```\n\n"
+        f"{heading}\n\n{RULED_MARKER}\n\n{VERBATIM_MARKER}\napproved\n````\n"
+    )
+    leg4_sections = _checkpoint_sections(leg4_doc)
+    assert len(leg4_sections) == 1, (
+        "leg 4 (nested fences): the inner three-backtick run desynchronised the tracker and "
+        "closed the outer four-backtick fence early"
+    )
+
+    # Leg 5 (no over-suppression -- a closed fence with no heading, then a real unfenced heading).
+    leg5_doc = (
+        f"{genuine_section}"
+        "```\nno heading in here, just prose\n```\n\n"
+        f"{heading_b}\n\n{RULED_MARKER}\n\n{VERBATIM_MARKER}\napproved\n"
+    )
+    leg5_sections = _checkpoint_sections(leg5_doc)
+    assert len(leg5_sections) == 2, (
+        "leg 5: a genuine unfenced checkpoint heading following a closed fence went missing -- "
+        "the fix over-suppressed"
+    )
+    assert classify_checkpoint_section(leg5_sections[1]) == "RULED", (
+        "leg 5: the real second section misclassified"
+    )
+
+    # Leg 6 (unterminated fence at end of document).
+    leg6_doc = (
+        f"{genuine_section}"
+        f"```\n{heading_b}\n\n{RULED_MARKER}\n\n{VERBATIM_MARKER}\napproved\n"
+    )
+    leg6_sections = _checkpoint_sections(leg6_doc)
+    assert len(leg6_sections) == 1, (
+        "leg 6: a heading inside a fence left open at end of document was counted"
+    )
+
+    # Leg 7 (CR-03 preserved for unfenced malformed sections; removed for fenced ones).
+    leg7_unfenced_doc = f"# Doc\n\n{malformed_heading}\n\nNo field marker anywhere in this section.\n"
+    with pytest.raises(AssertionError, match="malformed checkpoint section"):
+        _checkpoint_sections(leg7_unfenced_doc)
+
+    leg7_fenced_doc = (
+        f"{genuine_section}"
+        f"```\n{malformed_heading}\n\nNo field marker anywhere in this section.\n```\n"
+    )
+    leg7_fenced_sections = _checkpoint_sections(leg7_fenced_doc)
+    assert len(leg7_fenced_sections) == 1, (
+        "leg 7 (fenced malformed): a malformed checkpoint heading inside a fence must not raise "
+        "and must not be counted"
+    )
+
+
 def test_no_phase_fourteen_summary_claims_a_ruling_without_a_verbatim_response() -> None:
     """Globs `PHASE_FOURTEEN_DIR / "*-SUMMARY.md"`, splits each into checkpoint sections, and
     asserts none classifies `"DEFECT"`. Reports the offending file, section heading, and computed

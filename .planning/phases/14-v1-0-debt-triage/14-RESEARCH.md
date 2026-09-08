@@ -348,7 +348,30 @@ already-committed governance document, cited by path.
 |---|-------|---------|---------------|
 | — | *(empty — see above)* | — | — |
 
-## Open Questions
+## Open Questions (RESOLVED — all three closed at planning, 2026-09-08)
+
+> **Resolution pointers, added 2026-09-08 after plans `14-01`..`14-07` were written and the
+> plan-checker returned VERIFICATION PASSED.** None of the three remained open into execution:
+>
+> - **Q1 (W6's label)** — resolved as planning discretion, exactly as this section recommended.
+>   Plan `14-01` records decision **D14-01**: DEBT-01 keeps ROADMAP SC1's three labels and *adds* a
+>   fourth, `already-closed-deliberately`, because none of the nine closures was incidental — W6 was
+>   Phase 12's named LINT-03 target, seven were Lanes A–E's aimed remediation, and item 13 was a
+>   ruling on that item specifically. `already-closed-incidentally` is kept as a deliberately empty
+>   bucket and the addition is disclosed as a finding, rather than filing deliberate closures under
+>   a label that says "incidentally".
+> - **Q2 (fsmonitor flake)** — not answered by measurement, and correctly so: confirming it costs
+>   full-suite runs under load for low value. Routed to plan `14-02` Task 3's blocking developer
+>   checkpoint as one of three judgement calls, and carried in `14-VALIDATION.md` § Manual-Only
+>   Verifications with the limitation stated rather than guessed at.
+> - **Q3 (Boundary 5's netblock wiring)** — routed to the same `14-02` Task 3 checkpoint. Its fix
+>   would touch `pyproject.toml`, which has a repo-wide blast radius and which Phase 12 deliberately
+>   left untouched under a developer ruling, so the scope judgement is the developer's rather than
+>   the planner's.
+>
+> Q2 and Q3 are resolved *procedurally*, not substantively — the questions themselves are live and
+> belong to the developer. If that checkpoint is not ruled, plan `14-07` records both items as
+> `requires-developer-disposition` with the date presented, never as an invented `accept`.
 
 1. **Should W6 be classified `already-closed-incidentally` or does DEBT-01 need a fourth label?**
    - What we know: W6 is genuinely closed, in code, with a named passing test, by Phase 12 — a

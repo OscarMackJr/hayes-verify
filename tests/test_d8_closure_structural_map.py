@@ -43,6 +43,7 @@ from d8_closure_structural_map import (
     AUTHORIZATION_RECORD,
     GOLDEN_PATH,
     PINNED_LEDGER_COUNTERS,
+    REPO_ROOT,
     REVIEWED_MODULES,
     SCHEMA_PATH,
     VOLATILE_GUARD_EXEMPT_KEYS,
@@ -655,4 +656,91 @@ def test_a_volatile_value_outside_the_exemption_is_caught() -> None:
     assert "window_start_utc" in mutated["authorization_ledger"]["derived"], (
         "strip_exempt_keys mutated its input in place -- the original record must still carry "
         "window_start_utc after strip_exempt_keys has been called on a copy of it"
+    )
+
+
+# ---- V1-08 (W7): REVIEWED_MODULES totality against the live module population ------------------
+
+# Declared independently of REVIEWED_MODULES and of the population glob below (WR-04): a set
+# derived from either operand cannot detect a missing member. Each reason is derived from the
+# named module's own docstring and from handoff.md:25's four-module D8 approved static-only
+# implementation scope, not assumed.
+_AA4_MODULES_DELIBERATELY_OUT_OF_D8_REVIEW_SCOPE: dict[str, str] = {
+    "aa4_evidence_contract.py": (
+        "Phase 3 schema-validation loader (its own docstring cites D3-13); not one of "
+        "handoff.md:25's four-module D8 approved static-only implementation scope "
+        "(aa4_github_app_launcher.py, aa4_live_runtime.py, aa4_real_evidence.py, "
+        "aa4_run_orchestration.py), and already gated by its own Phase 3 tests "
+        "(tests/test_aa4_evidence_contract.py)."
+    ),
+    "aa4_fixture_evidence_provider.py": (
+        "its own docstring names it 'the single deliberately-impure Phase 3 module'; outside "
+        "handoff.md:25's four-module D8 scope, and reached only through the Protocol seams "
+        "aa4_real_evidence.py's own import-closure gate "
+        "(test_real_evidence_does_not_import_its_providers) already reviews."
+    ),
+    "aa4_git_object_provider.py": (
+        "its own docstring names it 'the single deliberately-impure Phase 2 module'; outside "
+        "handoff.md:25's four-module D8 scope, and reached only through the Protocol seam "
+        "aa4_live_runtime.py's own import-closure gate already reviews."
+    ),
+}
+
+
+def test_every_aa4_module_is_reviewed_or_explicitly_out_of_scope() -> None:
+    """Closes V1-08 (W7; `14-DEBT-TRIAGE.md` row V1-08). The audit's own words: "A ninth arriving
+    unreviewed fails no gate." `REVIEWED_MODULES` is a hand-written 5-tuple; the pre-existing pin
+    at `:368` only proves the *committed record's* `module_scope` keys equal it -- nothing
+    previously asserted `REVIEWED_MODULES` itself covers the whole live `aa4_*.py` population
+    under `src/hayes_verify/`. This test closes that gap with a two-sided totality assertion
+    against the live population itself.
+
+    **Equality, not a floor -- deliberately the opposite of W6's shape.** W6's own
+    `test_the_tracked_surface_covers_w6s_ungated_population` uses `>= 52` because unrelated Wave
+    2D work legitimately grows that surface over time. This case is the inverse: a ninth
+    `aa4_*.py` module arriving unaccounted for is precisely the event W7 says must not pass
+    silently, so both directions of the set difference below must be exactly empty. A future
+    maintainer must not "fix" this assertion into a floor.
+
+    `_AA4_MODULES_DELIBERATELY_OUT_OF_D8_REVIEW_SCOPE` is declared independently, as a literal
+    mapping from filename to a stated reason -- never derived from `REVIEWED_MODULES` nor from
+    the population glob below -- per WR-04's discipline, the same one
+    `test_the_tracked_surface_covers_w6s_ungated_population`'s own `_W6_D8_BASENAMES` follows: a
+    population derived from the thing it checks cannot detect a missing member.
+    """
+    population = {p.name for p in (REPO_ROOT / "src" / "hayes_verify").glob("aa4_*.py")}
+    assert population, "the aa4_*.py glob over src/hayes_verify/ found nothing"
+
+    reviewed = {filename for filename, _gate in REVIEWED_MODULES}
+    accounted = reviewed | set(_AA4_MODULES_DELIBERATELY_OUT_OF_D8_REVIEW_SCOPE)
+
+    unaccounted = population - accounted
+    assert not unaccounted, (
+        f"module(s) neither reviewed nor explicitly out of scope: {sorted(unaccounted)} -- add "
+        "each to REVIEWED_MODULES with its enforcing gate, or to "
+        "_AA4_MODULES_DELIBERATELY_OUT_OF_D8_REVIEW_SCOPE with a stated reason"
+    )
+
+    # Reverse direction: a module named in either set that no longer exists on disk.
+    vanished = accounted - population
+    assert not vanished, (
+        "module(s) named in REVIEWED_MODULES or "
+        f"_AA4_MODULES_DELIBERATELY_OUT_OF_D8_REVIEW_SCOPE no longer exist on disk: "
+        f"{sorted(vanished)}"
+    )
+
+    assert reviewed.isdisjoint(_AA4_MODULES_DELIBERATELY_OUT_OF_D8_REVIEW_SCOPE), (
+        "a module cannot be both reviewed (in REVIEWED_MODULES) and deliberately out of scope"
+    )
+
+    for filename, reason in _AA4_MODULES_DELIBERATELY_OUT_OF_D8_REVIEW_SCOPE.items():
+        assert len(reason.strip()) >= 20, (
+            f"{filename}: out-of-scope reason is missing or too short to be substantive"
+        )
+
+    # Mandatory non-vacuity control (T-14-27): the difference operator above must be able to
+    # return non-empty, or the totality assertions above would be proving nothing.
+    assert {"aa4_synthetic_module_not_on_disk.py"} - population, (
+        "the set-difference operator itself returned empty for a name that is not in the live "
+        "population -- the totality assertion above would be vacuous"
     )

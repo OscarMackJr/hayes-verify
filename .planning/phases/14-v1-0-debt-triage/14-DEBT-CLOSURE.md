@@ -11,7 +11,7 @@ none `still-true-and-correctly-accepted`. Plan `14-02` routed three of the ten
 recorded a genuine, complete ruling. Plans `14-03` through `14-06` discharged the remaining seven
 `still-true-and-actionable` items with named tests. This document is the final accounting: it takes
 all 19 rows and gives each one **final disposition**, drawn from exactly four allowed values, with
-every `discharged` row citing a test a resolver (Task 2, below) proves exists and is collected, and
+every `discharged` row citing a test a resolver (Task 2, below) proves is defined at module level, and
 every `accept` row carrying a rationale the same resolver proves is non-empty.
 
 **What this document does not do.** It **supersedes nothing and edits nothing**.

@@ -17,9 +17,20 @@ self-containment design; `14-11` deliberately adds a fenced row-shaped line to
 **What this gate proves.** `14-DEBT-CLOSURE.md`'s disposition table names, for every `discharged`
 row, a `tests/<file>.py::<test_name>` citation. A citation is a sentence until something resolves
 it: this module reads the citation, opens the named file, parses it with `ast`, and asserts a
-module-level function of that name is actually defined there. It also asserts every `accept` row
-carries a rationale that is not empty, and every `requires-developer-disposition` row names a date
-and a next action -- so a row cannot close Success Criterion 3 by assertion alone.
+function of that name is defined at module level there (an `ast.FunctionDef` or
+`ast.AsyncFunctionDef` in the module's own top-level body) -- and, as of `14-10`, that the file's
+own basename matches pytest's default `python_files` globs (`_matches_pytest_python_files`), a
+*necessary but not sufficient* condition for pytest to collect it under the baseline command. It
+also asserts every `accept` row carries a rationale that is not empty, and every
+`requires-developer-disposition` row names a date and a next action -- so a row cannot close
+Success Criterion 3 by assertion alone.
+
+**What this gate does not prove.** A function defined at module level, in a file whose basename
+matches `python_files`, is not proof that pytest would actually collect and run it -- that would
+also require, among other things, the module to import cleanly and the function to take no
+parameter pytest cannot resolve, conditions this static check does not evaluate. Proving those by
+spawning a nested pytest collection run from inside this session is refused, and the refusal is
+recorded with its reason in `_resolve_citation`'s own docstring, not merely here.
 
 **What this gate does not do.** It does not judge whether an `accept` row's rationale is a *good*
 rationale, and it does not execute any command the closure record cites as a reproducible-absence
@@ -31,6 +42,8 @@ to be tests, not every disposition value's own evidentiary shape.
 from __future__ import annotations
 
 import ast
+import fnmatch
+import inspect
 import re
 from pathlib import Path
 from typing import Final
@@ -186,12 +199,57 @@ def _cell_citations(
     return frozenset(found)
 
 
+_PYTEST_PYTHON_FILES_GLOBS: Final[tuple[str, ...]] = ("test_*.py", "*_test.py")
+
+
+def _matches_pytest_python_files(basename: str) -> bool:
+    """`True` when `basename` matches either of pytest's **default** `python_files` globs
+    (`test_*.py`, `*_test.py`), matched case-sensitively via `fnmatch.fnmatchcase`.
+
+    This is pytest's *default*, not a configured value: `pyproject.toml`'s
+    `[tool.pytest.ini_options]` block (:25-28) declares only `testpaths` and `addopts`, no
+    `python_files` override, so the default is what genuinely governs collection under this
+    tree's baseline command. If a future `pyproject.toml` change adds a `python_files` override,
+    this predicate becomes wrong -- and loudly so, because it is pinned directly by
+    `test_the_python_files_predicate_discriminates_and_is_actually_called` (legs 1-3) against
+    synthetic filename strings, not against the live configuration, so a drift is a test failure
+    to investigate, not a silent divergence.
+
+    `fnmatchcase` is stricter than pytest is on case-insensitive filesystems (e.g. Windows), a
+    deliberate conservatism: every citation in `14-DEBT-CLOSURE.md` today, and every citation
+    `14-11` adds, names a lowercase `test_*.py` file, so this conservatism never rejects a real
+    citation in this tree.
+
+    Matching is **necessary, not sufficient**, for pytest to collect a test from `basename` under
+    the baseline command -- a matching file could still fail to import, or define no such
+    function, or define it in a shape pytest does not collect as a test item.
+    """
+    return any(fnmatch.fnmatchcase(basename, glob) for glob in _PYTEST_PYTHON_FILES_GLOBS)
+
+
 def _resolve_citation(citation: str) -> None:
-    """Assert `citation` (a `tests/<path>.py::test_name` string) resolves to a real, module-level
-    function definition inside `tests/`. Raises `AssertionError`, naming the citation and the
-    reason, on a traversal escape, a missing file, or a missing function -- `ast.parse` is used for
-    the function-definition check, not a text search, so a test name mentioned only in a docstring
-    or a comment does not satisfy this."""
+    """Assert `citation` (a `tests/<path>.py::test_name` string) resolves to a function defined at
+    module level, in a real file inside `tests/` whose basename also matches pytest's default
+    `python_files` globs. Raises `AssertionError`, naming the citation and the reason, on a
+    traversal escape, a missing file, a non-collectable basename, or a missing function --
+    `ast.parse` is used for the function-definition check, not a text search, so a test name
+    mentioned only in a docstring or a comment does not satisfy this.
+
+    **Necessary, not sufficient.** This proves a module-level `ast.FunctionDef` or
+    `ast.AsyncFunctionDef` of the cited name exists in a file pytest's default `python_files`
+    globs would consider, via `_matches_pytest_python_files`
+    (`test_the_python_files_predicate_discriminates_and_is_actually_called` proves that condition
+    genuinely fires, and fires for its own reason, distinct from the pre-existing `ast` check).
+    It does **not** prove pytest would actually collect and run the function.
+
+    **The subprocess route is refused, in writing, with its reason.** Proving actual collection
+    would mean spawning a nested pytest collection run, per citation, from inside this already
+    running pytest session. That is refused: this tree pins a fixed `--basetemp=.pytest-temp`
+    (`pyproject.toml:28`), shared by every pytest invocation in this working directory, so a
+    nested run would collide with the running session's own live `tmp_path` and the two would
+    delete each other's temporary state (`14-VALIDATION.md` § Concurrency hazard). The residual
+    this leaves -- a cited function that is defined, correctly named, in a correctly-named file,
+    and still not collectible for some other reason -- is accepted, not hidden."""
     file_part, separator, name = citation.partition("::")
     assert separator and name, f"citation has no ::name part: {citation}"
     candidate = (REPO_ROOT / file_part).resolve()
@@ -200,6 +258,10 @@ def _resolve_citation(citation: str) -> None:
         f"{citation} resolves to {candidate}"
     )
     assert candidate.is_file(), f"citation names a file that does not exist: {citation}"
+    assert _matches_pytest_python_files(candidate.name), (
+        f"citation names a file whose basename does not match pytest's default python_files "
+        f"globs {_PYTEST_PYTHON_FILES_GLOBS}, so pytest would never collect it: {citation}"
+    )
     tree = ast.parse(candidate.read_text(encoding="utf-8"))
     defined = {
         node.name for node in tree.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
@@ -251,8 +313,11 @@ def test_the_closure_record_covers_all_nineteen_items() -> None:
 
 def test_every_discharged_row_cites_a_resolvable_test() -> None:
     """Every `discharged` row carries at least one citation, and every citation it carries resolves
-    to a real, module-level, collected test function. The assertion message names the row ID and
-    the unresolvable citation, per this plan's own acceptance criteria."""
+    to a function defined at module level, in a file whose basename matches pytest's default
+    `python_files` globs -- necessary conditions for pytest to collect it, proved by `ast` and by
+    `_matches_pytest_python_files`, not sufficient proof that pytest actually would. The assertion
+    message names the row ID and the unresolvable citation, per this plan's own acceptance
+    criteria."""
     problems: list[str] = []
     for row_id, _item, disposition, evidence in _rows():
         if disposition != "discharged":
@@ -464,3 +529,117 @@ def _fails_to_resolve(citation: str) -> bool:
     except AssertionError:
         return True
     return False
+
+
+_RETIRED_WORD_PATTERN: Final[re.Pattern[str]] = re.compile(r"\bcollected\b")
+
+
+def test_the_citation_resolvers_own_claim_matches_what_it_enforces() -> None:
+    """IN-01 (`14-REVIEW.md`): the resolver's own claim about what it proves must match what it
+    actually enforces. Four legs, each asserted individually. `__doc__` attributes are read as
+    attributes on the imported module and function objects -- never by grepping the file's text --
+    so a comment or a string literal elsewhere in the file cannot satisfy this.
+    """
+    module_doc = __doc__ or ""
+    test_doc = test_every_discharged_row_cites_a_resolvable_test.__doc__ or ""
+    record_text = CLOSURE_PATH.read_text(encoding="utf-8")
+
+    # Leg 1: the retired word is absent from this module's __doc__.
+    assert not _RETIRED_WORD_PATTERN.search(module_doc), (
+        "leg 1: the retired word 'collected' is present in this module's own __doc__"
+    )
+    # Leg 2: the retired word is absent from test_every_discharged_row_cites_a_resolvable_test's
+    # own __doc__.
+    assert not _RETIRED_WORD_PATTERN.search(test_doc), (
+        "leg 2: the retired word 'collected' is present in "
+        "test_every_discharged_row_cites_a_resolvable_test.__doc__"
+    )
+    # Leg 3: the retired word is absent from 14-DEBT-CLOSURE.md's own text.
+    assert not _RETIRED_WORD_PATTERN.search(record_text), (
+        "leg 3: the retired word 'collected' is present in 14-DEBT-CLOSURE.md's text"
+    )
+    # Leg 4 (non-vacuity): the replacement phrase is genuinely present in both __doc__ values --
+    # without this, legs 1-3 would pass vacuously against an empty docstring.
+    assert "defined at module level" in module_doc, (
+        "leg 4 (non-vacuity): replacement phrase 'defined at module level' missing from this "
+        "module's own __doc__"
+    )
+    assert "defined at module level" in test_doc, (
+        "leg 4 (non-vacuity): replacement phrase 'defined at module level' missing from "
+        "test_every_discharged_row_cites_a_resolvable_test.__doc__"
+    )
+
+
+def test_the_python_files_predicate_discriminates_and_is_actually_called() -> None:
+    """IN-01's genuine strengthening (`14-REVIEW.md`), and this plan's own repair of its first
+    draft's vacuous control (`<measured_facts>` items 5-7). Six legs, each asserted individually.
+    Legs 1-3 drive `_matches_pytest_python_files` against synthetic filename strings only -- no
+    real file is opened, so no leg can be satisfied by a coincidence of some real file's contents.
+    Legs 4-6 pin the resolver's actual call site, behaviourally and structurally.
+    """
+    accepts = ("test_x.py", "test_aa4_run_orchestration.py", "x_test.py", "governance_test.py")
+    rejects = (
+        "aa4_suite_netblock.py",
+        "conftest.py",
+        "d8_closure_structural_map.py",
+        "testing.py",
+        "mytest.py",
+        "test_x.txt",
+        "test_x.py.bak",
+    )
+
+    # Leg 1 (accepts). Every collectable basename returns True.
+    accept_results = [_matches_pytest_python_files(name) for name in accepts]
+    assert accept_results == [True] * len(accepts), (
+        f"leg 1 (accepts): a collectable basename was rejected: "
+        f"{list(zip(accepts, accept_results))}"
+    )
+
+    # Leg 2 (rejects). Every non-collectable basename returns False. These are filename strings;
+    # no file is opened, so no leg can be satisfied by a coincidence of some real file's contents.
+    reject_results = [_matches_pytest_python_files(name) for name in rejects]
+    assert reject_results == [False] * len(rejects), (
+        f"leg 2 (rejects): a non-collectable basename was accepted: "
+        f"{list(zip(rejects, reject_results))}"
+    )
+
+    # Leg 3 (not a constant function). Both tuples are non-empty and the predicate returned True
+    # for at least one input and False for at least one -- catches a predicate stubbed to a
+    # constant, which legs 1 and 2 taken separately would not.
+    assert accepts and rejects, "leg 3 setup: both literal tuples must be non-empty"
+    assert any(accept_results), "leg 3: predicate never returned True -- looks like a constant"
+    assert not all(reject_results), (
+        "leg 3: predicate never returned False -- looks like a constant"
+    )
+
+    # Leg 4 (behavioural call-site pin, the discriminator). This citation names a real file
+    # (`tests/aa4_suite_netblock.py`) whose basename does NOT match python_files, and which also
+    # does not define a module-level `test_nothing` -- the pre-existing check would fail on it
+    # too. Only the new check produces a message containing `python_files`; match= is the entire
+    # point.
+    with pytest.raises(AssertionError, match="python_files"):
+        _resolve_citation("tests/aa4_suite_netblock.py::test_nothing")
+
+    # Leg 5 (the discriminator's other side). This citation names a real file whose basename DOES
+    # match python_files, so the new check passes and the pre-existing "not defined at module
+    # level" check is what fires instead -- proving the two messages are distinct and that each
+    # citation fails for its own stated reason.
+    with pytest.raises(AssertionError, match="not defined at module level"):
+        _resolve_citation(
+            "tests/test_aa4_run_orchestration.py::test_this_function_was_never_written"
+        )
+
+    # Leg 6 (structural call-site pin, subordinate to leg 4). Walk _resolve_citation's own source
+    # and assert it contains a real call to _matches_pytest_python_files -- makes a silently
+    # deleted call site visible even if someone were to reproduce leg 4's message elsewhere.
+    tree = ast.parse(inspect.getsource(_resolve_citation))
+    called = any(
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "_matches_pytest_python_files"
+        for node in ast.walk(tree)
+    )
+    assert called, (
+        "leg 6 (structural pin): _resolve_citation's own source contains no call to "
+        "_matches_pytest_python_files"
+    )

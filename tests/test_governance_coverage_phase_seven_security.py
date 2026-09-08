@@ -22,6 +22,15 @@ recognises that such a citation exists and classifies it `"command"`, never `"te
 judge whether an `accept` row's own rationale is an adequate justification for the risk taken --
 an `accept` disposition always classifies `"accept"`, regardless of what its rationale text
 happens to contain.
+
+**IN-03: the command-recognition allowlist is deliberately narrow, not an oversight.**
+`_COMMAND_FIRST_TOKENS` is exactly `("git", "pytest", "./.venv/Scripts/python.exe")` -- a
+`grep`-only enforcing check (as `07-SECURITY.md` names in `T-7-15`, `T-7-38`, `T-7-46`) is not
+recognised as a command citation at all. Measured: all three of those rows also cite a
+resolvable test in the same mitigation cell, so each classifies `"test"` today and nothing is
+red. A future row whose *only* control is a `grep` gate would classify `"unclassified"` -- which
+is red, not green -- so this narrowness is fail-closed by construction. No check is claimed for
+the allowlist's own exhaustiveness; it is a documented, deliberate choice, not an enforced one.
 """
 
 from __future__ import annotations
@@ -143,7 +152,10 @@ def _mitigation_cell(row_cells: tuple[str, ...], header_cells: tuple[str, ...]) 
 
 # --- Per-cell citation extraction ---------------------------------------------------------
 
-_FILE_PATH_PATTERN: Final[str] = r"tests/[A-Za-z0-9_./-]+\.py"
+# A `tests/` prefix followed by one or more `[A-Za-z0-9_-]+` segments separated by `/`, ending
+# `.py` -- each segment forbids `.`, so `tests/../../etc/foo.py` (WR-07's traversal probe)
+# cannot match at all, unlike the prior pattern's unrestricted `[A-Za-z0-9_./-]+` class.
+_FILE_PATH_PATTERN: Final[str] = r"tests/[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*\.py"
 _CELL_TOKEN_PATTERN: Final[re.Pattern[str]] = re.compile(
     rf"(?P<file>{_FILE_PATH_PATTERN})|(?P<name>\btest_[a-z0-9_]+)"
 )
@@ -238,9 +250,11 @@ def _cell_citations(
         if name is None or _is_glob_mention(cell_text, match) or name in module_stems:
             continue
         preceding = cell_text[: match.start()]
-        bound = preceding.endswith("::") or (
-            current_file is not None and preceding.endswith(current_file)
-        )
+        # IN-01: the second disjunct this line once carried (`current_file is not None and
+        # preceding.endswith(current_file)`) was measured dead -- deleted, not narrowed. See
+        # 13-11-SUMMARY.md for the byte-identical citation-set proof that justified deleting it
+        # rather than restoring it with a counter-example.
+        bound = preceding.endswith("::")
         citations.add((current_file if bound else None, name))
     citations |= _command_span_citations(cell_text)
     return frozenset(citations)
@@ -398,7 +412,10 @@ def test_every_phase_seven_security_test_citation_resolves() -> None:
     for file, name in cited:
         if file is None or name in declared:
             continue
-        candidate_path = REPO_ROOT / file
+        candidate_path = (REPO_ROOT / file).resolve()
+        assert candidate_path.is_relative_to(TESTS_DIR), (
+            f"cited file {file} resolves outside tests/: {candidate_path}"
+        )
         assert candidate_path.is_file(), f"cited file {file} does not exist"
         resolved_here = _collected_test_function_names(candidate_path.read_text(encoding="utf-8"))
         if name not in resolved_here:
@@ -410,14 +427,17 @@ def test_every_phase_seven_security_test_citation_resolves() -> None:
 
 
 def test_the_phase_seven_citation_resolver_can_actually_fire() -> None:
-    """D10-04/D11-02's mandatory non-vacuity control, reproduced Phase-7-shaped. Eight legs: the
+    """D10-04/D11-02's mandatory non-vacuity control, reproduced Phase-7-shaped. Ten legs: the
     analog's four (invented prefixed name, real name, invented unprefixed name, stem-versus-
     function discrimination), a fifth proving the Findings pin is checked in both directions, a
     sixth proving the bare `::name` continuation form binds to the file named earlier in the
     same cell, a seventh (CR-04) proving an invented name written as a `path::name` pytest
-    argument *inside* a command span is extracted and reported unresolved, and an eighth proving
-    the recovery does not over-correct: a command span naming a real test file with no `::name`
-    pairing, plus a bare module-stem mention outside the span, still contributes no citation."""
+    argument *inside* a command span is extracted and reported unresolved, an eighth proving
+    the recovery does not over-correct (a command span naming a real test file with no `::name`
+    pairing, plus a bare module-stem mention outside the span, still contributes no citation),
+    a ninth (WR-07) proving a traversal-shaped path contributes no citation, and a tenth
+    proving the narrowed path pattern did not also drop the ordinary, non-traversal
+    `path::name` form."""
     stems = _test_module_stems()
     collected = _all_collected_test_function_names()
 
@@ -498,6 +518,31 @@ def test_the_phase_seven_citation_resolver_can_actually_fire() -> None:
         f"leg 8 failed: a command span with no ::name pairing plus a bare module-stem "
         f"mention contributed a citation (got {cited_8})"
     )
+
+    # Leg 9 (WR-07, the fail-open direction): a traversal-shaped path never forms a *file-bound*
+    # citation -- `_FILE_PATH_PATTERN`'s narrowed segment class cannot match a path containing
+    # `..`, so no `(file, name)` pair naming a path outside `tests/` is ever produced, and the
+    # read site can never be steered there. Deviating from this plan's own Step A text, which
+    # anticipated an *empty* result: the bare `test_x` token still surfaces as an unbound
+    # `(None, "test_x")` citation, because `_CELL_TOKEN_PATTERN`'s `name` alternative matches it
+    # independently of the failed `file` alternative. Suppressing that too would be an
+    # over-correction -- an invented name in this exact position must still be reported
+    # unresolved by the main gate, which it is. Recorded in 13-11-SUMMARY.md.
+    traversal_cell = "see `tests/../../etc/foo.py::test_x`"
+    cited_9 = _cell_citations(traversal_cell, stems)
+    assert cited_9 == frozenset({(None, "test_x")}), (
+        f"leg 9 failed: a traversal-shaped path formed a file-bound citation (got {cited_9})"
+    )
+    assert all(file is None for file, _ in cited_9), (
+        f"leg 9 failed: a traversal-shaped path was bound to a file (got {cited_9})"
+    )
+
+    # Leg 10 (the non-over-correction direction): an ordinary `tests/name.py::test_x` form,
+    # with no traversal segment, still resolves -- proves the narrowed pattern did not also
+    # drop the genuine form.
+    ordinary_cell = f"see `tests/{stem}.py::{real_name}`"
+    cited_10 = _cell_citations(ordinary_cell, stems)
+    assert cited_10 == frozenset({(f"tests/{stem}.py", real_name)}), cited_10
 
 
 # --- Task 2: the three-way enforcement-kind classifier ------------------------------------

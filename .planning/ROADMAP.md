@@ -388,10 +388,11 @@ recorded here rather than silently amended, per
 `.planning/phases/14-v1-0-debt-triage/14-DEBT-TRIAGE.md`, plan `14-01`'s own triage record and
 this correction's cited evidence.
 **Extended 2026-09-08 (plan `14-11`, gap closure).** The same correction above was also missing from this file's milestone-checklist bullet for Phase 14 -- a separate line from this details block, sitting far above it. It carried the same superseded eleven-item count until plan `14-11` corrected it. It was missed on this section's first pass because plan `14-01`'s own `roadmap_11_left` verify script counted only inside this `### Phase 14:` details block; the milestone-checklist bullet sits well outside that block's scope, so the gate reported `0` and passed with the defect sitting in its own scope-shadow, undetected by the gate that exists to catch it. Recorded here rather than silently amended, the same as the correction immediately above.
-**Plans**: 13 plans in 13 sequential waves (concurrent pytest is unsafe here -- the fixed
+**Plans**: 14 plans in 14 sequential waves (concurrent pytest is unsafe here -- the fixed
 `--basetemp=.pytest-temp` collides, so each plan owns its own wave; one full-suite run in the
 final plan of the original seven, one in the final plan of the first gap-closure wave, one
-in plan 14-12's own closing task, and one in plan 14-13's own closing task). Plans 14-08
+in plan 14-12's own closing task, one in plan 14-13's own closing task, and one in plan
+14-14's own closing task). Plans 14-08
 through 14-11 are gap-closure plans authored 2026-09-08 after `/gsd:verify-work` scored
 this phase 2/3 and named V1-12 as SC2's sole blocker. Plan 14-12 is a further gap-closure
 plan authored 2026-09-09 after a re-verification scored this phase `gaps_found` 5/7 and
@@ -451,14 +452,28 @@ Plans:
       to correct in 14-09's and 14-10's entries, now recurring a third time. Plan `14-13`
       completed the guarantee properly: it is now proved by mutation kill
       (`tests/test_governance_gate_mutation_kills.py`), not by a count of delimiter forms.
-- [ ] 14-13-PLAN.md -- DEBT-02 (gap closure): closes the five BLOCKER findings
+- [x] 14-13-PLAN.md -- DEBT-02 (gap closure): closes the five BLOCKER findings
       `14-REVIEW-WAVE12.md` opened against wave 12's own governance gates -- an indented
       illustration no longer fabricates a ruling, both fence trackers' negative legs can
       now genuinely fail, the closer-must-stay-bare rule is pinned by a named spec case,
       the import-purity gate resolves relative imports, and 14-DEBT-CLOSURE.md carries
       the regression pin its own docstring claims -- and dispositions the remaining
       thirteen findings. The guarantee is proved by mutation kill, never by a count of
-      delimiter forms (wave 13)
+      delimiter forms (wave 13). **Corrected 2026-09-09:** wave 13's own repairs landed and
+      are independently confirmed -- but wave 13 also shipped GE-01 (an unbounded fence
+      closer) and GE-02 (a corpus-mask test rebound to a hand-duplicated copy) in the same
+      two governance gates, the fourth consecutive recurrence of this phase's own defect
+      class. Found by `14-REVIEW-WAVE13.md`, reproduced by `14-VERIFICATION.md`, and
+      closed by plan `14-14`.
+- [ ] 14-14-PLAN.md -- DEBT-02 (gap closure): closes GE-01/GE-02 -- the fence CLOSER is
+      bounded to CommonMark's 0-3-space limit symmetrically with the already-bounded
+      opener in both governance gates, and the checkpoint gate's corpus-mask test is
+      rebound to the real `_fenced_line_mask` -- plus two new structural gates (an
+      opener/closer symmetry test and a declared-bound registry proving every claimed
+      bound is exercised on both sides and cited in its docstring), a twelve-mutant
+      registry, and a written disposition for all twelve `14-REVIEW-WAVE13.md` findings.
+      The guarantee rests on mutation kill and on two structural gates, never on a count
+      of delimiter forms (wave 14)
 
 ## Progress
 
@@ -480,7 +495,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14
 | 11. Controls That Actually Enforce | v2.1 | 8/8 | Complete    | 2026-09-05 |
 | 12. Lint Enforcement | v2.1 | 18/18 | Complete    | 2026-09-06 |
 | 13. Governance Coverage | v2.1 | 14/14 | Complete    | 2026-09-08 |
-| 14. v1.0 Debt Triage | v2.1 | 12/13 | In Progress|  |
+| 14. v1.0 Debt Triage | v2.1 | 13/14 | In Progress|  |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

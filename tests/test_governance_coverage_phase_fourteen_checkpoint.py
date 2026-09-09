@@ -60,21 +60,29 @@ directions -- plus a positive anchor and the absence case -- by
 `test_the_verbatim_response_scan_is_first_occurrence_only_and_fails_closed`.
 
 **`14-REVIEW.md`'s own CR-01, repaired by plan `14-09` (distinct from the "CR-01's repair" bullet
-above, which is Phase 13's finding, copied in behaviour).** `_checkpoint_sections` used to treat
-any line matching `_HEADING_RE` as a heading candidate regardless of whether it sat inside a fenced
-code block. A fenced block quoting a checkpoint heading, `RULED`, and
-`DEVELOPER RESPONSE (VERBATIM):` -- exactly the shape a SUMMARY naturally uses to document *this*
-gate, or to illustrate what a ruling record looks like -- was therefore split out as a second,
-fabricated checkpoint section and could classify `"RULED"` with no ruling ever given. The defect
-fired twice during this phase's own execution (`14-02-SUMMARY.md` § "Deviations from Plan",
-deviations 1 and 2), and both times the fix applied was to reword the affected prose so it no
-longer matched the shape -- never to fix the parser. `_checkpoint_sections` is now fence-aware (see
-`_fenced_line_mask`): a line inside an open backtick- or tilde-delimited fence, including nested
-fences of mismatched lengths and a fence left unterminated at end of document, is never a heading
-candidate. `test_the_checkpoint_section_scanner_ignores_headings_inside_a_fenced_block` is the
-check that proves this, in both directions -- it also proves the fix does not over-suppress a real,
-unfenced heading that follows a closed fence, and that CR-03's raise still fires for a genuinely
-unfenced malformed section while no longer firing for the same shape inside a fence.
+above, which is Phase 13's finding, copied in behaviour), and re-repaired by plan `14-12` for the
+info-string fence form.** `_checkpoint_sections` used to treat any line matching `_HEADING_RE` as a
+heading candidate regardless of whether it sat inside a fenced code block. A fenced block quoting a
+checkpoint heading, `RULED`, and `DEVELOPER RESPONSE (VERBATIM):` -- exactly the shape a SUMMARY
+naturally uses to document *this* gate, or to illustrate what a ruling record looks like -- was
+therefore split out as a second, fabricated checkpoint section and could classify `"RULED"` with no
+ruling ever given. The defect fired twice during this phase's own execution (`14-02-SUMMARY.md` §
+"Deviations from Plan", deviations 1 and 2), and both times the fix applied was to reword the
+affected prose so it no longer matched the shape -- never to fix the parser. Plan `14-09`'s own
+repair covered only a **bare** fence delimiter (` ``` `, `~~~`); an info-string opener
+(` ```python `, ` ```markdown `, `~~~text`) was not recognised as opening a fence at all, so the
+same fabrication reproduced verbatim through that form, and the fence's own bare closing delimiter
+was read as a fresh opener, inverting the mask and hiding real headings for the rest of the
+document -- measured live against the real, committed `14-06-SUMMARY.md` (413 lines, 189 masked, 12
+real headings hidden, before this plan's repair). `_checkpoint_sections` is now fence-aware over
+five delimiter forms (see `_fenced_line_mask`): a line inside an open backtick- or tilde-delimited
+fence, whether the opener carries an info string or not, including nested fences of mismatched
+lengths, an indented fence, and a fence left unterminated at end of document, is never a heading
+candidate. `test_the_checkpoint_section_scanner_ignores_headings_inside_a_fenced_block` and
+`test_the_checkpoint_scanner_handles_every_fence_delimiter_form` are the checks that prove this, in
+both directions -- they also prove the fix does not over-suppress a real, unfenced heading that
+follows a closed fence, and that CR-03's raise still fires for a genuinely unfenced malformed
+section while no longer firing for the same shape inside a fence.
 
 **Marker literals.** Four states, matched via three state markers plus one response marker (a
 `RULED`/`PARTIAL RULING`/`RULING NOT PERFORMED` line naming what happened, and a
@@ -119,8 +127,14 @@ def _marker_line_present(text: str, marker: str) -> bool:
     substring somewhere in it (CR-02). Applied to `RULED_MARKER`, `PARTIAL_MARKER`, and
     `VERBATIM_MARKER` -- never to `NOT_PERFORMED_MARKER`, which stays an unanchored substring test
     per WR-10's accepted residual.
+
+    GC-13's repair: `marker` must be followed by end-of-line, whitespace, or punctuation -- a
+    negative lookahead over `[A-Za-z0-9_]` after the escaped marker -- so `RULED OUT: option A was
+    discarded` no longer sets `has_ruled` merely because the line's stripped text happens to start
+    with the `RULED` prefix.
     """
-    return any(line.strip().startswith(marker) for line in text.splitlines())
+    pattern = re.compile(rf"^{re.escape(marker)}(?![A-Za-z0-9_])")
+    return any(pattern.match(line.strip()) for line in text.splitlines())
 
 
 def _has_nonempty_response_after(section: str, marker: str) -> bool:
@@ -159,6 +173,14 @@ def classify_checkpoint_section(section: str) -> str:
     """Classify one checkpoint-headed section's text into one of four machine-distinguishable
     states.
 
+    GC-02's repair (`14-REVIEW-GAPCLOSURE.md`): `section` is unfenced first, via `_unfenced_text`,
+    before any marker is looked for. A fenced illustration of a ruling -- a bare-fenced block
+    quoting `RULED` and `DEVELOPER RESPONSE (VERBATIM):` inside an otherwise genuine, unruled
+    section -- is not a ruling, and used to classify `"RULED"` regardless of the section-splitting
+    fix, because `classify_checkpoint_section` operated on raw, unmasked lines. This is independent
+    of GC-01/CR-01: the fence here can be bare, and the fabrication still fires one level below
+    section-splitting.
+
     - `"RULED"`: `RULED_MARKER` opens a line of its own, and `VERBATIM_MARKER` is followed by a
       non-empty response. `RULED_MARKER` present with an empty response is `"DEFECT"`, not
       `"RULED"` -- CR-01's repair, applied here exactly as it is applied to the `PARTIAL` branch.
@@ -173,6 +195,7 @@ def classify_checkpoint_section(section: str) -> str:
       *quotes* the decline phrase trips this branch. That is a known, accepted false positive, not
       an oversight -- see the module docstring.
     """
+    section = _unfenced_text(section)
     has_ruled = _marker_line_present(section, RULED_MARKER)
     has_partial = _marker_line_present(section, PARTIAL_MARKER)
     has_not_performed = NOT_PERFORMED_MARKER in section  # WR-10: deliberately unanchored
@@ -180,8 +203,7 @@ def classify_checkpoint_section(section: str) -> str:
     if has_partial:
         return "PARTIAL" if _has_nonempty_response_after(section, VERBATIM_MARKER) else "DEFECT"
 
-    ruling_claim = has_ruled
-    if ruling_claim and has_not_performed:
+    if has_ruled and has_not_performed:
         return "DEFECT"
 
     if has_ruled:
@@ -201,27 +223,46 @@ def _looks_like_a_ruling_attempt(section_text: str) -> bool:
     return any(marker in section_text for marker in _FIELD_MARKERS)
 
 
-_FENCE_RE = re.compile(r"^(`{3,}|~{3,})\s*$")
+_FENCE_OPEN_RE = re.compile(r"^(`{3,})[^`]*$|^(~{3,}).*$")
 
 
 def _fenced_line_mask(lines: list[str]) -> list[bool]:
     """`True` at index `i` when `lines[i]` is either fence content or a fence delimiter line
     itself -- i.e. a line that must never be treated as a heading candidate.
 
-    A line whose stripped text is a run of three or more backtick characters, or three or more
-    tilde characters, and no fence is currently open, OPENS a fence; the fence character and the
-    opening run's length are recorded. While a fence is open, a line CLOSES it only if its
-    stripped text is a run of the *same* fence character, of length greater than or equal to the
-    opening run's length -- a shorter or differently charactered run is ordinary fenced content,
-    which is what makes nested fences of mismatched lengths (a three-backtick run inside a
-    four-backtick fence) resolve correctly rather than closing the outer fence early. A fence left
-    open at end of document stays open for the rest of the document.
+    **Opener, GC-01's repair.** A line whose stripped text is a run of three or more backtick
+    characters followed by an info string containing no backtick (` ```python `, ` ```markdown `),
+    or a run of three or more tilde characters followed by any info string (`~~~text`), OPENS a
+    fence when none is open -- `_FENCE_OPEN_RE`'s two alternatives. The fence character and the
+    opening run's length come from the captured delimiter run itself, never from the whole matched
+    line, so an info string never leaks into `fence_char`/`fence_len`.
 
-    This is CR-01's repair (`14-REVIEW.md`): a fenced block that quotes checkpoint marker text --
+    **Closer, deliberately asymmetric and unchanged.** A line CLOSES an open fence only if its
+    stripped text is a bare run of the *same* fence character, of length greater than or equal to
+    the opening run's length -- nothing else on the line. This is the CommonMark rule and it is
+    load-bearing: widening the closer to accept an info string would let a line that never opened
+    a fence close one, which is exactly the inversion direction GC-01 exists to remove (an
+    unrecognised opener's own closer misread as a fresh opener, masking everything after it until
+    the next bare delimiter or end of document). A shorter or differently-charactered run than the
+    opener is ordinary fenced content, which is what makes nested fences of mismatched lengths (a
+    three-backtick run inside a four-backtick fence) resolve correctly rather than closing the
+    outer fence early. A fence left open at end of document stays open for the rest of the
+    document. Because every check strips the line first, an indented fence delimiter is handled
+    identically to an unindented one.
+
+    This is CR-01's repair (`14-REVIEW.md`), re-repaired by plan `14-12` for the info-string,
+    tilde-with-info, nested, indented and unclosed-at-EOF forms `14-09`'s bare-only version missed
+    (`14-REVIEW-GAPCLOSURE.md` GC-01): a fenced block that quotes checkpoint marker text --
     including a checkpoint heading, `RULED`, and `DEVELOPER RESPONSE (VERBATIM):` -- can no longer
     be parsed as a genuine second checkpoint section, because none of its lines are ever heading
-    candidates in the first place. Pinned by
-    `test_the_checkpoint_section_scanner_ignores_headings_inside_a_fenced_block`.
+    candidates in the first place, regardless of whether its opener carries an info string. Pinned
+    by `test_the_checkpoint_section_scanner_ignores_headings_inside_a_fenced_block` (the original
+    bare-fence legs) and `test_the_checkpoint_scanner_handles_every_fence_delimiter_form` (the five
+    delimiter forms the original legs never exercised), plus
+    `test_the_fence_mask_conforms_to_the_declared_specification` against `_FENCE_SPEC_CASES`, a
+    specification declared in this module's own namespace rather than compared against the
+    debt-closure module's byte-identical (and, until this plan, byte-identically wrong) sibling
+    copy.
     """
     mask = [False] * len(lines)
     fence_char: str | None = None
@@ -229,10 +270,10 @@ def _fenced_line_mask(lines: list[str]) -> list[bool]:
     for index, line in enumerate(lines):
         stripped = line.strip()
         if fence_char is None:
-            match = _FENCE_RE.match(stripped)
+            match = _FENCE_OPEN_RE.match(stripped)
             if match:
-                fence_char = match.group(1)[0]
-                fence_len = len(match.group(1))
+                run = match.group(1) or match.group(2)
+                fence_char, fence_len = run[0], len(run)
                 mask[index] = True
             continue
         mask[index] = True
@@ -242,30 +283,54 @@ def _fenced_line_mask(lines: list[str]) -> list[bool]:
     return mask
 
 
+def _unfenced_text(section: str) -> str:
+    """`section`'s own lines with every fenced line removed -- GC-02's repair
+    (`14-REVIEW-GAPCLOSURE.md`), applying CR-01's fence-awareness to *classification*, not only to
+    *section-splitting*. `_marker_line_present` and `_has_nonempty_response_after` need no change
+    once their input is unfenced: both already scan line-by-line for a line-anchored marker, so
+    feeding them a document with fenced lines dropped is sufficient -- there is no marker-spanning
+    logic that a removed line could break apart.
+    """
+    lines = section.splitlines()
+    mask = _fenced_line_mask(lines)
+    return "\n".join(line for line, fenced in zip(lines, mask) if not fenced)
+
+
 def _checkpoint_sections(text: str) -> tuple[str, ...]:
     """Split `text` into checkpoint-headed sections: every Markdown heading whose own text contains
     `checkpoint`, case-insensitively, taken from its heading line to the next heading of the *same
     or higher* level (fewer or equal `#` characters), or to the end of the document.
 
-    Headings inside a fenced code block (backtick- or tilde-delimited, including nested fences of
-    mismatched lengths, and a fence left unterminated at end of document) are never heading
-    candidates at all -- see `_fenced_line_mask`. This closes CR-01 from `14-REVIEW.md`: a fenced
-    block quoting `RULED` and `DEVELOPER RESPONSE (VERBATIM):` under a heading-shaped line used to
-    be split out as a genuine second checkpoint section and could classify `RULED` with no ruling
-    given. It fired twice during this phase's own execution (`14-02-SUMMARY.md` §
-    "Deviations from Plan", deviations 1 and 2), and both times the workaround was to reword the
-    affected prose rather than fix the parser.
-    `test_the_checkpoint_section_scanner_ignores_headings_inside_a_fenced_block` is the check that
-    proves the fence guarantee: legs 1, 3 and 4 pin the fabrication direction across backtick,
-    tilde, and nested fences; leg 5 proves a real unfenced heading after a closed fence is still
-    found (no over-suppression); leg 6 covers an unterminated fence.
+    Headings inside a fenced code block (backtick- or tilde-delimited, opener bare or carrying an
+    info string, including nested fences of mismatched lengths, an indented fence, and a fence left
+    unterminated at end of document) are never heading candidates at all -- see
+    `_fenced_line_mask`. This closes CR-01 from `14-REVIEW.md`: a fenced block quoting `RULED` and
+    `DEVELOPER RESPONSE (VERBATIM):` under a heading-shaped line used to be split out as a genuine
+    second checkpoint section and could classify `RULED` with no ruling given. It fired twice
+    during this phase's own execution (`14-02-SUMMARY.md` § "Deviations from Plan", deviations 1
+    and 2), and both times the workaround was to reword the affected prose rather than fix the
+    parser. `test_the_checkpoint_section_scanner_ignores_headings_inside_a_fenced_block` is the
+    check that proves the fence guarantee over bare delimiters: legs 1, 3 and 4 pin the fabrication
+    direction across backtick, tilde, and nested fences; leg 5 proves a real unfenced heading after
+    a closed fence is still found (no over-suppression); leg 6 covers an unterminated fence.
+    `test_the_checkpoint_scanner_handles_every_fence_delimiter_form` extends the same proof to the
+    info-string, tilde-with-info, nested-with-info-string, indented and unclosed-at-EOF forms
+    `14-09`'s original repair missed (`14-REVIEW-GAPCLOSURE.md` GC-01).
+
+    The text handed to `_looks_like_a_ruling_attempt` below is itself unfenced via
+    `_unfenced_text` before the malformed-section check runs -- GC-02's repair, so a
+    checkpoint-headed section whose only field-marker-shaped text sits inside a fence is treated as
+    carrying no recognisable marker at all, and raises, rather than being read as an attempt.
+    `test_the_checkpoint_classifier_is_fence_aware_on_the_section_body` leg 2 pins the raise this
+    produces.
 
     A malformed section -- a checkpoint heading with no recognisable field marker anywhere beneath
-    it (`_looks_like_a_ruling_attempt` is `False`) -- **raises** `AssertionError` rather than being
-    silently dropped (CR-03, generalised here to section-splitting itself: a dropped malformed row
-    vanishes from a count; a raised one fails loudly and cannot be missed). This raise is preserved
-    for a genuinely unfenced malformed section and no longer fires for the same shape inside a
-    fence -- leg 7 of the same test pins both halves.
+    it, once unfenced (`_looks_like_a_ruling_attempt` is `False`) -- **raises** `AssertionError`
+    rather than being silently dropped (CR-03, generalised here to section-splitting itself: a
+    dropped malformed row vanishes from a count; a raised one fails loudly and cannot be missed).
+    This raise is preserved for a genuinely unfenced malformed section and no longer fires for the
+    same shape inside a fence -- leg 7 of
+    `test_the_checkpoint_section_scanner_ignores_headings_inside_a_fenced_block` pins both halves.
     """
     lines = text.splitlines()
     fenced = _fenced_line_mask(lines)
@@ -286,7 +351,7 @@ def _checkpoint_sections(text: str) -> tuple[str, ...]:
                 end = later_no
                 break
         section_text = "\n".join(lines[line_no:end])
-        if not _looks_like_a_ruling_attempt(section_text):
+        if not _looks_like_a_ruling_attempt(_unfenced_text(section_text)):
             raise AssertionError(
                 f"malformed checkpoint section, no recognisable field marker: {heading_line!r}"
             )
@@ -296,6 +361,57 @@ def _checkpoint_sections(text: str) -> tuple[str, ...]:
 
 def _summary_paths(directory: Path) -> tuple[Path, ...]:
     return tuple(sorted(directory.glob("*-SUMMARY.md")))
+
+
+# `(name, lines, expected_mask)` triples, declared fresh in this module's own namespace and
+# imported by nothing -- `<measured_facts>` item 3: two byte-identical `_fenced_line_mask` copies
+# agreeing with each other was never corroboration for either, so each module pins its mask
+# against its own written specification rather than against its sibling's copy. Covers the eight
+# cases `test_the_fence_mask_conforms_to_the_declared_specification` drives directly: bare,
+# info-string, tilde, tilde-with-info, nested (with an info string on the outer opener), indented,
+# unclosed-at-EOF, and no-fence-at-all.
+_FENCE_SPEC_CASES: tuple[tuple[str, tuple[str, ...], tuple[bool, ...]], ...] = (
+    (
+        "bare_backtick",
+        ("```", "content", "```", "heading"),
+        (True, True, True, False),
+    ),
+    (
+        "info_string_backtick",
+        ("```python", "content", "```", "heading"),
+        (True, True, True, False),
+    ),
+    (
+        "tilde_bare",
+        ("~~~", "content", "~~~", "heading"),
+        (True, True, True, False),
+    ),
+    (
+        "tilde_with_info",
+        ("~~~text", "content", "~~~", "heading"),
+        (True, True, True, False),
+    ),
+    (
+        "nested_with_info_string_on_outer_opener",
+        ("````markdown", "outer", "```", "inner", "```", "more outer", "````", "heading"),
+        (True, True, True, True, True, True, True, False),
+    ),
+    (
+        "indented_info_string_fence",
+        ("    ```python", "    content", "    ```", "heading"),
+        (True, True, True, False),
+    ),
+    (
+        "unclosed_at_eof",
+        ("```markdown", "content", "still open"),
+        (True, True, True),
+    ),
+    (
+        "no_fence_at_all",
+        ("heading one", "content", "heading two"),
+        (False, False, False),
+    ),
+)
 
 
 def _classified_sections(path: Path) -> tuple[tuple[str, str], ...]:
@@ -574,3 +690,184 @@ def test_the_phase_fourteen_checkpoint_summary_is_present_once_it_exists() -> No
     text = summary_path.read_text(encoding="utf-8")
     sections = _checkpoint_sections(text)
     assert sections, "14-02-SUMMARY.md exists but contains no checkpoint-headed section"
+
+
+def test_the_checkpoint_scanner_handles_every_fence_delimiter_form() -> None:
+    """GC-01 (`14-REVIEW-GAPCLOSURE.md`): the five delimiter forms
+    `test_the_checkpoint_section_scanner_ignores_headings_inside_a_fenced_block`'s seven bare-fence
+    legs never exercised -- info-string backtick, tilde-with-info, nested with an info string on
+    the outer opener, indented, and unclosed-at-EOF -- plus the inversion leg for the info-string
+    form specifically. Each leg is asserted individually and names its own delimiter form in its
+    message, so a regression names exactly which shape broke. This is the check that would have
+    caught CR-01/WR-01 reproducing verbatim (`14-VERIFICATION.md`'s gaps #5 and #6).
+    """
+    heading = "## Task 3 -- Checkpoint Status"
+
+    genuine_section = (
+        f"{heading}\n\n{NOT_PERFORMED_MARKER}\n\nno response was given this session.\n"
+    )
+
+    def fabrication_doc(fenced_block: str) -> str:
+        return (
+            f"{genuine_section}\n## Appendix\n\n"
+            f"Quoting the marker text for illustration:\n\n{fenced_block}"
+        )
+
+    # Leg 1 (info-string backtick fence, e.g. ```markdown) -- and the setup is real, not vacuous.
+    info_string_block = (
+        f"```markdown\n{heading}\n\n{RULED_MARKER}\n\n{VERBATIM_MARKER}\napproved, ship it\n```\n"
+    )
+    leg1_doc = fabrication_doc(info_string_block)
+    assert leg1_doc.count(heading) == 2, (
+        "leg 1 setup (info-string backtick fence): fixture must contain the checkpoint heading "
+        "string exactly twice, or leg 1 could pass vacuously"
+    )
+    leg1_sections = _checkpoint_sections(leg1_doc)
+    assert len(leg1_sections) == 1, (
+        f"leg 1 (info-string backtick fence, e.g. ```markdown): an info-string-fenced quote of "
+        f"the checkpoint heading fabricated a section -- found {len(leg1_sections)}"
+    )
+
+    # Leg 2 (tilde-with-info fence, ~~~text).
+    tilde_info_block = (
+        f"~~~text\n{heading}\n\n{RULED_MARKER}\n\n{VERBATIM_MARKER}\napproved, ship it\n~~~\n"
+    )
+    leg2_doc = fabrication_doc(tilde_info_block)
+    leg2_sections = _checkpoint_sections(leg2_doc)
+    assert len(leg2_sections) == 1, (
+        f"leg 2 (tilde-with-info fence, ~~~text): a tilde-with-info-fenced quote of the "
+        f"checkpoint heading fabricated a section -- found {len(leg2_sections)}"
+    )
+
+    # Leg 3 (nested fence, an info-string outer opener containing a bare inner fence).
+    nested_block = (
+        "````markdown\nouter fence opens\n\n```\ninner fence, closes at three backticks\n```\n\n"
+        f"{heading}\n\n{RULED_MARKER}\n\n{VERBATIM_MARKER}\napproved\n````\n"
+    )
+    leg3_doc = fabrication_doc(nested_block)
+    leg3_sections = _checkpoint_sections(leg3_doc)
+    assert len(leg3_sections) == 1, (
+        f"leg 3 (nested fence, info-string outer opener): the inner fence desynchronised the "
+        f"tracker or the outer opener fabricated a section -- found {len(leg3_sections)}"
+    )
+
+    # Leg 4 (indented info-string fence).
+    indented_block = (
+        f"    ```markdown\n    {heading}\n\n    {RULED_MARKER}\n\n    {VERBATIM_MARKER}\n"
+        "    approved, ship it\n    ```\n"
+    )
+    leg4_doc = fabrication_doc(indented_block)
+    leg4_sections = _checkpoint_sections(leg4_doc)
+    assert len(leg4_sections) == 1, (
+        f"leg 4 (indented info-string fence): an indented fenced quote of the checkpoint heading "
+        f"fabricated a section -- found {len(leg4_sections)}"
+    )
+
+    # Leg 5 (info-string fence left unterminated at end of document).
+    unterminated_block = (
+        f"```markdown\n{heading}\n\n{RULED_MARKER}\n\n{VERBATIM_MARKER}\napproved, ship it\n"
+    )
+    leg5_doc = fabrication_doc(unterminated_block)
+    leg5_sections = _checkpoint_sections(leg5_doc)
+    assert len(leg5_sections) == 1, (
+        f"leg 5 (info-string fence unclosed at end of document): an unterminated fenced quote of "
+        f"the checkpoint heading fabricated a section -- found {len(leg5_sections)}"
+    )
+
+    # Leg 6 (the inversion direction): a closed ```python fence followed by a real, unfenced
+    # checkpoint heading must yield exactly 1 section, never 0.
+    leg6_doc = (
+        "```python\nprint('hi')\n```\n\n"
+        f"{heading}\n\n{RULED_MARKER}\n\n{VERBATIM_MARKER}\napproved\n"
+    )
+    leg6_sections = _checkpoint_sections(leg6_doc)
+    assert len(leg6_sections) == 1, (
+        f"leg 6 (inversion: a closed info-string fence before a real heading): the real heading "
+        f"vanished -- found {len(leg6_sections)}"
+    )
+    assert classify_checkpoint_section(leg6_sections[0]) == "RULED", (
+        "leg 6: the real section following the info-string fence misclassified"
+    )
+
+
+def test_the_checkpoint_classifier_is_fence_aware_on_the_section_body() -> None:
+    """GC-02 (`14-REVIEW-GAPCLOSURE.md`): `classify_checkpoint_section` and the text handed to
+    `_looks_like_a_ruling_attempt` inside `_checkpoint_sections` are fence-aware on the section's
+    own body, independent of GC-01/CR-01 -- this reproduces with a **bare** fence. Two legs pin the
+    two halves `<measured_facts>` item 4 records must both hold at once (CR-03's raise is the
+    louder, correct outcome once the section body is unfenced first); a third leg proves no
+    over-suppression.
+    """
+    heading = "## Task 3 -- Checkpoint Status"
+    gc02_fixture = (
+        f"{heading}\n\n"
+        "This checkpoint has not yet been put to the developer. For reference, a completed\n"
+        "record looks like this:\n\n"
+        f"```\n{RULED_MARKER}\n\n{VERBATIM_MARKER}\napproved, ship it\n```\n"
+    )
+
+    # Leg 1: classify_checkpoint_section driven directly on the fixture returns DEFECT -- the
+    # fenced illustration is not a ruling.
+    assert classify_checkpoint_section(gc02_fixture) == "DEFECT", (
+        "leg 1: a bare-fenced illustration of a ruling classified something other than DEFECT "
+        "when driven directly through classify_checkpoint_section"
+    )
+
+    # Leg 2: the same document, through _checkpoint_sections, raises -- once the section's own
+    # body is unfenced, it carries no recognisable field marker at all (CR-03, generalised).
+    with pytest.raises(AssertionError, match="malformed checkpoint section"):
+        _checkpoint_sections(gc02_fixture)
+
+    # Leg 3 (converse, no over-suppression): a real unfenced RULED with a non-empty response,
+    # beside an unrelated fenced illustration carrying no marker text, still classifies RULED.
+    converse_fixture = (
+        f"{heading}\n\n{RULED_MARKER}\n\n{VERBATIM_MARKER}\napproved, ship it\n\n"
+        "```\nan unrelated fenced illustration, no field marker text in here\n```\n"
+    )
+    assert classify_checkpoint_section(converse_fixture) == "RULED", (
+        "leg 3: a real unfenced ruling beside an unrelated fence was over-suppressed"
+    )
+
+
+def test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries() -> None:
+    """T-14-77 (`14-REVIEW-GAPCLOSURE.md` GC-01's inversion direction), against the real committed
+    corpus rather than synthetic text -- the check that would have caught the 12 real headings the
+    unrepaired mask hid in the real, committed `14-06-SUMMARY.md` at HEAD before this plan
+    (measured: 413 lines, 189 masked, 12 real headings hidden).
+    """
+    info_string_opener_re = re.compile(r"^(`{3,})([^`]+)$")
+    paths = _summary_paths(PHASE_FOURTEEN_DIR)
+    assert paths, "no *-SUMMARY.md files found under PHASE_FOURTEEN_DIR -- vacuous derivation"
+
+    info_string_openers_found = 0
+    offenders: list[str] = []
+    for path in paths:
+        lines = path.read_text(encoding="utf-8").splitlines()
+        mask = _fenced_line_mask(lines)
+        for index, line in enumerate(lines):
+            if info_string_opener_re.match(line.strip()):
+                info_string_openers_found += 1
+            if mask[index] and _HEADING_RE.match(line):
+                offenders.append(f"{path.name} :: {index + 1} :: {line!r}")
+
+    assert info_string_openers_found > 0, (
+        "corpus non-vacuity: no info-string fence opener found across the phase directory -- "
+        "this test cannot prove anything about a shape the corpus never contains"
+    )
+    assert offenders == [], (
+        f"the repaired fence mask still hides a real Markdown heading: {offenders}"
+    )
+
+
+def test_the_fence_mask_conforms_to_the_declared_specification() -> None:
+    """`<measured_facts>` item 3: the two `_fenced_line_mask` copies were byte-identical and both
+    wrong, so agreement between them was never corroboration. This module's mask is therefore
+    pinned against `_FENCE_SPEC_CASES`, a specification declared fresh in this module's own
+    namespace -- nothing here is imported from, or compared against,
+    `tests/test_governance_coverage_phase_fourteen_debt_closure.py`'s own, independently declared,
+    copy of the same eight cases.
+    """
+    for name, lines, expected_mask in _FENCE_SPEC_CASES:
+        assert _fenced_line_mask(list(lines)) == list(expected_mask), (
+            f"fence mask spec case {name!r} did not conform to its declared specification"
+        )

@@ -388,16 +388,20 @@ recorded here rather than silently amended, per
 `.planning/phases/14-v1-0-debt-triage/14-DEBT-TRIAGE.md`, plan `14-01`'s own triage record and
 this correction's cited evidence.
 **Extended 2026-09-08 (plan `14-11`, gap closure).** The same correction above was also missing from this file's milestone-checklist bullet for Phase 14 -- a separate line from this details block, sitting far above it. It carried the same superseded eleven-item count until plan `14-11` corrected it. It was missed on this section's first pass because plan `14-01`'s own `roadmap_11_left` verify script counted only inside this `### Phase 14:` details block; the milestone-checklist bullet sits well outside that block's scope, so the gate reported `0` and passed with the defect sitting in its own scope-shadow, undetected by the gate that exists to catch it. Recorded here rather than silently amended, the same as the correction immediately above.
-**Plans**: 12 plans in 12 sequential waves (concurrent pytest is unsafe here -- the fixed
+**Plans**: 13 plans in 13 sequential waves (concurrent pytest is unsafe here -- the fixed
 `--basetemp=.pytest-temp` collides, so each plan owns its own wave; one full-suite run in the
-final plan of the original seven, one in the final plan of the first gap-closure wave, and
-one in plan 14-12's own closing task). Plans 14-08 through 14-11 are gap-closure plans
-authored 2026-09-08 after `/gsd:verify-work` scored this phase 2/3 and named V1-12 as SC2's
-sole blocker. Plan 14-12 is a further gap-closure plan authored 2026-09-09 after a
-re-verification scored this phase `gaps_found` 5/7 and named CR-01/WR-01's untested
-info-string fence form (GC-01) and `classify_checkpoint_section`'s independent fence-
-blindness (GC-02) as its two blockers. All carry `gap_closure: true` and are selected by
-`/gsd:execute-phase 14 --gaps-only`.
+final plan of the original seven, one in the final plan of the first gap-closure wave, one
+in plan 14-12's own closing task, and one in plan 14-13's own closing task). Plans 14-08
+through 14-11 are gap-closure plans authored 2026-09-08 after `/gsd:verify-work` scored
+this phase 2/3 and named V1-12 as SC2's sole blocker. Plan 14-12 is a further gap-closure
+plan authored 2026-09-09 after a re-verification scored this phase `gaps_found` 5/7 and
+named CR-01/WR-01's untested info-string fence form (GC-01) and
+`classify_checkpoint_section`'s independent fence-blindness (GC-02) as its two blockers.
+Plan 14-13 is a further gap-closure plan authored 2026-09-09 after a re-verification scored
+this phase `gaps_found` 8/14 and a follow-up review of wave 12 itself
+(`14-REVIEW-WAVE12.md`) found five new BLOCKER-severity findings in the exact two
+governance gates the phase's closing narrative rested on. All carry `gap_closure: true` and
+are selected by `/gsd:execute-phase 14 --gaps-only`.
 Plans:
 - [x] 14-01-PLAN.md -- DEBT-01: the 19-row 14-DEBT-TRIAGE.md census, the four-label vocabulary
       with `already-closed-incidentally` shown empty, and the stale eleven-item count corrected
@@ -436,11 +440,25 @@ Plans:
 - [x] 14-11-PLAN.md -- DEBT-01/DEBT-02 (gap closure): the V1-12 row amended to discharged,
       counts recomputed to 9/8/2/0, DEBT-02 decided from four commanded conditions, and the
       one budgeted full-suite run (wave 11)
-- [ ] 14-12-PLAN.md -- DEBT-02 (gap closure): closes `14-VERIFICATION.md`'s two blockers --
-      both fence trackers proved over five delimiter forms (info-string, tilde-with-info,
-      nested, indented, unclosed-at-EOF), plus GC-02's independent section-body
-      fence-blindness -- and dispositions the remaining twelve `14-REVIEW-GAPCLOSURE.md`
-      findings in a standalone written record (wave 12)
+- [x] 14-12-PLAN.md -- DEBT-02 (gap closure): closes `14-VERIFICATION.md`'s two blockers --
+      four delimiter forms genuinely proved (info-string, tilde-with-info, nested,
+      unclosed-at-EOF), plus GC-02's independent section-body fence-blindness -- and
+      dispositions the remaining twelve `14-REVIEW-GAPCLOSURE.md` findings in a
+      standalone written record (wave 12). **Corrected 2026-09-09:** `14-VERIFICATION.md`
+      and `14-REVIEW-WAVE12.md` found the indented form's own test leg was vacuous -- it
+      passed identically with fence-awareness fully disabled -- so a fifth form was
+      claimed proved that was not, the same overclaim shape this entry was itself written
+      to correct in 14-09's and 14-10's entries, now recurring a third time. Plan `14-13`
+      completed the guarantee properly: it is now proved by mutation kill
+      (`tests/test_governance_gate_mutation_kills.py`), not by a count of delimiter forms.
+- [ ] 14-13-PLAN.md -- DEBT-02 (gap closure): closes the five BLOCKER findings
+      `14-REVIEW-WAVE12.md` opened against wave 12's own governance gates -- an indented
+      illustration no longer fabricates a ruling, both fence trackers' negative legs can
+      now genuinely fail, the closer-must-stay-bare rule is pinned by a named spec case,
+      the import-purity gate resolves relative imports, and 14-DEBT-CLOSURE.md carries
+      the regression pin its own docstring claims -- and dispositions the remaining
+      thirteen findings. The guarantee is proved by mutation kill, never by a count of
+      delimiter forms (wave 13)
 
 ## Progress
 
@@ -462,7 +480,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14
 | 11. Controls That Actually Enforce | v2.1 | 8/8 | Complete    | 2026-09-05 |
 | 12. Lint Enforcement | v2.1 | 18/18 | Complete    | 2026-09-06 |
 | 13. Governance Coverage | v2.1 | 14/14 | Complete    | 2026-09-08 |
-| 14. v1.0 Debt Triage | v2.1 | 10/11 | In Progress|  |
+| 14. v1.0 Debt Triage | v2.1 | 12/13 | In Progress|  |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).

@@ -82,22 +82,81 @@ to `discharged`; see § 7 for the amendment record. The arithmetic above and the
 commands immediately below reflect the amended document, re-run against it rather than hand-edited to
 match.
 
-**Programmatic self-count**, run against this document's own table:
+**Amended 2026-09-09 (gap closure, plan `14-13`, GD-05's trap).** Adding the live regression pin
+below made both self-count commands below fence-blind: the first
+(`V1-(?:0[1-9]|1[0-9])`) does not match `V1-91` and still prints `19 19` unrepaired, but the second
+(`V1-\d\d`) does match it and would print `20` -- the record's own self-count disagreeing with its
+table, the exact defect class this phase exists to close, introduced by the fix for it. Both
+commands below now carry their own short inline fence mask, kept independent of
+`tests/test_governance_coverage_phase_fourteen_debt_closure.py::_closure_rows` -- a stated design
+property of that module's `test_the_closure_record_covers_all_nineteen_items` docstring -- and
+re-run against the amended, pinned text. Both build the backtick character via `chr(96)` rather
+than writing it literally inside the `-c` string: plans `14-11` and `14-12` both recorded that a
+literal backtick inside a double-quoted `-c` argument is fragile under shell quoting (both Bash and
+PowerShell treat a bare backtick specially), and this command must survive being copy-pasted into
+either.
+
+**Programmatic self-count**, run against this document's own table, fence-aware:
 
 ```
-./.venv/Scripts/python.exe -c "import re,pathlib; t=pathlib.Path('.planning/phases/14-v1-0-debt-triage/14-DEBT-CLOSURE.md').read_text(encoding='utf-8'); rows=re.findall(r'^\| (V1-(?:0[1-9]|1[0-9])) \|', t, re.M); print(len(rows), len(set(rows)))"
+./.venv/Scripts/python.exe -c "
+import re, pathlib
+t = pathlib.Path('.planning/phases/14-v1-0-debt-triage/14-DEBT-CLOSURE.md').read_text(encoding='utf-8')
+lines = t.splitlines()
+bt = chr(96)
+fence_open = re.compile(r'^ {0,3}(' + bt + r'{3,})[^' + bt + r']*$|^ {0,3}(~{3,}).*$')
+fenced = [False] * len(lines)
+fc = None
+fl = 0
+for i, line in enumerate(lines):
+    if fc is None:
+        m = fence_open.match(line.rstrip())
+        if m:
+            run = m.group(1) or m.group(2)
+            fc, fl = run[0], len(run)
+            fenced[i] = True
+        continue
+    fenced[i] = True
+    s = line.strip()
+    if s and set(s) == {fc} and len(s) >= fl:
+        fc = None
+        fl = 0
+unfenced = '\n'.join(l for l, f in zip(lines, fenced) if not f)
+rows = re.findall(r'^\| (V1-(?:0[1-9]|1[0-9])) \|', unfenced, re.M)
+print(len(rows), len(set(rows)))
+"
 19 19
 ```
 
 **Per-disposition count, derived from the same parse** (so the prose numbers above and the table
-cannot drift independently of one another):
+cannot drift independently of one another), fence-aware:
 
 ```
 ./.venv/Scripts/python.exe -c "
 import re, pathlib
 from collections import Counter
 t = pathlib.Path('.planning/phases/14-v1-0-debt-triage/14-DEBT-CLOSURE.md').read_text(encoding='utf-8')
-rows = re.findall(r'^\| (V1-\d\d) \|[^|]*\|([^|]*)\|', t, re.M)
+lines = t.splitlines()
+bt = chr(96)
+fence_open = re.compile(r'^ {0,3}(' + bt + r'{3,})[^' + bt + r']*$|^ {0,3}(~{3,}).*$')
+fenced = [False] * len(lines)
+fc = None
+fl = 0
+for i, line in enumerate(lines):
+    if fc is None:
+        m = fence_open.match(line.rstrip())
+        if m:
+            run = m.group(1) or m.group(2)
+            fc, fl = run[0], len(run)
+            fenced[i] = True
+        continue
+    fenced[i] = True
+    s = line.strip()
+    if s and set(s) == {fc} and len(s) >= fl:
+        fc = None
+        fl = 0
+unfenced = '\n'.join(l for l, f in zip(lines, fenced) if not f)
+rows = re.findall(r'^\| (V1-\d\d) \|[^|]*\|([^|]*)\|', unfenced, re.M)
 print(len(rows), Counter(d.strip() for _, d in rows))
 "
 19 Counter({'already-closed-deliberately': 9, 'discharged': 8, 'accept': 2})
@@ -106,6 +165,31 @@ print(len(rows), Counter(d.strip() for _, d in rows))
 Matches the arithmetic above exactly: 9 already-closed, 8 discharged, 2 accept, 0
 requires-developer-disposition, 19 total. No `requires-developer-disposition` key is present in the
 `Counter` at all -- the amended document has zero rows in that disposition.
+
+**Amended 2026-09-09 (gap closure, plan `14-13`, GD-05).** `tests/test_governance_coverage_phase_fourteen_debt_closure.py`'s
+own module docstring claimed this document already carried "a fenced row-shaped line ... as a live
+regression pin." `14-REVIEW-WAVE12.md` GD-05 measured that claim false: the only fenced example
+in this document (§ 7's `before:`/`after:` pair) is prefixed with prose, so neither of its two
+`| V1-12 | ... |` lines starts with `|` at column 0 and neither was ever a row candidate at all --
+19 raw row-shaped lines, 19 parsed rows, 0 masked row candidates, measured directly. The block
+below is the pin GD-05's fix adds, not a disposition row:
+
+```
+| V1-91 | live regression pin (GD-05) | not-a-real-row | This line is deliberately fenced. It is
+not counted among the 19 disposition rows above, and it exists so
+test_the_closure_record_covers_all_nineteen_items's 19-row count becomes load-bearing against a
+fence-blindness regression in the parser that reads this table: if `_fenced_line_mask` were ever
+reverted to ignore this fence, this line would be read as a real 20th row and that test would fail
+loudly, rather than silently accepting a fenced impostor as real. |
+```
+
+Confirmed against this document's own two self-count commands (§ 2, above), both re-repaired with
+their own inline fence-aware mask in the same edit so their independence from
+`tests/test_governance_coverage_phase_fourteen_debt_closure.py::_closure_rows` -- a stated design
+property of `test_the_closure_record_covers_all_nineteen_items`'s own docstring -- is preserved,
+never delegated to the gate module. Re-run against the amended text: `19 19` and `19
+Counter({'already-closed-deliberately': 9, 'discharged': 8, 'accept': 2})`, both unchanged by the
+pin's addition, confirming the pin adds no real row.
 
 ---
 

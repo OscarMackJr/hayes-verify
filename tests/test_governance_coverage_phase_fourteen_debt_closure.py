@@ -11,8 +11,10 @@ extracted, not discarded), WR-07 (a `../` traversal is caught by `Path.resolve()
 by a hopeful regex), and **WR-01's repair** (a row-shaped line inside a fenced code block is never
 a row candidate, copying `tests/test_governance_coverage_phase_fourteen_checkpoint.py`'s
 `_fenced_line_mask` semantics -- declared fresh here, not imported, per this module's own
-self-containment design; `14-11` deliberately adds a fenced row-shaped line to
-`14-DEBT-CLOSURE.md` as a live regression pin) -- in behaviour, not in code.
+self-containment design; plan `14-13` deliberately adds a fenced row-shaped line to
+`14-DEBT-CLOSURE.md` as a live regression pin -- GD-05, `14-REVIEW-WAVE12.md` found this sentence
+claimed an artifact that did not exist in the committed record; see
+`test_the_closure_record_carries_its_own_fenced_row_regression_pin`) -- in behaviour, not in code.
 
 **What this gate proves.** `14-DEBT-CLOSURE.md`'s disposition table names, for every `discharged`
 row, a `tests/<file>.py::<test_name>` citation. A citation is a sentence until something resolves
@@ -35,8 +37,26 @@ recorded with its reason in `_resolve_citation`'s own docstring, not merely here
 **What this gate does not do.** It does not judge whether an `accept` row's rationale is a *good*
 rationale, and it does not execute any command the closure record cites as a reproducible-absence
 check (`already-closed-deliberately` rows carrying no test citation, e.g. V1-14) -- those rows are
-not covered by any of this file's four tests, by design: the resolver's job is citations that claim
-to be tests, not every disposition value's own evidentiary shape.
+not covered by any test in this file, by design (GD-13: the count anchoring this sentence went
+stale by a factor of three as tests were added, so the sentence is now the invariant, not a count):
+the resolver's job is citations that claim to be tests, not every disposition value's own
+evidentiary shape.
+
+**Wave 13 (`14-13-PLAN.md`), closing `14-REVIEW-WAVE12.md`'s GD-02, GD-03, GD-05, GD-06, GD-07,
+GD-08 and GD-13.** This module's own copy of `_fenced_line_mask` gets the identical semantic
+repair `tests/test_governance_coverage_phase_fourteen_checkpoint.py` gets, declared fresh here per
+this module's self-containment design: `_FENCE_OPEN_RE` bound to CommonMark's 0-3-space indent
+limit, matched on `rstrip()` not `strip()` (GD-06), and `_FENCE_SPEC_CASES` widened to 14 cases,
+five of them negative and each the sole named killer of one mutant (GD-03, GD-07). Leg 4 of
+`test_the_closure_row_parser_handles_every_fence_delimiter_form` now indents only the fence
+delimiters, not the impostor row, with a raw non-vacuity setup assertion (GD-02) -- previously it
+indented the impostor row itself, invisible to `_ROW_LINE_PATTERN` whether or not the mask worked.
+`14-DEBT-CLOSURE.md` now carries the fenced row-shaped regression pin this module's docstring used
+to claim without it existing (GD-05), attributed here to this plan rather than to `14-11`, which
+never added it; the record's own two embedded self-count commands are repaired with their own
+inline fence mask so the pin does not silently break them (the trap this same gap-closure wave
+found and fixed in the same edit). `_ROW_CANDIDATE_PATTERN` is widened to the ID shape so a
+mistyped ID is diagnosed by its own reason rather than silently vanishing (GD-08).
 """
 
 from __future__ import annotations
@@ -65,9 +85,16 @@ _ALLOWED_DISPOSITIONS: Final[frozenset[str]] = frozenset(
 )
 
 _ROW_LINE_PATTERN: Final[re.Pattern[str]] = re.compile(r"^\| V1-\d\d \|.*\|\s*$")
-_ROW_CANDIDATE_PATTERN: Final[re.Pattern[str]] = re.compile(r"^\|\s*V1-\d\d\s*\|")
+# GD-08: widened from the exact-spacing shape (^\|\s*V1-\d\d\s*\|) to the ID shape, so a
+# non-canonical spacing or a mistyped ID (`V1-5`, `V1-020`) is a genuine candidate that gets its
+# own diagnosis in _closure_rows, rather than silently failing to match at all and vanishing before
+# any check sees it.
+_ROW_CANDIDATE_PATTERN: Final[re.Pattern[str]] = re.compile(r"^\|\s*V1-[\w-]+\s*\|")
 _UNESCAPED_PIPE_PATTERN: Final[re.Pattern[str]] = re.compile(r"(?<!\\)\|")
-_FENCE_OPEN_RE: Final[re.Pattern[str]] = re.compile(r"^(`{3,})[^`]*$|^(~{3,}).*$")
+# GD-06: bound to CommonMark's 0-3-space indentation limit for an OPENER -- a lone indented
+# delimiter (4+ spaces, CommonMark code) can no longer open a phantom fence. Matched against
+# line.rstrip(), never line.strip(), in _fenced_line_mask below.
+_FENCE_OPEN_RE: Final[re.Pattern[str]] = re.compile(r"^ {0,3}(`{3,})[^`]*$|^ {0,3}(~{3,}).*$")
 
 # A `tests/` path (word characters, `.`, `/`, `-` -- deliberately permissive, including `.` so a
 # `../` traversal probe still matches the pattern rather than being rejected by the regex itself;
@@ -115,23 +142,31 @@ def _fenced_line_mask(lines: list[str]) -> list[bool]:
     bare closer is misread as a fresh opener and masks everything after it. A shorter or
     differently-charactered run than the opener is ordinary fenced content, which is what makes
     nested fences of mismatched lengths resolve correctly rather than closing the outer fence
-    early. A fence left open at end of document stays open for the rest of the document. Because
-    every check strips the line first, an indented fence delimiter is handled identically to an
-    unindented one.
+    early. A fence left open at end of document stays open for the rest of the document. The
+    closer's own indentation stays independently 0-3-bounded via its own strip (unaffected by
+    GD-06's bound on the OPENER alone) -- see `indented_closer_still_closes` in
+    `_FENCE_SPEC_CASES`.
+
+    **Opener, bounded by GD-06.** Matched against `line.rstrip()`, never `line.strip()` -- a lone
+    indented delimiter line (four or more leading spaces, CommonMark CODE, not a fence opener) used
+    to be read as opening a fence that then stayed open until the next bare delimiter or end of
+    document, a phantom fence able to swallow a real row. Measured against the live corpus
+    (`<measured_facts>` item 3 of `14-13-PLAN.md`): the bound changes the computed mask on zero
+    lines across every `.md` file in the phase directory.
     """
     mask = [False] * len(lines)
     fence_char: str | None = None
     fence_len = 0
     for index, line in enumerate(lines):
-        stripped = line.strip()
         if fence_char is None:
-            match = _FENCE_OPEN_RE.match(stripped)
+            match = _FENCE_OPEN_RE.match(line.rstrip())
             if match:
                 run = match.group(1) or match.group(2)
                 fence_char, fence_len = run[0], len(run)
                 mask[index] = True
             continue
         mask[index] = True
+        stripped = line.strip()
         if stripped and set(stripped) == {fence_char} and len(stripped) >= fence_len:
             fence_char = None
             fence_len = 0
@@ -141,9 +176,26 @@ def _fenced_line_mask(lines: list[str]) -> list[bool]:
 # `(name, lines, expected_mask)` triples, declared fresh in this module's own namespace and
 # imported by nothing -- not even from
 # `tests/test_governance_coverage_phase_fourteen_checkpoint.py`'s own independently-declared copy
-# of the identical eight cases. `<measured_facts>` item 3: the two `_fenced_line_mask` bodies were
-# byte-identical and both wrong, so agreement between them was never corroboration for either --
-# each module's mask is pinned against its own written specification instead.
+# of the identical fourteen cases. `<measured_facts>` item 3: the two `_fenced_line_mask` bodies
+# were byte-identical and both wrong, so agreement between them was never corroboration for either
+# -- each module's mask is pinned against its own written specification instead.
+#
+# Fourteen cases (GD-03, GD-06, GD-07): nine positive, five negative. Wave 12's table carried only
+# the eight positive cases, with ZERO negative cases -- so a lenient closer, a cross-character
+# closer, a two-character run and a backtick-in-info-string opener each walked straight through it
+# (`14-REVIEW-WAVE12.md` GD-03, GD-07). Each new negative case is the sole named killer of exactly
+# one mutant (`<measured_facts>` item 5; `tests/test_governance_gate_mutation_kills.py`'s
+# `_MUTANTS` registry names it in a comment beside the row). This table's duplication with
+# `tests/test_governance_coverage_phase_fourteen_checkpoint.py`'s own, independently-declared copy
+# is for SELF-CONTAINMENT, not corroboration (GD-07): two identical tables written by one author
+# are the same evidence counted twice. The corroborating evidence is
+# `tests/test_governance_gate_mutation_kills.py`'s mutation harness, not this table's sibling.
+#
+# `indented_info_string_fence` (a bare 4-space fence, expected all-`True`) is RETIRED: once the
+# opener is bounded to CommonMark's 0-3 spaces (GD-06), a 4-space-indented delimiter is code, not a
+# fence, so the old expectation was wrong under the repaired rule. Replaced by
+# `three_space_indented_fence` (still a fence) and `four_space_indent_is_code_not_a_fence` (not
+# one), both measured against the live corpus before being written here.
 _FENCE_SPEC_CASES: tuple[tuple[str, tuple[str, ...], tuple[bool, ...]], ...] = (
     (
         "bare_backtick",
@@ -171,9 +223,17 @@ _FENCE_SPEC_CASES: tuple[tuple[str, tuple[str, ...], tuple[bool, ...]], ...] = (
         (True, True, True, True, True, True, True, False),
     ),
     (
-        "indented_info_string_fence",
-        ("    ```python", "    content", "    ```", "row follows"),
+        # A fence indented 3 spaces is still a fence -- the CommonMark bound is 0-3, inclusive.
+        "three_space_indented_fence",
+        ("   ```python", "   content", "   ```", "row follows"),
         (True, True, True, False),
+    ),
+    (
+        # Kills mutant M-06 (unbounded_opener_indent): a 4-space-indented delimiter is CommonMark
+        # CODE, never a fence opener -- the exact inversion GD-06 exists to close.
+        "four_space_indent_is_code_not_a_fence",
+        ("    ```", "row follows"),
+        (False, False),
     ),
     (
         "unclosed_at_eof",
@@ -184,6 +244,42 @@ _FENCE_SPEC_CASES: tuple[tuple[str, tuple[str, ...], tuple[bool, ...]], ...] = (
         "no_fence_at_all",
         ("row one", "content", "row two"),
         (False, False, False),
+    ),
+    (
+        # Kills mutant M-02 (lenient_closer): a closer carrying an info string never closes a
+        # fence -- the "closer must stay bare" rule both this module's and the checkpoint module's
+        # docstrings call load-bearing (GD-03), previously enforced by zero tests.
+        "info_string_line_does_not_close_a_fence",
+        ("```python", "content", "```ruby", "still inside", "```", "row follows"),
+        (True, True, True, True, True, False),
+    ),
+    (
+        # Kills mutant M-03 (cross_character_closer): a run of the OTHER fence character never
+        # closes a fence, even at sufficient length.
+        "closer_of_the_other_character_does_not_close",
+        ("```", "content", "~~~", "still inside", "```", "row follows"),
+        (True, True, True, True, True, False),
+    ),
+    (
+        # Kills mutant M-04 (two_character_run): CommonMark requires three or more delimiter
+        # characters; a two-character run never opens or closes a fence.
+        "two_backticks_are_not_a_fence",
+        ("``", "content", "``", "row follows"),
+        (False, False, False, False),
+    ),
+    (
+        # Kills mutant M-05 (backtick_in_info_string): a backtick opener's own info string must
+        # not itself contain a backtick.
+        "backtick_in_a_backtick_info_string_is_not_an_opener",
+        ("```a`b", "content", "row follows"),
+        (False, False, False),
+    ),
+    (
+        # The closer's own indentation is independent of the opener's -- a closer indented 0-3
+        # spaces still closes, unaffected by GD-06's bound on the OPENER alone.
+        "indented_closer_still_closes",
+        ("```", "content", "   ```", "row follows"),
+        (True, True, True, False),
     ),
 )
 
@@ -196,13 +292,22 @@ def _closure_rows(document_text: str) -> tuple[tuple[str, str, str, str], ...]:
     a cell (an unescaped `|` inside a citation's command example, for instance) must fail loudly,
     not vanish from the 19-row count.
 
-    GC-09's repair: a row-shaped line missing its trailing pipe terminator (matching
-    `_ROW_CANDIDATE_PATTERN` -- opens with `| V1-NN |` -- but not the stricter, fully-terminated
-    `_ROW_LINE_PATTERN`) also **raises**, rather than silently failing `_ROW_LINE_PATTERN` and
-    vanishing before the cell-count check above ever sees it -- the docstring's "raises rather than
-    being silently dropped" promise previously held only for the wrong-cell-count shape.
-    `test_a_row_shaped_line_missing_its_terminator_raises_rather_than_vanishing` pins both this
-    raise (unfenced) and its absence (the same shape inside a fence, per WR-01 below).
+    GC-09's repair, widened by GD-08: a row-shaped line matching `_ROW_CANDIDATE_PATTERN` (the ID
+    shape, module-level constant above) but not the stricter, fully-terminated `_ROW_LINE_PATTERN`
+    also **raises**, rather than silently failing `_ROW_LINE_PATTERN` and vanishing before the
+    cell-count check above ever sees it. GD-08's repair splits this into the two reasons a
+    candidate can reach the raise without matching: a line not ending in a pipe is diagnosed as
+    *missing its trailing pipe terminator*; anything else -- non-canonical cell spacing (`|V1-05|`,
+    `|  V1-05  |`) or a malformed ID (`V1-5`, `V1-020`) -- is diagnosed as *not using the canonical
+    `| V1-NN | ... |` cell spacing or ID form*. Before this widening, `_ROW_CANDIDATE_PATTERN`'s
+    exact-spacing shape (the old module-level constant, requiring exactly two digits and single
+    spaces) meant a spacing-variant row was misdiagnosed with the terminator reason it did not have,
+    and a mistyped ID matched neither pattern and vanished before
+    any check saw it at all -- the docstring's "raises rather than being silently dropped" promise
+    held only for the wrong-cell-count shape and the terminator shape, never for this one.
+    `test_a_row_shaped_line_missing_its_terminator_raises_rather_than_vanishing` and
+    `test_a_row_shaped_line_names_which_defect_it_has` pin both raises (unfenced) and their absence
+    (the same shapes inside a fence, per WR-01 below).
 
     WR-01's repair, re-repaired by plan `14-12` for the info-string, tilde-with-info, nested,
     indented and unclosed-at-EOF forms `14-10`'s bare-only version missed
@@ -222,9 +327,12 @@ def _closure_rows(document_text: str) -> tuple[tuple[str, str, str, str], ...]:
 
     for line in unfenced_lines:
         if _ROW_CANDIDATE_PATTERN.match(line) and not _ROW_LINE_PATTERN.match(line):
-            raise AssertionError(
-                f"row-shaped line missing its trailing pipe terminator: {line!r}"
+            reason = (
+                "missing its trailing pipe terminator"
+                if not line.rstrip().endswith("|")
+                else "does not use the canonical `| V1-NN | ... |` cell spacing or ID form"
             )
+            raise AssertionError(f"row-shaped line {reason}: {line!r}")
 
     lines = [line for line in unfenced_lines if _ROW_LINE_PATTERN.match(line)]
     assert lines, "no V1-NN rows found in the closure record -- vacuous derivation"
@@ -901,9 +1009,17 @@ def test_the_closure_row_parser_handles_every_fence_delimiter_form() -> None:
         f"tracker or admitted the impostor row: {leg3_ids}"
     )
 
-    # Leg 4 (indented info-string fence).
-    indented_impostor = "\n".join(f"    {line}" for line in impostor.splitlines())
-    leg4_doc = f"{row_a}\n\n    ```markdown\n{indented_impostor}\n    ```\n"
+    # Leg 4 (indented info-string fence, GD-02's repair). Only the fence DELIMITERS are indented
+    # (3 spaces, within CommonMark's 0-3 bound) -- the impostor row itself stays at column 0, so it
+    # is a genuine _ROW_LINE_PATTERN candidate whether or not the fence mask works. Wave 12's own
+    # leg 4 indented the impostor row too, invisible to _ROW_LINE_PATTERN regardless of masking --
+    # the leg passed identically with fence-awareness fully disabled (`14-REVIEW-WAVE12.md` GD-02).
+    leg4_doc = f"{row_a}\n\n   ```markdown\n{impostor}\n   ```\n"
+    leg4_raw_row_shaped = sum(1 for line in leg4_doc.splitlines() if _ROW_LINE_PATTERN.match(line))
+    assert leg4_raw_row_shaped == 2, (
+        "leg 4 setup (indented info-string fence): the fixture must contain two row-shaped lines "
+        "when scanned without fence awareness, or the leg could pass vacuously"
+    )
     leg4_ids = [row[0] for row in _closure_rows(leg4_doc)]
     assert leg4_ids == ["V1-01"], (
         f"leg 4 (indented info-string fence): an indented fenced impostor row was admitted as "
@@ -951,6 +1067,66 @@ def test_a_row_shaped_line_missing_its_terminator_raises_rather_than_vanishing()
     assert fenced_ids == ["V1-01"], (
         f"leg 2 (fenced terminator-less line): must not raise and must not be counted: "
         f"{fenced_ids}"
+    )
+
+
+def test_a_row_shaped_line_names_which_defect_it_has() -> None:
+    """GD-08. `_ROW_CANDIDATE_PATTERN`'s widening from the exact-spacing shape to the ID shape
+    means a row candidate can now reach the raise for two genuinely different reasons, and each
+    must be pinned by its own `match=` pattern -- GC-03's discipline applied to this parser's own
+    diagnostics.
+
+    Before this widening: a spacing-variant row (`|V1-05| ... |`, `|  V1-05  | ... |`) was
+    misdiagnosed with the terminator reason it did not have (it has a trailing pipe), and a
+    mistyped-ID row (`| V1-5 | ... |`, `| V1-020 | ... |`) matched neither pattern and vanished
+    before any check saw it -- measured in `14-REVIEW-WAVE12.md` GD-08 and reproduced here as the
+    four legs below.
+    """
+    row_a = _synthetic_row_line("V1-01", "Item A", "discharged", "closes via `tests/x.py::test_a`.")
+
+    spacing_id_match = r"does not use the canonical `\| V1-NN \| \.\.\. \|` cell spacing"
+
+    # Legs 1-2: non-canonical cell spacing, no trailing-pipe problem -- must name the spacing/ID
+    # reason, not the terminator reason.
+    spacing_variants = (
+        "|V1-05| item | accept | rationale |",
+        "|  V1-05  | item | accept | rationale |",
+    )
+    for spacing_variant in spacing_variants:
+        with pytest.raises(AssertionError, match=spacing_id_match):
+            _closure_rows(f"{row_a}\n{spacing_variant}\n")
+
+    # Legs 3-4: a mistyped ID (one digit, three digits) -- previously vanished entirely; now a
+    # genuine candidate that raises naming the spacing/ID reason.
+    malformed_id_variants = (
+        "| V1-5 | item | accept | rationale |",
+        "| V1-020 | item | accept | rationale |",
+    )
+    for malformed_id_variant in malformed_id_variants:
+        with pytest.raises(AssertionError, match=spacing_id_match):
+            _closure_rows(f"{row_a}\n{malformed_id_variant}\n")
+
+    # Non-vacuity: the terminator reason is still reachable and distinct from the spacing/ID
+    # reason, for the shape that genuinely has no trailing pipe.
+    with pytest.raises(AssertionError, match="missing its trailing pipe terminator"):
+        _closure_rows(f"{row_a}\n| V1-06 | item | accept | rationale\n")
+
+
+def test_the_closure_record_carries_its_own_fenced_row_regression_pin() -> None:
+    """The live corpus half of WR-01, added by this plan (GD-05): without it, fence-blindness in
+    this parser was caught only by synthetic fixtures, and the fence-blind mutant left
+    `test_the_closure_record_covers_all_nineteen_items` green (measured, `14-REVIEW-WAVE12.md`
+    GD-05: 19 raw row-shaped lines, 19 parsed rows, 0 masked row candidates -- the pin this
+    module's docstring used to claim was simply absent from the committed record).
+    """
+    lines = _closure_document_text().splitlines()
+    fenced = _fenced_line_mask(lines)
+    pinned = [
+        ln for ln, is_fenced in zip(lines, fenced) if is_fenced and _ROW_CANDIDATE_PATTERN.match(ln)
+    ]
+    assert pinned, (
+        "14-DEBT-CLOSURE.md carries no fenced row-shaped line -- this module's own docstring "
+        "claims a live regression pin exists in the record, and it must not merely be asserted"
     )
 
 

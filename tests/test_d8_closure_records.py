@@ -1021,6 +1021,44 @@ _SWEEP_SKIP_DIRS: frozenset[str] = frozenset(
     {".git", ".venv", "node_modules", "__pycache__", ".vs", ".pytest_cache", ".mypy_cache"}
 )
 
+# Pytest basetemp trees, matched by PREFIX rather than by exact name. `pyproject.toml` pins
+# `--basetemp=.pytest-temp`, but sessions in this tree have also left suffixed variants behind
+# (`.pytest-temp-verify4`), so an exact-name entry would close only half the hole.
+#
+# Why this matters here specifically: other gates build synthetic *decoy* fixtures named exactly
+# like the artifacts this sweep hunts -- `.pytest-temp/<test>/decoy/schemas/
+# aa4_one_run_authorization.json` -- and a leftover tree makes them look like real, unallowlisted
+# governance content sitting in the repository. Measured twice on 2026-09-09, under both directory
+# names: each time this file went red over paths that exist only inside a temp directory and are
+# not repository content at all. Enforced by
+# `test_the_one_run_sweep_ignores_pytest_basetemp_trees`.
+_SWEEP_SKIP_DIR_PREFIXES: tuple[str, ...] = (".pytest-temp",)
+
+
+def _is_repository_content(path: Path) -> bool:
+    """`True` when `path` is repository content this sweep should report on.
+
+    One predicate, two call sites. Both previously restated the `_SWEEP_SKIP_DIRS` membership test
+    inline -- the real assertion in `_unexpected_one_run_paths` and its own non-vacuity control in
+    `test_the_repository_wide_one_run_sweep_is_non_vacuous`. Two hand-maintained copies of one rule
+    is the drift shape this repository has been bitten by before, and a divergence *here* would be
+    particularly quiet: the assertion and the control that proves it non-vacuous would disagree
+    about what "the repository" means, while both stayed green.
+    """
+    parts = path.parts
+    for index, part in enumerate(parts):
+        if part in _SWEEP_SKIP_DIRS:
+            return False
+        # Prefix matching is applied to DIRECTORY components only -- never to the final
+        # component. A file whose own name merely begins with ".pytest-temp" is ordinary
+        # repository content, and skipping it would be an over-broad exclusion of exactly the
+        # kind `_unexpected_one_run_paths` warns about. Caught by
+        # `test_the_one_run_sweep_ignores_pytest_basetemp_trees`, which failed on this line
+        # when the rule was first written against every part.
+        if index < len(parts) - 1 and part.startswith(_SWEEP_SKIP_DIR_PREFIXES):
+            return False
+    return True
+
 
 def _unexpected_one_run_paths(allowlist: frozenset[str] | None = None) -> list[str]:
     """Every `*one_run*` path in the repository that is not on `allowlist`.
@@ -1036,7 +1074,7 @@ def _unexpected_one_run_paths(allowlist: frozenset[str] | None = None) -> list[s
     permitted = _ONE_RUN_PATH_ALLOWLIST if allowlist is None else allowlist
     found: list[str] = []
     for path in REPO_ROOT.rglob("*one_run*"):
-        if any(part in _SWEEP_SKIP_DIRS for part in path.parts):
+        if not _is_repository_content(path):
             continue
         relative = path.relative_to(REPO_ROOT).as_posix()
         if relative not in permitted:
@@ -1094,6 +1132,56 @@ def test_the_request_template_extractor_catches_the_non_json_fenced_forms() -> N
         )
 
 
+def test_the_one_run_sweep_ignores_pytest_basetemp_trees() -> None:
+    """The sweep must not report decoy fixtures left inside a pytest basetemp tree.
+
+    Other gates in this suite build synthetic `aa4_one_run_authorization.json` decoys under
+    `tmp_path`. `pyproject.toml` pins `--basetemp=.pytest-temp` *inside the repository*, so once a
+    run leaves residue behind, `REPO_ROOT.rglob("*one_run*")` walks straight into it and reports
+    another test's fixtures as unallowlisted governance artifacts. That happened twice on
+    2026-09-09 -- under `.pytest-temp-verify4/` and then under `.pytest-temp/` itself -- and both
+    times the failure was pure noise: nothing was wrong with the repository.
+
+    Every assertion below drives `_is_repository_content` on synthetic *paths*. Nothing is written
+    into the working tree, which is protected (T-1-11) and carries unrelated Wave 2D work.
+    """
+    # The exact two shapes observed in this tree, including the nested decoy that caused the
+    # second failure.
+    for leftover in (
+        REPO_ROOT / ".pytest-temp" / "test_ambient_git_dir_cannot_re1" / "decoy" / "schemas"
+        / "aa4_one_run_authorization.json",
+        REPO_ROOT / ".pytest-temp-verify4" / "test_x0" / "aa4_one_run_authorization.json",
+    ):
+        assert not _is_repository_content(leftover), (
+            f"{leftover} sits inside a pytest basetemp tree and must not be swept -- it is another "
+            "test's fixture, not repository content"
+        )
+
+    # Non-vacuity, and the direction that matters most: the prefix rule must not swallow real
+    # content. A skip broad enough to hide the allowlist would make the sweep pass by finding
+    # nothing -- the exact fail-open `_unexpected_one_run_paths`'s own docstring warns about.
+    for allowed in _ONE_RUN_PATH_ALLOWLIST:
+        assert _is_repository_content(REPO_ROOT / allowed), (
+            f"the skip rule excluded {allowed!r}, which is real repository content -- the sweep is "
+            "now blind to the paths it exists to police"
+        )
+
+    # The prefix is deliberately broad, so pin that it is anchored at a path *component*: a file
+    # whose own name merely starts with the prefix is still repository content.
+    assert _is_repository_content(REPO_ROOT / "docs" / ".pytest-temp-notes.md"), (
+        "the prefix rule matched a file name rather than a directory component"
+    )
+
+    # And the predicate must still be capable of returning False for a genuinely unexpected path,
+    # or the two assertions above prove nothing about the live sweep.
+    assert _is_repository_content(REPO_ROOT / "docs" / "aa4_one_run_request.json"), (
+        "an ordinary unallowlisted path must remain swept so the real assertion can report it"
+    )
+    assert not _is_repository_content(REPO_ROOT / ".git" / "aa4_one_run_authorization.json"), (
+        "non-vacuity control failed: _SWEEP_SKIP_DIRS membership no longer excludes anything"
+    )
+
+
 def test_the_repository_wide_one_run_sweep_is_non_vacuous() -> None:
     """WR-03's control for the widened absence sweep. The allowlist must name real files, or the
     sweep would be comparing against a set of paths that no longer exist and reporting nothing.
@@ -1108,7 +1196,7 @@ def test_the_repository_wide_one_run_sweep_is_non_vacuous() -> None:
     found = {
         path.relative_to(REPO_ROOT).as_posix()
         for path in REPO_ROOT.rglob("*one_run*")
-        if not any(part in _SWEEP_SKIP_DIRS for part in path.parts)
+        if _is_repository_content(path)
     }
     assert _ONE_RUN_PATH_ALLOWLIST <= found, (
         f"the repository-wide sweep did not find every allowlisted path -- found {sorted(found)}"

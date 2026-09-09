@@ -771,8 +771,28 @@ collide with six different Phase 14 threats after its rename; Phase 12 has two i
 ambiguous). Phase 14's W-01 degradation (the mutation harness's first assertion is permanently red
 under D2, so GE-04's non-vacuity leg and the 25-target restoration check never execute — the named
 checks for `T-14-116/139/140/160`; invariants hold today, a regression would not be caught). F1, F2,
-F4, WV-01, WV-02. And the durable fix worth doing: exclude `.pytest-temp/` from
-`test_d8_closure_records.py`'s repo-wide `rglob`, which has now produced phantom failures twice.
+F4, WV-01, WV-02.
+
+**The `.pytest-temp` sweep hazard is fixed (2026-09-09) — the session's only implementation change.**
+`tests/test_d8_closure_records.py`'s `REPO_ROOT.rglob("*one_run*")` walked into pytest basetemp trees
+and reported other tests' decoy `aa4_one_run_authorization.json` fixtures as unallowlisted governance
+artifacts. It went red twice in one day on that alone (`.pytest-temp-verify4/`, then `.pytest-temp/`).
+Fix: `_SWEEP_SKIP_DIR_PREFIXES = (".pytest-temp",)`, matched by **prefix** (an exact name would close
+only half the hole) and on **directory components only**, plus a single `_is_repository_content`
+predicate replacing the skip test that both call sites had been restating inline — the real assertion
+and its own non-vacuity control could have drifted apart while both stayed green.
+
+Pinned by `test_the_one_run_sweep_ignores_pytest_basetemp_trees`, which drives synthetic *paths* and
+writes nothing into the protected tree. **It earned its place immediately: it failed on first run**
+and caught an over-broad skip in the predicate — the prefix was being applied to the filename too, so
+a file named `docs/.pytest-temp-notes.md` would have been silently dropped from the sweep. That is
+the fail-open direction `_unexpected_one_run_paths`'s own docstring warns about, introduced by the
+very fix meant to prevent noise. Repaired, then re-run green.
+
+Verified: both original failure shapes now excluded; all three allowlisted real paths still swept;
+live sweep returns `[]`; `test_d8_closure_records.py` 23 passed, `test_d8_closure_interpreter_binding.py`
+8 passed, `test_lint_line_length_regression.py` 8 passed; ruff clean on the edited file. Every run
+used an out-of-repo basetemp, so the fix left no residue of the kind it exists to ignore.
 
 **Prior entry, retained:**
 

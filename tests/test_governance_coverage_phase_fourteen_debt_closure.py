@@ -64,9 +64,10 @@ _ALLOWED_DISPOSITIONS: Final[frozenset[str]] = frozenset(
     }
 )
 
-_ROW_LINE_PATTERN: Final[re.Pattern[str]] = re.compile(r"^\| V1-\d\d \|.*\|\s*$", re.MULTILINE)
+_ROW_LINE_PATTERN: Final[re.Pattern[str]] = re.compile(r"^\| V1-\d\d \|.*\|\s*$")
+_ROW_CANDIDATE_PATTERN: Final[re.Pattern[str]] = re.compile(r"^\|\s*V1-\d\d\s*\|")
 _UNESCAPED_PIPE_PATTERN: Final[re.Pattern[str]] = re.compile(r"(?<!\\)\|")
-_FENCE_RE: Final[re.Pattern[str]] = re.compile(r"^(`{3,}|~{3,})\s*$")
+_FENCE_OPEN_RE: Final[re.Pattern[str]] = re.compile(r"^(`{3,})[^`]*$|^(~{3,}).*$")
 
 # A `tests/` path (word characters, `.`, `/`, `-` -- deliberately permissive, including `.` so a
 # `../` traversal probe still matches the pattern rather than being rejected by the regex itself;
@@ -78,6 +79,9 @@ _ISO_DATE_PATTERN: Final[re.Pattern[str]] = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
 
 
 def _closure_document_text() -> str:
+    """GC-04's guard: a missing closure record raises `AssertionError`, naming the path, rather
+    than the unguarded `FileNotFoundError` every other failure mode in this module avoids."""
+    assert CLOSURE_PATH.is_file(), f"closure record not found: {CLOSURE_PATH}"
     return CLOSURE_PATH.read_text(encoding="utf-8")
 
 
@@ -93,16 +97,27 @@ def _fenced_line_mask(lines: list[str]) -> list[bool]:
     """`True` at index `i` when `lines[i]` is either fence content or a fence delimiter line
     itself -- i.e. a line that must never be treated as a row candidate.
 
-    WR-01's repair (`14-REVIEW.md`), copying
-    `tests/test_governance_coverage_phase_fourteen_checkpoint.py::_fenced_line_mask`'s semantics
-    exactly (declared fresh here, not imported, per this module's self-containment design): a line
-    whose stripped text is a run of three or more backtick characters, or three or more tilde
-    characters, opens a fence when none is open; while a fence is open, only a line whose stripped
-    text is a run of the *same* fence character, of length greater than or equal to the opening
-    run's length, closes it -- a shorter or differently-charactered run is ordinary fenced content,
-    which is what makes nested fences of mismatched lengths resolve correctly rather than closing
-    the outer fence early. A fence left open at end of document stays open for the rest of the
-    document.
+    WR-01's repair (`14-REVIEW.md`), re-repaired by plan `14-12` for the info-string, tilde-with-
+    info, nested, indented and unclosed-at-EOF forms `14-10`'s bare-only version missed
+    (`14-REVIEW-GAPCLOSURE.md` GC-01, this module's own copy of the checkpoint gate's defect --
+    copying `tests/test_governance_coverage_phase_fourteen_checkpoint.py::_fenced_line_mask`'s
+    **semantics**, never its code, per this module's self-containment design, declared fresh here):
+    a line whose stripped text is a run of three or more backtick characters followed by an info
+    string containing no backtick, or a run of three or more tilde characters followed by any info
+    string, OPENS a fence when none is open -- `_FENCE_OPEN_RE`'s two alternatives, the delimiter
+    run itself (never the whole matched line) supplying `fence_char`/`fence_len`.
+
+    The **closer stays bare and unchanged** -- the CommonMark rule, load-bearing: a line CLOSES an
+    open fence only if its stripped text is a run of the *same* fence character, of length greater
+    than or equal to the opening run's length, with nothing else on the line. Widening the closer
+    to accept an info string would let a line that never opened a fence close one -- the inversion
+    direction `14-REVIEW-GAPCLOSURE.md` GC-01 exists to remove, where an unrecognised opener's own
+    bare closer is misread as a fresh opener and masks everything after it. A shorter or
+    differently-charactered run than the opener is ordinary fenced content, which is what makes
+    nested fences of mismatched lengths resolve correctly rather than closing the outer fence
+    early. A fence left open at end of document stays open for the rest of the document. Because
+    every check strips the line first, an indented fence delimiter is handled identically to an
+    unindented one.
     """
     mask = [False] * len(lines)
     fence_char: str | None = None
@@ -110,10 +125,10 @@ def _fenced_line_mask(lines: list[str]) -> list[bool]:
     for index, line in enumerate(lines):
         stripped = line.strip()
         if fence_char is None:
-            match = _FENCE_RE.match(stripped)
+            match = _FENCE_OPEN_RE.match(stripped)
             if match:
-                fence_char = match.group(1)[0]
-                fence_len = len(match.group(1))
+                run = match.group(1) or match.group(2)
+                fence_char, fence_len = run[0], len(run)
                 mask[index] = True
             continue
         mask[index] = True
@@ -121,6 +136,56 @@ def _fenced_line_mask(lines: list[str]) -> list[bool]:
             fence_char = None
             fence_len = 0
     return mask
+
+
+# `(name, lines, expected_mask)` triples, declared fresh in this module's own namespace and
+# imported by nothing -- not even from
+# `tests/test_governance_coverage_phase_fourteen_checkpoint.py`'s own independently-declared copy
+# of the identical eight cases. `<measured_facts>` item 3: the two `_fenced_line_mask` bodies were
+# byte-identical and both wrong, so agreement between them was never corroboration for either --
+# each module's mask is pinned against its own written specification instead.
+_FENCE_SPEC_CASES: tuple[tuple[str, tuple[str, ...], tuple[bool, ...]], ...] = (
+    (
+        "bare_backtick",
+        ("```", "content", "```", "row follows"),
+        (True, True, True, False),
+    ),
+    (
+        "info_string_backtick",
+        ("```python", "content", "```", "row follows"),
+        (True, True, True, False),
+    ),
+    (
+        "tilde_bare",
+        ("~~~", "content", "~~~", "row follows"),
+        (True, True, True, False),
+    ),
+    (
+        "tilde_with_info",
+        ("~~~text", "content", "~~~", "row follows"),
+        (True, True, True, False),
+    ),
+    (
+        "nested_with_info_string_on_outer_opener",
+        ("````markdown", "outer", "```", "inner", "```", "more outer", "````", "row follows"),
+        (True, True, True, True, True, True, True, False),
+    ),
+    (
+        "indented_info_string_fence",
+        ("    ```python", "    content", "    ```", "row follows"),
+        (True, True, True, False),
+    ),
+    (
+        "unclosed_at_eof",
+        ("```markdown", "content", "still open"),
+        (True, True, True),
+    ),
+    (
+        "no_fence_at_all",
+        ("row one", "content", "row two"),
+        (False, False, False),
+    ),
+)
 
 
 def _closure_rows(document_text: str) -> tuple[tuple[str, str, str, str], ...]:
@@ -131,22 +196,37 @@ def _closure_rows(document_text: str) -> tuple[tuple[str, str, str, str], ...]:
     a cell (an unescaped `|` inside a citation's command example, for instance) must fail loudly,
     not vanish from the 19-row count.
 
-    WR-01's repair: a row-shaped line inside a fenced code block (backtick- or tilde-delimited,
-    including nested fences of mismatched lengths and a fence left unterminated at end of
-    document) is never a row candidate -- see `_fenced_line_mask`.
-    `test_the_closure_row_parser_ignores_rows_inside_a_fenced_block` is the check that proves this,
-    in both directions: legs 1, 3 and 5 pin the inflation/fabrication direction across a plain
-    fence, a duplicate-ID fence and a nested fence; leg 4 proves a real row after a closed fence is
-    still found (no over-suppression); leg 6 proves CR-03's raise still fires for a genuinely
-    unfenced malformed row while no longer firing for the same shape inside a fence.
+    GC-09's repair: a row-shaped line missing its trailing pipe terminator (matching
+    `_ROW_CANDIDATE_PATTERN` -- opens with `| V1-NN |` -- but not the stricter, fully-terminated
+    `_ROW_LINE_PATTERN`) also **raises**, rather than silently failing `_ROW_LINE_PATTERN` and
+    vanishing before the cell-count check above ever sees it -- the docstring's "raises rather than
+    being silently dropped" promise previously held only for the wrong-cell-count shape.
+    `test_a_row_shaped_line_missing_its_terminator_raises_rather_than_vanishing` pins both this
+    raise (unfenced) and its absence (the same shape inside a fence, per WR-01 below).
+
+    WR-01's repair, re-repaired by plan `14-12` for the info-string, tilde-with-info, nested,
+    indented and unclosed-at-EOF forms `14-10`'s bare-only version missed
+    (`14-REVIEW-GAPCLOSURE.md` GC-01): a row-shaped line inside a fenced code block, opener bare or
+    carrying an info string, is never a row candidate -- see `_fenced_line_mask`.
+    `test_the_closure_row_parser_ignores_rows_inside_a_fenced_block` proves this over bare
+    delimiters (legs 1, 3 and 5 pin the inflation/fabrication direction across a plain fence, a
+    duplicate-ID fence and a nested fence; leg 4 proves a real row after a closed fence is still
+    found; leg 6 proves CR-03's raise still fires for a genuinely unfenced malformed row while no
+    longer firing for the same shape inside a fence), and
+    `test_the_closure_row_parser_handles_every_fence_delimiter_form` extends the same proof to the
+    five delimiter forms the original six legs never exercised.
     """
     all_lines = document_text.splitlines()
     fenced = _fenced_line_mask(all_lines)
-    lines = [
-        line
-        for index, line in enumerate(all_lines)
-        if not fenced[index] and _ROW_LINE_PATTERN.match(line)
-    ]
+    unfenced_lines = [line for index, line in enumerate(all_lines) if not fenced[index]]
+
+    for line in unfenced_lines:
+        if _ROW_CANDIDATE_PATTERN.match(line) and not _ROW_LINE_PATTERN.match(line):
+            raise AssertionError(
+                f"row-shaped line missing its trailing pipe terminator: {line!r}"
+            )
+
+    lines = [line for line in unfenced_lines if _ROW_LINE_PATTERN.match(line)]
     assert lines, "no V1-NN rows found in the closure record -- vacuous derivation"
     rows: list[tuple[str, str, str, str]] = []
     for line in lines:
@@ -271,6 +351,14 @@ def _resolve_citation(citation: str) -> None:
     )
 
 
+# GC-12: named rather than a bare magic number. 40 is chosen as roughly one short clause -- long
+# enough that a bare citation-shaped token or a few words of filler cannot satisfy it, short
+# enough not to reject a genuinely terse but substantive rationale. Boundary legs at 39 (rejected)
+# and 40 (accepted) characters, in `test_the_closure_record_resolver_can_actually_fire`, make a
+# future change to this constant a visible test change rather than a silent one.
+_MIN_RATIONALE_CHARS: Final[int] = 40
+
+
 def _is_substantive_rationale(evidence: str) -> bool:
     """`True` when `evidence` carries content beyond whitespace and beyond a bare citation-shaped
     token -- CLAUDE.md's own "Threat models" rule requires an `accept` row to carry a rationale,
@@ -278,7 +366,7 @@ def _is_substantive_rationale(evidence: str) -> bool:
     stripped = evidence.strip()
     without_citations = _CITATION_PATTERN.sub("", stripped)
     without_markup = re.sub(r"[`|]", "", without_citations).strip()
-    return len(without_markup) >= 40
+    return len(without_markup) >= _MIN_RATIONALE_CHARS
 
 
 def _names_date_and_next_action(evidence: str) -> bool:
@@ -366,6 +454,12 @@ def test_the_closure_record_resolver_can_actually_fire() -> None:
     """The non-vacuity gate, mandatory. Drives the parser and resolver against **synthetic** table
     text, asserting each of six fabrication shapes fails individually, plus one positive control
     that resolves -- so this module is not simply rejecting everything.
+
+    GC-03's repair: controls 1, 2 and 5 no longer merely assert *that* resolution failed via a
+    bare-boolean swallow -- each pins its own measured failure-message substring via
+    `_resolution_failure_message`, so a citation that starts failing for a different reason (e.g.
+    control 2's cited file being renamed, degrading it to control 1's reason) fails the control
+    that names the wrong reason, not the one that happened to still be true.
     """
     real_citation = (
         "tests/test_aa4_run_orchestration.py::"
@@ -385,9 +479,9 @@ def test_the_closure_record_resolver_can_actually_fire() -> None:
     (row1_parsed,) = _closure_rows(row1)
     citations1 = _cell_citations(row1_parsed[3])
     assert citations1, "control 1 setup produced no citations to test against"
-    assert any(_fails_to_resolve(c) for c in citations1), (
-        "control 1 (nonexistent test file) did not fail to resolve as expected"
-    )
+    assert any(
+        "does not exist" in _resolution_failure_message(c) for c in citations1
+    ), "control 1 (nonexistent test file) failed for the wrong reason"
 
     # Control 2: a `discharged` row citing a real file but a function name that file does not
     # define.
@@ -400,9 +494,9 @@ def test_the_closure_record_resolver_can_actually_fire() -> None:
     (row2_parsed,) = _closure_rows(row2)
     citations2 = _cell_citations(row2_parsed[3])
     assert citations2, "control 2 setup produced no citations to test against"
-    assert any(_fails_to_resolve(c) for c in citations2), (
-        "control 2 (undefined function in a real file) did not fail to resolve as expected"
-    )
+    assert any(
+        "not defined at module level" in _resolution_failure_message(c) for c in citations2
+    ), "control 2 (undefined function in a real file) failed for the wrong reason"
 
     # Control 3: a `discharged` row with an entirely empty evidence cell.
     row3 = _synthetic_row_line("V1-93", "synthetic control 3", "discharged", "")
@@ -417,11 +511,30 @@ def test_the_closure_record_resolver_can_actually_fire() -> None:
         "control 4 (whitespace-only accept cell) was wrongly accepted as substantive"
     )
 
-    # Control 5: a citation using `../` to point outside `tests/` -- WR-07's traversal probe.
-    traversal_citation = "tests/../../etc/passwd.py::test_nothing"
-    assert _fails_to_resolve(traversal_citation), (
-        "control 5 (traversal citation) did not fail to resolve as expected"
+    # GC-12 boundary legs: 39 surviving characters is rejected, 40 is accepted -- pins
+    # _MIN_RATIONALE_CHARS's own boundary rather than only its interior.
+    thirty_nine_chars = "x" * 39
+    forty_chars = "x" * 40
+    assert not _is_substantive_rationale(thirty_nine_chars), (
+        "GC-12 boundary: 39 characters was wrongly accepted as substantive"
     )
+    assert _is_substantive_rationale(forty_chars), (
+        "GC-12 boundary: 40 characters was wrongly rejected as insubstantial"
+    )
+
+    # Control 5: a citation using `../` to point outside `tests/` -- WR-07's traversal probe.
+    # GC-14's repair: routed through the real path (_cell_citations, not handed to
+    # _resolve_citation directly) so the comment above _CITATION_PATTERN -- that the regex is
+    # deliberately permissive enough to let a traversal probe through, and containment, not the
+    # regex, is what must catch it -- is genuinely exercised rather than asserted in prose.
+    traversal_cell = "closes via `tests/../../etc/passwd.py::test_nothing`."
+    traversal_citations = _cell_citations(traversal_cell)
+    assert traversal_citations, (
+        "control 5 setup: the citation regex must still extract a traversal probe"
+    )
+    assert all(
+        "escapes tests/" in _resolution_failure_message(c) for c in traversal_citations
+    ), "control 5 (traversal) failed for the wrong reason"
 
     # Control 6: a row with the wrong column count -- must raise, not be silently dropped (CR-03).
     malformed_line = "| V1-95 | synthetic control 6 | discharged |"
@@ -523,43 +636,100 @@ def test_the_closure_row_parser_ignores_rows_inside_a_fenced_block() -> None:
     )
 
 
-def _fails_to_resolve(citation: str) -> bool:
+def _resolution_failure_message(citation: str) -> str:
+    """GC-03's repair (`14-REVIEW-GAPCLOSURE.md`): the replacement for `_fails_to_resolve`.
+    Returns `_resolve_citation`'s own `AssertionError` message text, so a caller can assert *which*
+    reason fired, not merely *that* one did. Itself raises `AssertionError`, naming `citation`, if
+    resolution unexpectedly succeeds -- the same shape
+    `test_the_python_files_predicate_discriminates_and_is_actually_called`'s legs 4-5 already use
+    via `pytest.raises(..., match=...)`, generalised here to a value a caller can inspect directly.
+    """
     try:
         _resolve_citation(citation)
-    except AssertionError:
-        return True
-    return False
+    except AssertionError as exc:
+        return str(exc)
+    raise AssertionError(f"citation unexpectedly resolved: {citation}")
 
 
-_RETIRED_WORD_PATTERN: Final[re.Pattern[str]] = re.compile(r"\bcollected\b")
+# GC-04's repair (`14-REVIEW-GAPCLOSURE.md`): the retired single-inflection ban
+# (`_RETIRED_WORD_PATTERN = re.compile(r"\bcollected\b")`) is replaced with a word-family pattern
+# plus a named qualifier tuple. `<measured_facts>` item 5 measured the review's own suggested
+# replacement regex ships RED (it still matches this module's own qualified `__doc__` sentences),
+# so it is deliberately not adopted; this sentence-scoped design is what was measured green.
+_COLLECT_FAMILY_PATTERN: Final[re.Pattern[str]] = re.compile(
+    r"\bcollect(?:s|ed|ing|ion|able)?\b", re.IGNORECASE
+)
+_COLLECTION_QUALIFIERS: Final[tuple[str, ...]] = (
+    "not sufficient",
+    "not proof",
+    "necessary",
+    "refused",
+    "does not",
+    "never",
+)
+
+
+def _sentences(text: str) -> tuple[str, ...]:
+    """A lexical, not grammatical, sentence split on `.`, `!` or `?` followed by whitespace --
+    sufficient for a docstring-proximity proxy, not a claim of correctness on arbitrary prose."""
+    return tuple(piece.strip() for piece in re.split(r"(?<=[.!?])\s+", text) if piece.strip())
+
+
+def _unqualified_collection_claims(text: str) -> tuple[str, ...]:
+    """Every sentence of `text` containing a collect-family token but none of
+    `_COLLECTION_QUALIFIERS` (case-insensitive on both sides) -- a sentence-scoped
+    qualifier-proximity check, not a whole-document one, so a qualifier in one sentence cannot
+    launder an unqualified claim three sentences away."""
+    offenders = []
+    for sentence in _sentences(text):
+        if not _COLLECT_FAMILY_PATTERN.search(sentence):
+            continue
+        lowered = sentence.lower()
+        if not any(qualifier in lowered for qualifier in _COLLECTION_QUALIFIERS):
+            offenders.append(sentence)
+    return tuple(offenders)
 
 
 def test_the_citation_resolvers_own_claim_matches_what_it_enforces() -> None:
-    """IN-01 (`14-REVIEW.md`): the resolver's own claim about what it proves must match what it
-    actually enforces. Four legs, each asserted individually. `__doc__` attributes are read as
+    """IN-01 (`14-REVIEW.md`), re-repaired by plan `14-12` for GC-04
+    (`14-REVIEW-GAPCLOSURE.md`): the resolver's own claim about what it proves must match what it
+    actually enforces. Five legs, each asserted individually. `__doc__` attributes are read as
     attributes on the imported module and function objects -- never by grepping the file's text --
     so a comment or a string literal elsewhere in the file cannot satisfy this.
+
+    Leg 3's scope is deliberately narrowed from the whole of `14-DEBT-CLOSURE.md`'s prose (GC-04's
+    other half: a future row whose evidence cell legitimately says "evidence collected
+    2026-09-08" must not fail this gate for a non-defect) to that record's own evidence cells via
+    `_rows()`. This is a lexical proxy, not a semantic check -- it can only ever prove the *word*
+    is used carefully, never that the underlying claim is true. The measured count of
+    collect-family tokens in the record's evidence cells is zero today, which is exactly why leg 5's
+    synthetic control -- proving the helper actually discriminates -- is mandatory rather than
+    decorative.
     """
     module_doc = __doc__ or ""
     test_doc = test_every_discharged_row_cites_a_resolvable_test.__doc__ or ""
-    record_text = CLOSURE_PATH.read_text(encoding="utf-8")
 
-    # Leg 1: the retired word is absent from this module's __doc__.
-    assert not _RETIRED_WORD_PATTERN.search(module_doc), (
-        "leg 1: the retired word 'collected' is present in this module's own __doc__"
+    # Leg 1: no unqualified collection claim in this module's own __doc__.
+    assert _unqualified_collection_claims(module_doc) == (), (
+        f"leg 1: this module's own __doc__ makes an unqualified collection claim: "
+        f"{_unqualified_collection_claims(module_doc)}"
     )
-    # Leg 2: the retired word is absent from test_every_discharged_row_cites_a_resolvable_test's
-    # own __doc__.
-    assert not _RETIRED_WORD_PATTERN.search(test_doc), (
-        "leg 2: the retired word 'collected' is present in "
-        "test_every_discharged_row_cites_a_resolvable_test.__doc__"
+    # Leg 2: none in test_every_discharged_row_cites_a_resolvable_test's own __doc__.
+    assert _unqualified_collection_claims(test_doc) == (), (
+        f"leg 2: test_every_discharged_row_cites_a_resolvable_test.__doc__ makes an unqualified "
+        f"collection claim: {_unqualified_collection_claims(test_doc)}"
     )
-    # Leg 3: the retired word is absent from 14-DEBT-CLOSURE.md's own text.
-    assert not _RETIRED_WORD_PATTERN.search(record_text), (
-        "leg 3: the retired word 'collected' is present in 14-DEBT-CLOSURE.md's text"
+    # Leg 3 (narrowed per GC-04): none of 14-DEBT-CLOSURE.md's own evidence cells, guarded so a
+    # missing closure record raises AssertionError (via _closure_document_text/_rows), never
+    # FileNotFoundError.
+    evidence_cells_text = "\n".join(row[3] for row in _rows())
+    assert _unqualified_collection_claims(evidence_cells_text) == (), (
+        f"leg 3: an evidence cell in 14-DEBT-CLOSURE.md makes an unqualified collection claim: "
+        f"{_unqualified_collection_claims(evidence_cells_text)}"
     )
-    # Leg 4 (non-vacuity): the replacement phrase is genuinely present in both __doc__ values --
-    # without this, legs 1-3 would pass vacuously against an empty docstring.
+    # Leg 4 (non-vacuity, kept from IN-01's original repair): the replacement phrase is genuinely
+    # present in both __doc__ values -- without this, legs 1-2 would pass vacuously against an
+    # empty docstring.
     assert "defined at module level" in module_doc, (
         "leg 4 (non-vacuity): replacement phrase 'defined at module level' missing from this "
         "module's own __doc__"
@@ -567,6 +737,33 @@ def test_the_citation_resolvers_own_claim_matches_what_it_enforces() -> None:
     assert "defined at module level" in test_doc, (
         "leg 4 (non-vacuity): replacement phrase 'defined at module level' missing from "
         "test_every_discharged_row_cites_a_resolvable_test.__doc__"
+    )
+    # Leg 5 (non-vacuity, GC-04's own mandatory control): the helper catches all four synthetic
+    # overclaim sentences measured in <measured_facts> item 5, and passes all three of this
+    # module's own real qualified forms -- proving it discriminates rather than always agreeing.
+    synthetic_overclaims = (
+        "This proves pytest will collect it.",
+        "The resolver proves collection occurs.",
+        "Every cited test is collected by pytest.",
+        "A matching basename is collectable.",
+    )
+    real_qualified_forms = (
+        (
+            "a necessary but not sufficient condition for pytest to collect it under the "
+            "baseline command."
+        ),
+        "is not proof that pytest would actually collect and run it.",
+        "spawning a nested pytest collection run from inside this session is refused.",
+    )
+    caught = [bool(_unqualified_collection_claims(s)) for s in synthetic_overclaims]
+    not_caught = [bool(_unqualified_collection_claims(s)) for s in real_qualified_forms]
+    assert caught == [True] * len(synthetic_overclaims), (
+        f"leg 5: not every synthetic overclaim was caught: "
+        f"{list(zip(synthetic_overclaims, caught))}"
+    )
+    assert not_caught == [False] * len(real_qualified_forms), (
+        f"leg 5: a real qualified form was wrongly caught: "
+        f"{list(zip(real_qualified_forms, not_caught))}"
     )
 
 
@@ -642,4 +839,132 @@ def test_the_python_files_predicate_discriminates_and_is_actually_called() -> No
     assert called, (
         "leg 6 (structural pin): _resolve_citation's own source contains no call to "
         "_matches_pytest_python_files"
+    )
+
+
+def test_the_fence_mask_conforms_to_the_declared_specification() -> None:
+    """`<measured_facts>` item 3: the two `_fenced_line_mask` copies were byte-identical and both
+    wrong, so agreement between them was never corroboration. This module's mask is pinned against
+    `_FENCE_SPEC_CASES`, a specification declared independently in this module's own namespace --
+    written fresh here, not copied from
+    `tests/test_governance_coverage_phase_fourteen_checkpoint.py`'s own, independently declared,
+    copy of the same eight cases.
+    """
+    for name, lines, expected_mask in _FENCE_SPEC_CASES:
+        assert _fenced_line_mask(list(lines)) == list(expected_mask), (
+            f"fence mask spec case {name!r} did not conform to its declared specification"
+        )
+
+
+def test_the_closure_row_parser_handles_every_fence_delimiter_form() -> None:
+    """GC-01 (`14-REVIEW-GAPCLOSURE.md`), this module's own copy of the checkpoint gate's defect:
+    the five delimiter forms `test_the_closure_row_parser_ignores_rows_inside_a_fenced_block`'s six
+    bare-fence legs never exercised -- info-string backtick, tilde-with-info, nested with an info
+    string on the outer opener, indented, and unclosed-at-EOF -- plus a no-over-suppression leg.
+    Each leg is asserted individually and names its own delimiter form in its message.
+    """
+    row_a = _synthetic_row_line("V1-01", "Item A", "discharged", "closes via `tests/x.py::test_a`.")
+    impostor = _synthetic_row_line(
+        "V1-91", "fenced impostor", "discharged", "closes via `tests/x.py::test_fake`."
+    )
+
+    # Leg 1 (info-string backtick fence) -- and the setup is real, not vacuous.
+    leg1_doc = f"{row_a}\n\n```markdown\n{impostor}\n```\n"
+    raw_row_shaped_lines = sum(1 for line in leg1_doc.splitlines() if _ROW_LINE_PATTERN.match(line))
+    assert raw_row_shaped_lines == 2, (
+        "leg 1 setup (info-string backtick fence): the fixture must contain two row-shaped lines "
+        "when scanned without fence awareness, or the leg could pass vacuously"
+    )
+    leg1_ids = [row[0] for row in _closure_rows(leg1_doc)]
+    assert leg1_ids == ["V1-01"], (
+        f"leg 1 (info-string backtick fence, e.g. ```markdown): a fenced impostor row was "
+        f"admitted as real: {leg1_ids}"
+    )
+
+    # Leg 2 (tilde-with-info fence).
+    leg2_doc = f"{row_a}\n\n~~~text\n{impostor}\n~~~\n"
+    leg2_ids = [row[0] for row in _closure_rows(leg2_doc)]
+    assert leg2_ids == ["V1-01"], (
+        f"leg 2 (tilde-with-info fence, ~~~text): a fenced impostor row was admitted as real: "
+        f"{leg2_ids}"
+    )
+
+    # Leg 3 (nested fence, an info-string outer opener containing a bare inner fence).
+    leg3_doc = (
+        f"{row_a}\n\n"
+        f"````markdown\nouter fence opens\n\n```\ninner fence\n{impostor}\n```\n\n"
+        f"more outer content\n````\n"
+    )
+    leg3_ids = [row[0] for row in _closure_rows(leg3_doc)]
+    assert leg3_ids == ["V1-01"], (
+        f"leg 3 (nested fence, info-string outer opener): the inner fence desynchronised the "
+        f"tracker or admitted the impostor row: {leg3_ids}"
+    )
+
+    # Leg 4 (indented info-string fence).
+    indented_impostor = "\n".join(f"    {line}" for line in impostor.splitlines())
+    leg4_doc = f"{row_a}\n\n    ```markdown\n{indented_impostor}\n    ```\n"
+    leg4_ids = [row[0] for row in _closure_rows(leg4_doc)]
+    assert leg4_ids == ["V1-01"], (
+        f"leg 4 (indented info-string fence): an indented fenced impostor row was admitted as "
+        f"real: {leg4_ids}"
+    )
+
+    # Leg 5 (info-string fence left unterminated at end of document).
+    leg5_doc = f"{row_a}\n\n```markdown\n{impostor}\n"
+    leg5_ids = [row[0] for row in _closure_rows(leg5_doc)]
+    assert leg5_ids == ["V1-01"], (
+        f"leg 5 (info-string fence unclosed at end of document): an unterminated fenced impostor "
+        f"row was admitted as real: {leg5_ids}"
+    )
+
+    # Leg 6 (no over-suppression). A real row appearing after a closed info-string-fenced block is
+    # still returned.
+    row_c = _synthetic_row_line("V1-03", "Item C", "discharged", "closes via `tests/x.py::test_c`.")
+    leg6_doc = f"{row_a}\n\n```markdown\nno row-shaped line in here, just prose\n```\n\n{row_c}\n"
+    leg6_ids = [row[0] for row in _closure_rows(leg6_doc)]
+    assert leg6_ids == ["V1-01", "V1-03"], (
+        f"leg 6 (no over-suppression, info-string fence): a real row after a closed "
+        f"info-string-fenced block went missing: {leg6_ids}"
+    )
+
+
+def test_a_row_shaped_line_missing_its_terminator_raises_rather_than_vanishing() -> None:
+    """GC-09 (`14-REVIEW-GAPCLOSURE.md`): a row-shaped line missing its trailing pipe terminator
+    (`| V1-05 | item | accept | rationale`, no closing `|`) used to fail `_ROW_LINE_PATTERN`
+    outright and be silently dropped, contradicting `_closure_rows`' own "raises rather than being
+    silently dropped" docstring promise, which held only for the wrong-cell-count shape. Two legs:
+    the unfenced line raises; the same line inside a fence neither raises nor is counted.
+    """
+    row_a = _synthetic_row_line("V1-01", "Item A", "discharged", "closes via `tests/x.py::test_a`.")
+    terminator_less_line = "| V1-05 | item | accept | rationale"
+
+    # Leg 1: unfenced, raises naming the missing terminator.
+    unfenced_doc = f"{row_a}\n{terminator_less_line}\n"
+    with pytest.raises(AssertionError, match="missing its trailing pipe terminator"):
+        _closure_rows(unfenced_doc)
+
+    # Leg 2 (converse, WR-01 preserved): the same shape inside a fence does not raise and is not
+    # counted.
+    fenced_doc = f"{row_a}\n\n```\n{terminator_less_line}\n```\n"
+    fenced_ids = [row[0] for row in _closure_rows(fenced_doc)]
+    assert fenced_ids == ["V1-01"], (
+        f"leg 2 (fenced terminator-less line): must not raise and must not be counted: "
+        f"{fenced_ids}"
+    )
+
+
+def test_the_cr04_defect_reproduction_switch_still_reproduces_cr04() -> None:
+    """GC-07 (`14-REVIEW-GAPCLOSURE.md`): `discard_backtick_span_citations` and its two helpers
+    (`_backtick_spans`, `_inside_any_span`) were dead in the shipped suite -- no test drove the
+    `True` branch, so the claim that it reproduces CR-04 on demand was prose, not a control. This
+    test makes the branch executable.
+    """
+    cell = "closes via `tests/test_aa4_run_orchestration.py::test_anything`."
+    assert _cell_citations(cell) != frozenset(), (
+        "setup: the default (False) branch must still extract the backticked citation"
+    )
+    assert _cell_citations(cell, discard_backtick_span_citations=True) == frozenset(), (
+        "the discard_backtick_span_citations=True branch no longer reproduces CR-04's original "
+        "defect (every citation discarded because it is backtick-quoted)"
     )

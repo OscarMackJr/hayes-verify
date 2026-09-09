@@ -549,7 +549,10 @@ def test_no_unregistered_bound_claim_appears_in_the_fence_docstrings() -> None:
 # `_fence_opener_indices` does. A future mirror has a place it must be declared -- see
 # `test_no_unregistered_fence_state_machine_mirror_exists` below, which is what makes this
 # emptiness meaningful rather than merely convenient.
-_MIRROR_REGISTRY: tuple[tuple[object, object, str], ...] = ()
+# Names, not callables -- see the checkpoint module's own copy of this comment for why (a tuple
+# literal captures a callable object once, at module-load time, invisible to a later
+# setattr-based mutant swap).
+_MIRROR_REGISTRY: tuple[tuple[str, str, str], ...] = ()
 
 
 def test_every_registered_mirror_agrees_with_the_function_it_mirrors() -> None:
@@ -563,7 +566,9 @@ def test_every_registered_mirror_agrees_with_the_function_it_mirrors() -> None:
         "this module's mirror registry is expected to be empty today -- if a mirror was added, "
         "register it here rather than leaving it unpinned"
     )
-    for mirror, original, description in _MIRROR_REGISTRY:
+    for mirror_name, original_name, description in _MIRROR_REGISTRY:
+        mirror = globals()[mirror_name]
+        original = globals()[original_name]
         for name, lines, _expected_mask in _FENCE_SPEC_CASES:
             mask = original(list(lines))
             openers = mirror(list(lines))
@@ -611,7 +616,7 @@ def test_no_unregistered_fence_state_machine_mirror_exists() -> None:
     module_path = Path(__file__).resolve()
     tree = ast.parse(module_path.read_text(encoding="utf-8"))
     found = _module_level_functions_binding_fence_state(tree)
-    registered_mirrors = {mirror.__name__ for mirror, _o, _d in _MIRROR_REGISTRY}
+    registered_mirrors = {mirror_name for mirror_name, _o, _d in _MIRROR_REGISTRY}
     registered = {_fenced_line_mask.__name__} | registered_mirrors
     assert set(found) == registered, (
         f"an unregistered fence state machine mirror exists: {set(found) - registered} -- a "

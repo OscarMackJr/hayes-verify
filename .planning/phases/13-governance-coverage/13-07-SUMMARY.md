@@ -52,7 +52,7 @@ key-decisions:
     figure as if it were current -- the plan's own instruction and this phase's standing full-suite
     budget discipline (measure once, last, in the phase)"
 
-requirements-completed: [CERT-03]
+requirements-completed: [GOV-04]
 
 # Metrics
 duration: ~40min
@@ -60,6 +60,20 @@ completed: 2026-09-07
 ---
 
 # Phase 13 Plan 7: Governance Coverage — CERT-03 Re-Put (Section 1 + Sections 2-7) Summary
+
+> **Frontmatter corrected 2026-09-09.** `requirements-completed` read `[CERT-03]` and now reads
+> `[GOV-04]`. CERT-03 is a **v2.0** REQ-ID; it is not one of milestone v2.1's fifteen requirements,
+> so the field named a requirement that does not exist in this milestone's `REQUIREMENTS.md` and the
+> coverage signal it feeds was unusable for this plan. The v2.1 requirement this plan actually
+> serves is GOV-04, exactly as its own `13-07-PLAN.md:10` declares (`requirements: [GOV-04]`), and
+> as sibling `13-09-SUMMARY.md` already declares. Recorded by the v2.1 milestone audit as a stale
+> record and corrected here.
+>
+> The confusion is understandable and is not itself an error in the work: this plan's *subject* is
+> the CERT-03 recommendation, re-put under GOV-04's authority. The subject and the requirement are
+> different things, and only the requirement belongs in this field. Nothing about the CERT-03
+> recommendation, the 2026-09-03 decline, or the 2026-09-07 ruling is touched by this correction —
+> no ruling is re-opened, re-ruled, or re-recorded.
 
 **Wrote a new, non-binding `13-CERTIFICATION-RECOMMENDATION.md` superseding `09-CERTIFICATION-RECOMMENDATION.md` by citation: every cheap section-1 figure re-measured fresh against the current tree and found unchanged except the untracked-path-count drift (249 → 250), the certification-gate outcome JSON's new `schema_version`/`outcome_kind` keys, and the full-suite row explicitly deferred to plan 13-08; the three prior judgements (D4-15, D5-13, D7-02) cited and bounded strictly inside one named section; no ruling authored, inferred, or recorded anywhere in the document.**
 

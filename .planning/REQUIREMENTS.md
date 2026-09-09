@@ -190,6 +190,19 @@ makes it newly tempting to cross:
 - **Re-opening D4-15 or D5-13** — same reasoning, both declined 2026-08-31
 - **Creating an anchor ref for the Ruby or C++ commits** — the repair D7-02 declined. It is a
   repository mutation, and the layer's identity is that it creates nothing
+
+  *(Superseded 2026-09-07, recorded 2026-09-09. This entry is left in place because it correctly
+  states what was out of scope when this milestone was scoped on 2026-09-03. It was overtaken: on
+  2026-09-07 the developer **authorised** creating the anchors, volunteering the decision alongside
+  their CERT-03 ruling, and Phase 13.1 created `evidence/ruby-rb6g18-final-closure` and
+  `evidence/cpp3-roadmap-closeout` under that authorisation. So the work happened, and it happened
+  legitimately — but it happened under a fresh human authorisation rather than under this milestone's
+  scope, which is why this line reads as contradicted rather than as violated. No v2.1 phase
+  re-presented the declined question. D7-02's constraint on the **layer** is untouched: nothing in
+  `src/` changed and the layer still creates no refs. Phase 13.1 is separately recorded in the v2.1
+  milestone audit as having executed outside the requirement structure — it carries no REQ-ID and no
+  ROADMAP entry, which remains an open gap. See
+  `.planning/phases/13.1-anchor-durability/13.1-D7-02-SUPERSESSION-RECORD.md`.)*
 - **Repo-wide lint or format** — LINT-02 is explicitly scoped. `ruff check --fix` across `src`/
   `tests`, or any bulk reformat reaching the 249 untracked Wave 2D paths, is prohibited (T-1-11)
 - **Widening any Phase 6/7/8 gate to accommodate this milestone's work** — the non-widening pins

@@ -4,8 +4,8 @@ milestone: v2.1
 milestone_name: Maintenance/Cleanup
 status: executing
 stopped_at: "Completed 14-10-PLAN.md -- WR-01 fence-awareness closed, IN-01 claim-alignment closed; next: plan 14-11"
-last_updated: "2026-09-08T23:14:21.707Z"
-last_activity: 2026-09-08
+last_updated: "2026-09-09T01:06:39.055Z"
+last_activity: 2026-09-09 -- Phase 14 planning complete
 progress:
   total_phases: 15
   completed_phases: 15
@@ -131,7 +131,7 @@ banning reintroduction and resolving every cited symbol) and WR-05 (three expire
 exist yet" / "pre-10-02" narrations rewritten present-tense against the shipped, repaired
 modules). All nine findings `10-REVIEW.md` opened (CR-03, CR-04, WR-01..WR-07) are now closed.
 Full suite: 1263 passed, 0 failed. Next: `/gsd:verify-work` or phase transition for Phase 10.
-Last activity: 2026-09-08
+Last activity: 2026-09-09 -- Phase 14 planning complete
 
 ## Performance Metrics
 
@@ -922,12 +922,15 @@ earlier session's figures:
 
 1. This file's own frontmatter reads `completed_plans: 136` against `total_plans: 135` --
    `completed_plans` exceeds `total_plans`, which is impossible under any counting convention.
+
 2. The same frontmatter reads `completed_phases: 15` of `total_phases: 15` and `percent: 100`,
    asserting full completion, while `status: verifying` and `.planning/ROADMAP.md`'s Phase 14
    checkbox is still `- [ ]`. The block contradicts two other fields in the same repository.
+
 3. The actual count of `*-SUMMARY.md` files on disk under `.planning/phases/` is `139`, measured by
    `len(list(pathlib.Path('.planning/phases').glob('*/*-SUMMARY.md')))` -- matching neither `135`
    nor `136`.
+
 4. `stopped_at` currently reads "Completed 14-10-PLAN.md -- ... next: plan 14-11", which correctly
    names this plan's own predecessor as the last completed plan. This is worth stating precisely
    because this plan's own planning session recorded, at an earlier point in the same day, that
@@ -945,6 +948,7 @@ earlier session's figures:
 1. **The figures are not corrected by this plan.** They are derived, not authored: `state.*`
    recomputes them from `*-SUMMARY.md` presence rather than from verified outcomes, so any
    hand-correction would be overwritten by the next `state.*` call this milestone makes.
+
 2. **A silently re-corrupted figure would be worse than a known-wrong one.** The internal
    contradiction -- more completed plans than plans -- is at present the only signal a reader has
    that this block is untrustworthy. Correcting the arithmetic without fixing the derivation would
@@ -952,12 +956,14 @@ earlier session's figures:
    make the numbers look right is the same class of act as rewriting `14-DEBT-CLOSURE.md` § 3 to read
    as if it had always said something else, which this milestone's own gap-closure plan (`14-11`)
    refuses on the same grounds.
+
 3. **No executable gate is placed over the figures, and the reason is stated rather than omitted.**
    A test asserting `completed_plans <= total_plans` would ship red, because this plan deliberately
    leaves the figures wrong. The enforceable object is therefore the disclosure, not the number: the
    named command below prints the four progress figures, the measured `*-SUMMARY.md` count on disk,
    whether the arithmetic is impossible, and whether this section is present -- requiring the section
    present for as long as the arithmetic is impossible.
+
 4. **Nothing here ticks anything.** This section asserts no completion, changes no phase checkbox,
    and does not touch the frontmatter above. `percent: 100` is disclosed as false, not corrected into
    a different false number.

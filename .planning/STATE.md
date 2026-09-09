@@ -743,6 +743,77 @@ frontmatter field, which is the field the scanner reads. Known deferred items at
 
 ## Session Continuity
 
+**Security audit run across all six v2.1 phases 2026-09-09 — the milestone's last substantive gap.
+Every phase now carries a SECURITY.md. Result: 13 threats OPEN of 658, so phase advancement is
+BLOCKED per the secure-phase enforcing gate.**
+
+| Phase | Verdict | Closed / total | Open |
+|---|---|---|---|
+| 10 | `OPEN_THREATS` | 100/106 | 6 |
+| 11 | `OPEN_THREATS` | 72/73 | 1 |
+| 12 | `OPEN_THREATS` | 139/143 | 4 |
+| 13 | `SECURED` | 127/127 | 0 |
+| 13.1 | `SECURED` | 6/6 | 0 |
+| 14 | `OPEN_THREATS` | 201/203 | 2 |
+
+**Not one open row needs an implementation change.** Every one is a register-text or disposition
+defect: a mitigation naming a mechanism that does not enforce what it claims. In every case the
+underlying invariant was independently re-measured and holds — which is exactly the Phase 1 pattern
+CLAUDE.md's rule exists to catch, and why "nothing failed" is not evidence.
+
+**The most consequential finding (Phase 10, 5 rows).** `T-10-66/78/87/99/A9` all say the mitigation
+is "continuously enforced by the shipped `tests/test_d8_closure_interpreter_binding.py`". That gate
+is hard-pinned to Phase 6 — `PHASE_DIR = .../06-d8-gate-closure`, `PLAN_GLOB = "06-*-PLAN.md"`,
+`EXPECTED_PLAN_COUNT = 7`, and `_plan_files` *raises* unless the glob returns exactly 7. It contains
+zero references to Phase 10 and cannot see a single Phase 10 file. Independently confirmed. The
+invariant holds anyway (156 bound / 0 unbound, re-measured with the gate's own regexes).
+
+**Other open rows:** Phase 10's `T-10-16` cites a test renamed and widened by plan 10-09 (successor
+green). Phase 11's `T-11-08-e` — `nyquist_compliant: true` set in `11-VALIDATION.md:5` while its own
+stated condition at `:42` ("0 failed") was never observed; both recorded full-suite runs were
+`1 failed, 1281 passed`, and `:199` admits the flag was set "pending the orchestrator's own
+phase-close run". **Note the condition is now unmeetable while D2 stands** — a fresh run yields
+2 failed, so re-running cannot clear it. Phase 12's four are evidence drift with substance confirmed
+by another route (notably `T-12-28`, whose "no `shell=True`" grep hits the string inside a docstring
+while an AST walk finds zero `shell=` kwargs). Phase 14's two (`T-14-61`, `T-14-66`) claim to
+mitigate concurrent-pytest DoS with no check at all — and six later rows in the same register
+disposition that identical threat as `accept`, stating no check can enforce it (`T-14-152`: "a
+process probe races the very window it would close"). Remedy is a disposition amendment, not code.
+
+**New degradation found, and it is not a re-opening of D2 (Phase 14, W-01).**
+`test_the_mutation_harness_is_not_vacuous_and_restores_every_module`'s first assertion at
+`tests/test_governance_gate_mutation_kills.py:855` is permanently red under D2. GE-04's non-vacuity
+leg (`:861-878`) and the 25-target restoration check (`:880-903`) sit after it in the same function
+and therefore **never execute** — they are the named check for `T-14-116`, `T-14-139`, `T-14-140`
+and `T-14-160`. Confirmed structurally. Both invariants hold today (run out of band by the auditor),
+but a future regression would not be caught. D2 correctly called RED-3 collateral *as to cause*;
+this consequence is enumerated nowhere in its record. D2 itself is untouched and not re-ruled.
+
+**Threat-ID collisions are systemic, not incidental.** Phase 14 restarted numbering mid-phase, so 32
+of its IDs name two different threats (`T-14-59` is a dropped census row in `14-07` and concurrent
+pytest in `14-10`). Phase 13.1's `T-14-01..06` collide byte-for-byte with six *different* Phase 14
+threats, because 13.1 was renamed from `14-anchor-durability` without renumbering. Phase 12 has two
+internal collisions. **`T-<phase>-<n>` is not a key in this repository** — any cross-phase citation
+of a bare threat ID is ambiguous.
+
+**Environmental, now cleared.** `.pytest-temp/` (the gitignored pinned basetemp) held 289 stale
+entries from 14:16, including two `*one_run*` decoy fixtures that `test_d8_closure_records.py`'s
+`REPO_ROOT.rglob` descended into, producing 2 failures. Deleted; that file now reports `22 passed`.
+Same class as D1's `.pytest-temp-verify4/`. Worth a durable fix: exclude `.pytest-temp/` from that
+sweep.
+
+**Caveat on the counts, disclosed rather than buried.** The six auditors shared one session
+scratchpad and the Phase 13 auditor caught its working files being overwritten mid-run by Phase 14's
+data; it moved to a private directory and re-derived. Distinct scratchpad paths were not assigned —
+an orchestration error. Every *headline finding* above was independently reproduced against the tree
+here and does not depend on any agent's intermediate files. The *totals* (106, 73, 143, 127, 6, 203)
+come from each auditor's own parsing and were not independently audited. Four separate parser blind
+spots surfaced during this run — letter suffixes (`T-11-01-a`), hex-looking IDs (`T-10-AA-SC`),
+changed families mid-phase (`T-12G-NN`, `T-13G-NN`), and literal `|` inside backticked regexes — so
+treat the totals as well-founded but not proven.
+
+**Prior entry, retained:**
+
 **Milestone v2.1 audit closed 2026-09-09: `passed`, 15/15 requirements, 6/6 phases.** All five of
 the audit's listed gaps are closed and every phase now carries a `VERIFICATION.md` recording
 `passed`.
@@ -834,6 +905,15 @@ is conversational UAT and writes `*-UAT.md`, a different thing) and returned `ga
 Phase 13 is **not** closed; see § Blockers/Concerns, first two entries, for the 6 unremediated
 criticals and the two fabricated test names. Next action is a developer decision between
 gap-closure plans and written `accept` dispositions.
+
+> **SUPERSEDED — corrected 2026-09-09.** The paragraph above was true when written and is left in
+> place as the session record it is, but it is **not** a current statement. All six CR-01..CR-06
+> criticals were closed by plans 13-10..13-14, `13-REVIEW-DISPOSITIONS.md` dispositions all 23
+> findings, and Phase 13 subsequently verified `passed` 4/4. The `RESOLVED` entry roughly 400 lines
+> above this one is the accurate record; this one contradicted it for two days. Surfaced by the
+> Phase 13 security audit (OBS-6), which correctly declined to edit this file itself and flagged it
+> instead. The two unresolvable test names it also names are separately disclosed and carried as
+> `accept` row `T-13G-65` — genuinely open, and not claimed closed here.
 
 Of the six discrepancies enumerated at resume, three were corrected (`ROADMAP.md`'s `13-09-PLAN.md`
 tick and its `8/9` -> `9/9` progress row, plus this file's stale § Current Position), and three were

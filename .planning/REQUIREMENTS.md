@@ -165,6 +165,33 @@ for the *continuous* check that would have caught it.
 
 **Coverage:** 15 requirements across 5 categories.
 
+### Authorised work carrying no requirement ID — Phase 13.1 (recorded 2026-09-09)
+
+**The count above is 15 and stays 15. Phase 13.1 is deliberately not a sixteenth requirement.** This
+section exists so that a reader who notices an executed v2.1 phase absent from every list above
+finds the reason stated, rather than having to infer it or conclude something was lost.
+
+Phase 13.1 (Anchor Durability) executed two plans on 2026-09-07, created two annotated Git tags and
+migrated `schemas/stream_manifest.json` — the only repository mutation in this milestone. It
+implements none of the fifteen requirements, and could not have: it exists because the developer
+volunteered an authorisation alongside their CERT-03 ruling on 2026-09-07, exercising the human
+decision D7-02 had explicitly reserved. That postdates this milestone's 2026-09-03 scoping. The work
+traces to a **dated decision**, not to a planned requirement.
+
+A retroactive `ANCH-01` was considered and deliberately declined. An agent had fabricated exactly
+that ID in `13.1-01-PLAN.md`'s frontmatter, and plan `13.1-02` removed it as a named deliverable
+because no such requirement existed. Creating it now would reverse that correction, falsify both
+SUMMARYs' accurate `requirements-completed: []` declarations, and restate the milestone's count as
+sixteen across roughly ten documents — all to make an org-chart tidier than the history. What
+actually happened is that authorised work occurred outside the requirement structure, and that is
+what these records say.
+
+Traceability therefore runs through `ROADMAP.md` § Phase 13.1 and
+`.planning/phases/13.1-anchor-durability/13.1-D7-02-SUPERSESSION-RECORD.md`, not through this file.
+The phase's known residuals — no `13.1-VERIFICATION.md`, no `13.1-VALIDATION.md`, no companion
+`13.1-02-PLAN.md`, and no gate able to distinguish a genuine authorisation from an agent-created tag
+— are disclosed in the ROADMAP section rather than repaired here.
+
 ## Future Requirements
 
 ### D9 Request Package — deferred behind v2.1

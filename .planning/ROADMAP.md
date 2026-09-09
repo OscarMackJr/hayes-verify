@@ -64,6 +64,7 @@ already-diagnosed finding with a named file, a named line, and a written record;
 - [x] **Phase 11: Controls That Actually Enforce** - The two controls that claim more than they enforce (`_REASON_PREFIX_BY_STREAM`, IDENT-03's wiring) become genuinely checked, and the class gets a continuous gate (completed 2026-09-05)
 - [x] **Phase 12: Lint Enforcement** - `ruff` actually enforces the declared 100-column line length, and the surfaced lines are fixed within scope (plans 12-01..12-10 executed 2026-09-06; verification `gaps_found` 3/5 -- CR-01 test fail-open, CR-02 undisclosed repo-wide scope. Gap-closure plans 12-11..12-14 planned 2026-09-06; CR-02's disposition was ruled by the developer the same day ("Disposition in writing") -- the 345 E501 violations across 137 tracked `scripts/*.py` files are recorded and pinned, not corrected, so `ruff check .` still fails. Plans 12-11..12-14 executed 2026-09-06; full suite closed at 1291 passed, 0 failed, 0 errors under a stated one-run budget extension (run 6 of 6). Re-verified 2026-09-06: CR-01 and CR-02 confirmed genuinely closed, but a code review the same session (`12-REVIEW-GAPS.md`) found five NEW blocker-class fail-opens in the same defect class inside the two files that closed them, four reproduced live against ruff 0.16.3. Second gap-closure wave, plans 12-15..12-18, planned 2026-09-06; executed 2026-09-06 -- GR-01..GR-05, GW-01 and GW-02 closed in code, each naming a confirmed-present test, and GW-03..GW-07 and GI-01..GI-06 dispositioned in writing (18-row table, `12-LINT-MEASUREMENT.md` § Gap closure round two).) (completed 2026-09-06)
 - [x] **Phase 13: Governance Coverage** - Every phase carries a `SECURITY.md`, two wrong `-k` counts are corrected, v2.0 SUMMARY frontmatter names its requirements, and a prepared (never ruled) CERT-03 recommendation is re-measured (all 9 plans executed 2026-09-07; the CERT-03 checkpoint was genuinely put and RULED in plan 13-09. **Not complete.** `13-VERIFICATION.md` 2026-09-07 returned `gaps_found`, 3/4 criteria: SC2/SC3 fully verified, SC4 verified for its literal text with a disclosed warning, SC1 FAILED. `13-REVIEW.md` (commit `32bdd3ccc4`) found 6 CRITICAL fail-opens in the two gate files the phase shipped to make GOV-01 and GOV-04 durable; three were independently re-executed and are still live at HEAD, and no closure document cites the review at all. Plans `13-10`..`13-14` executed gap closure on that precedent: all six CRITICALs are closed in code, each with a control observed RED against the unrepaired predicate first, and `13-REVIEW-DISPOSITIONS.md` dispositions all twenty-three findings.)
+- [x] **Phase 13.1: Anchor Durability** - the two floating evidence commits are made durable under a dated developer authorisation, and the seven tests that pinned the pre-authorisation world are strengthened to pin the new one (both plans executed 2026-09-07). **Traced to a decision, not to a requirement** -- this phase carries no REQ-ID by deliberate choice; see its details section for why, and `.planning/phases/13.1-anchor-durability/13.1-D7-02-SUPERSESSION-RECORD.md` for the authorisation itself. Recorded retroactively 2026-09-09, after the v2.1 milestone audit found the phase had executed with no ROADMAP entry at all.
 - [x] **Phase 14: v1.0 Debt Triage** - v1.0's 10 remaining `tech_debt` items are re-derived against the live tree and each discharged or honestly re-dispositioned (all 7 plans executed 2026-09-08; `14-DEBT-CLOSURE.md`, as amended by plan `14-11` in this gap closure, records 8 `discharged`, 2 `accept`, 9 `already-closed-deliberately`, and 0 outstanding -- V1-12 was discharged by plan `14-08` in this gap closure, pinned among its three discharging tests by `tests/test_aa4_evidence_contract.py::test_validate_evidence_record_raises_only_where_the_frozen_schema_says_so`. Phase completion is `/gsd:verify-work`'s call, not self-certified here.) **Ticked 2026-09-09**: `14-VERIFICATION.md` (re-verification over the post-`14-14` tree) records `status: passed`, 10/10 must-haves, superseding the `gaps_found` 8/10 pass that was 11 commits stale. GE-01 and GE-02 were both reproduced closed against the live modules by re-driving their original failure shapes, not by re-running green suites. The note above naming `/gsd:verify-work` is imprecise and left as written: that command is conversational UAT and writes `14-UAT.md`; the goal-backward report this tick rests on comes from the `gsd-verifier` agent.
 
 ### 📋 Deferred — not yet planned
@@ -362,6 +363,61 @@ control observed RED first, and all 23 findings dispositioned in writing.
 - [x] 13-14-PLAN.md -- WR-05, the 23-row 13-REVIEW-DISPOSITIONS.md, the phase's single remaining
       full-suite run, and the VALIDATION/ROADMAP/STATE entries that make the review findable
       (wave 14)
+
+### Phase 13.1: Anchor Durability
+**Goal**: make the Ruby and C++ evidence commits durably reachable, and bring the test suite's
+assertions into line with the repository that results.
+
+**Why this phase has no requirement ID, stated rather than left to inference.** Every other v2.1
+phase implements one or more of the milestone's fifteen requirements, scoped on 2026-09-03. This
+one does not, and could not have: it exists because on 2026-09-07 the developer volunteered an
+authorisation alongside their CERT-03 ruling, exercising the human decision D7-02 had explicitly
+reserved. The work postdates the milestone's scoping and traces to a dated decision rather than to
+a planned requirement. Both plan SUMMARYs record this accurately in their own frontmatter
+(`requirements-completed: []`, each with a note saying why), and those declarations are correct as
+written -- they are not an omission to be repaired.
+
+A retroactive `ANCH-01` was considered and **deliberately not created**. An agent had in fact
+fabricated exactly that ID in `13.1-01-PLAN.md`'s frontmatter, and plan `13.1-02` removed it as a
+named deliverable precisely because no such requirement existed. Re-introducing it now -- even
+authored deliberately rather than fabricated -- would reverse a correction this phase made on
+purpose, would falsify both SUMMARYs' honest `[]` declarations, and would restate the milestone's
+requirement count as sixteen in roughly ten places. The honest record is that authorised work
+happened outside the requirement structure, so that is what is written here.
+
+**What it changed -- this is the one v2.1 phase that mutated the repository.**
+
+- Two annotated tags created: `evidence/ruby-rb6g18-final-closure` ->
+  `01954bdfa33b9413c1c279dd82eee15bc243d0ef`, `evidence/cpp3-roadmap-closeout` ->
+  `b51c050f639b1c8dfe9440296021b928f6f8aec6`. Both verified present 2026-09-09.
+- `schemas/stream_manifest.json` migrated to `kind: "TAG"` for both streams.
+- Seven tests updated to pin the post-authorisation world. The developer's own selection recorded
+  the standard: "exactly these two authorized evidence tags exist, the layer still creates none,
+  and any other ref or a missing tag turns the suite red" -- **a stronger invariant, not a
+  weakened one**. Nothing in `src/` changed; the reader layer still creates no refs, so D7-02's
+  constraint on the layer is untouched and still enforced.
+
+**Records** (this phase's evidence lives in dedicated documents rather than a VERIFICATION.md):
+
+- `13.1-D7-02-SUPERSESSION-RECORD.md` -- the authorisation, quoted verbatim, with what is
+  superseded and what is not; also discloses, against the session's own interest, that D7-02 was
+  not surfaced to the developer before the authorisation was given
+- `13.1-ANCHOR-DURABILITY-RECORD.md` -- before/after measurement and the seven-test blast radius
+- Full suite measured green after the change: 1305 passed, 0 failed
+
+**Known residuals, disclosed not repaired:**
+
+- No `13.1-VERIFICATION.md` and no `13.1-VALIDATION.md`. The v2.1 milestone audit scores phases
+  5/6 on this basis and that score stands.
+- `13.1-02-SUMMARY.md` has no companion `13.1-02-PLAN.md`.
+- No gate can distinguish "these two tags were created under a genuine developer authorisation"
+  from "an agent created them". Stated plainly in the supersession record; the enforcing controls
+  here are written records only.
+
+- [x] 13.1-01-PLAN.md -- create the two annotated tags, migrate the manifest, enumerate the
+      seven-test blast radius
+- [x] 13.1-02 (no companion PLAN, see residuals) -- rename the collision-causing phase directory,
+      remove the fabricated `ANCH-01`, update all seven tests
 
 ### Phase 14: v1.0 Debt Triage
 **Goal**: v1.0's 10 remaining `tech_debt` items are re-derived against the live tree, classified

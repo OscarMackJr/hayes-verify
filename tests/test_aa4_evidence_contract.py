@@ -148,9 +148,13 @@ def test_validate_evidence_record_raises_only_where_the_frozen_schema_says_so():
 
     mutations = [
         (
+            # GC-11's material half (`14-REVIEW-GAPCLOSURE.md`): tightened to the fully anchored
+            # pattern `test_malformed_record_is_rejected_with_the_specific_message`'s parametrized
+            # table already pins below, so the two copies cannot pin different strengths -- the
+            # unanchored form dropped the `[0-9]{3}$` suffix, the weaker of the two.
             "control_id",
             {**_valid_record(), "control_id": "CTRL-039"},
-            r"does not match '\^EMS-CTRL-",
+            r"does not match '\^EMS-CTRL-\[0-9\]\{3\}\$'",
         ),
         (
             "sha256",
@@ -213,22 +217,35 @@ def test_validate_evidence_records_registry_kwarg_is_load_bearing():
     )
 
 
-def test_validate_evidence_record_constructs_its_validator_with_the_registry_kwarg():
-    """Structural companion to `test_validate_evidence_records_registry_kwarg_is_load_bearing`.
-    Closes the v1.0 audit's N4 risk in its own words -- "it would go silent if an edit dropped the
-    registry kwarg" -- structurally, by pinning the production function's own AST rather than its
-    behaviour, so the pin is not sensitive to what the frozen schema happens to require.
+def _assert_constructs_validator_with_live_registry_kwarg(
+    function_name: str, *, source_text: str | None = None
+) -> None:
+    """GC-06's repair (`14-REVIEW-GAPCLOSURE.md`): the AST-walking body shared by both structural
+    pins below, parametrised by the function name to inspect. `source_text`, when given, lets a
+    caller drive this over an **in-memory mutated copy** of the module's own source without ever
+    writing to `src/` -- this plan's own step-0 RED capture (b) does exactly that, replacing the
+    `registry=` keyword's value with a literal `None` and confirming the *old*, keyword-name-only
+    check did not raise. Two structural conditions beyond the original keyword-name check:
+
+    1. The call's keywords are not hidden behind a `**kwargs` splat (unchanged from the original
+       pin).
+    2. **New.** The `registry` keyword's value is not itself a constant `None` --
+       `registry=None` used to satisfy the original pin, which checked only the keyword's name,
+       not its value, and is exactly the mutation the frozen schema's cross-file `$ref` happens
+       to catch behaviourally but this structural pin exists specifically to catch without that
+       sensitivity.
     """
-    module_path = Path(aa4_evidence_contract.__file__).resolve()
-    source = module_path.read_text(encoding="utf-8")
-    tree = ast.parse(source)
+    if source_text is None:
+        module_path = Path(aa4_evidence_contract.__file__).resolve()
+        source_text = module_path.read_text(encoding="utf-8")
+    tree = ast.parse(source_text)
 
     target = None
     for node in ast.walk(tree):
-        if isinstance(node, ast.FunctionDef) and node.name == "validate_evidence_record":
+        if isinstance(node, ast.FunctionDef) and node.name == function_name:
             target = node
             break
-    assert target is not None, "validate_evidence_record not found in its own module's AST"
+    assert target is not None, f"{function_name} not found in its own module's AST"
 
     calls = [
         node
@@ -238,20 +255,55 @@ def test_validate_evidence_record_constructs_its_validator_with_the_registry_kwa
         and node.func.id == "Draft202012Validator"
     ]
     assert len(calls) == 1, (
-        f"validate_evidence_record: expected exactly one Draft202012Validator call, "
-        f"found {len(calls)}"
+        f"{function_name}: expected exactly one Draft202012Validator call, found {len(calls)}"
     )
     call = calls[0]
 
     assert not any(kw.arg is None for kw in call.keywords), (
-        "validate_evidence_record's Draft202012Validator call hides its keywords behind a "
-        "**kwargs splat -- the registry pin cannot be satisfied by a construction like this"
+        f"{function_name}'s Draft202012Validator call hides its keywords behind a **kwargs "
+        f"splat -- the registry pin cannot be satisfied by a construction like this"
     )
     keyword_names = [kw.arg for kw in call.keywords]
     assert "registry" in keyword_names, (
-        f"validate_evidence_record's Draft202012Validator call has no registry keyword "
+        f"{function_name}'s Draft202012Validator call has no registry keyword "
         f"(found keywords: {keyword_names})"
     )
+    registry_kw = next(kw for kw in call.keywords if kw.arg == "registry")
+    is_hardcoded_none = (
+        isinstance(registry_kw.value, ast.Constant) and registry_kw.value.value is None
+    )
+    assert not is_hardcoded_none, (
+        f"{function_name}: registry= is present but hard-coded to None -- the keyword-name-only "
+        f"check this pin used to be would not have caught this"
+    )
+
+
+def test_validate_evidence_record_constructs_its_validator_with_the_registry_kwarg():
+    """Structural companion to `test_validate_evidence_records_registry_kwarg_is_load_bearing`.
+    Closes the v1.0 audit's N4 risk in its own words -- "it would go silent if an edit dropped the
+    registry kwarg" -- structurally, by pinning the production function's own AST rather than its
+    behaviour, so the pin is not sensitive to what the frozen schema happens to require.
+
+    **This exact name is load-bearing** (`<measured_facts>` item 7): `14-DEBT-CLOSURE.md`'s V1-12
+    row cites `tests/test_aa4_evidence_contract.py::test_validate_evidence_record_constructs_its_\
+validator_with_the_registry_kwarg` by full `path::name`, resolved by
+    `test_governance_coverage_phase_fourteen_debt_closure.py::_resolve_citation`'s module-level
+    `ast.FunctionDef` lookup. GC-06 is closed by adding a sibling for `evidence_record_errors`
+    below, never by renaming or parametrising this function away.
+    """
+    _assert_constructs_validator_with_live_registry_kwarg("validate_evidence_record")
+
+
+def test_evidence_record_errors_constructs_its_validator_with_the_registry_kwarg():
+    """GC-06's missing half (`14-REVIEW-GAPCLOSURE.md`): `evidence_record_errors` is the function
+    `test_wellformed_record_validates_with_zero_errors`,
+    `test_record_missing_provenance_is_rejected_for_the_right_reason`,
+    `test_malformed_record_is_rejected_with_the_specific_message` and
+    `test_control_id_constant_is_the_contracts_prefix_form` all actually drive, and it carried no
+    structural pin at all before this plan -- the sibling pin above's own docstring justification
+    ("not sensitive to what the frozen schema happens to require") applies to it identically.
+    """
+    _assert_constructs_validator_with_live_registry_kwarg("evidence_record_errors")
 
 
 def test_record_missing_provenance_is_rejected_for_the_right_reason():
@@ -351,12 +403,41 @@ def _is_forbidden_duplicate(parsed: object) -> bool:
     )
 
 
-def test_no_duplicate_contracts_schema_exists_outside_the_frozen_bundle():
+def test_no_duplicate_contracts_schema_exists_under_schemas_src_or_tests():
+    """GC-08 (`14-REVIEW-GAPCLOSURE.md`): renamed from
+    `test_no_duplicate_contracts_schema_exists_outside_the_frozen_bundle`, which promised a
+    repository-wide guarantee this sweep never delivered -- `_DUPLICATE_SEARCH_DIRS` only ever
+    searched `("schemas", "src", "tests")`. Confirmed not cited by `14-DEBT-CLOSURE.md`
+    (`<measured_facts>` item 7), so the rename breaks no governance citation.
+
+    **The review's own first option (a repository-wide `rglob` with an explicit frozen-bundle
+    exclusion) is declined here, in writing.** This working tree carries a large body of unrelated
+    Wave 2D material under `generated/`, `registry/` and `scripts/` that `CLAUDE.md` §
+    "Environment invariants" protects (`git clean`/`git reset`/repo-wide `ruff` are all forbidden
+    here for the same reason); widening a governance sweep across that material mid-milestone
+    risks failures this plan has no authority to resolve. The review's second option -- keep
+    `_DUPLICATE_SEARCH_DIRS` exactly as it is, and name the test honestly -- is taken instead.
+
+    **Non-vacuity, closed but honestly bounded.** Every directory in `_DUPLICATE_SEARCH_DIRS` is
+    now asserted to exist and be walked -- closing the compounding half the review names, where a
+    misspelled or removed search directory could silently contribute zero visited files and no
+    test would notice. `schemas` and `tests` are additionally held to the stronger bar of having
+    contributed at least one *discovered* `.json` file, because they measurably do today. `src` is
+    deliberately not held to that stronger bar: measured at plan `14-12` time, `src` contains zero
+    `.json` files of any kind, so requiring "at least one file discovered" there would make this
+    test permanently fail against a directory that is searched for forward-looking safety (a
+    schema duplicate placed there in the future is still caught), not because it holds JSON today.
+    """
     discovered_json_files: set[Path] = set()
     offenders: list[Path] = []
 
     for directory in _DUPLICATE_SEARCH_DIRS:
-        for path in sorted((REPO_ROOT / directory).rglob("*.json")):
+        directory_path = REPO_ROOT / directory
+        assert directory_path.is_dir(), (
+            f"searched directory {directory!r} does not exist -- the sweep silently visited "
+            f"nothing under it, the exact compounding vacuity GC-08 names"
+        )
+        for path in sorted(directory_path.rglob("*.json")):
             if any(part in _DUPLICATE_IGNORED_DIRS for part in path.parts):
                 continue
             discovered_json_files.add(path)
@@ -371,7 +452,8 @@ def test_no_duplicate_contracts_schema_exists_outside_the_frozen_bundle():
         f"duplicate contracts schema found outside the frozen bundle: {offenders}"
     )
 
-    # Non-vacuity: the walk must have visited at least one file under each searched directory.
+    # Non-vacuity: schemas and tests must each have contributed at least one discovered file --
+    # both measurably do today. src is not held to this bar; see the docstring above.
     for directory in ("schemas", "tests"):
         assert any(
             str(path.relative_to(REPO_ROOT)).replace("\\", "/").startswith(directory + "/")
@@ -385,14 +467,35 @@ def test_no_duplicate_contracts_schema_exists_outside_the_frozen_bundle():
 
 
 @pytest.mark.parametrize(
-    "traversal_payload",
+    ("traversal_payload", "expected_target"),
     [
-        "../pyproject.toml",
-        "../../src/hayes_verify/contracts.py",
-        str(Path(__file__).resolve()),
+        # GC-05 (`14-REVIEW-GAPCLOSURE.md`): `../pyproject.toml` -- the review's own original
+        # payload -- resolves relative to `CONTRACTS_SCHEMA_DIR` to `contracts/pyproject.toml`, a
+        # file that does not exist, and the review's own suggested replacement (`../schemas`)
+        # resolves back onto `CONTRACTS_SCHEMA_DIR` itself, which does not raise
+        # `SchemaPathOutsideContractsBundleError` at all (verified by direct inspection, not
+        # transcribed) -- so neither is used here. `../contract_freeze.json` is a real, existing
+        # file genuinely outside the frozen bundle.
+        ("../contract_freeze.json", REPO_ROOT / "contracts" / "contract_freeze.json"),
+        (
+            "../../src/hayes_verify/contracts.py",
+            REPO_ROOT / "src" / "hayes_verify" / "contracts.py",
+        ),
+        (str(Path(__file__).resolve()), Path(__file__).resolve()),
     ],
 )
-def test_schema_path_outside_the_frozen_bundle_is_refused(traversal_payload):
+def test_schema_path_outside_the_frozen_bundle_is_refused(traversal_payload, expected_target):
+    # GC-05's repair: the target is anchored to REPO_ROOT (or to this test file's own resolved
+    # path), never to the process working directory -- this file was otherwise entirely
+    # CWD-independent, and the now-deleted fixed pyproject.toml existence check (resolved against
+    # the process cwd via a bare relative Path construction) was the one exception. Asserted
+    # per-payload, before the refusal is driven, so the refusal is never proved vacuously against
+    # a target that was never really there.
+    assert expected_target.exists(), (
+        f"refusal would be vacuous -- {expected_target} does not exist for payload "
+        f"{traversal_payload!r}"
+    )
+
     with pytest.raises(aa4_evidence_contract.SchemaPathOutsideContractsBundleError):
         aa4_evidence_contract._read_schema_bytes(traversal_payload)
 
@@ -405,10 +508,6 @@ def test_schema_path_outside_the_frozen_bundle_is_refused(traversal_payload):
     assert aa4_evidence_contract._read_schema_bytes(
         aa4_evidence_contract.PROVENANCE_ENVELOPE_SCHEMA_NAME
     )
-
-    # The traversal target genuinely exists -- the refusal is not passing merely because the
-    # path was absent.
-    assert Path("pyproject.toml").is_file() is True
 
 
 def test_module_does_not_import_contracts_or_any_first_party_module():

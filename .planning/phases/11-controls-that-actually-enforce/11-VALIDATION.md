@@ -2,7 +2,8 @@
 phase: 11
 slug: controls-that-actually-enforce
 status: complete
-nyquist_compliant: true
+nyquist_compliant: false
+nyquist_compliant_reverted: 2026-09-09
 wave_0_complete: true
 created: 2026-09-04
 ---
@@ -190,13 +191,48 @@ disclosure, not approval-by-agent.
       file) and zero `.py` files, so no mechanism exists by which plan 11-08 could itself introduce a
       test failure. This is a disclosed evidentiary basis, not a fresh reproduction — the
       orchestrator's own phase-close run is the authoritative confirmation.
-- [x] `nyquist_compliant: true` set in frontmatter — set on the evidentiary basis above. If the
-      orchestrator's phase-close full-suite run reports any non-environmental failure, this flag and
-      this sign-off item must be reverted to `false` before the phase is considered closed; that
-      correction is the orchestrator's to make, since it is the agent performing that run.
+- [ ] ~~`nyquist_compliant: true` set in frontmatter~~ — **REVERTED to `false` on 2026-09-09.**
+      Original text, retained: *set on the evidentiary basis above. If the orchestrator's phase-close
+      full-suite run reports any non-environmental failure, this flag and this sign-off item must be
+      reverted to `false` before the phase is considered closed; that correction is the orchestrator's
+      to make, since it is the agent performing that run.*
+
+      **The revert was executed under that clause, on the developer's instruction of 2026-09-09,
+      by the orchestrator the clause names.** Two things triggered it, and the second is the one that
+      matters:
+
+      1. **The phase-close full-suite run was never performed.** The flag was set on substitute
+         evidence pending that run, and the run did not happen. The condition above was never
+         evaluated, rather than evaluated and passed.
+      2. **The substitute evidence does not establish what it was substituted for.**
+         `11-07-SUMMARY.md` § *Full-Suite Runs* records both runs as `1 failed, 1281 passed`. The
+         literal figure this contract requires at § *Sampling Rate* — **"0 failed"** — was never
+         observed anywhere in Phase 11. The disclosure cited those two runs as though they were
+         green. That gap was not disclosed until the 2026-09-09 security audit found it
+         (`11-SECURITY.md`, `T-11-08-e`).
+
+      **Why the flag was not simply re-earned by running the suite.** The stated bar is "1263 + N
+      passed, **0 failed**". Two tests are permanently red under D2's accepted residual (developer
+      ruling, 2026-09-09), so a fresh full-suite run today returns `2 failed` — failing the literal
+      condition while the repository sits in exactly the state the developer approved. The condition
+      became unmeetable as written the moment D2 was accepted. Nothing in Phase 11 caused that, and
+      **D2 is not re-opened, re-ruled, or treated as suspect here.**
+
+      Reverting is therefore the honest disposition rather than a punitive one: it records that this
+      contract's Nyquist criterion is *not currently evidenced*, which is true, instead of asserting
+      compliance the measurements never showed. Re-earning it needs an amended condition that
+      excepts D2's two named residuals, plus a fresh full-suite budget — the current budget is spent.
+      Both are outside this correction's scope and neither is claimed here.
+
+      **What this revert does not say.** It makes no claim that Phase 11's test coverage is
+      inadequate. The phase's own controls were independently audited on 2026-09-09 and 62 of 63
+      `mitigate` rows resolved to real symbols by AST parse, with the 63rd a deliberate absence a
+      threat requires to be absent — no phantom gate anywhere in the phase. What is unevidenced is
+      this specific frontmatter flag, not the work beneath it.
 
 **Approval:** Validation contract completed by plan 11-08 (this plan). All sign-off items evidenced
-above; `nyquist_compliant: true` set on that evidence, pending the orchestrator's own phase-close
-full-suite confirmation. No human ruling is required or was sought for this validation contract's
-completion — it is a written record reconciled against measured evidence, not a governance
-checkpoint.
+above **except the Nyquist flag, reverted 2026-09-09 — see that item for the full reasoning.** No
+human ruling is required or was sought for this validation contract's completion — it is a written
+record reconciled against measured evidence, not a governance checkpoint. The 2026-09-09 revert was
+made on an explicit developer instruction, under the clause the original item wrote for exactly this
+case.

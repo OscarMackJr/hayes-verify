@@ -3,9 +3,9 @@ gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: Maintenance/Cleanup
 status: executing
-stopped_at: "v2.1 audit passed: 15/15 requirements, 6/6 phases. Remaining substantive item: no v2.1 phase carries a SECURITY.md"
-last_updated: "2026-09-09T22:10:00Z"
-last_activity: 2026-09-09 -- Phase 13.1 recorded and verified; v2.1 audit closed
+stopped_at: "All six v2.1 phases THREAT-SECURE: threats_open 0/658. Phase 11's nyquist_compliant reverted to false -- unevidenced, needs an amended condition plus a fresh full-suite budget"
+last_updated: "2026-09-09T23:05:00Z"
+last_activity: 2026-09-09 -- security audit closed across all six phases
 progress:
   total_phases: 15
   completed_phases: 15
@@ -742,6 +742,39 @@ Completed above with commits `047e17c116` and `f93b11cec3`. Neither SUMMARY carr
 frontmatter field, which is the field the scanner reads. Known deferred items at close: **0**.
 
 ## Session Continuity
+
+**All six v2.1 phases are THREAT-SECURE as of 2026-09-09: `threats_open: 0` of 658.** All 13 rows the
+audit opened are resolved — 12 by register-text correction, 1 (Phase 11's `T-11-08-e`) by reverting
+the flag it guarded. **No implementation change was made anywhere**, and every replacement check was
+re-run before its row was touched. Corrections live in the `SECURITY.md` files, not the frozen
+`*-PLAN.md` documents, each quoting its superseded claim before the replacement.
+
+**Phase 11's `nyquist_compliant` is now `false`** (`11-VALIDATION.md:5`, reverted on the developer's
+2026-09-09 instruction, under the sign-off item's own clause naming the orchestrator as the agent to
+make it). Two triggers: the phase-close full-suite run was never performed, so the condition was
+never evaluated rather than evaluated and passed; and the substitute evidence does not establish the
+substituted-for claim — both recorded runs were `1 failed, 1281 passed`, so the required "0 failed"
+was never observed in Phase 11 while the disclosure cited those runs as though green.
+
+**Re-earning that flag is a live piece of work, and it is not free.** The stated bar ("0 failed") is
+unmeetable while D2's accepted residual leaves two tests permanently red — a fresh run returns
+`2 failed` in exactly the state the developer approved. It needs (a) an amended condition excepting
+D2's two named residuals and (b) a **fresh full-suite budget**, which is currently spent. Neither is
+claimed. **D2 is not re-opened.** Note the revert says nothing about Phase 11's coverage: 62 of 63
+`mitigate` rows resolved to real symbols by AST parse, the 63rd a deliberate absence a threat
+requires to be absent.
+
+**Carried forward, open by disposition rather than unresolved:** the systemic threat-ID collisions
+(Phase 14 restarted numbering mid-phase so 32 IDs name two threats each; Phase 13.1's `T-14-01..06`
+collide with six different Phase 14 threats after its rename; Phase 12 has two internal collisions —
+**`T-<phase>-<n>` is not a key in this repository**, and any cross-phase citation of a bare ID is
+ambiguous). Phase 14's W-01 degradation (the mutation harness's first assertion is permanently red
+under D2, so GE-04's non-vacuity leg and the 25-target restoration check never execute — the named
+checks for `T-14-116/139/140/160`; invariants hold today, a regression would not be caught). F1, F2,
+F4, WV-01, WV-02. And the durable fix worth doing: exclude `.pytest-temp/` from
+`test_d8_closure_records.py`'s repo-wide `rglob`, which has now produced phantom failures twice.
+
+**Prior entry, retained:**
 
 **Security audit run across all six v2.1 phases 2026-09-09 — the milestone's last substantive gap.
 Every phase now carries a SECURITY.md. Result: 13 threats OPEN of 658, so phase advancement is

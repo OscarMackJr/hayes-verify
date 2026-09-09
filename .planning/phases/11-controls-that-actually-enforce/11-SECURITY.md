@@ -3,8 +3,8 @@ phase: 11
 slug: controls-that-actually-enforce
 status: draft
 threats_found: 73
-threats_closed: 72
-threats_open: 1
+threats_closed: 73
+threats_open: 0
 asvs_level: 1
 created: 2026-09-09
 audited: 2026-09-09
@@ -166,7 +166,7 @@ All symbols below are in `tests/test_portfolio_enforced_claim_gate.py`.
 | T-11-08-b | Repudiation | mitigate | **REC:** `git diff -- .planning/phases/09-…/ \| grep -ci "checkpoint\|approved\|ruling"` → `0` | closed |
 | T-11-08-c | Spoofing | mitigate | No task in plan 11-08 creates a checkpoint (verified against the plan's `<tasks>` block). **EC:** all occurrences of `approved`/`ruling` in `11-CONTROL-DECISIONS.md` are at lines 99 (the grep command itself), 110 and 112 — both prose occurrences sit inside the sentence "**No ruling was authored…**" | closed |
 | T-11-08-d | Repudiation | mitigate | **EC (re-run live this audit):** resolution sweep using `_collected_test_function_names` imported from `tests/test_portfolio_envelope_boundary_agreement.py` over every `tests/<file>.py::<test_name>` citation — `11-CONTROL-DECISIONS.md` 10 citations, `11-VALIDATION.md` 11, `11-CLAIM-INVENTORY.md` 11; **unresolved `[]` in all three** | closed |
-| **T-11-08-e** | **Repudiation** | **mitigate** | **PARTIAL — 2 of the 3 named commands.** `\| TBD \|` verify: **EC** → `0` occurrences, verify command present at `11-08-PLAN.md:281`. Worktree: **REC** → `7` / `249`. **The third named command, `./.venv/Scripts/python.exe -m pytest -q` reporting 0 failed, was not run in the plan that set `nyquist_compliant: true`.** See § *Open Threats* | **open** |
+| **T-11-08-e** | **Repudiation** | **mitigate** | **RESOLVED 2026-09-09 by reverting the flag.** The row's named check was never wrong; `nyquist_compliant: true` was set at `11-VALIDATION.md:5` without its third named command (`pytest -q` reporting 0 failed) ever being run — and that figure was never observed anywhere in Phase 11, both recorded runs being `1 failed, 1281 passed`. On the developer's instruction of 2026-09-09 the flag was reverted to `false` under `11-VALIDATION.md`'s own revert clause, which names the orchestrator as the agent to make it. The contract now records the criterion as unevidenced, which is true, rather than asserting a compliance the measurements never showed. See § *Register Corrections*. | **closed (flag reverted)** |
 | T-11-08-f | Tampering | mitigate | **EC:** `grep -cF "\| TBD \|" 11-VALIDATION.md` → `0`; the Task 3 `<verify>` command at `11-08-PLAN.md:281` exits 1 on any surviving `\| TBD \|` and on an unset nyquist flag | closed |
 | T-11-08-g | Tampering | mitigate | **EC:** `grep -nE "(^\|[^/])\bpython[ .]" 11-VALIDATION.md \| grep -v venv` → 0 lines. The same check over `11-CLAIM-INVENTORY.md` and `11-CONTROL-DECISIONS.md` also → 0 | closed |
 | T-11-08-h | Elevation of privilege | accept | Rationale written, and it explicitly invokes this repository's own rule ("no executable check can settle whether reworded prose changed a decision's meaning… this repository's rule is that a `mitigate` row must name a runnable check or say `accept`") while naming the blast-radius bounds that *are* enforced. See AR-09 | closed |
@@ -178,6 +178,42 @@ All symbols below are in `tests/test_portfolio_enforced_claim_gate.py`.
 ---
 
 ## Open Threats
+
+## Register Corrections — 2026-09-09
+
+`T-11-08-e` is closed by **reverting the flag it guarded**, not by rewriting the row.
+
+That distinction was the point of the note below, which was written when the row was still open and
+is retained unedited beneath this section. Twelve sibling rows across Phases 10, 12 and 14 were
+closed by correcting register text, because each named a mechanism that did not enforce what it
+claimed. This row named its check correctly. The defect was that the flag was set without running
+it, so no wording could have closed it honestly — only changing the fact could.
+
+**Resolution.** On 2026-09-09 the developer instructed the revert, and
+`11-VALIDATION.md`'s own sign-off item had already written the clause for precisely this case:
+*"this flag and this sign-off item must be reverted to `false` before the phase is considered
+closed; that correction is the orchestrator's to make, since it is the agent performing that run."*
+The flag now reads `false`, the sign-off item is unticked with the original text retained and the
+full reasoning recorded in place, and the Approval paragraph names the exception.
+
+**Two triggers, the second more serious than the first.** The phase-close full-suite run was never
+performed at all — so the condition was never evaluated, rather than evaluated and passed. And the
+substitute evidence does not establish the substituted-for claim: both recorded runs were
+`1 failed, 1281 passed`, so the required *"0 failed"* was never observed in Phase 11, while the
+disclosure cited those runs as though they were green.
+
+**Why re-running was not the remedy.** The stated bar is "0 failed", and two tests are permanently
+red under D2's accepted residual. A fresh run returns `2 failed` while the repository sits in exactly
+the state the developer approved — the condition became unmeetable as written the moment D2 landed.
+Re-earning the flag needs an amended condition excepting D2's two named residuals plus a fresh
+full-suite budget; neither is claimed here, and **D2 is not re-opened.**
+
+**Scope of what the revert asserts.** It says this frontmatter flag is unevidenced. It does not say
+Phase 11's coverage is inadequate — this audit resolved 62 of 63 `mitigate` rows to real symbols by
+AST parse, the 63rd being a deliberate absence a threat requires to be absent. The phase named
+"Controls That Actually Enforce" shipped no phantom gate.
+
+---
 
 ### T-11-08-e — `nyquist_compliant: true` set with 2 of 3 named commands executed
 
@@ -397,9 +433,9 @@ disclosed defect under T-14-74 that must stay byte-exact. No implementation file
 - [x] All 73 threats have a disposition (63 mitigate / 10 accept / 0 transfer)
 - [x] Every `mitigate` row's named check resolved to a real symbol, constraint, or executed command
 - [x] Accepted risks documented in Accepted Risks Log (AR-01 … AR-10, one per `accept` row)
-- [ ] `threats_open: 0` confirmed — **1 open: T-11-08-e**
+- [x] `threats_open: 0` confirmed — T-11-08-e closed 2026-09-09 by reverting the flag; see § Register Corrections
 - [ ] `status: verified` set in frontmatter
 
-**Approval:** pending — blocked on T-11-08-e. Remedy is orchestrator-side and requires no code
+**Approval:** T-11-08-e resolved 2026-09-09 (flag reverted). Remedy was orchestrator-side and required no code
 change: either run the phase-close full suite and record its result against `11-VALIDATION.md`'s
 sign-off item, or revert `nyquist_compliant` to `false` per that document's own stated condition.

@@ -89,6 +89,28 @@ section while no longer firing for the same shape inside a fence.
 `DEVELOPER RESPONSE (VERBATIM):` line introducing the developer's own quoted words) -- see the
 module constants below. `"DEFECT"` itself carries no dedicated marker; it is always derived from
 the absence or malformation of the other three.
+
+**Wave 13 (`14-13-PLAN.md`), closing `14-REVIEW-WAVE12.md`'s GD-01, GD-02, GD-03, GD-06, GD-07,
+GD-09, GD-12, GD-14 and GD-17.** Wave 12's fence repair covered only CommonMark's *fenced*
+code-block form; its *indented* form (4+ leading spaces) was completely unguarded, so an
+illustrative ruling written as an indented block still fabricated `RULED` with zero ruling ever
+given (GD-01). Both `_marker_line_present` and `_HEADING_RE` are now bound to CommonMark's 0-3
+leading-space limit via a shared `_marker_line_re` helper (also closing GD-09's divergence between
+the two marker scans), matched against `line.rstrip()` rather than `line.strip()` -- stripping is
+what discarded the indentation that distinguishes CommonMark code from a record line in the first
+place. `_FENCE_OPEN_RE` is likewise bound to 0-3 leading spaces (GD-06): an indented lone fence
+delimiter can no longer open a phantom fence that swallows the rest of a document.
+`test_the_checkpoint_scanner_handles_every_fence_delimiter_form`'s leg 4 (GD-02) now indents only
+the fence delimiters, not the quoted heading, so it fails when fence-awareness is removed --
+previously it indented the impostor heading itself, which made it invisible to `_HEADING_RE`
+whether or not the mask worked at all. `_FENCE_SPEC_CASES` (GD-03, GD-07) now carries five negative
+cases, each the sole named killer of one mutant; the two "independently declared" copies of this
+table (this module's and `tests/test_governance_coverage_phase_fourteen_debt_closure.py`'s) are
+identical in case name and mask, and that duplication is stated plainly as self-containment, not
+corroboration -- the corroboration is `tests/test_governance_gate_mutation_kills.py`'s harness.
+A 1-3-space-indented ATX heading is now found (GD-14); a setext heading is deliberately declined,
+and the decline is named by a test rather than merely happening -- see `_checkpoint_sections`'s
+docstring.
 """
 
 from __future__ import annotations
@@ -119,22 +141,41 @@ _FIELD_MARKERS: tuple[str, ...] = (
     VERBATIM_MARKER,
 )
 
-_HEADING_RE = re.compile(r"^(#{1,6})\s+(.*)$")
+_HEADING_RE = re.compile(r"^ {0,3}(#{1,6})\s+(.*)$")
+
+
+def _marker_line_re(marker: str) -> re.Pattern[str]:
+    """Compile a line-anchored marker pattern bound to CommonMark's 0-3 leading-space limit
+    (GD-01/GD-06/GD-09/GD-14): a marker preceded by four or more spaces opens an indented code
+    block, not a record line, and this pattern must never match it -- the same guarantee
+    `_fenced_line_mask` gives the *fenced* form, extended here to the *indented* form GD-01 found
+    unguarded. `marker` must be followed by end-of-line, whitespace, or punctuation -- GC-13's
+    negative lookahead over `[A-Za-z0-9_]` -- so `RULED OUT: option A was discarded` does not set
+    `has_ruled` merely because the line's text happens to start with the `RULED` prefix.
+
+    Shared by `_marker_line_present` and `_has_nonempty_response_after` (GD-09): the two scans used
+    to apply different boundary rules -- one line-anchored and 0-3-bound, the other a bare
+    unanchored `startswith` -- and could disagree about the same line. Routing both through this
+    one helper makes that impossible by construction, and pins the residual `_marker_line_present`
+    and `_has_nonempty_response_after` still deliberately disagree about (a genuine verbatim
+    response opening with a marker-shaped word) as a single, named, accepted direction rather than
+    two independently-drifting behaviours.
+    """
+    return re.compile(rf"^ {{0,3}}{re.escape(marker)}(?![A-Za-z0-9_])")
 
 
 def _marker_line_present(text: str, marker: str) -> bool:
     """Whether `marker` opens a line of its own in `text`, rather than merely occurring as a
-    substring somewhere in it (CR-02). Applied to `RULED_MARKER`, `PARTIAL_MARKER`, and
-    `VERBATIM_MARKER` -- never to `NOT_PERFORMED_MARKER`, which stays an unanchored substring test
-    per WR-10's accepted residual.
+    substring somewhere in it (CR-02), and is not itself inside an indented (4+ space) code block
+    (GD-01). Applied to `RULED_MARKER`, `PARTIAL_MARKER`, and `VERBATIM_MARKER` -- never to
+    `NOT_PERFORMED_MARKER`, which stays an unanchored substring test per WR-10's accepted residual.
 
-    GC-13's repair: `marker` must be followed by end-of-line, whitespace, or punctuation -- a
-    negative lookahead over `[A-Za-z0-9_]` after the escaped marker -- so `RULED OUT: option A was
-    discarded` no longer sets `has_ruled` merely because the line's stripped text happens to start
-    with the `RULED` prefix.
+    Matches against `line.rstrip()`, not `line.strip()` -- stripping discards the leading
+    indentation `_marker_line_re`'s own 0-3-space bound depends on to tell CommonMark code from a
+    record line.
     """
-    pattern = re.compile(rf"^{re.escape(marker)}(?![A-Za-z0-9_])")
-    return any(pattern.match(line.strip()) for line in text.splitlines())
+    pattern = _marker_line_re(marker)
+    return any(pattern.match(line.rstrip()) for line in text.splitlines())
 
 
 def _has_nonempty_response_after(section: str, marker: str) -> bool:
@@ -145,12 +186,23 @@ def _has_nonempty_response_after(section: str, marker: str) -> bool:
     boundary discipline CR-01's fix requires). Whitespace-only lines are treated as empty (a lone
     space or tab does not count as a recorded response). Returns `False` if `marker` has no
     line-anchored occurrence at all.
+
+    GD-09's repair: both the marker's own occurrence and the "does this line open a *different*
+    field marker" termination check now route through `_marker_line_re`, the same 0-3-space-bound,
+    GC-13-lookahead pattern `_marker_line_present` uses, rather than a bare unanchored `startswith`.
+    The accepted residual this keeps, deliberately and unchanged: a genuine verbatim response that
+    itself opens with a marker-shaped word (e.g. "RULED OUT the third option; approved the rest.")
+    still terminates its own paragraph at that line and classifies `"DEFECT"`, fail-closed -- pinned
+    by `test_the_two_marker_scans_apply_the_same_boundary_rule` in the same shape WR-02 and WR-10's
+    residuals are documented and pinned, not silently altered.
     """
     lines = section.splitlines()
+    own_pattern = _marker_line_re(marker)
     for index, line in enumerate(lines):
-        if not line.strip().startswith(marker):
+        own_match = own_pattern.match(line.rstrip())
+        if not own_match:
             continue
-        trailing = line.strip()[len(marker) :].strip()
+        trailing = line.rstrip()[own_match.end() :].strip()
         if trailing:
             return True
         for following in lines[index + 1 :]:
@@ -158,7 +210,7 @@ def _has_nonempty_response_after(section: str, marker: str) -> bool:
             if stripped_following.startswith("#"):
                 break
             if any(
-                stripped_following.startswith(other_marker)
+                _marker_line_re(other_marker).match(following.rstrip())
                 for other_marker in _FIELD_MARKERS
                 if other_marker != marker
             ):
@@ -223,19 +275,27 @@ def _looks_like_a_ruling_attempt(section_text: str) -> bool:
     return any(marker in section_text for marker in _FIELD_MARKERS)
 
 
-_FENCE_OPEN_RE = re.compile(r"^(`{3,})[^`]*$|^(~{3,}).*$")
+_FENCE_OPEN_RE = re.compile(r"^ {0,3}(`{3,})[^`]*$|^ {0,3}(~{3,}).*$")
 
 
 def _fenced_line_mask(lines: list[str]) -> list[bool]:
     """`True` at index `i` when `lines[i]` is either fence content or a fence delimiter line
     itself -- i.e. a line that must never be treated as a heading candidate.
 
-    **Opener, GC-01's repair.** A line whose stripped text is a run of three or more backtick
-    characters followed by an info string containing no backtick (` ```python `, ` ```markdown `),
-    or a run of three or more tilde characters followed by any info string (`~~~text`), OPENS a
-    fence when none is open -- `_FENCE_OPEN_RE`'s two alternatives. The fence character and the
-    opening run's length come from the captured delimiter run itself, never from the whole matched
-    line, so an info string never leaks into `fence_char`/`fence_len`.
+    **Opener, GC-01's repair, bounded by GD-06.** A line whose text, after only trailing
+    whitespace is removed (`line.rstrip()`, never `line.strip()` -- GD-06), is a run of three or
+    more backtick characters preceded by 0-3 spaces and followed by an info string containing no
+    backtick (` ```python `, ` ```markdown `), or a run of three or more tilde characters preceded
+    by 0-3 spaces and followed by any info string (`~~~text`), OPENS a fence when none is open --
+    `_FENCE_OPEN_RE`'s two alternatives, both now bounded to CommonMark's 0-3-space indentation
+    limit for an opener. Before this bound, a *lone* indented delimiter line (four or more spaces
+    -- itself CommonMark *code*, not a fence opener) was read as opening a fence, which then stayed
+    open until the next bare delimiter or end of document -- a phantom fence that could swallow a
+    real heading (GD-06). Measured against the live corpus (`<measured_facts>` item 3 of
+    `14-13-PLAN.md`): the bound changes the computed mask on zero lines across every `.md` file in
+    the phase directory, so it closes the inversion without moving anything real. The fence
+    character and the opening run's length come from the captured delimiter run itself, never from
+    the whole matched line, so an info string never leaks into `fence_char`/`fence_len`.
 
     **Closer, deliberately asymmetric and unchanged.** A line CLOSES an open fence only if its
     stripped text is a bare run of the *same* fence character, of length greater than or equal to
@@ -268,15 +328,15 @@ def _fenced_line_mask(lines: list[str]) -> list[bool]:
     fence_char: str | None = None
     fence_len = 0
     for index, line in enumerate(lines):
-        stripped = line.strip()
         if fence_char is None:
-            match = _FENCE_OPEN_RE.match(stripped)
+            match = _FENCE_OPEN_RE.match(line.rstrip())
             if match:
                 run = match.group(1) or match.group(2)
                 fence_char, fence_len = run[0], len(run)
                 mask[index] = True
             continue
         mask[index] = True
+        stripped = line.strip()
         if stripped and set(stripped) == {fence_char} and len(stripped) >= fence_len:
             fence_char = None
             fence_len = 0
@@ -331,6 +391,16 @@ def _checkpoint_sections(text: str) -> tuple[str, ...]:
     This raise is preserved for a genuinely unfenced malformed section and no longer fires for the
     same shape inside a fence -- leg 7 of
     `test_the_checkpoint_section_scanner_ignores_headings_inside_a_fenced_block` pins both halves.
+
+    **Heading recognition (GD-14): CommonMark's 0-3-space ATX indentation bound is accepted; setext
+    headings are deliberately declined, not overlooked.** `_HEADING_RE` matches an ATX heading
+    (`#` through `######`) indented 0-3 spaces. A setext heading (a title line followed by a line
+    of `=` or `-` characters, with no leading `#`) is valid CommonMark and is used elsewhere in this
+    repository's planning documents, but is not recognised here: supporting it would require
+    two-line lookahead through the same fence mask this function already applies line-by-line, and
+    every governance record this gate scans (`*-SUMMARY.md`) uses ATX headings throughout, measured
+    at plan `14-13` time. `test_the_heading_scan_accepts_commonmark_indentation_and_declines_setext`
+    is the test that fails if this decline is silently reversed.
     """
     lines = text.splitlines()
     fenced = _fenced_line_mask(lines)
@@ -366,10 +436,29 @@ def _summary_paths(directory: Path) -> tuple[Path, ...]:
 # `(name, lines, expected_mask)` triples, declared fresh in this module's own namespace and
 # imported by nothing -- `<measured_facts>` item 3: two byte-identical `_fenced_line_mask` copies
 # agreeing with each other was never corroboration for either, so each module pins its mask
-# against its own written specification rather than against its sibling's copy. Covers the eight
-# cases `test_the_fence_mask_conforms_to_the_declared_specification` drives directly: bare,
-# info-string, tilde, tilde-with-info, nested (with an info string on the outer opener), indented,
-# unclosed-at-EOF, and no-fence-at-all.
+# against its own written specification rather than against its sibling's copy.
+#
+# Fourteen cases (GD-03, GD-06, GD-07): nine positive, five negative. Wave 12's table carried only
+# the eight positive cases below `three_space_indented_fence` and its 4-space sibling, with ZERO
+# negative cases at all -- so a lenient closer, a cross-character closer, a two-character run and a
+# backtick-in-info-string opener each walked straight through it (`14-REVIEW-WAVE12.md` GD-03,
+# GD-07, independently reproduced by `14-13-PLAN.md`'s `<measured_facts>` item 1). Each of the five
+# new negative cases is the sole named killer of exactly one mutant (`<measured_facts>` item 5;
+# `tests/test_governance_gate_mutation_kills.py`'s `_MUTANTS` registry names it in a comment beside
+# the row so a future reader deleting a case can see what they are deleting).
+#
+# This table's duplication with `tests/test_governance_coverage_phase_fourteen_debt_closure.py`'s
+# own, independently-declared copy is for SELF-CONTAINMENT, not corroboration (GD-07): two
+# identical tables written by one author are the same evidence counted twice. The corroborating
+# evidence is `tests/test_governance_gate_mutation_kills.py`'s mutation harness, which drives both
+# modules' real controls against a shared mutant registry -- not this table's sibling.
+#
+# `indented_info_string_fence` (a bare 4-space fence, expected all-`True`) is RETIRED here: once
+# the opener is bounded to CommonMark's 0-3 spaces (GD-06), a 4-space-indented delimiter is code,
+# not a fence, so the old expectation was wrong under the repaired rule. It is replaced by
+# `three_space_indented_fence` (still a fence) and `four_space_indent_is_code_not_a_fence` (not
+# one) -- both measured against the live corpus before being written here
+# (`<measured_facts>` item 4 of `14-13-PLAN.md`).
 _FENCE_SPEC_CASES: tuple[tuple[str, tuple[str, ...], tuple[bool, ...]], ...] = (
     (
         "bare_backtick",
@@ -397,9 +486,17 @@ _FENCE_SPEC_CASES: tuple[tuple[str, tuple[str, ...], tuple[bool, ...]], ...] = (
         (True, True, True, True, True, True, True, False),
     ),
     (
-        "indented_info_string_fence",
-        ("    ```python", "    content", "    ```", "heading"),
+        # A fence indented 3 spaces is still a fence -- the CommonMark bound is 0-3, inclusive.
+        "three_space_indented_fence",
+        ("   ```python", "   content", "   ```", "heading"),
         (True, True, True, False),
+    ),
+    (
+        # Kills mutant M-06 (unbounded_opener_indent): a 4-space-indented delimiter is CommonMark
+        # CODE, never a fence opener -- the exact inversion GD-06 exists to close.
+        "four_space_indent_is_code_not_a_fence",
+        ("    ```", "heading"),
+        (False, False),
     ),
     (
         "unclosed_at_eof",
@@ -410,6 +507,42 @@ _FENCE_SPEC_CASES: tuple[tuple[str, tuple[str, ...], tuple[bool, ...]], ...] = (
         "no_fence_at_all",
         ("heading one", "content", "heading two"),
         (False, False, False),
+    ),
+    (
+        # Kills mutant M-02 (lenient_closer): a closer carrying an info string never closes a fence
+        # -- the "closer must stay bare" rule both this module's and the debt-closure module's
+        # docstrings call load-bearing (GD-03), previously enforced by zero tests.
+        "info_string_line_does_not_close_a_fence",
+        ("```python", "content", "```ruby", "still inside", "```", "heading"),
+        (True, True, True, True, True, False),
+    ),
+    (
+        # Kills mutant M-03 (cross_character_closer): a run of the OTHER fence character never
+        # closes a fence, even at sufficient length.
+        "closer_of_the_other_character_does_not_close",
+        ("```", "content", "~~~", "still inside", "```", "heading"),
+        (True, True, True, True, True, False),
+    ),
+    (
+        # Kills mutant M-04 (two_character_run): CommonMark requires three or more delimiter
+        # characters; a two-character run never opens or closes a fence.
+        "two_backticks_are_not_a_fence",
+        ("``", "content", "``", "heading"),
+        (False, False, False, False),
+    ),
+    (
+        # Kills mutant M-05 (backtick_in_info_string): a backtick opener's own info string must
+        # not itself contain a backtick, per CommonMark and per `_FENCE_OPEN_RE`'s `[^`]*` half.
+        "backtick_in_a_backtick_info_string_is_not_an_opener",
+        ("```a`b", "content", "heading"),
+        (False, False, False),
+    ),
+    (
+        # The closer's own indentation is independent of the opener's -- a closer indented 0-3
+        # spaces still closes, unaffected by GD-06's bound on the OPENER alone.
+        "indented_closer_still_closes",
+        ("```", "content", "   ```", "heading"),
+        (True, True, True, False),
     ),
 )
 
@@ -503,9 +636,17 @@ def test_the_phase_fourteen_checkpoint_classifier_distinguishes_all_four_states(
 
 def test_the_checkpoint_section_scanner_ignores_headings_inside_a_fenced_block() -> None:
     """CR-01's negative control (`14-REVIEW.md`), the one the ten-leg synthetic suite above never
-    had. Seven legs, each asserted individually so a regression names exactly which shape broke.
+    had. Six legs -- numbered 1, 3, 4, 5, 6, 7 -- each asserted individually so a regression names
+    exactly which shape broke.
 
-    Legs 1-2 pin the fabrication direction CR-01 describes: a fenced block quoting a checkpoint
+    GD-17's repair: the docstring previously said "Legs 1-2 pin the fabrication direction" while the
+    assertion actually labelled "leg 2" was leg 1's own non-vacuity SETUP check, not a second
+    fabrication leg -- a regression message would have named a leg number this docstring mapped to a
+    different shape. The setup assertion below is now labelled `leg 1 setup`, the same shape
+    `test_the_checkpoint_scanner_handles_every_fence_delimiter_form` already uses, and the numbering
+    is corrected here rather than renumbered, so this test's own leg labels stay stable.
+
+    Leg 1 pins the fabrication direction CR-01 describes: a fenced block quoting a checkpoint
     heading plus `RULED_MARKER` plus a verbatim response must not be counted as a genuine second
     section. Legs 3-4 extend that to tilde fences and to nested fences of mismatched lengths, where
     a naive toggle-on-any-fence-line tracker fails. Leg 5 is the converse control -- the fix must
@@ -530,7 +671,7 @@ def test_the_checkpoint_section_scanner_ignores_headings_inside_a_fenced_block()
         f"Quoting the marker text for illustration:\n\n{fenced_quote}"
     )
     assert leg1_doc.count(heading) == 2, (
-        "leg 2: fixture must contain the checkpoint heading string exactly twice, or leg 1 "
+        "leg 1 setup: fixture must contain the checkpoint heading string exactly twice, or leg 1 "
         "could pass vacuously"
     )
     leg1_sections = _checkpoint_sections(leg1_doc)
@@ -663,6 +804,171 @@ def test_the_verbatim_response_scan_is_first_occurrence_only_and_fails_closed() 
     )
 
 
+def test_the_marker_scan_declines_an_indented_code_block() -> None:
+    """GD-01, both directions and at two levels. Kills mutant M-07 (`unbounded_marker_scan`) via
+    leg 1; legs 2-4 pin the classification-level fabrication direction and its converse.
+    """
+    heading = "## Task 3 -- Checkpoint Status"
+
+    # Leg 1: _marker_line_present directly, across every indentation level around the bound. Kills
+    # M-07 -- an unbounded marker scan would accept indent 4 too.
+    for indent in (0, 1, 2, 3):
+        line = f"{' ' * indent}{RULED_MARKER}\nafter\n"
+        assert _marker_line_present(line, RULED_MARKER) is True, (
+            f"leg 1: an indent-{indent} marker line (within CommonMark's 0-3 bound) was declined"
+        )
+    assert _marker_line_present(f"    {RULED_MARKER}\nafter\n", RULED_MARKER) is False, (
+        "leg 1: an indent-4 marker line (CommonMark code, not a record line) was accepted -- the "
+        "unbounded_marker_scan mutant (M-07) would survive this"
+    )
+
+    # Leg 2 (GD-01 fixture, classify direction): an indented illustration of a completed ruling
+    # must classify DEFECT, never RULED -- driven through classify_checkpoint_section directly.
+    gd01_fixture = (
+        f"{heading}\n\n"
+        "This checkpoint has NOT been put to the developer. A completed record looks like:\n\n"
+        f"    {RULED_MARKER}\n\n"
+        f"    {VERBATIM_MARKER}\n"
+        "    approved, ship it\n\n"
+        "End of illustration.\n"
+    )
+    assert classify_checkpoint_section(gd01_fixture) == "DEFECT", (
+        "leg 2 (GD-01 classify direction): an indented illustration of a ruling classified "
+        "something other than DEFECT"
+    )
+
+    # Leg 3 (converse, no over-suppression): a real unindented RULED with a non-empty response
+    # beside an unrelated INDENTED block carrying PARTIAL_MARKER text still classifies RULED --
+    # if the indented PARTIAL_MARKER were wrongly treated as a real marker line, has_partial would
+    # be set and classify_checkpoint_section's PARTIAL branch (checked first) would fire instead.
+    # NOT_PERFORMED_MARKER is deliberately not used here: it is an unanchored substring test under
+    # WR-10's own, unrelated, accepted residual, and would confound this leg with that one.
+    converse_fixture = (
+        f"{heading}\n\n{RULED_MARKER}\n\n{VERBATIM_MARKER}\napproved, ship it\n\n"
+        "An unrelated indented illustration follows:\n\n"
+        f"    {PARTIAL_MARKER}\n\n    {VERBATIM_MARKER}\n    something else entirely\n"
+    )
+    assert classify_checkpoint_section(converse_fixture) == "RULED", (
+        "leg 3 (converse): a real unindented ruling beside an unrelated indented block was "
+        "over-suppressed"
+    )
+
+    # Leg 4: the same boundary rule pinned through _has_nonempty_response_after directly, so
+    # step 3's shared _marker_line_re helper is pinned on both call sites, not only on
+    # _marker_line_present's.
+    indented_response = (
+        f"{heading}\n\n{RULED_MARKER}\n\n    {VERBATIM_MARKER}\n    approved, ship it\n"
+    )
+    assert _has_nonempty_response_after(indented_response, VERBATIM_MARKER) is False, (
+        "leg 4: an indented VERBATIM_MARKER occurrence (CommonMark code) was treated as a real "
+        "marker line by _has_nonempty_response_after"
+    )
+
+
+def test_the_phase_fourteen_ruling_census_is_exactly_the_one_genuine_section() -> None:
+    """GD-01's SECOND direction, the one the review calls unguarded:
+    `test_no_phase_fourteen_summary_claims_a_ruling_without_a_verbatim_response` collects only
+    sections classifying `DEFECT`, so a *fabricated* `RULED` produces a green gate and no output at
+    all. This test asserts the corpus-wide census is a closed, TOTAL set: every checkpoint-headed
+    section across every `*-SUMMARY.md` in the phase directory, with its state, must be exactly one
+    triple.
+
+    **This test observes the census; it does not rule, does not quote the developer's own words,
+    and does not re-open anything** (`CLAUDE.md` § "Never re-open a genuinely-performed
+    checkpoint"). The genuine ruling lives in `14-02-SUMMARY.md` § "Task 3 -- Checkpoint Status",
+    cited here, not reproduced.
+    """
+    triples = []
+    for path in _summary_paths(PHASE_FOURTEEN_DIR):
+        for heading, state in _classified_sections(path):
+            triples.append((path.name, heading, state))
+    # 14-02-SUMMARY.md's real heading uses U+2014 EM DASH ("—"), not the ASCII "--" this
+    # module's synthetic fixtures use elsewhere -- transcribed from the committed file itself, not
+    # re-derived by intuition.
+    expected_heading = "## Task 3 — Checkpoint Status"
+    assert triples == [("14-02-SUMMARY.md", expected_heading, "RULED")], (
+        f"the corpus-wide checkpoint-section census is no longer the single closed set this gate "
+        f"pins -- found: {triples}"
+    )
+
+
+def test_the_two_marker_scans_apply_the_same_boundary_rule() -> None:
+    """GD-09. Leg 1 asserts both scans agree on a line opening with a marker followed by a space.
+    Leg 2 pins the accepted residual: a genuine verbatim response that itself opens with a
+    marker-shaped word classifies `DEFECT`, fail-closed -- an accepted residual in the same shape
+    WR-02 uses, not an oversight. Leg 3 re-asserts WR-02's own legs 1 and 2 are unchanged by the
+    shared `_marker_line_re` helper.
+    """
+    heading = "## Task 3 -- Checkpoint Status"
+
+    # Leg 1: both scans agree a line opening with "RULED " is a marker occurrence.
+    line = f"{RULED_MARKER} additional trailing words\n"
+    assert _marker_line_present(line, RULED_MARKER) is True, (
+        "leg 1: _marker_line_present declined a marker line both scans should agree opens one"
+    )
+    section_with_response = f"{heading}\n\n{line}\nnon-empty response body\n"
+    assert _has_nonempty_response_after(section_with_response, RULED_MARKER) is True, (
+        "leg 1: _has_nonempty_response_after declined the same marker line"
+    )
+
+    # Leg 2 (accepted residual, fail-closed, WR-02 shape): a genuine verbatim response that itself
+    # opens with the word "RULED" terminates its own paragraph at that line and classifies DEFECT
+    # -- documented and pinned, not silently altered.
+    gd09_fixture = (
+        f"{heading}\n\n{RULED_MARKER}\n\n{VERBATIM_MARKER}\n"
+        f"{RULED_MARKER} OUT the third option; approved the rest.\n"
+    )
+    assert classify_checkpoint_section(gd09_fixture) == "DEFECT", (
+        "leg 2 (GD-09 accepted residual): a genuine response opening with a marker-shaped word "
+        "was not fail-closed to DEFECT"
+    )
+
+    # Leg 3: WR-02's own legs 1 and 2, re-asserted unchanged by the shared helper.
+    wr02_leg1_section = (
+        f"{heading}\n\n{RULED_MARKER}\n\n{VERBATIM_MARKER}\n{RULED_MARKER}\n\n"
+        f"{VERBATIM_MARKER}\nactual response here\n"
+    )
+    assert _has_nonempty_response_after(wr02_leg1_section, VERBATIM_MARKER) is False, (
+        "leg 3 (WR-02 leg 1 unchanged): first-occurrence-only semantics broke under the shared "
+        "helper"
+    )
+    wr02_leg2_section = (
+        f"{heading}\n\n{RULED_MARKER}\n\n{VERBATIM_MARKER}\napproved this really happened\n\n"
+        f"{VERBATIM_MARKER}\n\n"
+    )
+    assert _has_nonempty_response_after(wr02_leg2_section, VERBATIM_MARKER) is True, (
+        "leg 3 (WR-02 leg 2 unchanged): a later empty occurrence retracted an earlier real "
+        "response under the shared helper"
+    )
+
+
+def test_the_heading_scan_accepts_commonmark_indentation_and_declines_setext() -> None:
+    """GD-14. Legs for indents 0-3 (found) and 4 (not found); a leg asserting a setext-underlined
+    checkpoint heading yields zero sections -- the setext limit is declined deliberately, per
+    `_checkpoint_sections`'s own docstring, and this test is what fails if that decline is silently
+    reversed.
+    """
+    for indent in (0, 1, 2, 3):
+        line = f"{' ' * indent}## Checkpoint Status\n"
+        assert _HEADING_RE.match(line) is not None, (
+            f"leg (indent {indent}): an ATX heading within CommonMark's 0-3-space bound was not "
+            f"found"
+        )
+    assert _HEADING_RE.match("    ## Checkpoint Status\n") is None, (
+        "leg (indent 4): an ATX heading indented 4 spaces (CommonMark code) was wrongly found"
+    )
+
+    setext_doc = (
+        "Task 3 -- Checkpoint Status\n"
+        "---------------------------\n\n"
+        f"{RULED_MARKER}\n\n{VERBATIM_MARKER}\napproved, ship it\n"
+    )
+    assert _checkpoint_sections(setext_doc) == (), (
+        "leg (setext decline): a setext-underlined checkpoint heading was found -- the deliberate "
+        "decline documented in _checkpoint_sections' own docstring was silently reversed"
+    )
+
+
 def test_no_phase_fourteen_summary_claims_a_ruling_without_a_verbatim_response() -> None:
     """Globs `PHASE_FOURTEEN_DIR / "*-SUMMARY.md"`, splits each into checkpoint sections, and
     asserts none classifies `"DEFECT"`. Reports the offending file, section heading, and computed
@@ -751,12 +1057,24 @@ def test_the_checkpoint_scanner_handles_every_fence_delimiter_form() -> None:
         f"tracker or the outer opener fabricated a section -- found {len(leg3_sections)}"
     )
 
-    # Leg 4 (indented info-string fence).
+    # Leg 4 (indented info-string fence, GD-02's repair). Only the fence DELIMITERS are indented
+    # (3 spaces, still inside CommonMark's 0-3 bound) -- the quoted heading itself stays at column
+    # 0, so it is a genuine _HEADING_RE candidate whether or not the fence mask works. Wave 12's own
+    # leg 4 indented the impostor heading too, which made it invisible to _HEADING_RE regardless of
+    # masking -- the leg passed identically with fence-awareness fully disabled
+    # (`14-REVIEW-WAVE12.md` GD-02, independently reproduced in `14-13-PLAN.md`'s
+    # `<measured_facts>` item 1). The setup assertion below is the non-vacuity bar leg 1 already
+    # carries and this leg previously lacked.
     indented_block = (
-        f"    ```markdown\n    {heading}\n\n    {RULED_MARKER}\n\n    {VERBATIM_MARKER}\n"
-        "    approved, ship it\n    ```\n"
+        f"   ```markdown\n{heading}\n\n{RULED_MARKER}\n\n{VERBATIM_MARKER}\n"
+        "approved, ship it\n   ```\n"
     )
     leg4_doc = fabrication_doc(indented_block)
+    assert sum(1 for line in leg4_doc.splitlines() if _HEADING_RE.match(line)) == 3, (
+        "leg 4 setup (indented info-string fence): the fixture must contain three raw "
+        "_HEADING_RE-matching lines when scanned without fence awareness, or the leg passes "
+        "vacuously"
+    )
     leg4_sections = _checkpoint_sections(leg4_doc)
     assert len(leg4_sections) == 1, (
         f"leg 4 (indented info-string fence): an indented fenced quote of the checkpoint heading "
@@ -829,30 +1147,67 @@ def test_the_checkpoint_classifier_is_fence_aware_on_the_section_body() -> None:
     )
 
 
+def _fenced_line_mask_with_openers(lines: list[str]) -> tuple[list[bool], set[int]]:
+    """`_fenced_line_mask`'s own algorithm, re-run here so this test can additionally observe which
+    indices were genuine OPENER lines -- GD-12's repair. A line matching the info-string opener
+    shape but sitting inside an already-open outer fence (the commonest way a governance document
+    quotes a fence, e.g. a ` ```markdown ` example line inside a bare outer fence) must not satisfy
+    the non-vacuity bar below; only a line that genuinely opened the mask's own fence-tracking state
+    machine may.
+    """
+    mask = [False] * len(lines)
+    openers: set[int] = set()
+    fence_char: str | None = None
+    fence_len = 0
+    for index, line in enumerate(lines):
+        if fence_char is None:
+            match = _FENCE_OPEN_RE.match(line.rstrip())
+            if match:
+                run = match.group(1) or match.group(2)
+                fence_char, fence_len = run[0], len(run)
+                mask[index] = True
+                openers.add(index)
+            continue
+        mask[index] = True
+        stripped = line.strip()
+        if stripped and set(stripped) == {fence_char} and len(stripped) >= fence_len:
+            fence_char = None
+            fence_len = 0
+    return mask, openers
+
+
 def test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries() -> None:
     """T-14-77 (`14-REVIEW-GAPCLOSURE.md` GC-01's inversion direction), against the real committed
     corpus rather than synthetic text -- the check that would have caught the 12 real headings the
     unrepaired mask hid in the real, committed `14-06-SUMMARY.md` at HEAD before this plan
     (measured: 413 lines, 189 masked, 12 real headings hidden).
+
+    GD-12's repair: the non-vacuity counter below counts only lines the mask's own state machine
+    treated as fence OPENERS, via `_fenced_line_mask_with_openers`, rather than every
+    info-string-opener-SHAPED line regardless of position. A ` ```markdown ` line sitting inside an
+    already-open outer fence satisfies the old, looser counter while contributing nothing to the
+    guarantee this test claims to prove; measured today the counter is honest but latent (3 matches,
+    all 3 genuinely in opener position, 0 spurious) -- this fix keeps it honest rather than merely
+    lucky.
     """
-    info_string_opener_re = re.compile(r"^(`{3,})([^`]+)$")
     paths = _summary_paths(PHASE_FOURTEEN_DIR)
     assert paths, "no *-SUMMARY.md files found under PHASE_FOURTEEN_DIR -- vacuous derivation"
 
+    info_string_opener_re = re.compile(r"^ {0,3}(`{3,})([^`]+)$")
     info_string_openers_found = 0
     offenders: list[str] = []
     for path in paths:
         lines = path.read_text(encoding="utf-8").splitlines()
-        mask = _fenced_line_mask(lines)
+        mask, openers = _fenced_line_mask_with_openers(lines)
         for index, line in enumerate(lines):
-            if info_string_opener_re.match(line.strip()):
+            if index in openers and info_string_opener_re.match(line.rstrip()):
                 info_string_openers_found += 1
             if mask[index] and _HEADING_RE.match(line):
                 offenders.append(f"{path.name} :: {index + 1} :: {line!r}")
 
     assert info_string_openers_found > 0, (
-        "corpus non-vacuity: no info-string fence opener found across the phase directory -- "
-        "this test cannot prove anything about a shape the corpus never contains"
+        "corpus non-vacuity: no genuine info-string fence OPENER found across the phase "
+        "directory -- this test cannot prove anything about a shape the corpus never contains"
     )
     assert offenders == [], (
         f"the repaired fence mask still hides a real Markdown heading: {offenders}"

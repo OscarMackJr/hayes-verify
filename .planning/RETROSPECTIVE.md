@@ -186,6 +186,86 @@ fail-closed certification outcome that never records a ruling. Suite 778 → 118
 
 ---
 
+## Milestone: v2.1 — Maintenance/Cleanup
+
+**Shipped:** 2026-09-09
+**Phases:** 6 (10, 11, 12, 13, 13.1, 14) | **Plans:** 65 | **Commits:** 391 since `v2.0`
+
+### What Was Built
+
+The v1.0 fail-open asymmetry closed with the boundary surface derived by call-graph closure rather
+than restated. Two controls that claimed more than they enforced made real. Lint enforcement made
+true against a measured baseline of 234 E501 violations across 53 tracked files — the first real
+measurement, replacing an awk proxy that had said 254/55. Governance coverage completed, including
+six CRITICAL fail-opens the phase's own review found in the gate files it had just shipped. v1.0's
+ten remaining `tech_debt` items triaged to 19 rows and zero pending. Both floating evidence anchors
+made durable under a dated developer authorisation. And, at close, a `SECURITY.md` for every phase.
+
+### What Worked
+
+- **Re-verifying instead of declaring victory.** Every phase that found gaps ran gap-closure and
+  re-verified: Phase 10 ran five plans, Phase 12 two full waves, Phase 13 five, Phase 14 four. No
+  phase closed on its first optimistic read.
+- **Reverting requirement checkboxes when the SDK ticked them early.** Three times, each with a
+  dated correction preserved in place rather than erased. GOV-04's revert note reasons explicitly
+  about the asymmetry it was removing.
+- **Accepted residuals that state their cost.** D2 leaves two tests permanently red and says so —
+  refusing `xfail`/`skip` on the grounds that tailoring the measurement to the result is the exact
+  defect class the phase spent five waves eliminating.
+- **Disclosing agent error against the session's own interest.** The 13.1 supersession record admits
+  it failed to surface D7-02 before the authorisation was given, and names exactly what no gate can
+  enforce.
+
+### What Was Inefficient
+
+- **Four consecutive gap-closure waves in Phase 14**, each shipping a fresh BLOCKER-severity instance
+  of the phase's own named defect class, usually in the exact control the previous wave repaired.
+  Three phases in a row (12, 13, 14) needed a gap-closure wave that itself needed another one.
+- **Spot-checks that re-ran green suites.** Every check passed while the defect was live. The bug
+  surfaced only when someone reconstructed the original attack shape and ran it against the tracked
+  module.
+- **A stale verification blocking the milestone audit.** Phase 14's verification sat 11 commits
+  behind HEAD while the plan written to close its gaps had already landed. One re-verification pass
+  moved two requirements from `unsatisfied` to `satisfied`; nothing needed fixing, only verifying.
+- **Tooling that reports success while measuring nothing.** Four separate threat-register parser
+  blind spots in one audit (letter suffixes, hex-looking IDs, a family change mid-phase, literal
+  `|` inside backticked regexes). `roadmap.analyze` returned `phase_count: 0` for a six-phase
+  milestone. `audit-open` reported 5 phantom open items out of 6.
+
+### Patterns Established
+
+- **A mitigation must name what enforces it** — now with five worked counter-examples. Five Phase 10
+  rows cited a gate hard-pinned to `06-*-PLAN.md`, whose own docstring reasons about vacuous gates.
+- **Close a finding by reproducing its failure shape**, never by showing the new tests pass.
+- **A negative control proved over only the convenient input form is not a proof.** Thirteen legs
+  across two fence tests all used a bare fence; the defect lived in the commonest Markdown form.
+- **Two independent implementations agreeing is not corroboration.** Two `_fenced_line_mask` copies
+  were byte-identical including the same bug.
+- **Amend forward, never edit history.** Superseded claims keep their text with a dated note beneath.
+- **`T-<phase>-<n>` is not a key.** Threat IDs collide within and across phases.
+
+### Key Lessons
+
+1. **"Nothing failed" is not evidence that a control works.** Every phantom gate this milestone
+   found sat over an invariant that held anyway — which is exactly why none was noticed. The rule
+   exists for the case where the control is absent *and* the sky does not fall.
+2. **A tool that reports zero is more dangerous than one that errors.** Several parsers this
+   milestone printed success while measuring nothing.
+3. **A record and a verification are different acts.** Phase 13.1 was given a record first, which
+   explicitly did not claim verification; the pass came separately.
+4. **A condition can become unmeetable by an unrelated decision.** Phase 11's "0 failed" bar was
+   invalidated by D2's acceptance three phases later. Reverting the flag was more honest than
+   re-earning it against a bar that no longer existed.
+
+### Cost Observations
+
+- Sessions: many; the close alone ran 8 subagents (2 verifiers, 6 security auditors).
+- Notable: six auditors sharing one scratchpad overwrote each other's working files — one caught it
+  via a `KeyError` and re-derived in a private directory. Distinct scratchpad paths must be assigned
+  per agent when fanning out.
+- Full-suite budget was exhausted and stayed exhausted; the close ran entirely on targeted per-file
+  runs plus static analysis.
+
 ## Cross-Milestone Trends
 
 ### Process Evolution

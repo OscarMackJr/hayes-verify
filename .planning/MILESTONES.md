@@ -198,3 +198,63 @@ primary gate, proven by a synthetic collapsed-report reverse-control.
 - Both D4-15 and D5-13 re-presented to the developer separately at GATE-02 on 2026-08-31 — both declined independently ("Decline to rule now"), recorded as `RULING NOT PERFORMED` under their own exact headings with nothing else; the eleven-step phase gate then re-measured every claim fresh, closing GATE-03 and GATE-04 and completing Phase 6 and the milestone on all five ROADMAP success criteria.
 
 ---
+
+---
+
+## v2.1 — Maintenance/Cleanup
+
+**Shipped:** 2026-09-09
+**Phases:** 10, 11, 12, 13, 13.1, 14 (6 phases, 65 plans, 66 SUMMARYs)
+**Git range:** `v2.0`..`v2.1`, 391 commits
+**Requirements:** 15/15 satisfied and independently verified
+**Threats:** 658 registered across six phases, `threats_open: 0`
+**Audit:** `milestones/v2.1-MILESTONE-AUDIT.md` — `passed`
+**Known deferred items at close:** 1 (see STATE.md § Deferred Items)
+
+**Delivered:** the fail-open asymmetry v1.0 left open is closed, two controls that claimed more than
+they enforced now enforce, lint enforcement is true rather than asserted, governance coverage is
+complete, v1.0's ten remaining `tech_debt` items are triaged to zero pending, and every phase in the
+project now carries a `SECURITY.md`.
+
+### Key accomplishments
+
+1. **Envelope boundary agreement (Phase 10)** — the fail-open asymmetry closed and pinned by a
+   call-graph-closure derivation of the boundary surface, with five gap-closure plans after the
+   phase's own verification returned `gaps_found`.
+2. **Controls that actually enforce (Phase 11)** — claimed-but-absent controls made real. The
+   security audit later resolved 62 of 63 `mitigate` rows to real symbols by AST parse, the 63rd a
+   deliberate absence a threat requires to be absent: no phantom gate anywhere in the phase.
+3. **Lint enforcement made true (Phase 12)** — E501 selected and gated against a measured baseline
+   of 234 violations across 53 tracked files. Took two gap-closure waves; the first introduced five
+   new blocker-class fail-opens inside the very files that closed the originals.
+4. **Governance coverage (Phase 13)** — six CRITICAL fail-opens found by the phase's own review and
+   closed, each with a control observed RED against the unrepaired predicate first, and all 23
+   findings dispositioned.
+5. **v1.0 debt triaged to zero pending (Phase 14)** — 19 rows,
+   `{'already-closed-deliberately': 9, 'discharged': 8, 'accept': 2}`. Required four gap-closure
+   waves; each shipped a fresh instance of the phase's own named defect class.
+6. **Evidence anchors made durable (Phase 13.1)** — the human decision D7-02 reserved was exercised
+   on 2026-09-07, and the seven tests pinning the pre-authorisation world were updated to pin a
+   stronger invariant.
+7. **Every phase given a SECURITY.md** — 442 threat rows verified at close, 13 found naming
+   mechanisms that did not enforce what they claimed, all 13 resolved. **Not one required an
+   implementation change.**
+
+### What this milestone is actually about
+
+Its own thesis, applied to itself: *a cited enforcing check must actually enforce.* The milestone
+kept catching itself violating that, and the record says so. Five Phase 10 threat rows cited a gate
+hard-pinned to Phase 6 that could not open a single Phase 10 file. Phase 14 needed four consecutive
+gap-closure waves. Phase 11's `nyquist_compliant` flag was set on evidence that never showed the
+figure it claimed.
+
+In every one of those cases **the underlying invariant held anyway** — which is precisely why they
+went unnoticed, and precisely the argument for CLAUDE.md's rule. "Nothing failed" was never
+evidence.
+
+### Known gaps at close
+
+None blocking. One deferred item (`14-UAT.md`, incomplete and built against a superseded
+verification), two permanently red tests under the developer's D2 acceptance, and a set of disclosed
+warnings carried with dispositions rather than silently closed. Full detail in
+`milestones/v2.1-ROADMAP.md` § *Milestone Summary*.

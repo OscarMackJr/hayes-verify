@@ -734,6 +734,20 @@ New decisions accumulate below this line as the next milestone executes.
 | ~~requirement~~ | ~~Portfolio Convergence (PORT-01..04)~~ | **SHIPPED as v2.0, 2026-09-03** — decomposed into 14 requirements, all verified | promoted 2026-09-01 |
 | milestone candidate | Maintenance / cleanup — 16 open Phase 9 review findings (WR-07 first), cross-phase GAP-1/GAP-2/WARNING-1, Phase 7's missing SECURITY.md, 11 undischarged v1.0 tech-debt items, and the CERT-03 certification decisions | Named at v2.0 close, not yet scoped | v2.0 close, 2026-09-03 |
 | judgement | D4-15, D5-13, D7-02 | Terminally declined, not pending — a question presented and declined is closed under D3-29/D4-15 semantics | 2026-08-31 / 2026-09-02 |
+| uat | `14-UAT.md` (Phase 14) | **Acknowledged and deferred at v2.1 close.** `status: testing`, 7 pending scenarios, untracked. Its own frontmatter records that it was built against `14-VERIFICATION.md` while that file was stale (`gaps_found` 8/10, 11 commits behind HEAD); the passing re-verification has since superseded that premise, so the partial UAT rests on evidence that no longer applies. Deferred rather than completed, because finishing it means rebuilding it against the current verification — fresh work, not a close step. | v2.1 close, 2026-09-09 |
+| ~~milestone candidate~~ | ~~Maintenance / cleanup~~ | **SHIPPED as v2.1, 2026-09-09** — scoped into 15 requirements across 6 phases, all verified. Every item this row named is discharged: the Phase 9 review findings, GAP-1/GAP-2/WARNING-1, Phase 7's missing SECURITY.md (and every other phase's), the v1.0 tech-debt items, and the CERT-03 decision. | promoted 2026-09-03 |
+
+**Pre-close artifact audit, v2.1 (2026-09-09).** `gsd-sdk query audit-open` reported 6 open items;
+**5 were false positives**, each verified individually rather than accepted:
+
+- *Phases 12 and 13 "verification gaps"* — both files read `status: passed` (7/7 and 4/4). The query
+  matches `gaps_found` anywhere in the frontmatter and was reading their deliberately-preserved
+  `re_verification.previous_status` field. A tool bug, not an open item.
+- *Three "incomplete" quick tasks* — `260828-cvw`, `260901-ejo`, `260903-os4` all have both a PLAN
+  and a SUMMARY. They carry no `status:` frontmatter key, which the query reports as `missing`.
+
+Only the `14-UAT.md` row above was genuine. Recorded here so a future reader does not re-litigate
+five phantom items, and so the audit-open bug is on record.
 
 **Pre-close audit note (2026-09-03).** `gsd-sdk query audit-open` flagged 2 quick tasks as
 incomplete at v2.0 close. Both are false positives and are **not** recorded as deferred:

@@ -94,6 +94,33 @@ All four target features shipped. See
 
 ## Current State
 
+**SHIPPED: v2.1 — Maintenance/Cleanup, 2026-09-09.** 6 phases (10, 11, 12, 13, 13.1, 14), 65 plans,
+391 commits since `v2.0`. All 15 requirements satisfied and independently verified; every phase
+carries a `VERIFICATION.md` reading `passed` and a `SECURITY.md` with `threats_open: 0` (658 threats
+registered). Milestone audit: `passed`. Archive: `.planning/milestones/v2.1-ROADMAP.md`.
+
+Delivered: the v1.0 fail-open asymmetry closed, two claimed-but-absent controls made real, lint
+enforcement made true against a measured 234-violation baseline, governance coverage completed, and
+v1.0's ten remaining `tech_debt` items triaged to zero pending. Phase 13.1 additionally made both
+floating evidence anchors durable under a dated developer authorisation — the only repository
+mutation in the milestone.
+
+**Carried into the next milestone, honestly rather than quietly:** two permanently red tests under
+the developer's D2 acceptance (`xfail`/`skip` deliberately refused); Phase 11's `nyquist_compliant`
+reverted to `false` and unevidenced, needing an amended condition plus a fresh full-suite budget;
+systemic threat-ID collisions such that **`T-<phase>-<n>` is not a key in this repository**; and an
+incomplete `14-UAT.md`. See STATE.md § Deferred Items and `milestones/v2.1-ROADMAP.md` §
+*Milestone Summary*.
+
+**The milestone's transferable lesson**, recorded because it recurred five times in six phases: a
+cited enforcing check must actually enforce, and *"nothing failed"* is not evidence that it does.
+The security audit at close found 13 threat rows naming mechanisms that did not enforce what they
+claimed — five citing a gate hard-pinned to a different phase entirely — and in every single case the
+underlying invariant held anyway. That is exactly why they survived undetected.
+
+<details>
+<summary>Previous — v2.1 in flight (superseded 2026-09-09)</summary>
+
 **In flight: v2.1 — Maintenance/Cleanup.** Phase 10 (Envelope Boundary Agreement) completed
 2026-09-04, discharging BOUNDARY-01..03: the coverage matrix and the certification gate now agree
 in both directions on what a well-formed envelope is, and check 4's arm is proven unreachable for
@@ -107,6 +134,8 @@ claiming "provably no second path", a comment claiming a helper could not be add
 per-module allowlist whose consumer flattened the direction away. Every one read exactly like a
 control. Phases 11–14 remain open; Phase 10 carries no `SECURITY.md`, which Phase 13 is scoped to
 address across all phases.
+
+</details>
 
 **Shipped: v2.0 — Portfolio Convergence (2026-09-03).** 3 phases, 24 plans, 41 tasks, 14/14
 requirements, discharging anchors PORT-01..04. A read-only federated assurance layer now reads all
@@ -174,6 +203,17 @@ All six shipped. See [`milestones/v1.0-ROADMAP.md`](./milestones/v1.0-ROADMAP.md
   via REF-01..03), proven by an 18-object byte-identity comparison bracketing a real full-layer run
 - ✓ Technical coverage matrix and certification behind a distinct portfolio gate — v2.0 (PORT-04,
   via CERT-01..03)
+- ✓ Envelope boundary agreement in both directions, check-4's arm proven unreachable by a named
+  test — v2.1 (BOUNDARY-01..03)
+- ✓ Two claimed-but-absent controls made real; no phantom gate remains in the phase, confirmed by
+  AST resolution of 62 of 63 mitigations — v2.1 (CONTROL-01..03)
+- ✓ Lint enforcement made true rather than asserted, against a measured baseline of 234 E501
+  violations across 53 tracked files — v2.1 (LINT-01..03)
+- ✓ Governance coverage complete, six CRITICAL fail-opens closed each with a control observed RED
+  first — v2.1 (GOV-01..04)
+- ✓ v1.0's ten remaining `tech_debt` items triaged: 19 rows, zero pending — v2.1 (DEBT-01/02)
+- ✓ Every phase in the project carries a `SECURITY.md` with `threats_open: 0` — v2.1 (the standard
+  GOV-01 argued for, finally applied to the milestone that argued it)
 
 All four v2.0 anchors are discharged in the strict sense this project defined: *an anchor is
 discharged when every requirement decomposing from it is verified*. All 14 were.
@@ -366,7 +406,7 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-09-03 opening milestone v2.1 (Maintenance/Cleanup), scoped to the debt v1.0 and
+*Last updated: 2026-09-09 after the v2.1 milestone*
 v2.0 closed over: the remaining fail-open asymmetry (GAP-1, W-2), two controls that claim more than
 they enforce (WARNING-1, GAP-2), lint enforcement that has never actually run (WR-07 and v1.0's W6),
 governance coverage (Phase 7's SECURITY.md, W-3, SUMMARY frontmatter), and a triage pass over v1.0's

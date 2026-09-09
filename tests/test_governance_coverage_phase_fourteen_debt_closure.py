@@ -65,6 +65,7 @@ import ast
 import fnmatch
 import inspect
 import re
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
@@ -133,35 +134,40 @@ def _fenced_line_mask(lines: list[str]) -> list[bool]:
     (`14-REVIEW-GAPCLOSURE.md` GC-01, this module's own copy of the checkpoint gate's defect --
     copying `tests/test_governance_coverage_phase_fourteen_checkpoint.py::_fenced_line_mask`'s
     **semantics**, never its code, per this module's self-containment design, declared fresh here):
-    a line whose stripped text is a run of three or more backtick characters followed by an info
-    string containing no backtick, or a run of three or more tilde characters followed by any info
-    string, OPENS a fence when none is open -- `_FENCE_OPEN_RE`'s two alternatives, the delimiter
-    run itself (never the whole matched line) supplying `fence_char`/`fence_len`.
+    a line whose stripped text is a run of 3+ backtick characters followed by an info
+    string containing no backtick, or a run of 3+ tilde characters followed by any info
+    string, OPENS a fence when none is open -- `_FENCE_OPEN_RE`'s two alternatives, the run
+    itself (never the whole matched line) supplying `fence_char`/`fence_len`.
 
     The **closer is bounded by GE-01 the same way the opener is bounded by GD-06** -- the
     CommonMark rule, load-bearing: a line CLOSES an open fence only if it matches
     `_FENCE_CLOSE_RE` on `line.rstrip()` -- 0-3 leading spaces, then a bare run of the *same* fence
     character of length greater than or equal to the opening run's length, then only trailing
-    spaces or tabs to end of line. Widening the closer to accept an info string would let a line
-    that never opened a fence close one -- the inversion direction `14-REVIEW-GAPCLOSURE.md` GC-01
-    exists to remove, where an unrecognised opener's own bare closer is misread as a fresh opener
-    and masks everything after it. A shorter or differently-charactered run than the opener is
-    ordinary fenced content, which is what makes nested fences of mismatched lengths resolve
-    correctly rather than closing the outer fence early. A fence left open at end of document
-    stays open for the rest of the document. Opener and closer are independently bounded to
-    CommonMark's 0-3-space limit, both matched on `line.rstrip()` -- a delimiter run indented four
-    or more spaces (or by a tab) is CommonMark code when no fence is open, and CommonMark content
-    when one is. `four_space_indent_is_code_not_a_fence` and
-    `four_space_indented_closer_does_not_close` in `_FENCE_SPEC_CASES` are the cases that fail if
-    either bound is removed; mutants M-06 and M-09 in `tests/test_governance_gate_mutation_kills.py`
-    are what prove those cases are load-bearing (GE-01, GE-12).
+    spaces or tabs to end of line; `indented_closer_still_closes` and
+    `four_space_indented_closer_does_not_close` in `_FENCE_SPEC_CASES` are the inclusive-edge and
+    exclusive-edge cases that fail if this bound is removed, and mutant M-09 in
+    `tests/test_governance_gate_mutation_kills.py` is what proves they are load-bearing. Widening
+    the closer to accept an info string would let a line that never opened a fence close one --
+    the inversion direction `14-REVIEW-GAPCLOSURE.md` GC-01 exists to remove, where an
+    unrecognised opener's own bare closer is misread as a fresh opener and masks everything after
+    it. A shorter or differently-charactered run than the opener is ordinary fenced content, which
+    is what makes nested fences of mismatched lengths resolve correctly rather than closing the
+    outer fence early. A fence left open at end of document stays open for the rest of the
+    document. Opener and closer are each independently bounded to CommonMark's leading-space
+    limit, both matched on `line.rstrip()`, so a delimiter run past that limit is CommonMark code
+    when no fence is open and CommonMark content when one is (GE-01, GE-12) -- see
+    `test_the_opener_and_closer_indentation_bounds_are_symmetric` for the behavioural proof that
+    needs no spec table at all.
 
     **Opener, bounded by GD-06.** Matched against `line.rstrip()`, never `line.strip()` -- a lone
-    indented delimiter line (four or more leading spaces, CommonMark CODE, not a fence opener) used
-    to be read as opening a fence that then stayed open until the next bare delimiter or end of
-    document, a phantom fence able to swallow a real row. Measured against the live corpus
-    (`<measured_facts>` item 3 of `14-13-PLAN.md`): the bound changes the computed mask on zero
-    lines across every `.md` file in the phase directory.
+    indented delimiter line, itself CommonMark code and not a fence opener, used to be read as
+    opening a fence that then stayed open until the next bare delimiter or end of document, a
+    phantom fence able to swallow a real row; `three_space_indented_fence` and
+    `four_space_indent_is_code_not_a_fence` in `_FENCE_SPEC_CASES` are the inclusive-edge and
+    exclusive-edge cases that fail if this bound is removed, and mutant M-06 in
+    `tests/test_governance_gate_mutation_kills.py` is what proves they are load-bearing. Measured
+    against the live corpus (`<measured_facts>` item 3 of `14-13-PLAN.md`): the bound changes the
+    computed mask on zero lines across every `.md` file in the phase directory.
     """
     mask = [False] * len(lines)
     fence_char: str | None = None
@@ -312,6 +318,230 @@ _FENCE_SPEC_CASES: tuple[tuple[str, tuple[str, ...], tuple[bool, ...]], ...] = (
         (True, True, True, True, True, False),
     ),
 )
+
+
+# ---- The structural check (Task 3): every claimed bound registered, exercised on both sides,
+# and no unregistered bound claim in either fence docstring -- see <the_structural_check> in
+# 14-14-PLAN.md. Declared fresh in this module's own namespace, not imported from the checkpoint
+# module's own copy.
+
+
+@dataclass(frozen=True)
+class DeclaredBound:
+    construct: str  # "opener" or "closer"
+    claim: str
+    inclusive_case: str
+    exclusive_case: str
+    verdict_offset: int
+
+
+_DECLARED_BOUNDS: tuple[DeclaredBound, ...] = (
+    DeclaredBound(
+        "opener",
+        "A fence OPENER is bounded to CommonMark's 0-3-space indentation limit (GD-06).",
+        "three_space_indented_fence",
+        "four_space_indent_is_code_not_a_fence",
+        verdict_offset=0,
+    ),
+    DeclaredBound(
+        "closer",
+        "A fence CLOSER is bounded to CommonMark's 0-3-space indentation limit (GE-01).",
+        "indented_closer_still_closes",
+        "four_space_indented_closer_does_not_close",
+        verdict_offset=1,
+    ),
+)
+
+_INCLUSIVE_DELIMITER_RE = re.compile(r"^ {3}(`{3,}|~{3,})")
+_EXCLUSIVE_DELIMITER_RE = re.compile(r"^(?: {4,}|\t)(`{3,}|~{3,})")
+
+
+def _spec_case(name: str) -> tuple[tuple[str, ...], tuple[bool, ...]] | None:
+    for case_name, lines, mask in _FENCE_SPEC_CASES:
+        if case_name == name:
+            return lines, mask
+    return None
+
+
+def _declared_bound_problems(bounds: tuple[DeclaredBound, ...]) -> list[str]:
+    """The checks Half 1 of the structural gate performs, factored out so both the real registry
+    and the non-vacuity leg's synthetic registry can be driven through the same logic."""
+    problems: list[str] = []
+    for bound in bounds:
+        inclusive = _spec_case(bound.inclusive_case)
+        exclusive = _spec_case(bound.exclusive_case)
+        if inclusive is None:
+            problems.append(
+                f"{bound.construct}: inclusive case {bound.inclusive_case!r} is not registered "
+                f"in _FENCE_SPEC_CASES -- a phantom citation"
+            )
+        if exclusive is None:
+            problems.append(
+                f"{bound.construct}: exclusive case {bound.exclusive_case!r} is not registered "
+                f"in _FENCE_SPEC_CASES -- a phantom citation"
+            )
+        if inclusive is None or exclusive is None:
+            continue
+        inc_lines, inc_mask = inclusive
+        exc_lines, exc_mask = exclusive
+        inc_idx = next(
+            (i for i, l in enumerate(inc_lines) if _INCLUSIVE_DELIMITER_RE.match(l)), None
+        )
+        exc_idx = next(
+            (i for i, l in enumerate(exc_lines) if _EXCLUSIVE_DELIMITER_RE.match(l)), None
+        )
+        if inc_idx is None:
+            problems.append(
+                f"{bound.construct}: inclusive case {bound.inclusive_case!r}'s own line data "
+                f"carries no delimiter at exactly 3 leading spaces"
+            )
+        if exc_idx is None:
+            problems.append(
+                f"{bound.construct}: exclusive case {bound.exclusive_case!r}'s own line data "
+                f"carries no delimiter at 4+ leading spaces or a tab"
+            )
+        if inc_idx is None or exc_idx is None:
+            continue
+        inc_verdict_idx = inc_idx + bound.verdict_offset
+        exc_verdict_idx = exc_idx + bound.verdict_offset
+        if inc_verdict_idx >= len(inc_mask) or exc_verdict_idx >= len(exc_mask):
+            problems.append(
+                f"{bound.construct}: verdict index out of range for "
+                f"{bound.inclusive_case!r}/{bound.exclusive_case!r}"
+            )
+            continue
+        if inc_mask[inc_verdict_idx] == exc_mask[exc_verdict_idx]:
+            problems.append(
+                f"{bound.construct}: {bound.inclusive_case!r} and {bound.exclusive_case!r} "
+                f"declare the SAME verdict for the delimiter under test -- a pair that agrees "
+                f"cannot satisfy the registry"
+            )
+    return problems
+
+
+def test_every_declared_bound_is_exercised_on_both_sides() -> None:
+    """Half 1 of the structural gate, declared fresh in this module's own namespace. For each
+    registered bound: (a) both named cases resolve to a member of `_FENCE_SPEC_CASES`; (b) the
+    inclusive case's own line data carries a delimiter at exactly the inclusive edge (3 spaces)
+    and the exclusive case's carries one at the exclusive edge (4+ spaces or a tab); (c) the two
+    cases' declared masks genuinely differ in the direction the bound predicts.
+
+    **Non-vacuity leg.** The same checks, driven over a synthetic registry entry naming a case
+    that does not exist, and over one whose "exclusive" case carries only a three-space
+    delimiter (`three_space_indented_fence`, reused deliberately) -- both must be rejected.
+    """
+    problems = _declared_bound_problems(_DECLARED_BOUNDS)
+    assert not problems, "\n".join(problems)
+
+    phantom_case_bound = DeclaredBound(
+        "opener", "synthetic", "does_not_exist_at_all", "four_space_indent_is_code_not_a_fence", 0
+    )
+    wrong_edge_bound = DeclaredBound(
+        "closer", "synthetic", "indented_closer_still_closes", "three_space_indented_fence", 1
+    )
+    phantom_problems = _declared_bound_problems((phantom_case_bound,))
+    wrong_edge_problems = _declared_bound_problems((wrong_edge_bound,))
+    assert phantom_problems, "non-vacuity: a phantom-cited case must be rejected"
+    assert wrong_edge_problems, (
+        "non-vacuity: an 'exclusive' case carrying only a 3-space (inclusive-edge) delimiter "
+        "must be rejected"
+    )
+
+
+_BOUND_QUANTIFIER_RE = re.compile(
+    r"\b(0-3|0 to 3|four or more|4 or more|three or more|up to three)\b", re.IGNORECASE
+)
+_CONSTRUCT_WORD_RE = re.compile(r"\b(opener|closer|delimiter|fence)\b", re.IGNORECASE)
+_INDENT_INVARIANCE_RE = re.compile(
+    r"\b(identical|identically)\b|the same way|the same as|no different", re.IGNORECASE
+)
+_INDENT_WORD_RE = re.compile(r"\bindent", re.IGNORECASE)
+
+
+def _sentences_of(text: str) -> tuple[str, ...]:
+    return tuple(piece.strip() for piece in re.split(r"(?<=[.!?])\s+", text) if piece.strip())
+
+
+def _family_a_sentences(text: str) -> tuple[str, ...]:
+    return tuple(
+        s
+        for s in _sentences_of(text)
+        if _BOUND_QUANTIFIER_RE.search(s) and _CONSTRUCT_WORD_RE.search(s)
+    )
+
+
+def _family_b_sentences(text: str) -> tuple[str, ...]:
+    return tuple(
+        s
+        for s in _sentences_of(text)
+        if _INDENT_WORD_RE.search(s)
+        and _INDENT_INVARIANCE_RE.search(s)
+        and _CONSTRUCT_WORD_RE.search(s)
+    )
+
+
+def _registered_case_names(bounds: tuple[DeclaredBound, ...]) -> frozenset[str]:
+    names: set[str] = set()
+    for bound in bounds:
+        names.add(bound.inclusive_case)
+        names.add(bound.exclusive_case)
+    return frozenset(names)
+
+
+def _cites_a_registered_case(sentence: str, registered: frozenset[str]) -> bool:
+    cited = set(re.findall(r"`(\w+)`", sentence))
+    return bool(cited & registered)
+
+
+def test_no_unregistered_bound_claim_appears_in_the_fence_docstrings() -> None:
+    """Half 2 of the structural gate, declared fresh in this module's own namespace -- the
+    anti-drift half: every Family-A and Family-B sentence in the module docstring and in
+    `_fenced_line_mask`'s own docstring must cite, by name in backticks, at least one spec case
+    registered in `_DECLARED_BOUNDS`.
+
+    **The accepted residual, stated rather than concealed.** The two families do not exhaust every
+    conceivable prose bound claim -- a sentence phrased outside both patterns escapes. That
+    residual is accepted, and the rationale is that the *behavioural* symmetry gate
+    (`test_the_opener_and_closer_indentation_bounds_are_symmetric`) needs no prose parsing at all
+    and is the primary closure of the class this plan exists to close; this half is a second,
+    independent net over the failure mode that actually occurred four times. Both must be
+    recorded as independent, and neither may be cited as the other's justification -- the same
+    shape WR-02's and WR-10's residuals are documented in.
+
+    **Non-vacuity leg.** Two synthetic docstrings, one Family-A sentence and one Family-B
+    sentence, neither citing a case -- both must be flagged.
+    """
+    registered = _registered_case_names(_DECLARED_BOUNDS)
+    module_doc = __doc__ or ""
+    fn_doc = _fenced_line_mask.__doc__ or ""
+    offenders = []
+    for source_label, text in (
+        ("module docstring", module_doc),
+        ("_fenced_line_mask docstring", fn_doc),
+    ):
+        for sentence in _family_a_sentences(text) + _family_b_sentences(text):
+            if not _cites_a_registered_case(sentence, registered):
+                offenders.append(f"{source_label}: {sentence!r}")
+    assert not offenders, (
+        "a bound-quantifier or indentation-invariance sentence cites no registered spec case -- "
+        "a bound claimed in prose must name the case that fails if the bound is removed:\n"
+        + "\n".join(offenders)
+    )
+
+    synthetic_family_a = "A closer must be indented 0-3 spaces."
+    synthetic_family_b = "An indented delimiter is handled identically to an unindented one."
+    assert _family_a_sentences(synthetic_family_a) and not _cites_a_registered_case(
+        synthetic_family_a, registered
+    ), (
+        "non-vacuity: a synthetic Family-A sentence with no citation must be detectable and "
+        "flaggable"
+    )
+    assert _family_b_sentences(synthetic_family_b) and not _cites_a_registered_case(
+        synthetic_family_b, registered
+    ), (
+        "non-vacuity: a synthetic Family-B sentence with no citation must be detectable and "
+        "flaggable"
+    )
 
 
 # GE-02's mirror registry, declared fresh in this module's own namespace. Deliberately empty

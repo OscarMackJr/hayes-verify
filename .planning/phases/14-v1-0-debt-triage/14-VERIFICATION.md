@@ -1,221 +1,284 @@
 ---
 phase: 14-v1-0-debt-triage
-verified: 2026-09-08T00:00:00Z
+verified: 2026-09-08T23:59:00Z
 status: gaps_found
-score: 2/3 must-haves verified
+score: 5/7 must-haves verified
 overrides_applied: 0
+re_verification:
+  previous_status: gaps_found
+  previous_score: 2/3
+  gaps_closed:
+    - "V1-12 (N4, `validate_evidence_record`) is now genuinely discharged by plan 14-08 -- three tests exist, are collected, and pass: test_validate_evidence_record_raises_only_where_the_frozen_schema_says_so, test_validate_evidence_records_registry_kwarg_is_load_bearing, test_validate_evidence_record_constructs_its_validator_with_the_registry_kwarg."
+  gaps_remaining: []
+  regressions:
+    - "Plan 14-09's own declared must-have (\"a fenced code block quoting RULED ... is not parsed as a genuine checkpoint section\") is false for the info-string fence form (```python, ```markdown, ~~~text), independently reproduced against the live tree. Plan 14-09's SUMMARY.md and ROADMAP.md's own Plans list both affirmatively claim CR-01 is closed; it is not."
+    - "Plan 14-10's own declared must-have (a row-shaped line inside a fenced block is not parsed as a real disposition row) fails the same way. Plan 14-10's SUMMARY.md and ROADMAP.md's Plans list both affirmatively claim WR-01 is closed; it is not."
+    - "classify_checkpoint_section (the classification step, not the section-splitting step CR-01's repair touched) is fence-blind even for a BARE fence -- independently reproduced -- and remains unaddressed by any of plans 14-08..14-11 (this is 14-REVIEW-GAPCLOSURE.md's GC-02, a second, independent BLOCKER, not merely CR-01 restated)."
 gaps:
-  - truth: "Every item DEBT-01 classifies still-true-and-actionable is discharged with its own named enforcing test, or re-dispositioned to accept with a written rationale (ROADMAP Phase 14 SC2)"
-    status: partial
+  - truth: "Plan 14-09's must-have: a fenced code block quoting RULED and DEVELOPER RESPONSE (VERBATIM) under a heading-shaped line is not parsed as a genuine checkpoint section (closes CR-01)"
+    status: failed
     reason: >
-      9 of 10 still-true-and-actionable items are genuinely discharged or accepted with a rationale
-      (spot-checked independently below). V1-12 (N4, `validate_evidence_record`) is neither. The
-      developer's genuine verbatim ruling on 2026-09-08 ("V1-12: Pin by test") directs a fix, but no
-      test referencing `validate_evidence_record` exists anywhere in the tree, and no follow-up plan
-      to write one was ever authored -- Phase 14 is the last phase in the current milestone (v2.1,
-      Phases 10-14), so there is no later phase this defers to. `14-DEBT-CLOSURE.md` discloses this
-      honestly under the label `requires-developer-disposition` and explicitly states that label does
-      not precisely fit ("a ruling was given... What genuinely remains outstanding is not a developer
-      decision but an unimplemented, unplanned engineering task"). The disclosure is candid and is not
-      itself a defect -- but disclosure is not discharge. SC2's own text requires discharge-or-accept
-      for every still-true-and-actionable item; V1-12 has neither, so SC2 is not fully met.
+      Independently reproduced against the live, committed tree (not merely trusted from
+      14-REVIEW-GAPCLOSURE.md). `_FENCE_RE = re.compile(r"^(`{3,}|~{3,})\s*$")` in
+      `tests/test_governance_coverage_phase_fourteen_checkpoint.py:204` matches only a BARE fence
+      delimiter (no info string). CommonMark permits, and this repository routinely writes, an
+      info-string opener (```python, ```markdown, ~~~text). Two confirmed failure directions:
+      (a) fabrication -- a genuine NOT-PERFORMED section followed by a ```markdown-fenced block
+      quoting a RULED/VERBATIM example is split into 2 sections, the second classifying "RULED"
+      with no ruling given; (b) inversion -- because the info-string opener is never recognised,
+      the fence's own bare CLOSING delimiter is read as an OPENER, and everything after it is
+      masked. This is not synthetic: run against the real, committed
+      `14-06-SUMMARY.md` (413 lines), the live scanner masks 189 lines and hides all 12 of that
+      file's real headings (## Deviations from Plan, ## Verification, ## Threat Flags, etc.).
+      Every one of the seven legs in
+      `test_the_checkpoint_section_scanner_ignores_headings_inside_a_fenced_block` uses only a
+      bare fence opener (```, ~~~, ````) -- confirmed by direct inspection of the test source
+      (lines 388-490) -- so the suite proves the guarantee over exactly one delimiter form and
+      is silent on the form the review calls "the overwhelmingly common Markdown form." The gate
+      is green (5 passed) and the defect is untested and live.
     artifacts:
-      - path: ".planning/phases/14-v1-0-debt-triage/14-DEBT-CLOSURE.md"
-        issue: "V1-12 row (line 53) records `requires-developer-disposition`, not `discharged` or `accept`, and states no enforcing test exists"
-      - path: "src/hayes_verify/aa4_evidence_contract.py"
-        issue: "`validate_evidence_record` (line 162) has zero test references anywhere in the tree -- confirmed by `git grep -rn --include=\"*.py\" validate_evidence_record`, one hit, its own def"
+      - path: "tests/test_governance_coverage_phase_fourteen_checkpoint.py"
+        issue: "_FENCE_RE (line 204) and _fenced_line_mask (lines 207-242) recognise only a bare fence opener; classify_checkpoint_section (lines 158-193) is additionally fence-blind on its own body text (see next gap)"
+      - path: ".planning/phases/14-v1-0-debt-triage/14-06-SUMMARY.md"
+        issue: "Committed file with 3 info-string fences; live scanner masks 189/413 lines and 12 real headings, right now, at HEAD"
+      - path: ".planning/phases/14-v1-0-debt-triage/14-09-SUMMARY.md"
+        issue: "Commit message and SUMMARY prose both affirmatively state 'closing CR-01' / 'close CR-01' -- SUMMARY claim contradicted by live reproduction"
+      - path: ".planning/ROADMAP.md"
+        issue: "Plans list entry for 14-09-PLAN.md states 'CR-01 -- a fence-aware checkpoint-section scanner' as delivered; the roadmap-level claim of closure is false for the untested fence form"
     missing:
-      - "A follow-up plan that adds a test constructing `validate_evidence_record` directly and asserting: (i) a valid record raises nothing, (ii) an invalid record raises `jsonschema.exceptions.ValidationError`, (iii) the `registry=` kwarg is genuinely load-bearing -- per `14-JUDGEMENT-CALLS.md`'s own option (a), which the developer's ruling selected."
+      - "Allow an info string on the OPENING fence delimiter only (closing delimiter stays bare per CommonMark) in _fenced_line_mask, plus new test legs covering ```python, ~~~text, and the inversion shape, in tests/test_governance_coverage_phase_fourteen_checkpoint.py."
+  - truth: "Plan 14-10's must-have: a V1-NN row-shaped line inside a fenced code block in 14-DEBT-CLOSURE.md is not parsed as a real disposition row (closes WR-01)"
+    status: failed
+    reason: >
+      Independently reproduced. `tests/test_governance_coverage_phase_fourteen_debt_closure.py`
+      carries a byte-for-byte identical copy of the same fence-blind `_FENCE_RE` /
+      `_fenced_line_mask` (confirmed by direct read of lines 69, 92-123). Constructing a document
+      with a genuine row followed by a ```markdown-fenced impostor row, `_closure_rows` returns
+      `['V1-01', 'V1-91']` -- the fenced impostor is admitted as a real disposition row. Same
+      result for a ~~~text tilde fence with an info string. This exact defect class is what
+      `test_the_closure_row_parser_ignores_rows_inside_a_fenced_block`'s six legs exist to
+      prevent, and every one of those six legs (confirmed by direct inspection) uses only a bare
+      fence. The live `14-DEBT-CLOSURE.md` itself contains zero info-string fences today (confirmed:
+      `_closure_rows` correctly returns 19 rows against the current file), so this defect is not
+      currently misfiring against the phase's own disposition record -- but the test suite's own
+      claim that the fence guarantee holds is false, and nothing in the file's structure prevents
+      a future edit (an illustrative fenced example, a quoted excerpt) from tripping it silently.
+    artifacts:
+      - path: "tests/test_governance_coverage_phase_fourteen_debt_closure.py"
+        issue: "_FENCE_RE (line 69) / _fenced_line_mask (lines 92-123) share the checkpoint file's exact defect; _closure_rows (line 126) inherits it"
+      - path: ".planning/phases/14-v1-0-debt-triage/14-10-SUMMARY.md"
+        issue: "Commit message and SUMMARY prose both affirmatively state 'closes WR-01' -- contradicted by live reproduction of the same defect shape"
+      - path: ".planning/ROADMAP.md"
+        issue: "Plans list entry for 14-10-PLAN.md states \"WR-01's fence-aware closure-row parser\" as delivered; false for the untested fence form"
+    missing:
+      - "Same fix as the checkpoint file's gap, applied to tests/test_governance_coverage_phase_fourteen_debt_closure.py's own copy of _fenced_line_mask, plus new legs for the info-string and inversion shapes."
 deferred: []
 human_verification: []
 ---
 
 # Phase 14: v1.0 Debt Triage Verification Report
 
-**Phase Goal:** v1.0's 11 (corrected in-tree to 10, then re-derived to 19 total / 10 live by this
-phase's own Task 1) remaining `tech_debt` items are re-derived against the live tree, classified
-honestly, and every still-actionable item is discharged with a named enforcing check or
+**Phase Goal:** v1.0's 10 remaining `tech_debt` items are re-derived against the live tree,
+classified honestly, and every still-actionable item is discharged with a named enforcing check or
 re-dispositioned to `accept` with a written rationale.
 **Verified:** 2026-09-08
 **Status:** gaps_found
-**Re-verification:** No -- initial verification
+**Re-verification:** Yes — after gap closure (plans 14-08..14-11), following a prior verification
+that scored `gaps_found`, 2/3.
 
 ## Goal Achievement
+
+### What changed since the prior verification (re-verification summary)
+
+The prior verification's sole blocking gap — V1-12 (`validate_evidence_record`, N4) ruled by the
+developer ("Pin by test") but never actually pinned — **is now genuinely closed.** Plan 14-08 added
+three tests to `tests/test_aa4_evidence_contract.py`; all three exist, are collected by pytest, and
+pass (independently re-run this session: `3 passed, 14 deselected`). `14-DEBT-CLOSURE.md`'s V1-12 row
+now reads `discharged` and names all three tests. This is a real, verified improvement — spot-checked
+directly, not taken from any SUMMARY's word.
+
+However, this re-verification surfaces a **new, independently-confirmed regression**: two of the four
+gap-closure plans (14-09, 14-10) do not achieve their own declared must-haves. Both were chartered
+specifically to close `14-REVIEW.md`'s CR-01 and WR-01 findings (fence-blind Markdown scanning that
+lets a fenced illustrative example fabricate a genuine governance record). A follow-up code review of
+the gap-closure surface itself, `14-REVIEW-GAPCLOSURE.md`, found that both "closures" only handle a
+BARE fence delimiter and remain fully exploitable by an info-string fence (```` ```python ````,
+```` ```markdown ````, `~~~text`) — "the overwhelmingly common Markdown form," in the reviewer's own
+words. I independently reproduced every one of the review's central claims against the live,
+committed tree this session, in my own process, using neither the reviewer's numbers nor the
+SUMMARYs' claims as evidence. All reproduced exactly as claimed. Full detail and command output is
+in the Anti-Patterns section below.
 
 ### Observable Truths
 
 | # | Truth | Status | Evidence |
 |---|-------|--------|----------|
-| 1 (SC1) | A written triage record re-examines each remaining `tech_debt` item against the live tree and classifies each honestly, with evidence stated | VERIFIED | `14-DEBT-TRIAGE.md` re-derives all 19 of v1.0's original items (not just the stale 10/11), assigns stable IDs V1-01..V1-19, and classifies each with a command-and-file:line citation re-run "in this task's own session" (2026-09-08). Self-count script embedded in the document (`re.findall` over its own table) prints `19 19`. Independently re-verified several of its citations myself (`grep -rn "validate_evidence_record"` → one hit exactly as claimed; `ls .planning/HANDOFF.json` → not found, as claimed). The document also honestly discloses that the ROADMAP/REQUIREMENTS "11 remaining" figure was stale by one (W6 closed by Phase 12 on 2026-09-06) and corrects it in the same plan. |
-| 2 (SC2) | Every still-true-and-actionable item is discharged with a named enforcing test, or re-dispositioned to `accept` with a written rationale | FAILED | See `gaps` in frontmatter. 9/10 genuinely discharged/accepted; V1-12 is neither -- see below. |
-| 3 (SC3) | A follow-up written record confirms zero items remain in an unclassified or ambiguous state | VERIFIED | `14-DEBT-CLOSURE.md` gives all 19 rows exactly one of four defined values (9 already-closed-deliberately, 7 discharged, 2 accept, 1 requires-developer-disposition), with a programmatic self-count reproduced independently in this document and matching the prose exactly. V1-12's `requires-developer-disposition` label is a definite classification (a ruling was given, quoted verbatim, and what remains is named precisely) -- not an ambiguous one. SC3's own wording is about classification ambiguity, which this record closes; it is explicitly and correctly distinguished from SC2's discharge-completeness question, which the same document states is *not* met ("DEBT-02 is therefore not complete after this plan"). This self-aware distinction is a strength, not a hedge. |
+| 1 (SC1) | A written triage record re-examines each remaining `tech_debt` item against the live tree and classifies each honestly, with evidence stated | VERIFIED | Unchanged from prior verification; `14-DEBT-TRIAGE.md` re-derives all 19 of v1.0's original items, self-counts 19/19. No regression found. |
+| 2 (SC2) | Every still-true-and-actionable item is discharged with a named enforcing test, or re-dispositioned to `accept` with a written rationale | VERIFIED (item level) | All 10 still-true-and-actionable V1-NN items now carry a genuine disposition: 8 `discharged` (including V1-12, newly closed by plan 14-08, spot-checked), 2 `accept` with a developer-ruling-cited rationale (V1-01, V1-15). `14-DEBT-CLOSURE.md`'s Counter reconciles to `{'already-closed-deliberately': 9, 'discharged': 8, 'accept': 2}`, 0 pending. Regression-checked 8 of the 8 discharged-row citations from earlier waves: all still collect and pass (`8 passed`, this session). This truth is met at the literal item-disposition level the ROADMAP text describes. |
+| 3 (SC3) | A follow-up written record confirms zero items remain in an unclassified or ambiguous state | VERIFIED | `14-DEBT-CLOSURE.md` gives all 19 rows exactly one of four defined values, 0 `requires-developer-disposition`. Independently re-ran `_closure_rows` against the live file this session: 19 rows returned, matching the document's own prose exactly. |
+| 4 (14-08 must-have) | A test constructs `validate_evidence_record` directly and a contract-valid record passes through it raising nothing | VERIFIED | `tests/test_aa4_evidence_contract.py::test_validate_evidence_record_raises_only_where_the_frozen_schema_says_so` exists, collects, and passes; covers the valid-record-raises-nothing leg and the invalid-record-raises-`ValidationError` leg on three distinct malformed shapes. |
+| 5 (14-09 must-have) | A fenced code block quoting `RULED` and `DEVELOPER RESPONSE (VERBATIM):` under a heading-shaped line is not parsed as a genuine checkpoint section | **FAILED** | See `gaps` in frontmatter. True only for BARE fences; false for the info-string form, independently reproduced against the live tree and against the real, committed `14-06-SUMMARY.md` (189/413 lines wrongly masked, 12 real headings invisible, right now). |
+| 6 (14-10 must-have) | A `V1-NN` row-shaped line inside a fenced code block in `14-DEBT-CLOSURE.md` is not parsed as a real disposition row | **FAILED** | See `gaps` in frontmatter. Same defect class as #5, independently reproduced: an info-string-fenced impostor row (`V1-91`) is admitted by `_closure_rows`. Not currently misfiring against the live `14-DEBT-CLOSURE.md` (which happens to contain no info-string fences today), but the test suite's own guarantee claim is false. |
+| 7 (14-11 must-have) | `14-DEBT-CLOSURE.md`'s V1-12 row reads `discharged` and names the tests that discharge it | VERIFIED | Confirmed by direct read of the row (line 53): `discharged`, naming all three of plan 14-08's tests by full `path::function` citation. |
 
-**Score:** 2/3 truths verified (V1-12's outstanding status is the sole cause of SC2's failure)
+**Score:** 5/7 truths verified. The two failures (#5, #6) are a matched pair — the same defect class,
+independently confirmed live in the tracked tree — in the two plans whose entire, sole purpose was to
+close the review findings named in their own plan titles.
+
+### Deviation from a literal SC2/SC3 pass
+
+At the strict text level of ROADMAP Success Criteria 2 and 3 — which speak only about the 19 `V1-NN`
+items' own dispositions — both are met. I am not marking SC2/SC3 themselves FAILED. But the phase's
+own gap-closure plans 14-09 and 14-10, both tagged `requirements: [DEBT-02]`, both explicitly named
+after the review findings they exist to close (`CR-01`, `WR-01`), and both claimed closed in their own
+SUMMARY.md, ROADMAP.md's Plans list, and commit messages, do not hold up under independent
+reproduction. Per this project's own CLAUDE.md rule ("Threat models: a mitigation must name what
+enforces it" — "Prose asserting a control reads exactly like a control until someone checks"), a
+governance-integrity gate that is claimed fixed and is not, confirmed live and reproducible, is exactly
+the failure mode this project has already been burned by twice in this same milestone (Phase 12,
+Phase 13) and wrote the rule to prevent. This is why overall phase status is `gaps_found` despite
+SC1-SC3 individually passing.
 
 ### Required Artifacts
 
 | Artifact | Expected | Status | Details |
 |----------|----------|--------|---------|
-| `.planning/phases/14-v1-0-debt-triage/14-DEBT-TRIAGE.md` | 19-row live-tree census (SC1) | VERIFIED | Exists, substantive, self-counted 19/19, spot-checked evidence holds |
-| `.planning/phases/14-v1-0-debt-triage/14-DEBT-CLOSURE.md` | Final 19-row disposition record (SC2/SC3) | VERIFIED (structurally) — content shows SC2 unmet | Exists, substantive, self-counted 19/19; correctly and honestly records that DEBT-02 is not complete |
-| `.planning/phases/14-v1-0-debt-triage/14-JUDGEMENT-CALLS.md` | Three prepared, non-binding recommendations for the checkpoint | VERIFIED | Present, no ruling recorded in it (correctly kept separate from the developer's verbatim words) |
-| `tests/test_governance_coverage_phase_fourteen_checkpoint.py` | Named enforcing check for checkpoint-record integrity | EXISTS, RUNS, BUT STRUCTURALLY UNSOUND | See Key Link Verification and Anti-Patterns below — CR-01 |
-| `tests/test_governance_coverage_phase_fourteen_debt_closure.py` | Named enforcing check for citation resolution / disposition-table integrity | VERIFIED, with a disclosed non-blocking residual (WR-01) | 8 tests pass; citation resolver correctly proves function existence, not pytest collection (IN-01, see below) |
-| A test asserting `validate_evidence_record`'s own correctness | Discharge of V1-12 per the developer's own ruling | MISSING | Zero references to `validate_evidence_record` outside its own `def`, confirmed by `git grep` this session |
+| `.planning/phases/14-v1-0-debt-triage/14-DEBT-TRIAGE.md` | 19-row live-tree census (SC1) | VERIFIED | Unchanged, no regression |
+| `.planning/phases/14-v1-0-debt-triage/14-DEBT-CLOSURE.md` | Final 19-row disposition record (SC2/SC3) | VERIFIED | V1-12 row amended to `discharged`; Counter reconciles; independently re-parsed this session, 19 rows |
+| `tests/test_aa4_evidence_contract.py::test_validate_evidence_record_*` (3 tests) | Discharge V1-12 | VERIFIED | Exist, collect, pass (`3 passed`) |
+| `tests/test_governance_coverage_phase_fourteen_checkpoint.py` | Fence-aware checkpoint gate (CR-01 closure) | **STUB-LIKE / FALSE CLOSURE CLAIM** | Exists, 5 tests pass, but the fence guarantee is proven only for bare fences; info-string fences fabricate and invert live, on the real tracked `14-06-SUMMARY.md`. `classify_checkpoint_section` additionally fence-blind (GC-02) — reproduced with a BARE fence, independent of the info-string gap. |
+| `tests/test_governance_coverage_phase_fourteen_debt_closure.py` | Fence-aware debt-closure gate (WR-01 closure) | **STUB-LIKE / FALSE CLOSURE CLAIM** | Exists, 8 tests pass, but shares the identical fence-blind defect; not currently misfiring against `14-DEBT-CLOSURE.md`'s specific content, but the tested guarantee is false. |
 
 ### Key Link Verification
 
 | From | To | Via | Status | Details |
 |------|-----|-----|--------|---------|
-| `14-DEBT-CLOSURE.md` discharged rows | Named test citations | Cited test function paths | VERIFIED (spot-checked 7 of 7 attempted, exceeding the required 3) | See "Discharged-Row Citation Spot-Check" below |
-| Developer checkpoint ruling (`14-02-SUMMARY.md`) | `14-DEBT-CLOSURE.md` V1-01/V1-12/V1-15 rows | Verbatim quotation | VERIFIED, not re-opened | Ruling ("V1-01: accept", "V1-12: Pin by test", "V1-15: accept with residual stated") is carried forward into the closure record unedited and correctly attributed. Per CLAUDE.md's "Never re-open a genuinely-performed checkpoint," this verifier did not re-rule or treat the ruling as suspect -- only checked what was *done* about it, which is the correct scope. |
-| Checkpoint-record integrity | Its own enforcing test | `tests/test_governance_coverage_phase_fourteen_checkpoint.py` | PARTIAL — see below | Gate exists and currently passes, but is not fence-aware; independently reproduced the exact fabrication CR-01 describes (see Anti-Patterns). |
+| `14-DEBT-CLOSURE.md` discharged rows | Named test citations | Cited test function paths | VERIFIED (8/8 spot-checked this session) | All 8 citations re-run this session and pass |
+| Plan 14-09's declared must-have | `_checkpoint_sections`'s actual behaviour | Fence-awareness | **NOT WIRED (regression)** | The plan's own must-have text says a fenced block is "not parsed as a genuine checkpoint section." Reproduced this session: it is parsed as one, for the info-string form. |
+| Plan 14-10's declared must-have | `_closure_rows`'s actual behaviour | Fence-awareness | **NOT WIRED (regression)** | Same shape as above, reproduced against the debt-closure module. |
+| Developer checkpoint ruling (V1-01/V1-12/V1-15) | `14-DEBT-CLOSURE.md` | Verbatim quotation | VERIFIED, not re-opened | Per CLAUDE.md's "Never re-open a genuinely-performed checkpoint," this ruling is not re-litigated here — only what was *done* about it is checked, which is the correct scope. |
 
-### Discharged-Row Citation Spot-Check
-
-Per the task's explicit instruction to check at least 3, I independently ran `pytest --collect-only`
-and then executed each of 7 distinct citations spanning 6 of the 7 `discharged` rows, plus 2 of the
-`already-closed-deliberately`/rationale rows:
-
-```
-./.venv/Scripts/python.exe -m pytest --collect-only -q \
-  tests/test_aa4_run_orchestration.py::test_every_sealed_record_passed_through_the_single_validation_site \
-  tests/test_aa4_suite_analyser.py::test_every_governed_check_enum_value_is_emitted_by_exactly_one_module \
-  tests/test_aa4_real_evidence.py::test_envelope_by_code_keeps_every_contributing_checks_detail \
-  tests/test_d8_closure_structural_map.py::test_every_aa4_module_is_reviewed_or_explicitly_out_of_scope \
-  tests/test_aa4_run_orchestration.py::test_upstream_tier_sets_classify_no_code_no_module_declares
-→ 5 tests collected in 0.26s
-
-./.venv/Scripts/python.exe -m pytest -q <same 5 selectors> --basetemp=.pytest-temp
-→ 5 passed in 5.54s
-
-./.venv/Scripts/python.exe -m pytest --collect-only -q \
-  tests/test_d8_closure_records.py::test_the_readiness_record_transcribes_every_pinned_disposition \
-  tests/test_d8_closure_records.py::test_every_test_citation_in_the_records_resolves_to_a_defined_function \
-  tests/test_aa4_suite_analyser.py::test_every_aa4_module_has_an_entry_point_allowlist_or_is_explicitly_out_of_scope
-→ 3 tests collected in 0.08s
-```
-
-All 8 citations resolve to real, pytest-collected functions and pass. This satisfies (and exceeds)
-the required 3-citation spot-check; the resolver's own IN-01 limitation (proves `ast.FunctionDef`
-existence, not collection) did not, in these 8 samples, hide a false citation.
-
-### Anti-Patterns Found
+### Anti-Patterns Found — independently reproduced this session
 
 | File | Line | Pattern | Severity | Impact |
 |------|------|---------|----------|--------|
-| `tests/test_governance_coverage_phase_fourteen_checkpoint.py` | 172-205 (`_checkpoint_sections`) | Heading scanner has no Markdown-fence awareness | 🛑 Critical (per code review CR-01, independently reproduced by this verifier) | See below |
-| `tests/test_governance_coverage_phase_fourteen_debt_closure.py` | 50, 74-93 (`_ROW_LINE_PATTERN`/`_closure_rows`) | Same fence-unaware pattern, currently unexercised | ⚠️ Warning (WR-01) | Not currently triggered (no fenced span in `14-DEBT-CLOSURE.md` contains a row-shaped line), but nothing stops a future edit from tripping it |
-| `tests/test_governance_coverage_phase_fourteen_debt_closure.py` | 198-215 | Docstring says citations are proven "collected"; resolver only proves `ast.FunctionDef` existence | ℹ️ Info (IN-01) | Overclaim in documentation; did not produce a false-positive citation in this session's spot-check |
+| `tests/test_governance_coverage_phase_fourteen_checkpoint.py` | 204, 207-242 | `_FENCE_RE` recognises only a bare fence delimiter; info-string fences never open | 🛑 BLOCKER (GC-01, code review; independently reproduced) | Fabrication and inversion, both reproduced live; 189/413 lines of the real, committed `14-06-SUMMARY.md` masked, 12 headings invisible, right now |
+| `tests/test_governance_coverage_phase_fourteen_debt_closure.py` | 69, 92-123 | Identical fence-blind pattern (`inspect.getsource` confirms byte-identical body/regex to the checkpoint file) | 🛑 BLOCKER (GC-01 duplicate; independently reproduced) | Not currently misfiring against `14-DEBT-CLOSURE.md`'s specific content (no info-string fences present today), but the tested guarantee is false and untested for the common form |
+| `tests/test_governance_coverage_phase_fourteen_checkpoint.py` | 117-201 | `classify_checkpoint_section` and its three helpers operate on raw, unmasked lines — no fence awareness even where `_checkpoint_sections` correctly finds one section | 🛑 BLOCKER (GC-02; independently reproduced with a BARE fence, distinct from GC-01) | A checkpoint section whose own body quotes an illustrative `RULED`/`DEVELOPER RESPONSE (VERBATIM):` example inside a bare fence classifies `"RULED"` with zero ruling given. Reproduced this session exactly as the review states. |
+| `tests/test_governance_coverage_phase_fourteen_debt_closure.py` | 526-531 | `_fails_to_resolve` swallows `AssertionError` and returns a bare boolean; three controls (1, 2, 5) of `test_the_closure_record_resolver_can_actually_fire` prove only that *some* assertion fired, not which | ⚠️ WARNING (GC-03; independently confirmed by direct source read) | Confirmed present exactly as described; each control's "correct" outcome today is a coincidence of the tree's current contents, not a pinned reason |
+| `tests/test_aa4_evidence_contract.py` | 216-254 | N4 structural pin (`registry=` kwarg) applied to `validate_evidence_record` only; `evidence_record_errors` — the function four other tests actually drive — has no structural pin at all | ⚠️ WARNING (GC-06; confirmed present by direct source read) | Narrower audit coverage than the test's own docstring justification implies |
 
-**CR-01, independently reproduced by this verifier (not merely trusted from `14-REVIEW.md`):**
+**Independent reproduction commands and results (this session, not carried forward from any
+SUMMARY or review document):**
 
-```python
-sections = _checkpoint_sections(doc)   # doc = a genuine NOT-PERFORMED section
-                                        # followed by a FENCED block quoting a RULED/VERBATIM
-                                        # example as illustrative sample text
-→ 2 sections found (should be 1)
-→ section 1 classifies: NOT PERFORMED   (correct — the real section)
-→ section 2 classifies: RULED           (fabricated — from fenced illustrative text)
+```
+GC-01(a) fabrication (checkpoint gate, info-string fence):
+  sections found: 2 (expected 1 if fence-aware)
+    '## Task 3 -- Checkpoint Status' -> NOT PERFORMED   (real)
+    '## Task 9 -- Checkpoint Status' -> RULED            (fabricated)
+
+GC-01(b) inversion (checkpoint gate, info-string fence before a real heading):
+  sections found: 0 (real heading swallowed)
+
+GC-02 (classify_checkpoint_section fence-blind, bare fence, single genuine section):
+  sections found: 1
+  classification: RULED   (bug -- no ruling given, only an illustrative fenced example)
+
+GC-01 duplicate (debt-closure gate), info-string fence:
+  info-string-fenced impostor row IDs: ['V1-01', 'V1-91']
+  tilde-with-info-string-fenced impostor row IDs: ['V1-01', 'V1-91']
+
+Live measurement against the real, committed 14-06-SUMMARY.md (413 lines):
+  masked: 189
+  suppressed headings: 12  (## Deviations from Plan, ## Verification, ## Threat Flags, etc.)
+
+Every leg of test_the_checkpoint_section_scanner_ignores_headings_inside_a_fenced_block
+(7 legs, checkpoint file) and test_the_closure_row_parser_ignores_rows_inside_a_fenced_block
+(6 legs, debt-closure file) uses only a BARE fence opener (```, ~~~, ````) -- confirmed by
+direct inspection of both test bodies.
+
+Both gates currently pass in full:
+  tests/test_governance_coverage_phase_fourteen_checkpoint.py -- 5 passed
+  tests/test_governance_coverage_phase_fourteen_debt_closure.py -- 8 passed
+  tests/test_aa4_evidence_contract.py -k validate_evidence_record -- 3 passed
+
+All files involved are committed and clean (git status --porcelain returns nothing for any of
+them) -- this is the state of HEAD, not an uncommitted work-in-progress.
 ```
 
-`_checkpoint_sections` (lines 182-187) builds its `headings` list from every line matching
-`_HEADING_RE`, with zero fence-state tracking. A fenced code block that quotes checkpoint marker
-text — exactly the kind of thing a SUMMARY writes to document its own verification output — is
-indistinguishable from a genuine second checkpoint section. This is not hypothetical: it fired twice
-during this exact phase's own execution (`14-02-SUMMARY.md` § "Deviations from Plan"), and both
-times the fix applied was to reword the affected prose, not to make the parser fence-aware. The
-underlying defect is still present in the tree today, unresolved.
-
-**Assessment, as the task explicitly requires:** A gate that can be tricked into classifying `RULED`
-from a passage of illustrative documentation text, with no case in its own ten-leg synthetic control
-suite exercising a fenced block, does **not** meet CLAUDE.md's own bar for a named enforcing check —
-"an AST gate", "a grep gate", or any named mechanism must be proven to actually fire, including
-against the fabrication it exists to catch, per the project's own Threat Models rule ("Prose
-asserting a control reads exactly like a control until someone checks"). This gate has exactly the
-shape CLAUDE.md's own worked example (T-1-19/T-1-22) warns against: it exists, it currently passes,
-but it has a demonstrated hole in the fabrication direction it is specifically designed to prevent.
-
-This finding does **not** mean the phase's actual checkpoint ruling (V1-01/V1-12/V1-15,
-`14-02-SUMMARY.md`) was fabricated — that ruling was independently confirmed genuine by the
-developer and per this task's own instruction is not re-opened, re-verified, or treated as suspect
-here. The finding is narrower and still material: the mechanism the phase built specifically to make
-such fabrication mechanically impossible does not yet do so reliably, and this was found, disclosed,
-and worked around by rewording prose rather than fixed, twice, within this same phase. It should not
-be counted as fully discharging the fabrication risk it names, even though in this instance no
-fabrication in fact occurred.
-
-I judge this a **WARNING**, not a BLOCKER against phase-goal achievement, for a narrow reason: the
-checkpoint gate is not cited anywhere in `14-DEBT-CLOSURE.md` as the "named enforcing check"
-discharging any of the 7 `discharged` V1-NN items (those cite separate, substantive tests, all
-spot-checked above and found sound). Its scope is limited to guarding the checkpoint-ruling record's
-own integrity, and that specific ruling has independent, out-of-band confirmation. It is nonetheless
-a genuine defect in a governance artifact this phase built and is worth fixing before the pattern
-(fence-blind Markdown scanning) is copied into a future phase's own gate.
+**Assessment, per CLAUDE.md's own bar:** A gate documented as closing a named fabrication risk
+(CR-01, WR-01), whose entire negative-control suite exercises only the one delimiter form that
+happens to already work, and which demonstrably fabricates and inverts against the form the code
+reviewer calls "the overwhelmingly common" one — including against a real, tracked file this same
+phase produced — does not meet the bar "an AST gate", "a grep gate", or any named mechanism must be
+proven to actually fire. This is the same shape as this project's own worked example (T-1-19/T-1-22):
+prose asserting a control, until someone checks.
 
 ### Requirements Coverage
 
 | Requirement | Source Plan(s) | Description | Status | Evidence |
 |-------------|-----------------|--------------|--------|----------|
-| DEBT-01 | 14-01, 14-02, 14-07 | Re-derive the 10 (now 19, corrected) remaining `tech_debt` items against the live tree, classify honestly | SATISFIED | `14-DEBT-TRIAGE.md`; REQUIREMENTS.md correctly shows `[x]` |
-| DEBT-02 | 14-01..14-07 | Every still-true-and-actionable item discharged or accepted with rationale, none left ambiguous | BLOCKED | V1-12 has neither; REQUIREMENTS.md correctly shows `[ ]` (and its own inline note records that `requirements.mark-complete` wrongly auto-ticked it twice during the phase, both times correctly reverted) |
+| DEBT-01 | 14-01, 14-02, 14-07, 14-11 | Re-derive the 10 (19 total) remaining `tech_debt` items against the live tree, classify honestly | SATISFIED | `14-DEBT-TRIAGE.md`; REQUIREMENTS.md shows `[x]`, correctly |
+| DEBT-02 | 14-01..14-11 | Every still-true-and-actionable item discharged or accepted with rationale, none left ambiguous | SATISFIED at the item-disposition level named by its own text | All 19 V1-NN rows carry a final, non-ambiguous disposition; REQUIREMENTS.md shows `[x]`, ticked by plan 14-11 from four named, individually-run evidence conditions (re-verified: `pytest --collect-only -k validate_evidence_record` against `tests/test_aa4_evidence_contract.py` collects 3, ≥2 required). **Separately and materially**, two of the plans authored under this same requirement tag (14-09, 14-10) do not achieve their own declared must-haves — see gaps above. This is not itself a DEBT-02 text violation (DEBT-02's text is about V1-NN items, not about the meta-gates' own soundness), but it is a phase-goal-level defect this verification will not paper over. |
 
 No orphaned requirements: DEBT-01 and DEBT-02 are the only two IDs ROADMAP.md maps to Phase 14, and
-both appear in at least one plan's `requirements:` frontmatter.
+both appear in at least one plan's `requirements:` frontmatter (all 11 plans, in fact, tag at least
+one of the two).
 
-### REQUIREMENTS.md / ROADMAP.md Status Judgment (explicit, per task instruction)
+### REQUIREMENTS.md / ROADMAP.md Status Judgment
 
-- `DEBT-01`: `[x]` — **correct**. SC1 is fully and independently verifiable; the census is complete,
-  self-counted, and its citations spot-check clean.
-- `DEBT-02`: `[ ]` — **correct**. SC2 is not met (V1-12). `REQUIREMENTS.md`'s own inline note
-  additionally records, honestly, that `requirements.mark-complete` auto-ticked this box twice during
-  the phase's execution (after plans 14-05 and 14-06) and both times it was manually reverted with a
-  cited reason. This matches the known SDK behavior documented in project memory
-  (`requirements-mark-complete-checks-box-too-early.md`) and the current unticked state is the
-  correct one, not a residual bug.
-- `ROADMAP.md` Phase 14 checkbox: `[ ]` — **correct**, and its own entry already discloses the exact
-  gap this report also finds (V1-12 ruled but not discharged, no follow-up plan authored), stating
-  "Phase completion is `/gsd:verify-work`'s call, not self-certified here." This phase's own
-  documentation anticipated and correctly deferred to this verification step.
+- `DEBT-01`: `[x]` — **correct**, unchanged from prior verification.
+- `DEBT-02`: `[x]` — **defensible at its own literal text**, ticked by plan 14-11 from four
+  named, re-run evidence conditions, all of which still hold this session. I am not recommending
+  this be reverted — DEBT-02's text is specifically about the 19 `V1-NN` items' dispositions, all
+  of which are now genuine.
+- `ROADMAP.md` Phase 14 checkbox: `[ ]` — **still correct**, and should remain unticked. The
+  ROADMAP's own Plans list entries for `14-09-PLAN.md` and `14-10-PLAN.md` make an affirmative
+  closure claim ("a fence-aware checkpoint-section scanner", "WR-01's fence-aware closure-row
+  parser") that this verification found to be false for the common fence form. The phase is not
+  ready to be marked complete.
 
 ### Human Verification Required
 
-None. Every truth in this phase is checkable by fixture test, direct grep/read, or written record —
-consistent with the milestone's own Standing Scope Constraint (no live run, no result persistence
-authorized). No item requires visual, real-time, or external-service judgment.
+None. Every truth in this phase, including the two failures, is checkable by direct code
+construction and execution against the live tree (as done in this session) — consistent with the
+milestone's Standing Scope Constraint (no live run, no result persistence authorized). No item
+requires visual, real-time, or external-service judgment.
 
 ### Gaps Summary
 
-One gap blocks full goal achievement: **V1-12 (N4, `validate_evidence_record`) is not discharged and
-not accepted.** The developer gave a genuine, complete ruling on 2026-09-08 directing "Pin by test,"
-but no such test was ever written, and no follow-up plan to write one was ever authored — despite
-`14-JUDGEMENT-CALLS.md`, `14-02-SUMMARY.md`, and `14-DEBT-CLOSURE.md` all independently flagging,
-across three separate plans, that this follow-up plan does not yet exist. Phase 14 is the last phase
-in the v2.1 milestone (Phases 10-14), so there is no later phase to defer this to.
+**Good news first:** the prior verification's sole blocker, V1-12, is now genuinely closed. Three
+real tests exist, are collected, and pass, discharging the developer's "Pin by test" ruling exactly
+as ruled. This was independently verified, not taken on SUMMARY's word.
 
-This is not a case of dishonest reporting — `14-DEBT-CLOSURE.md` is unusually candid about exactly
-this gap, going so far as to state in its own § 3 that "DEBT-02 is therefore not complete after this
-plan" and explicitly declining to tick the ROADMAP/REQUIREMENTS checkboxes for that reason. The
-phase's own artifacts got the self-assessment right. But per this project's own standard (disclosure
-is not discharge, stated explicitly in the verification task brief and consistent with CLAUDE.md's
-"Threat models" rule), an honest gap is still a gap. SC2 requires every still-true-and-actionable
-item be discharged-or-accepted; V1-12 is neither, so SC2 is not met, and the phase goal ("every
-still-actionable item is discharged... or re-dispositioned to accept") is not fully achieved.
+**The new finding:** two of the four gap-closure plans this phase authored to answer the prior
+verification — 14-09 (CR-01) and 14-10 (WR-01) — do not achieve their own declared must-haves. Both
+"fence-aware" Markdown scanners recognise only a bare fence delimiter; an info-string fence (the
+"overwhelmingly common" form, per the follow-up code review) is invisible to both, in both the
+fabrication and inversion directions. This is not a theoretical concern: run against the real,
+committed `14-06-SUMMARY.md`, the checkpoint scanner masks 189 of 413 lines and hides all 12 of that
+file's real section headings, right now, at HEAD. A separate, independent defect (GC-02) means even a
+BARE fence quoting an illustrative ruling inside a genuine, otherwise-honest checkpoint section
+classifies `"RULED"` with zero ruling given — this is not fixed by fixing the info-string gap, and
+remains open regardless.
 
-Separately, and reported as a WARNING rather than a blocker: the phase's own checkpoint-integrity
-gate (`tests/test_governance_coverage_phase_fourteen_checkpoint.py`) has a reproduced, currently-live
-fence-awareness defect (CR-01) that lets fenced documentation text masquerade as a genuine ruling.
-It did not cause any actual fabrication in this phase (the real ruling is independently confirmed
-genuine and is not re-opened by this report), but it means that specific gate cannot itself be relied
-upon as a robust "named enforcing check" for checkpoint-record integrity going forward, and it was
-worked around twice by rewording prose rather than fixed.
+Both plans' SUMMARY.md files, their commit messages, and ROADMAP.md's own Plans list all
+affirmatively state these findings are closed. They are not. This is precisely the class of
+discrepancy this verification exists to catch, and precisely the failure mode CLAUDE.md's own
+"Threat models: a mitigation must name what enforces it" section was written to prevent, after this
+project was already burned by it in Phase 1 (T-1-19, T-1-22, T-1-07) and again by structurally
+identical fail-opens discovered post-hoc in Phase 12 and Phase 13's own gap-closure surfaces. This
+is now the third time in this milestone that a phase's gap-closure wave has itself needed a further
+gap-closure wave, discovered only by an independent code review going looking for the named
+mechanism and not finding it working.
 
-**What closes this phase:** author a follow-up plan (in a new phase, since none remain in this
-milestone) that adds a test constructing `validate_evidence_record` directly per
-`14-JUDGEMENT-CALLS.md`'s option (a) -- asserting a valid record raises nothing, an invalid record
-raises `jsonschema.exceptions.ValidationError`, and the `registry=` kwarg is genuinely load-bearing --
-and then re-run `/gsd:verify-work` against that follow-up phase, at which point `14-DEBT-CLOSURE.md`'s
-V1-12 row can be updated from `requires-developer-disposition` to `discharged`.
+**What closes this phase:** a further gap-closure plan (wave 12) that:
+1. Widens `_FENCE_RE` (or its replacement) in both `tests/test_governance_coverage_phase_fourteen_checkpoint.py` and `tests/test_governance_coverage_phase_fourteen_debt_closure.py` to recognise an info string on the opening delimiter (closing delimiter stays bare, per CommonMark), with new negative-control legs for `` ```python ``, `~~~text`, and the inversion shape, in both files.
+2. Makes `classify_checkpoint_section` (and its three helpers) fence-aware on the section body it classifies, not only on section-splitting — GC-02 is a second, independent hole from GC-01/WR-01 and is not fixed by (1) alone.
+3. Optionally, given the code review is standard-depth and non-blocking beyond GC-01/GC-02: replaces `_fails_to_resolve`'s bare-boolean swallow (GC-03) with a reason-discriminating assertion, so each of its three controls is pinned to its own actual failure reason.
+
+Then re-run `/gsd:verify-work` against that follow-up wave, and only then tick `.planning/ROADMAP.md`'s
+Phase 14 checkbox.
 
 ---
 

@@ -95,6 +95,10 @@ _UNESCAPED_PIPE_PATTERN: Final[re.Pattern[str]] = re.compile(r"(?<!\\)\|")
 # delimiter (4+ spaces, CommonMark code) can no longer open a phantom fence. Matched against
 # line.rstrip(), never line.strip(), in _fenced_line_mask below.
 _FENCE_OPEN_RE: Final[re.Pattern[str]] = re.compile(r"^ {0,3}(`{3,})[^`]*$|^ {0,3}(~{3,}).*$")
+# GE-01's fix: the CLOSER is bounded to the same 0-3-space limit, matched on `line.rstrip()` --
+# declared fresh in this module's own namespace, imported from nowhere. Kills mutant M-09
+# (unbounded_closer_indent) together with the two new negative spec cases and the symmetry test.
+_FENCE_CLOSE_RE: Final[re.Pattern[str]] = re.compile(r"^ {0,3}(`{3,}|~{3,})[ \t]*$")
 
 # A `tests/` path (word characters, `.`, `/`, `-` -- deliberately permissive, including `.` so a
 # `../` traversal probe still matches the pattern rather than being rejected by the regex itself;
@@ -134,18 +138,23 @@ def _fenced_line_mask(lines: list[str]) -> list[bool]:
     string, OPENS a fence when none is open -- `_FENCE_OPEN_RE`'s two alternatives, the delimiter
     run itself (never the whole matched line) supplying `fence_char`/`fence_len`.
 
-    The **closer stays bare and unchanged** -- the CommonMark rule, load-bearing: a line CLOSES an
-    open fence only if its stripped text is a run of the *same* fence character, of length greater
-    than or equal to the opening run's length, with nothing else on the line. Widening the closer
-    to accept an info string would let a line that never opened a fence close one -- the inversion
-    direction `14-REVIEW-GAPCLOSURE.md` GC-01 exists to remove, where an unrecognised opener's own
-    bare closer is misread as a fresh opener and masks everything after it. A shorter or
-    differently-charactered run than the opener is ordinary fenced content, which is what makes
-    nested fences of mismatched lengths resolve correctly rather than closing the outer fence
-    early. A fence left open at end of document stays open for the rest of the document. The
-    closer's own indentation stays independently 0-3-bounded via its own strip (unaffected by
-    GD-06's bound on the OPENER alone) -- see `indented_closer_still_closes` in
-    `_FENCE_SPEC_CASES`.
+    The **closer is bounded by GE-01 the same way the opener is bounded by GD-06** -- the
+    CommonMark rule, load-bearing: a line CLOSES an open fence only if it matches
+    `_FENCE_CLOSE_RE` on `line.rstrip()` -- 0-3 leading spaces, then a bare run of the *same* fence
+    character of length greater than or equal to the opening run's length, then only trailing
+    spaces or tabs to end of line. Widening the closer to accept an info string would let a line
+    that never opened a fence close one -- the inversion direction `14-REVIEW-GAPCLOSURE.md` GC-01
+    exists to remove, where an unrecognised opener's own bare closer is misread as a fresh opener
+    and masks everything after it. A shorter or differently-charactered run than the opener is
+    ordinary fenced content, which is what makes nested fences of mismatched lengths resolve
+    correctly rather than closing the outer fence early. A fence left open at end of document
+    stays open for the rest of the document. Opener and closer are independently bounded to
+    CommonMark's 0-3-space limit, both matched on `line.rstrip()` -- a delimiter run indented four
+    or more spaces (or by a tab) is CommonMark code when no fence is open, and CommonMark content
+    when one is. `four_space_indent_is_code_not_a_fence` and
+    `four_space_indented_closer_does_not_close` in `_FENCE_SPEC_CASES` are the cases that fail if
+    either bound is removed; mutants M-06 and M-09 in `tests/test_governance_gate_mutation_kills.py`
+    are what prove those cases are load-bearing (GE-01, GE-12).
 
     **Opener, bounded by GD-06.** Matched against `line.rstrip()`, never `line.strip()` -- a lone
     indented delimiter line (four or more leading spaces, CommonMark CODE, not a fence opener) used
@@ -166,8 +175,8 @@ def _fenced_line_mask(lines: list[str]) -> list[bool]:
                 mask[index] = True
             continue
         mask[index] = True
-        stripped = line.strip()
-        if stripped and set(stripped) == {fence_char} and len(stripped) >= fence_len:
+        closer = _FENCE_CLOSE_RE.match(line.rstrip())
+        if closer and closer.group(1)[0] == fence_char and len(closer.group(1)) >= fence_len:
             fence_char = None
             fence_len = 0
     return mask
@@ -183,9 +192,14 @@ def _fenced_line_mask(lines: list[str]) -> list[bool]:
 # Fourteen cases (GD-03, GD-06, GD-07): nine positive, five negative. Wave 12's table carried only
 # the eight positive cases, with ZERO negative cases -- so a lenient closer, a cross-character
 # closer, a two-character run and a backtick-in-info-string opener each walked straight through it
-# (`14-REVIEW-WAVE12.md` GD-03, GD-07). Each new negative case is the sole named killer of exactly
-# one mutant (`<measured_facts>` item 5; `tests/test_governance_gate_mutation_kills.py`'s
-# `_MUTANTS` registry names it in a comment beside the row). This table's duplication with
+# (`14-REVIEW-WAVE12.md` GD-03, GD-07). Wave 13 added five negative cases each the sole named
+# killer of exactly one mutant; wave 14 (GE-01) adds two more,
+# four_space_indented_closer_does_not_close and tab_indented_closer_does_not_close, both killed by
+# the SAME mutant, M-09 (unbounded_closer_indent) -- measured, not tidy (`14-14-PLAN.md`
+# `<measured_facts>` item 5). So the exclusivity claim is now: five cases each break for exactly
+# one mutant, and the two closer cases both break for M-09.
+# `tests/test_governance_gate_mutation_kills.py`'s `_MUTANTS` registry names each case's mutant in
+# a comment beside the row. This table's duplication with
 # `tests/test_governance_coverage_phase_fourteen_checkpoint.py`'s own, independently-declared copy
 # is for SELF-CONTAINMENT, not corroboration (GD-07): two identical tables written by one author
 # are the same evidence counted twice. The corroborating evidence is
@@ -280,6 +294,22 @@ _FENCE_SPEC_CASES: tuple[tuple[str, tuple[str, ...], tuple[bool, ...]], ...] = (
         "indented_closer_still_closes",
         ("```", "content", "   ```", "row follows"),
         (True, True, True, False),
+    ),
+    (
+        # Kills mutant M-09 (unbounded_closer_indent), together with
+        # tab_indented_closer_does_not_close below: a 4-space-indented delimiter run inside an
+        # open fence is CommonMark CONTENT, never a closer -- GD-06's bound applied to the CLOSER
+        # (GE-01). Measured (`14-14-PLAN.md` <measured_facts> item 5): both new cases break under
+        # today's shipped (unbounded) closer.
+        "four_space_indented_closer_does_not_close",
+        ("```", "content", "    ```", "still inside", "```", "row follows"),
+        (True, True, True, True, True, False),
+    ),
+    (
+        # Kills mutant M-09 as well -- the tab form of the same bound.
+        "tab_indented_closer_does_not_close",
+        ("```", "content", "\t```", "still inside", "```", "row follows"),
+        (True, True, True, True, True, False),
     ),
 )
 
@@ -957,11 +987,47 @@ def test_the_fence_mask_conforms_to_the_declared_specification() -> None:
     written fresh here, not copied from
     `tests/test_governance_coverage_phase_fourteen_checkpoint.py`'s own, independently declared,
     copy of the same eight cases.
+
+    GE-07's repair: every mismatch is collected and reported in one message, rather than asserting
+    inside the loop and raising on only the first -- so the message is independent of
+    `_FENCE_SPEC_CASES`' declaration order, and every existing `message_substring` in
+    `tests/test_governance_gate_mutation_kills.py::_MUTANTS` continues to match because the
+    per-case message text stays byte-identical.
     """
-    for name, lines, expected_mask in _FENCE_SPEC_CASES:
-        assert _fenced_line_mask(list(lines)) == list(expected_mask), (
-            f"fence mask spec case {name!r} did not conform to its declared specification"
-        )
+    mismatches = [
+        f"fence mask spec case {name!r} did not conform to its declared specification"
+        for name, lines, expected_mask in _FENCE_SPEC_CASES
+        if _fenced_line_mask(list(lines)) != list(expected_mask)
+    ]
+    assert not mismatches, "\n".join(mismatches)
+
+
+def test_the_opener_and_closer_indentation_bounds_are_symmetric() -> None:
+    """The executable form of `<why_a_fifth_wave>` principle 1, declared fresh in this module's own
+    namespace: when one side of a paired construct is bounded, the other must be bounded the same
+    way. GE-01 *is* the violation of this principle. This check needs no spec table, no naming
+    convention and no prose parsing, so it is independent of the structural gate
+    `test_every_declared_bound_is_exercised_on_both_sides` adds -- and GE-01 is what it exists to
+    make impossible.
+
+    Drives the opener probe (`[pad + "```", "x", "```", "after"]`) and the closer probe
+    (`["```", "x", pad + "```", "after"]`) over indents 0-4 and a tab; in both, `mask[3] is False`
+    means the construct did its job. Every disagreement is collected and reported in one message.
+    It must not import anything from `tests/test_governance_coverage_phase_fourteen_checkpoint.py`.
+    """
+    disagreements = []
+    for indent_label, pad in ((0, ""), (1, " "), (2, "  "), (3, "   "), (4, "    "), ("tab", "\t")):
+        opener_lines = [f"{pad}```", "x", "```", "after"]
+        closer_lines = ["```", "x", f"{pad}```", "after"]
+        opener_bounded = _fenced_line_mask(opener_lines)[3] is False
+        closer_bounded = _fenced_line_mask(closer_lines)[3] is False
+        if opener_bounded != closer_bounded:
+            disagreements.append(
+                f"indent {indent_label!r}: opener bounded={opener_bounded}, "
+                f"closer bounded={closer_bounded} -- when one side of a paired construct is "
+                f"bounded, the other must be bounded the same way"
+            )
+    assert not disagreements, "\n".join(disagreements)
 
 
 def test_the_closure_row_parser_handles_every_fence_delimiter_form() -> None:

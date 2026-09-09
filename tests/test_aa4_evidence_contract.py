@@ -107,6 +107,14 @@ def _import_targets(source_text: str, *, package: str = FIRST_PARTY) -> set[str]
     `test_the_import_target_extractor_resolves_relative_imports` is the direct unit test over all
     five forms, and the named killer of mutant M-08 (`drop_node_level`) in
     `tests/test_governance_gate_mutation_kills.py`.
+
+    **GE-11's stated bound.** `node.level`'s magnitude is ignored -- every relative import (level
+    1, 2, 3, ...) resolves against `package` as if it were level 1. Resolution is therefore exact
+    for a level-1 import in a module directly under `package`, and is a deliberate
+    over-approximation otherwise. This keeps the offender filter fail-closed (an over-resolved
+    target can only ADD a false-positive offender candidate, never hide a real one) and is
+    accepted rather than fixed: `hayes_verify` is flat, both scanned modules sit directly under
+    it, and `<measured_facts>` item 9 of `14-14-PLAN.md` measures no live false positive from it.
     """
     tree = ast.parse(source_text)
     targets: set[str] = set()
@@ -608,6 +616,13 @@ def test_the_import_target_extractor_resolves_relative_imports():
     `14-13-PLAN.md`; the named killer of mutant M-08 (`drop_node_level`,
     `tests/test_governance_gate_mutation_kills.py`) -- reverting `_import_targets` to ignore
     `node.level` makes this test fail.
+
+    GE-11's repair: the prior version asserted only `expected <= actual` (a subset), which cannot
+    see the over-resolution direction -- an `_import_targets` that unconditionally unioned in
+    `{"hayes_verify", "hayes_verify.contracts", ...}` would have passed unchanged. Two more legs,
+    each asserted individually: the first-party targets produced beyond `expected` must be empty
+    for every case above, and a source of only non-relative stdlib imports must resolve to no
+    first-party target at all.
     """
     cases = {
         "import hayes_verify.contracts\n": {"hayes_verify.contracts"},
@@ -628,6 +643,18 @@ def test_the_import_target_extractor_resolves_relative_imports():
             f"{source!r}: expected {expected} to be a subset of {actual} -- a relative import "
             f"form escaped resolution"
         )
+        over = {t for t in actual if t.startswith(FIRST_PARTY)} - expected
+        assert not over, (
+            f"{source!r}: over-resolved to first-party targets nothing in the source implies: "
+            f"{over}"
+        )
+
+    stdlib_only = _import_targets("import json\nfrom os import path\n")
+    stdlib_first_party = {t for t in stdlib_only if t.startswith(FIRST_PARTY)}
+    assert not stdlib_first_party, (
+        f"a non-relative stdlib-only source over-resolved to first-party targets: "
+        f"{stdlib_first_party}"
+    )
 
 
 def test_control_id_constant_is_the_contracts_prefix_form():

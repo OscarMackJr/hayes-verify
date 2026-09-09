@@ -99,6 +99,13 @@ def _import_targets(source_text: str, *, package: str = FIRST_PARTY) -> set[str]
     `from .x import y`) is visible to the offender filter rather than escaping it entirely.
     `test_the_import_target_extractor_resolves_relative_imports` is the direct unit test, and the
     named killer of mutant M-08 (`drop_node_level`, `tests/test_governance_gate_mutation_kills.py`).
+
+    **GE-11's stated bound.** `node.level`'s magnitude is ignored -- every relative import
+    resolves against `package` as if it were level 1. Resolution is therefore exact for a
+    level-1 import in a module directly under `package`, and is a deliberate over-approximation
+    otherwise, which keeps the offender filter fail-closed. Accepted rather than fixed:
+    `hayes_verify` is flat and both scanned modules sit directly under it (identical rationale to
+    `tests/test_aa4_evidence_contract.py`'s own copy of this bound).
     """
     tree = ast.parse(source_text)
     targets: set[str] = set()
@@ -153,6 +160,11 @@ def test_the_import_target_extractor_resolves_relative_imports():
     """GD-04. Direct unit test over five forms, mirroring the sibling test of the same name in
     `tests/test_aa4_evidence_contract.py`. Named killer of mutant M-08 (`drop_node_level`,
     `tests/test_governance_gate_mutation_kills.py`) in this file.
+
+    GE-11's repair (mirroring the sibling copy): the prior version asserted only a subset, which
+    cannot see over-resolution. Two more legs: the first-party targets beyond `expected` must be
+    empty for every case, and a non-relative stdlib-only source must resolve to no first-party
+    target.
     """
     cases = {
         "import hayes_verify.contracts\n": {"hayes_verify.contracts"},
@@ -173,6 +185,18 @@ def test_the_import_target_extractor_resolves_relative_imports():
             f"{source!r}: expected {expected} to be a subset of {actual} -- a relative import "
             f"form escaped resolution"
         )
+        over = {t for t in actual if t.startswith(FIRST_PARTY)} - expected
+        assert not over, (
+            f"{source!r}: over-resolved to first-party targets nothing in the source implies: "
+            f"{over}"
+        )
+
+    stdlib_only = _import_targets("import json\nfrom os import path\n")
+    stdlib_first_party = {t for t in stdlib_only if t.startswith(FIRST_PARTY)}
+    assert not stdlib_first_party, (
+        f"a non-relative stdlib-only source over-resolved to first-party targets: "
+        f"{stdlib_first_party}"
+    )
 
 
 # Deliberately excluded from the subprocess scan: this file monkeypatches `subprocess.run` and

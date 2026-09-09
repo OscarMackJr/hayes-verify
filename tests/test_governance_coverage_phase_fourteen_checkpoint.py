@@ -145,7 +145,17 @@ _FIELD_MARKERS: tuple[str, ...] = (
     VERBATIM_MARKER,
 )
 
-_HEADING_RE = re.compile(r"^ {0,3}(#{1,6})\s+(.*)$")
+# GE-10's widening: the text after the hashes is now optional, recognising CommonMark's EMPTY ATX
+# heading (a bare `##` on its own line) while still declining `#foo` (no separating whitespace).
+# Measured before adoption (`14-14-PLAN.md` Task 5): 0 newly recognised headings across every
+# `*-SUMMARY.md` in the phase directory, and the corpus-wide ruling census unchanged.
+_HEADING_RE = re.compile(r"^ {0,3}(#{1,6})(?:[ \t]+(.*))?$")
+
+# GE-09's repair: a line indented 4+ spaces, or by a tab, is CommonMark CODE, not paragraph prose
+# -- distinct from (and in addition to) a heading match. Used by `_has_nonempty_response_after`
+# to terminate a response paragraph on an indented line, the same fail-closed outcome the old
+# unanchored `startswith("#")` reached by accident for an indented "#" line specifically.
+_INDENTED_CODE_LINE_RE = re.compile(r"^(?: {4,}|\t)\S")
 
 
 def _marker_line_re(marker: str) -> re.Pattern[str]:
@@ -194,6 +204,16 @@ def _has_nonempty_response_after(section: str, marker: str) -> bool:
     GD-09's repair: both the marker's own occurrence and the "does this line open a *different*
     field marker" termination check now route through `_marker_line_re`, the same 0-3-space-bound,
     GC-13-lookahead pattern `_marker_line_present` uses, rather than a bare unanchored `startswith`.
+
+    GE-09's repair: the heading half of this same boundary was left, until this plan, as a bare
+    unanchored `stripped_following.startswith("#")` -- unbounded (a 4+-space-indented `#`,
+    CommonMark code, still terminated the paragraph) and matching `#foo`, which is not an ATX
+    heading in CommonMark at all. It diverged from `_HEADING_RE`, which GD-14 bound to 0-3 spaces
+    and (until GE-10's widening) required a separating space. The boundary now matches
+    `_HEADING_RE` against `following.rstrip()` -- the same module heading pattern, routed through
+    the same helper, so a genuine developer response whose first line opens with a hash (e.g.
+    `"#1 and #2 approved, ship it"`) is retained rather than discarded and reported malformed.
+
     The accepted residual this keeps, deliberately and unchanged: a genuine verbatim response that
     itself opens with a marker-shaped word (e.g. "RULED OUT the third option; approved the rest.")
     still terminates its own paragraph at that line and classifies `"DEFECT"`, fail-closed -- pinned
@@ -211,7 +231,16 @@ def _has_nonempty_response_after(section: str, marker: str) -> bool:
             return True
         for following in lines[index + 1 :]:
             stripped_following = following.strip()
-            if stripped_following.startswith("#"):
+            if _HEADING_RE.match(following.rstrip()):
+                break
+            if _INDENTED_CODE_LINE_RE.match(following):
+                # GE-09: a line indented 4+ spaces (or a tab) is CommonMark CODE, not paragraph
+                # prose, and terminates the response paragraph the same way a heading does --
+                # preserved from the pre-repair behaviour, which happened to reach this same
+                # fail-closed outcome by accident (an unanchored startswith("#") also matched an
+                # indented "#" line's stripped text). Declared as its own check so the boundary is
+                # correct for a non-hash indented line too, not merely for one that happens to
+                # start with "#".
                 break
             if any(
                 _marker_line_re(other_marker).match(following.rstrip())
@@ -1250,6 +1279,44 @@ def test_the_heading_scan_accepts_commonmark_indentation_and_declines_setext() -
     )
 
 
+def test_the_response_paragraph_boundary_uses_the_module_heading_pattern() -> None:
+    """GE-09 and GE-10, in the direction each was fail-closed before this repair.
+
+    GE-09: `_has_nonempty_response_after`'s paragraph boundary used a bare unanchored
+    `startswith("#")`, discarding a genuine developer response whose first line opened with a
+    hash and reporting the section malformed (`"DEFECT"`) -- fail-closed in the sense that it
+    never fabricated a ruling, but it made a real ruling unreadable. GE-10: `_HEADING_RE` missed
+    CommonMark's empty ATX heading (a bare `##`), so a section boundary could be silently skipped.
+    """
+    heading = "## Task 3 -- Checkpoint Status"
+
+    # Leg 1 (GE-09): a `#`-opening response is now retained and classifies RULED.
+    hash_opening = (
+        f"{heading}\n\n{RULED_MARKER}\n\n{VERBATIM_MARKER}\n#1 and #2 approved, ship it\n"
+    )
+    assert classify_checkpoint_section(hash_opening) == "RULED", (
+        "leg 1 (GE-09): a genuine response opening with a hash was discarded rather than retained"
+    )
+
+    # Leg 2 (converse, still declined): a 4+-space-indented `#` response is CommonMark code and
+    # still terminates the paragraph -- the direction GE-09 must not reverse.
+    indented_hash = f"{heading}\n\n{RULED_MARKER}\n\n{VERBATIM_MARKER}\n     # approved\n"
+    assert classify_checkpoint_section(indented_hash) == "DEFECT", (
+        "leg 2 (converse): an indented '#' response (CommonMark code) was wrongly retained"
+    )
+
+    # Leg 3 (GE-10): a bare `##` line is now recognised as a heading.
+    assert _HEADING_RE.match("##") is not None, (
+        "leg 3 (GE-10): a bare empty ATX heading ('##') was not recognised"
+    )
+
+    # Leg 4 (converse, still declined): '##x' has no separating whitespace and is not an ATX
+    # heading in CommonMark.
+    assert _HEADING_RE.match("##x") is None, (
+        "leg 4 (converse): '##x' (no separator) was wrongly recognised as a heading"
+    )
+
+
 def test_no_phase_fourteen_summary_claims_a_ruling_without_a_verbatim_response() -> None:
     """Globs `PHASE_FOURTEEN_DIR / "*-SUMMARY.md"`, splits each into checkpoint sections, and
     asserts none classifies `"DEFECT"`. Reports the offending file, section heading, and computed
@@ -1462,11 +1529,15 @@ def _fence_opener_indices(lines: list[str]) -> set[int]:
 
 # GE-02's mirror registry, the first half of `<why_a_fifth_wave>` principle 2: a helper claiming to
 # re-run a real function's algorithm must be proved equivalent to that function, or a test bound to
-# the helper is testing a copy. `(mirror_callable, original_callable, description)` triples.
-_MIRROR_REGISTRY: tuple[tuple[object, object, str], ...] = (
+# the helper is testing a copy. `(mirror_name, original_name, description)` triples -- NAMES, not
+# callables: a tuple literal captures a callable OBJECT once, at module-load time, so a later
+# `setattr(module, name, replacement)` (how `apply_mutant` installs a mutant) would never be seen
+# by an already-built reference. Storing names and resolving them via `globals()` at call time
+# (below) is what lets mutant M-10 (`drifted_mirror`) actually reach this registry.
+_MIRROR_REGISTRY: tuple[tuple[str, str, str], ...] = (
     (
-        _fence_opener_indices,
-        _fenced_line_mask,
+        "_fence_opener_indices",
+        "_fenced_line_mask",
         (
             "_fence_opener_indices tracks the same fence state machine as _fenced_line_mask and "
             "must agree on which indices are inside/at a fence opener"
@@ -1521,13 +1592,16 @@ def test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summarie
 
 
 def test_every_registered_mirror_agrees_with_the_function_it_mirrors() -> None:
-    """GE-02's mirror registry, driven. For each `(mirror, original, description)` in
-    `_MIRROR_REGISTRY`, asserts `_fence_opener_indices` agrees with `_fenced_line_mask` over every
+    """GE-02's mirror registry, driven. For each `(mirror_name, original_name, description)` in
+    `_MIRROR_REGISTRY`, resolved via `globals()` at call time (so `apply_mutant`'s module-attribute
+    swap is visible), asserts `_fence_opener_indices` agrees with `_fenced_line_mask` over every
     `_FENCE_SPEC_CASES` case and over every committed `*-SUMMARY.md` -- the agreement property the
     mirror claims. Killed by mutant M-10 (`drifted_mirror`) if the opener helper's own bound drifts
     from the real function's.
     """
-    for mirror, original, description in _MIRROR_REGISTRY:
+    for mirror_name, original_name, description in _MIRROR_REGISTRY:
+        mirror = globals()[mirror_name]
+        original = globals()[original_name]
         for name, lines, _expected_mask in _FENCE_SPEC_CASES:
             mask = original(list(lines))
             openers = mirror(list(lines))
@@ -1588,7 +1662,7 @@ def test_no_unregistered_fence_state_machine_mirror_exists() -> None:
     module_path = Path(__file__).resolve()
     tree = ast.parse(module_path.read_text(encoding="utf-8"))
     found = _module_level_functions_binding_fence_state(tree)
-    registered_mirrors = {mirror.__name__ for mirror, _o, _d in _MIRROR_REGISTRY}
+    registered_mirrors = {mirror_name for mirror_name, _o, _d in _MIRROR_REGISTRY}
     registered = {_fenced_line_mask.__name__} | registered_mirrors
     assert set(found) == registered, (
         f"an unregistered fence state machine mirror exists: {set(found) - registered} -- a "

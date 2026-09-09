@@ -3,9 +3,9 @@ gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: Maintenance/Cleanup
 status: executing
-stopped_at: "Phase 14 re-verified passed (10/10); DEBT-01/DEBT-02 landed, D1 closed; next: refresh the v2.1 audit and give Phase 13.1 a record"
-last_updated: "2026-09-09T21:30:00Z"
-last_activity: 2026-09-09 -- Phase 14 re-verification passed, verified result landed
+stopped_at: "v2.1 audit passed: 15/15 requirements, 6/6 phases. Remaining substantive item: no v2.1 phase carries a SECURITY.md"
+last_updated: "2026-09-09T22:10:00Z"
+last_activity: 2026-09-09 -- Phase 13.1 recorded and verified; v2.1 audit closed
 progress:
   total_phases: 15
   completed_phases: 15
@@ -742,6 +742,39 @@ Completed above with commits `047e17c116` and `f93b11cec3`. Neither SUMMARY carr
 frontmatter field, which is the field the scanner reads. Known deferred items at close: **0**.
 
 ## Session Continuity
+
+**Milestone v2.1 audit closed 2026-09-09: `passed`, 15/15 requirements, 6/6 phases.** All five of
+the audit's listed gaps are closed and every phase now carries a `VERIFICATION.md` recording
+`passed`.
+
+**Phase 13.1 verified 2026-09-09: `13.1-VERIFICATION.md`, `passed`, 7/7.** Done in two deliberately
+separate steps: the phase was first given a *record* (ROADMAP entry + a written statement of why it
+carries no REQ-ID, the developer having declined a retroactive `ANCH-01` because an agent fabricated
+that ID once and plan 13.1-02 removed it on purpose), and that step explicitly did not claim
+verification — phases stayed 5/6. The verification pass ran afterwards and moved it to 6/6. Spot-
+checked independently: both tags are annotated (`git cat-file -t` returns `tag`) and resolve to
+exactly `01954bdf…` / `b51c050f…`; both manifest streams read `kind: "TAG"`; all three of the
+phase's commits touch zero `src/` paths.
+
+**One record corrected by that pass (WV-01).** `13.1-02-SUMMARY.md`'s "each strengthened, none
+weakened" — echoed by the audit — is true of the load-bearing half and over-general across all
+seven. Two exceptions: one test is a value update at identical strength, and
+`test_the_gate_refuses_ruby_and_cpp3_as_incomplete…` lost constraints in absolute terms (it asserted
+a refusal exists *with a matching code*; it now asserts no refusal exists). Independently confirmed
+by diffing the pre-change version. The loss is genuinely compensated by an untouched sibling test
+that drives the code with `==` against a synthetic non-durable anchor — but that is a compensation,
+not a strengthening. The aggregate invariant is stronger and is executable, proved by mutation:
+an unauthorised third ref, either tag missing, and `containing_refs == []` each turn the suite RED,
+and that last state is exactly what the pre-authorisation test accepted. Corrected forward in
+`ROADMAP.md` § Phase 13.1 and annotated in the audit; the SUMMARY itself was not rewritten.
+
+**`passed` does not mean nothing remains.** It is scored against the audit's own five gaps. The one
+substantive item left was never among them: **no v2.1 phase carries a SECURITY.md while phases 1-9
+all do** — GOV-01's own premise, unapplied to its own milestone. Also open by disposition: warnings
+F1, F2, F4, WV-01, WV-02, and the D2 accepted residual with its two standing red tests (live red
+count 2). The full-suite budget remains spent.
+
+*Prior entry, retained:*
 
 **Phase 14 re-verified 2026-09-09: `passed`, 10/10 must-haves.** `14-VERIFICATION.md` over the
 post-`14-14` tree supersedes the `gaps_found` 8/10 pass that was 11 commits stale, carrying it

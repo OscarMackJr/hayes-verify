@@ -397,6 +397,17 @@ happened outside the requirement structure, so that is what is written here.
   weakened one**. Nothing in `src/` changed; the reader layer still creates no refs, so D7-02's
   constraint on the layer is untouched and still enforced.
 
+**Verified 2026-09-09: `13.1-VERIFICATION.md`, `passed`, 7/7 must-haves.** Tags confirmed annotated (`git cat-file -t` returns `tag`, not a lightweight ref) and resolving to exactly the two commits named above; both manifest streams read `kind: "TAG"`; all three of this phase's commits touch zero `src/` paths. The aggregate invariant the developer's selection described is executable, proved by a mutation probe rather than by inspection: an unauthorised third ref, a missing ruby tag, a missing cpp3 tag, and `containing_refs == []` each turn the suite RED -- and that last state is precisely the one the *pre-authorisation* test accepted, so the new gate rejects a world the old one allowed.
+
+**Correction to the "each strengthened, none weakened" claim (WV-01, WARNING, not a gap).** `13.1-02-SUMMARY.md` says each of the seven tests was strengthened and none weakened, and the v2.1 milestone audit echoed it as "all seven updated tests are genuinely *stronger*". Verification found that true of the load-bearing half and **over-generalised** across the whole seven. Two exceptions, measured:
+
+- `test_the_measured_anchor_durability_of_the_three_streams_is_pinned` is a pure value update  at identical strength -- one `==` over a 3-entry dict before, one `==` over a 3-entry dict  after.
+- `test_the_gate_refuses_ruby_and_cpp3_as_incomplete_because_their_anchors_are_not_durable`  **lost constraints in absolute terms**. It previously asserted a refusal *exists* and that  its code matched; it now asserts only that no refusal exists. Its docstring reasons about  this openly and delegates the code-still-fires proof to  `test_the_anchor_durability_branch_still_decides_both_well_formed_cases`, which verification  confirmed was untouched by the commit, drives the real code with `==` against a synthetic  non-durable anchor, and is paired with a durable-case `is None` that blocks a  refuse-everything guard. So the loss is genuinely compensated -- but it is a compensation,  not a strengthening, and the record should not have said otherwise.
+
+The aggregate claim survives; the per-test claim does not. Recorded here rather than amended into the SUMMARY, per this phase's practice of correcting forward.
+
+**WV-02 (INFO).** The D7-02 protection test derives ref names via `if "	" in line`, so a tab-less unauthorised ref would evade it. Not reachable today -- `anchor_status` calls `for-each-ref` with no `--format`, so git's default tab-separated output always applies. Recorded rather than left silent.
+
 **Records** (this phase's evidence lives in dedicated documents rather than a VERIFICATION.md):
 
 - `13.1-D7-02-SUPERSESSION-RECORD.md` -- the authorisation, quoted verbatim, with what is

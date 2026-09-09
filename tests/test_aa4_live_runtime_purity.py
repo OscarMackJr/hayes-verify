@@ -85,13 +85,20 @@ def test_runtime_import_closure_is_allowlisted():
     assert_pure(RUNTIME_MODULE, "hayes_verify.aa4_live_runtime")
 
 
-def _import_targets(source_text: str) -> set[str]:
+def _import_targets(source_text: str, *, package: str = FIRST_PARTY) -> set[str]:
     """Parse `source_text` and return every `Import`/`ImportFrom` target string.
 
     For `import a.b` this returns `{"a.b"}`. For `from a.b import c` this returns
     `{"a.b", "a.b.c"}` -- `c` may be a submodule, mirroring `_targets`'s own from-import handling
     in `tests/test_aa4_launcher_purity.py`, but operating on raw source text for one file rather
     than a single AST node during closure recursion across several.
+
+    GD-04's repair (identical semantics to `tests/test_aa4_evidence_contract.py::_import_targets`,
+    the file whose docstring says this one mirrors it): resolves a non-zero `ast.ImportFrom.level`
+    against `package` before filtering, so a relative import (`from . import x`,
+    `from .x import y`) is visible to the offender filter rather than escaping it entirely.
+    `test_the_import_target_extractor_resolves_relative_imports` is the direct unit test, and the
+    named killer of mutant M-08 (`drop_node_level`, `tests/test_governance_gate_mutation_kills.py`).
     """
     tree = ast.parse(source_text)
     targets: set[str] = set()
@@ -99,11 +106,15 @@ def _import_targets(source_text: str) -> set[str]:
         if isinstance(node, ast.Import):
             for alias in node.names:
                 targets.add(alias.name)
-        elif isinstance(node, ast.ImportFrom) and node.module:
-            targets.add(node.module)
+        elif isinstance(node, ast.ImportFrom):
+            base = package if node.level else ""
+            module = f"{base}.{node.module}" if (base and node.module) else (node.module or base)
+            if not module:
+                continue
+            targets.add(module)
             for alias in node.names:
                 if alias.name != "*":
-                    targets.add(f"{node.module}.{alias.name}")
+                    targets.add(f"{module}.{alias.name}")
     return targets
 
 
@@ -126,9 +137,43 @@ def test_runtime_does_not_import_the_git_provider():
     offenders = {t for t in targets if t == FIRST_PARTY or t.startswith(FIRST_PARTY + ".")}
     assert offenders == set(), f"runtime module imports first-party targets: {offenders}"
 
-    # Non-vacuity, mandatory: a synthetic source containing the forbidden import must be reported.
-    synthetic_source = "import hayes_verify.aa4_git_object_provider\n"
-    assert "hayes_verify.aa4_git_object_provider" in _import_targets(synthetic_source)
+    # Non-vacuity, mandatory (GD-04's widening): all three import forms -- absolute,
+    # bare-relative, dotted-relative -- must each yield a non-empty offender set.
+    for synthetic in (
+        "import hayes_verify.aa4_git_object_provider\n",
+        "from . import aa4_git_object_provider\n",
+        "from .aa4_git_object_provider import GitObjectProvider\n",
+    ):
+        found = _import_targets(synthetic)
+        offenders_found = {t for t in found if t == FIRST_PARTY or t.startswith(FIRST_PARTY + ".")}
+        assert offenders_found, f"non-vacuity: {synthetic!r} produced no first-party offender"
+
+
+def test_the_import_target_extractor_resolves_relative_imports():
+    """GD-04. Direct unit test over five forms, mirroring
+    `tests/test_aa4_evidence_contract.py::test_the_import_target_extractor_resolves_relative_imports`.
+    Named killer of mutant M-08 (`drop_node_level`,
+    `tests/test_governance_gate_mutation_kills.py`) in this file.
+    """
+    cases = {
+        "import hayes_verify.contracts\n": {"hayes_verify.contracts"},
+        "from hayes_verify import contracts\n": {"hayes_verify", "hayes_verify.contracts"},
+        "from . import contracts\n": {"hayes_verify", "hayes_verify.contracts"},
+        "from .contracts import CONTRACTS_DIR\n": {
+            "hayes_verify.contracts",
+            "hayes_verify.contracts.CONTRACTS_DIR",
+        },
+        "from .provenance import build_provenance\n": {
+            "hayes_verify.provenance",
+            "hayes_verify.provenance.build_provenance",
+        },
+    }
+    for source, expected in cases.items():
+        actual = _import_targets(source)
+        assert expected <= actual, (
+            f"{source!r}: expected {expected} to be a subset of {actual} -- a relative import "
+            f"form escaped resolution"
+        )
 
 
 # Deliberately excluded from the subprocess scan: this file monkeypatches `subprocess.run` and

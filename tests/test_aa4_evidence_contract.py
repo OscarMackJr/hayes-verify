@@ -32,6 +32,13 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 FIRST_PARTY = "hayes_verify"
 
 _DUPLICATE_SEARCH_DIRS = ("schemas", "src", "tests")
+# GD-16: only "__pycache__" can actually appear as a path part under any of
+# _DUPLICATE_SEARCH_DIRS's three directories today -- ".pytest-temp", ".venv" and ".git" are all
+# repo-root siblings and can never occur under "schemas", "src" or "tests". They are kept here
+# deliberately, not pruned: forward-looking protection against a future widening of
+# _DUPLICATE_SEARCH_DIRS to include a repo-root scan, which would make them reachable. Named
+# explicitly, per CLAUDE.md's "a mitigation must name what enforces it" -- the alternative is
+# silence a reader could mistake for the entries never having been considered.
 _DUPLICATE_IGNORED_DIRS = frozenset({"__pycache__", ".pytest-temp", ".venv", ".git"})
 _FORBIDDEN_SCHEMA_IDS = frozenset(
     {
@@ -86,9 +93,20 @@ def _valid_record() -> dict:
     }
 
 
-def _import_targets(source_text: str) -> set[str]:
+def _import_targets(source_text: str, *, package: str = FIRST_PARTY) -> set[str]:
     """Every `Import`/`ImportFrom` target string in `source_text` (mirrors
     `tests/test_aa4_live_runtime_purity.py:88-107`).
+
+    GD-04's repair: resolves a non-zero `ast.ImportFrom.level` against `package` before filtering,
+    so a relative import is visible to the offender filter rather than escaping it entirely.
+    Before this repair, `from . import contracts` (level 1, `module is None`) was discarded by a
+    bare truthiness guard and contributed nothing; `from .contracts import CONTRACTS_DIR`
+    contributed only the bare name `contracts`, which equals neither `FIRST_PARTY` nor
+    `FIRST_PARTY + "."`-prefixed, and so passed the offender filter untouched. Both measured MISSED
+    in `<measured_facts>` item 1 of `14-13-PLAN.md`; both are CAUGHT here.
+    `test_the_import_target_extractor_resolves_relative_imports` is the direct unit test over all
+    five forms, and the named killer of mutant M-08 (`drop_node_level`) in
+    `tests/test_governance_gate_mutation_kills.py`.
     """
     tree = ast.parse(source_text)
     targets: set[str] = set()
@@ -96,11 +114,15 @@ def _import_targets(source_text: str) -> set[str]:
         if isinstance(node, ast.Import):
             for alias in node.names:
                 targets.add(alias.name)
-        elif isinstance(node, ast.ImportFrom) and node.module:
-            targets.add(node.module)
+        elif isinstance(node, ast.ImportFrom):
+            base = package if node.level else ""
+            module = f"{base}.{node.module}" if (base and node.module) else (node.module or base)
+            if not module:
+                continue
+            targets.add(module)
             for alias in node.names:
                 if alias.name != "*":
-                    targets.add(f"{node.module}.{alias.name}")
+                    targets.add(f"{module}.{alias.name}")
     return targets
 
 
@@ -234,6 +256,19 @@ def _assert_constructs_validator_with_live_registry_kwarg(
        not its value, and is exactly the mutation the frozen schema's cross-file `$ref` happens
        to catch behaviourally but this structural pin exists specifically to catch without that
        sensitivity.
+
+    **GD-15's narrowing, said plainly.** This structural pin catches exactly three forms: the
+    `registry=` keyword ABSENT, hidden behind a `**kwargs` splat, or present with a literal `None`
+    value. It does **not** catch `registry=_NO_REGISTRY` where that name is bound to `None`
+    elsewhere, or `registry=Registry()` (an empty, non-`None` registry) -- both satisfy this
+    structural check while still failing to resolve the frozen schema's cross-file `$ref`.
+    `test_validate_evidence_records_registry_kwarg_is_load_bearing`'s Mutations A and B are the
+    sole guard for those remaining forms, behaviourally, via the empty-registry and
+    kwarg-omitted-entirely legs. The composite guarantee (structural pin plus behavioural test)
+    measurably holds today; this docstring states what each half actually catches rather than
+    claiming the structural half alone makes the guarantee "not sensitive to what the frozen
+    schema happens to require" for every mutation shape -- widening the structural check itself,
+    mid-wave, is how wave 12 acquired this exact finding (GD-15) in the first place.
     """
     if source_text is None:
         module_path = Path(aa4_evidence_contract.__file__).resolve()
@@ -382,12 +417,36 @@ def test_evidence_schema_matches_the_contract_freeze_pin():
         "contracts/schemas/wave2d_evidence_record.schema.json"
     )
 
-    # Inline non-vacuity control: a single trailing byte changes the digest.
-    schema_bytes = aa4_evidence_contract._read_schema_bytes(
-        aa4_evidence_contract.EVIDENCE_RECORD_SCHEMA_NAME
+    # Inline non-vacuity control (GD-10's repair). The OLD form computed a digest with hashlib
+    # directly and compared it to the PIN -- a statement about SHA-256 collision resistance, never
+    # touching frozen_schema_sha256, the function whose non-vacuity is at stake. It would have
+    # passed unchanged if frozen_schema_sha256 were stubbed to echo the pin back
+    # (`return pinned_schema_sha256(freeze_key)`).
+    #
+    # **Why a plain "recompute and compare" assertion does not by itself kill that stub, measured
+    # this session**: because the pin equals the schema file's current, unmutated hash by
+    # construction, `frozen_schema_sha256(name)` equalling a freshly-read-and-hashed digest
+    # holds whether frozen_schema_sha256 genuinely re-reads the file or merely echoes the pin back
+    # -- the two computations coincide today. The control below instead mutates the INPUT the
+    # function is supposed to derive from (`_read_schema_bytes`, monkeypatched in-memory, no write
+    # to `src/`) and asserts the OUTPUT tracks that mutation. A pin-echoing stub never calls
+    # `_read_schema_bytes` at all, so this is what actually fails under it -- confirmed directly in
+    # this plan's own SUMMARY.
+    orig_read_schema_bytes = aa4_evidence_contract._read_schema_bytes
+    real_bytes = orig_read_schema_bytes(aa4_evidence_contract.EVIDENCE_RECORD_SCHEMA_NAME)
+    mutated_bytes = real_bytes + b" "
+    aa4_evidence_contract._read_schema_bytes = lambda name: mutated_bytes
+    try:
+        mutated_digest = aa4_evidence_contract.frozen_schema_sha256(
+            aa4_evidence_contract.EVIDENCE_RECORD_SCHEMA_NAME
+        )
+    finally:
+        aa4_evidence_contract._read_schema_bytes = orig_read_schema_bytes
+    assert mutated_digest == hashlib.sha256(mutated_bytes).hexdigest(), (
+        "frozen_schema_sha256 did not track a mutation to _read_schema_bytes' own output -- it "
+        "is not deriving its digest from the schema file's current bytes"
     )
-    mutated_digest = hashlib.sha256(schema_bytes + b" ").hexdigest()
-    assert mutated_digest != evidence_pin
+    assert mutated_digest != evidence_digest
 
 
 def _is_forbidden_duplicate(parsed: object) -> bool:
@@ -511,15 +570,64 @@ def test_schema_path_outside_the_frozen_bundle_is_refused(traversal_payload, exp
 
 
 def test_module_does_not_import_contracts_or_any_first_party_module():
-    module_path = REPO_ROOT / "src" / "hayes_verify" / "aa4_evidence_contract.py"
+    """GD-11's repair: audits the module the process actually IMPORTED
+    (`Path(aa4_evidence_contract.__file__).resolve()`), asserted equal to the repository's
+    expected path with a message naming T-1-28 (`CLAUDE.md` § "Environment invariants" -- a
+    sibling worktree shadows `hayes_verify` on the system interpreter, under which this gate could
+    report clean about a file the session never loaded). Previously read a hardcoded
+    `REPO_ROOT / "src" / ...` path with no assertion the two are the same file, and raised a bare
+    `FileNotFoundError` rather than a named `AssertionError` if the module were ever moved.
+    """
+    module_path = Path(aa4_evidence_contract.__file__).resolve()
+    expected_path = (REPO_ROOT / "src" / "hayes_verify" / "aa4_evidence_contract.py").resolve()
+    assert module_path == expected_path, (
+        f"the imported hayes_verify.aa4_evidence_contract is not this repository's copy "
+        f"(CLAUDE.md T-1-28 interpreter shadowing): imported {module_path}, "
+        f"expected {expected_path}"
+    )
     source = module_path.read_text(encoding="utf-8")
     targets = _import_targets(source)
     offenders = {t for t in targets if t == FIRST_PARTY or t.startswith(FIRST_PARTY + ".")}
     assert offenders == set(), f"aa4_evidence_contract imports first-party targets: {offenders}"
 
-    # Non-vacuity, mandatory: a synthetic source containing the forbidden import must be reported.
-    synthetic_source = "import hayes_verify.contracts\n"
-    assert "hayes_verify.contracts" in _import_targets(synthetic_source)
+    # Non-vacuity, mandatory (GD-04's widening): all three import forms -- absolute,
+    # bare-relative, dotted-relative -- must each yield a non-empty offender set, naming the
+    # failing form in the message.
+    for synthetic in (
+        "import hayes_verify.contracts\n",
+        "from . import contracts\n",
+        "from .provenance import build_provenance\n",
+    ):
+        found = _import_targets(synthetic)
+        offenders_found = {t for t in found if t == FIRST_PARTY or t.startswith(FIRST_PARTY + ".")}
+        assert offenders_found, f"non-vacuity: {synthetic!r} produced no first-party offender"
+
+
+def test_the_import_target_extractor_resolves_relative_imports():
+    """GD-04. Direct unit test over all five forms of `<measured_facts>` item 1 of
+    `14-13-PLAN.md`; the named killer of mutant M-08 (`drop_node_level`,
+    `tests/test_governance_gate_mutation_kills.py`) -- reverting `_import_targets` to ignore
+    `node.level` makes this test fail.
+    """
+    cases = {
+        "import hayes_verify.contracts\n": {"hayes_verify.contracts"},
+        "from hayes_verify import contracts\n": {"hayes_verify", "hayes_verify.contracts"},
+        "from . import contracts\n": {"hayes_verify", "hayes_verify.contracts"},
+        "from .contracts import CONTRACTS_DIR\n": {
+            "hayes_verify.contracts",
+            "hayes_verify.contracts.CONTRACTS_DIR",
+        },
+        "from .provenance import build_provenance\n": {
+            "hayes_verify.provenance",
+            "hayes_verify.provenance.build_provenance",
+        },
+    }
+    for source, expected in cases.items():
+        actual = _import_targets(source)
+        assert expected <= actual, (
+            f"{source!r}: expected {expected} to be a subset of {actual} -- a relative import "
+            f"form escaped resolution"
+        )
 
 
 def test_control_id_constant_is_the_contracts_prefix_form():

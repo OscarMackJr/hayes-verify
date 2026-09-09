@@ -218,7 +218,22 @@ makes it newly tempting to cross:
 | GOV-02 | Phase 13 | Complete |
 | GOV-03 | Phase 13 | Complete |
 | GOV-04 | Phase 13 | Complete |
-| DEBT-01 | Phase 14 | Planned |
-| DEBT-02 | Phase 14 | Planned |
+| DEBT-01 | Phase 14 | Complete |
+| DEBT-02 | Phase 14 | Complete |
 
 *Filled by the roadmap, 2026-09-03. All 15 requirements mapped to exactly one phase; "Planned" reflects that no plan has executed yet.*
+
+*Corrected 2026-09-09: the DEBT-01 and DEBT-02 rows read `Planned` while their checkboxes above read
+`[x]` — a contradiction the v2.1 milestone audit recorded as a stale record. Both rows now read
+`Complete`, and the correction is made **only because verification now stands behind them**. Until
+2026-09-09 the checkboxes rested on plan evidence alone: `14-VERIFICATION.md` recorded `gaps_found`
+at 8/10 and was 11 commits stale, so the audit scored both requirements `unsatisfied` — explicitly
+"unverified, not disproven". The re-verification over the post-`14-14` tree records `status: passed`,
+10/10 must-haves, closing GE-01 and GE-02. Both were reproduced closed against the live modules by
+re-driving their original failure shapes rather than by re-running green suites: the fixture that
+previously returned `[True, True, True, False]` for an over-indented fence closer now returns
+`[True, True, True, True]` in both governance-gate modules, `line.strip()` is gone from both fence
+paths, and `_fenced_line_mask_with_openers` — the hand-duplicated copy GE-02 named — no longer
+exists in either. These two rows were edited by hand, not by `requirements.mark-complete`, which
+ticked DEBT-02's checkbox prematurely three times during this phase (plans 14-05, 14-06 and 14-09),
+each revert preserved in place above.*

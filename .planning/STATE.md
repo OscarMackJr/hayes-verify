@@ -3,9 +3,9 @@ gsd_state_version: 1.0
 milestone: v2.1
 milestone_name: Maintenance/Cleanup
 status: executing
-stopped_at: "Completed 14-10-PLAN.md -- WR-01 fence-awareness closed, IN-01 claim-alignment closed; next: plan 14-11"
-last_updated: "2026-09-09T15:34:56.772Z"
-last_activity: 2026-09-09 -- Phase 14 planning complete
+stopped_at: "Phase 14 re-verified passed (10/10); DEBT-01/DEBT-02 landed, D1 closed; next: refresh the v2.1 audit and give Phase 13.1 a record"
+last_updated: "2026-09-09T21:30:00Z"
+last_activity: 2026-09-09 -- Phase 14 re-verification passed, verified result landed
 progress:
   total_phases: 15
   completed_phases: 15
@@ -742,6 +742,51 @@ Completed above with commits `047e17c116` and `f93b11cec3`. Neither SUMMARY carr
 frontmatter field, which is the field the scanner reads. Known deferred items at close: **0**.
 
 ## Session Continuity
+
+**Phase 14 re-verified 2026-09-09: `passed`, 10/10 must-haves.** `14-VERIFICATION.md` over the
+post-`14-14` tree supersedes the `gaps_found` 8/10 pass that was 11 commits stale, carrying it
+forward in its `re_verification:` block rather than erasing it. GE-01 and GE-02 are both closed, and
+both were independently re-checked by the orchestrator by re-driving their original failure shapes —
+not by re-running green suites, the failure mode that let four consecutive waves ship a fresh
+instance of this phase's own defect class. The fixture that returned `[True, True, True, False]` for
+an over-indented fence closer now returns `[True, True, True, True]` in both governance-gate modules;
+`line.strip()` is gone from both fence paths; `_fenced_line_mask_with_openers` no longer exists.
+
+**Landed on that verification, by hand:** `ROADMAP.md`'s Phase 14 checkbox and plan `14-14`'s
+checkbox ticked (raw-byte edit — the file is mixed-ending at 539 CRLF / 2 bare CR / 3 bare LF, and
+the counts are unchanged after the edit); `REQUIREMENTS.md`'s DEBT-01/DEBT-02 traceability rows moved
+`Planned` -> `Complete` with the derivation written out and the three premature
+`requirements.mark-complete` auto-ticks left preserved above it. Nothing was ticked by an SDK helper.
+
+`deferred-items.md` D1 is **closed** — `.pytest-temp-verify4/` was deleted by explicit path on
+developer instruction, after confirming untracked / 21-hours-stale / not the pinned basetemp;
+`_PINNED_UNREADABLE_PATHS` was not edited; the named test reproduces `1 passed`. The verification's
+TV-01 saw the directory absent and declined to attribute the removal, so D1 carries that attribution.
+**Live red count is 2**, both the D2 accepted residual under the developer's 2026-09-09 ruling, which
+is not re-opened. New warnings D3 (WV-01, the corpus control's surviving binding is one-directional
+while D2 stands — closed by D2's own prescribed repair, nothing separate needed) and D4 (WV-02,
+`14-14-SUMMARY.md` says 21 targets where the registry and its own table say 25) are logged there too.
+
+**Remaining v2.1 audit gaps, all record-keeping:** refresh `v2.1-MILESTONE-AUDIT.md` (gap #1 is now
+closed; on its own arithmetic the milestone moves to 15/15 requirements and phases 5/6); give Phase
+13.1 a ROADMAP entry and REQ-ID or a written statement that it was authorised work outside the
+requirement structure; correct the four stale D7-02 passages (PROJECT.md:283/382, ROADMAP.md:530/536,
+REQUIREMENTS.md:191) by amending forward with a dated note; fix `13-07-SUMMARY.md`'s CERT-03
+mis-declaration. Also outstanding: no v2.1 phase carries a SECURITY.md while phases 1-9 all do.
+
+*Prior resume note, retained:*
+
+**Session resumed 2026-09-09 (later).** Read at resume, in order of authority: `.planning/milestones/v2.1-MILESTONE-AUDIT.md` (commit `6061e85ee6`, HEAD) — `gaps_found`, requirements 13/15, phases 4/6, integration 9/10, flows 4/4. All 14 Phase 14 plans have both PLAN and SUMMARY; no plan is mid-execution; no interrupted agent; no `HANDOFF.json`.
+
+`.planning/phases/14-v1-0-debt-triage/.continue-here.md` is **stale and must not be acted on as written**: it is pinned to HEAD `cc756a53ec`, describes wave-12 as the required next step, and its `<next_action>` (`/gsd:plan-phase 14 --gaps`) was discharged three waves ago by plans 14-12, 14-13 and 14-14. Its BLOCKING CONSTRAINTS and Critical Anti-Patterns table remain accurate and are the reason it was not deleted at resume.
+
+The audit's own gap list is the live next-action set: (1) re-verify Phase 14 over the post-14-14 tree — the only thing between 13/15 and 15/15, since DEBT-01/DEBT-02 are *unverified*, not disproven; (2) give Phase 13.1 a ROADMAP entry and REQ-ID, or a written statement that it was authorised work outside the requirement structure; (3) correct the four stale D7-02 passages in PROJECT.md/ROADMAP.md/REQUIREMENTS.md, amending forward with a dated note; (4) fix the DEBT traceability rows and `13-07-SUMMARY.md`'s CERT-03 mis-declaration; (5) optionally delete the untracked `.pytest-temp-verify4/` to clear RED-1. Also outstanding: `/gsd:secure-phase` for every v2.1 phase — no v2.1 phase carries a SECURITY.md while phases 1-9 all do.
+
+Suite measured red at 3 tests at audit time (RED-1 environmental, RED-2/RED-3 an accepted residual under the 2026-09-09 developer ruling recorded in `deferred-items.md` D2). **That ruling is not re-opened.** Full-suite budget is spent; the last authorised run closed at `1 failed, 1362 passed in 352.67s`.
+
+This frontmatter's `progress:` block was **not** touched at resume; `stopped_at`, `last_updated` and `last_activity` were hand-edited (STATE.md measured pure-LF, 980 bare LF / 0 CRLF, before and after). See § Known Defect.
+
+*Prior entry, retained:*
 
 Last session: 2026-09-08T23:14:21.685Z
 Stopped at: Completed 14-10-PLAN.md -- WR-01 fence-awareness closed, IN-01 claim-alignment closed; next: plan 14-11

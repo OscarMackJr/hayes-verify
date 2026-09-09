@@ -48,6 +48,28 @@ plan's to make. Whoever next authorises a full-suite run for this repository sho
 current session depends on) or treat this row of `_PINNED_UNREADABLE_PATHS` as needing its own
 deliberate, reasoned edit if the artifact is judged worth tracking permanently.
 
+**CLOSED 2026-09-09 — the first branch above was taken. Attribution is recorded because the
+verification pass could not supply it.** The developer instructed the resuming orchestrator to delete
+`.pytest-temp-verify4/`, and it did so by explicit path (`rm -rf .pytest-temp-verify4`) — not by
+`git clean`, which remains forbidden here. The directory was inspected before deletion and every
+precondition this row names was confirmed live rather than assumed: untracked (`git ls-files
+--error-unmatch` reported no match), 4 entries, newest mtime 2026-09-08 20:06 — over 21 hours stale
+and therefore not a live basetemp of any running process — and not the pinned basetemp, which
+`pyproject.toml:28` fixes at `--basetemp=.pytest-temp`.
+
+`_PINNED_UNREADABLE_PATHS` was **not** edited. The artifact was judged not worth tracking
+permanently, so the constant keeps its frozen set and no "deliberate, reasoned edit" was required.
+
+Verified by reproduction rather than inference: the single named failing test was re-run against the
+live tree with an out-of-repo basetemp (to avoid colliding with a concurrent verification run, per
+the pinned-basetemp hazard) and reports `1 passed in 11.26s`. The independent re-verification pass
+later measured the whole file at `29 passed`. **Live red count is now 2, not 3** — RED-2 and RED-3
+only, both the accepted residual under D2 below.
+
+Note for the record: `14-VERIFICATION.md`'s TV-01 observes the directory absent and explicitly
+declines to attribute its removal, the pass having run no deletion itself. This paragraph is that
+missing attribution. The removal happened roughly 40 minutes before the verifier looked.
+
 ## D2 — the corpus mask gate false-positives on any SUMMARY containing a fenced heading-shaped line
 
 **Status: ACCEPTED RESIDUAL.** Ruled by the developer on 2026-09-09, in response to the orchestrator
@@ -105,9 +127,46 @@ four repairs that preceded it in this phase.
 **Explicitly not done here:** `14-14-SUMMARY.md` was not edited to make the gate pass. Its fenced RED
 captures are the evidence wave 14 was required to produce.
 
+## D3 — after D2's acceptance, the corpus control's surviving green binding is one-directional
+
+**Status: OPEN (Warning). Recorded as `WV-01` in `14-VERIFICATION.md`.** Logged here so it does not
+live only inside a verification report.
+
+**Not a re-opening of D2.** D2's acceptance is a genuine developer ruling and is not disturbed by
+this row. D3 records a *consequence* of that acceptance that the ruling itself did not enumerate.
+
+The corpus control had two directions. The over-wide direction — catching a mask that hides more
+than it should — lived in the `offenders == []` assertion, which is exactly the assertion D2
+identified as unsound and accepted as permanently red. What survives green is
+`all(mask[i] for i in openers)`, which is one-directional: it catches a mask that is *too narrow*,
+but passes trivially under an all-`True` mask. Measured, not inferred.
+
+So while D2 stands, the corpus control's live guarantee is weaker than its name suggests. The
+enforcement it reports on is independently proven by checks that do not share the heuristic (see
+D2's own "Why it is accepted" paragraph), so this is not an open hole in the fence behaviour — it is
+a narrowing of what this one control can still be cited for.
+
+**What closes it:** D2's own prescribed repair — the reference-parse comparison, with its own mutant
+in `_MUTANTS`. The over-wide direction returns with it. Nothing separate is needed.
+
+## D4 — `14-14-SUMMARY.md` understates its own mutation coverage
+
+**Status: OPEN (Warning, documentation-only). Recorded as `WV-02` in `14-VERIFICATION.md`.**
+
+`14-14-SUMMARY.md` claims "All 21 targets across 12 mutants". The live registry declares **25**
+targets, and the SUMMARY's own table immediately below the claim enumerates 25. The prose
+contradicts the table it introduces.
+
+This understates coverage rather than overstating it, which is why it is a Warning and not a
+blocker — it is the harmless direction of this phase's characteristic defect. No gate depends on the
+literal `21`, so nothing fails and nothing catches it. Left unrepaired here rather than silently
+amended, per this phase's practice of recording corrections rather than erasing the record; whoever
+next edits that SUMMARY should fix the count and say so in place.
+
 ---
 
 *Phase: 14-v1-0-debt-triage*
-*D1 logged by: plan 14-12, Task 4*
+*D1 logged by: plan 14-12, Task 4; closed 2026-09-09 by the resuming orchestrator on developer instruction*
 *D2 logged by: the wave-14 orchestrator, on the developer's 2026-09-09 acceptance ruling*
+*D3/D4 logged by: the resuming orchestrator, from `14-VERIFICATION.md`'s WV-01/WV-02, 2026-09-09*
 *Date: 2026-09-09*

@@ -115,6 +115,7 @@ docstring.
 
 from __future__ import annotations
 
+import ast
 import re
 from pathlib import Path
 
@@ -1178,15 +1179,20 @@ def test_the_checkpoint_classifier_is_fence_aware_on_the_section_body() -> None:
     )
 
 
-def _fenced_line_mask_with_openers(lines: list[str]) -> tuple[list[bool], set[int]]:
-    """`_fenced_line_mask`'s own algorithm, re-run here so this test can additionally observe which
-    indices were genuine OPENER lines -- GD-12's repair. A line matching the info-string opener
-    shape but sitting inside an already-open outer fence (the commonest way a governance document
-    quotes a fence, e.g. a ` ```markdown ` example line inside a bare outer fence) must not satisfy
-    the non-vacuity bar below; only a line that genuinely opened the mask's own fence-tracking state
-    machine may.
+def _fence_opener_indices(lines: list[str]) -> set[int]:
+    """Indices the fence tracker's own state machine treated as fence OPENERS -- GD-12's repair,
+    GE-02's rebind. Returns **only** the opener index set, no mask: the MASK itself now comes from
+    a direct call to the real `_fenced_line_mask` in the test below, so this helper cannot drift
+    into being the thing under test. A line matching the info-string opener shape but sitting
+    inside an already-open outer fence (the commonest way a governance document quotes a fence,
+    e.g. a ` ```markdown ` example line inside a bare outer fence) must not satisfy the non-vacuity
+    bar below; only a line that genuinely opened the mask's own fence-tracking state machine may.
+
+    **This is a registered mirror.** `_MIRROR_REGISTRY` below pairs this function with
+    `_fenced_line_mask`, and `test_every_registered_mirror_agrees_with_the_function_it_mirrors`
+    drives the pair over the whole spec table and the whole committed corpus. Killed, if it drifts,
+    by mutant M-10 (`drifted_mirror`) in `tests/test_governance_gate_mutation_kills.py`.
     """
-    mask = [False] * len(lines)
     openers: set[int] = set()
     fence_char: str | None = None
     fence_len = 0
@@ -1196,15 +1202,28 @@ def _fenced_line_mask_with_openers(lines: list[str]) -> tuple[list[bool], set[in
             if match:
                 run = match.group(1) or match.group(2)
                 fence_char, fence_len = run[0], len(run)
-                mask[index] = True
                 openers.add(index)
             continue
-        mask[index] = True
-        stripped = line.strip()
-        if stripped and set(stripped) == {fence_char} and len(stripped) >= fence_len:
+        closer = _FENCE_CLOSE_RE.match(line.rstrip())
+        if closer and closer.group(1)[0] == fence_char and len(closer.group(1)) >= fence_len:
             fence_char = None
             fence_len = 0
-    return mask, openers
+    return openers
+
+
+# GE-02's mirror registry, the first half of `<why_a_fifth_wave>` principle 2: a helper claiming to
+# re-run a real function's algorithm must be proved equivalent to that function, or a test bound to
+# the helper is testing a copy. `(mirror_callable, original_callable, description)` triples.
+_MIRROR_REGISTRY: tuple[tuple[object, object, str], ...] = (
+    (
+        _fence_opener_indices,
+        _fenced_line_mask,
+        (
+            "_fence_opener_indices tracks the same fence state machine as _fenced_line_mask and "
+            "must agree on which indices are inside/at a fence opener"
+        ),
+    ),
+)
 
 
 def test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries() -> None:
@@ -1213,13 +1232,14 @@ def test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summarie
     unrepaired mask hid in the real, committed `14-06-SUMMARY.md` at HEAD before this plan
     (measured: 413 lines, 189 masked, 12 real headings hidden).
 
-    GD-12's repair: the non-vacuity counter below counts only lines the mask's own state machine
-    treated as fence OPENERS, via `_fenced_line_mask_with_openers`, rather than every
-    info-string-opener-SHAPED line regardless of position. A ` ```markdown ` line sitting inside an
-    already-open outer fence satisfies the old, looser counter while contributing nothing to the
-    guarantee this test claims to prove; measured today the counter is honest but latent (3 matches,
-    all 3 genuinely in opener position, 0 spurious) -- this fix keeps it honest rather than merely
-    lucky.
+    **GE-02's repair.** Wave 13's GD-12 repair replaced the direct call to the real
+    `_fenced_line_mask` with a hand-duplicated copy, `_fenced_line_mask_with_openers` -- so the
+    only live-corpus check of the checkpoint gate's mask no longer touched the mask, and it
+    survived mutant M-01 (`fence_blind`) entirely. The mask below now comes from a direct call to
+    the real `_fenced_line_mask`, so M-01 kills this test; the openers come from
+    `_fence_opener_indices`, and every opener index the helper reports must be masked by the real
+    function -- the agreement assertion below is what proves the helper has not drifted from the
+    mask it claims to re-run.
     """
     paths = _summary_paths(PHASE_FOURTEEN_DIR)
     assert paths, "no *-SUMMARY.md files found under PHASE_FOURTEEN_DIR -- vacuous derivation"
@@ -1229,7 +1249,13 @@ def test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summarie
     offenders: list[str] = []
     for path in paths:
         lines = path.read_text(encoding="utf-8").splitlines()
-        mask, openers = _fenced_line_mask_with_openers(lines)
+        mask = _fenced_line_mask(lines)
+        openers = _fence_opener_indices(lines)
+        assert all(mask[i] for i in openers), (
+            f"{path.name}: an index the opener scan called an opener is not masked by "
+            f"_fenced_line_mask -- the opener helper has drifted from the mask it claims to "
+            f"re-run"
+        )
         for index, line in enumerate(lines):
             if index in openers and info_string_opener_re.match(line.rstrip()):
                 info_string_openers_found += 1
@@ -1242,6 +1268,98 @@ def test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summarie
     )
     assert offenders == [], (
         f"the repaired fence mask still hides a real Markdown heading: {offenders}"
+    )
+
+
+def test_every_registered_mirror_agrees_with_the_function_it_mirrors() -> None:
+    """GE-02's mirror registry, driven. For each `(mirror, original, description)` in
+    `_MIRROR_REGISTRY`, asserts `_fence_opener_indices` agrees with `_fenced_line_mask` over every
+    `_FENCE_SPEC_CASES` case and over every committed `*-SUMMARY.md` -- the agreement property the
+    mirror claims. Killed by mutant M-10 (`drifted_mirror`) if the opener helper's own bound drifts
+    from the real function's.
+    """
+    for mirror, original, description in _MIRROR_REGISTRY:
+        for name, lines, _expected_mask in _FENCE_SPEC_CASES:
+            mask = original(list(lines))
+            openers = mirror(list(lines))
+            assert all(mask[i] for i in openers), (
+                f"{description}: spec case {name!r} -- an opener index is not masked by the "
+                f"original function"
+            )
+        for path in _summary_paths(PHASE_FOURTEEN_DIR):
+            lines = path.read_text(encoding="utf-8").splitlines()
+            mask = original(lines)
+            openers = mirror(lines)
+            assert all(mask[i] for i in openers), (
+                f"{description}: {path.name} -- an opener index is not masked by the original "
+                f"function"
+            )
+
+
+_FENCE_STATE_VARS: frozenset[str] = frozenset({"fence_char", "fence_len"})
+
+
+def _module_level_functions_binding_fence_state(tree: ast.Module) -> list[str]:
+    """Every module-level function in `tree` whose body binds (via assignment) both names in
+    `_FENCE_STATE_VARS` -- the fence tracker's own state variables. Shared by the real and the
+    synthetic non-vacuity leg of `test_no_unregistered_fence_state_machine_mirror_exists` below.
+    """
+    found = []
+    for node in tree.body:
+        if not isinstance(node, ast.FunctionDef):
+            continue
+        bound_names = {
+            n.id
+            for n in ast.walk(node)
+            if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)
+        }
+        if _FENCE_STATE_VARS <= bound_names:
+            found.append(node.name)
+    return found
+
+
+def test_no_unregistered_fence_state_machine_mirror_exists() -> None:
+    """The AST gate, the second half of `<why_a_fifth_wave>` principle 2 -- the part that would
+    have caught GD-12 introducing `_fenced_line_mask_with_openers` unpinned. Parses this module's
+    own source file with `ast`, finds every module-level function whose body binds both of the
+    fence tracker's own state variable names (`fence_char`, `fence_len`), and asserts the resulting
+    set equals `{_fenced_line_mask}` plus the names of every function registered in
+    `_MIRROR_REGISTRY`. A future unregistered copy of the tracker fails this gate, naming itself.
+
+    Scoped to this module only: `tests/test_governance_gate_mutation_kills.py`'s five replacement
+    factories bind the same two variable names and are **deliberately divergent by construction**
+    -- they are mutants, and a gate demanding they agree with the original would be incoherent.
+    That exclusion is an explicit `accept` in `<threat_model>`, not an omission.
+
+    **Non-vacuity leg.** The same detector, run over a small synthetic source string containing a
+    function that binds both state variables, must find it by name -- without this leg the gate
+    would pass on an empty result set for a module whose source failed to parse, exactly the defect
+    class this plan exists to close.
+    """
+    module_path = Path(__file__).resolve()
+    tree = ast.parse(module_path.read_text(encoding="utf-8"))
+    found = _module_level_functions_binding_fence_state(tree)
+    registered_mirrors = {mirror.__name__ for mirror, _o, _d in _MIRROR_REGISTRY}
+    registered = {_fenced_line_mask.__name__} | registered_mirrors
+    assert set(found) == registered, (
+        f"an unregistered fence state machine mirror exists: {set(found) - registered} -- a "
+        f"helper re-running the mask's algorithm must be registered in _MIRROR_REGISTRY and "
+        f"pinned to it, or deleted"
+    )
+
+    synthetic_source = (
+        "def _planted_offender(lines):\n"
+        "    fence_char = None\n"
+        "    fence_len = 0\n"
+        "    for line in lines:\n"
+        "        fence_char = line\n"
+        "        fence_len = len(line)\n"
+        "    return fence_char, fence_len\n"
+    )
+    synthetic_tree = ast.parse(synthetic_source)
+    synthetic_found = _module_level_functions_binding_fence_state(synthetic_tree)
+    assert synthetic_found == ["_planted_offender"], (
+        f"non-vacuity: the detector did not find the planted synthetic offender: {synthetic_found}"
     )
 
 

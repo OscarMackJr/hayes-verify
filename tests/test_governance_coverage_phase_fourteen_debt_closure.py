@@ -314,6 +314,97 @@ _FENCE_SPEC_CASES: tuple[tuple[str, tuple[str, ...], tuple[bool, ...]], ...] = (
 )
 
 
+# GE-02's mirror registry, declared fresh in this module's own namespace. Deliberately empty
+# today: this module has no analogous corpus-duplicate helper the way the checkpoint gate's
+# `_fence_opener_indices` does. A future mirror has a place it must be declared -- see
+# `test_no_unregistered_fence_state_machine_mirror_exists` below, which is what makes this
+# emptiness meaningful rather than merely convenient.
+_MIRROR_REGISTRY: tuple[tuple[object, object, str], ...] = ()
+
+
+def test_every_registered_mirror_agrees_with_the_function_it_mirrors() -> None:
+    """GE-02's mirror registry, driven -- declared fresh in this module's own namespace.
+    `_MIRROR_REGISTRY` is empty today (this module registers no mirror), so the loop below is
+    vacuously true; the honest, non-vacuous half of that claim is asserted explicitly, and what
+    makes the emptiness meaningful is `test_no_unregistered_fence_state_machine_mirror_exists`
+    below, not this test passing silently over nothing.
+    """
+    assert _MIRROR_REGISTRY == (), (
+        "this module's mirror registry is expected to be empty today -- if a mirror was added, "
+        "register it here rather than leaving it unpinned"
+    )
+    for mirror, original, description in _MIRROR_REGISTRY:
+        for name, lines, _expected_mask in _FENCE_SPEC_CASES:
+            mask = original(list(lines))
+            openers = mirror(list(lines))
+            assert all(mask[i] for i in openers), (
+                f"{description}: spec case {name!r} -- an opener index is not masked by the "
+                f"original function"
+            )
+
+
+_FENCE_STATE_VARS: frozenset[str] = frozenset({"fence_char", "fence_len"})
+
+
+def _module_level_functions_binding_fence_state(tree: ast.Module) -> list[str]:
+    """Every module-level function in `tree` whose body binds (via assignment) both names in
+    `_FENCE_STATE_VARS` -- the fence tracker's own state variables. Shared by the real and the
+    synthetic non-vacuity leg of `test_no_unregistered_fence_state_machine_mirror_exists` below.
+    Declared fresh in this module's own namespace, not imported from the checkpoint module's copy.
+    """
+    found = []
+    for node in tree.body:
+        if not isinstance(node, ast.FunctionDef):
+            continue
+        bound_names = {
+            n.id
+            for n in ast.walk(node)
+            if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)
+        }
+        if _FENCE_STATE_VARS <= bound_names:
+            found.append(node.name)
+    return found
+
+
+def test_no_unregistered_fence_state_machine_mirror_exists() -> None:
+    """The AST gate, the second half of `<why_a_fifth_wave>` principle 2, declared fresh in this
+    module's own namespace. Parses this module's own source file with `ast`, finds every
+    module-level function whose body binds both of the fence tracker's own state variable names
+    (`fence_char`, `fence_len`), and asserts the resulting set equals `{_fenced_line_mask}` plus
+    the names of every function registered in `_MIRROR_REGISTRY` (today, none). This is what makes
+    `_MIRROR_REGISTRY`'s emptiness a genuine guarantee rather than an unchecked assertion: if a
+    future mirror is added to this module without being registered, this gate names it.
+
+    **Non-vacuity leg.** The same detector, run over a small synthetic source string containing a
+    function that binds both state variables, must find it by name.
+    """
+    module_path = Path(__file__).resolve()
+    tree = ast.parse(module_path.read_text(encoding="utf-8"))
+    found = _module_level_functions_binding_fence_state(tree)
+    registered_mirrors = {mirror.__name__ for mirror, _o, _d in _MIRROR_REGISTRY}
+    registered = {_fenced_line_mask.__name__} | registered_mirrors
+    assert set(found) == registered, (
+        f"an unregistered fence state machine mirror exists: {set(found) - registered} -- a "
+        f"helper re-running the mask's algorithm must be registered in _MIRROR_REGISTRY and "
+        f"pinned to it, or deleted"
+    )
+
+    synthetic_source = (
+        "def _planted_offender(lines):\n"
+        "    fence_char = None\n"
+        "    fence_len = 0\n"
+        "    for line in lines:\n"
+        "        fence_char = line\n"
+        "        fence_len = len(line)\n"
+        "    return fence_char, fence_len\n"
+    )
+    synthetic_tree = ast.parse(synthetic_source)
+    synthetic_found = _module_level_functions_binding_fence_state(synthetic_tree)
+    assert synthetic_found == ["_planted_offender"], (
+        f"non-vacuity: the detector did not find the planted synthetic offender: {synthetic_found}"
+    )
+
+
 def _closure_rows(document_text: str) -> tuple[tuple[str, str, str, str], ...]:
     """Every `V1-NN` row in `document_text`, split into `(id, item, disposition, evidence)`.
 

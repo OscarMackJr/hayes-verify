@@ -150,9 +150,8 @@ def test_runtime_does_not_import_the_git_provider():
 
 
 def test_the_import_target_extractor_resolves_relative_imports():
-    """GD-04. Direct unit test over five forms, mirroring
-    `tests/test_aa4_evidence_contract.py::test_the_import_target_extractor_resolves_relative_imports`.
-    Named killer of mutant M-08 (`drop_node_level`,
+    """GD-04. Direct unit test over five forms, mirroring the sibling test of the same name in
+    `tests/test_aa4_evidence_contract.py`. Named killer of mutant M-08 (`drop_node_level`,
     `tests/test_governance_gate_mutation_kills.py`) in this file.
     """
     cases = {

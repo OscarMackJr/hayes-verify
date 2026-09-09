@@ -181,6 +181,43 @@ All symbols below are in `tests/test_portfolio_enforced_claim_gate.py`.
 
 ### T-11-08-e — `nyquist_compliant: true` set with 2 of 3 named commands executed
 
+
+> **Register review 2026-09-09 — this row is deliberately left OPEN, and no register-text fix can
+> honestly close it.**
+>
+> The other twelve rows the six-phase audit opened were closed by correcting register text: each
+> named a mechanism that did not enforce what it claimed, and each had a real enforcing check that
+> could be named instead. **This row is different in kind.** Its named check is not wrong — three
+> commands, correctly stated, and the third genuinely establishes the property. What went wrong is
+> that `nyquist_compliant: true` was set at `11-VALIDATION.md:5` without the third command being
+> run. Rewriting the cell would not change that; it would only make the register agree with an
+> unmet condition, which is the substitution this repository's rules exist to prevent.
+>
+> **A complication that post-dates the audit and narrows the options.** The obvious remedy — run the
+> suite — cannot work. `11-VALIDATION.md:42` states the condition as *"1263 + N passed, **0
+> failed**"*, and two tests are permanently red under D2's accepted residual (developer ruling,
+> 2026-09-09). A fresh full-suite run today yields `2 failed`, so it fails the literal condition
+> while the phase is in exactly the state the developer approved. The condition as written became
+> unmeetable the moment D2 was accepted, and nothing in Phase 11 caused that.
+>
+> **This is therefore a developer decision, not an audit finding to close.** Three coherent routes,
+> stated without a recommendation being made on the developer's behalf:
+>
+> 1. **Revert the flag** to `nyquist_compliant: false`, which is `11-VALIDATION.md`'s own stated
+>    revert condition and needs no new authority.
+> 2. **Amend the condition** to account for D2 — e.g. "0 failed other than D2's two named accepted
+>    residuals" — and then run the suite against the amended bar. This requires a fresh full-suite
+>    budget; the current one is spent.
+> 3. **Accept in writing**, recording that the flag rests on two of three commands plus the
+>    substitute evidence, with the gap disclosed.
+>
+> What must not happen is the flag staying `true` with the gap undisclosed, which is the present
+> state. Note the substitute evidence does not establish the substituted-for claim: `11-07-SUMMARY.md`
+> records both full-suite runs as `1 failed, 1281 passed`, so *"0 failed"* was never observed
+> anywhere in Phase 11, and the disclosure cites those runs as though they were green.
+>
+> **D2 is not re-opened, re-ruled, or treated as suspect by any of the above.**
+
 **Severity: BLOCKER by classification rule; disclosure-quality gap in substance.**
 
 The mitigation cell reads: *"Task 3's acceptance criteria require three named commands to be run and

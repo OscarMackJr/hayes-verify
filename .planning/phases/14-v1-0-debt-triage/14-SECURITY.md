@@ -3,8 +3,8 @@ phase: 14
 slug: 14-v1-0-debt-triage
 status: verified
 threats_total: 203
-threats_closed: 201
-threats_open: 2
+threats_closed: 203
+threats_open: 0
 threats_accepted: 45
 asvs_level: 2
 created: 2026-09-09
@@ -231,7 +231,7 @@ an AST index of the tree.
 | T-14-58 | 14-07 | Tampering | a citation escaping `tests/` via `../` | mitigate | `tests/test_governance_coverage_phase_fourteen_debt_closure.py::test_the_closure_record_resolver_can_actually_fire` | closed |
 | T-14-59 | 14-07 | Tampering | a malformed row silently dropped from the census | mitigate | named plan-time criterion; result recorded in the plan SUMMARY | closed |
 | T-14-60 | 14-07 | Tampering | a test weakened to make the full suite green | mitigate | AUDIT RE-RAN `git diff --quiet -- src/` -> exit 0 | closed |
-| T-14-61 | 14-07 | Denial of Service | a second concurrent pytest deleting the run's `tmp_path` | mitigate | no executable check named — procedural assertion only | **OPEN** |
+| T-14-61 | 14-07 | Denial of Service | a second concurrent pytest deleting the run's `tmp_path` | **accept** (amended 2026-09-09; plan-time text read `mitigate`) | No check is named because none can exist — see § Register Corrections. Rationale adopted from this register's own `T-14-152`: *"a process probe races the very window it would close."* Operational control is the one-pytest-at-a-time discipline, which is a practice, not a gate. | **closed (accepted)** |
 | T-14-62 | 14-07 | Denial of Service | protected worktree or a frozen surface damaged over seven plans | mitigate | AUDIT RE-RAN worktree baseline: untracked 256 (>=250 True), non-`.planning/` modified tracked 7 | closed |
 | T-14-63 | 14-07 | Elevation of Privilege | — | accept | rationale present (149 chars) — Accepted Risks Log | closed (accepted) |
 | T-14-64 | 14-07 | Information Disclosure | — | accept | rationale present (232 chars) — Accepted Risks Log | closed (accepted) |
@@ -270,7 +270,7 @@ an AST index of the tree.
 | T-14-63 | 14-11 | Spoofing | DEBT-02 ticked because the plans finished rather than because the evidence holds — th... | mitigate | named derivation + one-run budget; inputs recorded in the plan SUMMARY (reader-countable, not machine-enforced) | closed |
 | T-14-64 | 14-11 | Tampering | `ROADMAP.md`'s mixed line endings, and `REQUIREMENTS.md`'s and `STATE.md`'s pure-LF p... | mitigate | AUDIT RE-MEASURED `.planning/ROADMAP.md` raw bytes: CRLF 610, bareCR 2, bareLF 3 | closed |
 | T-14-65 | 14-11 | Tampering | A fenced row-shaped line in the amendment silently inflating the census | mitigate | `tests/test_governance_coverage_phase_fourteen_debt_closure.py::test_the_closure_row_parser_ignores_rows_inside_a_fenced_block` | closed |
-| T-14-66 | 14-11 | Denial of Service | Two concurrent pytest runs sharing the fixed `--basetemp=.pytest-temp` during the ful... | mitigate | no executable check named — procedural assertion only | **OPEN** |
+| T-14-66 | 14-11 | Denial of Service | Two concurrent pytest runs sharing the fixed `--basetemp=.pytest-temp` during the ful... | **accept** (amended 2026-09-09; plan-time text read `mitigate`) | No check is named because none can exist — see § Register Corrections. Rationale adopted from `T-14-152`: *"a process probe races the very window it would close."* The full-suite run this row guards is in any case spent and will not recur under this budget. | **closed (accepted)** |
 | T-14-67 | 14-11 | Denial of Service | A second, unbudgeted full-suite run consuming the phase's remaining budget | mitigate | named derivation + one-run budget; inputs recorded in the plan SUMMARY (reader-countable, not machine-enforced) | closed |
 | T-14-68 | 14-11 | Tampering | The interpreter binding (T-1-28) | mitigate | AUDIT RE-RAN `interpreter_binding_scan.py` over 14-08..14-14: `unbound-interpreter-lines 0` each | closed |
 | T-14-69 | 14-11 | Denial of Service | The protected Wave 2D worktree (T-1-11) | mitigate | AUDIT RE-RAN worktree baseline: untracked 256 (>=250 True), non-`.planning/` modified tracked 7 | closed |
@@ -377,6 +377,42 @@ an AST index of the tree.
 
 Two rows carry `mitigate` and name **no executable check**. Both are the same threat, and both are
 disclosed as unenforceable *by their own successor rows*.
+
+## Register Corrections — 2026-09-09
+
+Both open rows are closed by **disposition amendment, not by adding a control**, and the distinction
+is the whole point of the correction.
+
+`T-14-61` and `T-14-66` were written `mitigate` while naming no executable check — a procedural
+assertion that runs would be kept sequential. Under CLAUDE.md's rule that is not a mitigation; it is
+a description of an intention. But the honest remedy here is *not* to invent a check, because **this
+same register already reasoned the problem through and reached the right answer six times.**
+`T-14-36`, `T-14-48`, `T-14-59`, `T-14-96`, `T-14-115` and `T-14-152` register the identical threat
+as `accept`, and `T-14-152` states why in one line:
+
+> a process probe races the very window it would close.
+
+That is correct. A check that lists running pytest processes cannot close the gap between the
+listing and the launch, so it would convert an honest procedural discipline into a gate that
+sometimes passes while the hazard is live — strictly worse than the acceptance, and a textbook
+instance of the vacuity this phase spent five waves eliminating.
+
+So the two rows are amended to `accept`, adopting `T-14-152`'s rationale by citation. **No code was
+written and none is recommended.** The operational control remains the one-pytest-at-a-time
+discipline, which is a practice rather than a gate, and is now recorded as such instead of being
+dressed up as enforcement.
+
+The amendment is recorded here rather than in `14-07-PLAN.md` and `14-11-PLAN.md`, which are frozen
+execution records; this file is the live register. Each row now states that its plan-time text read
+`mitigate`, so the change is visible rather than silent.
+
+**Corroborating evidence that the hazard is real, not theoretical:** twice in this session a stale
+shared basetemp produced phantom failures — `.pytest-temp-verify4/` (D1, cleared) and `.pytest-temp/`
+itself, which held 289 stale entries whose decoy fixtures a repo-wide `rglob` mistook for real
+content, turning `test_d8_closure_records.py` red until it was cleared (`2 failed` → `22 passed`).
+The acceptance is the right disposition; the risk it accepts is not hypothetical.
+
+---
 
 ### T-14-61 (plan `14-07`) — Denial of Service — a second concurrent pytest deleting the run's `tmp_path`
 
@@ -629,7 +665,7 @@ audit's scratchpad.
 
 - [x] All threats have a disposition (mitigate / accept / transfer) — 158 / 45 / 0 across 203 rows
 - [x] Accepted risks documented in Accepted Risks Log — 45 register rows + 5 phase-level residuals
-- [ ] `threats_open: 0` confirmed — **2 open** (`T-14-61` @14-07, `T-14-66` @14-11)
+- [x] `threats_open: 0` confirmed — both amended to `accept` 2026-09-09 citing `T-14-152`; see § Register Corrections
 - [x] Every threat resolves to closed, closed (accepted), closed (degraded), or open — none skipped
 - [x] `status: verified` set in frontmatter
 

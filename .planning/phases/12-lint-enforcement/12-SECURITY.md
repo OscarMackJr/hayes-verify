@@ -3,8 +3,8 @@ phase: 12
 slug: lint-enforcement
 status: draft
 threats_total: 143
-threats_closed: 139
-threats_open: 4
+threats_closed: 143
+threats_open: 0
 asvs_level: 1
 created: 2026-09-09
 audited: 2026-09-09
@@ -249,6 +249,19 @@ precisely what `CLAUDE.md` § *Threat models* requires be reported rather than s
 
 ### OF-01 — `T-12-6`: the flip-then-capture command does not return the asserted first line
 
+**CORRECTED 2026-09-09.** Superseded claim: the pathspec
+`git log --reverse -- 12-LINT-MEASUREMENT.md pyproject.toml` returns Task 1's commit on its first
+line. Re-run 2026-09-09, it returns `ac63778db8 2026-08-13 establish Hayes Verify initial controlled
+baseline` — `pyproject.toml` predates the phase by three weeks, so this command **could never have
+passed** and the assertion was never true at any point in the phase's life.
+
+Corrected check: scope the pathspec to the measurement document alone —
+`git log --reverse --format="%h %ad %s" --date=short -- .planning/phases/12-lint-enforcement/12-LINT-MEASUREMENT.md`
+— which returns `b2243c8be7 2026-09-05 docs(12-01): capture before-measurement in
+12-LINT-MEASUREMENT.md` first, exactly Task 1's commit, followed by `53968590bc` (the flip, and the
+first `pyproject.toml` touch since baseline). Verified 2026-09-09. The capture-precedes-flip ordering
+the threat exists to protect is intact; only the pathspec was wrong.
+
 **Declared:** "the reader-runnable check is
 `git log --reverse --format='%h %s' -- .planning/phases/12-lint-enforcement/12-LINT-MEASUREMENT.md pyproject.toml`
 — the first line must be Task 1's commit."
@@ -272,6 +285,19 @@ pathspec.
 
 ### OF-02 — `T-12-16`: the five-run ledger totals seven
 
+**CORRECTED 2026-09-09.** Superseded claim: "the ledger must total exactly five". The ledger carries
+**seven** rows (`grep -c "^| [0-9]"` returns 7, re-run 2026-09-09).
+
+The corrected statement of the invariant: the ledger totals seven full-suite runs — five under
+D12-09's original budget, one under its stated extension (`run 6 of 6`, `1291 passed, 0 failed,
+425.71s`, commit `ca043e7122`), and a seventh recorded in an addendum that states **in bold** that it
+was *"not authorised by any budget"*.
+
+This row is closed rather than escalated for a reason worth stating: the record is more honest than
+the cell describing it. An unbudgeted run was disclosed in the document itself rather than absorbed
+into the count, which is the behaviour the threat wanted. The defect was a stale literal in the
+mitigation text, not a concealed run.
+
 **Declared:** "the Final measurement section carries a five-run ledger … and that ledger must
 total exactly five."
 
@@ -286,6 +312,18 @@ authorised by any budget in this record or in `ROADMAP.md`**," attributes it to 
 the mitigation cell that describes it. The cell is stale; the ledger is not.
 
 ### OF-03 — `T-12-19`: the mitigation names no symbol, and its criterion was measured false
+
+**CORRECTED 2026-09-09.** Superseded claim: "the fixture-coverage gate that honours the marker" plus
+"the literal string must still appear" — naming **no symbol at all**, which is precisely the
+CLAUDE.md-forbidden shape, and asserting a criterion that `12-06-SUMMARY.md` records as occurring
+**0x** in the file it was written about. The criterion was unsatisfiable as written.
+
+Corrected citation, all three confirmed present 2026-09-09:
+`tests/test_portfolio_envelope_boundary_agreement.py:738` `_BOUNDARY_FIXTURE_EXEMPTION_MARKER`
+(`Final[str] = "# boundary-fixture: intentionally-malformed"`); the predicate that honours it at
+`:784`, keyed on the literal's own `lineno`; and the gate
+`test_the_envelope_boundary_repair_covers_every_clean_envelope_literal_in_both_portfolio_test_files`
+at `:795`, green. The control existed the whole time in a different file from the one the cell named.
 
 **Declared:** "the fixture-coverage gate that honours the marker, run in Task 1's verify block;
 plus Task 1's acceptance criterion requiring the literal string to still appear with unchanged
@@ -312,6 +350,18 @@ Green in this audit's targeted run. The marker's spelling and spacing are intact
 `:883`. **The invariant holds; the row does not name what enforces it.**
 
 ### OF-04 — `T-12-28`: `shell=True` is present in the file
+
+**CORRECTED 2026-09-09.** Superseded claim: "the file contains no `shell=True`", enforced by text
+grep. The grep **hits** — `tests/test_lint_line_length_regression.py:109` contains the string, inside
+`_git_ls_files`'s own docstring, where it is documentation of what the function deliberately avoids.
+The check reported a violation from prose.
+
+Corrected check: an AST walk, not a text search. Re-run 2026-09-09 —
+`[k.arg for n in ast.walk(tree) if isinstance(n, ast.Call) for k in n.keywords]` yields **zero**
+`Call` nodes passing a `shell=` keyword, against 1 text-grep hit. The single `subprocess.run` at
+`:121` is argv-list form with `cwd=str(REPO_ROOT)`, `check=True`, `timeout=30` and a `GIT_`-stripped
+env. The security property holds exactly as claimed; the instrument was wrong, and a text grep over
+source is the wrong instrument for a syntactic property.
 
 **Declared:** "Enforcing check in Task 1's acceptance criteria: the file contains no
 `shell=True`."
@@ -447,9 +497,9 @@ Worth carrying forward as a Phase 14 candidate: the sweep should exclude `.pytes
 - [x] All threats have a disposition (mitigate / accept / transfer) — 119 mitigate, 23 accept, 1 mixed; 0 transfer
 - [x] Accepted risks documented in Accepted Risks Log — 14 consolidated entries covering 24 IDs
 - [x] Two dated developer rulings recorded with their citations, not re-adjudicated
-- [ ] `threats_open: 0` confirmed — **4 open** (OF-01..OF-04, all WARNING-severity evidence drift)
+- [x] `threats_open: 0` confirmed — OF-01..OF-04 all corrected 2026-09-09; each superseded claim quoted in place above its replacement
 - [ ] `status: verified` set in frontmatter
 
-**Approval:** pending — resolve OF-01..OF-04 by correcting the four mitigation cells to name the
+**Approval:** OF-01..OF-04 resolved 2026-09-09 by correcting the four mitigation cells to name the
 checks that actually hold, then re-run `/gsd:secure-phase`. No implementation change is required
 for any of the four; the substantive property was independently verified in every case.

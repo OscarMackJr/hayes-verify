@@ -206,4 +206,200 @@ against `../ems`.
 
 ### Task 2 — WR-05 / WR-06 / WR-07 (directories) / WR-08 / IN-03
 
-(Appended after Task 1's fix lands; see below.)
+**Command.** Task 2's own literal `-k` selector deselects every test in the file if driven by the
+substring pattern the plan text implies (`"empty over" or ...` was not usable verbatim -- the six
+`<behavior>` test names plus the Step E update to
+`test_both_dirty_path_counts_are_emitted_and_the_authoritative_one_is_named` are instead selected
+by name-substring directly, confirmed to select exactly the seven intended tests before running --
+`7/22 tests collected (15 deselected)`, `7 failed, 15 deselected`, no collection error):
+
+```
+./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_git_reader.py --basetemp=.pytest-temp -k "measured_default or sub_resolver_error or untracked_file_configuration or refused_before_any_git_call or unconfirmed_root or leading_pytest_segment or both_dirty_path_counts"
+```
+
+**Procedure note:** by the time these seven tests were written, Task 1's fix had already landed
+and been committed (`test(15-10)` / `feat(15-10)`), and this task's own source fix had already been
+drafted in the working tree before the RED run below -- discovered mid-task, per repository
+override 7 ("never proceed to a fix on a RED that was not observed"). Corrected before capturing:
+the already-fixed `src/hayes_verify/demo0_git_reader.py` was temporarily replaced with the exact
+Task-1-HEAD committed version (`git show HEAD:src/hayes_verify/demo0_git_reader.py`, verified
+byte-identical to the working tree via `git diff --stat` showing no change) for the duration of
+this RED run only, then restored to the Task 2 fix immediately afterward. The RED output below is
+therefore observed against the genuinely unfixed (Task-1-only) code, not against a partially-fixed
+intermediate state.
+
+**The RED output, verbatim:**
+
+```
+$ ./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_git_reader.py --basetemp=.pytest-temp -k "measured_default or sub_resolver_error or untracked_file_configuration or refused_before_any_git_call or unconfirmed_root or leading_pytest_segment or both_dirty_path_counts"
+FFFFFFF                                                                  [100%]
+================================== FAILURES ===================================
+_ test_both_dirty_path_counts_are_emitted_and_the_authoritative_one_is_named __
+
+    def test_both_dirty_path_counts_are_emitted_and_the_authoritative_one_is_named():
+        """Do not assert any absolute count for `../ems` -- it is a live sibling worktree whose dirty
+        count changes without notice."""
+        result = resolve_dirty_paths(repository_root=_EMS_ROOT)
+
+        assert isinstance(result["dirty_path_count_raw"], int)
+        assert isinstance(result["dirty_path_count_filtered"], int)
+        assert result["dirty_path_count_filtered"] <= result["dirty_path_count_raw"]
+        assert result["filtered_path_patterns"]
+        assert result["authoritative_dirty_path_count_field"] == "dirty_path_count_raw"
+
+>       recomputed = tuple(
+            line for line in result["dirty_paths"] if not reader.is_scratch_porcelain_entry(line)
+        )
+
+tests\test_demo0_git_reader.py:500:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+.0 = <tuple_iterator object at 0x0000020A3C69A3E0>
+
+    recomputed = tuple(
+>       line for line in result["dirty_paths"] if not reader.is_scratch_porcelain_entry(line)
+                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+E   AttributeError: module 'hayes_verify.demo0_git_reader' has no attribute 'is_scratch_porcelain_entry'
+
+tests\test_demo0_git_reader.py:501: AttributeError
+_________ test_a_failed_resolution_emits_none_not_a_measured_default __________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000020A3C6DAB40>
+
+    def test_a_failed_resolution_emits_none_not_a_measured_default(monkeypatch):
+        """A `0` dirty-path count or a `False` drift flag reads as "measured clean" / "measured no
+        drift" -- indistinguishable from an actual clean, no-drift result. Both must instead read
+        `None` ("never measured") whenever the underlying resolution failed."""
+
+        def _fail_run_git(verb, *args, repository_root):
+            return 1, b"", "boom"
+
+        monkeypatch.setattr(reader, "_run_git", _fail_run_git)
+        dirty = resolve_dirty_paths(repository_root=_HAYES_ROOT)
+>       assert dirty["dirty_path_count_raw"] is None
+E       assert 0 is None
+
+tests\test_demo0_git_reader.py:522: AssertionError
+__________________ test_every_sub_resolver_error_is_recorded __________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000020A3E037B00>
+
+    def test_every_sub_resolver_error_is_recorded(monkeypatch):
+        """`resolve_repository_identity` previously kept only the FIRST sub-resolver's
+        `provider_error`, masking every later failure. Both the branch and the tag resolver are
+        monkeypatched to fail here so a single-error implementation is caught."""
+
+        def _failing_branch(*, repository_root):
+            return {"branch": None, "provider_error": reader.BRANCH_RESOLUTION_FAILED}
+
+        def _failing_tag(*, repository_root):
+            return {
+                "latest_tag": None,
+                "tag_command": reader._TAG_COMMAND,
+                "provider_error": reader.TAG_RESOLUTION_FAILED,
+            }
+
+        monkeypatch.setattr(reader, "resolve_branch", _failing_branch)
+        monkeypatch.setattr(reader, "resolve_latest_tag", _failing_tag)
+
+        identity = resolve_repository_identity(
+            repository_root=_HAYES_ROOT, recorded_pin=RECORDED_EMS_PIN
+        )
+        assert reader.BRANCH_RESOLUTION_FAILED in identity["provider_error"]
+>       assert reader.TAG_RESOLUTION_FAILED in identity["provider_error"]
+E       AssertionError: assert 'TAG_RESOLUTION_FAILED' in 'BRANCH_RESOLUTION_FAILED'
+E        +  where 'TAG_RESOLUTION_FAILED' = reader.TAG_RESOLUTION_FAILED
+
+tests\test_demo0_git_reader.py:559: AssertionError
+____ test_the_dirty_count_ignores_repository_untracked_file_configuration _____
+
+tmp_path = WindowsPath('C:/temp/standars/hayes-verify/.pytest-temp/test_the_dirty_count_ignores_r0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000020A3E0371D0>
+
+    def test_the_dirty_count_ignores_repository_untracked_file_configuration(tmp_path, monkeypatch):
+        root = _scratch_repository(tmp_path)
+        subprocess.run(
+            ["git", "-C", str(root), "config", "status.showUntrackedFiles", "no"],
+            check=True,
+            capture_output=True,
+        )
+        (root / "untracked.txt").write_text("new\n", encoding="utf-8")
+
+        captured: list[list[str]] = []
+        real_run = subprocess.run
+
+        def _spy(argv, **kwargs):
+            captured.append(list(argv))
+            return real_run(argv, **kwargs)
+
+        monkeypatch.setattr(reader.subprocess, "run", _spy)
+
+        result = resolve_dirty_paths(repository_root=root)
+
+>       assert result["dirty_path_count_raw"] == 1, (
+            f"status.showUntrackedFiles=no suppressed the untracked entry: {result}"
+        )
+E       AssertionError: status.showUntrackedFiles=no suppressed the untracked entry: {'dirty_paths': (), 'dirty_path_count_raw': 0, 'dirty_path_count_filtered': 0, 'filtered_path_patterns': ('.pytest',), 'authoritative_dirty_path_count_field': 'dirty_path_count_raw', 'provider_error': None}
+E       assert 0 == 1
+
+tests\test_demo0_git_reader.py:587: AssertionError
+____________ test_a_directory_path_is_refused_before_any_git_call _____________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000020A3E037AD0>
+tmp_path = WindowsPath('C:/temp/standars/hayes-verify/.pytest-temp/test_a_directory_path_is_refus0')
+
+    def test_a_directory_path_is_refused_before_any_git_call(monkeypatch, tmp_path):
+        root = _scratch_repository(tmp_path)
+        (root / "subdir").mkdir()
+
+        captured: list[list[str]] = []
+        monkeypatch.setattr(reader.subprocess, "run", _argv_recorder(captured, toplevel=root))
+
+        result = path_git_state("subdir", repository_root=root)
+
+>       assert result["provider_error"] == reader.PATH_IS_DIRECTORY
+                                           ^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: module 'hayes_verify.demo0_git_reader' has no attribute 'PATH_IS_DIRECTORY'
+
+tests\test_demo0_git_reader.py:613: AttributeError
+___ test_path_git_state_refuses_an_unconfirmed_root_or_a_non_relative_path ____
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000020A3E0A5640>
+tmp_path = WindowsPath('C:/temp/standars/hayes-verify/.pytest-temp/test_path_git_state_refuses_an0')
+
+    def test_path_git_state_refuses_an_unconfirmed_root_or_a_non_relative_path(monkeypatch, tmp_path):
+        other_root = tmp_path / "elsewhere"
+        other_root.mkdir()
+        captured: list[list[str]] = []
+        monkeypatch.setattr(reader.subprocess, "run", _argv_recorder(captured, toplevel=other_root))
+
+        result = path_git_state("f.txt", repository_root=_HAYES_ROOT)
+>       assert result["provider_error"] == reader.REPOSITORY_CONFINEMENT_FAILED
+E       AssertionError: assert None == 'REPOSITORY_CONFINEMENT_FAILED'
+E        +  where 'REPOSITORY_CONFINEMENT_FAILED' = reader.REPOSITORY_CONFINEMENT_FAILED
+
+tests\test_demo0_git_reader.py:630: AssertionError
+________ test_the_scratch_filter_matches_only_a_leading_pytest_segment ________
+
+    def test_the_scratch_filter_matches_only_a_leading_pytest_segment():
+>       assert reader.is_scratch_porcelain_entry("?? .pytest-temp/") is True
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: module 'hayes_verify.demo0_git_reader' has no attribute 'is_scratch_porcelain_entry'
+
+tests\test_demo0_git_reader.py:654: AttributeError
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_git_reader.py::test_both_dirty_path_counts_are_emitted_and_the_authoritative_one_is_named
+FAILED tests/test_demo0_git_reader.py::test_a_failed_resolution_emits_none_not_a_measured_default
+FAILED tests/test_demo0_git_reader.py::test_every_sub_resolver_error_is_recorded
+FAILED tests/test_demo0_git_reader.py::test_the_dirty_count_ignores_repository_untracked_file_configuration
+FAILED tests/test_demo0_git_reader.py::test_a_directory_path_is_refused_before_any_git_call
+FAILED tests/test_demo0_git_reader.py::test_path_git_state_refuses_an_unconfirmed_root_or_a_non_relative_path
+FAILED tests/test_demo0_git_reader.py::test_the_scratch_filter_matches_only_a_leading_pytest_segment
+7 failed, 15 deselected in 0.67s
+```
+
+Each of the seven fails for the reason `<behavior>`/Step E names: a real `AssertionError` on the
+measured default (`0` instead of `None`, single-error masking, the suppressed untracked count), or
+an `AttributeError` naming a symbol (`is_scratch_porcelain_entry`, `PATH_IS_DIRECTORY`) that did not
+exist yet at the time of this capture. None is a collection or import error.

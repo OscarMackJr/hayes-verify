@@ -498,8 +498,160 @@ def test_both_dirty_path_counts_are_emitted_and_the_authoritative_one_is_named()
     assert result["authoritative_dirty_path_count_field"] == "dirty_path_count_raw"
 
     recomputed = tuple(
-        line
-        for line in result["dirty_paths"]
-        if not any(pattern in line for pattern in result["filtered_path_patterns"])
+        line for line in result["dirty_paths"] if not reader.is_scratch_porcelain_entry(line)
     )
     assert len(recomputed) == result["dirty_path_count_filtered"]
+    assert result["dirty_path_count_unit"] == reader.DIRTY_PATH_COUNT_UNIT
+
+
+# ---------------------------------------------------------------------------------------------
+# WR-05: a failed resolution must emit None, never a measured-looking default
+# ---------------------------------------------------------------------------------------------
+
+
+def test_a_failed_resolution_emits_none_not_a_measured_default(monkeypatch):
+    """A `0` dirty-path count or a `False` drift flag reads as "measured clean" / "measured no
+    drift" -- indistinguishable from an actual clean, no-drift result. Both must instead read
+    `None` ("never measured") whenever the underlying resolution failed."""
+
+    def _fail_run_git(verb, *args, repository_root):
+        return 1, b"", "boom"
+
+    monkeypatch.setattr(reader, "_run_git", _fail_run_git)
+    dirty = resolve_dirty_paths(repository_root=_HAYES_ROOT)
+    assert dirty["dirty_path_count_raw"] is None
+    assert dirty["dirty_path_count_filtered"] is None
+    assert dirty["provider_error"] == reader.STATUS_RESOLUTION_FAILED
+    monkeypatch.undo()
+
+    def _failing_head_commit(*, repository_root):
+        return {"commit": None, "provider_error": reader.COMMIT_RESOLUTION_FAILED}
+
+    monkeypatch.setattr(reader, "resolve_head_commit", _failing_head_commit)
+    identity = resolve_repository_identity(
+        repository_root=_HAYES_ROOT, recorded_pin=RECORDED_EMS_PIN
+    )
+    assert identity["commit_drift_from_pin"] is None
+
+
+def test_every_sub_resolver_error_is_recorded(monkeypatch):
+    """`resolve_repository_identity` previously kept only the FIRST sub-resolver's
+    `provider_error`, masking every later failure. Both the branch and the tag resolver are
+    monkeypatched to fail here so a single-error implementation is caught."""
+
+    def _failing_branch(*, repository_root):
+        return {"branch": None, "provider_error": reader.BRANCH_RESOLUTION_FAILED}
+
+    def _failing_tag(*, repository_root):
+        return {
+            "latest_tag": None,
+            "tag_command": reader._TAG_COMMAND,
+            "provider_error": reader.TAG_RESOLUTION_FAILED,
+        }
+
+    monkeypatch.setattr(reader, "resolve_branch", _failing_branch)
+    monkeypatch.setattr(reader, "resolve_latest_tag", _failing_tag)
+
+    identity = resolve_repository_identity(
+        repository_root=_HAYES_ROOT, recorded_pin=RECORDED_EMS_PIN
+    )
+    assert reader.BRANCH_RESOLUTION_FAILED in identity["provider_error"]
+    assert reader.TAG_RESOLUTION_FAILED in identity["provider_error"]
+
+
+# ---------------------------------------------------------------------------------------------
+# WR-06: the dirty count must ignore repository untracked-file configuration
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_dirty_count_ignores_repository_untracked_file_configuration(tmp_path, monkeypatch):
+    root = _scratch_repository(tmp_path)
+    subprocess.run(
+        ["git", "-C", str(root), "config", "status.showUntrackedFiles", "no"],
+        check=True,
+        capture_output=True,
+    )
+    (root / "untracked.txt").write_text("new\n", encoding="utf-8")
+
+    captured: list[list[str]] = []
+    real_run = subprocess.run
+
+    def _spy(argv, **kwargs):
+        captured.append(list(argv))
+        return real_run(argv, **kwargs)
+
+    monkeypatch.setattr(reader.subprocess, "run", _spy)
+
+    result = resolve_dirty_paths(repository_root=root)
+
+    assert result["dirty_path_count_raw"] == 1, (
+        f"status.showUntrackedFiles=no suppressed the untracked entry: {result}"
+    )
+    assert result["dirty_path_count_unit"] == reader.DIRTY_PATH_COUNT_UNIT
+
+    status_calls = [argv for argv in captured if "status" in argv]
+    assert status_calls, "no status argv was recorded"
+    argv = status_calls[0]
+    assert "--untracked-files=normal" in argv
+    assert "--ignore-submodules=none" in argv
+
+
+# ---------------------------------------------------------------------------------------------
+# WR-07 (directories) / WR-08: path_git_state confinement and directory refusal
+# ---------------------------------------------------------------------------------------------
+
+
+def test_a_directory_path_is_refused_before_any_git_call(monkeypatch, tmp_path):
+    root = _scratch_repository(tmp_path)
+    (root / "subdir").mkdir()
+
+    captured: list[list[str]] = []
+    monkeypatch.setattr(reader.subprocess, "run", _argv_recorder(captured, toplevel=root))
+
+    result = path_git_state("subdir", repository_root=root)
+
+    assert result["provider_error"] == reader.PATH_IS_DIRECTORY
+    assert result["tracked"] is None
+    assert result["modified"] is None
+    assert result["ignored"] is None
+    for verb in ("ls-files", "status", "check-ignore"):
+        assert not any(verb in argv for argv in captured), (
+            f"{verb} argv recorded for a directory path: {captured}"
+        )
+
+
+def test_path_git_state_refuses_an_unconfirmed_root_or_a_non_relative_path(monkeypatch, tmp_path):
+    other_root = tmp_path / "elsewhere"
+    other_root.mkdir()
+    captured: list[list[str]] = []
+    monkeypatch.setattr(reader.subprocess, "run", _argv_recorder(captured, toplevel=other_root))
+
+    result = path_git_state("f.txt", repository_root=_HAYES_ROOT)
+    assert result["provider_error"] == reader.REPOSITORY_CONFINEMENT_FAILED
+    for verb in ("ls-files", "status", "check-ignore"):
+        assert not any(verb in argv for argv in captured), (
+            f"{verb} argv recorded despite an unconfirmed repository root: {captured}"
+        )
+
+    def _fail_if_called(*args, **kwargs):
+        pytest.fail("subprocess.run must not be invoked for a non-repository-relative path")
+
+    monkeypatch.setattr(reader.subprocess, "run", _fail_if_called)
+
+    for bad_path in ("/etc/passwd", "../secrets.txt", "a\\..\\b", ""):
+        result = path_git_state(bad_path, repository_root=_HAYES_ROOT)
+        assert result["provider_error"] == reader.PATH_NOT_REPOSITORY_RELATIVE, (
+            f"{bad_path!r} was not refused as PATH_NOT_REPOSITORY_RELATIVE: {result}"
+        )
+
+
+# ---------------------------------------------------------------------------------------------
+# IN-03: the scratch filter matches only a leading `.pytest*` path segment
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_scratch_filter_matches_only_a_leading_pytest_segment():
+    assert reader.is_scratch_porcelain_entry("?? .pytest-temp/") is True
+    assert reader.is_scratch_porcelain_entry("R  old.txt -> .pytest_cache/x") is True
+    assert reader.is_scratch_porcelain_entry("?? src/foo.pytest.py") is False
+    assert reader.is_scratch_porcelain_entry("?? docs/.pytest-notes.md") is False

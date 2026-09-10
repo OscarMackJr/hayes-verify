@@ -560,3 +560,136 @@ acceptable observed RED" case the plan's `<behavior>` names for the self-attesta
 generalises to all four here: every new test drives the *intended* post-fix API, and the unfixed
 module rejects that API outright rather than silently misclassifying. Recorded as such, not
 re-shaped to avoid the new keywords.
+
+### Task 3 — WR-01 / WR-02 / WR-10: unmeasured facts fail closed, unnamed sources refused, hyphenated drafts caught
+
+**Command** (the three new tests' names as a `-k` selector, confirmed to select exactly the three
+intended tests — `3 failed, 19 deselected`, no collection error):
+
+```
+./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_source_classifier.py -k "test_an_unmeasured_git_fact_is_a_read_failure_not_published or test_the_admission_gate_refuses_an_unnamed_or_non_string_source or test_the_draft_matcher_catches_hyphenated_draft_forms" --basetemp=.pytest-temp -v
+```
+
+**Output, verbatim, observed against the unfixed module (before Steps B-D's edits):**
+
+```
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-8.4.2, pluggy-1.6.0
+rootdir: C:\temp\standars\hayes-verify
+configfile: pyproject.toml
+collected 22 items / 19 deselected / 3 selected
+
+tests\test_demo0_source_classifier.py FFF                                [100%]
+
+================================== FAILURES ===================================
+____________ test_the_draft_matcher_catches_hyphenated_draft_forms ____________
+
+    def test_the_draft_matcher_catches_hyphenated_draft_forms():
+        """WR-10: `_DRAFT_NAME_RE` must also catch hyphenated draft forms -- `policy_draft-v2.json`,
+        `policy-draft.yaml`, `policy.draft-1.yaml` -- not only the underscore/dot forms the pre-WR-10
+        pattern caught. The non-vacuity legs from the two prior tests are repeated here so a matcher
+        loosened to a bare substring check still fails on this function alone."""
+        for positive in (
+            "registry/policy_draft-v2.json",
+            "config/policy-draft.yaml",
+            "x/policy.draft-1.yaml",
+        ):
+>           assert c.is_draft_named(positive) is True, (
+                f"{positive} incorrectly did not match draft-named (WR-10 hyphenated form)"
+            )
+E           AssertionError: registry/policy_draft-v2.json incorrectly did not match draft-named (WR-10 hyphenated form)
+E           assert False is True
+E            +  where False = <function is_draft_named at 0x00000221FB4F79C0>('registry/policy_draft-v2.json')
+E            +    where <function is_draft_named at 0x00000221FB4F79C0> = c.is_draft_named
+
+tests\test_demo0_source_classifier.py:243: AssertionError
+_________ test_an_unmeasured_git_fact_is_a_read_failure_not_published _________
+
+    def test_an_unmeasured_git_fact_is_a_read_failure_not_published():
+        """WR-01: `classify_from_git_state` must treat an absent, `None`, or non-`bool` git fact as a
+        read failure, never coerce it into a measured `False` (or, worse, a measured `True`) that could
+        read as `PUBLISHED`. Exercises `exists`, `tracked`, `modified`, `ignored` and `provider_error`
+        each in turn, plus a full genuinely-published baseline proving the function is not simply
+        hard-wired to always return `UNRESOLVED`."""
+        baseline = {
+            "exists": True,
+            "tracked": True,
+            "modified": False,
+            "ignored": False,
+            "provider_error": None,
+        }
+        baseline_result = c.classify_from_git_state("registry/control_catalog.yaml", baseline)
+        assert baseline_result["classification"] == c.PUBLISHED, (
+            f"the non-vacuity baseline itself did not classify PUBLISHED: {baseline_result}"
+        )
+    
+        for fact in ("exists", "tracked", "modified", "ignored"):
+            # Leg 1 -- the key is entirely absent from the git-state dict.
+            absent_key_state = dict(baseline)
+            del absent_key_state[fact]
+>           absent_result = c.classify_from_git_state("registry/control_catalog.yaml", absent_key_state)
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_demo0_source_classifier.py:332: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+path = 'registry/control_catalog.yaml'
+git_state = {'ignored': False, 'modified': False, 'provider_error': None, 'tracked': True}
+
+    def classify_from_git_state(
+        path: str,
+        git_state: dict,
+        *,
+        activation_record: dict | None = None,
+        activation_record_git_state: dict | None = None,
+    ) -> dict:
+        """Thin adapter translating plan `15-01`'s `path_git_state`-shaped dict into
+        `classify_source`'s six booleans, deriving `draft_named` from `is_draft_named(path)` and
+        `read_failed` from `git_state["provider_error"] is not None`. Kept separate from
+        `classify_source` itself so a synthetic test caller can drive the classifier directly without
+        constructing a git-state dict at all. Passes `path` through as `classify_source`'s
+        `source_path`, so an activation record's `activated_source_path` is always matched against the
+        exact path this call is classifying (T-15-121)."""
+        return classify_source(
+>           exists=bool(git_state["exists"]),
+                        ^^^^^^^^^^^^^^^^^^^
+            tracked=bool(git_state["tracked"]),
+            modified=bool(git_state["modified"]),
+            ignored=bool(git_state["ignored"]),
+            draft_named=is_draft_named(path),
+            read_failed=git_state["provider_error"] is not None,
+            activation_record=activation_record,
+            source_path=path,
+            activation_record_git_state=activation_record_git_state,
+        )
+E       KeyError: 'exists'
+
+src\hayes_verify\demo0_source_classifier.py:279: KeyError
+_______ test_the_admission_gate_refuses_an_unnamed_or_non_string_source _______
+
+    def test_the_admission_gate_refuses_an_unnamed_or_non_string_source():
+        """WR-02: an empty, whitespace-only, `None`, or non-`str` `source_path` must be refused with
+        `AUTHORITY_REFUSED_UNNAMED_SOURCE` rather than admitted (an empty path is silently admissible
+        today) -- and a non-`str` or unhashable `classification` must be refused with
+        `AUTHORITY_REFUSED_UNKNOWN_CLASSIFICATION` rather than raising `TypeError` from `in
+        frozenset`."""
+        for bogus_path in ("", "   ", None, 5):
+            admission = c.eligibility_authority_admission(c.PUBLISHED, source_path=bogus_path)
+>           assert admission["admitted"] is False, (
+                f"source_path={bogus_path!r} with classification PUBLISHED was admitted: {admission}"
+            )
+E           AssertionError: source_path='' with classification PUBLISHED was admitted: {'admitted': True, 'refusal_reason': None, 'classification': 'PUBLISHED', 'source_path': ''}
+E           assert True is False
+
+tests\test_demo0_source_classifier.py:924: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_source_classifier.py::test_the_draft_matcher_catches_hyphenated_draft_forms
+FAILED tests/test_demo0_source_classifier.py::test_an_unmeasured_git_fact_is_a_read_failure_not_published
+FAILED tests/test_demo0_source_classifier.py::test_the_admission_gate_refuses_an_unnamed_or_non_string_source
+====================== 3 failed, 19 deselected in 0.15s =======================
+```
+
+Three distinct failure shapes, each matching `<behavior>`'s prediction exactly: a real
+`AssertionError` (the hyphenated form does not match; the empty `source_path` is silently
+admitted), and a real `KeyError` (the absent `"exists"` key propagates uncaught rather than being
+treated as a read failure). None is a collection or import error.

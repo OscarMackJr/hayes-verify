@@ -230,6 +230,26 @@ def test_the_draft_matcher_does_not_fire_on_unrelated_names():
         )
 
 
+def test_the_draft_matcher_catches_hyphenated_draft_forms():
+    """WR-10: `_DRAFT_NAME_RE` must also catch hyphenated draft forms -- `policy_draft-v2.json`,
+    `policy-draft.yaml`, `policy.draft-1.yaml` -- not only the underscore/dot forms the pre-WR-10
+    pattern caught. The non-vacuity legs from the two prior tests are repeated here so a matcher
+    loosened to a bare substring check still fails on this function alone."""
+    for positive in (
+        "registry/policy_draft-v2.json",
+        "config/policy-draft.yaml",
+        "x/policy.draft-1.yaml",
+    ):
+        assert c.is_draft_named(positive) is True, (
+            f"{positive} incorrectly did not match draft-named (WR-10 hyphenated form)"
+        )
+
+    for negative in ("overdraft.yaml", "drafting.json", "draftsman.md", "draft/policy.yaml"):
+        assert c.is_draft_named(negative) is False, (
+            f"{negative} incorrectly matched as draft-named"
+        )
+
+
 def test_a_read_failure_and_a_missing_path_are_both_unresolved_with_distinct_reasons():
     """The Claude's-Discretion item made executable. A third leg asserts `read_failed` wins even
     when `exists=False`, proving row 1's precedence over row 2 -- the ordering that keeps "could
@@ -285,6 +305,66 @@ def test_a_gitignored_path_is_unresolved_not_candidate():
     assert result["classification"] == c.UNRESOLVED
     assert result["reason"] == c.SOURCE_PATH_GITIGNORED
     assert result["classification"] != c.CANDIDATE
+
+
+def test_an_unmeasured_git_fact_is_a_read_failure_not_published():
+    """WR-01: `classify_from_git_state` must treat an absent, `None`, or non-`bool` git fact as a
+    read failure, never coerce it into a measured `False` (or, worse, a measured `True`) that could
+    read as `PUBLISHED`. Exercises `exists`, `tracked`, `modified`, `ignored` and `provider_error`
+    each in turn, plus a full genuinely-published baseline proving the function is not simply
+    hard-wired to always return `UNRESOLVED`."""
+    baseline = {
+        "exists": True,
+        "tracked": True,
+        "modified": False,
+        "ignored": False,
+        "provider_error": None,
+    }
+    baseline_result = c.classify_from_git_state("registry/control_catalog.yaml", baseline)
+    assert baseline_result["classification"] == c.PUBLISHED, (
+        f"the non-vacuity baseline itself did not classify PUBLISHED: {baseline_result}"
+    )
+
+    for fact in ("exists", "tracked", "modified", "ignored"):
+        # Leg 1 -- the key is entirely absent from the git-state dict.
+        absent_key_state = dict(baseline)
+        del absent_key_state[fact]
+        absent_result = c.classify_from_git_state("registry/control_catalog.yaml", absent_key_state)
+        assert absent_result["classification"] == c.UNRESOLVED, (
+            f"git_state missing {fact!r} entirely classified {absent_result['classification']!r}, "
+            f"expected UNRESOLVED: {absent_result}"
+        )
+        assert absent_result["reason"] == c.SOURCE_READ_FAILED
+
+        # Leg 2 -- the key is present but None.
+        none_value_state = dict(baseline, **{fact: None})
+        none_result = c.classify_from_git_state("registry/control_catalog.yaml", none_value_state)
+        assert none_result["classification"] == c.UNRESOLVED, (
+            f"git_state[{fact!r}]=None classified {none_result['classification']!r}, expected "
+            f"UNRESOLVED: {none_result}"
+        )
+        assert none_result["reason"] == c.SOURCE_READ_FAILED
+
+        # Leg 3 -- the key is present but not a bool.
+        non_bool_state = dict(baseline, **{fact: "yes"})
+        non_bool_result = c.classify_from_git_state(
+            "registry/control_catalog.yaml", non_bool_state
+        )
+        assert non_bool_result["classification"] == c.UNRESOLVED, (
+            f"git_state[{fact!r}]='yes' classified {non_bool_result['classification']!r}, "
+            f"expected UNRESOLVED: {non_bool_result}"
+        )
+        assert non_bool_result["reason"] == c.SOURCE_READ_FAILED
+
+    # provider_error itself: absent key, and a non-None value both mean read-failed (the existing
+    # semantics), so only "absent" is a new leg here -- "present and truthy" already read failed.
+    absent_provider_error_state = dict(baseline)
+    del absent_provider_error_state["provider_error"]
+    absent_provider_error_result = c.classify_from_git_state(
+        "registry/control_catalog.yaml", absent_provider_error_state
+    )
+    assert absent_provider_error_result["classification"] == c.UNRESOLVED
+    assert absent_provider_error_result["reason"] == c.SOURCE_READ_FAILED
 
 
 def test_the_two_live_tracked_and_modified_ems_registries_classify_candidate():
@@ -831,3 +911,31 @@ def test_the_admission_gate_reads_its_admissible_set_from_the_declared_constant(
         f"PUBLISHED was still admitted after ADMISSIBLE_AUTHORITY_CLASSIFICATIONS was emptied -- "
         f"the function is not reading the declared constant: {admission}"
     )
+
+
+def test_the_admission_gate_refuses_an_unnamed_or_non_string_source():
+    """WR-02: an empty, whitespace-only, `None`, or non-`str` `source_path` must be refused with
+    `AUTHORITY_REFUSED_UNNAMED_SOURCE` rather than admitted (an empty path is silently admissible
+    today) -- and a non-`str` or unhashable `classification` must be refused with
+    `AUTHORITY_REFUSED_UNKNOWN_CLASSIFICATION` rather than raising `TypeError` from `in
+    frozenset`."""
+    for bogus_path in ("", "   ", None, 5):
+        admission = c.eligibility_authority_admission(c.PUBLISHED, source_path=bogus_path)
+        assert admission["admitted"] is False, (
+            f"source_path={bogus_path!r} with classification PUBLISHED was admitted: {admission}"
+        )
+        assert admission["refusal_reason"].startswith(c.AUTHORITY_REFUSED_UNNAMED_SOURCE), (
+            f"source_path={bogus_path!r} was refused for the wrong reason: {admission}"
+        )
+
+    valid_path = "registry/control_catalog.yaml"
+    for bogus_classification in (["PUBLISHED"], None, 1):
+        admission = c.eligibility_authority_admission(
+            bogus_classification, source_path=valid_path
+        )
+        assert admission["admitted"] is False, (
+            f"classification={bogus_classification!r} was admitted: {admission}"
+        )
+        assert admission["refusal_reason"].startswith(
+            c.AUTHORITY_REFUSED_UNKNOWN_CLASSIFICATION
+        ), f"classification={bogus_classification!r} was refused for the wrong reason: {admission}"

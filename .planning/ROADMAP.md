@@ -621,7 +621,7 @@ Plans:
 - [x] 15-01-PLAN.md -- AUTH-01: the hardened six-verb read-only git reader
       (`demo0_git_reader.py`), driven against both repository roots, with the
       `commit_drift_from_pin` non-vacuity leg and the D15-18 `describe` argv pin (wave 1)
-- [ ] 15-02-PLAN.md -- AUTH-02: the four-state publication classifier, its seven-row decision
+- [x] 15-02-PLAN.md -- AUTH-02: the four-state publication classifier, its seven-row decision
       table pinned to seven distinct reasons, D15-07's draft override pinned to the one live
       `../ems` collision, and the `ACTIVATED` emptiness test paired with its reachability leg
       (wave 2)

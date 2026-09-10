@@ -23,6 +23,7 @@ Discretion),
 
 from __future__ import annotations
 
+import copy
 import json
 from pathlib import Path
 
@@ -30,7 +31,7 @@ import pytest
 from jsonschema import Draft202012Validator
 
 from hayes_verify import demo0_authority_record
-from hayes_verify.demo0_component_discovery import COMPONENT_STATUSES
+from hayes_verify.demo0_component_discovery import COMPONENT_STATUSES, DECLARED_COMPONENTS
 from hayes_verify.demo0_source_classifier import eligibility_authority_admission
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -95,47 +96,126 @@ def _walk_leaves(node: object, path: str = "$") -> list[tuple[str, object]]:
 #      whose search did not fail has no search error to report).
 #   3. `content_declared_status` -- null is permitted unconditionally: a source carrying no
 #      declared status of its own is a real, measured answer, not a missing one (D15-06).
-def test_no_required_field_is_a_placeholder() -> None:
-    """T-15-15: walks every leaf in the committed record and asserts none is a member of the
-    nine-token placeholder set, case-insensitively. Separately enforces the three null rules
-    stated above. A "-- vacuous derivation" guard requires at least 60 leaves visited first, so a
-    walk over an empty or near-empty record could never pass this test by having nothing to
-    check."""
-    record = _record()
+#   4. `ems.latest_tag` -- null is permitted only as D15-18's tagless answer (a genuinely tagless
+#      repository has no reachable tag to report), which the schema now permits (plan 15-15,
+#      WR-14). An empty string is never a legitimate answer on this field, at either layer.
+def _placeholder_offences(record: dict) -> list[str]:
+    """Every placeholder or null-rule offence found in `record`, one string per offence -- empty
+    means the record carries none. Walks every leaf and asserts none is a member of the
+    nine-token placeholder set, case-insensitively, except `.notes` leaves (handled by their own
+    rule below, IN-06); separately enforces the four null rules stated above the walk, plus
+    WR-04's provider_error rule. A "-- vacuous derivation" guard requires at least 60 leaves
+    visited first, so a walk over an empty or near-empty record could never pass by having
+    nothing to check."""
+    offences: list[str] = []
     leaves = _walk_leaves(record)
     assert len(leaves) >= 60, f"walk visited only {len(leaves)} leaves -- vacuous derivation"
 
     for path, value in leaves:
+        if path.endswith(".notes"):
+            continue  # component_inventory notes have their own rule below (IN-06)
         if isinstance(value, str):
             normalized = value.strip().upper()
-            if normalized == "" and path.endswith(".notes"):
-                # `notes` is the schema's only required `type: string` field with no `minLength`
-                # (every other string field is either nullable or `minLength`-constrained) --
-                # component 6's `DECLARED_COMPONENTS` entry ships an intentionally empty `notes`
-                # (verified in `demo0_component_discovery.py`), not an unfilled placeholder. Every
-                # *other* placeholder token, including a literal "TBD" typed into `notes`, is
-                # still caught below.
-                continue
-            assert normalized not in {tok.upper() for tok in _PLACEHOLDER_TOKENS}, (
-                f"{path} is a placeholder token: {value!r}"
+            if normalized in {tok.upper() for tok in _PLACEHOLDER_TOKENS}:
+                offences.append(f"{path} is a placeholder token: {value!r}")
+
+    # IN-06: the notes exemption applies only where the value is exactly "" AND the row's own
+    # spec_item's declaration in DECLARED_COMPONENTS also ships "" -- never by whitespace-
+    # stripping, and never for all 17 rows. Every other component's notes, including whitespace-
+    # only, is checked against the full placeholder token set exactly like any other string leaf.
+    declared_notes_by_spec_item = {d.spec_item: d.notes for d in DECLARED_COMPONENTS}
+    for component in record["component_inventory"]:
+        notes = component["notes"]
+        declared_notes = declared_notes_by_spec_item.get(component["spec_item"])
+        if notes == "" and declared_notes == "":
+            continue
+        normalized = notes.strip().upper()
+        if normalized in {tok.upper() for tok in _PLACEHOLDER_TOKENS}:
+            offences.append(
+                f"component_inventory[spec_item={component['spec_item']}].notes is a "
+                f"placeholder token: {notes!r}"
             )
 
     for row in record["source_ledger"]:
-        if row["authority_refusal_reason"] is None:
-            assert row["authority_admitted"] is True, (
-                f"{row['path']}: authority_refusal_reason is null but authority_admitted is False"
+        if row["authority_refusal_reason"] is None and row["authority_admitted"] is not True:
+            offences.append(
+                f"{row['path']}: authority_refusal_reason is null but authority_admitted "
+                "is False"
             )
 
     for component in record["component_inventory"]:
-        if component["search_error"] is None:
-            assert component["status"] != "unresolved", (
-                f"spec_item {component['spec_item']}: search_error is null but status is unresolved"
+        if component["search_error"] is None and component["status"] == "unresolved":
+            offences.append(
+                f"spec_item {component['spec_item']}: search_error is null but status is "
+                "unresolved"
             )
 
     for row in record["source_ledger"]:
-        # Rule 3 -- unconditional. No assertion needed beyond "this key exists", already proven by
-        # schema validation; stated here so the rule is documented alongside the other two.
+        # Rule 3 -- unconditional. No offence possible beyond "this key exists", already proven
+        # by schema validation; stated here so the rule is documented alongside the other three.
         assert "content_declared_status" in row
+
+    # WR-04: a record whose identity resolution failed, populated from fallback defaults, is not
+    # a valid record -- the schema now enforces `const: null` on both fields (plan 15-15), and the
+    # placeholder sweep enforces it independently here too, so a hand-edited or pre-schema record
+    # cannot slip a populated provider_error past this check either.
+    hayes_verify_error = record["hayes_verify"]["provider_error"]
+    if hayes_verify_error is not None:
+        offences.append(f"hayes_verify.provider_error is populated: {hayes_verify_error!r}")
+    ems_error = record["ems"]["provider_error"]
+    if ems_error is not None:
+        offences.append(f"ems.provider_error is populated: {ems_error!r}")
+
+    return offences
+
+
+def test_no_required_field_is_a_placeholder() -> None:
+    """T-15-15: asserts `_placeholder_offences` finds nothing wrong with the committed record."""
+    offences = _placeholder_offences(_record())
+    assert not offences, offences
+
+
+def test_the_placeholder_sweep_rejects_a_populated_provider_error_and_whitespace_notes() -> None:
+    """IN-06 / WR-04: `_placeholder_offences` must flag (a) a populated
+    `hayes_verify.provider_error`, (b) a populated `ems.provider_error`, (c) a component whose OWN
+    declaration ships non-empty `notes` but whose record carries an exact-empty string, and (d)
+    the declared-empty component's `notes` written as whitespace-only -- each mutation of the
+    committed record yields at least one offence naming its path, and the unmutated committed
+    record yields none. Every declared-empty/non-empty component is read from `DECLARED_COMPONENTS`
+    itself, never hard-coded."""
+    baseline = _record()
+    assert _placeholder_offences(baseline) == []
+
+    populated_hayes_verify_error = copy.deepcopy(baseline)
+    populated_hayes_verify_error["hayes_verify"]["provider_error"] = "COMMIT_RESOLUTION_FAILED"
+    assert _placeholder_offences(populated_hayes_verify_error), (
+        "a populated hayes_verify.provider_error must be flagged"
+    )
+
+    populated_ems_error = copy.deepcopy(baseline)
+    populated_ems_error["ems"]["provider_error"] = "STATUS_RESOLUTION_FAILED"
+    assert _placeholder_offences(populated_ems_error), (
+        "a populated ems.provider_error must be flagged"
+    )
+
+    non_empty_declaration = next(d for d in DECLARED_COMPONENTS if d.notes != "")
+    wrongly_emptied = copy.deepcopy(baseline)
+    for component in wrongly_emptied["component_inventory"]:
+        if component["spec_item"] == non_empty_declaration.spec_item:
+            component["notes"] = ""
+    assert _placeholder_offences(wrongly_emptied), (
+        "an exact-empty notes value on a component whose own declaration is non-empty must be "
+        "flagged"
+    )
+
+    empty_declaration = next(d for d in DECLARED_COMPONENTS if d.notes == "")
+    whitespace_notes = copy.deepcopy(baseline)
+    for component in whitespace_notes["component_inventory"]:
+        if component["spec_item"] == empty_declaration.spec_item:
+            component["notes"] = "   "
+    assert _placeholder_offences(whitespace_notes), (
+        "whitespace-only notes must never be exempt, even on the declared-empty component"
+    )
 
 
 def test_the_drift_field_agrees_with_the_records_own_two_commits() -> None:

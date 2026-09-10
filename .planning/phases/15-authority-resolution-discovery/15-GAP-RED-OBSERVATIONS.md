@@ -1789,3 +1789,84 @@ passed, 0 failed` (19 pre-existing + 13 new). The committed record's own positiv
 `tests/test_demo0_authority_record.py::test_the_committed_record_validates_against_the_committed_schema`
 both pass unchanged, confirming the currently committed `generated/demo/demo_0_authority_record.json`
 still validates under the tightened schema -- measured, not assumed.
+
+### Task 2
+
+`test_no_required_field_is_a_placeholder`'s inline body was extracted into `_placeholder_offences`
+with **identical** logic first (Step A), and the pre-existing test confirmed green against it
+unchanged -- the refactor alone changed nothing observable. The new non-vacuity test was then
+written and run against this still-unfixed helper (before Step C's tightening):
+
+Command run against the unfixed `_placeholder_offences`:
+
+```
+$ ./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_authority_record.py --basetemp=.pytest-temp -k "test_the_placeholder_sweep_rejects_a_populated_provider_error_and_whitespace_notes"
+```
+
+pytest stops at the first failing assertion in the sequence (the same convention prior plans in
+this document recorded), so the RED is the first sub-case -- a populated
+`hayes_verify.provider_error` is not flagged, because the unfixed helper never inspects
+`provider_error` at all:
+
+```
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-8.4.2, pluggy-1.6.0
+rootdir: C:\temp\standars\hayes-verify
+configfile: pyproject.toml
+collected 10 items / 9 deselected / 1 selected
+
+tests\test_demo0_authority_record.py F                                   [100%]
+
+================================== FAILURES ===================================
+_ test_the_placeholder_sweep_rejects_a_populated_provider_error_and_whitespace_notes _
+
+    def test_the_placeholder_sweep_rejects_a_populated_provider_error_and_whitespace_notes() -> None:
+        """IN-06 / WR-04: `_placeholder_offences` must flag (a) a populated
+        `hayes_verify.provider_error`, (b) a populated `ems.provider_error`, (c) a component whose OWN
+        declaration ships non-empty `notes` but whose record carries an exact-empty string, and (d)
+        the declared-empty component's `notes` written as whitespace-only -- each mutation of the
+        committed record yields at least one offence naming its path, and the unmutated committed
+        record yields none. Every declared-empty/non-empty component is read from `DECLARED_COMPONENTS`
+        itself, never hard-coded."""
+        baseline = _record()
+        assert _placeholder_offences(baseline) == []
+
+        populated_hayes_verify_error = copy.deepcopy(baseline)
+        populated_hayes_verify_error["hayes_verify"]["provider_error"] = "COMMIT_RESOLUTION_FAILED"
+>       assert _placeholder_offences(populated_hayes_verify_error), (
+            "a populated hayes_verify.provider_error must be flagged"
+        )
+E       AssertionError: a populated hayes_verify.provider_error must be flagged
+E       assert []
+E        +  where [] = _placeholder_offences({'component_inventory': [{'declared_paths': ['src/hayes_verify/cli.py'], 'discovered_paths': ['src/hayes_verify/cli.py...8-milestone', 'commit': 'bf1491e47faca1e842103645509d8893012d3ec6', 'provider_error': 'COMMIT_RESOLUTION_FAILED'}, ...})
+
+tests\test_demo0_authority_record.py:168: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_authority_record.py::test_the_placeholder_sweep_rejects_a_populated_provider_error_and_whitespace_notes
+======================= 1 failed, 9 deselected in 0.20s =======================
+```
+
+A supplementary in-process probe (recorded here, not committed as test code) reconstructed the
+unfixed helper verbatim in a scratch script and drove all four sub-cases over the committed record
+directly, isolating each from the others, to confirm none is a coincidental single-assertion
+artifact -- baseline and all four mutations are unflagged (`[]`) on the unfixed logic. The
+declaration lookups resolved to spec_item 1 (`CLI`, the first `DECLARED_COMPONENTS` entry whose
+own `notes` is non-empty) and spec_item 6 (`generic collectors`, the first whose own `notes` is
+`""`), never hard-coded:
+
+```
+baseline -> []
+hayes_verify.provider_error populated -> []
+ems.provider_error populated -> []
+non-empty-declaration (spec_item=1) component emptied to "" -> []
+declared-empty (spec_item=6) component set to whitespace-only "   " -> []
+```
+
+After tightening `_placeholder_offences` (Step C) -- restricting the `.notes` exemption to
+`value == ""` exactly, gated on the row's own `DECLARED_COMPONENTS` entry also carrying `notes ==
+""`, and adding the two `provider_error` checks -- the full file --
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_authority_record.py --basetemp=.pytest-temp`
+-- reports `10 passed, 0 failed` (9 pre-existing + 1 new). `grep -n "def _placeholder_offences"`
+returns exactly one line; `grep -n "value.strip().upper()"` still appears (general placeholder
+normalization for non-`.notes` leaves) but no longer feeds the notes exemption, which now reads
+`if notes == "" and declared_notes == "":`.

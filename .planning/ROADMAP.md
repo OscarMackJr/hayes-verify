@@ -660,7 +660,7 @@ Plans:
 - [x] 15-18-PLAN.md -- Close GC-WR-01, the residual of CR-05 (wave 9)
 - [x] 15-19-PLAN.md -- Close GC-WR-05, the sibling of CR-03 (wave 10)
 - [x] 15-20-PLAN.md -- Close GC-WR-09: `tests/test_demo0_git_reader.py:51-52` sets `_HAYES_ROOT = Path(".")` and `_EMS_ROOT = Path("../ems")` (wave 11)
-- [ ] 15-21-PLAN.md -- This plan closes three classifier residuals at the pure layer: (wave 12)
+- [x] 15-21-PLAN.md -- This plan closes three classifier residuals at the pure layer: (wave 12)
 - [ ] 15-22-PLAN.md -- Close the reader-backed half of GC-WR-02 (the CR-06 residual) (wave 13)
 - [ ] 15-23-PLAN.md -- Close GC-WR-03, the residual of WR-09 (wave 14)
 - [ ] 15-24-PLAN.md -- Close GC-WR-04, the residual of WR-04 (wave 15)

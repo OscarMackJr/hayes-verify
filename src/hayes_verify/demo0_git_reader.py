@@ -79,11 +79,25 @@ reads, regardless of verb.
 `::test_every_invocation_disables_optional_locks_before_the_verb` (CR-01),
 `::test_a_glob_or_magic_pathspec_never_reads_as_tracked` (WR-07),
 `::test_git_runs_under_the_c_locale_regardless_of_ambient_locale` (WR-14),
-`::test_a_timeout_or_missing_git_becomes_a_named_provider_error` (IN-05).
+`::test_a_timeout_or_missing_git_becomes_a_named_provider_error` (IN-05),
+`::test_a_failed_resolution_emits_none_not_a_measured_default` (WR-05),
+`::test_every_sub_resolver_error_is_recorded` (WR-05),
+`::test_the_dirty_count_ignores_repository_untracked_file_configuration` (WR-06),
+`::test_a_directory_path_is_refused_before_any_git_call` (WR-07),
+`::test_path_git_state_refuses_an_unconfirmed_root_or_a_non_relative_path` (WR-08),
+`::test_the_scratch_filter_matches_only_a_leading_pytest_segment` (IN-03).
+
+**A capability control that fires unconditionally can still break a legitimate call (measured
+mid-plan).** `GIT_LITERAL_PATHSPECS=1` (WR-07) is forced globally in `_git_env`, but
+`check-ignore` refuses pathspec magic outright and exits fatally when it is set -- `_run_git`
+therefore passes `--no-literal-pathspecs` as a per-invocation override specifically for
+`check-ignore`, which does not reopen WR-07 (`check-ignore` never accepted glob/magic pathspec
+interpretation to begin with; WR-07 was measured against `ls-files`/`status`).
 """
 
 from __future__ import annotations
 
+import fnmatch
 import os
 import re
 import subprocess
@@ -150,6 +164,11 @@ BRANCH_RESOLUTION_FAILED: Final[str] = "BRANCH_RESOLUTION_FAILED"
 TAG_RESOLUTION_FAILED: Final[str] = "TAG_RESOLUTION_FAILED"
 STATUS_RESOLUTION_FAILED: Final[str] = "STATUS_RESOLUTION_FAILED"
 PATH_STATE_READ_FAILED: Final[str] = "PATH_STATE_READ_FAILED"
+# WR-08: a path that is empty, non-relative, absolute, or escapes the repository root via `..`.
+PATH_NOT_REPOSITORY_RELATIVE: Final[str] = "PATH_NOT_REPOSITORY_RELATIVE"
+# WR-07 (directories): `ls-files --error-unmatch` succeeds for a directory if any file beneath it
+# is tracked, so a directory has no single tracked/modified/ignored state to report.
+PATH_IS_DIRECTORY: Final[str] = "PATH_IS_DIRECTORY"
 
 # The literal command `resolve_latest_tag` runs. Emitted alongside `latest_tag` (D15-18) so the
 # record is self-describing rather than relying on prose -- a value assertion alone cannot
@@ -163,7 +182,14 @@ _NO_TAG_STDERR_MARKERS: Final[tuple[str, ...]] = ("No names found", "cannot desc
 
 # The one scratch-path exclusion pattern known at plan time (15-RESEARCH.md assumption A5 warns
 # this list may not be exhaustive -- both counts are always emitted, see resolve_dirty_paths).
-SCRATCH_PATH_PATTERNS: Final[tuple[str, ...]] = (".pytest",)
+# A leading-path-segment glob (IN-03), matched by `is_scratch_porcelain_entry` -- never a bare
+# substring match, which would also catch e.g. `src/foo.pytest.py`.
+SCRATCH_PATH_PATTERNS: Final[tuple[str, ...]] = (".pytest*",)
+
+# WR-06: the unit `dirty_path_count_raw`/`dirty_path_count_filtered` count. Under
+# `--untracked-files=normal`, an untracked directory is one porcelain entry, not one per file
+# beneath it -- so the count is of porcelain entries, never of files.
+DIRTY_PATH_COUNT_UNIT: Final[str] = "status_porcelain_entry_untracked_normal"
 
 # The STATE.md pin this reader's resolved EMS commit is compared against. A pin *under test*,
 # never a substitute for live resolution (D15-04: drift is resolved, recorded, and flagged, never
@@ -203,6 +229,40 @@ def _require_object_name(candidate: str) -> str:
     return candidate
 
 
+def _path_is_repository_relative(path: object) -> bool:
+    """WR-08: refuse a `path` that is empty, not a `str`, absolute, or escapes the repository
+    root via a `..` segment -- checked before `path_git_state` makes any git call at all, so an
+    unconfirmed or foreign repository is never even asked about it. "Absolute" here means a POSIX
+    absolute path (leading `/` or `\\`), a Windows drive anchor (`C:...`), or a UNC root (`\\\\..`)
+    -- deliberately broader than `Path.is_absolute()`, which reads a POSIX-style leading slash as
+    relative on Windows and would let it through."""
+    if not isinstance(path, str) or not path:
+        return False
+    if path[0] in ("/", "\\"):
+        return False
+    if re.match(r"^[A-Za-z]:", path):
+        return False
+    segments = re.split(r"[\\/]", path)
+    return ".." not in segments
+
+
+def is_scratch_porcelain_entry(line: str) -> bool:
+    """IN-03: matches a leading-segment glob against `SCRATCH_PATH_PATTERNS`, never a bare
+    substring match over the whole porcelain line -- a substring match also catches an ordinary
+    tracked path that merely contains the text `.pytest` somewhere inside it, such as
+    `src/foo.pytest.py`. Porcelain v1's two status columns and one space precede the path; for a
+    rename or copy line (`R  old -> new` / `C  old -> new`), only the destination after ` -> ` is
+    tested -- what plan `15-10`'s scratch fixture and pytest's own `--basetemp` actually write."""
+    if len(line) < 4:
+        return False
+    path_field = line[3:]
+    if " -> " in path_field:
+        path_field = path_field.split(" -> ", 1)[1]
+    path_field = path_field.strip().strip('"')
+    first_segment = re.split(r"[\\/]", path_field, maxsplit=1)[0]
+    return any(fnmatch.fnmatch(first_segment, pattern) for pattern in SCRATCH_PATH_PATTERNS)
+
+
 def _git_env() -> dict[str, str]:
     """The child git's entire environment, rebuilt from `ALLOWED_GIT_ENV_NAMES` rather than
     inherited and filtered. Nothing outside that allowlist reaches git -- an injected `GIT_DIR`
@@ -229,6 +289,14 @@ def _run_git(verb: str, *args: str, repository_root: Path) -> tuple[int, bytes, 
     config_args: list[str] = []
     for override in GIT_CONFIG_OVERRIDES:
         config_args += ["-c", override]
+    # `check-ignore` refuses pathspec magic outright -- measured: with `GIT_LITERAL_PATHSPECS=1`
+    # (WR-07) forced globally by `_git_env`, `check-ignore` fatally exits `pathspec magic not
+    # supported by this command: 'literal'` for every call, silently turning every ignored-state
+    # read into `PATH_STATE_READ_FAILED`. `--no-literal-pathspecs` is a per-invocation global
+    # option that overrides the env var for this one call; it does not reopen WR-07, because
+    # `check-ignore` never accepted glob/magic pathspec interpretation in the first place -- WR-07
+    # was measured against `ls-files`/`status`, not `check-ignore`.
+    literal_pathspec_args = ["--no-literal-pathspecs"] if verb == "check-ignore" else []
     try:
         cp = subprocess.run(
             # `--no-optional-locks` precedes `-C` and the verb (CR-01): it is a global git option,
@@ -238,6 +306,7 @@ def _run_git(verb: str, *args: str, repository_root: Path) -> tuple[int, bytes, 
             [
                 "git",
                 "--no-optional-locks",
+                *literal_pathspec_args,
                 "-C",
                 str(repository_root),
                 *config_args,
@@ -325,29 +394,38 @@ def resolve_latest_tag(*, repository_root: Path) -> dict:
 
 
 def resolve_dirty_paths(*, repository_root: Path) -> dict:
-    """`status --porcelain` with no path argument. `dirty_path_count_raw` is the authoritative
-    figure (see the plan's `<verification>` block for the recorded rationale);
-    `dirty_path_count_filtered` excludes every porcelain entry whose path contains any pattern in
-    `SCRATCH_PATH_PATTERNS`. Both numbers and the exact exclusion patterns are always emitted, so
-    a reader can tell what was *not* included in the filtered figure."""
+    """`status --porcelain --untracked-files=normal --ignore-submodules=none` with no path
+    argument. `--untracked-files=normal` and `--ignore-submodules=none` are passed explicitly
+    (WR-06) so repository or user configuration (`status.showUntrackedFiles`, etc.) cannot change
+    what is counted. `dirty_path_count_raw` is the authoritative figure (see the plan's
+    `<verification>` block for the recorded rationale); `dirty_path_count_filtered` excludes every
+    porcelain entry `is_scratch_porcelain_entry` matches. Both numbers and the exact exclusion
+    patterns are always emitted, so a reader can tell what was *not* included in the filtered
+    figure. WR-05: on failure, both counts stay `None` -- never `0`, which would read as a
+    measured clean repository."""
     result: dict = {
         "dirty_paths": (),
-        "dirty_path_count_raw": 0,
-        "dirty_path_count_filtered": 0,
+        "dirty_path_count_raw": None,
+        "dirty_path_count_filtered": None,
+        "dirty_path_count_unit": DIRTY_PATH_COUNT_UNIT,
         "filtered_path_patterns": SCRATCH_PATH_PATTERNS,
         "authoritative_dirty_path_count_field": "dirty_path_count_raw",
         "provider_error": None,
     }
-    rc, out, _err = _run_git("status", "--porcelain", repository_root=repository_root)
+    rc, out, _err = _run_git(
+        "status",
+        "--porcelain",
+        "--untracked-files=normal",
+        "--ignore-submodules=none",
+        repository_root=repository_root,
+    )
     if rc != 0:
         result["provider_error"] = STATUS_RESOLUTION_FAILED
         return result
     lines = tuple(line for line in out.decode("utf-8", errors="replace").splitlines() if line)
     result["dirty_paths"] = lines
     result["dirty_path_count_raw"] = len(lines)
-    filtered = tuple(
-        line for line in lines if not any(pattern in line for pattern in SCRATCH_PATH_PATTERNS)
-    )
+    filtered = tuple(line for line in lines if not is_scratch_porcelain_entry(line))
     result["dirty_path_count_filtered"] = len(filtered)
     return result
 
@@ -371,7 +449,17 @@ def path_git_state(path: str, *, repository_root: Path) -> dict:
     <path>` (tracked), `status --porcelain -- <path>` (modified), `check-ignore -- <path>`
     (ignored). `exists` comes from a plain filesystem check, never from git -- `git status
     --porcelain` returns empty output at exit 0 for a nonexistent path exactly as it does for a
-    clean tracked one, so git alone cannot answer existence."""
+    clean tracked one, so git alone cannot answer existence.
+
+    WR-08: `path` is refused, with zero git calls, if it is empty, not a `str`, absolute, or
+    escapes the repository root via a `..` segment (`PATH_NOT_REPOSITORY_RELATIVE`); then the
+    repository root itself must be confirmed (`REPOSITORY_CONFINEMENT_FAILED`) before any other
+    call -- this function previously ran three git calls with no confinement check at all, so a
+    root that was actually a non-repository directory inside another repository silently read the
+    enclosing repository. WR-07: once `exists` is measured, a directory path is refused
+    (`PATH_IS_DIRECTORY`) rather than read as a single tracked/modified/ignored unit -- `ls-files
+    --error-unmatch` succeeds for a directory if any file beneath it is tracked, so a
+    partially-tracked directory has no single git state to report."""
     result: dict = {
         "exists": None,
         "tracked": None,
@@ -379,7 +467,18 @@ def path_git_state(path: str, *, repository_root: Path) -> dict:
         "ignored": None,
         "provider_error": None,
     }
+    if not _path_is_repository_relative(path):
+        result["provider_error"] = PATH_NOT_REPOSITORY_RELATIVE
+        return result
+
+    if not repository_root_confirmed(repository_root):
+        result["provider_error"] = REPOSITORY_CONFINEMENT_FAILED
+        return result
+
     result["exists"] = (Path(repository_root) / path).exists()
+    if (Path(repository_root) / path).is_dir():
+        result["provider_error"] = PATH_IS_DIRECTORY
+        return result
 
     tracked_rc, _tracked_out, _tracked_err = _run_git(
         "ls-files", "--error-unmatch", "--", path, repository_root=repository_root
@@ -442,22 +541,26 @@ def resolve_repository_identity(*, repository_root: Path, recorded_pin: str | No
     returning `REPOSITORY_CONFINEMENT_FAILED` before any other call if it fails -- then the four
     resolvers above, plus `recorded_pin` and `commit_drift_from_pin`.
 
-    `commit_drift_from_pin` is computed from the two live values every call
-    (`resolved_commit is not None and recorded_pin is not None and resolved_commit !=
-    recorded_pin`) -- never a literal. D15-04: EMS commit drift is resolved, recorded, and
-    flagged, never refused and never silently substituted."""
+    `commit_drift_from_pin` is computed from the two live values every call -- never a literal --
+    and is `None`, not `False`, whenever either side is unmeasured (WR-05): a `False` there would
+    read as "confirmed no drift" rather than "drift was never checked". D15-04: EMS commit drift
+    is resolved, recorded, and flagged, never refused and never silently substituted.
+
+    WR-05: every sub-resolver's `provider_error` is collected, in resolver order, and joined with
+    `"; "` -- not only the first, which would mask every later failure."""
     result: dict = {
         "commit": None,
         "branch": None,
         "latest_tag": None,
         "tag_command": _TAG_COMMAND,
         "dirty_paths": (),
-        "dirty_path_count_raw": 0,
-        "dirty_path_count_filtered": 0,
+        "dirty_path_count_raw": None,
+        "dirty_path_count_filtered": None,
+        "dirty_path_count_unit": DIRTY_PATH_COUNT_UNIT,
         "filtered_path_patterns": SCRATCH_PATH_PATTERNS,
         "authoritative_dirty_path_count_field": "dirty_path_count_raw",
         "recorded_pin": recorded_pin,
-        "commit_drift_from_pin": False,
+        "commit_drift_from_pin": None,
         "provider_error": None,
     }
 
@@ -483,15 +586,16 @@ def resolve_repository_identity(*, repository_root: Path, recorded_pin: str | No
     ]
 
     resolved_commit = commit_resolution["commit"]
-    result["commit_drift_from_pin"] = (
-        resolved_commit is not None
-        and recorded_pin is not None
-        and resolved_commit != recorded_pin
-    )
+    if resolved_commit is not None and recorded_pin is not None:
+        result["commit_drift_from_pin"] = resolved_commit != recorded_pin
 
-    for sub_resolution in (commit_resolution, branch_resolution, tag_resolution, dirty_resolution):
-        if sub_resolution["provider_error"] is not None:
-            result["provider_error"] = sub_resolution["provider_error"]
-            break
+    all_sub_resolutions = (commit_resolution, branch_resolution, tag_resolution, dirty_resolution)
+    sub_resolver_errors = [
+        sub_resolution["provider_error"]
+        for sub_resolution in all_sub_resolutions
+        if sub_resolution["provider_error"] is not None
+    ]
+    if sub_resolver_errors:
+        result["provider_error"] = "; ".join(sub_resolver_errors)
 
     return result

@@ -2178,3 +2178,118 @@ immediately (`.` in the dot line above) -- it is a value-equality sanity asserti
 already-correct constants, not itself a control under test, so no RED capture applies to it. After
 tightening `classification`/`reason` to their closed enums (the second half of Step E), the same
 command reports `2 passed, 35 deselected`.
+
+---
+
+## Plan 15-17
+
+### Task 1 -- `tests/test_demo0_review_dispositions.py`'s four gates over the disposition record
+
+**Command** (the whole new file, no `-k`; all four tests collected):
+
+```
+./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_review_dispositions.py --basetemp=.pytest-temp -v
+```
+
+**The RED output, verbatim, observed against the tree before
+`15-REVIEW-DISPOSITIONS.md` existed** (Step A already wrote all four tests and every parser
+helper -- `_review_ids`, `_disposition_rows`, `_citations`, `_defines_test`, `_id_gap`,
+`_synthetic_table` -- in one pass, per the plan's own Step A instruction):
+
+```
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-8.4.2, pluggy-1.6.0
+rootdir: C:\temp\standars\hayes-verify
+configfile: pyproject.toml
+collected 4 items
+
+tests\test_demo0_review_dispositions.py::test_every_review_finding_is_dispositioned_exactly_once FAILED [ 25%]
+tests\test_demo0_review_dispositions.py::test_every_closed_disposition_names_a_test_that_exists FAILED [ 50%]
+tests\test_demo0_review_dispositions.py::test_the_original_review_is_byte_unchanged_since_its_commit PASSED [ 75%]
+tests\test_demo0_review_dispositions.py::test_the_disposition_parser_reports_a_missing_and_an_undeclared_row PASSED [100%]
+
+================================== FAILURES ===================================
+___________ test_every_review_finding_is_dispositioned_exactly_once ___________
+...
+>       disposition_text = _DISPOSITIONS_PATH.read_text(encoding="utf-8")
+E       FileNotFoundError: [Errno 2] No such file or directory:
+'C:\\temp\\standars\\hayes-verify\\.planning\\phases\\15-authority-resolution-discovery\\15-REVIEW-DISPOSITIONS.md'
+___________ test_every_closed_disposition_names_a_test_that_exists ____________
+>       disposition_text = _DISPOSITIONS_PATH.read_text(encoding="utf-8")
+E       FileNotFoundError: [Errno 2] No such file or directory:
+'C:\\temp\\standars\\hayes-verify\\.planning\\phases\\15-authority-resolution-discovery\\15-REVIEW-DISPOSITIONS.md'
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_review_dispositions.py::test_every_review_finding_is_dispositioned_exactly_once
+FAILED tests/test_demo0_review_dispositions.py::test_every_closed_disposition_names_a_test_that_exists
+2 failed, 2 passed in 0.16s
+```
+
+**Correction against the plan's own narrative, disclosed rather than silently matched.** The
+plan's Step B text reads "the three document tests fail because the document is absent." Only
+**two** fail here, not three -- `test_the_original_review_is_byte_unchanged_since_its_commit`
+passes today (as the plan's own Step B parenthetical separately and correctly states: "Passes
+today; its non-vacuity is shown by the in-process probe in Step C"), and
+`test_the_disposition_parser_reports_a_missing_and_an_undeclared_row` is **self-contained** --
+it drives `_disposition_rows`/`_id_gap` against two synthetic in-test strings and never reads
+`15-REVIEW-DISPOSITIONS.md` at all, so the document's absence cannot fail it. Both `_id_gap` and
+`_disposition_rows` were already written correctly in Step A (the plan's own instruction --
+"write the test file with the four tests and small parsers" -- puts the parsers in the same
+pass as the tests), so this test passed the first time it was ever run, not after a later fix.
+Measured, not assumed: re-run in isolation below, confirming it is not accidentally skipped or
+vacuously collected.
+
+```
+./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_review_dispositions.py --basetemp=.pytest-temp -k "reports_a_missing_and_an_undeclared_row" -v
+```
+
+```
+collected 4 items / 3 deselected / 1 selected
+tests\test_demo0_review_dispositions.py::test_the_disposition_parser_reports_a_missing_and_an_undeclared_row PASSED [100%]
+1 passed, 3 deselected in 0.15s
+```
+
+### Task 1 -- Step C: immutability test non-vacuity probe (in-process, never committed)
+
+A one-byte-mutated copy of `15-REVIEW.md`, written to a throwaway temp file (the tracked file
+itself was never touched -- `git diff --quiet -- .planning/phases/15-authority-resolution-discovery/15-REVIEW.md`
+held throughout), hashed with the same read-only `git hash-object --no-optional-locks` call the
+test itself uses, and compared against the real committed blob:
+
+```
+committed_hash cb4c19741a961020c5b6928010633014a8ce52a2
+mutated_hash 379f5f783a4b2c5656a588a54fd7f770889934b9
+ASSERTION would fail (mutated != committed)? True
+```
+
+The two hashes differ, so `test_the_original_review_is_byte_unchanged_since_its_commit` would
+genuinely fail (not pass vacuously) against a mutated file -- its green result against the real,
+unmutated working tree is not a vacuous pass.
+
+### Task 1 -- IN-01 neutralised-control probe (repository override 7's sanctioned fallback,
+never committed)
+
+`15-REVIEW-DISPOSITIONS.md`'s IN-01 row closes on `write_authority_record`'s validating refusal.
+The orchestrator's OF-11 lead observed that plan 15-16's *original* RED capture for IN-01 was
+API-shape only (`AttributeError: ... has no attribute ...`, proving the symbol didn't exist yet,
+not that the check itself refuses on behaviour) and asked this plan to either add a
+neutralised-control RED or disposition the gap explicitly. A throwaway harness (never committed;
+`git diff --quiet -- src/hayes_verify/demo0_authority_record.py tests/test_demo0_authority_record.py`
+held both before and after) built a real, currently-valid authority record, invalidated it exactly
+as `tests/test_demo0_authority_record.py::test_the_writer_refuses_a_schema_invalid_record` does
+(`ems.provider_error` populated), then ran it through both the real `write_authority_record` and a
+local re-implementation with the validation step removed:
+
+```
+REAL CODE: raised AuthorityRecordInvalidError: $.ems.provider_error: None was expected
+REAL CODE: file written? False
+NEUTRALISED CODE: file written? True
+NEUTRALISED CODE: written record schema-valid? False errors: 1
+PROBE PASSED: real write_authority_record's AuthorityRecordInvalidError raise is not vacuous
+```
+
+Without the check (the neutralised re-implementation), the schema-invalid record reaches disk.
+With the real, unmodified `write_authority_record`, it does not. This closes OF-11's gap for
+IN-01 by the neutralised-control route rather than the "disposition it as open" route -- the
+committed test (`test_the_writer_refuses_a_schema_invalid_record`) is confirmed non-vacuous by
+this probe, and IN-01's `closed` row in `15-REVIEW-DISPOSITIONS.md` cites it and this probe by
+reference.

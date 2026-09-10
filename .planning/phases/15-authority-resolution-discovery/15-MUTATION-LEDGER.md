@@ -243,3 +243,85 @@ excluded from the parse.
 *Phase: 15-authority-resolution-discovery*
 *Plan: 15-13 Task 3*
 *Written: 2026-09-10*
+
+---
+
+## Registry as amended by plan 15-19
+
+**Written:** 2026-09-10, plan `15-19` (round 2, wave 10), Task 1, closing GC-WR-05 of
+`15-REVIEW-GAPCLOSURE.md`.
+
+### What changed from the 15-13 section
+
+The 15-13 section above is now history, kept byte-identical to what plan `15-13` wrote -- it is
+the record of what was believed at the time, not what a reader should trust today. This section
+is the live registry. The only change from the 15-13 section: `PM-09` gains two more legs, `e`
+(an unusable corroborator entry) and `f` (a duplicated corroborator entry), closing the sibling of
+CR-03 on the corroborator side -- `_corroborator_control_ids` no longer silently skips an entry
+without a usable string `control_id`, and a duplicated corroborator ID no longer collapses through
+`frozenset` into apparent agreement. Every other row (PM-01 through PM-08, PM-10, PM-11) is
+unchanged from the 15-13 section.
+
+`tests/test_demo0_population_gate_mutation_kills.py::test_the_mutation_kill_ledger_matches_the_registry`
+parses **only** the text after the `## Registry as amended by plan 15-19` heading above (never the
+15-13 section, never the historical table above that), and asserts it cannot drift from
+`_MUTANTS`: the ID set, per-mutant name, that the Control column names every declared
+`killer_test`, and that the Message column contains every declared `message_substring`.
+
+### The eleven mutants, killed on the gate's own output
+
+| ID | Mutant | Surface attacked | Control that kills it | Observed `BLOCKING_REASON` substring(s) (verbatim, transcribed from the Task 1 run) |
+|---|---|---|---|---|
+| PM-01 | id_dropped | `load_population_sources` swapped to return the real catalog with `EMS-CTRL-042` removed from `controls` | `test_a_dropped_id_is_refused_as_a_short_population` | `POPULATION_SHORT: observed unique count 79 is short of 80` |
+| PM-02 | id_duplicated | `load_population_sources` swapped to return the real catalog with a second copy of the `EMS-CTRL-017` entry appended | `test_a_duplicated_id_is_refused_as_a_duplicate` | `POPULATION_DUPLICATE_IDS: duplicate control IDs: ['EMS-CTRL-017']` |
+| PM-03 | endpoint_001_missing | `load_population_sources` swapped to return the real catalog with `EMS-CTRL-001` removed | `test_a_missing_endpoint_is_refused_by_name` | `POPULATION_ENDPOINT_MISSING: missing endpoint ID(s): ['EMS-CTRL-001']` |
+| PM-04 | endpoint_080_missing | `load_population_sources` swapped to return the real catalog with `EMS-CTRL-080` removed | `test_a_missing_endpoint_is_refused_by_name` | `POPULATION_ENDPOINT_MISSING: missing endpoint ID(s): ['EMS-CTRL-080']` |
+| PM-05 | controls_list_emptied | `load_population_sources` swapped to return the real catalog with `controls` replaced by `[]` — field **emptiness** | `test_an_emptied_controls_list_and_an_absent_controls_key_are_two_different_refusals` | `POPULATION_CONTROLS_LIST_EMPTY: the 'controls' list is present but has length 0` |
+| PM-06 | controls_key_absent | `load_population_sources` swapped to return the real catalog with the `controls` key deleted entirely — field **absence** | `test_an_emptied_controls_list_and_an_absent_controls_key_are_two_different_refusals` | `POPULATION_CONTROLS_KEY_ABSENT: the 'controls' key is missing entirely from the parsed catalog` |
+| PM-07 | population_too_long | `load_population_sources` swapped to return the real catalog with a synthetic `EMS-CTRL-081` appended | `test_an_eighty_first_control_is_refused_as_a_long_population` | `POPULATION_LONG: observed unique count 81 exceeds 80` |
+| PM-08 | malformed_shape | `load_population_sources` swapped to return the whole catalog replaced by a bare list (`["not", "a", "dict"]`) | `test_a_non_dict_catalog_is_refused_as_malformed` | `POPULATION_CATALOG_MALFORMED: the parsed catalog is not a dict, or its 'controls' value is present but not a list` |
+| PM-09 | corroborator_disagrees | **Leg a (ID-set):** `EMS-CTRL-055` shifted to a synthetic `EMS-CTRL-999` in the corroborator only. **Leg b (declared-count):** corroborator `scope_count` changed from `80` to `79`. **Leg c (scope_count ABSENT, WR-03):** corroborator's `scope_count` key deleted entirely. **Leg d (scope_count EMPTY, WR-03):** corroborator's `scope_count` set to `""`. **Leg e (unusable entry, GC-WR-05):** `{"name": "no id"}` appended to the corroborator's `controls`, all 80 real IDs and `scope_count` untouched. **Leg f (duplicate entry, GC-WR-05):** a second copy of the corroborator's own `EMS-CTRL-055` entry appended | `test_a_corroborator_that_disagrees_by_one_id_is_refused_by_its_own_arm` (leg a), `test_a_corroborator_declared_count_disagreement_is_refused_by_its_own_arm` (leg b), `test_a_corroborator_without_a_readable_scope_count_is_refused_by_its_own_arm` (legs c and d), `test_a_corroborator_with_unusable_or_duplicate_entries_is_refused_by_its_own_arm` (legs e and f) | Leg a: `POPULATION_CORROBORATOR_DISAGREEMENT: catalog/corroborator disagreement -- ID sets differ, symmetric difference: ['EMS-CTRL-055', 'EMS-CTRL-999']`. Leg b: `POPULATION_CORROBORATOR_DISAGREEMENT: catalog/corroborator disagreement -- declared scope_count 79 disagrees with derived unique count 80`. Leg c: `POPULATION_CORROBORATOR_DISAGREEMENT: catalog/corroborator disagreement -- corroborator declares no readable scope_count (observed: key absent)`. Leg d: `POPULATION_CORROBORATOR_DISAGREEMENT: catalog/corroborator disagreement -- corroborator declares no readable scope_count (observed: '')`. Leg e: `POPULATION_CORROBORATOR_DISAGREEMENT: catalog/corroborator disagreement -- corroborator entries without a usable string control_id at indices [80]; corroborator carries 81 entries but declares scope_count 80`. Leg f: `POPULATION_CORROBORATOR_DISAGREEMENT: catalog/corroborator disagreement -- duplicate corroborator control IDs: ['EMS-CTRL-055']; corroborator carries 81 entries but declares scope_count 80` |
+| PM-10 | id_substituted | `load_population_sources` swapped to return the real catalog AND corroborator with `EMS-CTRL-050` substituted for `EMS-CTRL-081` in both — the unique count stays 80 and the two sources still agree (CR-02) | `test_a_substituted_id_is_refused_as_an_id_set_mismatch` | `POPULATION_ID_SET_MISMATCH: missing: ['EMS-CTRL-050']; unexpected: ['EMS-CTRL-081']` |
+| PM-11 | control_id_unusable | **Leg ABSENT (CR-03):** `EMS-CTRL-050`'s catalog entry loses its `control_id` key entirely (observed at index 49). **Leg EMPTY (CR-03):** `EMS-CTRL-050`'s `control_id` set to `""` (observed at index 49) | `test_an_entry_without_a_usable_control_id_is_refused_as_malformed` (both legs) | `POPULATION_CATALOG_MALFORMED: catalog entries without a usable string control_id at indices [49]` (both legs, same index) |
+
+All seventeen rows above (eleven mutants, PM-09 carrying six legs and PM-11 carrying two) are
+recorded by `_sweep_problems(_MUTANTS)` reporting zero problems on the real, unmutated gate, and
+reporting one problem per target (seventeen) when `POPULATION_BLOCKING_REASONS` is neutralised --
+both runs verbatim in `15-GAP-RED-OBSERVATIONS.md` § Plan 15-19 › Task 1 (legs e/f's own
+neutralised-gate survival) and § Plan 15-13 › Task 2 (legs a-d, c/d, PM-10, PM-11's own runs,
+unaffected by this plan).
+
+### Self-count
+
+```
+./.venv/Scripts/python.exe -c "
+import re, pathlib
+t = pathlib.Path('.planning/phases/15-authority-resolution-discovery/15-MUTATION-LEDGER.md').read_text(encoding='utf-8')
+heading = '## Registry as amended by plan 15-19'
+amended = t.split(heading, 1)[1]
+row_re = re.compile(r'^\| (PM-\d\d) \|')
+rows = [m.group(1) for line in amended.splitlines() if (m := row_re.match(line))]
+print(len(rows), len(set(rows)))
+"
+11 11
+```
+
+### How this section differs from the 15-13 section above it
+
+The 15-13 section above (`## Registry as amended by plan 15-13`) is kept byte-identical to what
+plan `15-13` wrote -- it is now itself history, superseded by this section, the same way the
+original `## The nine mutants, killed` table was superseded by the 15-13 section before it. This
+section is the live registry:
+`tests/test_demo0_population_gate_mutation_kills.py::test_the_mutation_kill_ledger_matches_the_registry`
+parses **only** the text after the `## Registry as amended by plan 15-19` heading, and
+`::_LEDGER_AMENDED_HEADING` has been re-pointed to that heading accordingly. A row placed above
+the heading is provably never counted --
+`tests/test_demo0_population_gate_mutation_kills.py::test_the_ledger_parser_reports_a_missing_and_an_extra_row`
+carries a leg that places a synthetic extra row above a synthetic heading and asserts it is
+excluded from the parse.
+
+---
+
+*Phase: 15-authority-resolution-discovery*
+*Plan: 15-19 Task 1*
+*Written: 2026-09-10*

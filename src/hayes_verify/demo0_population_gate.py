@@ -30,13 +30,25 @@ emitted, not asserted in prose* -- `evaluate_population` is where that computati
    unique count at 80, which rows 6-7 alone cannot catch. Sits after rows 6-7 so a genuinely short
    or long population is still reported as SHORT/LONG (PM-01 must stay SHORT), and before row 9
    because this is AUTH-03's own membership requirement, not a corroboration check.
-9. `POPULATION_CORROBORATOR_DISAGREEMENT` -- the catalog's ID set does not equal the corroborator's
-   ID set, or the corroborator's own self-declared `scope_count` disagrees with the catalog-derived
-   unique count or is not readable as a plain `int` (WR-03: an absent, `None`, non-numeric-string,
-   `float`, or `bool` `scope_count` is itself treated as a disagreement, never as a silently-skipped
-   leg). **D15-17**: corroborator disagreement is its own named refusal arm with its own exact
-   `BLOCKING_REASON` and its own mutant (`PM-09`, plan `15-05`), not shared text on the
-   malformed-catalog reason.
+9. `POPULATION_CORROBORATOR_DISAGREEMENT` -- fires on any of six independent disagreements, each
+   named individually in the detail text when it fires: (a) the catalog's ID set does not equal
+   the corroborator's own *usable* ID set; (b) the corroborator's self-declared `scope_count`
+   disagrees with the catalog-derived unique count; (c) that `scope_count` is not readable as a
+   plain `int` at all (WR-03: an absent, `None`, non-numeric-string, `float`, or `bool`
+   `scope_count` is itself treated as a disagreement, never as a silently-skipped leg);
+   (d) the corroborator carries one or more entries the gate cannot use -- a non-dict entry, or a
+   `control_id` that is absent, non-string, or empty/whitespace-only after `.strip()`, named by
+   index (GC-WR-05, CR-03's sibling: `_corroborator_control_ids` used to skip such entries
+   silently, letting an 84-entry corroborator with three unusable entries and a duplicate read as
+   agreement -- `test_a_corroborator_entry_without_a_usable_control_id_or_a_duplicate_is_refused`
+   proves it no longer does, and `PM-09` legs `e`/`f` kill it by mutation); (e) the corroborator's
+   own ID set carries a duplicate, named by ID (GC-WR-05: `frozenset` used to collapse a
+   duplicated corroborator ID into apparent agreement); (f) the corroborator's own entry count
+   disagrees with its own declared `scope_count` (GC-WR-05: a corroborator whose declared count
+   does not match its own entry list is disagreeing with itself, independent of the catalog).
+   **D15-17**: corroborator disagreement is its own named refusal arm with its own exact
+   `BLOCKING_REASON` and its own mutant (`PM-09`, plan `15-05`, widened by gap-closure plan
+   `15-19`), not shared text on the malformed-catalog reason.
 
 The nine reason codes are declared individually, each equal to its own name, then assembled into
 `POPULATION_BLOCKING_REASONS` in precedence order -- `evaluate_population` selects the first fired
@@ -61,6 +73,8 @@ unbound from any read the gate itself performed (see that function's own docstri
 `::test_a_substituted_id_is_refused_even_at_eighty_unique` (CR-02),
 `::test_an_entry_without_a_usable_control_id_is_refused_as_malformed` (CR-03),
 `::test_an_unreadable_scope_count_is_a_corroborator_disagreement` (WR-03),
+`::test_a_corroborator_entry_without_a_usable_control_id_or_a_duplicate_is_refused` (GC-WR-05,
+gap-closure plan 15-19),
 `::test_a_parse_failure_is_a_named_load_error_not_an_empty_catalog`,
 `::test_a_non_blob_population_read_is_never_authority` (CR-05, gap-closure plan 15-16; rewritten
 to assert refusal by gap-closure plan 15-18, GC-WR-01),
@@ -210,24 +224,35 @@ def extract_control_ids(parsed: object) -> tuple[tuple[str, ...], str | None, tu
     return tuple(ids), None, tuple(invalid_entry_indices)
 
 
-def _corroborator_control_ids(parsed: object) -> tuple[str, ...]:
-    """The corroborator's own `control_id` set, tolerant of a malformed corroborator (returns an
-    empty tuple rather than raising) -- only the catalog's structural state is a named refusal arm
-    (rows 1-3 above); a malformed corroborator is caught structurally by row 8
-    (`POPULATION_CORROBORATOR_DISAGREEMENT`) regardless of *why* its ID set differs from the
-    catalog's."""
+def _corroborator_control_ids(parsed: object) -> tuple[tuple[str, ...], tuple[int, ...]]:
+    """The corroborator's own `control_id`s, plus the indices of entries the gate cannot use --
+    the exact usability rule `extract_control_ids` applies to the catalog (GC-WR-05, CR-03's
+    sibling). Tolerant of a malformed corroborator (returns `((), ())` rather than raising): only
+    the catalog's structural state is a named refusal arm (rows 1-3 above); a malformed
+    corroborator is caught structurally by row 9 (`POPULATION_CORROBORATOR_DISAGREEMENT`),
+    regardless of *why* its ID set differs from the catalog's.
+
+    Returns `(ids, invalid_indices)`. `ids` keeps duplicates, in order -- callers that need the
+    unique set take `frozenset(ids)` themselves, the same shape `extract_control_ids` uses for the
+    catalog. An entry that is not a dict, or whose `control_id` is not a non-empty string after
+    `.strip()`, contributes nothing to `ids` but must never crash this function -- its index is
+    collected into `invalid_indices` instead, so a caller can name exactly which corroborator
+    entries were unusable rather than silently treating an absent or malformed `control_id` as
+    agreement."""
     if not isinstance(parsed, dict):
-        return ()
+        return (), ()
     controls = parsed.get("controls")
     if not isinstance(controls, list):
-        return ()
+        return (), ()
     ids: list[str] = []
-    for entry in controls:
-        if isinstance(entry, dict):
-            control_id = entry.get("control_id")
-            if isinstance(control_id, str):
-                ids.append(control_id)
-    return tuple(ids)
+    invalid_indices: list[int] = []
+    for index, entry in enumerate(controls):
+        control_id = entry.get("control_id") if isinstance(entry, dict) else None
+        if isinstance(control_id, str) and control_id.strip() != "":
+            ids.append(control_id)
+        else:
+            invalid_indices.append(index)
+    return tuple(ids), tuple(invalid_indices)
 
 
 def _corroborator_declared_count(parsed: object) -> int | None:
@@ -293,24 +318,54 @@ def evaluate_population(catalog: object, corroborator: object) -> dict:
         cid for cid in ("EMS-CTRL-001", "EMS-CTRL-080") if cid not in unique_id_set
     ]
 
-    corroborator_id_set = frozenset(_corroborator_control_ids(corroborator))
+    corroborator_ids, corroborator_invalid_indices = _corroborator_control_ids(corroborator)
+    corroborator_id_set = frozenset(corroborator_ids)
     corroborator_declared_count = _corroborator_declared_count(corroborator)
     symmetric_difference = sorted(unique_id_set ^ corroborator_id_set)
 
-    # Arm 9 fires on ANY of three independent disagreements: the ID sets differ; the corroborator's
-    # own self-declared scope_count (D15-05's "declared-count-vs-derived-count comparison for
-    # free") disagrees with the catalog-derived unique count; or that scope_count is not readable
-    # as a plain int at all (WR-03) -- an absent, None, non-numeric-string, float, or bool
-    # scope_count must disagree, never silently switch the leg off. D15-05's own sentence
-    # ("disagreement ... is DEMO_0_STATUS = BLOCKED with an exact reason") stays true for all three
-    # disagreement shapes under the one reason code, per D15-17.
+    corroborator_id_counts = Counter(corroborator_ids)
+    corroborator_duplicate_ids = sorted(
+        value for value, count in corroborator_id_counts.items() if count > 1
+    )
+    corroborator_entry_count = (
+        len(corroborator["controls"])
+        if isinstance(corroborator, dict) and isinstance(corroborator.get("controls"), list)
+        else None
+    )
+
+    # Arm 9 fires on ANY of six independent disagreements: the (usable) ID sets differ; the
+    # corroborator's own self-declared scope_count (D15-05's "declared-count-vs-derived-count
+    # comparison for free") disagrees with the catalog-derived unique count; that scope_count is
+    # not readable as a plain int at all (WR-03) -- an absent, None, non-numeric-string, float, or
+    # bool scope_count must disagree, never silently switch the leg off; the corroborator carries
+    # one or more entries the gate cannot use (GC-WR-05, CR-03's sibling -- a non-dict entry, or a
+    # control_id that is absent, non-string, or empty/whitespace-only, must be named by index, not
+    # silently dropped from the ID-set comparison); the corroborator's own ID set carries a
+    # duplicate (GC-WR-05 -- frozenset must never be allowed to collapse a duplicate into apparent
+    # agreement); or the corroborator's own entry count disagrees with its own declared
+    # scope_count (GC-WR-05 -- a corroborator whose declared count does not even match its own
+    # entry list is disagreeing with itself, independent of whether the catalog agrees).
+    # D15-05's own sentence ("disagreement ... is DEMO_0_STATUS = BLOCKED with an exact reason")
+    # stays true for all six disagreement shapes under the one reason code, per D15-17.
     ids_disagree = unique_id_set != corroborator_id_set
     declared_count_unreadable = corroborator_declared_count is None
     declared_count_disagrees = (
         corroborator_declared_count is not None and corroborator_declared_count != unique_count
     )
+    corroborator_has_unusable_entries = bool(corroborator_invalid_indices)
+    corroborator_has_duplicates = bool(corroborator_duplicate_ids)
+    corroborator_entry_count_disagrees = (
+        corroborator_declared_count is not None
+        and corroborator_entry_count is not None
+        and corroborator_entry_count != corroborator_declared_count
+    )
     corroborator_disagreement_fired = (
-        ids_disagree or declared_count_unreadable or declared_count_disagrees
+        ids_disagree
+        or declared_count_unreadable
+        or declared_count_disagrees
+        or corroborator_has_unusable_entries
+        or corroborator_has_duplicates
+        or corroborator_entry_count_disagrees
     )
 
     # WR-03's detail names the raw observed value, not just "None" -- "key absent" is
@@ -331,6 +386,22 @@ def evaluate_population(catalog: object, corroborator: object) -> dict:
         disagreement_details.append(
             f"declared scope_count {corroborator_declared_count} disagrees with derived unique "
             f"count {unique_count}"
+        )
+    # GC-WR-05: three more independently-checked shapes, each appended to the same list so the
+    # BLOCKING_REASON names every disagreement the gate actually found, not only the first.
+    if corroborator_has_unusable_entries:
+        disagreement_details.append(
+            "corroborator entries without a usable string control_id at indices "
+            f"{list(corroborator_invalid_indices)}"
+        )
+    if corroborator_has_duplicates:
+        disagreement_details.append(
+            f"duplicate corroborator control IDs: {corroborator_duplicate_ids}"
+        )
+    if corroborator_entry_count_disagrees:
+        disagreement_details.append(
+            f"corroborator carries {corroborator_entry_count} entries but declares scope_count "
+            f"{corroborator_declared_count}"
         )
     corroborator_disagreement_detail = (
         "catalog/corroborator disagreement -- " + "; ".join(disagreement_details)

@@ -93,7 +93,7 @@ def test_the_two_population_sources_agree_on_the_exact_id_set():
     a bare `assert a == b`."""
     sources = g.load_population_sources(ems_repository_root=_EMS_ROOT)
     catalog_ids = g.extract_control_ids(sources["catalog"])[0]
-    corroborator_ids = g._corroborator_control_ids(sources["corroborator"])
+    corroborator_ids = g._corroborator_control_ids(sources["corroborator"])[0]
 
     catalog_id_set = frozenset(catalog_ids)
     corroborator_id_set = frozenset(corroborator_ids)

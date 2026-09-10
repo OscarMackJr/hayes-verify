@@ -750,7 +750,7 @@ _MUTANTS: tuple[Mutant, ...] = (
                 _append_unusable_corroborator_entry,
                 "test_a_corroborator_with_unusable_or_duplicate_entries_is_refused_by_its_own_arm",
                 g.POPULATION_CORROBORATOR_DISAGREEMENT,
-                "PLACEHOLDER-LEG-E-TRANSCRIBE-AFTER-FIX",
+                "corroborator entries without a usable string control_id at indices [80]",
             ),
             MutantTarget(
                 g,
@@ -758,7 +758,7 @@ _MUTANTS: tuple[Mutant, ...] = (
                 _append_duplicate_corroborator_entry,
                 "test_a_corroborator_with_unusable_or_duplicate_entries_is_refused_by_its_own_arm",
                 g.POPULATION_CORROBORATOR_DISAGREEMENT,
-                "PLACEHOLDER-LEG-F-TRANSCRIBE-AFTER-FIX",
+                "duplicate corroborator control IDs: ['EMS-CTRL-055']",
             ),
         ),
     ),
@@ -1011,7 +1011,14 @@ _LEDGER_ROW_RE = re.compile(r"^\| (PM-\d\d) \|")
 # recorded kill claims that were not proof of refusal -- seven of nine "killed" with the gate's
 # refusal loop disabled. `_ledger_rows` must never parse it again. Only text after this exact
 # heading is the live registry.
-_LEDGER_AMENDED_HEADING: Final[str] = "## Registry as amended by plan 15-13"
+#
+# Plan 15-19 (GC-WR-05): re-pointed from "## Registry as amended by plan 15-13" to
+# "## Registry as amended by plan 15-19" -- PM-09 gained two more legs (e, f), so the 15-13
+# section is now itself history, kept byte-identical, superseded by a new amendment section at
+# the end of the ledger. The 15-13 heading text is never reused; a fresh heading per amending
+# plan is what lets `test_the_mutation_kill_ledger_matches_the_registry` keep proving the LIVE
+# registry never drifts from `_MUTANTS`, without ever silently falling back to a stale table.
+_LEDGER_AMENDED_HEADING: Final[str] = "## Registry as amended by plan 15-19"
 
 
 def _ledger_rows(text: str | None = None) -> tuple[tuple[str, str, str, str, str], ...]:

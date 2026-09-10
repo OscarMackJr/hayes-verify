@@ -54,6 +54,7 @@ def _ems() -> dict:
         "tag_command": "git describe --tags --abbrev=0",
         "dirty_path_count_raw": 116,
         "dirty_path_count_filtered": 108,
+        "dirty_path_count_unit": "status_porcelain_entry_untracked_normal",
         "filtered_path_patterns": [".pytest-*"],
         "authoritative_dirty_path_count_field": "dirty_path_count_raw",
         "provider_error": None,
@@ -125,6 +126,13 @@ def _component_inventory_item(spec_item: int) -> dict:
         "discovered_paths": [f"src/hayes_verify/component_{spec_item}.py"],
         "search_error": None,
         "notes": "",
+        "discovered_path_classifications": [
+            {
+                "path": f"src/hayes_verify/component_{spec_item}.py",
+                "classification": "PUBLISHED",
+                "reason": "SOURCE_COMMITTED_AND_CLEAN",
+            }
+        ],
     }
 
 
@@ -526,6 +534,34 @@ def test_a_null_latest_tag_validates_and_an_empty_one_is_rejected():
     empty_record["ems"]["latest_tag"] = ""
     with pytest.raises(ValidationError):
         Draft202012Validator(_schema()).validate(empty_record)
+
+
+def test_the_dirty_count_unit_schema_const_matches_the_reader_constant():
+    """WR-06: the schema's `ems.dirty_path_count_unit` const must equal the reader's own declared
+    unit -- never a second, independently hand-typed literal that could silently drift."""
+    from hayes_verify.demo0_git_reader import DIRTY_PATH_COUNT_UNIT
+
+    const = _schema()["properties"]["ems"]["properties"]["dirty_path_count_unit"]["const"]
+    assert const == DIRTY_PATH_COUNT_UNIT
+
+
+def test_a_component_path_classification_outside_the_vocabulary_is_rejected():
+    """IN-04 / WR-07: a component's `discovered_path_classifications` entry must carry one of the
+    four-state classification vocabulary and one of the eight reason codes -- never a value
+    outside either closed set."""
+    classification_record = copy.deepcopy(_minimal_valid_record())
+    classification_record["component_inventory"][0]["discovered_path_classifications"][0][
+        "classification"
+    ] = "NOT_A_REAL_CLASSIFICATION"
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(classification_record)
+
+    reason_record = copy.deepcopy(_minimal_valid_record())
+    reason_record["component_inventory"][0]["discovered_path_classifications"][0]["reason"] = (
+        "NOT_A_REAL_REASON"
+    )
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(reason_record)
 
 
 def test_the_committed_record_still_validates_under_the_tightened_schema():

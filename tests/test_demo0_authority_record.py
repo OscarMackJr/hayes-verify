@@ -431,6 +431,85 @@ def _key_paths(node: object, path: str = "$") -> set[str]:
     return paths
 
 
+def test_the_writer_refuses_a_schema_invalid_record(tmp_path) -> None:
+    """IN-01: `write_authority_record` must validate before it ever opens the output path -- a
+    schema-invalid record must never reach disk. Mutates a copy of the committed record so
+    `ems.provider_error` is populated (WR-04's own `const: null` backstop), which the schema
+    already rejects (plan 15-15) -- what's new here is that the *writer itself* must refuse, not
+    merely a test that separately re-validates the file after the fact."""
+    invalid_record = copy.deepcopy(_record())
+    invalid_record["ems"]["provider_error"] = "STATUS_RESOLUTION_FAILED"
+    output_path = tmp_path / "invalid.json"
+
+    with pytest.raises(demo0_authority_record.AuthorityRecordInvalidError):
+        demo0_authority_record.write_authority_record(invalid_record, output_path=output_path)
+
+    assert not output_path.exists(), "a schema-invalid record was written to disk"
+
+
+def test_the_record_is_reproducible_from_its_named_entry_point(tmp_path) -> None:
+    """IN-01: the committed record must be reproducible from a named entry point, not only from an
+    invocation nothing in the tree can repeat. `DEFAULT_OUTPUT_PATH` names the committed record's
+    own path; `main` builds against this repository and `../ems`, writes, and returns `0`."""
+    assert demo0_authority_record.DEFAULT_OUTPUT_PATH.as_posix().endswith(
+        "generated/demo/demo_0_authority_record.json"
+    ), demo0_authority_record.DEFAULT_OUTPUT_PATH
+
+    output_path = tmp_path / "reproduced.json"
+    exit_code = demo0_authority_record.main(["--output", str(output_path)])
+    assert exit_code == 0
+
+    written = json.loads(output_path.read_text(encoding="utf-8"))
+    errors = list(Draft202012Validator(_schema()).iter_errors(written))
+    assert errors == [], errors[:1]
+
+
+def test_every_component_carries_structured_path_classifications() -> None:
+    """IN-04 / WR-07 (directory half): every component row carries
+    `discovered_path_classifications` -- a list of `{path, classification, reason}` dicts sorted
+    by `path`, never a directory represented as one entry. Component 5's discovered directory
+    (`src/hayes_verify/evaluator_families`) must be represented by one entry per file beneath it
+    (`__pycache__` excluded), and the directory's own path must never itself appear as an entry."""
+    fresh = demo0_authority_record.build_authority_record(
+        hayes_repository_root=REPO_ROOT, ems_repository_root=REPO_ROOT.parent / "ems"
+    )
+    components = fresh["component_inventory"]
+    assert len(components) == 17
+
+    for component in components:
+        classifications = component["discovered_path_classifications"]
+        assert isinstance(classifications, list), component
+        paths = [entry["path"] for entry in classifications]
+        assert paths == sorted(paths), (component["spec_item"], paths)
+        for entry in classifications:
+            assert set(entry) == {"path", "classification", "reason"}, entry
+            assert not (REPO_ROOT / entry["path"]).is_dir(), entry
+
+    component_5 = next(c for c in components if c["spec_item"] == 5)
+    classification_paths = {
+        entry["path"] for entry in component_5["discovered_path_classifications"]
+    }
+    assert "src/hayes_verify/evaluator_families" not in classification_paths, classification_paths
+    on_disk_files = {
+        str(p.relative_to(REPO_ROOT)).replace("\\", "/")
+        for p in (REPO_ROOT / "src/hayes_verify/evaluator_families").rglob("*")
+        if p.is_file() and "__pycache__" not in p.parts
+    }
+    assert on_disk_files, "vacuous derivation -- no on-disk files found under evaluator_families"
+    assert classification_paths == on_disk_files, (classification_paths, on_disk_files)
+
+
+def test_the_dirty_count_unit_is_named() -> None:
+    """WR-06: `ems.dirty_path_count_unit` must equal the reader's own declared unit
+    (`demo0_git_reader.DIRTY_PATH_COUNT_UNIT`) -- named, not merely implied by prose."""
+    from hayes_verify.demo0_git_reader import DIRTY_PATH_COUNT_UNIT
+
+    fresh = demo0_authority_record.build_authority_record(
+        hayes_repository_root=REPO_ROOT, ems_repository_root=REPO_ROOT.parent / "ems"
+    )
+    assert fresh["ems"]["dirty_path_count_unit"] == DIRTY_PATH_COUNT_UNIT
+
+
 def test_a_freshly_built_record_has_the_same_key_structure_as_the_committed_one() -> None:
     """T-15-60: rebuilds the record live and compares **key structure only** -- the recursive set
     of key paths -- against the committed one. Deliberately never compares values: `../ems` is a

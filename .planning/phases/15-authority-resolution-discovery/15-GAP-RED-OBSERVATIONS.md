@@ -2047,3 +2047,134 @@ collection time and would fail every test in the file the moment `load_populatio
 emitting the literal `"BLOB"` -- a direct, mechanical consequence of the IN-02 vocabulary rename,
 not a new behaviour. Updated to `assert _REAL_SOURCES["read_mode"] == g.READ_MODE_BLOB` so the file
 reads the renamed constant rather than the retired literal; no other line in that file changed.
+
+### Task 2 — IN-01 / IN-04 / WR-06 / WR-07: validating writer, named entry point, structured path classifications, named count unit
+
+**Command** (the four new tests, run by name -- `4 failed`, no collection error):
+
+```
+./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_authority_record.py --basetemp=.pytest-temp -k "writer_refuses or reproducible_from_its_named_entry_point or structured_path_classifications or dirty_count_unit_is_named" -v
+```
+
+**The RED output, verbatim, observed against the unfixed module (before any of Steps B-D's edits):**
+
+```
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-8.4.2, pluggy-1.6.0
+rootdir: C:\temp\standars\hayes-verify
+configfile: pyproject.toml
+collected 16 items / 12 deselected / 4 selected
+
+tests\test_demo0_authority_record.py FFFF                                [100%]
+
+================================== FAILURES ===================================
+_______________ test_the_writer_refuses_a_schema_invalid_record _______________
+
+tmp_path = WindowsPath('C:/temp/standars/hayes-verify/.pytest-temp/test_the_writer_refuses_a_sche0')
+
+    def test_the_writer_refuses_a_schema_invalid_record(tmp_path) -> None:
+        ...
+>       with pytest.raises(demo0_authority_record.AuthorityRecordInvalidError):
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: module 'hayes_verify.demo0_authority_record' has no attribute 'AuthorityRecordInvalidError'
+
+tests\test_demo0_authority_record.py:444: AttributeError
+_________ test_the_record_is_reproducible_from_its_named_entry_point __________
+
+tmp_path = WindowsPath('C:/temp/standars/hayes-verify/.pytest-temp/test_the_record_is_reproducibl0')
+
+    def test_the_record_is_reproducible_from_its_named_entry_point(tmp_path) -> None:
+        ...
+>       assert demo0_authority_record.DEFAULT_OUTPUT_PATH.as_posix().endswith(
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            "generated/demo/demo_0_authority_record.json"
+        ), demo0_authority_record.DEFAULT_OUTPUT_PATH
+E       AttributeError: module 'hayes_verify.demo0_authority_record' has no attribute 'DEFAULT_OUTPUT_PATH'
+
+tests\test_demo0_authority_record.py:454: AttributeError
+________ test_every_component_carries_structured_path_classifications _________
+
+    def test_every_component_carries_structured_path_classifications() -> None:
+        ...
+        for component in components:
+>           classifications = component["discovered_path_classifications"]
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           KeyError: 'discovered_path_classifications'
+
+tests\test_demo0_authority_record.py:480: KeyError
+_____________________ test_the_dirty_count_unit_is_named ______________________
+
+    def test_the_dirty_count_unit_is_named() -> None:
+        ...
+>       assert fresh["ems"]["dirty_path_count_unit"] == DIRTY_PATH_COUNT_UNIT
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'dirty_path_count_unit'
+
+tests\test_demo0_authority_record.py:510: KeyError
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_authority_record.py::test_the_writer_refuses_a_schema_invalid_record
+FAILED tests/test_demo0_authority_record.py::test_the_record_is_reproducible_from_its_named_entry_point
+FAILED tests/test_demo0_authority_record.py::test_every_component_carries_structured_path_classifications
+FAILED tests/test_demo0_authority_record.py::test_the_dirty_count_unit_is_named
+====================== 4 failed, 12 deselected in 7.09s =======================
+```
+
+All four fail exactly as `<behavior>` predicts: two `AttributeError`s naming the not-yet-existing
+symbols (`AuthorityRecordInvalidError`, `DEFAULT_OUTPUT_PATH` -- sanctioned "function/symbol absent"
+shape), and two `KeyError`s naming the not-yet-existing composed keys
+(`discovered_path_classifications`, `dirty_path_count_unit` -- sanctioned "key absent" shape). None
+is a collection or import error.
+
+**Schema negative control, genuine RED via a two-phase structural-then-semantic edit (no
+neutralisation needed this time).** Unlike Task 1's `read_mode`/`load_error` negative control,
+`test_a_component_path_classification_outside_the_vocabulary_is_rejected` was made genuinely
+RED-observable by splitting Step E into two edits: first, `discovered_path_classifications` was
+added to the schema and to `_minimal_valid_record()`'s fixture as a **permissive** field
+(`classification`/`reason` typed as plain `{"type": "string"}`, no `enum` yet) -- confirmed the full
+schema test file still passes 34/34 (1 deselected) at this intermediate state, so the addition is
+purely structural. Only then was the new test written and run, genuinely RED against the permissive
+schema (no chicken-and-egg fixture problem, because the fixture already carries the field by this
+point):
+
+**Command:**
+
+```
+./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_authority_record_schema.py --basetemp=.pytest-temp -k "dirty_count_unit_schema_const or component_path_classification_outside_the_vocabulary" -v
+```
+
+**Output, verbatim, observed against the permissive (structural-only) schema:**
+
+```
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-8.4.2, pluggy-1.6.0
+rootdir: C:\temp\standars\hayes-verify
+configfile: pyproject.toml
+collected 37 items / 35 deselected / 2 selected
+
+tests\test_demo0_authority_record_schema.py .F                           [100%]
+
+================================== FAILURES ===================================
+___ test_a_component_path_classification_outside_the_vocabulary_is_rejected ___
+
+    def test_a_component_path_classification_outside_the_vocabulary_is_rejected():
+        ...
+        classification_record["component_inventory"][0]["discovered_path_classifications"][0][
+            "classification"
+        ] = "NOT_A_REAL_CLASSIFICATION"
+>       with pytest.raises(ValidationError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE <class 'jsonschema.exceptions.ValidationError'>
+
+tests\test_demo0_authority_record_schema.py:556: Failed
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_authority_record_schema.py::test_a_component_path_classification_outside_the_vocabulary_is_rejected
+================= 1 failed, 1 passed, 35 deselected in 0.18s ==================
+```
+
+A genuine behavioural RED -- the permissive `{"type": "string"}` field accepts
+`"NOT_A_REAL_CLASSIFICATION"` with zero schema errors, so `pytest.raises(ValidationError)` finds
+nothing to catch. `test_the_dirty_count_unit_schema_const_matches_the_reader_constant` passed
+immediately (`.` in the dot line above) -- it is a value-equality sanity assertion comparing two
+already-correct constants, not itself a control under test, so no RED capture applies to it. After
+tightening `classification`/`reason` to their closed enums (the second half of Step E), the same
+command reports `2 passed, 35 deselected`.

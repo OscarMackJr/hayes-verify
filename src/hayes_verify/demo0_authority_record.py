@@ -57,17 +57,29 @@ key-structure-only comparison).
 `::test_a_freshly_built_record_has_the_same_key_structure_as_the_committed_one`,
 `::test_every_collection_in_the_record_is_deterministically_ordered`,
 `::test_an_unresolved_ems_commit_blocks_the_population_gate` (CR-05, gap-closure plan 15-16),
-`::test_a_population_load_failure_is_recorded_under_its_own_load_error` (WR-15, plan 15-16).
+`::test_a_population_load_failure_is_recorded_under_its_own_load_error` (WR-15, plan 15-16),
+`::test_the_writer_refuses_a_schema_invalid_record` (IN-01, plan 15-16),
+`::test_the_record_is_reproducible_from_its_named_entry_point` (IN-01, plan 15-16),
+`::test_every_component_carries_structured_path_classifications` (IN-04/WR-07, plan 15-16),
+`::test_the_dirty_count_unit_is_named` (WR-06, plan 15-16).
+
+**IN-01: the committed record is reproducible from a named entry point.** The venv interpreter
+reproduces `generated/demo/demo_0_authority_record.json` with:
+`./.venv/Scripts/python.exe -m hayes_verify.demo0_authority_record` -- never a bare `python`
+(T-1-28). `write_authority_record` validates against `SCHEMA_PATH` before it ever opens the output
+path, so a schema-invalid record can never reach disk (`AuthorityRecordInvalidError`).
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
 import yaml
+from jsonschema import Draft202012Validator
 
 from hayes_verify.demo0_component_discovery import DECLARED_COMPONENTS, discover_all_components
 from hayes_verify.demo0_git_reader import (
@@ -86,6 +98,22 @@ from hayes_verify.demo0_source_classifier import (
 )
 
 SCHEMA_VERSION: Final[str] = "1.0.0"
+
+_REPOSITORY_ROOT: Final[Path] = Path(__file__).resolve().parents[2]
+
+# IN-01: named so `write_authority_record` can validate before it ever opens the output path, and
+# so `main` below can reproduce the committed record from a named entry point rather than an
+# invocation nothing in the tree can repeat.
+SCHEMA_PATH: Final[Path] = _REPOSITORY_ROOT / "schemas" / "demo0_authority_record.schema.json"
+DEFAULT_OUTPUT_PATH: Final[Path] = (
+    _REPOSITORY_ROOT / "generated" / "demo" / "demo_0_authority_record.json"
+)
+
+
+class AuthorityRecordInvalidError(ValueError):
+    """Raised by `write_authority_record` -- never swallowed -- when `record` fails validation
+    against `SCHEMA_PATH`. IN-01: a schema-invalid record must never reach disk; raising here,
+    before `output_path` is ever opened, is what makes that true."""
 
 # The eleven (repository, path) pairs this phase's reconciliation cites, hand-typed from
 # CONTEXT.md's own measured "EMS-side sources, with their measured publication state" list plus
@@ -216,23 +244,62 @@ _DECLARATION_BY_SPEC_ITEM: Final[dict[int, object]] = {
 }
 
 
-def _component_git_tracking_note(
+def _discovered_path_classifications(
     discovered_paths: tuple[str, ...], *, repository_root: Path
-) -> str:
+) -> list[dict]:
+    """IN-04 / WR-07 (directory half): every discovered path, classified **file by file** -- a
+    discovered directory (component 5's `src/hayes_verify/evaluator_families`) is expanded to
+    every file beneath it, sorted, excluding any path with a `__pycache__` segment (bytecode
+    caches are build output, not source, and were never meant to be classified). `ls-files
+    --error-unmatch` succeeds for a directory if any file beneath it is tracked, so a partially-
+    tracked directory has no single git state to report (plan `15-10`'s own `PATH_IS_DIRECTORY`
+    refusal) -- this is the structured field a Phase 16 consumer reads instead of parsing prose.
+    A discovered path that is a plain file is classified directly, with no expansion. Every file
+    -- whether directly discovered or expanded from a directory -- is classified through the same
+    `path_git_state` + `classify_from_git_state` pair, and the returned dicts (`{"path",
+    "classification", "reason"}`) are sorted by `path`."""
+    file_paths: list[str] = []
+    for rel_path in discovered_paths:
+        full_path = Path(repository_root) / rel_path
+        if full_path.is_dir():
+            for candidate in sorted(full_path.rglob("*")):
+                if not candidate.is_file():
+                    continue
+                if "__pycache__" in candidate.parts:
+                    continue
+                candidate_rel = str(candidate.relative_to(repository_root)).replace("\\", "/")
+                file_paths.append(candidate_rel)
+        else:
+            file_paths.append(rel_path)
+
+    entries: list[dict] = []
+    for file_path in sorted(file_paths):
+        git_state = path_git_state(file_path, repository_root=repository_root)
+        classified = classify_from_git_state(file_path, git_state)
+        entries.append(
+            {
+                "path": file_path,
+                "classification": classified["classification"],
+                "reason": classified["reason"],
+            }
+        )
+    return entries
+
+
+def _component_git_tracking_note(classifications: list[dict]) -> str:
     """Orchestrator finding A, made executable: `discover_all_components` is a pure filesystem
     search and is deliberately git-unaware (15-COMPONENT-INVENTORY.md's own disclosure), so a
     `found` component whose discovered path is not actually committed would otherwise read as
-    published. This function reuses the *existing* reader and classifier -- `path_git_state` /
-    `classify_from_git_state` from plans `15-01`/`15-02` -- rather than re-deriving tracked/
-    untracked logic here, and returns an empty string (no note added) when every discovered path
-    classifies `PUBLISHED`, so the 14 unaffected rows' `notes` are untouched."""
+    published. Derives its prose from the SAME `discovered_path_classifications` list
+    `_component_inventory` composes onto the row (plan 15-16) -- never re-derived independently --
+    so the free-text note and the structured field can never diverge. Returns an empty string (no
+    note added) when every classified entry is `PUBLISHED`, so the unaffected rows' `notes` are
+    untouched, exactly as before."""
     fragments: list[str] = []
-    for rel_path in discovered_paths:
-        git_state = path_git_state(rel_path, repository_root=repository_root)
-        classified = classify_from_git_state(rel_path, git_state)
-        if classified["classification"] != "PUBLISHED":
+    for entry in classifications:
+        if entry["classification"] != "PUBLISHED":
             fragments.append(
-                f"{rel_path}: {classified['classification']} ({classified['reason']}, via "
+                f"{entry['path']}: {entry['classification']} ({entry['reason']}, via "
                 "demo0_git_reader.path_git_state + demo0_source_classifier.classify_from_git_state)"
             )
     if not fragments:
@@ -247,14 +314,17 @@ def _component_inventory(*, hayes_repository_root: Path) -> list[dict]:
     `spec_item` (T-15-64). `signature_kind` and the declaration's own `notes` come from
     `DECLARED_COMPONENTS` (this module never re-derives them); a git-tracking note is appended to
     `notes` only when this component's discovered path(s) are not `PUBLISHED` (see
-    `_component_git_tracking_note`)."""
+    `_component_git_tracking_note`). IN-04 / WR-07: every row also carries
+    `discovered_path_classifications` -- the same file-by-file list `_component_git_tracking_note`
+    derives its prose from, so the two can never diverge."""
     discovery = discover_all_components(repository_root=hayes_repository_root)
     rows: list[dict] = []
     for component in discovery["components"]:
         declaration = _DECLARATION_BY_SPEC_ITEM[component["spec_item"]]
-        git_note = _component_git_tracking_note(
+        classifications = _discovered_path_classifications(
             component["discovered_paths"], repository_root=hayes_repository_root
         )
+        git_note = _component_git_tracking_note(classifications)
         base_notes = declaration.notes
         notes = f"{base_notes} {git_note}".strip() if base_notes else git_note
         rows.append(
@@ -267,6 +337,7 @@ def _component_inventory(*, hayes_repository_root: Path) -> list[dict]:
                 "discovered_paths": sorted(component["discovered_paths"]),
                 "search_error": component["search_error"],
                 "notes": notes,
+                "discovered_path_classifications": classifications,
             }
         )
     return sorted(rows, key=lambda row: row["spec_item"])
@@ -312,6 +383,7 @@ def build_authority_record(*, hayes_repository_root: Path, ems_repository_root: 
             "tag_command": ems_identity["tag_command"],
             "dirty_path_count_raw": ems_identity["dirty_path_count_raw"],
             "dirty_path_count_filtered": ems_identity["dirty_path_count_filtered"],
+            "dirty_path_count_unit": ems_identity["dirty_path_count_unit"],
             "filtered_path_patterns": sorted(ems_identity["filtered_path_patterns"]),
             "authoritative_dirty_path_count_field": ems_identity[
                 "authoritative_dirty_path_count_field"
@@ -347,9 +419,52 @@ def write_authority_record(record: dict, *, output_path: Path) -> None:
     schema's own field order), `ensure_ascii=False`, trailing newline -- matching the sibling
     `generated/aa4/*.json` files' own formatting. Every collection in `record` is already sorted
     deterministically by `build_authority_record`; this function performs no reordering of its
-    own."""
+    own.
+
+    IN-01: `record` is validated against `SCHEMA_PATH` **before** `output_path` is ever opened.
+    On any error, raises `AuthorityRecordInvalidError` naming the first error's `json_path` and
+    message (sorted the same way `tests/test_demo0_authority_record.py`'s own validation test
+    does) and writes nothing -- a schema-invalid record must never reach disk."""
+    schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+    validator = Draft202012Validator(schema)
+    errors = sorted(validator.iter_errors(record), key=lambda e: list(e.path))
+    if errors:
+        first = errors[0]
+        raise AuthorityRecordInvalidError(f"{first.json_path}: {first.message}")
+
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with output_path.open("w", encoding="utf-8", newline="\n") as fh:
         json.dump(record, fh, indent=2, sort_keys=False, ensure_ascii=False)
         fh.write("\n")
+
+
+def main(argv: list[str] | None = None) -> int:
+    """IN-01's named entry point: reproduces the committed record from code, rather than from an
+    invocation nothing in the tree can repeat. Builds against this repository
+    (`_REPOSITORY_ROOT`) and its sibling `../ems`, then writes through `write_authority_record` --
+    so a schema-invalid build refuses here too, never silently overwriting the committed record
+    with something that would not itself validate. `--output` defaults to `DEFAULT_OUTPUT_PATH`.
+    Reproduction command (the venv interpreter, never a bare `python`, T-1-28):
+    `./.venv/Scripts/python.exe -m hayes_verify.demo0_authority_record`."""
+    parser = argparse.ArgumentParser(
+        description="Build and write generated/demo/demo_0_authority_record.json."
+    )
+    parser.add_argument(
+        "--output",
+        default=None,
+        help="Output path (default: generated/demo/demo_0_authority_record.json).",
+    )
+    args = parser.parse_args(argv)
+    output_path = Path(args.output) if args.output is not None else DEFAULT_OUTPUT_PATH
+
+    record = build_authority_record(
+        hayes_repository_root=_REPOSITORY_ROOT,
+        ems_repository_root=_REPOSITORY_ROOT.parent / "ems",
+    )
+    write_authority_record(record, output_path=output_path)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

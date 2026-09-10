@@ -3380,3 +3380,67 @@ baseline this plan's own edits do not yet provide at harness time).
 -> `19 passed` (16 pre-existing plus the 3 new). Ruff clean on both edited files. Line-length gate
 (8 passed) and enforced-claim gate (14 passed) both green.
 `git diff --quiet -- generated/demo/demo_0_authority_record.json` exits 0.
+
+### Task 2 -- the AST guard pinning classify_source_with_activation_record as the only
+production source of activation facts
+
+**This guard is structural, not a RED/GREEN pair.** No forbidden call site existed anywhere in
+`src/hayes_verify/demo0_*.py` before this plan, so `test_only_the_reader_backed_resolver_supplies_
+activation_facts` passes on the pre-fix tree too -- there is nothing for it to have failed against.
+Its non-vacuity is proved two ways below: a synthetic-leg detection (committed, in-suite) and a
+neutralised-allowlist run (scratchpad, never committed).
+
+**Synthetic-leg detection (committed, `test_the_activation_fact_guard_flags_a_call_outside_the_
+allowlist`).** A synthetic source string whose `_source_ledger` function hand-builds
+`activation_record={}, activation_record_git_state={}` on a call to `classify_from_git_state` is
+driven through `_activation_fact_call_sites` directly (no filesystem read; the source is an
+in-memory string). Command:
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_authority_record.py --basetemp=.pytest-temp -k "activation_fact"`
+
+```
+..                                                                       [100%]
+2 passed, 19 deselected in 0.18s
+```
+
+Both `test_only_the_reader_backed_resolver_supplies_activation_facts` and
+`test_the_activation_fact_guard_flags_a_call_outside_the_allowlist` pass. The synthetic leg's own
+assertion, `("demo0_authority_record", "_source_ledger") in sites`, is what proves the visitor
+genuinely detects a forbidden call site -- pasted verbatim from the helper's own return:
+`{("demo0_authority_record", "_source_ledger")}` for the synthetic source, matching the assertion.
+
+**Neutralised-allowlist run (scratchpad, never committed).** A throwaway script imports the real,
+committed `tests/test_demo0_authority_record` module (never modifies it) and drives its
+`_activation_fact_call_sites` helper against the real tree, then compares the derived set against
+a scratch copy of `_ACTIVATION_FACT_ALLOWLIST` deliberately missing the resolver's own pair
+(`("demo0_authority_record", "classify_source_with_activation_record")`). Command:
+`./.venv/Scripts/python.exe "<scratchpad>/task2_neutralised_allowlist.py"`
+
+```
+RESULT: guard FAILED under neutralised (incomplete) allowlist (AssertionError): activation facts
+crossed a production call site outside the pinned allowlist -- found: [('demo0_authority_record',
+'classify_source_with_activation_record'), ('demo0_source_classifier', 'classify_from_git_state'),
+('demo0_source_classifier', 'classify_source')], allowlist: [('demo0_source_classifier',
+'classify_from_git_state'), ('demo0_source_classifier', 'classify_source')]
+```
+
+Non-vacuous: with the resolver's own pair removed from the allowlist, the guard fails against the
+real, unmodified tree -- proving the real assertion (`found == _ACTIVATION_FACT_ALLOWLIST`) can
+fail, not merely that it always passes regardless of what the allowlist declares.
+
+**Untouched-file proof.** `tests/test_demo0_authority_record.py`,
+`src/hayes_verify/demo0_authority_record.py`, and `src/hayes_verify/demo0_source_classifier.py`
+measured by size and sha256 prefix immediately before and immediately after the harness ran (the
+harness only imports the test module and reads `src/hayes_verify/demo0_*.py` source text; it never
+writes to any path): `47670 bytes / ed67f1a4e94228ad`, `29873 bytes / 8a030108c159845e`, and
+`31253 bytes / 747fbed61e887b5c` respectively, identical both times (all three already carried
+this plan's own uncommitted Task 2 edits at harness time, so this is a byte-exact before/after
+comparison, the same discipline Task 1's own untouched-file proof above uses).
+
+**Step D: verify.**
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_authority_record.py --basetemp=.pytest-temp`
+-> `21 passed` (19 from Task 1 plus the 2 new).
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_source_classifier.py --basetemp=.pytest-temp`
+-> `27 passed` (docstring-only change; no test count shift). Ruff clean on all three edited files.
+`grep -c "classify_source_with_activation_record" src/hayes_verify/demo0_source_classifier.py`
+prints `1`. Wave 2D fingerprint (`e3f9c8934335cc865d929552b411ff96fc5b343e`) and `../ems/.git/index`
+(94516 bytes, sha256 prefix `49f71b301fef23b9`) both unchanged from plan start.

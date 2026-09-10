@@ -178,10 +178,15 @@ def published_activation_record(
     `record` was actually read from `activation_record_path`'s own committed blob, or that
     `record_git_state` actually came from `demo0_git_reader.path_git_state(activation_record_path)`
     rather than a caller-fabricated dict that merely happens to carry the right `"path"` value.
-    That provenance binding belongs to an impure caller, which plan `15-22` adds: it must obtain
-    the git state from `path_git_state(activation_record_path)` and the record content from
-    `read_blob_bytes_at`, with its own named test. D15-19 caps the harm of this residual at
-    relabelling a genuinely `PUBLISHED` row `ACTIVATED` -- it can never resurrect a `CANDIDATE` or
+    That provenance binding belongs to an impure caller,
+    `demo0_authority_record.classify_source_with_activation_record`: it obtains the git state
+    from `path_git_state(activation_record_path)` and the record content from
+    `read_blob_bytes_at` at the resolved HEAD commit, closing this residual at the reader-backed
+    layer (GC-WR-02, T-15-337, gap-closure plan `15-22`). The AST guard pinning it, and this
+    module's own internal forwarding, as the only call sites that may ever supply these facts is
+    named `test_only_the_reader_backed_resolver_supplies_activation_facts` in
+    `tests/test_demo0_authority_record.py`. D15-19 caps the harm of this residual at relabelling
+    a genuinely `PUBLISHED` row `ACTIVATED` -- it can never resurrect a `CANDIDATE` or
     `UNRESOLVED` row (`classify_source`'s own row 7 placement, re-verified in this plan)."""
     if not isinstance(record, dict):
         return False

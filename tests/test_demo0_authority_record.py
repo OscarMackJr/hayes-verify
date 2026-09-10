@@ -23,6 +23,7 @@ Discretion),
 
 from __future__ import annotations
 
+import ast
 import copy
 import json
 import subprocess
@@ -871,4 +872,94 @@ def test_the_reader_backed_resolver_never_raises_a_candidate_row_d15_19(tmp_path
     )
     assert result_modified["classification"] == "CANDIDATE", result_modified
     assert result_modified["reason"] == "SOURCE_TRACKED_BUT_MODIFIED", result_modified
+
+
+# ---------------------------------------------------------------------------------------------
+# Plan 15-22 Task 2: the AST guard pinning classify_source_with_activation_record as the only
+# production source of activation facts
+# ---------------------------------------------------------------------------------------------
+
+_ACTIVATION_FACT_KEYWORDS: Final[frozenset[str]] = frozenset(
+    {"activation_record", "activation_record_git_state", "record_git_state"}
+)
+
+_ACTIVATION_FACT_ALLOWLIST: Final[frozenset[tuple[str, str]]] = frozenset(
+    {
+        ("demo0_authority_record", "classify_source_with_activation_record"),
+        ("demo0_source_classifier", "classify_from_git_state"),
+        ("demo0_source_classifier", "classify_source"),
+    }
+)
+
+
+class _ActivationFactCallVisitor(ast.NodeVisitor):
+    """Walks a parsed module, collecting one `(module_name, enclosing_function_name)` tuple per
+    `ast.Call` node carrying at least one keyword named in `_ACTIVATION_FACT_KEYWORDS` -- a
+    module-level call (outside any `def`) yields `"<module>"`."""
+
+    def __init__(self, module_name: str) -> None:
+        self._module_name = module_name
+        self._function_stack: list[str] = []
+        self.sites: set[tuple[str, str]] = set()
+
+    def _enclosing(self) -> str:
+        return self._function_stack[-1] if self._function_stack else "<module>"
+
+    def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
+        self._function_stack.append(node.name)
+        self.generic_visit(node)
+        self._function_stack.pop()
+
+    def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
+        self._function_stack.append(node.name)
+        self.generic_visit(node)
+        self._function_stack.pop()
+
+    def visit_Call(self, node: ast.Call) -> None:
+        keyword_names = {kw.arg for kw in node.keywords if kw.arg is not None}
+        if keyword_names & _ACTIVATION_FACT_KEYWORDS:
+            self.sites.add((self._module_name, self._enclosing()))
+        self.generic_visit(node)
+
+
+def _activation_fact_call_sites(source: str, module_name: str) -> set[tuple[str, str]]:
+    """Parses `source` with `ast` and returns one `(module_name, enclosing_function_name)` tuple
+    per call site supplying an activation-fact keyword -- structural, never a text search, so a
+    renamed-but-equivalent call site is still caught."""
+    tree = ast.parse(source)
+    visitor = _ActivationFactCallVisitor(module_name)
+    visitor.visit(tree)
+    return visitor.sites
+
+
+def test_only_the_reader_backed_resolver_supplies_activation_facts() -> None:
+    """GC-WR-02 / D15-09: the only production call sites across `src/hayes_verify/demo0_*.py`
+    that ever supply `activation_record` / `activation_record_git_state` / `record_git_state`
+    are this plan's reader-backed resolver, and the classifier's own internal forwarding
+    (`classify_from_git_state` -> `classify_source` -> `published_activation_record`). Fails in
+    both directions: a new call site anywhere, or a pinned site that no longer exists."""
+    demo0_dir = REPO_ROOT / "src" / "hayes_verify"
+    found: set[tuple[str, str]] = set()
+    for module_path in sorted(demo0_dir.glob("demo0_*.py")):
+        source = module_path.read_text(encoding="utf-8")
+        found |= _activation_fact_call_sites(source, module_path.stem)
+
+    assert found == _ACTIVATION_FACT_ALLOWLIST, (
+        "activation facts crossed a production call site outside the pinned allowlist -- "
+        f"found: {sorted(found)}, allowlist: {sorted(_ACTIVATION_FACT_ALLOWLIST)}"
+    )
+
+
+def test_the_activation_fact_guard_flags_a_call_outside_the_allowlist() -> None:
+    """Non-vacuity: `_activation_fact_call_sites` genuinely detects a forbidden call site, not
+    merely agreeing with the real tree by coincidence. A synthetic source whose `_source_ledger`
+    function hand-builds activation facts must be reported."""
+    synthetic_source = (
+        "def _source_ledger():\n"
+        "    return classify_from_git_state(\n"
+        "        p, s, activation_record={}, activation_record_git_state={}\n"
+        "    )\n"
+    )
+    sites = _activation_fact_call_sites(synthetic_source, "demo0_authority_record")
+    assert ("demo0_authority_record", "_source_ledger") in sites, sites
 

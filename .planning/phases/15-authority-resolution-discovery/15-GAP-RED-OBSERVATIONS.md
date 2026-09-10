@@ -693,3 +693,357 @@ Three distinct failure shapes, each matching `<behavior>`'s prediction exactly: 
 `AssertionError` (the hyphenated form does not match; the empty `source_path` is silently
 admitted), and a real `KeyError` (the absent `"exists"` key propagates uncaught rather than being
 treated as a read failure). None is a collection or import error.
+
+---
+
+### Task 2 — behavioural RED (added 2026-09-10 after orchestrator spot-check)
+
+The orchestrator's spot-check of this plan found that all four CR-06 REDs originally captured
+above were `TypeError: classify_source() got an unexpected keyword argument 'source_path'` --
+proof only that the new keyword did not exist yet, not proof that
+`test_an_activation_record_for_another_path_never_activates_this_one`,
+`test_a_missing_or_ignored_path_is_unresolved_even_with_an_activation_record`, or
+`test_activation_precedence_matches_the_recorded_d15_19_ruling` actually exercise the behaviour
+each is named for. The plan's `<behavior>` block sanctioned a TypeError RED for
+`test_a_self_attested_activation_record_is_not_published_authority` only ("a TypeError on the new
+keyword is an acceptable observed RED; record it as such"); it was not sanctioned for the other
+three, and the original SUMMARY's "Deviations: None" did not disclose the extension. This section
+supplies the missing behavioural RED for those three tests, each by neutralising exactly the one
+control the named test guards -- never by editing the tracked module or test file.
+
+**Method.** A throwaway pytest harness,
+`C:/Users/OMack/AppData/Local/Temp/claude/C--temp-standars-hayes-verify/b7a6fc48-3d83-4a94-aa01-fb070c6d58f9/scratchpad/red_behavioral_cr06.py`
+(never committed, lives under the session scratchpad, not under `tests/`), imports the real,
+already-fixed `hayes_verify.demo0_source_classifier` module and uses `pytest`'s `monkeypatch`
+fixture to replace exactly one module-level attribute per test with a neutralised version --
+`published_activation_record` for the path-binding test, `classify_source` itself (a
+locally-defined copy with one precedence guard deleted or relaxed) for the other two. Because
+`classify_source`'s own body looks up `published_activation_record` by module-global name at call
+time, patching the module attribute is sufficient to change what the unmodified, on-disk
+`classify_source` calls without touching the file. Each test then reproduces the corresponding
+committed test's own facts and its own assertion, verbatim, and is run against the neutralised
+control.
+
+**Confirmed before and after:**
+`git diff --quiet -- src/hayes_verify/demo0_source_classifier.py tests/test_demo0_source_classifier.py`
+exits `0` both before writing the harness and after running it -- neither tracked file was
+touched.
+
+**Command:**
+
+```
+./.venv/Scripts/python.exe -m pytest -q "<scratchpad>/red_behavioral_cr06.py" -v --basetemp=.pytest-temp
+```
+
+**Output, verbatim, observed with the neutralisations active (the real, unmodified module and
+tests are otherwise untouched):**
+
+```
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-8.4.2, pluggy-1.6.0
+rootdir: C:\Users\OMack\AppData\Local\Temp\claude\C--temp-standars-hayes-verify\b7a6fc48-3d83-4a94-aa01-fb070c6d58f9\scratchpad
+collected 3 items
+
+..\..\..\Users\OMack\AppData\Local\Temp\claude\C--temp-standars-hayes-verify\b7a6fc48-3d83-4a94-aa01-fb070c6d58f9\scratchpad\red_behavioral_cr06.py F [ 33%]
+FF                                                                       [100%]
+
+================================== FAILURES ===================================
+____ test_neutralised_path_binding_lets_a_record_for_another_path_activate ____
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000184E0997980>
+
+    def test_neutralised_path_binding_lets_a_record_for_another_path_activate(monkeypatch):
+        """Neutralises exactly the control
+        test_an_activation_record_for_another_path_never_activates_this_one guards: the exact
+        activated_source_path == source_path match inside published_activation_record. Replaces the
+        real predicate with one that is identical except it drops that one equality check -- every
+        other requirement (record is a dict, activation_record_path non-empty, record_git_state a
+        dict, the record's own path reading PUBLISHED via classify_from_git_state) is kept. Monkeypatches
+        the module attribute c.published_activation_record, which classify_source calls by looked-up
+        module-global name at call time, so classify_source's own committed logic (unmodified on disk)
+        is what actually runs against the neutralised predicate."""
+    
+        def neutralised_predicate(record, *, source_path, record_git_state):
+            if not isinstance(record, dict):
+                return False
+            # Path-binding check DELETED here -- this is the one line CR-06's fix added.
+            activation_record_path = record.get("activation_record_path")
+            if not isinstance(activation_record_path, str) or activation_record_path == "":
+                return False
+            if not isinstance(record_git_state, dict):
+                return False
+            own_state = c.classify_from_git_state(activation_record_path, record_git_state)
+            return own_state["classification"] == c.PUBLISHED
+    
+        monkeypatch.setattr(c, "published_activation_record", neutralised_predicate)
+    
+        record_for_another_path = {
+            "activation_record_path": "generated/demo/activation_record.json",
+            "record_classification": c.PUBLISHED,
+            "activated_source_path": "registry/other.json",
+        }
+        published_facts = {
+            "exists": True,
+            "tracked": True,
+            "modified": False,
+            "ignored": False,
+            "draft_named": False,
+            "read_failed": False,
+        }
+        mismatched = c.classify_source(
+            **published_facts,
+            activation_record=record_for_another_path,
+            source_path="registry/control_catalog.yaml",
+            activation_record_git_state=_RECORD_OWN_PUBLISHED_GIT_STATE,
+        )
+        # The committed test's own assertion, run against the neutralised predicate.
+>       assert mismatched["classification"] != c.ACTIVATED, (
+            f"a record naming registry/other.json activated registry/control_catalog.yaml: "
+            f"{mismatched}"
+        )
+E       AssertionError: a record naming registry/other.json activated registry/control_catalog.yaml: {'classification': 'ACTIVATED', 'reason': 'SOURCE_ACTIVATED_BY_PUBLISHED_RECORD', 'facts': {'exists': True, 'tracked': True, 'modified': False, 'ignored': False, 'draft_named': False, 'read_failed': False}}
+E       assert 'ACTIVATED' != 'ACTIVATED'
+E        +  where 'ACTIVATED' = c.ACTIVATED
+
+C:\Users\OMack\AppData\Local\Temp\claude\C--temp-standars-hayes-verify\b7a6fc48-3d83-4a94-aa01-fb070c6d58f9\scratchpad\red_behavioral_cr06.py:73: AssertionError
+_ test_neutralised_precedence_lets_activation_resurrect_an_absent_or_ignored_path _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000184E1CB89B0>
+
+    def test_neutralised_precedence_lets_activation_resurrect_an_absent_or_ignored_path(monkeypatch):
+        """Neutralises exactly the control
+        test_a_missing_or_ignored_path_is_unresolved_even_with_an_activation_record guards: the
+        precedence placing `not exists` (row 2) and `ignored` (row 3) above the activation check.
+        Provides a from-scratch classify_source whose logic is otherwise byte-identical to the
+        committed version, except the activation check is moved back to immediately after read_failed
+        -- the exact pre-CR-06-fix position -- so the real (unmodified) published_activation_record
+        predicate still runs, but rows 2/3 can no longer outrank it. Monkeypatches c.classify_source
+        itself; nothing on disk changes."""
+    
+        def neutralised_classify_source(
+            *,
+            exists,
+            tracked,
+            modified,
+            ignored,
+            draft_named,
+            read_failed,
+            activation_record=None,
+            source_path=None,
+            activation_record_git_state=None,
+        ):
+            facts = {
+                "exists": exists,
+                "tracked": tracked,
+                "modified": modified,
+                "ignored": ignored,
+                "draft_named": draft_named,
+                "read_failed": read_failed,
+            }
+            if read_failed:
+                return {"classification": c.UNRESOLVED, "reason": c.SOURCE_READ_FAILED, "facts": facts}
+    
+            # Precedence guard DELETED here -- activation checked before not-exists/ignored, the
+            # pre-CR-06-fix ordering CR-06 itself measured as the defect.
+            if (
+                activation_record is not None
+                and source_path is not None
+                and activation_record_git_state is not None
+                and c.published_activation_record(
+                    activation_record,
+                    source_path=source_path,
+                    record_git_state=activation_record_git_state,
+                )
+            ):
+                return {
+                    "classification": c.ACTIVATED,
+                    "reason": c.SOURCE_ACTIVATED_BY_PUBLISHED_RECORD,
+                    "facts": facts,
+                }
+            if not exists:
+                return {"classification": c.UNRESOLVED, "reason": c.SOURCE_PATH_ABSENT, "facts": facts}
+            if ignored:
+                return {
+                    "classification": c.UNRESOLVED,
+                    "reason": c.SOURCE_PATH_GITIGNORED,
+                    "facts": facts,
+                }
+            if draft_named:
+                return {"classification": c.CANDIDATE, "reason": c.SOURCE_DRAFT_NAMED, "facts": facts}
+            if not tracked:
+                return {"classification": c.CANDIDATE, "reason": c.SOURCE_UNTRACKED, "facts": facts}
+            if modified:
+                return {
+                    "classification": c.CANDIDATE,
+                    "reason": c.SOURCE_TRACKED_BUT_MODIFIED,
+                    "facts": facts,
+                }
+            return {
+                "classification": c.PUBLISHED,
+                "reason": c.SOURCE_COMMITTED_AND_CLEAN,
+                "facts": facts,
+            }
+    
+        monkeypatch.setattr(c, "classify_source", neutralised_classify_source)
+    
+        record_for_this_path = {
+            "activation_record_path": "generated/demo/activation_record.json",
+            "record_classification": c.PUBLISHED,
+            "activated_source_path": "registry/control_catalog.yaml",
+        }
+    
+        absent_result = c.classify_source(
+            exists=False,
+            tracked=False,
+            modified=False,
+            ignored=False,
+            draft_named=False,
+            read_failed=False,
+            activation_record=record_for_this_path,
+            source_path="registry/control_catalog.yaml",
+            activation_record_git_state=_RECORD_OWN_PUBLISHED_GIT_STATE,
+        )
+        # The committed test's own assertion, run against the neutralised precedence.
+>       assert absent_result["classification"] == c.UNRESOLVED, (
+            f"expected UNRESOLVED for an absent path even with a valid bound activation record, got "
+            f"{absent_result}"
+        )
+E       AssertionError: expected UNRESOLVED for an absent path even with a valid bound activation record, got {'classification': 'ACTIVATED', 'reason': 'SOURCE_ACTIVATED_BY_PUBLISHED_RECORD', 'facts': {'exists': False, 'tracked': False, 'modified': False, 'ignored': False, 'draft_named': False, 'read_failed': False}}
+E       assert 'ACTIVATED' == 'UNRESOLVED'
+E         
+E         - UNRESOLVED
+E         + ACTIVATED
+
+C:\Users\OMack\AppData\Local\Temp\claude\C--temp-standars-hayes-verify\b7a6fc48-3d83-4a94-aa01-fb070c6d58f9\scratchpad\red_behavioral_cr06.py:173: AssertionError
+_____ test_neutralised_d15_19_gate_lets_activation_reach_a_candidate_row ______
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000184E1CA9910>
+
+    def test_neutralised_d15_19_gate_lets_activation_reach_a_candidate_row(monkeypatch):
+        """Neutralises exactly the control
+        test_activation_precedence_matches_the_recorded_d15_19_ruling guards: D15-19's own ruling that
+        the activation check applies *only* at the point the table would return PUBLISHED. Relaxes the
+        gate to option A's placement (the reviewer's original CR-06 proposal, explicitly rejected by
+        the developer's D15-19 ruling) -- immediately after `ignored`, so a draft-named, untracked, or
+        tracked-but-modified source can be raised to ACTIVATED by a valid bound record. Monkeypatches
+        c.classify_source; nothing on disk changes."""
+    
+        def neutralised_classify_source(
+            *,
+            exists,
+            tracked,
+            modified,
+            ignored,
+            draft_named,
+            read_failed,
+            activation_record=None,
+            source_path=None,
+            activation_record_git_state=None,
+        ):
+            facts = {
+                "exists": exists,
+                "tracked": tracked,
+                "modified": modified,
+                "ignored": ignored,
+                "draft_named": draft_named,
+                "read_failed": read_failed,
+            }
+            if read_failed:
+                return {"classification": c.UNRESOLVED, "reason": c.SOURCE_READ_FAILED, "facts": facts}
+            if not exists:
+                return {"classification": c.UNRESOLVED, "reason": c.SOURCE_PATH_ABSENT, "facts": facts}
+            if ignored:
+                return {
+                    "classification": c.UNRESOLVED,
+                    "reason": c.SOURCE_PATH_GITIGNORED,
+                    "facts": facts,
+                }
+    
+            # D15-19 gate RELAXED here -- option A's placement (rejected by the developer's ruling):
+            # activation checked immediately after ignored, so it can outrank draft_named/not
+            # tracked/modified below instead of being confined to the PUBLISHED point only.
+            if (
+                activation_record is not None
+                and source_path is not None
+                and activation_record_git_state is not None
+                and c.published_activation_record(
+                    activation_record,
+                    source_path=source_path,
+                    record_git_state=activation_record_git_state,
+                )
+            ):
+                return {
+                    "classification": c.ACTIVATED,
+                    "reason": c.SOURCE_ACTIVATED_BY_PUBLISHED_RECORD,
+                    "facts": facts,
+                }
+    
+            if draft_named:
+                return {"classification": c.CANDIDATE, "reason": c.SOURCE_DRAFT_NAMED, "facts": facts}
+            if not tracked:
+                return {"classification": c.CANDIDATE, "reason": c.SOURCE_UNTRACKED, "facts": facts}
+            if modified:
+                return {
+                    "classification": c.CANDIDATE,
+                    "reason": c.SOURCE_TRACKED_BUT_MODIFIED,
+                    "facts": facts,
+                }
+            return {
+                "classification": c.PUBLISHED,
+                "reason": c.SOURCE_COMMITTED_AND_CLEAN,
+                "facts": facts,
+            }
+    
+        monkeypatch.setattr(c, "classify_source", neutralised_classify_source)
+    
+        source_path = "registry/control_catalog.yaml"
+        bound_record = {
+            "activation_record_path": "generated/demo/activation_record.json",
+            "record_classification": c.PUBLISHED,
+            "activated_source_path": source_path,
+        }
+        draft_named_facts = {
+            "exists": True,
+            "tracked": True,
+            "modified": False,
+            "ignored": False,
+            "draft_named": True,
+            "read_failed": False,
+        }
+        draft_result = c.classify_source(
+            **draft_named_facts,
+            activation_record=bound_record,
+            source_path=source_path,
+            activation_record_git_state=_RECORD_OWN_PUBLISHED_GIT_STATE,
+        )
+        # The committed test's own assertion, run against the neutralised (D15-19-violating) gate.
+>       assert draft_result["classification"] == c.CANDIDATE, (
+            f"D15-19: a draft-named source must never be raised to ACTIVATED by an activation record, "
+            f"got {draft_result}"
+        )
+E       AssertionError: D15-19: a draft-named source must never be raised to ACTIVATED by an activation record, got {'classification': 'ACTIVATED', 'reason': 'SOURCE_ACTIVATED_BY_PUBLISHED_RECORD', 'facts': {'exists': True, 'tracked': True, 'modified': False, 'ignored': False, 'draft_named': True, 'read_failed': False}}
+E       assert 'ACTIVATED' == 'CANDIDATE'
+E         
+E         - CANDIDATE
+E         + ACTIVATED
+
+C:\Users\OMack\AppData\Local\Temp\claude\C--temp-standars-hayes-verify\b7a6fc48-3d83-4a94-aa01-fb070c6d58f9\scratchpad\red_behavioral_cr06.py:278: AssertionError
+=========================== short test summary info ===========================
+FAILED ..\..\..\Users\OMack\AppData\Local\Temp\claude\C--temp-standars-hayes-verify\b7a6fc48-3d83-4a94-aa01-fb070c6d58f9\scratchpad\red_behavioral_cr06.py::test_neutralised_path_binding_lets_a_record_for_another_path_activate
+FAILED ..\..\..\Users\OMack\AppData\Local\Temp\claude\C--temp-standars-hayes-verify\b7a6fc48-3d83-4a94-aa01-fb070c6d58f9\scratchpad\red_behavioral_cr06.py::test_neutralised_precedence_lets_activation_resurrect_an_absent_or_ignored_path
+FAILED ..\..\..\Users\OMack\AppData\Local\Temp\claude\C--temp-standars-hayes-verify\b7a6fc48-3d83-4a94-aa01-fb070c6d58f9\scratchpad\red_behavioral_cr06.py::test_neutralised_d15_19_gate_lets_activation_reach_a_candidate_row
+============================== 3 failed in 0.09s ==============================
+```
+
+Three genuine behavioural failures, one per neutralised control, each an `AssertionError` comparing
+the observed `classification` against the expected one -- never a `TypeError` or `ImportError`:
+
+| Committed test | Control neutralised | Observed assertion failure |
+|---|---|---|
+| `test_an_activation_record_for_another_path_never_activates_this_one` | `published_activation_record`'s `activated_source_path == source_path` check, deleted | `assert 'ACTIVATED' != 'ACTIVATED'` |
+| `test_a_missing_or_ignored_path_is_unresolved_even_with_an_activation_record` | precedence: activation moved back to immediately after `read_failed`, above `not exists`/`ignored` (the pre-fix ordering) | `assert 'ACTIVATED' == 'UNRESOLVED'` |
+| `test_activation_precedence_matches_the_recorded_d15_19_ruling` | D15-19's PUBLISHED-only gate relaxed to option A's placement (immediately after `ignored`, admitting `CANDIDATE` rows) | `assert 'ACTIVATED' == 'CANDIDATE'` |
+
+Confirmed after this run: `git diff --quiet -- src/hayes_verify/demo0_source_classifier.py
+tests/test_demo0_source_classifier.py` still exits `0`. The harness script itself is not committed
+and was not added to the repository at any point.

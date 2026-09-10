@@ -199,6 +199,37 @@ are addressed by the tests in the table above.
 
 None.
 
+## Amendment — 2026-09-10, after orchestrator spot-check
+
+The orchestrator's spot-check of this plan found a real gap and a misreport in the "Deviations
+from Plan" section above, which is left unedited (append-only) as the original record. Correction:
+
+**The original "Deviations from Plan: None" was wrong.** The plan's `<behavior>` block sanctioned
+a `TypeError`-on-new-keyword RED for `test_a_self_attested_activation_record_is_not_published_
+authority` only. All three of `test_an_activation_record_for_another_path_never_activates_this_
+one`, `test_a_missing_or_ignored_path_is_unresolved_even_with_an_activation_record`, and
+`test_activation_precedence_matches_the_recorded_d15_19_ruling` were also captured as `TypeError`
+REDs (because the unfixed module rejected the new `source_path` keyword outright), which was not
+sanctioned by the plan for those three and was not disclosed as a deviation. A `TypeError` proves
+only that a keyword did not exist yet; it proves nothing about whether the named control (path
+binding, precedence, or the D15-19 placement gate) actually governs the classification.
+
+**Behavioural REDs have now been added**, without editing the tracked module or test file. A
+throwaway harness under the session scratchpad neutralised exactly one control per test — via
+monkeypatching, never by editing `src/hayes_verify/demo0_source_classifier.py` or
+`tests/test_demo0_source_classifier.py` on disk — and each test then failed with a genuine
+assertion comparing the observed classification against the expected one, never a `TypeError`.
+Full verbatim output, the exact neutralisation used for each, and a summary table are appended to
+`.planning/phases/15-authority-resolution-discovery/15-GAP-RED-OBSERVATIONS.md` under `### Task 2
+— behavioural RED (added 2026-09-10 after orchestrator spot-check)`. `git diff --quiet -- src/
+hayes_verify/demo0_source_classifier.py tests/test_demo0_source_classifier.py` was confirmed to
+exit `0` both before and after — the fix these behavioural REDs validate remains exactly the code
+committed in `ee3e83d343`, unmodified by this amendment.
+
+Post-amendment gate re-run (invoking the project's pinned Python interpreter under `pytest -q`,
+never a bare interpreter): `tests/test_demo0_*.py`, `tests/test_demo0_phase_governance.py`, and
+`tests/test_lint_line_length_regression.py` all green.
+
 ## Self-Check: PASSED
 
 - `src/hayes_verify/demo0_source_classifier.py` — FOUND

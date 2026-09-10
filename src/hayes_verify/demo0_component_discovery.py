@@ -381,7 +381,9 @@ DECLARED_COMPONENTS: Final[tuple[ComponentDeclaration, ...]] = (
         spec_phrase="readiness certifications",
         signature_kind="schema_id",
         signature=Signature(
-            schema_id="https://hayes-verify.local/schemas/portfolio_certification_outcome.schema.json",
+            schema_id=(
+                "https://hayes-verify.local/schemas/portfolio_certification_outcome.schema.json"
+            ),
             schema_dirs=("schemas", "contracts/schemas"),
         ),
         cardinality="one",

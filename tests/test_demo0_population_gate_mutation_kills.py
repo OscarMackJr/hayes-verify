@@ -501,7 +501,8 @@ _MUTANTS: tuple[Mutant, ...] = (
                 g,
                 "load_population_sources",
                 _empty_the_controls_list,
-                "test_an_emptied_controls_list_and_an_absent_controls_key_are_two_different_refusals",
+                "test_an_emptied_controls_list_and_an_absent"
+                "_controls_key_are_two_different_refusals",
                 "the 'controls' list is present but has length 0",
             ),
         ),
@@ -514,7 +515,8 @@ _MUTANTS: tuple[Mutant, ...] = (
                 g,
                 "load_population_sources",
                 _remove_the_controls_key,
-                "test_an_emptied_controls_list_and_an_absent_controls_key_are_two_different_refusals",
+                "test_an_emptied_controls_list_and_an_absent"
+                "_controls_key_are_two_different_refusals",
                 "the 'controls' key is missing entirely from the parsed catalog",
             ),
         ),

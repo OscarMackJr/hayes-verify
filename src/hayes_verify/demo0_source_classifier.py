@@ -75,15 +75,26 @@ CLASSIFICATION_REASONS: Final[frozenset[str]] = frozenset(
     }
 )
 
-# Matches "_draft", ".draft" or "-draft" (WR-10) as a whole path-segment-or-suffix token
+# Matches "_draft", ".draft" or "-draft" (WR-10), including a plural suffix ("s") and a
+# "v"-plus-digits version suffix ("v2") (GC-WR-06), as a whole path-segment-or-suffix token
 # immediately before the final extension, a directory boundary, or the end of the basename --
 # never a bare substring. 15-RESEARCH.md § Decision-by-Decision Guidance #6, hand-checked against
-# both named cases at research time. `is_draft_named` below is what
-# tests/test_demo0_source_classifier.py's test_the_draft_matcher_demotes_the_real_ems_collision_by_
-# name, test_the_draft_matcher_does_not_fire_on_unrelated_names, and (WR-10's hyphenated forms)
-# test_the_draft_matcher_catches_hyphenated_draft_forms actually exercise this regex through.
+# both named cases at research time. GC-WR-06 measured the pre-fix pattern missing `_draft2`,
+# `_drafts`, `_draftv2` and `.DRAFT.` forms -- each requiring `draft` to be followed immediately
+# by `_`/`.`/`-`/end-of-string, which a trailing digit, plural `s`, or `v`-plus-digits is not. The
+# three accepted suffix forms are, in the order the regex tries them: a plural `s` (`drafts?`), a
+# `v`-plus-digits version marker (`(?:v\d+)?`), or neither -- followed by a negative lookahead
+# refusing a further lowercase letter, so `drafting`/`draftsman`/`overdraft`/`redraft` still never
+# match. This plan pins the decision that a bare trailing `v` with no digits (`draftv`) is NOT
+# itself a version suffix -- `policy_draftv.json` is a named negative in
+# tests/test_demo0_source_classifier.py, in
+# ::test_the_draft_matcher_catches_numbered_plural_and_versioned_draft_forms, which is what
+# `is_draft_named` below is exercised through, alongside
+# ::test_the_draft_matcher_demotes_the_real_ems_collision_by_name,
+# ::test_the_draft_matcher_does_not_fire_on_unrelated_names, and
+# ::test_the_draft_matcher_catches_hyphenated_draft_forms.
 _DRAFT_NAME_RE: Final[re.Pattern[str]] = re.compile(
-    r"(?:^|[_.\-/])draft(?:[_.\-]|$)", re.IGNORECASE
+    r"(?:^|[_.\-/])drafts?(?:v\d+)?(?![a-z])", re.IGNORECASE
 )
 
 
@@ -158,6 +169,17 @@ def classify_source(
     Precedence order, applied top to bottom, first match wins (D15-19, `15-CONTEXT.md`, closing
     15-REVIEW.md's CR-06):
 
+    0. **Any of the six facts is not exactly a `bool`** -- `UNRESOLVED` / `SOURCE_READ_FAILED`
+       (GC-WR-06/07 residual of WR-01: `classify_source` is public, and this docstring invites
+       direct synthetic callers, not only the `classify_from_git_state` adapter WR-01 already
+       closed). An unmeasured fact -- `None`, `0`/`1`, or a string standing in for a boolean -- is
+       a read failure, never a guess, and never coerced by Python's own truthiness rules: a bare
+       `if read_failed:` at row 1 would read `read_failed=None` as `False` and a bare `if not
+       exists:` at row 2 would read `exists=None` as `not None == True`, landing the wrong reason
+       (`SOURCE_PATH_ABSENT` instead of `SOURCE_READ_FAILED`). Checked ahead of every other row,
+       including row 1 itself, so a non-bool `read_failed` cannot fall through its own truthiness
+       check. Named, in `tests/test_demo0_source_classifier.py`, by
+       `test_an_unmeasured_git_fact_is_a_read_failure_not_published` (extended for GC-WR-07).
     1. `read_failed` -- `UNRESOLVED` / `SOURCE_READ_FAILED`. Checked first: an unreadable source
        can never be recorded as anything else, including a spoofed or genuinely valid activation.
        This is the Claude's-Discretion ruling that a read failure and a genuinely missing path must
@@ -203,6 +225,14 @@ def classify_source(
         "draft_named": draft_named,
         "read_failed": read_failed,
     }
+
+    # Row 0 -- GC-WR-07: an unmeasured fact (not exactly a bool -- None, 0/1, a string) is a read
+    # failure, never a guess. Checked ahead of row 1 itself so a non-bool read_failed (e.g. None,
+    # which Python's own truthiness reads as falsy) cannot fall through row 1's `if read_failed:`
+    # check. facts carries the raw, unmeasured values unchanged, so the recorded row shows what
+    # was actually unmeasured rather than a coerced substitute.
+    if not all(isinstance(value, bool) for value in facts.values()):
+        return {"classification": UNRESOLVED, "reason": SOURCE_READ_FAILED, "facts": facts}
 
     # Row 1 -- read failure outranks every other predicate, including the activation branch.
     if read_failed:

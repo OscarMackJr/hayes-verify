@@ -310,6 +310,76 @@ def test_an_unreadable_folded_sibling_is_unresolved_not_absent(monkeypatch) -> N
     assert result["status"] != demo0_component_discovery.ABSENT
 
 
+def test_a_folded_sibling_that_cannot_be_resolved_leaves_the_folded_component_unresolved(
+    monkeypatch,
+) -> None:
+    """GC-WR-03 leg 1's enforcing check (15-REVIEW-GAPCLOSURE.md). Component 3 (onboarding/
+    current-policy applicability) folds into component 2 (orchestration). Before this fix, the
+    fold branch only proceeds into the token check when the sibling's own status is `found` or
+    `moved`; anything else -- including a sibling that is itself `unresolved` or
+    `signature_ambiguous` -- silently falls through to `absent`, exactly the read-failure-as-
+    absence collapse D15-11 and the Claude's-Discretion ruling in `15-CONTEXT.md` forbid. Two
+    legs, both driving component 3's own discovery, neither touching component 3's own primary
+    search (its `source_token` resolver already excludes `orchestration.py` from its own reads).
+
+    Leg (a): `Path.read_text` raises `OSError` on every read of `orchestration.py`, so component
+    2's own resolution (which reads `orchestration.py` to confirm it defines `run_evaluation`)
+    itself fails and reports `unresolved`.
+
+    Leg (b): a wrapper around `discover_component` intercepts only the recursive call for spec
+    item 2 and fabricates a `signature_ambiguous` result, delegating to the real function for
+    every other call -- including the outer call this test itself makes for spec item 3.
+    """
+    declaration_3 = next(
+        decl for decl in demo0_component_discovery.DECLARED_COMPONENTS if decl.spec_item == 3
+    )
+
+    # Leg (a): the sibling's own search fails outright (OSError on every orchestration.py read).
+    target = (_REPO_ROOT / "src" / "hayes_verify" / "orchestration.py").resolve()
+    original_read_text = Path.read_text
+
+    def _always_raise(self, *args, **kwargs):
+        if self.resolve() == target:
+            raise OSError("synthetic unreadable sibling for GC-WR-03 leg (a)")
+        return original_read_text(self, *args, **kwargs)
+
+    with monkeypatch.context() as m:
+        m.setattr(Path, "read_text", _always_raise)
+        result_a = demo0_component_discovery.discover_component(
+            declaration_3, repository_root=_REPO_ROOT
+        )
+    assert result_a["status"] == demo0_component_discovery.UNRESOLVED, result_a
+    assert result_a["search_error"], "search_error must name the unresolved sibling"
+    assert "spec item 2" in result_a["search_error"], result_a["search_error"]
+    assert "unresolved" in result_a["search_error"], result_a["search_error"]
+    assert result_a["status"] != demo0_component_discovery.ABSENT
+
+    # Leg (b): the sibling's own search succeeds, but its result is signature_ambiguous.
+    original_discover_component = demo0_component_discovery.discover_component
+
+    def _ambiguous_for_spec_item_two(decl, *, repository_root):
+        real_result = original_discover_component(decl, repository_root=repository_root)
+        if decl.spec_item == 2:
+            return dict(
+                real_result,
+                status=demo0_component_discovery.SIGNATURE_AMBIGUOUS,
+                search_error=None,
+            )
+        return real_result
+
+    with monkeypatch.context() as m:
+        m.setattr(demo0_component_discovery, "discover_component", _ambiguous_for_spec_item_two)
+        result_b = demo0_component_discovery.discover_component(
+            declaration_3, repository_root=_REPO_ROOT
+        )
+    assert result_b["status"] == demo0_component_discovery.UNRESOLVED, result_b
+    assert result_b["search_error"], "search_error must name the ambiguous sibling"
+    assert "spec item 2" in result_b["search_error"], result_b["search_error"]
+    assert "signature_ambiguous" in result_b["search_error"], result_b["search_error"]
+    assert result_b["status"] != demo0_component_discovery.ABSENT
+
+
+
 def test_an_empty_search_space_is_unresolved_even_without_assertions(monkeypatch) -> None:
     """T-15-183's enforcing check. With `_python_files` monkeypatched to enumerate nothing, the
     `module_symbol` resolver's internal `assert files, "..."` guard would (on current code) raise

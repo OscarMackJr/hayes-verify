@@ -3444,3 +3444,100 @@ comparison, the same discipline Task 1's own untouched-file proof above uses).
 `grep -c "classify_source_with_activation_record" src/hayes_verify/demo0_source_classifier.py`
 prints `1`. Wave 2D fingerprint (`e3f9c8934335cc865d929552b411ff96fc5b343e`) and `../ems/.git/index`
 (94516 bytes, sha256 prefix `49f71b301fef23b9`) both unchanged from plan start.
+
+## Plan 15-23
+
+Closes GC-WR-03 (residual of WR-09) in `src/hayes_verify/demo0_component_discovery.py`: a folded
+component whose sibling's own search fails must read `unresolved`, never `absent` (leg 1), and
+every `rglob` site is replaced by a walker that raises on an unreadable directory instead of
+silently skipping it (leg 2).
+
+### Task 1 -- GC-WR-03 leg 1: a folded component never reads absent because its sibling's search
+### failed
+
+**Step A -- RED, leg (a).** Command:
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_component_discovery.py -k "test_a_folded_sibling_that_cannot_be_resolved_leaves_the_folded_component_unresolved" --basetemp=.pytest-temp`,
+run against the unfixed tracked module (before any edit to
+`src/hayes_verify/demo0_component_discovery.py` in this plan). Leg (a) (`Path.read_text` raising
+`OSError` on every read of `orchestration.py`, so the sibling's own resolution itself fails) halts
+the test at its own assertion before leg (b) runs, so this pytest run captures leg (a)'s RED
+directly; leg (b)'s RED is captured separately below (override rule 7's own exception: "Where the
+new API makes a pre-fix behavioural RED impossible, also observe the test failing with the control
+neutralised"). Verbatim (docstring elided for length; the assertion and traceback are the load-
+bearing part):
+
+```
+F                                                                        [100%]
+================================== FAILURES ===================================
+_ test_a_folded_sibling_that_cannot_be_resolved_leaves_the_folded_component_unresolved _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000020600C97500>
+
+    def test_a_folded_sibling_that_cannot_be_resolved_leaves_the_folded_component_unresolved(
+        monkeypatch,
+    ) -> None:
+        ...
+    with monkeypatch.context() as m:
+        m.setattr(Path, "read_text", _always_raise)
+        result_a = demo0_component_discovery.discover_component(
+            declaration_3, repository_root=_REPO_ROOT
+        )
+>       assert result_a["status"] == demo0_component_discovery.UNRESOLVED, result_a
+E       AssertionError: {'declared_paths': (), 'discovered_paths': (), 'search_commands': ("grep -r 'applicability_state' src/hayes_verify/**/*.py",), 'search_error': None, ...}
+E       assert 'absent' == 'unresolved'
+E
+E         - unresolved
+E         + absent
+
+tests\test_demo0_component_discovery.py:351: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_component_discovery.py::test_a_folded_sibling_that_cannot_be_resolved_leaves_the_folded_component_unresolved
+1 failed, 11 deselected in 0.17s
+```
+
+`1 failed, 11 deselected` confirms the `-k` selector picked exactly this one test. `absent`
+observed for leg (a), `search_error` empty in the printed dict repr (`'search_error': None`) --
+the exact pre-fix collapse GC-WR-03 leg 1 exists to close.
+
+**Step A -- RED, leg (b), scratch-copy capture (override rule 7's exception).** Leg (b) (a wrapper
+around `discover_component` that fabricates a `signature_ambiguous` result for spec item 2 only)
+cannot be observed via the same pytest run because leg (a)'s own assertion halts the test function
+first. A scratch copy of `demo0_component_discovery.py` -- the fold-branch GC-WR-03-leg-1 check
+removed, everything else (including this plan's own Task 2 walker) left as in this plan's working
+tree at the time -- was loaded under an independent module name via `importlib.util` (never
+touching the tracked file), with `_SELF_PATH` rebound to the real module's path so the copy's own
+self-exclusion behaves identically to the tracked module's (a scratch-harness artifact measured
+and corrected, documented in the harness script itself, not a defect). Command:
+`./.venv/Scripts/python.exe "<scratchpad>/task1_legb_red.py"`:
+
+```
+leg (b) result status: absent
+leg (b) result search_error: None
+expected (post-fix): unresolved -- observed (pre-fix, this scratch copy): absent
+RED confirmed: leg (b) reads 'absent' on the unfixed fold branch.
+```
+
+`absent` observed for leg (b) too, `search_error: None` -- the sibling result (a genuine `found`
+component 2 result, fabricated to `signature_ambiguous`) is silently ignored on unfixed code
+exactly as leg (a)'s is, because both siblings fall outside the current `(FOUND, MOVED)` test.
+
+**Step B -- fix.** In the fold branch, immediately after `sibling_result = discover_component(...)`:
+`if sibling_result["status"] not in (FOUND, MOVED, ABSENT): result["status"] = UNRESOLVED;
+result["search_error"] = f"folded-into sibling spec item {sibling.spec_item} is
+{sibling_result['status']}: {sibling_result['search_error']}"; return result`. A genuinely
+`ABSENT` sibling still leaves the folded component `ABSENT` (nothing to fold into) -- the existing
+bottom-of-block `result["status"] = ABSENT` is reached unchanged for that case. Module docstring's
+`unresolved` bullet and gate-list updated to name the new test.
+
+**Step C -- verify.**
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_component_discovery.py --basetemp=.pytest-temp`
+-> `12 passed` (the pre-existing 11 plus the new test; all four WR-09-cited tests --
+`test_a_failed_search_is_unresolved_and_never_absent`,
+`test_an_unreadable_symbol_file_is_unresolved_not_absent`,
+`test_a_non_utf8_file_is_unresolved_not_a_crash`,
+`test_an_unreadable_folded_sibling_is_unresolved_not_absent` -- stay green, extended in place, not
+renamed or deleted). Ruff clean on both edited files.
+`./.venv/Scripts/python.exe -m pytest -q tests/test_lint_line_length_regression.py --basetemp=.pytest-temp`
+-> `8 passed`.
+`./.venv/Scripts/python.exe -m pytest -q tests/test_portfolio_enforced_claim_gate.py --basetemp=.pytest-temp`
+-> `14 passed`.

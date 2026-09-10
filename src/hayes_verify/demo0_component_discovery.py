@@ -16,9 +16,13 @@ Six statuses, not SC4's three (`found` / `moved` / `absent`):
       file, a `json.JSONDecodeError` reading a schema, or a `UnicodeDecodeError` reading a
       non-UTF-8 file. Never a bare `AssertionError` escaping an empty-search-space guard, either --
       every resolver reports `SEARCH_SPACE_EMPTY` explicitly instead of asserting, so this holds
-      even with assertions stripped under `-O`. The Claude's-Discretion ruling in `15-CONTEXT.md`
-      made executable: a read failure must never collapse into an `absent` finding, and must never
-      crash the inventory build (WR-09).
+      even with assertions stripped under `-O`. A folded component whose sibling's own search
+      comes back anything other than `found`, `moved` or `absent` -- `unresolved` or
+      `signature_ambiguous` -- is itself `unresolved`, naming the sibling and its status
+      (GC-WR-03 leg 1,
+      `test_a_folded_sibling_that_cannot_be_resolved_leaves_the_folded_component_unresolved`). The
+      Claude's-Discretion ruling in `15-CONTEXT.md` made executable: a read failure must never
+      collapse into an `absent` finding, and must never crash the inventory build (WR-09).
     - `signature_ambiguous` -- a component declared `one`-cardinality resolved to two or more
       paths. `15-RESEARCH.md` Pitfall 1 names the exact failure this exists to prevent: a signature
       loose enough to match several files, with a discovery function silently picking the first it
@@ -50,7 +54,9 @@ matched" are never silently the same answer.
 `::test_an_unreadable_symbol_file_is_unresolved_not_absent`,
 `::test_a_non_utf8_file_is_unresolved_not_a_crash`,
 `::test_an_unreadable_folded_sibling_is_unresolved_not_absent`,
-`::test_an_empty_search_space_is_unresolved_even_without_assertions`.
+`::test_an_empty_search_space_is_unresolved_even_without_assertions`,
+`::test_a_folded_sibling_that_cannot_be_resolved_leaves_the_folded_component_unresolved`
+(GC-WR-03 leg 1).
 """
 
 from __future__ import annotations
@@ -825,6 +831,17 @@ def discover_component(declaration: ComponentDeclaration, *, repository_root: Pa
         if declaration.folded_into is not None:
             sibling = _declaration_by_spec_item(declaration.folded_into)
             sibling_result = discover_component(sibling, repository_root=repository_root)
+            if sibling_result["status"] not in (FOUND, MOVED, ABSENT):
+                # The sibling's own search itself failed or came back ambiguous -- GC-WR-03 leg
+                # 1. A folded component must never read `absent` on the strength of a sibling
+                # result that is not itself settled; fail closed, naming the sibling and its
+                # status, rather than falling through to the ABSENT branch below (D15-11).
+                result["status"] = UNRESOLVED
+                result["search_error"] = (
+                    f"folded-into sibling spec item {sibling.spec_item} is "
+                    f"{sibling_result['status']}: {sibling_result['search_error']}"
+                )
+                return result
             if sibling_result["status"] in (FOUND, MOVED) and sibling_result["discovered_paths"]:
                 token = declaration.signature.token
                 carries_token = False
@@ -850,6 +867,8 @@ def discover_component(declaration: ComponentDeclaration, *, repository_root: Pa
                     result["status"] = FOLDED_INTO_SIBLING
                     result["discovered_paths"] = sibling_result["discovered_paths"]
                     return result
+            # A genuinely ABSENT sibling still leaves the folded component ABSENT -- there is
+            # nothing to fold into.
         result["status"] = ABSENT
         return result
 

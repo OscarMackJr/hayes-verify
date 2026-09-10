@@ -382,6 +382,35 @@ def _empty_corroborator_scope_count_value(
     return sources
 
 
+def _append_unusable_corroborator_entry(
+    *, ems_repository_root: Path | None = None, commit: str | None = None
+) -> dict:
+    """PM-09's UNUSABLE leg (`e`, GC-WR-05): append `{"name": "no id"}` -- an entry with no
+    `control_id` at all -- to the real corroborator's `controls`, leaving `scope_count` and every
+    existing ID untouched. All 80 real IDs stay intact, so the ID-set comparison alone cannot
+    catch it; only naming the unusable entry by index (or the entry-count-vs-scope_count leg)
+    can."""
+    sources = _fresh_sources()
+    sources["corroborator"]["controls"].append({"name": "no id"})
+    return sources
+
+
+def _append_duplicate_corroborator_entry(
+    *, ems_repository_root: Path | None = None, commit: str | None = None
+) -> dict:
+    """PM-09's DUPLICATE leg (`f`, GC-WR-05): append a second copy of the corroborator's own
+    EMS-CTRL-055 entry. The unique ID set is untouched (the duplicate contributes no new ID), so
+    the ID-set comparison alone cannot catch it; only the corroborator's own duplicate-ID check
+    (or the entry-count-vs-scope_count leg) can."""
+    sources = _fresh_sources()
+    controls = sources["corroborator"]["controls"]
+    for entry in controls:
+        if isinstance(entry, dict) and entry.get("control_id") == "EMS-CTRL-055":
+            controls.append(dict(entry))
+            break
+    return sources
+
+
 def _substitute_control_id(
     *, ems_repository_root: Path | None = None, commit: str | None = None
 ) -> dict:
@@ -529,6 +558,17 @@ def test_a_corroborator_without_a_readable_scope_count_is_refused_by_its_own_arm
     result = g.evaluate_population(sources["catalog"], sources["corroborator"])
     assert result["DEMO_0_STATUS"] == g.DEMO_0_STATUS_READY and result["BLOCKING_REASON"] is None, (
         f"PM-09c/PM-09d killer -- gate refused: {result['BLOCKING_REASON']}"
+    )
+
+
+def test_a_corroborator_with_unusable_or_duplicate_entries_is_refused_by_its_own_arm() -> None:
+    """PM-09's UNUSABLE (`e`) and DUPLICATE (`f`) legs' shared killer (GC-WR-05): a corroborator
+    entry the gate cannot use, or a duplicated corroborator ID, must never be read as agreement
+    through the ID-set comparison alone."""
+    sources = g.load_population_sources(ems_repository_root=_EMS_ROOT, commit=_EMS_COMMIT)
+    result = g.evaluate_population(sources["catalog"], sources["corroborator"])
+    assert result["DEMO_0_STATUS"] == g.DEMO_0_STATUS_READY and result["BLOCKING_REASON"] is None, (
+        f"PM-09e/PM-09f killer -- gate refused: {result['BLOCKING_REASON']}"
     )
 
 
@@ -703,6 +743,22 @@ _MUTANTS: tuple[Mutant, ...] = (
                 "test_a_corroborator_without_a_readable_scope_count_is_refused_by_its_own_arm",
                 g.POPULATION_CORROBORATOR_DISAGREEMENT,
                 "corroborator declares no readable scope_count (observed: '')",
+            ),
+            MutantTarget(
+                g,
+                "load_population_sources",
+                _append_unusable_corroborator_entry,
+                "test_a_corroborator_with_unusable_or_duplicate_entries_is_refused_by_its_own_arm",
+                g.POPULATION_CORROBORATOR_DISAGREEMENT,
+                "PLACEHOLDER-LEG-E-TRANSCRIBE-AFTER-FIX",
+            ),
+            MutantTarget(
+                g,
+                "load_population_sources",
+                _append_duplicate_corroborator_entry,
+                "test_a_corroborator_with_unusable_or_duplicate_entries_is_refused_by_its_own_arm",
+                g.POPULATION_CORROBORATOR_DISAGREEMENT,
+                "PLACEHOLDER-LEG-F-TRANSCRIBE-AFTER-FIX",
             ),
         ),
     ),

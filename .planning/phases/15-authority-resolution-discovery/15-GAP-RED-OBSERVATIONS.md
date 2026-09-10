@@ -2478,3 +2478,111 @@ re-running it.)
 
 None of the four legs failed with a `TypeError` on the gate's own call signature -- each fails on
 the guard it neutralises, exactly as Task 2's `<action>` requires.
+
+## Plan 15-19
+
+### Task 1 -- GC-WR-05 RED
+
+**Step A precondition measurement (real corroborator at the resolved EMS commit, before any
+change).** Run via a throwaway scratchpad script, never committed:
+
+```
+provider_error None
+load_error None
+read_mode blob
+controls length 80
+usable count 80
+unique usable count 80
+dupes []
+scope_count 80
+```
+
+All four figures are 80 with no repeats, as the plan's Step A requires -- the fix does not risk
+moving the real population to BLOCKED. Proceeding.
+
+**RED 1 -- new unit test, against the unmodified `src/hayes_verify/demo0_population_gate.py`.**
+`test_a_corroborator_entry_without_a_usable_control_id_or_a_duplicate_is_refused` builds the real
+80 IDs as both catalog and corroborator, then adds four unusable/duplicate legs to the
+corroborator one at a time (each with `scope_count` pinned at 80), asserting each is `BLOCKED`.
+On current code, `_corroborator_control_ids` silently skips the unusable entries and `frozenset`
+collapses the duplicate, so the corroborator ID set still equals the catalog's, and every leg
+reads `READY_FOR_SPECIFICATION` -- the loop's first iteration (the `{"name": "no id"}` leg) is
+the one that fails first.
+
+```
+./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_population_gate.py -k "test_a_corroborator_entry_without_a_usable_control_id_or_a_duplicate_is_refused" --basetemp=.pytest-temp
+```
+
+```
+F                                                                        [100%]
+================================== FAILURES ===================================
+_ test_a_corroborator_entry_without_a_usable_control_id_or_a_duplicate_is_refused _
+
+    def test_a_corroborator_entry_without_a_usable_control_id_or_a_duplicate_is_refused():
+        """GC-WR-05 (CR-03's sibling on the corroborator side): `_corroborator_control_ids` must not
+        silently skip a corroborator entry that is not a dict or carries no usable string
+        `control_id`, and duplicate corroborator IDs must not collapse through `frozenset` into
+        apparent agreement. Four legs are added to the real 80-ID corroborator one at a time, each
+        with `scope_count` pinned at 80 so the declared-count leg cannot be what fires: two unusable
+        shapes and a bare `None` entry (named by index), and a second `EMS-CTRL-050` entry (named by
+        ID). A fifth leg reproduces the reviewer's own measured 84-entry shape (all four additions at
+        once, `scope_count: 80`) and must also refuse. On current (pre-fix) code every leg reads
+        READY_FOR_SPECIFICATION, because the unusable entries are silently dropped and the duplicate
+        collapses via `frozenset` -- so this test fails with `AssertionError` showing READY."""
+        base_ids = list(g.EXPECTED_CONTROL_IDS)
+        catalog = _synthetic_catalog(base_ids)
+        duplicate_index = base_ids.index("EMS-CTRL-050")
+        duplicate_entry = {"control_id": base_ids[duplicate_index]}
+
+        unusable_legs = (
+            {"name": "no id"},
+            {"control_id": 81},
+            None,
+        )
+        for unusable_entry in unusable_legs:
+            corroborator = _synthetic_corroborator(base_ids)
+            corroborator["controls"].append(unusable_entry)
+            corroborator["scope_count"] = 80
+            result = g.evaluate_population(catalog, corroborator)
+>           assert result["DEMO_0_STATUS"] == g.DEMO_0_STATUS_BLOCKED, (unusable_entry, result)
+E           AssertionError: ({'name': 'no id'}, {'BLOCKING_REASON': None, 'CORROBORATOR_DECLARED_COUNT': 80, 'DEMO_0_STATUS': 'READY_FOR_SPECIFICATION', 'DISCOVERED_CONTROL_COUNT': 80, ...})
+E           assert 'READY_FOR_SPECIFICATION' == 'BLOCKED'
+E
+E             - BLOCKED
+E             + READY_FOR_SPECIFICATION
+
+tests\test_demo0_population_gate.py:259: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_population_gate.py::test_a_corroborator_entry_without_a_usable_control_id_or_a_duplicate_is_refused
+1 failed, 14 deselected in 0.11s
+```
+
+Behavioural: `AssertionError` showing a real, computed `READY_FOR_SPECIFICATION` result, never a
+`TypeError`/`AttributeError` on a not-yet-existing symbol.
+
+**RED 2 -- the two new PM-09 legs (e, f), in-process `_sweep_problems` over a tuple holding only
+those two targets.** Per the plan's own note, GC-WR-05's suggested mutant ("delete one
+corroborator entry's `control_id`") already refuses on current code (the ID sets then differ, 79
+against 80) so it cannot produce a RED; this plan uses the two shapes the gate actually admits
+today instead: leg e appends an unusable entry while all 80 real IDs stay intact, and leg f
+appends a duplicate `EMS-CTRL-055` entry. Both factories, the two `MutantTarget`s (with
+placeholder `message_substring` values, per the plan's own Step B.2 instruction, replaced by the
+real transcription in Step D), and the new killer test
+(`test_a_corroborator_with_unusable_or_duplicate_entries_is_refused_by_its_own_arm`) were added
+to `tests/test_demo0_population_gate_mutation_kills.py` before running this sweep, so the
+registry genuinely carries both new targets when the sweep runs.
+
+```
+./.venv/Scripts/python.exe "<scratchpad>/red_task1_sweep.py"
+```
+
+```
+2 problem(s) reported:
+ - PM-09 (corroborator_disagrees) survived: the gate's own evaluate_population did not refuse -- DEMO_0_STATUS='READY_FOR_SPECIFICATION'
+ - PM-09 (corroborator_disagrees) survived: the gate's own evaluate_population did not refuse -- DEMO_0_STATUS='READY_FOR_SPECIFICATION'
+```
+
+Both new legs report `survived` -- the real, unmutated `evaluate_population` computed
+`READY_FOR_SPECIFICATION` for each mutated corroborator, exactly the behavioural RED Step B.3
+requires (never a harness-internal exception; the sweep's own step-2 `DEMO_0_STATUS != BLOCKED`
+branch is what fired for both).

@@ -106,8 +106,8 @@ def test_the_blocking_reasons_are_distinct_codes_one_per_arm():
     """`len(POPULATION_BLOCKING_REASONS) == 9` and all nine are distinct, and each member is also
     importable as its own module-level constant of the same name. Two arms sharing a code would
     satisfy AUTH-03's "each produces BLOCKED" while violating "its own exact BLOCKING_REASON".
-    Renamed from `test_the_eight_blocking_reasons_are_eight_distinct_codes` (CR-02 grew the arm
-    count to nine); `POPULATION_ID_SET_MISMATCH` must sit immediately after `POPULATION_LONG` and
+    Renamed from its prior eight-codes name (CR-02 grew the arm count to nine);
+    `POPULATION_ID_SET_MISMATCH` must sit immediately after `POPULATION_LONG` and
     immediately before `POPULATION_CORROBORATOR_DISAGREEMENT` -- PM-01 must stay SHORT, and
     membership is AUTH-03's own requirement rather than a corroboration check."""
     assert len(g.POPULATION_BLOCKING_REASONS) == 9

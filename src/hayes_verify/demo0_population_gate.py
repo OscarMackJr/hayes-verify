@@ -7,10 +7,13 @@ IDs, `EMS-CTRL-001` through `EMS-CTRL-080`, with both `MISSING_CONTROL_IDS` and
 `EMS_CTRL_001_PRESENT`, `EMS_CTRL_080_PRESENT`, and the two empty ID lists) to be *computed and
 emitted, not asserted in prose* -- `evaluate_population` is where that computation happens.
 
-**Eight refusal arms, fixed precedence, first match wins:**
+**Nine refusal arms, fixed precedence, first match wins:**
 
-1. `POPULATION_CATALOG_MALFORMED` -- the parsed catalog is not a dict, or `controls` is present
-   but not a list.
+1. `POPULATION_CATALOG_MALFORMED` -- the parsed catalog is not a dict, `controls` is present but
+   not a list, or one or more catalog entries carry no usable string `control_id` (CR-03: an entry
+   that is not a dict, or whose `control_id` is absent, `None`, non-string, empty, or
+   whitespace-only after `.strip()`, contributes nothing to the ID set and is named by index in the
+   detail rather than silently dropped).
 2. `POPULATION_CONTROLS_KEY_ABSENT` -- the `controls` key is missing entirely. **Field absence.**
 3. `POPULATION_CONTROLS_LIST_EMPTY` -- `controls` is a list of length 0. **Field emptiness.**
    Rows 2 and 3 are separate branches, never collapsed into one malformed catch-all, because
@@ -21,12 +24,21 @@ emitted, not asserted in prose* -- `evaluate_population` is where that computati
    the short arm.
 6. `POPULATION_SHORT` -- unique ID count is below 80.
 7. `POPULATION_LONG` -- unique ID count is above 80.
-8. `POPULATION_CORROBORATOR_DISAGREEMENT` -- the catalog's ID set does not equal the corroborator's
-   ID set. **D15-17**: corroborator disagreement is its own named refusal arm with its own exact
+8. `POPULATION_ID_SET_MISMATCH` -- the unique ID set is not exactly `EXPECTED_CONTROL_IDS` (CR-02):
+   one or more expected IDs are missing, or the set contains an ID outside
+   `EMS-CTRL-001`..`EMS-CTRL-080` -- including a substituted or non-canonical ID that keeps the
+   unique count at 80, which rows 6-7 alone cannot catch. Sits after rows 6-7 so a genuinely short
+   or long population is still reported as SHORT/LONG (PM-01 must stay SHORT), and before row 9
+   because this is AUTH-03's own membership requirement, not a corroboration check.
+9. `POPULATION_CORROBORATOR_DISAGREEMENT` -- the catalog's ID set does not equal the corroborator's
+   ID set, or the corroborator's own self-declared `scope_count` disagrees with the catalog-derived
+   unique count or is not readable as a plain `int` (WR-03: an absent, `None`, non-numeric-string,
+   `float`, or `bool` `scope_count` is itself treated as a disagreement, never as a silently-skipped
+   leg). **D15-17**: corroborator disagreement is its own named refusal arm with its own exact
    `BLOCKING_REASON` and its own mutant (`PM-09`, plan `15-05`), not shared text on the
    malformed-catalog reason.
 
-The eight reason codes are declared individually, each equal to its own name, then assembled into
+The nine reason codes are declared individually, each equal to its own name, then assembled into
 `POPULATION_BLOCKING_REASONS` in precedence order -- `evaluate_population` selects the first fired
 arm by iterating that tuple, never a hand-written `if` sequence that could silently reorder.
 
@@ -40,9 +52,12 @@ Common Pitfalls, Pitfall 4).
 `::test_the_real_catalog_passes_the_population_gate`,
 `::test_the_derived_count_agrees_with_an_independent_corroborator_declaration`,
 `::test_the_two_population_sources_agree_on_the_exact_id_set`,
-`::test_the_eight_blocking_reasons_are_eight_distinct_codes`,
+`::test_the_blocking_reasons_are_distinct_codes_one_per_arm`,
 `::test_the_refusal_precedence_order_is_fixed_and_reported_deterministically`,
 `::test_a_blob_read_and_a_working_tree_read_are_both_available_and_the_blob_is_the_authority`,
+`::test_a_substituted_id_is_refused_even_at_eighty_unique` (CR-02),
+`::test_an_entry_without_a_usable_control_id_is_refused_as_malformed` (CR-03),
+`::test_an_unreadable_scope_count_is_a_corroborator_disagreement` (WR-03),
 `::test_a_parse_failure_is_a_named_load_error_not_an_empty_catalog`. Plan `15-05`'s
 `tests/test_demo0_population_gate_mutation_kills.py` proves each of the eight refusal arms above
 fires by mutation kill over the real catalog (D15-08), not by a hand-written fixture list.
@@ -72,7 +87,7 @@ EXPECTED_CONTROL_IDS: Final[tuple[str, ...]] = tuple(
 DEMO_0_STATUS_READY: Final[str] = "READY_FOR_SPECIFICATION"
 DEMO_0_STATUS_BLOCKED: Final[str] = "BLOCKED"
 
-# The eight refusal reason codes, each declared individually equal to its own name, so a recorded
+# The nine refusal reason codes, each declared individually equal to its own name, so a recorded
 # BLOCKING_REASON is self-describing without a lookup table.
 POPULATION_CATALOG_MALFORMED: Final[str] = "POPULATION_CATALOG_MALFORMED"
 POPULATION_CONTROLS_KEY_ABSENT: Final[str] = "POPULATION_CONTROLS_KEY_ABSENT"
@@ -81,9 +96,13 @@ POPULATION_DUPLICATE_IDS: Final[str] = "POPULATION_DUPLICATE_IDS"
 POPULATION_ENDPOINT_MISSING: Final[str] = "POPULATION_ENDPOINT_MISSING"
 POPULATION_SHORT: Final[str] = "POPULATION_SHORT"
 POPULATION_LONG: Final[str] = "POPULATION_LONG"
+# CR-02: membership against EXPECTED_CONTROL_IDS itself, not merely the count (SHORT/LONG) or the
+# corroborator's agreement (CORROBORATOR_DISAGREEMENT below) -- a substituted or non-canonical ID
+# that keeps the unique count at 80 passes both of those unless this arm exists.
+POPULATION_ID_SET_MISMATCH: Final[str] = "POPULATION_ID_SET_MISMATCH"
 POPULATION_CORROBORATOR_DISAGREEMENT: Final[str] = "POPULATION_CORROBORATOR_DISAGREEMENT"
 
-# Assembled from the eight constants above, in the plan's declared precedence order. This tuple's
+# Assembled from the nine constants above, in the plan's declared precedence order. This tuple's
 # ORDER IS THE PRECEDENCE ORDER: evaluate_population iterates it top to bottom and reports the
 # first arm that fires. Do not reorder without re-reading the module docstring's own table.
 POPULATION_BLOCKING_REASONS: Final[tuple[str, ...]] = (
@@ -94,6 +113,7 @@ POPULATION_BLOCKING_REASONS: Final[tuple[str, ...]] = (
     POPULATION_ENDPOINT_MISSING,
     POPULATION_SHORT,
     POPULATION_LONG,
+    POPULATION_ID_SET_MISMATCH,
     POPULATION_CORROBORATOR_DISAGREEMENT,
 )
 
@@ -122,8 +142,9 @@ def extract_control_ids(parsed: object) -> tuple[tuple[str, ...], str | None, tu
     to attack must be reachable as a module attribute (15-PATTERNS.md, citing how
     `checkpoint_gate` exposes `_fenced_line_mask` the same way).
 
-    A control entry that is not a dict, or whose `control_id` is missing or not a string,
-    contributes nothing to `ids` but must never crash this function -- its index is collected into
+    A control entry that is not a dict, or whose `control_id` is missing, not a string, or a
+    string that is empty or whitespace-only after `.strip()` (CR-03), contributes nothing to
+    `ids` but must never crash this function -- its index is collected into
     `invalid_entry_indices` instead, so a caller can name exactly which entries were unusable
     without extract_control_ids raising past its own boundary.
     """
@@ -144,7 +165,7 @@ def extract_control_ids(parsed: object) -> tuple[tuple[str, ...], str | None, tu
     invalid_entry_indices: list[int] = []
     for index, entry in enumerate(controls):
         control_id = entry.get("control_id") if isinstance(entry, dict) else None
-        if isinstance(control_id, str):
+        if isinstance(control_id, str) and control_id.strip() != "":
             ids.append(control_id)
         else:
             invalid_entry_indices.append(index)
@@ -215,7 +236,7 @@ def evaluate_population(catalog: object, corroborator: object) -> dict:
     `POPULATION_BLOCKING_REASONS`'s declared order, is the one reported -- sourcing the order from
     that constant rather than a hand-written `if` sequence that could silently reorder.
     """
-    ids, structural_reason, _invalid_entry_indices = extract_control_ids(catalog)
+    ids, structural_reason, invalid_entry_indices = extract_control_ids(catalog)
     unique_id_set = frozenset(ids)
     discovered_count = len(ids)
     unique_count = len(unique_id_set)
@@ -223,6 +244,11 @@ def evaluate_population(catalog: object, corroborator: object) -> dict:
     id_counts = Counter(ids)
     duplicate_ids = sorted(value for value, count in id_counts.items() if count > 1)
     missing_control_ids = sorted(frozenset(EXPECTED_CONTROL_IDS) - unique_id_set)
+    # CR-02: membership, not just count -- a substituted or non-canonical ID keeps unique_count at
+    # 80 (SHORT/LONG do not fire) and can keep the corroborator's own ID set in exact agreement
+    # (arm 9 does not fire either), so only a direct comparison against EXPECTED_CONTROL_IDS
+    # catches it.
+    unexpected_ids = sorted(unique_id_set - frozenset(EXPECTED_CONTROL_IDS))
 
     ems_ctrl_001_present = "EMS-CTRL-001" in unique_id_set
     ems_ctrl_080_present = "EMS-CTRL-080" in unique_id_set
@@ -260,12 +286,34 @@ def evaluate_population(catalog: object, corroborator: object) -> dict:
         else "catalog and corroborator agree"
     )
 
+    # CR-03: a catalog entry without a usable string control_id must not be silently dropped.
+    # extract_control_ids already names such entries by index in invalid_entry_indices; this arm
+    # is the fold that stops the only caller from discarding that result. The structural reason
+    # (not a dict / controls not a list) keeps its own detail text; invalid entries get their own,
+    # naming the indices so a reader can find exactly which rows are unusable.
+    if structural_reason == POPULATION_CATALOG_MALFORMED:
+        malformed_fired = True
+        malformed_detail = (
+            "the parsed catalog is not a dict, or its 'controls' value is present but not a list"
+        )
+    elif invalid_entry_indices:
+        malformed_fired = True
+        malformed_detail = (
+            "catalog entries without a usable string control_id at indices "
+            f"{list(invalid_entry_indices)}"
+        )
+    else:
+        malformed_fired = False
+        malformed_detail = (
+            "the parsed catalog is not a dict, or its 'controls' value is present but not a list"
+        )
+
     # Every arm's (fired, detail) computed up front; precedence selection below iterates
     # POPULATION_BLOCKING_REASONS, never a hand-written if/elif chain.
     arms: dict[str, tuple[bool, str]] = {
         POPULATION_CATALOG_MALFORMED: (
-            structural_reason == POPULATION_CATALOG_MALFORMED,
-            "the parsed catalog is not a dict, or its 'controls' value is present but not a list",
+            malformed_fired,
+            malformed_detail,
         ),
         POPULATION_CONTROLS_KEY_ABSENT: (
             structural_reason == POPULATION_CONTROLS_KEY_ABSENT,
@@ -290,6 +338,10 @@ def evaluate_population(catalog: object, corroborator: object) -> dict:
         POPULATION_LONG: (
             unique_count > EXPECTED_CONTROL_COUNT,
             f"observed unique count {unique_count} exceeds {EXPECTED_CONTROL_COUNT}",
+        ),
+        POPULATION_ID_SET_MISMATCH: (
+            bool(missing_control_ids) or bool(unexpected_ids),
+            f"missing: {missing_control_ids}; unexpected: {unexpected_ids}",
         ),
         POPULATION_CORROBORATOR_DISAGREEMENT: (
             corroborator_disagreement_fired,

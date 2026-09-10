@@ -235,8 +235,13 @@ def _path_is_repository_relative(path: object) -> bool:
     unconfirmed or foreign repository is never even asked about it. "Absolute" here means a POSIX
     absolute path (leading `/` or `\\`), a Windows drive anchor (`C:...`), or a UNC root (`\\\\..`)
     -- deliberately broader than `Path.is_absolute()`, which reads a POSIX-style leading slash as
-    relative on Windows and would let it through."""
+    relative on Windows and would let it through. GC-IN-01: a `"\\x00"` (NUL byte) is refused here
+    too, before the separator split -- unrefused, it previously reached `subprocess.run`, which
+    raises `ValueError: embedded null character` from inside CPython's own process-creation
+    layer, escaping this function's all-refusals-are-named-strings contract."""
     if not isinstance(path, str) or not path:
+        return False
+    if "\x00" in path:
         return False
     if path[0] in ("/", "\\"):
         return False
@@ -318,9 +323,12 @@ def _run_git(verb: str, *args: str, repository_root: Path) -> tuple[int, bytes, 
             env=_git_env(),
             timeout=GIT_SUBPROCESS_TIMEOUT_SECONDS,
         )
-    except (subprocess.TimeoutExpired, OSError) as exc:
-        # IN-05: a timeout or a missing git binary must become a named provider_error at each
-        # resolver's own call site, never an exception escaping this function's contract.
+    except (subprocess.TimeoutExpired, OSError, ValueError) as exc:
+        # IN-05 / GC-IN-01: a timeout, a missing git binary, or a ValueError (measured: a NUL
+        # byte in a path argv reaches CPython's own process-creation layer and raises
+        # "ValueError: embedded null character" before any child process starts) must become a
+        # named provider_error at each resolver's own call site, never an exception escaping
+        # this function's contract.
         return 128, b"", f"{type(exc).__name__}: {exc}"
     return cp.returncode, cp.stdout, cp.stderr.decode("utf-8", errors="replace")
 
@@ -459,8 +467,13 @@ def path_git_state(path: str, *, repository_root: Path) -> dict:
     enclosing repository. WR-07: once `exists` is measured, a directory path is refused
     (`PATH_IS_DIRECTORY`) rather than read as a single tracked/modified/ignored unit -- `ls-files
     --error-unmatch` succeeds for a directory if any file beneath it is tracked, so a
-    partially-tracked directory has no single git state to report."""
+    partially-tracked directory has no single git state to report.
+
+    GC-WR-02 prerequisite: `"path"` echoes the exact `path` argument on every return, refusals
+    included, so a caller can bind this git state to the path it was measured for -- the result
+    previously carried no field naming what it described."""
     result: dict = {
+        "path": path,
         "exists": None,
         "tracked": None,
         "modified": None,

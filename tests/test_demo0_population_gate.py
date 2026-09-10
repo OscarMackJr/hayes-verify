@@ -15,8 +15,9 @@ explicit that the refusal arms are proved by mutation kill over the real catalog
 work -- duplicating that here as fixtures would reintroduce exactly the count-of-forms proof plan
 `14-14` retired.
 
-Threat-model coverage: T-15-33 (positive path), T-15-34 (independent count oracle), T-15-35 (eight
-distinct reason codes), T-15-36 (deterministic precedence), T-15-37 (blob is authority),
+Threat-model coverage: T-15-33 (positive path), T-15-34 (independent count oracle), T-15-35 (nine
+distinct reason codes, one per refusal arm -- `test_the_blocking_reasons_are_distinct_codes_
+one_per_arm`, GC-IN-04), T-15-36 (deterministic precedence), T-15-37 (blob is authority),
 T-15-38 (parse failure is a named load_error, not an empty catalog).
 """
 
@@ -69,7 +70,9 @@ def test_the_derived_count_agrees_with_an_independent_corroborator_declaration()
     proving the comparison can fail -- a comparison that re-read the same file on both sides could
     not fail this leg. GC-IN-03: reads the blob at the resolved EMS HEAD commit, never the working
     tree -- a CANDIDATE read must never be what proves this AUTH-03 requirement."""
-    sources = g.load_population_sources(ems_repository_root=_EMS_ROOT)
+    identity = resolve_head_commit(repository_root=_EMS_ROOT)
+    assert identity["provider_error"] is None, identity
+    sources = g.load_population_sources(ems_repository_root=_EMS_ROOT, commit=identity["commit"])
     assert sources["read_mode"] == g.READ_MODE_BLOB, sources
     result = g.evaluate_population(sources["catalog"], sources["corroborator"])
 
@@ -94,7 +97,9 @@ def test_the_two_population_sources_agree_on_the_exact_id_set():
     set, and both equal `EXPECTED_CONTROL_IDS` -- reported by symmetric difference on failure, not
     a bare `assert a == b`. GC-IN-03: reads the blob at the resolved EMS HEAD commit, never the
     working tree."""
-    sources = g.load_population_sources(ems_repository_root=_EMS_ROOT)
+    identity = resolve_head_commit(repository_root=_EMS_ROOT)
+    assert identity["provider_error"] is None, identity
+    sources = g.load_population_sources(ems_repository_root=_EMS_ROOT, commit=identity["commit"])
     assert sources["read_mode"] == g.READ_MODE_BLOB, sources
     catalog_ids = g.extract_control_ids(sources["catalog"])[0]
     corroborator_ids = g._corroborator_control_ids(sources["corroborator"])[0]

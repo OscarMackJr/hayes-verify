@@ -1,13 +1,25 @@
 """Mutation-kill proof for the 80-control population gate (D15-08, D15-17, AUTH-03, ROADMAP SC3).
 
-Nine named mutants, PM-01..PM-09, each swap the ONLY impure module attribute
+Eleven named mutants, PM-01..PM-11, each swap the ONLY impure module attribute
 `hayes_verify.demo0_population_gate.load_population_sources` for a replacement that returns the
 real, once-loaded EMS sources with exactly one deliberate corruption applied -- never a fixture
 file on disk, so the sweep performs one file read total and spawns no subprocess (15-RESEARCH.md
-Pitfall 4). The REAL, unmutated `evaluate_population` then classifies the corrupted data, and a
-named per-arm test proves it refuses for the right reason -- SC3's "absence and emptiness of the
-fields it reads, not only wrong values" made executable, field-absence (PM-06) and field-emptiness
-(PM-05) as genuinely distinct mutation operators per D15-08.
+Pitfall 4). GC-IN-04 (gap-closure plan `15-19`): the reason a per-arm refusal is genuinely proven
+is `_sweep_problems`'s own steps 2-3 (below), which call the REAL, unmutated `evaluate_population`
+independently of any killer test and check its `DEMO_0_STATUS`/`BLOCKING_REASON` directly against
+each target's declared `expected_reason_code`/`message_substring`. Every named killer test shares
+one uniform body shape -- "load fresh, call the gate, assert READY" -- so steps 4-5 (a killer
+fails, and its own message contains the gate's exact `BLOCKING_REASON`) can tell that *some*
+declared mutant killed it, never *which* one; the per-arm guarantee is carried entirely by steps
+2-3, not by the killer's own text. The current counts, 11 mutants and 17 targets, are derived --
+never hand-counted -- by `test_the_sweep_reports_every_target_surviving_when_the_gate_cannot_refuse`
+(`total_targets = sum(len(mutant.targets) for mutant in _MUTANTS)`), so this docstring's own
+figures cannot silently drift from `_MUTANTS` the way this same opening paragraph once did
+(GC-IN-04 measured this paragraph's mutant count and ID range stale, still naming only the first
+nine mutants, when the registry already held eleven).
+SC3's "absence and emptiness of the fields it reads, not only wrong values" is made executable
+here as field-absence (PM-06) and field-emptiness (PM-05), genuinely distinct mutation operators
+per D15-08.
 
 Reproduces `tests/test_governance_gate_mutation_kills.py`'s shape fresh (`apply_mutant`,
 `run_module_tests` with its `BaseException` hardening, the `MutantTarget`/`Mutant` dataclass pair,
@@ -28,17 +40,24 @@ both disclosed in `15-05-SUMMARY.md`:**
    `test_the_sweep_reports_every_target_surviving_when_the_gate_cannot_refuse` (calls
    `_sweep_problems`, which itself calls `run_module_tests`) and
    `test_an_identity_mutant_fails_no_killer` (calls `run_module_tests` directly).
-2. **PM-09 carries two independently-killed targets, not one.** Plan `15-04`'s own disclosed
-   deviation widened arm 8 (`POPULATION_CORROBORATOR_DISAGREEMENT`) beyond an ID-set comparison to
-   ALSO fire on a declared-count mismatch (`scope.json`'s own `scope_count` vs the catalog-derived
-   count) -- two independent fired conditions under one reason code. A single PM-09 mutant
-   disabling only one condition would leave the other unproven -- exactly the "one leg passes with
-   the feature disabled" shape this plan exists to prevent. `_MUTANTS` therefore keeps the PM-01
-   ..PM-09 identity (nine `Mutant` entries, nine ledger rows) but gives `Mutant("PM-09", ...)` TWO
-   `MutantTarget`s: `_shift_one_corroborator_id` (the ID-set leg) and
-   `_mismatch_corroborator_declared_count` (the declared-count leg), each with its own killer test
-   and its own message substring. This widens the plan's literal "nine distinct message
-   substrings" acceptance criterion to ten -- measured and disclosed, not silently absorbed.
+2. **PM-09 carries more than one independently-killed target.** Plan `15-04`'s own disclosed
+   deviation widened arm 9 (`POPULATION_CORROBORATOR_DISAGREEMENT`) beyond an ID-set comparison to
+   ALSO fire on a declared-count mismatch -- two independent fired conditions under one reason
+   code. A single PM-09 mutant disabling only one condition would leave the other unproven --
+   exactly the "one leg passes with the feature disabled" shape this plan exists to prevent.
+   `_MUTANTS` therefore keeps the PM-01..PM-11 identity (eleven `Mutant` entries, eleven ledger
+   rows) but gives `Mutant("PM-09", ...)` SIX `MutantTarget`s, each with its own killer test (three
+   distinct killers, some shared across legs) and its own message substring: leg a
+   (`_shift_one_corroborator_id`, ID-set disagreement), leg b
+   (`_mismatch_corroborator_declared_count`, declared-count disagreement), legs c/d
+   (`_drop_corroborator_scope_count_key` / `_empty_corroborator_scope_count_value`, WR-03's
+   unreadable-`scope_count` shapes), and legs e/f
+   (`_append_unusable_corroborator_entry` / `_append_duplicate_corroborator_entry`, GC-WR-05's
+   unusable/duplicate corroborator entries, gap-closure plan `15-19`). PM-11 similarly carries two
+   targets sharing one killer (CR-03's ABSENT/EMPTY `control_id` legs on the catalog side). This
+   widens the original plan's literal "nine distinct message substrings" acceptance criterion to
+   fifteen at plan `15-13`'s close and seventeen after plan `15-19` -- measured and disclosed, not
+   silently absorbed.
 """
 
 from __future__ import annotations
@@ -920,8 +939,9 @@ def test_the_sweep_reports_every_target_surviving_when_the_gate_cannot_refuse() 
     (`POPULATION_BLOCKING_REASONS = ()`), `evaluate_population` can never select a fired arm, so
     `DEMO_0_STATUS` is `READY_FOR_SPECIFICATION` for every mutated input -- a harness whose
     killers genuinely observe refusal must therefore report every declared target as surviving.
-    `_sweep_problems(_MUTANTS)` must return exactly one problem per declared target (ten today:
-    nine mutants, PM-09 carrying two), each naming its own mutant ID.
+    `_sweep_problems(_MUTANTS)` must return exactly one problem per declared target -- the count
+    is derived below (`total_targets = sum(len(mutant.targets) for mutant in _MUTANTS)`), never a
+    literal this docstring could drift from -- each naming its own mutant ID.
 
     Before this plan's Task 2 fix, this is the RED the reviewer measured directly: most killers
     check derived fields (`MISSING_CONTROL_IDS`, `UNIQUE_CONTROL_IDS`, ...) that are computed
@@ -975,7 +995,7 @@ def test_the_mutation_harness_is_not_vacuous_and_restores_every_module() -> None
     `test_an_identity_mutant_fails_no_killer`, which runs the killers under a no-op mutation and
     requires zero failures -- an unconditionally-failing harness fails there instead.
     """
-    sources_before = g.load_population_sources(ems_repository_root=_EMS_ROOT)
+    sources_before = g.load_population_sources(ems_repository_root=_EMS_ROOT, commit=_EMS_COMMIT)
     assert sources_before["read_mode"] == g.READ_MODE_BLOB, sources_before
     result_before = g.evaluate_population(sources_before["catalog"], sources_before["corroborator"])
     assert result_before["DEMO_0_STATUS"] == g.DEMO_0_STATUS_READY, (
@@ -999,7 +1019,7 @@ def test_the_mutation_harness_is_not_vacuous_and_restores_every_module() -> None
                 f"restored to its original object after apply_mutant's context exited"
             )
 
-    sources_after = g.load_population_sources(ems_repository_root=_EMS_ROOT)
+    sources_after = g.load_population_sources(ems_repository_root=_EMS_ROOT, commit=_EMS_COMMIT)
     assert sources_after["read_mode"] == g.READ_MODE_BLOB, sources_after
     result_after = g.evaluate_population(sources_after["catalog"], sources_after["corroborator"])
     assert result_after["DEMO_0_STATUS"] == g.DEMO_0_STATUS_READY, (

@@ -333,3 +333,108 @@ def test_the_two_untracked_ems_onboarding_files_classify_candidate():
             f"{path} classified {result['classification']!r}, expected {expected!r} from "
             f"measured facts {git_state}"
         )
+
+
+# -------------------------------------------------------------------------------------------
+# Task 3: the ACTIVATED partition -- empty over the real ledger, AND provably reachable
+# -------------------------------------------------------------------------------------------
+
+# Nine EMS-side paths (CONTEXT.md § "EMS-side sources, with their measured publication state")
+# plus the two Hayes-side registry paths CONTEXT.md measures (D15-09's real source ledger).
+_REAL_SOURCE_LEDGER_PATHS: Final[tuple[tuple[str, Path], ...]] = (
+    ("registry/control_catalog.yaml", _EMS_ROOT),
+    ("registry/wave2d/scope.json", _EMS_ROOT),
+    ("registry/control_scope_registry.yaml", _EMS_ROOT),
+    ("registry/archive_assessment_applicability_authority.json", _EMS_ROOT),
+    ("registry/adjudication_rules.json", _EMS_ROOT),
+    ("registry/policy_decisions.json", _EMS_ROOT),
+    ("registry/real_repository_onboarding_pilot_authority.json", _EMS_ROOT),
+    ("registry/real_repository_onboarding_pilot_execution_prerequisites.json", _EMS_ROOT),
+    ("config/license_compliance_policy.draft.yaml", _EMS_ROOT),
+    ("registry/wave2d_evaluator_registry_v1_5.json", _HAYES_ROOT),
+    ("registry/wave2d_evaluator_registry_v1_8_draft.json", _HAYES_ROOT),
+)
+
+
+def test_the_activated_partition_is_empty_over_the_real_source_ledger():
+    """D15-09: no path in the real EMS/Hayes source ledger classifies `ACTIVATED` today. This
+    test is meaningless alone -- nothing in the real ledger below can trigger `ACTIVATED` either
+    way, so a classifier with its `ACTIVATED` branch entirely deleted would pass this test
+    identically to a correct one. Its pairing,
+    `test_the_classifier_can_reach_activated_given_a_published_activation_record`, is what proves
+    the classifier is not structurally incapable of the state (15-RESEARCH.md Pitfall 3) -- delete
+    one without the other and the deletion goes unnoticed."""
+    assert _REAL_SOURCE_LEDGER_PATHS, "real source ledger derivation is empty -- vacuous derivation"
+
+    if not _EMS_ROOT.exists():
+        pytest.skip(f"sibling repository ../ems unreachable at {_EMS_ROOT}")
+
+    for path, repository_root in _REAL_SOURCE_LEDGER_PATHS:
+        git_state = path_git_state(path, repository_root=repository_root)
+        result = c.classify_from_git_state(path, git_state, activation_record=None)
+        assert result["classification"] != c.ACTIVATED, (
+            f"{path} classified ACTIVATED with no activation record supplied: {result}"
+        )
+
+
+def test_the_classifier_can_reach_activated_given_a_published_activation_record():
+    """The non-vacuity leg `test_the_activated_partition_is_empty_over_the_real_source_ledger` is
+    worthless without. A synthetic `activation_record` carrying all three fields
+    `published_activation_record` requires reaches `ACTIVATED`; dropping any one of the three, or
+    substituting a `CANDIDATE`-sourced record, or a read failure, all fail back to a non-`ACTIVATED`
+    result -- proving the predicate is neither too loose (any dict credited) nor bypassable by row
+    1's own precedence."""
+    base_facts = {
+        "exists": True,
+        "tracked": True,
+        "modified": False,
+        "ignored": False,
+        "draft_named": False,
+        "read_failed": False,
+    }
+    valid_record = {
+        "activation_record_path": "generated/demo/activation_record.json",
+        "record_classification": c.PUBLISHED,
+        "activated_source_path": "registry/control_catalog.yaml",
+    }
+
+    positive = c.classify_source(**base_facts, activation_record=valid_record)
+    assert positive["classification"] == c.ACTIVATED
+    assert positive["reason"] == c.SOURCE_ACTIVATED_BY_PUBLISHED_RECORD
+
+    # Degradation leg 1 -- missing activation_record_path falls back to PUBLISHED.
+    missing_record_path = dict(valid_record)
+    missing_record_path["activation_record_path"] = ""
+    degraded_1 = c.classify_source(**base_facts, activation_record=missing_record_path)
+    assert degraded_1["classification"] == c.PUBLISHED
+    assert degraded_1["classification"] != c.ACTIVATED
+
+    # Degradation leg 2 -- missing activated_source_path falls back to PUBLISHED.
+    missing_target_path = dict(valid_record)
+    missing_target_path["activated_source_path"] = ""
+    degraded_2 = c.classify_source(**base_facts, activation_record=missing_target_path)
+    assert degraded_2["classification"] == c.PUBLISHED
+    assert degraded_2["classification"] != c.ACTIVATED
+
+    # Degradation leg 3 -- record_classification absent entirely falls back to PUBLISHED.
+    missing_classification = dict(valid_record)
+    del missing_classification["record_classification"]
+    degraded_3 = c.classify_source(**base_facts, activation_record=missing_classification)
+    assert degraded_3["classification"] == c.PUBLISHED
+    assert degraded_3["classification"] != c.ACTIVATED
+
+    # D15-09's central claim: a CANDIDATE-sourced activation record must not reach ACTIVATED --
+    # adopting it would treat a CANDIDATE source as published authority, the precise inversion
+    # AUTH-02 exists to forbid.
+    candidate_sourced = dict(valid_record)
+    candidate_sourced["record_classification"] = c.CANDIDATE
+    candidate_result = c.classify_source(**base_facts, activation_record=candidate_sourced)
+    assert candidate_result["classification"] != c.ACTIVATED
+    assert candidate_result["classification"] == c.PUBLISHED
+
+    # Row 1's precedence over the activation branch: a read failure still wins even alongside a
+    # valid activation record.
+    failed_read_facts = dict(base_facts, read_failed=True)
+    unresolved_result = c.classify_source(**failed_read_facts, activation_record=valid_record)
+    assert unresolved_result["classification"] == c.UNRESOLVED
+    assert unresolved_result["reason"] == c.SOURCE_READ_FAILED

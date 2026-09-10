@@ -12,7 +12,7 @@ provides:
   - "evaluate_authoritative_population -- the CR-05 authority gate above evaluate_population: BLOCKED with POPULATION_AUTHORITY_UNRESOLVED unless the EMS commit resolved AND the sources were read from the blob"
   - "READ_MODE_BLOB / READ_MODE_WORKING_TREE -- the one read_mode vocabulary (IN-02), replacing the loader's BLOB/CANDIDATE and the record's hard-coded working_tree literal"
   - "AuthorityRecordInvalidError and a validating write_authority_record (IN-01) -- a schema-invalid record can never reach disk"
-  - "main() entry point (IN-01) -- generated/demo/demo_0_authority_record.json is reproducible via `python -m hayes_verify.demo0_authority_record`"
+  - "main() entry point (IN-01) -- generated/demo/demo_0_authority_record.json is reproducible via the venv interpreter's -m hayes_verify.demo0_authority_record invocation"
   - "discovered_path_classifications on every component_inventory row (IN-04/WR-07) -- a discovered directory is classified file by file, never as one tracked unit"
   - "ems.dirty_path_count_unit (WR-06) -- the record names the counted unit"
   - "the regenerated, schema-valid generated/demo/demo_0_authority_record.json"
@@ -131,7 +131,7 @@ completed: 2026-09-10
 
 Resolved via `git -C <repo> rev-parse --git-path index`, then measured with a venv-interpreter `-c` one-liner (SHA-256, size, `st_mtime_ns`). No pytest process was running (`tasklist` confirmed) and no `git add`/commit ran between the before/after measurements.
 
-**Before (immediately before `python -m hayes_verify.demo0_authority_record`):**
+**Before (immediately before running the venv interpreter's `-m hayes_verify.demo0_authority_record` invocation):**
 
 | Repository | Index path | SHA-256 | Size | `st_mtime_ns` |
 |---|---|---|---|---|

@@ -1540,3 +1540,55 @@ FAILED tests/test_demo0_component_discovery.py::test_an_empty_search_space_is_un
 Each failure is a genuine behavioural mismatch (`absent` recorded instead of `unresolved`, or an
 uncaught `UnicodeDecodeError`/`AssertionError` escaping `discover_component`), not a
 missing-name/`TypeError`/`ImportError` shape failure.
+
+### Task 2
+
+Command run against the unfixed `tests/test_demo0_phase_governance.py`:
+
+```
+$ ./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_phase_governance.py --basetemp=.pytest-temp -k "option_flags or binds_only or reached_by"
+```
+
+The flags test failed on its first behavioural assertion (pytest stops at the first `assert` in
+the loop), naming the unflagged interpreter-plus-option-flags form; the reach test and the
+false-positive control both passed unchanged, as expected -- the reach test's new summaries leg
+does not change behaviour on the current tree, and the control's bound/prose forms were never at
+risk:
+
+```
+.F.                                                                      [100%]
+================================== FAILURES ===================================
+_ test_the_detector_flags_option_flags_the_py_launcher_and_foreign_interpreters _
+    for line in offending_lines:
+        offenders = _bare_python_invocations(line)
+>       assert offenders, f"expected an offender for: {line!r}"
+E       AssertionError: expected an offender for: 'python -u -m pytest tests/'
+E       assert ()
+tests\test_demo0_phase_governance.py:181: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_phase_governance.py::test_the_detector_flags_option_flags_the_py_launcher_and_foreign_interpreters
+1 failed, 2 passed, 3 deselected in 0.10s
+```
+
+A supplementary in-process probe (recorded here, not committed as test code) drove every one of
+the seven offender forms individually against the unfixed `_bare_python_invocations` to confirm
+none is a coincidental single-assertion artifact -- all seven are unflagged on current code:
+
+```
+'python -u -m pytest tests/' -> ()
+'py -m pytest tests/' -> ()
+'py -3 scripts/x.py' -> ()
+'python -X utf8 scripts/x.py' -> ()
+'../hayes-aa4-runtime-promotion/.venv/Scripts/python.exe -m pytest tests/' -> ()
+'C:/Python312/Scripts/python -m pytest' -> ()
+'../.venv/Scripts/python.exe -m x' -> ()
+```
+
+The reach-test non-vacuity probe -- `_scanned_files` monkeypatched in-process to omit summaries,
+confirming `test_every_phase_fifteen_plan_is_reached_by_the_scanner`'s new independent-summaries
+leg would actually fail if the scanner silently dropped `_SUMMARY_GLOB` (recorded here, not
+committed as test code):
+
+```
+AssertionError: summary files not reached by the scanner: ['15-01-SUMMARY.md', '15-02-SUMMARY.md', '15-03-SUMMARY.md', '15-04-SUMMARY.md', '15-05-SUMMARY.md', '15-06-SUMMARY.md', '15-07-SUMMARY.md', '15-08-SUMMARY.md', '15-09-SUMMARY.md', '15-10-SUMMARY.md', '15-11-SUMMARY.md', '15-12-SUMMARY.md', '15-13-SUMMARY.md']
+```

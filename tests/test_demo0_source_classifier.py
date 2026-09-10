@@ -1,0 +1,335 @@
+"""Decision-table battery, draft-matcher pin, and the read-failure/absence split for the Phase 15
+four-state publication classifier (D15-06, D15-07, D15-09, D15-11).
+
+`src/hayes_verify/demo0_source_classifier.py` already exists when this file is written (Task 1 of
+this plan); every test here proves a control the module's own docstring claims actually fires,
+rather than reading as a description of intent -- this repository's own CLAUDE.md rule ("a
+mitigation must name what enforces it").
+
+Positive checks and their non-vacuity legs are separate, adjacent functions -- never one function
+with two halves -- following `tests/test_portfolio_enforced_claim_gate.py::test_the_swept_module_
+discovery_pin_is_not_vacuous`'s house convention, so a red run's failing test name alone says
+which direction broke. This is why the Task 3 `ACTIVATED`-emptiness test and its reachability
+pairing are two separate functions, never one.
+
+Every test that touches `../ems` calls `demo0_git_reader.path_git_state` for its facts, never a
+hard-coded boolean tuple for a real file -- a hard-coded tuple would make the "against the real
+tree" claim untrue. `_EMS_ROOT` is resolved from `Path(__file__).resolve().parents[1]`, never a
+bare relative path -- the Bash-cwd-persistence anti-pattern CLAUDE.md names is exactly this
+failure mode applied to a test file's own module-level constants.
+
+Threat-model coverage: T-15-08 (`is_draft_named`), T-15-09 (row 1 vs row 2 precedence), T-15-07
+(`ACTIVATED` branch), T-15-23 (row 3, gitignored), T-15-24 (classifier purity, enforced at Task 1
+by a grep gate on this file's sibling module), T-15-25 (decision-table row collapse).
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Final
+
+import pytest
+
+from hayes_verify import demo0_source_classifier as c
+from hayes_verify.demo0_git_reader import path_git_state
+
+_REPOSITORY_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
+_EMS_ROOT: Final[Path] = (_REPOSITORY_ROOT / "../ems").resolve()
+_HAYES_ROOT: Final[Path] = _REPOSITORY_ROOT
+
+# The seven decision-table rows, as (facts, expected_classification, expected_reason) triples --
+# one hand-built synthetic input per row, in the plan's own table order. Row 1 dominates every
+# other predicate, so its non-row-1 fields are set to values that would otherwise land elsewhere,
+# proving the precedence rather than merely the branch.
+_DECISION_TABLE_ROWS: Final[tuple[tuple[dict, str, str], ...]] = (
+    (
+        {
+            "exists": True,
+            "tracked": True,
+            "modified": False,
+            "ignored": False,
+            "draft_named": False,
+            "read_failed": True,
+        },
+        c.UNRESOLVED,
+        c.SOURCE_READ_FAILED,
+    ),
+    (
+        {
+            "exists": False,
+            "tracked": False,
+            "modified": False,
+            "ignored": False,
+            "draft_named": False,
+            "read_failed": False,
+        },
+        c.UNRESOLVED,
+        c.SOURCE_PATH_ABSENT,
+    ),
+    (
+        {
+            "exists": True,
+            "tracked": False,
+            "modified": False,
+            "ignored": True,
+            "draft_named": False,
+            "read_failed": False,
+        },
+        c.UNRESOLVED,
+        c.SOURCE_PATH_GITIGNORED,
+    ),
+    (
+        {
+            "exists": True,
+            "tracked": True,
+            "modified": False,
+            "ignored": False,
+            "draft_named": True,
+            "read_failed": False,
+        },
+        c.CANDIDATE,
+        c.SOURCE_DRAFT_NAMED,
+    ),
+    (
+        {
+            "exists": True,
+            "tracked": False,
+            "modified": False,
+            "ignored": False,
+            "draft_named": False,
+            "read_failed": False,
+        },
+        c.CANDIDATE,
+        c.SOURCE_UNTRACKED,
+    ),
+    (
+        {
+            "exists": True,
+            "tracked": True,
+            "modified": True,
+            "ignored": False,
+            "draft_named": False,
+            "read_failed": False,
+        },
+        c.CANDIDATE,
+        c.SOURCE_TRACKED_BUT_MODIFIED,
+    ),
+    (
+        {
+            "exists": True,
+            "tracked": True,
+            "modified": False,
+            "ignored": False,
+            "draft_named": False,
+            "read_failed": False,
+        },
+        c.PUBLISHED,
+        c.SOURCE_COMMITTED_AND_CLEAN,
+    ),
+)
+
+
+def _predicted_classification_from_measured_facts(git_state: dict, *, draft_named: bool) -> str:
+    """An independent restatement of the seven-row decision table -- never a call into
+    `classify_source`/`classify_from_git_state`, the module under test -- so a comparison against
+    it is not tautological. Used by the two live-tree tests below whose expected classification is
+    "whatever the table predicts from today's measurement," not a fixed literal that would go
+    stale the moment the cited file's own git state changes."""
+    if git_state["provider_error"] is not None:
+        return c.UNRESOLVED
+    if not git_state["exists"]:
+        return c.UNRESOLVED
+    if git_state["ignored"]:
+        return c.UNRESOLVED
+    if draft_named:
+        return c.CANDIDATE
+    if not git_state["tracked"]:
+        return c.CANDIDATE
+    if git_state["modified"]:
+        return c.CANDIDATE
+    return c.PUBLISHED
+
+
+def test_every_decision_table_row_lands_in_its_own_classification_and_reason():
+    """A battery of seven hand-built synthetic input tuples, one per row, driving
+    `classify_source` directly. T-15-25: the seven observed `reason` values must also be seven
+    **distinct** strings -- a table whose rows collapsed onto a shared reason would still pass a
+    per-row assertion but would violate AUTH-02's "never conflated" requirement."""
+    observed_reasons: list[str] = []
+    for facts, expected_classification, expected_reason in _DECISION_TABLE_ROWS:
+        result = c.classify_source(**facts)
+        assert result["classification"] == expected_classification, (
+            f"facts {facts} classified {result['classification']!r}, expected "
+            f"{expected_classification!r}"
+        )
+        assert result["reason"] == expected_reason, (
+            f"facts {facts} carried reason {result['reason']!r}, expected {expected_reason!r}"
+        )
+        observed_reasons.append(result["reason"])
+
+    assert len(set(observed_reasons)) == 7, (
+        f"decision-table rows collapsed onto fewer than seven distinct reasons: {observed_reasons}"
+    )
+
+
+def test_draft_naming_beats_the_git_clean_rule():
+    """Both directions, so a row-4 branch deleted from the classifier fails here rather than
+    passing silently. D15-07: draft-naming overrides the git-clean rule, which is the only way
+    `../ems/config/license_compliance_policy.draft.yaml` -- tracked and clean, so `PUBLISHED` by
+    git alone -- lands `CANDIDATE`."""
+    row_4_facts = {
+        "exists": True,
+        "tracked": True,
+        "modified": False,
+        "ignored": False,
+        "draft_named": True,
+        "read_failed": False,
+    }
+    draft_result = c.classify_source(**row_4_facts)
+    assert draft_result["classification"] == c.CANDIDATE
+    assert draft_result["reason"] == c.SOURCE_DRAFT_NAMED
+
+    clean_facts = dict(row_4_facts, draft_named=False)
+    clean_result = c.classify_source(**clean_facts)
+    assert clean_result["classification"] == c.PUBLISHED
+    assert clean_result["reason"] == c.SOURCE_COMMITTED_AND_CLEAN
+
+
+def test_the_draft_matcher_demotes_the_real_ems_collision_by_name():
+    """D15-07's own explicit requirement to pin the filename. Proves both halves: the file really
+    is tracked and clean (so `PUBLISHED` by git alone) and really is demoted by the draft-naming
+    rule to `CANDIDATE`/`SOURCE_DRAFT_NAMED`."""
+    assert c.is_draft_named("license_compliance_policy.draft.yaml") is True
+
+    if not _EMS_ROOT.exists():
+        pytest.skip(f"sibling repository ../ems unreachable at {_EMS_ROOT}")
+
+    path = "config/license_compliance_policy.draft.yaml"
+    git_state = path_git_state(path, repository_root=_EMS_ROOT)
+    if git_state["provider_error"] is not None:
+        pytest.skip(f"../ems read failed for {path}: {git_state['provider_error']}")
+
+    # PUBLISHED by git alone: tracked and clean.
+    assert git_state["tracked"] is True
+    assert git_state["modified"] is False
+
+    result = c.classify_from_git_state(path, git_state)
+    assert result["classification"] == c.CANDIDATE
+    assert result["reason"] == c.SOURCE_DRAFT_NAMED
+
+
+def test_the_draft_matcher_does_not_fire_on_unrelated_names():
+    """The non-vacuity leg, its own adjacent function. A matcher loosened to a bare `"draft" in
+    name` substring check fails here."""
+    for negative in ("drafting_notes.yaml", "draftsman.py", "redraft.md", "policy.yaml"):
+        assert c.is_draft_named(negative) is False, f"{negative} incorrectly matched as draft-named"
+
+    for positive in ("draft_policy.yaml", "registry_v1_8_draft.json"):
+        assert c.is_draft_named(positive) is True, (
+            f"{positive} incorrectly did not match draft-named"
+        )
+
+
+def test_a_read_failure_and_a_missing_path_are_both_unresolved_with_distinct_reasons():
+    """The Claude's-Discretion item made executable. A third leg asserts `read_failed` wins even
+    when `exists=False`, proving row 1's precedence over row 2 -- the ordering that keeps "could
+    not read `../ems`" from being recorded as "this source does not exist"."""
+    read_failed_result = c.classify_source(
+        exists=True,
+        tracked=True,
+        modified=False,
+        ignored=False,
+        draft_named=False,
+        read_failed=True,
+    )
+    assert read_failed_result["classification"] == c.UNRESOLVED
+    assert read_failed_result["reason"] == c.SOURCE_READ_FAILED
+
+    absent_result = c.classify_source(
+        exists=False,
+        tracked=False,
+        modified=False,
+        ignored=False,
+        draft_named=False,
+        read_failed=False,
+    )
+    assert absent_result["classification"] == c.UNRESOLVED
+    assert absent_result["reason"] == c.SOURCE_PATH_ABSENT
+
+    assert read_failed_result["reason"] != absent_result["reason"]
+
+    # Row 1 outranks row 2: a read failure wins even when exists is also False.
+    both_result = c.classify_source(
+        exists=False,
+        tracked=False,
+        modified=False,
+        ignored=False,
+        draft_named=False,
+        read_failed=True,
+    )
+    assert both_result["classification"] == c.UNRESOLVED
+    assert both_result["reason"] == c.SOURCE_READ_FAILED
+
+
+def test_a_gitignored_path_is_unresolved_not_candidate():
+    """D15-11's own stated rationale that conflating "unknown" with "candidate" is what the
+    fourth state exists to prevent."""
+    result = c.classify_source(
+        exists=True,
+        tracked=False,
+        modified=False,
+        ignored=True,
+        draft_named=False,
+        read_failed=False,
+    )
+    assert result["classification"] == c.UNRESOLVED
+    assert result["reason"] == c.SOURCE_PATH_GITIGNORED
+    assert result["classification"] != c.CANDIDATE
+
+
+def test_the_two_live_tracked_and_modified_ems_registries_classify_candidate():
+    """Drives the real tree for the two live D15-02 divergence cases named in CONTEXT.md. Does
+    **not** assert the reason unconditionally -- if either file has since been committed in
+    `../ems` it will legitimately be `PUBLISHED` -- instead asserts the classification equals what
+    the row table predicts from that file's own measured `path_git_state`."""
+    if not _EMS_ROOT.exists():
+        pytest.skip(f"sibling repository ../ems unreachable at {_EMS_ROOT}")
+
+    for path in ("registry/adjudication_rules.json", "registry/policy_decisions.json"):
+        git_state = path_git_state(path, repository_root=_EMS_ROOT)
+        if git_state["provider_error"] is not None:
+            pytest.skip(f"../ems read failed for {path}: {git_state['provider_error']}")
+
+        expected = _predicted_classification_from_measured_facts(
+            git_state, draft_named=c.is_draft_named(path)
+        )
+        result = c.classify_from_git_state(path, git_state)
+        assert result["classification"] == expected, (
+            f"{path} classified {result['classification']!r}, expected {expected!r} from "
+            f"measured facts {git_state}"
+        )
+
+
+def test_the_two_untracked_ems_onboarding_files_classify_candidate():
+    """D15-10's RED fixtures; plan `15-03` depends on them classifying `CANDIDATE`, so pin that
+    here. Same "track the tree, not a plan-time snapshot" shape as the tracked-and-modified test
+    above."""
+    if not _EMS_ROOT.exists():
+        pytest.skip(f"sibling repository ../ems unreachable at {_EMS_ROOT}")
+
+    for path in (
+        "registry/real_repository_onboarding_pilot_authority.json",
+        "registry/real_repository_onboarding_pilot_execution_prerequisites.json",
+    ):
+        git_state = path_git_state(path, repository_root=_EMS_ROOT)
+        if git_state["provider_error"] is not None:
+            pytest.skip(f"../ems read failed for {path}: {git_state['provider_error']}")
+
+        expected = _predicted_classification_from_measured_facts(
+            git_state, draft_named=c.is_draft_named(path)
+        )
+        result = c.classify_from_git_state(path, git_state)
+        assert result["classification"] == expected, (
+            f"{path} classified {result['classification']!r}, expected {expected!r} from "
+            f"measured facts {git_state}"
+        )

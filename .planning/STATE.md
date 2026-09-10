@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 milestone: v3.0
 milestone_name: DEMO-0 — Current Authority and Supported-Control Reconciliation
 status: executing
-stopped_at: "Phase 15 gap closure: 15-17 complete (8/8)"
+stopped_at: "Phase 15: 17/17 plans executed; GC re-review 0 critical / 9 warning / 6 info (9b378754d6); developer chose a second gap round"
 last_updated: "2026-09-10T03:11:21.187Z"
 last_activity: 2026-09-10 -- Phase 15 planning complete
 progress:
@@ -34,9 +34,9 @@ terminal state. Phases continue from 15.
 ## Current Position
 
 Phase: 15 — Authority Resolution & Discovery (executing)
-Plan: all 8 gap-closure plans executed (last 15-17); 9 original plans executed -- re-review and re-verification pending
-Status: Ready to execute gap closure -- `/gsd:execute-phase 15 --gaps-only`; plan-checker passed on iteration 2 (1 blocker fixed in 6795a8e5f0); phase NOT verified, NOT ticked
-Last activity: 2026-09-10 -- gap-closure plan 15-17 complete (8/8)
+Plan: 17 of 17 executed (9 original + 8 gap-closure); second gap round against 15-REVIEW-GAPCLOSURE.md being planned (15-18 onward)
+Status: Gap closure round 2 -- `/gsd:plan-phase 15 --gaps` against 15-REVIEW-GAPCLOSURE.md (developer chose 2026-09-10); phase NOT verified, NOT ticked
+Last activity: 2026-09-10 -- authorised full-suite run 2 failed (RED-2/RED-3) / 1509 passed; GC re-review committed (9b378754d6); CR-05 label-bypass variant reproduced by orchestrator
 
 ## Performance Metrics
 

@@ -1252,3 +1252,138 @@ changed to resolve the commit live via `resolve_head_commit` and pass `commit=` 
 `load_population_sources` (Step C of `<action>`), and the RED-step marker assertion was folded
 into the strengthened assertion block -- the test file diff for this task therefore includes both
 the RED-step marker's addition and its own correction, neither committed standalone.
+
+---
+
+## Plan 15-13
+
+### Task 1 — CR-04 / WR-11 / OF-1: the neutralised-gate meta-test and the identity-mutant leg
+
+**Step A first:** `test_every_declared_mutant_is_killed_by_its_named_control`'s body was extracted
+into `_sweep_problems(mutants) -> list[str]`, behaviour-preserving. Confirmed exactly as green as
+before the refactor:
+
+```
+$ ./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_population_gate_mutation_kills.py --basetemp=.pytest-temp -k "not cannot_refuse"
+..............                                                           [100%]
+14 passed, 1 deselected in 1.22s
+```
+
+**1. The meta-test's RED** (the plan's literal `-k` selector, confirmed to select exactly the one
+intended test — `1 failed, 14 deselected`, no collection error):
+
+```
+$ ./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_population_gate_mutation_kills.py --basetemp=.pytest-temp -k "cannot_refuse"
+F                                                                        [100%]
+================================== FAILURES ===================================
+__ test_the_sweep_reports_every_target_surviving_when_the_gate_cannot_refuse __
+
+    def test_the_sweep_reports_every_target_surviving_when_the_gate_cannot_refuse() -> None:
+        """CR-04's own probe made executable. With the gate's refusal machinery neutralised
+        (`POPULATION_BLOCKING_REASONS = ()`), `evaluate_population` can never select a fired arm, so
+        `DEMO_0_STATUS` is `READY_FOR_SPECIFICATION` for every mutated input -- a harness whose
+        killers genuinely observe refusal must therefore report every declared target as surviving.
+        `_sweep_problems(_MUTANTS)` must return exactly one problem per declared target (ten today:
+        nine mutants, PM-09 carrying two), each naming its own mutant ID.
+
+        Before this plan's Task 2 fix, this is the RED the reviewer measured directly: most killers
+        check derived fields (`MISSING_CONTROL_IDS`, `UNIQUE_CONTROL_IDS`, ...) that are computed
+        identically whether or not any arm fires, so they keep "killing" with the gate off; only
+        PM-05 and PM-06 inspect `BLOCKING_REASON` and so are the only ones reported surviving --
+        2 problems, not 10.
+        """
+        with apply_mutant(g, "POPULATION_BLOCKING_REASONS", ()):
+            problems = _sweep_problems(_MUTANTS)
+
+        total_targets = sum(len(mutant.targets) for mutant in _MUTANTS)
+>       assert len(problems) == total_targets, (
+            f"expected all {total_targets} declared targets to be reported surviving with the gate's "
+            f"refusal machinery disabled, got {len(problems)}: {problems}"
+        )
+E       AssertionError: expected all 10 declared targets to be reported surviving with the gate's refusal machinery disabled, got 2: ["PM-05 (controls_list_emptied) survived: named killer 'test_an_emptied_controls_list_and_an_absent_controls_key_are_two_different_refusals' did not fail", "PM-06 (controls_key_absent) survived: named killer 'test_an_emptied_controls_list_and_an_absent_controls_key_are_two_different_refusals' did not fail"]
+E       assert 2 == 10
+E        +  where 2 = len(["PM-05 (controls_list_emptied) survived: named killer 'test_an_emptied_controls_list_and_an_absent_controls_key_are_t...ived: named killer 'test_an_emptied_controls_list_and_an_absent_controls_key_are_two_different_refusals' did not fail"])
+
+tests\test_demo0_population_gate_mutation_kills.py:672: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_population_gate_mutation_kills.py::test_the_sweep_reports_every_target_surviving_when_the_gate_cannot_refuse
+1 failed, 14 deselected in 0.38s
+```
+
+This reproduces the reviewer's own CR-04 measurement exactly: with the gate disabled, only PM-05
+and PM-06 are reported surviving (2 of 10 targets), not all 10 -- a real `AssertionError` on the
+measured count and content, never an `AttributeError`/`TypeError` on a not-yet-existing symbol
+(`_sweep_problems`, `apply_mutant`, and `g.POPULATION_BLOCKING_REASONS` all already exist; only
+the *expected* count is wrong against the unfixed sweep logic).
+
+**2. The reviewer's probe itself, run in process** (the venv interpreter's `-c` form, with `tests`
+inserted onto `sys.path` so the test module imports; calls the just-extracted, still-unfixed
+`_sweep_problems(_MUTANTS)` directly, matching Task 1's Step A instruction verbatim):
+
+```
+$ ./.venv/Scripts/python.exe -c "
+import sys
+sys.path.insert(0, 'tests')
+import test_demo0_population_gate_mutation_kills as m
+from hayes_verify import demo0_population_gate as g
+
+with m.apply_mutant(g, 'POPULATION_BLOCKING_REASONS', ()):
+    problems = m._sweep_problems(m._MUTANTS)
+
+total_targets = sum(len(mutant.targets) for mutant in m._MUTANTS)
+print('total_targets', total_targets)
+print('problems reported (surviving):', len(problems))
+for p in problems:
+    print(' -', p)
+"
+total_targets 10
+problems reported (surviving): 2
+ - PM-05 (controls_list_emptied) survived: named killer 'test_an_emptied_controls_list_and_an_absent_controls_key_are_two_different_refusals' did not fail
+ - PM-06 (controls_key_absent) survived: named killer 'test_an_emptied_controls_list_and_an_absent_controls_key_are_two_different_refusals' did not fail
+```
+
+Direct evidence that with `POPULATION_BLOCKING_REASONS = ()` (the gate can never refuse), the old
+harness's sweep logic reports 8 of the 10 declared targets as still "killed" -- PM-01..04, 07, 08,
+and both PM-09 legs keep passing their killers even though the gate never refused anything.
+
+**3. The identity leg's non-vacuity probe** (temporarily replaces one killer, in process only,
+never committed, with a callable that always raises, and shows
+`test_an_identity_mutant_fails_no_killer`'s own body failing under it -- proving that leg is not
+vacuous, i.e. it would itself catch an unconditionally-failing harness):
+
+```
+$ ./.venv/Scripts/python.exe -c "
+import sys
+sys.path.insert(0, 'tests')
+import test_demo0_population_gate_mutation_kills as m
+from hayes_verify import demo0_population_gate as g
+
+original = m.test_a_dropped_id_is_refused_as_a_short_population
+
+def always_fails():
+    raise AssertionError('vacuous-harness probe: this killer always fails, regardless of input')
+
+m.test_a_dropped_id_is_refused_as_a_short_population = always_fails
+try:
+    with m.apply_mutant(g, 'load_population_sources', g.load_population_sources):
+        fails = {}
+        fails.update(m.run_module_tests(sys.modules['test_demo0_population_gate_mutation_kills']))
+        fails.update(m.run_module_tests(m.base_gate_tests))
+    try:
+        assert fails == {}, f'identity mutant (a no-op) unexpectedly made a killer fail: {fails}'
+        print('UNEXPECTED: identity-leg body did NOT fail under the always-failing killer')
+    except AssertionError as exc:
+        print('EXPECTED: identity-leg body DID fail under the always-failing killer')
+        print('AssertionError:', exc)
+finally:
+    m.test_a_dropped_id_is_refused_as_a_short_population = original
+"
+EXPECTED: identity-leg body DID fail under the always-failing killer
+AssertionError: identity mutant (a no-op) unexpectedly made a killer fail: {'test_a_dropped_id_is_refused_as_a_short_population': 'vacuous-harness probe: this killer always fails, regardless of input'}
+```
+
+`test_an_identity_mutant_fails_no_killer` itself passes against the real, unmutated killers
+(`14 passed, 1 deselected` above includes it) -- it is not a regression test in the RED-first
+sense (nothing changed in `demo0_population_gate.py` that it observes failing), it is the guard
+WR-11/OF-1 asked for, and this probe is its own non-vacuity demonstration per the plan's Step C
+item 3.

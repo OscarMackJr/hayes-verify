@@ -23,8 +23,11 @@ both disclosed in `15-05-SUMMARY.md`:**
    to run `run_module_tests` over "this module" -- meaning THIS FILE. Without excluding this
    file's own driving/ledger tests from `_module_level_test_names`'s discovery, `run_module_tests`
    would re-enter and re-run the very driving test that is calling it, recursing without bound.
-   `_DRIVING_TEST_NAMES` names exactly the five tests that must never be treated as a killer
-   candidate for this reason.
+   `_DRIVING_TEST_NAMES` names exactly the seven tests that must never be treated as a killer
+   candidate for this reason: the five plan `15-05` originally named, plus plan `15-13`'s own
+   `test_the_sweep_reports_every_target_surviving_when_the_gate_cannot_refuse` (calls
+   `_sweep_problems`, which itself calls `run_module_tests`) and
+   `test_an_identity_mutant_fails_no_killer` (calls `run_module_tests` directly).
 2. **PM-09 carries two independently-killed targets, not one.** Plan `15-04`'s own disclosed
    deviation widened arm 8 (`POPULATION_CORROBORATOR_DISAGREEMENT`) beyond an ID-set comparison to
    ALSO fire on a declared-count mismatch (`scope.json`'s own `scope_count` vs the catalog-derived
@@ -97,6 +100,11 @@ _DRIVING_TEST_NAMES: Final[frozenset[str]] = frozenset(
         "test_the_mutation_harness_is_not_vacuous_and_restores_every_module",
         "test_the_mutation_kill_ledger_matches_the_registry",
         "test_the_ledger_parser_reports_a_missing_and_an_extra_row",
+        # Plan 15-13 (CR-04 / WR-11 / OF-1): both call _sweep_problems / run_module_tests over
+        # this same module, so both must be excluded from _module_level_test_names for the same
+        # recursion-avoidance reason as the five above.
+        "test_the_sweep_reports_every_target_surviving_when_the_gate_cannot_refuse",
+        "test_an_identity_mutant_fails_no_killer",
     }
 )
 
@@ -595,19 +603,24 @@ def test_every_declared_target_module_is_derived_from_the_registry_and_covers_ev
         assert mutant.targets, f"{mutant.mutant_id} ({mutant.name}) contributes no targets"
 
 
-def test_every_declared_mutant_is_killed_by_its_named_control() -> None:
+def _sweep_problems(mutants: tuple[Mutant, ...]) -> list[str]:
     """For each declared mutant, for each of its targets: apply the mutant, run this module's own
-    tests and `test_demo0_population_gate.py`'s tests, and assert the named killer is among the
-    failures **and** that its message contains the declared substring. A survivor -- either the
-    named test not failing at all, or failing without the declared substring -- fails this test,
-    naming the mutant, the expected killer, and what actually happened, so a regression says which
-    control stopped enforcing. Never a bare `assert not fails`, and never one shared assertion
-    across mutants -- that would let two mutants share a killer without proving their reasons
-    differ.
+    tests and `test_demo0_population_gate.py`'s tests, and check the named killer is among the
+    failures **and** that its message contains the declared substring. Returns one problem string
+    per unmet condition -- either the named test not failing at all, or failing without the
+    declared substring -- naming the mutant, the expected killer, and what actually happened, so a
+    regression says which control stopped enforcing. Never a bare pass/fail count, and never one
+    shared assertion across mutants -- that would let two mutants share a killer without proving
+    their reasons differ.
+
+    Extracted from `test_every_declared_mutant_is_killed_by_its_named_control`'s body (plan
+    `15-13` Task 1, behaviour-preserving) so both that test and
+    `test_the_sweep_reports_every_target_surviving_when_the_gate_cannot_refuse` can drive the same
+    sweep logic under different `POPULATION_BLOCKING_REASONS` states without duplicating it.
     """
     this_module = sys.modules[__name__]
     problems: list[str] = []
-    for mutant in _MUTANTS:
+    for mutant in mutants:
         for target in mutant.targets:
             with apply_mutant(target.module, target.attribute, target.replacement):
                 fails: dict[str, str] = {}
@@ -626,16 +639,77 @@ def test_every_declared_mutant_is_killed_by_its_named_control() -> None:
                     f"message did not contain {target.message_substring!r} -- got: "
                     f"{actual_message!r}"
                 )
+    return problems
+
+
+def test_every_declared_mutant_is_killed_by_its_named_control() -> None:
+    """Drives `_sweep_problems(_MUTANTS)` over the real, unmutated gate and asserts no problem is
+    reported -- every declared mutant's named killer fails, and its message contains the declared
+    substring. See `_sweep_problems` for what "problem" means. Never a bare `assert not fails`.
+    """
+    problems = _sweep_problems(_MUTANTS)
     assert not problems, "\n".join(problems)
 
 
-def test_the_mutation_harness_is_not_vacuous_and_restores_every_module() -> None:
-    """The mandatory non-vacuity control: without this, a harness that reported failure
-    unconditionally, or one that leaked a mutant into the session, would satisfy the test above.
+def test_the_sweep_reports_every_target_surviving_when_the_gate_cannot_refuse() -> None:
+    """CR-04's own probe made executable. With the gate's refusal machinery neutralised
+    (`POPULATION_BLOCKING_REASONS = ()`), `evaluate_population` can never select a fired arm, so
+    `DEMO_0_STATUS` is `READY_FOR_SPECIFICATION` for every mutated input -- a harness whose
+    killers genuinely observe refusal must therefore report every declared target as surviving.
+    `_sweep_problems(_MUTANTS)` must return exactly one problem per declared target (ten today:
+    nine mutants, PM-09 carrying two), each naming its own mutant ID.
 
-    Asserts the unmutated real catalog evaluates to `READY_FOR_SPECIFICATION` before the full
+    Before this plan's Task 2 fix, this is the RED the reviewer measured directly: most killers
+    check derived fields (`MISSING_CONTROL_IDS`, `UNIQUE_CONTROL_IDS`, ...) that are computed
+    identically whether or not any arm fires, so they keep "killing" with the gate off; only
+    PM-05 and PM-06 inspect `BLOCKING_REASON` and so are the only ones reported surviving --
+    2 problems, not 10.
+    """
+    with apply_mutant(g, "POPULATION_BLOCKING_REASONS", ()):
+        problems = _sweep_problems(_MUTANTS)
+
+    total_targets = sum(len(mutant.targets) for mutant in _MUTANTS)
+    assert len(problems) == total_targets, (
+        f"expected all {total_targets} declared targets to be reported surviving with the gate's "
+        f"refusal machinery disabled, got {len(problems)}: {problems}"
+    )
+    for mutant in _MUTANTS:
+        assert any(mutant.mutant_id in problem for problem in problems), (
+            f"{mutant.mutant_id} is not named among the reported problems: {problems}"
+        )
+
+
+def test_an_identity_mutant_fails_no_killer() -> None:
+    """OF-1 / WR-11's non-vacuity guard made executable: the mandatory control against an
+    unconditionally-failing harness satisfying the sweep above. Swaps
+    `load_population_sources` for itself -- a no-op mutation -- and asserts `run_module_tests`
+    over this module and over `test_demo0_population_gate` reports zero failures under it. A
+    harness whose killers fail regardless of whether a mutant actually changed anything would
+    still "kill" every declared mutant above and would satisfy
+    `test_every_declared_mutant_is_killed_by_its_named_control` vacuously; this identity leg is
+    the check that catches that shape. Its own non-vacuity -- that this leg would itself fail
+    under such a harness -- is demonstrated in process, never committed, and recorded verbatim in
+    `15-GAP-RED-OBSERVATIONS.md` (plan `15-13`, Task 1, Step C item 3): a killer temporarily
+    replaced with a callable that always raises makes this test's own body fail.
+    """
+    with apply_mutant(g, "load_population_sources", g.load_population_sources):
+        fails: dict[str, str] = {}
+        fails.update(run_module_tests(sys.modules[__name__]))
+        fails.update(run_module_tests(base_gate_tests))
+    assert fails == {}, f"identity mutant (a no-op) unexpectedly made a killer fail: {fails}"
+
+
+def test_the_mutation_harness_is_not_vacuous_and_restores_every_module() -> None:
+    """Asserts the unmutated real catalog evaluates to `READY_FOR_SPECIFICATION` before the full
     sweep, runs the full sweep, asserts it still does after, and asserts every swapped attribute is
-    restored `is`-identical to the object captured before the sweep began.
+    restored `is`-identical to the object captured before the sweep began -- so a mutant can never
+    leak past its own `apply_mutant` context into a later test in this same session.
+
+    This test does NOT, by itself, guard against a harness that reports failure unconditionally
+    (WR-11 / OF-1): a killer that always raises would still leave every swapped attribute restored
+    and the before/after baseline green, and would pass this test. That guard is
+    `test_an_identity_mutant_fails_no_killer`, which runs the killers under a no-op mutation and
+    requires zero failures -- an unconditionally-failing harness fails there instead.
     """
     sources_before = g.load_population_sources(ems_repository_root=_EMS_ROOT)
     result_before = g.evaluate_population(sources_before["catalog"], sources_before["corroborator"])

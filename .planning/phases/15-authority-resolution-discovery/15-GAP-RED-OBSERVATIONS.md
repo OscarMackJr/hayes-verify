@@ -403,3 +403,160 @@ Each of the seven fails for the reason `<behavior>`/Step E names: a real `Assert
 measured default (`0` instead of `None`, single-error masking, the suppressed untracked count), or
 an `AttributeError` naming a symbol (`is_scratch_porcelain_entry`, `PATH_IS_DIRECTORY`) that did not
 exist yet at the time of this capture. None is a collection or import error.
+
+---
+
+## Plan 15-11
+
+### Task 2 — CR-06: bind the activation record to its path, derive its publication from git, place it per D15-19
+
+**Command** (the four new tests' names as a `-k` selector, confirmed to select exactly the four
+intended tests — `4 failed, 15 deselected`, no collection error):
+
+```
+./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_source_classifier.py -k "test_an_activation_record_for_another_path_never_activates_this_one or test_a_missing_or_ignored_path_is_unresolved_even_with_an_activation_record or test_a_self_attested_activation_record_is_not_published_authority or test_activation_precedence_matches_the_recorded_d15_19_ruling" --basetemp=.pytest-temp
+```
+
+**Output, verbatim, observed against the unfixed module (before Step C's implementation edit):**
+
+```
+FFFF                                                                     [100%]
+================================== FAILURES ===================================
+_____ test_an_activation_record_for_another_path_never_activates_this_one _____
+
+    def test_an_activation_record_for_another_path_never_activates_this_one():
+        """T-15-121. A published activation record naming a path other than the one being classified
+        must never activate this one -- path binding, not mere presence of a valid-shaped record."""
+        record_for_another_path = {
+            "activation_record_path": "generated/demo/activation_record.json",
+            "record_classification": c.PUBLISHED,
+            "activated_source_path": "registry/other.json",
+        }
+    
+        published_facts = {
+            "exists": True,
+            "tracked": True,
+            "modified": False,
+            "ignored": False,
+            "draft_named": False,
+            "read_failed": False,
+        }
+>       mismatched = c.classify_source(
+            **published_facts,
+            activation_record=record_for_another_path,
+            source_path="registry/control_catalog.yaml",
+            activation_record_git_state=_RECORD_OWN_PUBLISHED_GIT_STATE,
+        )
+E       TypeError: classify_source() got an unexpected keyword argument 'source_path'
+
+tests\test_demo0_source_classifier.py:477: TypeError
+_ test_a_missing_or_ignored_path_is_unresolved_even_with_an_activation_record _
+
+    def test_a_missing_or_ignored_path_is_unresolved_even_with_an_activation_record():
+        """T-15-123. D15-11: absence and gitignore outrank even a validly-bound, validly-published
+        activation record -- an activation record can never resurrect an unresolvable path."""
+        record_for_this_path = {
+            "activation_record_path": "generated/demo/activation_record.json",
+            "record_classification": c.PUBLISHED,
+            "activated_source_path": "registry/control_catalog.yaml",
+        }
+    
+>       absent_result = c.classify_source(
+            exists=False,
+            tracked=False,
+            modified=False,
+            ignored=False,
+            draft_named=False,
+            read_failed=False,
+            activation_record=record_for_this_path,
+            source_path="registry/control_catalog.yaml",
+            activation_record_git_state=_RECORD_OWN_PUBLISHED_GIT_STATE,
+        )
+E       TypeError: classify_source() got an unexpected keyword argument 'source_path'
+
+tests\test_demo0_source_classifier.py:515: TypeError
+______ test_a_self_attested_activation_record_is_not_published_authority ______
+
+    def test_a_self_attested_activation_record_is_not_published_authority():
+        """T-15-122. D15-06: `PUBLISHED` is a git fact, never a self-declaration. A record whose own
+        `record_classification` says `PUBLISHED` but whose own path's *measured* git state is
+        untracked, absent, or read-failed must never yield `ACTIVATED` -- and conversely a record
+        that never carries `record_classification` at all still activates, given a genuinely
+        PUBLISHED own git state, proving the key is not consulted either way."""
+        published_facts = {
+            "exists": True,
+            "tracked": True,
+            "modified": False,
+            "ignored": False,
+            "draft_named": False,
+            "read_failed": False,
+        }
+        source_path = "registry/control_catalog.yaml"
+    
+        self_attested_but_untracked = {
+            "activation_record_path": "generated/demo/activation_record.json",
+            "record_classification": c.PUBLISHED,
+            "activated_source_path": source_path,
+        }
+        untracked_own_state = {
+            "exists": True,
+            "tracked": False,
+            "modified": False,
+            "ignored": False,
+            "provider_error": None,
+        }
+>       untracked_result = c.classify_source(
+            **published_facts,
+            activation_record=self_attested_but_untracked,
+            source_path=source_path,
+            activation_record_git_state=untracked_own_state,
+        )
+E       TypeError: classify_source() got an unexpected keyword argument 'source_path'
+
+tests\test_demo0_source_classifier.py:572: TypeError
+________ test_activation_precedence_matches_the_recorded_d15_19_ruling ________
+
+    def test_activation_precedence_matches_the_recorded_d15_19_ruling():
+        """D15-19 (`15-CONTEXT.md`): a published activation record activates only what would
+        otherwise classify `PUBLISHED`. None of the three `CANDIDATE` rows -- draft-named,
+        untracked, tracked-but-modified -- may ever be raised to `ACTIVATED`, however validly the
+        record names and publishes itself."""
+        source_path = "registry/control_catalog.yaml"
+        bound_record = {
+            "activation_record_path": "generated/demo/activation_record.json",
+            "record_classification": c.PUBLISHED,
+            "activated_source_path": source_path,
+        }
+    
+        draft_named_facts = {
+            "exists": True,
+            "tracked": True,
+            "modified": False,
+            "ignored": False,
+            "draft_named": True,
+            "read_failed": False,
+        }
+>       draft_result = c.classify_source(
+            **draft_named_facts,
+            activation_record=bound_record,
+            source_path=source_path,
+            activation_record_git_state=_RECORD_OWN_PUBLISHED_GIT_STATE,
+        )
+E       TypeError: classify_source() got an unexpected keyword argument 'source_path'
+
+tests\test_demo0_source_classifier.py:648: TypeError
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_source_classifier.py::test_an_activation_record_for_another_path_never_activates_this_one
+FAILED tests/test_demo0_source_classifier.py::test_a_missing_or_ignored_path_is_unresolved_even_with_an_activation_record
+FAILED tests/test_demo0_source_classifier.py::test_a_self_attested_activation_record_is_not_published_authority
+FAILED tests/test_demo0_source_classifier.py::test_activation_precedence_matches_the_recorded_d15_19_ruling
+4 failed, 15 deselected in 0.10s
+```
+
+All four fail with `TypeError: classify_source() got an unexpected keyword argument 'source_path'`
+— the unfixed module's `classify_source` does not yet accept the `source_path` or
+`activation_record_git_state` keywords Step C adds. This is the "TypeError on the new keyword is an
+acceptable observed RED" case the plan's `<behavior>` names for the self-attestation test, and it
+generalises to all four here: every new test drives the *intended* post-fix API, and the unfixed
+module rejects that API outright rather than silently misclassifying. Recorded as such, not
+re-shaped to avoid the new keywords.

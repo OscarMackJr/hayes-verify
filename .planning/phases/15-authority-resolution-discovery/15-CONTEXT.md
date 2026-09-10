@@ -273,6 +273,23 @@ decisions, not findings, and would otherwise survive only in a session transcrip
   to the recorded EMS commit. Resolves research assumption A4; agrees with the measured value
   `ems-v0.6.0-wave2c`.
 
+### Rulings taken at gap closure — 2026-09-10
+
+One question 15-REVIEW.md's CR-06 finding left open — the ruling-dependent half of where
+`ACTIVATED` may sit relative to the `CANDIDATE` rows — was put to the developer as plan 15-11's
+Task 1 `checkpoint:decision` before any CR-06 code was written. Recorded here, ruled by the
+developer at the plan 15-11 checkpoint.
+
+- **D15-19: A published activation record activates only what would otherwise be `PUBLISHED`.**
+  Option C of the three the checkpoint presented. The developer's response, verbatim:
+
+  > go with option C for D15-19
+
+  This settles all three `CANDIDATE` rows the checkpoint named: a draft-named source, an untracked
+  source, and a tracked-but-modified source can never be raised to `ACTIVATED` by any activation
+  record, however it names or self-declares itself — an activation record can only turn what the
+  git-derived rows would already classify `PUBLISHED` into `ACTIVATED` instead.
+
 ### Claude's Discretion
 
 The user explicitly left these three to me; recording them so they are not silently decided:

@@ -441,6 +441,272 @@ def test_the_classifier_can_reach_activated_given_a_published_activation_record(
 
 
 # -------------------------------------------------------------------------------------------
+# 15-REVIEW.md CR-06: the activation record is bound to the path it classifies, its
+# "published" fact is derived from its own git state (never self-declared), and its placement
+# relative to the CANDIDATE rows is exactly D15-19 (15-CONTEXT.md).
+# -------------------------------------------------------------------------------------------
+
+# A record's own path reads PUBLISHED by git alone: tracked, clean, exists, not ignored, not
+# draft-named.
+_RECORD_OWN_PUBLISHED_GIT_STATE: Final[dict] = {
+    "exists": True,
+    "tracked": True,
+    "modified": False,
+    "ignored": False,
+    "provider_error": None,
+}
+
+
+def test_an_activation_record_for_another_path_never_activates_this_one():
+    """T-15-121. A published activation record naming a path other than the one being classified
+    must never activate this one -- path binding, not mere presence of a valid-shaped record."""
+    record_for_another_path = {
+        "activation_record_path": "generated/demo/activation_record.json",
+        "record_classification": c.PUBLISHED,
+        "activated_source_path": "registry/other.json",
+    }
+
+    published_facts = {
+        "exists": True,
+        "tracked": True,
+        "modified": False,
+        "ignored": False,
+        "draft_named": False,
+        "read_failed": False,
+    }
+    mismatched = c.classify_source(
+        **published_facts,
+        activation_record=record_for_another_path,
+        source_path="registry/control_catalog.yaml",
+        activation_record_git_state=_RECORD_OWN_PUBLISHED_GIT_STATE,
+    )
+    assert mismatched["classification"] != c.ACTIVATED, (
+        f"a record naming registry/other.json activated registry/control_catalog.yaml: "
+        f"{mismatched}"
+    )
+    assert mismatched["classification"] == c.PUBLISHED
+
+    draft_git_state = {
+        "exists": True,
+        "tracked": False,
+        "modified": False,
+        "ignored": False,
+        "provider_error": None,
+    }
+    draft_result = c.classify_from_git_state(
+        "config/foo.draft.yaml",
+        draft_git_state,
+        activation_record=record_for_another_path,
+        activation_record_git_state=_RECORD_OWN_PUBLISHED_GIT_STATE,
+    )
+    assert draft_result["classification"] == c.CANDIDATE
+    assert draft_result["reason"] == c.SOURCE_DRAFT_NAMED
+
+
+def test_a_missing_or_ignored_path_is_unresolved_even_with_an_activation_record():
+    """T-15-123. D15-11: absence and gitignore outrank even a validly-bound, validly-published
+    activation record -- an activation record can never resurrect an unresolvable path."""
+    record_for_this_path = {
+        "activation_record_path": "generated/demo/activation_record.json",
+        "record_classification": c.PUBLISHED,
+        "activated_source_path": "registry/control_catalog.yaml",
+    }
+
+    absent_result = c.classify_source(
+        exists=False,
+        tracked=False,
+        modified=False,
+        ignored=False,
+        draft_named=False,
+        read_failed=False,
+        activation_record=record_for_this_path,
+        source_path="registry/control_catalog.yaml",
+        activation_record_git_state=_RECORD_OWN_PUBLISHED_GIT_STATE,
+    )
+    assert absent_result["classification"] == c.UNRESOLVED
+    assert absent_result["reason"] == c.SOURCE_PATH_ABSENT
+
+    ignored_result = c.classify_source(
+        exists=True,
+        tracked=False,
+        modified=False,
+        ignored=True,
+        draft_named=False,
+        read_failed=False,
+        activation_record=record_for_this_path,
+        source_path="registry/control_catalog.yaml",
+        activation_record_git_state=_RECORD_OWN_PUBLISHED_GIT_STATE,
+    )
+    assert ignored_result["classification"] == c.UNRESOLVED
+    assert ignored_result["reason"] == c.SOURCE_PATH_GITIGNORED
+
+
+def test_a_self_attested_activation_record_is_not_published_authority():
+    """T-15-122. D15-06: `PUBLISHED` is a git fact, never a self-declaration. A record whose own
+    `record_classification` says `PUBLISHED` but whose own path's *measured* git state is
+    untracked, absent, or read-failed must never yield `ACTIVATED` -- and conversely a record
+    that never carries `record_classification` at all still activates, given a genuinely
+    PUBLISHED own git state, proving the key is not consulted either way."""
+    published_facts = {
+        "exists": True,
+        "tracked": True,
+        "modified": False,
+        "ignored": False,
+        "draft_named": False,
+        "read_failed": False,
+    }
+    source_path = "registry/control_catalog.yaml"
+
+    self_attested_but_untracked = {
+        "activation_record_path": "generated/demo/activation_record.json",
+        "record_classification": c.PUBLISHED,
+        "activated_source_path": source_path,
+    }
+    untracked_own_state = {
+        "exists": True,
+        "tracked": False,
+        "modified": False,
+        "ignored": False,
+        "provider_error": None,
+    }
+    untracked_result = c.classify_source(
+        **published_facts,
+        activation_record=self_attested_but_untracked,
+        source_path=source_path,
+        activation_record_git_state=untracked_own_state,
+    )
+    assert untracked_result["classification"] != c.ACTIVATED
+    assert untracked_result["classification"] == c.PUBLISHED
+
+    absent_own_state = {
+        "exists": False,
+        "tracked": False,
+        "modified": False,
+        "ignored": False,
+        "provider_error": None,
+    }
+    absent_result = c.classify_source(
+        **published_facts,
+        activation_record=self_attested_but_untracked,
+        source_path=source_path,
+        activation_record_git_state=absent_own_state,
+    )
+    assert absent_result["classification"] != c.ACTIVATED
+
+    read_failed_own_state = {
+        "exists": True,
+        "tracked": True,
+        "modified": False,
+        "ignored": False,
+        "provider_error": "simulated read failure",
+    }
+    read_failed_result = c.classify_source(
+        **published_facts,
+        activation_record=self_attested_but_untracked,
+        source_path=source_path,
+        activation_record_git_state=read_failed_own_state,
+    )
+    assert read_failed_result["classification"] != c.ACTIVATED
+
+    # The converse leg: no record_classification key at all, but the record's OWN path
+    # genuinely reads PUBLISHED -- still activates, proving the self-declared key is never
+    # consulted in either direction.
+    no_self_declaration = {
+        "activation_record_path": "generated/demo/activation_record.json",
+        "activated_source_path": source_path,
+    }
+    activates_result = c.classify_source(
+        **published_facts,
+        activation_record=no_self_declaration,
+        source_path=source_path,
+        activation_record_git_state=_RECORD_OWN_PUBLISHED_GIT_STATE,
+    )
+    assert activates_result["classification"] == c.ACTIVATED
+    assert activates_result["reason"] == c.SOURCE_ACTIVATED_BY_PUBLISHED_RECORD
+
+
+def test_activation_precedence_matches_the_recorded_d15_19_ruling():
+    """D15-19 (`15-CONTEXT.md`): a published activation record activates only what would
+    otherwise classify `PUBLISHED`. None of the three `CANDIDATE` rows -- draft-named,
+    untracked, tracked-but-modified -- may ever be raised to `ACTIVATED`, however validly the
+    record names and publishes itself."""
+    source_path = "registry/control_catalog.yaml"
+    bound_record = {
+        "activation_record_path": "generated/demo/activation_record.json",
+        "record_classification": c.PUBLISHED,
+        "activated_source_path": source_path,
+    }
+
+    draft_named_facts = {
+        "exists": True,
+        "tracked": True,
+        "modified": False,
+        "ignored": False,
+        "draft_named": True,
+        "read_failed": False,
+    }
+    draft_result = c.classify_source(
+        **draft_named_facts,
+        activation_record=bound_record,
+        source_path=source_path,
+        activation_record_git_state=_RECORD_OWN_PUBLISHED_GIT_STATE,
+    )
+    assert draft_result["classification"] == c.CANDIDATE
+    assert draft_result["reason"] == c.SOURCE_DRAFT_NAMED
+
+    untracked_facts = {
+        "exists": True,
+        "tracked": False,
+        "modified": False,
+        "ignored": False,
+        "draft_named": False,
+        "read_failed": False,
+    }
+    untracked_result = c.classify_source(
+        **untracked_facts,
+        activation_record=bound_record,
+        source_path=source_path,
+        activation_record_git_state=_RECORD_OWN_PUBLISHED_GIT_STATE,
+    )
+    assert untracked_result["classification"] == c.CANDIDATE
+    assert untracked_result["reason"] == c.SOURCE_UNTRACKED
+
+    modified_facts = {
+        "exists": True,
+        "tracked": True,
+        "modified": True,
+        "ignored": False,
+        "draft_named": False,
+        "read_failed": False,
+    }
+    modified_result = c.classify_source(
+        **modified_facts,
+        activation_record=bound_record,
+        source_path=source_path,
+        activation_record_git_state=_RECORD_OWN_PUBLISHED_GIT_STATE,
+    )
+    assert modified_result["classification"] == c.CANDIDATE
+    assert modified_result["reason"] == c.SOURCE_TRACKED_BUT_MODIFIED
+
+    published_facts = {
+        "exists": True,
+        "tracked": True,
+        "modified": False,
+        "ignored": False,
+        "draft_named": False,
+        "read_failed": False,
+    }
+    published_result = c.classify_source(
+        **published_facts,
+        activation_record=bound_record,
+        source_path=source_path,
+        activation_record_git_state=_RECORD_OWN_PUBLISHED_GIT_STATE,
+    )
+    assert published_result["classification"] == c.ACTIVATED
+    assert published_result["reason"] == c.SOURCE_ACTIVATED_BY_PUBLISHED_RECORD
+
+
+# -------------------------------------------------------------------------------------------
 # Plan 15-03, Task 1: AUTH-02's RED-first mandate -- eligibility_authority_admission
 # -------------------------------------------------------------------------------------------
 

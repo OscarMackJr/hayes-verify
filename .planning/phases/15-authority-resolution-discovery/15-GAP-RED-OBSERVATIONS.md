@@ -3648,3 +3648,219 @@ unchanged from plan start.
 
 `./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_*.py tests/test_lint_line_length_regression.py tests/test_portfolio_enforced_claim_gate.py --basetemp=.pytest-temp`
 -> `190 passed`.
+
+## Plan 15-24
+
+Closes GC-WR-04 (residual of WR-04): six of the eight contradictory shapes the review measured
+still validating are rejected by `schemas/demo0_authority_record.schema.json` (items 1-6); the
+other two (drift vs. commit pair, filtered vs. raw dirty count) are not expressible in JSON Schema
+and are rejected by `write_authority_record` (items 7-8). Also closes GC-IN-05 (atomic write) and
+GC-IN-06 (`main` exits by name instead of an uncaught traceback).
+
+### Task 1 -- GC-WR-04 items 1-6: the schema rejects a non-canonical READY ID set, a bad READY
+### corroborator count, and classification/reason contradictions
+
+**Step A -- RED, before any schema edit.** All five new/extended tests were written in
+`tests/test_demo0_authority_record_schema.py`, then run against the unmodified schema. Before
+running any of them, `git diff --quiet -- schemas/demo0_authority_record.schema.json` exited `0`
+(confirmed both immediately before this capture and again immediately after, at the end of Step A).
+
+**Leg 1 -- `test_a_ready_record_whose_validated_ids_are_not_exactly_the_canonical_eighty_is_rejected`
+(items 1-2).** Command:
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_authority_record_schema.py -k "test_a_ready_record_whose_validated_ids_are_not_exactly_the_canonical_eighty_is_rejected" --basetemp=.pytest-temp`.
+Verbatim:
+
+```
+F                                                                        [100%]
+================================== FAILURES ===================================
+_ test_a_ready_record_whose_validated_ids_are_not_exactly_the_canonical_eighty_is_rejected _
+
+    def test_a_ready_record_whose_validated_ids_are_not_exactly_the_canonical_eighty_is_rejected():
+        """GC-WR-04 items 1-2: CR-02's exact canonical-shaped substitution (EMS-CTRL-081 in place of
+        050, MISSING_CONTROL_IDS still empty) and EMS-CTRL-000 each still validate on the unfixed
+        schema, because the item pattern admits every three-digit form from 000 to 999."""
+        substituted_record = copy.deepcopy(_minimal_valid_record())
+        sub_ids = list(EXPECTED_CONTROL_IDS)
+        sub_ids[49] = "EMS-CTRL-081"
+        substituted_record["population_gate_result"]["VALIDATED_CONTROL_IDS"] = sorted(sub_ids)
+        substituted_record["population_gate_result"]["MISSING_CONTROL_IDS"] = []
+>       with pytest.raises(ValidationError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE <class 'jsonschema.exceptions.ValidationError'>
+
+tests\test_demo0_authority_record_schema.py:458: Failed
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_authority_record_schema.py::test_a_ready_record_whose_validated_ids_are_not_exactly_the_canonical_eighty_is_rejected
+1 failed, 42 deselected in 0.21s
+```
+
+`1 failed, 42 deselected` confirms the `-k` selector picked exactly this one test. The `EMS-CTRL-081`
+leg's `DID NOT RAISE` halts the function before the `EMS-CTRL-000` leg runs; both legs validating on
+the unfixed schema was independently confirmed by direct `Draft202012Validator` construction in the
+same session (both legs return no errors), consistent with CR-02's own measurement.
+
+**Leg 2 -- `test_a_non_canonical_validated_control_id_is_rejected` (extended in place, cited by
+`15-REVIEW-DISPOSITIONS.md`; not renamed or deleted).** Command:
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_authority_record_schema.py -k "test_a_non_canonical_validated_control_id_is_rejected" -v --basetemp=.pytest-temp`.
+Verbatim:
+
+```
+tests\test_demo0_authority_record_schema.py ..FF                         [100%]
+
+================================== FAILURES ===================================
+_ test_a_non_canonical_validated_control_id_is_rejected[canonical-shaped-081] _
+
+bad_id = 'EMS-CTRL-081'
+
+    def test_a_non_canonical_validated_control_id_is_rejected(bad_id):
+        record = copy.deepcopy(_minimal_valid_record())
+        ids = list(record["population_gate_result"]["VALIDATED_CONTROL_IDS"])
+        ids[49] = bad_id
+        assert len(ids) == 80
+        record["population_gate_result"]["VALIDATED_CONTROL_IDS"] = ids
+>       with pytest.raises(ValidationError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE <class 'jsonschema.exceptions.ValidationError'>
+
+tests\test_demo0_authority_record_schema.py:437: Failed
+_ test_a_non_canonical_validated_control_id_is_rejected[canonical-shaped-000] _
+
+bad_id = 'EMS-CTRL-000'
+
+    def test_a_non_canonical_validated_control_id_is_rejected(bad_id):
+        ...
+>       with pytest.raises(ValidationError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE <class 'jsonschema.exceptions.ValidationError'>
+
+tests\test_demo0_authority_record_schema.py:437: Failed
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_authority_record_schema.py::test_a_non_canonical_validated_control_id_is_rejected[canonical-shaped-081]
+FAILED tests/test_demo0_authority_record_schema.py::test_a_non_canonical_validated_control_id_is_rejected[canonical-shaped-000]
+================= 2 failed, 2 passed, 39 deselected in 0.42s ==================
+```
+
+The two pre-existing legs (`lowercase-trailing-space`, `two-digit`) stay green; the two new
+canonical-shaped legs fail RED, confirming the pattern admits `EMS-CTRL-081`/`EMS-CTRL-000` today.
+
+**Leg 3 -- `test_a_ready_record_with_an_unreadable_or_disagreeing_corroborator_count_is_rejected`
+(items 3-4).** Command:
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_authority_record_schema.py -k "test_a_ready_record_with_an_unreadable_or_disagreeing_corroborator_count_is_rejected" --basetemp=.pytest-temp`.
+Verbatim:
+
+```
+F                                                                        [100%]
+================================== FAILURES ===================================
+_ test_a_ready_record_with_an_unreadable_or_disagreeing_corroborator_count_is_rejected _
+
+    def test_a_ready_record_with_an_unreadable_or_disagreeing_corroborator_count_is_rejected():
+        """GC-WR-04 items 3-4: a READY record with a null (unreadable) or a wrong (79) corroborator
+        count still validates today -- the READY `then` places no constraint on the field at all."""
+        null_record = copy.deepcopy(_minimal_valid_record())
+        null_record["population_gate_result"]["CORROBORATOR_DECLARED_COUNT"] = None
+>       with pytest.raises(ValidationError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE <class 'jsonschema.exceptions.ValidationError'>
+
+tests\test_demo0_authority_record_schema.py:476: Failed
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_authority_record_schema.py::test_a_ready_record_with_an_unreadable_or_disagreeing_corroborator_count_is_rejected
+1 failed, 42 deselected in 0.28s
+```
+
+`1 failed, 42 deselected` confirms selection. The `None` leg's `DID NOT RAISE` halts the function
+before the `79` leg runs; both legs validating on the unfixed schema was independently confirmed by
+direct `Draft202012Validator` construction in the same session.
+
+**Leg 4 -- `test_a_ledger_row_whose_reason_contradicts_its_classification_is_rejected` (items
+5-6).** Command:
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_authority_record_schema.py -k "test_a_ledger_row_whose_reason_contradicts_its_classification_is_rejected" --basetemp=.pytest-temp`.
+Verbatim (first leg; the function's `pytest.raises` context halts it there):
+
+```
+F                                                                        [100%]
+================================== FAILURES ===================================
+__ test_a_ledger_row_whose_reason_contradicts_its_classification_is_rejected __
+
+    def test_a_ledger_row_whose_reason_contradicts_its_classification_is_rejected():
+        """GC-WR-04 items 5-6: today the schema binds nothing between `classification` and
+        `classification_reason`, so any pairing validates -- an admitted PUBLISHED row can carry an
+        untracked reason, a refused CANDIDATE row can carry a committed-and-clean reason, a refused
+        UNRESOLVED row can carry a draft-named reason, and an admitted ACTIVATED row can carry a
+        committed-and-clean reason instead of the one activation reason."""
+        admitted_published_untracked = copy.deepcopy(_minimal_valid_record())
+        admitted_published_untracked["source_ledger"][0]["classification_reason"] = "SOURCE_UNTRACKED"
+>       with pytest.raises(ValidationError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE <class 'jsonschema.exceptions.ValidationError'>
+
+tests\test_demo0_authority_record_schema.py:533: Failed
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_authority_record_schema.py::test_a_ledger_row_whose_reason_contradicts_its_classification_is_rejected
+1 failed, 42 deselected in 0.32s
+```
+
+Leg 1 (admitted PUBLISHED + `SOURCE_UNTRACKED`) is RED directly from this pytest run. The remaining
+three legs cannot be observed via the same run because leg 1's own assertion halts the test function
+first (override rule 7's own exception: "Where the new API makes a pre-fix behavioural RED
+impossible, also observe the test failing with the control neutralised"). A throwaway script
+(`<scratchpad>/task1_all_legs_red.py`, never touching the tracked schema) called
+`Draft202012Validator(ts._schema()).iter_errors(...)` directly against each of the other three
+mutated records built with the test module's own `_minimal_valid_record()`. Verbatim:
+
+```
+leg b (refused CANDIDATE + COMMITTED_AND_CLEAN) valid: True
+leg c (refused UNRESOLVED + DRAFT_NAMED) valid: True
+leg d (admitted ACTIVATED + COMMITTED_AND_CLEAN) valid: True
+```
+
+All three legs (`valid: True`, i.e. no schema errors) validate on the unfixed schema -- the same
+collapse leg 1 shows, confirmed for the legs the pytest run could not reach directly.
+
+**Leg 5 -- `test_a_component_path_classification_whose_reason_contradicts_it_is_rejected`.**
+Command:
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_authority_record_schema.py -k "test_a_component_path_classification_whose_reason_contradicts_it_is_rejected" --basetemp=.pytest-temp`.
+Verbatim:
+
+```
+F                                                                        [100%]
+================================== FAILURES ===================================
+_ test_a_component_path_classification_whose_reason_contradicts_it_is_rejected _
+
+    def test_a_component_path_classification_whose_reason_contradicts_it_is_rejected():
+        """GC-WR-04: the same unbound classification-to-reason pairing applies to component discovery
+        rows -- component 1's first `discovered_path_classifications` entry set to PUBLISHED with
+        SOURCE_UNTRACKED still validates today."""
+        record = copy.deepcopy(_minimal_valid_record())
+        record["component_inventory"][0]["discovered_path_classifications"][0]["reason"] = (
+            "SOURCE_UNTRACKED"
+        )
+>       with pytest.raises(ValidationError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE <class 'jsonschema.exceptions.ValidationError'>
+
+tests\test_demo0_authority_record_schema.py:653: Failed
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_authority_record_schema.py::test_a_component_path_classification_whose_reason_contradicts_it_is_rejected
+1 failed, 42 deselected in 0.20s
+```
+
+**Schema-untouched proof.** Immediately after capturing all five legs above,
+`git diff --quiet -- schemas/demo0_authority_record.schema.json` was re-run and again exited `0` --
+every RED above was observed with the schema exactly as committed, before Step B's edit.
+
+**Step B -- fix (summary; see the committed diff for the full text).** `VALIDATED_CONTROL_IDS`
+items `pattern` tightened to `^EMS-CTRL-(00[1-9]|0[1-7][0-9]|080)$`; `CORROBORATOR_DECLARED_COUNT`
+given `"const": 80` in the READY `then`; four `if`/`then` pairs added to the `source_ledger` item's
+`allOf` binding `classification` to its permitted `classification_reason` values, and the same four
+pairs added to the `discovered_path_classifications` item's own new `allOf` binding `classification`
+to `reason`; the root `description`'s "Fourth" sentence rewritten to name exactly which
+contradictions the schema rejects structurally and to name items 7-8 and the writer tests that
+close them (Task 2). `MISSING_CONTROL_IDS` left unchanged, out of this finding's scope.
+
+**Step C -- verify.**
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_authority_record_schema.py tests/test_demo0_authority_record.py --basetemp=.pytest-temp`
+-> `64 passed` (43 schema-file tests, including the five new/extended ones and
+`test_the_committed_record_still_validates_under_the_tightened_schema`; 21 authority-record tests).
+`./.venv/Scripts/python.exe -c "import json; json.load(open('schemas/demo0_authority_record.schema.json', encoding='utf-8'))"`
+exits `0`. `git diff --quiet -- generated/demo/demo_0_authority_record.json` exits `0`.

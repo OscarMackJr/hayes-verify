@@ -425,8 +425,8 @@ def test_a_blocked_record_carrying_validated_ids_is_rejected():
 
 @pytest.mark.parametrize(
     "bad_id",
-    ["ems-ctrl-050 ", "EMS-CTRL-50"],
-    ids=["lowercase-trailing-space", "two-digit"],
+    ["ems-ctrl-050 ", "EMS-CTRL-50", "EMS-CTRL-081", "EMS-CTRL-000"],
+    ids=["lowercase-trailing-space", "two-digit", "canonical-shaped-081", "canonical-shaped-000"],
 )
 def test_a_non_canonical_validated_control_id_is_rejected(bad_id):
     record = copy.deepcopy(_minimal_valid_record())
@@ -436,6 +436,52 @@ def test_a_non_canonical_validated_control_id_is_rejected(bad_id):
     record["population_gate_result"]["VALIDATED_CONTROL_IDS"] = ids
     with pytest.raises(ValidationError):
         Draft202012Validator(_schema()).validate(record)
+
+
+# ------------------------------------------------------------------------------------------
+# GC-WR-04 items 1-6 (plan 15-24) -- the eight contradictory shapes the review measured still
+# validating. Items 1-6 are closed here, structurally; items 7-8 (drift-vs-commit-pair and
+# filtered-vs-raw dirty count) cannot be expressed in JSON Schema and are closed by
+# `write_authority_record`'s `_semantic_contradictions` (tests/test_demo0_authority_record.py).
+# ------------------------------------------------------------------------------------------
+
+
+def test_a_ready_record_whose_validated_ids_are_not_exactly_the_canonical_eighty_is_rejected():
+    """GC-WR-04 items 1-2: CR-02's exact canonical-shaped substitution (EMS-CTRL-081 in place of
+    050, MISSING_CONTROL_IDS still empty) and EMS-CTRL-000 each still validate on the unfixed
+    schema, because the item pattern admits every three-digit form from 000 to 999."""
+    substituted_record = copy.deepcopy(_minimal_valid_record())
+    sub_ids = list(EXPECTED_CONTROL_IDS)
+    sub_ids[49] = "EMS-CTRL-081"
+    substituted_record["population_gate_result"]["VALIDATED_CONTROL_IDS"] = sorted(sub_ids)
+    substituted_record["population_gate_result"]["MISSING_CONTROL_IDS"] = []
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(substituted_record)
+
+    zero_record = copy.deepcopy(_minimal_valid_record())
+    ids = list(zero_record["population_gate_result"]["VALIDATED_CONTROL_IDS"])
+    ids[0] = "EMS-CTRL-000"
+    zero_record["population_gate_result"]["VALIDATED_CONTROL_IDS"] = ids
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(zero_record)
+
+    assert list(Draft202012Validator(_schema()).iter_errors(_minimal_valid_record())) == []
+
+
+def test_a_ready_record_with_an_unreadable_or_disagreeing_corroborator_count_is_rejected():
+    """GC-WR-04 items 3-4: a READY record with a null (unreadable) or a wrong (79) corroborator
+    count still validates today -- the READY `then` places no constraint on the field at all."""
+    null_record = copy.deepcopy(_minimal_valid_record())
+    null_record["population_gate_result"]["CORROBORATOR_DECLARED_COUNT"] = None
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(null_record)
+
+    wrong_record = copy.deepcopy(_minimal_valid_record())
+    wrong_record["population_gate_result"]["CORROBORATOR_DECLARED_COUNT"] = 79
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(wrong_record)
+
+    assert list(Draft202012Validator(_schema()).iter_errors(_minimal_valid_record())) == []
 
 
 def test_an_empty_or_short_source_ledger_is_rejected():
@@ -474,6 +520,38 @@ def test_an_admitted_candidate_or_unresolved_row_is_rejected():
     assert refused_without_reason["source_ledger"][8]["authority_admitted"] is False
     with pytest.raises(ValidationError):
         Draft202012Validator(_schema()).validate(refused_without_reason)
+
+
+def test_a_ledger_row_whose_reason_contradicts_its_classification_is_rejected():
+    """GC-WR-04 items 5-6: today the schema binds nothing between `classification` and
+    `classification_reason`, so any pairing validates -- an admitted PUBLISHED row can carry an
+    untracked reason, a refused CANDIDATE row can carry a committed-and-clean reason, a refused
+    UNRESOLVED row can carry a draft-named reason, and an admitted ACTIVATED row can carry a
+    committed-and-clean reason instead of the one activation reason."""
+    admitted_published_untracked = copy.deepcopy(_minimal_valid_record())
+    admitted_published_untracked["source_ledger"][0]["classification_reason"] = "SOURCE_UNTRACKED"
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(admitted_published_untracked)
+
+    refused_candidate_clean = copy.deepcopy(_minimal_valid_record())
+    refused_candidate_clean["source_ledger"][8]["classification_reason"] = (
+        "SOURCE_COMMITTED_AND_CLEAN"
+    )
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(refused_candidate_clean)
+
+    refused_unresolved_draft = copy.deepcopy(_minimal_valid_record())
+    refused_unresolved_draft["source_ledger"][8]["classification"] = "UNRESOLVED"
+    refused_unresolved_draft["source_ledger"][8]["classification_reason"] = "SOURCE_DRAFT_NAMED"
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(refused_unresolved_draft)
+
+    admitted_activated_clean = copy.deepcopy(_minimal_valid_record())
+    admitted_activated_clean["source_ledger"][0]["classification"] = "ACTIVATED"
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(admitted_activated_clean)
+
+    assert list(Draft202012Validator(_schema()).iter_errors(_minimal_valid_record())) == []
 
 
 def test_a_non_null_provider_error_is_rejected():
@@ -562,6 +640,20 @@ def test_a_component_path_classification_outside_the_vocabulary_is_rejected():
     )
     with pytest.raises(ValidationError):
         Draft202012Validator(_schema()).validate(reason_record)
+
+
+def test_a_component_path_classification_whose_reason_contradicts_it_is_rejected():
+    """GC-WR-04: the same unbound classification-to-reason pairing applies to component discovery
+    rows -- component 1's first `discovered_path_classifications` entry set to PUBLISHED with
+    SOURCE_UNTRACKED still validates today."""
+    record = copy.deepcopy(_minimal_valid_record())
+    record["component_inventory"][0]["discovered_path_classifications"][0]["reason"] = (
+        "SOURCE_UNTRACKED"
+    )
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(record)
+
+    assert list(Draft202012Validator(_schema()).iter_errors(_minimal_valid_record())) == []
 
 
 def test_the_committed_record_still_validates_under_the_tightened_schema():

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://hayes-verify.local/schemas/demo0_authority_record.schema.json",
   "title": "DEMO-0 authority resolution and discovery precursor record",
-  "description": "Constrains shape only, and carries three governance decisions this shape makes structural rather than leaving to prose. First, this is a precursor, not demo_0_summary.json (D15-13) -- Phase 19 reads this record to build the summary fresh, because a partially-populated summary sitting in the tree for four phases is precisely the placeholder state OUT-03 exists to forbid. Second, classification and content_declared_status are deliberately separate fields on every source_ledger row (D15-06) -- a git fact and an EMS-declared status point opposite ways on control_catalog.yaml today, and Phase 16 decides what PROVISIONAL does to eligibility with the fact already on the record rather than this schema collapsing the two. Third, dirty_path_count_raw and dirty_path_count_filtered are both present on the ems object, with authoritative_dirty_path_count_field naming which of the two governs, so a reader can tell what was not included rather than trusting a single silently-chosen count. Fourth (plan 15-15, WR-04/WR-05/WR-14/IN-06), the schema now encodes the population gate's READY/BLOCKED invariants and the source ledger's admission invariant structurally, not only as shape: a record that is internally contradictory -- READY while carrying a blocking reason, BLOCKED while carrying validated IDs, an admitted CANDIDATE/UNRESOLVED row, or a non-null provider_error beside default fallback values -- no longer validates.",
+  "description": "Constrains shape only, and carries three governance decisions this shape makes structural rather than leaving to prose. First, this is a precursor, not demo_0_summary.json (D15-13) -- Phase 19 reads this record to build the summary fresh, because a partially-populated summary sitting in the tree for four phases is precisely the placeholder state OUT-03 exists to forbid. Second, classification and content_declared_status are deliberately separate fields on every source_ledger row (D15-06) -- a git fact and an EMS-declared status point opposite ways on control_catalog.yaml today, and Phase 16 decides what PROVISIONAL does to eligibility with the fact already on the record rather than this schema collapsing the two. Third, dirty_path_count_raw and dirty_path_count_filtered are both present on the ems object, with authoritative_dirty_path_count_field naming which of the two governs, so a reader can tell what was not included rather than trusting a single silently-chosen count. Fourth (plan 15-15, WR-04/WR-05/WR-14/IN-06, tightened by plan 15-24/GC-WR-04), the schema now encodes the population gate's READY/BLOCKED invariants and the source ledger's admission invariant structurally, not only as shape: a record that is internally contradictory -- READY while carrying a blocking reason, BLOCKED while carrying validated IDs, an admitted CANDIDATE/UNRESOLVED row, a non-null provider_error beside default fallback values, a READY VALIDATED_CONTROL_IDS set that is not exactly the 80 canonical EMS-CTRL-001..080 IDs, a READY CORROBORATOR_DECLARED_COUNT other than 80, or a source_ledger/discovered_path_classifications row whose classification and reason do not form one of the four permitted pairings (PUBLISHED/SOURCE_COMMITTED_AND_CLEAN, CANDIDATE/{SOURCE_DRAFT_NAMED,SOURCE_UNTRACKED,SOURCE_TRACKED_BUT_MODIFIED}, UNRESOLVED/{SOURCE_READ_FAILED,SOURCE_PATH_ABSENT,SOURCE_PATH_GITIGNORED}, ACTIVATED/SOURCE_ACTIVATED_BY_PUBLISHED_RECORD) -- no longer validates. Two further contradictions cannot be expressed in JSON Schema and are refused by write_authority_record instead, before any file is opened: an ems.commit_drift_from_pin flag that disagrees with whether ems.resolved_commit actually differs from ems.recorded_pin (tests/test_demo0_authority_record.py::test_the_writer_refuses_a_drift_flag_that_contradicts_the_two_commits), and an ems.dirty_path_count_filtered greater than ems.dirty_path_count_raw (tests/test_demo0_authority_record.py::test_the_writer_refuses_a_filtered_dirty_count_above_the_raw_count).",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -141,6 +141,66 @@
                 "authority_refusal_reason": { "type": "string", "minLength": 1 }
               }
             }
+          },
+          {
+            "description": "GC-WR-04 items 5-6: classification/reason pairing -- PUBLISHED admits only SOURCE_COMMITTED_AND_CLEAN.",
+            "if": {
+              "required": ["classification"],
+              "properties": { "classification": { "const": "PUBLISHED" } }
+            },
+            "then": {
+              "properties": {
+                "classification_reason": { "const": "SOURCE_COMMITTED_AND_CLEAN" }
+              }
+            }
+          },
+          {
+            "description": "GC-WR-04 items 5-6: CANDIDATE admits only its three draft/untracked/modified reasons.",
+            "if": {
+              "required": ["classification"],
+              "properties": { "classification": { "const": "CANDIDATE" } }
+            },
+            "then": {
+              "properties": {
+                "classification_reason": {
+                  "enum": [
+                    "SOURCE_DRAFT_NAMED",
+                    "SOURCE_UNTRACKED",
+                    "SOURCE_TRACKED_BUT_MODIFIED"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "description": "GC-WR-04 items 5-6: UNRESOLVED admits only its three read-failure reasons.",
+            "if": {
+              "required": ["classification"],
+              "properties": { "classification": { "const": "UNRESOLVED" } }
+            },
+            "then": {
+              "properties": {
+                "classification_reason": {
+                  "enum": [
+                    "SOURCE_READ_FAILED",
+                    "SOURCE_PATH_ABSENT",
+                    "SOURCE_PATH_GITIGNORED"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "description": "GC-WR-04 items 5-6: ACTIVATED admits only SOURCE_ACTIVATED_BY_PUBLISHED_RECORD.",
+            "if": {
+              "required": ["classification"],
+              "properties": { "classification": { "const": "ACTIVATED" } }
+            },
+            "then": {
+              "properties": {
+                "classification_reason": { "const": "SOURCE_ACTIVATED_BY_PUBLISHED_RECORD" }
+              }
+            }
           }
         ]
       }
@@ -189,7 +249,8 @@
           "items": {
             "type": "string",
             "minLength": 1,
-            "pattern": "^EMS-CTRL-[0-9]{3}$"
+            "pattern": "^EMS-CTRL-(00[1-9]|0[1-7][0-9]|080)$",
+            "description": "GC-WR-04 items 1-2: pins the canonical set exactly -- 001-080 only, never 000 or 081-999 -- combined with the READY minItems/maxItems 80 and uniqueItems below."
           }
         },
         "read_mode": {
@@ -222,6 +283,10 @@
               "UNIQUE_CONTROL_IDS": { "const": 80 },
               "EMS_CTRL_001_PRESENT": { "const": true },
               "EMS_CTRL_080_PRESENT": { "const": true },
+              "CORROBORATOR_DECLARED_COUNT": {
+                "const": 80,
+                "description": "GC-WR-04 items 3-4: a READY result can only have come from a corroborator that read and agreed on exactly 80 -- never null (unreadable) or any other integer."
+              },
               "load_error": {
                 "const": null,
                 "description": "CR-05/WR-15: a READY result can only have come from a genuine blob read with no load failure."
@@ -320,7 +385,69 @@
                     "SOURCE_ACTIVATED_BY_PUBLISHED_RECORD"
                   ]
                 }
-              }
+              },
+              "allOf": [
+                {
+                  "description": "GC-WR-04: same classification/reason pairing as source_ledger -- PUBLISHED.",
+                  "if": {
+                    "required": ["classification"],
+                    "properties": { "classification": { "const": "PUBLISHED" } }
+                  },
+                  "then": {
+                    "properties": {
+                      "reason": { "const": "SOURCE_COMMITTED_AND_CLEAN" }
+                    }
+                  }
+                },
+                {
+                  "description": "GC-WR-04: same classification/reason pairing as source_ledger -- CANDIDATE.",
+                  "if": {
+                    "required": ["classification"],
+                    "properties": { "classification": { "const": "CANDIDATE" } }
+                  },
+                  "then": {
+                    "properties": {
+                      "reason": {
+                        "enum": [
+                          "SOURCE_DRAFT_NAMED",
+                          "SOURCE_UNTRACKED",
+                          "SOURCE_TRACKED_BUT_MODIFIED"
+                        ]
+                      }
+                    }
+                  }
+                },
+                {
+                  "description": "GC-WR-04: same classification/reason pairing as source_ledger -- UNRESOLVED.",
+                  "if": {
+                    "required": ["classification"],
+                    "properties": { "classification": { "const": "UNRESOLVED" } }
+                  },
+                  "then": {
+                    "properties": {
+                      "reason": {
+                        "enum": [
+                          "SOURCE_READ_FAILED",
+                          "SOURCE_PATH_ABSENT",
+                          "SOURCE_PATH_GITIGNORED"
+                        ]
+                      }
+                    }
+                  }
+                },
+                {
+                  "description": "GC-WR-04: same classification/reason pairing as source_ledger -- ACTIVATED.",
+                  "if": {
+                    "required": ["classification"],
+                    "properties": { "classification": { "const": "ACTIVATED" } }
+                  },
+                  "then": {
+                    "properties": {
+                      "reason": { "const": "SOURCE_ACTIVATED_BY_PUBLISHED_RECORD" }
+                    }
+                  }
+                }
+              ]
             }
           }
         }

@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 milestone: v3.0
 milestone_name: DEMO-0 — Current Authority and Supported-Control Reconciliation
 status: executing
-stopped_at: "Phase 15: 17/17 plans executed; GC re-review 0 critical / 9 warning / 6 info (9b378754d6); developer chose a second gap round"
+stopped_at: "Phase 15 round-2 gap plans 15-18..15-27 planned (67dfd782ef) and checker-passed; ready to execute"
 last_updated: "2026-09-10T03:11:21.187Z"
 last_activity: 2026-09-10 -- Phase 15 planning complete
 progress:
@@ -34,9 +34,9 @@ terminal state. Phases continue from 15.
 ## Current Position
 
 Phase: 15 — Authority Resolution & Discovery (executing)
-Plan: 17 of 17 executed (9 original + 8 gap-closure); second gap round against 15-REVIEW-GAPCLOSURE.md being planned (15-18 onward)
-Status: Gap closure round 2 -- `/gsd:plan-phase 15 --gaps` against 15-REVIEW-GAPCLOSURE.md (developer chose 2026-09-10); phase NOT verified, NOT ticked
-Last activity: 2026-09-10 -- authorised full-suite run 2 failed (RED-2/RED-3) / 1509 passed; GC re-review committed (9b378754d6); CR-05 label-bypass variant reproduced by orchestrator
+Plan: 15-18 of 15-18..15-27 (gap closure round 2: 0 of 10 complete; 17 earlier plans executed). Checkpoint: 15-27 (optional full-suite run, needs a NEW developer authorisation)
+Status: Ready to execute gap closure round 2 -- `/gsd:execute-phase 15 --gaps-only`; plan-checker passed first time; then re-review to 15-REVIEW-GAPCLOSURE-2.md and verification (developer instruction); phase NOT verified, NOT ticked
+Last activity: 2026-09-10 -- round-2 gap plans 15-18..15-27 committed (67dfd782ef) against 15-REVIEW-GAPCLOSURE.md; checker passed
 
 ## Performance Metrics
 

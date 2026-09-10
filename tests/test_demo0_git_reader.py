@@ -416,6 +416,25 @@ def test_a_timeout_or_missing_git_becomes_a_named_provider_error(monkeypatch):
     assert result2["provider_error"] == reader.COMMIT_RESOLUTION_FAILED
 
 
+def test_a_value_error_from_the_subprocess_layer_becomes_a_named_provider_error(monkeypatch):
+    """GC-IN-01: `_run_git`'s except tuple caught only `(TimeoutExpired, OSError)` -- a
+    `ValueError` (measured: `path_git_state` raised `ValueError: embedded null character` on a
+    NUL byte) escaped both `_run_git` and every resolver built on it. `subprocess.run` is
+    monkeypatched to raise `ValueError` directly here, proving the containment at `_run_git`'s
+    own boundary independent of what triggers it."""
+
+    def _raise_value_error(argv, **kwargs):
+        raise ValueError("synthetic")
+
+    monkeypatch.setattr(reader.subprocess, "run", _raise_value_error)
+    rc, _out, err = _run_git("rev-parse", "HEAD", repository_root=_HAYES_ROOT)
+    assert rc == 128, "_run_git must not let ValueError escape"
+    assert "ValueError" in err
+
+    result = resolve_head_commit(repository_root=_HAYES_ROOT)
+    assert result["provider_error"] == reader.COMMIT_RESOLUTION_FAILED
+
+
 # ---------------------------------------------------------------------------------------------
 # T-15-04: `check-ignore`'s three-way exit code (15-RESEARCH.md Pitfall 2)
 # ---------------------------------------------------------------------------------------------
@@ -669,6 +688,48 @@ def test_path_git_state_refuses_an_unconfirmed_root_or_a_non_relative_path(monke
         assert result["provider_error"] == reader.PATH_NOT_REPOSITORY_RELATIVE, (
             f"{bad_path!r} was not refused as PATH_NOT_REPOSITORY_RELATIVE: {result}"
         )
+
+
+# ---------------------------------------------------------------------------------------------
+# GC-IN-01 / GC-WR-02: a NUL byte is a named refusal, and path_git_state echoes its path
+# ---------------------------------------------------------------------------------------------
+
+
+def test_a_nul_byte_in_a_path_is_a_named_refusal_not_an_exception(tmp_path):
+    """GC-IN-01: `_path_is_repository_relative` did not reject control characters, so a NUL byte
+    reached the git subprocess layer, which raises `ValueError: embedded null character` before
+    the child process is even spawned (measured). Both `path_git_state` and `read_blob_bytes_at`
+    must contain that raise, never let it escape."""
+    root = _scratch_repository(tmp_path)
+    head = resolve_head_commit(repository_root=root)["commit"]
+    assert head is not None
+
+    state = path_git_state("a\x00b", repository_root=root)
+    assert state["provider_error"] == reader.PATH_NOT_REPOSITORY_RELATIVE
+
+    blob = read_blob_bytes_at(head, "a\x00b", repository_root=root)
+    assert blob is None
+
+
+def test_path_git_state_echoes_the_path_it_measured(tmp_path):
+    """GC-WR-02 prerequisite: the future classifier-binding fix needs a git state that names the
+    path it describes, so a consumer can bind a git state to its path. Every return -- a clean
+    tracked read, a refused non-relative path, and a refused directory -- must echo the exact
+    argument given."""
+    root = _scratch_repository(tmp_path)
+    (root / "subdir").mkdir()
+
+    tracked = path_git_state("f.txt", repository_root=root)
+    assert tracked.get("path") == "f.txt"
+    assert tracked["provider_error"] is None
+
+    refused = path_git_state("../x", repository_root=root)
+    assert refused.get("path") == "../x"
+    assert refused["provider_error"] == reader.PATH_NOT_REPOSITORY_RELATIVE
+
+    directory = path_git_state("subdir", repository_root=root)
+    assert directory.get("path") == "subdir"
+    assert directory["provider_error"] == reader.PATH_IS_DIRECTORY
 
 
 # ---------------------------------------------------------------------------------------------

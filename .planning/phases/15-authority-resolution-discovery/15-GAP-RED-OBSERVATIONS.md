@@ -2735,3 +2735,153 @@ missing symbol. This is the cwd-dependence defect GC-WR-09 names: proof by demon
 different resolution from a different cwd, not merely that a constant changed.
 
 ### Task 2 -- GC-IN-01 / path echo RED
+
+**Leg 1 -- `ValueError` escaping `_run_git` (synthetic, monkeypatched).** Command:
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_git_reader.py -k
+value_error_from_the_subprocess_layer --basetemp=.pytest-temp`
+
+```
+F                                                                        [100%]
+================================== FAILURES ===================================
+_ test_a_value_error_from_the_subprocess_layer_becomes_a_named_provider_error _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x0000020619436630>
+
+    def test_a_value_error_from_the_subprocess_layer_becomes_a_named_provider_error(monkeypatch):
+        """GC-IN-01: `_run_git`'s except tuple caught only `(TimeoutExpired, OSError)` -- a
+        `ValueError` (measured: `path_git_state` raised `ValueError: embedded null character` on a
+        NUL byte) escaped both `_run_git` and every resolver built on it. `subprocess.run` is
+        monkeypatched to raise `ValueError` directly here, proving the containment at `_run_git`'s
+        own boundary independent of what triggers it."""
+    
+        def _raise_value_error(argv, **kwargs):
+            raise ValueError("synthetic")
+    
+        monkeypatch.setattr(reader.subprocess, "run", _raise_value_error)
+>       rc, _out, err = _run_git("rev-parse", "HEAD", repository_root=_HAYES_ROOT)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_demo0_git_reader.py:430: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+src\hayes_verify\demo0_git_reader.py:301: in _run_git
+    cp = subprocess.run(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+argv = ['git', '--no-optional-locks', '-C', 'C:\\temp\\standars\\hayes-verify', '-c', 'core.fsmonitor=false', ...]
+kwargs = {'capture_output': True, 'check': False, 'env': {'APPDATA': 'C:\\Users\\OMack\\AppData\\Roaming', 'COMSPEC': 'C:\\Windows\\system32\\cmd.exe', 'GIT_CONFIG_NOSYSTEM': '1', 'GIT_LITERAL_PATHSPECS': '1', ...}, 'timeout': 30}
+
+    def _raise_value_error(argv, **kwargs):
+>       raise ValueError("synthetic")
+E       ValueError: synthetic
+
+tests\test_demo0_git_reader.py:427: ValueError
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_git_reader.py::test_a_value_error_from_the_subprocess_layer_becomes_a_named_provider_error
+1 failed, 25 deselected in 0.09s
+```
+
+The raise originates at `src\hayes_verify\demo0_git_reader.py:301` (`_run_git`'s own
+`subprocess.run` call), never contained by the `(TimeoutExpired, OSError)` except tuple. A real
+`ValueError` escapes the reader's own call frame -- not a `TypeError`/`AttributeError` on a
+not-yet-existing symbol.
+
+**Leg 2 -- the real-world trigger: a NUL byte in a path, against a scratch repository.** Command:
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_git_reader.py -k nul_byte_in_a_path
+--basetemp=.pytest-temp`
+
+```
+F                                                                        [100%]
+================================== FAILURES ===================================
+________ test_a_nul_byte_in_a_path_is_a_named_refusal_not_an_exception ________
+
+tmp_path = WindowsPath('C:/temp/standars/hayes-verify/.pytest-temp/test_a_nul_byte_in_a_path_is_a0')
+
+    def test_a_nul_byte_in_a_path_is_a_named_refusal_not_an_exception(tmp_path):
+        """GC-IN-01: `_path_is_repository_relative` did not reject control characters, so a NUL byte
+        reached the git subprocess layer, which raises `ValueError: embedded null character` before
+        the child process is even spawned (measured). Both `path_git_state` and `read_blob_bytes_at`
+        must contain that raise, never let it escape."""
+        root = _scratch_repository(tmp_path)
+        head = resolve_head_commit(repository_root=root)["commit"]
+        assert head is not None
+    
+>       state = path_git_state("a\x00b", repository_root=root)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_demo0_git_reader.py:707: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+src\hayes_verify\demo0_git_reader.py:483: in path_git_state
+    tracked_rc, _tracked_out, _tracked_err = _run_git(
+src\hayes_verify\demo0_git_reader.py:301: in _run_git
+    cp = subprocess.run(
+C:\Users\OMack\AppData\Local\Programs\Python\Python312\Lib\subprocess.py:548: in run
+    with Popen(*popenargs, **kwargs) as process:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\OMack\AppData\Local\Programs\Python\Python312\Lib\subprocess.py:1026: in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+    ...
+    try:
+>           hp, ht, pid, tid = _winapi.CreateProcess(executable, args,
+                                     # no special security
+                                     None, None,
+                                     int(not close_fds),
+                                     creationflags,
+                                     env,
+                                     cwd,
+                                     startupinfo)
+E                                    ValueError: embedded null character
+
+C:\Users\OMack\AppData\Local\Programs\Python\Python312\Lib\subprocess.py:1538: ValueError
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_git_reader.py::test_a_nul_byte_in_a_path_is_a_named_refusal_not_an_exception
+1 failed, 25 deselected in 0.35s
+```
+
+The traceback's own frames name `path_git_state` at `demo0_git_reader.py:483` calling `_run_git`
+at `demo0_git_reader.py:301`, which then reaches CPython's own `subprocess.py`/`_winapi` NUL
+check -- exactly the GC-IN-01 escape as it occurs from a real caller-supplied path, not only from
+the synthetic Leg 1 trigger.
+
+**Leg 3 -- the path echo, a missing-field RED.** Command:
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_git_reader.py -k
+echoes_the_path_it_measured --basetemp=.pytest-temp`
+
+```
+F                                                                        [100%]
+================================== FAILURES ===================================
+_______________ test_path_git_state_echoes_the_path_it_measured _______________
+
+tmp_path = WindowsPath('C:/temp/standars/hayes-verify/.pytest-temp/test_path_git_state_echoes_the0')
+
+    def test_path_git_state_echoes_the_path_it_measured(tmp_path):
+        """GC-WR-02 prerequisite: the future classifier-binding fix needs a git state that names the
+        path it describes, so a consumer can bind a git state to its path. Every return -- a clean
+        tracked read, a refused non-relative path, and a refused directory -- must echo the exact
+        argument given."""
+        root = _scratch_repository(tmp_path)
+        (root / "subdir").mkdir()
+    
+        tracked = path_git_state("f.txt", repository_root=root)
+>       assert tracked.get("path") == "f.txt"
+E       AssertionError: assert None == 'f.txt'
+E        +  where None = <built-in method get of dict object at 0x000002314D9A1F00>('path')
+E        +    where <built-in method get of dict object at 0x000002314D9A1F00> = {'exists': True, 'ignored': False, 'modified': False, 'provider_error': None, ...}.get
+
+tests\test_demo0_git_reader.py:723: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_git_reader.py::test_path_git_state_echoes_the_path_it_measured
+1 failed, 25 deselected in 0.37s
+```
+
+`.get("path")` is used deliberately rather than `["path"]`, so the missing field reads as a
+computed `AssertionError` (`None == 'f.txt'`) against the real returned dict, not a `KeyError`
+that could be mistaken for a not-yet-existing symbol. This is disclosed as a missing-field RED
+(OF-11 precedent), not a behavioural RED against a hostile input -- its own behavioural consumer
+is plan 15-21's binding test.
+
+**Combined selector confirmation.** Command:
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_git_reader.py -k
+"value_error_from_the_subprocess_layer or nul_byte_in_a_path or echoes_the_path_it_measured"
+--basetemp=.pytest-temp` -> `3 failed, 23 deselected` -- the combined `-k` picks exactly the three
+intended tests, no more, no fewer.

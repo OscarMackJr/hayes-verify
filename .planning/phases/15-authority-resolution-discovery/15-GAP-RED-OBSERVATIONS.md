@@ -2387,3 +2387,94 @@ Both runs were reverted by continuing to edit the same test body forward into Ta
 shape (never by `git checkout --` or any restore-from-git -- the file was edited directly to its
 next state, per repository override 3 and CLAUDE.md's Bash-cwd-persistence entry, which does not
 apply here but the same "never restore a tracked file from git" discipline does).
+
+### Task 2 -- neutralised-control REDs (never committed)
+
+A throwaway pytest-free harness,
+`C:/Users/OMack/AppData/Local/Temp/claude/C--temp-standars-hayes-verify/b7a6fc48-3d83-4a94-aa01-fb070c6d58f9/scratchpad/red_neutralised_gcwr01.py`
+(never committed; lives under the session scratchpad, not under `tests/`), imports the real,
+already-fixed `hayes_verify.demo0_population_gate` module and the real, already-fixed
+`tests.test_demo0_population_gate` test module, and neutralises exactly one guard per leg by
+monkeypatching a module attribute (`_pytest.monkeypatch.MonkeyPatch`, the real fixture class, used
+directly since this harness runs outside a pytest session) -- never by editing either tracked
+file. Each leg runs the NAMED committed test function (unmodified on disk) against the
+neutralised control; a scratch copy of `evaluate_authoritative_population` with exactly one arm
+removed is swapped in via `g.evaluate_authoritative_population = <scratch copy>` for legs 2-4,
+since `test_a_non_blob_population_read_is_never_authority`,
+`test_a_loader_result_that_is_not_a_complete_blob_read_is_refused_not_raised`, and
+`test_the_authority_gate_accepts_no_population_content_from_its_caller` all call
+`g.evaluate_authoritative_population(...)` by looked-up module-global name at call time, so
+patching the module attribute is sufficient to change what the unmodified, on-disk test calls
+without touching either tracked file.
+
+**Confirmed unchanged, by content hash, not merely `git diff --quiet` (Step A's own signature-pin
+test is a legitimate uncommitted edit to `tests/test_demo0_population_gate.py` at this point in
+the plan, so `git diff --quiet` alone would report `False` regardless of the harness):**
+`sha256(src/hayes_verify/demo0_population_gate.py)` and
+`sha256(tests/test_demo0_population_gate.py)` were measured identical before the harness ran and
+after a full re-run of it --
+`cd4f37e6aa19d3e40ef1ffe656f69df0ce8295959485aed25fa9ffcb8646f4ee` and
+`974a3b9af2576f0204553e9e2ac497b73c2dc667acc28dd96347ae7110fda0f0` respectively, unchanged in both
+measurements. `git diff --quiet -- <both paths>` was also run after every leg, inside the
+harness itself, and reported the same (pre-existing, Step-A-caused) dirty state at every
+checkpoint -- never a NEW diff introduced by a leg.
+
+**Command:**
+
+```
+./.venv/Scripts/python.exe "<scratchpad>/red_neutralised_gcwr01.py"
+```
+
+**Output, verbatim (git's CRLF-conversion warnings from the harness's own `git diff --quiet`
+subprocess calls omitted -- they are Windows line-ending noise, not part of any test result):**
+
+```
+=== proof: tracked files unchanged BEFORE any leg ===
+git diff --quiet exit 0 (unchanged)? False
+
+=== Leg 1: _FULL_COMMIT_RE neutralised to match anything ===
+LEG 1 FAILED with AssertionError: ('', 'LOAD_CATALOG_UNREADABLE: :registry/control_catalog.yaml')
+git diff --quiet exit 0 (unchanged) after leg 1? False
+
+=== Leg 2: read-mode backstop (arm 4) neutralised ===
+LEG 2 FAILED with AssertionError: {'DEMO_0_STATUS': 'READY_FOR_SPECIFICATION', 'BLOCKING_REASON': None, 'EXPECTED_CONTROL_COUNT': 80, 'DISCOVERED_CONTROL_COUNT': 80, 'UNIQUE_CONTROL_IDS': 80, 'EMS_CTRL_001_PRESENT': True, 'EMS_CTRL_080_PRESENT': True, 'MISSING_CONTROL_IDS': [], 'DUPLICATE_CONTROL_IDS': [], 'CORROBORATOR_DECLARED_COUNT': 80, 'VALIDATED_CONTROL_IDS': (... 80 sorted EMS-CTRL-NNN ids ...), 'read_mode': 'working_tree', 'load_error': None}
+git diff --quiet exit 0 (unchanged) after leg 2? False
+
+=== Leg 3: missing-key check (arm 3, missing-key half) neutralised ===
+LEG 3 FAILED with KeyError: 'catalog'
+git diff --quiet exit 0 (unchanged) after leg 3? False
+
+=== Leg 4: evaluate_authoritative_population given an extra sources=None keyword ===
+LEG 4 FAILED with AssertionError: {'sources', 'ems_repository_root', 'commit'}
+git diff --quiet exit 0 (unchanged) after leg 4? False
+```
+
+(Leg 2's `VALIDATED_CONTROL_IDS` tuple was 80 entries, `EMS-CTRL-001`..`EMS-CTRL-080`, sorted;
+elided here for length -- the full dict was printed verbatim by the harness and re-derivable by
+re-running it.)
+
+**Reading the four legs:**
+
+- **Leg 1** (`_FULL_COMMIT_RE` neutralised to match anything): the malformed-commit test's spy
+  wrapped loader was reached for `commit=""` (the neutralised pattern's `fullmatch("")` now
+  succeeds), so the real loader attempted a blob read at the empty commit, failed with a named
+  `LOAD_CATALOG_UNREADABLE` load error, and the test's own assertion that `BLOCKING_REASON`
+  starts with `POPULATION_AUTHORITY_UNRESOLVED:` failed -- an `AssertionError`, never a
+  `TypeError` on the gate's signature.
+- **Leg 2** (read-mode backstop / arm 4 removed): leg (e)'s working-tree-labelled content, run
+  through the neutralised copy at a well-formed commit, computed all the way through to
+  `READY_FOR_SPECIFICATION` with `read_mode: 'working_tree'` -- exactly the GC-WR-01 bypass shape,
+  reopened by removing the one arm that closes it. `AssertionError`, showing READY.
+  Non-vacuity for Task 1's own T-15-301/T-15-306 mitigation.
+- **Leg 3** (missing-key check removed, not-a-dict guard kept): the non-dict leg of the named
+  test still passed (the retained guard caught it), but the first missing-key leg
+  (`catalog` deleted) reached the unchecked `sources["catalog"]` subscript inside the delegate
+  call and raised `KeyError: 'catalog'` -- the exact pre-fix defect class GC-WR-01 named, proving
+  the real fix's `.get`-based missing-key check is what stops it, not accident.
+- **Leg 4** (extra `sources=None` keyword): the signature pin test's own parameter-name-set
+  assertion failed with the widened set `{'sources', 'ems_repository_root', 'commit'}` --
+  `AssertionError`, proving `test_the_authority_gate_accepts_no_population_content_from_its_caller`
+  is not vacuous.
+
+None of the four legs failed with a `TypeError` on the gate's own call signature -- each fails on
+the guard it neutralises, exactly as Task 2's `<action>` requires.

@@ -22,6 +22,7 @@ T-15-38 (parse failure is a named load_error, not an empty catalog).
 
 from __future__ import annotations
 
+import inspect
 from pathlib import Path
 from typing import Final
 
@@ -510,6 +511,27 @@ def test_a_loader_result_that_is_not_a_complete_blob_read_is_refused_not_raised(
     assert "'working_tree'" in working_tree_shaped_result["BLOCKING_REASON"], (
         working_tree_shaped_result["BLOCKING_REASON"]
     )
+
+
+def test_the_authority_gate_accepts_no_population_content_from_its_caller():
+    """GC-WR-01's own structural guard, added by gap-closure plan `15-18`: any future
+    re-addition of a caller-supplied `sources` parameter to `evaluate_authoritative_population`
+    would reopen the bypass this plan closes, because a caller could then hand the gate a dict
+    carrying an arbitrary `read_mode` label unbound from any read the gate itself performed. Pins
+    the signature to exactly `{ems_repository_root, commit}`, both keyword-only.
+
+    This is a structural guard, not a regression test for a pre-fix defect -- its non-vacuity is
+    shown by a neutralised-control RED, not a pre-fix behavioural RED: `15-GAP-RED-OBSERVATIONS.md`
+    § Plan 15-18 › Task 2, leg 4, records this test failing when `evaluate_authoritative_
+    population` is temporarily swapped for a wrapper carrying an extra `sources=None` keyword."""
+    signature = inspect.signature(g.evaluate_authoritative_population)
+    parameter_names = set(signature.parameters)
+    assert parameter_names == {"ems_repository_root", "commit"}, parameter_names
+    for name in ("ems_repository_root", "commit"):
+        assert signature.parameters[name].kind == inspect.Parameter.KEYWORD_ONLY, (
+            name,
+            signature.parameters[name].kind,
+        )
 
 
 def test_a_parse_failure_is_a_named_load_error_not_an_empty_catalog(tmp_path):

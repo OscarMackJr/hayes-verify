@@ -21,8 +21,10 @@ value it returns).
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
+import time
 from pathlib import Path
 from typing import Final
 
@@ -41,6 +43,7 @@ from hayes_verify.demo0_git_reader import (
     path_git_state,
     read_blob_bytes_at,
     resolve_dirty_paths,
+    resolve_head_commit,
     resolve_latest_tag,
     resolve_repository_identity,
 )
@@ -74,15 +77,68 @@ _WRITE_VERBS: Final[frozenset[str]] = frozenset(
 )
 
 
-def _argv_recorder(captured: list[list[str]]):
+def _argv_recorder(captured: list[list[str]], toplevel: Path | None = None):
     """A `subprocess.run` replacement that records the argv it was called with and returns a
-    successful, empty `CompletedProcess` -- never a real subprocess, never a real git call."""
+    successful, empty `CompletedProcess` -- never a real subprocess, never a real git call.
+
+    When `toplevel` is given, an argv containing both `rev-parse` and `--show-toplevel` gets that
+    resolved path back as stdout instead of empty bytes, so `repository_root_confirmed` (and
+    therefore `read_blob_bytes_at`, which is gated behind it) can be exercised under the recorder
+    rather than always refusing before its own `cat-file` calls are ever built (WR-13)."""
 
     def _recorder(argv, **kwargs):
         captured.append(list(argv))
+        if toplevel is not None and "rev-parse" in argv and "--show-toplevel" in argv:
+            stdout = str(Path(toplevel).resolve()).encode()
+            return subprocess.CompletedProcess(argv, 0, stdout=stdout, stderr=b"")
         return subprocess.CompletedProcess(argv, 0, stdout=b"", stderr=b"")
 
     return _recorder
+
+
+def _scratch_repository(tmp_path: Path) -> Path:
+    """Creates a throwaway git repository containing one committed file `f.txt`, created only
+    under pytest's own `tmp_path` -- never `../ems`, never this repository. Setup uses
+    `subprocess.run` directly, never through the reader under test: the reader's allowlist forbids
+    write verbs by design, which is exactly the property these tests exist to prove.
+
+    Sets `core.autocrlf=true` at the repository level. Measured on this machine: `git status`'s
+    racy-index refresh (CR-01) is masked whenever the reader's own `GIT_CONFIG_NOSYSTEM=1` closes
+    off this machine's `--system` gitconfig, which independently carries `core.autocrlf=true` --
+    without an explicit *repository*-level `core.autocrlf`, `test_no_reader_call_writes_the_index_
+    of_the_repository_it_reads` would pass vacuously on this machine regardless of whether
+    `--no-optional-locks` is applied, because the symptom it exists to catch would never fire in
+    the first place. `GIT_CONFIG_NOSYSTEM` correctly never reads repository-level config, so
+    setting it here (rather than relying on ambient system config) reproduces the racy-refresh
+    condition deterministically on any machine, system config notwithstanding."""
+    root = tmp_path / "scratch"
+    root.mkdir()
+    subprocess.run(
+        ["git", "-c", "init.defaultBranch=main", "init", str(root)],
+        check=True,
+        capture_output=True,
+    )
+    subprocess.run(
+        ["git", "-C", str(root), "config", "core.autocrlf", "true"],
+        check=True,
+        capture_output=True,
+    )
+    write_config = [
+        "-C",
+        str(root),
+        "-c",
+        "user.name=scratch",
+        "-c",
+        "user.email=scratch@invalid",
+        "-c",
+        "core.hooksPath=",
+    ]
+    (root / "f.txt").write_text("scratch content\n", encoding="utf-8")
+    subprocess.run(["git", *write_config, "add", "f.txt"], check=True, capture_output=True)
+    subprocess.run(
+        ["git", *write_config, "commit", "-m", "initial"], check=True, capture_output=True
+    )
+    return root
 
 
 # ---------------------------------------------------------------------------------------------
@@ -166,6 +222,10 @@ def _calls_carrying(captured: list[list[str]], needle: str) -> list[list[str]]:
 
 
 def test_every_path_argument_is_fenced_behind_a_bare_double_dash(monkeypatch):
+    """WR-13: the plain (non-`toplevel`) recorder leaves `repository_root_confirmed` reading an
+    empty stdout as False, so `read_blob_bytes_at` returns before either `cat-file` call is built.
+    This test therefore uses `_argv_recorder(captured, toplevel=_EMS_ROOT)` -- only then do the
+    `cat-file -e` and `cat-file blob` argvs actually get captured and are provable as fenced."""
     captured: list[list[str]] = []
     monkeypatch.setattr(reader.subprocess, "run", _argv_recorder(captured))
 
@@ -181,6 +241,12 @@ def test_every_path_argument_is_fenced_behind_a_bare_double_dash(monkeypatch):
             f"path-shaped argument is not immediately fenced by a bare '--': {argv}"
         )
 
+    cat_file_calls = [argv for argv in path_calls if "cat-file" in argv]
+    cat_file_exists_calls = [argv for argv in cat_file_calls if "-e" in argv]
+    cat_file_blob_calls = [argv for argv in cat_file_calls if "blob" in argv]
+    assert cat_file_exists_calls, "read_blob_bytes_at's 'cat-file -e' argv was never captured"
+    assert cat_file_blob_calls, "read_blob_bytes_at's 'cat-file blob' argv was never captured"
+
     captured.clear()
     injected = "--upload-pack=touch-pwned"
     path_git_state(injected, repository_root=_EMS_ROOT)
@@ -193,6 +259,12 @@ def test_every_path_argument_is_fenced_behind_a_bare_double_dash(monkeypatch):
         injected_index = len(argv) - 1
         assert dash_index < injected_index
 
+    injected_cat_file_calls = [argv for argv in injected_calls if "cat-file" in argv]
+    injected_cat_file_exists = [argv for argv in injected_cat_file_calls if "-e" in argv]
+    injected_cat_file_blob = [argv for argv in injected_cat_file_calls if "blob" in argv]
+    assert injected_cat_file_exists, "injected-path 'cat-file -e' argv was never captured"
+    assert injected_cat_file_blob, "injected-path 'cat-file blob' argv was never captured"
+
 
 def test_a_malformed_commit_name_never_reaches_the_argv(monkeypatch):
     def _fail_if_called(*args, **kwargs):
@@ -202,6 +274,111 @@ def test_a_malformed_commit_name_never_reaches_the_argv(monkeypatch):
 
     result = read_blob_bytes_at("--upload-pack=x", "p", repository_root=_HAYES_ROOT)
     assert result is None
+
+
+# ---------------------------------------------------------------------------------------------
+# CR-01: `status` must never rewrite the index of the repository it reads
+# ---------------------------------------------------------------------------------------------
+
+
+def test_no_reader_call_writes_the_index_of_the_repository_it_reads(tmp_path):
+    """CR-01: by default `git status` refreshes and rewrites `.git/index` when it finds stale stat
+    data against unchanged content -- exactly what moving a tracked file's mtime forward without
+    touching its bytes produces. Runs only against a scratch repository created under pytest's own
+    `tmp_path`; never against `../ems` or this repository."""
+    root = _scratch_repository(tmp_path)
+    tracked_file = root / "f.txt"
+    future = time.time() + 120
+    os.utime(tracked_file, (future, future))
+
+    index_path = root / ".git" / "index"
+    before = index_path.read_bytes()
+
+    resolve_dirty_paths(repository_root=root)
+    path_git_state("f.txt", repository_root=root)
+
+    after = index_path.read_bytes()
+    assert after == before, "a reader call rewrote .git/index of the repository it reads"
+
+
+def test_every_invocation_disables_optional_locks_before_the_verb(monkeypatch):
+    """CR-01's argv-level and env-level control: `--no-optional-locks` must precede the verb in
+    every argv `_run_git` builds, and `_git_env()` must force `GIT_OPTIONAL_LOCKS=0`."""
+    captured: list[list[str]] = []
+    monkeypatch.setattr(reader.subprocess, "run", _argv_recorder(captured))
+
+    _run_git("status", "--porcelain", repository_root=_HAYES_ROOT)
+
+    assert captured, "no subprocess call was recorded"
+    argv = captured[0]
+    lock_index = argv.index("--no-optional-locks")
+    verb_index = argv.index("status")
+    assert lock_index < verb_index
+
+    assert _git_env()["GIT_OPTIONAL_LOCKS"] == "0"
+
+
+# ---------------------------------------------------------------------------------------------
+# WR-07: a glob or magic pathspec must never read as a tracked literal file
+# ---------------------------------------------------------------------------------------------
+
+
+def test_a_glob_or_magic_pathspec_never_reads_as_tracked(tmp_path):
+    """After a bare `--`, `ls-files` still interprets glob and `:(magic)` pathspecs unless
+    `GIT_LITERAL_PATHSPECS=1` is set. Neither `*.txt` nor `:(glob)**/f.txt` is a literal file that
+    exists in the scratch repository, so neither may read as tracked."""
+    root = _scratch_repository(tmp_path)
+
+    glob_state = path_git_state("*.txt", repository_root=root)
+    assert glob_state["tracked"] is False, (
+        f"glob pathspec read as tracked despite no literal file named '*.txt': {glob_state}"
+    )
+
+    magic_state = path_git_state(":(glob)**/f.txt", repository_root=root)
+    assert magic_state["tracked"] is False, (
+        f"magic pathspec read as tracked despite no literal file so named: {magic_state}"
+    )
+
+
+# ---------------------------------------------------------------------------------------------
+# WR-14 (locale half): git must run under the C locale regardless of the ambient locale
+# ---------------------------------------------------------------------------------------------
+
+
+def test_git_runs_under_the_c_locale_regardless_of_ambient_locale(monkeypatch):
+    """Localized git stderr defeats `_NO_TAG_STDERR_MARKERS`'s English-language substring match,
+    turning a legitimately tagless repository into a false `TAG_RESOLUTION_FAILED`."""
+    monkeypatch.setenv("LC_ALL", "de_DE.UTF-8")
+    monkeypatch.setenv("LANG", "de_DE.UTF-8")
+
+    env = _git_env()
+
+    assert env["LC_ALL"] == "C"
+
+
+# ---------------------------------------------------------------------------------------------
+# IN-05: a git timeout or missing binary must become a named provider_error, never an exception
+# ---------------------------------------------------------------------------------------------
+
+
+def test_a_timeout_or_missing_git_becomes_a_named_provider_error(monkeypatch):
+    def _raise_timeout(argv, **kwargs):
+        raise subprocess.TimeoutExpired(cmd=argv, timeout=reader.GIT_SUBPROCESS_TIMEOUT_SECONDS)
+
+    monkeypatch.setattr(reader.subprocess, "run", _raise_timeout)
+    rc, _out, _err = _run_git("rev-parse", "HEAD", repository_root=_HAYES_ROOT)
+    assert rc != 0, "_run_git must not let TimeoutExpired escape"
+    result = resolve_head_commit(repository_root=_HAYES_ROOT)
+    assert result["provider_error"] == reader.COMMIT_RESOLUTION_FAILED
+
+    def _raise_missing(argv, **kwargs):
+        raise FileNotFoundError("git executable not found")
+
+    monkeypatch.setattr(reader.subprocess, "run", _raise_missing)
+    rc2, _out2, _err2 = _run_git("rev-parse", "HEAD", repository_root=_HAYES_ROOT)
+    assert rc2 != 0, "_run_git must not let FileNotFoundError escape"
+    result2 = resolve_head_commit(repository_root=_HAYES_ROOT)
+    assert result2["provider_error"] == reader.COMMIT_RESOLUTION_FAILED
 
 
 # ---------------------------------------------------------------------------------------------

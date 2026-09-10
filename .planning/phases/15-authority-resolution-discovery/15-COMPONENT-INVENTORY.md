@@ -245,44 +245,44 @@ Confirmed present, and confirmed unique among the 16 schema files under `schemas
 
 Spec § 4's verbatim 17-item list:
 
-| # | Spec § 4 phrase |
+| Item | Spec § 4 phrase |
 |---|---|
-| 1 | CLI |
-| 2 | orchestration |
-| 3 | onboarding/current-policy applicability |
-| 4 | evaluator registry |
-| 5 | evaluator families |
-| 6 | generic collectors |
-| 7 | AA4 real-evidence support |
-| 8 | AA4 live runtime |
-| 9 | AA4 live evaluator |
-| 10 | AA4 run orchestration |
-| 11 | evidence/result schemas |
-| 12 | evaluation status vocabulary |
-| 13 | consumer manifest |
-| 14 | published AA4 authorities |
-| 15 | AA4 authority candidates |
-| 16 | readiness certifications |
-| 17 | one-run execution authorization model |
+| Item 1 | CLI |
+| Item 2 | orchestration |
+| Item 3 | onboarding/current-policy applicability |
+| Item 4 | evaluator registry |
+| Item 5 | evaluator families |
+| Item 6 | generic collectors |
+| Item 7 | AA4 real-evidence support |
+| Item 8 | AA4 live runtime |
+| Item 9 | AA4 live evaluator |
+| Item 10 | AA4 run orchestration |
+| Item 11 | evidence/result schemas |
+| Item 12 | evaluation status vocabulary |
+| Item 13 | consumer manifest |
+| Item 14 | published AA4 authorities |
+| Item 15 | AA4 authority candidates |
+| Item 16 | readiness certifications |
+| Item 17 | one-run execution authorization model |
 
 AUTH-04's (and ROADMAP SC4's) 14-item list, same order, collapse marked:
 
-| # | AUTH-04 phrase |
+| Item | AUTH-04 phrase |
 |---|---|
-| 1 | CLI |
-| 2 | orchestration |
-| 3 | current-policy applicability |
-| 4 | evaluator registry |
-| 5 | evaluator families |
-| 6 | generic collectors |
-| 7 | **"the AA4 modules"** ← collapses spec items 7, 8, 9, 10 |
-| 8 | evidence/result schemas |
-| 9 | evaluation status vocabulary |
-| 10 | consumer manifest |
-| 11 | published AA4 authorities |
-| 12 | AA4 candidates |
-| 13 | readiness certifications |
-| 14 | one-run authorization model |
+| Item 1 | CLI |
+| Item 2 | orchestration |
+| Item 3 | current-policy applicability |
+| Item 4 | evaluator registry |
+| Item 5 | evaluator families |
+| Item 6 | generic collectors |
+| Item 7 | **"the AA4 modules"** ← collapses spec items 7, 8, 9, 10 |
+| Item 8 | evidence/result schemas |
+| Item 9 | evaluation status vocabulary |
+| Item 10 | consumer manifest |
+| Item 11 | published AA4 authorities |
+| Item 12 | AA4 candidates |
+| Item 13 | readiness certifications |
+| Item 14 | one-run authorization model |
 
 **The arithmetic: 17 − 4 + 1 = 14.** Exactly four spec items — 7 (AA4 real-evidence support), 8
 (AA4 live runtime), 9 (AA4 live evaluator), 10 (AA4 run orchestration) — collapse into AUTH-04's

@@ -183,7 +183,79 @@ document.
 
 ## Full-suite re-verification
 
-Not yet decided as of Task 1's commit. Task 2 puts the question to the developer as a new budget
-item (Phase 15's own single budgeted run is already spent: 3 failed / 1446 passed at
-`3bf8c96426`). Task 3 appends its own section, naming the run, once the developer's ruling is in
-hand, recording it verbatim either way.
+Task 2 put one new full-suite budget item to the developer. The section immediately below records
+the ruling and, since it authorised the run, the run itself.
+
+## Gap-closure full-suite run
+
+**Task 2's ruling.** The developer authorised the run in a genuine user turn in the orchestrator's
+own session on 2026-09-10, verbatim: "authorize the second full-suite run when 15-17 asks."
+Provenance: `15-17-budget-authorisation-provenance.md` in the session scratchpad; also recorded in
+`.planning/STATE.md`'s Decisions list (commit `7b8d7045c2`). This is a relayed genuine
+authorisation, recorded here by reference and never authored or inferred by this executor — per
+`CLAUDE.md` § "Human checkpoints," the ruling was given by the developer, not by any agent, and is
+recorded exactly as given, covering exactly one run.
+
+**The command** (venv interpreter, never bare `python`, T-1-28), backgrounded per the dispatch
+notes (measured runtime range in this tree: 8.5-30 minutes; the Bash tool's foreground cap is 10
+minutes):
+
+```
+./.venv/Scripts/python.exe -m pytest -q -rf --basetemp=.pytest-temp
+```
+
+**Pre-launch process check (T-15-246).** `tasklist 2>/dev/null | grep -ic python`, run once before
+collect-only and again immediately before the backgrounded launch — both printed `0`:
+
+- Before collect-only: `0`
+- Immediately before launch: `0`
+
+**Collect-only total (whole suite, run before the full run):** `1511 tests collected in 0.77s`.
+
+**The verbatim final summary line:**
+
+```
+2 failed, 1509 passed in 229.55s (0:03:49)
+```
+
+**The failed node IDs, verbatim:**
+
+```
+FAILED tests/test_governance_coverage_phase_fourteen_checkpoint.py::test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries
+FAILED tests/test_governance_gate_mutation_kills.py::test_the_mutation_harness_is_not_vacuous_and_restores_every_module
+```
+
+**Reconciliation.** The failed set is exactly `{RED-2, RED-3}` -- the D2 accepted residual named in
+this plan's own `<interfaces>` block, never re-opened by this run. Two independent arithmetic
+paths agree:
+
+- Whole-suite: `passed == collected - 2` → `1511 - 2 == 1509`. Holds.
+- Scoped: `passed == 1362 + N`, where `N` is a separate, targeted
+  `--collect-only` count of `tests/test_demo0_*.py` alone (run after the full-suite process had
+  fully exited, `tasklist` confirmed `0` immediately before it), giving `147 tests collected in
+  0.48s`. `1362 + 147 == 1509`. Holds.
+
+No failure other than RED-2/RED-3 appeared. `tests/test_lint_line_length_regression.py`'s own
+result is folded into the `1509 passed` total (it is not one of the two failed node IDs above), so
+OF-8's own lint-drift concern is suite-wide re-confirmed clean by this run, not only by the
+per-plan targeted runs already recorded in plans `15-10`..`15-16`.
+
+**Post-run environment checks, all confirmed unchanged from before the run:**
+
+- `tasklist 2>/dev/null | grep -ic python` immediately after the run exited: `0`.
+- Protected-worktree baseline: `7` modified tracked / `255` untracked, both before and after.
+- Wave 2D fingerprint (the seven named paths, `git diff | git hash-object --stdin`):
+  `e3f9c8934335cc865d929552b411ff96fc5b343e`, equal to plan start and to every prior gap-closure
+  plan in this wave.
+- `../ems/.git/index`: `94516` bytes, sha256 prefix `49f71b301fef23b9`, `mtime_ns
+  1786980314260298200` (`2026-08-17 11:25:14.26 -0400`) -- unchanged from the orchestrator's own
+  baseline. This run never touched `../ems` directly; the suite's own `../ems`-reading tests
+  (`tests/test_demo0_git_reader.py`, `tests/test_demo0_source_classifier.py`,
+  `tests/test_demo0_population_gate.py`) are all read-only per CR-01's own fix (plan `15-10`), and
+  this measurement is the evidence, not an assumption.
+
+**Standing evidence updated.** Phase 15's full-suite evidence is now this run --
+`2 failed, 1509 passed in 229.55s`, both failures the D2 accepted residual -- superseding
+`3bf8c96426`'s `3 failed, 1446 passed` (whose one phase-caused failure was fixed in `22ce68cf26`
+and re-verified only by targeted runs until now). This is the phase's only second full-suite run,
+and no third is authorised by this record.

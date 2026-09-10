@@ -12,9 +12,13 @@ Six statuses, not SC4's three (`found` / `moved` / `absent`):
     - `absent` -- the signature was searched for and matched nothing, and no sibling folding was
       found. `search_commands` always records what was searched, so an absence is never a claim
       that outruns its own evidence.
-    - `unresolved` -- the *search itself* failed (an `OSError` walking a directory, a
-      `JSONDecodeError` reading a schema). The Claude's-Discretion ruling in `15-CONTEXT.md` made
-      executable: a read failure must never collapse into an `absent` finding.
+    - `unresolved` -- the *search itself* failed: an `OSError` walking a directory or reading a
+      file, a `json.JSONDecodeError` reading a schema, or a `UnicodeDecodeError` reading a
+      non-UTF-8 file. Never a bare `AssertionError` escaping an empty-search-space guard, either --
+      every resolver reports `SEARCH_SPACE_EMPTY` explicitly instead of asserting, so this holds
+      even with assertions stripped under `-O`. The Claude's-Discretion ruling in `15-CONTEXT.md`
+      made executable: a read failure must never collapse into an `absent` finding, and must never
+      crash the inventory build (WR-09).
     - `signature_ambiguous` -- a component declared `one`-cardinality resolved to two or more
       paths. `15-RESEARCH.md` Pitfall 1 names the exact failure this exists to prevent: a signature
       loose enough to match several files, with a discovery function silently picking the first it
@@ -30,8 +34,9 @@ check enforcing that this module scope carries no discovery call above the decla
 
 Every resolver is scoped to `src/hayes_verify/`, `schemas/`, `contracts/` and `generated/` -- never
 the repository root, which would sweep the repository's own untracked, unrelated Wave 2D paths
-(T-1-11). Every resolver that walks the tree asserts its own enumerated search space is non-empty
-before it may report a zero-match result, so "no candidate files exist" and "no candidate file
+(T-1-11). Every resolver that walks the tree checks its own enumerated search space is non-empty
+before it may report a zero-match result, returning an explicit `SEARCH_SPACE_EMPTY`-prefixed
+`search_error` rather than asserting, so "no candidate files exist" and "no candidate file
 matched" are never silently the same answer.
 
 `tests/test_demo0_component_discovery.py` names the gate for each control:
@@ -41,7 +46,11 @@ matched" are never silently the same answer.
 `::test_a_failed_search_is_unresolved_and_never_absent`,
 `::test_a_zero_match_search_records_what_it_searched_for`,
 `::test_every_search_space_is_non_empty_before_a_zero_match_is_reported`,
-`::test_the_declared_table_is_not_derived_from_a_discovery_pass`.
+`::test_the_declared_table_is_not_derived_from_a_discovery_pass`,
+`::test_an_unreadable_symbol_file_is_unresolved_not_absent`,
+`::test_a_non_utf8_file_is_unresolved_not_a_crash`,
+`::test_an_unreadable_folded_sibling_is_unresolved_not_absent`,
+`::test_an_empty_search_space_is_unresolved_even_without_assertions`.
 """
 
 from __future__ import annotations
@@ -63,6 +72,14 @@ FOLDED_INTO_SIBLING: Final[str] = "folded-into-sibling"
 ABSENT: Final[str] = "absent"
 UNRESOLVED: Final[str] = "unresolved"
 SIGNATURE_AMBIGUOUS: Final[str] = "signature_ambiguous"
+
+# `search_error` prefix a resolver uses when its own enumerated search space (the files it would
+# walk) is empty -- as opposed to a non-empty search space that simply matched nothing. Replaces
+# the bare truthiness guards every resolver used to carry (an AssertionError-raising `if not
+# files` shape): those guards are stripped under `-O`, and `discover_component` did not catch
+# that exception when it fired (WR-09 / T-15-183). Every resolver below returns this explicit
+# error, checked rather than raised.
+SEARCH_SPACE_EMPTY: Final[str] = "SEARCH_SPACE_EMPTY"
 
 COMPONENT_STATUSES: Final[tuple[str, ...]] = (
     FOUND,
@@ -437,10 +454,13 @@ def _dotted_module(path: Path, repository_root: Path) -> str:
 
 
 def _defines_symbol(path: Path, symbol: str) -> bool:
-    try:
-        text = path.read_text(encoding="utf-8")
-    except OSError:
-        return False
+    """Whether `path` defines `symbol` at module scope. A read failure (`OSError`, e.g. an
+    unreadable file, or `UnicodeDecodeError`, e.g. a non-UTF-8 file) is deliberately NOT caught
+    here -- it propagates to the caller, which propagates in turn to `discover_component`'s own
+    `except (OSError, ValueError)` handler, so the search reports `unresolved` rather than
+    silently reading as "does not define" and collapsing the whole component into `absent`
+    (WR-09 / T-15-181)."""
+    text = path.read_text(encoding="utf-8")
     pattern = re.compile(rf"^(def|class)\s+{re.escape(symbol)}\b", re.MULTILINE)
     return pattern.search(text) is not None
 
@@ -503,15 +523,20 @@ def _resolve_module_symbol(
 ) -> tuple[tuple[str, ...], str | None, tuple[str, ...]]:
     base = repository_root / "src" / "hayes_verify"
     files = _python_files(base)
-    assert files, "module-symbol search space empty under src/hayes_verify -- vacuous derivation"
     commands: tuple[str, ...] = ("walk src/hayes_verify/**/*.py",)
+    if not files:
+        return (
+            (),
+            f"{SEARCH_SPACE_EMPTY}: module-symbol search space empty under src/hayes_verify",
+            commands,
+        )
 
     if signature.entry_point_script is not None:
         pyproject = repository_root / "pyproject.toml"
         commands += (f"read pyproject.toml [project.scripts] {signature.entry_point_script}",)
         try:
             text = pyproject.read_text(encoding="utf-8")
-        except OSError as exc:
+        except (OSError, ValueError) as exc:
             return (), f"{type(exc).__name__}: {exc} reading pyproject.toml", commands
         target = _parse_script_entry(text, signature.entry_point_script)
         if target is None:
@@ -541,7 +566,7 @@ def _resolve_module_symbol(
             for p in files:
                 try:
                     text = p.read_text(encoding="utf-8")
-                except OSError as exc:
+                except (OSError, ValueError) as exc:
                     return (), f"{type(exc).__name__}: {exc} while reading {p}", commands
                 if token in text:
                     content_matches.add(p)
@@ -555,7 +580,7 @@ def _resolve_module_symbol(
             for p in scoped_files:
                 try:
                     text = p.read_text(encoding="utf-8")
-                except OSError as exc:
+                except (OSError, ValueError) as exc:
                     return (), f"{type(exc).__name__}: {exc} while reading {p}", commands
                 if signature.scoped_content_token in text:
                     scoped_matches.add(p)
@@ -575,7 +600,7 @@ def _resolve_module_symbol(
         commands += (f"filter to modules imported by {signature.imported_by}",)
         try:
             importer_text = importer.read_text(encoding="utf-8")
-        except OSError as exc:
+        except (OSError, ValueError) as exc:
             return (), f"{type(exc).__name__}: {exc} reading {signature.imported_by}", commands
         filtered = []
         for p in matches:
@@ -599,13 +624,17 @@ def _resolve_schema_id(
         base = repository_root / d
         if base.is_dir():
             files.extend(sorted(base.rglob("*.schema.json")))
-    assert files, f"schema-id search space empty under {dirs} -- vacuous derivation"
     commands = tuple(f'walk {d}/**/*.schema.json for "$id"' for d in dirs)
+    if not files:
+        return (), f"{SEARCH_SPACE_EMPTY}: schema-id search space empty under {dirs}", commands
     matches: list[Path] = []
     for p in files:
         try:
             parsed = json.loads(p.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
+        except (OSError, ValueError) as exc:
+            # ValueError covers both json.JSONDecodeError (malformed JSON) and
+            # UnicodeDecodeError (a non-UTF-8 file) -- both are "the search itself failed", never
+            # a zero-match result (WR-09 / T-15-182).
             return (), f"{type(exc).__name__}: {exc} while reading {p}", commands
         schema_id = parsed.get("$id") if isinstance(parsed, dict) else None
         if not isinstance(schema_id, str):
@@ -632,7 +661,9 @@ def _resolve_registry_key(
         base = repository_root / d
         if base.is_dir():
             files.extend(sorted(base.rglob("*.json")))
-    assert files, f"registry-key search space empty under {dirs} -- vacuous derivation"
+    if not files:
+        commands = tuple(f"walk {d}/**/*.json" for d in dirs)
+        return (), f"{SEARCH_SPACE_EMPTY}: registry-key search space empty under {dirs}", commands
     if signature.filename_stem is not None:
         stem = signature.filename_stem
         commands = tuple(f"walk {d}/**/*.json matching stem == {stem!r}" for d in dirs)
@@ -645,7 +676,7 @@ def _resolve_registry_key(
     for p in files:
         try:
             parsed = json.loads(p.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
+        except (OSError, ValueError) as exc:
             return (), f"{type(exc).__name__}: {exc} while reading {p}", commands
         if isinstance(parsed, dict) and all(k in parsed for k in keys):
             matches.append(p)
@@ -661,9 +692,11 @@ def _resolve_directory_shape(
     if not base.is_dir():
         return (), None, commands
     files = tuple(sorted(base.glob("*.py")))
-    assert files, (
-        f"directory-shape search space empty under {signature.directory} -- vacuous derivation"
-    )
+    if not files:
+        error = f"{SEARCH_SPACE_EMPTY}: directory-shape search space empty under " + str(
+            signature.directory
+        )
+        return (), error, commands
     siblings = [p for p in files if p.name != "__init__.py"]
     if len(siblings) >= (signature.min_sibling_modules or 1):
         return (_relpath(base, repository_root),), None, commands
@@ -679,14 +712,15 @@ def _resolve_file_content(
         base = repository_root / d
         if base.is_dir():
             files.extend(sorted(base.rglob("*.json")))
-    assert files, f"file-content search space empty under {dirs} -- vacuous derivation"
     key, value = signature.content_key, signature.content_value
     commands = tuple(f"walk {d}/**/*.json for {key} == {value!r}" for d in dirs)
+    if not files:
+        return (), f"{SEARCH_SPACE_EMPTY}: file-content search space empty under {dirs}", commands
     matches: list[Path] = []
     for p in files:
         try:
             parsed = json.loads(p.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
+        except (OSError, ValueError) as exc:
             return (), f"{type(exc).__name__}: {exc} while reading {p}", commands
         if isinstance(parsed, dict) and parsed.get(key) == value:
             matches.append(p)
@@ -703,8 +737,9 @@ def _resolve_filename(
         base = repository_root / d
         if base.is_dir():
             all_files.extend(p for p in base.rglob("*") if p.is_file())
-    assert all_files, f"filename search space empty under {dirs} -- vacuous derivation"
     commands = tuple(f"walk {d}/** matching glob {signature.filename_glob!r}" for d in dirs)
+    if not all_files:
+        return (), f"{SEARCH_SPACE_EMPTY}: filename search space empty under {dirs}", commands
     matches: list[Path] = []
     for d in dirs:
         base = repository_root / d
@@ -721,8 +756,9 @@ def _resolve_source_token(
     files: list[Path] = []
     for d in dirs:
         files.extend(_python_files(repository_root / d))
-    assert files, f"source-token search space empty under {dirs} -- vacuous derivation"
     commands = tuple(f"grep -r {signature.token!r} {d}/**/*.py" for d in dirs)
+    if not files:
+        return (), f"{SEARCH_SPACE_EMPTY}: source-token search space empty under {dirs}", commands
     exclude = set(signature.exclude_paths or ())
     matches: list[str] = []
     for p in files:
@@ -731,7 +767,7 @@ def _resolve_source_token(
             continue
         try:
             text = p.read_text(encoding="utf-8")
-        except OSError as exc:
+        except (OSError, ValueError) as exc:
             return (), f"{type(exc).__name__}: {exc} while reading {p}", commands
         if signature.token in text:
             matches.append(rel)
@@ -758,11 +794,13 @@ def discover_component(declaration: ComponentDeclaration, *, repository_root: Pa
     resolver = _RESOLVERS[declaration.signature_kind]
     try:
         paths, search_error, search_commands = resolver(declaration.signature, repository_root)
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, ValueError) as exc:
         # A resolver that raises rather than returning a handled error tuple is the same "the
         # search itself failed" condition its internal try/except blocks already convert --
         # caught here too so a monkeypatched or future resolver can never bypass the
-        # never-collapse-into-absent rule by raising instead of returning.
+        # never-collapse-into-absent rule by raising instead of returning. `ValueError` covers
+        # both `json.JSONDecodeError` (malformed JSON) and `UnicodeDecodeError` (a non-UTF-8
+        # file) -- both are subclasses of `ValueError` (WR-09 / T-15-182).
         paths, search_error, search_commands = (), f"{type(exc).__name__}: {exc}", ()
 
     result: dict = {
@@ -794,8 +832,17 @@ def discover_component(declaration: ComponentDeclaration, *, repository_root: Pa
                     for rel in sibling_result["discovered_paths"]:
                         try:
                             text = (repository_root / rel).read_text(encoding="utf-8")
-                        except OSError:
-                            continue
+                        except (OSError, ValueError) as exc:
+                            # A read failure on the folded-sibling candidate is the same "the
+                            # search itself failed" condition as any other resolver read -- it
+                            # must report `unresolved`, never silently `continue` past it into an
+                            # `absent` finding for the folded component (WR-09 / T-15-181).
+                            result["status"] = UNRESOLVED
+                            result["search_error"] = (
+                                f"{type(exc).__name__}: {exc} while reading folded-sibling "
+                                f"candidate {rel}"
+                            )
+                            return result
                         if token in text:
                             carries_token = True
                             break

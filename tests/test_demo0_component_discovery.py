@@ -167,10 +167,11 @@ def test_a_zero_match_search_records_what_it_searched_for() -> None:
 def test_every_search_space_is_non_empty_before_a_zero_match_is_reported() -> None:
     """T-15-49's enforcing check, plus the per-resolver house vacuous-derivation guard Task 2
     requires. Drives each declared component's own resolver directly against the real tree and
-    asserts it returns a non-empty `search_commands` with no `search_error` -- the internal
-    `assert files, "... -- vacuous derivation"` guards inside every `_resolve_*` function would
-    themselves raise `AssertionError` (failing this test) if any resolver's enumerated search
-    space were empty while still trying to report a zero-match result."""
+    asserts it returns a non-empty `search_commands` with no `search_error` -- every `_resolve_*`
+    function returns an explicit `SEARCH_SPACE_EMPTY`-prefixed `search_error` (checked, not
+    asserted, so it survives `-O`) if its own enumerated search space is empty; a non-`None`
+    `search_error` here would mean the real tree's search space collapsed to empty, which this
+    test would catch immediately (WR-09 / T-15-183)."""
     for declaration in demo0_component_discovery.DECLARED_COMPONENTS:
         resolver = demo0_component_discovery._RESOLVERS[declaration.signature_kind]
         paths, search_error, search_commands = resolver(declaration.signature, _REPO_ROOT)
@@ -205,3 +206,125 @@ def test_the_declared_table_is_not_derived_from_a_discovery_pass() -> None:
         assert call not in prefix, (
             f"found a call to {call} above the DECLARED_COMPONENTS assignment"
         )
+
+
+# ---- WR-09 (gap-closure plan 15-14): read failures are unresolved, never absent, never a crash ---
+
+
+def test_an_unreadable_symbol_file_is_unresolved_not_absent(monkeypatch) -> None:
+    """T-15-181's enforcing check. `_defines_symbol` on a path whose read raises `OSError` must
+    propagate the exception -- not swallow it and report "does not define" -- so a component whose
+    canonical file happens to be unreadable is never silently recorded `absent`. Only the one
+    target path is made to fail; every other file this run touches reads normally, so the fixture
+    proves the propagation, not a blanket outage."""
+    target = (_REPO_ROOT / "src" / "hayes_verify" / "orchestration.py").resolve()
+    original_read_text = Path.read_text
+
+    def _flaky_read_text(self, *args, **kwargs):
+        if self.resolve() == target:
+            raise OSError("synthetic unreadable file for WR-09")
+        return original_read_text(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", _flaky_read_text)
+
+    declaration = next(
+        decl for decl in demo0_component_discovery.DECLARED_COMPONENTS if decl.spec_item == 2
+    )
+    result = demo0_component_discovery.discover_component(declaration, repository_root=_REPO_ROOT)
+    assert result["status"] == demo0_component_discovery.UNRESOLVED
+    assert result["search_error"], "search_error must be a non-empty string on a failed read"
+    assert result["status"] != demo0_component_discovery.ABSENT
+
+
+def test_a_non_utf8_file_is_unresolved_not_a_crash(tmp_path, monkeypatch) -> None:
+    """T-15-182's enforcing check, two legs. Leg A mirrors
+    `test_a_failed_search_is_unresolved_and_never_absent`'s existing `_RESOLVERS` monkeypatch, but
+    raises `UnicodeDecodeError` instead of `OSError`, proving `discover_component`'s own catch
+    widened beyond `OSError`. Leg B drives a real non-UTF-8 file through the `source_token`
+    resolver against a synthetic `tmp_path` tree, so the propagation is proven against an actual
+    decode failure, not only a monkeypatched one."""
+
+    def _raise(_signature, _repository_root):
+        raise UnicodeDecodeError("utf-8", b"\xff", 0, 1, "synthetic invalid byte for WR-09")
+
+    monkeypatch.setitem(demo0_component_discovery._RESOLVERS, "schema_id", _raise)
+    declaration = next(
+        decl
+        for decl in demo0_component_discovery.DECLARED_COMPONENTS
+        if decl.signature_kind == "schema_id"
+    )
+    result = demo0_component_discovery.discover_component(declaration, repository_root=_REPO_ROOT)
+    assert result["status"] == demo0_component_discovery.UNRESOLVED
+    assert result["search_error"], "search_error must be a non-empty string on a decode failure"
+    assert result["status"] != demo0_component_discovery.ABSENT
+
+    src_dir = tmp_path / "src" / "hayes_verify"
+    src_dir.mkdir(parents=True)
+    (src_dir / "bad_encoding.py").write_bytes(b"\xff\xfe marker in bytes that are not utf-8")
+    synthetic = demo0_component_discovery.ComponentDeclaration(
+        spec_item=-3,
+        spec_phrase="synthetic non-utf8 component (test-only, not one of the 17)",
+        signature_kind="source_token",
+        signature=demo0_component_discovery.Signature(
+            token="marker", token_dirs=("src/hayes_verify",)
+        ),
+        cardinality="one",
+        declared_paths=(),
+        folded_into=None,
+        notes="synthetic, exercises the non-utf8 read-failure arm against a scratch tree",
+    )
+    synthetic_result = demo0_component_discovery.discover_component(
+        synthetic, repository_root=tmp_path
+    )
+    assert synthetic_result["status"] == demo0_component_discovery.UNRESOLVED
+    assert synthetic_result["search_error"], "search_error must be set on a real decode failure"
+    assert synthetic_result["status"] != demo0_component_discovery.ABSENT
+
+
+def test_an_unreadable_folded_sibling_is_unresolved_not_absent(monkeypatch) -> None:
+    """T-15-181's second enforcing check. Component 3 (onboarding/current-policy applicability)
+    folds into component 2 (orchestration). Component 2's own resolution reads
+    `orchestration.py` once (to confirm it defines the symbol); the folded-sibling check reads it
+    again to test for the folded token. Only that *second* read is made to fail, so the sibling's
+    own resolution still succeeds and the failure is isolated to the folded-sibling check itself."""
+    target = (_REPO_ROOT / "src" / "hayes_verify" / "orchestration.py").resolve()
+    original_read_text = Path.read_text
+    calls = {"n": 0}
+
+    def _flaky_read_text(self, *args, **kwargs):
+        if self.resolve() == target:
+            calls["n"] += 1
+            if calls["n"] > 1:
+                raise OSError("synthetic unreadable sibling for WR-09")
+        return original_read_text(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", _flaky_read_text)
+
+    declaration = next(
+        decl for decl in demo0_component_discovery.DECLARED_COMPONENTS if decl.spec_item == 3
+    )
+    result = demo0_component_discovery.discover_component(declaration, repository_root=_REPO_ROOT)
+    assert result["status"] == demo0_component_discovery.UNRESOLVED
+    assert result["search_error"], "search_error must name the unreadable sibling"
+    assert "orchestration.py" in result["search_error"]
+    assert result["status"] != demo0_component_discovery.ABSENT
+
+
+def test_an_empty_search_space_is_unresolved_even_without_assertions(monkeypatch) -> None:
+    """T-15-183's enforcing check. With `_python_files` monkeypatched to enumerate nothing, the
+    `module_symbol` resolver's internal `assert files, "..."` guard would (on current code) raise
+    `AssertionError`, which `discover_component` does not catch -- crashing the build, not
+    reporting `unresolved`. After the fix the resolver returns an explicit
+    `SEARCH_SPACE_EMPTY`-prefixed `search_error` instead of asserting, so this holds even when
+    assertions are stripped under `-O`."""
+    monkeypatch.setattr(demo0_component_discovery, "_python_files", lambda base: ())
+
+    declaration = next(
+        decl for decl in demo0_component_discovery.DECLARED_COMPONENTS if decl.spec_item == 4
+    )
+    result = demo0_component_discovery.discover_component(declaration, repository_root=_REPO_ROOT)
+    assert result["status"] == demo0_component_discovery.UNRESOLVED
+    assert result["search_error"], "search_error must be set when the search space is empty"
+    assert result["search_error"].startswith(demo0_component_discovery.SEARCH_SPACE_EMPTY), (
+        result["search_error"]
+    )

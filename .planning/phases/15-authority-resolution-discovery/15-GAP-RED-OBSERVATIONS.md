@@ -1475,3 +1475,68 @@ PM-11b -> BLOCKED | POPULATION_CATALOG_MALFORMED: catalog entries without a usab
 
 `tests/test_demo0_population_gate.py` (10 tests) and `tests/test_portfolio_enforced_claim_gate.py`
 (14 tests) both remain green after these changes, confirmed separately.
+
+## Plan 15-14
+
+### Task 1
+
+Command run against the unfixed `src/hayes_verify/demo0_component_discovery.py`:
+
+```
+$ ./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_component_discovery.py --basetemp=.pytest-temp -k "unreadable_symbol or non_utf8 or unreadable_folded_sibling or empty_search_space_is_unresolved"
+```
+
+All four new tests failed, each on the behavioural assertion (not on a missing name/attribute):
+
+```
+FFFF                                                                     [100%]
+================================== FAILURES ===================================
+___________ test_an_unreadable_symbol_file_is_unresolved_not_absent ___________
+    result = demo0_component_discovery.discover_component(declaration, repository_root=_REPO_ROOT)
+>   assert result["status"] == demo0_component_discovery.UNRESOLVED
+E   AssertionError: assert 'absent' == 'unresolved'
+E
+E     - unresolved
+E     + absent
+tests\test_demo0_component_discovery.py:233: AssertionError
+_______________ test_a_non_utf8_file_is_unresolved_not_a_crash ________________
+    monkeypatch.setitem(demo0_component_discovery._RESOLVERS, "schema_id", _raise)
+    ...
+>   result = demo0_component_discovery.discover_component(declaration, repository_root=_REPO_ROOT)
+src\hayes_verify\demo0_component_discovery.py:760: in discover_component
+    paths, search_error, search_commands = resolver(declaration.signature, repository_root)
+    def _raise(_signature, _repository_root):
+>       raise UnicodeDecodeError("utf-8", b"\xff", 0, 1, "synthetic invalid byte for WR-09")
+E   UnicodeDecodeError: 'utf-8' codec can't decode byte 0xff in position 0: synthetic invalid byte for WR-09
+tests\test_demo0_component_discovery.py:247: UnicodeDecodeError
+_________ test_an_unreadable_folded_sibling_is_unresolved_not_absent __________
+    result = demo0_component_discovery.discover_component(declaration, repository_root=_REPO_ROOT)
+>   assert result["status"] == demo0_component_discovery.UNRESOLVED
+E   AssertionError: assert 'absent' == 'unresolved'
+E
+E     - unresolved
+E     + absent
+tests\test_demo0_component_discovery.py:306: AssertionError
+______ test_an_empty_search_space_is_unresolved_even_without_assertions _______
+    monkeypatch.setattr(demo0_component_discovery, "_python_files", lambda base: ())
+    ...
+>   result = demo0_component_discovery.discover_component(declaration, repository_root=_REPO_ROOT)
+src\hayes_verify\demo0_component_discovery.py:760: in discover_component
+    paths, search_error, search_commands = resolver(declaration.signature, repository_root)
+    def _resolve_module_symbol(...):
+        files = _python_files(base)
+>       assert files, "module-symbol search space empty under src/hayes_verify -- vacuous derivation"
+               ^^^^^
+E   AssertionError: module-symbol search space empty under src/hayes_verify -- vacuous derivation
+src\hayes_verify\demo0_component_discovery.py:506: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_component_discovery.py::test_an_unreadable_symbol_file_is_unresolved_not_absent
+FAILED tests/test_demo0_component_discovery.py::test_a_non_utf8_file_is_unresolved_not_a_crash
+FAILED tests/test_demo0_component_discovery.py::test_an_unreadable_folded_sibling_is_unresolved_not_absent
+FAILED tests/test_demo0_component_discovery.py::test_an_empty_search_space_is_unresolved_even_without_assertions
+4 failed, 7 deselected in 0.22s
+```
+
+Each failure is a genuine behavioural mismatch (`absent` recorded instead of `unresolved`, or an
+uncaught `UnicodeDecodeError`/`AssertionError` escaping `discover_component`), not a
+missing-name/`TypeError`/`ImportError` shape failure.

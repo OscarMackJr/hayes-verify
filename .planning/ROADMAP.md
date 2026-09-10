@@ -613,7 +613,40 @@ has no dependency within v3.0 itself)
      consumer manifest, published AA4 authorities, AA4 candidates, readiness certifications, and
      the one-run authorization model -- with each marked absent where it is genuinely absent rather
      than assumed present at a historical path.
-**Plans**: TBD
+**Plans**: 9 plans, 9 sequential waves (concurrent pytest is unsafe in this tree --
+`addopts = "--basetemp=.pytest-temp"` is a fixed path, so every plan owns its own wave).
+Full-suite budget: exactly one run, at the phase gate in plan `15-09`.
+
+Plans:
+- [ ] 15-01-PLAN.md -- AUTH-01: the hardened six-verb read-only git reader
+      (`demo0_git_reader.py`), driven against both repository roots, with the
+      `commit_drift_from_pin` non-vacuity leg and the D15-18 `describe` argv pin (wave 1)
+- [ ] 15-02-PLAN.md -- AUTH-02: the four-state publication classifier, its seven-row decision
+      table pinned to seven distinct reasons, D15-07's draft override pinned to the one live
+      `../ems` collision, and the `ACTIVATED` emptiness test paired with its reachability leg
+      (wave 2)
+- [ ] 15-03-PLAN.md -- AUTH-02: the eligibility-authority admission gate, with the mandated RED
+      observed against D15-10's two real untracked EMS onboarding files **before** the gate
+      exists and recorded verbatim in `15-RED-OBSERVATIONS.md` (wave 3)
+- [ ] 15-04-PLAN.md -- AUTH-03: the fail-closed 80-control population gate, eight refusal codes
+      in one ordered constant, positive path proved against the real catalog with the count
+      corroborated by `wave2d/scope.json`'s own `scope_count` (wave 4)
+- [ ] 15-05-PLAN.md -- AUTH-03: the PM-01..PM-09 mutation-kill harness and `15-MUTATION-LEDGER.md`
+      -- field absence and field emptiness as distinct operators (D15-08), corroborator
+      disagreement as its own arm (D15-17), nine distinct message substrings (wave 5)
+- [ ] 15-06-PLAN.md -- AUTH-04: signature-based discovery of all 17 spec section 4 components,
+      the D15-16 resolution of components 2/9/12/16 by recorded search, and
+      `15-COMPONENT-INVENTORY.md` carrying the 17-vs-14 reconciliation and the `UNRESOLVED`
+      fourth-state record (wave 6)
+- [ ] 15-07-PLAN.md -- the authority-record schema with a negative control per structural
+      constraint, plus `tests/test_demo0_phase_governance.py` making the T-1-28 interpreter
+      binding a gate rather than a claim (wave 7)
+- [ ] 15-08-PLAN.md -- D15-13's standalone precursor `generated/demo/demo_0_authority_record.json`,
+      composed from the five `demo0_*` modules, with a no-placeholder sweep and internal-consistency
+      checks that do not go red when `../ems` advances (wave 8)
+- [ ] 15-09-PLAN.md -- D15-12's enforced-claim gate widening (all four loci in one commit),
+      `15-AUTHORITY-DECISIONS.md`, and the phase's single full-suite run reconciled
+      arithmetically against the standing 1362-passed/1-failed baseline (wave 9)
 
 ### Phase 16: Control Support Matrix
 **Goal**: `demo_0_control_support_matrix.json` carries exactly one row per current EMS control,

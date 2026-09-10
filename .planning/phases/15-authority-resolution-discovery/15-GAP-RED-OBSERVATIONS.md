@@ -2690,3 +2690,48 @@ All three runs' `N deselected` lines confirm the `-k` selectors picked exactly t
 tests. None failed with a `TypeError`/`AttributeError` on a not-yet-existing symbol -- each
 computed a real `sources` dict and failed comparing its own `read_mode` field, which is the
 defect GC-IN-03 names.
+
+## Plan 15-20
+
+### Task 1 -- GC-WR-09 RED
+
+Command: `./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_git_reader.py -k
+roots_resolve_from_this_file --basetemp=.pytest-temp`
+
+```
+F                                                                        [100%]
+================================== FAILURES ===================================
+____ test_the_repository_roots_resolve_from_this_file_not_the_process_cwd _____
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001780D002450>
+tmp_path = WindowsPath('C:/temp/standars/hayes-verify/.pytest-temp/test_the_repository_roots_reso0')
+
+    def test_the_repository_roots_resolve_from_this_file_not_the_process_cwd(monkeypatch, tmp_path):
+        """GC-WR-09: `_HAYES_ROOT`/`_EMS_ROOT` predate `diff_base` and were still `Path(".")` /
+        `Path("../ems")` -- resolved against whatever directory pytest happened to be launched from,
+        exactly the anti-pattern `test_demo0_source_classifier.py`'s own module docstring names.
+        `monkeypatch.chdir(tmp_path)` proves the defect directly: on the unfixed module, `Path(".")`
+        resolves to `tmp_path`, not this repository, so the first assertion below fails with a real
+        `AssertionError` computed from the mismatched roots -- not a missing symbol."""
+        monkeypatch.chdir(tmp_path)
+        repository_root = Path(__file__).resolve().parents[1]
+
+>       assert _HAYES_ROOT.resolve() == repository_root
+E       AssertionError: assert WindowsPath('C:/temp/standars/hayes-verify/.pytest-temp/test_the_repository_roots_reso0') == WindowsPath('C:/temp/standars/hayes-verify')
+E        +  where WindowsPath('C:/temp/standars/hayes-verify/.pytest-temp/test_the_repository_roots_reso0') = resolve()
+E        +    where resolve = WindowsPath('.').resolve
+
+C:\temp\standars\hayes-verify\tests\test_demo0_git_reader.py:159: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_git_reader.py::test_the_repository_roots_resolve_from_this_file_not_the_process_cwd
+1 failed, 22 deselected in 0.16s
+```
+
+`1 failed, 22 deselected` confirms the `-k roots_resolve_from_this_file` selector picked exactly
+the one intended test. The failure is a real `AssertionError` comparing two computed `WindowsPath`
+values -- `_HAYES_ROOT.resolve()` under the chdir'd cwd (`.pytest-temp/...`) against this file's
+own resolved parent (the real repository root) -- never a `TypeError`/`AttributeError` on a
+missing symbol. This is the cwd-dependence defect GC-WR-09 names: proof by demonstrating a
+different resolution from a different cwd, not merely that a constant changed.
+
+### Task 2 -- GC-IN-01 / path echo RED

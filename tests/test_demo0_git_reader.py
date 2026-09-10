@@ -142,6 +142,27 @@ def _scratch_repository(tmp_path: Path) -> Path:
 
 
 # ---------------------------------------------------------------------------------------------
+# GC-WR-09: the repository roots resolve from this file, never the process cwd
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_repository_roots_resolve_from_this_file_not_the_process_cwd(monkeypatch, tmp_path):
+    """GC-WR-09: `_HAYES_ROOT`/`_EMS_ROOT` predate `diff_base` and were still a bare current-
+    directory literal and a bare `../ems` literal -- resolved against whatever directory pytest
+    happened to be launched from, exactly the anti-pattern `test_demo0_source_classifier.py`'s own
+    module docstring names. `monkeypatch.chdir(tmp_path)` proves the defect directly: on the
+    unfixed module, the bare current-directory literal resolves to `tmp_path`, not this
+    repository, so the first assertion below fails with a real `AssertionError` computed from the
+    mismatched roots -- not a missing symbol."""
+    monkeypatch.chdir(tmp_path)
+    repository_root = Path(__file__).resolve().parents[1]
+
+    assert _HAYES_ROOT.resolve() == repository_root
+    assert _EMS_ROOT.resolve() == (repository_root / "../ems").resolve()
+    assert resolve_head_commit(repository_root=_HAYES_ROOT)["provider_error"] is None
+
+
+# ---------------------------------------------------------------------------------------------
 # T-15-05: the verb allowlist
 # ---------------------------------------------------------------------------------------------
 

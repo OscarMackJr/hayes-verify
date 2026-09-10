@@ -628,7 +628,7 @@ Plans:
 - [x] 15-03-PLAN.md -- AUTH-02: the eligibility-authority admission gate, with the mandated RED
       observed against D15-10's two real untracked EMS onboarding files **before** the gate
       exists and recorded verbatim in `15-RED-OBSERVATIONS.md` (wave 3)
-- [ ] 15-04-PLAN.md -- AUTH-03: the fail-closed 80-control population gate, eight refusal codes
+- [x] 15-04-PLAN.md -- AUTH-03: the fail-closed 80-control population gate, eight refusal codes
       in one ordered constant, positive path proved against the real catalog with the count
       corroborated by `wave2d/scope.json`'s own `scope_count` (wave 4)
 - [ ] 15-05-PLAN.md -- AUTH-03: the PM-01..PM-09 mutation-kill harness and `15-MUTATION-LEDGER.md`

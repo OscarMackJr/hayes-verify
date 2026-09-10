@@ -75,13 +75,16 @@ CLASSIFICATION_REASONS: Final[frozenset[str]] = frozenset(
     }
 )
 
-# Matches "_draft" or ".draft" as a whole path-segment-or-suffix token immediately before the
-# final extension, a directory boundary, or the end of the basename -- never a bare substring.
-# 15-RESEARCH.md § Decision-by-Decision Guidance #6, hand-checked against both named cases at
-# research time. `is_draft_named` below is what tests/test_demo0_source_classifier.py's
-# test_the_draft_matcher_demotes_the_real_ems_collision_by_name and
-# test_the_draft_matcher_does_not_fire_on_unrelated_names actually exercise this regex through.
-_DRAFT_NAME_RE: Final[re.Pattern[str]] = re.compile(r"(?:^|[_./])draft(?:[_.]|$)", re.IGNORECASE)
+# Matches "_draft", ".draft" or "-draft" (WR-10) as a whole path-segment-or-suffix token
+# immediately before the final extension, a directory boundary, or the end of the basename --
+# never a bare substring. 15-RESEARCH.md § Decision-by-Decision Guidance #6, hand-checked against
+# both named cases at research time. `is_draft_named` below is what
+# tests/test_demo0_source_classifier.py's test_the_draft_matcher_demotes_the_real_ems_collision_by_
+# name, test_the_draft_matcher_does_not_fire_on_unrelated_names, and (WR-10's hyphenated forms)
+# test_the_draft_matcher_catches_hyphenated_draft_forms actually exercise this regex through.
+_DRAFT_NAME_RE: Final[re.Pattern[str]] = re.compile(
+    r"(?:^|[_.\-/])draft(?:[_.\-]|$)", re.IGNORECASE
+)
 
 
 def is_draft_named(path: str) -> bool:
@@ -269,19 +272,47 @@ def classify_from_git_state(
     activation_record_git_state: dict | None = None,
 ) -> dict:
     """Thin adapter translating plan `15-01`'s `path_git_state`-shaped dict into
-    `classify_source`'s six booleans, deriving `draft_named` from `is_draft_named(path)` and
-    `read_failed` from `git_state["provider_error"] is not None`. Kept separate from
-    `classify_source` itself so a synthetic test caller can drive the classifier directly without
-    constructing a git-state dict at all. Passes `path` through as `classify_source`'s
-    `source_path`, so an activation record's `activated_source_path` is always matched against the
-    exact path this call is classifying (T-15-121)."""
+    `classify_source`'s six booleans, deriving `draft_named` from `is_draft_named(path)`. Kept
+    separate from `classify_source` itself so a synthetic test caller can drive the classifier
+    directly without constructing a git-state dict at all. Passes `path` through as
+    `classify_source`'s `source_path`, so an activation record's `activated_source_path` is always
+    matched against the exact path this call is classifying (T-15-121).
+
+    WR-01: an unmeasured git fact is a read failure, never a clean one. `read_failed` is `True`
+    whenever any of `exists`/`tracked`/`modified`/`ignored`/`provider_error` is absent from
+    `git_state`, whenever any of the first four is not exactly a `bool` (in particular, `None`
+    never silently coerces to `False`), or whenever `provider_error` is not `None` -- never a
+    `KeyError` escaping to the caller, and never a truthy or falsy guess standing in for an
+    unmeasured fact. `classify_source`'s own row 1 (`read_failed`) dominates every other row, so
+    the four facts are passed through as `False` placeholders whenever `read_failed` is `True`;
+    their value is never consulted by `classify_source` in that case."""
+    required_keys = ("exists", "tracked", "modified", "ignored", "provider_error")
+    missing_key = any(key not in git_state for key in required_keys)
+
+    fact_keys = ("exists", "tracked", "modified", "ignored")
+    non_bool_fact = any(
+        key in git_state and not isinstance(git_state[key], bool) for key in fact_keys
+    )
+
+    provider_error_set = "provider_error" in git_state and git_state["provider_error"] is not None
+
+    read_failed = missing_key or non_bool_fact or provider_error_set
+
+    if read_failed:
+        exists = tracked = modified = ignored = False
+    else:
+        exists = git_state["exists"]
+        tracked = git_state["tracked"]
+        modified = git_state["modified"]
+        ignored = git_state["ignored"]
+
     return classify_source(
-        exists=bool(git_state["exists"]),
-        tracked=bool(git_state["tracked"]),
-        modified=bool(git_state["modified"]),
-        ignored=bool(git_state["ignored"]),
+        exists=exists,
+        tracked=tracked,
+        modified=modified,
+        ignored=ignored,
         draft_named=is_draft_named(path),
-        read_failed=git_state["provider_error"] is not None,
+        read_failed=read_failed,
         activation_record=activation_record,
         source_path=path,
         activation_record_git_state=activation_record_git_state,
@@ -298,39 +329,46 @@ def classify_from_git_state(
 # test_the_admission_gate_reads_its_admissible_set_from_the_declared_constant's own subject.
 ADMISSIBLE_AUTHORITY_CLASSIFICATIONS: Final[frozenset[str]] = frozenset({PUBLISHED, ACTIVATED})
 
-# Four refusal/admission reason codes, one per arm of eligibility_authority_admission's precedence
+# Five refusal/admission reason codes, one per arm of eligibility_authority_admission's precedence
 # order, each equal to its own name so a recorded reason is self-describing without a lookup.
+AUTHORITY_REFUSED_UNNAMED_SOURCE: Final[str] = "AUTHORITY_REFUSED_UNNAMED_SOURCE"
 AUTHORITY_REFUSED_UNKNOWN_CLASSIFICATION: Final[str] = "AUTHORITY_REFUSED_UNKNOWN_CLASSIFICATION"
 AUTHORITY_REFUSED_CANDIDATE_SOURCE: Final[str] = "AUTHORITY_REFUSED_CANDIDATE_SOURCE"
 AUTHORITY_REFUSED_UNRESOLVED_SOURCE: Final[str] = "AUTHORITY_REFUSED_UNRESOLVED_SOURCE"
 AUTHORITY_ADMITTED: Final[str] = "AUTHORITY_ADMITTED"
 
 
-def eligibility_authority_admission(classification: str, *, source_path: str) -> dict:
+def eligibility_authority_admission(classification: object, *, source_path: object) -> dict:
     """The gate a row builder must pass a source's publication classification through before that
     source may raise any row to `demo_eligible = true` -- Phase 16's row builder (CTRL-03)
     consumes this function; it does not reimplement it.
 
-    Four arms, in precedence order, first match wins:
+    Five arms, in precedence order, first match wins:
 
-    1. `classification not in SOURCE_CLASSIFICATIONS` -- refused,
-       `AUTHORITY_REFUSED_UNKNOWN_CLASSIFICATION`. Checked first and is the fail-closed default:
-       an unrecognised value must never fall through to admission. Follows
+    1. `source_path` is not a non-empty, non-whitespace-only `str` -- refused,
+       `AUTHORITY_REFUSED_UNNAMED_SOURCE` (WR-02). Checked first, ahead of even the classification
+       arms below: AUTH-02 requires every refusal to name its path, so a call that cannot name a
+       path is itself refused rather than silently admitted (an empty `source_path` was previously
+       admissible) or made to construct a misleading `refusal_reason` from a non-`str` value.
+    2. `classification` is not a `str`, or is not in `SOURCE_CLASSIFICATIONS` -- refused,
+       `AUTHORITY_REFUSED_UNKNOWN_CLASSIFICATION`. The type check comes strictly before the
+       membership check (WR-02): an unhashable `classification` (e.g. a `list`) must never reach
+       `in SOURCE_CLASSIFICATIONS`, which would raise `TypeError` instead of refusing. Follows
        `_block_enforcement_kind`'s own discipline (plan `13-02`) that a compound or unknown input
-       refuses rather than guesses.
-    2. `classification == CANDIDATE` -- refused, `AUTHORITY_REFUSED_CANDIDATE_SOURCE`. AUTH-02's
+       refuses rather than guesses or raises.
+    3. `classification == CANDIDATE` -- refused, `AUTHORITY_REFUSED_CANDIDATE_SOURCE`. AUTH-02's
        central claim: a candidate source can never be the authority that raises eligibility.
-    3. `classification == UNRESOLVED` -- refused, `AUTHORITY_REFUSED_UNRESOLVED_SOURCE`. D15-11: an
+    4. `classification == UNRESOLVED` -- refused, `AUTHORITY_REFUSED_UNRESOLVED_SOURCE`. D15-11: an
        unresolved source is refused too, with its own distinct reason from the candidate arm above
        -- conflating the two would violate D15-11's own stated reason for existing.
-    4. `classification in ADMISSIBLE_AUTHORITY_CLASSIFICATIONS` (`PUBLISHED` or `ACTIVATED`) --
+    5. `classification in ADMISSIBLE_AUTHORITY_CLASSIFICATIONS` (`PUBLISHED` or `ACTIVATED`) --
        admitted, `refusal_reason=None`. `ACTIVATED` is admissible in principle but unoccupied
        today over the real source ledger (plan `15-02`'s
        `test_the_activated_partition_is_empty_over_the_real_source_ledger`).
 
     Under the declared `ADMISSIBLE_AUTHORITY_CLASSIFICATIONS` constant, `SOURCE_CLASSIFICATIONS`
     minus `CANDIDATE` minus `UNRESOLVED` is always exactly `{PUBLISHED, ACTIVATED}`, so no real
-    caller reaches past arm 4. A fail-closed fifth branch refuses (reusing
+    caller reaches past arm 5. A fail-closed sixth branch refuses (reusing
     `AUTHORITY_REFUSED_UNKNOWN_CLASSIFICATION`) rather than admits or raises if that invariant is
     ever broken -- reached deliberately by
     `test_the_admission_gate_reads_its_admissible_set_from_the_declared_constant`, which
@@ -340,9 +378,18 @@ def eligibility_authority_admission(classification: str, *, source_path: str) ->
     Every refusal's `refusal_reason` string contains `source_path` -- AUTH-02's requirement that a
     refusal names its path, and D15-02/D15-11's requirement that a `blocking_reason` names the
     path -- built as the reason code followed by the path, so both the code and the path are
-    greppable in a recorded row.
+    greppable in a recorded row. Arm 1's own refusal names `source_path` via `!r`, since a `None`
+    or non-`str` `source_path` has no meaningful plain rendering.
     """
-    if classification not in SOURCE_CLASSIFICATIONS:
+    if not isinstance(source_path, str) or source_path.strip() == "":
+        return {
+            "admitted": False,
+            "refusal_reason": f"{AUTHORITY_REFUSED_UNNAMED_SOURCE}: {source_path!r}",
+            "classification": classification,
+            "source_path": source_path,
+        }
+
+    if not isinstance(classification, str) or classification not in SOURCE_CLASSIFICATIONS:
         return {
             "admitted": False,
             "refusal_reason": f"{AUTHORITY_REFUSED_UNKNOWN_CLASSIFICATION}: {source_path}",

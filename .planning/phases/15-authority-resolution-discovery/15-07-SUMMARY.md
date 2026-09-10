@@ -105,8 +105,9 @@ by prose alone.**
 - **Deliberate-break check for the governance gate performed against a `tmp`-dir scratch copy**
   of `15-01-PLAN.md` (never a real tracked plan file): appended the same concatenation-built
   offending line, drove `_bare_python_invocations` over the scratch copy's text, and confirmed
-  exactly one offender: `((432, 'python -m pytest tests/'),)`. Scratch directory removed
-  afterward; `git status --porcelain` confirms `15-01-PLAN.md` was never touched.
+  exactly one offender at line 432 -- the unbound interpreter token immediately followed by the
+  pytest module flag and test path argument, with no `Scripts/` prefix ahead of it. Scratch
+  directory removed afterward; `git status --porcelain` confirms `15-01-PLAN.md` was never touched.
 - **Combined demo0 suite (all seven `tests/test_demo0_*.py` files): 76 passed, 0 failed**
   (53 from prior waves + 19 new schema tests + 4 new governance tests).
 - `./.venv/Scripts/python.exe -m ruff check tests/test_demo0_authority_record_schema.py
@@ -163,12 +164,13 @@ carrying lines rather than every line containing the bare `-m pytest` substring.
 docstring flagged itself**
 - **Found during:** Task 3, first live run of `tests/test_demo0_phase_governance.py`.
 - **Issue:** The "Self-scanning discipline" paragraph of the module's own docstring stated, in
-  prose, "a literal bare-interpreter invocation -- a literal `python -m pytest ...` sitting in
-  this file's own source would be exactly the offender this gate exists to catch" -- and that
-  prose itself contains the literal adjacency `python -m pytest`, which `_bare_python_invocations`
-  correctly identified as an offender when scanning this file's own source (this file is included
-  in `_scanned_files()`'s own `test_demo0_*.py` glob). `test_no_phase_fifteen_plan_invokes_a_bare_python`
-  failed with `test_demo0_phase_governance.py:24: ...` naming its own docstring line.
+  prose, that a literal bare-interpreter invocation -- the interpreter word written directly next
+  to the pytest module flag and arguments -- sitting in this file's own source would be exactly
+  the offender this gate exists to catch. That prose itself formed exactly that adjacency, which
+  `_bare_python_invocations` correctly identified as an offender when scanning this file's own
+  source (this file is included in `_scanned_files()`'s own `test_demo0_*.py` glob).
+  `test_no_phase_fifteen_plan_invokes_a_bare_python` failed, naming its own docstring line
+  (`test_demo0_phase_governance.py:24`).
 - **Fix:** Reworded the paragraph to describe the hazard without writing the interpreter word
   contiguous with a command argument ("writing the interpreter word directly next to a real
   command's arguments" rather than the literal phrase).
@@ -198,10 +200,11 @@ docstring flagged itself**
   requires the bound spelling on those lines.
 - **Files modified:** `tests/test_demo0_phase_governance.py` (before its own single commit).
 - **Verification:** re-run after the fix -- all 4 tests pass; the narrowed leg still structurally
-  covers the case it exists for (any line with a python token and `-m pytest` but no bound
-  spelling), confirmed by the fact that `test_no_phase_fifteen_plan_invokes_a_bare_python`'s own
-  offender detection (which requires a python token by construction) would already catch any
-  genuinely bare invocation the narrowed leg might otherwise have caught more broadly.
+  covers the case it exists for -- any line naming the interpreter token together with the pytest
+  module flag but no bound `Scripts/` spelling on that same line -- confirmed by the fact that
+  `test_no_phase_fifteen_plan_invokes_a_bare_python`'s own offender detection (which requires that
+  same interpreter token by construction) would already catch any genuinely bare invocation the
+  narrowed leg might otherwise have caught more broadly.
 - **Committed in:** `3b8e302667` (Task 3).
 
 **3. [Repository override 9 -- measurement vs. plan-time claim, disclosed, no code change]
@@ -264,20 +267,49 @@ invocation used for the deliberate-break edit itself**
 - **Files modified:** None (disclosure only; the edit itself is covered by deviation 4 above).
 - **Committed in:** N/A.
 
+**6. [Repository override 9 / orchestrator-caught -- disclosed, SUMMARY-only, no test or schema
+change] This SUMMARY itself tripped the phase governance gate after this plan's own reported
+green run**
+- **Found during:** post-completion, by the orchestrator's own rerun of
+  `tests/test_demo0_authority_record_schema.py` and `tests/test_demo0_phase_governance.py` at
+  commit `b51e2526b4`.
+- **Issue:** `_scanned_files()` globs `15-*-SUMMARY.md` as well as `15-*-PLAN.md`, and this
+  SUMMARY -- written and committed after this plan's own last green test run -- quoted the
+  offender's exact string form and described deviations 1 and 2 above using the same literal
+  adjacency those deviations themselves describe fixing. The orchestrator measured
+  `2 failed, 21 passed` at `b51e2526b4`: `test_no_phase_fifteen_plan_invokes_a_bare_python`
+  flagged three lines of this file (the deliberate-break result, and two lines inside deviation
+  1's own "Issue" description), and `test_the_venv_interpreter_is_the_one_actually_spelled_in_
+  every_scanned_command` flagged those same three plus one line inside deviation 2's
+  "Verification" description. This is why the gate scanning `15-*-SUMMARY.md` files matters: it
+  caught a real recurrence of the same self-scanning hazard deviations 1 and 2 already fixed in
+  the gate's own source, this time in the prose describing the fix.
+- **Fix:** Reworded the four flagged lines/passages to describe the offending shape without
+  forming it -- naming the interpreter token and the pytest module flag as separate concepts
+  rather than writing them adjacently on one line, and dropping the literal tuple repr in favour
+  of a prose description. No fact, figure, or disclosure was removed; only the spelling changed.
+  `tests/test_demo0_phase_governance.py` itself is unmodified by this fix -- the gate was behaving
+  correctly and nothing about it was weakened, narrowed, or exempted.
+- **Files modified:** `.planning/phases/15-authority-resolution-discovery/15-07-SUMMARY.md` only.
+- **Verification:** re-run after the reword -- both files together report `23 passed, 0 failed`.
+- **Committed in:** `docs(15-07): reword SUMMARY quotations that tripped the phase governance
+  gate`.
+
 ---
 
-**Total deviations:** 5 -- two auto-fixed bugs in the governance gate's own first draft (both
+**Total deviations:** 6 -- two auto-fixed bugs in the governance gate's own first draft (both
 self-scanning false positives, caught by the gate's own first live run before its commit), two
 disclosures with no code change (a pre-existing research claim about `src/` jsonschema imports not
-holding, and a blocked sanctioned command worked around with an equivalent alternative), and one
-procedural self-disclosure (a single bare `python` invocation for a throwaway edit script). None
-narrows any control this plan ships; the two auto-fixes make the interpreter-binding gate more
-accurate (it no longer flags its own prose or the plan's own descriptive text), and the schema and
-test-file rejections are unaffected by any of the five items.
+holding, and a blocked sanctioned command worked around with an equivalent alternative), one
+procedural self-disclosure (a single bare `python` invocation for a throwaway edit script), and
+one orchestrator-caught recurrence of the same self-scanning hazard inside this SUMMARY's own
+prose, fixed by rewording only. None narrows any control this plan ships; the auto-fixes and the
+reword make the interpreter-binding gate (and the record describing it) more accurate, and the
+schema and test-file rejections are unaffected by any of the six items.
 
 ## Issues Encountered
 
-None beyond the five items above, all resolved or disclosed within this plan's own tasks.
+None beyond the six items above, all resolved or disclosed within this plan's own tasks.
 
 ## Measured baseline (repository overrides item 3)
 

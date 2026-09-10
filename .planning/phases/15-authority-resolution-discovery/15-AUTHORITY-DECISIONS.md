@@ -218,6 +218,113 @@ stand-in.
 
 ---
 
-*§ 7, "The phase's full-suite measurement", is written by this plan's Task 3, after the phase's one
-budgeted full-suite run completes — not before. It is appended below once that run has been taken and
-reconciled arithmetically.*
+## 7. The phase's full-suite measurement
+
+**The plan document's, `15-VALIDATION.md`'s, and `15-RESEARCH.md`'s cited baseline is stale, and is
+superseded here.** All three cite `1 failed, 1362 passed in 352.67s` — this is plan `14-14`'s own
+run. `.planning/milestones/v2.1-MILESTONE-AUDIT.md` lines 312-313 record that this figure predates
+RED-2 and RED-3, which appeared only once `14-14-SUMMARY.md` was committed. Between plan `14-14`'s
+run and this plan's dispatch: RED-1
+(`tests/test_aa4_suite_credential_sweep.py::test_no_real_credential_or_key_material_in_the_repository`)
+was cleared 2026-09-09; RED-2
+(`tests/test_governance_coverage_phase_fourteen_checkpoint.py::test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries`)
+and RED-3
+(`tests/test_governance_gate_mutation_kills.py::test_the_mutation_harness_is_not_vacuous_and_restores_every_module`)
+are red, **accepted residual under the developer's 2026-09-09 D2 ruling**
+(`.planning/phases/14-v1-0-debt-triage/deferred-items.md` D2) — not to be re-opened, re-ruled, or
+"fixed" by this plan (per this plan's own repository overrides item 5); and commit `da50a55572`
+added one new passing test,
+`tests/test_d8_closure_records.py::test_the_one_run_sweep_ignores_pytest_basetemp_trees`.
+
+**Measured pre-Phase-15 baseline** (orchestrator, HEAD `52ce4ad5fa`, no other pytest running, and
+re-derivable from the same arithmetic): `1362 + 1 (RED-1 cleared) − 2 (RED-2/RED-3) + 1 (da50a55572)
+= 1362 passed, 2 failed, 1364 total`. `1362` is unchanged as the pre-phase **passed** count; the
+pre-phase **failed** count moved from `1` to `2`.
+
+**Step A — this phase's own new-test count, measured before the run.**
+`./.venv/Scripts/python.exe -m pytest -q --collect-only tests/test_demo0_git_reader.py
+tests/test_demo0_source_classifier.py tests/test_demo0_population_gate.py
+tests/test_demo0_population_gate_mutation_kills.py tests/test_demo0_component_discovery.py
+tests/test_demo0_authority_record.py tests/test_demo0_authority_record_schema.py
+tests/test_demo0_phase_governance.py --basetemp=.pytest-temp` collects **85 tests** — unchanged
+since plan `15-08`'s close; this plan added none. Separately,
+`./.venv/Scripts/python.exe -m pytest -q --collect-only tests/test_portfolio_enforced_claim_gate.py
+--basetemp=.pytest-temp` collects **14**, the same count as before this plan's Task 1 widening — the
+widening changed constants, not test functions, exactly as expected.
+
+**Expected, from the arithmetic:** `1362 + 85 = 1447` passed, `2` failed (RED-2, RED-3 only, no new
+failure).
+
+**Step B — the run.** `./.venv/Scripts/python.exe -m pytest -q -rf --basetemp=.pytest-temp`, taken
+in the background per this plan's own execution constraints (a foreground call is capped below the
+measured 8.5-30-minute range). No other pytest or python process was confirmed running immediately
+before start. **This is the phase's entire full-suite budget — exactly one run, now spent.**
+
+**Verbatim observed result:**
+
+```
+3 failed, 1446 passed in 179.19s (0:02:59)
+```
+
+```
+FAILED tests/test_governance_coverage_phase_fourteen_checkpoint.py::test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries
+FAILED tests/test_governance_gate_mutation_kills.py::test_the_mutation_harness_is_not_vacuous_and_restores_every_module
+FAILED tests/test_lint_line_length_regression.py::test_no_tracked_python_file_carries_an_over_length_line
+```
+
+**Reconciliation.** Expected `1447` passed against observed `1446` passed — a difference of exactly
+`1`, and expected `2` failed against observed `3` failed — a difference of exactly `1`. The two
+differences are the same one test: `test_no_tracked_python_file_carries_an_over_length_line` moved
+from would-be-pass to fail, accounting for the entire discrepancy in both directions. Investigated,
+not rounded past.
+
+**The first two failures are RED-2 and RED-3 by name** — the same named, accepted-residual failures
+carried from the pre-phase baseline, unchanged by this phase.
+
+**The third failure is new, and it was caused by this phase** — specifically by plans `15-05` and
+`15-06`, not by this plan's own Task 1 edit. `tests/test_lint_line_length_regression.py` pins the
+exact identity set of lines admitted under its single-unsplittable-token E501 carve-out
+(`_SINGLE_TOKEN_CARVE_OUT_LINES`). Three lines arrived in Phase 15 files that `ruff` itself accepts
+(`ruff check --select E501` on each file individually: `All checks passed!`) as legitimate
+single-token carve-outs, but that were never added to this gate's pinned identity set:
+`src/hayes_verify/demo0_component_discovery.py:384` (committed by plan `15-06`, `14ed22fea5`) and
+`tests/test_demo0_population_gate_mutation_kills.py:504` and `:517` (committed by plan `15-05`,
+`2dac097f85`). This is the phase's **first** full-suite run — no earlier Phase 15 plan ran the full
+suite, per this phase's own single-run budget (`15-CONTEXT.md` § Claude's Discretion), so the drift
+was invisible until now.
+
+**Fix, applied after the budgeted run (not a second full-suite run — verified by targeted runs
+only).** The three lines were reflowed to ≤100 columns without changing any value: the schema-ID URL
+string literal was wrapped in parens on its own line; the two identical killer-test-name literals
+were split via implicit adjacent-string concatenation (`"prefix" "suffix"`, verified
+byte-identical-by-equality to the original single literal before committing). The pinned
+`_SINGLE_TOKEN_CARVE_OUT_LINES` set itself was **not** touched — widening a count-pinned exemption is
+not this plan's decision to make unilaterally. Commit `22ce68cf26`.
+
+**Post-fix targeted verification (each run individually, never concurrent, no second full-suite
+run):**
+
+```
+./.venv/Scripts/python.exe -m pytest -q tests/test_lint_line_length_regression.py --basetemp=.pytest-temp
+8 passed in 0.96s
+
+./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_git_reader.py tests/test_demo0_source_classifier.py tests/test_demo0_population_gate.py tests/test_demo0_population_gate_mutation_kills.py tests/test_demo0_component_discovery.py tests/test_demo0_authority_record.py tests/test_demo0_authority_record_schema.py tests/test_demo0_phase_governance.py --basetemp=.pytest-temp
+85 passed in 8.65s
+
+./.venv/Scripts/python.exe -m pytest -q tests/test_portfolio_enforced_claim_gate.py --basetemp=.pytest-temp
+14 passed in 0.42s
+```
+
+A byte sweep of both fixed files confirmed no remaining line exceeds 100 columns.
+
+**Observed runtime:** `179.19s` (`0:02:59`) — within, and at the low end of, the measured 8.5-30-
+minute range.
+
+**`nyquist_compliant`, stated plainly rather than decided generously.** This plan's own Step D
+condition is: set `true` *"only if the full-suite run showed no new failure."* **The budgeted
+full-suite run itself showed a new failure** — the third `FAILED` line above, at the moment that run
+executed. The subsequent targeted fix and its all-green targeted verification are real and are
+recorded above, but they do not retroactively change what the phase's one full-suite run observed,
+and the plan's own repository-overrides item 6 requires observations to be real, not generous. The
+condition is therefore **not met by the qualifying run**, and `15-VALIDATION.md`'s frontmatter is set
+`nyquist_compliant: false`, with this paragraph as the stated reason.

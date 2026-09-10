@@ -16,10 +16,12 @@ Six statuses, not SC4's three (`found` / `moved` / `absent`):
       file, a `json.JSONDecodeError` reading a schema, or a `UnicodeDecodeError` reading a
       non-UTF-8 file. Never a bare `AssertionError` escaping an empty-search-space guard, either --
       every resolver reports `SEARCH_SPACE_EMPTY` explicitly instead of asserting, so this holds
-      even with assertions stripped under `-O`. A folded component whose sibling's own search
-      comes back anything other than `found`, `moved` or `absent` -- `unresolved` or
-      `signature_ambiguous` -- is itself `unresolved`, naming the sibling and its status
-      (GC-WR-03 leg 1,
+      even with assertions stripped under `-O`. `_walk_files` raises on an unreadable directory
+      anywhere beneath a search root instead of `rglob`'s own silent skip (GC-WR-03 leg 2,
+      `test_an_unreadable_directory_makes_the_search_unresolved_not_absent`). A folded component
+      whose sibling's own search comes back anything other than `found`, `moved` or `absent` --
+      `unresolved` or `signature_ambiguous` -- is itself `unresolved`, naming the sibling and its
+      status (GC-WR-03 leg 1,
       `test_a_folded_sibling_that_cannot_be_resolved_leaves_the_folded_component_unresolved`). The
       Claude's-Discretion ruling in `15-CONTEXT.md` made executable: a read failure must never
       collapse into an `absent` finding, and must never crash the inventory build (WR-09).
@@ -56,12 +58,15 @@ matched" are never silently the same answer.
 `::test_an_unreadable_folded_sibling_is_unresolved_not_absent`,
 `::test_an_empty_search_space_is_unresolved_even_without_assertions`,
 `::test_a_folded_sibling_that_cannot_be_resolved_leaves_the_folded_component_unresolved`
-(GC-WR-03 leg 1).
+(GC-WR-03 leg 1), `::test_an_unreadable_directory_makes_the_search_unresolved_not_absent`
+(GC-WR-03 leg 2).
 """
 
 from __future__ import annotations
 
+import fnmatch
 import json
+import os
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -497,6 +502,35 @@ def _parse_script_entry(pyproject_text: str, script_name: str) -> tuple[str, str
 _SELF_PATH: Final[Path] = Path(__file__).resolve()
 
 
+def _reraise_walk_error(exc: OSError) -> None:
+    """`os.walk`'s `onerror` callback: propagate rather than silently skip. `pathlib.rglob` on
+    this platform swallows a `PermissionError` walking an unreadable subdirectory instead of
+    raising it -- measured live for component 15 (`gc_probe_a.py`'s WR-09 residual probe,
+    GC-WR-03 leg 2): the directory was silently skipped, and the component whose only candidate
+    lived inside it read `absent` with `search_error: None`. `os.walk` calls this callback
+    instead of continuing past the failed directory, so the failure reaches
+    `discover_component`'s own `except (OSError, ValueError)` handler and reports `unresolved`,
+    never a silently narrowed `absent`."""
+    raise exc
+
+
+def _walk_files(base: Path) -> tuple[Path, ...]:
+    """Every file under `base`, walked via `os.walk(base, onerror=_reraise_walk_error,
+    followlinks=False)` so an unreadable subdirectory anywhere beneath `base` raises rather than
+    is silently skipped -- the behaviour `pathlib.rglob` does not provide on this platform
+    (GC-WR-03 leg 2). `followlinks=False` matches `rglob`'s own default of not following
+    symlinked directories. Returns every file path, sorted; callers filter and pattern-match the
+    result themselves, exactly as they did against `rglob`'s own output."""
+    if not base.is_dir():
+        return ()
+    files: list[Path] = []
+    for dirpath, _dirnames, filenames in os.walk(
+        base, onerror=_reraise_walk_error, followlinks=False
+    ):
+        files.extend(Path(dirpath) / name for name in filenames)
+    return tuple(sorted(files))
+
+
 def _python_files(base: Path) -> tuple[Path, ...]:
     """Every `.py` file under `base`, excluding `__pycache__` and this module's own file.
 
@@ -507,13 +541,13 @@ def _python_files(base: Path) -> tuple[Path, ...]:
     absent component as `moved`. Measured live during Task 2: without this exclusion, component 9
     resolved `moved` to `src/hayes_verify/demo0_component_discovery.py`.
     """
-    if not base.is_dir():
-        return ()
     return tuple(
         sorted(
             p
-            for p in base.rglob("*.py")
-            if "__pycache__" not in p.parts and p.resolve() != _SELF_PATH
+            for p in _walk_files(base)
+            if fnmatch.fnmatch(p.name, "*.py")
+            and "__pycache__" not in p.parts
+            and p.resolve() != _SELF_PATH
         )
     )
 
@@ -628,8 +662,7 @@ def _resolve_schema_id(
     files: list[Path] = []
     for d in dirs:
         base = repository_root / d
-        if base.is_dir():
-            files.extend(sorted(base.rglob("*.schema.json")))
+        files.extend(p for p in _walk_files(base) if fnmatch.fnmatch(p.name, "*.schema.json"))
     commands = tuple(f'walk {d}/**/*.schema.json for "$id"' for d in dirs)
     if not files:
         return (), f"{SEARCH_SPACE_EMPTY}: schema-id search space empty under {dirs}", commands
@@ -665,8 +698,7 @@ def _resolve_registry_key(
     files: list[Path] = []
     for d in dirs:
         base = repository_root / d
-        if base.is_dir():
-            files.extend(sorted(base.rglob("*.json")))
+        files.extend(p for p in _walk_files(base) if fnmatch.fnmatch(p.name, "*.json"))
     if not files:
         commands = tuple(f"walk {d}/**/*.json" for d in dirs)
         return (), f"{SEARCH_SPACE_EMPTY}: registry-key search space empty under {dirs}", commands
@@ -716,8 +748,7 @@ def _resolve_file_content(
     files: list[Path] = []
     for d in dirs:
         base = repository_root / d
-        if base.is_dir():
-            files.extend(sorted(base.rglob("*.json")))
+        files.extend(p for p in _walk_files(base) if fnmatch.fnmatch(p.name, "*.json"))
     key, value = signature.content_key, signature.content_value
     commands = tuple(f"walk {d}/**/*.json for {key} == {value!r}" for d in dirs)
     if not files:
@@ -740,17 +771,19 @@ def _resolve_filename(
     dirs = signature.filename_dirs or _DEFAULT_SEARCH_ROOTS
     all_files: list[Path] = []
     for d in dirs:
-        base = repository_root / d
-        if base.is_dir():
-            all_files.extend(p for p in base.rglob("*") if p.is_file())
+        all_files.extend(_walk_files(repository_root / d))
     commands = tuple(f"walk {d}/** matching glob {signature.filename_glob!r}" for d in dirs)
     if not all_files:
         return (), f"{SEARCH_SPACE_EMPTY}: filename search space empty under {dirs}", commands
-    matches: list[Path] = []
-    for d in dirs:
-        base = repository_root / d
-        if base.is_dir():
-            matches.extend(base.rglob(signature.filename_glob))
+    # Every DECLARED_COMPONENTS filename_glob is a bare basename pattern -- grepped at plan time
+    # (GC-WR-03 Task 2 Step C): "*.candidate.json" (component 15) is the only production value,
+    # and it contains no path separator (the test file's own two synthetic filename_glob values,
+    # "*.schema.json" and "*.this-extension-matches-nothing-anywhere", are separator-free too).
+    # `fnmatch.fnmatch(p.name, pattern)` is therefore sufficient and is case-normalising on this
+    # platform, matching pathlib's own Windows `rglob` behaviour it replaces. A future
+    # filename_glob containing a path separator would need `PurePath.match` against the relative
+    # path instead -- deliberately not added speculatively, since nothing declared today needs it.
+    matches = [p for p in all_files if fnmatch.fnmatch(p.name, signature.filename_glob)]
     return tuple(sorted(_relpath(p, repository_root) for p in matches)), None, commands
 
 

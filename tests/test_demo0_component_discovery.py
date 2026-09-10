@@ -15,6 +15,7 @@ is_not_vacuous` (the four-leg drift gate: narrowed, widened, moved, matched-pair
 from __future__ import annotations
 
 import inspect
+import os
 from pathlib import Path
 
 from hayes_verify import demo0_component_discovery
@@ -378,6 +379,83 @@ def test_a_folded_sibling_that_cannot_be_resolved_leaves_the_folded_component_un
     assert "signature_ambiguous" in result_b["search_error"], result_b["search_error"]
     assert result_b["status"] != demo0_component_discovery.ABSENT
 
+
+
+def test_an_unreadable_directory_makes_the_search_unresolved_not_absent(
+    tmp_path, monkeypatch
+) -> None:
+    """GC-WR-03 leg 2's enforcing check (15-REVIEW-GAPCLOSURE.md). `pathlib.rglob` silently skips
+    an unreadable subdirectory on this platform rather than raising -- so a component whose only
+    candidate sits inside one reads `absent` with `search_error: None`, the exact shape
+    `gc_probe_a.py`'s WR-09 residual probe measured for component 15. `_walk_files` (`os.walk`
+    with `onerror=_reraise_walk_error`) must raise instead, so the failure reaches
+    `discover_component`'s own `except (OSError, ValueError)` handler and reports `unresolved`.
+    Two legs, both against a synthetic `tmp_path` tree, `os.scandir` monkeypatched to deny a
+    directory named `locked` -- never a real permission bit, never the repository tree.
+
+    Leg (a): component 15 (AA4 authority candidates, `filename` signature) against a tree whose
+    only `*.candidate.json` candidate sits inside `generated/locked/`. The same tree with the
+    monkeypatch removed gives a non-`absent` result -- the non-vacuity leg proving the fixture
+    itself is not unmatchable regardless of the walker.
+
+    Leg (b): component 4 (evaluator registry, `module_symbol` signature, reached via
+    `_python_files`) against a tree whose only real candidate sits beside a denied
+    `src/hayes_verify/locked/` subdirectory -- proving the same raising behaviour reaches
+    `_python_files`'s own call site, not only `_resolve_filename`'s.
+    """
+    original_scandir = os.scandir
+
+    def _deny_locked_scandir(path=".", *args, **kwargs):
+        if Path(str(path)).name == "locked":
+            raise PermissionError(13, "synthetic access denied for GC-WR-03 leg 2", str(path))
+        return original_scandir(path, *args, **kwargs)
+
+    # Leg (a): filename signature, candidate hidden inside generated/locked/.
+    generated = tmp_path / "generated"
+    (generated / "locked").mkdir(parents=True)
+    (generated / "ok.txt").write_text("x", encoding="utf-8")
+    (generated / "locked" / "x.candidate.json").write_text("{}", encoding="utf-8")
+
+    declaration_15 = next(
+        decl for decl in demo0_component_discovery.DECLARED_COMPONENTS if decl.spec_item == 15
+    )
+
+    with monkeypatch.context() as m:
+        m.setattr(os, "scandir", _deny_locked_scandir)
+        denied_result = demo0_component_discovery.discover_component(
+            declaration_15, repository_root=tmp_path
+        )
+    assert denied_result["status"] == demo0_component_discovery.UNRESOLVED, denied_result
+    assert denied_result["search_error"], "search_error must name the denied directory"
+    assert "PermissionError" in denied_result["search_error"], denied_result["search_error"]
+    assert denied_result["status"] != demo0_component_discovery.ABSENT
+
+    readable_result = demo0_component_discovery.discover_component(
+        declaration_15, repository_root=tmp_path
+    )
+    assert readable_result["status"] != demo0_component_discovery.ABSENT, readable_result
+    assert readable_result["discovered_paths"], readable_result
+
+    # Leg (b): module_symbol signature, via _python_files, denied src/hayes_verify/locked/.
+    src_dir = tmp_path / "src" / "hayes_verify"
+    (src_dir / "locked").mkdir(parents=True)
+    (src_dir / "ok_mod.py").write_text("class EvaluatorRegistry:\n    pass\n", encoding="utf-8")
+    (src_dir / "locked" / "other.py").write_text("x = 1\n", encoding="utf-8")
+
+    declaration_4 = next(
+        decl for decl in demo0_component_discovery.DECLARED_COMPONENTS if decl.spec_item == 4
+    )
+
+    with monkeypatch.context() as m:
+        m.setattr(os, "scandir", _deny_locked_scandir)
+        module_symbol_result = demo0_component_discovery.discover_component(
+            declaration_4, repository_root=tmp_path
+        )
+    assert module_symbol_result["status"] == demo0_component_discovery.UNRESOLVED, (
+        module_symbol_result
+    )
+    assert module_symbol_result["search_error"], "search_error must name the denied directory"
+    assert module_symbol_result["status"] != demo0_component_discovery.ABSENT
 
 
 def test_an_empty_search_space_is_unresolved_even_without_assertions(monkeypatch) -> None:

@@ -3541,3 +3541,110 @@ renamed or deleted). Ruff clean on both edited files.
 -> `8 passed`.
 `./.venv/Scripts/python.exe -m pytest -q tests/test_portfolio_enforced_claim_gate.py --basetemp=.pytest-temp`
 -> `14 passed`.
+
+### Task 2 -- GC-WR-03 leg 2: every `rglob` site replaced by a raising walker; real-tree results
+### proven identical
+
+**Step A -- baseline capture, before any edit.** Throwaway script
+`<scratchpad>/dump_discovery.py`, run before any change to
+`src/hayes_verify/demo0_component_discovery.py` in Task 2 (Task 1's fold-branch fix was already
+committed-in-working-tree at this point, per the plan's task order):
+`./.venv/Scripts/python.exe "<scratchpad>/dump_discovery.py" "<scratchpad>/dump_before.json"` ->
+`sha256=98a2dbd340f44e14081f4f5fc952895b50f276d68bdf83a6b1d23467d18dcbfc`, `bytes=8451`.
+
+**Step B -- RED.** Command:
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_component_discovery.py -k "test_an_unreadable_directory_makes_the_search_unresolved_not_absent" --basetemp=.pytest-temp`.
+Verbatim (docstring elided for length):
+
+```
+F                                                                        [100%]
+================================== FAILURES ===================================
+_____ test_an_unreadable_directory_makes_the_search_unresolved_not_absent _____
+
+tmp_path = WindowsPath('C:/temp/standars/hayes-verify/.pytest-temp/test_an_unreadable_directory_m0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001F608A74F20>
+
+    def test_an_unreadable_directory_makes_the_search_unresolved_not_absent(
+        tmp_path, monkeypatch
+    ) -> None:
+        ...
+    with monkeypatch.context() as m:
+        m.setattr(os, "scandir", _deny_locked_scandir)
+        denied_result = demo0_component_discovery.discover_component(
+            declaration_15, repository_root=tmp_path
+        )
+>       assert denied_result["status"] == demo0_component_discovery.UNRESOLVED, denied_result
+E       AssertionError: {'declared_paths': ('generated/aa4/d2-reviewer-authority-preparation/ems_aa4_release_approver_authority_1.0.0.candidat...ered_paths': (), 'search_commands': ("walk generated/** matching glob '*.candidate.json'",), 'search_error': None, ...}
+E       assert 'absent' == 'unresolved'
+E
+E         - unresolved
+E         + absent
+
+tests\test_demo0_component_discovery.py:427: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_component_discovery.py::test_an_unreadable_directory_makes_the_search_unresolved_not_absent
+1 failed, 12 deselected in 0.12s
+```
+
+`1 failed, 12 deselected` confirms the `-k` selector picked exactly this one test. `absent`
+observed with `search_error: None` -- `pathlib.rglob` silently skipped the denied
+`generated/locked/` directory on this platform, exactly the shape `gc_probe_a.py`'s WR-09 residual
+probe measured for component 15.
+
+**Step C -- fix.** Added `_reraise_walk_error(exc: OSError) -> None` (raises `exc`, `os.walk`'s
+`onerror` callback) and `_walk_files(base: Path) -> tuple[Path, ...]` (`os.walk(base,
+onerror=_reraise_walk_error, followlinks=False)`, returns every file path sorted). Replaced all
+five `rglob` sites: `_python_files` (`base.rglob("*.py")` -> `_walk_files(base)` filtered by
+`fnmatch.fnmatch(p.name, "*.py")`), `_resolve_schema_id` (`*.schema.json`), `_resolve_registry_key`
+(`*.json`), `_resolve_file_content` (`*.json`), and `_resolve_filename` (both its `rglob("*")`
+all-files enumeration and its `rglob(signature.filename_glob)` pattern match, both replaced by
+`_walk_files` plus `fnmatch.fnmatch(p.name, signature.filename_glob)`). `_resolve_directory_shape`
+left unchanged -- see the fnmatch/PurePath.match and directory-shape reasoning below.
+`grep -c "rglob(" src/hayes_verify/demo0_component_discovery.py` prints `0`.
+
+**fnmatch vs `PurePath.match` choice.** `grep -n "filename_glob=" src/hayes_verify/demo0_component_discovery.py`
+finds exactly one production value across all 17 `DECLARED_COMPONENTS`: `"*.candidate.json"`
+(component 15, `filename_dirs=("generated",)`), and it contains no path separator. The test
+file's own two synthetic `filename_glob` values (`"*.schema.json"`,
+`"*.this-extension-matches-nothing-anywhere"`) are separator-free too. `fnmatch.fnmatch(p.name,
+pattern)` -- case-normalising on this platform, matching `pathlib.rglob`'s own Windows behaviour
+-- is therefore sufficient everywhere this module needs it; `PurePath.match` is not used, and the
+choice plus its grep-derived basis is recorded in a comment beside `_resolve_filename`.
+
+**`_resolve_directory_shape` reasoning (left unchanged).** It uses non-recursive `base.glob("*.py")`
+against a single directory (`signature.directory`, never a recursive walk), so `rglob`'s silent-
+skip-of-a-subdirectory failure mode does not apply to it at all -- there is no subdirectory for it
+to silently skip past. An unreadable `base` itself makes `base.is_dir()` return `False` (a
+`PermissionError` opening the directory handle for the `is_dir()` stat call is caught internally
+by `pathlib`, not propagated), which this resolver already treats as `(), None, commands` ->
+`SEARCH_SPACE_EMPTY` -> `UNRESOLVED` via the existing `if not files:` guard, never `ABSENT`. Left
+as-is per the plan's own Step C.5 instruction; not part of GC-WR-03's measured defect surface.
+
+**Step D -- equality proof.** Re-ran the Step A dump script unmodified after the walker
+replacement: `./.venv/Scripts/python.exe "<scratchpad>/dump_discovery.py" "<scratchpad>/dump_after.json"`
+-> `sha256=98a2dbd340f44e14081f4f5fc952895b50f276d68bdf83a6b1d23467d18dcbfc`, `bytes=8451` --
+identical to the Step A baseline in both sha256 and byte count. `filecmp.cmp(before, after,
+shallow=False)` -> `True`: byte-for-byte identical. No STOP-AND-RETURN condition fired; the real
+17-component inventory is unchanged by the walker replacement.
+
+| | sha256 | bytes |
+|---|---|---|
+| Step A (before) | `98a2dbd340f44e14081f4f5fc952895b50f276d68bdf83a6b1d23467d18dcbfc` | 8451 |
+| Step D (after)  | `98a2dbd340f44e14081f4f5fc952895b50f276d68bdf83a6b1d23467d18dcbfc` | 8451 |
+
+**Step E -- verify.**
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_component_discovery.py tests/test_demo0_authority_record.py --basetemp=.pytest-temp`
+-> `34 passed` (13 from the discovery test file, 21 from the authority-record test file, including
+`test_the_record_agrees_with_the_written_component_inventory_document`). Ruff clean on both edited
+files. `grep -c "rglob(" src/hayes_verify/demo0_component_discovery.py` prints `0`; `grep -n
+"onerror=" src/hayes_verify/demo0_component_discovery.py` returns the walker's two
+`onerror=_reraise_walk_error` sites (definition and call).
+`git diff --quiet -- generated/demo/demo_0_authority_record.json .planning/phases/15-authority-resolution-discovery/15-COMPONENT-INVENTORY.md`
+exits `0`. Wave 2D fingerprint (`e3f9c8934335cc865d929552b411ff96fc5b343e`) and `../ems/.git/index`
+(94516 bytes, sha256 prefix `49f71b301fef23b9`, mtime `2026-08-17 11:25:14.26 -0400`) both
+unchanged from plan start.
+
+### Phase-gate re-run
+
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_*.py tests/test_lint_line_length_regression.py tests/test_portfolio_enforced_claim_gate.py --basetemp=.pytest-temp`
+-> `190 passed`.

@@ -379,11 +379,12 @@ def test_the_activated_partition_is_empty_over_the_real_source_ledger():
 
 def test_the_classifier_can_reach_activated_given_a_published_activation_record():
     """The non-vacuity leg `test_the_activated_partition_is_empty_over_the_real_source_ledger` is
-    worthless without. A synthetic `activation_record` carrying all three fields
-    `published_activation_record` requires reaches `ACTIVATED`; dropping any one of the three, or
-    substituting a `CANDIDATE`-sourced record, or a read failure, all fail back to a non-`ACTIVATED`
-    result -- proving the predicate is neither too loose (any dict credited) nor bypassable by row
-    1's own precedence."""
+    worthless without. Migrated to the CR-06/D15-19 API: a synthetic `activation_record` bound to
+    this call's own `source_path`, with a genuinely `PUBLISHED` `activation_record_git_state`,
+    reaches `ACTIVATED` for a source that git facts alone would already classify `PUBLISHED`
+    (D15-19 option C). Degrading any one of the binding, the record's own git state, or a read
+    failure on the source itself all fail back to a non-`ACTIVATED` result -- proving the predicate
+    is neither too loose (any dict credited) nor bypassable by row 1's own precedence."""
     base_facts = {
         "exists": True,
         "tracked": True,
@@ -392,50 +393,76 @@ def test_the_classifier_can_reach_activated_given_a_published_activation_record(
         "draft_named": False,
         "read_failed": False,
     }
+    source_path = "registry/control_catalog.yaml"
     valid_record = {
         "activation_record_path": "generated/demo/activation_record.json",
         "record_classification": c.PUBLISHED,
-        "activated_source_path": "registry/control_catalog.yaml",
+        "activated_source_path": source_path,
     }
 
-    positive = c.classify_source(**base_facts, activation_record=valid_record)
+    positive = c.classify_source(
+        **base_facts,
+        activation_record=valid_record,
+        source_path=source_path,
+        activation_record_git_state=_RECORD_OWN_PUBLISHED_GIT_STATE,
+    )
     assert positive["classification"] == c.ACTIVATED
     assert positive["reason"] == c.SOURCE_ACTIVATED_BY_PUBLISHED_RECORD
 
     # Degradation leg 1 -- missing activation_record_path falls back to PUBLISHED.
     missing_record_path = dict(valid_record)
     missing_record_path["activation_record_path"] = ""
-    degraded_1 = c.classify_source(**base_facts, activation_record=missing_record_path)
+    degraded_1 = c.classify_source(
+        **base_facts,
+        activation_record=missing_record_path,
+        source_path=source_path,
+        activation_record_git_state=_RECORD_OWN_PUBLISHED_GIT_STATE,
+    )
     assert degraded_1["classification"] == c.PUBLISHED
     assert degraded_1["classification"] != c.ACTIVATED
 
-    # Degradation leg 2 -- missing activated_source_path falls back to PUBLISHED.
+    # Degradation leg 2 -- missing activated_source_path falls back to PUBLISHED (it no longer
+    # matches this call's own source_path either).
     missing_target_path = dict(valid_record)
     missing_target_path["activated_source_path"] = ""
-    degraded_2 = c.classify_source(**base_facts, activation_record=missing_target_path)
+    degraded_2 = c.classify_source(
+        **base_facts,
+        activation_record=missing_target_path,
+        source_path=source_path,
+        activation_record_git_state=_RECORD_OWN_PUBLISHED_GIT_STATE,
+    )
     assert degraded_2["classification"] == c.PUBLISHED
     assert degraded_2["classification"] != c.ACTIVATED
 
-    # Degradation leg 3 -- record_classification absent entirely falls back to PUBLISHED.
-    missing_classification = dict(valid_record)
-    del missing_classification["record_classification"]
-    degraded_3 = c.classify_source(**base_facts, activation_record=missing_classification)
-    assert degraded_3["classification"] == c.PUBLISHED
+    # Degradation leg 3 -- a record whose own git state is untracked falls back to PUBLISHED. This
+    # is the new meaning of "candidate-sourced" (D15-06/T-15-122): whether the record is published
+    # is derived from its own measured git state, never its self-declared record_classification, so
+    # the degradation now lives in the record's own git facts rather than in a self-declared field.
+    record_own_state_untracked = {
+        "exists": True,
+        "tracked": False,
+        "modified": False,
+        "ignored": False,
+        "provider_error": None,
+    }
+    degraded_3 = c.classify_source(
+        **base_facts,
+        activation_record=valid_record,
+        source_path=source_path,
+        activation_record_git_state=record_own_state_untracked,
+    )
     assert degraded_3["classification"] != c.ACTIVATED
+    assert degraded_3["classification"] == c.PUBLISHED
 
-    # D15-09's central claim: a CANDIDATE-sourced activation record must not reach ACTIVATED --
-    # adopting it would treat a CANDIDATE source as published authority, the precise inversion
-    # AUTH-02 exists to forbid.
-    candidate_sourced = dict(valid_record)
-    candidate_sourced["record_classification"] = c.CANDIDATE
-    candidate_result = c.classify_source(**base_facts, activation_record=candidate_sourced)
-    assert candidate_result["classification"] != c.ACTIVATED
-    assert candidate_result["classification"] == c.PUBLISHED
-
-    # Row 1's precedence over the activation branch: a read failure still wins even alongside a
-    # valid activation record.
+    # Row 1's precedence over the activation branch: a read failure on the source itself still
+    # wins even alongside a valid, validly-bound, validly-published activation record.
     failed_read_facts = dict(base_facts, read_failed=True)
-    unresolved_result = c.classify_source(**failed_read_facts, activation_record=valid_record)
+    unresolved_result = c.classify_source(
+        **failed_read_facts,
+        activation_record=valid_record,
+        source_path=source_path,
+        activation_record_git_state=_RECORD_OWN_PUBLISHED_GIT_STATE,
+    )
     assert unresolved_result["classification"] == c.UNRESOLVED
     assert unresolved_result["reason"] == c.SOURCE_READ_FAILED
 

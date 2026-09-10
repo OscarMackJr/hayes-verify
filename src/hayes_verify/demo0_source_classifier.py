@@ -27,6 +27,13 @@ so a synthetic test caller can drive every branch without a live git read.
 `::test_the_two_untracked_ems_onboarding_files_classify_candidate`,
 `::test_the_activated_partition_is_empty_over_the_real_source_ledger`,
 `::test_the_classifier_can_reach_activated_given_a_published_activation_record`.
+
+Plan `15-11` closed 15-REVIEW.md's CR-06 (an activation record for another path, or a
+self-attested one, could reach `ACTIVATED`) and pinned D15-19's placement ruling, gated by:
+`::test_an_activation_record_for_another_path_never_activates_this_one`,
+`::test_a_missing_or_ignored_path_is_unresolved_even_with_an_activation_record`,
+`::test_a_self_attested_activation_record_is_not_published_authority`,
+`::test_activation_precedence_matches_the_recorded_d15_19_ruling`.
 """
 
 from __future__ import annotations
@@ -90,22 +97,41 @@ def is_draft_named(path: str) -> bool:
     return bool(_DRAFT_NAME_RE.search(basename))
 
 
-def published_activation_record(record: dict | None) -> bool:
+def published_activation_record(
+    record: dict | None, *, source_path: str, record_git_state: dict | None
+) -> bool:
     """D15-09's definition of `ACTIVATED` -- *"a source whose authority has been activated by a
-    published activation record"* -- made executable. `True` only when `record` is a `dict`
-    carrying **all** of: a truthy `activation_record_path`, `record_classification == PUBLISHED`,
-    and a truthy `activated_source_path`. A `record_classification` of anything other than
-    `PUBLISHED` (in particular `CANDIDATE`) must return `False` here: crediting a candidate-sourced
-    activation record would treat a `CANDIDATE` source as published authority, the precise
-    inversion AUTH-02 exists to forbid, committed inside the definition of the vocabulary that
-    forbids it (15-RESEARCH.md Pitfall 3; D15-09)."""
+    published activation record"* -- made executable, closing 15-REVIEW.md's CR-06. `True` only
+    when **all** of these hold:
+
+    - `record` is a `dict`;
+    - `record.get("activated_source_path") == source_path`, an exact string match against the
+      non-empty path actually being classified (T-15-121: a record naming a different path can
+      never activate this one);
+    - `record.get("activation_record_path")` is a non-empty `str`;
+    - `record_git_state` is a `dict`;
+    - `classify_from_git_state(record["activation_record_path"], record_git_state)` -- called with
+      no activation arguments, so it cannot itself recurse into `ACTIVATED` -- returns `PUBLISHED`.
+
+    The record's own self-declared `record_classification` is **never** read here (T-15-122):
+    whether the record is published is a git fact about the record's own path, derived exactly the
+    same way any other source's publication is derived (D15-06), never a self-attestation inside
+    the record's own content. A record with no `record_classification` key at all is judged solely
+    on its measured own-path git state; a record that declares `record_classification: PUBLISHED`
+    but whose own path is untracked, absent, or unreadable is judged `False` all the same."""
     if not isinstance(record, dict):
         return False
-    return (
-        bool(record.get("activation_record_path"))
-        and record.get("record_classification") == PUBLISHED
-        and bool(record.get("activated_source_path"))
-    )
+    if not isinstance(source_path, str) or source_path == "":
+        return False
+    if record.get("activated_source_path") != source_path:
+        return False
+    activation_record_path = record.get("activation_record_path")
+    if not isinstance(activation_record_path, str) or activation_record_path == "":
+        return False
+    if not isinstance(record_git_state, dict):
+        return False
+    own_state = classify_from_git_state(activation_record_path, record_git_state)
+    return own_state["classification"] == PUBLISHED
 
 
 def classify_source(
@@ -117,6 +143,8 @@ def classify_source(
     draft_named: bool,
     read_failed: bool,
     activation_record: dict | None = None,
+    source_path: str | None = None,
+    activation_record_git_state: dict | None = None,
 ) -> dict:
     """Classifies one cited source path into exactly one of `PUBLISHED` / `CANDIDATE` /
     `ACTIVATED` / `UNRESOLVED`, from six already-resolved facts plus an optional activation
@@ -124,35 +152,43 @@ def classify_source(
     test caller controls its own inputs entirely, exactly as `_block_enforcement_kind` takes
     `collected`/`declared` as parameters rather than re-deriving them (its own WR-08 note).
 
-    Precedence order, applied top to bottom, first match wins:
+    Precedence order, applied top to bottom, first match wins (D15-19, `15-CONTEXT.md`, closing
+    15-REVIEW.md's CR-06):
 
-    1. `read_failed` -- `UNRESOLVED` / `SOURCE_READ_FAILED`. Checked first, before even the
-       `ACTIVATED` branch below: an unreadable source can never be recorded as anything else,
-       including a spoofed activation. This is the Claude's-Discretion ruling that a read failure
-       and a genuinely missing path must never collapse into one state, and that read-failure
-       outranks absence.
-    2. A valid `activation_record` (D15-09) -- `ACTIVATED` / `SOURCE_ACTIVATED_BY_PUBLISHED_RECORD`.
-       Checked immediately after row 1, ahead of every git-derived row below, because an activation
-       record is D15-09's own higher-order authority signal when it validly exists. No branch below
-       this one can ever downgrade a validly activated source.
-    3. `not exists` -- `UNRESOLVED` / `SOURCE_PATH_ABSENT`. D15-11: a cited path that does not
+    1. `read_failed` -- `UNRESOLVED` / `SOURCE_READ_FAILED`. Checked first: an unreadable source
+       can never be recorded as anything else, including a spoofed or genuinely valid activation.
+       This is the Claude's-Discretion ruling that a read failure and a genuinely missing path must
+       never collapse into one state, and that read-failure outranks absence.
+    2. `not exists` -- `UNRESOLVED` / `SOURCE_PATH_ABSENT`. D15-11: a cited path that does not
        exist at all, not merely untracked, is genuinely unclassifiable by the three-state
        vocabulary alone -- defaulting it to `CANDIDATE` would conflate "unknown" with "candidate".
-    4. `ignored` -- `UNRESOLVED` / `SOURCE_PATH_GITIGNORED`. D15-11: a `.gitignore`d file is
-       neither committed nor a normal untracked candidate.
-    5. `draft_named` -- `CANDIDATE` / `SOURCE_DRAFT_NAMED`. **Sits above rows 6-7 deliberately**
+       An activation record can never resurrect an absent path (T-15-123).
+    3. `ignored` -- `UNRESOLVED` / `SOURCE_PATH_GITIGNORED`. D15-11: a `.gitignore`d file is
+       neither committed nor a normal untracked candidate. An activation record can never resurrect
+       an ignored path (T-15-123).
+    4. `draft_named` -- `CANDIDATE` / `SOURCE_DRAFT_NAMED`. **Sits above rows 5-6 deliberately**
        (D15-07): this is the only way `../ems/config/license_compliance_policy.draft.yaml` --
        tracked and clean, so `PUBLISHED` by git alone -- lands `CANDIDATE`. Draft-naming overrides
-       the git-clean rule, not the reverse.
-    6. `not tracked` -- `CANDIDATE` / `SOURCE_UNTRACKED`.
-    7. `modified` -- `CANDIDATE` / `SOURCE_TRACKED_BUT_MODIFIED`. D15-01/D15-02's blob/tree
-       divergence: the working-tree content is a candidate, never authority.
-    8. Otherwise (`tracked`, not `modified`, not `ignored`, `exists`, not `draft_named`, not
-       `read_failed`) -- `PUBLISHED` / `SOURCE_COMMITTED_AND_CLEAN`. D15-06: a committed, clean
-       object is `PUBLISHED`, exactly as AUTH-02 words it.
+       the git-clean rule, not the reverse. D15-19 rules that an activation record can never raise
+       a draft-named source past this row.
+    5. `not tracked` -- `CANDIDATE` / `SOURCE_UNTRACKED`. D15-19: an activation record can never
+       raise an untracked source past this row.
+    6. `modified` -- `CANDIDATE` / `SOURCE_TRACKED_BUT_MODIFIED`. D15-01/D15-02's blob/tree
+       divergence: the working-tree content is a candidate, never authority. D15-19: an activation
+       record can never raise a modified source past this row.
+    7. Otherwise (`tracked`, not `modified`, not `ignored`, `exists`, not `draft_named`, not
+       `read_failed`) -- the source would classify `PUBLISHED` / `SOURCE_COMMITTED_AND_CLEAN`
+       (D15-06) on git facts alone. **This is the only point D15-19 permits an activation record to
+       change the outcome**: if `activation_record`, `source_path` and
+       `activation_record_git_state` are all supplied and
+       `published_activation_record(activation_record, source_path=source_path,
+       record_git_state=activation_record_git_state)` is `True`, the result is `ACTIVATED` /
+       `SOURCE_ACTIVATED_BY_PUBLISHED_RECORD` instead of `PUBLISHED`. Any missing input among the
+       three falls through to `PUBLISHED` unchanged (fail closed) -- a caller that never asks about
+       activation, such as every other row above, can never be silently activated by omission.
 
-    Rows 6, 7 and 8 partition the remaining space with no gap between them, so there is no
-    fall-through case left after row 8 in the precedence order above -- the trailing
+    Rows 5, 6 and 7 partition the remaining space with no gap between them, so there is no
+    fall-through case left after row 7 in the precedence order above -- the trailing
     `raise AssertionError` is a structural backstop proving the table is exhaustive, not a
     reachable branch; it should never fire against any real caller.
     """
@@ -169,38 +205,54 @@ def classify_source(
     if read_failed:
         return {"classification": UNRESOLVED, "reason": SOURCE_READ_FAILED, "facts": facts}
 
-    # D15-09 -- a valid published activation record reaches ACTIVATED, checked right after the
-    # read-failure guard so a spoofed or candidate-sourced record can never masquerade as one.
-    if activation_record is not None and published_activation_record(activation_record):
-        return {
-            "classification": ACTIVATED,
-            "reason": SOURCE_ACTIVATED_BY_PUBLISHED_RECORD,
-            "facts": facts,
-        }
-
-    # Row 2 -- a cited path that genuinely does not exist.
+    # Row 2 -- a cited path that genuinely does not exist. D15-19: no activation record can
+    # resurrect it.
     if not exists:
         return {"classification": UNRESOLVED, "reason": SOURCE_PATH_ABSENT, "facts": facts}
 
-    # Row 3 -- a .gitignore'd path is neither committed nor a normal untracked candidate.
+    # Row 3 -- a .gitignore'd path is neither committed nor a normal untracked candidate. D15-19:
+    # no activation record can resurrect it.
     if ignored:
         return {"classification": UNRESOLVED, "reason": SOURCE_PATH_GITIGNORED, "facts": facts}
 
-    # Row 4 -- D15-07: draft-naming overrides the git-clean rule, so this sits above rows 5-7.
+    # Row 4 -- D15-07: draft-naming overrides the git-clean rule, so this sits above rows 5-6.
+    # D15-19: no activation record can raise a draft-named source past this row.
     if draft_named:
         return {"classification": CANDIDATE, "reason": SOURCE_DRAFT_NAMED, "facts": facts}
 
     # Row 5 -- untracked, whether draft-named or not (draft-naming is an independent reason to
-    # land in CANDIDATE, not required -- row 4 already caught the draft-named case above).
+    # land in CANDIDATE, not required -- row 4 already caught the draft-named case above). D15-19:
+    # no activation record can raise an untracked source past this row.
     if not tracked:
         return {"classification": CANDIDATE, "reason": SOURCE_UNTRACKED, "facts": facts}
 
     # Row 6 -- tracked but modified: blob/tree divergence, working-tree content is a candidate.
+    # D15-19: no activation record can raise a modified source past this row.
     if modified:
         return {"classification": CANDIDATE, "reason": SOURCE_TRACKED_BUT_MODIFIED, "facts": facts}
 
-    # Row 7 -- tracked, clean, exists, not ignored, not draft-named: the baseline positive case.
+    # Row 7 -- tracked, clean, exists, not ignored, not draft-named: the baseline positive case,
+    # PUBLISHED by git alone. D15-19: this is the only row an activation record may promote, and
+    # only to ACTIVATED, never to a different row. published_activation_record itself derives
+    # "published" from the record's own measured git state, never its self-declared
+    # record_classification (D15-06, T-15-122), and requires an exact activated_source_path match
+    # against this call's own source_path (T-15-121).
     if tracked and not modified:
+        if (
+            activation_record is not None
+            and source_path is not None
+            and activation_record_git_state is not None
+            and published_activation_record(
+                activation_record,
+                source_path=source_path,
+                record_git_state=activation_record_git_state,
+            )
+        ):
+            return {
+                "classification": ACTIVATED,
+                "reason": SOURCE_ACTIVATED_BY_PUBLISHED_RECORD,
+                "facts": facts,
+            }
         return {"classification": PUBLISHED, "reason": SOURCE_COMMITTED_AND_CLEAN, "facts": facts}
 
     # Structural backstop only -- rows 5, 6 and 7 above partition the remaining space
@@ -210,13 +262,19 @@ def classify_source(
 
 
 def classify_from_git_state(
-    path: str, git_state: dict, *, activation_record: dict | None = None
+    path: str,
+    git_state: dict,
+    *,
+    activation_record: dict | None = None,
+    activation_record_git_state: dict | None = None,
 ) -> dict:
     """Thin adapter translating plan `15-01`'s `path_git_state`-shaped dict into
     `classify_source`'s six booleans, deriving `draft_named` from `is_draft_named(path)` and
     `read_failed` from `git_state["provider_error"] is not None`. Kept separate from
     `classify_source` itself so a synthetic test caller can drive the classifier directly without
-    constructing a git-state dict at all."""
+    constructing a git-state dict at all. Passes `path` through as `classify_source`'s
+    `source_path`, so an activation record's `activated_source_path` is always matched against the
+    exact path this call is classifying (T-15-121)."""
     return classify_source(
         exists=bool(git_state["exists"]),
         tracked=bool(git_state["tracked"]),
@@ -225,6 +283,8 @@ def classify_from_git_state(
         draft_named=is_draft_named(path),
         read_failed=git_state["provider_error"] is not None,
         activation_record=activation_record,
+        source_path=path,
+        activation_record_git_state=activation_record_git_state,
     )
 
 

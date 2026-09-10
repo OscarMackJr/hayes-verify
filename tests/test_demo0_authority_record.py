@@ -1,0 +1,282 @@
+"""Prove `generated/demo/demo_0_authority_record.json` carries no placeholder and is internally
+consistent -- the OUT-03 precursor check plus the record-level checks that catch a hand-written or
+drifted record the schema alone (plan `15-07`) cannot catch.
+
+Every assertion here checks the **committed record against itself**, or against the code that
+produced it -- never against a fresh measurement of `../ems`, which is a live sibling worktree that
+advances without notice (T-15-65, `15-08-PLAN.md`'s own `<interfaces>` block). The one exception,
+`test_a_freshly_built_record_has_the_same_key_structure_as_the_committed_one`, compares **key
+structure only**, deliberately never values.
+
+Plan `15-08` Task 2. Each test names the gate it is:
+`::test_the_committed_record_validates_against_the_committed_schema` (the OUT-03 precursor check),
+`::test_no_required_field_is_a_placeholder` (T-15-15),
+`::test_the_drift_field_agrees_with_the_records_own_two_commits` (T-15-62),
+`::test_both_dirty_counts_are_present_and_the_authoritative_one_is_named` (AUTH-01 / Claude's
+Discretion),
+`::test_every_ledger_rows_admission_agrees_with_its_own_classification` (T-15-61),
+`::test_the_component_inventory_carries_seventeen_rows_one_per_spec_item` (D15-14),
+`::test_the_record_agrees_with_the_written_component_inventory_document` (T-15-63),
+`::test_a_freshly_built_record_has_the_same_key_structure_as_the_committed_one` (T-15-60),
+`::test_every_collection_in_the_record_is_deterministically_ordered` (T-15-64).
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+from jsonschema import Draft202012Validator
+
+from hayes_verify import demo0_authority_record
+from hayes_verify.demo0_component_discovery import COMPONENT_STATUSES
+from hayes_verify.demo0_source_classifier import eligibility_authority_admission
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+RECORD_PATH = REPO_ROOT / "generated" / "demo" / "demo_0_authority_record.json"
+SCHEMA_PATH = REPO_ROOT / "schemas" / "demo0_authority_record.schema.json"
+INVENTORY_DOC_PATH = (
+    REPO_ROOT
+    / ".planning"
+    / "phases"
+    / "15-authority-resolution-discovery"
+    / "15-COMPONENT-INVENTORY.md"
+)
+
+# The nine placeholder tokens, matched case-insensitively against every string leaf in the
+# record. The literal string "null" (not the JSON value None) is included -- a value that reads
+# "null" as text is exactly as much a placeholder as an empty string.
+_PLACEHOLDER_TOKENS = frozenset(
+    {"", "TBD", "TODO", "PLACEHOLDER", "FIXME", "N/A", "XXX", "CHANGEME", "<fill>", "null"}
+)
+
+
+def _record() -> dict:
+    return json.loads(RECORD_PATH.read_text(encoding="utf-8"))
+
+
+def _schema() -> dict:
+    return json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+
+
+def test_the_committed_record_validates_against_the_committed_schema() -> None:
+    """The OUT-03 precursor check: the artifact this phase writes must validate against the
+    schema plan `15-07` shipped, with `additionalProperties: false` everywhere. On failure,
+    reports the first error's `json_path` and `message` rather than the raw exception, so a
+    validation break names exactly which field broke it."""
+    validator = Draft202012Validator(_schema())
+    errors = sorted(validator.iter_errors(_record()), key=lambda e: list(e.path))
+    if errors:
+        first = errors[0]
+        pytest.fail(f"{first.json_path}: {first.message}")
+
+
+def _walk_leaves(node: object, path: str = "$") -> list[tuple[str, object]]:
+    """Every leaf (non-dict, non-list) value in `node`, paired with its dotted/bracketed path."""
+    leaves: list[tuple[str, object]] = []
+    if isinstance(node, dict):
+        for key, value in node.items():
+            leaves.extend(_walk_leaves(value, f"{path}.{key}"))
+    elif isinstance(node, list):
+        for index, value in enumerate(node):
+            leaves.extend(_walk_leaves(value, f"{path}[{index}]"))
+    else:
+        leaves.append((path, node))
+    return leaves
+
+
+# Fields where a JSON `null` is a real answer, each with its own stated rule -- never a blanket
+# "null is fine everywhere" exemption.
+#
+#   1. `authority_refusal_reason` -- null is permitted only where `authority_admitted` is True
+#      (an admitted row has nothing to refuse).
+#   2. `search_error` -- null is permitted only where `status` is not "unresolved" (a component
+#      whose search did not fail has no search error to report).
+#   3. `content_declared_status` -- null is permitted unconditionally: a source carrying no
+#      declared status of its own is a real, measured answer, not a missing one (D15-06).
+def test_no_required_field_is_a_placeholder() -> None:
+    """T-15-15: walks every leaf in the committed record and asserts none is a member of the
+    nine-token placeholder set, case-insensitively. Separately enforces the three null rules
+    stated above. A "-- vacuous derivation" guard requires at least 60 leaves visited first, so a
+    walk over an empty or near-empty record could never pass this test by having nothing to
+    check."""
+    record = _record()
+    leaves = _walk_leaves(record)
+    assert len(leaves) >= 60, f"walk visited only {len(leaves)} leaves -- vacuous derivation"
+
+    for path, value in leaves:
+        if isinstance(value, str):
+            normalized = value.strip().upper()
+            if normalized == "" and path.endswith(".notes"):
+                # `notes` is the schema's only required `type: string` field with no `minLength`
+                # (every other string field is either nullable or `minLength`-constrained) --
+                # component 6's `DECLARED_COMPONENTS` entry ships an intentionally empty `notes`
+                # (verified in `demo0_component_discovery.py`), not an unfilled placeholder. Every
+                # *other* placeholder token, including a literal "TBD" typed into `notes`, is
+                # still caught below.
+                continue
+            assert normalized not in {tok.upper() for tok in _PLACEHOLDER_TOKENS}, (
+                f"{path} is a placeholder token: {value!r}"
+            )
+
+    for row in record["source_ledger"]:
+        if row["authority_refusal_reason"] is None:
+            assert row["authority_admitted"] is True, (
+                f"{row['path']}: authority_refusal_reason is null but authority_admitted is False"
+            )
+
+    for component in record["component_inventory"]:
+        if component["search_error"] is None:
+            assert component["status"] != "unresolved", (
+                f"spec_item {component['spec_item']}: search_error is null but status is unresolved"
+            )
+
+    for row in record["source_ledger"]:
+        # Rule 3 -- unconditional. No assertion needed beyond "this key exists", already proven by
+        # schema validation; stated here so the rule is documented alongside the other two.
+        assert "content_declared_status" in row
+
+
+def test_the_drift_field_agrees_with_the_records_own_two_commits() -> None:
+    """T-15-62: recomputes `commit_drift_from_pin` from the record's own `resolved_commit` and
+    `recorded_pin` fields and asserts it agrees, in both directions -- never re-running git, so
+    this cannot go red because `../ems` advanced."""
+    ems = _record()["ems"]
+    expected_drift = ems["resolved_commit"] != ems["recorded_pin"]
+    assert ems["commit_drift_from_pin"] == expected_drift
+    if expected_drift:
+        assert ems["resolved_commit"] != ems["recorded_pin"]
+    else:
+        assert ems["resolved_commit"] == ems["recorded_pin"]
+
+
+def test_both_dirty_counts_are_present_and_the_authoritative_one_is_named() -> None:
+    """AUTH-01 / Claude's Discretion, made executable: both dirty-path counts are recorded, the
+    filtered count never exceeds the raw one, the filter patterns are non-empty, and the named
+    authoritative field is a real key on the `ems` object."""
+    ems = _record()["ems"]
+    assert isinstance(ems["dirty_path_count_raw"], int)
+    assert isinstance(ems["dirty_path_count_filtered"], int)
+    assert ems["dirty_path_count_filtered"] <= ems["dirty_path_count_raw"]
+    assert len(ems["filtered_path_patterns"]) > 0
+    assert ems["authoritative_dirty_path_count_field"] in ems
+
+
+def test_every_ledger_rows_admission_agrees_with_its_own_classification() -> None:
+    """T-15-61: recomputes each row's admission through `eligibility_authority_admission` and
+    asserts the row's own `authority_admitted` / `authority_refusal_reason` match. A row claiming
+    admission its own classification would not grant is the exact inversion AUTH-02 forbids."""
+    record = _record()
+    assert len(record["source_ledger"]) == 11
+    for row in record["source_ledger"]:
+        recomputed = eligibility_authority_admission(
+            row["classification"], source_path=row["path"]
+        )
+        assert row["authority_admitted"] == recomputed["admitted"], row
+        assert row["authority_refusal_reason"] == recomputed["refusal_reason"], row
+
+
+def test_the_component_inventory_carries_seventeen_rows_one_per_spec_item() -> None:
+    """D15-14: exactly 17 rows, `spec_item` values exactly `1..17` in ascending order (TEST-01's
+    ordering precursor), no duplicate, and every `status` a member of `COMPONENT_STATUSES`."""
+    components = _record()["component_inventory"]
+    assert len(components) == 17
+    spec_items = [c["spec_item"] for c in components]
+    assert spec_items == sorted(spec_items)
+    assert spec_items == list(range(1, 18)), spec_items
+    assert len(set(spec_items)) == 17
+    for component in components:
+        assert component["status"] in COMPONENT_STATUSES, component
+
+
+def _parse_component_inventory_table(text: str) -> list[tuple[int, str]]:
+    """Parse `15-COMPONENT-INVENTORY.md` § 4's `| # | ... | Status | Notes |` table into
+    `(spec_item, status)` pairs, reading only the first and seventh cell of every data row (a row
+    whose first cell is a bare integer)."""
+    pairs: list[tuple[int, str]] = []
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped.startswith("|"):
+            continue
+        cells = [cell.strip() for cell in stripped.strip("|").split("|")]
+        if len(cells) < 7 or not cells[0].isdigit():
+            continue
+        pairs.append((int(cells[0]), cells[6]))
+    return pairs
+
+
+def test_the_record_agrees_with_the_written_component_inventory_document() -> None:
+    """T-15-63: parses `15-COMPONENT-INVENTORY.md` § 4's own table and asserts its 17
+    `(spec_item, status)` pairs equal the record's -- the written record SC4 grades and the
+    machine record Phase 16 reads must not drift. Asserts the parse found 17 rows first, so a
+    table-format change that silently stops matching cannot pass by finding nothing to compare."""
+    text = INVENTORY_DOC_PATH.read_text(encoding="utf-8")
+    written_pairs = _parse_component_inventory_table(text)
+    assert len(written_pairs) == 17, f"parsed {len(written_pairs)} rows, expected 17"
+
+    record_pairs = [
+        (c["spec_item"], c["status"]) for c in _record()["component_inventory"]
+    ]
+    assert sorted(written_pairs) == sorted(record_pairs)
+
+
+def _key_paths(node: object, path: str = "$") -> set[str]:
+    """The recursive set of key paths in `node` -- dict keys and `[]` for list membership, never
+    list-index-specific (a list whose item count differs run to run, e.g. `dirty_paths`-derived
+    counts, must not spuriously widen this set)."""
+    paths: set[str] = set()
+    if isinstance(node, dict):
+        for key, value in node.items():
+            child = f"{path}.{key}"
+            paths.add(child)
+            paths |= _key_paths(value, child)
+    elif isinstance(node, list):
+        for value in node:
+            paths |= _key_paths(value, f"{path}[]")
+    return paths
+
+
+def test_a_freshly_built_record_has_the_same_key_structure_as_the_committed_one() -> None:
+    """T-15-60: rebuilds the record live and compares **key structure only** -- the recursive set
+    of key paths -- against the committed one. Deliberately never compares values: `../ems` is a
+    live worktree whose commit, branch, tag and dirty count all move, and a value comparison would
+    be permanently red within days (T-15-65). Asserts the derived key-path set is non-empty before
+    comparing, so an accidentally-empty fresh build could not vacuously pass."""
+    fresh = demo0_authority_record.build_authority_record(
+        hayes_repository_root=REPO_ROOT, ems_repository_root=REPO_ROOT.parent / "ems"
+    )
+    fresh_keys = _key_paths(fresh)
+    committed_keys = _key_paths(_record())
+    assert len(fresh_keys) > 0, "fresh build produced no key paths -- vacuous derivation"
+    assert fresh_keys == committed_keys
+
+
+def _assert_sorted(items: list, *, label: str) -> None:
+    assert list(items) == sorted(items), f"{label} is not sorted: {items!r}"
+
+
+def test_every_collection_in_the_record_is_deterministically_ordered() -> None:
+    """TEST-01's precursor (T-15-64): `component_inventory` sorted by `spec_item`; `source_ledger`
+    in `CITED_SOURCE_PATHS`' own declared order (not re-sorted); `MISSING_CONTROL_IDS`,
+    `DUPLICATE_CONTROL_IDS`, `filtered_path_patterns`, and every component's `discovered_paths`
+    sorted."""
+    record = _record()
+
+    component_spec_items = [c["spec_item"] for c in record["component_inventory"]]
+    _assert_sorted(component_spec_items, label="component_inventory spec_item order")
+
+    ledger_paths = [row["path"] for row in record["source_ledger"]]
+    declared_order = [path for _repository, path in demo0_authority_record.CITED_SOURCE_PATHS]
+    assert ledger_paths == declared_order
+
+    gate = record["population_gate_result"]
+    _assert_sorted(gate["MISSING_CONTROL_IDS"], label="MISSING_CONTROL_IDS")
+    _assert_sorted(gate["DUPLICATE_CONTROL_IDS"], label="DUPLICATE_CONTROL_IDS")
+    _assert_sorted(record["ems"]["filtered_path_patterns"], label="ems.filtered_path_patterns")
+
+    for component in record["component_inventory"]:
+        _assert_sorted(
+            component["discovered_paths"],
+            label=f"component_inventory[{component['spec_item']}].discovered_paths",
+        )

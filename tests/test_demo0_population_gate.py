@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Final
 
 from hayes_verify import demo0_population_gate as g
-from hayes_verify.demo0_git_reader import RECORDED_EMS_PIN
+from hayes_verify.demo0_git_reader import RECORDED_EMS_PIN, resolve_head_commit
 
 _REPOSITORY_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
 _EMS_ROOT: Final[Path] = (_REPOSITORY_ROOT / "../ems").resolve()
@@ -37,6 +37,7 @@ def test_the_real_catalog_passes_the_population_gate():
     equality -- a dict equality produces one uninformative failure message where nine produce a
     diagnosis."""
     sources = g.load_population_sources(ems_repository_root=_EMS_ROOT)
+    assert sources["read_mode"] == "BLOB", sources  # IN-07: RED-step marker, corrected below
     result = g.evaluate_population(sources["catalog"], sources["corroborator"])
 
     assert result["DEMO_0_STATUS"] == g.DEMO_0_STATUS_READY, result
@@ -217,6 +218,52 @@ def test_an_entry_without_a_usable_control_id_is_refused_as_malformed():
         replaced_result["BLOCKING_REASON"]
     )
     assert "49" in replaced_result["BLOCKING_REASON"], replaced_result["BLOCKING_REASON"]
+
+
+_UNREADABLE_SCOPE_COUNT_ABSENT: Final[object] = object()
+
+
+def test_an_unreadable_scope_count_is_a_corroborator_disagreement():
+    """WR-03: an absent, `None`, empty-string, numeric-string, `float`, or `bool` `scope_count`
+    must disagree, never silently disable the declared-count leg of arm 9. The plain `int` `80`
+    must still agree, proving the leg is not simply hard-wired to always refuse."""
+    ids = list(g.EXPECTED_CONTROL_IDS)
+    catalog = _synthetic_catalog(ids)
+
+    unreadable_scope_counts = (
+        _UNREADABLE_SCOPE_COUNT_ABSENT,  # key deleted entirely
+        None,
+        "",  # empty
+        "80",
+        "79",
+        80.0,
+        True,
+    )
+
+    for scope_count in unreadable_scope_counts:
+        corroborator: dict = {"controls": [{"control_id": control_id} for control_id in ids]}
+        if scope_count is not _UNREADABLE_SCOPE_COUNT_ABSENT:
+            corroborator["scope_count"] = scope_count
+
+        result = g.evaluate_population(catalog, corroborator)
+        assert result["DEMO_0_STATUS"] == g.DEMO_0_STATUS_BLOCKED, (
+            scope_count,
+            result["DEMO_0_STATUS"],
+            result["CORROBORATOR_DECLARED_COUNT"],
+        )
+        assert result["BLOCKING_REASON"] is not None
+        assert result["BLOCKING_REASON"].startswith(g.POPULATION_CORROBORATOR_DISAGREEMENT), (
+            scope_count,
+            result["BLOCKING_REASON"],
+        )
+        assert "no readable scope_count" in result["BLOCKING_REASON"], (
+            scope_count,
+            result["BLOCKING_REASON"],
+        )
+
+    readable_corroborator = _synthetic_corroborator(ids)
+    readable_result = g.evaluate_population(catalog, readable_corroborator)
+    assert readable_result["DEMO_0_STATUS"] == g.DEMO_0_STATUS_READY, readable_result
 
 
 def test_the_refusal_precedence_order_is_fixed_and_reported_deterministically():

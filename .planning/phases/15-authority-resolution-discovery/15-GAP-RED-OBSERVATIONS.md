@@ -1165,3 +1165,90 @@ All three fail with a real `AssertionError` on the measured value -- never an `A
 with `MISSING_CONTROL_IDS: ['EMS-CTRL-050']`. The malformed-entry test shows
 `READY_FOR_SPECIFICATION` with `DISCOVERED_CONTROL_COUNT: 80` -- the review's own measured result.
 The distinct-codes test shows the real count, 8, not yet 9.
+
+### Task 2 — WR-03 / IN-07: unreadable scope_count disagrees; positive path on the blob
+
+**Command** (`-k` selector, confirmed to select exactly the two intended tests — `2 failed, 8
+deselected`, no collection error). Captured with `test_the_real_catalog_passes_the_population_gate`
+in its RED-step-marker state (Step A of `<behavior>`): the assertion `sources["read_mode"] ==
+"BLOB"` was added first, with the load call still `g.load_population_sources(ems_repository_root=
+_EMS_ROOT)` (no `commit=`, i.e. still `CANDIDATE` mode) -- observing the marker fail before the
+load call itself was changed, per the plan's own RED-first ordering for this test.
+
+```
+./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_population_gate.py --basetemp=.pytest-temp -k "unreadable_scope_count or real_catalog_passes"
+```
+
+**The RED output, verbatim, observed against the unfixed code:**
+
+```
+FF                                                                       [100%]
+================================== FAILURES ===================================
+______________ test_the_real_catalog_passes_the_population_gate _______________
+
+    def test_the_real_catalog_passes_the_population_gate():
+        """The positive path AUTH-03 and CTRL-01 name. Nine separate assertions, not one dict
+        equality -- a dict equality produces one uninformative failure message where nine produce a
+        diagnosis."""
+        sources = g.load_population_sources(ems_repository_root=_EMS_ROOT)
+>       assert sources["read_mode"] == "BLOB", sources  # IN-07: RED-step marker, corrected below
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: {'catalog': {'controls': [{'classification_status': 'PROVISIONAL', 'control_id': 'EMS-CTRL-001', 'control_name': 'Engi...rol_count': 0, 'implicit_carry_forward_performed': False, ...}, 'corroborator_path': 'registry/wave2d/scope.json', ...}
+E       assert 'CANDIDATE' == 'BLOB'
+E         
+E         - BLOB
+E         + CANDIDATE
+
+tests\test_demo0_population_gate.py:40: AssertionError
+________ test_an_unreadable_scope_count_is_a_corroborator_disagreement ________
+
+    def test_an_unreadable_scope_count_is_a_corroborator_disagreement():
+        """WR-03: an absent, `None`, empty-string, numeric-string, `float`, or `bool` `scope_count`
+        must disagree, never silently disable the declared-count leg of arm 9. The plain `int` `80`
+        must still agree, proving the leg is not simply hard-wired to always refuse."""
+        ids = list(g.EXPECTED_CONTROL_IDS)
+        catalog = _synthetic_catalog(ids)
+    
+        unreadable_scope_counts = (
+            _UNREADABLE_SCOPE_COUNT_ABSENT,  # key deleted entirely
+            None,
+            "",  # empty
+            "80",
+            "79",
+            80.0,
+            True,
+        )
+    
+        for scope_count in unreadable_scope_counts:
+            corroborator: dict = {"controls": [{"control_id": control_id} for control_id in ids]}
+            if scope_count is not _UNREADABLE_SCOPE_COUNT_ABSENT:
+                corroborator["scope_count"] = scope_count
+    
+            result = g.evaluate_population(catalog, corroborator)
+>           assert result["DEMO_0_STATUS"] == g.DEMO_0_STATUS_BLOCKED, (
+                scope_count,
+                result["DEMO_0_STATUS"],
+                result["CORROBORATOR_DECLARED_COUNT"],
+            )
+E           AssertionError: (<object object at 0x0000019BB8F59C20>, 'READY_FOR_SPECIFICATION', None)
+E           assert 'READY_FOR_SPECIFICATION' == 'BLOCKED'
+E             
+E             - BLOCKED
+E             + READY_FOR_SPECIFICATION
+
+tests\test_demo0_population_gate.py:249: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_population_gate.py::test_the_real_catalog_passes_the_population_gate
+FAILED tests/test_demo0_population_gate.py::test_an_unreadable_scope_count_is_a_corroborator_disagreement
+2 failed, 8 deselected in 0.17s
+```
+
+Both fail with a real `AssertionError` on the measured value, never an `AttributeError` or
+`TypeError`. The positive-path test shows exactly the review's own measurement: `read_mode` is
+`CANDIDATE`, not `BLOB`. The scope_count test shows exactly the review's own measurement for the
+first case tried (the absent-key sentinel): `READY_FOR_SPECIFICATION` with
+`CORROBORATOR_DECLARED_COUNT: None`. After this capture, the positive-path test's load call was
+changed to resolve the commit live via `resolve_head_commit` and pass `commit=` to
+`load_population_sources` (Step C of `<action>`), and the RED-step marker assertion was folded
+into the strengthened assertion block -- the test file diff for this task therefore includes both
+the RED-step marker's addition and its own correction, neither committed standalone.

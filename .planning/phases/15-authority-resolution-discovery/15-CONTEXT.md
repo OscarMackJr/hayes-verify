@@ -232,6 +232,47 @@ produces the authority record those phases consume.
   real surface and pins it `==` to a declared constant, failing on drift in both directions;
   `test_lint_line_length_regression.py` derives from `git ls-files` and pins a floor.
 
+### Rulings taken at plan time — 2026-09-09
+
+Three questions the research surfaced and could not settle. Each was put to the developer during
+`/gsd:plan-phase 15` and ruled on before the planner was spawned. Recorded here because they are
+decisions, not findings, and would otherwise survive only in a session transcript.
+
+- **D15-16: "Absent" must be measured, not inferred from a search budget.** Research found spec § 4
+  component 9 ("AA4 live evaluator") nowhere — no `*live_evaluat*` file under `src/hayes_verify/`,
+  no `.py` there containing the substring — and component 12 ("evaluation status vocabulary") not
+  found by a narrow search. **Ruling: neither may be recorded `absent` on the strength of that
+  search.** The discovery task must open `aa4_live_runtime.py` in full and run a broader search for
+  the status vocabulary, then record `found` / `moved` / `folded-into-sibling` / `absent` from what
+  it actually finds.
+
+  **Why:** SC4's wording is *"marked absent where it is genuinely absent rather than assumed present
+  at a historical path."* Recording absence from a narrow search inverts the same failure it forbids
+  — assumption standing in for measurement, pointing the other way. Research already found exactly
+  this shape once (component 3, applicability, folded into a sibling), so the folded case is known to
+  occur in this tree, not hypothetical.
+
+- **D15-17: Corroborator disagreement is a sixth named refusal arm.** D15-05 makes primary/
+  corroborator disagreement on the exact 80-ID set `DEMO_0_STATUS = BLOCKED`, but ROADMAP SC3
+  enumerates five arms (short, long, duplicated ID, missing endpoint ID, malformed catalog) and does
+  not name it. **Ruling: it gets its own distinct `BLOCKING_REASON` and its own mutant (PM-09), not
+  shared text on the malformed-catalog reason.**
+
+  **Why:** D15-05's own sentence — *"Disagreement on the exact ID set is `DEMO_0_STATUS = BLOCKED`
+  with an exact reason"* — reads as a requirement in its own right, independent of SC3's
+  enumeration. Leaving a real `BLOCKED` path with no named test of its own is the gap this
+  milestone exists to close; over-covering SC3 costs one mutant.
+
+- **D15-18: "Latest tag" means most recent tag reachable from HEAD.** `git describe --tags
+  --abbrev=0`, not `git tag --sort=-creatordate`. These differ if EMS ever tagged out of order.
+  **Ruling: the reachable-from-HEAD reading, and the plan must record which command produced the
+  field.**
+
+  **Why:** the tag is recorded alongside the commit being pinned as authority, so it should describe
+  that commit. A newest-anywhere tag can name something on an unrelated branch with no relationship
+  to the recorded EMS commit. Resolves research assumption A4; agrees with the measured value
+  `ems-v0.6.0-wave2c`.
+
 ### Claude's Discretion
 
 The user explicitly left these three to me; recording them so they are not silently decided:

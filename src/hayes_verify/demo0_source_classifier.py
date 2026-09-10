@@ -111,19 +111,56 @@ def is_draft_named(path: str) -> bool:
     return bool(_DRAFT_NAME_RE.search(basename))
 
 
+def is_repository_relative_path(path: object) -> bool:
+    """GC-WR-02 (pure layer): a pure copy of `demo0_git_reader._path_is_repository_relative` as
+    left by plan `15-20`'s GC-IN-01 NUL-byte refusal. This module keeps no dependency on the
+    reader module at all (no `subprocess`, no filesystem read, per this module's own top-level
+    docstring), so the check is duplicated here rather than called across the module boundary.
+    Refuses a `path` that is empty, not a `str`, absolute (a POSIX leading `/` or `\\`, a Windows
+    drive anchor, or a UNC root), escapes the repository root via a `..` segment, or carries a NUL
+    byte -- checked before `published_activation_record` will ever trust an
+    `activation_record_path` as confined to the repository it is claimed to belong to.
+
+    The drift guard proving this copy has not diverged from the reader's own function is, in
+    `tests/test_demo0_source_classifier.py`,
+    `test_the_classifier_and_reader_agree_on_repository_relative_paths`; it cannot be a pre-fix
+    behavioural RED (the function does not exist before this plan), so its RED observation is the
+    neutralised control recorded in `15-GAP-RED-OBSERVATIONS.md` under `## Plan 15-21`."""
+    if not isinstance(path, str) or not path:
+        return False
+    if "\x00" in path:
+        return False
+    if path[0] in ("/", "\\"):
+        return False
+    if re.match(r"^[A-Za-z]:", path):
+        return False
+    segments = re.split(r"[\\/]", path)
+    return ".." not in segments
+
+
 def published_activation_record(
     record: dict | None, *, source_path: str, record_git_state: dict | None
 ) -> bool:
     """D15-09's definition of `ACTIVATED` -- *"a source whose authority has been activated by a
-    published activation record"* -- made executable, closing 15-REVIEW.md's CR-06. `True` only
-    when **all** of these hold:
+    published activation record"* -- made executable, closing 15-REVIEW.md's CR-06 and, at this
+    pure layer, GC-WR-02. `True` only when **all** of these hold:
 
     - `record` is a `dict`;
     - `record.get("activated_source_path") == source_path`, an exact string match against the
       non-empty path actually being classified (T-15-121: a record naming a different path can
       never activate this one);
     - `record.get("activation_record_path")` is a non-empty `str`;
+    - `is_repository_relative_path(activation_record_path)` (T-15-334, GC-WR-02): the record's own
+      path must be confined to the repository -- never `..`-escaping, absolute, drive-anchored, a
+      UNC root, or NUL-carrying -- the same confinement WR-08's reader already applies to every
+      path it reads, now applied here too.
+    - `activation_record_path != source_path` (T-15-333, GC-WR-02): a record cannot name itself as
+      the source it activates -- a file cannot be its own activation authority.
     - `record_git_state` is a `dict`;
+    - `record_git_state.get("path") == activation_record_path` (T-15-335, GC-WR-02): the supplied
+      git state must have been measured for the record's own path, never a state that carries no
+      `"path"` at all or a different path's -- otherwise a caller could bind any PUBLISHED-shaped
+      state to any record path it likes, regardless of what that state actually described.
     - `classify_from_git_state(record["activation_record_path"], record_git_state)` -- called with
       no activation arguments, so it cannot itself recurse into `ACTIVATED` -- returns `PUBLISHED`.
 
@@ -132,7 +169,20 @@ def published_activation_record(
     same way any other source's publication is derived (D15-06), never a self-attestation inside
     the record's own content. A record with no `record_classification` key at all is judged solely
     on its measured own-path git state; a record that declares `record_classification: PUBLISHED`
-    but whose own path is untracked, absent, or unreadable is judged `False` all the same."""
+    but whose own path is untracked, absent, or unreadable is judged `False` all the same.
+
+    **What this predicate cannot prove (GC-WR-02, T-15-337, accepted residual).** This module is
+    pure by design (this module's own docstring): `record` and `record_git_state` are whatever the
+    caller supplies. The three refusals above bind the record's content, its claimed path, and its
+    git state to each other and to the repository -- but this function cannot itself prove that
+    `record` was actually read from `activation_record_path`'s own committed blob, or that
+    `record_git_state` actually came from `demo0_git_reader.path_git_state(activation_record_path)`
+    rather than a caller-fabricated dict that merely happens to carry the right `"path"` value.
+    That provenance binding belongs to an impure caller, which plan `15-22` adds: it must obtain
+    the git state from `path_git_state(activation_record_path)` and the record content from
+    `read_blob_bytes_at`, with its own named test. D15-19 caps the harm of this residual at
+    relabelling a genuinely `PUBLISHED` row `ACTIVATED` -- it can never resurrect a `CANDIDATE` or
+    `UNRESOLVED` row (`classify_source`'s own row 7 placement, re-verified in this plan)."""
     if not isinstance(record, dict):
         return False
     if not isinstance(source_path, str) or source_path == "":
@@ -142,7 +192,13 @@ def published_activation_record(
     activation_record_path = record.get("activation_record_path")
     if not isinstance(activation_record_path, str) or activation_record_path == "":
         return False
+    if not is_repository_relative_path(activation_record_path):
+        return False
+    if activation_record_path == source_path:
+        return False
     if not isinstance(record_git_state, dict):
+        return False
+    if record_git_state.get("path") != activation_record_path:
         return False
     own_state = classify_from_git_state(activation_record_path, record_git_state)
     return own_state["classification"] == PUBLISHED

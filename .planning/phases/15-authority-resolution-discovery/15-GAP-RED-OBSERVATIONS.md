@@ -3118,3 +3118,79 @@ of it would fail with `AttributeError: module 'hayes_verify.demo0_source_classif
 attribute 'is_repository_relative_path'` -- a missing-symbol failure, not a behavioural one
 (override rule 7). Its own RED is therefore deferred to the neutralised control recorded after
 this task's fix, below.
+
+### Task 2 -- neutralised-control REDs (never committed)
+
+`test_the_classifier_and_reader_agree_on_repository_relative_paths` is a drift guard over
+`is_repository_relative_path`, a function new to this plan -- a pre-fix RED against it would be an
+`AttributeError` on a missing symbol, not a behavioural failure, so its RED is instead the
+neutralised control below, run once the function exists. A scratchpad harness
+(`step_d_neutralised.py`, never committed, run via `./.venv/Scripts/python.exe`) imported the real
+`hayes_verify.demo0_source_classifier` module and the real `tests/test_demo0_source_classifier`
+module, monkeypatched one module attribute at a time (plain attribute assignment on the imported
+module, restored in a `finally` block), and called the named test function directly.
+
+**(i) `is_repository_relative_path` forced to always return `True`.** Runs
+`test_the_classifier_and_reader_agree_on_repository_relative_paths` with
+`c.is_repository_relative_path = lambda path: True`.
+
+```
+RESULT: test FAILED under neutralisation (AssertionError): '../outside.json' disagreed between
+classifier (True) and reader (False)
+```
+
+Non-vacuous: the agreement test fails the moment the classifier's copy is forced to disagree with
+the reader's own `_path_is_repository_relative`, on the very first `..`-escaping table entry.
+
+**(ii) `published_activation_record` replaced with a copy lacking the
+`record_git_state.get("path") == activation_record_path` binding.** Runs
+`test_an_activation_record_git_state_measured_for_another_path_never_activates` against the
+neutralised copy (every other refusal -- dict checks, `activated_source_path` match,
+`is_repository_relative_path`, self-naming -- left intact; only the new binding check removed).
+
+```
+RESULT: test FAILED under neutralisation (AssertionError): a record git state carrying no 'path'
+key at all reached ACTIVATED: {'classification': 'ACTIVATED', 'reason':
+'SOURCE_ACTIVATED_BY_PUBLISHED_RECORD', 'facts': {'exists': True, 'tracked': True, 'modified':
+False, 'ignored': False, 'draft_named': False, 'read_failed': False}}
+```
+
+Non-vacuous: with the path-binding refusal removed but every other refusal intact, the
+no-`"path"`-key record git state is credited as the record's own, and the source reaches
+`ACTIVATED` -- proving this test is not passing for some other, coincidental reason. This also
+backs plan `15-20`'s `path_git_state` `"path"` echo behaviourally: the echo is what the real,
+un-neutralised predicate now reads.
+
+**`git diff --quiet` proof the tracked files were untouched by the harness.** The harness never
+writes to any tracked path -- it only imports and monkeypatches in-process module attributes,
+restored in a `finally` block. Proven by sha256, measured immediately before and immediately after
+the harness ran: `src/hayes_verify/demo0_source_classifier.py` was `30849 bytes, sha256 prefix
+40e43e1b7a878dfd` both times; `tests/test_demo0_source_classifier.py` was `53164 bytes, sha256
+prefix d96706cc41bdfebc` both times -- a byte-exact before/after comparison, strictly stronger
+than `git diff --quiet` alone (which detects a change in tracked content the same way, without
+needing a pre-existing clean-against-HEAD baseline to compare from, since both files already
+carried this plan's own uncommitted edits at the time the harness ran).
+
+### Task 2 -- D15-19 re-verification (Step E)
+
+Command: `./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_source_classifier.py -k
+"d15_19 or missing_or_ignored or naming_itself or outside_the_repository or another_path"
+--basetemp=.pytest-temp` -> `6 passed, 21 deselected`.
+
+`classify_source`'s only call to `published_activation_record` remains inside row 7, after the
+`if modified:` return (row 6) -- quoted from `src/hayes_verify/demo0_source_classifier.py`:
+
+```
+    # Row 7 -- tracked, clean, exists, not ignored, not draft-named: the baseline positive case,
+    ...
+    if tracked and not modified:
+        if (
+            activation_record is not None
+            and source_path is not None
+            and activation_record_git_state is not None
+            and published_activation_record(
+```
+
+D15-19 (option C) is unchanged: an activation record is consulted only on the row that would
+otherwise be `PUBLISHED`, never on the draft-named, untracked, or tracked-but-modified `CANDIDATE`
+rows above it.

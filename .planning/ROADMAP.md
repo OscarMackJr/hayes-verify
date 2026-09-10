@@ -644,7 +644,7 @@ Plans:
 - [x] 15-08-PLAN.md -- D15-13's standalone precursor `generated/demo/demo_0_authority_record.json`,
       composed from the five `demo0_*` modules, with a no-placeholder sweep and internal-consistency
       checks that do not go red when `../ems` advances (wave 8)
-- [ ] 15-09-PLAN.md -- D15-12's enforced-claim gate widening (all four loci in one commit),
+- [x] 15-09-PLAN.md -- D15-12's enforced-claim gate widening (all four loci in one commit),
       `15-AUTHORITY-DECISIONS.md`, and the phase's single full-suite run reconciled
       arithmetically against the standing 1362-passed/1-failed baseline (wave 9)
 

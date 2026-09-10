@@ -1047,3 +1047,121 @@ the observed `classification` against the expected one -- never a `TypeError` or
 Confirmed after this run: `git diff --quiet -- src/hayes_verify/demo0_source_classifier.py
 tests/test_demo0_source_classifier.py` still exits `0`. The harness script itself is not committed
 and was not added to the repository at any point.
+
+---
+
+## Plan 15-12
+
+### Task 1 — CR-02 / CR-03: membership refusal and invalid-entry refusal
+
+**Command** (the plan's literal `-k` selector, confirmed to select exactly the three intended
+tests — `3 failed, 6 deselected`, no collection error):
+
+```
+./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_population_gate.py --basetemp=.pytest-temp -k "substituted or usable_control_id or distinct_codes"
+```
+
+**The RED output, verbatim, observed against the unfixed code:**
+
+```
+FFF                                                                      [100%]
+================================== FAILURES ===================================
+__________ test_the_blocking_reasons_are_distinct_codes_one_per_arm ___________
+
+    def test_the_blocking_reasons_are_distinct_codes_one_per_arm():
+        """`len(POPULATION_BLOCKING_REASONS) == 9` and all nine are distinct, and each member is also
+        importable as its own module-level constant of the same name. Two arms sharing a code would
+        satisfy AUTH-03's "each produces BLOCKED" while violating "its own exact BLOCKING_REASON".
+        Renamed from `test_the_eight_blocking_reasons_are_eight_distinct_codes` (CR-02 grew the arm
+        count to nine); `POPULATION_ID_SET_MISMATCH` must sit immediately after `POPULATION_LONG` and
+        immediately before `POPULATION_CORROBORATOR_DISAGREEMENT` -- PM-01 must stay SHORT, and
+        membership is AUTH-03's own requirement rather than a corroboration check."""
+>       assert len(g.POPULATION_BLOCKING_REASONS) == 9
+E       AssertionError: assert 8 == 9
+E        +  where 8 = len(('POPULATION_CATALOG_MALFORMED', 'POPULATION_CONTROLS_KEY_ABSENT', 'POPULATION_CONTROLS_LIST_EMPTY', 'POPULATION_DUPLICATE_IDS', 'POPULATION_ENDPOINT_MISSING', 'POPULATION_SHORT', ...))
+E        +    where ('POPULATION_CATALOG_MALFORMED', 'POPULATION_CONTROLS_KEY_ABSENT', 'POPULATION_CONTROLS_LIST_EMPTY', 'POPULATION_DUPLICATE_IDS', 'POPULATION_ENDPOINT_MISSING', 'POPULATION_SHORT', ...) = g.POPULATION_BLOCKING_REASONS
+
+tests\test_demo0_population_gate.py:113: AssertionError
+___________ test_a_substituted_id_is_refused_even_at_eighty_unique ____________
+
+    def test_a_substituted_id_is_refused_even_at_eighty_unique():
+        """CR-02: a substituted or non-canonical ID that keeps the unique count at 80 must still be
+        refused. SHORT/LONG alone cannot catch it (the count never moves), and a corroborator built
+        from the same substituted ID set agrees with the catalog exactly, so the corroborator-
+        disagreement arm alone cannot catch it either -- only a direct membership check against
+        `EXPECTED_CONTROL_IDS` can."""
+        base_ids = list(g.EXPECTED_CONTROL_IDS)
+        missing_index = base_ids.index("EMS-CTRL-050")
+    
+        for substitute in ("EMS-CTRL-081", "ems-ctrl-050 ", "EMS-CTRL-50"):
+            substituted_ids = list(base_ids)
+            substituted_ids[missing_index] = substitute
+            assert len(substituted_ids) == 80
+            assert len(set(substituted_ids)) == 80
+    
+            catalog = _synthetic_catalog(substituted_ids)
+            corroborator = _synthetic_corroborator(substituted_ids)
+            result = g.evaluate_population(catalog, corroborator)
+    
+>           assert result["DEMO_0_STATUS"] == g.DEMO_0_STATUS_BLOCKED, (
+                substitute,
+                result["DEMO_0_STATUS"],
+                result["BLOCKING_REASON"],
+                result["MISSING_CONTROL_IDS"],
+            )
+E           AssertionError: ('EMS-CTRL-081', 'READY_FOR_SPECIFICATION', None, ['EMS-CTRL-050'])
+E           assert 'READY_FOR_SPECIFICATION' == 'BLOCKED'
+E             
+E             - BLOCKED
+E             + READY_FOR_SPECIFICATION
+
+tests\test_demo0_population_gate.py:162: AssertionError
+______ test_an_entry_without_a_usable_control_id_is_refused_as_malformed ______
+
+    def test_an_entry_without_a_usable_control_id_is_refused_as_malformed():
+        """CR-03: an entry without a usable string `control_id` must not be silently dropped --
+        `extract_control_ids` already collected such entries into `invalid_entry_indices`, but the
+        only caller discarded that result. Each malformed shape is appended as an 81st entry (index
+        80) and, separately, one shape replaces entry 49 in place, so both an appended and an
+        in-place unusable entry are proved refused."""
+        base_ids = list(g.EXPECTED_CONTROL_IDS)
+    
+        malformed_entries = (
+            {"name": "no id"},  # key absent
+            {"control_id": None},
+            {"control_id": 81},
+            {"control_id": ""},  # empty
+            {"control_id": "   "},  # whitespace-only
+            None,  # bare None entry
+        )
+    
+        for malformed_entry in malformed_entries:
+            catalog = _synthetic_catalog(base_ids)
+            catalog["controls"].append(malformed_entry)
+            assert len(catalog["controls"]) == 81
+            corroborator = _synthetic_corroborator(base_ids)
+    
+            result = g.evaluate_population(catalog, corroborator)
+>           assert result["DEMO_0_STATUS"] == g.DEMO_0_STATUS_BLOCKED, (malformed_entry, result)
+E           AssertionError: ({'name': 'no id'}, {'BLOCKING_REASON': None, 'CORROBORATOR_DECLARED_COUNT': 80, 'DEMO_0_STATUS': 'READY_FOR_SPECIFICATION', 'DISCOVERED_CONTROL_COUNT': 80, ...})
+E           assert 'READY_FOR_SPECIFICATION' == 'BLOCKED'
+E             
+E             - BLOCKED
+E             + READY_FOR_SPECIFICATION
+
+tests\test_demo0_population_gate.py:202: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_population_gate.py::test_the_blocking_reasons_are_distinct_codes_one_per_arm
+FAILED tests/test_demo0_population_gate.py::test_a_substituted_id_is_refused_even_at_eighty_unique
+FAILED tests/test_demo0_population_gate.py::test_an_entry_without_a_usable_control_id_is_refused_as_malformed
+3 failed, 6 deselected in 0.24s
+```
+
+All three fail with a real `AssertionError` on the measured value -- never an `AttributeError` or
+`TypeError` on a not-yet-existing symbol, because each test's own first assertion compares
+`DEMO_0_STATUS` (an existing constant) before any reference to the not-yet-declared
+`POPULATION_ID_SET_MISMATCH`. Case (i) of the substitution test (`EMS-CTRL-081` substituted for
+`EMS-CTRL-050`) shows exactly the orchestrator's own CR-02 reproduction: `READY_FOR_SPECIFICATION`
+with `MISSING_CONTROL_IDS: ['EMS-CTRL-050']`. The malformed-entry test shows
+`READY_FOR_SPECIFICATION` with `DISCOVERED_CONTROL_COUNT: 80` -- the review's own measured result.
+The distinct-codes test shows the real count, 8, not yet 9.

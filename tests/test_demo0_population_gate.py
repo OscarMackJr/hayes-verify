@@ -102,13 +102,16 @@ def test_the_two_population_sources_agree_on_the_exact_id_set():
     )
 
 
-def test_the_eight_blocking_reasons_are_eight_distinct_codes():
-    """`len(POPULATION_BLOCKING_REASONS) == 8` and all eight are distinct, and each member is
-    also importable as its own module-level constant of the same name. Two arms sharing a code
-    would satisfy AUTH-03's "each produces BLOCKED" while violating "its own exact
-    BLOCKING_REASON"."""
-    assert len(g.POPULATION_BLOCKING_REASONS) == 8
-    assert len(set(g.POPULATION_BLOCKING_REASONS)) == 8
+def test_the_blocking_reasons_are_distinct_codes_one_per_arm():
+    """`len(POPULATION_BLOCKING_REASONS) == 9` and all nine are distinct, and each member is also
+    importable as its own module-level constant of the same name. Two arms sharing a code would
+    satisfy AUTH-03's "each produces BLOCKED" while violating "its own exact BLOCKING_REASON".
+    Renamed from `test_the_eight_blocking_reasons_are_eight_distinct_codes` (CR-02 grew the arm
+    count to nine); `POPULATION_ID_SET_MISMATCH` must sit immediately after `POPULATION_LONG` and
+    immediately before `POPULATION_CORROBORATOR_DISAGREEMENT` -- PM-01 must stay SHORT, and
+    membership is AUTH-03's own requirement rather than a corroboration check."""
+    assert len(g.POPULATION_BLOCKING_REASONS) == 9
+    assert len(set(g.POPULATION_BLOCKING_REASONS)) == 9
 
     for reason_code in g.POPULATION_BLOCKING_REASONS:
         module_constant = getattr(g, reason_code, None)
@@ -117,12 +120,103 @@ def test_the_eight_blocking_reasons_are_eight_distinct_codes():
             f"(got {module_constant!r})"
         )
 
+    reasons = g.POPULATION_BLOCKING_REASONS
+    mismatch_index = reasons.index(g.POPULATION_ID_SET_MISMATCH)
+    assert reasons[mismatch_index - 1] == g.POPULATION_LONG, reasons
+    assert reasons[mismatch_index + 1] == g.POPULATION_CORROBORATOR_DISAGREEMENT, reasons
+
 
 def _synthetic_catalog(control_ids: list[str]) -> dict:
     return {
         "version": "test-synthetic",
         "controls": [{"control_id": control_id} for control_id in control_ids],
     }
+
+
+def _synthetic_corroborator(control_ids: list[str]) -> dict:
+    return {
+        "controls": [{"control_id": control_id} for control_id in control_ids],
+        "scope_count": len(control_ids),
+    }
+
+
+def test_a_substituted_id_is_refused_even_at_eighty_unique():
+    """CR-02: a substituted or non-canonical ID that keeps the unique count at 80 must still be
+    refused. SHORT/LONG alone cannot catch it (the count never moves), and a corroborator built
+    from the same substituted ID set agrees with the catalog exactly, so the corroborator-
+    disagreement arm alone cannot catch it either -- only a direct membership check against
+    `EXPECTED_CONTROL_IDS` can."""
+    base_ids = list(g.EXPECTED_CONTROL_IDS)
+    missing_index = base_ids.index("EMS-CTRL-050")
+
+    for substitute in ("EMS-CTRL-081", "ems-ctrl-050 ", "EMS-CTRL-50"):
+        substituted_ids = list(base_ids)
+        substituted_ids[missing_index] = substitute
+        assert len(substituted_ids) == 80
+        assert len(set(substituted_ids)) == 80
+
+        catalog = _synthetic_catalog(substituted_ids)
+        corroborator = _synthetic_corroborator(substituted_ids)
+        result = g.evaluate_population(catalog, corroborator)
+
+        assert result["DEMO_0_STATUS"] == g.DEMO_0_STATUS_BLOCKED, (
+            substitute,
+            result["DEMO_0_STATUS"],
+            result["BLOCKING_REASON"],
+            result["MISSING_CONTROL_IDS"],
+        )
+        assert result["BLOCKING_REASON"] is not None
+        assert result["BLOCKING_REASON"].startswith(g.POPULATION_ID_SET_MISMATCH), (
+            substitute,
+            result["BLOCKING_REASON"],
+        )
+        assert "EMS-CTRL-050" in result["BLOCKING_REASON"], (substitute, result["BLOCKING_REASON"])
+        assert substitute in result["BLOCKING_REASON"], (substitute, result["BLOCKING_REASON"])
+        assert result["VALIDATED_CONTROL_IDS"] == (), (substitute, result)
+
+
+def test_an_entry_without_a_usable_control_id_is_refused_as_malformed():
+    """CR-03: an entry without a usable string `control_id` must not be silently dropped --
+    `extract_control_ids` already collected such entries into `invalid_entry_indices`, but the
+    only caller discarded that result. Each malformed shape is appended as an 81st entry (index
+    80) and, separately, one shape replaces entry 49 in place, so both an appended and an
+    in-place unusable entry are proved refused."""
+    base_ids = list(g.EXPECTED_CONTROL_IDS)
+
+    malformed_entries = (
+        {"name": "no id"},  # key absent
+        {"control_id": None},
+        {"control_id": 81},
+        {"control_id": ""},  # empty
+        {"control_id": "   "},  # whitespace-only
+        None,  # bare None entry
+    )
+
+    for malformed_entry in malformed_entries:
+        catalog = _synthetic_catalog(base_ids)
+        catalog["controls"].append(malformed_entry)
+        assert len(catalog["controls"]) == 81
+        corroborator = _synthetic_corroborator(base_ids)
+
+        result = g.evaluate_population(catalog, corroborator)
+        assert result["DEMO_0_STATUS"] == g.DEMO_0_STATUS_BLOCKED, (malformed_entry, result)
+        assert result["BLOCKING_REASON"] is not None
+        assert result["BLOCKING_REASON"].startswith(g.POPULATION_CATALOG_MALFORMED), (
+            malformed_entry,
+            result["BLOCKING_REASON"],
+        )
+        assert "80" in result["BLOCKING_REASON"], (malformed_entry, result["BLOCKING_REASON"])
+
+    replaced_catalog = _synthetic_catalog(base_ids)
+    replaced_catalog["controls"][49] = {"name": "no id"}
+    corroborator = _synthetic_corroborator(base_ids)
+    replaced_result = g.evaluate_population(replaced_catalog, corroborator)
+    assert replaced_result["DEMO_0_STATUS"] == g.DEMO_0_STATUS_BLOCKED, replaced_result
+    assert replaced_result["BLOCKING_REASON"] is not None
+    assert replaced_result["BLOCKING_REASON"].startswith(g.POPULATION_CATALOG_MALFORMED), (
+        replaced_result["BLOCKING_REASON"]
+    )
+    assert "49" in replaced_result["BLOCKING_REASON"], replaced_result["BLOCKING_REASON"]
 
 
 def test_the_refusal_precedence_order_is_fixed_and_reported_deterministically():

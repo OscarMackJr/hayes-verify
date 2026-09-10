@@ -1040,10 +1040,22 @@ spec wording applied to a codebase this session directly inspected, not a claim 
 fact. Each is resolvable by the planner (or the plan-checker) reading the same files this session
 read, at the cost of a few more minutes of search.
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **Does "AA4 live evaluator" (spec item 9) genuinely not exist, or was this session's search too
-   narrow?**
+> Both questions below were put to the developer during `/gsd:plan-phase 15` and ruled on before the
+> planner was spawned. The rulings are recorded as **D15-16** and **D15-17** in `15-CONTEXT.md` and
+> are implemented in the plans named against each. Retained in full because the reasoning that
+> produced each question is part of the record.
+>
+> **A note on Question 1, added after planning.** The plan-time search this question asked for found
+> spec item 12 ("evaluation status vocabulary") **present**, at
+> `contracts/registry/evaluation_status_vocabulary.json`. This session's grep searched only
+> `src/hayes_verify/*.py` and therefore could not have reached a `contracts/`-resident file. The gap
+> was one of search scope, not of absence — which is the precise failure mode D15-16 was ruled to
+> prevent, observed one step after the ruling.
+
+1. **RESOLVED (D15-16, plan `15-06` Task 1).** Does "AA4 live evaluator" (spec item 9) genuinely not
+   exist, or was this session's search too narrow?
    - What we know: no file matching `*live_evaluat*` exists under `src/hayes_verify/`, and no
      `.py` file contains the substring `live_evaluat` anywhere in `src/hayes_verify/*.py`.
    - What's unclear: whether the capability exists under a differently-named module (e.g. folded
@@ -1054,9 +1066,10 @@ read, at the cost of a few more minutes of search.
      separate module, that changes whether the finding is "absent" or "present, folded into a
      sibling component" (the same shape this document already found for component 3, applicability).
 
-2. **Should the population gate treat `wave2d/scope.json`'s disagreement with `control_catalog.yaml`
-   as its own distinct `BLOCKING_REASON` from a malformed-catalog reason, or share the same field
-   with different text?**
+2. **RESOLVED (D15-17, plans `15-04` and `15-05`).** Should the population gate treat
+   `wave2d/scope.json`'s disagreement with `control_catalog.yaml` as its own distinct
+   `BLOCKING_REASON` from a malformed-catalog reason, or share the same field with different text?
+   — Ruled: its own distinct reason and its own mutant (PM-09), as this document recommended.
    - What we know: D15-05 requires disagreement between primary and corroborator to be `BLOCKED`.
    - What's unclear: whether AUTH-03's exact-`BLOCKING_REASON`-per-arm requirement extends to this
      corroborator-disagreement arm as a distinct case from the five SC3 names explicitly (short,

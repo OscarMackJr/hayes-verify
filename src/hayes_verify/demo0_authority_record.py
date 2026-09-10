@@ -84,12 +84,22 @@ reproduces `generated/demo/demo_0_authority_record.json` with:
 `./.venv/Scripts/python.exe -m hayes_verify.demo0_authority_record` -- never a bare `python`
 (T-1-28). `write_authority_record` validates against `SCHEMA_PATH` before it ever opens the output
 path, so a schema-invalid record can never reach disk (`AuthorityRecordInvalidError`).
+
+**GC-WR-04 items 7-8 / GC-IN-05 / GC-IN-06 (plan 15-24).** `write_authority_record` also refuses
+two contradictions the schema cannot express -- see `_semantic_contradictions` -- and writes
+atomically (a `.tmp` sibling, `os.replace`d onto the target; a failed write can never truncate the
+previously committed record). A build whose authority is unresolved -- an identity
+`provider_error`, a schema violation, or a `_semantic_contradictions` refusal -- produces no
+record, by design, and `main` exits with the named `EXIT_AUTHORITY_RECORD_INVALID` code and a
+one-line stderr message instead of an uncaught traceback.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
+import sys
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
@@ -127,11 +137,17 @@ DEFAULT_OUTPUT_PATH: Final[Path] = (
     _REPOSITORY_ROOT / "generated" / "demo" / "demo_0_authority_record.json"
 )
 
+# GC-IN-06: `main`'s named non-zero exit for an unwritable record -- an unresolved-authority build
+# (an identity provider_error, a semantic contradiction, or a schema-invalid record) produces no
+# file by design, and this is the code it exits with instead of an uncaught traceback.
+EXIT_AUTHORITY_RECORD_INVALID: Final[int] = 3
+
 
 class AuthorityRecordInvalidError(ValueError):
     """Raised by `write_authority_record` -- never swallowed -- when `record` fails validation
-    against `SCHEMA_PATH`. IN-01: a schema-invalid record must never reach disk; raising here,
-    before `output_path` is ever opened, is what makes that true."""
+    against `SCHEMA_PATH`, or fails one of `_semantic_contradictions`' checks (GC-WR-04 items 7-8).
+    IN-01: a schema-invalid record must never reach disk; raising here, before `output_path` is
+    ever opened, is what makes that true."""
 
 # The eleven (repository, path) pairs this phase's reconciliation cites, hand-typed from
 # CONTEXT.md's own measured "EMS-side sources, with their measured publication state" list plus
@@ -494,6 +510,54 @@ def build_authority_record(*, hayes_repository_root: Path, ems_repository_root: 
     }
 
 
+def _semantic_contradictions(record: dict) -> list[str]:
+    """GC-WR-04 items 7-8: the two cross-field contradictions the schema cannot express (a
+    `pattern`/`const`/`enum` leaf can only look at one field's own shape, or bind sibling
+    properties inside one object -- it cannot compare one field's value against a computation over
+    two others). Returns every contradiction found, in this fixed order, so a caller that raises on
+    the first one is always naming the same contradiction for the same input:
+
+    - `ems.commit_drift_from_pin` must equal `ems.resolved_commit != ems.recorded_pin` whenever
+      both commits are strings (item 7).
+    - `ems.dirty_path_count_filtered` must never exceed `ems.dirty_path_count_raw` whenever both
+      are ints (item 8).
+
+    Called by `write_authority_record` after schema validation and before any file is opened, so
+    neither contradiction can ever reach disk. Proved non-vacuous by
+    `tests/test_demo0_authority_record.py::test_the_writer_refuses_a_drift_flag_that_contradicts_
+    the_two_commits`, `::test_the_writer_refuses_a_filtered_dirty_count_above_the_raw_count`, and
+    the positive control `::test_the_committed_record_carries_no_semantic_contradiction`."""
+    problems: list[str] = []
+    ems = record.get("ems", {})
+
+    resolved_commit = ems.get("resolved_commit")
+    recorded_pin = ems.get("recorded_pin")
+    drift_flag = ems.get("commit_drift_from_pin")
+    if (
+        isinstance(resolved_commit, str)
+        and isinstance(recorded_pin, str)
+        and isinstance(drift_flag, bool)
+    ):
+        expected_drift = resolved_commit != recorded_pin
+        if drift_flag != expected_drift:
+            problems.append(
+                "ems.commit_drift_from_pin "
+                f"({drift_flag}) disagrees with resolved_commit != recorded_pin "
+                f"({expected_drift})"
+            )
+
+    dirty_raw = ems.get("dirty_path_count_raw")
+    dirty_filtered = ems.get("dirty_path_count_filtered")
+    both_counts_are_ints = isinstance(dirty_raw, int) and isinstance(dirty_filtered, int)
+    if both_counts_are_ints and dirty_filtered > dirty_raw:
+        problems.append(
+            "ems.dirty_path_count_filtered "
+            f"({dirty_filtered}) exceeds ems.dirty_path_count_raw ({dirty_raw})"
+        )
+
+    return problems
+
+
 def write_authority_record(record: dict, *, output_path: Path) -> None:
     """Write `record` to `output_path`, creating the parent directory if needed. `indent=2`,
     `sort_keys=False` (preserve `build_authority_record`'s own composed order, which mirrors the
@@ -502,10 +566,21 @@ def write_authority_record(record: dict, *, output_path: Path) -> None:
     deterministically by `build_authority_record`; this function performs no reordering of its
     own.
 
-    IN-01: `record` is validated against `SCHEMA_PATH` **before** `output_path` is ever opened.
-    On any error, raises `AuthorityRecordInvalidError` naming the first error's `json_path` and
-    message (sorted the same way `tests/test_demo0_authority_record.py`'s own validation test
-    does) and writes nothing -- a schema-invalid record must never reach disk."""
+    Three guards run before any byte reaches `output_path`, in this order: (1) IN-01 -- `record`
+    is validated against `SCHEMA_PATH`, raising `AuthorityRecordInvalidError` naming the first
+    error's `json_path` and message (sorted the same way
+    `tests/test_demo0_authority_record.py`'s own validation test does) on failure; (2) GC-WR-04
+    items 7-8 -- `_semantic_contradictions(record)` is checked, raising
+    `AuthorityRecordInvalidError` naming the first contradiction on failure; (3) GC-IN-05 -- the
+    write itself is atomic: the record is written to `output_path` with a `.tmp` suffix appended,
+    flushed and closed, then `os.replace`d onto `output_path`. On any exception during the write,
+    the `.tmp` file is unlinked (a missing temp file is not itself an error) and the exception is
+    re-raised -- the previously committed record at `output_path` is never opened for writing and
+    so can never be truncated or left partial by a failed write.
+    `tests/test_demo0_authority_record.py::test_the_writer_refuses_a_schema_invalid_record`,
+    `::test_the_writer_refuses_a_drift_flag_that_contradicts_the_two_commits`,
+    `::test_the_writer_refuses_a_filtered_dirty_count_above_the_raw_count`, and
+    `::test_an_interrupted_write_leaves_the_previous_record_intact` name each guard."""
     schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
     validator = Draft202012Validator(schema)
     errors = sorted(validator.iter_errors(record), key=lambda e: list(e.path))
@@ -513,11 +588,24 @@ def write_authority_record(record: dict, *, output_path: Path) -> None:
         first = errors[0]
         raise AuthorityRecordInvalidError(f"{first.json_path}: {first.message}")
 
+    contradictions = _semantic_contradictions(record)
+    if contradictions:
+        raise AuthorityRecordInvalidError(contradictions[0])
+
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    with output_path.open("w", encoding="utf-8", newline="\n") as fh:
-        json.dump(record, fh, indent=2, sort_keys=False, ensure_ascii=False)
-        fh.write("\n")
+    tmp_path = output_path.with_name(output_path.name + ".tmp")
+    try:
+        with tmp_path.open("w", encoding="utf-8", newline="\n") as fh:
+            json.dump(record, fh, indent=2, sort_keys=False, ensure_ascii=False)
+            fh.write("\n")
+        os.replace(tmp_path, output_path)
+    except BaseException:
+        try:
+            tmp_path.unlink()
+        except FileNotFoundError:
+            pass
+        raise
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -527,7 +615,14 @@ def main(argv: list[str] | None = None) -> int:
     so a schema-invalid build refuses here too, never silently overwriting the committed record
     with something that would not itself validate. `--output` defaults to `DEFAULT_OUTPUT_PATH`.
     Reproduction command (the venv interpreter, never a bare `python`, T-1-28):
-    `./.venv/Scripts/python.exe -m hayes_verify.demo0_authority_record`."""
+    `./.venv/Scripts/python.exe -m hayes_verify.demo0_authority_record`.
+
+    GC-IN-06: a build whose authority is unresolved -- an identity `provider_error`, a schema
+    violation, or one of `_semantic_contradictions`' two refusals -- produces no record, by
+    design. `write_authority_record` raising `AuthorityRecordInvalidError` is caught here rather
+    than propagating as an uncaught traceback: the first error is printed to stderr as a single
+    named line, and this function returns `EXIT_AUTHORITY_RECORD_INVALID` instead of raising.
+    Every other exception (a genuine bug, not a legitimate refusal) still propagates uncaught."""
     parser = argparse.ArgumentParser(
         description="Build and write generated/demo/demo_0_authority_record.json."
     )
@@ -543,7 +638,11 @@ def main(argv: list[str] | None = None) -> int:
         hayes_repository_root=_REPOSITORY_ROOT,
         ems_repository_root=_REPOSITORY_ROOT.parent / "ems",
     )
-    write_authority_record(record, output_path=output_path)
+    try:
+        write_authority_record(record, output_path=output_path)
+    except AuthorityRecordInvalidError as exc:
+        print(f"AuthorityRecordInvalidError: {exc}", file=sys.stderr)
+        return EXIT_AUTHORITY_RECORD_INVALID
     return 0
 
 

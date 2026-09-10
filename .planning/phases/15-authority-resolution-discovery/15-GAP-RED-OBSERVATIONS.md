@@ -3864,3 +3864,205 @@ close them (Task 2). `MISSING_CONTROL_IDS` left unchanged, out of this finding's
 `test_the_committed_record_still_validates_under_the_tightened_schema`; 21 authority-record tests).
 `./.venv/Scripts/python.exe -c "import json; json.load(open('schemas/demo0_authority_record.schema.json', encoding='utf-8'))"`
 exits `0`. `git diff --quiet -- generated/demo/demo_0_authority_record.json` exits `0`.
+
+### Task 2 -- GC-WR-04 items 7-8, GC-IN-05, GC-IN-06: the writer refuses semantic contradictions,
+### writes atomically, and main exits by name
+
+**Step A -- RED, before any module edit.** Four new tests were written at the end of
+`tests/test_demo0_authority_record.py`. Before running any of them,
+`git diff --quiet -- src/hayes_verify/demo0_authority_record.py` exited `0`.
+
+**Leg 1 -- `test_the_writer_refuses_a_drift_flag_that_contradicts_the_two_commits` (item 7).**
+Command:
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_authority_record.py -k "test_the_writer_refuses_a_drift_flag_that_contradicts_the_two_commits" --basetemp=.pytest-temp`.
+Verbatim:
+
+```
+F                                                                        [100%]
+================================== FAILURES ===================================
+____ test_the_writer_refuses_a_drift_flag_that_contradicts_the_two_commits ____
+
+tmp_path = WindowsPath('C:/temp/standars/hayes-verify/.pytest-temp/test_the_writer_refuses_a_drif0')
+
+    def test_the_writer_refuses_a_drift_flag_that_contradicts_the_two_commits(tmp_path) -> None:
+        ...
+        record = copy.deepcopy(_record())
+        record["ems"]["commit_drift_from_pin"] = not record["ems"]["commit_drift_from_pin"]
+        output_path = tmp_path / "contradictory_drift.json"
+    
+>       with pytest.raises(demo0_authority_record.AuthorityRecordInvalidError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE <class 'hayes_verify.demo0_authority_record.AuthorityRecordInvalidError'>
+
+tests\test_demo0_authority_record.py:982: Failed
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_authority_record.py::test_the_writer_refuses_a_drift_flag_that_contradicts_the_two_commits
+1 failed, 24 deselected in 0.39s
+```
+
+`1 failed, 24 deselected` confirms selection. `DID NOT RAISE` -- the unfixed writer performs no
+cross-field check at all, so an inverted drift flag reaches disk unrefused.
+
+**Leg 2 -- `test_the_writer_refuses_a_filtered_dirty_count_above_the_raw_count` (item 8).**
+Command:
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_authority_record.py -k "test_the_writer_refuses_a_filtered_dirty_count_above_the_raw_count" --basetemp=.pytest-temp`.
+Verbatim:
+
+```
+F                                                                        [100%]
+================================== FAILURES ===================================
+_____ test_the_writer_refuses_a_filtered_dirty_count_above_the_raw_count ______
+
+tmp_path = WindowsPath('C:/temp/standars/hayes-verify/.pytest-temp/test_the_writer_refuses_a_filt0')
+
+    def test_the_writer_refuses_a_filtered_dirty_count_above_the_raw_count(tmp_path) -> None:
+        ...
+        record = copy.deepcopy(_record())
+        record["ems"]["dirty_path_count_filtered"] = record["ems"]["dirty_path_count_raw"] + 1
+        output_path = tmp_path / "contradictory_dirty_count.json"
+    
+>       with pytest.raises(demo0_authority_record.AuthorityRecordInvalidError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE <class 'hayes_verify.demo0_authority_record.AuthorityRecordInvalidError'>
+
+tests\test_demo0_authority_record.py:996: Failed
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_authority_record.py::test_the_writer_refuses_a_filtered_dirty_count_above_the_raw_count
+1 failed, 24 deselected in 0.21s
+```
+
+`1 failed, 24 deselected` confirms selection. `DID NOT RAISE` -- same collapse, for the dirty-count
+contradiction.
+
+**Leg 3 -- `test_an_interrupted_write_leaves_the_previous_record_intact` (GC-IN-05).** Command:
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_authority_record.py -k "test_an_interrupted_write_leaves_the_previous_record_intact" --basetemp=.pytest-temp`.
+Verbatim:
+
+```
+F                                                                        [100%]
+================================== FAILURES ===================================
+_________ test_an_interrupted_write_leaves_the_previous_record_intact _________
+
+tmp_path = WindowsPath('C:/temp/standars/hayes-verify/.pytest-temp/test_an_interrupted_write_leav0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001AF20BFFFE0>
+
+    def test_an_interrupted_write_leaves_the_previous_record_intact(tmp_path, monkeypatch) -> None:
+        ...
+        output_path = tmp_path / "record.json"
+        output_path.write_text("PREVIOUS\n", encoding="utf-8")
+    
+        def _interrupting_dump(obj, fh, *args, **kwargs):
+            fh.write('{"partial": true')
+            raise OSError("synthetic interrupt")
+    
+        monkeypatch.setattr(demo0_authority_record.json, "dump", _interrupting_dump)
+    
+        with pytest.raises(OSError):
+            demo0_authority_record.write_authority_record(_record(), output_path=output_path)
+    
+>       assert output_path.read_text(encoding="utf-8") == "PREVIOUS\n"
+E       assert '{"partial": true' == 'PREVIOUS\n'
+E         
+E         - PREVIOUS
+E         + {"partial": true
+
+tests\test_demo0_authority_record.py:1021: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_authority_record.py::test_an_interrupted_write_leaves_the_previous_record_intact
+1 failed, 24 deselected in 0.18s
+```
+
+`1 failed, 24 deselected` confirms selection. This is a content `AssertionError`, not `DID NOT
+RAISE` -- the unfixed writer opens `output_path` directly (truncating it) before writing, so the
+interrupted `json.dump`'s partial fragment lands in the committed artifact's own path.
+
+**Leg 4 -- `test_an_unwritable_record_exits_with_a_named_code_not_a_traceback` (GC-IN-06).**
+Command:
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_authority_record.py -k "test_an_unwritable_record_exits_with_a_named_code_not_a_traceback" --basetemp=.pytest-temp`.
+The RED form of this test references no new symbol (no `EXIT_AUTHORITY_RECORD_INVALID`
+assertion -- that is added after GREEN). Verbatim:
+
+```
+F                                                                        [100%]
+================================== FAILURES ===================================
+______ test_an_unwritable_record_exits_with_a_named_code_not_a_traceback ______
+
+tmp_path = WindowsPath('C:/temp/standars/hayes-verify/.pytest-temp/test_an_unwritable_record_exit0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000208110C01D0>
+capsys = <_pytest.capture.CaptureFixture object at 0x00000208110861B0>
+
+    def test_an_unwritable_record_exits_with_a_named_code_not_a_traceback(
+        tmp_path, monkeypatch, capsys
+    ) -> None:
+        ...
+        output_path = tmp_path / "r.json"
+>       exit_code = demo0_authority_record.main(["--output", str(output_path)])
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\test_demo0_authority_record.py:1043: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+src\hayes_verify\demo0_authority_record.py:546: in main
+    write_authority_record(record, output_path=output_path)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+record = {'component_inventory': [{'declared_paths': ['src/hayes_verify/cli.py'], ...}
+
+    def write_authority_record(record: dict, *, output_path: Path) -> None:
+        ...
+        schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+        validator = Draft202012Validator(schema)
+        errors = sorted(validator.iter_errors(record), key=lambda e: list(e.path))
+        if errors:
+            first = errors[0]
+>           raise AuthorityRecordInvalidError(f"{first.json_path}: {first.message}")
+E           hayes_verify.demo0_authority_record.AuthorityRecordInvalidError: $.ems.provider_error: None was expected
+
+src\hayes_verify\demo0_authority_record.py:514: AuthorityRecordInvalidError
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_authority_record.py::test_an_unwritable_record_exits_with_a_named_code_not_a_traceback
+1 failed, 24 deselected in 0.18s
+```
+
+`1 failed, 24 deselected` confirms selection. `AuthorityRecordInvalidError` propagates straight
+out of `main` uncaught -- exactly GC-IN-06's issue. None of the four legs above is an
+`AttributeError`/`ImportError`.
+
+**Module-untouched proof.** Immediately after capturing all four legs above,
+`git diff --quiet -- src/hayes_verify/demo0_authority_record.py` was re-run and again exited `0`.
+
+**Step B -- fix (summary; see the committed diff for the full text).** Added
+`_semantic_contradictions(record: dict) -> list[str]`, checking the two cross-field contradictions
+in a fixed order; `write_authority_record` calls it after schema validation and before any file is
+opened, raising `AuthorityRecordInvalidError` naming the first contradiction. The write itself
+is now atomic: `output_path.with_name(output_path.name + ".tmp")` is written, flushed and closed,
+then `os.replace`d onto `output_path`; any exception during the write unlinks the `.tmp` file
+(`FileNotFoundError` suppressed) and re-raises. Added `EXIT_AUTHORITY_RECORD_INVALID: Final[int] =
+3`; `main` now wraps `write_authority_record` in `try`/`except AuthorityRecordInvalidError`,
+printing `f"AuthorityRecordInvalidError: {exc}"` to stderr and returning that code -- every other
+exception still propagates uncaught. Module docstring and `write_authority_record`'s own docstring
+both updated to name the three guards (schema, semantic, atomic write) and their tests.
+
+**Step C -- GREEN.** The GC-IN-06 test's constant assertion
+(`exit_code == demo0_authority_record.EXIT_AUTHORITY_RECORD_INVALID`) and the positive-control
+test `test_the_committed_record_carries_no_semantic_contradiction` were added after this fix, not
+before.
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_authority_record.py --basetemp=.pytest-temp`
+-> `26 passed`.
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_authority_record.py tests/test_demo0_authority_record_schema.py --basetemp=.pytest-temp`
+-> `69 passed`.
+`grep -n "def _semantic_contradictions\|os.replace\|EXIT_AUTHORITY_RECORD_INVALID" src/hayes_verify/demo0_authority_record.py`
+returns all three (lines 143, 513, 602 for the definitions; further references in docstrings and
+`main`). Ruff clean on both edited files after fixing one `SIM102`/`E501` pair (a nested `if`
+combined into a single boolean, and its line split across two names) found and fixed inline
+(Rule 1). `git diff --quiet -- generated/demo/demo_0_authority_record.json` exits `0`;
+`git status --porcelain --untracked-files=all -- generated/demo` prints nothing -- no `.tmp` file
+was left behind. Wave 2D fingerprint (`e3f9c8934335cc865d929552b411ff96fc5b343e`) and
+`../ems/.git/index` (94516 bytes, sha256 prefix `49f71b301fef23b9`, mtime `2026-08-17 11:25:14.26
+-0400`) both unchanged from plan start.
+
+### Phase-gate re-run (pre-SUMMARY-commit)
+
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_*.py tests/test_lint_line_length_regression.py tests/test_portfolio_enforced_claim_gate.py --basetemp=.pytest-temp`
+-- see 15-24-SUMMARY.md for the verbatim result, re-run again after the SUMMARY commit per
+standing rule 8.

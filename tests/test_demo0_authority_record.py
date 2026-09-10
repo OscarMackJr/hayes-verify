@@ -963,3 +963,96 @@ def test_the_activation_fact_guard_flags_a_call_outside_the_allowlist() -> None:
     sites = _activation_fact_call_sites(synthetic_source, "demo0_authority_record")
     assert ("demo0_authority_record", "_source_ledger") in sites, sites
 
+
+# ------------------------------------------------------------------------------------------
+# GC-WR-04 items 7-8, GC-IN-05, GC-IN-06 (plan 15-24) -- the two contradictions the schema cannot
+# express, an interrupted write's blast radius, and main's named exit for an unwritable record.
+# ------------------------------------------------------------------------------------------
+
+
+def test_the_writer_refuses_a_drift_flag_that_contradicts_the_two_commits(tmp_path) -> None:
+    """GC-WR-04 item 7: `commit_drift_from_pin` must agree with whether `resolved_commit` actually
+    differs from `recorded_pin`. This cross-field relationship cannot be expressed in JSON Schema;
+    on current code the writer performs no such check at all, so the record is written unchanged --
+    behavioural, not an API-shape RED."""
+    record = copy.deepcopy(_record())
+    record["ems"]["commit_drift_from_pin"] = not record["ems"]["commit_drift_from_pin"]
+    output_path = tmp_path / "contradictory_drift.json"
+
+    with pytest.raises(demo0_authority_record.AuthorityRecordInvalidError):
+        demo0_authority_record.write_authority_record(record, output_path=output_path)
+
+    assert not output_path.exists(), "a semantically contradictory record was written to disk"
+
+
+def test_the_writer_refuses_a_filtered_dirty_count_above_the_raw_count(tmp_path) -> None:
+    """GC-WR-04 item 8: `dirty_path_count_filtered` must never exceed `dirty_path_count_raw`. This
+    cannot be expressed in JSON Schema; on current code the writer performs no such check, so the
+    record is written unchanged -- behavioural, not an API-shape RED."""
+    record = copy.deepcopy(_record())
+    record["ems"]["dirty_path_count_filtered"] = record["ems"]["dirty_path_count_raw"] + 1
+    output_path = tmp_path / "contradictory_dirty_count.json"
+
+    with pytest.raises(demo0_authority_record.AuthorityRecordInvalidError):
+        demo0_authority_record.write_authority_record(record, output_path=output_path)
+
+    assert not output_path.exists(), "a semantically contradictory record was written to disk"
+
+
+def test_an_interrupted_write_leaves_the_previous_record_intact(tmp_path, monkeypatch) -> None:
+    """GC-IN-05: `write_authority_record` must never truncate the previously committed record on a
+    failed write. `output_path` is pre-filled with a marker the interrupted write must not disturb.
+    `json.dump`, as seen by the record module, is monkeypatched to write a partial fragment to its
+    file argument and then raise `OSError` -- simulating a mid-write interrupt. On current code,
+    `output_path` is opened directly and truncated before the write, so the interrupt leaves a
+    truncated, partially-written file behind -- behavioural, not an API-shape RED."""
+    output_path = tmp_path / "record.json"
+    output_path.write_text("PREVIOUS\n", encoding="utf-8")
+
+    def _interrupting_dump(obj, fh, *args, **kwargs):
+        fh.write('{"partial": true')
+        raise OSError("synthetic interrupt")
+
+    monkeypatch.setattr(demo0_authority_record.json, "dump", _interrupting_dump)
+
+    with pytest.raises(OSError):
+        demo0_authority_record.write_authority_record(_record(), output_path=output_path)
+
+    assert output_path.read_text(encoding="utf-8") == "PREVIOUS\n"
+    tmp_sibling = output_path.with_name(output_path.name + ".tmp")
+    assert not tmp_sibling.exists()
+
+
+def test_an_unwritable_record_exits_with_a_named_code_not_a_traceback(
+    tmp_path, monkeypatch, capsys
+) -> None:
+    """GC-IN-06: an unresolved-authority build (identity resolution failed) must exit with a named
+    code and a one-line message, never an uncaught traceback. On current code
+    `AuthorityRecordInvalidError` propagates straight out of `main` uncaught -- this is the RED."""
+    unwritable_record = copy.deepcopy(_record())
+    unwritable_record["ems"]["provider_error"] = "COMMIT_RESOLUTION_FAILED"
+
+    def _fake_build_authority_record(*, hayes_repository_root, ems_repository_root):
+        return unwritable_record
+
+    monkeypatch.setattr(
+        demo0_authority_record, "build_authority_record", _fake_build_authority_record
+    )
+
+    output_path = tmp_path / "r.json"
+    exit_code = demo0_authority_record.main(["--output", str(output_path)])
+
+    assert isinstance(exit_code, int)
+    assert exit_code != 0
+    captured = capsys.readouterr()
+    first_line = captured.err.splitlines()[0] if captured.err else ""
+    assert first_line.startswith("AuthorityRecordInvalidError:"), captured.err
+    assert not output_path.exists()
+    assert exit_code == demo0_authority_record.EXIT_AUTHORITY_RECORD_INVALID
+
+
+def test_the_committed_record_carries_no_semantic_contradiction() -> None:
+    """Positive control for `_semantic_contradictions`, added after GREEN (not a RED): the
+    committed record itself carries neither of the two contradictions items 7-8 name."""
+    assert demo0_authority_record._semantic_contradictions(_record()) == []
+

@@ -127,7 +127,8 @@ OF-11) the orchestrator raised after the review, during gap-closure re-checks.
   `test_every_phase_fifteen_plan_is_reached_by_the_scanner`.
 - **OF-5.** Disclosure confirmed by the review (no full-suite re-measurement at review time). This
   plan's own Task 2/3 independently re-measures the full-suite arithmetic, if the developer
-  authorises a new budget item — see `## Gap-closure full-suite run` below.
+  authorises a new budget item — see the section Task 3 appends below the "Full-suite
+  re-verification" heading above.
 - **OF-6.** Confirmed by the review, with a slight widening (the exemption also covers
   whitespace-only notes, across all 17 rows). Closed as IN-06 above by `15-15`.
 - **OF-7.** Refuted as a defect against production code by the review (the wrapped citation text is
@@ -180,8 +181,9 @@ Implemented by plan `15-11` (CR-06's closure above). Referenced here by ID only 
 recorded in `15-CONTEXT.md` § "Rulings taken at gap closure — 2026-09-10," not restated in this
 document.
 
-## Gap-closure full-suite run
+## Full-suite re-verification
 
-Appended by Task 3, after Task 2's checkpoint ruling. Not yet present as of Task 1's commit —
-`tests/test_demo0_review_dispositions.py`'s own governing checkpoint-verification command (this
-plan's Task 2 `<verify>`) asserts this section is absent until a developer response exists.
+Not yet decided as of Task 1's commit. Task 2 puts the question to the developer as a new budget
+item (Phase 15's own single budgeted run is already spent: 3 failed / 1446 passed at
+`3bf8c96426`). Task 3 appends its own section, naming the run, once the developer's ruling is in
+hand, recording it verbatim either way.

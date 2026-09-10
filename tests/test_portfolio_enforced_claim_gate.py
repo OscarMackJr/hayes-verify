@@ -91,16 +91,24 @@ from test_portfolio_envelope_boundary_agreement import (
 
 _ENFORCED_CLAIM_REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
 
-# The two glob stems D11-11's eight-module surface spans. Kept as its own named constant so the
-# two literal `.glob(...)` calls inside `_swept_module_files` below can be asserted, at runtime,
+# The three glob stems D11-11's module surface spans. Kept as its own named constant so the
+# three literal `.glob(...)` calls inside `_swept_module_files` below can be asserted, at runtime,
 # never to have drifted from what this tuple declares -- a fresh `Path.glob` per D11-14's own
 # discipline, never an import of `_portfolio_module_files()` (`tests/test_portfolio_phase_
 # governance.py`), which only reaches the `portfolio_*.py` half of this surface.
-_SWEPT_MODULE_STEM_GLOBS: Final[tuple[str, str]] = ("portfolio_*.py", "stream_*.py")
+# `demo0_*.py` was added by Phase 15 plan `15-09` to bring `src/hayes_verify/demo0_*.py` inside
+# this sweep (D15-12) -- a widening of coverage, which is a strengthening TEST-03 permits, not a
+# weakening it forbids.
+_SWEPT_MODULE_STEM_GLOBS: Final[tuple[str, str, str]] = (
+    "portfolio_*.py",
+    "stream_*.py",
+    "demo0_*.py",
+)
 
 # D11-14's declared side of the discovery pin: the eight modules this phase's own retrofit-blast-
 # radius measurement (11-RESEARCH.md § Retrofit Blast Radius) swept, typed out by hand rather than
-# derived -- a pin that compared a derivation to itself would prove nothing.
+# derived -- a pin that compared a derivation to itself would prove nothing. The five `demo0_*`
+# stems below were added by Phase 15 plan `15-09` (D15-12), typed out by hand for the same reason.
 _SWEPT_MODULE_STEMS: Final[frozenset[str]] = frozenset(
     {
         "portfolio_certification_gate",
@@ -111,20 +119,32 @@ _SWEPT_MODULE_STEMS: Final[frozenset[str]] = frozenset(
         "stream_git_object_provider",
         "stream_identity_authority",
         "stream_portfolio_reader",
+        "demo0_git_reader",
+        "demo0_source_classifier",
+        "demo0_population_gate",
+        "demo0_component_discovery",
+        "demo0_authority_record",
     }
 )
 
 
 def _swept_module_files() -> tuple[Path, ...]:
-    """Every `src/hayes_verify/portfolio_*.py` or `src/hayes_verify/stream_*.py` module, derived
-    from the tree rather than a hand-written enumeration -- the "derive from a glob, assert it
-    non-empty" discipline `tests/test_portfolio_phase_governance.py::_portfolio_module_files`
-    already uses, widened to both stems. The `set()` union is required because a file could in
-    principle match both globs at once, which would otherwise double-count it."""
+    """Every `src/hayes_verify/portfolio_*.py`, `src/hayes_verify/stream_*.py`, or
+    `src/hayes_verify/demo0_*.py` module, derived from the tree rather than a hand-written
+    enumeration -- the "derive from a glob, assert it non-empty" discipline
+    `tests/test_portfolio_phase_governance.py::_portfolio_module_files` already uses, widened to
+    all three stems (the third by Phase 15 plan `15-09`, D15-12). The `set()` union is required
+    because a file could in principle match more than one glob at once, which would otherwise
+    double-count it."""
     src_dir = _ENFORCED_CLAIM_REPO_ROOT / "src" / "hayes_verify"
-    discovered = set(src_dir.glob("portfolio_*.py")) | set(src_dir.glob("stream_*.py"))
-    assert _SWEPT_MODULE_STEM_GLOBS == ("portfolio_*.py", "stream_*.py"), (
-        "the two literal glob calls above drifted from the declared _SWEPT_MODULE_STEM_GLOBS tuple"
+    discovered = (
+        set(src_dir.glob("portfolio_*.py"))
+        | set(src_dir.glob("stream_*.py"))
+        | set(src_dir.glob("demo0_*.py"))
+    )
+    assert _SWEPT_MODULE_STEM_GLOBS == ("portfolio_*.py", "stream_*.py", "demo0_*.py"), (
+        "the three literal glob calls above drifted from the declared "
+        "_SWEPT_MODULE_STEM_GLOBS tuple"
     )
     files = tuple(sorted(discovered))
     assert files, "swept module surface derivation found nothing -- vacuous derivation"
@@ -144,17 +164,29 @@ def test_the_swept_module_surface_equals_the_declared_eight_modules() -> None:
     """T-11-02-a's enforcing check. Pins the real, glob-derived surface `==` to `_SWEPT_MODULE_
     STEMS` via `_discovery_drift`, so a swept surface that silently shrinks to zero -- the
     WARNING-1 shape reproduced inside its own fix -- or that quietly narrows by even one module is
-    caught rather than passing green over nothing. The separate `len(...) == 8` assertion catches
-    the orthogonal failure mode: a stem that gained a second, duplicate path on disk."""
+    caught rather than passing green over nothing. The separate `len(...) == 13` assertion catches
+    the orthogonal failure mode: a stem that gained a second, duplicate path on disk.
+
+    **On the "eight" in this function's name.** "Eight" is the historical Phase 11 surface this
+    test was named for. Phase 15 plan `15-09` (D15-12) widened `_SWEPT_MODULE_STEM_GLOBS` to add
+    a third glob, `demo0_*.py`, bringing the swept surface to 13 modules (the original eight plus
+    five `demo0_*` modules). The name is deliberately **not** renamed to match: it is cited by
+    identifier in five closed Phase 11 planning documents -- `11-02-PLAN.md` (twice, including the
+    T-11-02-a threat register row), `11-CLAIM-INVENTORY.md`, `11-SECURITY.md` (the T-11-02-a
+    mitigation cell), `11-VALIDATION.md`, and `11-VERIFICATION.md`. Renaming it would invalidate
+    five closed citations, the same class of breakage the Lane E append-only rule exists to avoid.
+    The T-11-02-a threat this test enforces -- a swept surface that silently narrows or widens
+    without the constant being updated to match -- is unchanged by the widening; this test still
+    enforces it, now over 13 modules instead of 8."""
     discovered_files = _swept_module_files()
     discovered_stems = frozenset(path.stem for path in discovered_files)
     missing, unexpected = _discovery_drift(discovered_stems, _SWEPT_MODULE_STEMS)
     assert (missing, unexpected) == (frozenset(), frozenset()), (
-        f"swept module surface drifted from the declared eight -- missing: {sorted(missing)}, "
+        f"swept module surface drifted from the declared thirteen -- missing: {sorted(missing)}, "
         f"unexpected: {sorted(unexpected)}"
     )
-    assert len(discovered_files) == 8, (
-        f"expected exactly 8 swept module files, found {len(discovered_files)}: "
+    assert len(discovered_files) == 13, (
+        f"expected exactly 13 swept module files, found {len(discovered_files)}: "
         f"{[str(path) for path in discovered_files]} -- a stem that silently gained a duplicate "
         f"path would inflate this count without changing the stem set checked above"
     )
@@ -851,7 +883,8 @@ _MINIMUM_SWEPT_CONSTANTS: Final[int] = 100
 
 def test_every_claimed_module_level_constant_names_a_test_that_reads_it() -> None:
     """T-11-07-a/b's enforcing check -- the continuous form of CONTROL-03's own analyser, run for
-    real against the eight swept modules rather than only against synthetic in-test sources. Every
+    real against the swept modules (eight at Phase 11 close, 13 since Phase 15 plan `15-09`'s
+    D15-12 widening added `demo0_*.py`) rather than only against synthetic in-test sources. Every
     module-level constant whose attached claim text matches the frozen claim-phrase vocabulary must
     carry an `# enforced-by:` marker whose named test both resolves against the real collected test
     surface and, per the reference walk, genuinely reads the constant it cites -- resolution alone,
@@ -900,8 +933,8 @@ def test_every_claimed_module_level_constant_names_a_test_that_reads_it() -> Non
             if reason is not None:
                 offenders[key] = reason
 
-    assert len(files) == 8, (
-        f"expected exactly 8 swept module files, found {len(files)} -- a sweep that reached "
+    assert len(files) == 13, (
+        f"expected exactly 13 swept module files, found {len(files)} -- a sweep that reached "
         "fewer modules than the declared surface proves nothing about the modules it never "
         "examined"
     )

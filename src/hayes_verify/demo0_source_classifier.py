@@ -70,7 +70,10 @@ CLASSIFICATION_REASONS: Final[frozenset[str]] = frozenset(
 
 # Matches "_draft" or ".draft" as a whole path-segment-or-suffix token immediately before the
 # final extension, a directory boundary, or the end of the basename -- never a bare substring.
-# 15-RESEARCH.md § Decision-by-Decision Guidance #6, hand-verified against both named cases.
+# 15-RESEARCH.md § Decision-by-Decision Guidance #6, hand-checked against both named cases at
+# research time. `is_draft_named` below is what tests/test_demo0_source_classifier.py's
+# test_the_draft_matcher_demotes_the_real_ems_collision_by_name and
+# test_the_draft_matcher_does_not_fire_on_unrelated_names actually exercise this regex through.
 _DRAFT_NAME_RE: Final[re.Pattern[str]] = re.compile(r"(?:^|[_./])draft(?:[_.]|$)", re.IGNORECASE)
 
 
@@ -228,9 +231,11 @@ def classify_from_git_state(
 # AUTH-02's admissible set: only a classification that is git-committed authority (PUBLISHED) or
 # validly activated (ACTIVATED, D15-09) may raise a row to demo_eligible = true. Declared once as
 # a module-level constant so eligibility_authority_admission reads its admissible membership from
-# here rather than duplicating the literal set inline -- a duplicated literal is how the two
-# halves of a rule silently diverge (plan 12-11's _selects_e501 composition, plan 13-13's WR-01
-# finding, both this repository's own records of that failure).
+# here rather than repeating the literal set inline -- a repeated literal is how the two halves of
+# a rule silently diverge (plan 12-11's _selects_e501 composition, plan 13-13's WR-01 finding,
+# both this repository's own records of that failure). Read, not repeated, is
+# tests/test_demo0_source_classifier.py::
+# test_the_admission_gate_reads_its_admissible_set_from_the_declared_constant's own subject.
 ADMISSIBLE_AUTHORITY_CLASSIFICATIONS: Final[frozenset[str]] = frozenset({PUBLISHED, ACTIVATED})
 
 # Four refusal/admission reason codes, one per arm of eligibility_authority_admission's precedence

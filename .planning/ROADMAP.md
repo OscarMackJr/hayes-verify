@@ -618,7 +618,7 @@ has no dependency within v3.0 itself)
 Full-suite budget: exactly one run, at the phase gate in plan `15-09`.
 
 Plans:
-- [ ] 15-01-PLAN.md -- AUTH-01: the hardened six-verb read-only git reader
+- [x] 15-01-PLAN.md -- AUTH-01: the hardened six-verb read-only git reader
       (`demo0_git_reader.py`), driven against both repository roots, with the
       `commit_drift_from_pin` non-vacuity leg and the D15-18 `describe` argv pin (wave 1)
 - [ ] 15-02-PLAN.md -- AUTH-02: the four-state publication classifier, its seven-row decision

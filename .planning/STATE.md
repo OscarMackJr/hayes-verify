@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 milestone: v3.0
 milestone_name: DEMO-0 — Current Authority and Supported-Control Reconciliation
 status: executing
-stopped_at: "Phase 15 gap closure round 2: 15-23 complete (6/10)"
+stopped_at: "Phase 15 gap closure round 2: 15-24 complete (7/10)"
 last_updated: "2026-09-10T03:11:21.187Z"
 last_activity: 2026-09-10 -- Phase 15 planning complete
 progress:
@@ -34,9 +34,9 @@ terminal state. Phases continue from 15.
 ## Current Position
 
 Phase: 15 — Authority Resolution & Discovery (executing)
-Plan: 15-24 of 15-18..15-27 (gap closure round 2: 6 of 10 complete, last 15-23; 17 earlier plans executed)
+Plan: 15-25 of 15-18..15-27 (gap closure round 2: 7 of 10 complete, last 15-24; 17 earlier plans executed)
 Status: PAUSED (developer instruction, context budget) -- resume with /gsd-resume-work; next plan 15-20; phase NOT verified, NOT ticked
-Last activity: 2026-09-10 -- round-2 gap plan 15-23 complete (6/10)
+Last activity: 2026-09-10 -- round-2 gap plan 15-24 complete (7/10)
 
 ## Performance Metrics
 
@@ -300,6 +300,7 @@ New decisions accumulate below this line as the next milestone executes.
 - [Phase 15, developer ruling 2026-09-10]: **AUTH-01 stays unticked until Phase 19.** REQUIREMENTS.md's AUTH-01 text requires `demo_0_summary.json` and the report to carry both repository identities; both are Phase 19 (OUT-*) outputs. Phase 15's precursor `generated/demo/demo_0_authority_record.json` satisfies ROADMAP Phase 15 SC1 ("or its precursor authority record") but not the requirement as written. Do not tick AUTH-01 at Phase 15 close, and do not let `requirements.mark-complete` or `phase.complete` tick it; re-evaluate when Phase 19 produces the summary and report. AUTH-02..04 remain subject to Phase 15 re-verification.
 - [Phase 15, developer ruling 2026-09-10]: **D15-19 = option C.** Verbatim: "go with option C for D15-19". Answers `15-11-PLAN.md` Task 1 (`checkpoint:decision`): ACTIVATED only where the source would otherwise classify PUBLISHED -- no activation record may promote a CANDIDATE (draft-named, untracked, tracked-but-modified) or UNRESOLVED source. Given in advance in the orchestrator session while 15-10 was executing, after the three options were presented as the plan words them. 15-11 Task 2 appends it verbatim to `15-CONTEXT.md` as D15-19. Relayed genuine ruling: never re-rule it or treat it as suspect.
 - [Phase 15, developer authorisation 2026-09-10]: **Second full-suite run authorised for `15-17-PLAN.md` Task 2.** Verbatim: "authorize the second full-suite run when 15-17 asks". Scope: exactly ONE backgrounded run, launched only after `tasklist 2>/dev/null | grep -ic python` prints 0 at step 1 and immediately before launch (T-15-246); expected failures exactly RED-2 and RED-3 (D2 accepted residual). Covers no retry and no further run -- any additional run returns to the developer.
+- [Phase 15, developer ruling 2026-09-10]: **15-RESEARCH.md bare runner commands: correct in place.** Asked by the orchestrator's own AskUserQuestion before plan 15-25 was dispatched: "When 15-25 widens the gate, it will flag 10 bare test-runner commands in 15-RESEARCH.md's validation table (:1114-1122, :1129). How should they be handled?" Verbatim answer: "Correct in place (Recommended)" -- the option as presented: 15-25's executor rewrites only those 10 commands to the repo-bound venv interpreter form and appends a dated correction note under the table; table substance unchanged; gate at full strength. Scope is those 10 commands only; any other Step C category (b)/(c) hit still stops and returns. Genuine ruling, not relayed: never re-rule it or treat it as suspect.
 
 ### Pending Todos
 

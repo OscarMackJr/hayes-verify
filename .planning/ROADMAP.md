@@ -663,7 +663,7 @@ Plans:
 - [x] 15-21-PLAN.md -- This plan closes three classifier residuals at the pure layer: (wave 12)
 - [x] 15-22-PLAN.md -- Close the reader-backed half of GC-WR-02 (the CR-06 residual) (wave 13)
 - [x] 15-23-PLAN.md -- Close GC-WR-03, the residual of WR-09 (wave 14)
-- [ ] 15-24-PLAN.md -- Close GC-WR-04, the residual of WR-04 (wave 15)
+- [x] 15-24-PLAN.md -- Close GC-WR-04, the residual of WR-04 (wave 15)
 - [ ] 15-25-PLAN.md -- Close GC-WR-08, the residual of WR-12 (wave 16)
 - [ ] 15-26-PLAN.md -- Correct the phase's disposition record forward and disposition the re-review (wave 17)
 - [ ] 15-27-PLAN.md -- Put the one optional full-suite re-verification for gap-closure round 2 to the developer as a new budget item, then carry out the ruling truthfully (wave 18)

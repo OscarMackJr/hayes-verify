@@ -659,7 +659,7 @@ Plans:
 - Gap closure round 2 against `15-REVIEW-GAPCLOSURE.md` (0 critical / 9 warning / 6 info), planned 2026-09-10 on the developer's choice of a second gap round:
 - [x] 15-18-PLAN.md -- Close GC-WR-01, the residual of CR-05 (wave 9)
 - [x] 15-19-PLAN.md -- Close GC-WR-05, the sibling of CR-03 (wave 10)
-- [ ] 15-20-PLAN.md -- Close GC-WR-09: `tests/test_demo0_git_reader.py:51-52` sets `_HAYES_ROOT = Path(".")` and `_EMS_ROOT = Path("../ems")` (wave 11)
+- [x] 15-20-PLAN.md -- Close GC-WR-09: `tests/test_demo0_git_reader.py:51-52` sets `_HAYES_ROOT = Path(".")` and `_EMS_ROOT = Path("../ems")` (wave 11)
 - [ ] 15-21-PLAN.md -- This plan closes three classifier residuals at the pure layer: (wave 12)
 - [ ] 15-22-PLAN.md -- Close the reader-backed half of GC-WR-02 (the CR-06 residual) (wave 13)
 - [ ] 15-23-PLAN.md -- Close GC-WR-03, the residual of WR-09 (wave 14)

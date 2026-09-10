@@ -307,12 +307,32 @@ def test_a_gitignored_path_is_unresolved_not_candidate():
     assert result["classification"] != c.CANDIDATE
 
 
+_CLASSIFY_SOURCE_PUBLISHED_BASELINE: Final[dict] = {
+    "exists": True,
+    "tracked": True,
+    "modified": False,
+    "ignored": False,
+    "draft_named": False,
+    "read_failed": False,
+}
+
+
 def test_an_unmeasured_git_fact_is_a_read_failure_not_published():
     """WR-01: `classify_from_git_state` must treat an absent, `None`, or non-`bool` git fact as a
     read failure, never coerce it into a measured `False` (or, worse, a measured `True`) that could
     read as `PUBLISHED`. Exercises `exists`, `tracked`, `modified`, `ignored` and `provider_error`
     each in turn, plus a full genuinely-published baseline proving the function is not simply
-    hard-wired to always return `UNRESOLVED`."""
+    hard-wired to always return `UNRESOLVED`.
+
+    GC-WR-07 (extended in place, name kept): `classify_source` is public, and its own docstring
+    invites direct synthetic callers, not only the `classify_from_git_state` adapter WR-01 already
+    closed. For each of the six `classify_source` facts in turn, that one fact is set to `None`,
+    then `0`, then `"yes"`, with the other five held at the PUBLISHED baseline
+    (`exists=True, tracked=True, modified=False, ignored=False, draft_named=False,
+    read_failed=False`) -- every one of the eighteen calls must return `UNRESOLVED` /
+    `SOURCE_READ_FAILED`, never a guess. On the unfixed code, `modified=None` gives `PUBLISHED`,
+    and `exists=None` gives `UNRESOLVED` with the wrong reason, `SOURCE_PATH_ABSENT` (a `None`
+    read as falsy, not as unmeasured)."""
     baseline = {
         "exists": True,
         "tracked": True,
@@ -365,6 +385,67 @@ def test_an_unmeasured_git_fact_is_a_read_failure_not_published():
     )
     assert absent_provider_error_result["classification"] == c.UNRESOLVED
     assert absent_provider_error_result["reason"] == c.SOURCE_READ_FAILED
+
+    # GC-WR-07: classify_source itself, driven directly (not through the classify_from_git_state
+    # adapter), must refuse an unmeasured fact the same way. Every one of the six facts, in turn,
+    # is set to None, then 0, then "yes", with the other five held at the PUBLISHED baseline.
+    baseline_published = c.classify_source(**_CLASSIFY_SOURCE_PUBLISHED_BASELINE)
+    assert baseline_published["classification"] == c.PUBLISHED, (
+        f"the classify_source baseline itself did not classify PUBLISHED: {baseline_published}"
+    )
+
+    for unmeasured_fact in (
+        "exists",
+        "tracked",
+        "modified",
+        "ignored",
+        "draft_named",
+        "read_failed",
+    ):
+        for bogus_value in (None, 0, "yes"):
+            perturbed = dict(_CLASSIFY_SOURCE_PUBLISHED_BASELINE, **{unmeasured_fact: bogus_value})
+            perturbed_result = c.classify_source(**perturbed)
+            assert perturbed_result["classification"] == c.UNRESOLVED, (
+                f"classify_source({unmeasured_fact}={bogus_value!r}) classified "
+                f"{perturbed_result['classification']!r}, expected UNRESOLVED: {perturbed_result}"
+            )
+            assert perturbed_result["reason"] == c.SOURCE_READ_FAILED, (
+                f"classify_source({unmeasured_fact}={bogus_value!r}) carried reason "
+                f"{perturbed_result['reason']!r}, expected SOURCE_READ_FAILED: {perturbed_result}"
+            )
+
+
+def test_the_draft_matcher_catches_numbered_plural_and_versioned_draft_forms():
+    """GC-WR-06 (WR-10 residual): the pre-fix matcher requires `draft` to be followed immediately
+    by `_`, `.`, `-` or the end of the basename, so a numbered (`_draft2`), plural (`_drafts`) or
+    versioned (`_draftv2`) form is missed entirely -- each carries AUTH-02's literal `_draft`
+    token. `policy_draftv.json` (a bare trailing `v` with no digits) is pinned as a negative: this
+    plan decides a bare trailing `v` is not itself a version suffix. `draft/policy.yaml` stays
+    negative because `is_draft_named` matches on the basename only, and its basename
+    (`policy.yaml`) carries no draft token at all."""
+    for positive in (
+        "registry_v1_8_draft2.json",
+        "policy_draft2.yaml",
+        "policy_drafts.json",
+        "policy_draftv2.json",
+        "policy.DRAFT.yaml",
+        "policy_Draft_2.json",
+    ):
+        assert c.is_draft_named(positive) is True, (
+            f"{positive} incorrectly did not match draft-named (GC-WR-06)"
+        )
+
+    for negative in (
+        "drafting.json",
+        "draftsman.md",
+        "overdraft.yaml",
+        "redraft.md",
+        "policy_draftv.json",
+        "draft/policy.yaml",
+    ):
+        assert c.is_draft_named(negative) is False, (
+            f"{negative} incorrectly matched as draft-named (GC-WR-06 false-positive guard)"
+        )
 
 
 def test_the_two_live_tracked_and_modified_ems_registries_classify_candidate():

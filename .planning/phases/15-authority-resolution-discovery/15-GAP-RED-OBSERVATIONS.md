@@ -2885,3 +2885,78 @@ is plan 15-21's binding test.
 "value_error_from_the_subprocess_layer or nul_byte_in_a_path or echoes_the_path_it_measured"
 --basetemp=.pytest-temp` -> `3 failed, 23 deselected` -- the combined `-k` picks exactly the three
 intended tests, no more, no fewer.
+
+## Plan 15-21
+
+### Task 1 -- GC-WR-07 / GC-WR-06 RED
+
+**GC-WR-07 leg (extended `test_an_unmeasured_git_fact_is_a_read_failure_not_published`).**
+Command: `./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_source_classifier.py -k
+"test_an_unmeasured_git_fact_is_a_read_failure_not_published or
+test_the_draft_matcher_catches_numbered_plural_and_versioned_draft_forms" --basetemp=.pytest-temp`
+
+```
+FF                                                                       [100%]
+================================== FAILURES ===================================
+______ test_an_unmeasured_git_fact_is_a_read_failure_not_published ______
+                assert perturbed_result["reason"] == c.SOURCE_READ_FAILED, (
+                    f"classify_source({unmeasured_fact}={bogus_value!r}) carried reason "
+                    f"{perturbed_result['reason']!r}, expected SOURCE_READ_FAILED: {perturbed_result}"
+                )
+E               AssertionError: classify_source(exists=None) carried reason 'SOURCE_PATH_ABSENT', expected SOURCE_READ_FAILED: {'classification': 'UNRESOLVED', 'reason': 'SOURCE_PATH_ABSENT', 'facts': {'exists': None, 'tracked': True, 'modified': False, 'ignored': False, 'draft_named': False, 'read_failed': False}}
+E               assert 'SOURCE_PATH_ABSENT' == 'SOURCE_READ_FAILED'
+E
+E                 - SOURCE_READ_FAILED
+E                 + SOURCE_PATH_ABSENT
+
+tests	est_demo0_source_classifier.py:412: AssertionError
+______ test_the_draft_matcher_catches_numbered_plural_and_versioned_draft_forms ______
+        assert c.is_draft_named(positive) is True, (
+            f"{positive} incorrectly did not match draft-named (GC-WR-06)"
+        )
+E       AssertionError: registry_v1_8_draft2.json incorrectly did not match draft-named (GC-WR-06)
+E       assert False is True
+E        +  where False = <function is_draft_named at 0x000001770FC804A0>('registry_v1_8_draft2.json')
+E        +    where <function is_draft_named at 0x000001770FC804A0> = c.is_draft_named
+
+tests	est_demo0_source_classifier.py:434: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_source_classifier.py::test_an_unmeasured_git_fact_is_a_read_failure_not_published
+FAILED tests/test_demo0_source_classifier.py::test_the_draft_matcher_catches_numbered_plural_and_versioned_draft_forms
+2 failed, 21 deselected in 0.09s
+```
+
+`2 failed, 21 deselected` confirms the combined `-k` selector picked exactly the two intended
+tests. Both failures are real, computed `AssertionError`s against the actual returned dict --
+`classify_source(exists=None, ...)` reached row 2 (`not exists` reads `None` as falsy) and
+returned `SOURCE_PATH_ABSENT` instead of failing closed on the unmeasured fact itself, and
+`is_draft_named("registry_v1_8_draft2.json")` returned `False` because the pre-fix
+`_DRAFT_NAME_RE` requires `draft` to be followed immediately by `_`/`.`/`-`/end-of-string, which
+`draft2` is not -- never a `TypeError`/`AttributeError` on a not-yet-existing symbol.
+
+### Task 1 -- Step D: draft-matcher collision measurement
+
+Throwaway venv-interpreter script (never committed), comparing
+`old_matcher = re.compile(r"(?:^|[_.\-/])draft(?:[_.\-]|$)", re.IGNORECASE)` against
+`new_matcher = re.compile(r"(?:^|[_.\-/])drafts?(?:v\d+)?(?![a-z])", re.IGNORECASE)` (matched
+against each path's basename only, matching `is_draft_named`'s own basename-only behaviour), over
+three sets:
+
+1. `git --no-optional-locks -C /c/temp/standars/hayes-verify ls-files`
+2. `git --no-optional-locks -C /c/temp/standars/ems ls-files`
+3. every `"path"` value in `generated/demo/demo_0_authority_record.json` (recursive walk of the
+   parsed JSON structure, collecting every value keyed `"path"`, 38 values, 37 of them distinct)
+
+Newly-matched paths (old False, new True), by set:
+
+- Set 1 (hayes-verify tracked files): none newly matched (1183 tracked paths measured)
+- Set 2 (../ems tracked files): none newly matched (789 tracked paths measured)
+- Set 3 (demo_0_authority_record.json `"path"` values): none newly matched (37 distinct path values measured)
+
+`../ems/.git/index` measured immediately before and immediately after this step's `ls-files`
+reads: 94516 bytes, sha256 prefix 49f71b301fef23b9 before, 94516 bytes, sha256 prefix 49f71b301fef23b9 after (`--no-optional-locks` forced on
+every `_run_git`/`ls-files` invocation this reader and this script both make; `ls-files` alone
+never touches the index either way).
+
+No newly-matched path appears in set 3, so the committed `generated/demo/demo_0_authority_record.json`
+does not go stale under the widened matcher. The plan did not stop and return.

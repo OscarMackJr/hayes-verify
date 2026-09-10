@@ -653,7 +653,7 @@ Plans:
 - [x] 15-12-PLAN.md -- CR-02/CR-03/WR-03: the population gate's ID-set membership arm, invalid-entry refusal, and scope_count fail-closed (wave 12)
 - [x] 15-13-PLAN.md -- CR-04/WR-11: the mutation harness made to fail when the gate's refusal machinery is disabled; dated ledger amendment (wave 13)
 - [x] 15-14-PLAN.md -- WR-09/WR-12: component discovery fix and the widened interpreter-binding gate (wave 14)
-- [ ] 15-15-PLAN.md -- WR-04/IN-06: schema invariants that reject READY-with-reason, empty ledger, admitted CANDIDATE (wave 15)
+- [x] 15-15-PLAN.md -- WR-04/IN-06: schema invariants that reject READY-with-reason, empty ledger, admitted CANDIDATE (wave 15)
 - [ ] 15-16-PLAN.md -- CR-05/WR-15: blob-is-authority fallback made visible and refused; authority record regenerated with index-write guard (wave 16)
 - [ ] 15-17-PLAN.md -- 15-REVIEW-DISPOSITIONS.md for all 28 findings; checkpoint-gated second full-suite run (new budget, developer authorisation) (wave 17)
 

@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 milestone: v3.0
 milestone_name: DEMO-0 — Current Authority and Supported-Control Reconciliation
 status: executing
-stopped_at: "Phase 15 gap closure: 15-14 complete (5/8)"
+stopped_at: "Phase 15 gap closure: 15-15 complete (6/8)"
 last_updated: "2026-09-10T03:11:21.187Z"
 last_activity: 2026-09-10 -- Phase 15 planning complete
 progress:
@@ -34,9 +34,9 @@ terminal state. Phases continue from 15.
 ## Current Position
 
 Phase: 15 — Authority Resolution & Discovery (executing)
-Plan: 15-15 of 15-17 (gap closure: 5 of 8 complete, last 15-14; 9 original plans executed). Checkpoints: 15-11 Task 1 (D15-19 developer ruling), 15-17 Task 2 (second full-suite budget)
+Plan: 15-16 of 15-17 (gap closure: 6 of 8 complete, last 15-15; 9 original plans executed). Checkpoints: 15-11 Task 1 (D15-19 developer ruling), 15-17 Task 2 (second full-suite budget)
 Status: Ready to execute gap closure -- `/gsd:execute-phase 15 --gaps-only`; plan-checker passed on iteration 2 (1 blocker fixed in 6795a8e5f0); phase NOT verified, NOT ticked
-Last activity: 2026-09-10 -- gap-closure plan 15-14 complete (5/8)
+Last activity: 2026-09-10 -- gap-closure plan 15-15 complete (6/8)
 
 ## Performance Metrics
 

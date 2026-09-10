@@ -657,7 +657,7 @@ Plans:
 - [x] 15-16-PLAN.md -- CR-05/WR-15: blob-is-authority fallback made visible and refused; authority record regenerated with index-write guard (wave 16)
 - [x] 15-17-PLAN.md -- 15-REVIEW-DISPOSITIONS.md for all 28 findings; checkpoint-gated second full-suite run (new budget, developer authorisation) (wave 17)
 - Gap closure round 2 against `15-REVIEW-GAPCLOSURE.md` (0 critical / 9 warning / 6 info), planned 2026-09-10 on the developer's choice of a second gap round:
-- [ ] 15-18-PLAN.md -- Close GC-WR-01, the residual of CR-05 (wave 9)
+- [x] 15-18-PLAN.md -- Close GC-WR-01, the residual of CR-05 (wave 9)
 - [ ] 15-19-PLAN.md -- Close GC-WR-05, the sibling of CR-03 (wave 10)
 - [ ] 15-20-PLAN.md -- Close GC-WR-09: `tests/test_demo0_git_reader.py:51-52` sets `_HAYES_ROOT = Path(".")` and `_EMS_ROOT = Path("../ems")` (wave 11)
 - [ ] 15-21-PLAN.md -- This plan closes three classifier residuals at the pure layer: (wave 12)

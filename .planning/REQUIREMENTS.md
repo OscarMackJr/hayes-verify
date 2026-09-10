@@ -206,28 +206,28 @@ shape makes it newly tempting to cross:
 
 | Requirement | Phase | Status |
 |---|---|---|
-| AUTH-01 | TBD | Planned |
-| AUTH-02 | TBD | Planned |
-| AUTH-03 | TBD | Planned |
-| AUTH-04 | TBD | Planned |
-| CTRL-01 | TBD | Planned |
-| CTRL-02 | TBD | Planned |
-| CTRL-03 | TBD | Planned |
-| CTRL-04 | TBD | Planned |
-| CTRL-05 | TBD | Planned |
-| CTRL-06 | TBD | Planned |
-| EXEC-01 | TBD | Planned |
-| EXEC-02 | TBD | Planned |
-| REUSE-01 | TBD | Planned |
-| REUSE-02 | TBD | Planned |
-| REUSE-03 | TBD | Planned |
-| TGT-01 | TBD | Planned |
-| OUT-01 | TBD | Planned |
-| OUT-02 | TBD | Planned |
-| OUT-03 | TBD | Planned |
-| OUT-04 | TBD | Planned |
-| TEST-01 | TBD | Planned |
-| TEST-02 | TBD | Planned |
-| TEST-03 | TBD | Planned |
+| AUTH-01 | 15 | Planned |
+| AUTH-02 | 15 | Planned |
+| AUTH-03 | 15 | Planned |
+| AUTH-04 | 15 | Planned |
+| CTRL-01 | 16 | Planned |
+| CTRL-02 | 16 | Planned |
+| CTRL-03 | 16 | Planned |
+| CTRL-04 | 16 | Planned |
+| CTRL-05 | 16 | Planned |
+| CTRL-06 | 16 | Planned |
+| EXEC-01 | 17 | Planned |
+| EXEC-02 | 17 | Planned |
+| REUSE-01 | 18 | Planned |
+| REUSE-02 | 18 | Planned |
+| REUSE-03 | 18 | Planned |
+| TGT-01 | 17 | Planned |
+| OUT-01 | 19 | Planned |
+| OUT-02 | 19 | Planned |
+| OUT-03 | 19 | Planned |
+| OUT-04 | 19 | Planned |
+| TEST-01 | 19 | Planned |
+| TEST-02 | 19 | Planned |
+| TEST-03 | 19 | Planned |
 
 *Phase column filled by the roadmapper. "Planned" reflects that no plan has executed yet.*

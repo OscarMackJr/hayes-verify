@@ -4,15 +4,19 @@
 
 - ✅ **v1.0 — AA4 D8 Implementation & Readiness** — Phases 1–6 (shipped 2026-09-01)
 - ✅ **v2.0 — Portfolio Convergence** — Phases 7–9 (shipped 2026-09-03)
-- 🚧 **v2.1 — Maintenance/Cleanup** — Phases 10–14 (in progress)
+- ✅ **v2.1 — Maintenance/Cleanup** — Phases 10–14 (shipped 2026-09-09)
+- 🚧 **v3.0 — DEMO-0: Current Authority and Supported-Control Reconciliation** — Phases 15–19 (in progress)
 
 Full detail: [`milestones/v1.0-ROADMAP.md`](./milestones/v1.0-ROADMAP.md) ·
-[`milestones/v2.0-ROADMAP.md`](./milestones/v2.0-ROADMAP.md)
+[`milestones/v2.0-ROADMAP.md`](./milestones/v2.0-ROADMAP.md) ·
+[`milestones/v2.1-ROADMAP.md`](./milestones/v2.1-ROADMAP.md)
 Requirements: [`milestones/v1.0-REQUIREMENTS.md`](./milestones/v1.0-REQUIREMENTS.md) ·
 [`milestones/v2.0-REQUIREMENTS.md`](./milestones/v2.0-REQUIREMENTS.md) ·
-[`REQUIREMENTS.md`](./REQUIREMENTS.md) (current — v2.1)
+[`milestones/v2.1-REQUIREMENTS.md`](./milestones/v2.1-REQUIREMENTS.md) ·
+[`REQUIREMENTS.md`](./REQUIREMENTS.md) (current — v3.0)
 Audits: [`milestones/v1.0-MILESTONE-AUDIT.md`](./milestones/v1.0-MILESTONE-AUDIT.md) ·
-[`milestones/v2.0-MILESTONE-AUDIT.md`](./milestones/v2.0-MILESTONE-AUDIT.md)
+[`milestones/v2.0-MILESTONE-AUDIT.md`](./milestones/v2.0-MILESTONE-AUDIT.md) ·
+[`milestones/v2.1-MILESTONE-AUDIT.md`](./milestones/v2.1-MILESTONE-AUDIT.md)
 
 ## Phases
 
@@ -47,7 +51,8 @@ Audit: [`milestones/v2.0-MILESTONE-AUDIT.md`](./milestones/v2.0-MILESTONE-AUDIT.
 
 </details>
 
-### 🚧 v2.1 — Maintenance/Cleanup (Phases 10–14, in progress)
+<details>
+<summary>✅ v2.1 — Maintenance/Cleanup (Phases 10–14) — SHIPPED 2026-09-09</summary>
 
 **Milestone Goal:** Discharge the debt v1.0 and v2.0 closed over — close the remaining fail-open
 paths, make every control that *claims* to be enforced actually enforced, and give the lint and
@@ -67,6 +72,38 @@ already-diagnosed finding with a named file, a named line, and a written record;
 - [x] **Phase 13.1: Anchor Durability** - the two floating evidence commits are made durable under a dated developer authorisation, and the seven tests that pinned the pre-authorisation world are strengthened to pin the new one (both plans executed 2026-09-07). **Traced to a decision, not to a requirement** -- this phase carries no REQ-ID by deliberate choice; see its details section for why, and `.planning/phases/13.1-anchor-durability/13.1-D7-02-SUPERSESSION-RECORD.md` for the authorisation itself. Recorded retroactively 2026-09-09, after the v2.1 milestone audit found the phase had executed with no ROADMAP entry at all.
 - [x] **Phase 14: v1.0 Debt Triage** - v1.0's 10 remaining `tech_debt` items are re-derived against the live tree and each discharged or honestly re-dispositioned (all 7 plans executed 2026-09-08; `14-DEBT-CLOSURE.md`, as amended by plan `14-11` in this gap closure, records 8 `discharged`, 2 `accept`, 9 `already-closed-deliberately`, and 0 outstanding -- V1-12 was discharged by plan `14-08` in this gap closure, pinned among its three discharging tests by `tests/test_aa4_evidence_contract.py::test_validate_evidence_record_raises_only_where_the_frozen_schema_says_so`. Phase completion is `/gsd:verify-work`'s call, not self-certified here.) **Ticked 2026-09-09**: `14-VERIFICATION.md` (re-verification over the post-`14-14` tree) records `status: passed`, 10/10 must-haves, superseding the `gaps_found` 8/10 pass that was 11 commits stale. GE-01 and GE-02 were both reproduced closed against the live modules by re-driving their original failure shapes, not by re-running green suites. The note above naming `/gsd:verify-work` is imprecise and left as written: that command is conversational UAT and writes `14-UAT.md`; the goal-backward report this tick rests on comes from the `gsd-verifier` agent.
 
+Full detail: [`milestones/v2.1-ROADMAP.md`](./milestones/v2.1-ROADMAP.md) ·
+Audit: [`milestones/v2.1-MILESTONE-AUDIT.md`](./milestones/v2.1-MILESTONE-AUDIT.md)
+
+</details>
+
+### 🚧 v3.0 — DEMO-0: Current Authority and Supported-Control Reconciliation (Phases 15–19, in progress)
+
+**Milestone Goal:** Determine exactly what the current EMS and Hayes-Verify sources actually support
+for a future user-facing external-codebase demo — an exact, defensible capability ledger — and stop
+at the human review gate, recorded as reached and not performed:
+`NEXT_GATE = HUMAN_DEMO_0_RECONCILIATION_REVIEW`. Governing spec `EMS-HAYES-DEMO-0-SPEC-1.0.0`;
+requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md). `DEMO_0_STATUS = BLOCKED` with an exact
+`BLOCKING_REASON` is a legitimate, successful terminal outcome — this milestone does not presume
+`READY_FOR_SPECIFICATION`.
+
+- [ ] **Phase 15: Authority Resolution & Discovery** - Both repository identities resolved exactly
+  from Git, published/candidate/activated authority distinguished everywhere, the 80-control
+  population gate fails closed on every malformed shape, and current Hayes components discovered by
+  path rather than assumed
+- [ ] **Phase 16: Control Support Matrix** - Exactly one row per EMS control, all nineteen fields,
+  classified against the nine-state vocabulary, `demo_eligible` gated on all ten conditions as an
+  output never a target, and the published/candidate Hayes split reconciled in both directions
+- [ ] **Phase 17: Execution Path & External Target Reconciliation** - The generic CLI's
+  demo-readiness reconciled from cited evidence without rewriting it, and the external-target
+  eligibility criteria written down without authorizing any target
+- [ ] **Phase 18: AA4 Reuse & Runtime Gap Classification** - All fourteen AA4 components classified
+  against the six-state reuse vocabulary and the three named runtime gaps statused from current
+  evidence, with no correction implemented
+- [ ] **Phase 19: Outputs, Tooling Guarantees & the Terminal Gate** - The four required artifacts
+  populated from measured values, the reconciliation tooling proven deterministic and fail-closed,
+  and the terminal state recorded honestly at the human review gate
+
 ### 📋 Deferred — not yet planned
 
 - **D9-01..03 — One-Run Request Package.** Assemble the artifact set a fresh one-run authorization
@@ -80,8 +117,15 @@ already-diagnosed finding with a named file, a named line, and a written record;
   14 requirements across ADAPT / IDENT / REF / CERT, all 14 verified at v2.0 close. See
   [`milestones/v2.0-REQUIREMENTS.md`](./milestones/v2.0-REQUIREMENTS.md).
 - ~~**Maintenance / cleanup milestone — carried debt.**~~ — **promoted to v2.1 on 2026-09-03**,
-  decomposed into 15 requirements across BOUNDARY / CONTROL / LINT / GOV / DEBT. See
-  [`REQUIREMENTS.md`](./REQUIREMENTS.md).
+  decomposed into 15 requirements across BOUNDARY / CONTROL / LINT / GOV / DEBT, all 15 verified
+  at v2.1 close. See
+  [`milestones/v2.1-REQUIREMENTS.md`](./milestones/v2.1-REQUIREMENTS.md).
+- **DEMO-1..9 — the demo product beyond DEMO-0.** External Target and Assessment Scope, runtime
+  recovery and reusable acquisition, supported control execution profile, generalized run service,
+  results and reporting contract, review console, human review and disposition, independent
+  external pilot, and release baseline. Deferred behind DEMO-0's own reconciliation and behind the
+  human review gate this milestone reaches and does not perform —
+  `NEXT_GATE = HUMAN_DEMO_0_RECONCILIATION_REVIEW`. See `REQUIREMENTS.md` § Future Requirements.
 
 ## Phase Details
 
@@ -542,10 +586,142 @@ Plans:
       The guarantee rests on mutation kill and on two structural gates, never on a count
       of delimiter forms (wave 14)
 
+### Phase 15: Authority Resolution & Discovery
+**Goal**: Both repository identities are recorded exactly and resolved from Git rather than
+transcribed from any document, published/candidate/activated authority is distinguishable
+everywhere the reconciliation cites a source, the 80-control population gate fails closed on
+every malformed shape, and current Hayes components are discovered by path rather than assumed
+from historical structure.
+**Depends on**: Phase 14 (the last phase of the prior milestone; this is the first DEMO-0 phase and
+has no dependency within v3.0 itself)
+**Requirements**: AUTH-01, AUTH-02, AUTH-03, AUTH-04
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. `demo_0_summary.json` (or its precursor authority record) carries the Hayes commit and the EMS
+     commit, resolved from Git rather than transcribed, alongside the EMS branch, its latest tag,
+     and the count of dirty paths in its working tree.
+  2. Every source path the reconciliation cites carries one of `PUBLISHED` / `CANDIDATE` /
+     `ACTIVATED`, and a named test proves a `CANDIDATE` source cannot be the authority that raises
+     any row to `demo_eligible = true` -- observed RED against a candidate source before it is
+     trusted.
+  3. The 80-control population gate is exercised against a short population, a long one, a
+     duplicated ID, a missing endpoint ID, and a malformed catalog, each producing
+     `DEMO_0_STATUS = BLOCKED` with its own exact `BLOCKING_REASON` -- every refusal arm observed
+     firing against absence and emptiness of the fields it reads, not only wrong values.
+  4. A written inventory records the current path of each Hayes component § 4 names -- CLI,
+     orchestration, current-policy applicability, evaluator registry, evaluator families, generic
+     collectors, the AA4 modules, evidence/result schemas, the evaluation status vocabulary, the
+     consumer manifest, published AA4 authorities, AA4 candidates, readiness certifications, and
+     the one-run authorization model -- with each marked absent where it is genuinely absent rather
+     than assumed present at a historical path.
+**Plans**: TBD
+
+### Phase 16: Control Support Matrix
+**Goal**: `demo_0_control_support_matrix.json` carries exactly one row per current EMS control,
+fully classified against the nine-state machine-support vocabulary and gated to `demo_eligible` on
+all ten § 7 conditions as a derived output rather than a target, with the published/candidate Hayes
+split reconciled in both directions and the seven § 12 lifecycle concepts kept as distinct fields.
+**Depends on**: Phase 15 (the matrix is built against AUTH-03's population gate and AUTH-04's
+component inventory; it cannot be assembled before the authority those depend on is resolved)
+**Requirements**: CTRL-01, CTRL-02, CTRL-03, CTRL-04, CTRL-05, CTRL-06
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. `demo_0_control_support_matrix.json` carries exactly one row per control with all nineteen
+     § 5 fields, all six validation assertions (`EXPECTED_CONTROL_COUNT`,
+     `DISCOVERED_CONTROL_COUNT`, `UNIQUE_CONTROL_IDS`, both endpoint-presence checks, both
+     empty-ID-list checks) computed and emitted by the tooling rather than asserted in prose, and a
+     named check proves no machine-support-state value is ever emitted inside a result-shaped
+     artifact.
+  2. Two inversions are proven impossible by test, each observed RED first: an unsupported
+     evaluator cannot reach `MACHINE_READY`, and a control with no evidence authority cannot reach
+     `demo_eligible`; every row that is not eligible names its failing condition in
+     `blocking_reason`.
+  3. A check proves the demo-eligible count is derived from the rows themselves, that no literal
+     15, 20, 25, or 80 governs eligibility, and the written record states a preference for a
+     smaller defensible profile over nominal 80-control coverage.
+  4. Eligibility is computed strictly against the committed, published Hayes evaluator registry
+     and rules files; the matrix additionally records, per row and separately labelled, what the
+     untracked candidate set (`v1_8` plus the ~50 untracked `registry/` files) would change,
+     without publishing any of it.
+  5. A named check proves the seven § 12 concepts (Applicability, Machine Support, Evidence
+     Sufficiency, Machine Result, Human Review, Final Acceptance, Evidence Promotion) are
+     represented as distinct fields and that no field carries two of them.
+**Plans**: TBD
+
+### Phase 17: Execution Path & External Target Reconciliation
+**Goal**: The current generic Hayes execution path's demo-readiness is determined from cited
+evidence without rewriting it, and the external-target eligibility criteria are written down
+without naming, evaluating, or authorizing any target.
+**Depends on**: Phase 15 (needs AUTH-04's discovery of the CLI, orchestration, and
+evaluator-registry paths to reconcile against)
+**Requirements**: EXEC-01, EXEC-02, TGT-01
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. The report cites evidence for each of the six § 8 questions -- control-specific
+     evaluator-registry bindings vs. bootstrap behavior, real vs. fixture/synthetic evidence,
+     repository collection completeness, and current EMS applicability.
+  2. A single explicit conclusion states whether the generic CLI is currently suitable for an
+     external-codebase demo, naming the minimum integration gap where it is not, and a check
+     proves `src/hayes_verify/cli.py`, the evaluator registry module, and every evaluator family
+     module are byte-identical to their pre-milestone state.
+  3. The eight § 11 external-target eligibility criteria are written down as criteria; a check
+     proves nothing external was contacted, and Telerik, PBCONNECT, Hometown, and Bluto are
+     explicitly recorded as not authorized by having appeared in roadmap material.
+**Plans**: TBD
+
+### Phase 18: AA4 Reuse & Runtime Gap Classification
+**Goal**: All fourteen § 9 AA4 components are classified against the six-state reuse vocabulary and
+the three named runtime gaps are statused from current repository evidence, with no correction
+implemented and no AA4 candidate treated as published authority.
+**Depends on**: Phase 15 (classification rests on the same current-tree component discovery
+AUTH-04 performs)
+**Requirements**: REUSE-01, REUSE-02, REUSE-03
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. All fourteen § 9 AA4 components are classified `REUSE_AS_IS` / `GENERALIZE` /
+     `REFERENCE_PATTERN_ONLY` / `SUPERSEDED` / `BLOCKED_PENDING_AUTHORITY` /
+     `NOT_RELEVANT_TO_DEMO`, each with a cited source path and evidence; a check enforces that no
+     classification lacks cited evidence.
+  2. Each of the three named runtime gaps -- authorization-aware GitHub App launcher, mixed
+     typed-source support, complete fail-closed blocked-run persistence -- is statused `RESOLVED`
+     / `PARTIALLY_RESOLVED` / `UNRESOLVED` / `SUPERSEDED` from current repository evidence, a
+     check proves no status cites the September roadmap document as its source, and no correction
+     is implemented.
+  3. A named test applies AUTH-02's published/candidate distinction to the AA4 surface
+     specifically, proving no AA4 candidate or proposed artifact is classified as published
+     authority.
+**Plans**: TBD
+
+### Phase 19: Outputs, Tooling Guarantees & the Terminal Gate
+**Goal**: The four required artifacts exist and are populated from measured values, the
+reconciliation tooling is proven deterministic and fail-closed on malformed and missing inputs,
+nothing existing is weakened to make DEMO-0 pass, and the terminal state -- ready or blocked -- is
+recorded honestly at `NEXT_GATE = HUMAN_DEMO_0_RECONCILIATION_REVIEW`, reached and not performed.
+**Depends on**: Phases 15, 16, 17, 18 (the summary and report assemble every prior phase's output,
+and the tooling tests exercise the modules those phases build)
+**Requirements**: OUT-01, OUT-02, OUT-03, OUT-04, TEST-01, TEST-02, TEST-03
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. The four artifacts exist at the spec's paths (or at documented repository-convention paths
+     with the deviation explained in the report); the human-readable report carries all fifteen
+     § 13 sections with every quantitative claim naming the command or file it was measured from;
+     `demo_0_summary.json` carries every § 13 key populated from measured values, with a check
+     proving no field is left at its template default.
+  2. `DEMO_0_STATUS` is recorded as either `READY_FOR_SPECIFICATION` with
+     `CONTROL_POPULATION = 80_OF_80` and the five zero counters, or `BLOCKED` with an exact
+     `BLOCKING_REASON`; `NEXT_GATE = HUMAN_DEMO_0_RECONCILIATION_REVIEW` is recorded as reached and
+     not performed, with the five counters measured rather than asserted and no ruling authored or
+     inferred by an agent.
+  3. A test proves repeated execution over unchanged inputs produces semantically equivalent,
+     deterministically ordered output -- a test that would fail under set or dict iteration order.
+  4. Each of a malformed registry, a missing required source, an unknown control ID, and an
+     unparseable catalog is observed RED against the defect it is meant to catch before its own
+     governed-refusal test is trusted.
+  5. A full-suite measurement shows the suite no smaller and no less green than the v2.1 close
+     baseline (1305 passed, 0 failed, per `13.1-02-SUMMARY.md`), and a written record confirms no
+     existing evaluator or control semantics changed and no existing test was relaxed or deleted to
+     make DEMO-0 pass.
+**Plans**: TBD
+
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14
+Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 → 16 → 17 → 18 → 19
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
@@ -562,7 +738,12 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14
 | 11. Controls That Actually Enforce | v2.1 | 8/8 | Complete    | 2026-09-05 |
 | 12. Lint Enforcement | v2.1 | 18/18 | Complete    | 2026-09-06 |
 | 13. Governance Coverage | v2.1 | 14/14 | Complete    | 2026-09-08 |
-| 14. v1.0 Debt Triage | v2.1 | 13/14 | In Progress|  |
+| 14. v1.0 Debt Triage | v2.1 | 14/14 | Complete    | 2026-09-09 |
+| 15. Authority Resolution & Discovery | v3.0 | 0/TBD | Not Started | - |
+| 16. Control Support Matrix | v3.0 | 0/TBD | Not Started | - |
+| 17. Execution Path & External Target Reconciliation | v3.0 | 0/TBD | Not Started | - |
+| 18. AA4 Reuse & Runtime Gap Classification | v3.0 | 0/TBD | Not Started | - |
+| 19. Outputs, Tooling Guarantees & the Terminal Gate | v3.0 | 0/TBD | Not Started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).
@@ -571,7 +752,12 @@ Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).
 0 skipped. Audit status `tech_debt` — all requirements met, no blockers, debt carried to the
 maintenance milestone above. Tagged `v2.0`.
 
-**v2.1 in progress:** 5 phases planned · 15/15 requirements mapped, 0 verified. Phase 10 planned (10 plans, 24 tasks, 10 waves — 5 original executed, 5 gap-closure plans added 2026-09-04 after `10-VERIFICATION.md` returned `gaps_found`).
+**v2.1 shipped:** 6 phases (10, 11, 12, 13, 13.1, 14) · 65 plans · 15/15 requirements verified ·
+391 commits since `v2.0`. Threats registered: 658 across six phases, `threats_open: 0`. Audit
+`passed` (`milestones/v2.1-MILESTONE-AUDIT.md`).
+
+**v3.0 in progress:** 5 phases roadmapped (15–19) · 23/23 requirements mapped, 0 verified. Not yet
+planned — run `/gsd:plan-phase 15` to begin.
 
 ## Standing Scope Constraint
 

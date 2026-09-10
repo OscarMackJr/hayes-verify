@@ -951,21 +951,36 @@ def test_the_mutation_harness_is_not_vacuous_and_restores_every_module() -> None
 
 _LEDGER_ROW_RE = re.compile(r"^\| (PM-\d\d) \|")
 
+# Plan 15-13 (CR-04): the historical `## The nine mutants, killed` table above this heading
+# recorded kill claims that were not proof of refusal -- seven of nine "killed" with the gate's
+# refusal loop disabled. `_ledger_rows` must never parse it again. Only text after this exact
+# heading is the live registry.
+_LEDGER_AMENDED_HEADING: Final[str] = "## Registry as amended by plan 15-13"
+
 
 def _ledger_rows(text: str | None = None) -> tuple[tuple[str, str, str, str, str], ...]:
     """Parse `15-MUTATION-LEDGER.md`'s table into `(id, name, surface, control, message)`
-    5-tuples, one per row. Raises a named `AssertionError` naming the path if the ledger is
-    missing (when `text` is not supplied).
+    5-tuples, one per row -- **only the text after `_LEDGER_AMENDED_HEADING`**. Raises a named
+    `AssertionError` naming the path if the ledger is missing (when `text` is not supplied), and a
+    second named `AssertionError` if the heading itself is absent from the text -- a ledger that
+    lost its amendment heading must fail loudly, never silently fall back to parsing the
+    historical table above it.
 
     `text`, when supplied, is used instead of reading `LEDGER_PATH` -- the non-vacuity leg in
     `test_the_ledger_parser_reports_a_missing_and_an_extra_row` uses this to prove the parser
-    counts correctly without needing to write a scratch file.
+    counts correctly, and ignores rows placed above the heading, without needing to write a
+    scratch file.
     """
     if text is None:
         assert LEDGER_PATH.is_file(), f"mutation ledger not found: {LEDGER_PATH}"
         text = LEDGER_PATH.read_text(encoding="utf-8")
+    assert _LEDGER_AMENDED_HEADING in text, (
+        f"ledger text carries no {_LEDGER_AMENDED_HEADING!r} heading -- refusing to fall back to "
+        f"parsing whatever table precedes it"
+    )
+    amended_text = text.split(_LEDGER_AMENDED_HEADING, 1)[1]
     rows: list[tuple[str, str, str, str, str]] = []
-    for line in text.splitlines():
+    for line in amended_text.splitlines():
         if not _LEDGER_ROW_RE.match(line):
             continue
         cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
@@ -1006,31 +1021,67 @@ def test_the_mutation_kill_ledger_matches_the_registry() -> None:
             )
 
 
+_ALL_PM_IDS: Final[tuple[str, ...]] = (
+    "PM-01",
+    "PM-02",
+    "PM-03",
+    "PM-04",
+    "PM-05",
+    "PM-06",
+    "PM-07",
+    "PM-08",
+    "PM-09",
+    "PM-10",
+    "PM-11",
+)
+
+
 def test_the_ledger_parser_reports_a_missing_and_an_extra_row() -> None:
-    """Non-vacuity leg for the ledger parser itself: drives `_ledger_rows` over two synthetic
-    in-test Markdown strings, one missing PM-05's row and one carrying an extra PM-99 row, and
-    asserts the parser reports 8 and 10 rows respectively. Without this, a parser that silently
-    returned `()` would make the pin test pass over nothing.
+    """Non-vacuity leg for the ledger parser itself: drives `_ledger_rows` over synthetic in-test
+    Markdown strings, each carrying the amendment heading `_ledger_rows` now requires.
+
+    Leg 1 (missing row): one missing PM-05's row -- 10 of `_ALL_PM_IDS`' 11 rows. Leg 2 (extra
+    row): all 11 plus a synthetic PM-99 -- 12 rows. Without either leg, a parser that silently
+    returned `()` would make the pin test pass over nothing. Leg 3 (plan 15-13, CR-04): a row
+    placed ABOVE the heading is never counted -- proving the heading-scoped parse this plan
+    added is not itself vacuous.
     """
     missing_pm05 = "\n".join(
         f"| {mutant_id} | name | surface | control | message |"
-        for mutant_id in ("PM-01", "PM-02", "PM-03", "PM-04", "PM-06", "PM-07", "PM-08", "PM-09")
+        for mutant_id in _ALL_PM_IDS
+        if mutant_id != "PM-05"
     )
-    assert len(_ledger_rows(missing_pm05)) == 8
+    assert len(_ledger_rows(_LEDGER_AMENDED_HEADING + "\n" + missing_pm05)) == len(_ALL_PM_IDS) - 1
 
     extra_pm99 = "\n".join(
         f"| {mutant_id} | name | surface | control | message |"
-        for mutant_id in (
-            "PM-01",
-            "PM-02",
-            "PM-03",
-            "PM-04",
-            "PM-05",
-            "PM-06",
-            "PM-07",
-            "PM-08",
-            "PM-09",
-            "PM-99",
-        )
+        for mutant_id in (*_ALL_PM_IDS, "PM-99")
     )
-    assert len(_ledger_rows(extra_pm99)) == 10
+    assert len(_ledger_rows(_LEDGER_AMENDED_HEADING + "\n" + extra_pm99)) == len(_ALL_PM_IDS) + 1
+
+    row_above_heading = "| PM-99 | name | surface | control | message |"
+    rows_after_heading = "\n".join(
+        f"| {mutant_id} | name | surface | control | message |" for mutant_id in _ALL_PM_IDS
+    )
+    text_with_row_above = (
+        f"{row_above_heading}\n{_LEDGER_AMENDED_HEADING}\n{rows_after_heading}"
+    )
+    parsed = _ledger_rows(text_with_row_above)
+    assert len(parsed) == len(_ALL_PM_IDS), (
+        f"a row placed above {_LEDGER_AMENDED_HEADING!r} was counted -- got {len(parsed)} rows, "
+        f"expected {len(_ALL_PM_IDS)}"
+    )
+    assert "PM-99" not in {row[0] for row in parsed}, (
+        f"the row above the heading (PM-99) leaked into the parse: {parsed}"
+    )
+
+    try:
+        _ledger_rows(rows_after_heading)
+    except AssertionError as exc:
+        assert _LEDGER_AMENDED_HEADING in str(exc), (
+            f"missing-heading AssertionError did not name the heading: {exc}"
+        )
+    else:
+        raise AssertionError(
+            "_ledger_rows accepted text with no amendment heading instead of raising"
+        )

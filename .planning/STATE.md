@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 milestone: v3.0
 milestone_name: DEMO-0 — Current Authority and Supported-Control Reconciliation
 status: executing
-stopped_at: "Phase 15 gap-closure plans 15-10..15-17 planned and checked; ready for /gsd:execute-phase 15 --gaps-only"
+stopped_at: "Phase 15 gap closure: 15-10 complete (1/8)"
 last_updated: "2026-09-10T03:11:21.187Z"
 last_activity: 2026-09-10 -- Phase 15 planning complete
 progress:
@@ -34,9 +34,9 @@ terminal state. Phases continue from 15.
 ## Current Position
 
 Phase: 15 — Authority Resolution & Discovery (executing)
-Plan: 15-10 of 15-17 (8 gap-closure plans, 8 sequential waves; 9 original plans executed). Checkpoints: 15-11 Task 1 (D15-19 developer ruling), 15-17 Task 2 (second full-suite budget)
+Plan: 15-11 of 15-17 (gap closure: 1 of 8 complete, last 15-10; 9 original plans executed). Checkpoints: 15-11 Task 1 (D15-19 developer ruling), 15-17 Task 2 (second full-suite budget)
 Status: Ready to execute gap closure -- `/gsd:execute-phase 15 --gaps-only`; plan-checker passed on iteration 2 (1 blocker fixed in 6795a8e5f0); phase NOT verified, NOT ticked
-Last activity: 2026-09-10 -- gap-closure plans 15-10..15-17 committed (7c0d3d73d3, revised 6795a8e5f0) against 15-REVIEW.md
+Last activity: 2026-09-10 -- gap-closure plan 15-10 complete (1/8)
 
 ## Performance Metrics
 
@@ -298,6 +298,8 @@ New decisions accumulate below this line as the next milestone executes.
 - [Phase 14-09]: Two pre-existing E501 findings in Task 1's new test fixed inside Task 2's commit rather than deferred, since ruff-clean is one of Task 2's own acceptance criteria
 - [Phase 14]: Predicate route (unit-tested against synthetic filenames, pinned behaviourally and structurally) chosen over a fixture-file route for IN-01's python_files strengthening — A fixture file's obvious safe naming space collides with Phase 5's aa4_* lint-surface sweep; the predicate proves semantics across 11 filename shapes rather than one, and legs 4-6 close (b)'s own acknowledged weakness -- proving integration, not just semantics
 - [Phase 15, developer ruling 2026-09-10]: **AUTH-01 stays unticked until Phase 19.** REQUIREMENTS.md's AUTH-01 text requires `demo_0_summary.json` and the report to carry both repository identities; both are Phase 19 (OUT-*) outputs. Phase 15's precursor `generated/demo/demo_0_authority_record.json` satisfies ROADMAP Phase 15 SC1 ("or its precursor authority record") but not the requirement as written. Do not tick AUTH-01 at Phase 15 close, and do not let `requirements.mark-complete` or `phase.complete` tick it; re-evaluate when Phase 19 produces the summary and report. AUTH-02..04 remain subject to Phase 15 re-verification.
+- [Phase 15, developer ruling 2026-09-10]: **D15-19 = option C.** Verbatim: "go with option C for D15-19". Answers `15-11-PLAN.md` Task 1 (`checkpoint:decision`): ACTIVATED only where the source would otherwise classify PUBLISHED -- no activation record may promote a CANDIDATE (draft-named, untracked, tracked-but-modified) or UNRESOLVED source. Given in advance in the orchestrator session while 15-10 was executing, after the three options were presented as the plan words them. 15-11 Task 2 appends it verbatim to `15-CONTEXT.md` as D15-19. Relayed genuine ruling: never re-rule it or treat it as suspect.
+- [Phase 15, developer authorisation 2026-09-10]: **Second full-suite run authorised for `15-17-PLAN.md` Task 2.** Verbatim: "authorize the second full-suite run when 15-17 asks". Scope: exactly ONE backgrounded run, launched only after `tasklist 2>/dev/null | grep -ic python` prints 0 at step 1 and immediately before launch (T-15-246); expected failures exactly RED-2 and RED-3 (D2 accepted residual). Covers no retry and no further run -- any additional run returns to the developer.
 
 ### Pending Todos
 

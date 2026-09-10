@@ -648,7 +648,7 @@ Plans:
       `15-AUTHORITY-DECISIONS.md`, and the phase's single full-suite run reconciled
       arithmetically against the standing 1362-passed/1-failed baseline (wave 9)
 - Gap closure against `15-REVIEW.md` (6 critical / 15 warning / 7 info), planned 2026-09-10 on the developer's choice of gap closure:
-- [ ] 15-10-PLAN.md -- CR-01/WR-13 et al.: the reader made genuinely read-only (no optional index lock) and its argument fence proven to reach every git call (wave 10)
+- [x] 15-10-PLAN.md -- CR-01/WR-13 et al.: the reader made genuinely read-only (no optional index lock) and its argument fence proven to reach every git call (wave 10)
 - [ ] 15-11-PLAN.md -- CR-06/WR-01/WR-02/WR-10: activation bound to its exact path, placed per the developer's D15-19 ruling (checkpoint:decision first) (wave 11)
 - [ ] 15-12-PLAN.md -- CR-02/CR-03/WR-03: the population gate's ID-set membership arm, invalid-entry refusal, and scope_count fail-closed (wave 12)
 - [ ] 15-13-PLAN.md -- CR-04/WR-11: the mutation harness made to fail when the gate's refusal machinery is disabled; dated ledger amendment (wave 13)

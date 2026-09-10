@@ -347,6 +347,23 @@ status (CTRL-05), and the optional control-name-mismatch bonus signal. `nyquist_
 in `15-VALIDATION.md` is a real, disclosed state, not a blocker to Phase 16 starting -- it reflects
 that the phase's one full-suite run observed a since-fixed regression, not an unresolved defect.
 
+## Self-Check: PASSED
+
+- `tests/test_portfolio_enforced_claim_gate.py` -- FOUND
+- `.planning/phases/15-authority-resolution-discovery/15-AUTHORITY-DECISIONS.md` -- FOUND
+- `.planning/phases/15-authority-resolution-discovery/15-VALIDATION.md` -- FOUND
+- `.planning/phases/15-authority-resolution-discovery/15-09-SUMMARY.md` -- FOUND
+- `src/hayes_verify/demo0_source_classifier.py` -- FOUND
+- `src/hayes_verify/demo0_component_discovery.py` -- FOUND
+- `tests/test_demo0_population_gate_mutation_kills.py` -- FOUND
+- Commit `30afb959a0` -- present in `git log --oneline --all`
+- Commit `7aa8e42866` -- present in `git log --oneline --all`
+- Commit `22ce68cf26` -- present in `git log --oneline --all`
+- Commit `3bf8c96426` -- present in `git log --oneline --all`
+- Commit `4288690684` -- present in `git log --oneline --all`
+- Post-commit governance gate rerun (`tests/test_demo0_phase_governance.py`, run after this
+  SUMMARY's own commit): `4 passed`.
+
 ---
 *Phase: 15-authority-resolution-discovery*
 *Plan: 09*

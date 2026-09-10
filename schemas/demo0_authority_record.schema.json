@@ -1,0 +1,199 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hayes-verify.local/schemas/demo0_authority_record.schema.json",
+  "title": "DEMO-0 authority resolution and discovery precursor record",
+  "description": "Constrains shape only, and carries three governance decisions this shape makes structural rather than leaving to prose. First, this is a precursor, not demo_0_summary.json (D15-13) -- Phase 19 reads this record to build the summary fresh, because a partially-populated summary sitting in the tree for four phases is precisely the placeholder state OUT-03 exists to forbid. Second, classification and content_declared_status are deliberately separate fields on every source_ledger row (D15-06) -- a git fact and an EMS-declared status point opposite ways on control_catalog.yaml today, and Phase 16 decides what PROVISIONAL does to eligibility with the fact already on the record rather than this schema collapsing the two. Third, dirty_path_count_raw and dirty_path_count_filtered are both present on the ems object, with authoritative_dirty_path_count_field naming which of the two governs, so a reader can tell what was not included rather than trusting a single silently-chosen count.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "generated_at_utc",
+    "hayes_verify",
+    "ems",
+    "source_ledger",
+    "population_gate_result",
+    "component_inventory"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "generated_at_utc": { "type": "string", "minLength": 20 },
+    "hayes_verify": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["commit", "branch", "provider_error"],
+      "properties": {
+        "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+        "branch": { "type": "string", "minLength": 1 },
+        "provider_error": { "type": ["string", "null"] }
+      }
+    },
+    "ems": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "resolved_commit",
+        "recorded_pin",
+        "commit_drift_from_pin",
+        "branch",
+        "latest_tag",
+        "tag_command",
+        "dirty_path_count_raw",
+        "dirty_path_count_filtered",
+        "filtered_path_patterns",
+        "authoritative_dirty_path_count_field",
+        "provider_error"
+      ],
+      "properties": {
+        "resolved_commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+        "recorded_pin": { "const": "62a8955dc28d9458cd1167fad314926e057c31fc" },
+        "commit_drift_from_pin": { "type": "boolean" },
+        "branch": { "type": "string", "minLength": 1 },
+        "latest_tag": { "type": "string", "minLength": 1 },
+        "tag_command": { "type": "string", "minLength": 1 },
+        "dirty_path_count_raw": { "type": "integer", "minimum": 0 },
+        "dirty_path_count_filtered": { "type": "integer", "minimum": 0 },
+        "filtered_path_patterns": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "authoritative_dirty_path_count_field": {
+          "enum": ["dirty_path_count_raw", "dirty_path_count_filtered"]
+        },
+        "provider_error": { "type": ["string", "null"] }
+      }
+    },
+    "source_ledger": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "repository",
+          "classification",
+          "classification_reason",
+          "content_declared_status",
+          "read_mode",
+          "authority_admitted",
+          "authority_refusal_reason"
+        ],
+        "properties": {
+          "path": { "type": "string", "minLength": 1 },
+          "repository": { "enum": ["hayes-verify", "ems"] },
+          "classification": {
+            "enum": ["PUBLISHED", "CANDIDATE", "ACTIVATED", "UNRESOLVED"]
+          },
+          "classification_reason": {
+            "enum": [
+              "SOURCE_READ_FAILED",
+              "SOURCE_PATH_ABSENT",
+              "SOURCE_PATH_GITIGNORED",
+              "SOURCE_DRAFT_NAMED",
+              "SOURCE_UNTRACKED",
+              "SOURCE_TRACKED_BUT_MODIFIED",
+              "SOURCE_COMMITTED_AND_CLEAN",
+              "SOURCE_ACTIVATED_BY_PUBLISHED_RECORD"
+            ]
+          },
+          "content_declared_status": { "type": ["string", "null"] },
+          "read_mode": { "enum": ["blob", "working_tree"] },
+          "authority_admitted": { "type": "boolean" },
+          "authority_refusal_reason": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "population_gate_result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "DEMO_0_STATUS",
+        "BLOCKING_REASON",
+        "EXPECTED_CONTROL_COUNT",
+        "DISCOVERED_CONTROL_COUNT",
+        "UNIQUE_CONTROL_IDS",
+        "EMS_CTRL_001_PRESENT",
+        "EMS_CTRL_080_PRESENT",
+        "MISSING_CONTROL_IDS",
+        "DUPLICATE_CONTROL_IDS",
+        "CORROBORATOR_DECLARED_COUNT",
+        "VALIDATED_CONTROL_IDS"
+      ],
+      "properties": {
+        "DEMO_0_STATUS": { "enum": ["READY_FOR_SPECIFICATION", "BLOCKED"] },
+        "BLOCKING_REASON": { "type": ["string", "null"] },
+        "EXPECTED_CONTROL_COUNT": { "const": 80 },
+        "DISCOVERED_CONTROL_COUNT": { "type": "integer", "minimum": 0 },
+        "UNIQUE_CONTROL_IDS": { "type": "integer", "minimum": 0 },
+        "EMS_CTRL_001_PRESENT": { "type": "boolean" },
+        "EMS_CTRL_080_PRESENT": { "type": "boolean" },
+        "MISSING_CONTROL_IDS": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "DUPLICATE_CONTROL_IDS": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "CORROBORATOR_DECLARED_COUNT": { "type": ["integer", "null"] },
+        "VALIDATED_CONTROL_IDS": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "component_inventory": {
+      "type": "array",
+      "minItems": 17,
+      "maxItems": 17,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "spec_item",
+          "spec_phrase",
+          "signature_kind",
+          "status",
+          "declared_paths",
+          "discovered_paths",
+          "search_error",
+          "notes"
+        ],
+        "properties": {
+          "spec_item": { "type": "integer", "minimum": 1, "maximum": 17 },
+          "spec_phrase": { "type": "string", "minLength": 1 },
+          "signature_kind": {
+            "enum": [
+              "module_symbol",
+              "schema_id",
+              "registry_key",
+              "directory_shape",
+              "file_content",
+              "filename",
+              "source_token"
+            ]
+          },
+          "status": {
+            "enum": [
+              "found",
+              "moved",
+              "folded-into-sibling",
+              "absent",
+              "unresolved",
+              "signature_ambiguous"
+            ]
+          },
+          "declared_paths": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "discovered_paths": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "search_error": { "type": ["string", "null"] },
+          "notes": { "type": "string" }
+        }
+      }
+    }
+  }
+}

@@ -2960,3 +2960,161 @@ never touches the index either way).
 
 No newly-matched path appears in set 3, so the committed `generated/demo/demo_0_authority_record.json`
 does not go stale under the widened matcher. The plan did not stop and return.
+
+### Task 2 -- GC-WR-02 pure-layer RED
+
+**Three binding tests, all against `classify_from_git_state`.** Command:
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_source_classifier.py -k
+"test_an_activation_record_naming_itself_never_activates or
+test_an_activation_record_path_outside_the_repository_never_activates or
+test_an_activation_record_git_state_measured_for_another_path_never_activates"
+--basetemp=.pytest-temp`
+
+```
+FFF                                                                      [100%]
+================================== FAILURES ===================================
+___________ test_an_activation_record_naming_itself_never_activates ___________
+
+    def test_an_activation_record_naming_itself_never_activates():
+        """T-15-333. A record whose own `activation_record_path` is the exact `source_path` it claims
+        to activate must never reach `ACTIVATED` -- a file cannot be its own activation authority. On
+        the unfixed predicate, nothing ties the record's own path to anything, so this reaches
+        `ACTIVATED`; the row falls back to `PUBLISHED`, which is what the source's own git facts
+        already say on their own."""
+        source_path = "registry/control_catalog.yaml"
+        source_git_state = {
+            "exists": True,
+            "tracked": True,
+            "modified": False,
+            "ignored": False,
+            "provider_error": None,
+        }
+        self_naming_record = {
+            "activation_record_path": source_path,
+            "record_classification": c.PUBLISHED,
+            "activated_source_path": source_path,
+        }
+        result = c.classify_from_git_state(
+            source_path,
+            source_git_state,
+            activation_record=self_naming_record,
+            activation_record_git_state=_record_own_published_git_state(source_path),
+        )
+>       assert result["classification"] != c.ACTIVATED, (
+            f"a record naming itself as its own activated source reached ACTIVATED: {result}"
+        )
+E       AssertionError: a record naming itself as its own activated source reached ACTIVATED: {'classification': 'ACTIVATED', 'reason': 'SOURCE_ACTIVATED_BY_PUBLISHED_RECORD', 'facts': {'exists': True, 'tracked': True, 'modified': False, 'ignored': False, 'draft_named': False, 'read_failed': False}}
+E       assert 'ACTIVATED' != 'ACTIVATED'
+E        +  where 'ACTIVATED' = c.ACTIVATED
+
+tests\test_demo0_source_classifier.py:965: AssertionError
+____ test_an_activation_record_path_outside_the_repository_never_activates ____
+
+    def test_an_activation_record_path_outside_the_repository_never_activates():
+        """T-15-334. `activation_record_path` was never checked for repository-relativity
+        (`published_activation_record`'s own review-cited residual, GC-WR-02), unlike WR-08's reader.
+        A `..`-escaping path, a POSIX-absolute path, a Windows drive anchor, a UNC root, and a NUL byte
+        must all be refused -- never reaching `ACTIVATED` -- even when the record is otherwise validly
+        bound and its self-reported git state is PUBLISHED-shaped."""
+        source_path = "registry/control_catalog.yaml"
+        source_git_state = {
+            "exists": True,
+            "tracked": True,
+            "modified": False,
+            "ignored": False,
+            "provider_error": None,
+        }
+        for escaping_path in (
+            "../../outside.json",
+            "/abs/record.json",
+            "C:/record.json",
+            "\\\\server\\share\\r.json",
+            "a\x00b.json",
+        ):
+            record = {
+                "activation_record_path": escaping_path,
+                "record_classification": c.PUBLISHED,
+                "activated_source_path": source_path,
+            }
+            result = c.classify_from_git_state(
+                source_path,
+                source_git_state,
+                activation_record=record,
+                activation_record_git_state=_record_own_published_git_state(escaping_path),
+            )
+>           assert result["classification"] != c.ACTIVATED, (
+                f"escaping record path {escaping_path!r} reached ACTIVATED: {result}"
+            )
+E           AssertionError: escaping record path '../../outside.json' reached ACTIVATED: {'classification': 'ACTIVATED', 'reason': 'SOURCE_ACTIVATED_BY_PUBLISHED_RECORD', 'facts': {'exists': True, 'tracked': True, 'modified': False, 'ignored': False, 'draft_named': False, 'read_failed': False}}
+E           assert 'ACTIVATED' != 'ACTIVATED'
+E            +  where 'ACTIVATED' = c.ACTIVATED
+
+tests\test_demo0_source_classifier.py:1004: AssertionError
+_ test_an_activation_record_git_state_measured_for_another_path_never_activates _
+
+    def test_an_activation_record_git_state_measured_for_another_path_never_activates():
+        """T-15-335. A git state that is not measured for the record's own `activation_record_path` --
+        either carrying no `"path"` key at all (the reviewer's original CR-06 probe shape,
+        `gc_probe_a.py`) or carrying a different path's -- is not that record's own git fact, and must
+        never activate the source it claims to bind."""
+        source_path = "registry/control_catalog.yaml"
+        source_git_state = {
+            "exists": True,
+            "tracked": True,
+            "modified": False,
+            "ignored": False,
+            "provider_error": None,
+        }
+        record_path = "no/such/record.json"
+        record = {
+            "activation_record_path": record_path,
+            "record_classification": c.PUBLISHED,
+            "activated_source_path": source_path,
+        }
+    
+        no_path_key_state = {
+            "exists": True,
+            "tracked": True,
+            "modified": False,
+            "ignored": False,
+            "provider_error": None,
+        }
+        no_path_result = c.classify_from_git_state(
+            source_path,
+            source_git_state,
+            activation_record=record,
+            activation_record_git_state=no_path_key_state,
+        )
+>       assert no_path_result["classification"] != c.ACTIVATED, (
+            f"a record git state carrying no 'path' key at all reached ACTIVATED: {no_path_result}"
+        )
+E       AssertionError: a record git state carrying no 'path' key at all reached ACTIVATED: {'classification': 'ACTIVATED', 'reason': 'SOURCE_ACTIVATED_BY_PUBLISHED_RECORD', 'facts': {'exists': True, 'tracked': True, 'modified': False, 'ignored': False, 'draft_named': False, 'read_failed': False}}
+E       assert 'ACTIVATED' != 'ACTIVATED'
+E        +  where 'ACTIVATED' = c.ACTIVATED
+
+tests\test_demo0_source_classifier.py:1045: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_source_classifier.py::test_an_activation_record_naming_itself_never_activates
+FAILED tests/test_demo0_source_classifier.py::test_an_activation_record_path_outside_the_repository_never_activates
+FAILED tests/test_demo0_source_classifier.py::test_an_activation_record_git_state_measured_for_another_path_never_activates
+3 failed, 24 deselected in 0.10s
+```
+
+`3 failed, 24 deselected` confirms the combined `-k` selector picked exactly the three intended
+tests, no more, no fewer. All three failures are real, computed `AssertionError`s asserting
+`classification != ACTIVATED` against the actual returned dict -- every one observed
+`classification == 'ACTIVATED'`, `reason == 'SOURCE_ACTIVATED_BY_PUBLISHED_RECORD'` on the unfixed
+predicate, never a `TypeError`/`AttributeError` on a not-yet-existing symbol. The self-naming leg
+(a record naming itself as the source it activates), the path-escaping leg (five escaping forms:
+`../../outside.json`, a POSIX-absolute path, a Windows drive anchor, a UNC root, a NUL-carrying
+path), and the borrowed-git-state leg (no `"path"` key at all, and a different path's `"path"`)
+each reached `ACTIVATED` before this task's fix.
+
+At RED time, `is_repository_relative_path` does not exist yet on the module; the fourth behaviour
+named in this plan's own `<behavior>` block,
+`test_the_classifier_and_reader_agree_on_repository_relative_paths`, is written alongside these
+three (it needs no new production symbol to be collected, only to be *called*), but a pre-fix run
+of it would fail with `AttributeError: module 'hayes_verify.demo0_source_classifier' has no
+attribute 'is_repository_relative_path'` -- a missing-symbol failure, not a behavioural one
+(override rule 7). Its own RED is therefore deferred to the neutralised control recorded after
+this task's fix, below.

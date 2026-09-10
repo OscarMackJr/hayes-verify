@@ -30,6 +30,7 @@ from typing import Final
 
 import pytest
 
+from hayes_verify import demo0_git_reader
 from hayes_verify import demo0_source_classifier as c
 from hayes_verify.demo0_git_reader import path_git_state
 
@@ -565,7 +566,9 @@ def test_the_classifier_can_reach_activated_given_a_published_activation_record(
         **base_facts,
         activation_record=valid_record,
         source_path=source_path,
-        activation_record_git_state=_RECORD_OWN_PUBLISHED_GIT_STATE,
+        activation_record_git_state=_record_own_published_git_state(
+            "generated/demo/activation_record.json"
+        ),
     )
     assert positive["classification"] == c.ACTIVATED
     assert positive["reason"] == c.SOURCE_ACTIVATED_BY_PUBLISHED_RECORD
@@ -577,7 +580,9 @@ def test_the_classifier_can_reach_activated_given_a_published_activation_record(
         **base_facts,
         activation_record=missing_record_path,
         source_path=source_path,
-        activation_record_git_state=_RECORD_OWN_PUBLISHED_GIT_STATE,
+        activation_record_git_state=_record_own_published_git_state(
+            "generated/demo/activation_record.json"
+        ),
     )
     assert degraded_1["classification"] == c.PUBLISHED
     assert degraded_1["classification"] != c.ACTIVATED
@@ -590,7 +595,9 @@ def test_the_classifier_can_reach_activated_given_a_published_activation_record(
         **base_facts,
         activation_record=missing_target_path,
         source_path=source_path,
-        activation_record_git_state=_RECORD_OWN_PUBLISHED_GIT_STATE,
+        activation_record_git_state=_record_own_published_git_state(
+            "generated/demo/activation_record.json"
+        ),
     )
     assert degraded_2["classification"] == c.PUBLISHED
     assert degraded_2["classification"] != c.ACTIVATED
@@ -605,6 +612,7 @@ def test_the_classifier_can_reach_activated_given_a_published_activation_record(
         "modified": False,
         "ignored": False,
         "provider_error": None,
+        "path": "generated/demo/activation_record.json",
     }
     degraded_3 = c.classify_source(
         **base_facts,
@@ -622,7 +630,9 @@ def test_the_classifier_can_reach_activated_given_a_published_activation_record(
         **failed_read_facts,
         activation_record=valid_record,
         source_path=source_path,
-        activation_record_git_state=_RECORD_OWN_PUBLISHED_GIT_STATE,
+        activation_record_git_state=_record_own_published_git_state(
+            "generated/demo/activation_record.json"
+        ),
     )
     assert unresolved_result["classification"] == c.UNRESOLVED
     assert unresolved_result["reason"] == c.SOURCE_READ_FAILED
@@ -634,15 +644,22 @@ def test_the_classifier_can_reach_activated_given_a_published_activation_record(
 # relative to the CANDIDATE rows is exactly D15-19 (15-CONTEXT.md).
 # -------------------------------------------------------------------------------------------
 
-# A record's own path reads PUBLISHED by git alone: tracked, clean, exists, not ignored, not
-# draft-named.
-_RECORD_OWN_PUBLISHED_GIT_STATE: Final[dict] = {
-    "exists": True,
-    "tracked": True,
-    "modified": False,
-    "ignored": False,
-    "provider_error": None,
-}
+def _record_own_published_git_state(path: str) -> dict:
+    """A record's own path reads PUBLISHED by git alone: tracked, clean, exists, not ignored, not
+    draft-named -- with `"path"` echoing the exact path this state was measured for, matching
+    `demo0_git_reader.path_git_state`'s own GC-WR-02-prerequisite echo (plan `15-20`).
+    `published_activation_record`'s new `record_git_state.get("path") != activation_record_path`
+    refusal (GC-WR-02, this plan) requires that binding, so every call site now builds its own
+    state from its own `activation_record_path` through this helper rather than sharing one
+    hard-coded dict with no `"path"` key at all."""
+    return {
+        "exists": True,
+        "tracked": True,
+        "modified": False,
+        "ignored": False,
+        "provider_error": None,
+        "path": path,
+    }
 
 
 def test_an_activation_record_for_another_path_never_activates_this_one():
@@ -666,7 +683,9 @@ def test_an_activation_record_for_another_path_never_activates_this_one():
         **published_facts,
         activation_record=record_for_another_path,
         source_path="registry/control_catalog.yaml",
-        activation_record_git_state=_RECORD_OWN_PUBLISHED_GIT_STATE,
+        activation_record_git_state=_record_own_published_git_state(
+            "generated/demo/activation_record.json"
+        ),
     )
     assert mismatched["classification"] != c.ACTIVATED, (
         f"a record naming registry/other.json activated registry/control_catalog.yaml: "
@@ -685,7 +704,9 @@ def test_an_activation_record_for_another_path_never_activates_this_one():
         "config/foo.draft.yaml",
         draft_git_state,
         activation_record=record_for_another_path,
-        activation_record_git_state=_RECORD_OWN_PUBLISHED_GIT_STATE,
+        activation_record_git_state=_record_own_published_git_state(
+            "generated/demo/activation_record.json"
+        ),
     )
     assert draft_result["classification"] == c.CANDIDATE
     assert draft_result["reason"] == c.SOURCE_DRAFT_NAMED
@@ -709,7 +730,9 @@ def test_a_missing_or_ignored_path_is_unresolved_even_with_an_activation_record(
         read_failed=False,
         activation_record=record_for_this_path,
         source_path="registry/control_catalog.yaml",
-        activation_record_git_state=_RECORD_OWN_PUBLISHED_GIT_STATE,
+        activation_record_git_state=_record_own_published_git_state(
+            "generated/demo/activation_record.json"
+        ),
     )
     assert absent_result["classification"] == c.UNRESOLVED
     assert absent_result["reason"] == c.SOURCE_PATH_ABSENT
@@ -723,7 +746,9 @@ def test_a_missing_or_ignored_path_is_unresolved_even_with_an_activation_record(
         read_failed=False,
         activation_record=record_for_this_path,
         source_path="registry/control_catalog.yaml",
-        activation_record_git_state=_RECORD_OWN_PUBLISHED_GIT_STATE,
+        activation_record_git_state=_record_own_published_git_state(
+            "generated/demo/activation_record.json"
+        ),
     )
     assert ignored_result["classification"] == c.UNRESOLVED
     assert ignored_result["reason"] == c.SOURCE_PATH_GITIGNORED
@@ -807,7 +832,9 @@ def test_a_self_attested_activation_record_is_not_published_authority():
         **published_facts,
         activation_record=no_self_declaration,
         source_path=source_path,
-        activation_record_git_state=_RECORD_OWN_PUBLISHED_GIT_STATE,
+        activation_record_git_state=_record_own_published_git_state(
+            "generated/demo/activation_record.json"
+        ),
     )
     assert activates_result["classification"] == c.ACTIVATED
     assert activates_result["reason"] == c.SOURCE_ACTIVATED_BY_PUBLISHED_RECORD
@@ -837,7 +864,9 @@ def test_activation_precedence_matches_the_recorded_d15_19_ruling():
         **draft_named_facts,
         activation_record=bound_record,
         source_path=source_path,
-        activation_record_git_state=_RECORD_OWN_PUBLISHED_GIT_STATE,
+        activation_record_git_state=_record_own_published_git_state(
+            "generated/demo/activation_record.json"
+        ),
     )
     assert draft_result["classification"] == c.CANDIDATE
     assert draft_result["reason"] == c.SOURCE_DRAFT_NAMED
@@ -854,7 +883,9 @@ def test_activation_precedence_matches_the_recorded_d15_19_ruling():
         **untracked_facts,
         activation_record=bound_record,
         source_path=source_path,
-        activation_record_git_state=_RECORD_OWN_PUBLISHED_GIT_STATE,
+        activation_record_git_state=_record_own_published_git_state(
+            "generated/demo/activation_record.json"
+        ),
     )
     assert untracked_result["classification"] == c.CANDIDATE
     assert untracked_result["reason"] == c.SOURCE_UNTRACKED
@@ -871,7 +902,9 @@ def test_activation_precedence_matches_the_recorded_d15_19_ruling():
         **modified_facts,
         activation_record=bound_record,
         source_path=source_path,
-        activation_record_git_state=_RECORD_OWN_PUBLISHED_GIT_STATE,
+        activation_record_git_state=_record_own_published_git_state(
+            "generated/demo/activation_record.json"
+        ),
     )
     assert modified_result["classification"] == c.CANDIDATE
     assert modified_result["reason"] == c.SOURCE_TRACKED_BUT_MODIFIED
@@ -888,10 +921,181 @@ def test_activation_precedence_matches_the_recorded_d15_19_ruling():
         **published_facts,
         activation_record=bound_record,
         source_path=source_path,
-        activation_record_git_state=_RECORD_OWN_PUBLISHED_GIT_STATE,
+        activation_record_git_state=_record_own_published_git_state(
+            "generated/demo/activation_record.json"
+        ),
     )
     assert published_result["classification"] == c.ACTIVATED
     assert published_result["reason"] == c.SOURCE_ACTIVATED_BY_PUBLISHED_RECORD
+
+
+# -------------------------------------------------------------------------------------------
+# GC-WR-02 (pure layer): published_activation_record binds the record to its own confined path
+# and its own measured git state, never a caller-fabricated one. D15-19's placement is
+# re-verified above; nothing here changes it -- these three refusals fire strictly before
+# published_activation_record ever reaches its own classify_from_git_state("published?") check.
+# -------------------------------------------------------------------------------------------
+
+
+def test_an_activation_record_naming_itself_never_activates():
+    """T-15-333. A record whose own `activation_record_path` is the exact `source_path` it claims
+    to activate must never reach `ACTIVATED` -- a file cannot be its own activation authority. On
+    the unfixed predicate, nothing ties the record's own path to anything, so this reaches
+    `ACTIVATED`; the row falls back to `PUBLISHED`, which is what the source's own git facts
+    already say on their own."""
+    source_path = "registry/control_catalog.yaml"
+    source_git_state = {
+        "exists": True,
+        "tracked": True,
+        "modified": False,
+        "ignored": False,
+        "provider_error": None,
+    }
+    self_naming_record = {
+        "activation_record_path": source_path,
+        "record_classification": c.PUBLISHED,
+        "activated_source_path": source_path,
+    }
+    result = c.classify_from_git_state(
+        source_path,
+        source_git_state,
+        activation_record=self_naming_record,
+        activation_record_git_state=_record_own_published_git_state(source_path),
+    )
+    assert result["classification"] != c.ACTIVATED, (
+        f"a record naming itself as its own activated source reached ACTIVATED: {result}"
+    )
+    assert result["classification"] == c.PUBLISHED
+    assert result["reason"] == c.SOURCE_COMMITTED_AND_CLEAN
+
+
+def test_an_activation_record_path_outside_the_repository_never_activates():
+    """T-15-334. `activation_record_path` was never checked for repository-relativity
+    (`published_activation_record`'s own review-cited residual, GC-WR-02), unlike WR-08's reader.
+    A `..`-escaping path, a POSIX-absolute path, a Windows drive anchor, a UNC root, and a NUL byte
+    must all be refused -- never reaching `ACTIVATED` -- even when the record is otherwise validly
+    bound and its self-reported git state is PUBLISHED-shaped."""
+    source_path = "registry/control_catalog.yaml"
+    source_git_state = {
+        "exists": True,
+        "tracked": True,
+        "modified": False,
+        "ignored": False,
+        "provider_error": None,
+    }
+    for escaping_path in (
+        "../../outside.json",
+        "/abs/record.json",
+        "C:/record.json",
+        "\\\\server\\share\\r.json",
+        "a\x00b.json",
+    ):
+        record = {
+            "activation_record_path": escaping_path,
+            "record_classification": c.PUBLISHED,
+            "activated_source_path": source_path,
+        }
+        result = c.classify_from_git_state(
+            source_path,
+            source_git_state,
+            activation_record=record,
+            activation_record_git_state=_record_own_published_git_state(escaping_path),
+        )
+        assert result["classification"] != c.ACTIVATED, (
+            f"escaping record path {escaping_path!r} reached ACTIVATED: {result}"
+        )
+        assert result["classification"] == c.PUBLISHED, (
+            f"escaping record path {escaping_path!r} did not fall back to PUBLISHED: {result}"
+        )
+
+
+def test_an_activation_record_git_state_measured_for_another_path_never_activates():
+    """T-15-335. A git state that is not measured for the record's own `activation_record_path` --
+    either carrying no `"path"` key at all (the reviewer's original CR-06 probe shape,
+    `gc_probe_a.py`) or carrying a different path's -- is not that record's own git fact, and must
+    never activate the source it claims to bind."""
+    source_path = "registry/control_catalog.yaml"
+    source_git_state = {
+        "exists": True,
+        "tracked": True,
+        "modified": False,
+        "ignored": False,
+        "provider_error": None,
+    }
+    record_path = "no/such/record.json"
+    record = {
+        "activation_record_path": record_path,
+        "record_classification": c.PUBLISHED,
+        "activated_source_path": source_path,
+    }
+
+    no_path_key_state = {
+        "exists": True,
+        "tracked": True,
+        "modified": False,
+        "ignored": False,
+        "provider_error": None,
+    }
+    no_path_result = c.classify_from_git_state(
+        source_path,
+        source_git_state,
+        activation_record=record,
+        activation_record_git_state=no_path_key_state,
+    )
+    assert no_path_result["classification"] != c.ACTIVATED, (
+        f"a record git state carrying no 'path' key at all reached ACTIVATED: {no_path_result}"
+    )
+    assert no_path_result["classification"] == c.PUBLISHED
+
+    other_path_state = dict(no_path_key_state, path="some/other.json")
+    other_path_result = c.classify_from_git_state(
+        source_path,
+        source_git_state,
+        activation_record=record,
+        activation_record_git_state=other_path_state,
+    )
+    assert other_path_result["classification"] != c.ACTIVATED, (
+        f"a record git state measured for 'some/other.json' activated {record_path!r}: "
+        f"{other_path_result}"
+    )
+    assert other_path_result["classification"] == c.PUBLISHED
+
+
+# The agreement table backing test_the_classifier_and_reader_agree_on_repository_relative_paths --
+# relative files/nested paths, `..` at the start/middle/via a backslash, a leading `/` and `\`, a
+# drive anchor and a UNC root, and the empty string / None / 123 / a NUL byte / "./a".
+_REPOSITORY_RELATIVE_PATH_TABLE: Final[tuple[object, ...]] = (
+    "registry/control_catalog.yaml",
+    "a/b/c.json",
+    "../outside.json",
+    "a/../b.json",
+    "a\\..\\b.json",
+    "/abs/path.json",
+    "\\abs\\path.json",
+    "C:/abs/path.json",
+    "\\\\server\\share\\path.json",
+    "",
+    None,
+    123,
+    "a\x00b.json",
+    "./a",
+)
+
+
+def test_the_classifier_and_reader_agree_on_repository_relative_paths():
+    """GC-WR-02 pure-layer drift guard, T-15-334. `is_repository_relative_path` is declared a
+    pure copy of `demo0_git_reader._path_is_repository_relative` as left by plan `15-20`'s
+    GC-IN-01 NUL-byte refusal; this table proves the copy has not drifted, across 14 inputs.
+    Because `is_repository_relative_path` is new in this plan, a pre-fix RED here would be an
+    `AttributeError` on a missing symbol, not a behavioural failure -- Step D instead
+    monkeypatches the new function to always return `True` and observes this test fail."""
+    for candidate in _REPOSITORY_RELATIVE_PATH_TABLE:
+        classifier_result = c.is_repository_relative_path(candidate)
+        reader_result = demo0_git_reader._path_is_repository_relative(candidate)
+        assert classifier_result == reader_result, (
+            f"{candidate!r} disagreed between classifier ({classifier_result}) and reader "
+            f"({reader_result})"
+        )
 
 
 # -------------------------------------------------------------------------------------------

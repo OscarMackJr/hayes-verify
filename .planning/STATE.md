@@ -2,8 +2,8 @@
 gsd_state_version: 1.0
 milestone: v3.0
 milestone_name: DEMO-0 — Current Authority and Supported-Control Reconciliation
-status: planning
-stopped_at: Phase 15 planned, not executed
+status: executing
+stopped_at: "Phase 15 executed 9/9; code review found 6 CRITICAL (15-REVIEW.md, 3df5b59574); gap-closure planning next"
 last_updated: "2026-09-10T03:11:21.187Z"
 last_activity: 2026-09-10 -- Phase 15 planning complete
 progress:
@@ -34,9 +34,9 @@ terminal state. Phases continue from 15.
 ## Current Position
 
 Phase: 15 — Authority Resolution & Discovery (executing)
-Plan: all 9 complete -- code review and verification pending (9 sequential waves; 9 of 9 plans complete, last: 15-09)
-Status: Executing -- `/gsd:execute-phase 15`, sequential on the main tree (`workflow.use_worktrees=false`)
-Last activity: 2026-09-10 -- plan 15-09 complete (9/9)
+Plan: all 9 executed -- code review issues_found (6 critical / 15 warning / 7 info); gap closure next
+Status: Gap closure -- `/gsd:plan-phase 15 --gaps` against 15-REVIEW.md (developer chose gap closure 2026-09-10); phase NOT verified, NOT ticked
+Last activity: 2026-09-10 -- Phase 15 code review committed (3df5b59574); CR-02 reproduced by orchestrator (READY with MISSING_CONTROL_IDS non-empty)
 
 ## Performance Metrics
 

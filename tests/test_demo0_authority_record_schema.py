@@ -16,8 +16,11 @@ import pytest
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError
 
+from hayes_verify.demo0_population_gate import EXPECTED_CONTROL_IDS
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 AUTHORITY_RECORD_SCHEMA = REPO_ROOT / "schemas" / "demo0_authority_record.schema.json"
+COMMITTED_RECORD_PATH = REPO_ROOT / "generated" / "demo" / "demo_0_authority_record.json"
 
 _NOT_A_MEMBER = "__NOT_A_MEMBER__"
 
@@ -57,20 +60,44 @@ def _ems() -> dict:
     }
 
 
-def _source_ledger_entry() -> dict:
+def _source_ledger_entry(index: int, *, admitted: bool) -> dict:
+    """One ledger row. `admitted` drives every field an admission invariant now constrains, so
+    every row this builder produces is internally consistent under the tightened schema: an
+    admitted row is PUBLISHED with no refusal reason; a refused row is CANDIDATE with one."""
+    if admitted:
+        return {
+            "path": f"registry/source_{index}.yaml",
+            "repository": "ems",
+            "classification": "PUBLISHED",
+            "classification_reason": "SOURCE_COMMITTED_AND_CLEAN",
+            "content_declared_status": "PROVISIONAL",
+            "read_mode": "blob",
+            "authority_admitted": True,
+            "authority_refusal_reason": None,
+        }
     return {
-        "path": "registry/control_catalog.yaml",
+        "path": f"registry/source_{index}.yaml",
         "repository": "ems",
-        "classification": "PUBLISHED",
-        "classification_reason": "SOURCE_COMMITTED_AND_CLEAN",
-        "content_declared_status": "PROVISIONAL",
-        "read_mode": "blob",
-        "authority_admitted": True,
-        "authority_refusal_reason": None,
+        "classification": "CANDIDATE",
+        "classification_reason": "SOURCE_TRACKED_BUT_MODIFIED",
+        "content_declared_status": None,
+        "read_mode": "working_tree",
+        "authority_admitted": False,
+        "authority_refusal_reason": (
+            f"AUTHORITY_REFUSED_CANDIDATE_SOURCE: registry/source_{index}.yaml"
+        ),
     }
 
 
+def _source_ledger() -> list:
+    """Eleven rows (WR-04's minItems), eight admitted and three refused, each internally
+    consistent with its own admission -- the minimal ledger that satisfies every new invariant."""
+    return [_source_ledger_entry(i, admitted=(i < 8)) for i in range(11)]
+
+
 def _population_gate_result() -> dict:
+    validated_ids = list(EXPECTED_CONTROL_IDS)
+    assert len(validated_ids) == 80, f"expected 80 canonical IDs, found {len(validated_ids)}"
     return {
         "DEMO_0_STATUS": "READY_FOR_SPECIFICATION",
         "BLOCKING_REASON": None,
@@ -82,7 +109,7 @@ def _population_gate_result() -> dict:
         "MISSING_CONTROL_IDS": [],
         "DUPLICATE_CONTROL_IDS": [],
         "CORROBORATOR_DECLARED_COUNT": 80,
-        "VALIDATED_CONTROL_IDS": ["EMS-CTRL-001"],
+        "VALIDATED_CONTROL_IDS": validated_ids,
     }
 
 
@@ -109,10 +136,26 @@ def _minimal_valid_record() -> dict:
         "generated_at_utc": "2026-09-10T00:00:00+00:00",
         "hayes_verify": _hayes_verify(),
         "ems": _ems(),
-        "source_ledger": [_source_ledger_entry()],
+        "source_ledger": _source_ledger(),
         "population_gate_result": _population_gate_result(),
         "component_inventory": _component_inventory(),
     }
+
+
+def _blocked_record() -> dict:
+    """A well-formed BLOCKED record: no authority, a real blocking reason -- the counterpart to
+    `_minimal_valid_record()`'s READY baseline, used as the starting point for every BLOCKED-side
+    negative control so each mutation isolates exactly one invariant."""
+    record = copy.deepcopy(_minimal_valid_record())
+    gate = record["population_gate_result"]
+    gate["DEMO_0_STATUS"] = "BLOCKED"
+    gate["BLOCKING_REASON"] = "POPULATION_CATALOG_UNREADABLE"
+    gate["VALIDATED_CONTROL_IDS"] = []
+    gate["DISCOVERED_CONTROL_COUNT"] = 0
+    gate["UNIQUE_CONTROL_IDS"] = 0
+    gate["EMS_CTRL_001_PRESENT"] = False
+    gate["EMS_CTRL_080_PRESENT"] = False
+    return record
 
 
 # ------------------------------------------------------------------------------------------
@@ -286,3 +329,189 @@ def test_the_recorded_pin_constant_cannot_be_edited_to_a_different_value():
     record["ems"]["recorded_pin"] = "1111111111111111111111111111111111111111"
     with pytest.raises(ValidationError, match="was expected"):
         Draft202012Validator(_schema()).validate(record)
+
+
+# ------------------------------------------------------------------------------------------
+# WR-04 / WR-05 / WR-14 -- invariant negative controls (plan 15-15). Each mutates
+# `_minimal_valid_record()` (or `_blocked_record()`) in exactly one place, so a failure names the
+# one invariant it tests, not a side effect of another mutation.
+# ------------------------------------------------------------------------------------------
+
+
+def test_a_ready_record_with_a_blocking_reason_is_rejected():
+    record = copy.deepcopy(_minimal_valid_record())
+    record["population_gate_result"]["BLOCKING_REASON"] = "POPULATION_CATALOG_UNREADABLE"
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(record)
+
+
+def test_a_ready_record_without_eighty_validated_ids_is_rejected():
+    canonical = list(EXPECTED_CONTROL_IDS)
+
+    empty_record = copy.deepcopy(_minimal_valid_record())
+    empty_record["population_gate_result"]["VALIDATED_CONTROL_IDS"] = []
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(empty_record)
+
+    short_record = copy.deepcopy(_minimal_valid_record())
+    short_record["population_gate_result"]["VALIDATED_CONTROL_IDS"] = canonical[:79]
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(short_record)
+
+    duplicated_record = copy.deepcopy(_minimal_valid_record())
+    ids_with_duplicate = list(canonical)
+    ids_with_duplicate[1] = ids_with_duplicate[0]
+    assert len(ids_with_duplicate) == 80
+    duplicated_record["population_gate_result"]["VALIDATED_CONTROL_IDS"] = ids_with_duplicate
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(duplicated_record)
+
+
+def test_a_ready_record_with_missing_or_duplicate_ids_is_rejected():
+    missing_record = copy.deepcopy(_minimal_valid_record())
+    missing_record["population_gate_result"]["MISSING_CONTROL_IDS"] = ["EMS-CTRL-081"]
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(missing_record)
+
+    duplicate_record = copy.deepcopy(_minimal_valid_record())
+    duplicate_record["population_gate_result"]["DUPLICATE_CONTROL_IDS"] = ["duplicate-found"]
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(duplicate_record)
+
+
+def test_a_ready_record_with_a_count_other_than_eighty_is_rejected():
+    discovered_record = copy.deepcopy(_minimal_valid_record())
+    discovered_record["population_gate_result"]["DISCOVERED_CONTROL_COUNT"] = 0
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(discovered_record)
+
+    unique_record = copy.deepcopy(_minimal_valid_record())
+    unique_record["population_gate_result"]["UNIQUE_CONTROL_IDS"] = 79
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(unique_record)
+
+    present_record = copy.deepcopy(_minimal_valid_record())
+    present_record["population_gate_result"]["EMS_CTRL_080_PRESENT"] = False
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(present_record)
+
+
+def test_a_blocked_record_carrying_validated_ids_is_rejected():
+    validated_record = _blocked_record()
+    validated_record["population_gate_result"]["VALIDATED_CONTROL_IDS"] = ["EMS-CTRL-001"]
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(validated_record)
+
+    null_reason_record = _blocked_record()
+    null_reason_record["population_gate_result"]["BLOCKING_REASON"] = None
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(null_reason_record)
+
+    empty_reason_record = _blocked_record()
+    empty_reason_record["population_gate_result"]["BLOCKING_REASON"] = ""
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(empty_reason_record)
+
+
+@pytest.mark.parametrize(
+    "bad_id",
+    ["ems-ctrl-050 ", "EMS-CTRL-50"],
+    ids=["lowercase-trailing-space", "two-digit"],
+)
+def test_a_non_canonical_validated_control_id_is_rejected(bad_id):
+    record = copy.deepcopy(_minimal_valid_record())
+    ids = list(record["population_gate_result"]["VALIDATED_CONTROL_IDS"])
+    ids[49] = bad_id
+    assert len(ids) == 80
+    record["population_gate_result"]["VALIDATED_CONTROL_IDS"] = ids
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(record)
+
+
+def test_an_empty_or_short_source_ledger_is_rejected():
+    empty_record = copy.deepcopy(_minimal_valid_record())
+    empty_record["source_ledger"] = []
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(empty_record)
+
+    short_record = copy.deepcopy(_minimal_valid_record())
+    short_record["source_ledger"] = short_record["source_ledger"][:10]
+    assert len(short_record["source_ledger"]) == 10
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(short_record)
+
+
+def test_an_admitted_candidate_or_unresolved_row_is_rejected():
+    admitted_candidate = copy.deepcopy(_minimal_valid_record())
+    admitted_candidate["source_ledger"][0]["classification"] = "CANDIDATE"
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(admitted_candidate)
+
+    admitted_unresolved = copy.deepcopy(_minimal_valid_record())
+    admitted_unresolved["source_ledger"][0]["classification"] = "UNRESOLVED"
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(admitted_unresolved)
+
+    admitted_with_reason = copy.deepcopy(_minimal_valid_record())
+    admitted_with_reason["source_ledger"][0]["authority_refusal_reason"] = (
+        "AUTHORITY_REFUSED_CANDIDATE_SOURCE: spurious"
+    )
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(admitted_with_reason)
+
+    refused_without_reason = copy.deepcopy(_minimal_valid_record())
+    refused_without_reason["source_ledger"][8]["authority_refusal_reason"] = None
+    assert refused_without_reason["source_ledger"][8]["authority_admitted"] is False
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(refused_without_reason)
+
+
+def test_a_non_null_provider_error_is_rejected():
+    hayes_verify_record = copy.deepcopy(_minimal_valid_record())
+    hayes_verify_record["hayes_verify"]["provider_error"] = "COMMIT_RESOLUTION_FAILED"
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(hayes_verify_record)
+
+    ems_record = copy.deepcopy(_minimal_valid_record())
+    ems_record["ems"]["provider_error"] = "STATUS_RESOLUTION_FAILED"
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(ems_record)
+
+
+def test_two_component_rows_with_the_same_spec_item_are_rejected():
+    duplicated_record = copy.deepcopy(_minimal_valid_record())
+    duplicated_record["component_inventory"][1]["spec_item"] = 1
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(duplicated_record)
+
+    swapped_record = copy.deepcopy(_minimal_valid_record())
+    inventory = swapped_record["component_inventory"]
+    inventory[0], inventory[1] = inventory[1], inventory[0]
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(swapped_record)
+
+
+def test_a_null_latest_tag_validates_and_an_empty_one_is_rejected():
+    """The RED runs in the opposite direction from every other test in this file: today's schema
+    *rejects* the legitimate tagless answer (WR-14). After the fix, `None` must validate and only
+    the empty string must be rejected."""
+    null_record = copy.deepcopy(_minimal_valid_record())
+    null_record["ems"]["latest_tag"] = None
+    assert list(Draft202012Validator(_schema()).iter_errors(null_record)) == []
+
+    empty_record = copy.deepcopy(_minimal_valid_record())
+    empty_record["ems"]["latest_tag"] = ""
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(empty_record)
+
+
+def test_the_committed_record_still_validates_under_the_tightened_schema():
+    """T-15-207: tightening the schema must not silently invalidate the real committed record --
+    re-checked here, never assumed. Plan 15-16, not this plan, regenerates the record."""
+    committed = json.loads(COMMITTED_RECORD_PATH.read_text(encoding="utf-8"))
+    errors = sorted(
+        Draft202012Validator(_schema()).iter_errors(committed), key=lambda e: list(e.path)
+    )
+    if errors:
+        first = errors[0]
+        pytest.fail(f"{first.json_path}: {first.message}")

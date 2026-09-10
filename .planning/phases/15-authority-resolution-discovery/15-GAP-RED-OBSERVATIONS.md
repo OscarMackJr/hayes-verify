@@ -1592,3 +1592,200 @@ committed as test code):
 ```
 AssertionError: summary files not reached by the scanner: ['15-01-SUMMARY.md', '15-02-SUMMARY.md', '15-03-SUMMARY.md', '15-04-SUMMARY.md', '15-05-SUMMARY.md', '15-06-SUMMARY.md', '15-07-SUMMARY.md', '15-08-SUMMARY.md', '15-09-SUMMARY.md', '15-10-SUMMARY.md', '15-11-SUMMARY.md', '15-12-SUMMARY.md', '15-13-SUMMARY.md']
 ```
+
+## Plan 15-15
+
+### Task 1
+
+Eleven negative controls plus the committed-record positive control were written against the
+widened fixture (`_minimal_valid_record()` now carries 11 source-ledger rows and 80 canonical
+`VALIDATED_CONTROL_IDS`, both confirmed to keep the pre-existing 19 tests green against the
+**unfixed** schema first). The schema was then reverted to its exact last-committed state (`git
+diff --quiet` confirmed clean) before this run, so every observation below is against the
+genuinely unfixed schema, not a partially-tightened one.
+
+Command run against the unfixed `schemas/demo0_authority_record.schema.json`:
+
+```
+$ ./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_authority_record_schema.py --basetemp=.pytest-temp -k "test_a_ready_record_with_a_blocking_reason_is_rejected or test_a_ready_record_without_eighty_validated_ids_is_rejected or test_a_ready_record_with_missing_or_duplicate_ids_is_rejected or test_a_ready_record_with_a_count_other_than_eighty_is_rejected or test_a_blocked_record_carrying_validated_ids_is_rejected or test_a_non_canonical_validated_control_id_is_rejected or test_an_empty_or_short_source_ledger_is_rejected or test_an_admitted_candidate_or_unresolved_row_is_rejected or test_a_non_null_provider_error_is_rejected or test_two_component_rows_with_the_same_spec_item_are_rejected or test_a_null_latest_tag_validates_and_an_empty_one_is_rejected or test_the_committed_record_still_validates_under_the_tightened_schema"
+```
+
+All twelve rejection cases (eleven named tests, one parametrized into two) failed with `DID NOT
+RAISE` -- the unfixed schema validates every one of these internally contradictory records -- and
+the thirteenth (the committed record still validating) passed unchanged, as expected. The
+null-`latest_tag` case failed in the opposite direction: the unfixed schema currently *rejects*
+`None` (WR-14's own defect), so its RED is an unexpected raise rather than a missing one:
+
+```
+FFFFFFFFFFFF.                                                            [100%]
+================================== FAILURES ===================================
+___________ test_a_ready_record_with_a_blocking_reason_is_rejected ____________
+
+    def test_a_ready_record_with_a_blocking_reason_is_rejected():
+        record = copy.deepcopy(_minimal_valid_record())
+        record["population_gate_result"]["BLOCKING_REASON"] = "POPULATION_CATALOG_UNREADABLE"
+>       with pytest.raises(ValidationError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE <class 'jsonschema.exceptions.ValidationError'>
+
+tests\test_demo0_authority_record_schema.py:342: Failed
+________ test_a_ready_record_without_eighty_validated_ids_is_rejected _________
+
+    def test_a_ready_record_without_eighty_validated_ids_is_rejected():
+        canonical = list(EXPECTED_CONTROL_IDS)
+
+        empty_record = copy.deepcopy(_minimal_valid_record())
+        empty_record["population_gate_result"]["VALIDATED_CONTROL_IDS"] = []
+>       with pytest.raises(ValidationError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE <class 'jsonschema.exceptions.ValidationError'>
+
+tests\test_demo0_authority_record_schema.py:351: Failed
+________ test_a_ready_record_with_missing_or_duplicate_ids_is_rejected ________
+
+    def test_a_ready_record_with_missing_or_duplicate_ids_is_rejected():
+        missing_record = copy.deepcopy(_minimal_valid_record())
+        missing_record["population_gate_result"]["MISSING_CONTROL_IDS"] = ["EMS-CTRL-081"]
+>       with pytest.raises(ValidationError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE <class 'jsonschema.exceptions.ValidationError'>
+
+tests\test_demo0_authority_record_schema.py:371: Failed
+_______ test_a_ready_record_with_a_count_other_than_eighty_is_rejected ________
+
+    def test_a_ready_record_with_a_count_other_than_eighty_is_rejected():
+        discovered_record = copy.deepcopy(_minimal_valid_record())
+        discovered_record["population_gate_result"]["DISCOVERED_CONTROL_COUNT"] = 0
+>       with pytest.raises(ValidationError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE <class 'jsonschema.exceptions.ValidationError'>
+
+tests\test_demo0_authority_record_schema.py:383: Failed
+__________ test_a_blocked_record_carrying_validated_ids_is_rejected ___________
+
+    def test_a_blocked_record_carrying_validated_ids_is_rejected():
+        validated_record = _blocked_record()
+        validated_record["population_gate_result"]["VALIDATED_CONTROL_IDS"] = ["EMS-CTRL-001"]
+>       with pytest.raises(ValidationError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE <class 'jsonschema.exceptions.ValidationError'>
+
+tests\test_demo0_authority_record_schema.py:400: Failed
+_ test_a_non_canonical_validated_control_id_is_rejected[lowercase-trailing-space] _
+
+bad_id = 'ems-ctrl-050 '
+
+    @pytest.mark.parametrize(
+        "bad_id",
+        ["ems-ctrl-050 ", "EMS-CTRL-50"],
+        ids=["lowercase-trailing-space", "two-digit"],
+    )
+    def test_a_non_canonical_validated_control_id_is_rejected(bad_id):
+        record = copy.deepcopy(_minimal_valid_record())
+        ids = list(record["population_gate_result"]["VALIDATED_CONTROL_IDS"])
+        ids[49] = bad_id
+        assert len(ids) == 80
+        record["population_gate_result"]["VALIDATED_CONTROL_IDS"] = ids
+>       with pytest.raises(ValidationError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE <class 'jsonschema.exceptions.ValidationError'>
+
+tests\test_demo0_authority_record_schema.py:425: Failed
+______ test_a_non_canonical_validated_control_id_is_rejected[two-digit] _______
+
+bad_id = 'EMS-CTRL-50'
+
+    @pytest.mark.parametrize(
+        "bad_id",
+        ["ems-ctrl-050 ", "EMS-CTRL-50"],
+        ids=["lowercase-trailing-space", "two-digit"],
+    )
+    def test_a_non_canonical_validated_control_id_is_rejected(bad_id):
+        record = copy.deepcopy(_minimal_valid_record())
+        ids = list(record["population_gate_result"]["VALIDATED_CONTROL_IDS"])
+        ids[49] = bad_id
+        assert len(ids) == 80
+        record["population_gate_result"]["VALIDATED_CONTROL_IDS"] = ids
+>       with pytest.raises(ValidationError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE <class 'jsonschema.exceptions.ValidationError'>
+
+tests\test_demo0_authority_record_schema.py:425: Failed
+______________ test_an_empty_or_short_source_ledger_is_rejected _______________
+
+    def test_an_empty_or_short_source_ledger_is_rejected():
+        empty_record = copy.deepcopy(_minimal_valid_record())
+        empty_record["source_ledger"] = []
+>       with pytest.raises(ValidationError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE <class 'jsonschema.exceptions.ValidationError'>
+
+tests\test_demo0_authority_record_schema.py:432: Failed
+__________ test_an_admitted_candidate_or_unresolved_row_is_rejected ___________
+
+    def test_an_admitted_candidate_or_unresolved_row_is_rejected():
+        admitted_candidate = copy.deepcopy(_minimal_valid_record())
+        admitted_candidate["source_ledger"][0]["classification"] = "CANDIDATE"
+>       with pytest.raises(ValidationError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE <class 'jsonschema.exceptions.ValidationError'>
+
+tests\test_demo0_authority_record_schema.py:445: Failed
+_________________ test_a_non_null_provider_error_is_rejected __________________
+
+    def test_a_non_null_provider_error_is_rejected():
+        hayes_verify_record = copy.deepcopy(_minimal_valid_record())
+        hayes_verify_record["hayes_verify"]["provider_error"] = "COMMIT_RESOLUTION_FAILED"
+>       with pytest.raises(ValidationError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE <class 'jsonschema.exceptions.ValidationError'>
+
+tests\test_demo0_authority_record_schema.py:470: Failed
+________ test_two_component_rows_with_the_same_spec_item_are_rejected _________
+
+    def test_two_component_rows_with_the_same_spec_item_are_rejected():
+        duplicated_record = copy.deepcopy(_minimal_valid_record())
+        duplicated_record["component_inventory"][1]["spec_item"] = 1
+>       with pytest.raises(ValidationError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE <class 'jsonschema.exceptions.ValidationError'>
+
+tests\test_demo0_authority_record_schema.py:482: Failed
+________ test_a_null_latest_tag_validates_and_an_empty_one_is_rejected ________
+
+    def test_a_null_latest_tag_validates_and_an_empty_one_is_rejected():
+        """The RED runs in the opposite direction from every other test in this file: today's schema
+        *rejects* the legitimate tagless answer (WR-14). After the fix, `None` must validate and only
+        the empty string must be rejected."""
+        null_record = copy.deepcopy(_minimal_valid_record())
+        null_record["ems"]["latest_tag"] = None
+>       assert list(Draft202012Validator(_schema()).iter_errors(null_record)) == []
+E       assert [<ValidationE...pe 'string'">] == []
+E
+E         Left contains one more item: <ValidationError: "None is not of type 'string'">
+E         Use -v to get more diff
+
+tests\test_demo0_authority_record_schema.py:498: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_authority_record_schema.py::test_a_ready_record_with_a_blocking_reason_is_rejected
+FAILED tests/test_demo0_authority_record_schema.py::test_a_ready_record_without_eighty_validated_ids_is_rejected
+FAILED tests/test_demo0_authority_record_schema.py::test_a_ready_record_with_missing_or_duplicate_ids_is_rejected
+FAILED tests/test_demo0_authority_record_schema.py::test_a_ready_record_with_a_count_other_than_eighty_is_rejected
+FAILED tests/test_demo0_authority_record_schema.py::test_a_blocked_record_carrying_validated_ids_is_rejected
+FAILED tests/test_demo0_authority_record_schema.py::test_a_non_canonical_validated_control_id_is_rejected[lowercase-trailing-space]
+FAILED tests/test_demo0_authority_record_schema.py::test_a_non_canonical_validated_control_id_is_rejected[two-digit]
+FAILED tests/test_demo0_authority_record_schema.py::test_an_empty_or_short_source_ledger_is_rejected
+FAILED tests/test_demo0_authority_record_schema.py::test_an_admitted_candidate_or_unresolved_row_is_rejected
+FAILED tests/test_demo0_authority_record_schema.py::test_a_non_null_provider_error_is_rejected
+FAILED tests/test_demo0_authority_record_schema.py::test_two_component_rows_with_the_same_spec_item_are_rejected
+FAILED tests/test_demo0_authority_record_schema.py::test_a_null_latest_tag_validates_and_an_empty_one_is_rejected
+12 failed, 1 passed, 19 deselected in 0.26s
+```
+
+After tightening the schema (Step C) and reapplying it, the full file -- `./.venv/Scripts/python.exe
+-m pytest -q tests/test_demo0_authority_record_schema.py --basetemp=.pytest-temp` -- reports `32
+passed, 0 failed` (19 pre-existing + 13 new). The committed record's own positive control
+(`test_the_committed_record_still_validates_under_the_tightened_schema`) and the pre-existing
+`tests/test_demo0_authority_record.py::test_the_committed_record_validates_against_the_committed_schema`
+both pass unchanged, confirming the currently committed `generated/demo/demo_0_authority_record.json`
+still validates under the tightened schema -- measured, not assumed.

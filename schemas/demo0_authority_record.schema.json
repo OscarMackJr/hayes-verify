@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://hayes-verify.local/schemas/demo0_authority_record.schema.json",
   "title": "DEMO-0 authority resolution and discovery precursor record",
-  "description": "Constrains shape only, and carries three governance decisions this shape makes structural rather than leaving to prose. First, this is a precursor, not demo_0_summary.json (D15-13) -- Phase 19 reads this record to build the summary fresh, because a partially-populated summary sitting in the tree for four phases is precisely the placeholder state OUT-03 exists to forbid. Second, classification and content_declared_status are deliberately separate fields on every source_ledger row (D15-06) -- a git fact and an EMS-declared status point opposite ways on control_catalog.yaml today, and Phase 16 decides what PROVISIONAL does to eligibility with the fact already on the record rather than this schema collapsing the two. Third, dirty_path_count_raw and dirty_path_count_filtered are both present on the ems object, with authoritative_dirty_path_count_field naming which of the two governs, so a reader can tell what was not included rather than trusting a single silently-chosen count.",
+  "description": "Constrains shape only, and carries three governance decisions this shape makes structural rather than leaving to prose. First, this is a precursor, not demo_0_summary.json (D15-13) -- Phase 19 reads this record to build the summary fresh, because a partially-populated summary sitting in the tree for four phases is precisely the placeholder state OUT-03 exists to forbid. Second, classification and content_declared_status are deliberately separate fields on every source_ledger row (D15-06) -- a git fact and an EMS-declared status point opposite ways on control_catalog.yaml today, and Phase 16 decides what PROVISIONAL does to eligibility with the fact already on the record rather than this schema collapsing the two. Third, dirty_path_count_raw and dirty_path_count_filtered are both present on the ems object, with authoritative_dirty_path_count_field naming which of the two governs, so a reader can tell what was not included rather than trusting a single silently-chosen count. Fourth (plan 15-15, WR-04/WR-05/WR-14/IN-06), the schema now encodes the population gate's READY/BLOCKED invariants and the source ledger's admission invariant structurally, not only as shape: a record that is internally contradictory -- READY while carrying a blocking reason, BLOCKED while carrying validated IDs, an admitted CANDIDATE/UNRESOLVED row, or a non-null provider_error beside default fallback values -- no longer validates.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -24,7 +24,10 @@
       "properties": {
         "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
         "branch": { "type": "string", "minLength": 1 },
-        "provider_error": { "type": ["string", "null"] }
+        "provider_error": {
+          "const": null,
+          "description": "A record whose hayes-verify identity resolution failed is not a valid record (WR-05's backstop)."
+        }
       }
     },
     "ems": {
@@ -48,7 +51,11 @@
         "recorded_pin": { "const": "62a8955dc28d9458cd1167fad314926e057c31fc" },
         "commit_drift_from_pin": { "type": "boolean" },
         "branch": { "type": "string", "minLength": 1 },
-        "latest_tag": { "type": "string", "minLength": 1 },
+        "latest_tag": {
+          "type": ["string", "null"],
+          "minLength": 1,
+          "description": "null means no tag is reachable from HEAD (D15-18) -- a genuinely tagless repository, not an unmeasured field. minLength applies only on the string branch, so an empty string is never a legitimate answer (WR-14)."
+        },
         "tag_command": { "type": "string", "minLength": 1 },
         "dirty_path_count_raw": { "type": "integer", "minimum": 0 },
         "dirty_path_count_filtered": { "type": "integer", "minimum": 0 },
@@ -59,11 +66,15 @@
         "authoritative_dirty_path_count_field": {
           "enum": ["dirty_path_count_raw", "dirty_path_count_filtered"]
         },
-        "provider_error": { "type": ["string", "null"] }
+        "provider_error": {
+          "const": null,
+          "description": "A record whose ems identity resolution failed is not a valid record (WR-05's backstop)."
+        }
       }
     },
     "source_ledger": {
       "type": "array",
+      "minItems": 11,
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -99,7 +110,34 @@
           "read_mode": { "enum": ["blob", "working_tree"] },
           "authority_admitted": { "type": "boolean" },
           "authority_refusal_reason": { "type": ["string", "null"] }
-        }
+        },
+        "allOf": [
+          {
+            "description": "AUTH-02's admission rule: an admitted row's own classification must be one the classifier actually admits, and it carries nothing to refuse.",
+            "if": {
+              "required": ["authority_admitted"],
+              "properties": { "authority_admitted": { "const": true } }
+            },
+            "then": {
+              "properties": {
+                "classification": { "enum": ["PUBLISHED", "ACTIVATED"] },
+                "authority_refusal_reason": { "const": null }
+              }
+            }
+          },
+          {
+            "description": "A refused row must name why (WR-04); a refusal reason cannot itself be a placeholder.",
+            "if": {
+              "required": ["authority_admitted"],
+              "properties": { "authority_admitted": { "const": false } }
+            },
+            "then": {
+              "properties": {
+                "authority_refusal_reason": { "type": "string", "minLength": 1 }
+              }
+            }
+          }
+        ]
       }
     },
     "population_gate_result": {
@@ -128,7 +166,11 @@
         "EMS_CTRL_080_PRESENT": { "type": "boolean" },
         "MISSING_CONTROL_IDS": {
           "type": "array",
-          "items": { "type": "string", "minLength": 1 }
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^EMS-CTRL-[0-9]{3}$"
+          }
         },
         "DUPLICATE_CONTROL_IDS": {
           "type": "array",
@@ -137,9 +179,51 @@
         "CORROBORATOR_DECLARED_COUNT": { "type": ["integer", "null"] },
         "VALIDATED_CONTROL_IDS": {
           "type": "array",
-          "items": { "type": "string", "minLength": 1 }
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^EMS-CTRL-[0-9]{3}$"
+          }
         }
-      }
+      },
+      "allOf": [
+        {
+          "description": "AUTH-03's READY conditions, made structural (WR-04): a READY record carries no blocking reason, exactly the 80 canonical validated IDs with none missing or duplicated, and both boundary sentinels present.",
+          "if": {
+            "required": ["DEMO_0_STATUS"],
+            "properties": { "DEMO_0_STATUS": { "const": "READY_FOR_SPECIFICATION" } }
+          },
+          "then": {
+            "properties": {
+              "BLOCKING_REASON": { "const": null },
+              "VALIDATED_CONTROL_IDS": {
+                "minItems": 80,
+                "maxItems": 80,
+                "uniqueItems": true
+              },
+              "MISSING_CONTROL_IDS": { "maxItems": 0 },
+              "DUPLICATE_CONTROL_IDS": { "maxItems": 0 },
+              "DISCOVERED_CONTROL_COUNT": { "const": 80 },
+              "UNIQUE_CONTROL_IDS": { "const": 80 },
+              "EMS_CTRL_001_PRESENT": { "const": true },
+              "EMS_CTRL_080_PRESENT": { "const": true }
+            }
+          }
+        },
+        {
+          "description": "A BLOCKED record carries a real blocking reason and no authority (WR-04): it must not carry validated IDs.",
+          "if": {
+            "required": ["DEMO_0_STATUS"],
+            "properties": { "DEMO_0_STATUS": { "const": "BLOCKED" } }
+          },
+          "then": {
+            "properties": {
+              "BLOCKING_REASON": { "type": "string", "minLength": 1 },
+              "VALIDATED_CONTROL_IDS": { "maxItems": 0 }
+            }
+          }
+        }
+      ]
     },
     "component_inventory": {
       "type": "array",
@@ -193,7 +277,31 @@
           "search_error": { "type": ["string", "null"] },
           "notes": { "type": "string" }
         }
-      }
+      },
+      "allOf": [
+        {
+          "description": "Positional spec_item consts (D15-14/AUTH-04): the 17 declared components in exact spec order, so duplicated or reordered rows are rejected (WR-04). This prefixItems lives in its own schema object, so the top-level items above -- not adjacent to it -- still applies additionalProperties/required shape to every row (JSON Schema 2020-12 semantics).",
+          "prefixItems": [
+          { "properties": { "spec_item": { "const": 1 } } },
+          { "properties": { "spec_item": { "const": 2 } } },
+          { "properties": { "spec_item": { "const": 3 } } },
+          { "properties": { "spec_item": { "const": 4 } } },
+          { "properties": { "spec_item": { "const": 5 } } },
+          { "properties": { "spec_item": { "const": 6 } } },
+          { "properties": { "spec_item": { "const": 7 } } },
+          { "properties": { "spec_item": { "const": 8 } } },
+          { "properties": { "spec_item": { "const": 9 } } },
+          { "properties": { "spec_item": { "const": 10 } } },
+          { "properties": { "spec_item": { "const": 11 } } },
+          { "properties": { "spec_item": { "const": 12 } } },
+          { "properties": { "spec_item": { "const": 13 } } },
+          { "properties": { "spec_item": { "const": 14 } } },
+          { "properties": { "spec_item": { "const": 15 } } },
+          { "properties": { "spec_item": { "const": 16 } } },
+          { "properties": { "spec_item": { "const": 17 } } }
+          ]
+        }
+      ]
     }
   }
 }

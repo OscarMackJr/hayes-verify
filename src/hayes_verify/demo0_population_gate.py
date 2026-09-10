@@ -43,10 +43,13 @@ The nine reason codes are declared individually, each equal to its own name, the
 arm by iterating that tuple, never a hand-written `if` sequence that could silently reorder.
 
 **Purity.** `evaluate_population` and `extract_control_ids` take already-parsed Python objects and
-perform no file read, no subprocess call, and no reference to the git reader -- the only impure
-function in this module is `load_population_sources`, kept deliberately separate so the plan
-`15-05` mutation harness never spawns an external process while attacking the gate (15-RESEARCH.md
-Common Pitfalls, Pitfall 4).
+perform no file read, no subprocess call, and no reference to the git reader. Two functions in
+this module ARE impure: `load_population_sources`, kept deliberately separate so the plan `15-05`
+mutation harness never spawns an external process while attacking the gate (15-RESEARCH.md Common
+Pitfalls, Pitfall 4); and, since gap-closure plan `15-18` (GC-WR-01), `evaluate_authoritative_
+population` itself -- it now performs its own `load_population_sources` call rather than accepting
+a caller-supplied `sources` dict, because a caller-supplied dict could carry a `read_mode` label
+unbound from any read the gate itself performed (see that function's own docstring).
 
 `tests/test_demo0_population_gate.py` names the gate for each control:
 `::test_the_real_catalog_passes_the_population_gate`,
@@ -59,7 +62,12 @@ Common Pitfalls, Pitfall 4).
 `::test_an_entry_without_a_usable_control_id_is_refused_as_malformed` (CR-03),
 `::test_an_unreadable_scope_count_is_a_corroborator_disagreement` (WR-03),
 `::test_a_parse_failure_is_a_named_load_error_not_an_empty_catalog`,
-`::test_a_non_blob_population_read_is_never_authority` (CR-05, gap-closure plan 15-16).
+`::test_a_non_blob_population_read_is_never_authority` (CR-05, gap-closure plan 15-16; rewritten
+to assert refusal by gap-closure plan 15-18, GC-WR-01),
+`::test_the_authority_gate_accepts_no_population_content_from_its_caller`,
+`::test_a_malformed_or_absent_commit_is_refused_before_any_read`,
+`::test_a_loader_result_that_is_not_a_complete_blob_read_is_refused_not_raised` (the latter three
+added by gap-closure plan 15-18, GC-WR-01).
 `tests/test_demo0_population_gate_mutation_kills.py` drives each of the nine refusal arms above by
 mutation over the real sources at the resolved EMS commit, and checks each declared mutant's
 reason code and message text against the gate's own `BLOCKING_REASON` -- never against text a
@@ -71,6 +79,7 @@ cannot refuse is that same file's own
 from __future__ import annotations
 
 import json
+import re
 from collections import Counter
 from pathlib import Path
 from typing import Final
@@ -147,6 +156,11 @@ READ_MODE_WORKING_TREE: Final[str] = "working_tree"
 # arms; it is `evaluate_authoritative_population`'s own precondition, checked before
 # `evaluate_population` is ever called.
 POPULATION_AUTHORITY_UNRESOLVED: Final[str] = "POPULATION_AUTHORITY_UNRESOLVED"
+
+# GC-WR-01: the same full-40-hex-object-name shape `demo0_git_reader._require_object_name` emits
+# and the schema's `resolved_commit` pattern (`^[0-9a-f]{40}$`) requires -- a `commit` that does
+# not match this can never be a resolved EMS commit, so no read is ever attempted for it.
+_FULL_COMMIT_RE: Final[re.Pattern[str]] = re.compile(r"[0-9a-f]{40}")
 
 
 def extract_control_ids(parsed: object) -> tuple[tuple[str, ...], str | None, tuple[int, ...]]:
@@ -412,50 +426,105 @@ def evaluate_population(catalog: object, corroborator: object) -> dict:
     }
 
 
-def evaluate_authoritative_population(sources: dict | None, *, commit: str | None) -> dict:
-    """CR-05: the authority gate `evaluate_population` alone does not enforce -- a population
-    result may be `DEMO_0_STATUS_READY` only when it was computed from sources genuinely read from
-    the committed blob at a resolved EMS commit (D15-01). Every blocked shape below reuses
-    `evaluate_population(None, None)`'s own field values for every count and list -- never an
-    invented, measured-looking value -- and adds `read_mode`/`load_error` so a reader can always
-    see where the population content (or its absence) came from.
+def evaluate_authoritative_population(*, ems_repository_root: Path, commit: object) -> dict:
+    """GC-WR-01 (residual of CR-05): the authority gate `evaluate_population` alone does not
+    enforce -- a population result may be `DEMO_0_STATUS_READY` only when it was computed from
+    sources genuinely read from the committed blob at a resolved EMS commit (D15-01). Before this
+    plan, this function accepted a caller-supplied `sources` dict and trusted its own `read_mode`
+    label -- so working-tree content relabelled `read_mode: "blob"` reached `READY_FOR_
+    SPECIFICATION` at any non-`None` commit, including a malformed one, because the label was
+    never bound to any read the gate itself performed. **This function now accepts no population
+    content at all.** It validates `commit` as a full 40-hex object name, then performs its own
+    `load_population_sources` call -- so no caller, public or otherwise, can hand it a relabelled
+    or provenance-less dict. See the trust boundary note below for the one seam this cannot close.
+
+    Every blocked shape below reuses `evaluate_population(None, None)`'s own field values for
+    every count and list -- never an invented, measured-looking value -- and adds `read_mode`/
+    `load_error` so a reader can always see where the population content (or its absence) came
+    from.
 
     Checked in this order, first match wins:
 
-    1. `commit is None` -- there is no resolved EMS commit, so there is no blob to read at all.
-       `BLOCKING_REASON` is `POPULATION_AUTHORITY_UNRESOLVED: no resolved EMS commit`; `read_mode`
-       and `load_error` are both `None` -- neither was ever measured, because no read was ever
-       attempted.
-    2. `sources` is not a `dict`, or its own `read_mode` is not `READ_MODE_BLOB` -- population
-       content may have been read (D15-01's CANDIDATE/working-tree read is a real, available leg),
-       but a non-blob read is never authority. `BLOCKING_REASON` names the read mode actually
-       observed, so a reader can distinguish "never read" from "read, but not from the blob".
-    3. `sources["load_error"]` is set -- WR-15: the blob read itself failed. `BLOCKING_REASON` is
+    1. `commit` is not a `str`, or does not `fullmatch` `_FULL_COMMIT_RE` -- there is no resolved
+       EMS commit shape to read a blob at, so **no read is ever attempted**. `BLOCKING_REASON` is
+       `POPULATION_AUTHORITY_UNRESOLVED: no resolved EMS commit (observed {commit!r})`; `read_mode`
+       and `load_error` are both `None`.
+    2. Otherwise, `sources = load_population_sources(ems_repository_root=ems_repository_root,
+       commit=commit)` -- a module-global call, so the mutation harness's `apply_mutant` seam
+       (which swaps this same module attribute) still reaches it.
+    3. `sources` is not a `dict`, or is missing any of `catalog`, `corroborator`, `load_error`,
+       `read_mode` -- refused by name, never a `KeyError` raised past this function's own
+       boundary (the pre-fix defect: an absent key used to crash here instead of refusing).
+    4. `sources["read_mode"] != READ_MODE_BLOB` -- a backstop, since the real loader with a
+       non-`None` commit always reads the blob; population content may have been read (D15-01's
+       CANDIDATE/working-tree read is a real, available leg), but a non-blob read is never
+       authority. `BLOCKING_REASON` names the read mode actually observed.
+    5. `sources["load_error"]` is set -- WR-15: the blob read itself failed. `BLOCKING_REASON` is
        set to `load_error` verbatim (never `POPULATION_CATALOG_MALFORMED`, which
        `evaluate_population(None, None)` would otherwise report for the same `catalog: None`
        shape) -- the named load failure must survive into the record, not be silently overwritten.
-    4. Otherwise -- the sources are a genuine blob read with no load error, so this delegates
+    6. Otherwise -- the sources are a genuine blob read with no load error, so this delegates
        to `evaluate_population(sources["catalog"], sources["corroborator"])`, carrying
        `read_mode`/`load_error` through from `sources` unchanged.
+
+    **Trust boundary, stated plainly (GC-WR-01's own disclosure).** A caller who monkeypatches
+    this module's own attributes -- `demo0_population_gate.load_population_sources` -- is outside
+    the public contract this function enforces. The mutation harness
+    (`tests/test_demo0_population_gate_mutation_kills.py`) relies on exactly that seam
+    (`apply_mutant` swaps `g.load_population_sources`), and Python offers no in-process isolation
+    against it. This function closes the *public-contract* bypass GC-WR-01 measured; it does not
+    claim to defend against in-process instrumentation.
+
+    Named tests: `tests/test_demo0_population_gate.py::
+    test_a_non_blob_population_read_is_never_authority` (rewritten to assert refusal),
+    `::test_the_authority_gate_accepts_no_population_content_from_its_caller` (the signature pin),
+    `::test_a_malformed_or_absent_commit_is_refused_before_any_read` (arm 1),
+    `::test_a_loader_result_that_is_not_a_complete_blob_read_is_refused_not_raised` (arms 3-4).
     """
     blocked_template = evaluate_population(None, None)
 
-    if commit is None:
+    if not isinstance(commit, str) or not _FULL_COMMIT_RE.fullmatch(commit):
         result = dict(blocked_template)
-        result["BLOCKING_REASON"] = f"{POPULATION_AUTHORITY_UNRESOLVED}: no resolved EMS commit"
+        result["BLOCKING_REASON"] = (
+            f"{POPULATION_AUTHORITY_UNRESOLVED}: no resolved EMS commit (observed {commit!r})"
+        )
         result["read_mode"] = None
         result["load_error"] = None
         return result
 
-    observed_read_mode = sources.get("read_mode") if isinstance(sources, dict) else None
-    if not isinstance(sources, dict) or observed_read_mode != READ_MODE_BLOB:
+    sources = load_population_sources(ems_repository_root=ems_repository_root, commit=commit)
+
+    if not isinstance(sources, dict):
+        result = dict(blocked_template)
+        result["BLOCKING_REASON"] = (
+            f"{POPULATION_AUTHORITY_UNRESOLVED}: loader result is not a dict (observed "
+            f"{type(sources).__name__})"
+        )
+        result["read_mode"] = None
+        result["load_error"] = None
+        return result
+
+    missing_keys = sorted(
+        key for key in ("catalog", "corroborator", "load_error", "read_mode") if key not in sources
+    )
+    if missing_keys:
+        result = dict(blocked_template)
+        result["BLOCKING_REASON"] = (
+            f"{POPULATION_AUTHORITY_UNRESOLVED}: loader result missing {missing_keys}"
+        )
+        result["read_mode"] = sources.get("read_mode")
+        result["load_error"] = sources.get("load_error")
+        return result
+
+    observed_read_mode = sources["read_mode"]
+    if observed_read_mode != READ_MODE_BLOB:
         result = dict(blocked_template)
         result["BLOCKING_REASON"] = (
             f"{POPULATION_AUTHORITY_UNRESOLVED}: observed read_mode {observed_read_mode!r}, "
             f"required {READ_MODE_BLOB!r}"
         )
         result["read_mode"] = observed_read_mode
-        result["load_error"] = sources.get("load_error") if isinstance(sources, dict) else None
+        result["load_error"] = sources["load_error"]
         return result
 
     if sources["load_error"] is not None:

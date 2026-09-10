@@ -25,6 +25,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Final
 
+import pytest
+
 from hayes_verify import demo0_population_gate as g
 from hayes_verify.demo0_git_reader import RECORDED_EMS_PIN, resolve_head_commit
 
@@ -327,38 +329,187 @@ def test_a_blob_read_and_a_working_tree_read_are_both_available_and_the_blob_is_
     )
 
 
-def test_a_non_blob_population_read_is_never_authority():
-    """CR-05, gate level (pure -- no file read of its own): `evaluate_authoritative_population`
-    with a resolved `commit` but sources whose own `read_mode` is not the blob mode must be
-    BLOCKED with `POPULATION_AUTHORITY_UNRESOLVED`, even though the sources carry real, gate-
-    passing content -- proving the refusal is about *where the bytes came from*, not about the
-    content itself. The same content relabelled to the blob mode passes."""
+def test_a_non_blob_population_read_is_never_authority(monkeypatch):
+    """GC-WR-01, gate level (the gate is impure now -- see its own docstring): before this plan,
+    `evaluate_authoritative_population` accepted a caller-supplied `sources` dict and trusted its
+    own `read_mode` label, so working-tree content relabelled to the blob mode was refused only
+    for a resolved commit and READY for any other -- the enshrined bypass this test's prior
+    version asserted as its own passing leg. The gate now performs its own blob read and accepts
+    no population content from its caller at all, so relabelled content can never reach it; this
+    test proves that by construction, not by exhausting every relabelling shape.
+
+    Five legs:
+    (a) any caller-supplied population content -- positional or `sources=` -- raises `TypeError`,
+        because the gate accepts none;
+    (b) the gate's own read at a well-formed but nonexistent commit against the real `../ems` is
+        BLOCKED with a named `LOAD_CATALOG_UNREADABLE` load error;
+    (c) at the resolved EMS HEAD commit the result is READY, from a genuine blob read;
+    (d) `commit=None` is BLOCKED with `POPULATION_AUTHORITY_UNRESOLVED`;
+    (e) with the loader monkeypatched to return the real working-tree read, the result is BLOCKED
+        with `POPULATION_AUTHORITY_UNRESOLVED` naming the observed `'working_tree'` mode -- so
+        even the loader's own seam cannot promote a working-tree read to authority without the
+        read_mode backstop firing.
+    """
     working_tree_sources = g.load_population_sources(ems_repository_root=_EMS_ROOT, commit=None)
     assert working_tree_sources["load_error"] is None, working_tree_sources
     assert working_tree_sources["catalog"] is not None
 
-    working_tree_result = g.evaluate_authoritative_population(
-        working_tree_sources, commit="0" * 40
+    # (a) no caller-supplied population content is accepted, positional or as a keyword.
+    with pytest.raises(TypeError):
+        g.evaluate_authoritative_population(working_tree_sources, commit="0" * 40)
+    with pytest.raises(TypeError):
+        g.evaluate_authoritative_population(
+            sources=working_tree_sources, ems_repository_root=_EMS_ROOT, commit="0" * 40
+        )
+
+    # (b) a well-formed but nonexistent commit: the gate's own read fails with a named load error.
+    nonexistent_commit_result = g.evaluate_authoritative_population(
+        ems_repository_root=_EMS_ROOT, commit="0" * 40
     )
-    assert working_tree_result["DEMO_0_STATUS"] == g.DEMO_0_STATUS_BLOCKED, working_tree_result
-    assert working_tree_result["BLOCKING_REASON"] is not None
-    assert working_tree_result["BLOCKING_REASON"].startswith(
-        g.POPULATION_AUTHORITY_UNRESOLVED
-    ), working_tree_result["BLOCKING_REASON"]
-    assert working_tree_result["VALIDATED_CONTROL_IDS"] == (), working_tree_result
+    assert nonexistent_commit_result["DEMO_0_STATUS"] == g.DEMO_0_STATUS_BLOCKED, (
+        nonexistent_commit_result
+    )
+    assert nonexistent_commit_result["BLOCKING_REASON"] is not None
+    assert nonexistent_commit_result["BLOCKING_REASON"].startswith(
+        g.LOAD_CATALOG_UNREADABLE
+    ), nonexistent_commit_result["BLOCKING_REASON"]
+    assert nonexistent_commit_result["VALIDATED_CONTROL_IDS"] == (), nonexistent_commit_result
 
-    blob_sources = dict(working_tree_sources)
-    blob_sources["read_mode"] = g.READ_MODE_BLOB
-    blob_result = g.evaluate_authoritative_population(blob_sources, commit="0" * 40)
-    assert blob_result["DEMO_0_STATUS"] == g.DEMO_0_STATUS_READY, blob_result
+    # (c) at the resolved EMS HEAD commit, a genuine blob read is READY.
+    head_identity = resolve_head_commit(repository_root=_EMS_ROOT)
+    assert head_identity["provider_error"] is None, head_identity
+    head_result = g.evaluate_authoritative_population(
+        ems_repository_root=_EMS_ROOT, commit=head_identity["commit"]
+    )
+    assert head_result["DEMO_0_STATUS"] == g.DEMO_0_STATUS_READY, head_result
+    assert head_result["read_mode"] == g.READ_MODE_BLOB, head_result
 
-    unresolved_commit_result = g.evaluate_authoritative_population(blob_sources, commit=None)
+    # (d) commit=None is BLOCKED, no read ever attempted.
+    unresolved_commit_result = g.evaluate_authoritative_population(
+        ems_repository_root=_EMS_ROOT, commit=None
+    )
     assert unresolved_commit_result["DEMO_0_STATUS"] == g.DEMO_0_STATUS_BLOCKED, (
         unresolved_commit_result
     )
     assert unresolved_commit_result["BLOCKING_REASON"].startswith(
         g.POPULATION_AUTHORITY_UNRESOLVED
     ), unresolved_commit_result["BLOCKING_REASON"]
+
+    # (e) even through the loader's own seam, a working-tree read cannot become authority.
+    def _fake_load_population_sources(*, ems_repository_root, commit):
+        return dict(working_tree_sources)
+
+    monkeypatch.setattr(g, "load_population_sources", _fake_load_population_sources)
+    relabelled_via_loader_result = g.evaluate_authoritative_population(
+        ems_repository_root=_EMS_ROOT, commit="0" * 40
+    )
+    assert relabelled_via_loader_result["DEMO_0_STATUS"] == g.DEMO_0_STATUS_BLOCKED, (
+        relabelled_via_loader_result
+    )
+    assert relabelled_via_loader_result["BLOCKING_REASON"].startswith(
+        g.POPULATION_AUTHORITY_UNRESOLVED
+    ), relabelled_via_loader_result["BLOCKING_REASON"]
+    assert "'working_tree'" in relabelled_via_loader_result["BLOCKING_REASON"], (
+        relabelled_via_loader_result["BLOCKING_REASON"]
+    )
+
+
+def test_a_malformed_or_absent_commit_is_refused_before_any_read(monkeypatch):
+    """GC-WR-01: a commit that is not a full 40-hex object name must be BLOCKED with
+    `POPULATION_AUTHORITY_UNRESOLVED` before `load_population_sources` is ever called -- proven
+    by a spy wrapping the loader whose call count must stay 0 for every malformed shape, including
+    a well-formed-length-but-uppercase string (the schema's own `resolved_commit` pattern is
+    lowercase-only) and a non-`str` value."""
+    call_count = 0
+    real_load_population_sources = g.load_population_sources
+
+    def _spy(*, ems_repository_root, commit):
+        nonlocal call_count
+        call_count += 1
+        return real_load_population_sources(ems_repository_root=ems_repository_root, commit=commit)
+
+    monkeypatch.setattr(g, "load_population_sources", _spy)
+
+    malformed_commits = (None, "", "deadbeef", "not-a-commit", "0" * 39, "A" * 40, 12345)
+    for commit in malformed_commits:
+        result = g.evaluate_authoritative_population(ems_repository_root=_EMS_ROOT, commit=commit)
+        assert result["DEMO_0_STATUS"] == g.DEMO_0_STATUS_BLOCKED, (commit, result)
+        assert result["BLOCKING_REASON"] is not None
+        assert result["BLOCKING_REASON"].startswith(
+            f"{g.POPULATION_AUTHORITY_UNRESOLVED}:"
+        ), (commit, result["BLOCKING_REASON"])
+        assert result["read_mode"] is None, (commit, result)
+        assert result["load_error"] is None, (commit, result)
+
+    assert call_count == 0, f"the loader was called {call_count} time(s); it must never be called"
+
+
+def test_a_loader_result_that_is_not_a_complete_blob_read_is_refused_not_raised(monkeypatch):
+    """GC-WR-01: a loader result that is not a complete blob read must be BLOCKED, naming the
+    defect, never raise -- the pre-fix defect was an unchecked `sources["catalog"]` /
+    `sources["load_error"]` subscript crashing with `KeyError` on an absent key."""
+    valid_commit = "0" * 40
+
+    def _returns(value):
+        def _fake(*, ems_repository_root, commit):
+            return value
+
+        return _fake
+
+    # A non-dict loader result.
+    monkeypatch.setattr(g, "load_population_sources", _returns(["not", "a", "dict"]))
+    non_dict_result = g.evaluate_authoritative_population(
+        ems_repository_root=_EMS_ROOT, commit=valid_commit
+    )
+    assert non_dict_result["DEMO_0_STATUS"] == g.DEMO_0_STATUS_BLOCKED, non_dict_result
+    assert non_dict_result["BLOCKING_REASON"].startswith(
+        g.POPULATION_AUTHORITY_UNRESOLVED
+    ), non_dict_result["BLOCKING_REASON"]
+
+    complete_blob_result = {
+        "catalog": {"controls": []},
+        "corroborator": {"controls": [], "scope_count": 0},
+        "load_error": None,
+        "read_mode": g.READ_MODE_BLOB,
+    }
+
+    # A dict missing each required key in turn.
+    for missing_key in ("catalog", "corroborator", "load_error", "read_mode"):
+        incomplete = dict(complete_blob_result)
+        del incomplete[missing_key]
+        monkeypatch.setattr(g, "load_population_sources", _returns(incomplete))
+        incomplete_result = g.evaluate_authoritative_population(
+            ems_repository_root=_EMS_ROOT, commit=valid_commit
+        )
+        assert incomplete_result["DEMO_0_STATUS"] == g.DEMO_0_STATUS_BLOCKED, (
+            missing_key,
+            incomplete_result,
+        )
+        assert incomplete_result["BLOCKING_REASON"] is not None
+        assert incomplete_result["BLOCKING_REASON"].startswith(
+            g.POPULATION_AUTHORITY_UNRESOLVED
+        ), (missing_key, incomplete_result["BLOCKING_REASON"])
+        assert missing_key in incomplete_result["BLOCKING_REASON"], (
+            missing_key,
+            incomplete_result["BLOCKING_REASON"],
+        )
+
+    # A complete dict whose own read_mode is working_tree, not blob.
+    working_tree_shaped = dict(complete_blob_result)
+    working_tree_shaped["read_mode"] = g.READ_MODE_WORKING_TREE
+    monkeypatch.setattr(g, "load_population_sources", _returns(working_tree_shaped))
+    working_tree_shaped_result = g.evaluate_authoritative_population(
+        ems_repository_root=_EMS_ROOT, commit=valid_commit
+    )
+    assert working_tree_shaped_result["DEMO_0_STATUS"] == g.DEMO_0_STATUS_BLOCKED, (
+        working_tree_shaped_result
+    )
+    assert working_tree_shaped_result["BLOCKING_REASON"].startswith(
+        g.POPULATION_AUTHORITY_UNRESOLVED
+    ), working_tree_shaped_result["BLOCKING_REASON"]
+    assert "'working_tree'" in working_tree_shaped_result["BLOCKING_REASON"], (
+        working_tree_shaped_result["BLOCKING_REASON"]
+    )
 
 
 def test_a_parse_failure_is_a_named_load_error_not_an_empty_catalog(tmp_path):

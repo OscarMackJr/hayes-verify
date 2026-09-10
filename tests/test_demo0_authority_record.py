@@ -30,7 +30,7 @@ from pathlib import Path
 import pytest
 from jsonschema import Draft202012Validator
 
-from hayes_verify import demo0_authority_record
+from hayes_verify import demo0_authority_record, demo0_population_gate
 from hayes_verify.demo0_component_discovery import COMPONENT_STATUSES, DECLARED_COMPONENTS
 from hayes_verify.demo0_source_classifier import eligibility_authority_admission
 
@@ -382,10 +382,12 @@ def test_an_unresolved_ems_commit_blocks_the_population_gate(monkeypatch) -> Non
 
 def test_a_population_load_failure_is_recorded_under_its_own_load_error(monkeypatch) -> None:
     """WR-15: a load failure at the resolved EMS commit must be recorded under its own named
-    `load_error`, never collapsed into `POPULATION_CATALOG_MALFORMED`'s generic text. Monkeypatches
-    `load_population_sources` inside the record module (the commit resolves normally; only the
-    source load itself is synthetically failed) -- `_source_ledger`/`_component_inventory` are
-    again stubbed for speed."""
+    `load_error`, never collapsed into `POPULATION_CATALOG_MALFORMED`'s generic text. Since
+    gap-closure plan `15-18` (GC-WR-01), `demo0_authority_record` no longer imports or calls
+    `load_population_sources` at all -- the gate performs its own blob read -- so the seam this
+    test synthetically fails has moved to `demo0_population_gate.load_population_sources` (the
+    commit resolves normally; only the source load itself is synthetically failed).
+    `_source_ledger`/`_component_inventory` are again stubbed for speed."""
     monkeypatch.setattr(demo0_authority_record, "_source_ledger", lambda **_kwargs: [])
     monkeypatch.setattr(demo0_authority_record, "_component_inventory", lambda **_kwargs: [])
 
@@ -402,7 +404,7 @@ def test_a_population_load_failure_is_recorded_under_its_own_load_error(monkeypa
         }
 
     monkeypatch.setattr(
-        demo0_authority_record, "load_population_sources", _fake_load_population_sources
+        demo0_population_gate, "load_population_sources", _fake_load_population_sources
     )
 
     record = demo0_authority_record.build_authority_record(

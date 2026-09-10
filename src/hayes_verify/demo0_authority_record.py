@@ -11,23 +11,24 @@ running the four modules below against the live tree, never hand-typed into the 
 **Every field is composed, never transcribed.** `build_authority_record` calls
 `demo0_git_reader.resolve_repository_identity` (twice, once per repository root),
 `demo0_source_classifier.classify_from_git_state` / `eligibility_authority_admission` (once per
-cited source path), `demo0_population_gate.load_population_sources` /
-`evaluate_authoritative_population`, and `demo0_component_discovery.discover_all_components`. No
-field in the composed record is a literal value except `SCHEMA_VERSION` and the declared
-`CITED_SOURCE_PATHS` constant (audited by hand, see below, but every fact *about* each cited path
-is still measured).
+cited source path), `demo0_population_gate.evaluate_authoritative_population`, and
+`demo0_component_discovery.discover_all_components`. No field in the composed record is a literal
+value except `SCHEMA_VERSION` and the declared `CITED_SOURCE_PATHS` constant (audited by hand, see
+below, but every fact *about* each cited path is still measured).
 
-**CR-05: population authority is blob-only, and the record says so.** D15-01: "Authority *always*
-comes from the blob. Tree content is recorded as `CANDIDATE` and never trusted as authority."
-`load_population_sources` is called only when the EMS commit actually resolved -- an unresolved
-commit has no blob to read at all -- and every population result, resolved or not, is passed
-through `demo0_population_gate.evaluate_authoritative_population`, which refuses (BLOCKED,
-`POPULATION_AUTHORITY_UNRESOLVED`) unless the sources it was handed both exist and carry
-`read_mode == READ_MODE_BLOB`. `population_gate_result.read_mode` and `.load_error` are always
-carried into the record (never dropped), so a reader can see exactly where a `READY` result's
-content came from, or exactly what stopped a `BLOCKED` one from ever reaching the blob (WR-15: a
-load failure is recorded under its own named `load_error`, never collapsed into
-`POPULATION_CATALOG_MALFORMED`). See
+**CR-05 / GC-WR-01: population authority is blob-only, read by the gate itself, and the record
+says so.** D15-01: "Authority *always* comes from the blob. Tree content is recorded as
+`CANDIDATE` and never trusted as authority." This builder no longer loads population sources or
+decides whether the commit resolved before calling the gate -- gap-closure plan `15-18` moved the
+blob read inside `demo0_population_gate.evaluate_authoritative_population` itself, so no
+caller-supplied dict (and no caller-supplied `read_mode` label) can ever reach it. This builder
+passes only `ems_repository_root=ems_repository_root, commit=ems_identity["commit"]`; the gate
+refuses (BLOCKED, `POPULATION_AUTHORITY_UNRESOLVED`) unless `commit` is a full 40-hex object name
+whose own blob read succeeds with `read_mode == READ_MODE_BLOB`. `population_gate_result.
+read_mode` and `.load_error` are always carried into the record (never dropped), so a reader can
+see exactly where a `READY` result's content came from, or exactly what stopped a `BLOCKED` one
+from ever reaching the blob (WR-15: a load failure is recorded under its own named `load_error`,
+never collapsed into `POPULATION_CATALOG_MALFORMED`). See
 `tests/test_demo0_authority_record.py::test_an_unresolved_ems_commit_blocks_the_population_gate`,
 `::test_a_population_load_failure_is_recorded_under_its_own_load_error`, and
 `tests/test_demo0_population_gate.py::test_a_non_blob_population_read_is_never_authority`.
@@ -90,7 +91,6 @@ from hayes_verify.demo0_git_reader import (
 from hayes_verify.demo0_population_gate import (
     READ_MODE_WORKING_TREE,
     evaluate_authoritative_population,
-    load_population_sources,
 )
 from hayes_verify.demo0_source_classifier import (
     classify_from_git_state,
@@ -352,18 +352,14 @@ def build_authority_record(*, hayes_repository_root: Path, ems_repository_root: 
         repository_root=ems_repository_root, recorded_pin=RECORDED_EMS_PIN
     )
 
-    # CR-05: sources are loaded only when the EMS commit actually resolved -- an unresolved commit
-    # has no blob to read at all, and `evaluate_authoritative_population` must never be handed a
-    # working-tree (CANDIDATE) read to silently promote to authority. When the commit did resolve,
-    # `load_population_sources` always reads the blob (never the working tree), so the population
-    # gate's own authority check is the backstop for a defect here, not the primary control.
-    population_sources = None
-    if ems_identity["commit"] is not None:
-        population_sources = load_population_sources(
-            ems_repository_root=ems_repository_root, commit=ems_identity["commit"]
-        )
+    # GC-WR-01 (residual of CR-05): the gate performs its own blob read now -- this builder no
+    # longer loads population sources at all, and no longer decides whether a commit resolved
+    # before calling the gate. `evaluate_authoritative_population` validates `commit` itself (an
+    # unresolved commit is `None`, which fails its own full-40-hex-object-name check) and reads
+    # the blob through its own `load_population_sources` call, so no working-tree (CANDIDATE)
+    # read can ever reach it labelled as authority.
     population_gate_result = evaluate_authoritative_population(
-        population_sources, commit=ems_identity["commit"]
+        ems_repository_root=ems_repository_root, commit=ems_identity["commit"]
     )
 
     return {

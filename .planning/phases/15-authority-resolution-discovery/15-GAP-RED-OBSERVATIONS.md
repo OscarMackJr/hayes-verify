@@ -2293,3 +2293,97 @@ IN-01 by the neutralised-control route rather than the "disposition it as open" 
 committed test (`test_the_writer_refuses_a_schema_invalid_record`) is confirmed non-vacuous by
 this probe, and IN-01's `closed` row in `15-REVIEW-DISPOSITIONS.md` cites it and this probe by
 reference.
+
+## Plan 15-18
+
+### Task 1 -- GC-WR-01 RED on the current contract
+
+Two verbatim RED runs, both against the unmodified `src/hayes_verify/demo0_population_gate.py`
+at the plan's start commit, both driving the temporarily-rewritten
+`tests/test_demo0_population_gate.py::test_a_non_blob_population_read_is_never_authority` with
+`-k non_blob_population_read` (confirmed selecting exactly this one test each time --
+`10 deselected` both runs, never a bare `deselected` with no `N failed` line).
+
+**Run 1 -- relabelled-legs shape (`AssertionError` with `READY_FOR_SPECIFICATION`).** The test
+body's relabel loop asserted `BLOCKED` for `commit` in `("0"*40, "not-a-commit", "", "deadbeef")`
+against working-tree content relabelled `read_mode = g.READ_MODE_BLOB` -- the exact shape
+`15-REVIEW-GAPCLOSURE.md` § GC-WR-01 measured as the enshrined bypass.
+
+```
+./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_population_gate.py --basetemp=.pytest-temp -k non_blob_population_read
+```
+
+```
+F                                                                        [100%]
+================================== FAILURES ===================================
+_____________ test_a_non_blob_population_read_is_never_authority ______________
+    blob_sources = dict(working_tree_sources)
+    blob_sources["read_mode"] = g.READ_MODE_BLOB
+    for commit in ("0" * 40, "not-a-commit", "", "deadbeef"):
+        relabelled_result = g.evaluate_authoritative_population(blob_sources, commit=commit)
+>           assert relabelled_result["DEMO_0_STATUS"] == g.DEMO_0_STATUS_BLOCKED, (
+                commit,
+                relabelled_result,
+            )
+E           AssertionError: ('0000000000000000000000000000000000000000', {'BLOCKING_REASON': None, 'CORROBORATOR_DECLARED_COUNT': 80, 'DEMO_0_STATUS': 'READY_FOR_SPECIFICATION', 'DISCOVERED_CONTROL_COUNT': 80, ...})
+E           assert 'READY_FOR_SPECIFICATION' == 'BLOCKED'
+E
+E             - BLOCKED
+E             + READY_FOR_SPECIFICATION
+
+tests\test_demo0_population_gate.py:352: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_population_gate.py::test_a_non_blob_population_read_is_never_authority
+1 failed, 10 deselected in 0.17s
+```
+
+Behavioural: the gate computed a real `READY_FOR_SPECIFICATION` result from relabelled
+working-tree content at a commit that is either well-formed-but-nonexistent (`"0"*40`) or
+malformed (`"not-a-commit"`, `""`, `"deadbeef"`) -- the first commit in the loop already trips
+the assertion, so the run stops there, exactly the bypass the reviewer measured directly.
+
+**Run 2 -- missing-key legs shape (`KeyError` raised inside `demo0_population_gate.py`, not the
+test).** The test body was edited a second time (still touching no production code) to replace
+the relabel loop with two legs: a `blob_sources` copy with `load_error` deleted, and one with
+`catalog` deleted, each expected to come back `BLOCKED`.
+
+```
+./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_population_gate.py --basetemp=.pytest-temp -k non_blob_population_read
+```
+
+```
+F                                                                        [100%]
+================================== FAILURES ===================================
+_____________ test_a_non_blob_population_read_is_never_authority ______________
+    blob_sources = dict(working_tree_sources)
+    blob_sources["read_mode"] = g.READ_MODE_BLOB
+
+    missing_load_error = dict(blob_sources)
+    del missing_load_error["load_error"]
+>       missing_load_error_result = g.evaluate_authoritative_population(
+        missing_load_error, commit="0" * 40
+    )
+
+tests\test_demo0_population_gate.py:353:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+sources = {'catalog': {'controls': [{'classification_status': 'PROVISIONAL', 'control_id': 'EMS-CTRL-001', ...}, 'corroborator_path': 'registry/wave2d/scope.json', ...}
+
+    def evaluate_authoritative_population(sources: dict | None, *, commit: str | None) -> dict:
+        ...
+>       if sources["load_error"] is not None:
+           ^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'load_error'
+
+src\hayes_verify\demo0_population_gate.py:461: KeyError
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_population_gate.py::test_a_non_blob_population_read_is_never_authority
+1 failed, 10 deselected in 0.14s
+```
+
+Behavioural, not API-shape: the traceback's last frame is `src\hayes_verify\demo0_population_gate.py:461`, inside `evaluate_authoritative_population`'s own body -- the crash on an absent field is the defect itself (OF-11 precedent for the WR-06/WR-07 shape), not a `TypeError`/`ImportError`/`AttributeError` proving an unimplemented API. The `catalog`-absent leg was not reached because the `load_error`-absent leg already raised; both are the same defect class (unchecked subscript on a caller-controlled dict) and Task 1's GREEN step replaces every subscript in this path with `.get`.
+
+Both runs were reverted by continuing to edit the same test body forward into Task 1's GREEN
+shape (never by `git checkout --` or any restore-from-git -- the file was edited directly to its
+next state, per repository override 3 and CLAUDE.md's Bash-cwd-persistence entry, which does not
+apply here but the same "never restore a tracked file from git" discipline does).

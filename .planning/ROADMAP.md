@@ -625,7 +625,7 @@ Plans:
       table pinned to seven distinct reasons, D15-07's draft override pinned to the one live
       `../ems` collision, and the `ACTIVATED` emptiness test paired with its reachability leg
       (wave 2)
-- [ ] 15-03-PLAN.md -- AUTH-02: the eligibility-authority admission gate, with the mandated RED
+- [x] 15-03-PLAN.md -- AUTH-02: the eligibility-authority admission gate, with the mandated RED
       observed against D15-10's two real untracked EMS onboarding files **before** the gate
       exists and recorded verbatim in `15-RED-OBSERVATIONS.md` (wave 3)
 - [ ] 15-04-PLAN.md -- AUTH-03: the fail-closed 80-control population gate, eight refusal codes

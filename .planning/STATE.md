@@ -34,9 +34,9 @@ terminal state. Phases continue from 15.
 ## Current Position
 
 Phase: 15 — Authority Resolution & Discovery (executing)
-Plan: 15-03 of 9 (9 sequential waves; 2 of 9 plans complete, last: 15-02)
+Plan: 15-04 of 9 (9 sequential waves; 3 of 9 plans complete, last: 15-03)
 Status: Executing -- `/gsd:execute-phase 15`, sequential on the main tree (`workflow.use_worktrees=false`)
-Last activity: 2026-09-10 -- plan 15-02 complete (2/9)
+Last activity: 2026-09-10 -- plan 15-03 complete (3/9)
 
 ## Performance Metrics
 
@@ -856,6 +856,8 @@ mis-declaration. Also outstanding: no v2.1 phase carries a SECURITY.md while pha
 **Session resumed 2026-09-09 (later).** Read at resume, in order of authority: `.planning/milestones/v2.1-MILESTONE-AUDIT.md` (commit `6061e85ee6`, HEAD) — `gaps_found`, requirements 13/15, phases 4/6, integration 9/10, flows 4/4. All 14 Phase 14 plans have both PLAN and SUMMARY; no plan is mid-execution; no interrupted agent; no `HANDOFF.json`.
 
 `.planning/phases/14-v1-0-debt-triage/.continue-here.md` is **stale and must not be acted on as written**: it is pinned to HEAD `cc756a53ec`, describes wave-12 as the required next step, and its `<next_action>` (`/gsd:plan-phase 14 --gaps`) was discharged three waves ago by plans 14-12, 14-13 and 14-14. Its BLOCKING CONSTRAINTS and Critical Anti-Patterns table remain accurate and are the reason it was not deleted at resume.
+
+*Amended 2026-09-10:* that file is now removed from the tree, on the developer's instruction during Phase 15 execution ("the stale Phase 14 continue-here file can go too"). The retention rationale above was an agent note, not a developer ruling. Nothing reads the file (no `src/`/`tests/` reference; the only in-tree reference is the frozen `14-12-PLAN.md`'s @-include; the two `14-DEBT-*` citations of a `.continue-here.md` concern Phase 02's file, retired by Lane E). Its full content, including the three Phase-14-specific anti-patterns recorded nowhere else, remains retrievable via `git show 8b634ec0e3:.planning/phases/14-v1-0-debt-triage/.continue-here.md`.
 
 The audit's own gap list is the live next-action set: (1) re-verify Phase 14 over the post-14-14 tree — the only thing between 13/15 and 15/15, since DEBT-01/DEBT-02 are *unverified*, not disproven; (2) give Phase 13.1 a ROADMAP entry and REQ-ID, or a written statement that it was authorised work outside the requirement structure; (3) correct the four stale D7-02 passages in PROJECT.md/ROADMAP.md/REQUIREMENTS.md, amending forward with a dated note; (4) fix the DEBT traceability rows and `13-07-SUMMARY.md`'s CERT-03 mis-declaration; (5) optionally delete the untracked `.pytest-temp-verify4/` to clear RED-1. Also outstanding: `/gsd:secure-phase` for every v2.1 phase — no v2.1 phase carries a SECURITY.md while phases 1-9 all do.
 

@@ -655,7 +655,7 @@ Plans:
 - [x] 15-14-PLAN.md -- WR-09/WR-12: component discovery fix and the widened interpreter-binding gate (wave 14)
 - [x] 15-15-PLAN.md -- WR-04/IN-06: schema invariants that reject READY-with-reason, empty ledger, admitted CANDIDATE (wave 15)
 - [x] 15-16-PLAN.md -- CR-05/WR-15: blob-is-authority fallback made visible and refused; authority record regenerated with index-write guard (wave 16)
-- [ ] 15-17-PLAN.md -- 15-REVIEW-DISPOSITIONS.md for all 28 findings; checkpoint-gated second full-suite run (new budget, developer authorisation) (wave 17)
+- [x] 15-17-PLAN.md -- 15-REVIEW-DISPOSITIONS.md for all 28 findings; checkpoint-gated second full-suite run (new budget, developer authorisation) (wave 17)
 
 ### Phase 16: Control Support Matrix
 **Goal**: `demo_0_control_support_matrix.json` carries exactly one row per current EMS control,

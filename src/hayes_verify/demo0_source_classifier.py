@@ -225,6 +225,101 @@ def classify_from_git_state(
     )
 
 
-def eligibility_authority_admission(classification, *, source_path):
-    # RED-OBSERVATION STAND-IN -- replaced by Task 2. Admits everything on purpose.
-    return {"admitted": True, "refusal_reason": None}
+# AUTH-02's admissible set: only a classification that is git-committed authority (PUBLISHED) or
+# validly activated (ACTIVATED, D15-09) may raise a row to demo_eligible = true. Declared once as
+# a module-level constant so eligibility_authority_admission reads its admissible membership from
+# here rather than duplicating the literal set inline -- a duplicated literal is how the two
+# halves of a rule silently diverge (plan 12-11's _selects_e501 composition, plan 13-13's WR-01
+# finding, both this repository's own records of that failure).
+ADMISSIBLE_AUTHORITY_CLASSIFICATIONS: Final[frozenset[str]] = frozenset({PUBLISHED, ACTIVATED})
+
+# Four refusal/admission reason codes, one per arm of eligibility_authority_admission's precedence
+# order, each equal to its own name so a recorded reason is self-describing without a lookup.
+AUTHORITY_REFUSED_UNKNOWN_CLASSIFICATION: Final[str] = "AUTHORITY_REFUSED_UNKNOWN_CLASSIFICATION"
+AUTHORITY_REFUSED_CANDIDATE_SOURCE: Final[str] = "AUTHORITY_REFUSED_CANDIDATE_SOURCE"
+AUTHORITY_REFUSED_UNRESOLVED_SOURCE: Final[str] = "AUTHORITY_REFUSED_UNRESOLVED_SOURCE"
+AUTHORITY_ADMITTED: Final[str] = "AUTHORITY_ADMITTED"
+
+
+def eligibility_authority_admission(classification: str, *, source_path: str) -> dict:
+    """The gate a row builder must pass a source's publication classification through before that
+    source may raise any row to `demo_eligible = true` -- Phase 16's row builder (CTRL-03)
+    consumes this function; it does not reimplement it.
+
+    Four arms, in precedence order, first match wins:
+
+    1. `classification not in SOURCE_CLASSIFICATIONS` -- refused,
+       `AUTHORITY_REFUSED_UNKNOWN_CLASSIFICATION`. Checked first and is the fail-closed default:
+       an unrecognised value must never fall through to admission. Follows
+       `_block_enforcement_kind`'s own discipline (plan `13-02`) that a compound or unknown input
+       refuses rather than guesses.
+    2. `classification == CANDIDATE` -- refused, `AUTHORITY_REFUSED_CANDIDATE_SOURCE`. AUTH-02's
+       central claim: a candidate source can never be the authority that raises eligibility.
+    3. `classification == UNRESOLVED` -- refused, `AUTHORITY_REFUSED_UNRESOLVED_SOURCE`. D15-11: an
+       unresolved source is refused too, with its own distinct reason from the candidate arm above
+       -- conflating the two would violate D15-11's own stated reason for existing.
+    4. `classification in ADMISSIBLE_AUTHORITY_CLASSIFICATIONS` (`PUBLISHED` or `ACTIVATED`) --
+       admitted, `refusal_reason=None`. `ACTIVATED` is admissible in principle but unoccupied
+       today over the real source ledger (plan `15-02`'s
+       `test_the_activated_partition_is_empty_over_the_real_source_ledger`).
+
+    Under the declared `ADMISSIBLE_AUTHORITY_CLASSIFICATIONS` constant, `SOURCE_CLASSIFICATIONS`
+    minus `CANDIDATE` minus `UNRESOLVED` is always exactly `{PUBLISHED, ACTIVATED}`, so no real
+    caller reaches past arm 4. A fail-closed fifth branch refuses (reusing
+    `AUTHORITY_REFUSED_UNKNOWN_CLASSIFICATION`) rather than admits or raises if that invariant is
+    ever broken -- reached deliberately by
+    `test_the_admission_gate_reads_its_admissible_set_from_the_declared_constant`, which
+    monkeypatches the constant to `frozenset()` and requires `PUBLISHED` to still be refused,
+    proving admission is read from the declared constant rather than a duplicated inline literal.
+
+    Every refusal's `refusal_reason` string contains `source_path` -- AUTH-02's requirement that a
+    refusal names its path, and D15-02/D15-11's requirement that a `blocking_reason` names the
+    path -- built as the reason code followed by the path, so both the code and the path are
+    greppable in a recorded row.
+    """
+    if classification not in SOURCE_CLASSIFICATIONS:
+        return {
+            "admitted": False,
+            "refusal_reason": f"{AUTHORITY_REFUSED_UNKNOWN_CLASSIFICATION}: {source_path}",
+            "classification": classification,
+            "source_path": source_path,
+        }
+
+    if classification == CANDIDATE:
+        return {
+            "admitted": False,
+            "refusal_reason": f"{AUTHORITY_REFUSED_CANDIDATE_SOURCE}: {source_path}",
+            "classification": classification,
+            "source_path": source_path,
+        }
+
+    if classification == UNRESOLVED:
+        return {
+            "admitted": False,
+            "refusal_reason": f"{AUTHORITY_REFUSED_UNRESOLVED_SOURCE}: {source_path}",
+            "classification": classification,
+            "source_path": source_path,
+        }
+
+    if classification in ADMISSIBLE_AUTHORITY_CLASSIFICATIONS:
+        return {
+            "admitted": True,
+            "refusal_reason": None,
+            "classification": classification,
+            "source_path": source_path,
+        }
+
+    # Fail-closed default, not a structural backstop: under the declared
+    # ADMISSIBLE_AUTHORITY_CLASSIFICATIONS constant, SOURCE_CLASSIFICATIONS minus CANDIDATE minus
+    # UNRESOLVED is always {PUBLISHED, ACTIVATED}, so no real caller reaches this line -- but a
+    # narrowed admissible set (test_the_admission_gate_reads_its_admissible_set_from_the_declared_
+    # constant monkeypatches it to empty) reaches it deliberately, and must refuse rather than
+    # raise or fall through to admission. Reuses AUTHORITY_REFUSED_UNKNOWN_CLASSIFICATION: from
+    # this gate's perspective a recognised-but-not-currently-admissible classification is refused
+    # the same way an unrecognised one is.
+    return {
+        "admitted": False,
+        "refusal_reason": f"{AUTHORITY_REFUSED_UNKNOWN_CLASSIFICATION}: {source_path}",
+        "classification": classification,
+        "source_path": source_path,
+    }

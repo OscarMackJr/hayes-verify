@@ -139,4 +139,26 @@ refused.
 
 ## The GREEN output, verbatim
 
-Filled by Task 2 of this plan.
+Captured after `eligibility_authority_admission`'s permissive stand-in was replaced by the
+four-arm admission gate (`ADMISSIBLE_AUTHORITY_CLASSIFICATIONS`, `AUTHORITY_REFUSED_CANDIDATE_
+SOURCE`, `AUTHORITY_REFUSED_UNRESOLVED_SOURCE`, `AUTHORITY_REFUSED_UNKNOWN_CLASSIFICATION`), with
+`test_a_candidate_source_cannot_be_the_authority_that_raises_demo_eligible` itself byte-for-byte
+unchanged from Task 1. Same substitution as the RED capture above and for the same reason: the
+plan's literal `-k "candidate_cannot or admitted or refused"` also suffers the `candidate_cannot`
+substring miss (it collects only 3 of the 4 new tests, silently dropping the one the gate exists
+for), so the corrected filter `-k "cannot_be_the_authority or admitted or refused"` was run
+instead:
+
+```
+$ ./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_source_classifier.py -k "cannot_be_the_authority or admitted or refused" --basetemp=.pytest-temp
+....                                                                     [100%]
+4 passed, 11 deselected in 0.22s
+```
+
+What changed between the two captures: the stand-in
+(`return {"admitted": True, "refusal_reason": None}` for every classification) was deleted and
+replaced by the four-arm gate described above, plus a fifth fail-closed default arm reached only
+when `ADMISSIBLE_AUTHORITY_CLASSIFICATIONS` is monkeypatched narrower than its declared value.
+Nothing in `test_a_candidate_source_cannot_be_the_authority_that_raises_demo_eligible` itself
+changed between the RED and GREEN captures — same assertions, same two real `../ems` adversary
+paths, same expected values.

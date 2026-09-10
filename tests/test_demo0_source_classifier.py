@@ -482,3 +482,59 @@ def test_a_candidate_source_cannot_be_the_authority_that_raises_demo_eligible():
         assert path in admission["refusal_reason"], (
             f"{path}'s refusal_reason does not name the source path: {admission}"
         )
+
+
+def test_an_unresolved_source_is_refused_with_its_own_distinct_reason():
+    """D15-11: an UNRESOLVED source is refused too, with its own distinct reason from the
+    CANDIDATE arm. Conflating the two would violate D15-11's own stated reason for existing."""
+    path = "registry/some_unresolved_source.json"
+    candidate_admission = c.eligibility_authority_admission(c.CANDIDATE, source_path=path)
+    unresolved_admission = c.eligibility_authority_admission(c.UNRESOLVED, source_path=path)
+
+    assert candidate_admission["admitted"] is False
+    assert unresolved_admission["admitted"] is False
+    assert candidate_admission["refusal_reason"] != unresolved_admission["refusal_reason"]
+    assert path in candidate_admission["refusal_reason"]
+    assert path in unresolved_admission["refusal_reason"]
+    assert candidate_admission["refusal_reason"].startswith(c.AUTHORITY_REFUSED_CANDIDATE_SOURCE)
+    assert unresolved_admission["refusal_reason"].startswith(
+        c.AUTHORITY_REFUSED_UNRESOLVED_SOURCE
+    )
+
+
+def test_a_published_source_is_admitted_so_the_gate_is_not_an_always_refuse_detector():
+    """The non-vacuity leg, its own adjacent function. Without it a gate hard-wired to
+    `admitted=False` would satisfy every other test in this plan."""
+    path = "registry/control_catalog.yaml"
+    for classification in (c.PUBLISHED, c.ACTIVATED):
+        admission = c.eligibility_authority_admission(classification, source_path=path)
+        assert admission["admitted"] is True, (
+            f"{classification} was refused instead of admitted: {admission}"
+        )
+        assert admission["refusal_reason"] is None
+
+
+def test_an_unknown_classification_value_is_refused_not_admitted():
+    """`"PROVISIONAL"` and `"APPROVED"` are the real EMS-side `classification_status` values D15-06
+    keeps as a separate field; this test pins that they can never be mistaken for a publication
+    classification and admitted by accident."""
+    path = "registry/control_catalog.yaml"
+    for bogus in ("PROVISIONAL", "APPROVED", "", None):
+        admission = c.eligibility_authority_admission(bogus, source_path=path)
+        assert admission["admitted"] is False, f"{bogus!r} was admitted: {admission}"
+        assert admission["refusal_reason"].startswith(
+            c.AUTHORITY_REFUSED_UNKNOWN_CLASSIFICATION
+        )
+        assert path in admission["refusal_reason"]
+
+
+def test_the_admission_gate_reads_its_admissible_set_from_the_declared_constant(monkeypatch):
+    """If the function carried a duplicated inline literal instead of reading
+    `ADMISSIBLE_AUTHORITY_CLASSIFICATIONS`, this test could not fire -- which is exactly what it
+    exists to detect."""
+    monkeypatch.setattr(c, "ADMISSIBLE_AUTHORITY_CLASSIFICATIONS", frozenset())
+    admission = c.eligibility_authority_admission(c.PUBLISHED, source_path="registry/x.json")
+    assert admission["admitted"] is False, (
+        f"PUBLISHED was still admitted after ADMISSIBLE_AUTHORITY_CLASSIFICATIONS was emptied -- "
+        f"the function is not reading the declared constant: {admission}"
+    )

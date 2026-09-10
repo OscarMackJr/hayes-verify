@@ -631,7 +631,7 @@ Plans:
 - [x] 15-04-PLAN.md -- AUTH-03: the fail-closed 80-control population gate, eight refusal codes
       in one ordered constant, positive path proved against the real catalog with the count
       corroborated by `wave2d/scope.json`'s own `scope_count` (wave 4)
-- [ ] 15-05-PLAN.md -- AUTH-03: the PM-01..PM-09 mutation-kill harness and `15-MUTATION-LEDGER.md`
+- [x] 15-05-PLAN.md -- AUTH-03: the PM-01..PM-09 mutation-kill harness and `15-MUTATION-LEDGER.md`
       -- field absence and field emptiness as distinct operators (D15-08), corroborator
       disagreement as its own arm (D15-17), nine distinct message substrings (wave 5)
 - [ ] 15-06-PLAN.md -- AUTH-04: signature-based discovery of all 17 spec section 4 components,

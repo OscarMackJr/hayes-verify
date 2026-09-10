@@ -1,137 +1,41 @@
 ---
 gsd_state_version: 1.0
-milestone: v2.1
-milestone_name: Maintenance/Cleanup
-status: executing
-stopped_at: "All six v2.1 phases THREAT-SECURE: threats_open 0/658. Phase 11's nyquist_compliant reverted to false -- unevidenced, needs an amended condition plus a fresh full-suite budget"
-last_updated: "2026-09-09T23:05:00Z"
-last_activity: 2026-09-09 -- security audit closed across all six phases
+milestone: v3.0
+milestone_name: DEMO-0 — Current Authority and Supported-Control Reconciliation
+status: planning
+last_updated: "2026-09-10T00:25:08.299Z"
+last_activity: 2026-09-10
 progress:
-  total_phases: 15
-  completed_phases: 15
-  total_plans: 135
-  completed_plans: 136
-  percent: 100
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-08-27)
+See: .planning/PROJECT.md (updated 2026-09-09)
 
 **Core value:** A missing target identity, reviewer authority, evidence, runtime binding, or execution authorization must always produce a governed stop — never an inferred PASS or FAIL.
-**Current focus:** Phase 14 — v1-0-debt-triage
-over: the remaining fail-open asymmetry, two controls that claim more than they enforce, lint
-enforcement that has never actually run, governance coverage, and a triage pass over v1.0's 10
-remaining `tech_debt` items. CERT-03 is prepared but never ruled; D7-02 stays declined and is not
-re-presented. Phases continue from 10.
+**Current focus:** v3.0 DEMO-0 — defining requirements. Reconcile what the current EMS and Hayes
+sources actually support for a future user-facing external-codebase demo: EMS authority pinned to
+the sibling repository `../ems` at HEAD `62a8955dc2`, committed objects only (its 116 dirty paths are
+candidate, not published); all 80 EMS controls reconciled into a support matrix; the generic
+execution path and the fourteen AA4 components classified; the three named runtime gaps statused
+from current repository evidence rather than from the September roadmap; external-target criteria
+written without authorizing a target. Governing spec `EMS-HAYES-DEMO-0-SPEC-1.0.0`. The milestone
+stops at `NEXT_GATE = HUMAN_DEMO_0_RECONCILIATION_REVIEW`; `DEMO_0_STATUS = BLOCKED` is a legitimate
+terminal state. Phases continue from 15.
 
 ## Current Position
 
-Phase: 14 (v1-0-debt-triage) — EXECUTING
-CLOSED pending re-verification
-Plan: 11 of 11 — gap closure, waves 9-11 (plans 14-01..14-10 complete)
-Status: Ready to execute
-Plan 14-10 closed `14-REVIEW.md`'s WR-01 (`_closure_rows` is now fence-aware, the sibling defect
-to CR-01 in the checkpoint gate, closed the same way by copying `14-09`'s fence semantics in
-behaviour) and IN-01 (the citation resolver's docstrings no longer claim pytest collection is
-proven; a genuine `_matches_pytest_python_files` strengthening was added and pinned by a
-discriminating control after the plan's own first draft reproduced IN-01 inside itself and was
-repaired before landing). See `14-10-SUMMARY.md` for both RED/GREEN captures, the six-leg
-before/after table, and the pre-existing-control confirmations.
-Plan 14-09 closed `14-REVIEW.md`'s CR-01 (`_checkpoint_sections` is now fence-aware -- a fenced
-block quoting `RULED` and `DEVELOPER RESPONSE (VERBATIM):` can no longer be parsed as a genuine
-second checkpoint section) and WR-02 (`_has_nonempty_response_after`'s first-occurrence-only
-semantics converted from an untested accident into a documented, tested, fail-closed residual).
-See `14-09-SUMMARY.md` for the RED/GREEN captures, the seven-leg before/after table, and the
-live phase-directory sweep proving no real SUMMARY's classification changed.
-`13-REVIEW.md`'s findings are now dispositioned. Plan 13-10 closed CR-01/CR-02/CR-03 (the
-certification-recommendation gate file) plus five hygiene findings; plan 13-11 closed CR-04/CR-05
-plus four hygiene findings in the phase-seven security gate file; plan 13-12 closed CR-06 (the
-per-plan-block enforcement classifier) plus WR-03/WR-08, and declared `T-7-21` unclassifiable in
-`07-SECURITY.md`'s Finding 3; plan 13-13 closed WR-01/WR-02/WR-04/WR-06/WR-09 in the phase-seven
-security gate file, touching no planning document; plan 13-14 closed WR-05 (the last open
-`13-REVIEW.md` finding), wrote `13-REVIEW-DISPOSITIONS.md` (the 23-row disposition record over all
-findings, every `closed` row naming a grep-confirmed check), took the phase's one remaining
-full-suite run (1307 passed, 0 failed, 214.42s), and made `13-VALIDATION.md`/`ROADMAP.md` cite the
-review. **Re-verification decides phase completion and every GOV requirement status** —
-`REQUIREMENTS.md` untouched by any gap-closure plan, and the Phase 13 ROADMAP checkbox stays `[ ]`
-by deliberate choice.
-
-**Phase 13 verified 2026-09-07 (`13-VERIFICATION.md`, commit `9b70cd3377`): `gaps_found`, 3/4.**
-SC2 (GOV-02) and SC3 (GOV-03) fully verified against the live tree at `2c944f7202`. SC4 (GOV-04)
-verified for its literal ROADMAP text — the CERT-03 checkpoint was genuinely put on 2026-09-07 and
-the developer's response classifies `RULED`; that ruling is **not** re-opened, re-ruled, or treated
-as suspect by the verification pass or by this entry. SC1 (GOV-01) **FAILED**. The phase is not
-complete and its ROADMAP checkbox stays `[ ]`; `13-09-PLAN.md`'s own line and the progress-table
-row were corrected to `[x]` / `9/9` because plans-executed is a separate fact from phase-verified.
-
-`REQUIREMENTS.md` was deliberately left untouched: GOV-03/GOV-04 stay `[ ]`, and GOV-01's existing
-`[x]` was neither removed nor confirmed, because whether GOV-01 is genuinely discharged is exactly
-the open question below. Its Traceability table still reads `Planned` for all four GOV rows — stale,
-and left stale on purpose until the decision lands.
-
-Phase 14 (v1.0 Debt Triage) remains unplanned, `- [ ]` and "Not started", `Plans: TBD`.
-
-Phase 12 planned 2026-09-05: research → pattern map → 10 plans in 10 sequential waves (concurrent
-pytest is unsafe here; the fixed `--basetemp=.pytest-temp` collides). Plan-checker: 0 blockers,
-4 warnings, all dispositioned. Real baseline measured at **234 E501 violations across 53 tracked
-files** (ruff 0.16.3), superseding 12-CONTEXT.md's awk-proxy 254/55.
-
-**Two gap-closure waves since.** 12-VERIFICATION.md verified the phase `gaps_found` (3/5), plans
-12-11..12-14 closed CR-01 and CR-02, and the 2026-09-06 re-verification confirmed both genuinely
-closed — but found five NEW blocker-class fail-opens (GR-01..GR-05) inside the very two test files
-that closed them, all leaving the shipped 18-test suite green. Re-verification status:
-`gaps_found`, 4/7 truths. Plans **12-15..12-18** (waves 15-18, planned 2026-09-06) are the second
-gap-closure wave: GR-01/GR-02 (competing `.ruff.toml`, `pycodestyle.max-line-length`), GR-03/GR-04
-(whitespace-separated `noqa` codes, `set` losing multiplicity), GR-05/GW-01 (`str.splitlines()` vs
-ruff's physical-line splitter, tautological boundary assertions), GW-02 (`tokenize.TokenizeError`
-does not exist), plus written dispositions for GW-03..GW-07 and GI-01..GI-06. Plan-checker:
-0 blockers, 1 warning (12-VALIDATION.md's plan map still describes only 12-01..12-10).
-
-**Full-suite budget is exhausted.** D12-09's five runs plus one stated extension are spent — run 6
-of 6 measured 1291 passed / 0 failed / 0 errors in 425.71s at commit `ca043e7122`. Plans
-12-15..12-18 verify with targeted per-file pytest runs only and cite that figure rather than
-re-measuring it.
-
-Two plan-time developer rulings recorded as D12-19 (the new subprocess-using line-length gate is
-named outside the `aa4_`/`test_aa4_` pattern, so nothing shipped is touched) and D12-20 (three
-irreducible lines in `test_portfolio_envelope_boundary_agreement.py` dispositioned `accept` in the
-measurement record — a written disposition, never a `# noqa`).
-
-**Q12-A — RULED 2026-09-05. Do not re-open.** Plan 12-01 Task 3 was a `checkpoint:decision`,
-`gate="blocking-human"`, not auto-approvable. Nine Phase 11 `# enforced-by:` CONTROL-03 marker
-comments are irreducible even in their shortest legal form (101–139 chars at column 0). The planner
-prepared a recommendation (`accept-nine`) and did not rule. **The developer then selected
-`accept-nine`**, transcribed verbatim and identically in both `12-CONTEXT.md` (§ "Q12-A — RULING
-PERFORMED, 2026-09-05") and `12-LINT-MEASUREMENT.md`; no separate rationale prose was supplied and
-none is attributed to them. Final residual is 12 lines under that ruling. A second developer ruling
-("Disposition in writing", 2026-09-06) governs CR-02's fourth accepted residual (345 E501
-violations / 94 of 137 ungated `scripts/*.py` files). Per CLAUDE.md § "Never re-open a
-genuinely-performed checkpoint", neither ruling may be re-ruled, re-verified, or treated as
-suspect. This entry previously read "unruled" long after the ruling was given — corrected
-2026-09-06.
-
-*Prior-phase history below, carried forward unedited:*
-
-Plans 10-01..10-10 complete. 10-06 closed CR-03 (call-graph-closure derivation of the boundary
-surface, pinned equal to `_BOUNDARY_SURFACE_FUNCTIONS`). 10-07 closed WR-02 (the single-route
-check-4 claim -- a value-matched, branch-aware detector plus a structural return-form exclusion)
-and WR-03 (the field-read collector's five silent-drop forms -- now fail-closed, with its one
-deliberate residual gated by a named test). 10-08 closed CR-04 (widened, stem-aware, cross-file
-citation resolver) and WR-06 (directional field-read asymmetry allowlist, expected-set derived
-rather than duplicated). 10-09 closed WR-01 (the Phase 9 gate file's permissive mirror now
-reproduces D10-01's strict union, its non-drift enforced by a named test over the 40-case
-degradation table) and WR-07 (the fixture-coverage gate now covers both portfolio test files,
-honours an explicit deliberately-malformed exemption marker, and pins D10-16's three repair sites
-by enclosing-function name behind a floor rather than an `== 5` count). 10-10 closed WR-04
-(eighteen line-number citations converted to symbol form, gated by two new AST-driven tests
-banning reintroduction and resolving every cited symbol) and WR-05 (three expired "does not
-exist yet" / "pre-10-02" narrations rewritten present-tense against the shipped, repaired
-modules). All nine findings `10-REVIEW.md` opened (CR-03, CR-04, WR-01..WR-07) are now closed.
-Full suite: 1263 passed, 0 failed. Next: `/gsd:verify-work` or phase transition for Phase 10.
-Last activity: 2026-09-09 -- Phase 14 planning complete
+Phase: Not started (defining requirements)
+Plan: —
+Status: Defining requirements
+Last activity: 2026-09-10 — Milestone v3.0 started
 
 ## Performance Metrics
 
@@ -743,6 +647,7 @@ New decisions accumulate below this line as the next milestone executes.
 - *Phases 12 and 13 "verification gaps"* — both files read `status: passed` (7/7 and 4/4). The query
   matches `gaps_found` anywhere in the frontmatter and was reading their deliberately-preserved
   `re_verification.previous_status` field. A tool bug, not an open item.
+
 - *Three "incomplete" quick tasks* — `260828-cvw`, `260901-ejo`, `260903-os4` all have both a PLAN
   and a SUMMARY. They carry no `status:` frontmatter key, which the query reports as `missing`.
 

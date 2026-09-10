@@ -16,7 +16,94 @@ A missing target identity, reviewer authority, evidence, runtime binding, or
 execution authorization must always produce a **governed stop** — never an
 inferred PASS or FAIL.
 
-## Current Milestone: v2.1 Maintenance/Cleanup
+## Current Milestone: v3.0 DEMO-0 — Current Authority and Supported-Control Reconciliation
+
+**Goal:** Determine exactly what the current EMS and Hayes-Verify sources actually support for a
+future user-facing external-codebase demo — an exact, defensible capability ledger — and stop at the
+human review gate.
+
+**Governing specification.** `EMS-HAYES-DEMO-0-SPEC-1.0.0`, saved at the repository root as
+`DEMO-0 Current Authority and Supported-Control Reconciliation Specification.md`. The 2026-09-09
+`EMS_Hayes_Verify_User_Facing_External_Codebase_Demo_Roadmap_2026-09-09.md` is planning context and
+**explicitly non-normative** — its own Part 04 says so, and its DEMO-0 conclusions must not be used
+in place of current repository evidence.
+
+**Target features:**
+
+- **Authority resolution with exact identity** — record the Hayes commit and the EMS commit;
+  distinguish published from candidate from activated; fail closed unless the authoritative control
+  population is exactly 80 unique IDs `EMS-CTRL-001`..`EMS-CTRL-080`
+- **The 80-control support matrix** — exactly one row per EMS control carrying all nineteen fields
+  the spec § 5 names, classified against the nine-state machine-support vocabulary (§ 6), with
+  `demo_eligible` gated on all ten conditions (§ 7). The demo-eligible count is an **output**, never
+  a target: not 15, not 20, not 25, not 80
+- **Generic execution-path reconciliation** — whether the current `hayes-verify evaluate` path uses
+  real control-specific evaluator-registry bindings or still reaches bootstrap behavior, whether it
+  collects sufficient real repository evidence, and whether it is fit for an external-codebase demo.
+  Report the result; do **not** rewrite the CLI in this milestone
+- **AA4 reuse matrix and runtime-gap status** — the fourteen AA4 components of § 9 classified
+  `REUSE_AS_IS` / `GENERALIZE` / `REFERENCE_PATTERN_ONLY` / `SUPERSEDED` /
+  `BLOCKED_PENDING_AUTHORITY` / `NOT_RELEVANT_TO_DEMO`, and the three named runtime gaps
+  (authorization-aware launcher, mixed typed-source support, complete fail-closed blocked-run
+  persistence) classified `RESOLVED` / `PARTIALLY_RESOLVED` / `UNRESOLVED` / `SUPERSEDED` from
+  current repository evidence rather than from the September roadmap's conclusion
+- **External-target eligibility criteria** — the criteria of § 11 written down. No target is
+  authorized and no external repository is accessed. Telerik, PBCONNECT, Hometown and Bluto are not
+  authorized by having appeared in roadmap material
+- **Reconciliation tooling with its own tests** — exact 80-population, uniqueness, deterministic
+  ordering, candidate authority not classified as published, an unsupported evaluator unable to
+  reach `MACHINE_READY`, a missing evidence authority unable to reach `demo_eligible`, malformed and
+  missing sources failing closed, and repeated runs over unchanged inputs semantically equivalent
+- **The four artifacts, and the gate put rather than ruled** —
+  `docs/demo/DEMO_0_CURRENT_CAPABILITY_RECONCILIATION.md` plus
+  `generated/demo/demo_0_{control_support,component_reuse,runtime_gap}_matrix.json` and
+  `demo_0_summary.json`, terminating at `NEXT_GATE = HUMAN_DEMO_0_RECONCILIATION_REVIEW`
+
+**EMS authority binding, decided 2026-09-09.** The EMS source is the sibling repository
+`C:/temp/standars/ems`, pinned to its **committed objects at HEAD
+`62a8955dc28d9458cd1167fad314926e057c31fc`** (branch
+`feature/ems-aa3-archive-applicability-authority`; latest tag `ems-v0.6.0-wave2c`). Verified this
+session: `registry/control_catalog.yaml` is clean at HEAD and carries exactly 80 unique control IDs,
+`EMS-CTRL-001` through `EMS-CTRL-080`. That repository's working tree carries **116 dirty paths**,
+among them eighteen untracked `registry/new_repository_onboarding_*_authority.json` files covering
+precisely DEMO-0's subject matter — external-repository classification, applicability, evidence
+authority, human-review authority. Those are recorded as **candidate, not published**: the spec
+forbids treating a candidate artifact as published authority merely because it exists, and an
+uncommitted working tree cannot supply the exact commit identity the spec requires or make the
+determinism tests meaningful. The EMS repository is read only; nothing in it is modified.
+
+**Two assumptions, stated rather than buried.**
+
+1. **The Wave 2D evaluator registry is read, never modified.**
+   `registry/wave2d_evaluator_registry_v1_8.json` is the artifact binding EMS controls to
+   evaluators, so the reconciliation cannot see the control/evaluator relationship without reading
+   it — even though Wave 2D work itself stays out of scope. Read-only, and its `_draft` variants are
+   treated as candidate, not published. This is the same reference-not-create discipline v2.0
+   established for the portfolio layer.
+2. **DEMO-0 deliverables land on `planning/aa4-d8-milestone`**, alongside the planning artifacts,
+   because that is where every commit of the last three milestones has gone.
+
+**`DEMO_0_STATUS = BLOCKED` is a legitimate terminal state.** The spec is explicit: do not fabricate
+missing information to avoid it. A blocked reconciliation that names its exact blocking reason is a
+successful milestone outcome; an unblocked one built on invented semantics is not.
+
+**Explicitly not in scope.**
+
+- **DEMO-1 and everything after it.** The spec's final line forbids continuing into DEMO-1 or
+  implementing the external review product. The milestone stops at the human review gate.
+- **Rewriting the generic CLI**, activating collectors, promoting evidence, publishing or approving
+  authority, changing EMS controls or applicability, adding control IDs, or issuing any compliance
+  conclusion — all prohibited by § 15, and all consistent with this project's standing scope
+  constraint.
+- **Executing a live assessment or accessing an external target.** Unchanged from every prior
+  milestone: AA4 executions remain 0.
+- **v2.1's carried debt** — the two permanently red tests, Phase 11's unevidenced
+  `nyquist_compliant: false`, the systemic `T-<phase>-<n>` ID collisions, and the incomplete
+  `14-UAT.md`. Recorded in STATE.md § Deferred Items; not swept into this milestone.
+
+<details>
+<summary>v2.1 milestone goal and target features (shipped — click to expand)</summary>
+
 
 **Goal:** Discharge the debt v1.0 and v2.0 closed over — close the remaining fail-open paths, make
 every control that *claims* to be enforced actually enforced, and give the lint and governance gates
@@ -50,6 +137,11 @@ of the same class the same day, in two independent places. This milestone is the
 - **Ruling on CERT-03.** This milestone *prepares* the recommendation and puts the question. An
   agent may not rule and may not record a ruling that was not given.
 - **D9-01..03.** Still blocked on the same four prerequisites, none inside this repository's power.
+
+All five target features shipped. See
+[`milestones/v2.1-ROADMAP.md`](./milestones/v2.1-ROADMAP.md).
+
+</details>
 
 <details>
 <summary>v2.0 milestone goal and target features (shipped — click to expand)</summary>
@@ -222,13 +314,20 @@ discharged when every requirement decomposing from it is verified*. All 14 were.
 
 <!-- Current scope. Building toward these. Fresh REQ-IDs come with the next milestone. -->
 
-*v1.0 and v2.0 shipped every requirement in their scope. v2.1's scope is the debt both of them
-closed over — see § Current Milestone. Fresh REQ-IDs are defined in `REQUIREMENTS.md`.*
+*v1.0, v2.0 and v2.1 shipped every requirement in their scope. v3.0 opens a new program
+direction — reconciling what the current EMS and Hayes sources actually support for a user-facing
+external-codebase demo — rather than continuing AA4 or portfolio work. Fresh REQ-IDs are defined in
+`REQUIREMENTS.md`.*
 
-- **v2.1 — Maintenance/Cleanup (active).** Close the remaining fail-open asymmetry, make two
-  claimed-but-absent controls real, make lint enforcement true, close governance coverage, and
-  triage v1.0's 11 remaining `tech_debt` items. Requirement IDs are defined in
-  [`REQUIREMENTS.md`](./REQUIREMENTS.md).
+- **v3.0 — DEMO-0: Current Authority and Supported-Control Reconciliation (active).** Resolve
+  current EMS authority at a pinned commit, reconcile all 80 EMS controls into a support matrix,
+  reconcile the generic execution path and AA4 component reuse, classify the three runtime gaps,
+  define external-target criteria, and stop at `HUMAN_DEMO_0_RECONCILIATION_REVIEW`. Requirement IDs
+  are defined in [`REQUIREMENTS.md`](./REQUIREMENTS.md).
+
+- **v2.1 — Maintenance/Cleanup (shipped 2026-09-09).** Closed the remaining fail-open asymmetry,
+  made two claimed-but-absent controls real, made lint enforcement true, closed governance coverage,
+  and triaged v1.0's remaining `tech_debt` items to zero pending. All 15 requirements verified.
 
 - **Deferred — D9-01..03 (One-Run Request Package):** assemble the artifact set a fresh one-run
   authorization request requires, bound to a reconstructed and verified target tuple, submission
@@ -406,7 +505,12 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-09-09 after the v2.1 milestone*
+*Last updated: 2026-09-09 opening milestone v3.0 (DEMO-0 — Current Authority and
+Supported-Control Reconciliation). EMS authority pinned to sibling `../ems` HEAD `62a8955dc2`,
+committed objects only; its 116 dirty paths recorded as candidate. Scope is DEMO-0 only,
+terminating at `HUMAN_DEMO_0_RECONCILIATION_REVIEW`; DEMO-1 and everything after it are excluded
+by the governing spec. Phases continue from 15. Previously updated: 2026-09-09 after the v2.1
+milestone*
 v2.0 closed over: the remaining fail-open asymmetry (GAP-1, W-2), two controls that claim more than
 they enforce (WARNING-1, GAP-2), lint enforcement that has never actually run (WR-07 and v1.0's W6),
 governance coverage (Phase 7's SECURITY.md, W-3, SUMMARY frontmatter), and a triage pass over v1.0's

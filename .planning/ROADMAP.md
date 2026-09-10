@@ -613,7 +613,7 @@ has no dependency within v3.0 itself)
      consumer manifest, published AA4 authorities, AA4 candidates, readiness certifications, and
      the one-run authorization model -- with each marked absent where it is genuinely absent rather
      than assumed present at a historical path.
-**Plans**: 9 plans, 9 sequential waves, plus 8 gap-closure plans (15-10..15-17, waves 10-17) (concurrent pytest is unsafe in this tree --
+**Plans**: 9 plans, 9 sequential waves, plus 8 gap-closure plans (15-10..15-17) and 10 round-2 gap-closure plans (15-18..15-27) (concurrent pytest is unsafe in this tree --
 `addopts = "--basetemp=.pytest-temp"` is a fixed path, so every plan owns its own wave).
 Full-suite budget: exactly one run, at the phase gate in plan `15-09`.
 
@@ -656,6 +656,17 @@ Plans:
 - [x] 15-15-PLAN.md -- WR-04/IN-06: schema invariants that reject READY-with-reason, empty ledger, admitted CANDIDATE (wave 15)
 - [x] 15-16-PLAN.md -- CR-05/WR-15: blob-is-authority fallback made visible and refused; authority record regenerated with index-write guard (wave 16)
 - [x] 15-17-PLAN.md -- 15-REVIEW-DISPOSITIONS.md for all 28 findings; checkpoint-gated second full-suite run (new budget, developer authorisation) (wave 17)
+- Gap closure round 2 against `15-REVIEW-GAPCLOSURE.md` (0 critical / 9 warning / 6 info), planned 2026-09-10 on the developer's choice of a second gap round:
+- [ ] 15-18-PLAN.md -- Close GC-WR-01, the residual of CR-05 (wave 9)
+- [ ] 15-19-PLAN.md -- Close GC-WR-05, the sibling of CR-03 (wave 10)
+- [ ] 15-20-PLAN.md -- Close GC-WR-09: `tests/test_demo0_git_reader.py:51-52` sets `_HAYES_ROOT = Path(".")` and `_EMS_ROOT = Path("../ems")` (wave 11)
+- [ ] 15-21-PLAN.md -- This plan closes three classifier residuals at the pure layer: (wave 12)
+- [ ] 15-22-PLAN.md -- Close the reader-backed half of GC-WR-02 (the CR-06 residual) (wave 13)
+- [ ] 15-23-PLAN.md -- Close GC-WR-03, the residual of WR-09 (wave 14)
+- [ ] 15-24-PLAN.md -- Close GC-WR-04, the residual of WR-04 (wave 15)
+- [ ] 15-25-PLAN.md -- Close GC-WR-08, the residual of WR-12 (wave 16)
+- [ ] 15-26-PLAN.md -- Correct the phase's disposition record forward and disposition the re-review (wave 17)
+- [ ] 15-27-PLAN.md -- Put the one optional full-suite re-verification for gap-closure round 2 to the developer as a new budget item, then carry out the ruling truthfully (wave 18)
 
 ### Phase 16: Control Support Matrix
 **Goal**: `demo_0_control_support_matrix.json` carries exactly one row per current EMS control,

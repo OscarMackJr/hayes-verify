@@ -231,7 +231,7 @@ pattern, or schema change at a trust boundary was introduced.
 
 None -- no placeholder data, hardcoded empty values, or unwired components were introduced.
 
-## Self-Check
+## Self-Check: PASSED
 
 - `tests/test_demo0_review_dispositions.py` -- FOUND, contains
   `def test_every_review_finding_is_dispositioned_exactly_once`

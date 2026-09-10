@@ -17,6 +17,11 @@ Threat-model coverage: T-15-01 (argument-injection fence), T-15-02 (environment 
 (config-override completeness), T-15-04 (`check-ignore` exit-code triage), T-15-05 (verb
 allowlist), T-15-19 (drift computed, not literal), T-15-20 (`describe` argv, not merely the
 value it returns).
+
+`_HAYES_ROOT`/`_EMS_ROOT` resolve from `__file__`, never from the process cwd (GC-WR-09) --
+`test_the_repository_roots_resolve_from_this_file_not_the_process_cwd` proves it directly by
+chdir'ing away first, mirroring the anti-pattern `test_demo0_source_classifier.py`'s own module
+docstring already names.
 """
 
 from __future__ import annotations
@@ -48,8 +53,8 @@ from hayes_verify.demo0_git_reader import (
     resolve_repository_identity,
 )
 
-_HAYES_ROOT: Final[Path] = Path(".")
-_EMS_ROOT: Final[Path] = Path("../ems")
+_HAYES_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
+_EMS_ROOT: Final[Path] = (_HAYES_ROOT / "../ems").resolve()
 
 # A write-verb set declared locally, never imported from the module under test -- an accidental
 # shared reference here would make the disjointness assertion below check nothing.

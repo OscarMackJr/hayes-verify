@@ -298,6 +298,8 @@ New decisions accumulate below this line as the next milestone executes.
 - [Phase 14-09]: Two pre-existing E501 findings in Task 1's new test fixed inside Task 2's commit rather than deferred, since ruff-clean is one of Task 2's own acceptance criteria
 - [Phase 14]: Predicate route (unit-tested against synthetic filenames, pinned behaviourally and structurally) chosen over a fixture-file route for IN-01's python_files strengthening — A fixture file's obvious safe naming space collides with Phase 5's aa4_* lint-surface sweep; the predicate proves semantics across 11 filename shapes rather than one, and legs 4-6 close (b)'s own acknowledged weakness -- proving integration, not just semantics
 
+- [Phase 15, developer ruling 2026-09-10]: **AUTH-01 stays unticked until Phase 19.** REQUIREMENTS.md's AUTH-01 text requires `demo_0_summary.json` and the report to carry both repository identities; both are Phase 19 (OUT-*) outputs. Phase 15's precursor `generated/demo/demo_0_authority_record.json` satisfies ROADMAP Phase 15 SC1 ("or its precursor authority record") but not the requirement as written. Do not tick AUTH-01 at Phase 15 close, and do not let `requirements.mark-complete` or `phase.complete` tick it; re-evaluate when Phase 19 produces the summary and report. AUTH-02..04 remain subject to Phase 15 re-verification.
+
 ### Pending Todos
 
 - ~~Run `/gsd:plan-phase 10`~~ **DONE 2026-09-03.** Phase 10 planned: 5 plans, 13 tasks, 5

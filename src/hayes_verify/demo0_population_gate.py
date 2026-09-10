@@ -58,9 +58,13 @@ Common Pitfalls, Pitfall 4).
 `::test_a_substituted_id_is_refused_even_at_eighty_unique` (CR-02),
 `::test_an_entry_without_a_usable_control_id_is_refused_as_malformed` (CR-03),
 `::test_an_unreadable_scope_count_is_a_corroborator_disagreement` (WR-03),
-`::test_a_parse_failure_is_a_named_load_error_not_an_empty_catalog`. Plan `15-05`'s
-`tests/test_demo0_population_gate_mutation_kills.py` proves each of the eight refusal arms above
-fires by mutation kill over the real catalog (D15-08), not by a hand-written fixture list.
+`::test_a_parse_failure_is_a_named_load_error_not_an_empty_catalog`.
+`tests/test_demo0_population_gate_mutation_kills.py` drives each of the nine refusal arms above by
+mutation over the real sources at the resolved EMS commit, and checks each declared mutant's
+reason code and message text against the gate's own `BLOCKING_REASON` -- never against text a
+killer test wrote itself (CR-04). The check that this harness genuinely fails when the gate
+cannot refuse is that same file's own
+`test_the_sweep_reports_every_target_surviving_when_the_gate_cannot_refuse`.
 """
 
 from __future__ import annotations

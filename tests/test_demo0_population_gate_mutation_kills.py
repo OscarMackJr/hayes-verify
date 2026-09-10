@@ -58,6 +58,7 @@ import pytest
 import test_demo0_population_gate as base_gate_tests
 
 from hayes_verify import demo0_population_gate as g
+from hayes_verify.demo0_git_reader import resolve_head_commit
 
 REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
 LEDGER_PATH: Final[Path] = (
@@ -68,6 +69,16 @@ LEDGER_PATH: Final[Path] = (
     / "15-MUTATION-LEDGER.md"
 )
 _EMS_ROOT: Final[Path] = (REPO_ROOT / "../ems").resolve()
+
+# IN-07, harness half: the harness reads the real sources at the resolved EMS HEAD commit -- a
+# blob read, never the working tree -- so `_REAL_SOURCES` below (and every killer's own fresh
+# `g.load_population_sources` call) is proven against the same authoritative content D15-01 names,
+# not against `CANDIDATE` content that could differ from it.
+_EMS_IDENTITY: Final[dict] = resolve_head_commit(repository_root=_EMS_ROOT)
+assert _EMS_IDENTITY["provider_error"] is None, (
+    f"module-scope resolution of the EMS HEAD commit failed: {_EMS_IDENTITY['provider_error']}"
+)
+_EMS_COMMIT: Final[str] = _EMS_IDENTITY["commit"]
 
 
 # ---- Harness machinery, reproduced fresh from tests/test_governance_gate_mutation_kills.py -----
@@ -184,6 +195,11 @@ class MutantTarget:
     attribute: str
     replacement: Callable
     killer_test: str
+    # CR-04: the reason code the gate's own BLOCKING_REASON must start with -- checked
+    # independently of the killer test's own assertion message (see _sweep_problems).
+    expected_reason_code: str
+    # Text that must appear inside the gate's BLOCKING_REASON, e.g.
+    # "POPULATION_SHORT: observed unique count 79" -- never text the killer wrote itself.
     message_substring: str
 
 
@@ -195,10 +211,16 @@ class Mutant:
 
 
 # ---- The real sources, loaded ONCE at module scope, before any mutant is ever applied ----------
+# IN-07 (harness half): loaded at the resolved commit -- a BLOB read, never CANDIDATE.
 
-_REAL_SOURCES: Final[dict] = g.load_population_sources(ems_repository_root=_EMS_ROOT)
+_REAL_SOURCES: Final[dict] = g.load_population_sources(
+    ems_repository_root=_EMS_ROOT, commit=_EMS_COMMIT
+)
 assert _REAL_SOURCES["load_error"] is None, (
     f"module-scope load of the real EMS population sources failed: {_REAL_SOURCES['load_error']}"
+)
+assert _REAL_SOURCES["read_mode"] == "BLOB", (
+    f"module-scope load of the real EMS population sources was not a blob read -- {_REAL_SOURCES}"
 )
 
 
@@ -338,111 +360,193 @@ def _mismatch_corroborator_declared_count(
     return sources
 
 
+def _drop_corroborator_scope_count_key(
+    *, ems_repository_root: Path | None = None, commit: str | None = None
+) -> dict:
+    """PM-09's ABSENT scope_count leg (`c`, WR-03): the corroborator's `scope_count` key is
+    deleted entirely -- an unreadable declared count must itself disagree, never silently switch
+    the declared-count leg off. The ID sets are untouched, isolating this leg from PM-09a/b."""
+    sources = _fresh_sources()
+    sources["corroborator"].pop("scope_count", None)
+    return sources
+
+
+def _empty_corroborator_scope_count_value(
+    *, ems_repository_root: Path | None = None, commit: str | None = None
+) -> dict:
+    """PM-09's EMPTY scope_count leg (`d`, WR-03): `scope_count` becomes `""` -- present but not a
+    plain `int`, so it must disagree the same way an absent key does. The ID sets are untouched,
+    isolating this leg from PM-09a/b."""
+    sources = _fresh_sources()
+    sources["corroborator"]["scope_count"] = ""
+    return sources
+
+
+def _substitute_control_id(
+    *, ems_repository_root: Path | None = None, commit: str | None = None
+) -> dict:
+    """PM-10 (`id_substituted`, CR-02): EMS-CTRL-050's entry becomes EMS-CTRL-081 in BOTH the
+    catalog and the corroborator. The unique count stays 80 (SHORT/LONG do not fire) and the two
+    sources still agree exactly (arm 9 does not fire), so only a direct membership check against
+    `EXPECTED_CONTROL_IDS` catches it."""
+    sources = _fresh_sources()
+    for entry in sources["catalog"]["controls"]:
+        if isinstance(entry, dict) and entry.get("control_id") == "EMS-CTRL-050":
+            entry["control_id"] = "EMS-CTRL-081"
+    corroborator_controls = sources["corroborator"].get("controls")
+    if isinstance(corroborator_controls, list):
+        for entry in corroborator_controls:
+            if isinstance(entry, dict) and entry.get("control_id") == "EMS-CTRL-050":
+                entry["control_id"] = "EMS-CTRL-081"
+    return sources
+
+
+def _drop_control_id_key(
+    *, ems_repository_root: Path | None = None, commit: str | None = None
+) -> dict:
+    """PM-11's ABSENT leg (`control_id_unusable`, CR-03): EMS-CTRL-050's catalog entry loses its
+    `control_id` key entirely -- must be refused as malformed by index, never silently dropped."""
+    sources = _fresh_sources()
+    for entry in sources["catalog"]["controls"]:
+        if isinstance(entry, dict) and entry.get("control_id") == "EMS-CTRL-050":
+            del entry["control_id"]
+            break
+    return sources
+
+
+def _empty_control_id_value(
+    *, ems_repository_root: Path | None = None, commit: str | None = None
+) -> dict:
+    """PM-11's EMPTY leg (`control_id_unusable`, CR-03): EMS-CTRL-050's `control_id` becomes `""`
+    -- present but unusable, must be refused as malformed the same way the absent key is."""
+    sources = _fresh_sources()
+    for entry in sources["catalog"]["controls"]:
+        if isinstance(entry, dict) and entry.get("control_id") == "EMS-CTRL-050":
+            entry["control_id"] = ""
+            break
+    return sources
+
+
 # ---- Per-arm killer tests -------------------------------------------------------------------
 #
+# CR-04's fix: every killer fails on the GATE's own output -- DEMO_0_STATUS and BLOCKING_REASON --
+# never on a derived field or the mutated input itself, so a killer that "passes" with the gate's
+# refusal machinery disabled (POPULATION_BLOCKING_REASONS = ()) is a defect, not a feature.
+# `_sweep_problems` (below) independently checks each target's `expected_reason_code` and
+# `message_substring` against the gate's own `BLOCKING_REASON`; the killer's own job is only to
+# fail when the gate does not read READY_FOR_SPECIFICATION with no blocking reason -- never to
+# assert which reason fired, so it cannot supply its own text to satisfy the sweep.
 # Each calls g.load_population_sources fresh -- the swapped attribute -- so each is genuinely
-# subject to whichever mutant's apply_mutant context is currently active, and each checks a
-# condition that is true on the real, unmutated catalog (so it passes both standalone and as the
-# baseline-green leg of the non-vacuity test) and false, with the mutated ID/count named in the
-# failure message, once its own mutant has fired.
+# subject to whichever mutant's apply_mutant context is currently active, and each passes on the
+# real, unmutated catalog (so it passes both standalone and as the baseline-green leg of the
+# non-vacuity test).
 
 
 def test_a_dropped_id_is_refused_as_a_short_population() -> None:
     """PM-01's killer."""
-    sources = g.load_population_sources(ems_repository_root=_EMS_ROOT)
+    sources = g.load_population_sources(ems_repository_root=_EMS_ROOT, commit=_EMS_COMMIT)
     result = g.evaluate_population(sources["catalog"], sources["corroborator"])
-    assert "EMS-CTRL-042" not in (result["MISSING_CONTROL_IDS"] or []), (
-        f"PM-01 killer: EMS-CTRL-042 is missing from the population -- {result}"
+    assert result["DEMO_0_STATUS"] == g.DEMO_0_STATUS_READY and result["BLOCKING_REASON"] is None, (
+        f"PM-01 killer -- gate refused: {result['BLOCKING_REASON']}"
     )
 
 
 def test_a_duplicated_id_is_refused_as_a_duplicate() -> None:
     """PM-02's killer."""
-    sources = g.load_population_sources(ems_repository_root=_EMS_ROOT)
+    sources = g.load_population_sources(ems_repository_root=_EMS_ROOT, commit=_EMS_COMMIT)
     result = g.evaluate_population(sources["catalog"], sources["corroborator"])
-    assert "EMS-CTRL-017" not in (result["DUPLICATE_CONTROL_IDS"] or []), (
-        f"PM-02 killer: EMS-CTRL-017 is duplicated in the population -- {result}"
+    assert result["DEMO_0_STATUS"] == g.DEMO_0_STATUS_READY and result["BLOCKING_REASON"] is None, (
+        f"PM-02 killer -- gate refused: {result['BLOCKING_REASON']}"
     )
 
 
 def test_a_missing_endpoint_is_refused_by_name() -> None:
-    """PM-03's and PM-04's shared killer -- drives both endpoints, asserting each refusal names
-    its own endpoint and that the two possible messages differ."""
-    sources = g.load_population_sources(ems_repository_root=_EMS_ROOT)
+    """PM-03's and PM-04's shared killer."""
+    sources = g.load_population_sources(ems_repository_root=_EMS_ROOT, commit=_EMS_COMMIT)
     result = g.evaluate_population(sources["catalog"], sources["corroborator"])
-    assert result["EMS_CTRL_001_PRESENT"] is True, (
-        f"PM-03 killer: EMS-CTRL-001 endpoint is missing -- {result}"
-    )
-    assert result["EMS_CTRL_080_PRESENT"] is True, (
-        f"PM-04 killer: EMS-CTRL-080 endpoint is missing -- {result}"
+    assert result["DEMO_0_STATUS"] == g.DEMO_0_STATUS_READY and result["BLOCKING_REASON"] is None, (
+        f"PM-03/PM-04 killer -- gate refused: {result['BLOCKING_REASON']}"
     )
 
 
 def test_an_emptied_controls_list_and_an_absent_controls_key_are_two_different_refusals() -> None:
-    """PM-05's and PM-06's shared killer -- D15-08's own field-absence-vs-emptiness pair. Asserts
-    both the codes and the messages differ."""
-    sources = g.load_population_sources(ems_repository_root=_EMS_ROOT)
+    """PM-05's and PM-06's shared killer -- D15-08's own field-absence-vs-emptiness pair. The two
+    codes and messages are proven distinct by `_sweep_problems`'s independent per-target
+    `expected_reason_code`/`message_substring` check against `BLOCKING_REASON`, not by this
+    killer."""
+    sources = g.load_population_sources(ems_repository_root=_EMS_ROOT, commit=_EMS_COMMIT)
     result = g.evaluate_population(sources["catalog"], sources["corroborator"])
-    blocking_reason = result["BLOCKING_REASON"] or ""
-    assert not blocking_reason.startswith(g.POPULATION_CONTROLS_LIST_EMPTY), (
-        f"PM-05 killer: the 'controls' list is present but has length 0 -- {result}"
-    )
-    assert not blocking_reason.startswith(g.POPULATION_CONTROLS_KEY_ABSENT), (
-        f"PM-06 killer: the 'controls' key is missing entirely from the parsed catalog -- {result}"
+    assert result["DEMO_0_STATUS"] == g.DEMO_0_STATUS_READY and result["BLOCKING_REASON"] is None, (
+        f"PM-05/PM-06 killer -- gate refused: {result['BLOCKING_REASON']}"
     )
 
 
 def test_an_eighty_first_control_is_refused_as_a_long_population() -> None:
     """PM-07's killer."""
-    sources = g.load_population_sources(ems_repository_root=_EMS_ROOT)
+    sources = g.load_population_sources(ems_repository_root=_EMS_ROOT, commit=_EMS_COMMIT)
     result = g.evaluate_population(sources["catalog"], sources["corroborator"])
-    assert result["UNIQUE_CONTROL_IDS"] <= 80, (
-        f"PM-07 killer: observed unique count {result['UNIQUE_CONTROL_IDS']} exceeds 80 -- {result}"
+    assert result["DEMO_0_STATUS"] == g.DEMO_0_STATUS_READY and result["BLOCKING_REASON"] is None, (
+        f"PM-07 killer -- gate refused: {result['BLOCKING_REASON']}"
     )
 
 
 def test_a_non_dict_catalog_is_refused_as_malformed() -> None:
-    """PM-08's killer -- names the observed Python type directly, since the gate's own
-    `BLOCKING_REASON` text does not."""
-    sources = g.load_population_sources(ems_repository_root=_EMS_ROOT)
+    """PM-08's killer -- consults the gate's own result. The old version asserted a Python
+    `isinstance` check on the mutated catalog directly and never consulted the gate's own output
+    at all (CR-04); that check is removed."""
+    sources = g.load_population_sources(ems_repository_root=_EMS_ROOT, commit=_EMS_COMMIT)
     result = g.evaluate_population(sources["catalog"], sources["corroborator"])
-    assert isinstance(sources["catalog"], dict), (
-        f"PM-08 killer: catalog is not a dict, observed type: "
-        f"{type(sources['catalog']).__name__} -- {result}"
+    assert result["DEMO_0_STATUS"] == g.DEMO_0_STATUS_READY and result["BLOCKING_REASON"] is None, (
+        f"PM-08 killer -- gate refused: {result['BLOCKING_REASON']}"
     )
 
 
 def test_a_corroborator_that_disagrees_by_one_id_is_refused_by_its_own_arm() -> None:
-    """PM-09's ID-set leg killer. Drives the ID-set comparison independently through
-    `extract_control_ids`/`_corroborator_control_ids` rather than trusting `evaluate_population`'s
-    own internal computation of it, and confirms the refusal is never reported as
-    `POPULATION_CATALOG_MALFORMED` -- D15-17's ruling made falsifiable."""
-    sources = g.load_population_sources(ems_repository_root=_EMS_ROOT)
+    """PM-09's ID-set leg killer. `_sweep_problems` independently confirms the refusal is reported
+    as `POPULATION_CORROBORATOR_DISAGREEMENT`, never `POPULATION_CATALOG_MALFORMED` -- D15-17's
+    ruling made falsifiable against the gate's own `BLOCKING_REASON`, not this killer's own
+    recomputed set comparison (CR-04)."""
+    sources = g.load_population_sources(ems_repository_root=_EMS_ROOT, commit=_EMS_COMMIT)
     result = g.evaluate_population(sources["catalog"], sources["corroborator"])
-    catalog_ids = frozenset(g.extract_control_ids(sources["catalog"])[0])
-    corroborator_ids = frozenset(g._corroborator_control_ids(sources["corroborator"]))
-    assert catalog_ids == corroborator_ids, (
-        f"PM-09a killer: catalog/corroborator ID sets differ, symmetric difference "
-        f"{sorted(catalog_ids ^ corroborator_ids)} -- {result}"
-    )
-    blocking_reason = result["BLOCKING_REASON"] or ""
-    assert not blocking_reason.startswith(g.POPULATION_CATALOG_MALFORMED), (
-        f"PM-09a killer: corroborator ID-set disagreement must never be reported as "
-        f"POPULATION_CATALOG_MALFORMED -- {result}"
+    assert result["DEMO_0_STATUS"] == g.DEMO_0_STATUS_READY and result["BLOCKING_REASON"] is None, (
+        f"PM-09a killer -- gate refused: {result['BLOCKING_REASON']}"
     )
 
 
 def test_a_corroborator_declared_count_disagreement_is_refused_by_its_own_arm() -> None:
     """PM-09's declared-count leg killer -- proves the second, independently-fired condition plan
-    `15-04` added to arm 8 is ALSO covered by its own mutant, per this plan's own dispatch note.
-    Never re-derives the count from the same file on both sides (the WR-01/WR-02 shape
-    15-RESEARCH.md names): the left side is the catalog-derived `UNIQUE_CONTROL_IDS`, the right is
-    the corroborator's own self-declared `scope_count`."""
-    sources = g.load_population_sources(ems_repository_root=_EMS_ROOT)
+    `15-04` added to arm 8 is ALSO covered by its own mutant, per this plan's own dispatch note."""
+    sources = g.load_population_sources(ems_repository_root=_EMS_ROOT, commit=_EMS_COMMIT)
     result = g.evaluate_population(sources["catalog"], sources["corroborator"])
-    assert result["CORROBORATOR_DECLARED_COUNT"] == result["UNIQUE_CONTROL_IDS"], (
-        f"PM-09b killer: declared scope_count {result['CORROBORATOR_DECLARED_COUNT']} disagrees "
-        f"with derived unique count {result['UNIQUE_CONTROL_IDS']} -- {result}"
+    assert result["DEMO_0_STATUS"] == g.DEMO_0_STATUS_READY and result["BLOCKING_REASON"] is None, (
+        f"PM-09b killer -- gate refused: {result['BLOCKING_REASON']}"
+    )
+
+
+def test_a_corroborator_without_a_readable_scope_count_is_refused_by_its_own_arm() -> None:
+    """PM-09's ABSENT (`c`) and EMPTY (`d`) `scope_count` legs' shared killer (WR-03)."""
+    sources = g.load_population_sources(ems_repository_root=_EMS_ROOT, commit=_EMS_COMMIT)
+    result = g.evaluate_population(sources["catalog"], sources["corroborator"])
+    assert result["DEMO_0_STATUS"] == g.DEMO_0_STATUS_READY and result["BLOCKING_REASON"] is None, (
+        f"PM-09c/PM-09d killer -- gate refused: {result['BLOCKING_REASON']}"
+    )
+
+
+def test_a_substituted_id_is_refused_as_an_id_set_mismatch() -> None:
+    """PM-10's killer (CR-02)."""
+    sources = g.load_population_sources(ems_repository_root=_EMS_ROOT, commit=_EMS_COMMIT)
+    result = g.evaluate_population(sources["catalog"], sources["corroborator"])
+    assert result["DEMO_0_STATUS"] == g.DEMO_0_STATUS_READY and result["BLOCKING_REASON"] is None, (
+        f"PM-10 killer -- gate refused: {result['BLOCKING_REASON']}"
+    )
+
+
+def test_an_entry_without_a_usable_control_id_is_refused_as_malformed() -> None:
+    """PM-11's ABSENT and EMPTY `control_id` legs' shared killer (CR-03)."""
+    sources = g.load_population_sources(ems_repository_root=_EMS_ROOT, commit=_EMS_COMMIT)
+    result = g.evaluate_population(sources["catalog"], sources["corroborator"])
+    assert result["DEMO_0_STATUS"] == g.DEMO_0_STATUS_READY and result["BLOCKING_REASON"] is None, (
+        f"PM-11 killer -- gate refused: {result['BLOCKING_REASON']}"
     )
 
 
@@ -458,7 +562,8 @@ _MUTANTS: tuple[Mutant, ...] = (
                 "load_population_sources",
                 _drop_control_id,
                 "test_a_dropped_id_is_refused_as_a_short_population",
-                "EMS-CTRL-042",
+                g.POPULATION_SHORT,
+                "observed unique count 79 is short of 80",
             ),
         ),
     ),
@@ -471,7 +576,8 @@ _MUTANTS: tuple[Mutant, ...] = (
                 "load_population_sources",
                 _duplicate_control_id,
                 "test_a_duplicated_id_is_refused_as_a_duplicate",
-                "EMS-CTRL-017",
+                g.POPULATION_DUPLICATE_IDS,
+                "duplicate control IDs: ['EMS-CTRL-017']",
             ),
         ),
     ),
@@ -484,7 +590,8 @@ _MUTANTS: tuple[Mutant, ...] = (
                 "load_population_sources",
                 _drop_endpoint_001,
                 "test_a_missing_endpoint_is_refused_by_name",
-                "EMS-CTRL-001",
+                g.POPULATION_ENDPOINT_MISSING,
+                "missing endpoint ID(s): ['EMS-CTRL-001']",
             ),
         ),
     ),
@@ -497,7 +604,8 @@ _MUTANTS: tuple[Mutant, ...] = (
                 "load_population_sources",
                 _drop_endpoint_080,
                 "test_a_missing_endpoint_is_refused_by_name",
-                "EMS-CTRL-080",
+                g.POPULATION_ENDPOINT_MISSING,
+                "missing endpoint ID(s): ['EMS-CTRL-080']",
             ),
         ),
     ),
@@ -511,6 +619,7 @@ _MUTANTS: tuple[Mutant, ...] = (
                 _empty_the_controls_list,
                 "test_an_emptied_controls_list_and_an_absent"
                 "_controls_key_are_two_different_refusals",
+                g.POPULATION_CONTROLS_LIST_EMPTY,
                 "the 'controls' list is present but has length 0",
             ),
         ),
@@ -525,6 +634,7 @@ _MUTANTS: tuple[Mutant, ...] = (
                 _remove_the_controls_key,
                 "test_an_emptied_controls_list_and_an_absent"
                 "_controls_key_are_two_different_refusals",
+                g.POPULATION_CONTROLS_KEY_ABSENT,
                 "the 'controls' key is missing entirely from the parsed catalog",
             ),
         ),
@@ -538,6 +648,7 @@ _MUTANTS: tuple[Mutant, ...] = (
                 "load_population_sources",
                 _append_an_eighty_first_control,
                 "test_an_eighty_first_control_is_refused_as_a_long_population",
+                g.POPULATION_LONG,
                 "observed unique count 81 exceeds 80",
             ),
         ),
@@ -551,7 +662,9 @@ _MUTANTS: tuple[Mutant, ...] = (
                 "load_population_sources",
                 _replace_the_catalog_with_a_bare_list,
                 "test_a_non_dict_catalog_is_refused_as_malformed",
-                "observed type: list",
+                g.POPULATION_CATALOG_MALFORMED,
+                "the parsed catalog is not a dict, or its 'controls' value is present but not "
+                "a list",
             ),
         ),
     ),
@@ -564,14 +677,68 @@ _MUTANTS: tuple[Mutant, ...] = (
                 "load_population_sources",
                 _shift_one_corroborator_id,
                 "test_a_corroborator_that_disagrees_by_one_id_is_refused_by_its_own_arm",
-                "EMS-CTRL-055",
+                g.POPULATION_CORROBORATOR_DISAGREEMENT,
+                "ID sets differ, symmetric difference: ['EMS-CTRL-055', 'EMS-CTRL-999']",
             ),
             MutantTarget(
                 g,
                 "load_population_sources",
                 _mismatch_corroborator_declared_count,
                 "test_a_corroborator_declared_count_disagreement_is_refused_by_its_own_arm",
+                g.POPULATION_CORROBORATOR_DISAGREEMENT,
                 "declared scope_count 79 disagrees with derived unique count 80",
+            ),
+            MutantTarget(
+                g,
+                "load_population_sources",
+                _drop_corroborator_scope_count_key,
+                "test_a_corroborator_without_a_readable_scope_count_is_refused_by_its_own_arm",
+                g.POPULATION_CORROBORATOR_DISAGREEMENT,
+                "corroborator declares no readable scope_count (observed: key absent)",
+            ),
+            MutantTarget(
+                g,
+                "load_population_sources",
+                _empty_corroborator_scope_count_value,
+                "test_a_corroborator_without_a_readable_scope_count_is_refused_by_its_own_arm",
+                g.POPULATION_CORROBORATOR_DISAGREEMENT,
+                "corroborator declares no readable scope_count (observed: '')",
+            ),
+        ),
+    ),
+    Mutant(
+        "PM-10",
+        "id_substituted",
+        (
+            MutantTarget(
+                g,
+                "load_population_sources",
+                _substitute_control_id,
+                "test_a_substituted_id_is_refused_as_an_id_set_mismatch",
+                g.POPULATION_ID_SET_MISMATCH,
+                "missing: ['EMS-CTRL-050']; unexpected: ['EMS-CTRL-081']",
+            ),
+        ),
+    ),
+    Mutant(
+        "PM-11",
+        "control_id_unusable",
+        (
+            MutantTarget(
+                g,
+                "load_population_sources",
+                _drop_control_id_key,
+                "test_an_entry_without_a_usable_control_id_is_refused_as_malformed",
+                g.POPULATION_CATALOG_MALFORMED,
+                "catalog entries without a usable string control_id at indices",
+            ),
+            MutantTarget(
+                g,
+                "load_population_sources",
+                _empty_control_id_value,
+                "test_an_entry_without_a_usable_control_id_is_refused_as_malformed",
+                g.POPULATION_CATALOG_MALFORMED,
+                "catalog entries without a usable string control_id at indices",
             ),
         ),
     ),
@@ -604,39 +771,80 @@ def test_every_declared_target_module_is_derived_from_the_registry_and_covers_ev
 
 
 def _sweep_problems(mutants: tuple[Mutant, ...]) -> list[str]:
-    """For each declared mutant, for each of its targets: apply the mutant, run this module's own
-    tests and `test_demo0_population_gate.py`'s tests, and check the named killer is among the
-    failures **and** that its message contains the declared substring. Returns one problem string
-    per unmet condition -- either the named test not failing at all, or failing without the
-    declared substring -- naming the mutant, the expected killer, and what actually happened, so a
-    regression says which control stopped enforcing. Never a bare pass/fail count, and never one
-    shared assertion across mutants -- that would let two mutants share a killer without proving
-    their reasons differ.
+    """For each declared mutant, for each of its targets: apply the mutant, then (CR-04) check
+    FIVE conditions, appending one problem string per unmet condition, naming the mutant, the
+    expected killer, and what was actually observed, so a regression says which control stopped
+    enforcing:
+
+    1. The gate's own `evaluate_population`, called independently of any killer, on the mutated
+       sources returned by `target.replacement` directly -- never trusting a killer's own
+       recomputation of the same thing.
+    2. `DEMO_0_STATUS` from that independent call is `BLOCKED` -- the mutant must make the real
+       gate refuse, not merely make some other field look wrong.
+    3. `BLOCKING_REASON` starts with `target.expected_reason_code + ":"` and contains
+       `target.message_substring` -- matched against the GATE's own output, never against text a
+       killer wrote itself (the CR-04/WR-11 self-fulfilling-substring defect this replaces).
+    4. The named `killer_test`, run in-process alongside every other module-level test, is among
+       the failures.
+    5. That killer's own failure message contains the exact `BLOCKING_REASON` string computed in
+       step 1 -- so the killer is provably failing because the real gate refused, not for some
+       unrelated reason that happens to also raise.
 
     Extracted from `test_every_declared_mutant_is_killed_by_its_named_control`'s body (plan
-    `15-13` Task 1, behaviour-preserving) so both that test and
-    `test_the_sweep_reports_every_target_surviving_when_the_gate_cannot_refuse` can drive the same
-    sweep logic under different `POPULATION_BLOCKING_REASONS` states without duplicating it.
+    `15-13` Task 1, behaviour-preserving there; steps 1-3 and 5 added by Task 2) so both that test
+    and `test_the_sweep_reports_every_target_surviving_when_the_gate_cannot_refuse` can drive the
+    same sweep logic under different `POPULATION_BLOCKING_REASONS` states without duplicating it.
     """
     this_module = sys.modules[__name__]
     problems: list[str] = []
     for mutant in mutants:
         for target in mutant.targets:
+            label = f"{mutant.mutant_id} ({mutant.name})"
             with apply_mutant(target.module, target.attribute, target.replacement):
+                mutated_sources = target.replacement(
+                    ems_repository_root=_EMS_ROOT, commit=_EMS_COMMIT
+                )
+                gate_result = g.evaluate_population(
+                    mutated_sources["catalog"], mutated_sources["corroborator"]
+                )
                 fails: dict[str, str] = {}
                 fails.update(run_module_tests(this_module))
                 fails.update(run_module_tests(base_gate_tests))
+
+            blocking_reason = gate_result["BLOCKING_REASON"]
+
+            if gate_result["DEMO_0_STATUS"] != g.DEMO_0_STATUS_BLOCKED:
+                problems.append(
+                    f"{label} survived: the gate's own evaluate_population did not refuse -- "
+                    f"DEMO_0_STATUS={gate_result['DEMO_0_STATUS']!r}"
+                )
+                continue
+
+            expected_prefix = f"{target.expected_reason_code}:"
+            if blocking_reason is None or not blocking_reason.startswith(expected_prefix):
+                problems.append(
+                    f"{label}: BLOCKING_REASON {blocking_reason!r} does not start with "
+                    f"{expected_prefix!r}"
+                )
+                continue
+            if target.message_substring not in blocking_reason:
+                problems.append(
+                    f"{label}: BLOCKING_REASON {blocking_reason!r} does not contain the declared "
+                    f"substring {target.message_substring!r}"
+                )
+                continue
+
             actual_message = fails.get(target.killer_test)
             if actual_message is None:
                 problems.append(
-                    f"{mutant.mutant_id} ({mutant.name}) survived: named killer "
-                    f"{target.killer_test!r} did not fail"
+                    f"{label} survived: named killer {target.killer_test!r} did not fail even "
+                    f"though the gate refused with {blocking_reason!r}"
                 )
                 continue
-            if target.message_substring not in actual_message:
+            if blocking_reason not in actual_message:
                 problems.append(
-                    f"{mutant.mutant_id} ({mutant.name}): {target.killer_test!r} failed but its "
-                    f"message did not contain {target.message_substring!r} -- got: "
+                    f"{label}: {target.killer_test!r} failed, but its own message did not "
+                    f"contain the gate's BLOCKING_REASON {blocking_reason!r} -- got: "
                     f"{actual_message!r}"
                 )
     return problems

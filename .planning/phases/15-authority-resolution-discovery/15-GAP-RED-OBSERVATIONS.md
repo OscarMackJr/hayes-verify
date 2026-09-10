@@ -1387,3 +1387,91 @@ AssertionError: identity mutant (a no-op) unexpectedly made a killer fail: {'tes
 sense (nothing changed in `demo0_population_gate.py` that it observes failing), it is the guard
 WR-11/OF-1 asked for, and this probe is its own non-vacuity demonstration per the plan's Step C
 item 3.
+
+### Task 2 — CR-04 GREEN: gate-observing killers, reason-code-checked sweep, new mutants
+
+**Step G — the proof that the harness now goes RED against a disabled gate, recorded verbatim.**
+After every killer was rewritten to fail on the gate's own `DEMO_0_STATUS`/`BLOCKING_REASON`, and
+`_sweep_problems` was rewritten to check each target's `expected_reason_code` and
+`message_substring` independently against the gate's own `BLOCKING_REASON` (never a killer's own
+message), the reviewer's same probe was re-run in process:
+
+```
+$ ./.venv/Scripts/python.exe -c "
+import sys
+sys.path.insert(0, 'tests')
+import test_demo0_population_gate_mutation_kills as m
+from hayes_verify import demo0_population_gate as g
+
+with m.apply_mutant(g, 'POPULATION_BLOCKING_REASONS', ()):
+    problems = m._sweep_problems(m._MUTANTS)
+
+total_targets = sum(len(mutant.targets) for mutant in m._MUTANTS)
+print('total_targets', total_targets)
+print('problems reported (surviving):', len(problems))
+for p in problems:
+    print(' -', p)
+"
+total_targets 15
+problems reported (surviving): 15
+ - PM-01 (id_dropped) survived: the gate's own evaluate_population did not refuse -- DEMO_0_STATUS='READY_FOR_SPECIFICATION'
+ - PM-02 (id_duplicated) survived: the gate's own evaluate_population did not refuse -- DEMO_0_STATUS='READY_FOR_SPECIFICATION'
+ - PM-03 (endpoint_001_missing) survived: the gate's own evaluate_population did not refuse -- DEMO_0_STATUS='READY_FOR_SPECIFICATION'
+ - PM-04 (endpoint_080_missing) survived: the gate's own evaluate_population did not refuse -- DEMO_0_STATUS='READY_FOR_SPECIFICATION'
+ - PM-05 (controls_list_emptied) survived: the gate's own evaluate_population did not refuse -- DEMO_0_STATUS='READY_FOR_SPECIFICATION'
+ - PM-06 (controls_key_absent) survived: the gate's own evaluate_population did not refuse -- DEMO_0_STATUS='READY_FOR_SPECIFICATION'
+ - PM-07 (population_too_long) survived: the gate's own evaluate_population did not refuse -- DEMO_0_STATUS='READY_FOR_SPECIFICATION'
+ - PM-08 (malformed_shape) survived: the gate's own evaluate_population did not refuse -- DEMO_0_STATUS='READY_FOR_SPECIFICATION'
+ - PM-09 (corroborator_disagrees) survived: the gate's own evaluate_population did not refuse -- DEMO_0_STATUS='READY_FOR_SPECIFICATION'
+ - PM-09 (corroborator_disagrees) survived: the gate's own evaluate_population did not refuse -- DEMO_0_STATUS='READY_FOR_SPECIFICATION'
+ - PM-09 (corroborator_disagrees) survived: the gate's own evaluate_population did not refuse -- DEMO_0_STATUS='READY_FOR_SPECIFICATION'
+ - PM-09 (corroborator_disagrees) survived: the gate's own evaluate_population did not refuse -- DEMO_0_STATUS='READY_FOR_SPECIFICATION'
+ - PM-10 (id_substituted) survived: the gate's own evaluate_population did not refuse -- DEMO_0_STATUS='READY_FOR_SPECIFICATION'
+ - PM-11 (control_id_unusable) survived: the gate's own evaluate_population did not refuse -- DEMO_0_STATUS='READY_FOR_SPECIFICATION'
+ - PM-11 (control_id_unusable) survived: the gate's own evaluate_population did not refuse -- DEMO_0_STATUS='READY_FOR_SPECIFICATION'
+```
+
+Now every one of the 15 declared targets (9 mutants, PM-09 carrying 4, PM-11 carrying 2) is
+reported surviving with the gate's refusal machinery disabled -- CR-04 closed: a disabled gate can
+no longer hide behind a killer that only checked a derived field.
+
+**The post-fix green run of the meta-test itself:**
+
+```
+$ ./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_population_gate_mutation_kills.py --basetemp=.pytest-temp -k "cannot_refuse"
+.                                                                        [100%]
+1 passed, 17 deselected in 0.64s
+```
+
+**The full file, except the ledger pin (Task 3's own scope), green:**
+
+```
+$ ./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_population_gate_mutation_kills.py --basetemp=.pytest-temp -k "not ledger_matches"
+.................                                                        [100%]
+17 passed, 1 deselected in 4.41s
+```
+
+**The nine `PM-NN -> BLOCKING_REASON` transcripts used to set every target's `expected_reason_code`
+and `message_substring` in the registry (never predicted), captured in process before the
+registry was written, one line per target (15 total):**
+
+```
+PM-01 -> BLOCKED | POPULATION_SHORT: observed unique count 79 is short of 80
+PM-02 -> BLOCKED | POPULATION_DUPLICATE_IDS: duplicate control IDs: ['EMS-CTRL-017']
+PM-03 -> BLOCKED | POPULATION_ENDPOINT_MISSING: missing endpoint ID(s): ['EMS-CTRL-001']
+PM-04 -> BLOCKED | POPULATION_ENDPOINT_MISSING: missing endpoint ID(s): ['EMS-CTRL-080']
+PM-05 -> BLOCKED | POPULATION_CONTROLS_LIST_EMPTY: the 'controls' list is present but has length 0
+PM-06 -> BLOCKED | POPULATION_CONTROLS_KEY_ABSENT: the 'controls' key is missing entirely from the parsed catalog
+PM-07 -> BLOCKED | POPULATION_LONG: observed unique count 81 exceeds 80
+PM-08 -> BLOCKED | POPULATION_CATALOG_MALFORMED: the parsed catalog is not a dict, or its 'controls' value is present but not a list
+PM-09a -> BLOCKED | POPULATION_CORROBORATOR_DISAGREEMENT: catalog/corroborator disagreement -- ID sets differ, symmetric difference: ['EMS-CTRL-055', 'EMS-CTRL-999']
+PM-09b -> BLOCKED | POPULATION_CORROBORATOR_DISAGREEMENT: catalog/corroborator disagreement -- declared scope_count 79 disagrees with derived unique count 80
+PM-09c -> BLOCKED | POPULATION_CORROBORATOR_DISAGREEMENT: catalog/corroborator disagreement -- corroborator declares no readable scope_count (observed: key absent)
+PM-09d -> BLOCKED | POPULATION_CORROBORATOR_DISAGREEMENT: catalog/corroborator disagreement -- corroborator declares no readable scope_count (observed: '')
+PM-10 -> BLOCKED | POPULATION_ID_SET_MISMATCH: missing: ['EMS-CTRL-050']; unexpected: ['EMS-CTRL-081']
+PM-11a -> BLOCKED | POPULATION_CATALOG_MALFORMED: catalog entries without a usable string control_id at indices [49]
+PM-11b -> BLOCKED | POPULATION_CATALOG_MALFORMED: catalog entries without a usable string control_id at indices [49]
+```
+
+`tests/test_demo0_population_gate.py` (10 tests) and `tests/test_portfolio_enforced_claim_gate.py`
+(14 tests) both remain green after these changes, confirmed separately.

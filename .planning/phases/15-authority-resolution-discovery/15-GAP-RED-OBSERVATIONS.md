@@ -3194,3 +3194,189 @@ Command: `./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_source_classi
 D15-19 (option C) is unchanged: an activation record is consulted only on the row that would
 otherwise be `PUBLISHED`, never on the draft-named, untracked, or tracked-but-modified `CANDIDATE`
 rows above it.
+
+## Plan 15-22
+
+### Task 1 -- GC-WR-02 reader-backed layer
+
+**The resolver is a new API (`classify_source_with_activation_record` does not exist before this
+plan), so a pre-fix behavioural RED is impossible here -- override rule 7's own exception.** Step A
+(the contract) and Step B (the three behavioural tests, run green) were built together, exactly as
+the plan's own action block orders them; Step C below is where the genuine REDs live, captured by
+neutralising the resolver's own controls one at a time against a scratchpad harness, never against
+the tracked module.
+
+**Step B: the three behavioural tests, green.** Command:
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_authority_record.py --basetemp=.pytest-temp -k "reader_backed_resolver"`
+
+```
+...                                                                      [100%]
+3 passed, 16 deselected in 5.47s
+```
+
+`3 passed, 16 deselected` confirms the selector picked exactly
+`test_the_reader_backed_resolver_activates_only_a_committed_record_bound_to_the_source`,
+`test_the_reader_backed_resolver_refuses_a_self_naming_absent_or_escaping_record_path`, and
+`test_the_reader_backed_resolver_never_raises_a_candidate_row_d15_19` -- no more, no fewer, at
+this point in the plan (before Task 2's `test_only_the_reader_backed_resolver_supplies_activation_
+facts` exists; that test's own name also contains the substring `reader_backed_resolver`, so this
+same selector reports `4 passed` once Task 2 lands -- recorded as a Rule 10 measurement correction
+in `15-22-SUMMARY.md`, not a defect in either test).
+
+**Measurement correction (Rule 10): `core.autocrlf`.** The scratch-repository helper's first draft
+left `core.autocrlf` at its ambient value and every leg of
+`test_the_reader_backed_resolver_activates_only_a_committed_record_bound_to_the_source` failed --
+a freshly committed, byte-identical file read `modified: True` immediately after commit. Measured
+cause: this machine's `--system` gitconfig carries `core.autocrlf=true`; the reader's own
+`path_git_state` forces `GIT_CONFIG_NOSYSTEM=1` on its `status` call (closing off that system
+config), while the scratch helper's own `add`/`commit` calls ran with no such override and
+therefore saw the ambient `true` -- an asymmetry between how the file was staged and how its
+status was later read. `_init_scratch_repository` now sets repository-level `core.autocrlf=false`
+immediately after `git init`, read identically by both call sites regardless of
+`GIT_CONFIG_NOSYSTEM`. Reproduced directly, outside pytest, before and after the fix:
+
+```
+# before the fix (ambient core.autocrlf, no repository-level override)
+{'path': 'registry/source.json', ..., 'modified': True, ...}
+{'path': 'records/activation.json', ..., 'modified': True, ...}
+
+# after the fix (core.autocrlf=false set at the repository level)
+{'path': 'registry/source.json', ..., 'modified': False, ...}
+{'path': 'records/activation.json', ..., 'modified': False, ...}
+```
+
+This is a scratch-fixture correction, not a change to `classify_source_with_activation_record`
+itself, `published_activation_record`, or any D15 decision.
+
+### Task 1 -- Step C: neutralised-control REDs (scratchpad harness, never committed)
+
+Command: `./.venv/Scripts/python.exe "<scratchpad>/step_c_neutralised.py"`. The harness imports the
+real `hayes_verify.demo0_authority_record` and `hayes_verify.demo0_source_classifier` modules,
+monkeypatches module attributes in-process (plain attribute assignment, restored in a `finally`
+block), and calls the resolver directly against scratch git repositories under a throwaway
+`tempfile.mkdtemp()` directory -- never `../ems`, never this repository, never a tracked path.
+
+**(1) Caller-supplied facts restored -- the CR-06 residual shape itself.** `path_git_state` faked
+to return a fabricated PUBLISHED-shaped state (with `"path"` set) for `"no/such/record.json"`
+only; `read_blob_bytes_at` faked to return JSON binding that path to the source, for that path
+only. The `"no/such/record.json"` leg (real test assertion: `PUBLISHED`) then reads `ACTIVATED`:
+
+```
+Neutralisation 1 -- 'no/such/record.json' leg: FAILED under neutralisation (AssertionError): a
+nonexistent record path with caller-fabricated facts reached 'ACTIVATED': {'classification':
+'ACTIVATED', 'reason': 'SOURCE_ACTIVATED_BY_PUBLISHED_RECORD', 'facts': {'exists': True,
+'tracked': True, 'modified': False, 'ignored': False, 'draft_named': False, 'read_failed': False}}
+```
+
+Non-vacuous: this is exactly the residual the reader-backed resolver exists to close -- if the
+reader itself could be made to lie, the resolver has no independent defence against it, because
+its own correctness rests on the reader's own correctness, never on a second, redundant check of
+the same facts.
+
+**Escaping-path legs under neutralisation (1), defence-in-depth probe.** The same fakes, scoped to
+each escaping path in turn (`"../outside.json"`, `"/abs.json"`, `"a\x00b.json"`), left every leg
+at `PUBLISHED` -- unflipped:
+
+```
+    escaping path '../outside.json' under neutralisation 1: PUBLISHED
+    escaping path '/abs.json' under neutralisation 1: PUBLISHED
+    escaping path 'a\x00b.json' under neutralisation 1: PUBLISHED
+  Neutralisation 1 -- escaping-path legs (defence-in-depth probe): PASSED under neutralisation
+(VACUOUS)
+```
+
+Because the resolver's own step 2 refuses an escaping `activation_record_path` via
+`is_repository_relative_path` before `path_git_state`/`read_blob_bytes_at` are ever called for
+that path, neither fake is ever consulted for these three legs -- confirmed disclosed as
+defence-in-depth (a second, independent layer neutralisation (1) does not reach), not claimed as
+a RED for these three legs.
+
+**(2) Self-naming, defence in depth -- both refusals removed together.** A scratch copy of the
+resolver's own Step A lacking the self-naming half of its step-2 guard (only the
+repository-relative check remains), together with a scratch copy of
+`published_activation_record` lacking `activation_record_path == source_path` (every other
+refusal -- dict checks, `activated_source_path` match, `is_repository_relative_path`, git-state
+path binding -- left intact). The self-naming leg (real test assertion: `PUBLISHED`) then reads
+`ACTIVATED`:
+
+```
+Neutralisation 2 -- self-naming leg (resolver + classifier refusals both removed): FAILED under
+neutralisation (AssertionError): a record naming itself, with both refusals removed, reached
+'ACTIVATED': {'classification': 'ACTIVATED', 'reason': 'SOURCE_ACTIVATED_BY_PUBLISHED_RECORD',
+'facts': {'exists': True, 'tracked': True, 'modified': False, 'ignored': False, 'draft_named':
+False, 'read_failed': False}}
+```
+
+Non-vacuous: with both the resolver's and the classifier's own self-naming refusals removed
+together, a file that names itself as its own activation record reaches `ACTIVATED` -- proving
+neither refusal is redundant scaffolding around a defence the other already provides.
+
+**Escaping-path legs under neutralisation (2), defence-in-depth probe.** The same two scratch
+copies, driven against each escaping path in turn, left every leg at `PUBLISHED` -- unflipped:
+
+```
+    escaping path '../outside.json' under neutralisation 2: PUBLISHED
+    escaping path '/abs.json' under neutralisation 2: PUBLISHED
+    escaping path 'a\x00b.json' under neutralisation 2: PUBLISHED
+  Neutralisation 2 -- escaping-path legs (defence-in-depth probe): PASSED under neutralisation
+(VACUOUS)
+```
+
+`is_repository_relative_path` itself was untouched by neutralisation (2) (only the self-naming
+equality check was removed, in both the resolver's copy and the classifier's copy), so the
+escaping legs are refused by that unrelated, still-intact confinement check -- disclosed as
+defence-in-depth, not claimed as a RED for these three legs. Combined with neutralisation (1)'s
+identical result, no single one of this plan's three named neutralisations flips any escaping-path
+leg -- WR-08's confinement check (`is_repository_relative_path`, inherited from the reader's own
+`_path_is_repository_relative` via plan 15-21's drift-guarded copy) is a third, independent layer
+this plan does not itself add and does not need to re-prove.
+
+**(3) D15-19 placement -- activation-first wrapper on `classify_source`.**
+`demo0_source_classifier.classify_source` replaced module-wide with `gc_probe_a.py:229-236`'s own
+activation-first wrapper (checks `activation_record`/`activation_record_git_state` before any of
+the six git-state facts, short-circuiting to `ACTIVATED` if `published_activation_record` agrees).
+Because `classify_from_git_state`'s own call to `classify_source` resolves the name against its
+defining module's globals at call time, this module-level replacement is honoured even though the
+resolver calls `classify_from_git_state` via an import -- confirmed directly: all three CANDIDATE
+legs (draft-named, untracked, tracked-but-modified), each with a valid committed record bound to
+the source, read `ACTIVATED` instead:
+
+```
+Neutralisation 3 -- draft-named leg: FAILED under neutralisation (AssertionError): draft: with
+activation hoisted above rows 1-6, reached 'ACTIVATED': {'classification': 'ACTIVATED', 'reason':
+'SOURCE_ACTIVATED_BY_PUBLISHED_RECORD', 'facts': {}}
+Neutralisation 3 -- untracked leg: FAILED under neutralisation (AssertionError): untracked: with
+activation hoisted above rows 1-6, reached 'ACTIVATED': {'classification': 'ACTIVATED', 'reason':
+'SOURCE_ACTIVATED_BY_PUBLISHED_RECORD', 'facts': {}}
+Neutralisation 3 -- modified leg: FAILED under neutralisation (AssertionError): modified: with
+activation hoisted above rows 1-6, reached 'ACTIVATED': {'classification': 'ACTIVATED', 'reason':
+'SOURCE_ACTIVATED_BY_PUBLISHED_RECORD', 'facts': {}}
+```
+
+Non-vacuous: with the activation check hoisted above every other row, all three rows this plan's
+D15-19 re-verification exists to protect are reachable to `ACTIVATED` -- proving D15-19's own
+row-7-only placement in `classify_source` (unchanged by this plan, re-verified by
+`test_the_reader_backed_resolver_never_raises_a_candidate_row_d15_19`) is load-bearing, not a
+restatement of something the resolver would enforce on its own regardless of where the check sat.
+
+**Untouched-file proof.** `src/hayes_verify/demo0_authority_record.py`,
+`tests/test_demo0_authority_record.py`, and `src/hayes_verify/demo0_source_classifier.py`
+measured by size and sha256 prefix immediately before and immediately after the harness ran:
+
+| File | Before | After |
+|---|---|---|
+| `src/hayes_verify/demo0_authority_record.py` | 29873 bytes, `8a030108c159845e` | 29873 bytes, `8a030108c159845e` |
+| `tests/test_demo0_authority_record.py` | 43411 bytes, `c1d5a4c2a175048e` | 43411 bytes, `c1d5a4c2a175048e` |
+| `src/hayes_verify/demo0_source_classifier.py` | 30855 bytes, `2fd31be21a50675d` | 30855 bytes, `2fd31be21a50675d` |
+
+Identical both times -- the harness only imports and monkeypatches in-process module attributes,
+restored in each `finally` block, and never writes to any tracked path. All three files already
+carried this plan's own uncommitted Task 1 edits at the time the harness ran (the resolver
+function and the three behavioural tests), so this is a byte-exact before/after comparison,
+strictly stronger than `git diff --quiet` alone (which needs a pre-existing clean-against-HEAD
+baseline this plan's own edits do not yet provide at harness time).
+
+**Step D: verify.** `./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_authority_record.py --basetemp=.pytest-temp`
+-> `19 passed` (16 pre-existing plus the 3 new). Ruff clean on both edited files. Line-length gate
+(8 passed) and enforced-claim gate (14 passed) both green.
+`git diff --quiet -- generated/demo/demo_0_authority_record.json` exits 0.

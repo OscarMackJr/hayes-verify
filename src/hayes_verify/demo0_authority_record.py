@@ -16,6 +16,21 @@ cited source path), `demo0_population_gate.evaluate_authoritative_population`, a
 value except `SCHEMA_VERSION` and the declared `CITED_SOURCE_PATHS` constant (audited by hand, see
 below, but every fact *about* each cited path is still measured).
 
+**GC-WR-02 (reader-backed layer): `classify_source_with_activation_record` is this module's
+fifth composed function, and the only production producer of activation facts.** It reads an
+activation record's git state via `path_git_state` and its committed blob content via
+`read_blob_bytes_at` at the resolved HEAD commit -- never from a caller-supplied dict -- closing
+15-REVIEW.md's CR-06 residual (T-15-337) at the reader-backed layer, gap-closure plan `15-22`.
+`build_authority_record` never calls it: D15-09 records that no published activation record
+exists today, so `_source_ledger` and `_discovered_path_classifications` pass no activation
+arguments to `classify_from_git_state`, and the `ACTIVATED` partition over the real source
+ledger stays empty
+(`tests/test_demo0_source_classifier.py::test_the_activated_partition_is_empty_over_the_real_
+source_ledger`). The AST guard pinning it, and this module's own internal forwarding, as the
+only call sites that may ever supply these facts is
+`tests/test_demo0_authority_record.py::test_only_the_reader_backed_resolver_supplies_activation_
+facts`.
+
 **CR-05 / GC-WR-01: population authority is blob-only, read by the gate itself, and the record
 says so.** D15-01: "Authority *always* comes from the blob. Tree content is recorded as
 `CANDIDATE` and never trusted as authority." This builder no longer loads population sources or
@@ -86,6 +101,8 @@ from hayes_verify.demo0_component_discovery import DECLARED_COMPONENTS, discover
 from hayes_verify.demo0_git_reader import (
     RECORDED_EMS_PIN,
     path_git_state,
+    read_blob_bytes_at,
+    resolve_head_commit,
     resolve_repository_identity,
 )
 from hayes_verify.demo0_population_gate import (
@@ -95,6 +112,7 @@ from hayes_verify.demo0_population_gate import (
 from hayes_verify.demo0_source_classifier import (
     classify_from_git_state,
     eligibility_authority_admission,
+    is_repository_relative_path,
 )
 
 SCHEMA_VERSION: Final[str] = "1.0.0"
@@ -205,6 +223,73 @@ def _content_declared_status(
         return value if isinstance(value, str) else None
 
     return None
+
+
+def classify_source_with_activation_record(
+    source_path: str, *, activation_record_path: str, repository_root: Path
+) -> dict:
+    """GC-WR-02's reader-backed closer of 15-REVIEW.md's CR-06 residual (T-15-337): the only
+    production producer of activation facts. `published_activation_record` (`demo0_source_
+    classifier.py`) is pure and trusts whatever `record` / `record_git_state` its caller supplies
+    -- this function is that impure caller, and the only one. It obtains the activation record's
+    own git state from `path_git_state`, and its content from the committed blob at the resolved
+    HEAD commit (D15-01: authority always comes from the blob, never the working tree) -- never
+    from a caller-supplied dict.
+
+    In order:
+    1. `source_state = path_git_state(source_path, repository_root=repository_root)`.
+    2. If `activation_record_path` is not repository-relative (`is_repository_relative_path`,
+       GC-WR-02/WR-08 confinement -- refuses empty, non-`str`, absolute, drive-anchored,
+       UNC-rooted, `..`-escaping, or NUL-carrying), or names `source_path` itself (a file cannot
+       be its own activation authority), the record is never read at all: returns
+       `classify_from_git_state(source_path, source_state)` with no activation arguments.
+    3. Otherwise `record_state = path_git_state(activation_record_path,
+       repository_root=repository_root)` -- the record's own measured git state.
+    4. `head = resolve_head_commit(repository_root=repository_root)`. The record's content stays
+       `None` unless `head["commit"]` resolved and `read_blob_bytes_at(head["commit"],
+       activation_record_path, repository_root=repository_root)` returns bytes that `json.loads`
+       parses into a `dict`. A malformed or non-JSON blob (`ValueError`, which
+       `json.JSONDecodeError` subclasses, or `UnicodeDecodeError`) is caught into `None` --
+       never raised, and never read as an empty-but-valid record.
+    5. Returns `classify_from_git_state(source_path, source_state,
+       activation_record=<dict or None>, activation_record_git_state=record_state)`.
+
+    `build_authority_record` never calls this function: D15-09 records that no published
+    activation record exists today, so the `ACTIVATED` partition over the real source ledger
+    stays empty regardless. `tests/test_demo0_authority_record.py` names the three behavioural
+    tests: `::test_the_reader_backed_resolver_activates_only_a_committed_record_bound_to_the_
+    source`, `::test_the_reader_backed_resolver_refuses_a_self_naming_absent_or_escaping_record_
+    path`, and `::test_the_reader_backed_resolver_never_raises_a_candidate_row_d15_19` (D15-19
+    re-verified through this resolver)."""
+    source_state = path_git_state(source_path, repository_root=repository_root)
+
+    if not is_repository_relative_path(activation_record_path) or (
+        activation_record_path == source_path
+    ):
+        return classify_from_git_state(source_path, source_state)
+
+    record_state = path_git_state(activation_record_path, repository_root=repository_root)
+
+    head = resolve_head_commit(repository_root=repository_root)
+    activation_record: dict | None = None
+    if head["commit"] is not None:
+        blob = read_blob_bytes_at(
+            head["commit"], activation_record_path, repository_root=repository_root
+        )
+        if blob is not None:
+            try:
+                parsed = json.loads(blob)
+            except (ValueError, UnicodeDecodeError):
+                parsed = None
+            if isinstance(parsed, dict):
+                activation_record = parsed
+
+    return classify_from_git_state(
+        source_path,
+        source_state,
+        activation_record=activation_record,
+        activation_record_git_state=record_state,
+    )
 
 
 def _source_ledger(*, hayes_repository_root: Path, ems_repository_root: Path) -> list[dict]:

@@ -25,7 +25,9 @@ from __future__ import annotations
 
 import copy
 import json
+import subprocess
 from pathlib import Path
+from typing import Final
 
 import pytest
 from jsonschema import Draft202012Validator
@@ -555,3 +557,318 @@ def test_every_collection_in_the_record_is_deterministically_ordered() -> None:
             component["discovered_paths"],
             label=f"component_inventory[{component['spec_item']}].discovered_paths",
         )
+
+
+# ---------------------------------------------------------------------------------------------
+# Plan 15-22 (GC-WR-02, reader-backed layer): classify_source_with_activation_record
+# ---------------------------------------------------------------------------------------------
+
+_SCRATCH_WRITE_CONFIG: Final[tuple[str, ...]] = (
+    "-c",
+    "user.name=s",
+    "-c",
+    "user.email=s@invalid",
+    "-c",
+    "core.hooksPath=",
+    "-c",
+    "commit.gpgsign=false",
+)
+
+
+def _init_scratch_repository(base: Path, name: str = "scratch") -> Path:
+    """A throwaway git repository under pytest's own `tmp_path` -- never `../ems`, never this
+    repository -- copy-and-scoped from `tests/test_demo0_git_reader.py::_scratch_repository`
+    (never imported: this module's own git writes must not depend on that file's fixtures).
+
+    Sets repository-level `core.autocrlf=false`, unlike that sibling helper's own `true` (which
+    deliberately reproduces a racy-index symptom for a different test). Measured on this machine:
+    this repository's ambient `--system` gitconfig carries `core.autocrlf=true`; the reader's own
+    `path_git_state` forces `GIT_CONFIG_NOSYSTEM=1` on its `status` call (closing off that system
+    config) while this helper's own `add`/`commit` calls run with no such override and therefore
+    see the ambient `true` -- an asymmetry that made a freshly committed, byte-identical file read
+    `modified: True` immediately after commit. An explicit repository-level `false` is read
+    identically by both call sites regardless of `GIT_CONFIG_NOSYSTEM`, closing the asymmetry."""
+    root = base / name
+    root.mkdir()
+    subprocess.run(
+        ["git", "-c", "init.defaultBranch=main", "init", str(root)],
+        check=True,
+        capture_output=True,
+    )
+    subprocess.run(
+        ["git", "-C", str(root), "config", "core.autocrlf", "false"],
+        check=True,
+        capture_output=True,
+    )
+    return root
+
+
+def _scratch_commit(root: Path, relative_path: str, content: str, message: str) -> None:
+    """Writes `content` to `relative_path` under `root` and commits it, with `-c user.name=s -c
+    user.email=s@invalid -c core.hooksPath= -c commit.gpgsign=false`, per this plan's own
+    standing rules -- the only write path this section's tests use."""
+    full_path = root / relative_path
+    full_path.parent.mkdir(parents=True, exist_ok=True)
+    full_path.write_text(content, encoding="utf-8")
+    subprocess.run(
+        ["git", "-C", str(root), *_SCRATCH_WRITE_CONFIG, "add", relative_path],
+        check=True,
+        capture_output=True,
+    )
+    subprocess.run(
+        ["git", "-C", str(root), *_SCRATCH_WRITE_CONFIG, "commit", "-m", message],
+        check=True,
+        capture_output=True,
+    )
+
+
+_SOURCE_PATH: Final[str] = "registry/source.json"
+_RECORD_PATH: Final[str] = "records/activation.json"
+
+
+def _baseline_record_content(
+    source_path: str = _SOURCE_PATH, record_path: str = _RECORD_PATH
+) -> str:
+    return json.dumps(
+        {"activation_record_path": record_path, "activated_source_path": source_path}
+    )
+
+
+def _baseline_scratch_repository(base: Path, name: str = "baseline") -> Path:
+    """A scratch repository holding `registry/source.json` (committed, clean) and
+    `records/activation.json` (committed, clean, bound to the source) -- this section's own
+    `<behavior>`-specified baseline, used by every leg unless a leg says otherwise."""
+    root = _init_scratch_repository(base, name)
+    _scratch_commit(root, _SOURCE_PATH, '{"k": "v"}\n', "source")
+    _scratch_commit(root, _RECORD_PATH, _baseline_record_content() + "\n", "record")
+    return root
+
+
+def test_the_reader_backed_resolver_activates_only_a_committed_record_bound_to_the_source(
+    monkeypatch, tmp_path
+) -> None:
+    """GC-WR-02 (reader-backed layer): the only impure producer of activation facts,
+    `classify_source_with_activation_record`, reads the record's git state and committed blob
+    content from the repository itself, never from a caller-supplied dict. Legs (a)-(d) are this
+    section's own `<behavior>`; leg (e) spies on the module's own `read_blob_bytes_at` and on
+    `Path.open`/`Path.read_text` to prove the record's content is read from the blob, never the
+    working tree."""
+    # (a) baseline: committed, clean record bound to a committed, clean source -> ACTIVATED.
+    root_a = _baseline_scratch_repository(tmp_path, "leg_a")
+    result_a = demo0_authority_record.classify_source_with_activation_record(
+        _SOURCE_PATH, activation_record_path=_RECORD_PATH, repository_root=root_a
+    )
+    assert result_a["classification"] == "ACTIVATED", result_a
+    assert result_a["reason"] == "SOURCE_ACTIVATED_BY_PUBLISHED_RECORD", result_a
+
+    # (b) committed record naming another source -> PUBLISHED.
+    root_b = _init_scratch_repository(tmp_path, "leg_b")
+    _scratch_commit(root_b, _SOURCE_PATH, '{"k": "v"}\n', "source")
+    other_record = json.dumps(
+        {"activation_record_path": _RECORD_PATH, "activated_source_path": "registry/other.json"}
+    )
+    _scratch_commit(root_b, _RECORD_PATH, other_record + "\n", "record")
+    result_b = demo0_authority_record.classify_source_with_activation_record(
+        _SOURCE_PATH, activation_record_path=_RECORD_PATH, repository_root=root_b
+    )
+    assert result_b["classification"] == "PUBLISHED", result_b
+
+    # (c) the committed record modified in the working tree -> PUBLISHED (the record's own state
+    # is not PUBLISHED, even though the resolver's blob read still sees the committed content).
+    root_c = _baseline_scratch_repository(tmp_path, "leg_c")
+    (root_c / _RECORD_PATH).write_text(_baseline_record_content() + "\nmodified\n", "utf-8")
+    result_c = demo0_authority_record.classify_source_with_activation_record(
+        _SOURCE_PATH, activation_record_path=_RECORD_PATH, repository_root=root_c
+    )
+    assert result_c["classification"] == "PUBLISHED", result_c
+
+    # (d) an untracked record file -> PUBLISHED (no blob exists at HEAD for that path).
+    root_d = _init_scratch_repository(tmp_path, "leg_d")
+    _scratch_commit(root_d, _SOURCE_PATH, '{"k": "v"}\n', "source")
+    record_full_path = root_d / _RECORD_PATH
+    record_full_path.parent.mkdir(parents=True, exist_ok=True)
+    record_full_path.write_text(_baseline_record_content() + "\n", encoding="utf-8")
+    result_d = demo0_authority_record.classify_source_with_activation_record(
+        _SOURCE_PATH, activation_record_path=_RECORD_PATH, repository_root=root_d
+    )
+    assert result_d["classification"] == "PUBLISHED", result_d
+
+    # (e) spies: read_blob_bytes_at called exactly once, at HEAD, for the record path; the
+    # record path is never opened from the working tree.
+    root_e = _baseline_scratch_repository(tmp_path, "leg_e")
+    read_blob_calls: list[tuple[str, str]] = []
+    real_read_blob_bytes_at = demo0_authority_record.read_blob_bytes_at
+
+    def _spy_read_blob_bytes_at(commit, path, *, repository_root):
+        read_blob_calls.append((commit, path))
+        return real_read_blob_bytes_at(commit, path, repository_root=repository_root)
+
+    monkeypatch.setattr(demo0_authority_record, "read_blob_bytes_at", _spy_read_blob_bytes_at)
+
+    tree_opens: list[str] = []
+    real_path_open = Path.open
+    real_path_read_text = Path.read_text
+
+    def _touches_record(path_obj: Path) -> bool:
+        return str(path_obj).replace("\\", "/").endswith(_RECORD_PATH)
+
+    def _spy_path_open(self, *args, **kwargs):
+        if _touches_record(self):
+            tree_opens.append(str(self))
+        return real_path_open(self, *args, **kwargs)
+
+    def _spy_path_read_text(self, *args, **kwargs):
+        if _touches_record(self):
+            tree_opens.append(str(self))
+        return real_path_read_text(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", _spy_path_open)
+    monkeypatch.setattr(Path, "read_text", _spy_path_read_text)
+
+    head_commit = demo0_authority_record.resolve_head_commit(repository_root=root_e)["commit"]
+
+    result_e = demo0_authority_record.classify_source_with_activation_record(
+        _SOURCE_PATH, activation_record_path=_RECORD_PATH, repository_root=root_e
+    )
+
+    assert result_e["classification"] == "ACTIVATED", result_e
+    assert read_blob_calls == [(head_commit, _RECORD_PATH)], read_blob_calls
+    assert tree_opens == [], (
+        f"the record path was opened from the working tree, not only the committed blob: "
+        f"{tree_opens}"
+    )
+
+
+def test_the_reader_backed_resolver_refuses_a_self_naming_absent_or_escaping_record_path(
+    monkeypatch, tmp_path
+) -> None:
+    """GC-WR-02: a self-naming, a nonexistent, and a `..`/absolute/NUL-carrying record path must
+    never activate their source through the resolver -- each gives PUBLISHED. For the
+    self-naming and escaping legs, a spy on the module's own `path_git_state` proves the record
+    path is never separately measured (T-15-333/T-15-334)."""
+    real_path_git_state = demo0_authority_record.path_git_state
+
+    # Self-naming leg: activation_record_path == source_path.
+    root_self = _init_scratch_repository(tmp_path, "self_naming")
+    self_naming_path = "registry/self.json"
+    self_content = json.dumps(
+        {"activation_record_path": self_naming_path, "activated_source_path": self_naming_path}
+    )
+    _scratch_commit(root_self, self_naming_path, self_content + "\n", "self")
+
+    self_calls: list[str] = []
+
+    def _spy_self(path, *, repository_root, _calls=self_calls):
+        _calls.append(path)
+        return real_path_git_state(path, repository_root=repository_root)
+
+    monkeypatch.setattr(demo0_authority_record, "path_git_state", _spy_self)
+
+    result_self = demo0_authority_record.classify_source_with_activation_record(
+        self_naming_path, activation_record_path=self_naming_path, repository_root=root_self
+    )
+    assert result_self["classification"] == "PUBLISHED", result_self
+    assert self_calls == [self_naming_path], (
+        "a self-naming record must measure the source's own path exactly once, and must never "
+        f"issue a second, record-specific call: {self_calls}"
+    )
+
+    # Nonexistent record path leg: relative, not self-naming, never committed.
+    root_missing = _init_scratch_repository(tmp_path, "missing_record")
+    _scratch_commit(root_missing, _SOURCE_PATH, '{"k": "v"}\n', "source")
+    missing_record_path = "no/such/record.json"
+
+    result_missing = demo0_authority_record.classify_source_with_activation_record(
+        _SOURCE_PATH, activation_record_path=missing_record_path, repository_root=root_missing
+    )
+    assert result_missing["classification"] == "PUBLISHED", result_missing
+
+    # Escaping-path legs: is_repository_relative_path refuses each before path_git_state is ever
+    # called for the record path.
+    root_escaping = _init_scratch_repository(tmp_path, "escaping")
+    _scratch_commit(root_escaping, _SOURCE_PATH, '{"k": "v"}\n', "source")
+
+    for escaping_path in ("../outside.json", "/abs.json", "a\x00b.json"):
+        escaping_calls: list[str] = []
+
+        def _spy_escaping(path, *, repository_root, _calls=escaping_calls):
+            _calls.append(path)
+            return real_path_git_state(path, repository_root=repository_root)
+
+        monkeypatch.setattr(demo0_authority_record, "path_git_state", _spy_escaping)
+
+        result_escaping = demo0_authority_record.classify_source_with_activation_record(
+            _SOURCE_PATH, activation_record_path=escaping_path, repository_root=root_escaping
+        )
+        assert result_escaping["classification"] == "PUBLISHED", (escaping_path, result_escaping)
+        assert escaping_calls == [_SOURCE_PATH], (
+            f"escaping record path {escaping_path!r} must never reach a path_git_state call for "
+            f"the record itself: {escaping_calls}"
+        )
+
+
+def test_the_reader_backed_resolver_never_raises_a_candidate_row_d15_19(tmp_path) -> None:
+    """D15-19 (option C), re-verified through the resolver: a draft-named, untracked, or
+    tracked-but-modified source stays CANDIDATE even with a valid, committed record bound to it
+    -- an activation record can never raise any of these three rows past their own precedence."""
+    # Draft-named, committed, clean source.
+    root_draft = _init_scratch_repository(tmp_path, "draft")
+    draft_source_path = "registry/policy.draft.json"
+    _scratch_commit(root_draft, draft_source_path, '{"k": "v"}\n', "source")
+    draft_record_path = "records/activation.json"
+    draft_record_content = json.dumps(
+        {"activation_record_path": draft_record_path, "activated_source_path": draft_source_path}
+    )
+    _scratch_commit(root_draft, draft_record_path, draft_record_content + "\n", "record")
+
+    result_draft = demo0_authority_record.classify_source_with_activation_record(
+        draft_source_path, activation_record_path=draft_record_path, repository_root=root_draft
+    )
+    assert result_draft["classification"] == "CANDIDATE", result_draft
+    assert result_draft["reason"] == "SOURCE_DRAFT_NAMED", result_draft
+
+    # Untracked source, valid committed record bound to it.
+    root_untracked = _init_scratch_repository(tmp_path, "untracked")
+    untracked_source_path = "registry/untracked_source.json"
+    untracked_full = root_untracked / untracked_source_path
+    untracked_full.parent.mkdir(parents=True, exist_ok=True)
+    untracked_full.write_text('{"k": "v"}\n', encoding="utf-8")  # never committed
+    untracked_record_path = "records/activation.json"
+    untracked_record_content = json.dumps(
+        {
+            "activation_record_path": untracked_record_path,
+            "activated_source_path": untracked_source_path,
+        }
+    )
+    _scratch_commit(root_untracked, untracked_record_path, untracked_record_content + "\n", "rec")
+
+    result_untracked = demo0_authority_record.classify_source_with_activation_record(
+        untracked_source_path,
+        activation_record_path=untracked_record_path,
+        repository_root=root_untracked,
+    )
+    assert result_untracked["classification"] == "CANDIDATE", result_untracked
+    assert result_untracked["reason"] == "SOURCE_UNTRACKED", result_untracked
+
+    # Tracked-but-modified source, valid committed record bound to it.
+    root_modified = _init_scratch_repository(tmp_path, "modified")
+    modified_source_path = "registry/modified_source.json"
+    _scratch_commit(root_modified, modified_source_path, '{"k": "v"}\n', "source")
+    (root_modified / modified_source_path).write_text('{"k": "changed"}\n', encoding="utf-8")
+    modified_record_path = "records/activation.json"
+    modified_record_content = json.dumps(
+        {
+            "activation_record_path": modified_record_path,
+            "activated_source_path": modified_source_path,
+        }
+    )
+    _scratch_commit(root_modified, modified_record_path, modified_record_content + "\n", "rec")
+
+    result_modified = demo0_authority_record.classify_source_with_activation_record(
+        modified_source_path,
+        activation_record_path=modified_record_path,
+        repository_root=root_modified,
+    )
+    assert result_modified["classification"] == "CANDIDATE", result_modified
+    assert result_modified["reason"] == "SOURCE_TRACKED_BUT_MODIFIED", result_modified
+

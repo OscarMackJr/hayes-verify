@@ -634,7 +634,7 @@ Plans:
 - [x] 15-05-PLAN.md -- AUTH-03: the PM-01..PM-09 mutation-kill harness and `15-MUTATION-LEDGER.md`
       -- field absence and field emptiness as distinct operators (D15-08), corroborator
       disagreement as its own arm (D15-17), nine distinct message substrings (wave 5)
-- [ ] 15-06-PLAN.md -- AUTH-04: signature-based discovery of all 17 spec section 4 components,
+- [x] 15-06-PLAN.md -- AUTH-04: signature-based discovery of all 17 spec section 4 components,
       the D15-16 resolution of components 2/9/12/16 by recorded search, and
       `15-COMPONENT-INVENTORY.md` carrying the 17-vs-14 reconciliation and the `UNRESOLVED`
       fourth-state record (wave 6)

@@ -1870,3 +1870,180 @@ After tightening `_placeholder_offences` (Step C) -- restricting the `.notes` ex
 returns exactly one line; `grep -n "value.strip().upper()"` still appears (general placeholder
 normalization for non-`.notes` leaves) but no longer feeds the notes exemption, which now reads
 `if notes == "" and declared_notes == "":`.
+
+---
+
+## Plan 15-16
+
+### Task 1 — CR-05 / WR-15 / IN-02: blob-only population authority, and the record says where it came from
+
+**Command** (the two record-level tests, run directly by name -- `2 failed`, no collection error):
+
+```
+./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_authority_record.py --basetemp=.pytest-temp -k "unresolved_ems_commit or load_failure" -v
+```
+
+**The RED output, verbatim, observed against the unfixed `build_authority_record` (before Steps
+B/C's edits) -- both tests already written per Step A, no other change made yet:**
+
+```
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-8.4.2, pluggy-1.6.0
+rootdir: C:\temp\standars\hayes-verify
+configfile: pyproject.toml
+collected 12 items / 10 deselected / 2 selected
+
+tests\test_demo0_authority_record.py FF                                  [100%]
+
+================================== FAILURES ===================================
+__________ test_an_unresolved_ems_commit_blocks_the_population_gate ___________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001FA93746BA0>
+
+    def test_an_unresolved_ems_commit_blocks_the_population_gate(monkeypatch) -> None:
+        ...
+        record = demo0_authority_record.build_authority_record(
+            hayes_repository_root=REPO_ROOT, ems_repository_root=REPO_ROOT.parent / "ems"
+        )
+        gate = record["population_gate_result"]
+>       assert gate["DEMO_0_STATUS"] == "BLOCKED", (provider_error, gate)
+E       AssertionError: ('COMMIT_RESOLUTION_FAILED', {'BLOCKING_REASON': None, 'CORROBORATOR_DECLARED_COUNT': 80, 'DEMO_0_STATUS': 'READY_FOR_SPECIFICATION', 'DISCOVERED_CONTROL_COUNT': 80, ...})
+E       assert 'READY_FOR_SPECIFICATION' == 'BLOCKED'
+E
+E         - BLOCKED
+E         + READY_FOR_SPECIFICATION
+
+tests\test_demo0_authority_record.py:371: AssertionError
+_____ test_a_population_load_failure_is_recorded_under_its_own_load_error _____
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001FA937EE870>
+
+    def test_a_population_load_failure_is_recorded_under_its_own_load_error(monkeypatch) -> None:
+        ...
+        record = demo0_authority_record.build_authority_record(
+            hayes_repository_root=REPO_ROOT, ems_repository_root=REPO_ROOT.parent / "ems"
+        )
+        gate = record["population_gate_result"]
+        assert gate["DEMO_0_STATUS"] == "BLOCKED", gate
+        assert gate["BLOCKING_REASON"] is not None
+>       assert gate["BLOCKING_REASON"].startswith(load_error), gate["BLOCKING_REASON"]
+E       AssertionError: POPULATION_CATALOG_MALFORMED: the parsed catalog is not a dict, or its 'controls' value is present but not a list
+E       assert False
+E        +  where False = <built-in method startswith of str object at 0x000001FA93804C10>('LOAD_CATALOG_PARSE_FAILED: synthetic')
+E        +    where <built-in method startswith of str object at 0x000001FA93804C10> = "POPULATION_CATALOG_MALFORMED: the parsed catalog is not a dict, or its 'controls' value is present but not a list".startswith
+
+tests\test_demo0_authority_record.py:411: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_authority_record.py::test_an_unresolved_ems_commit_blocks_the_population_gate
+FAILED tests/test_demo0_authority_record.py::test_a_population_load_failure_is_recorded_under_its_own_load_error
+====================== 2 failed, 10 deselected in 0.51s =======================
+```
+
+Both fail on behaviour exactly as `<behavior>` predicts: the unresolved-commit capture shows
+`READY_FOR_SPECIFICATION` computed from the working-tree read of `../ems`'s real registry files
+(the exact CR-05 fail-open), and the load-failure capture shows `BLOCKING_REASON` starting
+`POPULATION_CATALOG_MALFORMED` instead of the named `load_error` (the exact WR-15 collapse).
+Neither is a collection or import error.
+
+**Command** (the gate-level pure test, run by name -- `1 failed`, no collection error):
+
+```
+./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_population_gate.py --basetemp=.pytest-temp -k "non_blob_population_read" -v
+```
+
+**The RED output, verbatim, observed against the unfixed gate module (`evaluate_authoritative_
+population` does not exist yet):**
+
+```
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-8.4.2, pluggy-1.6.0
+rootdir: C:\temp\standars\hayes-verify
+configfile: pyproject.toml
+collected 11 items / 10 deselected / 1 selected
+
+tests\test_demo0_population_gate.py F                                    [100%]
+
+================================== FAILURES ===================================
+_____________ test_a_non_blob_population_read_is_never_authority ______________
+
+    def test_a_non_blob_population_read_is_never_authority():
+        ...
+        working_tree_sources = g.load_population_sources(ems_repository_root=_EMS_ROOT, commit=None)
+        assert working_tree_sources["load_error"] is None, working_tree_sources
+        assert working_tree_sources["catalog"] is not None
+
+>       working_tree_result = g.evaluate_authoritative_population(
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            working_tree_sources, commit="0" * 40
+        )
+E       AttributeError: module 'hayes_verify.demo0_population_gate' has no attribute 'evaluate_authoritative_population'
+
+tests\test_demo0_population_gate.py:340: AttributeError
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_population_gate.py::test_a_non_blob_population_read_is_never_authority
+====================== 1 failed, 10 deselected in 0.16s =======================
+```
+
+Sanctioned by `<behavior>`: "RED on current code (function absent -- record as observed)" -- the
+new public function this task adds does not exist yet, so an `AttributeError` naming exactly that
+symbol is the correct RED shape, proving the API surface rather than misclassifying content.
+
+**Schema negative control, RED impossible against the tracked schema -- neutralised instead
+(repository override 7's sanctioned method).** `test_a_ready_record_with_a_load_error_or_a_non_blob_
+read_is_rejected` mutates `population_gate_result.load_error`/`read_mode`, both of which are new
+fields this task adds to the schema (Step D) *and* to `_minimal_valid_record()`'s own fixture in the
+same step. A genuine pre-fix RED against the tracked `schemas/demo0_authority_record.schema.json`
+is therefore impossible without also reverting the fixture to omit the two new keys -- and doing
+that would make the mutation fail for the unrelated reason "unknown key rejected by
+`additionalProperties: false`", not for the semantic reason this test names. Instead, after Step D's
+schema edit landed, a throwaway scratch script (never committed, lives under the session
+scratchpad, not under `tests/`) --
+`C:/Users/OMack/AppData/Local/Temp/claude/C--temp-standars-hayes-verify/b7a6fc48-3d83-4a94-aa01-fb070c6d58f9/scratchpad/red_neutralized_cr05_schema.py`
+-- takes the FINAL (already-fixed) schema, deep-copies it, and neutralises exactly the one
+constraint each leg guards (deletes the READY `if`/`then`'s own `load_error: {"const": null}` for
+leg 1; replaces `read_mode`'s `const: "blob"` with a permissive `type` for leg 2), then re-runs the
+exact mutation the committed test performs against each neutralised copy. Neither
+`schemas/demo0_authority_record.schema.json` nor
+`tests/test_demo0_authority_record_schema.py` is written to by this script -- confirmed by
+`git diff --quiet -- schemas/demo0_authority_record.schema.json
+tests/test_demo0_authority_record_schema.py` before and after running it (both times the only
+diff present is this task's own intentional implementation edit, not anything the script wrote).
+
+**Command:**
+
+```
+./.venv/Scripts/python.exe "<scratchpad>/red_neutralized_cr05_schema.py"
+```
+
+**Output, verbatim:**
+
+```
+=== Leg 1: load_error neutralised (READY if/then's load_error const removed) ===
+READY record with load_error set, against neutralised schema: 0 errors
+CONFIRMED VACUOUS WITHOUT THE FIX: a READY record carrying a non-null load_error VALIDATES when the READY if/then's own load_error const is absent.
+
+=== Leg 2: read_mode neutralised (const 'blob' replaced by permissive type) ===
+record with read_mode='working_tree', against neutralised schema: 0 errors
+CONFIRMED VACUOUS WITHOUT THE FIX: a record carrying read_mode='working_tree' VALIDATES when read_mode's own const 'blob' is absent.
+record with read_mode=None, against neutralised schema: 0 errors
+CONFIRMED VACUOUS WITHOUT THE FIX: a record carrying read_mode=None (never measured) VALIDATES when read_mode's own const 'blob' is absent.
+
+=== Sanity: the SAME three mutations against the REAL (unneutralised) schema ===
+load_error set: REJECTED (correct)
+read_mode='working_tree': REJECTED (correct)
+read_mode=None: REJECTED (correct)
+```
+
+Each neutralised leg validates with zero errors (proving the specific control, when absent, lets
+the invalid record through), and the sanity check at the bottom confirms the same three mutations
+are correctly rejected by the real, unneutralised, already-committed-to-tree schema -- so the
+committed test genuinely exercises a control that fires, not a vacuous `pytest.raises` that would
+pass regardless.
+
+**Deviation (Rule 1, out-of-plan file, disclosed here rather than only in the SUMMARY):**
+`tests/test_demo0_population_gate_mutation_kills.py` is not in this plan's `files_modified`, but its
+module-scope assertion `assert _REAL_SOURCES["read_mode"] == "BLOB"` (line 222) executes at
+collection time and would fail every test in the file the moment `load_population_sources` stopped
+emitting the literal `"BLOB"` -- a direct, mechanical consequence of the IN-02 vocabulary rename,
+not a new behaviour. Updated to `assert _REAL_SOURCES["read_mode"] == g.READ_MODE_BLOB` so the file
+reads the renamed constant rather than the retired literal; no other line in that file changed.

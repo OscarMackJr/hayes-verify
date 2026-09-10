@@ -42,7 +42,7 @@ def test_the_real_catalog_passes_the_population_gate():
     assert identity["provider_error"] is None, identity
 
     sources = g.load_population_sources(ems_repository_root=_EMS_ROOT, commit=identity["commit"])
-    assert sources["read_mode"] == "BLOB", sources
+    assert sources["read_mode"] == g.READ_MODE_BLOB, sources
     assert sources["load_error"] is None, sources
 
     result = g.evaluate_population(sources["catalog"], sources["corroborator"])
@@ -314,8 +314,8 @@ def test_a_blob_read_and_a_working_tree_read_are_both_available_and_the_blob_is_
     assert blob_sources["catalog"] is not None
     assert tree_sources["catalog"] is not None
 
-    assert blob_sources["read_mode"] == "BLOB"
-    assert tree_sources["read_mode"] == "CANDIDATE"
+    assert blob_sources["read_mode"] == g.READ_MODE_BLOB
+    assert tree_sources["read_mode"] == g.READ_MODE_WORKING_TREE
     assert blob_sources["read_mode"] != tree_sources["read_mode"]
 
     blob_ids = frozenset(g.extract_control_ids(blob_sources["catalog"])[0])
@@ -325,6 +325,40 @@ def test_a_blob_read_and_a_working_tree_read_are_both_available_and_the_blob_is_
         f"{blob_sources['catalog_path']}: blob-read and working-tree-read ID sets diverge, "
         f"symmetric difference: {symmetric_difference}"
     )
+
+
+def test_a_non_blob_population_read_is_never_authority():
+    """CR-05, gate level (pure -- no file read of its own): `evaluate_authoritative_population`
+    with a resolved `commit` but sources whose own `read_mode` is not the blob mode must be
+    BLOCKED with `POPULATION_AUTHORITY_UNRESOLVED`, even though the sources carry real, gate-
+    passing content -- proving the refusal is about *where the bytes came from*, not about the
+    content itself. The same content relabelled to the blob mode passes."""
+    working_tree_sources = g.load_population_sources(ems_repository_root=_EMS_ROOT, commit=None)
+    assert working_tree_sources["load_error"] is None, working_tree_sources
+    assert working_tree_sources["catalog"] is not None
+
+    working_tree_result = g.evaluate_authoritative_population(
+        working_tree_sources, commit="0" * 40
+    )
+    assert working_tree_result["DEMO_0_STATUS"] == g.DEMO_0_STATUS_BLOCKED, working_tree_result
+    assert working_tree_result["BLOCKING_REASON"] is not None
+    assert working_tree_result["BLOCKING_REASON"].startswith(
+        g.POPULATION_AUTHORITY_UNRESOLVED
+    ), working_tree_result["BLOCKING_REASON"]
+    assert working_tree_result["VALIDATED_CONTROL_IDS"] == (), working_tree_result
+
+    blob_sources = dict(working_tree_sources)
+    blob_sources["read_mode"] = g.READ_MODE_BLOB
+    blob_result = g.evaluate_authoritative_population(blob_sources, commit="0" * 40)
+    assert blob_result["DEMO_0_STATUS"] == g.DEMO_0_STATUS_READY, blob_result
+
+    unresolved_commit_result = g.evaluate_authoritative_population(blob_sources, commit=None)
+    assert unresolved_commit_result["DEMO_0_STATUS"] == g.DEMO_0_STATUS_BLOCKED, (
+        unresolved_commit_result
+    )
+    assert unresolved_commit_result["BLOCKING_REASON"].startswith(
+        g.POPULATION_AUTHORITY_UNRESOLVED
+    ), unresolved_commit_result["BLOCKING_REASON"]
 
 
 def test_a_parse_failure_is_a_named_load_error_not_an_empty_catalog(tmp_path):

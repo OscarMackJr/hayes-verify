@@ -58,7 +58,8 @@ Common Pitfalls, Pitfall 4).
 `::test_a_substituted_id_is_refused_even_at_eighty_unique` (CR-02),
 `::test_an_entry_without_a_usable_control_id_is_refused_as_malformed` (CR-03),
 `::test_an_unreadable_scope_count_is_a_corroborator_disagreement` (WR-03),
-`::test_a_parse_failure_is_a_named_load_error_not_an_empty_catalog`.
+`::test_a_parse_failure_is_a_named_load_error_not_an_empty_catalog`,
+`::test_a_non_blob_population_read_is_never_authority` (CR-05, gap-closure plan 15-16).
 `tests/test_demo0_population_gate_mutation_kills.py` drives each of the nine refusal arms above by
 mutation over the real sources at the resolved EMS commit, and checks each declared mutant's
 reason code and message text against the gate's own `BLOCKING_REASON` -- never against text a
@@ -128,6 +129,24 @@ LOAD_CATALOG_UNREADABLE: Final[str] = "LOAD_CATALOG_UNREADABLE"
 LOAD_CATALOG_PARSE_FAILED: Final[str] = "LOAD_CATALOG_PARSE_FAILED"
 LOAD_CORROBORATOR_UNREADABLE: Final[str] = "LOAD_CORROBORATOR_UNREADABLE"
 LOAD_CORROBORATOR_PARSE_FAILED: Final[str] = "LOAD_CORROBORATOR_PARSE_FAILED"
+
+# IN-02: the one read-mode vocabulary, declared once here and used by the loader below, the
+# record's source ledger, and the schema's `read_mode` enum/const -- never a second, incompatible
+# upper-cased spelling re-declared at a call site. `READ_MODE_BLOB` is the bytes read from the
+# committed blob at a resolved commit (D15-01's authority read); `READ_MODE_WORKING_TREE` is
+# D15-01's own CANDIDATE read of the working tree -- the vocabulary names *where the bytes came
+# from*, not a publication classification (that is `demo0_source_classifier`'s separate four-state
+# vocabulary, PUBLISHED / CANDIDATE / ACTIVATED / UNRESOLVED, which shares the word CANDIDATE but
+# is a different axis entirely).
+READ_MODE_BLOB: Final[str] = "blob"
+READ_MODE_WORKING_TREE: Final[str] = "working_tree"
+
+# CR-05: the population gate has no authority at all when there is no resolved EMS commit, or when
+# the sources it was handed were not read from the blob. Deliberately **not** added to
+# `POPULATION_BLOCKING_REASONS` below -- it is not one of `evaluate_population`'s nine refusal
+# arms; it is `evaluate_authoritative_population`'s own precondition, checked before
+# `evaluate_population` is ever called.
+POPULATION_AUTHORITY_UNRESOLVED: Final[str] = "POPULATION_AUTHORITY_UNRESOLVED"
 
 
 def extract_control_ids(parsed: object) -> tuple[tuple[str, ...], str | None, tuple[int, ...]]:
@@ -393,6 +412,65 @@ def evaluate_population(catalog: object, corroborator: object) -> dict:
     }
 
 
+def evaluate_authoritative_population(sources: dict | None, *, commit: str | None) -> dict:
+    """CR-05: the authority gate `evaluate_population` alone does not enforce -- a population
+    result may be `DEMO_0_STATUS_READY` only when it was computed from sources genuinely read from
+    the committed blob at a resolved EMS commit (D15-01). Every blocked shape below reuses
+    `evaluate_population(None, None)`'s own field values for every count and list -- never an
+    invented, measured-looking value -- and adds `read_mode`/`load_error` so a reader can always
+    see where the population content (or its absence) came from.
+
+    Checked in this order, first match wins:
+
+    1. `commit is None` -- there is no resolved EMS commit, so there is no blob to read at all.
+       `BLOCKING_REASON` is `POPULATION_AUTHORITY_UNRESOLVED: no resolved EMS commit`; `read_mode`
+       and `load_error` are both `None` -- neither was ever measured, because no read was ever
+       attempted.
+    2. `sources` is not a `dict`, or its own `read_mode` is not `READ_MODE_BLOB` -- population
+       content may have been read (D15-01's CANDIDATE/working-tree read is a real, available leg),
+       but a non-blob read is never authority. `BLOCKING_REASON` names the read mode actually
+       observed, so a reader can distinguish "never read" from "read, but not from the blob".
+    3. `sources["load_error"]` is set -- WR-15: the blob read itself failed. `BLOCKING_REASON` is
+       set to `load_error` verbatim (never `POPULATION_CATALOG_MALFORMED`, which
+       `evaluate_population(None, None)` would otherwise report for the same `catalog: None`
+       shape) -- the named load failure must survive into the record, not be silently overwritten.
+    4. Otherwise -- the sources are a genuine blob read with no load error, so this delegates
+       to `evaluate_population(sources["catalog"], sources["corroborator"])`, carrying
+       `read_mode`/`load_error` through from `sources` unchanged.
+    """
+    blocked_template = evaluate_population(None, None)
+
+    if commit is None:
+        result = dict(blocked_template)
+        result["BLOCKING_REASON"] = f"{POPULATION_AUTHORITY_UNRESOLVED}: no resolved EMS commit"
+        result["read_mode"] = None
+        result["load_error"] = None
+        return result
+
+    observed_read_mode = sources.get("read_mode") if isinstance(sources, dict) else None
+    if not isinstance(sources, dict) or observed_read_mode != READ_MODE_BLOB:
+        result = dict(blocked_template)
+        result["BLOCKING_REASON"] = (
+            f"{POPULATION_AUTHORITY_UNRESOLVED}: observed read_mode {observed_read_mode!r}, "
+            f"required {READ_MODE_BLOB!r}"
+        )
+        result["read_mode"] = observed_read_mode
+        result["load_error"] = sources.get("load_error") if isinstance(sources, dict) else None
+        return result
+
+    if sources["load_error"] is not None:
+        result = dict(blocked_template)
+        result["BLOCKING_REASON"] = sources["load_error"]
+        result["read_mode"] = sources["read_mode"]
+        result["load_error"] = sources["load_error"]
+        return result
+
+    result = dict(evaluate_population(sources["catalog"], sources["corroborator"]))
+    result["read_mode"] = sources["read_mode"]
+    result["load_error"] = sources["load_error"]
+    return result
+
+
 def load_population_sources(*, ems_repository_root: Path, commit: str | None = None) -> dict:
     """The only impure function in this module, deliberately separate from `evaluate_population`
     so plan `15-05`'s mutation harness never spawns an external process while attacking the gate
@@ -400,9 +478,12 @@ def load_population_sources(*, ems_repository_root: Path, commit: str | None = N
 
     Reads `registry/control_catalog.yaml` via `yaml.safe_load` and `registry/wave2d/scope.json`
     via `json.loads`. When `commit` is given, reads the **blob** at that commit through the git
-    reader's `read_blob_bytes_at` -- D15-01's blob-is-authority rule; when `commit` is `None`,
-    reads the working-tree files and labels the result `CANDIDATE` in the returned dict's
-    `read_mode` field.
+    reader's `read_blob_bytes_at` -- D15-01's blob-is-authority rule, labelled `READ_MODE_BLOB`;
+    when `commit` is `None`, reads the working-tree files and labels the result
+    `READ_MODE_WORKING_TREE` in the returned dict's `read_mode` field -- D15-01's own CANDIDATE
+    read, available to a caller but never itself authority (see `evaluate_authoritative_population`
+    above, IN-02: this is the one `read_mode` vocabulary, used here, by the record's source ledger,
+    and by the schema).
 
     Returns `{"catalog", "corroborator", "read_mode", "catalog_path", "corroborator_path",
     "load_error"}`, with `load_error` defaulting to `None`. A parse failure -- or, at a pinned
@@ -427,7 +508,7 @@ def load_population_sources(*, ems_repository_root: Path, commit: str | None = N
     if commit is not None:
         from hayes_verify.demo0_git_reader import read_blob_bytes_at
 
-        result["read_mode"] = "BLOB"
+        result["read_mode"] = READ_MODE_BLOB
 
         catalog_bytes = read_blob_bytes_at(
             commit, catalog_path, repository_root=ems_repository_root
@@ -455,7 +536,7 @@ def load_population_sources(*, ems_repository_root: Path, commit: str | None = N
 
         return result
 
-    result["read_mode"] = "CANDIDATE"
+    result["read_mode"] = READ_MODE_WORKING_TREE
     catalog_full_path = Path(ems_repository_root) / catalog_path
     corroborator_full_path = Path(ems_repository_root) / corroborator_path
 

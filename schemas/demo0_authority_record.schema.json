@@ -154,7 +154,9 @@
         "MISSING_CONTROL_IDS",
         "DUPLICATE_CONTROL_IDS",
         "CORROBORATOR_DECLARED_COUNT",
-        "VALIDATED_CONTROL_IDS"
+        "VALIDATED_CONTROL_IDS",
+        "read_mode",
+        "load_error"
       ],
       "properties": {
         "DEMO_0_STATUS": { "enum": ["READY_FOR_SPECIFICATION", "BLOCKED"] },
@@ -184,6 +186,14 @@
             "minLength": 1,
             "pattern": "^EMS-CTRL-[0-9]{3}$"
           }
+        },
+        "read_mode": {
+          "const": "blob",
+          "description": "CR-05: a record may only ever be written carrying the blob read mode -- a working-tree (CANDIDATE) read, or a never-measured (null) read because no EMS commit resolved, is refused by this const before write_authority_record ever reaches disk (IN-01)."
+        },
+        "load_error": {
+          "type": ["string", "null"],
+          "description": "WR-15: a load failure is recorded under its own named string here, and as BLOCKING_REASON -- never silently dropped or collapsed into POPULATION_CATALOG_MALFORMED."
         }
       },
       "allOf": [
@@ -206,7 +216,11 @@
               "DISCOVERED_CONTROL_COUNT": { "const": 80 },
               "UNIQUE_CONTROL_IDS": { "const": 80 },
               "EMS_CTRL_001_PRESENT": { "const": true },
-              "EMS_CTRL_080_PRESENT": { "const": true }
+              "EMS_CTRL_080_PRESENT": { "const": true },
+              "load_error": {
+                "const": null,
+                "description": "CR-05/WR-15: a READY result can only have come from a genuine blob read with no load failure."
+              }
             }
           }
         },

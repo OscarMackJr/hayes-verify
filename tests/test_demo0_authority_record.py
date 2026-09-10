@@ -301,6 +301,120 @@ def test_the_record_agrees_with_the_written_component_inventory_document() -> No
     assert sorted(written_pairs) == sorted(record_pairs)
 
 
+def _fake_ems_identity(*, provider_error: str) -> dict:
+    """A synthetic `resolve_repository_identity`-shaped EMS identity with `commit: None` and the
+    given `provider_error` -- the two legs CR-05's own fix must both block on, since
+    `resolve_repository_identity` never leaves `commit` `None` with `provider_error` still `None`
+    (every sub-resolver failure is named)."""
+    return {
+        "commit": None,
+        "branch": "feature/ems-synthetic",
+        "latest_tag": None,
+        "tag_command": "git describe --tags --abbrev=0",
+        "dirty_paths": (),
+        "dirty_path_count_raw": None,
+        "dirty_path_count_filtered": None,
+        "dirty_path_count_unit": "status_porcelain_entry_untracked_normal",
+        "filtered_path_patterns": (".pytest*",),
+        "authoritative_dirty_path_count_field": "dirty_path_count_raw",
+        "recorded_pin": demo0_authority_record.RECORDED_EMS_PIN,
+        "commit_drift_from_pin": None,
+        "provider_error": provider_error,
+    }
+
+
+def _fake_hayes_identity() -> dict:
+    return {
+        "commit": "a" * 40,
+        "branch": "planning/aa4-d8-milestone",
+        "latest_tag": None,
+        "tag_command": "git describe --tags --abbrev=0",
+        "dirty_paths": (),
+        "dirty_path_count_raw": 0,
+        "dirty_path_count_filtered": 0,
+        "dirty_path_count_unit": "status_porcelain_entry_untracked_normal",
+        "filtered_path_patterns": (".pytest*",),
+        "authoritative_dirty_path_count_field": "dirty_path_count_raw",
+        "recorded_pin": None,
+        "commit_drift_from_pin": None,
+        "provider_error": None,
+    }
+
+
+def test_an_unresolved_ems_commit_blocks_the_population_gate(monkeypatch) -> None:
+    """CR-05: with the EMS identity's `commit` unresolved -- either `COMMIT_RESOLUTION_FAILED` or
+    `REPOSITORY_CONFINEMENT_FAILED` -- `build_authority_record`'s own `population_gate_result` must
+    be `BLOCKED` with `POPULATION_AUTHORITY_UNRESOLVED`, never a `READY_FOR_SPECIFICATION` computed
+    from a working-tree (CANDIDATE) read of `../ems`'s real registry files (D15-01).
+    `_source_ledger` and `_component_inventory` are stubbed to cheap, empty results so this test
+    stays fast and never depends on their own real behaviour -- only the population leg is under
+    test here."""
+    monkeypatch.setattr(demo0_authority_record, "_source_ledger", lambda **_kwargs: [])
+    monkeypatch.setattr(demo0_authority_record, "_component_inventory", lambda **_kwargs: [])
+
+    for provider_error in ("COMMIT_RESOLUTION_FAILED", "REPOSITORY_CONFINEMENT_FAILED"):
+
+        def _fake_resolve_repository_identity(
+            *, repository_root, recorded_pin=None, _pe=provider_error
+        ):
+            if recorded_pin is not None:
+                return _fake_ems_identity(provider_error=_pe)
+            return _fake_hayes_identity()
+
+        monkeypatch.setattr(
+            demo0_authority_record,
+            "resolve_repository_identity",
+            _fake_resolve_repository_identity,
+        )
+
+        record = demo0_authority_record.build_authority_record(
+            hayes_repository_root=REPO_ROOT, ems_repository_root=REPO_ROOT.parent / "ems"
+        )
+        gate = record["population_gate_result"]
+        assert gate["DEMO_0_STATUS"] == "BLOCKED", (provider_error, gate)
+        assert gate["BLOCKING_REASON"] is not None
+        assert gate["BLOCKING_REASON"].startswith("POPULATION_AUTHORITY_UNRESOLVED:"), (
+            provider_error,
+            gate["BLOCKING_REASON"],
+        )
+        assert gate["VALIDATED_CONTROL_IDS"] == [], (provider_error, gate)
+
+
+def test_a_population_load_failure_is_recorded_under_its_own_load_error(monkeypatch) -> None:
+    """WR-15: a load failure at the resolved EMS commit must be recorded under its own named
+    `load_error`, never collapsed into `POPULATION_CATALOG_MALFORMED`'s generic text. Monkeypatches
+    `load_population_sources` inside the record module (the commit resolves normally; only the
+    source load itself is synthetically failed) -- `_source_ledger`/`_component_inventory` are
+    again stubbed for speed."""
+    monkeypatch.setattr(demo0_authority_record, "_source_ledger", lambda **_kwargs: [])
+    monkeypatch.setattr(demo0_authority_record, "_component_inventory", lambda **_kwargs: [])
+
+    load_error = "LOAD_CATALOG_PARSE_FAILED: synthetic"
+
+    def _fake_load_population_sources(*, ems_repository_root, commit):
+        return {
+            "catalog": None,
+            "corroborator": None,
+            "read_mode": "blob",
+            "catalog_path": "registry/control_catalog.yaml",
+            "corroborator_path": "registry/wave2d/scope.json",
+            "load_error": load_error,
+        }
+
+    monkeypatch.setattr(
+        demo0_authority_record, "load_population_sources", _fake_load_population_sources
+    )
+
+    record = demo0_authority_record.build_authority_record(
+        hayes_repository_root=REPO_ROOT, ems_repository_root=REPO_ROOT.parent / "ems"
+    )
+    gate = record["population_gate_result"]
+    assert gate["DEMO_0_STATUS"] == "BLOCKED", gate
+    assert gate["BLOCKING_REASON"] is not None
+    assert gate["BLOCKING_REASON"].startswith(load_error), gate["BLOCKING_REASON"]
+    assert gate["load_error"] == load_error, gate
+
+
 def _key_paths(node: object, path: str = "$") -> set[str]:
     """The recursive set of key paths in `node` -- dict keys and `[]` for list membership, never
     list-index-specific (a list whose item count differs run to run, e.g. `dirty_paths`-derived

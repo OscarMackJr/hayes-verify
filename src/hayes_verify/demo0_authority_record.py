@@ -12,9 +12,25 @@ running the four modules below against the live tree, never hand-typed into the 
 `demo0_git_reader.resolve_repository_identity` (twice, once per repository root),
 `demo0_source_classifier.classify_from_git_state` / `eligibility_authority_admission` (once per
 cited source path), `demo0_population_gate.load_population_sources` /
-`evaluate_population`, and `demo0_component_discovery.discover_all_components`. No field in the
-composed record is a literal value except `SCHEMA_VERSION` and the declared `CITED_SOURCE_PATHS`
-constant (audited by hand, see below, but every fact *about* each cited path is still measured).
+`evaluate_authoritative_population`, and `demo0_component_discovery.discover_all_components`. No
+field in the composed record is a literal value except `SCHEMA_VERSION` and the declared
+`CITED_SOURCE_PATHS` constant (audited by hand, see below, but every fact *about* each cited path
+is still measured).
+
+**CR-05: population authority is blob-only, and the record says so.** D15-01: "Authority *always*
+comes from the blob. Tree content is recorded as `CANDIDATE` and never trusted as authority."
+`load_population_sources` is called only when the EMS commit actually resolved -- an unresolved
+commit has no blob to read at all -- and every population result, resolved or not, is passed
+through `demo0_population_gate.evaluate_authoritative_population`, which refuses (BLOCKED,
+`POPULATION_AUTHORITY_UNRESOLVED`) unless the sources it was handed both exist and carry
+`read_mode == READ_MODE_BLOB`. `population_gate_result.read_mode` and `.load_error` are always
+carried into the record (never dropped), so a reader can see exactly where a `READY` result's
+content came from, or exactly what stopped a `BLOCKED` one from ever reaching the blob (WR-15: a
+load failure is recorded under its own named `load_error`, never collapsed into
+`POPULATION_CATALOG_MALFORMED`). See
+`tests/test_demo0_authority_record.py::test_an_unresolved_ems_commit_blocks_the_population_gate`,
+`::test_a_population_load_failure_is_recorded_under_its_own_load_error`, and
+`tests/test_demo0_population_gate.py::test_a_non_blob_population_read_is_never_authority`.
 
 **Two fields carry a recorded governance decision, not merely a git fact.** `ems.tag_command`
 records the literal `describe`-based command D15-18 ruled must produce `latest_tag` -- "most recent
@@ -39,7 +55,9 @@ key-structure-only comparison).
 `::test_the_component_inventory_carries_seventeen_rows_one_per_spec_item`,
 `::test_the_record_agrees_with_the_written_component_inventory_document`,
 `::test_a_freshly_built_record_has_the_same_key_structure_as_the_committed_one`,
-`::test_every_collection_in_the_record_is_deterministically_ordered`.
+`::test_every_collection_in_the_record_is_deterministically_ordered`,
+`::test_an_unresolved_ems_commit_blocks_the_population_gate` (CR-05, gap-closure plan 15-16),
+`::test_a_population_load_failure_is_recorded_under_its_own_load_error` (WR-15, plan 15-16).
 """
 
 from __future__ import annotations
@@ -57,7 +75,11 @@ from hayes_verify.demo0_git_reader import (
     path_git_state,
     resolve_repository_identity,
 )
-from hayes_verify.demo0_population_gate import evaluate_population, load_population_sources
+from hayes_verify.demo0_population_gate import (
+    READ_MODE_WORKING_TREE,
+    evaluate_authoritative_population,
+    load_population_sources,
+)
 from hayes_verify.demo0_source_classifier import (
     classify_from_git_state,
     eligibility_authority_admission,
@@ -181,7 +203,7 @@ def _source_ledger(*, hayes_repository_root: Path, ems_repository_root: Path) ->
                     hayes_repository_root=hayes_repository_root,
                     ems_repository_root=ems_repository_root,
                 ),
-                "read_mode": "working_tree",
+                "read_mode": READ_MODE_WORKING_TREE,
                 "authority_admitted": admission["admitted"],
                 "authority_refusal_reason": admission["refusal_reason"],
             }
@@ -259,11 +281,18 @@ def build_authority_record(*, hayes_repository_root: Path, ems_repository_root: 
         repository_root=ems_repository_root, recorded_pin=RECORDED_EMS_PIN
     )
 
-    population_sources = load_population_sources(
-        ems_repository_root=ems_repository_root, commit=ems_identity["commit"]
-    )
-    population_gate_result = evaluate_population(
-        population_sources["catalog"], population_sources["corroborator"]
+    # CR-05: sources are loaded only when the EMS commit actually resolved -- an unresolved commit
+    # has no blob to read at all, and `evaluate_authoritative_population` must never be handed a
+    # working-tree (CANDIDATE) read to silently promote to authority. When the commit did resolve,
+    # `load_population_sources` always reads the blob (never the working tree), so the population
+    # gate's own authority check is the backstop for a defect here, not the primary control.
+    population_sources = None
+    if ems_identity["commit"] is not None:
+        population_sources = load_population_sources(
+            ems_repository_root=ems_repository_root, commit=ems_identity["commit"]
+        )
+    population_gate_result = evaluate_authoritative_population(
+        population_sources, commit=ems_identity["commit"]
     )
 
     return {
@@ -305,6 +334,8 @@ def build_authority_record(*, hayes_repository_root: Path, ems_repository_root: 
             "DUPLICATE_CONTROL_IDS": sorted(population_gate_result["DUPLICATE_CONTROL_IDS"]),
             "CORROBORATOR_DECLARED_COUNT": population_gate_result["CORROBORATOR_DECLARED_COUNT"],
             "VALIDATED_CONTROL_IDS": sorted(population_gate_result["VALIDATED_CONTROL_IDS"]),
+            "read_mode": population_gate_result["read_mode"],
+            "load_error": population_gate_result["load_error"],
         },
         "component_inventory": _component_inventory(hayes_repository_root=hayes_repository_root),
     }

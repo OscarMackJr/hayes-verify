@@ -219,7 +219,7 @@ _REAL_SOURCES: Final[dict] = g.load_population_sources(
 assert _REAL_SOURCES["load_error"] is None, (
     f"module-scope load of the real EMS population sources failed: {_REAL_SOURCES['load_error']}"
 )
-assert _REAL_SOURCES["read_mode"] == "BLOB", (
+assert _REAL_SOURCES["read_mode"] == g.READ_MODE_BLOB, (
     f"module-scope load of the real EMS population sources was not a blob read -- {_REAL_SOURCES}"
 )
 

@@ -110,6 +110,8 @@ def _population_gate_result() -> dict:
         "DUPLICATE_CONTROL_IDS": [],
         "CORROBORATOR_DECLARED_COUNT": 80,
         "VALIDATED_CONTROL_IDS": validated_ids,
+        "read_mode": "blob",
+        "load_error": None,
     }
 
 
@@ -489,6 +491,27 @@ def test_two_component_rows_with_the_same_spec_item_are_rejected():
     inventory[0], inventory[1] = inventory[1], inventory[0]
     with pytest.raises(ValidationError):
         Draft202012Validator(_schema()).validate(swapped_record)
+
+
+def test_a_ready_record_with_a_load_error_or_a_non_blob_read_is_rejected():
+    """CR-05/WR-15, made structural (plan 15-16): a READY record can only ever have come from a
+    genuine blob read with no load failure. Two independent legs -- a non-null `load_error` while
+    READY (rejected by the READY `if`/`then`'s own `load_error` const `null`), and a `read_mode`
+    other than `blob` at all, READY or not (rejected unconditionally by the top-level `const`)."""
+    load_error_record = copy.deepcopy(_minimal_valid_record())
+    load_error_record["population_gate_result"]["load_error"] = "LOAD_CATALOG_PARSE_FAILED: x"
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(load_error_record)
+
+    working_tree_record = copy.deepcopy(_minimal_valid_record())
+    working_tree_record["population_gate_result"]["read_mode"] = "working_tree"
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(working_tree_record)
+
+    null_read_mode_record = copy.deepcopy(_minimal_valid_record())
+    null_read_mode_record["population_gate_result"]["read_mode"] = None
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_schema()).validate(null_read_mode_record)
 
 
 def test_a_null_latest_tag_validates_and_an_empty_one_is_rejected():

@@ -638,7 +638,7 @@ Plans:
       the D15-16 resolution of components 2/9/12/16 by recorded search, and
       `15-COMPONENT-INVENTORY.md` carrying the 17-vs-14 reconciliation and the `UNRESOLVED`
       fourth-state record (wave 6)
-- [ ] 15-07-PLAN.md -- the authority-record schema with a negative control per structural
+- [x] 15-07-PLAN.md -- the authority-record schema with a negative control per structural
       constraint, plus `tests/test_demo0_phase_governance.py` making the T-1-28 interpreter
       binding a gate rather than a claim (wave 7)
 - [ ] 15-08-PLAN.md -- D15-13's standalone precursor `generated/demo/demo_0_authority_record.json`,

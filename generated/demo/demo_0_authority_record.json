@@ -1,8 +1,8 @@
 {
   "schema_version": "1.0.0",
-  "generated_at_utc": "2026-09-10T14:14:12.814280+00:00",
+  "generated_at_utc": "2026-09-10T18:39:10.394866+00:00",
   "hayes_verify": {
-    "commit": "bf1491e47faca1e842103645509d8893012d3ec6",
+    "commit": "f2a9d1a68401e5f8b15fa8a62d3a42082ef16566",
     "branch": "planning/aa4-d8-milestone",
     "provider_error": null
   },
@@ -15,8 +15,9 @@
     "tag_command": "git describe --tags --abbrev=0",
     "dirty_path_count_raw": 116,
     "dirty_path_count_filtered": 108,
+    "dirty_path_count_unit": "status_porcelain_entry_untracked_normal",
     "filtered_path_patterns": [
-      ".pytest"
+      ".pytest*"
     ],
     "authoritative_dirty_path_count_field": "dirty_path_count_raw",
     "provider_error": null
@@ -225,7 +226,9 @@
       "EMS-CTRL-078",
       "EMS-CTRL-079",
       "EMS-CTRL-080"
-    ]
+    ],
+    "read_mode": "blob",
+    "load_error": null
   },
   "component_inventory": [
     {
@@ -240,7 +243,14 @@
         "src/hayes_verify/cli.py"
       ],
       "search_error": null,
-      "notes": "Module named by pyproject.toml's [project.scripts] hayes-verify entry, confirmed to define main()."
+      "notes": "Module named by pyproject.toml's [project.scripts] hayes-verify entry, confirmed to define main().",
+      "discovered_path_classifications": [
+        {
+          "path": "src/hayes_verify/cli.py",
+          "classification": "PUBLISHED",
+          "reason": "SOURCE_COMMITTED_AND_CLEAN"
+        }
+      ]
     },
     {
       "spec_item": 2,
@@ -254,7 +264,14 @@
         "src/hayes_verify/orchestration.py"
       ],
       "search_error": null,
-      "notes": "A1 resolved: cli.py imports run_evaluation from orchestration.py. 'imported by cli.py' is load-bearing -- without it the plain symbol search would not by itself distinguish this file from aa4_run_orchestration.py (spec item 10, its own separate entry) or pilots/orchestration.py, each of which defines a different top-level function of its own."
+      "notes": "A1 resolved: cli.py imports run_evaluation from orchestration.py. 'imported by cli.py' is load-bearing -- without it the plain symbol search would not by itself distinguish this file from aa4_run_orchestration.py (spec item 10, its own separate entry) or pilots/orchestration.py, each of which defines a different top-level function of its own.",
+      "discovered_path_classifications": [
+        {
+          "path": "src/hayes_verify/orchestration.py",
+          "classification": "PUBLISHED",
+          "reason": "SOURCE_COMMITTED_AND_CLEAN"
+        }
+      ]
     },
     {
       "spec_item": 3,
@@ -266,7 +283,14 @@
         "src/hayes_verify/orchestration.py"
       ],
       "search_error": null,
-      "notes": "No standalone onboarding module exists anywhere in the Hayes tree. The primary search excludes orchestration.py and pilots/orchestration.py (already known carriers of the token) so it reports zero matches on its own, letting the folded-into-sibling check against component 2's own discovered file decide the outcome."
+      "notes": "No standalone onboarding module exists anywhere in the Hayes tree. The primary search excludes orchestration.py and pilots/orchestration.py (already known carriers of the token) so it reports zero matches on its own, letting the folded-into-sibling check against component 2's own discovered file decide the outcome.",
+      "discovered_path_classifications": [
+        {
+          "path": "src/hayes_verify/orchestration.py",
+          "classification": "PUBLISHED",
+          "reason": "SOURCE_COMMITTED_AND_CLEAN"
+        }
+      ]
     },
     {
       "spec_item": 4,
@@ -280,7 +304,14 @@
         "src/hayes_verify/evaluator_registry.py"
       ],
       "search_error": null,
-      "notes": "Module also defines EvaluatorBinding; EvaluatorRegistry alone is unique here. Git tracking status of discovered path(s), not committed/published: src/hayes_verify/evaluator_registry.py: CANDIDATE (SOURCE_UNTRACKED, via demo0_git_reader.path_git_state + demo0_source_classifier.classify_from_git_state)."
+      "notes": "Module also defines EvaluatorBinding; EvaluatorRegistry alone is unique here. Git tracking status of discovered path(s), not committed/published: src/hayes_verify/evaluator_registry.py: CANDIDATE (SOURCE_UNTRACKED, via demo0_git_reader.path_git_state + demo0_source_classifier.classify_from_git_state).",
+      "discovered_path_classifications": [
+        {
+          "path": "src/hayes_verify/evaluator_registry.py",
+          "classification": "CANDIDATE",
+          "reason": "SOURCE_UNTRACKED"
+        }
+      ]
     },
     {
       "spec_item": 5,
@@ -294,7 +325,59 @@
         "src/hayes_verify/evaluator_families"
       ],
       "search_error": null,
-      "notes": "Package directory containing __init__.py plus two or more family modules. Git tracking status of discovered path(s), not committed/published: src/hayes_verify/evaluator_families: CANDIDATE (SOURCE_UNTRACKED, via demo0_git_reader.path_git_state + demo0_source_classifier.classify_from_git_state)."
+      "notes": "Package directory containing __init__.py plus two or more family modules. Git tracking status of discovered path(s), not committed/published: src/hayes_verify/evaluator_families/__init__.py: CANDIDATE (SOURCE_UNTRACKED, via demo0_git_reader.path_git_state + demo0_source_classifier.classify_from_git_state); src/hayes_verify/evaluator_families/dependency_supply_chain.py: CANDIDATE (SOURCE_UNTRACKED, via demo0_git_reader.path_git_state + demo0_source_classifier.classify_from_git_state); src/hayes_verify/evaluator_families/documentation_governance.py: CANDIDATE (SOURCE_UNTRACKED, via demo0_git_reader.path_git_state + demo0_source_classifier.classify_from_git_state); src/hayes_verify/evaluator_families/github_branch_policy.py: CANDIDATE (SOURCE_UNTRACKED, via demo0_git_reader.path_git_state + demo0_source_classifier.classify_from_git_state); src/hayes_verify/evaluator_families/github_security_configuration.py: CANDIDATE (SOURCE_UNTRACKED, via demo0_git_reader.path_git_state + demo0_source_classifier.classify_from_git_state); src/hayes_verify/evaluator_families/github_security_monitoring.py: CANDIDATE (SOURCE_UNTRACKED, via demo0_git_reader.path_git_state + demo0_source_classifier.classify_from_git_state); src/hayes_verify/evaluator_families/github_workflow_ci.py: CANDIDATE (SOURCE_UNTRACKED, via demo0_git_reader.path_git_state + demo0_source_classifier.classify_from_git_state); src/hayes_verify/evaluator_families/release_integrity.py: CANDIDATE (SOURCE_UNTRACKED, via demo0_git_reader.path_git_state + demo0_source_classifier.classify_from_git_state); src/hayes_verify/evaluator_families/repository_filesystem.py: CANDIDATE (SOURCE_UNTRACKED, via demo0_git_reader.path_git_state + demo0_source_classifier.classify_from_git_state); src/hayes_verify/evaluator_families/test_quality.py: CANDIDATE (SOURCE_UNTRACKED, via demo0_git_reader.path_git_state + demo0_source_classifier.classify_from_git_state).",
+      "discovered_path_classifications": [
+        {
+          "path": "src/hayes_verify/evaluator_families/__init__.py",
+          "classification": "CANDIDATE",
+          "reason": "SOURCE_UNTRACKED"
+        },
+        {
+          "path": "src/hayes_verify/evaluator_families/dependency_supply_chain.py",
+          "classification": "CANDIDATE",
+          "reason": "SOURCE_UNTRACKED"
+        },
+        {
+          "path": "src/hayes_verify/evaluator_families/documentation_governance.py",
+          "classification": "CANDIDATE",
+          "reason": "SOURCE_UNTRACKED"
+        },
+        {
+          "path": "src/hayes_verify/evaluator_families/github_branch_policy.py",
+          "classification": "CANDIDATE",
+          "reason": "SOURCE_UNTRACKED"
+        },
+        {
+          "path": "src/hayes_verify/evaluator_families/github_security_configuration.py",
+          "classification": "CANDIDATE",
+          "reason": "SOURCE_UNTRACKED"
+        },
+        {
+          "path": "src/hayes_verify/evaluator_families/github_security_monitoring.py",
+          "classification": "CANDIDATE",
+          "reason": "SOURCE_UNTRACKED"
+        },
+        {
+          "path": "src/hayes_verify/evaluator_families/github_workflow_ci.py",
+          "classification": "CANDIDATE",
+          "reason": "SOURCE_UNTRACKED"
+        },
+        {
+          "path": "src/hayes_verify/evaluator_families/release_integrity.py",
+          "classification": "CANDIDATE",
+          "reason": "SOURCE_UNTRACKED"
+        },
+        {
+          "path": "src/hayes_verify/evaluator_families/repository_filesystem.py",
+          "classification": "CANDIDATE",
+          "reason": "SOURCE_UNTRACKED"
+        },
+        {
+          "path": "src/hayes_verify/evaluator_families/test_quality.py",
+          "classification": "CANDIDATE",
+          "reason": "SOURCE_UNTRACKED"
+        }
+      ]
     },
     {
       "spec_item": 6,
@@ -308,7 +391,14 @@
         "src/hayes_verify/collectors.py"
       ],
       "search_error": null,
-      "notes": ""
+      "notes": "",
+      "discovered_path_classifications": [
+        {
+          "path": "src/hayes_verify/collectors.py",
+          "classification": "PUBLISHED",
+          "reason": "SOURCE_COMMITTED_AND_CLEAN"
+        }
+      ]
     },
     {
       "spec_item": 7,
@@ -322,7 +412,14 @@
         "src/hayes_verify/aa4_real_evidence.py"
       ],
       "search_error": null,
-      "notes": "One of the four spec items 7-10 AUTH-04's 'the AA4 modules' collapses (D15-14)."
+      "notes": "One of the four spec items 7-10 AUTH-04's 'the AA4 modules' collapses (D15-14).",
+      "discovered_path_classifications": [
+        {
+          "path": "src/hayes_verify/aa4_real_evidence.py",
+          "classification": "PUBLISHED",
+          "reason": "SOURCE_COMMITTED_AND_CLEAN"
+        }
+      ]
     },
     {
       "spec_item": 8,
@@ -336,7 +433,14 @@
         "src/hayes_verify/aa4_live_runtime.py"
       ],
       "search_error": null,
-      "notes": "One of the four spec items 7-10 AUTH-04's 'the AA4 modules' collapses (D15-14)."
+      "notes": "One of the four spec items 7-10 AUTH-04's 'the AA4 modules' collapses (D15-14).",
+      "discovered_path_classifications": [
+        {
+          "path": "src/hayes_verify/aa4_live_runtime.py",
+          "classification": "PUBLISHED",
+          "reason": "SOURCE_COMMITTED_AND_CLEAN"
+        }
+      ]
     },
     {
       "spec_item": 9,
@@ -348,7 +452,8 @@
       ],
       "discovered_paths": [],
       "search_error": null,
-      "notes": "D15-16: three independent searches, none narrowed to the prior session's single filename guess -- a broad *live_evaluat* filename sweep of the whole src/hayes_verify tree, a content grep for 'live_evaluat' across every .py file there, and a content grep for the bare noun 'evaluator' scoped to every aa4_*.py module (including a full read of aa4_live_runtime.py, which carries no evaluator logic of its own). All three search this same live tree fresh at discovery time, not a cached prior finding."
+      "notes": "D15-16: three independent searches, none narrowed to the prior session's single filename guess -- a broad *live_evaluat* filename sweep of the whole src/hayes_verify tree, a content grep for 'live_evaluat' across every .py file there, and a content grep for the bare noun 'evaluator' scoped to every aa4_*.py module (including a full read of aa4_live_runtime.py, which carries no evaluator logic of its own). All three search this same live tree fresh at discovery time, not a cached prior finding.",
+      "discovered_path_classifications": []
     },
     {
       "spec_item": 10,
@@ -362,7 +467,14 @@
         "src/hayes_verify/aa4_run_orchestration.py"
       ],
       "search_error": null,
-      "notes": "One of the four spec items 7-10 AUTH-04's 'the AA4 modules' collapses (D15-14)."
+      "notes": "One of the four spec items 7-10 AUTH-04's 'the AA4 modules' collapses (D15-14).",
+      "discovered_path_classifications": [
+        {
+          "path": "src/hayes_verify/aa4_run_orchestration.py",
+          "classification": "PUBLISHED",
+          "reason": "SOURCE_COMMITTED_AND_CLEAN"
+        }
+      ]
     },
     {
       "spec_item": 11,
@@ -380,7 +492,24 @@
         "schemas/aa4_governed_result.schema.json"
       ],
       "search_error": null,
-      "notes": "Measured at plan time (this task): every *.schema.json under schemas/ or contracts/schemas/ whose $id contains 'result' or 'evidence' -- three files, not the two the plan's own example list named 'among them'. The third, contracts/schemas/wave2d_evaluation_result.schema.json, is a tracked, clean file this repository's own Wave 2D work committed; it is in scope because it lives inside the committed contracts/schemas/ tree the signature is scoped to, not the untracked root-level Wave 2D scratch paths CLAUDE.md warns against sweeping."
+      "notes": "Measured at plan time (this task): every *.schema.json under schemas/ or contracts/schemas/ whose $id contains 'result' or 'evidence' -- three files, not the two the plan's own example list named 'among them'. The third, contracts/schemas/wave2d_evaluation_result.schema.json, is a tracked, clean file this repository's own Wave 2D work committed; it is in scope because it lives inside the committed contracts/schemas/ tree the signature is scoped to, not the untracked root-level Wave 2D scratch paths CLAUDE.md warns against sweeping.",
+      "discovered_path_classifications": [
+        {
+          "path": "contracts/schemas/wave2d_evaluation_result.schema.json",
+          "classification": "PUBLISHED",
+          "reason": "SOURCE_COMMITTED_AND_CLEAN"
+        },
+        {
+          "path": "contracts/schemas/wave2d_evidence_record.schema.json",
+          "classification": "PUBLISHED",
+          "reason": "SOURCE_COMMITTED_AND_CLEAN"
+        },
+        {
+          "path": "schemas/aa4_governed_result.schema.json",
+          "classification": "PUBLISHED",
+          "reason": "SOURCE_COMMITTED_AND_CLEAN"
+        }
+      ]
     },
     {
       "spec_item": 12,
@@ -394,7 +523,14 @@
         "contracts/registry/evaluation_status_vocabulary.json"
       ],
       "search_error": null,
-      "notes": "A3 resolved: the declared registry-key signature run across contracts/, schemas/ and generated/ matches exactly this one file. Research's own narrow grep searched only src/hayes_verify/*.py and therefore could not have found a contracts/-resident file -- a search-scope gap, not an absence."
+      "notes": "A3 resolved: the declared registry-key signature run across contracts/, schemas/ and generated/ matches exactly this one file. Research's own narrow grep searched only src/hayes_verify/*.py and therefore could not have found a contracts/-resident file -- a search-scope gap, not an absence.",
+      "discovered_path_classifications": [
+        {
+          "path": "contracts/registry/evaluation_status_vocabulary.json",
+          "classification": "PUBLISHED",
+          "reason": "SOURCE_COMMITTED_AND_CLEAN"
+        }
+      ]
     },
     {
       "spec_item": 13,
@@ -408,7 +544,14 @@
         "contracts/consumer_manifest.json"
       ],
       "search_error": null,
-      "notes": ""
+      "notes": "",
+      "discovered_path_classifications": [
+        {
+          "path": "contracts/consumer_manifest.json",
+          "classification": "PUBLISHED",
+          "reason": "SOURCE_COMMITTED_AND_CLEAN"
+        }
+      ]
     },
     {
       "spec_item": 14,
@@ -422,7 +565,14 @@
         "schemas/aa4_one_run_authorization.json"
       ],
       "search_error": null,
-      "notes": "The only tracked instance carrying record_kind == AUTHORIZATION_OF_RECORD (AA4-BLUTO-ONE-RUN-002, expired unused)."
+      "notes": "The only tracked instance carrying record_kind == AUTHORIZATION_OF_RECORD (AA4-BLUTO-ONE-RUN-002, expired unused).",
+      "discovered_path_classifications": [
+        {
+          "path": "schemas/aa4_one_run_authorization.json",
+          "classification": "PUBLISHED",
+          "reason": "SOURCE_COMMITTED_AND_CLEAN"
+        }
+      ]
     },
     {
       "spec_item": 15,
@@ -436,7 +586,14 @@
         "generated/aa4/d2-reviewer-authority-preparation/ems_aa4_release_approver_authority_1.0.0.candidate.json"
       ],
       "search_error": null,
-      "notes": "Git tracking status of discovered path(s), not committed/published: generated/aa4/d2-reviewer-authority-preparation/ems_aa4_release_approver_authority_1.0.0.candidate.json: UNRESOLVED (SOURCE_PATH_GITIGNORED, via demo0_git_reader.path_git_state + demo0_source_classifier.classify_from_git_state)."
+      "notes": "Git tracking status of discovered path(s), not committed/published: generated/aa4/d2-reviewer-authority-preparation/ems_aa4_release_approver_authority_1.0.0.candidate.json: UNRESOLVED (SOURCE_PATH_GITIGNORED, via demo0_git_reader.path_git_state + demo0_source_classifier.classify_from_git_state).",
+      "discovered_path_classifications": [
+        {
+          "path": "generated/aa4/d2-reviewer-authority-preparation/ems_aa4_release_approver_authority_1.0.0.candidate.json",
+          "classification": "UNRESOLVED",
+          "reason": "SOURCE_PATH_GITIGNORED"
+        }
+      ]
     },
     {
       "spec_item": 16,
@@ -450,7 +607,14 @@
         "schemas/portfolio_certification_outcome.schema.json"
       ],
       "search_error": null,
-      "notes": "A2 resolved as a recorded judgement, not a measurement: the outcome schema is the referent, over three rejected candidates (the gate module, the written declaration, and the many per-control instance files) -- see 15-COMPONENT-INVENTORY.md § 1."
+      "notes": "A2 resolved as a recorded judgement, not a measurement: the outcome schema is the referent, over three rejected candidates (the gate module, the written declaration, and the many per-control instance files) -- see 15-COMPONENT-INVENTORY.md § 1.",
+      "discovered_path_classifications": [
+        {
+          "path": "schemas/portfolio_certification_outcome.schema.json",
+          "classification": "PUBLISHED",
+          "reason": "SOURCE_COMMITTED_AND_CLEAN"
+        }
+      ]
     },
     {
       "spec_item": 17,
@@ -464,7 +628,14 @@
         "schemas/aa4_one_run_authorization.schema.json"
       ],
       "search_error": null,
-      "notes": "Readers: aa4_fixture_evidence_provider.py, stream_adapter_aa4.py (grep-confirmed)."
+      "notes": "Readers: aa4_fixture_evidence_provider.py, stream_adapter_aa4.py (grep-confirmed).",
+      "discovered_path_classifications": [
+        {
+          "path": "schemas/aa4_one_run_authorization.schema.json",
+          "classification": "PUBLISHED",
+          "reason": "SOURCE_COMMITTED_AND_CLEAN"
+        }
+      ]
     }
   ]
 }

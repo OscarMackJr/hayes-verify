@@ -3,7 +3,8 @@ gsd_state_version: 1.0
 milestone: v3.0
 milestone_name: DEMO-0 — Current Authority and Supported-Control Reconciliation
 status: planning
-last_updated: "2026-09-10T00:25:08.299Z"
+stopped_at: Phase 15 context gathered
+last_updated: "2026-09-10T01:15:26.147Z"
 last_activity: 2026-09-10
 progress:
   total_phases: 5
@@ -864,12 +865,12 @@ This frontmatter's `progress:` block was **not** touched at resume; `stopped_at`
 
 *Prior entry, retained:*
 
-Last session: 2026-09-08T23:14:21.685Z
-Stopped at: Completed 14-10-PLAN.md -- WR-01 fence-awareness closed, IN-01 claim-alignment closed; next: plan 14-11
+Last session: 2026-09-10T01:15:26.113Z
+Stopped at: Phase 15 context gathered
 criticals -- closed in `tests/test_governance_coverage_phase_seven_security.py`, plus WR-03/WR-08;
 `T-7-21` declared unclassifiable in `07-SECURITY.md`'s Finding 3, recorded not repaired per
 D13-03. All six CR-01..CR-06 criticals now closed. Plans 13-13/13-14 remain.)
-Resume file: None
+Resume file: .planning/phases/15-authority-resolution-discovery/15-CONTEXT.md
 
 **Session resumed 2026-09-07 (later); Phase 13 verified, NOT closed.** `13-VERIFICATION.md` was
 produced by the `gsd-verifier` agent (the same artifact Phases 10–12 carry — note `/gsd:verify-work`

@@ -641,7 +641,7 @@ Plans:
 - [x] 15-07-PLAN.md -- the authority-record schema with a negative control per structural
       constraint, plus `tests/test_demo0_phase_governance.py` making the T-1-28 interpreter
       binding a gate rather than a claim (wave 7)
-- [ ] 15-08-PLAN.md -- D15-13's standalone precursor `generated/demo/demo_0_authority_record.json`,
+- [x] 15-08-PLAN.md -- D15-13's standalone precursor `generated/demo/demo_0_authority_record.json`,
       composed from the five `demo0_*` modules, with a no-placeholder sweep and internal-consistency
       checks that do not go red when `../ems` advances (wave 8)
 - [ ] 15-09-PLAN.md -- D15-12's enforced-claim gate widening (all four loci in one commit),

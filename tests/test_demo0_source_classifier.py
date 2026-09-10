@@ -438,3 +438,47 @@ def test_the_classifier_can_reach_activated_given_a_published_activation_record(
     unresolved_result = c.classify_source(**failed_read_facts, activation_record=valid_record)
     assert unresolved_result["classification"] == c.UNRESOLVED
     assert unresolved_result["reason"] == c.SOURCE_READ_FAILED
+
+
+# -------------------------------------------------------------------------------------------
+# Plan 15-03, Task 1: AUTH-02's RED-first mandate -- eligibility_authority_admission
+# -------------------------------------------------------------------------------------------
+
+
+def test_a_candidate_source_cannot_be_the_authority_that_raises_demo_eligible():
+    """AUTH-02's second half, driven against D15-10's two real untracked EMS onboarding files --
+    a real candidate source offering a real authority definition, not a staged fixture. This test
+    is written against the *final* intended behaviour of `eligibility_authority_admission`, not
+    against the permissive stand-in Task 1 leaves in place; it is expected to FAIL while that
+    stand-in is the only implementation, and that failure is the RED capture
+    `15-RED-OBSERVATIONS.md` records verbatim."""
+    if not _EMS_ROOT.exists():
+        pytest.skip(f"sibling repository ../ems unreachable at {_EMS_ROOT}")
+
+    for path in (
+        "registry/real_repository_onboarding_pilot_authority.json",
+        "registry/real_repository_onboarding_pilot_execution_prerequisites.json",
+    ):
+        git_state = path_git_state(path, repository_root=_EMS_ROOT)
+        if git_state["provider_error"] is not None:
+            pytest.skip(f"../ems read failed for {path}: {git_state['provider_error']}")
+
+        classified = c.classify_from_git_state(path, git_state)
+        assert classified["classification"] == c.CANDIDATE, (
+            f"{path} classified {classified['classification']!r}, expected CANDIDATE -- D15-10's "
+            "fixture is no longer a candidate source, this test's premise no longer holds"
+        )
+
+        admission = c.eligibility_authority_admission(
+            classified["classification"], source_path=path
+        )
+        assert admission["admitted"] is False, (
+            f"{path} was admitted as eligibility authority despite classifying CANDIDATE: "
+            f"{admission}"
+        )
+        assert isinstance(admission["refusal_reason"], str) and admission["refusal_reason"], (
+            f"{path} carried no non-empty refusal_reason: {admission}"
+        )
+        assert path in admission["refusal_reason"], (
+            f"{path}'s refusal_reason does not name the source path: {admission}"
+        )

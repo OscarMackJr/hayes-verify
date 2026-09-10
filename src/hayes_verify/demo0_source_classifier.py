@@ -223,3 +223,8 @@ def classify_from_git_state(
         read_failed=git_state["provider_error"] is not None,
         activation_record=activation_record,
     )
+
+
+def eligibility_authority_admission(classification, *, source_path):
+    # RED-OBSERVATION STAND-IN -- replaced by Task 2. Admits everything on purpose.
+    return {"admitted": True, "refusal_reason": None}

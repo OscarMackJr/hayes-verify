@@ -186,7 +186,16 @@ def test_the_git_environment_is_rebuilt_from_the_allowlist_not_filtered_from_amb
     assert "HAYES_VERIFY_JUNK_ENV_NAME" not in env
     assert env["GIT_CONFIG_NOSYSTEM"] == "1"
     assert env["GIT_TERMINAL_PROMPT"] == "0"
-    assert set(env) - {"GIT_CONFIG_NOSYSTEM", "GIT_TERMINAL_PROMPT"} <= ALLOWED_GIT_ENV_NAMES
+    assert env["GIT_OPTIONAL_LOCKS"] == "0"
+    assert env["GIT_LITERAL_PATHSPECS"] == "1"
+    assert env["LC_ALL"] == "C"
+    _forced_keys = {
+        "GIT_CONFIG_NOSYSTEM",
+        "GIT_TERMINAL_PROMPT",
+        "GIT_OPTIONAL_LOCKS",
+        "GIT_LITERAL_PATHSPECS",
+    }
+    assert set(env) - _forced_keys <= ALLOWED_GIT_ENV_NAMES
 
 
 # ---------------------------------------------------------------------------------------------
@@ -227,7 +236,7 @@ def test_every_path_argument_is_fenced_behind_a_bare_double_dash(monkeypatch):
     This test therefore uses `_argv_recorder(captured, toplevel=_EMS_ROOT)` -- only then do the
     `cat-file -e` and `cat-file blob` argvs actually get captured and are provable as fenced."""
     captured: list[list[str]] = []
-    monkeypatch.setattr(reader.subprocess, "run", _argv_recorder(captured))
+    monkeypatch.setattr(reader.subprocess, "run", _argv_recorder(captured, toplevel=_EMS_ROOT))
 
     path_git_state("registry/control_catalog.yaml", repository_root=_EMS_ROOT)
     read_blob_bytes_at(

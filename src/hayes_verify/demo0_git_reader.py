@@ -56,6 +56,13 @@ justification each:**
 same ordering `stream_git_object_provider.py` and `aa4_git_object_provider.py` both use -- so an
 unallowlisted verb never reaches `subprocess.run`.
 
+**A verb allowlist alone is not read-only (CR-01).** `git status` refreshes stale cached stat data
+and, by default, writes that refresh back to `.git/index` -- an index write, even though `status`
+carries no write verb by name. Every invocation this module makes therefore also carries
+`--no-optional-locks` ahead of the verb and forces `GIT_OPTIONAL_LOCKS=0` in the child's
+environment (`_git_env`, `_run_git`), so no call this reader makes can mutate the repository it
+reads, regardless of verb.
+
 `tests/test_demo0_git_reader.py` names the gate for each control:
 `::test_the_allowlist_is_exactly_the_six_declared_verbs`,
 `::test_an_unallowlisted_verb_raises_before_any_subprocess_call`,
@@ -67,7 +74,12 @@ unallowlisted verb never reaches `subprocess.run`.
 `::test_the_reader_resolves_both_repository_identities_live`,
 `::test_commit_drift_from_pin_is_computed_not_a_literal`,
 `::test_the_latest_tag_field_records_the_describe_command_that_produced_it`,
-`::test_both_dirty_path_counts_are_emitted_and_the_authoritative_one_is_named`.
+`::test_both_dirty_path_counts_are_emitted_and_the_authoritative_one_is_named`,
+`::test_no_reader_call_writes_the_index_of_the_repository_it_reads` (CR-01),
+`::test_every_invocation_disables_optional_locks_before_the_verb` (CR-01),
+`::test_a_glob_or_magic_pathspec_never_reads_as_tracked` (WR-07),
+`::test_git_runs_under_the_c_locale_regardless_of_ambient_locale` (WR-14),
+`::test_a_timeout_or_missing_git_becomes_a_named_provider_error` (IN-05).
 """
 
 from __future__ import annotations
@@ -79,7 +91,9 @@ from pathlib import Path
 from typing import Final
 
 # A whitelist, never a denylist -- see the module docstring's ADDED/DROPPED table for the
-# per-verb justification. Six verbs, none of them a write verb.
+# per-verb justification. Six verbs, none of them a write verb by name -- but a verb allowlist
+# alone is not read-only (CR-01): see the module docstring's "verb allowlist alone is not
+# read-only" paragraph for how `_run_git` closes `status`'s own optional index-refresh write.
 ALLOWED_GIT_VERBS: Final[frozenset[str]] = frozenset(
     {"status", "describe", "rev-parse", "cat-file", "ls-files", "check-ignore"}
 )
@@ -192,10 +206,18 @@ def _require_object_name(candidate: str) -> str:
 def _git_env() -> dict[str, str]:
     """The child git's entire environment, rebuilt from `ALLOWED_GIT_ENV_NAMES` rather than
     inherited and filtered. Nothing outside that allowlist reaches git -- an injected `GIT_DIR`
-    or `GIT_WORK_TREE` never survives this rebuild."""
+    or `GIT_WORK_TREE` never survives this rebuild. Three values are then forced over whatever the
+    allowlist carried: `GIT_OPTIONAL_LOCKS=0` (CR-01 -- `status` otherwise refreshes and rewrites
+    `.git/index`), `GIT_LITERAL_PATHSPECS=1` (WR-07 -- a bare `--` fence alone does not stop glob
+    or `:(magic)` pathspec interpretation), and `LC_ALL=C` (WR-14 -- a localized git speaks stderr
+    text `_NO_TAG_STDERR_MARKERS` cannot recognise, turning a legitimately tagless repository into
+    a false `TAG_RESOLUTION_FAILED`)."""
     env = {name: value for name, value in os.environ.items() if name in ALLOWED_GIT_ENV_NAMES}
     env["GIT_CONFIG_NOSYSTEM"] = "1"
     env["GIT_TERMINAL_PROMPT"] = "0"
+    env["GIT_OPTIONAL_LOCKS"] = "0"
+    env["GIT_LITERAL_PATHSPECS"] = "1"
+    env["LC_ALL"] = "C"
     return env
 
 
@@ -207,15 +229,30 @@ def _run_git(verb: str, *args: str, repository_root: Path) -> tuple[int, bytes, 
     config_args: list[str] = []
     for override in GIT_CONFIG_OVERRIDES:
         config_args += ["-c", override]
-    cp = subprocess.run(
-        # `-c` must precede the verb. The verb allowlist check above stays exactly where it was:
-        # this bounds what an allowlisted verb can do, it does not widen what may be requested.
-        ["git", "-C", str(repository_root), *config_args, verb, *args],
-        capture_output=True,
-        check=False,
-        env=_git_env(),
-        timeout=GIT_SUBPROCESS_TIMEOUT_SECONDS,
-    )
+    try:
+        cp = subprocess.run(
+            # `--no-optional-locks` precedes `-C` and the verb (CR-01): it is a global git option,
+            # not a subcommand flag. `-c` must precede the verb. The verb allowlist check above
+            # stays exactly where it was: this bounds what an allowlisted verb can do, it does not
+            # widen what may be requested.
+            [
+                "git",
+                "--no-optional-locks",
+                "-C",
+                str(repository_root),
+                *config_args,
+                verb,
+                *args,
+            ],
+            capture_output=True,
+            check=False,
+            env=_git_env(),
+            timeout=GIT_SUBPROCESS_TIMEOUT_SECONDS,
+        )
+    except (subprocess.TimeoutExpired, OSError) as exc:
+        # IN-05: a timeout or a missing git binary must become a named provider_error at each
+        # resolver's own call site, never an exception escaping this function's contract.
+        return 128, b"", f"{type(exc).__name__}: {exc}"
     return cp.returncode, cp.stdout, cp.stderr.decode("utf-8", errors="replace")
 
 

@@ -234,6 +234,32 @@ def evaluate_population(catalog: object, corroborator: object) -> dict:
     corroborator_declared_count = _corroborator_declared_count(corroborator)
     symmetric_difference = sorted(unique_id_set ^ corroborator_id_set)
 
+    # Arm 8 fires on EITHER of two independent disagreements: the ID sets differ, or the
+    # corroborator's own self-declared scope_count (D15-05's "declared-count-vs-derived-count
+    # comparison for free") disagrees with the catalog-derived unique count. Folding the
+    # declared-count leg into this same arm -- rather than adding a ninth arm the plan's table
+    # does not name -- keeps D15-05's own sentence ("disagreement ... is DEMO_0_STATUS = BLOCKED
+    # with an exact reason") true for both disagreement shapes without widening the eight-arm
+    # precedence table itself.
+    ids_disagree = unique_id_set != corroborator_id_set
+    declared_count_disagrees = (
+        corroborator_declared_count is not None and corroborator_declared_count != unique_count
+    )
+    corroborator_disagreement_fired = ids_disagree or declared_count_disagrees
+    disagreement_details: list[str] = []
+    if ids_disagree:
+        disagreement_details.append(f"ID sets differ, symmetric difference: {symmetric_difference}")
+    if declared_count_disagrees:
+        disagreement_details.append(
+            f"declared scope_count {corroborator_declared_count} disagrees with derived unique "
+            f"count {unique_count}"
+        )
+    corroborator_disagreement_detail = (
+        "catalog/corroborator disagreement -- " + "; ".join(disagreement_details)
+        if disagreement_details
+        else "catalog and corroborator agree"
+    )
+
     # Every arm's (fired, detail) computed up front; precedence selection below iterates
     # POPULATION_BLOCKING_REASONS, never a hand-written if/elif chain.
     arms: dict[str, tuple[bool, str]] = {
@@ -266,8 +292,8 @@ def evaluate_population(catalog: object, corroborator: object) -> dict:
             f"observed unique count {unique_count} exceeds {EXPECTED_CONTROL_COUNT}",
         ),
         POPULATION_CORROBORATOR_DISAGREEMENT: (
-            unique_id_set != corroborator_id_set,
-            f"catalog/corroborator ID sets differ, symmetric difference: {symmetric_difference}",
+            corroborator_disagreement_fired,
+            corroborator_disagreement_detail,
         ),
     }
 

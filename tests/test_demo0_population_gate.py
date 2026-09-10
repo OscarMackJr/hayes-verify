@@ -33,11 +33,18 @@ _EMS_ROOT: Final[Path] = (_REPOSITORY_ROOT / "../ems").resolve()
 
 
 def test_the_real_catalog_passes_the_population_gate():
-    """The positive path AUTH-03 and CTRL-01 name. Nine separate assertions, not one dict
-    equality -- a dict equality produces one uninformative failure message where nine produce a
-    diagnosis."""
-    sources = g.load_population_sources(ems_repository_root=_EMS_ROOT)
-    assert sources["read_mode"] == "BLOB", sources  # IN-07: RED-step marker, corrected below
+    """The positive path AUTH-03 and CTRL-01 name, proven on the committed blob at the resolved
+    EMS HEAD commit (IN-07), never on a working-tree (CANDIDATE) read -- D15-01's blob-is-
+    authority rule. Nine separate assertions plus the two read-mode/load-error guards, not one
+    dict equality -- a dict equality produces one uninformative failure message where eleven
+    produce a diagnosis."""
+    identity = resolve_head_commit(repository_root=_EMS_ROOT)
+    assert identity["provider_error"] is None, identity
+
+    sources = g.load_population_sources(ems_repository_root=_EMS_ROOT, commit=identity["commit"])
+    assert sources["read_mode"] == "BLOB", sources
+    assert sources["load_error"] is None, sources
+
     result = g.evaluate_population(sources["catalog"], sources["corroborator"])
 
     assert result["DEMO_0_STATUS"] == g.DEMO_0_STATUS_READY, result

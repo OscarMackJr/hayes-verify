@@ -260,22 +260,37 @@ def evaluate_population(catalog: object, corroborator: object) -> dict:
     corroborator_declared_count = _corroborator_declared_count(corroborator)
     symmetric_difference = sorted(unique_id_set ^ corroborator_id_set)
 
-    # Arm 8 fires on EITHER of two independent disagreements: the ID sets differ, or the
-    # corroborator's own self-declared scope_count (D15-05's "declared-count-vs-derived-count
-    # comparison for free") disagrees with the catalog-derived unique count. Folding the
-    # declared-count leg into this same arm -- rather than adding a ninth arm the plan's table
-    # does not name -- keeps D15-05's own sentence ("disagreement ... is DEMO_0_STATUS = BLOCKED
-    # with an exact reason") true for both disagreement shapes without widening the eight-arm
-    # precedence table itself.
+    # Arm 9 fires on ANY of three independent disagreements: the ID sets differ; the corroborator's
+    # own self-declared scope_count (D15-05's "declared-count-vs-derived-count comparison for
+    # free") disagrees with the catalog-derived unique count; or that scope_count is not readable
+    # as a plain int at all (WR-03) -- an absent, None, non-numeric-string, float, or bool
+    # scope_count must disagree, never silently switch the leg off. D15-05's own sentence
+    # ("disagreement ... is DEMO_0_STATUS = BLOCKED with an exact reason") stays true for all three
+    # disagreement shapes under the one reason code, per D15-17.
     ids_disagree = unique_id_set != corroborator_id_set
+    declared_count_unreadable = corroborator_declared_count is None
     declared_count_disagrees = (
         corroborator_declared_count is not None and corroborator_declared_count != unique_count
     )
-    corroborator_disagreement_fired = ids_disagree or declared_count_disagrees
+    corroborator_disagreement_fired = (
+        ids_disagree or declared_count_unreadable or declared_count_disagrees
+    )
+
+    # WR-03's detail names the raw observed value, not just "None" -- "key absent" is
+    # distinguishable from a genuinely-present None/"" /float/bool value in the message.
+    if not isinstance(corroborator, dict) or "scope_count" not in corroborator:
+        raw_scope_count_repr = "key absent"
+    else:
+        raw_scope_count_repr = repr(corroborator["scope_count"])
+
     disagreement_details: list[str] = []
     if ids_disagree:
         disagreement_details.append(f"ID sets differ, symmetric difference: {symmetric_difference}")
-    if declared_count_disagrees:
+    if declared_count_unreadable:
+        disagreement_details.append(
+            f"corroborator declares no readable scope_count (observed: {raw_scope_count_repr})"
+        )
+    elif declared_count_disagrees:
         disagreement_details.append(
             f"declared scope_count {corroborator_declared_count} disagrees with derived unique "
             f"count {unique_count}"

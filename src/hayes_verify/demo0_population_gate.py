@@ -1,0 +1,385 @@
+"""The fail-closed 80-control population gate AUTH-03 requires (D15-05, D15-08, D15-17).
+
+AUTH-03 says no matrix is produced unless the authoritative EMS population is exactly 80 unique
+IDs, `EMS-CTRL-001` through `EMS-CTRL-080`, with both `MISSING_CONTROL_IDS` and
+`DUPLICATE_CONTROL_IDS` empty. CTRL-01 requires the six validation assertions
+(`EXPECTED_CONTROL_COUNT`, `DISCOVERED_CONTROL_COUNT`, `UNIQUE_CONTROL_IDS`,
+`EMS_CTRL_001_PRESENT`, `EMS_CTRL_080_PRESENT`, and the two empty ID lists) to be *computed and
+emitted, not asserted in prose* -- `evaluate_population` is where that computation happens.
+
+**Eight refusal arms, fixed precedence, first match wins:**
+
+1. `POPULATION_CATALOG_MALFORMED` -- the parsed catalog is not a dict, or `controls` is present
+   but not a list.
+2. `POPULATION_CONTROLS_KEY_ABSENT` -- the `controls` key is missing entirely. **Field absence.**
+3. `POPULATION_CONTROLS_LIST_EMPTY` -- `controls` is a list of length 0. **Field emptiness.**
+   Rows 2 and 3 are separate branches, never collapsed into one malformed catch-all, because
+   D15-08 makes field-absence and field-emptiness distinct mutation operators.
+4. `POPULATION_DUPLICATE_IDS` -- one or more control IDs appear more than once.
+5. `POPULATION_ENDPOINT_MISSING` -- `EMS-CTRL-001` or `EMS-CTRL-080` is absent from the unique ID
+   set. Sits above rows 6-7 so that dropping an endpoint ID reports the endpoint arm rather than
+   the short arm.
+6. `POPULATION_SHORT` -- unique ID count is below 80.
+7. `POPULATION_LONG` -- unique ID count is above 80.
+8. `POPULATION_CORROBORATOR_DISAGREEMENT` -- the catalog's ID set does not equal the corroborator's
+   ID set. **D15-17**: corroborator disagreement is its own named refusal arm with its own exact
+   `BLOCKING_REASON` and its own mutant (`PM-09`, plan `15-05`), not shared text on the
+   malformed-catalog reason.
+
+The eight reason codes are declared individually, each equal to its own name, then assembled into
+`POPULATION_BLOCKING_REASONS` in precedence order -- `evaluate_population` selects the first fired
+arm by iterating that tuple, never a hand-written `if` sequence that could silently reorder.
+
+**Purity.** `evaluate_population` and `extract_control_ids` take already-parsed Python objects and
+perform no file read, no subprocess call, and no reference to the git reader -- the only impure
+function in this module is `load_population_sources`, kept deliberately separate so the plan
+`15-05` mutation harness never spawns an external process while attacking the gate (15-RESEARCH.md
+Common Pitfalls, Pitfall 4).
+
+`tests/test_demo0_population_gate.py` names the gate for each control:
+`::test_the_real_catalog_passes_the_population_gate`,
+`::test_the_derived_count_agrees_with_an_independent_corroborator_declaration`,
+`::test_the_two_population_sources_agree_on_the_exact_id_set`,
+`::test_the_eight_blocking_reasons_are_eight_distinct_codes`,
+`::test_the_refusal_precedence_order_is_fixed_and_reported_deterministically`,
+`::test_a_blob_read_and_a_working_tree_read_are_both_available_and_the_blob_is_the_authority`,
+`::test_a_parse_failure_is_a_named_load_error_not_an_empty_catalog`. Plan `15-05`'s
+`tests/test_demo0_population_gate_mutation_kills.py` proves each of the eight refusal arms above
+fires by mutation kill over the real catalog (D15-08), not by a hand-written fixture list.
+"""
+
+from __future__ import annotations
+
+import json
+from collections import Counter
+from pathlib import Path
+from typing import Final
+
+import yaml
+
+# ---------------------------------------------------------------------------------------------
+# Declared constants
+# ---------------------------------------------------------------------------------------------
+
+EXPECTED_CONTROL_COUNT: Final[int] = 80
+
+# Built from EXPECTED_CONTROL_COUNT by comprehension, never as an 80-line literal, so the two
+# values cannot drift from each other.
+EXPECTED_CONTROL_IDS: Final[tuple[str, ...]] = tuple(
+    f"EMS-CTRL-{n:03d}" for n in range(1, EXPECTED_CONTROL_COUNT + 1)
+)
+
+DEMO_0_STATUS_READY: Final[str] = "READY_FOR_SPECIFICATION"
+DEMO_0_STATUS_BLOCKED: Final[str] = "BLOCKED"
+
+# The eight refusal reason codes, each declared individually equal to its own name, so a recorded
+# BLOCKING_REASON is self-describing without a lookup table.
+POPULATION_CATALOG_MALFORMED: Final[str] = "POPULATION_CATALOG_MALFORMED"
+POPULATION_CONTROLS_KEY_ABSENT: Final[str] = "POPULATION_CONTROLS_KEY_ABSENT"
+POPULATION_CONTROLS_LIST_EMPTY: Final[str] = "POPULATION_CONTROLS_LIST_EMPTY"
+POPULATION_DUPLICATE_IDS: Final[str] = "POPULATION_DUPLICATE_IDS"
+POPULATION_ENDPOINT_MISSING: Final[str] = "POPULATION_ENDPOINT_MISSING"
+POPULATION_SHORT: Final[str] = "POPULATION_SHORT"
+POPULATION_LONG: Final[str] = "POPULATION_LONG"
+POPULATION_CORROBORATOR_DISAGREEMENT: Final[str] = "POPULATION_CORROBORATOR_DISAGREEMENT"
+
+# Assembled from the eight constants above, in the plan's declared precedence order. This tuple's
+# ORDER IS THE PRECEDENCE ORDER: evaluate_population iterates it top to bottom and reports the
+# first arm that fires. Do not reorder without re-reading the module docstring's own table.
+POPULATION_BLOCKING_REASONS: Final[tuple[str, ...]] = (
+    POPULATION_CATALOG_MALFORMED,
+    POPULATION_CONTROLS_KEY_ABSENT,
+    POPULATION_CONTROLS_LIST_EMPTY,
+    POPULATION_DUPLICATE_IDS,
+    POPULATION_ENDPOINT_MISSING,
+    POPULATION_SHORT,
+    POPULATION_LONG,
+    POPULATION_CORROBORATOR_DISAGREEMENT,
+)
+
+# load_population_sources's own named load-error reasons -- a parse failure is a named
+# load_error, never a silently-empty dict (D15-11: an unparseable source is UNRESOLVED-class,
+# never quietly demoted).
+LOAD_CATALOG_UNREADABLE: Final[str] = "LOAD_CATALOG_UNREADABLE"
+LOAD_CATALOG_PARSE_FAILED: Final[str] = "LOAD_CATALOG_PARSE_FAILED"
+LOAD_CORROBORATOR_UNREADABLE: Final[str] = "LOAD_CORROBORATOR_UNREADABLE"
+LOAD_CORROBORATOR_PARSE_FAILED: Final[str] = "LOAD_CORROBORATOR_PARSE_FAILED"
+
+
+def extract_control_ids(parsed: object) -> tuple[tuple[str, ...], str | None, tuple[int, ...]]:
+    """Extract the ordered (with duplicates) tuple of `control_id` strings from a parsed catalog
+    object, plus a structural refusal reason when the shape itself is unusable.
+
+    Returns `(ids, structural_reason, invalid_entry_indices)`. `structural_reason` is one of
+    `POPULATION_CATALOG_MALFORMED`, `POPULATION_CONTROLS_KEY_ABSENT`,
+    `POPULATION_CONTROLS_LIST_EMPTY`, or `None` when the structure is usable. The three structural
+    conditions are checked in this fixed order: not a dict -> malformed; `"controls"` not in the
+    dict -> key absent; `controls` present but not a list -> malformed; `controls == []` -> list
+    empty.
+
+    A module-level function, not an inner helper of `evaluate_population`: plan `15-05`'s
+    `apply_mutant` swaps module attributes with `setattr`, so anything the mutation harness needs
+    to attack must be reachable as a module attribute (15-PATTERNS.md, citing how
+    `checkpoint_gate` exposes `_fenced_line_mask` the same way).
+
+    A control entry that is not a dict, or whose `control_id` is missing or not a string,
+    contributes nothing to `ids` but must never crash this function -- its index is collected into
+    `invalid_entry_indices` instead, so a caller can name exactly which entries were unusable
+    without extract_control_ids raising past its own boundary.
+    """
+    if not isinstance(parsed, dict):
+        return (), POPULATION_CATALOG_MALFORMED, ()
+
+    if "controls" not in parsed:
+        return (), POPULATION_CONTROLS_KEY_ABSENT, ()
+
+    controls = parsed["controls"]
+    if not isinstance(controls, list):
+        return (), POPULATION_CATALOG_MALFORMED, ()
+
+    if len(controls) == 0:
+        return (), POPULATION_CONTROLS_LIST_EMPTY, ()
+
+    ids: list[str] = []
+    invalid_entry_indices: list[int] = []
+    for index, entry in enumerate(controls):
+        control_id = entry.get("control_id") if isinstance(entry, dict) else None
+        if isinstance(control_id, str):
+            ids.append(control_id)
+        else:
+            invalid_entry_indices.append(index)
+
+    return tuple(ids), None, tuple(invalid_entry_indices)
+
+
+def _corroborator_control_ids(parsed: object) -> tuple[str, ...]:
+    """The corroborator's own `control_id` set, tolerant of a malformed corroborator (returns an
+    empty tuple rather than raising) -- only the catalog's structural state is a named refusal arm
+    (rows 1-3 above); a malformed corroborator is caught structurally by row 8
+    (`POPULATION_CORROBORATOR_DISAGREEMENT`) regardless of *why* its ID set differs from the
+    catalog's."""
+    if not isinstance(parsed, dict):
+        return ()
+    controls = parsed.get("controls")
+    if not isinstance(controls, list):
+        return ()
+    ids: list[str] = []
+    for entry in controls:
+        if isinstance(entry, dict):
+            control_id = entry.get("control_id")
+            if isinstance(control_id, str):
+                ids.append(control_id)
+    return tuple(ids)
+
+
+def _corroborator_declared_count(parsed: object) -> int | None:
+    """The corroborator's own self-declared `scope_count`, when it is readable as a plain `int`
+    (excluding `bool`, which is an `int` subclass in Python), else `None`. This is D15-05's
+    declared-count-vs-derived-count comparison: `CORROBORATOR_DECLARED_COUNT` is read directly
+    from `wave2d/scope.json`'s own field, never re-derived from the catalog it is meant to
+    corroborate -- a comparison that re-read the same file on both sides could never fail
+    (15-RESEARCH.md's plan `13-13` WR-01 shape)."""
+    if not isinstance(parsed, dict):
+        return None
+    value = parsed.get("scope_count")
+    if isinstance(value, int) and not isinstance(value, bool):
+        return value
+    return None
+
+
+def evaluate_population(catalog: object, corroborator: object) -> dict:
+    """The pure fail-closed population gate. No file read, no `subprocess`, no reference to the
+    git reader -- every fact this function acts on is a parameter.
+
+    Returns exactly these eleven fields:
+
+    `DEMO_0_STATUS`, `BLOCKING_REASON`, `EXPECTED_CONTROL_COUNT`, `DISCOVERED_CONTROL_COUNT`,
+    `UNIQUE_CONTROL_IDS`, `EMS_CTRL_001_PRESENT`, `EMS_CTRL_080_PRESENT`, `MISSING_CONTROL_IDS`,
+    `DUPLICATE_CONTROL_IDS` -- the nine CTRL-01 fields -- plus `CORROBORATOR_DECLARED_COUNT` and
+    `VALIDATED_CONTROL_IDS`.
+
+    `DISCOVERED_CONTROL_COUNT` is `len(ids)` including duplicates; `UNIQUE_CONTROL_IDS` is
+    `len(set(ids))`. Keeping both is what lets a duplicated ID be distinguishable from a dropped
+    ID at the field level, not only in the message. `MISSING_CONTROL_IDS` is
+    `sorted(set(EXPECTED_CONTROL_IDS) - set(ids))`; `DUPLICATE_CONTROL_IDS` is the sorted list of
+    IDs appearing more than once. `CORROBORATOR_DECLARED_COUNT` is the corroborator's own
+    `scope_count` when readable, else `None`. `VALIDATED_CONTROL_IDS` is the sorted 80-ID tuple on
+    the positive path, else an empty tuple -- Phase 16 reads this field, not the boolean status.
+
+    `BLOCKING_REASON` defaults to `None` and is set only on refusal, as the fired reason code
+    followed by specifics (named missing/duplicate IDs, the named missing endpoint, the observed
+    count, or the symmetric difference between the catalog and corroborator ID sets) -- a reader
+    can tell one refusal from another by reading the string alone.
+
+    Every arm's `(fired, detail)` is computed first; the first arm that fires, in
+    `POPULATION_BLOCKING_REASONS`'s declared order, is the one reported -- sourcing the order from
+    that constant rather than a hand-written `if` sequence that could silently reorder.
+    """
+    ids, structural_reason, _invalid_entry_indices = extract_control_ids(catalog)
+    unique_id_set = frozenset(ids)
+    discovered_count = len(ids)
+    unique_count = len(unique_id_set)
+
+    id_counts = Counter(ids)
+    duplicate_ids = sorted(value for value, count in id_counts.items() if count > 1)
+    missing_control_ids = sorted(frozenset(EXPECTED_CONTROL_IDS) - unique_id_set)
+
+    ems_ctrl_001_present = "EMS-CTRL-001" in unique_id_set
+    ems_ctrl_080_present = "EMS-CTRL-080" in unique_id_set
+    missing_endpoints = [
+        cid for cid in ("EMS-CTRL-001", "EMS-CTRL-080") if cid not in unique_id_set
+    ]
+
+    corroborator_id_set = frozenset(_corroborator_control_ids(corroborator))
+    corroborator_declared_count = _corroborator_declared_count(corroborator)
+    symmetric_difference = sorted(unique_id_set ^ corroborator_id_set)
+
+    # Every arm's (fired, detail) computed up front; precedence selection below iterates
+    # POPULATION_BLOCKING_REASONS, never a hand-written if/elif chain.
+    arms: dict[str, tuple[bool, str]] = {
+        POPULATION_CATALOG_MALFORMED: (
+            structural_reason == POPULATION_CATALOG_MALFORMED,
+            "the parsed catalog is not a dict, or its 'controls' value is present but not a list",
+        ),
+        POPULATION_CONTROLS_KEY_ABSENT: (
+            structural_reason == POPULATION_CONTROLS_KEY_ABSENT,
+            "the 'controls' key is missing entirely from the parsed catalog",
+        ),
+        POPULATION_CONTROLS_LIST_EMPTY: (
+            structural_reason == POPULATION_CONTROLS_LIST_EMPTY,
+            "the 'controls' list is present but has length 0",
+        ),
+        POPULATION_DUPLICATE_IDS: (
+            bool(duplicate_ids),
+            f"duplicate control IDs: {duplicate_ids}",
+        ),
+        POPULATION_ENDPOINT_MISSING: (
+            not (ems_ctrl_001_present and ems_ctrl_080_present),
+            f"missing endpoint ID(s): {missing_endpoints}",
+        ),
+        POPULATION_SHORT: (
+            unique_count < EXPECTED_CONTROL_COUNT,
+            f"observed unique count {unique_count} is short of {EXPECTED_CONTROL_COUNT}",
+        ),
+        POPULATION_LONG: (
+            unique_count > EXPECTED_CONTROL_COUNT,
+            f"observed unique count {unique_count} exceeds {EXPECTED_CONTROL_COUNT}",
+        ),
+        POPULATION_CORROBORATOR_DISAGREEMENT: (
+            unique_id_set != corroborator_id_set,
+            f"catalog/corroborator ID sets differ, symmetric difference: {symmetric_difference}",
+        ),
+    }
+
+    blocking_reason: str | None = None
+    for reason_code in POPULATION_BLOCKING_REASONS:
+        fired, detail = arms[reason_code]
+        if fired:
+            blocking_reason = f"{reason_code}: {detail}"
+            break
+
+    status = DEMO_0_STATUS_BLOCKED if blocking_reason is not None else DEMO_0_STATUS_READY
+    validated_control_ids = tuple(sorted(unique_id_set)) if status == DEMO_0_STATUS_READY else ()
+
+    return {
+        "DEMO_0_STATUS": status,
+        "BLOCKING_REASON": blocking_reason,
+        "EXPECTED_CONTROL_COUNT": EXPECTED_CONTROL_COUNT,
+        "DISCOVERED_CONTROL_COUNT": discovered_count,
+        "UNIQUE_CONTROL_IDS": unique_count,
+        "EMS_CTRL_001_PRESENT": ems_ctrl_001_present,
+        "EMS_CTRL_080_PRESENT": ems_ctrl_080_present,
+        "MISSING_CONTROL_IDS": missing_control_ids,
+        "DUPLICATE_CONTROL_IDS": duplicate_ids,
+        "CORROBORATOR_DECLARED_COUNT": corroborator_declared_count,
+        "VALIDATED_CONTROL_IDS": validated_control_ids,
+    }
+
+
+def load_population_sources(*, ems_repository_root: Path, commit: str | None = None) -> dict:
+    """The only impure function in this module, deliberately separate from `evaluate_population`
+    so plan `15-05`'s mutation harness never spawns an external process while attacking the gate
+    (15-RESEARCH.md Common Pitfalls, Pitfall 4).
+
+    Reads `registry/control_catalog.yaml` via `yaml.safe_load` and `registry/wave2d/scope.json`
+    via `json.loads`. When `commit` is given, reads the **blob** at that commit through the git
+    reader's `read_blob_bytes_at` -- D15-01's blob-is-authority rule; when `commit` is `None`,
+    reads the working-tree files and labels the result `CANDIDATE` in the returned dict's
+    `read_mode` field.
+
+    Returns `{"catalog", "corroborator", "read_mode", "catalog_path", "corroborator_path",
+    "load_error"}`, with `load_error` defaulting to `None`. A parse failure -- or, at a pinned
+    commit, an unreadable blob -- is a named `load_error`, never a silently-empty dict: an
+    unparseable source is `UNRESOLVED`-class per D15-11, never quietly demoted.
+
+    The git reader is imported locally, inside this function's own body, rather than at module
+    scope -- so it is reachable only from here, never from the pure `evaluate_population` /
+    `extract_control_ids` path above.
+    """
+    catalog_path = "registry/control_catalog.yaml"
+    corroborator_path = "registry/wave2d/scope.json"
+    result: dict = {
+        "catalog": None,
+        "corroborator": None,
+        "read_mode": None,
+        "catalog_path": catalog_path,
+        "corroborator_path": corroborator_path,
+        "load_error": None,
+    }
+
+    if commit is not None:
+        from hayes_verify.demo0_git_reader import read_blob_bytes_at
+
+        result["read_mode"] = "BLOB"
+
+        catalog_bytes = read_blob_bytes_at(
+            commit, catalog_path, repository_root=ems_repository_root
+        )
+        if catalog_bytes is None:
+            result["load_error"] = f"{LOAD_CATALOG_UNREADABLE}: {commit}:{catalog_path}"
+            return result
+        try:
+            result["catalog"] = yaml.safe_load(catalog_bytes)
+        except yaml.YAMLError as exc:
+            result["load_error"] = f"{LOAD_CATALOG_PARSE_FAILED}: {exc}"
+            return result
+
+        corroborator_bytes = read_blob_bytes_at(
+            commit, corroborator_path, repository_root=ems_repository_root
+        )
+        if corroborator_bytes is None:
+            result["load_error"] = f"{LOAD_CORROBORATOR_UNREADABLE}: {commit}:{corroborator_path}"
+            return result
+        try:
+            result["corroborator"] = json.loads(corroborator_bytes)
+        except json.JSONDecodeError as exc:
+            result["load_error"] = f"{LOAD_CORROBORATOR_PARSE_FAILED}: {exc}"
+            return result
+
+        return result
+
+    result["read_mode"] = "CANDIDATE"
+    catalog_full_path = Path(ems_repository_root) / catalog_path
+    corroborator_full_path = Path(ems_repository_root) / corroborator_path
+
+    try:
+        with catalog_full_path.open("r", encoding="utf-8") as fh:
+            result["catalog"] = yaml.safe_load(fh)
+    except OSError as exc:
+        result["load_error"] = f"{LOAD_CATALOG_UNREADABLE}: {exc}"
+        return result
+    except yaml.YAMLError as exc:
+        result["load_error"] = f"{LOAD_CATALOG_PARSE_FAILED}: {exc}"
+        return result
+
+    try:
+        with corroborator_full_path.open("r", encoding="utf-8") as fh:
+            result["corroborator"] = json.loads(fh.read())
+    except OSError as exc:
+        result["load_error"] = f"{LOAD_CORROBORATOR_UNREADABLE}: {exc}"
+        return result
+    except json.JSONDecodeError as exc:
+        result["load_error"] = f"{LOAD_CORROBORATOR_PARSE_FAILED}: {exc}"
+        return result
+
+    return result

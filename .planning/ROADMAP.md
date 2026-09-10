@@ -613,7 +613,7 @@ has no dependency within v3.0 itself)
      consumer manifest, published AA4 authorities, AA4 candidates, readiness certifications, and
      the one-run authorization model -- with each marked absent where it is genuinely absent rather
      than assumed present at a historical path.
-**Plans**: 9 plans, 9 sequential waves (concurrent pytest is unsafe in this tree --
+**Plans**: 9 plans, 9 sequential waves, plus 8 gap-closure plans (15-10..15-17, waves 10-17) (concurrent pytest is unsafe in this tree --
 `addopts = "--basetemp=.pytest-temp"` is a fixed path, so every plan owns its own wave).
 Full-suite budget: exactly one run, at the phase gate in plan `15-09`.
 
@@ -647,6 +647,15 @@ Plans:
 - [x] 15-09-PLAN.md -- D15-12's enforced-claim gate widening (all four loci in one commit),
       `15-AUTHORITY-DECISIONS.md`, and the phase's single full-suite run reconciled
       arithmetically against the standing 1362-passed/1-failed baseline (wave 9)
+- Gap closure against `15-REVIEW.md` (6 critical / 15 warning / 7 info), planned 2026-09-10 on the developer's choice of gap closure:
+- [ ] 15-10-PLAN.md -- CR-01/WR-13 et al.: the reader made genuinely read-only (no optional index lock) and its argument fence proven to reach every git call (wave 10)
+- [ ] 15-11-PLAN.md -- CR-06/WR-01/WR-02/WR-10: activation bound to its exact path, placed per the developer's D15-19 ruling (checkpoint:decision first) (wave 11)
+- [ ] 15-12-PLAN.md -- CR-02/CR-03/WR-03: the population gate's ID-set membership arm, invalid-entry refusal, and scope_count fail-closed (wave 12)
+- [ ] 15-13-PLAN.md -- CR-04/WR-11: the mutation harness made to fail when the gate's refusal machinery is disabled; dated ledger amendment (wave 13)
+- [ ] 15-14-PLAN.md -- WR-09/WR-12: component discovery fix and the widened interpreter-binding gate (wave 14)
+- [ ] 15-15-PLAN.md -- WR-04/IN-06: schema invariants that reject READY-with-reason, empty ledger, admitted CANDIDATE (wave 15)
+- [ ] 15-16-PLAN.md -- CR-05/WR-15: blob-is-authority fallback made visible and refused; authority record regenerated with index-write guard (wave 16)
+- [ ] 15-17-PLAN.md -- 15-REVIEW-DISPOSITIONS.md for all 28 findings; checkpoint-gated second full-suite run (new budget, developer authorisation) (wave 17)
 
 ### Phase 16: Control Support Matrix
 **Goal**: `demo_0_control_support_matrix.json` carries exactly one row per current EMS control,

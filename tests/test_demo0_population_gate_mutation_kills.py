@@ -976,6 +976,7 @@ def test_the_mutation_harness_is_not_vacuous_and_restores_every_module() -> None
     requires zero failures -- an unconditionally-failing harness fails there instead.
     """
     sources_before = g.load_population_sources(ems_repository_root=_EMS_ROOT)
+    assert sources_before["read_mode"] == g.READ_MODE_BLOB, sources_before
     result_before = g.evaluate_population(sources_before["catalog"], sources_before["corroborator"])
     assert result_before["DEMO_0_STATUS"] == g.DEMO_0_STATUS_READY, (
         f"baseline is not green before the sweep -- {result_before}"
@@ -999,6 +1000,7 @@ def test_the_mutation_harness_is_not_vacuous_and_restores_every_module() -> None
             )
 
     sources_after = g.load_population_sources(ems_repository_root=_EMS_ROOT)
+    assert sources_after["read_mode"] == g.READ_MODE_BLOB, sources_after
     result_after = g.evaluate_population(sources_after["catalog"], sources_after["corroborator"])
     assert result_after["DEMO_0_STATUS"] == g.DEMO_0_STATUS_READY, (
         f"baseline is not green after the sweep -- {result_after}"

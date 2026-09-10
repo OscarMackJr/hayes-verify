@@ -67,8 +67,10 @@ def test_the_derived_count_agrees_with_an_independent_corroborator_declaration()
     own `scope_count` field -- two different files, two different derivations. The second leg
     mutates a copy of the corroborator dict's `scope_count` to `79` and asserts the gate refuses,
     proving the comparison can fail -- a comparison that re-read the same file on both sides could
-    not fail this leg."""
+    not fail this leg. GC-IN-03: reads the blob at the resolved EMS HEAD commit, never the working
+    tree -- a CANDIDATE read must never be what proves this AUTH-03 requirement."""
     sources = g.load_population_sources(ems_repository_root=_EMS_ROOT)
+    assert sources["read_mode"] == g.READ_MODE_BLOB, sources
     result = g.evaluate_population(sources["catalog"], sources["corroborator"])
 
     assert result["UNIQUE_CONTROL_IDS"] == 80
@@ -90,8 +92,10 @@ def test_the_derived_count_agrees_with_an_independent_corroborator_declaration()
 def test_the_two_population_sources_agree_on_the_exact_id_set():
     """D15-05's own requirement. The catalog-derived ID set equals the corroborator-derived ID
     set, and both equal `EXPECTED_CONTROL_IDS` -- reported by symmetric difference on failure, not
-    a bare `assert a == b`."""
+    a bare `assert a == b`. GC-IN-03: reads the blob at the resolved EMS HEAD commit, never the
+    working tree."""
     sources = g.load_population_sources(ems_repository_root=_EMS_ROOT)
+    assert sources["read_mode"] == g.READ_MODE_BLOB, sources
     catalog_ids = g.extract_control_ids(sources["catalog"])[0]
     corroborator_ids = g._corroborator_control_ids(sources["corroborator"])[0]
 

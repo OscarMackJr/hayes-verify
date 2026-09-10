@@ -2586,3 +2586,107 @@ Both new legs report `survived` -- the real, unmutated `evaluate_population` com
 `READY_FOR_SPECIFICATION` for each mutated corroborator, exactly the behavioural RED Step B.3
 requires (never a harness-internal exception; the sweep's own step-2 `DEMO_0_STATUS != BLOCKED`
 branch is what fired for both).
+
+### Task 2 -- GC-IN-03 RED
+
+Four legs gain `assert sources[...]["read_mode"] == g.READ_MODE_BLOB` immediately after their
+load, per the plan's own `<behavior>`. On current code, each of the four calls loads at
+`commit=None` (the working-tree/CANDIDATE read), so `read_mode` reads `'working_tree'`, never
+`'blob'` -- a real, computed value diverging from the asserted one, never a `TypeError`/
+`AttributeError` on a not-yet-existing symbol.
+
+**Legs 1-2 -- `tests/test_demo0_population_gate.py`.**
+
+```
+./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_population_gate.py --basetemp=.pytest-temp -k "derived_count_agrees or two_population_sources_agree"
+```
+
+```
+FF                                                                       [100%]
+================================== FAILURES ===================================
+_ test_the_derived_count_agrees_with_an_independent_corroborator_declaration __
+
+    def test_the_derived_count_agrees_with_an_independent_corroborator_declaration():
+        """The non-vacuity guard against the WR-01 shape (plan `13-13`). The left side is derived
+        from `control_catalog.yaml`'s parsed rows; the right side is read from `wave2d/scope.json`'s
+        own `scope_count` field -- two different files, two different derivations. The second leg
+        mutates a copy of the corroborator dict's `scope_count` to `79` and asserts the gate refuses,
+        proving the comparison can fail -- a comparison that re-read the same file on both sides could
+        not fail this leg. GC-IN-03: reads the blob at the resolved EMS HEAD commit, never the working
+        tree -- a CANDIDATE read must never be what proves this AUTH-03 requirement."""
+        sources = g.load_population_sources(ems_repository_root=_EMS_ROOT)
+>       assert sources["read_mode"] == g.READ_MODE_BLOB, sources
+E       AssertionError: {'catalog': {'controls': [{'classification_status': 'PROVISIONAL', 'control_id': 'EMS-CTRL-001', 'control_name': 'Engi...rol_count': 0, 'implicit_carry_forward_performed': False, ...}, 'corroborator_path': 'registry/wave2d/scope.json', ...}
+E       assert 'working_tree' == 'blob'
+E
+E         - blob
+E         + working_tree
+
+tests\test_demo0_population_gate.py:73: AssertionError
+__________ test_the_two_population_sources_agree_on_the_exact_id_set __________
+
+    def test_the_two_population_sources_agree_on_the_exact_id_set():
+        """D15-05's own requirement. The catalog-derived ID set equals the corroborator-derived ID
+        set, and both equal `EXPECTED_CONTROL_IDS` -- reported by symmetric difference on failure, not
+        a bare `assert a == b`. GC-IN-03: reads the blob at the resolved EMS HEAD commit, never the
+        working tree."""
+        sources = g.load_population_sources(ems_repository_root=_EMS_ROOT)
+>       assert sources["read_mode"] == g.READ_MODE_BLOB, sources
+E       AssertionError: {'catalog': {'controls': [{'classification_status': 'PROVISIONAL', 'control_id': 'EMS-CTRL-001', 'control_name': 'Engi...rol_count': 0, 'implicit_carry_forward_performed': False, ...}, 'corroborator_path': 'registry/wave2d/scope.json', ...}
+E       assert 'working_tree' == 'blob'
+E
+E         - blob
+E         + working_tree
+
+tests\test_demo0_population_gate.py:98: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_population_gate.py::test_the_derived_count_agrees_with_an_independent_corroborator_declaration
+FAILED tests/test_demo0_population_gate.py::test_the_two_population_sources_agree_on_the_exact_id_set
+2 failed, 13 deselected in 0.18s
+```
+
+**Legs 3-4 -- `tests/test_demo0_population_gate_mutation_kills.py`'s own harness baseline
+(`sources_before`; `sources_after` is the same code shape and was not re-run separately since
+`sources_before`'s failure aborts the test before `sources_after` is ever reached -- both legs are
+identical `g.load_population_sources(ems_repository_root=_EMS_ROOT)` calls, so the fix to one is
+the fix to both, and both are proven fixed together by the GREEN run in Step D).**
+
+```
+./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_population_gate_mutation_kills.py --basetemp=.pytest-temp -k "not_vacuous_and_restores"
+```
+
+```
+F                                                                        [100%]
+================================== FAILURES ===================================
+_____ test_the_mutation_harness_is_not_vacuous_and_restores_every_module ______
+
+    def test_the_mutation_harness_is_not_vacuous_and_restores_every_module() -> None:
+        """Asserts the unmutated real catalog evaluates to `READY_FOR_SPECIFICATION` before the full
+        sweep, runs the full sweep, asserts it still does after, and asserts every swapped attribute is
+        restored `is`-identical to the object captured before the sweep began -- so a mutant can never
+        leak past its own `apply_mutant` context into a later test in this same session.
+
+        This test does NOT, by itself, guard against a harness that reports failure unconditionally
+        (WR-11 / OF-1): a killer that always raises would still leave every swapped attribute restored
+        and the before/after baseline green, and would pass this test. That guard is
+        `test_an_identity_mutant_fails_no_killer`, which runs the killers under a no-op mutation and
+        requires zero failures -- an unconditionally-failing harness fails there instead.
+        """
+        sources_before = g.load_population_sources(ems_repository_root=_EMS_ROOT)
+>       assert sources_before["read_mode"] == g.READ_MODE_BLOB, sources_before
+E       AssertionError: {'catalog': {'controls': [{'classification_status': 'PROVISIONAL', 'control_id': 'EMS-CTRL-001', 'control_name': 'Engi...rol_count': 0, 'implicit_carry_forward_performed': False, ...}, 'corroborator_path': 'registry/wave2d/scope.json', ...}
+E       assert 'working_tree' == 'blob'
+E
+E         - blob
+E         + working_tree
+
+tests\test_demo0_population_gate_mutation_kills.py:979: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_population_gate_mutation_kills.py::test_the_mutation_harness_is_not_vacuous_and_restores_every_module
+1 failed, 18 deselected in 0.33s
+```
+
+All three runs' `N deselected` lines confirm the `-k` selectors picked exactly the intended
+tests. None failed with a `TypeError`/`AttributeError` on a not-yet-existing symbol -- each
+computed a real `sources` dict and failed comparing its own `read_mode` field, which is the
+defect GC-IN-03 names.

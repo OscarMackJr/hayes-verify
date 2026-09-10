@@ -754,7 +754,14 @@ def discover_component(declaration: ComponentDeclaration, *, repository_root: Pa
     """Resolve one declaration independently against the real tree (or a caller-supplied
     `repository_root`, which is how the test file drives this against synthetic trees)."""
     resolver = _RESOLVERS[declaration.signature_kind]
-    paths, search_error, search_commands = resolver(declaration.signature, repository_root)
+    try:
+        paths, search_error, search_commands = resolver(declaration.signature, repository_root)
+    except (OSError, json.JSONDecodeError) as exc:
+        # A resolver that raises rather than returning a handled error tuple is the same "the
+        # search itself failed" condition its internal try/except blocks already convert --
+        # caught here too so a monkeypatched or future resolver can never bypass the
+        # never-collapse-into-absent rule by raising instead of returning.
+        paths, search_error, search_commands = (), f"{type(exc).__name__}: {exc}", ()
 
     result: dict = {
         "spec_item": declaration.spec_item,

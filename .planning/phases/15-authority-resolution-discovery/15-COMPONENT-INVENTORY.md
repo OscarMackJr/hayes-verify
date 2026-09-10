@@ -347,6 +347,100 @@ three states: `found`, `moved`, `absent`. This phase's discovery module (§ 4, a
 
 ---
 
-*(§ 4, the measured inventory, is written in Task 3 from `discover_all_components`'s own live
-output — not written here, so that the document reports a measurement rather than a plan-time
-expectation.)*
+## 4. The measured inventory
+
+**Produced by:**
+
+```
+./.venv/Scripts/python.exe -c "
+from pathlib import Path
+import hayes_verify.demo0_component_discovery as d
+r = d.discover_all_components(repository_root=Path('.'))
+for c in r['components']:
+    print(c['spec_item'], c['spec_phrase'], c['status'], c['declared_paths'], c['discovered_paths'])
+print(r['status_counts'])
+"
+```
+
+run **2026-09-10** against `src/hayes_verify/demo0_component_discovery.py` at this plan's Task 2
+commit. Re-running this exact command against an unchanged tree reproduces the same 17 rows.
+
+| # | Spec § 4 phrase | Signature kind | Signature | Declared path(s) | Discovered path(s) | Status | Notes |
+|---|---|---|---|---|---|---|---|
+| 1 | CLI | module_symbol | `main()`, named by `pyproject.toml`'s `hayes-verify` entry | `src/hayes_verify/cli.py` | `src/hayes_verify/cli.py` | found | |
+| 2 | orchestration | module_symbol | `run_evaluation`, imported by `cli.py` | `src/hayes_verify/orchestration.py` | `src/hayes_verify/orchestration.py` | found | |
+| 3 | onboarding/current-policy applicability | source_token | `applicability_state` (standalone search, siblings excluded) | *(none — no standalone module expected)* | `src/hayes_verify/orchestration.py` | folded-into-sibling | No standalone onboarding module exists anywhere in the Hayes tree; the token was searched for and found only inside component 2's own file (and, non-declared, inside `pilots/orchestration.py`) |
+| 4 | evaluator registry | module_symbol | `EvaluatorRegistry` | `src/hayes_verify/evaluator_registry.py` | `src/hayes_verify/evaluator_registry.py` | found | **Untracked** in this branch's HEAD — see the disclosure paragraph below |
+| 5 | evaluator families | directory_shape | `evaluator_families/` package, ≥2 sibling modules | `src/hayes_verify/evaluator_families` | `src/hayes_verify/evaluator_families` | found | 9 family modules measured; directory is **untracked** — see the disclosure paragraph below |
+| 6 | generic collectors | module_symbol | `collect_repository_evidence` | `src/hayes_verify/collectors.py` | `src/hayes_verify/collectors.py` | found | |
+| 7 | AA4 real-evidence support | module_symbol | stem `aa4_real_evidence` | `src/hayes_verify/aa4_real_evidence.py` | `src/hayes_verify/aa4_real_evidence.py` | found | Collapsed into AUTH-04's "the AA4 modules" (D15-14) |
+| 8 | AA4 live runtime | module_symbol | stem `aa4_live_runtime` | `src/hayes_verify/aa4_live_runtime.py` | `src/hayes_verify/aa4_live_runtime.py` | found | Collapsed into AUTH-04's "the AA4 modules" (D15-14) |
+| 9 | AA4 live evaluator | module_symbol | broad `*live_evaluat*` glob + `live_evaluat` content grep + `evaluator` grep scoped to `aa4_*.py` | `src/hayes_verify/aa4_live_evaluator.py` *(no such file — declared path is a placeholder for the never-built module)* | *(none)* | absent | Searched for and genuinely not found — see § 1's four-leg search record, including the full 809-line read of `aa4_live_runtime.py`. Collapsed into AUTH-04's "the AA4 modules" (D15-14), the one of the four that is genuinely absent |
+| 10 | AA4 run orchestration | module_symbol | stem `aa4_run_orchestration` | `src/hayes_verify/aa4_run_orchestration.py` | `src/hayes_verify/aa4_run_orchestration.py` | found | Collapsed into AUTH-04's "the AA4 modules" (D15-14) |
+| 11 | evidence/result schemas | schema_id | `$id` contains `result` or `evidence`, under `schemas/` or `contracts/schemas/` | `contracts/schemas/wave2d_evaluation_result.schema.json`, `contracts/schemas/wave2d_evidence_record.schema.json`, `schemas/aa4_governed_result.schema.json` | same 3 paths | found | Measured 3, not the 2 the plan's own example list named "among them" — see § 1's component 11 correction note in `demo0_component_discovery.py`'s own `DECLARED_COMPONENTS` entry |
+| 12 | evaluation status vocabulary | registry_key | top-level `result_states` and `evaluation_states` | `contracts/registry/evaluation_status_vocabulary.json` | `contracts/registry/evaluation_status_vocabulary.json` | found | A3 resolved (§ 1) |
+| 13 | consumer manifest | registry_key (filename stem) | stem `consumer_manifest` under `contracts/` | `contracts/consumer_manifest.json` | `contracts/consumer_manifest.json` | found | |
+| 14 | published AA4 authorities | file_content | `record_kind == "AUTHORIZATION_OF_RECORD"` | `schemas/aa4_one_run_authorization.json` | `schemas/aa4_one_run_authorization.json` | found | `AA4-BLUTO-ONE-RUN-002`, expired unused |
+| 15 | AA4 authority candidates | filename | `*.candidate.json` under `generated/` | `generated/aa4/d2-reviewer-authority-preparation/ems_aa4_release_approver_authority_1.0.0.candidate.json` | same path | found | **Untracked**, consistent with its own name — see the disclosure paragraph below |
+| 16 | readiness certifications | schema_id | `$id == https://hayes-verify.local/schemas/portfolio_certification_outcome.schema.json` | `schemas/portfolio_certification_outcome.schema.json` | `schemas/portfolio_certification_outcome.schema.json` | found | A2 resolved as a recorded judgement (§ 1) |
+| 17 | one-run execution authorization model | schema_id | `$id == https://hayes-verify.local/schemas/aa4_one_run_authorization.schema.json` | `schemas/aa4_one_run_authorization.schema.json` | `schemas/aa4_one_run_authorization.schema.json` | found | Readers: `aa4_fixture_evidence_provider.py`, `stream_adapter_aa4.py` |
+
+**Status counts: `{'found': 15, 'folded-into-sibling': 1, 'absent': 1}` — sums to 17.**
+
+**Every non-`found` row, in full.**
+
+- **Component 3 (`folded-into-sibling`).** Searched for a standalone module reading
+  `request["applicability_state"]` and guarding on `"APPLICABLE"`, excluding the two files already
+  known to carry it (`orchestration.py`, `pilots/orchestration.py`) from the primary search — zero
+  matches on that primary search, as expected, since no such standalone module exists. The
+  discovery function then checked component 2's own discovered file
+  (`src/hayes_verify/orchestration.py`) for the same token and found it at line 10
+  (`if request["applicability_state"] != "APPLICABLE":`), producing `folded-into-sibling` with
+  component 2's path recorded as the carrier.
+- **Component 9 (`absent`).** Four searches, none matching: (1) a `*live_evaluat*` filename glob
+  across the whole `src/hayes_verify/` tree — zero; (2) a `live_evaluat` content grep across every
+  `.py` file there — zero; (3) an `evaluator` (bare noun) content grep scoped to every `aa4_*.py`
+  module specifically — zero across all eight AA4 modules; (4) a full 809-line read of
+  `aa4_live_runtime.py`, which names its own public surface exhaustively in its module docstring
+  and contains no evaluator logic. See § 1 for the exact commands and their verbatim output.
+
+*(No `moved`, `unresolved`, or `signature_ambiguous` rows exist against the real tree — all
+`ambiguous_components` and `unresolved_components` are empty, confirmed by
+`tests/test_demo0_component_discovery.py::test_all_seventeen_declared_components_resolve_to_a_declared_status`.)*
+
+**Disclosure: three `found` paths are untracked in this branch's HEAD (repository override 3).**
+`discover_all_components` is a pure filesystem search — it reports whether a signature resolves to
+a path that exists on disk, never whether that path is committed. Checking the same three paths
+against `git ls-files` (a read, not a mutation) shows:
+
+```
+$ git ls-files --error-unmatch src/hayes_verify/evaluator_registry.py    # component 4
+error: pathspec ... did not match any file(s) known to git
+$ git ls-files --error-unmatch src/hayes_verify/evaluator_families        # component 5
+error: pathspec ... did not match any file(s) known to git
+$ git ls-files --error-unmatch generated/aa4/d2-reviewer-authority-preparation/ems_aa4_release_approver_authority_1.0.0.candidate.json   # component 15
+error: pathspec ... did not match any file(s) known to git
+```
+
+All three are **untracked** — present in the working tree, absent from `planning/aa4-d8-milestone`'s
+own committed history. `git log --all --oneline -- src/hayes_verify/evaluator_registry.py` shows
+the file *was* committed, but only on unrelated Wave 2D feature branches (e.g.
+`4c1f29a26e "publish Wave 2D evaluator registry v1.8 and certify Priority-2 completion"`), never on
+this branch. Component 15's untracked status is unsurprising given its own name ("AA4 authority
+candidates" — a `.candidate.json` file is a candidate by construction); components 4 and 5 are the
+more consequential finding, since `PROJECT.md`'s own "Existing engine" paragraph names
+`evaluator_registry.py` and "a nine-family evaluator package" as part of the pre-existing baseline
+engine, without flagging that neither is currently tracked on this branch.
+
+**Disposition, per repository override 3's instruction to classify rather than silently include or
+exclude.** This module's `found`/`moved`/`absent`/etc. vocabulary answers SC4's question ("does the
+signature resolve to a path, and does that path match the declared one") and is deliberately
+git-unaware — `demo0_git_reader.py` and `demo0_source_classifier.py` (plans `15-01`–`15-03`) are the
+modules that own `PUBLISHED`/`CANDIDATE`/`ACTIVATED`/`UNRESOLVED` source classification, and
+re-deriving that logic here would duplicate an already-shipped control. The three paths therefore
+keep their `found` status — the signature does resolve, unambiguously, to exactly the declared
+path — but the fact that three of the seventeen "current Hayes components" exist only as untracked
+working-tree files, not as committed history on this branch, is recorded here rather than silently
+smoothed over. Any Phase 16 row citing components 4, 5, or 15 as an `ems_authority_source`-adjacent
+Hayes-side artifact should apply AUTH-02's classification to that citation and expect `CANDIDATE`,
+not `PUBLISHED`, for all three.

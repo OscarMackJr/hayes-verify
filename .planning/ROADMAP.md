@@ -730,7 +730,7 @@ Plans:
 
 **Wave 6** *(blocked on Wave 5 completion)*
 
-- [ ] 16-06-PLAN.md -- 16-MATRIX-DECISIONS.md written from measured values, record/citation/interpreter gates, the single full-suite run (wave 6)
+- [x] 16-06-PLAN.md -- 16-MATRIX-DECISIONS.md written from measured values, record/citation/interpreter gates, the single full-suite run (wave 6)
 
 ### Phase 17: Execution Path & External Target Reconciliation
 **Goal**: The current generic Hayes execution path's demo-readiness is determined from cited
@@ -826,7 +826,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 13. Governance Coverage | v2.1 | 14/14 | Complete    | 2026-09-08 |
 | 14. v1.0 Debt Triage | v2.1 | 14/14 | Complete    | 2026-09-09 |
 | 15. Authority Resolution & Discovery | v3.0 | 32/32 | Complete | 2026-09-11 |
-| 16. Control Support Matrix | v3.0 | 5/6 | In Progress | - |
+| 16. Control Support Matrix | v3.0 | 6/6 | In Progress | - |
 | 17. Execution Path & External Target Reconciliation | v3.0 | 0/TBD | Not Started | - |
 | 18. AA4 Reuse & Runtime Gap Classification | v3.0 | 0/TBD | Not Started | - |
 | 19. Outputs, Tooling Guarantees & the Terminal Gate | v3.0 | 0/TBD | Not Started | - |

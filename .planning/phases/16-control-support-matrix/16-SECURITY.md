@@ -100,7 +100,7 @@ under `tests/`, or command/constraint re-run live).
 
 | Audit Date | Threats Total | Closed | Open | Run By |
 |------------|---------------|--------|------|--------|
-| 2026-09-11 | 34 | 34 | 0 | `/gsd-secure-phase` orchestrator, L1 short-circuit (no auditor spawned). Every named test function confirmed defined under `tests/`; command/constraint rows T-16-04, T-16-16, T-16-22, T-16-24, T-16-33 re-checked live. Taken while the code-review fix for `16-REVIEW.md` CR16-01..03 (candidate-mode test-evidence loader, which T-16-20's mitigation covers) was in progress; re-confirmed by the post-fix demo0 gate before this file was committed. |
+| 2026-09-11 | 34 | 34 | 0 | `/gsd-secure-phase` orchestrator, L1 short-circuit (no auditor spawned). Every named test function confirmed defined under `tests/`; command/constraint rows T-16-04, T-16-16, T-16-22, T-16-24, T-16-33 re-checked live. Taken while the code-review fix for `16-REVIEW.md` CR16-01..03 (candidate-mode test-evidence loader, which T-16-20's mitigation covers) was in progress. Note on ordering: this file was first committed *before* that confirmation, swept by accident into the fixer's stray commit `cb0bfba619` ("test message"; see `16-REVIEW-FIX.md` § Incident). The post-fix confirmation followed: orchestrator re-ran `tests/test_demo0_*.py tests/test_portfolio_enforced_claim_gate.py tests/test_lint_line_length_regression.py` → `396 passed`, `test_candidate_isolation_holds` among them, and published fields byte-identical to the pre-fix artifact. |
 
 ---
 

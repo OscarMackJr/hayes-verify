@@ -1,13 +1,14 @@
 ---
 phase: 16-control-support-matrix
 verified: 2026-09-11T00:00:00Z
-status: human_needed
+status: passed
 score: 5/5 must-haves verified (mechanical/checkable parts); 1 item requires human judgement
 covered_files: [".planning/REQUIREMENTS.md", ".planning/phases/16-control-support-matrix/16-01-FIX-SUMMARY.md", ".planning/phases/16-control-support-matrix/16-01-PLAN.md", ".planning/phases/16-control-support-matrix/16-01-SUMMARY.md", ".planning/phases/16-control-support-matrix/16-02-PLAN.md", ".planning/phases/16-control-support-matrix/16-02-SUMMARY.md", ".planning/phases/16-control-support-matrix/16-03-PLAN.md", ".planning/phases/16-control-support-matrix/16-03-SUMMARY.md", ".planning/phases/16-control-support-matrix/16-04-PLAN.md", ".planning/phases/16-control-support-matrix/16-04-SUMMARY.md", ".planning/phases/16-control-support-matrix/16-05-PLAN.md", ".planning/phases/16-control-support-matrix/16-05-SUMMARY.md", ".planning/phases/16-control-support-matrix/16-06-PLAN.md", ".planning/phases/16-control-support-matrix/16-06-SUMMARY.md", ".planning/phases/16-control-support-matrix/16-MATRIX-DECISIONS.md", ".planning/phases/16-control-support-matrix/16-MUTATION-LEDGER.md", ".planning/phases/16-control-support-matrix/16-RED-OBSERVATIONS.md", ".planning/phases/16-control-support-matrix/16-VALIDATION.md", "generated/demo/demo_0_control_support_matrix.json", "schemas/demo0_control_support_matrix.schema.json", "src/hayes_verify/demo0_control_support_matrix.py", "tests/test_demo0_control_support_matrix.py", "tests/test_demo0_control_support_matrix_mutation_kills.py", "tests/test_demo0_control_support_matrix_schema.py", "tests/test_portfolio_enforced_claim_gate.py"]
 covered_digest: "v1:sha256:df5ec52cb82c788a6604999abddeaa90a34a61faaa902c7e528e731ef4329ba1"
 behavior_unverified: 0
 overrides_applied: 0
 human_verification:
+
   - test: "Read 16-MATRIX-DECISIONS.md § 5 (CTRL-04 position) and judge whether 'a smaller defensible control profile is preferred over nominal 80-control coverage; the demo-eligible count is an output, not a target' is itself an adequate position (not merely present)."
     expected: "A human determines the position statement is substantively adequate for CTRL-04, not just textually present."
     why_human: "16-VALIDATION.md's own Manual-Only Verifications row states this explicitly: a presence check can pin the sentence but not its adequacy. This phase's plan 16-06 carries an explicit CLAUDE.md-driven prohibition against an agent ruling on this ('MUST NOT author a ruling on ... the adequacy of the smaller-profile statement'), so this verifier does not rule on it either -- it is preserved as an unruled human item, per the same discipline the phase's own decision record follows."
@@ -143,3 +144,18 @@ phase already surfaces it honestly rather than papering over it with an agent-au
 
 *Verified: 2026-09-11*
 *Verifier: Claude (gsd-verifier)*
+
+## Post-fix re-check (code review CR16-01..03) — orchestrator, 2026-09-11
+
+This report was produced while the `16-REVIEW.md` Warning fixes were in progress (commits
+`ff86fb9261` CR16-01, `cd73dadf45` CR16-02, `e47a9ff10b` CR16-03, `18fb73c4fb`, fix record
+`16-REVIEW-FIX.md`). The orchestrator re-measured afterwards, rather than re-asserting the
+findings above:
+
+- `./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_*.py tests/test_portfolio_enforced_claim_gate.py tests/test_lint_line_length_regression.py --basetemp=.pytest-temp` → `396 passed` (was 392 before the fixes; +4 fix tests).
+- Every published field of `generated/demo/demo_0_control_support_matrix.json` (all keys except `candidate_*` and `hayes_verify_commit`) is identical to the pre-fix artifact at `dbccfcdf2b`. Truths 1–5 above rest on published fields and are unchanged.
+- Candidate aggregates are unchanged: `candidate_demo_eligible_count` 0; `AUTHORITY_GAP` 49, `UNSUPPORTED` 27, `HUMAN_REVIEW_REQUIRED` 4. What changed is the evidence text in 50 rows' `candidate_classification`; EMS-CTRL-022's candidate condition 7 is now `DEMONSTRATED` (the defect CR16-01 named).
+- Live `demo0_component_discovery.discover_all_components` → `{'found': 15, 'folded-into-sibling': 1, 'absent': 1}`, still matching the Phase 15 record.
+- CR16-02 narrowed the CTRL-04 subscript-index exemption to `PUBLISHED_EMS_SOURCE_PATHS` only; `test_no_literal_governs_eligibility` stays green on the real module.
+
+The single human item above (CTRL-04 adequacy) was ruled on by the developer in `16-UAT.md` test 1: verbatim response `pass`, 2026-09-11.

@@ -472,4 +472,95 @@ of these four plans searches for a violation of its own prohibition after the fa
 
 ## 11. The phase's full-suite measurement
 
-Recorded by plan 16-06 Task 2.
+**Step A — collection, before the run.**
+
+Phase 16's own new-test count (the three files this phase created):
+
+```
+./.venv/Scripts/python.exe -m pytest -q --collect-only tests/test_demo0_control_support_matrix.py tests/test_demo0_control_support_matrix_schema.py tests/test_demo0_control_support_matrix_mutation_kills.py --basetemp=.pytest-temp
+```
+
+```
+162 tests collected in 7.81s
+```
+
+(43 in `tests/test_demo0_control_support_matrix.py` + 106 in
+`tests/test_demo0_control_support_matrix_schema.py` + 13 in
+`tests/test_demo0_control_support_matrix_mutation_kills.py`.)
+
+Whole-suite collection count:
+
+```
+./.venv/Scripts/python.exe -m pytest -q --collect-only --basetemp=.pytest-temp
+```
+
+```
+1734 tests collected in 8.59s
+```
+
+**Reconciling the collected total.** `.planning/phases/15-authority-resolution-discovery/
+15-27-SUMMARY.md` recorded the Phase 15 close figure as `1554 tests collected`, with
+`2 failed, 1552 passed in 322.35s`. `1554 + 162 (Phase 16's own new-test count) = 1716` — but the
+measured whole-suite total is `1734`, a difference of exactly `18`. Investigated, not rounded past:
+`git log 44c7a936be..HEAD` (the commit range after 15-27's own full-suite commit) shows Phase 15's
+own gap-closure round 3 (plans `15-28` through `15-32`) continued adding tests to pre-existing
+`tests/test_demo0_*.py` files — `test_demo0_authority_record.py` (+4), `test_demo0_population_
+gate.py` (+2), `test_demo0_population_gate_mutation_kills.py` (+1), `test_demo0_phase_governance.py`
+(+1), `test_demo0_review_dispositions.py` (+7), `test_demo0_source_classifier.py` (+3) — a
+`def test_`-count delta of exactly `18` between the blob at `44c7a936be` and the current tree, for
+files Phase 16 never touches. `1554 + 162 + 18 = 1734` — the collected total reconciles exactly, and
+the extra `18` is Phase 15's own later work continuing after its last budgeted full-suite run, not
+a Phase 16 addition and not a shrinking total (the TEST-03 concern this plan's own action text
+names).
+
+**Step B — the run.**
+
+```
+./.venv/Scripts/python.exe -m pytest -q -rf --basetemp=.pytest-temp
+```
+
+Taken in the background, exactly once, after two zero-python-process checks
+(`tasklist 2>/dev/null | grep -ic python` → `0`, immediately before collection and immediately
+before launch). This is the phase's entire full-suite budget, now spent.
+
+Verbatim final summary line:
+
+```
+2 failed, 1732 passed in 525.28s (0:08:45)
+```
+
+Verbatim `FAILED` lines:
+
+```
+FAILED tests/test_governance_coverage_phase_fourteen_checkpoint.py::test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries
+FAILED tests/test_governance_gate_mutation_kills.py::test_the_mutation_harness_is_not_vacuous_and_restores_every_module
+```
+
+**Step C — reconciliation.** The accepted residual, per the developer's 2026-09-09 D2 ruling
+(`.planning/phases/14-v1-0-debt-triage/deferred-items.md` D2, carried forward through
+`15-AUTHORITY-DECISIONS.md` § 7 and `15-27-SUMMARY.md`), is exactly these two node IDs:
+
+- `tests/test_governance_coverage_phase_fourteen_checkpoint.py::test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries`
+- `tests/test_governance_gate_mutation_kills.py::test_the_mutation_harness_is_not_vacuous_and_restores_every_module`
+
+The observed `FAILED` set is **exactly** this set — no more, no fewer. Neither was re-opened,
+re-ruled, or "fixed" by this plan, per this plan's own repository overrides and CLAUDE.md's
+"Never re-open a genuinely-performed checkpoint" anti-pattern (the same discipline, applied to a D2
+accepted-residual ruling rather than a checkpoint ruling).
+
+**Passed-count arithmetic**, two independent paths, both holding:
+
+- Whole-suite: `passed == collected − 2` → `1734 − 2 = 1732` — matches the observed `1732` exactly.
+- Additive: `1552 (Phase 15 close passed) + 162 (Phase 16 new tests) + 18 (Phase 15's own later
+  additions, § above) = 1732` — matches exactly, with **zero** unexplained drift (unlike
+  `15-AUTHORITY-DECISIONS.md` § 7's own one-test discrepancy, which required a targeted fix; no such
+  gap exists here).
+
+**Observed runtime:** `525.28s` (`0:08:45`) — within the measured 8.5–30-minute range for this tree
+(8.5 min = 510s; `525.28s` sits just above that floor).
+
+**`nyquist_compliant`, stated plainly.** The qualifying run's failures are **exactly** the two
+accepted residual node IDs — no new failure appeared, and the collected/passed totals both reconcile
+exactly once the two independent, already-explained sources of test-count growth (Phase 16's own 162
+new tests, and Phase 15's own later 18) are accounted for. `16-VALIDATION.md`'s frontmatter is
+therefore set `nyquist_compliant: true`.

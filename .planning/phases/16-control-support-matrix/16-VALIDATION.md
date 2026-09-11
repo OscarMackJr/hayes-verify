@@ -4,8 +4,8 @@ slug: "control-support-matrix"
 # status lifecycle: draft (seeded by plan-phase) → validated (set by validate-phase §6)
 # audit-milestone §5.5 distinguishes NOT-VALIDATED (draft) from PARTIAL (validated + nyquist_compliant: false) (#2117)
 status: draft
-nyquist_compliant: false
-wave_0_complete: false
+nyquist_compliant: true
+wave_0_complete: true
 created: "2026-09-11"
 ---
 
@@ -41,7 +41,20 @@ created: "2026-09-11"
 
 | Task ID | Plan | Wave | Requirement | Threat Ref | Secure Behavior | Test Type | Automated Command | File Exists | Status |
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
-| (planner fills) | | | | | | | | | ⬜ pending |
+| 16-01.T1 | 16-01 | 1 | CTRL-01, CTRL-02, CTRL-05 | T-16-04 | Published matrix builds/validates/writes for all 80 controls, touching nothing under `registry/` or `../ems` | unit + other | `./.venv/Scripts/python.exe -m hayes_verify.demo0_control_support_matrix; echo "EXIT=$?"` | `src/hayes_verify/demo0_control_support_matrix.py` | ✅ green |
+| 16-01.T2 | 16-01 | 1 | CTRL-01, CTRL-02, CTRL-03, CTRL-05, CTRL-06 | T-16-02 | Validation block and derived counts are computed from the rows; the writer refuses a contradicting count before any byte is written | unit | `./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_control_support_matrix.py --basetemp=.pytest-temp` | `tests/test_demo0_control_support_matrix.py` | ✅ green |
+| 16-02.T1 | 16-02 | 2 | CTRL-05 | T-16-13 | Untracked evaluator code is never treated as published for condition 5, on a real supported row | unit | `./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_control_support_matrix.py -k real_supported_row --basetemp=.pytest-temp` | `tests/test_demo0_control_support_matrix.py` | ✅ green |
+| 16-02.T2 | 16-02 | 2 | CTRL-02, CTRL-03 | T-16-11 | `MACHINE_READY` holds iff all six machine-side conditions are `DEMONSTRATED`, exhaustively | unit | `./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_control_support_matrix.py -k "state_precedence_is_pinned or machine_ready_iff_six_conditions or blocking_reason_order_is_numeric" --basetemp=.pytest-temp` | `tests/test_demo0_control_support_matrix.py` | ✅ green |
+| 16-03.T1 | 16-03 | 3 | CTRL-03 | T-16-18 | The mutation harness restores every swapped module attribute; D16-07's rename mutant is killed | mutation-kill | `./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_control_support_matrix_mutation_kills.py -k name_mismatch --basetemp=.pytest-temp` | `tests/test_demo0_control_support_matrix_mutation_kills.py` | ✅ green |
+| 16-03.T2 | 16-03 | 3 | CTRL-03 | T-16-15 | Both CTRL-03 inversions observed RED against four named defects (M16-03..M16-06) before being trusted | mutation-kill / inversion | `./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_control_support_matrix_mutation_kills.py -k "machine_ready_inversion or eligibility_inversion" --basetemp=.pytest-temp` | `.planning/phases/16-control-support-matrix/16-RED-OBSERVATIONS.md` | ✅ green |
+| 16-03.T3 | 16-03 | 3 | CTRL-03 | T-16-17 | Every live-uniform condition arm (2, 4, 5, 6, 7-10) is proved reachable to its opposite status on synthetic sources | mutation-kill / reachability | `./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_control_support_matrix_mutation_kills.py --basetemp=.pytest-temp` | `.planning/phases/16-control-support-matrix/16-MUTATION-LEDGER.md` | ✅ green |
+| 16-04.T1 | 16-04 | 4 | CTRL-05 | T-16-22 | The candidate shadow pass runs, changing nothing under `registry/`; published fields stay byte-identical | unit + other | `./.venv/Scripts/python.exe -m hayes_verify.demo0_control_support_matrix; echo "EXIT=$?"` | `src/hayes_verify/demo0_control_support_matrix.py` | ✅ green |
+| 16-04.T2 | 16-04 | 4 | CTRL-05 | T-16-20 | No candidate value ever reaches a published field, state or count — observed RED against two leak mutants (M16-07, M16-08) | unit + isolation | `./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_control_support_matrix.py -k candidate_isolation --basetemp=.pytest-temp` | `tests/test_demo0_control_support_matrix.py` | ✅ green |
+| 16-05.T1 | 16-05 | 5 | CTRL-06 | T-16-26 | The seven § 12 concepts are seven distinct fields with pairwise-disjoint vocabularies, apart from the one D16-14 pinned exception | unit (structural) | `./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_control_support_matrix.py -k concept_vocabularies_disjoint --basetemp=.pytest-temp` | `tests/test_demo0_control_support_matrix.py` | ✅ green |
+| 16-05.T2 | 16-05 | 5 | CTRL-02, CTRL-04 | T-16-28 | No literal 15/20/25/80 (nor any out-of-scope integer) governs eligibility; the demo-eligible count is derived from the rows | AST/structural | `./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_control_support_matrix.py -k "result_shaped or no_literal_governs_eligibility or derived_from_the_rows" --basetemp=.pytest-temp` | `tests/test_demo0_control_support_matrix.py` | ✅ green |
+| 16-05.T3 | 16-05 | 5 | CTRL-02, CTRL-04, CTRL-06 | T-16-30 | Every structural constraint in the schema has a firing negative control next to a positive control | schema | `./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_control_support_matrix_schema.py --basetemp=.pytest-temp` | `tests/test_demo0_control_support_matrix_schema.py` | ✅ green |
+| 16-06.T1 | 16-06 | 6 | CTRL-01..CTRL-06 | T-16-03 | The decision record states its required positions, every cited test resolves, and no Phase 16 plan text invokes a bare interpreter | unit + documentation | `./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_control_support_matrix.py -k "decision_record or phase_sixteen_plan" --basetemp=.pytest-temp` | `.planning/phases/16-control-support-matrix/16-MATRIX-DECISIONS.md` | ✅ green |
+| 16-06.T2 | 16-06 | 6 | CTRL-01..CTRL-06 | T-16-33 | The phase's single full-suite run is taken once and reconciled against the accepted residual by node ID, with no new failure rounded into it | other (full-suite reconciliation) | `./.venv/Scripts/python.exe -m pytest -q -rf --basetemp=.pytest-temp` | `.planning/phases/16-control-support-matrix/16-MATRIX-DECISIONS.md` § 11 | ✅ green |
 
 ### Requirement → Test Map (from research)
 
@@ -66,10 +79,10 @@ created: "2026-09-11"
 
 ## Wave 0 Requirements
 
-- [ ] `tests/test_demo0_control_support_matrix.py` — CTRL-01/02/04/05/06 row-level assertions
-- [ ] `tests/test_demo0_control_support_matrix_schema.py` — schema validation + negative controls
-- [ ] `tests/test_demo0_control_support_matrix_mutation_kills.py` — the two CTRL-03 inversions, D16-07's arm, and any other vacuously-passing condition arm
-- [ ] `schemas/demo0_control_support_matrix.schema.json` — required before the schema tests can be written
+- [x] `tests/test_demo0_control_support_matrix.py` — CTRL-01/02/04/05/06 row-level assertions
+- [x] `tests/test_demo0_control_support_matrix_schema.py` — schema validation + negative controls
+- [x] `tests/test_demo0_control_support_matrix_mutation_kills.py` — the two CTRL-03 inversions, D16-07's arm, and any other vacuously-passing condition arm
+- [x] `schemas/demo0_control_support_matrix.schema.json` — required before the schema tests can be written
 
 ---
 
@@ -85,11 +98,12 @@ created: "2026-09-11"
 
 ## Validation Sign-Off
 
-- [ ] All tasks have `<automated>` verify or Wave 0 dependencies
-- [ ] Sampling continuity: no 3 consecutive tasks without automated verify
-- [ ] Wave 0 covers all MISSING references
-- [ ] No watch-mode flags
-- [ ] Feedback latency < 60s
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [x] All tasks have `<automated>` verify or Wave 0 dependencies
+- [x] Sampling continuity: no 3 consecutive tasks without automated verify
+- [x] Wave 0 covers all MISSING references
+- [x] No watch-mode flags
+- [x] Feedback latency < 60s
+- [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** pending — the CTRL-04 adequacy judgement (Manual-Only Verifications, above) is left to
+a human at `/gsd-verify-work`; no agent rules on it, per this plan's own prohibition.

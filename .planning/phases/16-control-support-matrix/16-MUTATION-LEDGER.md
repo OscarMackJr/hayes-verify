@@ -21,6 +21,10 @@ killer, message substring) tuple matches `_MUTANTS` exactly.
 |---|---|---|---|---|
 | M16-01 | input | `load_matrix_sources` | `test_every_real_row_confirms_identity` | `IDENTITY_NAME_MISMATCH` |
 | M16-02 | input | `load_matrix_sources` | `test_every_real_row_confirms_identity` | `IDENTITY_NAME_ABSENT` |
+| M16-03 | code | `_evaluate_evaluator_condition` | `test_machine_ready_inversion_unsupported_evaluator` | `MACHINE_READY` |
+| M16-04 | code | `select_machine_support_state` | `test_machine_ready_inversion_unsupported_evaluator` | `MACHINE_READY` |
+| M16-05 | code | `_evaluate_evidence_condition` | `test_eligibility_inversion_no_evidence_authority` | `demo_eligible` |
+| M16-06 | code | `derive_demo_eligible` | `test_eligibility_inversion_no_evidence_authority` | `demo_eligible` |
 
 ## What each mutant attacks
 
@@ -31,6 +35,22 @@ killer, message substring) tuple matches `_MUTANTS` exactly.
   and requires condition 1 DEMONSTRATED for all of them.
 - **M16-02** (D16-07): the same wrapper shape, instead deleting EMS-CTRL-042's catalog
   `control_name` entirely. Killed by the same control, which now observes `IDENTITY_NAME_ABSENT`.
+- **M16-03** (CTRL-03 inversion 1, D16-13): `_evaluate_evaluator_condition` is swapped for a
+  defect that returns DEMONSTRATED `EVALUATOR_CONFIRMED` regardless of the registry row's
+  `supported` flag. Killed by `test_machine_ready_inversion_unsupported_evaluator`, which builds
+  an all-green row (`_all_green_sources`), flips `supported` to `False`, and requires the state to
+  stay `UNSUPPORTED` rather than becoming `MACHINE_READY`.
+- **M16-04** (CTRL-03 inversion 1, D16-13): `select_machine_support_state` is swapped for a
+  defect that returns `MACHINE_READY` whenever conditions 3, 4, 7, 8 and 9 are DEMONSTRATED,
+  ignoring condition 5 entirely. Killed by the same control as M16-03.
+- **M16-05** (CTRL-03 inversion 2): `_evaluate_evidence_condition` is swapped for a defect that
+  returns DEMONSTRATED `EVIDENCE_AUTHORITY_AGREED` unconditionally. Killed by
+  `test_eligibility_inversion_no_evidence_authority`, which builds an all-green row (condition 6
+  replaced via a nested `apply_mutant` on `_evaluate_target_technology_condition`, since D16-09
+  otherwise makes it constant), removes the evidence authority in three different ways, and
+  requires `demo_eligible` to stay `False` each time.
+- **M16-06** (CTRL-03 inversion 2): `derive_demo_eligible` is swapped for a defect that ignores
+  key `"3"` entirely when deriving eligibility. Killed by the same control as M16-05.
 
 ## How to add a mutant
 
@@ -60,11 +80,11 @@ row_re = re.compile(r'^\| (M16-\d\d) \|')
 rows = [m.group(1) for line in t.splitlines() if (m := row_re.match(line))]
 print(len(rows), len(set(rows)))
 "
-2 2
+6 6
 ```
 
 ---
 
 *Phase: 16-control-support-matrix*
-*Plan: 16-03 Task 1*
+*Plan: 16-03 Task 1 (M16-01/M16-02), Task 2 (M16-03..M16-06)*
 *Written: 2026-09-11*

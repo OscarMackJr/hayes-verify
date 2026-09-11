@@ -208,3 +208,17 @@ visibility but does not block this phase's goal achievement.
 
 *Verified: 2026-09-11*
 *Verifier: Claude (gsd-verifier)*
+
+## Post-completion note — why `verification.status` reads `stale` (orchestrator, 2026-09-11)
+
+After this report was committed (`53bd6e1318`, status `passed`, fresh `covered_digest`), phase
+completion ticked CTRL-01..06 in `.planning/REQUIREMENTS.md` (`2dadabe88c`). That file is one of this
+report's `covered_files`, so the digest no longer matches and `verification.status` reports `stale`.
+Measured: `git diff --name-only 53bd6e1318 HEAD` intersected with `covered_files` yields exactly
+`.planning/REQUIREMENTS.md`, and its diff is only the six `- [ ]` → `- [x]` checkboxes and six
+traceability cells `Planned` → `Complete`. No verified content changed.
+
+The same mechanism has already staled Phase 15's closed report (its 82 covered files include
+`REQUIREMENTS.md`). It is a property of fingerprinting shared files, not drift in this phase. The
+digest is deliberately **not** recomputed by hand (PROJECT.md Key Decisions). A future
+`/gsd-audit-milestone` will list this phase as `stale` for this reason alone.

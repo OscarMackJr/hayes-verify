@@ -602,3 +602,216 @@ def test_the_mutation_ledger_matches_the_registry() -> None:
         assert attribute.strip("`") == mutant.attribute, (mutant.mutant_id, attribute)
         assert killer.strip("`") == mutant.killer, (mutant.mutant_id, killer)
         assert mutant.message_substring in substring, (mutant.mutant_id, substring)
+
+
+# ---------------------------------------------------------------------------------------------
+# Every live-uniform condition arm, proved able to produce its opposite status (RESEARCH Pitfall
+# 6). Measured over the committed `generated/demo/demo_0_control_support_matrix.json`: conditions
+# 2, 4, 6, 7, 8, 9 and 10 are uniform NOT_DEMONSTRATED across all 80 real rows; condition 1 is
+# uniform DEMONSTRATED (D16-07's mutation-kill above already proves its opposite arm); conditions 3
+# and 5 already vary in live data (3: DEMONSTRATED/FAILED; 5: FAILED/NOT_DEMONSTRATED -- 5 never
+# reaches DEMONSTRATED live, per 16-02-SUMMARY, so its DEMONSTRATED arm is proved here too).
+#
+# None of the six tests below is a killer -- they are not added to `_KILLERS` or `_MUTANTS`, and
+# with one-killer-per-mutant sweeping (`test_every_declared_mutant_is_killed_by_its_named_control`
+# calls exactly the killer named by each `Mutant`), the sweep never calls any of them. They are
+# therefore left OUT of `_DRIVING_TEST_NAMES` too -- that set exists solely to stop the (unused,
+# in this file) dir()-based-discovery failure mode Phase 15's harness guards against, and none of
+# these six tests would ever be mistaken for a killer under this file's own explicit `_KILLERS`
+# registration scheme.
+# ---------------------------------------------------------------------------------------------
+
+
+def test_condition_two_reaches_demonstrated_only_when_cleared() -> None:
+    """D16-05, D16-10: condition 2's three live reason codes (`APPLICABILITY_CLASSIFICATION_
+    PROVISIONAL`, `APPLICABILITY_AUTHORITY_ARCHIVE_SCOPED`, `APPLICABILITY_REQUIRES_TARGET_
+    CLASSIFICATION`) are uniform on all 80 real rows -- measured by `Counter` over every row's
+    condition-2 `reason_codes`, all three at count 80. Proved reachable to DEMONSTRATED only when
+    all three are cleared, and to NOT_DEMONSTRATED with EXACTLY the remaining reason when any two
+    are cleared -- three cases."""
+    control_id = _first_control_id_with_family()
+    catalog_path = m.PUBLISHED_EMS_SOURCE_PATHS[0]
+    archive_path = m.PUBLISHED_EMS_SOURCE_PATHS[3]
+
+    cleared = _all_green_sources(control_id)
+    cleared_result = m._evaluate_applicability_condition(control_id, cleared)
+    assert cleared_result["status"] == m.DEMONSTRATED, cleared_result
+    assert cleared_result["reason_codes"] == [m.APPLICABILITY_RESOLVABLE], cleared_result
+
+    def _reintroduce_provisional(sources: dict) -> None:
+        entry = m._entry_for(sources["ems_sources"][catalog_path]["parsed"], control_id)
+        entry["classification_status"] = "PROVISIONAL"
+
+    def _reintroduce_archive_scoped(sources: dict) -> None:
+        entry = m._entry_for(sources["ems_sources"][archive_path]["parsed"], control_id)
+        entry["assessment_semantics"] = m._ARCHIVE_ASSESSMENT_SEMANTICS
+
+    def _reintroduce_requires_target(sources: dict) -> None:
+        entry = m._entry_for(sources["ems_sources"][archive_path]["parsed"], control_id)
+        entry["classification_unknown_treatment"] = m._UNKNOWN_TREATMENT_UNRESOLVED
+
+    cases = (
+        (_reintroduce_provisional, m.APPLICABILITY_CLASSIFICATION_PROVISIONAL),
+        (_reintroduce_archive_scoped, m.APPLICABILITY_AUTHORITY_ARCHIVE_SCOPED),
+        (_reintroduce_requires_target, m.APPLICABILITY_REQUIRES_TARGET_CLASSIFICATION),
+    )
+    for reintroduce, expected_code in cases:
+        sources = copy.deepcopy(cleared)
+        reintroduce(sources)
+        result = m._evaluate_applicability_condition(control_id, sources)
+        assert result["status"] == m.NOT_DEMONSTRATED, (expected_code, result)
+        assert result["reason_codes"] == [expected_code], (expected_code, result)
+
+
+def test_condition_four_reaches_each_status() -> None:
+    """D16-03: condition 4's four reachable statuses over `_all_green_sources` (whose real live
+    value is uniform NOT_DEMONSTRATED/`ROUTE_NO_ADMITTED_RULES_FILE` across all 80 rows -- 0 of 11
+    on-disk `registry/*_rules*.json` files are tracked, per 16-02-SUMMARY): DEMONSTRATED (an
+    admitted entry), FAILED/`ROUTE_RULES_ENTRY_UNSUPPORTED` (`supported` False), NOT_DEMONSTRATED/
+    `ROUTE_RULES_ENTRY_INCOMPLETE` (empty `checks`), and NOT_DEMONSTRATED/`ROUTE_NO_RULES_ENTRY`
+    (no entry for this control in the family's parsed rules)."""
+    control_id = _first_control_id_with_family()
+    family = _REAL_SOURCES["registry"]["parsed"]["controls"][control_id]["family"]
+
+    green = _all_green_sources(control_id)
+    present = m._evaluate_route_condition(control_id, green)
+    assert present["status"] == m.DEMONSTRATED, present
+    assert present["reason_codes"] == [m.ROUTE_RULES_ENTRY_PRESENT], present
+
+    unsupported = copy.deepcopy(green)
+    unsupported["rules_files"]["by_family"][family]["parsed"]["rules"][control_id]["supported"] = (
+        False
+    )
+    unsupported_result = m._evaluate_route_condition(control_id, unsupported)
+    assert unsupported_result["status"] == m.FAILED, unsupported_result
+    assert unsupported_result["reason_codes"] == [m.ROUTE_RULES_ENTRY_UNSUPPORTED], (
+        unsupported_result
+    )
+
+    incomplete = copy.deepcopy(green)
+    incomplete["rules_files"]["by_family"][family]["parsed"]["rules"][control_id]["checks"] = []
+    incomplete_result = m._evaluate_route_condition(control_id, incomplete)
+    assert incomplete_result["status"] == m.NOT_DEMONSTRATED, incomplete_result
+    assert incomplete_result["reason_codes"] == [m.ROUTE_RULES_ENTRY_INCOMPLETE], incomplete_result
+
+    no_entry = copy.deepcopy(green)
+    del no_entry["rules_files"]["by_family"][family]["parsed"]["rules"][control_id]
+    no_entry_result = m._evaluate_route_condition(control_id, no_entry)
+    assert no_entry_result["status"] == m.NOT_DEMONSTRATED, no_entry_result
+    assert no_entry_result["reason_codes"] == [m.ROUTE_NO_RULES_ENTRY], no_entry_result
+
+
+def test_condition_five_reaches_each_status() -> None:
+    """D16-01, D16-02: condition 5's six reachable arms over `_all_green_sources` -- live data
+    never reaches DEMONSTRATED (16-02-SUMMARY), so that arm (and every FAILED/NOT_DEMONSTRATED arm
+    beyond the one real header-contradiction/code-not-admitted combination 16-02 already pins) is
+    proved here in isolation, one reason code at a time."""
+    control_id = _first_control_id_with_family()
+    family = _REAL_SOURCES["registry"]["parsed"]["controls"][control_id]["family"]
+
+    green = _all_green_sources(control_id)
+    consistent = m._evaluate_evaluator_condition(control_id, green)
+    assert consistent["status"] == m.DEMONSTRATED, consistent
+    assert consistent["reason_codes"] == [m.EVALUATOR_CONFIRMED], consistent
+
+    header_broken = copy.deepcopy(green)
+    header_broken["registry_header_findings"] = [
+        {
+            "source_path": header_broken["registry"]["path"],
+            "field": "implementation_state_counts.IMPLEMENTED",
+            "header_value": 999,
+            "row_count": 1,
+        }
+    ]
+    header_result = m._evaluate_evaluator_condition(control_id, header_broken)
+    assert header_result["status"] == m.NOT_DEMONSTRATED, header_result
+    assert header_result["reason_codes"] == [m.REGISTRY_HEADER_CONTRADICTS_ROWS], header_result
+
+    code_not_admitted = copy.deepcopy(green)
+    code_not_admitted["evaluator_code"]["registry_module"]["admitted"] = False
+    code_not_admitted["evaluator_code"]["registry_module"]["refusal_reason"] = (
+        "AUTHORITY_REFUSED_synthetic"
+    )
+    code_result = m._evaluate_evaluator_condition(control_id, code_not_admitted)
+    assert code_result["status"] == m.NOT_DEMONSTRATED, code_result
+    assert code_result["reason_codes"] == [m.EVALUATOR_CODE_NOT_ADMITTED], code_result
+
+    family_absent = copy.deepcopy(green)
+    family_absent["evaluator_code"]["family_modules"][family]["exists"] = False
+    family_result = m._evaluate_evaluator_condition(control_id, family_absent)
+    assert family_result["status"] == m.NOT_DEMONSTRATED, family_result
+    assert family_result["reason_codes"] == [m.EVALUATOR_FAMILY_MODULE_ABSENT], family_result
+
+    unsupported = copy.deepcopy(green)
+    unsupported["registry"]["parsed"]["controls"][control_id]["supported"] = False
+    unsupported_result = m._evaluate_evaluator_condition(control_id, unsupported)
+    assert unsupported_result["status"] == m.FAILED, unsupported_result
+    assert unsupported_result["reason_codes"] == [m.REGISTRY_DECLARES_UNSUPPORTED], (
+        unsupported_result
+    )
+
+    malformed = copy.deepcopy(green)
+    malformed["registry"]["parsed"]["controls"] = []
+    malformed_result = m._evaluate_evaluator_condition(control_id, malformed)
+    assert malformed_result["status"] == m.NOT_DEMONSTRATED, malformed_result
+    assert malformed_result["reason_codes"] == [m.REGISTRY_SOURCE_MALFORMED], malformed_result
+
+
+def test_conditions_seven_to_ten_reach_demonstrated() -> None:
+    """D16-11: conditions 7-10 each reach DEMONSTRATED via a matching admitted named test over
+    `_all_green_sources`, stay NOT_DEMONSTRATED when the admitted module's test names don't match
+    the condition's own pattern, and stay NOT_DEMONSTRATED when a matching name sits in a
+    non-admitted module."""
+    control_id = _first_control_id_with_family()
+    family = _REAL_SOURCES["registry"]["parsed"]["controls"][control_id]["family"]
+
+    green = _all_green_sources(control_id)
+    for key in ("7", "8", "9", "10"):
+        result = m._evaluate_test_evidence_condition(key, control_id, green)
+        assert result["status"] == m.DEMONSTRATED, (key, result)
+        assert result["reason_codes"] == [m.NAMED_TEST_ADMITTED], (key, result)
+        assert result["evidence"], (key, result)
+
+    non_matching = copy.deepcopy(green)
+    non_matching["test_evidence"]["by_family"][family][0]["test_names"] = [
+        "test_totally_unrelated_behavior"
+    ]
+    for key in ("7", "8", "9", "10"):
+        result = m._evaluate_test_evidence_condition(key, control_id, non_matching)
+        assert result["status"] == m.NOT_DEMONSTRATED, (key, result)
+        assert result["reason_codes"] == [m.NO_ADMITTED_NAMED_TEST], (key, result)
+
+    not_admitted = copy.deepcopy(green)
+    not_admitted["test_evidence"]["by_family"][family][0]["admitted"] = False
+    for key in ("7", "8", "9", "10"):
+        result = m._evaluate_test_evidence_condition(key, control_id, not_admitted)
+        assert result["status"] == m.NOT_DEMONSTRATED, (key, result)
+        assert result["reason_codes"] == [m.NO_ADMITTED_NAMED_TEST], (key, result)
+
+
+def test_condition_six_is_never_demonstrated() -> None:
+    """D16-09: the unmutated `_evaluate_target_technology_condition` over `_all_green_sources` is
+    still NOT_DEMONSTRATED -- disclosed as constant by decision, with no opposite arm to reach."""
+    control_id = _first_control_id_with_family()
+    green = _all_green_sources(control_id)
+    result = m._evaluate_target_technology_condition(control_id, green)
+    assert result["status"] == m.NOT_DEMONSTRATED, result
+    assert result["reason_codes"] == [m.TARGET_CLASS_UNDEFINED], result
+
+
+def test_the_all_green_row_is_partial_without_named_tests() -> None:
+    """Removing the test-evidence entries from `_all_green_sources` gives PARTIAL -- shows PARTIAL
+    is reachable through the real row builder (`m.build_control_row`), not only through the
+    synthetic condition-map reducers Plan 16-02's `test_every_machine_support_state_is_reachable`
+    constructs."""
+    control_id = _first_control_id_with_family()
+    family = _REAL_SOURCES["registry"]["parsed"]["controls"][control_id]["family"]
+
+    green = _all_green_sources(control_id)
+    green_row = m.build_control_row(control_id, green)
+    assert green_row["machine_support_state"] == m.MACHINE_READY, green_row
+
+    without_tests = copy.deepcopy(green)
+    without_tests["test_evidence"]["by_family"][family] = []
+    partial_row = m.build_control_row(control_id, without_tests)
+    assert partial_row["machine_support_state"] == m.PARTIAL, partial_row

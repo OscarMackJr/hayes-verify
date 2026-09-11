@@ -4066,3 +4066,203 @@ was left behind. Wave 2D fingerprint (`e3f9c8934335cc865d929552b411ff96fc5b343e`
 `./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_*.py tests/test_lint_line_length_regression.py tests/test_portfolio_enforced_claim_gate.py --basetemp=.pytest-temp`
 -- see 15-24-SUMMARY.md for the verbatim result, re-run again after the SUMMARY commit per
 standing rule 8.
+
+
+## Plan 15-25
+
+Closes GC-WR-08 (residual of WR-12): the interpreter-binding gate is widened to catch six new
+forms (case-insensitive interpreter/launcher matching, the windowless interpreter suffix, a bare
+test-runner console script or its uv wrapper as a command's first word, and a relative venv
+interpreter reached after an earlier directory change on the same line), and its scan surface is
+widened from `15-*-PLAN.md`/`15-*-SUMMARY.md`/`tests/test_demo0_*.py` to every `15-*.md` phase
+document except the two review documents that quote offenders by design. Two developer rulings
+apply (both 2026-09-10, both via the orchestrator's own `AskUserQuestion`, both transcribed
+verbatim in `STATE.md` section Decisions): the first accepts correcting ten bare-runner commands
+in `15-RESEARCH.md`'s validation table in place; the second, reached after this plan stopped and
+returned once, accepts pinning (not editing) six genuine hits the widened detector found in five
+already-committed `15-*-SUMMARY.md` documents -- the same accept-and-pin shape as Phase 12's
+Q12-A ruling.
+
+### Task 1 -- GC-WR-08 detector: case variants, the windowless interpreter, bare runners, uv,
+### directory-change invalidation, and the six-line historical pin
+
+**Step A -- RED, before any detector change.** Both new tests were written first, against the
+unwidened `_INTERPRETER_TOKEN`/`_ARGUMENT_SHAPE` and no bare-runner rule at all.
+
+**Leg 1 -- `test_the_detector_flags_case_variants_windowless_bare_runners_and_cd_prefixes`
+(new).** Command:
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_phase_governance.py -k "test_the_detector_flags_case_variants_windowless_bare_runners_and_cd_prefixes" --basetemp=.pytest-temp`.
+Verbatim:
+
+```
+F                                                                        [100%]
+================================== FAILURES ===================================
+_ test_the_detector_flags_case_variants_windowless_bare_runners_and_cd_prefixes _
+
+    def test_the_detector_flags_case_variants_windowless_bare_runners_and_cd_prefixes() -> None:
+        """T-15-371's enforcing check (GC-WR-08, residual of WR-12): the reviewer's own six newly
+        measured unflagged forms. Each offender is built by joining short fragments at test time --
+        the interpreter word, the runner console script's name, and the wrapper that launches it are
+        each split across two joined literals -- so this file's own source never carries a contiguous
+        unbound invocation of its own (see the module docstring's "Self-scanning discipline"
+        paragraph). RED on current code: none of these is flagged."""
+        interpreter = "py" + "thon"
+        runner = "py" + "test"
+        wrapper = "u" + "v"
+
+        offending_lines = (
+            interpreter.capitalize() + " -m " + runner + " tests/",
+            interpreter.upper() + ".EXE -m " + runner + " tests/",
+            interpreter + "w -m " + runner + " tests/",
+            interpreter + "w.exe scripts/x.py",
+            runner + " tests/test_demo0_git_reader.py",
+            "`" + runner + " tests/test_demo0_git_reader.py`",
+            "<automated>" + runner + " tests/x.py</automated>",
+            wrapper + " run " + runner + " tests/",
+            "cd ../hayes-aa4-runtime-promotion && .venv/Scripts/" + interpreter + ".exe -m " + runner,
+        )
+        for line in offending_lines:
+            offenders = _bare_python_invocations(line)
+>           assert offenders, f"expected an offender for: {line!r}"
+E           AssertionError: expected an offender for: 'Python -m pytest tests/'
+E           assert ()
+
+tests\test_demo0_phase_governance.py:291: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_phase_governance.py::test_the_detector_flags_case_variants_windowless_bare_runners_and_cd_prefixes
+1 failed, 7 deselected in 0.08s
+```
+
+`1 failed, 7 deselected` confirms the `-k` selector picked exactly this one test. The
+`interpreter.capitalize()` leg's failure halts the loop before the remaining eight legs run; each
+of the other eight forms (upper-cased `.EXE`, the windowless suffix bare and `.exe`-suffixed, the
+bare runner as a line's first word, the same behind a backtick, the same behind an `<automated>`
+tag, the uv-wrapped runner, and the `cd`-then-relative-venv form) was independently confirmed
+unflagged on the unwidened code by direct `_bare_python_invocations(line)` calls in the same
+pre-Step-B session (all return `()`). The wrapper leg's argument was later completed from a bare
+`tests/` to a full test-file path (`tests/test_demo0_git_reader.py`) before Step B's widening
+made it relevant -- the wrapper leg itself was never the one causing this RED.
+
+**Leg 2 -- `test_the_detector_still_ignores_prose_and_the_bound_runner` (new, false-positive
+control).** Command:
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_phase_governance.py -k "test_the_detector_still_ignores_prose_and_the_bound_runner" --basetemp=.pytest-temp`.
+Verbatim:
+
+```
+.                                                                        [100%]
+1 passed, 7 deselected in 0.04s
+```
+
+Passes both before and after Step B, as required of a false-positive control.
+
+**Step B -- widen.** `_INTERPRETER_TOKEN` compiled `re.IGNORECASE`; its alternation widened to
+admit the windowless suffix (`python(?:w|3(?:\.\d+)?)?|py`). New constants `_RUNNER_WORD`/
+`_UV_WORD` (each built from joined fragments at module load), `_COMMAND_START` (line start,
+backtick, `<automated>`, a shell prompt's `$ `, or a chain separator), `_RUNNER_INVOCATION` (the
+runner, optionally `.exe`-suffixed, optionally reached through the uv wrapper's own `run`
+subcommand, as a command's first word), `_RUNNER_ARGUMENT_SHAPE` (a flag or a path-shaped token
+after it), and `_DIRECTORY_CHANGE` (an earlier `cd` command sharing the line). `_bare_python_invocations`
+now folds two line-level predicates, `_line_has_offending_interpreter` (interpreter-token rule,
+now overridden by `_DIRECTORY_CHANGE` when it would otherwise bind) and `_line_has_offending_runner`
+(the new first-word rule), keeping its own name and `(lineno, line)` return shape.
+
+**Deviation found and fixed in Step B (Rule 1 -- a bug in this plan's own new rule; no forbidden
+file touched).** The first cut of the bare-runner rule additionally flagged three lines that are
+not genuine offenders: `15-11-PLAN.md:94`, `15-12-PLAN.md:75`, `15-13-PLAN.md:83`. Each is a
+single already-bound command (the repository-relative interpreter with its module flag) that
+Markdown soft-wraps across two physical lines -- the interpreter and `-m` end one physical line,
+and the runner's own name opens the next. The naked line-start branch of `_COMMAND_START` read
+that continuation as a fresh command. Fixed with a new guard constant,
+`_MODULE_FLAG_AT_LINE_END`, and a check in `_line_has_offending_runner`: a match at true line
+start (not a backtick/`<automated>`/chain-separator start) is skipped when the previous physical
+line ends in a lone module flag. Re-verified: all three PLAN.md lines no longer flag, and every
+Task 1 positive leg (all nine forms in Leg 1 above, independently re-checked one by one) still
+flags after the guard was added.
+
+**Step C -- measure the (still un-widened-scope) surface. Genuine historical hits found.**
+Running the widened detector (post-Step-B, pre-pin) over `_scanned_files()`'s existing
+`15-*-PLAN.md`/`15-*-SUMMARY.md`/`tests/test_demo0_*.py` surface -- unchanged by this task, since
+Task 2 is what widens the scope -- found exactly six further hits, all genuine, all in
+`15-*-SUMMARY.md` documents this plan may never edit:
+
+| # | File | Line | Category | Form, described in words | Disposition |
+|---|------|------|----------|---------------------------|--------------|
+| 1 | `15-01-SUMMARY.md` | 115 | (b) | A `**Verification:**` bullet, backtick-quoting the bare runner console script with a `-q` flag and a test-file path argument, no interpreter binding on the line. | Pinned per developer ruling 2026-09-10 (second entry) |
+| 2 | `15-02-SUMMARY.md` | 175 | (b) | Same shape as #1, a different test-file path argument. | Pinned per developer ruling 2026-09-10 (second entry) |
+| 3 | `15-03-SUMMARY.md` | 165 | (b) | A prose sentence backtick-quoting the bare runner console script with a `-k` selector-flag argument. | Pinned per developer ruling 2026-09-10 (second entry) |
+| 4 | `15-06-SUMMARY.md` | 248 | (b) | Same shape as #3, a different `-k` selector, inside a numbered deviation entry. | Pinned per developer ruling 2026-09-10 (second entry) |
+| 5 | `15-06-SUMMARY.md` | 257 | (b) | A `**Verification:**` bullet, same `-k` selector as #4, bare. | Pinned per developer ruling 2026-09-10 (second entry) |
+| 6 | `15-11-SUMMARY.md` | 229 | (b) | A sentence naming "the project's pinned Python interpreter" in prose, immediately before backtick-quoting the bare runner console script with a `-q` flag -- the binding is stated in English, not spelled on the line. | Pinned per developer ruling 2026-09-10 (second entry) |
+
+None of these six is a false positive of the widened rule: each genuinely reads as
+`` `runner-word -flag [path]` `` with no interpreter token on the same physical line. This plan
+first stopped and returned with exactly this file/line list and no fix applied (no exemption
+pinned, no rule weakened, no historical document edited). The developer's second ruling (STATE.md
+section Decisions) resolves it: pin the six lines by exact hash rather than editing history or
+widening any rule's own tolerance. The orchestrator independently re-measured the full Task-2
+surface (every `15-*.md` except the two review documents, fenced blocks blanked for non-plan/
+summary documents) against this same widened detector and confirmed exactly 16 hits total --
+these 6 plus the 10 already-ruled `15-RESEARCH.md` lines, nothing else.
+
+**Step D -- the pin's own test, and its neutralised controls.** `_PINNED_HISTORICAL_RUNNER_LINES`
+holds exactly the six (document name, 1-based line number, sha256 hex of that physical line's
+text) triples above -- hashes only, never the line text, per this file's own self-scanning
+discipline. `_is_pinned_historical_runner_line` is consulted only at the scanning test's own call
+site (the pinned document + line + current-line-hash must all match); `_bare_python_invocations`
+itself stays a pure per-line predicate, unaware of any document name. New test
+`test_the_pinned_historical_runner_lines_are_exact_and_still_offending` asserts: the pinned set
+has exactly six members; each pinned document exists; each pinned line still exists and still
+hashes to its pinned value; and each pinned line is still actually flagged by
+`_bare_python_invocations` on its own (non-vacuity -- a pin that stopped being needed would be
+silently hiding a future rule regression rather than recording a real historical exemption).
+
+Neutralised control A -- drop one pin (`15-01-SUMMARY.md:115`) from a scratchpad copy of the
+module (the real repository's `_PHASE_FIFTEEN_DIR`/`_TESTS_DIR` patched back onto the copy after
+import, so it still reads the real, untouched SUMMARY documents); the scanning test must then
+fail on that one now-unpinned line. Verbatim:
+
+```
+=== Control A: drop one pin (15-01-SUMMARY.md:115) -- scanning test must fail ===
+Traceback (most recent call last):
+  File ".../15-25-pin-neutralised-control.py", line 49, in <module>
+    mod_a.test_no_phase_fifteen_plan_invokes_a_bare_python()
+  File ".../15-25-pin-control-a-dropped.py", line 319, in test_no_phase_fifteen_plan_invokes_a_bare_python
+    assert not offenders, "bare `python` invocation(s) found:\n" + "\n".join(offenders)
+           ^^^^^^^^^^^^^
+AssertionError: bare `python` invocation(s) found:
+15-01-SUMMARY.md:115: - **Verification:** `pytest -q tests/test_demo0_git_reader.py` -- 11 passed, 0 failed.
+```
+
+Neutralised control B -- corrupt one pinned hash (`15-11-SUMMARY.md:229`, replaced with a
+plainly-wrong digest string) in a second scratchpad copy; the new pin-verification test must then
+fail, naming exactly that entry as having changed or moved. Verbatim:
+
+```
+=== Control B: corrupt one pinned hash (15-11-SUMMARY.md:229) -- new test must fail ===
+Traceback (most recent call last):
+  File ".../15-25-pin-neutralised-control.py", line 66, in <module>
+    mod_b.test_the_pinned_historical_runner_lines_are_exact_and_still_offending()
+  File ".../15-25-pin-control-b-corrupted.py", line 351, in test_the_pinned_historical_runner_lines_are_exact_and_still_offending
+    assert actual_digest == expected_digest, (
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 15-11-SUMMARY.md:229 no longer hashes to its pinned value -- the line changed or moved
+```
+
+Both scratchpad-only copies; neither the tracked module nor any of the five real SUMMARY documents
+was touched to produce these two REDs.
+
+**Step E -- verify.** `./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_phase_governance.py --basetemp=.pytest-temp`
+-> `9 passed`. WR-12's two cited tests
+(`test_the_detector_flags_option_flags_the_py_launcher_and_foreign_interpreters`,
+`test_the_detector_binds_only_the_repository_relative_venv`) both still pass, unaffected by
+either the widening or the pin. `./.venv/Scripts/ruff.exe check tests/test_demo0_phase_governance.py`
+-> `All checks passed!`. No line in the edited file exceeds 100 characters (swept). Line-length
+regression gate: `./.venv/Scripts/python.exe -m pytest -q tests/test_lint_line_length_regression.py --basetemp=.pytest-temp`
+-> `8 passed`. All five pinned SUMMARY documents proven byte-unchanged:
+`git diff --quiet -- .planning/phases/15-authority-resolution-discovery/15-01-SUMMARY.md
+.planning/phases/15-authority-resolution-discovery/15-02-SUMMARY.md
+.planning/phases/15-authority-resolution-discovery/15-03-SUMMARY.md
+.planning/phases/15-authority-resolution-discovery/15-06-SUMMARY.md
+.planning/phases/15-authority-resolution-discovery/15-11-SUMMARY.md` exits `0`. Wave 2D fingerprint
+(`e3f9c8934335cc865d929552b411ff96fc5b343e`) and `../ems/.git/index` (94516 bytes, sha256 prefix
+`49f71b301fef23b9`, mtime `2026-08-17 11:25:14.26 -0400`) both unchanged from plan start.

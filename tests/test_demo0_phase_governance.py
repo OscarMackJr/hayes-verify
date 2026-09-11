@@ -23,28 +23,50 @@ module's detector is driven directly against a string -- both the real files `_s
 collects and the synthetic in-memory lines the false-positive control and the deliberate-break
 check build. That is what lets both the real scan and the synthetic legs share one function.
 
-**What the detector catches, in words (WR-12).** Beyond the bare interpreter word next to a
-module or script argument, the detector also catches: the short launcher word on its own, either
-with a module flag or with a version-select flag ahead of a script path; the interpreter word
-preceded by an unbuffered-output or isolation-mode flag ahead of its own argument; and any of
-those forms reached through a path that is NOT the repository-relative `.venv/Scripts/` segment
--- an absolute system install, or (the T-1-28 hazard itself) a sibling worktree's own venv. It
-still accepts every spelling of the repository-relative interpreter Phase 15's own documents use,
-including inside `<automated>` tags and backticks and the backslash spelling, and it still
-ignores prose that only names the interpreter or the launcher.
+**What the detector catches, in words (WR-12, and GC-WR-08's residual of it).** Beyond the bare
+interpreter word next to a module or script argument, the detector also catches: the short
+launcher word on its own, either with a module flag or with a version-select flag ahead of a
+script path; the interpreter word preceded by an unbuffered-output or isolation-mode flag ahead of
+its own argument; and any of those forms reached through a path that is NOT the repository-relative
+`.venv/Scripts/` segment -- an absolute system install, or (the T-1-28 hazard itself) a sibling
+worktree's own venv. GC-WR-08 widens this further: the interpreter word and its launcher are now
+matched in any letter case, and the windowless suffix of the interpreter word is caught alongside
+the plain form; the test-runner console script itself, or the uv wrapper launching it, is caught
+when either opens a command as its first word (resolving through `PATH`, which is the T-1-28
+hazard directly); and a relative `.venv/Scripts/` interpreter is no longer treated as bound when an
+earlier directory change shares its line, since that changes which venv the relative path actually
+reaches. It still accepts every spelling of the repository-relative interpreter Phase 15's own
+documents use, including inside `<automated>` tags and backticks and the backslash spelling, still
+accepts the runner console script's name reached only through the interpreter's own module flag,
+and still ignores prose that only names the interpreter, the launcher, or the runner with no
+command-shaped argument after it.
 
 **Self-scanning discipline.** `_scanned_files()` globs this phase's own `test_demo0_*.py` files,
 which includes this file's own path. Every synthetic offender string this file constructs is
-therefore built by concatenating short fragments at test time (the interpreter word and the
-launcher word each split across two joined literals), never written contiguously with a following
-command argument -- writing either word directly next to a real command's arguments in this
-file's own source would be exactly the offender this gate exists to catch, in its own fixture.
-This paragraph itself paraphrases the offending shapes rather than quoting them contiguously, for
-the same reason.
+therefore built by concatenating short fragments at test time (the interpreter word, the launcher
+word, the runner console script's name, and the wrapper that launches it are each split across two
+joined literals), never written contiguously with a following command argument -- writing any of
+those words directly next to a real command's arguments in this file's own source would be exactly
+the offender this gate exists to catch, in its own fixture. This paragraph itself paraphrases the
+offending shapes rather than quoting them contiguously, for the same reason.
+
+**Six pinned historical lines (GC-WR-08, developer ruling 2026-09-10, second entry; STATE.md §
+Decisions).** Widening the bare-runner rule exposed six already-committed lines, across five
+`15-*-SUMMARY.md` documents this file's own scanning tests may never edit, that read as the
+runner console script bare -- historical records of verification runs those plans already
+completed, not live instructions. Rather than editing history or weakening the rule, the ruling
+pins each line by exact (document name, line number, sha256 of that physical line's text)
+triple in `_PINNED_HISTORICAL_RUNNER_LINES` -- the same accept-and-pin shape Phase 12's Q12-A
+ruling used for its own nine irreducible marker lines. Only a hit whose triple is an exact
+member is exempted; the rule stays full-strength everywhere else, including every other line in
+those same five documents. A pinned line that changes, moves, or is deleted un-pins itself (its
+hash no longer matches), and a pin whose line stops being an offender is caught as vacuous by
+this module's own dedicated test -- so the pin can never silently widen into a blanket exemption.
 """
 
 from __future__ import annotations
 
+import hashlib
 import re
 from pathlib import Path
 from typing import Final
@@ -62,12 +84,17 @@ _TEST_GLOB: Final[str] = "test_demo0_*.py"
 
 _EXPECTED_MINIMUM_PLAN_COUNT: Final[int] = 9
 
-# A `python`/`python3`/`python3.12` interpreter token, or the `py` launcher, optionally
+# A `python`/`python3`/`python3.12`/`pythonw` interpreter token, or the `py` launcher, optionally
 # `.exe`-suffixed, that is NOT part of a longer identifier (`python_files`, `bare_python`) --
 # enforced by the negative lookbehind for a preceding word character or dot. Widened for WR-12
-# (T-15-184) to also catch the `py` launcher, which the prior pattern missed entirely.
+# (T-15-184) to also catch the `py` launcher, which the prior pattern missed entirely. Widened
+# again for GC-WR-08 (T-15-371): compiled case-insensitively, since Windows resolves the
+# interpreter name case-insensitively too, and the alternation now also admits the windowless
+# suffix -- the prior pattern's `\b` failed to separate the plain word from that suffix, since
+# both are word characters.
 _INTERPRETER_TOKEN: Final[re.Pattern[str]] = re.compile(
-    r"(?<![\w.])(?:python(?:3(?:\.\d+)?)?|py)(?:\.exe)?\b"
+    r"(?<![\w.])(?:python(?:w|3(?:\.\d+)?)?|py)(?:\.exe)?\b",
+    re.IGNORECASE,
 )
 
 # The token is "bound" -- and therefore not an offender -- ONLY when the text immediately before
@@ -94,6 +121,153 @@ _ARGUMENT_SHAPE: Final[re.Pattern[str]] = re.compile(
     r"^(?:-[XW]\s+\S+\s+|-[\w.]+\s+)*(?:-m\b|-c\b|\S*[/\\]\S+|\S+\.py\b)"
 )
 
+# GC-WR-08 (T-15-371): the test-runner console script itself, split into fragments so this
+# file's own source never carries the word contiguously next to a command argument (see the
+# module docstring's "Self-scanning discipline" paragraph), and the wrapper that can launch it.
+_RUNNER_WORD: Final[str] = "py" + "test"
+_UV_WORD: Final[str] = "u" + "v"
+
+# Where a command can start, for the bare-runner rule below: the line start, right after a
+# backtick or an `<automated>` tag, right after a shell prompt's `$ `, or right after a chained
+# command's `&&`, `;` or `|`. The runner reached through the interpreter's own module flag is
+# never preceded by any of these, so it is never matched by this rule.
+_COMMAND_START: Final[re.Pattern[str]] = re.compile(r"(?:\A|`|<automated>|\$ |&&|;|\|)\s*")
+
+# The runner console script's name, optionally `.exe`-suffixed, optionally reached through the
+# uv wrapper's own `run` subcommand -- as the first word of a command (see `_COMMAND_START`).
+_RUNNER_INVOCATION: Final[re.Pattern[str]] = re.compile(
+    rf"(?:{_UV_WORD}\s+run\s+)?{_RUNNER_WORD}(?:\.exe)?(?=\s)"
+)
+
+# What must follow the runner word (after whitespace) for it to read as a command rather than
+# prose naming the runner: a single flag, or a path-shaped token (contains a path separator or
+# ends `.py`).
+_RUNNER_ARGUMENT_SHAPE: Final[re.Pattern[str]] = re.compile(r"^(?:-\S+|\S*[/\\]\S+|\S+\.py\b)")
+
+# GC-WR-08 (T-15-371): an earlier `cd` command sharing the same line as a relative
+# `.venv/Scripts/` interpreter invalidates `_BOUND_PREFIX`'s binding -- the relative path then
+# reaches whatever directory the `cd` changed into, not this repository's own venv. `cd` is
+# recognised only as its own command word (preceded by a line start, a chain separator, or
+# whitespace), never as a substring of a longer word.
+_DIRECTORY_CHANGE: Final[re.Pattern[str]] = re.compile(r"(?:^|[`;&|]|\s)cd\s+\S")
+
+# A line ending in a lone module flag, with nothing after it -- a paragraph in a Markdown
+# document soft-wrapped mid-command, where the interpreter and `-m` are the last thing on one
+# physical line and the module argument (the runner's own name) continues as the first word of
+# the next. Guards the bare-runner rule below against exactly this shape (measured in
+# `15-11-PLAN.md`/`15-12-PLAN.md`/`15-13-PLAN.md`): the two physical lines are one already-bound
+# logical command, not a fresh unbound one starting mid-paragraph.
+_MODULE_FLAG_AT_LINE_END: Final[re.Pattern[str]] = re.compile(r"-m\s*$")
+
+
+def _line_has_offending_interpreter(line: str) -> bool:
+    """True if `line` carries an interpreter or `py`-launcher invocation not spelled
+    `./.venv/Scripts/python.exe` (or an equivalent repository-relative `.venv/Scripts/`-bound
+    form) -- or spelled that way but reached after an earlier directory change on the same line
+    (GC-WR-08)."""
+    for match in _INTERPRETER_TOKEN.finditer(line):
+        prefix = line[: match.start()]
+        if _BOUND_PREFIX.search(prefix) and not _DIRECTORY_CHANGE.search(prefix):
+            continue  # bound: immediately preceded by the repository-relative .venv/Scripts/,
+            # with no earlier directory change on the same line invalidating that binding
+
+        rest = line[match.end() :]
+        argument_match = re.match(r"\s+(\S.*)$", rest)
+        if argument_match is None:
+            continue  # nothing follows the token -- prose naming the interpreter, not a call
+
+        argument = argument_match.group(1)
+        if not _ARGUMENT_SHAPE.match(argument):
+            continue  # followed by whitespace but not by a command-shaped argument
+
+        return True
+    return False
+
+
+def _line_has_offending_runner(line: str, previous_line: str = "") -> bool:
+    """True if `line` opens a command with the bare runner console script (optionally reached
+    through the uv wrapper) as its first word, resolving through `PATH` -- the T-1-28 hazard
+    itself (GC-WR-08). `previous_line` guards the naked line-start case against a soft-wrapped
+    continuation of the previous line's own module flag (see `_MODULE_FLAG_AT_LINE_END`)."""
+    continues_a_wrapped_module_flag = bool(_MODULE_FLAG_AT_LINE_END.search(previous_line))
+    for start_match in _COMMAND_START.finditer(line):
+        if (
+            continues_a_wrapped_module_flag
+            and start_match.start() == 0
+            and start_match.group().strip() == ""
+        ):
+            continue  # this line's first word continues the previous line's own module flag --
+            # one already-bound command soft-wrapped across two physical lines, not a fresh start
+
+        rest = line[start_match.end() :]
+        runner_match = _RUNNER_INVOCATION.match(rest)
+        if runner_match is None:
+            continue  # not the runner (or uv-wrapped runner) as this command's first word
+
+        after = rest[runner_match.end() :]
+        argument_match = re.match(r"\s+(\S.*)$", after)
+        if argument_match is None:
+            continue  # nothing follows the runner word -- prose naming it, not a call
+
+        if not _RUNNER_ARGUMENT_SHAPE.match(argument_match.group(1)):
+            continue  # followed by whitespace but not by a command-shaped argument
+
+        return True
+    return False
+
+
+# GC-WR-08, developer ruling 2026-09-10 (second entry; STATE.md § Decisions), same accept-and-pin
+# shape as Phase 12's Q12-A ruling: exactly six already-committed lines, across five
+# `15-*-SUMMARY.md` documents this file's own scanning tests may never edit, are historical
+# records of verification runs those plans already completed -- not live instructions -- and are
+# exempted from the bare-runner rule ONLY by this exact (document name, 1-based line number,
+# sha256 hex of that physical line's text, no line terminator) triple. Hashes only, never the
+# line text itself (self-scanning discipline) -- see `test_the_venv_interpreter_is_the_one...`'s
+# sibling, `test_the_pinned_historical_runner_lines_are_exact_and_still_offending`, for the
+# non-vacuity proof that every pin here is both exact and still needed.
+_PINNED_HISTORICAL_RUNNER_LINES: Final[frozenset[tuple[str, int, str]]] = frozenset(
+    {
+        (
+            "15-01-SUMMARY.md",
+            115,
+            "444c24e47eaf237d86e140f050a92bfe6b1f0012548d43edf6cafb02576969a6",
+        ),
+        (
+            "15-02-SUMMARY.md",
+            175,
+            "8ae80b7ef29c872690c96204c8985e5c1924e574a07bb3f8e2bdb56d50462c98",
+        ),
+        (
+            "15-03-SUMMARY.md",
+            165,
+            "f1f2ace1afd5a25dfff49a94b7568868f543a3c46e74badea388eb28f40f7bc5",
+        ),
+        (
+            "15-06-SUMMARY.md",
+            248,
+            "40ec2c179adbd62d43c08a0e8e621167f4225906db8b26280b167fce53f68dac",
+        ),
+        (
+            "15-06-SUMMARY.md",
+            257,
+            "ce370ac381da0cbc7e5fcfcf13dfd475140c16f1914a80e93513bbcbcec8288a",
+        ),
+        (
+            "15-11-SUMMARY.md",
+            229,
+            "8cc70a0d8006a00cc395f72defd9a4de3cccb66013be582c16cf44db2b0ababa",
+        ),
+    }
+)
+
+
+def _is_pinned_historical_runner_line(name: str, lineno: int, line: str) -> bool:
+    """True only when (`name`, `lineno`, sha256-of-`line`) is an exact member of
+    `_PINNED_HISTORICAL_RUNNER_LINES`. A changed or moved line -- even a single character, even a
+    shift of one line number -- is not pinned and still reports as an offender."""
+    digest = hashlib.sha256(line.encode("utf-8")).hexdigest()
+    return (name, lineno, digest) in _PINNED_HISTORICAL_RUNNER_LINES
+
 
 def _scanned_files() -> tuple[Path, ...]:
     """This phase's own `15-*-PLAN.md` and `15-*-SUMMARY.md` documents, plus every
@@ -109,28 +283,19 @@ def _scanned_files() -> tuple[Path, ...]:
 def _bare_python_invocations(text: str) -> tuple[tuple[int, str], ...]:
     """Every line in `text` carrying an interpreter or `py`-launcher invocation not spelled
     `./.venv/Scripts/python.exe` (or an equivalent repository-relative `.venv/Scripts/`-bound
-    form).
+    form), OR opening a command with the bare runner console script -- optionally reached
+    through the uv wrapper -- as its first word (GC-WR-08).
 
     Returns `(line_number, line)` pairs, 1-indexed to match an editor's own line numbering.
     """
     offenders: list[tuple[int, str]] = []
+    previous_line = ""
     for lineno, line in enumerate(text.splitlines(), start=1):
-        for match in _INTERPRETER_TOKEN.finditer(line):
-            prefix = line[: match.start()]
-            if _BOUND_PREFIX.search(prefix):
-                continue  # bound: immediately preceded by the repository-relative .venv/Scripts/
-
-            rest = line[match.end() :]
-            argument_match = re.match(r"\s+(\S.*)$", rest)
-            if argument_match is None:
-                continue  # nothing follows the token -- prose naming the interpreter, not a call
-
-            argument = argument_match.group(1)
-            if not _ARGUMENT_SHAPE.match(argument):
-                continue  # followed by whitespace but not by a command-shaped argument
-
+        if _line_has_offending_interpreter(line) or _line_has_offending_runner(
+            line, previous_line
+        ):
             offenders.append((lineno, line))
-            break  # one offender per line is enough to report it
+        previous_line = line
     return tuple(offenders)
 
 
@@ -144,15 +309,51 @@ def test_no_phase_fifteen_plan_invokes_a_bare_python() -> None:
     unbound interpreter or launcher, in any of the forms this module docstring's "What the
     detector catches" paragraph describes, on a path other than the repository-relative
     `.venv/Scripts/` interpreter -- the T-1-28 sibling-worktree shadowing hazard CLAUDE.md's own
-    § Environment invariants documents (WR-12)."""
+    § Environment invariants documents (WR-12). Exactly the six pinned historical lines this
+    module docstring's "Six pinned historical lines" paragraph names are exempted, by exact
+    (document, line, hash) match only -- every other hit anywhere still fails this test."""
     files = _scanned_files()
     offenders: list[str] = []
     for path in files:
         text = path.read_text(encoding="utf-8")
         for lineno, line in _bare_python_invocations(text):
+            if _is_pinned_historical_runner_line(path.name, lineno, line):
+                continue
             offenders.append(f"{path.name}:{lineno}: {line}")
 
     assert not offenders, "bare `python` invocation(s) found:\n" + "\n".join(offenders)
+
+
+def test_the_pinned_historical_runner_lines_are_exact_and_still_offending() -> None:
+    """GC-WR-08's exactly-six pin (developer ruling 2026-09-10, second entry; STATE.md §
+    Decisions; same accept-and-pin shape as Phase 12's Q12-A ruling): the five `15-*-SUMMARY.md`
+    documents this file's own scanning tests may never edit stay byte-unchanged, and this test is
+    the pin's own non-vacuity proof instead. For each of the exactly six pinned entries: the
+    named document exists; the named line still exists; that line's current sha256 still equals
+    the pinned hash (a changed, moved, or deleted line un-pins itself and reverts to failing the
+    scanning test above); and the line still actually reads as an offender under the widened
+    detector (a pin that stopped being needed would be dead weight hiding a future rule
+    regression, rather than a record of a real historical exemption)."""
+    assert len(_PINNED_HISTORICAL_RUNNER_LINES) == 6, (
+        f"expected exactly six pinned historical lines, found "
+        f"{len(_PINNED_HISTORICAL_RUNNER_LINES)}: {sorted(_PINNED_HISTORICAL_RUNNER_LINES)}"
+    )
+
+    for name, lineno, expected_digest in sorted(_PINNED_HISTORICAL_RUNNER_LINES):
+        path = _PHASE_FIFTEEN_DIR / name
+        assert path.is_file(), f"pinned document does not exist: {name}"
+
+        lines = path.read_text(encoding="utf-8").splitlines()
+        assert lineno <= len(lines), f"{name} no longer has {lineno} lines"
+
+        line = lines[lineno - 1]
+        actual_digest = hashlib.sha256(line.encode("utf-8")).hexdigest()
+        assert actual_digest == expected_digest, (
+            f"{name}:{lineno} no longer hashes to its pinned value -- the line changed or moved"
+        )
+
+        offenders = _bare_python_invocations(line)
+        assert offenders, f"{name}:{lineno} is pinned but is no longer flagged -- vacuous pin"
 
 
 def test_every_phase_fifteen_plan_is_reached_by_the_scanner() -> None:
@@ -262,6 +463,56 @@ def test_prose_naming_the_interpreter_is_not_read_as_an_invocation() -> None:
 
     identifier_line = "_bare_" + bare_token + "_pattern = re.compile(...)"
     assert _bare_python_invocations(identifier_line) == ()
+
+
+def test_the_detector_flags_case_variants_windowless_bare_runners_and_cd_prefixes() -> None:
+    """T-15-371's enforcing check (GC-WR-08, residual of WR-12): the reviewer's own six newly
+    measured unflagged forms. Each offender is built by joining short fragments at test time --
+    the interpreter word, the runner console script's name, and the wrapper that launches it are
+    each split across two joined literals -- so this file's own source never carries a contiguous
+    unbound invocation of its own (see the module docstring's "Self-scanning discipline"
+    paragraph). RED on current code: none of these is flagged."""
+    interpreter = "py" + "thon"
+    runner = "py" + "test"
+    wrapper = "u" + "v"
+
+    offending_lines = (
+        interpreter.capitalize() + " -m " + runner + " tests/",
+        interpreter.upper() + ".EXE -m " + runner + " tests/",
+        interpreter + "w -m " + runner + " tests/",
+        interpreter + "w.exe scripts/x.py",
+        runner + " tests/test_demo0_git_reader.py",
+        "`" + runner + " tests/test_demo0_git_reader.py`",
+        "<automated>" + runner + " tests/x.py</automated>",
+        wrapper + " run " + runner + " tests/test_demo0_git_reader.py",
+        "cd ../hayes-aa4-runtime-promotion && .venv/Scripts/" + interpreter + ".exe -m " + runner,
+    )
+    for line in offending_lines:
+        offenders = _bare_python_invocations(line)
+        assert offenders, f"expected an offender for: {line!r}"
+
+
+def test_the_detector_still_ignores_prose_and_the_bound_runner() -> None:
+    """T-15-372's false-positive control (GC-WR-08): the widened detector must still accept the
+    bound interpreter followed by the module flag and the runner console script's name (which is
+    never a first word there), must still ignore the runner's name used in prose with no
+    command-shaped argument after it, and must still leave `pyproject.toml` and a version number
+    following the interpreter word alone. Every offending fragment is joined at test time -- see
+    the module docstring's "Self-scanning discipline" paragraph -- and this must stay green both
+    before and after the widening in Task 1 Step B."""
+    interpreter = "py" + "thon"
+    runner = "py" + "test"
+
+    bound_lines = (
+        "./.venv/Scripts/" + interpreter + ".exe -m " + runner + " tests/",
+        "one " + runner + " process at a time, the fixed basetemp",
+        runner + " is the name of the runner console script",
+        "`pyproject.toml`",
+        interpreter.capitalize() + " 3.12",
+    )
+    for line in bound_lines:
+        offenders = _bare_python_invocations(line)
+        assert offenders == (), f"unexpected offender for: {line!r}: {offenders}"
 
 
 def test_the_venv_interpreter_is_the_one_actually_spelled_in_every_scanned_command() -> None:

@@ -4,15 +4,15 @@ milestone: v3.0
 milestone_name: DEMO-0 — Current Authority and Supported-Control Reconciliation
 current_phase: 17
 current_phase_name: Execution Path & External Target Reconciliation
-status: planning
-stopped_at: Phase 17 context gathered
-last_updated: "2026-09-11T20:47:00.377Z"
-last_activity: 2026-09-11 -- Phase 16 complete, transitioned to Phase 17
-state_head: 53bd6e1318012cef94804f5073d6c8a35cd2bd92
+status: ready-to-execute
+stopped_at: Phase 17 planned (6 plans, 6 waves; plan-checker passed)
+last_updated: "2026-09-11T21:55:53.894Z"
+last_activity: 2026-09-11 -- Phase 17 planned
+state_head: d1035f38fd094b3ceb0ecf99f5407819211a30b9
 progress:
   total_phases: 5
   completed_phases: 2
-  total_plans: 38
+  total_plans: 44
   completed_plans: 38
   percent: 40
 ---
@@ -36,10 +36,11 @@ terminal state. Phases continue from 15.
 
 ## Current Position
 
-Phase: 17 — Execution Path & External Target Reconciliation
-Plan: Not started
-Status: Ready to plan
-Last activity: 2026-09-11 — Phase 16 complete, transitioned to Phase 17
+Phase: 17 (Execution Path & External Target Reconciliation) — READY TO EXECUTE
+Plan: 0 of 6 executed (Phase 17, plans 17-01..17-06, one per wave). Phase 16 closed at 6 of 6
+Status: Ready to execute
+Last activity: 2026-09-11 -- Phase 17 planned; plan-checker VERIFICATION PASSED on iteration 1 (one WARNING advisory: RESEARCH.md open questions unmarked; marked RESOLVED, no plan change)
+Phase 17 decision coverage: the decision-coverage gate returned `could-not-parse` (it cannot extract phase-prefixed D17-NN ids), so the gate itself did not pass. Coverage was checked by hand instead: all 17 decisions D17-01..D17-17 are cited in 1-4 plans each (grep), and the plan-checker independently confirmed all 17. No developer override was requested or given.
 Phase 16 planning override (retained): the decision-coverage gate returned `could-not-parse` (it cannot extract phase-prefixed D16-NN ids). Coverage was checked by hand instead: all 15 decisions D16-01..D16-15 are cited in 2-5 plans each, and the plan-checker traced every one to an implementing task. The gate itself did not pass.
 
 ## Performance Metrics

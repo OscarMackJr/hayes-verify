@@ -854,7 +854,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 14. v1.0 Debt Triage | v2.1 | 14/14 | Complete    | 2026-09-09 |
 | 15. Authority Resolution & Discovery | v3.0 | 32/32 | Complete | 2026-09-11 |
 | 16. Control Support Matrix | v3.0 | 6/6 | Complete | 2026-09-11 |
-| 17. Execution Path & External Target Reconciliation | v3.0 | 0/TBD | Not Started | - |
+| 17. Execution Path & External Target Reconciliation | v3.0 | 0/6 | Planned | - |
 | 18. AA4 Reuse & Runtime Gap Classification | v3.0 | 0/TBD | Not Started | - |
 | 19. Outputs, Tooling Guarantees & the Terminal Gate | v3.0 | 0/TBD | Not Started | - |
 

@@ -2,29 +2,29 @@
 gsd_state_version: 1.0
 milestone: v3.0
 milestone_name: DEMO-0 — Current Authority and Supported-Control Reconciliation
-current_phase: 16
-current_phase_name: Control Support Matrix
-status: ready-to-execute
-stopped_at: Phase 16 planned (6 plans, 6 waves; plan-checker passed)
-last_updated: "2026-09-11T13:42:12.028Z"
-last_activity: 2026-09-11 -- Phase 16 planned
-state_head: 363f4cf466005a032aa1ee1b13c1000060c6172e
+current_phase: 17
+current_phase_name: Execution Path & External Target Reconciliation
+status: planning
+stopped_at: Phase 16 complete, ready to plan Phase 17
+last_updated: "2026-09-11T20:20:46.878Z"
+last_activity: 2026-09-11 -- Phase 16 complete, transitioned to Phase 17
+state_head: 53bd6e1318012cef94804f5073d6c8a35cd2bd92
 progress:
   total_phases: 5
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 38
   completed_plans: 38
-  percent: 20
+  percent: 40
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-09-09)
+See: .planning/PROJECT.md (updated 2026-09-11)
 
 **Core value:** A missing target identity, reviewer authority, evidence, runtime binding, or execution authorization must always produce a governed stop — never an inferred PASS or FAIL.
-**Current focus:** v3.0 DEMO-0 — defining requirements. Reconcile what the current EMS and Hayes
+**Current focus:** v3.0 DEMO-0 — Phases 15-16 complete; Phase 17 (Execution Path & External Target Reconciliation) next. Reconcile what the current EMS and Hayes
 sources actually support for a future user-facing external-codebase demo: EMS authority pinned to
 the sibling repository `../ems` at HEAD `62a8955dc2`, committed objects only (its 116 dirty paths are
 candidate, not published); all 80 EMS controls reconciled into a support matrix; the generic
@@ -36,17 +36,17 @@ terminal state. Phases continue from 15.
 
 ## Current Position
 
-Phase: 16 (Control Support Matrix) — READY TO EXECUTE
-Plan: 6 of 6 executed (Phase 16, plans 16-01..16-06, one per wave). Phase 15 closed at 32 of 32; AUTH-02..04 complete, AUTH-01 deferred to Phase 19 by developer ruling
-Status: Ready to execute
-Last activity: 2026-09-11 -- Phase 16 planned; plan-checker VERIFICATION PASSED on iteration 1
-Planning override: the decision-coverage gate returned `could-not-parse` (it cannot extract phase-prefixed D16-NN ids). Coverage was checked by hand instead: all 15 decisions D16-01..D16-15 are cited in 2-5 plans each, and the plan-checker traced every one to an implementing task. The gate itself did not pass.
+Phase: 17 — Execution Path & External Target Reconciliation
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-09-11 — Phase 16 complete, transitioned to Phase 17
+Phase 16 planning override (retained): the decision-coverage gate returned `could-not-parse` (it cannot extract phase-prefixed D16-NN ids). Coverage was checked by hand instead: all 15 decisions D16-01..D16-15 are cited in 2-5 plans each, and the plan-checker traced every one to an implementing task. The gate itself did not pass.
 
 ## Performance Metrics
 
 **Velocity:**
 
-- Total plans completed: 100
+- Total plans completed: 106
 - Average duration: — min
 - Total execution time: 0 hours
 
@@ -64,6 +64,7 @@ Planning override: the decision-coverage gate returned `could-not-parse` (it can
 | 10 | 10 | - | - |
 | 11 | 8 | - | - |
 | 12 | 18 | - | - |
+| 16 | 6 | - | - |
 
 **Recent Trend:**
 
@@ -310,6 +311,9 @@ New decisions accumulate below this line as the next milestone executes.
 - [Phase 15, developer ruling 2026-09-10]: **Gap-closure round 3 against 15-REVIEW-GAPCLOSURE-2.md, then verify.** After re-review #2 (6c03d2b095: 0 critical / 4 warning / 7 info), asked by the orchestrator's own AskUserQuestion. Verbatim answer: "Small round 3, then verify (Recommended)" -- the option as presented: a short gap-closure round canonicalising both paths before the self-naming check (GC2-WR-01), making the GC-WR-05 tests fail with the fix removed (GC2-WR-02), replacing the last rglob (GC2-WR-03), widening the runner rule to case variants / py.test / uvx / subshell cd / pushd and tightening the soft-wrap guard (GC2-WR-04); INFO items dispositioned in writing; same execution discipline; no new full-suite run unless the developer authorises one; then goal verification. Genuine ruling, not relayed.
 - [Phase 15, developer rulings 2026-09-10]: **Round-3 planner choices confirmed.** Asked by the orchestrator's own AskUserQuestion after round-3 plan-check #1. (a) GC2-IN-03 -- verbatim answer: "Accept in writing (Recommended)" (15-32 records `accept`: unreachable at HEAD; the fix would change the record contract beyond a small round). (b) GC2-WR-01 (15-28) -- verbatim answer: "Refuse, don't normalise (Recommended)" (non-canonical activation record/source spellings are refused, never rewritten; self-naming compared case-insensitively; Unicode NFC-vs-NFD accepted in writing as residual T-15-407). Genuine rulings, not relayed.
 - [Phase 15, developer delegation 2026-09-10]: **Plans 15-30..15-32 run without pausing; orchestrator takes the recommended path.** Verbatim instruction typed in session: "run 30, 31 and 32 without my invention - research and take the recommended path when a choice needs to be made" (read as "intervention"). Any choice arising in 15-30..15-32 is researched and the recommended option taken, recorded as an ORCHESTRATOR DECISION UNDER DELEGATION -- never as a developer ruling. Conservative bound: a stop-and-return that would edit historical records or reverse a recorded ruling resolves to the non-destructive option (record and disclose), never an edit.
+- [Phase 16]: The section 12 Applicability row field is `applicability_classification`, renamed from `applicability_state` (18336cc1c9) because that token is Phase 15's component-3 discovery signature and silently reclassified an AUTH-04 component. Fixed on the Phase 16 side; Phase 15's closed module untouched; guard `test_matrix_module_does_not_perturb_phase_fifteen_component_discovery`.
+- [Phase 16]: Measured, not targeted: 0 demo-eligible / 0 MACHINE_READY of 80 on published authority, and 0 eligible under the untracked v1_8 candidate set. CTRL-04 adequacy of the smaller-defensible-profile position ruled `pass` verbatim by the developer in `16-UAT.md` test 1 (2026-09-11) -- a genuine ruling; never re-rule it.
+- [Phase 16, developer decision 2026-09-11]: the four other-phase files swept into stray commit `cb0bfba619` by a code-fixer subagent (empty `--files` staged all of `.planning/`) were untracked again in `5745c4f195`; working-tree content byte-identical; no history rewritten.
 
 ### Pending Todos
 
@@ -880,12 +884,12 @@ This frontmatter's `progress:` block was **not** touched at resume; `stopped_at`
 
 *Prior entry, retained:*
 
-Last session: 2026-09-11T12:17:37.149Z
-Stopped at: Phase 16 context gathered
+Last session: 2026-09-11T20:24:49Z
+Stopped at: Phase 16 complete, ready to plan Phase 17
 criticals -- closed in `tests/test_governance_coverage_phase_seven_security.py`, plus WR-03/WR-08;
 `T-7-21` declared unclassifiable in `07-SECURITY.md`'s Finding 3, recorded not repaired per
 D13-03. All six CR-01..CR-06 criticals now closed. Plans 13-13/13-14 remain.)
-Resume file: .planning/phases/16-control-support-matrix/16-CONTEXT.md
+Resume file: None
 
 **Session resumed 2026-09-07 (later); Phase 13 verified, NOT closed.** `13-VERIFICATION.md` was
 produced by the `gsd-verifier` agent (the same artifact Phases 10–12 carry — note `/gsd:verify-work`

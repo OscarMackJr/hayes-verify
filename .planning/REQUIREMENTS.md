@@ -56,29 +56,29 @@ would fire if the classification were unearned**.
 
 ### Control Support Matrix — spec §§ 5, 6, 7, 12
 
-- [ ] **CTRL-01**: `demo_0_control_support_matrix.json` carries exactly one row per EMS control, each
+- [x] **CTRL-01**: `demo_0_control_support_matrix.json` carries exactly one row per EMS control, each
       with all nineteen fields § 5 names. The six validation assertions
       (`EXPECTED_CONTROL_COUNT`, `DISCOVERED_CONTROL_COUNT`, `UNIQUE_CONTROL_IDS`,
       `EMS_CTRL_001_PRESENT`, `EMS_CTRL_080_PRESENT`, and the two empty ID lists) are computed and
       emitted, not asserted in prose
-- [ ] **CTRL-02**: Every row carries one of the nine § 6 machine-support states. A named check proves
+- [x] **CTRL-02**: Every row carries one of the nine § 6 machine-support states. A named check proves
       these values are never emitted as an EMS control assessment result — they are reconciliation
       classifications and are structurally kept out of any result-shaped artifact
-- [ ] **CTRL-03**: `demo_eligible = true` requires all ten § 7 conditions, and each row that is not
+- [x] **CTRL-03**: `demo_eligible = true` requires all ten § 7 conditions, and each row that is not
       eligible names which condition failed in `blocking_reason`. Two specific inversions are proven
       impossible by test: an unsupported evaluator cannot reach `MACHINE_READY`, and a control with
       no evidence authority cannot reach `demo_eligible`. Both are observed RED first
-- [ ] **CTRL-04**: The demo-eligible count is an output, never a target. No target count is encoded,
+- [x] **CTRL-04**: The demo-eligible count is an output, never a target. No target count is encoded,
       defaulted, or tuned toward — a check proves the number is derived from the rows and that no
       literal 15, 20, 25, or 80 governs eligibility. A smaller defensible profile is the preferred
       outcome, and the record says so
-- [ ] **CTRL-05**: The published/candidate split on the Hayes side is reconciled in both directions
+- [x] **CTRL-05**: The published/candidate split on the Hayes side is reconciled in both directions
       and decided in one. Eligibility is computed **strictly against published authority** — the
       committed `wave2d_evaluator_registry_v1_5.json` and the tracked rules files. The matrix
       *additionally* records, per row and separately labelled, what the untracked candidate set
       (`v1_8` plus the ~50 untracked `registry/` files) would change. Publishing the delta is not
       in scope; measuring it is
-- [ ] **CTRL-06**: The seven § 12 concepts — Applicability, Machine Support, Evidence Sufficiency,
+- [x] **CTRL-06**: The seven § 12 concepts — Applicability, Machine Support, Evidence Sufficiency,
       Machine Result, Human Review, Final Acceptance, Evidence Promotion — are represented as
       distinct fields and never collapsed into a single status. A check proves no field carries two
       of them
@@ -210,12 +210,12 @@ shape makes it newly tempting to cross:
 | AUTH-02 | 15 | Complete |
 | AUTH-03 | 15 | Complete |
 | AUTH-04 | 15 | Complete |
-| CTRL-01 | 16 | Planned |
-| CTRL-02 | 16 | Planned |
-| CTRL-03 | 16 | Planned |
-| CTRL-04 | 16 | Planned |
-| CTRL-05 | 16 | Planned |
-| CTRL-06 | 16 | Planned |
+| CTRL-01 | 16 | Complete |
+| CTRL-02 | 16 | Complete |
+| CTRL-03 | 16 | Complete |
+| CTRL-04 | 16 | Complete |
+| CTRL-05 | 16 | Complete |
+| CTRL-06 | 16 | Complete |
 | EXEC-01 | 17 | Planned |
 | EXEC-02 | 17 | Planned |
 | REUSE-01 | 18 | Planned |

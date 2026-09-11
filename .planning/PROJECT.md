@@ -337,7 +337,11 @@ external-codebase demo — rather than continuing AA4 or portfolio work. Fresh R
   are defined in [`REQUIREMENTS.md`](./REQUIREMENTS.md).
   *Phase 15 (Authority Resolution & Discovery) verified and closed 2026-09-11:* 32 plans (9 original
   plus three gap-closure rounds); AUTH-02..04 complete, AUTH-01 deferred to Phase 19 by developer
-  ruling (it needs `demo_0_summary.json` and the report). Next: Phase 16 (Control Support Matrix).
+  ruling (it needs `demo_0_summary.json` and the report).
+  *Phase 16 (Control Support Matrix) verified and closed 2026-09-11:* 6 plans, CTRL-01..06
+  complete. `demo_0_control_support_matrix.json` measures 0 demo-eligible of 80 on published
+  authority and 0 under the untracked v1_8 candidate set; CTRL-04 adequacy ruled `pass` by the
+  developer in UAT. Next: Phase 17 (Execution Path & External Target Reconciliation).
 
 - **v2.1 — Maintenance/Cleanup (shipped 2026-09-09).** Closed the remaining fail-open asymmetry,
   made two claimed-but-absent controls real, made lint enforcement true, closed governance coverage,
@@ -512,6 +516,8 @@ conflict, prefer the authoritative object and record the discrepancy.
 | Phase 9's decision modules import nothing first-party, to keep an exact `{__future__, typing}` closure | The closure claim is checked by `import_closure`, which captures the top-level package name, so any first-party import breaks it | ⚠️ Revisit — bought a provable purity property, cost IDENT-03 its production caller (GAP-2). The predicate is consumed only at the test tier, and production protection is structural-by-absence rather than by check |
 | A mitigation's named check must be verified to *exist*, mechanically | Phase 1 shipped three rows naming gates nobody wrote | ✓ Good — Phase 9's audit resolved all 99 cited checks with zero misses. But existence is not sufficiency: T-9-j's check existed, passed, and still let three fail-opens through |
 | "Never raises" and "fails closed" are different properties | Learned the hard way: two independent gates passed a decider with three fail-open paths, because both probed garbage *values* and the defects were in missing and empty *fields* | ✓ Good — now the standing rule for any gate that must refuse: test absence and emptiness of every field the decision reads, not just wrong values |
+| Fix a new phase's regression on its own side, never in a closed phase's module | Phase 16 reused Phase 15's component-3 discovery token (`applicability_state`) as a field name and silently reclassified an AUTH-04 component; renaming the Phase 16 field and adding a guard left verified Phase 15 code untouched | ✓ Good — `test_matrix_module_does_not_perturb_phase_fifteen_component_discovery`. Only a run of every `tests/test_demo0_*.py` caught it, not the plan's own tests |
+| A stale verification is refreshed by re-running the verifier, never by recomputing its fingerprint by hand | The covered-input digest certifies what the report actually checked; post-verification review fixes changed covered code | ✓ Good — Phase 16 re-verified after CR16-01..03: passed, fresh digest |
 
 ## Evolution
 
@@ -531,7 +537,7 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-09-11 after Phase 15 (Authority Resolution & Discovery) was verified and closed -- 32 plans across the original set and three gap-closure rounds; the EMS authority record is committed; AUTH-01 deferred to Phase 19. Previously updated: 2026-09-09 opening milestone v3.0 (DEMO-0 — Current Authority and
+*Last updated: 2026-09-11 after Phase 16 (Control Support Matrix) was verified and closed -- 6 plans, CTRL-01..06 complete, 0 demo-eligible of 80 measured. Previously updated: 2026-09-11 after Phase 15 (Authority Resolution & Discovery) was verified and closed -- 32 plans across the original set and three gap-closure rounds; the EMS authority record is committed; AUTH-01 deferred to Phase 19. Previously updated: 2026-09-09 opening milestone v3.0 (DEMO-0 — Current Authority and
 Supported-Control Reconciliation). EMS authority pinned to sibling `../ems` HEAD `62a8955dc2`,
 committed objects only; its 116 dirty paths recorded as candidate. Scope is DEMO-0 only,
 terminating at `HUMAN_DEMO_0_RECONCILIATION_REVIEW`; DEMO-1 and everything after it are excluded

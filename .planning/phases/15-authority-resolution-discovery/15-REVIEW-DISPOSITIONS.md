@@ -259,3 +259,68 @@ per-plan targeted runs already recorded in plans `15-10`..`15-16`.
 `3bf8c96426`'s `3 failed, 1446 passed` (whose one phase-caused failure was fixed in `22ce68cf26`
 and re-verified only by targeted runs until now). This is the phase's only second full-suite run,
 and no third is authorised by this record.
+
+---
+
+## Amendment: rows the gap-closure re-review found closed only for the measured shape
+
+**2026-09-10, plan `15-26` Task 2.** `15-REVIEW-GAPCLOSURE.md` (`9b378754d6`), the gap-closure
+re-review of plans `15-10`..`15-17`'s own surface, found ten of the rows above -- CR-03, CR-05,
+CR-06, WR-01, WR-04, WR-09, WR-10, WR-12, IN-05 and IN-07 -- closed only for the exact shape
+`15-REVIEW.md` measured, with a sibling shape of the same defect class left open. The ten rows
+above are left byte-unchanged, exactly as written at the time: they remain the record of what was
+believed closed at that point, and `test_the_round_one_disposition_record_only_grows` enforces
+that no byte above this heading is ever rewritten. This section, and the standalone
+`15-REVIEW-GAPCLOSURE-DISPOSITIONS.md` record, are where a reader learns the current state of each
+one. Stated plainly, not softened: the "28 findings, all `closed`" paragraph above is superseded
+in that one respect -- ten of those twenty-eight rows closed a measured shape, not the whole class
+of defect their own finding named.
+
+| GC ID | Superseded row | Shape that stayed open | Closing check | Closing plan |
+|---|---|---|---|---|
+| GC-WR-01 | CR-05 | The population gate itself still trusted a caller-supplied `read_mode` label and never bound `commit` to the sources it read, so a public caller could still relabel a working-tree read as blob-authoritative | tests/test_demo0_population_gate.py::test_a_non_blob_population_read_is_never_authority, ::test_a_malformed_or_absent_commit_is_refused_before_any_read, ::test_a_loader_result_that_is_not_a_complete_blob_read_is_refused_not_raised, ::test_the_authority_gate_accepts_no_population_content_from_its_caller | 15-18 |
+| GC-WR-02 | CR-06 | `published_activation_record` bound the activated path to the classified source but not to the record's own content or its own measured git state, so a self-naming, absent, or escaping record path could still reach `ACTIVATED` | tests/test_demo0_source_classifier.py::test_an_activation_record_naming_itself_never_activates, ::test_an_activation_record_path_outside_the_repository_never_activates, ::test_an_activation_record_git_state_measured_for_another_path_never_activates, tests/test_demo0_authority_record.py::test_the_reader_backed_resolver_activates_only_a_committed_record_bound_to_the_source, ::test_only_the_reader_backed_resolver_supplies_activation_facts | 15-21, 15-22 |
+| GC-WR-03 | WR-09 | Two read-failure paths still collapsed to a component `absent`: a folded-into sibling's own unresolved/ambiguous status, and `pathlib.rglob` silently skipping an unreadable subdirectory | tests/test_demo0_component_discovery.py::test_a_folded_sibling_that_cannot_be_resolved_leaves_the_folded_component_unresolved, ::test_an_unreadable_directory_makes_the_search_unresolved_not_absent | 15-23 |
+| GC-WR-04 | WR-04 | The schema still validated eight contradictory shapes its own description said it rejected -- a non-canonical validated ID, a corroborator count other than 80 on a READY record, and a classification/reason mismatch on either the source ledger or the discovered-path classifications | tests/test_demo0_authority_record_schema.py::test_a_ready_record_whose_validated_ids_are_not_exactly_the_canonical_eighty_is_rejected, ::test_a_non_canonical_validated_control_id_is_rejected, ::test_a_ready_record_with_an_unreadable_or_disagreeing_corroborator_count_is_rejected, ::test_a_ledger_row_whose_reason_contradicts_its_classification_is_rejected, ::test_a_component_path_classification_whose_reason_contradicts_it_is_rejected, tests/test_demo0_authority_record.py::test_the_writer_refuses_a_drift_flag_that_contradicts_the_two_commits, ::test_the_writer_refuses_a_filtered_dirty_count_above_the_raw_count | 15-24 |
+| GC-WR-05 | CR-03 | The corroborator's own unusable, duplicate, and extra entries were still silently dropped or collapsed by `frozenset`, so a malformed corroborator could still pass READY where a malformed catalog could not -- plan `15-18`'s SUMMARY discloses that its own added sixth disagreement shape (entry count vs. `scope_count`) is proven only by the unit test, not a dedicated mutant leg | tests/test_demo0_population_gate.py::test_a_corroborator_entry_without_a_usable_control_id_or_a_duplicate_is_refused, tests/test_demo0_population_gate_mutation_kills.py::test_a_corroborator_with_unusable_or_duplicate_entries_is_refused_by_its_own_arm | 15-19 |
+| GC-WR-06 | WR-10 | The draft matcher still missed numbered, plural, and version-lettered `_draft` forms (`_draft2`, `_drafts`, `_draftv2`) -- plan `15-21`'s SUMMARY discloses its own neutralised-control REDs were proven non-mutating by byte-exact sha256/size comparison rather than `git diff --quiet`, since the tracked files already carried this plan's own uncommitted edits at harness time | tests/test_demo0_source_classifier.py::test_the_draft_matcher_catches_numbered_plural_and_versioned_draft_forms | 15-21 |
+| GC-WR-07 | WR-01 | `classify_source` itself, called directly rather than through `classify_from_git_state`, still coerced an unmeasured (`None`/non-`bool`) fact by truthiness -- the same checksum-proof disclosure named under GC-WR-06 above applies to this row's own neutralised-control REDs too | tests/test_demo0_source_classifier.py::test_an_unmeasured_git_fact_is_a_read_failure_not_published | 15-21 |
+| GC-WR-08 | WR-12 | The interpreter-binding detector still missed case variants, the windowless interpreter suffix, a bare test-runner or its `uv` wrapper opening a command, and a `cd`-invalidated relative venv prefix, and its scan surface skipped twelve of the phase's own documents -- see the dedicated section below this table for the two developer rulings this closure rests on | tests/test_demo0_phase_governance.py::test_the_detector_flags_case_variants_windowless_bare_runners_and_cd_prefixes, ::test_every_phase_fifteen_document_is_reached_by_the_scanner, ::test_the_pinned_historical_runner_lines_are_exact_and_still_offending | 15-25 |
+| GC-IN-01 | IN-05 | A NUL byte in a path still escaped `_run_git` as a raw `ValueError` rather than a named refusal, breaking the reader's own never-raises contract | tests/test_demo0_git_reader.py::test_a_nul_byte_in_a_path_is_a_named_refusal_not_an_exception, ::test_a_value_error_from_the_subprocess_layer_becomes_a_named_provider_error | 15-20 |
+| GC-IN-03 | IN-07 | Four positive-path legs (two in the population-gate test file, two forming the mutation harness's own before/after baseline) still read the working tree instead of the resolved blob | tests/test_demo0_population_gate.py::test_the_derived_count_agrees_with_an_independent_corroborator_declaration, ::test_the_two_population_sources_agree_on_the_exact_id_set, tests/test_demo0_population_gate_mutation_kills.py::test_the_mutation_harness_is_not_vacuous_and_restores_every_module | 15-19 |
+
+GC-WR-09, GC-IN-02, GC-IN-04, GC-IN-05 and GC-IN-06 have no superseded row above -- each names a
+defect the gap-closure re-review found on its own, with no round-one finding to correct forward.
+All fifteen `GC-` findings, including these five, are dispositioned only in
+`15-REVIEW-GAPCLOSURE-DISPOSITIONS.md`.
+
+## GC-WR-08 disposition detail
+
+`GC-WR-08` closes WR-12's residual: plan `15-25` widened both the interpreter-binding gate's own
+detector (case-insensitive matching, the windowless interpreter suffix, a bare test-runner or its
+`uv` wrapper as a command's first word, and a `cd`-invalidated relative venv prefix) and its scan
+surface (every `15-*.md` phase document, except the two review documents that quote offenders by
+design). Two pieces of phase history could not simply be swept clean by that widening, and neither
+was edited to make the gate pass -- both were dispositioned in writing, per the developer's two
+genuine rulings of 2026-09-10, recorded verbatim in `.planning/STATE.md` § Decisions and never
+re-ruled or re-worded here:
+
+- **Six historical SUMMARY lines: pinned by exact hash, not edited.** The widened detector found
+  six genuine bare test-runner mentions across five already-committed `15-*-SUMMARY.md` documents
+  (`15-01:115`, `15-02:175`, `15-03:165`, `15-06:248`, `15-06:257`, `15-11:229`) -- historical
+  records of verification runs those plans already completed, in files this project's own
+  append-only discipline forbids editing after the fact. Per the developer's verbatim ruling
+  ("Pin them, don't edit (Recommended)"), those six lines stay byte-unchanged; the gate instead
+  carries them as an exact `(document, line, sha256)` triple, proven exact and still-offending by
+  `test_the_pinned_historical_runner_lines_are_exact_and_still_offending`, non-vacuous against two
+  neutralised controls recorded in `15-GAP-RED-OBSERVATIONS.md` § Plan 15-25. The rule stays at
+  full strength for every other line in every other document, including every other line in those
+  same five files.
+- **`15-RESEARCH.md`'s ten bare-runner validation commands: corrected in place.** Per a separate
+  developer ruling ("Correct in place (Recommended)"), plan `15-25` rewrote those ten command
+  cells/spans to the repository-bound `./.venv/Scripts/python.exe` module-flag form and appended a
+  dated correction note beneath the table; the table's substance is otherwise unchanged, and no
+  other line in `15-RESEARCH.md` was touched.
+
+Both are genuine developer rulings, relayed and cited here exactly as `.planning/STATE.md` records
+them -- never authored, inferred, or re-worded by any executor.

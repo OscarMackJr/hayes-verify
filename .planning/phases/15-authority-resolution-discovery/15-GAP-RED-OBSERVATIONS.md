@@ -4397,3 +4397,215 @@ Scratchpad-only copy; the tracked module was never mutated to produce this RED.
 100 characters; line-length regression gate green. Acceptance probe:
 `./.venv/Scripts/python.exe -c "import sys; sys.path.insert(0,'tests'); import test_demo0_phase_governance as g; s={p.name for p in g._scanned_files()}; print('15-VALIDATION.md' in s, '15-GAP-RED-OBSERVATIONS.md' in s, '15-REVIEW.md' in s)"`
 -> `True True False`. Wave 2D fingerprint and `../ems/.git/index` unchanged from plan start.
+
+## Plan 15-26
+
+Closes GC-IN-02 (the disposition gate resolved only one citation per row, not every citation),
+appends a dated amendment to `15-REVIEW-DISPOSITIONS.md` naming the ten rows the gap-closure
+re-review found closed only for the measured shape, and writes the new standalone
+`15-REVIEW-GAPCLOSURE-DISPOSITIONS.md`, dispositioning all 15 `15-REVIEW-GAPCLOSURE.md` findings.
+A records plan: no production `src/` file is touched.
+
+### Task 1 -- GC-IN-02 and the new gates (RED)
+
+**Step A -- behaviour-preserving refactor.** `_closed_row_problems(text: str) -> list[str]` was
+extracted from `test_every_closed_disposition_names_a_test_that_exists`, with the then-current
+any-one-resolves rule preserved exactly. The file stayed green:
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_review_dispositions.py --basetemp=.pytest-temp`
+-> `4 passed` (the four tests that existed at that point).
+
+**Step B -- RED, the invented-citation test, captured under the pre-fix any-one-resolves rule.**
+`_closed_row_problems`'s closed-row check was temporarily reverted in-place to "at least one
+citation resolves" (the Step A shape) so the new test's failure is genuinely behavioural, not an
+artifact of a change already landed. Command:
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_review_dispositions.py::test_the_citation_checker_rejects_a_row_with_one_invented_citation --basetemp=.pytest-temp -rf`.
+Verbatim:
+
+```
+F                                                                        [100%]
+================================== FAILURES ===================================
+_____ test_the_citation_checker_rejects_a_row_with_one_invented_citation ______
+
+    def test_the_citation_checker_rejects_a_row_with_one_invented_citation() -> None:
+        ...
+        problems = _closed_row_problems(table)
+>       assert any("CR-01" in p and "test_that_does_not_exist" in p for p in problems), problems
+E       AssertionError: []
+E       assert False
+E        +  where False = any(<generator object ...>)
+
+tests\test_demo0_review_dispositions.py:307: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_review_dispositions.py::test_the_citation_checker_rejects_a_row_with_one_invented_citation
+1 failed in 0.09s
+```
+
+A synthetic one-row `closed` table citing one real test
+(`tests/test_demo0_git_reader.py::test_a_nul_byte_in_a_path_is_a_named_refusal_not_an_exception`)
+and one invented one (`tests/test_demo0_git_reader.py::test_that_does_not_exist`) reports zero
+problems under the old any-one-resolves rule -- the invented citation hides behind the real one,
+exactly GC-IN-02's own finding. The every-citation fix was then restored (`unresolved = [c for c
+in citations if not _defines_test(*c)]`), and the same command re-run: `1 passed`.
+
+**Step B -- RED, the three new-document/amendment tests, captured before either document
+exists.** Command:
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_review_dispositions.py -k "test_every_gap_closure_review_finding_is_dispositioned_exactly_once or test_every_closed_gap_closure_disposition_names_only_tests_that_exist or test_the_amendment_supersedes_exactly_the_ten_partially_closed_rows" -rf --basetemp=.pytest-temp`.
+Verbatim (abridged to the assertion/exception line each):
+
+```
+FFF                                                                      [100%]
+________ test_every_gap_closure_review_finding_is_dispositioned_exactly_once ________
+>       disposition_text = _GC_DISPOSITIONS_PATH.read_text(encoding="utf-8")
+E       FileNotFoundError: [Errno 2] No such file or directory: '...15-REVIEW-GAPCLOSURE-DISPOSITIONS.md'
+________ test_every_closed_gap_closure_disposition_names_only_tests_that_exist ________
+>       disposition_text = _GC_DISPOSITIONS_PATH.read_text(encoding="utf-8")
+E       FileNotFoundError: [Errno 2] No such file or directory: '...15-REVIEW-GAPCLOSURE-DISPOSITIONS.md'
+________ test_the_amendment_supersedes_exactly_the_ten_partially_closed_rows ________
+    text = _DISPOSITIONS_PATH.read_text(encoding="utf-8")
+>       assert _AMENDMENT_HEADING in text, "amendment heading not found"
+E       AssertionError: amendment heading not found
+3 failed, 7 deselected in 0.12s
+```
+
+The two document-coverage/content tests fail on the document's absence -- per the 15-17 precedent
+(overrides rule 7), a document-absent `FileNotFoundError` is not an API-shape RED to be excluded;
+there is no pre-fix behaviour to observe for a document that does not exist yet. The amendment
+test fails with a genuine `AssertionError` (the heading is not present in the file), since the
+amendment section itself is prose, not a new symbol.
+
+The two immutability/prefix tests
+(`test_the_gap_closure_review_is_byte_unchanged_since_its_commit`,
+`test_the_round_one_disposition_record_only_grows`) both pass today, since neither document has
+been touched by anything this plan does yet -- exactly as the plan's own `<behavior>` block
+predicts. Non-vacuity for both is the Step D probe below.
+
+**Selector-precedence disclosure.** The plan's own Task 1 `<verify>` selector --
+`-k "citation or byte_unchanged or only_grows or missing_and_an_undeclared or dispositioned_exactly_once and not gap_closure"`
+-- was run and measured directly, per the binding overrides' own instruction to verify every `-k`
+selector actually selects what it claims. `and` binds tighter than `or` in a pytest `-k`
+expression (same as Python), so this parses as `citation OR byte_unchanged OR only_grows OR
+missing_and_an_undeclared OR (dispositioned_exactly_once AND NOT gap_closure)` -- **not** as if
+`not gap_closure` applied to every term. Measured:
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_review_dispositions.py --basetemp=.pytest-temp -k "citation or byte_unchanged or only_grows or missing_and_an_undeclared or dispositioned_exactly_once and not gap_closure"`
+-> `6 passed, 4 deselected in 0.21s`. The six selected are
+`test_every_review_finding_is_dispositioned_exactly_once`,
+`test_the_citation_checker_rejects_a_row_with_one_invented_citation`,
+`test_the_gap_closure_review_is_byte_unchanged_since_its_commit`,
+`test_the_round_one_disposition_record_only_grows`,
+`test_the_original_review_is_byte_unchanged_since_its_commit`, and
+`test_the_disposition_parser_reports_a_missing_and_an_undeclared_row` (confirmed by
+`--collect-only -q` against the same expression). The literal selector never reaches
+`test_every_gap_closure_review_finding_is_dispositioned_exactly_once` or
+`test_every_closed_gap_closure_disposition_names_only_tests_that_exist` at all (their own names
+both contain the substring `gap_closure`, which the trailing `and not gap_closure` clause
+excludes only from the fifth OR-arm's own match, not from the whole expression) -- both were
+instead verified directly by name, above and after Task 2. This is disclosed as the plan itself
+instructs (the SUMMARY calls this out; no test or selector was weakened to compensate).
+
+**Step C -- fix GC-IN-02, and the real 28-row table.** After the every-citation fix and the
+three-form `_citations` (full `tests/<file>.py::<name>`; a bare `::<name>` continuation resolved
+against the nearest preceding file mention; a bare `test_<name>` token resolved the same way),
+the real 28-row table in `15-REVIEW-DISPOSITIONS.md` was walked with the same logic (throwaway
+scratchpad script, read-only): **54 citations found across the 28 closed rows, all 54 resolve to
+a real, module-level test function -- zero unresolved.** Per-row citation counts matched the two
+rows the interfaces block calls out by shape: WR-04 (1 full + 6 bare `test_<name>` continuations
+= 7) and WR-09 (1 full + 3 bare `::<name>` continuations = 4). No row's citation failed to
+resolve, so no STOP-AND-RETURN condition fired.
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_review_dispositions.py::test_every_closed_disposition_names_a_test_that_exists --basetemp=.pytest-temp`
+-> `1 passed`.
+
+**Step D -- non-vacuity probes (scratchpad, never committed; tracked files untouched).** Ran
+in-process against the real, imported test module, monkeypatching `subprocess.run` to fabricate a
+wrong "committed" answer for exactly one git call each -- never touching a tracked byte. Script:
+`15-26-step-d-probe.py` in the session scratchpad. This particular execution was captured after
+Task 2's own documents already existed (a Rule 10 process disclosure: the probe was re-run once
+Task 2 landed, not only in Task-1-only state); the two probes' own logic is unaffected by that --
+each fabricates only the *committed*-side git answer and checks it against whatever the working
+file's real bytes are at the moment it runs, so the proof is equally valid, and slightly stronger
+(it also confirms the guard still fires correctly against the post-amendment file, not only the
+pre-amendment one).
+
+Probe 1 (`test_the_gap_closure_review_is_byte_unchanged_since_its_commit`): the `rev-parse
+9b378754d6:<path>` call was faked to return forty zero characters instead of the real committed
+hash.
+
+```
+PROBE 1: AssertionError observed -- ('c1cf84773ece5837938b1128ef732f88d0a0d67e', '0000000000000000000000000000000000000000')
+```
+
+Probe 2 (`test_the_round_one_disposition_record_only_grows`): the `show
+3be830fedf:<path>` call was faked to return bytes that are not a prefix of the real working file.
+
+```
+PROBE 2: AssertionError observed -- committed bytes are not a prefix of the working file
+```
+
+Untouched-file proof, measured immediately after both probes ran (post-Task-2 state, per the
+disclosure above):
+
+```
+UNTOUCHED: .../15-REVIEW-GAPCLOSURE.md -- 32627 bytes, sha256 prefix a80cfa6608a2e7f7
+UNTOUCHED: .../15-REVIEW-DISPOSITIONS.md -- 35259 bytes, sha256 prefix 7a77d073ba796428
+```
+
+`15-REVIEW-GAPCLOSURE.md`'s byte count and prefix match the plan-start measurement exactly (32627
+bytes) -- untouched throughout the whole plan, as required (it is never edited by this plan at
+all). `15-REVIEW-DISPOSITIONS.md`'s own count (35259 bytes) reflects its state *after* Task 2's
+own append (25753 pre-amendment + this plan's own insertion), confirming the probe ran against
+the file as it stood at that point, not an earlier or stale copy -- and the append-only proof
+(`git diff -U0 3be830fedf ... | grep -c '^-[^-]'` -> `0`, recorded under Task 2 Step C below)
+is the actual guarantee that growth is the only thing that happened to it.
+
+**Step E -- docstring and lint.** The module docstring's hazard list was widened from three to
+four hazards, naming the GC record, the every-citation rule, and the append-only amendment (see
+the module's own docstring). `./.venv/Scripts/ruff.exe check
+tests/test_demo0_review_dispositions.py` -> `All checks passed!`;
+`./.venv/Scripts/python.exe -m pytest -q tests/test_lint_line_length_regression.py --basetemp=.pytest-temp`
+-> `8 passed`. No line in the edited file exceeds 100 characters (confirmed by direct sweep).
+
+**Task 1 red/xfail choice.** The new-document and amendment tests were left red (not
+`xfail`-marked) between Step B and Task 2's own documents -- Task 1's own working-tree state was
+never committed on its own; Task 1's test-file changes are committed together with Task 2's two
+new documents, in a single combined commit, per this plan's own action text ("commit Task 1 only
+together with Task 2's documents").
+
+### Task 2 -- the amendment and the GC disposition record
+
+**Step A -- amendment.** Appended to the end of `15-REVIEW-DISPOSITIONS.md`, after its final
+line, with nothing above it edited: a `---` rule, the `## Amendment: ...` heading, a dated
+opening paragraph, the ten-row supersession table, a `## GC-WR-08 disposition detail` section
+(the two developer rulings, cited verbatim from `STATE.md` section Decisions, never re-worded),
+and the closing sentence naming the five `GC-` findings with no superseded row. Append-only proof:
+`git diff -U0 3be830fedf -- .planning/phases/15-authority-resolution-discovery/15-REVIEW-DISPOSITIONS.md | grep -c '^-[^-]'`
+-> `0`, both immediately after this step and again after the SUMMARY commit.
+
+**Step B -- GC record.** `15-REVIEW-GAPCLOSURE-DISPOSITIONS.md` was written: header, "the fact a
+reader must not have to discover" section naming both CRITICAL-severity-residuals, the 15-row
+table (9 WARNING, 6 INFO; 14 `closed`, 1 `corrected` -- GC-IN-04), a D15-19 re-verification
+section, a full-suite-budget section claiming no result of its own, and the re-review-path rule.
+
+**Step C -- gates.** No `xfail` marks existed to remove (Task 1's choice was "leave red until
+Task 2"). Full dispositions-file run, no deselection:
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_review_dispositions.py --basetemp=.pytest-temp -v`
+-> `10 passed`.
+`git diff -U0 3be830fedf -- .planning/phases/15-authority-resolution-discovery/15-REVIEW-DISPOSITIONS.md | grep -c '^-[^-]'`
+-> `0`.
+`git diff --quiet 9b378754d6 -- .planning/phases/15-authority-resolution-discovery/15-REVIEW-GAPCLOSURE.md`
+-> exit `0`.
+`git diff --quiet 3df5b59574 -- .planning/phases/15-authority-resolution-discovery/15-REVIEW.md`
+-> exit `0`.
+Governance gate over both new/changed documents:
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_phase_governance.py --basetemp=.pytest-temp`
+-> `11 passed`.
+Combined pair, no deselection, no xfail remaining:
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_review_dispositions.py tests/test_demo0_phase_governance.py --basetemp=.pytest-temp`
+-> `21 passed`.
+
+**Phase gate (pre-SUMMARY-commit).**
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_*.py tests/test_lint_line_length_regression.py tests/test_portfolio_enforced_claim_gate.py --basetemp=.pytest-temp`
+-> `212 passed` (190 `test_demo0_*.py`, including this file and the governance file, + 8
+line-length + 14 enforced-claim).
+`./.venv/Scripts/python.exe -m pytest -q tests/test_portfolio_enforced_claim_gate.py --basetemp=.pytest-temp`
+-> `14 passed` (run standalone too, per the binding overrides' rule 8).
+
+Wave 2D fingerprint and `../ems/.git/index` unchanged from plan start.

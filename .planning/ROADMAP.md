@@ -714,7 +714,7 @@ Plans:
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
-- [ ] 16-02-PLAN.md -- Hayes-side predicates (D16-01/02/03/11) and the reducer's pinned order, reachability, MACHINE_READY iff and blocking_reason ordering (wave 2)
+- [x] 16-02-PLAN.md -- Hayes-side predicates (D16-01/02/03/11) and the reducer's pinned order, reachability, MACHINE_READY iff and blocking_reason ordering (wave 2)
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
@@ -826,7 +826,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 13. Governance Coverage | v2.1 | 14/14 | Complete    | 2026-09-08 |
 | 14. v1.0 Debt Triage | v2.1 | 14/14 | Complete    | 2026-09-09 |
 | 15. Authority Resolution & Discovery | v3.0 | 32/32 | Complete | 2026-09-11 |
-| 16. Control Support Matrix | v3.0 | 1/6 | In Progress | - |
+| 16. Control Support Matrix | v3.0 | 2/6 | In Progress | - |
 | 17. Execution Path & External Target Reconciliation | v3.0 | 0/TBD | Not Started | - |
 | 18. AA4 Reuse & Runtime Gap Classification | v3.0 | 0/TBD | Not Started | - |
 | 19. Outputs, Tooling Guarantees & the Terminal Gate | v3.0 | 0/TBD | Not Started | - |

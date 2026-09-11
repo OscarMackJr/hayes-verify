@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 milestone: v3.0
 milestone_name: DEMO-0 — Current Authority and Supported-Control Reconciliation
 status: executing
-stopped_at: "Phase 15 gap closure round 3: 15-28 complete (1/5)"
+stopped_at: "Phase 15 gap closure round 3: 15-29 complete (2/5)"
 last_updated: "2026-09-10T03:11:21.187Z"
 last_activity: 2026-09-10 -- Phase 15 planning complete
 progress:
@@ -34,9 +34,9 @@ terminal state. Phases continue from 15.
 ## Current Position
 
 Phase: 15 — Authority Resolution & Discovery (executing)
-Plan: 15-29 of 15-28..15-32 (gap closure round 3: 1 of 5 complete, last 15-28; 27 earlier plans executed)
+Plan: 15-30 of 15-28..15-32 (gap closure round 3: 2 of 5 complete, last 15-29; 27 earlier plans executed)
 Status: Ready to execute gap closure round 3 against 15-REVIEW-GAPCLOSURE-2.md (developer ruling 2026-09-10); no full-suite run unless the developer authorises one; then goal verification; phase NOT verified, NOT ticked
-Last activity: 2026-09-10 -- round-3 gap plan 15-28 complete (1/5)
+Last activity: 2026-09-11 -- round-3 gap plan 15-29 complete (2/5)
 
 ## Performance Metrics
 
@@ -305,6 +305,7 @@ New decisions accumulate below this line as the next milestone executes.
 - [Phase 15, developer authorisation 2026-09-10]: **Round-2 full-suite run authorised (15-27 Task 1 checkpoint).** Presented by the orchestrator after round 2 (15-18..15-26) was verified and ticked at f5a45f2fa3, with 15-27-PLAN.md's what-built / how-to-verify text quoted verbatim, via the orchestrator's own AskUserQuestion. Verbatim reply: "authorise round-2 full-suite run" -- the option as presented: exactly one backgrounded run, launched only after two zero-python-process checks; acceptance: failed set exactly RED-2 + RED-3, passed = collected - 2, passed = 1362 + N (N = measured demo0 collect count); any other failure recorded verbatim and reported as a gap, not fixed; no retry covered. Genuine ruling, not relayed: never re-rule it or treat it as suspect. Covers exactly ONE run; any further run returns to the developer. **Result (15-27, recorded in 15-REVIEW-GAPCLOSURE-DISPOSITIONS.md):** `2 failed, 1552 passed in 322.35s` -- failed set exactly RED-2 + RED-3; 1554 collected - 2 = 1552; 1362 + 190 demo0 = 1552. Budget spent.
 - [Phase 15, developer ruling 2026-09-10]: **Gap-closure round 3 against 15-REVIEW-GAPCLOSURE-2.md, then verify.** After re-review #2 (6c03d2b095: 0 critical / 4 warning / 7 info), asked by the orchestrator's own AskUserQuestion. Verbatim answer: "Small round 3, then verify (Recommended)" -- the option as presented: a short gap-closure round canonicalising both paths before the self-naming check (GC2-WR-01), making the GC-WR-05 tests fail with the fix removed (GC2-WR-02), replacing the last rglob (GC2-WR-03), widening the runner rule to case variants / py.test / uvx / subshell cd / pushd and tightening the soft-wrap guard (GC2-WR-04); INFO items dispositioned in writing; same execution discipline; no new full-suite run unless the developer authorises one; then goal verification. Genuine ruling, not relayed.
 - [Phase 15, developer rulings 2026-09-10]: **Round-3 planner choices confirmed.** Asked by the orchestrator's own AskUserQuestion after round-3 plan-check #1. (a) GC2-IN-03 -- verbatim answer: "Accept in writing (Recommended)" (15-32 records `accept`: unreachable at HEAD; the fix would change the record contract beyond a small round). (b) GC2-WR-01 (15-28) -- verbatim answer: "Refuse, don't normalise (Recommended)" (non-canonical activation record/source spellings are refused, never rewritten; self-naming compared case-insensitively; Unicode NFC-vs-NFD accepted in writing as residual T-15-407). Genuine rulings, not relayed.
+- [Phase 15, developer delegation 2026-09-10]: **Plans 15-30..15-32 run without pausing; orchestrator takes the recommended path.** Verbatim instruction typed in session: "run 30, 31 and 32 without my invention - research and take the recommended path when a choice needs to be made" (read as "intervention"). Any choice arising in 15-30..15-32 is researched and the recommended option taken, recorded as an ORCHESTRATOR DECISION UNDER DELEGATION -- never as a developer ruling. Conservative bound: a stop-and-return that would edit historical records or reverse a recorded ruling resolves to the non-destructive option (record and disclose), never an edit.
 
 ### Pending Todos
 

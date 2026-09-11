@@ -138,6 +138,83 @@ def is_repository_relative_path(path: object) -> bool:
     return ".." not in segments
 
 
+# GC2-WR-01: a segment matching the short-name shape, a tilde followed immediately by a digit --
+# this platform resolves an 8.3 short name (e.g. `RECORD~1`) to the same file as its long form.
+_SHORT_NAME_SEGMENT_RE: Final[re.Pattern[str]] = re.compile(r"~\d")
+
+
+def is_canonical_repository_path(path: object) -> bool:
+    """GC2-WR-01: a path is canonical only when there is exactly one way this platform's
+    filesystem and git both resolve it -- refuse, never normalise (developer ruling 2026-09-10,
+    verbatim "Refuse, don't normalise (Recommended)", `.planning/STATE.md` section Decisions,
+    entry "Round-3 planner choices confirmed"). Refuses `path` when any of these hold:
+
+    - `not is_repository_relative_path(path)` -- non-`str`, empty, NUL-carrying, a leading `/` or
+      `\\`, a drive anchor, or a `..` segment;
+    - a backslash appears anywhere -- this platform accepts it as a path separator, so a
+      backslash-spelled path resolves to the same file as its forward-slash form;
+    - a colon appears anywhere -- a colon-suffixed segment is this platform's own NTFS alternate
+      data stream syntax, naming the same underlying file;
+    - `path.split("/")` has an empty segment -- refuses a leading, trailing, or doubled separator;
+    - a segment is exactly `.` or `..` -- refuses a leading dot-slash and an interior dot segment
+      (`..` is already refused by `is_repository_relative_path` above; re-checked here so this
+      predicate is self-contained);
+    - a segment ends in `.` or a space -- this platform silently strips both from the name it
+      actually opens, so the stored spelling and the trimmed one name the same file;
+    - a segment matches the short-name shape, a tilde followed by a digit
+      (`_SHORT_NAME_SEGMENT_RE`) -- this platform resolves an 8.3 short name to the same file as
+      its long form.
+
+    Canonical form is refuse, not normalise: this function never rewrites a path, only answers
+    whether the one given is already in the one true spelling. Rewriting would reintroduce git's
+    own relative-path resolution as an input to a security-relevant decision -- exactly the shape
+    that left the reader-backed resolver's leading-dot-slash leg vulnerable before this plan.
+    Pinned by
+    `tests/test_demo0_source_classifier.py::test_the_canonical_repository_path_predicate_is_pinned`.
+    """
+    if not is_repository_relative_path(path):
+        return False
+    if "\\" in path:
+        return False
+    if ":" in path:
+        return False
+    segments = path.split("/")
+    if any(segment == "" for segment in segments):
+        return False
+    if any(segment in (".", "..") for segment in segments):
+        return False
+    if any(segment.endswith((".", " ")) for segment in segments):
+        return False
+    return not any(_SHORT_NAME_SEGMENT_RE.search(segment) for segment in segments)
+
+
+def activation_record_path_is_admissible(
+    activation_record_path: object, *, source_path: object
+) -> bool:
+    """GC2-WR-01: the one predicate both `published_activation_record` (below, this module) and
+    `demo0_authority_record.classify_source_with_activation_record` (the reader-backed resolver)
+    call, so the two layers cannot drift apart from each other (T-15-403) -- neither layer keeps
+    its own copy of this rule. `True` only when **both** of these hold:
+
+    - `is_canonical_repository_path(activation_record_path)` and
+      `is_canonical_repository_path(source_path)` -- both paths must already be in canonical form
+      (refuse, never normalise); a non-canonical spelling of *either* path is refused outright,
+      per the developer ruling's "canonicalise both paths";
+    - `activation_record_path.casefold() != source_path.casefold()` -- the two paths must not name
+      the same file once letter case is ignored, because this platform resolves paths
+      case-insensitively. A record naming itself, in any letter case, can never be its own
+      activation authority (T-15-333).
+
+    A `False` from either `is_canonical_repository_path` call short-circuits before the casefold
+    comparison ever runs, so a non-`str` or otherwise malformed path is refused here exactly as
+    `is_repository_relative_path` already refused it before this plan."""
+    if not is_canonical_repository_path(activation_record_path):
+        return False
+    if not is_canonical_repository_path(source_path):
+        return False
+    return activation_record_path.casefold() != source_path.casefold()
+
+
 def published_activation_record(
     record: dict | None, *, source_path: str, record_git_state: dict | None
 ) -> bool:
@@ -150,12 +227,18 @@ def published_activation_record(
       non-empty path actually being classified (T-15-121: a record naming a different path can
       never activate this one);
     - `record.get("activation_record_path")` is a non-empty `str`;
-    - `is_repository_relative_path(activation_record_path)` (T-15-334, GC-WR-02): the record's own
-      path must be confined to the repository -- never `..`-escaping, absolute, drive-anchored, a
-      UNC root, or NUL-carrying -- the same confinement WR-08's reader already applies to every
-      path it reads, now applied here too.
-    - `activation_record_path != source_path` (T-15-333, GC-WR-02): a record cannot name itself as
-      the source it activates -- a file cannot be its own activation authority.
+    - `activation_record_path_is_admissible(activation_record_path, source_path=source_path)`
+      (T-15-334/T-15-333, GC2-WR-01, replacing this function's former separate repository-relative
+      and raw-equality checks): both the record's own path and `source_path` must already be in
+      canonical form -- confined to the repository (never `..`-escaping, absolute, drive-anchored,
+      a UNC root, or NUL-carrying, T-15-334), with no backslash, no colon, no empty/`.`/`..`
+      segment, no segment ending in `.` or a space, and no short-name segment -- and, compared
+      with `str.casefold()` because this platform resolves paths case-insensitively, the two paths
+      must not name the same file (T-15-333): a record cannot name itself, in any spelling or
+      letter case, as the source it activates -- a file cannot be its own activation authority.
+      Refuse, not normalise: a non-canonical spelling is refused outright, never rewritten first
+      (developer ruling 2026-09-10, verbatim "Refuse, don't normalise (Recommended)",
+      `.planning/STATE.md` section Decisions, entry "Round-3 planner choices confirmed").
     - `record_git_state` is a `dict`;
     - `record_git_state.get("path") == activation_record_path` (T-15-335, GC-WR-02): the supplied
       git state must have been measured for the record's own path, never a state that carries no
@@ -197,9 +280,7 @@ def published_activation_record(
     activation_record_path = record.get("activation_record_path")
     if not isinstance(activation_record_path, str) or activation_record_path == "":
         return False
-    if not is_repository_relative_path(activation_record_path):
-        return False
-    if activation_record_path == source_path:
+    if not activation_record_path_is_admissible(activation_record_path, source_path=source_path):
         return False
     if not isinstance(record_git_state, dict):
         return False
@@ -231,7 +312,7 @@ def classify_source(
     15-REVIEW.md's CR-06):
 
     0. **Any of the six facts is not exactly a `bool`** -- `UNRESOLVED` / `SOURCE_READ_FAILED`
-       (GC-WR-06/07 residual of WR-01: `classify_source` is public, and this docstring invites
+       (GC-WR-07 residual of WR-01: `classify_source` is public, and this docstring invites
        direct synthetic callers, not only the `classify_from_git_state` adapter WR-01 already
        closed). An unmeasured fact -- `None`, `0`/`1`, or a string standing in for a boolean -- is
        a read failure, never a guess, and never coerced by Python's own truthiness rules: a bare

@@ -4609,3 +4609,176 @@ line-length + 14 enforced-claim).
 -> `14 passed` (run standalone too, per the binding overrides' rule 8).
 
 Wave 2D fingerprint and `../ems/.git/index` unchanged from plan start.
+
+## Plan 15-28
+
+Closes GC2-WR-01 (a file activating itself, or having a non-canonical `activation_record_path`
+admitted, through an alternate spelling of a repository-relative path) at both the pure layer
+(Task 1) and the reader-backed resolver (Task 2), by adding two pure helpers to
+`demo0_source_classifier.py` -- `is_canonical_repository_path` and
+`activation_record_path_is_admissible` -- and routing both `published_activation_record` and the
+resolver's pre-read refusal through the second one. Also corrects the row-0 docstring label
+(GC2-IN-05 item 6, "GC-WR-06/07 residual of WR-01" -> "GC-WR-07 residual of WR-01").
+
+### Task 1 -- GC2-WR-01 pure-layer RED
+
+**Step A -- RED, `-k "test_an_activation_record_naming_itself_never_activates or
+test_a_non_canonical_activation_record_path_never_activates"`.** Command:
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_source_classifier.py -k "test_an_activation_record_naming_itself_never_activates or test_a_non_canonical_activation_record_path_never_activates" -rf --basetemp=.pytest-temp`.
+Verbatim:
+
+```
+FF                                                                       [100%]
+================================== FAILURES ===================================
+___________ test_an_activation_record_naming_itself_never_activates ___________
+
+    def test_an_activation_record_naming_itself_never_activates():
+        """T-15-333 / GC2-WR-01. A record whose own `activation_record_path` names the same file as
+        the `source_path` it claims to activate must never reach `ACTIVATED` -- a file cannot be its
+        own activation authority, under any spelling of its own path or any letter case (self-naming
+        is compared with `str.casefold()`, since this platform resolves paths case-insensitively). On
+        the unfixed predicate, only the exact-spelling leg is refused (a raw string-equality check);
+        every alternate spelling below reaches `ACTIVATED` instead, and the row falls back to
+        `PUBLISHED`, which is what the source's own git facts already say on their own."""
+        source_path = "registry/control_catalog.yaml"
+        source_git_state = {
+            "exists": True,
+            "tracked": True,
+            "modified": False,
+            "ignored": False,
+            "provider_error": None,
+        }
+        for label, spelling in _SELF_NAMING_SPELLINGS:
+            self_naming_record = {
+                "activation_record_path": spelling,
+                "record_classification": c.PUBLISHED,
+                "activated_source_path": source_path,
+            }
+            result = c.classify_from_git_state(
+                source_path,
+                source_git_state,
+                activation_record=self_naming_record,
+                activation_record_git_state=_record_own_published_git_state(spelling),
+            )
+>           assert result["classification"] != c.ACTIVATED, (
+                f"self-naming spelling {label} ({spelling!r}) reached ACTIVATED as its own "
+                f"activation record: {result}"
+            )
+E           AssertionError: self-naming spelling leading dot-slash ('./registry/control_catalog.yaml') reached ACTIVATED as its own activation record: {'classification': 'ACTIVATED', 'reason': 'SOURCE_ACTIVATED_BY_PUBLISHED_RECORD', 'facts': {'exists': True, 'tracked': True, 'modified': False, 'ignored': False, 'draft_named': False, 'read_failed': False}}
+E           assert 'ACTIVATED' != 'ACTIVATED'
+E            +  where 'ACTIVATED' = c.ACTIVATED
+
+tests\test_demo0_source_classifier.py:986: AssertionError
+_________ test_a_non_canonical_activation_record_path_never_activates _________
+
+    def test_a_non_canonical_activation_record_path_never_activates():
+        """GC2-WR-01. A record naming a *different* file than the source it claims to activate must
+        still be refused when its own `activation_record_path` is not already in canonical form --
+        refuse, not normalise (developer ruling 2026-09-10, verbatim "Refuse, don't normalise
+        (Recommended)", `.planning/STATE.md` section Decisions, entry "Round-3 planner choices
+        confirmed"). On the unfixed predicate, nothing canonicalises `activation_record_path` at all,
+        and none of these spellings equals the source path either (this record names a different
+        file), so every leg reaches `ACTIVATED`.
+
+        It also carries a source-side leg: canonical-or-refuse applies to `source_path` too (the
+        ruling's "canonicalise both paths"), so even a properly bound, canonical record naming a
+        non-canonical spelling of the source as its `activated_source_path` -- where that same
+        non-canonical spelling is also the path actually being classified -- is refused."""
+        source_path = "registry/control_catalog.yaml"
+        source_git_state = {
+            "exists": True,
+            "tracked": True,
+            "modified": False,
+            "ignored": False,
+            "provider_error": None,
+        }
+        for label, spelling in _NON_CANONICAL_RECORD_SPELLINGS:
+            record = {
+                "activation_record_path": spelling,
+                "record_classification": c.PUBLISHED,
+                "activated_source_path": source_path,
+            }
+            result = c.classify_from_git_state(
+                source_path,
+                source_git_state,
+                activation_record=record,
+                activation_record_git_state=_record_own_published_git_state(spelling),
+            )
+>           assert result["classification"] != c.ACTIVATED, (
+                f"non-canonical record path spelling {label} ({spelling!r}) reached ACTIVATED: "
+                f"{result}"
+            )
+E           AssertionError: non-canonical record path spelling leading dot-slash ('./records/activation.json') reached ACTIVATED: {'classification': 'ACTIVATED', 'reason': 'SOURCE_ACTIVATED_BY_PUBLISHED_RECORD', 'facts': {'exists': True, 'tracked': True, 'modified': False, 'ignored': False, 'draft_named': False, 'read_failed': False}}
+E           assert 'ACTIVATED' != 'ACTIVATED'
+E            +  where 'ACTIVATED' = c.ACTIVATED
+
+tests\test_demo0_source_classifier.py:1043: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_source_classifier.py::test_an_activation_record_naming_itself_never_activates
+FAILED tests/test_demo0_source_classifier.py::test_a_non_canonical_activation_record_path_never_activates
+2 failed, 28 deselected in 0.12s
+```
+
+**Measured, not merely the plan's five-spelling claim.** Before writing the assertions, a
+throwaway probe (scratchpad, never committed) measured every one of the 8 new self-naming legs
+and all 9 non-canonical-record legs directly against HEAD's `classify_from_git_state`, ahead of
+writing the test bodies. The plan's own objective text names five self-naming spellings as
+reaching `ACTIVATED`; measured directly, **all 8 new self-naming legs reach `ACTIVATED` on
+HEAD** (not only the first five) -- `full upper case`, `trailing separator` and `trailing dot on
+the last segment` also reach `ACTIVATED`, because nothing on HEAD canonicalises the record path
+at all; only the raw `activation_record_path == source_path` equality (exact-spelling only) and
+`is_repository_relative_path` (confinement, not canonicalisation) gate it. Per the binding
+overrides' rule 10 ("measurement beats the plan"), this is disclosed as a positive
+over-achievement, not a deviation requiring a stop: the RED is stronger than the plan described,
+and every leg's own assertion still fails independently, so the `2 failed` selector result above
+is unaffected.
+
+**Positive control, run separately and confirmed green before the fix.** Command:
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_source_classifier.py -k "test_a_canonical_record_path_in_another_case_still_activates" -rf --basetemp=.pytest-temp`. Verbatim:
+
+```
+.                                                                        [100%]
+1 passed, 29 deselected in 0.06s
+```
+
+**Predicate-table neutralised control.** `test_the_canonical_repository_path_predicate_is_pinned`
+exercises `is_canonical_repository_path`, a brand-new symbol -- its pre-fix state is
+`AttributeError`, never recorded as a RED per the binding overrides. After Task 1's code was
+committed (`is_canonical_repository_path` now exists and is correct), a scratchpad harness
+monkeypatched the classifier module's own `is_canonical_repository_path` attribute to
+`is_repository_relative_path` in-process and re-ran the same 21-row table inline (never through
+pytest's collected module, so the tracked test file is never touched). Result: the neutralised
+table failed on the first non-canonical row it reached
+(`./registry/control_catalog.yaml` expected `False`, `is_repository_relative_path` returns
+`True`), proving the table is non-vacuous -- it fails when the real canonicalisation logic is
+replaced by the older, weaker relative-path-only check. Command used to prove the tracked module
+was never touched by the harness: `git diff --quiet -- src/hayes_verify/demo0_source_classifier.py`
+-> exit `0`.
+
+### Task 1 -- neighbour probes
+
+Five shapes, run through `classify_from_git_state` after Task 1's fix, with the record bound and
+its own git state PUBLISHED-shaped (scratchpad script, never committed):
+
+| # | Shape | Outcome | Notes |
+|---|-------|---------|-------|
+| 1 | Unicode case pair beyond ASCII: a German sharp-s spelling of the source vs. an all-upper-case double-S spelling used as the record path (`"STRASSE".casefold() == "straße".casefold() == "strasse"`) | `PUBLISHED` | Refused: casefold self-naming comparison catches the sharp-s/double-s equivalence even though neither string contains the other as a substring. |
+| 2 | NFC vs NFD spelling of an accented segment: the record path spelled with a combining-accent (NFD) form of the source's own precomposed (NFC) accented segment | `ACTIVATED` | Disclosed, not refused -- accepted residual T-15-407 (developer ruling 2026-09-10, ".planning/STATE.md" section Decisions). NTFS and git both treat NFC and NFD as different names, so this is not a same-file alias; `str.casefold()` does not itself perform Unicode normalisation, so the two byte-distinct strings compare unequal and the record is treated as naming a genuinely different, legitimately bound file. |
+| 3 | A record path that is canonical but whose `activated_source_path` differs only in the case of the classified `source_path` (source lower-case, `activated_source_path` upper-case) | `PUBLISHED` | Outcome required by the plan: `:195`'s exact match (`record.get("activated_source_path") != source_path`) stays untouched by this plan and fires first, case-sensitively, before `activation_record_path_is_admissible` is ever reached. |
+| 4 | A non-NUL control character (`\x01`) embedded in a record-path segment, naming a path distinct from the source | `ACTIVATED` | Not a same-file alias on this platform (no filesystem or git normalisation strips a non-NUL control byte), and the record path is not self-naming (a distinct string from the source, case-insensitively too) -- correctly admitted, not a refusal gap. |
+| 5 | A segment of three dots (`...`) as a directory component | `PUBLISHED` | Required by the plan: the segment ends in `.`, caught by `is_canonical_repository_path`'s trailing-dot-or-space refusal (not by the `.`/`..`-segment check, since `"..."` is neither literal token). |
+
+No outcome reached `ACTIVATED` for a spelling this platform resolves to the source's own file
+that the predicate does not already refuse -- outcomes 2 and 4 reach `ACTIVATED` only because
+they name genuinely distinct byte strings that are not same-file aliases on this platform, so no
+predicate refinement was needed and no STOP-AND-RETURN condition fired.
+
+### Task 1 -- Step D
+
+1. Whole classifier file:
+   `./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_source_classifier.py --basetemp=.pytest-temp`
+   -> `30 passed`.
+2. D15-19 / D15-09 / drift-guard selector:
+   `./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_source_classifier.py -k "d15_19 or activated_partition_is_empty or agree_on_repository_relative" -rf --basetemp=.pytest-temp`
+   -> `3 passed, 27 deselected`.
+3. Lint and gates: see the post-Task-1 gate block below.

@@ -937,12 +937,32 @@ def test_activation_precedence_matches_the_recorded_d15_19_ruling():
 # -------------------------------------------------------------------------------------------
 
 
+# GC2-WR-01: every spelling of the source's own path that this platform or git resolves to the
+# same file -- one leg per spelling named in 15-REVIEW-GAPCLOSURE-2.md's GC2-WR-01, plus the
+# original exact-spelling leg. "title case" and "full upper case" are still repository-relative
+# and still canonical in form (is_canonical_repository_path does not itself judge case) -- they
+# are refused only by the separate casefold self-naming comparison.
+_SELF_NAMING_SPELLINGS: Final[tuple[tuple[str, str], ...]] = (
+    ("exact", "registry/control_catalog.yaml"),
+    ("leading dot-slash", "./registry/control_catalog.yaml"),
+    ("doubled separator", "registry//control_catalog.yaml"),
+    ("interior dot segment", "registry/./control_catalog.yaml"),
+    ("backslash separator", "registry\\control_catalog.yaml"),
+    ("title case", "Registry/Control_Catalog.yaml"),
+    ("full upper case", "REGISTRY/CONTROL_CATALOG.YAML"),
+    ("trailing separator", "registry/control_catalog.yaml/"),
+    ("trailing dot on the last segment", "registry/control_catalog.yaml."),
+)
+
+
 def test_an_activation_record_naming_itself_never_activates():
-    """T-15-333. A record whose own `activation_record_path` is the exact `source_path` it claims
-    to activate must never reach `ACTIVATED` -- a file cannot be its own activation authority. On
-    the unfixed predicate, nothing ties the record's own path to anything, so this reaches
-    `ACTIVATED`; the row falls back to `PUBLISHED`, which is what the source's own git facts
-    already say on their own."""
+    """T-15-333 / GC2-WR-01. A record whose own `activation_record_path` names the same file as
+    the `source_path` it claims to activate must never reach `ACTIVATED` -- a file cannot be its
+    own activation authority, under any spelling of its own path or any letter case (self-naming
+    is compared with `str.casefold()`, since this platform resolves paths case-insensitively). On
+    the unfixed predicate, only the exact-spelling leg is refused (a raw string-equality check);
+    every alternate spelling below reaches `ACTIVATED` instead, and the row falls back to
+    `PUBLISHED`, which is what the source's own git facts already say on their own."""
     source_path = "registry/control_catalog.yaml"
     source_git_state = {
         "exists": True,
@@ -951,22 +971,186 @@ def test_an_activation_record_naming_itself_never_activates():
         "ignored": False,
         "provider_error": None,
     }
-    self_naming_record = {
-        "activation_record_path": source_path,
-        "record_classification": c.PUBLISHED,
-        "activated_source_path": source_path,
+    for label, spelling in _SELF_NAMING_SPELLINGS:
+        self_naming_record = {
+            "activation_record_path": spelling,
+            "record_classification": c.PUBLISHED,
+            "activated_source_path": source_path,
+        }
+        result = c.classify_from_git_state(
+            source_path,
+            source_git_state,
+            activation_record=self_naming_record,
+            activation_record_git_state=_record_own_published_git_state(spelling),
+        )
+        assert result["classification"] != c.ACTIVATED, (
+            f"self-naming spelling {label} ({spelling!r}) reached ACTIVATED as its own "
+            f"activation record: {result}"
+        )
+        assert result["classification"] == c.PUBLISHED, (label, spelling, result)
+        assert result["reason"] == c.SOURCE_COMMITTED_AND_CLEAN, (label, spelling, result)
+
+
+# GC2-WR-01: a record naming a DIFFERENT file than the source, whose own path is not already in
+# canonical form. None of these equal the source path, so the pre-fix self-naming check never
+# fires for them -- only canonicalisation refuses them.
+_NON_CANONICAL_RECORD_SPELLINGS: Final[tuple[tuple[str, str], ...]] = (
+    ("leading dot-slash", "./records/activation.json"),
+    ("doubled separator", "records//activation.json"),
+    ("interior dot segment", "records/./activation.json"),
+    ("backslash", "records\\activation.json"),
+    ("trailing separator", "records/activation.json/"),
+    ("trailing dot", "records/activation.json."),
+    ("trailing space", "records/activation.json "),
+    ("colon stream suffix", "records/activation.json:stream"),
+    ("short-name first segment", "RECORD~1/activation.json"),
+)
+
+
+def test_a_non_canonical_activation_record_path_never_activates():
+    """GC2-WR-01. A record naming a *different* file than the source it claims to activate must
+    still be refused when its own `activation_record_path` is not already in canonical form --
+    refuse, not normalise (developer ruling 2026-09-10, verbatim "Refuse, don't normalise
+    (Recommended)", `.planning/STATE.md` section Decisions, entry "Round-3 planner choices
+    confirmed"). On the unfixed predicate, nothing canonicalises `activation_record_path` at all,
+    and none of these spellings equals the source path either (this record names a different
+    file), so every leg reaches `ACTIVATED`.
+
+    It also carries a source-side leg: canonical-or-refuse applies to `source_path` too (the
+    ruling's "canonicalise both paths"), so even a properly bound, canonical record naming a
+    non-canonical spelling of the source as its `activated_source_path` -- where that same
+    non-canonical spelling is also the path actually being classified -- is refused."""
+    source_path = "registry/control_catalog.yaml"
+    source_git_state = {
+        "exists": True,
+        "tracked": True,
+        "modified": False,
+        "ignored": False,
+        "provider_error": None,
     }
-    result = c.classify_from_git_state(
-        source_path,
+    for label, spelling in _NON_CANONICAL_RECORD_SPELLINGS:
+        record = {
+            "activation_record_path": spelling,
+            "record_classification": c.PUBLISHED,
+            "activated_source_path": source_path,
+        }
+        result = c.classify_from_git_state(
+            source_path,
+            source_git_state,
+            activation_record=record,
+            activation_record_git_state=_record_own_published_git_state(spelling),
+        )
+        assert result["classification"] != c.ACTIVATED, (
+            f"non-canonical record path spelling {label} ({spelling!r}) reached ACTIVATED: "
+            f"{result}"
+        )
+        assert result["classification"] == c.PUBLISHED, (label, spelling, result)
+        assert result["reason"] == c.SOURCE_COMMITTED_AND_CLEAN, (label, spelling, result)
+
+    # Source-side leg: both the record's claimed activated_source_path and the path actually
+    # being classified are the SAME non-canonical spelling.
+    non_canonical_source = "./registry/control_catalog.yaml"
+    bound_record = {
+        "activation_record_path": "records/activation.json",
+        "record_classification": c.PUBLISHED,
+        "activated_source_path": non_canonical_source,
+    }
+    source_side_result = c.classify_from_git_state(
+        non_canonical_source,
         source_git_state,
-        activation_record=self_naming_record,
-        activation_record_git_state=_record_own_published_git_state(source_path),
+        activation_record=bound_record,
+        activation_record_git_state=_record_own_published_git_state("records/activation.json"),
     )
-    assert result["classification"] != c.ACTIVATED, (
-        f"a record naming itself as its own activated source reached ACTIVATED: {result}"
+    assert source_side_result["classification"] != c.ACTIVATED, (
+        f"a non-canonical source_path spelling reached ACTIVATED: {source_side_result}"
     )
-    assert result["classification"] == c.PUBLISHED
-    assert result["reason"] == c.SOURCE_COMMITTED_AND_CLEAN
+    assert source_side_result["classification"] == c.PUBLISHED, source_side_result
+    assert source_side_result["reason"] == c.SOURCE_COMMITTED_AND_CLEAN, source_side_result
+
+
+# GC2-WR-01 false-positive control: canonical record paths, not the source (compared
+# case-insensitively), must still activate -- the new refusal is not a blanket refusal.
+_CANONICAL_RECORD_POSITIVE_CONTROL: Final[tuple[tuple[str, str], ...]] = (
+    ("title case, canonical", "Records/Activation.json"),
+    ("lower case, canonical", "records/activation.json"),
+    ("leading-dot directory, canonical", ".github/activation.json"),
+)
+
+
+def test_a_canonical_record_path_in_another_case_still_activates():
+    """GC2-WR-01 false-positive control. A record whose own path is already canonical, and is not
+    the source (compared case-insensitively), still activates a committed, clean source bound to
+    it -- the new refusal is not a blanket refusal of every alternate spelling, only the ones that
+    resolve to the same file as the source or are not in canonical form at all. Must pass both
+    before and after the fix -- this test's own legs never touch the self-naming or
+    canonicalisation refusals."""
+    source_path = "registry/control_catalog.yaml"
+    source_git_state = {
+        "exists": True,
+        "tracked": True,
+        "modified": False,
+        "ignored": False,
+        "provider_error": None,
+    }
+    for label, record_path in _CANONICAL_RECORD_POSITIVE_CONTROL:
+        record = {
+            "activation_record_path": record_path,
+            "record_classification": c.PUBLISHED,
+            "activated_source_path": source_path,
+        }
+        result = c.classify_from_git_state(
+            source_path,
+            source_git_state,
+            activation_record=record,
+            activation_record_git_state=_record_own_published_git_state(record_path),
+        )
+        assert result["classification"] == c.ACTIVATED, (label, record_path, result)
+        assert result["reason"] == c.SOURCE_ACTIVATED_BY_PUBLISHED_RECORD, (
+            label,
+            record_path,
+            result,
+        )
+
+
+# GC2-WR-01: is_canonical_repository_path's own pinned table. Covers every non-canonical spelling
+# named above as False, every canonical form named above as True, plus a `..`-escaping, absolute,
+# and drive-anchored path (already refused by is_repository_relative_path, re-asserted here), and
+# a non-str / empty / NUL-carrying path as False.
+_CANONICAL_REPOSITORY_PATH_TABLE: Final[tuple[tuple[object, bool], ...]] = (
+    ("registry/control_catalog.yaml", True),
+    ("records/activation.json", True),
+    ("Records/Activation.json", True),
+    (".github/activation.json", True),
+    ("a.json", True),
+    ("./registry/control_catalog.yaml", False),
+    ("registry//control_catalog.yaml", False),
+    ("registry/./control_catalog.yaml", False),
+    ("registry\\control_catalog.yaml", False),
+    ("registry/control_catalog.yaml/", False),
+    ("registry/control_catalog.yaml.", False),
+    ("records/activation.json ", False),
+    ("records/activation.json:stream", False),
+    ("RECORD~1/activation.json", False),
+    ("registry/../control_catalog.yaml", False),
+    ("/abs/path.json", False),
+    ("C:/abs/path.json", False),
+    (None, False),
+    (123, False),
+    ("", False),
+    ("a\x00b.json", False),
+)
+
+
+def test_the_canonical_repository_path_predicate_is_pinned():
+    """GC2-WR-01. `is_canonical_repository_path` is a new API this plan adds, so a pre-fix
+    behavioural RED does not exist for it (an `AttributeError` on a missing symbol is never
+    recorded as a RED, per the binding overrides) -- Task 1 Step D instead records the neutralised
+    control: with the classifier's own `is_canonical_repository_path` module attribute
+    monkeypatched to `is_repository_relative_path`, this same table fails, because
+    `is_repository_relative_path` accepts every non-canonical-but-still-relative spelling this
+    table refuses."""
+    for candidate, expected in _CANONICAL_REPOSITORY_PATH_TABLE:
+        assert c.is_canonical_repository_path(candidate) is expected, (candidate, expected)
 
 
 def test_an_activation_record_path_outside_the_repository_never_activates():

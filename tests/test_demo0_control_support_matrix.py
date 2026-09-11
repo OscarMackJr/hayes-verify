@@ -1639,13 +1639,25 @@ def _enclosing_function_name(function_defs: dict, node: ast.AST) -> str | None:
     return None
 
 
+_LEGITIMATE_SUBSCRIPT_BASE_NAMES = frozenset({"PUBLISHED_EMS_SOURCE_PATHS"})
+
+
 def _subscript_index_constant_ids(root: ast.AST) -> set[int]:
-    """`id()` of every `Constant` node used directly as a `Subscript`'s index (e.g. the `3` in
-    `PUBLISHED_EMS_SOURCE_PATHS[3]`) -- a source-path lookup index, not an eligibility-governing
-    magic number, and out of scope for the "other than 0/1" sweep below."""
+    """`id()` of every `Constant` node used directly as a `Subscript`'s index into one of
+    `_LEGITIMATE_SUBSCRIPT_BASE_NAMES` (e.g. the `3` in `PUBLISHED_EMS_SOURCE_PATHS[3]`) -- a
+    source-path lookup index into a named, tuple-shaped constant this module actually indexes by
+    position, never a blanket exemption for every subscript index regardless of what it indexes
+    into. CR16-02: the pre-fix version exempted any `Constant` used as a `Subscript` index
+    anywhere in the enclosing function, which would have hidden a future magic number smuggled in
+    as a dict/list index governing eligibility (e.g. a governing `SOME_TABLE[42]`)."""
     ids: set[int] = set()
     for node in ast.walk(root):
-        if isinstance(node, ast.Subscript) and isinstance(node.slice, ast.Constant):
+        if (
+            isinstance(node, ast.Subscript)
+            and isinstance(node.slice, ast.Constant)
+            and isinstance(node.value, ast.Name)
+            and node.value.id in _LEGITIMATE_SUBSCRIPT_BASE_NAMES
+        ):
             ids.add(id(node.slice))
     return ids
 
@@ -1725,6 +1737,74 @@ def test_no_literal_governs_eligibility() -> None:
         "    return sum(1 for v in c.values()) >= 20\n"
     )
     assert _eligibility_literal_findings(synthetic_source) != []
+
+
+_CR16_02_POPULATION_IMPORT = (
+    "from hayes_verify.demo0_population_gate import "
+    "EXPECTED_CONTROL_COUNT, EXPECTED_CONTROL_IDS\n"
+)
+_CR16_02_LEGITIMATE_SOURCE = (
+    f"{_CR16_02_POPULATION_IMPORT}"
+    "def _evaluate_synthetic_condition(control_id, sources):\n"
+    "    catalog_path = PUBLISHED_EMS_SOURCE_PATHS[0]\n"
+    "    return catalog_path\n"
+)
+_CR16_02_OUT_OF_SCOPE_SOURCE = (
+    f"{_CR16_02_POPULATION_IMPORT}"
+    "def _evaluate_synthetic_condition(control_id, sources):\n"
+    "    return SOME_TABLE[42]\n"
+)
+
+
+def test_the_subscript_exemption_only_covers_the_named_source_path_tuple() -> None:
+    """CR16-02: `_subscript_index_constant_ids` must exempt only a subscript indexing a name in
+    `_LEGITIMATE_SUBSCRIPT_BASE_NAMES` (`PUBLISHED_EMS_SOURCE_PATHS`), not every subscript index
+    unconditionally. The pre-fix version exempted, by `id()`, every `Constant` used directly as a
+    `Subscript` index anywhere in the enclosing function regardless of what it indexed into, so a
+    future magic number smuggled in as a dict/list index inside an eligibility-governing function
+    (e.g. a governing `SOME_TABLE[42]`) would have been invisible to this sweep. Positive control:
+    a legitimate `PUBLISHED_EMS_SOURCE_PATHS[0]` lookup is still exempted (and the real module
+    still passes clean -- `test_no_literal_governs_eligibility` covers that non-vacuously
+    already). Negative control: an out-of-scope subscript-index magic number indexing an
+    unrelated name is now reported; its own non-vacuity leg is the adjacent function below."""
+    assert _eligibility_literal_findings(_CR16_02_LEGITIMATE_SOURCE) == []
+
+    findings = _eligibility_literal_findings(_CR16_02_OUT_OF_SCOPE_SOURCE)
+    assert any("42" in finding for finding in findings), findings
+
+
+def test_the_subscript_exemption_negative_control_is_not_vacuous() -> None:
+    """The negative control above (`SOME_TABLE[42]`) only demonstrates something if it would NOT
+    have been caught under the pre-fix exemption -- reimplements that exemption's exact
+    `id()`-based, base-name-blind logic inline (never imported from the module under test, so this
+    can never silently track a future edit to `_subscript_index_constant_ids` itself) and proves
+    it swallows the literal `42` silently, unlike the fixed version."""
+
+    def _pre_fix_subscript_index_constant_ids(root: ast.AST) -> set[int]:
+        ids: set[int] = set()
+        for node in ast.walk(root):
+            if isinstance(node, ast.Subscript) and isinstance(node.slice, ast.Constant):
+                ids.add(id(node.slice))
+        return ids
+
+    tree = ast.parse(_CR16_02_OUT_OF_SCOPE_SOURCE)
+    func_node = next(node for node in tree.body if isinstance(node, ast.FunctionDef))
+    pre_fix_exempted_ids = _pre_fix_subscript_index_constant_ids(func_node)
+
+    pre_fix_findings = [
+        node.value
+        for node in ast.walk(func_node)
+        if node is not func_node
+        and isinstance(node, ast.Constant)
+        and isinstance(node.value, int)
+        and not isinstance(node.value, bool)
+        and node.value not in (0, 1)
+        and id(node) not in pre_fix_exempted_ids
+    ]
+    assert pre_fix_findings == [], (
+        "the pre-fix exemption logic no longer swallows this fixture's literal 42 -- the "
+        "negative control above would be vacuous against it"
+    )
 
 
 _RATIO_LIKE_KEY_RE = re.compile(r"(^|_)(ratio|percent|rate)(_|$)")

@@ -1250,3 +1250,103 @@ def test_candidate_field_diffs_follow_declared_field_order() -> None:
             if row.get(field) != candidate_row.get(field)
         ]
         assert field_diffs == recomputed_diffs, control_id
+
+
+# ---------------------------------------------------------------------------------------------
+# Plan 16-05 Task 1: CTRL-06 disjointness -- module constants, schema and committed artifact
+# ---------------------------------------------------------------------------------------------
+
+
+_SPEC_SECTION_12_CONCEPTS = (
+    "applicability",
+    "machine_support",
+    "evidence_sufficiency",
+    "machine_result",
+    "human_review",
+    "final_acceptance",
+    "evidence_promotion",
+)
+
+
+def _vocabulary_overlaps(vocabularies: dict, exceptions: frozenset) -> list[str]:
+    """One message per unordered concept-pair overlap not excused by `exceptions`, plus one
+    message per exception whose token is not actually present in both named vocabularies."""
+    messages: list[str] = []
+    excused: dict[tuple[str, str], set[str]] = {}
+    for concept_a, concept_b, token in exceptions:
+        key = tuple(sorted((concept_a, concept_b)))
+        excused.setdefault(key, set()).add(token)
+        vocab_a = vocabularies.get(concept_a, frozenset())
+        vocab_b = vocabularies.get(concept_b, frozenset())
+        if token not in vocab_a or token not in vocab_b:
+            messages.append(
+                f"exception ({concept_a!r}, {concept_b!r}, {token!r}) names a token absent "
+                "from at least one of the two named vocabularies"
+            )
+
+    concepts = sorted(vocabularies)
+    for concept_a, concept_b in itertools.combinations(concepts, 2):
+        overlap = vocabularies[concept_a] & vocabularies[concept_b]
+        key = tuple(sorted((concept_a, concept_b)))
+        unexcused = overlap - excused.get(key, set())
+        if unexcused:
+            messages.append(
+                f"{concept_a} and {concept_b} share unexcused token(s): {sorted(unexcused)}"
+            )
+    return sorted(messages)
+
+
+def _concept_field_allowed_values(schema: dict, field: str) -> frozenset:
+    node = schema["$defs"]["control_row"]["properties"][field]
+    if "enum" in node:
+        return frozenset(node["enum"])
+    if "const" in node:
+        return frozenset({node["const"]})
+    raise AssertionError(f"{field}: schema node carries neither enum nor const")
+
+
+def test_concept_vocabularies_disjoint() -> None:
+    """CTRL-06, D16-14, D16-15."""
+    concepts = [concept for concept, _ in m.LIFECYCLE_CONCEPT_FIELDS]
+    assert concepts == list(_SPEC_SECTION_12_CONCEPTS)
+    fields = [field for _, field in m.LIFECYCLE_CONCEPT_FIELDS]
+    assert len(set(fields)) == len(fields) == 7
+
+    assert _vocabulary_overlaps(m.LIFECYCLE_CONCEPT_VOCABULARIES, m.SHARED_TOKEN_EXCEPTIONS) == []
+
+    assert m.SHARED_TOKEN_EXCEPTIONS == frozenset(
+        {("machine_support", "human_review", "HUMAN_REVIEW_REQUIRED")}
+    )
+
+    schema = _schema()
+    for concept, field in m.LIFECYCLE_CONCEPT_FIELDS:
+        schema_values = _concept_field_allowed_values(schema, field)
+        assert schema_values == m.LIFECYCLE_CONCEPT_VOCABULARIES[concept], (concept, field)
+
+    matrix = _committed_matrix()
+    for row in matrix["rows"]:
+        for concept, field in m.LIFECYCLE_CONCEPT_FIELDS:
+            assert row[field] in m.LIFECYCLE_CONCEPT_VOCABULARIES[concept], (
+                row["control_id"],
+                concept,
+                field,
+            )
+        candidate = row["candidate_classification"]
+        assert candidate["candidate_machine_support_state"] in m.MACHINE_SUPPORT_STATES
+        assert candidate["candidate_requires_human_review"] in m.HUMAN_REVIEW_STATES
+
+    # Non-vacuity: an injected cross-vocabulary overlap and an emptied exception set must each
+    # be reported by _vocabulary_overlaps.
+    injected = {
+        concept: frozenset(vocab) for concept, vocab in m.LIFECYCLE_CONCEPT_VOCABULARIES.items()
+    }
+    injected["evidence_sufficiency"] = injected["evidence_sufficiency"] | frozenset(
+        {"APPLICABILITY_UNRESOLVED"}
+    )
+    injected_overlap = _vocabulary_overlaps(injected, m.SHARED_TOKEN_EXCEPTIONS)
+    assert any("APPLICABILITY_UNRESOLVED" in message for message in injected_overlap), (
+        injected_overlap
+    )
+
+    emptied_overlap = _vocabulary_overlaps(m.LIFECYCLE_CONCEPT_VOCABULARIES, frozenset())
+    assert any("HUMAN_REVIEW_REQUIRED" in message for message in emptied_overlap), emptied_overlap

@@ -672,7 +672,7 @@ Plans:
 - [x] 15-29-PLAN.md -- Close GC2-WR-02, and correct GC2-IN-01 and GC2-IN-05 items 3-4 (wave 20)
 - [x] 15-30-PLAN.md -- Close GC2-WR-03, the GC-WR-03 neighbour (wave 21)
 - [x] 15-31-PLAN.md -- Close GC2-WR-04, the GC-WR-08 neighbour (wave 22)
-- [ ] 15-32-PLAN.md -- Disposition re-review #2 and correct the earlier records forward (wave 23)
+- [x] 15-32-PLAN.md -- Disposition re-review #2 and correct the earlier records forward (wave 23)
 
 ### Phase 16: Control Support Matrix
 **Goal**: `demo_0_control_support_matrix.json` carries exactly one row per current EMS control,

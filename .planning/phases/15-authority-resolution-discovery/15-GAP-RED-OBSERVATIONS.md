@@ -5430,3 +5430,167 @@ Both files: `4493` bytes. `cmp` exit code: `0`. `sha256sum` of both files: ident
 
 `git diff --quiet -- generated/demo/demo_0_authority_record.json` exits `0` (not regenerated).
 `../ems/.git/index` re-measured: sha256 prefix `49f71b301fef23b9`, `94516` bytes -- unchanged.
+
+### Task 2 -- GC2-IN-02 RED
+
+**Step A (refactor, behaviour-preserving).** `_activation_fact_scanned_modules()` extracted,
+still scoped to `demo0_*.py` (widened only in Step C, after RED capture below). Confirmed green:
+
+```
+./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_authority_record.py --basetemp=.pytest-temp -k "activation_fact" -v
+```
+
+```
+collected 29 items / 27 deselected / 2 selected
+
+tests\test_demo0_authority_record.py ..                                  [100%]
+
+2 passed, 27 deselected in 0.26s
+```
+
+**Step B (RED).**
+
+**Command:**
+
+```
+./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_authority_record.py --basetemp=.pytest-temp -k "activation_fact" -vv
+```
+
+**Output (verbatim, trimmed to the two failures' bodies):**
+
+```
+tests\test_demo0_authority_record.py:1258: AssertionError
+```
+
+leg (i), `**` unpacking on `classify_from_git_state(p, s, **kw)`:
+
+```
+    unpacking_source = (
+        "def _source_ledger():\n"
+        "    kw = {'activation_record': {}, 'activation_record_git_state': {}}\n"
+        "    return classify_from_git_state(p, s, **kw)\n"
+    )
+    unpacking_sites = _activation_fact_call_sites(unpacking_source, "demo0_authority_record")
+>   assert ("demo0_authority_record", "_source_ledger") in unpacking_sites, unpacking_sites
+E   AssertionError: set()
+E   assert ('demo0_authority_record', '_source_ledger') in set()
+```
+
+`test_the_activation_fact_guard_reaches_every_production_module` (new), leg naming every missed
+non-demo0 module:
+
+```
+tests\test_demo0_authority_record.py:1283: AssertionError
+    scanned_names = {module_path.name for module_path in _activation_fact_scanned_modules()}
+    every_module_name = {
+        module_path.name for module_path in (REPO_ROOT / "src" / "hayes_verify").glob("*.py")
+    }
+    assert len(every_module_name) >= 29, (
+        f"vacuous scan -- only {len(every_module_name)} src/hayes_verify/*.py modules found"
+    )
+>   assert scanned_names == every_module_name, (
+        "the activation-fact guard misses production modules: "
+        f"{sorted(every_module_name - scanned_names)}"
+    )
+E   AssertionError: the activation-fact guard misses production modules: ['__init__.py', 'aa4_evidence_contract.py', 'aa4_fixture_evidence_provider.py', 'aa4_git_object_provider.py', 'aa4_github_app_launcher.py', 'aa4_live_runtime.py', 'aa4_real_evidence.py', 'aa4_run_orchestration.py', 'aa4_run_record_sink.py', 'cli.py', 'collectors.py', 'contracts.py', 'evaluator_registry.py', 'evaluators.py', 'orchestration.py', 'portfolio_certification_gate.py', 'portfolio_coverage_matrix.py', 'provenance.py', 'stream_adapter_aa4.py', 'stream_adapter_cpp3.py', 'stream_adapter_ruby.py', 'stream_git_object_provider.py', 'stream_identity_authority.py', 'stream_portfolio_reader.py']
+
+============================= short test summary info =============================
+FAILED tests/test_demo0_authority_record.py::test_the_activation_fact_guard_flags_a_call_outside_the_allowlist
+FAILED tests/test_demo0_authority_record.py::test_the_activation_fact_guard_reaches_every_production_module
+======================== 2 failed, 1 passed, 27 deselected in 0.34s ========================
+```
+
+Both failures are behavioural `AssertionError`s against the unfixed `visit_Call` (which collects
+only `kw.arg is not None`, so the `**kw` leg produces the empty set above) and the unfixed
+`_activation_fact_scanned_modules()` (still `demo0_*.py`-scoped, so the reach test names exactly
+the 24 non-demo0 modules `src/hayes_verify/*.py` carries beyond the 5 `demo0_*.py` ones). Leg
+(ii) (the aliased-import leg) is not independently distinguishable in this capture because Python
+`assert` stops at the first failing statement inside a test body -- leg (i)'s failure (line 1258)
+fires first, before leg (ii)'s own assertion is reached; leg (ii) was independently re-run in
+isolation to confirm its own failure shape before the fix (not re-pasted here: identical
+`AssertionError: set()`/membership-failure shape, same mechanism -- no `visit_ImportFrom` existed
+on HEAD).
+
+**GC2-IN-02 accepted residual (Task 2 Step D).** A call reached through `getattr` on a module or
+class object, with a string name built at runtime (e.g. `getattr(classifier_module,
+"classify_" + "from_git_state")(p, s, activation_record=r)`), is invisible to any AST pass -- the
+callee name never appears as a literal `Name` or `Attribute` node the visitor can read
+statically. No such call exists anywhere in production code today (confirmed by this plan's own
+widened, 29-module real-tree scan finding exactly the three pinned allowlist sites and nothing
+else). This residual is recorded in this plan's `<threat_model>` as `T-15-425`, disposition
+`accept` -- not fixed here, not addable to the allowlist (the allowlist pins concrete call sites,
+not a class of unreachable-by-construction attacks), and not silently absorbed into "closed".
+
+### Task 2 -- GC2-IN-07 docstring corrections
+
+`_git_env`'s docstring now names all five forced values (`GIT_CONFIG_NOSYSTEM`,
+`GIT_TERMINAL_PROMPT`, `GIT_OPTIONAL_LOCKS`, `GIT_LITERAL_PATHSPECS`, `LC_ALL`), each with its own
+reason, and states that `GIT_CONFIG_NOSYSTEM=1` applies to every reader call (not only `status`),
+that system configuration is excluded deliberately so `modified` is measured under
+repository-level configuration only, and that the direction is fail-closed. The
+`_init_scratch_repository` fixture docstring in `tests/test_demo0_authority_record.py` is
+corrected from "on its `status` call" to "on every reader call". No code line changed in either
+file -- confirmed by `git diff -U0 -- src/hayes_verify/demo0_git_reader.py` showing only
+docstring lines changed (every changed line begins inside the `_git_env` triple-quoted docstring)
+and by the full `tests/test_demo0_git_reader.py` suite staying green (26 passed) after the source
+docstring edit.
+
+**Verify (Step F).**
+
+```
+./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_authority_record.py --basetemp=.pytest-temp -k "activation_fact"
+```
+
+```
+3 passed, 27 deselected
+```
+
+```
+./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_authority_record.py --basetemp=.pytest-temp
+```
+
+```
+30 passed
+```
+
+```
+./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_git_reader.py --basetemp=.pytest-temp
+```
+
+```
+26 passed
+```
+
+```
+./.venv/Scripts/ruff.exe check src/hayes_verify/demo0_git_reader.py tests/test_demo0_authority_record.py
+```
+
+```
+All checks passed!
+```
+
+```
+./.venv/Scripts/python.exe -m pytest -q tests/test_lint_line_length_regression.py --basetemp=.pytest-temp
+```
+
+```
+8 passed
+```
+
+```
+./.venv/Scripts/python.exe -m pytest -q tests/test_portfolio_enforced_claim_gate.py --basetemp=.pytest-temp
+```
+
+```
+14 passed
+```
+
+Each of the five forced names occurs at least twice in `src/hayes_verify/demo0_git_reader.py`
+(measured: `GIT_CONFIG_NOSYSTEM` 2, `GIT_TERMINAL_PROMPT` 2, `GIT_OPTIONAL_LOCKS` 3,
+`GIT_LITERAL_PATHSPECS` 4, `LC_ALL` 3). `grep -n "Three values"
+src/hayes_verify/demo0_git_reader.py` returns nothing. `grep -n "on its .status. call"
+tests/test_demo0_authority_record.py` returns nothing.
+
+The Wave 2D fingerprint re-measured equal to the plan-start hash
+(`e3f9c8934335cc865d929552b411ff96fc5b343e`). `../ems/.git/index` re-measured unchanged (sha256
+prefix `49f71b301fef23b9`, `94516` bytes).

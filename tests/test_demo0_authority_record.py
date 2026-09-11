@@ -731,11 +731,12 @@ def _init_scratch_repository(base: Path, name: str = "scratch") -> Path:
     Sets repository-level `core.autocrlf=false`, unlike that sibling helper's own `true` (which
     deliberately reproduces a racy-index symptom for a different test). Measured on this machine:
     this repository's ambient `--system` gitconfig carries `core.autocrlf=true`; the reader's own
-    `path_git_state` forces `GIT_CONFIG_NOSYSTEM=1` on its `status` call (closing off that system
-    config) while this helper's own `add`/`commit` calls run with no such override and therefore
-    see the ambient `true` -- an asymmetry that made a freshly committed, byte-identical file read
-    `modified: True` immediately after commit. An explicit repository-level `false` is read
-    identically by both call sites regardless of `GIT_CONFIG_NOSYSTEM`, closing the asymmetry."""
+    `path_git_state` forces `GIT_CONFIG_NOSYSTEM=1` on every reader call (GC2-IN-07 -- not only
+    `status`; closing off that system config on every call this module makes) while this helper's
+    own `add`/`commit` calls run with no such override and therefore see the ambient `true` -- an
+    asymmetry that made a freshly committed, byte-identical file read `modified: True` immediately
+    after commit. An explicit repository-level `false` is read identically by both call sites
+    regardless of `GIT_CONFIG_NOSYSTEM`, closing the asymmetry."""
     root = base / name
     root.mkdir()
     subprocess.run(
@@ -1156,11 +1157,38 @@ _ACTIVATION_FACT_ALLOWLIST: Final[frozenset[tuple[str, str]]] = frozenset(
     }
 )
 
+# GC2-IN-02: the three names whose double-star unpacking, or aliased import, must also be caught
+# -- the guard's own reason for existing (T-15-337) is that these three are the only production
+# producers of an activation fact, so a call reaching one of them by any shape is a site.
+_ACTIVATION_FACT_CALLEES: Final[frozenset[str]] = frozenset(
+    {"classify_source", "classify_from_git_state", "published_activation_record"}
+)
+
+
+def _callee_name(func: ast.expr) -> str | None:
+    """The plain name a call's function expression resolves to -- `f()` yields `f`'s `id`,
+    `obj.f()` yields `f`'s `attr`; anything else (a call result, a subscript, ...) yields `None`,
+    since no static name exists to compare against `_ACTIVATION_FACT_CALLEES`."""
+    if isinstance(func, ast.Name):
+        return func.id
+    if isinstance(func, ast.Attribute):
+        return func.attr
+    return None
+
 
 class _ActivationFactCallVisitor(ast.NodeVisitor):
     """Walks a parsed module, collecting one `(module_name, enclosing_function_name)` tuple per
     `ast.Call` node carrying at least one keyword named in `_ACTIVATION_FACT_KEYWORDS` -- a
-    module-level call (outside any `def`) yields `"<module>"`."""
+    module-level call (outside any `def`) yields `"<module>"`. GC2-IN-02 widens this two ways:
+
+    1. A `**kw` unpacking keyword (`kw.arg is None`) also counts as a site, when the call's own
+       callee name is one of `_ACTIVATION_FACT_CALLEES` -- `visit_Call` cannot see *inside* the
+       unpacked dict, so it trusts the callee name instead, exactly as the direct-keyword check
+       trusts the keyword's own name.
+    2. `visit_ImportFrom` records `(module_name, "<alias:NAME>")` whenever one of
+       `_ACTIVATION_FACT_CALLEES` is imported under an `asname` different from itself -- an alias
+       that reaches the sink under a name no keyword-based or callee-name check would recognise as
+       the original."""
 
     def __init__(self, module_name: str) -> None:
         self._module_name = module_name
@@ -1182,8 +1210,20 @@ class _ActivationFactCallVisitor(ast.NodeVisitor):
 
     def visit_Call(self, node: ast.Call) -> None:
         keyword_names = {kw.arg for kw in node.keywords if kw.arg is not None}
-        if keyword_names & _ACTIVATION_FACT_KEYWORDS:
+        has_unpacking = any(kw.arg is None for kw in node.keywords)
+        is_unpacked_callee = has_unpacking and _callee_name(node.func) in _ACTIVATION_FACT_CALLEES
+        if (keyword_names & _ACTIVATION_FACT_KEYWORDS) or is_unpacked_callee:
             self.sites.add((self._module_name, self._enclosing()))
+        self.generic_visit(node)
+
+    def visit_ImportFrom(self, node: ast.ImportFrom) -> None:
+        for alias in node.names:
+            if (
+                alias.name in _ACTIVATION_FACT_CALLEES
+                and alias.asname is not None
+                and alias.asname != alias.name
+            ):
+                self.sites.add((self._module_name, f"<alias:{alias.asname}>"))
         self.generic_visit(node)
 
 
@@ -1197,15 +1237,24 @@ def _activation_fact_call_sites(source: str, module_name: str) -> set[tuple[str,
     return visitor.sites
 
 
+def _activation_fact_scanned_modules() -> tuple[Path, ...]:
+    """GC2-IN-02: every production module the activation-fact guard reads, sorted -- every
+    `src/hayes_verify/*.py` module, not only `demo0_*.py`. Widened from the original `demo0_*.py`
+    glob (Task 2 Step A's own behaviour-preserving extraction) because a non-`demo0_*` module
+    (a later phase's row builder, for instance) is exactly as capable of fabricating an activation
+    fact as a `demo0_*` one, and the narrower glob left it unscanned."""
+    demo0_dir = REPO_ROOT / "src" / "hayes_verify"
+    return tuple(sorted(demo0_dir.glob("*.py")))
+
+
 def test_only_the_reader_backed_resolver_supplies_activation_facts() -> None:
-    """GC-WR-02 / D15-09: the only production call sites across `src/hayes_verify/demo0_*.py`
+    """GC-WR-02 / D15-09: the only production call sites across `src/hayes_verify/*.py`
     that ever supply `activation_record` / `activation_record_git_state` / `record_git_state`
     are this plan's reader-backed resolver, and the classifier's own internal forwarding
     (`classify_from_git_state` -> `classify_source` -> `published_activation_record`). Fails in
     both directions: a new call site anywhere, or a pinned site that no longer exists."""
-    demo0_dir = REPO_ROOT / "src" / "hayes_verify"
     found: set[tuple[str, str]] = set()
-    for module_path in sorted(demo0_dir.glob("demo0_*.py")):
+    for module_path in _activation_fact_scanned_modules():
         source = module_path.read_text(encoding="utf-8")
         found |= _activation_fact_call_sites(source, module_path.stem)
 
@@ -1217,8 +1266,22 @@ def test_only_the_reader_backed_resolver_supplies_activation_facts() -> None:
 
 def test_the_activation_fact_guard_flags_a_call_outside_the_allowlist() -> None:
     """Non-vacuity: `_activation_fact_call_sites` genuinely detects a forbidden call site, not
-    merely agreeing with the real tree by coincidence. A synthetic source whose `_source_ledger`
-    function hand-builds activation facts must be reported."""
+    merely agreeing with the real tree by coincidence.
+
+    Direct-keyword leg: a synthetic source whose `_source_ledger` function hand-builds activation
+    facts must be reported.
+
+    Leg (i) (GC2-IN-02, `**` unpacking): a synthetic `_source_ledger` builds a dict of activation
+    facts and calls `classify_from_git_state(p, s, **kw)` -- the double-star form the direct-
+    keyword check cannot see (`kw.arg is None` for a `**kw` keyword). Must also report
+    `("demo0_authority_record", "_source_ledger")`. On HEAD (`visit_Call` collecting only
+    `kw.arg is not None`) this is not reported -- fails with `AssertionError`. Behavioural.
+
+    Leg (ii) (GC2-IN-02, aliased import): a synthetic module imports `classify_from_git_state`
+    from the classifier under a different local name. The helper must report an alias site for
+    that module. On HEAD (no `visit_ImportFrom`) this is not reported -- fails with
+    `AssertionError`. Behavioural.
+    """
     synthetic_source = (
         "def _source_ledger():\n"
         "    return classify_from_git_state(\n"
@@ -1227,6 +1290,42 @@ def test_the_activation_fact_guard_flags_a_call_outside_the_allowlist() -> None:
     )
     sites = _activation_fact_call_sites(synthetic_source, "demo0_authority_record")
     assert ("demo0_authority_record", "_source_ledger") in sites, sites
+
+    unpacking_source = (
+        "def _source_ledger():\n"
+        "    kw = {'activation_record': {}, 'activation_record_git_state': {}}\n"
+        "    return classify_from_git_state(p, s, **kw)\n"
+    )
+    unpacking_sites = _activation_fact_call_sites(unpacking_source, "demo0_authority_record")
+    assert ("demo0_authority_record", "_source_ledger") in unpacking_sites, unpacking_sites
+
+    alias_source = (
+        "from hayes_verify.demo0_source_classifier import classify_from_git_state as _cfgs\n"
+    )
+    alias_sites = _activation_fact_call_sites(alias_source, "some_other_module")
+    assert any(
+        module_name == "some_other_module" and site.startswith("<alias:")
+        for module_name, site in alias_sites
+    ), alias_sites
+
+
+def test_the_activation_fact_guard_reaches_every_production_module() -> None:
+    """GC2-IN-02: the set of names `_activation_fact_scanned_modules()` reads must equal every
+    `src/hayes_verify/*.py` module name, derived independently by this test's own glob -- not
+    merely `demo0_*.py`. On the Step A helper (still scoped to `demo0_*.py`) this fails, naming
+    exactly the non-demo0 modules missed. Behavioural. Asserts at least 29 modules were found by
+    the independent glob, so the comparison cannot pass vacuously."""
+    scanned_names = {module_path.name for module_path in _activation_fact_scanned_modules()}
+    every_module_name = {
+        module_path.name for module_path in (REPO_ROOT / "src" / "hayes_verify").glob("*.py")
+    }
+    assert len(every_module_name) >= 29, (
+        f"vacuous scan -- only {len(every_module_name)} src/hayes_verify/*.py modules found"
+    )
+    assert scanned_names == every_module_name, (
+        "the activation-fact guard misses production modules: "
+        f"{sorted(every_module_name - scanned_names)}"
+    )
 
 
 # ------------------------------------------------------------------------------------------

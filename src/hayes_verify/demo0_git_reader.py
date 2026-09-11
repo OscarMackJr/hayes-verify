@@ -271,12 +271,26 @@ def is_scratch_porcelain_entry(line: str) -> bool:
 def _git_env() -> dict[str, str]:
     """The child git's entire environment, rebuilt from `ALLOWED_GIT_ENV_NAMES` rather than
     inherited and filtered. Nothing outside that allowlist reaches git -- an injected `GIT_DIR`
-    or `GIT_WORK_TREE` never survives this rebuild. Three values are then forced over whatever the
-    allowlist carried: `GIT_OPTIONAL_LOCKS=0` (CR-01 -- `status` otherwise refreshes and rewrites
-    `.git/index`), `GIT_LITERAL_PATHSPECS=1` (WR-07 -- a bare `--` fence alone does not stop glob
-    or `:(magic)` pathspec interpretation), and `LC_ALL=C` (WR-14 -- a localized git speaks stderr
-    text `_NO_TAG_STDERR_MARKERS` cannot recognise, turning a legitimately tagless repository into
-    a false `TAG_RESOLUTION_FAILED`)."""
+    or `GIT_WORK_TREE` never survives this rebuild. GC2-IN-07: five values are then forced over
+    whatever the allowlist carried, each for its own reason:
+
+    - `GIT_CONFIG_NOSYSTEM=1` -- closes off this machine's `--system` gitconfig on every reader
+      call this module makes (not only `status`), so a system-level `core.autocrlf` or any other
+      system-level setting can never change what a call reads. System configuration is excluded
+      deliberately: `path_git_state`'s own `modified` fact is therefore measured under
+      repository-level configuration only, never blended with whatever the machine's ambient
+      `--system` config happens to carry (the 15-22 asymmetry). The direction this forcing takes
+      is fail-closed -- a file whose `modified` reads differently under system config than under
+      repository-level config alone reads `CANDIDATE`, never `PUBLISHED`.
+    - `GIT_TERMINAL_PROMPT=0` -- this reader is unattended and read-only; without this, a git
+      subprocess that needs a credential could block on an interactive prompt that will never be
+      answered, hanging the call rather than failing it.
+    - `GIT_OPTIONAL_LOCKS=0` (CR-01) -- `status` otherwise refreshes and rewrites `.git/index`.
+    - `GIT_LITERAL_PATHSPECS=1` (WR-07) -- a bare `--` fence alone does not stop glob or
+      `:(magic)` pathspec interpretation.
+    - `LC_ALL=C` (WR-14) -- a localized git speaks stderr text `_NO_TAG_STDERR_MARKERS` cannot
+      recognise, turning a legitimately tagless repository into a false `TAG_RESOLUTION_FAILED`.
+    """
     env = {name: value for name, value in os.environ.items() if name in ALLOWED_GIT_ENV_NAMES}
     env["GIT_CONFIG_NOSYSTEM"] = "1"
     env["GIT_TERMINAL_PROMPT"] = "0"

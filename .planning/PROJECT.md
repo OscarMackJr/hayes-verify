@@ -80,6 +80,17 @@ determinism tests meaningful. The EMS repository is read only; nothing in it is 
    it — even though Wave 2D work itself stays out of scope. Read-only, and its `_draft` variants are
    treated as candidate, not published. This is the same reference-not-create discipline v2.0
    established for the portfolio layer.
+   *Amended 2026-09-11 (Phase 15, measured):* on `planning/aa4-d8-milestone`,
+   `registry/wave2d_evaluator_registry_v1_8.json` is **untracked** -- present in the working tree,
+   never committed on this branch -- and so is its `_v1_8_draft.json` variant. The committed
+   evaluator registries here are v1, v1_1, v1_2 and v1_5 (with their publication specs); v1_5 is the
+   highest committed version. Under AUTH-02's classifier an untracked source is not `PUBLISHED`, so
+   the v1.8 binding this assumption names cannot serve as published authority on this branch. The
+   authority record's hand-declared source ledger (`demo0_authority_record.CITED_SOURCE_PATHS`) cites
+   the `_v1_8_draft.json` variant, which classifies `CANDIDATE` / `SOURCE_DRAFT_NAMED`, and does not
+   cite `_v1_8.json` itself. The read-only discipline above is unchanged; what changes is that v1.8 is
+   candidate, not published. See `phases/15-authority-resolution-discovery/15-08-SUMMARY.md` and
+   `15-AUTHORITY-DECISIONS.md`.
 2. **DEMO-0 deliverables land on `planning/aa4-d8-milestone`**, alongside the planning artifacts,
    because that is where every commit of the last three milestones has gone.
 
@@ -324,6 +335,9 @@ external-codebase demo — rather than continuing AA4 or portfolio work. Fresh R
   reconcile the generic execution path and AA4 component reuse, classify the three runtime gaps,
   define external-target criteria, and stop at `HUMAN_DEMO_0_RECONCILIATION_REVIEW`. Requirement IDs
   are defined in [`REQUIREMENTS.md`](./REQUIREMENTS.md).
+  *Phase 15 (Authority Resolution & Discovery) verified and closed 2026-09-11:* 32 plans (9 original
+  plus three gap-closure rounds); AUTH-02..04 complete, AUTH-01 deferred to Phase 19 by developer
+  ruling (it needs `demo_0_summary.json` and the report). Next: Phase 16 (Control Support Matrix).
 
 - **v2.1 — Maintenance/Cleanup (shipped 2026-09-09).** Closed the remaining fail-open asymmetry,
   made two claimed-but-absent controls real, made lint enforcement true, closed governance coverage,
@@ -366,6 +380,18 @@ bulk-formatted. AA4 planning artifacts live on a dedicated branch
 `provenance.py`, a nine-family evaluator package, and a `pilots/` package with
 GitHub collectors, evaluators, and orchestration. The four new AA4 modules build
 on this, they do not replace it.
+
+*Amended 2026-09-11 (Phase 15, measured by `git ls-files`):* the paragraph above names modules as
+if all were committed on this branch; two are not. `collectors.py`, `contracts.py`,
+`evaluators.py`, `orchestration.py`, `provenance.py`, and all four files under `pilots/` are
+tracked. **`evaluator_registry.py` and the `evaluator_families/` package (ten `.py` files on disk,
+none tracked) are untracked** -- committed only on Wave 2D feature branches (e.g. `4c1f29a26e`),
+never on `planning/aa4-d8-milestone`. No tracked module under `src/` other than Phase 15's own
+`demo0_*` modules references either by name, so the committed engine does not import them; it
+lacks them. Phase 15's component discovery records both as `found` on disk and not committed by
+publication state (`15-COMPONENT-INVENTORY.md` § disclosure; `generated/demo/demo_0_authority_record.json`
+`component_inventory[].notes` for components 4 and 5). This bears directly on Phase 16's
+`MACHINE_READY` classification and Phase 17's execution-path reconciliation.
 
 **The D8 capability gap is closed.** ~~All four approved modules are unwritten.~~ As of v1.0 all
 four exist under `src/hayes_verify/` (`aa4_github_app_launcher.py`, `aa4_live_runtime.py`,
@@ -505,7 +531,7 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-09-09 opening milestone v3.0 (DEMO-0 — Current Authority and
+*Last updated: 2026-09-11 after Phase 15 (Authority Resolution & Discovery) was verified and closed -- 32 plans across the original set and three gap-closure rounds; the EMS authority record is committed; AUTH-01 deferred to Phase 19. Previously updated: 2026-09-09 opening milestone v3.0 (DEMO-0 — Current Authority and
 Supported-Control Reconciliation). EMS authority pinned to sibling `../ems` HEAD `62a8955dc2`,
 committed objects only; its 116 dirty paths recorded as candidate. Scope is DEMO-0 only,
 terminating at `HUMAN_DEMO_0_RECONCILIATION_REVIEW`; DEMO-1 and everything after it are excluded

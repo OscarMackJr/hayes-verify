@@ -1111,25 +1111,34 @@ fence anyway, since no live GitHub access is authorized).
 
 | Req ID | Behavior | Test Type | Automated Command | File Exists? |
 |--------|----------|-----------|-------------------|-------------|
-| AUTH-01 | Hayes commit + EMS commit resolved from git, not transcribed; branch/tag/dirty-count present | unit | `pytest tests/test_demo0_git_reader.py -x --basetemp=.pytest-temp` | ❌ Wave 0 |
-| AUTH-01 | `commit_drift_from_pin` computed live, not hard-coded | unit, non-vacuity | `pytest tests/test_demo0_git_reader.py -k drift -x --basetemp=.pytest-temp` | ❌ Wave 0 |
-| AUTH-02 | Every cited source classified PUBLISHED/CANDIDATE/ACTIVATED/UNRESOLVED | unit | `pytest tests/test_demo0_source_classifier.py -x --basetemp=.pytest-temp` | ❌ Wave 0 |
-| AUTH-02 | A CANDIDATE source cannot raise `demo_eligible` to true, observed RED first against the real D15-10 fixtures | unit, RED-first | `pytest tests/test_demo0_source_classifier.py -k candidate_cannot -x --basetemp=.pytest-temp` | ❌ Wave 0 |
-| AUTH-02 | `ACTIVATED` partition is empty over the real ledger, AND the classifier is not structurally incapable of it | unit + structural non-vacuity (Pitfall 3) | `pytest tests/test_demo0_source_classifier.py -k activated -x --basetemp=.pytest-temp` | ❌ Wave 0 |
-| AUTH-03 | Population gate fails closed on all 9 mutant arms (5 SC3-named + absence/emptiness + corroborator-disagreement), each with its own exact `BLOCKING_REASON` | mutation-kill | `pytest tests/test_demo0_population_gate_mutation_kills.py -x --basetemp=.pytest-temp` | ❌ Wave 0 |
-| AUTH-03 | The unmutated real catalog passes (80 unique IDs, both endpoints present, no missing/dup) | unit, positive path | `pytest tests/test_demo0_population_gate.py -k real_catalog -x --basetemp=.pytest-temp` | ❌ Wave 0 |
-| AUTH-04 | All 17 components resolve to found/moved/absent, none silently skipped | unit + non-vacuity (`_discovery_drift`-style) | `pytest tests/test_demo0_component_discovery.py -x --basetemp=.pytest-temp` | ❌ Wave 0 |
-| AUTH-04 | `_SWEPT_MODULE_STEM_GLOBS` widened to include `demo0_*.py`, drift assertion updated in the same edit | regression | `pytest tests/test_portfolio_enforced_claim_gate.py -x --basetemp=.pytest-temp` | ✓ exists, needs edit not creation |
+| AUTH-01 | Hayes commit + EMS commit resolved from git, not transcribed; branch/tag/dirty-count present | unit | `./.venv/Scripts/python.exe -m pytest tests/test_demo0_git_reader.py -x --basetemp=.pytest-temp` | ❌ Wave 0 |
+| AUTH-01 | `commit_drift_from_pin` computed live, not hard-coded | unit, non-vacuity | `./.venv/Scripts/python.exe -m pytest tests/test_demo0_git_reader.py -k drift -x --basetemp=.pytest-temp` | ❌ Wave 0 |
+| AUTH-02 | Every cited source classified PUBLISHED/CANDIDATE/ACTIVATED/UNRESOLVED | unit | `./.venv/Scripts/python.exe -m pytest tests/test_demo0_source_classifier.py -x --basetemp=.pytest-temp` | ❌ Wave 0 |
+| AUTH-02 | A CANDIDATE source cannot raise `demo_eligible` to true, observed RED first against the real D15-10 fixtures | unit, RED-first | `./.venv/Scripts/python.exe -m pytest tests/test_demo0_source_classifier.py -k candidate_cannot -x --basetemp=.pytest-temp` | ❌ Wave 0 |
+| AUTH-02 | `ACTIVATED` partition is empty over the real ledger, AND the classifier is not structurally incapable of it | unit + structural non-vacuity (Pitfall 3) | `./.venv/Scripts/python.exe -m pytest tests/test_demo0_source_classifier.py -k activated -x --basetemp=.pytest-temp` | ❌ Wave 0 |
+| AUTH-03 | Population gate fails closed on all 9 mutant arms (5 SC3-named + absence/emptiness + corroborator-disagreement), each with its own exact `BLOCKING_REASON` | mutation-kill | `./.venv/Scripts/python.exe -m pytest tests/test_demo0_population_gate_mutation_kills.py -x --basetemp=.pytest-temp` | ❌ Wave 0 |
+| AUTH-03 | The unmutated real catalog passes (80 unique IDs, both endpoints present, no missing/dup) | unit, positive path | `./.venv/Scripts/python.exe -m pytest tests/test_demo0_population_gate.py -k real_catalog -x --basetemp=.pytest-temp` | ❌ Wave 0 |
+| AUTH-04 | All 17 components resolve to found/moved/absent, none silently skipped | unit + non-vacuity (`_discovery_drift`-style) | `./.venv/Scripts/python.exe -m pytest tests/test_demo0_component_discovery.py -x --basetemp=.pytest-temp` | ❌ Wave 0 |
+| AUTH-04 | `_SWEPT_MODULE_STEM_GLOBS` widened to include `demo0_*.py`, drift assertion updated in the same edit | regression | `./.venv/Scripts/python.exe -m pytest tests/test_portfolio_enforced_claim_gate.py -x --basetemp=.pytest-temp` | ✓ exists, needs edit not creation |
 
 ### Sampling Rate
 
 - **Per task commit:** the quick run command for whichever `test_demo0_*.py` file that task's code
   touches.
 - **Per wave merge:** all five new `demo0` test files together
-  (`pytest tests/test_demo0_*.py --basetemp=.pytest-temp`), plus
+  (`./.venv/Scripts/python.exe -m pytest tests/test_demo0_*.py --basetemp=.pytest-temp`), plus
   `tests/test_portfolio_enforced_claim_gate.py` (the widened gate).
 - **Phase gate:** one full-suite run, reconciled arithmetically against the 1362-passed/1-failed
   standing baseline, before `/gsd:verify-work`.
+
+**Correction, 2026-09-10 (plan 15-25).** The ten validation commands above (this table's nine
+rows, plus the per-wave-merge parenthetical) were rewritten from the bare test-runner console
+script to the repository-bound relative venv interpreter form, per the developer's ruling
+recorded in `STATE.md` § Decisions and `15-GAP-RED-OBSERVATIONS.md` § Plan 15-25. Reason: the
+bare console script resolves through `PATH`, which in this repository can silently reach a
+sibling worktree's own installation instead of this repository's own (CLAUDE.md § Environment
+invariants, T-1-28). Each row's behavior, test type, and file-exists status are unchanged; only
+each command's leading portion was rewritten.
 
 ### Wave 0 Gaps
 

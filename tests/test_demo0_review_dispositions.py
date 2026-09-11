@@ -83,8 +83,6 @@ import re
 import subprocess
 from pathlib import Path
 
-import pytest
-
 _REPO_ROOT: Path = Path(__file__).resolve().parents[1]
 
 _PHASE_DIR = ".planning/phases/15-authority-resolution-discovery"
@@ -602,10 +600,6 @@ def test_the_citation_checker_rejects_a_bare_name_before_any_file_mention() -> N
     assert any("CR-01" in p and "test_also_invented" in p for p in problems2), problems2
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="15-REVIEW-GAPCLOSURE-2-DISPOSITIONS.md does not exist until Task 2 writes it",
-)
 def test_every_round_two_rereview_finding_is_dispositioned_exactly_once() -> None:
     """T-15-442. The `### GC2-(WR|IN)-NN:` heading set in `15-REVIEW-GAPCLOSURE-2.md` (11 in all:
     4 WR, 7 IN) must equal `15-REVIEW-GAPCLOSURE-2-DISPOSITIONS.md`'s own row-ID set, with no ID
@@ -628,10 +622,6 @@ def test_every_round_two_rereview_finding_is_dispositioned_exactly_once() -> Non
     assert not missing and not extra, (sorted(missing), sorted(extra))
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="15-REVIEW-GAPCLOSURE-2-DISPOSITIONS.md does not exist until Task 2 writes it",
-)
 def test_every_closed_round_two_rereview_disposition_names_only_tests_that_exist() -> None:
     """T-15-442. The same `_closed_row_problems` rule as the round-one and gap-closure records,
     applied to `15-REVIEW-GAPCLOSURE-2-DISPOSITIONS.md` -- the `GC2-(WR|IN)-NN` row vocabulary is
@@ -726,10 +716,6 @@ def test_the_round_one_disposition_record_only_grows_past_its_amendment() -> Non
     )
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="the round-3 correction sections do not exist in either record until Task 2 writes them",
-)
 def test_the_round_three_corrections_are_appended_to_both_records() -> None:
     """T-15-445 (GC2-IN-05, GC2-IN-06). Each earlier disposition record carries the correction
     heading `_ROUND_THREE_CORRECTION_HEADING` strictly after its own anchored committed prefix,

@@ -324,3 +324,34 @@ re-ruled or re-worded here:
 
 Both are genuine developer rulings, relayed and cited here exactly as `.planning/STATE.md` records
 them -- never authored, inferred, or re-worded by any executor.
+
+---
+
+## Correction: gap-closure round 3 (15-REVIEW-GAPCLOSURE-2.md)
+
+**2026-09-11, plan `15-32` Task 2.** `15-REVIEW-GAPCLOSURE-2.md` (`6c03d2b095`), the round-2
+re-review of gap-closure plans `15-18`..`15-27`'s own surface, measured that six prose claims in
+the amendment above -- never the twenty-eight rows above the amendment, which stay byte-unchanged,
+exactly as written, enforced by
+`tests/test_demo0_review_dispositions.py::test_the_round_one_disposition_record_only_grows_past_its_amendment` --
+did not hold. This section corrects them forward, without rewriting a byte above it. Full
+disposition of all 11 round-2 findings lives in the standalone
+`15-REVIEW-GAPCLOSURE-2-DISPOSITIONS.md`; this section carries only the corrections that land on
+this record's own amendment.
+
+| Correction | Corrects | What the record said | What is true | Enforcing check or source |
+|---|---|---|---|---|
+| C3-01 | Amendment, GC-WR-05 row, plan citation | Credits the sixth disagreement shape's own disclosure to plan 15-18's SUMMARY | The disclosure is at 15-19-SUMMARY.md line 36, not 15-18. That disclosure's own claim, that the shape is covered by the unit test's own assertions, is itself false per GC2-IN-01: the shape can never fire alone, so nothing isolates it, not even the unit test | 15-19-SUMMARY.md line 36; tests/test_demo0_review_dispositions.py::test_the_round_two_rereview_is_byte_unchanged_since_its_commit reads 15-REVIEW-GAPCLOSURE-2.md's own GC2-IN-01 finding unchanged |
+| C3-02 | Amendment, GC-WR-05 row, closing-check citations | Cites test_a_corroborator_entry_without_a_usable_control_id_or_a_duplicate_is_refused and test_a_corroborator_with_unusable_or_duplicate_entries_is_refused_by_its_own_arm as closing the row | Both cited tests stayed green with unusable-entry detection (shape d) neutralised in-process; only the uncited mutation-kill sweep test failed. 15-29 rewrote the unit test to assert each shape's exact BLOCKING_REASON text and added a new isolation test observing shapes (d) and (e) each alone, where shape (f) is silent | tests/test_demo0_population_gate.py::test_a_corroborator_entry_without_a_usable_control_id_or_a_duplicate_is_refused, ::test_each_corroborator_entry_shape_is_named_where_the_entry_count_agrees, tests/test_demo0_population_gate_mutation_kills.py::test_every_declared_mutant_is_killed_by_its_named_control |
+| C3-03 | Amendment, GC-WR-06 and GC-WR-07 rows, checksum-proof clause | States the byte-exact checksum-proof disclosure named under GC-WR-06 applies to both rows' own neutralised-control REDs | The checksum disclosure covers only 15-21 Task 2's own GC-WR-02 neutralised controls. The GC-WR-06 and GC-WR-07 REDs were pre-fix behavioural pytest failures, captured by running the unfixed code directly, never a neutralised-control harness | 15-21-SUMMARY.md lines 240-256; 15-GAP-RED-OBSERVATIONS.md lines 2891-2935 |
+| C3-04 | Amendment, GC-WR-02 row, shape scope | Closes CR-06's residual without qualifying which spelling | Closed only the exact self-naming spelling, activation_record_path equal to source_path by raw string comparison. A canonicalised, leading-dot-slash, doubled-separator, interior-dot, backslash, trailing-separator, trailing-dot-or-space, or case-differing spelling still reached ACTIVATED through the reader-backed resolver. Closed in turn by 15-28 | tests/test_demo0_source_classifier.py::test_an_activation_record_naming_itself_never_activates, tests/test_demo0_authority_record.py::test_the_reader_backed_resolver_refuses_a_self_naming_absent_or_escaping_record_path |
+| C3-05 | Amendment, GC-WR-03 row, rglob scope | States GC-WR-03 replaced pathlib.rglob's own unreadable-subdirectory swallow | One rglob remained, in demo0_authority_record.py's own _discovered_path_classifications, silently dropping an unresolved subdirectory's own files from the record's structured classification field. Closed in turn by 15-30, which replaced it with the raising _walk_files | tests/test_demo0_authority_record.py::test_an_unreadable_subdirectory_leaves_a_discovered_directory_unresolved_not_narrowed, ::test_no_demo0_module_expands_a_directory_with_rglob |
+| C3-06 | Amendment, GC-WR-08 row, detector scope | Names the widened interpreter-binding detector as closing WR-12's own residual | Still missed ten measured forms: runner-name case variants, the legacy dotted alias, the uv/poetry/pdm/hatch/pipx tool-runner wrappers, five command-start shapes (list item, subshell, substitution, double-bar chain, call operator), and five of six directory-change spellings beyond cd. The soft-wrap guard also exempted a line after any trailing -m, not only one following a bound interpreter. Closed in turn by 15-31 | tests/test_demo0_phase_governance.py::test_the_detector_flags_case_variants_windowless_bare_runners_and_cd_prefixes, ::test_the_soft_wrap_guard_honours_only_a_bound_module_flag, ::test_the_detector_still_ignores_prose_and_the_bound_runner |
+
+None of these six corrections rewrites a byte above this heading. The round-one table's own 28
+rows and the amendment's own 10-row table both stay exactly as written, protected by
+`tests/test_demo0_review_dispositions.py::test_the_round_one_disposition_record_only_grows` (the
+`3be830fedf` anchor) and `::test_the_round_one_disposition_record_only_grows_past_its_amendment`
+(the stricter `2c853d1c8f` anchor, added by this same plan). A reader who wants the current state
+of GC-WR-02, GC-WR-03, GC-WR-05, GC-WR-06, GC-WR-07 or GC-WR-08 reads this section, not the
+amendment table above it.

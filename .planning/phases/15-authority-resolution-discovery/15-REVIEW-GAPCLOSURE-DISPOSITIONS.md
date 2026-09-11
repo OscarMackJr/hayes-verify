@@ -196,3 +196,35 @@ record.
 ---
 *Phase: 15-authority-resolution-discovery*
 *Written: 2026-09-10*
+
+---
+
+## Correction: gap-closure round 3 (15-REVIEW-GAPCLOSURE-2.md)
+
+**2026-09-11, plan `15-32` Task 2.** `15-REVIEW-GAPCLOSURE-2.md` (`6c03d2b095`), the round-2
+re-review of this record's own 15 gap-closure findings, measured that eight prose claims above --
+never the 15-row table's own cells, which stay byte-unchanged, exactly as written, enforced by
+`tests/test_demo0_review_dispositions.py::test_the_gap_closure_disposition_record_only_grows` --
+did not hold, or that a re-review-path constraint the record itself states also applies to its own
+successor document. This section corrects them forward, without rewriting a byte above it. Full
+disposition of all 11 round-2 findings lives in the standalone
+`15-REVIEW-GAPCLOSURE-2-DISPOSITIONS.md`; this section carries only the corrections that land on
+this record's own 15-row table and its own "Re-review path" section.
+
+| Correction | Corrects | What the record said | What is true | Enforcing check or source |
+|---|---|---|---|---|
+| C3-07 | GC-WR-01 row | "its new signature -- it performs its own blob read at a validated full-40-hex commit" | `_FULL_COMMIT_RE` validates the object name's own 40-hex shape only, never that the object it names is a commit rather than a tree or another object type, and never that it is HEAD or any other resolved EMS identity. Not reachable at HEAD, because build_authority_record passes evaluate_authoritative_population exactly the EMS identity's own rev-parse HEAD commit. Accepted in writing (GC2-IN-03), confirmed by the developer ruling of 2026-09-10 recorded in .planning/STATE.md section Decisions, entry "Round-3 planner choices confirmed" | 15-REVIEW-GAPCLOSURE-2-DISPOSITIONS.md, row GC2-IN-03 |
+| C3-08 | GC-WR-02 row | "the reader-backed resolver and its AST call-site guard (plan 15-22)" closes GC-WR-02 in full | Closed only the exact self-naming spelling; a canonicalised or case-differing spelling still reached ACTIVATED through the reader-backed resolver (GC2-WR-01). Closed in turn by 15-28 | tests/test_demo0_source_classifier.py::test_an_activation_record_naming_itself_never_activates, tests/test_demo0_authority_record.py::test_the_reader_backed_resolver_refuses_a_self_naming_absent_or_escaping_record_path |
+| C3-09 | GC-WR-03 row | "the raising os.walk-based _walk_files replacing every rglob call site" | One rglob remained, in demo0_authority_record.py's own _discovered_path_classifications, outside component discovery's own call sites 15-23 replaced. Closed in turn by 15-30, which replaced it with the raising _walk_files | tests/test_demo0_authority_record.py::test_an_unreadable_subdirectory_leaves_a_discovered_directory_unresolved_not_narrowed, ::test_no_demo0_module_expands_a_directory_with_rglob |
+| C3-10 | GC-WR-05 row | Cites the two GC-WR-05 tests, and 15-19's own disclosure that the sixth shape is "covered by the unit test's own assertions", as closing the row with six independently-checked disagreement shapes | Both cited tests stayed green with unusable-entry detection (shape d) neutralised; only the uncited mutation-kill sweep test failed. 15-19's own disclosure is itself false: shape (f) can never fire alone (GC2-IN-01), so nothing covers it in isolation, not even the unit test. "Six independently-checked" is corrected to five independent shapes plus a proven-subsumed sixth detail line. 15-29 rewrote the unit test to assert each shape's exact BLOCKING_REASON text and added a new isolation and grid test | tests/test_demo0_population_gate.py::test_a_corroborator_entry_without_a_usable_control_id_or_a_duplicate_is_refused, ::test_each_corroborator_entry_shape_is_named_where_the_entry_count_agrees, ::test_the_entry_count_shape_never_fires_alone, tests/test_demo0_population_gate_mutation_kills.py::test_every_declared_mutant_is_killed_by_its_named_control |
+| C3-11 | GC-WR-06 and GC-WR-07 rows | States the byte-exact-checksum neutralised-control disclosure named under GC-WR-02 above applies to each row's own REDs too | The checksum disclosure covers only 15-21 Task 2's own GC-WR-02 neutralised controls. The GC-WR-06 and GC-WR-07 REDs were pre-fix behavioural pytest failures, captured by running the unfixed code directly, never a neutralised-control harness | 15-21-SUMMARY.md lines 240-256; 15-GAP-RED-OBSERVATIONS.md lines 2891-2935 |
+| C3-12 | GC-WR-08 row | "the widened detector (case-insensitive, windowless suffix, bare-runner-as-first-word, cd-invalidation)" closes WR-12 in full | Still missed ten measured forms: runner-name case variants, the legacy dotted alias, the uv/poetry/pdm/hatch/pipx tool-runner wrappers, five command-start shapes, and five of six directory-change spellings beyond cd. The soft-wrap guard also exempted a line after any trailing -m, not only one following a bound interpreter. Closed in turn by 15-31 | tests/test_demo0_phase_governance.py::test_the_detector_flags_case_variants_windowless_bare_runners_and_cd_prefixes, ::test_the_soft_wrap_guard_honours_only_a_bound_module_flag, ::test_the_detector_still_ignores_prose_and_the_bound_runner |
+| C3-13 | GC-IN-04 row | "both docstrings now derive rather than hard-code the figure" | The mutation-kills module docstring still hard-coded "11 mutants and 17 targets" and called the figures derived without any test asserting either number, and separately hard-coded a stale "three distinct killers" where the registry carries four. 15-29 added a pinning test deriving both counts from _MUTANTS itself and corrected the killer count | tests/test_demo0_population_gate_mutation_kills.py::test_the_module_docstring_figures_match_the_registry |
+| C3-14 | Re-review path section | Directs any further review of this record's own gap-closure surface to a new, standalone document with a distinct ID prefix, without stating that document is itself scanned by the widened interpreter-binding gate | That new document matches 15-*.md and is therefore scanned; the gate's own scan exemption is pinned to exactly the review documents named at the time, and must never be widened by name. A successor review stays green only by fencing every quoted offending command form and never spelling a real command with anything other than ./.venv/Scripts/python.exe. 15-REVIEW-GAPCLOSURE-2.md itself followed this constraint, and it is restated in 15-REVIEW-GAPCLOSURE-2-DISPOSITIONS.md's own re-review path section | tests/test_demo0_phase_governance.py::test_every_phase_fifteen_document_is_reached_by_the_scanner; 15-REVIEW-GAPCLOSURE-2-DISPOSITIONS.md, section "The re-review path (GC2-IN-06)" |
+
+None of these eight corrections rewrites a byte above this heading. The 15-row table above stays
+exactly as written, protected by
+`tests/test_demo0_review_dispositions.py::test_the_gap_closure_disposition_record_only_grows` (the
+`44c7a936be` anchor, added by this same plan). A reader who wants the current state of GC-WR-01,
+GC-WR-02, GC-WR-03, GC-WR-05, GC-WR-06, GC-WR-07, GC-WR-08 or GC-IN-04, or of the re-review path's
+own scanning constraint, reads this section, not the table above it.

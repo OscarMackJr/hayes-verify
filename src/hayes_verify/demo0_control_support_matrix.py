@@ -9,8 +9,12 @@ to one of the nine section 6 states through one pinned precedence constant (D16-
 `generated/demo/demo_0_control_support_matrix.json`.
 
 Both modes declared by `MATRIX_MODES` run through the same functions (D16-04, "one code path, one
-flag"). This module's `build_control_support_matrix` invokes only the published mode; a later plan
-attaches the candidate shadow pass.
+flag"). `build_control_support_matrix` invokes both: the published pass fixes `rows`, `validation`
+and `derived_counts` first; the candidate pass then attaches a separately labelled
+`candidate_classification` block per row plus the top-level `candidate_source_ledger` and
+`candidate_delta_summary` keys. Nothing computed by the candidate pass is ever written into the
+published rows, validation or counts -- `test_candidate_isolation_holds` polices this, observed
+RED first against two leak mutants (M16-07, M16-08).
 
 The published-authority classification computes whatever the ten conditions and the reduction
 constant produce -- no count is a target. Under this branch's measured inputs (the catalog is
@@ -1733,14 +1737,204 @@ def _build_published_source_ledger(sources: dict) -> list[dict]:
     return sorted(ledger, key=lambda entry: (entry["repository"], entry["path"]))
 
 
+# ---------------------------------------------------------------------------------------------
+# D16-04: the candidate shadow pass
+# ---------------------------------------------------------------------------------------------
+
+# The fixed field iteration order for a row's candidate diff: SPEC_ROW_FIELDS then
+# RECORDED_ROW_ADDITIONS, excluding control_id (the pairing key, never itself diffed).
+_CANDIDATE_DIFF_FIELDS: Final[tuple[str, ...]] = tuple(
+    field for field in SPEC_ROW_FIELDS + RECORDED_ROW_ADDITIONS if field != "control_id"
+)
+
+
+def _attach_candidate_classification(
+    published_row: dict, candidate_row: dict, *, candidate_registry_path: str
+) -> dict:
+    """D16-04: a new dict carrying every `published_row` key and value unchanged, in the same
+    order, plus one final key `"candidate_classification"`. Never mutates `published_row` or
+    `candidate_row`. `candidate_field_diffs` iterates `_CANDIDATE_DIFF_FIELDS` in that declared
+    order, emitting an entry only where the published and candidate values differ."""
+    field_diffs: list[dict] = []
+    for field in _CANDIDATE_DIFF_FIELDS:
+        published_value = published_row.get(field)
+        candidate_value = candidate_row.get(field)
+        if published_value != candidate_value:
+            field_diffs.append(
+                {
+                    "field": field,
+                    "published_value": published_value,
+                    "candidate_value": candidate_value,
+                }
+            )
+
+    candidate_classification = {
+        "candidate_registry_path": candidate_registry_path,
+        "candidate_machine_support_state": candidate_row["machine_support_state"],
+        "candidate_demo_eligible": candidate_row["demo_eligible"],
+        "candidate_blocking_reason": candidate_row["blocking_reason"],
+        "candidate_eligibility_conditions": candidate_row["eligibility_conditions"],
+        "candidate_requires_human_review": candidate_row["requires_human_review"],
+        "candidate_field_diffs": field_diffs,
+    }
+    return {**published_row, "candidate_classification": candidate_classification}
+
+
+def _load_candidate_json_source(path: str, *, hayes_repository_root: Path) -> dict:
+    """A candidate-mode JSON source read directly from the working tree (RESEARCH Pitfall 7),
+    classified via `_classify_path` (`path_git_state` + `classify_from_git_state`, never a second
+    classifier) and admitted under `CANDIDATE_SHADOW_MODE`. Used for `CANDIDATE_DRAFT_REGISTRY_
+    PATH`, which is measured for `candidate_registry_comparison` but never consulted for rows
+    (D16-04) -- the governing candidate registry itself is already loaded by `load_matrix_sources`
+    as `sources["registry"]` and is not re-read here."""
+    classified = _classify_path(path, repository_root=hayes_repository_root)
+    classification = classified["classification"]
+    info = _admission_info(classification, source_path=path, mode=CANDIDATE_SHADOW_MODE)
+    admitted = bool(info["admitted"])
+
+    parsed: object | None = None
+    if admitted:
+        full_path = Path(hayes_repository_root) / path
+        try:
+            parsed = json.loads(full_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            parsed = None
+
+    content_declared_status = None
+    if isinstance(parsed, dict) and isinstance(parsed.get("status"), str):
+        content_declared_status = parsed["status"]
+
+    return {
+        "path": path,
+        "classification": classification,
+        "classification_reason": classified["reason"],
+        "admitted": admitted,
+        "content_declared_status": content_declared_status,
+        "parsed": parsed,
+    }
+
+
+def _registry_comparison_entry(
+    path: str, *, classification: str, content_declared_status: str | None, parsed: object
+) -> dict:
+    """One `candidate_registry_comparison` entry. `supported_row_count` counts rows whose
+    `supported` is exactly `True` in `parsed["controls"]` (a dict keyed by control ID, Pitfall
+    1)."""
+    supported_row_count = 0
+    if isinstance(parsed, dict) and isinstance(parsed.get("controls"), dict):
+        supported_row_count = sum(
+            1
+            for row in parsed["controls"].values()
+            if isinstance(row, dict) and row.get("supported") is True
+        )
+    return {
+        "path": path,
+        "classification": classification,
+        "content_declared_status": content_declared_status,
+        "supported_row_count": supported_row_count,
+    }
+
+
+def _build_candidate_source_ledger(candidate_sources: dict, draft_registry: dict) -> list[dict]:
+    """D16-04's candidate source ledger, sorted by path. Every classification comes from a value
+    already produced by `_classify_path` (`path_git_state` + `classify_from_git_state`) inside
+    `load_matrix_sources`'s `CANDIDATE_SHADOW_MODE` call or `_load_candidate_json_source` above --
+    never a second classifier. `test_evidence` entries carry the published-mode admission
+    `load_matrix_sources` always computes for them (`_load_test_evidence` is not mode-aware), so
+    `admitted_in_candidate_mode` is recomputed here under `CANDIDATE_SHADOW_MODE` explicitly."""
+    ledger: list[dict] = []
+
+    registry_src = candidate_sources["registry"]
+    ledger.append(
+        {
+            "repository": "hayes-verify",
+            "path": registry_src["path"],
+            "classification": registry_src["classification"],
+            "classification_reason": registry_src["classification_reason"],
+            "content_declared_status": registry_src.get("content_declared_status"),
+            "read_mode": "working_tree",
+            "admitted_in_candidate_mode": bool(registry_src["admitted"]),
+        }
+    )
+    ledger.append(
+        {
+            "repository": "hayes-verify",
+            "path": draft_registry["path"],
+            "classification": draft_registry["classification"],
+            "classification_reason": draft_registry["classification_reason"],
+            "content_declared_status": draft_registry["content_declared_status"],
+            "read_mode": "working_tree",
+            "admitted_in_candidate_mode": bool(draft_registry["admitted"]),
+        }
+    )
+
+    for entry in candidate_sources["rules_files"]["on_disk"]:
+        ledger.append(
+            {
+                "repository": "hayes-verify",
+                "path": entry["path"],
+                "classification": entry["classification"],
+                "classification_reason": entry["classification_reason"],
+                "content_declared_status": None,
+                "read_mode": "working_tree",
+                "admitted_in_candidate_mode": bool(entry["admitted"]),
+            }
+        )
+
+    evaluator_code = candidate_sources["evaluator_code"]
+    code_entries = [evaluator_code["registry_module"], evaluator_code["package_init"]]
+    code_entries.extend(evaluator_code["family_modules"].values())
+    for entry in code_entries:
+        ledger.append(
+            {
+                "repository": "hayes-verify",
+                "path": entry["path"],
+                "classification": entry["classification"],
+                "classification_reason": entry["classification_reason"],
+                "content_declared_status": None,
+                "read_mode": "working_tree",
+                "admitted_in_candidate_mode": bool(entry["admitted"]),
+            }
+        )
+
+    seen_test_paths: set[str] = set()
+    for entries in candidate_sources["test_evidence"]["by_family"].values():
+        for entry in entries:
+            if entry["path"] in seen_test_paths:
+                continue
+            seen_test_paths.add(entry["path"])
+            info = _admission_info(
+                entry["classification"], source_path=entry["path"], mode=CANDIDATE_SHADOW_MODE
+            )
+            ledger.append(
+                {
+                    "repository": "hayes-verify",
+                    "path": entry["path"],
+                    "classification": entry["classification"],
+                    "classification_reason": entry["classification_reason"],
+                    "content_declared_status": None,
+                    "read_mode": "working_tree",
+                    "admitted_in_candidate_mode": bool(info["admitted"]),
+                }
+            )
+
+    return sorted(ledger, key=lambda entry: entry["path"])
+
+
+# ---------------------------------------------------------------------------------------------
+# Matrix (continued)
+# ---------------------------------------------------------------------------------------------
+
+
 def build_control_support_matrix(
     *,
     hayes_repository_root: Path,
     ems_repository_root: Path,
     authority_record_path: Path = AUTHORITY_RECORD_PATH,
 ) -> dict:
-    """Pure composition (given `load_matrix_sources`'s single impure call) into the published
-    matrix. There is no wall-clock timestamp, so the output is deterministic."""
+    """Pure composition (given `load_matrix_sources`'s two impure calls, one per mode) into the
+    published matrix plus its candidate shadow (D16-04). There is no wall-clock timestamp, so the
+    output is deterministic."""
     sources = load_matrix_sources(
         hayes_repository_root=hayes_repository_root,
         ems_repository_root=ems_repository_root,
@@ -1754,6 +1948,67 @@ def build_control_support_matrix(
     lifecycle_concept_fields = [
         {"concept": concept, "field": field} for concept, field in LIFECYCLE_CONCEPT_FIELDS
     ]
+
+    # D16-04: the candidate shadow pass, run only after the published rows/validation/
+    # derived_counts above are already fixed -- nothing computed below may be written into them.
+    candidate_sources = load_matrix_sources(
+        hayes_repository_root=hayes_repository_root,
+        ems_repository_root=ems_repository_root,
+        authority_record_path=authority_record_path,
+        mode=CANDIDATE_SHADOW_MODE,
+    )
+    candidate_rows = classify_control_rows(candidate_sources)
+    candidate_rows_by_id = {row["control_id"]: row for row in candidate_rows}
+    candidate_registry_path = candidate_sources["registry"]["path"]
+    rows_with_candidate = [
+        _attach_candidate_classification(
+            row,
+            candidate_rows_by_id[row["control_id"]],
+            candidate_registry_path=candidate_registry_path,
+        )
+        for row in rows
+    ]
+    draft_registry = _load_candidate_json_source(
+        CANDIDATE_DRAFT_REGISTRY_PATH, hayes_repository_root=hayes_repository_root
+    )
+    candidate_source_ledger = _build_candidate_source_ledger(candidate_sources, draft_registry)
+    candidate_derived_counts = compute_derived_counts(candidate_rows)
+    candidate_rows_with_field_diffs = sum(
+        1
+        for row in rows_with_candidate
+        if row["candidate_classification"]["candidate_field_diffs"]
+    )
+    candidate_registry_comparison = [
+        _registry_comparison_entry(
+            PUBLISHED_REGISTRY_PATH,
+            classification=sources["registry"]["classification"],
+            content_declared_status=sources["registry"].get("content_declared_status"),
+            parsed=sources["registry"]["parsed"],
+        ),
+        _registry_comparison_entry(
+            CANDIDATE_REGISTRY_PATH,
+            classification=candidate_sources["registry"]["classification"],
+            content_declared_status=candidate_sources["registry"].get("content_declared_status"),
+            parsed=candidate_sources["registry"]["parsed"],
+        ),
+        _registry_comparison_entry(
+            CANDIDATE_DRAFT_REGISTRY_PATH,
+            classification=draft_registry["classification"],
+            content_declared_status=draft_registry["content_declared_status"],
+            parsed=draft_registry["parsed"],
+        ),
+    ]
+    candidate_delta_summary = {
+        "candidate_registry_path": candidate_registry_path,
+        "candidate_demo_eligible_count": candidate_derived_counts["demo_eligible_count"],
+        "candidate_machine_ready_count": candidate_derived_counts["machine_ready_count"],
+        "candidate_machine_support_state_counts": (
+            candidate_derived_counts["machine_support_state_counts"]
+        ),
+        "candidate_rows_with_field_diffs": candidate_rows_with_field_diffs,
+        "candidate_registry_header_findings": candidate_sources["registry_header_findings"],
+        "candidate_registry_comparison": candidate_registry_comparison,
+    }
 
     try:
         relative_authority_record_path = (
@@ -1783,7 +2038,9 @@ def build_control_support_matrix(
         "lifecycle_concept_fields": lifecycle_concept_fields,
         "validation": validation,
         "derived_counts": derived_counts,
-        "rows": rows,
+        "rows": rows_with_candidate,
+        "candidate_source_ledger": candidate_source_ledger,
+        "candidate_delta_summary": candidate_delta_summary,
     }
 
 
@@ -1795,7 +2052,10 @@ def build_control_support_matrix(
 def _semantic_contradictions(matrix: dict) -> list[str]:
     """Runs in fixed order: (1) row control_ids exactly `EXPECTED_CONTROL_IDS` in order; (2)
     `validation` recomputes; (3) `derived_counts` recomputes; (4) per row, `demo_eligible`,
-    `machine_support_state` and `blocking_reason` recompute from the row's own fields."""
+    `machine_support_state` and `blocking_reason` recompute from the row's own fields; (5)
+    `candidate_delta_summary`'s three counts recompute from the rows' `candidate_classification`
+    blocks (D16-04); (6) per row, `candidate_demo_eligible` recomputes from `candidate_
+    eligibility_conditions`."""
     problems: list[str] = []
     rows = matrix.get("rows")
     if not isinstance(rows, list):
@@ -1839,6 +2099,51 @@ def _semantic_contradictions(matrix: dict) -> list[str]:
         recomputed_blocking = render_blocking_reason(conditions)
         if row.get("blocking_reason") != recomputed_blocking:
             problems.append(f"{control_id}: blocking_reason disagrees with a re-derivation")
+
+    candidate_summary = matrix.get("candidate_delta_summary")
+    if not isinstance(candidate_summary, dict):
+        problems.append("candidate_delta_summary is missing or is not an object")
+    else:
+        candidate_view = [
+            {
+                "control_id": row.get("control_id"),
+                "demo_eligible": row.get("candidate_classification", {}).get(
+                    "candidate_demo_eligible"
+                ),
+                "machine_support_state": row.get("candidate_classification", {}).get(
+                    "candidate_machine_support_state"
+                ),
+            }
+            for row in rows
+        ]
+        recomputed_candidate = compute_derived_counts(candidate_view)
+        count_field_pairs = (
+            ("demo_eligible_count", "candidate_demo_eligible_count"),
+            ("machine_ready_count", "candidate_machine_ready_count"),
+            ("machine_support_state_counts", "candidate_machine_support_state_counts"),
+        )
+        for recomputed_key, summary_key in count_field_pairs:
+            if candidate_summary.get(summary_key) != recomputed_candidate.get(recomputed_key):
+                problems.append(
+                    f"candidate_delta_summary.{summary_key} disagrees with a "
+                    f"recomputation from the rows"
+                )
+
+    for row in rows:
+        control_id = row.get("control_id")
+        candidate_block = row.get("candidate_classification")
+        if not isinstance(candidate_block, dict):
+            problems.append(f"{control_id}: candidate_classification is missing or malformed")
+            continue
+        candidate_conditions = candidate_block.get("candidate_eligibility_conditions")
+        if not isinstance(candidate_conditions, dict):
+            problems.append(f"{control_id}: candidate_eligibility_conditions is malformed")
+            continue
+        recomputed_candidate_eligible = derive_demo_eligible(candidate_conditions)
+        if candidate_block.get("candidate_demo_eligible") != recomputed_candidate_eligible:
+            problems.append(
+                f"{control_id}: candidate_demo_eligible disagrees with a re-derivation"
+            )
 
     return problems
 

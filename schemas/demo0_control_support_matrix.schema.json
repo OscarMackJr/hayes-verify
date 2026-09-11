@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://hayes-verify.local/schemas/demo0_control_support_matrix.schema.json",
   "title": "DEMO-0 published-authority control support matrix",
-  "description": "Constrains shape and encodes three governance decisions structurally. First, D16-08's ten-key eligibility_conditions map is a recorded addition beyond spec section 5's nineteen row fields (precedent D15-11), carried on every row alongside five further D16-15 concept fields (applicability_classification, evidence_sufficiency_state, machine_result_state, final_acceptance_state, evidence_promotion_state). Second, D16-15's three run-dependent concept fields are const-pinned to their single NOT_PRODUCED/NOT_PERFORMED token -- never null, never absent -- because DEMO-0 executes no run. Third, D16-13's MACHINE_READY definition (conditions 3, 4, 5, 7, 8, 9 all DEMONSTRATED) and CTRL-03's demo_eligible invariant (all ten conditions DEMONSTRATED) are both structural if/then invariants on every row, not merely asserted in prose.",
+  "description": "Constrains shape and encodes three governance decisions structurally. First, D16-08's ten-key eligibility_conditions map is a recorded addition beyond spec section 5's nineteen row fields (precedent D15-11), carried on every row alongside five further D16-15 concept fields (applicability_classification, evidence_sufficiency_state, machine_result_state, final_acceptance_state, evidence_promotion_state). Second, D16-15's three run-dependent concept fields are const-pinned to their single NOT_PRODUCED/NOT_PERFORMED token -- never null, never absent -- because DEMO-0 executes no run. Third, D16-13's MACHINE_READY definition (conditions 3, 4, 5, 7, 8, 9 all DEMONSTRATED) and CTRL-03's demo_eligible invariant (all ten conditions DEMONSTRATED) are both structural if/then invariants on every row, not merely asserted in prose. Fourth (D16-04), every row also carries a candidate_classification block -- the same classifier run a second time with the untracked Hayes candidate set admitted -- whose every key, and every top-level key the candidate pass adds (candidate_source_ledger, candidate_delta_summary), is structurally constrained to start with candidate_ (propertyNames pattern), so an unprefixed candidate-side key is a schema violation, not merely a prose violation.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -16,7 +16,9 @@
     "lifecycle_concept_fields",
     "validation",
     "derived_counts",
-    "rows"
+    "rows",
+    "candidate_source_ledger",
+    "candidate_delta_summary"
   ],
   "properties": {
     "schema_version": { "const": "1.0.0" },
@@ -142,7 +144,12 @@
       "minItems": 80,
       "maxItems": 80,
       "items": { "$ref": "#/$defs/control_row" }
-    }
+    },
+    "candidate_source_ledger": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/candidate_ledger_entry" }
+    },
+    "candidate_delta_summary": { "$ref": "#/$defs/candidate_delta_summary" }
   },
   "$defs": {
     "condition_result": {
@@ -302,7 +309,8 @@
         "evidence_sufficiency_state",
         "machine_result_state",
         "final_acceptance_state",
-        "evidence_promotion_state"
+        "evidence_promotion_state",
+        "candidate_classification"
       ],
       "properties": {
         "control_id": {
@@ -375,7 +383,8 @@
         },
         "machine_result_state": { "const": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN" },
         "final_acceptance_state": { "const": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN" },
-        "evidence_promotion_state": { "const": "EVIDENCE_PROMOTION_NOT_PERFORMED_NO_RUN" }
+        "evidence_promotion_state": { "const": "EVIDENCE_PROMOTION_NOT_PERFORMED_NO_RUN" },
+        "candidate_classification": { "$ref": "#/$defs/candidate_block" }
       },
       "allOf": [
         {
@@ -436,6 +445,180 @@
           }
         }
       ]
+    },
+    "candidate_ledger_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "repository",
+        "path",
+        "classification",
+        "classification_reason",
+        "content_declared_status",
+        "read_mode",
+        "admitted_in_candidate_mode"
+      ],
+      "properties": {
+        "repository": { "const": "hayes-verify" },
+        "path": { "type": "string", "minLength": 1 },
+        "classification": { "enum": ["PUBLISHED", "CANDIDATE", "ACTIVATED", "UNRESOLVED"] },
+        "classification_reason": {
+          "enum": [
+            "SOURCE_READ_FAILED",
+            "SOURCE_PATH_ABSENT",
+            "SOURCE_PATH_GITIGNORED",
+            "SOURCE_DRAFT_NAMED",
+            "SOURCE_UNTRACKED",
+            "SOURCE_TRACKED_BUT_MODIFIED",
+            "SOURCE_COMMITTED_AND_CLEAN",
+            "SOURCE_ACTIVATED_BY_PUBLISHED_RECORD"
+          ]
+        },
+        "content_declared_status": { "type": ["string", "null"] },
+        "read_mode": { "const": "working_tree" },
+        "admitted_in_candidate_mode": { "type": "boolean" }
+      }
+    },
+    "candidate_delta_summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "propertyNames": { "pattern": "^candidate_" },
+      "required": [
+        "candidate_registry_path",
+        "candidate_demo_eligible_count",
+        "candidate_machine_ready_count",
+        "candidate_machine_support_state_counts",
+        "candidate_rows_with_field_diffs",
+        "candidate_registry_header_findings",
+        "candidate_registry_comparison"
+      ],
+      "properties": {
+        "candidate_registry_path": { "const": "registry/wave2d_evaluator_registry_v1_8.json" },
+        "candidate_demo_eligible_count": { "type": "integer", "minimum": 0, "maximum": 80 },
+        "candidate_machine_ready_count": { "type": "integer", "minimum": 0, "maximum": 80 },
+        "candidate_machine_support_state_counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "AUTHORITY_GAP",
+            "UNSUPPORTED",
+            "EVALUATOR_GAP",
+            "COLLECTOR_GAP",
+            "RUNTIME_ROUTE_GAP",
+            "DETECTOR_QUALITY_GAP",
+            "HUMAN_REVIEW_REQUIRED",
+            "PARTIAL",
+            "MACHINE_READY"
+          ],
+          "properties": {
+            "AUTHORITY_GAP": { "type": "integer", "minimum": 0 },
+            "UNSUPPORTED": { "type": "integer", "minimum": 0 },
+            "EVALUATOR_GAP": { "type": "integer", "minimum": 0 },
+            "COLLECTOR_GAP": { "type": "integer", "minimum": 0 },
+            "RUNTIME_ROUTE_GAP": { "type": "integer", "minimum": 0 },
+            "DETECTOR_QUALITY_GAP": { "type": "integer", "minimum": 0 },
+            "HUMAN_REVIEW_REQUIRED": { "type": "integer", "minimum": 0 },
+            "PARTIAL": { "type": "integer", "minimum": 0 },
+            "MACHINE_READY": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "candidate_rows_with_field_diffs": { "type": "integer", "minimum": 0, "maximum": 80 },
+        "candidate_registry_header_findings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["source_path", "field", "header_value", "row_count"],
+            "properties": {
+              "source_path": { "type": "string", "minLength": 1 },
+              "field": { "type": "string", "minLength": 1 },
+              "header_value": { "type": ["integer", "null"] },
+              "row_count": { "type": "integer", "minimum": 0 }
+            }
+          }
+        },
+        "candidate_registry_comparison": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path", "classification", "content_declared_status", "supported_row_count"],
+            "properties": {
+              "path": { "type": "string", "minLength": 1 },
+              "classification": { "enum": ["PUBLISHED", "CANDIDATE", "ACTIVATED", "UNRESOLVED"] },
+              "content_declared_status": { "type": ["string", "null"] },
+              "supported_row_count": { "type": "integer", "minimum": 0 }
+            }
+          }
+        }
+      }
+    },
+    "candidate_block": {
+      "type": "object",
+      "additionalProperties": false,
+      "propertyNames": { "pattern": "^candidate_" },
+      "required": [
+        "candidate_registry_path",
+        "candidate_machine_support_state",
+        "candidate_demo_eligible",
+        "candidate_blocking_reason",
+        "candidate_eligibility_conditions",
+        "candidate_requires_human_review",
+        "candidate_field_diffs"
+      ],
+      "properties": {
+        "candidate_registry_path": { "const": "registry/wave2d_evaluator_registry_v1_8.json" },
+        "candidate_machine_support_state": {
+          "enum": [
+            "AUTHORITY_GAP",
+            "UNSUPPORTED",
+            "EVALUATOR_GAP",
+            "COLLECTOR_GAP",
+            "RUNTIME_ROUTE_GAP",
+            "DETECTOR_QUALITY_GAP",
+            "HUMAN_REVIEW_REQUIRED",
+            "PARTIAL",
+            "MACHINE_READY"
+          ]
+        },
+        "candidate_demo_eligible": { "type": "boolean" },
+        "candidate_blocking_reason": { "type": ["string", "null"] },
+        "candidate_eligibility_conditions": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"],
+          "properties": {
+            "1": { "$ref": "#/$defs/condition_result" },
+            "2": { "$ref": "#/$defs/condition_result" },
+            "3": { "$ref": "#/$defs/condition_result" },
+            "4": { "$ref": "#/$defs/condition_result" },
+            "5": { "$ref": "#/$defs/condition_result" },
+            "6": { "$ref": "#/$defs/condition_result" },
+            "7": { "$ref": "#/$defs/condition_result" },
+            "8": { "$ref": "#/$defs/condition_result" },
+            "9": { "$ref": "#/$defs/condition_result" },
+            "10": { "$ref": "#/$defs/condition_result" }
+          }
+        },
+        "candidate_requires_human_review": {
+          "enum": ["HUMAN_REVIEW_REQUIRED", "HUMAN_REVIEW_REQUIREMENT_UNDETERMINED"]
+        },
+        "candidate_field_diffs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["field", "published_value", "candidate_value"],
+            "properties": {
+              "field": { "type": "string", "minLength": 1 },
+              "published_value": {},
+              "candidate_value": {}
+            }
+          }
+        }
+      }
     }
   }
 }

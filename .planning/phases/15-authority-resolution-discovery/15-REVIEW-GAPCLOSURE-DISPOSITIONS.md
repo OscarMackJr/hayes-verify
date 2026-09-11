@@ -119,6 +119,80 @@ standalone document with its own distinct ID prefix -- never to a re-review of `
 and `test_the_gap_closure_review_is_byte_unchanged_since_its_commit` both enforce this going
 forward.
 
+## Round-2 full-suite run
+
+**Task 1's ruling.** The developer authorised the run in a genuine turn, through the
+orchestrator's own `AskUserQuestion` in this session, on 2026-09-10 -- presented after gap-closure
+round 2 (plans `15-18`..`15-26`) was verified and ticked at `f5a45f2fa3`, with this plan's
+what-built / how-to-verify text quoted verbatim in the orchestrator's message. The developer's
+reply, verbatim: "authorise round-2 full-suite run" -- selecting the option text "Exactly one
+backgrounded run (8.5-30 min), launched only after two zero-python-process checks. Acceptance:
+failed set exactly RED-2 + RED-3; passed = collected - 2; passed = 1362 + N (N = measured demo0
+collect count). Any other failure is recorded verbatim and reported as a gap, not fixed. No retry
+is covered." This is not a relayed authorisation -- it is a genuine developer turn in this
+session, recorded here by reference per `CLAUDE.md` § "Human checkpoints": the ruling was given by
+the developer, not by any agent, and is recorded exactly as given, covering exactly one run, no
+retry.
+
+**The command** (venv interpreter, never bare `python`, T-1-28), backgrounded per the plan's own
+notes (measured runtime range in this tree: 8.5-30 minutes; the Bash tool's foreground cap is 10
+minutes):
+
+```
+./.venv/Scripts/python.exe -m pytest -q -rf --basetemp=.pytest-temp
+```
+
+**Pre-launch process check (T-15-246).** `tasklist 2>/dev/null | grep -ic python`, run once before
+collect-only and again immediately before the backgrounded launch -- both printed `0`:
+
+- Before collect-only: `0`
+- Immediately before launch: `0`
+
+**Collect-only total (whole suite, run before the full run):** `1554 tests collected in 1.36s`.
+
+**The verbatim final summary line:**
+
+```
+2 failed, 1552 passed in 322.35s (0:05:22)
+```
+
+**The failed node IDs, verbatim:**
+
+```
+FAILED tests/test_governance_coverage_phase_fourteen_checkpoint.py::test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries
+FAILED tests/test_governance_gate_mutation_kills.py::test_the_mutation_harness_is_not_vacuous_and_restores_every_module
+```
+
+**Reconciliation.** The failed set is exactly `{RED-2, RED-3}` -- the D2 accepted residual named in
+this plan's own `<interfaces>` block, never re-opened by this run. Two independent arithmetic paths
+agree:
+
+- Whole-suite: `passed == collected - 2` -> `1554 - 2 == 1552`. Holds.
+- Scoped: `passed == 1362 + N`, where `N` is a separate, targeted `--collect-only` count of
+  `tests/test_demo0_*.py` alone (run after the full-suite process had fully exited, `tasklist`
+  confirmed `0` immediately before it), giving `190 tests collected in 0.47s`. `1362 + 190 ==
+  1552`. Holds.
+
+No failure other than RED-2/RED-3 appeared.
+
+**Post-run environment checks, all confirmed unchanged from before the run:**
+
+- `tasklist 2>/dev/null | grep -ic python` immediately after the run exited: `0`.
+- Protected-worktree baseline: `7` modified tracked / `255` untracked, both before and after.
+- Wave 2D fingerprint (the seven named paths, `git diff | git hash-object --stdin`):
+  `e3f9c8934335cc865d929552b411ff96fc5b343e`, equal to plan start and to every prior gap-closure
+  plan in this wave (round 1 and round 2 alike).
+- `../ems/.git/index`: `94516` bytes, sha256 prefix `49f71b301fef23b9` -- unchanged from the
+  orchestrator's own baseline and from round one's own run. This run never touched `../ems`
+  directly; the suite's own `../ems`-reading tests are all read-only per CR-01's own fix (plan
+  `15-10`), and this measurement is the evidence, not an assumption.
+
+**Standing evidence updated.** Phase 15's full-suite evidence is now this run --
+`2 failed, 1552 passed in 322.35s`, both failures the D2 accepted residual -- superseding plan
+`15-17`'s `2 failed, 1509 passed in 229.55s` as the most recent full-suite confirmation. This run's
+own budget covered exactly one run, spent by this section; no further run is authorised by this
+record.
+
 ---
 *Phase: 15-authority-resolution-discovery*
 *Written: 2026-09-10*

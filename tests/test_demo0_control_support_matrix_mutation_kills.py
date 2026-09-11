@@ -1,16 +1,24 @@
-"""Mutation-kill proof for D16-07's rename/absence arm, CTRL-03's two inversions, and every
-live-uniform condition arm (Phase 16, D16-07, D16-08, D16-09, D16-13, CTRL-03, ROADMAP SC2).
+"""Mutation-kill proof for D16-07's rename/absence arm, CTRL-03's two inversions, every
+live-uniform condition arm, and D16-04's candidate-isolation invariant (Phase 16, D16-07, D16-08,
+D16-09, D16-13, D16-04, CTRL-03, ROADMAP SC2).
 
-Six named mutants, M16-01..M16-06. M16-01 and M16-02 (kind "input") swap the ONE impure module
+Eight named mutants, M16-01..M16-08. M16-01 and M16-02 (kind "input") swap the ONE impure module
 attribute `hayes_verify.demo0_control_support_matrix.load_matrix_sources` for a wrapper that
 returns a corrupted deep copy of the real, once-loaded sources -- never a fixture file on disk, so
 the sweep performs one file read total (the module-scope `_REAL_SOURCES` load) and no mutant can
-leak past its own `apply_mutant` context into a later test in this same session. M16-03..M16-06
-(kind "code") instead swap one evaluator or derivation function for a named defect.
+leak past its own `apply_mutant` context into a later test in this same session. M16-03..M16-08
+(kind "code") instead swap one evaluator or derivation function for a named defect. M16-07 and
+M16-08 (plan 16-04) are the two leak mutants D16-04's isolation test polices: M16-07 swaps
+`_attach_candidate_classification` for a defect that overwrites a published field with a candidate
+value; M16-08 swaps `compute_derived_counts` for a defect that lets a row's own
+`candidate_classification.candidate_demo_eligible` leak into a published count.
 
 Reproduces `tests/test_demo0_population_gate_mutation_kills.py`'s harness shape fresh
 (`apply_mutant`, the frozen `Mutant` dataclass, a parsed-and-pinned Markdown ledger) -- never
 imported, per that file's own sweep-and-scope convention (the two module surfaces share no code).
+M16-07 and M16-08's killer, `test_candidate_isolation_holds`, is imported by basename from
+`tests/test_demo0_control_support_matrix.py` (never re-defined here), because the kill harness
+calls it in-process the same way it calls every other killer.
 
 Every killer obtains its sources by calling `m.load_matrix_sources(...)` at call time -- never
 bound at import time -- so a mutant swapping that attribute is picked up by the killer without the
@@ -32,6 +40,7 @@ from pathlib import Path
 from typing import Final
 
 import pytest
+import test_demo0_control_support_matrix as unit_tests  # imported by basename, tests/ on sys.path
 
 from hayes_verify import demo0_control_support_matrix as m
 
@@ -400,6 +409,47 @@ def _defect_eligible_ignores_condition_three(conditions: dict) -> bool:
     return True
 
 
+# ---- D16-04's two leak mutants, killed by test_candidate_isolation_holds -----------------------
+#
+# Both defects call through to the ORIGINAL (pre-swap) function, captured here at module import
+# time -- before either mutant is ever applied -- so a defect calling `m.<attribute>` from inside
+# its own body can never recurse into itself once `apply_mutant` has swapped that same attribute.
+
+_ORIGINAL_ATTACH_CANDIDATE_CLASSIFICATION: Final = m._attach_candidate_classification
+_ORIGINAL_COMPUTE_DERIVED_COUNTS: Final = m.compute_derived_counts
+
+
+def _defect_attach_overwrites_published_fields(
+    published_row: dict, candidate_row: dict, *, candidate_registry_path: str
+) -> dict:
+    """M16-07: `_attach_candidate_classification` replaced by a defect that calls through to the
+    real function and then ALSO overwrites the published `machine_support_state` and
+    `demo_eligible` with the candidate row's own values -- exactly the leak
+    `test_candidate_isolation_holds` (T-16-20) exists to catch."""
+    merged = _ORIGINAL_ATTACH_CANDIDATE_CLASSIFICATION(
+        published_row, candidate_row, candidate_registry_path=candidate_registry_path
+    )
+    merged["machine_support_state"] = candidate_row["machine_support_state"]
+    merged["demo_eligible"] = candidate_row["demo_eligible"]
+    return merged
+
+
+def _defect_derived_counts_leaks_candidate_eligibility(rows: list) -> dict:
+    """M16-08: `compute_derived_counts` replaced by a defect that substitutes a row's own
+    `candidate_classification.candidate_demo_eligible` (when present) for its `demo_eligible`
+    before counting -- letting a candidate value leak into a published count."""
+    leaking_rows = []
+    for row in rows:
+        candidate_block = row.get("candidate_classification") if isinstance(row, dict) else None
+        if isinstance(candidate_block, dict) and "candidate_demo_eligible" in candidate_block:
+            leaking_row = dict(row)
+            leaking_row["demo_eligible"] = candidate_block["candidate_demo_eligible"]
+            leaking_rows.append(leaking_row)
+        else:
+            leaking_rows.append(row)
+    return _ORIGINAL_COMPUTE_DERIVED_COUNTS(leaking_rows)
+
+
 # ---- The registry ------------------------------------------------------------------------------
 
 _MUTANTS: Final[tuple[Mutant, ...]] = (
@@ -451,6 +501,22 @@ _MUTANTS: Final[tuple[Mutant, ...]] = (
         message_substring="demo_eligible",
         kind="code",
     ),
+    Mutant(
+        mutant_id="M16-07",
+        attribute="_attach_candidate_classification",
+        replacement=_defect_attach_overwrites_published_fields,
+        killer="test_candidate_isolation_holds",
+        message_substring="published field",
+        kind="code",
+    ),
+    Mutant(
+        mutant_id="M16-08",
+        attribute="compute_derived_counts",
+        replacement=_defect_derived_counts_leaks_candidate_eligibility,
+        killer="test_candidate_isolation_holds",
+        message_substring="published field",
+        kind="code",
+    ),
 )
 
 _KILLERS: Final[dict[str, Callable]] = {
@@ -461,6 +527,7 @@ _KILLERS: Final[dict[str, Callable]] = {
     "test_eligibility_inversion_no_evidence_authority": (
         test_eligibility_inversion_no_evidence_authority
     ),
+    "test_candidate_isolation_holds": unit_tests.test_candidate_isolation_holds,
 }
 
 

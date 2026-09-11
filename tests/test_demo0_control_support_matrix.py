@@ -19,6 +19,7 @@ import functools
 import itertools
 import json
 import unicodedata
+import unittest.mock
 from pathlib import Path
 
 import pytest
@@ -27,8 +28,9 @@ from jsonschema import Draft202012Validator
 
 from hayes_verify import demo0_component_discovery
 from hayes_verify import demo0_control_support_matrix as m
-from hayes_verify.demo0_git_reader import read_blob_bytes_at
+from hayes_verify.demo0_git_reader import path_git_state, read_blob_bytes_at
 from hayes_verify.demo0_population_gate import EXPECTED_CONTROL_IDS
+from hayes_verify.demo0_source_classifier import classify_from_git_state
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 EMS_ROOT = REPO_ROOT.parent / "ems"
@@ -968,3 +970,283 @@ def test_matrix_module_does_not_perturb_phase_fifteen_component_discovery() -> N
             live_component["discovered_paths"],
             recorded["discovered_paths"],
         )
+
+
+# ---------------------------------------------------------------------------------------------
+# D16-04: the candidate shadow pass -- isolation is the headline control (T-16-20, plan 16-04)
+# ---------------------------------------------------------------------------------------------
+
+
+def _make_candidate_maximally_favourable(sources: dict) -> None:
+    """Edits a `CANDIDATE_SHADOW_MODE` `sources` dict in place so every candidate-side input is
+    maximally favourable, for every control: catalog rows APPROVED; authority entries non-archive
+    and without APPLICABILITY_UNRESOLVED treatment; scope registry equal to the catalog; every
+    registry row supported and IMPLEMENTED under a consistent header; every evaluator-code entry
+    admitted and existing; one complete admitted rules entry per control for its family; and one
+    admitted test module per family whose names match conditions 7-10. Mirrors the shape of
+    `tests/test_demo0_control_support_matrix_mutation_kills.py::_all_green_sources`, generalised
+    from one control to every control this sources dict carries."""
+    catalog_path = m.PUBLISHED_EMS_SOURCE_PATHS[0]
+    scope_registry_path = m.PUBLISHED_EMS_SOURCE_PATHS[2]
+    archive_path = m.PUBLISHED_EMS_SOURCE_PATHS[3]
+
+    catalog_entries = {
+        entry["control_id"]: entry
+        for entry in sources["ems_sources"][catalog_path]["parsed"]["controls"]
+        if isinstance(entry, dict)
+    }
+    scope_registry_entries = {
+        entry["control_id"]: entry
+        for entry in sources["ems_sources"][scope_registry_path]["parsed"]["controls"]
+        if isinstance(entry, dict)
+    }
+    archive_entries = {
+        entry["control_id"]: entry
+        for entry in sources["ems_sources"][archive_path]["parsed"]["controls"]
+        if isinstance(entry, dict)
+    }
+
+    for control_id, catalog_entry in catalog_entries.items():
+        catalog_entry["classification_status"] = "APPROVED"
+        archive_entry = archive_entries.get(control_id)
+        if archive_entry is not None:
+            archive_entry["assessment_semantics"] = "CURRENT_POLICY"
+            archive_entry["classification_unknown_treatment"] = "APPLICABILITY_RESOLVED_BY_POLICY"
+        scope_entry = scope_registry_entries.get(control_id)
+        if scope_entry is not None:
+            scope_entry["scope"] = catalog_entry.get("scope")
+            scope_entry["evidence_authority"] = catalog_entry.get("evidence_authority")
+
+    registry_parsed = sources["registry"]["parsed"]
+    registry_controls = registry_parsed.get("controls")
+    families: list[str] = []
+    if isinstance(registry_controls, dict):
+        row_counts: dict[str, int] = {}
+        for row in registry_controls.values():
+            if isinstance(row, dict):
+                row["supported"] = True
+                row["implementation_state"] = "IMPLEMENTED"
+                row_counts["IMPLEMENTED"] = row_counts.get("IMPLEMENTED", 0) + 1
+        registry_parsed["implementation_state_counts"] = row_counts
+        sources["registry_header_findings"] = m.registry_header_findings(
+            registry_parsed, source_path=sources["registry"]["path"]
+        )
+        families = sorted(
+            {
+                row.get("family")
+                for row in registry_controls.values()
+                if isinstance(row, dict) and isinstance(row.get("family"), str)
+            }
+        )
+
+    def _admit(entry: dict) -> None:
+        entry["admitted"] = True
+        entry["classification"] = m.PUBLISHED
+        entry["refusal_reason"] = None
+        entry["exists"] = True
+
+    evaluator_code = sources["evaluator_code"]
+    _admit(evaluator_code["registry_module"])
+    _admit(evaluator_code["package_init"])
+    for entry in evaluator_code["family_modules"].values():
+        _admit(entry)
+
+    for family in families:
+        control_ids_for_family = [
+            control_id
+            for control_id, row in registry_controls.items()
+            if isinstance(row, dict) and row.get("family") == family
+        ]
+        sources["rules_files"]["by_family"][family] = {
+            "path": f"registry/{family}_rules.json",
+            "classification": m.PUBLISHED,
+            "classification_reason": "synthetic",
+            "admitted": True,
+            "refusal_reason": None,
+            "parsed": {
+                "rules": {
+                    control_id: {"supported": True, "evidence_type": "X", "checks": [{"type": "t"}]}
+                    for control_id in control_ids_for_family
+                }
+            },
+        }
+        sources["test_evidence"]["by_family"][family] = [
+            {
+                "path": f"tests/test_synthetic_{family}_evaluator.py",
+                "classification": m.PUBLISHED,
+                "classification_reason": "synthetic",
+                "admitted": True,
+                "test_names": [
+                    "test_fails_closed_on_missing_input",
+                    "test_provenance_is_recorded",
+                    "test_never_pass_when_unsupported",
+                    "test_explanation_is_rendered",
+                ],
+            }
+        ]
+
+
+def test_candidate_isolation_holds() -> None:
+    """D16-04's headline control (T-16-20). Takes zero arguments -- the mutation-kill harness
+    (`tests/test_demo0_control_support_matrix_mutation_kills.py`) calls this in-process under
+    M16-07 and M16-08. Uses `unittest.mock.patch.object` context managers, never the `monkeypatch`
+    fixture, since this function accepts no fixture arguments.
+
+    Build A over the real inputs; build B with every candidate input made maximally favourable
+    (`_make_candidate_maximally_favourable`) and `_evaluate_target_technology_condition` replaced
+    by a mode-aware function that is DEMONSTRATED only in candidate mode -- so candidate
+    eligibility can actually change, making a leak of it visible. Every published field, on every
+    row and at the top level, must stay identical between A and B."""
+    matrix_a = m.build_control_support_matrix(
+        hayes_repository_root=REPO_ROOT,
+        ems_repository_root=EMS_ROOT,
+        authority_record_path=AUTHORITY_RECORD_PATH,
+    )
+
+    original_load_matrix_sources = m.load_matrix_sources
+    original_target_technology_condition = m._evaluate_target_technology_condition
+
+    def favourable_load_matrix_sources(**kwargs: object) -> dict:
+        loaded = original_load_matrix_sources(**kwargs)
+        if kwargs.get("mode") != m.CANDIDATE_SHADOW_MODE:
+            return loaded
+        loaded = copy.deepcopy(loaded)
+        _make_candidate_maximally_favourable(loaded)
+        return loaded
+
+    def mode_aware_target_technology_condition(control_id: str, sources: dict) -> dict:
+        if sources.get("mode") == m.CANDIDATE_SHADOW_MODE:
+            return {
+                "status": m.DEMONSTRATED,
+                "reason_codes": [m.TARGET_CLASS_UNDEFINED],
+                "evidence": ["test_candidate_isolation_holds: candidate-mode-only override"],
+            }
+        return original_target_technology_condition(control_id, sources)
+
+    with (
+        unittest.mock.patch.object(m, "load_matrix_sources", favourable_load_matrix_sources),
+        unittest.mock.patch.object(
+            m, "_evaluate_target_technology_condition", mode_aware_target_technology_condition
+        ),
+    ):
+        matrix_b = m.build_control_support_matrix(
+            hayes_repository_root=REPO_ROOT,
+            ems_repository_root=EMS_ROOT,
+            authority_record_path=AUTHORITY_RECORD_PATH,
+        )
+
+    rows_a_by_id = {row["control_id"]: row for row in matrix_a["rows"]}
+    rows_b_by_id = {row["control_id"]: row for row in matrix_b["rows"]}
+    for control_id, row_a in rows_a_by_id.items():
+        row_b = rows_b_by_id[control_id]
+        for key in row_a:
+            if key == "candidate_classification":
+                continue
+            assert row_a[key] == row_b[key], (
+                f"published field {key} of {control_id} changed with candidate inputs"
+            )
+
+    for key in matrix_a:
+        if key.startswith("candidate_") or key == "rows":
+            continue
+        assert matrix_a[key] == matrix_b[key], (
+            f"published field {key} changed with candidate inputs"
+        )
+
+    # Strengthening beyond the per-row/top-level comparison above: compute_derived_counts must
+    # produce the identical published derived_counts whether or not the rows it is fed happen to
+    # carry a candidate_classification key -- the exact channel M16-08's defect attacks.
+    recomputed_published_counts = m.compute_derived_counts(matrix_b["rows"])
+    assert recomputed_published_counts == matrix_b["derived_counts"], (
+        "published field derived_counts changed with candidate inputs -- "
+        f"recomputed={recomputed_published_counts} stored={matrix_b['derived_counts']}"
+    )
+
+    eligible_a = matrix_a["candidate_delta_summary"]["candidate_demo_eligible_count"]
+    eligible_b = matrix_b["candidate_delta_summary"]["candidate_demo_eligible_count"]
+    assert eligible_b > eligible_a, (
+        f"candidate_demo_eligible_count did not increase under favourable candidate inputs "
+        f"(A={eligible_a}, B={eligible_b})"
+    )
+    any_candidate_diff = any(
+        rows_a_by_id[control_id]["candidate_classification"]
+        != rows_b_by_id[control_id]["candidate_classification"]
+        for control_id in rows_a_by_id
+    )
+    assert any_candidate_diff, "no row's candidate_classification block differed between A and B"
+
+
+def test_candidate_reads_are_labelled_working_tree() -> None:
+    """RESEARCH Pitfall 7 (T-16-21): candidate content is read from the working tree, never
+    treated as pinned authority. Every `candidate_source_ledger` entry says so explicitly; the
+    published ledger's own registry entry, read from a committed blob, says otherwise."""
+    matrix = _committed_matrix()
+    assert matrix["candidate_source_ledger"], "candidate_source_ledger is empty"
+    for entry in matrix["candidate_source_ledger"]:
+        assert entry["read_mode"] == "working_tree", entry
+
+    published_registry_entries = [
+        entry
+        for entry in matrix["published_source_ledger"]
+        if entry["path"] == m.PUBLISHED_REGISTRY_PATH
+    ]
+    assert len(published_registry_entries) == 1, published_registry_entries
+    assert published_registry_entries[0]["read_mode"] == "blob", published_registry_entries[0]
+
+
+def test_the_candidate_ledger_is_classified_by_the_shared_classifier() -> None:
+    """Edge CTRL-05 adjacency (T-16-23): no second classifier exists for candidate paths -- every
+    `candidate_source_ledger` entry's classification matches an in-test call through the exact
+    same two functions (`path_git_state` + `classify_from_git_state`) the module itself uses, and
+    the ledger is sorted by path."""
+    matrix = _committed_matrix()
+    ledger = matrix["candidate_source_ledger"]
+    assert ledger, "candidate_source_ledger is empty"
+
+    paths = [entry["path"] for entry in ledger]
+    assert paths == sorted(paths), "candidate_source_ledger is not sorted by path"
+
+    for entry in ledger:
+        git_state = path_git_state(entry["path"], repository_root=REPO_ROOT)
+        expected = classify_from_git_state(entry["path"], git_state)
+        assert entry["classification"] == expected["classification"], entry
+        assert entry["classification_reason"] == expected["reason"], entry
+
+
+def test_candidate_field_diffs_follow_declared_field_order() -> None:
+    """Edge CTRL-05 ordering (D16-04): `candidate_field_diffs` lists a subsequence of
+    `SPEC_ROW_FIELDS + RECORDED_ROW_ADDITIONS` in that declared order, and equals an in-test
+    recomputation from a fresh candidate-mode `classify_control_rows` pass -- not merely the
+    committed artifact's own numbers echoed back."""
+    candidate_sources = m.load_matrix_sources(
+        hayes_repository_root=REPO_ROOT,
+        ems_repository_root=EMS_ROOT,
+        authority_record_path=AUTHORITY_RECORD_PATH,
+        mode=m.CANDIDATE_SHADOW_MODE,
+    )
+    candidate_rows_by_id = {
+        row["control_id"]: row for row in m.classify_control_rows(candidate_sources)
+    }
+    expected_field_order = tuple(
+        field for field in m.SPEC_ROW_FIELDS + m.RECORDED_ROW_ADDITIONS if field != "control_id"
+    )
+
+    for row in _committed_matrix()["rows"]:
+        control_id = row["control_id"]
+        candidate_row = candidate_rows_by_id[control_id]
+        field_diffs = row["candidate_classification"]["candidate_field_diffs"]
+
+        diff_fields = [diff["field"] for diff in field_diffs]
+        filtered_order = [field for field in expected_field_order if field in diff_fields]
+        assert diff_fields == filtered_order, (control_id, diff_fields, filtered_order)
+
+        recomputed_diffs = [
+            {
+                "field": field,
+                "published_value": row.get(field),
+                "candidate_value": candidate_row.get(field),
+            }
+            for field in expected_field_order
+            if row.get(field) != candidate_row.get(field)
+        ]
+        assert field_diffs == recomputed_diffs, control_id

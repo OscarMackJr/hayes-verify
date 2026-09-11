@@ -206,3 +206,82 @@ Verbatim output:
 
 **Not edited after capture.** Every command and output above is pasted verbatim from the run that
 produced it, per the 15-RED-OBSERVATIONS convention this file's own opening paragraph follows.
+
+## Plan 16-04 Task 2 -- D16-04 candidate isolation
+
+**Why this record exists.** D16-04 requires `test_candidate_isolation_holds` (T-16-20) to be
+observed RED against two independent leak defects before it is trusted: M16-07 (a defect inside
+`_attach_candidate_classification` that overwrites a published field with the candidate row's own
+value) and M16-08 (a defect inside `compute_derived_counts` that lets a row's own
+`candidate_classification.candidate_demo_eligible` leak into a published count). Both mutants are
+killed by the same control, `test_candidate_isolation_holds`
+(`tests/test_demo0_control_support_matrix.py`), imported by basename into
+`tests/test_demo0_control_support_matrix_mutation_kills.py`.
+
+**Step 1 -- collect-only, `-k candidate_isolation` (exactly one test selected):**
+
+```
+./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_control_support_matrix.py -k candidate_isolation --collect-only --basetemp=.pytest-temp
+```
+
+Verbatim output:
+
+```
+tests/test_demo0_control_support_matrix.py::test_candidate_isolation_holds
+
+1/36 tests collected (35 deselected) in 0.16s
+```
+
+**Step 2 -- `observe_red` for each of M16-07 and M16-08, run individually, verbatim.**
+
+`./.venv/Scripts/python.exe -c "import sys; sys.path.insert(0,'tests'); import test_demo0_control_support_matrix_mutation_kills as k; k.observe_red('M16-07')"; echo "EXIT=$?"`
+
+```
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+  File "C:\temp\standars\hayes-verify\tests\test_demo0_control_support_matrix_mutation_kills.py", line 613, in observe_red
+    killer()
+  File "C:\temp\standars\hayes-verify\tests\test_demo0_control_support_matrix.py", line 1145, in test_candidate_isolation_holds
+    assert row_a[key] == row_b[key], (
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: published field machine_support_state of EMS-CTRL-001 changed with candidate inputs
+EXIT=1
+```
+
+`./.venv/Scripts/python.exe -c "import sys; sys.path.insert(0,'tests'); import test_demo0_control_support_matrix_mutation_kills as k; k.observe_red('M16-08')"; echo "EXIT=$?"`
+
+```
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+  File "C:\temp\standars\hayes-verify\tests\test_demo0_control_support_matrix_mutation_kills.py", line 613, in observe_red
+    killer()
+  File "C:\temp\standars\hayes-verify\tests\test_demo0_control_support_matrix.py", line 1160, in test_candidate_isolation_holds
+    assert recomputed_published_counts == matrix_b["derived_counts"], (
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: published field derived_counts changed with candidate inputs -- recomputed={'demo_eligible_count': 80, 'machine_ready_count': 0, 'machine_support_state_counts': {'AUTHORITY_GAP': 35, 'UNSUPPORTED': 41, 'EVALUATOR_GAP': 0, 'COLLECTOR_GAP': 0, 'RUNTIME_ROUTE_GAP': 0, 'DETECTOR_QUALITY_GAP': 0, 'HUMAN_REVIEW_REQUIRED': 4, 'PARTIAL': 0, 'MACHINE_READY': 0}, 'demo_eligible_control_ids': ['EMS-CTRL-001', 'EMS-CTRL-002', 'EMS-CTRL-003', 'EMS-CTRL-004', 'EMS-CTRL-005', 'EMS-CTRL-006', 'EMS-CTRL-007', 'EMS-CTRL-008', 'EMS-CTRL-009', 'EMS-CTRL-010', 'EMS-CTRL-011', 'EMS-CTRL-012', 'EMS-CTRL-013', 'EMS-CTRL-014', 'EMS-CTRL-015', 'EMS-CTRL-016', 'EMS-CTRL-017', 'EMS-CTRL-018', 'EMS-CTRL-019', 'EMS-CTRL-020', 'EMS-CTRL-021', 'EMS-CTRL-022', 'EMS-CTRL-023', 'EMS-CTRL-024', 'EMS-CTRL-025', 'EMS-CTRL-026', 'EMS-CTRL-027', 'EMS-CTRL-028', 'EMS-CTRL-029', 'EMS-CTRL-030', 'EMS-CTRL-031', 'EMS-CTRL-032', 'EMS-CTRL-033', 'EMS-CTRL-034', 'EMS-CTRL-035', 'EMS-CTRL-036', 'EMS-CTRL-037', 'EMS-CTRL-038', 'EMS-CTRL-039', 'EMS-CTRL-040', 'EMS-CTRL-041', 'EMS-CTRL-042', 'EMS-CTRL-043', 'EMS-CTRL-044', 'EMS-CTRL-045', 'EMS-CTRL-046', 'EMS-CTRL-047', 'EMS-CTRL-048', 'EMS-CTRL-049', 'EMS-CTRL-050', 'EMS-CTRL-051', 'EMS-CTRL-052', 'EMS-CTRL-053', 'EMS-CTRL-054', 'EMS-CTRL-055', 'EMS-CTRL-056', 'EMS-CTRL-057', 'EMS-CTRL-058', 'EMS-CTRL-059', 'EMS-CTRL-060', 'EMS-CTRL-061', 'EMS-CTRL-062', 'EMS-CTRL-063', 'EMS-CTRL-064', 'EMS-CTRL-065', 'EMS-CTRL-066', 'EMS-CTRL-067', 'EMS-CTRL-068', 'EMS-CTRL-069', 'EMS-CTRL-070', 'EMS-CTRL-071', 'EMS-CTRL-072', 'EMS-CTRL-073', 'EMS-CTRL-074', 'EMS-CTRL-075', 'EMS-CTRL-076', 'EMS-CTRL-077', 'EMS-CTRL-078', 'EMS-CTRL-079', 'EMS-CTRL-080']} stored={'demo_eligible_count': 0, 'machine_ready_count': 0, 'machine_support_state_counts': {'AUTHORITY_GAP': 35, 'UNSUPPORTED': 41, 'EVALUATOR_GAP': 0, 'COLLECTOR_GAP': 0, 'RUNTIME_ROUTE_GAP': 0, 'DETECTOR_QUALITY_GAP': 0, 'HUMAN_REVIEW_REQUIRED': 4, 'PARTIAL': 0, 'MACHINE_READY': 0}, 'demo_eligible_control_ids': []}
+EXIT=1
+```
+
+Both `EXIT=1`, both tracebacks carry a genuine `AssertionError` whose message contains `published
+field` -- RED observed against each of the two named defects before the killer was trusted. Note
+M16-07's failure fires on the very first mismatching row/key it walks (`machine_support_state` of
+`EMS-CTRL-001`) -- the per-row loop stops at the first divergence, which is expected and does not
+indicate the defect's `demo_eligible` overwrite goes unexercised (the same defect also overwrites
+`demo_eligible`; the loop simply never reaches that key for this row because `machine_support_
+state` iterates first in row-key insertion order and already fails).
+
+**Step 3 -- the unmutated killer, run through the runner:**
+
+```
+./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_control_support_matrix.py -k candidate_isolation --basetemp=.pytest-temp
+```
+
+Verbatim output:
+
+```
+.                                                                        [100%]
+1 passed, 35 deselected in 29.92s
+```
+
+**Not edited after capture.** Every command and output above is pasted verbatim from the run that
+produced it, per the 15-RED-OBSERVATIONS convention this file's own opening paragraph follows.

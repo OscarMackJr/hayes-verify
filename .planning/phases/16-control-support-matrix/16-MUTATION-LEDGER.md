@@ -10,12 +10,18 @@ be observed RED against its named defect before it is trusted. D15-08's discipli
 mutants live in a registry, each has a named killer, a sweep proves each is killed, and this
 ledger is pinned to the registry so it cannot silently drift from the code that proves it.
 
+Plan `16-04` extends this ledger with M16-07 and M16-08, two leak mutants that attack D16-04's
+candidate-isolation invariant (T-16-20): no candidate value may ever reach a published field,
+state, or count. Both are killed by `test_candidate_isolation_holds`, defined in
+`tests/test_demo0_control_support_matrix.py` and imported here by basename (the killer runs
+in-process the same way every other killer does).
+
 `tests/test_demo0_control_support_matrix_mutation_kills.py::_MUTANTS` is this table's executable
 twin. `tests/test_demo0_control_support_matrix_mutation_kills.py::test_the_mutation_ledger_matches_the_registry`
 parses this table's five columns and asserts, per mutant, that the (kind, swapped attribute,
 killer, message substring) tuple matches `_MUTANTS` exactly.
 
-## The six mutants, killed
+## The eight mutants, killed
 
 | ID | Kind | Swapped attribute | Killer | Expected substring |
 |---|---|---|---|---|
@@ -25,6 +31,8 @@ killer, message substring) tuple matches `_MUTANTS` exactly.
 | M16-04 | code | `select_machine_support_state` | `test_machine_ready_inversion_unsupported_evaluator` | `MACHINE_READY` |
 | M16-05 | code | `_evaluate_evidence_condition` | `test_eligibility_inversion_no_evidence_authority` | `demo_eligible` |
 | M16-06 | code | `derive_demo_eligible` | `test_eligibility_inversion_no_evidence_authority` | `demo_eligible` |
+| M16-07 | code | `_attach_candidate_classification` | `test_candidate_isolation_holds` | `published field` |
+| M16-08 | code | `compute_derived_counts` | `test_candidate_isolation_holds` | `published field` |
 
 ## What each mutant attacks
 
@@ -51,6 +59,17 @@ killer, message substring) tuple matches `_MUTANTS` exactly.
   requires `demo_eligible` to stay `False` each time.
 - **M16-06** (CTRL-03 inversion 2): `derive_demo_eligible` is swapped for a defect that ignores
   key `"3"` entirely when deriving eligibility. Killed by the same control as M16-05.
+- **M16-07** (D16-04, T-16-20): `_attach_candidate_classification` is swapped for a defect that
+  calls through to the real function and then also overwrites the published `machine_support_
+  state` and `demo_eligible` with the candidate row's own values. Killed by
+  `test_candidate_isolation_holds` (`tests/test_demo0_control_support_matrix.py`), which builds
+  the matrix twice -- once over real inputs, once with every candidate input made maximally
+  favourable -- and requires every published field to stay identical between the two builds.
+- **M16-08** (D16-04, T-16-20): `compute_derived_counts` is swapped for a defect that substitutes
+  a row's own `candidate_classification.candidate_demo_eligible` (when present) for its
+  `demo_eligible` before counting. Killed by the same control as M16-07, via its recomputation of
+  `compute_derived_counts` over the merged (candidate-carrying) rows against the stored
+  `derived_counts`.
 
 ## How to add a mutant
 
@@ -80,7 +99,7 @@ row_re = re.compile(r'^\| (M16-\d\d) \|')
 rows = [m.group(1) for line in t.splitlines() if (m := row_re.match(line))]
 print(len(rows), len(set(rows)))
 "
-6 6
+8 8
 ```
 
 ---

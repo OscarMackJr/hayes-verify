@@ -7,7 +7,8 @@ governing spec -- never copied from the committed artifact. No test in this file
 eligible, machine-ready or per-state rows (CTRL-04): the published-authority classification's
 `demo_eligible_count` and `machine_ready_count` are computed results, not targets.
 
-Plan `16-01` Task 2.
+Plan `16-01` Task 2. Extended by Plan `16-02` Task 1 (a real supported row through condition 5,
+the reducer, and blocking_reason -- D16-01, D16-02).
 """
 
 from __future__ import annotations
@@ -484,6 +485,72 @@ def test_two_builds_are_identical() -> None:
         hayes_repository_root=REPO_ROOT, ems_repository_root=EMS_ROOT
     )
     assert first == second
+
+
+# ---------------------------------------------------------------------------------------------
+# Plan 16-02 Task 1: a real supported row, blocked by header + code (D16-01, D16-02)
+# ---------------------------------------------------------------------------------------------
+
+
+def _first_real_supported_row_control_id() -> str:
+    """The first control, in `EXPECTED_CONTROL_IDS` order, whose v1_5 registry row is
+    `supported: true` and `implementation_state: IMPLEMENTED` -- read via `read_blob_bytes_at`
+    at the resolved Hayes HEAD, never hard-coded -- and whose EMS-side condition 3
+    (evidence-authority agreement between the catalog and the scope registry) is DEMONSTRATED."""
+    sources = _real_sources()
+    hayes_commit = sources["hayes_commit"]
+    registry_blob = read_blob_bytes_at(
+        hayes_commit, m.PUBLISHED_REGISTRY_PATH, repository_root=REPO_ROOT
+    )
+    controls = json.loads(registry_blob)["controls"]
+    catalog, scope_registry = _catalog_and_scope_registry_maps()
+    for control_id in EXPECTED_CONTROL_IDS:
+        row = controls.get(control_id)
+        if not isinstance(row, dict):
+            continue
+        if row.get("supported") is not True or row.get("implementation_state") != "IMPLEMENTED":
+            continue
+        catalog_entry = catalog.get(control_id, {})
+        scope_entry = scope_registry.get(control_id, {})
+        if catalog_entry.get("scope") != scope_entry.get("scope"):
+            continue
+        if catalog_entry.get("evidence_authority") != scope_entry.get("evidence_authority"):
+            continue
+        return control_id
+    raise AssertionError("no real row is supported+IMPLEMENTED with condition-3 agreement")
+
+
+def test_a_real_supported_row_is_blocked_by_header_and_code() -> None:
+    control_id = _first_real_supported_row_control_id()
+
+    module_path = m.EVALUATOR_REGISTRY_MODULE_PATH
+    git_state = m.path_git_state(module_path, repository_root=REPO_ROOT)
+    classified = m.classify_from_git_state(module_path, git_state)
+    if classified["classification"] == m.PUBLISHED:
+        pytest.fail(
+            f"{module_path} has become PUBLISHED; the matrix must be regenerated -- this "
+            "test's D16-01 assumption no longer holds against the real tree"
+        )
+
+    row = next(r for r in _committed_matrix()["rows"] if r["control_id"] == control_id)
+    condition_5 = row["eligibility_conditions"]["5"]
+
+    assert condition_5["status"] == m.NOT_DEMONSTRATED
+    assert m.REGISTRY_HEADER_CONTRADICTS_ROWS in condition_5["reason_codes"]
+    assert m.EVALUATOR_CODE_NOT_ADMITTED in condition_5["reason_codes"]
+
+    code_evidence = [e for e in condition_5["evidence"] if module_path in e]
+    assert code_evidence, condition_5["evidence"]
+    assert "AUTHORITY_REFUSED" in code_evidence[0], code_evidence
+
+    assert row["machine_support_state"] == m.AUTHORITY_GAP
+
+    blocking_reason = row["blocking_reason"]
+    assert blocking_reason is not None
+    assert "#5 NOT_DEMONSTRATED" in blocking_reason
+    assert "#6 NOT_DEMONSTRATED" in blocking_reason
+
+    assert row["demo_eligible"] is False
 
 
 # ---------------------------------------------------------------------------------------------

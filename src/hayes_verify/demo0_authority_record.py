@@ -107,7 +107,11 @@ from typing import Final
 import yaml
 from jsonschema import Draft202012Validator
 
-from hayes_verify.demo0_component_discovery import DECLARED_COMPONENTS, discover_all_components
+from hayes_verify.demo0_component_discovery import (
+    DECLARED_COMPONENTS,
+    _walk_files,
+    discover_all_components,
+)
 from hayes_verify.demo0_git_reader import (
     RECORDED_EMS_PIN,
     path_git_state,
@@ -120,6 +124,8 @@ from hayes_verify.demo0_population_gate import (
     evaluate_authoritative_population,
 )
 from hayes_verify.demo0_source_classifier import (
+    SOURCE_READ_FAILED,
+    UNRESOLVED,
     activation_record_path_is_admissible,
     classify_from_git_state,
     eligibility_authority_admission,
@@ -365,14 +371,35 @@ def _discovered_path_classifications(
     A discovered path that is a plain file is classified directly, with no expansion. Every file
     -- whether directly discovered or expanded from a directory -- is classified through the same
     `path_git_state` + `classify_from_git_state` pair, and the returned dicts (`{"path",
-    "classification", "reason"}`) are sorted by `path`."""
+    "classification", "reason"}`) are sorted by `path`.
+
+    GC2-WR-03: a directory is expanded with `_walk_files` (`os.walk` with a re-raising `onerror`,
+    copied unmodified from `demo0_component_discovery`), never `rglob` -- `rglob` silently
+    swallows a `PermissionError` walking an unreadable subdirectory on this platform, which would
+    otherwise narrow the result to whatever happened to be readable and read as fully published.
+    When the walk raises `OSError` (a denied subdirectory anywhere beneath the discovered
+    directory, or the directory itself vanishing between the `is_dir` check and the walk), the
+    directory contributes exactly one entry for itself: `UNRESOLVED` / `SOURCE_READ_FAILED`. No
+    file entry is emitted for that directory -- a partial enumeration must never read as
+    complete. `tests/test_demo0_authority_record.py::
+    test_an_unreadable_subdirectory_leaves_a_discovered_directory_unresolved_not_narrowed`."""
     file_paths: list[str] = []
+    entries: list[dict] = []
     for rel_path in discovered_paths:
         full_path = Path(repository_root) / rel_path
         if full_path.is_dir():
-            for candidate in sorted(full_path.rglob("*")):
-                if not candidate.is_file():
-                    continue
+            try:
+                walked = _walk_files(full_path)
+            except OSError:
+                entries.append(
+                    {
+                        "path": rel_path,
+                        "classification": UNRESOLVED,
+                        "reason": SOURCE_READ_FAILED,
+                    }
+                )
+                continue
+            for candidate in walked:
                 if "__pycache__" in candidate.parts:
                     continue
                 candidate_rel = str(candidate.relative_to(repository_root)).replace("\\", "/")
@@ -380,7 +407,6 @@ def _discovered_path_classifications(
         else:
             file_paths.append(rel_path)
 
-    entries: list[dict] = []
     for file_path in sorted(file_paths):
         git_state = path_git_state(file_path, repository_root=repository_root)
         classified = classify_from_git_state(file_path, git_state)
@@ -391,7 +417,7 @@ def _discovered_path_classifications(
                 "reason": classified["reason"],
             }
         )
-    return entries
+    return sorted(entries, key=lambda entry: entry["path"])
 
 
 def _component_git_tracking_note(classifications: list[dict]) -> str:

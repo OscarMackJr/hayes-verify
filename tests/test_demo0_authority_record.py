@@ -26,6 +26,7 @@ from __future__ import annotations
 import ast
 import copy
 import json
+import os
 import subprocess
 from pathlib import Path
 from typing import Final
@@ -502,6 +503,152 @@ def test_every_component_carries_structured_path_classifications() -> None:
     }
     assert on_disk_files, "vacuous derivation -- no on-disk files found under evaluator_families"
     assert classification_paths == on_disk_files, (classification_paths, on_disk_files)
+
+
+def _deny_locked_scandir(original_scandir):
+    def _deny(path=".", *args, **kwargs):
+        if Path(str(path)).name == "locked":
+            raise PermissionError(13, "synthetic access denied for GC2-WR-03", str(path))
+        return original_scandir(path, *args, **kwargs)
+
+    return _deny
+
+
+def test_an_unreadable_subdirectory_leaves_a_discovered_directory_unresolved_not_narrowed(
+    tmp_path, monkeypatch
+) -> None:
+    """GC2-WR-03: `_discovered_path_classifications` still called `full_path.rglob("*")` at HEAD,
+    which silently swallows a `PermissionError` walking an unreadable subdirectory on this
+    platform (15-REVIEW-GAPCLOSURE-2.md's own measurement). A read failure under a discovered
+    directory must surface as one `UNRESOLVED` / `SOURCE_READ_FAILED` entry for the directory
+    itself, never narrowed to whatever happened to be readable. `os.scandir` is monkeypatched to
+    deny a directory literally named `locked` -- never a real permission bit, never the repository
+    tree.
+
+    Leg (a): `comp/a.py` committed, `comp/locked/b.py` untracked, `comp/locked/` denied.
+    `_discovered_path_classifications(("comp",), repository_root=root)` must return exactly one
+    entry: `comp`, `UNRESOLVED`, `SOURCE_READ_FAILED`, and `_component_git_tracking_note` of it
+    must be non-empty and name `comp` and `SOURCE_READ_FAILED`. On HEAD this returns only
+    `comp/a.py` as `PUBLISHED` with an empty note -- fails with `AssertionError`. Behavioural.
+
+    Leg (b): the same fixture, monkeypatch removed -- non-vacuity, proving the fixture itself is
+    not unmatchable regardless of the walker: `comp/a.py` `PUBLISHED`, `comp/locked/b.py`
+    `CANDIDATE`.
+
+    Leg (c): the discovered path itself is the denied directory (`locked`, with a committed file
+    beneath it) -- one `UNRESOLVED` / `SOURCE_READ_FAILED` entry.
+
+    Leg (d): the module's walker is monkeypatched to raise `FileNotFoundError` -- a directory
+    vanishing between the `is_dir` check and the walk -- one `UNRESOLVED` / `SOURCE_READ_FAILED`
+    entry.
+
+    Leg (e): leg (a)'s entry validates, with zero errors, against the schema's
+    `discovered_path_classifications` item subschema.
+    """
+    original_scandir = os.scandir
+
+    root = _init_scratch_repository(tmp_path)
+    _scratch_commit(root, "comp/a.py", "a = 1\n", "a")
+    (root / "comp" / "locked").mkdir(parents=True, exist_ok=True)
+    (root / "comp" / "locked" / "b.py").write_text("b = 1\n", encoding="utf-8")
+
+    # Leg (a).
+    with monkeypatch.context() as m:
+        m.setattr(os, "scandir", _deny_locked_scandir(original_scandir))
+        denied = demo0_authority_record._discovered_path_classifications(
+            ("comp",), repository_root=root
+        )
+    assert denied == [
+        {"path": "comp", "classification": "UNRESOLVED", "reason": "SOURCE_READ_FAILED"}
+    ], denied
+    note = demo0_authority_record._component_git_tracking_note(denied)
+    assert note != "", "note must be non-empty when a walk failed"
+    assert "comp" in note, note
+    assert "SOURCE_READ_FAILED" in note, note
+
+    # Leg (b): non-vacuity, monkeypatch removed.
+    readable = demo0_authority_record._discovered_path_classifications(
+        ("comp",), repository_root=root
+    )
+    readable_by_path = {entry["path"]: entry for entry in readable}
+    assert readable_by_path["comp/a.py"]["classification"] == "PUBLISHED", readable
+    assert readable_by_path["comp/locked/b.py"]["classification"] == "CANDIDATE", readable
+
+    # Leg (c): the discovered path itself is the denied directory.
+    _scratch_commit(root, "locked/c.py", "c = 1\n", "c")
+    with monkeypatch.context() as m:
+        m.setattr(os, "scandir", _deny_locked_scandir(original_scandir))
+        denied_self = demo0_authority_record._discovered_path_classifications(
+            ("locked",), repository_root=root
+        )
+    assert denied_self == [
+        {"path": "locked", "classification": "UNRESOLVED", "reason": "SOURCE_READ_FAILED"}
+    ], denied_self
+
+    # Leg (d): the walker vanishes between the is_dir check and the walk.
+    def _raise_file_not_found(base):
+        raise FileNotFoundError(2, "synthetic vanished directory for GC2-WR-03", str(base))
+
+    with monkeypatch.context() as m:
+        m.setattr(demo0_authority_record, "_walk_files", _raise_file_not_found)
+        vanished = demo0_authority_record._discovered_path_classifications(
+            ("comp",), repository_root=root
+        )
+    assert vanished == [
+        {"path": "comp", "classification": "UNRESOLVED", "reason": "SOURCE_READ_FAILED"}
+    ], vanished
+
+    # Leg (e): the denied entry validates against the schema's own item subschema.
+    item_schema = _schema()["properties"]["component_inventory"]["items"]["properties"][
+        "discovered_path_classifications"
+    ]["items"]
+    errors = list(Draft202012Validator(item_schema).iter_errors(denied[0]))
+    assert errors == [], errors
+
+
+def test_no_demo0_module_expands_a_directory_with_rglob() -> None:
+    """GC2-WR-03's structural half: no `src/hayes_verify/demo0_*.py` module may expand a directory
+    with `rglob` or a recursive (`**`) glob -- `pathlib.rglob` silently swallows a
+    `PermissionError` walking an unreadable subdirectory on this platform, exactly the fail-open
+    this plan closes. An AST pass reports any call whose function is an attribute named `rglob`,
+    or a `glob` attribute call whose first argument is a string constant containing a double star.
+    On HEAD, `demo0_authority_record.py` line 366 calls `full_path.rglob("*")`, so this reports
+    that one site and fails with `AssertionError`. Behavioural. Asserts at least 5 modules were
+    scanned (measured: exactly 5 `demo0_*.py` modules exist in the tree today, not the 6 the plan
+    guessed -- GC2-WR-03 override rule 10), so the assertion cannot pass vacuously on an empty
+    glob."""
+
+    def _offending_calls(source: str, module_name: str) -> set[tuple[str, int]]:
+        tree = ast.parse(source)
+        offences: set[tuple[str, int]] = set()
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            func = node.func
+            if not isinstance(func, ast.Attribute):
+                continue
+            if func.attr == "rglob":
+                offences.add((module_name, node.lineno))
+            elif func.attr == "glob" and node.args:
+                first = node.args[0]
+                if (
+                    isinstance(first, ast.Constant)
+                    and isinstance(first.value, str)
+                    and "**" in first.value
+                ):
+                    offences.add((module_name, node.lineno))
+        return offences
+
+    demo0_dir = REPO_ROOT / "src" / "hayes_verify"
+    modules = sorted(demo0_dir.glob("demo0_*.py"))
+    assert len(modules) >= 5, f"vacuous scan -- only {len(modules)} demo0_*.py modules found"
+
+    found: set[tuple[str, int]] = set()
+    for module_path in modules:
+        source = module_path.read_text(encoding="utf-8")
+        found |= _offending_calls(source, module_path.stem)
+
+    assert found == set(), f"rglob/recursive-glob directory expansion found at: {sorted(found)}"
 
 
 def test_the_dirty_count_unit_is_named() -> None:

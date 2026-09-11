@@ -363,7 +363,7 @@
           "notes": { "type": "string" },
           "discovered_path_classifications": {
             "type": "array",
-            "description": "IN-04 / WR-07: every discovered path, classified file by file -- a discovered directory is expanded to one entry per file beneath it (never one entry for the directory itself), so a Phase 16 consumer reads tracking status from structure, not prose.",
+            "description": "IN-04 / WR-07: every discovered path, classified file by file -- a discovered directory is expanded to one entry per file beneath it (never one entry for the directory itself), so a Phase 16 consumer reads tracking status from structure, not prose. GC2-WR-03: a discovered directory whose walk failed is the one exception -- it is recorded as exactly one UNRESOLVED / SOURCE_READ_FAILED entry for the directory itself, never silently narrowed to whatever happened to be readable.",
             "items": {
               "type": "object",
               "additionalProperties": false,

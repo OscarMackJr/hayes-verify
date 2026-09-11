@@ -5271,3 +5271,162 @@ The Wave 2D fingerprint re-measured equal to the plan-start hash
 (`e3f9c8934335cc865d929552b411ff96fc5b343e`). `../ems/.git/index` re-measured unchanged (sha256
 prefix `49f71b301fef23b9`, 94516 bytes). `git diff --quiet --
 generated/demo/demo_0_authority_record.json` exits `0` (not regenerated).
+
+## Plan 15-30
+
+### Task 1 -- GC2-WR-03 RED
+
+**Command:**
+
+```
+./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_authority_record.py --basetemp=.pytest-temp -k "unreadable_subdirectory or rglob" -v
+```
+
+**Output (verbatim):**
+
+```
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-8.4.2, pluggy-1.6.0
+rootdir: C:\temp\standars\hayes-verify
+configfile: pyproject.toml
+collected 29 items / 27 deselected / 2 selected
+
+tests\test_demo0_authority_record.py FF                                  [100%]
+
+================================== FAILURES ===================================
+_ test_an_unreadable_subdirectory_leaves_a_discovered_directory_unresolved_not_narrowed _
+
+tmp_path = WindowsPath('C:/temp/standars/hayes-verify/.pytest-temp/test_an_unreadable_subdirector0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x00000229B60B3A10>
+
+    def test_an_unreadable_subdirectory_leaves_a_discovered_directory_unresolved_not_narrowed(
+        tmp_path, monkeypatch
+    ) -> None:
+        ...
+        # Leg (a).
+        with monkeypatch.context() as m:
+            m.setattr(os, "scandir", _deny_locked_scandir(original_scandir))
+            denied = demo0_authority_record._discovered_path_classifications(
+                ("comp",), repository_root=root
+            )
+>       assert denied == [
+            {"path": "comp", "classification": "UNRESOLVED", "reason": "SOURCE_READ_FAILED"}
+        ], denied
+E       AssertionError: [{'classification': 'PUBLISHED', 'path': 'comp/a.py', 'reason': 'SOURCE_COMMITTED_AND_CLEAN'}]
+E       assert [{'classifica...D_AND_CLEAN'}] == [{'classifica...READ_FAILED'}]
+E
+E         At index 0 diff: {'path': 'comp/a.py', 'classification': 'PUBLISHED', 'reason': 'SOURCE_COMMITTED_AND_CLEAN'} != {'path': 'comp', 'classification': 'UNRESOLVED', 'reason': 'SOURCE_READ_FAILED'}
+E         Use -v to get more diff
+
+tests\test_demo0_authority_record.py:561: AssertionError
+_____________ test_no_demo0_module_expands_a_directory_with_rglob _____________
+
+    def test_no_demo0_module_expands_a_directory_with_rglob() -> None:
+        ...
+        demo0_dir = REPO_ROOT / "src" / "hayes_verify"
+        modules = sorted(demo0_dir.glob("demo0_*.py"))
+        assert len(modules) >= 5, f"vacuous scan -- only {len(modules)} demo0_*.py modules found"
+
+        found: set[tuple[str, int]] = set()
+        for module_path in modules:
+            source = module_path.read_text(encoding="utf-8")
+            found |= _offending_calls(source, module_path.stem)
+
+>       assert found == set(), f"rglob/recursive-glob directory expansion found at: {sorted(found)}"
+E       AssertionError: rglob/recursive-glob directory expansion found at: [('demo0_authority_record', 373)]
+E       assert {('demo0_auth...record', 373)} == set()
+E
+E         Extra items in the left set:
+E         ('demo0_authority_record', 373)
+E         Use -v to get more diff
+
+tests\test_demo0_authority_record.py:651: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_authority_record.py::test_an_unreadable_subdirectory_leaves_a_discovered_directory_unresolved_not_narrowed
+FAILED tests/test_demo0_authority_record.py::test_no_demo0_module_expands_a_directory_with_rglob
+====================== 2 failed, 27 deselected in 0.83s =======================
+```
+
+Both failures are behavioural `AssertionError`s against the unfixed real `_discovered_path_classifications`
+and the unfixed `demo0_authority_record.py:373` `rglob` call -- neither is an `ImportError` /
+`AttributeError` / unexpected-keyword shape.
+
+**Deviation (override rule 10, measurement over the plan's guess).** The plan's own `<behavior>`
+text asked for a non-vacuity floor of "at least 6 modules"; the real tree carries exactly 5
+`demo0_*.py` modules (`demo0_authority_record.py`, `demo0_component_discovery.py`,
+`demo0_git_reader.py`, `demo0_population_gate.py`, `demo0_source_classifier.py` -- measured by
+`ls src/hayes_verify/demo0_*.py`). The test's floor was written as `>= 5`, the true count, with
+this discrepancy disclosed here and in `15-30-SUMMARY.md` rather than pinned to a guessed figure
+the tree cannot meet.
+
+### Task 1 -- neighbour probes and the real-tree `cmp` proof
+
+**Neighbour probe 1 -- a discovered path whose `is_dir()` is `False` because a parent directory's
+stat is denied.** `os.stat` monkeypatched (never a real permission bit) to raise `PermissionError`
+for any path under a directory named `denied_parent`, in a scratch tree
+`denied_parent/child/f.py`. Calling `_discovered_path_classifications(("denied_parent/child",),
+repository_root=root1)`:
+
+```
+PROBE 1 (parent stat denied) -- raised (uncaught): PermissionError(13, 'synthetic parent-stat denial')
+```
+
+`full_path.is_dir()` itself propagates the `PermissionError` rather than returning `False` or
+`True` -- this is the pre-check that runs *before* this plan's `try: _walk_files(...) except
+OSError` block, and it is unchanged by this plan's fix (identical on HEAD and after the fix, since
+neither version wraps the `is_dir()` call). The probe does **not** yield a `PUBLISHED` entry for a
+path that is in fact a directory -- the specific fail-open shape Task 1 Step E.1 names as a
+stop-and-return condition -- it fails loud (an uncaught exception) rather than fail-open. Per the
+plan's own instruction ("If the stat-denied probe yields a PUBLISHED entry ... stop and return"),
+this does not trigger a stop. It is disclosed here, and in `15-30-SUMMARY.md`, as an out-of-scope
+residual: `_discovered_path_classifications`'s `is_dir()` pre-check has no `OSError` handling of
+its own, on both HEAD and after this plan, and a parent-directory stat denial anywhere in a
+discovered path crashes `build_authority_record` rather than reading `UNRESOLVED`. Fixing this
+would touch a code path this plan does not scope (the `is_dir()` pre-check, not the walk), so it
+is left as measured, not fixed.
+
+**Neighbour probe 2 -- a symlinked directory under a discovered directory.** Platform allowed
+creating one (`os.symlink(..., target_is_directory=True)`). Scratch tree: `outer/linked ->
+real_target` (`real_target/g.py` present).
+`_discovered_path_classifications(("outer",), repository_root=root2)`:
+
+```
+PROBE 2 (symlinked directory) -- result: []
+```
+
+Empty, matching `_walk_files`'s own documented `followlinks=False` (`demo0_component_discovery.py`
+`_walk_files` docstring: "matches `rglob`'s own default of not following symlinked directories").
+No file beneath the symlinked directory is classified, on either side of this plan's fix --
+unchanged behaviour, not a regression.
+
+**Neighbour probe 3 -- a nested `__pycache__`.** Scratch tree `pkg/__pycache__/mod.cpython-312.pyc`
+plus `pkg/real.py`. `_discovered_path_classifications(("pkg",), repository_root=root3)`:
+
+```
+PROBE 3 (nested __pycache__) -- result: [{'path': 'pkg/real.py', 'classification': 'UNRESOLVED', 'reason': 'SOURCE_READ_FAILED'}]
+PROBE 3 __pycache__ excluded: True
+```
+
+(`pkg/real.py` reads `UNRESOLVED`/`SOURCE_READ_FAILED` only because this probe's scratch tree is
+not itself a git repository -- `path_git_state` cannot resolve a git state outside a repository;
+the assertion under test is `__pycache__` exclusion, confirmed `True`.) `__pycache__` continues to
+be filtered by the new `_walk_files`-backed loop exactly as it was by the old `rglob`-backed one.
+
+**Real-tree `cmp` proof.** `r3-classifications-before.json` (written by a scratchpad script, never
+committed, calling `_discovered_path_classifications` for every one of the 17 components'
+`discovered_paths` against the real tree) was captured before any edit; `r3-classifications-after.json`
+was captured after Task 1's Step C fix, same script, same tree:
+
+```
+cmp r3-classifications-before.json r3-classifications-after.json
+```
+
+```
+(no output -- identical)
+```
+
+Both files: `4493` bytes. `cmp` exit code: `0`. `sha256sum` of both files: identical
+(`1bd8ba8a3660fd5420550b3acba2e0edab62aaa63492c2581d2e643ee36ec18a` for each).
+
+`git diff --quiet -- generated/demo/demo_0_authority_record.json` exits `0` (not regenerated).
+`../ems/.git/index` re-measured: sha256 prefix `49f71b301fef23b9`, `94516` bytes -- unchanged.

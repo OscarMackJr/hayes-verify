@@ -713,9 +713,15 @@ def _load_rules_files(*, hayes_repository_root: Path, mode: str) -> dict:
     }
 
 
-def _load_test_evidence(*, hayes_repository_root: Path) -> dict:
+def _load_test_evidence(*, hayes_repository_root: Path, mode: str) -> dict:
     """Scans `tests/test_*.py` for a top-level import of an evaluator family module. Only
-    matching modules are classified; `test_names` are the sorted top-level `def test_*` names."""
+    matching modules are classified; `test_names` are the sorted top-level `def test_*` names.
+    Admission is routed through `_admission_info(classification, source_path=rel_path, mode=mode)`
+    -- the same mode-aware call every sibling loader (`_load_registry_source`,
+    `_load_evaluator_code`, `_load_rules_files`) already makes -- so a real untracked candidate
+    test module is admitted for conditions 7-10 under `CANDIDATE_SHADOW_MODE` (D16-04/D16-11) and
+    never under `PUBLISHED_AUTHORITY_MODE` (CTRL-05). Fixes CR16-01: this loader previously always
+    called the strict, published-only `eligibility_authority_admission` gate regardless of mode."""
     tests_dir = Path(hayes_repository_root) / "tests"
     by_family: dict[str, list[dict]] = {}
     scan_errors: list[str] = []
@@ -751,7 +757,7 @@ def _load_test_evidence(*, hayes_repository_root: Path) -> dict:
         )
         classified = _classify_path(rel_path, repository_root=hayes_repository_root)
         classification = classified["classification"]
-        admission = eligibility_authority_admission(classification, source_path=rel_path)
+        admission = _admission_info(classification, source_path=rel_path, mode=mode)
         for family in matched_families:
             by_family.setdefault(family, []).append(
                 {
@@ -833,7 +839,7 @@ def load_matrix_sources(
         families, hayes_repository_root=hayes_repository_root, mode=mode
     )
     rules_files = _load_rules_files(hayes_repository_root=hayes_repository_root, mode=mode)
-    test_evidence = _load_test_evidence(hayes_repository_root=hayes_repository_root)
+    test_evidence = _load_test_evidence(hayes_repository_root=hayes_repository_root, mode=mode)
 
     return {
         "mode": mode,
@@ -1839,9 +1845,11 @@ def _build_candidate_source_ledger(candidate_sources: dict, draft_registry: dict
     """D16-04's candidate source ledger, sorted by path. Every classification comes from a value
     already produced by `_classify_path` (`path_git_state` + `classify_from_git_state`) inside
     `load_matrix_sources`'s `CANDIDATE_SHADOW_MODE` call or `_load_candidate_json_source` above --
-    never a second classifier. `test_evidence` entries carry the published-mode admission
-    `load_matrix_sources` always computes for them (`_load_test_evidence` is not mode-aware), so
-    `admitted_in_candidate_mode` is recomputed here under `CANDIDATE_SHADOW_MODE` explicitly."""
+    never a second classifier. Since the CR16-01 fix, `candidate_sources["test_evidence"]` entries
+    already carry the `CANDIDATE_SHADOW_MODE`-aware admission `load_matrix_sources` computed them
+    with (`_load_test_evidence` is mode-aware); `admitted_in_candidate_mode` is nonetheless
+    recomputed here under `CANDIDATE_SHADOW_MODE` explicitly, as a self-consistency backstop
+    rather than the ledger's own source of truth."""
     ledger: list[dict] = []
 
     registry_src = candidate_sources["registry"]

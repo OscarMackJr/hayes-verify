@@ -20,6 +20,7 @@ import functools
 import itertools
 import json
 import re
+import subprocess
 import unicodedata
 import unittest.mock
 from pathlib import Path
@@ -772,6 +773,113 @@ def test_published_mode_admits_only_tracked_test_modules() -> None:
     candidate_result = m._evaluate_test_evidence_condition("7", control_id, candidate_synthetic)
     assert candidate_result["status"] == m.NOT_DEMONSTRATED
     assert candidate_result["reason_codes"] == [m.NO_ADMITTED_NAMED_TEST]
+
+
+# ---------------------------------------------------------------------------------------------
+# Code-review fix -- CR16-01: `_load_test_evidence` must honour `mode` like its sibling loaders
+# ---------------------------------------------------------------------------------------------
+
+
+def _scratch_hayes_repository_for_test_evidence(tmp_path: Path) -> Path:
+    """A throwaway git repository under pytest's own `tmp_path`, containing a `tests/` directory
+    -- never the live tree's own untracked test files -- for driving the real `_load_test_evidence`
+    path against a synthetic untracked candidate test module. Setup uses `subprocess.run` directly,
+    never through the reader/classifier under test, mirroring
+    `tests/test_demo0_git_reader.py::_scratch_repository`'s setup discipline. No commit is made:
+    `path_git_state`'s three git calls (`ls-files --error-unmatch`, `status --porcelain`,
+    `check-ignore`) and `repository_root_confirmed`'s `rev-parse --show-toplevel` all work against
+    a freshly-initialised, commit-less repository."""
+    root = tmp_path / "scratch_hayes"
+    root.mkdir()
+    subprocess.run(
+        ["git", "-c", "init.defaultBranch=main", "init", str(root)],
+        check=True,
+        capture_output=True,
+    )
+    subprocess.run(
+        ["git", "-C", str(root), "config", "core.autocrlf", "true"],
+        check=True,
+        capture_output=True,
+    )
+    (root / "tests").mkdir()
+    return root
+
+
+def test_cr16_01_candidate_test_evidence_loader_honours_mode(tmp_path: Path) -> None:
+    """CR16-01: every sibling per-mode loader (`_load_registry_source`, `_load_evaluator_code`,
+    `_load_rules_files`) takes a `mode` parameter and routes admission through `_admission_info`.
+    `_load_test_evidence` did not, so a genuinely untracked candidate test module could never be
+    admitted for conditions 7-10 even in `CANDIDATE_SHADOW_MODE`, contradicting D16-04/D16-11.
+
+    This drives the real `_load_test_evidence` and `_evaluate_test_evidence_condition` functions
+    -- never `_make_candidate_maximally_favourable`, which bypasses `_load_test_evidence` entirely
+    by hand-setting `test_evidence[...]["admitted"] = True` -- against a synthetic scratch git
+    repository, so the assertion holds regardless of what the live tree's own untracked test files
+    happen to be. Proves both directions: the untracked module IS admitted under
+    `CANDIDATE_SHADOW_MODE`, and the identical module is still NOT admitted under
+    `PUBLISHED_AUTHORITY_MODE` -- published eligibility must stay computed strictly from
+    tracked/published authority (CTRL-05)."""
+    root = _scratch_hayes_repository_for_test_evidence(tmp_path)
+    family = "cr16_01_synthetic_family"
+    module_path = root / "tests" / f"test_{family}.py"
+    module_path.write_text(
+        '"""Synthetic untracked candidate test module for CR16-01."""\n'
+        f"from hayes_verify.evaluator_families import {family}\n\n\n"
+        "def test_fails_closed_for_unregistered_control() -> None:\n"
+        "    pass\n",
+        encoding="utf-8",
+    )
+    # left untracked deliberately -- never `git add`ed -- so it classifies CANDIDATE
+    # (SOURCE_UNTRACKED), never PUBLISHED.
+
+    candidate_evidence = m._load_test_evidence(
+        hayes_repository_root=root, mode=m.CANDIDATE_SHADOW_MODE
+    )
+    published_evidence = m._load_test_evidence(
+        hayes_repository_root=root, mode=m.PUBLISHED_AUTHORITY_MODE
+    )
+
+    candidate_entries = candidate_evidence["by_family"].get(family, [])
+    assert len(candidate_entries) == 1, candidate_evidence
+    assert candidate_entries[0]["classification"] == m.CANDIDATE
+    assert candidate_entries[0]["admitted"] is True, (
+        "a real untracked candidate test module importing the family must be admitted "
+        "under CANDIDATE_SHADOW_MODE (D16-04/D16-11)"
+    )
+
+    published_entries = published_evidence["by_family"].get(family, [])
+    assert len(published_entries) == 1, published_evidence
+    assert published_entries[0]["classification"] == m.CANDIDATE
+    assert published_entries[0]["admitted"] is False, (
+        "the identical untracked module must never be admitted under "
+        "PUBLISHED_AUTHORITY_MODE -- published eligibility is computed strictly from "
+        "tracked/published authority (CTRL-05)"
+    )
+
+    control_id = "EMS-CTRL-999"
+    registry_source = {
+        "admitted": True,
+        "parsed": {"controls": {control_id: {"family": family}}},
+    }
+
+    candidate_condition = m._evaluate_test_evidence_condition(
+        "7",
+        control_id,
+        {"registry": registry_source, "test_evidence": candidate_evidence},
+    )
+    assert candidate_condition["status"] == m.DEMONSTRATED, candidate_condition
+    assert candidate_condition["reason_codes"] == [m.NAMED_TEST_ADMITTED]
+    assert candidate_condition["evidence"] == [
+        f"tests/test_{family}.py::test_fails_closed_for_unregistered_control"
+    ]
+
+    published_condition = m._evaluate_test_evidence_condition(
+        "7",
+        control_id,
+        {"registry": registry_source, "test_evidence": published_evidence},
+    )
+    assert published_condition["status"] == m.NOT_DEMONSTRATED, published_condition
+    assert published_condition["reason_codes"] == [m.NO_ADMITTED_NAMED_TEST]
 
 
 # ---------------------------------------------------------------------------------------------

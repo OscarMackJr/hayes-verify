@@ -4266,3 +4266,134 @@ regression gate: `./.venv/Scripts/python.exe -m pytest -q tests/test_lint_line_l
 .planning/phases/15-authority-resolution-discovery/15-11-SUMMARY.md` exits `0`. Wave 2D fingerprint
 (`e3f9c8934335cc865d929552b411ff96fc5b343e`) and `../ems/.git/index` (94516 bytes, sha256 prefix
 `49f71b301fef23b9`, mtime `2026-08-17 11:25:14.26 -0400`) both unchanged from plan start.
+
+
+### Task 2 -- GC-WR-08 scope: the scan reaches every 15-*.md document, with exact-name review
+### exemptions and fence exemptions only outside plans and summaries
+
+**Step A -- RED, before any scope change.** The reach test was written first, against the
+unwidened `_scanned_files()` (plans, summaries and test files only).
+
+**`test_every_phase_fifteen_document_is_reached_by_the_scanner` (new).** Command:
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_phase_governance.py -k "test_every_phase_fifteen_document_is_reached_by_the_scanner" --basetemp=.pytest-temp`.
+Verbatim:
+
+```
+F                                                                        [100%]
+================================== FAILURES ===================================
+_________ test_every_phase_fifteen_document_is_reached_by_the_scanner _________
+
+    def test_every_phase_fifteen_document_is_reached_by_the_scanner() -> None:
+        """..."""
+        assert _REVIEW_DOCUMENTS_QUOTING_OFFENDERS == frozenset(
+            {"15-REVIEW.md", "15-REVIEW-GAPCLOSURE.md"}
+        )
+
+        scanned = {p.name for p in _scanned_files()}
+        all_documents = {p.name for p in _PHASE_FIFTEEN_DIR.glob(_DOCUMENT_GLOB)}
+        assert all_documents, f"{_DOCUMENT_GLOB} derivation under {_PHASE_FIFTEEN_DIR} found nothing"
+
+        expected = all_documents - _REVIEW_DOCUMENTS_QUOTING_OFFENDERS
+        missing = expected - scanned
+>       assert not missing, f"phase document(s) not reached by the scanner: {sorted(missing)}"
+E       AssertionError: phase document(s) not reached by the scanner: ['15-AUTHORITY-DECISIONS.md', '15-COMPONENT-INVENTORY.md', '15-CONTEXT.md', '15-DISCUSSION-LOG.md', '15-GAP-RED-OBSERVATIONS.md', '15-MUTATION-LEDGER.md', '15-PATTERNS.md', '15-RED-OBSERVATIONS.md', '15-RESEARCH.md', '15-REVIEW-DISPOSITIONS.md', '15-VALIDATION.md']
+E       assert not {'15-AUTHORITY-DECISIONS.md', '15-COMPONENT-INVENTORY.md', '15-CONTEXT.md', '15-DISCUSSION-LOG.md', '15-GAP-RED-OBSERVATIONS.md', '15-MUTATION-LEDGER.md', ...}
+
+tests\test_demo0_phase_governance.py:429: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_phase_governance.py::test_every_phase_fifteen_document_is_reached_by_the_scanner
+1 failed, 9 deselected in 0.08s
+```
+
+`1 failed, 9 deselected` confirms the `-k` selector picked exactly this one test. The eleven
+named documents are exactly the phase's own non-plan, non-summary, non-review `.md` files
+(measured independently against `ls .planning/phases/15-authority-resolution-discovery/15-*.md`
+in the same session) -- including this plan's own `15-GAP-RED-OBSERVATIONS.md` and
+`15-VALIDATION.md`, where executors record the commands they ran.
+
+**Step B -- widen the scope.** `_DOCUMENT_GLOB = "15-*.md"` and
+`_REVIEW_DOCUMENTS_QUOTING_OFFENDERS = frozenset({"15-REVIEW.md", "15-REVIEW-GAPCLOSURE.md"})`
+added. `_scanned_files()` now globs `_DOCUMENT_GLOB` under the phase directory, excludes exactly
+the two review names, and still adds every `tests/test_demo0_*.py` file -- name and return shape
+unchanged. New `_is_plan_or_summary(path)` and `_scannable_text(path)`: plans, summaries, and
+`.py` files scan in full; every other document has its fenced (``` or ~~~) blocks blanked,
+line numbers preserved, before scanning. `test_no_phase_fifteen_plan_invokes_a_bare_python` and
+`test_the_venv_interpreter_is_the_one_actually_spelled_in_every_scanned_command` both now read
+through `_scannable_text` instead of a raw `path.read_text`. New
+`test_fence_exemption_never_applies_to_plans_or_summaries(tmp_path)` added (see Step D).
+
+**Step C -- measure the widened surface. Result: exactly the ten already-ruled `15-RESEARCH.md`
+lines, nothing else.** Running both scanning tests over the fully widened surface (post-Step-B)
+found only the ten lines the first developer ruling (2026-09-10, first entry) already named:
+`15-RESEARCH.md:1114-1122` (nine validation-table rows) and `:1129` (the sampling-rate
+paragraph). Full command and verbatim output:
+
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_phase_governance.py --basetemp=.pytest-temp`
+
+```
+F.........                                                               [100%]
+================================== FAILURES ===================================
+______________ test_no_phase_fifteen_plan_invokes_a_bare_python _______________
+    ...
+>       assert not offenders, "bare `python` invocation(s) found:\n" + "\n".join(offenders)
+E       AssertionError: bare `python` invocation(s) found:
+E         15-RESEARCH.md:1114: | AUTH-01 | Hayes commit + EMS commit resolved from git, not transcribed; branch/tag/dirty-count present | unit | `pytest tests/test_demo0_git_reader.py -x --basetemp=.pytest-temp` | Wave 0 |
+E         15-RESEARCH.md:1115: | AUTH-01 | `commit_drift_from_pin` computed live, not hard-coded | unit, non-vacuity | `pytest tests/test_demo0_git_reader.py -k drift -x --basetemp=.pytest-temp` | Wave 0 |
+E         15-RESEARCH.md:1116: | AUTH-02 | Every cited source classified PUBLISHED/CANDIDATE/ACTIVATED/UNRESOLVED | unit | `pytest tests/test_demo0_source_classifier.py -x --basetemp=.pytest-temp` | Wave 0 |
+E         15-RESEARCH.md:1117: | AUTH-02 | A CANDIDATE source cannot raise `demo_eligible` to true, observed RED first against the real D15-10 fixtures | unit, RED-first | `pytest tests/test_demo0_source_classifier.py -k candidate_cannot -x --basetemp=.pytest-temp` | Wave 0 |
+E         15-RESEARCH.md:1118: | AUTH-02 | `ACTIVATED` partition is empty over the real ledger, AND the classifier is not structurally incapable of it | unit + structural non-vacuity (Pitfall 3) | `pytest tests/test_demo0_source_classifier.py -k activated -x --basetemp=.pytest-temp` | Wave 0 |
+E         15-RESEARCH.md:1119: | AUTH-03 | Population gate fails closed on all 9 mutant arms (5 SC3-named + absence/emptiness + corroborator-disagreement), each with its own exact `BLOCKING_REASON` | mutation-kill | `pytest tests/test_demo0_population_gate_mutation_kills.py -x --basetemp=.pytest-temp` | Wave 0 |
+E         15-RESEARCH.md:1120: | AUTH-03 | The unmutated real catalog passes (80 unique IDs, both endpoints present, no missing/dup) | unit, positive path | `pytest tests/test_demo0_population_gate.py -k real_catalog -x --basetemp=.pytest-temp` | Wave 0 |
+E         15-RESEARCH.md:1121: | AUTH-04 | All 17 components resolve to found/moved/absent, none silently skipped | unit + non-vacuity (`_discovery_drift`-style) | `pytest tests/test_demo0_component_discovery.py -x --basetemp=.pytest-temp` | Wave 0 |
+E         15-RESEARCH.md:1122: | AUTH-04 | `_SWEPT_MODULE_STEM_GLOBS` widened to include `demo0_*.py`, drift assertion updated in the same edit | regression | `pytest tests/test_portfolio_enforced_claim_gate.py -x --basetemp=.pytest-temp` | exists, needs edit not creation |
+E         15-RESEARCH.md:1129:   (`pytest tests/test_demo0_*.py --basetemp=.pytest-temp`), plus
+tests\test_demo0_phase_governance.py:374: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_phase_governance.py::test_no_phase_fifteen_plan_invokes_a_bare_python
+1 failed, 10 passed in 0.64s
+```
+
+**Step C classification table.** Every reported line, classified per the plan's own scheme, plus
+the earlier Task 1 discovery for completeness (same table shape, both dispositions carried by
+developer rulings dated 2026-09-10):
+
+| # | File | Line(s) | Category | Form, described in words | Disposition |
+|---|------|---------|----------|---------------------------|--------------|
+| 1-9 | `15-RESEARCH.md` | 1114-1122 | (c) | Nine Phase-Requirements-to-Test-Map table rows, each backtick-quoting the bare runner console script with an `-x` flag (row 9 a different regression flag set) and a test-file path argument, no interpreter binding on the cell. | Corrected in place per developer ruling 2026-09-10 (first entry) |
+| 10 | `15-RESEARCH.md` | 1129 | (c) | A parenthetical in the "Per wave merge" sampling-rate bullet, backtick-quoting the bare runner console script with a glob-shaped test-path argument, no interpreter binding on the line. | Corrected in place per developer ruling 2026-09-10 (first entry) |
+| -- | (six lines, see Task 1's own table above) | -- | (b) | (see Task 1) | Pinned per developer ruling 2026-09-10 (second entry) |
+
+No other file and no other line reported by either scanning test over the fully widened surface.
+The orchestrator's own independent re-measurement of this same widened detector over the full
+Task-2 surface (every `15-*.md` except the two review documents, fenced blocks blanked for
+non-plan/summary documents, plus `tests/test_demo0_*.py`) confirmed exactly 16 hits total --
+these 10 plus Task 1's 6 -- nothing else, before this plan proceeded past the second stop-and-
+return.
+
+**Step D -- neutralised control for the fence test.** In a scratchpad copy of the module (not the
+tracked file), `_scannable_text`'s plan/summary check was removed so the fence exemption applies
+to every document regardless of class; `test_fence_exemption_never_applies_to_plans_or_summaries`
+was then called directly against a real temporary directory. It failed on the plan-named leg, as
+required of a neutralised control. Verbatim:
+
+```
+=== Fence exemption applied to EVERY document (plans included) -- test must fail ===
+Traceback (most recent call last):
+  File ".../15-25-fence-neutralised-control.py", line 35, in <module>
+    mod.test_fence_exemption_never_applies_to_plans_or_summaries(Path(tmp))
+  File ".../15-25-fence-control-neutralised.py", line 486, in test_fence_exemption_never_applies_to_plans_or_summaries
+    assert plan_offenders, "a fenced offender inside a plan document must still be reported"
+           ^^^^^^^^^^^^^^
+AssertionError: a fenced offender inside a plan document must still be reported
+```
+
+Scratchpad-only copy; the tracked module was never mutated to produce this RED.
+
+**Step E -- verify (post-RESEARCH.md-correction; see the correction's own commit below).**
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_phase_governance.py --basetemp=.pytest-temp`
+-> `11 passed`. Full demo0 surface in one process:
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_*.py tests/test_lint_line_length_regression.py tests/test_portfolio_enforced_claim_gate.py --basetemp=.pytest-temp`
+-> see 15-25-SUMMARY.md for the verbatim result. Ruff clean; no line in the edited file exceeds
+100 characters; line-length regression gate green. Acceptance probe:
+`./.venv/Scripts/python.exe -c "import sys; sys.path.insert(0,'tests'); import test_demo0_phase_governance as g; s={p.name for p in g._scanned_files()}; print('15-VALIDATION.md' in s, '15-GAP-RED-OBSERVATIONS.md' in s, '15-REVIEW.md' in s)"`
+-> `True True False`. Wave 2D fingerprint and `../ems/.git/index` unchanged from plan start.

@@ -82,6 +82,19 @@ _PLAN_GLOB: Final[str] = "15-*-PLAN.md"
 _SUMMARY_GLOB: Final[str] = "15-*-SUMMARY.md"
 _TEST_GLOB: Final[str] = "test_demo0_*.py"
 
+# GC-WR-08 scope (T-15-373): every phase document, not only plans and summaries -- this is what
+# `_scanned_files()` widens to reach in Task 2, so executors recording commands in documents like
+# `15-VALIDATION.md` or this plan's own `15-GAP-RED-OBSERVATIONS.md` are guarded too.
+_DOCUMENT_GLOB: Final[str] = "15-*.md"
+
+# The only two documents exempted from the widened scan by name -- both quote offenders by
+# design (past review findings) rather than instructing a reader to run anything. Pinned to
+# exactly these two names by `test_every_phase_fifteen_document_is_reached_by_the_scanner`, so
+# widening this set to hide a future hit would itself fail that test.
+_REVIEW_DOCUMENTS_QUOTING_OFFENDERS: Final[frozenset[str]] = frozenset(
+    {"15-REVIEW.md", "15-REVIEW-GAPCLOSURE.md"}
+)
+
 _EXPECTED_MINIMUM_PLAN_COUNT: Final[int] = 9
 
 # A `python`/`python3`/`python3.12`/`pythonw` interpreter token, or the `py` launcher, optionally
@@ -270,14 +283,51 @@ def _is_pinned_historical_runner_line(name: str, lineno: int, line: str) -> bool
 
 
 def _scanned_files() -> tuple[Path, ...]:
-    """This phase's own `15-*-PLAN.md` and `15-*-SUMMARY.md` documents, plus every
-    `tests/test_demo0_*.py` file (including this one)."""
-    plans = sorted(_PHASE_FIFTEEN_DIR.glob(_PLAN_GLOB))
-    summaries = sorted(_PHASE_FIFTEEN_DIR.glob(_SUMMARY_GLOB))
+    """Every `15-*.md` document under this phase's own directory -- not only plans and
+    summaries -- except exactly the two review documents in
+    `_REVIEW_DOCUMENTS_QUOTING_OFFENDERS`, plus every `tests/test_demo0_*.py` file (including
+    this one). Widened for GC-WR-08 scope (T-15-373) from the prior plans-and-summaries-only
+    surface."""
+    documents = sorted(
+        path
+        for path in _PHASE_FIFTEEN_DIR.glob(_DOCUMENT_GLOB)
+        if path.name not in _REVIEW_DOCUMENTS_QUOTING_OFFENDERS
+    )
     demo0_tests = sorted(_TESTS_DIR.glob(_TEST_GLOB))
-    files = tuple(plans + summaries + demo0_tests)
+    files = tuple(documents + demo0_tests)
     assert files, "phase fifteen scan surface derivation found nothing -- vacuous derivation"
     return files
+
+
+def _is_plan_or_summary(path: Path) -> bool:
+    """True for `15-*-PLAN.md` and `15-*-SUMMARY.md` documents -- the two document classes that
+    keep full-strength scanning (TEST-03), fenced blocks included, under `_scannable_text`."""
+    return path.match(_PLAN_GLOB) or path.match(_SUMMARY_GLOB)
+
+
+_FENCE_DELIMITER: Final[re.Pattern[str]] = re.compile(r"^(?:```|~~~)")
+
+
+def _scannable_text(path: Path) -> str:
+    """The text `_bare_python_invocations` should scan for `path` (GC-WR-08 scope). Plans,
+    summaries, and `.py` test files are scanned in full -- their history must stay unbound-free
+    without exception (TEST-03), and a `.py` file has no Markdown fencing to speak of. Every
+    other phase document has its fenced transcript blocks (delimited by ``` or ~~~) blanked --
+    line numbers preserved -- before scanning, since those blocks quote commands an executor
+    already ran rather than instructing a fresh one to run anything."""
+    text = path.read_text(encoding="utf-8")
+    if path.suffix == ".py" or _is_plan_or_summary(path):
+        return text
+
+    fenced = False
+    kept_lines: list[str] = []
+    for line in text.splitlines():
+        if _FENCE_DELIMITER.match(line.strip()):
+            fenced = not fenced
+            kept_lines.append("")
+            continue
+        kept_lines.append("" if fenced else line)
+    return "\n".join(kept_lines)
 
 
 def _bare_python_invocations(text: str) -> tuple[tuple[int, str], ...]:
@@ -315,7 +365,7 @@ def test_no_phase_fifteen_plan_invokes_a_bare_python() -> None:
     files = _scanned_files()
     offenders: list[str] = []
     for path in files:
-        text = path.read_text(encoding="utf-8")
+        text = _scannable_text(path)
         for lineno, line in _bare_python_invocations(text):
             if _is_pinned_historical_runner_line(path.name, lineno, line):
                 continue
@@ -392,6 +442,54 @@ def test_every_phase_fifteen_plan_is_reached_by_the_scanner() -> None:
     assert not missing_tests, (
         f"test_demo0_*.py files not reached by the scanner: "
         f"{sorted(p.name for p in missing_tests)}"
+    )
+
+
+def test_every_phase_fifteen_document_is_reached_by_the_scanner() -> None:
+    """T-15-373's enforcing check (GC-WR-08 scope): every `15-*.md` document under this phase's
+    own directory -- not only plans and summaries -- is reached by `_scanned_files()`, except
+    exactly the two review documents that quote offenders by design. The exemption constant is
+    pinned to exactly that two-name set, so widening it to hide a future hit would itself fail
+    here. RED on current code: `_scanned_files()` reaches only plans, summaries and test files, so
+    every other phase document -- including this plan's own RED-observations record and the
+    validation and pattern documents executors write commands into -- is unreached."""
+    assert _REVIEW_DOCUMENTS_QUOTING_OFFENDERS == frozenset(
+        {"15-REVIEW.md", "15-REVIEW-GAPCLOSURE.md"}
+    )
+
+    scanned = {p.name for p in _scanned_files()}
+    all_documents = {p.name for p in _PHASE_FIFTEEN_DIR.glob(_DOCUMENT_GLOB)}
+    assert all_documents, f"{_DOCUMENT_GLOB} derivation under {_PHASE_FIFTEEN_DIR} found nothing"
+
+    expected = all_documents - _REVIEW_DOCUMENTS_QUOTING_OFFENDERS
+    missing = expected - scanned
+    assert not missing, f"phase document(s) not reached by the scanner: {sorted(missing)}"
+
+
+def test_fence_exemption_never_applies_to_plans_or_summaries(tmp_path) -> None:
+    """T-15-374's enforcing check (TEST-03): `_scannable_text`'s fence exemption applies only to
+    documents that are NOT plans or summaries -- widening the scan must not weaken the coverage
+    those two classes already had. Over synthetic text holding an offending line inside a fenced
+    block, a plan-named document still reports it; the identical text under a non-plan,
+    non-summary name does not. This exercises a brand-new helper, so its own RED cannot be a
+    pre-fix behavioural failure (`_scannable_text` did not exist before Task 2's Step B) -- Step D
+    below records the neutralised control instead: with the exemption applied regardless of
+    document class, the plan-named leg here fails."""
+    interpreter = "py" + "thon"
+    fenced_text = (
+        "prose before\n```\n" + interpreter + " -m pytest tests/\n```\nprose after\n"
+    )
+
+    plan_path = tmp_path / "15-99-PLAN.md"
+    plan_path.write_text(fenced_text, encoding="utf-8")
+    plan_offenders = _bare_python_invocations(_scannable_text(plan_path))
+    assert plan_offenders, "a fenced offender inside a plan document must still be reported"
+
+    notes_path = tmp_path / "15-99-NOTES.md"
+    notes_path.write_text(fenced_text, encoding="utf-8")
+    notes_offenders = _bare_python_invocations(_scannable_text(notes_path))
+    assert notes_offenders == (), (
+        "a fenced offender inside a non-plan, non-summary document must be exempt"
     )
 
 
@@ -527,7 +625,7 @@ def test_the_venv_interpreter_is_the_one_actually_spelled_in_every_scanned_comma
     files = _scanned_files()
     unbound: list[str] = []
     for path in files:
-        for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+        for lineno, line in enumerate(_scannable_text(path).splitlines(), start=1):
             if not _INTERPRETER_TOKEN.search(line):
                 continue
             if "-m pytest" not in line:

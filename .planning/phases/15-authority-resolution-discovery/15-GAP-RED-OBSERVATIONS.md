@@ -4791,3 +4791,99 @@ predicate refinement was needed and no STOP-AND-RETURN condition fired.
    `./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_source_classifier.py -k "d15_19 or activated_partition_is_empty or agree_on_repository_relative" -rf --basetemp=.pytest-temp`
    -> `3 passed, 27 deselected`.
 3. Lint and gates: see the post-Task-1 gate block below.
+
+### Task 2 -- GC2-WR-01 resolver RED
+
+**Step A -- RED, `-k "test_the_reader_backed_resolver_refuses_a_self_naming_absent_or_escaping_record_path or test_the_reader_backed_resolver_refuses_every_non_canonical_record_spelling"`.**
+Command:
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_authority_record.py -k "test_the_reader_backed_resolver_refuses_a_self_naming_absent_or_escaping_record_path or test_the_reader_backed_resolver_refuses_every_non_canonical_record_spelling" -rf --basetemp=.pytest-temp`.
+Verbatim (both tracebacks; setup prose abridged to the failing assertion each):
+
+```
+FF                                                                       [100%]
+================================== FAILURES ===================================
+_ test_the_reader_backed_resolver_refuses_a_self_naming_absent_or_escaping_record_path _
+
+    result_self_dotslash = demo0_authority_record.classify_source_with_activation_record(
+        self_dotslash_source_path,
+        activation_record_path=self_dotslash_spelling,
+        repository_root=root_self_dotslash,
+    )
+    assert result_self_dotslash["classification"] == "PUBLISHED", result_self_dotslash
+>   assert self_dotslash_calls == [self_dotslash_source_path], (
+        "a leading-dot-slash self-naming record must measure the source's own path exactly "
+        f"once, and must never issue a second, record-specific call: {self_dotslash_calls}"
+    )
+E   AssertionError: a leading-dot-slash self-naming record must measure the source's own path exactly once, and must never issue a second, record-specific call: ['registry/source.json', './registry/source.json']
+E   assert ['registry/so.../source.json'] == ['registry/source.json']
+E
+E     Left contains one more item: './registry/source.json'
+E     Use -v to get more diff
+
+tests\test_demo0_authority_record.py:816: AssertionError
+_ test_the_reader_backed_resolver_refuses_every_non_canonical_record_spelling _
+
+    result = demo0_authority_record.classify_source_with_activation_record(
+        _SOURCE_PATH, activation_record_path=spelling, repository_root=root
+    )
+    assert result["classification"] == "PUBLISHED", (label, spelling, result)
+>   assert path_calls == [_SOURCE_PATH], (
+        f"non-canonical record spelling {label} ({spelling!r}) must never reach a "
+        f"path_git_state call for the record itself: {path_calls}"
+    )
+E   AssertionError: non-canonical record spelling leading dot-slash ('./records/activation.json') must never reach a path_git_state call for the record itself: ['registry/source.json', './records/activation.json']
+E   assert ['registry/so...ivation.json'] == ['registry/source.json']
+E
+E     Left contains one more item: './records/activation.json'
+E     Use -v to get more diff
+
+tests\test_demo0_authority_record.py:914: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_authority_record.py::test_the_reader_backed_resolver_refuses_a_self_naming_absent_or_escaping_record_path
+FAILED tests/test_demo0_authority_record.py::test_the_reader_backed_resolver_refuses_every_non_canonical_record_spelling
+2 failed, 25 deselected in 3.10s
+```
+
+**Measurement beats the plan (binding overrides rule 10) -- the RED is a spy-call RED, not a
+classification RED, because Task 1's pure layer was committed first.** The plan's own text
+anticipated the classification itself failing ("On HEAD this leg gives `ACTIVATED`, as the
+reviewer measured, so the test fails with `AssertionError`"). That measurement is the review's
+own, made against the fully unfixed tree at plan dispatch (`b14e590644`). Task 1 was committed
+before Task 2 began, per the binding overrides' rule 14 (atomic commits, one task before the
+next); its pure-layer fix already routes every classification through
+`activation_record_path_is_admissible`, including the classifications the resolver's own
+(still-unfixed, pre-Task-2) pre-check lets through to `classify_from_git_state`. **Measured
+directly: on the current tree (Task 1 committed, Task 2 not yet started), every leg's
+`classification` is already `PUBLISHED`, not `ACTIVATED`** -- Task 1's own fix is defense in
+depth that already prevents the wrong classification, independent of the resolver's own
+pre-check. What the resolver's pre-check still lacks, measured by the very same probe, is
+refuse-*before*-read: `path_git_state` (and, for legs where the record is actually readable,
+`read_blob_bytes_at`) is still called for the record's own non-canonical spelling, because the
+resolver's pre-check has not yet been routed through the shared helper. That is exactly what
+both extended/new tests' spy assertions catch, and it is a genuinely behavioural RED -- an
+observed extra call in a spy's own recorded list, not a missing-symbol error. The `2 failed`
+selector result is unaffected: both tests still fail, on their spy assertions rather than (as
+originally anticipated) their classification assertions.
+
+**Per-spelling HEAD outcome table (measured on the current, Task-1-only tree, via a scratchpad
+probe never committed), for the resolver's five non-canonical-record-spelling legs plus the
+extended self-naming leading-dot-slash leg:**
+
+| Leg | Spelling | Classification | `path_git_state` calls | `read_blob_bytes_at` calls |
+|---|---|---|---|---|
+| self-naming (extended) | `./registry/source.json` | `PUBLISHED` | `['registry/source.json', './registry/source.json']` | (not probed separately; the test's own blob spy recorded 0 calls before the fix too, since the blob read happens after the git-state read this table shows already leaking) |
+| non-canonical, leading dot-slash | `./records/activation.json` | `PUBLISHED` | `['registry/source.json', './records/activation.json']` | `['./records/activation.json']` |
+| non-canonical, doubled separator | `records//activation.json` | `PUBLISHED` | `['registry/source.json', 'records//activation.json']` | `['records//activation.json']` |
+| non-canonical, interior dot segment | `records/./activation.json` | `PUBLISHED` | `['registry/source.json', 'records/./activation.json']` | `['records/./activation.json']` |
+| non-canonical, backslash | `records\activation.json` | `PUBLISHED` | `['registry/source.json', 'records\activation.json']` | `['records\activation.json']` |
+| non-canonical, trailing separator | `records/activation.json/` | `PUBLISHED` | `['registry/source.json', 'records/activation.json/']` | `['records/activation.json/']` |
+
+Every leg's classification already reads `PUBLISHED` (Task 1's pure layer), and every leg's
+`path_git_state` (and, where reached, `read_blob_bytes_at`) call list already carries the
+record's own non-canonical spelling -- the exact leak Task 2's fix closes. Historically, the
+reviewer's own `15-REVIEW-GAPCLOSURE-2.md` § GC2-WR-01 measurement (against the fully unfixed
+tree) recorded the leading-dot-slash self-naming leg reaching `ACTIVATED` through the resolver,
+"because git resolves the blob and the `ls-files` path relative to the `-C` root, and returns
+the file's own bytes" -- that measurement is not reproducible from this point forward (Task 1's
+fix already intercepts it downstream), and is cited here as the historical record it is, not
+re-measured.

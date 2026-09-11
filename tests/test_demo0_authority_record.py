@@ -774,6 +774,55 @@ def test_the_reader_backed_resolver_refuses_a_self_naming_absent_or_escaping_rec
         f"issue a second, record-specific call: {self_calls}"
     )
 
+    # Self-naming leg, GC2-WR-01: the record names the leading-dot-slash spelling of its own
+    # path as both activation_record_path and activated_source_path. A blob spy proves the
+    # record is never read either, on top of the path_git_state spy above.
+    root_self_dotslash = _init_scratch_repository(tmp_path, "self_naming_dotslash")
+    self_dotslash_source_path = "registry/source.json"
+    self_dotslash_spelling = "./" + self_dotslash_source_path
+    self_dotslash_content = json.dumps(
+        {
+            "activation_record_path": self_dotslash_spelling,
+            "activated_source_path": self_dotslash_source_path,
+        }
+    )
+    _scratch_commit(
+        root_self_dotslash, self_dotslash_source_path, self_dotslash_content + "\n", "self"
+    )
+
+    self_dotslash_calls: list[str] = []
+
+    def _spy_self_dotslash(path, *, repository_root, _calls=self_dotslash_calls):
+        _calls.append(path)
+        return real_path_git_state(path, repository_root=repository_root)
+
+    monkeypatch.setattr(demo0_authority_record, "path_git_state", _spy_self_dotslash)
+
+    self_dotslash_blob_calls: list[str] = []
+    real_read_blob_bytes_at = demo0_authority_record.read_blob_bytes_at
+
+    def _spy_self_dotslash_blob(commit, path, *, repository_root, _calls=self_dotslash_blob_calls):
+        _calls.append(path)
+        return real_read_blob_bytes_at(commit, path, repository_root=repository_root)
+
+    monkeypatch.setattr(demo0_authority_record, "read_blob_bytes_at", _spy_self_dotslash_blob)
+
+    result_self_dotslash = demo0_authority_record.classify_source_with_activation_record(
+        self_dotslash_source_path,
+        activation_record_path=self_dotslash_spelling,
+        repository_root=root_self_dotslash,
+    )
+    assert result_self_dotslash["classification"] == "PUBLISHED", result_self_dotslash
+    assert self_dotslash_calls == [self_dotslash_source_path], (
+        "a leading-dot-slash self-naming record must measure the source's own path exactly "
+        f"once, and must never issue a second, record-specific call: {self_dotslash_calls}"
+    )
+    assert self_dotslash_blob_calls == [], (
+        "a leading-dot-slash self-naming record path must never be read: "
+        f"{self_dotslash_blob_calls}"
+    )
+    monkeypatch.setattr(demo0_authority_record, "read_blob_bytes_at", real_read_blob_bytes_at)
+
     # Nonexistent record path leg: relative, not self-naming, never committed.
     root_missing = _init_scratch_repository(tmp_path, "missing_record")
     _scratch_commit(root_missing, _SOURCE_PATH, '{"k": "v"}\n', "source")
@@ -805,6 +854,75 @@ def test_the_reader_backed_resolver_refuses_a_self_naming_absent_or_escaping_rec
         assert escaping_calls == [_SOURCE_PATH], (
             f"escaping record path {escaping_path!r} must never reach a path_git_state call for "
             f"the record itself: {escaping_calls}"
+        )
+
+
+# GC2-WR-01: five spellings of the record's own path, none of them self-naming (the record names
+# a different file than the source). A baseline scratch repository commits the record at its
+# canonical path (_RECORD_PATH) but the record's own content declares one of these spellings as
+# its `activation_record_path` -- so if the resolver, called with that same spelling, could
+# resolve it to the same committed blob, the binding would be self-consistent.
+_NON_CANONICAL_RESOLVER_RECORD_SPELLINGS: Final[tuple[tuple[str, str], ...]] = (
+    ("leading dot-slash", "./" + _RECORD_PATH),
+    ("doubled separator", "records//activation.json"),
+    ("interior dot segment", "records/./activation.json"),
+    ("backslash", "records\\activation.json"),
+    ("trailing separator", _RECORD_PATH + "/"),
+)
+
+
+def test_the_reader_backed_resolver_refuses_every_non_canonical_record_spelling(
+    monkeypatch, tmp_path
+) -> None:
+    """GC2-WR-01: a record whose own `activation_record_path` is not already in canonical form
+    must never activate the source through the resolver, and -- refuse before any read -- the
+    resolver must never call `path_git_state` or `read_blob_bytes_at` for the record's own
+    spelled path at all. Each leg gives `PUBLISHED`, a spy on `path_git_state` records only the
+    source path, and a spy on `read_blob_bytes_at` records no call."""
+    real_path_git_state = demo0_authority_record.path_git_state
+    real_read_blob_bytes_at = demo0_authority_record.read_blob_bytes_at
+
+    for label, spelling in _NON_CANONICAL_RESOLVER_RECORD_SPELLINGS:
+        root = _init_scratch_repository(tmp_path, label.replace(" ", "_"))
+        _scratch_commit(root, _SOURCE_PATH, '{"k": "v"}\n', "source")
+        record_content = json.dumps(
+            {"activation_record_path": spelling, "activated_source_path": _SOURCE_PATH}
+        )
+        _scratch_commit(root, _RECORD_PATH, record_content + "\n", "record")
+
+        path_calls: list[str] = []
+
+        def _spy_path_git_state(path, *, repository_root, _calls=path_calls):
+            _calls.append(path)
+            return real_path_git_state(path, repository_root=repository_root)
+
+        blob_calls: list[str] = []
+
+        def _spy_read_blob_bytes_at(commit, path, *, repository_root, _calls=blob_calls):
+            _calls.append(path)
+            return real_read_blob_bytes_at(commit, path, repository_root=repository_root)
+
+        monkeypatch.setattr(demo0_authority_record, "path_git_state", _spy_path_git_state)
+        monkeypatch.setattr(
+            demo0_authority_record, "read_blob_bytes_at", _spy_read_blob_bytes_at
+        )
+
+        result = demo0_authority_record.classify_source_with_activation_record(
+            _SOURCE_PATH, activation_record_path=spelling, repository_root=root
+        )
+        assert result["classification"] == "PUBLISHED", (label, spelling, result)
+        assert path_calls == [_SOURCE_PATH], (
+            f"non-canonical record spelling {label} ({spelling!r}) must never reach a "
+            f"path_git_state call for the record itself: {path_calls}"
+        )
+        assert blob_calls == [], (
+            f"non-canonical record spelling {label} ({spelling!r}) must never be read: "
+            f"{blob_calls}"
+        )
+
+        monkeypatch.setattr(demo0_authority_record, "path_git_state", real_path_git_state)
+        monkeypatch.setattr(
+            demo0_authority_record, "read_blob_bytes_at", real_read_blob_bytes_at
         )
 
 

@@ -120,9 +120,9 @@ from hayes_verify.demo0_population_gate import (
     evaluate_authoritative_population,
 )
 from hayes_verify.demo0_source_classifier import (
+    activation_record_path_is_admissible,
     classify_from_git_state,
     eligibility_authority_admission,
-    is_repository_relative_path,
 )
 
 SCHEMA_VERSION: Final[str] = "1.0.0"
@@ -254,11 +254,18 @@ def classify_source_with_activation_record(
 
     In order:
     1. `source_state = path_git_state(source_path, repository_root=repository_root)`.
-    2. If `activation_record_path` is not repository-relative (`is_repository_relative_path`,
-       GC-WR-02/WR-08 confinement -- refuses empty, non-`str`, absolute, drive-anchored,
-       UNC-rooted, `..`-escaping, or NUL-carrying), or names `source_path` itself (a file cannot
-       be its own activation authority), the record is never read at all: returns
-       `classify_from_git_state(source_path, source_state)` with no activation arguments.
+    2. If `activation_record_path_is_admissible(activation_record_path, source_path=source_path)`
+       (GC2-WR-01, the same helper `published_activation_record` calls at the pure layer, so the
+       two layers cannot drift apart -- T-15-403) is `False`, the record is never read at all:
+       returns `classify_from_git_state(source_path, source_state)` with no activation arguments.
+       This refuses an `activation_record_path` that is not already in canonical form (GC-WR-02/
+       WR-08 confinement -- empty, non-`str`, absolute, drive-anchored, UNC-rooted, `..`-escaping,
+       or NUL-carrying, plus GC2-WR-01's own backslash/colon/empty-or-dot-segment/trailing-dot-
+       or-space/short-name refusals) or names `source_path` itself once letter case is ignored (a
+       file cannot be its own activation authority, in any spelling or case) -- refuse, never
+       normalise (developer ruling 2026-09-10, verbatim "Refuse, don't normalise (Recommended)",
+       `.planning/STATE.md` section Decisions, entry "Round-3 planner choices confirmed"). This
+       check runs strictly before step 3 below, so a refused path is never separately measured.
     3. Otherwise `record_state = path_git_state(activation_record_path,
        repository_root=repository_root)` -- the record's own measured git state.
     4. `head = resolve_head_commit(repository_root=repository_root)`. The record's content stays
@@ -279,8 +286,8 @@ def classify_source_with_activation_record(
     re-verified through this resolver)."""
     source_state = path_git_state(source_path, repository_root=repository_root)
 
-    if not is_repository_relative_path(activation_record_path) or (
-        activation_record_path == source_path
+    if not activation_record_path_is_admissible(
+        activation_record_path, source_path=source_path
     ):
         return classify_from_git_state(source_path, source_state)
 

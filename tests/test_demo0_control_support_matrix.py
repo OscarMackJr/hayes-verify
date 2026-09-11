@@ -14,10 +14,12 @@ CTRL-02/CTRL-03 reducer edges).
 
 from __future__ import annotations
 
+import ast
 import copy
 import functools
 import itertools
 import json
+import re
 import unicodedata
 import unittest.mock
 from pathlib import Path
@@ -1350,3 +1352,310 @@ def test_concept_vocabularies_disjoint() -> None:
 
     emptied_overlap = _vocabulary_overlaps(m.LIFECYCLE_CONCEPT_VOCABULARIES, frozenset())
     assert any("HUMAN_REVIEW_REQUIRED" in message for message in emptied_overlap), emptied_overlap
+
+
+# ---------------------------------------------------------------------------------------------
+# Plan 16-05 Task 2: CTRL-02 result-shaped check and CTRL-04 literal/derivation checks
+# ---------------------------------------------------------------------------------------------
+
+_RESULT_SHAPED_VOCABULARY_PATH = (
+    REPO_ROOT / "contracts" / "registry" / "evaluation_status_vocabulary.json"
+)
+_RESULT_SHAPED_SCHEMA_PATHS = (
+    REPO_ROOT / "contracts" / "schemas" / "wave2d_evaluation_result.schema.json",
+    REPO_ROOT / "contracts" / "schemas" / "wave2d_evidence_record.schema.json",
+    REPO_ROOT / "schemas" / "aa4_governed_result.schema.json",
+)
+
+_MACHINE_SUPPORT_STATE_VALUE_KEYS = frozenset(
+    {"machine_support_state", "candidate_machine_support_state"}
+)
+_HUMAN_REVIEW_VALUE_KEYS = frozenset({"requires_human_review", "candidate_requires_human_review"})
+_DIFF_VALUE_KEYS = frozenset({"published_value", "candidate_value"})
+_DIFF_ALLOWED_FIELDS = frozenset({"machine_support_state", "requires_human_review"})
+_STATE_COUNTS_CONTAINER_KEYS = frozenset(
+    {"machine_support_state_counts", "candidate_machine_support_state_counts"}
+)
+
+
+def _schema_enum_const_tokens(node: object) -> set[str]:
+    """Every string value the schema declares as an `enum` member or a `const`, walked
+    recursively through every dict value and list item -- `$defs` included automatically."""
+    tokens: set[str] = set()
+    if isinstance(node, dict):
+        enum_values = node.get("enum")
+        if isinstance(enum_values, list):
+            tokens.update(v for v in enum_values if isinstance(v, str))
+        const_value = node.get("const")
+        if isinstance(const_value, str):
+            tokens.add(const_value)
+        for value in node.values():
+            tokens |= _schema_enum_const_tokens(value)
+    elif isinstance(node, list):
+        for item in node:
+            tokens |= _schema_enum_const_tokens(item)
+    return tokens
+
+
+def _matrix_state_token_violations(matrix: dict) -> list[str]:
+    """Every string value in `matrix` exactly equal to a machine-support state token, at a key
+    other than the allowed set, plus every use of a state token as a dict key outside the two
+    named `*_state_counts` containers."""
+    violations: list[str] = []
+
+    def walk(node: object, key_path: tuple) -> None:
+        if isinstance(node, dict):
+            field_name = node.get("field")
+            for key, value in node.items():
+                if key in m.MACHINE_SUPPORT_STATES:
+                    parent = key_path[-1] if key_path else None
+                    if parent not in _STATE_COUNTS_CONTAINER_KEYS:
+                        violations.append(
+                            f"dict key {key!r} at {'/'.join((*key_path, key))} is a "
+                            "machine-support state token outside a *_state_counts container"
+                        )
+                if isinstance(value, str) and value in m.MACHINE_SUPPORT_STATES:
+                    allowed = (
+                        key in _MACHINE_SUPPORT_STATE_VALUE_KEYS
+                        or (key in _HUMAN_REVIEW_VALUE_KEYS and value == m.HUMAN_REVIEW_REQUIRED)
+                        or (key in _DIFF_VALUE_KEYS and field_name in _DIFF_ALLOWED_FIELDS)
+                    )
+                    if not allowed:
+                        violations.append(
+                            f"value {value!r} at key {key!r}, path "
+                            f"{'/'.join((*key_path, key))} is a machine-support state outside "
+                            "an allowed field"
+                        )
+                walk(value, (*key_path, key))
+        elif isinstance(node, list):
+            for item in node:
+                walk(item, key_path)
+
+    walk(matrix, ())
+    return violations
+
+
+def _result_shaped_violations(vocabulary: dict, schemas: list, matrix: dict) -> list[str]:
+    """CTRL-02: no machine-support state token may appear inside a result-shaped artifact."""
+    violations: list[str] = []
+
+    for key, value in vocabulary.items():
+        if key.endswith("_states") and isinstance(value, list):
+            hits = sorted(set(value) & m.MACHINE_SUPPORT_STATES)
+            if hits:
+                violations.append(f"vocabulary.{key} carries machine-support state(s): {hits}")
+
+    for index, schema in enumerate(schemas):
+        hits = sorted(_schema_enum_const_tokens(schema) & m.MACHINE_SUPPORT_STATES)
+        if hits:
+            violations.append(
+                f"schemas[{index}] enum/const carries machine-support state(s): {hits}"
+            )
+
+    for name, states in (
+        ("MACHINE_RESULT_STATES", m.MACHINE_RESULT_STATES),
+        ("FINAL_ACCEPTANCE_STATES", m.FINAL_ACCEPTANCE_STATES),
+        ("EVIDENCE_PROMOTION_STATES", m.EVIDENCE_PROMOTION_STATES),
+    ):
+        hits = sorted(states & m.MACHINE_SUPPORT_STATES)
+        if hits:
+            violations.append(f"{name} carries machine-support state(s): {hits}")
+
+    violations.extend(_matrix_state_token_violations(matrix))
+    return violations
+
+
+def _real_result_shaped_inputs() -> tuple[dict, list]:
+    vocabulary = json.loads(_RESULT_SHAPED_VOCABULARY_PATH.read_text(encoding="utf-8"))
+    schemas = [
+        json.loads(path.read_text(encoding="utf-8")) for path in _RESULT_SHAPED_SCHEMA_PATHS
+    ]
+    return vocabulary, schemas
+
+
+def test_result_shaped_fields_carry_no_machine_support_state() -> None:
+    vocabulary, schemas = _real_result_shaped_inputs()
+    matrix = _committed_matrix()
+
+    assert _result_shaped_violations(vocabulary, schemas, matrix) == []
+
+    injected_vocabulary = copy.deepcopy(vocabulary)
+    injected_vocabulary["result_states"] = [*injected_vocabulary["result_states"], "PARTIAL"]
+    vocab_violations = _result_shaped_violations(injected_vocabulary, schemas, matrix)
+    assert any("PARTIAL" in violation for violation in vocab_violations), vocab_violations
+
+    injected_schemas = [copy.deepcopy(schema) for schema in schemas]
+    injected_schemas[0]["properties"]["result_state"]["enum"].append("MACHINE_READY")
+    schema_violations = _result_shaped_violations(vocabulary, injected_schemas, matrix)
+    assert any("MACHINE_READY" in violation for violation in schema_violations), schema_violations
+
+    notes_matrix = copy.deepcopy(matrix)
+    notes_matrix["rows"][0]["notes"] = "MACHINE_READY"
+    notes_violations = _result_shaped_violations(vocabulary, schemas, notes_matrix)
+    assert any("MACHINE_READY" in violation for violation in notes_violations), notes_violations
+
+    result_matrix = copy.deepcopy(matrix)
+    result_matrix["rows"][0]["machine_result_state"] = "UNSUPPORTED"
+    result_violations = _result_shaped_violations(vocabulary, schemas, result_matrix)
+    assert any("UNSUPPORTED" in violation for violation in result_violations), result_violations
+
+
+_ELIGIBILITY_FORBIDDEN_LITERALS = frozenset({15, 20, 25, 80})
+_ELIGIBILITY_SCOPED_FUNCTION_NAMES = frozenset(
+    {
+        "derive_demo_eligible",
+        "select_machine_support_state",
+        "render_blocking_reason",
+        "compute_derived_counts",
+    }
+)
+_POPULATION_CONSTANT_ALLOWED_FUNCTIONS = frozenset(
+    {
+        "load_authority_population",
+        "classify_control_rows",
+        "compute_validation_block",
+        "_semantic_contradictions",
+    }
+)
+
+
+def _enclosing_function_name(function_defs: dict, node: ast.AST) -> str | None:
+    for name, func_node in function_defs.items():
+        end_line = getattr(func_node, "end_lineno", None) or func_node.lineno
+        if func_node.lineno <= node.lineno <= end_line:
+            return name
+    return None
+
+
+def _subscript_index_constant_ids(root: ast.AST) -> set[int]:
+    """`id()` of every `Constant` node used directly as a `Subscript`'s index (e.g. the `3` in
+    `PUBLISHED_EMS_SOURCE_PATHS[3]`) -- a source-path lookup index, not an eligibility-governing
+    magic number, and out of scope for the "other than 0/1" sweep below."""
+    ids: set[int] = set()
+    for node in ast.walk(root):
+        if isinstance(node, ast.Subscript) and isinstance(node.slice, ast.Constant):
+            ids.add(id(node.slice))
+    return ids
+
+
+def _eligibility_literal_findings(source_text: str) -> list[str]:
+    """CTRL-04, RESEARCH Pitfall 5. Parses `source_text` as a module and reports every literal
+    or out-of-scope constant use that could govern eligibility outside a legitimate population
+    reference."""
+    tree = ast.parse(source_text)
+    findings: list[str] = []
+
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, ast.Constant)
+            and isinstance(node.value, int)
+            and not isinstance(node.value, bool)
+            and node.value in _ELIGIBILITY_FORBIDDEN_LITERALS
+        ):
+            findings.append(f"line {node.lineno}: forbidden literal {node.value!r} in the module")
+
+    function_defs = {
+        node.name: node
+        for node in tree.body
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+    }
+
+    for name, func_node in function_defs.items():
+        if name not in _ELIGIBILITY_SCOPED_FUNCTION_NAMES and not name.startswith("_evaluate_"):
+            continue
+        subscript_index_ids = _subscript_index_constant_ids(func_node)
+        for node in ast.walk(func_node):
+            if node is func_node:
+                continue
+            if (
+                isinstance(node, ast.Constant)
+                and isinstance(node.value, int)
+                and not isinstance(node.value, bool)
+                and node.value not in (0, 1)
+                and id(node) not in subscript_index_ids
+            ):
+                findings.append(
+                    f"{name}:{node.lineno}: integer literal {node.value!r} other than 0/1"
+                )
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name) and node.id in (
+            "EXPECTED_CONTROL_COUNT",
+            "EXPECTED_CONTROL_IDS",
+        ):
+            enclosing = _enclosing_function_name(function_defs, node)
+            if enclosing not in _POPULATION_CONSTANT_ALLOWED_FUNCTIONS:
+                findings.append(
+                    f"line {node.lineno}: {node.id} used outside the allowed functions "
+                    f"(enclosing={enclosing!r})"
+                )
+
+    imported_population_names: set[str] = set()
+    for node in tree.body:
+        if isinstance(node, ast.ImportFrom) and node.module == "hayes_verify.demo0_population_gate":
+            imported_population_names.update(alias.name for alias in node.names)
+    if not {"EXPECTED_CONTROL_COUNT", "EXPECTED_CONTROL_IDS"} <= imported_population_names:
+        findings.append(
+            "module does not import both EXPECTED_CONTROL_COUNT and EXPECTED_CONTROL_IDS "
+            "from hayes_verify.demo0_population_gate"
+        )
+
+    return findings
+
+
+def test_no_literal_governs_eligibility() -> None:
+    module_path = Path(m.__file__)
+    source_text = module_path.read_text(encoding="utf-8")
+    assert _eligibility_literal_findings(source_text) == []
+
+    synthetic_source = (
+        "def derive_demo_eligible(c):\n"
+        "    return sum(1 for v in c.values()) >= 20\n"
+    )
+    assert _eligibility_literal_findings(synthetic_source) != []
+
+
+_RATIO_LIKE_KEY_RE = re.compile(r"(^|_)(ratio|percent|rate)(_|$)")
+
+
+def _all_dict_keys(node: object) -> set[str]:
+    keys: set[str] = set()
+    if isinstance(node, dict):
+        for key, value in node.items():
+            keys.add(key)
+            keys |= _all_dict_keys(value)
+    elif isinstance(node, list):
+        for item in node:
+            keys |= _all_dict_keys(item)
+    return keys
+
+
+def test_the_demo_eligible_count_is_derived_from_the_rows() -> None:
+    matrix = _committed_matrix()
+    rows = matrix["rows"]
+
+    def rows_with_n_qualifying(n: int) -> list[dict]:
+        synthetic_rows = []
+        for index, row in enumerate(rows):
+            row_copy = copy.deepcopy(row)
+            qualifies = index < n
+            row_copy["demo_eligible"] = qualifies
+            row_copy["machine_support_state"] = m.MACHINE_READY if qualifies else m.AUTHORITY_GAP
+            synthetic_rows.append(row_copy)
+        return synthetic_rows
+
+    for n in (0, 1, len(rows)):
+        counts = m.compute_derived_counts(rows_with_n_qualifying(n))
+        assert counts["demo_eligible_count"] == n, n
+        assert counts["machine_ready_count"] == n, n
+        assert type(counts["demo_eligible_count"]) is int
+        assert type(counts["machine_ready_count"]) is int
+        for value in counts["machine_support_state_counts"].values():
+            assert type(value) is int
+
+    assert matrix["derived_counts"] == m.compute_derived_counts(rows)
+
+    for container_name in ("derived_counts", "candidate_delta_summary"):
+        for key in _all_dict_keys(matrix[container_name]):
+            assert not _RATIO_LIKE_KEY_RE.search(key), (container_name, key)
+    assert not _RATIO_LIKE_KEY_RE.search("candidate_registry_comparison")

@@ -5003,3 +5003,132 @@ written to either tracked file).
    fingerprint re-measured equal to the plan-start hash
    (`e3f9c8934335cc865d929552b411ff96fc5b343e`). `../ems/.git/index` re-measured unchanged
    (sha256 prefix `49f71b301fef23b9`, 94516 bytes, mtime `2026-08-17 11:25:14.260298`).
+
+## Plan 15-29
+
+### Task 1 -- GC2-WR-02 neutralised-control REDs
+
+**Step A (test correction, not a behavioural RED).** The strengthened
+`test_a_corroborator_entry_without_a_usable_control_id_or_a_duplicate_is_refused` and the new
+`test_each_corroborator_entry_shape_is_named_where_the_entry_count_agrees` both pass on the real,
+unmodified gate, as required for a test correction rather than a fix:
+
+```
+./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_population_gate.py --basetemp=.pytest-temp -k "corroborator_entry or entry_count_agrees" -v
+```
+
+```
+collected 16 items / 14 deselected / 2 selected
+
+tests\test_demo0_population_gate.py ..                                   [100%]
+
+2 passed, 14 deselected in 0.20s
+```
+
+The whole file stays green: `16 passed` (`./.venv/Scripts/python.exe -m pytest -q
+tests/test_demo0_population_gate.py --basetemp=.pytest-temp`).
+
+**Step B (neutralised-control REDs).** A scratch harness under the session scratchpad (never
+committed) reads the tracked source text of `src/hayes_verify/demo0_population_gate.py`, replaces
+exactly one arm-9 boolean assignment's right-hand side with `False`, `exec`s the patched source
+into a standalone namespace, and swaps `hayes_verify.demo0_population_gate.evaluate_population`
+to the patched function for the duration of a `with` block (restored in `finally`). Per the
+plan's Step B.2, the module's own globals are not shared -- the patched module is fully
+self-contained (its own `exec`'d copy of `extract_control_ids`, `_corroborator_control_ids`,
+etc.), and only the `evaluate_population` attribute the tests call through `g.evaluate_population`
+is swapped.
+
+Command:
+
+```
+./.venv/Scripts/python.exe <scratchpad>/neutralize_harness.py
+```
+
+Output (verbatim):
+
+```
+### (d) off ###
+[strengthened under (d)-off] AssertionError: ({'name': 'no id'}, 'POPULATION_CORROBORATOR_DISAGREEMENT: catalog/corroborator disagreement -- corroborator carries 81 entries but declares scope_count 80')
+[isolation under (d)-off] AssertionError: POPULATION_CORROBORATOR_DISAGREEMENT: catalog/corroborator disagreement -- declared scope_count 81 disagrees with derived unique count 80
+### (e) off ###
+[strengthened under (e)-off] AssertionError: POPULATION_CORROBORATOR_DISAGREEMENT: catalog/corroborator disagreement -- corroborator carries 81 entries but declares scope_count 80
+[isolation under (e)-off] AssertionError: POPULATION_CORROBORATOR_DISAGREEMENT: catalog/corroborator disagreement -- ID sets differ, symmetric difference: ['EMS-CTRL-050']
+### (f) off ###
+[strengthened under (f)-off] AssertionError: ({'name': 'no id'}, 'POPULATION_CORROBORATOR_DISAGREEMENT: catalog/corroborator disagreement -- corroborator entries without a usable string control_id at indices [80]')
+[isolation under (f)-off] PASSED (no AssertionError)
+### HEAD-version (9e99e761fd) vacuity reproduction under (d) off ###
+[HEAD-version (9e99e761fd) unit test under (d)-off] PASSED (no AssertionError)
+### mutation-kills sweep test under (d) off and (e) off ###
+[sweep under (d)-off] AssertionError: PM-09 (corroborator_disagrees): BLOCKING_REASON 'POPULATION_CORROBORATOR_DISAGREEMENT: catalog/corroborator disagreement -- corroborator carries 81 entries but declares scope_count 80' does not contain the declared substring 'corroborator entries without a usable string control_id at indices [80]'
+[sweep under (e)-off] AssertionError: PM-09 (corroborator_disagrees): BLOCKING_REASON 'POPULATION_CORROBORATOR_DISAGREEMENT: catalog/corroborator disagreement -- corroborator carries 81 entries but declares scope_count 80' does not contain the declared substring "duplicate corroborator control IDs: ['EMS-CTRL-055']"
+### done ###
+```
+
+**Reading the output:**
+
+- **(d) off:** both the strengthened test and the isolation test raise `AssertionError` --
+  matches the plan's requirement.
+- **(e) off:** both raise `AssertionError` -- matches.
+- **(f) off:** the strengthened test raises `AssertionError` (its exact strings carry the (f)
+  detail, "81 entries but declares scope_count 80", which is absent when (f) is forced off). The
+  isolation test **passes** under (f) off -- this is the isolation test's own design working as
+  intended: every one of its legs is built so shape (f) never fires in the first place (entry
+  count always agrees with the pinned `scope_count`), so forcing `corroborator_entry_count_
+  disagrees = False` changes nothing about its legs. The plan's own Step B enumerates only "With
+  (f) forced off, the strengthened test fails" -- it does not require the isolation test to fail
+  under (f)-off, and it should not, since (f) is silent by construction in every isolation leg.
+- **HEAD-version (9e99e761fd) reproduction:** the pre-strengthening unit test (`git show
+  9e99e761fd:tests/test_demo0_population_gate.py`, the exact text HEAD carried before this plan's
+  Task 1 edit) still **passes** with (d) forced off -- reproducing GC2-WR-02's own measurement
+  that the old prefix+substring("80") assertions were satisfied by shape (f), not by (d).
+- **Mutation-side enforcing check:** `test_every_declared_mutant_is_killed_by_its_named_control`
+  (`tests/test_demo0_population_gate_mutation_kills.py`) fails under both (d)-off and (e)-off,
+  each time because PM-09's e/f-leg target's declared `message_substring` (the unusable-entry or
+  duplicate detail) is absent from the gate's own `BLOCKING_REASON` once the leg is neutralised --
+  this is the test 15-32 should cite as GC-WR-05's mutation-side enforcing check.
+
+**Non-mutation proof.** After the harness ran (it only reads the tracked source into memory; it
+never writes to it):
+
+```
+git diff --quiet -- src/hayes_verify/demo0_population_gate.py
+```
+
+exit `0`.
+
+**Step C -- verify.**
+
+```
+./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_population_gate.py --basetemp=.pytest-temp
+```
+
+```
+16 passed
+```
+
+```
+./.venv/Scripts/ruff.exe check tests/test_demo0_population_gate.py
+```
+
+```
+All checks passed!
+```
+
+```
+./.venv/Scripts/python.exe -m pytest -q tests/test_lint_line_length_regression.py --basetemp=.pytest-temp
+```
+
+```
+8 passed
+```
+
+A hand sweep of the edited file for lines over 100 characters (measured with `len()` over every
+line, not eyeballed) found none.
+
+`grep -c 'startswith(' tests/test_demo0_population_gate.py` reads `15` (HEAD was `17`) -- lower,
+per the plan's acceptance criterion. The 3 `startswith(` calls removed were the ones inside
+`test_a_corroborator_entry_without_a_usable_control_id_or_a_duplicate_is_refused` that GC2-WR-02
+found vacuous; the new isolation test's own reason-code assertion is factored into a single
+shared helper, `_assert_named_disagreement_reason`, called from every leg -- so neither named
+test's own body contains a literal `startswith(` call (confirmed by reading each function's
+source text with a small script: both report `0` occurrences).

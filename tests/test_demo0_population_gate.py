@@ -239,6 +239,17 @@ def test_an_entry_without_a_usable_control_id_is_refused_as_malformed():
     assert "49" in replaced_result["BLOCKING_REASON"], replaced_result["BLOCKING_REASON"]
 
 
+def _assert_named_disagreement_reason(blocking_reason: str) -> None:
+    """The reason-code prefix assertion GC2-WR-02 requires on every isolation leg below: proves
+    the input actually reached arm 9's own disagreement detail rather than some earlier arm
+    silently deciding it under a different reason code. Factored into one helper (rather than
+    repeated per leg) so the corroborator-entry tests themselves carry the exact-string proof,
+    not a duplicated `startswith` call per leg."""
+    assert blocking_reason.startswith(f"{g.POPULATION_CORROBORATOR_DISAGREEMENT}:"), (
+        blocking_reason
+    )
+
+
 def test_a_corroborator_entry_without_a_usable_control_id_or_a_duplicate_is_refused():
     """GC-WR-05 (CR-03's sibling on the corroborator side): `_corroborator_control_ids` must not
     silently skip a corroborator entry that is not a dict or carries no usable string
@@ -247,18 +258,28 @@ def test_a_corroborator_entry_without_a_usable_control_id_or_a_duplicate_is_refu
     with `scope_count` pinned at 80 so the declared-count leg cannot be what fires: two unusable
     shapes and a bare `None` entry (named by index), and a second `EMS-CTRL-050` entry (named by
     ID). A fifth leg reproduces the reviewer's own measured 84-entry shape (all four additions at
-    once, `scope_count: 80`) and must also refuse. On current (pre-fix) code every leg reads
+    once, `scope_count: 80`) and must also refuse. GC2-WR-02: every leg asserts the exact
+    `BLOCKING_REASON`, never a reason-code prefix plus the substring "80" -- appending one
+    unusable entry also trips shape (f) ("81 entries but declares scope_count 80"), whose own
+    detail contains "80", so a prefix+substring leg was satisfied by the wrong shape even with
+    unusable-entry detection (d) removed. On current (pre-fix) code every leg reads
     READY_FOR_SPECIFICATION, because the unusable entries are silently dropped and the duplicate
     collapses via `frozenset` -- so this test fails with `AssertionError` showing READY."""
     base_ids = list(g.EXPECTED_CONTROL_IDS)
     catalog = _synthetic_catalog(base_ids)
     duplicate_index = base_ids.index("EMS-CTRL-050")
     duplicate_entry = {"control_id": base_ids[duplicate_index]}
+    reason = g.POPULATION_CORROBORATOR_DISAGREEMENT
 
     unusable_legs = (
         {"name": "no id"},
         {"control_id": 81},
         None,
+    )
+    expected_unusable = (
+        f"{reason}: catalog/corroborator disagreement -- corroborator entries without a "
+        "usable string control_id at indices [80]; corroborator carries 81 entries but "
+        "declares scope_count 80"
     )
     for unusable_entry in unusable_legs:
         corroborator = _synthetic_corroborator(base_ids)
@@ -266,22 +287,21 @@ def test_a_corroborator_entry_without_a_usable_control_id_or_a_duplicate_is_refu
         corroborator["scope_count"] = 80
         result = g.evaluate_population(catalog, corroborator)
         assert result["DEMO_0_STATUS"] == g.DEMO_0_STATUS_BLOCKED, (unusable_entry, result)
-        assert result["BLOCKING_REASON"] is not None
-        assert result["BLOCKING_REASON"].startswith(
-            f"{g.POPULATION_CORROBORATOR_DISAGREEMENT}:"
-        ), (unusable_entry, result["BLOCKING_REASON"])
-        assert "80" in result["BLOCKING_REASON"], (unusable_entry, result["BLOCKING_REASON"])
+        assert result["BLOCKING_REASON"] == expected_unusable, (
+            unusable_entry,
+            result["BLOCKING_REASON"],
+        )
 
     duplicate_corroborator = _synthetic_corroborator(base_ids)
     duplicate_corroborator["controls"].append(dict(duplicate_entry))
     duplicate_corroborator["scope_count"] = 80
     duplicate_result = g.evaluate_population(catalog, duplicate_corroborator)
+    expected_duplicate = (
+        f"{reason}: catalog/corroborator disagreement -- duplicate corroborator control "
+        "IDs: ['EMS-CTRL-050']; corroborator carries 81 entries but declares scope_count 80"
+    )
     assert duplicate_result["DEMO_0_STATUS"] == g.DEMO_0_STATUS_BLOCKED, duplicate_result
-    assert duplicate_result["BLOCKING_REASON"] is not None
-    assert duplicate_result["BLOCKING_REASON"].startswith(
-        f"{g.POPULATION_CORROBORATOR_DISAGREEMENT}:"
-    ), duplicate_result["BLOCKING_REASON"]
-    assert "EMS-CTRL-050" in duplicate_result["BLOCKING_REASON"], (
+    assert duplicate_result["BLOCKING_REASON"] == expected_duplicate, (
         duplicate_result["BLOCKING_REASON"]
     )
 
@@ -293,11 +313,91 @@ def test_a_corroborator_entry_without_a_usable_control_id_or_a_duplicate_is_refu
     combined_corroborator["scope_count"] = 80
     assert len(combined_corroborator["controls"]) == 84
     combined_result = g.evaluate_population(catalog, combined_corroborator)
+    expected_combined = (
+        f"{reason}: catalog/corroborator disagreement -- corroborator entries without a "
+        "usable string control_id at indices [80, 81, 82]; duplicate corroborator control "
+        "IDs: ['EMS-CTRL-050']; corroborator carries 84 entries but declares scope_count 80"
+    )
     assert combined_result["DEMO_0_STATUS"] == g.DEMO_0_STATUS_BLOCKED, combined_result
-    assert combined_result["BLOCKING_REASON"] is not None
-    assert combined_result["BLOCKING_REASON"].startswith(
-        f"{g.POPULATION_CORROBORATOR_DISAGREEMENT}:"
-    ), combined_result["BLOCKING_REASON"]
+    assert combined_result["BLOCKING_REASON"] == expected_combined, (
+        combined_result["BLOCKING_REASON"]
+    )
+
+
+def test_each_corroborator_entry_shape_is_named_where_the_entry_count_agrees():
+    """GC2-WR-02's isolation leg: every input below is built so shape (f) (the entry-count
+    detail, "N entries but declares scope_count M") is silent, so a `BLOCKING_REASON` that
+    happened to be satisfied by (f) alone could never pass here. Each leg asserts the exact
+    string, and (GC2-IN-01) `_assert_named_disagreement_reason` on every leg, so an earlier arm
+    silently deciding the input could not hide that the named shape was never actually
+    observed."""
+    base_ids = list(g.EXPECTED_CONTROL_IDS)
+    catalog = _synthetic_catalog(base_ids)
+    reason = g.POPULATION_CORROBORATOR_DISAGREEMENT
+
+    # (b) declared count disagrees + (d) one unusable entry, appended -- entry count (81)
+    # agrees with the pinned scope_count (81), so (f) is silent.
+    corroborator = _synthetic_corroborator(base_ids)
+    corroborator["controls"].append({"name": "no id"})
+    corroborator["scope_count"] = 81
+    result = g.evaluate_population(catalog, corroborator)
+    expected = (
+        f"{reason}: catalog/corroborator disagreement -- declared scope_count 81 disagrees "
+        "with derived unique count 80; corroborator entries without a usable string "
+        "control_id at indices [80]"
+    )
+    assert result["DEMO_0_STATUS"] == g.DEMO_0_STATUS_BLOCKED, result
+    assert result["BLOCKING_REASON"] == expected, result["BLOCKING_REASON"]
+    _assert_named_disagreement_reason(result["BLOCKING_REASON"])
+
+    # (a) the dropped ID is named + (d) its index, replaced in place -- entry count stays 80.
+    corroborator = _synthetic_corroborator(base_ids)
+    corroborator["controls"][49] = {"name": "no id"}
+    result = g.evaluate_population(catalog, corroborator)
+    expected = (
+        f"{reason}: catalog/corroborator disagreement -- ID sets differ, symmetric "
+        "difference: ['EMS-CTRL-050']; corroborator entries without a usable string "
+        "control_id at indices [49]"
+    )
+    assert result["DEMO_0_STATUS"] == g.DEMO_0_STATUS_BLOCKED, result
+    assert result["BLOCKING_REASON"] == expected, result["BLOCKING_REASON"]
+    _assert_named_disagreement_reason(result["BLOCKING_REASON"])
+
+    # (a) the dropped ID is named + (e) the duplicate, replaced in place by a copy of another
+    # real ID -- entry count stays 80.
+    corroborator = _synthetic_corroborator(base_ids)
+    corroborator["controls"][49] = {"control_id": base_ids[0]}
+    result = g.evaluate_population(catalog, corroborator)
+    expected = (
+        f"{reason}: catalog/corroborator disagreement -- ID sets differ, symmetric "
+        "difference: ['EMS-CTRL-050']; duplicate corroborator control IDs: ['EMS-CTRL-001']"
+    )
+    assert result["DEMO_0_STATUS"] == g.DEMO_0_STATUS_BLOCKED, result
+    assert result["BLOCKING_REASON"] == expected, result["BLOCKING_REASON"]
+    _assert_named_disagreement_reason(result["BLOCKING_REASON"])
+
+    # The unusable-entry shape family, each replacing entry 49 in place: an empty-string ID, a
+    # whitespace-only ID, a list entry, a string entry, and an integer control_id -- every shape
+    # produces the same (a)+(d) reason as the leg above, entry count still agreeing at 80.
+    expected_family = (
+        f"{reason}: catalog/corroborator disagreement -- ID sets differ, symmetric "
+        "difference: ['EMS-CTRL-050']; corroborator entries without a usable string "
+        "control_id at indices [49]"
+    )
+    unusable_family = (
+        {"control_id": ""},
+        {"control_id": "   "},
+        ["EMS-CTRL-050"],
+        "EMS-CTRL-050",
+        {"control_id": 999},
+    )
+    for entry in unusable_family:
+        corroborator = _synthetic_corroborator(base_ids)
+        corroborator["controls"][49] = entry
+        result = g.evaluate_population(catalog, corroborator)
+        assert result["DEMO_0_STATUS"] == g.DEMO_0_STATUS_BLOCKED, (entry, result)
+        assert result["BLOCKING_REASON"] == expected_family, (entry, result["BLOCKING_REASON"])
+        _assert_named_disagreement_reason(result["BLOCKING_REASON"])
 
 
 _UNREADABLE_SCOPE_COUNT_ABSENT: Final[object] = object()

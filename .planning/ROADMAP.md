@@ -703,7 +703,34 @@ component inventory; it cannot be assembled before the authority those depend on
   5. A named check proves the seven § 12 concepts (Applicability, Machine Support, Evidence
      Sufficiency, Machine Result, Human Review, Final Acceptance, Evidence Promotion) are
      represented as distinct fields and that no field carries two of them.
-**Plans**: TBD
+**Plans**: 6 plans, 6 sequential waves (concurrent pytest is unsafe in this tree --
+`addopts = "--basetemp=.pytest-temp"` is a fixed path, so every plan owns its own wave).
+Full-suite budget: exactly one run, at the phase gate in plan `16-06`.
+
+Plans:
+**Wave 1**
+
+- [ ] 16-01-PLAN.md -- Tracer: the published-authority matrix end to end (80 rows, 19 fields, ten-condition map, D16-12 reducer, validated atomic writer) plus population/EMS-side/writer tests (wave 1)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 16-02-PLAN.md -- Hayes-side predicates (D16-01/02/03/11) and the reducer's pinned order, reachability, MACHINE_READY iff and blocking_reason ordering (wave 2)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 16-03-PLAN.md -- Mutation-kill harness: D16-07 name arm, both CTRL-03 inversions observed RED first, live-uniform arms proved reachable (wave 3)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [ ] 16-04-PLAN.md -- D16-04 candidate shadow classification per row, with the RED-first isolation test (wave 4)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+
+- [ ] 16-05-PLAN.md -- CTRL-06 disjointness, CTRL-02 result-shaped check, CTRL-04 no-literal/derived-count check, schema negative controls (wave 5)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+
+- [ ] 16-06-PLAN.md -- 16-MATRIX-DECISIONS.md written from measured values, record/citation/interpreter gates, the single full-suite run (wave 6)
 
 ### Phase 17: Execution Path & External Target Reconciliation
 **Goal**: The current generic Hayes execution path's demo-readiness is determined from cited
@@ -799,7 +826,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 13. Governance Coverage | v2.1 | 14/14 | Complete    | 2026-09-08 |
 | 14. v1.0 Debt Triage | v2.1 | 14/14 | Complete    | 2026-09-09 |
 | 15. Authority Resolution & Discovery | v3.0 | 32/32 | Complete | 2026-09-11 |
-| 16. Control Support Matrix | v3.0 | 0/TBD | Not Started | - |
+| 16. Control Support Matrix | v3.0 | 0/6 | Planned | - |
 | 17. Execution Path & External Target Reconciliation | v3.0 | 0/TBD | Not Started | - |
 | 18. AA4 Reuse & Runtime Gap Classification | v3.0 | 0/TBD | Not Started | - |
 | 19. Outputs, Tooling Guarantees & the Terminal Gate | v3.0 | 0/TBD | Not Started | - |

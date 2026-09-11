@@ -27,6 +27,10 @@ from pathlib import Path
 import pytest
 import yaml
 from jsonschema import Draft202012Validator
+from test_demo0_phase_governance import (
+    _line_has_offending_interpreter,
+    _line_has_offending_runner,
+)
 
 from hayes_verify import demo0_component_discovery
 from hayes_verify import demo0_control_support_matrix as m
@@ -1659,3 +1663,146 @@ def test_the_demo_eligible_count_is_derived_from_the_rows() -> None:
         for key in _all_dict_keys(matrix[container_name]):
             assert not _RATIO_LIKE_KEY_RE.search(key), (container_name, key)
     assert not _RATIO_LIKE_KEY_RE.search("candidate_registry_comparison")
+
+
+# ---------------------------------------------------------------------------------------------
+# Plan 16-06: the decision record's positions, citations, and Phase 16's interpreter-binding gate
+# ---------------------------------------------------------------------------------------------
+
+_DECISIONS_RECORD_PATH = (
+    REPO_ROOT / ".planning" / "phases" / "16-control-support-matrix" / "16-MATRIX-DECISIONS.md"
+)
+
+
+def test_the_decision_record_states_the_required_positions() -> None:
+    """T-16-32: the record names CTRL-04's position, every field-added-beyond-nineteen decision,
+    the reducer and test-name-pattern constants, the RUNTIME_EVIDENCE_UNDETERMINED constant, all
+    nine machine-support states, and the edge-item reconciliation total."""
+    text = _DECISIONS_RECORD_PATH.read_text(encoding="utf-8")
+    required_substrings = [
+        "smaller defensible control profile is preferred",
+        "not a target",
+        "D15-11",
+        "D16-03",
+        "D16-04",
+        "D16-08",
+        "D16-14",
+        "D16-15",
+        "MACHINE_SUPPORT_STATE_PRECEDENCE",
+        "CONDITION_TEST_NAME_PATTERNS",
+        "RUNTIME_EVIDENCE_UNDETERMINED",
+        m.MACHINE_READY,
+        m.PARTIAL,
+        m.HUMAN_REVIEW_REQUIRED,
+        m.AUTHORITY_GAP,
+        m.COLLECTOR_GAP,
+        m.EVALUATOR_GAP,
+        m.RUNTIME_ROUTE_GAP,
+        m.DETECTOR_QUALITY_GAP,
+        m.UNSUPPORTED,
+        "17 authored + 1 flagged = 18",
+    ]
+    missing = [substring for substring in required_substrings if substring not in text]
+    assert missing == [], missing
+
+
+_TEST_CITATION_RE = re.compile(r"tests/[A-Za-z0-9_]+\.py::test_[a-z0-9_]+")
+
+
+def _cited_test_names_by_file(text: str) -> dict[str, set[str]]:
+    by_file: dict[str, set[str]] = {}
+    for match in _TEST_CITATION_RE.finditer(text):
+        file_part, name = match.group().split("::", 1)
+        by_file.setdefault(file_part, set()).add(name)
+    return by_file
+
+
+def _unresolved_test_citations(text: str) -> list[str]:
+    """Every `tests/<file>.py::<name>` citation in `text` whose file does not exist, does not
+    parse, or does not define `name` as a top-level `def` (checked by AST)."""
+    findings: list[str] = []
+    for file_part, names in sorted(_cited_test_names_by_file(text).items()):
+        path = REPO_ROOT / file_part
+        if not path.is_file():
+            findings.extend(f"{file_part}::{name}" for name in sorted(names))
+            continue
+        try:
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+        except (OSError, SyntaxError, UnicodeDecodeError):
+            findings.extend(f"{file_part}::{name}" for name in sorted(names))
+            continue
+        defined_names = {
+            node.name
+            for node in tree.body
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        }
+        findings.extend(
+            f"{file_part}::{name}" for name in sorted(names) if name not in defined_names
+        )
+    return findings
+
+
+def test_every_test_the_decision_record_cites_exists() -> None:
+    """T-16-31: every `tests/<file>.py::<name>` citation in the decision record resolves to a
+    real, top-level test function -- non-vacuous against a synthetic citation naming a test that
+    does not exist."""
+    text = _DECISIONS_RECORD_PATH.read_text(encoding="utf-8")
+    citations = _TEST_CITATION_RE.findall(text)
+    assert citations != []
+    assert _unresolved_test_citations(text) == []
+
+    synthetic_text = (
+        "See tests/test_demo0_control_support_matrix.py::test_does_not_exist for proof."
+    )
+    assert _unresolved_test_citations(synthetic_text) != []
+
+
+_PHASE_SIXTEEN_PLAN_GLOB = ".planning/phases/16-control-support-matrix/16-*-PLAN.md"
+_PHASE_SIXTEEN_EXTRA_DOCUMENTS = (
+    ".planning/phases/16-control-support-matrix/16-MATRIX-DECISIONS.md",
+    ".planning/phases/16-control-support-matrix/16-RED-OBSERVATIONS.md",
+)
+
+
+def _phase_sixteen_scanned_paths() -> list[Path]:
+    paths = sorted(REPO_ROOT.glob(_PHASE_SIXTEEN_PLAN_GLOB))
+    paths.extend(REPO_ROOT / relative for relative in _PHASE_SIXTEEN_EXTRA_DOCUMENTS)
+    return paths
+
+
+def _bare_interpreter_offenders(text: str) -> list[tuple[int, str]]:
+    """Reuses `test_demo0_phase_governance`'s own two detector functions by basename -- never a
+    second regex (T-16-03/T-1-28)."""
+    offenders: list[tuple[int, str]] = []
+    previous_line = ""
+    for lineno, line in enumerate(text.splitlines(), start=1):
+        if _line_has_offending_interpreter(line) or _line_has_offending_runner(
+            line, previous_line
+        ):
+            offenders.append((lineno, line))
+        previous_line = line
+    return offenders
+
+
+def test_no_phase_sixteen_plan_invokes_a_bare_python() -> None:
+    """T-16-03 (T-1-28): no Phase 16 `*-PLAN.md`, the decision record, or the RED-observations
+    document instructs a reader to run an unbound interpreter or the bare test-runner console
+    script -- the sibling-worktree shadowing hazard CLAUDE.md's own Environment invariants
+    section names. Non-vacuous against a synthetic unbound invocation, built from fragments so
+    this file's own source never carries the offending shape contiguously (the same
+    self-scanning discipline `test_demo0_phase_governance.py` follows)."""
+    paths = _phase_sixteen_scanned_paths()
+    assert paths != []
+
+    offenders: list[str] = []
+    for path in paths:
+        text = path.read_text(encoding="utf-8")
+        for lineno, line in _bare_interpreter_offenders(text):
+            offenders.append(f"{path.name}:{lineno}: {line}")
+    assert offenders == [], offenders
+
+    interpreter_word = "py" + "thon"
+    module_flag = "-" + "m"
+    runner_word = "py" + "test"
+    synthetic_line = f"{interpreter_word} {module_flag} {runner_word} -q"
+    assert _bare_interpreter_offenders(synthetic_line) != []

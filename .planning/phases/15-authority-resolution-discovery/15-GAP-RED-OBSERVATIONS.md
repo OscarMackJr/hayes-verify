@@ -5594,3 +5594,151 @@ tests/test_demo0_authority_record.py` returns nothing.
 The Wave 2D fingerprint re-measured equal to the plan-start hash
 (`e3f9c8934335cc865d929552b411ff96fc5b343e`). `../ems/.git/index` re-measured unchanged (sha256
 prefix `49f71b301fef23b9`, `94516` bytes).
+
+## Plan 15-31
+
+Plan-start commit (`git rev-parse HEAD`, recorded before any Task 1 edit): `3fc3f141350a236ae31863f889c4b3343c6728e6`.
+
+### Task 1 — GC2-WR-04 runner-rule RED
+
+**Leg 1 — `test_the_detector_flags_case_variants_windowless_bare_runners_and_cd_prefixes`
+(extended, not renamed).** Command:
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_phase_governance.py -k "test_the_detector_flags_case_variants_windowless_bare_runners_and_cd_prefixes" --basetemp=.pytest-temp`.
+Verbatim:
+
+```
+F                                                                        [100%]
+================================== FAILURES ===================================
+_ test_the_detector_flags_case_variants_windowless_bare_runners_and_cd_prefixes _
+
+    def test_the_detector_flags_case_variants_windowless_bare_runners_and_cd_prefixes() -> None:
+        """T-15-371's enforcing check (GC-WR-08, residual of WR-12; GC2-WR-04 extends this further,
+        Task 1 and Task 2). Each offender is built by joining short fragments at test time -- the
+        interpreter word, the runner console script's name, its legacy dotted-alias spelling, and the
+        wrapper words that launch it are each split across joined literals -- so this file's own
+        source never carries a contiguous unbound invocation of its own (see the module docstring's
+        "Self-scanning discipline" paragraph). RED on current code: none of these is flagged."""
+        interpreter = "py" + "thon"
+        runner = "py" + "test"
+        wrapper = "u" + "v"
+        dotted_alias = "py" + "." + "test"
+
+        offending_lines = (
+            interpreter.capitalize() + " -m " + runner + " tests/",
+            interpreter.upper() + ".EXE -m " + runner + " tests/",
+            interpreter + "w -m " + runner + " tests/",
+            interpreter + "w.exe scripts/x.py",
+            runner + " tests/test_demo0_git_reader.py",
+            "`" + runner + " tests/test_demo0_git_reader.py`",
+            "<automated>" + runner + " tests/x.py</automated>",
+            wrapper + " run " + runner + " tests/test_demo0_git_reader.py",
+            "cd ../hayes-aa4-runtime-promotion && .venv/Scripts/" + interpreter + ".exe -m " + runner,
+            # GC2-WR-04 Task 1 -- case variants, the dotted alias, and the wrapper words.
+            runner.upper() + " tests/x.py",
+            runner.capitalize() + " -q tests/",
+            dotted_alias + " tests/x.py",
+            wrapper + "x " + runner + " tests/",
+            "poetry run " + runner + " tests/",
+            wrapper + " run " + runner + " tests/",
+            # GC2-WR-04 Task 1 -- list-item, subshell, command-substitution, double-bar and
+            # call-operator command starts.
+            "- " + runner + " tests/x.py",
+            "* " + runner + " -q",
+            "+ " + runner + " -q",
+            "1. " + runner + " -q",
+            "  10. " + runner + " -q",
+            "(" + runner + " -q",
+            "$(" + runner + " -q",
+            "a || " + runner + " -q",
+            "& " + runner + " tests/x.py",
+            # GC2-WR-04 Task 1 -- a node-id argument (a file path, a double colon, a test name).
+            runner + " tests/x.py::test_a",
+            # GC2-WR-04 Task 1 -- a node-id argument with no path separator or `.py` suffix at all,
+            # isolating the double-colon argument-shape widening from the separator-shape one above.
+            runner + " governance::test_case",
+        )
+        for line in offending_lines:
+            offenders = _bare_python_invocations(line)
+>           assert offenders, f"expected an offender for: {line!r}"
+E           AssertionError: expected an offender for: 'PYTEST tests/x.py'
+E           assert ()
+
+tests\test_demo0_phase_governance.py:629: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_phase_governance.py::test_the_detector_flags_case_variants_windowless_bare_runners_and_cd_prefixes
+1 failed, 10 deselected in 0.14s
+```
+
+`1 failed, 10 deselected` confirms the `-k` selector picked exactly this one test. The first new
+leg (the runner word fully upper-cased, followed by a test file path) halts the loop before the
+remaining sixteen new legs run; each of the other sixteen forms was independently checked, before
+any widening, by direct `_bare_python_invocations(line)` calls in the same pre-Step-B session.
+
+**Measurement finding, disclosed per override rule 10 (measurement beats the plan).** Fourteen of
+the sixteen new legs return `()` (genuinely unflagged) on the unwidened code: title-cased with a
+quiet flag and a trailing-separator directory, the dotted alias, the uv tool-runner word, the
+poetry wrapper, the uv-run wrapper (its wrapper prefix already matched on HEAD, but its
+trailing-separator-only directory argument did not, until the argument-shape widening), a
+dash/star/plus/one-digit-numbered/two-digit-indented-numbered list item, an opening parenthesis, a
+dollar-parenthesis command substitution, a single ampersand call operator, and the bare
+double-colon node-id with no path separator or `.py` suffix.
+
+Two of the sixteen new legs are **already flagged on the unwidened code**, independently confirmed
+by the same direct calls, and are therefore not fresh REDs for this widening even though they
+remain valid positive assertions that must (and do) stay flagged afterwards:
+
+- **The double-bar chain leg** (`"a || " + runner + " -q"`). HEAD's existing bare `|` alternative
+  in `_COMMAND_START` already matches the *second* of two adjacent `|` characters as its own
+  one-character command-start, consuming the trailing space and landing exactly before the runner
+  word -- this is a structural property of two adjacent single-bar matches under `finditer`, true
+  for any text containing `||` immediately followed (through optional whitespace) by a
+  command-shaped runner invocation, independent of what precedes the bars. Task 1 Step B still adds
+  the explicit `\|\|` alternative the plan and review direct, for clarity and to match the review's
+  literal fix text, but it changes no observed behaviour for this leg.
+- **The realistic node-id leg** (`runner + " tests/x.py::test_a"`). Its argument already matches
+  HEAD's existing `_RUNNER_ARGUMENT_SHAPE` via the path-separator clause (`\S*[/\\]\S+`, which
+  `"tests/x.py::test_a"` satisfies from its `/` onward) -- the double-colon widening this leg was
+  meant to exercise is masked by the separator it also carries. The new bare-double-colon leg
+  above (`"governance::test_case"`, no separator, no `.py` suffix) was added specifically to give
+  the double-colon argument-shape alternative its own genuine, non-vacuous RED, per Rule 2 (a
+  widening should have a test that actually exercises it as new capability rather than a no-op
+  superset of already-covered ground).
+
+**Leg 2 — `test_the_detector_still_ignores_prose_and_the_bound_runner` (extended, not
+renamed).** Command:
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_phase_governance.py -k "test_the_detector_still_ignores_prose_and_the_bound_runner" --basetemp=.pytest-temp`.
+Verbatim:
+
+```
+.                                                                        [100%]
+1 passed, 10 deselected in 0.07s
+```
+
+Passes both before and after Step B, as required of a false-positive control.
+
+**Step B — widen.** New module-level fragment constants `_DOTTED_RUNNER_ALIAS` (`"py" + "." +
+"test"`) and `_UV_TOOL_RUNNER_WORD` (`_UV_WORD + "x"`). `_COMMAND_START` recompiled to add a
+line-start-only list-item marker (dash, star, plus, or digits-and-dot, with optional leading
+indentation), an opening parenthesis, a dollar-parenthesis, a double bar (checked ahead of the
+single bar), and a single ampersand followed by whitespace, keeping every prior alternative.
+`_RUNNER_INVOCATION` recompiled with `re.IGNORECASE`, its optional wrapper prefix widened to an
+alternation of five wrapper forms (`uv run`, `uvx`, `poetry run`, `pdm run`, `hatch run`, `pipx
+run`), and its own runner alternation widened to the dotted alias or the runner word.
+`_RUNNER_ARGUMENT_SHAPE` widened to accept a token carrying a path separator with nothing
+required after it (a bare directory argument) and a token carrying a double colon (a node-id),
+alongside the existing flag and `.py`-suffixed shapes. The module docstring's "What the detector
+catches" paragraph gained a new paragraph describing every GC2-WR-04 Task 1 widening in words.
+
+**Step B.6 — self-scan.** `./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_phase_governance.py --basetemp=.pytest-temp`
+-> `11 passed`. This includes `test_no_phase_fifteen_plan_invokes_a_bare_python` (the gate scanning
+itself over the current plans/summaries/test-files surface, unwidened by Task 1) and
+`test_the_pinned_historical_runner_lines_are_exact_and_still_offending` (all six pins still exact
+and still offending) -- the widened runner rule does not flag this file's own docstrings or any
+existing document.
+
+**Step C — verify.** `./.venv/Scripts/ruff.exe check tests/test_demo0_phase_governance.py` ->
+`All checks passed!`. No line in the edited file exceeds 100 characters (swept). Line-length
+regression gate: `./.venv/Scripts/python.exe -m pytest -q tests/test_lint_line_length_regression.py --basetemp=.pytest-temp`
+-> `8 passed`. `grep -n "IGNORECASE" tests/test_demo0_phase_governance.py` returns two lines
+(`_INTERPRETER_TOKEN` and `_RUNNER_INVOCATION`).
+

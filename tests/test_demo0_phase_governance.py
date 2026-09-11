@@ -41,6 +41,16 @@ accepts the runner console script's name reached only through the interpreter's 
 and still ignores prose that only names the interpreter, the launcher, or the runner with no
 command-shaped argument after it.
 
+**GC2-WR-04 widens the runner rule further.** The runner console script's own name is now matched
+in any letter case, alongside its legacy dotted-alias spelling and the uv/poetry/pdm/hatch/pipx
+wrapper words that can launch it. A command opening it may now also start at a Markdown list-item
+marker (a dash, star, plus, or a digit-and-dot, each at the true start of a physical line), an
+opening subshell parenthesis, a dollar-parenthesis command substitution, a double-bar chain, or a
+single ampersand call operator, in addition to every start the rule already recognised. The
+argument that follows it may now also be a directory token ending in its own path separator, or a
+node-id token carrying a double colon, alongside the flag and `.py`-suffixed shapes already
+recognised.
+
 **Self-scanning discipline.** `_scanned_files()` globs this phase's own `test_demo0_*.py` files,
 which includes this file's own path. Every synthetic offender string this file constructs is
 therefore built by concatenating short fragments at test time (the interpreter word, the launcher
@@ -140,22 +150,45 @@ _ARGUMENT_SHAPE: Final[re.Pattern[str]] = re.compile(
 _RUNNER_WORD: Final[str] = "py" + "test"
 _UV_WORD: Final[str] = "u" + "v"
 
+# GC2-WR-04: the legacy dotted-alias spelling of the runner, and the uv tool-runner word, split
+# into fragments for the same reason.
+_DOTTED_RUNNER_ALIAS: Final[str] = "py" + "." + "test"
+_UV_TOOL_RUNNER_WORD: Final[str] = _UV_WORD + "x"
+
 # Where a command can start, for the bare-runner rule below: the line start, right after a
 # backtick or an `<automated>` tag, right after a shell prompt's `$ `, or right after a chained
-# command's `&&`, `;` or `|`. The runner reached through the interpreter's own module flag is
-# never preceded by any of these, so it is never matched by this rule.
-_COMMAND_START: Final[re.Pattern[str]] = re.compile(r"(?:\A|`|<automated>|\$ |&&|;|\|)\s*")
+# command's `&&`, `;` or `|`. GC2-WR-04 widens this further: a Markdown list-item marker (a dash,
+# star, plus, or digits-and-dot, with optional leading indentation) only at the true start of a
+# physical line, an opening subshell parenthesis, a dollar-parenthesis command substitution, a
+# double-bar chain (checked ahead of the single bar so both characters are consumed together), or
+# a single ampersand call operator followed by whitespace. The runner reached through the
+# interpreter's own module flag is never preceded by any of these, so it is never matched by this
+# rule.
+_COMMAND_START: Final[re.Pattern[str]] = re.compile(
+    r"(?:\A\s*(?:[-*+]|\d+\.)\s+|\A|`|<automated>|\$\(|\$ |&&|\|\||;|\||\(|&\s)\s*"
+)
 
-# The runner console script's name, optionally `.exe`-suffixed, optionally reached through the
-# uv wrapper's own `run` subcommand -- as the first word of a command (see `_COMMAND_START`).
+# The runner console script's name -- or its legacy dotted-alias spelling -- optionally
+# `.exe`-suffixed, optionally reached through a tool-runner wrapper (uv's own `run` subcommand,
+# its `uvx` shortcut, or the poetry/pdm/hatch/pipx `run` subcommands), as the first word of a
+# command (see `_COMMAND_START`). GC2-WR-04: compiled case-insensitively, for the same reason
+# `_INTERPRETER_TOKEN` is (Windows resolves a console script name case-insensitively too).
+_WRAPPER_PREFIX: Final[str] = (
+    rf"{_UV_WORD}\s+run|{_UV_TOOL_RUNNER_WORD}|poetry\s+run|pdm\s+run|hatch\s+run|pipx\s+run"
+)
 _RUNNER_INVOCATION: Final[re.Pattern[str]] = re.compile(
-    rf"(?:{_UV_WORD}\s+run\s+)?{_RUNNER_WORD}(?:\.exe)?(?=\s)"
+    rf"(?:(?:{_WRAPPER_PREFIX})\s+)?(?:{re.escape(_DOTTED_RUNNER_ALIAS)}|{_RUNNER_WORD})"
+    rf"(?:\.exe)?(?=\s)",
+    re.IGNORECASE,
 )
 
 # What must follow the runner word (after whitespace) for it to read as a command rather than
-# prose naming the runner: a single flag, or a path-shaped token (contains a path separator or
-# ends `.py`).
-_RUNNER_ARGUMENT_SHAPE: Final[re.Pattern[str]] = re.compile(r"^(?:-\S+|\S*[/\\]\S+|\S+\.py\b)")
+# prose naming the runner: a single flag, a token carrying a path separator (GC2-WR-04: including
+# one with nothing after the separator, e.g. a bare directory argument), a token ending `.py`, or
+# a node-id token carrying a double colon (GC2-WR-04).
+_RUNNER_ARGUMENT_SHAPE: Final[re.Pattern[str]] = re.compile(
+    r"^(?:-\S+|\S*[/\\]\S*|\S+\.py\b|\S*::\S+)"
+)
 
 # GC-WR-08 (T-15-371): an earlier `cd` command sharing the same line as a relative
 # `.venv/Scripts/` interpreter invalidates `_BOUND_PREFIX`'s binding -- the relative path then
@@ -564,15 +597,16 @@ def test_prose_naming_the_interpreter_is_not_read_as_an_invocation() -> None:
 
 
 def test_the_detector_flags_case_variants_windowless_bare_runners_and_cd_prefixes() -> None:
-    """T-15-371's enforcing check (GC-WR-08, residual of WR-12): the reviewer's own six newly
-    measured unflagged forms. Each offender is built by joining short fragments at test time --
-    the interpreter word, the runner console script's name, and the wrapper that launches it are
-    each split across two joined literals -- so this file's own source never carries a contiguous
-    unbound invocation of its own (see the module docstring's "Self-scanning discipline"
-    paragraph). RED on current code: none of these is flagged."""
+    """T-15-371's enforcing check (GC-WR-08, residual of WR-12; GC2-WR-04 extends this further,
+    Task 1 and Task 2). Each offender is built by joining short fragments at test time -- the
+    interpreter word, the runner console script's name, its legacy dotted-alias spelling, and the
+    wrapper words that launch it are each split across joined literals -- so this file's own
+    source never carries a contiguous unbound invocation of its own (see the module docstring's
+    "Self-scanning discipline" paragraph). RED on current code: none of these is flagged."""
     interpreter = "py" + "thon"
     runner = "py" + "test"
     wrapper = "u" + "v"
+    dotted_alias = "py" + "." + "test"
 
     offending_lines = (
         interpreter.capitalize() + " -m " + runner + " tests/",
@@ -584,6 +618,29 @@ def test_the_detector_flags_case_variants_windowless_bare_runners_and_cd_prefixe
         "<automated>" + runner + " tests/x.py</automated>",
         wrapper + " run " + runner + " tests/test_demo0_git_reader.py",
         "cd ../hayes-aa4-runtime-promotion && .venv/Scripts/" + interpreter + ".exe -m " + runner,
+        # GC2-WR-04 Task 1 -- case variants, the dotted alias, and the wrapper words.
+        runner.upper() + " tests/x.py",
+        runner.capitalize() + " -q tests/",
+        dotted_alias + " tests/x.py",
+        wrapper + "x " + runner + " tests/",
+        "poetry run " + runner + " tests/",
+        wrapper + " run " + runner + " tests/",
+        # GC2-WR-04 Task 1 -- list-item, subshell, command-substitution, double-bar and
+        # call-operator command starts.
+        "- " + runner + " tests/x.py",
+        "* " + runner + " -q",
+        "+ " + runner + " -q",
+        "1. " + runner + " -q",
+        "  10. " + runner + " -q",
+        "(" + runner + " -q",
+        "$(" + runner + " -q",
+        "a || " + runner + " -q",
+        "& " + runner + " tests/x.py",
+        # GC2-WR-04 Task 1 -- a node-id argument (a file path, a double colon, a test name).
+        runner + " tests/x.py::test_a",
+        # GC2-WR-04 Task 1 -- a node-id argument with no path separator or `.py` suffix at all,
+        # isolating the double-colon argument-shape widening from the separator-shape one above.
+        runner + " governance::test_case",
     )
     for line in offending_lines:
         offenders = _bare_python_invocations(line)
@@ -591,13 +648,13 @@ def test_the_detector_flags_case_variants_windowless_bare_runners_and_cd_prefixe
 
 
 def test_the_detector_still_ignores_prose_and_the_bound_runner() -> None:
-    """T-15-372's false-positive control (GC-WR-08): the widened detector must still accept the
-    bound interpreter followed by the module flag and the runner console script's name (which is
-    never a first word there), must still ignore the runner's name used in prose with no
-    command-shaped argument after it, and must still leave `pyproject.toml` and a version number
-    following the interpreter word alone. Every offending fragment is joined at test time -- see
-    the module docstring's "Self-scanning discipline" paragraph -- and this must stay green both
-    before and after the widening in Task 1 Step B."""
+    """T-15-372's false-positive control (GC-WR-08; GC2-WR-04 extends this further, Task 1): the
+    widened detector must still accept the bound interpreter followed by the module flag and the
+    runner console script's name (which is never a first word there), must still ignore the
+    runner's name used in prose with no command-shaped argument after it, and must still leave
+    `pyproject.toml` and a version number following the interpreter word alone. Every offending
+    fragment is joined at test time -- see the module docstring's "Self-scanning discipline"
+    paragraph -- and this must stay green both before and after the widening in Task 1 Step B."""
     interpreter = "py" + "thon"
     runner = "py" + "test"
 
@@ -607,6 +664,12 @@ def test_the_detector_still_ignores_prose_and_the_bound_runner() -> None:
         runner + " is the name of the runner console script",
         "`pyproject.toml`",
         interpreter.capitalize() + " 3.12",
+        # GC2-WR-04 Task 1 -- new false-positive legs.
+        "- " + runner + " run",
+        "1. Run the whole governance file",
+        "`" + runner + "` word",
+        "the & " + runner + " word",
+        "the slow tests/ directory takes a while",
     )
     for line in bound_lines:
         offenders = _bare_python_invocations(line)

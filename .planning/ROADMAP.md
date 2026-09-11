@@ -710,7 +710,7 @@ Full-suite budget: exactly one run, at the phase gate in plan `16-06`.
 Plans:
 **Wave 1**
 
-- [ ] 16-01-PLAN.md -- Tracer: the published-authority matrix end to end (80 rows, 19 fields, ten-condition map, D16-12 reducer, validated atomic writer) plus population/EMS-side/writer tests (wave 1)
+- [x] 16-01-PLAN.md -- Tracer: the published-authority matrix end to end (80 rows, 19 fields, ten-condition map, D16-12 reducer, validated atomic writer) plus population/EMS-side/writer tests (wave 1)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
@@ -826,7 +826,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 13. Governance Coverage | v2.1 | 14/14 | Complete    | 2026-09-08 |
 | 14. v1.0 Debt Triage | v2.1 | 14/14 | Complete    | 2026-09-09 |
 | 15. Authority Resolution & Discovery | v3.0 | 32/32 | Complete | 2026-09-11 |
-| 16. Control Support Matrix | v3.0 | 0/6 | Planned | - |
+| 16. Control Support Matrix | v3.0 | 1/6 | In Progress | - |
 | 17. Execution Path & External Target Reconciliation | v3.0 | 0/TBD | Not Started | - |
 | 18. AA4 Reuse & Runtime Gap Classification | v3.0 | 0/TBD | Not Started | - |
 | 19. Outputs, Tooling Guarantees & the Terminal Gate | v3.0 | 0/TBD | Not Started | - |

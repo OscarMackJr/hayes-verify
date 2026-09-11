@@ -13,7 +13,7 @@ progress:
   total_phases: 5
   completed_phases: 1
   total_plans: 38
-  completed_plans: 32
+  completed_plans: 33
   percent: 20
 ---
 
@@ -37,7 +37,7 @@ terminal state. Phases continue from 15.
 ## Current Position
 
 Phase: 16 (Control Support Matrix) — READY TO EXECUTE
-Plan: 0 of 6 executed (Phase 16, plans 16-01..16-06, one per wave). Phase 15 closed at 32 of 32; AUTH-02..04 complete, AUTH-01 deferred to Phase 19 by developer ruling
+Plan: 1 of 6 executed (Phase 16, plans 16-01..16-06, one per wave). Phase 15 closed at 32 of 32; AUTH-02..04 complete, AUTH-01 deferred to Phase 19 by developer ruling
 Status: Ready to execute
 Last activity: 2026-09-11 -- Phase 16 planned; plan-checker VERIFICATION PASSED on iteration 1
 Planning override: the decision-coverage gate returned `could-not-parse` (it cannot extract phase-prefixed D16-NN ids). Coverage was checked by hand instead: all 15 decisions D16-01..D16-15 are cited in 2-5 plans each, and the plan-checker traced every one to an implementing task. The gate itself did not pass.

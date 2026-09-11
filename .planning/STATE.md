@@ -5,8 +5,8 @@ milestone_name: DEMO-0 — Current Authority and Supported-Control Reconciliatio
 current_phase: 17
 current_phase_name: Execution Path & External Target Reconciliation
 status: planning
-stopped_at: Phase 16 complete, ready to plan Phase 17
-last_updated: "2026-09-11T20:20:46.878Z"
+stopped_at: Phase 17 context gathered
+last_updated: "2026-09-11T20:47:00.377Z"
 last_activity: 2026-09-11 -- Phase 16 complete, transitioned to Phase 17
 state_head: 53bd6e1318012cef94804f5073d6c8a35cd2bd92
 progress:
@@ -884,12 +884,12 @@ This frontmatter's `progress:` block was **not** touched at resume; `stopped_at`
 
 *Prior entry, retained:*
 
-Last session: 2026-09-11T20:24:49Z
-Stopped at: Phase 16 complete, ready to plan Phase 17
+Last session: 2026-09-11T20:47:00.377Z
+Stopped at: Phase 17 context gathered
 criticals -- closed in `tests/test_governance_coverage_phase_seven_security.py`, plus WR-03/WR-08;
 `T-7-21` declared unclassifiable in `07-SECURITY.md`'s Finding 3, recorded not repaired per
 D13-03. All six CR-01..CR-06 criticals now closed. Plans 13-13/13-14 remain.)
-Resume file: None
+Resume file: .planning/phases/17-execution-path-external-target-reconciliation/17-CONTEXT.md
 
 **Session resumed 2026-09-07 (later); Phase 13 verified, NOT closed.** `13-VERIFICATION.md` was
 produced by the `gsd-verifier` agent (the same artifact Phases 10–12 carry — note `/gsd:verify-work`

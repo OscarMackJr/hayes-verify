@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://hayes-verify.local/schemas/demo0_control_support_matrix.schema.json",
   "title": "DEMO-0 published-authority control support matrix",
-  "description": "Constrains shape and encodes three governance decisions structurally. First, D16-08's ten-key eligibility_conditions map is a recorded addition beyond spec section 5's nineteen row fields (precedent D15-11), carried on every row alongside five further D16-15 concept fields (applicability_state, evidence_sufficiency_state, machine_result_state, final_acceptance_state, evidence_promotion_state). Second, D16-15's three run-dependent concept fields are const-pinned to their single NOT_PRODUCED/NOT_PERFORMED token -- never null, never absent -- because DEMO-0 executes no run. Third, D16-13's MACHINE_READY definition (conditions 3, 4, 5, 7, 8, 9 all DEMONSTRATED) and CTRL-03's demo_eligible invariant (all ten conditions DEMONSTRATED) are both structural if/then invariants on every row, not merely asserted in prose.",
+  "description": "Constrains shape and encodes three governance decisions structurally. First, D16-08's ten-key eligibility_conditions map is a recorded addition beyond spec section 5's nineteen row fields (precedent D15-11), carried on every row alongside five further D16-15 concept fields (applicability_classification, evidence_sufficiency_state, machine_result_state, final_acceptance_state, evidence_promotion_state). Second, D16-15's three run-dependent concept fields are const-pinned to their single NOT_PRODUCED/NOT_PERFORMED token -- never null, never absent -- because DEMO-0 executes no run. Third, D16-13's MACHINE_READY definition (conditions 3, 4, 5, 7, 8, 9 all DEMONSTRATED) and CTRL-03's demo_eligible invariant (all ten conditions DEMONSTRATED) are both structural if/then invariants on every row, not merely asserted in prose.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -298,7 +298,7 @@
         "source_paths",
         "notes",
         "eligibility_conditions",
-        "applicability_state",
+        "applicability_classification",
         "evidence_sufficiency_state",
         "machine_result_state",
         "final_acceptance_state",
@@ -363,7 +363,7 @@
             "10": { "$ref": "#/$defs/condition_result" }
           }
         },
-        "applicability_state": {
+        "applicability_classification": {
           "enum": ["APPLICABILITY_RESOLVABLE", "APPLICABILITY_UNRESOLVED"]
         },
         "evidence_sufficiency_state": {

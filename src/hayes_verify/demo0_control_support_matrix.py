@@ -276,7 +276,7 @@ RUNTIME_EVIDENCE_STATES: Final[frozenset[str]] = frozenset(
 # Human Review is represented by the section 5 field `requires_human_review`, so no concept is
 # carried by two fields.
 LIFECYCLE_CONCEPT_FIELDS: Final[tuple[tuple[str, str], ...]] = (
-    ("applicability", "applicability_state"),
+    ("applicability", "applicability_classification"),
     ("machine_support", "machine_support_state"),
     ("evidence_sufficiency", "evidence_sufficiency_state"),
     ("machine_result", "machine_result_state"),
@@ -324,7 +324,7 @@ SPEC_ROW_FIELDS: Final[tuple[str, ...]] = (
 # nineteen, following the D15-11 recorded-addition precedent.
 RECORDED_ROW_ADDITIONS: Final[tuple[str, ...]] = (
     "eligibility_conditions",
-    "applicability_state",
+    "applicability_classification",
     "evidence_sufficiency_state",
     "machine_result_state",
     "final_acceptance_state",
@@ -1537,7 +1537,7 @@ def build_control_row(control_id: str, sources: dict) -> dict:
     )
 
     condition_2_demonstrated = conditions["2"]["status"] == DEMONSTRATED
-    applicability_state = (
+    applicability_classification = (
         "APPLICABILITY_RESOLVABLE" if condition_2_demonstrated else "APPLICABILITY_UNRESOLVED"
     )
     if c3["status"] == DEMONSTRATED:
@@ -1568,7 +1568,7 @@ def build_control_row(control_id: str, sources: dict) -> dict:
         "source_paths": source_paths,
         "notes": notes,
         "eligibility_conditions": conditions,
-        "applicability_state": applicability_state,
+        "applicability_classification": applicability_classification,
         "evidence_sufficiency_state": evidence_sufficiency_state,
         "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
         "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",

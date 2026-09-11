@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "hayes_verify_commit": "d211a290c5799e77a1b0b716ab76e4f669104e3d",
+  "hayes_verify_commit": "ac5bd0a9b2c6d61b3cf594fe3cd6ba794b31f17a",
   "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
   "authority_record_path": "generated/demo/demo_0_authority_record.json",
   "published_source_ledger": [
@@ -303,7 +303,7 @@
   "lifecycle_concept_fields": [
     {
       "concept": "applicability",
-      "field": "applicability_state"
+      "field": "applicability_classification"
     },
     {
       "concept": "machine_support",
@@ -564,7 +564,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_CONFLICTED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -778,7 +778,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_CONFLICTED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -996,7 +996,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_CONFLICTED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -1210,7 +1210,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_CONFLICTED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -1424,7 +1424,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_CONFLICTED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -1638,7 +1638,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_CONFLICTED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -1852,7 +1852,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -2066,7 +2066,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_CONFLICTED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -2284,7 +2284,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -2502,7 +2502,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -2720,7 +2720,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -2938,7 +2938,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -3156,7 +3156,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -3374,7 +3374,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -3592,7 +3592,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -3806,7 +3806,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_CONFLICTED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -4024,7 +4024,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -4242,7 +4242,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -4460,7 +4460,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -4678,7 +4678,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -4896,7 +4896,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -5114,7 +5114,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -5328,7 +5328,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -5542,7 +5542,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -5756,7 +5756,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -5970,7 +5970,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -6184,7 +6184,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -6398,7 +6398,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -6612,7 +6612,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -6830,7 +6830,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -7044,7 +7044,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -7258,7 +7258,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -7476,7 +7476,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -7690,7 +7690,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -7904,7 +7904,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -8118,7 +8118,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -8332,7 +8332,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -8546,7 +8546,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -8764,7 +8764,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -8978,7 +8978,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -9192,7 +9192,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -9410,7 +9410,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -9624,7 +9624,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -9838,7 +9838,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -10052,7 +10052,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -10266,7 +10266,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -10480,7 +10480,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -10694,7 +10694,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -10908,7 +10908,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -11122,7 +11122,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -11336,7 +11336,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -11554,7 +11554,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -11768,7 +11768,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -11982,7 +11982,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -12200,7 +12200,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_CONFLICTED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -12414,7 +12414,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_CONFLICTED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -12628,7 +12628,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_CONFLICTED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -12846,7 +12846,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_CONFLICTED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -13060,7 +13060,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_CONFLICTED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -13274,7 +13274,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_CONFLICTED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -13488,7 +13488,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -13706,7 +13706,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -13920,7 +13920,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -14134,7 +14134,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -14348,7 +14348,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -14562,7 +14562,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -14776,7 +14776,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -14990,7 +14990,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -15204,7 +15204,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -15418,7 +15418,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -15632,7 +15632,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -15846,7 +15846,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -16060,7 +16060,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -16274,7 +16274,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -16492,7 +16492,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -16706,7 +16706,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -16920,7 +16920,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -17134,7 +17134,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -17352,7 +17352,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",
@@ -17566,7 +17566,7 @@
           ]
         }
       },
-      "applicability_state": "APPLICABILITY_UNRESOLVED",
+      "applicability_classification": "APPLICABILITY_UNRESOLVED",
       "evidence_sufficiency_state": "EVIDENCE_REQUIREMENT_DEFINED",
       "machine_result_state": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN",
       "final_acceptance_state": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN",

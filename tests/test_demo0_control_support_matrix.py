@@ -22,6 +22,7 @@ import pytest
 import yaml
 from jsonschema import Draft202012Validator
 
+from hayes_verify import demo0_component_discovery
 from hayes_verify import demo0_control_support_matrix as m
 from hayes_verify.demo0_git_reader import read_blob_bytes_at
 from hayes_verify.demo0_population_gate import EXPECTED_CONTROL_IDS
@@ -483,3 +484,40 @@ def test_two_builds_are_identical() -> None:
         hayes_repository_root=REPO_ROOT, ems_repository_root=EMS_ROOT
     )
     assert first == second
+
+
+# ---------------------------------------------------------------------------------------------
+# Deviation fix -- 16-01 discovery token collision (Phase 15 regression, CLAUDE.md Rule 1).
+# ---------------------------------------------------------------------------------------------
+
+
+def test_matrix_module_does_not_perturb_phase_fifteen_component_discovery() -> None:
+    """This module's own row-field vocabulary must never collide with a Phase 15
+    `demo0_component_discovery.DECLARED_COMPONENTS` signature. Component 3
+    (onboarding/current-policy applicability) is a `source_token` search, scoped to
+    `src/hayes_verify/**/*.py` and excluding only `orchestration.py` and
+    `pilots/orchestration.py`, for a literal token this module's D16-15 applicability concept
+    field once shared as its own field name -- see 16-01-FIX-SUMMARY.md -- which made the
+    zero-match primary search resolve against this module instead of falling through to the
+    folded-into-sibling check. A live discovery pass must reproduce the Phase 15 authority
+    record's `component_inventory` for every one of the 17 declared components, not merely the
+    one this plan happens to know about."""
+    live = demo0_component_discovery.discover_all_components(repository_root=REPO_ROOT)
+    live_by_item = {c["spec_item"]: c for c in live["components"]}
+    recorded_by_item = {
+        c["spec_item"]: c for c in _authority_record_dict()["component_inventory"]
+    }
+
+    assert set(live_by_item) == set(recorded_by_item)
+    for spec_item, recorded in recorded_by_item.items():
+        live_component = live_by_item[spec_item]
+        assert live_component["status"] == recorded["status"], (
+            spec_item,
+            live_component["status"],
+            recorded["status"],
+        )
+        assert list(live_component["discovered_paths"]) == list(recorded["discovered_paths"]), (
+            spec_item,
+            live_component["discovered_paths"],
+            recorded["discovered_paths"],
+        )

@@ -750,7 +750,34 @@ evaluator-registry paths to reconcile against)
   3. The eight § 11 external-target eligibility criteria are written down as criteria; a check
      proves nothing external was contacted, and Telerik, PBCONNECT, Hometown, and Bluto are
      explicitly recorded as not authorized by having appeared in roadmap material.
-**Plans**: TBD
+**Plans**: 6 plans, 6 sequential waves (concurrent pytest is unsafe in this tree -- the fixed
+`--basetemp` collides, and plans 17-01 and 17-04 both edit the claim gate's swept-module count).
+Full-suite budget: exactly one run, at the phase gate in plan `17-06`.
+
+Plans:
+**Wave 1**
+
+- [ ] 17-01-PLAN.md -- Tracer: untracked evaluator-code manifest committed first, evaluate closure derived and pinned, tracked closure byte-identical to v2.1, no-network and discovery guards (wave 1)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 17-02-PLAN.md -- Six § 8 answers from AST facts with resolving citations, derived generic_cli_demo_ready, ordered published gap, schema and artifact, D17-05 bootstrap fixture run (wave 2)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 17-03-PLAN.md -- D17-10 candidate delta under one flag, D17-04 tri-state Wave 2D divergence finding, mutation kills for citation refusal, isolation and no-inert-answer (wave 3)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [ ] 17-04-PLAN.md -- Eight § 11 criteria verbatim, four roadmap names excluded by line-only citation, BLOCKED target class, no-contact checks (wave 4)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+
+- [ ] 17-05-PLAN.md -- Derived schema negative controls for both artifacts (wave 5)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+
+- [ ] 17-06-PLAN.md -- 17-RECONCILIATION-DECISIONS.md from measured values, record/citation/interpreter gates, Phase 17 close manifest check, the single full-suite run (wave 6)
 
 ### Phase 18: AA4 Reuse & Runtime Gap Classification
 **Goal**: All fourteen § 9 AA4 components are classified against the six-state reuse vocabulary and

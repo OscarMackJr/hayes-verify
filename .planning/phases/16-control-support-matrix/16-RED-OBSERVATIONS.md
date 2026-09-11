@@ -285,3 +285,81 @@ Verbatim output:
 
 **Not edited after capture.** Every command and output above is pasted verbatim from the run that
 produced it, per the 15-RED-OBSERVATIONS convention this file's own opening paragraph follows.
+
+## Code-review fix — CR16-01
+
+**Context.** `16-REVIEW.md` CR16-01: `_load_test_evidence` (unlike every sibling per-mode loader --
+`_load_registry_source`, `_load_evaluator_code`, `_load_rules_files`) took no `mode` parameter and
+always called the strict, published-only `eligibility_authority_admission` gate, so conditions 7-10
+could never be admitted by a real untracked candidate test module even under
+`CANDIDATE_SHADOW_MODE`, contradicting D16-04/D16-11.
+
+A new test, `tests/test_demo0_control_support_matrix.py::
+test_cr16_01_candidate_test_evidence_loader_honours_mode`, drives the real
+`_load_test_evidence`/`_evaluate_test_evidence_condition` path -- never the favourable-input helper
+`_make_candidate_maximally_favourable`, which bypasses `_load_test_evidence` entirely -- against a
+synthetic scratch git repository built under pytest's own `tmp_path` (never the live tree's own
+untracked `tests/test_github_security_monitoring_family.py`), so the assertion holds independent of
+the live tree's own untracked test files.
+
+**RED command, run before the fix:**
+
+```
+./.venv/Scripts/python.exe -m pytest -q "tests/test_demo0_control_support_matrix.py::test_cr16_01_candidate_test_evidence_loader_honours_mode" --basetemp=.pytest-temp
+```
+
+**RED output, verbatim:**
+
+```
+F                                                                        [100%]
+================================== FAILURES ===================================
+__________ test_cr16_01_candidate_test_evidence_loader_honours_mode ___________
+
+tmp_path = WindowsPath('C:/temp/standars/hayes-verify/.pytest-temp/test_cr16_01_candidate_test_ev0')
+
+    def test_cr16_01_candidate_test_evidence_loader_honours_mode(tmp_path: Path) -> None:
+        """CR16-01: every sibling per-mode loader (`_load_registry_source`, `_load_evaluator_code`,
+        `_load_rules_files`) takes a `mode` parameter and routes admission through `_admission_info`.
+        `_load_test_evidence` did not, so a genuinely untracked candidate test module could never be
+        admitted for conditions 7-10 even in `CANDIDATE_SHADOW_MODE`, contradicting D16-04/D16-11.
+    
+        This drives the real `_load_test_evidence` and `_evaluate_test_evidence_condition` functions
+        -- never `_make_candidate_maximally_favourable`, which bypasses `_load_test_evidence` entirely
+        by hand-setting `test_evidence[...]["admitted"] = True` -- against a synthetic scratch git
+        repository, so the assertion holds regardless of what the live tree's own untracked test files
+        happen to be. Proves both directions: the untracked module IS admitted under
+        `CANDIDATE_SHADOW_MODE`, and the identical module is still NOT admitted under
+        `PUBLISHED_AUTHORITY_MODE` -- published eligibility must stay computed strictly from
+        tracked/published authority (CTRL-05)."""
+        root = _scratch_hayes_repository_for_test_evidence(tmp_path)
+        family = "cr16_01_synthetic_family"
+        module_path = root / "tests" / f"test_{family}.py"
+        module_path.write_text(
+            '"""Synthetic untracked candidate test module for CR16-01."""\n'
+            f"from hayes_verify.evaluator_families import {family}\n\n\n"
+            "def test_fails_closed_for_unregistered_control() -> None:\n"
+            "    pass\n",
+            encoding="utf-8",
+        )
+        # left untracked deliberately -- never `git add`ed -- so it classifies CANDIDATE
+        # (SOURCE_UNTRACKED), never PUBLISHED.
+    
+>       candidate_evidence = m._load_test_evidence(
+            hayes_repository_root=root, mode=m.CANDIDATE_SHADOW_MODE
+        )
+E       TypeError: _load_test_evidence() got an unexpected keyword argument 'mode'
+
+tests\test_demo0_control_support_matrix.py:835: TypeError
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_control_support_matrix.py::test_cr16_01_candidate_test_evidence_loader_honours_mode
+1 failed in 1.10s
+```
+
+**Fix applied.** `_load_test_evidence` gained a `mode` parameter and now routes admission through
+`_admission_info(classification, source_path=rel_path, mode=mode)`, the same call every sibling
+loader already makes; `load_matrix_sources` passes `mode=mode` at its one call site. GREEN
+confirmed by re-running the same command (see `16-REVIEW-FIX.md` for the GREEN output and the
+before/after candidate-distribution measurement).
+
+**Not edited after capture.** The RED output above is pasted verbatim from the run that produced
+it, per this file's own opening paragraph.

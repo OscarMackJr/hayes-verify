@@ -413,6 +413,44 @@ This is the same measurement `16-01-SUMMARY.md` (published) and `16-04-SUMMARY.m
 already recorded — reproduced fresh here, from the live committed artifact, not copied from either
 summary — and it agrees byte-for-byte with both.
 
+### CR16-01 fix — re-measured 2026-09-11 (superseding note, figures above kept for history)
+
+`16-REVIEW.md` CR16-01 found that `_load_test_evidence` ignored the `mode` argument every sibling
+loader honours, so a real untracked candidate test module could never be admitted for conditions
+7-10 even under `CANDIDATE_SHADOW_MODE`. The fix (`tests/test_demo0_control_support_matrix.py::
+test_cr16_01_candidate_test_evidence_loader_honours_mode`, GREEN; see `16-REVIEW-FIX.md`) was
+applied and `generated/demo/demo_0_control_support_matrix.json` was regenerated through
+`./.venv/Scripts/python.exe -m hayes_verify.demo0_control_support_matrix`. The published side was
+compared field-by-field (every key except `candidate_*`-prefixed keys and
+`hayes_verify_commit`) against the pre-fix committed artifact and is byte-for-byte identical — the
+fix is candidate-only, per CTRL-05.
+
+**Aggregate candidate figures are unchanged** — re-running this section's own measurement command
+against the regenerated artifact reproduces exactly the same `derived_counts` (published, unaffected)
+and the same `candidate_delta_summary` block quoted above:
+`candidate_demo_eligible_count: 0`, `candidate_machine_ready_count: 0`,
+`candidate_machine_support_state_counts` unchanged (`AUTHORITY_GAP: 49`, `UNSUPPORTED: 27`,
+`HUMAN_REVIEW_REQUIRED: 4`, every other state `0`), `candidate_rows_with_field_diffs: 80`. No other
+condition (2, 5, 6, 8, 9, 10) clears for any row at this pin, so no row's `candidate_demo_eligible`
+flips from `false` to `true` -- matching CR16-01's own verdict that this was "a
+correctness/measurement defect ... in the conservative direction," not a fail-open, and confirming
+"if the candidate eligible count becomes non-zero, that is a legitimate measurement" does not arise
+here: it stays zero, measured, not asserted.
+
+**What did change, measured directly:** 50 of 80 rows' `candidate_classification` blocks changed.
+For every row whose evaluator family now has at least one admitted-in-candidate-mode test module
+(a real untracked `tests/test_*.py` file importing that family), condition evidence for 7-10 that
+read `"no admitted test module imports hayes_verify.evaluator_families.<family>"` now correctly
+reads `"no admitted test name matches condition <N>"` when a module is admitted but no test name
+matches that condition's pattern -- the loader-ignoring-`mode` defect no longer collapses these two
+distinct reasons into one. For the one row a matching test name was measured to exist,
+**EMS-CTRL-022's candidate condition 7 now reads `DEMONSTRATED`**, with `reason_codes:
+["NAMED_TEST_ADMITTED"]`, its evidence naming the one admitted untracked module
+(`test_github_security_monitoring_family.py`, under `tests/`) and the one matching test function
+name it defines (`test_security_monitoring_fail_closed_for_unregistered_control`) -- reproducing
+exactly the fix CR16-01 asked for, against the real committed artifact, not merely a synthetic
+case. Its `candidate_demo_eligible` stays `false`: conditions 2, 5, 6, 8, 9, 10 still block it.
+
 ---
 
 ## 10. Spec-less probe dispositions

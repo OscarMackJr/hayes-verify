@@ -4745,15 +4745,24 @@ is unaffected.
 exercises `is_canonical_repository_path`, a brand-new symbol -- its pre-fix state is
 `AttributeError`, never recorded as a RED per the binding overrides. After Task 1's code was
 committed (`is_canonical_repository_path` now exists and is correct), a scratchpad harness
-monkeypatched the classifier module's own `is_canonical_repository_path` attribute to
-`is_repository_relative_path` in-process and re-ran the same 21-row table inline (never through
-pytest's collected module, so the tracked test file is never touched). Result: the neutralised
-table failed on the first non-canonical row it reached
-(`./registry/control_catalog.yaml` expected `False`, `is_repository_relative_path` returns
-`True`), proving the table is non-vacuous -- it fails when the real canonicalisation logic is
-replaced by the older, weaker relative-path-only check. Command used to prove the tracked module
-was never touched by the harness: `git diff --quiet -- src/hayes_verify/demo0_source_classifier.py`
--> exit `0`.
+imported the real, committed `tests/test_demo0_source_classifier.py` module's own
+`_CANONICAL_REPOSITORY_PATH_TABLE` (never re-typed), confirmed the real predicate passes it with
+zero failures, then monkeypatched the classifier module's own `is_canonical_repository_path`
+attribute to `is_repository_relative_path` in-process and re-ran the exact same 21-row table
+against the neutralised attribute (never through pytest's collected module, so neither the
+tracked test file nor the tracked source module is ever written). Measured result: **9 of the 21
+rows fail** under the neutralised predicate --
+`./registry/control_catalog.yaml`, `registry//control_catalog.yaml`,
+`registry/./control_catalog.yaml`, `registry\control_catalog.yaml`,
+`registry/control_catalog.yaml/`, `registry/control_catalog.yaml.`,
+`records/activation.json ` (trailing space), `records/activation.json:stream`, and
+`RECORD~1/activation.json` -- every one expected `False` and reported `True`, because
+`is_repository_relative_path` accepts every one of these as repository-relative while refusing
+none of the canonical-form conditions this plan adds. Proves the table is non-vacuous: it fails
+when the real canonicalisation logic is replaced by the older, weaker relative-path-only check.
+Command used to prove the tracked module and test file were never touched by the harness:
+`git diff --quiet -- src/hayes_verify/demo0_source_classifier.py` -> exit `0`;
+`git diff --quiet -- tests/test_demo0_source_classifier.py` -> exit `0`.
 
 ### Task 1 -- neighbour probes
 

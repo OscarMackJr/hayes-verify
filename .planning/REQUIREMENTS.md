@@ -35,19 +35,19 @@ would fire if the classification were unearned**.
       transcribed from any document. `demo_0_summary.json` and the report carry the Hayes commit and
       the EMS commit, and record alongside them the EMS branch, its latest tag, and the count of
       dirty paths in its working tree — so a reader can tell what was *not* included
-- [ ] **AUTH-02**: Published, candidate, and activated authority are distinguishable and never
+- [x] **AUTH-02**: Published, candidate, and activated authority are distinguishable and never
       conflated. Every source path the reconciliation cites carries a classification — `PUBLISHED`
       (a committed object), `CANDIDATE` (uncommitted, untracked, or `_draft`-named), or `ACTIVATED`
       — and a named test proves that a `CANDIDATE` source cannot be the authority that raises any
       row to `demo_eligible = true`. The test is observed RED against a candidate source before it
       is believed
-- [ ] **AUTH-03**: The 80-control population gate fails closed. No matrix is produced unless the
+- [x] **AUTH-03**: The 80-control population gate fails closed. No matrix is produced unless the
       authoritative EMS population is exactly 80 unique IDs, `EMS-CTRL-001` through `EMS-CTRL-080`,
       with `MISSING_CONTROL_IDS = []` and `DUPLICATE_CONTROL_IDS = []`. A short population, a long
       one, a duplicated ID, a missing endpoint, and a malformed catalog each produce
       `DEMO_0_STATUS = BLOCKED` with its own exact `BLOCKING_REASON`. Every refusal arm is observed
       firing — absence and emptiness of each field read, not only wrong values
-- [ ] **AUTH-04**: Current Hayes components are discovered, not assumed from historical paths. The
+- [x] **AUTH-04**: Current Hayes components are discovered, not assumed from historical paths. The
       inventory covers the CLI, orchestration, current-policy applicability, evaluator registry,
       evaluator families, generic collectors, the AA4 modules, evidence/result schemas, the
       evaluation status vocabulary, the consumer manifest, published AA4 authorities, AA4 candidates,
@@ -206,10 +206,10 @@ shape makes it newly tempting to cross:
 
 | Requirement | Phase | Status |
 |---|---|---|
-| AUTH-01 | 15 | Planned |
-| AUTH-02 | 15 | Planned |
-| AUTH-03 | 15 | Planned |
-| AUTH-04 | 15 | Planned |
+| AUTH-01 | 15 | Pending -- deferred to Phase 19 (developer ruling 2026-09-10; needs demo_0_summary.json + report) |
+| AUTH-02 | 15 | Complete |
+| AUTH-03 | 15 | Complete |
+| AUTH-04 | 15 | Complete |
 | CTRL-01 | 16 | Planned |
 | CTRL-02 | 16 | Planned |
 | CTRL-03 | 16 | Planned |

@@ -87,7 +87,7 @@ requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md). `DEMO_0_STATUS = BLOCKED
 `BLOCKING_REASON` is a legitimate, successful terminal outcome — this milestone does not presume
 `READY_FOR_SPECIFICATION`.
 
-- [ ] **Phase 15: Authority Resolution & Discovery** - Both repository identities resolved exactly
+- [x] **Phase 15: Authority Resolution & Discovery** - Both repository identities resolved exactly
   from Git, published/candidate/activated authority distinguished everywhere, the 80-control
   population gate fails closed on every malformed shape, and current Hayes components discovered by
   path rather than assumed
@@ -798,7 +798,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 12. Lint Enforcement | v2.1 | 18/18 | Complete    | 2026-09-06 |
 | 13. Governance Coverage | v2.1 | 14/14 | Complete    | 2026-09-08 |
 | 14. v1.0 Debt Triage | v2.1 | 14/14 | Complete    | 2026-09-09 |
-| 15. Authority Resolution & Discovery | v3.0 | 0/TBD | Not Started | - |
+| 15. Authority Resolution & Discovery | v3.0 | 32/32 | Complete | 2026-09-11 |
 | 16. Control Support Matrix | v3.0 | 0/TBD | Not Started | - |
 | 17. Execution Path & External Target Reconciliation | v3.0 | 0/TBD | Not Started | - |
 | 18. AA4 Reuse & Runtime Gap Classification | v3.0 | 0/TBD | Not Started | - |

@@ -7,14 +7,16 @@ governing spec -- never copied from the committed artifact. No test in this file
 eligible, machine-ready or per-state rows (CTRL-04): the published-authority classification's
 `demo_eligible_count` and `machine_ready_count` are computed results, not targets.
 
-Plan `16-01` Task 2. Extended by Plan `16-02` Task 1 (a real supported row through condition 5,
-the reducer, and blocking_reason -- D16-01, D16-02).
+Plan `16-01` Task 2. Extended by Plan `16-02` (a real supported row through condition 5, the
+reducer, and blocking_reason -- D16-01, D16-02; plus D16-03, D16-11, D16-12, D16-13, and the
+CTRL-02/CTRL-03 reducer edges).
 """
 
 from __future__ import annotations
 
 import copy
 import functools
+import itertools
 import json
 import unicodedata
 from pathlib import Path
@@ -94,6 +96,19 @@ def _set_ems_entry_field(
             entry[field] = value
             return
     raise AssertionError(f"{control_id} not found in synthetic {path}")
+
+
+def _condition(status: str, reason_codes: list[str] | None = None) -> dict:
+    """A synthetic condition entry; only `status` and (for condition 5) `reason_codes` are read
+    by the reducer under test, so `evidence` is always empty here."""
+    return {"status": status, "reason_codes": list(reason_codes or []), "evidence": []}
+
+
+def _full_conditions(**overrides: dict) -> dict:
+    """All ten `CONDITION_KEYS` set to DEMONSTRATED, with `overrides` replacing specific keys."""
+    conditions = {key: _condition(m.DEMONSTRATED) for key in m.CONDITION_KEYS}
+    conditions.update(overrides)
+    return conditions
 
 
 # ---------------------------------------------------------------------------------------------
@@ -551,6 +566,371 @@ def test_a_real_supported_row_is_blocked_by_header_and_code() -> None:
     assert "#6 NOT_DEMONSTRATED" in blocking_reason
 
     assert row["demo_eligible"] is False
+
+
+# ---------------------------------------------------------------------------------------------
+# Plan 16-02 Task 2: remaining Hayes-side predicates (D16-01, D16-02, D16-03, D16-11)
+# ---------------------------------------------------------------------------------------------
+
+
+def test_every_supported_row_names_the_header_contradiction() -> None:
+    sources = _real_sources()
+    controls = sources["registry"]["parsed"]["controls"]
+    header = sources["registry"]["parsed"]["implementation_state_counts"]
+
+    row_counts: dict[str, int] = {}
+    for row in controls.values():
+        state = row.get("implementation_state") if isinstance(row, dict) else None
+        if isinstance(state, str):
+            row_counts[state] = row_counts.get(state, 0) + 1
+    contradicted_states = {
+        state
+        for state in set(header) | set(row_counts)
+        if header.get(state) != row_counts.get(state, 0)
+    }
+    assert contradicted_states, "the fixture registry no longer contradicts its own header"
+
+    for row in _committed_matrix()["rows"]:
+        registry_row = controls.get(row["control_id"])
+        condition_5 = row["eligibility_conditions"]["5"]
+        carries = m.REGISTRY_HEADER_CONTRADICTS_ROWS in condition_5["reason_codes"]
+        should_carry = (
+            isinstance(registry_row, dict)
+            and registry_row.get("supported") is True
+            and registry_row.get("implementation_state") == "IMPLEMENTED"
+            and "IMPLEMENTED" in contradicted_states
+        )
+        assert carries == should_carry, (row["control_id"], condition_5)
+
+
+def test_the_registry_header_findings_are_computed_not_asserted() -> None:
+    sources = _real_sources()
+    registry_parsed = sources["registry"]["parsed"]
+    expected = m.registry_header_findings(registry_parsed, source_path=m.PUBLISHED_REGISTRY_PATH)
+
+    assert _committed_matrix()["registry_header_findings"] == expected
+    assert expected, "the fixture registry no longer carries a header/row contradiction"
+
+    consistent = copy.deepcopy(registry_parsed)
+    row_counts: dict[str, int] = {}
+    for row in consistent["controls"].values():
+        state = row.get("implementation_state") if isinstance(row, dict) else None
+        if isinstance(state, str):
+            row_counts[state] = row_counts.get(state, 0) + 1
+    consistent["implementation_state_counts"] = row_counts
+    recomputed = m.registry_header_findings(consistent, source_path=m.PUBLISHED_REGISTRY_PATH)
+    assert recomputed == []
+
+
+def _admitted_code_entry(path: str) -> dict:
+    return {
+        "path": path,
+        "exists": True,
+        "classification": m.PUBLISHED,
+        "classification_reason": "synthetic",
+        "admitted": True,
+        "refusal_reason": None,
+    }
+
+
+def test_evaluator_code_must_be_published_for_condition_five() -> None:
+    module_path = m.EVALUATOR_REGISTRY_MODULE_PATH
+    git_state = m.path_git_state(module_path, repository_root=REPO_ROOT)
+    classified = m.classify_from_git_state(module_path, git_state)
+    if classified["classification"] == m.PUBLISHED:
+        pytest.fail(
+            f"{module_path} has become PUBLISHED; this test's real-data assumption "
+            "(D16-01) no longer holds"
+        )
+
+    for row in _committed_matrix()["rows"]:
+        assert row["eligibility_conditions"]["5"]["status"] != m.DEMONSTRATED, row["control_id"]
+
+    sources = _real_sources()
+    control_id = _first_real_supported_row_control_id()
+    registry_parsed = sources["registry"]["parsed"]
+    family = registry_parsed["controls"][control_id]["family"]
+
+    consistent_header: dict[str, int] = {}
+    for row in registry_parsed["controls"].values():
+        state = row.get("implementation_state") if isinstance(row, dict) else None
+        if isinstance(state, str):
+            consistent_header[state] = consistent_header.get(state, 0) + 1
+
+    synthetic_registry = copy.deepcopy(sources["registry"])
+    synthetic_registry["parsed"]["implementation_state_counts"] = consistent_header
+    synthetic_evaluator_code = {
+        "registry_module": _admitted_code_entry(m.EVALUATOR_REGISTRY_MODULE_PATH),
+        "package_init": _admitted_code_entry(f"{m.EVALUATOR_FAMILIES_DIR}/__init__.py"),
+        "family_modules": {
+            family: _admitted_code_entry(f"{m.EVALUATOR_FAMILIES_DIR}/{family}.py")
+        },
+    }
+    synthetic_sources = _synthetic(
+        registry=synthetic_registry,
+        registry_header_findings=m.registry_header_findings(
+            synthetic_registry["parsed"], source_path=m.PUBLISHED_REGISTRY_PATH
+        ),
+        evaluator_code=synthetic_evaluator_code,
+    )
+    result = m._evaluate_evaluator_condition(control_id, synthetic_sources)
+    assert result["status"] == m.DEMONSTRATED
+    assert result["reason_codes"] == [m.EVALUATOR_CONFIRMED]
+
+
+def test_unsupported_rows_fail_condition_five() -> None:
+    sources = _real_sources()
+    controls = sources["registry"]["parsed"]["controls"]
+    unsupported_count = 0
+    for row in _committed_matrix()["rows"]:
+        registry_row = controls.get(row["control_id"])
+        if isinstance(registry_row, dict) and registry_row.get("supported") is not True:
+            unsupported_count += 1
+            condition_5 = row["eligibility_conditions"]["5"]
+            assert condition_5["status"] == m.FAILED, row["control_id"]
+            assert condition_5["reason_codes"] == [m.REGISTRY_DECLARES_UNSUPPORTED]
+    assert unsupported_count > 0, "the fixture registry no longer carries an unsupported row"
+
+
+def test_the_published_rules_file_set_is_derived_at_run_time() -> None:
+    on_disk_paths = sorted(
+        path.relative_to(REPO_ROOT).as_posix() for path in REPO_ROOT.glob(m.RULES_FILE_GLOB)
+    )
+    published_paths = []
+    for rel_path in on_disk_paths:
+        git_state = m.path_git_state(rel_path, repository_root=REPO_ROOT)
+        classified = m.classify_from_git_state(rel_path, git_state)
+        if classified["classification"] == m.PUBLISHED:
+            published_paths.append(rel_path)
+    published_paths = sorted(published_paths)
+
+    matrix = _committed_matrix()
+    assert matrix["published_rules_files"]["published_paths"] == published_paths
+
+    if published_paths:
+        pytest.fail(
+            "the fixture repository now carries a published rules file; this test's "
+            "empty-set assumption (D16-03) must be revisited"
+        )
+
+    for row in matrix["rows"]:
+        condition_4 = row["eligibility_conditions"]["4"]
+        assert condition_4["status"] == m.NOT_DEMONSTRATED
+        assert m.ROUTE_NO_ADMITTED_RULES_FILE in condition_4["reason_codes"]
+        assert row["collector"]["state"] == m.NO_SOURCE
+
+
+def test_published_mode_admits_only_tracked_test_modules() -> None:
+    sources = _real_sources()
+    by_family = sources["test_evidence"]["by_family"]
+    any_admitted = any(entry["admitted"] for entries in by_family.values() for entry in entries)
+    if any_admitted:
+        pytest.fail(
+            "a PUBLISHED test module now imports an evaluator family; this test's "
+            "no-admitted-evidence assumption (D16-11) must be revisited"
+        )
+
+    for row in _committed_matrix()["rows"]:
+        for key in ("7", "8", "9", "10"):
+            condition = row["eligibility_conditions"][key]
+            assert condition["status"] == m.NOT_DEMONSTRATED, (row["control_id"], key)
+            assert condition["reason_codes"] == [m.NO_ADMITTED_NAMED_TEST]
+
+    control_id = sources["control_ids"][0]
+    registry_row = m._registry_row(sources["registry"]["parsed"], control_id)
+    family = registry_row["family"]
+
+    admitted_entry = {
+        "path": "tests/test_synthetic_evaluator.py",
+        "classification": m.PUBLISHED,
+        "classification_reason": "synthetic",
+        "admitted": True,
+        "test_names": ["test_fails_closed_on_missing_evidence"],
+    }
+    admitted_synthetic = _synthetic(
+        test_evidence={"by_family": {family: [admitted_entry]}, "scan_errors": []}
+    )
+    result = m._evaluate_test_evidence_condition("7", control_id, admitted_synthetic)
+    assert result["status"] == m.DEMONSTRATED
+    assert result["reason_codes"] == [m.NAMED_TEST_ADMITTED]
+    assert result["evidence"] == [
+        "tests/test_synthetic_evaluator.py::test_fails_closed_on_missing_evidence"
+    ]
+
+    candidate_entry = {**admitted_entry, "classification": m.CANDIDATE, "admitted": False}
+    candidate_synthetic = _synthetic(
+        test_evidence={"by_family": {family: [candidate_entry]}, "scan_errors": []}
+    )
+    candidate_result = m._evaluate_test_evidence_condition("7", control_id, candidate_synthetic)
+    assert candidate_result["status"] == m.NOT_DEMONSTRATED
+    assert candidate_result["reason_codes"] == [m.NO_ADMITTED_NAMED_TEST]
+
+
+# ---------------------------------------------------------------------------------------------
+# Plan 16-02 Task 2: the reducer's order, totality, iff and rendering
+# (D16-12, D16-13, CTRL-02/CTRL-03 edges)
+# ---------------------------------------------------------------------------------------------
+
+
+def test_state_precedence_is_pinned() -> None:
+    assert m.MACHINE_SUPPORT_STATE_PRECEDENCE == (
+        m.AUTHORITY_GAP,
+        m.UNSUPPORTED,
+        m.EVALUATOR_GAP,
+        m.COLLECTOR_GAP,
+        m.RUNTIME_ROUTE_GAP,
+        m.DETECTOR_QUALITY_GAP,
+        m.HUMAN_REVIEW_REQUIRED,
+        m.PARTIAL,
+        m.MACHINE_READY,
+    )
+
+    undetermined_human = "HUMAN_REVIEW_REQUIREMENT_UNDETERMINED"
+    undetermined_runtime = "RUNTIME_EVIDENCE_UNDETERMINED"
+
+    both = _full_conditions(**{"3": _condition(m.NOT_DEMONSTRATED), "5": _condition(m.FAILED)})
+    state = m.select_machine_support_state(
+        both,
+        requires_human_review=undetermined_human,
+        requires_runtime_evidence=undetermined_runtime,
+    )
+    assert state == m.AUTHORITY_GAP
+
+    tied = _full_conditions(**{"4": _condition(m.NOT_DEMONSTRATED)})
+    tied_state = m.select_machine_support_state(
+        tied,
+        requires_human_review=undetermined_human,
+        requires_runtime_evidence=undetermined_runtime,
+    )
+    assert tied_state == m.COLLECTOR_GAP
+
+
+def test_every_machine_support_state_is_reachable() -> None:
+    undetermined_human = "HUMAN_REVIEW_REQUIREMENT_UNDETERMINED"
+    undetermined_runtime = "RUNTIME_EVIDENCE_UNDETERMINED"
+    cases: dict[str, tuple[dict, str, str]] = {
+        m.AUTHORITY_GAP: (
+            _full_conditions(**{"3": _condition(m.NOT_DEMONSTRATED)}),
+            undetermined_human,
+            undetermined_runtime,
+        ),
+        m.UNSUPPORTED: (
+            _full_conditions(**{"5": _condition(m.FAILED, [m.REGISTRY_DECLARES_UNSUPPORTED])}),
+            undetermined_human,
+            undetermined_runtime,
+        ),
+        m.EVALUATOR_GAP: (
+            _full_conditions(
+                **{"5": _condition(m.NOT_DEMONSTRATED, [m.EVALUATOR_CODE_NOT_ADMITTED])}
+            ),
+            undetermined_human,
+            undetermined_runtime,
+        ),
+        m.COLLECTOR_GAP: (
+            _full_conditions(**{"4": _condition(m.NOT_DEMONSTRATED)}),
+            undetermined_human,
+            undetermined_runtime,
+        ),
+        m.RUNTIME_ROUTE_GAP: (
+            _full_conditions(**{"4": _condition(m.NOT_DEMONSTRATED)}),
+            undetermined_human,
+            "RUNTIME_EVIDENCE_REQUIRED",
+        ),
+        m.DETECTOR_QUALITY_GAP: (
+            _full_conditions(**{"8": _condition(m.FAILED)}),
+            undetermined_human,
+            undetermined_runtime,
+        ),
+        m.HUMAN_REVIEW_REQUIRED: (
+            _full_conditions(**{"4": _condition(m.NOT_DEMONSTRATED)}),
+            "HUMAN_REVIEW_REQUIRED",
+            undetermined_runtime,
+        ),
+        m.PARTIAL: (
+            _full_conditions(**{"8": _condition(m.NOT_DEMONSTRATED)}),
+            undetermined_human,
+            undetermined_runtime,
+        ),
+        m.MACHINE_READY: (_full_conditions(), undetermined_human, undetermined_runtime),
+    }
+    assert set(cases) == set(m.MACHINE_SUPPORT_STATES)
+
+    for expected_state, (conditions, human, runtime) in cases.items():
+        state = m.select_machine_support_state(
+            conditions, requires_human_review=human, requires_runtime_evidence=runtime
+        )
+        assert state == expected_state, (expected_state, state)
+
+
+def test_machine_ready_iff_six_conditions() -> None:
+    statuses = (m.DEMONSTRATED, m.NOT_DEMONSTRATED, m.FAILED)
+    human_values = ("HUMAN_REVIEW_REQUIRED", "HUMAN_REVIEW_REQUIREMENT_UNDETERMINED")
+    runtime_values = ("RUNTIME_EVIDENCE_REQUIRED", "RUNTIME_EVIDENCE_UNDETERMINED")
+    checked = 0
+
+    for combo in itertools.product(statuses, repeat=len(m.MACHINE_SIDE_CONDITION_KEYS)):
+        conditions = _full_conditions()
+        for key, status in zip(m.MACHINE_SIDE_CONDITION_KEYS, combo):
+            conditions[key] = _condition(status)
+        expected_ready = all(status == m.DEMONSTRATED for status in combo)
+        for human, runtime in itertools.product(human_values, runtime_values):
+            state = m.select_machine_support_state(
+                conditions, requires_human_review=human, requires_runtime_evidence=runtime
+            )
+            assert (state == m.MACHINE_READY) == expected_ready, (combo, human, runtime, state)
+            checked += 1
+
+    combos = 3 ** len(m.MACHINE_SIDE_CONDITION_KEYS)
+    assert checked == combos * len(human_values) * len(runtime_values)
+
+
+def test_nine_demonstrated_and_one_other_is_ineligible() -> None:
+    for key in m.CONDITION_KEYS:
+        for status in (m.NOT_DEMONSTRATED, m.FAILED):
+            conditions = _full_conditions(**{key: _condition(status)})
+            assert m.derive_demo_eligible(conditions) is False, (key, status)
+            reason = m.render_blocking_reason(conditions)
+            assert reason is not None
+            segments = reason.split(" | ")
+            assert len(segments) == 1, segments
+            assert segments[0].startswith(f"#{key} {status}:"), segments[0]
+
+    for key in m.CONDITION_KEYS:
+        missing = _full_conditions()
+        del missing[key]
+        assert m.derive_demo_eligible(missing) is False, key
+
+    all_demonstrated = _full_conditions()
+    assert m.derive_demo_eligible(all_demonstrated) is True
+    assert m.render_blocking_reason(all_demonstrated) is None
+
+
+def test_blocking_reason_order_is_numeric() -> None:
+    conditions = _full_conditions(
+        **{"2": _condition(m.NOT_DEMONSTRATED), "10": _condition(m.NOT_DEMONSTRATED)}
+    )
+    reason = m.render_blocking_reason(conditions)
+    assert reason is not None
+    assert reason.index("#2 ") < reason.index("#10 ")
+
+    copy_a = copy.deepcopy(conditions)
+    copy_b = copy.deepcopy(conditions)
+    assert m.render_blocking_reason(copy_a) == m.render_blocking_reason(copy_b)
+
+
+def test_every_row_rederives_from_its_own_fields() -> None:
+    for row in _committed_matrix()["rows"]:
+        conditions = row["eligibility_conditions"]
+        recomputed_eligible = m.derive_demo_eligible(conditions)
+        recomputed_state = m.select_machine_support_state(
+            conditions,
+            requires_human_review=row["requires_human_review"],
+            requires_runtime_evidence=row["requires_runtime_evidence"],
+        )
+        recomputed_blocking = m.render_blocking_reason(conditions)
+        assert recomputed_eligible == row["demo_eligible"], row["control_id"]
+        assert recomputed_state == row["machine_support_state"], row["control_id"]
+        assert recomputed_blocking == row["blocking_reason"], row["control_id"]
 
 
 # ---------------------------------------------------------------------------------------------

@@ -5132,3 +5132,142 @@ found vacuous; the new isolation test's own reason-code assertion is factored in
 shared helper, `_assert_named_disagreement_reason`, called from every leg -- so neither named
 test's own body contains a literal `startswith(` call (confirmed by reading each function's
 source text with a small script: both report `0` occurrences).
+
+### Task 2 -- GC2-IN-01 / GC2-IN-05 RED
+
+**RED 1 -- `test_the_module_docstring_figures_match_the_registry` (behavioural, GC2-IN-05 items
+3-4).** Added to `tests/test_demo0_population_gate_mutation_kills.py`, run before any docstring
+edit:
+
+```
+./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_population_gate_mutation_kills.py --basetemp=.pytest-temp -k "test_the_module_docstring_figures_match_the_registry" -v
+```
+
+```
+collected 20 items / 19 deselected / 1 selected
+
+tests\test_demo0_population_gate_mutation_kills.py F                     [100%]
+
+================================== FAILURES ===================================
+____________ test_the_module_docstring_figures_match_the_registry _____________
+
+    def test_the_module_docstring_figures_match_the_registry() -> None:
+        ...
+        killer_word = _NUMBER_WORDS[pm09_distinct_killers]
+        killers_phrase = f"({killer_word} distinct killers"
+>       assert killers_phrase in doc, (killers_phrase, "not found in the module docstring")
+E       AssertionError: ('(four distinct killers', 'not found in the module docstring')
+E       assert '(four distinct killers' in "Mutation-kill proof for the 80-control population gate (D15-08, D15-17, AUTH-03, ROADMAP SC3).\n\nEleven named mutant...fteen at plan `15-13`'s close and seventeen after plan `15-19` -- measured and disclosed, not\n   silently absorbed.\n"
+
+tests\test_demo0_population_gate_mutation_kills.py:878: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_population_gate_mutation_kills.py::test_the_module_docstring_figures_match_the_registry
+1 failed, 19 deselected in 0.56s
+```
+
+Behavioural, on unmodified source: the module docstring's `mutant_count`/`total_targets` phrase
+("11 mutants and 17 targets") already matches (that assertion passed silently), and the failure
+is exactly the "three" vs. the derived `4` mismatch GC2-IN-05 item 4 names -- the docstring said
+"three distinct killers" while `len({target.killer_test for target in pm09.targets})` measures
+`4`.
+
+**RED 2 -- `test_the_entry_count_shape_never_fires_alone` (neutralised control, GC2-IN-01).** On
+the real, unmodified gate this passes (a test correction / new proof, not a fix):
+
+```
+./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_population_gate.py --basetemp=.pytest-temp -k "entry_count_shape_never_fires_alone" -v
+```
+
+```
+collected 17 items / 16 deselected / 1 selected
+
+tests\test_demo0_population_gate.py .                                    [100%]
+
+1 passed, 16 deselected in 0.11s
+```
+
+Under the (e)-off neutralised harness (built the same way as Task 1 Step B, `swapped("e")`, the
+scratch copy compiled from the tracked source with exactly
+`corroborator_has_duplicates = bool(corroborator_duplicate_ids)` forced to
+`corroborator_has_duplicates = False`):
+
+```
+./.venv/Scripts/python.exe <scratchpad>/grid_e_off.py
+```
+
+```
+AssertionError: ('shape (f) fired alone', (0, 1, 0, '80'), 'POPULATION_CORROBORATOR_DISAGREEMENT: catalog/corroborator disagreement -- corroborator carries 81 entries but declares scope_count 80')
+```
+
+Reading the case tuple `(drop=0, dup_count=1, unusable_count=0, scope_choice='80')`: no entry
+dropped, one duplicate appended, no unusable entries, `scope_count` pinned at the literal `80`
+(not `"own"`). With shape (e) forced off, the duplicate never gets named, so the only fragment
+left in `BLOCKING_REASON` is the entry-count one ("81 entries but declares scope_count 80") --
+exactly the "shape (f) fired alone" violation the grid test exists to catch. `git diff --quiet
+-- src/hayes_verify/demo0_population_gate.py` still exits `0` after this harness run (it only
+reads the tracked source into memory).
+
+**Docstring-only diff statement.** After Step B's docstring/comment-only edits to
+`src/hayes_verify/demo0_population_gate.py`:
+
+```
+git diff -U0 9e99e761fd -- src/hayes_verify/demo0_population_gate.py
+```
+
+produced five hunks, all within the module docstring's arm-9 paragraph (lines 33, 46-48) and the
+`evaluate_population` comment block above the arm-9 booleans (lines 342, 343, 345-347, 349) --
+every changed line begins with `#` (a comment) or sits inside the triple-quoted module docstring.
+No executable statement changed. `git diff -U0 -- src/hayes_verify/demo0_population_gate.py`
+(against the working-tree HEAD, not just `9e99e761fd`) produced the identical five hunks,
+confirming the file matched `9e99e761fd` byte-for-byte before this task's edit.
+
+**Step C -- verify.**
+
+```
+./.venv/Scripts/ruff.exe check src/hayes_verify/demo0_population_gate.py tests/test_demo0_population_gate_mutation_kills.py tests/test_demo0_population_gate.py
+```
+
+```
+All checks passed!
+```
+
+```
+./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_population_gate.py tests/test_demo0_population_gate_mutation_kills.py --basetemp=.pytest-temp
+```
+
+```
+37 passed in 17.13s
+```
+
+This run includes `test_every_declared_mutant_is_killed_by_its_named_control` (the sweep stays
+green with the docstring/comment-only source change) and the new zero-argument
+`test_the_module_docstring_figures_match_the_registry`, discovered by `_module_level_test_names`
+as an ordinary module-level test (it is not in `_DRIVING_TEST_NAMES` and needs no entry there --
+it never calls `run_module_tests`).
+
+```
+./.venv/Scripts/python.exe -m pytest -q tests/test_lint_line_length_regression.py --basetemp=.pytest-temp
+```
+
+```
+8 passed
+```
+
+```
+./.venv/Scripts/python.exe -m pytest -q tests/test_portfolio_enforced_claim_gate.py --basetemp=.pytest-temp
+```
+
+```
+14 passed
+```
+
+`grep -n "six independent" src/hayes_verify/demo0_population_gate.py` returns nothing (exit 1).
+`grep -n "three distinct killers" tests/test_demo0_population_gate_mutation_kills.py` returns
+nothing (exit 1) -- the new test's own docstring, which discusses the historical "three" figure,
+was worded to avoid reproducing that exact three-word phrase, so the gate's own text does not
+trip on its own explanation of the defect it fixes.
+
+The Wave 2D fingerprint re-measured equal to the plan-start hash
+(`e3f9c8934335cc865d929552b411ff96fc5b343e`). `../ems/.git/index` re-measured unchanged (sha256
+prefix `49f71b301fef23b9`, 94516 bytes). `git diff --quiet --
+generated/demo/demo_0_authority_record.json` exits `0` (not regenerated).

@@ -11,12 +11,13 @@ each target's declared `expected_reason_code`/`message_substring`. Every named k
 one uniform body shape -- "load fresh, call the gate, assert READY" -- so steps 4-5 (a killer
 fails, and its own message contains the gate's exact `BLOCKING_REASON`) can tell that *some*
 declared mutant killed it, never *which* one; the per-arm guarantee is carried entirely by steps
-2-3, not by the killer's own text. The current counts, 11 mutants and 17 targets, are derived --
-never hand-counted -- by `test_the_sweep_reports_every_target_surviving_when_the_gate_cannot_refuse`
+2-3, not by the killer's own text. The current counts, 11 mutants and 17 targets, are pinned to
+`_MUTANTS` by `test_the_module_docstring_figures_match_the_registry`, never hand-counted
 (`total_targets = sum(len(mutant.targets) for mutant in _MUTANTS)`), so this docstring's own
 figures cannot silently drift from `_MUTANTS` the way this same opening paragraph once did
 (GC-IN-04 measured this paragraph's mutant count and ID range stale, still naming only the first
-nine mutants, when the registry already held eleven).
+nine mutants, when the registry already held eleven; GC2-IN-05 measured this same paragraph
+citing a test that asserted neither figure, and PM-09's own count below stale at "three").
 SC3's "absence and emptiness of the fields it reads, not only wrong values" is made executable
 here as field-absence (PM-06) and field-emptiness (PM-05), genuinely distinct mutation operators
 per D15-08.
@@ -46,8 +47,9 @@ both disclosed in `15-05-SUMMARY.md`:**
    code. A single PM-09 mutant disabling only one condition would leave the other unproven --
    exactly the "one leg passes with the feature disabled" shape this plan exists to prevent.
    `_MUTANTS` therefore keeps the PM-01..PM-11 identity (eleven `Mutant` entries, eleven ledger
-   rows) but gives `Mutant("PM-09", ...)` SIX `MutantTarget`s, each with its own killer test (three
-   distinct killers, some shared across legs) and its own message substring: leg a
+   rows) but gives `Mutant("PM-09", ...)` SIX `MutantTarget`s, each with its own killer test
+   (four distinct killers, some shared across legs, pinned by
+   `test_the_module_docstring_figures_match_the_registry`) and its own message substring: leg a
    (`_shift_one_corroborator_id`, ID-set disagreement), leg b
    (`_mismatch_corroborator_declared_count`, declared-count disagreement), legs c/d
    (`_drop_corroborator_scope_count_key` / `_empty_corroborator_scope_count_value`, WR-03's
@@ -843,6 +845,39 @@ def test_every_declared_target_module_is_derived_from_the_registry_and_covers_ev
     )
     for mutant in _MUTANTS:
         assert mutant.targets, f"{mutant.mutant_id} ({mutant.name}) contributes no targets"
+
+
+_NUMBER_WORDS: Final[dict[int, str]] = {
+    0: "zero",
+    1: "one",
+    2: "two",
+    3: "three",
+    4: "four",
+    5: "five",
+    6: "six",
+}
+
+
+def test_the_module_docstring_figures_match_the_registry() -> None:
+    """GC2-IN-05 items 3-4: the module docstring's opening paragraph hard-codes "11 mutants and
+    17 targets" and names a test that asserts neither figure, and PM-09's own paragraph named a
+    killer count of "three" where the measured count is four distinct killers. This test derives
+    all three numbers from `_MUTANTS` itself -- `len(_MUTANTS)`, the total target count, and the
+    count of distinct `killer_test` names across PM-09's own targets -- and asserts the module
+    `__doc__` carries them, so a future change to `_MUTANTS` that does not also update the
+    docstring fails here rather than drifting silently."""
+    mutant_count = len(_MUTANTS)
+    total_targets = sum(len(mutant.targets) for mutant in _MUTANTS)
+    pm09 = next(mutant for mutant in _MUTANTS if mutant.mutant_id == "PM-09")
+    pm09_distinct_killers = len({target.killer_test for target in pm09.targets})
+
+    doc = __doc__ or ""
+    counts_phrase = f"{mutant_count} mutants and {total_targets} targets"
+    assert counts_phrase in doc, (counts_phrase, "not found in the module docstring")
+
+    killer_word = _NUMBER_WORDS[pm09_distinct_killers]
+    killers_phrase = f"({killer_word} distinct killers"
+    assert killers_phrase in doc, (killers_phrase, "not found in the module docstring")
 
 
 def _sweep_problems(mutants: tuple[Mutant, ...]) -> list[str]:

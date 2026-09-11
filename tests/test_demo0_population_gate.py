@@ -24,6 +24,7 @@ T-15-38 (parse failure is a named load_error, not an empty catalog).
 from __future__ import annotations
 
 import inspect
+import itertools
 from pathlib import Path
 from typing import Final
 
@@ -398,6 +399,61 @@ def test_each_corroborator_entry_shape_is_named_where_the_entry_count_agrees():
         assert result["DEMO_0_STATUS"] == g.DEMO_0_STATUS_BLOCKED, (entry, result)
         assert result["BLOCKING_REASON"] == expected_family, (entry, result["BLOCKING_REASON"])
         _assert_named_disagreement_reason(result["BLOCKING_REASON"])
+
+
+def test_the_entry_count_shape_never_fires_alone():
+    """GC2-IN-01: shape (f) (the entry-count detail) is logically subsumed by the other five --
+    the corroborator's entry count is |U| + D + I (unique usable IDs, duplicate extras, unusable
+    entries), so it can only disagree with a declared `scope_count` alongside another shape. A
+    deterministic grid over four axes -- 0/1 dropped real entries, 0/1/2 appended duplicate
+    entries, 0/1/2 appended unusable entries, and `scope_count` fixed at 79/80/81 or set to the
+    corroborator's own entry count -- checks every case: whenever the entry-count fragment
+    appears in `BLOCKING_REASON`, at least one other shape's fragment appears too. The catalog
+    never changes, so the earlier eight refusal arms never fire and every non-`None`
+    `BLOCKING_REASON` in the grid is arm 9's own. Non-vacuity: the grid must contain at least one
+    case where the entry-count fragment fires (alongside another shape), or the assertion above
+    would hold vacuously. This is a property of shipped code, so its RED is a neutralised
+    control (override 7): with shape (e) forced off, a duplicate-only corroborator whose
+    `scope_count` is pinned at 80 (not "own") fires the entry-count fragment alone."""
+    base_ids = list(g.EXPECTED_CONTROL_IDS)
+    catalog = _synthetic_catalog(base_ids)
+
+    entry_count_fired = False
+    axes = itertools.product((0, 1), (0, 1, 2), (0, 1, 2), ("79", "80", "81", "own"))
+    for drop, dup_count, unusable_count, scope_choice in axes:
+        remaining_ids = base_ids[1:] if drop else list(base_ids)
+        controls = [{"control_id": cid} for cid in remaining_ids]
+        for _ in range(dup_count):
+            controls.append({"control_id": remaining_ids[0]})
+        for _ in range(unusable_count):
+            controls.append({"control_id": None})
+        own_entry_count = len(controls)
+        scope_count = own_entry_count if scope_choice == "own" else int(scope_choice)
+        corroborator = {"controls": controls, "scope_count": scope_count}
+
+        result = g.evaluate_population(catalog, corroborator)
+        reason = result["BLOCKING_REASON"]
+        case = (drop, dup_count, unusable_count, scope_choice)
+        if reason is None:
+            continue
+        assert reason.startswith(f"{g.POPULATION_CORROBORATOR_DISAGREEMENT}:"), (case, reason)
+
+        has_a = "ID sets differ" in reason
+        has_b = "disagrees with derived unique count" in reason
+        has_c = "no readable scope_count" in reason
+        has_d = "without a usable string control_id at indices" in reason
+        has_e = "duplicate corroborator control IDs" in reason
+        has_f = "but declares scope_count" in reason
+
+        if has_f:
+            entry_count_fired = True
+            assert has_a or has_b or has_c or has_d or has_e, (
+                "shape (f) fired alone",
+                case,
+                reason,
+            )
+
+    assert entry_count_fired, "the grid never fired shape (f) -- the non-vacuity guard is empty"
 
 
 _UNREADABLE_SCOPE_COUNT_ABSENT: Final[object] = object()

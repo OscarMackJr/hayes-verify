@@ -30,7 +30,7 @@ emitted, not asserted in prose* -- `evaluate_population` is where that computati
    unique count at 80, which rows 6-7 alone cannot catch. Sits after rows 6-7 so a genuinely short
    or long population is still reported as SHORT/LONG (PM-01 must stay SHORT), and before row 9
    because this is AUTH-03's own membership requirement, not a corroboration check.
-9. `POPULATION_CORROBORATOR_DISAGREEMENT` -- fires on any of six independent disagreements, each
+9. `POPULATION_CORROBORATOR_DISAGREEMENT` -- fires on any of five independent disagreements, each
    named individually in the detail text when it fires: (a) the catalog's ID set does not equal
    the corroborator's own *usable* ID set; (b) the corroborator's self-declared `scope_count`
    disagrees with the catalog-derived unique count; (c) that `scope_count` is not readable as a
@@ -43,9 +43,15 @@ emitted, not asserted in prose* -- `evaluate_population` is where that computati
    agreement -- `test_a_corroborator_entry_without_a_usable_control_id_or_a_duplicate_is_refused`
    proves it no longer does, and `PM-09` legs `e`/`f` kill it by mutation); (e) the corroborator's
    own ID set carries a duplicate, named by ID (GC-WR-05: `frozenset` used to collapse a
-   duplicated corroborator ID into apparent agreement); (f) the corroborator's own entry count
-   disagrees with its own declared `scope_count` (GC-WR-05: a corroborator whose declared count
-   does not match its own entry list is disagreeing with itself, independent of the catalog).
+   duplicated corroborator ID into apparent agreement). A sixth detail line, (f) the
+   corroborator's own entry count disagreeing with its own declared `scope_count`, is retained
+   below for its detail text, but GC2-IN-01 proved it is subsumed by construction: the entry
+   count equals the unique usable IDs, plus duplicate extras, plus unusable entries, so (f) can
+   never fire while (a)-(e) are all silent. `test_the_entry_count_shape_never_fires_alone` proves
+   this over a deterministic grid;
+   `test_a_corroborator_entry_without_a_usable_control_id_or_a_duplicate_is_refused` and
+   `test_each_corroborator_entry_shape_is_named_where_the_entry_count_agrees` pin each shape's
+   own exact `BLOCKING_REASON` text (GC2-WR-02).
    **D15-17**: corroborator disagreement is its own named refusal arm with its own exact
    `BLOCKING_REASON` and its own mutant (`PM-09`, plan `15-05`, widened by gap-closure plan
    `15-19`), not shared text on the malformed-catalog reason.
@@ -333,20 +339,23 @@ def evaluate_population(catalog: object, corroborator: object) -> dict:
         else None
     )
 
-    # Arm 9 fires on ANY of six independent disagreements: the (usable) ID sets differ; the
+    # Arm 9 fires on ANY of five independent disagreements: the (usable) ID sets differ; the
     # corroborator's own self-declared scope_count (D15-05's "declared-count-vs-derived-count
     # comparison for free") disagrees with the catalog-derived unique count; that scope_count is
     # not readable as a plain int at all (WR-03) -- an absent, None, non-numeric-string, float, or
     # bool scope_count must disagree, never silently switch the leg off; the corroborator carries
     # one or more entries the gate cannot use (GC-WR-05, CR-03's sibling -- a non-dict entry, or a
     # control_id that is absent, non-string, or empty/whitespace-only, must be named by index, not
-    # silently dropped from the ID-set comparison); the corroborator's own ID set carries a
+    # silently dropped from the ID-set comparison); or the corroborator's own ID set carries a
     # duplicate (GC-WR-05 -- frozenset must never be allowed to collapse a duplicate into apparent
-    # agreement); or the corroborator's own entry count disagrees with its own declared
-    # scope_count (GC-WR-05 -- a corroborator whose declared count does not even match its own
-    # entry list is disagreeing with itself, independent of whether the catalog agrees).
+    # agreement). A sixth detail line -- the corroborator's own entry count disagreeing with its
+    # own declared scope_count -- is computed below and retained for its detail text, but
+    # GC2-IN-01 proved it is subsumed by construction: entry count = unique usable IDs +
+    # duplicate extras + unusable entries, so it can never fire while the five shapes above are
+    # all silent (test_the_entry_count_shape_never_fires_alone, a deterministic grid proof).
     # D15-05's own sentence ("disagreement ... is DEMO_0_STATUS = BLOCKED with an exact reason")
-    # stays true for all six disagreement shapes under the one reason code, per D15-17.
+    # stays true for all five independent shapes plus the subsumed sixth detail line, under the
+    # one reason code, per D15-17.
     ids_disagree = unique_id_set != corroborator_id_set
     declared_count_unreadable = corroborator_declared_count is None
     declared_count_disagrees = (

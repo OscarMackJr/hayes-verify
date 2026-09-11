@@ -722,7 +722,7 @@ Plans:
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
-- [ ] 16-04-PLAN.md -- D16-04 candidate shadow classification per row, with the RED-first isolation test (wave 4)
+- [x] 16-04-PLAN.md -- D16-04 candidate shadow classification per row, with the RED-first isolation test (wave 4)
 
 **Wave 5** *(blocked on Wave 4 completion)*
 
@@ -826,7 +826,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 13. Governance Coverage | v2.1 | 14/14 | Complete    | 2026-09-08 |
 | 14. v1.0 Debt Triage | v2.1 | 14/14 | Complete    | 2026-09-09 |
 | 15. Authority Resolution & Discovery | v3.0 | 32/32 | Complete | 2026-09-11 |
-| 16. Control Support Matrix | v3.0 | 3/6 | In Progress | - |
+| 16. Control Support Matrix | v3.0 | 4/6 | In Progress | - |
 | 17. Execution Path & External Target Reconciliation | v3.0 | 0/TBD | Not Started | - |
 | 18. AA4 Reuse & Runtime Gap Classification | v3.0 | 0/TBD | Not Started | - |
 | 19. Outputs, Tooling Guarantees & the Terminal Gate | v3.0 | 0/TBD | Not Started | - |

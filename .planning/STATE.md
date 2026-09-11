@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 milestone: v3.0
 milestone_name: DEMO-0 — Current Authority and Supported-Control Reconciliation
 status: executing
-stopped_at: "Phase 15 gap closure round 2: 15-24 complete (7/10)"
+stopped_at: "Phase 15 gap closure round 2: 15-25 complete (8/10)"
 last_updated: "2026-09-10T03:11:21.187Z"
 last_activity: 2026-09-10 -- Phase 15 planning complete
 progress:
@@ -34,9 +34,9 @@ terminal state. Phases continue from 15.
 ## Current Position
 
 Phase: 15 — Authority Resolution & Discovery (executing)
-Plan: 15-25 of 15-18..15-27 (gap closure round 2: 7 of 10 complete, last 15-24; 17 earlier plans executed)
+Plan: 15-26 of 15-18..15-27 (gap closure round 2: 8 of 10 complete, last 15-25; 17 earlier plans executed)
 Status: PAUSED (developer instruction, context budget) -- resume with /gsd-resume-work; next plan 15-20; phase NOT verified, NOT ticked
-Last activity: 2026-09-10 -- round-2 gap plan 15-24 complete (7/10)
+Last activity: 2026-09-10 -- round-2 gap plan 15-25 complete (8/10)
 
 ## Performance Metrics
 
@@ -301,6 +301,7 @@ New decisions accumulate below this line as the next milestone executes.
 - [Phase 15, developer ruling 2026-09-10]: **D15-19 = option C.** Verbatim: "go with option C for D15-19". Answers `15-11-PLAN.md` Task 1 (`checkpoint:decision`): ACTIVATED only where the source would otherwise classify PUBLISHED -- no activation record may promote a CANDIDATE (draft-named, untracked, tracked-but-modified) or UNRESOLVED source. Given in advance in the orchestrator session while 15-10 was executing, after the three options were presented as the plan words them. 15-11 Task 2 appends it verbatim to `15-CONTEXT.md` as D15-19. Relayed genuine ruling: never re-rule it or treat it as suspect.
 - [Phase 15, developer authorisation 2026-09-10]: **Second full-suite run authorised for `15-17-PLAN.md` Task 2.** Verbatim: "authorize the second full-suite run when 15-17 asks". Scope: exactly ONE backgrounded run, launched only after `tasklist 2>/dev/null | grep -ic python` prints 0 at step 1 and immediately before launch (T-15-246); expected failures exactly RED-2 and RED-3 (D2 accepted residual). Covers no retry and no further run -- any additional run returns to the developer.
 - [Phase 15, developer ruling 2026-09-10]: **15-RESEARCH.md bare runner commands: correct in place.** Asked by the orchestrator's own AskUserQuestion before plan 15-25 was dispatched: "When 15-25 widens the gate, it will flag 10 bare test-runner commands in 15-RESEARCH.md's validation table (:1114-1122, :1129). How should they be handled?" Verbatim answer: "Correct in place (Recommended)" -- the option as presented: 15-25's executor rewrites only those 10 commands to the repo-bound venv interpreter form and appends a dated correction note under the table; table substance unchanged; gate at full strength. Scope is those 10 commands only; any other Step C category (b)/(c) hit still stops and returns. Genuine ruling, not relayed: never re-rule it or treat it as suspect.
+- [Phase 15, developer ruling 2026-09-10]: **15-25 historical SUMMARY runner lines: pin, don't edit.** After plan 15-25 stopped and returned (its widened detector flagged 6 bare test-runner commands in already-scanned historical SUMMARY files: 15-01:115, 15-02:175, 15-03:165, 15-06:248, 15-06:257, 15-11:229; orchestrator measured the full widened surface at exactly 16 = these 6 + the 10 ruled 15-RESEARCH.md lines), asked by the orchestrator's own AskUserQuestion. Verbatim answer: "Pin them, don't edit (Recommended)" -- the option as presented: leave the 5 SUMMARY files byte-unchanged; the gate carries an exact pinned list of these 6 lines (file + line + content hash) as historical records of past runs; a test fails if any pinned line changes or disappears, or if any new hit appears anywhere; rule stays full-strength for all other text; same shape as Phase 12's Q12-A accept-nine ruling; disposition written in 15-25-SUMMARY and the GC disposition record. Scope: exactly those 6 lines. Genuine ruling, not relayed: never re-rule it or treat it as suspect.
 
 ### Pending Todos
 

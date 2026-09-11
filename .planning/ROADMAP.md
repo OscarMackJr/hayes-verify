@@ -613,7 +613,7 @@ has no dependency within v3.0 itself)
      consumer manifest, published AA4 authorities, AA4 candidates, readiness certifications, and
      the one-run authorization model -- with each marked absent where it is genuinely absent rather
      than assumed present at a historical path.
-**Plans**: 9 plans, 9 sequential waves, plus 8 gap-closure plans (15-10..15-17) and 10 round-2 gap-closure plans (15-18..15-27) (concurrent pytest is unsafe in this tree --
+**Plans**: 9 plans, 9 sequential waves, plus 8 gap-closure plans (15-10..15-17) and 10 round-2 gap-closure plans (15-18..15-27) and 5 round-3 gap-closure plans (15-28..15-32) (concurrent pytest is unsafe in this tree --
 `addopts = "--basetemp=.pytest-temp"` is a fixed path, so every plan owns its own wave).
 Full-suite budget: exactly one run, at the phase gate in plan `15-09`.
 
@@ -667,6 +667,12 @@ Plans:
 - [x] 15-25-PLAN.md -- Close GC-WR-08, the residual of WR-12 (wave 16)
 - [x] 15-26-PLAN.md -- Correct the phase's disposition record forward and disposition the re-review (wave 17)
 - [x] 15-27-PLAN.md -- Put the one optional full-suite re-verification for gap-closure round 2 to the developer as a new budget item, then carry out the ruling truthfully (wave 18)
+- Gap closure round 3 against `15-REVIEW-GAPCLOSURE-2.md` (0 critical / 4 warning / 7 info), planned 2026-09-10 on the developer's ruling "Small round 3, then verify":
+- [ ] 15-28-PLAN.md -- Close GC2-WR-01, the GC-WR-02 neighbour (wave 19)
+- [ ] 15-29-PLAN.md -- Close GC2-WR-02, and correct GC2-IN-01 and GC2-IN-05 items 3-4 (wave 20)
+- [ ] 15-30-PLAN.md -- Close GC2-WR-03, the GC-WR-03 neighbour (wave 21)
+- [ ] 15-31-PLAN.md -- Close GC2-WR-04, the GC-WR-08 neighbour (wave 22)
+- [ ] 15-32-PLAN.md -- Disposition re-review #2 and correct the earlier records forward (wave 23)
 
 ### Phase 16: Control Support Matrix
 **Goal**: `demo_0_control_support_matrix.json` carries exactly one row per current EMS control,

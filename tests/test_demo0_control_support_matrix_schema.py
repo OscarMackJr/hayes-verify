@@ -15,6 +15,7 @@ from __future__ import annotations
 import copy
 import itertools
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -107,6 +108,35 @@ def _enum_locations(schema: dict) -> list:
     return locations
 
 
+def _pattern_locations(schema: dict) -> list:
+    """Every `pattern` leaf in the schema (a string-typed field constrained by a regex), resolving
+    `$ref`, as `(record_path, pattern)`. Mirrors `_enum_locations` exactly -- CR16-03: this
+    repository's own CLAUDE.md rule ("a mitigation must name what enforces it") applied at the
+    schema layer, since a declared `pattern` with no proving negative control reads as validated
+    without actually being exercised. A `propertyNames.pattern` (the candidate-block key-prefix
+    constraint, already covered by `test_an_unprefixed_candidate_key_is_rejected`) is never picked
+    up here: `propertyNames` is not a `properties`/`items` child, so `walk` never descends into
+    it, and the object node that carries it has no `pattern` key of its own."""
+    locations: list = []
+
+    def walk(node: object, record_path: list) -> None:
+        node = _resolve(schema, node)
+        if not isinstance(node, dict):
+            return
+        if "pattern" in node:
+            locations.append((tuple(record_path), node["pattern"]))
+            return
+        node_type = node.get("type")
+        if node_type == "object" and "properties" in node:
+            for key, sub in node["properties"].items():
+                walk(sub, record_path + [key])
+        elif node_type == "array" and "items" in node:
+            walk(node["items"], record_path + [0])
+
+    walk(schema, [])
+    return locations
+
+
 def _schema_node_at(schema: dict, path: tuple) -> dict:
     node = _resolve(schema, schema)
     for step in path:
@@ -124,6 +154,7 @@ def _container_at(record: dict, path: tuple) -> object:
 
 _NESTED_OBJECT_LOCATIONS = _nested_object_locations(_schema())
 _ENUM_LOCATIONS = _enum_locations(_schema())
+_PATTERN_LOCATIONS = _pattern_locations(_schema())
 
 
 # ------------------------------------------------------------------------------------------
@@ -169,6 +200,42 @@ def test_an_out_of_vocabulary_value_is_rejected_for_every_closed_enum() -> None:
         container = _container_at(matrix, path[:-1])
         container[path[-1]] = _NOT_A_MEMBER
         with pytest.raises(ValidationError, match="is not one of"):
+            Draft202012Validator(schema).validate(matrix)
+
+
+_PATTERN_NEGATIVE_VALUE = "NOT-A-VALID-PATTERN-MATCH"
+
+
+def test_a_value_violating_every_pattern_constraint_is_rejected() -> None:
+    """CR16-03: `test_an_out_of_vocabulary_value_is_rejected_for_every_closed_enum`'s own pattern
+    applied to the schema's three `pattern`-constrained fields (`control_id`'s
+    `^EMS-CTRL-0(0[1-9]|[1-7][0-9]|80)$`, and `hayes_verify_commit`/`ems_commit`'s two 40-hex
+    commit patterns) -- located by walking the parsed schema itself, never hand-listed, so a
+    future `pattern` addition is covered automatically. Positive control first: the real committed
+    matrix's own current value at every located pattern already satisfies that pattern (a
+    positive-control failure here would mean the location-resolution above is wrong, not that the
+    schema itself is broken) -- without it, the rejection below could be passing because the
+    schema rejects everything at that path, not because it rejects specifically a
+    pattern-violating value."""
+    assert len(_PATTERN_LOCATIONS) >= 3, (
+        f"pattern walk found only {len(_PATTERN_LOCATIONS)} pattern constraints -- vacuous "
+        "derivation"
+    )
+    schema = _schema()
+    for path, pattern in _PATTERN_LOCATIONS:
+        assert not re.fullmatch(pattern, _PATTERN_NEGATIVE_VALUE), (path, pattern)
+
+        matrix = _matrix()
+        container = _container_at(matrix, path[:-1])
+        current_value = container[path[-1]]
+        assert current_value is None or re.fullmatch(pattern, current_value), (
+            path,
+            pattern,
+            current_value,
+        )
+
+        container[path[-1]] = _PATTERN_NEGATIVE_VALUE
+        with pytest.raises(ValidationError, match="does not match"):
             Draft202012Validator(schema).validate(matrix)
 
 

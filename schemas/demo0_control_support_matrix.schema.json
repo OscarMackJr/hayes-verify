@@ -1,0 +1,441 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hayes-verify.local/schemas/demo0_control_support_matrix.schema.json",
+  "title": "DEMO-0 published-authority control support matrix",
+  "description": "Constrains shape and encodes three governance decisions structurally. First, D16-08's ten-key eligibility_conditions map is a recorded addition beyond spec section 5's nineteen row fields (precedent D15-11), carried on every row alongside five further D16-15 concept fields (applicability_state, evidence_sufficiency_state, machine_result_state, final_acceptance_state, evidence_promotion_state). Second, D16-15's three run-dependent concept fields are const-pinned to their single NOT_PRODUCED/NOT_PERFORMED token -- never null, never absent -- because DEMO-0 executes no run. Third, D16-13's MACHINE_READY definition (conditions 3, 4, 5, 7, 8, 9 all DEMONSTRATED) and CTRL-03's demo_eligible invariant (all ten conditions DEMONSTRATED) are both structural if/then invariants on every row, not merely asserted in prose.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "hayes_verify_commit",
+    "ems_commit",
+    "authority_record_path",
+    "published_source_ledger",
+    "published_rules_files",
+    "registry_header_findings",
+    "lifecycle_concept_fields",
+    "validation",
+    "derived_counts",
+    "rows"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "hayes_verify_commit": {
+      "type": ["string", "null"],
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "ems_commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "authority_record_path": { "type": "string", "minLength": 1 },
+    "published_source_ledger": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/ledger_entry" }
+    },
+    "published_rules_files": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["glob", "derived_by", "published_paths"],
+      "properties": {
+        "glob": { "const": "registry/*_rules*.json" },
+        "derived_by": { "type": "string", "minLength": 1 },
+        "published_paths": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "registry_header_findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["source_path", "field", "header_value", "row_count"],
+        "properties": {
+          "source_path": { "type": "string", "minLength": 1 },
+          "field": { "type": "string", "minLength": 1 },
+          "header_value": { "type": ["integer", "null"] },
+          "row_count": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "lifecycle_concept_fields": {
+      "type": "array",
+      "minItems": 7,
+      "maxItems": 7,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["concept", "field"],
+        "properties": {
+          "concept": { "type": "string", "minLength": 1 },
+          "field": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "validation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "EXPECTED_CONTROL_COUNT",
+        "DISCOVERED_CONTROL_COUNT",
+        "UNIQUE_CONTROL_IDS",
+        "EMS_CTRL_001_PRESENT",
+        "EMS_CTRL_080_PRESENT",
+        "MISSING_CONTROL_IDS",
+        "DUPLICATE_CONTROL_IDS"
+      ],
+      "properties": {
+        "EXPECTED_CONTROL_COUNT": { "const": 80 },
+        "DISCOVERED_CONTROL_COUNT": { "const": 80 },
+        "UNIQUE_CONTROL_IDS": { "const": 80 },
+        "EMS_CTRL_001_PRESENT": { "const": true },
+        "EMS_CTRL_080_PRESENT": { "const": true },
+        "MISSING_CONTROL_IDS": { "type": "array", "maxItems": 0 },
+        "DUPLICATE_CONTROL_IDS": { "type": "array", "maxItems": 0 }
+      }
+    },
+    "derived_counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "demo_eligible_count",
+        "machine_ready_count",
+        "machine_support_state_counts",
+        "demo_eligible_control_ids"
+      ],
+      "properties": {
+        "demo_eligible_count": { "type": "integer", "minimum": 0, "maximum": 80 },
+        "machine_ready_count": { "type": "integer", "minimum": 0, "maximum": 80 },
+        "machine_support_state_counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "AUTHORITY_GAP",
+            "UNSUPPORTED",
+            "EVALUATOR_GAP",
+            "COLLECTOR_GAP",
+            "RUNTIME_ROUTE_GAP",
+            "DETECTOR_QUALITY_GAP",
+            "HUMAN_REVIEW_REQUIRED",
+            "PARTIAL",
+            "MACHINE_READY"
+          ],
+          "properties": {
+            "AUTHORITY_GAP": { "type": "integer", "minimum": 0 },
+            "UNSUPPORTED": { "type": "integer", "minimum": 0 },
+            "EVALUATOR_GAP": { "type": "integer", "minimum": 0 },
+            "COLLECTOR_GAP": { "type": "integer", "minimum": 0 },
+            "RUNTIME_ROUTE_GAP": { "type": "integer", "minimum": 0 },
+            "DETECTOR_QUALITY_GAP": { "type": "integer", "minimum": 0 },
+            "HUMAN_REVIEW_REQUIRED": { "type": "integer", "minimum": 0 },
+            "PARTIAL": { "type": "integer", "minimum": 0 },
+            "MACHINE_READY": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "demo_eligible_control_ids": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "rows": {
+      "type": "array",
+      "minItems": 80,
+      "maxItems": 80,
+      "items": { "$ref": "#/$defs/control_row" }
+    }
+  },
+  "$defs": {
+    "condition_result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "reason_codes", "evidence"],
+      "properties": {
+        "status": { "enum": ["DEMONSTRATED", "NOT_DEMONSTRATED", "FAILED"] },
+        "reason_codes": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "source_citation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "source_paths", "detail"],
+      "properties": {
+        "state": { "enum": ["CITED", "CONFLICTED", "NO_SOURCE"] },
+        "source_paths": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "detail": { "type": "string" }
+      }
+    },
+    "sourced_value": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "value", "source_paths", "detail"],
+      "properties": {
+        "state": { "enum": ["RESOLVED", "NO_SOURCE"] },
+        "value": {
+          "anyOf": [
+            { "type": "string" },
+            { "type": "array", "items": { "type": "string" } },
+            { "type": "null" }
+          ]
+        },
+        "source_paths": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "detail": { "type": "string" }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": ["state"],
+            "properties": { "state": { "const": "NO_SOURCE" } }
+          },
+          "then": { "properties": { "value": { "const": null } } }
+        },
+        {
+          "if": {
+            "required": ["state"],
+            "properties": { "state": { "const": "RESOLVED" } }
+          },
+          "then": { "properties": { "value": { "not": { "const": null } } } }
+        }
+      ]
+    },
+    "ledger_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "repository",
+        "path",
+        "classification",
+        "classification_reason",
+        "content_declared_status",
+        "read_mode",
+        "authority_admitted",
+        "authority_refusal_reason"
+      ],
+      "properties": {
+        "repository": { "enum": ["hayes-verify", "ems"] },
+        "path": { "type": "string", "minLength": 1 },
+        "classification": { "enum": ["PUBLISHED", "CANDIDATE", "ACTIVATED", "UNRESOLVED"] },
+        "classification_reason": {
+          "enum": [
+            "SOURCE_READ_FAILED",
+            "SOURCE_PATH_ABSENT",
+            "SOURCE_PATH_GITIGNORED",
+            "SOURCE_DRAFT_NAMED",
+            "SOURCE_UNTRACKED",
+            "SOURCE_TRACKED_BUT_MODIFIED",
+            "SOURCE_COMMITTED_AND_CLEAN",
+            "SOURCE_ACTIVATED_BY_PUBLISHED_RECORD"
+          ]
+        },
+        "content_declared_status": { "type": ["string", "null"] },
+        "read_mode": { "enum": ["blob", "working_tree"] },
+        "authority_admitted": { "type": "boolean" },
+        "authority_refusal_reason": { "type": ["string", "null"] }
+      },
+      "allOf": [
+        {
+          "description": "AUTH-02's admission rule.",
+          "if": {
+            "required": ["authority_admitted"],
+            "properties": { "authority_admitted": { "const": true } }
+          },
+          "then": {
+            "properties": {
+              "classification": { "enum": ["PUBLISHED", "ACTIVATED"] },
+              "authority_refusal_reason": { "const": null }
+            }
+          }
+        },
+        {
+          "description": "A refused row must name why.",
+          "if": {
+            "required": ["authority_admitted"],
+            "properties": { "authority_admitted": { "const": false } }
+          },
+          "then": {
+            "properties": {
+              "authority_refusal_reason": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
+      ]
+    },
+    "control_row": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "control_id",
+        "control_name",
+        "ems_authority_source",
+        "applicability_authority_source",
+        "measure_authority_source",
+        "evidence_authority_source",
+        "collector",
+        "collector_version_or_identity",
+        "evaluator",
+        "evaluator_family",
+        "evaluator_version_or_identity",
+        "supported_technologies",
+        "requires_runtime_evidence",
+        "requires_human_review",
+        "machine_support_state",
+        "demo_eligible",
+        "blocking_reason",
+        "source_paths",
+        "notes",
+        "eligibility_conditions",
+        "applicability_state",
+        "evidence_sufficiency_state",
+        "machine_result_state",
+        "final_acceptance_state",
+        "evidence_promotion_state"
+      ],
+      "properties": {
+        "control_id": {
+          "type": "string",
+          "pattern": "^EMS-CTRL-0(0[1-9]|[1-7][0-9]|80)$"
+        },
+        "control_name": { "$ref": "#/$defs/sourced_value" },
+        "ems_authority_source": { "$ref": "#/$defs/source_citation" },
+        "applicability_authority_source": { "$ref": "#/$defs/source_citation" },
+        "measure_authority_source": { "$ref": "#/$defs/source_citation" },
+        "evidence_authority_source": { "$ref": "#/$defs/source_citation" },
+        "collector": { "$ref": "#/$defs/sourced_value" },
+        "collector_version_or_identity": { "$ref": "#/$defs/sourced_value" },
+        "evaluator": { "$ref": "#/$defs/sourced_value" },
+        "evaluator_family": { "$ref": "#/$defs/sourced_value" },
+        "evaluator_version_or_identity": { "$ref": "#/$defs/sourced_value" },
+        "supported_technologies": { "$ref": "#/$defs/sourced_value" },
+        "requires_runtime_evidence": {
+          "enum": ["RUNTIME_EVIDENCE_REQUIRED", "RUNTIME_EVIDENCE_UNDETERMINED"]
+        },
+        "requires_human_review": {
+          "enum": ["HUMAN_REVIEW_REQUIRED", "HUMAN_REVIEW_REQUIREMENT_UNDETERMINED"]
+        },
+        "machine_support_state": {
+          "enum": [
+            "AUTHORITY_GAP",
+            "UNSUPPORTED",
+            "EVALUATOR_GAP",
+            "COLLECTOR_GAP",
+            "RUNTIME_ROUTE_GAP",
+            "DETECTOR_QUALITY_GAP",
+            "HUMAN_REVIEW_REQUIRED",
+            "PARTIAL",
+            "MACHINE_READY"
+          ]
+        },
+        "demo_eligible": { "type": "boolean" },
+        "blocking_reason": { "type": ["string", "null"] },
+        "source_paths": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "notes": { "type": "string" },
+        "eligibility_conditions": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"],
+          "properties": {
+            "1": { "$ref": "#/$defs/condition_result" },
+            "2": { "$ref": "#/$defs/condition_result" },
+            "3": { "$ref": "#/$defs/condition_result" },
+            "4": { "$ref": "#/$defs/condition_result" },
+            "5": { "$ref": "#/$defs/condition_result" },
+            "6": { "$ref": "#/$defs/condition_result" },
+            "7": { "$ref": "#/$defs/condition_result" },
+            "8": { "$ref": "#/$defs/condition_result" },
+            "9": { "$ref": "#/$defs/condition_result" },
+            "10": { "$ref": "#/$defs/condition_result" }
+          }
+        },
+        "applicability_state": {
+          "enum": ["APPLICABILITY_RESOLVABLE", "APPLICABILITY_UNRESOLVED"]
+        },
+        "evidence_sufficiency_state": {
+          "enum": [
+            "EVIDENCE_REQUIREMENT_DEFINED",
+            "EVIDENCE_REQUIREMENT_UNDETERMINED",
+            "EVIDENCE_REQUIREMENT_CONFLICTED"
+          ]
+        },
+        "machine_result_state": { "const": "MACHINE_RESULT_NOT_PRODUCED_NO_RUN" },
+        "final_acceptance_state": { "const": "FINAL_ACCEPTANCE_NOT_PERFORMED_NO_RUN" },
+        "evidence_promotion_state": { "const": "EVIDENCE_PROMOTION_NOT_PERFORMED_NO_RUN" }
+      },
+      "allOf": [
+        {
+          "description": "CTRL-03: demo_eligible true requires all ten conditions DEMONSTRATED and no blocking_reason.",
+          "if": {
+            "required": ["demo_eligible"],
+            "properties": { "demo_eligible": { "const": true } }
+          },
+          "then": {
+            "properties": {
+              "blocking_reason": { "const": null },
+              "eligibility_conditions": {
+                "properties": {
+                  "1": { "properties": { "status": { "const": "DEMONSTRATED" } } },
+                  "2": { "properties": { "status": { "const": "DEMONSTRATED" } } },
+                  "3": { "properties": { "status": { "const": "DEMONSTRATED" } } },
+                  "4": { "properties": { "status": { "const": "DEMONSTRATED" } } },
+                  "5": { "properties": { "status": { "const": "DEMONSTRATED" } } },
+                  "6": { "properties": { "status": { "const": "DEMONSTRATED" } } },
+                  "7": { "properties": { "status": { "const": "DEMONSTRATED" } } },
+                  "8": { "properties": { "status": { "const": "DEMONSTRATED" } } },
+                  "9": { "properties": { "status": { "const": "DEMONSTRATED" } } },
+                  "10": { "properties": { "status": { "const": "DEMONSTRATED" } } }
+                }
+              }
+            }
+          }
+        },
+        {
+          "description": "demo_eligible false requires a non-empty blocking_reason.",
+          "if": {
+            "required": ["demo_eligible"],
+            "properties": { "demo_eligible": { "const": false } }
+          },
+          "then": {
+            "properties": { "blocking_reason": { "type": "string", "minLength": 1 } }
+          }
+        },
+        {
+          "description": "D16-13: MACHINE_READY requires conditions 3, 4, 5, 7, 8, 9 DEMONSTRATED.",
+          "if": {
+            "required": ["machine_support_state"],
+            "properties": { "machine_support_state": { "const": "MACHINE_READY" } }
+          },
+          "then": {
+            "properties": {
+              "eligibility_conditions": {
+                "properties": {
+                  "3": { "properties": { "status": { "const": "DEMONSTRATED" } } },
+                  "4": { "properties": { "status": { "const": "DEMONSTRATED" } } },
+                  "5": { "properties": { "status": { "const": "DEMONSTRATED" } } },
+                  "7": { "properties": { "status": { "const": "DEMONSTRATED" } } },
+                  "8": { "properties": { "status": { "const": "DEMONSTRATED" } } },
+                  "9": { "properties": { "status": { "const": "DEMONSTRATED" } } }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

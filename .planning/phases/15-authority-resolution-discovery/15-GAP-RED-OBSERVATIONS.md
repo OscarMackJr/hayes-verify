@@ -5742,3 +5742,216 @@ regression gate: `./.venv/Scripts/python.exe -m pytest -q tests/test_lint_line_l
 -> `8 passed`. `grep -n "IGNORECASE" tests/test_demo0_phase_governance.py` returns two lines
 (`_INTERPRETER_TOKEN` and `_RUNNER_INVOCATION`).
 
+### Task 2 — GC2-WR-04 directory-change and soft-wrap RED
+
+**Step A — RED, before any directory-change or guard change.** Six new directory-change legs
+added to `test_the_detector_flags_case_variants_windowless_bare_runners_and_cd_prefixes`
+(extended again), and the new `test_the_soft_wrap_guard_honours_only_a_bound_module_flag` added.
+Command:
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_phase_governance.py -k "test_the_detector_flags_case_variants_windowless_bare_runners_and_cd_prefixes or test_the_soft_wrap_guard_honours_only_a_bound_module_flag" --basetemp=.pytest-temp`.
+Verbatim:
+
+```
+FF                                                                       [100%]
+================================== FAILURES ===================================
+_ test_the_detector_flags_case_variants_windowless_bare_runners_and_cd_prefixes _
+
+    def test_the_detector_flags_case_variants_windowless_bare_runners_and_cd_prefixes() -> None:
+        """T-15-371's enforcing check (GC-WR-08, residual of WR-12; GC2-WR-04 extends this further,
+        Task 1 and Task 2). Each offender is built by joining short fragments at test time -- the
+        interpreter word, the runner console script's name, its legacy dotted-alias spelling, and the
+        wrapper words that launch it are each split across joined literals -- so this file's own
+        source never carries a contiguous unbound invocation of its own (see the module docstring's
+        "Self-scanning discipline" paragraph). RED on current code: none of these is flagged."""
+        interpreter = "py" + "thon"
+        runner = "py" + "test"
+        wrapper = "u" + "v"
+        dotted_alias = "py" + "." + "test"
+        sibling = "../hayes-aa4-runtime-promotion"
+
+        offending_lines = (
+            interpreter.capitalize() + " -m " + runner + " tests/",
+            interpreter.upper() + ".EXE -m " + runner + " tests/",
+            interpreter + "w -m " + runner + " tests/",
+            interpreter + "w.exe scripts/x.py",
+            runner + " tests/test_demo0_git_reader.py",
+            "`" + runner + " tests/test_demo0_git_reader.py`",
+            "<automated>" + runner + " tests/x.py</automated>",
+            wrapper + " run " + runner + " tests/test_demo0_git_reader.py",
+            "cd ../hayes-aa4-runtime-promotion && .venv/Scripts/" + interpreter + ".exe -m " + runner,
+            # GC2-WR-04 Task 1 -- case variants, the dotted alias, and the wrapper words.
+            runner.upper() + " tests/x.py",
+            runner.capitalize() + " -q tests/",
+            dotted_alias + " tests/x.py",
+            wrapper + "x " + runner + " tests/",
+            "poetry run " + runner + " tests/",
+            wrapper + " run " + runner + " tests/",
+            # GC2-WR-04 Task 1 -- list-item, subshell, command-substitution, double-bar and
+            # call-operator command starts.
+            "- " + runner + " tests/x.py",
+            "* " + runner + " -q",
+            "+ " + runner + " -q",
+            "1. " + runner + " -q",
+            "  10. " + runner + " -q",
+            "(" + runner + " -q",
+            "$(" + runner + " -q",
+            "a || " + runner + " -q",
+            "& " + runner + " tests/x.py",
+            # GC2-WR-04 Task 1 -- a node-id argument (a file path, a double colon, a test name).
+            runner + " tests/x.py::test_a",
+            # GC2-WR-04 Task 1 -- a node-id argument with no path separator or `.py` suffix at all,
+            # isolating the double-colon argument-shape widening from the separator-shape one above.
+            runner + " governance::test_case",
+            # GC2-WR-04 Task 2 -- directory-change spellings sharing a line with the relative venv
+            # interpreter, invalidating its binding: a parenthesised cd, pushd, Set-Location,
+            # Push-Location, an upper-cased cd, and chdir.
+            "(cd " + sibling + " && .venv/Scripts/" + interpreter + ".exe -m " + runner + ")",
+            "pushd " + sibling + " && .venv/Scripts/" + interpreter + ".exe -m " + runner,
+            "Set-Location " + sibling + "; .venv/Scripts/" + interpreter + ".exe -m " + runner,
+            "Push-Location " + sibling + "; .venv/Scripts/" + interpreter + ".exe -m " + runner,
+            "CD " + sibling + " && .venv/Scripts/" + interpreter + ".exe -m " + runner,
+            "chdir " + sibling + " && .venv/Scripts/" + interpreter + ".exe -m " + runner,
+        )
+        for line in offending_lines:
+            offenders = _bare_python_invocations(line)
+>           assert offenders, f"expected an offender for: {line!r}"
+E           AssertionError: expected an offender for: '(cd ../hayes-aa4-runtime-promotion && .venv/Scripts/python.exe -m pytest)'
+E           assert ()
+
+tests\test_demo0_phase_governance.py:657: AssertionError
+__________ test_the_soft_wrap_guard_honours_only_a_bound_module_flag __________
+
+    def test_the_soft_wrap_guard_honours_only_a_bound_module_flag() -> None:
+        """T-15-433's enforcing check (GC2-WR-04): the soft-wrap guard that exempts a line-start
+        runner after a previous line's trailing module flag now honours that exemption only when the
+        module flag itself follows a bound interpreter token, with at most leading option flags
+        between them. Each case is a two-line text, fragment-joined -- see the module docstring's
+        "Self-scanning discipline" paragraph. RED on current code for legs (a)-(d): the old guard
+        exempts any line ending in a module flag, whatever precedes it."""
+        interpreter = "py" + "thon"
+        runner = "py" + "test"
+        launcher = "p" + "y"
+        sibling = "../hayes-aa4-runtime-promotion"
+
+        # (a) Prose ending with a commit command's own message flag, then a runner line. Flagged on
+        # line 2 only -- line 1 carries no interpreter token at all. RED on current code: exempt.
+        leg_a = "Record the change with git commit -m\n" + runner + " tests/x.py"
+        offenders_a = {n for n, _ in _bare_python_invocations(leg_a)}
+>       assert offenders_a == {2}, f"leg (a): expected line 2 only, got {offenders_a}"
+E       AssertionError: leg (a): expected line 2 only, got set()
+E       assert set() == {2}
+E
+E         Extra items in the right set:
+E         2
+E         Use -v to get more diff
+
+tests\test_demo0_phase_governance.py:705: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_phase_governance.py::test_the_detector_flags_case_variants_windowless_bare_runners_and_cd_prefixes
+FAILED tests/test_demo0_phase_governance.py::test_the_soft_wrap_guard_honours_only_a_bound_module_flag
+2 failed, 10 deselected in 0.13s
+```
+
+`2 failed, 10 deselected` confirms the `-k` selector picked exactly these two tests, matching the
+plan's own expectation. The directory-change test halts on the first of the six new legs (the
+parenthesised `cd`); the other five (`pushd`, `Set-Location`, `Push-Location`, an upper-cased
+`cd`, and `chdir`) were each independently confirmed unflagged on the unwidened code by direct
+`_bare_python_invocations(line)` calls in the same pre-Step-B session (all return `()`).
+
+**Measurement finding for the soft-wrap guard legs, disclosed per override rule 10.** Direct
+pre-Step-B calls against all seven legs:
+
+| Leg | Text (fragment-joined at call time) | Pre-widening result | Post-widening requirement |
+|---|---|---|---|
+| (a) commit `-m`, then runner | `"Record the change with git commit -m\n" + runner + " tests/x.py"` | `set()` (both lines exempt) | `{2}` |
+| (b) sibling-venv interpreter `-m`, then runner | sibling worktree `.venv/Scripts/` interpreter + `-m`, then runner `-q` | `{1}` (line 1 already flagged via the sibling-worktree interpreter rule; line 2 exempt) | `{1, 2}` |
+| (c) `cd` then bound interpreter `-m`, then runner | a `cd` sharing line 1 with the relative venv interpreter's own `-m`, then runner `-q` | `{1}` (line 1 already flagged, GC-WR-08; line 2 exempt) | `{1, 2}` |
+| (d) bare launcher `-m`, then runner | bare launcher word + `-m`, then runner `-q` | `{1}` (line 1 already flagged, WR-12; line 2 exempt) | `{1, 2}` |
+| (e) bound interpreter `-m`, then runner `-q` | `./.venv/Scripts/` interpreter + `-m`, then runner `-q` | `set()` | `set()` |
+| (f) bound interpreter, an encoding option, `-m`, then runner `-q` | as (e) with `-X utf8` before `-m` | `set()` | `set()` |
+| (g) backslash-spelled bound interpreter `-m`, then runner `-q` | `.\.venv\Scripts\` interpreter + `-m`, then runner `-q` | `set()` | `set()` |
+
+Legs (b), (c) and (d) already report line 1 pre-widening (their interpreter is independently
+unbound, by rules already in force before this plan), matching the review's own note that "the
+orchestrator's exact shape is still caught" -- the tightened guard's genuinely new contribution on
+these three legs is line 2 joining the offender list, not line 1. Only leg (a)'s assertion tests
+the guard in isolation (no interpreter token on line 1 at all, so nothing on line 1 to catch
+regardless of the guard).
+
+**Step B — widen and tighten.** `_DIRECTORY_CHANGE` recompiled with `re.IGNORECASE`, its leading
+class gaining an opening parenthesis, and its command word widened to an alternation of `cd`,
+`pushd`, `chdir`, `Set-Location`, `Push-Location` and the short `sl` alias. New function
+`_previous_line_ends_in_a_bound_module_flag(previous_line) -> bool`, replacing the inline
+`continues_a_wrapped_module_flag` computation in `_line_has_offending_runner`: `True` only when
+the previous line ends in the module flag, the text before it ends with an `_INTERPRETER_TOKEN`
+match followed by zero or more option flags in `_ARGUMENT_SHAPE`'s own option-flag form, and the
+text before that token satisfies `_BOUND_PREFIX` and not `_DIRECTORY_CHANGE`. The module
+docstring's "What the detector catches" paragraph gained a second new paragraph describing the
+directory-change and guard widenings in words.
+
+**Step C — re-measure the widened surface (pin exemption not applied).** Scratchpad script
+importing the edited module, listing every `_bare_python_invocations` hit over `_scanned_files()`
+through `_scannable_text` (this task does not widen `_scanned_files()`'s own scope, so the surface
+is still the plans/summaries/test-files one 15-25 already widened it to):
+
+```
+scanned files: 84
+raw hits (pin exemption NOT applied): 6
+pinned set size: 6
+15-01-SUMMARY.md:115 pinned=True
+15-02-SUMMARY.md:175 pinned=True
+15-03-SUMMARY.md:165 pinned=True
+15-06-SUMMARY.md:248 pinned=True
+15-06-SUMMARY.md:257 pinned=True
+15-11-SUMMARY.md:229 pinned=True
+hits beyond pins: set()
+pins not hit: set()
+```
+
+Exactly six raw hits, all six pinned lines, none beyond the pins, no pin left unhit -- the widened
+runner, directory-change and guard rules add no new hit over this document's own scanned surface,
+and the plan did not stop and return. Each of the six is the same form recorded in Plan 15-25's own
+table (a backtick-quoted or prose-bound bare runner console script in an already-committed
+`15-*-SUMMARY.md` verification bullet or deviation entry), unchanged by this plan.
+
+`test_no_phase_fifteen_plan_invokes_a_bare_python` and
+`test_the_pinned_historical_runner_lines_are_exact_and_still_offending`. Command:
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_phase_governance.py -k "test_no_phase_fifteen_plan_invokes_a_bare_python or test_the_pinned_historical_runner_lines_are_exact_and_still_offending" --basetemp=.pytest-temp`.
+Verbatim:
+
+```
+============================= test session starts =============================
+platform win32 -- Python 3.12.10, pytest-8.4.2, pluggy-1.6.0
+rootdir: C:\temp\standars\hayes-verify
+configfile: pyproject.toml
+collected 12 items / 10 deselected / 2 selected
+
+tests\test_demo0_phase_governance.py ..                                  [100%]
+
+====================== 2 passed, 10 deselected in 0.32s =======================
+```
+
+Both pass.
+
+**Step D — verify.**
+
+1. Whole governance file:
+   `./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_phase_governance.py --basetemp=.pytest-temp`
+   -> `12 passed`.
+2. Whole demo0 surface in one process (this gate reads every phase document):
+   `./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_*.py --basetemp=.pytest-temp`
+   -> `201 passed in 82.72s`.
+3. Lint: `./.venv/Scripts/ruff.exe check tests/test_demo0_phase_governance.py` -> `All checks
+   passed!`. No line in the edited file exceeds 100 characters (swept). Line-length regression
+   gate: `./.venv/Scripts/python.exe -m pytest -q tests/test_lint_line_length_regression.py --basetemp=.pytest-temp`
+   -> `8 passed`.
+4. `git diff --stat 3fc3f141350a236ae31863f889c4b3343c6728e6 HEAD -- .planning/phases/15-authority-resolution-discovery/`
+   (plan-start commit recorded at Task 1 Step A), before the SUMMARY commit: lists only
+   `15-GAP-RED-OBSERVATIONS.md` (148 insertions). `git status --porcelain -- .planning/phases/15-authority-resolution-discovery/`
+   shows only that one modified tracked document.
+5. `git diff -U0 9e99e761fd -- tests/test_demo0_phase_governance.py | grep -c "_PINNED_HISTORICAL_RUNNER_LINES\|_REVIEW_DOCUMENTS_QUOTING_OFFENDERS"`
+   -> `0`. Neither the pin set nor the review-document exemption set is touched.
+6. `../ems/.git/index` re-measured: `94516` bytes, sha256 prefix `49f71b301fef23b9` -- unchanged.
+   Wave 2D fingerprint re-measured: `e3f9c8934335cc865d929552b411ff96fc5b343e` -- equal to the
+   plan-start hash.
+

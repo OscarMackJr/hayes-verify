@@ -51,6 +51,15 @@ argument that follows it may now also be a directory token ending in its own pat
 node-id token carrying a double colon, alongside the flag and `.py`-suffixed shapes already
 recognised.
 
+**GC2-WR-04 also widens directory-change unbinding and tightens the soft-wrap guard.** A relative
+`.venv/Scripts/` interpreter is unbound after any of several directory-change spellings sharing
+its line, in any letter case -- a parenthesised opening, `pushd`, `chdir`, `Set-Location`,
+`Push-Location`, and the short `sl` alias, not only the lowercase `cd` word alone. The soft-wrap
+guard that exempts a line-start runner after a previous line's trailing module flag now honours
+that exemption only when the module flag itself follows a bound interpreter token, with at most
+leading option flags between them -- a trailing module flag belonging to any other command, such
+as a version-control commit's own message flag, no longer exempts the line that follows it.
+
 **Self-scanning discipline.** `_scanned_files()` globs this phase's own `test_demo0_*.py` files,
 which includes this file's own path. Every synthetic offender string this file constructs is
 therefore built by concatenating short fragments at test time (the interpreter word, the launcher
@@ -192,18 +201,53 @@ _RUNNER_ARGUMENT_SHAPE: Final[re.Pattern[str]] = re.compile(
 
 # GC-WR-08 (T-15-371): an earlier `cd` command sharing the same line as a relative
 # `.venv/Scripts/` interpreter invalidates `_BOUND_PREFIX`'s binding -- the relative path then
-# reaches whatever directory the `cd` changed into, not this repository's own venv. `cd` is
-# recognised only as its own command word (preceded by a line start, a chain separator, or
-# whitespace), never as a substring of a longer word.
-_DIRECTORY_CHANGE: Final[re.Pattern[str]] = re.compile(r"(?:^|[`;&|]|\s)cd\s+\S")
+# reaches whatever directory the `cd` changed into, not this repository's own venv. GC2-WR-04
+# widens this further: recognised case-insensitively, with a leading opening-parenthesis class
+# added, and the command word widened to an alternation of `cd`, `pushd`, `chdir`, `Set-Location`,
+# `Push-Location` and the short `sl` alias -- each still required to be its own command word
+# (preceded by a line start, an opening parenthesis, a chain separator, or whitespace), never a
+# substring of a longer word.
+_DIRECTORY_CHANGE: Final[re.Pattern[str]] = re.compile(
+    r"(?:^|[`;&|(]|\s)(?:cd|pushd|chdir|Set-Location|Push-Location|sl)\s+\S",
+    re.IGNORECASE,
+)
 
 # A line ending in a lone module flag, with nothing after it -- a paragraph in a Markdown
 # document soft-wrapped mid-command, where the interpreter and `-m` are the last thing on one
 # physical line and the module argument (the runner's own name) continues as the first word of
 # the next. Guards the bare-runner rule below against exactly this shape (measured in
 # `15-11-PLAN.md`/`15-12-PLAN.md`/`15-13-PLAN.md`): the two physical lines are one already-bound
-# logical command, not a fresh unbound one starting mid-paragraph.
+# logical command, not a fresh unbound one starting mid-paragraph. GC2-WR-04 (T-15-433) tightens
+# the guard built on this constant below: it no longer honours every trailing module flag, only
+# one that itself follows a bound interpreter token.
 _MODULE_FLAG_AT_LINE_END: Final[re.Pattern[str]] = re.compile(r"-m\s*$")
+
+
+def _previous_line_ends_in_a_bound_module_flag(previous_line: str) -> bool:
+    """T-15-433's own predicate (GC2-WR-04): `True` only when all three hold -- `previous_line`
+    ends in the module flag; the text before it ends with an `_INTERPRETER_TOKEN` match followed
+    only by zero or more option flags, in `_ARGUMENT_SHAPE`'s own option-flag form; and the text
+    before that token satisfies `_BOUND_PREFIX` and not `_DIRECTORY_CHANGE`. A trailing module
+    flag belonging to any other command -- a version-control commit's own message flag, an
+    unbound interpreter's own `-m`, or a bare launcher's own `-m` -- no longer exempts the line
+    that follows it."""
+    end_match = _MODULE_FLAG_AT_LINE_END.search(previous_line)
+    if end_match is None:
+        return False
+
+    head = previous_line[: end_match.start()].rstrip()
+    last_token_match = None
+    for token_match in _INTERPRETER_TOKEN.finditer(head):
+        last_token_match = token_match
+    if last_token_match is None:
+        return False  # no interpreter token at all on this line -- prose, not a bound command
+
+    between = head[last_token_match.end() :]
+    if not re.fullmatch(r"(?:\s+(?:-[XW]\s+\S+|-[\w.]+))*\s*", between):
+        return False  # something other than option flags sits between the token and `-m`
+
+    prefix = head[: last_token_match.start()]
+    return bool(_BOUND_PREFIX.search(prefix)) and not _DIRECTORY_CHANGE.search(prefix)
 
 
 def _line_has_offending_interpreter(line: str) -> bool:
@@ -234,8 +278,10 @@ def _line_has_offending_runner(line: str, previous_line: str = "") -> bool:
     """True if `line` opens a command with the bare runner console script (optionally reached
     through the uv wrapper) as its first word, resolving through `PATH` -- the T-1-28 hazard
     itself (GC-WR-08). `previous_line` guards the naked line-start case against a soft-wrapped
-    continuation of the previous line's own module flag (see `_MODULE_FLAG_AT_LINE_END`)."""
-    continues_a_wrapped_module_flag = bool(_MODULE_FLAG_AT_LINE_END.search(previous_line))
+    continuation of the previous line's own module flag -- GC2-WR-04 tightens this guard to
+    honour the exemption only when that trailing module flag itself follows a bound interpreter
+    token (see `_previous_line_ends_in_a_bound_module_flag`)."""
+    continues_a_wrapped_module_flag = _previous_line_ends_in_a_bound_module_flag(previous_line)
     for start_match in _COMMAND_START.finditer(line):
         if (
             continues_a_wrapped_module_flag
@@ -607,6 +653,7 @@ def test_the_detector_flags_case_variants_windowless_bare_runners_and_cd_prefixe
     runner = "py" + "test"
     wrapper = "u" + "v"
     dotted_alias = "py" + "." + "test"
+    sibling = "../hayes-aa4-runtime-promotion"
 
     offending_lines = (
         interpreter.capitalize() + " -m " + runner + " tests/",
@@ -641,6 +688,15 @@ def test_the_detector_flags_case_variants_windowless_bare_runners_and_cd_prefixe
         # GC2-WR-04 Task 1 -- a node-id argument with no path separator or `.py` suffix at all,
         # isolating the double-colon argument-shape widening from the separator-shape one above.
         runner + " governance::test_case",
+        # GC2-WR-04 Task 2 -- directory-change spellings sharing a line with the relative venv
+        # interpreter, invalidating its binding: a parenthesised cd, pushd, Set-Location,
+        # Push-Location, an upper-cased cd, and chdir.
+        "(cd " + sibling + " && .venv/Scripts/" + interpreter + ".exe -m " + runner + ")",
+        "pushd " + sibling + " && .venv/Scripts/" + interpreter + ".exe -m " + runner,
+        "Set-Location " + sibling + "; .venv/Scripts/" + interpreter + ".exe -m " + runner,
+        "Push-Location " + sibling + "; .venv/Scripts/" + interpreter + ".exe -m " + runner,
+        "CD " + sibling + " && .venv/Scripts/" + interpreter + ".exe -m " + runner,
+        "chdir " + sibling + " && .venv/Scripts/" + interpreter + ".exe -m " + runner,
     )
     for line in offending_lines:
         offenders = _bare_python_invocations(line)
@@ -674,6 +730,58 @@ def test_the_detector_still_ignores_prose_and_the_bound_runner() -> None:
     for line in bound_lines:
         offenders = _bare_python_invocations(line)
         assert offenders == (), f"unexpected offender for: {line!r}: {offenders}"
+
+
+def test_the_soft_wrap_guard_honours_only_a_bound_module_flag() -> None:
+    """T-15-433's enforcing check (GC2-WR-04): the soft-wrap guard that exempts a line-start
+    runner after a previous line's trailing module flag now honours that exemption only when the
+    module flag itself follows a bound interpreter token, with at most leading option flags
+    between them. Each case is a two-line text, fragment-joined -- see the module docstring's
+    "Self-scanning discipline" paragraph. RED on current code for legs (a)-(d): the old guard
+    exempts any line ending in a module flag, whatever precedes it."""
+    interpreter = "py" + "thon"
+    runner = "py" + "test"
+    launcher = "p" + "y"
+    sibling = "../hayes-aa4-runtime-promotion"
+
+    # (a) Prose ending with a commit command's own message flag, then a runner line. Flagged on
+    # line 2 only -- line 1 carries no interpreter token at all. RED on current code: exempt.
+    leg_a = "Record the change with git commit -m\n" + runner + " tests/x.py"
+    offenders_a = {n for n, _ in _bare_python_invocations(leg_a)}
+    assert offenders_a == {2}, f"leg (a): expected line 2 only, got {offenders_a}"
+
+    # (b) A sibling worktree's venv interpreter ending in the module flag, then a runner line.
+    # Flagged on both lines -- the interpreter is unbound (T-1-28); the guard must not borrow
+    # its trailing -m to exempt line 2 either. RED on current code: line 2 exempt.
+    leg_b = sibling + "/.venv/Scripts/" + interpreter + ".exe -m\n" + runner + " -q"
+    offenders_b = {n for n, _ in _bare_python_invocations(leg_b)}
+    assert offenders_b == {1, 2}, f"leg (b): expected both lines, got {offenders_b}"
+
+    # (c) A directory change sharing the line with the relative venv interpreter's own module
+    # flag, then a runner line. Flagged on both lines -- the directory change unbinds the
+    # relative interpreter (GC-WR-08). RED on current code: line 2 exempt.
+    leg_c = "cd " + sibling + " && ./.venv/Scripts/" + interpreter + ".exe -m\n" + runner + " -q"
+    offenders_c = {n for n, _ in _bare_python_invocations(leg_c)}
+    assert offenders_c == {1, 2}, f"leg (c): expected both lines, got {offenders_c}"
+
+    # (d) A bare launcher word ending in its own module flag, then a runner line. Flagged on
+    # both lines -- the bare launcher is unbound (no .venv/Scripts/ prefix at all). RED on
+    # current code: line 2 exempt.
+    leg_d = launcher + " -m\n" + runner + " -q"
+    offenders_d = {n for n, _ in _bare_python_invocations(leg_d)}
+    assert offenders_d == {1, 2}, f"leg (d): expected both lines, got {offenders_d}"
+
+    # (e)-(g): the genuinely bound soft-wrap pairs must stay unflagged, both before and after --
+    # proving the three historical soft-wrap lines in the 15-11, 15-12 and 15-13 PLANs stay
+    # exempt.
+    unflagged_pairs = (
+        "./.venv/Scripts/" + interpreter + ".exe -m\n" + runner + " -q",
+        "./.venv/Scripts/" + interpreter + ".exe -X utf8 -m\n" + runner + " -q",
+        ".\\.venv\\Scripts\\" + interpreter + ".exe -m\n" + runner + " -q",
+    )
+    for pair in unflagged_pairs:
+        offenders = _bare_python_invocations(pair)
+        assert offenders == (), f"unexpected offender for bound pair: {pair!r}: {offenders}"
 
 
 def test_the_venv_interpreter_is_the_one_actually_spelled_in_every_scanned_command() -> None:

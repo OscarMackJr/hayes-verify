@@ -4871,7 +4871,7 @@ extended self-naming leading-dot-slash leg:**
 
 | Leg | Spelling | Classification | `path_git_state` calls | `read_blob_bytes_at` calls |
 |---|---|---|---|---|
-| self-naming (extended) | `./registry/source.json` | `PUBLISHED` | `['registry/source.json', './registry/source.json']` | (not probed separately; the test's own blob spy recorded 0 calls before the fix too, since the blob read happens after the git-state read this table shows already leaking) |
+| self-naming (extended) | `./registry/source.json` | `PUBLISHED` | `['registry/source.json', './registry/source.json']` | not measured at RED time -- the test's own `path_git_state` assertion raised first, halting execution before the `read_blob_bytes_at` assertion ran (measured separately, post-fix, in Step C.1 below: the record path is read when the old pre-check is restored) |
 | non-canonical, leading dot-slash | `./records/activation.json` | `PUBLISHED` | `['registry/source.json', './records/activation.json']` | `['./records/activation.json']` |
 | non-canonical, doubled separator | `records//activation.json` | `PUBLISHED` | `['registry/source.json', 'records//activation.json']` | `['records//activation.json']` |
 | non-canonical, interior dot segment | `records/./activation.json` | `PUBLISHED` | `['registry/source.json', 'records/./activation.json']` | `['records/./activation.json']` |
@@ -4887,3 +4887,119 @@ tree) recorded the leading-dot-slash self-naming leg reaching `ACTIVATED` throug
 the file's own bytes" -- that measurement is not reproducible from this point forward (Task 1's
 fix already intercepts it downstream), and is cited here as the historical record it is, not
 re-measured.
+
+**Step B -- fix.** `activation_record_path_is_admissible` imported from the classifier;
+`is_repository_relative_path` dropped from the import list (grepped first: its only other uses
+in the file were the docstring's own prose mention and the pre-check body itself, both replaced).
+The pre-check at the old `:282-284` is now the single call
+`if not activation_record_path_is_admissible(activation_record_path, source_path=source_path): return classify_from_git_state(source_path, source_state)`.
+Nothing else in the function changed. Full file:
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_authority_record.py --basetemp=.pytest-temp`
+-> `27 passed`.
+
+### Task 2 -- Step C, both layers proven independently
+
+Both harnesses ran in a single scratchpad script (never committed), against the tree as it stood
+immediately after Task 2's code was committed.
+
+**C.1 -- the resolver's HEAD pre-check restored in-process, Task 1's pure layer intact.** A
+scratch copy of `classify_source_with_activation_record`'s pre-Task-2 body (pre-check
+`is_repository_relative_path(...) and activation_record_path != source_path`, everything else
+identical, still calling the module's own now-fixed `classify_from_git_state`) was run against
+the leading-dot-slash self-naming scratch scenario, with a `path_git_state` spy:
+
+```
+Step C.1 -- old resolver pre-check, Task 1's pure layer intact
+  classification: PUBLISHED / SOURCE_COMMITTED_AND_CLEAN
+  path_git_state calls: ['registry/source.json', './registry/source.json']
+```
+
+Classification stays `PUBLISHED` (Task 1's pure layer refuses it downstream regardless), but the
+record's own spelled path IS measured (`path_git_state` called twice, the second call for the
+record itself) -- exactly the shape the real, pre-Task-2 RED observed. This proves Task 2's own
+pre-check fix, not just Task 1's, is what delivers refuse-before-any-read; without it, the read
+still happens even though the final classification stays safe.
+`git diff --quiet -- src/hayes_verify/demo0_authority_record.py src/hayes_verify/demo0_source_classifier.py`
+-> exit `0` (harness never wrote to either tracked file).
+
+**C.2 -- the classifier's own module attribute weakened; the resolver keeps its own bound
+name.** `demo0_source_classifier.activation_record_path_is_admissible` was monkeypatched, in the
+running process, to the exact pre-Task-1 rule (`is_repository_relative_path(...) and
+activation_record_path != source_path`, no canonicalisation, no casefold).
+
+- **C.2a -- Task 1's own leg, re-run directly against the classifier module.** Calling
+  `classify_from_git_state` with the same leading-dot-slash self-naming record:
+  ```
+  Step C.2a -- classifier's own attribute weakened, Task 1's own leg re-run directly
+    classification: ACTIVATED / SOURCE_ACTIVATED_BY_PUBLISHED_RECORD
+  ```
+  Reaches `ACTIVATED` -- `published_activation_record`'s own internal call to
+  `activation_record_path_is_admissible` is an unqualified name resolved against the module's
+  global namespace at call time, so the monkeypatch reaches it. Proves Task 1's own refusal is
+  genuinely load-bearing (removing it changes the outcome), not vacuous.
+- **C.2b -- the identical classifier weakening, run through the resolver.** Same scenario,
+  through `demo0_authority_record.classify_source_with_activation_record`, with a
+  `path_git_state` spy:
+  ```
+  Step C.2b -- SAME classifier weakening, run through the resolver
+    classification: PUBLISHED / SOURCE_COMMITTED_AND_CLEAN
+    path_git_state calls: ['registry/source.json']
+  ```
+  Stays green -- `demo0_authority_record` holds its own name binding to the real
+  `activation_record_path_is_admissible`, captured by `from ... import
+  activation_record_path_is_admissible` at module load time; monkeypatching the classifier
+  module's own attribute does not reach a name already bound in a different module's namespace.
+  Proves the pure layer is load-bearing **on its own**, independent of the resolver's own
+  pre-check -- the two layers are genuinely two separate gates, not one gate duplicated in
+  appearance only.
+
+`git diff --quiet -- src/hayes_verify/demo0_authority_record.py src/hayes_verify/demo0_source_classifier.py`
+-> exit `0` after this harness too (the monkeypatches were restored in-process; nothing was ever
+written to either tracked file).
+
+### Task 2 -- Step D
+
+1. D15-19 acceptance-criteria selector:
+   `./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_source_classifier.py tests/test_demo0_authority_record.py --basetemp=.pytest-temp -k "d15_19"`
+   -> `2 passed, 55 deselected`. The plan's own broader Step D.1 selector
+   (`-k "d15_19 or activated_partition_is_empty or activation_fact"`) was also run:
+   `5 passed, 52 deselected`.
+2. `git diff -U0 9e99e761fd -- src/hayes_verify/demo0_source_classifier.py` hunk headers:
+   ```
+   @@ -140,0 +141,77 @@ def is_repository_relative_path(path: object) -> bool:
+   @@ -153,6 +230,12 @@ def published_activation_record(
+   @@ -200,3 +283 @@ def published_activation_record(
+   @@ -234 +315 @@ def classify_source(
+   ```
+   The fourth hunk is the only one attributed to `classify_source`, and its content is exactly
+   the `:234` docstring label correction:
+   ```
+   @@ -234 +315 @@ def classify_source(
+   -       (GC-WR-06/07 residual of WR-01: `classify_source` is public, and this docstring invites
+   +       (GC-WR-07 residual of WR-01: `classify_source` is public, and this docstring invites
+   ```
+   `classify_source`'s executable code body at HEAD `9e99e761fd` runs from line 281 (`facts = {`)
+   to line 355 (the trailing `raise AssertionError`); no hunk above falls in that range. **No
+   hunk touches `classify_source`'s code body.**
+
+### Task 2 -- Step E (post-code-change gates)
+
+1. Whole authority-record file:
+   `./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_authority_record.py --basetemp=.pytest-temp`
+   -> `27 passed`.
+2. Lint: `./.venv/Scripts/ruff.exe check src/hayes_verify/demo0_authority_record.py src/hayes_verify/demo0_source_classifier.py tests/test_demo0_authority_record.py tests/test_demo0_source_classifier.py`
+   -> all checks passed.
+3. Line-length gate:
+   `./.venv/Scripts/python.exe -m pytest -q tests/test_lint_line_length_regression.py --basetemp=.pytest-temp`
+   -> `8 passed`. A hand sweep of the four edited `.py` files for lines over 100 characters found
+   none.
+4. Enforced-claim gate:
+   `./.venv/Scripts/python.exe -m pytest -q tests/test_portfolio_enforced_claim_gate.py --basetemp=.pytest-temp`
+   -> `14 passed`.
+5. Combined phase gate:
+   `./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_*.py tests/test_lint_line_length_regression.py tests/test_portfolio_enforced_claim_gate.py --basetemp=.pytest-temp`
+   -> `216 passed`.
+6. `git diff --quiet -- generated/demo/demo_0_authority_record.json` -> exit `0`. The Wave 2D
+   fingerprint re-measured equal to the plan-start hash
+   (`e3f9c8934335cc865d929552b411ff96fc5b343e`). `../ems/.git/index` re-measured unchanged
+   (sha256 prefix `49f71b301fef23b9`, 94516 bytes, mtime `2026-08-17 11:25:14.260298`).

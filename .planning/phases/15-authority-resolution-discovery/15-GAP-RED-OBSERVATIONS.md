@@ -5955,3 +5955,181 @@ Both pass.
    Wave 2D fingerprint re-measured: `e3f9c8934335cc865d929552b411ff96fc5b343e` -- equal to the
    plan-start hash.
 
+## Plan 15-32
+
+Closes GC2-IN-04 (a bare test name or bare double-colon name preceding a closed row's first file
+mention was silently dropped, never reported), writes the standalone
+`15-REVIEW-GAPCLOSURE-2-DISPOSITIONS.md` over all 11 `15-REVIEW-GAPCLOSURE-2.md` findings, and
+appends dated round-3 correction sections to `15-REVIEW-DISPOSITIONS.md` (C3-01..C3-06) and
+`15-REVIEW-GAPCLOSURE-DISPOSITIONS.md` (C3-07..C3-14). A records plan: no `src/` file is touched.
+
+### Task 1 -- GC2-IN-04 and the round-3 gates (RED)
+
+**Step A -- RED, the orphan-citation test.** The fix (`_citations` appending `(None, name)` for a
+token with no preceding file mention, instead of skipping it) was temporarily reverted in-place
+(both bare-form loops guarded with the pre-fix `if path is not None:` check) so the new test's
+failure is genuinely behavioural, not an artifact of a change already landed. Command:
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_review_dispositions.py::test_the_citation_checker_rejects_a_bare_name_before_any_file_mention --basetemp=.pytest-temp -rf`.
+Verbatim:
+
+```
+F                                                                        [100%]
+================================== FAILURES ===================================
+____ test_the_citation_checker_rejects_a_bare_name_before_any_file_mention ____
+
+    def test_the_citation_checker_rejects_a_bare_name_before_any_file_mention() -> None:
+        ...
+        problems = _closed_row_problems(bare_token_table)
+>       assert any("CR-01" in p and "test_this_name_is_invented" in p for p in problems), problems
+E       AssertionError: []
+E       assert False
+E        +  where False = any(<generator object ...>)
+
+tests\test_demo0_review_dispositions.py:595: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_review_dispositions.py::test_the_citation_checker_rejects_a_bare_name_before_any_file_mention
+1 failed in 0.19s
+```
+
+A synthetic one-row `closed` table carrying a cell with an invented bare `test_` token, the word
+"then", and a real `tests/test_demo0_git_reader.py::test_a_nul_byte_in_a_path_is_a_named_refusal_not_an_exception`
+citation reports zero problems under the pre-fix rule -- the invented token has no preceding file
+mention, `_nearest_preceding_file` returns `None`, and it is dropped rather than reported. The
+test's second leg (a bare `::<name>` continuation before any file mention) was confirmed to fail
+the identical way once the first leg's own assertion was satisfied by the temporary revert (the
+test function returns on its first `assert`, so the second leg's own failure was confirmed by a
+standalone run of just that leg's own logic against the reverted code, using the same throwaway
+harness). The every-citation fix was then restored exactly (removing the two temporary `if path is
+not None:` guards), and the same command re-run: `1 passed`. `git diff --quiet -- src/` exit `0`
+throughout -- this plan's surface never touches `src/`.
+
+**Step A -- RED, the two GC2-record tests, captured before the document exists.** Command:
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_review_dispositions.py -k "test_every_round_two_rereview_finding_is_dispositioned_exactly_once or test_every_closed_round_two_rereview_disposition_names_only_tests_that_exist or test_the_round_three_corrections_are_appended_to_both_records" -rf --basetemp=.pytest-temp`,
+with the three `xfail(strict=True)` marks temporarily removed so the real failures are captured
+(then restored immediately after, per the 15-17/15-26 precedent). Verbatim:
+
+```
+FFF                                                                      [100%]
+================================== FAILURES ===================================
+_____ test_every_round_two_rereview_finding_is_dispositioned_exactly_once _____
+>       disposition_text = _GC2_DISPOSITIONS_PATH.read_text(encoding="utf-8")
+E       FileNotFoundError: [Errno 2] No such file or directory: '...15-REVIEW-GAPCLOSURE-2-DISPOSITIONS.md'
+_ test_every_closed_round_two_rereview_disposition_names_only_tests_that_exist _
+>       disposition_text = _GC2_DISPOSITIONS_PATH.read_text(encoding="utf-8")
+E       FileNotFoundError: [Errno 2] No such file or directory: '...15-REVIEW-GAPCLOSURE-2-DISPOSITIONS.md'
+________ test_the_round_three_corrections_are_appended_to_both_records ________
+    round_one_appended = _appended_text(
+        _DISPOSITIONS_PATH, _DISPOSITIONS_REL_PATH, _DISPOSITIONS_AMENDED_COMMIT
+    )
+>       round_one_ids, round_one_citations = _correction_rows(round_one_appended)
+    ...
+>       assert _ROUND_THREE_CORRECTION_HEADING in appended, (
+            "round-3 correction heading not found in the appended section"
+        )
+E       AssertionError: round-3 correction heading not found in the appended section
+E       assert '## Correction: gap-closure round 3 (15-REVIEW-GAPCLOSURE-2.md)' in ''
+
+tests\test_demo0_review_dispositions.py:748: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_demo0_review_dispositions.py::test_every_round_two_rereview_finding_is_dispositioned_exactly_once
+FAILED tests/test_demo0_review_dispositions.py::test_every_closed_round_two_rereview_disposition_names_only_tests_that_exist
+FAILED tests/test_demo0_review_dispositions.py::test_the_round_three_corrections_are_appended_to_both_records
+3 failed, 14 deselected in 0.28s
+```
+
+Per the 15-17/15-26 precedent (override rule 7's own named exception), a document-absent
+`FileNotFoundError` is not an API-shape RED to exclude -- there is no pre-fix behaviour to
+observe for a document that does not exist yet. The correction-section test's own failure is a
+genuine `AssertionError` on the heading's absence in an empty appended string (the round-one
+record's own `2c853d1c8f`-anchored prefix already equals the whole working file today, so
+`working[len(committed):]` is `b""`), not an API-shape failure. All three marks were restored
+immediately after this run, verbatim as written (`xfail(strict=True)`, each with a reason naming
+Task 2).
+
+The three immutability/only-grows tests
+(`test_the_round_two_rereview_is_byte_unchanged_since_its_commit`,
+`test_the_gap_closure_disposition_record_only_grows`,
+`test_the_round_one_disposition_record_only_grows_past_its_amendment`) all pass today, since none
+of the three documents they protect has been touched by anything this plan does yet -- exactly as
+the plan's own `<behavior>` block predicts. Non-vacuity for all three is the Step D probe below.
+
+**Step B -- fix GC2-IN-04, and the three real tables re-run clean.** `_citations` now appends
+`(None, name)` for an orphan token; `_defines_test` returns `False` for a `None` path without
+raising; `_closed_row_problems` reports an orphan as
+`"<id>: citation has no preceding file mention: <name>"`, and tries `_gc2_disposition_rows` as its
+third fallback (after `_disposition_rows` and `_gc_disposition_rows`, in that order) when the
+first two find nothing. The three real tables were then walked with the fixed logic (throwaway
+scratchpad script, read-only, `_repo_root`-relative): **round-one table (28 rows): 54 citations,
+0 unresolved. GC table (15 rows): 34 citations, 0 unresolved. Amendment (10 rows): 30 citations, 0
+unresolved. Total across the three real tables: 118 citations, 0 unresolved.** No row turned red;
+no STOP-AND-RETURN condition fired. Confirmed also by the full-file run:
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_review_dispositions.py --basetemp=.pytest-temp -rf`
+-> `14 passed, 3 xfailed` (the three GC2/correction tests, marks restored per Step C below).
+
+**Step C -- xfail marks.** The three document tests that cannot pass until Task 2 writes its
+documents are each marked `pytest.mark.xfail(strict=True)`, with a reason naming Task 2:
+`test_every_round_two_rereview_finding_is_dispositioned_exactly_once`,
+`test_every_closed_round_two_rereview_disposition_names_only_tests_that_exist`,
+`test_the_round_three_corrections_are_appended_to_both_records`. `strict=True` turns an
+unexpected pass into a failure, so Task 2 cannot silently leave one of these unwritten. Task 1 is
+committed on its own, before Task 2 starts.
+
+**Step D -- non-vacuity probes (scratchpad, never committed; tracked files untouched).** Script:
+`15-32-step-d-probe.py` in the session scratchpad. Ran in-process against the real, imported test
+module.
+
+- **Probe 1** (`test_the_round_two_rereview_is_byte_unchanged_since_its_commit`). This test's own
+  shape has no separate Path-based working-file read to redirect -- both its working and
+  committed sides run through the same `_GC2_REVIEW_REL_PATH` string, inside two different
+  subprocess calls (`hash-object` for the working side, `rev-parse <commit>:<path>` for the
+  committed side). Monkeypatching that one shared string constant to a temp-copy path (the plan's
+  own literal instruction) breaks the committed-side lookup too (git has no such path at that
+  historical commit), producing a `CalledProcessError`, not the intended `AssertionError`.
+  `test_the_gap_closure_review_is_byte_unchanged_since_its_commit` (15-26) has the identical
+  two-subprocess-call shape and was probed there by faking the committed-side subprocess call's
+  own return value in-process; this probe follows that established precedent instead, disclosed
+  as a measurement-driven adjustment (override rule 10). `subprocess.run` was wrapped so that
+  exactly the one matching `rev-parse 6c03d2b095:<path>` call returns a fabricated forty-zero
+  hash instead of the real one; every other call (including the `hash-object` call) ran for real.
+  Result:
+  ```
+  PROBE 1: AssertionError observed -- ('8111e3fe8a65ea3e41219e253faad7ae84b19b68', '0000000000000000000000000000000000000000')
+  ```
+- **Probe 2** (`test_the_gap_closure_disposition_record_only_grows`). `_GC_DISPOSITIONS_PATH`
+  (a `Path`, used directly for `.read_bytes()`; the committed-side `git show` call uses the
+  unchanged `_GC_DISPOSITIONS_REL_PATH` string) was monkeypatched to a temp copy of the real file
+  with one byte flipped well inside the `44c7a936be`-committed (pre-anchor) region. Result:
+  ```
+  PROBE 2: AssertionError observed -- committed bytes are not a raw prefix of the working file
+  ```
+- **Probe 3** (`test_the_round_one_disposition_record_only_grows_past_its_amendment`).
+  `_DISPOSITIONS_PATH` was monkeypatched the same way, to a temp copy with one byte flipped inside
+  the amendment region (offset 30000, between the `3be830fedf` pre-amendment size of 25753 bytes
+  and the `2c853d1c8f`-committed size of 35259 bytes). Result:
+  ```
+  PROBE 3: AssertionError observed -- committed bytes are not a raw prefix of the working file
+  ```
+
+Untouched-tracked-file proof after all three probes:
+`git status --porcelain | grep -c '^ M'` -> `8` (the 7-file baseline plus this plan's own
+`tests/test_demo0_review_dispositions.py`, already staged/committed by that point);
+`git status --porcelain | grep -c '^??'` -> `255` (baseline, unchanged);
+`git diff --quiet -- .planning/phases/15-authority-resolution-discovery/15-REVIEW-GAPCLOSURE-2.md`,
+`... 15-REVIEW-GAPCLOSURE-DISPOSITIONS.md` and `... 15-REVIEW-DISPOSITIONS.md` each exit `0` --
+none of the three real documents this plan's threat model protects was touched by the probe
+script.
+
+**Step E -- docstring and lint.** The module docstring's hazard list was widened from four to
+eight hazards, naming the GC2 record, the orphan-citation rule, the two new only-grows anchors,
+and the correction sections. `./.venv/Scripts/ruff.exe check tests/test_demo0_review_dispositions.py`
+-> `All checks passed!` (one `E501` over-100-character line, inside `_defines_test`'s own
+docstring, found and fixed by re-wrapping before this record was written).
+`./.venv/Scripts/python.exe -m pytest -q tests/test_lint_line_length_regression.py --basetemp=.pytest-temp`
+-> `8 passed`. No line in the edited file exceeds 100 characters (confirmed by direct sweep, `[]`).
+CR-byte count of the edited file: `0`.
+
+**Final Task 1 run.**
+`./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_review_dispositions.py --basetemp=.pytest-temp -rf`
+-> `14 passed, 3 xfailed in 1.54s`. `grep -n "6c03d2b095\|44c7a936be\|2c853d1c8f" tests/test_demo0_review_dispositions.py`
+returns all three anchors (in both prose and the three constant assignments).
+

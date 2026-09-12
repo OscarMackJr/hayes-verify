@@ -63,16 +63,30 @@ changed. Disclosed in full in `18-02-SUMMARY.md`.
 
 ## Observed RED
 
-Each of these five was captured by running
+The plan's own action text required at least these five; all thirteen were run this session for
+full disclosure. Each was captured by running
 `./.venv/Scripts/python.exe -c "import sys; sys.path.insert(0,'tests'); import
-test_demo0_component_reuse_matrix_mutation_kills as k; k.observe_red('<id>')"` this session, and
-the traceback's final line is pasted verbatim below.
+test_demo0_component_reuse_matrix_mutation_kills as k; k.observe_red('<id>')"`, and the
+traceback's final line is pasted verbatim below.
+
+### Required minimum (plan's own five)
 
 - **M18-02**: `AssertionError: expected BLOCKED_PENDING_AUTHORITY, got {'classification': 'REUSE_AS_IS', 'arm': 'UNMODIFIED_AGAINST_NON_AA4_TARGET', 'rationale': 'no authority block, reuse-context relevant, a real carrier, not design-value-only, not hard-bound to the frozen target'}`
 - **M18-05**: `AssertionError: expected a ComponentReuseMatrixRefusedError (no carrier, no authority blocker -- NO_CARRIER_IN_TREE), got {'classification': 'REUSE_AS_IS', 'arm': 'UNMODIFIED_AGAINST_NON_AA4_TARGET', 'rationale': 'no authority block, reuse-context relevant, a real carrier, not design-value-only, not hard-bound to the frozen target'}`
 - **M18-09**: `AssertionError: expected a ComponentReuseMatrixRefusedError naming 'schemas/aa4_release_approver_authority.schema.json', got {'classification': 'SUPERSEDED', 'arm': 'SUPERSEDED_BY_PUBLISHED', 'rationale': "superseded_by='schemas/aa4_release_approver_authority.schema.json' classifies admitted authority"}`
 - **M18-11**: `AssertionError: expected REFERENCE_PATTERN_ONLY, got {'classification': 'GENERALIZE', 'arm': 'HARD_BOUND_TO_FROZEN_TARGET', 'rationale': 'BROKEN: hard-bound arm checked before the design arm'}`
 - **M18-13**: `AssertionError: expected row 1's real carrier to hit FROZEN_TARGET_TOKENS, got {'discovery_status': 'found', 'carrier_path': 'src/hayes_verify/aa4_live_runtime.py', 'aa4_governed_surface': True, 'carrier_classification': 'PUBLISHED', 'carrier_authority_admitted': True, 'governing_authority_admitted': True, 'superseded_by': None, 'superseded_by_admitted': None, 'hard_bound_to_frozen_target': False, 'reuse_context_relevant': True, 'design_value_only': False}`
+
+### The remaining eight, run for full disclosure
+
+- **M18-01**: `AssertionError: expected a ComponentReuseMatrixRefusedError (superseded_by_admitted=False must never reach SUPERSEDED), got {'classification': 'SUPERSEDED', 'arm': 'SUPERSEDED_BY_PUBLISHED', 'rationale': "superseded_by='schemas/aa4_release_approver_authority.schema.json' classifies admitted authority"}`
+- **M18-03**: `AssertionError: expected BLOCKED_PENDING_AUTHORITY, got {'classification': 'REUSE_AS_IS', 'arm': 'UNMODIFIED_AGAINST_NON_AA4_TARGET', 'rationale': 'no authority block, reuse-context relevant, a real carrier, not design-value-only, not hard-bound to the frozen target'}`
+- **M18-04**: `AssertionError: expected NOT_RELEVANT_TO_DEMO, got {'classification': 'REUSE_AS_IS', 'arm': 'UNMODIFIED_AGAINST_NON_AA4_TARGET', 'rationale': 'no authority block, reuse-context relevant, a real carrier, not design-value-only, not hard-bound to the frozen target'}`
+- **M18-06**: `AssertionError: expected REFERENCE_PATTERN_ONLY, got {'classification': 'REUSE_AS_IS', 'arm': 'UNMODIFIED_AGAINST_NON_AA4_TARGET', 'rationale': 'no authority block, reuse-context relevant, a real carrier, not design-value-only, not hard-bound to the frozen target'}`
+- **M18-07**: `AssertionError: expected GENERALIZE, got {'classification': 'REUSE_AS_IS', 'arm': 'UNMODIFIED_AGAINST_NON_AA4_TARGET', 'rationale': 'no authority block, reuse-context relevant, a real carrier, not design-value-only, not hard-bound to the frozen target'}`
+- **M18-08**: `AssertionError: expected SUPERSEDED, got {'classification': 'REUSE_AS_IS', 'arm': 'UNMODIFIED_AGAINST_NON_AA4_TARGET', 'rationale': 'no authority block, reuse-context relevant, a real carrier, not design-value-only, not hard-bound to the frozen target'}`
+- **M18-10**: `AssertionError: expected BLOCKED_PENDING_AUTHORITY, got {'classification': 'REFERENCE_PATTERN_ONLY', 'arm': 'DESIGN_VALUE_ONLY', 'rationale': 'BROKEN: design arm checked before the authority arm'}`
+- **M18-12**: `AssertionError: expected SUPERSEDED, got {'classification': 'BLOCKED_PENDING_AUTHORITY', 'arm': 'AUTHORITY_BLOCKED', 'rationale': 'BROKEN: authority arm checked before the supersession arm'}`
 
 ## Supersession partition
 

@@ -143,7 +143,23 @@ gap-id list — no answer is inert.
 
 ### Phase 17 close run
 
-Recorded by plan 17-06 Task 2.
+Run at Phase 17 close, 2026-09-12, at HEAD `86f238bdf95dd21fa6678d945e44d7e6b91dd969` (the
+commit immediately preceding this plan's Task 2), via:
+
+```
+./.venv/Scripts/python.exe -m hayes_verify.demo0_execution_path_reconciliation --manifest-check; echo "EXIT=$?"
+```
+
+Verbatim JSON line and exit code:
+
+```
+{"added": [], "changed": [], "checked_at_head_commit": "86f238bdf95dd21fa6678d945e44d7e6b91dd969", "claim_scope": "unchanged since the Phase 17 snapshot at 735d7fc77717357ac3d7ff8101e6606cbe42d7c2; identity to pre-milestone state remains UNRESOLVED (D17-01)", "file_count_now": 11, "file_count_recorded": 11, "manifest_recorded_at_head_commit": "735d7fc77717357ac3d7ff8101e6606cbe42d7c2", "removed": [], "status": "MATCH"}
+EXIT=0
+```
+
+`status: MATCH`, exit 0 — the untracked evaluator registry and family modules are unchanged since
+the Phase 17 snapshot. No difference was found, so none is "fixed"; had one been found, it would
+have been recorded as found, per D17-03.
 
 **Phase 19 close re-check: not yet performed.** No Phase 19 work exists in this phase, and this
 document records that fact plainly rather than fabricating or anticipating a result.
@@ -357,4 +373,128 @@ this phase independently re-confirms each one's absence beyond the plan's own sc
 
 ## 12. Full-suite measurement
 
-Recorded by plan 17-06 Task 2.
+**Step A — collection, before the run.**
+
+Phase 17's own five test files:
+
+```
+./.venv/Scripts/python.exe -m pytest -q --collect-only -p tests.aa4_suite_netblock tests/test_demo0_execution_path_reconciliation.py tests/test_demo0_execution_path_reconciliation_mutation_kills.py tests/test_demo0_execution_path_reconciliation_schema.py tests/test_demo0_external_target_criteria.py tests/test_demo0_external_target_criteria_schema.py --basetemp=.pytest-temp-17
+```
+
+```
+201 tests collected in 0.36s
+```
+
+(198 pre-existing across the five files, per the orchestrator's own pre-measured figure, plus this
+plan's own 3 new tests in `tests/test_demo0_execution_path_reconciliation.py` = 201, reconciling
+exactly.)
+
+Whole-suite collection:
+
+```
+./.venv/Scripts/python.exe -m pytest -q --collect-only -p tests.aa4_suite_netblock --basetemp=.pytest-temp-17-full
+```
+
+```
+1939 tests collected in 10.93s
+```
+
+**Reconciling the collected total.** The orchestrator's own pre-measured figure (taken via
+`--collect-only`, before this plan ran, and therefore before this plan's own Task 1 added its 3
+tests) was `1936` = `1734` (Phase 16 close baseline) + `198` (Phase 17's five test files, before
+this plan) + `4` (Phase 16 post-close CR fixes). This plan's Task 1 added exactly 3 new tests
+(`test_the_phase_seventeen_record_states_the_required_positions`,
+`test_every_test_the_phase_seventeen_record_cites_exists`,
+`test_no_phase_seventeen_plan_invokes_a_bare_python`) to
+`tests/test_demo0_execution_path_reconciliation.py`. `1936 + 3 = 1939` — the collected total
+reconciles exactly; not a smaller total (the finding this plan's own action text names as a
+concern that did not arise here).
+
+**Step B — the run.**
+
+```
+./.venv/Scripts/python.exe -m pytest -q -rf -p tests.aa4_suite_netblock --basetemp=.pytest-temp-17-full
+```
+
+Taken in the background, exactly once, after confirming zero running python processes
+(`tasklist | grep -ic python` → `0` immediately before launch). This is the phase's entire
+full-suite budget, now spent — it is not re-run below, including after the investigation in Step
+D.
+
+Verbatim final summary line:
+
+```
+3 failed, 1936 passed in 706.00s (0:11:45)
+```
+
+Verbatim `FAILED` lines:
+
+```
+FAILED tests/test_aa4_suite_credential_sweep.py::test_no_real_credential_or_key_material_in_the_repository
+FAILED tests/test_governance_coverage_phase_fourteen_checkpoint.py::test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries
+FAILED tests/test_governance_gate_mutation_kills.py::test_the_mutation_harness_is_not_vacuous_and_restores_every_module
+```
+
+**Passed-count arithmetic.** `passed == collected − failed` → `1939 − 3 = 1936` — matches the
+observed `1936` exactly. Observed runtime `706.00s` (`0:11:45`), within the measured 8.5–30-minute
+range for this tree.
+
+**Step C — reconciliation.** The accepted residual, per `16-MATRIX-DECISIONS.md` § 11, is exactly
+these two node IDs:
+
+- `tests/test_governance_coverage_phase_fourteen_checkpoint.py::test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries`
+- `tests/test_governance_gate_mutation_kills.py::test_the_mutation_harness_is_not_vacuous_and_restores_every_module`
+
+**The observed `FAILED` set is NOT exactly this set.** A third failure appeared:
+`tests/test_aa4_suite_credential_sweep.py::test_no_real_credential_or_key_material_in_the_repository`.
+Per this plan's own instruction, this third failure is recorded as a finding, not smoothed into the
+accepted residual, and the full suite is not re-run to make it disappear.
+
+**Step D — investigation of the third failure (targeted per-file runs only, never a second
+full-suite run).** `test_no_real_credential_or_key_material_in_the_repository` (T-5-45) asserts
+that the repository-wide scan's set of unreadable paths equals a pinned allowlist
+(`_PINNED_UNREADABLE_PATHS`) exactly. The failure's own assertion message named the newly-observed
+unreadable paths verbatim: entries under `.pytest-temp-17/`, `.pytest-temp-17-full/`, and
+`.pytest-temp-verifier/` — pytest `tmp_path`-fixture directories, not credential material.
+
+Investigated: `.pytest-temp-17` and `.pytest-temp-17-full` did not exist in this repository at the
+start of this plan's own execution (confirmed against the session's own initial `git status`
+snapshot) — both were created by this plan's own, phase-prescribed pytest invocations (`17-
+VALIDATION.md`'s own "Quick run command"/"Full suite command", which name exactly these
+`--basetemp` values at the repository root). Removing them (plain `rm -rf .pytest-temp-17
+.pytest-temp-17-full` — not `git clean`, not touching any tracked or Wave 2D untracked path) and
+re-running the single affected test in isolation
+(`./.venv/Scripts/python.exe -m pytest -q tests/test_aa4_suite_credential_sweep.py::test_no_real_credential_or_key_material_in_the_repository --basetemp=.pytest-temp-17-verify-fix`,
+a targeted per-file run, never a second full-suite run) still failed — the remaining offending
+paths are exclusively under `.pytest-temp-verifier/`, verbatim:
+`.pytest-temp-verifier/test_an_interrupted_write_leavcurrent`,
+`.pytest-temp-verifier/test_cr16_01_candidate_test_ev0/scratch_hayes/`,
+`.pytest-temp-verifier/test_cr16_01_candidate_test_evcurrent`,
+`.pytest-temp-verifier/test_population_gate_blocked_rcurrent`,
+`.pytest-temp-verifier/test_the_matrix_is_reproduciblcurrent`,
+`.pytest-temp-verifier/test_the_writer_refuses_a_councurrent`,
+`.pytest-temp-verifier/test_the_writer_refuses_a_schecurrent`.
+
+`.pytest-temp-verifier/` predates this plan's own execution entirely — it was already present,
+untracked, at the start of this session, per CLAUDE.md's own recorded baseline of untracked paths
+in this protected worktree, and it is not a path this plan's own commands ever named or wrote to.
+Per this plan's scope boundary (only auto-fix issues directly caused by the current task's own
+changes) and CLAUDE.md's protected-worktree constraint, this directory is left untouched — it may
+belong to a different, possibly concurrent session in this same working tree, and deleting an
+unknown directory outside this plan's own scope is exactly the kind of destructive action the
+protected-worktree rule exists to prevent. `_PINNED_UNREADABLE_PATHS` (the credential sweep's own
+security-critical allowlist) is likewise never edited to admit these paths — widening that
+allowlist to quiet a leftover-litter interaction would be exactly the "loosen a gate to make a
+failure disappear" pattern CLAUDE.md's threat-model rule forbids, and is not this plan's fix to
+make.
+
+**Disposition of the third failure.** Root cause: an environmental interaction between this
+phase's own prescribed repository-root `--basetemp` convention (needed so concurrent pytest
+invocations never collide, per Phase 15/16 precedent) and a pre-existing, out-of-scope directory
+(`.pytest-temp-verifier/`) this plan did not create and does not own. This is not a defect in any
+Phase 17 code, artifact, or test — it is recorded here as a finding, honestly, exactly as the
+single qualifying full-suite run observed it, and is not resolved by this plan.
+
+**`nyquist_compliant`, stated plainly.** The qualifying run's failures are **not** exactly the two
+accepted residual node IDs — a third, genuine finding is present. `17-VALIDATION.md`'s frontmatter
+is therefore set `nyquist_compliant: false`, with this section as the recorded reason.

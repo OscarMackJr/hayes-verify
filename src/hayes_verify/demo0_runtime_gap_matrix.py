@@ -346,7 +346,12 @@ GAP_STATUSES: Final[tuple[str, ...]] = (
     "SUPERSEDED",
 )
 
-# The arm names, in the order GAP_STATUS_RULE below evaluates them -- first match wins.
+# The arm names, in the order GAP_STATUS_RULE below evaluates them -- first match wins. Read by
+# test_the_unperformed_ruling_cap_sits_above_the_all_satisfied_arm in
+# tests/test_demo0_runtime_gap_matrix.py -- kept as prose rather than a single-line marker
+# because this test's own name plus this file's own path cannot be cited as one unbroken token
+# without exceeding this project's 100-column limit (no wrapped form of that token survives this
+# file's claim-text joiner, which reintroduces a mid-token break).
 GAP_STATUS_RULE_ARMS: Final[tuple[str, ...]] = (
     "SUPERSEDED_BY_PUBLISHED",
     "RULING_OPEN_CAPS_AT_PARTIAL",
@@ -357,7 +362,10 @@ GAP_STATUS_RULE_ARMS: Final[tuple[str, ...]] = (
 
 # D18-12: RULING_OPEN_CAPS_AT_PARTIAL sits above ALL_SATISFIED so an outcome vector carrying
 # OPEN_PENDING_UNPERFORMED_RULING can never reach RESOLVED by any path -- an unperformed developer
-# ruling is never converted into a favourable status by an agent's silence.
+# ruling is never converted into a favourable status by an agent's silence. Read by
+# test_the_unperformed_ruling_cap_sits_above_the_all_satisfied_arm in
+# tests/test_demo0_runtime_gap_matrix.py (see GAP_STATUS_RULE_ARMS above for why this is prose
+# rather than a single-line marker).
 GAP_STATUS_RULE: Final[tuple[dict, ...]] = (
     {
         "arm": "SUPERSEDED_BY_PUBLISHED",
@@ -431,7 +439,10 @@ def criteria_digest() -> str:
 
 # D18-11's drift pin: computed by running criteria_digest() on this commit and pasted here as a
 # literal, never typed as a placeholder. A later edit to any criterion moves this value, so a
-# retuned yardstick shows in the diff.
+# retuned yardstick shows in the diff. Its non-vacuity leg is
+# test_the_criteria_digest_pins_the_pre_registered_criteria in
+# tests/test_demo0_runtime_gap_matrix.py (see GAP_STATUS_RULE_ARMS above for why this is prose
+# rather than a single-line marker).
 RUNTIME_GAP_CRITERIA_DIGEST: Final[str] = (
     "1c3947e5c642d2a3c64b64715991514f13fdee1580e6acd2026a2ab1514138d6"
 )

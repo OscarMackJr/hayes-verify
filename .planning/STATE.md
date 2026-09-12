@@ -2,14 +2,14 @@
 gsd_state_version: 1.0
 milestone: v3.0
 milestone_name: DEMO-0 — Current Authority and Supported-Control Reconciliation
-current_phase: 17
-current_phase_name: Execution Path & External Target Reconciliation
-status: awaiting-uat
-stopped_at: Phase 17 executed (6 of 6 plans); verification returned human_needed -- 2 adequacy items await /gsd-verify-work 17
-last_updated: "2026-09-12T01:53:23.723Z"
+current_phase: 18
+current_phase_name: AA4 Reuse & Runtime Gap Classification
+status: ready-to-plan
+stopped_at: Phase 17 COMPLETE -- UAT 2/2 passed (both human adequacy rulings given by the developer 2026-09-12), security verified (threats_open 0 of 40), verification passed. Phase 18 not yet planned.
+last_updated: "2026-09-12T15:59:19.000Z"
 last_activity: 2026-09-12
-last_activity_desc: Phase 17 executed and verified; awaiting human UAT on 2 items
-state_head: fbd668ffb2abd6f5c2b6f30ad142abcf0b6e32d7
+last_activity_desc: Phase 17 closed -- UAT ruled, security audited, EXEC-01/EXEC-02/TGT-01 ticked, ROADMAP/STATE advanced by hand
+state_head: 0e0c40f08f1c5b3843e8bcd0375d22afeefce470
 progress:
   total_phases: 5
   completed_phases: 2
@@ -37,10 +37,10 @@ terminal state. Phases continue from 15.
 
 ## Current Position
 
-Phase: 17 (Execution Path & External Target Reconciliation) -- AWAITING UAT
-Plan: 6 of 6 executed (17-01..17-06, all with SUMMARY); phase NOT complete
-Status: NOT complete -- verification returned human_needed; 2 adequacy items routed to /gsd-verify-work 17
-Last activity: 2026-09-12 -- Phase 17 executed, code-reviewed and verified; human UAT pending
+Phase: 18 (AA4 Reuse & Runtime Gap Classification) -- NOT YET PLANNED
+Plan: none (Phase 18 has no plans on disk); Phase 17 closed at 6 of 6
+Status: Phase 17 COMPLETE -- UAT 2/2 passed, 17-SECURITY.md threats_open 0 of 40, 17-VERIFICATION.md status passed (digest refreshed over the ticked REQUIREMENTS.md via verification.fingerprint, not hand-written)
+Last activity: 2026-09-12 -- Phase 17 closed; both adequacy items ruled by the developer, security audited at L1, ROADMAP/STATE/REQUIREMENTS advanced by hand (phase.complete deliberately not used -- see Known Defect below)
 Phase 17 decision coverage: the decision-coverage gate returned `could-not-parse` (it cannot extract phase-prefixed D17-NN ids), so the gate itself did not pass. Coverage was checked by hand instead: all 17 decisions D17-01..D17-17 are cited in 1-4 plans each (grep), and the plan-checker independently confirmed all 17. No developer override was requested or given.
 Phase 16 planning override (retained): the decision-coverage gate returned `could-not-parse` (it cannot extract phase-prefixed D16-NN ids). Coverage was checked by hand instead: all 15 decisions D16-01..D16-15 are cited in 2-5 plans each, and the plan-checker traced every one to an implementing task. The gate itself did not pass.
 

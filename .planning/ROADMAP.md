@@ -94,7 +94,7 @@ requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md). `DEMO_0_STATUS = BLOCKED
 - [x] **Phase 16: Control Support Matrix** - Exactly one row per EMS control, all nineteen fields, (completed 2026-09-11)
   classified against the nine-state vocabulary, `demo_eligible` gated on all ten conditions as an
   output never a target, and the published/candidate Hayes split reconciled in both directions
-- [ ] **Phase 17: Execution Path & External Target Reconciliation** - The generic CLI's
+- [x] **Phase 17: Execution Path & External Target Reconciliation** - The generic CLI's
   demo-readiness reconciled from cited evidence without rewriting it, and the external-target
   eligibility criteria written down without authorizing any target
 - [ ] **Phase 18: AA4 Reuse & Runtime Gap Classification** - All fourteen AA4 components classified
@@ -854,7 +854,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 14. v1.0 Debt Triage | v2.1 | 14/14 | Complete    | 2026-09-09 |
 | 15. Authority Resolution & Discovery | v3.0 | 32/32 | Complete | 2026-09-11 |
 | 16. Control Support Matrix | v3.0 | 6/6 | Complete | 2026-09-11 |
-| 17. Execution Path & External Target Reconciliation | v3.0 | 6/6 | Awaiting UAT | 2026-09-12 |
+| 17. Execution Path & External Target Reconciliation | v3.0 | 6/6 | Complete | 2026-09-12 |
 | 18. AA4 Reuse & Runtime Gap Classification | v3.0 | 0/TBD | Not Started | - |
 | 19. Outputs, Tooling Guarantees & the Terminal Gate | v3.0 | 0/TBD | Not Started | - |
 

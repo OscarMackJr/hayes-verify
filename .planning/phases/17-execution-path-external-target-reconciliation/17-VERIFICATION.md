@@ -1,12 +1,12 @@
 ---
 phase: 17-execution-path-external-target-reconciliation
 verified: 2026-09-12T00:00:00Z
-status: human_needed
-score: 2/3 roadmap success criteria fully verified, 1 partially verified pending human adequacy judgment
+status: passed
+score: 3/3 roadmap success criteria closed -- 2 fully verified, 1 (SC2) closed by developer ruling on the disclosed substitution
 behavior_unverified: 0
 overrides_applied: 0
 covered_files: [".planning/REQUIREMENTS.md", ".planning/phases/17-execution-path-external-target-reconciliation/17-01-PLAN.md", ".planning/phases/17-execution-path-external-target-reconciliation/17-01-SUMMARY.md", ".planning/phases/17-execution-path-external-target-reconciliation/17-02-PLAN.md", ".planning/phases/17-execution-path-external-target-reconciliation/17-02-SUMMARY.md", ".planning/phases/17-execution-path-external-target-reconciliation/17-03-PLAN.md", ".planning/phases/17-execution-path-external-target-reconciliation/17-03-SUMMARY.md", ".planning/phases/17-execution-path-external-target-reconciliation/17-04-PLAN.md", ".planning/phases/17-execution-path-external-target-reconciliation/17-04-SUMMARY.md", ".planning/phases/17-execution-path-external-target-reconciliation/17-05-PLAN.md", ".planning/phases/17-execution-path-external-target-reconciliation/17-05-SUMMARY.md", ".planning/phases/17-execution-path-external-target-reconciliation/17-06-PLAN.md", ".planning/phases/17-execution-path-external-target-reconciliation/17-06-SUMMARY.md", ".planning/phases/17-execution-path-external-target-reconciliation/17-MUTATION-LEDGER.md", ".planning/phases/17-execution-path-external-target-reconciliation/17-RECONCILIATION-DECISIONS.md", ".planning/phases/17-execution-path-external-target-reconciliation/17-RED-OBSERVATIONS.md", ".planning/phases/17-execution-path-external-target-reconciliation/17-REVIEW.md", ".planning/phases/17-execution-path-external-target-reconciliation/17-VALIDATION.md", "generated/demo/demo_0_evaluator_code_manifest.json", "generated/demo/demo_0_execution_path_reconciliation.json", "generated/demo/demo_0_external_target_criteria.json", "schemas/demo0_execution_path_reconciliation.schema.json", "schemas/demo0_external_target_criteria.schema.json", "src/hayes_verify/demo0_execution_path_reconciliation.py", "src/hayes_verify/demo0_external_target_criteria.py", "tests/test_demo0_execution_path_reconciliation.py", "tests/test_demo0_execution_path_reconciliation_mutation_kills.py", "tests/test_demo0_execution_path_reconciliation_schema.py", "tests/test_demo0_external_target_criteria.py", "tests/test_demo0_external_target_criteria_schema.py", "tests/test_portfolio_enforced_claim_gate.py"]
-covered_digest: "v1:sha256:31a0f2f77a35ea55555431af70fb24041a0b8466dd1d68e0a73cd4c7a7606e56"
+covered_digest: "v1:sha256:e7761ac3abd955bf2851c2b232dde982411c1cf74ac7919a80e216ba348ffd7c"
 human_verification:
   - test: "Confirm whether the D17-01 substitution for SC2's 'byte-identical to their pre-milestone state' clause (a Phase-17-start SHA-256 snapshot + pre_milestone_identity=UNRESOLVED + named --manifest-check, in place of an actual pre-milestone comparison) is an acceptable satisfaction of that roadmap success criterion for the untracked evaluator registry and family modules, given no committed pre-milestone state for those files exists anywhere in this branch's history."
     expected: "A developer ruling that either (a) accepts the Phase-17-snapshot substitution as the best achievable evidence given the untracked files' history, recorded as an override, or (b) determines SC2 requires further work (e.g., locating/reconstructing a genuine pre-milestone reference some other way) before Phase 17 can be considered to fully close SC2."
@@ -22,8 +22,40 @@ human_verification:
 evidence without rewriting it, and the external-target eligibility criteria are written down
 without naming, evaluating, or authorizing any target.
 **Verified:** 2026-09-12
-**Status:** human_needed
+**Status:** passed (closed 2026-09-12 after human UAT; see § Closure below)
 **Re-verification:** No — initial verification
+
+## Closure — 2026-09-12
+
+This report was written `human_needed` with two items routed to human judgment. Both were ruled by
+the developer in `17-UAT.md` on 2026-09-12, each answered `pass` verbatim, each given directly in
+the orchestrator session running `/gsd-verify-work 17` rather than relayed through a subagent
+prompt, and each recorded with its provenance:
+
+1. **SC2 adequacy** — the Phase-17-snapshot substitution (`pre_milestone_identity: UNRESOLVED` plus
+   the named `--manifest-check`) is accepted as the best achievable evidence, given that no
+   committed pre-milestone state exists for the eleven untracked files. `UNRESOLVED` stands as
+   recorded; it is **not** rounded up to VERIFIED.
+2. **Third full-suite failure** — accepted as an out-of-phase artifact of the pre-existing
+   `.pytest-temp-verifier/` directory, and `nyquist_compliant: false` accepted as this phase's
+   closing state. The two-part nature of this item was disclosed before the ruling was given, so
+   the `pass` closes both halves.
+
+`status` was therefore moved `human_needed` → `passed` and `score` restated. One correction on the
+record: the scoping citation reads "Phase 17 execution starting 2026-09-12 01:53", but the earliest
+Phase 17 commits are 2026-09-11T23:20:44 and earlier — `01:53` describes the 17-06 session, not the
+phase. The conclusion is unaffected (the directory's measured mtimes, Sep 11 16:09:37–16:10:30,
+predate every candidate start time including the plan files themselves), and the inaccurate figure
+is recorded here rather than silently corrected above.
+
+**Digest refresh.** Closing the phase required ticking EXEC-01, EXEC-02 and TGT-01 in
+`.planning/REQUIREMENTS.md`, which is the first entry in this report's own `covered_files`. That
+edit staled the report by content fingerprint (observed: `verification.status` returned `stale`
+immediately after the tick). `covered_digest` was therefore recomputed over the final file set with
+the sanctioned verb — `gsd_run query verification.fingerprint {phaseDir} {covered_files...}` — and
+its output copied verbatim: `v1:sha256:31a0f2f7…` → `v1:sha256:e7761ac3…`. It was **not**
+hand-written and the covered file set is unchanged (31 files, same list). The tick-then-refresh
+order is deliberate: refreshing before the tick would have re-staled the report.
 
 ## Summary
 

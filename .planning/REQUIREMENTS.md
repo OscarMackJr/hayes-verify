@@ -85,12 +85,12 @@ would fire if the classification were unearned**.
 
 ### Generic Execution Path — spec § 8
 
-- [ ] **EXEC-01**: The current generic Hayes execution path is reconciled against six questions with
+- [x] **EXEC-01**: The current generic Hayes execution path is reconciled against six questions with
       cited evidence for each: does it use control-specific evaluator-registry bindings; does it
       still reach bootstrap evaluator behavior; does it acquire real evidence; does it use
       fixture or synthetic evidence; is repository collection incomplete; does it use current EMS
       applicability
-- [ ] **EXEC-02**: A single explicit conclusion states whether the generic CLI is currently suitable
+- [x] **EXEC-02**: A single explicit conclusion states whether the generic CLI is currently suitable
       for an external-codebase demo, and where it is not, names the minimum integration gap. The CLI
       is **not** rewritten: a check proves `src/hayes_verify/cli.py`, the evaluator registry module,
       and every evaluator family module are byte-identical to their pre-milestone state
@@ -112,7 +112,7 @@ would fire if the classification were unearned**.
 
 ### External Target Criteria — spec § 11
 
-- [ ] **TGT-01**: The eight § 11 eligibility criteria are written down as criteria. **No target is
+- [x] **TGT-01**: The eight § 11 eligibility criteria are written down as criteria. **No target is
       named as a candidate, evaluated, authorized, or accessed** — the milestone defines the filter
       and does not run it. Telerik, PBCONNECT, Hometown, and Bluto are explicitly recorded as *not*
       authorized by having appeared in roadmap material. That nothing external was contacted is
@@ -216,12 +216,12 @@ shape makes it newly tempting to cross:
 | CTRL-04 | 16 | Complete |
 | CTRL-05 | 16 | Complete |
 | CTRL-06 | 16 | Complete |
-| EXEC-01 | 17 | Planned |
-| EXEC-02 | 17 | Planned |
+| EXEC-01 | 17 | Complete -- SC1 verified 2026-09-12: six answers Q1..Q6, each with a resolving citation, schema-valid with 0 errors |
+| EXEC-02 | 17 | Complete with a disclosed substitution -- the conclusion half and the *tracked* closure's byte-identity are fully verified (`git diff --quiet 85ddb928...` exit 0). The evaluator registry and family modules are untracked, so no committed pre-milestone state exists to compare against; Phase 17 substitutes a SHA-256 snapshot at `735d7fc7` with `pre_milestone_identity: UNRESOLVED` and the named `--manifest-check`. The developer ruled `pass` on the adequacy of that substitution in `17-UAT.md` test 1 (2026-09-12). Not a literal satisfaction of the clause; ticked on that ruling |
 | REUSE-01 | 18 | Planned |
 | REUSE-02 | 18 | Planned |
 | REUSE-03 | 18 | Planned |
-| TGT-01 | 17 | Planned |
+| TGT-01 | 17 | Complete -- SC3 verified 2026-09-12: 8 criteria, `candidates: []`, `external_target_class: BLOCKED`, the four roadmap names recorded as not authorized, roadmap citation counts independently re-derived |
 | OUT-01 | 19 | Planned |
 | OUT-02 | 19 | Planned |
 | OUT-03 | 19 | Planned |

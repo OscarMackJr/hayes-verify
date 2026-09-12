@@ -34,6 +34,10 @@ from pathlib import Path
 import pytest
 import test_aa4_launcher_purity as purity
 from jsonschema import Draft202012Validator
+from test_demo0_phase_governance import (
+    _line_has_offending_interpreter,
+    _line_has_offending_runner,
+)
 
 from hayes_verify import demo0_component_discovery
 from hayes_verify import demo0_execution_path_reconciliation as m
@@ -1124,3 +1128,148 @@ def test_two_reconciliation_builds_are_identical() -> None:
         if key in _REPRODUCIBILITY_EXCLUDED_KEYS:
             continue
         assert first[key] == second[key], key
+
+
+# ---------------------------------------------------------------------------------------------
+# Phase 17 close (plan 17-06, T-17-37/T-17-38/T-17-09): the decision record's required
+# positions, its citation resolution, and the T-1-28 interpreter-binding gate over this phase's
+# own plan text.
+# ---------------------------------------------------------------------------------------------
+
+_PHASE_SEVENTEEN_DIR = (
+    REPO_ROOT / ".planning" / "phases" / "17-execution-path-external-target-reconciliation"
+)
+_DECISIONS_RECORD_PATH = _PHASE_SEVENTEEN_DIR / "17-RECONCILIATION-DECISIONS.md"
+
+
+def test_the_phase_seventeen_record_states_the_required_positions() -> None:
+    """T-17-38: the record states the untracked-manifest scope honestly ("UNRESOLVED",
+    "unchanged since the Phase 17 snapshot"), the Phase 19 re-check as not yet performed, D17-04's
+    absent-versus-different correction ("ABSENT_AT_COMMIT"), the TGT-01 spec-less-probe total
+    ("8 authored + 2 flagged = 10"), the BLOCKED target class, and every decision id
+    D17-01..D17-17."""
+    text = _DECISIONS_RECORD_PATH.read_text(encoding="utf-8")
+    required_substrings = [
+        "UNRESOLVED",
+        "unchanged since the Phase 17 snapshot",
+        "Phase 19 close re-check",
+        "not yet performed",
+        "ABSENT_AT_COMMIT",
+        "8 authored + 2 flagged = 10",
+        "BLOCKED",
+    ]
+    required_substrings.extend(f"D17-{n:02d}" for n in range(1, 18))
+    missing = [substring for substring in required_substrings if substring not in text]
+    assert missing == [], missing
+
+
+_TEST_CITATION_RE = re.compile(r"tests/[A-Za-z0-9_]+\.py::test_[a-z0-9_]+")
+
+
+def _cited_test_names_by_file(text: str) -> dict[str, set[str]]:
+    by_file: dict[str, set[str]] = {}
+    for match in _TEST_CITATION_RE.finditer(text):
+        file_part, name = match.group().split("::", 1)
+        by_file.setdefault(file_part, set()).add(name)
+    return by_file
+
+
+def _unresolved_test_citations(text: str) -> list[str]:
+    """Every `tests/<file>.py::<name>` citation in `text` whose file does not exist, does not
+    parse, or does not define `name` as a top-level `def` (checked by AST)."""
+    findings: list[str] = []
+    for file_part, names in sorted(_cited_test_names_by_file(text).items()):
+        path = REPO_ROOT / file_part
+        if not path.is_file():
+            findings.extend(f"{file_part}::{name}" for name in sorted(names))
+            continue
+        try:
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+        except (OSError, SyntaxError, UnicodeDecodeError):
+            findings.extend(f"{file_part}::{name}" for name in sorted(names))
+            continue
+        defined_names = {
+            node.name
+            for node in tree.body
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        }
+        findings.extend(f"{file_part}::{name}" for name in sorted(names - defined_names))
+    return findings
+
+
+def test_every_test_the_phase_seventeen_record_cites_exists() -> None:
+    """T-17-37: every `tests/<file>.py::<name>` citation in the Phase 17 decision record
+    resolves to a real, top-level test function -- non-vacuous against a synthetic citation
+    naming a test that does not exist."""
+    text = _DECISIONS_RECORD_PATH.read_text(encoding="utf-8")
+    citations = _TEST_CITATION_RE.findall(text)
+    assert citations != []
+    assert _unresolved_test_citations(text) == []
+
+    synthetic_text = (
+        "See tests/test_demo0_execution_path_reconciliation.py::test_does_not_exist for proof."
+    )
+    assert _unresolved_test_citations(synthetic_text) != []
+
+
+_PHASE_SEVENTEEN_PLAN_GLOB = (
+    ".planning/phases/17-execution-path-external-target-reconciliation/17-*-PLAN.md"
+)
+_PHASE_SEVENTEEN_PREFIX = ".planning/phases/17-execution-path-external-target-reconciliation/"
+_PHASE_SEVENTEEN_EXTRA_DOCUMENTS = (
+    _PHASE_SEVENTEEN_PREFIX + "17-RECONCILIATION-DECISIONS.md",
+    _PHASE_SEVENTEEN_PREFIX + "17-RED-OBSERVATIONS.md",
+    _PHASE_SEVENTEEN_PREFIX + "17-MUTATION-LEDGER.md",
+)
+_PHASE_SEVENTEEN_TEST_FILES = (
+    "tests/test_demo0_execution_path_reconciliation.py",
+    "tests/test_demo0_execution_path_reconciliation_mutation_kills.py",
+    "tests/test_demo0_execution_path_reconciliation_schema.py",
+    "tests/test_demo0_external_target_criteria.py",
+    "tests/test_demo0_external_target_criteria_schema.py",
+)
+
+
+def _phase_seventeen_scanned_paths() -> list[Path]:
+    paths = sorted(REPO_ROOT.glob(_PHASE_SEVENTEEN_PLAN_GLOB))
+    paths.extend(REPO_ROOT / relative for relative in _PHASE_SEVENTEEN_EXTRA_DOCUMENTS)
+    paths.extend(REPO_ROOT / relative for relative in _PHASE_SEVENTEEN_TEST_FILES)
+    return paths
+
+
+def _phase_seventeen_bare_interpreter_offenders(text: str) -> list[tuple[int, str]]:
+    """Reuses `test_demo0_phase_governance`'s own two detector functions by basename -- never a
+    second regex (T-1-28)."""
+    offenders: list[tuple[int, str]] = []
+    previous_line = ""
+    for lineno, line in enumerate(text.splitlines(), start=1):
+        if _line_has_offending_interpreter(line) or _line_has_offending_runner(
+            line, previous_line
+        ):
+            offenders.append((lineno, line))
+        previous_line = line
+    return offenders
+
+
+def test_no_phase_seventeen_plan_invokes_a_bare_python() -> None:
+    """T-17-09 (T-1-28): no Phase 17 `*-PLAN.md`, the decision record, the RED-observations
+    document, the mutation ledger, or any Phase 17 test file instructs a reader to run an unbound
+    interpreter or the bare test-runner console script -- the sibling-worktree shadowing hazard
+    CLAUDE.md's own Environment invariants section names. Non-vacuous against a synthetic unbound
+    invocation, built from fragments so this file's own source never carries the offending shape
+    contiguously (the same self-scanning discipline `test_demo0_phase_governance.py` follows)."""
+    paths = _phase_seventeen_scanned_paths()
+    assert paths != []
+
+    offenders: list[str] = []
+    for path in paths:
+        text = path.read_text(encoding="utf-8")
+        for lineno, line in _phase_seventeen_bare_interpreter_offenders(text):
+            offenders.append(f"{path.name}:{lineno}: {line}")
+    assert offenders == [], offenders
+
+    interpreter_word = "py" + "thon"
+    module_flag = "-" + "m"
+    runner_word = "py" + "test"
+    synthetic_line = f"{interpreter_word} {module_flag} {runner_word} -q"
+    assert _phase_seventeen_bare_interpreter_offenders(synthetic_line) != []

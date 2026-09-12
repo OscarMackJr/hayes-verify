@@ -5,10 +5,10 @@ milestone_name: DEMO-0 — Current Authority and Supported-Control Reconciliatio
 current_phase: 18
 current_phase_name: AA4 Reuse & Runtime Gap Classification
 status: ready-to-plan
-stopped_at: Phase 17 COMPLETE -- UAT 2/2 passed (both human adequacy rulings given by the developer 2026-09-12), security verified (threats_open 0 of 40), verification passed. Phase 18 not yet planned.
-last_updated: "2026-09-12T15:59:19.000Z"
+stopped_at: Phase 18 context gathered -- 18-CONTEXT.md written, D18-01..D18-16. Phase 18 not yet planned.
+last_updated: "2026-09-12T17:46:49.269Z"
 last_activity: 2026-09-12
-last_activity_desc: Phase 17 closed -- UAT ruled, security audited, EXEC-01/EXEC-02/TGT-01 ticked, ROADMAP/STATE advanced by hand
+last_activity_desc: Phase 18 context gathered -- 16 decisions across four gray areas; 18-CONTEXT.md and 18-DISCUSSION-LOG.md committed at 3cced0a322
 state_head: 0e0c40f08f1c5b3843e8bcd0375d22afeefce470
 progress:
   total_phases: 5
@@ -883,6 +883,28 @@ The audit's own gap list is the live next-action set: (1) re-verify Phase 14 ove
 Suite measured red at 3 tests at audit time (RED-1 environmental, RED-2/RED-3 an accepted residual under the 2026-09-09 developer ruling recorded in `deferred-items.md` D2). **That ruling is not re-opened.** Full-suite budget is spent; the last authorised run closed at `1 failed, 1362 passed in 352.67s`.
 
 This frontmatter's `progress:` block was **not** touched at resume; `stopped_at`, `last_updated` and `last_activity` were hand-edited (STATE.md measured pure-LF, 980 bare LF / 0 CRLF, before and after). See § Known Defect.
+
+Last session: 2026-09-12T17:46:49.269Z
+Stopped at: Phase 18 context gathered
+Resume file: .planning/phases/18-aa4-reuse-runtime-gap-classification/18-CONTEXT.md
+
+**`state.record-session` was run and its write reverted, 2026-09-12.** `/gsd-discuss-phase 18`'s
+`update_state` step called `gsd-tools query state.record-session`. It returned
+`{"recorded": true, "updated": ["Last session", "Stopped At", "Resume File"]}` — three fields. What
+it actually wrote, measured by diffing the file against a pre-call snapshot: it **deleted**
+`current_phase`, `current_phase_name`, `last_activity_desc` and `state_head`; changed `status` from
+`ready-to-plan` to `verifying`; folded `last_activity_desc` into `last_activity`; and **rewrote the
+`progress:` block** from `total_phases 5 / completed_phases 2 / total_plans 44 / completed_plans 44
+/ percent 40` to `20 / 18 / 186 / 188 / 100`. That rewrite is wrong on its face — `completed_plans`
+(188) exceeds `total_plans` (186), and `completed_phases: 18` with `percent: 100` asserts Phases 18
+and 19 are complete when Phase 18 has no plans and Phase 19 has only a CONTEXT.md.
+
+The file was restored from the pre-call snapshot and verified byte-identical to
+`git show HEAD:.planning/STATE.md`, then the three fields the call *claimed* to update were applied
+by hand. The `progress:` block is untouched and carries its pre-existing values. This is the same
+defect class as the `phase.complete` miscount recorded in § Known Defect — the `updated` array names
+fewer fields than the handler writes — and it is the reason the hand-edit convention above exists.
+Measured pure-LF, 0 CRLF lines, before and after.
 
 *Prior entry, retained:*
 

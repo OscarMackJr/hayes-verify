@@ -818,7 +818,7 @@ Plans:
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
-- [ ] 18-04-PLAN.md -- The three gap statuses derived over the pre-registered rule, role-typed citations with the PUBLISHED-evidence allowlist, D4-15 named unperformed, the absent contracts recorded (wave 4)
+- [x] 18-04-PLAN.md -- The three gap statuses derived over the pre-registered rule, role-typed citations with the PUBLISHED-evidence allowlist, D4-15 named unperformed, the absent contracts recorded (wave 4)
 
 **Wave 5** *(blocked on Wave 4 completion)*
 

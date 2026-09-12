@@ -6,10 +6,10 @@ current_phase: 18
 current_phase_name: AA4 Reuse & Runtime Gap Classification
 status: executing
 stopped_at: Phase 18 planned -- 7 plans across 7 sequential waves, plan-checker passed. Wave 5 carries a blocking-human checkpoint on D18-15.
-last_updated: "2026-09-12T19:19:35.209Z"
+last_updated: "2026-09-12T19:50:21.068Z"
 last_activity: 2026-09-12
-last_activity_desc: Phase 18 planned -- research, patterns, validation strategy and 7 plans committed at 44d144e5bc; plan-checker returned VERIFICATION PASSED with 0 blockers and 0 warnings
-state_head: 44d144e5bcb906789d1474131c7b59e4e589e46a
+last_activity_desc: Phase 18 execution started
+state_head: bf4217d48b82b23fe4f925cca13160d9f1abd711
 progress:
   total_phases: 5
   completed_phases: 2
@@ -25,7 +25,7 @@ progress:
 See: .planning/PROJECT.md (updated 2026-09-11)
 
 **Core value:** A missing target identity, reviewer authority, evidence, runtime binding, or execution authorization must always produce a governed stop — never an inferred PASS or FAIL.
-**Current focus:** v3.0 DEMO-0 — Phases 15-16 complete; Phase 17 (Execution Path & External Target Reconciliation) next. Reconcile what the current EMS and Hayes
+**Current focus:** v3.0 DEMO-0 — Phases 15-17 complete; Phase 18 (AA4 Reuse & Runtime Gap Classification) executing. Reconcile what the current EMS and Hayes
 sources actually support for a future user-facing external-codebase demo: EMS authority pinned to
 the sibling repository `../ems` at HEAD `62a8955dc2`, committed objects only (its 116 dirty paths are
 candidate, not published); all 80 EMS controls reconciled into a support matrix; the generic
@@ -37,10 +37,11 @@ terminal state. Phases continue from 15.
 
 ## Current Position
 
-Phase: 18 (AA4 Reuse & Runtime Gap Classification) — READY TO EXECUTE
-Plan: none (Phase 18 has no plans on disk); Phase 17 closed at 6 of 6
-Status: Ready to execute
-Last activity: 2026-09-12 -- Phase 17 closed; both adequacy items ruled by the developer, security audited at L1, ROADMAP/STATE/REQUIREMENTS advanced by hand (phase.complete deliberately not used -- see Known Defect below)
+Phase: 18 (AA4 Reuse & Runtime Gap Classification) — EXECUTING
+Plan: 1 of 7 complete (18-01); 18-02 next
+Status: Executing Phase 18
+Last activity: 2026-09-12 — Phase 18 execution started
+Phase 18 execution start: `state.begin-phase` repeated the same three corruptions `state.planned-phase` made -- `completed_phases` 2 -> 1, `progress.percent` 40 -> 20, and the `milestone_name` em dash -> colon -- and additionally orphaned the `**Current focus:**` paragraph by replacing only its first line. All four were restored by hand before any executor was dispatched.
 Phase 18 planning override: the decision-coverage gate again returned `could-not-parse` (it cannot extract phase-prefixed D18-NN ids; `total: 0`, `uncovered: []`), so the gate itself did not pass. Coverage was measured by hand instead: all 16 decisions D18-01..D18-16 are cited in 1-3 plans each, and the plan-checker independently confirmed all 16. No developer override was requested or given. Also recorded: `state.planned-phase` rewrote `progress.percent` 40 -> 20 (inconsistent with its own `completed_phases: 2` of `total_phases: 5`) and rewrote the `milestone_name` em dash to a colon; both were restored by hand. Its overwrite of the previous `Status:` line dropped the Phase 17 close detail (UAT 2/2, threats_open 0 of 40, 17-VERIFICATION.md passed) -- that record lives in Phase 17's own artifacts and was not restored here.
 Phase 17 decision coverage: the decision-coverage gate returned `could-not-parse` (it cannot extract phase-prefixed D17-NN ids), so the gate itself did not pass. Coverage was checked by hand instead: all 17 decisions D17-01..D17-17 are cited in 1-4 plans each (grep), and the plan-checker independently confirmed all 17. No developer override was requested or given.
 Phase 16 planning override (retained): the decision-coverage gate returned `could-not-parse` (it cannot extract phase-prefixed D16-NN ids). Coverage was checked by hand instead: all 15 decisions D16-01..D16-15 are cited in 2-5 plans each, and the plan-checker traced every one to an implementing task. The gate itself did not pass.

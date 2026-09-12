@@ -806,7 +806,7 @@ AUTH-04 performs)
 Plans:
 **Wave 1**
 
-- [ ] 18-01-PLAN.md -- Tracer: the fourteen § 9 declarations, their discovery, the derived reuse predicate, schema, artifact and tests (wave 1)
+- [x] 18-01-PLAN.md -- Tracer: the fourteen § 9 declarations, their discovery, the derived reuse predicate, schema, artifact and tests (wave 1)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 

@@ -814,7 +814,7 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
-- [ ] 18-03-PLAN.md -- D18-11 pre-registration: § 10's three phrases, their criteria, the status rule and the two written reconciliations, in a commit that derives no status (wave 3)
+- [x] 18-03-PLAN.md -- D18-11 pre-registration: § 10's three phrases, their criteria, the status rule and the two written reconciliations, in a commit that derives no status (wave 3)
 
 **Wave 4** *(blocked on Wave 3 completion)*
 

@@ -738,14 +738,21 @@ def test_every_answer_carries_a_resolving_citation() -> None:
     assert not _resolve_citation({"kind": "source_line", "ref": "src/hayes_verify/cli.py:999"})
 
 
-def test_an_answer_without_a_citation_is_refused(tmp_path) -> None:
+def test_an_answer_without_a_citation_is_refused() -> None:
+    """Takes zero arguments -- the mutation-kill harness
+    (`tests/test_demo0_execution_path_reconciliation_mutation_kills.py`) calls this in-process by
+    basename under M17-01, the same way the Phase 16 precedent's zero-argument killers are called.
+    Uses `tempfile.mkdtemp()` directly (never the `tmp_path` fixture, which this function cannot
+    accept and still be callable with no arguments)."""
     record = copy.deepcopy(_reconciliation_dict())
     record["answers"][0]["citations"] = []
 
     problems = m._semantic_contradictions(record)
-    assert any(msg.startswith("answer Q1 carries no citation") for msg in problems)
+    assert any(msg.startswith("answer Q1 carries no citation") for msg in problems), (
+        f"citation-missing contradiction not raised; problems={problems}"
+    )
 
-    output_path = tmp_path / "reconciliation.json"
+    output_path = Path(tempfile.mkdtemp()) / "reconciliation.json"
     with pytest.raises(m.ExecutionPathReconciliationInvalidError):
         m.write_execution_path_reconciliation(record, output_path=output_path)
     assert not output_path.exists()
@@ -850,10 +857,13 @@ def _make_facts_maximally_favourable(facts: dict) -> None:
     facts["digest_fields_read_by_closure"]["value"] = list(facts["request_digest_fields"]["value"])
 
 
-def test_candidate_isolation_holds_for_the_conclusion_and_gap(tmp_path, monkeypatch) -> None:
-    """D17-10's headline control (T-17-20). The mutation-kill harness
+def test_candidate_isolation_holds_for_the_conclusion_and_gap() -> None:
+    """D17-10's headline control (T-17-20). Takes zero arguments -- the mutation-kill harness
     (`tests/test_demo0_execution_path_reconciliation_mutation_kills.py`) calls this in-process
-    under M17-02 and M17-03.
+    under M17-02 and M17-03. Swaps `m.extract_execution_path_facts` directly (a plain
+    `try`/`finally`, never the `monkeypatch` fixture, since this function accepts no fixture
+    arguments), matching `test_demo0_control_support_matrix.py::test_candidate_isolation_holds`'s
+    own zero-argument shape.
 
     Build A over the real facts; build B with `extract_execution_path_facts` wrapped so that only
     its `CANDIDATE_DELTA_MODE` call (the one `build_candidate_delta` makes) returns a maximally
@@ -873,15 +883,30 @@ def test_candidate_isolation_holds_for_the_conclusion_and_gap(tmp_path, monkeypa
         _make_facts_maximally_favourable(facts)
         return facts
 
-    monkeypatch.setattr(m, "extract_execution_path_facts", favourable_extract)
-    record_b = m.build_execution_path_reconciliation(repository_root=REPO_ROOT)
-    monkeypatch.undo()
+    m.extract_execution_path_facts = favourable_extract
+    try:
+        record_b = m.build_execution_path_reconciliation(repository_root=REPO_ROOT)
+    finally:
+        m.extract_execution_path_facts = original_extract
 
     excluded = {"hayes_verify_commit", *m.UNTRACKED_DERIVED_KEYS}
     for key in record_a:
         if key in excluded:
             continue
         assert record_a[key] == record_b[key], key
+
+    # Direct, build-independent check that the one flag itself still refuses CANDIDATE under
+    # published mode -- a mutant that makes `_admits_evaluator_code` ignore `mode` entirely (so
+    # both record_a and record_b are corrupted identically, and the comparison loop above cannot
+    # see a difference) is still caught here.
+    assert (
+        m._admits_evaluator_code(
+            "CANDIDATE",
+            source_path="src/hayes_verify/evaluator_registry.py",
+            mode=m.PUBLISHED_GAP_MODE,
+        )
+        is False
+    ), "CANDIDATE must never be admitted under PUBLISHED_GAP_MODE"
 
     assert record_b["candidate_delta"]["feeds_published_conclusion"] is False
     assert record_b["candidate_delta"]["remaining_gap"] == []
@@ -890,8 +915,9 @@ def test_candidate_isolation_holds_for_the_conclusion_and_gap(tmp_path, monkeypa
     # The writer refuses a record whose published gap was overwritten with the candidate one.
     tampered = copy.deepcopy(record_b)
     tampered["published_gap"] = tampered["candidate_delta"]["remaining_gap"]
+    output_path = Path(tempfile.mkdtemp()) / "tampered.json"
     with pytest.raises(m.ExecutionPathReconciliationInvalidError):
-        m.write_execution_path_reconciliation(tampered, output_path=tmp_path / "tampered.json")
+        m.write_execution_path_reconciliation(tampered, output_path=output_path)
 
 
 def test_the_admission_flag_is_the_only_mode_switch() -> None:

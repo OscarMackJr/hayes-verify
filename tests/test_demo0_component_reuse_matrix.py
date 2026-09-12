@@ -401,3 +401,24 @@ def test_no_network_import_in_the_component_reuse_matrix_module(monkeypatch) -> 
             "fixtures.violator_transitive_first_party",
             monkeypatch,
         )
+
+
+# ---------------------------------------------------------------------------------------------
+# D18-08/D15-09: the SUPERSEDED partition's measured outcome, backed by a named test.
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_superseded_partition_is_empty_and_stays_empty() -> None:
+    """Measured this session: no row in the committed artifact carries `SUPERSEDED`. The
+    copy-and-scope descendants (`aa4_git_object_provider.py` -> `stream_git_object_provider.py`
+    -> `demo0_git_reader.py`) and the Phase 7 stream adapters over parts of the AA4 surface do
+    NOT supersede their ancestors -- supersession (D18-08) requires a published artifact that
+    genuinely retires the ancestor, and none does. This test fails the moment any row claims
+    `SUPERSEDED` without this docstring having been rewritten to record why."""
+    record = _committed_matrix()
+    superseded = [
+        component
+        for component in record["components"]
+        if component["classification"] == m.SUPERSEDED
+    ]
+    assert superseded == [], superseded

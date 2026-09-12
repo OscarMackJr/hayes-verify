@@ -1,15 +1,20 @@
 """Pin the `evaluate` closure derivation, its non-vacuity, tracked byte identity, the untracked
-manifest's write/refuse/compare behaviour, and no-network reach for
-`hayes_verify.demo0_execution_path_reconciliation` (Phase 17 plan 17-01, D17-01, D17-02, D17-03,
-D17-05 test 1, D17-07, D17-16).
+manifest's write/refuse/compare behaviour, no-network reach, the six section 8 answers, the
+derived conclusion and the minimum published gap for
+`hayes_verify.demo0_execution_path_reconciliation` (Phase 17 plans 17-01/17-02, D17-01, D17-02,
+D17-03, D17-05, D17-06, D17-07, D17-08, D17-09, D17-10, D17-11, D17-12, D17-16).
 
 Imports `test_aa4_launcher_purity` by basename (`tests/` is on `sys.path`, matching
 `test_portfolio_purity.py:22`'s precedent) and reuses its `import_closure`/`_spec_path` -- never a
 copy. No test here reads the live untracked registry or family bytes except the manifest-shape
-test over the already-committed manifest itself (D17-03).
+test over the already-committed manifest itself (D17-03), and no test drives an assessment of any
+real repository.
 
 `assert_no_network_reach` below is written so a later plan can import it by basename (plan 17-04),
 matching this repository's "helpers are imported, not copied" convention.
+
+No test in this file compares an answer value or the conclusion with a typed literal (D17-08):
+each is checked only against its own independently observed evidence and predicate rule.
 
 See `.planning/phases/17-execution-path-external-target-reconciliation/17-RED-OBSERVATIONS.md`
 for the RED capture backing `test_the_closure_walker_fires_on_a_synthetic_importer`.
@@ -18,6 +23,7 @@ for the RED capture backing `test_the_closure_walker_fires_on_a_synthetic_import
 from __future__ import annotations
 
 import ast
+import copy
 import json
 import re
 import subprocess
@@ -26,20 +32,39 @@ from pathlib import Path
 
 import pytest
 import test_aa4_launcher_purity as purity
+from jsonschema import Draft202012Validator
 
 from hayes_verify import demo0_component_discovery
 from hayes_verify import demo0_execution_path_reconciliation as m
+from hayes_verify.contracts import ContractBundle
 from hayes_verify.demo0_git_reader import read_blob_bytes_at
 from hayes_verify.demo0_source_classifier import PUBLISHED
+from hayes_verify.orchestration import run_evaluation
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 AUTHORITY_RECORD_PATH = REPO_ROOT / "generated" / "demo" / "demo_0_authority_record.json"
+GENERATED_RECONCILIATION_PATH = (
+    REPO_ROOT / "generated" / "demo" / "demo_0_execution_path_reconciliation.json"
+)
+EXAMPLE_REQUEST_PATH = REPO_ROOT / "examples" / "evaluation_request.json"
+REGISTRY_PATH = REPO_ROOT / "registry" / "wave2d_evaluator_registry_v1_5.json"
 
 # The two fixtures reused for D17-16's non-vacuity legs (never copied -- see module docstring).
 _TOPLEVEL_NETWORK_FIXTURE = purity.FIXTURES / "violator_toplevel_network.py"
 _TRANSITIVE_FIRST_PARTY_FIXTURE = purity.FIXTURES / "violator_transitive_first_party.py"
 
 NETWORK_MODULES = frozenset({"socket", "urllib", "http", "requests", "ssl"})
+
+
+def _reconciliation_dict() -> dict:
+    return json.loads(GENERATED_RECONCILIATION_PATH.read_text(encoding="utf-8"))
+
+
+def _committed_answer(question_id: str) -> dict:
+    for answer in _reconciliation_dict()["answers"]:
+        if answer["question_id"] == question_id:
+            return answer
+    raise AssertionError(f"no answer for {question_id}")
 
 
 def _authority_record_dict() -> dict:
@@ -505,3 +530,359 @@ def test_the_reconciliation_module_does_not_perturb_phase_fifteen_component_disc
             live_component["discovered_paths"],
             recorded["discovered_paths"],
         )
+
+
+# ---------------------------------------------------------------------------------------------
+# D17-05 test 2 (plan 17-02): a registry-supported control still reaches the bootstrap
+# evaluator. Assesses no real repository -- `tmp_path` only.
+# ---------------------------------------------------------------------------------------------
+
+
+def test_a_registry_supported_control_still_reaches_the_bootstrap_evaluator(
+    tmp_path, monkeypatch
+) -> None:
+    registry = json.loads(REGISTRY_PATH.read_text(encoding="utf-8"))
+    control = registry["controls"]["EMS-CTRL-009"]
+    assert control["supported"] is True
+    assert control["implementation_state"] == "IMPLEMENTED"
+
+    bundle = ContractBundle.discover()
+    payload = json.loads(EXAMPLE_REQUEST_PATH.read_text(encoding="utf-8"))
+    payload["control_id"] = "EMS-CTRL-009"
+    payload["repository_name"] = str(tmp_path)
+
+    result = run_evaluation(bundle, payload)
+    assert result["evaluation_state"] == "BLOCKED"
+    assert result["result_state"] == "FAIL"
+    assert result["rationale"].startswith("Bootstrap evaluator")
+    assert result["evidence_ids"] == []
+    assert result["promotion_state"] == "NOT_PROMOTED"
+
+    (tmp_path / "README.md").write_text("hello\n", encoding="utf-8")
+    monkeypatch.setattr("hayes_verify.provenance.git_commit_sha", lambda repository: "0" * 40)
+    result2 = run_evaluation(bundle, payload)
+    assert result2["result_state"] == "WARNING"
+    assert len(result2["evidence_ids"]) == 1
+    assert result2["evaluation_state"] == "BLOCKED"
+    assert result2["rationale"].startswith("Bootstrap evaluator")
+    assert result2["promotion_state"] == "NOT_PROMOTED"
+
+
+# ---------------------------------------------------------------------------------------------
+# D17-08: each answer agrees with independent evidence, computed in-test -- never by calling
+# the module's own predicate functions.
+# ---------------------------------------------------------------------------------------------
+
+
+def test_each_answer_agrees_with_its_evidence(monkeypatch) -> None:
+    source_root = REPO_ROOT / "src"
+
+    # Q1: the shipped walker's own recorded first-party names, plus path_git_state on the
+    # registry module -- independent of m.extract_execution_path_facts.
+    from hayes_verify.demo0_git_reader import path_git_state
+    from hayes_verify.demo0_source_classifier import classify_from_git_state
+
+    cli_path = source_root / "hayes_verify" / "cli.py"
+    recorded = _recorded_first_party(cli_path, "hayes_verify.cli", monkeypatch)
+    reach = {
+        name
+        for name in recorded
+        if any(
+            name == prefix or name.startswith(f"{prefix}.")
+            for prefix in m.FORBIDDEN_CLOSURE_PREFIXES
+        )
+    }
+    registry_state = path_git_state(m.EVALUATOR_REGISTRY_MODULE_PATH, repository_root=REPO_ROOT)
+    registry_classification = classify_from_git_state(
+        m.EVALUATOR_REGISTRY_MODULE_PATH, registry_state
+    )
+    admitted = registry_classification["classification"] in ("PUBLISHED", "ACTIVATED")
+    expected_q1 = "NO" if not reach else ("YES" if admitted else "PARTIAL")
+    assert _committed_answer("Q1")["answer"] == expected_q1
+
+    # Q2: a fresh arm-1 fixture run (empty tmp directory).
+    bundle = ContractBundle.discover()
+    payload = json.loads(EXAMPLE_REQUEST_PATH.read_text(encoding="utf-8"))
+    payload["control_id"] = "EMS-CTRL-009"
+    with tempfile.TemporaryDirectory() as tmp:
+        payload["repository_name"] = tmp
+        fresh_result = run_evaluation(bundle, payload)
+    is_bootstrap = fresh_result["evaluation_state"] == "BLOCKED" and fresh_result[
+        "rationale"
+    ].startswith("Bootstrap evaluator")
+    expected_q2 = "YES" if (is_bootstrap and not reach) else ("PARTIAL" if is_bootstrap else "NO")
+    assert _committed_answer("Q2")["answer"] == expected_q2
+
+    # Q3 and Q5: collectors.py source text, scanned independently of the module's own AST walk.
+    collectors_text = (source_root / "hayes_verify" / "collectors.py").read_text(encoding="utf-8")
+    bytes_read = ".read_bytes(" in collectors_text
+    enumerates = bool(re.search(r"\.(rglob|iterdir|walk|scandir|listdir|glob)\(", collectors_text))
+    keys_read = set(re.findall(r'request\["([^"]+)"\]', collectors_text))
+    revision_bound = any(re.search(r"(?i)commit|revision|ref|sha", key) for key in keys_read)
+    location_matches = re.findall(r'Path\(request\["([^"]+)"\]\)', collectors_text)
+    location_key = location_matches[0] if location_matches else None
+    from_target_identity = location_key == "target_id"
+
+    if not bytes_read:
+        expected_q3 = "NO"
+    elif revision_bound and from_target_identity:
+        expected_q3 = "YES"
+    else:
+        expected_q3 = "PARTIAL"
+    assert _committed_answer("Q3")["answer"] == expected_q3
+    expected_q5 = "NO" if enumerates else "YES"
+    assert _committed_answer("Q5")["answer"] == expected_q5
+
+    # Q4: a regex scan of the closure file texts for string-constant fixture/synthetic markers.
+    fixture_hit = False
+    for rel_path in m.EVALUATE_CLOSURE_PATHS:
+        source_text = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+        for string_match in re.finditer(r'"((?:[^"\\]|\\.)*)"', source_text):
+            if re.search(r"(?i)fixture|synthetic", string_match.group(1)):
+                fixture_hit = True
+    if not fixture_hit:
+        expected_q4 = "NO"
+    elif not from_target_identity:
+        expected_q4 = "PARTIAL"
+    else:
+        expected_q4 = "YES"
+    assert _committed_answer("Q4")["answer"] == expected_q4
+
+    # Q6: the request schema's _sha256 properties, checked against the closure texts.
+    schema_path = REPO_ROOT / "contracts" / "schemas" / "wave2d_evaluation_request.schema.json"
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    digest_fields = sorted(name for name in schema["properties"] if name.endswith("_sha256"))
+    closure_text = "\n".join(
+        (REPO_ROOT / rel_path).read_text(encoding="utf-8") for rel_path in m.EVALUATE_CLOSURE_PATHS
+    )
+    digest_read = sorted(field for field in digest_fields if f'"{field}"' in closure_text)
+    ems_marker_hit = any(
+        marker in closure_text for marker in ("registry/", "../ems", "applicability_authority")
+    )
+    all_digest_read = bool(digest_fields) and digest_read == digest_fields
+    holds = sum(1 for flag in (ems_marker_hit, all_digest_read) if flag)
+    if holds == 2:
+        expected_q6 = "YES"
+    elif holds == 1:
+        expected_q6 = "PARTIAL"
+    else:
+        expected_q6 = "NO"
+    assert _committed_answer("Q6")["answer"] == expected_q6
+
+
+def test_the_six_questions_are_quoted_verbatim_from_spec_section_8() -> None:
+    lines = m.SPEC_PATH.read_text(encoding="utf-8").splitlines()
+    heading_index = next(
+        index for index, line in enumerate(lines) if line.strip() == m.SPEC_SECTION_8_HEADING
+    )
+    bullets: list[str] = []
+    index = heading_index + 1
+    while len(bullets) < 6:
+        stripped = lines[index].strip()
+        if stripped.startswith("- "):
+            bullets.append(stripped[2:])
+        index += 1
+
+    assert tuple(bullets) == tuple(text for _, text in m.SPEC_SECTION_8_QUESTIONS)
+
+    record = _reconciliation_dict()
+    for (question_id, expected_text), answer in zip(m.SPEC_SECTION_8_QUESTIONS, record["answers"]):
+        assert answer["question_id"] == question_id
+        assert answer["spec_text"] == expected_text
+
+
+# ---------------------------------------------------------------------------------------------
+# D17-06: every answer carries at least one resolving citation; an uncited answer is refused.
+# ---------------------------------------------------------------------------------------------
+
+
+def _resolve_citation(citation: dict) -> bool:
+    if citation["kind"] == "test":
+        path_part, _, func_name = citation["ref"].partition("::")
+        path = REPO_ROOT / path_part
+        if not path.is_file():
+            return False
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        return any(
+            isinstance(node, ast.FunctionDef) and node.name == func_name for node in tree.body
+        )
+    if citation["kind"] == "source_line":
+        path_part, _, line_part = citation["ref"].rpartition(":")
+        path = REPO_ROOT / path_part
+        if not path.is_file():
+            return False
+        if "-" in line_part:
+            start_str, end_str = line_part.split("-")
+            start, end = int(start_str), int(end_str)
+        else:
+            start = end = int(line_part)
+        total_lines = len(path.read_text(encoding="utf-8").splitlines())
+        return 1 <= start <= end <= total_lines
+    return False
+
+
+def test_every_answer_carries_a_resolving_citation() -> None:
+    record = _reconciliation_dict()
+    for answer in record["answers"]:
+        assert answer["citations"], answer["question_id"]
+        for citation in answer["citations"]:
+            assert _resolve_citation(citation), citation
+
+    assert not _resolve_citation(
+        {
+            "kind": "test",
+            "ref": "tests/test_demo0_execution_path_reconciliation.py::test_does_not_exist",
+        }
+    )
+    assert not _resolve_citation({"kind": "source_line", "ref": "src/hayes_verify/cli.py:999"})
+
+
+def test_an_answer_without_a_citation_is_refused(tmp_path) -> None:
+    record = copy.deepcopy(_reconciliation_dict())
+    record["answers"][0]["citations"] = []
+
+    problems = m._semantic_contradictions(record)
+    assert any(msg.startswith("answer Q1 carries no citation") for msg in problems)
+
+    output_path = tmp_path / "reconciliation.json"
+    with pytest.raises(m.ExecutionPathReconciliationInvalidError):
+        m.write_execution_path_reconciliation(record, output_path=output_path)
+    assert not output_path.exists()
+
+    schema = json.loads(m.SCHEMA_PATH.read_text(encoding="utf-8"))
+    validator = Draft202012Validator(schema)
+    errors = list(validator.iter_errors(record))
+    assert any(list(error.path)[:2] == ["answers", 0] for error in errors)
+
+
+# ---------------------------------------------------------------------------------------------
+# D17-12: generic_cli_demo_ready is derived from the six answers, never written.
+# ---------------------------------------------------------------------------------------------
+
+
+def test_generic_cli_demo_ready_is_derived_from_the_six_answers() -> None:
+    record = _reconciliation_dict()
+    assert record["generic_cli_demo_ready"] == m.derive_generic_cli_demo_ready(record["answers"])
+
+    demo_ready_answers = [
+        {
+            "question_id": question_id,
+            "spec_text": text,
+            "answer": m.DEMO_READY_ANSWERS[question_id],
+            "demo_ready_value": m.DEMO_READY_ANSWERS[question_id],
+            "demo_ready": True,
+            "citations": [{"kind": "source_line", "ref": "src/hayes_verify/cli.py:1"}],
+            "shortfall": None,
+        }
+        for question_id, text in m.SPEC_SECTION_8_QUESTIONS
+    ]
+    assert m.derive_generic_cli_demo_ready(demo_ready_answers) is True
+
+    for index in range(len(demo_ready_answers)):
+        without_one = demo_ready_answers[:index] + demo_ready_answers[index + 1 :]
+        assert m.derive_generic_cli_demo_ready(without_one) is False
+
+    inverted = copy.deepcopy(record)
+    inverted["generic_cli_demo_ready"] = not inverted["generic_cli_demo_ready"]
+    problems = m._semantic_contradictions(inverted)
+    assert any("generic_cli_demo_ready" in msg for msg in problems)
+
+
+# ---------------------------------------------------------------------------------------------
+# D17-10/D17-11: the minimum published gap.
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_published_gap_starts_with_uncommitted_evaluator_code() -> None:
+    record = _reconciliation_dict()
+    admitted = record["facts"]["evaluator_code_admitted"]["value"]["admitted"]
+    assert admitted is False
+
+    gap = record["published_gap"]
+    assert gap[0]["gap_id"] == "GAP-PUB"
+
+    recomputed = m.derive_gap_items(record["answers"], evaluator_code_admitted=admitted)
+    assert gap == recomputed
+
+    remaining_ids = [item["gap_id"] for item in gap[1:]]
+    non_demo_ready_ids = [
+        f"GAP-{answer['question_id']}" for answer in record["answers"] if not answer["demo_ready"]
+    ]
+    assert remaining_ids == non_demo_ready_ids
+
+
+_DESIGN_LEANING_TOKENS = ("implement", "estimate", "hours", "days", "sprint", "def ", "```")
+
+
+def test_the_published_gap_describes_absence_not_design() -> None:
+    record = _reconciliation_dict()
+    all_question_ids = {question_id for question_id, _ in m.SPEC_SECTION_8_QUESTIONS}
+    for item in record["published_gap"]:
+        lowered = item["absent_capability"].lower()
+        for token in _DESIGN_LEANING_TOKENS:
+            assert token not in lowered, (item["gap_id"], token)
+        for condition in item["section_7_conditions"]:
+            assert condition in m.SECTION_7_CONDITION_KEYS
+        for question in item["flips_questions"]:
+            assert question in all_question_ids
+
+
+# ---------------------------------------------------------------------------------------------
+# The writer: schema-invalid refusal and interrupted-write safety.
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_writer_refuses_a_schema_invalid_reconciliation(tmp_path) -> None:
+    record = copy.deepcopy(_reconciliation_dict())
+    record["answers"][0]["answer"] = "MAYBE"
+
+    output_path = tmp_path / "reconciliation.json"
+    with pytest.raises(m.ExecutionPathReconciliationInvalidError):
+        m.write_execution_path_reconciliation(record, output_path=output_path)
+    assert not output_path.exists()
+
+
+def test_an_interrupted_write_leaves_the_previous_reconciliation_intact(
+    tmp_path, monkeypatch
+) -> None:
+    record = _reconciliation_dict()
+    output_path = tmp_path / "reconciliation.json"
+    m.write_execution_path_reconciliation(record, output_path=output_path)
+    before = output_path.read_bytes()
+
+    def _boom(*args, **kwargs):
+        raise OSError("simulated interruption")
+
+    monkeypatch.setattr(m.os, "replace", _boom)
+    with pytest.raises(OSError):
+        m.write_execution_path_reconciliation(record, output_path=output_path)
+
+    assert output_path.read_bytes() == before
+    assert not output_path.with_name(output_path.name + ".tmp").exists()
+
+
+# ---------------------------------------------------------------------------------------------
+# Reproducibility: the named entry point and two independent builds agree.
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_reconciliation_is_reproducible_from_its_named_entry_point(tmp_path) -> None:
+    output_path = tmp_path / "reconciliation.json"
+    exit_code = m.main(["--output", str(output_path)])
+    assert exit_code == 0
+
+    rebuilt = json.loads(output_path.read_text(encoding="utf-8"))
+    committed = _reconciliation_dict()
+    for key in committed:
+        if key == "hayes_verify_commit":
+            continue
+        assert rebuilt[key] == committed[key], key
+
+
+def test_two_reconciliation_builds_are_identical() -> None:
+    first = m.build_execution_path_reconciliation(repository_root=REPO_ROOT)
+    second = m.build_execution_path_reconciliation(repository_root=REPO_ROOT)
+    for key in first:
+        if key == "hayes_verify_commit":
+            continue
+        assert first[key] == second[key], key

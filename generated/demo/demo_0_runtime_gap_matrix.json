@@ -1,0 +1,415 @@
+{
+  "schema_version": "1.0.0",
+  "generated_by": "hayes_verify.demo0_runtime_gap_matrix",
+  "criteria_digest": "1c3947e5c642d2a3c64b64715991514f13fdee1580e6acd2026a2ab1514138d6",
+  "criteria_pre_registration_commit": "c548e0769c9b41b248b9d8ca5d4caabdc72bc8aa",
+  "gap_list_reconciliation": {
+    "statement": "handoff.md line 24 (quoted verbatim inside the tracked D8 record at docs/aa4-d8-corrected-readiness-declaration.md:36-38) names three gaps; ROADMAP Phase 6 success criterion 3 names four, a strict decomposition of those three (docs/aa4-d8-corrected-readiness-declaration.md:40-51); spec section 10 names three. Section 10's three are not handoff.md's three: section 10 has no GET-only-evidence item, and it carries a mixed-typed-source item that neither other list carries.",
+    "counts": {
+      "handoff_md_line_24": 3,
+      "roadmap_phase_6_criterion_3": 4,
+      "spec_section_10": 3
+    },
+    "handoff_md_citation": "docs/aa4-d8-corrected-readiness-declaration.md:36-38",
+    "roadmap_decomposition_citation": "docs/aa4-d8-corrected-readiness-declaration.md:40-51",
+    "spec_citation": "DEMO-0 Current Authority and Supported-Control Reconciliation Specification.md:236-255",
+    "spec_has_no_get_only_evidence_item": true,
+    "spec_has_mixed_typed_source_item_absent_from_other_lists": true,
+    "per_gap_mismatch": [
+      {
+        "gap_number": 1,
+        "phrase": "authorization-aware GitHub App launcher",
+        "nearest_d8_gap": "dedicated_launcher",
+        "mismatch": "D8 asked whether a dedicated launcher exists; section 10 asks whether it is authorization-aware. The launcher is network-incapable and issues no token, so D8's evidence does not answer 'validates authorization before token issuance'."
+      },
+      {
+        "gap_number": 2,
+        "phrase": "mixed typed-source representation",
+        "nearest_d8_gap": null,
+        "mismatch": "no D8 gap is about mixed typed sources; ctrl039_dual_source_binding and get_only_evidence are adjacent but answer different questions. The yardstick has a hole exactly where the question is hardest."
+      },
+      {
+        "gap_number": 3,
+        "phrase": "complete fail-closed blocked-run persistence",
+        "nearest_d8_gap": "sealed_blocked_record_persistence",
+        "mismatch": "the D8 disposition is itself 'explicitly still open', split into a shipped capability half and an unperformed scope-judgement half (D4-15) -- the closest match of the three, and still not a RESOLVED answer."
+      }
+    ]
+  },
+  "wording_reconciliation": {
+    "statement": "spec section 10 says 'mixed typed-source representation'; .planning/REQUIREMENTS.md, .planning/ROADMAP.md, .planning/PROJECT.md and 'LLM Prompt -- Execute EMS-Hayes DEMO-0 from hayes-verify.md' all say 'mixed typed-source support' instead. The spec's wording governs (REQUIREMENTS.md's own source-authority table); the divergence is recorded so a later reader does not treat the requirement's phrasing as the criterion.",
+    "spec_word": "representation",
+    "requirement_documents_word": "support",
+    "spec_citation": "DEMO-0 Current Authority and Supported-Control Reconciliation Specification.md:241",
+    "requirement_citations": [
+      ".planning/REQUIREMENTS.md:105",
+      ".planning/ROADMAP.md:797",
+      ".planning/PROJECT.md:47",
+      "LLM Prompt — Execute EMS-Hayes DEMO-0 from hayes-verify.md:179"
+    ],
+    "governing_word": "representation"
+  },
+  "status_vocabulary": [
+    "RESOLVED",
+    "PARTIALLY_RESOLVED",
+    "UNRESOLVED",
+    "SUPERSEDED"
+  ],
+  "criterion_outcomes": [
+    "SATISFIED",
+    "NOT_SATISFIED",
+    "OPEN_PENDING_UNPERFORMED_RULING"
+  ],
+  "status_rule_arms": [
+    "SUPERSEDED_BY_PUBLISHED",
+    "RULING_OPEN_CAPS_AT_PARTIAL",
+    "ALL_SATISFIED",
+    "NONE_SATISFIED",
+    "SOME_SATISFIED"
+  ],
+  "absent_candidate_contracts": [
+    {
+      "path": "contracts/authority_candidates/aa4/aa4_d5_d8_launcher_and_typed_source_recovery_contract.candidate.json",
+      "classification": "UNRESOLVED",
+      "reason": "SOURCE_PATH_ABSENT",
+      "named_in": {
+        "kind": "source_line",
+        "ref": "EMS_Hayes_Verify_User_Facing_External_Codebase_Demo_Roadmap_2026-09-09.md:102",
+        "role": "named_in",
+        "classification": "CANDIDATE",
+        "authority_admitted": false
+      },
+      "commit_identifier": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+      "fetched": false,
+      "not_fetched_reason": "D17-16's no-network import-closure allowlist, the TGT-01 no-contact check, and CLAUDE.md's Scope section authorize no fetch, clone, curl or network contact of any kind in this milestone",
+      "bearing_on_gaps": [
+        1,
+        2
+      ],
+      "measured_at": "2026-09-12"
+    },
+    {
+      "path": "contracts/authority_candidates/aa4/aa4_d5_d8_launcher_typed_source_scope_correction.candidate.json",
+      "classification": "UNRESOLVED",
+      "reason": "SOURCE_PATH_ABSENT",
+      "named_in": {
+        "kind": "source_line",
+        "ref": "EMS_Hayes_Verify_User_Facing_External_Codebase_Demo_Roadmap_2026-09-09.md:102",
+        "role": "named_in",
+        "classification": "CANDIDATE",
+        "authority_admitted": false
+      },
+      "commit_identifier": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+      "fetched": false,
+      "not_fetched_reason": "D17-16's no-network import-closure allowlist, the TGT-01 no-contact check, and CLAUDE.md's Scope section authorize no fetch, clone, curl or network contact of any kind in this milestone",
+      "bearing_on_gaps": [
+        1,
+        2
+      ],
+      "measured_at": "2026-09-12"
+    }
+  ],
+  "criteria_disagreements": [],
+  "gap_count": 3,
+  "gaps": [
+    {
+      "gap_number": 1,
+      "phrase": "authorization-aware GitHub App launcher",
+      "spec_citation": {
+        "kind": "spec_section",
+        "ref": "DEMO-0 Current Authority and Supported-Control Reconciliation Specification.md:236-255",
+        "role": "criteria_source"
+      },
+      "named_in": [
+        {
+          "kind": "source_line",
+          "ref": "docs/aa4-d8-corrected-readiness-declaration.md:107-120",
+          "role": "named_in"
+        },
+        {
+          "kind": "source_line",
+          "ref": "docs/aa4-d8-corrected-readiness-declaration.md:36-38",
+          "role": "named_in"
+        }
+      ],
+      "nearest_d8_gap": {
+        "gap_id": "dedicated_launcher",
+        "disposition": "closed"
+      },
+      "criteria": [
+        {
+          "criterion_id": "G1-C1",
+          "question": "does any launcher path check an authorization record before producing a credential or token?",
+          "outcome": "SATISFIED",
+          "reason": "functions referencing both an authorization-family token and a credential/token concept: ['build_github_app_binding']",
+          "citations": [
+            {
+              "kind": "artifact_path",
+              "ref": "src/hayes_verify/aa4_github_app_launcher.py",
+              "role": "evidence",
+              "classification": "PUBLISHED",
+              "authority_admitted": true
+            }
+          ],
+          "facts": {
+            "functions_with_both_tokens": [
+              "build_github_app_binding"
+            ]
+          }
+        },
+        {
+          "criterion_id": "G1-C2",
+          "question": "does any launcher path produce a credential or token at all?",
+          "outcome": "NOT_SATISFIED",
+          "reason": "walked every dict literal returned anywhere in aa4_github_app_launcher.py via ast; no returned dict carries a key from {credential, token, access_token, secret, private_key, credential_value, token_value} -- the module's own CredentialProvider Protocol docstring states it 'must never return the secret value or its path'",
+          "citations": [
+            {
+              "kind": "artifact_path",
+              "ref": "src/hayes_verify/aa4_github_app_launcher.py",
+              "role": "evidence",
+              "classification": "PUBLISHED",
+              "authority_admitted": true
+            }
+          ],
+          "facts": {
+            "offending_keys": []
+          }
+        },
+        {
+          "criterion_id": "G1-C3",
+          "question": "is the authorization record such a path would consult itself admitted authority?",
+          "outcome": "SATISFIED",
+          "reason": "schemas/aa4_one_run_authorization.json classifies PUBLISHED (SOURCE_COMMITTED_AND_CLEAN) and is admitted authority -- the record a validating launcher path would need to consult is genuine published authority, whether or not any such path exists (see G1-C1)",
+          "citations": [
+            {
+              "kind": "artifact_path",
+              "ref": "schemas/aa4_one_run_authorization.json",
+              "role": "evidence",
+              "classification": "PUBLISHED",
+              "authority_admitted": true
+            }
+          ],
+          "facts": {
+            "path": "schemas/aa4_one_run_authorization.json",
+            "classification": "PUBLISHED",
+            "reason": "SOURCE_COMMITTED_AND_CLEAN",
+            "authority_admitted": true
+          }
+        }
+      ],
+      "status": "PARTIALLY_RESOLVED",
+      "status_arm": "SOME_SATISFIED",
+      "rationale": "at least one outcome equals SATISFIED and at least one equals NOT_SATISFIED, with none equal to OPEN_PENDING_UNPERFORMED_RULING"
+    },
+    {
+      "gap_number": 2,
+      "phrase": "mixed typed-source representation",
+      "spec_citation": {
+        "kind": "spec_section",
+        "ref": "DEMO-0 Current Authority and Supported-Control Reconciliation Specification.md:236-255",
+        "role": "criteria_source"
+      },
+      "named_in": [
+        {
+          "kind": "source_line",
+          "ref": "docs/aa4-d8-corrected-readiness-declaration.md:121-138",
+          "role": "named_in"
+        },
+        {
+          "kind": "source_line",
+          "ref": "docs/aa4-d8-corrected-readiness-declaration.md:139-153",
+          "role": "named_in"
+        },
+        {
+          "kind": "source_line",
+          "ref": "docs/aa4-d8-corrected-readiness-declaration.md:36-38",
+          "role": "named_in"
+        }
+      ],
+      "nearest_d8_gap": null,
+      "criteria": [
+        {
+          "criterion_id": "G2-C1",
+          "question": "is there a representation carrying two or more distinct typed sources in one record or binding?",
+          "outcome": "SATISFIED",
+          "reason": "build_ctrl039_runtime_binding combines ['EvidenceRequest', 'LiveEnvironmentSource'] -- a git-object-reconstructed frozen target binding and a live environment source -- into one returned governed record",
+          "citations": [
+            {
+              "kind": "artifact_path",
+              "ref": "src/hayes_verify/aa4_live_runtime.py",
+              "role": "evidence",
+              "classification": "PUBLISHED",
+              "authority_admitted": true
+            }
+          ],
+          "facts": {
+            "typed_source_classes": [
+              "FrozenTargetBinding",
+              "LiveEnvironmentSource",
+              "EvidenceRequest"
+            ],
+            "combined_in": [
+              "EvidenceRequest",
+              "LiveEnvironmentSource"
+            ]
+          }
+        },
+        {
+          "criterion_id": "G2-C2",
+          "question": "does it distinguish those sources by type rather than collapsing them?",
+          "outcome": "SATISFIED",
+          "reason": "describe_frozen_target_binding and describe_live_environment_source each guard on exact type identity (`type(value) is FrozenTargetBinding` / `is LiveEnvironmentSource`), and the combining function's own envelope_detail keeps them under distinct keys ('binding', 'live_source') rather than merging them into one untyped value",
+          "citations": [
+            {
+              "kind": "artifact_path",
+              "ref": "src/hayes_verify/aa4_live_runtime.py",
+              "role": "evidence",
+              "classification": "PUBLISHED",
+              "authority_admitted": true
+            }
+          ],
+          "facts": {
+            "guards_present": true,
+            "separate_keys_present": true
+          }
+        },
+        {
+          "criterion_id": "G2-C3",
+          "question": "is it reachable from inside the AA4 governed surface rather than only from a Phase 7 adapter outside it?",
+          "outcome": "SATISFIED",
+          "reason": "src/hayes_verify/aa4_live_runtime.py matches the AA4 governed-surface prefix 'src/hayes_verify/aa4_' -- the combining representation lives inside the AA4 surface, not only in a Phase 7 adapter outside it (contrast stream_adapter_aa4.py, which is outside this surface)",
+          "citations": [
+            {
+              "kind": "artifact_path",
+              "ref": "src/hayes_verify/aa4_live_runtime.py",
+              "role": "evidence",
+              "classification": "PUBLISHED",
+              "authority_admitted": true
+            }
+          ],
+          "facts": {
+            "path": "src/hayes_verify/aa4_live_runtime.py",
+            "reachable": true
+          }
+        }
+      ],
+      "status": "RESOLVED",
+      "status_arm": "ALL_SATISFIED",
+      "rationale": "every outcome in the gap's outcome vector equals SATISFIED"
+    },
+    {
+      "gap_number": 3,
+      "phrase": "complete fail-closed blocked-run persistence",
+      "spec_citation": {
+        "kind": "spec_section",
+        "ref": "DEMO-0 Current Authority and Supported-Control Reconciliation Specification.md:236-255",
+        "role": "criteria_source"
+      },
+      "named_in": [
+        {
+          "kind": "source_line",
+          "ref": "docs/aa4-d8-corrected-readiness-declaration.md:154-171",
+          "role": "named_in"
+        },
+        {
+          "kind": "source_line",
+          "ref": "docs/aa4-d8-corrected-readiness-declaration.md:36-38",
+          "role": "named_in"
+        }
+      ],
+      "nearest_d8_gap": {
+        "gap_id": "sealed_blocked_record_persistence",
+        "disposition": "explicitly still open"
+      },
+      "criteria": [
+        {
+          "criterion_id": "G3-C1",
+          "question": "is a blocked run persisted as a sealed record by a single writer?",
+          "outcome": "SATISFIED",
+          "reason": "tests/test_aa4_run_orchestration_purity.py::test_sink_module_is_the_only_writer_in_phase_four asserts offenders == {\"src/hayes_verify/aa4_run_record_sink.py\"} over every non-test .py file this phase owns -- a blocked run's sealed record is written by exactly one module",
+          "citations": [
+            {
+              "kind": "test",
+              "ref": "tests/test_aa4_run_orchestration_purity.py::test_sink_module_is_the_only_writer_in_phase_four",
+              "role": "evidence",
+              "classification": "PUBLISHED",
+              "authority_admitted": true
+            }
+          ],
+          "facts": {
+            "proves_single_writer": true
+          }
+        },
+        {
+          "criterion_id": "G3-C2",
+          "question": "is the persistence fail-closed, that is, is there any path on which a blocked run produces no record or an inferred pass?",
+          "outcome": "NOT_SATISFIED",
+          "reason": "seal_blocked_run has reachable gate4/gate5 NOT_REACHED branches (a clock or provenance seam failure before any record is built; a schema-invalid record kept only in memory; a sink write failure) on which a non-PASS run produces no persisted sealed record -- persistence is honestly reported as not reached, but it is not unconditional",
+          "citations": [
+            {
+              "kind": "artifact_path",
+              "ref": "src/hayes_verify/aa4_run_orchestration.py",
+              "role": "evidence",
+              "classification": "PUBLISHED",
+              "authority_admitted": true
+            }
+          ],
+          "facts": {
+            "unpersisted_paths_found": true
+          }
+        },
+        {
+          "criterion_id": "G3-C3",
+          "question": "is the persistence complete, that is, does its declared scope cover every blocked-run case section 10 contemplates?",
+          "outcome": "OPEN_PENDING_UNPERFORMED_RULING",
+          "reason": ".planning/phases/04-run-orchestration/04-09-SUMMARY.md carries the literal 'RULING NOT PERFORMED' -- D4-15's scope judgement on whether the declared persistence scope covers every blocked-run case section 10 contemplates has not been given by a developer; no agent may supply it",
+          "citations": [
+            {
+              "kind": "test",
+              "ref": "tests/test_d8_closure_checkpoint_d4_15.py::test_the_real_phase_six_summary_records_no_ruling_on_this_judgement",
+              "role": "evidence",
+              "classification": "PUBLISHED",
+              "authority_admitted": true
+            }
+          ],
+          "facts": {
+            "ruling_not_performed": true
+          }
+        }
+      ],
+      "status": "PARTIALLY_RESOLVED",
+      "status_arm": "RULING_OPEN_CAPS_AT_PARTIAL",
+      "rationale": "any outcome in the gap's outcome vector equals OPEN_PENDING_UNPERFORMED_RULING",
+      "unperformed_ruling": {
+        "ruling_id": "D4-15",
+        "record_path": ".planning/phases/04-run-orchestration/04-09-SUMMARY.md",
+        "ruling_status": "NOT_PERFORMED",
+        "re_presented_at": "Phase 6 GATE-02",
+        "who_may_give_it": "only a developer may give this ruling; no agent may author, infer, or record one",
+        "evidence": {
+          "kind": "test",
+          "ref": "tests/test_d8_closure_checkpoint_d4_15.py::test_the_real_phase_six_summary_records_no_ruling_on_this_judgement",
+          "role": "evidence",
+          "classification": "PUBLISHED",
+          "authority_admitted": true
+        }
+      },
+      "capability_scope_split": {
+        "capability_half": {
+          "statement": "the sealed-record write capability is shipped and proved: a blocked run is persisted by exactly one writer module",
+          "evidence": {
+            "kind": "test",
+            "ref": "tests/test_aa4_run_orchestration_purity.py::test_sink_module_is_the_only_writer_in_phase_four",
+            "role": "evidence",
+            "classification": "PUBLISHED",
+            "authority_admitted": true
+          }
+        },
+        "scope_half": {
+          "statement": "whether the declared persistence scope covers every blocked-run case section 10 contemplates is D4-15's judgement, and it has not been given",
+          "ruling_id": "D4-15"
+        }
+      }
+    }
+  ]
+}

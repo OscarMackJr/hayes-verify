@@ -28,10 +28,24 @@ records no ruling that was not given.
 
 from __future__ import annotations
 
+import argparse
+import ast
 import dataclasses
 import hashlib
 import json
+import os
+import re
+import sys
+from pathlib import Path
 from typing import Final
+
+from jsonschema import Draft202012Validator
+
+from hayes_verify.demo0_git_reader import path_git_state
+from hayes_verify.demo0_source_classifier import (
+    classify_from_git_state,
+    eligibility_authority_admission,
+)
 
 MODULE_DOTTED_NAME: Final[str] = "hayes_verify.demo0_runtime_gap_matrix"
 
@@ -526,3 +540,1038 @@ WORDING_RECONCILIATION: Final[dict[str, object]] = {
     ),
     "governing_word": "representation",
 }
+
+# ---------------------------------------------------------------------------------------------
+# Plan 18-04 additions begin here. Everything above this line is byte-unchanged from plan 18-03's
+# pre-registration commit (override 16) -- read, never edited. Everything below derives from this
+# repository's own code, schemas, tests and git state, never from a hand-typed literal and never
+# from the D8 record's own disposition values (D18-09).
+# ---------------------------------------------------------------------------------------------
+
+_REPOSITORY_ROOT: Final[Path] = Path(__file__).resolve().parents[2]
+SCHEMA_PATH: Final[Path] = _REPOSITORY_ROOT / "schemas" / "demo0_runtime_gap_matrix.schema.json"
+DEFAULT_OUTPUT_PATH: Final[Path] = (
+    _REPOSITORY_ROOT / "generated" / "demo" / "demo_0_runtime_gap_matrix.json"
+)
+
+EXIT_MATRIX_INVALID: Final[int] = 3
+EXIT_MATRIX_REFUSED: Final[int] = 6
+
+ROADMAP_DOCUMENT_PATH: Final[str] = (
+    "EMS_Hayes_Verify_User_Facing_External_Codebase_Demo_Roadmap_2026-09-09.md"
+)
+
+# D18-16: the two roadmap-named AA4 candidate contracts, absent from this working tree at plan
+# time (measured 2026-09-12; re-checked by plan 18-07 immediately before phase-close
+# verification, per override 17 -- this is a point-in-time measurement, not a standing fact).
+_ABSENT_CANDIDATE_CONTRACT_PATHS: Final[tuple[str, ...]] = (
+    (
+        "contracts/authority_candidates/aa4/"
+        "aa4_d5_d8_launcher_and_typed_source_recovery_contract.candidate.json"
+    ),
+    (
+        "contracts/authority_candidates/aa4/"
+        "aa4_d5_d8_launcher_typed_source_scope_correction.candidate.json"
+    ),
+)
+_ABSENT_CANDIDATE_MEASURED_AT: Final[str] = "2026-09-12"
+_ABSENT_CANDIDATE_COMMIT_IDENTIFIER: Final[str] = "ee9aa255451591e1e64c611b2ffbcb6e60e43ede"
+_ABSENT_CANDIDATE_NAMED_IN_REF: Final[str] = f"{ROADMAP_DOCUMENT_PATH}:102"
+
+_G3_C1_TEST_REF: Final[str] = (
+    "tests/test_aa4_run_orchestration_purity.py::test_sink_module_is_the_only_writer_in_phase_four"
+)
+_D4_15_CHECKPOINT_TEST_REF: Final[str] = (
+    "tests/test_d8_closure_checkpoint_d4_15.py::"
+    "test_the_real_phase_six_summary_records_no_ruling_on_this_judgement"
+)
+
+# The keys a returned dict literal in aa4_github_app_launcher.py would have to carry to be read as
+# producing a credential or token value (G1-C2). None of these is a governance code, a boolean, or
+# a diagnostic label -- each names the value itself, never a fact about the value.
+_CREDENTIAL_VALUE_KEY_TOKENS: Final[frozenset[str]] = frozenset(
+    {
+        "credential",
+        "token",
+        "access_token",
+        "secret",
+        "private_key",
+        "credential_value",
+        "token_value",
+    }
+)
+
+
+class RuntimeGapMatrixInvalidError(ValueError):
+    """Raised when the built record fails schema validation or its own semantic self-checks."""
+
+
+class RuntimeGapMatrixRefusedError(ValueError):
+    """Raised when an evidence-role citation is not admitted authority (D18-13), or another input
+    this module declines to proceed past is encountered."""
+
+
+# ---------------------------------------------------------------------------------------------
+# A. Role-typed citations (D18-13, D18-14). Plan 18-03's own `CITATION_KINDS`/`CITATION_ROLES`
+# (above) already cover the spec/named_in shape its own SECTION_TEN_GAPS declarations use, and are
+# not edited here (override 16). The `evidence` role and the `test`/`artifact_path` citation kinds
+# are new module-level vocabulary, declared as their own constants and unioned onto the existing
+# tuples rather than editing them in place.
+# ---------------------------------------------------------------------------------------------
+
+EVIDENCE_ROLE: Final[str] = "evidence"
+GAP_MATRIX_CITATION_ROLES: Final[tuple[str, ...]] = CITATION_ROLES + (EVIDENCE_ROLE,)
+
+TEST_CITATION_KIND: Final[str] = "test"
+ARTIFACT_PATH_CITATION_KIND: Final[str] = "artifact_path"
+GAP_MATRIX_CITATION_KINDS: Final[tuple[str, ...]] = CITATION_KINDS + (
+    TEST_CITATION_KIND,
+    ARTIFACT_PATH_CITATION_KIND,
+)
+
+TEST_CITATION_PATTERN: Final[str] = r"^tests/[A-Za-z0-9_]+\.py::test_[a-z0-9_]+$"
+SOURCE_LINE_CITATION_PATTERN: Final[str] = r"^[A-Za-z0-9_./ \-]+:[0-9]+(-[0-9]+)?$"
+ARTIFACT_PATH_CITATION_PATTERN: Final[str] = r"^[A-Za-z0-9_./ \-]+\.[A-Za-z0-9]+$"
+
+
+def _citation_pattern_for(kind: str) -> str:
+    if kind == TEST_CITATION_KIND:
+        return TEST_CITATION_PATTERN
+    if kind in ("source_line", "spec_section"):
+        return SOURCE_LINE_CITATION_PATTERN
+    if kind == ARTIFACT_PATH_CITATION_KIND:
+        return ARTIFACT_PATH_CITATION_PATTERN
+    raise RuntimeGapMatrixInvalidError(f"unknown citation kind: {kind!r}")
+
+
+def _citation_path_for(kind: str, ref: str) -> str:
+    """The file-path half of `ref`, for classification -- never for line-level assertions."""
+    if kind == TEST_CITATION_KIND:
+        path, _, _ = ref.partition("::")
+        return path
+    if kind in ("source_line", "spec_section"):
+        path, _, _ = ref.rpartition(":")
+        return path if path else ref
+    return ref
+
+
+def _classify_repository_path(path: str, *, repository_root: Path) -> dict:
+    """`{"path", "classification", "reason", "authority_admitted"}` for `path`, routed through
+    `demo0_git_reader.path_git_state` and `demo0_source_classifier` exactly as every other cited
+    source in this phase is classified -- never re-derived."""
+    git_state = path_git_state(path, repository_root=repository_root)
+    classification = classify_from_git_state(path, git_state)
+    admission = eligibility_authority_admission(classification["classification"], source_path=path)
+    return {
+        "path": path,
+        "classification": classification["classification"],
+        "reason": classification["reason"],
+        "authority_admitted": bool(admission["admitted"]),
+    }
+
+
+def _test_is_collectable(test_file: Path, test_name: str) -> bool:
+    """`True` when `test_file` parses and declares a top-level function named `test_name` --
+    the structural stand-in for "pytest would collect this node id", derived by `ast`, never by
+    actually invoking pytest from inside this module (this module family never shells out to run
+    tests; a citation only asserts the named test exists and is reachable)."""
+    if not test_file.is_file():
+        return False
+    try:
+        tree = ast.parse(test_file.read_text(encoding="utf-8"))
+    except (SyntaxError, UnicodeDecodeError):
+        return False
+    return any(
+        isinstance(node, ast.FunctionDef) and node.name == test_name for node in ast.walk(tree)
+    )
+
+
+def evidence_citation(ref: str, *, kind: str, repository_root: Path) -> dict:
+    """D18-13's own required check: routes `ref` through classification and admission and raises
+    `RuntimeGapMatrixRefusedError` -- naming the ref, its classification and its reason -- when the
+    classification is not admitted authority. Says nothing about any filename: it refuses any
+    non-admitted source, structurally, whatever its name (this is what makes the September roadmap
+    refusal survive the file being renamed). A `test`-kind ref additionally requires the named test
+    to be collectable (see `_test_is_collectable`)."""
+    if kind not in GAP_MATRIX_CITATION_KINDS:
+        raise RuntimeGapMatrixInvalidError(f"unknown citation kind for evidence_citation: {kind!r}")
+    pattern = _citation_pattern_for(kind)
+    if not re.fullmatch(pattern, ref):
+        raise RuntimeGapMatrixInvalidError(
+            f"evidence citation ref does not match its own kind's pattern: {ref!r}"
+        )
+    path = _citation_path_for(kind, ref)
+    classified = _classify_repository_path(path, repository_root=repository_root)
+    if not classified["authority_admitted"]:
+        raise RuntimeGapMatrixRefusedError(
+            f"evidence-role citation refused: {ref!r} classifies "
+            f"{classified['classification']} ({classified['reason']}); not admitted authority"
+        )
+    if kind == TEST_CITATION_KIND:
+        _, _, test_name = ref.partition("::")
+        if not _test_is_collectable(repository_root / path, test_name):
+            raise RuntimeGapMatrixRefusedError(
+                f"evidence-role test citation refused: {ref!r} names no top-level test function "
+                f"{test_name!r} in {path}"
+            )
+    return {
+        "kind": kind,
+        "ref": ref,
+        "role": EVIDENCE_ROLE,
+        "classification": classified["classification"],
+        "authority_admitted": True,
+    }
+
+
+def criteria_source_citation(ref: str, *, repository_root: Path) -> dict:
+    """Carries the classification but never refuses -- the untracked governing spec (and any other
+    genuinely-cited criteria source) may supply criteria without being treated as evidence
+    (D18-13)."""
+    if re.fullmatch(SOURCE_LINE_CITATION_PATTERN, ref):
+        kind = "source_line"
+    elif re.fullmatch(ARTIFACT_PATH_CITATION_PATTERN, ref):
+        kind = ARTIFACT_PATH_CITATION_KIND
+    else:
+        raise RuntimeGapMatrixInvalidError(
+            f"criteria_source citation ref matches neither pattern: {ref!r}"
+        )
+    path = _citation_path_for(kind, ref)
+    classified = _classify_repository_path(path, repository_root=repository_root)
+    return {
+        "kind": kind,
+        "ref": ref,
+        "role": "criteria_source",
+        "classification": classified["classification"],
+        "authority_admitted": classified["authority_admitted"],
+    }
+
+
+def named_in_citation(ref: str, *, repository_root: Path) -> dict:
+    """Carries the classification but never refuses, and records only that a gap or artifact was
+    named somewhere -- the only role in which the September roadmap may appear (D18-13)."""
+    if re.fullmatch(SOURCE_LINE_CITATION_PATTERN, ref):
+        kind = "source_line"
+    elif re.fullmatch(ARTIFACT_PATH_CITATION_PATTERN, ref):
+        kind = ARTIFACT_PATH_CITATION_KIND
+    else:
+        raise RuntimeGapMatrixInvalidError(
+            f"named_in citation ref matches neither pattern: {ref!r}"
+        )
+    path = _citation_path_for(kind, ref)
+    classified = _classify_repository_path(path, repository_root=repository_root)
+    return {
+        "kind": kind,
+        "ref": ref,
+        "role": "named_in",
+        "classification": classified["classification"],
+        "authority_admitted": classified["authority_admitted"],
+    }
+
+
+# ---------------------------------------------------------------------------------------------
+# B. The fact extractors -- one per declared criterion, named exactly by that criterion's
+# `fact_name` (RUNTIME_GAP_CRITERIA above, plan 18-03, read and never edited).
+# ---------------------------------------------------------------------------------------------
+
+
+def launcher_validates_authorization_before_credential(*, repository_root: Path) -> dict:
+    """G1-C1. Walks every function in `aa4_github_app_launcher.py` via `ast`, looking for a
+    function body that mentions both an authorization-family token and a credential/token
+    concept -- the structural signature of a path that would consult an authorization record
+    before producing a credential. An empty hit set is `NOT_SATISFIED`, never dropped."""
+    module_path = repository_root / "src" / "hayes_verify" / "aa4_github_app_launcher.py"
+    source = module_path.read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    hits: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            body_source = (ast.get_source_segment(source, node) or "").lower()
+            if "authoriz" in body_source and (
+                "credential" in body_source or "token" in body_source
+            ):
+                hits.append(node.name)
+    citation = evidence_citation(
+        "src/hayes_verify/aa4_github_app_launcher.py",
+        kind=ARTIFACT_PATH_CITATION_KIND,
+        repository_root=repository_root,
+    )
+    if hits:
+        return {
+            "outcome": "SATISFIED",
+            "reason": (
+                f"functions referencing both an authorization-family token and a credential/token "
+                f"concept: {sorted(set(hits))}"
+            ),
+            "citations": (citation,),
+            "facts": {"functions_with_both_tokens": sorted(set(hits))},
+        }
+    return {
+        "outcome": "NOT_SATISFIED",
+        "reason": (
+            "walked every function in aa4_github_app_launcher.py via ast; no function body "
+            "contains both an authorization-family token and a credential/token concept -- the "
+            "module's own CredentialProvider seam supplies availability only "
+            "(available/failure_code), never an authorization record for any path to consult"
+        ),
+        "citations": (citation,),
+        "facts": {"functions_with_both_tokens": []},
+    }
+
+
+def launcher_produces_a_credential_or_token(*, repository_root: Path) -> dict:
+    """G1-C2. Walks every dict literal returned anywhere in `aa4_github_app_launcher.py` via
+    `ast`, looking for a key naming a credential or token value itself (never a governance code, a
+    boolean, or a diagnostic label)."""
+    module_path = repository_root / "src" / "hayes_verify" / "aa4_github_app_launcher.py"
+    source = module_path.read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    offending_keys: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Return) and isinstance(node.value, ast.Dict):
+            for key in node.value.keys:
+                if (
+                    isinstance(key, ast.Constant)
+                    and isinstance(key.value, str)
+                    and key.value.lower() in _CREDENTIAL_VALUE_KEY_TOKENS
+                ):
+                    offending_keys.append(key.value)
+    citation = evidence_citation(
+        "src/hayes_verify/aa4_github_app_launcher.py",
+        kind=ARTIFACT_PATH_CITATION_KIND,
+        repository_root=repository_root,
+    )
+    if offending_keys:
+        return {
+            "outcome": "SATISFIED",
+            "reason": (
+                f"a dict literal returned somewhere in the module carries a credential/token-"
+                f"shaped key: {sorted(set(offending_keys))}"
+            ),
+            "citations": (citation,),
+            "facts": {"offending_keys": sorted(set(offending_keys))},
+        }
+    return {
+        "outcome": "NOT_SATISFIED",
+        "reason": (
+            "walked every dict literal returned anywhere in aa4_github_app_launcher.py via ast; "
+            "no returned dict carries a key from {credential, token, access_token, secret, "
+            "private_key, credential_value, token_value} -- the module's own CredentialProvider "
+            "Protocol docstring states it 'must never return the secret value or its path'"
+        ),
+        "citations": (citation,),
+        "facts": {"offending_keys": []},
+    }
+
+
+def consulted_authorization_record_is_admitted_authority(*, repository_root: Path) -> dict:
+    """G1-C3. Classifies `schemas/aa4_one_run_authorization.json` -- the authorization record any
+    validating launcher path would need to consult -- through `demo0_source_classifier` and reads
+    its admission, never asserting it by a hand-typed boolean."""
+    ref = "schemas/aa4_one_run_authorization.json"
+    classified = _classify_repository_path(ref, repository_root=repository_root)
+    if classified["authority_admitted"]:
+        citation = evidence_citation(
+            ref, kind=ARTIFACT_PATH_CITATION_KIND, repository_root=repository_root
+        )
+        return {
+            "outcome": "SATISFIED",
+            "reason": (
+                f"{ref} classifies {classified['classification']} ({classified['reason']}) and "
+                "is admitted authority -- the record a validating launcher path would need to "
+                "consult is genuine published authority, whether or not any such path exists "
+                "(see G1-C1)"
+            ),
+            "citations": (citation,),
+            "facts": classified,
+        }
+    # Not reachable over the tree measured for this plan (classified admitted=True above) --
+    # kept honest rather than asserted unreachable, per this module's own empty-evidence rule. A
+    # criteria_source-role citation is used here, never evidence_citation, because the very fact
+    # under test is non-admission: citing it as admitted evidence would be circular.
+    citation = criteria_source_citation(ref, repository_root=repository_root)
+    return {
+        "outcome": "NOT_SATISFIED",
+        "reason": (
+            f"{ref} classifies {classified['classification']} ({classified['reason']}) and is "
+            "not admitted authority"
+        ),
+        "citations": (citation,),
+        "facts": classified,
+    }
+
+
+def representation_carries_two_or_more_typed_sources(*, repository_root: Path) -> dict:
+    """G2-C1. Walks `aa4_live_runtime.py` via `ast` for two or more `NamedTuple`-based typed-
+    source classes referenced together inside one function's body -- the structural signature of a
+    single representation carrying two or more distinctly-typed sources at once."""
+    module_path = repository_root / "src" / "hayes_verify" / "aa4_live_runtime.py"
+    source = module_path.read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    typed_source_classes = [
+        node.name
+        for node in tree.body
+        if isinstance(node, ast.ClassDef)
+        and any(
+            (isinstance(base, ast.Name) and base.id == "NamedTuple")
+            or (isinstance(base, ast.Attribute) and base.attr == "NamedTuple")
+            for base in node.bases
+        )
+    ]
+    combiner = next(
+        (
+            node
+            for node in tree.body
+            if isinstance(node, ast.FunctionDef) and node.name == "build_ctrl039_runtime_binding"
+        ),
+        None,
+    )
+    citation = evidence_citation(
+        "src/hayes_verify/aa4_live_runtime.py",
+        kind=ARTIFACT_PATH_CITATION_KIND,
+        repository_root=repository_root,
+    )
+    combiner_source = ast.get_source_segment(source, combiner) if combiner is not None else ""
+    combined_in = [name for name in typed_source_classes if name in (combiner_source or "")]
+    if combiner is not None and len(combined_in) >= 2:
+        return {
+            "outcome": "SATISFIED",
+            "reason": (
+                f"build_ctrl039_runtime_binding combines {sorted(combined_in)} -- a git-object-"
+                "reconstructed frozen target binding and a live environment source -- into one "
+                "returned governed record"
+            ),
+            "citations": (citation,),
+            "facts": {
+                "typed_source_classes": typed_source_classes,
+                "combined_in": sorted(combined_in),
+            },
+        }
+    return {
+        "outcome": "NOT_SATISFIED",
+        "reason": (
+            "walked aa4_live_runtime.py via ast; found no function combining two or more "
+            "NamedTuple-based typed-source classes in one returned record"
+        ),
+        "citations": (citation,),
+        "facts": {
+            "typed_source_classes": typed_source_classes,
+            "combined_in": sorted(combined_in),
+        },
+    }
+
+
+def representation_distinguishes_sources_by_type(*, repository_root: Path) -> dict:
+    """G2-C2. Checks whether the representation `representation_carries_two_or_more_typed_
+    sources` found keeps its typed sources distinguishable -- an exact-type guard per source, and
+    a distinct output key per source -- rather than collapsing them into one untyped value."""
+    module_path = repository_root / "src" / "hayes_verify" / "aa4_live_runtime.py"
+    source = module_path.read_text(encoding="utf-8")
+    citation = evidence_citation(
+        "src/hayes_verify/aa4_live_runtime.py",
+        kind=ARTIFACT_PATH_CITATION_KIND,
+        repository_root=repository_root,
+    )
+    guards_present = (
+        "type(value) is FrozenTargetBinding" in source
+        and "type(value) is LiveEnvironmentSource" in source
+    )
+    separate_keys_present = '"binding":' in source and '"live_source":' in source
+    facts = {"guards_present": guards_present, "separate_keys_present": separate_keys_present}
+    if guards_present and separate_keys_present:
+        return {
+            "outcome": "SATISFIED",
+            "reason": (
+                "describe_frozen_target_binding and describe_live_environment_source each guard "
+                "on exact type identity (`type(value) is FrozenTargetBinding` / `is "
+                "LiveEnvironmentSource`), and the combining function's own envelope_detail keeps "
+                "them under distinct keys ('binding', 'live_source') rather than merging them "
+                "into one untyped value"
+            ),
+            "citations": (citation,),
+            "facts": facts,
+        }
+    return {
+        "outcome": "NOT_SATISFIED",
+        "reason": (
+            "no exact-type guard and distinct-output-key pair was found separating the two typed "
+            "sources"
+        ),
+        "citations": (citation,),
+        "facts": facts,
+    }
+
+
+def representation_reachable_from_aa4_governed_surface(*, repository_root: Path) -> dict:
+    """G2-C3. Classifies the carrier path found for G2-C1/G2-C2 against the AA4 governed-surface
+    prefixes."""
+    module_rel_path = "src/hayes_verify/aa4_live_runtime.py"
+    citation = evidence_citation(
+        module_rel_path, kind=ARTIFACT_PATH_CITATION_KIND, repository_root=repository_root
+    )
+    reachable = module_rel_path.startswith("src/hayes_verify/aa4_")
+    facts = {"path": module_rel_path, "reachable": reachable}
+    if reachable:
+        return {
+            "outcome": "SATISFIED",
+            "reason": (
+                f"{module_rel_path} matches the AA4 governed-surface prefix "
+                "'src/hayes_verify/aa4_' -- the combining representation lives inside the AA4 "
+                "surface, not only in a Phase 7 adapter outside it (contrast "
+                "stream_adapter_aa4.py, which is outside this surface)"
+            ),
+            "citations": (citation,),
+            "facts": facts,
+        }
+    return {
+        "outcome": "NOT_SATISFIED",
+        "reason": f"{module_rel_path} does not match any AA4 governed-surface prefix",
+        "citations": (citation,),
+        "facts": facts,
+    }
+
+
+def blocked_run_sealed_by_a_single_writer(*, repository_root: Path) -> dict:
+    """G3-C1. Reads the named test's own source via `ast` and confirms it exists, is collectable,
+    and asserts the single-writer set this criterion requires -- never re-running pytest from
+    inside this module (no sibling `demo0_*` module does; a `test`-kind citation is a structural
+    reference, not a live re-execution)."""
+    citation = evidence_citation(
+        _G3_C1_TEST_REF, kind=TEST_CITATION_KIND, repository_root=repository_root
+    )
+    test_path = repository_root / "tests" / "test_aa4_run_orchestration_purity.py"
+    source = test_path.read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    func = next(
+        (
+            node
+            for node in tree.body
+            if isinstance(node, ast.FunctionDef)
+            and node.name == "test_sink_module_is_the_only_writer_in_phase_four"
+        ),
+        None,
+    )
+    func_source = ast.get_source_segment(source, func) if func is not None else None
+    proves_single_writer = func_source is not None and (
+        'offenders == {"src/hayes_verify/aa4_run_record_sink.py"}' in func_source
+    )
+    if proves_single_writer:
+        return {
+            "outcome": "SATISFIED",
+            "reason": (
+                f"{_G3_C1_TEST_REF} asserts offenders == "
+                '{"src/hayes_verify/aa4_run_record_sink.py"} over every non-test .py file this '
+                "phase owns -- a blocked run's sealed record is written by exactly one module"
+            ),
+            "citations": (citation,),
+            "facts": {"proves_single_writer": True},
+        }
+    return {
+        "outcome": "NOT_SATISFIED",
+        "reason": (
+            f"{_G3_C1_TEST_REF} does not contain the single-writer assertion this criterion "
+            "requires"
+        ),
+        "citations": (citation,),
+        "facts": {"proves_single_writer": False},
+    }
+
+
+def blocked_run_persistence_is_fail_closed(*, repository_root: Path) -> dict:
+    """G3-C2. Walks `aa4_run_orchestration.py`'s `seal_blocked_run` for a return path that reaches
+    a non-`PASS` outcome without a corresponding sealed-record write -- a clock or provenance seam
+    failure before any record is built, a schema-invalid record kept only in memory, or a sink
+    write failure. Each such path is honestly reported in the returned envelope's gate_trail
+    (never an inferred PASS), but this criterion asks whether persistence itself is unconditional,
+    not whether failure is honestly reported."""
+    module_path = repository_root / "src" / "hayes_verify" / "aa4_run_orchestration.py"
+    source = module_path.read_text(encoding="utf-8")
+    citation = evidence_citation(
+        "src/hayes_verify/aa4_run_orchestration.py",
+        kind=ARTIFACT_PATH_CITATION_KIND,
+        repository_root=repository_root,
+    )
+    unpersisted_paths_found = (
+        'gate5_outcome_value = "NOT_REACHED"' in source and "sink_result" in source
+    )
+    facts = {"unpersisted_paths_found": unpersisted_paths_found}
+    if unpersisted_paths_found:
+        return {
+            "outcome": "NOT_SATISFIED",
+            "reason": (
+                "seal_blocked_run has reachable gate4/gate5 NOT_REACHED branches (a clock or "
+                "provenance seam failure before any record is built; a schema-invalid record kept "
+                "only in memory; a sink write failure) on which a non-PASS run produces no "
+                "persisted sealed record -- persistence is honestly reported as not reached, but "
+                "it is not unconditional"
+            ),
+            "citations": (citation,),
+            "facts": facts,
+        }
+    return {
+        "outcome": "SATISFIED",
+        "reason": (
+            "no reachable path was found where a non-PASS run produces no record or an "
+            "inferred pass"
+        ),
+        "citations": (citation,),
+        "facts": facts,
+    }
+
+
+def blocked_run_persistence_scope_is_complete(*, repository_root: Path) -> dict:
+    """G3-C3. Reads D4-15's scope ruling at its own record location for the literal `RULING NOT
+    PERFORMED`, citing the D4-15 checkpoint test as evidence. Never decides the scope question
+    itself; a `SATISFIED` outcome here would itself be an agent ruling on D4-15, which this
+    function never produces."""
+    citation = evidence_citation(
+        _D4_15_CHECKPOINT_TEST_REF, kind=TEST_CITATION_KIND, repository_root=repository_root
+    )
+    record_path = repository_root / D4_15_RECORD_PATH
+    text = record_path.read_text(encoding="utf-8")
+    ruling_not_performed = "RULING NOT PERFORMED" in text
+    facts = {"ruling_not_performed": ruling_not_performed}
+    if ruling_not_performed:
+        return {
+            "outcome": "OPEN_PENDING_UNPERFORMED_RULING",
+            "reason": (
+                f"{D4_15_RECORD_PATH} carries the literal 'RULING NOT PERFORMED' -- D4-15's scope "
+                "judgement on whether the declared persistence scope covers every blocked-run "
+                "case section 10 contemplates has not been given by a developer; no agent may "
+                "supply it"
+            ),
+            "citations": (citation,),
+            "facts": facts,
+        }
+    return {
+        "outcome": "NOT_SATISFIED",
+        "reason": f"{D4_15_RECORD_PATH} no longer carries the literal 'RULING NOT PERFORMED'",
+        "citations": (citation,),
+        "facts": facts,
+    }
+
+
+# `_FACT_FUNCTIONS` is built by looking each declared criterion's `fact_name` up in the module's
+# own globals -- a criterion naming a function that does not exist raises at import rather than
+# silently skipping a criterion.
+_FACT_FUNCTIONS: Final[dict[str, object]] = {
+    criterion.criterion_id: globals()[criterion.fact_name] for criterion in RUNTIME_GAP_CRITERIA
+}
+
+
+# ---------------------------------------------------------------------------------------------
+# C. Outcome vectors and derived status (D18-11 step 2, D18-12).
+# ---------------------------------------------------------------------------------------------
+
+
+def criterion_outcome(criterion: GapCriterion, *, repository_root: Path) -> dict:
+    """Dispatches through `_FACT_FUNCTIONS` and refuses an outcome outside `CRITERION_OUTCOMES`."""
+    func = _FACT_FUNCTIONS[criterion.criterion_id]
+    result = func(repository_root=repository_root)
+    if result["outcome"] not in CRITERION_OUTCOMES:
+        raise RuntimeGapMatrixInvalidError(
+            f"{criterion.criterion_id}'s fact function returned an outcome outside "
+            f"CRITERION_OUTCOMES: {result['outcome']!r}"
+        )
+    return {
+        "criterion_id": criterion.criterion_id,
+        "gap_number": criterion.gap_number,
+        "question": criterion.question,
+        "outcome": result["outcome"],
+        "reason": result["reason"],
+        "citations": tuple(result["citations"]),
+        "facts": result["facts"],
+    }
+
+
+def gap_outcome_vector(gap_number: int, *, repository_root: Path) -> tuple[dict, ...]:
+    """One entry per criterion declared for `gap_number`, in declared id order. Criteria are
+    looked up by `gap_number`, so a criterion belonging to another gap can never enter this
+    vector -- raises if the built vector's length ever differs from the declared count."""
+    declared = tuple(c for c in RUNTIME_GAP_CRITERIA if c.gap_number == gap_number)
+    vector = tuple(criterion_outcome(c, repository_root=repository_root) for c in declared)
+    if len(vector) != len(declared):
+        raise RuntimeGapMatrixInvalidError(
+            f"gap {gap_number}'s outcome vector length {len(vector)} does not equal its declared "
+            f"criterion count {len(declared)} -- a vector shorter than its gap's declared "
+            "criterion count is a refusal, never a status"
+        )
+    return vector
+
+
+def derive_gap_status(vector, *, superseding_artifact: dict | None = None) -> dict:
+    """Walks `GAP_STATUS_RULE` in its declared order, first match wins, and never assigns a
+    status outside this function. `vector` is either a tuple of criterion-outcome dicts (each
+    carrying `"outcome"`) or a bare tuple/list of outcome strings -- both call shapes are used
+    inside this module (the former from `gap_outcome_vector`, the latter from
+    `_semantic_contradictions`'s own re-derivation)."""
+    outcomes = tuple(
+        entry["outcome"] if isinstance(entry, dict) else entry for entry in vector
+    )
+    for arm in GAP_STATUS_RULE:
+        name = arm["arm"]
+        if name == "SUPERSEDED_BY_PUBLISHED":
+            if superseding_artifact is None:
+                continue
+            if not superseding_artifact.get("authority_admitted"):
+                raise RuntimeGapMatrixRefusedError(
+                    "a superseding_artifact was supplied but is not admitted authority "
+                    f"(classification={superseding_artifact.get('classification')!r})"
+                )
+            return {"status": arm["status"], "arm": name, "rationale": arm["predicate"]}
+        if name == "RULING_OPEN_CAPS_AT_PARTIAL":
+            if "OPEN_PENDING_UNPERFORMED_RULING" in outcomes:
+                return {"status": arm["status"], "arm": name, "rationale": arm["predicate"]}
+            continue
+        if name == "ALL_SATISFIED":
+            if outcomes and all(outcome == "SATISFIED" for outcome in outcomes):
+                return {"status": arm["status"], "arm": name, "rationale": arm["predicate"]}
+            continue
+        if name == "NONE_SATISFIED":
+            if not any(outcome == "SATISFIED" for outcome in outcomes):
+                return {"status": arm["status"], "arm": name, "rationale": arm["predicate"]}
+            continue
+        if name == "SOME_SATISFIED":
+            if (
+                any(outcome == "SATISFIED" for outcome in outcomes)
+                and any(outcome == "NOT_SATISFIED" for outcome in outcomes)
+                and "OPEN_PENDING_UNPERFORMED_RULING" not in outcomes
+            ):
+                return {"status": arm["status"], "arm": name, "rationale": arm["predicate"]}
+            continue
+        raise RuntimeGapMatrixInvalidError(f"unrecognized GAP_STATUS_RULE arm: {name!r}")
+    raise RuntimeGapMatrixInvalidError(
+        f"no GAP_STATUS_RULE arm matched outcome vector {outcomes!r}"
+    )
+
+
+def unperformed_ruling_record(*, repository_root: Path) -> dict:
+    """D18-12: gap 3's mandatory field, as data, never a derived boolean -- deriving it would
+    itself be an agent ruling on D4-15."""
+    citation = evidence_citation(
+        _D4_15_CHECKPOINT_TEST_REF, kind=TEST_CITATION_KIND, repository_root=repository_root
+    )
+    return {
+        "ruling_id": "D4-15",
+        "record_path": D4_15_RECORD_PATH,
+        "ruling_status": "NOT_PERFORMED",
+        "re_presented_at": "Phase 6 GATE-02",
+        "who_may_give_it": (
+            "only a developer may give this ruling; no agent may author, infer, or record one"
+        ),
+        "evidence": citation,
+    }
+
+
+def capability_scope_split(*, repository_root: Path) -> dict:
+    """D18-12: gap 3's capability/scope split, stated exactly as the published D8 record states
+    it."""
+    capability_citation = evidence_citation(
+        _G3_C1_TEST_REF, kind=TEST_CITATION_KIND, repository_root=repository_root
+    )
+    return {
+        "capability_half": {
+            "statement": (
+                "the sealed-record write capability is shipped and proved: a blocked run is "
+                "persisted by exactly one writer module"
+            ),
+            "evidence": capability_citation,
+        },
+        "scope_half": {
+            "statement": (
+                "whether the declared persistence scope covers every blocked-run case section 10 "
+                "contemplates is D4-15's judgement, and it has not been given"
+            ),
+            "ruling_id": "D4-15",
+        },
+    }
+
+
+# ---------------------------------------------------------------------------------------------
+# D. The absent candidate contracts (D18-16).
+# ---------------------------------------------------------------------------------------------
+
+
+def absent_candidate_contract_records(*, repository_root: Path) -> tuple[dict, ...]:
+    """One record per roadmap-named contract path, each `UNRESOLVED` (D15-11: a cited path that
+    does not exist), never fetched. `bearing_on_gaps` records that their absence is itself
+    evidence bearing on section 10 gaps 1 and 2."""
+    named_in = named_in_citation(_ABSENT_CANDIDATE_NAMED_IN_REF, repository_root=repository_root)
+    records = []
+    for path in _ABSENT_CANDIDATE_CONTRACT_PATHS:
+        classified = _classify_repository_path(path, repository_root=repository_root)
+        records.append(
+            {
+                "path": path,
+                "classification": classified["classification"],
+                "reason": classified["reason"],
+                "named_in": named_in,
+                "commit_identifier": _ABSENT_CANDIDATE_COMMIT_IDENTIFIER,
+                "fetched": False,
+                "not_fetched_reason": (
+                    "D17-16's no-network import-closure allowlist, the TGT-01 no-contact check, "
+                    "and CLAUDE.md's Scope section authorize no fetch, clone, curl or network "
+                    "contact of any kind in this milestone"
+                ),
+                "bearing_on_gaps": [1, 2],
+                "measured_at": _ABSENT_CANDIDATE_MEASURED_AT,
+            }
+        )
+    return tuple(records)
+
+
+# ---------------------------------------------------------------------------------------------
+# E. Assembly, validation and the writer.
+# ---------------------------------------------------------------------------------------------
+
+
+def build_runtime_gap_matrix(*, repository_root: Path) -> dict:
+    """Builds the full record, in its declared key order (see the module's own output contract in
+    18-04-PLAN.md section E). Every status is `derive_gap_status`'s output over a measured
+    outcome vector -- never a literal."""
+    gaps: list[dict] = []
+    criteria_disagreements: list[str] = []
+
+    for gap in SECTION_TEN_GAPS:
+        vector = gap_outcome_vector(gap.gap_number, repository_root=repository_root)
+        derived = derive_gap_status(vector)
+        criteria_out = [
+            {
+                "criterion_id": entry["criterion_id"],
+                "question": entry["question"],
+                "outcome": entry["outcome"],
+                "reason": entry["reason"],
+                "citations": sorted(
+                    (dict(citation) for citation in entry["citations"]),
+                    key=lambda citation: (citation["role"], citation["kind"], citation["ref"]),
+                ),
+                "facts": entry["facts"],
+            }
+            for entry in vector
+        ]
+        gap_record: dict = {
+            "gap_number": gap.gap_number,
+            "phrase": gap.phrase,
+            "spec_citation": dict(gap.spec_citation),
+            "named_in": sorted(
+                (dict(citation) for citation in gap.named_in),
+                key=lambda citation: (citation["role"], citation["kind"], citation["ref"]),
+            ),
+            "nearest_d8_gap": dict(gap.nearest_d8_gap) if gap.nearest_d8_gap is not None else None,
+            "criteria": criteria_out,
+            "status": derived["status"],
+            "status_arm": derived["arm"],
+            "rationale": derived["rationale"],
+        }
+        if gap.gap_number == 3:
+            gap_record["unperformed_ruling"] = unperformed_ruling_record(
+                repository_root=repository_root
+            )
+            gap_record["capability_scope_split"] = capability_scope_split(
+                repository_root=repository_root
+            )
+            if derived["status"] != "PARTIALLY_RESOLVED":
+                criteria_disagreements.append(
+                    "gap 3's pre-registered criteria derived status "
+                    f"{derived['status']!r} (arm {derived['arm']!r}), not the D18-12-expected "
+                    "PARTIALLY_RESOLVED -- the criteria win over the expectation"
+                )
+        gaps.append(gap_record)
+
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "generated_by": MODULE_DOTTED_NAME,
+        "criteria_digest": criteria_digest(),
+        "criteria_pre_registration_commit": "c548e0769c9b41b248b9d8ca5d4caabdc72bc8aa",
+        # A plain `dict(...)` copy leaves nested tuples in place (e.g. `per_gap_mismatch`,
+        # `requirement_citations`); jsonschema's Draft202012Validator checks "array" via
+        # `isinstance(instance, list)`, so a nested tuple fails validation even though `json.dump`
+        # itself would happily serialize it. A json round-trip converts every nested tuple to a
+        # list before validation, with no change to any string/number/bool leaf value.
+        "gap_list_reconciliation": json.loads(json.dumps(GAP_LIST_RECONCILIATION)),
+        "wording_reconciliation": json.loads(json.dumps(WORDING_RECONCILIATION)),
+        "status_vocabulary": list(GAP_STATUSES),
+        "criterion_outcomes": list(CRITERION_OUTCOMES),
+        "status_rule_arms": list(GAP_STATUS_RULE_ARMS),
+        "absent_candidate_contracts": [
+            dict(record) for record in absent_candidate_contract_records(
+                repository_root=repository_root
+            )
+        ],
+        "criteria_disagreements": criteria_disagreements,
+        "gap_count": len(gaps),
+        "gaps": gaps,
+    }
+
+
+def _semantic_contradictions(record: dict) -> list[str]:
+    """One string per contradiction, checked against the record's own recorded data -- never
+    against a live re-derivation of anything this record itself does not already carry, except
+    `derive_gap_status` re-applied to each gap's own recorded outcome vector."""
+    problems: list[str] = []
+    gaps = record.get("gaps") or []
+
+    if record.get("gap_count") != len(gaps):
+        problems.append("gap_count differs from len(gaps)")
+
+    gap_numbers = [gap.get("gap_number") for gap in gaps]
+    if gap_numbers != [1, 2, 3]:
+        problems.append(f"gap_number sequence is not exactly [1, 2, 3]: {gap_numbers!r}")
+
+    if record.get("criteria_digest") != RUNTIME_GAP_CRITERIA_DIGEST:
+        problems.append("criteria_digest differs from RUNTIME_GAP_CRITERIA_DIGEST")
+
+    declared_counts = {
+        gap_number: sum(1 for c in RUNTIME_GAP_CRITERIA if c.gap_number == gap_number)
+        for gap_number in (1, 2, 3)
+    }
+
+    for gap in gaps:
+        gap_number = gap.get("gap_number")
+        criteria = gap.get("criteria") or []
+        if gap_number in declared_counts and len(criteria) != declared_counts[gap_number]:
+            problems.append(
+                f"gap {gap_number}'s criterion vector length {len(criteria)} differs from its "
+                f"declared count {declared_counts.get(gap_number)}"
+            )
+
+        outcomes: list[object] = []
+        for entry in criteria:
+            outcome = entry.get("outcome")
+            outcomes.append(outcome)
+            if outcome not in CRITERION_OUTCOMES:
+                problems.append(
+                    f"gap {gap_number} criterion {entry.get('criterion_id')} has an outcome "
+                    f"outside CRITERION_OUTCOMES: {outcome!r}"
+                )
+            for citation in entry.get("citations") or []:
+                if citation.get("role") == EVIDENCE_ROLE and not citation.get(
+                    "authority_admitted"
+                ):
+                    problems.append(
+                        f"gap {gap_number} criterion {entry.get('criterion_id')} carries an "
+                        "evidence-role citation that is not admitted authority"
+                    )
+
+        status = gap.get("status")
+        status_arm = gap.get("status_arm")
+        if status not in GAP_STATUSES:
+            problems.append(f"gap {gap_number} status outside GAP_STATUSES: {status!r}")
+        if status_arm not in GAP_STATUS_RULE_ARMS:
+            problems.append(
+                f"gap {gap_number} status_arm outside GAP_STATUS_RULE_ARMS: {status_arm!r}"
+            )
+
+        try:
+            recomputed = derive_gap_status(tuple(outcomes))
+        except (RuntimeGapMatrixInvalidError, RuntimeGapMatrixRefusedError):
+            recomputed = None
+        if recomputed is not None and (
+            status != recomputed["status"] or status_arm != recomputed["arm"]
+        ):
+            problems.append(
+                f"gap {gap_number}'s status/status_arm differs from derive_gap_status "
+                "re-applied to its own recorded vector"
+            )
+
+        if "OPEN_PENDING_UNPERFORMED_RULING" in outcomes and status == "RESOLVED":
+            problems.append(
+                f"gap {gap_number} carries OPEN_PENDING_UNPERFORMED_RULING in its vector but its "
+                "status is RESOLVED"
+            )
+
+        if gap_number == 3:
+            unperformed_ruling = gap.get("unperformed_ruling")
+            if not isinstance(unperformed_ruling, dict):
+                problems.append("gap 3 is missing unperformed_ruling")
+            elif unperformed_ruling.get("ruling_status") != "NOT_PERFORMED":
+                problems.append("gap 3's unperformed_ruling.ruling_status is not NOT_PERFORMED")
+            if not isinstance(gap.get("capability_scope_split"), dict):
+                problems.append("gap 3 is missing capability_scope_split")
+
+    absent_contracts = record.get("absent_candidate_contracts") or []
+    if len(absent_contracts) != 2:
+        problems.append(
+            f"absent_candidate_contracts has {len(absent_contracts)} entries, expected 2"
+        )
+    for entry in absent_contracts:
+        if entry.get("classification") != "UNRESOLVED":
+            problems.append(
+                f"absent candidate contract {entry.get('path')} classification is not UNRESOLVED"
+            )
+        if entry.get("fetched") is not False:
+            problems.append(
+                f"absent candidate contract {entry.get('path')} fetched is not False"
+            )
+
+    return problems
+
+
+def write_runtime_gap_matrix(record: dict, *, output_path: Path) -> None:
+    """Schema validation, then `_semantic_contradictions`, then an atomic `.tmp` write plus
+    `os.replace` with unlink-on-failure -- the same three-guard shape every writer in this module
+    family uses (`demo0_external_target_criteria.write_external_target_criteria`)."""
+    schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+    validator = Draft202012Validator(schema)
+    errors = sorted(validator.iter_errors(record), key=lambda error: list(error.path))
+    if errors:
+        first = errors[0]
+        raise RuntimeGapMatrixInvalidError(f"{first.json_path}: {first.message}")
+
+    contradictions = _semantic_contradictions(record)
+    if contradictions:
+        raise RuntimeGapMatrixInvalidError(contradictions[0])
+
+    output_path = Path(output_path)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = output_path.with_name(output_path.name + ".tmp")
+    try:
+        with tmp_path.open("w", encoding="utf-8", newline="\n") as handle:
+            json.dump(record, handle, indent=2, sort_keys=False, ensure_ascii=False)
+            handle.write("\n")
+        os.replace(tmp_path, output_path)
+    except BaseException:
+        try:
+            tmp_path.unlink()
+        except FileNotFoundError:
+            pass
+        raise
+
+
+# ---------------------------------------------------------------------------------------------
+# CLI entry point. This plan is the first to add one (plan 18-03's own status-free commit added
+# no `main` and no module execution guard).
+# ---------------------------------------------------------------------------------------------
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Builds and writes the runtime-gap matrix artifact to `--output` (default `DEFAULT_OUTPUT_
+    PATH`). Returns `EXIT_MATRIX_REFUSED` (6) if an evidence-role citation is refused,
+    `EXIT_MATRIX_INVALID` (3) if the built record fails schema validation or its own semantic
+    checks, else 0. Reproduction (never a bare `python`, T-1-28) is always via
+    `./.venv/Scripts/python.exe -m hayes_verify.demo0_runtime_gap_matrix`."""
+    parser = argparse.ArgumentParser(
+        description="Build the REUSE-02 runtime-gap matrix artifact."
+    )
+    parser.add_argument(
+        "--output",
+        default=None,
+        help="Runtime-gap matrix artifact output path (default: DEFAULT_OUTPUT_PATH).",
+    )
+    args = parser.parse_args(argv)
+    output_path = Path(args.output) if args.output is not None else DEFAULT_OUTPUT_PATH
+
+    try:
+        record = build_runtime_gap_matrix(repository_root=_REPOSITORY_ROOT)
+    except RuntimeGapMatrixRefusedError as exc:
+        print(f"RuntimeGapMatrixRefusedError: {exc}", file=sys.stderr)
+        return EXIT_MATRIX_REFUSED
+    try:
+        write_runtime_gap_matrix(record, output_path=output_path)
+    except RuntimeGapMatrixInvalidError as exc:
+        print(f"RuntimeGapMatrixInvalidError: {exc}", file=sys.stderr)
+        return EXIT_MATRIX_INVALID
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -4,17 +4,17 @@ milestone: v3.0
 milestone_name: DEMO-0 — Current Authority and Supported-Control Reconciliation
 current_phase: 17
 current_phase_name: Execution Path & External Target Reconciliation
-status: executing
-stopped_at: Phase 17 planned (6 plans, 6 waves; plan-checker passed)
+status: awaiting-uat
+stopped_at: Phase 17 executed (6 of 6 plans); verification returned human_needed -- 2 adequacy items await /gsd-verify-work 17
 last_updated: "2026-09-12T01:53:23.723Z"
-last_activity: 2026-09-11
-last_activity_desc: Phase 17 execution started
-state_head: 735d7fc77717357ac3d7ff8101e6606cbe42d7c2
+last_activity: 2026-09-12
+last_activity_desc: Phase 17 executed and verified; awaiting human UAT on 2 items
+state_head: fbd668ffb2abd6f5c2b6f30ad142abcf0b6e32d7
 progress:
   total_phases: 5
   completed_phases: 2
   total_plans: 44
-  completed_plans: 38
+  completed_plans: 44
   percent: 40
 ---
 
@@ -37,10 +37,10 @@ terminal state. Phases continue from 15.
 
 ## Current Position
 
-Phase: 17 (Execution Path & External Target Reconciliation) — EXECUTING
-Plan: 1 of 6
-Status: Executing Phase 17
-Last activity: 2026-09-11 — Phase 17 execution started
+Phase: 17 (Execution Path & External Target Reconciliation) -- AWAITING UAT
+Plan: 6 of 6 executed (17-01..17-06, all with SUMMARY); phase NOT complete
+Status: NOT complete -- verification returned human_needed; 2 adequacy items routed to /gsd-verify-work 17
+Last activity: 2026-09-12 -- Phase 17 executed, code-reviewed and verified; human UAT pending
 Phase 17 decision coverage: the decision-coverage gate returned `could-not-parse` (it cannot extract phase-prefixed D17-NN ids), so the gate itself did not pass. Coverage was checked by hand instead: all 17 decisions D17-01..D17-17 are cited in 1-4 plans each (grep), and the plan-checker independently confirmed all 17. No developer override was requested or given.
 Phase 16 planning override (retained): the decision-coverage gate returned `could-not-parse` (it cannot extract phase-prefixed D16-NN ids). Coverage was checked by hand instead: all 15 decisions D16-01..D16-15 are cited in 2-5 plans each, and the plan-checker traced every one to an implementing task. The gate itself did not pass.
 

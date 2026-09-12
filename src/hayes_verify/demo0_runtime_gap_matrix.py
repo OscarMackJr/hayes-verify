@@ -32,10 +32,12 @@ import argparse
 import ast
 import dataclasses
 import hashlib
+import io
 import json
 import os
 import re
 import sys
+import tokenize
 from pathlib import Path
 from typing import Final
 
@@ -774,18 +776,39 @@ def named_in_citation(ref: str, *, repository_root: Path) -> dict:
 # ---------------------------------------------------------------------------------------------
 
 
+def _function_code_text_excluding_comments(source: str, node: ast.AST) -> str:
+    """The source segment spanned by `node`, with every `#`-comment token dropped -- so a code
+    comment merely *mentioning* a word (for example, disclaiming it) can never be read as the
+    code *doing* the thing the word names. Falls back to the raw segment, comments included, if
+    tokenization fails for any reason (never raises)."""
+    segment = ast.get_source_segment(source, node) or ""
+    if not segment:
+        return ""
+    pieces: list[str] = []
+    try:
+        for token in tokenize.generate_tokens(io.StringIO(segment).readline):
+            if token.type == tokenize.COMMENT:
+                continue
+            pieces.append(token.string)
+    except (tokenize.TokenError, IndentationError, SyntaxError):
+        return segment
+    return " ".join(pieces)
+
+
 def launcher_validates_authorization_before_credential(*, repository_root: Path) -> dict:
     """G1-C1. Walks every function in `aa4_github_app_launcher.py` via `ast`, looking for a
     function body that mentions both an authorization-family token and a credential/token
     concept -- the structural signature of a path that would consult an authorization record
-    before producing a credential. An empty hit set is `NOT_SATISFIED`, never dropped."""
+    before producing a credential. Comment text is excluded first (`_function_code_text_
+    excluding_comments`): a code comment stating a path is NOT an authorization check must never
+    be read as evidence that it is one. An empty hit set is `NOT_SATISFIED`, never dropped."""
     module_path = repository_root / "src" / "hayes_verify" / "aa4_github_app_launcher.py"
     source = module_path.read_text(encoding="utf-8")
     tree = ast.parse(source)
     hits: list[str] = []
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            body_source = (ast.get_source_segment(source, node) or "").lower()
+            body_source = _function_code_text_excluding_comments(source, node).lower()
             if "authoriz" in body_source and (
                 "credential" in body_source or "token" in body_source
             ):

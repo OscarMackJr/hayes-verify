@@ -140,8 +140,8 @@
         {
           "criterion_id": "G1-C1",
           "question": "does any launcher path check an authorization record before producing a credential or token?",
-          "outcome": "SATISFIED",
-          "reason": "functions referencing both an authorization-family token and a credential/token concept: ['build_github_app_binding']",
+          "outcome": "NOT_SATISFIED",
+          "reason": "walked every function in aa4_github_app_launcher.py via ast; no function body contains both an authorization-family token and a credential/token concept -- the module's own CredentialProvider seam supplies availability only (available/failure_code), never an authorization record for any path to consult",
           "citations": [
             {
               "kind": "artifact_path",
@@ -152,9 +152,7 @@
             }
           ],
           "facts": {
-            "functions_with_both_tokens": [
-              "build_github_app_binding"
-            ]
+            "functions_with_both_tokens": []
           }
         },
         {

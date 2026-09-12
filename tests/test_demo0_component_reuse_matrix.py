@@ -1,0 +1,403 @@
+"""Pin the fourteen declarations, the uncited-row refusal, the candidate-cannot-supersede
+refusal, the predicate-agrees-with-its-own-inputs leg, the discovery non-perturbation guard and
+the no-network guard for `hayes_verify.demo0_component_reuse_matrix` (Phase 18 plan 18-01,
+D18-01, D18-02, D18-04, D18-06, D18-07, D18-08, D18-14).
+
+Imports `test_demo0_execution_path_reconciliation` by basename (`tests/` is on `sys.path`) and
+reuses its `assert_no_network_reach` / `NETWORK_MODULES` -- never a copy, per this repository's
+"helpers are imported, not copied" convention.
+
+No test in this file names, publishes, or activates anything. No test drives a network call or a
+live git fetch/clone/pull/push/ls-remote -- every run of this file loads
+`-p tests.aa4_suite_netblock`, so any socket attempt fails regardless. Every synthetic fixture used
+below is built under `tmp_path`; no file is written under `generated/`, `schemas/`, `contracts/`
+or `src/hayes_verify/`.
+
+See `.planning/phases/18-aa4-reuse-runtime-gap-classification/18-RED-OBSERVATIONS.md` for the RED
+capture backing `observe_candidate_supersession_red`.
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+import re
+from pathlib import Path
+
+import pytest
+import test_aa4_launcher_purity as purity
+import test_demo0_execution_path_reconciliation as recon
+
+from hayes_verify import demo0_component_discovery
+from hayes_verify import demo0_component_reuse_matrix as m
+from hayes_verify.demo0_git_reader import path_git_state
+from hayes_verify.demo0_source_classifier import (
+    classify_from_git_state,
+    eligibility_authority_admission,
+)
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+GENERATED_MATRIX_PATH = REPO_ROOT / "generated" / "demo" / "demo_0_component_reuse_matrix.json"
+
+_TOPLEVEL_NETWORK_FIXTURE = purity.FIXTURES / "violator_toplevel_network.py"
+_TRANSITIVE_FIRST_PARTY_FIXTURE = purity.FIXTURES / "violator_transitive_first_party.py"
+
+# Typed out by hand, independently of the module's own table (D18-01/D18-04), so the pin below
+# compares two hand-typed lists rather than a table with itself. Spec section 9's own order.
+SECTION_NINE_PHRASES: tuple[str, ...] = (
+    "target binding",
+    "reviewer authority",
+    "evidence acquisition contract",
+    "GitHub read-only client",
+    "GitHub App launcher",
+    "typed evidence sources",
+    "frozen local Git-object evidence",
+    "runtime binding",
+    "governed result contract",
+    "one-run authorization",
+    "run-consumption semantics",
+    "blocked-run persistence",
+    "live evaluator",
+    "evidence/result persistence",
+)
+
+# The Phase 15 pin (interfaces block, measured this session): all 17 components' status vector,
+# in spec_item order. Component 9 (index 8) is the genuinely absent "AA4 live evaluator".
+_PHASE_15_STATUS_VECTOR: tuple[str, ...] = (
+    "found",
+    "found",
+    "folded-into-sibling",
+    "found",
+    "found",
+    "found",
+    "found",
+    "found",
+    "absent",
+    "found",
+    "found",
+    "found",
+    "found",
+    "found",
+    "found",
+    "found",
+    "found",
+)
+
+
+def _committed_matrix() -> dict:
+    return json.loads(GENERATED_MATRIX_PATH.read_text(encoding="utf-8"))
+
+
+def observe_candidate_supersession_red(path: str) -> None:
+    """Not a `test_*` function -- run directly (never under pytest) to observe
+    `derive_component_reuse_state`'s candidate-cannot-supersede refusal fire on a real path,
+    without catching the resulting exception (18-RED-OBSERVATIONS.md)."""
+    git_state = path_git_state(path, repository_root=REPO_ROOT)
+    classification = classify_from_git_state(path, git_state)
+    admission = eligibility_authority_admission(classification["classification"], source_path=path)
+    inputs = {
+        "superseded_by": path,
+        "superseded_by_admitted": bool(admission["admitted"]),
+    }
+    m.derive_component_reuse_state(inputs)
+
+
+# ---------------------------------------------------------------------------------------------
+# D18-01/D18-02/D18-04: the fourteen declarations, hand-pinned against an independent list.
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_declared_fourteen_are_section_nine_s_fourteen_names() -> None:
+    phrases = tuple(declaration.spec_phrase for declaration in m.DECLARED_REUSE_COMPONENTS)
+    assert phrases == SECTION_NINE_PHRASES
+    assert len(m.DECLARED_REUSE_COMPONENTS) == 14
+    spec_items = tuple(declaration.spec_item for declaration in m.DECLARED_REUSE_COMPONENTS)
+    assert spec_items == tuple(range(1, 15))
+
+    row_thirteen = next(
+        declaration for declaration in m.DECLARED_REUSE_COMPONENTS if declaration.spec_item == 13
+    )
+    assert " " in row_thirteen.spec_phrase
+    assert "_" not in row_thirteen.spec_phrase
+
+
+def test_no_two_declarations_share_a_signature() -> None:
+    signatures = [
+        repr(declaration.discovery.signature) for declaration in m.DECLARED_REUSE_COMPONENTS
+    ]
+    assert len(signatures) == len(set(signatures))
+
+    live_runtime_rows = [
+        declaration
+        for declaration in m.DECLARED_REUSE_COMPONENTS
+        if declaration.discovery.declared_paths == ("src/hayes_verify/aa4_live_runtime.py",)
+    ]
+    assert len(live_runtime_rows) == 2
+    live_runtime_symbols = {row.discovery.signature.defines_symbol for row in live_runtime_rows}
+    assert len(live_runtime_symbols) == 2
+
+    sink_rows = [
+        declaration
+        for declaration in m.DECLARED_REUSE_COMPONENTS
+        if declaration.discovery.declared_paths == ("src/hayes_verify/aa4_run_record_sink.py",)
+    ]
+    assert len(sink_rows) == 2
+    sink_symbols = {row.discovery.signature.defines_symbol for row in sink_rows}
+    assert len(sink_symbols) == 2
+
+
+# ---------------------------------------------------------------------------------------------
+# REUSE-01's own uncited-row refusal.
+# ---------------------------------------------------------------------------------------------
+
+
+def test_a_row_with_no_citation_is_refused(tmp_path: Path) -> None:
+    record = m.build_component_reuse_matrix(repository_root=REPO_ROOT)
+
+    good_path = tmp_path / "good.json"
+    m.write_component_reuse_matrix(record, output_path=good_path)
+    assert good_path.is_file()
+
+    mutated = copy.deepcopy(record)
+    mutated["components"][0] = dict(mutated["components"][0])
+    stripped_spec_item = mutated["components"][0]["spec_item"]
+    mutated["components"][0]["citations"] = []
+
+    bad_path = tmp_path / "bad.json"
+    refusal_types = (m.ComponentReuseMatrixRefusedError, m.ComponentReuseMatrixInvalidError)
+    with pytest.raises(refusal_types) as excinfo:
+        m.write_component_reuse_matrix(mutated, output_path=bad_path)
+    message = str(excinfo.value)
+    assert "citations" in message or str(stripped_spec_item) in message
+    assert not bad_path.is_file()
+
+
+# ---------------------------------------------------------------------------------------------
+# D18-08: a candidate can never supersede.
+# ---------------------------------------------------------------------------------------------
+
+_BASE_PREDICATE_INPUTS: dict = {
+    "discovery_status": "found",
+    "carrier_path": "src/hayes_verify/aa4_live_runtime.py",
+    "carrier_authority_admitted": True,
+    "governing_authority_admitted": True,
+    "superseded_by": None,
+    "superseded_by_admitted": None,
+    "reuse_context_relevant": True,
+    "design_value_only": False,
+    "hard_bound_to_frozen_target": False,
+}
+
+
+def test_a_candidate_can_never_supersede() -> None:
+    non_admitted = dict(
+        _BASE_PREDICATE_INPUTS, superseded_by="candidate.json", superseded_by_admitted=False
+    )
+    with pytest.raises(m.ComponentReuseMatrixRefusedError):
+        m.derive_component_reuse_state(non_admitted)
+
+    admitted = dict(
+        _BASE_PREDICATE_INPUTS, superseded_by="published.json", superseded_by_admitted=True
+    )
+    result = m.derive_component_reuse_state(admitted)
+    assert result["classification"] == m.SUPERSEDED
+    assert result["arm"] == m.SUPERSEDED_BY_PUBLISHED
+
+    real_candidate_paths = (
+        "schemas/aa4_release_approver_authority.schema.json",
+        (
+            "generated/aa4/d2-reviewer-authority-preparation/"
+            "ems_aa4_release_approver_authority_1.0.0.candidate.json"
+        ),
+    )
+    saw_a_non_admitted_path = False
+    for path in real_candidate_paths:
+        git_state = path_git_state(path, repository_root=REPO_ROOT)
+        classification = classify_from_git_state(path, git_state)
+        admission = eligibility_authority_admission(
+            classification["classification"], source_path=path
+        )
+        if admission["admitted"]:
+            continue
+        saw_a_non_admitted_path = True
+        real_inputs = dict(_BASE_PREDICATE_INPUTS, superseded_by=path, superseded_by_admitted=False)
+        with pytest.raises(m.ComponentReuseMatrixRefusedError):
+            m.derive_component_reuse_state(real_inputs)
+    assert saw_a_non_admitted_path, "no real candidate path was available to drive this leg"
+
+
+# ---------------------------------------------------------------------------------------------
+# D18-07: every classification is the predicate's output over the row's own recorded inputs.
+# ---------------------------------------------------------------------------------------------
+
+
+def test_every_row_classification_equals_the_predicate_applied_to_its_own_inputs() -> None:
+    record = _committed_matrix()
+    for component in record["components"]:
+        discovered_paths = component["discovered_paths"]
+        carrier_path = discovered_paths[0] if discovered_paths else None
+        inputs = {
+            "discovery_status": component["discovery_status"],
+            "carrier_path": carrier_path,
+            "carrier_authority_admitted": component["carrier_authority_admitted"],
+            "governing_authority_admitted": component["governing_authority_admitted"],
+            "superseded_by": component["superseded_by"],
+            "superseded_by_admitted": component["superseded_by_admitted"],
+            "reuse_context_relevant": component["reuse_context_relevant"],
+            "design_value_only": component["design_value_only"],
+            "hard_bound_to_frozen_target": bool(component["frozen_binding_facts"]),
+        }
+        recomputed = m.derive_component_reuse_state(inputs)
+        assert recomputed["classification"] == component["classification"], component["spec_item"]
+        assert recomputed["arm"] == component["precedence_arm"], component["spec_item"]
+
+
+# ---------------------------------------------------------------------------------------------
+# Edge REUSE-01 empty: no carrier and no authority blocker refuses rather than choosing a state.
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_no_carrier_arm_refuses_rather_than_choosing_a_state(tmp_path: Path) -> None:
+    base = dict(_BASE_PREDICATE_INPUTS)
+    del base["discovery_status"]
+    del base["carrier_path"]
+
+    for status in (
+        demo0_component_discovery.ABSENT,
+        demo0_component_discovery.UNRESOLVED,
+        demo0_component_discovery.SIGNATURE_AMBIGUOUS,
+    ):
+        inputs = dict(base, discovery_status=status, carrier_path=None)
+        with pytest.raises(m.ComponentReuseMatrixRefusedError) as excinfo:
+            m.derive_component_reuse_state(inputs)
+        assert str(status) in str(excinfo.value) or "carrier_path" in str(excinfo.value)
+
+    # carrier_path None with an otherwise-FOUND status also refuses -- both disjuncts of arm 4.
+    inputs = dict(base, discovery_status=demo0_component_discovery.FOUND, carrier_path=None)
+    with pytest.raises(m.ComponentReuseMatrixRefusedError):
+        m.derive_component_reuse_state(inputs)
+
+    # A SEARCH_SPACE_EMPTY-prefixed search_error is carried through by discover_component itself
+    # -- the layer this module reuses unchanged -- rather than swallowed.
+    empty_root = tmp_path / "empty_repo"
+    (empty_root / "src" / "hayes_verify").mkdir(parents=True)
+    declaration = m.DECLARED_REUSE_COMPONENTS[0].discovery
+    discovery_row = demo0_component_discovery.discover_component(
+        declaration, repository_root=empty_root
+    )
+    assert discovery_row["status"] == demo0_component_discovery.UNRESOLVED
+    assert discovery_row["search_error"] is not None
+    assert discovery_row["search_error"].startswith(demo0_component_discovery.SEARCH_SPACE_EMPTY)
+
+
+# ---------------------------------------------------------------------------------------------
+# D18-07: the authority arm outranks every technical arm.
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_authority_arm_outranks_every_technical_arm() -> None:
+    baseline = m.derive_component_reuse_state(_BASE_PREDICATE_INPUTS)
+    assert baseline["classification"] == m.REUSE_AS_IS
+
+    carrier_blocked = dict(_BASE_PREDICATE_INPUTS, carrier_authority_admitted=False)
+    result = m.derive_component_reuse_state(carrier_blocked)
+    assert result["classification"] == m.BLOCKED_PENDING_AUTHORITY
+    assert result["arm"] == m.AUTHORITY_BLOCKED
+
+    governing_blocked = dict(_BASE_PREDICATE_INPUTS, governing_authority_admitted=False)
+    result = m.derive_component_reuse_state(governing_blocked)
+    assert result["classification"] == m.BLOCKED_PENDING_AUTHORITY
+    assert result["arm"] == m.AUTHORITY_BLOCKED
+
+    # AA4-BLUTO-ONE-RUN-002's status and null granted_to are read from the schema file, never
+    # typed into this test.
+    record_path = REPO_ROOT / "schemas" / "aa4_one_run_authorization.json"
+    parsed = json.loads(record_path.read_text(encoding="utf-8"))
+    assert parsed["status"] != "active"
+    assert parsed["granted_to"] is None
+
+    real_governing_admitted = m._governing_authority_admitted(
+        "schemas/aa4_one_run_authorization.json", repository_root=REPO_ROOT
+    )
+    assert real_governing_admitted is False
+
+
+# ---------------------------------------------------------------------------------------------
+# Edge REUSE-01 encoding: paths are compared as repository-relative POSIX strings.
+# ---------------------------------------------------------------------------------------------
+
+
+def test_paths_are_compared_as_repository_relative_posix_strings() -> None:
+    record = _committed_matrix()
+    for component in record["components"]:
+        for path in tuple(component["declared_paths"]) + tuple(component["discovered_paths"]):
+            assert isinstance(path, str)
+            assert "\\" not in path
+            assert re.match(r"^[A-Za-z]:", path) is None
+            assert not path.startswith("/")
+
+    real_path = "src/hayes_verify/aa4_live_runtime.py"
+    case_flipped = real_path.upper()
+    assert real_path != case_flipped
+    assert real_path.casefold() == case_flipped.casefold()
+
+
+# ---------------------------------------------------------------------------------------------
+# Edge REUSE-01 ordering: reproducible and deterministically ordered.
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_matrix_is_reproducible_and_deterministically_ordered() -> None:
+    first = m.build_component_reuse_matrix(repository_root=REPO_ROOT)
+    second = m.build_component_reuse_matrix(repository_root=REPO_ROOT)
+    assert first == second
+    assert json.dumps(first, sort_keys=False) == json.dumps(second, sort_keys=False)
+
+    spec_items = [component["spec_item"] for component in first["components"]]
+    assert spec_items == sorted(spec_items)
+
+    for component in first["components"]:
+        citation_keys = [
+            (citation["role"], citation["kind"], citation["ref"])
+            for citation in component["citations"]
+        ]
+        assert citation_keys == sorted(citation_keys)
+        assert component["discovered_paths"] == sorted(component["discovered_paths"])
+
+
+# ---------------------------------------------------------------------------------------------
+# Discovery-token non-perturbation guard (this phase's own single most likely regression).
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_reuse_matrix_module_does_not_perturb_phase_fifteen_component_discovery() -> None:
+    live = demo0_component_discovery.discover_all_components(repository_root=REPO_ROOT)
+    statuses = tuple(component["status"] for component in live["components"])
+    assert statuses == _PHASE_15_STATUS_VECTOR
+
+    component_9 = live["components"][8]
+    assert component_9["status"] == demo0_component_discovery.ABSENT
+    assert component_9["discovered_paths"] == ()
+
+
+# ---------------------------------------------------------------------------------------------
+# D17-16-style no-contact proof.
+# ---------------------------------------------------------------------------------------------
+
+
+def test_no_network_import_in_the_component_reuse_matrix_module(monkeypatch) -> None:
+    module_path = REPO_ROOT / "src" / "hayes_verify" / "demo0_component_reuse_matrix.py"
+    module_name = "hayes_verify.demo0_component_reuse_matrix"
+
+    recon.assert_no_network_reach(module_path, module_name, monkeypatch)
+
+    with pytest.raises(AssertionError):
+        recon.assert_no_network_reach(
+            _TOPLEVEL_NETWORK_FIXTURE, "fixtures.violator_toplevel_network", monkeypatch
+        )
+    with pytest.raises(AssertionError):
+        recon.assert_no_network_reach(
+            _TRANSITIVE_FIRST_PARTY_FIXTURE,
+            "fixtures.violator_transitive_first_party",
+            monkeypatch,
+        )

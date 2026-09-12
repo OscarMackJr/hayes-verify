@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import ast
 import copy
+import inspect
 import json
 import re
 import subprocess
@@ -828,6 +829,185 @@ def test_the_published_gap_describes_absence_not_design() -> None:
 
 
 # ---------------------------------------------------------------------------------------------
+# D17-10: the candidate delta never feeds the published conclusion or gap.
+# ---------------------------------------------------------------------------------------------
+
+
+def _make_facts_maximally_favourable(facts: dict) -> None:
+    """Mutates a candidate-mode facts dict in place so every one of the six answer predicates
+    reaches its `DEMO_READY_ANSWERS` value -- the "maximally favourable candidate" this isolation
+    test needs, mirroring `test_demo0_control_support_matrix.py`'s
+    `_make_candidate_maximally_favourable`. Never applied to the real published-mode facts."""
+    facts["closure_forbidden_reach"]["value"] = ["hayes_verify.evaluator_registry"]
+    facts["evaluator_code_admitted"]["value"]["admitted"] = True
+    facts["evaluator_fixed_result"]["value"]["evaluation_state"] = "PASS"
+    facts["collector_reads_file_bytes"]["value"] = True
+    facts["collector_revision_bound"]["value"] = True
+    facts["collector_location_from_target_identity"]["value"] = True
+    facts["fixture_references"]["value"] = []
+    facts["collector_enumerates_directories"]["value"] = True
+    facts["closure_reads_ems_authority"]["value"] = True
+    facts["digest_fields_read_by_closure"]["value"] = list(facts["request_digest_fields"]["value"])
+
+
+def test_candidate_isolation_holds_for_the_conclusion_and_gap(tmp_path, monkeypatch) -> None:
+    """D17-10's headline control (T-17-20). The mutation-kill harness
+    (`tests/test_demo0_execution_path_reconciliation_mutation_kills.py`) calls this in-process
+    under M17-02 and M17-03.
+
+    Build A over the real facts; build B with `extract_execution_path_facts` wrapped so that only
+    its `CANDIDATE_DELTA_MODE` call (the one `build_candidate_delta` makes) returns a maximally
+    favourable facts dict -- the published-mode call `build_execution_path_reconciliation` itself
+    makes is untouched. Every published field (everything outside `UNTRACKED_DERIVED_KEYS` plus
+    `hayes_verify_commit`) must stay identical between A and B, even though B's candidate delta is
+    now fully demo-ready with an empty remaining gap."""
+    record_a = m.build_execution_path_reconciliation(repository_root=REPO_ROOT)
+
+    original_extract = m.extract_execution_path_facts
+
+    def favourable_extract(*, repository_root, mode=m.PUBLISHED_GAP_MODE):
+        facts = original_extract(repository_root=repository_root, mode=mode)
+        if mode != m.CANDIDATE_DELTA_MODE:
+            return facts
+        facts = copy.deepcopy(facts)
+        _make_facts_maximally_favourable(facts)
+        return facts
+
+    monkeypatch.setattr(m, "extract_execution_path_facts", favourable_extract)
+    record_b = m.build_execution_path_reconciliation(repository_root=REPO_ROOT)
+    monkeypatch.undo()
+
+    excluded = {"hayes_verify_commit", *m.UNTRACKED_DERIVED_KEYS}
+    for key in record_a:
+        if key in excluded:
+            continue
+        assert record_a[key] == record_b[key], key
+
+    assert record_b["candidate_delta"]["feeds_published_conclusion"] is False
+    assert record_b["candidate_delta"]["remaining_gap"] == []
+    assert record_b["candidate_delta"]["remaining_gap"] != record_b["published_gap"]
+
+    # The writer refuses a record whose published gap was overwritten with the candidate one.
+    tampered = copy.deepcopy(record_b)
+    tampered["published_gap"] = tampered["candidate_delta"]["remaining_gap"]
+    with pytest.raises(m.ExecutionPathReconciliationInvalidError):
+        m.write_execution_path_reconciliation(tampered, output_path=tmp_path / "tampered.json")
+
+
+def test_the_admission_flag_is_the_only_mode_switch() -> None:
+    """CANDIDATE is refused in published mode and admitted in candidate mode, UNRESOLVED is
+    refused in both, an unknown mode raises, and `mode` is read (and passed through to
+    `eligibility_authority_admission`'s call) in `_admits_evaluator_code` without ever being
+    reassigned -- the one flag, never a second one built alongside it."""
+    assert (
+        m._admits_evaluator_code("CANDIDATE", source_path="x.py", mode=m.PUBLISHED_GAP_MODE)
+        is False
+    )
+    assert (
+        m._admits_evaluator_code("CANDIDATE", source_path="x.py", mode=m.CANDIDATE_DELTA_MODE)
+        is True
+    )
+    assert (
+        m._admits_evaluator_code("UNRESOLVED", source_path="x.py", mode=m.PUBLISHED_GAP_MODE)
+        is False
+    )
+    assert (
+        m._admits_evaluator_code("UNRESOLVED", source_path="x.py", mode=m.CANDIDATE_DELTA_MODE)
+        is False
+    )
+    with pytest.raises(ValueError):
+        m._admits_evaluator_code("PUBLISHED", source_path="x.py", mode="NOT_A_RECONCILIATION_MODE")
+
+    source = inspect.getsource(m._admits_evaluator_code)
+    tree = ast.parse(source)
+    assigned_names = {
+        target.id
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Assign)
+        for target in node.targets
+        if isinstance(target, ast.Name)
+    }
+    assert "mode" not in assigned_names, "mode must only be read, never reassigned"
+    mode_read_count = sum(
+        1
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Name) and node.id == "mode" and isinstance(node.ctx, ast.Load)
+    )
+    assert mode_read_count >= 2, "mode should be read at least once per RECONCILIATION_MODES arm"
+
+
+# ---------------------------------------------------------------------------------------------
+# D17-04: the Wave 2D publication divergence comparison.
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_divergence_comparison_distinguishes_absent_from_different() -> None:
+    labels = [label for label, _ in m.WAVE2D_PUBLICATION_COMMITS]
+    on_disk = {
+        "b/identical.py": b"same bytes\n",
+        "a/different.py": b"line one\r\nline two\r\n",
+        "c/absent_at_commit.py": b"present on disk, absent from every commit\n",
+        "d/absent_on_disk.py": None,
+    }
+    published = {
+        "b/identical.py": {label: b"same bytes\n" for label in labels},
+        "a/different.py": {label: b"line one\nline two\n" for label in labels},
+        "c/absent_at_commit.py": {label: None for label in labels},
+        "d/absent_on_disk.py": {label: b"published only\n" for label in labels},
+    }
+
+    rows = m.compare_against_publications(on_disk, published)
+    assert [row["path"] for row in rows] == sorted(on_disk)
+    by_path = {row["path"]: row for row in rows}
+
+    for row in rows:
+        assert [entry["label"] for entry in row["by_commit"]] == labels
+
+    identical_row = by_path["b/identical.py"]
+    assert identical_row["on_disk"] == "PRESENT"
+    assert all(entry["state"] == m.PUBLICATION_IDENTICAL for entry in identical_row["by_commit"])
+
+    different_row = by_path["a/different.py"]
+    assert all(entry["state"] == m.PUBLICATION_DIFFERENT for entry in different_row["by_commit"])
+
+    absent_at_commit_row = by_path["c/absent_at_commit.py"]
+    assert absent_at_commit_row["on_disk"] == "PRESENT"
+    assert all(
+        entry["state"] == m.ABSENT_AT_COMMIT for entry in absent_at_commit_row["by_commit"]
+    ), "a None blob must give ABSENT_AT_COMMIT, never PUBLICATION_DIFFERENT"
+
+    absent_on_disk_row = by_path["d/absent_on_disk.py"]
+    assert absent_on_disk_row["on_disk"] == m.ABSENT_ON_DISK
+    assert all(entry["state"] == m.ABSENT_ON_DISK for entry in absent_on_disk_row["by_commit"])
+
+    matches_no_publication = sorted(
+        row["path"]
+        for row in rows
+        if not any(entry["state"] == m.PUBLICATION_IDENTICAL for entry in row["by_commit"])
+    )
+    assert matches_no_publication == [
+        "a/different.py",
+        "c/absent_at_commit.py",
+        "d/absent_on_disk.py",
+    ]
+    assert "b/identical.py" not in matches_no_publication
+
+
+def test_the_reconciliation_module_can_measure_the_real_divergence() -> None:
+    """The real, measured D17-04 finding: the six family modules named `github_*` and
+    `repository_filesystem` are absent from every Wave 2D commit; `dependency_supply_chain.py`
+    and `test_quality.py` diverge only over their published range. Never asserts a live answer
+    value or the live conclusion (D17-03)."""
+    divergence = m.measure_wave2d_publication_divergence(repository_root=REPO_ROOT)
+    assert divergence["commits"] == [
+        {"label": label, "commit": commit} for label, commit in m.WAVE2D_PUBLICATION_COMMITS
+    ]
+    assert divergence["matches_no_publication"] == sorted(divergence["matches_no_publication"])
+    for path in divergence["matches_no_publication"]:
+        assert "github_" in path or path.endswith(("test_quality.py", "repository_filesystem.py"))
+
+
+# ---------------------------------------------------------------------------------------------
 # The writer: schema-invalid refusal and interrupted-write safety.
 # ---------------------------------------------------------------------------------------------
 
@@ -862,8 +1042,40 @@ def test_an_interrupted_write_leaves_the_previous_reconciliation_intact(
 
 
 # ---------------------------------------------------------------------------------------------
-# Reproducibility: the named entry point and two independent builds agree.
+# Reproducibility: the named entry point and two independent builds agree. D17-03: the
+# comparison excludes exactly `{"hayes_verify_commit"} | set(m.UNTRACKED_DERIVED_KEYS)` -- never
+# a broader or narrower set -- so unrelated Wave 2D working-tree edits between two builds can
+# never turn this test red.
 # ---------------------------------------------------------------------------------------------
+
+_REPRODUCIBILITY_EXCLUDED_KEYS = frozenset({"hayes_verify_commit"} | set(m.UNTRACKED_DERIVED_KEYS))
+
+
+def test_the_reproducibility_comparison_excludes_only_untracked_derived_keys() -> None:
+    assert _REPRODUCIBILITY_EXCLUDED_KEYS == {
+        "hayes_verify_commit",
+        "candidate_delta",
+        "wave2d_publication_divergence",
+    }
+
+    committed = _reconciliation_dict()
+    compared_keys = set(committed) - _REPRODUCIBILITY_EXCLUDED_KEYS
+    assert compared_keys == {
+        "schema_version",
+        "spec_source",
+        "execution_path",
+        "tracked_byte_identity",
+        "untracked_evaluator_code",
+        "facts",
+        "answers",
+        "answer_predicate",
+        "generic_cli_demo_ready",
+        "section_7_source",
+        "published_gap",
+    }
+    # Every other top-level key really is compared -- none of the excluded keys is silently
+    # dropped from the artifact itself.
+    assert _REPRODUCIBILITY_EXCLUDED_KEYS <= set(committed)
 
 
 def test_the_reconciliation_is_reproducible_from_its_named_entry_point(tmp_path) -> None:
@@ -874,7 +1086,7 @@ def test_the_reconciliation_is_reproducible_from_its_named_entry_point(tmp_path)
     rebuilt = json.loads(output_path.read_text(encoding="utf-8"))
     committed = _reconciliation_dict()
     for key in committed:
-        if key == "hayes_verify_commit":
+        if key in _REPRODUCIBILITY_EXCLUDED_KEYS:
             continue
         assert rebuilt[key] == committed[key], key
 
@@ -883,6 +1095,6 @@ def test_two_reconciliation_builds_are_identical() -> None:
     first = m.build_execution_path_reconciliation(repository_root=REPO_ROOT)
     second = m.build_execution_path_reconciliation(repository_root=REPO_ROOT)
     for key in first:
-        if key == "hayes_verify_commit":
+        if key in _REPRODUCIBILITY_EXCLUDED_KEYS:
             continue
         assert first[key] == second[key], key

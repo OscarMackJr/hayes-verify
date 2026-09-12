@@ -1,0 +1,484 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hayes-verify.local/schemas/demo0_execution_path_reconciliation.schema.json",
+  "title": "DEMO-0 generic CLI execution-path reconciliation (Phase 17, EXEC-01/EXEC-02)",
+  "description": "Encodes D17-06 (a closed YES/NO/PARTIAL vocabulary, every answer cited), D17-09 (this is the standalone precursor Phase 19 reads for generic_cli_demo_ready and report section 9), D17-11 (published_gap is an ordered list of absent capabilities, never a design or an effort estimate) and D17-12 (generic_cli_demo_ready is derived, never written, and its polarity against published_gap is a structural invariant below).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "hayes_verify_commit",
+    "spec_source",
+    "execution_path",
+    "tracked_byte_identity",
+    "untracked_evaluator_code",
+    "facts",
+    "answers",
+    "answer_predicate",
+    "generic_cli_demo_ready",
+    "section_7_source",
+    "published_gap"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "hayes_verify_commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "spec_source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256", "heading_line", "bullet_lines"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "heading_line": { "type": "integer", "minimum": 1 },
+        "bullet_lines": {
+          "type": "array",
+          "minItems": 6,
+          "maxItems": 6,
+          "items": { "type": "integer", "minimum": 1 }
+        }
+      }
+    },
+    "execution_path": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "command",
+        "entry",
+        "closure_modules",
+        "closure_paths",
+        "adjacent_unreached_paths",
+        "not_execution_paths"
+      ],
+      "properties": {
+        "command": { "const": "hayes-verify evaluate" },
+        "entry": { "const": "hayes_verify.cli:main" },
+        "closure_modules": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "closure_paths": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "adjacent_unreached_paths": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "not_execution_paths": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "tracked_byte_identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["baseline_tag", "baseline_commit", "files"],
+      "properties": {
+        "baseline_tag": { "const": "v2.1" },
+        "baseline_commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+        "files": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "git_classification",
+              "baseline_commit",
+              "baseline_sha256",
+              "working_tree_sha256",
+              "state"
+            ],
+            "properties": {
+              "path": { "type": "string", "minLength": 1 },
+              "git_classification": {
+                "enum": ["PUBLISHED", "CANDIDATE", "ACTIVATED", "UNRESOLVED"]
+              },
+              "baseline_commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+              "baseline_sha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
+              "working_tree_sha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
+              "state": {
+                "enum": [
+                  "BYTE_IDENTICAL",
+                  "BYTE_DIFFERENT",
+                  "BASELINE_BLOB_ABSENT",
+                  "WORKING_TREE_FILE_ABSENT"
+                ]
+              }
+            },
+            "allOf": [
+              {
+                "if": { "properties": { "baseline_sha256": { "type": "null" } } },
+                "then": { "properties": { "state": { "const": "BASELINE_BLOB_ABSENT" } } }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "baseline_sha256": { "type": "string" },
+                    "working_tree_sha256": { "type": "null" }
+                  },
+                  "required": ["baseline_sha256", "working_tree_sha256"]
+                },
+                "then": { "properties": { "state": { "const": "WORKING_TREE_FILE_ABSENT" } } }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "untracked_evaluator_code": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["manifest_path", "pre_milestone_identity", "check_command", "claim_scope"],
+      "properties": {
+        "manifest_path": { "type": "string", "minLength": 1 },
+        "pre_milestone_identity": { "const": "UNRESOLVED" },
+        "check_command": { "type": "string", "minLength": 1 },
+        "claim_scope": { "type": "string", "minLength": 1 }
+      }
+    },
+    "facts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "closure_forbidden_reach",
+        "evaluator_code_admitted",
+        "evaluator_fixed_result",
+        "collector_reads_file_bytes",
+        "collector_candidate_paths",
+        "collector_enumerates_directories",
+        "collector_location_key",
+        "collector_revision_bound",
+        "collector_location_from_target_identity",
+        "fixture_references",
+        "applicability_gate",
+        "closure_reads_ems_authority",
+        "request_digest_fields",
+        "digest_fields_read_by_closure"
+      ],
+      "properties": {
+        "closure_forbidden_reach": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["value", "citations"],
+          "properties": {
+            "value": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+            "citations": { "$ref": "#/$defs/citations_array" }
+          }
+        },
+        "evaluator_code_admitted": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["value", "citations"],
+          "properties": {
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "admitted",
+                "registry_module_classification",
+                "tracked_family_module_count"
+              ],
+              "properties": {
+                "admitted": { "type": "boolean" },
+                "registry_module_classification": {
+                  "type": ["string", "null"],
+                  "enum": ["PUBLISHED", "CANDIDATE", "ACTIVATED", "UNRESOLVED", null]
+                },
+                "tracked_family_module_count": { "type": "integer", "minimum": 0 }
+              }
+            },
+            "citations": { "$ref": "#/$defs/citations_array" }
+          }
+        },
+        "evaluator_fixed_result": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["value", "citations"],
+          "properties": {
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "evaluation_state",
+                "rationale_starts_with_bootstrap",
+                "branches_on_request_field"
+              ],
+              "properties": {
+                "evaluation_state": { "type": ["string", "null"] },
+                "rationale_starts_with_bootstrap": { "type": "boolean" },
+                "branches_on_request_field": { "type": "boolean" }
+              }
+            },
+            "citations": { "$ref": "#/$defs/citations_array" }
+          }
+        },
+        "collector_reads_file_bytes": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["value", "citations"],
+          "properties": {
+            "value": { "type": "boolean" },
+            "citations": { "$ref": "#/$defs/citations_array" }
+          }
+        },
+        "collector_candidate_paths": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["value", "citations"],
+          "properties": {
+            "value": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+            "citations": { "$ref": "#/$defs/citations_array" }
+          }
+        },
+        "collector_enumerates_directories": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["value", "citations"],
+          "properties": {
+            "value": { "type": "boolean" },
+            "citations": { "$ref": "#/$defs/citations_array" }
+          }
+        },
+        "collector_location_key": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["value", "citations"],
+          "properties": {
+            "value": { "type": ["string", "null"] },
+            "citations": { "$ref": "#/$defs/citations_array" }
+          }
+        },
+        "collector_revision_bound": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["value", "citations"],
+          "properties": {
+            "value": { "type": "boolean" },
+            "citations": { "$ref": "#/$defs/citations_array" }
+          }
+        },
+        "collector_location_from_target_identity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["value", "citations"],
+          "properties": {
+            "value": { "type": "boolean" },
+            "citations": { "$ref": "#/$defs/citations_array" }
+          }
+        },
+        "fixture_references": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["value", "citations"],
+          "properties": {
+            "value": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+            "citations": { "$ref": "#/$defs/citations_array" }
+          }
+        },
+        "applicability_gate": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["value", "citations"],
+          "properties": {
+            "value": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["request_key", "required_value", "decision_source"],
+              "properties": {
+                "request_key": { "type": ["string", "null"] },
+                "required_value": { "const": "APPLICABLE" },
+                "decision_source": { "type": "string", "minLength": 1 }
+              }
+            },
+            "citations": { "$ref": "#/$defs/citations_array" }
+          }
+        },
+        "closure_reads_ems_authority": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["value", "citations"],
+          "properties": {
+            "value": { "type": "boolean" },
+            "citations": { "$ref": "#/$defs/citations_array" }
+          }
+        },
+        "request_digest_fields": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["value", "citations"],
+          "properties": {
+            "value": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+            "citations": { "$ref": "#/$defs/citations_array" }
+          }
+        },
+        "digest_fields_read_by_closure": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["value", "citations"],
+          "properties": {
+            "value": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+            "citations": { "$ref": "#/$defs/citations_array" }
+          }
+        }
+      }
+    },
+    "answers": {
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 6,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "question_id",
+          "spec_text",
+          "answer",
+          "demo_ready_value",
+          "demo_ready",
+          "citations",
+          "shortfall"
+        ],
+        "properties": {
+          "question_id": { "enum": ["Q1", "Q2", "Q3", "Q4", "Q5", "Q6"] },
+          "spec_text": { "type": "string", "minLength": 1 },
+          "answer": { "enum": ["YES", "NO", "PARTIAL"] },
+          "demo_ready_value": { "enum": ["YES", "NO", "PARTIAL"] },
+          "demo_ready": { "type": "boolean" },
+          "citations": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "$ref": "#/$defs/citation" }
+          },
+          "shortfall": { "type": ["string", "null"] }
+        },
+        "allOf": [
+          {
+            "if": { "properties": { "demo_ready": { "const": false } } },
+            "then": { "properties": { "shortfall": { "type": "string", "minLength": 1 } } },
+            "else": { "properties": { "shortfall": { "const": null } } }
+          }
+        ]
+      }
+    },
+    "answer_predicate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["demo_ready_answers", "rule"],
+      "properties": {
+        "demo_ready_answers": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["Q1", "Q2", "Q3", "Q4", "Q5", "Q6"],
+          "properties": {
+            "Q1": { "enum": ["YES", "NO", "PARTIAL"] },
+            "Q2": { "enum": ["YES", "NO", "PARTIAL"] },
+            "Q3": { "enum": ["YES", "NO", "PARTIAL"] },
+            "Q4": { "enum": ["YES", "NO", "PARTIAL"] },
+            "Q5": { "enum": ["YES", "NO", "PARTIAL"] },
+            "Q6": { "enum": ["YES", "NO", "PARTIAL"] }
+          }
+        },
+        "rule": { "type": "string", "minLength": 1 }
+      }
+    },
+    "generic_cli_demo_ready": { "type": "boolean" },
+    "section_7_source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "lines"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "lines": { "type": "string", "minLength": 1 }
+      }
+    },
+    "published_gap": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "gap_id",
+          "absent_capability",
+          "flips_questions",
+          "requires_with",
+          "section_7_conditions",
+          "citations"
+        ],
+        "properties": {
+          "gap_id": { "type": "string", "pattern": "^GAP-(PUB|Q[1-6])$" },
+          "absent_capability": { "type": "string", "minLength": 1 },
+          "flips_questions": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "enum": ["Q1", "Q2", "Q3", "Q4", "Q5", "Q6"] }
+          },
+          "requires_with": {
+            "type": "array",
+            "items": { "type": "string", "pattern": "^GAP-(PUB|Q[1-6])$" }
+          },
+          "section_7_conditions": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "enum": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
+            }
+          },
+          "citations": {
+            "type": "array",
+            "items": { "$ref": "#/$defs/citation" }
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "generic_cli_demo_ready": { "const": true } } },
+      "then": { "properties": { "published_gap": { "maxItems": 0 } } }
+    },
+    {
+      "if": { "properties": { "generic_cli_demo_ready": { "const": false } } },
+      "then": { "properties": { "published_gap": { "minItems": 1 } } }
+    }
+  ],
+  "$defs": {
+    "citation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "ref"],
+      "properties": {
+        "kind": { "enum": ["test", "source_line"] },
+        "ref": { "type": "string", "minLength": 1 }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "const": "test" } } },
+          "then": {
+            "properties": {
+              "ref": { "pattern": "^tests/[A-Za-z0-9_]+\\.py::test_[a-z0-9_]+$" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "source_line" } } },
+          "then": {
+            "properties": {
+              "ref": { "pattern": "^[A-Za-z0-9_./-]+:[0-9]+(-[0-9]+)?$" }
+            }
+          }
+        }
+      ]
+    },
+    "citations_array": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/citation" }
+    }
+  }
+}

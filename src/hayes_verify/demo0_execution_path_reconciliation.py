@@ -31,9 +31,12 @@ import ast
 import hashlib
 import json
 import os
+import re
 import sys
 from pathlib import Path
 from typing import Final
+
+from jsonschema import Draft202012Validator
 
 from hayes_verify.demo0_git_reader import (
     path_git_state,
@@ -123,10 +126,157 @@ MANIFEST_FILE_KEYS: Final[tuple[str, ...]] = ("path", "sha256", "size_bytes", "g
 EXIT_RECONCILIATION_INVALID: Final[int] = 3
 EXIT_MANIFEST_REFUSED: Final[int] = 4
 EXIT_MANIFEST_DIFFERENT: Final[int] = 5
+EXIT_RECONCILIATION_REFUSED: Final[int] = 6
+
+# ---------------------------------------------------------------------------------------------
+# Section 8 reconciliation constants (Phase 17 plan 17-02, D17-06, D17-08, D17-09, D17-11, D17-12).
+# ---------------------------------------------------------------------------------------------
+
+SCHEMA_PATH: Final[Path] = (
+    _REPOSITORY_ROOT / "schemas" / "demo0_execution_path_reconciliation.schema.json"
+)
+DEFAULT_OUTPUT_PATH: Final[Path] = (
+    _REPOSITORY_ROOT / "generated" / "demo" / "demo_0_execution_path_reconciliation.json"
+)
+# Built from two parts so no single physical line exceeds the project's 100-column limit.
+SPEC_PATH: Final[Path] = _REPOSITORY_ROOT / (
+    "DEMO-0 Current Authority and Supported-Control Reconciliation " "Specification.md"
+)
+SPEC_SECTION_8_HEADING: Final[str] = "## 8. Generic CLI Reconciliation"
+
+# The six section 8 bullets, quoted verbatim (without their leading "- " marker), in the order
+# the spec declares them. `load_section_8_questions` refuses at build time if the live spec text
+# no longer matches this tuple exactly (plain `!=`, no normalisation) -- T-17-16.
+SPEC_SECTION_8_QUESTIONS: Final[tuple[tuple[str, str], ...]] = (
+    ("Q1", "control-specific evaluator-registry bindings;"),
+    ("Q2", "bootstrap evaluator behavior;"),
+    ("Q3", "real evidence acquisition;"),
+    ("Q4", "fixture/synthetic evidence;"),
+    ("Q5", "incomplete repository collection;"),
+    ("Q6", "current EMS applicability."),
+)
+
+# D17-06's closed answer vocabulary.
+ANSWER_VALUES: Final[tuple[str, ...]] = ("YES", "NO", "PARTIAL")
+
+# D17-12's demo-ready polarity: `generic_cli_demo_ready` is true only when every answer equals
+# its entry here.
+DEMO_READY_ANSWERS: Final[dict[str, str]] = {
+    "Q1": "YES",
+    "Q2": "NO",
+    "Q3": "YES",
+    "Q4": "NO",
+    "Q5": "NO",
+    "Q6": "YES",
+}
+
+CITATION_KINDS: Final[tuple[str, ...]] = ("test", "source_line")
+TEST_CITATION_PATTERN: Final[str] = r"^tests/[A-Za-z0-9_]+\.py::test_[a-z0-9_]+$"
+SOURCE_LINE_CITATION_PATTERN: Final[str] = r"^[A-Za-z0-9_./-]+:[0-9]+(-[0-9]+)?$"
+
+# Spec section 7's ten demo-eligibility conditions (numbered "1".."10"), and where they are
+# quoted from.
+SECTION_7_CONDITION_KEYS: Final[tuple[str, ...]] = tuple(str(n) for n in range(1, 11))
+SECTION_7_SOURCE: Final[dict[str, str]] = {
+    "path": SPEC_PATH.name,
+    "lines": "158-171",
+}
+
+# D17-11's minimum published gap: GAP-PUB first (when evaluator code is not admitted as
+# published), then one GAP-Qn per non-demo-ready answer in Q order. Each item names only what is
+# absent -- no code, no plan, no effort sizing.
+GAP_ITEM_TEMPLATES: Final[dict[str, dict[str, object]]] = {
+    "GAP-PUB": {
+        "absent_capability": (
+            "published evaluator code: the evaluator registry module and every evaluator "
+            "family module are uncommitted on this branch"
+        ),
+        "flips_questions": ("Q1",),
+        "requires_with": ("GAP-Q1",),
+        "section_7_conditions": ("5",),
+    },
+    "GAP-Q1": {
+        "absent_capability": (
+            "a binding from the evaluate path to control-specific evaluator-registry dispatch"
+        ),
+        "flips_questions": ("Q1",),
+        "requires_with": (),
+        "section_7_conditions": ("4", "5"),
+    },
+    "GAP-Q2": {
+        "absent_capability": (
+            "control-specific evaluation in place of the bootstrap evaluator's fixed "
+            "BLOCKED result"
+        ),
+        "flips_questions": ("Q2",),
+        "requires_with": (),
+        "section_7_conditions": ("5", "10"),
+    },
+    "GAP-Q3": {
+        "absent_capability": "revision-pinned, target-identity-bound evidence acquisition",
+        "flips_questions": ("Q3",),
+        "requires_with": (),
+        "section_7_conditions": ("4", "8"),
+    },
+    "GAP-Q4": {
+        "absent_capability": (
+            "evidence acquired from the target rather than from fixture or synthetic sources"
+        ),
+        "flips_questions": ("Q4",),
+        "requires_with": (),
+        "section_7_conditions": ("4", "8"),
+    },
+    "GAP-Q5": {
+        "absent_capability": (
+            "repository collection covering the evidence each supported control requires"
+        ),
+        "flips_questions": ("Q5",),
+        "requires_with": (),
+        "section_7_conditions": ("3", "4"),
+    },
+    "GAP-Q6": {
+        "absent_capability": (
+            "applicability bound to current EMS authority, with the request digests checked"
+        ),
+        "flips_questions": ("Q6",),
+        "requires_with": (),
+        "section_7_conditions": ("1", "2"),
+    },
+}
+
+# Which facts' citations each answer predicate unions (declared, not introspected -- a predicate
+# always reads these facts up front before branching, so this is a complete list, not merely the
+# facts a short-circuiting branch happened to touch).
+ANSWER_CITED_FACTS: Final[dict[str, tuple[str, ...]]] = {
+    "Q1": ("closure_forbidden_reach", "evaluator_code_admitted"),
+    "Q2": ("evaluator_fixed_result", "closure_forbidden_reach"),
+    "Q3": (
+        "collector_reads_file_bytes",
+        "collector_revision_bound",
+        "collector_location_from_target_identity",
+    ),
+    "Q4": ("fixture_references", "collector_location_from_target_identity"),
+    "Q5": ("collector_enumerates_directories",),
+    "Q6": ("closure_reads_ems_authority", "digest_fields_read_by_closure", "request_digest_fields"),
+}
+
+# The Task 2 named test each answer cites, per D17-06's "at least one citation" requirement.
+ANSWER_TEST_CITATIONS: Final[dict[str, str]] = {
+    "Q1": "test_the_evaluate_closure_never_reaches_the_registry_families_or_pilots",
+    "Q2": "test_a_registry_supported_control_still_reaches_the_bootstrap_evaluator",
+    "Q3": "test_each_answer_agrees_with_its_evidence",
+    "Q4": "test_each_answer_agrees_with_its_evidence",
+    "Q5": "test_each_answer_agrees_with_its_evidence",
+    "Q6": "test_each_answer_agrees_with_its_evidence",
+}
 
 
 class ExecutionPathReconciliationInvalidError(ValueError):
     """Raised when the `evaluate` entry point or its closure cannot be resolved as declared."""
+
+
+class ExecutionPathReconciliationRefusedError(ValueError):
+    """Raised when the section 8 spec text cannot be read or no longer matches verbatim."""
 
 
 class EvaluatorCodeManifestRefusedError(ValueError):
@@ -488,21 +638,951 @@ def compare_tracked_closure_to_baseline(
 
 
 # ---------------------------------------------------------------------------------------------
-# E. CLI entry point.
+# F. Spec section 8 quotation (D17-06, T-17-16).
+# ---------------------------------------------------------------------------------------------
+
+
+def load_section_8_questions(spec_path: Path) -> dict:
+    """Reads `spec_path`'s bytes, decodes UTF-8, and finds the section 8 heading plus its first
+    six "- " bullets. Refuses -- never rounds a mismatch up to a match -- when the file is
+    absent, the heading is missing, or a bullet text is not exactly equal (plain `!=`, no
+    normalisation) to `SPEC_SECTION_8_QUESTIONS`."""
+    if not spec_path.is_file():
+        raise ExecutionPathReconciliationRefusedError(f"spec file not found at {spec_path}")
+
+    data = spec_path.read_bytes()
+    text = data.decode("utf-8")
+    lines = text.splitlines()
+
+    heading_index = None
+    for index, line in enumerate(lines):
+        if line.strip() == SPEC_SECTION_8_HEADING:
+            heading_index = index
+            break
+    if heading_index is None:
+        raise ExecutionPathReconciliationRefusedError(
+            f"section 8 heading {SPEC_SECTION_8_HEADING!r} not found in {spec_path}"
+        )
+
+    bullets: list[tuple[int, str]] = []
+    index = heading_index + 1
+    while index < len(lines) and len(bullets) < len(SPEC_SECTION_8_QUESTIONS):
+        stripped = lines[index].strip()
+        if stripped.startswith("- "):
+            bullets.append((index + 1, stripped[2:]))
+        index += 1
+
+    if len(bullets) != len(SPEC_SECTION_8_QUESTIONS):
+        raise ExecutionPathReconciliationRefusedError(
+            f"expected {len(SPEC_SECTION_8_QUESTIONS)} section 8 bullets after the heading, "
+            f"found {len(bullets)} in {spec_path}"
+        )
+
+    for (question_id, expected_text), (_, actual_text) in zip(SPEC_SECTION_8_QUESTIONS, bullets):
+        if actual_text != expected_text:
+            raise ExecutionPathReconciliationRefusedError(
+                f"section 8 bullet for {question_id} does not match verbatim: "
+                f"{actual_text!r} != {expected_text!r}"
+            )
+
+    return {
+        "path": spec_path.name,
+        "sha256": hashlib.sha256(data).hexdigest(),
+        "heading_line": heading_index + 1,
+        "bullet_lines": [line_number for line_number, _ in bullets],
+    }
+
+
+# ---------------------------------------------------------------------------------------------
+# G. AST-derived execution-path facts (D17-06, D17-07, D17-08). None of these is ever typed as
+# a literal answer -- every value is read from the tracked closure's own bytes.
+# ---------------------------------------------------------------------------------------------
+
+
+def _line_ref(path: str, lines: list[int]) -> str:
+    """A single `path:line` or `path:start-end` citation ref from one or more line numbers."""
+    if not lines:
+        raise ValueError(f"no lines to cite for {path}")
+    low, high = min(lines), max(lines)
+    return f"{path}:{low}" if low == high else f"{path}:{low}-{high}"
+
+
+def _dedup_citations(citations: list[dict]) -> list[dict]:
+    """First-seen-order de-duplication of `{kind, ref}` citation dicts."""
+    seen: set[tuple[str, str]] = set()
+    result: list[dict] = []
+    for citation in citations:
+        marker = (citation["kind"], citation["ref"])
+        if marker not in seen:
+            seen.add(marker)
+            result.append(dict(citation))
+    return result
+
+
+def _collect_binop_string_segments(node: ast.AST, out: list[str]) -> None:
+    """Recurses a `Path`-division `BinOp` chain (e.g. `repo / "a" / "b"`), collecting each
+    string-constant operand in source order. Never collects the leading `Name` operand."""
+    if isinstance(node, ast.BinOp):
+        _collect_binop_string_segments(node.left, out)
+        _collect_binop_string_segments(node.right, out)
+    elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+        out.append(node.value)
+
+
+def _closure_forbidden_reach_fact(*, repository_root: Path) -> dict:
+    source_root = repository_root / "src"
+    closure = derive_first_party_closure(EVALUATE_ENTRY_MODULE, source_root=source_root)
+    reach = forbidden_closure_reach(closure)
+
+    cli_path = repository_root / "src" / "hayes_verify" / "cli.py"
+    tree = ast.parse(cli_path.read_text(encoding="utf-8"), filename=str(cli_path))
+    first_party_import_lines = sorted(
+        node.lineno
+        for node in ast.walk(tree)
+        if isinstance(node, ast.ImportFrom)
+        and node.module
+        and node.module.startswith(_FIRST_PARTY_PACKAGE)
+    )
+    cli_ref = _line_ref("src/hayes_verify/cli.py", first_party_import_lines)
+    citations = [
+        {"kind": "source_line", "ref": cli_ref},
+        {
+            "kind": "test",
+            "ref": (
+                "tests/test_demo0_execution_path_reconciliation.py::"
+                "test_the_evaluate_closure_never_reaches_the_registry_families_or_pilots"
+            ),
+        },
+    ]
+    return {"value": list(reach), "citations": citations}
+
+
+def _evaluator_code_admitted_fact(*, repository_root: Path) -> dict:
+    registry_classification: str | None = None
+    registry_admitted = False
+    registry_path = repository_root / EVALUATOR_REGISTRY_MODULE_PATH
+    if registry_path.is_file():
+        state = path_git_state(EVALUATOR_REGISTRY_MODULE_PATH, repository_root=repository_root)
+        classified = classify_from_git_state(EVALUATOR_REGISTRY_MODULE_PATH, state)
+        registry_classification = classified["classification"]
+        registry_admitted = registry_classification in ("PUBLISHED", "ACTIVATED")
+
+    families_dir = repository_root / EVALUATOR_FAMILIES_DIR
+    family_paths: list[str] = []
+    if families_dir.is_dir():
+        family_paths = sorted(
+            f"{EVALUATOR_FAMILIES_DIR}/{entry.name}"
+            for entry in families_dir.iterdir()
+            if entry.is_file() and entry.suffix == ".py"
+        )
+    admitted_family_count = 0
+    for rel_path in family_paths:
+        state = path_git_state(rel_path, repository_root=repository_root)
+        classified = classify_from_git_state(rel_path, state)
+        if classified["classification"] in ("PUBLISHED", "ACTIVATED"):
+            admitted_family_count += 1
+
+    admitted = (
+        registry_path.is_file()
+        and registry_admitted
+        and bool(family_paths)
+        and admitted_family_count == len(family_paths)
+    )
+    value = {
+        "admitted": admitted,
+        "registry_module_classification": registry_classification,
+        "tracked_family_module_count": admitted_family_count,
+    }
+    citations = [
+        {
+            "kind": "test",
+            "ref": (
+                "tests/test_demo0_execution_path_reconciliation.py::"
+                "test_the_published_gap_starts_with_uncommitted_evaluator_code"
+            ),
+        }
+    ]
+    return {"value": value, "citations": citations}
+
+
+def _evaluator_fixed_result_fact(*, repository_root: Path) -> dict:
+    path = repository_root / "src" / "hayes_verify" / "evaluators.py"
+    text = path.read_text(encoding="utf-8")
+    lines = text.splitlines()
+    tree = ast.parse(text, filename=str(path))
+    func = next(
+        node
+        for node in tree.body
+        if isinstance(node, ast.FunctionDef) and node.name == "evaluate_request"
+    )
+
+    state_node: ast.AST | None = None
+    rationale_node: ast.AST | None = None
+    for node in ast.walk(func):
+        if isinstance(node, ast.Return) and isinstance(node.value, ast.Dict):
+            for key_node, value_node in zip(node.value.keys, node.value.values):
+                if isinstance(key_node, ast.Constant) and key_node.value == "evaluation_state":
+                    state_node = value_node
+                if isinstance(key_node, ast.Constant) and key_node.value == "rationale":
+                    rationale_node = value_node
+
+    evaluation_state = state_node.value if isinstance(state_node, ast.Constant) else None
+    rationale_value = rationale_node.value if isinstance(rationale_node, ast.Constant) else None
+    rationale_starts_with_bootstrap = bool(
+        isinstance(rationale_value, str) and rationale_value.startswith("Bootstrap evaluator")
+    )
+
+    branches_on_request_field = False
+    for node in ast.walk(func):
+        if isinstance(node, (ast.If, ast.IfExp, ast.Compare, ast.Match)):
+            for sub in ast.walk(node):
+                if (
+                    isinstance(sub, ast.Subscript)
+                    and isinstance(sub.value, ast.Name)
+                    and sub.value.id == "request"
+                ):
+                    branches_on_request_field = True
+
+    comment_line = func.lineno
+    span_end = func.end_lineno or func.lineno
+    for offset in range(func.lineno - 1, span_end):
+        if "Bootstrap evaluator" in lines[offset]:
+            comment_line = offset + 1
+            break
+
+    citations = [{"kind": "source_line", "ref": f"src/hayes_verify/evaluators.py:{comment_line}"}]
+    if isinstance(state_node, ast.Constant):
+        state_ref = f"src/hayes_verify/evaluators.py:{state_node.lineno}"
+        citations.append({"kind": "source_line", "ref": state_ref})
+    if isinstance(rationale_node, ast.Constant):
+        rationale_end = rationale_node.end_lineno or rationale_node.lineno
+        rationale_lines = list(range(rationale_node.lineno, rationale_end + 1))
+        rationale_ref = _line_ref("src/hayes_verify/evaluators.py", rationale_lines)
+        citations.append({"kind": "source_line", "ref": rationale_ref})
+
+    value = {
+        "evaluation_state": evaluation_state,
+        "rationale_starts_with_bootstrap": rationale_starts_with_bootstrap,
+        "branches_on_request_field": branches_on_request_field,
+    }
+    return {"value": value, "citations": citations}
+
+
+def _collector_raw_facts(*, repository_root: Path) -> dict:
+    path = repository_root / "src" / "hayes_verify" / "collectors.py"
+    text = path.read_text(encoding="utf-8")
+    tree = ast.parse(text, filename=str(path))
+    func = next(
+        node
+        for node in tree.body
+        if isinstance(node, ast.FunctionDef) and node.name == "collect_repository_evidence"
+    )
+
+    location_key: str | None = None
+    location_line: int | None = None
+    for node in ast.walk(func):
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "Path"
+            and node.args
+            and isinstance(node.args[0], ast.Subscript)
+        ):
+            subscript = node.args[0]
+            if (
+                isinstance(subscript.value, ast.Name)
+                and subscript.value.id == "request"
+                and isinstance(subscript.slice, ast.Constant)
+            ):
+                location_key = subscript.slice.value
+                location_line = node.lineno
+                break
+
+    candidate_paths: list[str] = []
+    candidate_list_line: int | None = None
+    for node in ast.walk(func):
+        if isinstance(node, ast.For) and isinstance(node.iter, ast.List):
+            candidate_list_line = node.iter.lineno
+            for element in node.iter.elts:
+                segments: list[str] = []
+                _collect_binop_string_segments(element, segments)
+                candidate_paths.append("/".join(segments))
+            break
+
+    read_bytes_line: int | None = None
+    for node in ast.walk(func):
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "read_bytes"
+        ):
+            read_bytes_line = node.lineno
+            break
+
+    enumeration_attrs = {"rglob", "glob", "iterdir", "walk", "scandir", "listdir"}
+    enumerates_directories = any(
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr in enumeration_attrs
+        for node in ast.walk(func)
+    )
+
+    request_keys_read: set[str] = set()
+    for node in ast.walk(func):
+        if (
+            isinstance(node, ast.Subscript)
+            and isinstance(node.value, ast.Name)
+            and node.value.id == "request"
+            and isinstance(node.slice, ast.Constant)
+            and isinstance(node.slice.value, str)
+        ):
+            request_keys_read.add(node.slice.value)
+
+    revision_marker = re.compile(r"(?i)commit|revision|ref|sha")
+    revision_bound = any(revision_marker.search(key) for key in request_keys_read)
+    location_from_target_identity = location_key == "target_id"
+
+    return {
+        "func_lineno": func.lineno,
+        "location_key": location_key,
+        "location_line": location_line,
+        "candidate_paths": candidate_paths,
+        "candidate_list_line": candidate_list_line,
+        "read_bytes_line": read_bytes_line,
+        "enumerates_directories": enumerates_directories,
+        "revision_bound": revision_bound,
+        "location_from_target_identity": location_from_target_identity,
+    }
+
+
+def _fixture_references_fact(*, repository_root: Path, location_line: int | None) -> dict:
+    pattern = re.compile(r"(?i)fixture|synthetic")
+    hits: set[str] = set()
+    for rel_path in EVALUATE_CLOSURE_PATHS:
+        source_path = repository_root / rel_path
+        if not source_path.is_file():
+            continue
+        tree = ast.parse(source_path.read_text(encoding="utf-8"), filename=str(source_path))
+        for node in ast.walk(tree):
+            if (
+                isinstance(node, ast.Constant)
+                and isinstance(node.value, str)
+                and pattern.search(node.value)
+            ):
+                hits.add(node.value)
+    citations = [{"kind": "source_line", "ref": f"src/hayes_verify/collectors.py:{location_line}"}]
+    return {"value": sorted(hits), "citations": citations}
+
+
+def _applicability_gate_raw(*, repository_root: Path) -> tuple[str | None, int | None]:
+    path = repository_root / "src" / "hayes_verify" / "orchestration.py"
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Compare) and isinstance(node.left, ast.Subscript):
+            subscript = node.left
+            if (
+                isinstance(subscript.value, ast.Name)
+                and subscript.value.id == "request"
+                and isinstance(subscript.slice, ast.Constant)
+            ):
+                for comparator in node.comparators:
+                    if isinstance(comparator, ast.Constant) and comparator.value == "APPLICABLE":
+                        return subscript.slice.value, node.lineno
+    return None, None
+
+
+def _applicability_gate_fact(request_key: str | None, gate_line: int | None) -> dict:
+    value = {
+        "request_key": request_key,
+        "required_value": "APPLICABLE",
+        "decision_source": "caller-supplied request field",
+    }
+    citations = [{"kind": "source_line", "ref": f"src/hayes_verify/orchestration.py:{gate_line}"}]
+    return {"value": value, "citations": citations}
+
+
+def _closure_reads_ems_authority_fact(*, repository_root: Path, gate_line: int | None) -> dict:
+    markers = ("registry/", "../ems", "applicability_authority")
+    hits = False
+    for rel_path in EVALUATE_CLOSURE_PATHS:
+        source_path = repository_root / rel_path
+        if not source_path.is_file():
+            continue
+        tree = ast.parse(source_path.read_text(encoding="utf-8"), filename=str(source_path))
+        for node in ast.walk(tree):
+            if (
+                isinstance(node, ast.Constant)
+                and isinstance(node.value, str)
+                and any(marker in node.value for marker in markers)
+            ):
+                hits = True
+    citations = [{"kind": "source_line", "ref": f"src/hayes_verify/orchestration.py:{gate_line}"}]
+    return {"value": hits, "citations": citations}
+
+
+def _request_digest_fields_fact(*, repository_root: Path) -> dict:
+    schema_relative = "contracts/schemas/wave2d_evaluation_request.schema.json"
+    schema_path = repository_root / schema_relative
+    text = schema_path.read_text(encoding="utf-8")
+    schema = json.loads(text)
+    properties = schema.get("properties", {})
+    digest_fields = sorted(name for name in properties if name.endswith("_sha256"))
+    lines = text.splitlines()
+
+    citations: list[dict] = []
+    for field in digest_fields:
+        marker = f'"{field}"'
+        line_number = next((idx + 1 for idx, line in enumerate(lines) if marker in line), None)
+        if line_number is not None:
+            citations.append({"kind": "source_line", "ref": f"{schema_relative}:{line_number}"})
+    return {"value": digest_fields, "citations": citations}
+
+
+def _digest_fields_read_by_closure_fact(
+    *, repository_root: Path, digest_fields: list[str], citations: list[dict]
+) -> dict:
+    read_fields: set[str] = set()
+    for rel_path in EVALUATE_CLOSURE_PATHS:
+        source_path = repository_root / rel_path
+        if not source_path.is_file():
+            continue
+        tree = ast.parse(source_path.read_text(encoding="utf-8"), filename=str(source_path))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Constant) and node.value in digest_fields:
+                read_fields.add(node.value)
+    return {"value": sorted(read_fields), "citations": list(citations)}
+
+
+def extract_execution_path_facts(*, repository_root: Path) -> dict:
+    """Parses every tracked closure file's bytes with `ast` and returns, in this declared
+    order, `{name: {"value", "citations"}}`. Every citation's line numbers come from AST
+    `lineno`/`end_lineno`, or, for the bootstrap comment, from a text search inside the
+    function's own span. None of these facts is ever typed as a literal answer."""
+    closure_reach = _closure_forbidden_reach_fact(repository_root=repository_root)
+    evaluator_code_admitted = _evaluator_code_admitted_fact(repository_root=repository_root)
+    evaluator_fixed_result = _evaluator_fixed_result_fact(repository_root=repository_root)
+
+    collector_raw = _collector_raw_facts(repository_root=repository_root)
+    collectors_ref = "src/hayes_verify/collectors.py"
+    collector_reads_file_bytes = {
+        "value": collector_raw["read_bytes_line"] is not None,
+        "citations": [
+            {"kind": "source_line", "ref": f"{collectors_ref}:{collector_raw['read_bytes_line']}"}
+        ],
+    }
+    collector_candidate_paths = {
+        "value": collector_raw["candidate_paths"],
+        "citations": [
+            {
+                "kind": "source_line",
+                "ref": f"{collectors_ref}:{collector_raw['candidate_list_line']}",
+            }
+        ],
+    }
+    collector_enumerates_directories = {
+        "value": collector_raw["enumerates_directories"],
+        "citations": [
+            {"kind": "source_line", "ref": f"{collectors_ref}:{collector_raw['func_lineno']}"}
+        ],
+    }
+    collector_location_key = {
+        "value": collector_raw["location_key"],
+        "citations": [
+            {"kind": "source_line", "ref": f"{collectors_ref}:{collector_raw['location_line']}"}
+        ],
+    }
+    collector_revision_bound = {
+        "value": collector_raw["revision_bound"],
+        "citations": [
+            {"kind": "source_line", "ref": f"{collectors_ref}:{collector_raw['location_line']}"}
+        ],
+    }
+    collector_location_from_target_identity = {
+        "value": collector_raw["location_from_target_identity"],
+        "citations": [
+            {"kind": "source_line", "ref": f"{collectors_ref}:{collector_raw['location_line']}"}
+        ],
+    }
+
+    fixture_references = _fixture_references_fact(
+        repository_root=repository_root, location_line=collector_raw["location_line"]
+    )
+
+    request_key, gate_line = _applicability_gate_raw(repository_root=repository_root)
+    applicability_gate = _applicability_gate_fact(request_key, gate_line)
+    closure_reads_ems_authority = _closure_reads_ems_authority_fact(
+        repository_root=repository_root, gate_line=gate_line
+    )
+
+    request_digest_fields = _request_digest_fields_fact(repository_root=repository_root)
+    digest_fields_read_by_closure = _digest_fields_read_by_closure_fact(
+        repository_root=repository_root,
+        digest_fields=request_digest_fields["value"],
+        citations=request_digest_fields["citations"],
+    )
+
+    return {
+        "closure_forbidden_reach": closure_reach,
+        "evaluator_code_admitted": evaluator_code_admitted,
+        "evaluator_fixed_result": evaluator_fixed_result,
+        "collector_reads_file_bytes": collector_reads_file_bytes,
+        "collector_candidate_paths": collector_candidate_paths,
+        "collector_enumerates_directories": collector_enumerates_directories,
+        "collector_location_key": collector_location_key,
+        "collector_revision_bound": collector_revision_bound,
+        "collector_location_from_target_identity": collector_location_from_target_identity,
+        "fixture_references": fixture_references,
+        "applicability_gate": applicability_gate,
+        "closure_reads_ems_authority": closure_reads_ems_authority,
+        "request_digest_fields": request_digest_fields,
+        "digest_fields_read_by_closure": digest_fields_read_by_closure,
+    }
+
+
+# ---------------------------------------------------------------------------------------------
+# H. The six section 8 answers (D17-06, D17-08). Each private predicate returns
+# `(answer, shortfall)`; `ANSWER_PREDICATES` maps Q1..Q6 to them.
+# ---------------------------------------------------------------------------------------------
+
+
+def _answer_q1(facts: dict) -> tuple[str, str]:
+    reach = facts["closure_forbidden_reach"]["value"]
+    admitted = facts["evaluator_code_admitted"]["value"]["admitted"]
+    if not reach:
+        return (
+            "NO",
+            (
+                "the closure never imports the evaluator registry or any evaluator family "
+                "module, so no control-specific evaluator-registry binding exists on this path"
+            ),
+        )
+    if admitted:
+        return "YES", "the closure reaches published, control-specific evaluator-registry code"
+    return (
+        "PARTIAL",
+        (
+            "the closure reaches evaluator registry or family code, but that code is not "
+            "admitted as published authority, so no binding is authoritative"
+        ),
+    )
+
+
+def _answer_q2(facts: dict) -> tuple[str, str]:
+    fixed = facts["evaluator_fixed_result"]["value"]
+    is_bootstrap = (
+        fixed["evaluation_state"] == "BLOCKED"
+        and fixed["rationale_starts_with_bootstrap"]
+        and not fixed["branches_on_request_field"]
+    )
+    reach_empty = not facts["closure_forbidden_reach"]["value"]
+    if is_bootstrap and reach_empty:
+        return (
+            "YES",
+            (
+                "the bootstrap evaluator's fixed BLOCKED result and rationale still govern "
+                "every request, with no control-specific evaluation replacing it"
+            ),
+        )
+    if is_bootstrap:
+        return (
+            "PARTIAL",
+            (
+                "the bootstrap evaluator still governs the result, though the closure also "
+                "reaches control-specific evaluator code"
+            ),
+        )
+    return "NO", "the evaluator no longer returns the bootstrap's fixed BLOCKED result"
+
+
+def _answer_q3(facts: dict) -> tuple[str, str]:
+    reads_bytes = facts["collector_reads_file_bytes"]["value"]
+    revision_bound = facts["collector_revision_bound"]["value"]
+    from_target_identity = facts["collector_location_from_target_identity"]["value"]
+    if not reads_bytes:
+        return "NO", "the collector never reads repository bytes at all"
+    if revision_bound and from_target_identity:
+        return "YES", "the collector reads real bytes, revision-pinned and target-identity-bound"
+    return (
+        "PARTIAL",
+        (
+            "reads real local bytes, but from 2 fixed candidate paths, with no revision pin "
+            "and no target identity binding"
+        ),
+    )
+
+
+def _answer_q4(facts: dict) -> tuple[str, str]:
+    fixture_refs = facts["fixture_references"]["value"]
+    if not fixture_refs:
+        return (
+            "NO",
+            (
+                "the collector reads the caller-supplied repository path as-is, with no "
+                "fixture or synthetic evidence marker anywhere in the closure"
+            ),
+        )
+    location_is_caller_supplied = not facts["collector_location_from_target_identity"]["value"]
+    if location_is_caller_supplied:
+        return (
+            "PARTIAL",
+            (
+                "fixture or synthetic evidence markers are present in the closure source, "
+                "and the collection location remains caller-supplied rather than "
+                "target-identity-bound"
+            ),
+        )
+    return (
+        "YES",
+        (
+            "fixture or synthetic evidence markers are present, and the collection "
+            "location is target-identity-bound"
+        ),
+    )
+
+
+def _answer_q5(facts: dict) -> tuple[str, str]:
+    enumerates = facts["collector_enumerates_directories"]["value"]
+    if enumerates:
+        return (
+            "NO",
+            (
+                "the collector enumerates directory contents rather than reading a fixed, "
+                "short candidate list"
+            ),
+        )
+    return (
+        "YES",
+        (
+            "repository collection is limited to exactly two fixed candidate paths "
+            "(README.md and .github/workflows), with no broader enumeration of "
+            "repository contents"
+        ),
+    )
+
+
+def _answer_q6(facts: dict) -> tuple[str, str]:
+    reads_authority = facts["closure_reads_ems_authority"]["value"]
+    digest_read = tuple(facts["digest_fields_read_by_closure"]["value"])
+    digest_required = tuple(facts["request_digest_fields"]["value"])
+    all_digest_read = bool(digest_required) and digest_read == digest_required
+    holds = sum(1 for flag in (reads_authority, all_digest_read) if flag)
+    if holds == 2:
+        return "YES", "the closure reads current EMS authority and every request digest field"
+    if holds == 1:
+        return (
+            "PARTIAL",
+            (
+                "the closure satisfies only one of reading EMS authority or the request "
+                "digest fields"
+            ),
+        )
+    return (
+        "NO",
+        (
+            "applicability is decided from a caller-supplied request field with no "
+            "verification against EMS authority, and neither *_sha256 digest field is "
+            "read by the closure"
+        ),
+    )
+
+
+ANSWER_PREDICATES: Final[dict[str, object]] = {
+    "Q1": _answer_q1,
+    "Q2": _answer_q2,
+    "Q3": _answer_q3,
+    "Q4": _answer_q4,
+    "Q5": _answer_q5,
+    "Q6": _answer_q6,
+}
+
+
+def derive_answers(facts: dict) -> list[dict]:
+    """Returns, in Q order, one dict per section 8 question: `question_id`, `spec_text`,
+    `answer`, `demo_ready_value`, `demo_ready`, `citations`, `shortfall`. Citations are the
+    union of the facts each predicate reads (`ANSWER_CITED_FACTS`), deduplicated in
+    first-seen order, plus the question's own named test (`ANSWER_TEST_CITATIONS`)."""
+    spec_texts = dict(SPEC_SECTION_8_QUESTIONS)
+    answers: list[dict] = []
+    for question_id, _ in SPEC_SECTION_8_QUESTIONS:
+        predicate = ANSWER_PREDICATES[question_id]
+        answer_value, branch_shortfall = predicate(facts)
+        demo_ready_value = DEMO_READY_ANSWERS[question_id]
+        demo_ready = answer_value == demo_ready_value
+
+        citations: list[dict] = []
+        for fact_key in ANSWER_CITED_FACTS[question_id]:
+            citations.extend(facts[fact_key]["citations"])
+        citations.append(
+            {
+                "kind": "test",
+                "ref": (
+                    "tests/test_demo0_execution_path_reconciliation.py::"
+                    f"{ANSWER_TEST_CITATIONS[question_id]}"
+                ),
+            }
+        )
+
+        answers.append(
+            {
+                "question_id": question_id,
+                "spec_text": spec_texts[question_id],
+                "answer": answer_value,
+                "demo_ready_value": demo_ready_value,
+                "demo_ready": demo_ready,
+                "citations": _dedup_citations(citations),
+                "shortfall": None if demo_ready else branch_shortfall,
+            }
+        )
+    return answers
+
+
+# ---------------------------------------------------------------------------------------------
+# I. The derived conclusion and the minimum published gap (D17-10, D17-11, D17-12).
+# ---------------------------------------------------------------------------------------------
+
+
+def derive_generic_cli_demo_ready(answers: list[dict]) -> bool:
+    """True iff all six question ids are present and each answer equals
+    `DEMO_READY_ANSWERS[id]`. Never written as a literal anywhere else in this module."""
+    by_id = {answer["question_id"]: answer for answer in answers}
+    ids = [question_id for question_id, _ in SPEC_SECTION_8_QUESTIONS]
+    if set(by_id) != set(ids):
+        return False
+    return all(by_id[qid]["answer"] == DEMO_READY_ANSWERS[qid] for qid in ids)
+
+
+def derive_gap_items(answers: list[dict], *, evaluator_code_admitted: bool) -> list[dict]:
+    """GAP-PUB first when `evaluator_code_admitted` is false, then one GAP-Qn per answer whose
+    `demo_ready` is false, in Q order. GAP-PUB's citations come from the Q1 answer's own
+    citations, which always include `evaluator_code_admitted`'s (Q1's predicate reads that fact
+    unconditionally, per `ANSWER_CITED_FACTS`)."""
+    by_id = {answer["question_id"]: answer for answer in answers}
+    items: list[dict] = []
+
+    if not evaluator_code_admitted:
+        template = GAP_ITEM_TEMPLATES["GAP-PUB"]
+        items.append(
+            {
+                "gap_id": "GAP-PUB",
+                "absent_capability": template["absent_capability"],
+                "flips_questions": list(template["flips_questions"]),
+                "requires_with": list(template["requires_with"]),
+                "section_7_conditions": list(template["section_7_conditions"]),
+                "citations": list(by_id["Q1"]["citations"]),
+            }
+        )
+
+    for question_id, _ in SPEC_SECTION_8_QUESTIONS:
+        answer = by_id[question_id]
+        if answer["demo_ready"]:
+            continue
+        gap_id = f"GAP-{question_id}"
+        template = GAP_ITEM_TEMPLATES[gap_id]
+        items.append(
+            {
+                "gap_id": gap_id,
+                "absent_capability": template["absent_capability"],
+                "flips_questions": list(template["flips_questions"]),
+                "requires_with": list(template["requires_with"]),
+                "section_7_conditions": list(template["section_7_conditions"]),
+                "citations": list(answer["citations"]),
+            }
+        )
+    return items
+
+
+# ---------------------------------------------------------------------------------------------
+# J. The complete artifact (D17-01, D17-07, D17-09).
+# ---------------------------------------------------------------------------------------------
+
+
+def build_execution_path_reconciliation(*, repository_root: Path) -> dict:
+    """Builds the full record. Refuses -- via `load_section_8_questions` -- rather than
+    proceeding, if the live spec text no longer matches `SPEC_SECTION_8_QUESTIONS` verbatim."""
+    source_root = repository_root / "src"
+    closure = derive_first_party_closure(EVALUATE_ENTRY_MODULE, source_root=source_root)
+    closure_paths = closure_repository_paths(
+        closure, source_root=source_root, repository_root=repository_root
+    )
+
+    spec_info = load_section_8_questions(SPEC_PATH)
+    facts = extract_execution_path_facts(repository_root=repository_root)
+    answers = derive_answers(facts)
+    generic_cli_demo_ready = derive_generic_cli_demo_ready(answers)
+    admitted = facts["evaluator_code_admitted"]["value"]["admitted"]
+    published_gap = derive_gap_items(answers, evaluator_code_admitted=admitted)
+
+    head = resolve_head_commit(repository_root=repository_root)
+    tracked_rows = compare_tracked_closure_to_baseline(
+        EVALUATE_CLOSURE_PATHS, repository_root=repository_root
+    )
+    manifest_resolved = EVALUATOR_CODE_MANIFEST_PATH.resolve()
+    manifest_relative = manifest_resolved.relative_to(repository_root.resolve()).as_posix()
+
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "hayes_verify_commit": head["commit"],
+        "spec_source": {
+            "path": spec_info["path"],
+            "sha256": spec_info["sha256"],
+            "heading_line": spec_info["heading_line"],
+            "bullet_lines": spec_info["bullet_lines"],
+        },
+        "execution_path": {
+            "command": "hayes-verify evaluate",
+            "entry": "hayes_verify.cli:main",
+            "closure_modules": list(closure),
+            "closure_paths": list(closure_paths),
+            "adjacent_unreached_paths": [
+                "src/hayes_verify/evaluator_families",
+                "src/hayes_verify/evaluator_registry.py",
+                "src/hayes_verify/pilots/orchestration.py",
+            ],
+            "not_execution_paths": ["hayes-verify validate-request"],
+        },
+        "tracked_byte_identity": {
+            "baseline_tag": BASELINE_TAG,
+            "baseline_commit": BASELINE_COMMIT,
+            "files": tracked_rows,
+        },
+        "untracked_evaluator_code": {
+            "manifest_path": manifest_relative,
+            "pre_milestone_identity": "UNRESOLVED",
+            "check_command": (
+                "./.venv/Scripts/python.exe -m hayes_verify.demo0_execution_path_reconciliation "
+                "--manifest-check"
+            ),
+            "claim_scope": (
+                "unchanged since the Phase 17 evaluator-code manifest snapshot; identity to "
+                "pre-milestone state remains UNRESOLVED (D17-01)"
+            ),
+        },
+        "facts": facts,
+        "answers": answers,
+        "answer_predicate": {
+            "demo_ready_answers": dict(DEMO_READY_ANSWERS),
+            "rule": (
+                "generic_cli_demo_ready is true only when every answer equals its "
+                "demo-ready value"
+            ),
+        },
+        "generic_cli_demo_ready": generic_cli_demo_ready,
+        "section_7_source": dict(SECTION_7_SOURCE),
+        "published_gap": published_gap,
+    }
+
+
+# ---------------------------------------------------------------------------------------------
+# K. Semantic self-consistency and the atomic writer (three-guard shape, matching
+# `demo0_control_support_matrix.write_control_support_matrix`).
+# ---------------------------------------------------------------------------------------------
+
+
+def _citation_pattern(kind: object) -> str | None:
+    if kind == "test":
+        return TEST_CITATION_PATTERN
+    if kind == "source_line":
+        return SOURCE_LINE_CITATION_PATTERN
+    return None
+
+
+def _semantic_contradictions(record: dict) -> list[str]:
+    """Runs, in order: (1) question id order, (2) missing citations, (3) citation pattern
+    mismatches, (4) `demo_ready` disagreeing with `DEMO_READY_ANSWERS`, (5) an empty shortfall
+    on a non-demo-ready answer, (6) `generic_cli_demo_ready` disagreeing with its own
+    derivation, (7) `published_gap` disagreeing with its own derivation."""
+    problems: list[str] = []
+    answers = record.get("answers", [])
+    expected_ids = [question_id for question_id, _ in SPEC_SECTION_8_QUESTIONS]
+    actual_ids = [answer.get("question_id") for answer in answers]
+    if actual_ids != expected_ids:
+        problems.append(f"answers question_id order {actual_ids} != {expected_ids}")
+
+    for answer in answers:
+        question_id = answer.get("question_id")
+        citations = answer.get("citations") or []
+        if not citations:
+            problems.append(f"answer {question_id} carries no citation")
+        for citation in citations:
+            kind = citation.get("kind")
+            ref = citation.get("ref")
+            pattern = _citation_pattern(kind)
+            if pattern is None:
+                problems.append(f"answer {question_id} citation has unknown kind {kind!r}")
+            elif not isinstance(ref, str) or not re.match(pattern, ref):
+                problems.append(f"answer {question_id} citation ref {ref!r} fails its pattern")
+
+        demo_ready_value = DEMO_READY_ANSWERS.get(question_id)
+        expected_demo_ready = answer.get("answer") == demo_ready_value
+        if answer.get("demo_ready") != expected_demo_ready:
+            problems.append(f"answer {question_id} demo_ready disagrees with DEMO_READY_ANSWERS")
+        if not expected_demo_ready and not answer.get("shortfall"):
+            problems.append(f"answer {question_id} is non-demo-ready with an empty shortfall")
+
+    recomputed_ready = derive_generic_cli_demo_ready(answers)
+    if record.get("generic_cli_demo_ready") != recomputed_ready:
+        problems.append("generic_cli_demo_ready differs from derive_generic_cli_demo_ready")
+
+    facts = record.get("facts", {})
+    admitted_fact = facts.get("evaluator_code_admitted", {})
+    admitted = admitted_fact.get("value", {}).get("admitted")
+    recomputed_gap = derive_gap_items(answers, evaluator_code_admitted=bool(admitted))
+    if record.get("published_gap") != recomputed_gap:
+        problems.append("published_gap differs from derive_gap_items(answers, ...)")
+
+    return problems
+
+
+def write_execution_path_reconciliation(record: dict, *, output_path: Path) -> None:
+    """Schema validation, then `_semantic_contradictions`, then an atomic `.tmp` write plus
+    `os.replace` with unlink-on-failure."""
+    schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+    validator = Draft202012Validator(schema)
+    errors = sorted(validator.iter_errors(record), key=lambda error: list(error.path))
+    if errors:
+        first = errors[0]
+        raise ExecutionPathReconciliationInvalidError(f"{first.json_path}: {first.message}")
+
+    contradictions = _semantic_contradictions(record)
+    if contradictions:
+        raise ExecutionPathReconciliationInvalidError(contradictions[0])
+
+    output_path = Path(output_path)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = output_path.with_name(output_path.name + ".tmp")
+    try:
+        with tmp_path.open("w", encoding="utf-8", newline="\n") as fh:
+            json.dump(record, fh, indent=2, sort_keys=False, ensure_ascii=False)
+            fh.write("\n")
+        os.replace(tmp_path, output_path)
+    except BaseException:
+        try:
+            tmp_path.unlink()
+        except FileNotFoundError:
+            pass
+        raise
+
+
+# ---------------------------------------------------------------------------------------------
+# L. CLI entry point.
 # ---------------------------------------------------------------------------------------------
 
 
 def main(argv: list[str] | None = None) -> int:
-    """`--write-manifest` and `--manifest-check` are mutually exclusive and one is required.
-    Reproduction command (never a bare `python`, T-1-28):
-    `./.venv/Scripts/python.exe -m hayes_verify.demo0_execution_path_reconciliation`."""
+    """With no flag, builds and writes the execution-path reconciliation artifact to `--output`
+    (default `DEFAULT_OUTPUT_PATH`). `--write-manifest` and `--manifest-check` are unchanged
+    from plan 17-01 and remain mutually exclusive with each other. Reproduction (never a bare
+    `python`, T-1-28) is always via
+    `./.venv/Scripts/python.exe -m hayes_verify.demo0_execution_path_reconciliation`,
+    optionally followed by `--write-manifest` or `--manifest-check`.
+    """
     parser = argparse.ArgumentParser(
         description=(
-            "Write or check the Phase 17 evaluator-code manifest "
-            "(generated/demo/demo_0_evaluator_code_manifest.json)."
+            "Build the execution-path reconciliation artifact by default, or write/check "
+            "the Phase 17 evaluator-code manifest."
         )
     )
-    group = parser.add_mutually_exclusive_group(required=True)
+    group = parser.add_mutually_exclusive_group(required=False)
     group.add_argument(
         "--write-manifest",
         action="store_true",
@@ -512,6 +1592,11 @@ def main(argv: list[str] | None = None) -> int:
         "--manifest-check",
         action="store_true",
         help="Compare the committed manifest against the live tree; prints one JSON line.",
+    )
+    parser.add_argument(
+        "--output",
+        default=None,
+        help="Reconciliation output path (default: DEFAULT_OUTPUT_PATH).",
     )
     args = parser.parse_args(argv)
 
@@ -525,17 +1610,30 @@ def main(argv: list[str] | None = None) -> int:
         print(f"recorded_at_head_commit={manifest['recorded_at_head_commit']}")
         return 0
 
-    try:
-        result = check_evaluator_code_manifest(
-            manifest_path=EVALUATOR_CODE_MANIFEST_PATH, repository_root=_REPOSITORY_ROOT
-        )
-    except EvaluatorCodeManifestRefusedError as exc:
-        print(f"EvaluatorCodeManifestRefusedError: {exc}", file=sys.stderr)
-        return EXIT_MANIFEST_REFUSED
+    if args.manifest_check:
+        try:
+            result = check_evaluator_code_manifest(
+                manifest_path=EVALUATOR_CODE_MANIFEST_PATH, repository_root=_REPOSITORY_ROOT
+            )
+        except EvaluatorCodeManifestRefusedError as exc:
+            print(f"EvaluatorCodeManifestRefusedError: {exc}", file=sys.stderr)
+            return EXIT_MANIFEST_REFUSED
+        print(json.dumps(result, sort_keys=True))
+        if result["status"] == MANIFEST_CHECK_DIFFERENT:
+            return EXIT_MANIFEST_DIFFERENT
+        return 0
 
-    print(json.dumps(result, sort_keys=True))
-    if result["status"] == MANIFEST_CHECK_DIFFERENT:
-        return EXIT_MANIFEST_DIFFERENT
+    output_path = Path(args.output) if args.output is not None else DEFAULT_OUTPUT_PATH
+    try:
+        record = build_execution_path_reconciliation(repository_root=_REPOSITORY_ROOT)
+    except ExecutionPathReconciliationRefusedError as exc:
+        print(f"ExecutionPathReconciliationRefusedError: {exc}", file=sys.stderr)
+        return EXIT_RECONCILIATION_REFUSED
+    try:
+        write_execution_path_reconciliation(record, output_path=output_path)
+    except ExecutionPathReconciliationInvalidError as exc:
+        print(f"ExecutionPathReconciliationInvalidError: {exc}", file=sys.stderr)
+        return EXIT_RECONCILIATION_INVALID
     return 0
 
 

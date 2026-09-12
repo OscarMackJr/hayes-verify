@@ -1,0 +1,610 @@
+{
+  "schema_version": "1.0.0",
+  "hayes_verify_commit": "aa03701da052d58a05df6feb496f8d3e6acd3579",
+  "spec_source": {
+    "path": "DEMO-0 Current Authority and Supported-Control Reconciliation Specification.md",
+    "sha256": "89412b15331a92d85cc33abc0f1d25c091ade5c4262feb103856cf1a3aa811be",
+    "heading_line": 181,
+    "bullet_lines": [
+      185,
+      186,
+      187,
+      188,
+      189,
+      190
+    ]
+  },
+  "execution_path": {
+    "command": "hayes-verify evaluate",
+    "entry": "hayes_verify.cli:main",
+    "closure_modules": [
+      "hayes_verify",
+      "hayes_verify.cli",
+      "hayes_verify.collectors",
+      "hayes_verify.contracts",
+      "hayes_verify.evaluators",
+      "hayes_verify.orchestration",
+      "hayes_verify.provenance"
+    ],
+    "closure_paths": [
+      "src/hayes_verify/__init__.py",
+      "src/hayes_verify/cli.py",
+      "src/hayes_verify/collectors.py",
+      "src/hayes_verify/contracts.py",
+      "src/hayes_verify/evaluators.py",
+      "src/hayes_verify/orchestration.py",
+      "src/hayes_verify/provenance.py"
+    ],
+    "adjacent_unreached_paths": [
+      "src/hayes_verify/evaluator_families",
+      "src/hayes_verify/evaluator_registry.py",
+      "src/hayes_verify/pilots/orchestration.py"
+    ],
+    "not_execution_paths": [
+      "hayes-verify validate-request"
+    ]
+  },
+  "tracked_byte_identity": {
+    "baseline_tag": "v2.1",
+    "baseline_commit": "85ddb92825ec5f6484c425fdd9d34ec68057b6d9",
+    "files": [
+      {
+        "path": "src/hayes_verify/__init__.py",
+        "git_classification": "PUBLISHED",
+        "baseline_commit": "85ddb92825ec5f6484c425fdd9d34ec68057b6d9",
+        "baseline_sha256": "75ad4f4c2943325f88064ad2beae890b59674be2bf0404b30afc5584dc4de4bb",
+        "working_tree_sha256": "75ad4f4c2943325f88064ad2beae890b59674be2bf0404b30afc5584dc4de4bb",
+        "state": "BYTE_IDENTICAL"
+      },
+      {
+        "path": "src/hayes_verify/cli.py",
+        "git_classification": "PUBLISHED",
+        "baseline_commit": "85ddb92825ec5f6484c425fdd9d34ec68057b6d9",
+        "baseline_sha256": "59e93a1e166921ab08591088c758fa86d298763788e0de5e24884e8899db9640",
+        "working_tree_sha256": "59e93a1e166921ab08591088c758fa86d298763788e0de5e24884e8899db9640",
+        "state": "BYTE_IDENTICAL"
+      },
+      {
+        "path": "src/hayes_verify/collectors.py",
+        "git_classification": "PUBLISHED",
+        "baseline_commit": "85ddb92825ec5f6484c425fdd9d34ec68057b6d9",
+        "baseline_sha256": "ef047bb4fec017b8156fbb11355e880fb26c0b1381376739ab1c0a3199c1d9a3",
+        "working_tree_sha256": "ef047bb4fec017b8156fbb11355e880fb26c0b1381376739ab1c0a3199c1d9a3",
+        "state": "BYTE_IDENTICAL"
+      },
+      {
+        "path": "src/hayes_verify/contracts.py",
+        "git_classification": "PUBLISHED",
+        "baseline_commit": "85ddb92825ec5f6484c425fdd9d34ec68057b6d9",
+        "baseline_sha256": "1f1b6ffad0a1854469118c1d1147f03c220cd9b8c5d7c180238e05c80a074ab2",
+        "working_tree_sha256": "1f1b6ffad0a1854469118c1d1147f03c220cd9b8c5d7c180238e05c80a074ab2",
+        "state": "BYTE_IDENTICAL"
+      },
+      {
+        "path": "src/hayes_verify/evaluators.py",
+        "git_classification": "PUBLISHED",
+        "baseline_commit": "85ddb92825ec5f6484c425fdd9d34ec68057b6d9",
+        "baseline_sha256": "073755e8f291a1e729d3bb5d1bb42ac302c84a31d285fc6497abfa2925d4c720",
+        "working_tree_sha256": "073755e8f291a1e729d3bb5d1bb42ac302c84a31d285fc6497abfa2925d4c720",
+        "state": "BYTE_IDENTICAL"
+      },
+      {
+        "path": "src/hayes_verify/orchestration.py",
+        "git_classification": "PUBLISHED",
+        "baseline_commit": "85ddb92825ec5f6484c425fdd9d34ec68057b6d9",
+        "baseline_sha256": "417989b0345b083c446cbf587910ecad1baee91e9e04d1dbc81eb341b1b81b69",
+        "working_tree_sha256": "417989b0345b083c446cbf587910ecad1baee91e9e04d1dbc81eb341b1b81b69",
+        "state": "BYTE_IDENTICAL"
+      },
+      {
+        "path": "src/hayes_verify/provenance.py",
+        "git_classification": "PUBLISHED",
+        "baseline_commit": "85ddb92825ec5f6484c425fdd9d34ec68057b6d9",
+        "baseline_sha256": "9e7d2c3f055ded305a3596da3b19372b3576fc6e01e3d066359b5316d25bb86f",
+        "working_tree_sha256": "9e7d2c3f055ded305a3596da3b19372b3576fc6e01e3d066359b5316d25bb86f",
+        "state": "BYTE_IDENTICAL"
+      }
+    ]
+  },
+  "untracked_evaluator_code": {
+    "manifest_path": "generated/demo/demo_0_evaluator_code_manifest.json",
+    "pre_milestone_identity": "UNRESOLVED",
+    "check_command": "./.venv/Scripts/python.exe -m hayes_verify.demo0_execution_path_reconciliation --manifest-check",
+    "claim_scope": "unchanged since the Phase 17 evaluator-code manifest snapshot; identity to pre-milestone state remains UNRESOLVED (D17-01)"
+  },
+  "facts": {
+    "closure_forbidden_reach": {
+      "value": [],
+      "citations": [
+        {
+          "kind": "source_line",
+          "ref": "src/hayes_verify/cli.py:7-8"
+        },
+        {
+          "kind": "test",
+          "ref": "tests/test_demo0_execution_path_reconciliation.py::test_the_evaluate_closure_never_reaches_the_registry_families_or_pilots"
+        }
+      ]
+    },
+    "evaluator_code_admitted": {
+      "value": {
+        "admitted": false,
+        "registry_module_classification": "CANDIDATE",
+        "tracked_family_module_count": 0
+      },
+      "citations": [
+        {
+          "kind": "test",
+          "ref": "tests/test_demo0_execution_path_reconciliation.py::test_the_published_gap_starts_with_uncommitted_evaluator_code"
+        }
+      ]
+    },
+    "evaluator_fixed_result": {
+      "value": {
+        "evaluation_state": "BLOCKED",
+        "rationale_starts_with_bootstrap": true,
+        "branches_on_request_field": false
+      },
+      "citations": [
+        {
+          "kind": "source_line",
+          "ref": "src/hayes_verify/evaluators.py:7"
+        },
+        {
+          "kind": "source_line",
+          "ref": "src/hayes_verify/evaluators.py:17"
+        },
+        {
+          "kind": "source_line",
+          "ref": "src/hayes_verify/evaluators.py:23-24"
+        }
+      ]
+    },
+    "collector_reads_file_bytes": {
+      "value": true,
+      "citations": [
+        {
+          "kind": "source_line",
+          "ref": "src/hayes_verify/collectors.py:20"
+        }
+      ]
+    },
+    "collector_candidate_paths": {
+      "value": [
+        "README.md",
+        ".github/workflows"
+      ],
+      "citations": [
+        {
+          "kind": "source_line",
+          "ref": "src/hayes_verify/collectors.py:15"
+        }
+      ]
+    },
+    "collector_enumerates_directories": {
+      "value": false,
+      "citations": [
+        {
+          "kind": "source_line",
+          "ref": "src/hayes_verify/collectors.py:9"
+        }
+      ]
+    },
+    "collector_location_key": {
+      "value": "repository_name",
+      "citations": [
+        {
+          "kind": "source_line",
+          "ref": "src/hayes_verify/collectors.py:10"
+        }
+      ]
+    },
+    "collector_revision_bound": {
+      "value": false,
+      "citations": [
+        {
+          "kind": "source_line",
+          "ref": "src/hayes_verify/collectors.py:10"
+        }
+      ]
+    },
+    "collector_location_from_target_identity": {
+      "value": false,
+      "citations": [
+        {
+          "kind": "source_line",
+          "ref": "src/hayes_verify/collectors.py:10"
+        }
+      ]
+    },
+    "fixture_references": {
+      "value": [],
+      "citations": [
+        {
+          "kind": "source_line",
+          "ref": "src/hayes_verify/collectors.py:10"
+        }
+      ]
+    },
+    "applicability_gate": {
+      "value": {
+        "request_key": "applicability_state",
+        "required_value": "APPLICABLE",
+        "decision_source": "caller-supplied request field"
+      },
+      "citations": [
+        {
+          "kind": "source_line",
+          "ref": "src/hayes_verify/orchestration.py:10"
+        }
+      ]
+    },
+    "closure_reads_ems_authority": {
+      "value": false,
+      "citations": [
+        {
+          "kind": "source_line",
+          "ref": "src/hayes_verify/orchestration.py:10"
+        }
+      ]
+    },
+    "request_digest_fields": {
+      "value": [
+        "applicability_matrix_sha256",
+        "control_definition_sha256"
+      ],
+      "citations": [
+        {
+          "kind": "source_line",
+          "ref": "contracts/schemas/wave2d_evaluation_request.schema.json:50"
+        },
+        {
+          "kind": "source_line",
+          "ref": "contracts/schemas/wave2d_evaluation_request.schema.json:46"
+        }
+      ]
+    },
+    "digest_fields_read_by_closure": {
+      "value": [],
+      "citations": [
+        {
+          "kind": "source_line",
+          "ref": "contracts/schemas/wave2d_evaluation_request.schema.json:50"
+        },
+        {
+          "kind": "source_line",
+          "ref": "contracts/schemas/wave2d_evaluation_request.schema.json:46"
+        }
+      ]
+    }
+  },
+  "answers": [
+    {
+      "question_id": "Q1",
+      "spec_text": "control-specific evaluator-registry bindings;",
+      "answer": "NO",
+      "demo_ready_value": "YES",
+      "demo_ready": false,
+      "citations": [
+        {
+          "kind": "source_line",
+          "ref": "src/hayes_verify/cli.py:7-8"
+        },
+        {
+          "kind": "test",
+          "ref": "tests/test_demo0_execution_path_reconciliation.py::test_the_evaluate_closure_never_reaches_the_registry_families_or_pilots"
+        },
+        {
+          "kind": "test",
+          "ref": "tests/test_demo0_execution_path_reconciliation.py::test_the_published_gap_starts_with_uncommitted_evaluator_code"
+        }
+      ],
+      "shortfall": "the closure never imports the evaluator registry or any evaluator family module, so no control-specific evaluator-registry binding exists on this path"
+    },
+    {
+      "question_id": "Q2",
+      "spec_text": "bootstrap evaluator behavior;",
+      "answer": "YES",
+      "demo_ready_value": "NO",
+      "demo_ready": false,
+      "citations": [
+        {
+          "kind": "source_line",
+          "ref": "src/hayes_verify/evaluators.py:7"
+        },
+        {
+          "kind": "source_line",
+          "ref": "src/hayes_verify/evaluators.py:17"
+        },
+        {
+          "kind": "source_line",
+          "ref": "src/hayes_verify/evaluators.py:23-24"
+        },
+        {
+          "kind": "source_line",
+          "ref": "src/hayes_verify/cli.py:7-8"
+        },
+        {
+          "kind": "test",
+          "ref": "tests/test_demo0_execution_path_reconciliation.py::test_the_evaluate_closure_never_reaches_the_registry_families_or_pilots"
+        },
+        {
+          "kind": "test",
+          "ref": "tests/test_demo0_execution_path_reconciliation.py::test_a_registry_supported_control_still_reaches_the_bootstrap_evaluator"
+        }
+      ],
+      "shortfall": "the bootstrap evaluator's fixed BLOCKED result and rationale still govern every request, with no control-specific evaluation replacing it"
+    },
+    {
+      "question_id": "Q3",
+      "spec_text": "real evidence acquisition;",
+      "answer": "PARTIAL",
+      "demo_ready_value": "YES",
+      "demo_ready": false,
+      "citations": [
+        {
+          "kind": "source_line",
+          "ref": "src/hayes_verify/collectors.py:20"
+        },
+        {
+          "kind": "source_line",
+          "ref": "src/hayes_verify/collectors.py:10"
+        },
+        {
+          "kind": "test",
+          "ref": "tests/test_demo0_execution_path_reconciliation.py::test_each_answer_agrees_with_its_evidence"
+        }
+      ],
+      "shortfall": "reads real local bytes, but from 2 fixed candidate paths, with no revision pin and no target identity binding"
+    },
+    {
+      "question_id": "Q4",
+      "spec_text": "fixture/synthetic evidence;",
+      "answer": "NO",
+      "demo_ready_value": "NO",
+      "demo_ready": true,
+      "citations": [
+        {
+          "kind": "source_line",
+          "ref": "src/hayes_verify/collectors.py:10"
+        },
+        {
+          "kind": "test",
+          "ref": "tests/test_demo0_execution_path_reconciliation.py::test_each_answer_agrees_with_its_evidence"
+        }
+      ],
+      "shortfall": null
+    },
+    {
+      "question_id": "Q5",
+      "spec_text": "incomplete repository collection;",
+      "answer": "YES",
+      "demo_ready_value": "NO",
+      "demo_ready": false,
+      "citations": [
+        {
+          "kind": "source_line",
+          "ref": "src/hayes_verify/collectors.py:9"
+        },
+        {
+          "kind": "test",
+          "ref": "tests/test_demo0_execution_path_reconciliation.py::test_each_answer_agrees_with_its_evidence"
+        }
+      ],
+      "shortfall": "repository collection is limited to exactly two fixed candidate paths (README.md and .github/workflows), with no broader enumeration of repository contents"
+    },
+    {
+      "question_id": "Q6",
+      "spec_text": "current EMS applicability.",
+      "answer": "NO",
+      "demo_ready_value": "YES",
+      "demo_ready": false,
+      "citations": [
+        {
+          "kind": "source_line",
+          "ref": "src/hayes_verify/orchestration.py:10"
+        },
+        {
+          "kind": "source_line",
+          "ref": "contracts/schemas/wave2d_evaluation_request.schema.json:50"
+        },
+        {
+          "kind": "source_line",
+          "ref": "contracts/schemas/wave2d_evaluation_request.schema.json:46"
+        },
+        {
+          "kind": "test",
+          "ref": "tests/test_demo0_execution_path_reconciliation.py::test_each_answer_agrees_with_its_evidence"
+        }
+      ],
+      "shortfall": "applicability is decided from a caller-supplied request field with no verification against EMS authority, and neither *_sha256 digest field is read by the closure"
+    }
+  ],
+  "answer_predicate": {
+    "demo_ready_answers": {
+      "Q1": "YES",
+      "Q2": "NO",
+      "Q3": "YES",
+      "Q4": "NO",
+      "Q5": "NO",
+      "Q6": "YES"
+    },
+    "rule": "generic_cli_demo_ready is true only when every answer equals its demo-ready value"
+  },
+  "generic_cli_demo_ready": false,
+  "section_7_source": {
+    "path": "DEMO-0 Current Authority and Supported-Control Reconciliation Specification.md",
+    "lines": "158-171"
+  },
+  "published_gap": [
+    {
+      "gap_id": "GAP-PUB",
+      "absent_capability": "published evaluator code: the evaluator registry module and every evaluator family module are uncommitted on this branch",
+      "flips_questions": [
+        "Q1"
+      ],
+      "requires_with": [
+        "GAP-Q1"
+      ],
+      "section_7_conditions": [
+        "5"
+      ],
+      "citations": [
+        {
+          "kind": "source_line",
+          "ref": "src/hayes_verify/cli.py:7-8"
+        },
+        {
+          "kind": "test",
+          "ref": "tests/test_demo0_execution_path_reconciliation.py::test_the_evaluate_closure_never_reaches_the_registry_families_or_pilots"
+        },
+        {
+          "kind": "test",
+          "ref": "tests/test_demo0_execution_path_reconciliation.py::test_the_published_gap_starts_with_uncommitted_evaluator_code"
+        }
+      ]
+    },
+    {
+      "gap_id": "GAP-Q1",
+      "absent_capability": "a binding from the evaluate path to control-specific evaluator-registry dispatch",
+      "flips_questions": [
+        "Q1"
+      ],
+      "requires_with": [],
+      "section_7_conditions": [
+        "4",
+        "5"
+      ],
+      "citations": [
+        {
+          "kind": "source_line",
+          "ref": "src/hayes_verify/cli.py:7-8"
+        },
+        {
+          "kind": "test",
+          "ref": "tests/test_demo0_execution_path_reconciliation.py::test_the_evaluate_closure_never_reaches_the_registry_families_or_pilots"
+        },
+        {
+          "kind": "test",
+          "ref": "tests/test_demo0_execution_path_reconciliation.py::test_the_published_gap_starts_with_uncommitted_evaluator_code"
+        }
+      ]
+    },
+    {
+      "gap_id": "GAP-Q2",
+      "absent_capability": "control-specific evaluation in place of the bootstrap evaluator's fixed BLOCKED result",
+      "flips_questions": [
+        "Q2"
+      ],
+      "requires_with": [],
+      "section_7_conditions": [
+        "5",
+        "10"
+      ],
+      "citations": [
+        {
+          "kind": "source_line",
+          "ref": "src/hayes_verify/evaluators.py:7"
+        },
+        {
+          "kind": "source_line",
+          "ref": "src/hayes_verify/evaluators.py:17"
+        },
+        {
+          "kind": "source_line",
+          "ref": "src/hayes_verify/evaluators.py:23-24"
+        },
+        {
+          "kind": "source_line",
+          "ref": "src/hayes_verify/cli.py:7-8"
+        },
+        {
+          "kind": "test",
+          "ref": "tests/test_demo0_execution_path_reconciliation.py::test_the_evaluate_closure_never_reaches_the_registry_families_or_pilots"
+        },
+        {
+          "kind": "test",
+          "ref": "tests/test_demo0_execution_path_reconciliation.py::test_a_registry_supported_control_still_reaches_the_bootstrap_evaluator"
+        }
+      ]
+    },
+    {
+      "gap_id": "GAP-Q3",
+      "absent_capability": "revision-pinned, target-identity-bound evidence acquisition",
+      "flips_questions": [
+        "Q3"
+      ],
+      "requires_with": [],
+      "section_7_conditions": [
+        "4",
+        "8"
+      ],
+      "citations": [
+        {
+          "kind": "source_line",
+          "ref": "src/hayes_verify/collectors.py:20"
+        },
+        {
+          "kind": "source_line",
+          "ref": "src/hayes_verify/collectors.py:10"
+        },
+        {
+          "kind": "test",
+          "ref": "tests/test_demo0_execution_path_reconciliation.py::test_each_answer_agrees_with_its_evidence"
+        }
+      ]
+    },
+    {
+      "gap_id": "GAP-Q5",
+      "absent_capability": "repository collection covering the evidence each supported control requires",
+      "flips_questions": [
+        "Q5"
+      ],
+      "requires_with": [],
+      "section_7_conditions": [
+        "3",
+        "4"
+      ],
+      "citations": [
+        {
+          "kind": "source_line",
+          "ref": "src/hayes_verify/collectors.py:9"
+        },
+        {
+          "kind": "test",
+          "ref": "tests/test_demo0_execution_path_reconciliation.py::test_each_answer_agrees_with_its_evidence"
+        }
+      ]
+    },
+    {
+      "gap_id": "GAP-Q6",
+      "absent_capability": "applicability bound to current EMS authority, with the request digests checked",
+      "flips_questions": [
+        "Q6"
+      ],
+      "requires_with": [],
+      "section_7_conditions": [
+        "1",
+        "2"
+      ],
+      "citations": [
+        {
+          "kind": "source_line",
+          "ref": "src/hayes_verify/orchestration.py:10"
+        },
+        {
+          "kind": "source_line",
+          "ref": "contracts/schemas/wave2d_evaluation_request.schema.json:50"
+        },
+        {
+          "kind": "source_line",
+          "ref": "contracts/schemas/wave2d_evaluation_request.schema.json:46"
+        },
+        {
+          "kind": "test",
+          "ref": "tests/test_demo0_execution_path_reconciliation.py::test_each_answer_agrees_with_its_evidence"
+        }
+      ]
+    }
+  ]
+}

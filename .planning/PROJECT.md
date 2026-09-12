@@ -317,6 +317,22 @@ All six shipped. See [`milestones/v1.0-ROADMAP.md`](./milestones/v1.0-ROADMAP.md
 - ✓ v1.0's ten remaining `tech_debt` items triaged: 19 rows, zero pending — v2.1 (DEBT-01/02)
 - ✓ Every phase in the project carries a `SECURITY.md` with `threats_open: 0` — v2.1 (the standard
   GOV-01 argued for, finally applied to the milestone that argued it)
+- ✓ Generic execution path reconciled against the six § 8 questions, each answer carrying a
+  resolving citation — v3.0 (EXEC-01, Phase 17)
+- ✓ A single explicit demo-readiness conclusion with its minimum integration gap, the CLI not
+  rewritten — v3.0 (EXEC-02, Phase 17). Ticked **with a disclosed substitution**: the tracked
+  closure's byte-identity is proven (`git diff --quiet` against the `v2.1` blob, exit 0), but the
+  evaluator registry and family modules are untracked, so no committed pre-milestone state exists
+  to compare against. A SHA-256 snapshot at `735d7fc7` with `pre_milestone_identity: UNRESOLVED`
+  and the named `--manifest-check` stands in its place, and the developer ruled `pass` on that
+  substitution's adequacy in `17-UAT.md` test 1. Not a literal satisfaction of the clause
+- ✓ The eight § 11 external-target eligibility criteria written down, nothing external contacted,
+  the four roadmap names recorded as not authorized — v3.0 (TGT-01, Phase 17)
+
+*Record-keeping note, 2026-09-12:* Phase 15's `AUTH-02..04` and Phase 16's `CTRL-01..06` are marked
+`Complete` in `REQUIREMENTS.md`'s Traceability table but were never transcribed into this Validated
+list by their own transitions. They are not restated here — this note records the omission rather
+than back-filling entries whose wording no agent in this session verified.
 
 All four v2.0 anchors are discharged in the strict sense this project defined: *an anchor is
 discharged when every requirement decomposing from it is verified*. All 14 were.
@@ -341,7 +357,16 @@ external-codebase demo — rather than continuing AA4 or portfolio work. Fresh R
   *Phase 16 (Control Support Matrix) verified and closed 2026-09-11:* 6 plans, CTRL-01..06
   complete. `demo_0_control_support_matrix.json` measures 0 demo-eligible of 80 on published
   authority and 0 under the untracked v1_8 candidate set; CTRL-04 adequacy ruled `pass` by the
-  developer in UAT. Next: Phase 17 (Execution Path & External Target Reconciliation).
+  developer in UAT.
+  *Phase 17 (Execution Path & External Target Reconciliation) verified and closed 2026-09-12:*
+  6 plans, EXEC-01/EXEC-02/TGT-01 complete. `generic_cli_demo_ready = false` is derived from the
+  six § 8 answers (`Q1 NO, Q2 YES, Q3 PARTIAL, Q4 NO, Q5 YES, Q6 NO`), with an ordered minimum gap
+  naming only absent capabilities. `external_target_class = BLOCKED`, `candidates: []`. Two
+  adequacy items were routed to human judgment and both ruled `pass` by the developer in UAT on
+  2026-09-12 — the SC2 substitution above, and the scoping of a third full-suite failure to a
+  pre-existing `.pytest-temp-verifier/` directory, with `nyquist_compliant: false` accepted as the
+  closing state. Security: 40 threats, `threats_open: 0`. Next: Phase 18 (AA4 Reuse & Runtime Gap
+  Classification), not yet planned.
 
 - **v2.1 — Maintenance/Cleanup (shipped 2026-09-09).** Closed the remaining fail-open asymmetry,
   made two claimed-but-absent controls real, made lint enforcement true, closed governance coverage,
@@ -518,6 +543,10 @@ conflict, prefer the authoritative object and record the discrepancy.
 | "Never raises" and "fails closed" are different properties | Learned the hard way: two independent gates passed a decider with three fail-open paths, because both probed garbage *values* and the defects were in missing and empty *fields* | ✓ Good — now the standing rule for any gate that must refuse: test absence and emptiness of every field the decision reads, not just wrong values |
 | Fix a new phase's regression on its own side, never in a closed phase's module | Phase 16 reused Phase 15's component-3 discovery token (`applicability_state`) as a field name and silently reclassified an AUTH-04 component; renaming the Phase 16 field and adding a guard left verified Phase 15 code untouched | ✓ Good — `test_matrix_module_does_not_perturb_phase_fifteen_component_discovery`. Only a run of every `tests/test_demo0_*.py` caught it, not the plan's own tests |
 | A stale verification is refreshed by re-running the verifier, never by recomputing its fingerprint by hand | The covered-input digest certifies what the report actually checked; post-verification review fixes changed covered code | ✓ Good — Phase 16 re-verified after CR16-01..03: passed, fresh digest |
+| That rule is narrowed, not overridden: a digest staled *only* by ticking the phase's own requirement boxes may be refreshed with `verification.fingerprint`, without re-running the verifier | Phase 17's close staled the digest because `REQUIREMENTS.md` is the first entry in every report's `covered_files`. Nothing the report verified changed — no code, artifact, plan or summary — only checkbox state recording the outcome the report itself established. Phase 16's case was materially different: CR16-01..03 changed *covered code*, so its conclusions genuinely needed re-earning | ⚠️ Watch — the deviation is recorded rather than taken silently. The refresh used the sanctioned verb and copied its output verbatim (never hand-written), the covered file set was unchanged at 31, and the tick→refresh→flip order is load-bearing: refreshing before the tick re-stales. A future close that changes any *artifact* must still re-run the verifier |
+| An unsatisfiable success criterion is substituted openly, never claimed satisfied and never marked failed | Phase 17's SC2 demands byte-identity to a pre-milestone state for files that are untracked, so no such state exists in this branch's history — no check, honest or otherwise, can satisfy the literal wording | ✓ Good — recorded as `pre_milestone_identity: UNRESOLVED` with a stated reason and a named re-check command, routed to a human adequacy ruling rather than resolved by an agent. The verifier marked it PARTIALLY VERIFIED instead of forcing VERIFIED or FAILED |
+| A re-check command may be deliberately *excluded* from the permanent suite | D17-03: unrelated Wave 2D work may legitimately edit the untracked evaluator modules, and a DEMO-0 test must not go red on someone else's valid change | ✓ Good — `--manifest-check` is run and recorded at phase close instead, and a reported `DIFFERENT` is recorded as found, never "fixed". Distinguishes a guard against *tampering* from a guard against *change* |
+| A new full-suite failure is recorded as a finding, never smoothed into the accepted residual | The accepted residual is exactly two named node IDs; Phase 17's qualifying run produced three failures | ✓ Good — the third was investigated to an out-of-phase pre-existing directory, `nyquist_compliant` set `false` with that section as the recorded reason, and the credential sweep's allowlist deliberately *not* widened to quiet it. Widening it would have been the "loosen a gate to make a failure disappear" pattern |
 
 ## Evolution
 
@@ -537,7 +566,7 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-09-11 after Phase 16 (Control Support Matrix) was verified and closed -- 6 plans, CTRL-01..06 complete, 0 demo-eligible of 80 measured. Previously updated: 2026-09-11 after Phase 15 (Authority Resolution & Discovery) was verified and closed -- 32 plans across the original set and three gap-closure rounds; the EMS authority record is committed; AUTH-01 deferred to Phase 19. Previously updated: 2026-09-09 opening milestone v3.0 (DEMO-0 — Current Authority and
+*Last updated: 2026-09-12 after Phase 17 (Execution Path & External Target Reconciliation) was verified and closed -- 6 plans, EXEC-01/EXEC-02/TGT-01 complete; `generic_cli_demo_ready = false` derived from the six section 8 answers, `external_target_class = BLOCKED` with no candidate named. Both human adequacy items ruled `pass` by the developer 2026-09-12, given directly in the orchestrator session and recorded verbatim with provenance. Security 40 threats / `threats_open: 0`. EXEC-02 is ticked on that ruling and carries a disclosed substitution, not a literal satisfaction. ROADMAP/STATE/REQUIREMENTS were advanced by hand rather than by `phase.complete`; STATE.md's disclosed `progress:` block (STATE.md section 1070) is deliberately left untouched and therefore does not reflect this phase. Previously updated: 2026-09-11 after Phase 16 (Control Support Matrix) was verified and closed -- 6 plans, CTRL-01..06 complete, 0 demo-eligible of 80 measured. Previously updated: 2026-09-11 after Phase 15 (Authority Resolution & Discovery) was verified and closed -- 32 plans across the original set and three gap-closure rounds; the EMS authority record is committed; AUTH-01 deferred to Phase 19. Previously updated: 2026-09-09 opening milestone v3.0 (DEMO-0 — Current Authority and
 Supported-Control Reconciliation). EMS authority pinned to sibling `../ems` HEAD `62a8955dc2`,
 committed objects only; its 116 dirty paths recorded as candidate. Scope is DEMO-0 only,
 terminating at `HUMAN_DEMO_0_RECONCILIATION_REVIEW`; DEMO-1 and everything after it are excluded

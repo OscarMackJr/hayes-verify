@@ -1,5 +1,5 @@
 """Reconcile the current `hayes-verify evaluate` execution path (Phase 17, D17-01, D17-02, D17-03,
-D17-16).
+D17-04, D17-10, D17-16).
 
 This module derives the `evaluate` import closure mechanically from `hayes_verify.cli.main` (an
 `ast` walk, never a hand list checked with `in`), pins the derived set against a declared tuple,
@@ -15,6 +15,8 @@ match. See D17-01 in `.planning/phases/17-execution-path-external-target-reconci
 Reproduction commands (never a bare `python`, T-1-28):
     ./.venv/Scripts/python.exe -m hayes_verify.demo0_execution_path_reconciliation --write-manifest
     ./.venv/Scripts/python.exe -m hayes_verify.demo0_execution_path_reconciliation --manifest-check
+    ./.venv/Scripts/python.exe -m hayes_verify.demo0_execution_path_reconciliation \\
+        --divergence-report
 
 `--write-manifest` builds and writes `generated/demo/demo_0_evaluator_code_manifest.json` exactly
 once; a second attempt refuses rather than moving the baseline (D17-01's reversibility note: the
@@ -22,6 +24,14 @@ manifest's commit point is the only baseline a later re-check can use). `--manif
 named D17-03 command: it reads the committed manifest, refuses if that manifest itself is not
 tracked and clean, and otherwise compares its recorded paths against the live tree, reporting
 `MATCH` only when every recorded path's bytes are unchanged and none was added or removed.
+`--divergence-report` is D17-04's named command: it prints `measure_wave2d_publication_
+divergence(...)` as one sorted JSON line, which must equal the committed artifact's own
+`wave2d_publication_divergence` block when run against the same tree. The default (no-flag) mode
+additionally builds `candidate_delta` (D17-10) -- a separately labelled, one-flag candidate pass
+that never feeds the published `generic_cli_demo_ready` or `published_gap` -- and
+`wave2d_publication_divergence` itself, appending both to the written artifact. Both are listed in
+`UNTRACKED_DERIVED_KEYS` and excluded from the reproducibility comparison (D17-03): unrelated Wave
+2D working-tree edits must never turn a DEMO-0 test red.
 """
 
 from __future__ import annotations
@@ -43,7 +53,14 @@ from hayes_verify.demo0_git_reader import (
     read_blob_bytes_at,
     resolve_head_commit,
 )
-from hayes_verify.demo0_source_classifier import UNRESOLVED, classify_from_git_state
+from hayes_verify.demo0_source_classifier import (
+    ACTIVATED,
+    CANDIDATE,
+    PUBLISHED,
+    UNRESOLVED,
+    classify_from_git_state,
+    eligibility_authority_admission,
+)
 
 SCHEMA_VERSION: Final[str] = "1.0.0"
 
@@ -269,6 +286,44 @@ ANSWER_TEST_CITATIONS: Final[dict[str, str]] = {
     "Q5": "test_each_answer_agrees_with_its_evidence",
     "Q6": "test_each_answer_agrees_with_its_evidence",
 }
+
+# ---------------------------------------------------------------------------------------------
+# M. Candidate delta (D17-10) and Wave 2D publication divergence (D17-04) constants (Phase 17
+# plan 17-03). Neither block below is ever read by the published derivation above -- both are
+# computed strictly after it and appended to the artifact as separately labelled,
+# untracked-derived blocks (D17-03).
+# ---------------------------------------------------------------------------------------------
+
+# D17-10's one-flag mode split, mirroring `demo0_control_support_matrix`'s
+# `PUBLISHED_AUTHORITY_MODE` / `CANDIDATE_SHADOW_MODE`. `_admits_evaluator_code` is the only place
+# either mode changes admission.
+PUBLISHED_GAP_MODE: Final[str] = "PUBLISHED_GAP"
+CANDIDATE_DELTA_MODE: Final[str] = "CANDIDATE_DELTA"
+RECONCILIATION_MODES: Final[frozenset[str]] = frozenset({PUBLISHED_GAP_MODE, CANDIDATE_DELTA_MODE})
+
+# D17-04's three Wave 2D commits that published the evaluator registry and family modules,
+# measured full SHAs (never the short forms), in publication order.
+WAVE2D_PUBLICATION_COMMITS: Final[tuple[tuple[str, str], ...]] = (
+    ("v1.8", "4c1f29a26eaa2f0da70d483cac4512364ae87efc"),
+    ("v1.9", "bb70cc1bdb8a5e840684f4583fc51c8844c79599"),
+    ("v1.10", "ced4a65f79a36bc6d1c7986d856cee8d70793823"),
+)
+
+# The four per-file, per-commit divergence states (D17-04). An absent commit blob is always
+# ABSENT_AT_COMMIT, never PUBLICATION_DIFFERENT -- the measurement must never collapse an absent
+# file into a difference.
+PUBLICATION_IDENTICAL: Final[str] = "PUBLICATION_IDENTICAL"
+PUBLICATION_DIFFERENT: Final[str] = "PUBLICATION_DIFFERENT"
+ABSENT_AT_COMMIT: Final[str] = "ABSENT_AT_COMMIT"
+ABSENT_ON_DISK: Final[str] = "ABSENT_ON_DISK"
+
+# D17-03: the two untracked-derived top-level artifact keys the reproducibility comparison
+# excludes, alongside `hayes_verify_commit` -- unrelated Wave 2D working-tree edits must never
+# turn a DEMO-0 test red.
+UNTRACKED_DERIVED_KEYS: Final[tuple[str, ...]] = (
+    "candidate_delta",
+    "wave2d_publication_divergence",
+)
 
 
 class ExecutionPathReconciliationInvalidError(ValueError):
@@ -757,7 +812,25 @@ def _closure_forbidden_reach_fact(*, repository_root: Path) -> dict:
     return {"value": list(reach), "citations": citations}
 
 
-def _evaluator_code_admitted_fact(*, repository_root: Path) -> dict:
+def _admits_evaluator_code(classification: str, *, source_path: str, mode: str) -> bool:
+    """The one place a reconciliation mode changes admission (D17-10, mirroring
+    `demo0_control_support_matrix._admits`). `PUBLISHED_GAP_MODE` routes through
+    `eligibility_authority_admission` unchanged (`PUBLISHED` or `ACTIVATED` only);
+    `CANDIDATE_DELTA_MODE` additionally admits `CANDIDATE`. `UNRESOLVED` is refused in both modes.
+    A `mode` outside `RECONCILIATION_MODES` raises `ValueError` rather than silently falling
+    through to either arm."""
+    if mode not in RECONCILIATION_MODES:
+        raise ValueError(f"unknown reconciliation mode: {mode!r}")
+    if mode == PUBLISHED_GAP_MODE:
+        return bool(
+            eligibility_authority_admission(classification, source_path=source_path)["admitted"]
+        )
+    return classification in (PUBLISHED, ACTIVATED, CANDIDATE)
+
+
+def _evaluator_code_admitted_fact(
+    *, repository_root: Path, mode: str = PUBLISHED_GAP_MODE
+) -> dict:
     registry_classification: str | None = None
     registry_admitted = False
     registry_path = repository_root / EVALUATOR_REGISTRY_MODULE_PATH
@@ -765,7 +838,9 @@ def _evaluator_code_admitted_fact(*, repository_root: Path) -> dict:
         state = path_git_state(EVALUATOR_REGISTRY_MODULE_PATH, repository_root=repository_root)
         classified = classify_from_git_state(EVALUATOR_REGISTRY_MODULE_PATH, state)
         registry_classification = classified["classification"]
-        registry_admitted = registry_classification in ("PUBLISHED", "ACTIVATED")
+        registry_admitted = _admits_evaluator_code(
+            registry_classification, source_path=EVALUATOR_REGISTRY_MODULE_PATH, mode=mode
+        )
 
     families_dir = repository_root / EVALUATOR_FAMILIES_DIR
     family_paths: list[str] = []
@@ -779,7 +854,7 @@ def _evaluator_code_admitted_fact(*, repository_root: Path) -> dict:
     for rel_path in family_paths:
         state = path_git_state(rel_path, repository_root=repository_root)
         classified = classify_from_git_state(rel_path, state)
-        if classified["classification"] in ("PUBLISHED", "ACTIVATED"):
+        if _admits_evaluator_code(classified["classification"], source_path=rel_path, mode=mode):
             admitted_family_count += 1
 
     admitted = (
@@ -1053,13 +1128,18 @@ def _digest_fields_read_by_closure_fact(
     return {"value": sorted(read_fields), "citations": list(citations)}
 
 
-def extract_execution_path_facts(*, repository_root: Path) -> dict:
+def extract_execution_path_facts(*, repository_root: Path, mode: str = PUBLISHED_GAP_MODE) -> dict:
     """Parses every tracked closure file's bytes with `ast` and returns, in this declared
     order, `{name: {"value", "citations"}}`. Every citation's line numbers come from AST
     `lineno`/`end_lineno`, or, for the bootstrap comment, from a text search inside the
-    function's own span. None of these facts is ever typed as a literal answer."""
+    function's own span. None of these facts is ever typed as a literal answer.
+
+    `mode` (D17-10) is read only by `evaluator_code_admitted`, via `_admits_evaluator_code` --
+    nothing else in this function's return value changes with it."""
     closure_reach = _closure_forbidden_reach_fact(repository_root=repository_root)
-    evaluator_code_admitted = _evaluator_code_admitted_fact(repository_root=repository_root)
+    evaluator_code_admitted = _evaluator_code_admitted_fact(
+        repository_root=repository_root, mode=mode
+    )
     evaluator_fixed_result = _evaluator_fixed_result_fact(repository_root=repository_root)
 
     collector_raw = _collector_raw_facts(repository_root=repository_root)
@@ -1392,6 +1472,130 @@ def derive_gap_items(answers: list[dict], *, evaluator_code_admitted: bool) -> l
 
 
 # ---------------------------------------------------------------------------------------------
+# I2. The candidate delta (D17-10) -- one code path, one flag. Runs the same `extract_execution_
+# path_facts`, `derive_answers` and `derive_gap_items` a second time, under `CANDIDATE_DELTA_
+# MODE` only, and is never read back into the published derivation.
+# ---------------------------------------------------------------------------------------------
+
+
+def build_candidate_delta(*, repository_root: Path, published_gap: list[dict]) -> dict:
+    """Answers "if the untracked candidate evaluator code were published, the remaining gap
+    would be...": runs the same `extract_execution_path_facts(mode=CANDIDATE_DELTA_MODE)`,
+    `derive_answers` and `derive_gap_items` the published pass already used, under the candidate
+    flag alone. `published_gap` (already computed by the caller from the published-mode facts) is
+    used only to compute `removed_by_publication` -- it is never mutated or read back into the
+    published derivation. `feeds_published_conclusion` is always `False`."""
+    facts = extract_execution_path_facts(repository_root=repository_root, mode=CANDIDATE_DELTA_MODE)
+    answers = derive_answers(facts)
+    admitted = facts["evaluator_code_admitted"]["value"]["admitted"]
+    remaining_gap = derive_gap_items(answers, evaluator_code_admitted=admitted)
+
+    remaining_ids = {item["gap_id"] for item in remaining_gap}
+    removed_by_publication = sorted(
+        item["gap_id"] for item in published_gap if item["gap_id"] not in remaining_ids
+    )
+
+    return {
+        "label": (
+            "CANDIDATE_DELTA: if the untracked candidate evaluator code were published, the "
+            "remaining gap would be the items below"
+        ),
+        "mode": CANDIDATE_DELTA_MODE,
+        "answers": [
+            {"question_id": answer["question_id"], "answer": answer["answer"]}
+            for answer in answers
+        ],
+        "remaining_gap": remaining_gap,
+        "removed_by_publication": removed_by_publication,
+        "feeds_published_conclusion": False,
+    }
+
+
+# ---------------------------------------------------------------------------------------------
+# I3. The Wave 2D publication divergence (D17-04). A named-command finding, not a permanent-test
+# invariant (D17-03) -- `compare_against_publications` is pure over already-read bytes;
+# `measure_wave2d_publication_divergence` is the only function here that reads git objects or the
+# working tree.
+# ---------------------------------------------------------------------------------------------
+
+
+def compare_against_publications(
+    on_disk: dict[str, bytes | None], published: dict[str, dict[str, bytes | None]]
+) -> list[dict]:
+    """Pure. Per path (sorted union of both dicts' keys), returns `{"path", "on_disk":
+    "PRESENT"|ABSENT_ON_DISK, "by_commit": [{"label", "commit", "state"}...]}`, with commits in
+    `WAVE2D_PUBLICATION_COMMITS` declared order. Per commit: a missing/`None` blob is always
+    `ABSENT_AT_COMMIT` (checked first -- never collapsed into `PUBLICATION_DIFFERENT`); otherwise
+    a missing/`None` on-disk value is `ABSENT_ON_DISK`; otherwise raw-byte equality decides
+    `PUBLICATION_IDENTICAL` vs `PUBLICATION_DIFFERENT`."""
+    rows: list[dict] = []
+    for path in sorted(set(on_disk) | set(published)):
+        on_disk_bytes = on_disk.get(path)
+        by_commit: list[dict] = []
+        for label, commit in WAVE2D_PUBLICATION_COMMITS:
+            commit_bytes = published.get(path, {}).get(label)
+            if commit_bytes is None:
+                state = ABSENT_AT_COMMIT
+            elif on_disk_bytes is None:
+                state = ABSENT_ON_DISK
+            elif on_disk_bytes == commit_bytes:
+                state = PUBLICATION_IDENTICAL
+            else:
+                state = PUBLICATION_DIFFERENT
+            by_commit.append({"label": label, "commit": commit, "state": state})
+        rows.append(
+            {
+                "path": path,
+                "on_disk": "PRESENT" if on_disk_bytes is not None else ABSENT_ON_DISK,
+                "by_commit": by_commit,
+            }
+        )
+    return rows
+
+
+def measure_wave2d_publication_divergence(*, repository_root: Path) -> dict:
+    """The named D17-04 command's result. Reads the live evaluator-code listing's on-disk bytes
+    and `read_blob_bytes_at(commit, path, ...)` for every `(commit, path)` pair, then delegates the
+    comparison itself to `compare_against_publications`."""
+    paths = _evaluator_code_paths(repository_root=repository_root)
+
+    on_disk: dict[str, bytes | None] = {}
+    for path in paths:
+        file_path = repository_root / path
+        on_disk[path] = file_path.read_bytes() if file_path.is_file() else None
+
+    published: dict[str, dict[str, bytes | None]] = {path: {} for path in paths}
+    for label, commit in WAVE2D_PUBLICATION_COMMITS:
+        for path in paths:
+            published[path][label] = read_blob_bytes_at(
+                commit, path, repository_root=repository_root
+            )
+
+    files = compare_against_publications(on_disk, published)
+    matches_no_publication = sorted(
+        row["path"]
+        for row in files
+        if not any(entry["state"] == PUBLICATION_IDENTICAL for entry in row["by_commit"])
+    )
+
+    commits = [{"label": label, "commit": commit} for label, commit in WAVE2D_PUBLICATION_COMMITS]
+    return {
+        "commits": commits,
+        "files": files,
+        "matches_no_publication": matches_no_publication,
+        "bears_on": (
+            "section 8 Q1 (D17-04): the control-specific code on disk is not a published "
+            "artifact at any of these commits; recorded as evidence, not as a Wave 2D defect "
+            "report"
+        ),
+        "measurement_basis": (
+            "working-tree bytes of untracked files at build time; a named-command finding, "
+            "not a permanent-test invariant (D17-03)"
+        ),
+    }
+
+
+# ---------------------------------------------------------------------------------------------
 # J. The complete artifact (D17-01, D17-07, D17-09).
 # ---------------------------------------------------------------------------------------------
 
@@ -1469,6 +1673,12 @@ def build_execution_path_reconciliation(*, repository_root: Path) -> dict:
         "generic_cli_demo_ready": generic_cli_demo_ready,
         "section_7_source": dict(SECTION_7_SOURCE),
         "published_gap": published_gap,
+        "candidate_delta": build_candidate_delta(
+            repository_root=repository_root, published_gap=published_gap
+        ),
+        "wave2d_publication_divergence": measure_wave2d_publication_divergence(
+            repository_root=repository_root
+        ),
     }
 
 
@@ -1486,11 +1696,34 @@ def _citation_pattern(kind: object) -> str | None:
     return None
 
 
+def _synthesized_answers_from_candidate(candidate_answers: list[dict]) -> list[dict]:
+    """Builds the minimal `derive_generic_cli_demo_ready`/`derive_gap_items`-shaped answer dicts
+    `candidate_delta.answers` (`{"question_id", "answer"}` only) doesn't itself carry --
+    `demo_ready` is recomputed against `DEMO_READY_ANSWERS`, and `citations` is left empty (it
+    plays no part in either derivation's gap-id output, only in each item's own citations)."""
+    synthesized: list[dict] = []
+    for entry in candidate_answers:
+        question_id = entry.get("question_id")
+        answer_value = entry.get("answer")
+        synthesized.append(
+            {
+                "question_id": question_id,
+                "answer": answer_value,
+                "demo_ready": answer_value == DEMO_READY_ANSWERS.get(question_id),
+                "citations": [],
+            }
+        )
+    return synthesized
+
+
 def _semantic_contradictions(record: dict) -> list[str]:
     """Runs, in order: (1) question id order, (2) missing citations, (3) citation pattern
     mismatches, (4) `demo_ready` disagreeing with `DEMO_READY_ANSWERS`, (5) an empty shortfall
     on a non-demo-ready answer, (6) `generic_cli_demo_ready` disagreeing with its own
-    derivation, (7) `published_gap` disagreeing with its own derivation."""
+    derivation, (7) `published_gap` disagreeing with its own derivation, (8)
+    `candidate_delta.feeds_published_conclusion` is not `False`, (9) `published_gap` or
+    `generic_cli_demo_ready` equalling a value recomputed from `candidate_delta.answers` where
+    that differs from the published derivation (T-17-20's candidate-isolation guard)."""
     problems: list[str] = []
     answers = record.get("answers", [])
     expected_ids = [question_id for question_id, _ in SPEC_SECTION_8_QUESTIONS]
@@ -1529,6 +1762,46 @@ def _semantic_contradictions(record: dict) -> list[str]:
     recomputed_gap = derive_gap_items(answers, evaluator_code_admitted=bool(admitted))
     if record.get("published_gap") != recomputed_gap:
         problems.append("published_gap differs from derive_gap_items(answers, ...)")
+
+    candidate_delta = record.get("candidate_delta") or {}
+    if candidate_delta.get("feeds_published_conclusion") is not False:
+        problems.append("candidate_delta.feeds_published_conclusion is not False")
+
+    candidate_answers = candidate_delta.get("answers") or []
+    if candidate_answers:
+        synthesized = _synthesized_answers_from_candidate(candidate_answers)
+        recomputed_ready_from_candidate = derive_generic_cli_demo_ready(synthesized)
+        if (
+            recomputed_ready_from_candidate != recomputed_ready
+            and record.get("generic_cli_demo_ready") == recomputed_ready_from_candidate
+        ):
+            problems.append(
+                "generic_cli_demo_ready equals a value recomputed from candidate_delta.answers, "
+                "not the published derivation"
+            )
+
+        # evaluator_code_admitted=True suppresses GAP-PUB, isolating the comparison to the six
+        # GAP-Qn ids -- candidate_delta.answers carries no admitted flag of its own.
+        recomputed_gap_from_candidate = derive_gap_items(synthesized, evaluator_code_admitted=True)
+        recomputed_gap_ids_from_candidate = sorted(
+            item["gap_id"] for item in recomputed_gap_from_candidate
+        )
+        recomputed_published_gap_qids = sorted(
+            item["gap_id"] for item in recomputed_gap if item["gap_id"] != "GAP-PUB"
+        )
+        published_gap_qids_in_record = sorted(
+            item.get("gap_id")
+            for item in (record.get("published_gap") or [])
+            if item.get("gap_id") != "GAP-PUB"
+        )
+        if (
+            recomputed_gap_ids_from_candidate != recomputed_published_gap_qids
+            and published_gap_qids_in_record == recomputed_gap_ids_from_candidate
+        ):
+            problems.append(
+                "published_gap's question gap ids equal a value recomputed from "
+                "candidate_delta.answers, not the published derivation"
+            )
 
     return problems
 
@@ -1571,10 +1844,13 @@ def write_execution_path_reconciliation(record: dict, *, output_path: Path) -> N
 def main(argv: list[str] | None = None) -> int:
     """With no flag, builds and writes the execution-path reconciliation artifact to `--output`
     (default `DEFAULT_OUTPUT_PATH`). `--write-manifest` and `--manifest-check` are unchanged
-    from plan 17-01 and remain mutually exclusive with each other. Reproduction (never a bare
-    `python`, T-1-28) is always via
+    from plan 17-01. `--divergence-report` (plan 17-03, D17-04) prints
+    `measure_wave2d_publication_divergence(...)` as one sorted JSON line and returns 0; it is the
+    D17-04 named command whose output must equal the artifact's own `wave2d_publication_
+    divergence` block. All three flags remain mutually exclusive with each other and with the
+    default mode. Reproduction (never a bare `python`, T-1-28) is always via
     `./.venv/Scripts/python.exe -m hayes_verify.demo0_execution_path_reconciliation`,
-    optionally followed by `--write-manifest` or `--manifest-check`.
+    optionally followed by `--write-manifest`, `--manifest-check`, or `--divergence-report`.
     """
     parser = argparse.ArgumentParser(
         description=(
@@ -1592,6 +1868,14 @@ def main(argv: list[str] | None = None) -> int:
         "--manifest-check",
         action="store_true",
         help="Compare the committed manifest against the live tree; prints one JSON line.",
+    )
+    group.add_argument(
+        "--divergence-report",
+        action="store_true",
+        help=(
+            "Print measure_wave2d_publication_divergence(...) as one sorted JSON line "
+            "(D17-04's named command)."
+        ),
     )
     parser.add_argument(
         "--output",
@@ -1621,6 +1905,11 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(result, sort_keys=True))
         if result["status"] == MANIFEST_CHECK_DIFFERENT:
             return EXIT_MANIFEST_DIFFERENT
+        return 0
+
+    if args.divergence_report:
+        result = measure_wave2d_publication_divergence(repository_root=_REPOSITORY_ROOT)
+        print(json.dumps(result, sort_keys=True))
         return 0
 
     output_path = Path(args.output) if args.output is not None else DEFAULT_OUTPUT_PATH

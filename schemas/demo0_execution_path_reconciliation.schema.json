@@ -17,7 +17,9 @@
     "answer_predicate",
     "generic_cli_demo_ready",
     "section_7_source",
-    "published_gap"
+    "published_gap",
+    "candidate_delta",
+    "wave2d_publication_divergence"
   ],
   "properties": {
     "schema_version": { "const": "1.0.0" },
@@ -400,41 +402,104 @@
     },
     "published_gap": {
       "type": "array",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "gap_id",
-          "absent_capability",
-          "flips_questions",
-          "requires_with",
-          "section_7_conditions",
-          "citations"
-        ],
-        "properties": {
-          "gap_id": { "type": "string", "pattern": "^GAP-(PUB|Q[1-6])$" },
-          "absent_capability": { "type": "string", "minLength": 1 },
-          "flips_questions": {
-            "type": "array",
-            "minItems": 1,
-            "items": { "enum": ["Q1", "Q2", "Q3", "Q4", "Q5", "Q6"] }
-          },
-          "requires_with": {
-            "type": "array",
-            "items": { "type": "string", "pattern": "^GAP-(PUB|Q[1-6])$" }
-          },
-          "section_7_conditions": {
-            "type": "array",
-            "minItems": 1,
-            "items": {
-              "enum": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
+      "items": { "$ref": "#/$defs/gap_item" }
+    },
+    "candidate_delta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "label",
+        "mode",
+        "answers",
+        "remaining_gap",
+        "removed_by_publication",
+        "feeds_published_conclusion"
+      ],
+      "properties": {
+        "label": { "type": "string", "minLength": 1 },
+        "mode": { "const": "CANDIDATE_DELTA" },
+        "answers": {
+          "type": "array",
+          "minItems": 6,
+          "maxItems": 6,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["question_id", "answer"],
+            "properties": {
+              "question_id": { "enum": ["Q1", "Q2", "Q3", "Q4", "Q5", "Q6"] },
+              "answer": { "enum": ["YES", "NO", "PARTIAL"] }
             }
-          },
-          "citations": {
-            "type": "array",
-            "items": { "$ref": "#/$defs/citation" }
           }
-        }
+        },
+        "remaining_gap": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/gap_item" }
+        },
+        "removed_by_publication": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^GAP-(PUB|Q[1-6])$" }
+        },
+        "feeds_published_conclusion": { "const": false }
+      }
+    },
+    "wave2d_publication_divergence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["commits", "files", "matches_no_publication", "bears_on", "measurement_basis"],
+      "properties": {
+        "commits": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["label", "commit"],
+            "properties": {
+              "label": { "type": "string", "minLength": 1 },
+              "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" }
+            }
+          }
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path", "on_disk", "by_commit"],
+            "properties": {
+              "path": { "type": "string", "minLength": 1 },
+              "on_disk": { "enum": ["PRESENT", "ABSENT_ON_DISK"] },
+              "by_commit": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["label", "commit", "state"],
+                  "properties": {
+                    "label": { "type": "string", "minLength": 1 },
+                    "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+                    "state": {
+                      "enum": [
+                        "PUBLICATION_IDENTICAL",
+                        "PUBLICATION_DIFFERENT",
+                        "ABSENT_AT_COMMIT",
+                        "ABSENT_ON_DISK"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "matches_no_publication": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "bears_on": { "type": "string", "minLength": 1 },
+        "measurement_basis": { "type": "string", "minLength": 1 }
       }
     }
   },
@@ -449,6 +514,42 @@
     }
   ],
   "$defs": {
+    "gap_item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "gap_id",
+        "absent_capability",
+        "flips_questions",
+        "requires_with",
+        "section_7_conditions",
+        "citations"
+      ],
+      "properties": {
+        "gap_id": { "type": "string", "pattern": "^GAP-(PUB|Q[1-6])$" },
+        "absent_capability": { "type": "string", "minLength": 1 },
+        "flips_questions": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "enum": ["Q1", "Q2", "Q3", "Q4", "Q5", "Q6"] }
+        },
+        "requires_with": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^GAP-(PUB|Q[1-6])$" }
+        },
+        "section_7_conditions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "enum": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
+          }
+        },
+        "citations": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/citation" }
+        }
+      }
+    },
     "citation": {
       "type": "object",
       "additionalProperties": false,

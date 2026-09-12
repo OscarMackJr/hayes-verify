@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "hayes_verify_commit": "aa03701da052d58a05df6feb496f8d3e6acd3579",
+  "hayes_verify_commit": "2f31d793447e08d4dcf85023a2b76df9f0c3d07f",
   "spec_source": {
     "path": "DEMO-0 Current Authority and Supported-Control Reconciliation Specification.md",
     "sha256": "89412b15331a92d85cc33abc0f1d25c091ade5c4262feb103856cf1a3aa811be",
@@ -606,5 +606,442 @@
         }
       ]
     }
-  ]
+  ],
+  "candidate_delta": {
+    "label": "CANDIDATE_DELTA: if the untracked candidate evaluator code were published, the remaining gap would be the items below",
+    "mode": "CANDIDATE_DELTA",
+    "answers": [
+      {
+        "question_id": "Q1",
+        "answer": "NO"
+      },
+      {
+        "question_id": "Q2",
+        "answer": "YES"
+      },
+      {
+        "question_id": "Q3",
+        "answer": "PARTIAL"
+      },
+      {
+        "question_id": "Q4",
+        "answer": "NO"
+      },
+      {
+        "question_id": "Q5",
+        "answer": "YES"
+      },
+      {
+        "question_id": "Q6",
+        "answer": "NO"
+      }
+    ],
+    "remaining_gap": [
+      {
+        "gap_id": "GAP-Q1",
+        "absent_capability": "a binding from the evaluate path to control-specific evaluator-registry dispatch",
+        "flips_questions": [
+          "Q1"
+        ],
+        "requires_with": [],
+        "section_7_conditions": [
+          "4",
+          "5"
+        ],
+        "citations": [
+          {
+            "kind": "source_line",
+            "ref": "src/hayes_verify/cli.py:7-8"
+          },
+          {
+            "kind": "test",
+            "ref": "tests/test_demo0_execution_path_reconciliation.py::test_the_evaluate_closure_never_reaches_the_registry_families_or_pilots"
+          },
+          {
+            "kind": "test",
+            "ref": "tests/test_demo0_execution_path_reconciliation.py::test_the_published_gap_starts_with_uncommitted_evaluator_code"
+          }
+        ]
+      },
+      {
+        "gap_id": "GAP-Q2",
+        "absent_capability": "control-specific evaluation in place of the bootstrap evaluator's fixed BLOCKED result",
+        "flips_questions": [
+          "Q2"
+        ],
+        "requires_with": [],
+        "section_7_conditions": [
+          "5",
+          "10"
+        ],
+        "citations": [
+          {
+            "kind": "source_line",
+            "ref": "src/hayes_verify/evaluators.py:7"
+          },
+          {
+            "kind": "source_line",
+            "ref": "src/hayes_verify/evaluators.py:17"
+          },
+          {
+            "kind": "source_line",
+            "ref": "src/hayes_verify/evaluators.py:23-24"
+          },
+          {
+            "kind": "source_line",
+            "ref": "src/hayes_verify/cli.py:7-8"
+          },
+          {
+            "kind": "test",
+            "ref": "tests/test_demo0_execution_path_reconciliation.py::test_the_evaluate_closure_never_reaches_the_registry_families_or_pilots"
+          },
+          {
+            "kind": "test",
+            "ref": "tests/test_demo0_execution_path_reconciliation.py::test_a_registry_supported_control_still_reaches_the_bootstrap_evaluator"
+          }
+        ]
+      },
+      {
+        "gap_id": "GAP-Q3",
+        "absent_capability": "revision-pinned, target-identity-bound evidence acquisition",
+        "flips_questions": [
+          "Q3"
+        ],
+        "requires_with": [],
+        "section_7_conditions": [
+          "4",
+          "8"
+        ],
+        "citations": [
+          {
+            "kind": "source_line",
+            "ref": "src/hayes_verify/collectors.py:20"
+          },
+          {
+            "kind": "source_line",
+            "ref": "src/hayes_verify/collectors.py:10"
+          },
+          {
+            "kind": "test",
+            "ref": "tests/test_demo0_execution_path_reconciliation.py::test_each_answer_agrees_with_its_evidence"
+          }
+        ]
+      },
+      {
+        "gap_id": "GAP-Q5",
+        "absent_capability": "repository collection covering the evidence each supported control requires",
+        "flips_questions": [
+          "Q5"
+        ],
+        "requires_with": [],
+        "section_7_conditions": [
+          "3",
+          "4"
+        ],
+        "citations": [
+          {
+            "kind": "source_line",
+            "ref": "src/hayes_verify/collectors.py:9"
+          },
+          {
+            "kind": "test",
+            "ref": "tests/test_demo0_execution_path_reconciliation.py::test_each_answer_agrees_with_its_evidence"
+          }
+        ]
+      },
+      {
+        "gap_id": "GAP-Q6",
+        "absent_capability": "applicability bound to current EMS authority, with the request digests checked",
+        "flips_questions": [
+          "Q6"
+        ],
+        "requires_with": [],
+        "section_7_conditions": [
+          "1",
+          "2"
+        ],
+        "citations": [
+          {
+            "kind": "source_line",
+            "ref": "src/hayes_verify/orchestration.py:10"
+          },
+          {
+            "kind": "source_line",
+            "ref": "contracts/schemas/wave2d_evaluation_request.schema.json:50"
+          },
+          {
+            "kind": "source_line",
+            "ref": "contracts/schemas/wave2d_evaluation_request.schema.json:46"
+          },
+          {
+            "kind": "test",
+            "ref": "tests/test_demo0_execution_path_reconciliation.py::test_each_answer_agrees_with_its_evidence"
+          }
+        ]
+      }
+    ],
+    "removed_by_publication": [
+      "GAP-PUB"
+    ],
+    "feeds_published_conclusion": false
+  },
+  "wave2d_publication_divergence": {
+    "commits": [
+      {
+        "label": "v1.8",
+        "commit": "4c1f29a26eaa2f0da70d483cac4512364ae87efc"
+      },
+      {
+        "label": "v1.9",
+        "commit": "bb70cc1bdb8a5e840684f4583fc51c8844c79599"
+      },
+      {
+        "label": "v1.10",
+        "commit": "ced4a65f79a36bc6d1c7986d856cee8d70793823"
+      }
+    ],
+    "files": [
+      {
+        "path": "src/hayes_verify/evaluator_families/__init__.py",
+        "on_disk": "PRESENT",
+        "by_commit": [
+          {
+            "label": "v1.8",
+            "commit": "4c1f29a26eaa2f0da70d483cac4512364ae87efc",
+            "state": "PUBLICATION_IDENTICAL"
+          },
+          {
+            "label": "v1.9",
+            "commit": "bb70cc1bdb8a5e840684f4583fc51c8844c79599",
+            "state": "PUBLICATION_IDENTICAL"
+          },
+          {
+            "label": "v1.10",
+            "commit": "ced4a65f79a36bc6d1c7986d856cee8d70793823",
+            "state": "PUBLICATION_IDENTICAL"
+          }
+        ]
+      },
+      {
+        "path": "src/hayes_verify/evaluator_families/dependency_supply_chain.py",
+        "on_disk": "PRESENT",
+        "by_commit": [
+          {
+            "label": "v1.8",
+            "commit": "4c1f29a26eaa2f0da70d483cac4512364ae87efc",
+            "state": "PUBLICATION_IDENTICAL"
+          },
+          {
+            "label": "v1.9",
+            "commit": "bb70cc1bdb8a5e840684f4583fc51c8844c79599",
+            "state": "PUBLICATION_IDENTICAL"
+          },
+          {
+            "label": "v1.10",
+            "commit": "ced4a65f79a36bc6d1c7986d856cee8d70793823",
+            "state": "PUBLICATION_DIFFERENT"
+          }
+        ]
+      },
+      {
+        "path": "src/hayes_verify/evaluator_families/documentation_governance.py",
+        "on_disk": "PRESENT",
+        "by_commit": [
+          {
+            "label": "v1.8",
+            "commit": "4c1f29a26eaa2f0da70d483cac4512364ae87efc",
+            "state": "PUBLICATION_IDENTICAL"
+          },
+          {
+            "label": "v1.9",
+            "commit": "bb70cc1bdb8a5e840684f4583fc51c8844c79599",
+            "state": "PUBLICATION_IDENTICAL"
+          },
+          {
+            "label": "v1.10",
+            "commit": "ced4a65f79a36bc6d1c7986d856cee8d70793823",
+            "state": "PUBLICATION_IDENTICAL"
+          }
+        ]
+      },
+      {
+        "path": "src/hayes_verify/evaluator_families/github_branch_policy.py",
+        "on_disk": "PRESENT",
+        "by_commit": [
+          {
+            "label": "v1.8",
+            "commit": "4c1f29a26eaa2f0da70d483cac4512364ae87efc",
+            "state": "ABSENT_AT_COMMIT"
+          },
+          {
+            "label": "v1.9",
+            "commit": "bb70cc1bdb8a5e840684f4583fc51c8844c79599",
+            "state": "ABSENT_AT_COMMIT"
+          },
+          {
+            "label": "v1.10",
+            "commit": "ced4a65f79a36bc6d1c7986d856cee8d70793823",
+            "state": "ABSENT_AT_COMMIT"
+          }
+        ]
+      },
+      {
+        "path": "src/hayes_verify/evaluator_families/github_security_configuration.py",
+        "on_disk": "PRESENT",
+        "by_commit": [
+          {
+            "label": "v1.8",
+            "commit": "4c1f29a26eaa2f0da70d483cac4512364ae87efc",
+            "state": "ABSENT_AT_COMMIT"
+          },
+          {
+            "label": "v1.9",
+            "commit": "bb70cc1bdb8a5e840684f4583fc51c8844c79599",
+            "state": "ABSENT_AT_COMMIT"
+          },
+          {
+            "label": "v1.10",
+            "commit": "ced4a65f79a36bc6d1c7986d856cee8d70793823",
+            "state": "ABSENT_AT_COMMIT"
+          }
+        ]
+      },
+      {
+        "path": "src/hayes_verify/evaluator_families/github_security_monitoring.py",
+        "on_disk": "PRESENT",
+        "by_commit": [
+          {
+            "label": "v1.8",
+            "commit": "4c1f29a26eaa2f0da70d483cac4512364ae87efc",
+            "state": "ABSENT_AT_COMMIT"
+          },
+          {
+            "label": "v1.9",
+            "commit": "bb70cc1bdb8a5e840684f4583fc51c8844c79599",
+            "state": "ABSENT_AT_COMMIT"
+          },
+          {
+            "label": "v1.10",
+            "commit": "ced4a65f79a36bc6d1c7986d856cee8d70793823",
+            "state": "ABSENT_AT_COMMIT"
+          }
+        ]
+      },
+      {
+        "path": "src/hayes_verify/evaluator_families/github_workflow_ci.py",
+        "on_disk": "PRESENT",
+        "by_commit": [
+          {
+            "label": "v1.8",
+            "commit": "4c1f29a26eaa2f0da70d483cac4512364ae87efc",
+            "state": "ABSENT_AT_COMMIT"
+          },
+          {
+            "label": "v1.9",
+            "commit": "bb70cc1bdb8a5e840684f4583fc51c8844c79599",
+            "state": "ABSENT_AT_COMMIT"
+          },
+          {
+            "label": "v1.10",
+            "commit": "ced4a65f79a36bc6d1c7986d856cee8d70793823",
+            "state": "ABSENT_AT_COMMIT"
+          }
+        ]
+      },
+      {
+        "path": "src/hayes_verify/evaluator_families/release_integrity.py",
+        "on_disk": "PRESENT",
+        "by_commit": [
+          {
+            "label": "v1.8",
+            "commit": "4c1f29a26eaa2f0da70d483cac4512364ae87efc",
+            "state": "PUBLICATION_IDENTICAL"
+          },
+          {
+            "label": "v1.9",
+            "commit": "bb70cc1bdb8a5e840684f4583fc51c8844c79599",
+            "state": "PUBLICATION_IDENTICAL"
+          },
+          {
+            "label": "v1.10",
+            "commit": "ced4a65f79a36bc6d1c7986d856cee8d70793823",
+            "state": "PUBLICATION_IDENTICAL"
+          }
+        ]
+      },
+      {
+        "path": "src/hayes_verify/evaluator_families/repository_filesystem.py",
+        "on_disk": "PRESENT",
+        "by_commit": [
+          {
+            "label": "v1.8",
+            "commit": "4c1f29a26eaa2f0da70d483cac4512364ae87efc",
+            "state": "ABSENT_AT_COMMIT"
+          },
+          {
+            "label": "v1.9",
+            "commit": "bb70cc1bdb8a5e840684f4583fc51c8844c79599",
+            "state": "ABSENT_AT_COMMIT"
+          },
+          {
+            "label": "v1.10",
+            "commit": "ced4a65f79a36bc6d1c7986d856cee8d70793823",
+            "state": "ABSENT_AT_COMMIT"
+          }
+        ]
+      },
+      {
+        "path": "src/hayes_verify/evaluator_families/test_quality.py",
+        "on_disk": "PRESENT",
+        "by_commit": [
+          {
+            "label": "v1.8",
+            "commit": "4c1f29a26eaa2f0da70d483cac4512364ae87efc",
+            "state": "PUBLICATION_DIFFERENT"
+          },
+          {
+            "label": "v1.9",
+            "commit": "bb70cc1bdb8a5e840684f4583fc51c8844c79599",
+            "state": "PUBLICATION_DIFFERENT"
+          },
+          {
+            "label": "v1.10",
+            "commit": "ced4a65f79a36bc6d1c7986d856cee8d70793823",
+            "state": "PUBLICATION_DIFFERENT"
+          }
+        ]
+      },
+      {
+        "path": "src/hayes_verify/evaluator_registry.py",
+        "on_disk": "PRESENT",
+        "by_commit": [
+          {
+            "label": "v1.8",
+            "commit": "4c1f29a26eaa2f0da70d483cac4512364ae87efc",
+            "state": "PUBLICATION_IDENTICAL"
+          },
+          {
+            "label": "v1.9",
+            "commit": "bb70cc1bdb8a5e840684f4583fc51c8844c79599",
+            "state": "PUBLICATION_IDENTICAL"
+          },
+          {
+            "label": "v1.10",
+            "commit": "ced4a65f79a36bc6d1c7986d856cee8d70793823",
+            "state": "PUBLICATION_IDENTICAL"
+          }
+        ]
+      }
+    ],
+    "matches_no_publication": [
+      "src/hayes_verify/evaluator_families/github_branch_policy.py",
+      "src/hayes_verify/evaluator_families/github_security_configuration.py",
+      "src/hayes_verify/evaluator_families/github_security_monitoring.py",
+      "src/hayes_verify/evaluator_families/github_workflow_ci.py",
+      "src/hayes_verify/evaluator_families/repository_filesystem.py",
+      "src/hayes_verify/evaluator_families/test_quality.py"
+    ],
+    "bears_on": "section 8 Q1 (D17-04): the control-specific code on disk is not a published artifact at any of these commits; recorded as evidence, not as a Wave 2D defect report",
+    "measurement_basis": "working-tree bytes of untracked files at build time; a named-command finding, not a permanent-test invariant (D17-03)"
+  }
 }

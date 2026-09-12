@@ -111,6 +111,8 @@ _SWEPT_MODULE_STEM_GLOBS: Final[tuple[str, str, str]] = (
 # stems below were added by Phase 15 plan `15-09` (D15-12), typed out by hand for the same reason.
 # Phase 16 plan `16-01` added `demo0_control_support_matrix`, a widening of coverage that TEST-03
 # permits -- the count below moves from thirteen to fourteen in the same commit.
+# Phase 17 plan `17-01` added `demo0_execution_path_reconciliation`, a further widening of
+# coverage TEST-03 permits -- the count below moves from fourteen to fifteen in the same commit.
 _SWEPT_MODULE_STEMS: Final[frozenset[str]] = frozenset(
     {
         "portfolio_certification_gate",
@@ -127,6 +129,7 @@ _SWEPT_MODULE_STEMS: Final[frozenset[str]] = frozenset(
         "demo0_component_discovery",
         "demo0_authority_record",
         "demo0_control_support_matrix",
+        "demo0_execution_path_reconciliation",
     }
 )
 
@@ -167,30 +170,31 @@ def test_the_swept_module_surface_equals_the_declared_eight_modules() -> None:
     """T-11-02-a's enforcing check. Pins the real, glob-derived surface `==` to `_SWEPT_MODULE_
     STEMS` via `_discovery_drift`, so a swept surface that silently shrinks to zero -- the
     WARNING-1 shape reproduced inside its own fix -- or that quietly narrows by even one module is
-    caught rather than passing green over nothing. The separate `len(...) == 14` assertion catches
+    caught rather than passing green over nothing. The separate `len(...) == 15` assertion catches
     the orthogonal failure mode: a stem that gained a second, duplicate path on disk.
 
     **On the "eight" in this function's name.** "Eight" is the historical Phase 11 surface this
     test was named for. Phase 15 plan `15-09` (D15-12) widened `_SWEPT_MODULE_STEM_GLOBS` to add
     a third glob, `demo0_*.py`, bringing the swept surface to 13 modules (the original eight plus
     five `demo0_*` modules); Phase 16 plan `16-01` added a sixth `demo0_*` module, bringing the
-    swept surface to 14. The name is deliberately **not** renamed to match: it is cited by
+    swept surface to 14; Phase 17 plan `17-01` added a seventh `demo0_*` module, bringing the
+    swept surface to 15. The name is deliberately **not** renamed to match: it is cited by
     identifier in five closed Phase 11 planning documents -- `11-02-PLAN.md` (twice, including the
     T-11-02-a threat register row), `11-CLAIM-INVENTORY.md`, `11-SECURITY.md` (the T-11-02-a
     mitigation cell), `11-VALIDATION.md`, and `11-VERIFICATION.md`. Renaming it would invalidate
     five closed citations, the same class of breakage the Lane E append-only rule exists to avoid.
     The T-11-02-a threat this test enforces -- a swept surface that silently narrows or widens
     without the constant being updated to match -- is unchanged by the widening; this test still
-    enforces it, now over 14 modules instead of 8."""
+    enforces it, now over 15 modules instead of 8."""
     discovered_files = _swept_module_files()
     discovered_stems = frozenset(path.stem for path in discovered_files)
     missing, unexpected = _discovery_drift(discovered_stems, _SWEPT_MODULE_STEMS)
     assert (missing, unexpected) == (frozenset(), frozenset()), (
-        f"swept module surface drifted from the declared fourteen -- missing: {sorted(missing)}, "
+        f"swept module surface drifted from the declared fifteen -- missing: {sorted(missing)}, "
         f"unexpected: {sorted(unexpected)}"
     )
-    assert len(discovered_files) == 14, (
-        f"expected exactly 14 swept module files, found {len(discovered_files)}: "
+    assert len(discovered_files) == 15, (
+        f"expected exactly 15 swept module files, found {len(discovered_files)}: "
         f"{[str(path) for path in discovered_files]} -- a stem that silently gained a duplicate "
         f"path would inflate this count without changing the stem set checked above"
     )
@@ -889,7 +893,8 @@ def test_every_claimed_module_level_constant_names_a_test_that_reads_it() -> Non
     """T-11-07-a/b's enforcing check -- the continuous form of CONTROL-03's own analyser, run for
     real against the swept modules (eight at Phase 11 close, 13 since Phase 15 plan `15-09`'s
     D15-12 widening added `demo0_*.py`, 14 since Phase 16 plan `16-01` added a sixth `demo0_*`
-    module) rather than only against synthetic in-test sources. Every
+    module, 15 since Phase 17 plan `17-01` added a seventh `demo0_*` module) rather than only
+    against synthetic in-test sources. Every
     module-level constant whose attached claim text matches the frozen claim-phrase vocabulary must
     carry an `# enforced-by:` marker whose named test both resolves against the real collected test
     surface and, per the reference walk, genuinely reads the constant it cites -- resolution alone,
@@ -938,8 +943,8 @@ def test_every_claimed_module_level_constant_names_a_test_that_reads_it() -> Non
             if reason is not None:
                 offenders[key] = reason
 
-    assert len(files) == 14, (
-        f"expected exactly 14 swept module files, found {len(files)} -- a sweep that reached "
+    assert len(files) == 15, (
+        f"expected exactly 15 swept module files, found {len(files)} -- a sweep that reached "
         "fewer modules than the declared surface proves nothing about the modules it never "
         "examined"
     )

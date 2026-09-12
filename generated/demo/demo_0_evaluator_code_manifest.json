@@ -1,0 +1,76 @@
+{
+  "schema_version": "1.0.0",
+  "recorded_at_head_commit": "735d7fc77717357ac3d7ff8101e6606cbe42d7c2",
+  "baseline_statement": "SHA-256 of the on-disk bytes of the untracked evaluator registry module and every evaluator family module, snapshotted at Phase 17 start (D17-01)",
+  "pre_milestone_identity": "UNRESOLVED",
+  "pre_milestone_identity_reason": "these paths are untracked on this branch, so no committed pre-milestone state exists to compare against; file modification times are not git evidence and are not recorded (D17-01)",
+  "file_count": 11,
+  "files": [
+    {
+      "path": "src/hayes_verify/evaluator_families/__init__.py",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size_bytes": 0,
+      "git_classification": "CANDIDATE"
+    },
+    {
+      "path": "src/hayes_verify/evaluator_families/dependency_supply_chain.py",
+      "sha256": "9b03ff59750d20f393b27e1459d51ef1d7ceffc0f38a4bc07067fa15beeac97a",
+      "size_bytes": 7144,
+      "git_classification": "CANDIDATE"
+    },
+    {
+      "path": "src/hayes_verify/evaluator_families/documentation_governance.py",
+      "sha256": "9cb68e79f37083253eb7e79df9909605c32cca3ee5944cf500f880ec3e25c87b",
+      "size_bytes": 2860,
+      "git_classification": "CANDIDATE"
+    },
+    {
+      "path": "src/hayes_verify/evaluator_families/github_branch_policy.py",
+      "sha256": "92572abf472ac41ed551b476e689f3b17314b786b45bf66b331eab4c608ee5b3",
+      "size_bytes": 6533,
+      "git_classification": "CANDIDATE"
+    },
+    {
+      "path": "src/hayes_verify/evaluator_families/github_security_configuration.py",
+      "sha256": "4e107513f0b2da4a946fa12072da713d01572293a7c60f603dad61b901bed650",
+      "size_bytes": 398,
+      "git_classification": "CANDIDATE"
+    },
+    {
+      "path": "src/hayes_verify/evaluator_families/github_security_monitoring.py",
+      "sha256": "9fa3bdddeeb60c43f1dda1db96df290a829a7b91c280b4cb99fdb1c86e5e7f82",
+      "size_bytes": 5821,
+      "git_classification": "CANDIDATE"
+    },
+    {
+      "path": "src/hayes_verify/evaluator_families/github_workflow_ci.py",
+      "sha256": "bd930c539a712e1c7f4a756fd38d94443c6ae4b19b41c9f5c8aa8cba9e364110",
+      "size_bytes": 5034,
+      "git_classification": "CANDIDATE"
+    },
+    {
+      "path": "src/hayes_verify/evaluator_families/release_integrity.py",
+      "sha256": "00fbe043ea5dde83194f1f340900f2c188f097cad77aae18d21b44e39da3f986",
+      "size_bytes": 10418,
+      "git_classification": "CANDIDATE"
+    },
+    {
+      "path": "src/hayes_verify/evaluator_families/repository_filesystem.py",
+      "sha256": "a9da11dec635a7ee0c07848d38d6d00861d5f3baf195407b9830b48dc423a803",
+      "size_bytes": 5925,
+      "git_classification": "CANDIDATE"
+    },
+    {
+      "path": "src/hayes_verify/evaluator_families/test_quality.py",
+      "sha256": "054b6cbf020e6c6db2ddcb5eb67fc4be4652aa86d00c1aa1a2aedfb878c484b4",
+      "size_bytes": 8670,
+      "git_classification": "CANDIDATE"
+    },
+    {
+      "path": "src/hayes_verify/evaluator_registry.py",
+      "sha256": "9fa40a8010dfccb487791e1a9759875d73fd88dd5f2a0c195a831db1f5de03d0",
+      "size_bytes": 2222,
+      "git_classification": "CANDIDATE"
+    }
+  ]
+}

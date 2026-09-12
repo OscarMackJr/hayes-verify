@@ -1,19 +1,19 @@
 ---
-gsd_state_version: 1.0
+gsd_state_version: "1.0"
 milestone: v3.0
 milestone_name: DEMO-0 — Current Authority and Supported-Control Reconciliation
 current_phase: 18
 current_phase_name: AA4 Reuse & Runtime Gap Classification
-status: ready-to-plan
-stopped_at: Phase 18 context gathered -- 18-CONTEXT.md written, D18-01..D18-16. Phase 18 not yet planned.
-last_updated: "2026-09-12T17:46:49.269Z"
+status: executing
+stopped_at: Phase 18 planned -- 7 plans across 7 sequential waves, plan-checker passed. Wave 5 carries a blocking-human checkpoint on D18-15.
+last_updated: "2026-09-12T19:19:35.209Z"
 last_activity: 2026-09-12
-last_activity_desc: Phase 18 context gathered -- 16 decisions across four gray areas; 18-CONTEXT.md and 18-DISCUSSION-LOG.md committed at 3cced0a322
-state_head: 0e0c40f08f1c5b3843e8bcd0375d22afeefce470
+last_activity_desc: Phase 18 planned -- research, patterns, validation strategy and 7 plans committed at 44d144e5bc; plan-checker returned VERIFICATION PASSED with 0 blockers and 0 warnings
+state_head: 44d144e5bcb906789d1474131c7b59e4e589e46a
 progress:
   total_phases: 5
   completed_phases: 2
-  total_plans: 44
+  total_plans: 51
   completed_plans: 44
   percent: 40
 ---
@@ -37,10 +37,11 @@ terminal state. Phases continue from 15.
 
 ## Current Position
 
-Phase: 18 (AA4 Reuse & Runtime Gap Classification) -- NOT YET PLANNED
+Phase: 18 (AA4 Reuse & Runtime Gap Classification) — READY TO EXECUTE
 Plan: none (Phase 18 has no plans on disk); Phase 17 closed at 6 of 6
-Status: Phase 17 COMPLETE -- UAT 2/2 passed, 17-SECURITY.md threats_open 0 of 40, 17-VERIFICATION.md status passed (digest refreshed over the ticked REQUIREMENTS.md via verification.fingerprint, not hand-written)
+Status: Ready to execute
 Last activity: 2026-09-12 -- Phase 17 closed; both adequacy items ruled by the developer, security audited at L1, ROADMAP/STATE/REQUIREMENTS advanced by hand (phase.complete deliberately not used -- see Known Defect below)
+Phase 18 planning override: the decision-coverage gate again returned `could-not-parse` (it cannot extract phase-prefixed D18-NN ids; `total: 0`, `uncovered: []`), so the gate itself did not pass. Coverage was measured by hand instead: all 16 decisions D18-01..D18-16 are cited in 1-3 plans each, and the plan-checker independently confirmed all 16. No developer override was requested or given. Also recorded: `state.planned-phase` rewrote `progress.percent` 40 -> 20 (inconsistent with its own `completed_phases: 2` of `total_phases: 5`) and rewrote the `milestone_name` em dash to a colon; both were restored by hand. Its overwrite of the previous `Status:` line dropped the Phase 17 close detail (UAT 2/2, threats_open 0 of 40, 17-VERIFICATION.md passed) -- that record lives in Phase 17's own artifacts and was not restored here.
 Phase 17 decision coverage: the decision-coverage gate returned `could-not-parse` (it cannot extract phase-prefixed D17-NN ids), so the gate itself did not pass. Coverage was checked by hand instead: all 17 decisions D17-01..D17-17 are cited in 1-4 plans each (grep), and the plan-checker independently confirmed all 17. No developer override was requested or given.
 Phase 16 planning override (retained): the decision-coverage gate returned `could-not-parse` (it cannot extract phase-prefixed D16-NN ids). Coverage was checked by hand instead: all 15 decisions D16-01..D16-15 are cited in 2-5 plans each, and the plan-checker traced every one to an implementing task. The gate itself did not pass.
 

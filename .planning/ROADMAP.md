@@ -780,6 +780,7 @@ Plans:
 - [x] 17-06-PLAN.md -- 17-RECONCILIATION-DECISIONS.md from measured values, record/citation/interpreter gates, Phase 17 close manifest check, the single full-suite run (wave 6)
 
 ### Phase 18: AA4 Reuse & Runtime Gap Classification
+
 **Goal**: All fourteen § 9 AA4 components are classified against the six-state reuse vocabulary and
 the three named runtime gaps are statused from current repository evidence, with no correction
 implemented and no AA4 candidate treated as published authority.
@@ -787,6 +788,7 @@ implemented and no AA4 candidate treated as published authority.
 AUTH-04 performs)
 **Requirements**: REUSE-01, REUSE-02, REUSE-03
 **Success Criteria** (checkable by fixture test, code inspection, or written record):
+
   1. All fourteen § 9 AA4 components are classified `REUSE_AS_IS` / `GENERALIZE` /
      `REFERENCE_PATTERN_ONLY` / `SUPERSEDED` / `BLOCKED_PENDING_AUTHORITY` /
      `NOT_RELEVANT_TO_DEMO`, each with a cited source path and evidence; a check enforces that no
@@ -802,12 +804,32 @@ AUTH-04 performs)
 **Plans**: 7 plans
 
 Plans:
+**Wave 1**
+
 - [ ] 18-01-PLAN.md -- Tracer: the fourteen § 9 declarations, their discovery, the derived reuse predicate, schema, artifact and tests (wave 1)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
 - [ ] 18-02-PLAN.md -- Reuse-predicate mutation kills, the supersession-partition test and the reuse-matrix schema negative controls (wave 2)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
 - [ ] 18-03-PLAN.md -- D18-11 pre-registration: § 10's three phrases, their criteria, the status rule and the two written reconciliations, in a commit that derives no status (wave 3)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
 - [ ] 18-04-PLAN.md -- The three gap statuses derived over the pre-registered rule, role-typed citations with the PUBLISHED-evidence allowlist, D4-15 named unperformed, the absent contracts recorded (wave 4)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+
 - [ ] 18-05-PLAN.md -- Blocking-human checkpoint on the D18-15 adversary contradiction, then the pinned AA4 candidate surface and the published/candidate separation tests (wave 5)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+
 - [ ] 18-06-PLAN.md -- Criterion, arm-ordering and admission-gate mutation kills, and the runtime-gap schema negative controls (wave 6)
+
+**Wave 7** *(blocked on Wave 6 completion)*
+
 - [ ] 18-07-PLAN.md -- Close-time re-measurement, the Phase 18 interpreter-binding gate, the appended reconciliation outcomes and the single budgeted full suite (wave 7)
 
 ### Phase 19: Outputs, Tooling Guarantees & the Terminal Gate

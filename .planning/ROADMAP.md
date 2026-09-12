@@ -810,7 +810,7 @@ Plans:
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
-- [ ] 18-02-PLAN.md -- Reuse-predicate mutation kills, the supersession-partition test and the reuse-matrix schema negative controls (wave 2)
+- [x] 18-02-PLAN.md -- Reuse-predicate mutation kills, the supersession-partition test and the reuse-matrix schema negative controls (wave 2)
 
 **Wave 3** *(blocked on Wave 2 completion)*
 

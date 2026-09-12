@@ -38,7 +38,7 @@ terminal state. Phases continue from 15.
 ## Current Position
 
 Phase: 18 (AA4 Reuse & Runtime Gap Classification) — EXECUTING
-Plan: 1 of 7 complete (18-01); 18-02 next
+Plan: 2 of 7 complete (18-01, 18-02); 18-03 next
 Status: Executing Phase 18
 Last activity: 2026-09-12 — Phase 18 execution started
 Phase 18 execution start: `state.begin-phase` repeated the same three corruptions `state.planned-phase` made -- `completed_phases` 2 -> 1, `progress.percent` 40 -> 20, and the `milestone_name` em dash -> colon -- and additionally orphaned the `**Current focus:**` paragraph by replacing only its first line. All four were restored by hand before any executor was dispatched.

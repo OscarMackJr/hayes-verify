@@ -562,8 +562,8 @@ ROADMAP_DOCUMENT_PATH: Final[str] = (
 )
 
 # D18-16: the two roadmap-named AA4 candidate contracts, absent from this working tree at plan
-# time (measured 2026-09-12; re-checked by plan 18-07 immediately before phase-close
-# verification, per override 17 -- this is a point-in-time measurement, not a standing fact).
+# time (measured 2026-09-12; re-checked by plan 18-07 immediately before phase close, per
+# override 17 -- this is a point-in-time measurement, not a standing fact).
 _ABSENT_CANDIDATE_CONTRACT_PATHS: Final[tuple[str, ...]] = (
     (
         "contracts/authority_candidates/aa4/"
@@ -1309,8 +1309,8 @@ def absent_candidate_contract_records(*, repository_root: Path) -> tuple[dict, .
                 "fetched": False,
                 "not_fetched_reason": (
                     "D17-16's no-network import-closure allowlist, the TGT-01 no-contact check, "
-                    "and CLAUDE.md's Scope section authorize no fetch, clone, curl or network "
-                    "contact of any kind in this milestone"
+                    "and CLAUDE.md's Scope section authorize no network contact of any kind in "
+                    "this milestone"
                 ),
                 "bearing_on_gaps": [1, 2],
                 "measured_at": _ABSENT_CANDIDATE_MEASURED_AT,

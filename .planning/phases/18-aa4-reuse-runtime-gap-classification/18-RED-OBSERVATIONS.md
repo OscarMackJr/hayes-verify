@@ -60,3 +60,55 @@ arm specifies: a `CANDIDATE` classification (via `eligibility_authority_admissio
 falling through to a technical state. The positive control -- the same call with
 `superseded_by_admitted=True` -- is exercised in the same test function and returns `SUPERSEDED` on
 arm `SUPERSEDED_BY_PUBLISHED`, confirming the refusal is not merely "always raises".
+
+## Plan 18-04 Task 2 -- the evidence-role refusal fires on the real September roadmap document (D18-13, REUSE-02's own required check)
+
+**Context.** `tests/test_demo0_runtime_gap_matrix.py::test_an_evidence_citation_pointing_at_the_roadmap_is_refused`
+asserts that `hayes_verify.demo0_runtime_gap_matrix.evidence_citation` raises
+`RuntimeGapMatrixRefusedError` when an `evidence`-role citation points at
+`EMS_Hayes_Verify_User_Facing_External_Codebase_Demo_Roadmap_2026-09-09.md`. Before trusting that
+assertion inside pytest, `observe_roadmap_evidence_red()` was run directly (uncaught), per this
+plan's own instruction, to observe the real refusal fire against the real roadmap document.
+
+**Path used and its measured classification, at the time of this run.**
+`EMS_Hayes_Verify_User_Facing_External_Codebase_Demo_Roadmap_2026-09-09.md` -- confirmed present at
+the repository root and untracked (`git status --porcelain` shows `?? ` for it). `path_git_state` /
+`classify_from_git_state` measured it this session as `CANDIDATE` / `SOURCE_UNTRACKED`, matching
+`18-04-PLAN.md`'s own interfaces block and `18-RESEARCH.md`'s prior measurement of the same file.
+
+**RED command, run before the pytest assertion was trusted:**
+
+```
+./.venv/Scripts/python.exe -c "import sys; sys.path.insert(0,'tests'); import test_demo0_runtime_gap_matrix as t; t.observe_roadmap_evidence_red()"; echo "EXIT=$?"
+```
+
+**RED output, verbatim:**
+
+```
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+  File "C:\temp\standars\hayes-verify\tests\test_demo0_runtime_gap_matrix.py", line 398, in observe_roadmap_evidence_red
+    m.evidence_citation(ref, kind="source_line", repository_root=REPO_ROOT)
+  File "C:\temp\standars\hayes-verify\src\hayes_verify\demo0_runtime_gap_matrix.py", line 706, in evidence_citation
+    raise RuntimeGapMatrixRefusedError(
+hayes_verify.demo0_runtime_gap_matrix.RuntimeGapMatrixRefusedError: evidence-role citation refused: 'EMS_Hayes_Verify_User_Facing_External_Codebase_Demo_Roadmap_2026-09-09.md:102' classifies CANDIDATE (SOURCE_UNTRACKED); not admitted authority
+EXIT=1
+```
+
+**Reading.** The refusal fired exactly as `evidence_citation`'s own admission check specifies: a
+`CANDIDATE` classification (via `eligibility_authority_admission`'s `AUTHORITY_REFUSED_CANDIDATE_
+SOURCE` arm) is not admitted, so the function raises rather than returning a citation an `evidence`
+role could carry. The positive control -- the same ref through `named_in_citation` -- is exercised
+in `test_an_evidence_citation_pointing_at_the_roadmap_is_refused` and returns a citation carrying
+`classification: CANDIDATE` and `authority_admitted: False` without raising, confirming the refusal
+is role-specific rather than a blanket rejection of the path. `evidence_citation`'s own function
+body contains no literal of the roadmap's filename (`test_the_evidence_allowlist_is_structural_
+not_a_filename_denylist` asserts this directly): the refusal is driven by the measured
+classification, not by matching this or any other filename, so it would fire identically against
+the roadmap under any other name.
+
+**GREEN, re-run after the refusal was believed:**
+
+```
+./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo0_runtime_gap_matrix.py --basetemp=.pytest-temp-18
+```

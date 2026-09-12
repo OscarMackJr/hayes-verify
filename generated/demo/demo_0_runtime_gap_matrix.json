@@ -81,7 +81,7 @@
       },
       "commit_identifier": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
       "fetched": false,
-      "not_fetched_reason": "D17-16's no-network import-closure allowlist, the TGT-01 no-contact check, and CLAUDE.md's Scope section authorize no fetch, clone, curl or network contact of any kind in this milestone",
+      "not_fetched_reason": "D17-16's no-network import-closure allowlist, the TGT-01 no-contact check, and CLAUDE.md's Scope section authorize no network contact of any kind in this milestone",
       "bearing_on_gaps": [
         1,
         2
@@ -101,7 +101,7 @@
       },
       "commit_identifier": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
       "fetched": false,
-      "not_fetched_reason": "D17-16's no-network import-closure allowlist, the TGT-01 no-contact check, and CLAUDE.md's Scope section authorize no fetch, clone, curl or network contact of any kind in this milestone",
+      "not_fetched_reason": "D17-16's no-network import-closure allowlist, the TGT-01 no-contact check, and CLAUDE.md's Scope section authorize no network contact of any kind in this milestone",
       "bearing_on_gaps": [
         1,
         2

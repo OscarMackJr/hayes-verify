@@ -20,6 +20,7 @@ import hashlib
 import inspect
 import json
 import re
+import subprocess
 from pathlib import Path
 from typing import Final
 
@@ -147,35 +148,127 @@ def test_the_criteria_digest_pins_the_pre_registered_criteria() -> None:
 # ---------------------------------------------------------------------------------------------
 
 
-def test_the_pre_registration_commit_derives_no_status() -> None:
-    """Plan 18-04 deliberately makes this test's first two legs continue to hold for `main` only
-    by *adding* `main` -- a status-deriving writer would need its own `main`, not a rewrite of the
-    banned-substring list below. This test is updated by plan 18-04 to its post-derivation form,
-    so a later reader is not surprised by an edit to it."""
-    source = inspect.getsource(m)
-    banned = (
-        "def main",
-        "__main__",
-        "def derive_gap_status",
-        "def write_",
-        "def build_runtime_gap_matrix",
+# The nine declared criteria, hand-typed from plan 18-03's own committed module and SUMMARY, read
+# from a literal here rather than from the module -- so a later edit to the module's criteria
+# block (forbidden by override 16) would show up as a mismatch against this independent record,
+# not merely against the module's own digest.
+_EXPECTED_CRITERIA: Final[tuple[tuple[str, str, str, str], ...]] = (
+    (
+        "G1-C1",
+        (
+            "does any launcher path check an authorization record before producing a "
+            "credential or token?"
+        ),
+        (
+            "walk src/hayes_verify/aa4_github_app_launcher.py's functions for a path that "
+            "reads or checks an authorization record and only then returns or builds a "
+            "credential or token value"
+        ),
+        "launcher_validates_authorization_before_credential",
+    ),
+    (
+        "G1-C2",
+        "does any launcher path produce a credential or token at all?",
+        (
+            "search src/hayes_verify/aa4_github_app_launcher.py's public surface for a "
+            "function that returns a credential value or a token value under any input"
+        ),
+        "launcher_produces_a_credential_or_token",
+    ),
+    (
+        "G1-C3",
+        "is the authorization record such a path would consult itself admitted authority?",
+        (
+            "classify the authorization record src/hayes_verify/aa4_github_app_launcher.py "
+            "would need to consult (schemas/aa4_one_run_authorization.json) through "
+            "demo0_source_classifier and read its admission"
+        ),
+        "consulted_authorization_record_is_admitted_authority",
+    ),
+    (
+        "G2-C1",
+        (
+            "is there a representation carrying two or more distinct typed sources in one "
+            "record or binding?"
+        ),
+        (
+            "search the AA4 surface for a single record or binding type whose fields hold "
+            "two or more distinctly-typed evidence or authorization sources at once"
+        ),
+        "representation_carries_two_or_more_typed_sources",
+    ),
+    (
+        "G2-C2",
+        "does it distinguish those sources by type rather than collapsing them?",
+        (
+            "check whether the representation found for G2-C1 keeps its typed sources "
+            "distinguishable (for example a tagged union or distinct fields) rather than "
+            "merging them into one untyped value"
+        ),
+        "representation_distinguishes_sources_by_type",
+    ),
+    (
+        "G2-C3",
+        (
+            "is it reachable from inside the AA4 governed surface rather than only from a "
+            "Phase 7 adapter outside it?"
+        ),
+        (
+            "classify the carrier path found for G2-C1/G2-C2 against the AA4 governed-surface "
+            "prefixes (aa4_* modules, schemas/aa4_*, generated/aa4/, tests/test_aa4_*)"
+        ),
+        "representation_reachable_from_aa4_governed_surface",
+    ),
+    (
+        "G3-C1",
+        "is a blocked run persisted as a sealed record by a single writer?",
+        (
+            "read the result of "
+            "tests/test_aa4_run_orchestration_purity.py::"
+            "test_sink_module_is_the_only_writer_in_phase_four"
+        ),
+        "blocked_run_sealed_by_a_single_writer",
+    ),
+    (
+        "G3-C2",
+        (
+            "is the persistence fail-closed, that is, is there any path on which a blocked "
+            "run produces no record or an inferred pass?"
+        ),
+        (
+            "walk src/hayes_verify/aa4_run_orchestration.py and "
+            "src/hayes_verify/aa4_run_record_sink.py for a return path that reaches a "
+            "blocked outcome without a corresponding sealed-record write"
+        ),
+        "blocked_run_persistence_is_fail_closed",
+    ),
+    (
+        "G3-C3",
+        (
+            "is the persistence complete, that is, does its declared scope cover every "
+            "blocked-run case section 10 contemplates?"
+        ),
+        f"read D4-15's scope ruling at {m.D4_15_RECORD_PATH}",
+        "blocked_run_persistence_scope_is_complete",
+    ),
+)
+
+
+def test_the_pre_registered_criteria_are_unchanged_since_their_own_commit() -> None:
+    """Renamed from `test_the_pre_registration_commit_derives_no_status` (plan 18-04, as that
+    test's own docstring anticipated). Plan 18-04 has now added `main`, `derive_gap_status`,
+    `write_runtime_gap_matrix` and `build_runtime_gap_matrix` -- deriving status is this plan's
+    entire job. What must still hold is that the pre-registered criteria themselves are
+    byte-unchanged since their own commit: the digest still pins them, and their declared ids,
+    questions, checkable forms and fact names are exactly what plan 18-03's own SUMMARY recorded,
+    read from a hand-typed expected list here rather than from the module."""
+    assert m.criteria_digest() == m.RUNTIME_GAP_CRITERIA_DIGEST
+
+    actual = tuple(
+        (criterion.criterion_id, criterion.question, criterion.checkable_form, criterion.fact_name)
+        for criterion in m.RUNTIME_GAP_CRITERIA
     )
-    hits = [token for token in banned if token in source]
-    assert hits == [], hits
-
-    for name in dir(m):
-        if name in ("GAP_STATUSES", "GAP_STATUS_RULE"):
-            continue
-        value = getattr(m, name)
-        if isinstance(value, str) and value in m.GAP_STATUSES:
-            raise AssertionError(f"{name} holds a bare GAP_STATUSES value: {value!r}")
-
-    derive_or_write_callables = [
-        name
-        for name in dir(m)
-        if name.startswith(("derive_", "write_")) and callable(getattr(m, name))
-    ]
-    assert derive_or_write_callables == [], derive_or_write_callables
+    assert actual == _EXPECTED_CRITERIA
 
 
 # ---------------------------------------------------------------------------------------------
@@ -311,3 +404,279 @@ def test_no_network_import_in_the_runtime_gap_matrix_module(monkeypatch) -> None
             "fixtures.violator_transitive_first_party",
             monkeypatch,
         )
+
+
+# ---------------------------------------------------------------------------------------------
+# Plan 18-04 Task 2 additions begin here.
+# ---------------------------------------------------------------------------------------------
+
+_RUNTIME_GAP_MATRIX_PATH: Final[Path] = (
+    REPO_ROOT / "generated" / "demo" / "demo_0_runtime_gap_matrix.json"
+)
+
+
+def _load_runtime_gap_matrix() -> dict:
+    return json.loads(_RUNTIME_GAP_MATRIX_PATH.read_text(encoding="utf-8"))
+
+
+def observe_roadmap_evidence_red() -> None:
+    """Not a `test_*` function -- run directly (never under pytest) to observe the D18-13 refusal
+    fire against the real September roadmap document, without catching the resulting exception."""
+    ref = f"{m.ROADMAP_DOCUMENT_PATH}:102"
+    m.evidence_citation(ref, kind="source_line", repository_root=REPO_ROOT)
+
+
+# ---------------------------------------------------------------------------------------------
+# D18-13, REUSE-02's own required check: an evidence-role citation pointing at the roadmap is
+# refused, RED-observed via `observe_roadmap_evidence_red` before this assertion is believed.
+# ---------------------------------------------------------------------------------------------
+
+
+def test_an_evidence_citation_pointing_at_the_roadmap_is_refused() -> None:
+    ref = f"{m.ROADMAP_DOCUMENT_PATH}:102"
+    with pytest.raises(m.RuntimeGapMatrixRefusedError, match="not admitted authority"):
+        m.evidence_citation(ref, kind="source_line", repository_root=REPO_ROOT)
+
+    # Positive control: the same ref in a named_in role is accepted and carries its
+    # classification, never raising.
+    positive = m.named_in_citation(ref, repository_root=REPO_ROOT)
+    assert positive["role"] == "named_in"
+    assert positive["classification"] in ("CANDIDATE", "UNRESOLVED")
+    assert positive["authority_admitted"] is False
+
+
+def test_the_evidence_allowlist_is_structural_not_a_filename_denylist(tmp_path) -> None:
+    # The untracked governing spec: refused in an evidence role, accepted in a criteria_source
+    # role.
+    spec_ref = f"{m.SPEC_FILENAME}:{m.SPEC_SECTION_TEN_LINES}"
+    with pytest.raises(m.RuntimeGapMatrixRefusedError):
+        m.evidence_citation(spec_ref, kind="spec_section", repository_root=REPO_ROOT)
+    criteria_sourced = m.criteria_source_citation(spec_ref, repository_root=REPO_ROOT)
+    assert criteria_sourced["classification"] in ("CANDIDATE", "UNRESOLVED")
+
+    # A tracked, PUBLISHED path is accepted in all three roles.
+    tracked_ref = "schemas/aa4_one_run_authorization.json"
+    evidence = m.evidence_citation(
+        tracked_ref, kind=m.ARTIFACT_PATH_CITATION_KIND, repository_root=REPO_ROOT
+    )
+    assert evidence["classification"] == "PUBLISHED"
+    criteria_sourced_tracked = m.criteria_source_citation(tracked_ref, repository_root=REPO_ROOT)
+    assert criteria_sourced_tracked["classification"] == "PUBLISHED"
+    named_in_tracked = m.named_in_citation(tracked_ref, repository_root=REPO_ROOT)
+    assert named_in_tracked["classification"] == "PUBLISHED"
+
+    # A synthetic untracked file, created under tmp_path in its own scratch git repository, is
+    # also refused in an evidence role -- the refusal is driven by classification, never by any
+    # particular filename.
+    scratch_repo = tmp_path / "scratch_repo"
+    scratch_repo.mkdir()
+    subprocess.run(["git", "init", "-q"], cwd=scratch_repo, check=True)
+    synthetic_name = "synthetic_untracked_file.txt"
+    (scratch_repo / synthetic_name).write_text("synthetic", encoding="utf-8")
+    with pytest.raises(m.RuntimeGapMatrixRefusedError):
+        m.evidence_citation(
+            synthetic_name, kind=m.ARTIFACT_PATH_CITATION_KIND, repository_root=scratch_repo
+        )
+
+    evidence_citation_source = inspect.getsource(m.evidence_citation)
+    assert m.ROADMAP_DOCUMENT_PATH not in evidence_citation_source
+
+
+def test_no_status_cites_the_roadmap_as_its_source() -> None:
+    record = _load_runtime_gap_matrix()
+    for gap in record["gaps"]:
+        for criterion in gap["criteria"]:
+            for citation in criterion["citations"]:
+                if citation["role"] != "evidence":
+                    continue
+                assert citation["authority_admitted"] is True
+                assert "Roadmap_2026-09-09" not in citation["ref"]
+                assert "handoff.md" not in citation["ref"]
+
+
+# ---------------------------------------------------------------------------------------------
+# D18-11 step 2: every gap's status equals the rule applied to its own recorded vector.
+# ---------------------------------------------------------------------------------------------
+
+
+def test_every_gap_status_equals_the_rule_applied_to_its_own_vector() -> None:
+    record = _load_runtime_gap_matrix()
+    for gap in record["gaps"]:
+        outcomes = tuple(criterion["outcome"] for criterion in gap["criteria"])
+        recomputed = m.derive_gap_status(outcomes)
+        assert recomputed["status"] == gap["status"]
+        assert recomputed["arm"] == gap["status_arm"]
+
+
+# ---------------------------------------------------------------------------------------------
+# Edge REUSE-02 empty: a short vector is refused; an empty evidence set resolves NOT_SATISFIED.
+# ---------------------------------------------------------------------------------------------
+
+
+def test_a_short_vector_is_refused(monkeypatch) -> None:
+    monkeypatch.delitem(m._FACT_FUNCTIONS, "G3-C3")
+    with pytest.raises(KeyError):
+        m.gap_outcome_vector(3, repository_root=REPO_ROOT)
+
+    record = _load_runtime_gap_matrix()
+    record["gaps"][2]["criteria"] = record["gaps"][2]["criteria"][:-1]
+    problems = m._semantic_contradictions(record)
+    assert any("differs from its declared count" in problem for problem in problems)
+
+
+def test_an_empty_evidence_set_resolves_not_satisfied(tmp_path) -> None:
+    scratch_repo = tmp_path / "scratch_repo"
+    launcher_dir = scratch_repo / "src" / "hayes_verify"
+    launcher_dir.mkdir(parents=True)
+    (launcher_dir / "aa4_github_app_launcher.py").write_text(
+        "def build_github_app_binding():\n    return {}\n", encoding="utf-8", newline="\n"
+    )
+    subprocess.run(["git", "init", "-q"], cwd=scratch_repo, check=True)
+    # This repository's own ambient core.autocrlf can otherwise leave the working-tree copy
+    # reading SOURCE_TRACKED_BUT_MODIFIED immediately after commit (a measured pitfall of this
+    # tree, see MEMORY: "autocrlf LF-normalise needs index refresh") -- disabled for this
+    # throwaway scratch repository only, never for the real repository.
+    subprocess.run(["git", "config", "core.autocrlf", "false"], cwd=scratch_repo, check=True)
+    subprocess.run(["git", "add", "-A"], cwd=scratch_repo, check=True)
+    subprocess.run(
+        [
+            "git",
+            "-c",
+            "user.email=demo0-scratch@example.invalid",
+            "-c",
+            "user.name=demo0-scratch",
+            "commit",
+            "-q",
+            "-m",
+            "seed",
+        ],
+        cwd=scratch_repo,
+        check=True,
+    )
+
+    result = m.launcher_validates_authorization_before_credential(repository_root=scratch_repo)
+    assert result["outcome"] == "NOT_SATISFIED"
+    assert result["reason"]
+
+
+# ---------------------------------------------------------------------------------------------
+# Edge REUSE-02 adjacency: two gaps' criterion vectors are disjoint.
+# ---------------------------------------------------------------------------------------------
+
+
+def test_two_gaps_sharing_a_carrier_keep_disjoint_vectors() -> None:
+    ids_by_gap: dict[int, set[str]] = {}
+    for criterion in m.RUNTIME_GAP_CRITERIA:
+        ids_by_gap.setdefault(criterion.gap_number, set()).add(criterion.criterion_id)
+    gap_numbers = sorted(ids_by_gap)
+    for left_index, left in enumerate(gap_numbers):
+        for right in gap_numbers[left_index + 1 :]:
+            assert ids_by_gap[left].isdisjoint(ids_by_gap[right])
+    union_size = len({criterion_id for ids in ids_by_gap.values() for criterion_id in ids})
+    assert union_size == sum(len(ids) for ids in ids_by_gap.values())
+
+    record = _load_runtime_gap_matrix()
+    carrier_files_by_gap: dict[int, set[str]] = {}
+    vector_by_gap: dict[int, tuple] = {}
+    for gap in record["gaps"]:
+        files: set[str] = set()
+        for criterion in gap["criteria"]:
+            for citation in criterion["citations"]:
+                if citation["kind"] == m.ARTIFACT_PATH_CITATION_KIND:
+                    files.add(citation["ref"])
+                elif "::" in citation["ref"]:
+                    files.add(citation["ref"].split("::")[0])
+        carrier_files_by_gap[gap["gap_number"]] = files
+        vector_by_gap[gap["gap_number"]] = tuple(
+            criterion["outcome"] for criterion in gap["criteria"]
+        )
+
+    for left in (1, 2, 3):
+        for right in (1, 2, 3):
+            if left < right and carrier_files_by_gap[left] & carrier_files_by_gap[right]:
+                assert vector_by_gap[left] != vector_by_gap[right]
+
+
+# ---------------------------------------------------------------------------------------------
+# Edge REUSE-02 ordering: the matrix is reproducible and deterministically ordered.
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_matrix_is_reproducible_and_deterministically_ordered() -> None:
+    first = m.build_runtime_gap_matrix(repository_root=REPO_ROOT)
+    second = m.build_runtime_gap_matrix(repository_root=REPO_ROOT)
+    assert first == second
+    assert json.dumps(first, sort_keys=False) == json.dumps(second, sort_keys=False)
+
+    assert [gap["gap_number"] for gap in first["gaps"]] == [1, 2, 3]
+    for gap in first["gaps"]:
+        declared_ids = [
+            criterion.criterion_id
+            for criterion in m.RUNTIME_GAP_CRITERIA
+            if criterion.gap_number == gap["gap_number"]
+        ]
+        assert [criterion["criterion_id"] for criterion in gap["criteria"]] == declared_ids
+        for criterion in gap["criteria"]:
+            refs = [
+                (citation["role"], citation["kind"], citation["ref"])
+                for citation in criterion["citations"]
+            ]
+            assert refs == sorted(refs)
+
+
+# ---------------------------------------------------------------------------------------------
+# D18-12: gap 3 names the unperformed ruling without supplying one; an open ruling outcome can
+# never reach RESOLVED.
+# ---------------------------------------------------------------------------------------------
+
+
+def test_gap_three_names_the_unperformed_ruling_without_supplying_one() -> None:
+    ruling = m.unperformed_ruling_record(repository_root=REPO_ROOT)
+    assert ruling["ruling_id"] == "D4-15"
+    assert ruling["record_path"] == m.D4_15_RECORD_PATH
+    assert ruling["ruling_status"] == "NOT_PERFORMED"
+    assert ruling["re_presented_at"] == "Phase 6 GATE-02"
+    assert "developer" in ruling["who_may_give_it"]
+
+    record_path = REPO_ROOT / m.D4_15_RECORD_PATH
+    text = record_path.read_text(encoding="utf-8")
+    assert "RULING NOT PERFORMED" in text
+
+    record = _load_runtime_gap_matrix()
+    dumped = json.dumps(record).lower()
+    assert "ruling given" not in dumped
+    assert "ruling performed" not in dumped
+    assert record["gaps"][2]["unperformed_ruling"]["ruling_status"] == "NOT_PERFORMED"
+
+
+def test_an_open_ruling_outcome_can_never_reach_resolved() -> None:
+    with_open = ("SATISFIED", "SATISFIED", "OPEN_PENDING_UNPERFORMED_RULING")
+    derived_with_open = m.derive_gap_status(with_open)
+    assert derived_with_open["status"] == "PARTIALLY_RESOLVED"
+    assert derived_with_open["arm"] == "RULING_OPEN_CAPS_AT_PARTIAL"
+
+    all_satisfied = ("SATISFIED", "SATISFIED", "SATISFIED")
+    derived_all_satisfied = m.derive_gap_status(all_satisfied)
+    assert derived_all_satisfied["status"] == "RESOLVED"
+    assert derived_all_satisfied["arm"] == "ALL_SATISFIED"
+
+
+# ---------------------------------------------------------------------------------------------
+# D18-16: the absent candidate contracts are named but never fetched.
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_absent_candidate_contracts_are_named_but_not_fetched() -> None:
+    records = m.absent_candidate_contract_records(repository_root=REPO_ROOT)
+    assert len(records) == 2
+    for record in records:
+        assert record["classification"] == "UNRESOLVED"
+        assert record["fetched"] is False
+        assert record["not_fetched_reason"]
+        assert record["named_in"]["role"] == "named_in"
+        assert record["bearing_on_gaps"] == [1, 2]
+        assert record["measured_at"]
+
+    module_source = inspect.getsource(m).lower()
+    for token in ("http", "urllib", "requests", "curl"):
+        assert token not in module_source

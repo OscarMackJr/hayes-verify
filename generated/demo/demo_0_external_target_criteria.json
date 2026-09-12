@@ -1,0 +1,137 @@
+{
+  "schema_version": "1.0.0",
+  "hayes_verify_commit": "40a8b5796bf9551003c63c5586f5d88116d49d68",
+  "spec_source": {
+    "path": "DEMO-0 Current Authority and Supported-Control Reconciliation Specification.md",
+    "sha256": "89412b15331a92d85cc33abc0f1d25c091ade5c4262feb103856cf1a3aa811be",
+    "heading_line": 259,
+    "bullet_lines": [
+      265,
+      266,
+      267,
+      268,
+      269,
+      270,
+      271,
+      272
+    ]
+  },
+  "criteria": [
+    {
+      "criterion_id": "TGT-CRIT-01",
+      "spec_text": "be outside the EMS/Hayes development baseline;",
+      "evidence_needed_for_demo1": "a recorded repository identity and ownership showing the target is not part of the EMS or Hayes development baseline"
+    },
+    {
+      "criterion_id": "TGT-CRIT-02",
+      "spec_text": "be outside synthetic certification fixtures;",
+      "evidence_needed_for_demo1": "a recorded repository identity showing the target is not a synthetic certification fixture"
+    },
+    {
+      "criterion_id": "TGT-CRIT-03",
+      "spec_text": "have an immutable retrievable revision;",
+      "evidence_needed_for_demo1": "a commit SHA resolvable by read-only means"
+    },
+    {
+      "criterion_id": "TGT-CRIT-04",
+      "spec_text": "be explicitly approved for review;",
+      "evidence_needed_for_demo1": "a written, dated review approval naming the target, issued by an authorized human"
+    },
+    {
+      "criterion_id": "TGT-CRIT-05",
+      "spec_text": "support read-only acquisition;",
+      "evidence_needed_for_demo1": "a read-only acquisition route recorded before any access"
+    },
+    {
+      "criterion_id": "TGT-CRIT-06",
+      "spec_text": "contain no known restriction that makes the proposed evidence collection inappropriate;",
+      "evidence_needed_for_demo1": "a recorded review of licence, confidentiality and access restrictions against the proposed evidence collection"
+    },
+    {
+      "criterion_id": "TGT-CRIT-07",
+      "spec_text": "represent a useful real application;",
+      "evidence_needed_for_demo1": "a description of the application's purpose and use showing it is a real application"
+    },
+    {
+      "criterion_id": "TGT-CRIT-08",
+      "spec_text": "have technology overlap with the selected demo-supported controls.",
+      "evidence_needed_for_demo1": "a technology inventory of the target set against the supported technologies of the selected demo-supported controls"
+    }
+  ],
+  "criteria_evaluated": false,
+  "candidates": [],
+  "not_authorized_by_roadmap_mention": [
+    {
+      "name": "Telerik",
+      "roadmap_citations": [
+        "EMS_Hayes_Verify_User_Facing_External_Codebase_Demo_Roadmap_2026-09-09.md:124",
+        "EMS_Hayes_Verify_User_Facing_External_Codebase_Demo_Roadmap_2026-09-09.md:126",
+        "EMS_Hayes_Verify_User_Facing_External_Codebase_Demo_Roadmap_2026-09-09.md:199",
+        "EMS_Hayes_Verify_User_Facing_External_Codebase_Demo_Roadmap_2026-09-09.md:203",
+        "EMS_Hayes_Verify_User_Facing_External_Codebase_Demo_Roadmap_2026-09-09.md:226",
+        "EMS_Hayes_Verify_User_Facing_External_Codebase_Demo_Roadmap_2026-09-09.md:359",
+        "EMS_Hayes_Verify_User_Facing_External_Codebase_Demo_Roadmap_2026-09-09.md:595"
+      ],
+      "occurrence_count": 7,
+      "basis": "appeared in non-normative roadmap material; appearance authorizes nothing (spec section 11)",
+      "prior_authorization": null,
+      "spec_reconciliation": {
+        "spec_citation": "DEMO-0 Current Authority and Supported-Control Reconciliation Specification.md:274",
+        "statement": "spec section 11 permits recording the previously reviewed Telerik POC as a candidate if current repository evidence supports it; TGT-01 is stricter (no target is named as a candidate); the stricter requirement governs, which narrows a spec permission and violates no spec obligation (D17-14)"
+      }
+    },
+    {
+      "name": "PBCONNECT",
+      "roadmap_citations": [
+        "EMS_Hayes_Verify_User_Facing_External_Codebase_Demo_Roadmap_2026-09-09.md:176",
+        "EMS_Hayes_Verify_User_Facing_External_Codebase_Demo_Roadmap_2026-09-09.md:199",
+        "EMS_Hayes_Verify_User_Facing_External_Codebase_Demo_Roadmap_2026-09-09.md:228"
+      ],
+      "occurrence_count": 3,
+      "basis": "appeared in non-normative roadmap material; appearance authorizes nothing (spec section 11)",
+      "prior_authorization": null,
+      "spec_reconciliation": null
+    },
+    {
+      "name": "Hometown",
+      "roadmap_citations": [
+        "EMS_Hayes_Verify_User_Facing_External_Codebase_Demo_Roadmap_2026-09-09.md:228"
+      ],
+      "occurrence_count": 1,
+      "basis": "appeared in non-normative roadmap material; appearance authorizes nothing (spec section 11)",
+      "prior_authorization": null,
+      "spec_reconciliation": null
+    },
+    {
+      "name": "Bluto",
+      "roadmap_citations": [
+        "EMS_Hayes_Verify_User_Facing_External_Codebase_Demo_Roadmap_2026-09-09.md:66",
+        "EMS_Hayes_Verify_User_Facing_External_Codebase_Demo_Roadmap_2026-09-09.md:228",
+        "EMS_Hayes_Verify_User_Facing_External_Codebase_Demo_Roadmap_2026-09-09.md:371"
+      ],
+      "occurrence_count": 3,
+      "basis": "appeared in non-normative roadmap material; appearance authorizes nothing (spec section 11)",
+      "prior_authorization": {
+        "authorization_id": "AA4-BLUTO-ONE-RUN-002",
+        "status": "expired unused",
+        "transfers": false,
+        "source": "CLAUDE.md § Scope"
+      },
+      "spec_reconciliation": null
+    }
+  ],
+  "roadmap_distinct_line_count": 11,
+  "roadmap_document": {
+    "path": "EMS_Hayes_Verify_User_Facing_External_Codebase_Demo_Roadmap_2026-09-09.md",
+    "classification": "CANDIDATE",
+    "authority_admitted": false,
+    "role": "non-normative planning context (its own Part 04); cited only as where a name appeared, never as evidence (D17-14)"
+  },
+  "external_target_class": "BLOCKED",
+  "external_target_class_reason": "no external target is named, approved or evaluated: the eight section 11 criteria are defined as criteria only, the candidate list is empty, and no explicit review approval for any target exists (TGT-01; spec section 17: do not fabricate missing information to avoid BLOCKED)",
+  "no_contact": {
+    "import_closure_check": "tests/test_demo0_external_target_criteria.py::test_no_network_import_in_the_external_target_criteria_module",
+    "netblock_command": "./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo0_external_target_criteria.py --basetemp=.pytest-temp-17",
+    "git_verb_allowlist_check": "tests/test_demo0_git_reader.py::test_the_allowlist_is_exactly_the_six_declared_verbs"
+  }
+}

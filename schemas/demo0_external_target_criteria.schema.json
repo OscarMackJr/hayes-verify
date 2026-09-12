@@ -1,0 +1,157 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hayes-verify.local/schemas/demo0_external_target_criteria.schema.json",
+  "title": "DEMO-0 external target eligibility criteria (TGT-01)",
+  "description": "Constrains shape only, and makes three governance decisions structural rather than leaving them to prose. First, criteria_evaluated is pinned const false and candidates has maxItems 0, so no criterion can ever carry a verdict and no target can ever be named as a candidate through this shape (D17-13, TGT-01) -- a schema-invalid attempt to add either is rejected before any file is written. Second, not_authorized_by_roadmap_mention is pinned to exactly four items whose name enum is the declared NOT_AUTHORIZED_NAMES set, each roadmap_citations entry is a line-number-only citation into the named roadmap document -- never a citation carrying line text or any other repository identifier (D17-14). Third, external_target_class is pinned const BLOCKED with a non-empty reason, so the artifact can never hand Phase 19 a fabricated class to avoid BLOCKED (D17-15, spec section 17). Two further contradictions cannot be expressed in JSON Schema and are refused by write_external_target_criteria instead: a criterion whose id or text differs from the module's own SPEC_SECTION_11_CRITERIA constant, and a roadmap-mentioned name or other repository identifier appearing anywhere in the artifact outside its own exclusion-list entry (tests/test_demo0_external_target_criteria.py::test_a_roadmap_name_anywhere_else_in_the_artifact_is_refused).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "hayes_verify_commit",
+    "spec_source",
+    "criteria",
+    "criteria_evaluated",
+    "candidates",
+    "not_authorized_by_roadmap_mention",
+    "roadmap_distinct_line_count",
+    "roadmap_document",
+    "external_target_class",
+    "external_target_class_reason",
+    "no_contact"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "hayes_verify_commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "spec_source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256", "heading_line", "bullet_lines"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "heading_line": { "type": "integer", "minimum": 1 },
+        "bullet_lines": {
+          "type": "array",
+          "minItems": 8,
+          "maxItems": 8,
+          "items": { "type": "integer", "minimum": 1 }
+        }
+      }
+    },
+    "criteria": {
+      "type": "array",
+      "minItems": 8,
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["criterion_id", "spec_text", "evidence_needed_for_demo1"],
+        "properties": {
+          "criterion_id": { "type": "string", "pattern": "^TGT-CRIT-0[1-8]$" },
+          "spec_text": { "type": "string", "minLength": 1 },
+          "evidence_needed_for_demo1": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "criteria_evaluated": {
+      "const": false,
+      "description": "No criterion is ever evaluated here -- TGT-01 defines the filter and does not run it (D17-13)."
+    },
+    "candidates": {
+      "type": "array",
+      "maxItems": 0,
+      "description": "Always empty -- no target is ever named as a candidate through this artifact (TGT-01)."
+    },
+    "not_authorized_by_roadmap_mention": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "roadmap_citations",
+          "occurrence_count",
+          "basis",
+          "prior_authorization",
+          "spec_reconciliation"
+        ],
+        "properties": {
+          "name": { "enum": ["Telerik", "PBCONNECT", "Hometown", "Bluto"] },
+          "roadmap_citations": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "^EMS_Hayes_Verify_User_Facing_External_Codebase_Demo_Roadmap_2026-09-09\\.md:[0-9]+$"
+            }
+          },
+          "occurrence_count": { "type": "integer", "minimum": 1 },
+          "basis": { "type": "string", "minLength": 1 },
+          "prior_authorization": {
+            "oneOf": [
+              { "type": "null" },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["authorization_id", "status", "transfers", "source"],
+                "properties": {
+                  "authorization_id": { "type": "string", "minLength": 1 },
+                  "status": { "type": "string", "minLength": 1 },
+                  "transfers": { "const": false },
+                  "source": { "type": "string", "minLength": 1 }
+                }
+              }
+            ]
+          },
+          "spec_reconciliation": {
+            "oneOf": [
+              { "type": "null" },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["spec_citation", "statement"],
+                "properties": {
+                  "spec_citation": { "type": "string", "minLength": 1 },
+                  "statement": { "type": "string", "minLength": 1 }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "roadmap_distinct_line_count": { "type": "integer", "minimum": 1 },
+    "roadmap_document": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "classification", "authority_admitted", "role"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "classification": { "enum": ["PUBLISHED", "CANDIDATE", "ACTIVATED", "UNRESOLVED"] },
+        "authority_admitted": {
+          "const": false,
+          "description": "The roadmap is never authority (D17-14) -- cited only as where a name appeared."
+        },
+        "role": { "type": "string", "minLength": 1 }
+      }
+    },
+    "external_target_class": {
+      "const": "BLOCKED",
+      "description": "Never fabricated to avoid BLOCKED (D17-15, spec section 17)."
+    },
+    "external_target_class_reason": { "type": "string", "minLength": 1 },
+    "no_contact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["import_closure_check", "netblock_command", "git_verb_allowlist_check"],
+      "properties": {
+        "import_closure_check": { "type": "string", "minLength": 1 },
+        "netblock_command": { "type": "string", "minLength": 1 },
+        "git_verb_allowlist_check": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

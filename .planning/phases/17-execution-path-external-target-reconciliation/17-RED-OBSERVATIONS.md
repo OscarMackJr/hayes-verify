@@ -163,3 +163,53 @@ mutants, the reachability test, the restore-attribute test, and the ledger-match
 named_control`, `test_the_harness_restores_every_swapped_attribute`,
 `test_the_mutation_ledger_matches_the_registry` -- see `17-03-SUMMARY.md` for the full
 verification run, including the subsequent `tests/test_demo0_*.py` sweep).
+
+## Plan 17-04 Task 2 -- the name-confinement guard fires on a planted name (D17-14)
+
+**Context.** `tests/test_demo0_external_target_criteria.py::observe_confinement_red` calls
+`build_planted_artifacts()[0]` (a copy of the committed criteria artifact with the name "Telerik"
+appended to `criteria[0].evidence_needed_for_demo1`, a field outside `not_authorized_by_roadmap_
+mention`'s own entries) and asserts `name_confinement_violations(...)` returns `[]`. Before
+trusting `test_a_roadmap_name_anywhere_else_in_the_artifact_is_refused`, `observe_confinement_red()`
+was run directly (uncaught), per the plan's own instruction, to observe the guard's real
+`AssertionError` fire on the planted name.
+
+**RED command, run once, before the pytest-collected test was trusted:**
+
+```
+./.venv/Scripts/python.exe -c "import sys; sys.path.insert(0,'tests'); import test_demo0_external_target_criteria as t; t.observe_confinement_red()"; echo "EXIT=$?"
+```
+
+**RED output, verbatim:**
+
+```
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+  File "C:\temp\standars\hayes-verify\tests\test_demo0_external_target_criteria.py", line 202, in observe_confinement_red
+    assert violations == [], violations
+           ^^^^^^^^^^^^^^^^
+AssertionError: ["$.criteria[0].evidence_needed_for_demo1: matches the pattern for name 'Telerik': 'a recorded repository identity and ownership showing the target is not part of the EMS or Hayes development baseline Telerik'"]
+EXIT=1
+```
+
+The exit code is `1` (non-zero, an uncaught `AssertionError`), and the traceback's final line names
+the exact planted path (`$.criteria[0].evidence_needed_for_demo1`) and the exact name pattern
+that matched (`'Telerik'`) -- the confinement check is not vacuous: it genuinely fires when a
+roadmap-mentioned name is planted outside its own exclusion-list entry, rather than trivially
+passing because nothing was ever wired up to test it.
+
+**Fix applied.** No fix was needed -- this is the phase's own new module and test, not a
+regression. `name_confinement_violations` already existed as written in Task 1 and was correct on
+first measurement; this RED capture is the required non-vacuity proof for D17-14, not a bug
+repair.
+
+**GREEN command, run after the RED capture above (full file, all 14 tests, including the
+parametrized-by-loop form of the same planted-artifact cases inside
+`test_a_roadmap_name_anywhere_else_in_the_artifact_is_refused`):**
+
+```
+./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo0_external_target_criteria.py --basetemp=.pytest-temp-17
+```
+
+**GREEN output:** `14 passed` (see `17-04-SUMMARY.md` for the full verification run, including the
+subsequent `tests/test_demo0_*.py` sweep).

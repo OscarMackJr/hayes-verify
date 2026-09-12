@@ -799,7 +799,16 @@ AUTH-04 performs)
   3. A named test applies AUTH-02's published/candidate distinction to the AA4 surface
      specifically, proving no AA4 candidate or proposed artifact is classified as published
      authority.
-**Plans**: TBD
+**Plans**: 7 plans
+
+Plans:
+- [ ] 18-01-PLAN.md -- Tracer: the fourteen § 9 declarations, their discovery, the derived reuse predicate, schema, artifact and tests (wave 1)
+- [ ] 18-02-PLAN.md -- Reuse-predicate mutation kills, the supersession-partition test and the reuse-matrix schema negative controls (wave 2)
+- [ ] 18-03-PLAN.md -- D18-11 pre-registration: § 10's three phrases, their criteria, the status rule and the two written reconciliations, in a commit that derives no status (wave 3)
+- [ ] 18-04-PLAN.md -- The three gap statuses derived over the pre-registered rule, role-typed citations with the PUBLISHED-evidence allowlist, D4-15 named unperformed, the absent contracts recorded (wave 4)
+- [ ] 18-05-PLAN.md -- Blocking-human checkpoint on the D18-15 adversary contradiction, then the pinned AA4 candidate surface and the published/candidate separation tests (wave 5)
+- [ ] 18-06-PLAN.md -- Criterion, arm-ordering and admission-gate mutation kills, and the runtime-gap schema negative controls (wave 6)
+- [ ] 18-07-PLAN.md -- Close-time re-measurement, the Phase 18 interpreter-binding gate, the appended reconciliation outcomes and the single budgeted full suite (wave 7)
 
 ### Phase 19: Outputs, Tooling Guarantees & the Terminal Gate
 **Goal**: The four required artifacts exist and are populated from measured values, the

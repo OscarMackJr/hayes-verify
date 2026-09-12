@@ -1,0 +1,257 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hayes-verify.local/schemas/demo0_component_reuse_matrix.schema.json",
+  "title": "DEMO-0 AA4 component reuse matrix (Phase 18, REUSE-01)",
+  "description": "Encodes D18-01 (a declared fourteen-row table, discovered independently, pinned == rather than assumed), D18-04 (exactly fourteen rows, no more, no fewer), D18-06 (the six-state vocabulary), D18-07 (classification and precedence_arm are the predicate's output, never a hand-typed value -- enforced structurally by the closed enums here and semantically by write_component_reuse_matrix's own contradiction check), D18-08 (a SUPERSEDED row must name a superseding path), and D18-14 (a citation may carry any of the four publication classifications, provided the classification field is always present).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "generated_by",
+    "reuse_context",
+    "section_nine_at_minimum_reconciliation",
+    "state_vocabulary",
+    "precedence_arms",
+    "component_count",
+    "components"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "generated_by": { "const": "hayes_verify.demo0_component_reuse_matrix" },
+    "reuse_context": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["statement", "journey_steps", "consequence"],
+      "properties": {
+        "statement": { "type": "string", "minLength": 1 },
+        "journey_steps": {
+          "type": "array",
+          "minItems": 11,
+          "maxItems": 11,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "consequence": { "type": "string", "minLength": 1 }
+      }
+    },
+    "section_nine_at_minimum_reconciliation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "spec_citation",
+        "statement",
+        "row_count_is_deliberate",
+        "row_count",
+        "reconciliation"
+      ],
+      "properties": {
+        "spec_citation": { "type": "string", "minLength": 1 },
+        "statement": { "type": "string", "minLength": 1 },
+        "row_count_is_deliberate": { "const": true },
+        "row_count": { "const": 14 },
+        "reconciliation": { "type": "string", "minLength": 1 }
+      }
+    },
+    "state_vocabulary": {
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 6,
+      "items": {
+        "enum": [
+          "REUSE_AS_IS",
+          "GENERALIZE",
+          "REFERENCE_PATTERN_ONLY",
+          "SUPERSEDED",
+          "BLOCKED_PENDING_AUTHORITY",
+          "NOT_RELEVANT_TO_DEMO"
+        ]
+      }
+    },
+    "precedence_arms": {
+      "type": "array",
+      "minItems": 7,
+      "maxItems": 7,
+      "items": {
+        "enum": [
+          "SUPERSEDED_BY_PUBLISHED",
+          "AUTHORITY_BLOCKED",
+          "OUTSIDE_REUSE_CONTEXT",
+          "NO_CARRIER_IN_TREE",
+          "DESIGN_VALUE_ONLY",
+          "HARD_BOUND_TO_FROZEN_TARGET",
+          "UNMODIFIED_AGAINST_NON_AA4_TARGET"
+        ]
+      }
+    },
+    "component_count": { "const": 14 },
+    "components": {
+      "type": "array",
+      "minItems": 14,
+      "maxItems": 14,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "spec_item",
+          "spec_phrase",
+          "discovery_status",
+          "declared_paths",
+          "discovered_paths",
+          "search_error",
+          "aa4_governed_surface",
+          "carrier_classification",
+          "carrier_authority_admitted",
+          "governing_authority_admitted",
+          "frozen_binding_facts",
+          "superseded_by",
+          "superseded_by_admitted",
+          "reuse_context_relevant",
+          "design_value_only",
+          "classification",
+          "precedence_arm",
+          "rationale",
+          "citations",
+          "notes"
+        ],
+        "properties": {
+          "spec_item": { "type": "integer", "minimum": 1, "maximum": 14 },
+          "spec_phrase": { "type": "string", "minLength": 1 },
+          "discovery_status": {
+            "enum": [
+              "found",
+              "moved",
+              "folded-into-sibling",
+              "absent",
+              "unresolved",
+              "signature_ambiguous"
+            ]
+          },
+          "declared_paths": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "discovered_paths": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "search_error": { "type": ["string", "null"] },
+          "aa4_governed_surface": { "type": "boolean" },
+          "carrier_classification": {
+            "type": ["string", "null"],
+            "enum": ["PUBLISHED", "CANDIDATE", "ACTIVATED", "UNRESOLVED", null]
+          },
+          "carrier_authority_admitted": { "type": "boolean" },
+          "governing_authority_admitted": { "type": "boolean" },
+          "frozen_binding_facts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["token", "line"],
+              "properties": {
+                "token": {
+                  "enum": ["CTRL-039", "REPO-001", "AA4-BLUTO-ONE-RUN-002", "thirteen-key"]
+                },
+                "line": { "type": "integer", "minimum": 1 }
+              }
+            }
+          },
+          "superseded_by": { "type": ["string", "null"] },
+          "superseded_by_admitted": { "type": ["boolean", "null"] },
+          "reuse_context_relevant": { "type": "boolean" },
+          "design_value_only": { "type": "boolean" },
+          "classification": {
+            "enum": [
+              "REUSE_AS_IS",
+              "GENERALIZE",
+              "REFERENCE_PATTERN_ONLY",
+              "SUPERSEDED",
+              "BLOCKED_PENDING_AUTHORITY",
+              "NOT_RELEVANT_TO_DEMO"
+            ]
+          },
+          "precedence_arm": {
+            "enum": [
+              "SUPERSEDED_BY_PUBLISHED",
+              "AUTHORITY_BLOCKED",
+              "OUTSIDE_REUSE_CONTEXT",
+              "NO_CARRIER_IN_TREE",
+              "DESIGN_VALUE_ONLY",
+              "HARD_BOUND_TO_FROZEN_TARGET",
+              "UNMODIFIED_AGAINST_NON_AA4_TARGET"
+            ]
+          },
+          "rationale": { "type": "string", "minLength": 1 },
+          "citations": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind", "ref", "role", "classification", "authority_admitted"],
+              "properties": {
+                "kind": { "enum": ["test", "source_line", "artifact_path"] },
+                "ref": { "type": "string", "minLength": 1 },
+                "role": { "enum": ["evidence", "criteria_source", "named_in"] },
+                "classification": {
+                  "enum": ["PUBLISHED", "CANDIDATE", "ACTIVATED", "UNRESOLVED"]
+                },
+                "authority_admitted": { "type": "boolean" }
+              }
+            }
+          },
+          "notes": { "type": "string" }
+        },
+        "allOf": [
+          {
+            "description": "D18-08: a SUPERSEDED row must name a superseding path.",
+            "if": {
+              "required": ["classification"],
+              "properties": { "classification": { "const": "SUPERSEDED" } }
+            },
+            "then": {
+              "properties": {
+                "superseded_by": { "type": "string", "minLength": 1 }
+              }
+            }
+          },
+          {
+            "description": "A non-SUPERSEDED row carries no superseding path.",
+            "if": {
+              "not": {
+                "required": ["classification"],
+                "properties": { "classification": { "const": "SUPERSEDED" } }
+              }
+            },
+            "then": {
+              "properties": {
+                "superseded_by": { "const": null },
+                "superseded_by_admitted": { "const": null }
+              }
+            }
+          }
+        ]
+      },
+      "allOf": [
+        {
+          "description": "Positional spec_item consts: the fourteen declared components in exact spec order (D18-01/D18-04), so a duplicated or reordered row is rejected.",
+          "prefixItems": [
+            { "properties": { "spec_item": { "const": 1 } } },
+            { "properties": { "spec_item": { "const": 2 } } },
+            { "properties": { "spec_item": { "const": 3 } } },
+            { "properties": { "spec_item": { "const": 4 } } },
+            { "properties": { "spec_item": { "const": 5 } } },
+            { "properties": { "spec_item": { "const": 6 } } },
+            { "properties": { "spec_item": { "const": 7 } } },
+            { "properties": { "spec_item": { "const": 8 } } },
+            { "properties": { "spec_item": { "const": 9 } } },
+            { "properties": { "spec_item": { "const": 10 } } },
+            { "properties": { "spec_item": { "const": 11 } } },
+            { "properties": { "spec_item": { "const": 12 } } },
+            { "properties": { "spec_item": { "const": 13 } } },
+            { "properties": { "spec_item": { "const": 14 } } }
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,660 @@
+{
+  "schema_version": "1.0.0",
+  "generated_by": "hayes_verify.demo0_component_reuse_matrix",
+  "reuse_context": {
+    "statement": "an external-codebase demo against an unfrozen target, per spec section 12",
+    "journey_steps": [
+      "Select Target",
+      "Freeze Revision",
+      "Classify",
+      "Determine Applicability",
+      "Determine Machine Support",
+      "Review Assessment Plan",
+      "Run",
+      "Collect",
+      "Evaluate",
+      "Review Results",
+      "Human Disposition"
+    ],
+    "consequence": "anything hard-bound to the frozen AA4 target, its source set, or its thirteen-key evidence-record cardinality is GENERALIZE at best"
+  },
+  "section_nine_at_minimum_reconciliation": {
+    "spec_citation": "DEMO-0 Current Authority and Supported-Control Reconciliation Specification.md section 9",
+    "statement": "section 9 lists its fourteen components as 'At minimum reconcile', which permits additions beyond the fourteen named. This phase declines every such addition: the Phase 7 stream adapters, the portfolio certification layer, and the D8 closure record itself are all deliberately not given their own row.",
+    "row_count_is_deliberate": true,
+    "row_count": 14,
+    "reconciliation": "ROADMAP SC1's 'all fourteen' and section 9's own 'at minimum' are reconciled by taking the narrower reading: exactly fourteen rows, no more (D18-04)."
+  },
+  "state_vocabulary": [
+    "REUSE_AS_IS",
+    "GENERALIZE",
+    "REFERENCE_PATTERN_ONLY",
+    "SUPERSEDED",
+    "BLOCKED_PENDING_AUTHORITY",
+    "NOT_RELEVANT_TO_DEMO"
+  ],
+  "precedence_arms": [
+    "SUPERSEDED_BY_PUBLISHED",
+    "AUTHORITY_BLOCKED",
+    "OUTSIDE_REUSE_CONTEXT",
+    "NO_CARRIER_IN_TREE",
+    "DESIGN_VALUE_ONLY",
+    "HARD_BOUND_TO_FROZEN_TARGET",
+    "UNMODIFIED_AGAINST_NON_AA4_TARGET"
+  ],
+  "component_count": 14,
+  "components": [
+    {
+      "spec_item": 1,
+      "spec_phrase": "target binding",
+      "discovery_status": "found",
+      "declared_paths": [
+        "src/hayes_verify/aa4_live_runtime.py"
+      ],
+      "discovered_paths": [
+        "src/hayes_verify/aa4_live_runtime.py"
+      ],
+      "search_error": null,
+      "aa4_governed_surface": true,
+      "carrier_classification": "PUBLISHED",
+      "carrier_authority_admitted": true,
+      "governing_authority_admitted": true,
+      "frozen_binding_facts": [
+        {
+          "token": "CTRL-039",
+          "line": 1
+        },
+        {
+          "token": "CTRL-039",
+          "line": 39
+        },
+        {
+          "token": "CTRL-039",
+          "line": 40
+        },
+        {
+          "token": "CTRL-039",
+          "line": 257
+        },
+        {
+          "token": "CTRL-039",
+          "line": 273
+        },
+        {
+          "token": "CTRL-039",
+          "line": 670
+        }
+      ],
+      "superseded_by": null,
+      "superseded_by_admitted": null,
+      "reuse_context_relevant": true,
+      "design_value_only": false,
+      "classification": "GENERALIZE",
+      "precedence_arm": "HARD_BOUND_TO_FROZEN_TARGET",
+      "rationale": "hard_bound_to_frozen_target is True (a FROZEN_TARGET_TOKENS hit)",
+      "citations": [
+        {
+          "kind": "artifact_path",
+          "ref": "schemas/aa4_ctrl039_target_binding.json",
+          "role": "evidence",
+          "classification": "PUBLISHED",
+          "authority_admitted": true
+        },
+        {
+          "kind": "artifact_path",
+          "ref": "src/hayes_verify/aa4_live_runtime.py",
+          "role": "evidence",
+          "classification": "PUBLISHED",
+          "authority_admitted": true
+        }
+      ],
+      "notes": "No component is superseded (D18-08); a real published successor names none."
+    },
+    {
+      "spec_item": 2,
+      "spec_phrase": "reviewer authority",
+      "discovery_status": "found",
+      "declared_paths": [
+        "schemas/aa4_release_approver_authority.schema.json"
+      ],
+      "discovered_paths": [
+        "schemas/aa4_release_approver_authority.schema.json"
+      ],
+      "search_error": null,
+      "aa4_governed_surface": true,
+      "carrier_classification": "CANDIDATE",
+      "carrier_authority_admitted": false,
+      "governing_authority_admitted": false,
+      "frozen_binding_facts": [
+        {
+          "token": "REPO-001",
+          "line": 27
+        }
+      ],
+      "superseded_by": null,
+      "superseded_by_admitted": null,
+      "reuse_context_relevant": true,
+      "design_value_only": false,
+      "classification": "BLOCKED_PENDING_AUTHORITY",
+      "precedence_arm": "AUTHORITY_BLOCKED",
+      "rationale": "carrier_authority_admitted=False, governing_authority_admitted=False -- a component nobody may lawfully use outranks any favourable technical state",
+      "citations": [
+        {
+          "kind": "artifact_path",
+          "ref": "generated/aa4/d2-reviewer-authority-preparation/ems_aa4_release_approver_authority_1.0.0.candidate.json",
+          "role": "evidence",
+          "classification": "UNRESOLVED",
+          "authority_admitted": false
+        },
+        {
+          "kind": "artifact_path",
+          "ref": "schemas/aa4_release_approver_authority.schema.json",
+          "role": "evidence",
+          "classification": "CANDIDATE",
+          "authority_admitted": false
+        }
+      ],
+      "notes": "No component is superseded (D18-08)."
+    },
+    {
+      "spec_item": 3,
+      "spec_phrase": "evidence acquisition contract",
+      "discovery_status": "found",
+      "declared_paths": [
+        "src/hayes_verify/aa4_real_evidence.py"
+      ],
+      "discovered_paths": [
+        "src/hayes_verify/aa4_real_evidence.py"
+      ],
+      "search_error": null,
+      "aa4_governed_surface": true,
+      "carrier_classification": "PUBLISHED",
+      "carrier_authority_admitted": true,
+      "governing_authority_admitted": false,
+      "frozen_binding_facts": [
+        {
+          "token": "AA4-BLUTO-ONE-RUN-002",
+          "line": 8
+        }
+      ],
+      "superseded_by": null,
+      "superseded_by_admitted": null,
+      "reuse_context_relevant": true,
+      "design_value_only": true,
+      "classification": "BLOCKED_PENDING_AUTHORITY",
+      "precedence_arm": "AUTHORITY_BLOCKED",
+      "rationale": "carrier_authority_admitted=True, governing_authority_admitted=False -- a component nobody may lawfully use outranks any favourable technical state",
+      "citations": [
+        {
+          "kind": "artifact_path",
+          "ref": "schemas/aa4_one_run_authorization.json",
+          "role": "evidence",
+          "classification": "PUBLISHED",
+          "authority_admitted": true
+        },
+        {
+          "kind": "artifact_path",
+          "ref": "src/hayes_verify/aa4_real_evidence.py",
+          "role": "evidence",
+          "classification": "PUBLISHED",
+          "authority_admitted": true
+        }
+      ],
+      "notes": "No component is superseded (D18-08)."
+    },
+    {
+      "spec_item": 4,
+      "spec_phrase": "GitHub read-only client",
+      "discovery_status": "found",
+      "declared_paths": [
+        "src/hayes_verify/evaluator_families/github_branch_policy.py",
+        "src/hayes_verify/evaluator_families/github_security_monitoring.py",
+        "src/hayes_verify/pilots/github_collectors.py"
+      ],
+      "discovered_paths": [
+        "src/hayes_verify/evaluator_families/github_branch_policy.py",
+        "src/hayes_verify/evaluator_families/github_security_monitoring.py",
+        "src/hayes_verify/pilots/github_collectors.py"
+      ],
+      "search_error": null,
+      "aa4_governed_surface": false,
+      "carrier_classification": "CANDIDATE",
+      "carrier_authority_admitted": false,
+      "governing_authority_admitted": true,
+      "frozen_binding_facts": [],
+      "superseded_by": null,
+      "superseded_by_admitted": null,
+      "reuse_context_relevant": true,
+      "design_value_only": false,
+      "classification": "BLOCKED_PENDING_AUTHORITY",
+      "precedence_arm": "AUTHORITY_BLOCKED",
+      "rationale": "carrier_authority_admitted=False, governing_authority_admitted=True -- a component nobody may lawfully use outranks any favourable technical state",
+      "citations": [
+        {
+          "kind": "artifact_path",
+          "ref": "src/hayes_verify/evaluator_families/github_branch_policy.py",
+          "role": "evidence",
+          "classification": "CANDIDATE",
+          "authority_admitted": false
+        },
+        {
+          "kind": "artifact_path",
+          "ref": "src/hayes_verify/evaluator_families/github_security_monitoring.py",
+          "role": "evidence",
+          "classification": "CANDIDATE",
+          "authority_admitted": false
+        },
+        {
+          "kind": "artifact_path",
+          "ref": "src/hayes_verify/pilots/github_collectors.py",
+          "role": "evidence",
+          "classification": "PUBLISHED",
+          "authority_admitted": true
+        }
+      ],
+      "notes": "No component is superseded (D18-08)."
+    },
+    {
+      "spec_item": 5,
+      "spec_phrase": "GitHub App launcher",
+      "discovery_status": "found",
+      "declared_paths": [
+        "src/hayes_verify/aa4_github_app_launcher.py"
+      ],
+      "discovered_paths": [
+        "src/hayes_verify/aa4_github_app_launcher.py"
+      ],
+      "search_error": null,
+      "aa4_governed_surface": true,
+      "carrier_classification": "PUBLISHED",
+      "carrier_authority_admitted": true,
+      "governing_authority_admitted": true,
+      "frozen_binding_facts": [
+        {
+          "token": "REPO-001",
+          "line": 43
+        },
+        {
+          "token": "REPO-001",
+          "line": 172
+        }
+      ],
+      "superseded_by": null,
+      "superseded_by_admitted": null,
+      "reuse_context_relevant": true,
+      "design_value_only": true,
+      "classification": "REFERENCE_PATTERN_ONLY",
+      "precedence_arm": "DESIGN_VALUE_ONLY",
+      "rationale": "design_value_only is True -- the artifact's value is its design",
+      "citations": [
+        {
+          "kind": "artifact_path",
+          "ref": "src/hayes_verify/aa4_github_app_launcher.py",
+          "role": "evidence",
+          "classification": "PUBLISHED",
+          "authority_admitted": true
+        }
+      ],
+      "notes": "No component is superseded (D18-08)."
+    },
+    {
+      "spec_item": 6,
+      "spec_phrase": "typed evidence sources",
+      "discovery_status": "found",
+      "declared_paths": [
+        "src/hayes_verify/aa4_fixture_evidence_provider.py"
+      ],
+      "discovered_paths": [
+        "src/hayes_verify/aa4_fixture_evidence_provider.py"
+      ],
+      "search_error": null,
+      "aa4_governed_surface": true,
+      "carrier_classification": "PUBLISHED",
+      "carrier_authority_admitted": true,
+      "governing_authority_admitted": true,
+      "frozen_binding_facts": [
+        {
+          "token": "AA4-BLUTO-ONE-RUN-002",
+          "line": 262
+        },
+        {
+          "token": "REPO-001",
+          "line": 61
+        },
+        {
+          "token": "thirteen-key",
+          "line": 138
+        }
+      ],
+      "superseded_by": null,
+      "superseded_by_admitted": null,
+      "reuse_context_relevant": true,
+      "design_value_only": true,
+      "classification": "REFERENCE_PATTERN_ONLY",
+      "precedence_arm": "DESIGN_VALUE_ONLY",
+      "rationale": "design_value_only is True -- the artifact's value is its design",
+      "citations": [
+        {
+          "kind": "artifact_path",
+          "ref": "src/hayes_verify/aa4_fixture_evidence_provider.py",
+          "role": "evidence",
+          "classification": "PUBLISHED",
+          "authority_admitted": true
+        }
+      ],
+      "notes": "No component is superseded (D18-08)."
+    },
+    {
+      "spec_item": 7,
+      "spec_phrase": "frozen local Git-object evidence",
+      "discovery_status": "found",
+      "declared_paths": [
+        "src/hayes_verify/aa4_git_object_provider.py"
+      ],
+      "discovered_paths": [
+        "src/hayes_verify/aa4_git_object_provider.py"
+      ],
+      "search_error": null,
+      "aa4_governed_surface": true,
+      "carrier_classification": "PUBLISHED",
+      "carrier_authority_admitted": true,
+      "governing_authority_admitted": true,
+      "frozen_binding_facts": [],
+      "superseded_by": null,
+      "superseded_by_admitted": null,
+      "reuse_context_relevant": true,
+      "design_value_only": true,
+      "classification": "REFERENCE_PATTERN_ONLY",
+      "precedence_arm": "DESIGN_VALUE_ONLY",
+      "rationale": "design_value_only is True -- the artifact's value is its design",
+      "citations": [
+        {
+          "kind": "artifact_path",
+          "ref": "src/hayes_verify/aa4_git_object_provider.py",
+          "role": "evidence",
+          "classification": "PUBLISHED",
+          "authority_admitted": true
+        }
+      ],
+      "notes": "D18-08: the hardened git-reader pattern was copied and scoped three times (aa4_git_object_provider.py -> stream_git_object_provider.py -> demo0_git_reader.py); copy-and-scope is not supersession, so no component is superseded."
+    },
+    {
+      "spec_item": 8,
+      "spec_phrase": "runtime binding",
+      "discovery_status": "found",
+      "declared_paths": [
+        "src/hayes_verify/aa4_live_runtime.py"
+      ],
+      "discovered_paths": [
+        "src/hayes_verify/aa4_live_runtime.py"
+      ],
+      "search_error": null,
+      "aa4_governed_surface": true,
+      "carrier_classification": "PUBLISHED",
+      "carrier_authority_admitted": true,
+      "governing_authority_admitted": true,
+      "frozen_binding_facts": [
+        {
+          "token": "CTRL-039",
+          "line": 1
+        },
+        {
+          "token": "CTRL-039",
+          "line": 39
+        },
+        {
+          "token": "CTRL-039",
+          "line": 40
+        },
+        {
+          "token": "CTRL-039",
+          "line": 257
+        },
+        {
+          "token": "CTRL-039",
+          "line": 273
+        },
+        {
+          "token": "CTRL-039",
+          "line": 670
+        }
+      ],
+      "superseded_by": null,
+      "superseded_by_admitted": null,
+      "reuse_context_relevant": true,
+      "design_value_only": false,
+      "classification": "GENERALIZE",
+      "precedence_arm": "HARD_BOUND_TO_FROZEN_TARGET",
+      "rationale": "hard_bound_to_frozen_target is True (a FROZEN_TARGET_TOKENS hit)",
+      "citations": [
+        {
+          "kind": "artifact_path",
+          "ref": "src/hayes_verify/aa4_live_runtime.py",
+          "role": "evidence",
+          "classification": "PUBLISHED",
+          "authority_admitted": true
+        }
+      ],
+      "notes": "No component is superseded (D18-08)."
+    },
+    {
+      "spec_item": 9,
+      "spec_phrase": "governed result contract",
+      "discovery_status": "found",
+      "declared_paths": [
+        "schemas/aa4_governed_result.schema.json"
+      ],
+      "discovered_paths": [
+        "schemas/aa4_governed_result.schema.json"
+      ],
+      "search_error": null,
+      "aa4_governed_surface": true,
+      "carrier_classification": "PUBLISHED",
+      "carrier_authority_admitted": true,
+      "governing_authority_admitted": true,
+      "frozen_binding_facts": [],
+      "superseded_by": null,
+      "superseded_by_admitted": null,
+      "reuse_context_relevant": true,
+      "design_value_only": false,
+      "classification": "REUSE_AS_IS",
+      "precedence_arm": "UNMODIFIED_AGAINST_NON_AA4_TARGET",
+      "rationale": "no authority block, reuse-context relevant, a real carrier, not design-value-only, not hard-bound to the frozen target",
+      "citations": [
+        {
+          "kind": "artifact_path",
+          "ref": "schemas/aa4_governed_result.schema.json",
+          "role": "evidence",
+          "classification": "PUBLISHED",
+          "authority_admitted": true
+        }
+      ],
+      "notes": "No component is superseded (D18-08)."
+    },
+    {
+      "spec_item": 10,
+      "spec_phrase": "one-run authorization",
+      "discovery_status": "found",
+      "declared_paths": [
+        "schemas/aa4_one_run_authorization.schema.json"
+      ],
+      "discovered_paths": [
+        "schemas/aa4_one_run_authorization.schema.json"
+      ],
+      "search_error": null,
+      "aa4_governed_surface": true,
+      "carrier_classification": "PUBLISHED",
+      "carrier_authority_admitted": true,
+      "governing_authority_admitted": false,
+      "frozen_binding_facts": [],
+      "superseded_by": null,
+      "superseded_by_admitted": null,
+      "reuse_context_relevant": true,
+      "design_value_only": false,
+      "classification": "BLOCKED_PENDING_AUTHORITY",
+      "precedence_arm": "AUTHORITY_BLOCKED",
+      "rationale": "carrier_authority_admitted=True, governing_authority_admitted=False -- a component nobody may lawfully use outranks any favourable technical state",
+      "citations": [
+        {
+          "kind": "artifact_path",
+          "ref": "schemas/aa4_one_run_authorization.json",
+          "role": "evidence",
+          "classification": "PUBLISHED",
+          "authority_admitted": true
+        },
+        {
+          "kind": "artifact_path",
+          "ref": "schemas/aa4_one_run_authorization.schema.json",
+          "role": "evidence",
+          "classification": "PUBLISHED",
+          "authority_admitted": true
+        }
+      ],
+      "notes": "governing_authority_path is the instance record itself: AA4-BLUTO-ONE-RUN-002 is expired with granted_to null, read from the file rather than asserted (D18-07)."
+    },
+    {
+      "spec_item": 11,
+      "spec_phrase": "run-consumption semantics",
+      "discovery_status": "found",
+      "declared_paths": [
+        "src/hayes_verify/aa4_run_orchestration.py"
+      ],
+      "discovered_paths": [
+        "src/hayes_verify/aa4_run_orchestration.py"
+      ],
+      "search_error": null,
+      "aa4_governed_surface": true,
+      "carrier_classification": "PUBLISHED",
+      "carrier_authority_admitted": true,
+      "governing_authority_admitted": true,
+      "frozen_binding_facts": [
+        {
+          "token": "AA4-BLUTO-ONE-RUN-002",
+          "line": 928
+        }
+      ],
+      "superseded_by": null,
+      "superseded_by_admitted": null,
+      "reuse_context_relevant": true,
+      "design_value_only": true,
+      "classification": "REFERENCE_PATTERN_ONLY",
+      "precedence_arm": "DESIGN_VALUE_ONLY",
+      "rationale": "design_value_only is True -- the artifact's value is its design",
+      "citations": [
+        {
+          "kind": "artifact_path",
+          "ref": "src/hayes_verify/aa4_run_orchestration.py",
+          "role": "evidence",
+          "classification": "PUBLISHED",
+          "authority_admitted": true
+        }
+      ],
+      "notes": "No component is superseded (D18-08)."
+    },
+    {
+      "spec_item": 12,
+      "spec_phrase": "blocked-run persistence",
+      "discovery_status": "found",
+      "declared_paths": [
+        "src/hayes_verify/aa4_run_record_sink.py"
+      ],
+      "discovered_paths": [
+        "src/hayes_verify/aa4_run_record_sink.py"
+      ],
+      "search_error": null,
+      "aa4_governed_surface": true,
+      "carrier_classification": "PUBLISHED",
+      "carrier_authority_admitted": true,
+      "governing_authority_admitted": true,
+      "frozen_binding_facts": [],
+      "superseded_by": null,
+      "superseded_by_admitted": null,
+      "reuse_context_relevant": true,
+      "design_value_only": false,
+      "classification": "REUSE_AS_IS",
+      "precedence_arm": "UNMODIFIED_AGAINST_NON_AA4_TARGET",
+      "rationale": "no authority block, reuse-context relevant, a real carrier, not design-value-only, not hard-bound to the frozen target",
+      "citations": [
+        {
+          "kind": "artifact_path",
+          "ref": "schemas/aa4_sealed_run_record.schema.json",
+          "role": "evidence",
+          "classification": "PUBLISHED",
+          "authority_admitted": true
+        },
+        {
+          "kind": "artifact_path",
+          "ref": "src/hayes_verify/aa4_run_record_sink.py",
+          "role": "evidence",
+          "classification": "PUBLISHED",
+          "authority_admitted": true
+        }
+      ],
+      "notes": "No component is superseded (D18-08)."
+    },
+    {
+      "spec_item": 13,
+      "spec_phrase": "live evaluator",
+      "discovery_status": "absent",
+      "declared_paths": [],
+      "discovered_paths": [],
+      "search_error": null,
+      "aa4_governed_surface": false,
+      "carrier_classification": null,
+      "carrier_authority_admitted": true,
+      "governing_authority_admitted": false,
+      "frozen_binding_facts": [],
+      "superseded_by": null,
+      "superseded_by_admitted": null,
+      "reuse_context_relevant": true,
+      "design_value_only": false,
+      "classification": "BLOCKED_PENDING_AUTHORITY",
+      "precedence_arm": "AUTHORITY_BLOCKED",
+      "rationale": "carrier_authority_admitted=True, governing_authority_admitted=False -- a component nobody may lawfully use outranks any favourable technical state",
+      "citations": [
+        {
+          "kind": "artifact_path",
+          "ref": "schemas/aa4_one_run_authorization.json",
+          "role": "evidence",
+          "classification": "PUBLISHED",
+          "authority_admitted": true
+        }
+      ],
+      "notes": "Genuinely absent (Phase 15, 15-COMPONENT-INVENTORY.md section 1, four independent legs). A concept with no carrier at all is gated on the same one-run authorization every live AA4 capability needs -- expired, granted_to null -- rather than left to reach D18-07's no-carrier refusal arm on a row this phase already knows is absent. No component is superseded (D18-08)."
+    },
+    {
+      "spec_item": 14,
+      "spec_phrase": "evidence/result persistence",
+      "discovery_status": "found",
+      "declared_paths": [
+        "src/hayes_verify/aa4_run_record_sink.py"
+      ],
+      "discovered_paths": [
+        "src/hayes_verify/aa4_run_record_sink.py"
+      ],
+      "search_error": null,
+      "aa4_governed_surface": true,
+      "carrier_classification": "PUBLISHED",
+      "carrier_authority_admitted": true,
+      "governing_authority_admitted": true,
+      "frozen_binding_facts": [],
+      "superseded_by": null,
+      "superseded_by_admitted": null,
+      "reuse_context_relevant": true,
+      "design_value_only": false,
+      "classification": "REUSE_AS_IS",
+      "precedence_arm": "UNMODIFIED_AGAINST_NON_AA4_TARGET",
+      "rationale": "no authority block, reuse-context relevant, a real carrier, not design-value-only, not hard-bound to the frozen target",
+      "citations": [
+        {
+          "kind": "artifact_path",
+          "ref": "src/hayes_verify/aa4_run_record_sink.py",
+          "role": "evidence",
+          "classification": "PUBLISHED",
+          "authority_admitted": true
+        }
+      ],
+      "notes": "No component is superseded (D18-08)."
+    }
+  ]
+}

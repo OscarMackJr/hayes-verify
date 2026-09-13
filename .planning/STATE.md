@@ -5,11 +5,11 @@ milestone_name: DEMO-0 — Current Authority and Supported-Control Reconciliatio
 current_phase: 18
 current_phase_name: AA4 Reuse & Runtime Gap Classification
 status: complete
-stopped_at: Phase 18 planned -- 7 plans across 7 sequential waves, plan-checker passed. Wave 5 carries a blocking-human checkpoint on D18-15.
-last_updated: "2026-09-12T19:50:21.068Z"
+stopped_at: Phase 18 complete -- 7 plans, 42 commits, verifier 3 of 3. Phase 19 (Outputs, Tooling Guarantees & the Terminal Gate) is next and has no plans yet.
+last_updated: "2026-09-13T13:40:27.000Z"
 last_activity: 2026-09-13
 last_activity_desc: Phase 18 closed -- 7 plans, verifier passed 3 of 3, D18-15 ruled by the developer, CR-1 corrected and re-derived
-state_head: bf4217d48b82b23fe4f925cca13160d9f1abd711
+state_head: 2dea14ff6083ce94cc67c061e2a7df856436b1cd
 progress:
   total_phases: 5
   completed_phases: 4
@@ -40,7 +40,7 @@ terminal state. Phases continue from 15.
 Phase: 18 (AA4 Reuse & Runtime Gap Classification) — COMPLETE
 Plan: 7 of 7 complete (18-01..18-07). D18-15 ruled by the developer 2026-09-12 (Q1 keep named adversary, Q2 amend invariant); recorded as a labelled option selection in 18-CHECKPOINT-D18-15.md, not as fabricated prose.
 Status: Phase 18 complete -- 18-VERIFICATION.md passed 3 of 3; code review found 2 critical, CR-1 corrected under developer authorization 2026-09-13, CR-2 carried open as disclosed debt
-Last activity: 2026-09-12 — Phase 18 execution started
+Last activity: 2026-09-13 — Phase 18 closed; CR-1 corrected and re-derived, CR-2 carried open
 Progress block derivation (2026-09-13): set from the ROADMAP Progress table, which is the authority -- v3.0 phases 15 (32/32), 16 (6/6), 17 (6/6) and 18 (7/7) are Complete and 19 is Not Started, giving completed_phases 4 of 5, completed_plans 51 of 51 and percent 80. The previous stored values (2 / 44 / 40) were already inconsistent with the table before this phase -- they under-counted Phase 17's close -- and were carried unchanged through this phase's execution rather than silently adjusted mid-flight.
 Phase 18 close (2026-09-13): the requirement ticks for REUSE-01/02/03 were written AFTER 18-VERIFICATION.md, so that report's digest over REQUIREMENTS.md is stale by construction -- the same ordering fault that staled the Phase 15 and 16 reports. The digest was NOT hand-recomputed. Carried open from this phase: code-review finding CR-2 (row_inputs reduces a cardinality=set declaration to discovered_paths[0]; latent, does not currently misclassify), five Warnings and one Info in 18-REVIEW.md, and the G2-C1 reason/facts mismatch reconciled in 18-CLOSE-MEASUREMENTS.md C6. The phase's own full-suite run exits 1 on three failures, all pre-existing and none attributable to Phase 18.
 Phase 18 execution start: `state.begin-phase` repeated the same three corruptions `state.planned-phase` made -- `completed_phases` 2 -> 1, `progress.percent` 40 -> 20, and the `milestone_name` em dash -> colon -- and additionally orphaned the `**Current focus:**` paragraph by replacing only its first line. All four were restored by hand before any executor was dispatched.

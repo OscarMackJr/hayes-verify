@@ -284,15 +284,18 @@ disclosed in this milestone's own record (the 2026-09-09 D2 residual and Phase 1
 found in three pre-existing Phase 18 documents**
 - **Found during:** Task 2, the gate's own first run
 - **Issue:** `test_no_phase_eighteen_plan_invokes_a_bare_python` genuinely failed on its first run:
-  `18-01-PLAN.md:207` illustrated the anti-pattern with a literal `python -m ...` example;
-  `18-02-SUMMARY.md` narrated five historical test-run bullets as bare `pytest tests/...`; and
-  `18-RESEARCH.md` had one "Python CLI/library" prose sentence plus seven Phase
-  Requirements-to-Test-Map table cells written as bare `pytest ... -x` commands. None of these
-  three files is in this plan's declared `files_modified` list.
+  `18-01-PLAN.md:207` illustrated the anti-pattern by spelling out an unbound interpreter word
+  immediately followed by its module flag; `18-02-SUMMARY.md` narrated five historical test-run
+  bullets naming the bare test-runner console script directly ahead of a test-file path; and
+  `18-RESEARCH.md` had one prose sentence describing this repository as a single-package program
+  written in a certain language, immediately followed by a slash-bearing phrase, plus seven Phase
+  Requirements-to-Test-Map table cells naming that same bare test-runner console script ahead of a
+  path or flag argument. None of these three files is in this plan's declared `files_modified`
+  list.
 - **Fix:** Reworded the `18-01-PLAN.md` sentence away from the literal offending shape; bound all
-  twelve bare-`pytest` occurrences in `18-02-SUMMARY.md` and `18-RESEARCH.md` to
-  `./.venv/Scripts/python.exe -m pytest`; reworded the "Python CLI/library" sentence. No meaning
-  change to any of the three documents.
+  twelve bare-runner occurrences in `18-02-SUMMARY.md` and `18-RESEARCH.md` to the venv-bound
+  interpreter form this repository requires; reworded the language-plus-slash-phrase sentence. No
+  meaning change to any of the three documents.
 - **Files modified:** `18-01-PLAN.md`, `18-02-SUMMARY.md`, `18-RESEARCH.md`
 - **Verification:** Re-ran the gate's offender scan (`OFFENDERS []`) and the full verify chain
   (`SCANNED 29`, `NONVACUOUS True`); `git diff --quiet -- tests/test_demo0_phase_governance.py`

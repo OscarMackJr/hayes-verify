@@ -27,6 +27,10 @@ from pathlib import Path
 import pytest
 import test_aa4_launcher_purity as purity
 import test_demo0_execution_path_reconciliation as recon
+from test_demo0_phase_governance import (
+    _line_has_offending_interpreter,
+    _line_has_offending_runner,
+)
 
 from hayes_verify import demo0_component_discovery
 from hayes_verify import demo0_component_reuse_matrix as m
@@ -422,3 +426,80 @@ def test_the_superseded_partition_is_empty_and_stays_empty() -> None:
         if component["classification"] == m.SUPERSEDED
     ]
     assert superseded == [], superseded
+
+
+# ---------------------------------------------------------------------------------------------
+# T-1-28/T-18-73: no Phase 18 document or test file instructs a reader to run an unbound
+# interpreter or the bare test-runner console script (plan 18-07 Task 2). Copies the Phase 16/17
+# placement convention -- the gate lives in this file, not a new one -- and reuses
+# `test_demo0_phase_governance`'s two detector functions by basename, never a second regex.
+# ---------------------------------------------------------------------------------------------
+
+_PHASE_EIGHTEEN_DIR = REPO_ROOT / ".planning" / "phases" / "18-aa4-reuse-runtime-gap-classification"
+_PHASE_EIGHTEEN_DOCUMENT_GLOB = "18-*.md"
+_PHASE_EIGHTEEN_TEST_FILES = (
+    "tests/test_demo0_component_reuse_matrix.py",
+    "tests/test_demo0_component_reuse_matrix_mutation_kills.py",
+    "tests/test_demo0_component_reuse_matrix_schema.py",
+    "tests/test_demo0_runtime_gap_matrix.py",
+    "tests/test_demo0_runtime_gap_matrix_mutation_kills.py",
+    "tests/test_demo0_runtime_gap_matrix_schema.py",
+)
+
+
+def _phase_eighteen_scanned_paths() -> list[Path]:
+    paths = sorted(_PHASE_EIGHTEEN_DIR.glob(_PHASE_EIGHTEEN_DOCUMENT_GLOB))
+    paths.extend(REPO_ROOT / relative for relative in _PHASE_EIGHTEEN_TEST_FILES)
+    return paths
+
+
+def _phase_eighteen_bare_interpreter_offenders(text: str) -> list[tuple[int, str]]:
+    """Reuses `test_demo0_phase_governance`'s own two detector functions by basename -- never a
+    second regex (T-1-28)."""
+    offenders: list[tuple[int, str]] = []
+    previous_line = ""
+    for lineno, line in enumerate(text.splitlines(), start=1):
+        if _line_has_offending_interpreter(line) or _line_has_offending_runner(
+            line, previous_line
+        ):
+            offenders.append((lineno, line))
+        previous_line = line
+    return offenders
+
+
+def test_no_phase_eighteen_plan_invokes_a_bare_python() -> None:
+    """T-1-28/T-18-73: no Phase 18 `18-*.md` document (plan, summary, checkpoint, ledger,
+    reconciliation, RED-observations, research, context, validation, patterns, discussion log, or
+    close-measurements record) or Phase 18 test file instructs a reader to run an unbound
+    interpreter or the bare test-runner console script -- the sibling-worktree shadowing hazard
+    CLAUDE.md's own Environment invariants section names. Non-vacuous against a synthetic unbound
+    invocation, built from fragments so this file's own source never carries the offending shape
+    contiguously (the same self-scanning discipline `test_demo0_phase_governance.py` follows)."""
+    paths = _phase_eighteen_scanned_paths()
+    assert paths != []
+
+    offenders: list[str] = []
+    for path in paths:
+        text = path.read_text(encoding="utf-8")
+        for lineno, line in _phase_eighteen_bare_interpreter_offenders(text):
+            offenders.append(f"{path.name}:{lineno}: {line}")
+    assert offenders == [], offenders
+
+    interpreter_word = "py" + "thon"
+    module_flag = "-" + "m"
+    runner_word = "py" + "test"
+    synthetic_line = f"{interpreter_word} {module_flag} {runner_word} -q"
+    assert _phase_eighteen_bare_interpreter_offenders(synthetic_line) != []
+
+
+def test_every_phase_eighteen_document_is_reached_by_the_scanner() -> None:
+    """T-18-74: the scan surface and the enrolled test-file list cannot drift apart from what is
+    actually on disk without failing -- every `18-*.md` document present is covered by the
+    scanner, and every file named in `_PHASE_EIGHTEEN_TEST_FILES` genuinely exists."""
+    on_disk = set(_PHASE_EIGHTEEN_DIR.glob(_PHASE_EIGHTEEN_DOCUMENT_GLOB))
+    assert on_disk != set()
+    scanned_docs = {path for path in _phase_eighteen_scanned_paths() if path.suffix == ".md"}
+    assert on_disk == scanned_docs
+
+    for relative in _PHASE_EIGHTEEN_TEST_FILES:
+        assert (REPO_ROOT / relative).is_file(), relative

@@ -470,8 +470,8 @@ confirmed this session]`, and classifies:
 
 ## Architectural Responsibility Map
 
-This repository has no browser/API/CDN tiers — it is a single-package Python CLI/library plus a
-generated-artifact + JSON-Schema + pytest governance layer. The template's web tiers are remapped
+This repository has no browser/API/CDN tiers — it is a single-package CLI/library written in
+Python, plus a generated-artifact + JSON-Schema + pytest governance layer. The template's web tiers are remapped
 to this project's actual layers, verified from the modules this session read in full.
 
 | Capability | Primary Tier | Secondary Tier | Rationale |
@@ -939,14 +939,14 @@ treated as enabled per the standing default.
 ### Phase Requirements → Test Map
 | Req ID | Behavior | Test Type | Automated Command | File Exists? |
 |--------|----------|-----------|-------------------|-------------|
-| REUSE-01 | Fourteen rows classified with cited evidence; no uncited row | unit | `pytest tests/test_demo0_component_reuse_matrix.py -x` | ❌ Wave 0 — new file |
-| REUSE-01 | Discovery-token non-perturbation of Phase 15's inventory | integration | `pytest tests/test_demo0_component_reuse_matrix.py::test_matrix_module_does_not_perturb_phase_fifteen_component_discovery -x` | ❌ Wave 0 — new test, precedent exists in 3 sibling files |
-| REUSE-01 | D18-07's precedence predicate is load-bearing on every input | unit (mutation) | `pytest tests/test_demo0_component_reuse_matrix_mutation_kills.py -x` | ❌ Wave 0 — new file, precedent `test_demo0_control_support_matrix_mutation_kills.py` |
-| REUSE-02 | Each gap statused from evidence, never citing the roadmap | unit | `pytest tests/test_demo0_runtime_gap_matrix.py -x` | ❌ Wave 0 — new file |
-| REUSE-02 | D18-11's criteria are load-bearing (mutation-tested) | unit (mutation) | `pytest tests/test_demo0_runtime_gap_matrix_mutation_kills.py -x` | ❌ Wave 0 — new file |
+| REUSE-01 | Fourteen rows classified with cited evidence; no uncited row | unit | `./.venv/Scripts/python.exe -m pytest tests/test_demo0_component_reuse_matrix.py -x` | ❌ Wave 0 — new file |
+| REUSE-01 | Discovery-token non-perturbation of Phase 15's inventory | integration | `./.venv/Scripts/python.exe -m pytest tests/test_demo0_component_reuse_matrix.py::test_matrix_module_does_not_perturb_phase_fifteen_component_discovery -x` | ❌ Wave 0 — new test, precedent exists in 3 sibling files |
+| REUSE-01 | D18-07's precedence predicate is load-bearing on every input | unit (mutation) | `./.venv/Scripts/python.exe -m pytest tests/test_demo0_component_reuse_matrix_mutation_kills.py -x` | ❌ Wave 0 — new file, precedent `test_demo0_control_support_matrix_mutation_kills.py` |
+| REUSE-02 | Each gap statused from evidence, never citing the roadmap | unit | `./.venv/Scripts/python.exe -m pytest tests/test_demo0_runtime_gap_matrix.py -x` | ❌ Wave 0 — new file |
+| REUSE-02 | D18-11's criteria are load-bearing (mutation-tested) | unit (mutation) | `./.venv/Scripts/python.exe -m pytest tests/test_demo0_runtime_gap_matrix_mutation_kills.py -x` | ❌ Wave 0 — new file |
 | REUSE-02 | No `evidence`-role citation classifies other than `PUBLISHED` | unit | new test in the same file, mirroring `test_no_network_import_in_the_external_target_criteria_module`'s "prove the refusal fires" shape | ❌ Wave 0 |
 | REUSE-03 | No AA4 candidate/proposed artifact reaches published-authority position | unit | new test, RED-observed against the *corrected* adversary (`schemas/aa4_release_approver_authority.schema.json`, verified `CANDIDATE` this session) | ❌ Wave 0 |
-| REUSE-01/02/03 | Both schemas reject a near-miss / missing-key instance | schema (negative control) | `pytest tests/test_demo0_component_reuse_matrix_schema.py tests/test_demo0_runtime_gap_matrix_schema.py -x` | ❌ Wave 0 — precedent `tests/test_demo0_authority_record_schema.py` |
+| REUSE-01/02/03 | Both schemas reject a near-miss / missing-key instance | schema (negative control) | `./.venv/Scripts/python.exe -m pytest tests/test_demo0_component_reuse_matrix_schema.py tests/test_demo0_runtime_gap_matrix_schema.py -x` | ❌ Wave 0 — precedent `tests/test_demo0_authority_record_schema.py` |
 
 ### Sampling Rate
 - **Per task commit:** the quick run command above, scoped to the two new test files.

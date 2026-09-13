@@ -189,13 +189,13 @@ refuse; the SUPERSEDED partition's measured zero-row outcome is backed by a name
 
 - `./.venv/Scripts/python.exe -c "...observe_red('M18-11')"` -- exits 1, final traceback line:
   `AssertionError: expected REFERENCE_PATTERN_ONLY, got {'classification': 'GENERALIZE', ...}`.
-- `pytest tests/test_demo0_component_reuse_matrix_mutation_kills.py` -- **20 passed**.
-- `pytest tests/test_demo0_component_reuse_matrix.py` -- **12 passed** (11 from plan 18-01 + 1
+- `./.venv/Scripts/python.exe -m pytest tests/test_demo0_component_reuse_matrix_mutation_kills.py` -- **20 passed**.
+- `./.venv/Scripts/python.exe -m pytest tests/test_demo0_component_reuse_matrix.py` -- **12 passed** (11 from plan 18-01 + 1
   new).
-- `pytest tests/test_demo0_component_reuse_matrix_schema.py` -- **51 passed**.
-- `pytest tests/test_demo0_component_reuse_matrix.py tests/test_demo0_component_reuse_matrix_mutation_kills.py tests/test_demo0_component_reuse_matrix_schema.py tests/test_lint_line_length_regression.py`
+- `./.venv/Scripts/python.exe -m pytest tests/test_demo0_component_reuse_matrix_schema.py` -- **51 passed**.
+- `./.venv/Scripts/python.exe -m pytest tests/test_demo0_component_reuse_matrix.py tests/test_demo0_component_reuse_matrix_mutation_kills.py tests/test_demo0_component_reuse_matrix_schema.py tests/test_lint_line_length_regression.py`
   -- **91 passed**, matching the plan's own `<verification>` command exactly.
-- `pytest tests/test_demo0_*.py` (all 20 files, whole-suite guard) -- **658 passed**.
+- `./.venv/Scripts/python.exe -m pytest tests/test_demo0_*.py` (all 20 files, whole-suite guard) -- **658 passed**.
 - `git diff --quiet -- schemas/demo0_component_reuse_matrix.schema.json generated/demo/demo_0_component_reuse_matrix.json`
   -- exits 0 both before and after every test file's own run.
 - `ruff check` on both new/modified test files -- `All checks passed!` after two line-length

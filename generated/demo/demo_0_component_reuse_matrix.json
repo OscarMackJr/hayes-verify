@@ -59,30 +59,44 @@
       "carrier_classification": "PUBLISHED",
       "carrier_authority_admitted": true,
       "governing_authority_admitted": true,
+      "carrier_facts": [
+        {
+          "path": "src/hayes_verify/aa4_live_runtime.py",
+          "classification": "PUBLISHED",
+          "authority_admitted": true,
+          "aa4_governed_surface": true
+        }
+      ],
       "frozen_binding_facts": [
         {
           "token": "CTRL-039",
-          "line": 1
+          "line": 1,
+          "path": "src/hayes_verify/aa4_live_runtime.py"
         },
         {
           "token": "CTRL-039",
-          "line": 39
+          "line": 39,
+          "path": "src/hayes_verify/aa4_live_runtime.py"
         },
         {
           "token": "CTRL-039",
-          "line": 40
+          "line": 40,
+          "path": "src/hayes_verify/aa4_live_runtime.py"
         },
         {
           "token": "CTRL-039",
-          "line": 257
+          "line": 257,
+          "path": "src/hayes_verify/aa4_live_runtime.py"
         },
         {
           "token": "CTRL-039",
-          "line": 273
+          "line": 273,
+          "path": "src/hayes_verify/aa4_live_runtime.py"
         },
         {
           "token": "CTRL-039",
-          "line": 670
+          "line": 670,
+          "path": "src/hayes_verify/aa4_live_runtime.py"
         }
       ],
       "superseded_by": null,
@@ -125,10 +139,19 @@
       "carrier_classification": "CANDIDATE",
       "carrier_authority_admitted": false,
       "governing_authority_admitted": false,
+      "carrier_facts": [
+        {
+          "path": "schemas/aa4_release_approver_authority.schema.json",
+          "classification": "CANDIDATE",
+          "authority_admitted": false,
+          "aa4_governed_surface": true
+        }
+      ],
       "frozen_binding_facts": [
         {
           "token": "REPO-001",
-          "line": 27
+          "line": 27,
+          "path": "schemas/aa4_release_approver_authority.schema.json"
         }
       ],
       "superseded_by": null,
@@ -171,10 +194,19 @@
       "carrier_classification": "PUBLISHED",
       "carrier_authority_admitted": true,
       "governing_authority_admitted": false,
+      "carrier_facts": [
+        {
+          "path": "src/hayes_verify/aa4_real_evidence.py",
+          "classification": "PUBLISHED",
+          "authority_admitted": true,
+          "aa4_governed_surface": true
+        }
+      ],
       "frozen_binding_facts": [
         {
           "token": "AA4-BLUTO-ONE-RUN-002",
-          "line": 8
+          "line": 8,
+          "path": "src/hayes_verify/aa4_real_evidence.py"
         }
       ],
       "superseded_by": null,
@@ -221,6 +253,26 @@
       "carrier_classification": "CANDIDATE",
       "carrier_authority_admitted": false,
       "governing_authority_admitted": true,
+      "carrier_facts": [
+        {
+          "path": "src/hayes_verify/evaluator_families/github_branch_policy.py",
+          "classification": "CANDIDATE",
+          "authority_admitted": false,
+          "aa4_governed_surface": false
+        },
+        {
+          "path": "src/hayes_verify/evaluator_families/github_security_monitoring.py",
+          "classification": "CANDIDATE",
+          "authority_admitted": false,
+          "aa4_governed_surface": false
+        },
+        {
+          "path": "src/hayes_verify/pilots/github_collectors.py",
+          "classification": "PUBLISHED",
+          "authority_admitted": true,
+          "aa4_governed_surface": false
+        }
+      ],
       "frozen_binding_facts": [],
       "superseded_by": null,
       "superseded_by_admitted": null,
@@ -269,14 +321,24 @@
       "carrier_classification": "PUBLISHED",
       "carrier_authority_admitted": true,
       "governing_authority_admitted": true,
+      "carrier_facts": [
+        {
+          "path": "src/hayes_verify/aa4_github_app_launcher.py",
+          "classification": "PUBLISHED",
+          "authority_admitted": true,
+          "aa4_governed_surface": true
+        }
+      ],
       "frozen_binding_facts": [
         {
           "token": "REPO-001",
-          "line": 43
+          "line": 43,
+          "path": "src/hayes_verify/aa4_github_app_launcher.py"
         },
         {
           "token": "REPO-001",
-          "line": 172
+          "line": 172,
+          "path": "src/hayes_verify/aa4_github_app_launcher.py"
         }
       ],
       "superseded_by": null,
@@ -312,18 +374,29 @@
       "carrier_classification": "PUBLISHED",
       "carrier_authority_admitted": true,
       "governing_authority_admitted": true,
+      "carrier_facts": [
+        {
+          "path": "src/hayes_verify/aa4_fixture_evidence_provider.py",
+          "classification": "PUBLISHED",
+          "authority_admitted": true,
+          "aa4_governed_surface": true
+        }
+      ],
       "frozen_binding_facts": [
         {
           "token": "AA4-BLUTO-ONE-RUN-002",
-          "line": 262
+          "line": 262,
+          "path": "src/hayes_verify/aa4_fixture_evidence_provider.py"
         },
         {
           "token": "REPO-001",
-          "line": 61
+          "line": 61,
+          "path": "src/hayes_verify/aa4_fixture_evidence_provider.py"
         },
         {
           "token": "thirteen-key",
-          "line": 138
+          "line": 138,
+          "path": "src/hayes_verify/aa4_fixture_evidence_provider.py"
         }
       ],
       "superseded_by": null,
@@ -359,6 +432,14 @@
       "carrier_classification": "PUBLISHED",
       "carrier_authority_admitted": true,
       "governing_authority_admitted": true,
+      "carrier_facts": [
+        {
+          "path": "src/hayes_verify/aa4_git_object_provider.py",
+          "classification": "PUBLISHED",
+          "authority_admitted": true,
+          "aa4_governed_surface": true
+        }
+      ],
       "frozen_binding_facts": [],
       "superseded_by": null,
       "superseded_by_admitted": null,
@@ -393,30 +474,44 @@
       "carrier_classification": "PUBLISHED",
       "carrier_authority_admitted": true,
       "governing_authority_admitted": true,
+      "carrier_facts": [
+        {
+          "path": "src/hayes_verify/aa4_live_runtime.py",
+          "classification": "PUBLISHED",
+          "authority_admitted": true,
+          "aa4_governed_surface": true
+        }
+      ],
       "frozen_binding_facts": [
         {
           "token": "CTRL-039",
-          "line": 1
+          "line": 1,
+          "path": "src/hayes_verify/aa4_live_runtime.py"
         },
         {
           "token": "CTRL-039",
-          "line": 39
+          "line": 39,
+          "path": "src/hayes_verify/aa4_live_runtime.py"
         },
         {
           "token": "CTRL-039",
-          "line": 40
+          "line": 40,
+          "path": "src/hayes_verify/aa4_live_runtime.py"
         },
         {
           "token": "CTRL-039",
-          "line": 257
+          "line": 257,
+          "path": "src/hayes_verify/aa4_live_runtime.py"
         },
         {
           "token": "CTRL-039",
-          "line": 273
+          "line": 273,
+          "path": "src/hayes_verify/aa4_live_runtime.py"
         },
         {
           "token": "CTRL-039",
-          "line": 670
+          "line": 670,
+          "path": "src/hayes_verify/aa4_live_runtime.py"
         }
       ],
       "superseded_by": null,
@@ -452,6 +547,14 @@
       "carrier_classification": "PUBLISHED",
       "carrier_authority_admitted": true,
       "governing_authority_admitted": true,
+      "carrier_facts": [
+        {
+          "path": "schemas/aa4_governed_result.schema.json",
+          "classification": "PUBLISHED",
+          "authority_admitted": true,
+          "aa4_governed_surface": true
+        }
+      ],
       "frozen_binding_facts": [],
       "superseded_by": null,
       "superseded_by_admitted": null,
@@ -486,6 +589,14 @@
       "carrier_classification": "PUBLISHED",
       "carrier_authority_admitted": true,
       "governing_authority_admitted": false,
+      "carrier_facts": [
+        {
+          "path": "schemas/aa4_one_run_authorization.schema.json",
+          "classification": "PUBLISHED",
+          "authority_admitted": true,
+          "aa4_governed_surface": true
+        }
+      ],
       "frozen_binding_facts": [],
       "superseded_by": null,
       "superseded_by_admitted": null,
@@ -527,10 +638,19 @@
       "carrier_classification": "PUBLISHED",
       "carrier_authority_admitted": true,
       "governing_authority_admitted": true,
+      "carrier_facts": [
+        {
+          "path": "src/hayes_verify/aa4_run_orchestration.py",
+          "classification": "PUBLISHED",
+          "authority_admitted": true,
+          "aa4_governed_surface": true
+        }
+      ],
       "frozen_binding_facts": [
         {
           "token": "AA4-BLUTO-ONE-RUN-002",
-          "line": 928
+          "line": 928,
+          "path": "src/hayes_verify/aa4_run_orchestration.py"
         }
       ],
       "superseded_by": null,
@@ -566,6 +686,14 @@
       "carrier_classification": "PUBLISHED",
       "carrier_authority_admitted": true,
       "governing_authority_admitted": true,
+      "carrier_facts": [
+        {
+          "path": "src/hayes_verify/aa4_run_record_sink.py",
+          "classification": "PUBLISHED",
+          "authority_admitted": true,
+          "aa4_governed_surface": true
+        }
+      ],
       "frozen_binding_facts": [],
       "superseded_by": null,
       "superseded_by_admitted": null,
@@ -603,6 +731,7 @@
       "carrier_classification": null,
       "carrier_authority_admitted": true,
       "governing_authority_admitted": false,
+      "carrier_facts": [],
       "frozen_binding_facts": [],
       "superseded_by": null,
       "superseded_by_admitted": null,
@@ -637,6 +766,14 @@
       "carrier_classification": "PUBLISHED",
       "carrier_authority_admitted": true,
       "governing_authority_admitted": true,
+      "carrier_facts": [
+        {
+          "path": "src/hayes_verify/aa4_run_record_sink.py",
+          "classification": "PUBLISHED",
+          "authority_admitted": true,
+          "aa4_governed_surface": true
+        }
+      ],
       "frozen_binding_facts": [],
       "superseded_by": null,
       "superseded_by_admitted": null,

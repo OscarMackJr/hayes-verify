@@ -196,3 +196,125 @@ are unchanged.
 `demo0_component_reuse_matrix.py`'s `row_inputs` using only `discovered_paths[0]` for a
 `cardinality="set"` row) and its five Warnings and one Info are not addressed by this correction.
 `18-CHECKPOINT-D18-15.md`'s developer ruling was not touched, re-verified, or re-ruled.
+
+## CR-2 correction -- set-cardinality rows aggregated over every carrier (2026-09-13)
+
+Gap-closure work by plan `18-08`, closing `18-REVIEW.md`'s second Critical (`CR-02`).
+
+**What was wrong.** `row_inputs` in `src/hayes_verify/demo0_component_reuse_matrix.py` computed
+every governance-relevant predicate input -- `carrier_classification`,
+`carrier_authority_admitted`, `aa4_governed_surface`, and `hard_bound_to_frozen_target` -- from a
+single path: `carrier_path = discovered_paths[0] if discovered_paths else None`. This is correct
+for a `cardinality="one"` declaration, but spec item 4 ("GitHub read-only client") is declared
+`cardinality="set"` with three real, independent carrier files, and `discovered_paths` is sorted,
+so `carrier_path` was silently pinned to whichever of the three sorted first -- the other two
+members of the declared set were never inspected for any of these facts. The defect was
+structural, not data-dependent: none of the three files hits `FROZEN_TARGET_TOKENS` today, so the
+row's `BLOCKED_PENDING_AUTHORITY` classification happened to be correct either way, but a future
+hard-binding or a differing git classification/authority-admission state in either later-sorting
+member would have kept reporting only the first member's facts, with no test catching it.
+
+**What it was corrected to.** Three module-level functions, each closing CR-02 by name in its own
+docstring:
+
+- `carrier_facts(discovered_paths, *, repository_root)` -- one `{"path", "classification",
+  "authority_admitted", "aa4_governed_surface"}` dict per discovered path, sorted by `path`,
+  routed through `demo0_source_classifier`'s existing `_classify_path`/
+  `eligibility_authority_admission` (D18-14), never a second classifier.
+- `frozen_binding_facts_over_set(discovered_paths, *, repository_root)` -- the union of the
+  existing `frozen_binding_facts` over every discovered path, each fact extended with its own
+  `"path"`, calling the module-global `frozen_binding_facts` by its bare name so mutant `M18-13`
+  keeps biting through the union.
+- `aggregate_carrier_inputs(facts, frozen_facts)` -- a pure function of its two arguments
+  computing `carrier_authority_admitted` (the conjunction over the set), `aa4_governed_surface`
+  (the disjunction), `hard_bound_to_frozen_target` (true if any carrier hits a frozen-target
+  token), and `carrier_classification` (the first non-admitted carrier's classification in sorted
+  path order, or the first carrier's classification if all are admitted, or `None` with no
+  carrier).
+
+`row_inputs` now computes `facts`/`frozen`/`aggregated` through these three functions and returns
+a new `"carrier_facts"` key alongside the four aggregates; `carrier_path` is retained only as the
+representative anchor for `derive_component_reuse_state`'s no-carrier refusal arm (D18-07 arm 4),
+with its docstring stating no governance value is derived from it. `build_component_reuse_matrix`
+writes `carrier_facts` into every row (immediately after `governing_authority_admitted`) and
+replaces the single-path `frozen_binding_facts` computation with
+`frozen_binding_facts_over_set`. `_semantic_contradictions` re-derives the conjunction and
+disjunction from each row's own recorded `carrier_facts` and refuses a record whose stored
+scalar disagrees, and also refuses a record whose `carrier_facts` paths do not equal
+`sorted(discovered_paths)`, or whose `frozen_binding_facts` names a path outside
+`discovered_paths`.
+`schemas/demo0_component_reuse_matrix.schema.json` requires `carrier_facts` on every component
+(a closed, `additionalProperties: false` object per entry) and a `path` on every
+`frozen_binding_facts` entry. `derive_component_reuse_state`, `PRECEDENCE_ARMS`, and every
+declaration were untouched.
+
+**Item 4's row, before and after.** Measured, not asserted, both times:
+
+| | carrier_classification | carrier_authority_admitted | aa4_governed_surface | hard_bound_to_frozen_target | carrier_facts |
+|---|---|---|---|---|---|
+| Before (CR-02's defect) | `CANDIDATE` (from `discovered_paths[0]` alone) | `False` (from `discovered_paths[0]` alone) | `False` (from `discovered_paths[0]` alone) | `False` (from `discovered_paths[0]` alone) | not recorded |
+| After (set aggregation) | `CANDIDATE` (worst-case: first non-admitted carrier, sorted) | `False` (conjunction over all three) | `False` (disjunction over all three) | `False` (union over all three) | 3 entries: `github_branch_policy.py` (`CANDIDATE`, not admitted), `github_security_monitoring.py` (`CANDIDATE`, not admitted), `pilots/github_collectors.py` (`PUBLISHED`, admitted) |
+
+Item 4's classification (`BLOCKED_PENDING_AUTHORITY`) and precedence arm (`AUTHORITY_BLOCKED`)
+did not change -- the worst-case answer over the set is identical to the first member's answer on
+today's tree, because all three carriers agree on the governance-relevant facts that matter here
+(none inside `AA4_SURFACE_PREFIXES`, none hard-bound). This is recorded as measured, not assumed:
+the two later-sorting carriers are now genuinely load-bearing (`test_a_non_first_carrier_alone_
+changes_the_row_inputs` proves this directly against synthetic carrier sets), and a future
+divergence in either one would now move the row's aggregates, which the pre-correction code could
+never do.
+
+**All fourteen rows, before and after.** Measured directly this session: the fourteen
+`(spec_item, classification, precedence_arm)` triples are byte-identical before and after this
+correction --
+
+`REUSE_AS_IS` 3, `GENERALIZE` 2, `REFERENCE_PATTERN_ONLY` 4, `BLOCKED_PENDING_AUTHORITY` 5,
+`SUPERSEDED` 0, `NOT_RELEVANT_TO_DEMO` 0
+
+-- exactly the pre-registered prediction in `18-08-PLAN.md`'s own `<pre_registered_measurements>`
+block. Every prediction in that block was confirmed, not contradicted: the one
+`cardinality="set"` row (spec item 4) and the twelve single-carrier rows; item 4's three carriers'
+classifications and admissions (`CANDIDATE`/`False`, `CANDIDATE`/`False`, `PUBLISHED`/`True`); no
+row's classification or arm moved; and the seven rows carrying frozen-binding facts (item 1: 6,
+item 2: 1, item 3: 1, item 5: 2, item 6: 3, item 8: 6, item 11: 1 -- each fact gained a `path` key,
+none was added or lost). The total `carrier_facts` count across all fourteen rows is 15 (twelve
+single-carrier rows + item 4's three carriers + item 13's zero, the one genuinely absent
+component).
+
+**Mutation coverage.** Two new mutants, `M18-29` and `M18-30`, continuing the phase-wide `M18-`
+id namespace after plan `18-06`'s `M18-28` (both in `tests/test_demo0_component_reuse_matrix_
+mutation_kills.py` and `18-MUTATION-LEDGER.md`):
+
+- `M18-29` swaps `row_inputs` for a version that reduces every row to its first discovered path
+  only -- the exact pre-CR-02 defect. Its killer asserts a `carrier_facts` entry count equal to
+  the number of discovered paths for spec item 4; observed RED (verbatim): `AssertionError:
+  expected 3 carrier_facts entries, got ({'path': 'src/hayes_verify/evaluator_families/
+  github_branch_policy.py', 'classification': 'CANDIDATE', 'authority_admitted': False,
+  'aa4_governed_surface': False},)`.
+- `M18-30` swaps `aggregate_carrier_inputs` for a version computing `carrier_authority_admitted`
+  with `any()` instead of `all()`. Its killer asserts item 4's real row still classifies
+  `BLOCKED_PENDING_AUTHORITY` (the worst-case/conjunction answer); observed RED (verbatim):
+  `AssertionError: expected BLOCKED_PENDING_AUTHORITY, got {'classification': 'REUSE_AS_IS', 'arm':
+  'UNMODIFIED_AGAINST_NON_AA4_TARGET', 'rationale': 'no authority block, reuse-context relevant, a
+  real carrier, not design-value-only, not hard-bound to the frozen target'}`.
+
+`M18-01`..`M18-28` are unchanged.
+
+**The wave-3 pre-registered yardstick was not touched.**
+`src/hayes_verify/demo0_runtime_gap_matrix.py` was not opened at any point in this plan;
+`git diff --quiet -- src/hayes_verify/demo0_runtime_gap_matrix.py` exits 0 throughout.
+
+**The interpreter-binding gate's true history (recorded here in substance, per this plan's own
+`<gate_history>`, so no later reader infers a false correction narrative).** The gate
+(`test_no_phase_eighteen_plan_invokes_a_bare_python`) was measured RED by the planner at plan time
+on 2026-09-13, on one line of `18-VERIFICATION.md`'s `Behavioral Spot-Checks` table. That line was
+repaired by the orchestrator at commit `54d882140a`, before this plan (`18-08`) was executed --
+not by this plan. This plan's own contribution to that gate is coverage only: it adds two new
+documents (`18-08-PLAN.md`, `18-09-PLAN.md`) to the gate's scan surface, and both are confirmed
+offender-free (`test_no_phase_eighteen_plan_invokes_a_bare_python` and `test_every_phase_eighteen_
+document_is_reached_by_the_scanner` both pass with `18-08-PLAN.md` and `18-09-PLAN.md` present on
+disk).
+
+**Out of scope, left as disclosed debt.** `18-REVIEW.md`'s five Warnings and one Info are not
+addressed by this correction. `18-CHECKPOINT-D18-15.md`'s developer ruling was not touched,
+re-verified, or re-ruled.

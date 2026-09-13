@@ -2,14 +2,14 @@
 gsd_state_version: "1.0"
 milestone: v3.0
 milestone_name: DEMO-0 — Current Authority and Supported-Control Reconciliation
-current_phase: 18
-current_phase_name: AA4 Reuse & Runtime Gap Classification
-status: complete
-stopped_at: Phase 18 complete after gap closure -- 9 plans, re-verification passed 3 of 3. Phase 19 (Outputs, Tooling Guarantees & the Terminal Gate) is next and has no plans yet.
-last_updated: "2026-09-13T19:32:06.000Z"
+current_phase: 19
+current_phase_name: Outputs, Tooling Guarantees & the Terminal Gate
+status: ready-to-plan
+stopped_at: Phase 18 COMPLETE after gap closure -- 9 plans, re-verification passed 3 of 3, security threats_open 0 of 103, full suite 3 failed (pre-existing) / 2155 passed. Phase 19 context gathered, not yet planned.
+last_updated: "2026-09-13T19:37:12.000Z"
 last_activity: 2026-09-13
-last_activity_desc: Phase 18 gap closure closed -- 18-08 and 18-09 executed, re-verification passed 3 of 3, CR-02/WR-01..05/IN-01/C6 closed
-state_head: 2dea14ff6083ce94cc67c061e2a7df856436b1cd
+last_activity_desc: Phase 18 closed after gap closure -- STATE advanced to Phase 19 and PROJECT.md evolved by hand
+state_head: 7e4f2ccb7d33b4c46ae7bdbc77cc8a7c7c13b277
 progress:
   total_phases: 5
   completed_phases: 4
@@ -22,7 +22,7 @@ progress:
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-09-11)
+See: .planning/PROJECT.md (updated 2026-09-13)
 
 **Core value:** A missing target identity, reviewer authority, evidence, runtime binding, or execution authorization must always produce a governed stop — never an inferred PASS or FAIL.
 **Current focus:** v3.0 DEMO-0 — Phases 15-18 complete; Phase 19 (Outputs, Tooling Guarantees & the Terminal Gate) next. Reconcile what the current EMS and Hayes
@@ -37,10 +37,10 @@ terminal state. Phases continue from 15.
 
 ## Current Position
 
-Phase: 18 (AA4 Reuse & Runtime Gap Classification) — COMPLETE
-Plan: 9 of 9 complete (18-01..18-07, gap closure 18-08..18-09). D18-15 ruled by the developer 2026-09-12 (Q1 keep named adversary, Q2 amend invariant); recorded as a labelled option selection in 18-CHECKPOINT-D18-15.md, not as fabricated prose.
+Phase: 19 (Outputs, Tooling Guarantees & the Terminal Gate) -- NOT YET PLANNED (19-CONTEXT.md gathered)
+Plan: none (Phase 19 has no plans on disk); Phase 18 closed at 9 of 9 (18-01..18-07, gap closure 18-08..18-09). D18-15 ruled by the developer 2026-09-12 (Q1 keep named adversary, Q2 amend invariant); recorded as a labelled option selection in 18-CHECKPOINT-D18-15.md, not as fabricated prose.
 Status: Phase 18 complete -- 18-VERIFICATION.md re-verification passed 3 of 3 after gap closure; CR-02, WR-01..WR-05, IN-01 and the C6 mismatch closed; GC-WR-01, GC-WR-02 and GC-IN-01 (18-REVIEW-GAPCLOSURE.md) carried open as disclosed debt
-Last activity: 2026-09-13 — Phase 18 gap closure closed; re-verification passed 3 of 3
+Last activity: 2026-09-13 — Phase 18 closed after gap closure; STATE advanced to Phase 19 and PROJECT.md evolved (phase.complete deliberately not used)
 Progress block derivation (2026-09-13): set from the ROADMAP Progress table, which is the authority -- v3.0 phases 15 (32/32), 16 (6/6), 17 (6/6) and 18 (7/7) are Complete and 19 is Not Started, giving completed_phases 4 of 5, completed_plans 51 of 51 and percent 80. The previous stored values (2 / 44 / 40) were already inconsistent with the table before this phase -- they under-counted Phase 17's close -- and were carried unchanged through this phase's execution rather than silently adjusted mid-flight.
 Phase 18 reopened (2026-09-13, developer-directed): the phase WAS closed -- 18-VERIFICATION.md status passed, score 3 of 3, all three ROADMAP success criteria independently re-verified, and the ROADMAP row read 7/7 Complete 2026-09-13. That closure record is accurate and is preserved here rather than being erased. It was reopened to Needs Review under an explicit --force override of the closed-phase gate so a gap-closure plan can address the open code-review debt (CR-2 Critical, five Warnings, one Info in 18-REVIEW.md). The phase goal is met; what is open is code quality, not an unmet criterion. completed_phases/percent stepped back 4->3 and 80->60 to match the Needs Review row; they return to 4 and 80 when the gap plan passes.
 Phase 18 gap-closure close (2026-09-13): gap-closure plans 18-08 (CR-02, commits f8c1296f6f..ffbc2bdbba) and 18-09 (WR-01..WR-05, IN-01 and the C6 G2-C1 reason/facts mismatch, commits 5e4f9efac2..7f0a095f4c) executed; the orchestrator re-ran each plan's verification independently (229 passed; 241 passed), the regression gate over all 26 DEMO-0 test files (823 passed), and one full suite at f03730b947 (3 failed, 2155 passed -- exactly the three pre-existing node ids disposed in 18-CLOSE-MEASUREMENTS.md section F, pre-registered before the run). The frozen yardstick digest 14dbab78 and all nine criterion outcomes and three gap statuses are unchanged. Gap-closure re-review 18-REVIEW-GAPCLOSURE.md (a5ba68f2fe, GC- prefix; 18-REVIEW.md left byte-unchanged): 0 critical, GC-WR-01/GC-WR-02/GC-IN-01 carried as disclosed debt by developer decision. Developer chose to run the verify:post hooks before the verifier so its covered digest stays fresh: 18-VALIDATION.md validated (e488e1323b; row 18-07-03 recorded as disposed red by developer selection) and 18-SECURITY.md verified (f03730b947; 103 threats, threats_open 0; T-18-40 accepted by the developer as AR-18-01; T-18-20/45/56/68 open below the high threshold). 18-VERIFICATION.md re-verification passed 3 of 3 with a fresh covered digest. REQUIREMENTS.md was not edited (its REUSE rows remain accurate), and STATE.md/ROADMAP.md are not among the report's covered files, so this close does not stale it. phase.complete was not used; tracking written by hand. Progress block derivation: v3.0 phases 15 (32/32), 16 (6/6), 17 (6/6) and 18 (9/9) Complete, 19 Not Started -> completed_phases 4 of 5, completed_plans 53 of 53, percent 80.
@@ -322,6 +322,9 @@ New decisions accumulate below this line as the next milestone executes.
 - [Phase 16]: The section 12 Applicability row field is `applicability_classification`, renamed from `applicability_state` (18336cc1c9) because that token is Phase 15's component-3 discovery signature and silently reclassified an AUTH-04 component. Fixed on the Phase 16 side; Phase 15's closed module untouched; guard `test_matrix_module_does_not_perturb_phase_fifteen_component_discovery`.
 - [Phase 16]: Measured, not targeted: 0 demo-eligible / 0 MACHINE_READY of 80 on published authority, and 0 eligible under the untracked v1_8 candidate set. CTRL-04 adequacy of the smaller-defensible-profile position ruled `pass` verbatim by the developer in `16-UAT.md` test 1 (2026-09-11) -- a genuine ruling; never re-rule it.
 - [Phase 16, developer decision 2026-09-11]: the four other-phase files swept into stray commit `cb0bfba619` by a code-fixer subagent (empty `--files` staged all of `.planning/`) were untracked again in `5745c4f195`; working-tree content byte-identical; no history rewritten.
+- [Phase 18, developer rulings 2026-09-13]: **Gap-closure tail gates.** Asked by the orchestrator's own AskUserQuestion during `/gsd-execute-phase 18 --gaps-only`. Gate order -- verbatim answer: "Hooks first (Recommended)" (validate-phase and secure-phase committed before the verifier so its covered digest stays fresh). Gap-closure re-review findings -- verbatim answer: "Carry as debt (Recommended)" (GC-WR-01, GC-WR-02 and GC-IN-01 left open, no code change in that run).
+- [Phase 18, developer rulings 2026-09-13]: **Nyquist row and full suite.** Row 18-07-03 -- verbatim answer: "Record as disposed red (Recommended)". Fresh full suite before the verifier -- verbatim answer: "Run it now (Recommended)" (result: 3 failed / 2155 passed, exactly the three pre-existing node ids pre-registered before the run).
+- [Phase 18, developer rulings 2026-09-13]: **Security register.** T-18-40 -- verbatim answer: "Accept with rationale (Recommended)" (AR-18-01: no enforcing test exists; the invariant holds by AST measurement). T-18-20/45/56/68 -- verbatim answer: "Open, non-blocking (Recommended)".
 
 ### Pending Todos
 
@@ -330,6 +333,8 @@ New decisions accumulate below this line as the next milestone executes.
   `/gsd:execute-phase 10`. Phases 11-14 remain unplanned.
 
 ### Blockers/Concerns
+
+- **OPEN (Phase 18, carried 2026-09-13): gap-closure re-review debt and one unenforced invariant.** GC-WR-01 (`_semantic_contradictions` does not re-check `carrier_classification`), GC-WR-02 (the typed-source tracer credits a called-but-unused return value) and GC-IN-01 (`criterion_entry.facts` is schema-unconstrained), all in `18-REVIEW-GAPCLOSURE.md`; and T-18-40's prohibition on a fact function reading a D8 disposition has no enforcing test (`18-SECURITY.md` AR-18-01). None changes a Phase 18 output today.
 
 - **RESOLVED (opened 2026-09-07, closed 2026-09-08 by plans 13-10..13-14): Phase 13's own code
   review found 6 CRITICAL fail-opens in the two gate files Phase 13 shipped.** `13-REVIEW.md` was

@@ -826,7 +826,7 @@ Plans:
 
 **Wave 6** *(blocked on Wave 5 completion)*
 
-- [ ] 18-06-PLAN.md -- Criterion, arm-ordering and admission-gate mutation kills, and the runtime-gap schema negative controls (wave 6)
+- [x] 18-06-PLAN.md -- Criterion, arm-ordering and admission-gate mutation kills, and the runtime-gap schema negative controls (wave 6)
 
 **Wave 7** *(blocked on Wave 6 completion)*
 

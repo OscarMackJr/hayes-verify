@@ -801,7 +801,7 @@ AUTH-04 performs)
   3. A named test applies AUTH-02's published/candidate distinction to the AA4 surface
      specifically, proving no AA4 candidate or proposed artifact is classified as published
      authority.
-**Plans**: 7 plans
+**Plans**: 9 plans
 
 Plans:
 **Wave 1**
@@ -831,6 +831,14 @@ Plans:
 **Wave 7** *(blocked on Wave 6 completion)*
 
 - [ ] 18-07-PLAN.md -- Close-time re-measurement, the Phase 18 interpreter-binding gate, the appended reconciliation outcomes and the single budgeted full suite (wave 7)
+
+**Wave 8** *(gap closure, blocked on Wave 7 completion)*
+
+- [ ] 18-08-PLAN.md -- CR-02: every reuse row's governance facts derived from every declared carrier, not from the first discovered path, plus the interpreter-binding gate repair (wave 8)
+
+**Wave 9** *(gap closure, blocked on Wave 8 completion)*
+
+- [ ] 18-09-PLAN.md -- WR-01..WR-05 and IN-01: structural fact extraction, the git-verified pre-registration commit, the section C6 resolution, and nine-criterion branch reachability (wave 9)
 
 ### Phase 19: Outputs, Tooling Guarantees & the Terminal Gate
 **Goal**: The four required artifacts exist and are populated from measured values, the

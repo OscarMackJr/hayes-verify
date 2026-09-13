@@ -1024,30 +1024,124 @@ def representation_distinguishes_sources_by_type(*, repository_root: Path) -> di
     }
 
 
+def _combines_two_or_more_typed_sources(source: str) -> tuple[bool, tuple[str, ...]]:
+    """`(found, combined_in)` for a single file's own source text: whether that file's module
+    body declares two or more `NamedTuple`-based classes AND has a top-level function in that
+    same body referencing two or more of them together -- exactly
+    `representation_carries_two_or_more_typed_sources`'s (G2-C1) own per-file structural test,
+    reproduced here so `_discover_representation_combiner_path` (G2-C3) asks the SAME question
+    over every candidate file instead of inventing a second, possibly-diverging definition of
+    "combines two or more typed sources". `source` that fails to parse reports not-found rather
+    than raising, so one unrelated unparsable file never aborts a repository-wide walk."""
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return False, ()
+    typed_source_classes = [
+        node.name
+        for node in tree.body
+        if isinstance(node, ast.ClassDef)
+        and any(
+            (isinstance(base, ast.Name) and base.id == "NamedTuple")
+            or (isinstance(base, ast.Attribute) and base.attr == "NamedTuple")
+            for base in node.bases
+        )
+    ]
+    if len(typed_source_classes) < 2:
+        return False, ()
+    for node in tree.body:
+        if not isinstance(node, ast.FunctionDef):
+            continue
+        func_source = ast.get_source_segment(source, node) or ""
+        combined_in = tuple(name for name in typed_source_classes if name in func_source)
+        if len(combined_in) >= 2:
+            return True, tuple(sorted(combined_in))
+    return False, ()
+
+
+def _discover_representation_combiner_path(*, repository_root: Path) -> str | None:
+    """G2-C3's own discovery step: walks every `.py` file under `src/hayes_verify` (via
+    `_walk_repository_files`, `os.walk`, GC2-WR-03 -- never `rglob` or a `**` glob) in sorted
+    order and returns the repository-root-relative POSIX path of the first file whose own module
+    body genuinely combines two or more `NamedTuple`-based typed-source classes
+    (`_combines_two_or_more_typed_sources`) -- the real carrier G2-C1/G2-C2 examine, discovered
+    fresh here rather than threaded through as a hand-typed literal, so a combiner that moved (or
+    never existed) changes what this function classifies. Returns `None` when no file under the
+    walked surface qualifies."""
+    root = Path(repository_root)
+    base = root / "src" / "hayes_verify"
+    for rel in _walk_repository_files(base):
+        if not rel.endswith(".py"):
+            continue
+        full_path = base / rel
+        try:
+            source = full_path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        found, _combined_in = _combines_two_or_more_typed_sources(source)
+        if found:
+            return f"src/hayes_verify/{rel}"
+    return None
+
+
+# Used only as the citation target of representation_reachable_from_aa4_governed_surface's
+# no-combiner-discovered branch (never the answer to "reachable" -- that value always comes from
+# _discover_representation_combiner_path's own return, never this constant).
+_G2_C3_NO_COMBINER_FALLBACK_CITATION_PATH: Final[str] = "src/hayes_verify/aa4_live_runtime.py"
+
+
 def representation_reachable_from_aa4_governed_surface(*, repository_root: Path) -> dict:
-    """G2-C3. Classifies the carrier path found for G2-C1/G2-C2 against the AA4 governed-surface
-    prefixes."""
-    module_rel_path = "src/hayes_verify/aa4_live_runtime.py"
+    """G2-C3. Discovers which file (if any) under `src/hayes_verify` genuinely combines two or
+    more NamedTuple-based typed-source classes (`_discover_representation_combiner_path` -- the
+    same structural question G2-C1/G2-C2 answer for the one file they check, asked here over the
+    whole surface) and classifies THAT discovered path against `AA4_SURFACE_PREFIXES`, never a
+    hand-typed literal. A combiner discovered outside the AA4 surface, or no combiner discovered
+    anywhere, reports NOT_SATISFIED -- both branches are genuinely reachable from repository
+    state, not merely declared."""
+    module_rel_path = _discover_representation_combiner_path(repository_root=repository_root)
+    if module_rel_path is None:
+        # Kept honest rather than asserted unreachable, per this module's own empty-evidence rule
+        # (see consulted_authorization_record_is_admitted_authority, G1-C3, for the same pattern).
+        # A criteria_source-role citation on the historically-known carrier location is used here,
+        # never evidence_citation -- there is no genuine evidence to cite when the fact itself is
+        # "nothing was found".
+        citation = criteria_source_citation(
+            _G2_C3_NO_COMBINER_FALLBACK_CITATION_PATH, repository_root=repository_root
+        )
+        return {
+            "outcome": "NOT_SATISFIED",
+            "reason": (
+                "walked every .py file under src/hayes_verify via ast; none combines two or more "
+                "NamedTuple-based typed-source classes in one function -- there is no "
+                "representation to classify as reachable from the AA4 governed surface"
+            ),
+            "citations": (citation,),
+            "facts": {"path": None, "reachable": False},
+        }
     citation = evidence_citation(
         module_rel_path, kind=ARTIFACT_PATH_CITATION_KIND, repository_root=repository_root
     )
-    reachable = module_rel_path.startswith("src/hayes_verify/aa4_")
+    reachable = module_rel_path.startswith(AA4_SURFACE_PREFIXES)
     facts = {"path": module_rel_path, "reachable": reachable}
     if reachable:
         return {
             "outcome": "SATISFIED",
             "reason": (
-                f"{module_rel_path} matches the AA4 governed-surface prefix "
-                "'src/hayes_verify/aa4_' -- the combining representation lives inside the AA4 "
-                "surface, not only in a Phase 7 adapter outside it (contrast "
-                "stream_adapter_aa4.py, which is outside this surface)"
+                f"{module_rel_path} -- the file discovered to combine two or more typed-source "
+                "classes into one representation -- matches an AA4 governed-surface prefix; the "
+                "combining representation lives inside the AA4 surface, not only in a Phase 7 "
+                "adapter outside it (contrast stream_adapter_aa4.py, which is outside this "
+                "surface)"
             ),
             "citations": (citation,),
             "facts": facts,
         }
     return {
         "outcome": "NOT_SATISFIED",
-        "reason": f"{module_rel_path} does not match any AA4 governed-surface prefix",
+        "reason": (
+            f"{module_rel_path} -- the file discovered to combine two or more typed-source "
+            "classes into one representation -- does not match any AA4 governed-surface prefix"
+        ),
         "citations": (citation,),
         "facts": facts,
     }

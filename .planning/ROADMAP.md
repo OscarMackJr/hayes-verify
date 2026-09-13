@@ -822,7 +822,7 @@ Plans:
 
 **Wave 5** *(blocked on Wave 4 completion)*
 
-- [ ] 18-05-PLAN.md -- Blocking-human checkpoint on the D18-15 adversary contradiction, then the pinned AA4 candidate surface and the published/candidate separation tests (wave 5)
+- [x] 18-05-PLAN.md -- Blocking-human checkpoint on the D18-15 adversary contradiction, then the pinned AA4 candidate surface and the published/candidate separation tests (wave 5)
 
 **Wave 6** *(blocked on Wave 5 completion)*
 

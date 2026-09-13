@@ -103,7 +103,7 @@ correction implemented and no AA4 candidate treated as published authority.
 | AA4 candidate surface / published-authority separation | targeted pytest run | 3 `published_candidate` tests pass | ✓ PASS |
 | No AA4-governed-surface file was touched by the phase (including the post-close CR-1 fix) | `git diff --name-only bf4217d48b..HEAD` filtered against 4 AA4 prefixes | empty | ✓ PASS |
 | Both governance rulings (Phase 2 checkpoint, D4-15, D18-15) byte-unchanged | `git diff --quiet` over all three files | exit 0 | ✓ PASS |
-| Full Phase 18 targeted test set | `pytest tests/test_demo0_component_reuse_matrix*.py tests/test_demo0_runtime_gap_matrix*.py tests/test_portfolio_enforced_claim_gate.py tests/test_lint_line_length_regression.py` | `217 passed, exit 0` | ✓ PASS |
+| Full Phase 18 targeted test set | `./.venv/Scripts/python.exe -m pytest tests/test_demo0_component_reuse_matrix*.py tests/test_demo0_runtime_gap_matrix*.py tests/test_portfolio_enforced_claim_gate.py tests/test_lint_line_length_regression.py` | `217 passed, exit 0` | ✓ PASS |
 
 ### Requirements Coverage
 

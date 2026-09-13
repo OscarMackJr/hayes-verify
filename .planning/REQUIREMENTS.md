@@ -97,16 +97,16 @@ would fire if the classification were unearned**.
 
 ### AA4 Reuse and Runtime Gaps — spec §§ 9, 10
 
-- [ ] **REUSE-01**: All fourteen AA4 components § 9 names are classified `REUSE_AS_IS` /
+- [x] **REUSE-01**: All fourteen AA4 components § 9 names are classified `REUSE_AS_IS` /
       `GENERALIZE` / `REFERENCE_PATTERN_ONLY` / `SUPERSEDED` / `BLOCKED_PENDING_AUTHORITY` /
       `NOT_RELEVANT_TO_DEMO`, each with the source path and the evidence the classification rests
       on. A classification with no cited evidence is not permitted, and a check enforces that
-- [ ] **REUSE-02**: The three named runtime gaps — authorization-aware GitHub App launcher, mixed
+- [x] **REUSE-02**: The three named runtime gaps — authorization-aware GitHub App launcher, mixed
       typed-source support, complete fail-closed blocked-run persistence — are each statused
       `RESOLVED` / `PARTIALLY_RESOLVED` / `UNRESOLVED` / `SUPERSEDED` **from current repository
       evidence**. The September roadmap's conclusions are not evidence, and a check proves no gap's
       status cites the roadmap as its source. No correction is implemented in this milestone
-- [ ] **REUSE-03**: AA4 candidate and proposed artifacts are not classified as published authority.
+- [x] **REUSE-03**: AA4 candidate and proposed artifacts are not classified as published authority.
       This is AUTH-02 applied to the AA4 surface specifically, because that surface is where
       candidate and published artifacts sit closest together
 
@@ -218,9 +218,9 @@ shape makes it newly tempting to cross:
 | CTRL-06 | 16 | Complete |
 | EXEC-01 | 17 | Complete -- SC1 verified 2026-09-12: six answers Q1..Q6, each with a resolving citation, schema-valid with 0 errors |
 | EXEC-02 | 17 | Complete with a disclosed substitution -- the conclusion half and the *tracked* closure's byte-identity are fully verified (`git diff --quiet 85ddb928...` exit 0). The evaluator registry and family modules are untracked, so no committed pre-milestone state exists to compare against; Phase 17 substitutes a SHA-256 snapshot at `735d7fc7` with `pre_milestone_identity: UNRESOLVED` and the named `--manifest-check`. The developer ruled `pass` on the adequacy of that substitution in `17-UAT.md` test 1 (2026-09-12). Not a literal satisfaction of the clause; ticked on that ruling |
-| REUSE-01 | 18 | Planned |
-| REUSE-02 | 18 | Planned |
-| REUSE-03 | 18 | Planned |
+| REUSE-01 | 18 | Complete -- SC1 verified 2026-09-13: fourteen § 9 rows in spec_item order, every classification the predicate's own output, zero uncited rows; the empty-citation refusal is enforced at demo0_component_reuse_matrix.py ComponentReuseMatrixRefusedError and pinned by 13 mutants (M18-01..M18-13) |
+| REUSE-02 | 18 | Complete -- SC2 verified 2026-09-13: three gaps statused over the yardstick pre-registered at c548e0769c, digest 14dbab78 byte-unchanged from pre-registration through close; the September roadmap document is cited only under named_in, never as evidence; no correction implemented. CR-1 (a tautological G2-C3 fact function) was found by code review and corrected under developer authorization 2026-09-13; gap 2 re-derived unchanged at RESOLVED |
+| REUSE-03 | 18 | Complete -- SC3 verified 2026-09-13: the five-member AA4 candidate surface carries authority_admitted false for every member, asserted through AUTH-02's own demo0_source_classifier rather than a reimplementation, per the developer ruling on D18-15 recorded 2026-09-12 |
 | TGT-01 | 17 | Complete -- SC3 verified 2026-09-12: 8 criteria, `candidates: []`, `external_target_class: BLOCKED`, the four roadmap names recorded as not authorized, roadmap citation counts independently re-derived |
 | OUT-01 | 19 | Planned |
 | OUT-02 | 19 | Planned |

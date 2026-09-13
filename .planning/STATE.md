@@ -4,18 +4,18 @@ milestone: v3.0
 milestone_name: DEMO-0 — Current Authority and Supported-Control Reconciliation
 current_phase: 18
 current_phase_name: AA4 Reuse & Runtime Gap Classification
-status: needs_review
-stopped_at: Phase 18 complete -- 7 plans, 42 commits, verifier 3 of 3. Phase 19 (Outputs, Tooling Guarantees & the Terminal Gate) is next and has no plans yet.
-last_updated: "2026-09-13T13:40:27.000Z"
+status: complete
+stopped_at: Phase 18 complete after gap closure -- 9 plans, re-verification passed 3 of 3. Phase 19 (Outputs, Tooling Guarantees & the Terminal Gate) is next and has no plans yet.
+last_updated: "2026-09-13T19:32:06.000Z"
 last_activity: 2026-09-13
-last_activity_desc: Phase 18 closed -- 7 plans, verifier passed 3 of 3, D18-15 ruled by the developer, CR-1 corrected and re-derived
+last_activity_desc: Phase 18 gap closure closed -- 18-08 and 18-09 executed, re-verification passed 3 of 3, CR-02/WR-01..05/IN-01/C6 closed
 state_head: 2dea14ff6083ce94cc67c061e2a7df856436b1cd
 progress:
   total_phases: 5
-  completed_phases: 3
-  total_plans: 51
-  completed_plans: 51
-  percent: 60
+  completed_phases: 4
+  total_plans: 53
+  completed_plans: 53
+  percent: 80
 ---
 
 # Project State
@@ -25,7 +25,7 @@ progress:
 See: .planning/PROJECT.md (updated 2026-09-11)
 
 **Core value:** A missing target identity, reviewer authority, evidence, runtime binding, or execution authorization must always produce a governed stop — never an inferred PASS or FAIL.
-**Current focus:** v3.0 DEMO-0 — Phases 15-17 complete; Phase 18 (AA4 Reuse & Runtime Gap Classification) executing. Reconcile what the current EMS and Hayes
+**Current focus:** v3.0 DEMO-0 — Phases 15-18 complete; Phase 19 (Outputs, Tooling Guarantees & the Terminal Gate) next. Reconcile what the current EMS and Hayes
 sources actually support for a future user-facing external-codebase demo: EMS authority pinned to
 the sibling repository `../ems` at HEAD `62a8955dc2`, committed objects only (its 116 dirty paths are
 candidate, not published); all 80 EMS controls reconciled into a support matrix; the generic
@@ -37,12 +37,13 @@ terminal state. Phases continue from 15.
 
 ## Current Position
 
-Phase: 18 (AA4 Reuse & Runtime Gap Classification) — NEEDS REVIEW (gap closure planned)
-Plan: 7 of 7 complete (18-01..18-07). D18-15 ruled by the developer 2026-09-12 (Q1 keep named adversary, Q2 amend invariant); recorded as a labelled option selection in 18-CHECKPOINT-D18-15.md, not as fabricated prose.
-Status: Phase 18 complete -- 18-VERIFICATION.md passed 3 of 3; code review found 2 critical, CR-1 corrected under developer authorization 2026-09-13, CR-2 carried open as disclosed debt
-Last activity: 2026-09-13 — Phase 18 closed; CR-1 corrected and re-derived, CR-2 carried open
+Phase: 18 (AA4 Reuse & Runtime Gap Classification) — COMPLETE
+Plan: 9 of 9 complete (18-01..18-07, gap closure 18-08..18-09). D18-15 ruled by the developer 2026-09-12 (Q1 keep named adversary, Q2 amend invariant); recorded as a labelled option selection in 18-CHECKPOINT-D18-15.md, not as fabricated prose.
+Status: Phase 18 complete -- 18-VERIFICATION.md re-verification passed 3 of 3 after gap closure; CR-02, WR-01..WR-05, IN-01 and the C6 mismatch closed; GC-WR-01, GC-WR-02 and GC-IN-01 (18-REVIEW-GAPCLOSURE.md) carried open as disclosed debt
+Last activity: 2026-09-13 — Phase 18 gap closure closed; re-verification passed 3 of 3
 Progress block derivation (2026-09-13): set from the ROADMAP Progress table, which is the authority -- v3.0 phases 15 (32/32), 16 (6/6), 17 (6/6) and 18 (7/7) are Complete and 19 is Not Started, giving completed_phases 4 of 5, completed_plans 51 of 51 and percent 80. The previous stored values (2 / 44 / 40) were already inconsistent with the table before this phase -- they under-counted Phase 17's close -- and were carried unchanged through this phase's execution rather than silently adjusted mid-flight.
 Phase 18 reopened (2026-09-13, developer-directed): the phase WAS closed -- 18-VERIFICATION.md status passed, score 3 of 3, all three ROADMAP success criteria independently re-verified, and the ROADMAP row read 7/7 Complete 2026-09-13. That closure record is accurate and is preserved here rather than being erased. It was reopened to Needs Review under an explicit --force override of the closed-phase gate so a gap-closure plan can address the open code-review debt (CR-2 Critical, five Warnings, one Info in 18-REVIEW.md). The phase goal is met; what is open is code quality, not an unmet criterion. completed_phases/percent stepped back 4->3 and 80->60 to match the Needs Review row; they return to 4 and 80 when the gap plan passes.
+Phase 18 gap-closure close (2026-09-13): gap-closure plans 18-08 (CR-02, commits f8c1296f6f..ffbc2bdbba) and 18-09 (WR-01..WR-05, IN-01 and the C6 G2-C1 reason/facts mismatch, commits 5e4f9efac2..7f0a095f4c) executed; the orchestrator re-ran each plan's verification independently (229 passed; 241 passed), the regression gate over all 26 DEMO-0 test files (823 passed), and one full suite at f03730b947 (3 failed, 2155 passed -- exactly the three pre-existing node ids disposed in 18-CLOSE-MEASUREMENTS.md section F, pre-registered before the run). The frozen yardstick digest 14dbab78 and all nine criterion outcomes and three gap statuses are unchanged. Gap-closure re-review 18-REVIEW-GAPCLOSURE.md (a5ba68f2fe, GC- prefix; 18-REVIEW.md left byte-unchanged): 0 critical, GC-WR-01/GC-WR-02/GC-IN-01 carried as disclosed debt by developer decision. Developer chose to run the verify:post hooks before the verifier so its covered digest stays fresh: 18-VALIDATION.md validated (e488e1323b; row 18-07-03 recorded as disposed red by developer selection) and 18-SECURITY.md verified (f03730b947; 103 threats, threats_open 0; T-18-40 accepted by the developer as AR-18-01; T-18-20/45/56/68 open below the high threshold). 18-VERIFICATION.md re-verification passed 3 of 3 with a fresh covered digest. REQUIREMENTS.md was not edited (its REUSE rows remain accurate), and STATE.md/ROADMAP.md are not among the report's covered files, so this close does not stale it. phase.complete was not used; tracking written by hand. Progress block derivation: v3.0 phases 15 (32/32), 16 (6/6), 17 (6/6) and 18 (9/9) Complete, 19 Not Started -> completed_phases 4 of 5, completed_plans 53 of 53, percent 80.
 Phase 18 close (2026-09-13): the requirement ticks for REUSE-01/02/03 were written AFTER 18-VERIFICATION.md, so that report's digest over REQUIREMENTS.md is stale by construction -- the same ordering fault that staled the Phase 15 and 16 reports. The digest was NOT hand-recomputed. Carried open from this phase: code-review finding CR-2 (row_inputs reduces a cardinality=set declaration to discovered_paths[0]; latent, does not currently misclassify), five Warnings and one Info in 18-REVIEW.md, and the G2-C1 reason/facts mismatch reconciled in 18-CLOSE-MEASUREMENTS.md C6. The phase's own full-suite run exits 1 on three failures, all pre-existing and none attributable to Phase 18.
 Phase 18 execution start: `state.begin-phase` repeated the same three corruptions `state.planned-phase` made -- `completed_phases` 2 -> 1, `progress.percent` 40 -> 20, and the `milestone_name` em dash -> colon -- and additionally orphaned the `**Current focus:**` paragraph by replacing only its first line. All four were restored by hand before any executor was dispatched.
 Phase 18 planning override: the decision-coverage gate again returned `could-not-parse` (it cannot extract phase-prefixed D18-NN ids; `total: 0`, `uncovered: []`), so the gate itself did not pass. Coverage was measured by hand instead: all 16 decisions D18-01..D18-16 are cited in 1-3 plans each, and the plan-checker independently confirmed all 16. No developer override was requested or given. Also recorded: `state.planned-phase` rewrote `progress.percent` 40 -> 20 (inconsistent with its own `completed_phases: 2` of `total_phases: 5`) and rewrote the `milestone_name` em dash to a colon; both were restored by hand. Its overwrite of the previous `Status:` line dropped the Phase 17 close detail (UAT 2/2, threats_open 0 of 40, 17-VERIFICATION.md passed) -- that record lives in Phase 17's own artifacts and was not restored here.

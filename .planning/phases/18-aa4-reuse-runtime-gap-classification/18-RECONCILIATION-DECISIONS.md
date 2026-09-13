@@ -76,3 +76,52 @@ taking the narrower reading: exactly fourteen rows, no more.
 This is the only baseline a Phase 19 re-check can use (D18-11's reversibility note): the
 pre-registration commit above contains the criteria and nothing that derives, returns, stores, or
 names a section 10 status.
+
+## Measured outcomes at phase close
+
+Written by plan `18-07` at phase close, 2026-09-13. Full detail, every command and its verbatim
+output, lives in `18-CLOSE-MEASUREMENTS.md`; this section carries the values themselves and a
+pointer, per Task 1 § G. Nothing above this heading is edited by this section.
+
+**The three gap statuses**, unchanged since plan `18-04`:
+
+| gap_number | status | status_arm |
+|---|---|---|
+| 1 | PARTIALLY_RESOLVED | SOME_SATISFIED |
+| 2 | RESOLVED | ALL_SATISFIED |
+| 3 | PARTIALLY_RESOLVED | RULING_OPEN_CAPS_AT_PARTIAL |
+
+**The six-state reuse distribution**, unchanged since plan `18-01`: `REUSE_AS_IS` 3, `GENERALIZE`
+2, `REFERENCE_PATTERN_ONLY` 4, `BLOCKED_PENDING_AUTHORITY` 5, `SUPERSEDED` 0,
+`NOT_RELEVANT_TO_DEMO` 0.
+
+**The AA4 candidate surface**, unchanged since plan `18-05`: 5 members, drift `((), ())` in both
+directions, every member `authority_admitted: false`.
+
+**Criteria disagreements:** `[]` (empty; auto-populated, unchanged since plan `18-04`).
+
+**A criteria disagreement found by inspection rather than by the auto-populated field:** gap 2's
+criterion `G2-C1` carries a `reason` string ("a git-object-reconstructed frozen target binding and
+a live environment source") that names a different pair of combined typed sources than its own
+`facts.combined_in` field (`["EvidenceRequest", "LiveEnvironmentSource"]`). Measured against
+`src/hayes_verify/aa4_live_runtime.py::build_ctrl039_runtime_binding` this session
+(`18-CLOSE-MEASUREMENTS.md` § C6 has the full derivation): the `reason` prose is the
+code-accurate one -- the function's returned record carries `FrozenTargetBinding` and
+`LiveEnvironmentSource` as two distinctly-typed, separately-keyed fields
+(`detail["binding"]`/`detail["live_source"]`), while `EvidenceRequest` is consumed only as a
+validation input and never carried as its own typed field the same way. `facts.combined_in`'s
+extraction logic (a source-text substring scan over the combining function's own body) misses
+`FrozenTargetBinding` because it arrives only through an indirectly-called helper function, and
+over-counts `EvidenceRequest` because that name appears literally in a parameter annotation.
+`G2-C1`'s `SATISFIED` outcome and gap 2's `RESOLVED` status are unaffected under either reading
+(`len(combined_in) >= 2` holds both ways) and are unchanged by this finding. Correcting the
+extraction logic touches `src/hayes_verify/demo0_runtime_gap_matrix.py` and would require
+regenerating `generated/demo/demo_0_runtime_gap_matrix.json`, both outside plan `18-07`'s declared
+file scope; left for a future gap-closure plan, per the same "record, do not silently regenerate"
+precedent Task 1 § A applies to the absence re-check.
+
+**Pointer:** `.planning/phases/18-aa4-reuse-runtime-gap-classification/18-CLOSE-MEASUREMENTS.md`
+carries every re-measurement command and its verbatim output in full, including § A (the absence
+re-check), § B (the candidate surface), § C (all fourteen reuse rows and all nine criterion
+outcomes), § D (the phase surface diff, `FORBIDDEN_TOUCHED []`), and § E (both rulings
+byte-unchanged).

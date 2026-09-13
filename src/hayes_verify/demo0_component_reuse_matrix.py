@@ -754,6 +754,74 @@ def frozen_binding_facts(path: str, *, repository_root: Path) -> tuple[dict, ...
     return tuple(sorted(facts, key=lambda fact: (fact["token"], fact["line"])))
 
 
+def carrier_facts(
+    discovered_paths: tuple[str, ...] | list[str], *, repository_root: Path
+) -> tuple[dict, ...]:
+    """Closes CR-02: returns one `{"path", "classification", "authority_admitted",
+    "aa4_governed_surface"}` dict per discovered path, sorted by `path` -- every declared carrier
+    of a `cardinality="set"` row is made visible here, never only `discovered_paths[0]`."""
+    facts: list[dict] = []
+    for path in sorted(discovered_paths):
+        classification_info = _classify_path(path, repository_root=repository_root)
+        classification = classification_info["classification"]
+        admission = eligibility_authority_admission(classification, source_path=path)
+        facts.append(
+            {
+                "path": path,
+                "classification": classification,
+                "authority_admitted": bool(admission["admitted"]),
+                "aa4_governed_surface": path.startswith(AA4_SURFACE_PREFIXES),
+            }
+        )
+    return tuple(facts)
+
+
+def frozen_binding_facts_over_set(
+    discovered_paths: tuple[str, ...] | list[str], *, repository_root: Path
+) -> tuple[dict, ...]:
+    """Closes CR-02: the union of `frozen_binding_facts` over every discovered path, each fact
+    extended with its own `"path"`, sorted by `(path, token, line)`. Calls the module-global
+    `frozen_binding_facts` by its bare name so the name resolves through the module globals on
+    every call -- mutant `M18-13` swaps exactly that global and must keep biting through this
+    union."""
+    facts: list[dict] = []
+    for path in discovered_paths:
+        for fact in frozen_binding_facts(path, repository_root=repository_root):
+            facts.append({**fact, "path": path})
+    return tuple(sorted(facts, key=lambda fact: (fact["path"], fact["token"], fact["line"])))
+
+
+def aggregate_carrier_inputs(facts: tuple[dict, ...], frozen_facts: tuple[dict, ...]) -> dict:
+    """Closes CR-02: a pure function of its two arguments (no filesystem or git access) computing
+    the four governance aggregates over an entire declared carrier set. `carrier_authority_admitted`
+    is the conjunction over `facts` (vacuously `True` with no carrier); `aa4_governed_surface` is
+    the disjunction; `hard_bound_to_frozen_target` is `True` when `frozen_facts` is non-empty, from
+    any carrier; `carrier_classification` is the classification of the first carrier, in sorted
+    `path` order, whose `authority_admitted` is `False` -- or the first carrier's classification if
+    every carrier is admitted, or `None` with no carrier at all."""
+    if not facts:
+        return {
+            "carrier_classification": None,
+            "carrier_authority_admitted": True,
+            "aa4_governed_surface": False,
+            "hard_bound_to_frozen_target": bool(frozen_facts),
+        }
+    ordered = sorted(facts, key=lambda fact: fact["path"])
+    carrier_authority_admitted = all(fact["authority_admitted"] for fact in ordered)
+    aa4_governed_surface = any(fact["aa4_governed_surface"] for fact in ordered)
+    hard_bound_to_frozen_target = bool(frozen_facts)
+    non_admitted = [fact for fact in ordered if not fact["authority_admitted"]]
+    carrier_classification = (
+        non_admitted[0]["classification"] if non_admitted else ordered[0]["classification"]
+    )
+    return {
+        "carrier_classification": carrier_classification,
+        "carrier_authority_admitted": carrier_authority_admitted,
+        "aa4_governed_surface": aa4_governed_surface,
+        "hard_bound_to_frozen_target": hard_bound_to_frozen_target,
+    }
+
+
 def _governing_authority_admitted(path: str | None, *, repository_root: Path) -> bool:
     """`True` when `path` is `None` (no separate governing authority declared -- vacuous pass).
     Otherwise the path's own classification must be admitted authority, AND -- when the path
@@ -790,26 +858,20 @@ def row_inputs(
 ) -> dict:
     """Assembles D18-07's predicate inputs. Every input is derived except `reuse_context_relevant`
     and `design_value_only`, which are the two irreducibly-declared readings (D18-06's judgement of
-    what an artifact's value actually is)."""
+    what an artifact's value actually is).
+
+    `carrier_path` is retained only as the representative anchor for
+    `derive_component_reuse_state`'s no-carrier refusal arm (D18-07 arm 4) -- no governance value
+    is derived from it. Closes CR-02: every governance-relevant fact (`carrier_classification`,
+    `carrier_authority_admitted`, `aa4_governed_surface`, `hard_bound_to_frozen_target`) is derived
+    from every declared carrier via `carrier_facts`/`frozen_binding_facts_over_set`/
+    `aggregate_carrier_inputs`, never from `discovered_paths[0]` alone."""
     discovered_paths = discovery_row["discovered_paths"]
     carrier_path = discovered_paths[0] if discovered_paths else None
 
-    if carrier_path is not None:
-        carrier_classification_info = _classify_path(carrier_path, repository_root=repository_root)
-        carrier_classification = carrier_classification_info["classification"]
-        carrier_admission = eligibility_authority_admission(
-            carrier_classification, source_path=carrier_path
-        )
-        carrier_authority_admitted = bool(carrier_admission["admitted"])
-        aa4_governed_surface = carrier_path.startswith(AA4_SURFACE_PREFIXES)
-        hard_bound_to_frozen_target = bool(
-            frozen_binding_facts(carrier_path, repository_root=repository_root)
-        )
-    else:
-        carrier_classification = None
-        carrier_authority_admitted = True
-        aa4_governed_surface = False
-        hard_bound_to_frozen_target = False
+    facts = carrier_facts(discovered_paths, repository_root=repository_root)
+    frozen = frozen_binding_facts_over_set(discovered_paths, repository_root=repository_root)
+    aggregated = aggregate_carrier_inputs(facts, frozen)
 
     governing_authority_admitted = _governing_authority_admitted(
         declaration.governing_authority_path, repository_root=repository_root
@@ -825,13 +887,14 @@ def row_inputs(
     return {
         "discovery_status": discovery_row["status"],
         "carrier_path": carrier_path,
-        "aa4_governed_surface": aa4_governed_surface,
-        "carrier_classification": carrier_classification,
-        "carrier_authority_admitted": carrier_authority_admitted,
+        "carrier_facts": facts,
+        "aa4_governed_surface": aggregated["aa4_governed_surface"],
+        "carrier_classification": aggregated["carrier_classification"],
+        "carrier_authority_admitted": aggregated["carrier_authority_admitted"],
         "governing_authority_admitted": governing_authority_admitted,
         "superseded_by": declaration.superseded_by,
         "superseded_by_admitted": superseded_by_admitted,
-        "hard_bound_to_frozen_target": hard_bound_to_frozen_target,
+        "hard_bound_to_frozen_target": aggregated["hard_bound_to_frozen_target"],
         "reuse_context_relevant": declaration.reuse_context_relevant,
         "design_value_only": declaration.design_value_only,
     }
@@ -944,11 +1007,8 @@ def build_component_reuse_matrix(*, repository_root: Path) -> dict:
                 "citations -- a classification with no cited evidence is not permitted (REUSE-01)"
             )
 
-        carrier_path = inputs["carrier_path"]
-        frozen_facts = (
-            frozen_binding_facts(carrier_path, repository_root=repository_root)
-            if carrier_path is not None
-            else ()
+        frozen_facts = frozen_binding_facts_over_set(
+            discovery_row["discovered_paths"], repository_root=repository_root
         )
 
         components.append(
@@ -963,6 +1023,7 @@ def build_component_reuse_matrix(*, repository_root: Path) -> dict:
                 "carrier_classification": inputs["carrier_classification"],
                 "carrier_authority_admitted": inputs["carrier_authority_admitted"],
                 "governing_authority_admitted": inputs["governing_authority_admitted"],
+                "carrier_facts": [dict(fact) for fact in inputs["carrier_facts"]],
                 "frozen_binding_facts": [dict(fact) for fact in frozen_facts],
                 "superseded_by": declaration.superseded_by,
                 "superseded_by_admitted": inputs["superseded_by_admitted"],
@@ -1032,11 +1093,23 @@ def _semantic_contradictions(record: dict) -> list[str]:
 
         discovered_paths = component.get("discovered_paths") or []
         carrier_path = discovered_paths[0] if discovered_paths else None
+        carrier_facts_list = component.get("carrier_facts") or []
         frozen_facts = component.get("frozen_binding_facts") or []
+        # CR-02: re-derive the two set-aggregated scalars from the row's own recorded
+        # carrier_facts, never trust the stored scalar itself -- that is exactly what makes this
+        # a contradiction CHECK rather than a re-assertion of the same possibly-wrong value.
+        recomputed_carrier_authority_admitted = (
+            all(fact.get("authority_admitted") for fact in carrier_facts_list)
+            if carrier_facts_list
+            else True
+        )
+        recomputed_aa4_governed_surface = any(
+            fact.get("aa4_governed_surface") for fact in carrier_facts_list
+        )
         recompute_inputs = {
             "discovery_status": component.get("discovery_status"),
             "carrier_path": carrier_path,
-            "carrier_authority_admitted": component.get("carrier_authority_admitted"),
+            "carrier_authority_admitted": recomputed_carrier_authority_admitted,
             "governing_authority_admitted": component.get("governing_authority_admitted"),
             "superseded_by": component.get("superseded_by"),
             "superseded_by_admitted": component.get("superseded_by_admitted"),
@@ -1065,13 +1138,30 @@ def _semantic_contradictions(record: dict) -> list[str]:
                     "admitted"
                 )
 
-        if component.get("aa4_governed_surface") is True and (
-            carrier_path is None or not carrier_path.startswith(AA4_SURFACE_PREFIXES)
-        ):
+        if component.get("carrier_authority_admitted") != recomputed_carrier_authority_admitted:
             problems.append(
-                f"spec_item {spec_item}: aa4_governed_surface is true but carrier_path "
-                f"{carrier_path!r} matches no AA4_SURFACE_PREFIXES entry"
+                f"spec_item {spec_item}: carrier_authority_admitted "
+                f"{component.get('carrier_authority_admitted')!r} does not equal the conjunction "
+                f"over carrier_facts ({recomputed_carrier_authority_admitted!r})"
             )
+        if component.get("aa4_governed_surface") != recomputed_aa4_governed_surface:
+            problems.append(
+                f"spec_item {spec_item}: aa4_governed_surface "
+                f"{component.get('aa4_governed_surface')!r} does not equal the disjunction over "
+                f"carrier_facts ({recomputed_aa4_governed_surface!r})"
+            )
+        carrier_fact_paths = [fact.get("path") for fact in carrier_facts_list]
+        if carrier_fact_paths != sorted(discovered_paths):
+            problems.append(
+                f"spec_item {spec_item}: carrier_facts paths {carrier_fact_paths!r} do not equal "
+                f"sorted(discovered_paths) {sorted(discovered_paths)!r}"
+            )
+        for fact in frozen_facts:
+            if fact.get("path") not in discovered_paths:
+                problems.append(
+                    f"spec_item {spec_item}: frozen_binding_facts entry {fact!r} names a path "
+                    "not in discovered_paths"
+                )
 
     return problems
 

@@ -101,6 +101,7 @@
           "carrier_classification",
           "carrier_authority_admitted",
           "governing_authority_admitted",
+          "carrier_facts",
           "frozen_binding_facts",
           "superseded_by",
           "superseded_by_admitted",
@@ -141,17 +142,34 @@
           },
           "carrier_authority_admitted": { "type": "boolean" },
           "governing_authority_admitted": { "type": "boolean" },
+          "carrier_facts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["path", "classification", "authority_admitted", "aa4_governed_surface"],
+              "properties": {
+                "path": { "type": "string", "minLength": 1 },
+                "classification": {
+                  "enum": ["PUBLISHED", "CANDIDATE", "ACTIVATED", "UNRESOLVED"]
+                },
+                "authority_admitted": { "type": "boolean" },
+                "aa4_governed_surface": { "type": "boolean" }
+              }
+            }
+          },
           "frozen_binding_facts": {
             "type": "array",
             "items": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["token", "line"],
+              "required": ["token", "line", "path"],
               "properties": {
                 "token": {
                   "enum": ["CTRL-039", "REPO-001", "AA4-BLUTO-ONE-RUN-002", "thirteen-key"]
                 },
-                "line": { "type": "integer", "minimum": 1 }
+                "line": { "type": "integer", "minimum": 1 },
+                "path": { "type": "string", "minLength": 1 }
               }
             }
           },

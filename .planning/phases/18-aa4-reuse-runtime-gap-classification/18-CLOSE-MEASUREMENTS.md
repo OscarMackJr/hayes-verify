@@ -299,5 +299,120 @@ this plan's own binding prohibition.
   surface, the fourteen reuse rows, the three gap statuses, every criterion outcome, and
   `criteria_disagreements` are all identical to their values as measured and committed by plans
   `18-01` through `18-06`.
+- **The phase's single full-suite run is red: 3 failed, 2129 passed.** See § F below for the full
+  investigation. All three failures are pre-existing and none is a Phase 18 regression: two are
+  the standing 2026-09-09 developer-accepted D2 residual (`14-14-SUMMARY.md`'s two hidden Markdown
+  headings, unrelated to any Phase 18 file), and the third
+  (`test_no_real_credential_or_key_material_in_the_repository`) is the same
+  `.pytest-temp-verifier/`-caused finding `17-RECONCILIATION-DECISIONS.md` § 12 already disclosed
+  and deliberately did not fix. No test was skipped, xfailed, deselected, or weakened to reach this
+  disposition, and the credential sweep's pin and `14-14-SUMMARY.md` were both left unedited.
 
-<!-- gsd:write-continue -->
+## F Full suite
+
+Precondition confirmed before launch: `tasklist 2>/dev/null | grep -ic python` → `0`.
+
+Command (from the repository root, no pipe of any kind):
+
+```
+./.venv/Scripts/python.exe -m pytest -q --basetemp=.pytest-temp-18
+```
+
+Run in the background, exactly once. Start: `2026-09-13T03:27:57Z`. End: `2026-09-13T03:40:40Z`.
+
+Verbatim final summary line:
+
+```
+3 failed, 2129 passed in 761.23s (0:12:41)
+```
+
+Verbatim `FAILED` lines:
+
+```
+FAILED tests/test_aa4_suite_credential_sweep.py::test_no_real_credential_or_key_material_in_the_repository
+FAILED tests/test_governance_coverage_phase_fourteen_checkpoint.py::test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries
+FAILED tests/test_governance_gate_mutation_kills.py::test_the_mutation_harness_is_not_vacuous_and_restores_every_module
+```
+
+Elapsed wall time: `761.23s` (`0:12:41`), within the measured 8.5-30-minute range for this tree.
+Exit code, read directly from the process (never a pipe): `1`.
+
+**Comparison against the v2.1 close baseline** (1305 passed / 0 failed, `13.1-02-SUMMARY.md`):
+passed count rose from 1305 to 2129 (`+824`), consistent with the substantial cross-phase growth
+across Phases 15-18 since that baseline was recorded; not a smaller or less-green suite by that
+measure. Phase 18 alone added approximately 193 tests across its six new/extended test files
+(14 + 20 + 51 + 23 + 20 + 65, per plans `18-01` through `18-06`'s own SUMMARY test counts, plus
+this plan's own 2). Phase 17's own full-suite close (`17-RECONCILIATION-DECISIONS.md` § 12)
+collected `1939` (`1936` passed + `3` failed); `1939 + 193 = 2132` collected here, and
+`2129 passed + 3 failed = 2132` -- the collected total reconciles exactly against Phase 17's own
+close plus Phase 18's own measured test-count growth, with zero unexplained drift.
+
+## F Full suite — failures
+
+**The observed `FAILED` set is not empty, and this plan did not skip, xfail, deselect, or weaken
+anything to change that.** Per this plan's own binding instruction, the run is recorded as it
+happened and the investigation below characterizes it -- it does not close it.
+
+**Two of the three failures are the standing, developer-accepted residual.** Per the developer's
+2026-09-09 D2 ruling (`.planning/phases/14-v1-0-debt-triage/deferred-items.md` D2), carried forward
+through `15-AUTHORITY-DECISIONS.md` § 7, `16-MATRIX-DECISIONS.md` § 11 ("the accepted residual...
+is exactly these two node IDs"), and `17-RECONCILIATION-DECISIONS.md` § 12 (Step C), these two
+node IDs are permanently red and deliberately not `xfail`/`skip`ped:
+
+- `tests/test_governance_coverage_phase_fourteen_checkpoint.py::test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries`
+- `tests/test_governance_gate_mutation_kills.py::test_the_mutation_harness_is_not_vacuous_and_restores_every_module`
+
+Both concern `14-14-SUMMARY.md` (two real Markdown headings the checkpoint gate's fence mask
+still hides, at lines 118 and 124) -- a file no Phase 18 commit touched (confirmed in § D's phase
+surface diff above). Neither was re-opened, re-ruled, or "fixed" by this plan, per CLAUDE.md's
+"Never re-open a genuinely-performed checkpoint" anti-pattern, applied here to a D2
+accepted-residual ruling exactly as `16-MATRIX-DECISIONS.md` and `17-RECONCILIATION-DECISIONS.md`
+already applied it.
+
+**The third failure is the same class of finding Phase 17 already disclosed and did not fix.**
+`tests/test_aa4_suite_credential_sweep.py::test_no_real_credential_or_key_material_in_the_repository`
+(T-5-45) asserts that the repository-wide scan's observed unreadable-path set equals a pinned
+allowlist (`_PINNED_UNREADABLE_PATHS`) exactly. The qualifying run's own assertion message named
+the newly-observed unreadable paths verbatim: entries under both `.pytest-temp-18/` (this plan's
+own `--basetemp`) and `.pytest-temp-verifier/` (a directory that predates this phase entirely, per
+this session's own opening `git status`).
+
+**Investigated with a targeted per-file run only -- never a second full-suite run**, following
+`17-RECONCILIATION-DECISIONS.md` § 12 Step D's own precedent exactly:
+
+1. Confirmed zero running python/pytest processes (`tasklist 2>/dev/null | grep -ic python` → `0`).
+2. Removed `.pytest-temp-18` (`rm -rf .pytest-temp-18` -- not `git clean`, not touching any
+   tracked or Wave 2D untracked path; this directory was created solely by this plan's own
+   `--basetemp=.pytest-temp-18` invocations across Tasks 1-3 and contained no credential material,
+   only pytest's own `tmp_path` fixture output).
+3. Re-ran the single affected test in isolation:
+   `./.venv/Scripts/python.exe -m pytest -q tests/test_aa4_suite_credential_sweep.py::test_no_real_credential_or_key_material_in_the_repository --basetemp=.pytest-temp-18-verify-fix`
+
+Verbatim result: **still failed**, with the offending set narrowed to exactly seven paths, all
+under `.pytest-temp-verifier/`:
+
+```
+newly unreadable: ['.pytest-temp-verifier/test_an_interrupted_write_leavcurrent', '.pytest-temp-verifier/test_cr16_01_candidate_test_ev0/scratch_hayes/', '.pytest-temp-verifier/test_cr16_01_candidate_test_evcurrent', '.pytest-temp-verifier/test_population_gate_blocked_rcurrent', '.pytest-temp-verifier/test_the_matrix_is_reproduciblcurrent', '.pytest-temp-verifier/test_the_writer_refuses_a_councurrent', '.pytest-temp-verifier/test_the_writer_refuses_a_schecurrent']; no longer unreadable: []
+```
+
+These seven paths are byte-for-byte the same seven `.pytest-temp-verifier/` paths
+`17-RECONCILIATION-DECISIONS.md` § 12 Step D already named, investigated, and disclosed as
+"pytest `tmp_path`-fixture directories, not credential material," predating that phase's own
+execution and never written to by any Phase 17 or Phase 18 command. `.pytest-temp-18-verify-fix`
+and the now-confirmed-clean `.pytest-temp-18` were both removed after this investigation
+(`rm -rf`, same non-`git-clean` discipline); `.pytest-temp-verifier/` itself was left untouched,
+matching Phase 17's own choice not to delete a directory this phase's commands never created.
+
+**Disposition.** All three failures are accounted for, none is a Phase 18 regression, and none was
+smoothed into a false green:
+
+| Node ID | Root cause | New in Phase 18? |
+|---|---|---|
+| `test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries` | Developer-accepted D2 residual (2026-09-09), pre-existing since before Phase 15 | No |
+| `test_the_mutation_harness_is_not_vacuous_and_restores_every_module` | Same D2 residual (cascades from the row above) | No |
+| `test_no_real_credential_or_key_material_in_the_repository` | Pre-existing `.pytest-temp-verifier/` directory (Phase 17's own disclosed, unfixed finding); this plan's own `.pytest-temp-18` contributed transiently and is now removed | No (same standing finding Phase 17 already recorded) |
+
+No test was skipped, xfailed, deselected, or weakened to reach this disposition. The credential
+sweep's `_PINNED_UNREADABLE_PATHS` constant and `14-14-SUMMARY.md` were not edited -- both are
+outside this plan's declared file scope, and per Phase 17's own precedent, widening the sweep's
+allowlist "would have been the 'loosen a gate to make a failure disappear' pattern."

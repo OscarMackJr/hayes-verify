@@ -2,10 +2,24 @@
 arm ordering, the `evidence` admission gate and the AA4 candidate-surface membership rule are
 load-bearing (Phase 18 plan 18-06, D18-11 step 3, D18-12, D18-13, D18-15, T-18-57..T-18-66).
 
-Fourteen named mutants, continuing plan 18-02's `M18-` id namespace from `M18-14`. Reproduces plan
+Fifteen named mutants, continuing plan 18-02's `M18-` id namespace from `M18-14`. Reproduces plan
 18-02's harness shape fresh (`tests/test_demo0_component_reuse_matrix_mutation_kills.py` -- a frozen
 `Mutant` dataclass, `apply_constant_mutant` restoring in a `finally`, a parsed-and-pinned Markdown
 ledger, an `observe_red` one-liner helper) -- never imported, per this plan's own interfaces note.
+
+**M18-28 (kind "discovery", target `_discover_representation_combiner_path`), added by the
+2026-09-13 code-review correction (CR-1).** M18-14..M18-27 all pre-date the fix to
+`representation_reachable_from_aa4_governed_surface` (G2-C3): the review found that function's
+carrier path was a hand-typed literal, so M18-19 (which only force-flips the criterion's
+*outcome value*) could never prove the fact *function itself* -- specifically its now-real
+`_discover_representation_combiner_path` discovery step -- load-bearing. M18-28 swaps that
+discovery function for one returning `stream_adapter_aa4.py` (a real, tracked file living
+outside every `AA4_SURFACE_PREFIXES` member -- this module's own G2-C3 docstring already names
+it as the contrasting Phase 7 adapter outside the AA4 surface), and asserts the REAL,
+un-forced `representation_reachable_from_aa4_governed_surface` -- called directly, never through
+a `_FACT_FUNCTIONS` outcome-forcing wrapper -- reports `NOT_SATISFIED` under that mutation,
+proving the `NOT_SATISFIED` branch this criterion's own fact function can produce is genuinely
+reachable from repository state, closing the tautology class CR-1 identified.
 
 **M18-14..M18-22 (kind "criterion", one per `RUNTIME_GAP_CRITERIA` entry, target
 `_FACT_FUNCTIONS`).** Measured directly this session: swapping the criterion's own bare module
@@ -419,6 +433,49 @@ def test_the_candidate_surface_membership_is_not_a_filename_heuristic() -> None:
     assert derived_paths == declared_paths, (derived_paths, declared_paths)
 
 
+# ---- C2. Discovery mutant (M18-28) -- 2026-09-13 code-review correction (CR-1) -------------------
+
+
+def _fake_discovery_returns_non_aa4_path(*, repository_root: Path) -> str | None:
+    """M18-28's replacement for `_discover_representation_combiner_path`: returns
+    `stream_adapter_aa4.py` unconditionally -- a real, tracked file living outside every
+    `AA4_SURFACE_PREFIXES` member (this module's own G2-C3 docstring already names it as the
+    contrasting Phase 7 adapter outside the AA4 surface) -- simulating a combining representation
+    that was discovered, or moved, outside the AA4 governed surface."""
+    return "src/hayes_verify/stream_adapter_aa4.py"
+
+
+def _kill_g2_c3_discovery_is_load_bearing() -> None:
+    """Kills M18-28. Calls `representation_reachable_from_aa4_governed_surface` directly -- never
+    through a `_FACT_FUNCTIONS` outcome-forcing wrapper (that is what M18-19 already does, and
+    what CR-1 found could never fail) -- and asserts it still reaches the recorded real outcome.
+    Unmutated this holds trivially (same real system). Under M18-28's mutation, the function's OWN
+    discovery step now returns a real path outside the AA4 surface, so the function's own
+    (previously impossible) NOT_SATISFIED branch fires for real, breaking this assertion -- proof
+    the fact function itself, not merely its forced outcome value, is load-bearing."""
+    result = g.representation_reachable_from_aa4_governed_surface(repository_root=REPO_ROOT)
+    recorded = _REAL_OUTCOME_BY_CRITERION["G2-C3"]
+    assert result["outcome"] == recorded, (
+        f"G2-C3 discovery: expected {recorded!r} (recorded real outcome), got "
+        f"{result['outcome']!r} -- facts={result['facts']!r}"
+    )
+
+
+def test_g2_c3_discovery_reports_not_satisfied_for_a_combiner_outside_the_aa4_surface() -> None:
+    """Green baseline plus a direct, non-mutated demonstration of M18-28's own killer logic: when
+    `_discover_representation_combiner_path`'s real return value is treated as a path outside the
+    AA4 surface, `representation_reachable_from_aa4_governed_surface` reports `NOT_SATISFIED` with
+    `facts["reachable"] is False` -- confirmed here directly against the mutated discovery output,
+    independent of `_kill_g2_c3_discovery_is_load_bearing`'s own before/after comparison."""
+    with apply_constant_mutant(
+        g, "_discover_representation_combiner_path", _fake_discovery_returns_non_aa4_path
+    ):
+        result = g.representation_reachable_from_aa4_governed_surface(repository_root=REPO_ROOT)
+    assert result["outcome"] == "NOT_SATISFIED", result
+    assert result["facts"]["path"] == "src/hayes_verify/stream_adapter_aa4.py", result
+    assert result["facts"]["reachable"] is False, result
+
+
 # ---- D. The combined registry -------------------------------------------------------------------
 
 _ORDERING_AND_ADMISSION_MUTANTS: Final[tuple[Mutant, ...]] = (
@@ -464,14 +521,33 @@ _ORDERING_AND_ADMISSION_MUTANTS: Final[tuple[Mutant, ...]] = (
     ),
 )
 
-_MUTANTS: Final[tuple[Mutant, ...]] = _CRITERION_MUTANTS + _ORDERING_AND_ADMISSION_MUTANTS
+# 2026-09-13 code-review correction (CR-1): proves representation_reachable_from_aa4_governed_
+# surface's (G2-C3) own FACT FUNCTION load-bearing, distinct from M18-19 (which only force-flips
+# the criterion's already-derived outcome value and could never have caught the pre-correction
+# hand-typed-literal tautology CR-1 found).
+_DISCOVERY_MUTANTS: Final[tuple[Mutant, ...]] = (
+    Mutant(
+        "M18-28",
+        "_discover_representation_combiner_path",
+        "forced to return stream_adapter_aa4.py -- a real file outside every AA4_SURFACE_PREFIXES "
+        "member -- simulating the combining representation discovered outside the AA4 surface",
+        "_kill_g2_c3_discovery_is_load_bearing",
+        "NOT_SATISFIED",
+        "discovery",
+    ),
+)
 
-assert tuple(mt.mutant_id for mt in _MUTANTS) == tuple(f"M18-{i:02d}" for i in range(14, 28)), (
+_MUTANTS: Final[tuple[Mutant, ...]] = (
+    _CRITERION_MUTANTS + _ORDERING_AND_ADMISSION_MUTANTS + _DISCOVERY_MUTANTS
+)
+
+assert tuple(mt.mutant_id for mt in _MUTANTS) == tuple(f"M18-{i:02d}" for i in range(14, 29)), (
     "_MUTANTS lost, gained, or reordered an entry"
 )
 assert sum(1 for mt in _MUTANTS if mt.kind == "criterion") == len(g.RUNTIME_GAP_CRITERIA)
 assert sum(1 for mt in _MUTANTS if mt.kind == "ordering") == 3
 assert sum(1 for mt in _MUTANTS if mt.kind == "admission") == 2
+assert sum(1 for mt in _MUTANTS if mt.kind == "discovery") == 1
 
 _REPLACEMENTS: Final[dict[str, object]] = {
     **_CRITERION_REPLACEMENTS,
@@ -480,6 +556,7 @@ _REPLACEMENTS: Final[dict[str, object]] = {
     "M18-25": _broken_none_before_some,
     "M18-26": _fake_eligibility_always_admits,
     "M18-27": _broken_filename_heuristic_surface,
+    "M18-28": _fake_discovery_returns_non_aa4_path,
 }
 assert set(_REPLACEMENTS) == {mt.mutant_id for mt in _MUTANTS}, (
     "_REPLACEMENTS drifted from _MUTANTS' id set"
@@ -492,6 +569,7 @@ _KILLERS: Final[dict[str, Callable[[], None]]] = {
     "M18-25": _kill_ordering_none_before_some,
     "M18-26": test_the_evidence_admission_gate_is_load_bearing,
     "M18-27": test_the_candidate_surface_membership_is_not_a_filename_heuristic,
+    "M18-28": _kill_g2_c3_discovery_is_load_bearing,
 }
 assert set(_KILLERS) == {mt.mutant_id for mt in _MUTANTS}, "_KILLERS drifted from _MUTANTS' id set"
 

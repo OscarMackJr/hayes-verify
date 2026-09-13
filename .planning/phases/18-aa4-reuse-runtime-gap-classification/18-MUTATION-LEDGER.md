@@ -124,6 +124,30 @@ Do not edit a row here without editing the matching Python entry, in either file
 | M18-25 | `ordering` | `derive_gap_status` | `SOME_SATISFIED (no not-empty check) checked before NONE_SATISFIED` | `_kill_ordering_none_before_some` | `SOME_SATISFIED` |
 | M18-26 | `admission` | `eligibility_authority_admission` | `admits any classification, widening the evidence admission gate` | `test_the_evidence_admission_gate_is_load_bearing` | `RuntimeGapMatrixRefusedError` |
 | M18-27 | `admission` | `derive_aa4_candidate_surface` | `membership decided by a bare *.candidate.json filename suffix` | `test_the_candidate_surface_membership_is_not_a_filename_heuristic` | `schemas/aa4_release_approver_authority.schema.json` |
+| M18-28 | `discovery` | `_discover_representation_combiner_path` | `forced to return stream_adapter_aa4.py -- a real file outside every AA4_SURFACE_PREFIXES member -- simulating the combining representation discovered outside the AA4 surface` | `_kill_g2_c3_discovery_is_load_bearing` | `NOT_SATISFIED` |
+
+### M18-28 -- the 2026-09-13 code-review correction (CR-1)
+
+`18-REVIEW.md`'s CR-1 found `representation_reachable_from_aa4_governed_surface` (G2-C3) hand-typed
+its carrier path as a literal, so `reachable` was fixed at author time and the criterion's own
+`NOT_SATISFIED` branch was unreachable by construction -- dead code the review brief specifically
+weights: a predicate input decorative rather than load-bearing. `M18-19` (declared by this same
+plan, above) does not catch this: it only force-flips the criterion's already-derived *outcome
+value* through `_FACT_FUNCTIONS`, and never asks whether the real fact function could produce that
+value on its own from repository state.
+
+The developer-authorized correction (2026-09-13) replaced the literal with
+`_discover_representation_combiner_path`, a genuine `os.walk`-based (`_walk_repository_files`,
+GC2-WR-03) search over every `.py` file under `src/hayes_verify` for a file whose own module body
+combines two or more `NamedTuple`-based typed-source classes -- the same structural question
+G2-C1/G2-C2 answer for the one file they check, asked here over the whole surface. `M18-28` swaps
+that discovery function for one that unconditionally returns `stream_adapter_aa4.py` -- a real,
+tracked file this module's own G2-C3 docstring already names as the contrasting Phase 7 adapter
+outside the AA4 surface -- and asserts the REAL `representation_reachable_from_aa4_governed_surface`
+(called directly, never through a `_FACT_FUNCTIONS` wrapper) now reports `NOT_SATISFIED`: the
+criterion's `NOT_SATISFIED` branch is genuinely reachable from repository state, closing the
+tautology class CR-1 identified. See `.planning/phases/18-aa4-reuse-runtime-gap-classification/
+18-RECONCILIATION-DECISIONS.md` for the full correction record.
 
 ### Why `_FACT_FUNCTIONS`, not each criterion's bare module attribute
 
@@ -231,3 +255,12 @@ authorized by that command's own fallback instruction.
 - **M18-15** (`G1-C2`): `observe_red('M18-15')` completes with no exception -- confirms the decorative finding above.
 - **M18-20** (`G3-C1`): `observe_red('M18-20')` completes with no exception -- confirms the decorative finding above.
 - **M18-21** (`G3-C2`): `observe_red('M18-21')` completes with no exception -- confirms the decorative finding above.
+
+## Observed RED -- M18-28 (2026-09-13 code-review correction, CR-1)
+
+Captured by running
+`./.venv/Scripts/python.exe -c "import sys; sys.path.insert(0,'tests'); import
+test_demo0_runtime_gap_matrix_mutation_kills as k; k.observe_red('M18-28')"`, traceback's final
+line pasted verbatim below:
+
+- **M18-28** (`_discover_representation_combiner_path` forced to a non-AA4 path): `AssertionError: G2-C3 discovery: expected 'SATISFIED' (recorded real outcome), got 'NOT_SATISFIED' -- facts={'path': 'src/hayes_verify/stream_adapter_aa4.py', 'reachable': False}`

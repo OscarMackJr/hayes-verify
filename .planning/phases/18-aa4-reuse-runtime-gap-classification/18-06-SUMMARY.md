@@ -305,3 +305,18 @@ None — no external service configuration required.
 ---
 *Phase: 18-aa4-reuse-runtime-gap-classification*
 *Completed: 2026-09-12*
+
+## Self-Check: PASSED
+
+- FOUND: `tests/test_demo0_runtime_gap_matrix_mutation_kills.py`
+- FOUND: `tests/test_demo0_runtime_gap_matrix_schema.py`
+- FOUND: `.planning/phases/18-aa4-reuse-runtime-gap-classification/18-06-SUMMARY.md`
+- FOUND commit: `5131c28ced` (Task 1)
+- FOUND commit: `bb35082a40` (Task 2)
+- FOUND commit: `2604c5a491` (this SUMMARY)
+- Re-ran acceptance criteria at self-check time: `CRITERION_MUTANTS True`, `ORDERING True`,
+  `ADMISSION True`, `KILLERS_OK True`; `CLEAN 0`, `RULING_REJECT True`, `ADMITTED_REJECT True`,
+  `CARDINALITY_REJECT True`; `git diff --quiet` over both schemas/both generated artifacts exits 0;
+  ledger `CR count 0` with all three required sections present; porcelain ` M` count is 7.
+- Re-ran the full close-out sweep (23 `tests/test_demo0_*.py` files + `test_portfolio_enforced_claim_gate.py`
+  + `test_lint_line_length_regression.py`): 788 passed, 0 failed.

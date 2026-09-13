@@ -318,3 +318,150 @@ disk).
 **Out of scope, left as disclosed debt.** `18-REVIEW.md`'s five Warnings and one Info are not
 addressed by this correction. `18-CHECKPOINT-D18-15.md`'s developer ruling was not touched,
 re-verified, or re-ruled.
+
+## WR correction -- structural fact extraction and the section C6 resolution (2026-09-13)
+
+Gap-closure work by plan `18-09`, closing `18-REVIEW.md`'s five Warnings (`WR-01`..`WR-05`), its
+one Info (`IN-01`), and the `18-CLOSE-MEASUREMENTS.md` section C6 `G2-C1` `reason`/`facts.
+combined_in` mismatch.
+
+**WR-01 -- a disclaiming docstring read as authorization evidence.**
+`_function_code_text_excluding_comments` stripped only `#`-comment tokens; a Python docstring is a
+`STRING` token, never stripped, so a function whose own docstring disclaimed doing an
+authorization check would still be read as evidence that it does. Renamed to
+`_function_code_text_excluding_comments_and_docstrings` and extended to also drop every
+docstring's own `STRING` token (the leading bare string statement of the segment's own function
+and of every nested function or class inside it), parsing the segment at its own indentation, with
+a leading-column-stripping retry for a nested definition's segment, and falling back to
+comment-only stripping (never raising) if both parse attempts fail. Enforced by
+`tests/test_demo0_runtime_gap_matrix.py::
+test_a_disclaiming_docstring_is_never_read_as_authorization_evidence`.
+
+**WR-02 -- a credential returned via a variable missed.** `launcher_produces_a_credential_or_
+token` only inspected an `ast.Return` node whose `.value` was itself an `ast.Dict` literal, so a
+function returning a credential dict built in a local variable was never visited. Added
+`_returned_credential_value_keys`, which resolves a bare `return <name>` back to any dict literal
+assigned to that name inside the same function, as well as any dict literal returned directly.
+Enforced by `tests/test_demo0_runtime_gap_matrix.py::
+test_a_credential_dict_returned_through_a_variable_is_detected`.
+
+**WR-03 -- a hand-typed pre-registration commit with no enforcing check.** The inline literal
+`"c548e0769c9b41b248b9d8ca5d4caabdc72bc8aa"` in the record assembly is now the module constant
+`CRITERIA_PRE_REGISTRATION_COMMIT`, verified against git, byte for byte, by
+`tests/test_demo0_runtime_gap_matrix.py::
+test_the_pre_registration_commit_carries_the_frozen_yardstick_byte_for_byte` -- resolving the
+commit through `demo0_git_reader.read_blob_bytes_at` (the sanctioned route inside the module
+family's own subprocess allowlist: `cat-file` is admitted, `log` is not) and comparing the `ast`
+source segments of `RUNTIME_GAP_CRITERIA`, `GAP_STATUS_RULE`, `GAP_STATUS_RULE_ARMS`,
+`GAP_STATUSES` and `RUNTIME_GAP_CRITERIA_DIGEST` against the current working file. This is also
+the executable enforcement of the phase's frozen-yardstick invariant.
+
+**WR-04 -- a same-named nested function accepted as collectable.** `_test_is_collectable` searched
+`ast.walk(tree)`, matching a `test`-kind citation's named test even when it existed only as a
+nested helper or a class method -- neither of which pytest would ever collect as
+`path::test_name`. Restricted the search to `tree.body` (module-level statements only), matching
+the function's own "top-level function" docstring language. Enforced by
+`tests/test_demo0_runtime_gap_matrix.py::test_only_a_top_level_test_function_is_collectable` and
+mutant `M18-33`.
+
+**WR-05 -- brittle whole-file substring/co-occurrence checks in G2-C1, G2-C2 and G3-C2.** All
+three decided their outcome via plain substring presence over the whole file's source text,
+despite their own docstrings describing structural tracing:
+
+- `representation_carries_two_or_more_typed_sources` (G2-C1) and `_combines_two_or_more_typed_
+  sources` (G2-C3's own discovery step) now share two new helpers, `_typed_source_classes` and
+  `_typed_sources_combined_in_function`: a typed-source class counts as combined only when
+  referenced by an `ast.Name` inside the function that is not part of an annotation subtree (every
+  parameter annotation, the return annotation, and every annotated-assignment annotation are
+  excluded), or when the function calls a same-module top-level function whose own return
+  annotation names it. G2-C1's `reason` string is now built from the measured `combined_in` list
+  rather than a hand-typed pair of names (this is also the section C6 resolution, below).
+- `representation_distinguishes_sources_by_type` (G2-C2) now checks `_exact_type_guarded_typed_
+  sources` (an `ast.Compare` with a single `Is` operator, a `type(...)` call on the left, and a
+  typed-source `ast.Name` comparator) against G2-C1's own `combined_in`, and `_combiner_output_
+  keys` (the frozenset of constant string keys of every dict literal inside the combiner) against
+  the declared `_G2_C2_REQUIRED_OUTPUT_KEYS` (`"binding"`, `"live_source"`).
+- `blocked_run_persistence_is_fail_closed` (G3-C2) now walks `seal_blocked_run`'s branch structure
+  via `_unpersisted_blocked_run_paths`, tracking the innermost enclosing branch statement list (the
+  `body` or `orelse` of an `ast.If`/`ast.Try`, or an `ast.ExceptHandler` body -- a loop or `with`
+  body inherits the enclosing branch rather than starting a new one) and recording a not-reached
+  gate-outcome assignment only when its own branch never calls the sealed-record sink
+  (`_call_record_sink`, a named module constant). The coarser rule of asking whether the whole
+  enclosing `if` statement reaches the sink -- which this plan's own pre-registered measurement
+  block recorded as wrong -- is not implemented: it would find the sink call sitting only in a
+  sibling branch (`if gate4_codes: ... else: sink_result = _call_record_sink(...)`) and wrongly
+  credit the `if gate4_codes:` branch.
+
+Enforced by `tests/test_demo0_runtime_gap_matrix.py::
+test_an_annotation_only_typed_source_is_not_counted_as_combined` and `test_a_branch_reaching_the_
+sink_is_not_an_unpersisted_path`, and by mutants `M18-31` (`_typed_sources_combined_in_function`)
+and `M18-32` (`_unpersisted_blocked_run_paths`).
+
+**IN-01 -- the duplicated `AA4_SURFACE_PREFIXES` tuple with no drift guard.** Both
+`demo0_runtime_gap_matrix.AA4_SURFACE_PREFIXES` and `demo0_component_reuse_matrix.AA4_SURFACE_
+PREFIXES` remain separately declared (deliberate, per the existing comment: avoiding a new
+cross-module import), but are now pinned equal by
+`tests/test_demo0_runtime_gap_matrix.py::
+test_the_aa4_surface_prefixes_match_the_component_reuse_matrix_module`, so a future edit to one
+cannot silently leave the other out of sync.
+
+**The systematic reachability proof.** `tests/test_demo0_runtime_gap_matrix.py::
+test_every_fact_function_reaches_its_opposite_outcome_on_a_counterfactual_tree` builds one scratch
+repository engineered to contradict every one of the nine declared criteria, and asserts each
+reaches a DIFFERENT outcome there than in the real repository -- the systematic form of the single
+check `M18-28` introduced, closing the class of defect CR-1 exposed for the other eight criteria.
+
+**Section C6's resolution, now true by construction.** `18-CLOSE-MEASUREMENTS.md` section C6 found
+`G2-C1`'s `reason` prose naming a different pair of combined typed sources than its own `facts.
+combined_in` field, and measured that the `reason` prose was the code-accurate reading. That
+measured resolution is now enforced structurally rather than held only by coincidence, because the
+`reason` string is generated from the same `combined_in` list the `facts` block carries -- proved
+non-vacuous by `test_the_combined_typed_sources_reason_names_exactly_its_own_facts` against a
+synthetic module whose combined pair differs from the real one.
+
+Before/after, measured both times:
+
+| | `G2-C1` `combined_in` | `G2-C1` `reason` names |
+|---|---|---|
+| Before (section C6's whole-segment substring scan) | `['EvidenceRequest', 'LiveEnvironmentSource']` | `EvidenceRequest`, `LiveEnvironmentSource` |
+| After (structural reference tracing) | `['FrozenTargetBinding', 'LiveEnvironmentSource']` | `FrozenTargetBinding`, `LiveEnvironmentSource` |
+
+`G2-C1`'s outcome (`SATISFIED`) and gap 2's status (`RESOLVED`/`ALL_SATISFIED`) are unaffected by
+this correction, exactly as section C6 itself measured: `len(combined_in) >= 2` held under both
+readings.
+
+**The three gap statuses, before and after, measured both times:**
+
+| gap_number | status (before) | status_arm (before) | status (after) | status_arm (after) |
+|---|---|---|---|---|
+| 1 | `PARTIALLY_RESOLVED` | `SOME_SATISFIED` | `PARTIALLY_RESOLVED` | `SOME_SATISFIED` |
+| 2 | `RESOLVED` | `ALL_SATISFIED` | `RESOLVED` | `ALL_SATISFIED` |
+| 3 | `PARTIALLY_RESOLVED` | `RULING_OPEN_CAPS_AT_PARTIAL` | `PARTIALLY_RESOLVED` | `RULING_OPEN_CAPS_AT_PARTIAL` |
+
+No gap status moved. `criteria_disagreements` stays `[]`.
+
+**Additional artifact fields changed, beyond this plan's own two-string prediction -- recorded,
+not silently accepted.** This plan's `<pre_registered_measurements>` predicted exactly two changed
+strings (`G2-C1`'s `reason` and `combined_in`). Re-deriving the artifact through its own writer
+changed two more fields, both a direct, intended consequence of WR-05's own action text rather than
+an unplanned drift:
+
+- `G2-C2`'s `reason` string, now describing the structural exact-type-guard-plus-output-key check
+  (`_exact_type_guarded_typed_sources` / `_combiner_output_keys`) instead of the prior whole-file
+  substring check -- `guards_present`/`separate_keys_present` and the outcome (`SATISFIED`) are
+  unchanged.
+- `G3-C2`'s `reason` string, now describing the branch-structure trace instead of the prior
+  substring/co-occurrence check, and its `facts` block gained a new `unpersisted_paths` array (the
+  three `{"variable", "line", "branch_line"}` records `_unpersisted_blocked_run_paths` returns) --
+  `unpersisted_paths_found` and the outcome (`NOT_SATISFIED`) are unchanged.
+
+Per this plan's own rule ("If a measured value disagrees with any prediction above, the
+measurement wins"), these two additional string changes are recorded here rather than reverted or
+hidden; no criterion outcome, gap status, or status arm moved because of them.
+
+**`RUNTIME_GAP_CRITERIA`, `GAP_STATUS_RULE`, `GAP_STATUS_RULE_ARMS`, `GAP_STATUSES` and
+`RUNTIME_GAP_CRITERIA_DIGEST` are byte-unchanged.** The yardstick projection SHA-256 still equals
+`14dbab78bd3ee3552fe34382a6b75e3eff9403c9897e6828efd329e549cd5131`, and `criteria_digest() ==
+RUNTIME_GAP_CRITERIA_DIGEST` holds. Neither the D18-15 nor the D4-15 record was touched, re-verified,
+or re-ruled: `git diff --quiet -- .planning/phases/18-aa4-reuse-runtime-gap-classification/
+18-CHECKPOINT-D18-15.md .planning/phases/04-run-orchestration/04-09-SUMMARY.md` exits 0.

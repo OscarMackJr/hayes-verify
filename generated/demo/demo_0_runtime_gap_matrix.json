@@ -281,7 +281,7 @@
           "criterion_id": "G2-C1",
           "question": "is there a representation carrying two or more distinct typed sources in one record or binding?",
           "outcome": "SATISFIED",
-          "reason": "build_ctrl039_runtime_binding combines ['EvidenceRequest', 'LiveEnvironmentSource'] -- a git-object-reconstructed frozen target binding and a live environment source -- into one returned governed record",
+          "reason": "build_ctrl039_runtime_binding combines ['FrozenTargetBinding', 'LiveEnvironmentSource'] -- measured by structural reference tracing (body references excluding annotation subtrees, plus one level of same-module callee return-annotation tracing), never a whole-segment substring scan",
           "citations": [
             {
               "kind": "artifact_path",
@@ -298,7 +298,7 @@
               "EvidenceRequest"
             ],
             "combined_in": [
-              "EvidenceRequest",
+              "FrozenTargetBinding",
               "LiveEnvironmentSource"
             ]
           }
@@ -307,7 +307,7 @@
           "criterion_id": "G2-C2",
           "question": "does it distinguish those sources by type rather than collapsing them?",
           "outcome": "SATISFIED",
-          "reason": "describe_frozen_target_binding and describe_live_environment_source each guard on exact type identity (`type(value) is FrozenTargetBinding` / `is LiveEnvironmentSource`), and the combining function's own envelope_detail keeps them under distinct keys ('binding', 'live_source') rather than merging them into one untyped value",
+          "reason": "every typed source G2-C1 found combined (['FrozenTargetBinding', 'LiveEnvironmentSource']) is guarded by an exact-type identity comparison (`type(value) is <TypedSource>`) somewhere in the module, and the combining function's own dict literals carry both declared output keys ['binding', 'live_source'] as distinct constant keys -- checked structurally, never asserted by free text",
           "citations": [
             {
               "kind": "artifact_path",
@@ -393,7 +393,7 @@
           "criterion_id": "G3-C2",
           "question": "is the persistence fail-closed, that is, is there any path on which a blocked run produces no record or an inferred pass?",
           "outcome": "NOT_SATISFIED",
-          "reason": "seal_blocked_run has reachable gate4/gate5 NOT_REACHED branches (a clock or provenance seam failure before any record is built; a schema-invalid record kept only in memory; a sink write failure) on which a non-PASS run produces no persisted sealed record -- persistence is honestly reported as not reached, but it is not unconditional",
+          "reason": "seal_blocked_run has reachable NOT_REACHED gate-outcome assignments (a clock or provenance seam failure before any record is built; a schema-invalid record kept only in memory; a sink write failure) whose own branch body never calls the sealed-record sink -- persistence is honestly reported as not reached, but it is not unconditional (structural branch tracing, never a whole-file substring scan)",
           "citations": [
             {
               "kind": "artifact_path",
@@ -404,7 +404,24 @@
             }
           ],
           "facts": {
-            "unpersisted_paths_found": true
+            "unpersisted_paths_found": true,
+            "unpersisted_paths": [
+              {
+                "variable": "gate4_outcome_value",
+                "line": 1113,
+                "branch_line": 1106
+              },
+              {
+                "variable": "gate5_outcome_value",
+                "line": 1117,
+                "branch_line": 1106
+              },
+              {
+                "variable": "gate5_outcome_value",
+                "line": 1199,
+                "branch_line": 1196
+              }
+            ]
           }
         },
         {

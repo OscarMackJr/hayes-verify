@@ -309,3 +309,79 @@ line pasted verbatim below.
 
 - **M18-29**: `AssertionError: expected 3 carrier_facts entries, got ({'path': 'src/hayes_verify/evaluator_families/github_branch_policy.py', 'classification': 'CANDIDATE', 'authority_admitted': False, 'aa4_governed_surface': False},)`
 - **M18-30**: `AssertionError: expected BLOCKED_PENDING_AUTHORITY, got {'classification': 'REUSE_AS_IS', 'arm': 'UNMODIFIED_AGAINST_NON_AA4_TARGET', 'rationale': 'no authority block, reuse-context relevant, a real carrier, not design-value-only, not hard-bound to the frozen target'}`
+
+## Fact-function extraction (plan 18-09)
+
+`18-REVIEW.md`'s WR-01, WR-02, WR-04 and WR-05 found `demo0_runtime_gap_matrix.py`'s G1-C1, G1-C2,
+G3-C2 fact functions and its `_test_is_collectable` helper deciding their answer via brittle
+whole-file substring/co-occurrence heuristics despite their own docstrings describing structural
+tracing -- each was a future silent false-favourable, not a defect that mis-fired against the
+measured tree today. Plan 18-09 replaced all of them with genuine `ast` structural extractors.
+Three new mutants, `M18-31`..`M18-33`, continuing the phase-wide id namespace from plan 18-08's
+`M18-30` (this file's own namespace continues from plan 18-06's `M18-28`; `M18-29`/`M18-30` belong
+to the component reuse matrix's own mutation-kill file).
+
+| id | kind | target | mutation | killer | message substring |
+|----|------|--------|----------|--------|--------------------|
+| M18-31 | `fact_function` | `_typed_sources_combined_in_function` | `replaced by one returning a single fabricated class name, never tracing references` | `_kill_m18_31_the_typed_source_extraction_is_load_bearing` | `G2-C1` |
+| M18-32 | `fact_function` | `_unpersisted_blocked_run_paths` | `replaced by one returning an empty tuple unconditionally` | `_kill_m18_32_the_unpersisted_path_scan_is_load_bearing` | `G3-C2` |
+| M18-33 | `fact_function` | `_test_is_collectable` | `replaced by one returning True unconditionally, regardless of nesting` | `_kill_m18_33_only_a_top_level_test_is_collectable` | `_test_is_collectable` |
+
+### What each mutant simulates
+
+The class of defect these three close is exactly the one the outcome-forcing criterion mutants
+(`M18-14`..`M18-22`) can never prove: those mutants force a criterion's already-derived *outcome
+value* through `_FACT_FUNCTIONS` and ask only whether the gap's status moves, never whether the
+real fact-deriving *function itself* can produce anything other than its current answer from real
+repository facts -- the same gap CR-1's `M18-28` closed for G2-C3's discovery step, extended here
+to the three remaining unsound extractors WR-01/WR-02/WR-04/WR-05 replaced.
+
+- **M18-31** swaps `_typed_sources_combined_in_function` (G2-C1's own structural reference tracer,
+  also reused by G2-C2 and by G2-C3's own `_combines_two_or_more_typed_sources` discovery step)
+  for one that always returns a single fabricated class name, never genuinely tracing references.
+  Its killer calls the REAL `representation_carries_two_or_more_typed_sources` (G2-C1) directly --
+  never through a `_FACT_FUNCTIONS` wrapper -- and asserts the outcome still equals the recorded
+  real `SATISFIED`; under the mutation, `len(combined_in) >= 2` can never hold, and the real
+  outcome genuinely flips to `NOT_SATISFIED`.
+- **M18-32** swaps `_unpersisted_blocked_run_paths` (G3-C2's own branch-structure tracer) for one
+  that always returns an empty tuple. Its killer calls the REAL `blocked_run_persistence_is_fail_
+  closed` (G3-C2) directly and asserts the outcome still equals the recorded real `NOT_SATISFIED`;
+  under the mutation, the criterion wrongly flips to `SATISFIED`.
+- **M18-33** swaps `_test_is_collectable` (WR-04's own top-level-only search, and the D18-13
+  guarantee every `test`-kind citation depends on) for one that reports collectable
+  unconditionally. Its killer writes a throwaway module into a directory obtained from `tempfile`
+  (never the pytest temporary-directory fixture, whose base is pinned repository-wide) containing
+  the target test name only as a nested definition, and asserts the REAL `_test_is_collectable`
+  reports it not collectable; under the mutation, it wrongly reports collectable.
+
+### Observed RED
+
+Captured by running
+`./.venv/Scripts/python.exe -c "import sys; sys.path.insert(0,'tests'); import
+test_demo0_runtime_gap_matrix_mutation_kills as k; k.observe_red('<id>')"`, traceback's final line
+pasted verbatim below.
+
+- **M18-31**: `AssertionError: G2-C1: expected 'SATISFIED' (recorded real outcome), got 'NOT_SATISFIED' -- facts={'typed_source_classes': ['FrozenTargetBinding', 'LiveEnvironmentSource', 'EvidenceRequest'], 'combined_in': ['FABRICATED_TYPED_SOURCE']}`
+- **M18-32**: `AssertionError: G3-C2: expected 'NOT_SATISFIED' (recorded real outcome), got 'SATISFIED' -- facts={'unpersisted_paths_found': False, 'unpersisted_paths': []}`
+- **M18-33**: `AssertionError: _test_is_collectable: expected False for a nested-only definition, got True`
+
+### Branch reachability across all nine criteria
+
+Proved by one named counterfactual-tree test,
+`tests/test_demo0_runtime_gap_matrix.py::
+test_every_fact_function_reaches_its_opposite_outcome_on_a_counterfactual_tree` -- the systematic
+form of the single check `M18-28` introduced: every criterion's other branch is reachable from
+repository state, not merely from a forced outcome value. First column is a criterion id, never an
+`M18-` id, so the ledger row parser above does not pick up this table.
+
+| criterion | real outcome | counterfactual outcome | proving test |
+|---|---|---|---|
+| G1-C1 | `NOT_SATISFIED` | `SATISFIED` | `test_every_fact_function_reaches_its_opposite_outcome_on_a_counterfactual_tree` |
+| G1-C2 | `NOT_SATISFIED` | `SATISFIED` | `test_every_fact_function_reaches_its_opposite_outcome_on_a_counterfactual_tree` |
+| G1-C3 | `SATISFIED` | `NOT_SATISFIED` | `test_every_fact_function_reaches_its_opposite_outcome_on_a_counterfactual_tree` |
+| G2-C1 | `SATISFIED` | `NOT_SATISFIED` | `test_every_fact_function_reaches_its_opposite_outcome_on_a_counterfactual_tree` |
+| G2-C2 | `SATISFIED` | `NOT_SATISFIED` | `test_every_fact_function_reaches_its_opposite_outcome_on_a_counterfactual_tree` |
+| G2-C3 | `SATISFIED` | `NOT_SATISFIED` | `test_every_fact_function_reaches_its_opposite_outcome_on_a_counterfactual_tree` |
+| G3-C1 | `SATISFIED` | `NOT_SATISFIED` | `test_every_fact_function_reaches_its_opposite_outcome_on_a_counterfactual_tree` |
+| G3-C2 | `NOT_SATISFIED` | `SATISFIED` | `test_every_fact_function_reaches_its_opposite_outcome_on_a_counterfactual_tree` |
+| G3-C3 | `OPEN_PENDING_UNPERFORMED_RULING` | `NOT_SATISFIED` | `test_every_fact_function_reaches_its_opposite_outcome_on_a_counterfactual_tree` |

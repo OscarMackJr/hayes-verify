@@ -592,10 +592,10 @@ _D4_15_CHECKPOINT_TEST_REF: Final[str] = (
 # GAP_STATUS_RULE_ARMS, GAP_STATUSES and RUNTIME_GAP_CRITERIA_DIGEST -- a frozen constant, never
 # derived at build time (the module family's own subprocess allowlist admits `cat-file`, not
 # `log`, and a build-time derivation would make the artifact depend on git history being
-# present). Verified against git, byte for byte, by
-# test_the_pre_registration_commit_carries_the_frozen_yardstick_byte_for_byte in
-# tests/test_demo0_runtime_gap_matrix.py (added by plan 18-09's Task 2) -- that test is this
-# constant's executable enforcement, and the frozen-yardstick invariant's, at once.
+# present). Its resolved git blob and the current working file's own five declarations are
+# compared byte for byte by
+# tests/test_demo0_runtime_gap_matrix.py::test_the_pre_registration_commit_carries_the_frozen_
+# yardstick_byte_for_byte (added by plan 18-09's Task 2), the phase's own frozen-yardstick check.
 CRITERIA_PRE_REGISTRATION_COMMIT: Final[str] = "c548e0769c9b41b248b9d8ca5d4caabdc72bc8aa"
 
 # The keys a returned dict literal in aa4_github_app_launcher.py would have to carry to be read as

@@ -2,10 +2,21 @@
 arm ordering, the `evidence` admission gate and the AA4 candidate-surface membership rule are
 load-bearing (Phase 18 plan 18-06, D18-11 step 3, D18-12, D18-13, D18-15, T-18-57..T-18-66).
 
-Fifteen named mutants, continuing plan 18-02's `M18-` id namespace from `M18-14`. Reproduces plan
+Eighteen named mutants, continuing plan 18-02's `M18-` id namespace from `M18-14`. Reproduces plan
 18-02's harness shape fresh (`tests/test_demo0_component_reuse_matrix_mutation_kills.py` -- a frozen
 `Mutant` dataclass, `apply_constant_mutant` restoring in a `finally`, a parsed-and-pinned Markdown
 ledger, an `observe_red` one-liner helper) -- never imported, per this plan's own interfaces note.
+
+**M18-31, M18-32, M18-33 (kind "fact_function", plan 18-09's own gap-closure correction).**
+`18-REVIEW.md`'s warnings found `representation_carries_two_or_more_typed_sources` (G2-C1),
+`blocked_run_persistence_is_fail_closed` (G3-C2) and `_test_is_collectable` used brittle
+whole-file substring/co-occurrence heuristics despite their own docstrings describing structural
+tracing. Plan 18-09 replaced all three with genuine `ast` structural extractors
+(`_typed_sources_combined_in_function`, `_unpersisted_blocked_run_paths`, and a `tree.body`-only
+search respectively); these three mutants swap the NEW extractor itself -- never a criterion's
+already-derived outcome value, the class of defect `M18-14`..`M18-22` can never prove -- and each
+killer calls the REAL fact function or extractor directly, exactly as `_kill_g2_c3_discovery_is_
+load_bearing` (`M18-28`) does.
 
 **M18-28 (kind "discovery", target `_discover_representation_combiner_path`), added by the
 2026-09-13 code-review correction (CR-1).** M18-14..M18-27 all pre-date the fix to
@@ -103,6 +114,8 @@ from __future__ import annotations
 import contextlib
 import json
 import re
+import shutil
+import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -476,6 +489,107 @@ def test_g2_c3_discovery_reports_not_satisfied_for_a_combiner_outside_the_aa4_su
     assert result["facts"]["reachable"] is False, result
 
 
+# ---- C2. Fact-function mutants (M18-31, M18-32, M18-33) -- plan 18-09's own gap-closure ----------
+
+
+def _fake_typed_source_extraction_single_class(*_args: object, **_kwargs: object) -> tuple[str]:
+    """M18-31's replacement for `_typed_sources_combined_in_function`: always returns a single
+    fabricated class name, never genuinely tracing references -- simulating a defect where the
+    real structural extraction is never consulted."""
+    return ("FABRICATED_TYPED_SOURCE",)
+
+
+def _kill_m18_31_the_typed_source_extraction_is_load_bearing() -> None:
+    """Kills M18-31. Calls the REAL `representation_carries_two_or_more_typed_sources` (G2-C1)
+    directly -- never through a `_FACT_FUNCTIONS` outcome-forcing wrapper -- and asserts its
+    outcome still equals the recorded real outcome. Under M18-31's mutation, the extraction always
+    reports a single fabricated class, so `len(combined_in) >= 2` can never hold and the real
+    outcome flips to NOT_SATISFIED, breaking this assertion -- proof the extraction itself, not
+    merely a forced outcome value, is load-bearing."""
+    result = g.representation_carries_two_or_more_typed_sources(repository_root=REPO_ROOT)
+    recorded = _REAL_OUTCOME_BY_CRITERION["G2-C1"]
+    assert result["outcome"] == recorded, (
+        f"G2-C1: expected {recorded!r} (recorded real outcome), got {result['outcome']!r} -- "
+        f"facts={result['facts']!r}"
+    )
+
+
+def _fake_unpersisted_paths_empty(_source: str) -> tuple[dict, ...]:
+    """M18-32's replacement for `_unpersisted_blocked_run_paths`: always returns an empty tuple,
+    simulating a defect where the real branch-structure scan is never consulted."""
+    return ()
+
+
+def _kill_m18_32_the_unpersisted_path_scan_is_load_bearing() -> None:
+    """Kills M18-32. Calls the REAL `blocked_run_persistence_is_fail_closed` (G3-C2) directly and
+    asserts its outcome still equals the recorded real outcome. Under M18-32's mutation, the scan
+    always reports no unpersisted paths, so the criterion would wrongly flip to SATISFIED,
+    breaking this assertion."""
+    result = g.blocked_run_persistence_is_fail_closed(repository_root=REPO_ROOT)
+    recorded = _REAL_OUTCOME_BY_CRITERION["G3-C2"]
+    assert result["outcome"] == recorded, (
+        f"G3-C2: expected {recorded!r} (recorded real outcome), got {result['outcome']!r} -- "
+        f"facts={result['facts']!r}"
+    )
+
+
+def _fake_test_is_collectable_always_true(_test_file: Path, _test_name: str) -> bool:
+    """M18-33's replacement for `_test_is_collectable`: reports collectable unconditionally,
+    regardless of nesting -- simulating the pre-WR-04 `ast.walk` over-match."""
+    return True
+
+
+def _kill_m18_33_only_a_top_level_test_is_collectable() -> None:
+    """Kills M18-33. Writes a throwaway module into a directory obtained from `tempfile` (never
+    the pytest temporary-directory fixture, whose base is pinned repository-wide) containing the
+    target test name only as a nested definition, and asserts the REAL `_test_is_collectable`
+    reports it not collectable."""
+    scratch_dir = Path(tempfile.mkdtemp(prefix="m18-33-"))
+    try:
+        module_path = scratch_dir / "test_nested_only.py"
+        module_path.write_text(
+            "def outer():\n"
+            "    def test_nested_case():\n"
+            "        pass\n"
+            "    return test_nested_case\n",
+            encoding="utf-8",
+        )
+        result = g._test_is_collectable(module_path, "test_nested_case")
+        assert result is False, (
+            f"_test_is_collectable: expected False for a nested-only definition, got {result!r}"
+        )
+    finally:
+        shutil.rmtree(scratch_dir, ignore_errors=True)
+
+
+_FACT_FUNCTION_MUTANTS: Final[tuple[Mutant, ...]] = (
+    Mutant(
+        "M18-31",
+        "_typed_sources_combined_in_function",
+        "replaced by one returning a single fabricated class name, never tracing references",
+        "_kill_m18_31_the_typed_source_extraction_is_load_bearing",
+        "G2-C1",
+        "fact_function",
+    ),
+    Mutant(
+        "M18-32",
+        "_unpersisted_blocked_run_paths",
+        "replaced by one returning an empty tuple unconditionally",
+        "_kill_m18_32_the_unpersisted_path_scan_is_load_bearing",
+        "G3-C2",
+        "fact_function",
+    ),
+    Mutant(
+        "M18-33",
+        "_test_is_collectable",
+        "replaced by one returning True unconditionally, regardless of nesting",
+        "_kill_m18_33_only_a_top_level_test_is_collectable",
+        "_test_is_collectable",
+        "fact_function",
+    ),
+)
+
+
 # ---- D. The combined registry -------------------------------------------------------------------
 
 _ORDERING_AND_ADMISSION_MUTANTS: Final[tuple[Mutant, ...]] = (
@@ -538,16 +652,24 @@ _DISCOVERY_MUTANTS: Final[tuple[Mutant, ...]] = (
 )
 
 _MUTANTS: Final[tuple[Mutant, ...]] = (
-    _CRITERION_MUTANTS + _ORDERING_AND_ADMISSION_MUTANTS + _DISCOVERY_MUTANTS
+    _CRITERION_MUTANTS
+    + _ORDERING_AND_ADMISSION_MUTANTS
+    + _DISCOVERY_MUTANTS
+    + _FACT_FUNCTION_MUTANTS
 )
 
-assert tuple(mt.mutant_id for mt in _MUTANTS) == tuple(f"M18-{i:02d}" for i in range(14, 29)), (
+assert tuple(mt.mutant_id for mt in _MUTANTS) == tuple(
+    f"M18-{i:02d}" for i in (*range(14, 29), *range(31, 34))
+), (
+    # M18-29/M18-30 belong to the component reuse matrix's own mutation-kill file (plan 18-08);
+    # this file's own id sequence continues M18-14..M18-33, skipping only that pair.
     "_MUTANTS lost, gained, or reordered an entry"
 )
 assert sum(1 for mt in _MUTANTS if mt.kind == "criterion") == len(g.RUNTIME_GAP_CRITERIA)
 assert sum(1 for mt in _MUTANTS if mt.kind == "ordering") == 3
 assert sum(1 for mt in _MUTANTS if mt.kind == "admission") == 2
 assert sum(1 for mt in _MUTANTS if mt.kind == "discovery") == 1
+assert sum(1 for mt in _MUTANTS if mt.kind == "fact_function") == 3
 
 _REPLACEMENTS: Final[dict[str, object]] = {
     **_CRITERION_REPLACEMENTS,
@@ -557,6 +679,9 @@ _REPLACEMENTS: Final[dict[str, object]] = {
     "M18-26": _fake_eligibility_always_admits,
     "M18-27": _broken_filename_heuristic_surface,
     "M18-28": _fake_discovery_returns_non_aa4_path,
+    "M18-31": _fake_typed_source_extraction_single_class,
+    "M18-32": _fake_unpersisted_paths_empty,
+    "M18-33": _fake_test_is_collectable_always_true,
 }
 assert set(_REPLACEMENTS) == {mt.mutant_id for mt in _MUTANTS}, (
     "_REPLACEMENTS drifted from _MUTANTS' id set"
@@ -570,6 +695,9 @@ _KILLERS: Final[dict[str, Callable[[], None]]] = {
     "M18-26": test_the_evidence_admission_gate_is_load_bearing,
     "M18-27": test_the_candidate_surface_membership_is_not_a_filename_heuristic,
     "M18-28": _kill_g2_c3_discovery_is_load_bearing,
+    "M18-31": _kill_m18_31_the_typed_source_extraction_is_load_bearing,
+    "M18-32": _kill_m18_32_the_unpersisted_path_scan_is_load_bearing,
+    "M18-33": _kill_m18_33_only_a_top_level_test_is_collectable,
 }
 assert set(_KILLERS) == {mt.mutant_id for mt in _MUTANTS}, "_KILLERS drifted from _MUTANTS' id set"
 

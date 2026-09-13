@@ -994,6 +994,48 @@ def test_an_annotation_only_typed_source_is_not_counted_as_combined() -> None:
     assert combined_in == ("SourceB",)
 
 
+def test_a_discarded_call_result_is_not_counted_as_combined() -> None:
+    """Closes GC-WR-02 (G2-C1/G2-C2's shared logic, also used by G2-C3's discovery step).
+    `_typed_sources_combined_in_function` previously credited a same-module callee's
+    return-annotation class whenever the callee was merely CALLED, never checking that the call's
+    result was captured, inspected, or combined with anything. A bare expression statement
+    `make_c()` whose result is discarded must not credit `SourceC`; the same call, captured by an
+    assignment, must. `SourceA` is referenced directly in the body (not via the callee-indirection
+    path this test targets) so both directions can be asserted against the same fixed baseline."""
+    discarding_source = (
+        "from typing import NamedTuple\n\n"
+        "class SourceA(NamedTuple):\n"
+        "    value: str\n\n"
+        "class SourceC(NamedTuple):\n"
+        "    value: str\n\n"
+        "def make_c() -> SourceC:\n"
+        "    return SourceC(value='x')\n\n"
+        "def combiner():\n"
+        "    exact_type_check = SourceA\n"
+        "    make_c()\n"
+        "    return exact_type_check\n"
+    )
+    tree = ast.parse(discarding_source)
+    typed_source_classes = m._typed_source_classes(tree)
+    assert typed_source_classes == ("SourceA", "SourceC")
+    module_functions = m._module_top_level_functions(tree)
+    combiner = module_functions["combiner"]
+    combined_in = m._typed_sources_combined_in_function(
+        combiner, typed_source_classes, module_functions
+    )
+    assert combined_in == ("SourceA",)
+
+    capturing_source = discarding_source.replace("    make_c()\n", "    captured = make_c()\n")
+    tree2 = ast.parse(capturing_source)
+    typed_source_classes2 = m._typed_source_classes(tree2)
+    module_functions2 = m._module_top_level_functions(tree2)
+    combiner2 = module_functions2["combiner"]
+    combined_in2 = m._typed_sources_combined_in_function(
+        combiner2, typed_source_classes2, module_functions2
+    )
+    assert combined_in2 == ("SourceA", "SourceC")
+
+
 def test_a_branch_reaching_the_sink_is_not_an_unpersisted_path() -> None:
     """Closes WR-05 (G3-C2). A synthetic `seal_blocked_run` whose every not-reached assignment
     shares its own branch body with a sink call yields no records; moving the sink call into the

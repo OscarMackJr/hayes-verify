@@ -1107,6 +1107,35 @@ def _annotation_names_class(annotation: ast.AST | None, class_name: str) -> bool
     )
 
 
+def _used_call_result_node_ids(func: ast.FunctionDef | ast.AsyncFunctionDef) -> frozenset[int]:
+    """`id()` of every `ast.Call` node inside `func` whose result is genuinely used (GC-WR-02): the
+    value of an `ast.Assign`/`ast.AnnAssign`, an `ast.Return` value, a positional or keyword
+    argument to another call, or an element of a `List`/`Tuple`/`Set`/`Dict` literal. A bare
+    expression statement `helper()` whose result is discarded is never marked -- only the call
+    node reachable from one of these specific "the value is held onto" positions is."""
+    used: set[int] = set()
+
+    def _mark_if_call(node: ast.AST | None) -> None:
+        if isinstance(node, ast.Call):
+            used.add(id(node))
+
+    for node in ast.walk(func):
+        if isinstance(node, (ast.Assign, ast.AnnAssign, ast.Return)):
+            _mark_if_call(node.value)
+        elif isinstance(node, ast.Call):
+            for arg in node.args:
+                _mark_if_call(arg)
+            for keyword in node.keywords:
+                _mark_if_call(keyword.value)
+        elif isinstance(node, (ast.List, ast.Tuple, ast.Set)):
+            for elt in node.elts:
+                _mark_if_call(elt)
+        elif isinstance(node, ast.Dict):
+            for value in node.values:
+                _mark_if_call(value)
+    return frozenset(used)
+
+
 def _typed_sources_combined_in_function(
     func: ast.FunctionDef | ast.AsyncFunctionDef,
     typed_source_classes: tuple[str, ...],
@@ -1116,8 +1145,14 @@ def _typed_sources_combined_in_function(
     class counts when it is referenced by an `ast.Name` inside `func` that is not part of an
     annotation subtree (every parameter annotation, the return annotation, and every
     annotated-assignment annotation are excluded), OR when `func` calls a same-module top-level
-    function (`module_functions`) whose own return annotation names it -- one level of indirection,
-    not a transitive closure. A parameter- or return-annotation-only mention is never counted."""
+    function (`module_functions`) whose own return annotation names it AND whose call's result is
+    genuinely used (GC-WR-02: the value of an assignment, a return, a call argument, or a
+    container/keyword element -- `_used_call_result_node_ids`) -- one level of indirection, not a
+    transitive closure. A parameter- or return-annotation-only mention is never counted, and a
+    callee call whose result is invoked only for a side effect and discarded is never counted
+    either: crediting a class merely because its accessor was *called*, without the caller ever
+    holding or inspecting the returned value, would overcount "combines two or more typed
+    sources"."""
     excluded_ids = _annotation_subtree_node_ids(func)
     body_names = {
         node.id
@@ -1126,10 +1161,13 @@ def _typed_sources_combined_in_function(
     }
     combined = {name for name in typed_source_classes if name in body_names}
 
+    used_call_ids = _used_call_result_node_ids(func)
     called_names = {
         node.func.id
         for node in ast.walk(func)
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and id(node) in used_call_ids
     }
     for callee_name in called_names:
         callee = module_functions.get(callee_name)

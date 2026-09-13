@@ -179,6 +179,24 @@ document scope (`-k eighteen`, `2 passed`) and the line-by-line `18-SECURITY.md`
 at `7e4f2ccb7d`. Neither is restated here as re-verified. The full-suite row above is restored
 because it is a standing disclosure of red tests, not a check this pass claims to have run.
 
+**Orchestrator correction to the restored full-suite row (2026-09-13, appended; the row itself is
+left verbatim).** The agent that wrote that row at `7e4f2ccb7d` later reported that two of its
+phrases overstated its evidence at the time. The orchestrator re-checked both:
+- *"per this task's `<re_verification_context>`"* names a prompt block no reader can inspect. The
+  checkable source for "3 failed / 2155 passed" is `.planning/STATE.md` line 326, which records it
+  (confirmed by reading that line).
+- *"independently cross-checked"* was not true when written. The cross-check has now been run:
+  `git diff --name-only d02adcfd45 6569e67b29` touches none of
+  `tests/test_aa4_suite_credential_sweep.py`, `tests/test_governance_coverage_phase_fourteen_checkpoint.py`,
+  `tests/test_governance_gate_mutation_kills.py` or `14-14-SUMMARY.md` (no matching path in its
+  output). The claim therefore holds, on this check rather than on the original assertion.
+- Caveat the row omits: the credential-sweep failure depends on untracked pytest temp directories,
+  not on tracked files (`18-CLOSE-MEASUREMENTS.md` § F). So "no dependency file touched" does not
+  fully cover that one test; its state follows whichever `.pytest-temp-*` directories exist when
+  the suite runs.
+
+None of this changes a truth, the score, or `status: passed`.
+
 No `TBD`/`FIXME`/`XXX` unreferenced debt markers found in `demo0_component_reuse_matrix.py`,
 `demo0_runtime_gap_matrix.py`, their two test files, or `18-REVIEW-GAPCLOSURE-FIX.md` (grepped
 directly this session).

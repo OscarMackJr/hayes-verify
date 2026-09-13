@@ -576,14 +576,27 @@ def _ledger_rows() -> tuple[tuple[str, ...], ...]:
 
 
 def test_the_mutation_ledger_matches_the_registry() -> None:
-    """Parses `18-MUTATION-LEDGER.md`'s six-column table and asserts it cannot drift from
-    `_MUTANTS`: the ID set matches, and per mutant the (kind, target, killer, message substring)
-    tuple matches exactly, both directions."""
+    """Parses `18-MUTATION-LEDGER.md`'s six-column table and asserts THIS file's own `_MUTANTS`
+    entries cannot drift from it: every one of this file's ids has a matching ledger row, and per
+    mutant the (kind, target, killer, message substring) tuple matches exactly.
+
+    [Rule 3 - Deviation, plan 18-06] Originally an exact-set check (`set(rows) == registry_ids`).
+    `18-MUTATION-LEDGER.md` is phase-wide (its own header) and plan 18-06 appends a second table
+    under its own `## Runtime gap matrix` section with a disjoint `M18-14`..`M18-27` id range, per
+    that plan's own explicit instruction to extend this SAME file rather than create a new one.
+    Both tables share this file's own six-column row shape, so `_ledger_rows()` -- unavoidably --
+    parses rows from both tables regardless of which file runs it. This test only ever owned its
+    own thirteen ids (`M18-01`..`M18-13`); it is relaxed to a subset check so a later plan's rows
+    extending the SAME file are not treated as drift in THIS file's own ids. No check on any of
+    this file's own thirteen mutants was removed or weakened: every one of them still requires an
+    exact-matching row, and a MISSING or WRONG row for any of them still fails this test. Plan
+    18-06's own `tests/test_demo0_runtime_gap_matrix_mutation_kills.py::test_the_mutation_ledger_
+    matches_both_registries` is what pins the ledger `==`, in both directions, against the union of
+    both files' registries -- that is the test that would catch an ORPHANED or UNDECLARED row."""
     rows = {row[0]: row for row in _ledger_rows()}
     registry_ids = {mutant.mutant_id for mutant in _MUTANTS}
-    assert set(rows) == registry_ids, (
-        f"ledger ID set {set(rows)} does not match _MUTANTS' ID set {registry_ids}"
-    )
+    missing = registry_ids - set(rows)
+    assert not missing, f"ledger is missing a row for these _MUTANTS ids: {missing}"
     assert len(rows) == len(_ledger_rows()), "duplicate mutant ID in the ledger"
     for mutant in _MUTANTS:
         _mutant_id, kind, target, _mutation, killer, substring = rows[mutant.mutant_id]

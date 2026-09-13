@@ -98,3 +98,136 @@ provably-empty partition. The copy-and-scope descendants (`aa4_git_object_provid
 `stream_git_object_provider.py` -> `demo0_git_reader.py`) and the Phase 7 stream adapters over
 parts of the AA4 surface do not supersede their ancestors: supersession (D18-08) requires a
 published artifact that genuinely retires the ancestor, and none does.
+
+## Runtime gap matrix
+
+Phase 18 plan 06 (D18-11 step 3, D18-12, D18-13, D18-15). Fourteen mutants, `M18-14`..`M18-27`,
+continuing the phase-wide id namespace from plan 18-02's `M18-13`. Pinned by
+`tests/test_demo0_runtime_gap_matrix_mutation_kills.py::test_the_mutation_ledger_matches_both_registries`,
+which parses this WHOLE file's rows (both tables) and asserts them `==`, in both directions,
+against the union of plan 18-02's own `_MUTANTS` registry and this file's own `_MUTANTS` registry.
+Do not edit a row here without editing the matching Python entry, in either file.
+
+| id | kind | target | mutation | killer | message substring |
+|----|------|--------|----------|--------|--------------------|
+| M18-14 | `criterion` | `_FACT_FUNCTIONS` | `G1-C1: NOT_SATISFIED -> SATISFIED (forced)` | `_kill_g1_c1` | `G1-C1` (UNKILLED -- decorative, see below) |
+| M18-15 | `criterion` | `_FACT_FUNCTIONS` | `G1-C2: NOT_SATISFIED -> SATISFIED (forced)` | `_kill_g1_c2` | `G1-C2` (UNKILLED -- decorative, see below) |
+| M18-16 | `criterion` | `_FACT_FUNCTIONS` | `G1-C3: SATISFIED -> NOT_SATISFIED (forced)` | `_kill_g1_c3` | `G1-C3` |
+| M18-17 | `criterion` | `_FACT_FUNCTIONS` | `G2-C1: SATISFIED -> NOT_SATISFIED (forced)` | `_kill_g2_c1` | `G2-C1` |
+| M18-18 | `criterion` | `_FACT_FUNCTIONS` | `G2-C2: SATISFIED -> NOT_SATISFIED (forced)` | `_kill_g2_c2` | `G2-C2` |
+| M18-19 | `criterion` | `_FACT_FUNCTIONS` | `G2-C3: SATISFIED -> NOT_SATISFIED (forced)` | `_kill_g2_c3` | `G2-C3` |
+| M18-20 | `criterion` | `_FACT_FUNCTIONS` | `G3-C1: SATISFIED -> NOT_SATISFIED (forced)` | `_kill_g3_c1` | `G3-C1` (UNKILLED -- decorative, see below) |
+| M18-21 | `criterion` | `_FACT_FUNCTIONS` | `G3-C2: NOT_SATISFIED -> SATISFIED (forced)` | `_kill_g3_c2` | `G3-C2` (UNKILLED -- decorative, see below) |
+| M18-22 | `criterion` | `_FACT_FUNCTIONS` | `G3-C3: OPEN_PENDING_UNPERFORMED_RULING -> SATISFIED (forced)` | `_kill_g3_c3` | `G3-C3` |
+| M18-23 | `ordering` | `derive_gap_status` | `ALL_SATISFIED (no-failures) checked before RULING_OPEN_CAPS_AT_PARTIAL` | `test_the_unperformed_ruling_cap_is_load_bearing` | `RESOLVED` |
+| M18-24 | `ordering` | `GAP_STATUS_RULE` | `SUPERSEDED_BY_PUBLISHED and RULING_OPEN_CAPS_AT_PARTIAL positions swapped` | `_kill_ordering_supersession_below_cap` | `PARTIALLY_RESOLVED` |
+| M18-25 | `ordering` | `derive_gap_status` | `SOME_SATISFIED (no not-empty check) checked before NONE_SATISFIED` | `_kill_ordering_none_before_some` | `SOME_SATISFIED` |
+| M18-26 | `admission` | `eligibility_authority_admission` | `admits any classification, widening the evidence admission gate` | `test_the_evidence_admission_gate_is_load_bearing` | `RuntimeGapMatrixRefusedError` |
+| M18-27 | `admission` | `derive_aa4_candidate_surface` | `membership decided by a bare *.candidate.json filename suffix` | `test_the_candidate_surface_membership_is_not_a_filename_heuristic` | `schemas/aa4_release_approver_authority.schema.json` |
+
+### Why `_FACT_FUNCTIONS`, not each criterion's bare module attribute
+
+Measured directly this session, before committing to this design: `setattr(g, criterion.fact_name,
+wrapper)` alone has NO observable effect on `criterion_outcome`'s output, because
+`_FACT_FUNCTIONS` is built once at import time as a snapshot dict of function OBJECTS --
+`criterion_outcome`'s own `_FACT_FUNCTIONS[criterion.criterion_id]` lookup never re-resolves the
+bare attribute name after that snapshot is taken. `_FACT_FUNCTIONS` itself, referenced as a bare
+global inside `criterion_outcome`'s body, IS re-read fresh from the module's globals on every call
+(the same mechanism `GAP_STATUS_RULE` uses inside `derive_gap_status`), so every criterion mutant
+instead swaps a shallow copy of the whole `_FACT_FUNCTIONS` dict with exactly its own criterion's
+entry replaced. Every other criterion's real fact function is untouched in that copy.
+
+### Why the two `derive_gap_status`-targeted ordering mutants are function swaps, not pure reorders
+
+Also measured directly this session: a PURE reorder of `GAP_STATUS_RULE`'s tuple, swapping only
+`RULING_OPEN_CAPS_AT_PARTIAL` and `ALL_SATISFIED`'s relative positions (M18-23's literal reading),
+or only `NONE_SATISFIED` and `SOME_SATISFIED`'s (M18-25's), produces NO change in
+`derive_gap_status`'s real output for any vector -- both arm pairs' real predicates are mutually
+exclusive by construction (`all(outcome == "SATISFIED")` versus "contains
+OPEN_PENDING_UNPERFORMED_RULING"; "contains SATISFIED" versus "contains no SATISFIED"), so
+reordering two disjoint checks changes nothing observable. This is the same class of finding
+`18-02-SUMMARY.md` already disclosed for its own "no module swap" framing (M18-01..M18-12): the
+literal plan text describes an observable defect that a pure data-level mutation cannot produce
+without also fabricating the RED. M18-23 and M18-25 instead swap `derive_gap_status` itself for a
+wrapper that intercepts exactly the vector shape the plan's own text names and returns the arm a
+NAIVE, weaker predicate would wrongly reach if evaluated ahead of the cap -- `ALL_SATISFIED` as "no
+NOT_SATISFIED present" (M18-23), or `SOME_SATISFIED` as "no SATISFIED present and no OPEN present"
+(M18-25) -- both realistic implementation bugs, and exactly what an ordering defense against a
+weaker-than-intended sibling predicate is supposed to catch. Every other vector shape delegates to
+the real, pre-mutation-captured `derive_gap_status`. M18-24 (`SUPERSEDED_BY_PUBLISHED` versus
+`RULING_OPEN_CAPS_AT_PARTIAL`) needed no such trick: those two predicates are NOT mutually
+exclusive (a `superseding_artifact` can be supplied regardless of the vector's own contents), so a
+literal `GAP_STATUS_RULE` reorder is directly observable through the real, unmodified function.
+
+## Decorative criteria
+
+Measured directly this session by running the real, unmutated `derive_gap_status` against each
+gap's real vector with exactly one criterion's outcome flipped, holding the other criteria at their
+real values (the same computation each criterion mutant's killer performs). Four of the nine
+declared criteria do not move their gap across an arm boundary when flipped alone, given the real
+vectors this session measured:
+
+| Criterion | Gap | Real outcome | Flipped to | Result | Why |
+|---|---|---|---|---|---|
+| `G1-C1` | 1 | `NOT_SATISFIED` | `SATISFIED` | UNCHANGED (`PARTIALLY_RESOLVED`/`SOME_SATISFIED`) | Gap 1's real vector is already mixed (one SATISFIED, two NOT_SATISFIED). Flipping one of the two NOT_SATISFIED criteria alone still leaves at least one SATISFIED and one NOT_SATISFIED -- still `SOME_SATISFIED`. |
+| `G1-C2` | 1 | `NOT_SATISFIED` | `SATISFIED` | UNCHANGED (`PARTIALLY_RESOLVED`/`SOME_SATISFIED`) | Same reasoning as `G1-C1` -- the other NOT_SATISFIED criterion in the same mixed vector. |
+| `G3-C1` | 3 | `SATISFIED` | `NOT_SATISFIED` | UNCHANGED (`PARTIALLY_RESOLVED`/`RULING_OPEN_CAPS_AT_PARTIAL`) | Gap 3's real vector carries `OPEN_PENDING_UNPERFORMED_RULING` on `G3-C3`. `RULING_OPEN_CAPS_AT_PARTIAL`'s predicate fires on "any outcome is OPEN", independent of `G3-C1`/`G3-C2`'s own values -- D18-12's own intended dominance. |
+| `G3-C2` | 3 | `NOT_SATISFIED` | `SATISFIED` | UNCHANGED (`PARTIALLY_RESOLVED`/`RULING_OPEN_CAPS_AT_PARTIAL`) | Same reasoning as `G3-C1` -- the cap dominates while the ruling stays open. |
+
+**This is not a defect in the criteria or in this harness.** It is a structural consequence of
+where the currently-measured facts happen to sit relative to the status rule's arm boundaries: a
+criterion inside an already-mixed vector cannot move the `SOME_SATISFIED` arm by itself (moving it
+would require flipping enough criteria to reach unanimity), and D18-12's own unperformed-ruling cap
+is DESIGNED to dominate every other criterion in its gap while the ruling stays open -- muting
+`G3-C1`/`G3-C2` is that design working as intended, not failing. Both facts would change the moment
+the underlying measured reality changes: if D4-15's ruling were ever given (removing gap 3's OPEN
+outcome), `G3-C1` and `G3-C2` would become load-bearing immediately, since `RULING_OPEN_CAPS_AT_
+PARTIAL` would no longer fire and the vector would fall through to `ALL_SATISFIED`/`NONE_SATISFIED`/
+`SOME_SATISFIED`, each of which DOES depend on every criterion. The five remaining criteria
+(`G1-C3`, `G2-C1`, `G2-C2`, `G2-C3`, `G3-C3`) are load-bearing today because gap 1's vector has
+exactly one SATISFIED entry (flipping it reaches unanimous NOT_SATISFIED) and gap 2's vector is
+unanimous SATISFIED (flipping any one entry breaks unanimity), and `G3-C3` is the very criterion
+whose OPEN value is what triggers the cap, so flipping it away changes the arm even though the
+resulting status (`PARTIALLY_RESOLVED`) coincidentally stays the same as before (the arm moves from
+`RULING_OPEN_CAPS_AT_PARTIAL` to `SOME_SATISFIED`, which this ledger's own mutants treat as a kill,
+matching the plan's own "status OR status_arm" wording).
+
+All nine criterion mutants remain declared in `_MUTANTS` -- none was dropped from the registry.
+`test_every_declared_mutant_is_killed_by_its_named_control` asserts the four decorative ones raise
+NO exception under mutation (an honest, explicitly-checked non-kill), rather than omitting them or
+asserting a kill that would not actually occur.
+
+## Observed RED -- Runtime gap matrix (plan 18-06)
+
+The plan's own action text required at least five: the cap-below-all mutant, the evidence-widening
+mutant, the filename-heuristic mutant, and at least two per-criterion mutants. All nine criterion
+mutants plus all three ordering mutants and both admission mutants were run this session for full
+disclosure. Each was captured by running
+`./.venv/Scripts/python.exe -c "import sys; sys.path.insert(0,'tests'); import
+test_demo0_runtime_gap_matrix_mutation_kills as k; k.observe_red('<id>')"`, and the traceback's
+final line is pasted verbatim below. The plan's own verify command names the cap mutant `M18-CAP`;
+this registry numbers it `M18-23`, substituted here and in the plan's own verify command as
+authorized by that command's own fallback instruction.
+
+### Required minimum (plan's own five, plus the full disclosure set)
+
+- **M18-23** (cap-below-all): `AssertionError: expected PARTIALLY_RESOLVED, got {'status': 'RESOLVED', 'arm': 'ALL_SATISFIED', 'rationale': 'BROKEN: ALL_SATISFIED (no failures) checked before the ruling-open cap'}`
+- **M18-26** (evidence-widening): `AssertionError: expected a RuntimeGapMatrixRefusedError refusing 'EMS_Hayes_Verify_User_Facing_External_Codebase_Demo_Roadmap_2026-09-09.md' (not admitted authority), but evidence_citation returned normally`
+- **M18-27** (filename-heuristic): `AssertionError: (('.pytest-temp-18/test_an_unreadable_directory_m0/generated/locked/x.candidate.json', '.pytest-temp/test_an_unreadable_directory_m0/generated/locked/x.candidate.json', 'generated/aa4/d2-reviewer-authority-preparation/ems_aa4_release_approver_authority_1.0.0.candidate.json'), ('contracts/authority_candidates/aa4/aa4_d5_d8_launcher_and_typed_source_recovery_contract.candidate.json', 'contracts/authority_candidates/aa4/aa4_d5_d8_launcher_typed_source_scope_correction.candidate.json', 'generated/aa4/d2-reviewer-authority-preparation/aa4_d1_reviewer_identity_and_access_verification.json', 'generated/aa4/d2-reviewer-authority-preparation/ems_aa4_release_approver_authority_1.0.0.candidate.json', 'schemas/aa4_release_approver_authority.schema.json'))`
+- **M18-16** (`G1-C3`, load-bearing): `AssertionError: G1-C3: gap 1 derived ('UNRESOLVED', 'NONE_SATISFIED'), but the recorded (pre-mutation) status/arm is ('PARTIALLY_RESOLVED', 'SOME_SATISFIED')`
+- **M18-17** (`G2-C1`, load-bearing): `AssertionError: G2-C1: gap 2 derived ('PARTIALLY_RESOLVED', 'SOME_SATISFIED'), but the recorded (pre-mutation) status/arm is ('RESOLVED', 'ALL_SATISFIED')`
+
+### The remaining load-bearing mutants, run for full disclosure
+
+- **M18-18** (`G2-C2`): `AssertionError: G2-C2: gap 2 derived ('PARTIALLY_RESOLVED', 'SOME_SATISFIED'), but the recorded (pre-mutation) status/arm is ('RESOLVED', 'ALL_SATISFIED')`
+- **M18-19** (`G2-C3`): `AssertionError: G2-C3: gap 2 derived ('PARTIALLY_RESOLVED', 'SOME_SATISFIED'), but the recorded (pre-mutation) status/arm is ('RESOLVED', 'ALL_SATISFIED')`
+- **M18-22** (`G3-C3`): `AssertionError: G3-C3: gap 3 derived ('PARTIALLY_RESOLVED', 'SOME_SATISFIED'), but the recorded (pre-mutation) status/arm is ('PARTIALLY_RESOLVED', 'RULING_OPEN_CAPS_AT_PARTIAL')`
+- **M18-24** (supersession-below-cap): `AssertionError: expected SUPERSEDED, got {'status': 'PARTIALLY_RESOLVED', 'arm': 'RULING_OPEN_CAPS_AT_PARTIAL', 'rationale': "any outcome in the gap's outcome vector equals OPEN_PENDING_UNPERFORMED_RULING"}`
+- **M18-25** (none-before-some): `AssertionError: expected UNRESOLVED, got {'status': 'PARTIALLY_RESOLVED', 'arm': 'SOME_SATISFIED', 'rationale': 'BROKEN: SOME_SATISFIED (no not-empty check) checked before NONE_SATISFIED'}`
+
+### The four declared-decorative mutants -- run and confirmed NOT to raise
+
+- **M18-14** (`G1-C1`): `observe_red('M18-14')` completes with no exception -- confirms the decorative finding above.
+- **M18-15** (`G1-C2`): `observe_red('M18-15')` completes with no exception -- confirms the decorative finding above.
+- **M18-20** (`G3-C1`): `observe_red('M18-20')` completes with no exception -- confirms the decorative finding above.
+- **M18-21** (`G3-C2`): `observe_red('M18-21')` completes with no exception -- confirms the decorative finding above.

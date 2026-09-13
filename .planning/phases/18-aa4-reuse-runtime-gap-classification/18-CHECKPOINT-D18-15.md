@@ -202,4 +202,27 @@ this section was inferred, rounded, or reconstructed from memory of a prior run.
 
 ## Developer ruling (verbatim)
 
-RULING NOT PERFORMED
+**Form of this ruling:** the developer did not supply free-form prose. The orchestrator presented
+Q1 and Q2 below as an interactive two-question prompt with pre-defined option choices, and the
+developer answered by selecting one option per question. What follows is the developer's selected
+option labels, recorded exactly as selected, not paraphrased into a sentence the developer did not
+say.
+
+**Date:** 2026-09-12
+
+**Q1 — Which artifact does the REUSE-03 test assert against as its `CANDIDATE` adversary?**
+SELECTED: "Keep the named adversary (Option B)"
+
+**Q2 — Is D18-15's invariant amended from "every member must classify `CANDIDATE`" to "no member
+is admitted as published authority" (`authority_admitted: False`)?**
+SELECTED: "Amend it"
+
+**Effect of this ruling, stated as the orchestrator relayed it, not as agent interpretation added
+here:** the adversary named in D18-15
+(`generated/aa4/d2-reviewer-authority-preparation/ems_aa4_release_approver_authority_1.0.0.candidate.json`)
+stays the named adversary; the `schemas/` path is not substituted as the adversary. D18-15's
+invariant is amended so the surface's governing test asserts `authority_admitted == False` for
+every member, replacing `classification == CANDIDATE`. This ruling answers only Q1 and Q2; it does
+not authorize changing the git state of any AA4 candidate artifact, editing `.gitignore`, altering
+`demo0_source_classifier`'s precedence order, or touching the wave-3 yardstick constants in
+`demo0_runtime_gap_matrix.py`.

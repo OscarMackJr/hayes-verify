@@ -15,6 +15,7 @@ call or a live git fetch/clone/pull/push/ls-remote -- every run of this file loa
 
 from __future__ import annotations
 
+import ast
 import dataclasses
 import hashlib
 import inspect
@@ -28,7 +29,8 @@ import pytest
 import test_aa4_launcher_purity as purity
 import test_demo0_execution_path_reconciliation as recon
 
-from hayes_verify import demo0_component_discovery
+from hayes_verify import demo0_component_discovery, demo0_git_reader
+from hayes_verify import demo0_component_reuse_matrix as reuse_matrix
 from hayes_verify import demo0_runtime_gap_matrix as m
 
 REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
@@ -883,3 +885,435 @@ def test_published_candidate_separation_is_not_vacuous() -> None:
         f"{len(non_partition)} of {outside_count} AA4-surface paths outside the declared "
         f"candidate surface are not PUBLISHED/ACTIVATED: {non_partition}"
     )
+
+
+# ---------------------------------------------------------------------------------------------
+# Plan 18-09 additions begin here (gap-closure: 18-REVIEW.md WR-01..WR-05, IN-01, and the
+# 18-CLOSE-MEASUREMENTS.md section C6 G2-C1 reason/facts mismatch). Each test's docstring names
+# the review finding it closes.
+# ---------------------------------------------------------------------------------------------
+
+
+def test_a_disclaiming_docstring_is_never_read_as_authorization_evidence() -> None:
+    """Closes WR-01. `_function_code_text_excluding_comments_and_docstrings` must exclude a
+    docstring's own text, so a function whose docstring merely disclaims an authorization check
+    is never read as evidence that its code performs one; a function whose CODE (not a docstring)
+    references both concepts still yields a hit."""
+    disclaiming_source = (
+        "def maybe_validate():\n"
+        '    """Does NOT validate authorization before returning a token."""\n'
+        "    return {}\n"
+    )
+    tree = ast.parse(disclaiming_source)
+    func = tree.body[0]
+    body_text = m._function_code_text_excluding_comments_and_docstrings(
+        disclaiming_source, func
+    ).lower()
+    assert "authoriz" not in body_text
+    assert "credential" not in body_text
+    assert "token" not in body_text
+
+    doing_source = (
+        "def really_validates():\n"
+        "    authorization_record = get_authorization()\n"
+        "    return {'token': authorization_record}\n"
+    )
+    tree2 = ast.parse(doing_source)
+    func2 = tree2.body[0]
+    body_text2 = m._function_code_text_excluding_comments_and_docstrings(
+        doing_source, func2
+    ).lower()
+    assert "authoriz" in body_text2
+    assert "token" in body_text2
+
+
+def test_a_credential_dict_returned_through_a_variable_is_detected() -> None:
+    """Closes WR-02. `_returned_credential_value_keys` resolves a bare `return <name>` back to a
+    dict literal assigned to that name -- a credential dict returned through a variable is
+    detected; a function returning an unrelated variable yields nothing."""
+    via_variable = "def issue():\n    cred = {'token': 'x'}\n    return cred\n"
+    assert m._returned_credential_value_keys(via_variable) == ("token",)
+
+    unrelated = (
+        "def issue():\n"
+        "    other = {'token': 'x'}\n"
+        "    result = {'status': 'ok'}\n"
+        "    return result\n"
+    )
+    assert m._returned_credential_value_keys(unrelated) == ()
+
+
+def test_only_a_top_level_test_function_is_collectable(tmp_path) -> None:
+    """Closes WR-04. `_test_is_collectable` searches `tree.body` only: the same name defined only
+    inside another function, and only as a class method, both report not collectable; defined at
+    module level it reports collectable."""
+    nested = tmp_path / "test_nested.py"
+    nested.write_text(
+        "def outer():\n    def test_inner():\n        pass\n    return test_inner\n",
+        encoding="utf-8",
+    )
+    assert m._test_is_collectable(nested, "test_inner") is False
+
+    method = tmp_path / "test_method.py"
+    method.write_text(
+        "class TestThing:\n    def test_method_case(self):\n        pass\n",
+        encoding="utf-8",
+    )
+    assert m._test_is_collectable(method, "test_method_case") is False
+
+    top_level = tmp_path / "test_top.py"
+    top_level.write_text("def test_top_level():\n    pass\n", encoding="utf-8")
+    assert m._test_is_collectable(top_level, "test_top_level") is True
+
+
+def test_an_annotation_only_typed_source_is_not_counted_as_combined() -> None:
+    """Closes WR-05 (G2-C1 discovery-shared logic). A synthetic module whose combining function
+    names one typed source only in a parameter annotation, and reaches a second typed source only
+    through a same-module callee's own return annotation, reports exactly the second -- never the
+    annotation-only one."""
+    synthetic_source = (
+        "from typing import NamedTuple\n\n"
+        "class SourceA(NamedTuple):\n"
+        "    value: str\n\n"
+        "class SourceB(NamedTuple):\n"
+        "    value: str\n\n"
+        "def make_b() -> SourceB:\n"
+        "    return SourceB(value='x')\n\n"
+        "def combiner(a: SourceA):\n"
+        "    b = make_b()\n"
+        "    return b\n"
+    )
+    tree = ast.parse(synthetic_source)
+    typed_source_classes = m._typed_source_classes(tree)
+    assert typed_source_classes == ("SourceA", "SourceB")
+    module_functions = m._module_top_level_functions(tree)
+    combiner = module_functions["combiner"]
+    combined_in = m._typed_sources_combined_in_function(
+        combiner, typed_source_classes, module_functions
+    )
+    assert combined_in == ("SourceB",)
+
+
+def test_a_branch_reaching_the_sink_is_not_an_unpersisted_path() -> None:
+    """Closes WR-05 (G3-C2). A synthetic `seal_blocked_run` whose every not-reached assignment
+    shares its own branch body with a sink call yields no records; moving the sink call into the
+    sibling branch yields one -- the coarser "whole enclosing if statement" rule this plan's own
+    measurement records as wrong would find the sibling's sink call and wrongly report none."""
+    same_branch = (
+        "def seal_blocked_run():\n"
+        "    if condition:\n"
+        "        gate5_outcome_value = 'NOT_REACHED'\n"
+        "        sink_result = _call_record_sink(record_sink, record)\n"
+        "    else:\n"
+        "        gate5_outcome_value = 'PASSED'\n"
+    )
+    assert m._unpersisted_blocked_run_paths(same_branch) == ()
+
+    sibling_branch = (
+        "def seal_blocked_run():\n"
+        "    if condition:\n"
+        "        gate5_outcome_value = 'NOT_REACHED'\n"
+        "    else:\n"
+        "        sink_result = _call_record_sink(record_sink, record)\n"
+    )
+    records = m._unpersisted_blocked_run_paths(sibling_branch)
+    assert len(records) == 1
+    assert records[0]["variable"] == "gate5_outcome_value"
+
+
+def _assert_reason_names_exactly_combined_in(result: dict) -> None:
+    combined = set(result["facts"]["combined_in"])
+    reason = result["reason"]
+    for name in combined:
+        assert name in reason, (name, reason)
+    for name in result["facts"]["typed_source_classes"]:
+        if name in combined:
+            continue
+        assert name not in reason, (name, reason, combined)
+
+
+def test_the_combined_typed_sources_reason_names_exactly_its_own_facts(tmp_path) -> None:
+    """Closes the 18-CLOSE-MEASUREMENTS.md section C6 mismatch. Every typed-source class name
+    appearing in G2-C1's `reason` string is a member of its own `facts["combined_in"]`, and every
+    member appears in the reason -- asserted against the real repository and against a synthetic
+    module whose combined pair differs, so this cannot pass by coincidence."""
+    real_result = m.representation_carries_two_or_more_typed_sources(repository_root=REPO_ROOT)
+    assert real_result["facts"]["combined_in"] == ["FrozenTargetBinding", "LiveEnvironmentSource"]
+    _assert_reason_names_exactly_combined_in(real_result)
+
+    scratch_repo = tmp_path / "scratch_repo"
+    src_dir = scratch_repo / "src" / "hayes_verify"
+    src_dir.mkdir(parents=True)
+    (src_dir / "aa4_live_runtime.py").write_text(
+        "from typing import NamedTuple\n\n"
+        "class AlphaSource(NamedTuple):\n"
+        "    value: str\n\n"
+        "class BetaSource(NamedTuple):\n"
+        "    value: str\n\n"
+        "def build_ctrl039_runtime_binding(alpha, beta):\n"
+        "    a = AlphaSource(value=alpha)\n"
+        "    b = BetaSource(value=beta)\n"
+        "    return {'a': a, 'b': b}\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    subprocess.run(["git", "init", "-q"], cwd=scratch_repo, check=True)
+    subprocess.run(["git", "config", "core.autocrlf", "false"], cwd=scratch_repo, check=True)
+    subprocess.run(["git", "add", "-A"], cwd=scratch_repo, check=True)
+    subprocess.run(
+        [
+            "git",
+            "-c",
+            "user.email=demo0-scratch@example.invalid",
+            "-c",
+            "user.name=demo0-scratch",
+            "commit",
+            "-q",
+            "-m",
+            "seed",
+        ],
+        cwd=scratch_repo,
+        check=True,
+    )
+    synthetic_result = m.representation_carries_two_or_more_typed_sources(
+        repository_root=scratch_repo
+    )
+    assert synthetic_result["facts"]["combined_in"] == ["AlphaSource", "BetaSource"]
+    _assert_reason_names_exactly_combined_in(synthetic_result)
+
+
+def _ast_ann_assign_segment(tree: ast.Module, source: str, name: str) -> str | None:
+    node = next(
+        (
+            n
+            for n in tree.body
+            if isinstance(n, ast.AnnAssign)
+            and isinstance(n.target, ast.Name)
+            and n.target.id == name
+        ),
+        None,
+    )
+    if node is None:
+        return None
+    return ast.get_source_segment(source, node)
+
+
+def test_the_pre_registration_commit_carries_the_frozen_yardstick_byte_for_byte() -> None:
+    """Closes WR-03. `CRITERIA_PRE_REGISTRATION_COMMIT` resolves through
+    `demo0_git_reader.read_blob_bytes_at` -- the sanctioned route, whose verb allowlist admits
+    `cat-file` and does not admit `log` -- and the `ast` source segments of the five frozen
+    declarations in that blob equal the current module's own, byte for byte. This is the
+    executable enforcement of the phase's frozen-yardstick invariant: it fails if the
+    pre-registered block drifts from the commit that pre-registered it, in either direction."""
+    blob = demo0_git_reader.read_blob_bytes_at(
+        m.CRITERIA_PRE_REGISTRATION_COMMIT,
+        "src/hayes_verify/demo0_runtime_gap_matrix.py",
+        repository_root=REPO_ROOT,
+    )
+    assert blob is not None
+    historical_source = blob.decode("utf-8")
+    historical_tree = ast.parse(historical_source)
+
+    current_path = REPO_ROOT / "src" / "hayes_verify" / "demo0_runtime_gap_matrix.py"
+    current_source = current_path.read_text(encoding="utf-8")
+    current_tree = ast.parse(current_source)
+
+    for name in (
+        "RUNTIME_GAP_CRITERIA",
+        "GAP_STATUS_RULE",
+        "GAP_STATUS_RULE_ARMS",
+        "GAP_STATUSES",
+        "RUNTIME_GAP_CRITERIA_DIGEST",
+    ):
+        historical_segment = _ast_ann_assign_segment(historical_tree, historical_source, name)
+        current_segment = _ast_ann_assign_segment(current_tree, current_source, name)
+        assert historical_segment is not None, name
+        assert historical_segment == current_segment, name
+
+    record = _load_runtime_gap_matrix()
+    assert record["criteria_pre_registration_commit"] == m.CRITERIA_PRE_REGISTRATION_COMMIT
+
+
+def test_the_aa4_surface_prefixes_match_the_component_reuse_matrix_module() -> None:
+    """Closes IN-01. Both modules declare an identical `AA4_SURFACE_PREFIXES` tuple; pinned equal
+    here so a future edit to one (for example, adding a fifth AA4 surface prefix) cannot silently
+    leave the other module's governed-surface classification out of sync with its sibling."""
+    assert m.AA4_SURFACE_PREFIXES == reuse_matrix.AA4_SURFACE_PREFIXES, (
+        "hayes_verify.demo0_runtime_gap_matrix.AA4_SURFACE_PREFIXES diverged from "
+        "hayes_verify.demo0_component_reuse_matrix.AA4_SURFACE_PREFIXES"
+    )
+
+
+def _write_counterfactual_tree(scratch_repo: Path) -> None:
+    """Builds the plan's own eight-file counterfactual tree, following
+    `test_an_empty_evidence_set_resolves_not_satisfied`'s scratch-git-repository idiom exactly,
+    including `core.autocrlf false` for this throwaway repository only. The authorization schema
+    is written but deliberately left untracked, so it classifies as not-admitted authority. The
+    fixture copy of the D4-15 record carries no ruling language of any kind and, in particular,
+    not the not-performed literal the real criterion reads -- nothing here supplies or implies a
+    ruling on D4-15; the real record at `.planning/phases/04-run-orchestration/04-09-SUMMARY.md`
+    is never touched."""
+    src_dir = scratch_repo / "src" / "hayes_verify"
+    src_dir.mkdir(parents=True)
+    tests_dir = scratch_repo / "tests"
+    tests_dir.mkdir(parents=True)
+    schema_dir = scratch_repo / "schemas"
+    schema_dir.mkdir(parents=True)
+    summary_dir = scratch_repo / ".planning" / "phases" / "04-run-orchestration"
+    summary_dir.mkdir(parents=True)
+
+    (src_dir / "aa4_github_app_launcher.py").write_text(
+        "def check_before_issuing():\n"
+        "    authorization_state = True\n"
+        "    credential_hint = 'token'\n"
+        "    return {\n"
+        "        'authorization_state': authorization_state,\n"
+        "        'credential_hint': credential_hint,\n"
+        "    }\n"
+        "\n\n"
+        "def issue_credential():\n"
+        "    cred = {'token': 'abc123'}\n"
+        "    return cred\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    (schema_dir / "aa4_one_run_authorization.json").write_text(
+        "{}\n", encoding="utf-8", newline="\n"
+    )
+    (src_dir / "aa4_live_runtime.py").write_text(
+        "from typing import NamedTuple\n\n"
+        "class LoneSource(NamedTuple):\n"
+        "    value: str\n\n"
+        "def build_ctrl039_runtime_binding(source: LoneSource):\n"
+        "    detail = {'value': source.value}\n"
+        "    return detail\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    (src_dir / "stream_adapter_counterfactual.py").write_text(
+        "from typing import NamedTuple\n\n"
+        "class AlphaSource(NamedTuple):\n"
+        "    value: str\n\n"
+        "class BetaSource(NamedTuple):\n"
+        "    value: str\n\n"
+        "def combine(alpha, beta):\n"
+        "    a = AlphaSource(value=alpha)\n"
+        "    b = BetaSource(value=beta)\n"
+        "    return {'a': a, 'b': b}\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    (tests_dir / "test_aa4_run_orchestration_purity.py").write_text(
+        "def test_sink_module_is_the_only_writer_in_phase_four():\n    assert True\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    (src_dir / "aa4_run_orchestration.py").write_text(
+        "def seal_blocked_run():\n    return {'state': 'BLOCKED'}\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    (tests_dir / "test_d8_closure_checkpoint_d4_15.py").write_text(
+        "def test_the_real_phase_six_summary_records_no_ruling_on_this_judgement():\n"
+        "    assert True\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    (summary_dir / "04-09-SUMMARY.md").write_text(
+        "# Counterfactual fixture -- not a real governance record\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+
+    subprocess.run(["git", "init", "-q"], cwd=scratch_repo, check=True)
+    # See MEMORY: "autocrlf LF-normalise needs index refresh" -- disabled for this throwaway
+    # scratch repository only, never for the real repository.
+    subprocess.run(["git", "config", "core.autocrlf", "false"], cwd=scratch_repo, check=True)
+    tracked_relpaths = [
+        "src/hayes_verify/aa4_github_app_launcher.py",
+        "src/hayes_verify/aa4_live_runtime.py",
+        "src/hayes_verify/stream_adapter_counterfactual.py",
+        "src/hayes_verify/aa4_run_orchestration.py",
+        "tests/test_aa4_run_orchestration_purity.py",
+        "tests/test_d8_closure_checkpoint_d4_15.py",
+        ".planning/phases/04-run-orchestration/04-09-SUMMARY.md",
+    ]
+    subprocess.run(["git", "add", *tracked_relpaths], cwd=scratch_repo, check=True)
+    subprocess.run(
+        [
+            "git",
+            "-c",
+            "user.email=demo0-scratch@example.invalid",
+            "-c",
+            "user.name=demo0-scratch",
+            "commit",
+            "-q",
+            "-m",
+            "counterfactual seed",
+        ],
+        cwd=scratch_repo,
+        check=True,
+    )
+
+
+def test_every_fact_function_reaches_its_opposite_outcome_on_a_counterfactual_tree(
+    tmp_path,
+) -> None:
+    """The systematic form of the single check CR-1's `M18-28` introduced: every one of the nine
+    declared criteria is proved able to reach its opposite outcome from repository state, not
+    merely from a forced outcome value -- the class of defect that let CR-1's tautology survive
+    twenty-seven mutants. Against the real repository every criterion reports its recorded
+    outcome; against one scratch repository built to contradict each criterion, every criterion
+    reports a different outcome. The fixture copy of the D4-15 record exists only inside this
+    throwaway `tmp_path` directory, the real record is never written, and nothing here supplies
+    or implies a ruling on D4-15."""
+    real_outcomes = {
+        criterion.criterion_id: m.criterion_outcome(criterion, repository_root=REPO_ROOT)[
+            "outcome"
+        ]
+        for criterion in m.RUNTIME_GAP_CRITERIA
+    }
+    expected_real = {
+        "G1-C1": "NOT_SATISFIED",
+        "G1-C2": "NOT_SATISFIED",
+        "G1-C3": "SATISFIED",
+        "G2-C1": "SATISFIED",
+        "G2-C2": "SATISFIED",
+        "G2-C3": "SATISFIED",
+        "G3-C1": "SATISFIED",
+        "G3-C2": "NOT_SATISFIED",
+        "G3-C3": "OPEN_PENDING_UNPERFORMED_RULING",
+    }
+    assert real_outcomes == expected_real
+
+    scratch_repo = tmp_path / "scratch_repo"
+    _write_counterfactual_tree(scratch_repo)
+
+    counterfactual_outcomes = {
+        criterion.criterion_id: m.criterion_outcome(criterion, repository_root=scratch_repo)[
+            "outcome"
+        ]
+        for criterion in m.RUNTIME_GAP_CRITERIA
+    }
+    expected_counterfactual = {
+        "G1-C1": "SATISFIED",
+        "G1-C2": "SATISFIED",
+        "G1-C3": "NOT_SATISFIED",
+        "G2-C1": "NOT_SATISFIED",
+        "G2-C2": "NOT_SATISFIED",
+        "G2-C3": "NOT_SATISFIED",
+        "G3-C1": "NOT_SATISFIED",
+        "G3-C2": "SATISFIED",
+        "G3-C3": "NOT_SATISFIED",
+    }
+    assert counterfactual_outcomes == expected_counterfactual
+
+    for criterion_id, real_outcome in real_outcomes.items():
+        assert counterfactual_outcomes[criterion_id] != real_outcome, criterion_id
+
+    scratch_summary = (
+        scratch_repo / ".planning" / "phases" / "04-run-orchestration" / "04-09-SUMMARY.md"
+    )
+    assert "RULING NOT PERFORMED" not in scratch_summary.read_text(encoding="utf-8")
+    real_summary = REPO_ROOT / m.D4_15_RECORD_PATH
+    assert "RULING NOT PERFORMED" in real_summary.read_text(encoding="utf-8")

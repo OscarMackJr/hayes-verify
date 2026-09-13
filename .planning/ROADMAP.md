@@ -834,7 +834,7 @@ Plans:
 
 **Wave 8** *(gap closure, blocked on Wave 7 completion)*
 
-- [ ] 18-08-PLAN.md -- CR-02: every reuse row's governance facts derived from every declared carrier, not from the first discovered path, plus the interpreter-binding gate repair (wave 8)
+- [ ] 18-08-PLAN.md -- CR-02: every reuse row's governance facts derived from every declared carrier, not from the first discovered path (wave 8)
 
 **Wave 9** *(gap closure, blocked on Wave 8 completion)*
 

@@ -4,7 +4,7 @@ milestone: v3.0
 milestone_name: DEMO-0 — Current Authority and Supported-Control Reconciliation
 current_phase: 18
 current_phase_name: AA4 Reuse & Runtime Gap Classification
-status: complete
+status: needs_review
 stopped_at: Phase 18 complete -- 7 plans, 42 commits, verifier 3 of 3. Phase 19 (Outputs, Tooling Guarantees & the Terminal Gate) is next and has no plans yet.
 last_updated: "2026-09-13T13:40:27.000Z"
 last_activity: 2026-09-13
@@ -12,10 +12,10 @@ last_activity_desc: Phase 18 closed -- 7 plans, verifier passed 3 of 3, D18-15 r
 state_head: 2dea14ff6083ce94cc67c061e2a7df856436b1cd
 progress:
   total_phases: 5
-  completed_phases: 4
+  completed_phases: 3
   total_plans: 51
   completed_plans: 51
-  percent: 80
+  percent: 60
 ---
 
 # Project State
@@ -37,11 +37,12 @@ terminal state. Phases continue from 15.
 
 ## Current Position
 
-Phase: 18 (AA4 Reuse & Runtime Gap Classification) — COMPLETE
+Phase: 18 (AA4 Reuse & Runtime Gap Classification) — NEEDS REVIEW (gap closure planned)
 Plan: 7 of 7 complete (18-01..18-07). D18-15 ruled by the developer 2026-09-12 (Q1 keep named adversary, Q2 amend invariant); recorded as a labelled option selection in 18-CHECKPOINT-D18-15.md, not as fabricated prose.
 Status: Phase 18 complete -- 18-VERIFICATION.md passed 3 of 3; code review found 2 critical, CR-1 corrected under developer authorization 2026-09-13, CR-2 carried open as disclosed debt
 Last activity: 2026-09-13 — Phase 18 closed; CR-1 corrected and re-derived, CR-2 carried open
 Progress block derivation (2026-09-13): set from the ROADMAP Progress table, which is the authority -- v3.0 phases 15 (32/32), 16 (6/6), 17 (6/6) and 18 (7/7) are Complete and 19 is Not Started, giving completed_phases 4 of 5, completed_plans 51 of 51 and percent 80. The previous stored values (2 / 44 / 40) were already inconsistent with the table before this phase -- they under-counted Phase 17's close -- and were carried unchanged through this phase's execution rather than silently adjusted mid-flight.
+Phase 18 reopened (2026-09-13, developer-directed): the phase WAS closed -- 18-VERIFICATION.md status passed, score 3 of 3, all three ROADMAP success criteria independently re-verified, and the ROADMAP row read 7/7 Complete 2026-09-13. That closure record is accurate and is preserved here rather than being erased. It was reopened to Needs Review under an explicit --force override of the closed-phase gate so a gap-closure plan can address the open code-review debt (CR-2 Critical, five Warnings, one Info in 18-REVIEW.md). The phase goal is met; what is open is code quality, not an unmet criterion. completed_phases/percent stepped back 4->3 and 80->60 to match the Needs Review row; they return to 4 and 80 when the gap plan passes.
 Phase 18 close (2026-09-13): the requirement ticks for REUSE-01/02/03 were written AFTER 18-VERIFICATION.md, so that report's digest over REQUIREMENTS.md is stale by construction -- the same ordering fault that staled the Phase 15 and 16 reports. The digest was NOT hand-recomputed. Carried open from this phase: code-review finding CR-2 (row_inputs reduces a cardinality=set declaration to discovered_paths[0]; latent, does not currently misclassify), five Warnings and one Info in 18-REVIEW.md, and the G2-C1 reason/facts mismatch reconciled in 18-CLOSE-MEASUREMENTS.md C6. The phase's own full-suite run exits 1 on three failures, all pre-existing and none attributable to Phase 18.
 Phase 18 execution start: `state.begin-phase` repeated the same three corruptions `state.planned-phase` made -- `completed_phases` 2 -> 1, `progress.percent` 40 -> 20, and the `milestone_name` em dash -> colon -- and additionally orphaned the `**Current focus:**` paragraph by replacing only its first line. All four were restored by hand before any executor was dispatched.
 Phase 18 planning override: the decision-coverage gate again returned `could-not-parse` (it cannot extract phase-prefixed D18-NN ids; `total: 0`, `uncovered: []`), so the gate itself did not pass. Coverage was measured by hand instead: all 16 decisions D18-01..D18-16 are cited in 1-3 plans each, and the plan-checker independently confirmed all 16. No developer override was requested or given. Also recorded: `state.planned-phase` rewrote `progress.percent` 40 -> 20 (inconsistent with its own `completed_phases: 2` of `total_phases: 5`) and rewrote the `milestone_name` em dash to a colon; both were restored by hand. Its overwrite of the previous `Status:` line dropped the Phase 17 close detail (UAT 2/2, threats_open 0 of 40, 17-VERIFICATION.md passed) -- that record lives in Phase 17's own artifacts and was not restored here.

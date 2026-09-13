@@ -354,6 +354,44 @@ def test_a_row_whose_aggregate_disagrees_with_its_carriers_is_refused(tmp_path: 
     assert not bad_path.is_file()
 
 
+def test_a_row_whose_carrier_classification_disagrees_with_its_carriers_is_refused(
+    tmp_path: Path,
+) -> None:
+    """Closes GC-WR-01. `_semantic_contradictions` previously re-derived and checked
+    `carrier_authority_admitted` and `aa4_governed_surface` against a row's own recorded
+    `carrier_facts`, but never `carrier_classification` -- one of the same four aggregates
+    `aggregate_carrier_inputs` computes. This is the negative control proving the new
+    recomputation fires: the unmutated record is accepted first (so the refusal below is caused
+    by the mutation alone, not by some pre-existing defect), then spec item 4's stored
+    `carrier_classification` is flipped to a different value from the same enum while every other
+    field -- including `carrier_authority_admitted` -- is left untouched, and the writer must
+    refuse."""
+    record = m.build_component_reuse_matrix(repository_root=REPO_ROOT)
+    good_path = tmp_path / "good.json"
+    m.write_component_reuse_matrix(record, output_path=good_path)
+    assert good_path.is_file()
+
+    mutated = copy.deepcopy(record)
+    target = mutated["components"][3]
+    assert target["spec_item"] == 4
+    original_classification = target["carrier_classification"]
+    replacement = next(
+        value
+        for value in ("PUBLISHED", "CANDIDATE", "ACTIVATED", "UNRESOLVED")
+        if value != original_classification
+    )
+    target["carrier_classification"] = replacement
+    assert target["carrier_authority_admitted"] == record["components"][3][
+        "carrier_authority_admitted"
+    ]
+
+    bad_path = tmp_path / "bad.json"
+    with pytest.raises(m.ComponentReuseMatrixInvalidError) as excinfo:
+        m.write_component_reuse_matrix(mutated, output_path=bad_path)
+    assert "carrier_classification" in str(excinfo.value)
+    assert not bad_path.is_file()
+
+
 # ---------------------------------------------------------------------------------------------
 # Edge REUSE-01 empty: no carrier and no authority blocker refuses rather than choosing a state.
 # ---------------------------------------------------------------------------------------------

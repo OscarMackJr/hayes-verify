@@ -1106,6 +1106,26 @@ def _semantic_contradictions(record: dict) -> list[str]:
         recomputed_aa4_governed_surface = any(
             fact.get("aa4_governed_surface") for fact in carrier_facts_list
         )
+        # GC-WR-01: re-derive carrier_classification too, mirroring aggregate_carrier_inputs's
+        # own rule exactly (lines 809-816 above) -- the first non-admitted carrier's
+        # classification in sorted path order, else the first carrier's classification, else
+        # None with no carrier at all. Previously only the two aggregates above were re-checked,
+        # leaving this field free to drift from its own recorded carrier_facts undetected.
+        ordered_carrier_facts = sorted(
+            carrier_facts_list, key=lambda fact: fact.get("path") or ""
+        )
+        non_admitted_carrier_facts = [
+            fact for fact in ordered_carrier_facts if not fact.get("authority_admitted")
+        ]
+        recomputed_carrier_classification = (
+            non_admitted_carrier_facts[0].get("classification")
+            if non_admitted_carrier_facts
+            else (
+                ordered_carrier_facts[0].get("classification")
+                if ordered_carrier_facts
+                else None
+            )
+        )
         recompute_inputs = {
             "discovery_status": component.get("discovery_status"),
             "carrier_path": carrier_path,
@@ -1149,6 +1169,12 @@ def _semantic_contradictions(record: dict) -> list[str]:
                 f"spec_item {spec_item}: aa4_governed_surface "
                 f"{component.get('aa4_governed_surface')!r} does not equal the disjunction over "
                 f"carrier_facts ({recomputed_aa4_governed_surface!r})"
+            )
+        if component.get("carrier_classification") != recomputed_carrier_classification:
+            problems.append(
+                f"spec_item {spec_item}: carrier_classification "
+                f"{component.get('carrier_classification')!r} does not equal the aggregation "
+                f"rule applied to carrier_facts ({recomputed_carrier_classification!r})"
             )
         carrier_fact_paths = [fact.get("path") for fact in carrier_facts_list]
         if carrier_fact_paths != sorted(discovered_paths):

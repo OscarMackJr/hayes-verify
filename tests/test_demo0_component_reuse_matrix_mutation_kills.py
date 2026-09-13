@@ -202,6 +202,73 @@ def _broken_frozen_binding_facts_always_empty(path: str, *, repository_root: Pat
     return ()
 
 
+def _broken_row_inputs_first_path_only(
+    declaration, discovery_row: dict, *, repository_root: Path
+) -> dict:
+    """M18-29's replacement for `row_inputs`: rebuilds the result reduced to the first discovered
+    path only -- the exact pre-CR-02 behaviour (every governance value driven by
+    `discovered_paths[0]` alone, the other declared carriers of a `cardinality="set"` row silently
+    ignored)."""
+    discovered_paths = discovery_row["discovered_paths"]
+    carrier_path = discovered_paths[0] if discovered_paths else None
+    single_path_set = (carrier_path,) if carrier_path is not None else ()
+    facts = m.carrier_facts(single_path_set, repository_root=repository_root)
+    frozen = m.frozen_binding_facts_over_set(single_path_set, repository_root=repository_root)
+    aggregated = m.aggregate_carrier_inputs(facts, frozen)
+
+    governing_authority_admitted = m._governing_authority_admitted(
+        declaration.governing_authority_path, repository_root=repository_root
+    )
+    superseded_by_admitted = (
+        None
+        if declaration.superseded_by is None
+        else m._governing_authority_admitted(
+            declaration.superseded_by, repository_root=repository_root
+        )
+    )
+    return {
+        "discovery_status": discovery_row["status"],
+        "carrier_path": carrier_path,
+        "carrier_facts": facts,
+        "aa4_governed_surface": aggregated["aa4_governed_surface"],
+        "carrier_classification": aggregated["carrier_classification"],
+        "carrier_authority_admitted": aggregated["carrier_authority_admitted"],
+        "governing_authority_admitted": governing_authority_admitted,
+        "superseded_by": declaration.superseded_by,
+        "superseded_by_admitted": superseded_by_admitted,
+        "hard_bound_to_frozen_target": aggregated["hard_bound_to_frozen_target"],
+        "reuse_context_relevant": declaration.reuse_context_relevant,
+        "design_value_only": declaration.design_value_only,
+    }
+
+
+def _broken_aggregate_carrier_inputs_any_admission(facts: tuple, frozen_facts: tuple) -> dict:
+    """M18-30's replacement for `aggregate_carrier_inputs`: computes `carrier_authority_admitted`
+    with `any()` instead of `all()` -- simulating one admitted member carrying a whole
+    `cardinality="set"` row past the authority gate."""
+    if not facts:
+        return {
+            "carrier_classification": None,
+            "carrier_authority_admitted": True,
+            "aa4_governed_surface": False,
+            "hard_bound_to_frozen_target": bool(frozen_facts),
+        }
+    ordered = sorted(facts, key=lambda fact: fact["path"])
+    carrier_authority_admitted = any(fact["authority_admitted"] for fact in ordered)
+    aa4_governed_surface = any(fact["aa4_governed_surface"] for fact in ordered)
+    hard_bound_to_frozen_target = bool(frozen_facts)
+    non_admitted = [fact for fact in ordered if not fact["authority_admitted"]]
+    carrier_classification = (
+        non_admitted[0]["classification"] if non_admitted else ordered[0]["classification"]
+    )
+    return {
+        "carrier_classification": carrier_classification,
+        "carrier_authority_admitted": carrier_authority_admitted,
+        "aa4_governed_surface": aa4_governed_surface,
+        "hard_bound_to_frozen_target": hard_bound_to_frozen_target,
+    }
+
+
 # ---- Killers --------------------------------------------------------------------------------
 # Each killer is an ordinary correctness assertion against `m.derive_component_reuse_state` (or,
 # for M18-13, the `row_inputs` pipeline) -- when nothing is swapped it passes against the real
@@ -378,6 +445,41 @@ def test_the_frozen_target_token_set_is_load_bearing() -> None:
     )
 
 
+# The real spec-item-4 declaration (cardinality="set", three real carriers) -- used by M18-29's
+# and M18-30's killers, which both need a real, multi-carrier row (CR-02).
+_GITHUB_CLIENT_DECLARATION: Final = next(
+    d for d in m.DECLARED_REUSE_COMPONENTS if d.spec_item == 4
+)
+
+
+def _kill_m18_29_every_declared_carrier_is_derived() -> None:
+    """M18-29: `row_inputs` must derive one `carrier_facts` entry per discovered path -- never
+    reduce a `cardinality="set"` row to its first member alone (CR-02)."""
+    discovery_row = demo0_component_discovery.discover_component(
+        _GITHUB_CLIENT_DECLARATION.discovery, repository_root=REPO_ROOT
+    )
+    result = m.row_inputs(_GITHUB_CLIENT_DECLARATION, discovery_row, repository_root=REPO_ROOT)
+    assert len(result["carrier_facts"]) == len(discovery_row["discovered_paths"]), (
+        f"expected {len(discovery_row['discovered_paths'])} carrier_facts entries, got "
+        f"{result['carrier_facts']!r}"
+    )
+
+
+def _kill_m18_30_the_set_admission_is_worst_case() -> None:
+    """M18-30: item 4's real set carries one admitted member
+    (`pilots/github_collectors.py`) and two non-admitted -- the row must classify
+    `BLOCKED_PENDING_AUTHORITY` (worst-case conjunction), never let the one admitted member carry
+    the whole set past the authority gate."""
+    discovery_row = demo0_component_discovery.discover_component(
+        _GITHUB_CLIENT_DECLARATION.discovery, repository_root=REPO_ROOT
+    )
+    inputs = m.row_inputs(_GITHUB_CLIENT_DECLARATION, discovery_row, repository_root=REPO_ROOT)
+    result = m.derive_component_reuse_state(inputs)
+    assert result["classification"] == m.BLOCKED_PENDING_AUTHORITY, (
+        f"expected BLOCKED_PENDING_AUTHORITY, got {result}"
+    )
+
+
 # ---- The registry -----------------------------------------------------------------------------
 
 _MUTANTS: Final[tuple[Mutant, ...]] = (
@@ -440,10 +542,25 @@ _MUTANTS: Final[tuple[Mutant, ...]] = (
         "forced to always return no hits, simulating FROZEN_TARGET_TOKENS being decorative",
         "test_the_frozen_target_token_set_is_load_bearing", "FROZEN_TARGET_TOKENS", "constant",
     ),
+    Mutant(
+        "M18-29", "row_inputs",
+        "reduces every row to its first discovered path only (the exact pre-CR-02 behaviour)",
+        "_kill_m18_29_every_declared_carrier_is_derived", "carrier_facts", "aggregation",
+    ),
+    Mutant(
+        "M18-30", "aggregate_carrier_inputs",
+        "carrier_authority_admitted computed with any() instead of all()",
+        "_kill_m18_30_the_set_admission_is_worst_case", "BLOCKED_PENDING_AUTHORITY", "aggregation",
+    ),
 )
 
-assert tuple(mt.mutant_id for mt in _MUTANTS) == tuple(f"M18-{i:02d}" for i in range(1, 14)), (
-    "_MUTANTS lost, gained, or reordered an entry"
+_EXPECTED_MUTANT_IDS: Final[tuple[str, ...]] = tuple(
+    f"M18-{i:02d}" for i in range(1, 14)
+) + ("M18-29", "M18-30")
+assert tuple(mt.mutant_id for mt in _MUTANTS) == _EXPECTED_MUTANT_IDS, (
+    "_MUTANTS lost, gained, or reordered an entry -- the id range is deliberately "
+    "non-contiguous: M18-14..M18-28 live in the runtime-gap registry "
+    "(tests/test_demo0_runtime_gap_matrix_mutation_kills.py), not this file"
 )
 
 _REPLACEMENTS: Final[dict[str, Callable]] = {
@@ -460,6 +577,8 @@ _REPLACEMENTS: Final[dict[str, Callable]] = {
     "M18-11": _broken_hard_bound_before_design,
     "M18-12": _broken_authority_before_supersession,
     "M18-13": _broken_frozen_binding_facts_always_empty,
+    "M18-29": _broken_row_inputs_first_path_only,
+    "M18-30": _broken_aggregate_carrier_inputs_any_admission,
 }
 assert set(_REPLACEMENTS) == {mt.mutant_id for mt in _MUTANTS}, (
     "_REPLACEMENTS drifted from _MUTANTS' id set"
@@ -479,6 +598,8 @@ _KILLERS: Final[dict[str, Callable[[], None]]] = {
     "M18-11": test_the_design_arm_outranks_the_hard_bound_arm,
     "M18-12": test_the_supersession_arm_outranks_the_authority_arm,
     "M18-13": test_the_frozen_target_token_set_is_load_bearing,
+    "M18-29": _kill_m18_29_every_declared_carrier_is_derived,
+    "M18-30": _kill_m18_30_the_set_admission_is_worst_case,
 }
 assert set(_KILLERS) == {mt.mutant_id for mt in _MUTANTS}, (
     "_KILLERS drifted from _MUTANTS' id set"
@@ -515,10 +636,14 @@ def test_every_real_row_confirms_identity() -> None:
     for component in record["components"]:
         discovered_paths = component["discovered_paths"]
         carrier_path = discovered_paths[0] if discovered_paths else None
+        carrier_facts = component["carrier_facts"]
+        carrier_authority_admitted = (
+            all(fact["authority_admitted"] for fact in carrier_facts) if carrier_facts else True
+        )
         inputs = {
             "discovery_status": component["discovery_status"],
             "carrier_path": carrier_path,
-            "carrier_authority_admitted": component["carrier_authority_admitted"],
+            "carrier_authority_admitted": carrier_authority_admitted,
             "governing_authority_admitted": component["governing_authority_admitted"],
             "superseded_by": component["superseded_by"],
             "superseded_by_admitted": component["superseded_by_admitted"],

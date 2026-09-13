@@ -89,6 +89,7 @@ _NESTED_OBJECT_CASES: tuple[tuple[str, tuple], ...] = (
     ("reuse_context", ("reuse_context",)),
     ("section_nine_at_minimum_reconciliation", ("section_nine_at_minimum_reconciliation",)),
     ("frozen_binding_facts_entry", ("components", 0, "frozen_binding_facts", 0)),
+    ("carrier_facts_entry", ("components", 3, "carrier_facts", 0)),
 )
 
 
@@ -148,6 +149,13 @@ _MISSING_FIELD_CASES: tuple[tuple[str, tuple, str], ...] = (
     tuple(("root", (), field) for field in _ROOT_REQUIRED)
     + tuple(("component", ("components", 0), field) for field in _COMPONENT_REQUIRED)
     + tuple(("citation", ("components", 0, "citations", 0), field) for field in _CITATION_REQUIRED)
+    + (
+        ("carrier_facts_entry", ("components", 3, "carrier_facts", 0), "path"),
+        ("carrier_facts_entry", ("components", 3, "carrier_facts", 0), "classification"),
+        ("carrier_facts_entry", ("components", 3, "carrier_facts", 0), "authority_admitted"),
+        ("carrier_facts_entry", ("components", 3, "carrier_facts", 0), "aa4_governed_surface"),
+        ("frozen_binding_facts_entry", ("components", 0, "frozen_binding_facts", 0), "path"),
+    )
 )
 
 

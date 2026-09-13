@@ -240,10 +240,14 @@ def test_every_row_classification_equals_the_predicate_applied_to_its_own_inputs
     for component in record["components"]:
         discovered_paths = component["discovered_paths"]
         carrier_path = discovered_paths[0] if discovered_paths else None
+        carrier_facts = component["carrier_facts"]
+        carrier_authority_admitted = (
+            all(fact["authority_admitted"] for fact in carrier_facts) if carrier_facts else True
+        )
         inputs = {
             "discovery_status": component["discovery_status"],
             "carrier_path": carrier_path,
-            "carrier_authority_admitted": component["carrier_authority_admitted"],
+            "carrier_authority_admitted": carrier_authority_admitted,
             "governing_authority_admitted": component["governing_authority_admitted"],
             "superseded_by": component["superseded_by"],
             "superseded_by_admitted": component["superseded_by_admitted"],
@@ -254,6 +258,100 @@ def test_every_row_classification_equals_the_predicate_applied_to_its_own_inputs
         recomputed = m.derive_component_reuse_state(inputs)
         assert recomputed["classification"] == component["classification"], component["spec_item"]
         assert recomputed["arm"] == component["precedence_arm"], component["spec_item"]
+
+
+# ---------------------------------------------------------------------------------------------
+# CR-02: every declared carrier of a `cardinality="set"` row is derived, never only the first.
+# ---------------------------------------------------------------------------------------------
+
+
+def test_a_set_cardinality_row_derives_every_declared_carrier() -> None:
+    record = _committed_matrix()
+    item_four = next(c for c in record["components"] if c["spec_item"] == 4)
+    discovered_paths = item_four["discovered_paths"]
+    assert len(discovered_paths) == 3
+
+    carrier_facts = item_four["carrier_facts"]
+    assert [fact["path"] for fact in carrier_facts] == sorted(discovered_paths)
+    assert len(carrier_facts) == len(discovered_paths)
+
+    expected_conjunction = all(fact["authority_admitted"] for fact in carrier_facts)
+    assert item_four["carrier_authority_admitted"] == expected_conjunction
+    assert [fact["authority_admitted"] for fact in carrier_facts] == [False, False, True]
+
+
+def test_a_non_first_carrier_alone_changes_the_row_inputs() -> None:
+    """CR-02's own missing test: under the pre-fix `discovered_paths[0]` reduction, every one of
+    the four aggregates would stay pinned to the first member's value no matter what a later
+    member reported. `aggregate_carrier_inputs` is fed a three-carrier set in which only the
+    last-sorting member diverges (non-admitted, inside the AA4 surface, hard-bound), and all four
+    aggregates must move -- no scratch repository and no git invocation needed."""
+    baseline_facts = (
+        {
+            "path": "a.py",
+            "classification": "PUBLISHED",
+            "authority_admitted": True,
+            "aa4_governed_surface": False,
+        },
+        {
+            "path": "b.py",
+            "classification": "PUBLISHED",
+            "authority_admitted": True,
+            "aa4_governed_surface": False,
+        },
+        {
+            "path": "z.py",
+            "classification": "PUBLISHED",
+            "authority_admitted": True,
+            "aa4_governed_surface": False,
+        },
+    )
+    baseline = m.aggregate_carrier_inputs(baseline_facts, ())
+    assert baseline == {
+        "carrier_classification": "PUBLISHED",
+        "carrier_authority_admitted": True,
+        "aa4_governed_surface": False,
+        "hard_bound_to_frozen_target": False,
+    }
+
+    diverging_facts = (
+        baseline_facts[0],
+        baseline_facts[1],
+        {
+            "path": "z.py",
+            "classification": "CANDIDATE",
+            "authority_admitted": False,
+            "aa4_governed_surface": True,
+        },
+    )
+    frozen_facts = ({"path": "z.py", "token": "CTRL-039", "line": 1},)
+    diverging = m.aggregate_carrier_inputs(diverging_facts, frozen_facts)
+    assert diverging["carrier_authority_admitted"] is False
+    assert diverging["aa4_governed_surface"] is True
+    assert diverging["hard_bound_to_frozen_target"] is True
+    assert diverging["carrier_classification"] == "CANDIDATE"
+    assert diverging != baseline
+
+
+def test_a_row_whose_aggregate_disagrees_with_its_carriers_is_refused(tmp_path: Path) -> None:
+    """The negative control proving Task 1's new `_semantic_contradictions` checks fire rather
+    than merely existing: flip spec item 4's stored `carrier_authority_admitted` away from what
+    its own recorded `carrier_facts` conjunction implies, and the writer must refuse."""
+    record = m.build_component_reuse_matrix(repository_root=REPO_ROOT)
+    good_path = tmp_path / "good.json"
+    m.write_component_reuse_matrix(record, output_path=good_path)
+    assert good_path.is_file()
+
+    mutated = copy.deepcopy(record)
+    target = mutated["components"][3]
+    assert target["spec_item"] == 4
+    target["carrier_authority_admitted"] = not target["carrier_authority_admitted"]
+
+    bad_path = tmp_path / "bad.json"
+    with pytest.raises(m.ComponentReuseMatrixInvalidError) as excinfo:
+        m.write_component_reuse_matrix(mutated, output_path=bad_path)
+    assert "carrier_authority_admitted" in str(excinfo.value)
+    assert not bad_path.is_file()
 
 
 # ---------------------------------------------------------------------------------------------

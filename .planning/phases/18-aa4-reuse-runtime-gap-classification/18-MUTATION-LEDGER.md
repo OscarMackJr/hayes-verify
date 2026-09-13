@@ -264,3 +264,48 @@ test_demo0_runtime_gap_matrix_mutation_kills as k; k.observe_red('M18-28')"`, tr
 line pasted verbatim below:
 
 - **M18-28** (`_discover_representation_combiner_path` forced to a non-AA4 path): `AssertionError: G2-C3 discovery: expected 'SATISFIED' (recorded real outcome), got 'NOT_SATISFIED' -- facts={'path': 'src/hayes_verify/stream_adapter_aa4.py', 'reachable': False}`
+
+## Component reuse matrix -- CR-2 set aggregation (plan 18-08)
+
+`18-REVIEW.md`'s CR-02 found `row_inputs` deriving every governance-relevant fact
+(`carrier_classification`, `carrier_authority_admitted`, `aa4_governed_surface`,
+`hard_bound_to_frozen_target`) from `discovered_paths[0]` alone, so the one `cardinality="set"`
+declaration (spec item 4, three real carrier files) had two of its three carriers silently
+ignored. Two new mutants, `M18-29` and `M18-30`, continuing the phase-wide id namespace from
+plan 18-06's `M18-28`.
+
+| id | kind | target | mutation | killer | message substring |
+|----|------|--------|----------|--------|--------------------|
+| M18-29 | `aggregation` | `row_inputs` | `reduces every row to its first discovered path only (the exact pre-CR-02 behaviour)` | `_kill_m18_29_every_declared_carrier_is_derived` | `carrier_facts` |
+| M18-30 | `aggregation` | `aggregate_carrier_inputs` | `carrier_authority_admitted computed with any() instead of all()` | `_kill_m18_30_the_set_admission_is_worst_case` | `BLOCKED_PENDING_AUTHORITY` |
+
+### What each mutant simulates
+
+- **M18-29** reproduces CR-02 itself: `row_inputs` is swapped for a version that reduces every
+  row's carrier set to `discovered_paths[0]` alone -- the exact defect the review found. Its
+  killer calls the real `row_inputs` for spec item 4 (the one `cardinality="set"` declaration,
+  three real carriers) and asserts `len(carrier_facts) == len(discovered_paths)`; under the
+  mutation, `carrier_facts` has exactly one entry regardless of how many paths were discovered.
+- **M18-30** simulates the narrower defect of getting the aggregation direction backwards:
+  `aggregate_carrier_inputs` is swapped for a version computing `carrier_authority_admitted` with
+  `any()` instead of `all()`, so a single admitted carrier could carry an entire non-admitted set
+  past the authority gate. Its killer builds item 4's row through the real pipeline (one admitted
+  carrier, two non-admitted) and asserts the derived classification is `BLOCKED_PENDING_AUTHORITY`
+  (the worst-case/conjunction answer) -- under the mutation it is not.
+- **Why the existing `M18-02` could not have caught CR-02:** `M18-02` forces
+  `derive_component_reuse_state`'s own `carrier_authority_admitted` *input* to `True` and asserts
+  the predicate still refuses via `BLOCKED_PENDING_AUTHORITY`. It exercises whether the predicate
+  *consumes* that input correctly, entirely downstream of, and blind to, how that input's value was
+  *computed*. CR-02 was a defect in the computation (`row_inputs` reading only the first carrier),
+  not in the predicate's consumption of the value once computed -- `M18-02`'s scenario is
+  unaffected by whether the aggregation is correct, because it hand-supplies the input directly.
+
+### Observed RED
+
+Captured by running
+`./.venv/Scripts/python.exe -c "import sys; sys.path.insert(0,'tests'); import
+test_demo0_component_reuse_matrix_mutation_kills as k; k.observe_red('<id>')"`, traceback's final
+line pasted verbatim below.
+
+- **M18-29**: `AssertionError: expected 3 carrier_facts entries, got ({'path': 'src/hayes_verify/evaluator_families/github_branch_policy.py', 'classification': 'CANDIDATE', 'authority_admitted': False, 'aa4_governed_surface': False},)`
+- **M18-30**: `AssertionError: expected BLOCKED_PENDING_AUTHORITY, got {'classification': 'REUSE_AS_IS', 'arm': 'UNMODIFIED_AGAINST_NON_AA4_TARGET', 'rationale': 'no authority block, reuse-context relevant, a real carrier, not design-value-only, not hard-bound to the frozen target'}`

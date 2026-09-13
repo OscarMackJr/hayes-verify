@@ -12,10 +12,10 @@ last_activity_desc: Phase 18 closed -- 7 plans, verifier passed 3 of 3, D18-15 r
 state_head: bf4217d48b82b23fe4f925cca13160d9f1abd711
 progress:
   total_phases: 5
-  completed_phases: 2
+  completed_phases: 4
   total_plans: 51
-  completed_plans: 44
-  percent: 40
+  completed_plans: 51
+  percent: 80
 ---
 
 # Project State
@@ -41,6 +41,7 @@ Phase: 18 (AA4 Reuse & Runtime Gap Classification) — COMPLETE
 Plan: 7 of 7 complete (18-01..18-07). D18-15 ruled by the developer 2026-09-12 (Q1 keep named adversary, Q2 amend invariant); recorded as a labelled option selection in 18-CHECKPOINT-D18-15.md, not as fabricated prose.
 Status: Phase 18 complete -- 18-VERIFICATION.md passed 3 of 3; code review found 2 critical, CR-1 corrected under developer authorization 2026-09-13, CR-2 carried open as disclosed debt
 Last activity: 2026-09-12 — Phase 18 execution started
+Progress block derivation (2026-09-13): set from the ROADMAP Progress table, which is the authority -- v3.0 phases 15 (32/32), 16 (6/6), 17 (6/6) and 18 (7/7) are Complete and 19 is Not Started, giving completed_phases 4 of 5, completed_plans 51 of 51 and percent 80. The previous stored values (2 / 44 / 40) were already inconsistent with the table before this phase -- they under-counted Phase 17's close -- and were carried unchanged through this phase's execution rather than silently adjusted mid-flight.
 Phase 18 close (2026-09-13): the requirement ticks for REUSE-01/02/03 were written AFTER 18-VERIFICATION.md, so that report's digest over REQUIREMENTS.md is stale by construction -- the same ordering fault that staled the Phase 15 and 16 reports. The digest was NOT hand-recomputed. Carried open from this phase: code-review finding CR-2 (row_inputs reduces a cardinality=set declaration to discovered_paths[0]; latent, does not currently misclassify), five Warnings and one Info in 18-REVIEW.md, and the G2-C1 reason/facts mismatch reconciled in 18-CLOSE-MEASUREMENTS.md C6. The phase's own full-suite run exits 1 on three failures, all pre-existing and none attributable to Phase 18.
 Phase 18 execution start: `state.begin-phase` repeated the same three corruptions `state.planned-phase` made -- `completed_phases` 2 -> 1, `progress.percent` 40 -> 20, and the `milestone_name` em dash -> colon -- and additionally orphaned the `**Current focus:**` paragraph by replacing only its first line. All four were restored by hand before any executor was dispatched.
 Phase 18 planning override: the decision-coverage gate again returned `could-not-parse` (it cannot extract phase-prefixed D18-NN ids; `total: 0`, `uncovered: []`), so the gate itself did not pass. Coverage was measured by hand instead: all 16 decisions D18-01..D18-16 are cited in 1-3 plans each, and the plan-checker independently confirmed all 16. No developer override was requested or given. Also recorded: `state.planned-phase` rewrote `progress.percent` 40 -> 20 (inconsistent with its own `completed_phases: 2` of `total_phases: 5`) and rewrote the `milestone_name` em dash to a colon; both were restored by hand. Its overwrite of the previous `Status:` line dropped the Phase 17 close detail (UAT 2/2, threats_open 0 of 40, 17-VERIFICATION.md passed) -- that record lives in Phase 17's own artifacts and was not restored here.

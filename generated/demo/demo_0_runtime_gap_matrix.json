@@ -326,7 +326,7 @@
           "criterion_id": "G2-C3",
           "question": "is it reachable from inside the AA4 governed surface rather than only from a Phase 7 adapter outside it?",
           "outcome": "SATISFIED",
-          "reason": "src/hayes_verify/aa4_live_runtime.py matches the AA4 governed-surface prefix 'src/hayes_verify/aa4_' -- the combining representation lives inside the AA4 surface, not only in a Phase 7 adapter outside it (contrast stream_adapter_aa4.py, which is outside this surface)",
+          "reason": "src/hayes_verify/aa4_live_runtime.py -- the file discovered to combine two or more typed-source classes into one representation -- matches an AA4 governed-surface prefix; the combining representation lives inside the AA4 surface, not only in a Phase 7 adapter outside it (contrast stream_adapter_aa4.py, which is outside this surface)",
           "citations": [
             {
               "kind": "artifact_path",

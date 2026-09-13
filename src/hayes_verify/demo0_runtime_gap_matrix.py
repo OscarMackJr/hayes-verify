@@ -588,6 +588,16 @@ _D4_15_CHECKPOINT_TEST_REF: Final[str] = (
     "test_the_real_phase_six_summary_records_no_ruling_on_this_judgement"
 )
 
+# WR-03: plan 18-03's own pre-registration commit for RUNTIME_GAP_CRITERIA, GAP_STATUS_RULE,
+# GAP_STATUS_RULE_ARMS, GAP_STATUSES and RUNTIME_GAP_CRITERIA_DIGEST -- a frozen constant, never
+# derived at build time (the module family's own subprocess allowlist admits `cat-file`, not
+# `log`, and a build-time derivation would make the artifact depend on git history being
+# present). Verified against git, byte for byte, by
+# test_the_pre_registration_commit_carries_the_frozen_yardstick_byte_for_byte in
+# tests/test_demo0_runtime_gap_matrix.py (added by plan 18-09's Task 2) -- that test is this
+# constant's executable enforcement, and the frozen-yardstick invariant's, at once.
+CRITERIA_PRE_REGISTRATION_COMMIT: Final[str] = "c548e0769c9b41b248b9d8ca5d4caabdc72bc8aa"
+
 # The keys a returned dict literal in aa4_github_app_launcher.py would have to carry to be read as
 # producing a credential or token value (G1-C2). None of these is a governance code, a boolean, or
 # a diagnostic label -- each names the value itself, never a fact about the value.
@@ -673,10 +683,13 @@ def _classify_repository_path(path: str, *, repository_root: Path) -> dict:
 
 
 def _test_is_collectable(test_file: Path, test_name: str) -> bool:
-    """`True` when `test_file` parses and declares a top-level function named `test_name` --
-    the structural stand-in for "pytest would collect this node id", derived by `ast`, never by
-    actually invoking pytest from inside this module (this module family never shells out to run
-    tests; a citation only asserts the named test exists and is reachable)."""
+    """`True` when `test_file` parses and declares a top-level (module-body) function named
+    `test_name` -- the structural stand-in for "pytest would collect this node id", derived by
+    `ast`, never by actually invoking pytest from inside this module (this module family never
+    shells out to run tests; a citation only asserts the named test exists and is reachable).
+    Searches `tree.body` only (WR-04): a same-named function nested inside another function, or
+    defined as a method of a class, is deliberately not collectable -- pytest would never collect
+    it as `path::test_name`, and `ast.walk` previously over-matched both cases."""
     if not test_file.is_file():
         return False
     try:
@@ -684,7 +697,7 @@ def _test_is_collectable(test_file: Path, test_name: str) -> bool:
     except (SyntaxError, UnicodeDecodeError):
         return False
     return any(
-        isinstance(node, ast.FunctionDef) and node.name == test_name for node in ast.walk(tree)
+        isinstance(node, ast.FunctionDef) and node.name == test_name for node in tree.body
     )
 
 
@@ -776,18 +789,87 @@ def named_in_citation(ref: str, *, repository_root: Path) -> dict:
 # ---------------------------------------------------------------------------------------------
 
 
-def _function_code_text_excluding_comments(source: str, node: ast.AST) -> str:
-    """The source segment spanned by `node`, with every `#`-comment token dropped -- so a code
-    comment merely *mentioning* a word (for example, disclaiming it) can never be read as the
-    code *doing* the thing the word names. Falls back to the raw segment, comments included, if
-    tokenization fails for any reason (never raises)."""
+def _strip_leading_columns(text: str, columns: int) -> str:
+    """`text` with up to `columns` leading space/tab characters removed from every line -- used
+    only to retry parsing a nested definition's own source segment, whose first line's leading
+    indentation `ast.get_source_segment` already strips but whose body lines keep their original,
+    deeper column offsets."""
+    if columns <= 0:
+        return text
+    stripped_lines: list[str] = []
+    for line in text.splitlines(keepends=True):
+        removed = 0
+        index = 0
+        while index < len(line) and removed < columns and line[index] in (" ", "\t"):
+            index += 1
+            removed += 1
+        stripped_lines.append(line[index:])
+    return "".join(stripped_lines)
+
+
+def _docstring_start_positions(tree: ast.AST) -> frozenset[tuple[int, int]]:
+    """`(lineno, col_offset)` of every docstring expression in `tree` -- the leading bare string
+    statement of `tree` itself (when `tree` is a function/class/module) and of every nested
+    function or class inside it. Used to recognise a docstring's own `STRING` token so it can be
+    dropped alongside comments (WR-01)."""
+    positions: set[tuple[int, int]] = set()
+    candidates: list[ast.AST] = [tree]
+    candidates.extend(
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+    )
+    for candidate in candidates:
+        body = getattr(candidate, "body", None)
+        if not body or not isinstance(body[0], ast.Expr):
+            continue
+        value = body[0].value
+        if isinstance(value, ast.Constant) and isinstance(value.value, str):
+            positions.add((value.lineno, value.col_offset))
+    return frozenset(positions)
+
+
+def _function_code_text_excluding_comments_and_docstrings(source: str, node: ast.AST) -> str:
+    """The source segment spanned by `node`, with every `#`-comment token AND every docstring's
+    own `STRING` token dropped -- so a code comment or a docstring merely *mentioning* a word (for
+    example, disclaiming it) can never be read as the code *doing* the thing the word names
+    (WR-01: a docstring is a `STRING` token, not a `COMMENT` token, so the prior comment-only strip
+    never covered it). A string literal used as a value, never as a docstring, is kept -- it is
+    code.
+
+    Tries to parse the segment at its own indentation first (works for a module-level function,
+    whose segment is itself a complete mini-module). If that fails -- a nested definition's
+    segment, whose first line's leading indentation is stripped by `ast.get_source_segment` but
+    whose body lines keep their original, deeper columns -- retries after removing up to the
+    node's own `col_offset` leading whitespace columns from every line. If it still does not
+    parse, falls back to dropping only comment tokens (today's weaker guarantee, kept rather than
+    raising) over the original, unstripped segment."""
     segment = ast.get_source_segment(source, node) or ""
     if not segment:
         return ""
+
+    working_text = segment
+    parsed_tree: ast.AST | None = None
+    try:
+        parsed_tree = ast.parse(segment)
+    except SyntaxError:
+        stripped = _strip_leading_columns(segment, getattr(node, "col_offset", 0))
+        try:
+            parsed_tree = ast.parse(stripped)
+            working_text = stripped
+        except SyntaxError:
+            parsed_tree = None
+
+    docstring_positions: frozenset[tuple[int, int]] = (
+        _docstring_start_positions(parsed_tree) if parsed_tree is not None else frozenset()
+    )
+
     pieces: list[str] = []
     try:
-        for token in tokenize.generate_tokens(io.StringIO(segment).readline):
+        for token in tokenize.generate_tokens(io.StringIO(working_text).readline):
             if token.type == tokenize.COMMENT:
+                continue
+            if token.type == tokenize.STRING and token.start in docstring_positions:
                 continue
             pieces.append(token.string)
     except (tokenize.TokenError, IndentationError, SyntaxError):
@@ -799,16 +881,20 @@ def launcher_validates_authorization_before_credential(*, repository_root: Path)
     """G1-C1. Walks every function in `aa4_github_app_launcher.py` via `ast`, looking for a
     function body that mentions both an authorization-family token and a credential/token
     concept -- the structural signature of a path that would consult an authorization record
-    before producing a credential. Comment text is excluded first (`_function_code_text_
-    excluding_comments`): a code comment stating a path is NOT an authorization check must never
-    be read as evidence that it is one. An empty hit set is `NOT_SATISFIED`, never dropped."""
+    before producing a credential. Comment AND docstring text are excluded first
+    (`_function_code_text_excluding_comments_and_docstrings`, WR-01): a code comment OR a
+    docstring stating a path is NOT an authorization check must never be read as evidence that it
+    is one -- the guarantee now covers both, not comments alone. An empty hit set is
+    `NOT_SATISFIED`, never dropped."""
     module_path = repository_root / "src" / "hayes_verify" / "aa4_github_app_launcher.py"
     source = module_path.read_text(encoding="utf-8")
     tree = ast.parse(source)
     hits: list[str] = []
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            body_source = _function_code_text_excluding_comments(source, node).lower()
+            body_source = _function_code_text_excluding_comments_and_docstrings(
+                source, node
+            ).lower()
             if "authoriz" in body_source and (
                 "credential" in body_source or "token" in body_source
             ):
@@ -841,23 +927,55 @@ def launcher_validates_authorization_before_credential(*, repository_root: Path)
     }
 
 
-def launcher_produces_a_credential_or_token(*, repository_root: Path) -> dict:
-    """G1-C2. Walks every dict literal returned anywhere in `aa4_github_app_launcher.py` via
-    `ast`, looking for a key naming a credential or token value itself (never a governance code, a
-    boolean, or a diagnostic label)."""
-    module_path = repository_root / "src" / "hayes_verify" / "aa4_github_app_launcher.py"
-    source = module_path.read_text(encoding="utf-8")
+def _returned_credential_value_keys(source: str) -> tuple[str, ...]:
+    """G1-C2's structural extractor (WR-02): for each function in `source`, resolves a bare
+    `return <name>` back to any dict literal ASSIGNED to that name inside the same function, as
+    well as any dict literal returned directly, and returns the sorted tuple of distinct
+    credential/token-shaped keys (matched case-insensitively against
+    `_CREDENTIAL_VALUE_KEY_TOKENS`) found in either. Widens the prior "only a `Dict` literal
+    appearing directly in a `Return` node" scan, which missed a credential dict built in a local
+    variable and returned by name."""
     tree = ast.parse(source)
-    offending_keys: list[str] = []
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Return) and isinstance(node.value, ast.Dict):
-            for key in node.value.keys:
+    offending: set[str] = set()
+    for func in ast.walk(tree):
+        if not isinstance(func, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        returned_names: set[str] = set()
+        candidate_dicts: list[ast.Dict] = []
+        for node in ast.walk(func):
+            if isinstance(node, ast.Return) and node.value is not None:
+                if isinstance(node.value, ast.Name):
+                    returned_names.add(node.value.id)
+                elif isinstance(node.value, ast.Dict):
+                    candidate_dicts.append(node.value)
+        if returned_names:
+            for node in ast.walk(func):
+                if not (isinstance(node, ast.Assign) and isinstance(node.value, ast.Dict)):
+                    continue
+                if any(
+                    isinstance(target, ast.Name) and target.id in returned_names
+                    for target in node.targets
+                ):
+                    candidate_dicts.append(node.value)
+        for literal in candidate_dicts:
+            for key in literal.keys:
                 if (
                     isinstance(key, ast.Constant)
                     and isinstance(key.value, str)
                     and key.value.lower() in _CREDENTIAL_VALUE_KEY_TOKENS
                 ):
-                    offending_keys.append(key.value)
+                    offending.add(key.value)
+    return tuple(sorted(offending))
+
+
+def launcher_produces_a_credential_or_token(*, repository_root: Path) -> dict:
+    """G1-C2. Resolves every dict literal returned anywhere in `aa4_github_app_launcher.py`,
+    including one built in a local variable and returned by name (WR-02:
+    `_returned_credential_value_keys`), looking for a key naming a credential or token value
+    itself (never a governance code, a boolean, or a diagnostic label)."""
+    module_path = repository_root / "src" / "hayes_verify" / "aa4_github_app_launcher.py"
+    source = module_path.read_text(encoding="utf-8")
+    offending_keys = list(_returned_credential_value_keys(source))
     citation = evidence_citation(
         "src/hayes_verify/aa4_github_app_launcher.py",
         kind=ARTIFACT_PATH_CITATION_KIND,
@@ -923,14 +1041,12 @@ def consulted_authorization_record_is_admitted_authority(*, repository_root: Pat
     }
 
 
-def representation_carries_two_or_more_typed_sources(*, repository_root: Path) -> dict:
-    """G2-C1. Walks `aa4_live_runtime.py` via `ast` for two or more `NamedTuple`-based typed-
-    source classes referenced together inside one function's body -- the structural signature of a
-    single representation carrying two or more distinctly-typed sources at once."""
-    module_path = repository_root / "src" / "hayes_verify" / "aa4_live_runtime.py"
-    source = module_path.read_text(encoding="utf-8")
-    tree = ast.parse(source)
-    typed_source_classes = [
+def _typed_source_classes(tree: ast.Module) -> tuple[str, ...]:
+    """The module body's `NamedTuple`-based class names, in declaration order -- the single shared
+    definition `representation_carries_two_or_more_typed_sources` (G2-C1) and
+    `_combines_two_or_more_typed_sources` (G2-C3's own discovery step) both build from, so the two
+    can never diverge on what counts as a typed source (the key_link this plan preserves)."""
+    return tuple(
         node.name
         for node in tree.body
         if isinstance(node, ast.ClassDef)
@@ -939,76 +1055,231 @@ def representation_carries_two_or_more_typed_sources(*, repository_root: Path) -
             or (isinstance(base, ast.Attribute) and base.attr == "NamedTuple")
             for base in node.bases
         )
-    ]
-    combiner = next(
-        (
-            node
-            for node in tree.body
-            if isinstance(node, ast.FunctionDef) and node.name == "build_ctrl039_runtime_binding"
-        ),
-        None,
     )
+
+
+def _module_top_level_functions(
+    tree: ast.Module,
+) -> dict[str, ast.FunctionDef | ast.AsyncFunctionDef]:
+    """Top-level function definitions by name, for same-module callee return-annotation tracing."""
+    return {
+        node.name: node
+        for node in tree.body
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+    }
+
+
+def _annotation_subtree_node_ids(func: ast.FunctionDef | ast.AsyncFunctionDef) -> frozenset[int]:
+    """`id()` of every node inside `func`'s own parameter annotations, its return annotation, and
+    every annotated-assignment annotation in its body -- excluded from a body-reference scan so a
+    typed source named only in an annotation is never counted as combined (WR-05)."""
+    excluded: set[int] = set()
+
+    def _mark(annotation: ast.AST | None) -> None:
+        if annotation is None:
+            return
+        for sub in ast.walk(annotation):
+            excluded.add(id(sub))
+
+    args = func.args
+    annotated_args = (
+        list(args.posonlyargs)
+        + list(args.args)
+        + list(args.kwonlyargs)
+        + ([args.vararg] if args.vararg is not None else [])
+        + ([args.kwarg] if args.kwarg is not None else [])
+    )
+    for arg in annotated_args:
+        _mark(arg.annotation)
+    _mark(func.returns)
+    for node in ast.walk(func):
+        if isinstance(node, ast.AnnAssign):
+            _mark(node.annotation)
+    return frozenset(excluded)
+
+
+def _annotation_names_class(annotation: ast.AST | None, class_name: str) -> bool:
+    """`True` when `class_name` appears as an `ast.Name` anywhere inside `annotation`."""
+    if annotation is None:
+        return False
+    return any(
+        isinstance(node, ast.Name) and node.id == class_name for node in ast.walk(annotation)
+    )
+
+
+def _typed_sources_combined_in_function(
+    func: ast.FunctionDef | ast.AsyncFunctionDef,
+    typed_source_classes: tuple[str, ...],
+    module_functions: dict[str, ast.FunctionDef | ast.AsyncFunctionDef],
+) -> tuple[str, ...]:
+    """The sorted tuple of `typed_source_classes` members `func` genuinely combines (WR-05): a
+    class counts when it is referenced by an `ast.Name` inside `func` that is not part of an
+    annotation subtree (every parameter annotation, the return annotation, and every
+    annotated-assignment annotation are excluded), OR when `func` calls a same-module top-level
+    function (`module_functions`) whose own return annotation names it -- one level of indirection,
+    not a transitive closure. A parameter- or return-annotation-only mention is never counted."""
+    excluded_ids = _annotation_subtree_node_ids(func)
+    body_names = {
+        node.id
+        for node in ast.walk(func)
+        if isinstance(node, ast.Name) and id(node) not in excluded_ids
+    }
+    combined = {name for name in typed_source_classes if name in body_names}
+
+    called_names = {
+        node.func.id
+        for node in ast.walk(func)
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+    }
+    for callee_name in called_names:
+        callee = module_functions.get(callee_name)
+        if callee is None or callee.returns is None:
+            continue
+        for candidate in typed_source_classes:
+            if candidate not in combined and _annotation_names_class(callee.returns, candidate):
+                combined.add(candidate)
+    return tuple(sorted(combined))
+
+
+def representation_carries_two_or_more_typed_sources(*, repository_root: Path) -> dict:
+    """G2-C1. Walks `aa4_live_runtime.py` via `ast` for two or more `NamedTuple`-based typed-
+    source classes genuinely combined inside one function's body (`_typed_sources_combined_in_
+    function`, WR-05) -- structural reference tracing that excludes annotation-only mentions and
+    follows one level of same-module callee return-annotation indirection, never a whole-segment
+    substring scan. The `reason` string is built from the measured `combined_in` list, never a
+    hand-typed pair of names, so the prose and the facts cannot diverge (closes the section C6
+    mismatch)."""
+    module_path = repository_root / "src" / "hayes_verify" / "aa4_live_runtime.py"
+    source = module_path.read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    typed_source_classes = _typed_source_classes(tree)
+    module_functions = _module_top_level_functions(tree)
+    combiner = module_functions.get("build_ctrl039_runtime_binding")
     citation = evidence_citation(
         "src/hayes_verify/aa4_live_runtime.py",
         kind=ARTIFACT_PATH_CITATION_KIND,
         repository_root=repository_root,
     )
-    combiner_source = ast.get_source_segment(source, combiner) if combiner is not None else ""
-    combined_in = [name for name in typed_source_classes if name in (combiner_source or "")]
+    combined_in = (
+        _typed_sources_combined_in_function(combiner, typed_source_classes, module_functions)
+        if combiner is not None
+        else ()
+    )
     if combiner is not None and len(combined_in) >= 2:
         return {
             "outcome": "SATISFIED",
             "reason": (
-                f"build_ctrl039_runtime_binding combines {sorted(combined_in)} -- a git-object-"
-                "reconstructed frozen target binding and a live environment source -- into one "
-                "returned governed record"
+                f"build_ctrl039_runtime_binding combines {list(combined_in)} -- measured by "
+                "structural reference tracing (body references excluding annotation subtrees, "
+                "plus one level of same-module callee return-annotation tracing), never a "
+                "whole-segment substring scan"
             ),
             "citations": (citation,),
             "facts": {
-                "typed_source_classes": typed_source_classes,
+                "typed_source_classes": list(typed_source_classes),
                 "combined_in": sorted(combined_in),
             },
         }
     return {
         "outcome": "NOT_SATISFIED",
         "reason": (
-            "walked aa4_live_runtime.py via ast; found no function combining two or more "
-            "NamedTuple-based typed-source classes in one returned record"
+            "walked aa4_live_runtime.py via ast; found no function genuinely combining two or "
+            "more NamedTuple-based typed-source classes in one returned record (structural "
+            "reference tracing, never a whole-segment substring scan)"
         ),
         "citations": (citation,),
         "facts": {
-            "typed_source_classes": typed_source_classes,
+            "typed_source_classes": list(typed_source_classes),
             "combined_in": sorted(combined_in),
         },
     }
 
 
+# G2-C2's declared data (WR-05): the two distinct output keys this criterion requires, checked
+# structurally as constant dict-literal keys inside the combining function, never as free text
+# anywhere in the file.
+_G2_C2_REQUIRED_OUTPUT_KEYS: Final[tuple[str, str]] = ("binding", "live_source")
+
+
+def _exact_type_guarded_typed_sources(
+    tree: ast.Module, typed_source_classes: tuple[str, ...]
+) -> tuple[str, ...]:
+    """The sorted tuple of `typed_source_classes` members compared by exact type identity
+    somewhere in `tree` (WR-05): an `ast.Compare` with a single `Is` operator whose left side is a
+    call to `type` and whose single comparator is an `ast.Name` naming a typed source. `is not`
+    comparisons do not count -- only the exact-identity affirmative guard does."""
+    guarded: set[str] = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Compare):
+            continue
+        if len(node.ops) != 1 or not isinstance(node.ops[0], ast.Is):
+            continue
+        left = node.left
+        if not (
+            isinstance(left, ast.Call)
+            and isinstance(left.func, ast.Name)
+            and left.func.id == "type"
+        ):
+            continue
+        if len(node.comparators) != 1:
+            continue
+        comparator = node.comparators[0]
+        if isinstance(comparator, ast.Name) and comparator.id in typed_source_classes:
+            guarded.add(comparator.id)
+    return tuple(sorted(guarded))
+
+
+def _combiner_output_keys(func: ast.FunctionDef | ast.AsyncFunctionDef) -> frozenset[str]:
+    """The frozenset of constant string keys of every dict literal inside `func` (WR-05) --
+    structural, never a free substring scan over the whole file."""
+    keys: set[str] = set()
+    for node in ast.walk(func):
+        if isinstance(node, ast.Dict):
+            for key in node.keys:
+                if isinstance(key, ast.Constant) and isinstance(key.value, str):
+                    keys.add(key.value)
+    return frozenset(keys)
+
+
 def representation_distinguishes_sources_by_type(*, repository_root: Path) -> dict:
     """G2-C2. Checks whether the representation `representation_carries_two_or_more_typed_
-    sources` found keeps its typed sources distinguishable -- an exact-type guard per source, and
-    a distinct output key per source -- rather than collapsing them into one untyped value."""
+    sources` found keeps its typed sources distinguishable -- an exact-type guard
+    (`_exact_type_guarded_typed_sources`) per combined typed source, and both declared output keys
+    (`_G2_C2_REQUIRED_OUTPUT_KEYS`) present as constant dict-literal keys inside the combiner
+    (`_combiner_output_keys`) -- rather than collapsing them into one untyped value. Both checks
+    are structural (WR-05), never a whole-file substring presence check."""
     module_path = repository_root / "src" / "hayes_verify" / "aa4_live_runtime.py"
     source = module_path.read_text(encoding="utf-8")
+    tree = ast.parse(source)
     citation = evidence_citation(
         "src/hayes_verify/aa4_live_runtime.py",
         kind=ARTIFACT_PATH_CITATION_KIND,
         repository_root=repository_root,
     )
-    guards_present = (
-        "type(value) is FrozenTargetBinding" in source
-        and "type(value) is LiveEnvironmentSource" in source
+    typed_source_classes = _typed_source_classes(tree)
+    module_functions = _module_top_level_functions(tree)
+    combiner = module_functions.get("build_ctrl039_runtime_binding")
+    combined_in = (
+        _typed_sources_combined_in_function(combiner, typed_source_classes, module_functions)
+        if combiner is not None
+        else ()
     )
-    separate_keys_present = '"binding":' in source and '"live_source":' in source
+    guarded = _exact_type_guarded_typed_sources(tree, typed_source_classes)
+    guards_present = combiner is not None and all(name in guarded for name in combined_in)
+    combiner_output_keys = _combiner_output_keys(combiner) if combiner is not None else frozenset()
+    separate_keys_present = combiner is not None and all(
+        key in combiner_output_keys for key in _G2_C2_REQUIRED_OUTPUT_KEYS
+    )
     facts = {"guards_present": guards_present, "separate_keys_present": separate_keys_present}
     if guards_present and separate_keys_present:
         return {
             "outcome": "SATISFIED",
             "reason": (
-                "describe_frozen_target_binding and describe_live_environment_source each guard "
-                "on exact type identity (`type(value) is FrozenTargetBinding` / `is "
-                "LiveEnvironmentSource`), and the combining function's own envelope_detail keeps "
-                "them under distinct keys ('binding', 'live_source') rather than merging them "
-                "into one untyped value"
+                f"every typed source G2-C1 found combined ({sorted(combined_in)}) is guarded by "
+                "an exact-type identity comparison (`type(value) is <TypedSource>`) somewhere in "
+                f"the module, and the combining function's own dict literals carry both declared "
+                f"output keys {list(_G2_C2_REQUIRED_OUTPUT_KEYS)} as distinct constant keys -- "
+                "checked structurally, never asserted by free text"
             ),
             "citations": (citation,),
             "facts": facts,
@@ -1016,8 +1287,8 @@ def representation_distinguishes_sources_by_type(*, repository_root: Path) -> di
     return {
         "outcome": "NOT_SATISFIED",
         "reason": (
-            "no exact-type guard and distinct-output-key pair was found separating the two typed "
-            "sources"
+            "no exact-type guard and distinct-output-key pair was found separating the combined "
+            "typed sources (checked structurally, never a whole-file substring presence check)"
         ),
         "citations": (citation,),
         "facts": facts,
@@ -1027,35 +1298,29 @@ def representation_distinguishes_sources_by_type(*, repository_root: Path) -> di
 def _combines_two_or_more_typed_sources(source: str) -> tuple[bool, tuple[str, ...]]:
     """`(found, combined_in)` for a single file's own source text: whether that file's module
     body declares two or more `NamedTuple`-based classes AND has a top-level function in that
-    same body referencing two or more of them together -- exactly
-    `representation_carries_two_or_more_typed_sources`'s (G2-C1) own per-file structural test,
-    reproduced here so `_discover_representation_combiner_path` (G2-C3) asks the SAME question
-    over every candidate file instead of inventing a second, possibly-diverging definition of
-    "combines two or more typed sources". `source` that fails to parse reports not-found rather
-    than raising, so one unrelated unparsable file never aborts a repository-wide walk."""
+    same body genuinely combining two or more of them (`_typed_sources_combined_in_function`) --
+    exactly `representation_carries_two_or_more_typed_sources`'s (G2-C1) own per-file structural
+    test, reproduced here via the SAME two shared helpers so `_discover_representation_combiner_
+    path` (G2-C3) asks the SAME question over every candidate file instead of inventing a second,
+    possibly-diverging definition of "combines two or more typed sources". `source` that fails to
+    parse reports not-found rather than raising, so one unrelated unparsable file never aborts a
+    repository-wide walk."""
     try:
         tree = ast.parse(source)
     except SyntaxError:
         return False, ()
-    typed_source_classes = [
-        node.name
-        for node in tree.body
-        if isinstance(node, ast.ClassDef)
-        and any(
-            (isinstance(base, ast.Name) and base.id == "NamedTuple")
-            or (isinstance(base, ast.Attribute) and base.attr == "NamedTuple")
-            for base in node.bases
-        )
-    ]
+    typed_source_classes = _typed_source_classes(tree)
     if len(typed_source_classes) < 2:
         return False, ()
+    module_functions = _module_top_level_functions(tree)
     for node in tree.body:
         if not isinstance(node, ast.FunctionDef):
             continue
-        func_source = ast.get_source_segment(source, node) or ""
-        combined_in = tuple(name for name in typed_source_classes if name in func_source)
+        combined_in = _typed_sources_combined_in_function(
+            node, typed_source_classes, module_functions
+        )
         if len(combined_in) >= 2:
-            return True, tuple(sorted(combined_in))
+            return True, combined_in
     return False, ()
 
 
@@ -1193,13 +1458,115 @@ def blocked_run_sealed_by_a_single_writer(*, repository_root: Path) -> dict:
     }
 
 
+# WR-05 G3-C2's named structural target -- a module constant so the check reads as a named
+# structural target rather than a free substring anywhere in a 1,300+ line file.
+_SEALED_RECORD_SINK_CALLEE: Final[str] = "_call_record_sink"
+
+# The not-reached gate-outcome literal `seal_blocked_run` assigns on its two NOT_REACHED branches.
+_NOT_REACHED_GATE_OUTCOME_LITERAL: Final[str] = "NOT_REACHED"
+
+
+def _branch_calls_sink(statements: list[ast.stmt]) -> bool:
+    """`True` when a call to `_SEALED_RECORD_SINK_CALLEE` appears anywhere within `statements`
+    (any depth) -- searched over the SPECIFIC branch statement list handed in, never the whole
+    enclosing `if` statement (the coarser rule WR-05's own measurement records as wrong: it would
+    find a sink call sitting only in a SIBLING branch and wrongly credit this one)."""
+    return any(
+        isinstance(sub, ast.Call) and isinstance(sub.func, ast.Name)
+        and sub.func.id == _SEALED_RECORD_SINK_CALLEE
+        for stmt in statements
+        for sub in ast.walk(stmt)
+    )
+
+
+def _is_not_reached_gate_outcome_assignment(stmt: ast.stmt) -> str | None:
+    """The assigned variable name when `stmt` assigns the not-reached literal to a name ending in
+    `_outcome_value`, else `None`."""
+    if not isinstance(stmt, ast.Assign):
+        return None
+    if not (
+        isinstance(stmt.value, ast.Constant)
+        and stmt.value.value == _NOT_REACHED_GATE_OUTCOME_LITERAL
+    ):
+        return None
+    for target in stmt.targets:
+        if isinstance(target, ast.Name) and target.id.endswith("_outcome_value"):
+            return target.id
+    return None
+
+
+def _walk_not_reached_branches(
+    statements: list[ast.stmt],
+    branch_list: list[ast.stmt] | None,
+    branch_line: int | None,
+    records: list[dict],
+) -> None:
+    """Recursively walks `statements`, tracking the innermost enclosing *branch statement list*
+    (WR-05) -- the `body` or `orelse` of an `ast.If`/`ast.Try`, or an `ast.ExceptHandler` body.
+    `None` means unconditional (no enclosing branch); a loop or `with` body does not start a new
+    branch, it inherits the enclosing one. Records a not-reached gate-outcome assignment when its
+    own innermost branch list contains no call to the sealed-record sink; an unconditional
+    assignment (no enclosing branch) is skipped, never recorded."""
+    for stmt in statements:
+        assigned_name = _is_not_reached_gate_outcome_assignment(stmt)
+        if (
+            assigned_name is not None
+            and branch_list is not None
+            and not _branch_calls_sink(branch_list)
+        ):
+            records.append(
+                {"variable": assigned_name, "line": stmt.lineno, "branch_line": branch_line}
+            )
+        if isinstance(stmt, ast.If):
+            _walk_not_reached_branches(stmt.body, stmt.body, stmt.lineno, records)
+            if stmt.orelse:
+                _walk_not_reached_branches(stmt.orelse, stmt.orelse, stmt.lineno, records)
+        elif isinstance(stmt, ast.Try):
+            _walk_not_reached_branches(stmt.body, stmt.body, stmt.lineno, records)
+            for handler in stmt.handlers:
+                _walk_not_reached_branches(handler.body, handler.body, handler.lineno, records)
+            if stmt.orelse:
+                _walk_not_reached_branches(stmt.orelse, stmt.orelse, stmt.lineno, records)
+            if stmt.finalbody:
+                _walk_not_reached_branches(stmt.finalbody, stmt.finalbody, stmt.lineno, records)
+        elif isinstance(stmt, (ast.For, ast.AsyncFor, ast.While)):
+            _walk_not_reached_branches(stmt.body, branch_list, branch_line, records)
+            if stmt.orelse:
+                _walk_not_reached_branches(stmt.orelse, branch_list, branch_line, records)
+        elif isinstance(stmt, (ast.With, ast.AsyncWith)):
+            _walk_not_reached_branches(stmt.body, branch_list, branch_line, records)
+
+
+def _unpersisted_blocked_run_paths(source: str) -> tuple[dict, ...]:
+    """G3-C2's structural extractor (WR-05): every not-reached gate-outcome assignment in
+    `seal_blocked_run` whose own innermost branch body never calls the sealed-record sink,
+    replacing the prior whole-file substring/co-occurrence check
+    (`'gate5_outcome_value = "NOT_REACHED"' in source and "sink_result" in source`) with real
+    branch-structure tracing. Returns `()` when `seal_blocked_run` is absent (never raises)."""
+    tree = ast.parse(source)
+    func = next(
+        (
+            node
+            for node in tree.body
+            if isinstance(node, ast.FunctionDef) and node.name == "seal_blocked_run"
+        ),
+        None,
+    )
+    if func is None:
+        return ()
+    records: list[dict] = []
+    _walk_not_reached_branches(func.body, None, None, records)
+    return tuple(sorted(records, key=lambda record: (record["line"], record["variable"])))
+
+
 def blocked_run_persistence_is_fail_closed(*, repository_root: Path) -> dict:
-    """G3-C2. Walks `aa4_run_orchestration.py`'s `seal_blocked_run` for a return path that reaches
-    a non-`PASS` outcome without a corresponding sealed-record write -- a clock or provenance seam
-    failure before any record is built, a schema-invalid record kept only in memory, or a sink
-    write failure. Each such path is honestly reported in the returned envelope's gate_trail
-    (never an inferred PASS), but this criterion asks whether persistence itself is unconditional,
-    not whether failure is honestly reported."""
+    """G3-C2. Walks `aa4_run_orchestration.py`'s `seal_blocked_run` branch structure
+    (`_unpersisted_blocked_run_paths`, WR-05) for a not-reached gate-outcome assignment whose own
+    branch never calls the sealed-record sink -- a clock or provenance seam failure before any
+    record is built, a schema-invalid record kept only in memory, or a sink write failure. Each
+    such path is honestly reported in the returned envelope's gate_trail (never an inferred PASS),
+    but this criterion asks whether persistence itself is unconditional, not whether failure is
+    honestly reported."""
     module_path = repository_root / "src" / "hayes_verify" / "aa4_run_orchestration.py"
     source = module_path.read_text(encoding="utf-8")
     citation = evidence_citation(
@@ -1207,19 +1574,21 @@ def blocked_run_persistence_is_fail_closed(*, repository_root: Path) -> dict:
         kind=ARTIFACT_PATH_CITATION_KIND,
         repository_root=repository_root,
     )
-    unpersisted_paths_found = (
-        'gate5_outcome_value = "NOT_REACHED"' in source and "sink_result" in source
-    )
-    facts = {"unpersisted_paths_found": unpersisted_paths_found}
+    unpersisted_paths = _unpersisted_blocked_run_paths(source)
+    unpersisted_paths_found = bool(unpersisted_paths)
+    facts = {
+        "unpersisted_paths_found": unpersisted_paths_found,
+        "unpersisted_paths": [dict(record) for record in unpersisted_paths],
+    }
     if unpersisted_paths_found:
         return {
             "outcome": "NOT_SATISFIED",
             "reason": (
-                "seal_blocked_run has reachable gate4/gate5 NOT_REACHED branches (a clock or "
+                "seal_blocked_run has reachable NOT_REACHED gate-outcome assignments (a clock or "
                 "provenance seam failure before any record is built; a schema-invalid record kept "
-                "only in memory; a sink write failure) on which a non-PASS run produces no "
-                "persisted sealed record -- persistence is honestly reported as not reached, but "
-                "it is not unconditional"
+                "only in memory; a sink write failure) whose own branch body never calls the "
+                "sealed-record sink -- persistence is honestly reported as not reached, but it is "
+                "not unconditional (structural branch tracing, never a whole-file substring scan)"
             ),
             "citations": (citation,),
             "facts": facts,
@@ -1227,8 +1596,8 @@ def blocked_run_persistence_is_fail_closed(*, repository_root: Path) -> dict:
     return {
         "outcome": "SATISFIED",
         "reason": (
-            "no reachable path was found where a non-PASS run produces no record or an "
-            "inferred pass"
+            "walked seal_blocked_run's branch structure via ast; every not-reached gate-outcome "
+            "assignment's own branch body reaches the sealed-record sink"
         ),
         "citations": (citation,),
         "facts": facts,
@@ -1623,7 +1992,7 @@ def build_runtime_gap_matrix(*, repository_root: Path) -> dict:
         "schema_version": SCHEMA_VERSION,
         "generated_by": MODULE_DOTTED_NAME,
         "criteria_digest": criteria_digest(),
-        "criteria_pre_registration_commit": "c548e0769c9b41b248b9d8ca5d4caabdc72bc8aa",
+        "criteria_pre_registration_commit": CRITERIA_PRE_REGISTRATION_COMMIT,
         # A plain `dict(...)` copy leaves nested tuples in place (e.g. `per_gap_mismatch`,
         # `requirement_citations`); jsonschema's Draft202012Validator checks "array" via
         # `isinstance(instance, list)`, so a nested tuple fails validation even though `json.dump`

@@ -830,7 +830,7 @@ Plans:
 
 **Wave 7** *(blocked on Wave 6 completion)*
 
-- [ ] 18-07-PLAN.md -- Close-time re-measurement, the Phase 18 interpreter-binding gate, the appended reconciliation outcomes and the single budgeted full suite (wave 7)
+- [x] 18-07-PLAN.md -- Close-time re-measurement, the Phase 18 interpreter-binding gate, the appended reconciliation outcomes and the single budgeted full suite (wave 7)
 
 **Wave 8** *(gap closure, blocked on Wave 7 completion)*
 
@@ -894,7 +894,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 15. Authority Resolution & Discovery | v3.0 | 32/32 | Complete | 2026-09-11 |
 | 16. Control Support Matrix | v3.0 | 6/6 | Complete | 2026-09-11 |
 | 17. Execution Path & External Target Reconciliation | v3.0 | 6/6 | Complete | 2026-09-12 |
-| 18. AA4 Reuse & Runtime Gap Classification | v3.0 | 7/7 | Needs Review | - |
+| 18. AA4 Reuse & Runtime Gap Classification | v3.0 | 7/9 | Needs Review | - |
 | 19. Outputs, Tooling Guarantees & the Terminal Gate | v3.0 | 0/TBD | Not Started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.

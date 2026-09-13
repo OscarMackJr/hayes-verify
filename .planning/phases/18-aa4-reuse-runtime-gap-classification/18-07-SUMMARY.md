@@ -375,3 +375,28 @@ None -- no external service configuration required.
 ---
 *Phase: 18-aa4-reuse-runtime-gap-classification*
 *Completed: 2026-09-13*
+
+## Self-Check: PASSED
+
+- FOUND: `.planning/phases/18-aa4-reuse-runtime-gap-classification/18-CLOSE-MEASUREMENTS.md`
+- FOUND: `tests/test_demo0_component_reuse_matrix.py`
+- FOUND: `.planning/phases/18-aa4-reuse-runtime-gap-classification/18-RECONCILIATION-DECISIONS.md`
+- FOUND: `.planning/phases/18-aa4-reuse-runtime-gap-classification/18-07-SUMMARY.md`
+- FOUND commit: `d5bcb66bb4` (Task 1)
+- FOUND commit: `8edca118dd` (Task 2)
+- FOUND commit: `36fa23865b` (Task 3)
+- FOUND commit: `bfe11475f8` (this SUMMARY)
+- FOUND commit: `c6ca6a3` (self-caught fix to this SUMMARY's own prose)
+- Re-ran the full targeted verification chain at self-check time, all clean:
+  `CR 0`, `SECTIONS True` (18-CLOSE-MEASUREMENTS.md); `APPENDED True`, `BASELINE_KEPT True`
+  (18-RECONCILIATION-DECISIONS.md); `git diff --quiet` over `18-CHECKPOINT-D18-15.md` exits 0;
+  the interpreter-binding gate (`tests/test_demo0_component_reuse_matrix.py` +
+  `tests/test_demo0_phase_governance.py`) -- 26 passed; `ruff check` -- All checks passed!;
+  `tests/test_lint_line_length_regression.py` -- 8 passed; `git diff --quiet` over
+  `18-RED-OBSERVATIONS.md`/`18-MUTATION-LEDGER.md`/`18-CHECKPOINT-D18-15.md` exits 0; porcelain
+  ` M` count is exactly `7`.
+- Re-ran the interpreter-binding gate against this SUMMARY's own final text: zero offenders
+  (the self-caught deviation-description fix above resolved the one file that briefly tripped it).
+- The phase's single full-suite run (Task 3, not re-run at self-check time per this plan's own
+  one-invocation budget) is recorded verbatim in `18-CLOSE-MEASUREMENTS.md` § F: 3 failed, 2129
+  passed, all three disposed of as pre-existing, non-Phase-18 findings.

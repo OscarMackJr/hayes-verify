@@ -1343,6 +1343,131 @@ def absent_candidate_contract_records(*, repository_root: Path) -> tuple[dict, .
 
 
 # ---------------------------------------------------------------------------------------------
+# D2. REUSE-03: the AA4 candidate surface (D18-15). Ruled 2026-09-12 -- see
+# `.planning/phases/18-aa4-reuse-runtime-gap-classification/18-CHECKPOINT-D18-15.md`, section
+# `## Developer ruling (verbatim)`. The developer's ruling was a selection between two
+# orchestrator-presented options, recorded there as such, not as free prose: Q1 kept D18-15's
+# named adversary (the gitignored
+# `ems_aa4_release_approver_authority_1.0.0.candidate.json`, never substituted for the
+# `schemas/` path); Q2 amended D18-15's invariant from "every member must classify `CANDIDATE`"
+# to "no member is admitted as published authority" (`authority_admitted == False` for every
+# member). This section implements the ruled, amended invariant -- never the original wording.
+# ---------------------------------------------------------------------------------------------
+
+# The same four AA4-governed-surface prefixes `demo0_component_reuse_matrix.AA4_SURFACE_PREFIXES`
+# declares (D18-03) -- bound here as its own constant rather than imported, so this module's own
+# frozen wave-3 declarations above stay untouched and this module's import surface stays exactly
+# what plan 18-04 left it (no new cross-module import).
+AA4_SURFACE_PREFIXES: Final[tuple[str, ...]] = (
+    "src/hayes_verify/aa4_",
+    "schemas/aa4_",
+    "generated/aa4/",
+    "tests/test_aa4_",
+)
+
+# Hand-typed from the checkpoint record's own measurement (Task 1, 2026-09-12), sorted -- never
+# populated from a call to `derive_aa4_candidate_surface` itself, because a pin that compares a
+# derivation to itself carries no signal -- a drifted derivation would silently agree with a
+# drifted declaration. The two roadmap-named absent contracts (`_ABSENT_CANDIDATE_CONTRACT_
+# PATHS`, D18-16) are members of this same surface.
+DECLARED_AA4_CANDIDATE_SURFACE: Final[tuple[str, ...]] = (
+    (
+        "contracts/authority_candidates/aa4/"
+        "aa4_d5_d8_launcher_and_typed_source_recovery_contract.candidate.json"
+    ),
+    (
+        "contracts/authority_candidates/aa4/"
+        "aa4_d5_d8_launcher_typed_source_scope_correction.candidate.json"
+    ),
+    (
+        "generated/aa4/d2-reviewer-authority-preparation/"
+        "aa4_d1_reviewer_identity_and_access_verification.json"
+    ),
+    (
+        "generated/aa4/d2-reviewer-authority-preparation/"
+        "ems_aa4_release_approver_authority_1.0.0.candidate.json"
+    ),
+    "schemas/aa4_release_approver_authority.schema.json",
+)
+
+_CANDIDATE_SURFACE_MEASURED_AT: Final[str] = "2026-09-12"
+
+
+def _reraise_walk_error(exc: OSError) -> None:
+    """`os.walk`'s `onerror` callback: propagate rather than silently skip. `pathlib.rglob` on
+    this platform swallows a `PermissionError` walking an unreadable subdirectory instead of
+    raising it (GC2-WR-03, `demo0_component_discovery._reraise_walk_error`'s own documented
+    finding) -- `os.walk` calls this callback instead of continuing past the failed directory, so
+    the failure is never silently narrowed into an empty surface."""
+    raise exc
+
+
+def _walk_repository_files(base: Path) -> tuple[str, ...]:
+    """Every file under `base`, repository-root-relative POSIX paths, sorted -- walked via
+    `os.walk(base, onerror=_reraise_walk_error, followlinks=False)`, never `rglob` or a `**` glob
+    (GC2-WR-03's structural gate, `test_no_demo0_module_expands_a_directory_with_rglob`).
+    `followlinks=False` matches `rglob`'s own default of not following symlinked directories."""
+    if not base.is_dir():
+        return ()
+    files: list[str] = []
+    for dirpath, _dirnames, filenames in os.walk(
+        base, onerror=_reraise_walk_error, followlinks=False
+    ):
+        dirpath_obj = Path(dirpath)
+        files.extend((dirpath_obj / name).relative_to(base).as_posix() for name in filenames)
+    return tuple(sorted(files))
+
+
+def derive_aa4_candidate_surface(*, repository_root: Path) -> tuple[dict, ...]:
+    """Enumerates every file under `AA4_SURFACE_PREFIXES`, plus every `*.candidate.json` under
+    `generated/`, plus the two `_ABSENT_CANDIDATE_CONTRACT_PATHS` (D18-16), classifies each
+    through `_classify_repository_path` (the same `demo0_git_reader.path_git_state` +
+    `demo0_source_classifier` route every other citation in this module uses -- never a filename
+    heuristic), and returns one record per path whose `authority_admitted` is `False`, sorted by
+    path. A path admitted as authority is not a member -- membership is decided by the
+    classifier's admission, never by a `*.candidate.json` filename (this phase's own Critical
+    Finding: a filename convention is not a classification). Walks the tree via
+    `_walk_repository_files` (`os.walk`, GC2-WR-03), never `rglob` or a `**` glob."""
+    root = Path(repository_root)
+    candidate_paths: set[str] = set()
+    for rel in _walk_repository_files(root):
+        if rel.startswith(AA4_SURFACE_PREFIXES):
+            candidate_paths.add(rel)
+        if rel.startswith("generated/") and rel.endswith(".candidate.json"):
+            candidate_paths.add(rel)
+    candidate_paths.update(_ABSENT_CANDIDATE_CONTRACT_PATHS)
+
+    records: list[dict] = []
+    for rel in sorted(candidate_paths):
+        classified = _classify_repository_path(rel, repository_root=root)
+        if classified["authority_admitted"]:
+            continue
+        records.append(
+            {
+                "path": rel,
+                "classification": classified["classification"],
+                "reason": classified["reason"],
+                "authority_admitted": classified["authority_admitted"],
+                "in_aa4_governed_surface": rel.startswith(AA4_SURFACE_PREFIXES),
+            }
+        )
+    return tuple(records)
+
+
+def candidate_surface_drift(
+    derived_paths, declared_paths
+) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """`(missing, unexpected)` -- `declared - derived` and `derived - declared`, both sorted. The
+    `test_portfolio_enforced_claim_gate._discovery_drift` shape (declare, discover, pin `==`, fail
+    on drift both ways -- D15-15), reproduced over paths rather than module stems."""
+    derived_set = frozenset(derived_paths)
+    declared_set = frozenset(declared_paths)
+    missing = tuple(sorted(declared_set - derived_set))
+    unexpected = tuple(sorted(derived_set - declared_set))
+    return (missing, unexpected)
+
+
+# ---------------------------------------------------------------------------------------------
 # E. Assembly, validation and the writer.
 # ---------------------------------------------------------------------------------------------
 
@@ -1420,9 +1545,29 @@ def build_runtime_gap_matrix(*, repository_root: Path) -> dict:
                 repository_root=repository_root
             )
         ],
+        "aa4_candidate_surface": _build_aa4_candidate_surface_block(
+            repository_root=repository_root
+        ),
         "criteria_disagreements": criteria_disagreements,
         "gap_count": len(gaps),
         "gaps": gaps,
+    }
+
+
+def _build_aa4_candidate_surface_block(*, repository_root: Path) -> dict:
+    """REUSE-03's own artifact block (D18-15, ruled). `members` carries the derived surface;
+    `declared_surface` carries the hand-typed pin; `drift` carries `candidate_surface_drift`'s
+    both-directions result -- non-empty in either direction is a semantic contradiction, checked
+    in `_semantic_contradictions` below, never silently accepted here."""
+    derived = derive_aa4_candidate_surface(repository_root=repository_root)
+    missing, unexpected = candidate_surface_drift(
+        tuple(member["path"] for member in derived), DECLARED_AA4_CANDIDATE_SURFACE
+    )
+    return {
+        "members": [dict(member) for member in derived],
+        "declared_surface": list(DECLARED_AA4_CANDIDATE_SURFACE),
+        "drift": {"missing": list(missing), "unexpected": list(unexpected)},
+        "measured_at": _CANDIDATE_SURFACE_MEASURED_AT,
     }
 
 
@@ -1525,6 +1670,47 @@ def _semantic_contradictions(record: dict) -> list[str]:
             problems.append(
                 f"absent candidate contract {entry.get('path')} fetched is not False"
             )
+
+    # REUSE-03 (D18-15, ruled): the candidate surface's own pin must not have drifted, no member
+    # may be admitted authority, and no member may appear as an evidence-role citation ref
+    # anywhere in this record -- an admitted evidence citation into `evidence_citation` already
+    # refuses a non-admitted path at build time, so this is a defensive re-check over the
+    # record's own recorded data, never a live re-derivation.
+    surface = record.get("aa4_candidate_surface") or {}
+    surface_members = surface.get("members") or []
+    surface_drift = surface.get("drift") or {}
+    if surface_drift.get("missing") or surface_drift.get("unexpected"):
+        drift_missing = surface_drift.get("missing")
+        drift_unexpected = surface_drift.get("unexpected")
+        problems.append(
+            "aa4_candidate_surface drift is non-empty: "
+            f"missing={drift_missing!r} unexpected={drift_unexpected!r}"
+        )
+
+    member_paths: set = set()
+    for member in surface_members:
+        member_paths.add(member.get("path"))
+        if member.get("authority_admitted") is not False:
+            problems.append(
+                f"aa4_candidate_surface member {member.get('path')!r} has authority_admitted "
+                f"!= False: {member.get('authority_admitted')!r}"
+            )
+
+    for gap in gaps:
+        gap_number = gap.get("gap_number")
+        for entry in gap.get("criteria") or []:
+            for citation in entry.get("citations") or []:
+                if citation.get("role") != EVIDENCE_ROLE:
+                    continue
+                try:
+                    cited_path = _citation_path_for(citation.get("kind"), citation.get("ref", ""))
+                except RuntimeGapMatrixInvalidError:
+                    continue
+                if cited_path in member_paths:
+                    problems.append(
+                        f"gap {gap_number} criterion {entry.get('criterion_id')} cites AA4 "
+                        f"candidate-surface member {cited_path!r} in an evidence role"
+                    )
 
     return problems
 

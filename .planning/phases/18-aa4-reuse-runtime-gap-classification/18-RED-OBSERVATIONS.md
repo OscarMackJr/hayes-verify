@@ -112,3 +112,50 @@ the roadmap under any other name.
 ```
 ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo0_runtime_gap_matrix.py --basetemp=.pytest-temp-18
 ```
+
+## Plan 18-05 Task 3 -- the AA4 candidate surface drift check fires on a genuinely shrunk declared list (D18-15, REUSE-03's own required check)
+
+**Context.** `tests/test_demo0_runtime_gap_matrix.py::test_published_candidate_surface_pin_fails_on_drift_in_both_directions`
+asserts that `hayes_verify.demo0_runtime_gap_matrix.candidate_surface_drift` reports a non-empty
+`unexpected` tuple when a declared member is removed from the declared list while the real,
+mechanically-derived surface still contains it. Before trusting that assertion inside pytest,
+`observe_candidate_surface_drift_red()` was run directly (uncaught), per this plan's own
+instruction, to observe the pin genuinely fire rather than assuming its shape.
+
+**Date:** 2026-09-12. **Member removed:**
+`contracts/authority_candidates/aa4/aa4_d5_d8_launcher_and_typed_source_recovery_contract.candidate.json`
+(the alphabetically-first entry of `DECLARED_AA4_CANDIDATE_SURFACE`, removed from the declared side
+only -- the real derived surface is left untouched, so the removed path still appears there).
+
+**RED command, run before the pytest assertion was trusted:**
+
+```
+./.venv/Scripts/python.exe -c "import sys; sys.path.insert(0,'tests'); import test_demo0_runtime_gap_matrix as t; t.observe_candidate_surface_drift_red()"; echo "EXIT=$?"
+```
+
+**RED output, verbatim:**
+
+```
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+  File "C:\temp\standars\hayes-verify\tests\test_demo0_runtime_gap_matrix.py", line 838, in observe_candidate_surface_drift_red
+    assert (missing, unexpected) == ((), ()), (
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: candidate surface drifted after removing 'contracts/authority_candidates/aa4/aa4_d5_d8_launcher_and_typed_source_recovery_contract.candidate.json' from the declared list: missing=() unexpected=('contracts/authority_candidates/aa4/aa4_d5_d8_launcher_and_typed_source_recovery_contract.candidate.json',)
+EXIT=1
+```
+
+**Reading.** The pin fired exactly as `candidate_surface_drift`'s own contract specifies: shrinking
+the declared side without touching the mechanically-derived side leaves the removed member present
+in `derived - declared`, reported as `unexpected`, never silently absorbed as a subset relationship.
+The companion direction (a declared member vanishing from the derived side, reported `missing`) and
+the addition direction (a synthetic in-memory path added to the derived side, reported `unexpected`)
+are both exercised as ordinary assertions (not uncaught) inside
+`test_published_candidate_surface_pin_fails_on_drift_in_both_directions` itself, alongside the real
+pair's two-empty-tuples positive control.
+
+**GREEN, re-run after the pin was believed:**
+
+```
+./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo0_runtime_gap_matrix.py -k published_candidate --basetemp=.pytest-temp-18
+```

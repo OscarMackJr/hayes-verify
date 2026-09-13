@@ -109,6 +109,57 @@
       "measured_at": "2026-09-12"
     }
   ],
+  "aa4_candidate_surface": {
+    "members": [
+      {
+        "path": "contracts/authority_candidates/aa4/aa4_d5_d8_launcher_and_typed_source_recovery_contract.candidate.json",
+        "classification": "UNRESOLVED",
+        "reason": "SOURCE_PATH_ABSENT",
+        "authority_admitted": false,
+        "in_aa4_governed_surface": false
+      },
+      {
+        "path": "contracts/authority_candidates/aa4/aa4_d5_d8_launcher_typed_source_scope_correction.candidate.json",
+        "classification": "UNRESOLVED",
+        "reason": "SOURCE_PATH_ABSENT",
+        "authority_admitted": false,
+        "in_aa4_governed_surface": false
+      },
+      {
+        "path": "generated/aa4/d2-reviewer-authority-preparation/aa4_d1_reviewer_identity_and_access_verification.json",
+        "classification": "UNRESOLVED",
+        "reason": "SOURCE_PATH_GITIGNORED",
+        "authority_admitted": false,
+        "in_aa4_governed_surface": true
+      },
+      {
+        "path": "generated/aa4/d2-reviewer-authority-preparation/ems_aa4_release_approver_authority_1.0.0.candidate.json",
+        "classification": "UNRESOLVED",
+        "reason": "SOURCE_PATH_GITIGNORED",
+        "authority_admitted": false,
+        "in_aa4_governed_surface": true
+      },
+      {
+        "path": "schemas/aa4_release_approver_authority.schema.json",
+        "classification": "CANDIDATE",
+        "reason": "SOURCE_UNTRACKED",
+        "authority_admitted": false,
+        "in_aa4_governed_surface": true
+      }
+    ],
+    "declared_surface": [
+      "contracts/authority_candidates/aa4/aa4_d5_d8_launcher_and_typed_source_recovery_contract.candidate.json",
+      "contracts/authority_candidates/aa4/aa4_d5_d8_launcher_typed_source_scope_correction.candidate.json",
+      "generated/aa4/d2-reviewer-authority-preparation/aa4_d1_reviewer_identity_and_access_verification.json",
+      "generated/aa4/d2-reviewer-authority-preparation/ems_aa4_release_approver_authority_1.0.0.candidate.json",
+      "schemas/aa4_release_approver_authority.schema.json"
+    ],
+    "drift": {
+      "missing": [],
+      "unexpected": []
+    },
+    "measured_at": "2026-09-12"
+  },
   "criteria_disagreements": [],
   "gap_count": 3,
   "gaps": [

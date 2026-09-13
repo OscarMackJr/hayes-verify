@@ -680,3 +680,206 @@ def test_the_absent_candidate_contracts_are_named_but_not_fetched() -> None:
     module_source = inspect.getsource(m).lower()
     for token in ("http", "urllib", "requests", "curl"):
         assert token not in module_source
+
+
+# ---------------------------------------------------------------------------------------------
+# Plan 18-05 Task 3 additions begin here (REUSE-03, D18-15/D18-16).
+# ---------------------------------------------------------------------------------------------
+
+CHECKPOINT_RECORD_PATH: Final[Path] = (
+    REPO_ROOT
+    / ".planning"
+    / "phases"
+    / "18-aa4-reuse-runtime-gap-classification"
+    / "18-CHECKPOINT-D18-15.md"
+)
+
+_REUSE_MATRIX_PATH: Final[Path] = (
+    REPO_ROOT / "generated" / "demo" / "demo_0_component_reuse_matrix.json"
+)
+
+
+def _load_component_reuse_matrix() -> dict:
+    return json.loads(_REUSE_MATRIX_PATH.read_text(encoding="utf-8"))
+
+
+def _citation_target_path(kind: str, ref: str) -> str:
+    """The file-path half of a citation ref -- reuses `m._citation_path_for` (this module's own
+    `test`/`source_line`/`spec_section`/`artifact_path` kinds) and falls back to `ref` unchanged
+    for any kind it does not recognise (the reuse matrix uses the same kind vocabulary, but this
+    keeps the helper honest about only ever narrowing a path, never guessing one)."""
+    try:
+        return m._citation_path_for(kind, ref)
+    except m.RuntimeGapMatrixInvalidError:
+        return ref
+
+
+def test_published_candidate_separation_holds_across_the_derived_aa4_surface() -> None:
+    """REUSE-03's own required check (D18-15, ruled 2026-09-12 -- see
+    `.planning/phases/18-aa4-reuse-runtime-gap-classification/18-CHECKPOINT-D18-15.md`,
+    `## Developer ruling (verbatim)`). The developer's ruling was a selection between two
+    orchestrator-presented options, recorded there as such: Q1 kept D18-15's named adversary
+    (`generated/aa4/d2-reviewer-authority-preparation/
+    ems_aa4_release_approver_authority_1.0.0.candidate.json`), never substituting the
+    `schemas/` path; Q2 AMENDED D18-15's invariant from "every member must classify `CANDIDATE`"
+    to "no member is admitted as published authority" (`authority_admitted == False` for every
+    member). This test asserts the amended wording -- never the original "must classify
+    CANDIDATE" text, which the named adversary itself does not satisfy (it measures
+    `UNRESOLVED`)."""
+    assert CHECKPOINT_RECORD_PATH.is_file()
+    ruling_text = CHECKPOINT_RECORD_PATH.read_text(encoding="utf-8")
+    assert "RULING NOT PERFORMED" not in ruling_text.split("## Developer ruling (verbatim)")[1]
+
+    derived = m.derive_aa4_candidate_surface(repository_root=REPO_ROOT)
+    derived_paths = tuple(member["path"] for member in derived)
+    assert derived_paths == m.DECLARED_AA4_CANDIDATE_SURFACE
+
+    missing, unexpected = m.candidate_surface_drift(
+        derived_paths, m.DECLARED_AA4_CANDIDATE_SURFACE
+    )
+    assert (missing, unexpected) == ((), ())
+
+    for member in derived:
+        assert member["authority_admitted"] is False
+
+    # The developer's ruled adversary is a member, carrying its own real measured classification
+    # -- never asserted to classify CANDIDATE, per the amended invariant.
+    adversary_path = (
+        "generated/aa4/d2-reviewer-authority-preparation/"
+        "ems_aa4_release_approver_authority_1.0.0.candidate.json"
+    )
+    adversary = next(member for member in derived if member["path"] == adversary_path)
+    assert adversary["classification"] == "UNRESOLVED"
+    assert adversary["reason"] == "SOURCE_PATH_GITIGNORED"
+    assert adversary["authority_admitted"] is False
+
+    member_paths = {member["path"] for member in derived}
+
+    # No member is cited as ADMITTED authority anywhere in either committed matrix -- REUSE-03's
+    # own substance ("no AA4 candidate or proposed artifact is classified as published
+    # authority"), never merely "no citation of any kind" (the reuse matrix, by D18-14's own
+    # design, legitimately cites a CANDIDATE/UNRESOLVED carrier in an `evidence`-role citation
+    # without that citation being admitted -- component 2, "reviewer authority", does exactly
+    # this for both surface members it names).
+    gap_record = _load_runtime_gap_matrix()
+    for gap in gap_record["gaps"]:
+        for criterion in gap["criteria"]:
+            for citation in criterion["citations"]:
+                if citation.get("authority_admitted") is not True:
+                    continue
+                cited_path = _citation_target_path(citation["kind"], citation["ref"])
+                assert cited_path not in member_paths
+
+    reuse_record = _load_component_reuse_matrix()
+    for component in reuse_record["components"]:
+        for citation in component.get("citations", []):
+            if citation.get("authority_admitted") is not True:
+                continue
+            cited_path = _citation_target_path(citation["kind"], citation["ref"])
+            assert cited_path not in member_paths
+        superseded_by = component.get("superseded_by")
+        if superseded_by:
+            assert superseded_by not in member_paths
+
+
+def test_published_candidate_surface_pin_fails_on_drift_in_both_directions() -> None:
+    """Non-vacuity: `candidate_surface_drift` is a both-directions comparison, never a subset
+    check. The removal arm is RED-observed and recorded in `18-RED-OBSERVATIONS.md` (§ D18-15) --
+    the traceback pasted there comes from exactly this arm, run directly rather than under
+    pytest, per `observe_candidate_surface_drift_red` below."""
+    derived_paths = tuple(
+        member["path"] for member in m.derive_aa4_candidate_surface(repository_root=REPO_ROOT)
+    )
+
+    # The real pair: no drift.
+    missing, unexpected = m.candidate_surface_drift(
+        derived_paths, m.DECLARED_AA4_CANDIDATE_SURFACE
+    )
+    assert (missing, unexpected) == ((), ())
+
+    # "The declared list minus one member" (plan-mandated mutation): the removed member is still
+    # present in the real derived surface, so it is reported `unexpected` -- a member that
+    # disappears from the declaration without disappearing from the tree is drift, not a subset.
+    shrunk_declared = m.DECLARED_AA4_CANDIDATE_SURFACE[1:]
+    missing, unexpected = m.candidate_surface_drift(derived_paths, shrunk_declared)
+    assert missing == ()
+    assert unexpected == (m.DECLARED_AA4_CANDIDATE_SURFACE[0],)
+
+    # The complementary direction: a declared member that vanishes from the derived surface (the
+    # candidate "disappears", D18-15's own wording) is reported `missing`, never silently dropped.
+    removed = m.DECLARED_AA4_CANDIDATE_SURFACE[0]
+    missing, unexpected = m.candidate_surface_drift(
+        tuple(p for p in derived_paths if p != removed), m.DECLARED_AA4_CANDIDATE_SURFACE
+    )
+    assert missing == (removed,)
+    assert unexpected == ()
+
+    # "The derived set plus a synthetic member" (plan-mandated mutation, D18-15's "a candidate
+    # appears"): an in-memory-only path string, never written to disk -- `candidate_surface_drift`
+    # is a pure path-string comparison and performs no filesystem I/O, so no synthetic
+    # `*.candidate.json` fixture is created anywhere, under `tmp_path` or otherwise.
+    synthetic = "generated/aa4/synthetic-not-a-real-file.candidate.json"
+    missing, unexpected = m.candidate_surface_drift(
+        derived_paths + (synthetic,), m.DECLARED_AA4_CANDIDATE_SURFACE
+    )
+    assert missing == ()
+    assert unexpected == (synthetic,)
+
+
+def observe_candidate_surface_drift_red() -> None:
+    """Not a `test_*` function -- run directly (never under pytest) to observe the candidate
+    surface pin fire on a genuinely shrunk declared list, without catching the resulting
+    exception. The traceback's final line is pasted into `18-RED-OBSERVATIONS.md`."""
+    derived_paths = tuple(
+        member["path"] for member in m.derive_aa4_candidate_surface(repository_root=REPO_ROOT)
+    )
+    shrunk_declared = m.DECLARED_AA4_CANDIDATE_SURFACE[1:]
+    missing, unexpected = m.candidate_surface_drift(derived_paths, shrunk_declared)
+    assert (missing, unexpected) == ((), ()), (
+        f"candidate surface drifted after removing {m.DECLARED_AA4_CANDIDATE_SURFACE[0]!r} from "
+        f"the declared list: missing={missing!r} unexpected={unexpected!r}"
+    )
+
+
+def test_published_candidate_separation_is_not_vacuous() -> None:
+    """The derived surface is non-empty; it contains at least one `CANDIDATE` member and at least
+    one `UNRESOLVED` member, so neither arm of the admission check passes by absence -- this
+    phase's own Critical Finding is that a `*.candidate.json` filename is not itself a
+    classification, and this surface's own members prove both real classifications are reachable
+    without relying on that filename convention. Every AA4-governed-surface path OUTSIDE the
+    declared surface classifies `PUBLISHED` or `ACTIVATED`, so the split is a partition of the AA4
+    surface, never a hand-picked subset. Measured totals are asserted, not merely booleans, so a
+    future drift reads as a number."""
+    derived = m.derive_aa4_candidate_surface(repository_root=REPO_ROOT)
+    assert len(derived) > 0, "the derived AA4 candidate surface is empty"
+
+    classifications = {member["classification"] for member in derived}
+    assert "CANDIDATE" in classifications, (
+        f"no CANDIDATE member in a surface of {len(derived)}: {sorted(classifications)}"
+    )
+    assert "UNRESOLVED" in classifications, (
+        f"no UNRESOLVED member in a surface of {len(derived)}: {sorted(classifications)}"
+    )
+    assert len(derived) == 5, f"expected exactly 5 measured members, found {len(derived)}"
+
+    declared_set = frozenset(m.DECLARED_AA4_CANDIDATE_SURFACE)
+    outside_count = 0
+    non_partition: list[tuple[str, str]] = []
+    for path in REPO_ROOT.rglob("*"):
+        if not path.is_file():
+            continue
+        rel = path.relative_to(REPO_ROOT).as_posix()
+        if not rel.startswith(m.AA4_SURFACE_PREFIXES):
+            continue
+        if rel in declared_set:
+            continue
+        outside_count += 1
+        classified = m._classify_repository_path(rel, repository_root=REPO_ROOT)
+        if classified["classification"] not in ("PUBLISHED", "ACTIVATED"):
+            non_partition.append((rel, classified["classification"]))
+
+    assert outside_count > 0, "no AA4-governed-surface path outside the declared surface at all"
+    assert non_partition == [], (
+        f"{len(non_partition)} of {outside_count} AA4-surface paths outside the declared "
+        f"candidate surface are not PUBLISHED/ACTIVATED: {non_partition}"
+    )

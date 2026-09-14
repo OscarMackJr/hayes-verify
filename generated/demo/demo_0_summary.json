@@ -2,7 +2,7 @@
   "schema_version": "1.0.0",
   "demo_profile_status": "BLOCKED",
   "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
-  "hayes_verify_commit": "de218c681ae74095f1c22fa4670e35a5a15a91d8",
+  "hayes_verify_commit": "5b3aa3744c983e0a17a3b6b8c340e5d20b5cec60",
   "control_population": 80,
   "machine_ready_count": 0,
   "demo_eligible_count": 0,
@@ -242,9 +242,9 @@
     }
   },
   "reconciliation_evidence": {
-    "built_at_utc": "2026-09-14T19:05:25Z",
+    "built_at_utc": "2026-09-14T23:05:06Z",
     "hayes_identity": {
-      "commit": "de218c681ae74095f1c22fa4670e35a5a15a91d8",
+      "commit": "5b3aa3744c983e0a17a3b6b8c340e5d20b5cec60",
       "branch": "planning/aa4-d8-milestone"
     },
     "ems_identity": {
@@ -380,7 +380,7 @@
         "enforcing_checks": [],
         "commands": [
           {
-            "command": "walk_milestone_commits(head_commit=de218c681ae74095f1c22fa4670e35a5a15a91d8, baseline_commit=85ddb92825ec5f6484c425fdd9d34ec68057b6d9) via stream_git_object_provider._run_git(cat-file commit / merge-base --is-ancestor): 378 commits walked, 0 merge commits",
+            "command": "walk_milestone_commits(head_commit=5b3aa3744c983e0a17a3b6b8c340e5d20b5cec60, baseline_commit=85ddb92825ec5f6484c425fdd9d34ec68057b6d9) via stream_git_object_provider._run_git(cat-file commit / merge-base --is-ancestor): 384 commits walked, 0 merge commits",
             "measured_status": "MATCH"
           }
         ],
@@ -394,7 +394,7 @@
         "enforcing_checks": [],
         "commands": [
           {
-            "command": "anchor_status(boundary_commits + head_commit=de218c681ae74095f1c22fa4670e35a5a15a91d8) via stream_git_object_provider, remote_tracking_refs filtered to refs/remotes/*: 0 distinct refs across 2 anchor points",
+            "command": "anchor_status(boundary_commits + head_commit=5b3aa3744c983e0a17a3b6b8c340e5d20b5cec60) via stream_git_object_provider, remote_tracking_refs filtered to refs/remotes/*: 0 distinct refs across 2 anchor points",
             "measured_status": "MATCH"
           }
         ],

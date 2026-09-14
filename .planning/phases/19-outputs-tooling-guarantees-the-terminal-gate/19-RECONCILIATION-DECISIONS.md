@@ -1,0 +1,351 @@
+# Phase 19 -- Reconciliation Decisions
+
+**Status:** Sections are appended in execution order. Once written, an earlier section is not
+edited -- a later correction is appended as its own dated note rather than rewritten into an
+earlier section's text.
+
+---
+
+## Section 1 -- Counter evidence audit (D19-10)
+
+Measured 2026-09-13 by plan `19-02` Task 2, against `src/hayes_verify/demo0_summary.py` and
+`src/hayes_verify/stream_git_object_provider.py` as committed by plan `19-01`
+(commit `38fbf2d3f9`).
+
+### 1.1 The criterion
+
+Applied once, to all five counters:
+
+- **Rung 1** admits an existing, collected test only if it reads a repository fact that a nonzero
+  value of the counter during `v2.1..HEAD` would necessarily change, and would fail on that
+  change. The asserting line is quoted with its file and line number.
+- A check proving that the reconciliation tooling cannot cause the counter, without observing
+  whether it happened, is supporting context and not rung 1.
+- **Rung 2** admits a read-only command whose output would show a nonzero value for the
+  modification classes it names; every class it cannot see is written as `limitation`.
+- Anything else is **rung 3**, `UNRESOLVED`, per D15-11.
+
+### 1.2 Per-counter subsections, in section 17 order
+
+#### SOURCE_CONTROL_SEMANTICS_CHANGED -- locked rung 1 (D19-11), confirmed and re-run, not re-decided
+
+Searches (hit counts over `tests/` and `src/hayes_verify/`, case-insensitive):
+
+```
+git grep -n -i executions -- tests/    -> 41 hits
+git grep -n -i executions -- src/hayes_verify/  -> 9 hits
+git grep -n -i live -- tests/          -> 432 hits
+git grep -n -i live -- src/hayes_verify/  -> 156 hits
+git grep -n -i assessment -- tests/    -> 9 hits
+git grep -n -i assessment -- src/hayes_verify/  -> 14 hits
+git grep -n -i one_run -- tests/       -> 104 hits
+git grep -n -i one_run -- src/hayes_verify/  -> 22 hits
+git grep -n -i push -- tests/          -> 24 hits
+git grep -n -i push -- src/hayes_verify/  -> 9 hits
+git grep -n -i merge -- tests/         -> 27 hits
+git grep -n -i merge -- src/hayes_verify/  -> 43 hits
+git grep -n -i remote -- tests/        -> 5 hits
+git grep -n -i remote -- src/hayes_verify/  -> 2 hits
+git grep -n -i netblock -- tests/      -> 82 hits
+git grep -n -i netblock -- src/hayes_verify/  -> 4 hits
+```
+
+D19-11 already locks this counter's route: re-run Phase 17's two existing checks rather than
+re-decide the mechanism. This subsection confirms both are collected and re-runs them; it does not
+re-adjudicate whether they qualify.
+
+- **Candidate 1:** `tests/test_demo0_execution_path_reconciliation.py::test_the_tracked_evaluate_closure_is_byte_identical_to_v2_1`.
+  Fact it reads: every path in `EVALUATE_CLOSURE_PATHS`, read at HEAD, is byte-identical to the
+  same path's blob at the `v2.1` baseline commit. Quoted asserting lines:
+  `tests/test_demo0_execution_path_reconciliation.py:277`
+  `assert baseline == working, path` and
+  `tests/test_demo0_execution_path_reconciliation.py:282`
+  `assert {row["state"] for row in rows} == {m.BYTE_IDENTICAL}`.
+  Verdict: **rung 1** -- any edit to the tracked evaluate closure since `v2.1` would flip at least
+  one row away from `BYTE_IDENTICAL` and fail this test.
+  Collection confirmed:
+  ```
+  $ ./.venv/Scripts/python.exe -m pytest -q --collect-only -p tests.aa4_suite_netblock \
+      "tests/test_demo0_execution_path_reconciliation.py::test_the_tracked_evaluate_closure_is_byte_identical_to_v2_1" \
+      --basetemp=.pytest-temp-19
+  tests/test_demo0_execution_path_reconciliation.py::test_the_tracked_evaluate_closure_is_byte_identical_to_v2_1
+
+  1 test collected in 1.54s
+  ```
+
+- **Candidate 2 (command, not a test node):** `./.venv/Scripts/python.exe -m hayes_verify.demo0_execution_path_reconciliation --manifest-check`,
+  D17-03's scheduled Phase 19-close re-run of `check_evaluator_code_manifest`. Fact it reads:
+  whether the untracked evaluator-code manifest's file set and per-file identity match the
+  snapshot recorded at `735d7fc77717357ac3d7ff8101e6606cbe42d7c2`. Re-run verbatim:
+  ```
+  $ ./.venv/Scripts/python.exe -m hayes_verify.demo0_execution_path_reconciliation --manifest-check
+  {"added": [], "changed": [], "checked_at_head_commit": "f92659eaafcf082de8670365d59f00f7317559bc", "claim_scope": "unchanged since the Phase 17 snapshot at 735d7fc77717357ac3d7ff8101e6606cbe42d7c2; identity to pre-milestone state remains UNRESOLVED (D17-01)", "file_count_now": 11, "file_count_recorded": 11, "manifest_recorded_at_head_commit": "735d7fc77717357ac3d7ff8101e6606cbe42d7c2", "removed": [], "status": "MATCH"}
+  ```
+  Verdict: **rung 1** by D19-11's lock -- `status` would read `DIFFERENT` (with non-empty
+  `added`/`changed`/`removed`) had the manifest surface changed; it reads `MATCH` with all three
+  empty.
+
+- **Proposed:** rung 1, **value 0** (`measure_source_control_semantics_changed`'s own
+  `non_identical + len(added) + len(changed) + len(removed)` = `0 + 0 + 0 + 0`), enforcing checks
+  the two named above, limitation none. Matches `generated/demo/demo_0_summary.json`'s already
+  committed `SOURCE_CONTROL_SEMANTICS_CHANGED: 0` from plan `19-01`. **Not re-decided here** --
+  this subsection is confirmation, per D19-11 and the plan's own instruction.
+
+#### LIVE_ASSESSMENTS_EXECUTED -- rung 1 or UNRESOLVED only (developer ruling 2026-09-13)
+
+Searches: as listed above (`executions`, `live`, `assessment`, `one_run`, `push`, `merge`,
+`remote`, `netblock`). Additional targeted greps to find every `assessment`/`executions` hit
+outside the closed test files, run to find any rung-1 candidate the four named ones do not cover:
+
+```
+$ git grep -n -i assessment -- tests/ src/hayes_verify/
+```
+14 `src/hayes_verify/` hits (all either comments, the module docstring for
+`aa4_real_evidence.py`, or EMS-side archive field names such as
+`archive_assessment_applicability_authority.json` and `assessment_semantics` -- an EMS registry
+concept unrelated to whether a live Hayes-Verify assessment executed), 9 `tests/` hits (mirror
+image plus `demo0_summary.py:427`'s own `COUNTER_NAMES` entry). No additional candidate surfaced.
+
+```
+$ git grep -n -i executions -- src/hayes_verify/ tests/ | grep -v test_d8_closure_structural_map
+```
+surfaces `stream_adapter_aa4.py:157`'s read of
+`authorization_ledger.pinned_counters.executions` from the same frozen, pinned authorization
+record `test_d8_closure_structural_map.py` already reads -- not a new candidate, same record.
+
+Four candidates evaluated, all from `<interfaces>`:
+
+- **Candidate 1:** `tests/test_aa4_run_orchestration.py::test_no_committed_sealed_record_depicts_a_successful_run`.
+  Fact it reads: every JSON file under `tests/fixtures/aa4_runs/*.json` (`GOLDEN_DIR`) does not
+  carry `record_kind: SEALED_RUN_RECORD` with a result reading a successful outcome. Quoted
+  asserting lines: `tests/test_aa4_run_orchestration.py:588`
+  `assert record["aggregate_underlying_result"] != "PASS"` and `:590`
+  `assert _offending_run_records() == []`.
+  Verdict: **not rung 1**. `GOLDEN_DIR` (`tests/fixtures/aa4_runs/`) is a fixture directory this
+  project's own test suite writes to for development purposes; a real Hayes-Verify assessment
+  execution against a live target does not write there, so a live assessment executing during
+  `v2.1..HEAD` would not necessarily change any fact this test reads. This is a check that
+  committed fixtures do not *depict* success, not a check that an assessment did or did not
+  happen -- supporting context under section 1.1's second bullet.
+
+- **Candidate 2:** `tests/test_d8_closure_structural_map.py::test_pinned_counters_match_the_frozen_authorization_note`.
+  Fact it reads: the frozen `note` field of the expired `AA4-BLUTO-ONE-RUN-002` authorization
+  record (`schemas/aa4_one_run_authorization.json`) parses to the same four counters
+  (`issued_tokens`, `evidence`, `results`, `executions`) as the pinned constant
+  `PINNED_LEDGER_COUNTERS`. Quoted asserting line: `tests/test_d8_closure_structural_map.py:510`
+  `assert parsed == PINNED_LEDGER_COUNTERS, ...`.
+  Verdict: **not rung 1**. The record is a frozen, historical, expired-authorization artifact by
+  design (D6-09) -- its `note` field is pinned free text describing a past, closed request. A live
+  assessment executing during `v2.1..HEAD` would not write to this file or change its note; the
+  test asserts internal non-drift of a frozen record, not whether an assessment occurred.
+
+- **Candidate 3:** `tests/test_aa4_suite_credential_sweep.py::test_no_real_credential_or_key_material_in_the_repository`.
+  Fact it reads: no path outside the pinned exclusion set matches any of three credential/key
+  patterns, repository-wide. Quoted asserting line:
+  `tests/test_aa4_suite_credential_sweep.py:366`
+  `assert offenders == {}, ...`.
+  Verdict: **not rung 1**. Whether a live assessment executed has no necessary relationship to
+  whether credential material appears in the repository; this test is orthogonal to the counter.
+
+- **Candidate 4:** `tests/test_demo0_external_target_criteria.py::test_no_network_import_in_the_external_target_criteria_module`.
+  Fact it reads: `demo0_external_target_criteria.py`'s transitive first-party import closure
+  contains no network-capable module. Quoted asserting line:
+  `tests/test_demo0_external_target_criteria.py:266`
+  `recon_test.assert_no_network_reach(module_path, module_name, monkeypatch)`.
+  Verdict: **not rung 1** -- explicitly the section 1.1 exclusion: this proves the reconciliation
+  tooling *cannot cause* a live assessment (it cannot even import a network-capable module), it
+  does not observe whether one happened.
+
+- **Proposed:** no candidate satisfies rung 1. Per the developer's ruling of 2026-09-13, no rung-2
+  check is built for this counter. **Rung 3, `UNRESOLVED`**, reason
+  `COUNTER_EVIDENCE_NOT_YET_AUDITED` retired for this counter specifically -- it is now audited and
+  found to have no rung-1 evidence, which is a different, honest state from "not yet audited."
+
+#### EXTERNAL_REPOSITORIES_MODIFIED
+
+Searches: as listed above (no additional term surfaced a new candidate for this counter beyond
+`remote`, already run: 5 `tests/` hits, 2 `src/hayes_verify/` hits, both about local git remotes
+in the `stream_git_object_provider`/`demo0_git_reader` allowlists and their tests, not about
+external-repository modification detection).
+
+The only external repository this project reads at all is `../ems`, through
+`demo0_git_reader`'s allowlist (six read-only verbs: `status`, `describe`, `rev-parse`,
+`cat-file`, `ls-files`, `check-ignore` -- confirmed below). No other external repository (Bluto or
+any roadmap-named candidate) is contacted anywhere in this codebase; `external_target_class` is
+`BLOCKED` and `candidates: []` in `generated/demo/demo_0_external_target_criteria.json` (Phase
+17). "External repositories modified" therefore reduces, in this repository's current scope, to
+"was `../ems` modified beyond its already-recorded dirty state."
+
+- **Candidate 1 (no_contact citation):** `demo_0_external_target_criteria.json`'s `no_contact`
+  block:
+  ```json
+  {
+    "import_closure_check": "tests/test_demo0_external_target_criteria.py::test_no_network_import_in_the_external_target_criteria_module",
+    "netblock_command": "./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo0_external_target_criteria.py --basetemp=.pytest-temp-17",
+    "git_verb_allowlist_check": "tests/test_demo0_git_reader.py::test_the_allowlist_is_exactly_the_six_declared_verbs"
+  }
+  ```
+  and `candidates: []`. Fact each reads: the criteria module cannot import a network-capable
+  module; the module's tests run clean under a socket-blocking plugin; `demo0_git_reader`'s verb
+  allowlist is exactly six read-only verbs with no write verb admitted. Quoted asserting line for
+  the allowlist check: `tests/test_demo0_git_reader.py:179`
+  `assert ALLOWED_GIT_VERBS == frozenset({"status", "describe", "rev-parse", "cat-file", "ls-files", "check-ignore"})`
+  and `:182` `assert ALLOWED_GIT_VERBS.isdisjoint(_WRITE_VERBS)`.
+  Verdict: **not rung 1** for any of the three -- each proves the tooling *cannot write* to `../ems`
+  (or reach any other external repository at all); none observes whether `../ems`'s own working
+  tree changed for a reason outside this repository's control (a concurrent human editing session
+  in that sibling repository, for instance). Supporting context under section 1.1's second bullet.
+
+- **Candidate 2 (comparison data, not a test):** the committed summary's
+  `reconciliation_evidence.ems_identity.comparison` block, produced by `ems_identity_comparison`
+  and re-measured live at every `demo0_summary` build via `demo0_git_reader.resolve_repository_identity`
+  against `RECORDED_EMS_PIN` (D19-20). Measured this session:
+  ```json
+  {
+    "commit": {"build_time": "62a8955dc28d9458cd1167fad314926e057c31fc", "phase_fifteen": "62a8955dc28d9458cd1167fad314926e057c31fc", "diverged": false},
+    "branch": {"build_time": "feature/ems-aa3-archive-applicability-authority", "phase_fifteen": "feature/ems-aa3-archive-applicability-authority", "diverged": false},
+    "latest_tag": {"build_time": "ems-v0.6.0-wave2c", "phase_fifteen": "ems-v0.6.0-wave2c", "diverged": false},
+    "dirty_path_count_raw": {"build_time": 116, "phase_fifteen": 116, "diverged": false},
+    "dirty_path_count_filtered": {"build_time": 108, "phase_fifteen": 108, "diverged": false}
+  }
+  ```
+  Classes this comparison **can** see: a new commit made in `../ems` (the `commit` field would
+  change and `diverged` would flip true); a branch switch; a new tag; a previously-clean tracked
+  path becoming dirty, or a previously-dirty path becoming clean (either changes
+  `dirty_path_count_raw`/`_filtered`). Classes it **cannot** see (limitation): an edit to the
+  *content* of an already-dirty path -- both dirty-path counts are unchanged because the path was
+  already counted as dirty before the edit, so this specific modification class produces no
+  observable delta at all; and any modification made and then reverted between two `demo0_summary`
+  builds (a transient state neither snapshot observes).
+  Verdict: **rung 2**. It is a read-only, re-runnable measurement (the `demo0_summary` CLI itself,
+  or `resolve_repository_identity` called directly) whose output would show a nonzero
+  finding for the classes named above, with the stated limitation written down rather than
+  silently absorbed into a bare 0.
+
+- **Proposed:** rung 2, **value 0** (no divergence detected in commit, branch, tag, or either
+  dirty-path count between the Phase 15 measurement and this session's re-measurement), limitation
+  as stated above (cannot see an edit to an already-dirty path's content; cannot see a
+  make-then-revert cycle between builds).
+
+#### PUSHES and MERGES
+
+Quoted return dictionaries from source, as committed:
+
+`src/hayes_verify/stream_git_object_provider.py:394-407` (`read_object_bytes`):
+```python
+result = {
+    "object_name": object_name,
+    "present": False,
+    "object_type": "",
+    "sha256": "",
+    "bytes_length": 0,
+    "provider_error": None,
+}
+```
+
+`src/hayes_verify/stream_git_object_provider.py:461-467` (`anchor_status`):
+```python
+result = {
+    "commit": commit,
+    "reachable_from_ref": False,
+    "containing_refs": [],
+    "is_ancestor_of_head": False,
+    "provider_error": None,
+}
+```
+
+No public function in `stream_git_object_provider.py` returns a commit object's parsed content
+(parent lines). The module's six public functions are `repository_root_confirmed` (bool),
+`resolve_object` (object name/type/match-count only), `read_blob_bytes_at`/`read_blob_at` (blob
+bytes at `<commit>:<path>` -- a tree entry, never the commit object itself), `read_object_bytes`
+(digest and length of an object's `cat-file -p` output, never the bytes themselves in the return
+value) and `anchor_status` (ref containment and ancestor-of-HEAD boolean, never parent lines). The
+only route to a commit's parent lines inside this module is the module-private `_run_git`, which
+is not part of its public surface.
+
+Read-only shell commands, run and recorded verbatim:
+
+```
+$ git rev-list --count v2.1..HEAD
+357
+
+$ git rev-list --count --merges v2.1..HEAD
+0
+
+$ git rev-list --reverse v2.1..HEAD | head -1
+bf8ce1a4373848caad32d8add9e20e0dff1de5bf
+
+$ git for-each-ref --contains HEAD refs/remotes
+(no output)
+
+$ git for-each-ref --contains bf8ce1a4373848caad32d8add9e20e0dff1de5bf refs/remotes
+(no output)
+
+$ git rev-parse --abbrev-ref --symbolic-full-name @{u}; echo "EXIT=$?"
+fatal: no upstream configured for branch 'planning/aa4-d8-milestone'
+EXIT=128
+```
+
+Per-build cost measurement (the executor's own shell measurement, not code): timed 50 iterations
+of `git cat-file commit <sha>` plus `git merge-base --is-ancestor <sha> v2.1` over the first 50
+commits (of 357 total) in `git rev-list v2.1..HEAD`:
+
+```
+count_shas_total 357
+first50_count 50
+elapsed_seconds_50 8.2113
+per_commit_seconds 0.164227
+extrapolated_seconds_357 58.6289
+```
+
+A full walk of all 357 commits, at the measured per-commit cost, extrapolates to approximately
+**59 seconds** per `demo0_summary` build under the `walk-with-phase-seven-private-helper` option.
+
+**Proposed:** both counters **rung 3, `UNRESOLVED`**, unless and until Task 3's checkpoint selects
+the private-helper route. No rung-2 check is proposed here for either counter under the
+public-functions-only route, because no public function sees parent lines or push-tracking state
+beyond a single ref's `anchor_status(HEAD)` -- which cannot alone see a push of an earlier
+milestone commit (a `0` from `HEAD` alone would be a belief, per the plan objective). This is the
+one question the developer's 2026-09-13 ruling did not reach; it is Task 3's decision, not this
+audit's.
+
+### 1.3 Consequence table -- context for the decision, not a decision
+
+Computed in-process, `derive_control_population` applied to the committed
+`generated/demo/demo_0_control_support_matrix.json`, then `derive_terminal_status` applied to
+each scenario's counters:
+
+```
+$ ./.venv/Scripts/python.exe -c "
+import json
+from hayes_verify.demo0_summary import derive_control_population, derive_terminal_status
+matrix = json.load(open('generated/demo/demo_0_control_support_matrix.json', encoding='utf-8'))
+population = derive_control_population(matrix)
+print('CONTROL_POPULATION', population)
+"
+CONTROL_POPULATION 80_OF_80
+```
+
+| Scenario | Counters passed to `derive_terminal_status` | Printed result |
+|---|---|---|
+| Currently committed (plan `19-01`, before this audit) | `{'SOURCE_CONTROL_SEMANTICS_CHANGED': 0, 'LIVE_ASSESSMENTS_EXECUTED': 'UNRESOLVED', 'EXTERNAL_REPOSITORIES_MODIFIED': 'UNRESOLVED', 'PUSHES': 'UNRESOLVED', 'MERGES': 'UNRESOLVED'}` | `{'DEMO_0_STATUS': 'BLOCKED', 'BLOCKING_REASON': 'LIVE_ASSESSMENTS_EXECUTED_UNRESOLVED'}` |
+| This audit's proposed values, PUSHES/MERGES not yet decided | `{'SOURCE_CONTROL_SEMANTICS_CHANGED': 0, 'LIVE_ASSESSMENTS_EXECUTED': 'UNRESOLVED', 'EXTERNAL_REPOSITORIES_MODIFIED': 0, 'PUSHES': 'UNRESOLVED', 'MERGES': 'UNRESOLVED'}` | `{'DEMO_0_STATUS': 'BLOCKED', 'BLOCKING_REASON': 'LIVE_ASSESSMENTS_EXECUTED_UNRESOLVED'}` |
+| Option `walk-with-phase-seven-private-helper` (PUSHES=0, MERGES=0, both rung 2) | `{'SOURCE_CONTROL_SEMANTICS_CHANGED': 0, 'LIVE_ASSESSMENTS_EXECUTED': 'UNRESOLVED', 'EXTERNAL_REPOSITORIES_MODIFIED': 0, 'PUSHES': 0, 'MERGES': 0}` | `{'DEMO_0_STATUS': 'BLOCKED', 'BLOCKING_REASON': 'LIVE_ASSESSMENTS_EXECUTED_UNRESOLVED'}` |
+| Option `public-functions-only` (PUSHES=UNRESOLVED, MERGES=UNRESOLVED) | `{'SOURCE_CONTROL_SEMANTICS_CHANGED': 0, 'LIVE_ASSESSMENTS_EXECUTED': 'UNRESOLVED', 'EXTERNAL_REPOSITORIES_MODIFIED': 0, 'PUSHES': 'UNRESOLVED', 'MERGES': 'UNRESOLVED'}` | `{'DEMO_0_STATUS': 'BLOCKED', 'BLOCKING_REASON': 'LIVE_ASSESSMENTS_EXECUTED_UNRESOLVED'}` |
+
+**Observation, stated as context and not as a reason to skip the decision:** because
+`TERMINAL_BLOCKING_REASONS` orders `LIVE_ASSESSMENTS_EXECUTED_UNRESOLVED` ahead of
+`PUSHES_UNRESOLVED` and `MERGES_UNRESOLVED`, and `LIVE_ASSESSMENTS_EXECUTED` is `UNRESOLVED` under
+every scenario above (no rung-1 route exists per this audit and no rung-2 route is permitted by
+the developer's ruling), `DEMO_0_STATUS`/`BLOCKING_REASON` are computed identically regardless of
+which option Task 3 selects for PUSHES and MERGES. This does not make the decision unnecessary --
+the summary's individual counter fields, their rung, their enforcing checks or commands, and their
+limitation text all differ materially between the two options, and OUT-04 requires each counter
+measured rather than asserted independent of whether it happens to change the top-level status.
+`DEMO_0_STATUS` is computed under D19-06 whatever is chosen; no decision is requested on it here.
+
+---
+
+## Section 2 -- PUSHES and MERGES mechanism: developer decision
+
+NOT YET PERFORMED -- awaiting the developer's response at plan 19-02 Task 3.

@@ -641,3 +641,138 @@ and this task's own instruction both forbid it, and CLAUDE.md's Protected Worktr
 (T-1-11) forbids any repo-wide reformatting pass that might touch it incidentally. D19-24's sweep
 is recorded here as **unmet** for `demo_0_external_target_criteria.json` specifically -- a finding
 for human review, not a defect this plan repairs -- and stated in 19-07-SUMMARY.md.
+
+## Plan 19-07 correction -- the CRLF finding was a checkout artifact, not a defect in the
+committed blob; sweep added
+
+**Context.** The measurement immediately above (`open(path).read_bytes()` on the working-tree
+copy of `generated/demo/demo_0_external_target_criteria.json`) is preserved verbatim above,
+unedited -- this section corrects the *conclusion drawn from it*, per this file's own header
+policy (earlier sections are historical record; a correction is appended, never rewritten in).
+
+The orchestrator measured, at HEAD `ad300523e4` (this plan's own prior commit): `git show
+HEAD:generated/demo/demo_0_external_target_criteria.json` (the COMMITTED blob) has **0** CRLF
+bytes; the working-tree copy has 137. `git config core.autocrlf` is `true` in this repository, so
+git converts the committed LF bytes to CRLF on checkout -- the artifact itself, as committed by
+Phase 17 (`020ee79804`), was never defective. The measurement this file recorded above was taken
+against the wrong copy: the working tree, not the git object.
+
+**Re-run against the COMMITTED bytes, read through `stream_git_object_provider.read_blob_bytes_at`
+(one of this phase's two sanctioned subprocess readers) rather than `Path.read_bytes()`:**
+
+```
+./.venv/Scripts/python.exe -c "
+import json, re
+from pathlib import Path
+from hayes_verify import stream_git_object_provider as g
+from hayes_verify.demo0_git_reader import resolve_head_commit
+
+REPO_ROOT = Path('.').resolve()
+commit = resolve_head_commit(repository_root=REPO_ROOT)['commit']
+
+files = [
+    'demo_0_authority_record.json',
+    'demo_0_control_support_matrix.json',
+    'demo_0_execution_path_reconciliation.json',
+    'demo_0_external_target_criteria.json',
+    'demo_0_component_reuse_matrix.json',
+    'demo_0_runtime_gap_matrix.json',
+    'demo_0_evaluator_code_manifest.json',
+]
+ctrl_re = re.compile(r'^EMS-CTRL-[0-9]{3}\$')
+
+def walk_arrays(node):
+    if isinstance(node, dict):
+        for v in node.values():
+            yield from walk_arrays(v)
+    elif isinstance(node, list):
+        yield node
+        for item in node:
+            yield from walk_arrays(item)
+
+for name in files:
+    path = f'generated/demo/{name}'
+    raw = g.read_blob_bytes_at(commit, path, repository_root=REPO_ROOT)
+    obj = json.loads(raw)
+    canonical = json.dumps(obj, indent=2, ensure_ascii=False).encode('utf-8')
+    trimmed = raw[:-1] if raw.endswith(b'\n') else raw
+    byte_ok = trimmed == canonical
+    violations = []
+    if not byte_ok:
+        violations.append('BYTE_FORM_MISMATCH')
+    for arr in walk_arrays(obj):
+        if not arr:
+            continue
+        if all(isinstance(x, str) and ctrl_re.match(x) for x in arr):
+            if arr != sorted(arr):
+                violations.append(f'UNSORTED_CONTROL_ID_ARRAY: {arr}')
+        if all(isinstance(x, dict) and 'control_id' in x for x in arr):
+            ids = [x['control_id'] for x in arr]
+            if ids != sorted(ids):
+                violations.append(f'UNSORTED_BY_CONTROL_ID: {ids}')
+    print(name, 'CR', raw.count(b'\r'), ':', violations)
+"
+```
+
+**Output, verbatim:**
+
+```
+demo_0_authority_record.json CR 0 : []
+demo_0_control_support_matrix.json CR 0 : []
+demo_0_execution_path_reconciliation.json CR 0 : []
+demo_0_external_target_criteria.json CR 0 : []
+demo_0_component_reuse_matrix.json CR 0 : []
+demo_0_runtime_gap_matrix.json CR 0 : []
+demo_0_evaluator_code_manifest.json CR 0 : []
+```
+
+**All seven artifacts CONFORM against their committed bytes.** The developer's ruling, relayed by
+the orchestrator from its own `AskUserQuestion` result on 2026-09-14: "Resume 19-07, add sweep
+(Recommended)".
+
+**Non-vacuity legs, run before trusting
+`tests/test_demo0_terminal_determinism.py::test_the_prior_artifact_sweep_flags_a_reversed_control_
+id_array`:**
+
+```
+./.venv/Scripts/python.exe -c "
+import sys
+sys.path.insert(0, 'tests')
+import test_demo0_terminal_determinism as t
+import json
+
+raw = t._read_committed_prior_artifact('demo_0_control_support_matrix.json')
+print('CLEAN', t._prior_artifact_violations(raw))
+
+mutated = json.loads(raw)
+mutated['rows'] = list(reversed(mutated['rows']))
+reversed_bytes = json.dumps(mutated, indent=2, ensure_ascii=False).encode('utf-8') + b'\n'
+print('REVERSED', t._prior_artifact_violations(reversed_bytes)[:1])
+
+crlf_bytes = raw.replace(b'\n', b'\r\n')
+print('CRLF', t._prior_artifact_violations(crlf_bytes))
+"
+```
+
+**Output, verbatim (the reversed-rows list truncated here for readability; the full 80-entry
+descending list is what the test itself asserts against):**
+
+```
+CLEAN []
+REVERSED ["UNSORTED_BY_CONTROL_ID: ['EMS-CTRL-080', 'EMS-CTRL-079', ..., 'EMS-CTRL-001']"]
+CRLF ['BYTE_FORM_MISMATCH']
+```
+
+**Reading.** The committed control support matrix is clean. Reversing its `rows` array
+independently trips `UNSORTED_BY_CONTROL_ID` -- the control-ID ordering leg is not vacuous.
+Converting the same committed bytes' LF to CRLF (reproducing exactly the checkout artifact that
+caused the original, mistaken finding above) independently trips `BYTE_FORM_MISMATCH` -- the
+byte-form leg is not vacuous either, and is specifically proven to catch the very defect class
+that turned out not to be a real one this time.
+
+`tests/test_demo0_terminal_determinism.py::test_every_prior_demo_artifact_keeps_its_ordering_
+invariants` and `::test_the_prior_artifact_sweep_flags_a_reversed_control_id_array` are now added,
+reading every prior artifact through `stream_git_object_provider.read_blob_bytes_at` rather than
+the working-tree copy so a future `core.autocrlf` checkout can never reproduce this false
+positive. D19-24's sweep is **met** for all seven prior artifacts, corrected from the **unmet**
+recorded above. No prior artifact, schema, or Phase 15-18 test was touched by this correction.

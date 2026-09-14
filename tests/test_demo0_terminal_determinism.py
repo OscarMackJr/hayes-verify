@@ -17,6 +17,7 @@ from __future__ import annotations
 import copy
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -24,6 +25,8 @@ from pathlib import Path
 
 from hayes_verify import demo0_report as report_module
 from hayes_verify import demo0_summary as m
+from hayes_verify import stream_git_object_provider
+from hayes_verify.demo0_git_reader import resolve_head_commit
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -335,3 +338,103 @@ def test_the_writer_refuses_an_unsorted_summary(tmp_path: Path) -> None:
     except m.Demo0SummaryInvalidError as exc:
         assert "ordering violation" in str(exc)
     assert not output_path.exists()
+
+
+# ---------------------------------------------------------------------------------------------
+# D19-24: the seven prior `generated/demo/*.json` artifacts, measured (never rebuilt) against the
+# three invariants 19-07-PLAN.md's `<behavior>` names, read from their COMMITTED bytes via
+# `stream_git_object_provider.read_blob_bytes_at` -- one of this phase's two sanctioned
+# subprocess readers -- and never from the working-tree copy. This repository's
+# `core.autocrlf=true` converts LF to CRLF on checkout, so a working-tree read of
+# `demo_0_external_target_criteria.json` (last touched by Phase 17) observes 137 CRLF bytes that
+# do not exist in the committed blob; see 19-RED-OBSERVATIONS.md's dated correction. No prior
+# artifact is opened, rebuilt or modified by this file.
+# ---------------------------------------------------------------------------------------------
+
+PRIOR_ARTIFACT_FILENAMES: tuple[str, ...] = (
+    "demo_0_authority_record.json",
+    "demo_0_control_support_matrix.json",
+    "demo_0_execution_path_reconciliation.json",
+    "demo_0_external_target_criteria.json",
+    "demo_0_component_reuse_matrix.json",
+    "demo_0_runtime_gap_matrix.json",
+    "demo_0_evaluator_code_manifest.json",
+)
+
+_PRIOR_ARTIFACT_CONTROL_ID_PATTERN = re.compile(r"^EMS-CTRL-[0-9]{3}$")
+
+
+def _walk_prior_artifact_arrays(node: object):
+    if isinstance(node, dict):
+        for value in node.values():
+            yield from _walk_prior_artifact_arrays(value)
+    elif isinstance(node, list):
+        yield node
+        for item in node:
+            yield from _walk_prior_artifact_arrays(item)
+
+
+def _prior_artifact_violations(raw: bytes) -> list[str]:
+    """Applies 19-07-PLAN.md's three `<behavior>` invariants to the raw committed bytes of one
+    prior artifact: the bytes, less one trailing LF if present, equal
+    `json.dumps(json.loads(bytes), indent=2, ensure_ascii=False)`; every array whose elements all
+    match `^EMS-CTRL-[0-9]{3}$` is strictly ascending; every array whose elements all carry
+    `control_id` is strictly ascending by it. Returns one violation string per failure, empty when
+    clean."""
+    violations: list[str] = []
+    parsed = json.loads(raw)
+    canonical = json.dumps(parsed, indent=2, ensure_ascii=False).encode("utf-8")
+    trimmed = raw[:-1] if raw.endswith(b"\n") else raw
+    if trimmed != canonical:
+        violations.append("BYTE_FORM_MISMATCH")
+    for array in _walk_prior_artifact_arrays(parsed):
+        if not array:
+            continue
+        is_control_id_array = all(
+            isinstance(item, str) and _PRIOR_ARTIFACT_CONTROL_ID_PATTERN.match(item)
+            for item in array
+        )
+        if is_control_id_array and array != sorted(array):
+            violations.append(f"UNSORTED_CONTROL_ID_ARRAY: {array}")
+        if all(isinstance(item, dict) and "control_id" in item for item in array):
+            ids = [item["control_id"] for item in array]
+            if ids != sorted(ids):
+                violations.append(f"UNSORTED_BY_CONTROL_ID: {ids}")
+    return violations
+
+
+def _read_committed_prior_artifact(filename: str) -> bytes:
+    """Reads `generated/demo/<filename>`'s COMMITTED bytes at live HEAD through
+    `stream_git_object_provider.read_blob_bytes_at`, never the working-tree copy."""
+    head = resolve_head_commit(repository_root=REPO_ROOT)
+    assert head["provider_error"] is None, head["provider_error"]
+    raw = stream_git_object_provider.read_blob_bytes_at(
+        head["commit"], f"generated/demo/{filename}", repository_root=REPO_ROOT
+    )
+    assert raw is not None, f"{filename}: not found at committed HEAD {head['commit']}"
+    return raw
+
+
+def test_every_prior_demo_artifact_keeps_its_ordering_invariants() -> None:
+    for filename in PRIOR_ARTIFACT_FILENAMES:
+        raw = _read_committed_prior_artifact(filename)
+        assert _prior_artifact_violations(raw) == [], filename
+
+
+def test_the_prior_artifact_sweep_flags_a_reversed_control_id_array(tmp_path: Path) -> None:
+    """Non-vacuity leg (D19-24), observed RED before being trusted (19-RED-OBSERVATIONS.md
+    'Plan 19-07 correction'): a copy of the committed control support matrix with its `rows`
+    reversed trips the control_id-ordering invariant. Also proves the byte-form leg is not
+    vacuous: converting the same committed bytes' LF to CRLF (this repository's own checkout
+    behavior) is independently flagged."""
+    raw = _read_committed_prior_artifact("demo_0_control_support_matrix.json")
+    assert _prior_artifact_violations(raw) == []
+
+    mutated = json.loads(raw)
+    mutated["rows"] = list(reversed(mutated["rows"]))
+    reversed_bytes = json.dumps(mutated, indent=2, ensure_ascii=False).encode("utf-8") + b"\n"
+    violations = _prior_artifact_violations(reversed_bytes)
+    assert any("UNSORTED_BY_CONTROL_ID" in violation for violation in violations), violations
+
+    crlf_bytes = raw.replace(b"\n", b"\r\n")
+    assert "BYTE_FORM_MISMATCH" in _prior_artifact_violations(crlf_bytes)

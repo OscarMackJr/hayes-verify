@@ -1,0 +1,8 @@
+{
+  "schema_version": "1.0.0",
+  "blocks": {
+    "current-architecture": "The current execution path routes every control request through a generic, control-agnostic evaluation layer rather than through control-specific evaluator-registry bindings. Repository evidence collection is scoped to a small, fixed set of candidate paths rather than a full traversal of the target repository, and control applicability is decided from a caller-supplied field rather than verified against governing authority. Each of these shortfalls is recorded in the generic-CLI reconciliation output this report cites, with the exact evidence behind each claim.",
+    "recommended-demo-control-profile": "No control is named, ranked, or shortlisted here. The recommended demo control profile is derived entirely from the control support matrix cited in the generated section above, which is the authoritative source for this reconciliation's eligibility findings. Any future control selection must be drawn from that matrix's own eligible set, never from prose in this narrative block.",
+    "next-specifications": "The listed next specifications become actionable only after a human reviewer completes the reconciliation review this record reaches. This reconciliation deliberately stops at that gate: it prepares a recommendation for the reviewer's use, and it does not itself perform, complete, or record any outcome of that review."
+  }
+}

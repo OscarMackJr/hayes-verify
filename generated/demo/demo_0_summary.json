@@ -1,0 +1,611 @@
+{
+  "schema_version": "1.0.0",
+  "demo_profile_status": "BLOCKED",
+  "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
+  "hayes_verify_commit": "06df1e406715ae77a4afa93a8cbd1534cbc132a5",
+  "control_population": 80,
+  "machine_ready_count": 0,
+  "demo_eligible_count": 0,
+  "demo_eligible_control_ids": [],
+  "human_review_control_ids": [
+    "EMS-CTRL-001",
+    "EMS-CTRL-007",
+    "EMS-CTRL-024",
+    "EMS-CTRL-051",
+    "EMS-CTRL-054"
+  ],
+  "unsupported_for_demo": [
+    "EMS-CTRL-001",
+    "EMS-CTRL-002",
+    "EMS-CTRL-003",
+    "EMS-CTRL-004",
+    "EMS-CTRL-005",
+    "EMS-CTRL-006",
+    "EMS-CTRL-007",
+    "EMS-CTRL-008",
+    "EMS-CTRL-009",
+    "EMS-CTRL-010",
+    "EMS-CTRL-011",
+    "EMS-CTRL-012",
+    "EMS-CTRL-013",
+    "EMS-CTRL-014",
+    "EMS-CTRL-015",
+    "EMS-CTRL-016",
+    "EMS-CTRL-017",
+    "EMS-CTRL-018",
+    "EMS-CTRL-019",
+    "EMS-CTRL-020",
+    "EMS-CTRL-021",
+    "EMS-CTRL-022",
+    "EMS-CTRL-023",
+    "EMS-CTRL-024",
+    "EMS-CTRL-025",
+    "EMS-CTRL-026",
+    "EMS-CTRL-027",
+    "EMS-CTRL-028",
+    "EMS-CTRL-029",
+    "EMS-CTRL-030",
+    "EMS-CTRL-031",
+    "EMS-CTRL-032",
+    "EMS-CTRL-033",
+    "EMS-CTRL-034",
+    "EMS-CTRL-035",
+    "EMS-CTRL-036",
+    "EMS-CTRL-037",
+    "EMS-CTRL-038",
+    "EMS-CTRL-039",
+    "EMS-CTRL-040",
+    "EMS-CTRL-041",
+    "EMS-CTRL-042",
+    "EMS-CTRL-043",
+    "EMS-CTRL-044",
+    "EMS-CTRL-045",
+    "EMS-CTRL-046",
+    "EMS-CTRL-047",
+    "EMS-CTRL-048",
+    "EMS-CTRL-049",
+    "EMS-CTRL-050",
+    "EMS-CTRL-051",
+    "EMS-CTRL-052",
+    "EMS-CTRL-053",
+    "EMS-CTRL-054",
+    "EMS-CTRL-055",
+    "EMS-CTRL-056",
+    "EMS-CTRL-057",
+    "EMS-CTRL-058",
+    "EMS-CTRL-059",
+    "EMS-CTRL-060",
+    "EMS-CTRL-061",
+    "EMS-CTRL-062",
+    "EMS-CTRL-063",
+    "EMS-CTRL-064",
+    "EMS-CTRL-065",
+    "EMS-CTRL-066",
+    "EMS-CTRL-067",
+    "EMS-CTRL-068",
+    "EMS-CTRL-069",
+    "EMS-CTRL-070",
+    "EMS-CTRL-071",
+    "EMS-CTRL-072",
+    "EMS-CTRL-073",
+    "EMS-CTRL-074",
+    "EMS-CTRL-075",
+    "EMS-CTRL-076",
+    "EMS-CTRL-077",
+    "EMS-CTRL-078",
+    "EMS-CTRL-079",
+    "EMS-CTRL-080"
+  ],
+  "reusable_aa4_components": [
+    {
+      "spec_item": 1,
+      "spec_phrase": "target binding",
+      "classification": "GENERALIZE"
+    },
+    {
+      "spec_item": 8,
+      "spec_phrase": "runtime binding",
+      "classification": "GENERALIZE"
+    },
+    {
+      "spec_item": 9,
+      "spec_phrase": "governed result contract",
+      "classification": "REUSE_AS_IS"
+    },
+    {
+      "spec_item": 12,
+      "spec_phrase": "blocked-run persistence",
+      "classification": "REUSE_AS_IS"
+    },
+    {
+      "spec_item": 14,
+      "spec_phrase": "evidence/result persistence",
+      "classification": "REUSE_AS_IS"
+    }
+  ],
+  "runtime_gaps_to_close": [
+    {
+      "gap_number": 1,
+      "phrase": "authorization-aware GitHub App launcher",
+      "status": "PARTIALLY_RESOLVED"
+    },
+    {
+      "gap_number": 3,
+      "phrase": "complete fail-closed blocked-run persistence",
+      "status": "PARTIALLY_RESOLVED"
+    }
+  ],
+  "generic_cli_demo_ready": false,
+  "external_target_class": "BLOCKED",
+  "next_specifications": [
+    {
+      "ordinal": 1,
+      "title": "External Target & Assessment Scope"
+    },
+    {
+      "ordinal": 2,
+      "title": "Demo Supported Control Profile"
+    },
+    {
+      "ordinal": 3,
+      "title": "Read-Only Evidence Acquisition"
+    },
+    {
+      "ordinal": 4,
+      "title": "Generalized Run Orchestration"
+    },
+    {
+      "ordinal": 5,
+      "title": "Assessment Result & Reporting Contract"
+    },
+    {
+      "ordinal": 6,
+      "title": "User Review Console"
+    },
+    {
+      "ordinal": 7,
+      "title": "Human Review & Finding Disposition"
+    },
+    {
+      "ordinal": 8,
+      "title": "External Pilot Test Plan"
+    },
+    {
+      "ordinal": 9,
+      "title": "Demo Release Packaging"
+    }
+  ],
+  "machine_support_human_review_control_ids": [
+    "EMS-CTRL-007",
+    "EMS-CTRL-024",
+    "EMS-CTRL-051",
+    "EMS-CTRL-054"
+  ],
+  "hayes_verify_branch": "planning/aa4-d8-milestone",
+  "ems_branch": "feature/ems-aa3-archive-applicability-authority",
+  "ems_latest_tag": "ems-v0.6.0-wave2c",
+  "ems_dirty_path_count": 116,
+  "DEMO_0_STATUS": "BLOCKED",
+  "BLOCKING_REASON": "LIVE_ASSESSMENTS_EXECUTED_UNRESOLVED",
+  "CONTROL_POPULATION": "80_OF_80",
+  "DEMO_ELIGIBLE_CONTROL_COUNT": 0,
+  "RUNTIME_GAP_COUNT": 2,
+  "SOURCE_CONTROL_SEMANTICS_CHANGED": 0,
+  "LIVE_ASSESSMENTS_EXECUTED": "UNRESOLVED",
+  "EXTERNAL_REPOSITORIES_MODIFIED": "UNRESOLVED",
+  "PUSHES": "UNRESOLVED",
+  "MERGES": "UNRESOLVED",
+  "NEXT_GATE": "HUMAN_DEMO_0_RECONCILIATION_REVIEW",
+  "next_gate_record": {
+    "gate": "HUMAN_DEMO_0_RECONCILIATION_REVIEW",
+    "gate_state": "REACHED_NOT_PERFORMED",
+    "performable_by": "HUMAN_REVIEWER_ONLY",
+    "RECOMMENDATION_PREPARED": {
+      "label": "PREPARED_FOR_THE_HUMAN_REVIEWER_NOT_PERFORMED",
+      "review_items": [
+        {
+          "item_id": "terminal-status",
+          "subject": "TERMINAL_STATUS",
+          "evidence": "generated/demo/demo_0_summary.json#/DEMO_0_STATUS"
+        },
+        {
+          "item_id": "control-population",
+          "subject": "CONTROL_POPULATION",
+          "evidence": "generated/demo/demo_0_summary.json#/CONTROL_POPULATION"
+        },
+        {
+          "item_id": "counter-evidence",
+          "subject": "COUNTER_EVIDENCE",
+          "evidence": "generated/demo/demo_0_summary.json#/reconciliation_evidence/counter_evidence"
+        },
+        {
+          "item_id": "human-review-partition",
+          "subject": "HUMAN_REVIEW_PARTITION",
+          "evidence": "generated/demo/demo_0_summary.json#/human_review_control_ids"
+        },
+        {
+          "item_id": "ems-identity-divergence",
+          "subject": "EMS_IDENTITY_DIVERGENCE",
+          "evidence": "generated/demo/demo_0_summary.json#/reconciliation_evidence/ems_identity/comparison"
+        },
+        {
+          "item_id": "empty-demo-profile",
+          "subject": "EMPTY_DEMO_PROFILE",
+          "evidence": "generated/demo/demo_0_summary.json#/demo_eligible_control_ids"
+        },
+        {
+          "item_id": "input-digests",
+          "subject": "INPUT_DIGESTS",
+          "evidence": "generated/demo/demo_0_summary.json#/reconciliation_evidence/input_digests"
+        }
+      ]
+    }
+  },
+  "reconciliation_evidence": {
+    "built_at_utc": "2026-09-14T00:27:17Z",
+    "hayes_identity": {
+      "commit": "06df1e406715ae77a4afa93a8cbd1534cbc132a5",
+      "branch": "planning/aa4-d8-milestone"
+    },
+    "ems_identity": {
+      "build_time": {
+        "commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
+        "branch": "feature/ems-aa3-archive-applicability-authority",
+        "latest_tag": "ems-v0.6.0-wave2c",
+        "tag_command": "git describe --tags --abbrev=0",
+        "dirty_path_count_raw": 116,
+        "dirty_path_count_filtered": 108,
+        "dirty_path_count_unit": "status_porcelain_entry_untracked_normal",
+        "filtered_path_patterns": [
+          ".pytest*"
+        ],
+        "authoritative_dirty_path_count_field": "dirty_path_count_raw",
+        "recorded_pin": "62a8955dc28d9458cd1167fad314926e057c31fc",
+        "commit_drift_from_pin": false,
+        "provider_error": null
+      },
+      "phase_fifteen_record": {
+        "resolved_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
+        "recorded_pin": "62a8955dc28d9458cd1167fad314926e057c31fc",
+        "commit_drift_from_pin": false,
+        "branch": "feature/ems-aa3-archive-applicability-authority",
+        "latest_tag": "ems-v0.6.0-wave2c",
+        "tag_command": "git describe --tags --abbrev=0",
+        "dirty_path_count_raw": 116,
+        "dirty_path_count_filtered": 108,
+        "dirty_path_count_unit": "status_porcelain_entry_untracked_normal",
+        "filtered_path_patterns": [
+          ".pytest*"
+        ],
+        "authoritative_dirty_path_count_field": "dirty_path_count_raw",
+        "provider_error": null
+      },
+      "comparison": {
+        "commit": {
+          "build_time": "62a8955dc28d9458cd1167fad314926e057c31fc",
+          "phase_fifteen": "62a8955dc28d9458cd1167fad314926e057c31fc",
+          "diverged": false
+        },
+        "branch": {
+          "build_time": "feature/ems-aa3-archive-applicability-authority",
+          "phase_fifteen": "feature/ems-aa3-archive-applicability-authority",
+          "diverged": false
+        },
+        "latest_tag": {
+          "build_time": "ems-v0.6.0-wave2c",
+          "phase_fifteen": "ems-v0.6.0-wave2c",
+          "diverged": false
+        },
+        "dirty_path_count_raw": {
+          "build_time": 116,
+          "phase_fifteen": 116,
+          "diverged": false
+        },
+        "dirty_path_count_filtered": {
+          "build_time": 108,
+          "phase_fifteen": 108,
+          "diverged": false
+        }
+      }
+    },
+    "input_digests": [
+      {
+        "path": "generated/demo/demo_0_authority_record.json",
+        "sha256": "d0bc0c4a9ac736aba6284819b65116931f8a0b7920898a3e03bf2e2bbfb35e95",
+        "size_bytes": 24854
+      },
+      {
+        "path": "generated/demo/demo_0_component_reuse_matrix.json",
+        "sha256": "578604bac59b0a5eddf145950aaa71762a7782fab98c7dc35522d3a6d576a692",
+        "size_bytes": 27456
+      },
+      {
+        "path": "generated/demo/demo_0_control_support_matrix.json",
+        "sha256": "bc102b7316e6763fd8ddc6ed9fd6dcae45e572060ff2eac222882a5436c07706",
+        "size_bytes": 2743500
+      },
+      {
+        "path": "generated/demo/demo_0_evaluator_code_manifest.json",
+        "sha256": "d16a700d61d305acc01d82ab1407ded99b3e9879e8c487c7c0c86b463e23ab6c",
+        "size_bytes": 3189
+      },
+      {
+        "path": "generated/demo/demo_0_execution_path_reconciliation.json",
+        "sha256": "e2fb70318c44179c11f5269d9a48b724b4df1cc088cc6caf63ef8fc82bf39866",
+        "size_bytes": 32378
+      },
+      {
+        "path": "generated/demo/demo_0_external_target_criteria.json",
+        "sha256": "5c24b2e877b28eb16df545ed61d65cf25fc8b0c93262060f0a3d45697269c684",
+        "size_bytes": 6777
+      },
+      {
+        "path": "generated/demo/demo_0_runtime_gap_matrix.json",
+        "sha256": "2d93519968bdeeac908da7a766d7bf1f84959f7e01c0e3726ab22018723cb4c3",
+        "size_bytes": 21387
+      }
+    ],
+    "counter_evidence": [
+      {
+        "counter": "EXTERNAL_REPOSITORIES_MODIFIED",
+        "value": "UNRESOLVED",
+        "rung": 3,
+        "enforcing_checks": [],
+        "commands": [],
+        "limitation": null,
+        "reason": "COUNTER_EVIDENCE_NOT_YET_AUDITED: rung-1 evidence audit deferred to plan 19-02"
+      },
+      {
+        "counter": "LIVE_ASSESSMENTS_EXECUTED",
+        "value": "UNRESOLVED",
+        "rung": 3,
+        "enforcing_checks": [],
+        "commands": [],
+        "limitation": null,
+        "reason": "COUNTER_EVIDENCE_NOT_YET_AUDITED: rung-1 evidence audit deferred to plan 19-02"
+      },
+      {
+        "counter": "MERGES",
+        "value": "UNRESOLVED",
+        "rung": 3,
+        "enforcing_checks": [],
+        "commands": [],
+        "limitation": null,
+        "reason": "COUNTER_EVIDENCE_NOT_YET_AUDITED: rung-1 evidence audit deferred to plan 19-02"
+      },
+      {
+        "counter": "PUSHES",
+        "value": "UNRESOLVED",
+        "rung": 3,
+        "enforcing_checks": [],
+        "commands": [],
+        "limitation": null,
+        "reason": "COUNTER_EVIDENCE_NOT_YET_AUDITED: rung-1 evidence audit deferred to plan 19-02"
+      },
+      {
+        "counter": "SOURCE_CONTROL_SEMANTICS_CHANGED",
+        "value": 0,
+        "rung": 1,
+        "enforcing_checks": [
+          "tests/test_demo0_execution_path_reconciliation.py::test_the_tracked_evaluate_closure_is_byte_identical_to_v2_1"
+        ],
+        "commands": [
+          {
+            "command": "./.venv/Scripts/python.exe -m hayes_verify.demo0_execution_path_reconciliation --manifest-check",
+            "measured_status": "MATCH"
+          }
+        ],
+        "limitation": null,
+        "reason": null
+      }
+    ],
+    "partition_mapping": [
+      {
+        "key": "AUTHORITY_GAP|false",
+        "machine_support_state": "AUTHORITY_GAP",
+        "demo_eligible": false,
+        "list": [
+          "EMS-CTRL-001",
+          "EMS-CTRL-002",
+          "EMS-CTRL-003",
+          "EMS-CTRL-004",
+          "EMS-CTRL-005",
+          "EMS-CTRL-006",
+          "EMS-CTRL-008",
+          "EMS-CTRL-009",
+          "EMS-CTRL-010",
+          "EMS-CTRL-011",
+          "EMS-CTRL-012",
+          "EMS-CTRL-013",
+          "EMS-CTRL-014",
+          "EMS-CTRL-015",
+          "EMS-CTRL-016",
+          "EMS-CTRL-017",
+          "EMS-CTRL-018",
+          "EMS-CTRL-019",
+          "EMS-CTRL-020",
+          "EMS-CTRL-021",
+          "EMS-CTRL-022",
+          "EMS-CTRL-030",
+          "EMS-CTRL-033",
+          "EMS-CTRL-039",
+          "EMS-CTRL-042",
+          "EMS-CTRL-052",
+          "EMS-CTRL-055",
+          "EMS-CTRL-056",
+          "EMS-CTRL-057",
+          "EMS-CTRL-058",
+          "EMS-CTRL-059",
+          "EMS-CTRL-060",
+          "EMS-CTRL-062",
+          "EMS-CTRL-075",
+          "EMS-CTRL-079"
+        ]
+      },
+      {
+        "key": "AUTHORITY_GAP|true",
+        "machine_support_state": "AUTHORITY_GAP",
+        "demo_eligible": true,
+        "list": []
+      },
+      {
+        "key": "COLLECTOR_GAP|false",
+        "machine_support_state": "COLLECTOR_GAP",
+        "demo_eligible": false,
+        "list": []
+      },
+      {
+        "key": "COLLECTOR_GAP|true",
+        "machine_support_state": "COLLECTOR_GAP",
+        "demo_eligible": true,
+        "list": []
+      },
+      {
+        "key": "DETECTOR_QUALITY_GAP|false",
+        "machine_support_state": "DETECTOR_QUALITY_GAP",
+        "demo_eligible": false,
+        "list": []
+      },
+      {
+        "key": "DETECTOR_QUALITY_GAP|true",
+        "machine_support_state": "DETECTOR_QUALITY_GAP",
+        "demo_eligible": true,
+        "list": []
+      },
+      {
+        "key": "EVALUATOR_GAP|false",
+        "machine_support_state": "EVALUATOR_GAP",
+        "demo_eligible": false,
+        "list": []
+      },
+      {
+        "key": "EVALUATOR_GAP|true",
+        "machine_support_state": "EVALUATOR_GAP",
+        "demo_eligible": true,
+        "list": []
+      },
+      {
+        "key": "HUMAN_REVIEW_REQUIRED|false",
+        "machine_support_state": "HUMAN_REVIEW_REQUIRED",
+        "demo_eligible": false,
+        "list": [
+          "EMS-CTRL-007",
+          "EMS-CTRL-024",
+          "EMS-CTRL-051",
+          "EMS-CTRL-054"
+        ]
+      },
+      {
+        "key": "HUMAN_REVIEW_REQUIRED|true",
+        "machine_support_state": "HUMAN_REVIEW_REQUIRED",
+        "demo_eligible": true,
+        "list": []
+      },
+      {
+        "key": "MACHINE_READY|false",
+        "machine_support_state": "MACHINE_READY",
+        "demo_eligible": false,
+        "list": []
+      },
+      {
+        "key": "MACHINE_READY|true",
+        "machine_support_state": "MACHINE_READY",
+        "demo_eligible": true,
+        "list": []
+      },
+      {
+        "key": "PARTIAL|false",
+        "machine_support_state": "PARTIAL",
+        "demo_eligible": false,
+        "list": []
+      },
+      {
+        "key": "PARTIAL|true",
+        "machine_support_state": "PARTIAL",
+        "demo_eligible": true,
+        "list": []
+      },
+      {
+        "key": "RUNTIME_ROUTE_GAP|false",
+        "machine_support_state": "RUNTIME_ROUTE_GAP",
+        "demo_eligible": false,
+        "list": []
+      },
+      {
+        "key": "RUNTIME_ROUTE_GAP|true",
+        "machine_support_state": "RUNTIME_ROUTE_GAP",
+        "demo_eligible": true,
+        "list": []
+      },
+      {
+        "key": "UNSUPPORTED|false",
+        "machine_support_state": "UNSUPPORTED",
+        "demo_eligible": false,
+        "list": [
+          "EMS-CTRL-023",
+          "EMS-CTRL-025",
+          "EMS-CTRL-026",
+          "EMS-CTRL-027",
+          "EMS-CTRL-028",
+          "EMS-CTRL-029",
+          "EMS-CTRL-031",
+          "EMS-CTRL-032",
+          "EMS-CTRL-034",
+          "EMS-CTRL-035",
+          "EMS-CTRL-036",
+          "EMS-CTRL-037",
+          "EMS-CTRL-038",
+          "EMS-CTRL-040",
+          "EMS-CTRL-041",
+          "EMS-CTRL-043",
+          "EMS-CTRL-044",
+          "EMS-CTRL-045",
+          "EMS-CTRL-046",
+          "EMS-CTRL-047",
+          "EMS-CTRL-048",
+          "EMS-CTRL-049",
+          "EMS-CTRL-050",
+          "EMS-CTRL-053",
+          "EMS-CTRL-061",
+          "EMS-CTRL-063",
+          "EMS-CTRL-064",
+          "EMS-CTRL-065",
+          "EMS-CTRL-066",
+          "EMS-CTRL-067",
+          "EMS-CTRL-068",
+          "EMS-CTRL-069",
+          "EMS-CTRL-070",
+          "EMS-CTRL-071",
+          "EMS-CTRL-072",
+          "EMS-CTRL-073",
+          "EMS-CTRL-074",
+          "EMS-CTRL-076",
+          "EMS-CTRL-077",
+          "EMS-CTRL-078",
+          "EMS-CTRL-080"
+        ]
+      },
+      {
+        "key": "UNSUPPORTED|true",
+        "machine_support_state": "UNSUPPORTED",
+        "demo_eligible": true,
+        "list": []
+      }
+    ],
+    "terminal_precedence": {
+      "ordinal": 7,
+      "reason": "LIVE_ASSESSMENTS_EXECUTED_UNRESOLVED"
+    },
+    "volatile_field_pointers": [
+      "/ems_dirty_path_count",
+      "/reconciliation_evidence/built_at_utc",
+      "/reconciliation_evidence/ems_identity/build_time/dirty_path_count_filtered",
+      "/reconciliation_evidence/ems_identity/build_time/dirty_path_count_raw",
+      "/reconciliation_evidence/ems_identity/comparison/dirty_path_count_filtered/build_time",
+      "/reconciliation_evidence/ems_identity/comparison/dirty_path_count_filtered/diverged",
+      "/reconciliation_evidence/ems_identity/comparison/dirty_path_count_raw/build_time",
+      "/reconciliation_evidence/ems_identity/comparison/dirty_path_count_raw/diverged"
+    ],
+    "departures": []
+  }
+}

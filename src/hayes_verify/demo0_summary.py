@@ -42,6 +42,7 @@ import json
 import os
 import re
 import sys
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
@@ -61,9 +62,12 @@ from hayes_verify.demo0_execution_path_reconciliation import (
     BYTE_IDENTICAL,
     EVALUATE_CLOSURE_PATHS,
     EVALUATOR_CODE_MANIFEST_PATH,
+    MANIFEST_FILE_KEYS,
+    MANIFEST_KEYS,
     SPEC_PATH,
     check_evaluator_code_manifest,
     compare_tracked_closure_to_baseline,
+    derive_generic_cli_demo_ready,
 )
 from hayes_verify.demo0_git_reader import (
     RECORDED_EMS_PIN,
@@ -116,6 +120,14 @@ EMS_REPOSITORY_UNRESOLVED: Final[str] = "EMS_REPOSITORY_UNRESOLVED"
 HAYES_REPOSITORY_UNRESOLVED: Final[str] = "HAYES_REPOSITORY_UNRESOLVED"
 SPEC_SOURCE_UNPARSEABLE: Final[str] = "SPEC_SOURCE_UNPARSEABLE"
 
+# Plan 19-06 (TEST-02, T-19-38, T-19-39): every required input's remaining defect classes, beyond
+# the missing/unparseable pair already checked above. `INPUT_DEFECT_ORDER` is the per-input order
+# `load_summary_inputs` applies them in -- also the tie-break when one input carries two defects.
+INPUT_ROOT_NOT_OBJECT: Final[str] = "INPUT_ROOT_NOT_OBJECT"
+INPUT_REQUIRED_FIELD_ABSENT: Final[str] = "INPUT_REQUIRED_FIELD_ABSENT"
+INPUT_REQUIRED_FIELD_EMPTY: Final[str] = "INPUT_REQUIRED_FIELD_EMPTY"
+INPUT_SCHEMA_INVALID: Final[str] = "INPUT_SCHEMA_INVALID"
+
 # D19-28: the three control-ID integrity refusal reasons, checked in this order by
 # `control_id_integrity` -- repeated ids first, then ids outside the population, then ids the
 # population expects but the rows do not carry.
@@ -124,15 +136,303 @@ CONTROL_ID_UNKNOWN: Final[str] = "CONTROL_ID_UNKNOWN"
 CONTROL_ID_NOT_COVERED: Final[str] = "CONTROL_ID_NOT_COVERED"
 
 # D19-31/D19-34: a row whose (machine_support_state, demo_eligible) pair maps to the
-# state-to-list mapping's contradiction sentinel.
+# state-to-list mapping's contradiction sentinel. Reused below as the reason every input-level
+# `INPUT_CONTRADICTION_CHECKS` entry raises under too (T-19-38).
 INPUT_SEMANTICALLY_CONTRADICTORY: Final[str] = "INPUT_SEMANTICALLY_CONTRADICTORY"
+
+# Plan 19-06: the per-input defect order `load_summary_inputs` applies -- also the declared
+# tie-break when one input carries two defects at once (edge TEST-02 adjacency), and the reason
+# an input reports first when two inputs are both defective is decided by `REQUIRED_INPUTS`'
+# order, never by file-system listing order (edge TEST-02 ordering).
+INPUT_DEFECT_ORDER: Final[tuple[str, ...]] = (
+    INPUT_MISSING,
+    INPUT_UNPARSEABLE,
+    INPUT_ROOT_NOT_OBJECT,
+    INPUT_REQUIRED_FIELD_ABSENT,
+    INPUT_REQUIRED_FIELD_EMPTY,
+    INPUT_SCHEMA_INVALID,
+    INPUT_SEMANTICALLY_CONTRADICTORY,
+)
+
+# ---------------------------------------------------------------------------------------------
+# A.1 Per-input schema validation (plan 19-06). No schema exists for the evaluator code manifest
+# (`None`); its structural check is `demo0_execution_path_reconciliation.MANIFEST_KEYS` and
+# `MANIFEST_FILE_KEYS` key-shape equality, mirroring `compare_manifest_to_tree`'s own guard.
+# ---------------------------------------------------------------------------------------------
+
+INPUT_SCHEMAS: Final[dict[str, str | None]] = {
+    "authority_record": "demo0_authority_record.schema.json",
+    "control_support_matrix": "demo0_control_support_matrix.schema.json",
+    "execution_path_reconciliation": "demo0_execution_path_reconciliation.schema.json",
+    "external_target_criteria": "demo0_external_target_criteria.schema.json",
+    "evaluator_code_manifest": None,
+    "component_reuse_matrix": "demo0_component_reuse_matrix.schema.json",
+    "runtime_gap_matrix": "demo0_runtime_gap_matrix.schema.json",
+}
+
+
+def _validate_input_schema(record: dict, *, input_name: str) -> list[str]:
+    """Returns one message per schema violation, empty when `record` validates. For
+    `evaluator_code_manifest` (no JSON schema declared), the structural check is key-shape
+    equality against `MANIFEST_KEYS`/`MANIFEST_FILE_KEYS` rather than `Draft202012Validator`."""
+    schema_filename = INPUT_SCHEMAS[input_name]
+    if schema_filename is None:
+        problems: list[str] = []
+        if list(record.keys()) != list(MANIFEST_KEYS):
+            problems.append(
+                f"top-level keys {sorted(record.keys())} do not equal the declared "
+                f"MANIFEST_KEYS {list(MANIFEST_KEYS)}"
+            )
+            return problems
+        files = record.get("files")
+        if isinstance(files, list):
+            for index, entry in enumerate(files):
+                if not isinstance(entry, dict) or list(entry.keys()) != list(MANIFEST_FILE_KEYS):
+                    problems.append(
+                        f"files[{index}] keys do not equal the declared MANIFEST_FILE_KEYS "
+                        f"{list(MANIFEST_FILE_KEYS)}"
+                    )
+        return problems
+
+    schema_path = _REPOSITORY_ROOT / "schemas" / schema_filename
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    validator = Draft202012Validator(schema)
+    errors = sorted(validator.iter_errors(record), key=lambda error: list(error.path))
+    return [f"{error.json_path}: {error.message}" for error in errors]
+
+
+# ---------------------------------------------------------------------------------------------
+# A.2 Required-field declarations (plan 19-06): every JSON pointer a Phase 19 derivation or
+# report section reads out of each input, paired with whether an empty (but present) value is a
+# legitimate measured result (`True`) or a refusal (`False`). Derived by reading every indexed
+# access into a loaded input in `demo0_summary.py` and `demo0_report.py` -- never guessed. A
+# pointer whose parent is ALSO declared here is deliberately never itself checked for emptiness
+# in isolation by test code; removing/emptying the parent already covers it.
+# ---------------------------------------------------------------------------------------------
+
+INPUT_REQUIRED_FIELDS: Final[dict[str, tuple[tuple[str, bool], ...]]] = {
+    "authority_record": (
+        ("/ems", False),
+        ("/ems/resolved_commit", False),
+        ("/ems/branch", False),
+        ("/ems/latest_tag", False),
+        ("/ems/dirty_path_count_raw", False),
+        ("/ems/dirty_path_count_filtered", False),
+        ("/source_ledger", False),
+        ("/component_inventory", False),
+        ("/population_gate_result", False),
+        ("/population_gate_result/DEMO_0_STATUS", False),
+        ("/population_gate_result/VALIDATED_CONTROL_IDS", False),
+    ),
+    "control_support_matrix": (
+        ("/validation", False),
+        ("/validation/UNIQUE_CONTROL_IDS", False),
+        ("/validation/DISCOVERED_CONTROL_COUNT", False),
+        ("/rows", False),
+        ("/derived_counts", False),
+        ("/derived_counts/demo_eligible_count", False),
+        ("/derived_counts/machine_ready_count", False),
+        ("/derived_counts/machine_support_state_counts", False),
+        # D19-27: demo_eligible_control_ids may legitimately be empty -- 0 is an OUTPUT, not a
+        # target (PROJECT.md); an empty-but-present list is a measured result, not a refusal.
+        ("/derived_counts/demo_eligible_control_ids", True),
+    ),
+    "execution_path_reconciliation": (
+        ("/generic_cli_demo_ready", False),
+        ("/answers", False),
+    ),
+    "external_target_criteria": (
+        ("/external_target_class", False),
+        ("/criteria", False),
+        # D19-27: no target is ever authorized this milestone (TGT-01) -- an empty candidates
+        # list is the expected, legitimate measured result, never a refusal.
+        ("/candidates", True),
+    ),
+    "evaluator_code_manifest": (
+        ("/file_count", False),
+        ("/files", False),
+    ),
+    "component_reuse_matrix": (
+        ("/component_count", False),
+        ("/components", False),
+    ),
+    "runtime_gap_matrix": (
+        ("/gap_count", False),
+        ("/gaps", False),
+    ),
+}
+
+
+def _is_empty_value(value: object) -> bool:
+    """`""`, `[]` or `{}` are empty; every other type (including `0`, `False`, `None`) is never
+    treated as empty -- "empty" is only a meaningful concept for str/list/dict."""
+    if isinstance(value, (str, list, dict)):
+        return len(value) == 0
+    return False
+
+
+def _required_field_defects(record: dict, *, input_name: str) -> list[str]:
+    """One `"<REASON>: <pointer>"` entry per declared field of `input_name` that is absent from
+    `record`, or present but empty when emptiness is not declared permitted. Every absent-field
+    entry precedes every empty-field entry, regardless of declared field order (D19-27's
+    absent-before-empty ranking, `INPUT_DEFECT_ORDER`)."""
+    absent: list[str] = []
+    empty: list[str] = []
+    for pointer, empty_permitted in INPUT_REQUIRED_FIELDS.get(input_name, ()):
+        try:
+            value = _resolve_json_pointer(record, pointer)
+        except (KeyError, IndexError, TypeError, ValueError):
+            absent.append(f"{INPUT_REQUIRED_FIELD_ABSENT}: {pointer}")
+            continue
+        if not empty_permitted and _is_empty_value(value):
+            empty.append(f"{INPUT_REQUIRED_FIELD_EMPTY}: {pointer}")
+    return absent + empty
+
+
+# ---------------------------------------------------------------------------------------------
+# A.3 Per-input semantic contradiction checks (plan 19-06): one function per input, each
+# returning a list of problem strings (empty means no contradiction). Every check reads only
+# `record`'s own already-loaded fields -- never a second input, never a live re-measurement.
+# ---------------------------------------------------------------------------------------------
+
+
+def _authority_record_contradictions(record: dict) -> list[str]:
+    problems: list[str] = []
+    population = record.get("population_gate_result") or {}
+    status = population.get("DEMO_0_STATUS")
+    if status != "READY_FOR_SPECIFICATION":
+        problems.append(
+            "population_gate_result.DEMO_0_STATUS is not READY_FOR_SPECIFICATION "
+            f"(observed {status!r})"
+        )
+    validated = population.get("VALIDATED_CONTROL_IDS")
+    if validated != list(EXPECTED_CONTROL_IDS):
+        problems.append(
+            "population_gate_result.VALIDATED_CONTROL_IDS does not equal EXPECTED_CONTROL_IDS"
+        )
+    return problems
+
+
+def _control_support_matrix_contradictions(record: dict) -> list[str]:
+    problems: list[str] = []
+    rows = record.get("rows") or []
+    validation = record.get("validation") or {}
+    derived_counts = record.get("derived_counts") or {}
+
+    if validation.get("DISCOVERED_CONTROL_COUNT") != len(rows):
+        problems.append("validation.DISCOVERED_CONTROL_COUNT does not equal len(rows)")
+
+    computed_state_counts = _value_counts(row.get("machine_support_state") for row in rows)
+    state_counts = derived_counts.get("machine_support_state_counts") or {}
+    for state in MACHINE_SUPPORT_STATES:
+        if state_counts.get(state, 0) != computed_state_counts.get(state, 0):
+            problems.append(
+                f"derived_counts.machine_support_state_counts[{state!r}] disagrees with rows"
+            )
+
+    if derived_counts.get("machine_ready_count") != computed_state_counts.get(MACHINE_READY, 0):
+        problems.append("derived_counts.machine_ready_count disagrees with rows")
+
+    computed_eligible_ids = sorted(
+        row["control_id"] for row in rows if bool(row.get("demo_eligible"))
+    )
+    if derived_counts.get("demo_eligible_count") != len(computed_eligible_ids):
+        problems.append("derived_counts.demo_eligible_count disagrees with rows")
+    if sorted(derived_counts.get("demo_eligible_control_ids") or []) != computed_eligible_ids:
+        problems.append("derived_counts.demo_eligible_control_ids disagrees with rows")
+    return problems
+
+
+def _execution_path_reconciliation_contradictions(record: dict) -> list[str]:
+    problems: list[str] = []
+    answers = record.get("answers") or []
+    recomputed = derive_generic_cli_demo_ready(answers)
+    if record.get("generic_cli_demo_ready") != recomputed:
+        problems.append(
+            "generic_cli_demo_ready disagrees with derive_generic_cli_demo_ready(answers)"
+        )
+    return problems
+
+
+def _external_target_criteria_contradictions(record: dict) -> list[str]:
+    """`class BLOCKED with non-empty candidates` or `CANDIDATE_DEFINED with empty candidates`.
+    Under the committed `demo0_external_target_criteria.schema.json` (`external_target_class`
+    `const: BLOCKED`, `candidates` `maxItems: 0` -- TGT-01's no-target guarantee), no schema-valid
+    record can ever trip this: `_validate_input_schema` refuses first (`INPUT_SCHEMA_INVALID`
+    outranks `INPUT_SEMANTICALLY_CONTRADICTORY` in `INPUT_DEFECT_ORDER`). Kept for defense in
+    depth against a future schema loosening; see `tests/test_demo0_terminal_refusals.py`'s module
+    docstring for the disclosed grid consequence."""
+    problems: list[str] = []
+    target_class = record.get("external_target_class")
+    candidates = record.get("candidates") or []
+    if target_class == "BLOCKED" and candidates:
+        problems.append("external_target_class is BLOCKED but candidates is non-empty")
+    if target_class == "CANDIDATE_DEFINED" and not candidates:
+        problems.append("external_target_class is CANDIDATE_DEFINED but candidates is empty")
+    return problems
+
+
+def _evaluator_code_manifest_contradictions(record: dict) -> list[str]:
+    problems: list[str] = []
+    files = record.get("files") or []
+    if record.get("file_count") != len(files):
+        problems.append("file_count does not equal len(files)")
+    return problems
+
+
+def _component_reuse_matrix_contradictions(record: dict) -> list[str]:
+    problems: list[str] = []
+    components = record.get("components") or []
+    if record.get("component_count") != len(components):
+        problems.append("component_count does not equal len(components)")
+    seen: set = set()
+    duplicates: set = set()
+    for component in components:
+        spec_item = component.get("spec_item")
+        if spec_item in seen:
+            duplicates.add(spec_item)
+        seen.add(spec_item)
+    if duplicates:
+        problems.append(f"components has a duplicate spec_item: {sorted(duplicates)}")
+    return problems
+
+
+def _runtime_gap_matrix_contradictions(record: dict) -> list[str]:
+    problems: list[str] = []
+    gaps = record.get("gaps") or []
+    if record.get("gap_count") != len(gaps):
+        problems.append("gap_count does not equal len(gaps)")
+    seen: set = set()
+    duplicates: set = set()
+    for gap in gaps:
+        gap_number = gap.get("gap_number")
+        if gap_number in seen:
+            duplicates.add(gap_number)
+        seen.add(gap_number)
+    if duplicates:
+        problems.append(f"gaps has a duplicate gap_number: {sorted(duplicates)}")
+    return problems
+
+
+INPUT_CONTRADICTION_CHECKS: Final[dict[str, Callable[[dict], list[str]]]] = {
+    "authority_record": _authority_record_contradictions,
+    "control_support_matrix": _control_support_matrix_contradictions,
+    "execution_path_reconciliation": _execution_path_reconciliation_contradictions,
+    "external_target_criteria": _external_target_criteria_contradictions,
+    "evaluator_code_manifest": _evaluator_code_manifest_contradictions,
+    "component_reuse_matrix": _component_reuse_matrix_contradictions,
+    "runtime_gap_matrix": _runtime_gap_matrix_contradictions,
+}
 
 
 def load_summary_inputs(*, inputs_dir: Path) -> dict:
-    """Reads each of `REQUIRED_INPUTS` in declared order, refusing -- never backfilling -- on a
-    missing file (`INPUT_MISSING`) or bytes that do not decode and parse to a JSON object
-    (`INPUT_UNPARSEABLE`, D19-15). Returns `{input_name: {"record", "path", "sha256",
-    "size_bytes"}}`, `path` repository-relative."""
+    """Reads each of `REQUIRED_INPUTS` in declared order, applying `INPUT_DEFECT_ORDER`'s full
+    sequence to one input before moving to the next -- so when two inputs are both defective, the
+    refusal names the first in `REQUIRED_INPUTS` order (edge TEST-02 ordering), and when one
+    input carries two defects, the refusal names the first in `INPUT_DEFECT_ORDER` (edge TEST-02
+    adjacency). Never backfills a missing, unparseable, non-object, incomplete, schema-invalid or
+    contradictory input (D19-07, D19-15, D19-27, D19-28, plan 19-06). Returns
+    `{input_name: {"record", "path", "sha256", "size_bytes"}}`, `path` repository-relative."""
     inputs_dir = Path(inputs_dir)
     result: dict[str, dict] = {}
     for input_name, filename in REQUIRED_INPUTS:
@@ -148,8 +448,39 @@ def load_summary_inputs(*, inputs_dir: Path) -> dict:
             ) from exc
         if not isinstance(record, dict):
             raise Demo0SummaryRefusedError(
-                f"{input_name}: {INPUT_UNPARSEABLE}: top-level JSON value is not an object"
+                f"{input_name}: {INPUT_ROOT_NOT_OBJECT}: top-level JSON value is not an object"
             )
+
+        defects = _required_field_defects(record, input_name=input_name)
+        if defects:
+            raise Demo0SummaryRefusedError(f"{input_name}: {defects[0]}")
+
+        # D19-28's control-ID integrity check is more specific than a generic row-count schema
+        # error (a dropped or duplicated row also changes `len(rows)` away from 80, which the
+        # matrix schema also enforces) -- run it first, but only when every row is well-shaped
+        # enough to read `control_id` from; a genuinely malformed row falls through to the
+        # schema check below instead of a KeyError here.
+        if input_name == "control_support_matrix":
+            rows_candidate = record.get("rows")
+            if isinstance(rows_candidate, list) and all(
+                isinstance(row, dict) and "control_id" in row for row in rows_candidate
+            ):
+                control_id_integrity(rows_candidate)
+
+        schema_errors = _validate_input_schema(record, input_name=input_name)
+        if schema_errors:
+            raise Demo0SummaryRefusedError(
+                f"{input_name}: {INPUT_SCHEMA_INVALID}: {schema_errors[0]}"
+            )
+
+        contradiction_check = INPUT_CONTRADICTION_CHECKS.get(input_name)
+        if contradiction_check is not None:
+            contradictions = contradiction_check(record)
+            if contradictions:
+                raise Demo0SummaryRefusedError(
+                    f"{input_name}: {INPUT_SEMANTICALLY_CONTRADICTORY}: {contradictions[0]}"
+                )
+
         result[input_name] = {
             "record": record,
             "path": f"generated/demo/{filename}",

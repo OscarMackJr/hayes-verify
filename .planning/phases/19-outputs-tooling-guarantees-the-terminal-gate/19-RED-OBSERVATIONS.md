@@ -271,3 +271,68 @@ the positive control that `text_outside_generated_regions` is not vacuously excl
 A single digit inserted at the very start of a narrative block's text is independently detected.
 `tests/test_demo0_report.py::test_a_digit_in_a_narrative_region_is_detected` is the permanent,
 collected form of this observation.
+
+## Plan 19-06 Task 1 -- the refusal grid, observed RED before any branch existed
+
+**Context.** `tests/test_demo0_terminal_refusals.py` was written in full BEFORE any of Task 1's
+Part C production changes (`INPUT_ROOT_NOT_OBJECT`, `INPUT_REQUIRED_FIELD_ABSENT`,
+`INPUT_REQUIRED_FIELD_EMPTY`, `INPUT_SCHEMA_INVALID`, `INPUT_DEFECT_ORDER`, `INPUT_SCHEMAS`,
+`INPUT_REQUIRED_FIELDS`, `INPUT_CONTRADICTION_CHECKS` and the seven `_..._contradictions`
+functions in `demo0_summary.py`; `SUMMARY_MISSING`, `SUMMARY_UNPARSEABLE`, `SUMMARY_SCHEMA_INVALID`
+and `SUMMARY_SEMANTICALLY_CONTRADICTORY` in `demo0_report.py`) were implemented.
+
+**RED command, run before any Part C branch existed:**
+
+```
+./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    tests/test_demo0_terminal_refusals.py --basetemp=.pytest-temp-19 -rf
+```
+
+**RED output, verbatim:**
+
+```
+=================================== ERRORS ====================================
+___________ ERROR collecting tests/test_demo0_terminal_refusals.py ____________
+tests\test_demo0_terminal_refusals.py:242: in <module>
+    "root_not_object": demo0_summary.INPUT_ROOT_NOT_OBJECT,
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   AttributeError: module 'hayes_verify.demo0_summary' has no attribute 'INPUT_ROOT_NOT_OBJECT'
+!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+1 error in 0.37s
+```
+Exit code: `2` (pytest's own collection-error exit).
+
+**Reading.** The grid's own module-level constants (`_EXPECTED_REASON_BY_DEFECT`, which is built
+by dict-literal at import time, and `_REQUIRED_FIELD_CASES`, built from
+`demo0_summary.INPUT_REQUIRED_FIELDS.items()`) reference every one of Part C's new symbols
+directly, so the entire file fails to COLLECT with a single `AttributeError` the moment the first
+missing symbol is touched (`INPUT_ROOT_NOT_OBJECT`, alphabetically/positionally first in the
+dict-literal) -- a maximally severe RED across the whole grid at once, not a graduated per-arm
+one. This is the task's own documented fallback ("If that is not possible, record the case as not
+observed RED, with the reason"): a more granular RED -- letting the seven inputs' EXISTING
+`INPUT_MISSING`/`INPUT_UNPARSEABLE` handling (already present since plan 19-01's tracer) show as
+already-green while only the NEW reasons show red -- was not separately observable, because the
+same module-level parametrize-table construction that needs `INPUT_REQUIRED_FIELDS` also needs
+`INPUT_ROOT_NOT_OBJECT`/`INPUT_SCHEMA_INVALID` to exist before a single test can even be
+collected, let alone run. No branch satisfying any of the new reasons existed when this command
+was run: `git grep -n INPUT_ROOT_NOT_OBJECT -- src/hayes_verify/demo0_summary.py` matched nothing,
+confirmed immediately before this command.
+
+**Per-`SECTION_FOURTEEN_ARM_MAP`-case RED status**, recorded individually as the task requires,
+given the single collection-level failure above prevented any of them from running in isolation:
+
+| Arm | Case | Observed RED? |
+|---|---|---|
+| malformed registry | `[evaluator_code_manifest-schema_invalid]` | Not observed RED separately -- collection failure (above) blocked it; `_validate_input_schema`/`INPUT_SCHEMAS` do not exist yet |
+| malformed registry | `[control_support_matrix-schema_invalid]` | Not observed RED separately -- same collection failure; `INPUT_SCHEMA_INVALID` does not exist yet |
+| missing required source | all seven `-missing` cases | Not observed RED separately via this grid's own collection -- but each one's underlying mechanism (`INPUT_MISSING` raised by `load_summary_inputs`) already exists and passes today (plan 19-01), confirmed by the existing, currently-green `tests/test_demo0_summary.py` input-loading tests; these seven cases are expected to go green immediately upon Part C's implementation, without Part C changing the `INPUT_MISSING` branch itself |
+| missing required source | `tests/test_demo0_summary.py::test_an_unresolvable_ems_repository_is_refused` | Already collected and passing today (pre-existing plan 19-03 test, unmodified by this plan) -- confirmed via `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock "tests/test_demo0_summary.py::test_an_unresolvable_ems_repository_is_refused" --basetemp=.pytest-temp-19` returning `1 passed` |
+| unknown control ID | `tests/test_demo0_summary.py::test_an_unknown_control_id_is_refused` | Already collected and passing today (pre-existing plan 19-03 test, unmodified by this plan) -- confirmed via `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock "tests/test_demo0_summary.py::test_an_unknown_control_id_is_refused" --basetemp=.pytest-temp-19` returning `1 passed` |
+| unparseable catalog | `[control_support_matrix-unparseable]` | Not observed RED separately via this grid's own collection -- underlying `INPUT_UNPARSEABLE` mechanism already exists and passes today (plan 19-01); expected green immediately upon Part C's implementation without a new branch for this specific reason |
+| unparseable catalog | `[authority_record-unparseable]` | Same as above |
+
+The two pre-existing-test rows were verified as already-green independently of this grid (a
+positive control that they are not vacuously absent); the five `-missing`/`-unparseable`
+sub-cases inside this grid could not be collected in isolation from the `AttributeError` above, so
+their pre-existing-mechanism status is recorded from direct inspection of the unmodified
+`load_summary_inputs` (plan 19-01), not from a passing pytest run of the isolated case.

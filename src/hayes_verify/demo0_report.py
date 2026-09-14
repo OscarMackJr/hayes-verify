@@ -26,8 +26,14 @@ import sys
 from pathlib import Path
 from typing import Final
 
+from jsonschema import Draft202012Validator
+
 from hayes_verify.demo0_execution_path_reconciliation import SPEC_PATH
-from hayes_verify.demo0_summary import RULING_VOCABULARY
+from hayes_verify.demo0_summary import (
+    RULING_VOCABULARY,
+)
+from hayes_verify.demo0_summary import SCHEMA_PATH as SUMMARY_SCHEMA_PATH
+from hayes_verify.demo0_summary import _semantic_contradictions as summary_semantic_contradictions
 
 SCHEMA_VERSION: Final[str] = "1.0.0"
 
@@ -58,6 +64,14 @@ CITATION_OUTSIDE_CITABLE_DIR: Final[str] = "CITATION_OUTSIDE_CITABLE_DIR"
 ARTIFACT_INVENTORY_UNDECLARED: Final[str] = "ARTIFACT_INVENTORY_UNDECLARED"
 ARTIFACT_INVENTORY_ABSENT: Final[str] = "ARTIFACT_INVENTORY_ABSENT"
 NARRATIVE_BLOCK_EMPTY: Final[str] = "NARRATIVE_BLOCK_EMPTY"
+
+# Plan 19-06 (TEST-02, T-19-38): the summary copy's own four defect classes, distinct from a
+# narrative defect -- reusing `demo0_summary.SCHEMA_PATH` and `_semantic_contradictions` rather
+# than retyping either check.
+SUMMARY_MISSING: Final[str] = "SUMMARY_MISSING"
+SUMMARY_UNPARSEABLE: Final[str] = "SUMMARY_UNPARSEABLE"
+SUMMARY_SCHEMA_INVALID: Final[str] = "SUMMARY_SCHEMA_INVALID"
+SUMMARY_SEMANTICALLY_CONTRADICTORY: Final[str] = "SUMMARY_SEMANTICALLY_CONTRADICTORY"
 
 
 class Demo0ReportRefusedError(ValueError):
@@ -908,6 +922,43 @@ def _load_json_artifact(repository_root: Path, filename: str) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def load_summary(path: Path) -> dict:
+    """Reads the summary artifact at `path`, refusing -- `Demo0ReportRefusedError`, never a
+    silent pass-through -- on a missing file (`SUMMARY_MISSING`), bytes that do not parse to a
+    JSON object (`SUMMARY_UNPARSEABLE`), a schema violation against `demo0_summary.SCHEMA_PATH`
+    (`SUMMARY_SCHEMA_INVALID`), or a cross-field disagreement caught by `demo0_summary`'s own
+    `_semantic_contradictions` (`SUMMARY_SEMANTICALLY_CONTRADICTORY`). Neither check is retyped
+    here -- both are the same functions `write_summary` itself runs before writing."""
+    path = Path(path)
+    if not path.is_file():
+        raise Demo0ReportRefusedError(f"summary: {SUMMARY_MISSING}: not found at {path}")
+    try:
+        summary = json.loads(path.read_text(encoding="utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise Demo0ReportRefusedError(f"summary: {SUMMARY_UNPARSEABLE}: {exc}") from exc
+    if not isinstance(summary, dict):
+        raise Demo0ReportRefusedError(
+            f"summary: {SUMMARY_UNPARSEABLE}: top-level JSON value is not an object"
+        )
+
+    schema = json.loads(SUMMARY_SCHEMA_PATH.read_text(encoding="utf-8"))
+    validator = Draft202012Validator(schema)
+    schema_errors = sorted(validator.iter_errors(summary), key=lambda error: list(error.path))
+    if schema_errors:
+        first = schema_errors[0]
+        raise Demo0ReportRefusedError(
+            f"summary: {SUMMARY_SCHEMA_INVALID}: {first.json_path}: {first.message}"
+        )
+
+    contradictions = summary_semantic_contradictions(summary)
+    if contradictions:
+        raise Demo0ReportRefusedError(
+            f"summary: {SUMMARY_SEMANTICALLY_CONTRADICTORY}: {contradictions[0]}"
+        )
+
+    return summary
+
+
 def build_report(*, repository_root: Path, summary_path: Path, narrative_path: Path) -> str:
     """Emits the title, then the parsed report sections in spec order -- each `## N. Title`
     heading inside a `generated:` region -- with the three narrative blocks merged in after
@@ -921,10 +972,7 @@ def build_report(*, repository_root: Path, summary_path: Path, narrative_path: P
     section_titles = parse_report_section_titles(spec_text)
     spec_output_paths = parse_spec_output_paths(spec_text)
 
-    summary_path = Path(summary_path)
-    if not summary_path.is_file():
-        raise Demo0ReportRefusedError(f"summary: not found at {summary_path}")
-    summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    summary = load_summary(Path(summary_path))
 
     ctx = {
         "summary": summary,

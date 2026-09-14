@@ -31,6 +31,7 @@ from jsonschema import Draft202012Validator
 from hayes_verify.demo0_execution_path_reconciliation import SPEC_PATH
 from hayes_verify.demo0_summary import (
     RULING_VOCABULARY,
+    VOLATILE_FIELD_POINTERS,
 )
 from hayes_verify.demo0_summary import SCHEMA_PATH as SUMMARY_SCHEMA_PATH
 from hayes_verify.demo0_summary import _semantic_contradictions as summary_semantic_contradictions
@@ -370,6 +371,28 @@ def claim_mismatches(text: str, *, repository_root: Path) -> list[str]:
                 f"printed {claim['printed']} resolved {rendered}"
             )
     return mismatches
+
+
+_SUMMARY_CITATION_PREFIX: Final[str] = f"{CITABLE_ARTIFACT_DIR}/{_SUMMARY_FILENAME}"
+
+
+def mask_volatile_claims(text: str) -> str:
+    """Replaces the printed value of every claim whose citation is
+    `generated/demo/demo_0_summary.json#<p>` with `<p>` a member of
+    `hayes_verify.demo0_summary.VOLATILE_FIELD_POINTERS` -- the printed text becomes the literal
+    `<volatile>`, the citation itself is left untouched. Every other claim's printed text is left
+    exactly as it appears (plan 19-07, D19-22): the allowlist names exact pointers, never
+    prefixes, so a sibling or non-volatile field is never masked."""
+
+    def _mask(match: re.Match) -> str:
+        citation = match.group(2)
+        file_part, separator, pointer = citation.partition("#")
+        is_summary_citation = separator and file_part == _SUMMARY_CITATION_PREFIX
+        if is_summary_citation and pointer in VOLATILE_FIELD_POINTERS:
+            return f"**<volatile>** (source: `{citation}`)"
+        return match.group(0)
+
+    return CLAIM_PATTERN.sub(_mask, text)
 
 
 def _summary_citation(pointer: str) -> str:

@@ -37,6 +37,7 @@ Reproduction command (never a bare `python`, T-1-28):
 from __future__ import annotations
 
 import argparse
+import copy
 import hashlib
 import json
 import os
@@ -98,6 +99,32 @@ class Demo0SummaryRefusedError(ValueError):
 
 class Demo0SummaryInvalidError(ValueError):
     """Raised when a built record fails schema validation or its own semantic self-checks."""
+
+
+# ---------------------------------------------------------------------------------------------
+# A.-1 The single sorting helper (D19-22, D19-23, plan 19-07). Every builder-emitted list in this
+# module routes through this one function -- so a list's order can never depend on interpreter
+# hash randomization or set/dict iteration, and a repeated key is caught rather than silently
+# collapsed. `terminal_precedence` is the one builder value deliberately NOT routed through it: it
+# is a single object, never a list.
+# ---------------------------------------------------------------------------------------------
+
+
+def _sorted_unique(items, *, key: Callable[[object], object] | None = None) -> list:
+    """Returns `items` sorted -- by `key` when given, else by natural order -- raising
+    `Demo0SummaryInvalidError` on a duplicate key (or a duplicate item, when `key` is `None`).
+    Never mutates `items`; always returns a fresh list."""
+    materialized = list(items)
+    keys = [key(item) for item in materialized] if key is not None else materialized
+
+    counts: dict = {}
+    for candidate in keys:
+        counts[candidate] = counts.get(candidate, 0) + 1
+    duplicates = sorted(str(candidate) for candidate, count in counts.items() if count > 1)
+    if duplicates:
+        raise Demo0SummaryInvalidError(f"_sorted_unique: duplicate key(s): {duplicates}")
+
+    return sorted(materialized, key=key) if key is not None else sorted(materialized)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -600,7 +627,10 @@ def _ems_identity_for_evidence(identity: dict) -> dict:
     (counts are recorded, the raw line list is not). `filtered_path_patterns` is listified: the
     git reader returns it as a `tuple`, which is a valid JSON array once serialized but is not
     itself a `list`, so it fails a Python-side schema `type: array` check before serialization
-    ever happens."""
+    ever happens. `filtered_path_patterns` is deliberately NOT routed through `_sorted_unique`: it
+    is `demo0_git_reader`'s own declared, hand-authored pattern list (not something this builder
+    derives from a hash-ordered set or dict), and re-sorting it would silently change what it
+    documents (the order the git reader applies the patterns in, not an alphabetical listing)."""
     result = {key: value for key, value in identity.items() if key != "dirty_paths"}
     if isinstance(result.get("filtered_path_patterns"), tuple):
         result["filtered_path_patterns"] = list(result["filtered_path_patterns"])
@@ -745,16 +775,17 @@ def derive_control_population(matrix: dict) -> str:
 
 def derive_human_review_control_ids(rows: list[dict]) -> list[str]:
     """D19-30: rows whose `requires_human_review` -- the spec section 12 field -- equals
-    `HUMAN_REVIEW_REQUIRED`, sorted ascending."""
-    return sorted(
+    `HUMAN_REVIEW_REQUIRED`, sorted ascending via `_sorted_unique` (D19-22)."""
+    return _sorted_unique(
         row["control_id"] for row in rows if row["requires_human_review"] == HUMAN_REVIEW_REQUIRED
     )
 
 
 def derive_machine_support_human_review_control_ids(rows: list[dict]) -> list[str]:
     """D19-35: rows whose `machine_support_state` equals `HUMAN_REVIEW_REQUIRED`, sorted
-    ascending -- the machine-support projection, distinct from the section 12 field above."""
-    return sorted(
+    ascending via `_sorted_unique` (D19-22) -- the machine-support projection, distinct from the
+    section 12 field above."""
+    return _sorted_unique(
         row["control_id"] for row in rows if row["machine_support_state"] == HUMAN_REVIEW_REQUIRED
     )
 
@@ -822,8 +853,8 @@ def derive_partition_lists(rows: list[dict]) -> dict:
         else:
             unsupported_ids.append(row["control_id"])
     return {
-        "demo_eligible_control_ids": sorted(demo_eligible_ids),
-        "unsupported_for_demo": sorted(unsupported_ids),
+        "demo_eligible_control_ids": _sorted_unique(demo_eligible_ids),
+        "unsupported_for_demo": _sorted_unique(unsupported_ids),
     }
 
 
@@ -893,12 +924,11 @@ def _partition_mapping_entries(rows: list[dict]) -> list[dict]:
             "key": f"{state}|{'true' if eligible else 'false'}",
             "machine_support_state": state,
             "demo_eligible": eligible,
-            "list": sorted(ids),
+            "list": _sorted_unique(ids),
         }
         for (state, eligible), ids in buckets.items()
     ]
-    entries.sort(key=lambda entry: entry["key"])
-    return entries
+    return _sorted_unique(entries, key=lambda entry: entry["key"])
 
 
 REUSABLE_AA4_CLASSIFICATIONS: Final[frozenset[str]] = frozenset({"REUSE_AS_IS", "GENERALIZE"})
@@ -906,7 +936,8 @@ REUSABLE_AA4_CLASSIFICATIONS: Final[frozenset[str]] = frozenset({"REUSE_AS_IS", 
 
 def derive_reusable_aa4_components(components: list[dict]) -> list[dict]:
     """Components whose `classification` is in `REUSABLE_AA4_CLASSIFICATIONS`, projected to
-    `{"spec_item", "spec_phrase", "classification"}`, sorted by `spec_item`."""
+    `{"spec_item", "spec_phrase", "classification"}`, sorted by `spec_item` via `_sorted_unique`
+    (D19-22)."""
     filtered = [
         {
             "spec_item": component["spec_item"],
@@ -916,8 +947,7 @@ def derive_reusable_aa4_components(components: list[dict]) -> list[dict]:
         for component in components
         if component["classification"] in REUSABLE_AA4_CLASSIFICATIONS
     ]
-    filtered.sort(key=lambda item: item["spec_item"])
-    return filtered
+    return _sorted_unique(filtered, key=lambda item: item["spec_item"])
 
 
 # A total mapping over the four spec section 10 statuses (`GAP_STATUSES`): `UNRESOLVED` and
@@ -937,8 +967,9 @@ RUNTIME_GAP_STATUS_TO_CLOSE: Final[dict[str, bool]] = {
 
 def derive_runtime_gaps_to_close(gaps: list[dict]) -> list[dict]:
     """Gaps whose `status` maps `True` under `RUNTIME_GAP_STATUS_TO_CLOSE`, projected to
-    `{"gap_number", "phrase", "status"}`, sorted by `gap_number`. Raises
-    `Demo0SummaryInvalidError` -- never silently drops it -- on a status outside the mapping."""
+    `{"gap_number", "phrase", "status"}`, sorted by `gap_number` via `_sorted_unique` (D19-22).
+    Raises `Demo0SummaryInvalidError` -- never silently drops it -- on a status outside the
+    mapping."""
     filtered: list[dict] = []
     for gap in gaps:
         status = gap["status"]
@@ -951,8 +982,7 @@ def derive_runtime_gaps_to_close(gaps: list[dict]) -> list[dict]:
             filtered.append(
                 {"gap_number": gap["gap_number"], "phrase": gap["phrase"], "status": status}
             )
-    filtered.sort(key=lambda item: item["gap_number"])
-    return filtered
+    return _sorted_unique(filtered, key=lambda item: item["gap_number"])
 
 
 # ---------------------------------------------------------------------------------------------
@@ -1007,10 +1037,11 @@ def measure_source_control_semantics_changed(*, repository_root: Path) -> dict:
         "counter": "SOURCE_CONTROL_SEMANTICS_CHANGED",
         "value": value,
         "rung": 1,
-        "enforcing_checks": [_TRACKED_CLOSURE_ENFORCING_TEST],
-        "commands": [
-            {"command": _MANIFEST_CHECK_COMMAND, "measured_status": manifest_check["status"]}
-        ],
+        "enforcing_checks": _sorted_unique([_TRACKED_CLOSURE_ENFORCING_TEST]),
+        "commands": _sorted_unique(
+            [{"command": _MANIFEST_CHECK_COMMAND, "measured_status": manifest_check["status"]}],
+            key=lambda entry: entry["command"],
+        ),
         "limitation": None,
         "reason": None,
     }
@@ -1039,8 +1070,8 @@ def measure_live_assessments_executed(*, repository_root: Path) -> dict:
         "counter": "LIVE_ASSESSMENTS_EXECUTED",
         "value": COUNTER_UNRESOLVED,
         "rung": 3,
-        "enforcing_checks": [],
-        "commands": [],
+        "enforcing_checks": _sorted_unique([]),
+        "commands": _sorted_unique([], key=lambda entry: entry["command"]),
         "limitation": None,
         "reason": NO_CHECK_MEETS_THE_RUNG_ONE_CRITERION,
     }
@@ -1063,28 +1094,29 @@ def measure_external_repositories_modified(
     diverged_fields = sorted(field for field, entry in comparison.items() if entry["diverged"])
     value = len(diverged_fields)
     no_contact = external_target.get("no_contact", {})
+    commands = [
+        {
+            "command": (
+                "no_contact citations (supporting context -- prove the tooling cannot itself "
+                f"reach ../ems, not that ../ems was not modified): {no_contact!r}"
+            ),
+            "measured_status": "MATCH",
+        },
+        {
+            "command": (
+                "ems_identity_comparison(build_time, phase_fifteen) over commit/branch/"
+                "latest_tag/dirty_path_count_raw/dirty_path_count_filtered at "
+                f"repository_root={repository_root}; diverged fields: {diverged_fields}"
+            ),
+            "measured_status": "DIFFERENT" if value else "MATCH",
+        },
+    ]
     return {
         "counter": "EXTERNAL_REPOSITORIES_MODIFIED",
         "value": value,
         "rung": 2,
-        "enforcing_checks": [],
-        "commands": [
-            {
-                "command": (
-                    "no_contact citations (supporting context -- prove the tooling cannot itself "
-                    f"reach ../ems, not that ../ems was not modified): {no_contact!r}"
-                ),
-                "measured_status": "MATCH",
-            },
-            {
-                "command": (
-                    "ems_identity_comparison(build_time, phase_fifteen) over commit/branch/"
-                    "latest_tag/dirty_path_count_raw/dirty_path_count_filtered at "
-                    f"repository_root={repository_root}; diverged fields: {diverged_fields}"
-                ),
-                "measured_status": "DIFFERENT" if value else "MATCH",
-            },
-        ],
+        "enforcing_checks": _sorted_unique([]),
+        "commands": _sorted_unique(commands, key=lambda entry: entry["command"]),
         "limitation": (
             "cannot see an edit to an already-dirty path's content (both dirty-path counts stay "
             "unchanged because the path was already counted as dirty before the edit); cannot see "
@@ -1252,8 +1284,11 @@ def measure_merges(
         "counter": "MERGES",
         "value": value,
         "rung": 2,
-        "enforcing_checks": [],
-        "commands": [{"command": command, "measured_status": "DIFFERENT" if value else "MATCH"}],
+        "enforcing_checks": _sorted_unique([]),
+        "commands": _sorted_unique(
+            [{"command": command, "measured_status": "DIFFERENT" if value else "MATCH"}],
+            key=lambda entry: entry["command"],
+        ),
         "limitation": _MERGES_LIMITATION,
         "reason": None,
     }
@@ -1292,8 +1327,11 @@ def measure_pushes(
         "counter": "PUSHES",
         "value": value,
         "rung": 2,
-        "enforcing_checks": [],
-        "commands": [{"command": command, "measured_status": "DIFFERENT" if value else "MATCH"}],
+        "enforcing_checks": _sorted_unique([]),
+        "commands": _sorted_unique(
+            [{"command": command, "measured_status": "DIFFERENT" if value else "MATCH"}],
+            key=lambda entry: entry["command"],
+        ),
         "limitation": _PUSHES_LIMITATION,
         "reason": None,
     }
@@ -1462,14 +1500,20 @@ PREPARED_REVIEW_ITEMS: Final[tuple[dict[str, str], ...]] = (
 def build_next_gate_record(*, gate: str) -> dict:
     """`{"gate", "gate_state", "performable_by", "RECOMMENDATION_PREPARED"}` -- structurally
     reached-and-not-performed. `RECOMMENDATION_PREPARED.label` states only that a recommendation
-    is prepared, never that a review was performed."""
+    is prepared, never that a review was performed. `review_items` is routed through
+    `_sorted_unique` (D19-22), sorted ascending by `item_id`."""
     return {
         "gate": gate,
         "gate_state": GATE_STATE_REACHED_NOT_PERFORMED,
         "performable_by": GATE_PERFORMABLE_BY_HUMAN_REVIEWER_ONLY,
         "RECOMMENDATION_PREPARED": {
             "label": RECOMMENDATION_PREPARED_LABEL,
-            "review_items": [dict(item) for item in PREPARED_REVIEW_ITEMS],
+            "review_items": [
+                dict(item)
+                for item in _sorted_unique(
+                    PREPARED_REVIEW_ITEMS, key=lambda item: item["item_id"]
+                )
+            ],
         },
     }
 
@@ -1490,6 +1534,42 @@ VOLATILE_FIELD_POINTERS: Final[frozenset[str]] = frozenset(
         "/reconciliation_evidence/ems_identity/comparison/dirty_path_count_filtered/diverged",
     }
 )
+
+
+def _delete_json_pointer(node: object, pointer: str) -> None:
+    """Deletes the value `pointer` resolves to from `node` in place. Raises `KeyError`,
+    `IndexError`, `TypeError` or `ValueError` -- caught by the caller -- when the pointer does not
+    resolve to a real, present location."""
+    if pointer in ("", "/"):
+        raise ValueError("cannot delete the document root")
+    if not pointer.startswith("/"):
+        raise ValueError(f"invalid JSON pointer: {pointer!r}")
+    tokens = [
+        raw_token.replace("~1", "/").replace("~0", "~") for raw_token in pointer.split("/")[1:]
+    ]
+    target = node
+    for token in tokens[:-1]:
+        target = target[int(token)] if isinstance(target, list) else target[token]
+    last = tokens[-1]
+    if isinstance(target, list):
+        del target[int(last)]
+    else:
+        del target[last]
+
+
+def strip_volatile_fields(record: dict, pointers=VOLATILE_FIELD_POINTERS) -> dict:
+    """A deep copy of `record` with each pointer in `pointers` (a JSON pointer, RFC 6901) removed
+    from the copy. Raises `Demo0SummaryInvalidError` if a pointer does not resolve to a present
+    location -- an allowlist entry can never silently point at nothing (D19-22)."""
+    stripped = copy.deepcopy(record)
+    for pointer in pointers:
+        try:
+            _delete_json_pointer(stripped, pointer)
+        except (KeyError, IndexError, TypeError, ValueError) as exc:
+            raise Demo0SummaryInvalidError(
+                f"strip_volatile_fields: pointer does not resolve: {pointer!r}: {exc}"
+            ) from exc
+    return stripped
 
 
 # ---------------------------------------------------------------------------------------------
@@ -2068,7 +2148,12 @@ def build_summary(
         )
     spec_text = SPEC_PATH.read_text(encoding="utf-8")
     next_gate = parse_next_gate(spec_text)
-    next_specifications = [dict(item) for item in parse_next_specifications(spec_text)]
+    next_specifications = [
+        dict(item)
+        for item in _sorted_unique(
+            parse_next_specifications(spec_text), key=lambda item: item["ordinal"]
+        )
+    ]
 
     rows = matrix["rows"]
     control_id_integrity(rows)
@@ -2089,7 +2174,7 @@ def build_summary(
     gate_record = build_next_gate_record(gate=next_gate)
     ems_comparison = ems_identity_comparison(identities["ems"], authority_record["ems"])
 
-    input_digests = sorted(
+    input_digests = _sorted_unique(
         (
             {"path": entry["path"], "sha256": entry["sha256"], "size_bytes": entry["size_bytes"]}
             for entry in inputs.values()
@@ -2150,9 +2235,10 @@ def build_summary(
             "list_valued_summary_fields": list_valued_fields,
         }
     )
-    key_provenance = sorted(
-        (dict(source) for source in KEY_PROVENANCE_SOURCES), key=lambda source: source["key"]
-    )
+    key_provenance = [
+        dict(source)
+        for source in _sorted_unique(KEY_PROVENANCE_SOURCES, key=lambda source: source["key"])
+    ]
 
     summary["next_gate_record"] = gate_record
     summary["reconciliation_evidence"] = {
@@ -2164,13 +2250,19 @@ def build_summary(
             "comparison": ems_comparison,
         },
         "input_digests": input_digests,
-        "counter_evidence": [counters[name] for name in sorted(COUNTER_NAMES)],
+        "counter_evidence": _sorted_unique(
+            [counters[name] for name in COUNTER_NAMES], key=lambda entry: entry["counter"]
+        ),
         "partition_mapping": _partition_mapping_entries(rows),
+        # `terminal_precedence` is a single object, never a list -- it is not routed through
+        # `_sorted_unique` because there is nothing to sort.
         "terminal_precedence": terminal_precedence,
-        "volatile_field_pointers": sorted(VOLATILE_FIELD_POINTERS),
+        "volatile_field_pointers": _sorted_unique(VOLATILE_FIELD_POINTERS),
         "key_provenance": key_provenance,
         "derived_figures": figures,
-        "departures": [dict(departure) for departure in DEPARTURES],
+        "departures": [
+            dict(departure) for departure in _sorted_unique(DEPARTURES, key=lambda d: d["key"])
+        ],
     }
     return summary
 

@@ -1,0 +1,240 @@
+"""Determinism guarantees for the `demo0_summary`/`demo0_report` outputs (Phase 19 plan 19-07,
+D19-22..D19-25, TEST-01): the outputs depend only on their inputs, never on hash seeds or dict/set
+iteration order, modulo a pinned, non-vacuous eight-pointer volatile-field allowlist.
+
+Each seeded-subprocess test runs the real `demo0_summary`/`demo0_report` CLIs in a fresh
+subprocess with `PYTHONHASHSEED` set, at the repository root, via `sys.executable` -- never a bare
+`python` (T-1-28). A real seeded build re-runs the full PUSHES/MERGES commit walk (plan 19-04), so
+each costs on the order of a minute; this file is run alone, per this plan's own wave note.
+
+Reproduction:
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \\
+        tests/test_demo0_terminal_determinism.py --basetemp=.pytest-temp-19
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+from hayes_verify import demo0_report as report_module
+from hayes_verify import demo0_summary as m
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+
+_SUMMARY_BUILD_TIMEOUT = 180
+_REPORT_BUILD_TIMEOUT = 60
+
+# The report CLI resolves every citation and every artifact-inventory row against its own
+# `--repository-root`'s `generated/demo/` directory (`resolve_citation`, `_load_json_artifact`,
+# `_build_artifact_inventory_rows`) -- never against wherever `--summary` happens to point. So
+# each seed's report must be built against a private `generated/demo/` replica carrying the six
+# other real, unchanged input artifacts alongside that seed's own freshly-built summary at the
+# exact expected relative path, or every citation to `hayes_verify_commit` (and any other field
+# that legitimately moves between builds) is checked against the STALE, real committed summary
+# instead of the one just built.
+_OTHER_INPUT_FILENAMES = (
+    "demo_0_authority_record.json",
+    "demo_0_control_support_matrix.json",
+    "demo_0_execution_path_reconciliation.json",
+    "demo_0_external_target_criteria.json",
+    "demo_0_evaluator_code_manifest.json",
+    "demo_0_component_reuse_matrix.json",
+    "demo_0_runtime_gap_matrix.json",
+)
+
+
+def _build_pair(tmp_path: Path, seeds, *, mutant_script: str | None = None):
+    """Builds one `(summary, report)` pair per seed in `seeds`, each via a fresh subprocess with
+    `PYTHONHASHSEED` set to that seed and the working directory at the repository root. When
+    `mutant_script` is given, the summary is built by running
+    `[sys.executable, "-c", mutant_script, <output path>]` instead of the CLI module invocation,
+    and no report is built for that pair (its slot is `None`). Asserts every subprocess's return
+    code is 0."""
+    pairs = []
+    for index, seed in enumerate(seeds):
+        demo_dir = tmp_path / f"repo_{index}" / "generated" / "demo"
+        demo_dir.mkdir(parents=True)
+        for filename in _OTHER_INPUT_FILENAMES:
+            shutil.copy2(REPO_ROOT / "generated" / "demo" / filename, demo_dir / filename)
+        summary_path = demo_dir / "demo_0_summary.json"
+
+        env = dict(os.environ)
+        env["PYTHONHASHSEED"] = str(seed)
+
+        if mutant_script is not None:
+            summary_cmd = [sys.executable, "-c", mutant_script, str(summary_path)]
+        else:
+            summary_cmd = [
+                sys.executable,
+                "-m",
+                "hayes_verify.demo0_summary",
+                "--output",
+                str(summary_path),
+            ]
+        summary_result = subprocess.run(
+            summary_cmd,
+            cwd=str(REPO_ROOT),
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=_SUMMARY_BUILD_TIMEOUT,
+            check=False,
+        )
+        assert summary_result.returncode == 0, summary_result.stderr
+        summary = json.loads(summary_path.read_text(encoding="utf-8"))
+
+        if mutant_script is not None:
+            pairs.append((summary, None))
+            continue
+
+        report_path = tmp_path / f"report_{index}.md"
+        report_cmd = [
+            sys.executable,
+            "-m",
+            "hayes_verify.demo0_report",
+            "--repository-root",
+            str(demo_dir.parents[1]),
+            "--summary",
+            str(summary_path),
+            "--output",
+            str(report_path),
+        ]
+        report_result = subprocess.run(
+            report_cmd,
+            cwd=str(REPO_ROOT),
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=_REPORT_BUILD_TIMEOUT,
+            check=False,
+        )
+        assert report_result.returncode == 0, report_result.stderr
+        report = report_path.read_text(encoding="utf-8")
+        pairs.append((summary, report))
+
+    return tuple(pairs)
+
+
+def _allowlist_pin_failure(candidate) -> str | None:
+    """Returns a message if `frozenset(candidate)` does not equal exactly
+    `demo0_summary.VOLATILE_FIELD_POINTERS`, else `None` -- the non-vacuity control proving the
+    pin actually fires on a widened or prefixed allowlist, not merely asserted equal once."""
+    expected = m.VOLATILE_FIELD_POINTERS
+    candidate_set = frozenset(candidate)
+    if candidate_set != expected:
+        return f"allowlist {sorted(candidate_set)} != declared {sorted(expected)}"
+    return None
+
+
+# ---------------------------------------------------------------------------------------------
+# D19-22/D19-23: seeded equivalence modulo the pinned allowlist, and its non-vacuity legs.
+# ---------------------------------------------------------------------------------------------
+
+
+def test_two_seeded_subprocess_builds_are_equivalent_modulo_the_volatile_allowlist(
+    tmp_path: Path,
+) -> None:
+    (summary_a, report_a), (summary_b, report_b) = _build_pair(tmp_path, (0, 4242))
+    assert m.strip_volatile_fields(summary_a) == m.strip_volatile_fields(summary_b)
+    masked_a = report_module.mask_volatile_claims(report_a)
+    masked_b = report_module.mask_volatile_claims(report_b)
+    assert masked_a == masked_b
+
+
+def test_the_volatile_allowlist_is_exactly_the_declared_set() -> None:
+    assert m.VOLATILE_FIELD_POINTERS == frozenset(
+        {
+            "/reconciliation_evidence/built_at_utc",
+            "/ems_dirty_path_count",
+            "/reconciliation_evidence/ems_identity/build_time/dirty_path_count_raw",
+            "/reconciliation_evidence/ems_identity/build_time/dirty_path_count_filtered",
+            "/reconciliation_evidence/ems_identity/comparison/dirty_path_count_raw/build_time",
+            "/reconciliation_evidence/ems_identity/comparison/dirty_path_count_raw/diverged",
+            (
+                "/reconciliation_evidence/ems_identity/comparison/dirty_path_count_filtered/"
+                "build_time"
+            ),
+            (
+                "/reconciliation_evidence/ems_identity/comparison/dirty_path_count_filtered/"
+                "diverged"
+            ),
+        }
+    )
+    assert _allowlist_pin_failure(m.VOLATILE_FIELD_POINTERS) is None
+
+
+def test_the_allowlist_pin_fires_on_a_widened_or_prefixed_allowlist() -> None:
+    widened = set(m.VOLATILE_FIELD_POINTERS) | {"/hayes_verify_commit"}
+    assert _allowlist_pin_failure(widened) is not None
+
+    prefixed = (set(m.VOLATILE_FIELD_POINTERS) - {"/ems_dirty_path_count"}) | {
+        "/reconciliation_evidence"
+    }
+    assert _allowlist_pin_failure(prefixed) is not None
+
+
+def test_a_non_volatile_or_sibling_difference_between_builds_is_detected(tmp_path: Path) -> None:
+    ((build_a, _report_a),) = _build_pair(tmp_path, (0,))
+
+    mutated_digest = copy.deepcopy(build_a)
+    mutated_digest["reconciliation_evidence"]["input_digests"][0]["sha256"] = "0" * 64
+    assert m.strip_volatile_fields(build_a) != m.strip_volatile_fields(mutated_digest)
+
+    mutated_sibling = copy.deepcopy(build_a)
+    mutated_sibling["reconciliation_evidence"]["ems_identity"]["build_time"]["branch"] = (
+        "mutated-branch-name"
+    )
+    assert m.strip_volatile_fields(build_a) != m.strip_volatile_fields(mutated_sibling)
+
+
+# ---------------------------------------------------------------------------------------------
+# D19-23's second non-vacuity leg: the equivalence assertion applied to a deliberately unsorted
+# build, kept permanently -- the seed variation must be SEEN to catch set/dict iteration order,
+# not merely trusted to.
+# ---------------------------------------------------------------------------------------------
+
+_UNSORTED_MUTANT_SCRIPT = """
+import json
+import sys
+
+import hayes_verify.demo0_summary as s
+
+
+def _bad_sorted_unique(items, *, key=None):
+    items = list(items)
+    if key is None:
+        return list(dict.fromkeys(set(items)))
+    keyed = {key(item): item for item in items}
+    return [keyed[one_key] for one_key in set(keyed)]
+
+
+def _stub_measure_counters(*, repository_root):
+    del repository_root
+    path = s._REPOSITORY_ROOT / "generated" / "demo" / "demo_0_summary.json"
+    committed = json.loads(path.read_text(encoding="utf-8"))
+    evidence = committed["reconciliation_evidence"]["counter_evidence"]
+    return {entry["counter"]: entry for entry in evidence}
+
+
+s._sorted_unique = _bad_sorted_unique
+s.measure_counters = _stub_measure_counters
+
+sys.exit(s.main(["--output", sys.argv[1]]))
+"""
+
+
+def test_an_unsorted_build_differs_under_two_hash_seeds(tmp_path: Path) -> None:
+    """The permanent, collected form of the RED observation recorded in `19-RED-OBSERVATIONS.md`
+    under 'Plan 19-07 Task 1' -- `_sorted_unique` swapped for a set-order function,
+    `measure_counters` stubbed to skip the live commit walk. Proves the equivalence assertion
+    above is not vacuous: it has been seen to fail against a genuinely unsorted build."""
+    (mutant_a, _none_a), (mutant_b, _none_b) = _build_pair(
+        tmp_path, (0, 4242), mutant_script=_UNSORTED_MUTANT_SCRIPT
+    )
+    assert m.strip_volatile_fields(mutant_a) != m.strip_volatile_fields(mutant_b)

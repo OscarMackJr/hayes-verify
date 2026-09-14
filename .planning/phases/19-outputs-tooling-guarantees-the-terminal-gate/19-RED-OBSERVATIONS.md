@@ -404,3 +404,93 @@ the corruption (the record is schema-valid and no other check reads `gap_number`
 `tests/test_demo0_terminal_refusals.py::_apply_contradictory`'s `runtime_gap_matrix` branch is
 the permanent, collected form of this observation; `M19-26` is now a killed mutant, not a
 surviving one -- see `19-MUTATION-LEDGER.md`.
+
+## Plan 19-07 Task 1 -- the unsorted-build comparison and the widened-allowlist pin
+
+**Context.** Before trusting
+`tests/test_demo0_terminal_determinism.py::test_an_unsorted_build_differs_under_two_hash_seeds`,
+the equivalence assertion (`stripped_a == stripped_b`) was applied once, uncaught, to two real
+subprocess builds produced by `_UNSORTED_MUTANT_SCRIPT` (which swaps `demo0_summary._sorted_unique`
+for a set-order function, stubs `measure_counters` to skip the live commit walk, and neutralises
+`ordering_violations` so Task 2's own writer guard -- added later in this same plan -- does not
+refuse the deliberately-corrupted build before it can be observed) under `PYTHONHASHSEED` 0 and
+4242.
+
+**RED command, run before the pytest assertion was trusted:**
+
+```
+./.venv/Scripts/python.exe -c "
+import sys, os
+sys.path.insert(0, 'tests')
+import test_demo0_terminal_determinism as t
+from pathlib import Path
+import hayes_verify.demo0_summary as m
+
+tmp = Path(os.environ.get('TEMP', '/tmp')) / 'red_check_19_07_v2'
+if tmp.exists():
+    import shutil
+    shutil.rmtree(tmp)
+tmp.mkdir(parents=True)
+
+pairs = t._build_pair(tmp, (0, 4242), mutant_script=t._UNSORTED_MUTANT_SCRIPT)
+(mutant_a, _), (mutant_b, _) = pairs
+stripped_a = m.strip_volatile_fields(mutant_a)
+stripped_b = m.strip_volatile_fields(mutant_b)
+try:
+    assert stripped_a == stripped_b
+    print('NO_EXCEPTION_RAISED -- unexpected')
+except AssertionError:
+    print('RED: strip_volatile_fields(mutant_a) == strip_volatile_fields(mutant_b) raised AssertionError')
+    for key in stripped_a:
+        if stripped_a[key] != stripped_b.get(key):
+            print('  FIRST_DIFFERING_TOP_KEY:', key)
+            break
+"
+```
+
+**RED output, verbatim:**
+
+```
+RED: strip_volatile_fields(mutant_a) == strip_volatile_fields(mutant_b) raised AssertionError
+  FIRST_DIFFERING_TOP_KEY: human_review_control_ids
+```
+
+**Reading.** With `_sorted_unique` swapped for a genuine set-iteration-order function and the
+commit walk stubbed out, the two subprocess builds under different `PYTHONHASHSEED` values
+produce summaries that disagree even after `strip_volatile_fields` -- proving the equivalence
+assertion `test_two_seeded_subprocess_builds_are_equivalent_modulo_the_volatile_allowlist` is not
+vacuous: it has genuinely been seen to fail against a build whose list order depends on hash
+randomization. `test_an_unsorted_build_differs_under_two_hash_seeds` is the permanent, collected
+form of this observation (D19-23).
+
+**The widened-allowlist RED**, run before trusting
+`test_the_allowlist_pin_fires_on_a_widened_or_prefixed_allowlist`:
+
+```
+./.venv/Scripts/python.exe -c "
+import sys
+sys.path.insert(0, 'tests')
+import test_demo0_terminal_determinism as t
+import hayes_verify.demo0_summary as m
+
+print('CLEAN', t._allowlist_pin_failure(m.VOLATILE_FIELD_POINTERS))
+widened = set(m.VOLATILE_FIELD_POINTERS) | {'/hayes_verify_commit'}
+print('WIDENED', t._allowlist_pin_failure(widened))
+prefixed = (set(m.VOLATILE_FIELD_POINTERS) - {'/ems_dirty_path_count'}) | {'/reconciliation_evidence'}
+print('PREFIXED', t._allowlist_pin_failure(prefixed))
+"
+```
+
+**Output, verbatim (truncated for readability -- both `WIDENED` and `PREFIXED` printed a
+non-`None` message naming the mismatch, which is the pass condition):**
+
+```
+CLEAN None
+WIDENED allowlist [...9 pointers, includes '/hayes_verify_commit'...] != declared [...8 pointers...]
+PREFIXED allowlist [...8 pointers, includes '/reconciliation_evidence' instead of '/ems_dirty_path_count'...] != declared [...8 pointers...]
+```
+
+**Reading.** The clean, declared allowlist produces `None` -- the positive control that the pin
+does not fire on the real set. Both a widened candidate (a ninth pointer added) and a prefixed
+candidate (a parent path substituted for a leaf) are independently detected and reported, never
+silently accepted as equivalent to the declared eight-pointer set.

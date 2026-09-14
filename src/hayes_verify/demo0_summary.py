@@ -48,6 +48,7 @@ from typing import Final
 
 from jsonschema import Draft202012Validator
 
+from hayes_verify import stream_git_object_provider
 from hayes_verify.demo0_control_support_matrix import (
     CONDITION_KEYS,
     DEMONSTRATED,
@@ -72,7 +73,7 @@ from hayes_verify.demo0_git_reader import (
 )
 from hayes_verify.demo0_population_gate import EXPECTED_CONTROL_COUNT, EXPECTED_CONTROL_IDS
 from hayes_verify.demo0_runtime_gap_matrix import GAP_STATUSES
-from hayes_verify.stream_git_object_provider import anchor_status
+from hayes_verify.stream_git_object_provider import anchor_status, repository_root_confirmed
 
 SCHEMA_VERSION: Final[str] = "1.0.0"
 
@@ -678,28 +679,332 @@ def measure_source_control_semantics_changed(*, repository_root: Path) -> dict:
     }
 
 
+# D19-10 (plan 19-02 audit): no candidate satisfies rung 1 and the developer's 2026-09-13 ruling
+# forbids a rung-2 check for this counter -- rung 3, UNRESOLVED, is the honest terminal audit
+# result, not a placeholder awaiting a later plan.
+NO_CHECK_MEETS_THE_RUNG_ONE_CRITERION: Final[str] = (
+    "NO_CHECK_MEETS_THE_RUNG_ONE_CRITERION: no existing test reads a repository fact a nonzero "
+    "LIVE_ASSESSMENTS_EXECUTED value would necessarily change and fail on, and the developer's "
+    "2026-09-13 ruling forbids a rung-2 check for this counter -- see "
+    ".planning/phases/19-outputs-tooling-guarantees-the-terminal-gate/"
+    "19-RECONCILIATION-DECISIONS.md section 1.2"
+)
+
+
+def measure_live_assessments_executed(*, repository_root: Path) -> dict:
+    """D19-10 (plan 19-02 audit): all four candidate tests evaluated were found not rung 1 -- each
+    either proves the tooling *cannot* cause a live assessment, or is orthogonal to whether one
+    happened. No rung-2 check is built, per the developer's 2026-09-13 ruling. `repository_root`
+    is accepted for signature parity with the other counter measurements; this counter's evidence
+    is the audit record itself, not a live repository read."""
+    del repository_root
+    return {
+        "counter": "LIVE_ASSESSMENTS_EXECUTED",
+        "value": COUNTER_UNRESOLVED,
+        "rung": 3,
+        "enforcing_checks": [],
+        "commands": [],
+        "limitation": None,
+        "reason": NO_CHECK_MEETS_THE_RUNG_ONE_CRITERION,
+    }
+
+
+def measure_external_repositories_modified(
+    *, repository_root: Path, identities: dict, inputs: dict
+) -> dict:
+    """D19-10 (plan 19-02 audit): rung 2. `identities` is `measure_repository_identities`'s
+    return value; `inputs` is `load_summary_inputs`'s return value. `value` is the count of
+    diverged fields in a fresh `ems_identity_comparison` between `identities["ems"]` and the
+    committed authority record's own `ems` block -- the only classes this comparison can see
+    (a new EMS commit, branch, tag, or a previously-clean/-dirty path flipping). The `no_contact`
+    citations are supporting context (they prove the tooling cannot itself write to `../ems`, not
+    that `../ems` was not modified some other way) and are recorded alongside, never in place of,
+    the comparison."""
+    authority_record = inputs["authority_record"]["record"]
+    external_target = inputs["external_target_criteria"]["record"]
+    comparison = ems_identity_comparison(identities["ems"], authority_record["ems"])
+    diverged_fields = sorted(field for field, entry in comparison.items() if entry["diverged"])
+    value = len(diverged_fields)
+    no_contact = external_target.get("no_contact", {})
+    return {
+        "counter": "EXTERNAL_REPOSITORIES_MODIFIED",
+        "value": value,
+        "rung": 2,
+        "enforcing_checks": [],
+        "commands": [
+            {
+                "command": (
+                    "no_contact citations (supporting context -- prove the tooling cannot itself "
+                    f"reach ../ems, not that ../ems was not modified): {no_contact!r}"
+                ),
+                "measured_status": "MATCH",
+            },
+            {
+                "command": (
+                    "ems_identity_comparison(build_time, phase_fifteen) over commit/branch/"
+                    "latest_tag/dirty_path_count_raw/dirty_path_count_filtered at "
+                    f"repository_root={repository_root}; diverged fields: {diverged_fields}"
+                ),
+                "measured_status": "DIFFERENT" if value else "MATCH",
+            },
+        ],
+        "limitation": (
+            "cannot see an edit to an already-dirty path's content (both dirty-path counts stay "
+            "unchanged because the path was already counted as dirty before the edit); cannot see "
+            "a modification made and then reverted between two demo0_summary builds"
+        ),
+        "reason": None,
+    }
+
+
+# ---------------------------------------------------------------------------------------------
+# E.1 The PUSHES/MERGES walk (D19-10, developer route `walk-with-phase-seven-private-helper`,
+# 19-RECONCILIATION-DECISIONS.md section 2). Reads commit parent lines and ancestry only through
+# `stream_git_object_provider`'s module-private `_run_git` -- the module and its allowlist are
+# never modified (override 9).
+# ---------------------------------------------------------------------------------------------
+
+_WALK_COMMIT_SHA_RE: Final[re.Pattern[str]] = re.compile(r"^[0-9a-f]{40}$")
+
+
+def _require_walk_sha(sha: str) -> str:
+    if not _WALK_COMMIT_SHA_RE.match(sha):
+        raise Demo0SummaryRefusedError(f"walk_milestone_commits: malformed sha: {sha!r}")
+    return sha
+
+
+def _read_commit_parents(sha: str, *, repository_root: Path) -> tuple[str, ...]:
+    """The parent lines of the commit object named `sha`, read via
+    `stream_git_object_provider._run_git("cat-file", "commit", sha, ...)` and parsed up to the
+    first blank line (the end of the commit header)."""
+    _require_walk_sha(sha)
+    returncode, stdout, stderr = stream_git_object_provider._run_git(
+        "cat-file", "commit", sha, repository_root=repository_root
+    )
+    if returncode != 0:
+        raise Demo0SummaryRefusedError(
+            f"walk_milestone_commits: cat-file commit {sha} failed (rc={returncode}): {stderr}"
+        )
+    text = stdout.decode("utf-8", errors="replace")
+    parents: list[str] = []
+    for line in text.splitlines():
+        if line == "":
+            break
+        if line.startswith("parent "):
+            parents.append(line[len("parent ") :].strip())
+    return tuple(parents)
+
+
+def _is_ancestor_of(a: str, b: str, *, repository_root: Path) -> bool:
+    """`stream_git_object_provider._run_git("merge-base", "--is-ancestor", a, b, ...)`: exit 0 is
+    True, exit 1 is False, anything else raises `Demo0SummaryRefusedError`."""
+    _require_walk_sha(a)
+    _require_walk_sha(b)
+    returncode, _stdout, stderr = stream_git_object_provider._run_git(
+        "merge-base", "--is-ancestor", a, b, repository_root=repository_root
+    )
+    if returncode == 0:
+        return True
+    if returncode == 1:
+        return False
+    raise Demo0SummaryRefusedError(
+        f"walk_milestone_commits: merge-base --is-ancestor {a} {b} failed (rc={returncode}): "
+        f"{stderr}"
+    )
+
+
+def walk_milestone_commits(
+    *, head_commit: str, baseline_commit: str, read_parents, is_ancestor
+) -> dict:
+    """A pure traversal over injected callables -- `read_parents(sha) -> tuple[str, ...]` and
+    `is_ancestor(a, b) -> bool` -- from `head_commit` back over every parent, with a visited set.
+    A parent equal to `baseline_commit`, or for which `is_ancestor(parent, baseline_commit)` is
+    true, is never entered; the child recording that parent is a boundary commit. Any commit with
+    two or more parents is a merge commit. Returns `{"commits", "merge_commits",
+    "boundary_commits"}` as sorted tuples."""
+    visited: set[str] = set()
+    commits: set[str] = set()
+    merge_commits: set[str] = set()
+    boundary_commits: set[str] = set()
+    pending: list[str] = [head_commit]
+
+    while pending:
+        current = pending.pop()
+        if current in visited:
+            continue
+        visited.add(current)
+        commits.add(current)
+
+        parents = tuple(read_parents(current))
+        if len(parents) >= 2:
+            merge_commits.add(current)
+
+        for parent in parents:
+            if parent == baseline_commit or is_ancestor(parent, baseline_commit):
+                boundary_commits.add(current)
+                continue
+            if parent not in visited:
+                pending.append(parent)
+
+    return {
+        "commits": tuple(sorted(commits)),
+        "merge_commits": tuple(sorted(merge_commits)),
+        "boundary_commits": tuple(sorted(boundary_commits)),
+    }
+
+
+def remote_tracking_refs(containing_refs) -> tuple[str, ...]:
+    """Parses `for-each-ref --contains` lines (`<sha> <type>\\t<refname>`) and keeps only
+    refnames beginning `refs/remotes/`, sorted and unique."""
+    refnames: set[str] = set()
+    for line in containing_refs:
+        _sha_and_type, sep, refname = line.partition("\t")
+        if not sep:
+            continue
+        refname = refname.strip()
+        if refname.startswith("refs/remotes/"):
+            refnames.add(refname)
+    return tuple(sorted(refnames))
+
+
+def _default_walk(*, repository_root: Path, head_commit: str, baseline_commit: str) -> dict:
+    """`repository_root_confirmed` is checked once here -- the one call site both
+    `measure_merges` and `measure_pushes` share via `measure_counters`'s single walk."""
+    if not repository_root_confirmed(repository_root):
+        raise Demo0SummaryRefusedError(
+            f"walk_milestone_commits: repository_root_confirmed({repository_root}) is False"
+        )
+    return walk_milestone_commits(
+        head_commit=head_commit,
+        baseline_commit=baseline_commit,
+        read_parents=lambda sha: _read_commit_parents(sha, repository_root=repository_root),
+        is_ancestor=lambda a, b: _is_ancestor_of(a, b, repository_root=repository_root),
+    )
+
+
+_PUSHES_LIMITATION: Final[str] = (
+    "valid as of this clone's last fetch or push-updated remote-tracking refs; a push to a URL "
+    "with no remote-tracking ref leaves no trace here"
+)
+_MERGES_LIMITATION: Final[str] = (
+    "sees only commits reachable from head_commit back to baseline_commit's ancestry; a merge "
+    "made and then reset or rebased away before this build leaves no trace here"
+)
+
+
+def measure_merges(
+    *, repository_root: Path, head_commit: str, baseline_commit: str, walk: dict | None = None
+) -> dict:
+    """D19-10 (developer route `walk-with-phase-seven-private-helper`): `value` is
+    `len(merge_commits)` from `walk_milestone_commits`, rung 2. `walk` lets `measure_counters`
+    share one walk between this function and `measure_pushes`; when `None`, a fresh walk runs
+    with the production callables bound to `repository_root`."""
+    if walk is None:
+        walk = _default_walk(
+            repository_root=repository_root,
+            head_commit=head_commit,
+            baseline_commit=baseline_commit,
+        )
+    value = len(walk["merge_commits"])
+    command = (
+        f"walk_milestone_commits(head_commit={head_commit}, baseline_commit={baseline_commit}) "
+        "via stream_git_object_provider._run_git(cat-file commit / merge-base --is-ancestor): "
+        f"{len(walk['commits'])} commits walked, {value} merge commits"
+    )
+    return {
+        "counter": "MERGES",
+        "value": value,
+        "rung": 2,
+        "enforcing_checks": [],
+        "commands": [{"command": command, "measured_status": "DIFFERENT" if value else "MATCH"}],
+        "limitation": _MERGES_LIMITATION,
+        "reason": None,
+    }
+
+
+def measure_pushes(
+    *, repository_root: Path, head_commit: str, baseline_commit: str, walk: dict | None = None
+) -> dict:
+    """D19-10 (developer route `walk-with-phase-seven-private-helper`): `value` is the number of
+    distinct `refs/remotes/*` refs across `anchor_status(boundary)` for every boundary commit
+    `walk_milestone_commits` found, plus `anchor_status(head_commit)`, rung 2. `walk` lets
+    `measure_counters` share one walk with `measure_merges`; when `None`, a fresh walk runs with
+    the production callables bound to `repository_root`."""
+    if walk is None:
+        walk = _default_walk(
+            repository_root=repository_root,
+            head_commit=head_commit,
+            baseline_commit=baseline_commit,
+        )
+    anchor_targets = tuple(sorted(walk["boundary_commits"])) + (head_commit,)
+    refs: set[str] = set()
+    for commit in anchor_targets:
+        status = anchor_status(commit, repository_root=repository_root)
+        if status["provider_error"] is not None:
+            raise Demo0SummaryRefusedError(
+                f"measure_pushes: anchor_status({commit}) failed: {status['provider_error']}"
+            )
+        refs.update(remote_tracking_refs(status["containing_refs"]))
+    value = len(refs)
+    command = (
+        f"anchor_status(boundary_commits + head_commit={head_commit}) via "
+        "stream_git_object_provider, remote_tracking_refs filtered to refs/remotes/*: "
+        f"{value} distinct refs across {len(anchor_targets)} anchor points"
+    )
+    return {
+        "counter": "PUSHES",
+        "value": value,
+        "rung": 2,
+        "enforcing_checks": [],
+        "commands": [{"command": command, "measured_status": "DIFFERENT" if value else "MATCH"}],
+        "limitation": _PUSHES_LIMITATION,
+        "reason": None,
+    }
+
+
 def measure_counters(*, repository_root: Path) -> dict[str, dict]:
-    """`SOURCE_CONTROL_SEMANTICS_CHANGED`'s rung-1 measurement plus, for the other four counters,
-    `UNRESOLVED` at rung 3 with no enforcing checks or commands -- D15-11's honest record of a
-    counter with no audited evidence yet, not a stub (plan `19-02` fills these rungs)."""
-    counters: dict[str, dict] = {
+    """All five counters, each fresh-measured against `repository_root` -- D19-10's audited
+    ladder as settled by the developer's route decision (19-RECONCILIATION-DECISIONS.md section
+    2): `SOURCE_CONTROL_SEMANTICS_CHANGED` rung 1, `LIVE_ASSESSMENTS_EXECUTED` rung 3
+    `UNRESOLVED`, `EXTERNAL_REPOSITORIES_MODIFIED`/`PUSHES`/`MERGES` rung 2. `PUSHES` and
+    `MERGES` share one walk from this repository's live HEAD back to `BASELINE_COMMIT`."""
+    inputs_dir = repository_root / "generated" / "demo"
+    inputs = load_summary_inputs(inputs_dir=inputs_dir)
+    identities = measure_repository_identities(
+        hayes_repository_root=repository_root,
+        ems_repository_root=repository_root.parent / "ems",
+    )
+    head = resolve_head_commit(repository_root=repository_root)
+    if head["commit"] is None or head["provider_error"] is not None:
+        raise Demo0SummaryRefusedError(
+            f"measure_counters: {HAYES_REPOSITORY_UNRESOLVED}: {head['provider_error']}"
+        )
+    walk = _default_walk(
+        repository_root=repository_root, head_commit=head["commit"], baseline_commit=BASELINE_COMMIT
+    )
+    return {
         "SOURCE_CONTROL_SEMANTICS_CHANGED": measure_source_control_semantics_changed(
             repository_root=repository_root
-        )
+        ),
+        "LIVE_ASSESSMENTS_EXECUTED": measure_live_assessments_executed(
+            repository_root=repository_root
+        ),
+        "EXTERNAL_REPOSITORIES_MODIFIED": measure_external_repositories_modified(
+            repository_root=repository_root, identities=identities, inputs=inputs
+        ),
+        "PUSHES": measure_pushes(
+            repository_root=repository_root,
+            head_commit=head["commit"],
+            baseline_commit=BASELINE_COMMIT,
+            walk=walk,
+        ),
+        "MERGES": measure_merges(
+            repository_root=repository_root,
+            head_commit=head["commit"],
+            baseline_commit=BASELINE_COMMIT,
+            walk=walk,
+        ),
     }
-    for name in COUNTER_NAMES:
-        if name in counters:
-            continue
-        counters[name] = {
-            "counter": name,
-            "value": COUNTER_UNRESOLVED,
-            "rung": 3,
-            "enforcing_checks": [],
-            "commands": [],
-            "limitation": None,
-            "reason": COUNTER_EVIDENCE_NOT_YET_AUDITED,
-        }
-    return counters
 
 
 # ---------------------------------------------------------------------------------------------
@@ -847,6 +1152,27 @@ VOLATILE_FIELD_POINTERS: Final[frozenset[str]] = frozenset(
         "/reconciliation_evidence/ems_identity/comparison/dirty_path_count_filtered/build_time",
         "/reconciliation_evidence/ems_identity/comparison/dirty_path_count_filtered/diverged",
     }
+)
+
+
+# ---------------------------------------------------------------------------------------------
+# H.1 Departures (D19-10, plan 19-04): a documented gap between 19-CONTEXT.md's sole-subprocess-
+# route statement (only `demo0_git_reader`) and this build, which also reads PUSHES/MERGES
+# through `stream_git_object_provider`'s private `_run_git` per the developer's route decision.
+# Neither module nor its allowlist is changed (override 9); recorded here so the human reviewer
+# sees the departure in the artifact rather than only in planning prose.
+# ---------------------------------------------------------------------------------------------
+
+DEPARTURES: Final[tuple[dict[str, str], ...]] = (
+    {
+        "key": "subprocess_route",
+        "statement": (
+            "PUSHES and MERGES are read through hayes_verify.stream_git_object_provider (verbs "
+            "cat-file, merge-base, for-each-ref), not hayes_verify.demo0_git_reader, per the "
+            "developer's plan-phase selection of the Phase 7 reader and the plan 19-02 decision "
+            "record; neither module nor its allowlist is changed."
+        ),
+    },
 )
 
 
@@ -1507,7 +1833,7 @@ def build_summary(
         "volatile_field_pointers": sorted(VOLATILE_FIELD_POINTERS),
         "key_provenance": key_provenance,
         "derived_figures": figures,
-        "departures": [],
+        "departures": [dict(departure) for departure in DEPARTURES],
     }
     return summary
 

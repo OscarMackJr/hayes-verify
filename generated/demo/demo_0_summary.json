@@ -2,7 +2,7 @@
   "schema_version": "1.0.0",
   "demo_profile_status": "BLOCKED",
   "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
-  "hayes_verify_commit": "1028fe75eea43cca6ce50dc13c329fbf27c1b61c",
+  "hayes_verify_commit": "dd00f660e0add5c458ef9088e90a57f25cc02691",
   "control_population": 80,
   "machine_ready_count": 0,
   "demo_eligible_count": 0,
@@ -192,9 +192,9 @@
   "RUNTIME_GAP_COUNT": 2,
   "SOURCE_CONTROL_SEMANTICS_CHANGED": 0,
   "LIVE_ASSESSMENTS_EXECUTED": "UNRESOLVED",
-  "EXTERNAL_REPOSITORIES_MODIFIED": "UNRESOLVED",
-  "PUSHES": "UNRESOLVED",
-  "MERGES": "UNRESOLVED",
+  "EXTERNAL_REPOSITORIES_MODIFIED": 0,
+  "PUSHES": 0,
+  "MERGES": 0,
   "NEXT_GATE": "HUMAN_DEMO_0_RECONCILIATION_REVIEW",
   "next_gate_record": {
     "gate": "HUMAN_DEMO_0_RECONCILIATION_REVIEW",
@@ -242,9 +242,9 @@
     }
   },
   "reconciliation_evidence": {
-    "built_at_utc": "2026-09-14T02:50:10Z",
+    "built_at_utc": "2026-09-14T12:03:39Z",
     "hayes_identity": {
-      "commit": "1028fe75eea43cca6ce50dc13c329fbf27c1b61c",
+      "commit": "dd00f660e0add5c458ef9088e90a57f25cc02691",
       "branch": "planning/aa4-d8-milestone"
     },
     "ems_identity": {
@@ -348,12 +348,21 @@
     "counter_evidence": [
       {
         "counter": "EXTERNAL_REPOSITORIES_MODIFIED",
-        "value": "UNRESOLVED",
-        "rung": 3,
+        "value": 0,
+        "rung": 2,
         "enforcing_checks": [],
-        "commands": [],
-        "limitation": null,
-        "reason": "COUNTER_EVIDENCE_NOT_YET_AUDITED: rung-1 evidence audit deferred to plan 19-02"
+        "commands": [
+          {
+            "command": "no_contact citations (supporting context -- prove the tooling cannot itself reach ../ems, not that ../ems was not modified): {'import_closure_check': 'tests/test_demo0_external_target_criteria.py::test_no_network_import_in_the_external_target_criteria_module', 'netblock_command': './.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo0_external_target_criteria.py --basetemp=.pytest-temp-17', 'git_verb_allowlist_check': 'tests/test_demo0_git_reader.py::test_the_allowlist_is_exactly_the_six_declared_verbs'}",
+            "measured_status": "MATCH"
+          },
+          {
+            "command": "ems_identity_comparison(build_time, phase_fifteen) over commit/branch/latest_tag/dirty_path_count_raw/dirty_path_count_filtered at repository_root=C:\\temp\\standars\\hayes-verify; diverged fields: []",
+            "measured_status": "MATCH"
+          }
+        ],
+        "limitation": "cannot see an edit to an already-dirty path's content (both dirty-path counts stay unchanged because the path was already counted as dirty before the edit); cannot see a modification made and then reverted between two demo0_summary builds",
+        "reason": null
       },
       {
         "counter": "LIVE_ASSESSMENTS_EXECUTED",
@@ -362,25 +371,35 @@
         "enforcing_checks": [],
         "commands": [],
         "limitation": null,
-        "reason": "COUNTER_EVIDENCE_NOT_YET_AUDITED: rung-1 evidence audit deferred to plan 19-02"
+        "reason": "NO_CHECK_MEETS_THE_RUNG_ONE_CRITERION: no existing test reads a repository fact a nonzero LIVE_ASSESSMENTS_EXECUTED value would necessarily change and fail on, and the developer's 2026-09-13 ruling forbids a rung-2 check for this counter -- see .planning/phases/19-outputs-tooling-guarantees-the-terminal-gate/19-RECONCILIATION-DECISIONS.md section 1.2"
       },
       {
         "counter": "MERGES",
-        "value": "UNRESOLVED",
-        "rung": 3,
+        "value": 0,
+        "rung": 2,
         "enforcing_checks": [],
-        "commands": [],
-        "limitation": null,
-        "reason": "COUNTER_EVIDENCE_NOT_YET_AUDITED: rung-1 evidence audit deferred to plan 19-02"
+        "commands": [
+          {
+            "command": "walk_milestone_commits(head_commit=dd00f660e0add5c458ef9088e90a57f25cc02691, baseline_commit=85ddb92825ec5f6484c425fdd9d34ec68057b6d9) via stream_git_object_provider._run_git(cat-file commit / merge-base --is-ancestor): 367 commits walked, 0 merge commits",
+            "measured_status": "MATCH"
+          }
+        ],
+        "limitation": "sees only commits reachable from head_commit back to baseline_commit's ancestry; a merge made and then reset or rebased away before this build leaves no trace here",
+        "reason": null
       },
       {
         "counter": "PUSHES",
-        "value": "UNRESOLVED",
-        "rung": 3,
+        "value": 0,
+        "rung": 2,
         "enforcing_checks": [],
-        "commands": [],
-        "limitation": null,
-        "reason": "COUNTER_EVIDENCE_NOT_YET_AUDITED: rung-1 evidence audit deferred to plan 19-02"
+        "commands": [
+          {
+            "command": "anchor_status(boundary_commits + head_commit=dd00f660e0add5c458ef9088e90a57f25cc02691) via stream_git_object_provider, remote_tracking_refs filtered to refs/remotes/*: 0 distinct refs across 2 anchor points",
+            "measured_status": "MATCH"
+          }
+        ],
+        "limitation": "valid as of this clone's last fetch or push-updated remote-tracking refs; a push to a URL with no remote-tracking ref leaves no trace here",
+        "reason": null
       },
       {
         "counter": "SOURCE_CONTROL_SEMANTICS_CHANGED",
@@ -955,6 +974,11 @@
         "machine_support_human_review_control_ids": 4
       }
     },
-    "departures": []
+    "departures": [
+      {
+        "key": "subprocess_route",
+        "statement": "PUSHES and MERGES are read through hayes_verify.stream_git_object_provider (verbs cat-file, merge-base, for-each-ref), not hayes_verify.demo0_git_reader, per the developer's plan-phase selection of the Phase 7 reader and the plan 19-02 decision record; neither module nor its allowlist is changed."
+      }
+    ]
   }
 }

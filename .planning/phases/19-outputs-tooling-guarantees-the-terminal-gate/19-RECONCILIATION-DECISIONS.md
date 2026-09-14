@@ -362,3 +362,44 @@ Task 3's `<options>` block ("Walk the milestone's commits through the Phase 7 mo
 Agent note, not a ruling: this record transcribes the response exactly as relayed; the executor
 adds no interpretation of what carrying out this option should look like beyond what a later plan
 performs.
+
+---
+
+## Section 3 -- Counter implementation (plan 19-04)
+
+Built 2026-09-14 by plan `19-04` Task 1, against the route the developer selected in section 2
+(`walk-with-phase-seven-private-helper`). Every counter below implements exactly its section 1.2
+proposal as settled by section 2 -- no rung was raised above what section 1.2 proposed, and no
+counter's route was chosen or reinterpreted by this plan.
+
+| Counter | Value | Rung | Commands / enforcing checks as built |
+|---|---|---|---|
+| `SOURCE_CONTROL_SEMANTICS_CHANGED` | `0` | 1 | `tests/test_demo0_execution_path_reconciliation.py::test_the_tracked_evaluate_closure_is_byte_identical_to_v2_1`; `./.venv/Scripts/python.exe -m hayes_verify.demo0_execution_path_reconciliation --manifest-check` -> `MATCH` |
+| `LIVE_ASSESSMENTS_EXECUTED` | `UNRESOLVED` | 3 | No rung-1 or rung-2 route exists (section 1.2's audit finding); reason `NO_CHECK_MEETS_THE_RUNG_ONE_CRITERION` |
+| `EXTERNAL_REPOSITORIES_MODIFIED` | `0` | 2 | `ems_identity_comparison(build_time, phase_fifteen)` over commit/branch/latest_tag/dirty_path_count_raw/dirty_path_count_filtered -- diverged fields: `[]`; `no_contact` citations recorded alongside as supporting context |
+| `PUSHES` | `0` | 2 | `walk_milestone_commits` from HEAD `dd00f660e0add5c458ef9088e90a57f25cc02691` to baseline `85ddb92825ec5f6484c425fdd9d34ec68057b6d9`: 367 commits walked, boundary commit `bf8ce1a4373848caad32d8add9e20e0dff1de5bf`; `anchor_status` over that boundary commit and HEAD found 0 distinct `refs/remotes/*` refs |
+| `MERGES` | `0` | 2 | Same walk: 0 commits with two or more parents |
+
+**Route implemented:** `walk-with-phase-seven-private-helper` -- `measure_pushes` and
+`measure_merges` read commit parent lines and ancestry only through
+`stream_git_object_provider`'s module-private `_run_git` (verbs `cat-file`, `merge-base`,
+`for-each-ref`); neither that module nor its allowlist was changed.
+`reconciliation_evidence.departures` now carries one entry, `subprocess_route`, recording this
+departure from 19-CONTEXT.md's earlier sole-subprocess-route statement (`demo0_git_reader` only)
+for the human reviewer.
+
+**Differences from section 1.2:** none. `SOURCE_CONTROL_SEMANTICS_CHANGED`,
+`LIVE_ASSESSMENTS_EXECUTED` and `EXTERNAL_REPOSITORIES_MODIFIED` are built exactly as section
+1.2 proposed. `PUSHES` and `MERGES` were conditional on Task 3's checkpoint in section 1.2
+("rung 3, `UNRESOLVED`, unless and until Task 3's checkpoint selects the private-helper route");
+section 2's developer response selected that route, so both settle at rung 2 as section 1.2
+itself anticipated for that branch -- this is the resolution of a declared condition, not a
+deviation from what was proposed.
+
+`git rev-list --count 85ddb92825ec5f6484c425fdd9d34ec68057b6d9..HEAD` measured `367` and
+`git rev-list --count --merges 85ddb92825ec5f6484c425fdd9d34ec68057b6d9..HEAD` measured `0` at
+build time, independently confirming the walk's own `commits`/`merge_commits` counts
+(`tests/test_demo0_summary.py::test_the_real_milestone_walk_agrees_with_git_rev_list`). Both
+`git for-each-ref --contains HEAD refs/remotes` and
+`git for-each-ref --contains bf8ce1a4373848caad32d8add9e20e0dff1de5bf refs/remotes` printed no
+output, confirming `PUSHES`'s measured `0`.

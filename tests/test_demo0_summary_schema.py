@@ -177,3 +177,37 @@ def test_a_derived_figure_outside_the_declared_members_is_rejected() -> None:
         Draft202012Validator(_SCHEMA).validate(record)
 
 
+def test_a_departure_entry_is_the_structured_key_statement_shape() -> None:
+    """Plan 19-04 widened `departures` from an array of bare strings to an array of
+    `{"key", "statement"}` objects (the shape the task's own action text and acceptance command
+    require -- `x["key"]` on a bare string would raise `TypeError`, not merely fail validation).
+    The committed record already carries at least one entry (the `subprocess_route` departure);
+    this asserts the schema's own positive shape, complementing the negative controls below."""
+    assert _BASE_RECORD["reconciliation_evidence"]["departures"]
+    for entry in _BASE_RECORD["reconciliation_evidence"]["departures"]:
+        assert set(entry) == {"key", "statement"}
+
+
+def test_a_bare_string_departure_is_rejected() -> None:
+    record = copy.deepcopy(_BASE_RECORD)
+    record["reconciliation_evidence"]["departures"] = ["a bare string is no longer valid"]
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_SCHEMA).validate(record)
+
+
+def test_a_departure_entry_missing_statement_is_rejected() -> None:
+    record = copy.deepcopy(_BASE_RECORD)
+    record["reconciliation_evidence"]["departures"] = [{"key": "subprocess_route"}]
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_SCHEMA).validate(record)
+
+
+def test_a_departure_entry_with_an_unknown_field_is_rejected() -> None:
+    record = copy.deepcopy(_BASE_RECORD)
+    record["reconciliation_evidence"]["departures"] = [
+        {"key": "subprocess_route", "statement": "x", "extra": "not allowed"}
+    ]
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_SCHEMA).validate(record)
+
+

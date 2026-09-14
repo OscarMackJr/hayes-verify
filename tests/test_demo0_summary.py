@@ -19,9 +19,11 @@ import inspect
 import json
 import re
 import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
+import test_aa4_launcher_purity as purity
 
 from hayes_verify import demo0_component_discovery
 from hayes_verify import demo0_report as report_module
@@ -38,6 +40,21 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 GENERATED_DEMO_DIR = REPO_ROOT / "generated" / "demo"
 EMS_REPOSITORY_ROOT = REPO_ROOT.parent / "ems"
 AUTHORITY_RECORD_PATH = GENERATED_DEMO_DIR / "demo_0_authority_record.json"
+DECISIONS_PATH = (
+    REPO_ROOT
+    / ".planning"
+    / "phases"
+    / "19-outputs-tooling-guarantees-the-terminal-gate"
+    / "19-RECONCILIATION-DECISIONS.md"
+)
+
+# D19-10 (plan 19-04): the sanctioned subprocess readers for the walk route
+# (`walk-with-phase-seven-private-helper`) -- the only two modules Phase 19 code may reach
+# `subprocess` through.
+SANCTIONED_SUBPROCESS_READERS = frozenset(
+    {"hayes_verify.demo0_git_reader", "hayes_verify.stream_git_object_provider"}
+)
+_NETWORK_MODULES = frozenset({"socket", "urllib", "http", "requests", "ssl"})
 MATRIX_PATH = GENERATED_DEMO_DIR / "demo_0_control_support_matrix.json"
 
 # D17-16/D19 precedent: the network-capable modules no Phase 19 module may import directly. The
@@ -556,3 +573,364 @@ def test_the_ems_pin_is_imported_not_retyped() -> None:
         and _COMMIT_LOOKALIKE_PATTERN.match(node.value)
     ]
     assert hits == []
+
+
+# ---------------------------------------------------------------------------------------------
+# Plan 19-04 Task 1 -- the audited counters, the developer's PUSHES/MERGES route, the recorded
+# departure, and the reach proof.
+# ---------------------------------------------------------------------------------------------
+
+
+def test_every_rung_one_counter_names_a_defined_test() -> None:
+    committed = _committed_summary()
+    rung_one = [
+        entry
+        for entry in committed["reconciliation_evidence"]["counter_evidence"]
+        if entry["rung"] == 1
+    ]
+    assert rung_one, "no rung-1 counter found -- test would be vacuous"
+    for entry in rung_one:
+        assert entry["enforcing_checks"], entry["counter"]
+        for check in entry["enforcing_checks"]:
+            file_part, sep, func_name = check.partition("::")
+            assert sep, check
+            path = REPO_ROOT / file_part
+            assert path.is_file(), check
+            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+            top_level_defs = {
+                node.name
+                for node in tree.body
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+            }
+            assert func_name in top_level_defs, check
+
+
+def test_every_rung_two_counter_records_its_commands_and_limitation() -> None:
+    committed = _committed_summary()
+    rung_two = [
+        entry
+        for entry in committed["reconciliation_evidence"]["counter_evidence"]
+        if entry["rung"] == 2
+    ]
+    assert rung_two, "no rung-2 counter found -- test would be vacuous"
+    for entry in rung_two:
+        assert entry["commands"], entry["counter"]
+        for command in entry["commands"]:
+            assert command["command"], entry["counter"]
+            assert command["measured_status"] in ("MATCH", "DIFFERENT"), entry["counter"]
+        assert entry["limitation"], entry["counter"]
+
+
+def test_every_unresolved_counter_carries_a_reason() -> None:
+    committed = _committed_summary()
+    unresolved = [
+        entry
+        for entry in committed["reconciliation_evidence"]["counter_evidence"]
+        if entry["value"] == "UNRESOLVED"
+    ]
+    assert unresolved, "no UNRESOLVED counter found -- test would be vacuous"
+    for entry in unresolved:
+        assert entry["rung"] == 3, entry["counter"]
+        assert entry["reason"], entry["counter"]
+
+
+_PROPOSED_RUNG_PATTERN = re.compile(
+    r"rung\s+(\d)\s*,\s*(?:\*\*value\s+(\d+)\*\*|`UNRESOLVED`)", re.IGNORECASE
+)
+_TASK_THREE_CONDITIONAL_PHRASE = "unless and until Task 3's checkpoint selects"
+
+
+def _decisions_text() -> str:
+    return DECISIONS_PATH.read_text(encoding="utf-8")
+
+
+def _expected_rungs_from_decision_record() -> dict[str, int]:
+    """Derives every counter's expected rung from `19-RECONCILIATION-DECISIONS.md` alone --
+    section 1.2's per-counter `**Proposed:**` paragraphs, settled for PUSHES/MERGES by section
+    2's developer response. Never reads this plan's SUMMARY, generated output, or any
+    executor-written value. Fails, never skips, on any parsing ambiguity."""
+    text = _decisions_text()
+    section_1_2_start = text.index("### 1.2")
+    section_1_3_start = text.index("### 1.3", section_1_2_start)
+    section_1_2 = text[section_1_2_start:section_1_3_start]
+
+    subsections = re.split(r"(?m)^#### ", section_1_2)[1:]
+    assert subsections, "no #### subsections found under section 1.2"
+
+    counter_names = m.COUNTER_NAMES
+    expected: dict[str, int] = {}
+    conditional_counters: list[str] = []
+
+    for subsection in subsections:
+        heading_line = subsection.splitlines()[0]
+        matched = [name for name in counter_names if name in heading_line]
+        if not matched:
+            continue
+
+        proposed_index = subsection.index("**Proposed:**")
+        proposed_paragraph = subsection[proposed_index:]
+
+        match = _PROPOSED_RUNG_PATTERN.search(proposed_paragraph)
+        assert match, f"no proposed rung phrase found for {matched} in {heading_line!r}"
+        rung = int(match.group(1))
+
+        is_conditional = _TASK_THREE_CONDITIONAL_PHRASE in proposed_paragraph
+        for name in matched:
+            assert name not in expected, f"{name} matched more than one #### subsection"
+            expected[name] = rung
+            if is_conditional:
+                conditional_counters.append(name)
+
+    section_2_start = text.index("## Section 2")
+    section_2 = text[section_2_start:]
+    response_match = re.search(r"Developer response \(verbatim\):\s*`([^`]+)`", section_2)
+    assert response_match, "no verbatim developer response found in section 2"
+    response = response_match.group(1).strip()
+
+    if response == "walk-with-phase-seven-private-helper":
+        settled_rung = 2
+    elif response == "public-functions-only":
+        settled_rung = 3
+    else:
+        raise AssertionError(
+            f"developer response names neither listed option: {response!r} -- this plan must "
+            "stop at a checkpoint, not interpret it"
+        )
+
+    assert conditional_counters, "PUSHES/MERGES conditional clause not found in section 1.2"
+    for name in conditional_counters:
+        expected[name] = settled_rung
+
+    assert set(expected) == set(counter_names), (
+        f"derivation did not yield exactly one rung per counter: {expected}"
+    )
+    return expected
+
+
+def test_the_counters_match_the_audit_proposal() -> None:
+    expected = _expected_rungs_from_decision_record()
+    committed = _committed_summary()
+    actual = {
+        entry["counter"]: entry["rung"]
+        for entry in committed["reconciliation_evidence"]["counter_evidence"]
+    }
+    assert actual == expected
+
+
+def _recorded_first_party(source: Path, module_name: str, monkeypatch) -> set[str]:
+    """Wrap `purity._spec_path` so every call that returns non-`None` records its own `name`
+    argument, run `purity.import_closure(source, module_name)`, and return the recorded names --
+    reproduced fresh (never imported) from
+    `test_demo0_execution_path_reconciliation.py::_recorded_first_party`'s own shape."""
+    recorded: set[str] = set()
+    original_spec_path = purity._spec_path
+
+    def _wrapped(name: str):
+        result = original_spec_path(name)
+        if result is not None:
+            recorded.add(name)
+        return result
+
+    monkeypatch.setattr(purity, "_spec_path", _wrapped)
+    purity.import_closure(source, module_name)
+    return recorded
+
+
+def assert_reach_only_sanctioned_subprocess_readers(
+    source: Path, module_name: str, monkeypatch, *, sanctioned: frozenset
+) -> None:
+    """Two legs, copied in shape from
+    `test_demo0_execution_path_reconciliation.py::assert_no_network_reach`, with
+    `SANCTIONED_SUBPROCESS_READERS` a literal frozenset parameter rather than that function's own
+    hardcoded single-module allowance: (1) the whole transitive first-party closure's top-level
+    import set must be disjoint from `_NETWORK_MODULES`; (2) for every first-party module the
+    closure actually reaches, a direct (non-recursive) scan of that module's own file must show
+    `subprocess` imported only by a module named in `sanctioned`."""
+    tops, _dynamic = purity.import_closure(source, module_name)
+    network_hits = tops & _NETWORK_MODULES
+    if network_hits:
+        raise AssertionError(f"{module_name}: network imports present: {sorted(network_hits)}")
+
+    recorded = _recorded_first_party(source, module_name, monkeypatch)
+    for name in recorded | {module_name}:
+        target_path = source if name == module_name else purity._spec_path(name)
+        if target_path is None:
+            continue
+        if "subprocess" in _direct_import_names(target_path) and name not in sanctioned:
+            raise AssertionError(
+                f"{name}: imports subprocess directly but is not in the sanctioned reader set "
+                f"{sorted(sanctioned)}"
+            )
+
+
+def test_the_phase_nineteen_modules_reach_subprocess_only_through_the_sanctioned_readers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for module_path, module_name in (
+        (Path(m.__file__), "hayes_verify.demo0_summary"),
+        (Path(report_module.__file__), "hayes_verify.demo0_report"),
+    ):
+        assert_reach_only_sanctioned_subprocess_readers(
+            module_path, module_name, monkeypatch, sanctioned=SANCTIONED_SUBPROCESS_READERS
+        )
+
+
+def test_the_reach_proof_fires_on_a_network_violator(monkeypatch: pytest.MonkeyPatch) -> None:
+    fixture = purity.FIXTURES / "violator_toplevel_network.py"
+    with pytest.raises(AssertionError, match="network imports present"):
+        assert_reach_only_sanctioned_subprocess_readers(
+            fixture,
+            "fixtures.violator_toplevel_network",
+            monkeypatch,
+            sanctioned=SANCTIONED_SUBPROCESS_READERS,
+        )
+
+
+def test_a_departure_is_recorded_for_the_subprocess_route() -> None:
+    committed = _committed_summary()
+    departures = committed["reconciliation_evidence"]["departures"]
+    keys = [entry["key"] for entry in departures]
+    assert keys == ["subprocess_route"]
+    statement = departures[0]["statement"]
+    assert "stream_git_object_provider" in statement
+    assert "demo0_git_reader" in statement
+
+
+# ---- Pure walk logic (no real git repository needed) ------------------------------------------
+
+
+def test_a_linear_history_has_no_merges_and_one_boundary() -> None:
+    parents = {"c3": ("c2",), "c2": ("c1",), "c1": ("b0",)}
+
+    def read_parents(sha: str) -> tuple[str, ...]:
+        return parents.get(sha, ())
+
+    def is_ancestor(a: str, b: str) -> bool:
+        return a == "b0" and b == "b0"
+
+    result = m.walk_milestone_commits(
+        head_commit="c3", baseline_commit="b0", read_parents=read_parents, is_ancestor=is_ancestor
+    )
+    assert result["commits"] == ("c1", "c2", "c3")
+    assert result["merge_commits"] == ()
+    assert result["boundary_commits"] == ("c1",)
+
+
+def test_a_two_parent_commit_is_counted_as_a_merge() -> None:
+    parents = {"merge": ("p1", "p2"), "p1": ("b0",), "p2": ("b0",)}
+
+    def read_parents(sha: str) -> tuple[str, ...]:
+        return parents.get(sha, ())
+
+    def is_ancestor(a: str, b: str) -> bool:
+        return False
+
+    result = m.walk_milestone_commits(
+        head_commit="merge",
+        baseline_commit="b0",
+        read_parents=read_parents,
+        is_ancestor=is_ancestor,
+    )
+    assert result["merge_commits"] == ("merge",)
+    assert result["commits"] == ("merge", "p1", "p2")
+
+
+def test_the_walk_stops_at_baseline_ancestry_on_a_side_branch() -> None:
+    # "side" was forked BELOW the baseline -- it is an ancestor of the baseline, not the baseline
+    # itself -- so the walk must stop at c1 without ever visiting "side".
+    parents = {"c1": ("side",)}
+
+    def read_parents(sha: str) -> tuple[str, ...]:
+        return parents.get(sha, ())
+
+    def is_ancestor(a: str, b: str) -> bool:
+        return a == "side" and b == "b0"
+
+    result = m.walk_milestone_commits(
+        head_commit="c1", baseline_commit="b0", read_parents=read_parents, is_ancestor=is_ancestor
+    )
+    assert result["commits"] == ("c1",)
+    assert result["boundary_commits"] == ("c1",)
+    assert "side" not in result["commits"]
+
+
+def test_only_remote_tracking_refs_count_as_pushes() -> None:
+    lines = (
+        "aaaa commit\trefs/remotes/origin/main",
+        "bbbb commit\trefs/heads/main",
+        "cccc tag\trefs/tags/v1.0",
+        "dddd commit\trefs/remotes/upstream/main",
+        "malformed-line-no-tab",
+    )
+    result = m.remote_tracking_refs(lines)
+    assert result == ("refs/remotes/origin/main", "refs/remotes/upstream/main")
+
+
+# ---- Real-repository walk cross-check and throwaway-repository PUSHES control -----------------
+
+
+def test_the_real_milestone_walk_agrees_with_git_rev_list() -> None:
+    head = m.resolve_head_commit(repository_root=REPO_ROOT)
+    assert head["provider_error"] is None
+    walk = m._default_walk(
+        repository_root=REPO_ROOT, head_commit=head["commit"], baseline_commit=m.BASELINE_COMMIT
+    )
+
+    count_proc = subprocess.run(
+        ["git", "rev-list", "--count", f"{m.BASELINE_COMMIT}..HEAD"],
+        cwd=str(REPO_ROOT),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    merges_proc = subprocess.run(
+        ["git", "rev-list", "--count", "--merges", f"{m.BASELINE_COMMIT}..HEAD"],
+        cwd=str(REPO_ROOT),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert len(walk["commits"]) == int(count_proc.stdout.strip())
+    assert len(walk["merge_commits"]) == int(merges_proc.stdout.strip())
+
+
+def _throwaway_git(root: Path, *args: str) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        ["git", *args], cwd=str(root), capture_output=True, text=True, check=True
+    )
+
+
+def _throwaway_repo(tmp_path: Path) -> Path:
+    """A throwaway repository under `tmp_path`, never this repository -- in the shape of
+    `tests/test_stream_git_object_provider.py::_decoy_repo`, reproduced fresh (never imported,
+    per that module's own closed-surface status, override 9)."""
+    root = tmp_path / "throwaway"
+    root.mkdir()
+    _throwaway_git(root, "-c", "init.defaultBranch=main", "init", "-q")
+    _throwaway_git(root, "config", "user.email", "throwaway@example.invalid")
+    _throwaway_git(root, "config", "user.name", "Throwaway")
+    return root
+
+
+def test_a_remote_tracking_ref_containing_a_milestone_commit_counts_as_a_push(
+    tmp_path: Path,
+) -> None:
+    root = _throwaway_repo(tmp_path)
+
+    _throwaway_git(root, "commit", "--allow-empty", "-q", "-m", "c0")
+    c0 = _throwaway_git(root, "rev-parse", "HEAD").stdout.strip()
+    _throwaway_git(root, "commit", "--allow-empty", "-q", "-m", "c1")
+    c1 = _throwaway_git(root, "rev-parse", "HEAD").stdout.strip()
+    _throwaway_git(root, "commit", "--allow-empty", "-q", "-m", "c2")
+    c2 = _throwaway_git(root, "rev-parse", "HEAD").stdout.strip()
+
+    before = m.measure_pushes(repository_root=root, head_commit=c2, baseline_commit=c0)
+    assert before["value"] == 0
+
+    _throwaway_git(root, "update-ref", "refs/remotes/origin/main", c1)
+    during = m.measure_pushes(repository_root=root, head_commit=c2, baseline_commit=c0)
+    assert during["value"] == 1
+
+    _throwaway_git(root, "update-ref", "-d", "refs/remotes/origin/main")
+    after = m.measure_pushes(repository_root=root, head_commit=c2, baseline_commit=c0)
+    assert after["value"] == 0

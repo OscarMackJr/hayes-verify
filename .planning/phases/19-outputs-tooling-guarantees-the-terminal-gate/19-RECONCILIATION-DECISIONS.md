@@ -348,4 +348,17 @@ measured rather than asserted independent of whether it happens to change the to
 
 ## Section 2 -- PUSHES and MERGES mechanism: developer decision
 
-NOT YET PERFORMED -- awaiting the developer's response at plan 19-02 Task 3.
+Developer response (verbatim): `walk-with-phase-seven-private-helper`
+
+Date: 2026-09-13.
+
+Relay path: relayed by the orchestrator from its own AskUserQuestion result, per the developer's
+response to the question put at plan `19-02` Task 3 ("19-02 Task 3: how should PUSHES and MERGES
+be measured, given read_object_bytes returns only a digest and length?"). The response names,
+with no additional free text, the listed option id `walk-with-phase-seven-private-helper` from
+Task 3's `<options>` block ("Walk the milestone's commits through the Phase 7 module's private
+`_run_git`").
+
+Agent note, not a ruling: this record transcribes the response exactly as relayed; the executor
+adds no interpretation of what carrying out this option should look like beyond what a later plan
+performs.

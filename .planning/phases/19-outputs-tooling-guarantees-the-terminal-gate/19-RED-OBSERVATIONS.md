@@ -115,3 +115,42 @@ tiny fixture necessarily also carries (it does not name all 80 controls). The ov
 the one `tests/test_demo0_summary.py::
 test_a_duplicated_control_id_across_partition_lists_is_detected` asserts on; both are shown here
 verbatim as actually produced, including the coverage message the small fixture also triggers.
+
+## Plan 19-03 Task 2 -- a stale provenance value is detected against the committed summary
+(D19-19)
+
+**Context.** Before trusting `tests/test_demo0_summary.py::
+test_a_stale_provenance_value_is_detected`, `provenance_mismatches` was run once, uncaught,
+against the real committed summary and again against a deep copy with `machine_ready_count`
+incremented by one.
+
+**RED command, run before the pytest assertion was trusted:**
+
+```
+./.venv/Scripts/python.exe -c "
+import copy, json
+from pathlib import Path
+import hayes_verify.demo0_summary as m
+d = json.load(open('generated/demo/demo_0_summary.json', encoding='utf-8'))
+r = Path('.').resolve()
+clean = m.provenance_mismatches(d, inputs_dir=r/'generated'/'demo', hayes_repository_root=r, ems_repository_root=r.parent/'ems')
+print('MISMATCHES_ON_CLEAN_RECORD', clean)
+stale = copy.deepcopy(d)
+stale['machine_ready_count'] = stale['machine_ready_count'] + 1
+mism = m.provenance_mismatches(stale, inputs_dir=r/'generated'/'demo', hayes_repository_root=r, ems_repository_root=r.parent/'ems')
+print('MISMATCHES_ON_STALE_RECORD', mism)
+"
+```
+
+**RED output, verbatim:**
+
+```
+MISMATCHES_ON_CLEAN_RECORD []
+MISMATCHES_ON_STALE_RECORD ['machine_ready_count']
+```
+
+**Reading.** The clean, committed record resolves every one of its 39 provenance entries with
+zero mismatches -- the positive control that the resolver is not simply always agreeing. The
+single injected staleness (`machine_ready_count` off by one from the artifact it is pinned to) is
+independently detected and named. `tests/test_demo0_summary.py::
+test_a_stale_provenance_value_is_detected` is the permanent, collected form of this observation.

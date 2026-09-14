@@ -413,6 +413,91 @@
         }
       }
     },
+    "key_provenance_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "source_kind", "citation", "derivation"],
+      "properties": {
+        "key": { "type": "string", "minLength": 1 },
+        "source_kind": {
+          "enum": ["ARTIFACT_POINTER", "DERIVED", "GIT_READ", "SPEC_SECTION", "PREDICATE"]
+        },
+        "citation": { "type": "string", "minLength": 1 },
+        "derivation": { "type": ["string", "null"] }
+      }
+    },
+    "derived_figures": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "condition_not_demonstrated_counts",
+        "section_seven_conditions",
+        "requires_human_review_counts",
+        "requires_runtime_evidence_counts",
+        "reuse_classification_counts",
+        "gap_status_counts",
+        "blocking_reason_counts",
+        "human_review_difference_control_ids",
+        "list_lengths"
+      ],
+      "properties": {
+        "condition_not_demonstrated_counts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"],
+          "properties": {
+            "1": { "type": "integer", "minimum": 0 },
+            "2": { "type": "integer", "minimum": 0 },
+            "3": { "type": "integer", "minimum": 0 },
+            "4": { "type": "integer", "minimum": 0 },
+            "5": { "type": "integer", "minimum": 0 },
+            "6": { "type": "integer", "minimum": 0 },
+            "7": { "type": "integer", "minimum": 0 },
+            "8": { "type": "integer", "minimum": 0 },
+            "9": { "type": "integer", "minimum": 0 },
+            "10": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "section_seven_conditions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["ordinal", "title"],
+            "properties": {
+              "ordinal": { "type": "integer", "minimum": 1 },
+              "title": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        "requires_human_review_counts": {
+          "type": "object",
+          "additionalProperties": { "type": "integer", "minimum": 0 }
+        },
+        "requires_runtime_evidence_counts": {
+          "type": "object",
+          "additionalProperties": { "type": "integer", "minimum": 0 }
+        },
+        "reuse_classification_counts": {
+          "type": "object",
+          "additionalProperties": { "type": "integer", "minimum": 0 }
+        },
+        "gap_status_counts": {
+          "type": "object",
+          "additionalProperties": { "type": "integer", "minimum": 0 }
+        },
+        "blocking_reason_counts": {
+          "type": "object",
+          "additionalProperties": { "type": "integer", "minimum": 0 }
+        },
+        "human_review_difference_control_ids": { "$ref": "#/$defs/control_id_list" },
+        "list_lengths": {
+          "type": "object",
+          "additionalProperties": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
     "reconciliation_evidence": {
       "type": "object",
       "additionalProperties": false,
@@ -425,6 +510,8 @@
         "partition_mapping",
         "terminal_precedence",
         "volatile_field_pointers",
+        "key_provenance",
+        "derived_figures",
         "departures"
       ],
       "properties": {
@@ -459,6 +546,13 @@
           "maxItems": 8,
           "items": { "type": "string", "minLength": 1 }
         },
+        "key_provenance": {
+          "type": "array",
+          "minItems": 39,
+          "maxItems": 39,
+          "items": { "$ref": "#/$defs/key_provenance_entry" }
+        },
+        "derived_figures": { "$ref": "#/$defs/derived_figures" },
         "departures": { "type": "array", "items": { "type": "string" } }
       }
     }

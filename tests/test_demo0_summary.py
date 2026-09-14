@@ -14,7 +14,10 @@ from __future__ import annotations
 
 import ast
 import copy
+import hashlib
+import inspect
 import json
+import re
 import shutil
 from pathlib import Path
 
@@ -343,3 +346,213 @@ def test_runtime_gaps_to_close_follow_a_disposition_total_over_the_four_statuses
 
     with pytest.raises(m.Demo0SummaryInvalidError):
         m.derive_runtime_gaps_to_close([{"gap_number": 5, "phrase": "e", "status": "MYSTERY"}])
+
+
+# ---------------------------------------------------------------------------------------------
+# Plan 19-03 Task 2 -- per-key provenance, derived figures, and the AUTH-01 re-measurement.
+# ---------------------------------------------------------------------------------------------
+
+
+def _provenance_mismatches(summary: dict) -> list[str]:
+    return m.provenance_mismatches(
+        summary,
+        inputs_dir=GENERATED_DEMO_DIR,
+        hayes_repository_root=REPO_ROOT,
+        ems_repository_root=EMS_REPOSITORY_ROOT,
+    )
+
+
+def test_every_top_level_key_has_exactly_one_provenance_entry() -> None:
+    committed = _committed_summary()
+    top_level_keys = set(committed) - m.PROVENANCE_EXEMPT_KEYS
+    provenance_keys = [entry["key"] for entry in m.KEY_PROVENANCE_SOURCES]
+    assert len(provenance_keys) == len(set(provenance_keys))
+
+    non_figure_keys = {key for key in provenance_keys if not key.startswith("derived_figures.")}
+    assert non_figure_keys == top_level_keys
+
+    figure_keys = {
+        key.split(".", 1)[1] for key in provenance_keys if key.startswith("derived_figures.")
+    }
+    assert figure_keys == set(committed["reconciliation_evidence"]["derived_figures"])
+
+
+def test_the_provenance_exemptions_are_exactly_the_declared_three() -> None:
+    assert m.PROVENANCE_EXEMPT_KEYS == frozenset(
+        {"schema_version", "next_gate_record", "reconciliation_evidence"}
+    )
+
+
+def test_every_provenance_entry_resolves_to_the_emitted_value() -> None:
+    assert _provenance_mismatches(_committed_summary()) == []
+
+
+def test_a_stale_provenance_value_is_detected() -> None:
+    committed = _committed_summary()
+    assert _provenance_mismatches(committed) == []
+
+    stale = copy.deepcopy(committed)
+    stale["machine_ready_count"] = stale["machine_ready_count"] + 1
+    assert "machine_ready_count" in _provenance_mismatches(stale)
+
+
+def _find_summary_dict_assignment(tree: ast.Module) -> ast.Dict:
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, ast.AnnAssign)
+            and isinstance(node.target, ast.Name)
+            and node.target.id == "summary"
+            and isinstance(node.value, ast.Dict)
+        ):
+            return node.value
+    raise AssertionError("no `summary: dict = {...}` assignment found")
+
+
+def _section_thirteen_literal_keys(source_text: str) -> list[str]:
+    tree = ast.parse(source_text)
+    summary_dict = _find_summary_dict_assignment(tree)
+    violations: list[str] = []
+    for key_node, value_node in zip(summary_dict.keys, summary_dict.values):
+        if not (isinstance(key_node, ast.Constant) and isinstance(key_node.value, str)):
+            continue
+        key = key_node.value
+        if key not in _SECTION_THIRTEEN_KEYS:
+            continue
+        if isinstance(value_node, (ast.Constant, ast.List, ast.Dict)):
+            violations.append(key)
+    return violations
+
+
+def test_no_section_thirteen_key_resolves_to_a_literal_in_the_builder() -> None:
+    source = inspect.getsource(m.build_summary)
+    assert _section_thirteen_literal_keys(source) == []
+
+
+def test_the_literal_detector_flags_a_literal_section_thirteen_value() -> None:
+    synthetic_source = (
+        "def build_summary():\n"
+        "    summary: dict = {\n"
+        '        "demo_profile_status": terminal["DEMO_0_STATUS"],\n'
+        '        "machine_ready_count": 0,\n'
+        "    }\n"
+        "    return summary\n"
+    )
+    assert _section_thirteen_literal_keys(synthetic_source) == ["machine_ready_count"]
+
+
+def test_input_digests_match_the_committed_input_bytes() -> None:
+    committed = _committed_summary()
+    for entry in committed["reconciliation_evidence"]["input_digests"]:
+        path = REPO_ROOT / entry["path"]
+        data = path.read_bytes()
+        assert entry["sha256"] == hashlib.sha256(data).hexdigest()
+        assert entry["size_bytes"] == len(data)
+
+
+def test_the_ems_identity_is_resolved_live_and_compared_with_the_phase_fifteen_record() -> None:
+    build_time = {
+        "commit": "a" * 40,
+        "branch": "b",
+        "latest_tag": "t",
+        "dirty_path_count_raw": 5,
+        "dirty_path_count_filtered": 3,
+    }
+    phase_fifteen = {
+        "resolved_commit": "a" * 40,
+        "branch": "b",
+        "latest_tag": "t",
+        "dirty_path_count_raw": 5,
+        "dirty_path_count_filtered": 3,
+    }
+    comparison = m.ems_identity_comparison(build_time, phase_fifteen)
+    assert all(not entry["diverged"] for entry in comparison.values())
+
+
+def test_an_equal_dirty_path_count_is_not_flagged_and_one_either_side_is() -> None:
+    build_time = {"dirty_path_count_raw": 5}
+    equal = m.ems_identity_comparison(build_time, {"dirty_path_count_raw": 5})
+    assert equal["dirty_path_count_raw"]["diverged"] is False
+
+    plus_one = m.ems_identity_comparison(build_time, {"dirty_path_count_raw": 4})
+    assert plus_one["dirty_path_count_raw"]["diverged"] is True
+
+    minus_one = m.ems_identity_comparison(build_time, {"dirty_path_count_raw": 6})
+    assert minus_one["dirty_path_count_raw"]["diverged"] is True
+
+
+def test_commit_identities_compare_as_exact_forty_hex_strings() -> None:
+    full = "a" * 40
+    prefix = "a" * 39
+    upper = "A" * 40
+
+    same = m.ems_identity_comparison({"commit": full}, {"resolved_commit": full})
+    assert same["commit"]["diverged"] is False
+
+    prefix_case = m.ems_identity_comparison({"commit": full}, {"resolved_commit": prefix})
+    assert prefix_case["commit"]["diverged"] is True
+
+    upper_case = m.ems_identity_comparison({"commit": upper}, {"resolved_commit": full})
+    assert upper_case["commit"]["diverged"] is True
+
+
+def test_divergence_is_flagged_and_never_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _copy_inputs_to(tmp_path)
+    original = m.measure_repository_identities
+
+    def _patched(*, hayes_repository_root: Path, ems_repository_root: Path) -> dict:
+        identities = original(
+            hayes_repository_root=hayes_repository_root, ems_repository_root=ems_repository_root
+        )
+        identities["ems"] = dict(identities["ems"])
+        identities["ems"]["branch"] = "a-different-branch"
+        return identities
+
+    monkeypatch.setattr(m, "measure_repository_identities", _patched)
+    output_path = tmp_path / "demo_0_summary.json"
+    exit_code = m.main(["--inputs-dir", str(tmp_path), "--output", str(output_path)])
+    assert exit_code == 0
+
+    built = json.loads(output_path.read_text(encoding="utf-8"))
+    comparison = built["reconciliation_evidence"]["ems_identity"]["comparison"]
+    assert comparison["branch"]["diverged"] is True
+
+
+def test_an_unresolvable_ems_repository_is_refused(
+    tmp_path: Path, capsys: pytest.CaptureFixture
+) -> None:
+    _copy_inputs_to(tmp_path)
+    not_a_repo = tmp_path / "not-a-repo"
+    not_a_repo.mkdir()
+    output_path = tmp_path / "demo_0_summary.json"
+    exit_code = m.main(
+        [
+            "--inputs-dir",
+            str(tmp_path),
+            "--output",
+            str(output_path),
+            "--ems-repository-root",
+            str(not_a_repo),
+        ]
+    )
+    captured = capsys.readouterr()
+
+    assert exit_code == m.EXIT_SUMMARY_REFUSED
+    assert m.EMS_REPOSITORY_UNRESOLVED in captured.err
+    assert not output_path.exists()
+
+
+_COMMIT_LOOKALIKE_PATTERN = re.compile(r"^[0-9a-f]{40}$")
+
+
+def test_the_ems_pin_is_imported_not_retyped() -> None:
+    tree = ast.parse(Path(m.__file__).read_text(encoding="utf-8"))
+    hits = [
+        node.value
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Constant)
+        and isinstance(node.value, str)
+        and _COMMIT_LOOKALIKE_PATTERN.match(node.value)
+    ]
+    assert hits == []

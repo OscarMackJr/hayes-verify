@@ -23,6 +23,13 @@ also refuses a record whose `DEMO_0_STATUS`/`BLOCKING_REASON` disagrees with
 `derive_terminal_status` re-applied to its own counters, or whose partition/human-review lists
 fail `partition_integrity` (`_semantic_contradictions`).
 
+D19-19's per-key provenance declaration (`KEY_PROVENANCE_SOURCES`) names, for every emitted key
+except `PROVENANCE_EXEMPT_KEYS`, the artifact pointer, named derivation, Git read, spec section or
+predicate it came from. `provenance_mismatches` re-reads every citation against current bytes and
+live repository state and reports any key whose resolved value has drifted from what the summary
+emits -- so a measured `0`, `[]` or `false` is distinguished from an unpopulated field by where it
+resolves to, never by comparison with a template default.
+
 Reproduction command (never a bare `python`, T-1-28):
     ./.venv/Scripts/python.exe -m hayes_verify.demo0_summary
 """
@@ -42,6 +49,8 @@ from typing import Final
 from jsonschema import Draft202012Validator
 
 from hayes_verify.demo0_control_support_matrix import (
+    CONDITION_KEYS,
+    DEMONSTRATED,
     HUMAN_REVIEW_REQUIRED,
     MACHINE_READY,
     MACHINE_SUPPORT_STATES,
@@ -63,6 +72,7 @@ from hayes_verify.demo0_git_reader import (
 )
 from hayes_verify.demo0_population_gate import EXPECTED_CONTROL_COUNT, EXPECTED_CONTROL_IDS
 from hayes_verify.demo0_runtime_gap_matrix import GAP_STATUSES
+from hayes_verify.stream_git_object_provider import anchor_status
 
 SCHEMA_VERSION: Final[str] = "1.0.0"
 
@@ -841,7 +851,532 @@ VOLATILE_FIELD_POINTERS: Final[frozenset[str]] = frozenset(
 
 
 # ---------------------------------------------------------------------------------------------
-# I. The complete artifact.
+# I. Per-key provenance and derived figures (D19-19, plan 19-03).
+# ---------------------------------------------------------------------------------------------
+
+PROVENANCE_SOURCE_KINDS: Final[tuple[str, ...]] = (
+    "ARTIFACT_POINTER",
+    "DERIVED",
+    "GIT_READ",
+    "SPEC_SECTION",
+    "PREDICATE",
+)
+
+# D19-19: the only top-level keys with no provenance entry -- the schema-version marker and the
+# two evidence-carrying containers that provenance itself lives inside.
+PROVENANCE_EXEMPT_KEYS: Final[frozenset[str]] = frozenset(
+    {"schema_version", "next_gate_record", "reconciliation_evidence"}
+)
+
+# D19-19/D19-25: the summary's list-valued top-level keys, read directly off `summary` for
+# `derive_figures`'s `list_lengths` member rather than re-derived a second time.
+LIST_VALUED_SUMMARY_KEYS: Final[tuple[str, ...]] = (
+    "demo_eligible_control_ids",
+    "human_review_control_ids",
+    "unsupported_for_demo",
+    "reusable_aa4_components",
+    "runtime_gaps_to_close",
+    "next_specifications",
+    "machine_support_human_review_control_ids",
+)
+
+_MATRIX_FILENAME: Final[str] = "demo_0_control_support_matrix.json"
+_REUSE_MATRIX_FILENAME: Final[str] = "demo_0_component_reuse_matrix.json"
+_EXECUTION_PATH_FILENAME: Final[str] = "demo_0_execution_path_reconciliation.json"
+_EXTERNAL_TARGET_FILENAME: Final[str] = "demo_0_external_target_criteria.json"
+_GAP_MATRIX_FILENAME: Final[str] = "demo_0_runtime_gap_matrix.json"
+
+_ROWS_CITATION: Final[str] = f"generated/demo/{_MATRIX_FILENAME}#/rows"
+
+# D19-19's declaration: one entry per emitted key except `PROVENANCE_EXEMPT_KEYS`, plus one per
+# `derived_figures` member (keyed `"derived_figures.<name>"`). `citation` is a `generated/demo/
+# <file>#<pointer>` for `ARTIFACT_POINTER`/`DERIVED`, a dotted function call for `GIT_READ`, the
+# spec filename with a section marker for `SPEC_SECTION`, and the dotted predicate function for
+# `PREDICATE`. `derivation` names a `demo0_summary` function for `DERIVED`/`PREDICATE`, else
+# `None`. `resolve_provenance_value` reads both fields at resolution time.
+KEY_PROVENANCE_SOURCES: Final[tuple[dict, ...]] = (
+    {
+        "key": "demo_profile_status",
+        "source_kind": "PREDICATE",
+        "citation": "hayes_verify.demo0_summary.derive_terminal_status",
+        "derivation": "derive_terminal_status",
+    },
+    {
+        "key": "ems_commit",
+        "source_kind": "GIT_READ",
+        "citation": (
+            "hayes_verify.demo0_git_reader.resolve_repository_identity("
+            "repository_root=ems, recorded_pin=RECORDED_EMS_PIN)"
+        ),
+        "derivation": None,
+    },
+    {
+        "key": "hayes_verify_commit",
+        "source_kind": "GIT_READ",
+        "citation": "hayes_verify.demo0_git_reader.resolve_head_commit(repository_root=hayes)",
+        "derivation": None,
+    },
+    {
+        "key": "control_population",
+        "source_kind": "ARTIFACT_POINTER",
+        "citation": (
+            f"generated/demo/{_MATRIX_FILENAME}#/validation/DISCOVERED_CONTROL_COUNT"
+        ),
+        "derivation": None,
+    },
+    {
+        "key": "machine_ready_count",
+        "source_kind": "ARTIFACT_POINTER",
+        "citation": f"generated/demo/{_MATRIX_FILENAME}#/derived_counts/machine_ready_count",
+        "derivation": None,
+    },
+    {
+        "key": "demo_eligible_count",
+        "source_kind": "ARTIFACT_POINTER",
+        "citation": f"generated/demo/{_MATRIX_FILENAME}#/derived_counts/demo_eligible_count",
+        "derivation": None,
+    },
+    {
+        "key": "demo_eligible_control_ids",
+        "source_kind": "DERIVED",
+        "citation": _ROWS_CITATION,
+        "derivation": "derive_partition_lists",
+    },
+    {
+        "key": "human_review_control_ids",
+        "source_kind": "DERIVED",
+        "citation": _ROWS_CITATION,
+        "derivation": "derive_human_review_control_ids",
+    },
+    {
+        "key": "unsupported_for_demo",
+        "source_kind": "DERIVED",
+        "citation": _ROWS_CITATION,
+        "derivation": "derive_partition_lists",
+    },
+    {
+        "key": "reusable_aa4_components",
+        "source_kind": "DERIVED",
+        "citation": f"generated/demo/{_REUSE_MATRIX_FILENAME}#/components",
+        "derivation": "derive_reusable_aa4_components",
+    },
+    {
+        "key": "runtime_gaps_to_close",
+        "source_kind": "DERIVED",
+        "citation": f"generated/demo/{_GAP_MATRIX_FILENAME}#/gaps",
+        "derivation": "derive_runtime_gaps_to_close",
+    },
+    {
+        "key": "generic_cli_demo_ready",
+        "source_kind": "ARTIFACT_POINTER",
+        "citation": f"generated/demo/{_EXECUTION_PATH_FILENAME}#/generic_cli_demo_ready",
+        "derivation": None,
+    },
+    {
+        "key": "external_target_class",
+        "source_kind": "ARTIFACT_POINTER",
+        "citation": f"generated/demo/{_EXTERNAL_TARGET_FILENAME}#/external_target_class",
+        "derivation": None,
+    },
+    {
+        "key": "next_specifications",
+        "source_kind": "SPEC_SECTION",
+        "citation": f"{SPEC_PATH.name}#section-18",
+        "derivation": None,
+    },
+    {
+        "key": "machine_support_human_review_control_ids",
+        "source_kind": "DERIVED",
+        "citation": _ROWS_CITATION,
+        "derivation": "derive_machine_support_human_review_control_ids",
+    },
+    {
+        "key": "hayes_verify_branch",
+        "source_kind": "GIT_READ",
+        "citation": "hayes_verify.demo0_git_reader.resolve_branch(repository_root=hayes)",
+        "derivation": None,
+    },
+    {
+        "key": "ems_branch",
+        "source_kind": "GIT_READ",
+        "citation": (
+            "hayes_verify.demo0_git_reader.resolve_repository_identity("
+            "repository_root=ems, recorded_pin=RECORDED_EMS_PIN)"
+        ),
+        "derivation": None,
+    },
+    {
+        "key": "ems_latest_tag",
+        "source_kind": "GIT_READ",
+        "citation": (
+            "hayes_verify.demo0_git_reader.resolve_repository_identity("
+            "repository_root=ems, recorded_pin=RECORDED_EMS_PIN)"
+        ),
+        "derivation": None,
+    },
+    {
+        "key": "ems_dirty_path_count",
+        "source_kind": "GIT_READ",
+        "citation": (
+            "hayes_verify.demo0_git_reader.resolve_repository_identity("
+            "repository_root=ems, recorded_pin=RECORDED_EMS_PIN)"
+        ),
+        "derivation": None,
+    },
+    {
+        "key": "DEMO_0_STATUS",
+        "source_kind": "PREDICATE",
+        "citation": "hayes_verify.demo0_summary.derive_terminal_status",
+        "derivation": "derive_terminal_status",
+    },
+    {
+        "key": "BLOCKING_REASON",
+        "source_kind": "PREDICATE",
+        "citation": "hayes_verify.demo0_summary.derive_terminal_status",
+        "derivation": "derive_terminal_status",
+    },
+    {
+        "key": "CONTROL_POPULATION",
+        "source_kind": "DERIVED",
+        "citation": f"generated/demo/{_MATRIX_FILENAME}#/",
+        "derivation": "derive_control_population",
+    },
+    {
+        "key": "DEMO_ELIGIBLE_CONTROL_COUNT",
+        "source_kind": "ARTIFACT_POINTER",
+        "citation": f"generated/demo/{_MATRIX_FILENAME}#/derived_counts/demo_eligible_count",
+        "derivation": None,
+    },
+    {
+        "key": "RUNTIME_GAP_COUNT",
+        "source_kind": "DERIVED",
+        "citation": f"generated/demo/{_GAP_MATRIX_FILENAME}#/gaps",
+        "derivation": "derive_runtime_gaps_to_close",
+    },
+    {
+        "key": "NEXT_GATE",
+        "source_kind": "SPEC_SECTION",
+        "citation": f"{SPEC_PATH.name}#section-18",
+        "derivation": None,
+    },
+    *(
+        {
+            "key": name,
+            "source_kind": "GIT_READ",
+            "citation": "hayes_verify.demo0_summary.measure_counters(repository_root=hayes)",
+            "derivation": None,
+        }
+        for name in COUNTER_NAMES
+    ),
+    {
+        "key": "derived_figures.condition_not_demonstrated_counts",
+        "source_kind": "DERIVED",
+        "citation": _ROWS_CITATION,
+        "derivation": "derive_figures",
+    },
+    {
+        "key": "derived_figures.section_seven_conditions",
+        "source_kind": "DERIVED",
+        "citation": f"{SPEC_PATH.name}#section-7",
+        "derivation": "derive_figures",
+    },
+    {
+        "key": "derived_figures.requires_human_review_counts",
+        "source_kind": "DERIVED",
+        "citation": _ROWS_CITATION,
+        "derivation": "derive_figures",
+    },
+    {
+        "key": "derived_figures.requires_runtime_evidence_counts",
+        "source_kind": "DERIVED",
+        "citation": _ROWS_CITATION,
+        "derivation": "derive_figures",
+    },
+    {
+        "key": "derived_figures.reuse_classification_counts",
+        "source_kind": "DERIVED",
+        "citation": f"generated/demo/{_REUSE_MATRIX_FILENAME}#/components",
+        "derivation": "derive_figures",
+    },
+    {
+        "key": "derived_figures.gap_status_counts",
+        "source_kind": "DERIVED",
+        "citation": f"generated/demo/{_GAP_MATRIX_FILENAME}#/gaps",
+        "derivation": "derive_figures",
+    },
+    {
+        "key": "derived_figures.blocking_reason_counts",
+        "source_kind": "DERIVED",
+        "citation": _ROWS_CITATION,
+        "derivation": "derive_figures",
+    },
+    {
+        "key": "derived_figures.human_review_difference_control_ids",
+        "source_kind": "DERIVED",
+        "citation": _ROWS_CITATION,
+        "derivation": "derive_figures",
+    },
+    {
+        "key": "derived_figures.list_lengths",
+        "source_kind": "DERIVED",
+        "citation": "generated/demo/demo_0_summary.json#/",
+        "derivation": "derive_figures",
+    },
+)
+
+
+def _value_counts(values) -> dict[str, int]:
+    """`{value: occurrence_count}` over an iterable of hashable values, insertion order."""
+    counts: dict[str, int] = {}
+    for value in values:
+        counts[value] = counts.get(value, 0) + 1
+    return counts
+
+
+def derive_figures(inputs: dict) -> dict:
+    """Builds `reconciliation_evidence.derived_figures` from `inputs` -- a bag carrying
+    `"matrix_rows"`, `"spec_text"`, `"reuse_matrix"`, `"gap_matrix"` and
+    `"list_valued_summary_fields"` (the summary's own already-computed list values, keyed by
+    their own top-level key, read only for `list_lengths`). Every member is read from these
+    already-loaded sources, never typed in as a literal."""
+    rows = inputs["matrix_rows"]
+    spec_text = inputs["spec_text"]
+    reuse_matrix = inputs["reuse_matrix"]
+    gap_matrix = inputs["gap_matrix"]
+    list_valued_summary_fields = inputs["list_valued_summary_fields"]
+
+    condition_not_demonstrated_counts = {
+        key: sum(
+            1 for row in rows if row["eligibility_conditions"][key]["status"] != DEMONSTRATED
+        )
+        for key in CONDITION_KEYS
+    }
+    section_seven_conditions = [dict(item) for item in parse_section_seven_conditions(spec_text)]
+    requires_human_review_counts = _value_counts(row["requires_human_review"] for row in rows)
+    requires_runtime_evidence_counts = _value_counts(
+        row["requires_runtime_evidence"] for row in rows
+    )
+    reuse_classification_counts = _value_counts(
+        component["classification"] for component in reuse_matrix["components"]
+    )
+    gap_status_counts = _value_counts(gap["status"] for gap in gap_matrix["gaps"])
+    blocking_reason_counts = _value_counts(
+        row["blocking_reason"] for row in rows if row.get("blocking_reason") is not None
+    )
+    human_review_difference_control_ids = sorted(
+        set(derive_human_review_control_ids(rows))
+        - set(derive_machine_support_human_review_control_ids(rows))
+    )
+    list_lengths = {key: len(value) for key, value in list_valued_summary_fields.items()}
+
+    return {
+        "condition_not_demonstrated_counts": condition_not_demonstrated_counts,
+        "section_seven_conditions": section_seven_conditions,
+        "requires_human_review_counts": requires_human_review_counts,
+        "requires_runtime_evidence_counts": requires_runtime_evidence_counts,
+        "reuse_classification_counts": reuse_classification_counts,
+        "gap_status_counts": gap_status_counts,
+        "blocking_reason_counts": blocking_reason_counts,
+        "human_review_difference_control_ids": human_review_difference_control_ids,
+        "list_lengths": list_lengths,
+    }
+
+
+# Sentinel `resolve_provenance_value` returns for a `GIT_READ` entry; `provenance_mismatches`
+# checks these keys separately, against a fresh repository re-read, rather than through the
+# generic pointer/derivation path below.
+LIVE_GIT_READ: Final[str] = "LIVE_GIT_READ"
+
+_COMMIT_SHA_PATTERN: Final[re.Pattern[str]] = re.compile(r"^[0-9a-f]{40}$")
+
+# The four EMS identity fields resolved by the same `resolve_repository_identity` call, plus the
+# one Hayes-side field resolved by `resolve_branch` -- read straight off the live `identities`
+# bag `provenance_mismatches` measures once per call, rather than re-resolved per key.
+_IDENTITY_GIT_READ_FIELD_BY_KEY: Final[dict[str, tuple[str, str]]] = {
+    "hayes_verify_branch": ("hayes", "branch"),
+    "ems_commit": ("ems", "commit"),
+    "ems_branch": ("ems", "branch"),
+    "ems_latest_tag": ("ems", "latest_tag"),
+}
+
+
+def _resolve_json_pointer(record: object, pointer: str) -> object:
+    """Decodes an RFC 6901 JSON pointer (`~1` -> `/`, `~0` -> `~`) against an already-loaded JSON
+    value. `""` or `"/"` returns `record` itself."""
+    if pointer in ("", "/"):
+        return record
+    if not pointer.startswith("/"):
+        raise ValueError(f"invalid JSON pointer: {pointer!r}")
+    node = record
+    for raw_token in pointer.split("/")[1:]:
+        token = raw_token.replace("~1", "/").replace("~0", "~")
+        node = node[int(token)] if isinstance(node, list) else node[token]
+    return node
+
+
+def _citation_pointer(citation: str) -> tuple[str, str]:
+    """Splits a `generated/demo/<file>#<pointer>` citation into `(filename, pointer)`."""
+    file_part, _, pointer = citation.partition("#")
+    filename = file_part.rsplit("/", 1)[-1]
+    return filename, pointer or "/"
+
+
+def resolve_provenance_value(entry: dict, *, inputs: dict, spec_text: str, summary: dict) -> object:
+    """Resolves one `KEY_PROVENANCE_SOURCES` entry by `source_kind`. `inputs` is a
+    `{filename: record}` map of the already-loaded input artifacts (keyed by basename, not by
+    `REQUIRED_INPUTS`' input name). `ARTIFACT_POINTER` decodes the citation's pointer against
+    `inputs`; `DERIVED` applies the module function named by `derivation` to that pointer's value
+    (`derive_partition_lists` and `RUNTIME_GAP_COUNT` need one further, key-specific projection;
+    `derive_figures` reassembles its own input bag instead of reading a single pointer value);
+    `SPEC_SECTION` re-parses `spec_text`; `PREDICATE` re-applies `derive_terminal_status` to
+    `summary`'s own population and counters. `GIT_READ` returns the `LIVE_GIT_READ` sentinel --
+    `provenance_mismatches` checks those keys separately, against a live repository re-read."""
+    kind = entry["source_kind"]
+    key = entry["key"]
+
+    if kind == "GIT_READ":
+        return LIVE_GIT_READ
+
+    if kind == "SPEC_SECTION":
+        if key == "NEXT_GATE":
+            return parse_next_gate(spec_text)
+        return [dict(item) for item in parse_next_specifications(spec_text)]
+
+    if kind == "PREDICATE":
+        counters = {name: summary.get(name) for name in COUNTER_NAMES}
+        terminal = derive_terminal_status(
+            control_population=summary.get("CONTROL_POPULATION"), counters=counters
+        )
+        if key == "BLOCKING_REASON":
+            return terminal["BLOCKING_REASON"]
+        return terminal["DEMO_0_STATUS"]
+
+    if kind not in ("ARTIFACT_POINTER", "DERIVED"):
+        raise ValueError(f"unresolvable provenance source_kind: {kind!r}")
+
+    filename, pointer = _citation_pointer(entry["citation"])
+    if kind == "ARTIFACT_POINTER":
+        return _resolve_json_pointer(inputs[filename], pointer)
+
+    derivation = entry["derivation"]
+    if derivation == "derive_figures":
+        figures = derive_figures(
+            {
+                "matrix_rows": inputs[_MATRIX_FILENAME]["rows"],
+                "spec_text": spec_text,
+                "reuse_matrix": inputs[_REUSE_MATRIX_FILENAME],
+                "gap_matrix": inputs[_GAP_MATRIX_FILENAME],
+                "list_valued_summary_fields": {
+                    field: summary[field] for field in LIST_VALUED_SUMMARY_KEYS
+                },
+            }
+        )
+        return figures[key.split(".", 1)[1]]
+
+    pointer_value = _resolve_json_pointer(inputs[filename], pointer)
+    function = globals()[derivation]
+    result = function(pointer_value)
+    if derivation == "derive_partition_lists":
+        return result[key]
+    if key == "RUNTIME_GAP_COUNT":
+        return len(result)
+    return result
+
+
+def _emitted_provenance_value(summary: dict, key: str) -> object:
+    """The value `summary` itself carries at `key` -- a top-level key, or, for a `"derived_
+    figures.<name>"` key, the matching `reconciliation_evidence.derived_figures` member."""
+    if key.startswith("derived_figures."):
+        return summary["reconciliation_evidence"]["derived_figures"][key.split(".", 1)[1]]
+    return summary[key]
+
+
+def _git_read_mismatch(
+    key: str,
+    emitted: object,
+    *,
+    identities: dict,
+    live_counters: dict[str, dict],
+    hayes_repository_root: Path,
+) -> str | None:
+    """The committed-artifact comparison rule for one `GIT_READ` key. `ems_dirty_path_count` is
+    volatile and checked for type only; `hayes_verify_commit` allows ancestor-or-equal to live
+    HEAD (the summary is committed after it is built, so live HEAD always moves past it); each of
+    the five counters compares against a fresh `measure_counters` call; every other `GIT_READ`
+    key compares by exact equality against `identities`, the one live re-measurement
+    `provenance_mismatches` takes per call."""
+    if key == "ems_dirty_path_count":
+        return None if type(emitted) is int else key
+
+    if key == "hayes_verify_commit":
+        if not (isinstance(emitted, str) and _COMMIT_SHA_PATTERN.match(emitted)):
+            return key
+        anchor = anchor_status(emitted, repository_root=hayes_repository_root)
+        if anchor["provider_error"] is not None or not anchor["is_ancestor_of_head"]:
+            return key
+        return None
+
+    identity_field = _IDENTITY_GIT_READ_FIELD_BY_KEY.get(key)
+    if identity_field is not None:
+        repo, field = identity_field
+        return None if emitted == identities[repo][field] else key
+
+    if key in COUNTER_NAMES:
+        return None if emitted == live_counters[key]["value"] else key
+
+    raise ValueError(f"unhandled GIT_READ key: {key!r}")
+
+
+def provenance_mismatches(
+    summary: dict,
+    *,
+    inputs_dir: Path,
+    hayes_repository_root: Path,
+    ems_repository_root: Path,
+) -> list[str]:
+    """Re-reads every `KEY_PROVENANCE_SOURCES` citation against current input bytes, the live
+    spec text, and (for `GIT_READ` keys) live repository state, and returns one string per key
+    whose resolved value disagrees with what `summary` itself emits at that key. Empty means
+    every key's provenance resolves to its emitted value."""
+    inputs = load_summary_inputs(inputs_dir=inputs_dir)
+    inputs_by_filename = {Path(entry["path"]).name: entry["record"] for entry in inputs.values()}
+
+    if not SPEC_PATH.is_file():
+        raise Demo0SummaryRefusedError(
+            f"spec_source: {SPEC_SOURCE_UNPARSEABLE}: {SPEC_PATH} not found"
+        )
+    spec_text = SPEC_PATH.read_text(encoding="utf-8")
+
+    identities = measure_repository_identities(
+        hayes_repository_root=hayes_repository_root, ems_repository_root=ems_repository_root
+    )
+    live_counters = measure_counters(repository_root=hayes_repository_root)
+
+    mismatches: list[str] = []
+    for entry in KEY_PROVENANCE_SOURCES:
+        key = entry["key"]
+        emitted = _emitted_provenance_value(summary, key)
+        if entry["source_kind"] == "GIT_READ":
+            mismatch = _git_read_mismatch(
+                key,
+                emitted,
+                identities=identities,
+                live_counters=live_counters,
+                hayes_repository_root=hayes_repository_root,
+            )
+            if mismatch is not None:
+                mismatches.append(mismatch)
+            continue
+        resolved = resolve_provenance_value(
+            entry, inputs=inputs_by_filename, spec_text=spec_text, summary=summary
+        )
+        if resolved != emitted:
+            mismatches.append(key)
+    return mismatches
+
+
+# ---------------------------------------------------------------------------------------------
+# J. The complete artifact.
 # ---------------------------------------------------------------------------------------------
 
 
@@ -942,6 +1477,20 @@ def build_summary(
         summary[name] = counter_values[name]
     summary["NEXT_GATE"] = next_gate
 
+    list_valued_fields = {key: summary[key] for key in LIST_VALUED_SUMMARY_KEYS}
+    figures = derive_figures(
+        {
+            "matrix_rows": rows,
+            "spec_text": spec_text,
+            "reuse_matrix": reuse_matrix,
+            "gap_matrix": gap_matrix,
+            "list_valued_summary_fields": list_valued_fields,
+        }
+    )
+    key_provenance = sorted(
+        (dict(source) for source in KEY_PROVENANCE_SOURCES), key=lambda source: source["key"]
+    )
+
     summary["next_gate_record"] = gate_record
     summary["reconciliation_evidence"] = {
         "built_at_utc": built_at_utc,
@@ -956,6 +1505,8 @@ def build_summary(
         "partition_mapping": _partition_mapping_entries(rows),
         "terminal_precedence": terminal_precedence,
         "volatile_field_pointers": sorted(VOLATILE_FIELD_POINTERS),
+        "key_provenance": key_provenance,
+        "derived_figures": figures,
         "departures": [],
     }
     return summary

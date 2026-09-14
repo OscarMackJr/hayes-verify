@@ -2,7 +2,7 @@
   "schema_version": "1.0.0",
   "demo_profile_status": "BLOCKED",
   "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
-  "hayes_verify_commit": "e45b3510115ca230e2fd93cff9d3c0630692cc96",
+  "hayes_verify_commit": "1028fe75eea43cca6ce50dc13c329fbf27c1b61c",
   "control_population": 80,
   "machine_ready_count": 0,
   "demo_eligible_count": 0,
@@ -242,9 +242,9 @@
     }
   },
   "reconciliation_evidence": {
-    "built_at_utc": "2026-09-14T02:31:53Z",
+    "built_at_utc": "2026-09-14T02:50:10Z",
     "hayes_identity": {
-      "commit": "e45b3510115ca230e2fd93cff9d3c0630692cc96",
+      "commit": "1028fe75eea43cca6ce50dc13c329fbf27c1b61c",
       "branch": "planning/aa4-d8-milestone"
     },
     "ems_identity": {
@@ -606,6 +606,355 @@
       "/reconciliation_evidence/ems_identity/comparison/dirty_path_count_raw/build_time",
       "/reconciliation_evidence/ems_identity/comparison/dirty_path_count_raw/diverged"
     ],
+    "key_provenance": [
+      {
+        "key": "BLOCKING_REASON",
+        "source_kind": "PREDICATE",
+        "citation": "hayes_verify.demo0_summary.derive_terminal_status",
+        "derivation": "derive_terminal_status"
+      },
+      {
+        "key": "CONTROL_POPULATION",
+        "source_kind": "DERIVED",
+        "citation": "generated/demo/demo_0_control_support_matrix.json#/",
+        "derivation": "derive_control_population"
+      },
+      {
+        "key": "DEMO_0_STATUS",
+        "source_kind": "PREDICATE",
+        "citation": "hayes_verify.demo0_summary.derive_terminal_status",
+        "derivation": "derive_terminal_status"
+      },
+      {
+        "key": "DEMO_ELIGIBLE_CONTROL_COUNT",
+        "source_kind": "ARTIFACT_POINTER",
+        "citation": "generated/demo/demo_0_control_support_matrix.json#/derived_counts/demo_eligible_count",
+        "derivation": null
+      },
+      {
+        "key": "EXTERNAL_REPOSITORIES_MODIFIED",
+        "source_kind": "GIT_READ",
+        "citation": "hayes_verify.demo0_summary.measure_counters(repository_root=hayes)",
+        "derivation": null
+      },
+      {
+        "key": "LIVE_ASSESSMENTS_EXECUTED",
+        "source_kind": "GIT_READ",
+        "citation": "hayes_verify.demo0_summary.measure_counters(repository_root=hayes)",
+        "derivation": null
+      },
+      {
+        "key": "MERGES",
+        "source_kind": "GIT_READ",
+        "citation": "hayes_verify.demo0_summary.measure_counters(repository_root=hayes)",
+        "derivation": null
+      },
+      {
+        "key": "NEXT_GATE",
+        "source_kind": "SPEC_SECTION",
+        "citation": "DEMO-0 Current Authority and Supported-Control Reconciliation Specification.md#section-18",
+        "derivation": null
+      },
+      {
+        "key": "PUSHES",
+        "source_kind": "GIT_READ",
+        "citation": "hayes_verify.demo0_summary.measure_counters(repository_root=hayes)",
+        "derivation": null
+      },
+      {
+        "key": "RUNTIME_GAP_COUNT",
+        "source_kind": "DERIVED",
+        "citation": "generated/demo/demo_0_runtime_gap_matrix.json#/gaps",
+        "derivation": "derive_runtime_gaps_to_close"
+      },
+      {
+        "key": "SOURCE_CONTROL_SEMANTICS_CHANGED",
+        "source_kind": "GIT_READ",
+        "citation": "hayes_verify.demo0_summary.measure_counters(repository_root=hayes)",
+        "derivation": null
+      },
+      {
+        "key": "control_population",
+        "source_kind": "ARTIFACT_POINTER",
+        "citation": "generated/demo/demo_0_control_support_matrix.json#/validation/DISCOVERED_CONTROL_COUNT",
+        "derivation": null
+      },
+      {
+        "key": "demo_eligible_control_ids",
+        "source_kind": "DERIVED",
+        "citation": "generated/demo/demo_0_control_support_matrix.json#/rows",
+        "derivation": "derive_partition_lists"
+      },
+      {
+        "key": "demo_eligible_count",
+        "source_kind": "ARTIFACT_POINTER",
+        "citation": "generated/demo/demo_0_control_support_matrix.json#/derived_counts/demo_eligible_count",
+        "derivation": null
+      },
+      {
+        "key": "demo_profile_status",
+        "source_kind": "PREDICATE",
+        "citation": "hayes_verify.demo0_summary.derive_terminal_status",
+        "derivation": "derive_terminal_status"
+      },
+      {
+        "key": "derived_figures.blocking_reason_counts",
+        "source_kind": "DERIVED",
+        "citation": "generated/demo/demo_0_control_support_matrix.json#/rows",
+        "derivation": "derive_figures"
+      },
+      {
+        "key": "derived_figures.condition_not_demonstrated_counts",
+        "source_kind": "DERIVED",
+        "citation": "generated/demo/demo_0_control_support_matrix.json#/rows",
+        "derivation": "derive_figures"
+      },
+      {
+        "key": "derived_figures.gap_status_counts",
+        "source_kind": "DERIVED",
+        "citation": "generated/demo/demo_0_runtime_gap_matrix.json#/gaps",
+        "derivation": "derive_figures"
+      },
+      {
+        "key": "derived_figures.human_review_difference_control_ids",
+        "source_kind": "DERIVED",
+        "citation": "generated/demo/demo_0_control_support_matrix.json#/rows",
+        "derivation": "derive_figures"
+      },
+      {
+        "key": "derived_figures.list_lengths",
+        "source_kind": "DERIVED",
+        "citation": "generated/demo/demo_0_summary.json#/",
+        "derivation": "derive_figures"
+      },
+      {
+        "key": "derived_figures.requires_human_review_counts",
+        "source_kind": "DERIVED",
+        "citation": "generated/demo/demo_0_control_support_matrix.json#/rows",
+        "derivation": "derive_figures"
+      },
+      {
+        "key": "derived_figures.requires_runtime_evidence_counts",
+        "source_kind": "DERIVED",
+        "citation": "generated/demo/demo_0_control_support_matrix.json#/rows",
+        "derivation": "derive_figures"
+      },
+      {
+        "key": "derived_figures.reuse_classification_counts",
+        "source_kind": "DERIVED",
+        "citation": "generated/demo/demo_0_component_reuse_matrix.json#/components",
+        "derivation": "derive_figures"
+      },
+      {
+        "key": "derived_figures.section_seven_conditions",
+        "source_kind": "DERIVED",
+        "citation": "DEMO-0 Current Authority and Supported-Control Reconciliation Specification.md#section-7",
+        "derivation": "derive_figures"
+      },
+      {
+        "key": "ems_branch",
+        "source_kind": "GIT_READ",
+        "citation": "hayes_verify.demo0_git_reader.resolve_repository_identity(repository_root=ems, recorded_pin=RECORDED_EMS_PIN)",
+        "derivation": null
+      },
+      {
+        "key": "ems_commit",
+        "source_kind": "GIT_READ",
+        "citation": "hayes_verify.demo0_git_reader.resolve_repository_identity(repository_root=ems, recorded_pin=RECORDED_EMS_PIN)",
+        "derivation": null
+      },
+      {
+        "key": "ems_dirty_path_count",
+        "source_kind": "GIT_READ",
+        "citation": "hayes_verify.demo0_git_reader.resolve_repository_identity(repository_root=ems, recorded_pin=RECORDED_EMS_PIN)",
+        "derivation": null
+      },
+      {
+        "key": "ems_latest_tag",
+        "source_kind": "GIT_READ",
+        "citation": "hayes_verify.demo0_git_reader.resolve_repository_identity(repository_root=ems, recorded_pin=RECORDED_EMS_PIN)",
+        "derivation": null
+      },
+      {
+        "key": "external_target_class",
+        "source_kind": "ARTIFACT_POINTER",
+        "citation": "generated/demo/demo_0_external_target_criteria.json#/external_target_class",
+        "derivation": null
+      },
+      {
+        "key": "generic_cli_demo_ready",
+        "source_kind": "ARTIFACT_POINTER",
+        "citation": "generated/demo/demo_0_execution_path_reconciliation.json#/generic_cli_demo_ready",
+        "derivation": null
+      },
+      {
+        "key": "hayes_verify_branch",
+        "source_kind": "GIT_READ",
+        "citation": "hayes_verify.demo0_git_reader.resolve_branch(repository_root=hayes)",
+        "derivation": null
+      },
+      {
+        "key": "hayes_verify_commit",
+        "source_kind": "GIT_READ",
+        "citation": "hayes_verify.demo0_git_reader.resolve_head_commit(repository_root=hayes)",
+        "derivation": null
+      },
+      {
+        "key": "human_review_control_ids",
+        "source_kind": "DERIVED",
+        "citation": "generated/demo/demo_0_control_support_matrix.json#/rows",
+        "derivation": "derive_human_review_control_ids"
+      },
+      {
+        "key": "machine_ready_count",
+        "source_kind": "ARTIFACT_POINTER",
+        "citation": "generated/demo/demo_0_control_support_matrix.json#/derived_counts/machine_ready_count",
+        "derivation": null
+      },
+      {
+        "key": "machine_support_human_review_control_ids",
+        "source_kind": "DERIVED",
+        "citation": "generated/demo/demo_0_control_support_matrix.json#/rows",
+        "derivation": "derive_machine_support_human_review_control_ids"
+      },
+      {
+        "key": "next_specifications",
+        "source_kind": "SPEC_SECTION",
+        "citation": "DEMO-0 Current Authority and Supported-Control Reconciliation Specification.md#section-18",
+        "derivation": null
+      },
+      {
+        "key": "reusable_aa4_components",
+        "source_kind": "DERIVED",
+        "citation": "generated/demo/demo_0_component_reuse_matrix.json#/components",
+        "derivation": "derive_reusable_aa4_components"
+      },
+      {
+        "key": "runtime_gaps_to_close",
+        "source_kind": "DERIVED",
+        "citation": "generated/demo/demo_0_runtime_gap_matrix.json#/gaps",
+        "derivation": "derive_runtime_gaps_to_close"
+      },
+      {
+        "key": "unsupported_for_demo",
+        "source_kind": "DERIVED",
+        "citation": "generated/demo/demo_0_control_support_matrix.json#/rows",
+        "derivation": "derive_partition_lists"
+      }
+    ],
+    "derived_figures": {
+      "condition_not_demonstrated_counts": {
+        "1": 0,
+        "2": 80,
+        "3": 14,
+        "4": 80,
+        "5": 80,
+        "6": 80,
+        "7": 80,
+        "8": 80,
+        "9": 80,
+        "10": 80
+      },
+      "section_seven_conditions": [
+        {
+          "ordinal": 1,
+          "title": "Current EMS control identity is known"
+        },
+        {
+          "ordinal": 2,
+          "title": "Applicability can be resolved without inventing policy"
+        },
+        {
+          "ordinal": 3,
+          "title": "Required evidence is sufficiently defined"
+        },
+        {
+          "ordinal": 4,
+          "title": "An appropriate collector/evidence route exists"
+        },
+        {
+          "ordinal": 5,
+          "title": "An evaluator with defensible control-specific semantics exists"
+        },
+        {
+          "ordinal": 6,
+          "title": "Required technology is supported for the intended demo target class"
+        },
+        {
+          "ordinal": 7,
+          "title": "Missing or malformed evidence fails closed"
+        },
+        {
+          "ordinal": 8,
+          "title": "Evidence provenance can be retained"
+        },
+        {
+          "ordinal": 9,
+          "title": "The evaluator does not convert unsupported conditions into PASS"
+        },
+        {
+          "ordinal": 10,
+          "title": "The result can be explained to a human reviewer"
+        }
+      ],
+      "requires_human_review_counts": {
+        "HUMAN_REVIEW_REQUIRED": 5,
+        "HUMAN_REVIEW_REQUIREMENT_UNDETERMINED": 75
+      },
+      "requires_runtime_evidence_counts": {
+        "RUNTIME_EVIDENCE_UNDETERMINED": 80
+      },
+      "reuse_classification_counts": {
+        "GENERALIZE": 2,
+        "BLOCKED_PENDING_AUTHORITY": 5,
+        "REFERENCE_PATTERN_ONLY": 4,
+        "REUSE_AS_IS": 3
+      },
+      "gap_status_counts": {
+        "PARTIALLY_RESOLVED": 2,
+        "RESOLVED": 1
+      },
+      "blocking_reason_counts": {
+        "#2 NOT_DEMONSTRATED: APPLICABILITY_CLASSIFICATION_PROVISIONAL, APPLICABILITY_AUTHORITY_ARCHIVE_SCOPED, APPLICABILITY_REQUIRES_TARGET_CLASSIFICATION [ems:registry/control_catalog.yaml=classification_status='PROVISIONAL'; ems:registry/archive_assessment_applicability_authority.json=assessment_semantics='CURRENT_POLICY_AGAINST_HISTORICAL_SNAPSHOT', authority_id='EMS-AA3-ARCHIVE-APPLICABILITY-AUTHORITY-1.0.0'; ems:registry/archive_assessment_applicability_authority.json=classification_unknown_treatment='APPLICABILITY_UNRESOLVED'] | #3 FAILED: EVIDENCE_AUTHORITY_SOURCES_DISAGREE [scope: ems:registry/control_catalog.yaml=ORGANIZATION vs ems:registry/control_scope_registry.yaml=EMS; evidence_authority: ems:registry/control_catalog.yaml=Organizational evidence vs ems:registry/control_scope_registry.yaml=EMS evidence] | #4 NOT_DEMONSTRATED: ROUTE_NO_ADMITTED_RULES_FILE [hayes-verify:registry/human_judgment_rules.json: no on-disk match for path; published rules-file set derived at run time: []] | #5 FAILED: REGISTRY_DECLARES_UNSUPPORTED [hayes-verify:registry/wave2d_evaluator_registry_v1_5.json=implementation_state='HUMAN_EVIDENCE_REQUIRED'] | #6 NOT_DEMONSTRATED: TARGET_CLASS_UNDEFINED [no demo target class is defined; Phase 17 (TGT-01) writes target criteria only] | #7 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.human_judgment] | #8 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.human_judgment] | #9 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.human_judgment] | #10 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.human_judgment]": 1,
+        "#2 NOT_DEMONSTRATED: APPLICABILITY_CLASSIFICATION_PROVISIONAL, APPLICABILITY_AUTHORITY_ARCHIVE_SCOPED, APPLICABILITY_REQUIRES_TARGET_CLASSIFICATION [ems:registry/control_catalog.yaml=classification_status='PROVISIONAL'; ems:registry/archive_assessment_applicability_authority.json=assessment_semantics='CURRENT_POLICY_AGAINST_HISTORICAL_SNAPSHOT', authority_id='EMS-AA3-ARCHIVE-APPLICABILITY-AUTHORITY-1.0.0'; ems:registry/archive_assessment_applicability_authority.json=classification_unknown_treatment='APPLICABILITY_UNRESOLVED'] | #3 FAILED: EVIDENCE_AUTHORITY_SOURCES_DISAGREE [scope: ems:registry/control_catalog.yaml=ORGANIZATION vs ems:registry/control_scope_registry.yaml=EMS; evidence_authority: ems:registry/control_catalog.yaml=Organizational evidence vs ems:registry/control_scope_registry.yaml=EMS evidence] | #4 NOT_DEMONSTRATED: ROUTE_NO_ADMITTED_RULES_FILE [hayes-verify:registry/documentation_governance_rules.json: AUTHORITY_REFUSED_CANDIDATE_SOURCE: registry/documentation_governance_rules.json; published rules-file set derived at run time: []] | #5 FAILED: REGISTRY_DECLARES_UNSUPPORTED [hayes-verify:registry/wave2d_evaluator_registry_v1_5.json=implementation_state='PLANNED_AUTOMATED'] | #6 NOT_DEMONSTRATED: TARGET_CLASS_UNDEFINED [no demo target class is defined; Phase 17 (TGT-01) writes target criteria only] | #7 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.documentation_governance] | #8 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.documentation_governance] | #9 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.documentation_governance] | #10 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.documentation_governance]": 2,
+        "#2 NOT_DEMONSTRATED: APPLICABILITY_CLASSIFICATION_PROVISIONAL, APPLICABILITY_AUTHORITY_ARCHIVE_SCOPED, APPLICABILITY_REQUIRES_TARGET_CLASSIFICATION [ems:registry/control_catalog.yaml=classification_status='PROVISIONAL'; ems:registry/archive_assessment_applicability_authority.json=assessment_semantics='CURRENT_POLICY_AGAINST_HISTORICAL_SNAPSHOT', authority_id='EMS-AA3-ARCHIVE-APPLICABILITY-AUTHORITY-1.0.0'; ems:registry/archive_assessment_applicability_authority.json=classification_unknown_treatment='APPLICABILITY_UNRESOLVED'] | #3 FAILED: EVIDENCE_AUTHORITY_SOURCES_DISAGREE [scope: ems:registry/control_catalog.yaml=ORGANIZATION vs ems:registry/control_scope_registry.yaml=REPOSITORY; evidence_authority: ems:registry/control_catalog.yaml=Organizational evidence vs ems:registry/control_scope_registry.yaml=Repository evidence] | #4 NOT_DEMONSTRATED: ROUTE_NO_ADMITTED_RULES_FILE [hayes-verify:registry/dependency_supply_chain_rules.json: AUTHORITY_REFUSED_CANDIDATE_SOURCE: registry/dependency_supply_chain_rules.json; published rules-file set derived at run time: []] | #5 NOT_DEMONSTRATED: REGISTRY_HEADER_CONTRADICTS_ROWS, EVALUATOR_CODE_NOT_ADMITTED [hayes-verify:registry/wave2d_evaluator_registry_v1_5.json: implementation_state_counts.IMPLEMENTED header=3 rows=24; hayes-verify:src/hayes_verify/evaluator_registry.py: AUTHORITY_REFUSED_CANDIDATE_SOURCE: src/hayes_verify/evaluator_registry.py; hayes-verify:src/hayes_verify/evaluator_families/__init__.py: AUTHORITY_REFUSED_CANDIDATE_SOURCE: src/hayes_verify/evaluator_families/__init__.py; hayes-verify:src/hayes_verify/evaluator_families/dependency_supply_chain.py: AUTHORITY_REFUSED_CANDIDATE_SOURCE: src/hayes_verify/evaluator_families/dependency_supply_chain.py] | #6 NOT_DEMONSTRATED: TARGET_CLASS_UNDEFINED [no demo target class is defined; Phase 17 (TGT-01) writes target criteria only] | #7 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.dependency_supply_chain] | #8 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.dependency_supply_chain] | #9 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.dependency_supply_chain] | #10 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.dependency_supply_chain]": 1,
+        "#2 NOT_DEMONSTRATED: APPLICABILITY_CLASSIFICATION_PROVISIONAL, APPLICABILITY_AUTHORITY_ARCHIVE_SCOPED, APPLICABILITY_REQUIRES_TARGET_CLASSIFICATION [ems:registry/control_catalog.yaml=classification_status='PROVISIONAL'; ems:registry/archive_assessment_applicability_authority.json=assessment_semantics='CURRENT_POLICY_AGAINST_HISTORICAL_SNAPSHOT', authority_id='EMS-AA3-ARCHIVE-APPLICABILITY-AUTHORITY-1.0.0'; ems:registry/archive_assessment_applicability_authority.json=classification_unknown_treatment='APPLICABILITY_UNRESOLVED'] | #3 FAILED: EVIDENCE_AUTHORITY_SOURCES_DISAGREE [scope: ems:registry/control_catalog.yaml=EMS vs ems:registry/control_scope_registry.yaml=REPOSITORY; evidence_authority: ems:registry/control_catalog.yaml=EMS evidence vs ems:registry/control_scope_registry.yaml=Repository evidence] | #4 NOT_DEMONSTRATED: ROUTE_NO_ADMITTED_RULES_FILE [hayes-verify:registry/infrastructure_cloud_rules.json: no on-disk match for path; published rules-file set derived at run time: []] | #5 FAILED: REGISTRY_DECLARES_UNSUPPORTED [hayes-verify:registry/wave2d_evaluator_registry_v1_5.json=implementation_state='PLANNED_HYBRID'] | #6 NOT_DEMONSTRATED: TARGET_CLASS_UNDEFINED [no demo target class is defined; Phase 17 (TGT-01) writes target criteria only] | #7 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.infrastructure_cloud] | #8 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.infrastructure_cloud] | #9 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.infrastructure_cloud] | #10 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.infrastructure_cloud]": 1,
+        "#2 NOT_DEMONSTRATED: APPLICABILITY_CLASSIFICATION_PROVISIONAL, APPLICABILITY_AUTHORITY_ARCHIVE_SCOPED, APPLICABILITY_REQUIRES_TARGET_CLASSIFICATION [ems:registry/control_catalog.yaml=classification_status='PROVISIONAL'; ems:registry/archive_assessment_applicability_authority.json=assessment_semantics='CURRENT_POLICY_AGAINST_HISTORICAL_SNAPSHOT', authority_id='EMS-AA3-ARCHIVE-APPLICABILITY-AUTHORITY-1.0.0'; ems:registry/archive_assessment_applicability_authority.json=classification_unknown_treatment='APPLICABILITY_UNRESOLVED'] | #3 FAILED: EVIDENCE_AUTHORITY_SOURCES_DISAGREE [scope: ems:registry/control_catalog.yaml=ORGANIZATION vs ems:registry/control_scope_registry.yaml=EMS; evidence_authority: ems:registry/control_catalog.yaml=Organizational evidence vs ems:registry/control_scope_registry.yaml=EMS evidence] | #4 NOT_DEMONSTRATED: ROUTE_NO_ADMITTED_RULES_FILE [hayes-verify:registry/documentation_governance_rules.json: AUTHORITY_REFUSED_CANDIDATE_SOURCE: registry/documentation_governance_rules.json; published rules-file set derived at run time: []] | #5 FAILED: REGISTRY_DECLARES_UNSUPPORTED [hayes-verify:registry/wave2d_evaluator_registry_v1_5.json=implementation_state='PLANNED_HYBRID'] | #6 NOT_DEMONSTRATED: TARGET_CLASS_UNDEFINED [no demo target class is defined; Phase 17 (TGT-01) writes target criteria only] | #7 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.documentation_governance] | #8 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.documentation_governance] | #9 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.documentation_governance] | #10 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.documentation_governance]": 1,
+        "#2 NOT_DEMONSTRATED: APPLICABILITY_CLASSIFICATION_PROVISIONAL, APPLICABILITY_AUTHORITY_ARCHIVE_SCOPED, APPLICABILITY_REQUIRES_TARGET_CLASSIFICATION [ems:registry/control_catalog.yaml=classification_status='PROVISIONAL'; ems:registry/archive_assessment_applicability_authority.json=assessment_semantics='CURRENT_POLICY_AGAINST_HISTORICAL_SNAPSHOT', authority_id='EMS-AA3-ARCHIVE-APPLICABILITY-AUTHORITY-1.0.0'; ems:registry/archive_assessment_applicability_authority.json=classification_unknown_treatment='APPLICABILITY_UNRESOLVED'] | #3 FAILED: EVIDENCE_AUTHORITY_SOURCES_DISAGREE [scope: ems:registry/control_catalog.yaml=ORGANIZATION vs ems:registry/control_scope_registry.yaml=SERVICE; evidence_authority: ems:registry/control_catalog.yaml=Organizational evidence vs ems:registry/control_scope_registry.yaml=Service evidence] | #4 NOT_DEMONSTRATED: ROUTE_NO_ADMITTED_RULES_FILE [hayes-verify:registry/infrastructure_cloud_rules.json: no on-disk match for path; published rules-file set derived at run time: []] | #5 FAILED: REGISTRY_DECLARES_UNSUPPORTED [hayes-verify:registry/wave2d_evaluator_registry_v1_5.json=implementation_state='PLANNED_HYBRID'] | #6 NOT_DEMONSTRATED: TARGET_CLASS_UNDEFINED [no demo target class is defined; Phase 17 (TGT-01) writes target criteria only] | #7 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.infrastructure_cloud] | #8 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.infrastructure_cloud] | #9 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.infrastructure_cloud] | #10 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.infrastructure_cloud]": 1,
+        "#2 NOT_DEMONSTRATED: APPLICABILITY_CLASSIFICATION_PROVISIONAL, APPLICABILITY_AUTHORITY_ARCHIVE_SCOPED, APPLICABILITY_REQUIRES_TARGET_CLASSIFICATION [ems:registry/control_catalog.yaml=classification_status='PROVISIONAL'; ems:registry/archive_assessment_applicability_authority.json=assessment_semantics='CURRENT_POLICY_AGAINST_HISTORICAL_SNAPSHOT', authority_id='EMS-AA3-ARCHIVE-APPLICABILITY-AUTHORITY-1.0.0'; ems:registry/archive_assessment_applicability_authority.json=classification_unknown_treatment='APPLICABILITY_UNRESOLVED'] | #4 NOT_DEMONSTRATED: ROUTE_NO_ADMITTED_RULES_FILE [hayes-verify:registry/human_judgment_rules.json: no on-disk match for path; published rules-file set derived at run time: []] | #5 FAILED: REGISTRY_DECLARES_UNSUPPORTED [hayes-verify:registry/wave2d_evaluator_registry_v1_5.json=implementation_state='HUMAN_EVIDENCE_REQUIRED'] | #6 NOT_DEMONSTRATED: TARGET_CLASS_UNDEFINED [no demo target class is defined; Phase 17 (TGT-01) writes target criteria only] | #7 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.human_judgment] | #8 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.human_judgment] | #9 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.human_judgment] | #10 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.human_judgment]": 4,
+        "#2 NOT_DEMONSTRATED: APPLICABILITY_CLASSIFICATION_PROVISIONAL, APPLICABILITY_AUTHORITY_ARCHIVE_SCOPED, APPLICABILITY_REQUIRES_TARGET_CLASSIFICATION [ems:registry/control_catalog.yaml=classification_status='PROVISIONAL'; ems:registry/archive_assessment_applicability_authority.json=assessment_semantics='CURRENT_POLICY_AGAINST_HISTORICAL_SNAPSHOT', authority_id='EMS-AA3-ARCHIVE-APPLICABILITY-AUTHORITY-1.0.0'; ems:registry/archive_assessment_applicability_authority.json=classification_unknown_treatment='APPLICABILITY_UNRESOLVED'] | #4 NOT_DEMONSTRATED: ROUTE_NO_ADMITTED_RULES_FILE [hayes-verify:registry/github_branch_policy_rules.json: AUTHORITY_REFUSED_CANDIDATE_SOURCE: registry/github_branch_policy_rules.json; published rules-file set derived at run time: []] | #5 NOT_DEMONSTRATED: REGISTRY_HEADER_CONTRADICTS_ROWS, EVALUATOR_CODE_NOT_ADMITTED [hayes-verify:registry/wave2d_evaluator_registry_v1_5.json: implementation_state_counts.IMPLEMENTED header=3 rows=24; hayes-verify:src/hayes_verify/evaluator_registry.py: AUTHORITY_REFUSED_CANDIDATE_SOURCE: src/hayes_verify/evaluator_registry.py; hayes-verify:src/hayes_verify/evaluator_families/__init__.py: AUTHORITY_REFUSED_CANDIDATE_SOURCE: src/hayes_verify/evaluator_families/__init__.py; hayes-verify:src/hayes_verify/evaluator_families/github_branch_policy.py: AUTHORITY_REFUSED_CANDIDATE_SOURCE: src/hayes_verify/evaluator_families/github_branch_policy.py] | #6 NOT_DEMONSTRATED: TARGET_CLASS_UNDEFINED [no demo target class is defined; Phase 17 (TGT-01) writes target criteria only] | #7 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.github_branch_policy] | #8 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.github_branch_policy] | #9 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.github_branch_policy] | #10 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.github_branch_policy]": 4,
+        "#2 NOT_DEMONSTRATED: APPLICABILITY_CLASSIFICATION_PROVISIONAL, APPLICABILITY_AUTHORITY_ARCHIVE_SCOPED, APPLICABILITY_REQUIRES_TARGET_CLASSIFICATION [ems:registry/control_catalog.yaml=classification_status='PROVISIONAL'; ems:registry/archive_assessment_applicability_authority.json=assessment_semantics='CURRENT_POLICY_AGAINST_HISTORICAL_SNAPSHOT', authority_id='EMS-AA3-ARCHIVE-APPLICABILITY-AUTHORITY-1.0.0'; ems:registry/archive_assessment_applicability_authority.json=classification_unknown_treatment='APPLICABILITY_UNRESOLVED'] | #4 NOT_DEMONSTRATED: ROUTE_NO_ADMITTED_RULES_FILE [hayes-verify:registry/repository_filesystem_rules.json: AUTHORITY_REFUSED_CANDIDATE_SOURCE: registry/repository_filesystem_rules.json; published rules-file set derived at run time: []] | #5 NOT_DEMONSTRATED: REGISTRY_HEADER_CONTRADICTS_ROWS, EVALUATOR_CODE_NOT_ADMITTED [hayes-verify:registry/wave2d_evaluator_registry_v1_5.json: implementation_state_counts.IMPLEMENTED header=3 rows=24; hayes-verify:src/hayes_verify/evaluator_registry.py: AUTHORITY_REFUSED_CANDIDATE_SOURCE: src/hayes_verify/evaluator_registry.py; hayes-verify:src/hayes_verify/evaluator_families/__init__.py: AUTHORITY_REFUSED_CANDIDATE_SOURCE: src/hayes_verify/evaluator_families/__init__.py; hayes-verify:src/hayes_verify/evaluator_families/repository_filesystem.py: AUTHORITY_REFUSED_CANDIDATE_SOURCE: src/hayes_verify/evaluator_families/repository_filesystem.py] | #6 NOT_DEMONSTRATED: TARGET_CLASS_UNDEFINED [no demo target class is defined; Phase 17 (TGT-01) writes target criteria only] | #7 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.repository_filesystem] | #8 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.repository_filesystem] | #9 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.repository_filesystem] | #10 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.repository_filesystem]": 8,
+        "#2 NOT_DEMONSTRATED: APPLICABILITY_CLASSIFICATION_PROVISIONAL, APPLICABILITY_AUTHORITY_ARCHIVE_SCOPED, APPLICABILITY_REQUIRES_TARGET_CLASSIFICATION [ems:registry/control_catalog.yaml=classification_status='PROVISIONAL'; ems:registry/archive_assessment_applicability_authority.json=assessment_semantics='CURRENT_POLICY_AGAINST_HISTORICAL_SNAPSHOT', authority_id='EMS-AA3-ARCHIVE-APPLICABILITY-AUTHORITY-1.0.0'; ems:registry/archive_assessment_applicability_authority.json=classification_unknown_treatment='APPLICABILITY_UNRESOLVED'] | #4 NOT_DEMONSTRATED: ROUTE_NO_ADMITTED_RULES_FILE [hayes-verify:registry/github_workflow_ci_rules.json: AUTHORITY_REFUSED_CANDIDATE_SOURCE: registry/github_workflow_ci_rules.json; published rules-file set derived at run time: []] | #5 NOT_DEMONSTRATED: REGISTRY_HEADER_CONTRADICTS_ROWS, EVALUATOR_CODE_NOT_ADMITTED [hayes-verify:registry/wave2d_evaluator_registry_v1_5.json: implementation_state_counts.IMPLEMENTED header=3 rows=24; hayes-verify:src/hayes_verify/evaluator_registry.py: AUTHORITY_REFUSED_CANDIDATE_SOURCE: src/hayes_verify/evaluator_registry.py; hayes-verify:src/hayes_verify/evaluator_families/__init__.py: AUTHORITY_REFUSED_CANDIDATE_SOURCE: src/hayes_verify/evaluator_families/__init__.py; hayes-verify:src/hayes_verify/evaluator_families/github_workflow_ci.py: AUTHORITY_REFUSED_CANDIDATE_SOURCE: src/hayes_verify/evaluator_families/github_workflow_ci.py] | #6 NOT_DEMONSTRATED: TARGET_CLASS_UNDEFINED [no demo target class is defined; Phase 17 (TGT-01) writes target criteria only] | #7 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.github_workflow_ci] | #8 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.github_workflow_ci] | #9 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.github_workflow_ci] | #10 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.github_workflow_ci]": 4,
+        "#2 NOT_DEMONSTRATED: APPLICABILITY_CLASSIFICATION_PROVISIONAL, APPLICABILITY_AUTHORITY_ARCHIVE_SCOPED, APPLICABILITY_REQUIRES_TARGET_CLASSIFICATION [ems:registry/control_catalog.yaml=classification_status='PROVISIONAL'; ems:registry/archive_assessment_applicability_authority.json=assessment_semantics='CURRENT_POLICY_AGAINST_HISTORICAL_SNAPSHOT', authority_id='EMS-AA3-ARCHIVE-APPLICABILITY-AUTHORITY-1.0.0'; ems:registry/archive_assessment_applicability_authority.json=classification_unknown_treatment='APPLICABILITY_UNRESOLVED'] | #3 FAILED: EVIDENCE_AUTHORITY_SOURCES_DISAGREE [scope: ems:registry/control_catalog.yaml=REPOSITORY vs ems:registry/control_scope_registry.yaml=EMS; evidence_authority: ems:registry/control_catalog.yaml=Repository evidence vs ems:registry/control_scope_registry.yaml=EMS evidence] | #4 NOT_DEMONSTRATED: ROUTE_NO_ADMITTED_RULES_FILE [hayes-verify:registry/documentation_governance_rules.json: AUTHORITY_REFUSED_CANDIDATE_SOURCE: registry/documentation_governance_rules.json; published rules-file set derived at run time: []] | #5 FAILED: REGISTRY_DECLARES_UNSUPPORTED [hayes-verify:registry/wave2d_evaluator_registry_v1_5.json=implementation_state='PLANNED_AUTOMATED'] | #6 NOT_DEMONSTRATED: TARGET_CLASS_UNDEFINED [no demo target class is defined; Phase 17 (TGT-01) writes target criteria only] | #7 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.documentation_governance] | #8 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.documentation_governance] | #9 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.documentation_governance] | #10 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.documentation_governance]": 1,
+        "#2 NOT_DEMONSTRATED: APPLICABILITY_CLASSIFICATION_PROVISIONAL, APPLICABILITY_AUTHORITY_ARCHIVE_SCOPED, APPLICABILITY_REQUIRES_TARGET_CLASSIFICATION [ems:registry/control_catalog.yaml=classification_status='PROVISIONAL'; ems:registry/archive_assessment_applicability_authority.json=assessment_semantics='CURRENT_POLICY_AGAINST_HISTORICAL_SNAPSHOT', authority_id='EMS-AA3-ARCHIVE-APPLICABILITY-AUTHORITY-1.0.0'; ems:registry/archive_assessment_applicability_authority.json=classification_unknown_treatment='APPLICABILITY_UNRESOLVED'] | #4 NOT_DEMONSTRATED: ROUTE_NO_ADMITTED_RULES_FILE [hayes-verify:registry/github_security_configuration_rules.json: no on-disk match for path; published rules-file set derived at run time: []] | #5 NOT_DEMONSTRATED: REGISTRY_HEADER_CONTRADICTS_ROWS, EVALUATOR_CODE_NOT_ADMITTED [hayes-verify:registry/wave2d_evaluator_registry_v1_5.json: implementation_state_counts.IMPLEMENTED header=3 rows=24; hayes-verify:src/hayes_verify/evaluator_registry.py: AUTHORITY_REFUSED_CANDIDATE_SOURCE: src/hayes_verify/evaluator_registry.py; hayes-verify:src/hayes_verify/evaluator_families/__init__.py: AUTHORITY_REFUSED_CANDIDATE_SOURCE: src/hayes_verify/evaluator_families/__init__.py; hayes-verify:src/hayes_verify/evaluator_families/github_security_configuration.py: AUTHORITY_REFUSED_CANDIDATE_SOURCE: src/hayes_verify/evaluator_families/github_security_configuration.py] | #6 NOT_DEMONSTRATED: TARGET_CLASS_UNDEFINED [no demo target class is defined; Phase 17 (TGT-01) writes target criteria only] | #7 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.github_security_configuration] | #8 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.github_security_configuration] | #9 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.github_security_configuration] | #10 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.github_security_configuration]": 1,
+        "#2 NOT_DEMONSTRATED: APPLICABILITY_CLASSIFICATION_PROVISIONAL, APPLICABILITY_AUTHORITY_ARCHIVE_SCOPED, APPLICABILITY_REQUIRES_TARGET_CLASSIFICATION [ems:registry/control_catalog.yaml=classification_status='PROVISIONAL'; ems:registry/archive_assessment_applicability_authority.json=assessment_semantics='CURRENT_POLICY_AGAINST_HISTORICAL_SNAPSHOT', authority_id='EMS-AA3-ARCHIVE-APPLICABILITY-AUTHORITY-1.0.0'; ems:registry/archive_assessment_applicability_authority.json=classification_unknown_treatment='APPLICABILITY_UNRESOLVED'] | #4 NOT_DEMONSTRATED: ROUTE_NO_ADMITTED_RULES_FILE [hayes-verify:registry/dependency_supply_chain_rules.json: AUTHORITY_REFUSED_CANDIDATE_SOURCE: registry/dependency_supply_chain_rules.json; published rules-file set derived at run time: []] | #5 NOT_DEMONSTRATED: REGISTRY_HEADER_CONTRADICTS_ROWS, EVALUATOR_CODE_NOT_ADMITTED [hayes-verify:registry/wave2d_evaluator_registry_v1_5.json: implementation_state_counts.IMPLEMENTED header=3 rows=24; hayes-verify:src/hayes_verify/evaluator_registry.py: AUTHORITY_REFUSED_CANDIDATE_SOURCE: src/hayes_verify/evaluator_registry.py; hayes-verify:src/hayes_verify/evaluator_families/__init__.py: AUTHORITY_REFUSED_CANDIDATE_SOURCE: src/hayes_verify/evaluator_families/__init__.py; hayes-verify:src/hayes_verify/evaluator_families/dependency_supply_chain.py: AUTHORITY_REFUSED_CANDIDATE_SOURCE: src/hayes_verify/evaluator_families/dependency_supply_chain.py] | #6 NOT_DEMONSTRATED: TARGET_CLASS_UNDEFINED [no demo target class is defined; Phase 17 (TGT-01) writes target criteria only] | #7 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.dependency_supply_chain] | #8 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.dependency_supply_chain] | #9 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.dependency_supply_chain] | #10 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.dependency_supply_chain]": 3,
+        "#2 NOT_DEMONSTRATED: APPLICABILITY_CLASSIFICATION_PROVISIONAL, APPLICABILITY_AUTHORITY_ARCHIVE_SCOPED, APPLICABILITY_REQUIRES_TARGET_CLASSIFICATION [ems:registry/control_catalog.yaml=classification_status='PROVISIONAL'; ems:registry/archive_assessment_applicability_authority.json=assessment_semantics='CURRENT_POLICY_AGAINST_HISTORICAL_SNAPSHOT', authority_id='EMS-AA3-ARCHIVE-APPLICABILITY-AUTHORITY-1.0.0'; ems:registry/archive_assessment_applicability_authority.json=classification_unknown_treatment='APPLICABILITY_UNRESOLVED'] | #4 NOT_DEMONSTRATED: ROUTE_NO_ADMITTED_RULES_FILE [hayes-verify:registry/github_security_monitoring_rules.json: AUTHORITY_REFUSED_CANDIDATE_SOURCE: registry/github_security_monitoring_rules.json; published rules-file set derived at run time: []] | #5 NOT_DEMONSTRATED: REGISTRY_HEADER_CONTRADICTS_ROWS, EVALUATOR_CODE_NOT_ADMITTED [hayes-verify:registry/wave2d_evaluator_registry_v1_5.json: implementation_state_counts.IMPLEMENTED header=3 rows=24; hayes-verify:src/hayes_verify/evaluator_registry.py: AUTHORITY_REFUSED_CANDIDATE_SOURCE: src/hayes_verify/evaluator_registry.py; hayes-verify:src/hayes_verify/evaluator_families/__init__.py: AUTHORITY_REFUSED_CANDIDATE_SOURCE: src/hayes_verify/evaluator_families/__init__.py; hayes-verify:src/hayes_verify/evaluator_families/github_security_monitoring.py: AUTHORITY_REFUSED_CANDIDATE_SOURCE: src/hayes_verify/evaluator_families/github_security_monitoring.py] | #6 NOT_DEMONSTRATED: TARGET_CLASS_UNDEFINED [no demo target class is defined; Phase 17 (TGT-01) writes target criteria only] | #7 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.github_security_monitoring] | #8 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.github_security_monitoring] | #9 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.github_security_monitoring] | #10 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.github_security_monitoring]": 1,
+        "#2 NOT_DEMONSTRATED: APPLICABILITY_CLASSIFICATION_PROVISIONAL, APPLICABILITY_AUTHORITY_ARCHIVE_SCOPED, APPLICABILITY_REQUIRES_TARGET_CLASSIFICATION [ems:registry/control_catalog.yaml=classification_status='PROVISIONAL'; ems:registry/archive_assessment_applicability_authority.json=assessment_semantics='CURRENT_POLICY_AGAINST_HISTORICAL_SNAPSHOT', authority_id='EMS-AA3-ARCHIVE-APPLICABILITY-AUTHORITY-1.0.0'; ems:registry/archive_assessment_applicability_authority.json=classification_unknown_treatment='APPLICABILITY_UNRESOLVED'] | #4 NOT_DEMONSTRATED: ROUTE_NO_ADMITTED_RULES_FILE [hayes-verify:registry/dependency_supply_chain_rules.json: AUTHORITY_REFUSED_CANDIDATE_SOURCE: registry/dependency_supply_chain_rules.json; published rules-file set derived at run time: []] | #5 FAILED: REGISTRY_DECLARES_UNSUPPORTED [hayes-verify:registry/wave2d_evaluator_registry_v1_5.json=implementation_state='PLANNED_HYBRID'] | #6 NOT_DEMONSTRATED: TARGET_CLASS_UNDEFINED [no demo target class is defined; Phase 17 (TGT-01) writes target criteria only] | #7 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.dependency_supply_chain] | #8 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.dependency_supply_chain] | #9 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.dependency_supply_chain] | #10 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.dependency_supply_chain]": 1,
+        "#2 NOT_DEMONSTRATED: APPLICABILITY_CLASSIFICATION_PROVISIONAL, APPLICABILITY_AUTHORITY_ARCHIVE_SCOPED, APPLICABILITY_REQUIRES_TARGET_CLASSIFICATION [ems:registry/control_catalog.yaml=classification_status='PROVISIONAL'; ems:registry/archive_assessment_applicability_authority.json=assessment_semantics='CURRENT_POLICY_AGAINST_HISTORICAL_SNAPSHOT', authority_id='EMS-AA3-ARCHIVE-APPLICABILITY-AUTHORITY-1.0.0'; ems:registry/archive_assessment_applicability_authority.json=classification_unknown_treatment='APPLICABILITY_UNRESOLVED'] | #4 NOT_DEMONSTRATED: ROUTE_NO_ADMITTED_RULES_FILE [hayes-verify:registry/test_quality_rules.json: AUTHORITY_REFUSED_CANDIDATE_SOURCE: registry/test_quality_rules.json; published rules-file set derived at run time: []] | #5 FAILED: REGISTRY_DECLARES_UNSUPPORTED [hayes-verify:registry/wave2d_evaluator_registry_v1_5.json=implementation_state='PLANNED_AUTOMATED'] | #6 NOT_DEMONSTRATED: TARGET_CLASS_UNDEFINED [no demo target class is defined; Phase 17 (TGT-01) writes target criteria only] | #7 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.test_quality] | #8 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.test_quality] | #9 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.test_quality] | #10 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.test_quality]": 7,
+        "#2 NOT_DEMONSTRATED: APPLICABILITY_CLASSIFICATION_PROVISIONAL, APPLICABILITY_AUTHORITY_ARCHIVE_SCOPED, APPLICABILITY_REQUIRES_TARGET_CLASSIFICATION [ems:registry/control_catalog.yaml=classification_status='PROVISIONAL'; ems:registry/archive_assessment_applicability_authority.json=assessment_semantics='CURRENT_POLICY_AGAINST_HISTORICAL_SNAPSHOT', authority_id='EMS-AA3-ARCHIVE-APPLICABILITY-AUTHORITY-1.0.0'; ems:registry/archive_assessment_applicability_authority.json=classification_unknown_treatment='APPLICABILITY_UNRESOLVED'] | #4 NOT_DEMONSTRATED: ROUTE_NO_ADMITTED_RULES_FILE [hayes-verify:registry/release_integrity_rules.json: AUTHORITY_REFUSED_CANDIDATE_SOURCE: registry/release_integrity_rules.json; published rules-file set derived at run time: []] | #5 FAILED: REGISTRY_DECLARES_UNSUPPORTED [hayes-verify:registry/wave2d_evaluator_registry_v1_5.json=implementation_state='PLANNED_AUTOMATED'] | #6 NOT_DEMONSTRATED: TARGET_CLASS_UNDEFINED [no demo target class is defined; Phase 17 (TGT-01) writes target criteria only] | #7 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.release_integrity] | #8 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.release_integrity] | #9 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.release_integrity] | #10 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.release_integrity]": 6,
+        "#2 NOT_DEMONSTRATED: APPLICABILITY_CLASSIFICATION_PROVISIONAL, APPLICABILITY_AUTHORITY_ARCHIVE_SCOPED, APPLICABILITY_REQUIRES_TARGET_CLASSIFICATION [ems:registry/control_catalog.yaml=classification_status='PROVISIONAL'; ems:registry/archive_assessment_applicability_authority.json=assessment_semantics='CURRENT_POLICY_AGAINST_HISTORICAL_SNAPSHOT', authority_id='EMS-AA3-ARCHIVE-APPLICABILITY-AUTHORITY-1.0.0'; ems:registry/archive_assessment_applicability_authority.json=classification_unknown_treatment='APPLICABILITY_UNRESOLVED'] | #4 NOT_DEMONSTRATED: ROUTE_NO_ADMITTED_RULES_FILE [hayes-verify:registry/infrastructure_cloud_rules.json: no on-disk match for path; published rules-file set derived at run time: []] | #5 FAILED: REGISTRY_DECLARES_UNSUPPORTED [hayes-verify:registry/wave2d_evaluator_registry_v1_5.json=implementation_state='PLANNED_HYBRID'] | #6 NOT_DEMONSTRATED: TARGET_CLASS_UNDEFINED [no demo target class is defined; Phase 17 (TGT-01) writes target criteria only] | #7 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.infrastructure_cloud] | #8 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.infrastructure_cloud] | #9 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.infrastructure_cloud] | #10 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.infrastructure_cloud]": 9,
+        "#2 NOT_DEMONSTRATED: APPLICABILITY_CLASSIFICATION_PROVISIONAL, APPLICABILITY_AUTHORITY_ARCHIVE_SCOPED, APPLICABILITY_REQUIRES_TARGET_CLASSIFICATION [ems:registry/control_catalog.yaml=classification_status='PROVISIONAL'; ems:registry/archive_assessment_applicability_authority.json=assessment_semantics='CURRENT_POLICY_AGAINST_HISTORICAL_SNAPSHOT', authority_id='EMS-AA3-ARCHIVE-APPLICABILITY-AUTHORITY-1.0.0'; ems:registry/archive_assessment_applicability_authority.json=classification_unknown_treatment='APPLICABILITY_UNRESOLVED'] | #4 NOT_DEMONSTRATED: ROUTE_NO_ADMITTED_RULES_FILE [hayes-verify:registry/management_operational_rules.json: no on-disk match for path; published rules-file set derived at run time: []] | #5 FAILED: REGISTRY_DECLARES_UNSUPPORTED [hayes-verify:registry/wave2d_evaluator_registry_v1_5.json=implementation_state='PLANNED_HYBRID'] | #6 NOT_DEMONSTRATED: TARGET_CLASS_UNDEFINED [no demo target class is defined; Phase 17 (TGT-01) writes target criteria only] | #7 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.management_operational] | #8 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.management_operational] | #9 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.management_operational] | #10 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.management_operational]": 10,
+        "#2 NOT_DEMONSTRATED: APPLICABILITY_CLASSIFICATION_PROVISIONAL, APPLICABILITY_AUTHORITY_ARCHIVE_SCOPED, APPLICABILITY_REQUIRES_TARGET_CLASSIFICATION [ems:registry/control_catalog.yaml=classification_status='PROVISIONAL'; ems:registry/archive_assessment_applicability_authority.json=assessment_semantics='CURRENT_POLICY_AGAINST_HISTORICAL_SNAPSHOT', authority_id='EMS-AA3-ARCHIVE-APPLICABILITY-AUTHORITY-1.0.0'; ems:registry/archive_assessment_applicability_authority.json=classification_unknown_treatment='APPLICABILITY_UNRESOLVED'] | #3 FAILED: EVIDENCE_AUTHORITY_SOURCES_DISAGREE [scope: ems:registry/control_catalog.yaml=ORGANIZATION vs ems:registry/control_scope_registry.yaml=PLATFORM; evidence_authority: ems:registry/control_catalog.yaml=Organizational evidence vs ems:registry/control_scope_registry.yaml=Platform evidence] | #4 NOT_DEMONSTRATED: ROUTE_NO_ADMITTED_RULES_FILE [hayes-verify:registry/github_workflow_ci_rules.json: AUTHORITY_REFUSED_CANDIDATE_SOURCE: registry/github_workflow_ci_rules.json; published rules-file set derived at run time: []] | #5 NOT_DEMONSTRATED: REGISTRY_HEADER_CONTRADICTS_ROWS, EVALUATOR_CODE_NOT_ADMITTED [hayes-verify:registry/wave2d_evaluator_registry_v1_5.json: implementation_state_counts.IMPLEMENTED header=3 rows=24; hayes-verify:src/hayes_verify/evaluator_registry.py: AUTHORITY_REFUSED_CANDIDATE_SOURCE: src/hayes_verify/evaluator_registry.py; hayes-verify:src/hayes_verify/evaluator_families/__init__.py: AUTHORITY_REFUSED_CANDIDATE_SOURCE: src/hayes_verify/evaluator_families/__init__.py; hayes-verify:src/hayes_verify/evaluator_families/github_workflow_ci.py: AUTHORITY_REFUSED_CANDIDATE_SOURCE: src/hayes_verify/evaluator_families/github_workflow_ci.py] | #6 NOT_DEMONSTRATED: TARGET_CLASS_UNDEFINED [no demo target class is defined; Phase 17 (TGT-01) writes target criteria only] | #7 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.github_workflow_ci] | #8 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.github_workflow_ci] | #9 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.github_workflow_ci] | #10 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.github_workflow_ci]": 2,
+        "#2 NOT_DEMONSTRATED: APPLICABILITY_CLASSIFICATION_PROVISIONAL, APPLICABILITY_AUTHORITY_ARCHIVE_SCOPED, APPLICABILITY_REQUIRES_TARGET_CLASSIFICATION [ems:registry/control_catalog.yaml=classification_status='PROVISIONAL'; ems:registry/archive_assessment_applicability_authority.json=assessment_semantics='CURRENT_POLICY_AGAINST_HISTORICAL_SNAPSHOT', authority_id='EMS-AA3-ARCHIVE-APPLICABILITY-AUTHORITY-1.0.0'; ems:registry/archive_assessment_applicability_authority.json=classification_unknown_treatment='APPLICABILITY_UNRESOLVED'] | #3 FAILED: EVIDENCE_AUTHORITY_SOURCES_DISAGREE [scope: ems:registry/control_catalog.yaml=ORGANIZATION vs ems:registry/control_scope_registry.yaml=PLATFORM; evidence_authority: ems:registry/control_catalog.yaml=Organizational evidence vs ems:registry/control_scope_registry.yaml=Platform evidence] | #4 NOT_DEMONSTRATED: ROUTE_NO_ADMITTED_RULES_FILE [hayes-verify:registry/infrastructure_cloud_rules.json: no on-disk match for path; published rules-file set derived at run time: []] | #5 FAILED: REGISTRY_DECLARES_UNSUPPORTED [hayes-verify:registry/wave2d_evaluator_registry_v1_5.json=implementation_state='PLANNED_HYBRID'] | #6 NOT_DEMONSTRATED: TARGET_CLASS_UNDEFINED [no demo target class is defined; Phase 17 (TGT-01) writes target criteria only] | #7 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.infrastructure_cloud] | #8 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.infrastructure_cloud] | #9 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.infrastructure_cloud] | #10 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.infrastructure_cloud]": 1,
+        "#2 NOT_DEMONSTRATED: APPLICABILITY_CLASSIFICATION_PROVISIONAL, APPLICABILITY_AUTHORITY_ARCHIVE_SCOPED, APPLICABILITY_REQUIRES_TARGET_CLASSIFICATION [ems:registry/control_catalog.yaml=classification_status='PROVISIONAL'; ems:registry/archive_assessment_applicability_authority.json=assessment_semantics='CURRENT_POLICY_AGAINST_HISTORICAL_SNAPSHOT', authority_id='EMS-AA3-ARCHIVE-APPLICABILITY-AUTHORITY-1.0.0'; ems:registry/archive_assessment_applicability_authority.json=classification_unknown_treatment='APPLICABILITY_UNRESOLVED'] | #3 FAILED: EVIDENCE_AUTHORITY_SOURCES_DISAGREE [scope: ems:registry/control_catalog.yaml=ORGANIZATION vs ems:registry/control_scope_registry.yaml=PLATFORM; evidence_authority: ems:registry/control_catalog.yaml=Organizational evidence vs ems:registry/control_scope_registry.yaml=Platform evidence] | #4 NOT_DEMONSTRATED: ROUTE_NO_ADMITTED_RULES_FILE [hayes-verify:registry/documentation_governance_rules.json: AUTHORITY_REFUSED_CANDIDATE_SOURCE: registry/documentation_governance_rules.json; published rules-file set derived at run time: []] | #5 FAILED: REGISTRY_DECLARES_UNSUPPORTED [hayes-verify:registry/wave2d_evaluator_registry_v1_5.json=implementation_state='PLANNED_AUTOMATED'] | #6 NOT_DEMONSTRATED: TARGET_CLASS_UNDEFINED [no demo target class is defined; Phase 17 (TGT-01) writes target criteria only] | #7 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.documentation_governance] | #8 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.documentation_governance] | #9 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.documentation_governance] | #10 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.documentation_governance]": 1,
+        "#2 NOT_DEMONSTRATED: APPLICABILITY_CLASSIFICATION_PROVISIONAL, APPLICABILITY_AUTHORITY_ARCHIVE_SCOPED, APPLICABILITY_REQUIRES_TARGET_CLASSIFICATION [ems:registry/control_catalog.yaml=classification_status='PROVISIONAL'; ems:registry/archive_assessment_applicability_authority.json=assessment_semantics='CURRENT_POLICY_AGAINST_HISTORICAL_SNAPSHOT', authority_id='EMS-AA3-ARCHIVE-APPLICABILITY-AUTHORITY-1.0.0'; ems:registry/archive_assessment_applicability_authority.json=classification_unknown_treatment='APPLICABILITY_UNRESOLVED'] | #3 FAILED: EVIDENCE_AUTHORITY_SOURCES_DISAGREE [scope: ems:registry/control_catalog.yaml=ORGANIZATION vs ems:registry/control_scope_registry.yaml=PLATFORM; evidence_authority: ems:registry/control_catalog.yaml=Organizational evidence vs ems:registry/control_scope_registry.yaml=Platform evidence] | #4 NOT_DEMONSTRATED: ROUTE_NO_ADMITTED_RULES_FILE [hayes-verify:registry/infrastructure_cloud_rules.json: no on-disk match for path; published rules-file set derived at run time: []] | #5 FAILED: REGISTRY_DECLARES_UNSUPPORTED [hayes-verify:registry/wave2d_evaluator_registry_v1_5.json=implementation_state='PLANNED_AUTOMATED'] | #6 NOT_DEMONSTRATED: TARGET_CLASS_UNDEFINED [no demo target class is defined; Phase 17 (TGT-01) writes target criteria only] | #7 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.infrastructure_cloud] | #8 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.infrastructure_cloud] | #9 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.infrastructure_cloud] | #10 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.infrastructure_cloud]": 1,
+        "#2 NOT_DEMONSTRATED: APPLICABILITY_CLASSIFICATION_PROVISIONAL, APPLICABILITY_AUTHORITY_ARCHIVE_SCOPED, APPLICABILITY_REQUIRES_TARGET_CLASSIFICATION [ems:registry/control_catalog.yaml=classification_status='PROVISIONAL'; ems:registry/archive_assessment_applicability_authority.json=assessment_semantics='CURRENT_POLICY_AGAINST_HISTORICAL_SNAPSHOT', authority_id='EMS-AA3-ARCHIVE-APPLICABILITY-AUTHORITY-1.0.0'; ems:registry/archive_assessment_applicability_authority.json=classification_unknown_treatment='APPLICABILITY_UNRESOLVED'] | #3 FAILED: EVIDENCE_AUTHORITY_SOURCES_DISAGREE [scope: ems:registry/control_catalog.yaml=ORGANIZATION vs ems:registry/control_scope_registry.yaml=PLATFORM; evidence_authority: ems:registry/control_catalog.yaml=Organizational evidence vs ems:registry/control_scope_registry.yaml=Platform evidence] | #4 NOT_DEMONSTRATED: ROUTE_NO_ADMITTED_RULES_FILE [hayes-verify:registry/test_quality_rules.json: AUTHORITY_REFUSED_CANDIDATE_SOURCE: registry/test_quality_rules.json; published rules-file set derived at run time: []] | #5 FAILED: REGISTRY_DECLARES_UNSUPPORTED [hayes-verify:registry/wave2d_evaluator_registry_v1_5.json=implementation_state='PLANNED_AUTOMATED'] | #6 NOT_DEMONSTRATED: TARGET_CLASS_UNDEFINED [no demo target class is defined; Phase 17 (TGT-01) writes target criteria only] | #7 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.test_quality] | #8 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.test_quality] | #9 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.test_quality] | #10 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.test_quality]": 1,
+        "#2 NOT_DEMONSTRATED: APPLICABILITY_CLASSIFICATION_PROVISIONAL, APPLICABILITY_AUTHORITY_ARCHIVE_SCOPED, APPLICABILITY_REQUIRES_TARGET_CLASSIFICATION [ems:registry/control_catalog.yaml=classification_status='PROVISIONAL'; ems:registry/archive_assessment_applicability_authority.json=assessment_semantics='CURRENT_POLICY_AGAINST_HISTORICAL_SNAPSHOT', authority_id='EMS-AA3-ARCHIVE-APPLICABILITY-AUTHORITY-1.0.0'; ems:registry/archive_assessment_applicability_authority.json=classification_unknown_treatment='APPLICABILITY_UNRESOLVED'] | #4 NOT_DEMONSTRATED: ROUTE_NO_ADMITTED_RULES_FILE [hayes-verify:registry/documentation_governance_rules.json: AUTHORITY_REFUSED_CANDIDATE_SOURCE: registry/documentation_governance_rules.json; published rules-file set derived at run time: []] | #5 FAILED: REGISTRY_DECLARES_UNSUPPORTED [hayes-verify:registry/wave2d_evaluator_registry_v1_5.json=implementation_state='PLANNED_HYBRID'] | #6 NOT_DEMONSTRATED: TARGET_CLASS_UNDEFINED [no demo target class is defined; Phase 17 (TGT-01) writes target criteria only] | #7 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.documentation_governance] | #8 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.documentation_governance] | #9 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.documentation_governance] | #10 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.documentation_governance]": 3,
+        "#2 NOT_DEMONSTRATED: APPLICABILITY_CLASSIFICATION_PROVISIONAL, APPLICABILITY_AUTHORITY_ARCHIVE_SCOPED, APPLICABILITY_REQUIRES_TARGET_CLASSIFICATION [ems:registry/control_catalog.yaml=classification_status='PROVISIONAL'; ems:registry/archive_assessment_applicability_authority.json=assessment_semantics='CURRENT_POLICY_AGAINST_HISTORICAL_SNAPSHOT', authority_id='EMS-AA3-ARCHIVE-APPLICABILITY-AUTHORITY-1.0.0'; ems:registry/archive_assessment_applicability_authority.json=classification_unknown_treatment='APPLICABILITY_UNRESOLVED'] | #4 NOT_DEMONSTRATED: ROUTE_NO_ADMITTED_RULES_FILE [hayes-verify:registry/documentation_governance_rules.json: AUTHORITY_REFUSED_CANDIDATE_SOURCE: registry/documentation_governance_rules.json; published rules-file set derived at run time: []] | #5 FAILED: REGISTRY_DECLARES_UNSUPPORTED [hayes-verify:registry/wave2d_evaluator_registry_v1_5.json=implementation_state='PLANNED_AUTOMATED'] | #6 NOT_DEMONSTRATED: TARGET_CLASS_UNDEFINED [no demo target class is defined; Phase 17 (TGT-01) writes target criteria only] | #7 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.documentation_governance] | #8 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.documentation_governance] | #9 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.documentation_governance] | #10 NOT_DEMONSTRATED: NO_ADMITTED_NAMED_TEST [no admitted test module imports hayes_verify.evaluator_families.documentation_governance]": 5
+      },
+      "human_review_difference_control_ids": [
+        "EMS-CTRL-001"
+      ],
+      "list_lengths": {
+        "demo_eligible_control_ids": 0,
+        "human_review_control_ids": 5,
+        "unsupported_for_demo": 80,
+        "reusable_aa4_components": 5,
+        "runtime_gaps_to_close": 2,
+        "next_specifications": 9,
+        "machine_support_human_review_control_ids": 4
+      }
+    },
     "departures": []
   }
 }

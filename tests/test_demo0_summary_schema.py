@@ -163,3 +163,17 @@ def test_a_review_item_subject_outside_the_declared_vocabulary_is_rejected() -> 
         Draft202012Validator(_SCHEMA).validate(record)
 
 
+def test_a_provenance_entry_with_an_unknown_source_kind_is_rejected() -> None:
+    record = copy.deepcopy(_BASE_RECORD)
+    record["reconciliation_evidence"]["key_provenance"][0]["source_kind"] = "MADE_UP"
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_SCHEMA).validate(record)
+
+
+def test_a_derived_figure_outside_the_declared_members_is_rejected() -> None:
+    record = copy.deepcopy(_BASE_RECORD)
+    record["reconciliation_evidence"]["derived_figures"]["surprise"] = 1
+    with pytest.raises(ValidationError):
+        Draft202012Validator(_SCHEMA).validate(record)
+
+

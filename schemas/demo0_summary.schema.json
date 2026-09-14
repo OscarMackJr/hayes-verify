@@ -1,0 +1,466 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hayes-verify.local/schemas/demo0_summary.schema.json",
+  "title": "DEMO-0 summary (Phase 19 plan 19-01, OUT-03, OUT-04, AUTH-01)",
+  "description": "The section 13 summary plus the section 17 completion block and the section 18 gate record. additionalProperties: false at every object level. next_gate_record's gate_state and RECOMMENDATION_PREPARED.label are const-pinned so no field a ruling could occupy exists structurally (D19-12); every string-typed property under next_gate_record carries const, enum or pattern. Contains neither 'result' nor 'evidence' in its own $id (override 9).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "demo_profile_status",
+    "ems_commit",
+    "hayes_verify_commit",
+    "control_population",
+    "machine_ready_count",
+    "demo_eligible_count",
+    "demo_eligible_control_ids",
+    "human_review_control_ids",
+    "unsupported_for_demo",
+    "reusable_aa4_components",
+    "runtime_gaps_to_close",
+    "generic_cli_demo_ready",
+    "external_target_class",
+    "next_specifications",
+    "machine_support_human_review_control_ids",
+    "hayes_verify_branch",
+    "ems_branch",
+    "ems_latest_tag",
+    "ems_dirty_path_count",
+    "DEMO_0_STATUS",
+    "BLOCKING_REASON",
+    "CONTROL_POPULATION",
+    "DEMO_ELIGIBLE_CONTROL_COUNT",
+    "RUNTIME_GAP_COUNT",
+    "SOURCE_CONTROL_SEMANTICS_CHANGED",
+    "LIVE_ASSESSMENTS_EXECUTED",
+    "EXTERNAL_REPOSITORIES_MODIFIED",
+    "PUSHES",
+    "MERGES",
+    "NEXT_GATE",
+    "next_gate_record",
+    "reconciliation_evidence"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "demo_profile_status": { "enum": ["READY_FOR_SPECIFICATION", "BLOCKED"] },
+    "ems_commit": { "$ref": "#/$defs/commit_sha" },
+    "hayes_verify_commit": { "$ref": "#/$defs/commit_sha" },
+    "control_population": { "type": "integer", "minimum": 0 },
+    "machine_ready_count": { "type": "integer", "minimum": 0 },
+    "demo_eligible_count": { "type": "integer", "minimum": 0 },
+    "demo_eligible_control_ids": { "$ref": "#/$defs/control_id_list" },
+    "human_review_control_ids": { "$ref": "#/$defs/control_id_list" },
+    "unsupported_for_demo": { "$ref": "#/$defs/control_id_list" },
+    "reusable_aa4_components": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/reusable_component" }
+    },
+    "runtime_gaps_to_close": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/runtime_gap" }
+    },
+    "generic_cli_demo_ready": { "type": "boolean" },
+    "external_target_class": { "enum": ["CANDIDATE_DEFINED", "BLOCKED"] },
+    "next_specifications": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/next_specification" }
+    },
+    "machine_support_human_review_control_ids": { "$ref": "#/$defs/control_id_list" },
+    "hayes_verify_branch": { "type": "string", "minLength": 1 },
+    "ems_branch": { "type": "string", "minLength": 1 },
+    "ems_latest_tag": { "type": ["string", "null"] },
+    "ems_dirty_path_count": { "type": ["integer", "null"], "minimum": 0 },
+    "DEMO_0_STATUS": { "enum": ["READY_FOR_SPECIFICATION", "BLOCKED"] },
+    "BLOCKING_REASON": {
+      "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/terminal_blocking_reasons" }]
+    },
+    "CONTROL_POPULATION": { "type": "string", "pattern": "^[0-9]+_OF_[0-9]+$" },
+    "DEMO_ELIGIBLE_CONTROL_COUNT": { "type": "integer", "minimum": 0 },
+    "RUNTIME_GAP_COUNT": { "type": "integer", "minimum": 0 },
+    "SOURCE_CONTROL_SEMANTICS_CHANGED": { "$ref": "#/$defs/counter_value" },
+    "LIVE_ASSESSMENTS_EXECUTED": { "$ref": "#/$defs/counter_value" },
+    "EXTERNAL_REPOSITORIES_MODIFIED": { "$ref": "#/$defs/counter_value" },
+    "PUSHES": { "$ref": "#/$defs/counter_value" },
+    "MERGES": { "$ref": "#/$defs/counter_value" },
+    "NEXT_GATE": { "const": "HUMAN_DEMO_0_RECONCILIATION_REVIEW" },
+    "next_gate_record": { "$ref": "#/$defs/gate_record" },
+    "reconciliation_evidence": { "$ref": "#/$defs/reconciliation_evidence" }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": ["DEMO_0_STATUS"],
+        "properties": { "DEMO_0_STATUS": { "const": "READY_FOR_SPECIFICATION" } }
+      },
+      "then": { "properties": { "BLOCKING_REASON": { "type": "null" } } }
+    },
+    {
+      "if": {
+        "required": ["DEMO_0_STATUS"],
+        "properties": { "DEMO_0_STATUS": { "const": "BLOCKED" } }
+      },
+      "then": {
+        "properties": {
+          "BLOCKING_REASON": {
+            "type": "string",
+            "enum": [
+              "CONTROL_POPULATION_INCOMPLETE",
+              "SOURCE_CONTROL_SEMANTICS_CHANGED_NONZERO",
+              "LIVE_ASSESSMENTS_EXECUTED_NONZERO",
+              "EXTERNAL_REPOSITORIES_MODIFIED_NONZERO",
+              "PUSHES_NONZERO",
+              "MERGES_NONZERO",
+              "SOURCE_CONTROL_SEMANTICS_CHANGED_UNRESOLVED",
+              "LIVE_ASSESSMENTS_EXECUTED_UNRESOLVED",
+              "EXTERNAL_REPOSITORIES_MODIFIED_UNRESOLVED",
+              "PUSHES_UNRESOLVED",
+              "MERGES_UNRESOLVED"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "commit_sha": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "control_id": { "type": "string", "pattern": "^EMS-CTRL-[0-9]{3}$" },
+    "control_id_list": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/control_id" }
+    },
+    "terminal_blocking_reasons": {
+      "type": "string",
+      "enum": [
+        "CONTROL_POPULATION_INCOMPLETE",
+        "SOURCE_CONTROL_SEMANTICS_CHANGED_NONZERO",
+        "LIVE_ASSESSMENTS_EXECUTED_NONZERO",
+        "EXTERNAL_REPOSITORIES_MODIFIED_NONZERO",
+        "PUSHES_NONZERO",
+        "MERGES_NONZERO",
+        "SOURCE_CONTROL_SEMANTICS_CHANGED_UNRESOLVED",
+        "LIVE_ASSESSMENTS_EXECUTED_UNRESOLVED",
+        "EXTERNAL_REPOSITORIES_MODIFIED_UNRESOLVED",
+        "PUSHES_UNRESOLVED",
+        "MERGES_UNRESOLVED"
+      ]
+    },
+    "counter_value": {
+      "oneOf": [{ "type": "integer", "minimum": 0 }, { "const": "UNRESOLVED" }]
+    },
+    "reusable_component": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["spec_item", "spec_phrase", "classification"],
+      "properties": {
+        "spec_item": { "type": "integer", "minimum": 1 },
+        "spec_phrase": { "type": "string", "minLength": 1 },
+        "classification": { "enum": ["REUSE_AS_IS", "GENERALIZE"] }
+      }
+    },
+    "runtime_gap": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["gap_number", "phrase", "status"],
+      "properties": {
+        "gap_number": { "type": "integer", "minimum": 1 },
+        "phrase": { "type": "string", "minLength": 1 },
+        "status": { "enum": ["UNRESOLVED", "PARTIALLY_RESOLVED"] }
+      }
+    },
+    "next_specification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ordinal", "title"],
+      "properties": {
+        "ordinal": { "type": "integer", "minimum": 1 },
+        "title": { "type": "string", "minLength": 1 }
+      }
+    },
+    "command_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["command", "measured_status"],
+      "properties": {
+        "command": { "type": "string", "minLength": 1 },
+        "measured_status": { "enum": ["MATCH", "DIFFERENT"] }
+      }
+    },
+    "counter_evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "counter",
+        "value",
+        "rung",
+        "enforcing_checks",
+        "commands",
+        "limitation",
+        "reason"
+      ],
+      "properties": {
+        "counter": {
+          "enum": [
+            "SOURCE_CONTROL_SEMANTICS_CHANGED",
+            "LIVE_ASSESSMENTS_EXECUTED",
+            "EXTERNAL_REPOSITORIES_MODIFIED",
+            "PUSHES",
+            "MERGES"
+          ]
+        },
+        "value": { "$ref": "#/$defs/counter_value" },
+        "rung": { "enum": [1, 2, 3] },
+        "enforcing_checks": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "commands": { "type": "array", "items": { "$ref": "#/$defs/command_record" } },
+        "limitation": { "type": ["string", "null"] },
+        "reason": { "type": ["string", "null"] }
+      }
+    },
+    "gate_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["gate", "gate_state", "performable_by", "RECOMMENDATION_PREPARED"],
+      "properties": {
+        "gate": { "const": "HUMAN_DEMO_0_RECONCILIATION_REVIEW" },
+        "gate_state": { "const": "REACHED_NOT_PERFORMED" },
+        "performable_by": { "const": "HUMAN_REVIEWER_ONLY" },
+        "RECOMMENDATION_PREPARED": { "$ref": "#/$defs/recommendation_prepared" }
+      }
+    },
+    "recommendation_prepared": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label", "review_items"],
+      "properties": {
+        "label": { "const": "PREPARED_FOR_THE_HUMAN_REVIEWER_NOT_PERFORMED" },
+        "review_items": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/review_item" }
+        }
+      }
+    },
+    "review_item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["item_id", "subject", "evidence"],
+      "properties": {
+        "item_id": { "type": "string", "pattern": "^[a-z]+(-[a-z]+)*$" },
+        "subject": {
+          "enum": [
+            "TERMINAL_STATUS",
+            "CONTROL_POPULATION",
+            "COUNTER_EVIDENCE",
+            "HUMAN_REVIEW_PARTITION",
+            "EMS_IDENTITY_DIVERGENCE",
+            "EMPTY_DEMO_PROFILE",
+            "INPUT_DIGESTS"
+          ]
+        },
+        "evidence": {
+          "type": "string",
+          "pattern": "^generated/demo/demo_0_summary\\.json#/.+$"
+        }
+      }
+    },
+    "hayes_identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["commit", "branch"],
+      "properties": {
+        "commit": { "$ref": "#/$defs/commit_sha" },
+        "branch": { "type": "string", "minLength": 1 }
+      }
+    },
+    "ems_identity_build_time": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "commit",
+        "branch",
+        "latest_tag",
+        "tag_command",
+        "dirty_path_count_raw",
+        "dirty_path_count_filtered",
+        "dirty_path_count_unit",
+        "filtered_path_patterns",
+        "authoritative_dirty_path_count_field",
+        "recorded_pin",
+        "commit_drift_from_pin",
+        "provider_error"
+      ],
+      "properties": {
+        "commit": { "$ref": "#/$defs/commit_sha" },
+        "branch": { "type": "string", "minLength": 1 },
+        "latest_tag": { "type": ["string", "null"] },
+        "tag_command": { "type": "string", "minLength": 1 },
+        "dirty_path_count_raw": { "type": ["integer", "null"], "minimum": 0 },
+        "dirty_path_count_filtered": { "type": ["integer", "null"], "minimum": 0 },
+        "dirty_path_count_unit": { "type": "string", "minLength": 1 },
+        "filtered_path_patterns": { "type": "array", "items": { "type": "string" } },
+        "authoritative_dirty_path_count_field": { "type": "string", "minLength": 1 },
+        "recorded_pin": { "type": ["string", "null"] },
+        "commit_drift_from_pin": { "type": ["boolean", "null"] },
+        "provider_error": { "type": ["string", "null"] }
+      }
+    },
+    "ems_identity_phase_fifteen": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "resolved_commit",
+        "recorded_pin",
+        "commit_drift_from_pin",
+        "branch",
+        "latest_tag",
+        "tag_command",
+        "dirty_path_count_raw",
+        "dirty_path_count_filtered",
+        "dirty_path_count_unit",
+        "filtered_path_patterns",
+        "authoritative_dirty_path_count_field",
+        "provider_error"
+      ],
+      "properties": {
+        "resolved_commit": { "$ref": "#/$defs/commit_sha" },
+        "recorded_pin": { "type": ["string", "null"] },
+        "commit_drift_from_pin": { "type": ["boolean", "null"] },
+        "branch": { "type": "string", "minLength": 1 },
+        "latest_tag": { "type": ["string", "null"] },
+        "tag_command": { "type": "string", "minLength": 1 },
+        "dirty_path_count_raw": { "type": ["integer", "null"], "minimum": 0 },
+        "dirty_path_count_filtered": { "type": ["integer", "null"], "minimum": 0 },
+        "dirty_path_count_unit": { "type": "string", "minLength": 1 },
+        "filtered_path_patterns": { "type": "array", "items": { "type": "string" } },
+        "authoritative_dirty_path_count_field": { "type": "string", "minLength": 1 },
+        "provider_error": { "type": ["string", "null"] }
+      }
+    },
+    "identity_field_comparison": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["build_time", "phase_fifteen", "diverged"],
+      "properties": {
+        "build_time": { "type": ["string", "integer", "null"] },
+        "phase_fifteen": { "type": ["string", "integer", "null"] },
+        "diverged": { "type": "boolean" }
+      }
+    },
+    "ems_identity_comparison": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["commit", "branch", "latest_tag", "dirty_path_count_raw", "dirty_path_count_filtered"],
+      "properties": {
+        "commit": { "$ref": "#/$defs/identity_field_comparison" },
+        "branch": { "$ref": "#/$defs/identity_field_comparison" },
+        "latest_tag": { "$ref": "#/$defs/identity_field_comparison" },
+        "dirty_path_count_raw": { "$ref": "#/$defs/identity_field_comparison" },
+        "dirty_path_count_filtered": { "$ref": "#/$defs/identity_field_comparison" }
+      }
+    },
+    "ems_identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["build_time", "phase_fifteen_record", "comparison"],
+      "properties": {
+        "build_time": { "$ref": "#/$defs/ems_identity_build_time" },
+        "phase_fifteen_record": { "$ref": "#/$defs/ems_identity_phase_fifteen" },
+        "comparison": { "$ref": "#/$defs/ems_identity_comparison" }
+      }
+    },
+    "input_digest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256", "size_bytes"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "size_bytes": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "partition_mapping_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "machine_support_state", "demo_eligible", "list"],
+      "properties": {
+        "key": { "type": "string", "pattern": "^[A-Z_]+\\|(true|false)$" },
+        "machine_support_state": {
+          "enum": [
+            "MACHINE_READY",
+            "PARTIAL",
+            "HUMAN_REVIEW_REQUIRED",
+            "AUTHORITY_GAP",
+            "COLLECTOR_GAP",
+            "EVALUATOR_GAP",
+            "RUNTIME_ROUTE_GAP",
+            "DETECTOR_QUALITY_GAP",
+            "UNSUPPORTED"
+          ]
+        },
+        "demo_eligible": { "type": "boolean" },
+        "list": { "$ref": "#/$defs/control_id_list" }
+      }
+    },
+    "terminal_precedence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ordinal", "reason"],
+      "properties": {
+        "ordinal": { "type": ["integer", "null"], "minimum": 0 },
+        "reason": {
+          "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/terminal_blocking_reasons" }]
+        }
+      }
+    },
+    "reconciliation_evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "built_at_utc",
+        "hayes_identity",
+        "ems_identity",
+        "input_digests",
+        "counter_evidence",
+        "partition_mapping",
+        "terminal_precedence",
+        "volatile_field_pointers",
+        "departures"
+      ],
+      "properties": {
+        "built_at_utc": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+        },
+        "hayes_identity": { "$ref": "#/$defs/hayes_identity" },
+        "ems_identity": { "$ref": "#/$defs/ems_identity" },
+        "input_digests": {
+          "type": "array",
+          "minItems": 7,
+          "maxItems": 7,
+          "items": { "$ref": "#/$defs/input_digest" }
+        },
+        "counter_evidence": {
+          "type": "array",
+          "minItems": 5,
+          "maxItems": 5,
+          "items": { "$ref": "#/$defs/counter_evidence" }
+        },
+        "partition_mapping": {
+          "type": "array",
+          "minItems": 18,
+          "maxItems": 18,
+          "items": { "$ref": "#/$defs/partition_mapping_entry" }
+        },
+        "terminal_precedence": { "$ref": "#/$defs/terminal_precedence" },
+        "volatile_field_pointers": {
+          "type": "array",
+          "minItems": 8,
+          "maxItems": 8,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "departures": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  }
+}

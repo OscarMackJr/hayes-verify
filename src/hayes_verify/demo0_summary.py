@@ -9,6 +9,16 @@ never rules on `HUMAN_DEMO_0_RECONCILIATION_REVIEW`, and never fabricates a valu
 `BLOCKED` (spec section 17). A missing, unparseable or non-object required input is a refusal that
 writes nothing (D19-07) -- the predicate never sees a partial input set.
 
+D19-12's no-ruling guard is two independent surfaces, both enforced before `write_summary` ever
+writes a byte: (1) `SCHEMA_PATH`'s schema has no field a ruling could occupy inside
+`next_gate_record` -- every string-typed property there carries `const`, `enum` or `pattern`
+(`tests/test_demo0_summary_schema.py`); (2) `ruling_vocabulary_hits` walks every string in the
+built record for the declared `RULING_VOCABULARY`, proven non-vacuous by injecting a violation
+before it is trusted on clean data (`.planning/phases/19-outputs-tooling-guarantees-the-terminal-
+gate/19-RED-OBSERVATIONS.md`; `tests/test_demo0_terminal_gate_no_ruling.py`). `write_summary`
+also refuses a record whose `DEMO_0_STATUS`/`BLOCKING_REASON` disagrees with
+`derive_terminal_status` re-applied to its own counters (`_semantic_contradictions`).
+
 Reproduction command (never a bare `python`, T-1-28):
     ./.venv/Scripts/python.exe -m hayes_verify.demo0_summary
 """
@@ -24,6 +34,8 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
+
+from jsonschema import Draft202012Validator
 
 from hayes_verify.demo0_control_support_matrix import (
     HUMAN_REVIEW_REQUIRED,
@@ -53,6 +65,7 @@ _REPOSITORY_ROOT: Final[Path] = Path(__file__).resolve().parents[2]
 DEFAULT_INPUTS_DIR: Final[Path] = _REPOSITORY_ROOT / "generated" / "demo"
 DEFAULT_OUTPUT_PATH: Final[Path] = DEFAULT_INPUTS_DIR / "demo_0_summary.json"
 DEFAULT_EMS_REPOSITORY_ROOT: Final[Path] = _REPOSITORY_ROOT.parent / "ems"
+SCHEMA_PATH: Final[Path] = _REPOSITORY_ROOT / "schemas" / "demo0_summary.schema.json"
 
 EXIT_SUMMARY_INVALID: Final[int] = 3
 EXIT_SUMMARY_REFUSED: Final[int] = 6
@@ -185,8 +198,14 @@ def ems_identity_comparison(build_time: dict, phase_fifteen: dict) -> dict:
 def _ems_identity_for_evidence(identity: dict) -> dict:
     """Drops the raw `dirty_paths` porcelain-line tuple before the identity is embedded in the
     summary -- `demo_0_authority_record.json`'s own `ems` block establishes this precedent
-    (counts are recorded, the raw line list is not)."""
-    return {key: value for key, value in identity.items() if key != "dirty_paths"}
+    (counts are recorded, the raw line list is not). `filtered_path_patterns` is listified: the
+    git reader returns it as a `tuple`, which is a valid JSON array once serialized but is not
+    itself a `list`, so it fails a Python-side schema `type: array` check before serialization
+    ever happens."""
+    result = {key: value for key, value in identity.items() if key != "dirty_paths"}
+    if isinstance(result.get("filtered_path_patterns"), tuple):
+        result["filtered_path_patterns"] = list(result["filtered_path_patterns"])
+    return result
 
 
 # ---------------------------------------------------------------------------------------------
@@ -750,9 +769,135 @@ def build_summary(
     return summary
 
 
+# ---------------------------------------------------------------------------------------------
+# J. Writer guards (D19-12, D19-13, T-19-04): schema validation, cross-field re-derivation, and
+# the ruling-vocabulary sweep -- all three must be empty before a byte is written.
+# ---------------------------------------------------------------------------------------------
+
+
+def _semantic_contradictions(summary: dict) -> list[str]:
+    """Re-derives values already present in `summary` from its own other fields and reports every
+    disagreement -- never silently trusts a field that could have drifted from what produced it."""
+    problems: list[str] = []
+
+    if summary.get("demo_profile_status") != summary.get("DEMO_0_STATUS"):
+        problems.append("demo_profile_status does not equal DEMO_0_STATUS")
+
+    counter_values = {name: summary.get(name) for name in COUNTER_NAMES}
+    try:
+        recomputed = derive_terminal_status(
+            control_population=summary.get("CONTROL_POPULATION"), counters=counter_values
+        )
+    except Demo0SummaryInvalidError as exc:
+        problems.append(f"counters are not re-derivable by derive_terminal_status: {exc}")
+        recomputed = None
+    if recomputed is not None:
+        if summary.get("DEMO_0_STATUS") != recomputed["DEMO_0_STATUS"]:
+            problems.append(
+                "DEMO_0_STATUS disagrees with derive_terminal_status re-applied to its own "
+                "counters"
+            )
+        if summary.get("BLOCKING_REASON") != recomputed["BLOCKING_REASON"]:
+            problems.append(
+                "BLOCKING_REASON disagrees with derive_terminal_status re-applied to its own "
+                "counters"
+            )
+
+    demo_eligible_ids = summary.get("demo_eligible_control_ids") or []
+    if not (
+        summary.get("DEMO_ELIGIBLE_CONTROL_COUNT")
+        == summary.get("demo_eligible_count")
+        == len(demo_eligible_ids)
+    ):
+        problems.append(
+            "DEMO_ELIGIBLE_CONTROL_COUNT, demo_eligible_count and "
+            "len(demo_eligible_control_ids) disagree"
+        )
+
+    runtime_gaps = summary.get("runtime_gaps_to_close") or []
+    if summary.get("RUNTIME_GAP_COUNT") != len(runtime_gaps):
+        problems.append("RUNTIME_GAP_COUNT does not equal len(runtime_gaps_to_close)")
+
+    evidence = (summary.get("reconciliation_evidence") or {}).get("counter_evidence") or []
+    evidence_by_name = {entry.get("counter"): entry.get("value") for entry in evidence}
+    for name in COUNTER_NAMES:
+        if summary.get(name) != evidence_by_name.get(name):
+            problems.append(
+                f"top-level counter {name!r} does not equal its counter_evidence value"
+            )
+
+    gate_record = summary.get("next_gate_record") or {}
+    if summary.get("NEXT_GATE") != gate_record.get("gate"):
+        problems.append("NEXT_GATE does not equal next_gate_record.gate")
+
+    return problems
+
+
+# D19-12: the declared ruling vocabulary -- word-boundary, case-insensitive. A hit anywhere in the
+# committed summary means a ruling was recorded, which this record must never carry.
+RULING_VOCABULARY: Final[tuple[str, ...]] = (
+    "approved",
+    "approve",
+    "rejected",
+    "reject",
+    "accepted",
+    "accept",
+    "ruled",
+    "signed-off",
+    "sign-off",
+)
+_RULING_TERM_PATTERNS: Final[dict[str, re.Pattern[str]]] = {
+    term: re.compile(rf"\b{re.escape(term)}\b", re.IGNORECASE) for term in RULING_VOCABULARY
+}
+
+
+def ruling_vocabulary_hits(record: object) -> list[str]:
+    """Walks every string leaf and every object key reachable from `record`, matching each
+    against `RULING_VOCABULARY` case-insensitively with word boundaries. Returns one
+    `"<json-path>: <term>"` entry per hit -- a fresh recursion, not a copy of any other module's
+    walker, per this task's own instruction."""
+    hits: list[str] = []
+
+    def _check(text: str, path: str) -> None:
+        for term in RULING_VOCABULARY:
+            if _RULING_TERM_PATTERNS[term].search(text):
+                hits.append(f"{path}: {term}")
+
+    def _walk(node: object, path: str) -> None:
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if isinstance(key, str):
+                    _check(key, f"{path}.<key:{key}>")
+                _walk(value, f"{path}.{key}")
+        elif isinstance(node, list):
+            for index, value in enumerate(node):
+                _walk(value, f"{path}[{index}]")
+        elif isinstance(node, str):
+            _check(node, path)
+
+    _walk(record, "$")
+    return hits
+
+
 def write_summary(summary: dict, *, output_path: Path) -> None:
-    """Atomic `.tmp` write plus `os.replace`, unlink on failure -- this module family's standard
-    writer shape."""
+    """Runs, in order, schema validation against `SCHEMA_PATH`, `_semantic_contradictions`, and
+    `ruling_vocabulary_hits`. Writes only when all three are empty -- atomic `.tmp` write plus
+    `os.replace`, unlink on failure, this module family's standard writer shape."""
+    schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+    validator = Draft202012Validator(schema)
+    schema_errors = sorted(validator.iter_errors(summary), key=lambda error: list(error.path))
+    if schema_errors:
+        first = schema_errors[0]
+        raise Demo0SummaryInvalidError(f"{first.json_path}: {first.message}")
+
+    contradictions = _semantic_contradictions(summary)
+    if contradictions:
+        raise Demo0SummaryInvalidError(contradictions[0])
+
+    hits = ruling_vocabulary_hits(summary)
+    if hits:
+        raise Demo0SummaryInvalidError(f"ruling vocabulary detected: {hits[0]}")
+
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = output_path.with_name(output_path.name + ".tmp")

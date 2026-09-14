@@ -403,3 +403,59 @@ build time, independently confirming the walk's own `commits`/`merge_commits` co
 `git for-each-ref --contains HEAD refs/remotes` and
 `git for-each-ref --contains bf8ce1a4373848caad32d8add9e20e0dff1de5bf refs/remotes` printed no
 output, confirming `PUSHES`'s measured `0`.
+
+---
+
+## Section 4 -- TEST-02 prior-test adequacy audit and section 14 arm mapping
+
+Built 2026-09-14 by plan `19-06` Task 2, against `tests/test_demo0_terminal_refusals.py` as
+committed by Task 1 (commit `4c32cf4071`).
+
+### 4.1 The section 14 arm mapping
+
+The governing spec's section 14 names four defect classes without naming which file or builder
+in THIS repository reads them. Phase 19 reads no registry or catalog file directly -- the seven
+`generated/demo/demo_0_*.json` artifacts are the surface it actually consumes. The table below
+states, for each of the spec's four named arms, which Phase 19 input surface it lands on and why,
+and cites the exact grid case (or pre-existing test) that proves the refusal, plus whether Task 1
+observed that case RED before its satisfying branch existed.
+
+| Spec arm | Phase 19 input surface | Why it lands there | Named test(s) | Observed RED in Task 1? |
+|---|---|---|---|---|
+| malformed registry | `demo_0_evaluator_code_manifest.json` (the registry-module surface: the untracked evaluator registry and family modules' own SHA-256 snapshot) and `demo_0_control_support_matrix.json` (the 80-control authority surface the registry binds against) | Phase 19 never reads `registry/*.yaml`/`*.json` directly; these two artifacts are what stand between Phase 19's builders and "the registry", per D19-26's own reconciliation | `test_a_defective_summary_input_is_refused_and_writes_nothing[evaluator_code_manifest-schema_invalid]`, `[control_support_matrix-schema_invalid]` | Not observed RED separately (collection-level `AttributeError`, per `19-RED-OBSERVATIONS.md` "Plan 19-06 Task 1") -- the underlying `INPUT_SCHEMA_INVALID` branch did not exist at all before Task 1's Part C |
+| missing required source | all seven `generated/demo/demo_0_*.json` inputs, plus `../ems` (the EMS repository itself, an unresolvable required source) | "A required source" is broader than any one artifact -- every one of the seven files Phase 19 reads, and the one live repository read it performs, is a required source whose absence must refuse | the seven `[<input>-missing]` grid cases, plus `tests/test_demo0_summary.py::test_an_unresolvable_ems_repository_is_refused` | The seven grid cases: not observed RED separately (same collection failure), but their underlying `INPUT_MISSING` mechanism pre-dates this plan (plan 19-01) and was not touched by Part C. The EMS test: already collected and passing before this plan, confirmed independently (`19-RED-OBSERVATIONS.md`) |
+| unknown control ID | `demo_0_control_support_matrix.json`'s `rows[].control_id` field, checked by `control_id_integrity` | The 80-control population is Phase 19's own re-validated surface (D19-28); an ID outside `EXPECTED_CONTROL_IDS` is this plan's own concern, not a registry lookup | `tests/test_demo0_summary.py::test_an_unknown_control_id_is_refused` | Already collected and passing before this plan (plan 19-03), confirmed independently (`19-RED-OBSERVATIONS.md`); unaffected by Task 1/Task 2 |
+| unparseable catalog | `demo_0_control_support_matrix.json` and `demo_0_authority_record.json` (the two artifacts nearest the EMS control catalog in Phase 19's own read path) | Phase 19 does not read `registry/control_catalog.yaml` itself; these two are the closest artifacts standing in for "the catalog" from Phase 19's own vantage point | `test_a_defective_summary_input_is_refused_and_writes_nothing[control_support_matrix-unparseable]`, `[authority_record-unparseable]` | Not observed RED separately (collection failure), but the underlying `INPUT_UNPARSEABLE` mechanism pre-dates this plan (plan 19-01) and was not changed by Part C |
+
+### 4.2 Prior-test adequacy audit
+
+One row per test named in this plan's `<interfaces>` (`tests/test_demo0_population_gate.py`'s
+`refus`/`blocked`-named tests, `tests/test_demo0_population_gate_mutation_kills.py`, and the
+Grep-located `ControlSupportMatrixRefusedError` tests in `tests/test_demo0_control_support_
+matrix.py`). No prior test file was edited to produce this audit -- see Task 2's acceptance
+command naming `git merge-base --is-ancestor` against `1f1d46ed45` for all three files.
+
+| file::test | Arm it covers | Asserts exact reason? | Exercises absence & emptiness? | Proves nothing written? | Verdict |
+|---|---|---|---|---|---|
+| `tests/test_demo0_population_gate.py::test_a_substituted_id_is_refused_even_at_eighty_unique` | None of the four section 14 arms -- a Phase 15 population-composition defect (a substituted/non-canonical ID at 80 unique) orthogonal to Phase 19's own input surface | Yes -- `assert result["BLOCKING_REASON"].startswith(g.POPULATION_ID_SET_MISMATCH)` plus `assert "EMS-CTRL-050" in result["BLOCKING_REASON"]` | No -- exercises substitution, not absence or emptiness of a field | N/A -- `evaluate_population` is a pure function; no writer is invoked at this layer | `NOT_A_TEST_02_ARM` |
+| `tests/test_demo0_population_gate.py::test_an_entry_without_a_usable_control_id_is_refused_as_malformed` | None of the four -- a Phase 15 catalog-entry-shape defect (absent/`None`/non-string/empty/whitespace `control_id`) | Yes -- `assert result["BLOCKING_REASON"].startswith(g.POPULATION_CATALOG_MALFORMED)` plus an index-naming assertion | Partial -- exercises an absent key and an empty string, both at the catalog-ENTRY level (not a top-level required field) | N/A -- pure function, no writer | `NOT_A_TEST_02_ARM` |
+| `tests/test_demo0_population_gate.py::test_a_corroborator_entry_without_a_usable_control_id_or_a_duplicate_is_refused` | None of the four -- a Phase 15 corroborator-shape defect | Yes -- `assert result["BLOCKING_REASON"] == expected_unusable` (exact string equality, not merely a prefix) | Partial -- exercises unusable corroborator entries, not a Phase 19 required field | N/A -- pure function, no writer | `NOT_A_TEST_02_ARM` |
+| `tests/test_demo0_population_gate.py::test_the_refusal_precedence_order_is_fixed_and_reported_deterministically` | None of the four -- Phase 15's own precedence-order proof over its population arms | Yes -- `assert result["BLOCKING_REASON"].startswith(g.POPULATION_ENDPOINT_MISSING)` | No | N/A -- pure function, no writer | `NOT_A_TEST_02_ARM` |
+| `tests/test_demo0_population_gate.py::test_a_malformed_or_absent_commit_is_refused_before_any_read` | "missing required source" is the closest, but for a DIFFERENT source (the EMS commit string reaching Phase 15's own `evaluate_authoritative_population`, never Phase 19's `demo0_summary`) | Yes -- `assert result["BLOCKING_REASON"].startswith(f"{g.POPULATION_AUTHORITY_UNRESOLVED}:")`, plus a zero-call-count spy proving no read was attempted | Partial -- exercises `None`, empty string and malformed shapes, but of a commit parameter, not a Phase 19 required field | Proves no READ happened (call_count == 0); does not test a writer, since this layer has none | `NOT_A_TEST_02_ARM` |
+| `tests/test_demo0_population_gate.py::test_a_loader_result_that_is_not_a_complete_blob_read_is_refused_not_raised` | None of the four -- a Phase 15 loader-result-shape defect (non-dict, missing keys) | Yes -- `assert non_dict_result["BLOCKING_REASON"].startswith(g.POPULATION_AUTHORITY_UNRESOLVED)` | Partial -- exercises a non-dict and (per the rest of the test, not reproduced above) missing-key shapes of a loader RESULT, not a Phase 19 required field | N/A -- pure function, no writer | `NOT_A_TEST_02_ARM` |
+| `tests/test_demo0_population_gate_mutation_kills.py` (whole file) | None of the four -- proves Phase 15's OWN population-gate refusal branches are not inert, via mutation testing structurally identical to this plan's own harness | N/A -- a mutation-kill file, not a refusal-reason test; it proves branches are live, not that any one reason string is exact | N/A | N/A -- Phase 15's population gate is a pure evaluator, no writer at this layer | `NOT_A_TEST_02_ARM` |
+| `tests/test_demo0_control_support_matrix.py::test_population_gate_blocked_record_refuses_the_matrix` | Closest to "missing required source" in spirit (a BLOCKED, short, empty-ID or malformed-commit authority record refuses `load_authority_population`), but at Phase 16's own loader, called before Phase 19's `demo0_summary.load_summary_inputs` ever runs, and never exercising Phase 19's own required-field/schema/contradiction pipeline | **No** -- every one of the four `pytest.raises(m.ControlSupportMatrixRefusedError)` blocks asserts only the exception TYPE, never a specific reason string or message | Partial -- exercises a `BLOCKED` status, a short (79-item) and an empty (`[]`) `VALIDATED_CONTROL_IDS`, and a malformed commit string; does not exercise a Phase 19 required field | Partial -- only the LAST of the four legs (via `main()`) checks `exit_code == m.EXIT_MATRIX_REFUSED`; none of the four checks that no output file exists | `NOT_A_TEST_02_ARM` |
+
+**Reading.** None of these eight prior-test units is what TEST-02 rests on for Phase 19. Every
+one operates on a different builder's own input surface (Phase 15's population gate, or Phase
+16's authority-population loader called ahead of matrix construction) -- not
+`hayes_verify.demo0_summary.load_summary_inputs` or `hayes_verify.demo0_report.load_summary`,
+the two functions Task 1's grid actually exercises. Several assert only the exception TYPE with
+no reason-string check at all (`test_population_gate_blocked_record_refuses_the_matrix`), and
+none of the eight proves an output file was NOT written under every leg it exercises. Task 1's
+own 99-case grid re-proves every one of the seven-input-by-six-defect arms, every declared
+required field's absence, the twenty emptiness edges, and the eight report-input defects --
+directly against Phase 19's own builders, each asserting the exact reason, the refused exit code,
+and the absence of the output file. This audit exists so a later reader does not cite the eight
+rows above as if they already covered Phase 19's TEST-02 obligation; they do not, and Task 1 does
+not rely on them to.

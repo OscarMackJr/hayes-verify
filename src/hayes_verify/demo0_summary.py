@@ -425,6 +425,17 @@ INPUT_CONTRADICTION_CHECKS: Final[dict[str, Callable[[dict], list[str]]]] = {
 }
 
 
+def _parse_input_bytes(data: bytes, *, input_name: str) -> object:
+    """Decodes `data` as UTF-8 and parses it as JSON, raising `Demo0SummaryRefusedError`
+    (`INPUT_UNPARSEABLE`) on either failure. Extracted as its own named function -- not inlined
+    into `load_summary_inputs` -- so plan 19-06's mutation-kill M19-28 can swap exactly this one
+    branch without swapping `load_summary_inputs` wholesale."""
+    try:
+        return json.loads(data.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise Demo0SummaryRefusedError(f"{input_name}: {INPUT_UNPARSEABLE}: {exc}") from exc
+
+
 def load_summary_inputs(*, inputs_dir: Path) -> dict:
     """Reads each of `REQUIRED_INPUTS` in declared order, applying `INPUT_DEFECT_ORDER`'s full
     sequence to one input before moving to the next -- so when two inputs are both defective, the
@@ -440,12 +451,7 @@ def load_summary_inputs(*, inputs_dir: Path) -> dict:
         if not path.is_file():
             raise Demo0SummaryRefusedError(f"{input_name}: {INPUT_MISSING}: {path}")
         data = path.read_bytes()
-        try:
-            record = json.loads(data.decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-            raise Demo0SummaryRefusedError(
-                f"{input_name}: {INPUT_UNPARSEABLE}: {exc}"
-            ) from exc
+        record = _parse_input_bytes(data, input_name=input_name)
         if not isinstance(record, dict):
             raise Demo0SummaryRefusedError(
                 f"{input_name}: {INPUT_ROOT_NOT_OBJECT}: top-level JSON value is not an object"

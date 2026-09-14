@@ -922,6 +922,17 @@ def _load_json_artifact(repository_root: Path, filename: str) -> dict:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def _validate_summary_schema(summary: dict) -> list[str]:
+    """Returns one `"<json_path>: <message>"` per schema violation of `summary` against
+    `demo0_summary.SCHEMA_PATH`, empty when it validates. Extracted as its own named function --
+    not inlined into `load_summary` -- so plan 19-06's mutation-kill M19-31 can swap exactly this
+    one check without swapping `load_summary` wholesale."""
+    schema = json.loads(SUMMARY_SCHEMA_PATH.read_text(encoding="utf-8"))
+    validator = Draft202012Validator(schema)
+    errors = sorted(validator.iter_errors(summary), key=lambda error: list(error.path))
+    return [f"{error.json_path}: {error.message}" for error in errors]
+
+
 def load_summary(path: Path) -> dict:
     """Reads the summary artifact at `path`, refusing -- `Demo0ReportRefusedError`, never a
     silent pass-through -- on a missing file (`SUMMARY_MISSING`), bytes that do not parse to a
@@ -941,14 +952,9 @@ def load_summary(path: Path) -> dict:
             f"summary: {SUMMARY_UNPARSEABLE}: top-level JSON value is not an object"
         )
 
-    schema = json.loads(SUMMARY_SCHEMA_PATH.read_text(encoding="utf-8"))
-    validator = Draft202012Validator(schema)
-    schema_errors = sorted(validator.iter_errors(summary), key=lambda error: list(error.path))
+    schema_errors = _validate_summary_schema(summary)
     if schema_errors:
-        first = schema_errors[0]
-        raise Demo0ReportRefusedError(
-            f"summary: {SUMMARY_SCHEMA_INVALID}: {first.json_path}: {first.message}"
-        )
+        raise Demo0ReportRefusedError(f"summary: {SUMMARY_SCHEMA_INVALID}: {schema_errors[0]}")
 
     contradictions = summary_semantic_contradictions(summary)
     if contradictions:

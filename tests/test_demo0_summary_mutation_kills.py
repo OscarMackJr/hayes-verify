@@ -53,6 +53,7 @@ Reproduction command (never a bare `python`, T-1-28):
 from __future__ import annotations
 
 import contextlib
+import copy
 import inspect
 import json
 import re
@@ -63,7 +64,9 @@ from typing import Final
 
 import pytest
 import test_demo0_terminal_gate_no_ruling as _no_ruling
+import test_demo0_terminal_refusals as _refusals
 
+from hayes_verify import demo0_report as r
 from hayes_verify import demo0_summary as m
 
 REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
@@ -92,11 +95,14 @@ def apply_constant_mutant(module: object, attribute: str, replacement: object):
 @dataclass(frozen=True)
 class Mutant:
     mutant_id: str
-    kind: str  # "input" | "ordering" | "function"
+    kind: str  # "input" | "ordering" | "function" | "surviving"
     target: str
     mutation: str
     killer: str
     message_substring: str
+    # Plan 19-06 (M19-30/M19-31): the module the swapped `target` attribute lives on. `None`
+    # (every M19-01..M19-18 mutant) means `hayes_verify.demo0_summary` (module `m`).
+    target_module: object = None
 
 
 # ---- Shared fixtures --------------------------------------------------------------------------
@@ -343,6 +349,138 @@ def _kill_m19_18_writer_disagreement_guard() -> None:
             raise AssertionError(f"DID NOT RAISE Demo0SummaryInvalidError: {exc}") from exc
 
 
+# ---- A.1 Plan 19-06 (TEST-02): refusal-branch mutants M19-19..M19-31 -------------------------
+#
+# Each mutant here swaps a real attribute of `hayes_verify.demo0_summary` or
+# `hayes_verify.demo0_report`, invoking a Task 1 grid case (or, for M19-29, a bespoke scenario
+# using the grid's own helpers) from `tests/test_demo0_terminal_refusals.py` as its killer --
+# never a same-file duplicate assertion. Three mutants (M19-23/M19-25/M19-26, over
+# `external_target_criteria`/`component_reuse_matrix`/`runtime_gap_matrix`) are `kind ==
+# "surviving"`: their own input's schema locks the exact fields their contradiction check reads
+# (a `const`/`maxItems: 0` for external_target_criteria; a `const` component/gap count and
+# per-position `const` spec_item/gap_number for the other two -- see
+# `tests/test_demo0_terminal_refusals.py`'s module docstring), so the grid's own `contradictory`
+# case for these three inputs already observes `INPUT_SCHEMA_INVALID` before the contradiction
+# check ever runs -- disabling that check changes nothing observable through this killer. Per the
+# task's own instruction, this is recorded as a genuine finding, not silently forced to "pass" by
+# picking a different mutation.
+
+
+def _validate_input_schema_noop(record, *, input_name):
+    """M19-19's replacement: `_validate_input_schema` always reports zero errors."""
+    del record, input_name
+    return []
+
+
+def _contradiction_check_disabled(input_name: str) -> dict:
+    """M19-20..M19-26's shared replacement shape: a full copy of `INPUT_CONTRADICTION_CHECKS`
+    with `input_name`'s own entry replaced by a function that always returns `[]`. The whole DICT
+    (not the individual `_..._contradictions` function) is the swapped attribute, because
+    `load_summary_inputs` looks `INPUT_CONTRADICTION_CHECKS` up fresh by module-global name on
+    every call -- swapping one function object would leave the dict's own stored reference, taken
+    at import time, unaffected."""
+    mutated = dict(m.INPUT_CONTRADICTION_CHECKS)
+    mutated[input_name] = lambda _record: []
+    return mutated
+
+
+def _required_field_defects_noop(record, *, input_name):
+    """M19-27's replacement: `_required_field_defects` always reports zero defects."""
+    del record, input_name
+    return []
+
+
+def _parse_input_bytes_swallowing(data, *, input_name):
+    """M19-28's replacement: an unparseable input silently becomes `{}` instead of refusing."""
+    del input_name
+    try:
+        return json.loads(data.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return {}
+
+
+def _control_id_integrity_noop(rows):
+    """M19-29's replacement: `control_id_integrity` never raises."""
+    del rows
+
+
+_NEVER_MATCHES: Final[re.Pattern[str]] = re.compile(r"(?!)")
+
+
+def _validate_summary_schema_noop(summary):
+    """M19-31's replacement: `demo0_report._validate_summary_schema` always reports zero errors."""
+    del summary
+    return []
+
+
+# ---- B.1 Plan 19-06 killers -------------------------------------------------------------------
+
+
+def _kill_m19_19() -> None:
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        _refusals.test_a_defective_summary_input_is_refused_and_writes_nothing(
+            "control_support_matrix", "schema_invalid", Path(tmp_dir)
+        )
+
+
+def _make_contradiction_killer(input_name: str):
+    def _kill() -> None:
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            _refusals.test_a_defective_summary_input_is_refused_and_writes_nothing(
+                input_name, "contradictory", Path(tmp_dir)
+            )
+
+    return _kill
+
+
+def _kill_m19_27() -> None:
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        _refusals.test_a_required_field_that_is_absent_is_refused_and_writes_nothing(
+            "authority_record", "/ems", False, Path(tmp_dir)
+        )
+
+
+def _kill_m19_28() -> None:
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        _refusals.test_a_defective_summary_input_is_refused_and_writes_nothing(
+            "authority_record", "unparseable", Path(tmp_dir)
+        )
+
+
+def _kill_m19_29() -> None:
+    """Reproduces `tests/test_demo0_summary.py::test_an_unknown_control_id_is_refused`'s own
+    scenario (an injected `EMS-CTRL-081` row) through `run_summary`'s stderr redirection instead
+    of that test's own `capsys` fixture, which cannot be supplied to a plain, non-pytest-driven
+    call the way `tmp_path` can."""
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        tmp_path = Path(tmp_dir)
+        _refusals._copy_inputs(tmp_path)
+        matrix_path = tmp_path / "generated" / "demo" / "demo_0_control_support_matrix.json"
+        record = json.loads(matrix_path.read_text(encoding="utf-8"))
+        extra = copy.deepcopy(record["rows"][0])
+        extra["control_id"] = "EMS-CTRL-081"
+        record["rows"].append(extra)
+        matrix_path.write_text(json.dumps(record), encoding="utf-8")
+        exit_code, stderr, output_exists = _refusals.run_summary(tmp_path)
+        assert exit_code == m.EXIT_SUMMARY_REFUSED, (exit_code, stderr)
+        assert m.CONTROL_ID_UNKNOWN in stderr, stderr
+        assert not output_exists, stderr
+
+
+def _kill_m19_30() -> None:
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        _refusals.test_a_defective_report_input_is_refused_and_writes_nothing(
+            "narrative", "digit", Path(tmp_dir)
+        )
+
+
+def _kill_m19_31() -> None:
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        _refusals.test_a_defective_report_input_is_refused_and_writes_nothing(
+            "summary", "schema_invalid", Path(tmp_dir)
+        )
+
+
 # ---- C. The registry ------------------------------------------------------------------------
 
 _REPLACEMENTS: Final[dict[str, object]] = {
@@ -364,6 +502,19 @@ _REPLACEMENTS: Final[dict[str, object]] = {
     "M19-16": _reversed_terminal_blocking_reasons(),
     "M19-17": _population_ignoring_wholesale_derive_terminal_status,
     "M19-18": _no_contradictions,
+    "M19-19": _validate_input_schema_noop,
+    "M19-20": _contradiction_check_disabled("authority_record"),
+    "M19-21": _contradiction_check_disabled("control_support_matrix"),
+    "M19-22": _contradiction_check_disabled("execution_path_reconciliation"),
+    "M19-23": _contradiction_check_disabled("external_target_criteria"),
+    "M19-24": _contradiction_check_disabled("evaluator_code_manifest"),
+    "M19-25": _contradiction_check_disabled("component_reuse_matrix"),
+    "M19-26": _contradiction_check_disabled("runtime_gap_matrix"),
+    "M19-27": _required_field_defects_noop,
+    "M19-28": _parse_input_bytes_swallowing,
+    "M19-29": _control_id_integrity_noop,
+    "M19-30": _NEVER_MATCHES,
+    "M19-31": _validate_summary_schema_noop,
 }
 
 _KILLERS: Final[dict[str, object]] = {
@@ -385,6 +536,19 @@ _KILLERS: Final[dict[str, object]] = {
     "M19-16": test_the_terminal_precedence_order_is_pinned,
     "M19-17": _kill_m19_01_assertion,
     "M19-18": _kill_m19_18_writer_disagreement_guard,
+    "M19-19": _kill_m19_19,
+    "M19-20": _make_contradiction_killer("authority_record"),
+    "M19-21": _make_contradiction_killer("control_support_matrix"),
+    "M19-22": _make_contradiction_killer("execution_path_reconciliation"),
+    "M19-23": _make_contradiction_killer("external_target_criteria"),
+    "M19-24": _make_contradiction_killer("evaluator_code_manifest"),
+    "M19-25": _make_contradiction_killer("component_reuse_matrix"),
+    "M19-26": _make_contradiction_killer("runtime_gap_matrix"),
+    "M19-27": _kill_m19_27,
+    "M19-28": _kill_m19_28,
+    "M19-29": _kill_m19_29,
+    "M19-30": _kill_m19_30,
+    "M19-31": _kill_m19_31,
 }
 
 _MUTANTS: Final[tuple[Mutant, ...]] = (
@@ -485,25 +649,106 @@ _MUTANTS: Final[tuple[Mutant, ...]] = (
         "forced to always return [] (no contradiction is ever reported)",
         "_kill_m19_18_writer_disagreement_guard", "DID NOT RAISE",
     ),
+    Mutant(
+        "M19-19", "function", "_validate_input_schema",
+        "replaced with a no-op that always returns []",
+        "_kill_m19_19", "control_support_matrix",
+    ),
+    Mutant(
+        "M19-20", "function", "INPUT_CONTRADICTION_CHECKS",
+        "authority_record's entry replaced by a function that always returns []",
+        "_make_contradiction_killer('authority_record')", "authority_record",
+    ),
+    Mutant(
+        "M19-21", "function", "INPUT_CONTRADICTION_CHECKS",
+        "control_support_matrix's entry replaced by a function that always returns []",
+        "_make_contradiction_killer('control_support_matrix')", "control_support_matrix",
+    ),
+    Mutant(
+        "M19-22", "function", "INPUT_CONTRADICTION_CHECKS",
+        "execution_path_reconciliation's entry replaced by a function that always returns []",
+        "_make_contradiction_killer('execution_path_reconciliation')",
+        "execution_path_reconciliation",
+    ),
+    Mutant(
+        "M19-23", "surviving", "INPUT_CONTRADICTION_CHECKS",
+        "external_target_criteria's entry replaced by a function that always returns []",
+        "_make_contradiction_killer('external_target_criteria')",
+        "INERT: schema locks external_target_class const/candidates maxItems:0 -- the "
+        "contradictory grid case is already INPUT_SCHEMA_INVALID before this check runs",
+    ),
+    Mutant(
+        "M19-24", "function", "INPUT_CONTRADICTION_CHECKS",
+        "evaluator_code_manifest's entry replaced by a function that always returns []",
+        "_make_contradiction_killer('evaluator_code_manifest')", "evaluator_code_manifest",
+    ),
+    Mutant(
+        "M19-25", "surviving", "INPUT_CONTRADICTION_CHECKS",
+        "component_reuse_matrix's entry replaced by a function that always returns []",
+        "_make_contradiction_killer('component_reuse_matrix')",
+        "INERT: schema pins component_count and each component's spec_item by array position "
+        "-- the contradictory grid case is already INPUT_SCHEMA_INVALID before this check runs",
+    ),
+    Mutant(
+        "M19-26", "surviving", "INPUT_CONTRADICTION_CHECKS",
+        "runtime_gap_matrix's entry replaced by a function that always returns []",
+        "_make_contradiction_killer('runtime_gap_matrix')",
+        "INERT: schema pins gap_count and each gap's gap_number by array position -- the "
+        "contradictory grid case is already INPUT_SCHEMA_INVALID before this check runs",
+    ),
+    Mutant(
+        "M19-27", "function", "_required_field_defects",
+        "replaced with a no-op that always returns []",
+        "_kill_m19_27", "authority_record",
+    ),
+    Mutant(
+        "M19-28", "function", "_parse_input_bytes",
+        "an unparseable input silently becomes {} instead of raising",
+        "_kill_m19_28", "authority_record",
+    ),
+    Mutant(
+        "M19-29", "function", "control_id_integrity",
+        "replaced with a no-op that never raises",
+        "_kill_m19_29", "control_support_matrix",
+    ),
+    Mutant(
+        "M19-30", "function", "_DIGIT_PATTERN",
+        "replaced with a pattern that never matches (demo0_report)",
+        "_kill_m19_30", "narrative",
+        target_module=r,
+    ),
+    Mutant(
+        "M19-31", "function", "_validate_summary_schema",
+        "replaced with a no-op that always returns [] (demo0_report)",
+        "_kill_m19_31", "summary",
+        target_module=r,
+    ),
 )
 
-assert tuple(mt.mutant_id for mt in _MUTANTS) == tuple(f"M19-{i:02d}" for i in range(1, 19)), (
+assert tuple(mt.mutant_id for mt in _MUTANTS) == tuple(f"M19-{i:02d}" for i in range(1, 32)), (
     "_MUTANTS lost, gained, or reordered an entry"
 )
 assert sum(1 for mt in _MUTANTS if mt.kind == "input") == 12
 assert sum(1 for mt in _MUTANTS if mt.kind == "ordering") == 4
-assert sum(1 for mt in _MUTANTS if mt.kind == "function") == 2
+assert sum(1 for mt in _MUTANTS if mt.kind == "function") == 12
+assert sum(1 for mt in _MUTANTS if mt.kind == "surviving") == 3
 assert set(_REPLACEMENTS) == {mt.mutant_id for mt in _MUTANTS}, (
     "_REPLACEMENTS drifted from _MUTANTS' id set"
 )
 assert set(_KILLERS) == {mt.mutant_id for mt in _MUTANTS}, "_KILLERS drifted from _MUTANTS' id set"
 
 
+def _mutant_module(mutant: Mutant) -> object:
+    return m if mutant.target_module is None else mutant.target_module
+
+
 @contextlib.contextmanager
 def apply_mutant(mutant: Mutant):
     """Applies `mutant`'s registered replacement over its declared `target` on
-    `hayes_verify.demo0_summary`, restoring the original in a `finally`."""
-    with apply_constant_mutant(m, mutant.target, _REPLACEMENTS[mutant.mutant_id]):
+    `mutant.target_module` (`hayes_verify.demo0_summary` when unset), restoring the original in a
+    `finally`."""
+    replacement = _REPLACEMENTS[mutant.mutant_id]
+    with apply_constant_mutant(_mutant_module(mutant), mutant.target, replacement):
         yield
 
 
@@ -532,7 +777,10 @@ def test_every_declared_mutant_is_killed_by_its_named_control(mutant: Mutant) ->
     """For `kind == "input"`: asserts the killer observes the expected reason unmutated, then
     asserts the mutated call observes something DIFFERENT (proving the swap is not vacuous). For
     `kind in {"ordering", "function"}`: the named killer must PASS unmutated and FAIL under the
-    mutation, with `message_substring` present in the failure."""
+    mutation, with `message_substring` present in the failure. For `kind == "surviving"`
+    (plan 19-06, T-19-40's own disclosed finding): the named killer must PASS BOTH unmutated AND
+    under the mutation -- proving, not merely asserting, that this specific input's schema
+    shadows its own contradiction check (see `message_substring` for which arm)."""
     killer = _KILLERS[mutant.mutant_id]
 
     if mutant.kind == "input":
@@ -544,6 +792,12 @@ def test_every_declared_mutant_is_killed_by_its_named_control(mutant: Mutant) ->
             mutant.mutant_id,
             "mutation did not change the observed reason",
         )
+        return
+
+    if mutant.kind == "surviving":
+        killer()  # passes unmutated
+        with apply_mutant(mutant):
+            killer()  # ALSO passes under the mutation -- the disclosed, inert finding
         return
 
     killer()  # unmutated: passes against the real system
@@ -623,9 +877,13 @@ def test_the_mutation_ledger_matches_the_registry() -> None:
 def test_the_mutation_harness_restores_every_attribute() -> None:
     """After every mutant is applied and released, each swapped attribute is identical (`is`) to
     its pre-test value -- so a mutant can never leak into a later test."""
-    originals = {mutant.target: getattr(m, mutant.target) for mutant in _MUTANTS}
+    originals = {
+        (id(_mutant_module(mutant)), mutant.target): getattr(_mutant_module(mutant), mutant.target)
+        for mutant in _MUTANTS
+    }
     for mutant in _MUTANTS:
+        module = _mutant_module(mutant)
         with apply_mutant(mutant):
             pass
-        restored = getattr(m, mutant.target)
-        assert restored is originals[mutant.target], mutant.mutant_id
+        restored = getattr(module, mutant.target)
+        assert restored is originals[(id(module), mutant.target)], mutant.mutant_id

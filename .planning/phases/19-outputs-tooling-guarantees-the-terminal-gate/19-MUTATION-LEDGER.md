@@ -32,6 +32,19 @@ and is expected to pass unmutated and raise `AssertionError` under the mutation.
 | M19-16 | `ordering` | `TERMINAL_BLOCKING_REASONS` | `reversed end to end (shared with M19-13, M19-14, M19-15)` | `test_the_terminal_precedence_order_is_pinned` | `TERMINAL_BLOCKING_REASONS precedence order changed` |
 | M19-17 | `function` | `derive_terminal_status` | `wholesale reimplementation that never inspects control_population` | `_kill_m19_01_assertion` | `CONTROL_POPULATION_INCOMPLETE` |
 | M19-18 | `function` | `_semantic_contradictions` | `forced to always return [] (no contradiction is ever reported)` | `_kill_m19_18_writer_disagreement_guard` | `DID NOT RAISE` |
+| M19-19 | `function` | `_validate_input_schema` | `replaced with a no-op that always returns []` | `_kill_m19_19` | `control_support_matrix` |
+| M19-20 | `function` | `INPUT_CONTRADICTION_CHECKS` | `authority_record's entry replaced by a function that always returns []` | `_make_contradiction_killer('authority_record')` | `authority_record` |
+| M19-21 | `function` | `INPUT_CONTRADICTION_CHECKS` | `control_support_matrix's entry replaced by a function that always returns []` | `_make_contradiction_killer('control_support_matrix')` | `control_support_matrix` |
+| M19-22 | `function` | `INPUT_CONTRADICTION_CHECKS` | `execution_path_reconciliation's entry replaced by a function that always returns []` | `_make_contradiction_killer('execution_path_reconciliation')` | `execution_path_reconciliation` |
+| M19-23 | `surviving` | `INPUT_CONTRADICTION_CHECKS` | `external_target_criteria's entry replaced by a function that always returns []` | `_make_contradiction_killer('external_target_criteria')` | `INERT: schema locks external_target_class const/candidates maxItems:0 -- the contradictory grid case is already INPUT_SCHEMA_INVALID before this check runs` |
+| M19-24 | `function` | `INPUT_CONTRADICTION_CHECKS` | `evaluator_code_manifest's entry replaced by a function that always returns []` | `_make_contradiction_killer('evaluator_code_manifest')` | `evaluator_code_manifest` |
+| M19-25 | `surviving` | `INPUT_CONTRADICTION_CHECKS` | `component_reuse_matrix's entry replaced by a function that always returns []` | `_make_contradiction_killer('component_reuse_matrix')` | `INERT: schema pins component_count and each component's spec_item by array position -- the contradictory grid case is already INPUT_SCHEMA_INVALID before this check runs` |
+| M19-26 | `surviving` | `INPUT_CONTRADICTION_CHECKS` | `runtime_gap_matrix's entry replaced by a function that always returns []` | `_make_contradiction_killer('runtime_gap_matrix')` | `INERT: schema pins gap_count and each gap's gap_number by array position -- the contradictory grid case is already INPUT_SCHEMA_INVALID before this check runs` |
+| M19-27 | `function` | `_required_field_defects` | `replaced with a no-op that always returns []` | `_kill_m19_27` | `authority_record` |
+| M19-28 | `function` | `_parse_input_bytes` | `an unparseable input silently becomes {} instead of raising` | `_kill_m19_28` | `authority_record` |
+| M19-29 | `function` | `control_id_integrity` | `replaced with a no-op that never raises` | `_kill_m19_29` | `control_support_matrix` |
+| M19-30 | `function` | `_DIGIT_PATTERN` | `replaced with a pattern that never matches (demo0_report)` | `_kill_m19_30` | `narrative` |
+| M19-31 | `function` | `_validate_summary_schema` | `replaced with a no-op that always returns [] (demo0_report)` | `_kill_m19_31` | `summary` |
 
 ## What each mutant simulates
 
@@ -65,6 +78,57 @@ and is expected to pass unmutated and raise `AssertionError` under the mutation.
   proven via `tests/test_demo0_terminal_gate_no_ruling.py`'s own writer-disagreement test, invoked
   in-process, so this mutant is caught by an INDEPENDENT test file's assertion rather than a
   same-file duplicate.
+- **M19-19..M19-31** (plan 19-06, TEST-02, T-19-40): the refusal branches Task 1 added. Each
+  swaps a real `hayes_verify.demo0_summary`/`hayes_verify.demo0_report` attribute and invokes a
+  Task 1 grid case (or, for M19-29, a bespoke scenario built from the grid's own helpers,
+  reproducing `tests/test_demo0_summary.py::test_an_unknown_control_id_is_refused` without that
+  test's `capsys` fixture, which a plain interpreter call cannot supply) from
+  `tests/test_demo0_terminal_refusals.py` as its killer.
+  - **M19-19**: `_validate_input_schema` forced to always return `[]` -- a schema-only defect
+    (an unexpected extra top-level key) then goes fully undetected, and the build proceeds to a
+    real, successful write instead of refusing.
+  - **M19-20, M19-21, M19-22, M19-24** (`authority_record`, `control_support_matrix`,
+    `execution_path_reconciliation`, `evaluator_code_manifest`): each input's own
+    `INPUT_CONTRADICTION_CHECKS` entry forced to always return `[]`. Measured directly this
+    session: for all four, nothing else in the pipeline reads the specific field the disabled
+    check would have caught, so the build proceeds to a real, successful write.
+  - **M19-23, M19-25, M19-26** (`external_target_criteria`, `component_reuse_matrix`,
+    `runtime_gap_matrix`) -- **`kind: surviving`, a disclosed finding, not a kill.** Each of these
+    three inputs' own committed schema locks EXACTLY the field(s) its contradiction check reads
+    (`external_target_class` `const: BLOCKED` and `candidates` `maxItems: 0`; `component_count`
+    `const: 14` with each component's `spec_item` `const`-pinned to its array position;
+    `gap_count` `const: 3` with each gap's `gap_number` similarly position-pinned) -- so the
+    grid's own `contradictory` case for these three inputs is already refused as
+    `INPUT_SCHEMA_INVALID`, by `_validate_input_schema`, before `INPUT_CONTRADICTION_CHECKS` is
+    ever consulted. Disabling the check changes nothing this killer can observe. Measured
+    directly this session via `observe_red`: the killer runs to completion with no exception,
+    both unmutated and under the mutation. Per the plan's own instruction ("A mutant whose killer
+    does not go RED is a finding... do not change the mutant to make it die"), these three
+    branches remain genuinely inert against this specific killer and are recorded as such rather
+    than swapped for an artificial passing scenario.
+  - **M19-27**: `_required_field_defects` forced to always return `[]` -- an absent required
+    field (`authority_record`'s `/ems`) then goes undetected by the narrow check, but the FULL
+    JSON Schema (run next) still refuses it as `INPUT_SCHEMA_INVALID` -- a different reason than
+    the grid case's own `INPUT_REQUIRED_FIELD_ABSENT` expectation, so the assertion on the
+    specific reason string still fails and the mutant is still caught.
+  - **M19-28**: the extracted `_parse_input_bytes` helper forced to swallow a JSON decode
+    failure and return `{}` instead of raising -- the build then proceeds past the parse step
+    with an empty record, which the (still-active) required-field check catches as
+    `INPUT_REQUIRED_FIELD_ABSENT` instead of the grid case's expected `INPUT_UNPARSEABLE` --
+    again a different reason, still caught.
+  - **M19-29**: `control_id_integrity` forced to never raise -- an unknown control ID injected as
+    an extra row is no longer caught by name, but the row-count mismatch it also produces (81
+    rows against a `validation.DISCOVERED_CONTROL_COUNT` of 80) is still caught by the
+    (unmutated) `_control_support_matrix_contradictions` as `INPUT_SCHEMA_INVALID` before that --
+    a different specific reason than `CONTROL_ID_UNKNOWN`, still caught.
+  - **M19-30**: `demo0_report._DIGIT_PATTERN` (shared by `load_narrative`'s per-block check and
+    `build_report`'s own generated-region sweep -- disabling it removes both) forced to never
+    match -- a digit typed into a narrative block then survives all the way into the written
+    report, which builds and writes successfully instead of refusing.
+  - **M19-31**: the extracted `demo0_report._validate_summary_schema` forced to always return
+    `[]` -- a schema-only defect in the summary copy (an unexpected extra top-level key) then
+    goes undetected, and the report build proceeds to a real, successful write instead of
+    refusing.
 
 No test in this file names, publishes, or activates anything, and no test writes to `schemas/`,
 `generated/`, `contracts/`, or `src/hayes_verify/` -- every mutation here is an in-process module
@@ -103,4 +167,27 @@ M19-15: AssertionError: expected LIVE_ASSESSMENTS_EXECUTED_UNRESOLVED, got {'DEM
 M19-16: AssertionError: TERMINAL_BLOCKING_REASONS precedence order changed: ('MERGES_UNRESOLVED', 'PUSHES_UNRESOLVED', 'EXTERNAL_REPOSITORIES_MODIFIED_UNRESOLVED', 'LIVE_ASSESSMENTS_EXECUTED_UNRESOLVED', 'SOURCE_CONTROL_SEMANTICS_CHANGED_UNRESOLVED', 'MERGES_NONZERO', 'PUSHES_NONZERO', 'EXTERNAL_REPOSITORIES_MODIFIED_NONZERO', 'LIVE_ASSESSMENTS_EXECUTED_NONZERO', 'SOURCE_CONTROL_SEMANTICS_CHANGED_NONZERO', 'CONTROL_POPULATION_INCOMPLETE')
 M19-17: AssertionError: expected CONTROL_POPULATION_INCOMPLETE, got None
 M19-18: AssertionError: DID NOT RAISE Demo0SummaryInvalidError: DID NOT RAISE <class 'hayes_verify.demo0_summary.Demo0SummaryInvalidError'>
+M19-19: AssertionError: ('control_support_matrix', 'schema_invalid', 0, '')
+M19-20: AssertionError: ('authority_record', 'contradictory', 0, '')
+M19-21: AssertionError: ('control_support_matrix', 'contradictory', 0, '')
+M19-22: AssertionError: ('execution_path_reconciliation', 'contradictory', 0, '')
+M19-24: AssertionError: ('evaluator_code_manifest', 'contradictory', 0, '')
+M19-27: AssertionError: ('authority_record', '/ems', "Demo0SummaryRefusedError: authority_record: INPUT_SCHEMA_INVALID: $: 'ems' is a required property\n")
+M19-28: AssertionError: ('authority_record', 'unparseable', 'INPUT_UNPARSEABLE', 'Demo0SummaryRefusedError: authority_record: INPUT_REQUIRED_FIELD_ABSENT: /ems\n')
+M19-29: AssertionError: Demo0SummaryRefusedError: control_support_matrix: INPUT_SCHEMA_INVALID: $.rows: [...] is too long
+M19-30: AssertionError: ('narrative', 'digit', 0, '')
+M19-31: AssertionError: ('summary', 'schema_invalid', 0, '')
 ```
+
+**M19-23, M19-25, M19-26 (`kind: surviving`) -- observed to NOT go red, per mutant, both unmutated and under the mutation:**
+
+```
+$ ./.venv/Scripts/python.exe -c "import sys; sys.path.insert(0,'tests'); import test_demo0_summary_mutation_kills as k; k.observe_red('M19-23'); print('NO_EXCEPTION_RAISED')"
+NO_EXCEPTION_RAISED
+$ ./.venv/Scripts/python.exe -c "import sys; sys.path.insert(0,'tests'); import test_demo0_summary_mutation_kills as k; k.observe_red('M19-25'); print('NO_EXCEPTION_RAISED')"
+NO_EXCEPTION_RAISED
+$ ./.venv/Scripts/python.exe -c "import sys; sys.path.insert(0,'tests'); import test_demo0_summary_mutation_kills as k; k.observe_red('M19-26'); print('NO_EXCEPTION_RAISED')"
+NO_EXCEPTION_RAISED
+```
+
+`observe_red` applies the mutation and calls the killer WITHOUT catching, exactly as for every other mutant; for these three, the killer's own assertions (the Task 1 grid case) hold under the mutation exactly as they hold without it -- the documented, measured, disclosed finding, not an assumption.

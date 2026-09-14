@@ -336,3 +336,71 @@ positive control that they are not vacuously absent); the five `-missing`/`-unpa
 sub-cases inside this grid could not be collected in isolation from the `AttributeError` above, so
 their pre-existing-mechanism status is recorded from direct inspection of the unmodified
 `load_summary_inputs` (plan 19-01), not from a passing pytest run of the isolated case.
+
+## Plan 19-06 correction -- runtime_gap_matrix's `contradictory` case is schema-valid, M19-26 killed
+
+**Context.** 19-06-SUMMARY.md's first draft (commit `cb7ed05c46`) disclosed `runtime_gap_matrix`
+as a third input whose `contradictory` case is schema-shadowed, on the assumption that
+`gap_number` is position-pinned like `component_reuse_matrix`'s `spec_item`. The orchestrator
+measured `schemas/demo0_runtime_gap_matrix.schema.json` directly against `Draft202012Validator`
+and found `gap_number` is a bare `enum: [1, 2, 3]` with no `uniqueItems` on the `gaps` array and
+no per-position `const` -- only `gap_count`'s `const: 3` and the array's own
+`minItems`/`maxItems: 3` are locked. A record with `gaps[1].gap_number` set equal to
+`gaps[0].gap_number` (gap numbers `[1, 1, 3]`) therefore validates with zero schema errors. The
+developer's ruling, relayed by the orchestrator from its own `AskUserQuestion` result on
+2026-09-14: "Resume 19-06, kill M19-26 (Recommended)".
+
+**RED command, run with `INPUT_CONTRADICTION_CHECKS['runtime_gap_matrix']` neutralised (M19-26's
+own mutation), before trusting the corrected grid case:**
+
+```
+./.venv/Scripts/python.exe -c "
+import sys, tempfile
+sys.path.insert(0, 'tests')
+from pathlib import Path
+import test_demo0_terminal_refusals as refusals
+from hayes_verify import demo0_summary as m
+
+mutated = dict(m.INPUT_CONTRADICTION_CHECKS)
+mutated['runtime_gap_matrix'] = lambda _record: []
+original = m.INPUT_CONTRADICTION_CHECKS
+m.INPUT_CONTRADICTION_CHECKS = mutated
+try:
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        refusals.test_a_defective_summary_input_is_refused_and_writes_nothing(
+            'runtime_gap_matrix', 'contradictory', Path(tmp_dir)
+        )
+    print('NO_EXCEPTION_RAISED -- unexpected')
+except AssertionError as exc:
+    print('RED (AssertionError):', exc)
+finally:
+    m.INPUT_CONTRADICTION_CHECKS = original
+"
+```
+
+**RED output, verbatim:**
+
+```
+RED (AssertionError): ('runtime_gap_matrix', 'contradictory', 0, '')
+```
+
+**Reading.** With the duplicate-`gap_number` check disabled, nothing else in the pipeline catches
+the corruption (the record is schema-valid and no other check reads `gap_number` uniqueness), so
+`main()` proceeds all the way to a real, successful write (`exit_code == 0`) instead of refusing
+-- exactly the failure this check exists to prevent.
+
+**GREEN, run against the real (unmutated) `_runtime_gap_matrix_contradictions`:**
+
+```
+./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    "tests/test_demo0_terminal_refusals.py::test_a_defective_summary_input_is_refused_and_writes_nothing[runtime_gap_matrix-contradictory]" \
+    --basetemp=.pytest-temp-19
+```
+
+```
+1 passed in 1.38s
+```
+
+`tests/test_demo0_terminal_refusals.py::_apply_contradictory`'s `runtime_gap_matrix` branch is
+the permanent, collected form of this observation; `M19-26` is now a killed mutant, not a
+surviving one -- see `19-MUTATION-LEDGER.md`.

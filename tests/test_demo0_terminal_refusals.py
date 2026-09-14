@@ -21,23 +21,36 @@ target module's own `main()` against that copy, and asserts the refused exit cod
 reason on stderr, and that no output file exists -- except a field whose emptiness is declared
 permitted, which is asserted ACCEPTED (exit 0, output written).
 
-**Disclosed exceptions -- three inputs' `contradictory` case is schema-shadowed.** Each of the
+**Disclosed exceptions -- two inputs' `contradictory` case is schema-shadowed.** Each of the
 seven `INPUT_CONTRADICTION_CHECKS` functions is implemented exactly as plan 19-06 Task 1
-specifies. For three inputs, EVERY record that would trip the declared contradiction is ALSO
+specifies. For two inputs, EVERY record that would trip the declared contradiction is ALSO
 schema-invalid under the committed schema, and `INPUT_DEFECT_ORDER` ranks `INPUT_SCHEMA_INVALID`
 ahead of `INPUT_SEMANTICALLY_CONTRADICTORY` -- so the genuine, measured runtime reason for these
-three inputs' `contradictory` case is `INPUT_SCHEMA_INVALID`, recorded here as measured rather
-than forced to agree with the other four inputs (CLAUDE.md's own rule: a claimed check must be
-shown to actually fire, not merely asserted):
+two inputs' `contradictory` case is `INPUT_SCHEMA_INVALID`, recorded here as measured rather than
+forced to agree with the other five inputs (CLAUDE.md's own rule: a claimed check must be shown
+to actually fire, not merely asserted):
 
 - `external_target_criteria`: `schemas/demo0_external_target_criteria.schema.json` locks
   `external_target_class` to `const: BLOCKED` and `candidates` to `maxItems: 0` (TGT-01's
   no-target guarantee for this milestone).
 - `component_reuse_matrix`: `schemas/demo0_component_reuse_matrix.schema.json` locks
   `component_count` to `const: 14`, `components` to exactly 14 items, and each component's own
-  `spec_item` to a `const` pinned to its array position.
-- `runtime_gap_matrix`: `schemas/demo0_runtime_gap_matrix.schema.json` locks `gap_count` to
-  `const: 3`, `gaps` to exactly 3 items, and each gap's own `gap_number` similarly position-pinned.
+  `spec_item` to a `const` pinned to its array position (verified: `components[1].spec_item`
+  forced equal to `components[0].spec_item` reports `2 was expected` -- a real schema error).
+
+**Corrected 2026-09-14 (orchestrator measurement + developer ruling "kill M19-26").**
+`runtime_gap_matrix` was originally believed to be a third schema-shadowed input, on the
+assumption that `gap_number` is position-pinned the same way `component_reuse_matrix`'s
+`spec_item` is. Measured directly: `schemas/demo0_runtime_gap_matrix.schema.json`'s `gap_record`
+`$def` (used identically for every array position, no `prefixItems`) declares `gap_number` as a
+bare `enum: [1, 2, 3]` with no `uniqueItems` on the `gaps` array and no per-position `const` --
+only `gap_count`'s own `const: 3` and `gaps`' own `minItems`/`maxItems: 3` are locked. Setting
+`gaps[1].gap_number` equal to `gaps[0].gap_number` (gap numbers `[1, 1, 3]`) therefore validates
+with zero schema errors, and IS caught by `_runtime_gap_matrix_contradictions`'s own
+duplicate-`gap_number` check -- the `runtime_gap_matrix-contradictory` case below now exercises
+exactly that record and observes `INPUT_SEMANTICALLY_CONTRADICTORY`, not
+`INPUT_SCHEMA_INVALID`. `_apply_contradictory`'s own injector asserts schema-validity inline so
+this fact cannot silently regress.
 
 See `19-06-SUMMARY.md` Deviations for the full disposition.
 
@@ -57,6 +70,7 @@ from typing import Final
 
 import pytest
 import test_demo0_summary as _summary_tests
+from jsonschema import Draft202012Validator
 
 from hayes_verify import demo0_report, demo0_summary
 from hayes_verify.demo0_execution_path_reconciliation import DEMO_READY_ANSWERS
@@ -134,11 +148,26 @@ def _apply_contradictory(name: str, record: dict) -> None:
         # INPUT_SCHEMA_INVALID.
         record["component_count"] = record["component_count"] + 1
     elif name == "runtime_gap_matrix":
-        # Disclosed exception (module docstring above): also schema-invalid, observed reason is
-        # INPUT_SCHEMA_INVALID.
-        record["gap_count"] = record["gap_count"] + 1
+        # Corrected 2026-09-14 (orchestrator measurement + developer ruling): gap_number is a
+        # bare enum with no per-position const and no uniqueItems on the gaps array, so
+        # duplicating one (leaving gap_count and the array length untouched) stays schema-valid
+        # while still tripping _runtime_gap_matrix_contradictions's own duplicate-gap_number
+        # check. Asserted inline so this fact cannot silently regress.
+        record["gaps"][1]["gap_number"] = record["gaps"][0]["gap_number"]
+        _assert_schema_valid("runtime_gap_matrix", record)
     else:
         raise ValueError(f"no contradiction injector declared for {name!r}")
+
+
+def _assert_schema_valid(name: str, record: dict) -> None:
+    """Guards a `contradictory` injector's own claim to be schema-compatible: validates `record`
+    against `name`'s own committed schema and fails loudly (never silently) if it is not."""
+    schema_filename = demo0_summary.INPUT_SCHEMAS[name]
+    assert schema_filename is not None, f"{name} has no declared JSON schema to validate against"
+    schema_path = demo0_summary._REPOSITORY_ROOT / "schemas" / schema_filename
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    errors = list(Draft202012Validator(schema).iter_errors(record))
+    assert not errors, (name, [f"{e.json_path}: {e.message}" for e in errors])
 
 
 def inject(tmp_path: Path, name: str, defect: str) -> None:
@@ -282,7 +311,6 @@ _EXPECTED_REASON_BY_DEFECT: Final[dict[str, str]] = {
 _CONTRADICTORY_REASON_OVERRIDE: Final[dict[str, str]] = {
     "external_target_criteria": demo0_summary.INPUT_SCHEMA_INVALID,
     "component_reuse_matrix": demo0_summary.INPUT_SCHEMA_INVALID,
-    "runtime_gap_matrix": demo0_summary.INPUT_SCHEMA_INVALID,
 }
 
 _INPUT_DEFECT_CASES: Final[tuple[tuple[str, str], ...]] = tuple(

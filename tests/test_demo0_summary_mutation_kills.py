@@ -354,16 +354,25 @@ def _kill_m19_18_writer_disagreement_guard() -> None:
 # Each mutant here swaps a real attribute of `hayes_verify.demo0_summary` or
 # `hayes_verify.demo0_report`, invoking a Task 1 grid case (or, for M19-29, a bespoke scenario
 # using the grid's own helpers) from `tests/test_demo0_terminal_refusals.py` as its killer --
-# never a same-file duplicate assertion. Three mutants (M19-23/M19-25/M19-26, over
-# `external_target_criteria`/`component_reuse_matrix`/`runtime_gap_matrix`) are `kind ==
-# "surviving"`: their own input's schema locks the exact fields their contradiction check reads
-# (a `const`/`maxItems: 0` for external_target_criteria; a `const` component/gap count and
-# per-position `const` spec_item/gap_number for the other two -- see
-# `tests/test_demo0_terminal_refusals.py`'s module docstring), so the grid's own `contradictory`
-# case for these three inputs already observes `INPUT_SCHEMA_INVALID` before the contradiction
-# check ever runs -- disabling that check changes nothing observable through this killer. Per the
-# task's own instruction, this is recorded as a genuine finding, not silently forced to "pass" by
-# picking a different mutation.
+# never a same-file duplicate assertion. Two mutants (M19-23/M19-25, over
+# `external_target_criteria`/`component_reuse_matrix`) are `kind == "surviving"`: their own
+# input's schema locks the exact fields their contradiction check reads (a `const`/`maxItems: 0`
+# for external_target_criteria; a `const` component count and per-position `const` spec_item for
+# component_reuse_matrix -- see `tests/test_demo0_terminal_refusals.py`'s module docstring), so
+# the grid's own `contradictory` case for these two inputs already observes
+# `INPUT_SCHEMA_INVALID` before the contradiction check ever runs -- disabling that check changes
+# nothing observable through this killer. Per the task's own instruction, this is recorded as a
+# genuine finding, not silently forced to "pass" by picking a different mutation.
+#
+# M19-26 (runtime_gap_matrix) was ORIGINALLY believed to belong to this same surviving set, on
+# the assumption that `gap_number` is position-pinned like `component_reuse_matrix`'s
+# `spec_item`. Corrected 2026-09-14 by direct schema measurement (orchestrator) plus a developer
+# ruling to kill it: `gap_number` is a bare `enum: [1, 2, 3]` with no `uniqueItems` on the `gaps`
+# array and no per-position `const`, so a duplicate `gap_number` (leaving `gap_count` and the
+# array length untouched) IS schema-valid and IS caught by
+# `_runtime_gap_matrix_contradictions`'s own duplicate check. M19-26 is now `kind == "function"`,
+# a genuine kill -- see `19-RED-OBSERVATIONS.md`'s "Plan 19-06 correction" section for the
+# verbatim RED/GREEN evidence.
 
 
 def _validate_input_schema_noop(record, *, input_name):
@@ -690,11 +699,9 @@ _MUTANTS: Final[tuple[Mutant, ...]] = (
         "-- the contradictory grid case is already INPUT_SCHEMA_INVALID before this check runs",
     ),
     Mutant(
-        "M19-26", "surviving", "INPUT_CONTRADICTION_CHECKS",
+        "M19-26", "function", "INPUT_CONTRADICTION_CHECKS",
         "runtime_gap_matrix's entry replaced by a function that always returns []",
-        "_make_contradiction_killer('runtime_gap_matrix')",
-        "INERT: schema pins gap_count and each gap's gap_number by array position -- the "
-        "contradictory grid case is already INPUT_SCHEMA_INVALID before this check runs",
+        "_make_contradiction_killer('runtime_gap_matrix')", "runtime_gap_matrix",
     ),
     Mutant(
         "M19-27", "function", "_required_field_defects",
@@ -730,8 +737,8 @@ assert tuple(mt.mutant_id for mt in _MUTANTS) == tuple(f"M19-{i:02d}" for i in r
 )
 assert sum(1 for mt in _MUTANTS if mt.kind == "input") == 12
 assert sum(1 for mt in _MUTANTS if mt.kind == "ordering") == 4
-assert sum(1 for mt in _MUTANTS if mt.kind == "function") == 12
-assert sum(1 for mt in _MUTANTS if mt.kind == "surviving") == 3
+assert sum(1 for mt in _MUTANTS if mt.kind == "function") == 13
+assert sum(1 for mt in _MUTANTS if mt.kind == "surviving") == 2
 assert set(_REPLACEMENTS) == {mt.mutant_id for mt in _MUTANTS}, (
     "_REPLACEMENTS drifted from _MUTANTS' id set"
 )

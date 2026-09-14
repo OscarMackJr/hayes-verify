@@ -39,7 +39,7 @@ and is expected to pass unmutated and raise `AssertionError` under the mutation.
 | M19-23 | `surviving` | `INPUT_CONTRADICTION_CHECKS` | `external_target_criteria's entry replaced by a function that always returns []` | `_make_contradiction_killer('external_target_criteria')` | `INERT: schema locks external_target_class const/candidates maxItems:0 -- the contradictory grid case is already INPUT_SCHEMA_INVALID before this check runs` |
 | M19-24 | `function` | `INPUT_CONTRADICTION_CHECKS` | `evaluator_code_manifest's entry replaced by a function that always returns []` | `_make_contradiction_killer('evaluator_code_manifest')` | `evaluator_code_manifest` |
 | M19-25 | `surviving` | `INPUT_CONTRADICTION_CHECKS` | `component_reuse_matrix's entry replaced by a function that always returns []` | `_make_contradiction_killer('component_reuse_matrix')` | `INERT: schema pins component_count and each component's spec_item by array position -- the contradictory grid case is already INPUT_SCHEMA_INVALID before this check runs` |
-| M19-26 | `surviving` | `INPUT_CONTRADICTION_CHECKS` | `runtime_gap_matrix's entry replaced by a function that always returns []` | `_make_contradiction_killer('runtime_gap_matrix')` | `INERT: schema pins gap_count and each gap's gap_number by array position -- the contradictory grid case is already INPUT_SCHEMA_INVALID before this check runs` |
+| M19-26 | `function` | `INPUT_CONTRADICTION_CHECKS` | `runtime_gap_matrix's entry replaced by a function that always returns []` | `_make_contradiction_killer('runtime_gap_matrix')` | `runtime_gap_matrix` |
 | M19-27 | `function` | `_required_field_defects` | `replaced with a no-op that always returns []` | `_kill_m19_27` | `authority_record` |
 | M19-28 | `function` | `_parse_input_bytes` | `an unparseable input silently becomes {} instead of raising` | `_kill_m19_28` | `authority_record` |
 | M19-29 | `function` | `control_id_integrity` | `replaced with a no-op that never raises` | `_kill_m19_29` | `control_support_matrix` |
@@ -92,20 +92,32 @@ and is expected to pass unmutated and raise `AssertionError` under the mutation.
     `INPUT_CONTRADICTION_CHECKS` entry forced to always return `[]`. Measured directly this
     session: for all four, nothing else in the pipeline reads the specific field the disabled
     check would have caught, so the build proceeds to a real, successful write.
-  - **M19-23, M19-25, M19-26** (`external_target_criteria`, `component_reuse_matrix`,
-    `runtime_gap_matrix`) -- **`kind: surviving`, a disclosed finding, not a kill.** Each of these
-    three inputs' own committed schema locks EXACTLY the field(s) its contradiction check reads
-    (`external_target_class` `const: BLOCKED` and `candidates` `maxItems: 0`; `component_count`
-    `const: 14` with each component's `spec_item` `const`-pinned to its array position;
-    `gap_count` `const: 3` with each gap's `gap_number` similarly position-pinned) -- so the
-    grid's own `contradictory` case for these three inputs is already refused as
-    `INPUT_SCHEMA_INVALID`, by `_validate_input_schema`, before `INPUT_CONTRADICTION_CHECKS` is
-    ever consulted. Disabling the check changes nothing this killer can observe. Measured
-    directly this session via `observe_red`: the killer runs to completion with no exception,
-    both unmutated and under the mutation. Per the plan's own instruction ("A mutant whose killer
-    does not go RED is a finding... do not change the mutant to make it die"), these three
-    branches remain genuinely inert against this specific killer and are recorded as such rather
-    than swapped for an artificial passing scenario.
+  - **M19-23, M19-25** (`external_target_criteria`, `component_reuse_matrix`) -- **`kind:
+    surviving`, a disclosed finding, not a kill.** Each of these two inputs' own committed schema
+    locks EXACTLY the field(s) its contradiction check reads (`external_target_class` `const:
+    BLOCKED` and `candidates` `maxItems: 0`; `component_count` `const: 14` with each component's
+    `spec_item` `const`-pinned to its array position) -- so the grid's own `contradictory` case
+    for these two inputs is already refused as `INPUT_SCHEMA_INVALID`, by
+    `_validate_input_schema`, before `INPUT_CONTRADICTION_CHECKS` is ever consulted. Disabling the
+    check changes nothing this killer can observe. Measured directly this session via
+    `observe_red`: the killer runs to completion with no exception, both unmutated and under the
+    mutation. Per the plan's own instruction ("A mutant whose killer does not go RED is a
+    finding... do not change the mutant to make it die"), these two branches remain genuinely
+    inert against this specific killer and are recorded as such rather than swapped for an
+    artificial passing scenario.
+  - **M19-26** (`runtime_gap_matrix`) -- **corrected 2026-09-14, a genuine kill.** Originally
+    believed to belong to the surviving set above, on the assumption that `gap_number` is
+    position-pinned like `component_reuse_matrix`'s `spec_item`. The orchestrator measured
+    `schemas/demo0_runtime_gap_matrix.schema.json` directly: `gap_number` is a bare `enum: [1, 2,
+    3]` with no `uniqueItems` on the `gaps` array and no per-position `const` -- only `gap_count`
+    itself is `const`-pinned. A record with `gaps[1].gap_number` set equal to
+    `gaps[0].gap_number` (gap numbers `[1, 1, 3]`) validates with zero schema errors and IS caught
+    by `_runtime_gap_matrix_contradictions`'s own duplicate-`gap_number` check. Per the
+    developer's ruling ("kill M19-26"), `tests/test_demo0_terminal_refusals.py`'s
+    `runtime_gap_matrix` `contradictory` injector was corrected to build exactly this record
+    (asserting its own schema-validity inline), and this mutant is now `kind: function`, a
+    genuine kill -- see `19-RED-OBSERVATIONS.md`'s "Plan 19-06 correction" section for the
+    verbatim RED/GREEN evidence.
   - **M19-27**: `_required_field_defects` forced to always return `[]` -- an absent required
     field (`authority_record`'s `/ems`) then goes undetected by the narrow check, but the FULL
     JSON Schema (run next) still refuses it as `INPUT_SCHEMA_INVALID` -- a different reason than
@@ -172,6 +184,7 @@ M19-20: AssertionError: ('authority_record', 'contradictory', 0, '')
 M19-21: AssertionError: ('control_support_matrix', 'contradictory', 0, '')
 M19-22: AssertionError: ('execution_path_reconciliation', 'contradictory', 0, '')
 M19-24: AssertionError: ('evaluator_code_manifest', 'contradictory', 0, '')
+M19-26: AssertionError: ('runtime_gap_matrix', 'contradictory', 0, '')
 M19-27: AssertionError: ('authority_record', '/ems', "Demo0SummaryRefusedError: authority_record: INPUT_SCHEMA_INVALID: $: 'ems' is a required property\n")
 M19-28: AssertionError: ('authority_record', 'unparseable', 'INPUT_UNPARSEABLE', 'Demo0SummaryRefusedError: authority_record: INPUT_REQUIRED_FIELD_ABSENT: /ems\n')
 M19-29: AssertionError: Demo0SummaryRefusedError: control_support_matrix: INPUT_SCHEMA_INVALID: $.rows: [...] is too long
@@ -179,14 +192,17 @@ M19-30: AssertionError: ('narrative', 'digit', 0, '')
 M19-31: AssertionError: ('summary', 'schema_invalid', 0, '')
 ```
 
-**M19-23, M19-25, M19-26 (`kind: surviving`) -- observed to NOT go red, per mutant, both unmutated and under the mutation:**
+**M19-26's own RED, observed with `INPUT_CONTRADICTION_CHECKS['runtime_gap_matrix']` neutralised
+(the same mutation), captured separately during the 2026-09-14 correction because the case it
+kills (`runtime_gap_matrix-contradictory`) did not exist in this schema-valid form until then --
+see `19-RED-OBSERVATIONS.md`'s "Plan 19-06 correction" section for the full command and reading.**
+
+**M19-23, M19-25 (`kind: surviving`) -- observed to NOT go red, per mutant, both unmutated and under the mutation:**
 
 ```
 $ ./.venv/Scripts/python.exe -c "import sys; sys.path.insert(0,'tests'); import test_demo0_summary_mutation_kills as k; k.observe_red('M19-23'); print('NO_EXCEPTION_RAISED')"
 NO_EXCEPTION_RAISED
 $ ./.venv/Scripts/python.exe -c "import sys; sys.path.insert(0,'tests'); import test_demo0_summary_mutation_kills as k; k.observe_red('M19-25'); print('NO_EXCEPTION_RAISED')"
-NO_EXCEPTION_RAISED
-$ ./.venv/Scripts/python.exe -c "import sys; sys.path.insert(0,'tests'); import test_demo0_summary_mutation_kills as k; k.observe_red('M19-26'); print('NO_EXCEPTION_RAISED')"
 NO_EXCEPTION_RAISED
 ```
 

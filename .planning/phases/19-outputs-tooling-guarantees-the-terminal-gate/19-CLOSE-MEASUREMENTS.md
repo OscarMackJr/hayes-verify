@@ -100,3 +100,204 @@ SEMANTICS_UNCHANGED: yes
 
 `PHASE19_CLOSURE_COMMITS` (`git log --format='%h' 1f1d46ed45..HEAD -- <EVALUATE_CLOSURE_PATHS>`):
 empty -- no Phase 19 commit touched the tracked evaluate closure.
+
+## C. Node-ID survival against v2.1 (D19-39)
+
+Commands and `EXIT=` lines, verbatim (scratch directory `$S`, created by `mktemp -d`, outside the
+repository; the `v2.1` tag's dereferenced commit is `85ddb92825ec5f6484c425fdd9d34ec68057b6d9`):
+
+```
+$ S=$(mktemp -d)
+$ git archive --format=tar -o "$S/v21.tar" v2.1; echo "EXIT=$?"
+EXIT=0
+$ mkdir "$S/v21" && tar -xf "$S/v21.tar" -C "$S/v21"; echo "EXIT=$?"
+EXIT=0
+$ ( cd "$S/v21" && /c/temp/standars/hayes-verify/.venv/Scripts/python.exe -m pytest --collect-only -q -p no:cacheprovider tests ) > "$S/v21-collect.txt" 2>&1; echo "EXIT=$?"
+EXIT=0
+$ ./.venv/Scripts/python.exe -m pytest --collect-only -q -p tests.aa4_suite_netblock --basetemp=.pytest-temp-19 > "$S/live-collect.txt" 2>&1; echo "EXIT=$?"
+EXIT=0
+```
+
+**v2.1 collected count against the 1305 baseline.** `1318 tests collected in 2.50s` -- 13 more than
+the `13.1-02-SUMMARY.md` figure (1305 passed, 0 failed, at commit `4bb7b4788e`). Explained from the
+repository's own history, not the collection output alone: `4bb7b4788e` (the 13.1 close commit
+that produced 1305) is an *earlier* commit than `v2.1`'s own `85ddb92825ec5f6484c425fdd9d34ec68057b6d9`
+-- `git log --oneline 4bb7b4788e..85ddb92825ec5f6484c425fdd9d34ec68057b6d9 -- tests/` lists 46
+intervening commits (Phase 14, "v1.0 debt triage"), each adding or modifying tests between the
+13.1 baseline and the `v2.1` tag point. The 1305 figure is a full-suite *pass* count at an earlier
+commit, not a `v2.1`-collect-only count; the 13-test increase is consistent with, though not a
+literal line-by-line reconciliation of, that intervening test-adding history. No stronger claim is
+made than "explained by intervening commits, not investigated function-by-function."
+
+**Live collected count.** `2432 tests collected in 5.93s` -- substantially larger than the v2.1
+count because the live tree carries every test file added since `v2.1` (Phases 14 through 19, plus
+the large body of untracked Wave 2D test files already present in this working tree per the
+session's own git-status snapshot).
+
+**Collection errors from either run.** None. Neither `v21-collect.txt` nor `live-collect.txt`
+contains an `ERROR` line, a "errors during collection" summary, or any exit code other than 0.
+
+**`missing = v21 - live`** (raw node-ID string set difference, parameters included, before any
+`parse_node_id`-style suffix drop): **count 1**, full list:
+
+```
+tests/test_aa4_evidence_contract.py::test_schema_path_outside_the_frozen_bundle_is_refused[C:\Users\OMack\AppData\Local\Temp\tmp.Bv2xyD7Ma3\v21\tests\test_aa4_evidence_contract.py-expected_target2]
+```
+
+This is recorded as a finding and not absorbed into an "empty missing" narrative, per this task's
+own instruction. Context, not an excuse: this parametrize case's third parameter is the test
+module's own `__file__` path (visible in the live collection's corresponding entry, which reads
+`tests/test_aa4_evidence_contract.py::test_schema_path_outside_the_frozen_bundle_is_refused[C:\temp\standars\hayes-verify\tests\test_aa4_evidence_contract.py-expected_target2]`
+-- same function, same two other parametrize cases identical in both collections, only this one
+parameter's *value* differs because it is constructed from the file's own filesystem location,
+which is necessarily different between the `$S/v21` extraction directory and the live repository
+root). The committed baseline list (§ below) preserves this exact v2.1-side string unchanged; Task
+2 D's `parse_node_id` drops the trailing `[...]` suffix before resolving a node by file and
+function, so this specific parametrize-value mismatch does not by itself cause
+`survival_failures` to report the function as absent -- but the raw string-level `missing` count
+above is reported as measured, at 1, not silently reconciled to 0 here.
+
+**Stated limitation.** v2.1 collection (`$S/v21/tests`) imports this repository's *current*
+`hayes_verify` package via its editable install, not `v2.1`'s own `src/`. Node IDs are collection-
+time properties of the test files' source text (function names, parametrize decorator literals)
+plus whatever the imported library resolves at collection time; this is not a `v2.1` test *run*.
+
+## The baseline list
+
+`.planning/phases/19-outputs-tooling-guarantees-the-terminal-gate/19-V2_1-NODE-IDS.txt`: the 1318
+v2.1 collected node IDs, sorted, one per line, LF, trailing newline -- written verbatim from the
+`v21-collect.txt` parse above, including the one path-embedding parametrize ID discussed above.
+
+## RED leg (observed uncaught, before `tests/test_demo0_suite_baseline_survival.py` was trusted)
+
+Three synthetic cases, run directly against `survival_failures` before the corresponding pytest
+test wrapped them. First, two synthetic cases against the live repository root:
+
+```
+>>> survival_failures(
+...     ["tests/test_demo0_summary.py::test_this_function_does_not_exist",
+...      "tests/test_file_that_does_not_exist.py::test_x"],
+...     repository_root=REPO_ROOT,
+... )
+CASE_1_2_FAILURES 2
+RED tests/test_demo0_summary.py::test_this_function_does_not_exist: FUNCTION_NOT_FOUND: test_this_function_does_not_exist
+RED tests/test_file_that_does_not_exist.py::test_x: FILE_NOT_FOUND: tests/test_file_that_does_not_exist.py
+```
+
+Second, a `tmp_path` copy of `tests/test_demo0_summary.py` with
+`test_the_summary_module_does_not_perturb_phase_fifteen_component_discovery` renamed to
+`..._renamed` in the copy, checked against the ORIGINAL (unrenamed) node ID:
+
+```
+>>> survival_failures(
+...     ["tests/test_demo0_summary.py::test_the_summary_module_does_not_perturb_phase_fifteen_component_discovery"],
+...     repository_root=<tmp_path with the renamed copy>,
+... )
+CASE_3_FAILURES 1
+RED tests/test_demo0_summary.py::test_the_summary_module_does_not_perturb_phase_fifteen_component_discovery: FUNCTION_NOT_FOUND: test_the_summary_module_does_not_perturb_phase_fifteen_component_discovery
+```
+
+All three synthetic cases were reported as failures, as expected, before
+`test_the_survival_check_reports_a_deleted_or_renamed_test` was written to re-assert them
+permanently. The GREEN leg (`survival_failures` over the full 1318-entry committed baseline
+against the live repository root) was also run uncaught first and returned `[]` before
+`test_every_v2_1_test_node_still_exists_in_the_live_tree` was trusted.
+
+No AST-invisible node (a test the live collection in step A contains but the AST walk cannot see,
+for example one generated without a literal `def`) was found. No checkpoint was required.
+
+## D. tests/ diff audit since v2.1 (D19-39)
+
+`git diff --name-status v2.1..HEAD -- tests/`, verbatim:
+
+```
+A	tests/test_demo0_authority_record.py
+A	tests/test_demo0_authority_record_schema.py
+A	tests/test_demo0_component_discovery.py
+A	tests/test_demo0_component_reuse_matrix.py
+A	tests/test_demo0_component_reuse_matrix_mutation_kills.py
+A	tests/test_demo0_component_reuse_matrix_schema.py
+A	tests/test_demo0_control_support_matrix.py
+A	tests/test_demo0_control_support_matrix_mutation_kills.py
+A	tests/test_demo0_control_support_matrix_schema.py
+A	tests/test_demo0_execution_path_reconciliation.py
+A	tests/test_demo0_execution_path_reconciliation_mutation_kills.py
+A	tests/test_demo0_execution_path_reconciliation_schema.py
+A	tests/test_demo0_external_target_criteria.py
+A	tests/test_demo0_external_target_criteria_schema.py
+A	tests/test_demo0_git_reader.py
+A	tests/test_demo0_phase_governance.py
+A	tests/test_demo0_population_gate.py
+A	tests/test_demo0_population_gate_mutation_kills.py
+A	tests/test_demo0_report.py
+A	tests/test_demo0_review_dispositions.py
+A	tests/test_demo0_runtime_gap_matrix.py
+A	tests/test_demo0_runtime_gap_matrix_mutation_kills.py
+A	tests/test_demo0_runtime_gap_matrix_schema.py
+A	tests/test_demo0_source_classifier.py
+A	tests/test_demo0_summary.py
+A	tests/test_demo0_summary_mutation_kills.py
+A	tests/test_demo0_summary_schema.py
+A	tests/test_demo0_terminal_determinism.py
+A	tests/test_demo0_terminal_gate_no_ruling.py
+A	tests/test_demo0_terminal_refusals.py
+M	tests/test_portfolio_enforced_claim_gate.py
+```
+
+Count per status: **30 `A`, 1 `M`**. Every entry is `A` except the single `M` predicted at planning
+time (`19-08-PLAN.md`'s `<interfaces>` block) and confirmed here by measurement, not assumed from
+that prediction.
+
+**The one `M` entry**, its commit log (`git log --format='%h %ad %s' --date=short v2.1..HEAD --
+tests/test_portfolio_enforced_claim_gate.py`), verbatim:
+
+```
+30e3f25a4b 2026-09-13 feat(19-01): tracer -- seven inputs to a written summary to a fifteen-section report
+c548e0769c 2026-09-12 feat(18-03): pre-register REUSE-02's three runtime-gap criteria, deriving no status
+f35c009efa 2026-09-12 feat(18-01): declare, discover, classify, derive and write the REUSE-01 component reuse matrix
+020ee79804 2026-09-12 feat(17-04): quote section 11 criteria, exclude four roadmap names, BLOCKED class
+f35d7cd362 2026-09-11 feat(17-01): derive evaluate closure, prove v2.1 byte identity, snapshot untracked evaluator code
+19ba36d92b 2026-09-11 feat(16-01): build published-authority control support matrix
+30afb959a0 2026-09-10 feat(15-09): widen enforced-claim gate to demo0_*.py (D15-12)
+```
+
+**Removed lines, one `CLASSIFIED` line per removed line of `git diff --no-color v2.1..HEAD --
+tests/test_portfolio_enforced_claim_gate.py`** (20 removed lines; a removed line is any line
+beginning `-` after the file's first `@@` hunk header, so the `---` file header is excluded):
+
+```
+CLASSIFIED NARRATION_WIDENING tests/test_portfolio_enforced_claim_gate.py -# The two glob stems D11-11's eight-module surface spans. Kept as its own named constant so the
+CLASSIFIED NARRATION_WIDENING tests/test_portfolio_enforced_claim_gate.py -# two literal `.glob(...)` calls inside `_swept_module_files` below can be asserted, at runtime,
+CLASSIFIED STEM_SET_WIDENING tests/test_portfolio_enforced_claim_gate.py -_SWEPT_MODULE_STEM_GLOBS: Final[tuple[str, str]] = ("portfolio_*.py", "stream_*.py")
+CLASSIFIED NARRATION_WIDENING tests/test_portfolio_enforced_claim_gate.py -# derived -- a pin that compared a derivation to itself would prove nothing.
+CLASSIFIED NARRATION_WIDENING tests/test_portfolio_enforced_claim_gate.py -    """Every `src/hayes_verify/portfolio_*.py` or `src/hayes_verify/stream_*.py` module, derived
+CLASSIFIED NARRATION_WIDENING tests/test_portfolio_enforced_claim_gate.py -    from the tree rather than a hand-written enumeration -- the "derive from a glob, assert it
+CLASSIFIED NARRATION_WIDENING tests/test_portfolio_enforced_claim_gate.py -    non-empty" discipline `tests/test_portfolio_phase_governance.py::_portfolio_module_files`
+CLASSIFIED NARRATION_WIDENING tests/test_portfolio_enforced_claim_gate.py -    already uses, widened to both stems. The `set()` union is required because a file could in
+CLASSIFIED NARRATION_WIDENING tests/test_portfolio_enforced_claim_gate.py -    principle match both globs at once, which would otherwise double-count it."""
+CLASSIFIED STEM_SET_WIDENING tests/test_portfolio_enforced_claim_gate.py -    discovered = set(src_dir.glob("portfolio_*.py")) | set(src_dir.glob("stream_*.py"))
+CLASSIFIED STEM_SET_WIDENING tests/test_portfolio_enforced_claim_gate.py -    assert _SWEPT_MODULE_STEM_GLOBS == ("portfolio_*.py", "stream_*.py"), (
+CLASSIFIED NARRATION_WIDENING tests/test_portfolio_enforced_claim_gate.py -        "the two literal glob calls above drifted from the declared _SWEPT_MODULE_STEM_GLOBS tuple"
+CLASSIFIED COUNT_LITERAL_WIDENING tests/test_portfolio_enforced_claim_gate.py -    caught rather than passing green over nothing. The separate `len(...) == 8` assertion catches
+CLASSIFIED NARRATION_WIDENING tests/test_portfolio_enforced_claim_gate.py -    the orthogonal failure mode: a stem that gained a second, duplicate path on disk."""
+CLASSIFIED COUNT_LITERAL_WIDENING tests/test_portfolio_enforced_claim_gate.py -        f"swept module surface drifted from the declared eight -- missing: {sorted(missing)}, "
+CLASSIFIED COUNT_LITERAL_WIDENING tests/test_portfolio_enforced_claim_gate.py -    assert len(discovered_files) == 8, (
+CLASSIFIED COUNT_LITERAL_WIDENING tests/test_portfolio_enforced_claim_gate.py -        f"expected exactly 8 swept module files, found {len(discovered_files)}: "
+CLASSIFIED COUNT_LITERAL_WIDENING tests/test_portfolio_enforced_claim_gate.py -    real against the eight swept modules rather than only against synthetic in-test sources. Every
+CLASSIFIED COUNT_LITERAL_WIDENING tests/test_portfolio_enforced_claim_gate.py -    assert len(files) == 8, (
+CLASSIFIED COUNT_LITERAL_WIDENING tests/test_portfolio_enforced_claim_gate.py -        f"expected exactly 8 swept module files, found {len(files)} -- a sweep that reached "
+```
+
+**Findings.** None. Every non-`A` entry is the single, predicted `M`; no `D` or `R` status exists;
+no removed line above is classified `UNJUSTIFIED`. Per this task's own instruction, an
+`UNJUSTIFIED` line or a `D`/`R` status would each require its own `FINDING <path> <reason>` line
+here -- none is required because none exists. Override 9 permits `tests/test_portfolio_enforced_
+claim_gate.py` to change only in its stem set, count and widening narration; the 20 removed lines
+above fall entirely within those three categories (10 `NARRATION_WIDENING`, 3 `STEM_SET_WIDENING`,
+7 `COUNT_LITERAL_WIDENING`), consistent with -- but independently measured against, not assumed
+from -- that override and the `19-08-PLAN.md` planning-time prediction of "23 A, 1 M" (now 30 A
+after this phase's own additions, 1 M unchanged). Per T-19-60's threat register disposition, which
+class each line as widening rather than an existing assertion's stem set, is a judgement this task
+records for a human reader to re-check, not something the enforcing verify (T-19-48) independently
+adjudicates -- T-19-48 enforces only that every removed line is present, verbatim, with one of the
+four class tokens, and that every non-`A`/`UNJUSTIFIED` path carries a `FINDING` line.

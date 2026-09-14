@@ -154,3 +154,120 @@ zero mismatches -- the positive control that the resolver is not simply always a
 single injected staleness (`machine_ready_count` off by one from the artifact it is pinned to) is
 independently detected and named. `tests/test_demo0_summary.py::
 test_a_stale_provenance_value_is_detected` is the permanent, collected form of this observation.
+
+## Plan 19-05 Task 2 -- a drifted claim, a stale artifact, and a narrative digit are each
+observed RED
+
+**Context.** Before trusting `tests/test_demo0_report.py::test_a_stale_claim_value_is_detected`,
+`::test_a_changed_artifact_without_regeneration_is_detected`, and
+`::test_a_digit_in_a_narrative_region_is_detected`, each defect was run once, uncaught, per the
+plan's own instruction ("Before the pytest assertions are believed, run the three RED defects ...
+once, uncaught").
+
+**RED command 1 -- a printed claim value mutated `0` -> `1` (the mismatch check's own positive
+control against the clean record is included):**
+
+```
+./.venv/Scripts/python.exe -c "
+from hayes_verify import demo0_report
+from pathlib import Path
+text = demo0_report.REPORT_PATH.read_text(encoding='utf-8')
+matches = list(demo0_report.CLAIM_PATTERN.finditer(text))
+target = next(m for m in matches if m.group(1) == '0')
+start, end = target.span(1)
+mutated = text[:start] + '1' + text[end:]
+mismatches = demo0_report.claim_mismatches(mutated, repository_root=Path('.').resolve())
+print('MISMATCHES_ON_CLEAN_RECORD', demo0_report.claim_mismatches(text, repository_root=Path('.').resolve()))
+print('MISMATCHES_ON_MUTATED_RECORD', mismatches)
+"
+```
+
+**RED output, verbatim:**
+
+```
+MISMATCHES_ON_CLEAN_RECORD []
+MISMATCHES_ON_MUTATED_RECORD ['8375: generated/demo/demo_0_control_support_matrix.json#/derived_counts/machine_support_state_counts/COLLECTOR_GAP: printed 1 resolved 0']
+```
+
+**Reading.** The clean, committed report resolves every claim with zero mismatches. The single
+printed-digit mutation (a `0` claim rewritten to `1` in the text, its citation untouched) is
+independently detected and named with the exact offset, citation, printed value and resolved
+value. `tests/test_demo0_report.py::test_a_stale_claim_value_is_detected` is the permanent,
+collected form of this observation.
+
+**RED command 2 -- the committed report's citations resolved against a `tmp_path` copy of the
+inputs whose `machine_ready_count` was changed, the committed report itself left untouched:**
+
+```
+./.venv/Scripts/python.exe -c "
+import json, shutil, tempfile
+from pathlib import Path
+from hayes_verify import demo0_report
+
+repo_root_real = Path('.').resolve()
+tmp = Path(tempfile.mkdtemp())
+repo_root = tmp / 'repo'
+demo_dir = repo_root / 'generated' / 'demo'
+demo_dir.mkdir(parents=True)
+for p in (repo_root_real / 'generated' / 'demo').glob('*.json'):
+    shutil.copy2(p, demo_dir / p.name)
+
+summary_path = demo_dir / 'demo_0_summary.json'
+summary = json.loads(summary_path.read_text(encoding='utf-8'))
+summary['machine_ready_count'] = summary['machine_ready_count'] + 1
+summary_path.write_text(json.dumps(summary), encoding='utf-8')
+
+text = demo0_report.REPORT_PATH.read_text(encoding='utf-8')
+clean = demo0_report.claim_mismatches(text, repository_root=repo_root_real)
+mismatches = demo0_report.claim_mismatches(text, repository_root=repo_root)
+print('MISMATCHES_ON_CLEAN_REPO_ROOT', clean)
+print('MISMATCHES_ON_CHANGED_ARTIFACT_REPO_ROOT', mismatches)
+"
+```
+
+**RED output, verbatim:**
+
+```
+MISMATCHES_ON_CLEAN_REPO_ROOT []
+MISMATCHES_ON_CHANGED_ARTIFACT_REPO_ROOT ['9672: generated/demo/demo_0_summary.json#/machine_ready_count: printed 0 resolved 1']
+```
+
+**Reading.** The committed report's own bytes are never touched -- only the artifact it cites is
+changed, in a throwaway copy. `claim_mismatches` still catches the drift, naming the exact key
+whose printed value (from the unregenerated report) no longer agrees with the resolved value
+(from the changed artifact). `tests/test_demo0_report.py::
+test_a_changed_artifact_without_regeneration_is_detected` is the permanent, collected form of
+this observation.
+
+**RED command 3 -- a digit inserted immediately after the `current-architecture` narrative
+region's begin marker:**
+
+```
+./.venv/Scripts/python.exe -c "
+import re
+from hayes_verify import demo0_report
+
+text = demo0_report.REPORT_PATH.read_text(encoding='utf-8')
+outside_clean = demo0_report.text_outside_generated_regions(text)
+print('DIGITS_ON_CLEAN_RECORD', re.findall(r'\d', outside_clean))
+
+marker = f'{demo0_report.NARRATIVE_BEGIN_PREFIX}current-architecture -->\n'
+index = text.index(marker) + len(marker)
+mutated = text[:index] + '7' + text[index:]
+outside_mutated = demo0_report.text_outside_generated_regions(mutated)
+print('DIGITS_ON_MUTATED_RECORD', re.findall(r'\d', outside_mutated)[:5])
+"
+```
+
+**RED output, verbatim:**
+
+```
+DIGITS_ON_CLEAN_RECORD []
+DIGITS_ON_MUTATED_RECORD ['7']
+```
+
+**Reading.** The clean, committed report has no digit anywhere outside its generated regions --
+the positive control that `text_outside_generated_regions` is not vacuously excluding everything.
+A single digit inserted at the very start of a narrative block's text is independently detected.
+`tests/test_demo0_report.py::test_a_digit_in_a_narrative_region_is_detected` is the permanent,
+collected form of this observation.

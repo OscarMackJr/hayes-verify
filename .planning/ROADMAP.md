@@ -847,7 +847,7 @@ nothing existing is weakened to make DEMO-0 pass, and the terminal state -- read
 recorded honestly at `NEXT_GATE = HUMAN_DEMO_0_RECONCILIATION_REVIEW`, reached and not performed.
 **Depends on**: Phases 15, 16, 17, 18 (the summary and report assemble every prior phase's output,
 and the tooling tests exercise the modules those phases build)
-**Requirements**: OUT-01, OUT-02, OUT-03, OUT-04, TEST-01, TEST-02, TEST-03
+**Requirements**: OUT-01, OUT-02, OUT-03, OUT-04, TEST-01, TEST-02, TEST-03, AUTH-01
 **Success Criteria** (checkable by fixture test, code inspection, or written record):
   1. The four artifacts exist at the spec's paths (or at documented repository-convention paths
      with the deviation explained in the report); the human-readable report carries all fifteen

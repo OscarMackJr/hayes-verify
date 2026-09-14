@@ -206,7 +206,7 @@ shape makes it newly tempting to cross:
 
 | Requirement | Phase | Status |
 |---|---|---|
-| AUTH-01 | 15 | Pending -- deferred to Phase 19 (developer ruling 2026-09-10; needs demo_0_summary.json + report) |
+| AUTH-01 | 19 | Pending -- carried from Phase 15 to Phase 19 by developer ruling 2026-09-10 (needs demo_0_summary.json + report); owning phase named per D19-18 |
 | AUTH-02 | 15 | Complete |
 | AUTH-03 | 15 | Complete |
 | AUTH-04 | 15 | Complete |

@@ -16,13 +16,13 @@ provides:
   - "strip_volatile_fields: deep-copies a built summary and removes each of the eight pinned VOLATILE_FIELD_POINTERS, raising on an unresolvable pointer"
   - "hayes_verify.demo0_report.mask_volatile_claims: replaces the printed value of any claim citing a volatile summary pointer with the literal <volatile>, leaving every other claim untouched"
   - "ORDERING_KEY_PRIORITY / ordering_violations / NO_DECLARED_ORDERING_KEY: a walker recursing through every array reachable from a built record, enforcing one pinned ordering rule; write_summary's fourth guard refuses on any violation"
-  - "tests/test_demo0_terminal_determinism.py: seeded-subprocess equivalence modulo the allowlist, the allowlist's exactness and non-vacuity, a non-volatile/sibling difference detector, a deliberately-unsorted-build non-vacuity leg, and the full walker test suite"
+  - "tests/test_demo0_terminal_determinism.py: seeded-subprocess equivalence modulo the allowlist, the allowlist's exactness and non-vacuity, a non-volatile/sibling difference detector, a deliberately-unsorted-build non-vacuity leg, the full walker test suite, and (CORRECTED, see key-decisions) the D19-24 prior-artifact sweep and its non-vacuity leg, both reading committed bytes via stream_git_object_provider.read_blob_bytes_at"
 affects: [19-08, 19-09]
 
 actuals:
-  tokens: 15674
+  tokens: 18447
   tasks: 2
-  commits: 2
+  commits: 4
   plan_head_before: de218c681ae74095f1c22fa4670e35a5a15a91d8
 
 tech-stack:
@@ -43,7 +43,7 @@ key-files:
     - .planning/phases/19-outputs-tooling-guarantees-the-terminal-gate/19-RED-OBSERVATIONS.md
 
 key-decisions:
-  - "The prior-artifact ordering sweep (D19-24) is NOT added. Measuring the three invariants (canonical byte-form, control-ID array ordering, control_id-keyed object ordering) against all seven prior generated/demo/*.json artifacts found demo_0_external_target_criteria.json (a Phase 17 artifact) carries 137 CRLF line endings -- every line ends \\r\\n, not \\n -- while its own array ordering independently passes. Per this task's own instruction and override 9 (closed Phase 15-18 surface), the artifact is not touched and the sweep test is not written; the finding is recorded verbatim in 19-RED-OBSERVATIONS.md and here, for human review, not repaired by this plan."
+  - "CORRECTED 2026-09-14 (orchestrator measurement + developer ruling 'add sweep'): this decision originally read the prior-artifact ordering sweep (D19-24) as NOT added, because measuring the three invariants against the WORKING-TREE copy of the seven prior generated/demo/*.json artifacts found demo_0_external_target_criteria.json carrying 137 CRLF line endings. The orchestrator measured the COMMITTED blob (git show HEAD:<path>) at 0 CRLF: this repository's core.autocrlf=true converts LF to CRLF on checkout, so the working-tree read was of the wrong copy -- the artifact, as committed by Phase 17, was never defective. Re-applying the three invariants to all seven artifacts' COMMITTED bytes (read via hayes_verify.stream_git_object_provider.read_blob_bytes_at, one of this phase's two sanctioned subprocess readers, never Path.read_bytes()) finds all seven CONFORM. The developer ruled 'Resume 19-07, add sweep (Recommended)'; both tests/test_demo0_terminal_determinism.py::test_every_prior_demo_artifact_keeps_its_ordering_invariants and its non-vacuity leg ::test_the_prior_artifact_sweep_flags_a_reversed_control_id_array are now added, reading every prior artifact's committed bytes rather than its working-tree copy so a future core.autocrlf checkout can never reproduce this false positive. No prior artifact, schema, or Phase 15-18 test was touched by this correction. See 19-RED-OBSERVATIONS.md's 'Plan 19-07 correction' section for the full re-measurement and non-vacuity evidence."
   - "The Task 1 non-vacuity mutant script additionally neutralises the module's ordering_violations (s.ordering_violations = lambda record: []) once Task 2 added write_summary's own ordering guard in the same session. Without this, the correctly-functioning Task 2 guard would refuse to write the deliberately-unsorted mutant record before the equivalence check could ever observe it -- a real interaction between the two tasks' own controls, disclosed rather than silently patched around, and scoped to this one isolated test (Task 2's own tests independently prove the writer guard fires on a real, unmutated build)."
   - "Every seeded subprocess build in _build_pair writes its summary directly into a private tmp_path/repo_N/generated/demo/ replica (the six other real, unchanged input artifacts copied alongside it), and the report CLI is invoked with an explicit --repository-root pointing at that same replica. demo0_report's citation resolver (resolve_citation) and artifact-inventory builder both derive every path from --repository-root, never from --summary's own location -- an earlier attempt that passed only --summary against the real repository root produced a genuine claim_mismatches failure on hayes_verify_commit, because the citation resolved against the STALE, real committed summary instead of the one just built."
   - "Every builder-emitted list in demo0_summary.py (ID lists, component/gap rows, next_specifications, input_digests, key_provenance, counter_evidence, partition_mapping, volatile_field_pointers, departures, review_items, and each counter record's own enforcing_checks/commands) now routes through _sorted_unique rather than a bare sorted()/.sort() call. Two of these were previously built in insertion order rather than sorted at all -- the gate record's review_items and EXTERNAL_REPOSITORIES_MODIFIED's two-entry commands list -- so regenerating the summary with this plan's code genuinely reordered both in the committed artifact; this is disclosed as an intentional consequence of D19-25's ordering rule, not an accidental diff. filtered_path_patterns (a hand-authored git-reader pattern list, not something this builder derives from a hash-ordered collection) and terminal_precedence (a single object, never a list) are the two deliberate exclusions, each with an inline comment stating why."
@@ -114,17 +114,22 @@ coverage:
         status: pass
     human_judgment: false
   - id: D5
-    description: "The seven prior generated/demo/*.json artifacts are measured, never rebuilt, against three ordering invariants; six are clean and one (demo_0_external_target_criteria.json) is found to carry 137 CRLF line endings, recorded as a finding for human review rather than the sweep test being force-added or the artifact silently fixed"
+    description: "CORRECTED: the seven prior generated/demo/*.json artifacts are measured, never rebuilt, against three ordering invariants read from their COMMITTED bytes (via stream_git_object_provider.read_blob_bytes_at, never the working-tree copy); all seven CONFORM, and the sweep test plus its control-ID-reversal and CRLF-conversion non-vacuity legs are added. The originally-recorded CRLF finding on demo_0_external_target_criteria.json was a core.autocrlf checkout artifact of the working-tree read, not a defect in the committed blob -- resolved by the orchestrator's own measurement and a developer ruling to add the sweep."
     requirement: TEST-01
     verification:
-      - kind: manual_procedural
-        ref: ".planning/phases/19-outputs-tooling-guarantees-the-terminal-gate/19-RED-OBSERVATIONS.md 'Plan 19-07 Task 2 -- prior-artifact ordering findings' section"
+      - kind: unit
+        ref: "tests/test_demo0_terminal_determinism.py::test_every_prior_demo_artifact_keeps_its_ordering_invariants"
+        status: pass
+      - kind: unit
+        ref: "tests/test_demo0_terminal_determinism.py::test_the_prior_artifact_sweep_flags_a_reversed_control_id_array"
+        status: pass
+      - kind: integration
+        ref: ".planning/phases/19-outputs-tooling-guarantees-the-terminal-gate/19-RED-OBSERVATIONS.md 'Plan 19-07 correction' section"
         status: pass
       - kind: integration
         ref: "git diff --quiet 1f1d46ed45 -- <the seven prior artifacts> exits 0 (none rebuilt or touched)"
         status: pass
-    human_judgment: true
-    rationale: "The CRLF finding on demo_0_external_target_criteria.json is a genuine, disclosed gap in D19-24's sweep coverage that needs a human adequacy ruling on whether the substitution (measured-and-recorded rather than swept-and-tested) is acceptable for this milestone's close."
+    human_judgment: false
   - id: D6
     description: "Regression: no existing DEMO-0 or portfolio-gate test broke across either task's commit. 1073 passed after Task 1, 1080 passed after Task 2 (tests/test_portfolio_enforced_claim_gate.py plus every tests/test_demo0_*.py, the latter now including this plan's own seven-test determinism file); line-length regression gate 8 passed after each task; ruff clean on every edited .py file"
     verification:
@@ -133,22 +138,22 @@ coverage:
         status: pass
     human_judgment: false
 
-duration: ~150min
+duration: ~165min
 completed: 2026-09-14
 status: complete
 ---
 
 # Phase 19 Plan 07: Determinism -- Seeded Equivalence Modulo a Pinned Allowlist, and One Ordering Rule Enforced at Write Time Summary
 
-**Two real subprocess builds under different `PYTHONHASHSEED` values are now proven equivalent modulo an exactly-pinned, non-vacuous eight-pointer volatile-field allowlist, and every array the summary/report builders emit is enforced under one pinned ordering rule at write time -- with a genuine CRLF defect found (and honestly left unrepaired) in a Phase 17 artifact along the way.**
+**Two real subprocess builds under different `PYTHONHASHSEED` values are now proven equivalent modulo an exactly-pinned, non-vacuous eight-pointer volatile-field allowlist, every array the summary/report builders emit is enforced under one pinned ordering rule at write time, and the seven prior artifacts are now swept for the same invariants over their COMMITTED bytes -- after a working-tree read of one artifact briefly reported a CRLF defect that turned out to be this repository's own `core.autocrlf` checkout behavior, not a real one.**
 
 ## Performance
 
-- **Duration:** ~150 min (dominated by real subprocess builds: each full `demo0_summary` build re-runs the ~378-commit PUSHES/MERGES walk, ~60-90s; the DEMO-0 regression after each task ran 1824s and 1957s respectively, both launched `run_in_background: true` and polled via until-loops rather than blocked on in the foreground)
+- **Duration:** ~165 min (dominated by real subprocess builds: each full `demo0_summary` build re-runs the ~378-commit PUSHES/MERGES walk, ~60-90s; the DEMO-0 regression after each task ran 1824s and 1957s respectively; the post-close correction's own full-file re-run took 187.55s; all launched `run_in_background: true` and polled via until-loops rather than blocked on in the foreground)
 - **Tasks:** 2
 - **Files created:** 1 (`tests/test_demo0_terminal_determinism.py`)
 - **Files modified:** 5
-- **Commits:** 2 (`1c4bc320f1`, `744888f230`)
+- **Commits:** 3 (`1c4bc320f1`, `744888f230`, `56d24197d4`)
 
 ## Accomplishments
 
@@ -186,11 +191,18 @@ status: complete
   pre-regeneration file: two pre-existing violations, three after injecting a third) is recorded
   before the clean, post-regeneration state (zero violations, one after injection) is trusted.
   Measuring the three D19-24 invariants against the seven prior `generated/demo/*.json` artifacts
-  (before writing any sweep test, per this task's own instruction) found six clean and one --
-  `demo_0_external_target_criteria.json`, a Phase 17 artifact -- carrying 137 CRLF line endings.
-  Per the task's own instruction and override 9, the sweep test is **not added** and the artifact
-  is **not touched**; the finding is recorded in `19-RED-OBSERVATIONS.md` and flagged here for
-  human review rather than silently satisfied.
+  (before writing any sweep test, per this task's own instruction) initially found six clean and
+  one -- `demo_0_external_target_criteria.json`, a Phase 17 artifact -- carrying 137 CRLF line
+  endings, over a WORKING-TREE read. **Corrected post-close**, per an orchestrator measurement and
+  a developer ruling: this repository's `core.autocrlf=true` converts the committed LF bytes to
+  CRLF on checkout, so the committed blob (`git show HEAD:<path>`, and equivalently
+  `stream_git_object_provider.read_blob_bytes_at`) has 0 CRLF and CONFORMS to all three
+  invariants, as do all seven artifacts. `test_every_prior_demo_artifact_keeps_its_ordering_
+  invariants` and its non-vacuity leg `test_the_prior_artifact_sweep_flags_a_reversed_control_id_
+  array` are now added, reading every prior artifact's committed bytes through the sanctioned
+  reader rather than the working-tree copy, so a future checkout can never reproduce this false
+  positive. See `19-RED-OBSERVATIONS.md`'s "Plan 19-07 correction" section for the full
+  re-measurement.
 
 ## Task Commits
 
@@ -198,6 +210,8 @@ status: complete
    catch** - `1c4bc320f1` (feat)
 2. **Task 2: One pinned ordering rule enforced by a walker at write time, and the prior-artifact
    ordering sweep** - `744888f230` (feat)
+3. **Post-close correction: add the D19-24 prior-artifact sweep, reading committed bytes** (
+   orchestrator measurement + developer ruling "add sweep", 2026-09-14) - `56d24197d4` (fix)
 
 _Note: both tasks carry `tdd="true"`; this repository's `workflow.tdd_mode` is not configured and
 the plan's own frontmatter is `type: execute` (not `type: tdd`), so the formal `gsd_run check
@@ -207,12 +221,16 @@ the unsorted-build comparison, the widened/prefixed allowlist pin, and the order
 RED were each run uncaught before the corresponding pytest assertions were written or trusted, and
 are recorded verbatim in `19-RED-OBSERVATIONS.md`. Tests and implementation were written and
 verified together in a single `feat` commit per task rather than split into separate `test`/`feat`
-commits, matching every prior Phase 19 plan's disposition._
+commits, matching every prior Phase 19 plan's disposition. The post-close correction's own two new
+tests and their non-vacuity RED were likewise run and observed before being trusted, and are
+recorded in `19-RED-OBSERVATIONS.md`'s "Plan 19-07 correction" section._
 
 ## Files Created/Modified
 
 - `tests/test_demo0_terminal_determinism.py` - `_build_pair`, `_allowlist_pin_failure`, the five
-  Task 1 tests, and the seven Task 2 walker tests (twelve tests total)
+  Task 1 tests, the seven Task 2 walker tests, and (post-close correction) the two prior-artifact
+  sweep tests plus `_prior_artifact_violations`/`_read_committed_prior_artifact` (fourteen tests
+  total)
 - `src/hayes_verify/demo0_summary.py` - `_sorted_unique`, `strip_volatile_fields`,
   `_delete_json_pointer`, `ORDERING_KEY_PRIORITY`, `NO_DECLARED_ORDERING_KEY`, `_is_scalar`,
   `_array_violation`, `ordering_violations`; every builder-emitted list routed through
@@ -280,12 +298,40 @@ it could be observed**
 - **Committed in:** `744888f230` (Task 2 commit, since the neutralisation line only makes sense
   once Task 2's guard exists)
 
+**3. [Rule 1 - Bug, corrected post-close] The D19-24 prior-artifact measurement read the
+working-tree copy instead of the committed blob**
+- **Found during:** post-close review; the orchestrator measured `git show
+  HEAD:generated/demo/demo_0_external_target_criteria.json` directly against the working-tree
+  file this plan's Task 2 had read via `Path.read_bytes()`.
+- **Issue:** This repository's `core.autocrlf` is `true`. Git converts the committed LF bytes of
+  `demo_0_external_target_criteria.json` (a Phase 17 artifact, unchanged since `020ee79804`) to
+  CRLF on checkout. Task 2's original measurement opened the working-tree file directly and found
+  137 CRLF bytes, concluding -- incorrectly -- that the committed artifact itself was defective.
+  The committed blob has 0 CRLF and conforms to all three D19-24 invariants, as do all seven prior
+  artifacts.
+- **Fix:** `_read_committed_prior_artifact` reads every prior artifact's bytes through
+  `hayes_verify.stream_git_object_provider.read_blob_bytes_at` at live HEAD -- never
+  `Path.read_bytes()` on the working-tree copy -- so a future `core.autocrlf` checkout can never
+  reproduce this false positive. `test_every_prior_demo_artifact_keeps_its_ordering_invariants`
+  and its non-vacuity leg `test_the_prior_artifact_sweep_flags_a_reversed_control_id_array` are
+  now added.
+- **Files modified:** `tests/test_demo0_terminal_determinism.py`,
+  `.planning/phases/19-outputs-tooling-guarantees-the-terminal-gate/19-RED-OBSERVATIONS.md`
+  (a dated correction section appended, the original mistaken measurement left unedited per that
+  file's own append-only policy)
+- **Verification:** both new tests pass; the non-vacuity leg's two RED observations (a reversed
+  control-ID array, and an LF-to-CRLF conversion of the same committed bytes) were each run
+  uncaught before being trusted; the full fourteen-test file passes (187.55s)
+- **Committed in:** `56d24197d4` (post-close correction commit, per the developer's ruling "add
+  sweep")
+
 ---
 
-**Total deviations:** 2 auto-fixed (both Rule 1 bugs, both self-discovered during this plan's own
-execution rather than inherited from a prior phase). **Impact:** Both were necessary for the
-plan's own tests to genuinely exercise what they claim to; neither expanded scope beyond what
-Task 1/Task 2 already declared.
+**Total deviations:** 3 auto-fixed (2 Rule 1 bugs found during the plan's own two tasks, plus this
+one Rule 1 bug found and corrected post-close). **Impact:** All three were necessary for the
+plan's own tests and findings to be genuinely correct; none expanded scope beyond what Task 1/2
+already declared, and the post-close correction touched no prior artifact, schema, or Phase 15-18
+test.
 
 ## Issues Encountered
 
@@ -297,13 +343,14 @@ Task 1/Task 2 already declared.
   `sleep 10`, capped at 60 iterations per loop, chained across multiple loop invocations) rather
   than blocked on in a single foreground call, per this plan's own wave note and the orchestrator's
   standing guidance about prior plans' watchdog interruptions on multi-minute runs.
-- **A genuine CRLF defect found in a prior phase's artifact, not introduced by this plan.**
-  `generated/demo/demo_0_external_target_criteria.json` (Phase 17) carries 137 CRLF line endings.
-  This was discovered by this plan's own D19-24 measurement step, not caused by anything Task 1 or
-  Task 2 wrote; the artifact is unchanged by this plan (`git diff --quiet 1f1d46ed45 -- <the seven
-  prior artifacts>` exits 0), and the finding is routed to human review rather than repaired,
-  per override 9 and this task's own instruction.
-- None beyond the two auto-fixed deviations above.
+- **A CRLF finding that was a checkout artifact, not a defect -- corrected post-close.** The
+  original Task 2 measurement of `generated/demo/demo_0_external_target_criteria.json` (Phase 17)
+  read the working-tree copy (137 CRLF) rather than the committed blob (0 CRLF), because this
+  repository's `core.autocrlf=true` converts LF to CRLF on checkout. The orchestrator's own
+  measurement and a developer ruling ("add sweep") corrected this; see Deviation 3 above. The
+  artifact remains unchanged by this plan throughout (`git diff --quiet 1f1d46ed45 -- <the seven
+  prior artifacts>` exits 0 both before and after the correction).
+- None beyond the three auto-fixed deviations above.
 
 ## User Setup Required
 
@@ -318,13 +365,11 @@ None - no external service configuration required.
   it is present but the list is not actually sorted).
 - `strip_volatile_fields`/`mask_volatile_claims` are available for any later plan needing to
   compare two builds' outputs modulo the volatile allowlist without re-deriving the comparison.
-- **Open finding for human review, carried forward:** `demo_0_external_target_criteria.json`'s
-  137 CRLF line endings mean D19-24's prior-artifact sweep test could not be added for any of the
-  seven prior artifacts (the plan's own instruction treats the seven as one all-or-nothing
-  decision). A later plan or a human reviewer should decide whether to (a) accept the measured
-  finding as sufficient adequacy for D19-24's intent, (b) obtain authorization to normalize that
-  one artifact's line endings (a Phase 17 artifact modification, which this plan's own scope and
-  override 9 forbid it from doing unilaterally), or (c) some other disposition.
+- **Resolved, no longer open:** the D19-24 prior-artifact sweep is now complete for all seven
+  artifacts. Any later plan reading a `generated/demo/*.json` artifact's bytes for a similar
+  invariant check should read them through `stream_git_object_provider.read_blob_bytes_at` (or an
+  equivalent committed-bytes read), never `Path.read_bytes()` directly on this repository's
+  `core.autocrlf=true` working tree, to avoid reproducing this same false positive.
 - No blockers. `.planning/STATE.md`, `.planning/ROADMAP.md`, and `.planning/REQUIREMENTS.md` were
   not touched by this plan, per repository override 7 and this execution's explicit instruction --
   the orchestrator owns those writes at phase close. No `state.*` helper, `roadmap.*` mutator,
@@ -345,16 +390,20 @@ None - no external service configuration required.
 - `.planning/phases/19-outputs-tooling-guarantees-the-terminal-gate/19-RED-OBSERVATIONS.md` FOUND
 - Commit `1c4bc320f1` FOUND in `git log --oneline --all`
 - Commit `744888f230` FOUND in `git log --oneline --all`
-- `git show --name-status --format= HEAD` (Task 2 commit) lists exactly five files, no deletions;
-  Task 1 commit (`1c4bc320f1`) lists exactly four files, no deletions
+- Commit `56d24197d4` FOUND in `git log --oneline --all`
+- `git show --name-status --format= HEAD` (post-close correction commit) lists exactly two files,
+  no deletions; Task 2 commit (`744888f230`) lists exactly five files, no deletions; Task 1 commit
+  (`1c4bc320f1`) lists exactly four files, no deletions
 - CR bytes confirmed 0 in every file this plan wrote or modified
   (`generated/demo/demo_0_summary.json`, `docs/demo/DEMO_0_CURRENT_CAPABILITY_RECONCILIATION.md`,
   `.planning/phases/19-outputs-tooling-guarantees-the-terminal-gate/19-RED-OBSERVATIONS.md`,
   `src/hayes_verify/demo0_summary.py`, `src/hayes_verify/demo0_report.py`,
   `tests/test_demo0_terminal_determinism.py`)
 - `ordering_violations` over the committed `generated/demo/demo_0_summary.json` returns `[]`
-- `git status --porcelain --untracked-files=no` after both commits shows only the pre-existing,
-  unrelated Wave 2D modifications (`examples/pilot_request.json`,
+- `_prior_artifact_violations` over each of the seven prior artifacts' committed bytes (via
+  `stream_git_object_provider.read_blob_bytes_at`) returns `[]`
+- `git status --porcelain --untracked-files=no` after all three commits shows only the
+  pre-existing, unrelated Wave 2D modifications (`examples/pilot_request.json`,
   `generated/wave2d/evaluator-expansion/*`, `scripts/Build-Wave2DPriority2RemainingBacklog.ps1`,
   `scripts/Protect-HayesVerifyDefaultBranch.ps1`, `scripts/build_priority2_remaining_backlog.py`)
   -- none of this plan's own paths

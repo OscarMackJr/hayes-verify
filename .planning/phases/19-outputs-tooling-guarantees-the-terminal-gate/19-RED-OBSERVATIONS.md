@@ -494,3 +494,150 @@ PREFIXED allowlist [...8 pointers, includes '/reconciliation_evidence' instead o
 does not fire on the real set. Both a widened candidate (a ninth pointer added) and a prefixed
 candidate (a parent path substituted for a leaf) are independently detected and reported, never
 silently accepted as equivalent to the declared eight-pointer set.
+
+## Plan 19-07 Task 2 -- the walker's RED (an unsorted array observed before being trusted)
+
+**Context.** Before trusting `tests/test_demo0_terminal_determinism.py::
+test_every_array_in_the_committed_summary_is_sorted_under_the_one_rule`, `ordering_violations` was
+run once, uncaught, against the (at that point still stale, pre-Task-1-regeneration) committed
+summary, then again after reversing `unsupported_for_demo` in a copy -- exactly the acceptance
+command this task's own `<verify>` block specifies.
+
+**RED command, run against the stale (pre-regeneration) committed summary:**
+
+```
+./.venv/Scripts/python.exe -c "import json, hayes_verify.demo0_summary as s; d=json.load(open('generated/demo/demo_0_summary.json',encoding='utf-8')); v=s.ordering_violations(d); print('VIOLATIONS', v); d['unsupported_for_demo']=list(reversed(d['unsupported_for_demo'])); print('RED', len(s.ordering_violations(d)))"
+```
+
+**Output, verbatim (pre-regeneration -- two pre-existing violations from before Task 1's
+`_sorted_unique` routing was applied to `review_items` and `commands`, plus the one freshly
+injected):**
+
+```
+VIOLATIONS ["$/next_gate_record/RECOMMENDATION_PREPARED/review_items: object array is not strictly ascending by 'item_id'", "$/reconciliation_evidence/counter_evidence/0/commands: object array is not strictly ascending by 'command'"]
+RED 3
+```
+
+**Re-run after regenerating the summary with Task 1+2's code (the walker guard passing on the
+real build, per this task's own action item D):**
+
+```
+./.venv/Scripts/python.exe -c "import json, hayes_verify.demo0_summary as s; d=json.load(open('generated/demo/demo_0_summary.json',encoding='utf-8')); v=s.ordering_violations(d); print('VIOLATIONS', v); d['unsupported_for_demo']=list(reversed(d['unsupported_for_demo'])); print('RED', len(s.ordering_violations(d)))"
+```
+
+```
+VIOLATIONS []
+RED 1
+```
+
+**Reading.** The stale, pre-regeneration summary genuinely had two ordering violations (the
+`review_items` and `commands` lists Task 1 did not yet route through `_sorted_unique` in the
+committed artifact) -- itself independent confirmation the walker is not vacuously reporting
+zero on everything. After regeneration, `VIOLATIONS` is empty and a deliberately reversed array is
+still caught (`RED 1`, not `RED 0`), proving the walker fires on a real defect and not merely on
+the class of defect that happened to already exist in the stale file.
+`tests/test_demo0_terminal_determinism.py::test_the_walker_reports_an_unsorted_array` is the
+permanent, collected, synthetic-fixture form of this observation, covering all six violation
+shapes `<behavior>` names plus the two non-violation shapes (`[]`, `[[]]`) in one place.
+
+## Plan 19-07 Task 2 -- prior-artifact ordering findings (D19-24's sweep recorded as unmet)
+
+**Context.** Before writing `test_every_prior_demo_artifact_keeps_its_ordering_invariants`, the
+three invariants `<behavior>` names (canonical `json.dumps(..., indent=2, ensure_ascii=False)`
+byte-form modulo one trailing LF; every all-control-ID scalar array strictly ascending; every
+all-`control_id`-carrying object array strictly ascending by it) were measured against each of the
+seven prior `generated/demo/*.json` artifacts, per this task's own instruction to measure before
+writing the sweep test.
+
+**Measurement command, run before any sweep test was written:**
+
+```
+./.venv/Scripts/python.exe -c "
+import json, re
+from pathlib import Path
+
+files = [
+    'demo_0_authority_record.json',
+    'demo_0_control_support_matrix.json',
+    'demo_0_execution_path_reconciliation.json',
+    'demo_0_external_target_criteria.json',
+    'demo_0_component_reuse_matrix.json',
+    'demo_0_runtime_gap_matrix.json',
+    'demo_0_evaluator_code_manifest.json',
+]
+ctrl_re = re.compile(r'^EMS-CTRL-[0-9]{3}\$')
+
+def walk_arrays(node):
+    if isinstance(node, dict):
+        for v in node.values():
+            yield from walk_arrays(v)
+    elif isinstance(node, list):
+        yield node
+        for item in node:
+            yield from walk_arrays(item)
+
+for name in files:
+    path = Path('generated/demo') / name
+    raw = path.read_bytes()
+    obj = json.loads(raw)
+    canonical = json.dumps(obj, indent=2, ensure_ascii=False).encode('utf-8')
+    trimmed = raw[:-1] if raw.endswith(b'\n') else raw
+    byte_ok = trimmed == canonical
+    violations = []
+    if not byte_ok:
+        violations.append('BYTE_FORM_MISMATCH')
+    for arr in walk_arrays(obj):
+        if not arr:
+            continue
+        if all(isinstance(x, str) and ctrl_re.match(x) for x in arr):
+            if arr != sorted(arr):
+                violations.append(f'UNSORTED_CONTROL_ID_ARRAY: {arr}')
+        if all(isinstance(x, dict) and 'control_id' in x for x in arr):
+            ids = [x['control_id'] for x in arr]
+            if ids != sorted(ids):
+                violations.append(f'UNSORTED_BY_CONTROL_ID: {ids}')
+    print(name, ':', violations)
+"
+```
+
+**Output, verbatim:**
+
+```
+demo_0_authority_record.json : []
+demo_0_control_support_matrix.json : []
+demo_0_execution_path_reconciliation.json : []
+demo_0_external_target_criteria.json : ['BYTE_FORM_MISMATCH']
+demo_0_component_reuse_matrix.json : []
+demo_0_runtime_gap_matrix.json : []
+demo_0_evaluator_code_manifest.json : []
+```
+
+**Follow-up measurement isolating the byte-form finding** (confirming it is a genuine CRLF
+artifact, not a canonicalization-script bug):
+
+```
+./.venv/Scripts/python.exe -c "
+from pathlib import Path
+raw = Path('generated/demo/demo_0_external_target_criteria.json').read_bytes()
+print('CR count', raw.count(b'\r'))
+print('LF count', raw.count(b'\n'))
+"
+```
+
+```
+CR count 137
+LF count 137
+```
+
+**Reading.** Six of the seven prior artifacts are clean against all three invariants. The
+seventh, `generated/demo/demo_0_external_target_criteria.json` (a Phase 17 artifact), carries 137
+CRLF line endings -- every line ends `\r\n`, not `\n` -- which is exactly why the byte-form
+comparison fails (137 extra bytes, one per line) while every ordering check on its own arrays
+independently passes. Per this task's own instruction ("If any is not [clean], do not add the
+sweep test and do not touch the artifact"), `test_every_prior_demo_artifact_keeps_its_ordering_
+invariants` and its non-vacuity leg `test_the_prior_artifact_sweep_flags_a_reversed_control_id_
+array` are **not added**. The artifact is not modified -- override 9 (closed Phase 15-18 surface)
+and this task's own instruction both forbid it, and CLAUDE.md's Protected Worktree constraint
+(T-1-11) forbids any repo-wide reformatting pass that might touch it incidentally. D19-24's sweep
+is recorded here as **unmet** for `demo_0_external_target_criteria.json` specifically -- a finding
+for human review, not a defect this plan repairs -- and stated in 19-07-SUMMARY.md.

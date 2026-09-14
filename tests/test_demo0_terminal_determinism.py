@@ -224,6 +224,7 @@ def _stub_measure_counters(*, repository_root):
 
 s._sorted_unique = _bad_sorted_unique
 s.measure_counters = _stub_measure_counters
+s.ordering_violations = lambda record: []
 
 sys.exit(s.main(["--output", sys.argv[1]]))
 """
@@ -232,9 +233,105 @@ sys.exit(s.main(["--output", sys.argv[1]]))
 def test_an_unsorted_build_differs_under_two_hash_seeds(tmp_path: Path) -> None:
     """The permanent, collected form of the RED observation recorded in `19-RED-OBSERVATIONS.md`
     under 'Plan 19-07 Task 1' -- `_sorted_unique` swapped for a set-order function,
-    `measure_counters` stubbed to skip the live commit walk. Proves the equivalence assertion
-    above is not vacuous: it has been seen to fail against a genuinely unsorted build."""
+    `measure_counters` stubbed to skip the live commit walk, and `ordering_violations` neutralised
+    so Task 2's own writer guard (added later in this same plan) does not refuse the
+    deliberately-corrupted build before it can be observed. Proves the equivalence assertion above
+    is not vacuous: it has been seen to fail against a genuinely unsorted build."""
     (mutant_a, _none_a), (mutant_b, _none_b) = _build_pair(
         tmp_path, (0, 4242), mutant_script=_UNSORTED_MUTANT_SCRIPT
     )
     assert m.strip_volatile_fields(mutant_a) != m.strip_volatile_fields(mutant_b)
+
+
+# ---------------------------------------------------------------------------------------------
+# D19-25: one pinned ordering rule, enforced by a walker at write time.
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_ordering_key_priority_is_exactly_the_declared_tuple() -> None:
+    assert m.ORDERING_KEY_PRIORITY == (
+        "control_id",
+        "key",
+        "counter",
+        "field",
+        "path",
+        "item_id",
+        "ordinal",
+        "spec_item",
+        "gap_number",
+        "command",
+    )
+
+
+def test_every_array_in_the_committed_summary_is_sorted_under_the_one_rule() -> None:
+    committed = json.loads(m.DEFAULT_OUTPUT_PATH.read_text(encoding="utf-8"))
+    assert m.ordering_violations(committed) == []
+
+
+def test_the_walker_reports_an_unsorted_array() -> None:
+    """The permanent, collected form of the RED observation recorded in
+    `19-RED-OBSERVATIONS.md` under 'Plan 19-07 Task 2' -- each of the six ways the walker's own
+    `<behavior>` requires it to fire, in a single synthetic fixture no real build ever needs to
+    reproduce, plus the two shapes it must NOT report on."""
+    fixture = {
+        "reversed_scalar": ["EMS-CTRL-002", "EMS-CTRL-001"],
+        "reversed_object": [{"key": "b"}, {"key": "a"}],
+        "no_declared_key": [{"x": 1}, {"x": 2}],
+        "nested": {"a": {"b": {"c": ["b", "a"]}}},
+        "duplicate_scalar": [1, 1],
+        "duplicate_object_key": [
+            {"control_id": "EMS-CTRL-002"},
+            {"control_id": "EMS-CTRL-002"},
+        ],
+        "trivially_ordered_empty": [],
+        "trivially_ordered_nested_empty": [[]],
+    }
+    violations = m.ordering_violations(fixture)
+    joined = "\n".join(violations)
+    assert "$/reversed_scalar: scalar array is not strictly ascending" in violations
+    assert "$/reversed_object: object array is not strictly ascending by 'key'" in violations
+    assert f"$/no_declared_key: {m.NO_DECLARED_ORDERING_KEY}" in violations
+    assert "$/nested/a/b/c: scalar array is not strictly ascending" in violations
+    assert "$/duplicate_scalar: scalar array is not strictly ascending" in violations
+    assert (
+        "$/duplicate_object_key: object array is not strictly ascending by 'control_id'"
+        in violations
+    )
+    assert "trivially_ordered" not in joined
+    assert len(violations) == 6
+
+
+def test_the_walker_visits_empty_and_nested_arrays() -> None:
+    fixture = {
+        "empty": [],
+        "singleton_empty": [[]],
+        "well_ordered_nested": {"a": {"b": ["one", "two"]}},
+        "deeply_nested_empty": [[[]]],
+    }
+    assert m.ordering_violations(fixture) == []
+
+
+def test_an_object_array_with_no_declared_ordering_key_is_a_violation() -> None:
+    fixture = {"rows": [{"x": 1, "y": 2}, {"x": 3, "y": 4}]}
+    violations = m.ordering_violations(fixture)
+    assert violations == [f"$/rows: {m.NO_DECLARED_ORDERING_KEY}"]
+
+
+def test_equal_ordering_keys_within_one_array_are_a_violation() -> None:
+    fixture = {"rows": [{"control_id": "EMS-CTRL-001"}, {"control_id": "EMS-CTRL-001"}]}
+    violations = m.ordering_violations(fixture)
+    assert violations == ["$/rows: object array is not strictly ascending by 'control_id'"]
+
+
+def test_the_writer_refuses_an_unsorted_summary(tmp_path: Path) -> None:
+    committed = json.loads(m.DEFAULT_OUTPUT_PATH.read_text(encoding="utf-8"))
+    mutated = copy.deepcopy(committed)
+    mutated["unsupported_for_demo"] = list(reversed(mutated["unsupported_for_demo"]))
+
+    output_path = tmp_path / "refused.json"
+    try:
+        m.write_summary(mutated, output_path=output_path)
+        raise AssertionError("write_summary accepted an unsorted record")
+    except m.Demo0SummaryInvalidError as exc:
+        assert "ordering violation" in str(exc)
+    assert not output_path.exists()

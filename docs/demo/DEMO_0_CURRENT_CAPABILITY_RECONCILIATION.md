@@ -9,7 +9,7 @@ Identity:
 
 | Field | Value |
 | --- | --- |
-| Hayes commit | **"0ad7399620ac4394d834aab063d6b3b5fe5ce5e2"** (source: `generated/demo/demo_0_summary.json#/hayes_verify_commit`) |
+| Hayes commit | **"de218c681ae74095f1c22fa4670e35a5a15a91d8"** (source: `generated/demo/demo_0_summary.json#/hayes_verify_commit`) |
 | Hayes branch | **"planning/aa4-d8-milestone"** (source: `generated/demo/demo_0_summary.json#/hayes_verify_branch`) |
 | EMS commit | **"62a8955dc28d9458cd1167fad314926e057c31fc"** (source: `generated/demo/demo_0_summary.json#/ems_commit`) |
 | EMS branch | **"feature/ems-aa3-archive-applicability-authority"** (source: `generated/demo/demo_0_summary.json#/ems_branch`) |
@@ -383,12 +383,12 @@ No control is named, ranked, or shortlisted here. The recommended demo control p
 | SOURCE_CONTROL_SEMANTICS_CHANGED | **0** (source: `generated/demo/demo_0_summary.json#/reconciliation_evidence/counter_evidence/4/value`) | **1** (source: `generated/demo/demo_0_summary.json#/reconciliation_evidence/counter_evidence/4/rung`) | None |
 
 - `EXTERNAL_REPOSITORIES_MODIFIED` commands:
-  - `no_contact citations (supporting context -- prove the tooling cannot itself reach ../ems, not that ../ems was not modified): {'import_closure_check': 'tests/test_demo0_external_target_criteria.py::test_no_network_import_in_the_external_target_criteria_module', 'netblock_command': './.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo0_external_target_criteria.py --basetemp=.pytest-temp-17', 'git_verb_allowlist_check': 'tests/test_demo0_git_reader.py::test_the_allowlist_is_exactly_the_six_declared_verbs'}` -> `MATCH`
   - `ems_identity_comparison(build_time, phase_fifteen) over commit/branch/latest_tag/dirty_path_count_raw/dirty_path_count_filtered at repository_root=C:\temp\standars\hayes-verify; diverged fields: []` -> `MATCH`
+  - `no_contact citations (supporting context -- prove the tooling cannot itself reach ../ems, not that ../ems was not modified): {'import_closure_check': 'tests/test_demo0_external_target_criteria.py::test_no_network_import_in_the_external_target_criteria_module', 'netblock_command': './.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo0_external_target_criteria.py --basetemp=.pytest-temp-17', 'git_verb_allowlist_check': 'tests/test_demo0_git_reader.py::test_the_allowlist_is_exactly_the_six_declared_verbs'}` -> `MATCH`
 - `MERGES` commands:
-  - `walk_milestone_commits(head_commit=0ad7399620ac4394d834aab063d6b3b5fe5ce5e2, baseline_commit=85ddb92825ec5f6484c425fdd9d34ec68057b6d9) via stream_git_object_provider._run_git(cat-file commit / merge-base --is-ancestor): 373 commits walked, 0 merge commits` -> `MATCH`
+  - `walk_milestone_commits(head_commit=de218c681ae74095f1c22fa4670e35a5a15a91d8, baseline_commit=85ddb92825ec5f6484c425fdd9d34ec68057b6d9) via stream_git_object_provider._run_git(cat-file commit / merge-base --is-ancestor): 378 commits walked, 0 merge commits` -> `MATCH`
 - `PUSHES` commands:
-  - `anchor_status(boundary_commits + head_commit=0ad7399620ac4394d834aab063d6b3b5fe5ce5e2) via stream_git_object_provider, remote_tracking_refs filtered to refs/remotes/*: 0 distinct refs across 2 anchor points` -> `MATCH`
+  - `anchor_status(boundary_commits + head_commit=de218c681ae74095f1c22fa4670e35a5a15a91d8) via stream_git_object_provider, remote_tracking_refs filtered to refs/remotes/*: 0 distinct refs across 2 anchor points` -> `MATCH`
 - `SOURCE_CONTROL_SEMANTICS_CHANGED` commands:
   - `./.venv/Scripts/python.exe -m hayes_verify.demo0_execution_path_reconciliation --manifest-check` -> `MATCH`
 
@@ -446,13 +446,13 @@ No control is named, ranked, or shortlisted here. The recommended demo control p
 
 | Item | Subject | Evidence |
 | --- | --- | --- |
-| terminal-status | TERMINAL_STATUS | generated/demo/demo_0_summary.json#/DEMO_0_STATUS |
 | control-population | CONTROL_POPULATION | generated/demo/demo_0_summary.json#/CONTROL_POPULATION |
 | counter-evidence | COUNTER_EVIDENCE | generated/demo/demo_0_summary.json#/reconciliation_evidence/counter_evidence |
-| human-review-partition | HUMAN_REVIEW_PARTITION | generated/demo/demo_0_summary.json#/human_review_control_ids |
-| ems-identity-divergence | EMS_IDENTITY_DIVERGENCE | generated/demo/demo_0_summary.json#/reconciliation_evidence/ems_identity/comparison |
 | empty-demo-profile | EMPTY_DEMO_PROFILE | generated/demo/demo_0_summary.json#/demo_eligible_control_ids |
+| ems-identity-divergence | EMS_IDENTITY_DIVERGENCE | generated/demo/demo_0_summary.json#/reconciliation_evidence/ems_identity/comparison |
+| human-review-partition | HUMAN_REVIEW_PARTITION | generated/demo/demo_0_summary.json#/human_review_control_ids |
 | input-digests | INPUT_DIGESTS | generated/demo/demo_0_summary.json#/reconciliation_evidence/input_digests |
+| terminal-status | TERMINAL_STATUS | generated/demo/demo_0_summary.json#/DEMO_0_STATUS |
 <!-- generated:end -->
 
 <!-- narrative:begin next-specifications -->

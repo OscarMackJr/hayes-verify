@@ -2268,8 +2268,99 @@ def build_summary(
 
 
 # ---------------------------------------------------------------------------------------------
-# K. Writer guards (D19-12, D19-13, T-19-04): schema validation, cross-field re-derivation, and
-# the ruling-vocabulary sweep -- all three must be empty before a byte is written.
+# J.1 The one pinned ordering rule (D19-25, plan 19-07). `ordering_violations` walks every array
+# reachable from a built record, so a collection added later is covered the day it appears rather
+# than the day a table entry is remembered for it.
+# ---------------------------------------------------------------------------------------------
+
+# The single ordering key priority: an object array's declared key is the first entry here
+# present in EVERY element. Order matters -- it is the tie-break when more than one candidate key
+# is present.
+ORDERING_KEY_PRIORITY: Final[tuple[str, ...]] = (
+    "control_id",
+    "key",
+    "counter",
+    "field",
+    "path",
+    "item_id",
+    "ordinal",
+    "spec_item",
+    "gap_number",
+    "command",
+)
+
+NO_DECLARED_ORDERING_KEY: Final[str] = "NO_DECLARED_ORDERING_KEY"
+
+_SCALAR_TYPES: Final[tuple[type, ...]] = (str, int, float, bool, type(None))
+
+
+def _is_scalar(value: object) -> bool:
+    return isinstance(value, _SCALAR_TYPES)
+
+
+def _array_violation(items: list, path: str) -> str | None:
+    """The one ordering rule applied to a single array `items` at `path`. Arrays of length 0 or 1
+    are trivially ordered -- there is no adjacent pair to compare, regardless of element type
+    (D19-25's `[]`/`[[]]` non-violation edge). Returns the violation reason, or `None`."""
+    if len(items) <= 1:
+        return None
+
+    if all(_is_scalar(item) for item in items):
+        try:
+            ascending = all(items[index] < items[index + 1] for index in range(len(items) - 1))
+        except TypeError:
+            return "mixed-type array"
+        return None if ascending else "scalar array is not strictly ascending"
+
+    if all(isinstance(item, dict) for item in items):
+        declared_key = next(
+            (
+                candidate
+                for candidate in ORDERING_KEY_PRIORITY
+                if all(candidate in item for item in items)
+            ),
+            None,
+        )
+        if declared_key is None:
+            return NO_DECLARED_ORDERING_KEY
+        keys = [item[declared_key] for item in items]
+        try:
+            ascending = all(keys[index] < keys[index + 1] for index in range(len(keys) - 1))
+        except TypeError:
+            return "mixed-type array"
+        if ascending:
+            return None
+        return f"object array is not strictly ascending by {declared_key!r}"
+
+    return "mixed-type array"
+
+
+def ordering_violations(record: object) -> list[str]:
+    """Recurses through every object and array reachable from `record`, returning
+    `"<json-path>: <reason>"` for each array that fails `_array_violation`. Empty and single-
+    element arrays are visited (their nested contents are still walked) but are never violations
+    themselves."""
+    violations: list[str] = []
+
+    def _walk(node: object, path: str) -> None:
+        if isinstance(node, dict):
+            for key, value in node.items():
+                _walk(value, f"{path}/{key}")
+        elif isinstance(node, list):
+            reason = _array_violation(node, path)
+            if reason is not None:
+                violations.append(f"{path}: {reason}")
+            for index, item in enumerate(node):
+                _walk(item, f"{path}/{index}")
+
+    _walk(record, "$")
+    return violations
+
+
+# ---------------------------------------------------------------------------------------------
+# K. Writer guards (D19-12, D19-13, T-19-04, D19-25): schema validation, cross-field
+# re-derivation, the ruling-vocabulary sweep, and the ordering walker -- all four must be empty
+# before a byte is written.
 # ---------------------------------------------------------------------------------------------
 
 
@@ -2389,9 +2480,10 @@ def ruling_vocabulary_hits(record: object) -> list[str]:
 
 
 def write_summary(summary: dict, *, output_path: Path) -> None:
-    """Runs, in order, schema validation against `SCHEMA_PATH`, `_semantic_contradictions`, and
-    `ruling_vocabulary_hits`. Writes only when all three are empty -- atomic `.tmp` write plus
-    `os.replace`, unlink on failure, this module family's standard writer shape."""
+    """Runs, in order, schema validation against `SCHEMA_PATH`, `_semantic_contradictions`,
+    `ruling_vocabulary_hits`, and `ordering_violations`. Writes only when all four are empty --
+    atomic `.tmp` write plus `os.replace`, unlink on failure, this module family's standard writer
+    shape."""
     schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
     validator = Draft202012Validator(schema)
     schema_errors = sorted(validator.iter_errors(summary), key=lambda error: list(error.path))
@@ -2406,6 +2498,10 @@ def write_summary(summary: dict, *, output_path: Path) -> None:
     hits = ruling_vocabulary_hits(summary)
     if hits:
         raise Demo0SummaryInvalidError(f"ruling vocabulary detected: {hits[0]}")
+
+    ordering_problems = ordering_violations(summary)
+    if ordering_problems:
+        raise Demo0SummaryInvalidError(f"ordering violation: {ordering_problems[0]}")
 
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)

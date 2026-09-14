@@ -1,5 +1,6 @@
 """Build `generated/demo/demo_0_summary.json`, the section 13 summary plus the section 17
-completion block and the section 18 gate record (Phase 19 plan 19-01, OUT-03, OUT-04, AUTH-01).
+completion block and the section 18 gate record (Phase 19 plans 19-01/19-03, OUT-03, OUT-04,
+AUTH-01).
 
 This module reads the seven artifacts Phases 15-18 already produced, re-measures both repository
 identities through `demo0_git_reader`, re-runs Phase 17's two existing checks for
@@ -7,7 +8,9 @@ identities through `demo0_git_reader`, re-runs Phase 17's two existing checks fo
 that data. It never re-derives a closed phase's own output (D19-17), never writes to `../ems`,
 never rules on `HUMAN_DEMO_0_RECONCILIATION_REVIEW`, and never fabricates a value to avoid
 `BLOCKED` (spec section 17). A missing, unparseable or non-object required input is a refusal that
-writes nothing (D19-07) -- the predicate never sees a partial input set.
+writes nothing (D19-07) -- the predicate never sees a partial input set. `control_id_integrity`
+refuses a repeated, unknown or missing control ID before any derivation over the matrix rows runs
+(D19-28).
 
 D19-12's no-ruling guard is two independent surfaces, both enforced before `write_summary` ever
 writes a byte: (1) `SCHEMA_PATH`'s schema has no field a ruling could occupy inside
@@ -17,7 +20,8 @@ built record for the declared `RULING_VOCABULARY`, proven non-vacuous by injecti
 before it is trusted on clean data (`.planning/phases/19-outputs-tooling-guarantees-the-terminal-
 gate/19-RED-OBSERVATIONS.md`; `tests/test_demo0_terminal_gate_no_ruling.py`). `write_summary`
 also refuses a record whose `DEMO_0_STATUS`/`BLOCKING_REASON` disagrees with
-`derive_terminal_status` re-applied to its own counters (`_semantic_contradictions`).
+`derive_terminal_status` re-applied to its own counters, or whose partition/human-review lists
+fail `partition_integrity` (`_semantic_contradictions`).
 
 Reproduction command (never a bare `python`, T-1-28):
     ./.venv/Scripts/python.exe -m hayes_verify.demo0_summary
@@ -57,7 +61,8 @@ from hayes_verify.demo0_git_reader import (
     resolve_head_commit,
     resolve_repository_identity,
 )
-from hayes_verify.demo0_population_gate import EXPECTED_CONTROL_COUNT
+from hayes_verify.demo0_population_gate import EXPECTED_CONTROL_COUNT, EXPECTED_CONTROL_IDS
+from hayes_verify.demo0_runtime_gap_matrix import GAP_STATUSES
 
 SCHEMA_VERSION: Final[str] = "1.0.0"
 
@@ -100,6 +105,17 @@ EMS_REPOSITORY_UNRESOLVED: Final[str] = "EMS_REPOSITORY_UNRESOLVED"
 HAYES_REPOSITORY_UNRESOLVED: Final[str] = "HAYES_REPOSITORY_UNRESOLVED"
 SPEC_SOURCE_UNPARSEABLE: Final[str] = "SPEC_SOURCE_UNPARSEABLE"
 
+# D19-28: the three control-ID integrity refusal reasons, checked in this order by
+# `control_id_integrity` -- repeated ids first, then ids outside the population, then ids the
+# population expects but the rows do not carry.
+CONTROL_ID_DUPLICATED: Final[str] = "CONTROL_ID_DUPLICATED"
+CONTROL_ID_UNKNOWN: Final[str] = "CONTROL_ID_UNKNOWN"
+CONTROL_ID_NOT_COVERED: Final[str] = "CONTROL_ID_NOT_COVERED"
+
+# D19-31/D19-34: a row whose (machine_support_state, demo_eligible) pair maps to the
+# state-to-list mapping's contradiction sentinel.
+INPUT_SEMANTICALLY_CONTRADICTORY: Final[str] = "INPUT_SEMANTICALLY_CONTRADICTORY"
+
 
 def load_summary_inputs(*, inputs_dir: Path) -> dict:
     """Reads each of `REQUIRED_INPUTS` in declared order, refusing -- never backfilling -- on a
@@ -130,6 +146,38 @@ def load_summary_inputs(*, inputs_dir: Path) -> dict:
             "size_bytes": len(data),
         }
     return result
+
+
+def control_id_integrity(rows: list[dict]) -> None:
+    """Refuses -- `Demo0SummaryRefusedError`, never a silent pass-through -- on a control-ID
+    problem in `rows`, checked in this order: (1) a `control_id` appearing more than once
+    (`CONTROL_ID_DUPLICATED`); (2) a `control_id` outside `EXPECTED_CONTROL_IDS`
+    (`CONTROL_ID_UNKNOWN`); (3) an `EXPECTED_CONTROL_IDS` member with no row
+    (`CONTROL_ID_NOT_COVERED`). `build_summary` calls this before any derivation over the rows
+    runs (D19-28)."""
+    ids = [row["control_id"] for row in rows]
+
+    seen: set[str] = set()
+    repeated: list[str] = []
+    for control_id in ids:
+        if control_id in seen and control_id not in repeated:
+            repeated.append(control_id)
+        seen.add(control_id)
+    if repeated:
+        raise Demo0SummaryRefusedError(
+            f"control_id_integrity: {CONTROL_ID_DUPLICATED}: {sorted(repeated)}"
+        )
+
+    expected = set(EXPECTED_CONTROL_IDS)
+    unknown = sorted(set(ids) - expected)
+    if unknown:
+        raise Demo0SummaryRefusedError(f"control_id_integrity: {CONTROL_ID_UNKNOWN}: {unknown}")
+
+    not_covered = sorted(expected - set(ids))
+    if not_covered:
+        raise Demo0SummaryRefusedError(
+            f"control_id_integrity: {CONTROL_ID_NOT_COVERED}: {not_covered}"
+        )
 
 
 # ---------------------------------------------------------------------------------------------
@@ -174,7 +222,10 @@ def measure_repository_identities(
 def ems_identity_comparison(build_time: dict, phase_fifteen: dict) -> dict:
     """`{"commit", "branch", "latest_tag", "dirty_path_count_raw", "dirty_path_count_filtered"}`,
     each `{"build_time", "phase_fifteen", "diverged"}` by exact equality -- `commit` compares
-    against `phase_fifteen`'s own `resolved_commit` key, every other field by the same name."""
+    against `phase_fifteen`'s own `resolved_commit` key, every other field by the same name. A
+    plain `!=` already gives the no-normalisation precision AUTH-01 needs: a 39-character prefix
+    or an uppercase copy of the same 40-hex commit differs from the full lowercase string and so
+    always reads `diverged: true`."""
     fields = (
         "commit",
         "branch",
@@ -209,15 +260,60 @@ def _ems_identity_for_evidence(identity: dict) -> dict:
 
 
 # ---------------------------------------------------------------------------------------------
-# C. Spec section 18 (`NEXT_GATE` and the next specifications list).
+# C. Spec sections 7 and 18 (the demo-eligibility condition list, and NEXT_GATE / the next
+#    specifications).
 # ---------------------------------------------------------------------------------------------
+
+_NUMBERED_ITEM_PATTERN: Final[re.Pattern[str]] = re.compile(r"^(\d+)\.\s+(.+?)[;.]$")
+
+_SECTION_SEVEN_HEADING: Final[str] = "## 7. Demo Eligibility"
+
+
+def parse_section_seven_conditions(spec_text: str) -> tuple[dict, ...]:
+    """The ten numbered condition sentences under spec section 7 ("Demo Eligibility"), each
+    `{"ordinal", "title"}` with the trailing `;`/`.` stripped -- the same shape `_load_section_18`
+    uses for section 18. Raises `Demo0SummaryRefusedError` on a missing heading, no numbered list
+    found after it, or a non-contiguous ordinal starting from 1."""
+    lines = spec_text.splitlines()
+    heading_index = next(
+        (index for index, line in enumerate(lines) if line.strip() == _SECTION_SEVEN_HEADING),
+        None,
+    )
+    if heading_index is None:
+        raise Demo0SummaryRefusedError(
+            f"section_7: {SPEC_SOURCE_UNPARSEABLE}: heading {_SECTION_SEVEN_HEADING!r} not found"
+        )
+
+    index = heading_index + 1
+    while index < len(lines) and not _NUMBERED_ITEM_PATTERN.match(lines[index].strip()):
+        index += 1
+
+    items: list[dict] = []
+    expected_ordinal = 1
+    while index < len(lines):
+        match = _NUMBERED_ITEM_PATTERN.match(lines[index].strip())
+        if not match:
+            break
+        found_ordinal = int(match.group(1))
+        if found_ordinal != expected_ordinal:
+            raise Demo0SummaryRefusedError(
+                f"section_7: {SPEC_SOURCE_UNPARSEABLE}: non-contiguous ordinal "
+                f"{found_ordinal} (expected {expected_ordinal})"
+            )
+        items.append({"ordinal": expected_ordinal, "title": match.group(2)})
+        expected_ordinal += 1
+        index += 1
+
+    if not items:
+        raise Demo0SummaryRefusedError("section_7: no numbered condition items found")
+    return tuple(items)
+
 
 _NEXT_GATE_HEADING: Final[str] = "## 18. Next Gate"
 _NEXT_GATE_LINE_PATTERN: Final[re.Pattern[str]] = re.compile(r"^NEXT_GATE\s*=\s*(\S+)$")
 _NEXT_SPECIFICATIONS_MARKER: Final[str] = (
     "After human acceptance, the next specifications should be:"
 )
-_NUMBERED_ITEM_PATTERN: Final[re.Pattern[str]] = re.compile(r"^(\d+)\.\s+(.+?)[;.]$")
 
 
 def _load_section_18(spec_text: str) -> tuple[str, tuple[dict, ...]]:
@@ -327,20 +423,50 @@ SUMMARY_LIST_BY_STATE_AND_ELIGIBILITY: Final[dict[tuple[str, bool], str]] = {
     (MACHINE_READY, True): "demo_eligible_control_ids",
 }
 
+# D19-32: the only values `SUMMARY_LIST_BY_STATE_AND_ELIGIBILITY` may carry.
+_SUMMARY_LIST_TARGETS: Final[frozenset[str]] = frozenset(
+    {"demo_eligible_control_ids", "unsupported_for_demo", _REFUSE_CONTRADICTION}
+)
+
+
+def partition_mapping_gaps(mapping: dict) -> list[str]:
+    """One `"<STATE>|<bool>"` string per `MACHINE_SUPPORT_STATES x (True, False)` combination
+    missing from `mapping`, plus one for every present key whose value is outside
+    `_SUMMARY_LIST_TARGETS`. Empty means `mapping` is total over the nine states and both
+    eligibility values, and every value is one of the three sanctioned targets (D19-32a)."""
+    gaps: set[str] = set()
+    for state in MACHINE_SUPPORT_STATES:
+        for eligible in (True, False):
+            if (state, eligible) not in mapping:
+                gaps.add(f"{state}|{eligible}")
+    for (state, eligible), value in mapping.items():
+        if value not in _SUMMARY_LIST_TARGETS:
+            gaps.add(f"{state}|{eligible}")
+    return sorted(gaps)
+
 
 def derive_partition_lists(rows: list[dict]) -> dict:
     """`{"demo_eligible_control_ids", "unsupported_for_demo"}`, both sorted ascending, built by
     applying `SUMMARY_LIST_BY_STATE_AND_ELIGIBILITY` to every row. Raises
-    `Demo0SummaryInvalidError` -- never silently reassigns -- if a row's
-    `(machine_support_state, demo_eligible)` pair maps to the contradiction sentinel."""
+    `Demo0SummaryInvalidError` first if the mapping itself is not total (D19-32a); then raises
+    `Demo0SummaryRefusedError` with `INPUT_SEMANTICALLY_CONTRADICTORY`, naming the control ID, on
+    a row landing on the contradiction sentinel -- never silently reassigns."""
+    gaps = partition_mapping_gaps(SUMMARY_LIST_BY_STATE_AND_ELIGIBILITY)
+    if gaps:
+        raise Demo0SummaryInvalidError(
+            f"SUMMARY_LIST_BY_STATE_AND_ELIGIBILITY is not total over the nine states and both "
+            f"eligibility values: {gaps}"
+        )
+
     demo_eligible_ids: list[str] = []
     unsupported_ids: list[str] = []
     for row in rows:
         key = (row["machine_support_state"], bool(row["demo_eligible"]))
         target = SUMMARY_LIST_BY_STATE_AND_ELIGIBILITY[key]
         if target == _REFUSE_CONTRADICTION:
-            raise Demo0SummaryInvalidError(
-                f"control {row['control_id']} is {row['machine_support_state']!r} with "
+            raise Demo0SummaryRefusedError(
+                f"control_id: {INPUT_SEMANTICALLY_CONTRADICTORY}: control "
+                f"{row['control_id']} is {row['machine_support_state']!r} with "
                 "demo_eligible=True, which the state-to-list mapping refuses as a contradiction"
             )
         if target == "demo_eligible_control_ids":
@@ -351,6 +477,55 @@ def derive_partition_lists(rows: list[dict]) -> dict:
         "demo_eligible_control_ids": sorted(demo_eligible_ids),
         "unsupported_for_demo": sorted(unsupported_ids),
     }
+
+
+def partition_integrity(lists: dict, *, expected_ids) -> list[str]:
+    """Checks `lists` -- `{"demo_eligible_control_ids", "unsupported_for_demo",
+    "human_review_control_ids"}` -- against `expected_ids`. Returns one string per failure: an
+    overlap between the two partition lists, their union not equal to `expected_ids`, a repeated
+    control ID inside either partition list, or a `human_review_control_ids` member outside
+    `expected_ids`. Deliberately never compares `human_review_control_ids` against either
+    partition list (D19-33) -- it is explicitly cross-cutting and may overlap either."""
+    problems: list[str] = []
+    expected = set(expected_ids)
+    demo_eligible = list(lists.get("demo_eligible_control_ids") or [])
+    unsupported = list(lists.get("unsupported_for_demo") or [])
+    human_review = list(lists.get("human_review_control_ids") or [])
+
+    demo_eligible_set = set(demo_eligible)
+    unsupported_set = set(unsupported)
+
+    overlap = sorted(demo_eligible_set & unsupported_set)
+    if overlap:
+        problems.append(f"demo_eligible_control_ids and unsupported_for_demo overlap: {overlap}")
+
+    union = demo_eligible_set | unsupported_set
+    if union != expected:
+        missing = sorted(expected - union)
+        extra = sorted(union - expected)
+        problems.append(
+            "demo_eligible_control_ids and unsupported_for_demo do not exactly cover "
+            f"expected_ids: missing={missing} extra={extra}"
+        )
+
+    for name, ids in (
+        ("demo_eligible_control_ids", demo_eligible),
+        ("unsupported_for_demo", unsupported),
+    ):
+        seen: set[str] = set()
+        repeated: list[str] = []
+        for control_id in ids:
+            if control_id in seen and control_id not in repeated:
+                repeated.append(control_id)
+            seen.add(control_id)
+        if repeated:
+            problems.append(f"{name} carries a repeated control id: {sorted(repeated)}")
+
+    outside = sorted(set(human_review) - expected)
+    if outside:
+        problems.append(f"human_review_control_ids has members outside expected_ids: {outside}")
+
+    return problems
 
 
 def _partition_mapping_entries(rows: list[dict]) -> list[dict]:
@@ -397,23 +572,37 @@ def derive_reusable_aa4_components(components: list[dict]) -> list[dict]:
     return filtered
 
 
-RUNTIME_GAP_STATUSES_TO_CLOSE: Final[frozenset[str]] = frozenset(
-    {"UNRESOLVED", "PARTIALLY_RESOLVED"}
-)
+# A total mapping over the four spec section 10 statuses (`GAP_STATUSES`): `UNRESOLVED` and
+# `PARTIALLY_RESOLVED` are still open and belong in the summary's closing list; `RESOLVED` and
+# `SUPERSEDED` do not. Built from `GAP_STATUSES` rather than as a second, independently-typed
+# tuple, so the two can never silently drift apart.
+_GAP_STATUS_TO_CLOSE_BY_NAME: Final[dict[str, bool]] = {
+    "UNRESOLVED": True,
+    "PARTIALLY_RESOLVED": True,
+    "RESOLVED": False,
+    "SUPERSEDED": False,
+}
+RUNTIME_GAP_STATUS_TO_CLOSE: Final[dict[str, bool]] = {
+    status: _GAP_STATUS_TO_CLOSE_BY_NAME[status] for status in GAP_STATUSES
+}
 
 
 def derive_runtime_gaps_to_close(gaps: list[dict]) -> list[dict]:
-    """Gaps whose `status` is in `RUNTIME_GAP_STATUSES_TO_CLOSE`, projected to
-    `{"gap_number", "phrase", "status"}`, sorted by `gap_number`."""
-    filtered = [
-        {
-            "gap_number": gap["gap_number"],
-            "phrase": gap["phrase"],
-            "status": gap["status"],
-        }
-        for gap in gaps
-        if gap["status"] in RUNTIME_GAP_STATUSES_TO_CLOSE
-    ]
+    """Gaps whose `status` maps `True` under `RUNTIME_GAP_STATUS_TO_CLOSE`, projected to
+    `{"gap_number", "phrase", "status"}`, sorted by `gap_number`. Raises
+    `Demo0SummaryInvalidError` -- never silently drops it -- on a status outside the mapping."""
+    filtered: list[dict] = []
+    for gap in gaps:
+        status = gap["status"]
+        if status not in RUNTIME_GAP_STATUS_TO_CLOSE:
+            raise Demo0SummaryInvalidError(
+                f"gap {gap.get('gap_number')!r} has status {status!r}, outside "
+                "RUNTIME_GAP_STATUS_TO_CLOSE"
+            )
+        if RUNTIME_GAP_STATUS_TO_CLOSE[status]:
+            filtered.append(
+                {"gap_number": gap["gap_number"], "phrase": gap["phrase"], "status": status}
+            )
     filtered.sort(key=lambda item: item["gap_number"])
     return filtered
 
@@ -660,8 +849,9 @@ def build_summary(
     *, inputs_dir: Path, hayes_repository_root: Path, ems_repository_root: Path
 ) -> dict:
     """Assembles the full `demo_0_summary.json` record in its declared key order. Refuses --
-    via `load_summary_inputs` or a missing/unparseable spec -- rather than proceeding, if any
-    required input or the spec text cannot be read as expected."""
+    via `load_summary_inputs`, `control_id_integrity`, or a missing/unparseable spec -- rather
+    than proceeding, if any required input, the matrix's own control IDs, or the spec text
+    cannot be read as expected."""
     inputs = load_summary_inputs(inputs_dir=inputs_dir)
     authority_record = inputs["authority_record"]["record"]
     matrix = inputs["control_support_matrix"]["record"]
@@ -683,6 +873,7 @@ def build_summary(
     next_specifications = [dict(item) for item in parse_next_specifications(spec_text)]
 
     rows = matrix["rows"]
+    control_id_integrity(rows)
     control_population_int = matrix["validation"]["DISCOVERED_CONTROL_COUNT"]
     control_population_str = derive_control_population(matrix)
     partition = derive_partition_lists(rows)
@@ -750,6 +941,7 @@ def build_summary(
     for name in COUNTER_NAMES:
         summary[name] = counter_values[name]
     summary["NEXT_GATE"] = next_gate
+
     summary["next_gate_record"] = gate_record
     summary["reconciliation_evidence"] = {
         "built_at_utc": built_at_utc,
@@ -770,7 +962,7 @@ def build_summary(
 
 
 # ---------------------------------------------------------------------------------------------
-# J. Writer guards (D19-12, D19-13, T-19-04): schema validation, cross-field re-derivation, and
+# K. Writer guards (D19-12, D19-13, T-19-04): schema validation, cross-field re-derivation, and
 # the ruling-vocabulary sweep -- all three must be empty before a byte is written.
 # ---------------------------------------------------------------------------------------------
 
@@ -829,6 +1021,17 @@ def _semantic_contradictions(summary: dict) -> list[str]:
     gate_record = summary.get("next_gate_record") or {}
     if summary.get("NEXT_GATE") != gate_record.get("gate"):
         problems.append("NEXT_GATE does not equal next_gate_record.gate")
+
+    problems.extend(
+        partition_integrity(
+            {
+                "demo_eligible_control_ids": demo_eligible_ids,
+                "unsupported_for_demo": summary.get("unsupported_for_demo") or [],
+                "human_review_control_ids": summary.get("human_review_control_ids") or [],
+            },
+            expected_ids=EXPECTED_CONTROL_IDS,
+        )
+    )
 
     return problems
 

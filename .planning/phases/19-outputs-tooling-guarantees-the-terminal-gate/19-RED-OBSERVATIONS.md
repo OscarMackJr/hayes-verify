@@ -54,3 +54,64 @@ shapes and is the permanent, collected form of this observation.
 Run at `generated/demo/demo_0_summary.json` as written by plan 19-01 Task 1 (before Task 2's
 writer guards were wired in -- the sweep function itself has no dependency on the writer, so this
 observation is valid regardless of write-time enforcement order).
+
+## Plan 19-03 Task 1 -- the partition mapping and cross-list duplication checks fire on injected
+defects (D19-32)
+
+**Context.** Before trusting `tests/test_demo0_summary.py::test_a_mapping_missing_a_state_is_
+detected` and `::test_a_duplicated_control_id_across_partition_lists_is_detected`, both injected
+defects were run once, uncaught, per the plan's own instruction.
+
+**RED command 1 -- a state removed from `SUMMARY_LIST_BY_STATE_AND_ELIGIBILITY`:**
+
+```
+./.venv/Scripts/python.exe -c "
+import json
+import hayes_verify.demo0_summary as m
+mutated = dict(m.SUMMARY_LIST_BY_STATE_AND_ELIGIBILITY)
+del mutated[('PARTIAL', False)]
+print('GAPS', m.partition_mapping_gaps(mutated))
+m.SUMMARY_LIST_BY_STATE_AND_ELIGIBILITY = mutated
+rows = json.load(open('generated/demo/demo_0_control_support_matrix.json', encoding='utf-8'))['rows']
+m.derive_partition_lists(rows)
+"
+```
+
+**RED output, verbatim:**
+
+```
+Traceback (most recent call last):
+  File "<string>", line 9, in <module>
+  File "C:\temp\standars\hayes-verify\src\hayes_verify\demo0_summary.py", line 466, in derive_partition_lists
+    raise Demo0SummaryInvalidError(
+hayes_verify.demo0_summary.Demo0SummaryInvalidError: SUMMARY_LIST_BY_STATE_AND_ELIGIBILITY is not total over the nine states and both eligibility values: ['PARTIAL|False']
+GAPS ['PARTIAL|False']
+```
+
+**Reading.** `partition_mapping_gaps` names the exact missing combination, and
+`derive_partition_lists` raises uncaught -- a nonzero exit with the named gap in the traceback,
+never a silent pass-through of an incomplete mapping.
+
+**RED command 2 -- the same control ID planted in both partition lists:**
+
+```
+./.venv/Scripts/python.exe -c "
+import hayes_verify.demo0_summary as m
+from hayes_verify.demo0_population_gate import EXPECTED_CONTROL_IDS
+lists = {'demo_eligible_control_ids': ['EMS-CTRL-001'], 'unsupported_for_demo': ['EMS-CTRL-001', 'EMS-CTRL-002'], 'human_review_control_ids': []}
+print('PROBLEMS', m.partition_integrity(lists, expected_ids=EXPECTED_CONTROL_IDS))
+"
+```
+
+**RED output, verbatim:**
+
+```
+PROBLEMS ["demo_eligible_control_ids and unsupported_for_demo overlap: ['EMS-CTRL-001']", "demo_eligible_control_ids and unsupported_for_demo do not exactly cover expected_ids: missing=['EMS-CTRL-003', 'EMS-CTRL-004', 'EMS-CTRL-005', 'EMS-CTRL-006', 'EMS-CTRL-007', 'EMS-CTRL-008', 'EMS-CTRL-009', 'EMS-CTRL-010', 'EMS-CTRL-011', 'EMS-CTRL-012', 'EMS-CTRL-013', 'EMS-CTRL-014', 'EMS-CTRL-015', 'EMS-CTRL-016', 'EMS-CTRL-017', 'EMS-CTRL-018', 'EMS-CTRL-019', 'EMS-CTRL-020', 'EMS-CTRL-021', 'EMS-CTRL-022', 'EMS-CTRL-023', 'EMS-CTRL-024', 'EMS-CTRL-025', 'EMS-CTRL-026', 'EMS-CTRL-027', 'EMS-CTRL-028', 'EMS-CTRL-029', 'EMS-CTRL-030', 'EMS-CTRL-031', 'EMS-CTRL-032', 'EMS-CTRL-033', 'EMS-CTRL-034', 'EMS-CTRL-035', 'EMS-CTRL-036', 'EMS-CTRL-037', 'EMS-CTRL-038', 'EMS-CTRL-039', 'EMS-CTRL-040', 'EMS-CTRL-041', 'EMS-CTRL-042', 'EMS-CTRL-043', 'EMS-CTRL-044', 'EMS-CTRL-045', 'EMS-CTRL-046', 'EMS-CTRL-047', 'EMS-CTRL-048', 'EMS-CTRL-049', 'EMS-CTRL-050', 'EMS-CTRL-051', 'EMS-CTRL-052', 'EMS-CTRL-053', 'EMS-CTRL-054', 'EMS-CTRL-055', 'EMS-CTRL-056', 'EMS-CTRL-057', 'EMS-CTRL-058', 'EMS-CTRL-059', 'EMS-CTRL-060', 'EMS-CTRL-061', 'EMS-CTRL-062', 'EMS-CTRL-063', 'EMS-CTRL-064', 'EMS-CTRL-065', 'EMS-CTRL-066', 'EMS-CTRL-067', 'EMS-CTRL-068', 'EMS-CTRL-069', 'EMS-CTRL-070', 'EMS-CTRL-071', 'EMS-CTRL-072', 'EMS-CTRL-073', 'EMS-CTRL-074', 'EMS-CTRL-075', 'EMS-CTRL-076', 'EMS-CTRL-077', 'EMS-CTRL-078', 'EMS-CTRL-079', 'EMS-CTRL-080'] extra=[]"]
+```
+
+**Reading.** `partition_integrity` fires two independent findings on the injected fixture: the
+overlap between the two partition lists (the duplicated `EMS-CTRL-001`), and the coverage gap the
+tiny fixture necessarily also carries (it does not name all 80 controls). The overlap message is
+the one `tests/test_demo0_summary.py::
+test_a_duplicated_control_id_across_partition_lists_is_detected` asserts on; both are shown here
+verbatim as actually produced, including the coverage message the small fixture also triggers.

@@ -2,7 +2,7 @@
   "schema_version": "1.0.0",
   "demo_profile_status": "BLOCKED",
   "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
-  "hayes_verify_commit": "30e3f25a4bb089bde3bffc8fc6b30ec9973bb409",
+  "hayes_verify_commit": "e45b3510115ca230e2fd93cff9d3c0630692cc96",
   "control_population": 80,
   "machine_ready_count": 0,
   "demo_eligible_count": 0,
@@ -242,9 +242,9 @@
     }
   },
   "reconciliation_evidence": {
-    "built_at_utc": "2026-09-14T00:48:01Z",
+    "built_at_utc": "2026-09-14T02:31:53Z",
     "hayes_identity": {
-      "commit": "30e3f25a4bb089bde3bffc8fc6b30ec9973bb409",
+      "commit": "e45b3510115ca230e2fd93cff9d3c0630692cc96",
       "branch": "planning/aa4-d8-milestone"
     },
     "ems_identity": {

@@ -48,6 +48,8 @@ and is expected to pass unmutated and raise `AssertionError` under the mutation.
 | M19-32 | `function` | `_is_empty_value` | `None no longer treated as empty (the pre-gap-closure body)` | `_kill_m19_32` | `evaluator_code_manifest` |
 | M19-33 | `function` | `_evaluator_code_manifest_structure_problems` | `a non-list files value raises no problem (the pre-gap-closure body)` | `_kill_m19_33` | `files-string-length-equal-to-file_count` |
 | M19-34 | `function` | `INPUT_NULL_PERMITTED_POINTERS` | `emptied, so the audited null at /ems/latest_tag is refused` | `_kill_m19_34` | `authority_record` |
+| M19-35 | `function` | `CITATION_FORBIDDEN_PATH_CHARACTERS` | `emptied, so a backslash in the path half is no longer refused (demo0_report)` | `_kill_m19_35` | `DID NOT RAISE` |
+| M19-36 | `function` | `_citation_resolves_inside_citable_dir` | `replaced with a function that always returns True (demo0_report)` | `_kill_m19_36` | `DID NOT RAISE` |
 
 ## What each mutant simulates
 
@@ -159,6 +161,18 @@ and is expected to pass unmutated and raise `AssertionError` under the mutation.
   - **M19-34**: `INPUT_NULL_PERMITTED_POINTERS` emptied to `{}` -- the one audited legitimate
     null, `authority_record`'s `/ems/latest_tag` (D15-18, a tagless repository), is then refused
     instead of accepted, proving the null-permitted exception is load-bearing and not vacuous.
+- **M19-35, M19-36** (plan 19-11, CR-01): the two refusal branches this gap-closure plan added to
+  `demo0_report.resolve_citation`, each disabled independently and killed by a Task 1 test from
+  `tests/test_demo0_report.py`.
+  - **M19-35**: `CITATION_FORBIDDEN_PATH_CHARACTERS` emptied to `()` -- a backslash in a
+    citation's path half (`generated/demo/.\demo_0_summary.json#/DEMO_0_STATUS`) then goes
+    unrefused by the separator rule, and the killer's own `pytest.raises` observes `DID NOT
+    RAISE` instead of `Demo0ReportRefusedError`.
+  - **M19-36**: `_citation_resolves_inside_citable_dir` replaced with a function that always
+    returns `True` -- no textual payload can reach this branch once the separator rule exists
+    (every backslash is already refused before this check runs), which is why its killer is the
+    link test: a directory junction under `generated/demo/` resolving into `generated/demo-sibling`
+    then goes unrefused, and the killer observes `DID NOT RAISE` in the same way.
 
 No test in this file names, publishes, or activates anything, and no test writes to `schemas/`,
 `generated/`, `contracts/`, or `src/hayes_verify/` -- every mutation here is an in-process module
@@ -211,6 +225,8 @@ M19-31: AssertionError: ('summary', 'schema_invalid', 0, '')
 M19-32: AssertionError: ('evaluator_code_manifest', '/file_count', 'Demo0SummaryRefusedError: evaluator_code_manifest: INPUT_SEMANTICALLY_CONTRADICTORY: file_count does not equal len(files)\n')
 M19-33: AssertionError: ('files-string-length-equal-to-file_count', 0, '')
 M19-34: AssertionError: ('authority_record', '/ems/latest_tag', 6, 'Demo0SummaryRefusedError: authority_record: INPUT_REQUIRED_FIELD_EMPTY: /ems/latest_tag\n')
+M19-35: AssertionError: DID NOT RAISE Demo0ReportRefusedError: DID NOT RAISE <class 'hayes_verify.demo0_report.Demo0ReportRefusedError'>
+M19-36: AssertionError: DID NOT RAISE Demo0ReportRefusedError: DID NOT RAISE <class 'hayes_verify.demo0_report.Demo0ReportRefusedError'>
 ```
 
 **M19-26's own RED, observed with `INPUT_CONTRADICTION_CHECKS['runtime_gap_matrix']` neutralised

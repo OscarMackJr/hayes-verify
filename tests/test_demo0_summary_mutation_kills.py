@@ -63,6 +63,7 @@ from pathlib import Path
 from typing import Final
 
 import pytest
+import test_demo0_report as _report_tests
 import test_demo0_terminal_gate_no_ruling as _no_ruling
 import test_demo0_terminal_refusals as _refusals
 
@@ -459,6 +460,22 @@ def _evaluator_code_manifest_structure_problems_list_only(record):
     return problems
 
 
+# ---- A.3 Plan 19-11 (CR-01): refusal-branch mutants M19-35..M19-36 ----------------------------
+#
+# Each mutant here disables one of the two confinement rules Task 1 added to
+# `demo0_report.resolve_citation`, and is killed by a Task 1 test from
+# `tests/test_demo0_report.py`, never a same-file duplicate assertion. Both target
+# `hayes_verify.demo0_report` (`target_module=r`), like M19-30 and M19-31 above.
+
+
+def _citation_always_inside_citable_dir(path_part, *, repository_root):
+    """M19-36's replacement: `_citation_resolves_inside_citable_dir` forced to always return
+    True -- no resolved path, however far a link or junction carries it outside
+    `generated/demo/`, is ever judged unconfined."""
+    del path_part, repository_root
+    return True
+
+
 # ---- B.1 Plan 19-06 killers -------------------------------------------------------------------
 
 
@@ -551,6 +568,28 @@ def _kill_m19_34() -> None:
         )
 
 
+# ---- B.3 Plan 19-11 (CR-01) killers ------------------------------------------------------------
+
+
+def _kill_m19_35() -> None:
+    citation = "generated/demo/." + chr(92) + "demo_0_summary.json#/DEMO_0_STATUS"
+    try:
+        _report_tests.test_a_citation_outside_the_citable_directory_is_refused(citation)
+    except pytest.fail.Exception as exc:
+        raise AssertionError(f"DID NOT RAISE Demo0ReportRefusedError: {exc}") from exc
+
+
+def _kill_m19_36() -> None:
+    link_test = (
+        _report_tests
+    ).test_a_citation_resolving_through_a_link_outside_the_citable_directory_is_refused
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        try:
+            link_test(Path(tmp_dir))
+        except pytest.fail.Exception as exc:
+            raise AssertionError(f"DID NOT RAISE Demo0ReportRefusedError: {exc}") from exc
+
+
 # ---- C. The registry ------------------------------------------------------------------------
 
 _REPLACEMENTS: Final[dict[str, object]] = {
@@ -588,6 +627,8 @@ _REPLACEMENTS: Final[dict[str, object]] = {
     "M19-32": _is_empty_value_ignoring_none,
     "M19-33": _evaluator_code_manifest_structure_problems_list_only,
     "M19-34": {},
+    "M19-35": (),
+    "M19-36": _citation_always_inside_citable_dir,
 }
 
 _KILLERS: Final[dict[str, object]] = {
@@ -625,6 +666,8 @@ _KILLERS: Final[dict[str, object]] = {
     "M19-32": _kill_m19_32,
     "M19-33": _kill_m19_33,
     "M19-34": _kill_m19_34,
+    "M19-35": _kill_m19_35,
+    "M19-36": _kill_m19_36,
 }
 
 _MUTANTS: Final[tuple[Mutant, ...]] = (
@@ -812,14 +855,26 @@ _MUTANTS: Final[tuple[Mutant, ...]] = (
         "emptied, so the audited null at /ems/latest_tag is refused",
         "_kill_m19_34", "authority_record",
     ),
+    Mutant(
+        "M19-35", "function", "CITATION_FORBIDDEN_PATH_CHARACTERS",
+        "emptied, so a backslash in the path half is no longer refused (demo0_report)",
+        "_kill_m19_35", "DID NOT RAISE",
+        target_module=r,
+    ),
+    Mutant(
+        "M19-36", "function", "_citation_resolves_inside_citable_dir",
+        "replaced with a function that always returns True (demo0_report)",
+        "_kill_m19_36", "DID NOT RAISE",
+        target_module=r,
+    ),
 )
 
-assert tuple(mt.mutant_id for mt in _MUTANTS) == tuple(f"M19-{i:02d}" for i in range(1, 35)), (
+assert tuple(mt.mutant_id for mt in _MUTANTS) == tuple(f"M19-{i:02d}" for i in range(1, 37)), (
     "_MUTANTS lost, gained, or reordered an entry"
 )
 assert sum(1 for mt in _MUTANTS if mt.kind == "input") == 12
 assert sum(1 for mt in _MUTANTS if mt.kind == "ordering") == 4
-assert sum(1 for mt in _MUTANTS if mt.kind == "function") == 16
+assert sum(1 for mt in _MUTANTS if mt.kind == "function") == 18
 assert sum(1 for mt in _MUTANTS if mt.kind == "surviving") == 2
 assert set(_REPLACEMENTS) == {mt.mutant_id for mt in _MUTANTS}, (
     "_REPLACEMENTS drifted from _MUTANTS' id set"

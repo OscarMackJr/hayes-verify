@@ -868,7 +868,7 @@ and the tooling tests exercise the modules those phases build)
      baseline (1305 passed, 0 failed, per `13.1-02-SUMMARY.md`), and a written record confirms no
      existing evaluator or control semantics changed and no existing test was relaxed or deleted to
      make DEMO-0 pass.
-**Plans**: 9 plans
+**Plans**: 13 plans (9 + 4 gap closure)
 
 Plans:
 **Wave 1**
@@ -906,6 +906,13 @@ Plans:
 **Wave 9** *(blocked on Wave 8 completion)*
 
 - [x] 19-09-PLAN.md -- Pre-gate record, blocking developer checkpoint on stray temp directories, the single full-suite run reconciled against D19-36 (wave 9)
+
+**Gap closure** *(after the developer's 2026-09-15 rulings; sequential, blocked on Wave 9 completion)*
+
+- [x] 19-10-PLAN.md -- G1: CR-02 null and non-list manifest refusal, null-legitimacy audit, RED-first grid, mutation kills M19-32..M19-34 (gap wave 1)
+- [x] 19-11-PLAN.md -- G2: CR-01 backslash and resolved-path citation confinement, RED-first, mutation kills M19-35..M19-36 (gap wave 2)
+- [x] 19-12-PLAN.md -- G4: Phase 17 close re-runs, fresh-build comparison and the recorded DEMO-0 gate (gap wave 3)
+- [x] 19-13-PLAN.md -- G3: run 2 pre-registration, blocking developer removal checkpoint, the single qualifying full-suite run reconciled against D19-36 (gap wave 4)
 
 ## Progress
 

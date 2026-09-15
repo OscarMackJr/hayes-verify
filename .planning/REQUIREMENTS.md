@@ -1,233 +1,262 @@
-# Requirements: Hayes Verify — DEMO-0 Current Authority and Supported-Control Reconciliation
+# Requirements: Hayes Verify — DEMO-1A External Repository Assessment MVP: Build & Certification
 
-**Defined:** 2026-09-09
-**Milestone:** v3.0 DEMO-0 — Current Authority and Supported-Control Reconciliation
+**Defined:** 2026-09-15
+**Milestone:** v4.0 DEMO-1A — External Repository Assessment MVP: Build & Certification
 **Core Value:** A missing target identity, reviewer authority, evidence, runtime binding, or
 execution authorization must always produce a governed stop — never an inferred PASS or FAIL.
 
 ## Where these come from
 
-Every requirement below decomposes from a numbered section of the governing specification
-`EMS-HAYES-DEMO-0-SPEC-1.0.0`, saved at the repository root as *DEMO-0 Current Authority and
-Supported-Control Reconciliation Specification.md*. Section references are given per requirement.
-
 | Source | What is drawn from it |
 |---|---|
-| `EMS-HAYES-DEMO-0-SPEC-1.0.0` (repo root) | **Normative.** Every requirement below |
-| `LLM Prompt — Execute EMS-Hayes DEMO-0 from hayes-verify.md` (repo root) | The execution framing; consistent with the spec, adds no authority |
-| `EMS_Hayes_Verify_User_Facing_External_Codebase_Demo_Roadmap_2026-09-09.md` | **Planning context only, explicitly non-normative** by its own Part 04. Its DEMO-0 conclusions must never be cited as evidence — REUSE-02 exists specifically to forbid that |
-| Sibling EMS repository `../ems` @ `62a8955dc2`, committed objects | The authoritative control population and EMS-side authority |
-| This repository's tree | The Hayes-side capability being reconciled |
+| The developer's DEMO-1 charter, verbatim in `.planning/v4.0-MILESTONE-START-RULINGS.md` | **Governing.** The transaction, the package contents, the exclusions, and the acceptance criterion (met only in DEMO-1B) |
+| Start rulings Q1-Q14 in the same file | **Binding.** Among them: two authority domains, target named at a human gate, "bounded set, EMS asks", contracts first, v4.0 = 1A, read-only reconciliation of `origin/main`, DEMO-0's disclosed scope limit, the four result rules, replay semantics, package storage, the EMS pin procedure |
+| `.planning/research/SUMMARY.md` and its four research files | Reuse patterns, pitfalls and reference formats. Their orchestrator corrections supersede the research files where noted |
+| DEMO-0's accepted record (`generated/demo/`, v3.0) | The measured starting point: 0 of 80 controls demo-eligible. A cross-check, never EMS authority |
+| `EMS_Hayes_Verify_User_Facing_External_Codebase_Demo_Roadmap_2026-09-09.md` | **Non-normative planning context only**, by its own Part 04. It authorizes nothing, and no target name in it is authorized |
 
-**The organising principle.** DEMO-0 produces a *ledger*, not a capability. Its failure mode is not
-a missing feature — it is a row that reads `MACHINE_READY` or `demo_eligible = true` because a
-filename existed, a draft was mistaken for a publication, or a September roadmap sentence was read
-as a measurement. This project has met that exact class five times in six phases under a different
-name: *a cited enforcing check must actually enforce, and "nothing failed" is not evidence that it
-does.* Several requirements below therefore demand not the classification but the **check that
-would fire if the classification were unearned**.
+**Authority domain.** Every requirement below is satisfied **on fixtures only**. v4.0 performs no live GitHub
+acquisition, no external assessment and no live assessment persistence, and it names, contacts and authorizes no
+target. CLAUDE.md § Scope applies unchanged. The milestone ends at the human review gate that alone can open
+DEMO-1B (v4.1).
 
-## v3.0 Requirements
+**The organising principle.** DEMO-1A is a transaction whose most likely failure is not a crash. It is a
+success-shaped answer over missing inputs: a PASS with no evidence, a run over zero resolved controls reported as
+complete, fixture evidence mistaken for live evidence, or a candidate record treated as authority. Several
+requirements below therefore require **the check that would fire if the answer were unearned**, not just the
+answer.
 
-### Authority Resolution — spec §§ 3, 4, 5
+## v4.0 Requirements
 
-- [x] **AUTH-01**: Both repository identities are recorded exactly and resolved from Git rather than
-      transcribed from any document. `demo_0_summary.json` and the report carry the Hayes commit and
-      the EMS commit, and record alongside them the EMS branch, its latest tag, and the count of
-      dirty paths in its working tree — so a reader can tell what was *not* included
-- [x] **AUTH-02**: Published, candidate, and activated authority are distinguishable and never
-      conflated. Every source path the reconciliation cites carries a classification — `PUBLISHED`
-      (a committed object), `CANDIDATE` (uncommitted, untracked, or `_draft`-named), or `ACTIVATED`
-      — and a named test proves that a `CANDIDATE` source cannot be the authority that raises any
-      row to `demo_eligible = true`. The test is observed RED against a candidate source before it
-      is believed
-- [x] **AUTH-03**: The 80-control population gate fails closed. No matrix is produced unless the
-      authoritative EMS population is exactly 80 unique IDs, `EMS-CTRL-001` through `EMS-CTRL-080`,
-      with `MISSING_CONTROL_IDS = []` and `DUPLICATE_CONTROL_IDS = []`. A short population, a long
-      one, a duplicated ID, a missing endpoint, and a malformed catalog each produce
-      `DEMO_0_STATUS = BLOCKED` with its own exact `BLOCKING_REASON`. Every refusal arm is observed
-      firing — absence and emptiness of each field read, not only wrong values
-- [x] **AUTH-04**: Current Hayes components are discovered, not assumed from historical paths. The
-      inventory covers the CLI, orchestration, current-policy applicability, evaluator registry,
-      evaluator families, generic collectors, the AA4 modules, evidence/result schemas, the
-      evaluation status vocabulary, the consumer manifest, published AA4 authorities, AA4 candidates,
-      readiness certifications, and the one-run authorization model — each recorded with the path it
-      was actually found at, and each marked absent where it is absent
+### Read-Only Reconciliation of origin/main — start rulings Q7, Q8
 
-### Control Support Matrix — spec §§ 5, 6, 7, 12
+- [ ] **RECON-01**: A written reconciliation classifies every charter-relevant `origin/main` (`ee9aa25545`)
+      artifact as reuse, adapt, reference-only or not-relevant, citing the commit, path and blob it read. The
+      artifacts are: the WS1-WS10 onboarding modules, their tests and schemas, the evaluator registry and
+      families, `aa4_live_evaluator.py`, and the AA4 authority records.
+- [ ] **RECON-02**: A named check proves the reconciliation read committed objects only. No merge, checkout,
+      fetch, cherry-pick or push occurred, and this branch's history contains no `origin/main`-only commit.
+- [ ] **RECON-03**: Anything adopted from `origin/main` lands as new files on this branch, carrying source
+      provenance (commit, path, blob) and its own test. `origin/main`'s 46/34 capability figures, measured against
+      the `CANDIDATE_FROZEN` v1.10 registry, are recorded as non-authoritative, beside DEMO-0's 0 of 80 and never
+      as a correction of it.
+- [ ] **RECON-04**: The reconciliation record discloses DEMO-0's single-branch scope limitation. A check proves
+      every committed DEMO-0 artifact under `generated/demo/` and `docs/demo/` is byte-unchanged.
 
-- [x] **CTRL-01**: `demo_0_control_support_matrix.json` carries exactly one row per EMS control, each
-      with all nineteen fields § 5 names. The six validation assertions
-      (`EXPECTED_CONTROL_COUNT`, `DISCOVERED_CONTROL_COUNT`, `UNIQUE_CONTROL_IDS`,
-      `EMS_CTRL_001_PRESENT`, `EMS_CTRL_080_PRESENT`, and the two empty ID lists) are computed and
-      emitted, not asserted in prose
-- [x] **CTRL-02**: Every row carries one of the nine § 6 machine-support states. A named check proves
-      these values are never emitted as an EMS control assessment result — they are reconciliation
-      classifications and are structurally kept out of any result-shaped artifact
-- [x] **CTRL-03**: `demo_eligible = true` requires all ten § 7 conditions, and each row that is not
-      eligible names which condition failed in `blocking_reason`. Two specific inversions are proven
-      impossible by test: an unsupported evaluator cannot reach `MACHINE_READY`, and a control with
-      no evidence authority cannot reach `demo_eligible`. Both are observed RED first
-- [x] **CTRL-04**: The demo-eligible count is an output, never a target. No target count is encoded,
-      defaulted, or tuned toward — a check proves the number is derived from the rows and that no
-      literal 15, 20, 25, or 80 governs eligibility. A smaller defensible profile is the preferred
-      outcome, and the record says so
-- [x] **CTRL-05**: The published/candidate split on the Hayes side is reconciled in both directions
-      and decided in one. Eligibility is computed **strictly against published authority** — the
-      committed `wave2d_evaluator_registry_v1_5.json` and the tracked rules files. The matrix
-      *additionally* records, per row and separately labelled, what the untracked candidate set
-      (`v1_8` plus the ~50 untracked `registry/` files) would change. Publishing the delta is not
-      in scope; measuring it is
-- [x] **CTRL-06**: The seven § 12 concepts — Applicability, Machine Support, Evidence Sufficiency,
-      Machine Result, Human Review, Final Acceptance, Evidence Promotion — are represented as
-      distinct fields and never collapsed into a single status. A check proves no field carries two
-      of them
+### Contracts and the Contracts Review Gate — start rulings Q4, Q12
 
-### Generic Execution Path — spec § 8
+- [ ] **CONTRACT-01**: A target-contract schema binds repository identity to an exact 40-hex commit SHA and
+      rejects branch names, tags and short SHAs. Each structural constraint has a negative control observed
+      firing.
+- [ ] **CONTRACT-02**: A versioned supported-control profile schema carries the EMS commit pin, the exact control
+      IDs and versions, per-control evidence-source classes and collector/evaluator binding, expected
+      unsupported and human-review behaviour, and a dated human approval record. A profile without an approval
+      record cannot be consumed.
+- [ ] **CONTRACT-03**: An assessment-package schema carries the run manifest, target and authority bindings,
+      evidence records, per-control results with rationale, provenance, unresolved and human-review conditions,
+      and known limitations. The package's run identity is distinct from its target identity.
+- [ ] **CONTRACT-04**: A contracts decision record proposes each of the following and silently defaults none:
+      the EMS commit pin (re-measured `../ems` HEAD, branch, tag and dirty count); the fixture source marker; the
+      volatile-field allowlist; the golden and ignored package locations with their sweep coverage; and whether
+      any frozen Wave 2D `contracts/` bundle is referenced.
+- [ ] **CONTRACT-05**: A blocking human checkpoint puts the three contracts and the decision record to the
+      developer. No implementation phase begins until the developer's ruling is recorded verbatim. The
+      checkpoint is never auto-approved and never satisfied by agent-authored text.
 
-- [x] **EXEC-01**: The current generic Hayes execution path is reconciled against six questions with
-      cited evidence for each: does it use control-specific evaluator-registry bindings; does it
-      still reach bootstrap evaluator behavior; does it acquire real evidence; does it use
-      fixture or synthetic evidence; is repository collection incomplete; does it use current EMS
-      applicability
-- [x] **EXEC-02**: A single explicit conclusion states whether the generic CLI is currently suitable
-      for an external-codebase demo, and where it is not, names the minimum integration gap. The CLI
-      is **not** rewritten: a check proves `src/hayes_verify/cli.py`, the evaluator registry module,
-      and every evaluator family module are byte-identical to their pre-milestone state
+### Result Rules — start ruling Q9
 
-### AA4 Reuse and Runtime Gaps — spec §§ 9, 10
+- [ ] **RESULT-01**: The per-control outcome vocabulary is a closed enum that keeps evaluated PASS, evaluated
+      FAIL, `UNSUPPORTED`, `HUMAN_REVIEW` and an authority-gap outcome distinct, with no default branch. It is
+      enforced by schema and by a named negative control.
+- [ ] **RESULT-02**: The schema rejects any evaluated PASS or FAIL that cites zero evidence records, proven by a
+      named negative control.
+- [ ] **RESULT-03**: A run in which no control resolves carries a distinct terminal status that is never
+      success-shaped, proven by a named test.
+- [ ] **RESULT-04**: Missing or conflicting evidence authority yields its own per-control outcome, distinct from
+      FAIL, `UNSUPPORTED` and `HUMAN_REVIEW`.
+- [ ] **RESULT-05**: The package carries per-state counts only. The schema admits no aggregate score, grade or
+      percentage field, proven by a named negative control.
 
-- [x] **REUSE-01**: All fourteen AA4 components § 9 names are classified `REUSE_AS_IS` /
-      `GENERALIZE` / `REFERENCE_PATTERN_ONLY` / `SUPERSEDED` / `BLOCKED_PENDING_AUTHORITY` /
-      `NOT_RELEVANT_TO_DEMO`, each with the source path and the evidence the classification rests
-      on. A classification with no cited evidence is not permitted, and a check enforces that
-- [x] **REUSE-02**: The three named runtime gaps — authorization-aware GitHub App launcher, mixed
-      typed-source support, complete fail-closed blocked-run persistence — are each statused
-      `RESOLVED` / `PARTIALLY_RESOLVED` / `UNRESOLVED` / `SUPERSEDED` **from current repository
-      evidence**. The September roadmap's conclusions are not evidence, and a check proves no gap's
-      status cites the roadmap as its source. No correction is implemented in this milestone
-- [x] **REUSE-03**: AA4 candidate and proposed artifacts are not classified as published authority.
-      This is AUTH-02 applied to the AA4 surface specifically, because that surface is where
-      candidate and published artifacts sit closest together
+### EMS Classification and Applicability
 
-### External Target Criteria — spec § 11
+- [ ] **APPLIC-01**: Repository classification and effective applicability for a declared fixture target are
+      resolved from the committed objects of the developer-confirmed EMS commit only. Candidate and working-tree
+      EMS files are never admitted as authority, enforced through AUTH-02's source classifier rather than a
+      reimplementation.
+- [ ] **APPLIC-02**: Unknown or unresolvable classification or applicability stays unresolved. A named test
+      proves it never falls through to `NOT_APPLICABLE` or to supported.
+- [ ] **APPLIC-03**: Every resolved applicability cites the EMS rule sources it was derived from.
 
-- [x] **TGT-01**: The eight § 11 eligibility criteria are written down as criteria. **No target is
-      named as a candidate, evaluated, authorized, or accessed** — the milestone defines the filter
-      and does not run it. Telerik, PBCONNECT, Hometown, and Bluto are explicitly recorded as *not*
-      authorized by having appeared in roadmap material. That nothing external was contacted is
-      proven by a check, not asserted
+### Supported-Control Profile — start ruling Q3
 
-### Outputs and the Terminal Gate — spec §§ 13, 17, 18
+- [ ] **PROFILE-01**: The ten DEMO-0 eligibility conditions are re-derived per control against the
+      developer-confirmed EMS pin, producing a per-control condition map. DEMO-0's matrix is used as a
+      cross-check and never as authority.
+- [ ] **PROFILE-02**: A bounded candidate profile is proposed, naming the failing conditions of every excluded
+      control, and put to the developer at a human checkpoint. Only a developer-approved profile is consumed.
+- [ ] **PROFILE-03**: Every EMS-side authority gap blocking a candidate control is written as a request to EMS
+      governance, naming the control, the condition, the missing authority and the evidence. A named check proves
+      Hayes writes nothing to `../ems`.
+- [ ] **PROFILE-04**: A control in the approved scope whose authority does not arrive resolves `UNSUPPORTED` or
+      `HUMAN_REVIEW` in every run; it is never inferred.
 
-- [x] **OUT-01**: The four artifacts exist at the spec's paths —
-      `docs/demo/DEMO_0_CURRENT_CAPABILITY_RECONCILIATION.md` and
-      `generated/demo/demo_0_{control_support_matrix,component_reuse_matrix,runtime_gap_matrix,summary}.json`
-      — or at repository-convention paths with the deviation explained in the report
-- [x] **OUT-02**: The human-readable report carries all fifteen § 13 sections, and every quantitative
-      claim in it names the command or file it was measured from, so a reader can re-derive it
-- [x] **OUT-03**: `demo_0_summary.json` carries every key § 13 lists, populated from actual measured
-      values. No key is present with a placeholder, and a check proves no field was left at its
-      template default
-- [x] **OUT-04**: The terminal state is recorded honestly. Either `DEMO_0_STATUS =
-      READY_FOR_SPECIFICATION` with `CONTROL_POPULATION = 80_OF_80` and the five zero counters
-      (`SOURCE_CONTROL_SEMANTICS_CHANGED`, `LIVE_ASSESSMENTS_EXECUTED`,
-      `EXTERNAL_REPOSITORIES_MODIFIED`, `PUSHES`, `MERGES`), or `DEMO_0_STATUS = BLOCKED` with an
-      exact `BLOCKING_REASON`. `NEXT_GATE = HUMAN_DEMO_0_RECONCILIATION_REVIEW` is recorded as
-      **reached and not performed** — no agent rules on it, and no ruling that was not given is
-      recorded. The five counters are measured, not asserted
+### Target Resolution
 
-### Reconciliation Tooling and Its Tests — spec § 14
+- [ ] **TARGET-01**: A read-only target resolver verifies at read time that a fixture repository's declared
+      identity resolves to exactly the contracted SHA. A moved ref, short SHA, substituted repository or missing
+      object is a governed stop.
+- [ ] **TARGET-02**: The resolver uses its own verb allowlist. A named check proves the three existing pinned
+      allowlists (`aa4_git_object_provider.py`, `stream_git_object_provider.py`, `demo0_git_reader.py`) are
+      byte-unchanged.
 
-- [x] **TEST-01**: Output is deterministic. Repeated execution over unchanged inputs produces
-      semantically equivalent output, and ordering is deterministic rather than incidentally stable
-      — proven by a test that would fail under set or dict iteration order
-- [x] **TEST-02**: Malformed and missing inputs fail closed, each with its own governed refusal: a
-      malformed registry, a missing required source, an unknown control ID, an unparseable catalog.
-      Every arm is observed RED against the defect it is meant to catch before it is trusted
-- [x] **TEST-03**: Nothing existing is weakened to make DEMO-0 pass. No evaluator or control
-      semantics change, no existing test is relaxed or deleted, and the full suite is no smaller and
-      no less green than the v2.1 close baseline. Proven by measurement against that baseline, not
-      by assertion
+### Fixture Acquisition
+
+- [ ] **ACQUIRE-01**: Repository evidence is acquired read-only from fixture repositories at the contracted SHA,
+      for exactly the evidence-source classes the approved profile names.
+- [ ] **ACQUIRE-02**: Platform evidence comes only from authored, recorded fixture responses, behind a
+      transport-agnostic provider seam that a live implementation can later satisfy without changing
+      orchestration or evaluators. An import-closure check and the network block prove no network call is
+      possible.
+- [ ] **ACQUIRE-03**: Every evidence record carries provenance (source, method, time, digest) with the fixture
+      source marker. Digests are recomputed rather than trusted, and a package containing unmarked evidence is
+      refused.
+- [ ] **ACQUIRE-04**: Recorded fixtures contain no credential or token material. A named test proves the
+      credential sweep covers every new fixture directory.
+
+### Collectors and Evaluators
+
+- [ ] **EVALUATE-01**: Collectors and evaluators run deterministically over the approved profile's controls,
+      consuming evidence only through the provider seam.
+- [ ] **EVALUATE-02**: Missing, unsupported, conflicting and insufficient evidence each yield their own governed
+      outcome. Each is proven by a fixture observed RED against the defect before its test is trusted, and none
+      raises uncaught.
+- [ ] **EVALUATE-03**: Every per-control result carries machine-readable rationale citing the evidence record IDs
+      and eligibility conditions behind it.
+
+### Assessment Package — start rulings Q10, Q11
+
+- [ ] **PACKAGE-01**: The package writer seals a schema-valid package atomically under a confined root. Named
+      tests prove it refuses path traversal, a case-variant junction escape (closing the GC-WR-01 pattern for the
+      new writer) and a symlink cycle.
+- [ ] **PACKAGE-02**: Fixture-run packages are written under the gitignored `evidence/demo1a_runs/` root. One
+      golden package per fixture scenario is committed under a non-ignored fixtures path, and a named test proves
+      the credential sweep covers that golden directory.
+- [ ] **PACKAGE-03**: Two runs over unchanged fixtures produce byte-identical canonical JSON except fields on an
+      exactly pinned, non-vacuous volatile allowlist. The named test includes an unsorted-order RED leg.
+
+### Orchestration Entry Point
+
+- [ ] **ENTRY-01**: One stable orchestration entry point runs the transaction from target contract through
+      sealed package and emits machine-readable JSON. A check proves `src/hayes_verify/cli.py` and
+      `src/hayes_verify/orchestration.py` are byte-unchanged.
+- [ ] **ENTRY-02**: The entry point replays a sealed package's manifest and reproduces its results under
+      PACKAGE-03's rule.
+
+### Certification and the Closing Review Gate — start rulings Q1, Q2, Q5
+
+- [ ] **CERTIFY-01**: A DEMO-1A certification package records the verified build: the contracts, the approved
+      profile, the fixture scenarios, the golden packages, the replay proof, the carried debt and the known
+      limitations.
+- [ ] **CERTIFY-02**: A review-gate packet names every decision needed to open DEMO-1B: target repository, exact
+      commit SHA, owner approval, exact supported-control profile, evidence-source classes, single-use
+      authorization, and any CLAUDE.md amendment. Agents prepare the packet, and the gate is recorded as reached
+      and not performed until the developer rules.
+- [ ] **CERTIFY-03**: A full-suite measurement shows the suite no smaller and no less green than the v3.0 close
+      (19-13 run 2: 2481 passed, with only the two D2 accepted-residual failures). A written record confirms no
+      existing test was relaxed or deleted, no DEMO-0 artifact changed, and `pyproject.toml` is byte-unchanged.
 
 ## Future Requirements
 
-### DEMO-1 and beyond — deferred behind the human review gate
+### DEMO-1B One-Run Acceptance (v4.1) — not opened
 
-- **DEMO-1 External Target and Assessment Scope** — freeze an external target, its classification,
-  control population, and permitted access. Deferred because the governing spec's final line
-  forbids continuing into DEMO-1, and because DEMO-1 consumes an acceptance that has not been given.
-- **DEMO-2..9** — runtime recovery and reusable acquisition, supported control execution profile,
-  generalized run service, results and reporting contract, review console, human review and
-  disposition, independent external pilot, release baseline. All deferred behind DEMO-0's
-  reconciliation and the same absent acceptance.
+Opened only after the v4.0 review gate, where the developer names the target and issues a single-use
+authorization. Bounds from start ruling Q1:
+
+- **Live read-only acquisition** against the exact developer-named repository, commit SHA, supported-control
+  profile and evidence-source classes, with read-only GitHub API access.
+- **A local, non-promoted assessment package** for that single run.
+- **Single-use authorization**, consumed once.
+- **DEMO-1 acceptance certification**: the developer's ruling that the run package meets the charter's
+  acceptance criterion. It is not a compliance conclusion about the target.
+
+### DEMO-2..9 — deferred
+
+Runtime recovery and reusable acquisition, generalized run service, results and reporting contract, review
+console, human review and disposition, independent external pilot, and release baseline. All deferred.
 
 ### D9 Request Package — still deferred
 
-- **D9-01..03**: Assemble the artifact set a fresh one-run authorization request requires, bound to
-  a reconstructed and verified target tuple, with submission remaining a human governance action.
-  Unmoved by this milestone: all four prerequisites remain outside this repository's power.
+- **D9-01..03**: unmoved. Its four prerequisites remain outside this repository's power.
 
 ## Out of Scope
 
-Every v1.0, v2.0, and v2.1 exclusion carries forward unchanged. These are the ones this milestone's
-shape makes it newly tempting to cross:
+Every v1.0, v2.0, v2.1 and v3.0 exclusion carries forward unchanged. These are the ones this milestone makes newly
+tempting to cross:
 
-- **Continuing into DEMO-1 or implementing the external review product** — the spec's closing line.
-  The milestone stops at the human review gate
-- **Ruling on the DEMO-0 reconciliation review** — an agent may prepare a recommendation; it may not
-  rule, and it may not record a ruling that was not given. The gate is recorded as reached and not
-  performed
-- **Rewriting the generic CLI** — § 8 says report the gap, do not fix it. EXEC-02's byte-identity
-  check is what makes that structural rather than intended
-- **Implementing a correction for any of the three runtime gaps** — § 10 says determine status, do
-  not correct. REUSE-02 states this
-- **Changing EMS control definitions or applicability, adding control IDs, publishing or approving
-  authority, activating collectors, promoting evidence, or issuing a compliance conclusion** — § 15
-- **Modifying anything in the sibling EMS repository** — it is read at a pinned commit. Nothing is
-  written, committed, staged, or configured there
-- **Publishing the untracked Hayes candidate set** — CTRL-05 *measures* the published/candidate
-  delta. Committing `v1_8` or the ~50 untracked `registry/` files to close it is a separate
-  authorized act, not a DEMO-0 deliverable
-- **Wave 2D evaluator registry work** — the registry is read to see the control/evaluator binding
-  and is never modified. Unrelated pre-existing workstream in this same worktree
-- **Naming, evaluating, contacting, or authorizing an external target** — TGT-01 defines criteria
-  only
-- **Any live run, evidence acquisition, result persistence, GitHub App use, workflow dispatch, push,
-  merge, or binding activation** — the standing scope constraint, carried into every milestone until
-  a fresh human authorization changes it
-- **Repo-wide lint or format** — the protected-worktree rule (T-1-11) holds. Lint only the files a
-  task edits; no `ruff check --fix`, no bulk reformat reaching the untracked Wave 2D paths
-- **Sweeping v2.1's carried debt** — the two permanently red tests, Phase 11's unevidenced
-  `nyquist_compliant: false`, the systemic `T-<phase>-<n>` ID collisions, and the incomplete
-  `14-UAT.md`. Recorded in STATE.md § Deferred Items and left there
+| Exclusion | Reason |
+|---|---|
+| UI implementation | Charter exclusion |
+| Evidence promotion, including carrying fixture evidence into DEMO-1B | Charter exclusion; fixture evidence has no live provenance chain |
+| Target-repository mutation | Charter exclusion |
+| Unsupported-control inference | Charter exclusion; also forbidden by the core value |
+| Compliance certification, and any aggregate score or grade | Charter exclusion; Q9's no-aggregate-score rule makes it structural |
+| Live GitHub acquisition, external assessment, or live assessment persistence in any v4.0 phase | CLAUDE.md § Scope, and start rulings Q1 and Q5; this is DEMO-1B's domain |
+| Naming, contacting, evaluating or authorizing a target | Start ruling Q2: the developer names it at the review gate. DiagramTelerikBlazor, Telerik, PBCONNECT, Hometown and Bluto stay unauthorized |
+| Merging, checking out, fetching or cherry-picking `origin/main` | Start ruling Q7; CLAUDE.md § Scope |
+| Changing EMS authority, or writing anything to `../ems` | `AUTHORITY.md`; start ruling Q3 (gaps are requests) |
+| Modifying DEMO-0 artifacts, frozen AA4 modules, verified `demo0_*` modules, or untracked Wave 2D files | Accepted and verified records; protected worktree (T-1-11) |
+| Reusing `AA4-BLUTO-ONE-RUN-002` or any prior authorization | Expired, unused and non-transferable |
+| Push, merge, workflow dispatch, or binding activation | Standing scope constraint |
+| Repo-wide lint or format | Protected worktree: lint only the files a task edits |
 
 ## Traceability
 
 | Requirement | Phase | Status |
 |---|---|---|
-| AUTH-01 | 19 | Complete 2026-09-14 -- demo_0_summary.json and report § 1 carry the Hayes and EMS commits, EMS branch, latest tag and dirty-path count, resolved from Git at build; tests/test_demo0_summary.py green in the Wave 8 DEMO-0 gate (1085 passed). Previously pending: carried from Phase 15 to Phase 19 by developer ruling 2026-09-10 (needs demo_0_summary.json + report); owning phase named per D19-18 |
-| AUTH-02 | 15 | Complete |
-| AUTH-03 | 15 | Complete |
-| AUTH-04 | 15 | Complete |
-| CTRL-01 | 16 | Complete |
-| CTRL-02 | 16 | Complete |
-| CTRL-03 | 16 | Complete |
-| CTRL-04 | 16 | Complete |
-| CTRL-05 | 16 | Complete |
-| CTRL-06 | 16 | Complete |
-| EXEC-01 | 17 | Complete -- SC1 verified 2026-09-12: six answers Q1..Q6, each with a resolving citation, schema-valid with 0 errors |
-| EXEC-02 | 17 | Complete with a disclosed substitution -- the conclusion half and the *tracked* closure's byte-identity are fully verified (`git diff --quiet 85ddb928...` exit 0). The evaluator registry and family modules are untracked, so no committed pre-milestone state exists to compare against; Phase 17 substitutes a SHA-256 snapshot at `735d7fc7` with `pre_milestone_identity: UNRESOLVED` and the named `--manifest-check`. The developer ruled `pass` on the adequacy of that substitution in `17-UAT.md` test 1 (2026-09-12). Not a literal satisfaction of the clause; ticked on that ruling |
-| REUSE-01 | 18 | Complete -- SC1 verified 2026-09-13: fourteen § 9 rows in spec_item order, every classification the predicate's own output, zero uncited rows; the empty-citation refusal is enforced at demo0_component_reuse_matrix.py ComponentReuseMatrixRefusedError and pinned by 13 mutants (M18-01..M18-13) |
-| REUSE-02 | 18 | Complete -- SC2 verified 2026-09-13: three gaps statused over the yardstick pre-registered at c548e0769c, digest 14dbab78 byte-unchanged from pre-registration through close; the September roadmap document is cited only under named_in, never as evidence; no correction implemented. CR-1 (a tautological G2-C3 fact function) was found by code review and corrected under developer authorization 2026-09-13; gap 2 re-derived unchanged at RESOLVED |
-| REUSE-03 | 18 | Complete -- SC3 verified 2026-09-13: the five-member AA4 candidate surface carries authority_admitted false for every member, asserted through AUTH-02's own demo0_source_classifier rather than a reimplementation, per the developer ruling on D18-15 recorded 2026-09-12 |
-| TGT-01 | 17 | Complete -- SC3 verified 2026-09-12: 8 criteria, `candidates: []`, `external_target_class: BLOCKED`, the four roadmap names recorded as not authorized, roadmap citation counts independently re-derived |
-| OUT-01 | 19 | Complete 2026-09-14 -- the report and the four JSON artifacts are tracked at the spec § 13 paths (git ls-files) |
-| OUT-02 | 19 | Complete 2026-09-14 -- report sections ## 1 to ## 15; every claim cites its source (19-05: 135 claims, 0 mismatches); tests/test_demo0_report.py green in the Wave 8 gate. CR-01 citation-confinement bypass (19-REVIEW.md) closed 2026-09-15 by gap-closure plan 19-11; residual GC-WR-01/GC-WR-02 carried as disclosed debt by developer selection (19-CHECKPOINT-GAPCLOSURE-REVIEW.md Q1), not part of this requirement |
-| OUT-03 | 19 | Complete 2026-09-14 -- all fourteen § 13 keys present (tests/test_demo0_summary_schema.py pins the set); every emitted key has one provenance entry that resolves to the emitted value (tests/test_demo0_summary.py::test_every_top_level_key_has_exactly_one_provenance_entry, ::test_every_provenance_entry_resolves_to_the_emitted_value, RED leg ::test_a_stale_provenance_value_is_detected); no § 13 key is a builder literal (::test_no_section_thirteen_key_resolves_to_a_literal_in_the_builder); all green in the Wave 8 gate. Mechanism is per-key provenance (D19-19), not a template-default comparison |
-| OUT-04 | 19 | Complete 2026-09-14 -- DEMO_0_STATUS BLOCKED with BLOCKING_REASON LIVE_ASSESSMENTS_EXECUTED_UNRESOLVED; NEXT_GATE recorded REACHED_NOT_PERFORMED; five counters audited against one criterion (19-RECONCILIATION-DECISIONS.md § 1) |
-| TEST-01 | 19 | Complete 2026-09-14 -- tests/test_demo0_terminal_determinism.py (seeded equivalence with an unsorted-branch RED leg) 14 passed run alone in the Wave 8 gate |
-| TEST-02 | 19 | Complete 2026-09-15 -- the four named arms are covered by the 19-06 refusal grid, and CR-02 is closed by gap-closure plan 19-10 (developer-authorized 2026-09-15): a present null at any of the 31 declared required-field pointers and a non-list evaluator_code_manifest files are refused before anything is written, each observed RED first (19-RED-OBSERVATIONS.md: 32 failed, 104 passed) and mutation-proven (M19-32..M19-34); tests/test_demo0_terminal_refusals.py green in the orchestrator gate at 0e71aa447e (14 + 1119 passed) and in run 2. Previously not complete (2026-09-14, CR-02). Carried as disclosed debt by developer selection, not part of this tick: GC-WR-03 nested nulls below the declared pointers of the schema-less manifest (19-CHECKPOINT-GAPCLOSURE-REVIEW.md Q2) |
-| TEST-03 | 19 | Complete 2026-09-15 -- run 2 (19-13, authorized by the developer's 2026-09-15 amendment of D19-38) measured 2 failed, 2481 passed in 927.23s with no --basetemp; both failures are the two accepted-residual node IDs of 16-MATRIX-DECISIONS.md section 11, collected 2483 as pre-registered, R2_D19_36_VERDICT MET (19-CLOSE-MEASUREMENTS.md section N; both verifies re-run by the orchestrator, exit 0). No evaluator or control semantics changed (section I: --manifest-check MATCH, closure diff exit 0); no existing test relaxed or deleted (19-08 section D audit; gap-closure diffs remove no asserting line beyond the planned match= strengthening and registry counts). 19-09's run and its D19_36_VERDICT UNMET stand unchanged beside run 2 |
+| RECON-01 | TBD | Pending |
+| RECON-02 | TBD | Pending |
+| RECON-03 | TBD | Pending |
+| RECON-04 | TBD | Pending |
+| CONTRACT-01 | TBD | Pending |
+| CONTRACT-02 | TBD | Pending |
+| CONTRACT-03 | TBD | Pending |
+| CONTRACT-04 | TBD | Pending |
+| CONTRACT-05 | TBD | Pending |
+| RESULT-01 | TBD | Pending |
+| RESULT-02 | TBD | Pending |
+| RESULT-03 | TBD | Pending |
+| RESULT-04 | TBD | Pending |
+| RESULT-05 | TBD | Pending |
+| APPLIC-01 | TBD | Pending |
+| APPLIC-02 | TBD | Pending |
+| APPLIC-03 | TBD | Pending |
+| PROFILE-01 | TBD | Pending |
+| PROFILE-02 | TBD | Pending |
+| PROFILE-03 | TBD | Pending |
+| PROFILE-04 | TBD | Pending |
+| TARGET-01 | TBD | Pending |
+| TARGET-02 | TBD | Pending |
+| ACQUIRE-01 | TBD | Pending |
+| ACQUIRE-02 | TBD | Pending |
+| ACQUIRE-03 | TBD | Pending |
+| ACQUIRE-04 | TBD | Pending |
+| EVALUATE-01 | TBD | Pending |
+| EVALUATE-02 | TBD | Pending |
+| EVALUATE-03 | TBD | Pending |
+| PACKAGE-01 | TBD | Pending |
+| PACKAGE-02 | TBD | Pending |
+| PACKAGE-03 | TBD | Pending |
+| ENTRY-01 | TBD | Pending |
+| ENTRY-02 | TBD | Pending |
+| CERTIFY-01 | TBD | Pending |
+| CERTIFY-02 | TBD | Pending |
+| CERTIFY-03 | TBD | Pending |
 
-*Phase column filled by the roadmapper. "Planned" reflects that no plan has executed yet.*
+**Coverage:**
+- v4.0 requirements: 38 total
+- Mapped to phases: 0 (filled when the roadmap is created)
+- Unmapped: 38
+
+---
+*Requirements defined: 2026-09-15*
+*Last updated: 2026-09-15 after initial definition; the developer confirmed the list without adjustment ("Yes, write them"; "No, it's covered")*

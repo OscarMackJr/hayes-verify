@@ -301,3 +301,139 @@ class each line as widening rather than an existing assertion's stem set, is a j
 records for a human reader to re-check, not something the enforcing verify (T-19-48) independently
 adjudicates -- T-19-48 enforces only that every removed line is present, verbatim, with one of the
 four class tokens, and that every non-`A`/`UNJUSTIFIED` path carries a `FINDING` line.
+
+## E. Pre-gate environment and prediction (D19-36, D19-37)
+
+Date: 2026-09-14. HEAD at measurement start: `87b4a3377e9c26c2db3b22bb6d3aa72e63edb3b2`. Not performed
+yet at this point: the removal ruling (Task 2) and the qualifying run (Task 3).
+
+### The pre-registered collection
+
+Command 1, obtaining the drive-absolute output path (a scratch directory outside the repository):
+
+```
+$ S=$(mktemp -d); cygpath -m "$S/pregate-collect.txt"
+C:/Users/OMack/AppData/Local/Temp/tmp.Pxsw9hQmAN/pregate-collect.txt
+```
+
+An earlier attempt at this same step crashed the Bash tool's underlying shell before any command
+ran (a Cygwin `add_item` fatal error, unrelated to pytest or this repository) and left no output
+file; the path above is from the successful retry, the only attempt whose collection command
+actually ran.
+
+Command 2, the collection itself, run once:
+
+```
+$ ./.venv/Scripts/python.exe -m pytest --collect-only -q -p tests.aa4_suite_netblock --basetemp=.pytest-temp-19 > "C:/Users/OMack/AppData/Local/Temp/tmp.Pxsw9hQmAN/pregate-collect.txt" 2>&1; echo "EXIT=$?" >> "C:/Users/OMack/AppData/Local/Temp/tmp.Pxsw9hQmAN/pregate-collect.txt"
+```
+
+The file's `N tests collected` summary line and its `EXIT=` line, verbatim:
+
+```
+2435 tests collected in 5.96s
+EXIT=0
+```
+
+PREGATE_COLLECT_INVOCATION: ./.venv/Scripts/python.exe -m pytest --collect-only -q -p tests.aa4_suite_netblock --basetemp=.pytest-temp-19 > "C:/Users/OMack/AppData/Local/Temp/tmp.Pxsw9hQmAN/pregate-collect.txt" 2>&1; echo "EXIT=$?" >> "C:/Users/OMack/AppData/Local/Temp/tmp.Pxsw9hQmAN/pregate-collect.txt"
+PREGATE_COLLECT_OUTPUT_PATH: C:/Users/OMack/AppData/Local/Temp/tmp.Pxsw9hQmAN/pregate-collect.txt
+PREGATE_COLLECTED: 2435
+
+### `.pytest-temp*` directories at the repository root
+
+Command:
+
+```
+$ ls -d /c/temp/standars/hayes-verify/.pytest-temp* 2>/dev/null; echo "EXIT=$?"
+/c/temp/standars/hayes-verify/.pytest-temp
+/c/temp/standars/hayes-verify/.pytest-temp-18
+/c/temp/standars/hayes-verify/.pytest-temp-19
+EXIT=0
+```
+
+**`.pytest-temp/`** (not stray -- gitignored):
+
+```
+$ git -C /c/temp/standars/hayes-verify check-ignore -v .pytest-temp; echo "EXIT=$?"
+.gitignore:9:.pytest-temp/	.pytest-temp
+EXIT=0
+$ git -C /c/temp/standars/hayes-verify ls-files -- .pytest-temp | head -1
+(empty)
+$ du -sh /c/temp/standars/hayes-verify/.pytest-temp
+417K	/c/temp/standars/hayes-verify/.pytest-temp
+$ find /c/temp/standars/hayes-verify/.pytest-temp -type f | wc -l
+129
+```
+
+First contents (`find -maxdepth 3 | head -100`): standard pytest `tmp_path`-fixture output under
+test-name-prefixed scratch directories -- for example
+`test_an_empty_evidence_set_res0/scratch_repo/.git`, `test_a_row_whose_aggregate_dis0/good.json`,
+`test_only_a_top_level_test_fun0/{test_method.py,test_nested.py,test_top.py}`.
+
+**`.pytest-temp-18/`** (STRAY -- not ignored, predates this phase):
+
+```
+$ git -C /c/temp/standars/hayes-verify check-ignore -v .pytest-temp-18; echo "EXIT=$?"
+EXIT=1
+$ git -C /c/temp/standars/hayes-verify ls-files -- .pytest-temp-18 | head -1
+(empty)
+$ du -sh /c/temp/standars/hayes-verify/.pytest-temp-18
+389K	/c/temp/standars/hayes-verify/.pytest-temp-18
+$ find /c/temp/standars/hayes-verify/.pytest-temp-18 -type f | wc -l
+128
+```
+
+First contents: the same fixture-name shape as `.pytest-temp/` above (for example
+`test_an_empty_evidence_set_res0/scratch_repo/.git`, `test_a_row_whose_aggregate_dis0/good.json`,
+`test_only_a_top_level_test_fun0/{test_method.py,test_nested.py,test_top.py}`).
+
+**`.pytest-temp-19/`** (STRAY -- not ignored; created by this phase's own per-file runs, and grown
+further by this task's own collection above):
+
+```
+$ git -C /c/temp/standars/hayes-verify check-ignore -v .pytest-temp-19; echo "EXIT=$?"
+EXIT=1
+$ git -C /c/temp/standars/hayes-verify ls-files -- .pytest-temp-19 | head -1
+(empty)
+$ du -sh /c/temp/standars/hayes-verify/.pytest-temp-19
+268M	/c/temp/standars/hayes-verify/.pytest-temp-19
+$ find /c/temp/standars/hayes-verify/.pytest-temp-19 -type f | wc -l
+1789
+```
+
+First contents: DEMO-0 fixture output (`demo_0_authority_record.json`,
+`demo_0_control_support_matrix.json`, `demo_0_component_reuse_matrix.json`,
+`demo_0_evaluator_code_manifest.json`, `demo_0_execution_path_reconciliation.json`,
+`demo_0_external_target_criteria.json`, `demo_0_runtime_gap_matrix.json` under numbered scratch
+directories) plus generic scratch-repo/`tmp_path` fixture shapes.
+
+**Stray directories** (every `.pytest-temp-*` name, excluding the gitignored `.pytest-temp`):
+`.pytest-temp-18`, `.pytest-temp-19`.
+
+### Running python processes
+
+```
+$ tasklist //FI "IMAGENAME eq python.exe" //NH; echo "EXIT=$?"
+INFO: No tasks are running which match the specified criteria.
+EXIT=0
+$ tasklist | grep -ic python
+0
+```
+
+Python process count: **0**.
+
+HEAD: `87b4a3377e9c26c2db3b22bb6d3aa72e63edb3b2`.
+
+### Prediction
+
+Collected N: **2435** (the value on the `PREGATE_COLLECTED` marker above). If every stray
+directory (`.pytest-temp-18`, `.pytest-temp-19`) is removed before the run, the predicted
+qualifying-run result is: failures exactly the two accepted-residual node IDs --
+`tests/test_governance_coverage_phase_fourteen_checkpoint.py::test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries`
+and
+`tests/test_governance_gate_mutation_kills.py::test_the_mutation_harness_is_not_vacuous_and_restores_every_module`
+-- and passed `N - 2` = **2433**, less any skipped.
+
+The D19-36 criterion, quoted from `16-MATRIX-DECISIONS.md` § 11 in kind and restated in this
+plan's own terms: passed at least 1305, and every failure within the two named node IDs.
+
+Not performed yet: the removal ruling (Task 2) and the qualifying run (Task 3).

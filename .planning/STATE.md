@@ -4,9 +4,9 @@ milestone: v3.0
 milestone_name: DEMO-0 — Current Authority and Supported-Control Reconciliation
 current_phase: 19
 current_phase_name: Outputs, Tooling Guarantees & the Terminal Gate
-status: phases-complete-milestone-audit-pending
-stopped_at: Phase 19 COMPLETE -- HUMAN_DEMO_0_RECONCILIATION_REVIEW performed by the developer 2026-09-15: "Accept the BLOCKED record (Recommended)" (19-CHECKPOINT-DEMO0-REVIEW-2.md, 4d4bca2eef); 19-UAT.md test 1 pass. All five v3.0 phases (15-19) complete. Next: final re-verification of Phase 19 after the ROADMAP completion rows, then the v3.0 milestone audit (/gsd-audit-milestone). Nothing beyond DEMO-0 is authorized (spec section 18).
-last_updated: "2026-09-15T15:54:41.000Z"
+status: milestone-close-paused
+stopped_at: v3.0 milestone close PAUSED before /gsd-complete-milestone -- milestone audit tech_debt (8be266160a, amended 7d6958a867); route B done (15-SECURITY.md verified threats_open 0 of 278; 15-17 validations); rulings Q1-Q6 verbatim in .planning/v3.0-AUDIT-CLOSE-RULINGS.md. Next: /gsd-complete-milestone v3.0 per .planning/.continue-here.md (developer choices on 5 audit-open items and override_closeout; --no-archive-phases; local tag only).
+last_updated: "2026-09-15T17:16:12.000Z"
 last_activity: 2026-09-15
 last_activity_desc: Developer performed HUMAN_DEMO_0_RECONCILIATION_REVIEW (accepted the BLOCKED record); Phase 19 marked complete by hand
 state_head: 7e4f2ccb7d33b4c46ae7bdbc77cc8a7c7c13b277

@@ -46,6 +46,14 @@ and retained evidence. That criterion is met only in DEMO-1B.
 
 **Target features:**
 
+- **Read-only reconciliation of `origin/main` first.** Public `origin/main` (`ee9aa25545`) is not
+  in this branch's history. It carries a synthetic-only WS1–WS10 new-repository onboarding MVP
+  (identity, classification, a current applicability compiler, a frozen plan, evidence requests,
+  checkout verification, a review queue, outcome, an evidence bundle and reassessment) with tests and
+  schemas, plus tracked evaluator-registry and family code and `aa4_live_evaluator.py`. Its committed
+  objects are read (`git show` only; no merge, checkout, fetch or cherry-pick) and classified for
+  reuse against the charter before the contracts are frozen. Anything adopted is copied and scoped
+  into new files with provenance.
 - **Contracts first.** The target contract (repository identity bound to an exact SHA), the
   supported-control profile contract and the assessment-package contract, stopping for developer
   review before any implementation phase.
@@ -76,6 +84,16 @@ and retained evidence. That criterion is met only in DEMO-1B.
 - The candidate v1_8 registry also yields 0.
 - Condition 2 names target classification as a missing input.
 
+**DEMO-0 scope limitation, disclosed 2026-09-15 (developer selection).** DEMO-0 reconciled this branch's
+tree only. Two of its component statuses describe this branch, not public `origin/main`, which is
+83 commits outside this branch's history: onboarding/current-policy applicability recorded as
+`folded-into-sibling`, and `aa4_live_evaluator.py` recorded as `absent`. DEMO-0 stays accepted and
+unchanged, and the acceptance is not re-opened. `origin/main`'s own onboarding inventory counts 46
+supported and 34 unsupported controls against evaluator registry v1.10. That registry reads
+`status: DRAFT`, `registry_state: CANDIDATE_FROZEN` there, and the inventory defines "supported" in
+its own terms. Those figures sit beside DEMO-0's 0 of 80 and never correct it. Measurements and
+rulings: `.planning/v4.0-MILESTONE-START-RULINGS.md` § Addendum (Q7-Q8).
+
 **Explicitly not in scope.**
 
 - **DEMO-1B and everything requiring a live run:** live GitHub acquisition, external assessment,
@@ -89,6 +107,8 @@ and retained evidence. That criterion is met only in DEMO-1B.
   (`AUTHORITY.md`).
 - **Push, merge, or reuse of any prior authorization.** `AA4-BLUTO-ONE-RUN-002` stays expired and
   unused.
+- **Merging, checking out, fetching or cherry-picking `origin/main`.** DEMO-1A reads its committed
+  objects only; a merge stays unauthorized under CLAUDE.md § Scope (v4.0 start rulings Q7).
 - **DEMO-2..9.**
 
 <details>

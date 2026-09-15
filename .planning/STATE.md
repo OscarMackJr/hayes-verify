@@ -1,41 +1,47 @@
 ---
 gsd_state_version: "1.0"
-milestone: v3.0
-milestone_name: DEMO-0 — Current Authority and Supported-Control Reconciliation
-current_phase: 19
-current_phase_name: Outputs, Tooling Guarantees & the Terminal Gate
-status: milestone-complete
-stopped_at: v3.0 milestone CLOSED 2026-09-15 (override_closeout) under developer rulings Q7-Q10 (.planning/v3.0-AUDIT-CLOSE-RULINGS.md, c46a4a33bb) -- archives written by hand per the v2.1 precedent (milestones/v3.0-ROADMAP.md, milestones/v3.0-REQUIREMENTS.md); REQUIREMENTS.md, the audit and phase dirs kept in place; local tag v3.0, no push. No next milestone defined; nothing beyond DEMO-0 is authorized.
-last_updated: "2026-09-15T17:30:35.000Z"
+milestone: v4.0
+milestone_name: DEMO-1A — External Repository Assessment MVP: Build & Certification
+status: planning
+stopped_at: v4.0 DEMO-1A started 2026-09-15 under the developer start rulings (.planning/v4.0-MILESTONE-START-RULINGS.md) -- research first, then requirements and roadmap. Fixtures only; ends at the human review gate; DEMO-1B is v4.1 and not opened.
+last_updated: "2026-09-15T17:51:48.000Z"
 last_activity: 2026-09-15
-last_activity_desc: v3.0 milestone closed by hand under the developer's close rulings Q7-Q10; tagged v3.0 locally
+last_activity_desc: Milestone v4.0 (DEMO-1A) started; defining requirements, research first
 state_head: 7e4f2ccb7d33b4c46ae7bdbc77cc8a7c7c13b277
 progress:
-  total_phases: 5
-  completed_phases: 5
-  total_plans: 66
-  completed_plans: 66
-  percent: 100
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-09-13)
+See: .planning/PROJECT.md (updated 2026-09-15)
 
 **Core value:** A missing target identity, reviewer authority, evidence, runtime binding, or execution authorization must always produce a governed stop — never an inferred PASS or FAIL.
-**Current focus:** none active. v3.0 DEMO-0 SHIPPED 2026-09-15 (`override_closeout`, tag `v3.0`); no next milestone is defined, and nothing beyond DEMO-0 is authorized. *Prior focus, retained as written:* v3.0 DEMO-0 — Phases 15-18 complete; Phase 19 (Outputs, Tooling Guarantees & the Terminal Gate) executed 9 of 9 but not complete: verification gaps_found 3 of 5 and security-blocked. The terminal record reads DEMO_0_STATUS = BLOCKED, BLOCKING_REASON = LIVE_ASSESSMENTS_EXECUTED_UNRESOLVED, and NEXT_GATE = HUMAN_DEMO_0_RECONCILIATION_REVIEW is reached and not performed. Reconcile what the current EMS and Hayes
-sources actually support for a future user-facing external-codebase demo: EMS authority pinned to
-the sibling repository `../ems` at HEAD `62a8955dc2`, committed objects only (its 116 dirty paths are
-candidate, not published); all 80 EMS controls reconciled into a support matrix; the generic
-execution path and the fourteen AA4 components classified; the three named runtime gaps statused
-from current repository evidence rather than from the September roadmap; external-target criteria
-written without authorizing a target. Governing spec `EMS-HAYES-DEMO-0-SPEC-1.0.0`. The milestone
-stops at `NEXT_GATE = HUMAN_DEMO_0_RECONCILIATION_REVIEW`; `DEMO_0_STATUS = BLOCKED` is a legitimate
-terminal state. Phases continue from 15.
+**Current focus:** v4.0 DEMO-1A (External Repository Assessment MVP: Build & Certification). Defining
+requirements, with research first. The goal is to build and certify, on fixtures only, the first
+complete and repeatable EMS/Hayes assessment transaction for a repository outside the EMS/Hayes
+baselines: target contract, supported-control profile, EMS classification and applicability,
+read-only acquisition with provenance, deterministic collectors and evaluators, fail-closed handling,
+the assessment package, and one orchestration entry point with JSON output and replay. Contracts
+come first and stop for developer review. The milestone ends at the human review gate, where the
+developer names the target, its SHA and owner approval and issues a single-use authorization. DEMO-1B
+(one-run acceptance) is v4.1 and not opened. Charter and rulings:
+`.planning/v4.0-MILESTONE-START-RULINGS.md`. CLAUDE.md scope unchanged. Phases continue from 20.
 
 ## Current Position
+
+Phase: Not started (defining requirements)
+Plan: —
+Status: Defining requirements (research first, by developer selection)
+Last activity: 2026-09-15 — Milestone v4.0 (DEMO-1A) started
+
+*v3.0 position record, retained below as written:*
 
 Phase: 19 (Outputs, Tooling Guarantees & the Terminal Gate) -- COMPLETE 2026-09-15 (13/13 plans; verification 5/5; HUMAN_DEMO_0_RECONCILIATION_REVIEW performed by the developer: BLOCKED record accepted)
 Plan: 13 of 13 executed (19-01..19-13); close round 2 complete; UAT 1/1 pass.
@@ -688,6 +694,7 @@ New decisions accumulate below this line as the next milestone executes.
 | deferred item | Phase 14 D2 (`deferred-items.md`), the corpus mask gate's accepted residual | **Carried, not re-opened.** It is the developer's 2026-09-09 ruling. Both named tests fail in every full-suite run: 19-13 run 2 was 2 failed / 2481 passed, exactly those two node IDs. Recorded under Q7 without the acknowledge CLI, which would have rewritten the D2 entry itself. | v3.0 close, 2026-09-15 |
 | verification override | Phases 15, 16, 17, 18: `verification.status` `stale` | **Closed as `override_closeout`** by developer selection Q8 ("Proceed with override (Recommended)"), after Q5 declined re-verification. Measured causes are in `v3.0-MILESTONE-AUDIT.md` § Phases: later REQUIREMENTS.md ticks, plan 19-01's 18 -> 20 gate-count strengthening, and route B's VALIDATION edits. No verified content moved and no digest was hand-recomputed. The v3.0 close also changed ROADMAP.md's milestone line (Q9), so Phase 19's report, which covers ROADMAP.md, reads `stale` for that reason alone. | v3.0 close, 2026-09-15 |
 | judgement | `HUMAN_DEMO_0_RECONCILIATION_REVIEW` | **Performed by the developer 2026-09-15:** "Accept the BLOCKED record (Recommended)" (`19-CHECKPOINT-DEMO0-REVIEW-2.md`). Closed, not pending. DEMO-1..9 remain unauthorized (spec section 18, CLAUDE.md scope); no next milestone is defined. | v3.0 close, 2026-09-15 |
+| milestone candidate | DEMO-1B One-Run Acceptance (v4.1) | **Not opened, not authorized.** It opens only after the developer's v4.0 review gate names the target repository, its exact SHA and owner approval, approves the exact supported-control profile and evidence-source classes, and issues a single-use authorization. Its bounds are in `.planning/v4.0-MILESTONE-START-RULINGS.md` Question 1. | v4.0 start, 2026-09-15 |
 
 **Pre-close artifact audit, v3.0 (2026-09-15).** `gsd-tools query audit-open` reported 5 open items.
 The developer chose to record them here rather than acknowledge them through the CLI (Q7,
@@ -722,6 +729,32 @@ Completed above with commits `047e17c116` and `f93b11cec3`. Neither SUMMARY carr
 frontmatter field, which is the field the scanner reads. Known deferred items at close: **0**.
 
 ## Session Continuity
+
+**Milestone v4.0 (DEMO-1A) started 2026-09-15.** It was started by the developer's
+`/gsd-new-milestone 4.0 DEMO-1`, after v3.0 closed at `c197a6f3f2`. The developer's DEMO-1 charter
+and start rulings Q1-Q6 are recorded verbatim in `.planning/v4.0-MILESTONE-START-RULINGS.md`, committed
+before PROJECT.md was written. In summary:
+
+- **Q1** (typed text): DEMO-1A (build & certification, fixtures only), then a human review gate, then
+  DEMO-1B (one-run acceptance).
+- **Q2** "Name it at a human gate (Recommended)".
+- **Q3** "Bounded set, EMS asks (Recommended)".
+- **Q4** "Charter + contracts first (Recommended)".
+- **Q5** "v4.0 = 1A, v4.1 = 1B (Recommended)".
+- **Q6** "Looks good".
+- **Research:** "Research first (Recommended)".
+
+**Not run, by project precedent.** `state.milestone-switch` was not run: this file was edited by hand,
+because `state.*` helpers rewrite undisclosed fields here. `phases.clear` was not run either: it would
+delete v3.0's phase directories and their decision records.
+
+**What this file now says.** The progress block is set to 0 by hand for the new milestone. The v3.0
+focus paragraph is replaced; its record lives in `milestones/v3.0-ROADMAP.md` and git history. The
+v3.0 position lines are retained under § Current Position.
+
+**Unchanged.** CLAUDE.md § Scope applies to all of v4.0. No target is named and no authorization issued.
+
+*Prior entry, retained:*
 
 **v3.0 milestone closed 2026-09-15 (`override_closeout`).** Resumed via `/gsd-resume-work` from
 `.planning/HANDOFF.json` at `6919f8e7c5`. Preconditions measured: 0 python processes, `.pytest-temp`

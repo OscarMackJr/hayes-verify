@@ -1,63 +1,46 @@
 {
   "version": "1.0",
-  "timestamp": "2026-09-15T23:05:54.023Z",
+  "timestamp": "2026-09-15T23:40:00.000Z",
   "phase": "20",
   "phase_name": "Read-Only Reconciliation of origin/main",
   "phase_dir": ".planning/phases/20-read-only-reconciliation-of-origin-main",
   "plan": null,
   "task": null,
   "total_tasks": 23,
-  "status": "paused",
+  "status": "planned",
   "workflow": "plan-phase",
-  "workflow_position": "gsd-planner returned '## PLANNING COMPLETE' (10 plans). Paused BEFORE the gsd-plan-checker gate (plan-phase.md step 10). Steps 10, 11, 12, 13, 13a, 13b, 13c, 13d, 13e and 14 have NOT run.",
+  "workflow_position": "COMPLETE. gsd-planner returned '## PLANNING COMPLETE' (10 plans); gsd-plan-checker returned '## ISSUES FOUND' with 1 blocker, which the developer adjudicated as a false positive (D20-18). All gates passed: requirements coverage 4/4, decision coverage 16/16, post-planning gap analysis 20/20. Plans committed as 50754145b0. Next workflow: /gsd-execute-phase 20.",
   "completed_tasks": [
     {"id": 1, "name": "plan-phase init, closed-phase gate, drift + UI pre-checks", "status": "done", "commit": null},
     {"id": 2, "name": "gsd-phase-researcher -> 20-RESEARCH.md", "status": "done", "commit": "f05a8666fc"},
     {"id": 3, "name": "Nyquist VALIDATION.md seeded", "status": "done", "commit": "0322c81060"},
     {"id": 4, "name": "gsd-pattern-mapper -> 20-PATTERNS.md", "status": "done", "commit": "71348a652f"},
-    {"id": 5, "name": "D20-17 developer ruling recorded in 20-CONTEXT.md (append-only, 36 lines added, 0 removed)", "status": "done", "commit": "c83f6bbb96"},
-    {"id": 6, "name": "Spec-less probe fallback: EDGE_ABSENT=1, PROHIB_ABSENT=1, 11 applicable edges / 0 resolved", "status": "done", "commit": null},
-    {"id": 7, "name": "gsd-planner -> 10 PLAN.md files + Task-ID update to 20-VALIDATION.md", "status": "done", "commit": null}
+    {"id": 5, "name": "D20-17 developer ruling recorded (presence class stays within the four verbs)", "status": "done", "commit": "c83f6bbb96"},
+    {"id": 6, "name": "Spec-less probe fallback: 11 applicable edges, all authored into must_haves", "status": "done", "commit": null},
+    {"id": 7, "name": "gsd-planner -> 10 PLAN.md files, 23 tasks, waves 1-10 sequential", "status": "done", "commit": "50754145b0"},
+    {"id": 8, "name": "verify-command-paths + verify-failure-directions probes: 53 commands, 0 blocker, 0 warning each", "status": "done", "commit": null},
+    {"id": 9, "name": "gsd-plan-checker: full audit of ~98 threat rows (not sampled); 1 blocker, 0 warnings", "status": "done", "commit": null},
+    {"id": 10, "name": "D20-18 developer adjudication of that blocker as a false positive", "status": "done", "commit": "dcbd37a4c9"},
+    {"id": 11, "name": "Requirements coverage gate 4/4; decision coverage gate 16/16; gap analysis 20/20", "status": "done", "commit": null},
+    {"id": 12, "name": "STATE.md planning completion (helper damage to total_phases and milestone_name repaired by hand)", "status": "done", "commit": "50754145b0"},
+    {"id": 13, "name": "ROADMAP.md Phase 20 'Plans:' line filled by hand with CRLF preserved (annotate-dependencies returned updated:false)", "status": "done", "commit": "50754145b0"},
+    {"id": 14, "name": "Plans + VALIDATION + STATE + ROADMAP committed", "status": "done", "commit": "50754145b0"}
   ],
   "remaining_tasks": [
-    {"id": 8, "name": "Spawn gsd-plan-checker on the 10 plans (plan-phase step 10), with the verify-command-paths and verify-failure-directions probes", "status": "not_started"},
-    {"id": 9, "name": "Revision loop if ISSUES FOUND (max 3 iterations, step 12)", "status": "not_started"},
-    {"id": 10, "name": "Requirements coverage gate (step 13) over RECON-01..RECON-04", "status": "not_started"},
-    {"id": 11, "name": "Decision coverage gate (step 13a) - BLOCKING, exits 1 on an uncovered trackable decision", "status": "not_started"},
-    {"id": 12, "name": "state.planned-phase (step 13b) - see blocker: state.* helpers rewrite unrelated fields", "status": "not_started"},
-    {"id": 13, "name": "ROADMAP wave/constraint annotation (step 13c) and ROADMAP 'Plans: TBD' fill - ordering hazard, see blockers", "status": "not_started"},
-    {"id": 14, "name": "Commit the 10 PLAN.md files + 20-VALIDATION.md (step 13d) with explicit --files paths", "status": "not_started"},
-    {"id": 15, "name": "Post-planning gap analysis (step 13e, advisory) and final status (step 14)", "status": "not_started"}
+    {"id": 15, "name": "Execute Phase 20: /gsd-execute-phase 20 (10 plans, waves 1-10, MUST run sequentially)", "status": "not_started"}
   ],
-  "blockers": [
-    {"description": "The 10 PLAN.md files have NOT been through gsd-plan-checker. Every quality claim about them is planner self-report, not an independent gate result.", "type": "technical", "workaround": "Run the plan-checker before trusting or executing any plan."},
-    {"description": "ROADMAP.md Phase 20 'Plans: TBD' is unfilled, and plan 20-02 Task 3 amends ROADMAP criterion 1 with a delta-based line-ending gate. Writing the plan list first is supported, but ROADMAP.md is CRLF-dominant and the Edit tool can normalise untouched lines.", "type": "technical", "workaround": "Measure ROADMAP.md raw bytes (CR / CRLF / lone-LF counts) in Python before and after any write; never use roadmap.update-plan-progress (7/7 calls injected a bare LF)."},
-    {"description": "state.* / requirements.mark-complete / roadmap.update-plan-progress SDK helpers are unsafe in this repo (rewrite unrelated progress fields, tick boxes early, corrupt line endings).", "type": "technical", "workaround": "After any such call, diff against 'git show HEAD:<path>'; prefer hand edits with a raw-byte check."}
-  ],
+  "blockers": [],
   "async_jobs": [],
   "human_actions_pending": [
-    {"action": "Decide whether Phase 20 needs its own checkpoint:human-verify over the 101 named-group judgements", "context": "The planner did NOT add one. Its reasoning: the roadmap places gates at Phases 21, 23 and 27, and Phase 21's blocking contracts review already consumes these findings. Instead the record carries schema const judgement_review_state: AGENT_AUTHORED_NOT_REVIEWED_BY_DEVELOPER plus a test that the record cannot claim developer review. If you want a Phase 20 gate, it belongs as a final task in 20-10 with autonomous: false, and per CLAUDE.md it is never auto-approvable and never satisfiable by agent-authored text.", "blocking": false}
+    {"action": "Optional: decide whether the 101 named-group judgements need a Phase 20 checkpoint:human-verify", "context": "The planner deliberately omitted one, reasoning that Phase 21's blocking contracts review already consumes these findings; instead the record pins judgement_review_state: AGENT_AUTHORED_NOT_REVIEWED_BY_DEVELOPER with a test that the record cannot claim developer review. The plan-checker confirmed no plan asserts a ruling that was not given. If you want a Phase 20 gate, it belongs as a final task in 20-10 with autonomous: false, and it is never auto-approvable.", "blocking": false}
   ],
   "decisions": [
-    {"decision": "D20-17: presence class (UNTRACKED_SAME vs UNTRACKED_DIFF) is decided in memory by comparing working-file bytes after CRLF->LF normalisation against the cat-file bytes of ee9aa25545:<path>; demo1a_git_reader stays pinned == the four D20-14 verbs and no hash-object helper is built in shipped code", "rationale": "DEVELOPER RULING, obtained 2026-09-15 by AskUserQuestion during /gsd-plan-phase 20; selected option verbatim: 'CRLF->LF compare (Recommended)'. Backed by an orchestrator measurement: the normalised compare agreed with git hash-object on 48/48 untracked rows and reproduced 219/19/3/38/10. Recorded in full at the end of 20-CONTEXT.md. Supersedes 20-RESEARCH.md Pitfall 1, its threat T-20-04, and PATTERNS.md shape A - do not reinstate them.", "phase": "20"},
-    {"decision": "Research ran before planning", "rationale": "Developer selected 'Research first (Recommended)' when asked; Nyquist validation also needs RESEARCH.md's Validation Architecture.", "phase": "20"},
-    {"decision": "Paused after the planner returned rather than mid-run", "rationale": "Developer selected 'Wait, then pause' so the handoff describes a clean boundary: all plan files on disk, plan-checker next.", "phase": "20"},
-    {"decision": "Planner discretion calls (planner self-reported; NOT yet checker-verified)", "rationale": "Record at docs/demo1a/ (generated/ is gitignored, and docs/ is outside Phase 15 discovery's search roots); five states lowercase-hyphen; origin/main PUBLISHED never treated as this branch's authority; reflogs read as plain files (main worktree, no fifth verb); ROADMAP criterion 1 gets the same five-state amendment; JSON provenance is manifest-only plus an unregistered-byte-copy detector; tracked comparisons pinned to commit c83f6bbb964e15b1ed2c4342ee23c13bef8158ed; group rules live in tracked data because one group path contains a discovery token that would flip DEMO-0 component 9 if it appeared in module source.", "phase": "20"}
+    {"decision": "D20-17: presence class decided by CRLF->LF normalised in-memory comparison against cat-file bytes; demo1a_git_reader stays pinned == four verbs; no hash-object helper in shipped code", "rationale": "DEVELOPER RULING 2026-09-15 via AskUserQuestion, option 'CRLF->LF compare (Recommended)'. Measured basis: normalised compare agreed with git hash-object on 48/48 untracked rows and reproduced 219/19/3/38/10. Supersedes 20-RESEARCH.md Pitfall 1, threat T-20-04 and PATTERNS.md shape A.", "phase": "20"},
+    {"decision": "D20-18: D20-17 is scoped to the presence-class computation and the reader's verb allowlist; it does not forbid a shipped, subprocess-free git_blob_id over demo1a_-namespace files serving RECON-03's adoption gate", "rationale": "DEVELOPER RULING 2026-09-15 via AskUserQuestion, option 'Narrow: allow it (Recommended)', adjudicating the plan-checker's single blocker against plan 20-04 as a false positive. Recorded in 20-CONTEXT.md; a future reviewer re-raising it must read that entry first.", "phase": "20"}
   ],
   "uncommitted_files": [
-    " M .planning/phases/20-read-only-reconciliation-of-origin-main/20-VALIDATION.md",
-    "?? .planning/phases/20-read-only-reconciliation-of-origin-main/20-01-PLAN.md",
-    "?? .planning/phases/20-read-only-reconciliation-of-origin-main/20-02-PLAN.md",
-    "?? .planning/phases/20-read-only-reconciliation-of-origin-main/20-03-PLAN.md",
-    "?? .planning/phases/20-read-only-reconciliation-of-origin-main/20-04-PLAN.md",
-    "?? .planning/phases/20-read-only-reconciliation-of-origin-main/20-05-PLAN.md",
-    "?? .planning/phases/20-read-only-reconciliation-of-origin-main/20-06-PLAN.md",
-    "?? .planning/phases/20-read-only-reconciliation-of-origin-main/20-07-PLAN.md",
-    "?? .planning/phases/20-read-only-reconciliation-of-origin-main/20-08-PLAN.md",
-    "?? .planning/phases/20-read-only-reconciliation-of-origin-main/20-09-PLAN.md",
-    "?? .planning/phases/20-read-only-reconciliation-of-origin-main/20-10-PLAN.md",
-    "NOTE: measured 'git status --porcelain' = 276 lines total. The 265 other entries are pre-existing unrelated Wave 2D work (modified tracked paths + ~250 untracked paths at repo root) that this session did not touch and that must never be cleaned, stashed or reset. 276 = 265 (session start) + 10 new plans + 1 modified VALIDATION.md; list truncated here to the 11 this session produced."
+    "NOTE: measured 'git status --porcelain' = 265 lines, identical to the session-start count. Every artifact this session produced is committed. All 265 entries are pre-existing unrelated Wave 2D work (modified tracked paths + ~250 untracked paths) that must never be cleaned, stashed or reset."
   ],
-  "next_action": "Re-run /gsd-plan-phase 20 and take the 'View existing' or equivalent non-destructive route, OR spawn gsd-plan-checker directly on .planning/phases/20-read-only-reconciliation-of-origin-main/*-PLAN.md per plan-phase.md step 10 (run 'check verify-command-paths 20 --raw' and 'check verify-failure-directions 20 --raw' first and hand both JSON payloads to the checker). Do NOT choose 'Replan from scratch' - it would discard 10 uncommitted plans.",
-  "context_notes": "Phase 20 classifies all 289 paths of the net diff c10105fd7f..ee9aa25545 by reading committed objects only. The planner produced 10 plans in 10 sequential waves (concurrent pytest is unsafe here - fixed basetemp). Waves 1-5 build the machinery (git reader, record + schema, read-only proof, adoption gate, DEMO-0 byte pin); waves 6-10 author the 289 judgements in batches (33 onboarding, 30 evaluator, 36 authority, 63 other+scripts, 125 generated). The planner self-reports: 98 threat rows fully audited, 10/10 frontmatter valid, every <automated> carries <fails_when>, 0 bare-interpreter lines, all files LF-only. NONE of that is independently verified - that is exactly what the plan-checker gate is for, and it has not run. Independent checks I did run: the commit f05a8666fc/0322c81060/71348a652f/c83f6bbb96 audit (one file each), the append-only + LF check on 20-CONTEXT.md, the presence-class measurement behind D20-17, and the porcelain count 276 = 265 + 11."
+  "next_action": "Run /gsd-execute-phase 20. Waves MUST run sequentially (concurrent pytest is unsafe in this tree: fixed --basetemp). Background any pytest over ~1 minute (a 600s-silence watchdog has killed an executor here mid-plan).",
+  "context_notes": "Phase 20 classifies all 289 paths of the net diff c10105fd7f..ee9aa25545 by reading committed objects only. Waves 1-5 build the machinery (four-verb git reader, reconciliation record + schema, read-only proof, adoption provenance gate, DEMO-0 byte pin); waves 6-10 author the 289 judgements in batches (33 onboarding, 30 evaluator, 36 authority, 63 other+scripts, 125 generated). Two SDK helpers misbehaved during the close and were repaired by hand: state.planned-phase set total_phases to 1 (correct: 8) and reworded milestone_name; roadmap.annotate-dependencies returned updated:false and left 'Plans: TBD' unfilled. Both repairs are in commit 50754145b0; re-check both files after any future helper call."
 }

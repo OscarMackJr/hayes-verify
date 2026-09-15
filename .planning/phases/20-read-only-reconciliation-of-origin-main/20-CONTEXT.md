@@ -374,3 +374,39 @@ record:
 
 *Phase: 20-read-only-reconciliation-of-origin-main*
 *Context gathered: 2026-09-15*
+
+---
+
+## Addendum 2026-09-15 (plan-phase) -- D20-17: presence-class comparison stays within the four verbs
+
+**Why this addendum exists.** 20-RESEARCH.md § Pitfall 1 found that D20-03's `UNTRACKED_SAME` /
+`UNTRACKED_DIFF` split cannot be computed by a raw-byte comparison in this repository:
+`core.autocrlf=true` makes it misclassify 24 of the 48 untracked rows (14/34 instead of 38/10). The
+researcher proposed adding `git hash-object` in a separate helper module, which would put a fifth git
+verb in the phase's code beside D20-14's "nothing is added".
+
+**Orchestrator measurement (agent inference, recorded as such).** A read-only probe over all 289
+population rows compared three methods on the 48 untracked rows: raw bytes (14 same / 34 diff),
+working bytes with CRLF→LF normalisation compared to the `cat-file blob` bytes of `ee9aa25545:<path>`
+(38 / 10), and `git hash-object -- <path>` compared to the origin blob id (38 / 10). The normalised
+comparison disagreed with `hash-object` on **0** rows, and the full class counts reproduced D20-03
+exactly (ABSENT 219, TRACKED_DIFF 19, TRACKED_SAME 3, UNTRACKED_SAME 38, UNTRACKED_DIFF 10).
+
+**Developer ruling, obtained 2026-09-15 by AskUserQuestion during `/gsd-plan-phase 20`.** Question
+asked, verbatim: "D20-14 pins demo1a_git_reader to exactly {cat-file, rev-parse, for-each-ref,
+merge-base}. With core.autocrlf=true, a raw-byte compare mislabels 24 of the 48 untracked collision
+rows. How should the builder decide UNTRACKED_SAME vs UNTRACKED_DIFF?" Option selected, verbatim:
+**"CRLF→LF compare (Recommended)"**. Options not selected: "Separate hash-object helper", "Widen the
+reader's allowlist".
+
+- **D20-17: The presence class is decided in memory by comparing the working-file bytes, after CRLF→LF
+  normalisation, against the origin blob bytes read through `demo1a_git_reader`'s `cat-file`.**
+  - `demo1a_git_reader`'s allowlist stays pinned `==` the four D20-14 verbs. No `hash-object` helper
+    module is created in shipped code.
+  - Nothing about an untracked file is hashed or persisted into the record (D20-08 holds); only the
+    derived class is recorded.
+  - The pinned five-class counts are the guard that the normalisation rule is still right. A test may
+    additionally cross-check the rule against `git hash-object` from test code only, as the Phase 19
+    byte-unchanged tests already shell out to git from tests.
+  - The option this ruling did not choose is not re-offered by planning agents; a later change needs
+    a fresh developer ruling.

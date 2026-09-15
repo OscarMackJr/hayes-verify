@@ -1051,3 +1051,136 @@ Selected, verbatim: **`None should be running`**
 python process is to be left running for run 2. The gitignored `.pytest-temp/` is not approved for
 removal and is never removed. This section is committed before Task 3 touches any directory, so
 history shows the ruling precedes the removal.
+
+## M. Run 2 removal and precondition (D19-37)
+
+**Per-name checks, before removal.** For the one name § L approved, and only that name: the name
+matches `^\.pytest-temp-[A-Za-z0-9_-]+$`, `git ls-files -- <name>` prints nothing, and the name
+appears in § K's `R2_PREGATE_STRAY_DIRECTORIES` list.
+
+```
+$ echo ".pytest-temp-19-full" | grep -E '^\.pytest-temp-[A-Za-z0-9_-]+$' && echo "PATTERN OK"
+.pytest-temp-19-full
+PATTERN OK
+$ git ls-files -- .pytest-temp-19-full | head -1
+(empty)
+```
+
+`.pytest-temp-19-full` appears in § K's `R2_PREGATE_STRAY_DIRECTORIES: .pytest-temp-19-full`. All
+three checks pass. No other name is checked or removed.
+
+**Removal command, verbatim:**
+
+```
+$ rm -rf -- "/c/temp/standars/hayes-verify/.pytest-temp-19-full"; echo "EXIT=$?"
+EXIT=0
+```
+
+**Post-removal listing, process check, and free memory, re-run verbatim:**
+
+```
+$ ls -d /c/temp/standars/hayes-verify/.pytest-temp* 2>/dev/null; echo "EXIT=$?"
+/c/temp/standars/hayes-verify/.pytest-temp
+EXIT=0
+$ tasklist //FI "IMAGENAME eq python.exe" //NH; echo "EXIT=$?"
+INFO: No tasks are running which match the specified criteria.
+EXIT=0
+$ tasklist | grep -ic python
+0
+$ powershell.exe -NoProfile -Command "(Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1MB"
+17.139274597168
+```
+
+Only the gitignored `.pytest-temp/` remains; no `.pytest-temp-*` stray directory is left. The
+running python process count is 0. Free RAM is 17.14 GB, above the 8 GB floor.
+
+R2_PRECONDITION_STRAY_DIRECTORIES: none
+R2_PRECONDITION_PYTHON_PROCESSES: 0
+R2_PRECONDITION_FREE_RAM_GB: 17.14
+
+The D19-37 precondition — no stray `.pytest-temp-*` directory remains, no python process is
+running, and at least 8 GB of physical memory is free — is met. Qualifying run 2 proceeds in § N.
+
+## N. Run 2 -- the qualifying full-suite run (D19-38 as amended 2026-09-15)
+
+**Obtaining the output path**, a scratch directory outside the repository:
+
+```
+$ S2=$(mktemp -d); cygpath -m "$S2/full-suite-r2.txt"
+C:/Users/OMack/AppData/Local/Temp/tmp.bTLp6bm1zF/full-suite-r2.txt
+```
+
+**G-2 check before starting**, re-run:
+
+```
+$ tasklist //FI "IMAGENAME eq python.exe" //NH; echo "EXIT=$?"
+INFO: No tasks are running which match the specified criteria.
+EXIT=0
+```
+
+**The single qualifying run (D19-38 as amended), started once in the background, with no
+`--basetemp`:**
+
+R2_FULL_SUITE_INVOCATION: ./.venv/Scripts/python.exe -m pytest -q -rf -p tests.aa4_suite_netblock > "C:/Users/OMack/AppData/Local/Temp/tmp.bTLp6bm1zF/full-suite-r2.txt" 2>&1; echo "EXIT=$?" >> "C:/Users/OMack/AppData/Local/Temp/tmp.bTLp6bm1zF/full-suite-r2.txt"
+R2_FULL_SUITE_OUTPUT_PATH: C:/Users/OMack/AppData/Local/Temp/tmp.bTLp6bm1zF/full-suite-r2.txt
+
+The output file was polled for its `EXIT=` line (never re-launched) via bounded wait loops well
+under the 600-second no-output watchdog. The record was not edited while the suite ran.
+
+**Pytest's own final summary line, every `FAILED` line, the runtime, and the `EXIT=` line, verbatim:**
+
+R2_FULL_SUITE_SUMMARY: 2 failed, 2481 passed in 927.23s (0:15:27)
+R2_FULL_SUITE_FAILED: FAILED tests/test_governance_coverage_phase_fourteen_checkpoint.py::test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries
+R2_FULL_SUITE_FAILED: FAILED tests/test_governance_gate_mutation_kills.py::test_the_mutation_harness_is_not_vacuous_and_restores_every_module
+
+Runtime: 927.23s (0:15:27). `EXIT=1`, read from the output file's own final line, never from a
+piped command's exit code.
+
+R2_COLLECTED_TOTAL_MATCHES_PREDICTION: yes
+
+**Contrast with § H, recorded as observation, not as a fix or a re-litigation of § H's own
+verdict.** § H's run carried a mandatory `--basetemp=.pytest-temp-19-full`, which the credential
+sweep's read-accounting assertion then flagged as 45 unaccounted-for unreadable paths, producing a
+third failure outside the residual. Run 2 carries no `--basetemp`, so `pyproject.toml`'s gitignored
+`.pytest-temp` applies instead; `tests/test_aa4_suite_credential_sweep.py::test_no_real_credential_or_key_material_in_the_repository`
+is not among run 2's two `FAILED` lines above. This is consistent with § H's own finding (the third
+failure was caused by that run's own mandatory basetemp, not by anything this plan controls), not a
+new investigation, and it changes nothing about § H's own verdict, which stands unchanged below.
+
+### Run 2 D19-36 comparison
+
+- **Passed:** 2481, against the criterion's floor of at least 1305 — met.
+- **Errors:** 0, per the final summary line (no `error` or `errors` count present).
+- **Collected total:** passed + failed + errors + skipped + xfailed + xpassed =
+  2481 + 2 + 0 + 0 + 0 + 0 = **2483**, which equals § K's `R2_PREGATE_COLLECTED` prediction of 2483
+  exactly (`R2_COLLECTED_TOTAL_MATCHES_PREDICTION: yes` above). This also equals § K's own
+  prediction of `N2 - 2` = 2481 passed exactly.
+- **Each `FAILED` node ID against the two accepted-residual IDs:**
+  - `tests/test_governance_coverage_phase_fourteen_checkpoint.py::test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries`
+    — one of the two accepted-residual IDs. Matches.
+  - `tests/test_governance_gate_mutation_kills.py::test_the_mutation_harness_is_not_vacuous_and_restores_every_module`
+    — the other accepted-residual ID. Matches.
+  - No third failure, and no failure outside the residual. There is no finding to investigate with a
+    targeted per-file run.
+
+**Verdict.** The verdict is `MET` because the output file exists and agrees with the markers above,
+passed (2481) is at least 1305, the summary reports no errors, and both failed node IDs are the two
+accepted-residual IDs, with neither repeated.
+
+R2_D19_36_VERDICT: MET
+
+§ H's run and its `D19_36_VERDICT: UNMET` stand unchanged; run 2's verdict is recorded beside it and
+replaces nothing.
+
+### `.pytest-temp*` after run 2
+
+```
+$ ls -d /c/temp/standars/hayes-verify/.pytest-temp* 2>/dev/null; echo "EXIT=$?"
+/c/temp/standars/hayes-verify/.pytest-temp
+EXIT=0
+```
+
+Only the gitignored `.pytest-temp/` exists; no new `.pytest-temp-*` directory appeared. No directory
+beyond what § L named was ever removed; no directory the developer did not name was touched.
+
+NEXT_GATE = HUMAN_DEMO_0_RECONCILIATION_REVIEW is reached and not performed; no outcome of it is recorded here.

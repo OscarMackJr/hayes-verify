@@ -3,10 +3,11 @@ phase: "16"
 slug: "control-support-matrix"
 # status lifecycle: draft (seeded by plan-phase) → validated (set by validate-phase §6)
 # audit-milestone §5.5 distinguishes NOT-VALIDATED (draft) from PARTIAL (validated + nyquist_compliant: false) (#2117)
-status: draft
+status: validated
 nyquist_compliant: true
 wave_0_complete: true
 created: "2026-09-11"
+validated: "2026-09-15"
 ---
 
 # Phase 16 — Validation Strategy
@@ -92,6 +93,8 @@ created: "2026-09-11"
 |----------|-------------|------------|-------------------|
 | Written record states preference for a smaller defensible profile over nominal 80-control coverage | CTRL-04 | Prose content; a presence check can pin the sentence but not its adequacy | Read the phase decision record; confirm the statement is present and not contradicted |
 
+**Resolved 2026-09-11:** the CTRL-04 adequacy judgement was ruled `pass` by the developer at `/gsd-verify-work 16` (`16-UAT.md` test 1).
+
 *All other phase behaviors have automated verification.*
 
 ---
@@ -105,5 +108,18 @@ created: "2026-09-11"
 - [x] Feedback latency < 60s
 - [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending — the CTRL-04 adequacy judgement (Manual-Only Verifications, above) is left to
-a human at `/gsd-verify-work`; no agent rules on it, per this plan's own prohibition.
+**Approval:** pending — developer. The CTRL-04 adequacy judgement was ruled `pass` by the developer (`16-UAT.md` test 1, 2026-09-11); no agent approves this sign-off.
+
+---
+
+## Validation Audit 2026-09-15
+
+Retroactive `/gsd-validate-phase 16` (State A), run as route B of the v3.0 milestone audit. All 14 map rows were already green and every requirement CTRL-01..06 has automated verification; the one manual-only item is resolved by the developer's recorded `16-UAT.md` ruling. Its test files are also green in the orchestrator's DEMO-0 gate at `0e71aa447e` and in run 2 (plan 19-13).
+
+| Metric | Count |
+|--------|-------|
+| Requirements audited | 6 (CTRL-01..06) |
+| Gaps found | 0 |
+| Resolved | 0 (the CTRL-04 manual item was already resolved by 16-UAT.md) |
+| Escalated to manual-only | 0 |
+| Tests added by this audit | 0 |

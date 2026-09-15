@@ -3,10 +3,11 @@ phase: "17"
 slug: "execution-path-external-target-reconciliation"
 # status lifecycle: draft (seeded by plan-phase) → validated (set by validate-phase §6)
 # audit-milestone §5.5 distinguishes NOT-VALIDATED (draft) from PARTIAL (validated + nyquist_compliant: false) (#2117)
-status: draft
+status: validated
 nyquist_compliant: false
 wave_0_complete: true
 created: "2026-09-11"
+validated: "2026-09-15"
 ---
 
 # Phase 17 — Validation Strategy
@@ -66,7 +67,7 @@ plan, and from what the phase's own runs observed -- not the planner's pre-assig
 | 17-05-T1 / 17-05-T2 | 17-05 | 5 | Schemas | Input validation | both artifacts validate; one negative control per structural constraint (`additionalProperties: false` etc.) | unit (schema) | `./.venv/Scripts/python.exe -m pytest -q tests/test_demo0_execution_path_reconciliation_schema.py tests/test_demo0_external_target_criteria_schema.py --basetemp=.pytest-temp-17` | ✅ | ✅ green |
 | pre-existing | -- | -- | Lint contract | N/A | new modules pass enforced-claim + line-length regression gates (D15-12) | unit (existing) | `./.venv/Scripts/python.exe -m pytest -q tests/test_portfolio_enforced_claim_gate.py tests/test_lint_line_length_regression.py --basetemp=.pytest-temp-17` | ✅ | ✅ green |
 | 17-06-T1 | 17-06 | 6 | This phase's own record (T-17-37/T-17-38/T-1-28) | Repudiation / Tampering | the decision record states its required positions, every citation resolves, and no Phase 17 plan/test carries a bare interpreter | unit | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo0_execution_path_reconciliation.py -k "phase_seventeen" --basetemp=.pytest-temp-17` | ✅ | ✅ green |
-| 17-06-T2 | 17-06 | 6 | Full-suite reconciliation | Repudiation | failures reconciled by node ID against the accepted residual; any third failure recorded, never smoothed | full suite | `./.venv/Scripts/python.exe -m pytest -q -rf -p tests.aa4_suite_netblock --basetemp=.pytest-temp-17-full` | ✅ | ⚠️ flaky-environment: `3 failed, 1936 passed` — 2 are the accepted residual, 1 is a new finding (see 17-RECONCILIATION-DECISIONS.md § 12); not a Phase 17 code defect |
+| 17-06-T2 | 17-06 | 6 | Full-suite reconciliation | Repudiation | failures reconciled by node ID against the accepted residual; any third failure recorded, never smoothed | full suite | `./.venv/Scripts/python.exe -m pytest -q -rf -p tests.aa4_suite_netblock --basetemp=.pytest-temp-17-full` | ✅ | ⚠️ flaky-environment: `3 failed, 1936 passed` — 2 are the accepted residual, 1 is a new finding (see 17-RECONCILIATION-DECISIONS.md § 12); not a Phase 17 code defect Later evidence, recorded 2026-09-15: run 2 (plan 19-13) measured `2 failed, 2481 passed`, only the accepted residual -- the credential-sweep failure did not recur. |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -91,8 +92,7 @@ plan, and from what the phase's own runs observed -- not the planner's pre-assig
 |----------|-------------|------------|-------------------|
 | Untracked-manifest re-check at Phase 19 close | EXEC-02 (D17-03) | Deliberately not a permanent suite test: unrelated Wave 2D work may legitimately edit those files | Run the named manifest-check command at Phase 19 close and record the result verbatim; a difference is recorded, never "fixed" |
 
-**Phase 19 close re-check status: not yet performed.** This is recorded here plainly, matching
-`17-RECONCILIATION-DECISIONS.md` § 5.
+**Phase 19 close re-check status: performed.** Plan 19-12 re-ran the named manifest check at a HEAD carrying the Phase 19 gap closure and recorded it verbatim in `19-CLOSE-MEASUREMENTS.md` § I: `GAP_MANIFEST_CHECK_STATUS: MATCH`, `GAP_MANIFEST_CHECK_EXIT: 0`, and `git diff --quiet 85ddb92825ec5f6484c425fdd9d34ec68057b6d9 -- <the seven EVALUATE_CLOSURE_PATHS>` exit 0. The earlier "not yet performed" status (matching `17-RECONCILIATION-DECISIONS.md` § 5) is superseded by that record.
 
 ---
 
@@ -103,6 +103,20 @@ plan, and from what the phase's own runs observed -- not the planner's pre-assig
 - [x] Wave 0 covers all MISSING references
 - [x] No watch-mode flags
 - [x] Feedback latency < 60s (per-file runs)
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [ ] `nyquist_compliant: true` set in frontmatter — left false: the developer ruled this an acceptable closing state on 2026-09-12 (`17-UAT.md` test 2, `pass`) and re-affirmed it on 2026-09-15 by selecting "Keep false per your ruling (Recommended)" (`.planning/v3.0-AUDIT-CLOSE-RULINGS.md` Q3)
 
 **Approval:** pending
+
+---
+
+## Validation Audit 2026-09-15
+
+Retroactive `/gsd-validate-phase 17` (State A), run as route B of the v3.0 milestone audit. No test was added and no nyquist auditor was spawned: EXEC-01, EXEC-02 and TGT-01 all have automated verification, green in the orchestrator's DEMO-0 gate at `0e71aa447e` and in run 2 (plan 19-13).
+
+| Metric | Count |
+|--------|-------|
+| Requirements audited | 3 (EXEC-01, EXEC-02, TGT-01) |
+| Gaps found | 1 manual-only item open (Phase 19 close re-check) |
+| Resolved | 1 -- performed by plan 19-12, `19-CLOSE-MEASUREMENTS.md` § I (MATCH) |
+| Kept as recorded | `nyquist_compliant: false` and row 17-06-T2 `flaky-environment`, per the developer's 2026-09-12 ruling re-affirmed 2026-09-15 (Q3); run 2 cited as later non-recurrence |
+| Tests added by this audit | 0 |

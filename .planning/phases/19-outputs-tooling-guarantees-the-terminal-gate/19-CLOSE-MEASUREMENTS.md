@@ -1000,3 +1000,54 @@ The D19-36 criterion, quoted in kind and restated in this plan's own terms: pass
 and every failure within the two named node IDs, both named in full above.
 
 Not performed yet: the run 2 removal ruling (Task 2) and qualifying run 2 (Task 3).
+
+## L. Developer ruling on removal, run 2 (D19-37)
+
+Date: **2026-09-15**.
+
+**Relay path.** The developer answered the orchestrating session's own `AskUserQuestion` tool
+directly, with no subagent sitting between the question and the answer; the orchestrator relays
+that answer into this continuation executor's dispatch prompt verbatim. It therefore does not, and
+will not, appear anywhere in this executor's own tool-call transcript — that absence is the relay
+mechanism operating as designed, not evidence of fabrication (per CLAUDE.md's "Relayed checkpoint
+rulings trip the poisoning flag" guidance, and § F's identical relay-path paragraph above, which
+this record follows in kind). This record adds no interpretation beyond restating the two
+selections below; nothing here is authored, inferred, or embellished by this executor.
+
+**Form.** Two labelled option selections (`AskUserQuestion` choices), not typed free-text prose. No
+option was marked recommended; the orchestrator made no recommendation.
+
+**Question 1** (header "Remove dirs"):
+
+> 19-13 Task 2 (blocking checkpoint, your ruling): which stray .pytest-temp-* directories may be
+> removed before run 2? § K lists one stray: .pytest-temp-19-full/ — not ignored, untracked, 284M,
+> 2,227 files, § H's own run basetemp recorded as left in place. The gitignored .pytest-temp/ is not
+> stray and not on the list. The plan takes run 2 only if no stray directory remains.
+
+Offered options, in order:
+
+1. `.pytest-temp-19-full` — Approve removal of exactly this directory by name; Task 3 runs its
+   per-name checks, removes it, re-measures, and takes run 2 once if the precondition holds.
+2. `none` — Approve no removal; Task 3 removes nothing, records 'qualifying run 2 not taken:
+   precondition unmet', and takes no run.
+
+Selected, verbatim: **`.pytest-temp-19-full`**
+
+**Question 2** (header "Python procs"):
+
+> Should any python process be left running for run 2? § K measured 0 python processes, and the
+> plan requires none running when run 2 starts.
+
+Offered options, in order:
+
+1. `None should be running` — No python process is to be left running for run 2.
+2. `Leave one running` — A python process should be left running (the plan's precondition would
+   then be unmet and run 2 would not be taken).
+
+Selected, verbatim: **`None should be running`**
+
+**What this record does and does not claim.** The approved name for removal is exactly
+`.pytest-temp-19-full` — no other name, and nothing beyond what the two selections above say. No
+python process is to be left running for run 2. The gitignored `.pytest-temp/` is not approved for
+removal and is never removed. This section is committed before Task 3 touches any directory, so
+history shows the ruling precedes the removal.

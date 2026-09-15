@@ -873,39 +873,39 @@ and the tooling tests exercise the modules those phases build)
 Plans:
 **Wave 1**
 
-- [ ] 19-01-PLAN.md -- Tracer: seven inputs to demo_0_summary.json to the fifteen-section report, then the summary schema and the ruling-proof gate record (wave 1)
+- [x] 19-01-PLAN.md -- Tracer: seven inputs to demo_0_summary.json to the fifteen-section report, then the summary schema and the ruling-proof gate record (wave 1)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
-- [ ] 19-02-PLAN.md -- D19-18 byte-exact AUTH-01 tracking edits, the counter evidence audit, and a blocking developer decision on the PUSHES/MERGES route (wave 2)
+- [x] 19-02-PLAN.md -- D19-18 byte-exact AUTH-01 tracking edits, the counter evidence audit, and a blocking developer decision on the PUSHES/MERGES route (wave 2)
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
-- [ ] 19-03-PLAN.md -- The two-list partition with a cross-cutting human-review list, control-ID integrity, per-key provenance and the AUTH-01 re-measurement (wave 3)
+- [x] 19-03-PLAN.md -- The two-list partition with a cross-cutting human-review list, control-ID integrity, per-key provenance and the AUTH-01 re-measurement (wave 3)
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
-- [ ] 19-04-PLAN.md -- The audited counters on the developer-ruled route, the reach proof, and predicate mutation kills per conjunct and precedence (wave 4)
+- [x] 19-04-PLAN.md -- The audited counters on the developer-ruled route, the reach proof, and predicate mutation kills per conjunct and precedence (wave 4)
 
 **Wave 5** *(blocked on Wave 4 completion)*
 
-- [ ] 19-05-PLAN.md -- All fifteen report sections and the artifact inventory, claim-resolution and numeral checks with RED controls, byte round trip (wave 5)
+- [x] 19-05-PLAN.md -- All fifteen report sections and the artifact inventory, claim-resolution and numeral checks with RED controls, byte round trip (wave 5)
 
 **Wave 6** *(blocked on Wave 5 completion)*
 
-- [ ] 19-06-PLAN.md -- Per-input by per-defect fail-closed grid observed RED first, refusal mutation kills, and the written audit of prior tests (wave 6)
+- [x] 19-06-PLAN.md -- Per-input by per-defect fail-closed grid observed RED first, refusal mutation kills, and the written audit of prior tests (wave 6)
 
 **Wave 7** *(blocked on Wave 6 completion)*
 
-- [ ] 19-07-PLAN.md -- Seeded subprocess determinism modulo a pinned volatile allowlist, the unsorted RED leg, and one ordering walker (wave 7)
+- [x] 19-07-PLAN.md -- Seeded subprocess determinism modulo a pinned volatile allowlist, the unsorted RED leg, and one ordering walker (wave 7)
 
 **Wave 8** *(blocked on Wave 7 completion)*
 
-- [ ] 19-08-PLAN.md -- Close-time D17-03 re-runs and regeneration, v2.1 node-ID survival, and the tests/ diff audit (wave 8)
+- [x] 19-08-PLAN.md -- Close-time D17-03 re-runs and regeneration, v2.1 node-ID survival, and the tests/ diff audit (wave 8)
 
 **Wave 9** *(blocked on Wave 8 completion)*
 
-- [ ] 19-09-PLAN.md -- Pre-gate record, blocking developer checkpoint on stray temp directories, the single full-suite run reconciled against D19-36 (wave 9)
+- [x] 19-09-PLAN.md -- Pre-gate record, blocking developer checkpoint on stray temp directories, the single full-suite run reconciled against D19-36 (wave 9)
 
 ## Progress
 

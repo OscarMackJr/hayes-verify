@@ -1,0 +1,36 @@
+{
+  "version": "1.0",
+  "timestamp": "2026-09-15T18:45:00.000Z",
+  "phase": null,
+  "phase_name": "v3.0 milestone close",
+  "phase_dir": ".planning",
+  "plan": null,
+  "task": null,
+  "total_tasks": null,
+  "status": "paused",
+  "completed_tasks": [
+    {"id": "phase-19", "name": "Phase 19 complete: verification passed 5/5; DEMO-0 review performed by the developer", "status": "done", "commit": "af1e2548ad"},
+    {"id": "milestone-audit", "name": "v3.0 milestone audit: tech_debt; requirements 23/23, phases 5/5, integration 7/7, flows 1/1", "status": "done", "commit": "8be266160a"},
+    {"id": "route-b", "name": "Phase 15 security audit (15-SECURITY.md verified, threats_open 0 of 278); Phase 15-17 validations; rulings Q1-Q4", "status": "done", "commit": "bfb0abbc7f"},
+    {"id": "audit-amendment", "name": "Audit amended with route B results; rulings Q5-Q6", "status": "done", "commit": "7d6958a867"}
+  ],
+  "remaining_tasks": [
+    {"id": "complete-milestone", "name": "/gsd-complete-milestone v3.0 (developer selection Q6: 'Amend audit, then complete (Recommended)')", "status": "not_started"}
+  ],
+  "blockers": [],
+  "async_jobs": [],
+  "human_actions_pending": [
+    {"action": "At /gsd-complete-milestone: choose how to treat the 5 pre-close audit-open items (14-UAT.md testing/7 pending; quick tasks 260828-cvw, 260901-ejo, 260903-os4 with no status field; Phase 14 D2 accepted residual) -- all pre-existing and recorded at v2.1 close", "context": "The workflow asks Resolve / Acknowledge all / Cancel; agents may recommend, not choose", "blocking": true},
+    {"action": "At /gsd-complete-milestone: confirm override_closeout, because phases 15-18 read verification.status stale (refresh declined by developer selection Q5)", "context": "verify_readiness requires every phase passed; an override needs the developer's explicit choice", "blocking": true}
+  ],
+  "decisions": [
+    {"decision": "Route B: \"Do B\"", "rationale": "Developer's typed message after the milestone audit", "phase": "v3.0"},
+    {"decision": "Q1 15 nyquist \"Keep false, cite run 2 (Recommended)\"; Q2 \"One row per plan (Recommended)\"; Q3 17 nyquist \"Keep false per your ruling (Recommended)\"; Q4 15 open rows \"Rule low, keep open (Recommended)\"; Q5 \"Skip; record the causes (Recommended)\"; Q6 \"Amend audit, then complete (Recommended)\"", "rationale": "Developer selections at the orchestrator's own AskUserQuestion, recorded verbatim in .planning/v3.0-AUDIT-CLOSE-RULINGS.md; never re-rule or discard", "phase": "v3.0"},
+    {"decision": "Close mechanics to follow the v2.1 precedent: single archive commit (85ddb92825), keep phase directories in .planning/phases (milestone.complete --no-archive-phases), skip phases.clear, annotated local tag v3.0, no push", "rationale": "Orchestrator reading of precedent and CLAUDE.md path citations; not a developer ruling beyond Q6's 'phases.clear skipped, local tag only'", "phase": "v3.0"}
+  ],
+  "uncommitted_files": [
+    "measured 2026-09-15T18:40Z at HEAD 7d6958a867: git status --porcelain 265 lines = the protected baseline only (7 tracked-modified unrelated Wave 2D paths: examples/pilot_request.json, generated/wave2d/evaluator-expansion/priority2_remaining_family_plan.json, priority2_remaining_implementation_backlog.json, priority2_remaining_summary.json, scripts/Build-Wave2DPriority2RemainingBacklog.ps1, scripts/Protect-HayesVerifyDefaultBranch.ps1, scripts/build_priority2_remaining_backlog.py; plus 258 untracked unrelated paths). This HANDOFF.json and .planning/.continue-here.md are committed in the WIP commit. No v3.0 planning, source or test file is uncommitted."
+  ],
+  "next_action": "Confirm 0 python processes, .pytest-temp* = .pytest-temp only, porcelain 265, HEAD at the WIP commit; then run /gsd-complete-milestone v3.0: present the 5 audit-open items and the override_closeout to the developer, run milestone.complete with --dry-run first then --no-archive-phases --confirm, write ROADMAP/PROJECT/STATE/MILESTONES/RETROSPECTIVE by hand and check each diff (ROADMAP is mixed-ending: raw-byte edits), annotated local tag v3.0, no push.",
+  "context_notes": "Milestone v3.0 DEMO-0 is fully executed, verified, audited and route-B closed; only the archive/tag close remains. Paused at 74% context to run the irreversible close in a fresh session. Details in .planning/.continue-here.md."
+}

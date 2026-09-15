@@ -650,3 +650,113 @@ which pytest did not leave behind as a directory after that single-test run comp
 removed; no directory the developer did not name was touched.
 
 NEXT_GATE = HUMAN_DEMO_0_RECONCILIATION_REVIEW is reached and not performed; no outcome of it is recorded here.
+
+## I. Gap-closure close re-runs (G4): Phase 17 checks, source surface and fresh builds
+
+HEAD: `65aad235bef76d57f19d65fcd1842baabc2555c3` (plans 19-10 and 19-11 both landed; STATE.md-only
+tracking commit on top).
+
+Command 1, verbatim:
+
+```
+$ ./.venv/Scripts/python.exe -m hayes_verify.demo0_execution_path_reconciliation --manifest-check; echo "EXIT=$?"
+{"added": [], "changed": [], "checked_at_head_commit": "65aad235bef76d57f19d65fcd1842baabc2555c3", "claim_scope": "unchanged since the Phase 17 snapshot at 735d7fc77717357ac3d7ff8101e6606cbe42d7c2; identity to pre-milestone state remains UNRESOLVED (D17-01)", "file_count_now": 11, "file_count_recorded": 11, "manifest_recorded_at_head_commit": "735d7fc77717357ac3d7ff8101e6606cbe42d7c2", "removed": [], "status": "MATCH"}
+EXIT=0
+```
+
+Command 2, with the path list printed from the constant rather than retyped, then the closure diff:
+
+```
+$ ./.venv/Scripts/python.exe -c "import hayes_verify.demo0_execution_path_reconciliation as m; print(chr(10).join(m.EVALUATE_CLOSURE_PATHS))"
+src/hayes_verify/__init__.py
+src/hayes_verify/cli.py
+src/hayes_verify/collectors.py
+src/hayes_verify/contracts.py
+src/hayes_verify/evaluators.py
+src/hayes_verify/orchestration.py
+src/hayes_verify/provenance.py
+
+$ git diff --quiet 85ddb92825ec5f6484c425fdd9d34ec68057b6d9 -- src/hayes_verify/__init__.py src/hayes_verify/cli.py src/hayes_verify/collectors.py src/hayes_verify/contracts.py src/hayes_verify/evaluators.py src/hayes_verify/orchestration.py src/hayes_verify/provenance.py; echo "EXIT=$?"
+EXIT=0
+```
+
+The printed seven paths equal those in the plan's `<interfaces>` block exactly.
+
+Command 3, verbatim (expected to print nothing, per the plan's own action text):
+
+```
+$ git log --format=%h d626dcdc6b..HEAD -- src/hayes_verify/__init__.py src/hayes_verify/cli.py src/hayes_verify/collectors.py src/hayes_verify/contracts.py src/hayes_verify/evaluators.py src/hayes_verify/orchestration.py src/hayes_verify/provenance.py
+```
+
+(no output)
+
+Command 4, this task's third `<verify>` one-liner (the gap closure's source surface), verbatim:
+
+```
+$ ./.venv/Scripts/python.exe -c "import subprocess,sys; out=sorted(subprocess.run(['git','diff','--name-only','d626dcdc6b..HEAD','--','src/'],capture_output=True,text=True,check=True).stdout.split()); exp=['src/hayes_verify/demo0_report.py','src/hayes_verify/demo0_summary.py']; print('SRC_CHANGED_SINCE_D626DCDC6B', out, 'EQUALS_GAP_SURFACE', out==exp); sys.exit(0 if out==exp else 1)"; echo "EXIT=$?"
+SRC_CHANGED_SINCE_D626DCDC6B ['src/hayes_verify/demo0_report.py', 'src/hayes_verify/demo0_summary.py'] EQUALS_GAP_SURFACE True
+EXIT=0
+```
+
+Command 5, this task's fourth `<verify>` one-liner (the summary build comparison), verbatim:
+
+```
+$ ./.venv/Scripts/python.exe -c "import json,sys,tempfile,pathlib; from hayes_verify import demo0_summary as s; K=['/hayes_verify_commit','/reconciliation_evidence/hayes_identity/commit','/reconciliation_evidence/counter_evidence/2/commands/0/command','/reconciliation_evidence/counter_evidence/3/commands/0/command']; o=pathlib.Path(tempfile.mkdtemp())/'demo_0_summary.json'; rc=s.main(['--output',str(o)]); new=s.strip_volatile_fields(json.loads(o.read_text(encoding='utf-8'))); old=s.strip_volatile_fields(json.loads(s.DEFAULT_OUTPUT_PATH.read_text(encoding='utf-8'))); [s._delete_json_pointer(x,k) for x in (new,old) for k in K]; same=new==old; print('BUILD_EXIT', rc, 'EQUAL_OUTSIDE_THE_KNOWN_BUILD_TIME_SET', same); sys.exit(0 if rc==0 and same else 1)"; echo "EXIT=$?"
+BUILD_EXIT 0 EQUAL_OUTSIDE_THE_KNOWN_BUILD_TIME_SET True
+EXIT=0
+```
+
+Every differing pointer, listed with a scratch script outside the repository (in the session scratchpad, never under this checkout) that builds a fresh summary, applies `strip_volatile_fields`
+to both the fresh build and the committed file (without additionally deleting the four known
+build-time pointers), flattens both records to leaf JSON-pointer/value pairs, and prints every
+pointer whose value differs -- the same comparison § B made by hand, re-run mechanically:
+
+```
+$ ./.venv/Scripts/python.exe "<scratchpad>/19-12-diff-pointers.py"
+BUILD_EXIT 0
+DIFFERING_POINTERS_COUNT 4
+DIFFERING_POINTER /hayes_verify_commit
+DIFFERING_POINTER /reconciliation_evidence/counter_evidence/2/commands/0/command
+DIFFERING_POINTER /reconciliation_evidence/counter_evidence/3/commands/0/command
+DIFFERING_POINTER /reconciliation_evidence/hayes_identity/commit
+```
+
+These four pointers are exactly the set the plan's `<interfaces>` pre-registered and exactly the
+set § B recorded (its own two `counter_evidence` narration pointers, plus `/hayes_verify_commit`
+and `/reconciliation_evidence/hayes_identity/commit`, which § B additionally masked/ignored rather
+than listing under "Differing pointers"). Re-measured here, not assumed: **equals § B's known set,
+yes.**
+
+Command 6, this task's fifth `<verify>` one-liner (the committed report is a fresh build byte for
+byte), verbatim:
+
+```
+$ ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock "tests/test_demo0_report.py::test_the_committed_report_is_a_fresh_build_byte_for_byte"
+.                                                                        [100%]
+1 passed in 0.38s
+```
+
+**Regeneration.** Step 5 exited 0 and step 6 passed with 1 test passed, no failure and no error, so
+19-03's regeneration rule is not triggered. Nothing under `generated/demo` or `docs/demo` was
+regenerated. Confirmed:
+
+```
+$ git status --porcelain -- generated/demo docs/demo; echo "EXIT=$?"
+EXIT=0
+```
+
+(no output; the working tree under those two paths is unchanged)
+
+GAP_MANIFEST_CHECK_STATUS: MATCH
+GAP_MANIFEST_CHECK_EXIT: 0
+GAP_CLOSURE_DIFF_EXIT: 0
+GAP_SUMMARY_OUTSIDE_KNOWN_SET: none
+GAP_REGENERATED: no
+
+Existing evaluator and control semantics unchanged by the gap closure: yes. Derived from commands
+1-3 only: the manifest-check status is `MATCH` with `EXIT=0`, the `evaluate` closure's seven
+`EVALUATE_CLOSURE_PATHS` files are byte-identical to the `v2.1` tag (`EXIT=0`), and `git log`
+over those same seven paths since `d626dcdc6b` prints nothing -- no commit in the gap closure
+touched an evaluator or control-semantics file.
+
+§§ A-H, including § H's run and its UNMET verdict, are unchanged by this section.

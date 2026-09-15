@@ -198,28 +198,40 @@ INPUT_SCHEMAS: Final[dict[str, str | None]] = {
 }
 
 
+def _evaluator_code_manifest_structure_problems(record: dict) -> list[str]:
+    """Returns one message per structural violation of `evaluator_code_manifest` (no JSON schema
+    declared): key-shape equality against `MANIFEST_KEYS`/`MANIFEST_FILE_KEYS`, and -- plan 19-10,
+    CR-02, the 2026-09-15 ruling -- a `files` value that is not a list (a string or object whose
+    length equals `file_count`, an integer, a boolean) is itself a structural violation and is
+    refused before any per-entry check runs. Extracted from `_validate_input_schema`'s former
+    schema-less branch so `_validate_input_schema` can delegate to it by module-global name."""
+    problems: list[str] = []
+    if list(record.keys()) != list(MANIFEST_KEYS):
+        problems.append(
+            f"top-level keys {sorted(record.keys())} do not equal the declared "
+            f"MANIFEST_KEYS {list(MANIFEST_KEYS)}"
+        )
+        return problems
+    files = record.get("files")
+    if not isinstance(files, list):
+        problems.append(f"files is not a list (observed {type(files).__name__})")
+        return problems
+    for index, entry in enumerate(files):
+        if not isinstance(entry, dict) or list(entry.keys()) != list(MANIFEST_FILE_KEYS):
+            problems.append(
+                f"files[{index}] keys do not equal the declared MANIFEST_FILE_KEYS "
+                f"{list(MANIFEST_FILE_KEYS)}"
+            )
+    return problems
+
+
 def _validate_input_schema(record: dict, *, input_name: str) -> list[str]:
     """Returns one message per schema violation, empty when `record` validates. For
-    `evaluator_code_manifest` (no JSON schema declared), the structural check is key-shape
-    equality against `MANIFEST_KEYS`/`MANIFEST_FILE_KEYS` rather than `Draft202012Validator`."""
+    `evaluator_code_manifest` (no JSON schema declared), the structural check is delegated to
+    `_evaluator_code_manifest_structure_problems` by module-global name."""
     schema_filename = INPUT_SCHEMAS[input_name]
     if schema_filename is None:
-        problems: list[str] = []
-        if list(record.keys()) != list(MANIFEST_KEYS):
-            problems.append(
-                f"top-level keys {sorted(record.keys())} do not equal the declared "
-                f"MANIFEST_KEYS {list(MANIFEST_KEYS)}"
-            )
-            return problems
-        files = record.get("files")
-        if isinstance(files, list):
-            for index, entry in enumerate(files):
-                if not isinstance(entry, dict) or list(entry.keys()) != list(MANIFEST_FILE_KEYS):
-                    problems.append(
-                        f"files[{index}] keys do not equal the declared MANIFEST_FILE_KEYS "
-                        f"{list(MANIFEST_FILE_KEYS)}"
-                    )
-        return problems
+        return _evaluator_code_manifest_structure_problems(record)
 
     schema_path = _REPOSITORY_ROOT / "schemas" / schema_filename
     schema = json.loads(schema_path.read_text(encoding="utf-8"))
@@ -289,10 +301,21 @@ INPUT_REQUIRED_FIELDS: Final[dict[str, tuple[tuple[str, bool], ...]]] = {
     ),
 }
 
+# Plan 19-10 (CR-02, T-19-38, T-19-39): the pointers, across the seven inputs, where a present
+# null is a legitimate measured value rather than a refusal -- see
+# 19-RECONCILIATION-DECISIONS.md section 5.1 for the pointer-by-pointer audit this constant is
+# built from. `/ems/latest_tag` is a tagless repository (D15-18), not an unmeasured field.
+INPUT_NULL_PERMITTED_POINTERS: Final[dict[str, frozenset[str]]] = {
+    "authority_record": frozenset({"/ems/latest_tag"}),
+}
+
 
 def _is_empty_value(value: object) -> bool:
-    """`""`, `[]` or `{}` are empty; every other type (including `0`, `False`, `None`) is never
-    treated as empty -- "empty" is only a meaningful concept for str/list/dict."""
+    """Plan 19-10 (CR-02, the 2026-09-15 ruling): `None` is now empty. `""`, `[]` or `{}` are also
+    empty; every other type (including `0` and `False`) is never treated as empty -- "empty" is a
+    meaningful concept for str/list/dict and for the absence a null represents."""
+    if value is None:
+        return True
     if isinstance(value, (str, list, dict)):
         return len(value) == 0
     return False
@@ -300,18 +323,24 @@ def _is_empty_value(value: object) -> bool:
 
 def _required_field_defects(record: dict, *, input_name: str) -> list[str]:
     """One `"<REASON>: <pointer>"` entry per declared field of `input_name` that is absent from
-    `record`, or present but empty when emptiness is not declared permitted. Every absent-field
-    entry precedes every empty-field entry, regardless of declared field order (D19-27's
-    absent-before-empty ranking, `INPUT_DEFECT_ORDER`)."""
+    `record`, or present but empty when emptiness is not declared permitted. A present null is
+    skipped only at a pointer declared in `INPUT_NULL_PERMITTED_POINTERS`; everywhere else a null
+    is refused even where `empty_permitted` is `True` -- an empty container is a measured result,
+    a null never is (plan 19-10, CR-02). Every absent-field entry precedes every empty-field
+    entry, regardless of declared field order (D19-27's absent-before-empty ranking,
+    `INPUT_DEFECT_ORDER`)."""
     absent: list[str] = []
     empty: list[str] = []
+    null_permitted = INPUT_NULL_PERMITTED_POINTERS.get(input_name, frozenset())
     for pointer, empty_permitted in INPUT_REQUIRED_FIELDS.get(input_name, ()):
         try:
             value = _resolve_json_pointer(record, pointer)
         except (KeyError, IndexError, TypeError, ValueError):
             absent.append(f"{INPUT_REQUIRED_FIELD_ABSENT}: {pointer}")
             continue
-        if not empty_permitted and _is_empty_value(value):
+        if value is None and pointer in null_permitted:
+            continue
+        if (value is None or not empty_permitted) and _is_empty_value(value):
             empty.append(f"{INPUT_REQUIRED_FIELD_EMPTY}: {pointer}")
     return absent + empty
 

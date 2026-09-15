@@ -54,6 +54,14 @@ this fact cannot silently regress.
 
 See `19-06-SUMMARY.md` Deviations for the full disposition.
 
+**Plan 19-10 (CR-02, T-19-38, T-19-39).** A present-but-null required field, and a non-list
+`evaluator_code_manifest.files`, previously passed `load_summary_inputs` and produced a written
+summary -- the CR-02 defect. Per the developer's 2026-09-15 ruling ("Authorize gap-closure fix"),
+`None` is now treated as empty everywhere except the one audited legitimate null
+(`authority_record`'s `/ems/latest_tag`, D15-18, a tagless repository), and `files` must be a
+list. See `19-RECONCILIATION-DECISIONS.md` section 5 for the null-legitimacy audit this plan's
+`INPUT_NULL_PERMITTED_POINTERS` is built from.
+
 Reproduction command (never a bare `python`, T-1-28):
     ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
         tests/test_demo0_terminal_refusals.py --basetemp=.pytest-temp-19
@@ -221,9 +229,19 @@ def _empty_pointer(record: dict, pointer: str) -> None:
         raise TypeError(f"cannot empty a non-container value at {pointer!r}: {current!r}")
 
 
+def _null_pointer(record: dict, pointer: str) -> None:
+    """Sets the resolved key to `None`, using the same walk as `_remove_pointer` (plan 19-10,
+    CR-02)."""
+    segments = pointer.strip("/").split("/")
+    node = record
+    for segment in segments[:-1]:
+        node = node[segment]
+    node[segments[-1]] = None
+
+
 def inject_field(tmp_path: Path, name: str, pointer: str, mode: str) -> None:
-    """Applies `mode` (`"absent"` or `"empty"`) to the declared required field `pointer` of
-    input `name`'s copy inside `tmp_path`."""
+    """Applies `mode` (`"absent"`, `"empty"` or `"null"`) to the declared required field
+    `pointer` of input `name`'s copy inside `tmp_path`."""
     filename = _FILENAME_BY_NAME[name]
     path = tmp_path / "generated" / "demo" / filename
     record = json.loads(path.read_text(encoding="utf-8"))
@@ -231,6 +249,8 @@ def inject_field(tmp_path: Path, name: str, pointer: str, mode: str) -> None:
         _remove_pointer(record, pointer)
     elif mode == "empty":
         _empty_pointer(record, pointer)
+    elif mode == "null":
+        _null_pointer(record, pointer)
     else:
         raise ValueError(f"unknown mode: {mode!r}")
     path.write_text(json.dumps(record), encoding="utf-8")
@@ -419,6 +439,171 @@ def test_a_required_field_that_is_empty_is_refused_unless_emptiness_is_permitted
 
 
 # ---------------------------------------------------------------------------------------------
+# E.1 Test 3b -- every declared required field, set to a present null (plan 19-10, CR-02).
+# ---------------------------------------------------------------------------------------------
+
+_PINNED_NULL_PERMITTED: Final[frozenset[tuple[str, str]]] = frozenset(
+    {("authority_record", "/ems/latest_tag")}
+)
+
+
+def _first_declared_child(input_name: str, pointer: str) -> str | None:
+    """Returns the first pointer, in `INPUT_REQUIRED_FIELDS[input_name]` declaration order, that
+    is a declared child of `pointer` (starts with `pointer + "/"`) -- or `None` if `pointer` has
+    no declared children."""
+    for other, _empty_permitted in demo0_summary.INPUT_REQUIRED_FIELDS[input_name]:
+        if other.startswith(pointer + "/"):
+            return other
+    return None
+
+
+_NULL_FIELD_CASES: Final[tuple[tuple[str, str], ...]] = tuple(
+    (input_name, pointer)
+    for input_name, declarations in demo0_summary.INPUT_REQUIRED_FIELDS.items()
+    for pointer, _empty_permitted in declarations
+)
+
+
+@pytest.mark.parametrize(
+    ("name", "pointer"),
+    _NULL_FIELD_CASES,
+    ids=[f"{name}-{pointer}" for name, pointer in _NULL_FIELD_CASES],
+)
+def test_a_required_field_that_is_null_is_refused_unless_null_is_permitted(
+    name: str, pointer: str, tmp_path: Path
+) -> None:
+    _copy_inputs(tmp_path)
+    inject_field(tmp_path, name, pointer, "null")
+    exit_code, stderr, output_exists = run_summary(tmp_path)
+
+    if (name, pointer) in _PINNED_NULL_PERMITTED:
+        assert exit_code == 0, (name, pointer, exit_code, stderr)
+        assert output_exists, (name, pointer, stderr)
+        return
+
+    child = _first_declared_child(name, pointer)
+    if child is not None:
+        assert exit_code == demo0_summary.EXIT_SUMMARY_REFUSED, (
+            name,
+            pointer,
+            exit_code,
+            stderr,
+        )
+        assert f"{name}: {demo0_summary.INPUT_REQUIRED_FIELD_ABSENT}: {child}" in stderr, (
+            name,
+            pointer,
+            child,
+            stderr,
+        )
+        assert not output_exists, (name, pointer, stderr)
+        return
+
+    assert exit_code == demo0_summary.EXIT_SUMMARY_REFUSED, (name, pointer, exit_code, stderr)
+    assert f"{name}: {demo0_summary.INPUT_REQUIRED_FIELD_EMPTY}: {pointer}" in stderr, (
+        name,
+        pointer,
+        stderr,
+    )
+    assert not output_exists, (name, pointer, stderr)
+
+
+# ---------------------------------------------------------------------------------------------
+# E.2 Test 3c -- a non-list evaluator_code_manifest `files` value (plan 19-10, CR-02).
+# ---------------------------------------------------------------------------------------------
+
+_MANIFEST_FILES_CASES: Final[tuple[str, ...]] = (
+    "files-null-file_count-zero",
+    "files-string-length-equal-to-file_count",
+    "files-object-with-file_count-keys",
+    "files-integer",
+    "files-boolean",
+)
+
+
+def _apply_manifest_files_case(case: str, record: dict) -> None:
+    if case == "files-null-file_count-zero":
+        record["files"] = None
+        record["file_count"] = 0
+    elif case == "files-string-length-equal-to-file_count":
+        record["files"] = "x" * record["file_count"]
+    elif case == "files-object-with-file_count-keys":
+        record["files"] = {str(i): i for i in range(record["file_count"])}
+    elif case == "files-integer":
+        record["files"] = 7
+    elif case == "files-boolean":
+        record["files"] = True
+    else:
+        raise ValueError(f"unknown manifest files case: {case!r}")
+
+
+def _manifest_files_case_id(case: str) -> str:
+    return f"test_a_non_list_manifest_files_value_is_refused_and_writes_nothing[{case}]"
+
+
+_MANIFEST_FILES_EXPECTED: Final[dict[str, str]] = {
+    "files-null-file_count-zero": (
+        f"evaluator_code_manifest: {demo0_summary.INPUT_REQUIRED_FIELD_EMPTY}: /files"
+    ),
+    "files-string-length-equal-to-file_count": (
+        f"evaluator_code_manifest: {demo0_summary.INPUT_SCHEMA_INVALID}: files is not a list"
+    ),
+    "files-object-with-file_count-keys": (
+        f"evaluator_code_manifest: {demo0_summary.INPUT_SCHEMA_INVALID}: files is not a list"
+    ),
+    "files-integer": (
+        f"evaluator_code_manifest: {demo0_summary.INPUT_SCHEMA_INVALID}: files is not a list"
+    ),
+    "files-boolean": (
+        f"evaluator_code_manifest: {demo0_summary.INPUT_SCHEMA_INVALID}: files is not a list"
+    ),
+}
+
+
+@pytest.mark.parametrize("case", _MANIFEST_FILES_CASES, ids=list(_MANIFEST_FILES_CASES))
+def test_a_non_list_manifest_files_value_is_refused_and_writes_nothing(
+    case: str, tmp_path: Path
+) -> None:
+    _copy_inputs(tmp_path)
+    path = tmp_path / "generated" / "demo" / _FILENAME_BY_NAME["evaluator_code_manifest"]
+    record = json.loads(path.read_text(encoding="utf-8"))
+    _apply_manifest_files_case(case, record)
+    path.write_text(json.dumps(record), encoding="utf-8")
+    exit_code, stderr, output_exists = run_summary(tmp_path)
+
+    assert exit_code == demo0_summary.EXIT_SUMMARY_REFUSED, (case, exit_code, stderr)
+    assert _MANIFEST_FILES_EXPECTED[case] in stderr, (case, stderr)
+    assert not output_exists, (case, stderr)
+
+
+def test_null_is_permitted_only_where_the_input_schema_accepts_null() -> None:
+    """Repeats section 5.1's schema measurement for all 31 declared pointers, treating the two
+    schema-less `evaluator_code_manifest` pointers as never accepting null -- there is no schema
+    to accept anything there, and the writer never produces a null for either (section 5.1)."""
+    measured: set[tuple[str, str]] = set()
+    for input_name, declarations in demo0_summary.INPUT_REQUIRED_FIELDS.items():
+        schema_filename = demo0_summary.INPUT_SCHEMAS[input_name]
+        if schema_filename is None:
+            continue
+        schema_path = demo0_summary._REPOSITORY_ROOT / "schemas" / schema_filename
+        schema = json.loads(schema_path.read_text(encoding="utf-8"))
+        for pointer, _empty_permitted in declarations:
+            filename = _FILENAME_BY_NAME[input_name]
+            record = json.loads((_DEMO_DIR / filename).read_text(encoding="utf-8"))
+            _null_pointer(record, pointer)
+            errors = list(Draft202012Validator(schema).iter_errors(record))
+            if not errors:
+                measured.add((input_name, pointer))
+
+    assert measured == _PINNED_NULL_PERMITTED, measured
+    declared = {
+        (input_name, pointer)
+        for input_name, pointers in demo0_summary.INPUT_NULL_PERMITTED_POINTERS.items()
+        for pointer in pointers
+    }
+    assert measured == declared, (measured, declared)
+
+
+# ---------------------------------------------------------------------------------------------
 # F. Test 4 -- the report's own inputs: a summary copy, and the narrative source.
 # ---------------------------------------------------------------------------------------------
 
@@ -536,6 +721,7 @@ SECTION_FOURTEEN_ARM_MAP: Final[dict[str, tuple[str, ...]]] = {
     "malformed registry": (
         _grid_case_id("evaluator_code_manifest", "schema_invalid"),
         _grid_case_id("control_support_matrix", "schema_invalid"),
+        _manifest_files_case_id("files-null-file_count-zero"),
     ),
     "missing required source": (
         _grid_case_id("authority_record", "missing"),
@@ -557,6 +743,7 @@ SECTION_FOURTEEN_ARM_MAP: Final[dict[str, tuple[str, ...]]] = {
 
 def test_every_section_fourteen_arm_maps_to_collected_cases() -> None:
     own_ids = {_grid_case_id(name, defect) for name in _INPUT_NAMES for defect in _DEFECT_TYPES}
+    own_ids.update(_manifest_files_case_id(case) for case in _MANIFEST_FILES_CASES)
     for arm, cases in SECTION_FOURTEEN_ARM_MAP.items():
         assert cases, arm
         for case in cases:

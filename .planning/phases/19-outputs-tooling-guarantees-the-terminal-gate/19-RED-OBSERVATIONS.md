@@ -776,3 +776,115 @@ reading every prior artifact through `stream_git_object_provider.read_blob_bytes
 the working-tree copy so a future `core.autocrlf` checkout can never reproduce this false
 positive. D19-24's sweep is **met** for all seven prior artifacts, corrected from the **unmet**
 recorded above. No prior artifact, schema, or Phase 15-18 test was touched by this correction.
+
+---
+
+## Plan 19-10 Task 1 -- the null and non-list grid, observed RED before the fix existed
+
+Observed 2026-09-15, against `src/hayes_verify/demo0_summary.py` as committed at HEAD `d626dcdc6b`
+(unmodified by this observation -- the CR-02 fix does not exist yet).
+
+**Git grep confirming the fix does not yet exist:**
+
+```
+git grep -n INPUT_NULL_PERMITTED_POINTERS -- src/hayes_verify/demo0_summary.py
+```
+
+Output: nothing (grep exit 1, no match).
+
+**Command (backgrounded per G-3, no `--basetemp` argument, `pyproject.toml`'s gitignored
+`.pytest-temp` default applies):**
+
+```
+./.venv/Scripts/python.exe -m pytest -q -rf -p tests.aa4_suite_netblock tests/test_demo0_terminal_refusals.py
+```
+
+**Pytest's verbatim final summary line:**
+
+```
+32 failed, 104 passed in 167.40s (0:02:47)
+```
+
+This matches this plan's own pre-registered prediction (`<interfaces>`, "32 failed, 104 passed")
+exactly -- no measured disagreement to record under override 15.
+
+**Every `FAILED` line, verbatim, each at column 1:**
+
+```
+FAILED tests/test_demo0_terminal_refusals.py::test_a_required_field_that_is_null_is_refused_unless_null_is_permitted[authority_record-/ems/resolved_commit]
+FAILED tests/test_demo0_terminal_refusals.py::test_a_required_field_that_is_null_is_refused_unless_null_is_permitted[authority_record-/ems/branch]
+FAILED tests/test_demo0_terminal_refusals.py::test_a_required_field_that_is_null_is_refused_unless_null_is_permitted[authority_record-/ems/dirty_path_count_raw]
+FAILED tests/test_demo0_terminal_refusals.py::test_a_required_field_that_is_null_is_refused_unless_null_is_permitted[authority_record-/ems/dirty_path_count_filtered]
+FAILED tests/test_demo0_terminal_refusals.py::test_a_required_field_that_is_null_is_refused_unless_null_is_permitted[authority_record-/source_ledger]
+FAILED tests/test_demo0_terminal_refusals.py::test_a_required_field_that_is_null_is_refused_unless_null_is_permitted[authority_record-/component_inventory]
+FAILED tests/test_demo0_terminal_refusals.py::test_a_required_field_that_is_null_is_refused_unless_null_is_permitted[authority_record-/population_gate_result/DEMO_0_STATUS]
+FAILED tests/test_demo0_terminal_refusals.py::test_a_required_field_that_is_null_is_refused_unless_null_is_permitted[authority_record-/population_gate_result/VALIDATED_CONTROL_IDS]
+FAILED tests/test_demo0_terminal_refusals.py::test_a_required_field_that_is_null_is_refused_unless_null_is_permitted[control_support_matrix-/validation/UNIQUE_CONTROL_IDS]
+FAILED tests/test_demo0_terminal_refusals.py::test_a_required_field_that_is_null_is_refused_unless_null_is_permitted[control_support_matrix-/validation/DISCOVERED_CONTROL_COUNT]
+FAILED tests/test_demo0_terminal_refusals.py::test_a_required_field_that_is_null_is_refused_unless_null_is_permitted[control_support_matrix-/rows]
+FAILED tests/test_demo0_terminal_refusals.py::test_a_required_field_that_is_null_is_refused_unless_null_is_permitted[control_support_matrix-/derived_counts/demo_eligible_count]
+FAILED tests/test_demo0_terminal_refusals.py::test_a_required_field_that_is_null_is_refused_unless_null_is_permitted[control_support_matrix-/derived_counts/machine_ready_count]
+FAILED tests/test_demo0_terminal_refusals.py::test_a_required_field_that_is_null_is_refused_unless_null_is_permitted[control_support_matrix-/derived_counts/machine_support_state_counts]
+FAILED tests/test_demo0_terminal_refusals.py::test_a_required_field_that_is_null_is_refused_unless_null_is_permitted[control_support_matrix-/derived_counts/demo_eligible_control_ids]
+FAILED tests/test_demo0_terminal_refusals.py::test_a_required_field_that_is_null_is_refused_unless_null_is_permitted[execution_path_reconciliation-/generic_cli_demo_ready]
+FAILED tests/test_demo0_terminal_refusals.py::test_a_required_field_that_is_null_is_refused_unless_null_is_permitted[execution_path_reconciliation-/answers]
+FAILED tests/test_demo0_terminal_refusals.py::test_a_required_field_that_is_null_is_refused_unless_null_is_permitted[external_target_criteria-/external_target_class]
+FAILED tests/test_demo0_terminal_refusals.py::test_a_required_field_that_is_null_is_refused_unless_null_is_permitted[external_target_criteria-/criteria]
+FAILED tests/test_demo0_terminal_refusals.py::test_a_required_field_that_is_null_is_refused_unless_null_is_permitted[external_target_criteria-/candidates]
+FAILED tests/test_demo0_terminal_refusals.py::test_a_required_field_that_is_null_is_refused_unless_null_is_permitted[evaluator_code_manifest-/file_count]
+FAILED tests/test_demo0_terminal_refusals.py::test_a_required_field_that_is_null_is_refused_unless_null_is_permitted[evaluator_code_manifest-/files]
+FAILED tests/test_demo0_terminal_refusals.py::test_a_required_field_that_is_null_is_refused_unless_null_is_permitted[component_reuse_matrix-/component_count]
+FAILED tests/test_demo0_terminal_refusals.py::test_a_required_field_that_is_null_is_refused_unless_null_is_permitted[component_reuse_matrix-/components]
+FAILED tests/test_demo0_terminal_refusals.py::test_a_required_field_that_is_null_is_refused_unless_null_is_permitted[runtime_gap_matrix-/gap_count]
+FAILED tests/test_demo0_terminal_refusals.py::test_a_required_field_that_is_null_is_refused_unless_null_is_permitted[runtime_gap_matrix-/gaps]
+FAILED tests/test_demo0_terminal_refusals.py::test_a_non_list_manifest_files_value_is_refused_and_writes_nothing[files-null-file_count-zero]
+FAILED tests/test_demo0_terminal_refusals.py::test_a_non_list_manifest_files_value_is_refused_and_writes_nothing[files-string-length-equal-to-file_count]
+FAILED tests/test_demo0_terminal_refusals.py::test_a_non_list_manifest_files_value_is_refused_and_writes_nothing[files-object-with-file_count-keys]
+FAILED tests/test_demo0_terminal_refusals.py::test_a_non_list_manifest_files_value_is_refused_and_writes_nothing[files-integer]
+FAILED tests/test_demo0_terminal_refusals.py::test_a_non_list_manifest_files_value_is_refused_and_writes_nothing[files-boolean]
+FAILED tests/test_demo0_terminal_refusals.py::test_null_is_permitted_only_where_the_input_schema_accepts_null
+```
+
+**The tracer's printed line (CR-02 reproduction, against the unfixed module):**
+
+```
+EXIT_CODE 0 STDERR  WRITTEN True
+```
+
+Run via the same one-liner as this task's first `<verify>` (files null, file_count 0); pre-fix, the
+build accepts the record and writes a summary -- exit 0, no stderr, `WRITTEN True`. This is the
+CR-02 defect this task closes.
+
+**Classification table.** `WROTE_A_SUMMARY` means the pre-fix build accepted the input and wrote a
+summary (`exit_code == 0`, verified against the captured tracebacks in the full run output).
+`RAISED_UNCAUGHT` means an uncaught `TypeError` propagated out of `_evaluator_code_manifest_
+contradictions`'s `len(files)` call before any refusal or write. `REFUSED_UNDER_ANOTHER_REASON`
+means the pre-fix build refused the record, but under `INPUT_SCHEMA_INVALID` or
+`INPUT_SEMANTICALLY_CONTRADICTORY` rather than the new `INPUT_REQUIRED_FIELD_EMPTY`/`_ABSENT`
+reason this task's assertions require -- so the case still fails the new test even though the
+build itself refused.
+
+| Case | Classification | Reason (pre-fix) |
+|---|---|---|
+| `files-null-file_count-zero` | `WROTE_A_SUMMARY` | `exit_code == 0`, no refusal (CR-02) |
+| `files-string-length-equal-to-file_count` | `WROTE_A_SUMMARY` | `exit_code == 0`, no refusal |
+| `files-object-with-file_count-keys` | `WROTE_A_SUMMARY` | `exit_code == 0`, no refusal |
+| `files-integer` | `RAISED_UNCAUGHT` | `TypeError: object of type 'int' has no len()` at `demo0_summary.py:405` inside `_evaluator_code_manifest_contradictions` |
+| `files-boolean` | `RAISED_UNCAUGHT` | `TypeError: object of type 'bool' has no len()` at `demo0_summary.py:405` inside `_evaluator_code_manifest_contradictions` |
+| `authority_record-/ems/resolved_commit` .. `runtime_gap_matrix-/gaps` (26 leaf null cases, listed above) | `REFUSED_UNDER_ANOTHER_REASON` | Refused pre-fix under `INPUT_SCHEMA_INVALID` (24 schema-backed leaves) or `INPUT_SEMANTICALLY_CONTRADICTORY` (the two manifest leaves, `/file_count` and `/files`) -- never the new `INPUT_REQUIRED_FIELD_EMPTY` reason this task's assertion requires |
+| `test_null_is_permitted_only_where_the_input_schema_accepts_null` | Absent symbol, not a behaviour RED | `AttributeError: module 'hayes_verify.demo0_summary' has no attribute 'INPUT_NULL_PERMITTED_POINTERS'` -- the constant does not exist yet; section 5.1's measured set is its evidence, not a runtime behaviour |
+
+**Already green pre-fix (not in the FAILED list, confirmed by their absence above).** The four
+parent-pointer null cases (`authority_record-/ems`, `authority_record-/population_gate_result`,
+`control_support_matrix-/validation`, `control_support_matrix-/derived_counts`) already refuse
+`INPUT_REQUIRED_FIELD_ABSENT` naming their first declared child -- unrelated to `_is_empty_value`,
+this happens because walking a child pointer through a `None` parent raises `TypeError`, already
+caught by the pre-existing except clause in `_required_field_defects`. And
+`authority_record-/ems/latest_tag` already accepts (exit 0, output written) pre-fix, because no
+null check exists at all yet -- this is the case CR-02's fix must keep accepting, not a case it
+newly makes pass.
+
+**Reading.** 32 failed, 104 passed -- an exact match to this plan's pre-registered prediction. The
+CR-02 defect (a null `files` beside `file_count: 0` producing a written summary) and its four
+sibling manifest-files shapes are proven, from a real run against the unfixed module, before any
+production code in this task exists.

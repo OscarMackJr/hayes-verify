@@ -459,3 +459,158 @@ directly against Phase 19's own builders, each asserting the exact reason, the r
 and the absence of the output file. This audit exists so a later reader does not cite the eight
 rows above as if they already covered Phase 19's TEST-02 obligation; they do not, and Task 1 does
 not rely on them to.
+
+---
+
+## Section 5 -- Gap closure G1 (CR-02): null-legitimacy audit and section 14 addendum
+
+Built 2026-09-15 by plan `19-10` Task 1, against `src/hayes_verify/demo0_summary.py` as committed
+at HEAD `d626dcdc6b` (unmodified by this measurement).
+
+### 5.1 Null-legitimacy audit of INPUT_REQUIRED_FIELDS
+
+For every `(input, pointer)` in `INPUT_REQUIRED_FIELDS` (31 pairs across the seven inputs), the
+committed record at `generated/demo/<file>` was loaded and the value at that pointer's type was
+recorded. In an in-memory `copy.deepcopy` of the committed record, that pointer was then set to
+`None` and the whole record was validated against `INPUT_SCHEMAS[input]` with
+`jsonschema.Draft202012Validator`; zero errors means the schema accepts a null there.
+`evaluator_code_manifest` declares no schema (`INPUT_SCHEMAS["evaluator_code_manifest"] is None`),
+so its two pointers (`/file_count`, `/files`) are judged by their producer instead --
+`demo0_execution_path_reconciliation.py`'s manifest writer (lines 423-424) sets
+`"file_count": len(files)` and `"files": files`, where `files` is always the list the writer just
+built; there is no code path that writes a null to either field.
+
+The script run to produce this measurement (outside the repository, at
+`$SCRATCH/audit_full_table.py`, invoked as `./.venv/Scripts/python.exe
+$SCRATCH/audit_full_table.py`) was:
+
+```python
+import copy
+import json
+import pathlib
+import sys
+
+sys.path.insert(0, "src")
+from hayes_verify import demo0_summary as s
+from jsonschema import Draft202012Validator
+
+REPO = pathlib.Path(".")
+inputs_dir = REPO / "generated" / "demo"
+
+records = {}
+for name, filename in s.REQUIRED_INPUTS:
+    records[name] = json.loads((inputs_dir / filename).read_text(encoding="utf-8"))
+
+
+def set_null(record, pointer):
+    r = copy.deepcopy(record)
+    tokens = pointer.split("/")[1:]
+    node = r
+    for t in tokens[:-1]:
+        node = node[t]
+    node[tokens[-1]] = None
+    return r
+
+
+def schema_type_at(schema, pointer):
+    node = schema
+    for t in pointer.split("/")[1:]:
+        node = node["properties"][t]
+    if "type" in node:
+        t = node["type"]
+        return t if isinstance(t, str) else "/".join(t)
+    if "const" in node:
+        return f"const {json.dumps(node['const'])}"
+    if "enum" in node:
+        return "enum"
+    return "?"
+
+
+rows = []
+for name, fields in s.INPUT_REQUIRED_FIELDS.items():
+    schema_filename = s.INPUT_SCHEMAS[name]
+    schema = None
+    if schema_filename is not None:
+        schema = json.loads((REPO / "schemas" / schema_filename).read_text(encoding="utf-8"))
+    for pointer, empty_permitted in fields:
+        value = s._resolve_json_pointer(records[name], pointer)
+        vtype = type(value).__name__
+        if schema is None:
+            null_ok = "N/A (no schema)"
+        else:
+            validator = Draft202012Validator(schema)
+            mutated = set_null(records[name], pointer)
+            errors = list(validator.iter_errors(mutated))
+            null_ok = "ACCEPTS_NULL" if len(errors) == 0 else "REJECTS_NULL"
+        rows.append((name, pointer, empty_permitted, vtype, null_ok))
+
+print("MEASURED_NULL_LEGITIMATE_SET",
+      [(n, p) for n, p, _, _, ok in rows if ok == "ACCEPTS_NULL"])
+```
+
+Its output's decisive line was:
+
+```
+MEASURED_NULL_LEGITIMATE_SET [('authority_record', '/ems/latest_tag')]
+```
+
+The full 31-row measurement:
+
+| input | pointer | empty_permitted | committed value type | schema accepts null | producer evidence | null legitimate |
+|---|---|---|---|---|---|---|
+| authority_record | /ems | False | dict | REJECTS_NULL | schema type `object` at this pointer | no |
+| authority_record | /ems/resolved_commit | False | str | REJECTS_NULL | schema type `string` at this pointer | no |
+| authority_record | /ems/branch | False | str | REJECTS_NULL | schema type `string` at this pointer | no |
+| authority_record | /ems/latest_tag | False | str | ACCEPTS_NULL | `demo0_git_reader.resolve_latest_tag` returns `latest_tag: None` for a tagless repository (lines 398-411); schema type `string/null`, described "null means no tag is reachable from HEAD (D15-18) -- a genuinely tagless repository, not an unmeasured field" | yes |
+| authority_record | /ems/dirty_path_count_raw | False | int | REJECTS_NULL | schema type `integer` at this pointer | no |
+| authority_record | /ems/dirty_path_count_filtered | False | int | REJECTS_NULL | schema type `integer` at this pointer | no |
+| authority_record | /source_ledger | False | list | REJECTS_NULL | schema type `array` at this pointer | no |
+| authority_record | /component_inventory | False | list | REJECTS_NULL | schema type `array` at this pointer | no |
+| authority_record | /population_gate_result | False | dict | REJECTS_NULL | schema type `object` at this pointer | no |
+| authority_record | /population_gate_result/DEMO_0_STATUS | False | str | REJECTS_NULL | schema type `enum` at this pointer | no |
+| authority_record | /population_gate_result/VALIDATED_CONTROL_IDS | False | list | REJECTS_NULL | schema type `array` at this pointer | no |
+| control_support_matrix | /validation | False | dict | REJECTS_NULL | schema type `object` at this pointer | no |
+| control_support_matrix | /validation/UNIQUE_CONTROL_IDS | False | int | REJECTS_NULL | schema type `const 80` at this pointer | no |
+| control_support_matrix | /validation/DISCOVERED_CONTROL_COUNT | False | int | REJECTS_NULL | schema type `const 80` at this pointer | no |
+| control_support_matrix | /rows | False | list | REJECTS_NULL | schema type `array` at this pointer | no |
+| control_support_matrix | /derived_counts | False | dict | REJECTS_NULL | schema type `object` at this pointer | no |
+| control_support_matrix | /derived_counts/demo_eligible_count | False | int | REJECTS_NULL | schema type `integer` at this pointer | no |
+| control_support_matrix | /derived_counts/machine_ready_count | False | int | REJECTS_NULL | schema type `integer` at this pointer | no |
+| control_support_matrix | /derived_counts/machine_support_state_counts | False | dict | REJECTS_NULL | schema type `object` at this pointer | no |
+| control_support_matrix | /derived_counts/demo_eligible_control_ids | True | list | REJECTS_NULL | schema type `array` at this pointer | no |
+| execution_path_reconciliation | /generic_cli_demo_ready | False | bool | REJECTS_NULL | schema type `boolean` at this pointer | no |
+| execution_path_reconciliation | /answers | False | list | REJECTS_NULL | schema type `array` at this pointer | no |
+| external_target_criteria | /external_target_class | False | str | REJECTS_NULL | schema type `const "BLOCKED"` at this pointer | no |
+| external_target_criteria | /criteria | False | list | REJECTS_NULL | schema type `array` at this pointer | no |
+| external_target_criteria | /candidates | True | list | REJECTS_NULL | schema type `array` at this pointer | no |
+| evaluator_code_manifest | /file_count | False | int | N/A (no schema) | `demo0_execution_path_reconciliation.py` writer lines 423-424: `"file_count": len(files)`, `"files": files` -- `files` is always the list the writer built; there is no null-producing path | no |
+| evaluator_code_manifest | /files | False | list | N/A (no schema) | `demo0_execution_path_reconciliation.py` writer lines 423-424: `"file_count": len(files)`, `"files": files` -- `files` is always the list the writer built; there is no null-producing path | no |
+| component_reuse_matrix | /component_count | False | int | REJECTS_NULL | schema type `const 14` at this pointer | no |
+| component_reuse_matrix | /components | False | list | REJECTS_NULL | schema type `array` at this pointer | no |
+| runtime_gap_matrix | /gap_count | False | int | REJECTS_NULL | schema type `const 3` at this pointer | no |
+| runtime_gap_matrix | /gaps | False | list | REJECTS_NULL | schema type `array` at this pointer | no |
+
+**Why `empty_permitted` does not admit a null.** D19-27 declared an empty-but-present container at
+`/candidates` and `/derived_counts/demo_eligible_control_ids` to be a measured result, because `0`
+is an output, not an unmeasured gap -- a demo-eligible count of zero, or a no-target criteria set,
+is a real finding the tooling must report, not a defect to refuse. A null is not an empty
+container: it carries no measured value at all, and it is not what either field's own schema
+permits when present -- the table above measures both pointers `REJECTS_NULL`. `empty_permitted`
+therefore governs only the `[]` case; it never extends to `None`, at these two pointers or at any
+other.
+
+**Measured null-legitimate set.** Exactly one pointer accepts a null:
+`{("authority_record", "/ems/latest_tag")}`. This becomes `INPUT_NULL_PERMITTED_POINTERS =
+{"authority_record": frozenset({"/ems/latest_tag"})}`. This measurement agrees with this plan's
+own pre-registered ground truth (`<interfaces>`, "Null set at each pointer"); no measured
+disagreement to record under override 15.
+
+**Out-of-scope finding, recorded and not fixed.** Setting `evaluator_code_manifest.file_count` to
+the float `11.0` (list length 11) was measured, against the unmodified module at HEAD `d626dcdc6b`,
+to pass: `./.venv/Scripts/python.exe -c "..."` (the file_count-11.0 probe) printed `EXIT_CODE 0
+STDERR  WRITTEN True`, because `_evaluator_code_manifest_contradictions`'s
+`record.get("file_count") != len(files)` check reads `11.0 != 11`, which Python evaluates `False`
+(`11.0 == 11`). The developer's 2026-09-15 ruling authorized "files must be a list", not a
+`file_count` type check; this finding is measured and recorded here, per this plan's own scope
+boundary (G-6, "no file_count type check the developer did not authorize"), and is not fixed by
+this plan.

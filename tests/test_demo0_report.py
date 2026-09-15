@@ -15,6 +15,7 @@ the spec file share; nothing else is copied in.
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 from pathlib import Path
@@ -315,11 +316,94 @@ def test_the_narrative_source_refuses_a_digit_or_ruling_vocabulary_or_an_unknown
         "docs/demo/x.json#/a",
         "generated/demo/../../pyproject.toml#/a",
         "generated/other/x.json#/a",
+        pytest.param(
+            "generated/demo/..\\..\\schemas\\demo0_summary.schema.json#/title",
+            id="backslash-traversal",
+        ),
+        pytest.param(
+            "generated/demo/..\\..\\schemas/demo0_summary.schema.json#/title",
+            id="mixed-separator-traversal",
+        ),
+        pytest.param(
+            "generated/demo/sub\\..\\..\\..\\schemas/demo0_summary.schema.json#/title",
+            id="mixed-separator-subdirectory-traversal",
+        ),
+        pytest.param(
+            "generated/demo/.\\demo_0_summary.json#/DEMO_0_STATUS",
+            id="backslash-inside-citable-dir",
+        ),
+        pytest.param(
+            "#/DEMO_0_STATUS",
+            id="empty-path-half",
+        ),
     ],
 )
 def test_a_citation_outside_the_citable_directory_is_refused(citation: str) -> None:
-    with pytest.raises(demo0_report.Demo0ReportRefusedError):
+    with pytest.raises(
+        demo0_report.Demo0ReportRefusedError, match=demo0_report.CITATION_OUTSIDE_CITABLE_DIR
+    ):
         demo0_report.resolve_citation(citation, repository_root=REPO_ROOT)
+
+
+def test_a_citation_resolving_through_a_link_outside_the_citable_directory_is_refused(
+    tmp_path: Path,
+) -> None:
+    """CR-01's belt-and-suspenders against any other separator or symlink trick -- the planner
+    measured today's resolver reading straight through a directory junction under
+    generated/demo/. generated/demo-sibling's name extends generated/demo's own, so a
+    string-prefix confinement would wrongly admit it; this test asserts Path.resolve().parents
+    membership catches it instead."""
+    inside_dir = tmp_path / "generated" / "demo"
+    inside_dir.mkdir(parents=True)
+    (inside_dir / "inside.json").write_bytes(json.dumps({"a": "inside-value"}).encode("utf-8"))
+
+    sibling_dir = tmp_path / "generated" / "demo-sibling"
+    sibling_dir.mkdir(parents=True)
+    outside_path = sibling_dir / "outside.json"
+    outside_path.write_bytes(json.dumps({"a": "outside-value"}).encode("utf-8"))
+
+    link = inside_dir / "link"
+    junction_error: Exception | None = None
+    symlink_error: Exception | None = None
+    link_kind = "junction"
+    try:
+        import _winapi
+
+        _winapi.CreateJunction(str(sibling_dir), str(link))
+    except Exception as exc:  # noqa: BLE001 -- fallback attempted below, both errors reported
+        junction_error = exc
+        link_kind = "symlink"
+        try:
+            os.symlink(sibling_dir, link, target_is_directory=True)
+        except OSError as exc2:
+            symlink_error = exc2
+
+    if junction_error is not None and symlink_error is not None:
+        pytest.fail(
+            f"could not create a directory link: junction failed with {junction_error!r}, "
+            f"symlink failed with {symlink_error!r}"
+        )
+
+    try:
+        resolved = demo0_report.resolve_citation(
+            "generated/demo/inside.json#/a", repository_root=tmp_path
+        )
+        assert resolved == "inside-value"
+
+        with pytest.raises(
+            demo0_report.Demo0ReportRefusedError,
+            match=demo0_report.CITATION_OUTSIDE_CITABLE_DIR,
+        ):
+            demo0_report.resolve_citation(
+                "generated/demo/link/outside.json#/a", repository_root=tmp_path
+            )
+    finally:
+        if link_kind == "symlink":
+            os.unlink(link)
+        else:
+            os.rmdir(link)
+
+    assert outside_path.is_file()
 
 
 # -------------------------------------------------------------------------------------------

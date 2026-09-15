@@ -888,3 +888,107 @@ newly makes pass.
 CR-02 defect (a null `files` beside `file_count: 0` producing a written summary) and its four
 sibling manifest-files shapes are proven, from a real run against the unfixed module, before any
 production code in this task exists.
+
+## Plan 19-11 Task 1 -- backslash, mixed-separator and link citations, observed RED before the fix existed
+
+**Git grep, confirming no fix existed before this task's tests were written:**
+
+```
+$ git grep -n CITATION_FORBIDDEN_PATH_CHARACTERS -- src/hayes_verify/demo0_report.py
+```
+
+Prints nothing (exit 1, no match) -- `CITATION_FORBIDDEN_PATH_CHARACTERS` does not exist anywhere
+in `demo0_report.py` at this point.
+
+**Command:**
+
+```
+$ ./.venv/Scripts/python.exe -m pytest -q -rf -p tests.aa4_suite_netblock tests/test_demo0_report.py
+```
+
+**Pytest's verbatim final summary line:**
+
+```
+5 failed, 30 passed in 9.80s
+```
+
+**Every `FAILED` line, verbatim, at column 1:**
+
+```
+FAILED tests/test_demo0_report.py::test_a_citation_outside_the_citable_directory_is_refused[backslash-traversal]
+FAILED tests/test_demo0_report.py::test_a_citation_outside_the_citable_directory_is_refused[mixed-separator-traversal]
+FAILED tests/test_demo0_report.py::test_a_citation_outside_the_citable_directory_is_refused[mixed-separator-subdirectory-traversal]
+FAILED tests/test_demo0_report.py::test_a_citation_outside_the_citable_directory_is_refused[backslash-inside-citable-dir]
+FAILED tests/test_demo0_report.py::test_a_citation_resolving_through_a_link_outside_the_citable_directory_is_refused
+```
+
+Each failure's own assertion line read `Failed: DID NOT RAISE <class
+'hayes_verify.demo0_report.Demo0ReportRefusedError'>` -- the unfixed `resolve_citation` split only
+on `/` and so never raised for a backslash-shaped or junction-shaped escape.
+
+**The CR-01 tracer's printed line, run once against the unfixed module (this task's first verify
+one-liner):**
+
+```
+$ ./.venv/Scripts/python.exe -c "import sys,pathlib; from hayes_verify import demo0_report as r; ..."
+NOT_REFUSED ['backslash-traversal', 'mixed-separator-traversal', 'mixed-separator-subdirectory-traversal', 'backslash-inside-citable-dir'] CONTROL_RESOLVES True
+```
+
+Real (unpiped) exit code: `1`. This is an exact match to this plan's own pre-registered prediction
+(§ "Pre-registered ground truth"): all four payloads in `NOT_REFUSED` with `CONTROL_RESOLVES True`.
+
+**Classification.**
+
+| Case | Classification | Reason |
+|------|-----------------|--------|
+| `[backslash-traversal]` | `RESOLVED_OUTSIDE` | `generated/demo/..\..\schemas\demo0_summary.schema.json#/title` resolved to `schemas/demo0_summary.schema.json#/title`'s value, escaping `generated/demo/` entirely |
+| `[mixed-separator-traversal]` | `RESOLVED_OUTSIDE` | same escape, forward slash only before the filename |
+| `[mixed-separator-subdirectory-traversal]` | `RESOLVED_OUTSIDE` | same escape via `generated/demo/sub\..\..\..\schemas/...` |
+| `test_a_citation_resolving_through_a_link_outside_the_citable_directory_is_refused` | `RESOLVED_OUTSIDE` | the unfixed resolver read straight through the `generated/demo/link` junction into `generated/demo-sibling/outside.json`, returning `outside-value` instead of refusing |
+| `[backslash-inside-citable-dir]` | `RESOLVED_INSIDE_WITH_A_BACKSLASH` | `generated/demo/.\demo_0_summary.json#/DEMO_0_STATUS` resolved `BLOCKED` -- the citation stays inside `generated/demo/`, but only because a backslash happened not to escape it; the new separator rule refuses it on the character alone, whatever the OS would do with it |
+
+**Already green pre-fix (not in the FAILED list, confirmed by their absence above).**
+`[empty-path-half]` (`#/DEMO_0_STATUS`) was already refused `CITATION_OUTSIDE_CITABLE_DIR` by the
+existing `not path_part.startswith(f"{CITABLE_ARTIFACT_DIR}/")` check (an empty path half never
+starts with `generated/demo/`). The three existing parameters
+(`docs/demo/x.json#/a`, `generated/demo/../../pyproject.toml#/a`, `generated/other/x.json#/a`)
+were already refused under the pre-existing checks; strengthening their assertion to
+`match=CITATION_OUTSIDE_CITABLE_DIR` did not change their pass/fail status, only what reason string
+is now pinned.
+
+**Reading.** 5 failed, 30 passed -- an exact match to this plan's pre-registered prediction. The
+backslash, mixed-separator and junction escapes are proven live, from a real run against the
+unfixed resolver, before `CITATION_FORBIDDEN_PATH_CHARACTERS` or
+`_citation_resolves_inside_citable_dir` exist anywhere in the module.
+
+**GREEN, after `CITATION_FORBIDDEN_PATH_CHARACTERS` and `_citation_resolves_inside_citable_dir`
+were implemented in `src/hayes_verify/demo0_report.py` per the developer's ruling "reject
+backslashes; confine the resolved path".**
+
+The CR-01 tracer one-liner, re-run against the fixed module:
+
+```
+NOT_REFUSED [] CONTROL_RESOLVES True
+```
+
+Real (unpiped) exit code: `0`.
+
+The eleven-node targeted verify (the four citation-confinement tests, the link test, and the
+round-trip / claim-resolution pair):
+
+```
+$ ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock "tests/test_demo0_report.py::test_a_citation_outside_the_citable_directory_is_refused" "tests/test_demo0_report.py::test_a_citation_resolving_through_a_link_outside_the_citable_directory_is_refused" "tests/test_demo0_report.py::test_the_committed_report_is_a_fresh_build_byte_for_byte" "tests/test_demo0_report.py::test_every_report_claim_resolves_to_its_printed_value"
+11 passed in 0.63s
+```
+
+The whole report file:
+
+```
+$ ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo0_report.py
+35 passed in 1.71s
+```
+
+`--collect-only -q tests/test_demo0_report.py` (G-10), before this task's first edit: `29 tests
+collected in 0.14s`. After this task's last edit: `35 tests collected in 0.12s` (5 new
+`test_a_citation_outside_the_citable_directory_is_refused` parameters plus the new link test, `29
++ 5 + 1 = 35`).

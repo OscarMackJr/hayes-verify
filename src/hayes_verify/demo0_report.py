@@ -62,6 +62,10 @@ EXIT_REPORT_INVALID: Final[int] = 3
 EXIT_REPORT_REFUSED: Final[int] = 6
 
 CITATION_OUTSIDE_CITABLE_DIR: Final[str] = "CITATION_OUTSIDE_CITABLE_DIR"
+# Plan 19-11 (CR-01, T-19-35): a citation's path half is judged as text with '/' as its only
+# separator, so any backslash is refused outright, whatever an operating system would also treat
+# as a separator there.
+CITATION_FORBIDDEN_PATH_CHARACTERS: Final[tuple[str, ...]] = ("\\",)
 ARTIFACT_INVENTORY_UNDECLARED: Final[str] = "ARTIFACT_INVENTORY_UNDECLARED"
 ARTIFACT_INVENTORY_ABSENT: Final[str] = "ARTIFACT_INVENTORY_ABSENT"
 NARRATIVE_BLOCK_EMPTY: Final[str] = "NARRATIVE_BLOCK_EMPTY"
@@ -329,12 +333,29 @@ def _walk_pointer(document: object, pointer: str) -> object:
     return node
 
 
+def _citation_resolves_inside_citable_dir(path_part: str, *, repository_root: Path) -> bool:
+    """Plan 19-11 (CR-01, T-19-35): resolves `path_part` and `CITABLE_ARTIFACT_DIR` against
+    `repository_root`, non-strict, and returns whether the resolved citable directory is among
+    the resolved path's `Path.parents` -- membership, never a string-prefix test, so a directory
+    junction or symlink that `Path.resolve()` follows outside `generated/demo/` is caught even
+    when its own name textually extends the citable directory's (e.g. `generated/demo-sibling`).
+    Any `OSError` or `ValueError` raised while resolving is treated as not confined."""
+    try:
+        full = (Path(repository_root) / path_part).resolve()
+        citable = (Path(repository_root) / CITABLE_ARTIFACT_DIR).resolve()
+    except (OSError, ValueError):
+        return False
+    return citable in full.parents
+
+
 def resolve_citation(citation: str, *, repository_root: Path) -> object:
     """Splits `citation` on the first `#`. The path half must start with
-    `generated/demo/`, contain no `..` segment, and end in `.json` -- refused,
-    `CITATION_OUTSIDE_CITABLE_DIR`, before any file is opened. Loads the file and walks the RFC
-    6901 pointer, decoding `~1` and `~0`, with array indices as decimal strings; `""`/`"/"`
-    resolves to the whole document."""
+    `generated/demo/`, contain no `..` segment, end in `.json`, and contain none of
+    `CITATION_FORBIDDEN_PATH_CHARACTERS` -- and its resolved path must have the resolved
+    `generated/demo/` among its `Path.parents` -- refused, `CITATION_OUTSIDE_CITABLE_DIR`, before
+    any file is opened (CR-01, T-19-35: a backslash or a directory link can otherwise escape the
+    citable directory). Loads the file and walks the RFC 6901 pointer, decoding `~1` and `~0`,
+    with array indices as decimal strings; `""`/`"/"` resolves to the whole document."""
     if "#" not in citation:
         raise Demo0ReportRefusedError(f"citation: no '#' pointer separator in {citation!r}")
     path_part, pointer_part = citation.split("#", 1)
@@ -344,6 +365,12 @@ def resolve_citation(citation: str, *, repository_root: Path) -> object:
         or ".." in segments
         or not path_part.endswith(".json")
     ):
+        raise Demo0ReportRefusedError(f"{CITATION_OUTSIDE_CITABLE_DIR}: {citation!r}")
+
+    if any(character in path_part for character in CITATION_FORBIDDEN_PATH_CHARACTERS):
+        raise Demo0ReportRefusedError(f"{CITATION_OUTSIDE_CITABLE_DIR}: {citation!r}")
+
+    if not _citation_resolves_inside_citable_dir(path_part, repository_root=repository_root):
         raise Demo0ReportRefusedError(f"{CITATION_OUTSIDE_CITABLE_DIR}: {citation!r}")
 
     full_path = Path(repository_root) / path_part

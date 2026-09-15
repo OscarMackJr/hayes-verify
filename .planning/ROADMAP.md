@@ -984,7 +984,7 @@ no dependency within v4.0 itself)
      non-authoritative, beside DEMO-0's 0 of 80 and never as a correction of it.
   4. The reconciliation record discloses DEMO-0's single-branch scope limitation, and a check proves
      every committed DEMO-0 artifact under `generated/demo/` and `docs/demo/` is byte-unchanged.
-**Plans**: TBD
+**Plans**: 10 plans (20-01..20-10), one per wave, waves 1-10 sequential
 
 ### Phase 21: Contracts & the Contracts Review Gate
 **Goal**: The target-contract, supported-control-profile and assessment-package schemas -- including

@@ -2,16 +2,18 @@
 gsd_state_version: "1.0"
 milestone: v4.0
 milestone_name: DEMO-1A — External Repository Assessment MVP: Build & Certification
-status: ready-to-plan
-stopped_at: Phase 20 context gathered 2026-09-15 (20-CONTEXT.md, D20-01..16); next /gsd-plan-phase 20. Fixtures only; DEMO-1B is v4.1 and not opened.
-last_updated: "2026-09-15T19:31:14.000Z"
+current_phase: 20
+current_phase_name: Read-Only Reconciliation of origin/main
+status: ready-to-execute
+stopped_at: Phase 20 PLANNED 2026-09-15 -- 10 plans (20-01..20-10), 23 tasks, waves 1-10 sequential; plan-checker returned 1 blocker, adjudicated by the developer as a false positive (D20-18, narrow reading of D20-17). Next /gsd-execute-phase 20. Fixtures only; DEMO-1B is v4.1 and not opened.
+last_updated: "2026-09-15T23:33:55.136Z"
 last_activity: 2026-09-15
-last_activity_desc: Phase 20 context gathered (read-only reconciliation of origin/main)
-state_head: 7e4f2ccb7d33b4c46ae7bdbc77cc8a7c7c13b277
+last_activity_desc: Phase 20 planned (10 plans; D20-17 and D20-18 developer rulings recorded)
+state_head: dcbd37a4c96f07d05a219534dcbfd69327a783e6
 progress:
   total_phases: 8
   completed_phases: 0
-  total_plans: 0
+  total_plans: 10
   completed_plans: 0
   percent: 0
 ---
@@ -36,10 +38,10 @@ developer names the target, its SHA and owner approval and issues a single-use a
 
 ## Current Position
 
-Phase: 20 (Read-Only Reconciliation of origin/main) — Not started; v4.0 spans Phases 20-27
-Plan: —
-Status: Roadmap approved; ready to discuss Phase 20
-Last activity: 2026-09-15 — v4.0 requirements defined (38 across 11 categories) and roadmap approved by the developer (8 phases)
+Phase: 20 (Read-Only Reconciliation of origin/main) — READY TO EXECUTE
+Plan: — (10 planned, none executed)
+Status: Plans written and checked; ready to execute Phase 20
+Last activity: 2026-09-15 — Phase 20 planned: 10 plans in 10 sequential waves, 4 of 4 REQ-IDs and 16 of 16 decisions covered
 
 *v3.0 position record, retained below as written:*
 

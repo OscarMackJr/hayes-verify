@@ -1,9 +1,9 @@
 ---
 phase: "19"
 slug: "outputs-tooling-guarantees-the-terminal-gate"
-status: blocked
+status: verified
 # threats_open = count of OPEN threats at or above workflow.security_block_on severity (the blocking gate)
-threats_open: 2
+threats_open: 0
 asvs_level: 1
 block_on: high
 created: "2026-09-14"
@@ -15,13 +15,15 @@ created: "2026-09-14"
 > `/gsd-secure-phase 19` (State B) on 2026-09-14. The register is generated from the nine plans'
 > committed `<threat_model>` blocks; statuses are the `gsd-security-auditor` verdict (`## OPEN_THREATS`),
 > with T-19-23, T-19-35, T-19-38 and T-19-39 adjudicated against code-review findings CR-01 and CR-02
-> (`19-REVIEW.md`), both reproduced live by the orchestrator.
+> (`19-REVIEW.md`), both reproduced live by the orchestrator. Updated 2026-09-15 (State A) after gap-closure
+> plans 19-10..19-13: the auditor re-audited T-19-35, T-19-38 and T-19-39 and verified the thirty new rows
+> T-19-62..T-19-91 (`## SECURED`), with live re-runs of the named tests and the plans' record verifies.
 
-**PHASE 19 SECURITY BLOCKED** -- 2 blocking threats open (T-19-38, T-19-39). Phase advancement is
-blocked until `threats_open: 0`. Neither the orchestrator nor the auditor accepted any risk; only the
-developer may. The alternative is a gap-closure fix: `_is_empty_value` treats `None` as empty, the
-schema-less manifest branch requires `files` to be a list, and a regression test drives a null-valued
-required field.
+**PHASE 19 THREAT-SECURE** -- `threats_open: 0` of 91 registered threats (re-audit 2026-09-15). The 2026-09-14
+blocking threats T-19-38 and T-19-39 were closed by the developer-authorized CR-02 fix (plan 19-10), and
+T-19-35 by the CR-01 fix (plan 19-11); no risk was accepted to reach this state. Residual code-review
+debt from the gap-closure re-review (GC-WR-01..03) is carried by developer selection and recorded below;
+it maps to no register row.
 
 ---
 
@@ -54,6 +56,19 @@ required field.
 | 19-09 | Agent to protected worktree | Removing a directory is irreversible and this worktree holds unrelated work |
 | 19-09 | Agent to developer ruling | The removal decision and the review gate belong to the developer |
 | 19-09 | Suite result to residual | A new failure can be rounded into "the usual failures" |
+| 19-10 | Closed-phase artifacts to Phase 19 builder | A present-but-null or wrongly-typed field must stop the build, not collapse to an empty list |
+| 19-10 | Audit record to implementation | A null declared legitimate in writing becomes code; one declared on a guess would silently accept a defect |
+| 19-10 | Agent to protected worktree | Unrelated Wave 2D work shares this tree (T-1-11) |
+| 19-11 | Citation string to file system | The resolver opens a file named inside the report or the narrative |
+| 19-11 | Test fixture to protected worktree | A link fixture that is cleaned up recursively could reach through its link |
+| 19-11 | Agent to protected worktree | Unrelated Wave 2D work shares this tree (T-1-11) |
+| 19-12 | Gap-closure commits to evaluator semantics | A fix in a demo0 module must not move the evaluate closure or the evaluator code manifest |
+| 19-12 | Generator to committed outputs | A stale or silently regenerated output reads like a fresh build |
+| 19-12 | Test run to record | A gate leg can be transcribed green that its output does not show |
+| 19-13 | Agent to protected worktree | Removing a directory is irreversible, and this worktree holds unrelated Wave 2D work |
+| 19-13 | Agent to developer ruling | The removal decision and the review gate belong to the developer; relayed rulings are recorded, never authored |
+| 19-13 | Suite result to residual | A new failure can be rounded into "the usual failures" |
+| 19-13 | Original record to new run | Run 2 could overwrite, restate or quietly supersede § H's UNMET verdict |
 
 ---
 
@@ -95,11 +110,11 @@ required field.
 | T-19-32 | 19-05 | Tampering | A hand-typed number in authored prose | high | mitigate | `::test_no_digit_appears_outside_a_generated_region` | closed |
 | T-19-33 | 19-05 | Repudiation | A committed report that is not what the generator produces | high | mitigate | `::test_the_committed_report_is_a_fresh_build_byte_for_byte` | closed |
 | T-19-34 | 19-05 | Spoofing | A recommendation or near-miss ranking authored into section 13 | medium | mitigate | `::test_the_recommended_profile_section_names_no_control` | closed |
-| T-19-35 | 19-05 | Information Disclosure | Citation resolution reading outside the artifact directory | low | mitigate | `::test_a_citation_outside_the_citable_directory_is_refused` | OPEN, below `high` threshold (non-blocking) -- CR-01: `resolve_citation` splits on `/` only; `generated/demo/..\..\schemas\demo0_summary.schema.json#/title` resolves outside `generated/demo/`; the named test covers forward-slash payloads only. Auditor recommends the developer re-examine the `low` severity |
+| T-19-35 | 19-05 | Information Disclosure | Citation resolution reading outside the artifact directory | low | mitigate | `::test_a_citation_outside_the_citable_directory_is_refused` | closed (re-audit 2026-09-15) -- CR-01 fixed by 19-11 (`66c3cb9be4`, `88e0c2c0b5`): backslash refused and resolved-path `.parents` confinement, enforced by the `[backslash-traversal]`, `[mixed-separator-traversal]`, `[mixed-separator-subdirectory-traversal]`, `[backslash-inside-citable-dir]` cases, `::test_a_citation_resolving_through_a_link_outside_the_citable_directory_is_refused`, M19-35 and M19-36. Severity `low` kept by developer selection "Keep low (Recommended)" (`19-CHECKPOINT-GAPCLOSURE-REVIEW.md` Question 3); the auditor's recommendation to reconsider it is recorded, not adopted. Residual: GC-WR-01 (case-variant junction) is carried as disclosed debt, see below |
 | T-19-36 | 19-05 | Repudiation | An artifact present or absent without the report saying so | medium | mitigate | `::test_the_artifact_inventory_lists_every_generated_demo_file_exactly` | closed |
 | T-19-37 | 19-05 | Repudiation | The gate read as performed from the report | high | mitigate | `::test_the_gate_section_shows_reached_not_performed_and_the_prepared_label` | closed |
-| T-19-38 | 19-06 | Tampering | A defective input producing a written summary or report | high | mitigate | `tests/test_demo0_terminal_refusals.py::test_a_defective_summary_input_is_refused_and_writes_nothing` | OPEN (blocking) -- CR-02: a manifest with `files: null`, `file_count: 0` passes `_validate_input_schema`, `_required_field_defects` and `_evaluator_code_manifest_contradictions`, so a summary is written; the refusal grid never constructs a null value |
-| T-19-39 | 19-06 | Tampering | An empty-but-parseable input passing as valid | high | mitigate | `tests/test_demo0_terminal_refusals.py::test_a_defective_summary_input_is_refused_and_writes_nothing` | OPEN (blocking) -- CR-02: `_is_empty_value` never treats `None` as empty (by its own docstring); `_empty_pointer` and `_emptiable_required_fields` in `tests/test_demo0_terminal_refusals.py` never produce `None` |
+| T-19-38 | 19-06 | Tampering | A defective input producing a written summary or report | high | mitigate | `tests/test_demo0_terminal_refusals.py::test_a_defective_summary_input_is_refused_and_writes_nothing` | closed (re-audit 2026-09-15) -- CR-02 fixed by 19-10 (`cafca14b45`, `21fed0fbd5`): `_is_empty_value` treats `None` as empty; now also enforced by `::test_a_required_field_that_is_null_is_refused_unless_null_is_permitted` (31 cases), `::test_a_non_list_manifest_files_value_is_refused_and_writes_nothing[files-null-file_count-zero]` and M19-32. Residual: GC-WR-03 (nested nulls in the schema-less manifest) is carried as disclosed debt, see below |
+| T-19-39 | 19-06 | Tampering | An empty-but-parseable input passing as valid | high | mitigate | `tests/test_demo0_terminal_refusals.py::test_a_defective_summary_input_is_refused_and_writes_nothing` | closed (re-audit 2026-09-15) -- CR-02 fixed by 19-10: a non-list `files` is refused before any per-entry check; now also enforced by `::test_a_non_list_manifest_files_value_is_refused_and_writes_nothing` (5 cases), `::test_null_is_permitted_only_where_the_input_schema_accepts_null`, M19-33 and M19-34 |
 | T-19-40 | 19-06 | Repudiation | An inert refusal branch | high | mitigate | `tests/test_demo0_summary_mutation_kills.py::test_every_declared_mutant_is_killed_by_its_named_control` | closed |
 | T-19-41 | 19-06 | Repudiation | A section 14 arm claimed covered by a test of another builder | medium | mitigate | `tests/test_demo0_terminal_refusals.py::test_every_section_fourteen_arm_maps_to_collected_cases` | closed |
 | T-19-42 | 19-06 | Tampering | A prior-phase test edited while being audited | medium | mitigate | `1f1d46ed45` | closed |
@@ -122,6 +137,36 @@ required field.
 | T-19-59 | 19-08 | Repudiation | A close-time semantic change reverted in the working tree before § A is measured, leaving no commit | medium | accept | accept -- rationale in 19-08-PLAN.md register | closed (accepted risk, plan-time disposition) |
 | T-19-60 | 19-08 | Repudiation | An assertion gutted behind a surviving node ID, with its removed lines classified as a widening | high | accept | accept -- rationale in 19-08-PLAN.md register | closed (accepted risk, plan-time disposition) |
 | T-19-61 | 19-09 | Tampering | A `full-suite.txt` and matching § H markers written or edited by hand rather than produced by the run | medium | accept | accept -- rationale in 19-09-PLAN.md register | closed (accepted risk, plan-time disposition) |
+| T-19-62 | 19-10 | Tampering | A present null at a declared required field, including CR-02's `files: null` with `file_count: 0`, producing a written summary. This closes the CR-02 remainder of T-19-38 and T-19-39 | high | mitigate | `tests/test_demo0_terminal_refusals.py::test_a_required_field_that_is_null_is_refused_unless_null_is_permitted` | closed |
+| T-19-63 | 19-10 | Tampering | A non-list manifest `files` (a string or object whose length equals `file_count`, an integer, a boolean) passing the schema-less branch or raising an uncaught `TypeError` past the governed refusal | high | mitigate | `tests/test_demo0_terminal_refusals.py::test_a_non_list_manifest_files_value_is_refused_and_writes_nothing` | closed |
+| T-19-64 | 19-10 | Denial of Service | A legitimately-null `/ems/latest_tag` (tagless EMS, D15-18) refused by the new null check, blocking every build | medium | mitigate | `tests/test_demo0_terminal_refusals.py::test_null_is_permitted_only_where_the_input_schema_accepts_null` | closed |
+| T-19-65 | 19-10 | Repudiation | An existing grid case or assertion relaxed or removed while the null dimension is added | medium | mitigate | `git diff --no-color d626dcdc6b -- tests/test_demo0_terminal_refusals.py` | closed |
+| T-19-66 | 19-10 | Repudiation | An inert new branch: the null check, the non-list `files` check, or the null-permitted exception | high | mitigate | `tests/test_demo0_summary_mutation_kills.py::test_every_declared_mutant_is_killed_by_its_named_control[M19-32]` | closed |
+| T-19-67 | 19-10 | Repudiation | A case recorded as observed RED without a pre-fix run | medium | accept | accept -- rationale in 19-10-PLAN.md register | closed (accepted risk, plan-time disposition) |
+| T-19-68 | 19-10 | Tampering | Protected worktree damaged by a task (T-1-11) | high | mitigate | `git status --porcelain --untracked-files=no` | closed |
+| T-19-69 | 19-11 | Information Disclosure | A backslash or mixed-separator citation escaping `generated/demo/` (CR-01; the open finding on T-19-35, whose `low` severity is carried unchanged per G-6) | low | mitigate | `tests/test_demo0_report.py::test_a_citation_outside_the_citable_directory_is_refused[backslash-traversal]` | closed |
+| T-19-70 | 19-11 | Information Disclosure | A directory junction or symlink under `generated/demo/` resolving outside it | low | mitigate | `tests/test_demo0_report.py::test_a_citation_resolving_through_a_link_outside_the_citable_directory_is_refused` | closed |
+| T-19-71 | 19-11 | Tampering | The confinement fix changing the committed report or refusing a legitimate citation | medium | mitigate | `tests/test_demo0_report.py::test_the_committed_report_is_a_fresh_build_byte_for_byte` | closed |
+| T-19-72 | 19-11 | Repudiation | An inert separator rule or confinement check | medium | mitigate | `tests/test_demo0_summary_mutation_kills.py::test_every_declared_mutant_is_killed_by_its_named_control[M19-35]` | closed |
+| T-19-73 | 19-11 | Repudiation | An existing report test relaxed or removed | medium | mitigate | `git diff --no-color d626dcdc6b -- tests/test_demo0_report.py` | closed |
+| T-19-74 | 19-11 | Tampering | The link fixture deleting or modifying files through its link during cleanup | medium | mitigate | `tests/test_demo0_report.py::test_a_citation_resolving_through_a_link_outside_the_citable_directory_is_refused` | closed |
+| T-19-75 | 19-11 | Tampering | Protected worktree damaged by a task (T-1-11) | high | mitigate | `git status --porcelain --untracked-files=no` | closed |
+| T-19-76 | 19-12 | Repudiation | Evaluator or control semantics changed by the gap closure and left unmeasured | high | mitigate | `./.venv/Scripts/python.exe -m hayes_verify.demo0_execution_path_reconciliation --manifest-check` | closed |
+| T-19-77 | 19-12 | Tampering | Committed summary or report stale, or regenerated with an unrecorded difference | medium | mitigate | `EQUAL_OUTSIDE_THE_KNOWN_BUILD_TIME_SET True` | closed |
+| T-19-78 | 19-12 | Repudiation | A DEMO-0 gate leg recorded green that its output does not show, or run against a HEAD without the fixes | high | mitigate | `TIED` | closed |
+| T-19-79 | 19-12 | Tampering | A gate output file and matching § J markers written by hand rather than produced by pytest | medium | accept | accept -- rationale in 19-12-PLAN.md register | closed (accepted risk, plan-time disposition) |
+| T-19-80 | 19-12 | Tampering | §§ A-H of `19-CLOSE-MEASUREMENTS.md` edited, including § H's `D19_36_VERDICT: UNMET` | high | mitigate | `git show deef01b49c:<record>` | closed |
+| T-19-81 | 19-13 | Tampering | Removal of a directory the developer did not name | high | mitigate | `checkpoint:human-verify gate="blocking"` | closed |
+| T-19-82 | 19-13 | Spoofing | An agent-authored removal ruling | high | mitigate | `NOT PERFORMED` | closed |
+| T-19-83 | 19-13 | Repudiation | A new failure absorbed into the residual, a `FAILED` line left out, or a run-2 verdict inconsistent with its output | high | mitigate | `COUNTED` | closed |
+| T-19-84 | 19-13 | Tampering | More than one run 2 recorded, a run 2 taken with `--basetemp`, or one taken with the precondition unmet | high | mitigate | `RAN True` | closed |
+| T-19-85 | 19-13 | Tampering | § H's run record or its `D19_36_VERDICT: UNMET` edited, or run 2 written into §§ A-H | high | mitigate | `git show deef01b49c:<record>` | closed |
+| T-19-86 | 19-13 | Repudiation | `HUMAN_DEMO_0_RECONCILIATION_REVIEW` recorded as performed | high | mitigate | `SUMMARY_GATE_STATE REACHED_NOT_PERFORMED` | closed |
+| T-19-87 | 19-13 | Information Disclosure | The collection or run-2 output file, or run-2 test debris, landing on the credential sweep's surface (§ H's failure class) | medium | mitigate | `OUTSIDE_REPO True` | closed |
+| T-19-88 | 19-13 | Tampering | A second run 2 taken but never recorded | medium | accept | accept -- rationale in 19-13-PLAN.md register | closed (accepted risk, plan-time disposition) |
+| T-19-89 | 19-13 | Tampering | `pregate-collect-r2.txt`, `full-suite-r2.txt` and their matching markers written by hand rather than produced by pytest | medium | accept | accept -- rationale in 19-13-PLAN.md register | closed (accepted risk, plan-time disposition) |
+| T-19-90 | 19-13 | Repudiation | Run 2 killed mid-way (memory pressure) and read as a result, or repeated | medium | mitigate | `PRECONDITION_MARKERS_OK` | closed |
+| T-19-91 | 19-13 | Tampering | Protected worktree damaged beyond the ruled removals (T-1-11) | high | mitigate | `git status --porcelain --untracked-files=no` | closed |
 
 *Status: open · closed · open — below high threshold (non-blocking)*
 *Severity: critical > high > medium > low — only open threats at or above workflow.security_block_on count toward threats_open*
@@ -146,6 +191,10 @@ it accepted nothing new.
 | AR-19-07 | T-19-59 | 19-08-PLAN.md register rationale (medium severity): A close-time semantic change reverted in the working tree before § A is measured, leaving no commit | plan-time disposition in 19-08-PLAN.md (not re-accepted by this audit) | 2026-09-13 |
 | AR-19-08 | T-19-60 | 19-08-PLAN.md register rationale (high severity): An assertion gutted behind a surviving node ID, with its removed lines classified as a widening | plan-time disposition in 19-08-PLAN.md; kept by developer selection "Keep accept", relayed via the orchestrator's AskUserQuestion | 2026-09-14 |
 | AR-19-09 | T-19-61 | 19-09-PLAN.md register rationale (medium severity): A `full-suite.txt` and matching § H markers written or edited by hand rather than produced by the run | plan-time disposition in 19-09-PLAN.md (not re-accepted by this audit) | 2026-09-13 |
+| AR-19-10 | T-19-67 | 19-10-PLAN.md register rationale (medium severity): A case recorded as observed RED without a pre-fix run | plan-time disposition in 19-10-PLAN.md (not re-accepted by this audit) | 2026-09-15 |
+| AR-19-11 | T-19-79 | 19-12-PLAN.md register rationale (medium severity): A gate output file and matching § J markers written by hand rather than produced by pytest | plan-time disposition in 19-12-PLAN.md (not re-accepted by this audit) | 2026-09-15 |
+| AR-19-12 | T-19-88 | 19-13-PLAN.md register rationale (medium severity): A second run 2 taken but never recorded | plan-time disposition in 19-13-PLAN.md (not re-accepted by this audit) | 2026-09-15 |
+| AR-19-13 | T-19-89 | 19-13-PLAN.md register rationale (medium severity): `pregate-collect-r2.txt`, `full-suite-r2.txt` and their matching markers written by hand rather than produced by pytest | plan-time disposition in 19-13-PLAN.md (not re-accepted by this audit) | 2026-09-15 |
 
 *Accepted risks do not resurface in future audit runs.*
 
@@ -156,7 +205,27 @@ it accepted nothing new.
 `19-REVIEW.md` WR-01 (the `no_contact` entry hardcodes `measured_status: MATCH`), WR-02 (a missing schema
 file raises an unhandled `FileNotFoundError` past the governed exit codes) and IN-01 (duplicated filename
 constants) map to no register row. They are recorded here for the developer; this audit verified existing
-rows and did not add new ones.
+rows and did not add new ones. The 2026-09-15 re-audit re-confirmed all three unaddressed (out of scope
+for 19-10..19-13).
+
+`19-REVIEW-GAPCLOSURE.md` (`aaeb39417c`, `GC-` prefix) adds findings that map to no register row:
+
+- **GC-WR-01** -- the resolved-path confinement compares case-insensitively on Windows, so a junction under
+  `generated/demo/` into a case-variant `generated/DEMO` in a case-sensitive directory escapes it. Reproduced
+  by the orchestrator (`RESOLVED 'CASE-SIBLING'`). A residual against T-19-35 / T-19-70.
+- **GC-WR-02** -- a symlink cycle makes `Path.resolve()` raise `RuntimeError`, which escapes
+  `resolve_citation` as a traceback instead of exit 6. Fails closed (nothing written). Reproduced by the
+  orchestrator.
+- **GC-WR-03** -- nulls nested below the declared pointers of the schema-less `evaluator_code_manifest` are
+  accepted; `size_bytes: null` returns a silent `MATCH` from `compare_manifest_to_tree`. A residual against
+  T-19-38 / T-19-39, beside the out-of-scope `file_count: 11.0` and `file_count: true` findings.
+- GC-IN-01..GC-IN-04 -- informational (NTFS alternate data stream via `:`, check-then-use path objects,
+  M19-36's killer message, pre-existing unconstrained schema sub-objects).
+
+Developer selections of 2026-09-15 (`19-CHECKPOINT-GAPCLOSURE-REVIEW.md`, the orchestrator's own
+`AskUserQuestion`): GC-WR-01/02 "Carry as disclosed debt (Recommended)"; GC-WR-03 "Carry as disclosed debt
+(Recommended)"; T-19-35 severity "Keep low (Recommended)". Carried debt is not an accepted risk and is not
+entered in the Accepted Risks Log.
 
 ---
 
@@ -165,6 +234,7 @@ rows and did not add new ones.
 | Audit Date | Threats Total | Closed | Open | Run By |
 |------------|---------------|--------|------|--------|
 | 2026-09-14 | 61 | 58 | 3 (2 blocking: T-19-38, T-19-39; 1 non-blocking: T-19-35) | gsd-security-auditor (sonnet), full register read; orchestrator pre-audit resolved all 87 named-check references and reproduced CR-01 and CR-02 |
+| 2026-09-15 | 91 | 91 | 0 | gsd-security-auditor (sonnet), gap-closure re-audit (`## SECURED`): 33 rows audited (T-19-35/38/39 re-audited, T-19-62..T-19-91 new; 46 + 37 targeted tests re-run live, all green; plans' record verifies re-run); closed rows whose tests live in the three changed test files spot-checked, no regression; orchestrator reproduced both fixes and GC-WR-01/02 |
 
 ---
 
@@ -172,7 +242,8 @@ rows and did not add new ones.
 
 - [x] All threats have a disposition (mitigate / accept / transfer)
 - [x] Accepted risks documented in Accepted Risks Log
-- [ ] `threats_open: 0` confirmed -- not confirmed: T-19-38 and T-19-39 are open at `high`
-- [ ] `status: verified` set in frontmatter -- not set: `status: blocked`
+- [x] `threats_open: 0` confirmed -- re-audit 2026-09-15, 91 of 91 closed
+- [x] `status: verified` set in frontmatter
 
-**Approval:** pending -- blocked. Requires a gap-closure fix or a developer-authored `accept`; no agent approves this sign-off.
+**Approval:** pending -- developer. The blocking threats were closed by the authorized gap-closure fix, not by
+acceptance; GC-WR-01..03 are carried as disclosed debt by developer selection. No agent approves this sign-off.

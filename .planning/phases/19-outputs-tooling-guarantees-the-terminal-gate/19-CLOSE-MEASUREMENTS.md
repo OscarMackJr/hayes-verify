@@ -479,3 +479,174 @@ Selected, verbatim: **`None should be running`**
 `.pytest-temp-18` and `.pytest-temp-19` — no other name, and nothing beyond what the two
 selections above say. No python process is to be left running for the run. This section is
 committed before Task 3 touches any directory, so history shows the ruling precedes the removal.
+
+## G. Removal and post-check
+
+**Per-name checks, before removal.** For each name § F approved, and only those names: the name
+matches `^\.pytest-temp-[A-Za-z0-9_-]+$`, `git ls-files -- <name>` prints nothing, and the name
+appears in § E's stray list.
+
+```
+$ echo ".pytest-temp-18" | grep -E '^\.pytest-temp-[A-Za-z0-9_-]+$' && echo "PATTERN OK"
+.pytest-temp-18
+PATTERN OK
+$ git ls-files -- .pytest-temp-18 | head -1
+(empty)
+```
+`.pytest-temp-18` is in § E's stray list. All three checks pass.
+
+```
+$ echo ".pytest-temp-19" | grep -E '^\.pytest-temp-[A-Za-z0-9_-]+$' && echo "PATTERN OK"
+.pytest-temp-19
+PATTERN OK
+$ git ls-files -- .pytest-temp-19 | head -1
+(empty)
+```
+`.pytest-temp-19` is in § E's stray list. All three checks pass.
+
+**Removal commands, verbatim:**
+
+```
+$ rm -rf -- "/c/temp/standars/hayes-verify/.pytest-temp-18"; echo "EXIT=$?"
+EXIT=0
+$ rm -rf -- "/c/temp/standars/hayes-verify/.pytest-temp-19"; echo "EXIT=$?"
+EXIT=0
+```
+
+**Post-removal listing and process check, re-run verbatim:**
+
+```
+$ ls -d /c/temp/standars/hayes-verify/.pytest-temp* 2>/dev/null; echo "EXIT=$?"
+/c/temp/standars/hayes-verify/.pytest-temp
+EXIT=0
+$ tasklist //FI "IMAGENAME eq python.exe" //NH; echo "EXIT=$?"
+INFO: No tasks are running which match the specified criteria.
+EXIT=0
+$ tasklist | grep -ic python
+0
+```
+
+Only the gitignored `.pytest-temp/` remains; no `.pytest-temp-*` stray directory is left. The
+running python process count is 0. The D19-37 precondition — no stray `.pytest-temp-*` directory
+remains and no python process is running — is met. The qualifying run proceeds in § H.
+
+## H. The run
+
+**Obtaining the output path**, a scratch directory outside the repository:
+
+```
+$ S2=$(mktemp -d); cygpath -m "$S2/full-suite.txt"
+C:/Users/OMack/AppData/Local/Temp/tmp.k5v0Zqbcs8/full-suite.txt
+```
+
+**Free RAM measured before starting**, PowerShell:
+
+```
+$ (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1MB
+16.9736938476563
+```
+
+16.97 GB free, above the 8 GB floor. The run was started.
+
+**The single full-suite run (D19-38), started once in the background:**
+
+FULL_SUITE_INVOCATION: ./.venv/Scripts/python.exe -m pytest -q -rf -p tests.aa4_suite_netblock --basetemp=.pytest-temp-19-full > "C:/Users/OMack/AppData/Local/Temp/tmp.k5v0Zqbcs8/full-suite.txt" 2>&1; echo "EXIT=$?" >> "C:/Users/OMack/AppData/Local/Temp/tmp.k5v0Zqbcs8/full-suite.txt"
+FULL_SUITE_OUTPUT_PATH: C:/Users/OMack/AppData/Local/Temp/tmp.k5v0Zqbcs8/full-suite.txt
+
+The output file was polled for its `EXIT=` line (never re-launched) via bounded wait loops well
+under the 600-second no-output watchdog. The record was not edited while the suite ran.
+
+**Pytest's own final summary line, every `FAILED` line, the runtime, and the `EXIT=` line, verbatim:**
+
+FULL_SUITE_SUMMARY: 3 failed, 2432 passed in 776.17s (0:12:56)
+FULL_SUITE_FAILED: FAILED tests/test_aa4_suite_credential_sweep.py::test_no_real_credential_or_key_material_in_the_repository
+FULL_SUITE_FAILED: FAILED tests/test_governance_coverage_phase_fourteen_checkpoint.py::test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries
+FULL_SUITE_FAILED: FAILED tests/test_governance_gate_mutation_kills.py::test_the_mutation_harness_is_not_vacuous_and_restores_every_module
+
+Runtime: 776.17s (0:12:56). `EXIT=1`, read from the output file's own final line, never from a
+piped command's exit code.
+
+### D19-36 comparison
+
+- **Passed:** 2432, against the criterion's floor of at least 1305 — met.
+- **Collected total:** the output file carries no `N tests collected` line (a normal `-q` run, not
+  `--collect-only`, does not print one); the collected total is derived by arithmetic from pytest's
+  own summary line as passed + failed = 2432 + 3 = **2435**, which equals § E's `PREGATE_COLLECTED`
+  prediction of 2435 exactly.
+- **Each `FAILED` node ID against the two accepted-residual IDs:**
+  - `tests/test_governance_coverage_phase_fourteen_checkpoint.py::test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries`
+    — one of the two accepted-residual IDs. Matches.
+  - `tests/test_governance_gate_mutation_kills.py::test_the_mutation_harness_is_not_vacuous_and_restores_every_module`
+    — the other accepted-residual ID. Matches.
+  - `tests/test_aa4_suite_credential_sweep.py::test_no_real_credential_or_key_material_in_the_repository`
+    — **not** one of the two accepted-residual IDs. This is a failure outside the residual: a
+    finding, investigated below, never absorbed into the residual and never fixed by widening
+    anything.
+
+**Finding: a third failure outside the accepted residual.** The credential sweep's own docstring
+(`tests/test_aa4_suite_credential_sweep.py`) states its assertion in two parts: first, that
+`offenders == {}` (no credential/key-material pattern found outside the pinned exclusion set);
+second, that the observed unreadable-path set exactly equals `_PINNED_UNREADABLE_PATHS` (WR-G09,
+an exact accounting, "never a proportional allowance"). The traceback's `>` marker points only at
+the second assertion (`assert skipped_set == pinned_unreadable`); the first assertion
+(`assert offenders == {}`) is shown as already-executed context, not as the failing line — **no
+credential or key material was found.** The failure is purely an unaccounted-for skip: the
+observed unreadable-path set gained 45 new entries not present in `_PINNED_UNREADABLE_PATHS`, all
+of them under `.pytest-temp-19-full/` — the single full-suite run's own mandatory `--basetemp`,
+which this plan's own action text requires to exist and be left un-removed once the run finishes
+(it is recorded, not deleted, later in this section). Zero entries left `_PINNED_UNREADABLE_PATHS`
+("no longer unreadable: []").
+
+**Targeted per-file investigation**, per this task's own instruction, run with
+`--basetemp=.pytest-temp-19` (never re-running the full suite):
+
+```
+$ ./.venv/Scripts/python.exe -m pytest -q -rf -p tests.aa4_suite_netblock tests/test_aa4_suite_credential_sweep.py::test_no_real_credential_or_key_material_in_the_repository --basetemp=.pytest-temp-19; echo "EXIT=$?"
+```
+
+Result: the same failure reproduces in isolation, against the same second assertion, for the same
+reason — `.pytest-temp-19-full/` still exists on disk (this plan does not remove it) and its
+content is what the sweep newly finds unreadable. `offenders == {}` is not the failing assertion
+here either; no credential or key material was found in isolation. This confirms the failure is
+not an artifact of full-suite collection order or of the two directories § F approved for removal
+(`.pytest-temp-18`, `.pytest-temp-19` — both already gone before the run started, per § G); it is
+caused by `.pytest-temp-19-full/`, a directory this plan's own action text requires the run to
+create and requires this section to record as left in place, not removed.
+
+**What this finding is not.** It is not evidence that `.pytest-temp-18`/`.pytest-temp-19`
+survived, were recreated, or were left with unremoved content — § G's post-removal listing already
+confirmed neither remained before the run. It is not a defect in `_scan_surface_collecting_skips`
+or in `_PINNED_UNREADABLE_PATHS` that this plan is positioned to fix: this plan's prohibitions
+forbid widening the credential sweep's allowlist, and `tests/test_aa4_suite_credential_sweep.py`
+is not in this plan's `<files>` list. It is recorded here as a finding for a later plan or the
+human reviewer, exactly as this task's action text requires ("investigate... record what they
+show, and leave the verdict UNMET").
+
+**Verdict.** The verdict is `MET` only when the output file exists and agrees, passed is at least
+1305, the summary reports no errors, and every failed node ID is one of the two accepted-residual
+IDs. The third failed node ID (`test_no_real_credential_or_key_material_in_the_repository`) is not
+one of those two IDs, so the verdict is:
+
+D19_36_VERDICT: UNMET
+
+**Reason:** one failure — the credential sweep's read-accounting assertion — falls outside the two
+accepted-residual node IDs. It is a genuine finding (an unaccounted skip under the run's own
+mandatory basetemp), not a defect in the run, the record, or the removal ruling. It is not added
+to the residual and the credential sweep's allowlist is not widened.
+
+### `.pytest-temp*` after the run
+
+```
+$ ls -d /c/temp/standars/hayes-verify/.pytest-temp* 2>/dev/null; echo "EXIT=$?"
+/c/temp/standars/hayes-verify/.pytest-temp
+/c/temp/standars/hayes-verify/.pytest-temp-19-full
+EXIT=0
+```
+
+`.pytest-temp-19-full/` (the run's own basetemp) and the gitignored `.pytest-temp/` now exist and
+were not removed. The targeted per-file investigation above used `--basetemp=.pytest-temp-19`,
+which pytest did not leave behind as a directory after that single-test run completed (confirmed:
+`.pytest-temp-19` is absent from the listing above). No directory beyond what § F named was ever
+removed; no directory the developer did not name was touched.
+
+NEXT_GATE = HUMAN_DEMO_0_RECONCILIATION_REVIEW is reached and not performed; no outcome of it is recorded here.

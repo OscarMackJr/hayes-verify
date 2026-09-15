@@ -213,49 +213,49 @@ tempting to cross:
 
 | Requirement | Phase | Status |
 |---|---|---|
-| RECON-01 | TBD | Pending |
-| RECON-02 | TBD | Pending |
-| RECON-03 | TBD | Pending |
-| RECON-04 | TBD | Pending |
-| CONTRACT-01 | TBD | Pending |
-| CONTRACT-02 | TBD | Pending |
-| CONTRACT-03 | TBD | Pending |
-| CONTRACT-04 | TBD | Pending |
-| CONTRACT-05 | TBD | Pending |
-| RESULT-01 | TBD | Pending |
-| RESULT-02 | TBD | Pending |
-| RESULT-03 | TBD | Pending |
-| RESULT-04 | TBD | Pending |
-| RESULT-05 | TBD | Pending |
-| APPLIC-01 | TBD | Pending |
-| APPLIC-02 | TBD | Pending |
-| APPLIC-03 | TBD | Pending |
-| PROFILE-01 | TBD | Pending |
-| PROFILE-02 | TBD | Pending |
-| PROFILE-03 | TBD | Pending |
-| PROFILE-04 | TBD | Pending |
-| TARGET-01 | TBD | Pending |
-| TARGET-02 | TBD | Pending |
-| ACQUIRE-01 | TBD | Pending |
-| ACQUIRE-02 | TBD | Pending |
-| ACQUIRE-03 | TBD | Pending |
-| ACQUIRE-04 | TBD | Pending |
-| EVALUATE-01 | TBD | Pending |
-| EVALUATE-02 | TBD | Pending |
-| EVALUATE-03 | TBD | Pending |
-| PACKAGE-01 | TBD | Pending |
-| PACKAGE-02 | TBD | Pending |
-| PACKAGE-03 | TBD | Pending |
-| ENTRY-01 | TBD | Pending |
-| ENTRY-02 | TBD | Pending |
-| CERTIFY-01 | TBD | Pending |
-| CERTIFY-02 | TBD | Pending |
-| CERTIFY-03 | TBD | Pending |
+| RECON-01 | Phase 20 | Pending |
+| RECON-02 | Phase 20 | Pending |
+| RECON-03 | Phase 20 | Pending |
+| RECON-04 | Phase 20 | Pending |
+| CONTRACT-01 | Phase 21 | Pending |
+| CONTRACT-02 | Phase 21 | Pending |
+| CONTRACT-03 | Phase 21 | Pending |
+| CONTRACT-04 | Phase 21 | Pending |
+| CONTRACT-05 | Phase 21 | Pending |
+| RESULT-01 | Phase 21 | Pending |
+| RESULT-02 | Phase 21 | Pending |
+| RESULT-03 | Phase 21 | Pending |
+| RESULT-04 | Phase 21 | Pending |
+| RESULT-05 | Phase 21 | Pending |
+| APPLIC-01 | Phase 22 | Pending |
+| APPLIC-02 | Phase 22 | Pending |
+| APPLIC-03 | Phase 22 | Pending |
+| PROFILE-01 | Phase 23 | Pending |
+| PROFILE-02 | Phase 23 | Pending |
+| PROFILE-03 | Phase 23 | Pending |
+| PROFILE-04 | Phase 23 | Pending |
+| TARGET-01 | Phase 24 | Pending |
+| TARGET-02 | Phase 24 | Pending |
+| ACQUIRE-01 | Phase 24 | Pending |
+| ACQUIRE-02 | Phase 24 | Pending |
+| ACQUIRE-03 | Phase 24 | Pending |
+| ACQUIRE-04 | Phase 24 | Pending |
+| EVALUATE-01 | Phase 25 | Pending |
+| EVALUATE-02 | Phase 25 | Pending |
+| EVALUATE-03 | Phase 25 | Pending |
+| PACKAGE-01 | Phase 26 | Pending |
+| PACKAGE-02 | Phase 26 | Pending |
+| PACKAGE-03 | Phase 26 | Pending |
+| ENTRY-01 | Phase 26 | Pending |
+| ENTRY-02 | Phase 26 | Pending |
+| CERTIFY-01 | Phase 27 | Pending |
+| CERTIFY-02 | Phase 27 | Pending |
+| CERTIFY-03 | Phase 27 | Pending |
 
 **Coverage:**
 - v4.0 requirements: 38 total
-- Mapped to phases: 0 (filled when the roadmap is created)
-- Unmapped: 38
+- Mapped to phases: 38
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-09-15*

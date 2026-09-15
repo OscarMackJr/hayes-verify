@@ -2,14 +2,14 @@
 gsd_state_version: "1.0"
 milestone: v4.0
 milestone_name: DEMO-1A — External Repository Assessment MVP: Build & Certification
-status: planning
-stopped_at: v4.0 DEMO-1A started 2026-09-15 under the developer start rulings (.planning/v4.0-MILESTONE-START-RULINGS.md) -- research first, then requirements and roadmap. Fixtures only; ends at the human review gate; DEMO-1B is v4.1 and not opened.
-last_updated: "2026-09-15T17:51:48.000Z"
+status: ready-to-discuss
+stopped_at: v4.0 DEMO-1A roadmap approved by the developer 2026-09-15 -- 8 phases (20-27), 38 of 38 requirements mapped; next /gsd-discuss-phase 20 (read-only reconciliation of origin/main). Fixtures only; DEMO-1B is v4.1 and not opened.
+last_updated: "2026-09-15T18:58:07.000Z"
 last_activity: 2026-09-15
-last_activity_desc: Milestone v4.0 (DEMO-1A) started; defining requirements, research first
+last_activity_desc: v4.0 requirements defined (38) and roadmap approved (Phases 20-27)
 state_head: 7e4f2ccb7d33b4c46ae7bdbc77cc8a7c7c13b277
 progress:
-  total_phases: 0
+  total_phases: 8
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
@@ -36,10 +36,10 @@ developer names the target, its SHA and owner approval and issues a single-use a
 
 ## Current Position
 
-Phase: Not started (defining requirements)
+Phase: 20 (Read-Only Reconciliation of origin/main) — Not started; v4.0 spans Phases 20-27
 Plan: —
-Status: Defining requirements (research first, by developer selection)
-Last activity: 2026-09-15 — Milestone v4.0 (DEMO-1A) started
+Status: Roadmap approved; ready to discuss Phase 20
+Last activity: 2026-09-15 — v4.0 requirements defined (38 across 11 categories) and roadmap approved by the developer (8 phases)
 
 *v3.0 position record, retained below as written:*
 
@@ -729,6 +729,39 @@ Completed above with commits `047e17c116` and `f93b11cec3`. Neither SUMMARY carr
 frontmatter field, which is the field the scanner reads. Known deferred items at close: **0**.
 
 ## Session Continuity
+
+**v4.0 requirements and roadmap, 2026-09-15.** Everything below was committed by explicit path; the
+rulings are verbatim in `.planning/v4.0-MILESTONE-START-RULINGS.md`.
+
+- **Research.** Four read-only researchers and a synthesizer wrote `.planning/research/`. Six orchestrator
+  corrections were measured and applied. The most important: public `origin/main` (`ee9aa25545`, 83 commits
+  outside this branch's history) carries a synthetic-only WS1-WS10 onboarding MVP.
+- **Q7:** "Reconcile it read-only first (Recommended)".
+- **Q8:** "Disclose as scope limit (Recommended)". DEMO-0 stays accepted and unchanged.
+- **Q9:** all four result rules.
+- **Q10:** "Identical except declared fields (Recommended)".
+- **Q11:** "Golden tracked, runs ignored (Recommended)".
+- **Q12:** "Re-measure, you confirm (Recommended)".
+- **Q13 and Q14:** "Yes, write them" and "No, it's covered". Result: 38 requirements across RECON, CONTRACT,
+  RESULT, APPLIC, PROFILE, TARGET, ACQUIRE, EVALUATE, PACKAGE, ENTRY and CERTIFY.
+- **Q15:** "Approve", given for the roadmap.
+
+**The roadmap.**
+
+- It has 8 phases: 20 origin/main reconciliation, 21 contracts plus the blocking review gate, 22 EMS
+  applicability, 23 the profile plus its approval gate, 24 target and fixture acquisition, 25 collectors and
+  evaluators, 26 the package and entry point, 27 certification plus the closing gate.
+- **How it was written.** The gsd-roadmapper wrote it with byte-exact insertions; it made no commit and ran no
+  `roadmap.*`, `state.*` or `phase.*` helper.
+- **How it was checked.** The orchestrator audited it against pre-snapshots:
+  - All 995 pre-existing ROADMAP lines survive byte-identical and in order, and 248 CRLF lines were inserted.
+  - The three bare-LF lines are preserved, now at lines 71, 1172 and 1173.
+  - REQUIREMENTS.md changed only in its traceability and coverage lines, and stays LF.
+- **Hand-edited here.** This file was edited by hand: `total_phases` is set to 8 and `total_plans` stays 0 until
+  planning. No phase directories exist yet.
+
+**Next.** Run `/gsd-discuss-phase 20`. It must use git read verbs only against `origin/main`, with no merge,
+checkout, fetch or cherry-pick.
 
 **Milestone v4.0 (DEMO-1A) started 2026-09-15.** It was started by the developer's
 `/gsd-new-milestone 4.0 DEMO-1`, after v3.0 closed at `c197a6f3f2`. The developer's DEMO-1 charter

@@ -6,6 +6,7 @@
 - ✅ **v2.0 — Portfolio Convergence** — Phases 7–9 (shipped 2026-09-03)
 - ✅ **v2.1 — Maintenance/Cleanup** — Phases 10–14 (shipped 2026-09-09)
 - ✅ **v3.0 — DEMO-0: Current Authority and Supported-Control Reconciliation** — Phases 15–19 (shipped 2026-09-15)
+- 🚧 **v4.0 — DEMO-1A: External Repository Assessment MVP, Build & Certification** — Phases 20–27 (in progress)
 
 Full detail: [`milestones/v1.0-ROADMAP.md`](./milestones/v1.0-ROADMAP.md) ·
 [`milestones/v2.0-ROADMAP.md`](./milestones/v2.0-ROADMAP.md) ·
@@ -104,6 +105,45 @@ requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md). `DEMO_0_STATUS = BLOCKED
   populated from measured values, the reconciliation tooling proven deterministic and fail-closed,
   and the terminal state recorded honestly at the human review gate
 
+### 🚧 v4.0 — DEMO-1A: External Repository Assessment MVP, Build & Certification (Phases 20–27, in progress)
+
+**Milestone Goal:** Build and certify, on fixtures only, the first complete and repeatable EMS/Hayes
+assessment transaction for a repository outside the EMS/Hayes development and certification
+baseline — target contract through EMS classification, a developer-approved supported-control
+profile, fixture acquisition, deterministic evaluation, and a sealed assessment package — and stop
+at the human review gate that alone can open DEMO-1B (v4.1, not opened here). Every success
+criterion is checkable by fixture test, code inspection or written record (CLAUDE.md § Scope); no
+live GitHub access, external target, merge, or write to `../ems` is authorized in any v4.0 phase.
+Governing charter and rulings: `.planning/v4.0-MILESTONE-START-RULINGS.md`; requirements at
+[`REQUIREMENTS.md`](./REQUIREMENTS.md). As in v3.0, concurrent pytest is unsafe in this tree —
+`addopts = "--basetemp=.pytest-temp"` is a fixed path shared across sessions — so plans within a
+phase execute in sequential waves, never parallel, the same discipline Phases 15–19 used.
+
+- [ ] **Phase 20: Read-Only Reconciliation of origin/main** - Every charter-relevant `origin/main`
+  artifact is classified for reuse against the DEMO-1 charter by reading committed objects only,
+  before any DEMO-1A contract is frozen
+- [ ] **Phase 21: Contracts & the Contracts Review Gate** - The target, profile and
+  assessment-package contracts and the four hard result rules are frozen and put to the developer
+  at a blocking checkpoint before any implementation phase begins
+- [ ] **Phase 22: EMS Classification & Applicability Resolution** - Repository classification and
+  effective applicability resolve only from the developer-confirmed EMS commit, never defaulting to
+  supported or not-applicable
+- [ ] **Phase 23: Supported-Control Profile & Its Approval Gate** - A bounded candidate profile is
+  proposed, EMS-side gaps are written as requests rather than set by Hayes, and only a
+  developer-approved profile can be consumed downstream
+- [ ] **Phase 24: Target Resolution & Fixture Acquisition** - A read-only resolver verifies fixture
+  repository identity at read time, and evidence is acquired read-only with provenance recomputed
+  rather than trusted, for exactly the approved profile's evidence-source classes
+- [ ] **Phase 25: Deterministic Collectors & Evaluators** - Collectors and evaluators run
+  deterministically over the approved profile, consuming evidence only through the acquisition
+  seam, fail-closed on every evidence-quality condition
+- [ ] **Phase 26: Assessment Package & Orchestration Entry Point** - A schema-valid assessment
+  package is sealed atomically, and one stable orchestration entry point runs the transaction with
+  machine-readable JSON output and proven deterministic replay
+- [ ] **Phase 27: Certification & the Closing Review Gate** - The DEMO-1A certification package and
+  the review-gate packet are prepared, and v4.0 stops at the human review gate, reached and not
+  performed until the developer rules
+
 ### 📋 Deferred — not yet planned
 
 - **D9-01..03 — One-Run Request Package.** Assemble the artifact set a fresh one-run authorization
@@ -126,6 +166,14 @@ requirements at [`REQUIREMENTS.md`](./REQUIREMENTS.md). `DEMO_0_STATUS = BLOCKED
   external pilot, and release baseline. Deferred behind DEMO-0's own reconciliation and behind the
   human review gate this milestone reaches and does not perform —
   `NEXT_GATE = HUMAN_DEMO_0_RECONCILIATION_REVIEW`. See `REQUIREMENTS.md` § Future Requirements.
+- **DEMO-1B — One-Run Acceptance (v4.1).** Not opened; opens only after the v4.0 review gate,
+  where the developer names the target repository, its exact commit SHA and owner approval, and
+  issues the single-use authorization. Bounds: live read-only GitHub API acquisition against that
+  exact repository, SHA, supported-control profile and evidence-source classes; a local,
+  non-promoted assessment package; single-use authorization, consumed once; and DEMO-1 acceptance
+  certification — the developer's ruling that the run package meets the charter's acceptance
+  criterion, not a compliance conclusion about the target. See `REQUIREMENTS.md` § Future
+  Requirements.
 
 ## Phase Details
 
@@ -914,6 +962,195 @@ Plans:
 - [x] 19-12-PLAN.md -- G4: Phase 17 close re-runs, fresh-build comparison and the recorded DEMO-0 gate (gap wave 3)
 - [x] 19-13-PLAN.md -- G3: run 2 pre-registration, blocking developer removal checkpoint, the single qualifying full-suite run reconciled against D19-36 (gap wave 4)
 
+### Phase 20: Read-Only Reconciliation of origin/main
+**Goal**: Every charter-relevant `origin/main` (`ee9aa25545`) artifact -- the WS1-WS10 onboarding
+modules, their tests and schemas, the evaluator registry and families, `aa4_live_evaluator.py`, and
+the AA4 authority records -- is classified for reuse against the DEMO-1 charter by reading committed
+objects only, before any DEMO-1A contract is frozen.
+**Depends on**: Phase 19 (the last phase of the prior milestone; this is the first v4.0 phase and has
+no dependency within v4.0 itself)
+**Requirements**: RECON-01, RECON-02, RECON-03, RECON-04
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. A written reconciliation record classifies every charter-relevant `origin/main` artifact -- the
+     WS1-WS10 onboarding modules, their tests and schemas, the evaluator registry and families,
+     `aa4_live_evaluator.py`, and the AA4 authority records -- as reuse, adapt, reference-only or
+     not-relevant, each row citing the commit, path and blob it read.
+  2. A named check proves the reconciliation read committed objects only -- no merge, checkout,
+     fetch, cherry-pick or push occurred, and this branch's history contains no `origin/main`-only
+     commit.
+  3. Anything the reconciliation marks for adoption lands as new files on this branch, each carrying
+     source provenance (commit, path, blob) and its own test; `origin/main`'s 46/34 capability
+     figures, measured against the `CANDIDATE_FROZEN` v1.10 registry, are recorded as
+     non-authoritative, beside DEMO-0's 0 of 80 and never as a correction of it.
+  4. The reconciliation record discloses DEMO-0's single-branch scope limitation, and a check proves
+     every committed DEMO-0 artifact under `generated/demo/` and `docs/demo/` is byte-unchanged.
+**Plans**: TBD
+
+### Phase 21: Contracts & the Contracts Review Gate
+**Goal**: The target-contract, supported-control-profile and assessment-package schemas -- including
+the four hard result rules -- are written, every open contract decision is resolved rather than
+silently defaulted, and the whole set is put to the developer at a blocking checkpoint; no
+implementation phase begins before the developer's ruling is recorded verbatim.
+**Depends on**: Phase 20 (the reconciliation's adoption and origin/main-reuse findings are an input
+the contracts decision record must resolve before the contracts are frozen)
+**Requirements**: CONTRACT-01, CONTRACT-02, CONTRACT-03, CONTRACT-04, CONTRACT-05, RESULT-01,
+RESULT-02, RESULT-03, RESULT-04, RESULT-05
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. A target-contract schema binds repository identity to an exact 40-hex commit SHA and rejects
+     branch names, tags and short SHAs, with a negative control observed firing for each rejected
+     shape.
+  2. A versioned supported-control profile schema carries the EMS commit pin, exact control IDs and
+     versions, per-control evidence-source classes and collector/evaluator binding, expected
+     unsupported/human-review behaviour, and a dated human-approval record without which the profile
+     cannot be consumed.
+  3. An assessment-package schema carries the run manifest, target and authority bindings, evidence
+     records, per-control results with rationale, provenance, and unresolved/human-review conditions
+     and known limitations, with a run identity distinct from the target identity; the same schema
+     enforces all four result rules by construction -- a closed outcome enum with no default branch
+     (RESULT-01), rejection of an evaluated PASS or FAIL citing zero evidence records (RESULT-02), a
+     distinct never-success-shaped terminal status for a run where no control resolves (RESULT-03), a
+     distinct authority-gap outcome for missing or conflicting evidence authority (RESULT-04), and no
+     aggregate score, grade or percentage field (RESULT-05) -- each proven by its own named negative
+     control.
+  4. A contracts decision record proposes, and silently defaults none of: the re-measured `../ems`
+     commit pin (branch, tag, dirty count), the fixture source marker, the volatile-field allowlist,
+     the golden and ignored package locations with their sweep coverage, and whether any frozen Wave
+     2D `contracts/` bundle is referenced.
+  5. A blocking human checkpoint puts the three contracts, the result-rule enforcement, and the
+     decision record to the developer; a check proves no phase after this one (Phase 22 onward) has
+     any artifact predating the recorded ruling, and the checkpoint is never auto-approved or
+     satisfied by agent-authored text.
+**Plans**: TBD
+
+### Phase 22: EMS Classification & Applicability Resolution
+**Goal**: Repository classification and effective applicability for a declared fixture target resolve
+only from the developer-confirmed EMS commit's committed objects, cite the rule sources they were
+derived from, and never default to a supported or not-applicable outcome on missing or unresolvable
+input.
+**Depends on**: Phase 20 (adopts whatever applicability code the reconciliation classified reusable),
+Phase 21 (the developer's contracts-review ruling, including the target-contract shape and any
+`origin/main`-reuse decision, must be recorded before this implementation phase begins)
+**Requirements**: APPLIC-01, APPLIC-02, APPLIC-03
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. Repository classification and effective applicability for a declared fixture target resolve only
+     from the developer-confirmed EMS commit's committed objects; candidate and working-tree EMS
+     files are never admitted as authority, enforced through AUTH-02's existing source classifier
+     rather than a reimplementation.
+  2. A named test proves unknown or unresolvable classification or applicability never falls through
+     to `NOT_APPLICABLE` or to supported.
+  3. Every resolved applicability cites the EMS rule sources it was derived from.
+**Plans**: TBD
+
+### Phase 23: Supported-Control Profile & Its Approval Gate
+**Goal**: A bounded candidate supported-control profile is derived per control from the
+developer-confirmed EMS pin, every EMS-side authority gap is written as a request rather than set by
+Hayes, and only a developer-approved profile can be consumed by any later phase.
+**Depends on**: Phase 21 (the profile schema and EMS pin), Phase 22 (the applicability resolver feeds
+the profile's condition 2)
+**Requirements**: PROFILE-01, PROFILE-02, PROFILE-03, PROFILE-04
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. The ten DEMO-0 eligibility conditions are re-derived per control against the developer-confirmed
+     EMS pin, producing a per-control condition map that uses DEMO-0's matrix only as a cross-check,
+     never as authority.
+  2. A bounded candidate profile, naming the failing conditions of every excluded control, is put to
+     the developer at a human checkpoint; a check proves only a developer-approved profile can be
+     consumed by Phase 24 onward, and the checkpoint is never auto-approved.
+  3. Every EMS-side authority gap blocking a candidate control is written as a request to EMS
+     governance naming the control, the condition, the missing authority and the evidence, and a
+     named check proves Hayes writes nothing to `../ems`.
+  4. A control in the approved scope whose authority does not arrive resolves `UNSUPPORTED` or
+     `HUMAN_REVIEW` in every run, proven never inferred by a named test.
+**Plans**: TBD
+
+### Phase 24: Target Resolution & Fixture Acquisition
+**Goal**: A read-only resolver verifies a fixture repository's declared identity against the
+contracted SHA at read time, and repository and platform evidence for exactly the approved profile's
+evidence-source classes is acquired read-only, with provenance recomputed rather than trusted and no
+network call possible.
+**Depends on**: Phase 21 (target contract and provenance rules), Phase 23 (the approved profile names
+the evidence-source classes to acquire)
+**Requirements**: TARGET-01, TARGET-02, ACQUIRE-01, ACQUIRE-02, ACQUIRE-03, ACQUIRE-04
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. A read-only target resolver verifies at read time that a fixture repository's declared identity
+     resolves to exactly the contracted SHA; a moved ref, short SHA, substituted repository or
+     missing object is each a governed stop.
+  2. The resolver uses its own verb allowlist, and a named check proves the three existing pinned
+     allowlists (`aa4_git_object_provider.py`, `stream_git_object_provider.py`,
+     `demo0_git_reader.py`) stay byte-unchanged.
+  3. Repository evidence is acquired read-only from fixture repositories at the contracted SHA, for
+     exactly the evidence-source classes the approved profile names, and platform evidence comes only
+     from authored, recorded fixture responses behind a transport-agnostic provider seam; an
+     import-closure check and the network block prove no network call is possible.
+  4. Every evidence record carries provenance (source, method, time, digest) with the fixture source
+     marker; digests are recomputed rather than trusted, and a package containing unmarked evidence is
+     refused.
+  5. A named test proves the credential sweep covers every new fixture directory and that recorded
+     fixtures contain no credential or token material.
+**Plans**: TBD
+
+### Phase 25: Deterministic Collectors & Evaluators
+**Goal**: Collectors and evaluators run deterministically over the approved profile's controls,
+consuming evidence only through Phase 24's provider seam, and every governed evidence-quality outcome
+is fail-closed and proven RED-first rather than assumed.
+**Depends on**: Phase 23 (the approved profile), Phase 24 (ACQUIRE-02's acquisition seam is the only
+evidence source consumed)
+**Requirements**: EVALUATE-01, EVALUATE-02, EVALUATE-03
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. Collectors and evaluators run deterministically over the approved profile's controls, consuming
+     evidence only through the provider seam Phase 24 built.
+  2. Missing, unsupported, conflicting and insufficient evidence each yield their own governed
+     outcome; each is proven by a fixture observed RED against the defect before its test is trusted,
+     and a named check proves none raises uncaught.
+  3. Every per-control result carries machine-readable rationale citing the evidence-record IDs and
+     eligibility conditions behind it.
+**Plans**: TBD
+
+### Phase 26: Assessment Package & Orchestration Entry Point
+**Goal**: A schema-valid assessment package is sealed atomically under a confined root, with the
+package-writer defect classes closed by test, and one stable orchestration entry point runs the whole
+transaction with machine-readable JSON output and proven deterministic replay.
+**Depends on**: Phase 21 (the package schema, volatile-field allowlist and storage decision), Phase 25
+(the evaluator results the package seals)
+**Requirements**: PACKAGE-01, PACKAGE-02, PACKAGE-03, ENTRY-01, ENTRY-02
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. The package writer seals a schema-valid package atomically under a confined root; named tests
+     prove it refuses path traversal, a case-variant junction escape (closing the GC-WR-01 pattern for
+     this new writer) and a symlink cycle.
+  2. Fixture-run packages write under the gitignored `evidence/demo1a_runs/` root; one golden package
+     per fixture scenario is committed under a non-ignored fixtures path, and a named test proves the
+     credential sweep covers that golden directory.
+  3. Two runs over unchanged fixtures produce byte-identical canonical JSON except fields on an
+     exactly pinned, non-vacuous volatile allowlist, with the named test including an unsorted-order
+     RED leg.
+  4. One stable orchestration entry point runs the transaction from target contract through sealed
+     package and emits machine-readable JSON, and a check proves `src/hayes_verify/cli.py` and
+     `src/hayes_verify/orchestration.py` stay byte-unchanged.
+  5. The entry point replays a sealed package's manifest and reproduces its results under PACKAGE-03's
+     byte-identity rule.
+**Plans**: TBD
+
+### Phase 27: Certification & the Closing Review Gate
+**Goal**: A DEMO-1A certification package records the verified build, a review-gate packet names every
+decision the developer must rule on to open DEMO-1B, and v4.0 stops at that human review gate --
+reached and not performed until the developer rules, never agent-approved.
+**Depends on**: Phase 20 (the reconciliation record), Phase 23 (the approved profile), Phase 26 (the
+golden packages and replay proof)
+**Requirements**: CERTIFY-01, CERTIFY-02, CERTIFY-03
+**Success Criteria** (checkable by fixture test, code inspection, or written record):
+  1. A DEMO-1A certification package records the verified build: the contracts, the approved profile,
+     the fixture scenarios, the golden packages, the replay proof, the carried debt and the known
+     limitations.
+  2. A review-gate packet names every decision needed to open DEMO-1B -- target repository, exact
+     commit SHA, owner approval, exact supported-control profile, evidence-source classes,
+     single-use authorization, and any CLAUDE.md amendment; agents prepare the packet and do not rule
+     on it, the gate is recorded as reached and not performed until the developer rules, and it is
+     never auto-approved regardless of `workflow.auto_advance`.
+  3. A full-suite measurement shows the suite no smaller and no less green than the v3.0 close (19-13
+     run 2: 2481 passed, with only the two D2 accepted-residual failures), and a written record
+     confirms no existing test was relaxed or deleted, no DEMO-0 artifact changed, and
+     `pyproject.toml` is byte-unchanged.
+**Plans**: TBD
+
 ## Progress
 
 **Execution Order:**
@@ -940,6 +1177,14 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 17. Execution Path & External Target Reconciliation | v3.0 | 6/6 | Complete | 2026-09-12 |
 | 18. AA4 Reuse & Runtime Gap Classification | v3.0 | 9/9 | Complete | 2026-09-13 |
 | 19. Outputs, Tooling Guarantees & the Terminal Gate | v3.0 | 13/13 | Complete | 2026-09-15 |
+| 20. Read-Only Reconciliation of origin/main | v4.0 | 0/TBD | Not started | - |
+| 21. Contracts & the Contracts Review Gate | v4.0 | 0/TBD | Not started | - |
+| 22. EMS Classification & Applicability Resolution | v4.0 | 0/TBD | Not started | - |
+| 23. Supported-Control Profile & Its Approval Gate | v4.0 | 0/TBD | Not started | - |
+| 24. Target Resolution & Fixture Acquisition | v4.0 | 0/TBD | Not started | - |
+| 25. Deterministic Collectors & Evaluators | v4.0 | 0/TBD | Not started | - |
+| 26. Assessment Package & Orchestration Entry Point | v4.0 | 0/TBD | Not started | - |
+| 27. Certification & the Closing Review Gate | v4.0 | 0/TBD | Not started | - |
 
 **v1.0 shipped:** 6 phases · 53 plans · 114 tasks · 33/33 requirements · suite 765 passed.
 Tagged `v1.0` (as shipped) and `v1.0.1` (post-lane-wave, suite 778).
@@ -954,6 +1199,9 @@ maintenance milestone above. Tagged `v2.0`.
 
 **v3.0 in progress:** 5 phases roadmapped (15–19) · 23/23 requirements mapped, 0 verified. Not yet
 planned — run `/gsd:plan-phase 15` to begin.
+
+**v4.0 in progress:** 8 phases roadmapped (20–27) · 38/38 requirements mapped, 0 verified. Not yet
+planned — run `/gsd:plan-phase 20` to begin.
 
 ## Standing Scope Constraint
 

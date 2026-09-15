@@ -410,3 +410,37 @@ reader's allowlist".
     byte-unchanged tests already shell out to git from tests.
   - The option this ruling did not choose is not re-offered by planning agents; a later change needs
     a fresh developer ruling.
+
+---
+
+## Addendum 2026-09-15 (plan-check) -- D20-18: the scope of D20-17, as adjudicated
+
+**What raised it.** The `gsd-plan-checker` gate over the ten Phase 20 plans returned exactly one
+BLOCKER (`context_compliance`, plan 20-04 Task 1): `src/hayes_verify/demo1a_adoption_manifest.py`
+exports `git_blob_id(data: bytes) -> str`, a pure-Python SHA-1 over `blob <len>\0` plus the bytes.
+The checker read D20-17's "no `hash-object` helper module is created in shipped code" as forbidding
+any shipped computation of a git blob id, whatever the mechanism.
+
+**Orchestrator verification (agent inference, recorded as such).** The function runs no git
+subprocess and adds no git verb. It is applied to `demo1a_`-namespace files only, to detect a file
+whose normalised bytes equal an origin population blob with no manifest entry
+(`UNREGISTERED_BYTE_COPY_OF_ORIGIN_BLOB`, RECON-03's adoption gate). It is never applied to an
+untracked origin twin and is not part of the presence-class computation D20-17 governs.
+
+**Developer ruling, obtained 2026-09-15 by AskUserQuestion during `/gsd-plan-phase 20`.** Option
+selected, verbatim: **"Narrow: allow it (Recommended)"** -- "D20-17 governs the presence class and
+the four-verb reader. `git_blob_id` adds no git verb, never touches an untracked origin twin, and
+serves RECON-03's adoption gate." Options not selected: "Broad: send back to planner", "Broad, and
+drop the check".
+
+- **D20-18: D20-17's prohibition is scoped to the presence-class computation and to
+  `demo1a_git_reader`'s verb allowlist.** It does not forbid a shipped, subprocess-free blob-id
+  computation over `demo1a_`-namespace files serving a different requirement.
+  - `demo1a_git_reader`'s allowlist remains pinned `==` the four D20-14 verbs. No shipped module
+    invokes `git hash-object`.
+  - `git_blob_id` stays in `src/hayes_verify/demo1a_adoption_manifest.py`, pinned by
+    `tests/test_demo1a_adoption_manifest.py::test_the_git_blob_id_function_agrees_with_git_hash_object`.
+  - The plan-checker BLOCKER is adjudicated as a false positive on this reading. It was not
+    discarded, and it was not settled by an agent: this entry is the record of the ruling given.
+  - A future reviewer re-raising it should read this entry first, exactly as CLAUDE.md § "Never
+    re-open a genuinely-performed checkpoint" requires.

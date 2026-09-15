@@ -18,6 +18,8 @@ inferred PASS or FAIL.
 
 ## Current Milestone: v3.0 DEMO-0 — Current Authority and Supported-Control Reconciliation
 
+**Shipped 2026-09-15.** This section is kept as v3.0's scoping record; see § Current State.
+
 **Goal:** Determine exactly what the current EMS and Hayes-Verify sources actually support for a
 future user-facing external-codebase demo — an exact, defensible capability ledger — and stop at the
 human review gate.
@@ -197,6 +199,27 @@ All four target features shipped. See
 
 ## Current State
 
+**SHIPPED: v3.0 — DEMO-0: Current Authority and Supported-Control Reconciliation, 2026-09-15.** 5
+phases (15–19), 66 plans, 431 commits since `v2.1`. All 23 requirements satisfied; EXEC-02 carries a
+disclosed substitution the developer ruled adequate. Every phase carries a `SECURITY.md` with
+`threats_open: 0` (546 threats registered) and a validated `VALIDATION.md`. Milestone audit:
+`tech_debt`. Closed as `override_closeout`: phases 15–18 carry stale verification digests by
+developer choice (Q5, Q8). Archive: `.planning/milestones/v3.0-ROADMAP.md`.
+
+Delivered: an exact, defensible capability ledger, measured from committed objects. The terminal
+record reads `DEMO_0_STATUS = BLOCKED` / `LIVE_ASSESSMENTS_EXECUTED_UNRESOLVED`, with 80 of 80 controls
+reconciled, 0 demo-eligible, `generic_cli_demo_ready = false`, `external_target_class = BLOCKED`, 5 of
+14 AA4 components reusable, and 2 of 3 runtime gaps open. The developer performed
+`HUMAN_DEMO_0_RECONCILIATION_REVIEW` on 2026-09-15 and accepted the BLOCKED record.
+
+**Carried, honestly rather than quietly:** GC-WR-01..03 as disclosed debt by developer selection;
+`nyquist_compliant: false` for phases 15, 17 and 19; `17-REVIEW.md`'s seven undispositioned warnings;
+five Phase 15 threat rows open at `low` by ruling; the two D2 red tests; and `14-UAT.md`. See STATE.md
+§ Deferred Items and `milestones/v3.0-ROADMAP.md` § *Milestone Summary*.
+
+**Next milestone: not defined.** Nothing beyond DEMO-0 is authorized (spec § 18; CLAUDE.md scope).
+DEMO-1 would consume an acceptance of scope that DEMO-0's review does not give.
+
 **SHIPPED: v2.1 — Maintenance/Cleanup, 2026-09-09.** 6 phases (10, 11, 12, 13, 13.1, 14), 65 plans,
 391 commits since `v2.0`. All 15 requirements satisfied and independently verified; every phase
 carries a `VERIFICATION.md` reading `passed` and a `SECURITY.md` with `threats_open: 0` (658 threats
@@ -340,11 +363,30 @@ All six shipped. See [`milestones/v1.0-ROADMAP.md`](./milestones/v1.0-ROADMAP.md
 - ✓ No AA4 candidate or proposed artifact classified as published authority, asserted through
   AUTH-02's own classifier; all five AA4 candidate-surface members carry `authority_admitted: false`
   — v3.0 (REUSE-03, Phase 18)
+- ✓ Both repository identities resolved from Git, published / candidate / activated authority
+  distinguished at every cited source, and the 80-control population gate failing closed on every
+  malformed shape — v3.0 (AUTH-02..04, Phase 15)
+- ✓ One row per EMS control with all nineteen fields, nine-state classification, and `demo_eligible`
+  derived from all ten conditions — measured 0 of 80 — v3.0 (CTRL-01..06, Phase 16)
+- ✓ Hayes and EMS commits, EMS branch, latest tag and dirty-path count carried in `demo_0_summary.json`
+  and report § 1, resolved from Git at build — v3.0 (AUTH-01, Phase 19; carried from Phase 15 by
+  developer ruling)
+- ✓ The report and the four JSON artifacts at the spec § 13 paths, every report claim resolving to its
+  source, and the terminal state recorded with the human gate reached and not performed — v3.0
+  (OUT-01..04, Phase 19)
+- ✓ Deterministic output, fail-closed refusal of malformed and missing inputs observed RED first, and a
+  full suite no smaller and no less green than the v2.1 baseline beyond the accepted D2 residual — v3.0
+  (TEST-01..03, Phase 19)
 
 *Record-keeping note, 2026-09-12:* Phase 15's `AUTH-02..04` and Phase 16's `CTRL-01..06` are marked
 `Complete` in `REQUIREMENTS.md`'s Traceability table but were never transcribed into this Validated
 list by their own transitions. They are not restated here — this note records the omission rather
 than back-filling entries whose wording no agent in this session verified.
+
+*Amended 2026-09-15 at v3.0 close:* AUTH-02..04 and CTRL-01..06 are now transcribed above. Their
+wording rests on the milestone audit's three-source cross-reference (`v3.0-MILESTONE-AUDIT.md`,
+23/23) rather than on either phase's transition. The note above is left as written because it was
+true when made.
 
 All four v2.0 anchors are discharged in the strict sense this project defined: *an anchor is
 discharged when every requirement decomposing from it is verified*. All 14 were.
@@ -358,7 +400,7 @@ direction — reconciling what the current EMS and Hayes sources actually suppor
 external-codebase demo — rather than continuing AA4 or portfolio work. Fresh REQ-IDs are defined in
 `REQUIREMENTS.md`.*
 
-- **v3.0 — DEMO-0: Current Authority and Supported-Control Reconciliation (active).** Resolve
+- **v3.0 — DEMO-0: Current Authority and Supported-Control Reconciliation (shipped 2026-09-15).** Resolve
   current EMS authority at a pinned commit, reconcile all 80 EMS controls into a support matrix,
   reconcile the generic execution path and AA4 component reuse, classify the three runtime gaps,
   define external-target criteria, and stop at `HUMAN_DEMO_0_RECONCILIATION_REVIEW`. Requirement IDs
@@ -386,6 +428,11 @@ external-codebase demo — rather than continuing AA4 or portfolio work. Fresh R
   `threats_open: 0` (T-18-40 accepted by the developer as AR-18-01). Carried as disclosed debt:
   GC-WR-01, GC-WR-02 and GC-IN-01 from the gap-closure re-review. Next: Phase 19 (Outputs, Tooling
   Guarantees & the Terminal Gate), context gathered, not yet planned.
+  *Phase 19 (Outputs, Tooling Guarantees & the Terminal Gate) verified and closed 2026-09-15:* 13
+  plans, nine original plus four gap-closure plans for CR-01, CR-02 and a second governed full-suite
+  run. OUT-01..04, TEST-01..03 and AUTH-01 complete; re-verification passed 5/5; security 91 threats /
+  `threats_open: 0`. `HUMAN_DEMO_0_RECONCILIATION_REVIEW` was performed by the developer, who accepted
+  the BLOCKED record. The milestone closed the same day.
 
 - **v2.1 — Maintenance/Cleanup (shipped 2026-09-09).** Closed the remaining fail-open asymmetry,
   made two claimed-but-absent controls real, made lint enforcement true, closed governance coverage,
@@ -567,6 +614,9 @@ conflict, prefer the authoritative object and record the discrepancy.
 | A re-check command may be deliberately *excluded* from the permanent suite | D17-03: unrelated Wave 2D work may legitimately edit the untracked evaluator modules, and a DEMO-0 test must not go red on someone else's valid change | ✓ Good — `--manifest-check` is run and recorded at phase close instead, and a reported `DIFFERENT` is recorded as found, never "fixed". Distinguishes a guard against *tampering* from a guard against *change* |
 | A new full-suite failure is recorded as a finding, never smoothed into the accepted residual | The accepted residual is exactly two named node IDs; Phase 17's qualifying run produced three failures | ✓ Good — the third was investigated to an out-of-phase pre-existing directory, `nyquist_compliant` set `false` with that section as the recorded reason, and the credential sweep's allowlist deliberately *not* widened to quiet it. Widening it would have been the "loosen a gate to make a failure disappear" pattern |
 | The `verify:post` hooks run before the verifier whenever they write a file the verifier declares as covered | `validate-phase` edits `NN-VALIDATION.md`, one of the report's `covered_files`, so the workflow's written order (verifier, then hooks) stales a freshly passed report at once. The rule, read from `verification.cjs`: raw bytes of every declared file, plus any undeclared PLAN or SUMMARY; any other new file does not stale it | ✓ Good — Phase 18's gap-closure run committed VALIDATION and SECURITY first; its re-verification passed with a fresh digest and stayed `passed` through the close. Chosen by the developer 2026-09-13 |
+| `DEMO_0_STATUS = BLOCKED` is recorded as a successful terminal state, and the generated artifacts never carry the human ruling | The spec forbids fabricating missing information to avoid BLOCKED; a ruling written into a generated file would be an agent-authored ruling | ✓ Good — `next_gate_record.gate_state` stays `REACHED_NOT_PERFORMED` by schema design; the developer's acceptance lives in `19-CHECKPOINT-DEMO0-REVIEW-2.md` and `19-UAT.md` |
+| The orchestrator pre-registers ground truth before an executor is dispatched | A figure the executor derives and then confirms is circular | ✓ Good — 19-10..19-13's collection counts, manifest results and directory sizes were measured first and matched; a mismatch would have been evidence, not noise |
+| Close v3.0 with four stale verification digests rather than re-verify (Q5, Q8) | Four verifier runs, one covering 81 files, in a session where re-verifiers dropped a disclosure three times; the measured causes were tracking ticks, a gate strengthening and validation edits | ⚠️ Revisit — the staleness is explained, not re-earned. The close itself staled Phase 19 by editing ROADMAP.md's milestone line: a digest over shared tracking files cannot survive a milestone close as currently designed |
 
 ## Evolution
 
@@ -586,7 +636,7 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-09-13 after Phase 18 (AA4 Reuse & Runtime Gap Classification) was verified and closed after gap closure -- 9 plans, REUSE-01/REUSE-02/REUSE-03 complete; re-verification passed 3 of 3, security 103 threats / `threats_open: 0`, full suite 3 failed (pre-existing, disposed) / 2155 passed. Phase 18's own D18-NN decisions live in `18-CONTEXT.md` and were not transcribed into Key Decisions. ROADMAP/STATE advanced by hand rather than by `phase.complete`. Previously updated: 2026-09-12 after Phase 17 (Execution Path & External Target Reconciliation) was verified and closed -- 6 plans, EXEC-01/EXEC-02/TGT-01 complete; `generic_cli_demo_ready = false` derived from the six section 8 answers, `external_target_class = BLOCKED` with no candidate named. Both human adequacy items ruled `pass` by the developer 2026-09-12, given directly in the orchestrator session and recorded verbatim with provenance. Security 40 threats / `threats_open: 0`. EXEC-02 is ticked on that ruling and carries a disclosed substitution, not a literal satisfaction. ROADMAP/STATE/REQUIREMENTS were advanced by hand rather than by `phase.complete`; STATE.md's disclosed `progress:` block (STATE.md section 1070) is deliberately left untouched and therefore does not reflect this phase. Previously updated: 2026-09-11 after Phase 16 (Control Support Matrix) was verified and closed -- 6 plans, CTRL-01..06 complete, 0 demo-eligible of 80 measured. Previously updated: 2026-09-11 after Phase 15 (Authority Resolution & Discovery) was verified and closed -- 32 plans across the original set and three gap-closure rounds; the EMS authority record is committed; AUTH-01 deferred to Phase 19. Previously updated: 2026-09-09 opening milestone v3.0 (DEMO-0 — Current Authority and
+*Last updated: 2026-09-15 after the v3.0 milestone (DEMO-0): shipped `BLOCKED` at the human review gate, which the developer performed and accepted; closed `override_closeout`; archives written by hand per the v2.1 precedent (Q9). Previously updated: 2026-09-13 after Phase 18 (AA4 Reuse & Runtime Gap Classification) was verified and closed after gap closure -- 9 plans, REUSE-01/REUSE-02/REUSE-03 complete; re-verification passed 3 of 3, security 103 threats / `threats_open: 0`, full suite 3 failed (pre-existing, disposed) / 2155 passed. Phase 18's own D18-NN decisions live in `18-CONTEXT.md` and were not transcribed into Key Decisions. ROADMAP/STATE advanced by hand rather than by `phase.complete`. Previously updated: 2026-09-12 after Phase 17 (Execution Path & External Target Reconciliation) was verified and closed -- 6 plans, EXEC-01/EXEC-02/TGT-01 complete; `generic_cli_demo_ready = false` derived from the six section 8 answers, `external_target_class = BLOCKED` with no candidate named. Both human adequacy items ruled `pass` by the developer 2026-09-12, given directly in the orchestrator session and recorded verbatim with provenance. Security 40 threats / `threats_open: 0`. EXEC-02 is ticked on that ruling and carries a disclosed substitution, not a literal satisfaction. ROADMAP/STATE/REQUIREMENTS were advanced by hand rather than by `phase.complete`; STATE.md's disclosed `progress:` block (STATE.md section 1070) is deliberately left untouched and therefore does not reflect this phase. Previously updated: 2026-09-11 after Phase 16 (Control Support Matrix) was verified and closed -- 6 plans, CTRL-01..06 complete, 0 demo-eligible of 80 measured. Previously updated: 2026-09-11 after Phase 15 (Authority Resolution & Discovery) was verified and closed -- 32 plans across the original set and three gap-closure rounds; the EMS authority record is committed; AUTH-01 deferred to Phase 19. Previously updated: 2026-09-09 opening milestone v3.0 (DEMO-0 — Current Authority and
 Supported-Control Reconciliation). EMS authority pinned to sibling `../ems` HEAD `62a8955dc2`,
 committed objects only; its 116 dirty paths recorded as candidate. Scope is DEMO-0 only,
 terminating at `HUMAN_DEMO_0_RECONCILIATION_REVIEW`; DEMO-1 and everything after it are excluded

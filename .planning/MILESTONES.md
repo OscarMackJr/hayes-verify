@@ -258,3 +258,68 @@ None blocking. One deferred item (`14-UAT.md`, incomplete and built against a su
 verification), two permanently red tests under the developer's D2 acceptance, and a set of disclosed
 warnings carried with dispositions rather than silently closed. Full detail in
 `milestones/v2.1-ROADMAP.md` § *Milestone Summary*.
+
+---
+
+## v3.0 — DEMO-0: Current Authority and Supported-Control Reconciliation
+
+**Shipped:** 2026-09-15
+**Phases:** 15, 16, 17, 18, 19 (5 phases, 66 plans, 146 tasks by SUMMARY extraction)
+**Git range:** `v2.1`..`v3.0`, 431 commits (the archive commit included) · **Timeline:** 2026-09-09 → 2026-09-15
+**Requirements:** 23/23 satisfied (AUTH, CTRL, EXEC, TGT, REUSE, OUT, TEST); EXEC-02 with a disclosed substitution
+ruled adequate by the developer
+**Threats:** 546 registered across five phases (278 / 34 / 40 / 103 / 91), `threats_open: 0` in every phase
+**Suite:** 19-13 run 2: 2 failed, 2481 passed of 2483 collected; both failures are the D2 accepted residual
+(v2.1 close baseline: 1305 passed)
+**Code:** 51 files changed under `src`/`tests`/`schemas`, +41,588 / −20 lines since `v2.1`; 19 files added under
+`src`/`schemas`
+**Audit:** `v3.0-MILESTONE-AUDIT.md` (in `.planning/`, deliberately not moved) — `tech_debt`, requirements 23/23,
+phases 5/5, integration 7/7, flows 1/1
+**Closeout:** `override_closeout`. Phases 15-18's verification digests read `stale`, and the developer declined
+re-verification (Q5) and chose the override (Q8). This close's ROADMAP.md milestone-line edit also stales Phase 19's
+digest. Known verification overrides: 0 acknowledged through `audit-open acknowledge`, 0 carried forward.
+**Known deferred items at close:** 2 genuine (`14-UAT.md`, carried from v2.1; the D2 accepted residual) and 3 false
+positives (quick tasks lacking a `status:` key). See STATE.md § Deferred Items.
+
+**Delivered:** an exact, defensible capability ledger of what the current EMS and Hayes-Verify sources support
+for a future user-facing external-codebase demo, measured from committed objects, with the
+terminal state recorded honestly. `DEMO_0_STATUS = BLOCKED`,
+`BLOCKING_REASON = LIVE_ASSESSMENTS_EXECUTED_UNRESOLVED`, `CONTROL_POPULATION 80_OF_80`,
+`DEMO_ELIGIBLE_CONTROL_COUNT 0`, `RUNTIME_GAP_COUNT 2`, `PUSHES 0`, `MERGES 0`. The developer
+performed `HUMAN_DEMO_0_RECONCILIATION_REVIEW` on 2026-09-15 and accepted the BLOCKED record.
+
+### Key accomplishments
+
+1. **Authority resolved from Git, fail-closed (Phase 15).** A six-verb read-only git reader, a
+   PUBLISHED / CANDIDATE / ACTIVATED / UNRESOLVED classifier, and an 80-control population gate whose
+   every refusal arm is proven by a mutation-kill harness. It took 32 plans across three gap-closure rounds.
+2. **The 80-control support matrix (Phase 16).** Nineteen fields per row, a ten-condition
+   eligibility map and a nine-state reducer. `demo_eligible` is a derived output: 0 of 80 on
+   published authority, and 0 under the untracked candidate set.
+3. **Execution path and external target (Phase 17).** Six § 8 answers from AST facts, each with a
+   resolving citation, give `generic_cli_demo_ready = false`. Eight § 11 criteria are written down,
+   `external_target_class = BLOCKED`, and no candidate is named or contacted.
+4. **AA4 reuse and runtime gaps (Phase 18).** Fourteen components classified (3 `REUSE_AS_IS`,
+   2 `GENERALIZE`, 4 `REFERENCE_PATTERN_ONLY`, 5 `BLOCKED_PENDING_AUTHORITY`), and three gaps statused
+   over a yardstick pre-registered at `c548e0769c` (digest `14dbab78`, unchanged through close).
+5. **Outputs and the terminal gate (Phase 19).** The summary and a fifteen-section report whose 135
+   claims resolve with 0 mismatches. Behind them: a 99-case fail-closed refusal grid observed RED
+   first, seeded subprocess determinism, and eighteen predicate mutants. The gate is recorded
+   reached and not performed, and the ruling lives only in the checkpoint record.
+6. **Governance at close.** Every v3.0 phase carries a verified `SECURITY.md` and a validated
+   `VALIDATION.md`. Phase 15's register of 278 rows was audited retroactively under route B, and
+   three auditor errors were corrected by direct measurement before the verdict was accepted.
+
+### What this milestone is actually about
+
+A milestone whose correct answer was "not yet". Every pressure pointed at an optimistic number: a
+demo-eligible count, a ready CLI, a named target. The spec forbade treating any of them as a target.
+The ledger's value is that each `0`, `false` and `BLOCKED` is derived and cited, and would have gone
+green only if the evidence had been there.
+
+### Known Gaps at Close
+
+None blocking. Carried with dispositions: GC-WR-01..03 (developer selection); surviving mutants M19-23 and M19-25;
+`nyquist_compliant: false` for phases 15, 17 and 19; `17-REVIEW.md`'s seven undispositioned warnings; five
+Phase 15 threat rows open at `low` by ruling; the stale digests above; and the two D2 red tests. Full list:
+`v3.0-MILESTONE-AUDIT.md` frontmatter `tech_debt` and `milestones/v3.0-ROADMAP.md` § *Milestone Summary*.

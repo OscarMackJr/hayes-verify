@@ -4,11 +4,11 @@ milestone: v3.0
 milestone_name: DEMO-0 — Current Authority and Supported-Control Reconciliation
 current_phase: 19
 current_phase_name: Outputs, Tooling Guarantees & the Terminal Gate
-status: milestone-close-paused
-stopped_at: v3.0 milestone close PAUSED before /gsd-complete-milestone -- milestone audit tech_debt (8be266160a, amended 7d6958a867); route B done (15-SECURITY.md verified threats_open 0 of 278; 15-17 validations); rulings Q1-Q6 verbatim in .planning/v3.0-AUDIT-CLOSE-RULINGS.md. Next: /gsd-complete-milestone v3.0 per .planning/.continue-here.md (developer choices on 5 audit-open items and override_closeout; --no-archive-phases; local tag only).
-last_updated: "2026-09-15T17:16:12.000Z"
+status: milestone-complete
+stopped_at: v3.0 milestone CLOSED 2026-09-15 (override_closeout) under developer rulings Q7-Q10 (.planning/v3.0-AUDIT-CLOSE-RULINGS.md, c46a4a33bb) -- archives written by hand per the v2.1 precedent (milestones/v3.0-ROADMAP.md, milestones/v3.0-REQUIREMENTS.md); REQUIREMENTS.md, the audit and phase dirs kept in place; local tag v3.0, no push. No next milestone defined; nothing beyond DEMO-0 is authorized.
+last_updated: "2026-09-15T17:30:35.000Z"
 last_activity: 2026-09-15
-last_activity_desc: Developer performed HUMAN_DEMO_0_RECONCILIATION_REVIEW (accepted the BLOCKED record); Phase 19 marked complete by hand
+last_activity_desc: v3.0 milestone closed by hand under the developer's close rulings Q7-Q10; tagged v3.0 locally
 state_head: 7e4f2ccb7d33b4c46ae7bdbc77cc8a7c7c13b277
 progress:
   total_phases: 5
@@ -25,7 +25,7 @@ progress:
 See: .planning/PROJECT.md (updated 2026-09-13)
 
 **Core value:** A missing target identity, reviewer authority, evidence, runtime binding, or execution authorization must always produce a governed stop — never an inferred PASS or FAIL.
-**Current focus:** v3.0 DEMO-0 — Phases 15-18 complete; Phase 19 (Outputs, Tooling Guarantees & the Terminal Gate) executed 9 of 9 but not complete: verification gaps_found 3 of 5 and security-blocked. The terminal record reads DEMO_0_STATUS = BLOCKED, BLOCKING_REASON = LIVE_ASSESSMENTS_EXECUTED_UNRESOLVED, and NEXT_GATE = HUMAN_DEMO_0_RECONCILIATION_REVIEW is reached and not performed. Reconcile what the current EMS and Hayes
+**Current focus:** none active. v3.0 DEMO-0 SHIPPED 2026-09-15 (`override_closeout`, tag `v3.0`); no next milestone is defined, and nothing beyond DEMO-0 is authorized. *Prior focus, retained as written:* v3.0 DEMO-0 — Phases 15-18 complete; Phase 19 (Outputs, Tooling Guarantees & the Terminal Gate) executed 9 of 9 but not complete: verification gaps_found 3 of 5 and security-blocked. The terminal record reads DEMO_0_STATUS = BLOCKED, BLOCKING_REASON = LIVE_ASSESSMENTS_EXECUTED_UNRESOLVED, and NEXT_GATE = HUMAN_DEMO_0_RECONCILIATION_REVIEW is reached and not performed. Reconcile what the current EMS and Hayes
 sources actually support for a future user-facing external-codebase demo: EMS authority pinned to
 the sibling repository `../ems` at HEAD `62a8955dc2`, committed objects only (its 116 dirty paths are
 candidate, not published); all 80 EMS controls reconciled into a support matrix; the generic
@@ -39,8 +39,10 @@ terminal state. Phases continue from 15.
 
 Phase: 19 (Outputs, Tooling Guarantees & the Terminal Gate) -- COMPLETE 2026-09-15 (13/13 plans; verification 5/5; HUMAN_DEMO_0_RECONCILIATION_REVIEW performed by the developer: BLOCKED record accepted)
 Plan: 13 of 13 executed (19-01..19-13); close round 2 complete; UAT 1/1 pass.
-Status: All v3.0 phases complete (15-19). Next: final Phase 19 re-verification, then /gsd-audit-milestone and /gsd-complete-milestone for v3.0. DEMO-1 and anything beyond DEMO-0 remain unauthorized (spec section 18; CLAUDE.md scope).
-Last activity: 2026-09-15 — the developer performed HUMAN_DEMO_0_RECONCILIATION_REVIEW and accepted the BLOCKED record; Phase 19 marked complete by hand
+Status: v3.0 SHIPPED 2026-09-15 (override_closeout); archived by hand, tagged v3.0 locally. No next milestone defined. DEMO-1 and anything beyond DEMO-0 remain unauthorized (spec section 18; CLAUDE.md scope).
+Last activity: 2026-09-15 — v3.0 milestone closed by hand under the developer's close rulings Q7-Q10; tagged v3.0 locally
+v3.0 milestone close (2026-09-15): see § Session Continuity, first entry. Rulings Q7-Q10 verbatim in .planning/v3.0-AUDIT-CLOSE-RULINGS.md (c46a4a33bb), committed before any close write. Progress block unchanged at 5 of 5 phases, 66 of 66 plans, percent 100 (already correct).
+Prior last activity: 2026-09-15 — the developer performed HUMAN_DEMO_0_RECONCILIATION_REVIEW and accepted the BLOCKED record; Phase 19 marked complete by hand
 Phase 19 completion (2026-09-15): resumed via /gsd-resume-work at a8a1d14870 (preconditions confirmed: 0 python, .pytest-temp only, porcelain 265). Developer selections at the orchestrator's own AskUserQuestion, recorded verbatim in 19-CHECKPOINT-DEMO0-REVIEW-2.md and committed (4d4bca2eef) before any tracking write: "Do the DEMO-0 review now (Recommended)"; HUMAN_DEMO_0_RECONCILIATION_REVIEW "Accept the BLOCKED record (Recommended)" -- the DEMO-0 reconciliation is accepted as recorded (DEMO_0_STATUS BLOCKED, BLOCKING_REASON LIVE_ASSESSMENTS_EXECUTED_UNRESOLVED); carried debt stays tracked separately and is not accepted as risk; nothing beyond DEMO-0 is authorized. The generated summary and report are byte-unchanged: next_gate_record.gate_state stays REACHED_NOT_PERFORMED by schema design, and the performed review lives in the checkpoint record and 19-UAT.md (test 1 pass). Tracking by hand (no phase.complete, no state.* or roadmap.* helper): ROADMAP Phase 19 phase line ticked and Progress row 13/13 Complete 2026-09-15 (CRLF preserved); progress block completed_phases 5 of 5, completed_plans 66 of 66, percent 100. These ROADMAP edits precede a final re-verification so 19-VERIFICATION.md's covered digest includes them.
 Phase 19 close round 2 (2026-09-15): gap-closure code review 19-REVIEW-GAPCLOSURE.md (aaeb39417c; GC- prefix, diff base 0c02a69a82, 19-REVIEW.md byte-unchanged): 0 critical, 3 warning, 4 info; CR-01 and CR-02 closed for every round-1 vector. Orchestrator reproduced GC-WR-01 (case-variant junction escapes the resolved-path confinement, RESOLVED 'CASE-SIBLING') and GC-WR-02 (symlink cycle raises uncaught RuntimeError; fails closed). Developer selections via the orchestrator's own AskUserQuestion, recorded verbatim in 19-CHECKPOINT-GAPCLOSURE-REVIEW.md: GC-WR-01/02 "Carry as disclosed debt (Recommended)"; GC-WR-03 "Carry as disclosed debt (Recommended)"; T-19-35 severity "Keep low (Recommended)". Security re-audit (gsd-security-auditor, ## SECURED): 33 rows audited, 19-SECURITY.md verified, threats_open 0 of 91, 4 plan-time accepts logged AR-19-10..13, GC debt recorded as not accepted. Validation re-audit: nine gap-closure rows; TEST-03 full suite, CR-01 and CR-02 manual-only items resolved by cited runs; node-ID item ruled (Q4); nyquist_compliant false (GC-WR-01..03 uncovered). SECURITY/VALIDATION/rulings committed e9008d7ba5. REQUIREMENTS TEST-02 and TEST-03 ticked by hand with derivations and ROADMAP plan lines 19-10..19-13 added (0899c131fd) before the verifier so its digest stays fresh. gsd-verifier re-verification: human_needed, 5/5 (was gaps_found 3/5), both gaps re-probed live, both ticks judged earned; the orchestrator's disclosure audit against HEAD found the section H credential-sweep cause dropped and the verifier restored it; report committed 3a94a59c93. The single human item, HUMAN_DEMO_0_RECONCILIATION_REVIEW, is persisted in 19-UAT.md. Deliberately not updated: the ROADMAP Phase 19 phase line and Progress row (Phase 19 is not complete until the developer's review; ROADMAP.md is in the report's covered files). Progress block unchanged: completed_plans 66 of 66, completed_phases 4 of 5, percent 80.
 Phase 19 gap-closure execution, 19-12 and 19-13 (2026-09-15): 19-12 (b9976b4b04 section I, 1b1aff6404 section J, 87aaae3c65 SUMMARY). Orchestrator pre-registration at 65aad235be matched the plan: manifest MATCH, closure diff exit 0, src surface exactly the two gap modules, fresh summary build differing only at the four known build-time pointers, report fresh build 1 passed. Orchestrator audit: each commit one declared file; record 0 removed / 184 added; both record verify one-liners re-run by the orchestrator exit 0 (GAP_REGENERATED no; legs 14; 1119, 14 deselected; 8 at GAP_GATE_HEAD b9976b4b04); porcelain 266. 19-13 Task 1 (bb0f11ef6f section K): orchestrator pre-registration at 87aaae3c65 matched (whole-suite collect 2483; .pytest-temp-19-full untracked, not ignored, 2,227 files, 293,047,503 bytes; 0 python; 17.63 GB); Task 1 record verify re-run exit 0; nothing removed. Task 2 blocking checkpoint ruled by the developer via the orchestrator's own AskUserQuestion, no option recommended: Question "Remove dirs" selected `.pytest-temp-19-full`; Question "Python procs" selected `None should be running`; relayed verbatim into the continuation executor and recorded in section L (9f94c5c7eb) before any removal. Task 3 (53a3e14e70; SUMMARY 0f43550940): only .pytest-temp-19-full removed after its per-name checks; precondition stray none, 0 python, 17.14 GB; run 2 taken once with no --basetemp: 2 failed, 2481 passed in 927.23s, both failures exactly the two accepted-residual node IDs, collected total 2483 equal to the prediction, R2_D19_36_VERDICT MET. Both Task 3 verify one-liners re-run by the orchestrator exit 0 (verdict recomputed from the output file; sections A-K byte prefix intact; section H's D19_36_VERDICT UNMET stands unchanged beside run 2's MET; gate_state REACHED_NOT_PERFORMED). Worktree: .pytest-temp only; porcelain 265 (266 less the removed directory); 0 python. Progress block: completed_plans 66 of 66; completed_phases 4 of 5 and percent 80 unchanged until re-verification. REQUIREMENTS.md TEST-02/TEST-03 and ROADMAP Phase 19 rows not edited (deferred to re-verification; the 19-13 SUMMARY frontmatter names TEST-03, not ticked).
@@ -682,6 +684,23 @@ New decisions accumulate below this line as the next milestone executes.
 | judgement | D4-15, D5-13, D7-02 | Terminally declined, not pending — a question presented and declined is closed under D3-29/D4-15 semantics | 2026-08-31 / 2026-09-02 |
 | uat | `14-UAT.md` (Phase 14) | **Acknowledged and deferred at v2.1 close.** `status: testing`, 7 pending scenarios, untracked. Its own frontmatter records that it was built against `14-VERIFICATION.md` while that file was stale (`gaps_found` 8/10, 11 commits behind HEAD); the passing re-verification has since superseded that premise, so the partial UAT rests on evidence that no longer applies. Deferred rather than completed, because finishing it means rebuilding it against the current verification — fresh work, not a close step. | v2.1 close, 2026-09-09 |
 | ~~milestone candidate~~ | ~~Maintenance / cleanup~~ | **SHIPPED as v2.1, 2026-09-09** — scoped into 15 requirements across 6 phases, all verified. Every item this row named is discharged: the Phase 9 review findings, GAP-1/GAP-2/WARNING-1, Phase 7's missing SECURITY.md (and every other phase's), the v1.0 tech-debt items, and the CERT-03 decision. | promoted 2026-09-03 |
+| uat | `14-UAT.md` (Phase 14) | **Carried again at v3.0 close, unchanged.** `audit-open` still reports `status: testing` with 7 pending scenarios. It was recorded here by developer selection Q7 ("Record, no CLI ack (Recommended)"), not acknowledged through `audit-open acknowledge`, so the scanner will keep listing it. | v3.0 close, 2026-09-15 |
+| deferred item | Phase 14 D2 (`deferred-items.md`), the corpus mask gate's accepted residual | **Carried, not re-opened.** It is the developer's 2026-09-09 ruling. Both named tests fail in every full-suite run: 19-13 run 2 was 2 failed / 2481 passed, exactly those two node IDs. Recorded under Q7 without the acknowledge CLI, which would have rewritten the D2 entry itself. | v3.0 close, 2026-09-15 |
+| verification override | Phases 15, 16, 17, 18: `verification.status` `stale` | **Closed as `override_closeout`** by developer selection Q8 ("Proceed with override (Recommended)"), after Q5 declined re-verification. Measured causes are in `v3.0-MILESTONE-AUDIT.md` § Phases: later REQUIREMENTS.md ticks, plan 19-01's 18 -> 20 gate-count strengthening, and route B's VALIDATION edits. No verified content moved and no digest was hand-recomputed. The v3.0 close also changed ROADMAP.md's milestone line (Q9), so Phase 19's report, which covers ROADMAP.md, reads `stale` for that reason alone. | v3.0 close, 2026-09-15 |
+| judgement | `HUMAN_DEMO_0_RECONCILIATION_REVIEW` | **Performed by the developer 2026-09-15:** "Accept the BLOCKED record (Recommended)" (`19-CHECKPOINT-DEMO0-REVIEW-2.md`). Closed, not pending. DEMO-1..9 remain unauthorized (spec section 18, CLAUDE.md scope); no next milestone is defined. | v3.0 close, 2026-09-15 |
+
+**Pre-close artifact audit, v3.0 (2026-09-15).** `gsd-tools query audit-open` reported 5 open items.
+The developer chose to record them here rather than acknowledge them through the CLI (Q7,
+`.planning/v3.0-AUDIT-CLOSE-RULINGS.md`):
+
+- *`14-UAT.md`*: genuine and carried, row above.
+- *Three "incomplete" quick tasks* (`260828-cvw`, `260901-ejo`, `260903-os4`) are false positives,
+  the same three v2.1 recorded. Each has a PLAN and a SUMMARY, measured 2026-09-15; they lack only a
+  `status:` key. `.planning/quick/` was left in place (Q10, "Skip (Recommended)").
+- *Phase 14 D2*: a developer-accepted residual, row above. Not an open decision.
+
+No item was acknowledged, so a future `audit-open` run will list all five again. This paragraph is
+the record of why that is expected.
 
 **Pre-close artifact audit, v2.1 (2026-09-09).** `gsd-sdk query audit-open` reported 6 open items;
 **5 were false positives**, each verified individually rather than accepted:
@@ -703,6 +722,47 @@ Completed above with commits `047e17c116` and `f93b11cec3`. Neither SUMMARY carr
 frontmatter field, which is the field the scanner reads. Known deferred items at close: **0**.
 
 ## Session Continuity
+
+**v3.0 milestone closed 2026-09-15 (`override_closeout`).** Resumed via `/gsd-resume-work` from
+`.planning/HANDOFF.json` at `6919f8e7c5`. Preconditions measured: 0 python processes, `.pytest-temp`
+the only temp directory, porcelain 265. The developer's selections were made at the orchestrator's own
+`AskUserQuestion` and recorded verbatim in `.planning/v3.0-AUDIT-CLOSE-RULINGS.md` Q7-Q10, committed at
+`c46a4a33bb` before any close write:
+
+- Route: "Run the v3.0 close now (Recommended)"
+- Q7: "Record, no CLI ack (Recommended)"
+- Q8: "Proceed with override (Recommended)"
+- Q9: "v2.1 precedent (Recommended)"
+- Q10: "Skip (Recommended)"
+
+**What was done, per Q9.** Written by hand:
+
+- `milestones/v3.0-ROADMAP.md`: the v3.0 section and all phase detail through end of file extracted
+  byte-verbatim from ROADMAP.md, plus a header and a milestone summary.
+- `milestones/v3.0-REQUIREMENTS.md`: an outcomes header over the original bytes, with a sha256 match on
+  the tail.
+- The v3.0 entries in MILESTONES.md, PROJECT.md and RETROSPECTIVE.md, and this file's edits. Line
+  endings were preserved per file: CRLF for MILESTONES and PROJECT, LF for the rest.
+
+**Deliberately not run.** `milestone.complete`: its `--no-archive-phases --dry-run` at `6919f8e7c5`
+left HEAD and porcelain unchanged, and its preview would have moved the audit file. Also not run:
+`audit-open acknowledge`, `phases.clear`, and every `state.*` and `roadmap.*` helper.
+
+**Kept in place:** `.planning/REQUIREMENTS.md`, `.planning/v3.0-MILESTONE-AUDIT.md`,
+`.planning/phases/15-*`..`19-*`, and `.planning/quick/`.
+
+**ROADMAP.md changed on line 8 (the milestone line) only**, as a raw-byte write with the bare-LF lines
+re-measured unchanged at 70, 935 and 936. Its `### 🚧 v3.0 ... in progress` heading and its Progress
+section's `v3.0 in progress` note are left stale, as Q9 scoped. That one-line edit stales
+`19-VERIFICATION.md`'s digest, because ROADMAP.md is one of its covered files. This is disclosed, not
+recomputed.
+
+`init.manager` reported `phase_count: 0` for this milestone, so readiness came from the audit's
+per-phase statuses rather than from the tool. `.planning/HANDOFF.json` and `.planning/.continue-here.md`
+were removed as discharged after successful resumption; both are preserved in git history at
+`ffe27e1935`. The annotated tag `v3.0` is created locally on the archive commit and is not pushed.
+
+*Prior entry, retained:*
 
 **All six v2.1 phases are THREAT-SECURE as of 2026-09-09: `threats_open: 0` of 658.** All 13 rows the
 audit opened are resolved — 12 by register-text correction, 1 (Phase 11's `T-11-08-e`) by reverting

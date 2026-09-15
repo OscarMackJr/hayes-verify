@@ -266,6 +266,85 @@ made durable under a dated developer authorisation. And, at close, a `SECURITY.m
 - Full-suite budget was exhausted and stayed exhausted; the close ran entirely on targeted per-file
   runs plus static analysis.
 
+## Milestone: v3.0 — DEMO-0: Current Authority and Supported-Control Reconciliation
+
+**Shipped:** 2026-09-15
+**Phases:** 5 (15–19) | **Plans:** 66 | **Tasks:** 146 (SUMMARY extraction) | **Commits:** 431 since `v2.1` | **Timeline:** 2026-09-09 → 2026-09-15
+
+### What Was Built
+
+A ledger, not a capability. Authority is resolved from Git at pinned committed objects. The 80-control
+support matrix derives `demo_eligible` (0 of 80). The generic execution path is reconciled from AST
+facts (`generic_cli_demo_ready = false`) and the external-target criteria are written with no target
+named. Fourteen AA4 components are classified and three runtime gaps statused over a pre-registered
+yardstick. Last come the summary and a fifteen-section report whose every claim resolves, ending at
+`DEMO_0_STATUS = BLOCKED` with the human gate reached. The developer performed that gate and accepted
+the record.
+
+### What Worked
+
+- **Pre-registering ground truth before dispatch.** For 19-10..19-13 the orchestrator measured the
+  collection counts, manifest results and directory sizes before any executor ran. Every prediction
+  matched, which makes the executors' reports evidence rather than self-confirmation.
+- **RED before production, stated as an ordering rule in the dispatch prompt.** 19-11's RED record was
+  audited at 0 removed / 104 added lines, so the failing observation provably preceded the fix.
+- **Recording every developer selection verbatim before any tracking write**, from the orchestrator's
+  own `AskUserQuestion`, never relayed through a subagent. No ruling this milestone was contested.
+- **Reproducing review findings before acting on them.** CR-01, CR-02, GC-WR-01 and GC-WR-02 were each
+  reproduced by the orchestrator. Three security-auditor verdicts were overturned by direct measurement
+  (one had measured a Phase 18 file for a Phase 15 row).
+- **Hand tracking instead of SDK helpers**, with every write diffed against `git show HEAD:`.
+
+### What Was Inefficient
+
+- **Phase 15 took 32 plans across three gap-closure rounds.** Each re-review found residuals of the
+  previous round's own fixes (GC-WR, then GC2-WR).
+- **Tracking helpers corrupted STATE.md again and again.** `state.planned-phase`, `state.begin-phase`
+  and `state.record-session` each rewrote fields their `updated` array did not name, as did a
+  context-monitor hook at 75% context. Each rewrite was restored by hand.
+- **Agent output needed re-measurement.** Re-verifiers dropped a disclosure three times. One executor
+  ran a banned `git checkout --`, stopped only by the runtime. Another left an untracked scratch file
+  outside its tracked-only baseline.
+- **Phase 19's first governed full-suite run failed on its own temp directory.** A non-ignored
+  `--basetemp=.pytest-temp-19-full` tripped the credential sweep (`D19_36_VERDICT UNMET`), so a second
+  developer-authorized run was needed, using the gitignored default.
+- **Phase 15 went without a security audit until the milestone audit found it**: 278 register rows,
+  verified only at close under route B.
+- **Verification digests staled on shared files.** REQUIREMENTS.md and ROADMAP.md sit in every
+  report's covered set, so ordinary tracking ticks staled four reports, and the close itself staled
+  the fifth.
+
+### Patterns Established
+
+- **A terminal `BLOCKED` with an exact reason is a deliverable.** Test the derivation, not the verdict.
+- **The generated artifact never holds the human ruling.** `REACHED_NOT_PERFORMED` is schema-fixed,
+  and the performed review lives in a checkpoint record.
+- **Pre-register, dispatch, then compare.** A prediction written after measurement is not a prediction.
+- **Record the ruling, commit it, then write tracking.**
+- **Carry debt by named developer selection, and say it is not accepted as risk**, as with GC-WR-01..03.
+
+### Key Lessons
+
+1. **A digest over shared tracking files is fragile by construction.** Any honest bookkeeping edit
+   stales every report that covers the file. Either take tracking files out of covered sets, or
+   expect `stale` to mean "explained" at close.
+2. **A tool's success report is a claim.** `init.manager` reported `phase_count: 0` for a five-phase
+   milestone, and `milestone.complete`'s extracted accomplishments included the bare word "RED". Read
+   the effect, not the return value.
+3. **The expensive failures were environmental, not logical.** Temp-directory placement, cwd
+   persistence, line endings and concurrent pytest each cost more than any code defect. Measure the
+   environment first.
+4. **An answer of "not yet" still needs a test that would go green if the answer were yes.**
+
+### Cost Observations
+
+- Sessions: many. The close ran across a deliberate pause at 74% context, so the irreversible archive
+  and tag started in a fresh session.
+- Full-suite runs took 776s and 927s. The DEMO-0 regression gate alone took about 11 minutes in pass 2,
+  so every run over a minute was backgrounded to survive the executor watchdog.
+- Notable: the orchestrator's own re-runs of each plan's verify commands caught every executor
+  misreport. They were the milestone's cheapest effective control.
+
 ## Cross-Milestone Trends
 
 ### Process Evolution
@@ -274,6 +353,7 @@ made durable under a dated developer authorisation. And, at close, a `SECURITY.m
 |-----------|--------|-------|------------|
 | v1.0 | 6 | 53 | Baseline. Established verification + review as separate gates, threat registers with enforcing-check rule, and human checkpoints that may be declined but never fabricated. |
 | v2.0 | 3 | 24 | Pure-module discipline at scale (5 modules at closure exactly `{__future__, typing}`), duplicate-then-cross-check for un-importable constants, and mechanical verification that every named enforcing check exists (99/99). Surfaced the limit of that rule: existence ≠ sufficiency. |
+| v3.0 | 5 | 66 | Reconciliation, not construction: every headline number derived and cited, `BLOCKED` accepted as a terminal outcome. Ground truth pre-registered before dispatch; developer rulings committed verbatim before tracking writes; tracking done by hand because the SDK helpers corrupted it. |
 
 ### Cumulative Quality
 
@@ -281,6 +361,7 @@ made durable under a dated developer authorisation. And, at close, a `SECURITY.m
 |-----------|-------|--------------|--------------------|-----------------------|
 | v1.0 | 765 | 246 → 765 | Yes — `pyproject.toml` byte-unchanged throughout | 6 (all Phase 6), 9 accepted |
 | v2.0 | 1184 | 778 → 1184 | Yes — no new runtime dependency; the five pure modules import only `__future__` and `typing` | 0 open in Phase 9 (47 mitigate all verified, 8 accepted); Phase 7 unaudited |
+| v3.0 | 2483 collected; 2481 passed, 2 failed (the D2 residual) | 1305 → 2481 passed | Yes — `pyproject.toml` byte-unchanged since `v2.1` (`git diff --quiet v2.1 HEAD -- pyproject.toml`, exit 0) | 0 open in all five phases (546 registered); five Phase 15 rows open below `high` at `low` by ruling |
 
 ### Requirements and Gates
 
@@ -288,6 +369,7 @@ made durable under a dated developer authorisation. And, at close, a `SECURITY.m
 |-----------|--------------|--------------|-----------------------------------|-----------------------------------|
 | v1.0 | 33/33 | tech_debt | 27 across 7 review passes | 3 ruled, 2 declined |
 | v2.0 | 14/14 | tech_debt | 3 (all in one module, all fail-open) + 4 in Phase 8's review | 1 declined (CERT-03) |
+| v3.0 | 23/23 | tech_debt | Not tallied at close. Recorded examples: `15-REVIEW.md` 6 critical, `19-REVIEW.md` 2 (CR-01, CR-02) | `HUMAN_DEMO_0_RECONCILIATION_REVIEW` performed (BLOCKED accepted); run budgets, removals, debt carries and all close choices ruled by the developer; none declined |
 
 ### Top Lessons (Verified Across Milestones)
 
@@ -305,3 +387,6 @@ made durable under a dated developer authorisation. And, at close, a `SECURITY.m
 4. **Existence of an enforcing check is mechanically verifiable; sufficiency is not.** *New in
    v2.0.* The rule CLAUDE.md wrote after Phase 1 works — 99/99 checks resolved — and it is not the
    whole job.
+5. **A digest over shared files cannot survive honest bookkeeping.** *New in v3.0.* Four reports
+   staled on tracking ticks, and the milestone close staled the fifth. Watch in the next milestone
+   before promoting it.

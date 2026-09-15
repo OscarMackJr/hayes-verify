@@ -614,3 +614,19 @@ STDERR  WRITTEN True`, because `_evaluator_code_manifest_contradictions`'s
 `file_count` type check; this finding is measured and recorded here, per this plan's own scope
 boundary (G-6, "no file_count type check the developer did not authorize"), and is not fixed by
 this plan.
+
+### 5.2 Section 14 arm mapping addendum
+
+Built 2026-09-15 by plan `19-10` Task 2, against `tests/test_demo0_terminal_refusals.py` as
+committed by Task 1 (commit `cafca14b45`). Section 4.1's rows are unchanged by this addendum; it
+extends the "malformed registry" arm with one additional surface CR-02 exposed.
+
+| Spec arm | Surface | Why it lands there | Named test | Observed RED |
+|---|---|---|---|---|
+| malformed registry | `demo_0_evaluator_code_manifest.json` with `files` null and `file_count` 0 | CR-02: a registry-module manifest snapshot that has lost its own file list is exactly a malformed registry record -- a present-but-null `files` beside an unchanged `file_count: 0` previously passed and produced a written summary | `test_a_non_list_manifest_files_value_is_refused_and_writes_nothing[files-null-file_count-zero]` | yes -- `WROTE_A_SUMMARY`, `19-RED-OBSERVATIONS.md` "Plan 19-10 Task 1" |
+
+Mutants `M19-32`, `M19-33` and `M19-34` (`19-MUTATION-LEDGER.md`) are all `kind: function`,
+measured genuine kills -- none is `kind: surviving`. `M19-32` proves the null-check branch is not
+inert, `M19-33` proves the non-list-`files` branch is not inert (the CR-02 defect itself), and
+`M19-34` proves `INPUT_NULL_PERMITTED_POINTERS`'s one audited exception is load-bearing rather
+than vacuous.

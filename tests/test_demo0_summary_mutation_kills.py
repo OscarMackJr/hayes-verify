@@ -422,6 +422,43 @@ def _validate_summary_schema_noop(summary):
     return []
 
 
+# ---- A.2 Plan 19-10 (CR-02): refusal-branch mutants M19-32..M19-34 ----------------------------
+#
+# Each mutant here restores one gap-closure branch's pre-fix body -- the exact defect CR-02
+# closed -- and is killed by a Task 1 grid case from `tests/test_demo0_terminal_refusals.py`,
+# never a same-file duplicate assertion.
+
+
+def _is_empty_value_ignoring_none(value):
+    """M19-32's replacement: `_is_empty_value`'s pre-gap-closure body -- `None` is never treated
+    as empty, exactly the CR-02 defect this task's fix closed."""
+    if isinstance(value, (str, list, dict)):
+        return len(value) == 0
+    return False
+
+
+def _evaluator_code_manifest_structure_problems_list_only(record):
+    """M19-33's replacement: `_evaluator_code_manifest_structure_problems`'s pre-gap-closure body
+    -- a non-list `files` value raises no problem (the per-entry `MANIFEST_FILE_KEYS` check only
+    ever ran when `files` was already a list)."""
+    problems: list[str] = []
+    if list(record.keys()) != list(m.MANIFEST_KEYS):
+        problems.append(
+            f"top-level keys {sorted(record.keys())} do not equal the declared "
+            f"MANIFEST_KEYS {list(m.MANIFEST_KEYS)}"
+        )
+        return problems
+    files = record.get("files")
+    if isinstance(files, list):
+        for index, entry in enumerate(files):
+            if not isinstance(entry, dict) or list(entry.keys()) != list(m.MANIFEST_FILE_KEYS):
+                problems.append(
+                    f"files[{index}] keys do not equal the declared MANIFEST_FILE_KEYS "
+                    f"{list(m.MANIFEST_FILE_KEYS)}"
+                )
+    return problems
+
+
 # ---- B.1 Plan 19-06 killers -------------------------------------------------------------------
 
 
@@ -490,6 +527,30 @@ def _kill_m19_31() -> None:
         )
 
 
+# ---- B.2 Plan 19-10 (CR-02) killers ------------------------------------------------------------
+
+
+def _kill_m19_32() -> None:
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        _refusals.test_a_required_field_that_is_null_is_refused_unless_null_is_permitted(
+            "evaluator_code_manifest", "/file_count", Path(tmp_dir)
+        )
+
+
+def _kill_m19_33() -> None:
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        _refusals.test_a_non_list_manifest_files_value_is_refused_and_writes_nothing(
+            "files-string-length-equal-to-file_count", Path(tmp_dir)
+        )
+
+
+def _kill_m19_34() -> None:
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        _refusals.test_a_required_field_that_is_null_is_refused_unless_null_is_permitted(
+            "authority_record", "/ems/latest_tag", Path(tmp_dir)
+        )
+
+
 # ---- C. The registry ------------------------------------------------------------------------
 
 _REPLACEMENTS: Final[dict[str, object]] = {
@@ -524,6 +585,9 @@ _REPLACEMENTS: Final[dict[str, object]] = {
     "M19-29": _control_id_integrity_noop,
     "M19-30": _NEVER_MATCHES,
     "M19-31": _validate_summary_schema_noop,
+    "M19-32": _is_empty_value_ignoring_none,
+    "M19-33": _evaluator_code_manifest_structure_problems_list_only,
+    "M19-34": {},
 }
 
 _KILLERS: Final[dict[str, object]] = {
@@ -558,6 +622,9 @@ _KILLERS: Final[dict[str, object]] = {
     "M19-29": _kill_m19_29,
     "M19-30": _kill_m19_30,
     "M19-31": _kill_m19_31,
+    "M19-32": _kill_m19_32,
+    "M19-33": _kill_m19_33,
+    "M19-34": _kill_m19_34,
 }
 
 _MUTANTS: Final[tuple[Mutant, ...]] = (
@@ -730,14 +797,29 @@ _MUTANTS: Final[tuple[Mutant, ...]] = (
         "_kill_m19_31", "summary",
         target_module=r,
     ),
+    Mutant(
+        "M19-32", "function", "_is_empty_value",
+        "None no longer treated as empty (the pre-gap-closure body)",
+        "_kill_m19_32", "evaluator_code_manifest",
+    ),
+    Mutant(
+        "M19-33", "function", "_evaluator_code_manifest_structure_problems",
+        "a non-list files value raises no problem (the pre-gap-closure body)",
+        "_kill_m19_33", "files-string-length-equal-to-file_count",
+    ),
+    Mutant(
+        "M19-34", "function", "INPUT_NULL_PERMITTED_POINTERS",
+        "emptied, so the audited null at /ems/latest_tag is refused",
+        "_kill_m19_34", "authority_record",
+    ),
 )
 
-assert tuple(mt.mutant_id for mt in _MUTANTS) == tuple(f"M19-{i:02d}" for i in range(1, 32)), (
+assert tuple(mt.mutant_id for mt in _MUTANTS) == tuple(f"M19-{i:02d}" for i in range(1, 35)), (
     "_MUTANTS lost, gained, or reordered an entry"
 )
 assert sum(1 for mt in _MUTANTS if mt.kind == "input") == 12
 assert sum(1 for mt in _MUTANTS if mt.kind == "ordering") == 4
-assert sum(1 for mt in _MUTANTS if mt.kind == "function") == 13
+assert sum(1 for mt in _MUTANTS if mt.kind == "function") == 16
 assert sum(1 for mt in _MUTANTS if mt.kind == "surviving") == 2
 assert set(_REPLACEMENTS) == {mt.mutant_id for mt in _MUTANTS}, (
     "_REPLACEMENTS drifted from _MUTANTS' id set"

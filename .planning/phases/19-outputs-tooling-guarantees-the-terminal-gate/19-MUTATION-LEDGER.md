@@ -45,6 +45,9 @@ and is expected to pass unmutated and raise `AssertionError` under the mutation.
 | M19-29 | `function` | `control_id_integrity` | `replaced with a no-op that never raises` | `_kill_m19_29` | `control_support_matrix` |
 | M19-30 | `function` | `_DIGIT_PATTERN` | `replaced with a pattern that never matches (demo0_report)` | `_kill_m19_30` | `narrative` |
 | M19-31 | `function` | `_validate_summary_schema` | `replaced with a no-op that always returns [] (demo0_report)` | `_kill_m19_31` | `summary` |
+| M19-32 | `function` | `_is_empty_value` | `None no longer treated as empty (the pre-gap-closure body)` | `_kill_m19_32` | `evaluator_code_manifest` |
+| M19-33 | `function` | `_evaluator_code_manifest_structure_problems` | `a non-list files value raises no problem (the pre-gap-closure body)` | `_kill_m19_33` | `files-string-length-equal-to-file_count` |
+| M19-34 | `function` | `INPUT_NULL_PERMITTED_POINTERS` | `emptied, so the audited null at /ems/latest_tag is refused` | `_kill_m19_34` | `authority_record` |
 
 ## What each mutant simulates
 
@@ -141,6 +144,21 @@ and is expected to pass unmutated and raise `AssertionError` under the mutation.
     `[]` -- a schema-only defect in the summary copy (an unexpected extra top-level key) then
     goes undetected, and the report build proceeds to a real, successful write instead of
     refusing.
+- **M19-32, M19-33, M19-34** (plan 19-10, CR-02, T-19-38, T-19-39): the three refusal branches
+  this gap-closure plan added, each restored to its exact pre-gap-closure (buggy) body and killed
+  by a Task 1 grid case.
+  - **M19-32**: `_is_empty_value` forced back to its pre-gap-closure body (`None` never treated as
+    empty) -- a null `evaluator_code_manifest.file_count` then goes undetected by the required-
+    field check, but the (still-active) contradiction check still refuses it, under a DIFFERENT
+    reason (`INPUT_SEMANTICALLY_CONTRADICTORY`, not the grid case's expected
+    `INPUT_REQUIRED_FIELD_EMPTY`) -- still caught by the killer's exact-reason assertion.
+  - **M19-33**: `_evaluator_code_manifest_structure_problems` forced back to its pre-gap-closure
+    body (a non-list `files` value raises no problem) -- the CR-02 defect itself: a string `files`
+    whose length equals `file_count` now goes fully undetected, and the build proceeds to a real,
+    successful write instead of refusing.
+  - **M19-34**: `INPUT_NULL_PERMITTED_POINTERS` emptied to `{}` -- the one audited legitimate
+    null, `authority_record`'s `/ems/latest_tag` (D15-18, a tagless repository), is then refused
+    instead of accepted, proving the null-permitted exception is load-bearing and not vacuous.
 
 No test in this file names, publishes, or activates anything, and no test writes to `schemas/`,
 `generated/`, `contracts/`, or `src/hayes_verify/` -- every mutation here is an in-process module
@@ -190,6 +208,9 @@ M19-28: AssertionError: ('authority_record', 'unparseable', 'INPUT_UNPARSEABLE',
 M19-29: AssertionError: Demo0SummaryRefusedError: control_support_matrix: INPUT_SCHEMA_INVALID: $.rows: [...] is too long
 M19-30: AssertionError: ('narrative', 'digit', 0, '')
 M19-31: AssertionError: ('summary', 'schema_invalid', 0, '')
+M19-32: AssertionError: ('evaluator_code_manifest', '/file_count', 'Demo0SummaryRefusedError: evaluator_code_manifest: INPUT_SEMANTICALLY_CONTRADICTORY: file_count does not equal len(files)\n')
+M19-33: AssertionError: ('files-string-length-equal-to-file_count', 0, '')
+M19-34: AssertionError: ('authority_record', '/ems/latest_tag', 6, 'Demo0SummaryRefusedError: authority_record: INPUT_REQUIRED_FIELD_EMPTY: /ems/latest_tag\n')
 ```
 
 **M19-26's own RED, observed with `INPUT_CONTRADICTION_CHECKS['runtime_gap_matrix']` neutralised

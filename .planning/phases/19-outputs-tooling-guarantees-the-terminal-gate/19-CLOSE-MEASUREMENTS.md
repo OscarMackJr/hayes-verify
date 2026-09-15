@@ -760,3 +760,77 @@ over those same seven paths since `d626dcdc6b` prints nothing -- no commit in th
 touched an evaluator or control-semantics file.
 
 §§ A-H, including § H's run and its UNMET verdict, are unchanged by this section.
+
+## J. Gap-closure DEMO-0 gate (G3 precondition)
+
+Task 1's commit; plans 19-10 and 19-11 both landed underneath it, no change since.
+
+GAP_GATE_HEAD: `b9976b4b040bfb2d83d1400659c56be3721c8c95`
+
+Free RAM measured before starting, PowerShell:
+
+```
+$ (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1MB
+17.6953163146973
+```
+
+17.70 GB free, above the 6 GB floor. `tasklist //FI "IMAGENAME eq python.exe" //NH` printed
+`INFO: No tasks are running which match the specified criteria.` before each of the three legs
+below; each leg was started only after the previous leg's output file carried its `EXIT=` line,
+confirmed by re-running that same `tasklist` check.
+
+### PASS1 -- `tests/test_demo0_terminal_determinism.py` alone
+
+GAP_GATE_PASS1_INVOCATION: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo0_terminal_determinism.py > "C:/Users/OMack/AppData/Local/Temp/tmp.l2SV1N5f7n/demo0-gate-pass1.txt" 2>&1; echo "EXIT=$?" >> "C:/Users/OMack/AppData/Local/Temp/tmp.l2SV1N5f7n/demo0-gate-pass1.txt"`
+GAP_GATE_PASS1_OUTPUT_PATH: `C:/Users/OMack/AppData/Local/Temp/tmp.l2SV1N5f7n/demo0-gate-pass1.txt`
+GAP_GATE_PASS1_SUMMARY: `14 passed in 88.39s (0:01:28)`
+
+File tail, verbatim:
+
+```
+..............                                                           [100%]
+14 passed in 88.39s (0:01:28)
+EXIT=0
+```
+
+### PASS2 -- `tests/test_portfolio_enforced_claim_gate.py tests/test_demo0_*.py --deselect tests/test_demo0_terminal_determinism.py`
+
+GAP_GATE_PASS2_INVOCATION: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_portfolio_enforced_claim_gate.py tests/test_demo0_*.py --deselect tests/test_demo0_terminal_determinism.py > "C:/Users/OMack/AppData/Local/Temp/tmp.l2SV1N5f7n/demo0-gate-pass2.txt" 2>&1; echo "EXIT=$?" >> "C:/Users/OMack/AppData/Local/Temp/tmp.l2SV1N5f7n/demo0-gate-pass2.txt"`
+GAP_GATE_PASS2_OUTPUT_PATH: `C:/Users/OMack/AppData/Local/Temp/tmp.l2SV1N5f7n/demo0-gate-pass2.txt`
+GAP_GATE_PASS2_SUMMARY: `1119 passed, 14 deselected in 656.72s (0:10:56)`
+
+File tail, verbatim:
+
+```
+........................................................................ [ 96%]
+.......................................                                  [100%]
+1119 passed, 14 deselected in 656.72s (0:10:56)
+EXIT=0
+```
+
+### LINE_LENGTH -- `tests/test_lint_line_length_regression.py`
+
+GAP_GATE_LINE_LENGTH_INVOCATION: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_lint_line_length_regression.py > "C:/Users/OMack/AppData/Local/Temp/tmp.l2SV1N5f7n/line-length.txt" 2>&1; echo "EXIT=$?" >> "C:/Users/OMack/AppData/Local/Temp/tmp.l2SV1N5f7n/line-length.txt"`
+GAP_GATE_LINE_LENGTH_OUTPUT_PATH: `C:/Users/OMack/AppData/Local/Temp/tmp.l2SV1N5f7n/line-length.txt`
+GAP_GATE_LINE_LENGTH_SUMMARY: `8 passed in 1.17s`
+
+File tail, verbatim:
+
+```
+........                                                                 [100%]
+8 passed in 1.17s
+EXIT=0
+```
+
+**Measured against the `<interfaces>` prediction (14, 1119, 8), as measurement rather than
+target.** PASS1 measured 14, matching exactly. PASS2 measured 1119 passed (14 deselected),
+matching exactly -- the prediction's own derivation holds: 1071 baseline + 37 grid nodes
+(19-10 Task 1, `tests/test_demo0_terminal_refusals.py`) + 6 new report parameters (19-11 Task 1,
+`tests/test_demo0_report.py`, 29 -> 35) + 3 mutation kills (19-10 Task 2, M19-32..M19-34) + 2
+mutation kills (19-11 Task 2, M19-35..M19-36) = 1071 + 37 + 6 + 3 + 2 = 1119. LINE_LENGTH
+measured 8, matching exactly. No difference from the prediction to explain.
+
+All three legs are green: each reports a nonzero passed count and no failed or error count in
+pytest's own final summary line, and each output file's own `EXIT=` line reads `EXIT=0`.
+
+§§ A-H, including § H's run and its UNMET verdict, and § I, are unchanged by this section.

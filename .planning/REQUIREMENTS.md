@@ -31,7 +31,7 @@ would fire if the classification were unearned**.
 
 ### Authority Resolution — spec §§ 3, 4, 5
 
-- [ ] **AUTH-01**: Both repository identities are recorded exactly and resolved from Git rather than
+- [x] **AUTH-01**: Both repository identities are recorded exactly and resolved from Git rather than
       transcribed from any document. `demo_0_summary.json` and the report carry the Hayes commit and
       the EMS commit, and record alongside them the EMS branch, its latest tag, and the count of
       dirty paths in its working tree — so a reader can tell what was *not* included
@@ -120,16 +120,16 @@ would fire if the classification were unearned**.
 
 ### Outputs and the Terminal Gate — spec §§ 13, 17, 18
 
-- [ ] **OUT-01**: The four artifacts exist at the spec's paths —
+- [x] **OUT-01**: The four artifacts exist at the spec's paths —
       `docs/demo/DEMO_0_CURRENT_CAPABILITY_RECONCILIATION.md` and
       `generated/demo/demo_0_{control_support_matrix,component_reuse_matrix,runtime_gap_matrix,summary}.json`
       — or at repository-convention paths with the deviation explained in the report
-- [ ] **OUT-02**: The human-readable report carries all fifteen § 13 sections, and every quantitative
+- [x] **OUT-02**: The human-readable report carries all fifteen § 13 sections, and every quantitative
       claim in it names the command or file it was measured from, so a reader can re-derive it
-- [ ] **OUT-03**: `demo_0_summary.json` carries every key § 13 lists, populated from actual measured
+- [x] **OUT-03**: `demo_0_summary.json` carries every key § 13 lists, populated from actual measured
       values. No key is present with a placeholder, and a check proves no field was left at its
       template default
-- [ ] **OUT-04**: The terminal state is recorded honestly. Either `DEMO_0_STATUS =
+- [x] **OUT-04**: The terminal state is recorded honestly. Either `DEMO_0_STATUS =
       READY_FOR_SPECIFICATION` with `CONTROL_POPULATION = 80_OF_80` and the five zero counters
       (`SOURCE_CONTROL_SEMANTICS_CHANGED`, `LIVE_ASSESSMENTS_EXECUTED`,
       `EXTERNAL_REPOSITORIES_MODIFIED`, `PUSHES`, `MERGES`), or `DEMO_0_STATUS = BLOCKED` with an
@@ -139,7 +139,7 @@ would fire if the classification were unearned**.
 
 ### Reconciliation Tooling and Its Tests — spec § 14
 
-- [ ] **TEST-01**: Output is deterministic. Repeated execution over unchanged inputs produces
+- [x] **TEST-01**: Output is deterministic. Repeated execution over unchanged inputs produces
       semantically equivalent output, and ordering is deterministic rather than incidentally stable
       — proven by a test that would fail under set or dict iteration order
 - [ ] **TEST-02**: Malformed and missing inputs fail closed, each with its own governed refusal: a
@@ -206,7 +206,7 @@ shape makes it newly tempting to cross:
 
 | Requirement | Phase | Status |
 |---|---|---|
-| AUTH-01 | 19 | Pending -- carried from Phase 15 to Phase 19 by developer ruling 2026-09-10 (needs demo_0_summary.json + report); owning phase named per D19-18 |
+| AUTH-01 | 19 | Complete 2026-09-14 -- demo_0_summary.json and report § 1 carry the Hayes and EMS commits, EMS branch, latest tag and dirty-path count, resolved from Git at build; tests/test_demo0_summary.py green in the Wave 8 DEMO-0 gate (1085 passed). Previously pending: carried from Phase 15 to Phase 19 by developer ruling 2026-09-10 (needs demo_0_summary.json + report); owning phase named per D19-18 |
 | AUTH-02 | 15 | Complete |
 | AUTH-03 | 15 | Complete |
 | AUTH-04 | 15 | Complete |
@@ -222,12 +222,12 @@ shape makes it newly tempting to cross:
 | REUSE-02 | 18 | Complete -- SC2 verified 2026-09-13: three gaps statused over the yardstick pre-registered at c548e0769c, digest 14dbab78 byte-unchanged from pre-registration through close; the September roadmap document is cited only under named_in, never as evidence; no correction implemented. CR-1 (a tautological G2-C3 fact function) was found by code review and corrected under developer authorization 2026-09-13; gap 2 re-derived unchanged at RESOLVED |
 | REUSE-03 | 18 | Complete -- SC3 verified 2026-09-13: the five-member AA4 candidate surface carries authority_admitted false for every member, asserted through AUTH-02's own demo0_source_classifier rather than a reimplementation, per the developer ruling on D18-15 recorded 2026-09-12 |
 | TGT-01 | 17 | Complete -- SC3 verified 2026-09-12: 8 criteria, `candidates: []`, `external_target_class: BLOCKED`, the four roadmap names recorded as not authorized, roadmap citation counts independently re-derived |
-| OUT-01 | 19 | Planned |
-| OUT-02 | 19 | Planned |
-| OUT-03 | 19 | Planned |
-| OUT-04 | 19 | Planned |
-| TEST-01 | 19 | Planned |
-| TEST-02 | 19 | Planned |
-| TEST-03 | 19 | Planned |
+| OUT-01 | 19 | Complete 2026-09-14 -- the report and the four JSON artifacts are tracked at the spec § 13 paths (git ls-files) |
+| OUT-02 | 19 | Complete 2026-09-14 -- report sections ## 1 to ## 15; every claim cites its source (19-05: 135 claims, 0 mismatches); tests/test_demo0_report.py green in the Wave 8 gate. Open, not part of this requirement: CR-01 citation-confinement bypass (19-REVIEW.md) |
+| OUT-03 | 19 | Complete 2026-09-14 -- all fourteen § 13 keys present (tests/test_demo0_summary_schema.py pins the set); every emitted key has one provenance entry that resolves to the emitted value (tests/test_demo0_summary.py::test_every_top_level_key_has_exactly_one_provenance_entry, ::test_every_provenance_entry_resolves_to_the_emitted_value, RED leg ::test_a_stale_provenance_value_is_detected); no § 13 key is a builder literal (::test_no_section_thirteen_key_resolves_to_a_literal_in_the_builder); all green in the Wave 8 gate. Mechanism is per-key provenance (D19-19), not a template-default comparison |
+| OUT-04 | 19 | Complete 2026-09-14 -- DEMO_0_STATUS BLOCKED with BLOCKING_REASON LIVE_ASSESSMENTS_EXECUTED_UNRESOLVED; NEXT_GATE recorded REACHED_NOT_PERFORMED; five counters audited against one criterion (19-RECONCILIATION-DECISIONS.md § 1) |
+| TEST-01 | 19 | Complete 2026-09-14 -- tests/test_demo0_terminal_determinism.py (seeded equivalence with an unsorted-branch RED leg) 14 passed run alone in the Wave 8 gate |
+| TEST-02 | 19 | Not complete -- the four named arms are covered by the 19-06 refusal grid, but CR-02 shows a malformed evaluator-code manifest (files: null) does not fail closed (19-REVIEW.md; reproduced by the orchestrator 2026-09-14) |
+| TEST-03 | 19 | Not met -- the single full-suite run (19-09) measured 3 failed, 2432 passed against the v2.1 close baseline of 0 failed; D19_36_VERDICT UNMET (credential sweep failed on the run's own basetemp) |
 
 *Phase column filled by the roadmapper. "Planned" reflects that no plan has executed yet.*

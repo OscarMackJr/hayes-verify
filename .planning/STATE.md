@@ -2,11 +2,11 @@
 gsd_state_version: "1.0"
 milestone: v4.0
 milestone_name: DEMO-1A — External Repository Assessment MVP: Build & Certification
-status: ready-to-discuss
-stopped_at: v4.0 DEMO-1A roadmap approved by the developer 2026-09-15 -- 8 phases (20-27), 38 of 38 requirements mapped; next /gsd-discuss-phase 20 (read-only reconciliation of origin/main). Fixtures only; DEMO-1B is v4.1 and not opened.
-last_updated: "2026-09-15T18:58:07.000Z"
+status: ready-to-plan
+stopped_at: Phase 20 context gathered 2026-09-15 (20-CONTEXT.md, D20-01..16); next /gsd-plan-phase 20. Fixtures only; DEMO-1B is v4.1 and not opened.
+last_updated: "2026-09-15T19:31:14.000Z"
 last_activity: 2026-09-15
-last_activity_desc: v4.0 requirements defined (38) and roadmap approved (Phases 20-27)
+last_activity_desc: Phase 20 context gathered (read-only reconciliation of origin/main)
 state_head: 7e4f2ccb7d33b4c46ae7bdbc77cc8a7c7c13b277
 progress:
   total_phases: 8
@@ -1032,9 +1032,9 @@ Suite measured red at 3 tests at audit time (RED-1 environmental, RED-2/RED-3 an
 
 This frontmatter's `progress:` block was **not** touched at resume; `stopped_at`, `last_updated` and `last_activity` were hand-edited (STATE.md measured pure-LF, 980 bare LF / 0 CRLF, before and after). See § Known Defect.
 
-Last session: 2026-09-12T17:46:49.269Z
-Stopped at: Phase 18 context gathered
-Resume file: .planning/phases/18-aa4-reuse-runtime-gap-classification/18-CONTEXT.md
+Last session: 2026-09-15T19:31:14.435Z
+Stopped at: Phase 20 context gathered
+Resume file: .planning/phases/20-read-only-reconciliation-of-origin-main/20-CONTEXT.md
 
 **`state.record-session` was run and its write reverted, 2026-09-12.** `/gsd-discuss-phase 18`'s
 `update_state` step called `gsd-tools query state.record-session`. It returned

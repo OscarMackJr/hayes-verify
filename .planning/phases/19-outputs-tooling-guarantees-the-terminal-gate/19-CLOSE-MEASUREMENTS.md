@@ -834,3 +834,169 @@ All three legs are green: each reports a nonzero passed count and no failed or e
 pytest's own final summary line, and each output file's own `EXIT=` line reads `EXIT=0`.
 
 §§ A-H, including § H's run and its UNMET verdict, and § I, are unchanged by this section.
+
+## K. Gap-closure run 2 -- pre-gate environment and prediction (D19-36, D19-37, D19-38 as amended 2026-09-15)
+
+§ H's run and its `D19_36_VERDICT: UNMET` remain on the record unchanged; the developer's ruling of
+2026-09-15 (Question 3) authorizes one more qualifying run, recorded in §§ K-N, which replaces
+nothing.
+
+Date: 2026-09-15. HEAD at measurement start: `87aaae3c65bbe72e68f83d6279440b6320afa07f`. Not
+performed yet: the run 2 removal ruling (Task 2) and qualifying run 2 (Task 3).
+
+### Precondition: 19-12 Task 2's DEMO-0 gate re-checked at this HEAD
+
+This task's first `<verify>` one-liner (19-12 Task 2's own record-verify one-liner, re-run
+unmodified against the committed § J) was run before anything else. Its printed line and exit,
+verbatim:
+
+```
+$ ./.venv/Scripts/python.exe -c "<19-12 Task 2's own record-verify one-liner, unmodified>"; echo "EXIT=$?"
+TIED {'PASS1': True, 'PASS2': True, 'LINE_LENGTH': True} FILE_AGREES {'PASS1': True, 'PASS2': True, 'LINE_LENGTH': True} GREEN {'PASS1': True, 'PASS2': True, 'LINE_LENGTH': True} SUMMARIES {'PASS1': ['14 passed in 88.39s (0:01:28)'], 'PASS2': ['1119 passed, 14 deselected in 656.72s (0:10:56)'], 'LINE_LENGTH': ['8 passed in 1.17s']} HEAD_IS_CURRENT_FOR_GAP_FILES True HEAD_CONTAINS_GAP_FIXES True PREFIX_UNCHANGED True CR 0
+EXIT=0
+```
+
+The precondition holds: the DEMO-0 gate at a HEAD carrying both fixes is recorded green. Run 2's
+preparation proceeds.
+
+### G-2 check before the collection
+
+```
+$ tasklist //FI "IMAGENAME eq python.exe" //NH; echo "EXIT=$?"
+INFO: No tasks are running which match the specified criteria.
+EXIT=0
+```
+
+### The pre-registered collection (run 2)
+
+Command, obtaining the drive-absolute output path (a scratch directory outside the repository):
+
+```
+$ S=$(mktemp -d); cygpath -m "$S/pregate-collect-r2.txt"
+C:/Users/OMack/AppData/Local/Temp/tmp.HgFceY4PzL/pregate-collect-r2.txt
+```
+
+Command, the collection itself, run once, with no `--basetemp`:
+
+```
+$ ./.venv/Scripts/python.exe -m pytest --collect-only -q -p tests.aa4_suite_netblock > "C:/Users/OMack/AppData/Local/Temp/tmp.HgFceY4PzL/pregate-collect-r2.txt" 2>&1; echo "EXIT=$?" >> "C:/Users/OMack/AppData/Local/Temp/tmp.HgFceY4PzL/pregate-collect-r2.txt"
+```
+
+The file's `N tests collected` summary line and its `EXIT=` line, verbatim:
+
+```
+2483 tests collected in 6.30s
+EXIT=0
+```
+
+R2_PREGATE_COLLECT_INVOCATION: ./.venv/Scripts/python.exe -m pytest --collect-only -q -p tests.aa4_suite_netblock > "C:/Users/OMack/AppData/Local/Temp/tmp.HgFceY4PzL/pregate-collect-r2.txt" 2>&1; echo "EXIT=$?" >> "C:/Users/OMack/AppData/Local/Temp/tmp.HgFceY4PzL/pregate-collect-r2.txt"
+R2_PREGATE_COLLECT_OUTPUT_PATH: C:/Users/OMack/AppData/Local/Temp/tmp.HgFceY4PzL/pregate-collect-r2.txt
+R2_PREGATE_COLLECTED: 2483
+
+### `.pytest-temp*` directories at the repository root
+
+Command:
+
+```
+$ ls -d /c/temp/standars/hayes-verify/.pytest-temp* 2>/dev/null; echo "EXIT=$?"
+/c/temp/standars/hayes-verify/.pytest-temp
+/c/temp/standars/hayes-verify/.pytest-temp-19-full
+EXIT=0
+```
+
+**`.pytest-temp/`** (not stray -- gitignored):
+
+```
+$ git -C /c/temp/standars/hayes-verify check-ignore -v .pytest-temp; echo "EXIT=$?"
+.gitignore:9:.pytest-temp/	.pytest-temp
+EXIT=0
+$ git -C /c/temp/standars/hayes-verify ls-files -- .pytest-temp | head -1
+(empty)
+$ du -sh /c/temp/standars/hayes-verify/.pytest-temp
+359M	/c/temp/standars/hayes-verify/.pytest-temp
+$ find /c/temp/standars/hayes-verify/.pytest-temp -type f | wc -l
+2080
+```
+
+First contents (`find -maxdepth 3 | head -100`): standard pytest `tmp_path`-fixture output under
+test-name-prefixed scratch directories -- for example
+`test_an_empty_evidence_set_res0/scratch_repo/.git`,
+`test_an_interrupted_write_leav0/record.json`,
+`test_an_unknown_control_id_is_0/demo_0_authority_record.json`,
+`test_a_citation_resolving_thro0/generated/demo-sibling` -- the same fixture-name shape § E and
+§ H both described for this same gitignored directory.
+
+**`.pytest-temp-19-full/`** (STRAY -- not ignored; this is § H's own run basetemp, which § H
+recorded as left in place and not removed):
+
+```
+$ git -C /c/temp/standars/hayes-verify check-ignore -v .pytest-temp-19-full; echo "EXIT=$?"
+EXIT=1
+$ git -C /c/temp/standars/hayes-verify ls-files -- .pytest-temp-19-full | head -1
+(empty)
+$ du -sh /c/temp/standars/hayes-verify/.pytest-temp-19-full
+284M	/c/temp/standars/hayes-verify/.pytest-temp-19-full
+$ find /c/temp/standars/hayes-verify/.pytest-temp-19-full -type f | wc -l
+2227
+```
+
+First contents: the same fixture-name shape as `.pytest-temp/` above (for example
+`test_absent_and_unparsable_aut0/malformed.json`,
+`test_ambient_git_dir_cannot_re0/decoy/.git`, `test_any_exists_pass0/repo/README.md`,
+`test_authorization_metadata_ma0/AA4-RUN-AA4-BLUTO-ONE-RUN-002-20260829T000000.json`) plus DEMO-0
+fixture output under numbered scratch directories, matching the orchestrator's own dispatch-time
+measurement of this same directory (2,227 files) exactly.
+
+**Stray directories** (every `.pytest-temp-*` name, excluding the gitignored `.pytest-temp`):
+`.pytest-temp-19-full`.
+
+### Running python processes
+
+```
+$ tasklist //FI "IMAGENAME eq python.exe" //NH; echo "EXIT=$?"
+INFO: No tasks are running which match the specified criteria.
+EXIT=0
+$ tasklist | grep -ic python
+0
+```
+
+Python process count: **0**.
+
+### Free physical memory
+
+```
+$ powershell.exe -NoProfile -Command "(Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1MB"
+17.5767517089844
+```
+
+Free RAM: **17.58 GB**, above the 8 GB floor D19-37 requires before run 2 may start.
+
+HEAD: `87aaae3c65bbe72e68f83d6279440b6320afa07f`.
+
+R2_PREGATE_STRAY_DIRECTORIES: .pytest-temp-19-full
+R2_PREGATE_HEAD: 87aaae3c65bbe72e68f83d6279440b6320afa07f
+
+### Arithmetic: N2 against 2435 plus the recorded per-file deltas
+
+§ E (19-09 Task 1) recorded the pre-19-10/19-11 collected count: `PREGATE_COLLECTED: 2435`. Since
+then, `19-10-SUMMARY.md`'s own recorded node counts show `tests/test_demo0_terminal_refusals.py`
+growing from 99 to 136 (+37 nodes) and `tests/test_demo0_summary_mutation_kills.py` growing from
+41 to 44 (+3 nodes, M19-32..M19-34); `19-11-SUMMARY.md`'s own recorded node counts show
+`tests/test_demo0_report.py` growing from 29 to 35 (+6 nodes) and
+`tests/test_demo0_summary_mutation_kills.py` growing further from 44 to 46 (+2 nodes,
+M19-35..M19-36). 2435 + 37 + 3 + 6 + 2 = **2483**, which equals the measured
+`R2_PREGATE_COLLECTED` value exactly. No override-15 disagreement to record.
+
+### Prediction
+
+If every stray directory (`.pytest-temp-19-full`) is removed before run 2, the predicted
+qualifying-run result is: failures exactly the two accepted-residual node IDs --
+`tests/test_governance_coverage_phase_fourteen_checkpoint.py::test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries`
+and
+`tests/test_governance_gate_mutation_kills.py::test_the_mutation_harness_is_not_vacuous_and_restores_every_module`
+-- and passed `N2 - 2` = **2481**, less any skipped.
+
+The D19-36 criterion, quoted in kind and restated in this plan's own terms: passed at least 1305,
+and every failure within the two named node IDs, both named in full above.
+
+Not performed yet: the run 2 removal ruling (Task 2) and qualifying run 2 (Task 3).

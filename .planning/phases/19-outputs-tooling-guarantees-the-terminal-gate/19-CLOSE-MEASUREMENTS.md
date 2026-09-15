@@ -437,3 +437,45 @@ The D19-36 criterion, quoted from `16-MATRIX-DECISIONS.md` § 11 in kind and res
 plan's own terms: passed at least 1305, and every failure within the two named node IDs.
 
 Not performed yet: the removal ruling (Task 2) and the qualifying run (Task 3).
+
+## F. Developer ruling on removal (D19-37)
+
+Date: **2026-09-14**.
+
+**Relay path.** The developer ruled interactively in the orchestrating session, through the
+orchestrator's own `AskUserQuestion` tool. That ruling is relayed into this continuation
+executor's dispatch prompt verbatim; it therefore does not, and will not, appear anywhere in this
+executor's own tool-call transcript. Per CLAUDE.md's "Relayed checkpoint rulings trip the
+poisoning flag" guidance, that absence is the relay mechanism operating as designed, not evidence
+of fabrication. This record adds no interpretation beyond restating the two selections below;
+nothing here is authored, inferred, or embellished by this executor.
+
+**Form.** Two labelled option selections (`AskUserQuestion` choices), not typed free-text prose.
+
+**Question 1** (header "Remove dirs"):
+
+> 19-09 Task 2 (blocking checkpoint, your ruling): which stray .pytest-temp-* directories may be
+> removed before the single full-suite run? § E lists two. .pytest-temp-18/ is not ignored,
+> untracked, 128 files, and predates Phase 19 (last written 2026-09-13). .pytest-temp-19/ is not
+> ignored, untracked, 1789 files, 268M, created by this phase's own test runs. The gitignored
+> .pytest-temp/ is not stray and not on the list. The plan takes the run only if no stray directory
+> remains.
+
+Offered options, in order: `.pytest-temp-18 .pytest-temp-19` / `.pytest-temp-18` /
+`.pytest-temp-19` / `none`. No option was marked recommended.
+
+Selected, verbatim: **`.pytest-temp-18 .pytest-temp-19`**
+
+**Question 2** (header "Python procs"):
+
+> Should any python process be left running for the run? § E measured 0 python processes, and the
+> plan also requires none running when the run starts.
+
+Offered options, in order: `None should be running` / `Leave one running`.
+
+Selected, verbatim: **`None should be running`**
+
+**What this record does and does not claim.** The approved names for removal are exactly
+`.pytest-temp-18` and `.pytest-temp-19` — no other name, and nothing beyond what the two
+selections above say. No python process is to be left running for the run. This section is
+committed before Task 3 touches any directory, so history shows the ruling precedes the removal.

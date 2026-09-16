@@ -33,8 +33,13 @@ technical state whose final state is computed by `derive_final_state` and by not
   or a text claiming a ruling nobody gave. `judgement_consistency_refusals` refuses a `reuse`
   judgement of a `.py` blob carrying a first-party or `subprocess` import (D20-04, D20-11),
   `citation_resolution_problems` re-reads every cited `commit:path` and compares blobs, and
-  `ruling_claim_hits` sweeps every rationale and authority reason -- all three before the writer
-  puts anything on disk.
+  `ruling_claim_hits` sweeps all five places this record carries agent-authored prose -- every
+  rationale, every authority dependency reason, and all three authored narrative statements
+  (`read_only_proof.statement`, `capability_figures.statement`,
+  `demo0_scope_limitation.statement`) -- all three before the writer puts anything on disk.
+  Alongside it, `narrative_disclaimer_problems` requires each of those three statements to say in
+  its own words that it is agent-authored and that no developer review has taken place, so a
+  statement cannot go quiet about its authorship merely by deleting a sentence (T-20-19).
 
 **The presence class is decided by normalised comparison, not by raw bytes (D20-17).** This
 repository runs `core.autocrlf=true`, so an untracked twin checked out from identical content has
@@ -341,8 +346,32 @@ _RULING_CLAIM_REGEXES: Final[tuple[re.Pattern[str], ...]] = tuple(
     re.compile(pattern, re.IGNORECASE) for pattern in RULING_CLAIM_PATTERNS
 )
 
-# The judgement fields the sweep reads: the only two free-text fields an agent authors.
+# The judgement fields the sweep reads, one per row.
 RULING_CLAIM_FIELDS: Final[tuple[str, ...]] = ("rationale", "authority_dependency_reason")
+
+# The free text an agent authors *outside* the rows -- the only other place in this record where
+# prose is written rather than derived. Each of these three is rendered verbatim into sections 3,
+# 4 and 5 of `DEMO_1A_ORIGIN_MAIN_RECONCILIATION.md`, which is the text a Phase 21 contracts
+# review actually reads, so a claim reaching one of them reaches that review. Until plan 20-11 the
+# sweep read the rows and nothing else while T-20-19 claimed it covered "agent-authored text";
+# the widening is additive, and `RULING_CLAIM_FIELDS` is unchanged by it. Pinned `==` against an
+# independent copy in `tests/test_demo1a_reconciliation.py`, by
+# `::test_the_sweep_locations_are_the_five_declared_places_text_is_authored`, so a location
+# dropped from this tuple fails rather than narrowing the sweep silently.
+NARRATIVE_STATEMENT_LOCATIONS: Final[tuple[tuple[str, str], ...]] = (
+    ("read_only_proof", "statement"),
+    ("capability_figures", "statement"),
+    ("demo0_scope_limitation", "statement"),
+)
+
+# The record pins `judgement_review_state: AGENT_AUTHORED_NOT_REVIEWED_BY_DEVELOPER` as a schema
+# const, but the three narrative statements are the prose a human reads, and prose that stops
+# saying who wrote it reads exactly like prose somebody reviewed. All three carry the phrase
+# today; this makes carrying it a requirement of the shipped builder rather than a habit of
+# whoever authored them. Proven non-vacuous block by block by
+# `::test_the_disclaimer_requirement_fires_on_a_statement_that_drops_the_phrase`.
+NARRATIVE_DISCLAIMER_PHRASE: Final[str] = "no developer review"
+NARRATIVE_DISCLAIMER_MISSING: Final[str] = "NARRATIVE_DISCLAIMER_MISSING"
 
 # RECON-01's five named groups. Every other path still gets a row (D20-01).
 NAMED_GROUPS: Final[tuple[str, ...]] = (
@@ -1412,12 +1441,30 @@ def citation_resolution_problems(record: dict, *, blob_maps: dict[str, dict]) ->
     return sorted(problems)
 
 
-def ruling_claim_hits(record: dict) -> list[str]:
-    """Every judgement text reading as a claim that a developer ruled, approved or reviewed.
+def _ruling_claim_patterns_in(value: object) -> list[str]:
+    """The patterns one free-text value matches, or nothing at all if it is not text."""
+    if not isinstance(value, str):
+        return []
+    return [
+        pattern
+        for pattern, regex in zip(RULING_CLAIM_PATTERNS, _RULING_CLAIM_REGEXES, strict=True)
+        if regex.search(value)
+    ]
 
-    Returns `"<path>: <field>: <pattern>"` per hit, sorted. An empty list is only meaningful
-    beside the non-vacuity control that observes this sweep firing on an injected claim: a sweep
-    never seen firing proves nothing about a clean result.
+
+def ruling_claim_hits(record: dict) -> list[str]:
+    """Every agent-authored text reading as a claim that a developer ruled, approved or reviewed.
+
+    Five places, because five is how many places this record has where an agent writes prose
+    rather than deriving a value: the two `RULING_CLAIM_FIELDS` of every row's judgement, and the
+    three `NARRATIVE_STATEMENT_LOCATIONS` -- `read_only_proof.statement`,
+    `capability_figures.statement` and `demo0_scope_limitation.statement`. A row hit returns
+    `"<path>: <field>: <pattern>"` and a narrative hit `"<block>: <field>: <pattern>"`, sorted.
+
+    An empty list is only meaningful beside the non-vacuity controls that observe this sweep
+    firing on an injected claim at each of the five places: a sweep never seen firing proves
+    nothing about a clean result. Until plan 20-11 the three narrative statements were swept by
+    nothing while T-20-19 claimed this covered agent-authored text as such (CR-02).
     """
     hits: list[str] = []
     for row in record.get("rows", []):
@@ -1425,15 +1472,34 @@ def ruling_claim_hits(record: dict) -> list[str]:
         if not isinstance(judgement, dict):
             continue
         for field in RULING_CLAIM_FIELDS:
-            value = judgement.get(field)
-            if not isinstance(value, str):
-                continue
-            for pattern, regex in zip(
-                RULING_CLAIM_PATTERNS, _RULING_CLAIM_REGEXES, strict=True
-            ):
-                if regex.search(value):
-                    hits.append(f"{row['path']}: {field}: {pattern}")
+            for pattern in _ruling_claim_patterns_in(judgement.get(field)):
+                hits.append(f"{row['path']}: {field}: {pattern}")
+    for block, field in NARRATIVE_STATEMENT_LOCATIONS:
+        section = record.get(block)
+        if not isinstance(section, dict):
+            continue
+        for pattern in _ruling_claim_patterns_in(section.get(field)):
+            hits.append(f"{block}: {field}: {pattern}")
     return sorted(hits)
+
+
+def narrative_disclaimer_problems(record: dict) -> list[str]:
+    """Every narrative statement that has stopped disclosing its own agent authorship.
+
+    Returns `"NARRATIVE_DISCLAIMER_MISSING: <block>"` per offending block, sorted. The shape is
+    `disclosure_statement_problems`': a sorted list of problem strings, empty when there is
+    nothing wrong. The pairing with `ruling_claim_hits` is deliberate -- that one refuses a
+    statement for claiming a review that did not happen, this one refuses a statement for going
+    quiet about the fact that none did. A statement can fail the second while passing the first
+    simply by deleting a sentence.
+    """
+    problems: list[str] = []
+    for block, field in NARRATIVE_STATEMENT_LOCATIONS:
+        section = record.get(block)
+        value = section.get(field) if isinstance(section, dict) else None
+        if not isinstance(value, str) or NARRATIVE_DISCLAIMER_PHRASE not in value.lower():
+            problems.append(f"{NARRATIVE_DISCLAIMER_MISSING}: {block}")
+    return sorted(problems)
 
 
 def _semantic_contradictions(
@@ -1572,6 +1638,11 @@ def _check_record(
     claims = ruling_claim_hits(record)
     if claims:
         raise ReconciliationInvalidError(f"RULING_CLAIM_IN_RECORD: {claims[0]}")
+    disclaimer_problems = narrative_disclaimer_problems(record)
+    if disclaimer_problems:
+        raise ReconciliationInvalidError(
+            f"NARRATIVE_DISCLAIMER_PROBLEM: {disclaimer_problems[0]}"
+        )
     statement_problems = capability_statement_problems(
         record["capability_figures"]["statement"]
     )

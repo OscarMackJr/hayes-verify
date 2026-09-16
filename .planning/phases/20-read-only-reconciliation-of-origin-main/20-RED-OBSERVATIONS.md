@@ -401,3 +401,60 @@ Following that precedent and this plan's dispatch, the gate was not invoked. Its
 20-05 is therefore **not recorded, because the gate was not run** -- not because it passed. No TAP
 was synthesized: hand-writing a `not ok` line would fabricate exactly the artifact the gate exists
 to verify.
+
+### Task 2 addendum -- the counterpart refusal, and the M20-12 regression this plan introduced
+
+**What went wrong first.** `build_demo0_scope_limitation` originally located each DEMO-0
+counterpart by `row["group"]` **and** a path prefix/suffix. `group` is a *derived* label, and
+D20-02 says a group is descriptive metadata that never replaces a row. Plan 20-02's mutant
+`M20-12` collapses `derive_group` to the default group for every path; under it the rule matched
+zero rows, this builder raised `DEMO0_SCOPE_COUNTERPART_UNRESOLVED` inside `build_record`, and
+`killer_group_counts` never reached its assertion. `pytest.raises(AssertionError)` therefore saw
+no `AssertionError` and **M20-12 stopped being killed by its named control**. The orchestrator's
+full-set gate caught it; this plan's own verification sets did not include
+`tests/test_demo1a_reconciliation_mutation_kills.py`.
+
+**The fix.** Counterparts are now located by path shape alone -- `("src/", "_applicability.py")`
+and `("src/", "_live_evaluator.py")`, each matching exactly one of the 289 rows. A path is the
+artifact's own identity in the origin tree, which no mutation of this module's derivations can
+move. The group is still recorded on each counterpart; it is simply no longer what finds it. The
+refusal is unchanged and fires on exactly the same condition: not exactly one matching row.
+Nothing in the mutation ledger was touched, no killer was relaxed, and no refusal was downgraded.
+
+**Evidence 1 -- the refusal still fires, uncaught, on an unresolvable counterpart:**
+
+```
+./.venv/Scripts/python.exe -c "... build_demo0_scope_limitation(..., rows=[], ...)"
+```
+
+```
+  File "src\hayes_verify\demo1a_reconciliation.py", line 1107, in build_demo0_scope_limitation
+    raise ReconciliationRefusedError(
+hayes_verify.demo1a_reconciliation.ReconciliationRefusedError: DEMO0_SCOPE_COUNTERPART_UNRESOLVED: spec item 3 matched 0 rows
+```
+
+Exit code `1`, taken from the command's own status rather than through a pipe. The repository path
+prefix was shortened; no other character was altered. The same control also drives the two-match
+case (`matched 2 rows`) and then resolves the real rows cleanly in the same test, so the refusal
+is shown to discriminate rather than to refuse everything.
+
+**Evidence 2 -- M20-12 is killed by its own named control again**, observed through wave 2's own
+`observe_red` helper so the harness rather than a hand-written reproduction is what reports:
+
+```
+./.venv/Scripts/python.exe -c "... observe_red('M20-12') ..."
+```
+
+```
+KILLED type=AssertionError  group_counts_in_message= True
+MESSAGE_HEAD: group_counts expected {'onboarding-module': 11, 'onboarding-test-or-schema': 22, ...
+```
+
+The exception is an `AssertionError` carrying `group_counts`, which is exactly what
+`test_every_declared_mutant_is_killed_by_its_named_control[M20-12]` requires -- not the
+`ReconciliationRefusedError` that had been pre-empting it.
+
+**Both properties now hold at once**, each with a named control:
+`::test_the_scope_limitation_does_not_depend_on_the_derived_group` pins that a collapsed group
+column still resolves both counterparts, and `::test_an_unresolvable_counterpart_is_refused` pins
+that a genuinely unresolvable one still refuses loudly.

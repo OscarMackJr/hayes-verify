@@ -603,3 +603,91 @@ def test_no_scope_status_is_typed_into_the_builder() -> None:
 
     assert DESCRIBES_THIS_BRANCH_ONLY in constants
     assert m.DEMO0_BYTE_UNCHANGED_CHECK in constants
+
+
+def _scope_inputs(record: dict) -> tuple[dict, dict]:
+    """The narrative and branch-blob inputs `build_demo0_scope_limitation` needs, so a control can
+    drive it directly against synthetic rows without rebuilding the whole record."""
+    narrative = {m.DEMO0_SCOPE_NARRATIVE_SLUG: record["demo0_scope_limitation"]["statement"]}
+    branch_blobs = {
+        DEMO0_AUTHORITY_RECORD_PATH: (
+            "100644",
+            DEMO0_PINNED_BLOBS[DEMO0_AUTHORITY_RECORD_PATH],
+        )
+    }
+    return narrative, branch_blobs
+
+
+def test_an_unresolvable_counterpart_is_refused(fresh_record: dict) -> None:
+    """D20-16's refusal, driven on both of its sides and shown to discriminate.
+
+    The disclosure names a specific origin/main artifact beside each DEMO-0 status. A rule matching
+    nothing, or matching two rows and silently taking the first, would put a counterpart in the
+    tracked record that may not be the one meant -- so the builder refuses rather than choosing.
+    This is the named control for that refusal; it was observed red before the clean result below
+    was believed.
+    """
+    narrative, branch_blobs = _scope_inputs(fresh_record)
+    rows = fresh_record["rows"]
+
+    with pytest.raises(m.ReconciliationRefusedError) as raised:
+        m.build_demo0_scope_limitation(
+            repository_root=REPO_ROOT, branch_blobs=branch_blobs, rows=[], narrative=narrative
+        )
+    assert "DEMO0_SCOPE_COUNTERPART_UNRESOLVED" in str(raised.value)
+    assert "matched 0 rows" in str(raised.value)
+
+    prefix, suffix = m.DEMO0_SCOPE_COUNTERPART_RULES[SCOPE_SPEC_ITEMS[0]]
+    original = next(
+        row for row in rows if row["path"].startswith(prefix) and row["path"].endswith(suffix)
+    )
+    duplicate = copy.deepcopy(original)
+    duplicate["path"] = f"{prefix}hayes_verify/second{suffix}"
+    with pytest.raises(m.ReconciliationRefusedError) as raised:
+        m.build_demo0_scope_limitation(
+            repository_root=REPO_ROOT,
+            branch_blobs=branch_blobs,
+            rows=[*rows, duplicate],
+            narrative=narrative,
+        )
+    assert "matched 2 rows" in str(raised.value)
+
+    # The clean leg, in the same test: the real rows still resolve, so the refusal is not simply
+    # refusing everything it is shown.
+    block = m.build_demo0_scope_limitation(
+        repository_root=REPO_ROOT, branch_blobs=branch_blobs, rows=rows, narrative=narrative
+    )
+    assert [entry["path"] for entry in block["origin_main_counterparts"]] == [
+        EXPECTED_COUNTERPART_PATHS[item] for item in SCOPE_SPEC_ITEMS
+    ]
+
+
+def test_the_scope_limitation_does_not_depend_on_the_derived_group(fresh_record: dict) -> None:
+    """The regression guard for a defect this plan introduced and the orchestrator caught.
+
+    An earlier form of the counterpart rule also matched `row["group"]`. That coupled a row's
+    identity to a *derived* label -- D20-02 calls a group descriptive metadata that never replaces
+    a row -- and plan 20-02's mutant `M20-12` collapses `derive_group` to the default for every
+    path. Under that mutant the rule matched zero rows, `build_demo0_scope_limitation` refused, and
+    `build_record` raised before `killer_group_counts` could assert on `group_counts`, so M20-12
+    was no longer killed by its named control.
+
+    Counterparts are now located by path shape alone. This pins that: with every row's group
+    collapsed exactly as M20-12 collapses it, both counterparts still resolve, so the scope block
+    can never again pre-empt a group-derivation killer.
+    """
+    narrative, branch_blobs = _scope_inputs(fresh_record)
+    collapsed = copy.deepcopy(fresh_record["rows"])
+    for row in collapsed:
+        row["group"] = "other"
+
+    block = m.build_demo0_scope_limitation(
+        repository_root=REPO_ROOT, branch_blobs=branch_blobs, rows=collapsed, narrative=narrative
+    )
+    assert [entry["path"] for entry in block["origin_main_counterparts"]] == [
+        EXPECTED_COUNTERPART_PATHS[item] for item in SCOPE_SPEC_ITEMS
+    ]
+
+    # No rule may carry a group at all: each is exactly a (prefix, suffix) pair.
+    for rule in m.DEMO0_SCOPE_COUNTERPART_RULES.values():
+        assert len(rule) == 2, rule

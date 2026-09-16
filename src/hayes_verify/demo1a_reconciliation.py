@@ -244,12 +244,33 @@ DEMO0_AUTHORITY_RECORD_PATH: Final[str] = "generated/demo/demo_0_authority_recor
 # The two components whose coverage is disclosed, by DEMO-0's own spec-item numbering.
 DEMO0_SCOPE_SPEC_ITEMS: Final[tuple[int, ...]] = (3, 9)
 
-# Where each component's origin/main counterpart is found among the rows: `(group, prefix,
-# suffix)`, never a path. A literal naming either origin path would be this module asserting the
-# answer it claims to have discovered, and exactly one row must match each rule.
-DEMO0_SCOPE_COUNTERPART_RULES: Final[dict[int, tuple[str, str, str]]] = {
-    3: ("onboarding-module", "", "_applicability.py"),
-    9: ("aa4-live-evaluator", "src/", ".py"),
+# Where each component's origin/main counterpart is found among the rows: `(prefix, suffix)`,
+# never a path. A literal naming either origin path would be this module asserting the answer it
+# claims to have discovered, and exactly one row must match each rule.
+#
+# The group is deliberately NOT part of the match, and that is a correction. An earlier form of
+# this rule also required `row["group"]`, which coupled a row's *identity* to a *derived* label --
+# and D20-02 is explicit that a group is descriptive metadata that never replaces a row. Plan
+# 20-02's mutant `M20-12` collapses `derive_group` to the default for every path; under it the
+# group-bearing rule matched zero rows, this builder refused, and `build_record` raised before
+# `killer_group_counts` could assert, so the mutant stopped being killed by its named control. A
+# path is the artifact's own identity in the origin tree and no mutation of this module's
+# derivations can move it. Pinned by
+# `tests/test_demo1a_demo0_byte_unchanged.py`'s
+# `::test_the_scope_limitation_does_not_depend_on_the_derived_group`.
+# Each suffix is the SHORTEST one that still matches exactly one row, and that is a hard
+# constraint rather than a stylistic one. A longer suffix spelling either module's full stem would
+# embed a Phase 15 discovery signature in this module's own source text. That is not hypothetical:
+# it was tried here and measurably reclassified DEMO-0's component 9 from `absent` to `moved` in
+# live discovery, because `demo0_component_discovery` reads module source text. Forbidden by
+# `tests/test_demo1a_reconciliation.py`'s
+# `::test_no_demo1a_module_carries_a_phase_fifteen_signature_token`, and caught by
+# `::test_the_demo1a_modules_do_not_perturb_phase_fifteen_component_discovery`.
+# Neither literal below is to be lengthened; if a future row makes one ambiguous, the refusal below
+# fires and the rule must be re-derived without reintroducing a signature token.
+DEMO0_SCOPE_COUNTERPART_RULES: Final[dict[int, tuple[str, str]]] = {
+    3: ("src/", "_applicability.py"),
+    9: ("src/", "_evaluator.py"),
 }
 
 DEMO0_SCOPE_DESCRIBES: Final[str] = "THIS_BRANCH_TREE_ONLY"
@@ -1086,13 +1107,11 @@ def build_demo0_scope_limitation(
 
     counterparts: list[dict] = []
     for spec_item in DEMO0_SCOPE_SPEC_ITEMS:
-        group, prefix, suffix = DEMO0_SCOPE_COUNTERPART_RULES[spec_item]
+        prefix, suffix = DEMO0_SCOPE_COUNTERPART_RULES[spec_item]
         matched = [
             row
             for row in rows
-            if row["group"] == group
-            and row["path"].startswith(prefix)
-            and row["path"].endswith(suffix)
+            if row["path"].startswith(prefix) and row["path"].endswith(suffix)
         ]
         if len(matched) != 1:
             raise ReconciliationRefusedError(

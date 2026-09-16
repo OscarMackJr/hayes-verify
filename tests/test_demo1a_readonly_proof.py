@@ -1,0 +1,613 @@
+"""The three read-only evidence layers, live and observed going red (Phase 20 plan 20-03, RECON-02).
+
+Every layer here ships with a control that has been **seen** failing. A layer that has only ever
+been observed green proves nothing about a green result, which is the whole reason this phase
+exists: Phase 1 shipped three mitigations whose enforcing gate was never written, and all three
+invariants held anyway, so nothing failed and nothing noticed.
+
+**Live pins.** The merge base, the origin-only count, the ref value and its newest reflog entry
+were measured from committed objects and reflog files and pre-registered in `20-03-PLAN.md` before
+this file existed. A test that disagrees with a pin reports a defect in the walk, or a ref that
+genuinely moved -- never a reason to edit the pin. D20-13's rule applies: a later, legitimately
+authorised fetch supersedes the ref pin by a dated record, never by a silent re-pin.
+
+**No git write verb ever touches this repository.** The RED controls that need history written
+build a throwaway repository under `tmp_path` with plumbing only (`mktree`, `commit-tree`,
+`update-ref`, `symbolic-ref`, `config`). `_throwaway_git` asserts the target is neither this
+repository's root nor outside the test's own `tmp_path`, both before `subprocess.run` is reached,
+and `test_the_throwaway_git_helper_refuses_this_repository_root` is the proof that the refusal
+fires. No checkout, merge, cherry-pick, switch, reset, clean or stash verb is used anywhere here,
+even in the throwaway.
+
+**Synthetic reflog lines carry a synthetic identity.** The parser under test never returns an
+identity field, so the name and email in `_reflog_line` exist only to make the line shaped like a
+real one.
+
+Reproduction (never a bare interpreter, T-1-28 -- a sibling worktree shadows `hayes_verify` on the
+system interpreter):
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_readonly_proof.py
+"""
+
+from __future__ import annotations
+
+import subprocess
+from pathlib import Path
+from typing import Final
+
+import pytest
+import test_aa4_launcher_purity as purity
+from test_demo0_summary import assert_reach_only_sanctioned_subprocess_readers
+
+from hayes_verify import demo1a_readonly_proof as p
+
+REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
+PROOF_SOURCE: Final[Path] = REPO_ROOT / "src" / "hayes_verify" / "demo1a_readonly_proof.py"
+
+ORIGIN_MAIN_COMMIT: Final[str] = "ee9aa255451591e1e64c611b2ffbcb6e60e43ede"
+MERGE_BASE_COMMIT: Final[str] = "c10105fd7f86c09882089fe1b98e28a910d6f544"
+PINNED_ORIGIN_ONLY_COUNT: Final[int] = 83
+
+SANCTIONED_SUBPROCESS_READERS: Final[frozenset[str]] = frozenset(
+    {"hayes_verify.demo1a_git_reader"}
+)
+
+# Object names that are structurally valid but belong to no object in any repository here, so a
+# synthetic reflog line can name a commit without naming a real one.
+_ZERO_SHA: Final[str] = "0" * 40
+_LOCAL_A: Final[str] = "1" * 40
+_LOCAL_B: Final[str] = "2" * 40
+_BEYOND_THE_MERGE_BASE: Final[str] = "3" * 40
+
+_SYNTHETIC_IDENTITY: Final[str] = "Synthetic Reflog <synthetic@example.invalid>"
+
+
+# ---------------------------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------------------------
+
+
+def _git_text(args: list[str]) -> str:
+    """Read-only git run from test code against this repository, so the cross-checks below are an
+    independent measurement rather than a restatement of the module under test."""
+    completed = subprocess.run(
+        ["git", "--no-optional-locks", "-C", str(REPO_ROOT), *args],
+        capture_output=True,
+        check=True,
+    )
+    return completed.stdout.decode("utf-8", errors="replace").strip()
+
+
+def _throwaway_git(repo: Path, *args: str, tmp_path: Path, stdin: str = "") -> str:
+    """Run one git command against a throwaway repository under `tmp_path`.
+
+    Two assertions run **before** `subprocess.run` is reached, and both are absolute: the target
+    must not be this repository's root, and it must live under the test's own `tmp_path`. This
+    helper is the only place in Phase 20 where a git write verb is spelled at all, and T-1-11 makes
+    a single mistaken invocation against this worktree unrecoverable -- there is no `git checkout`,
+    `reset`, `restore`, `clean` or `stash` available to undo it.
+    """
+    resolved = Path(repo).resolve()
+    assert resolved != REPO_ROOT.resolve(), (
+        f"refusing to run git {args[:2]!r} against this repository's root (T-1-11): {resolved}"
+    )
+    assert resolved.is_relative_to(Path(tmp_path).resolve()), (
+        f"refusing to run git {args[:2]!r} outside the test's tmp_path: {resolved}"
+    )
+    completed = subprocess.run(
+        ["git", "-C", str(resolved), *args],
+        capture_output=True,
+        check=True,
+        input=stdin.encode("utf-8"),
+    )
+    return completed.stdout.decode("utf-8", errors="replace").strip()
+
+
+def _build_throwaway_history(tmp_path: Path) -> dict[str, str]:
+    """A four-commit throwaway history built with plumbing only, plus a remote-tracking ref.
+
+    Shape: `c0` is the merge base; `o1` and `o2` stand in for the origin-only commits; `l1` is this
+    branch's own commit off `c0`. `refs/remotes/origin/main` is pointed at `o2` with a reflog
+    message spelled exactly as a real fetch spells it.
+
+    Returns the object names plus the repository path, so every caller addresses commits by full
+    SHA, never by ref name.
+    """
+    repo = Path(tmp_path) / "throwaway"
+    repo.mkdir()
+    _throwaway_git(repo, "-c", "init.defaultBranch=main", "init", "-q", tmp_path=tmp_path)
+    for setting, value in (
+        ("user.name", "Throwaway Author"),
+        ("user.email", "throwaway@example.invalid"),
+        ("core.logAllRefUpdates", "always"),
+    ):
+        _throwaway_git(repo, "config", setting, value, tmp_path=tmp_path)
+
+    empty_tree = _throwaway_git(repo, "mktree", tmp_path=tmp_path, stdin="")
+    c0 = _throwaway_git(repo, "commit-tree", empty_tree, "-m", "base c0", tmp_path=tmp_path)
+    o1 = _throwaway_git(
+        repo, "commit-tree", empty_tree, "-p", c0, "-m", "origin one", tmp_path=tmp_path
+    )
+    o2 = _throwaway_git(
+        repo, "commit-tree", empty_tree, "-p", o1, "-m", "origin two", tmp_path=tmp_path
+    )
+    l1 = _throwaway_git(
+        repo, "commit-tree", empty_tree, "-p", c0, "-m", "local one", tmp_path=tmp_path
+    )
+
+    _throwaway_git(repo, "symbolic-ref", "HEAD", "refs/heads/main", tmp_path=tmp_path)
+    _throwaway_git(repo, "update-ref", "-m", "commit: local one", "HEAD", l1, tmp_path=tmp_path)
+    _throwaway_git(
+        repo,
+        "update-ref",
+        "-m",
+        "fetch origin main: fast-forward",
+        "refs/remotes/origin/main",
+        o2,
+        tmp_path=tmp_path,
+    )
+    return {
+        "repo": str(repo),
+        "empty_tree": empty_tree,
+        "c0": c0,
+        "o1": o1,
+        "o2": o2,
+        "l1": l1,
+    }
+
+
+def _reflog_line(
+    old: str,
+    new: str,
+    message: str,
+    *,
+    epoch: str = "1787850572",
+    timezone: str = "-0400",
+) -> str:
+    return f"{old} {new} {_SYNTHETIC_IDENTITY} {epoch} {timezone}\t{message}"
+
+
+def _write_reflog(path: Path, lines: list[str]) -> Path:
+    """Write a synthetic reflog with LF terminators, as git itself writes one."""
+    path.write_bytes(("\n".join(lines) + "\n").encode("utf-8"))
+    return path
+
+
+def _only_merge_base_is_in_bounds(commit: str) -> bool:
+    """A pure stand-in for the ancestry predicate, so the synthetic moderate-layer controls need no
+    git call and cannot depend on this repository's history at all."""
+    return commit == MERGE_BASE_COMMIT
+
+
+# ---------------------------------------------------------------------------------------------
+# Module-scope fixtures: the live proof is built once, because the origin-only walk is the most
+# expensive read in this file.
+# ---------------------------------------------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def live_proof() -> dict:
+    return p.build_read_only_proof(
+        repository_root=REPO_ROOT,
+        origin_commit=ORIGIN_MAIN_COMMIT,
+        merge_base_commit=MERGE_BASE_COMMIT,
+    )
+
+
+@pytest.fixture(scope="module")
+def live_layers(live_proof) -> dict:
+    return {layer["layer"]: layer for layer in live_proof["layers"]}
+
+
+@pytest.fixture(scope="module")
+def origin_only() -> tuple[str, ...]:
+    return p.origin_only_commits(
+        repository_root=REPO_ROOT,
+        origin_commit=ORIGIN_MAIN_COMMIT,
+        merge_base_commit=MERGE_BASE_COMMIT,
+    )
+
+
+# ---------------------------------------------------------------------------------------------
+# The strong layer, live (T-20-24)
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_merge_base_with_origin_main_is_still_the_pinned_commit(live_layers) -> None:
+    strong = live_layers["STRONG"]
+    assert strong["facts"]["merge_base_of_head_and_origin"] == MERGE_BASE_COMMIT
+    assert strong["holds"] is True
+    assert strong["reason"] is None
+
+
+def test_no_origin_main_only_commit_is_reachable_from_head(live_layers, live_proof) -> None:
+    strong = live_layers["STRONG"]
+    assert strong["facts"]["origin_only_commits_reachable_from_head"] == 0
+    assert live_proof["origin_only_commit_count"] == p.ORIGIN_ONLY_COMMIT_COUNT
+    assert live_proof["origin_only_commit_count"] == PINNED_ORIGIN_ONLY_COUNT
+
+
+def test_the_origin_only_walk_agrees_with_git_rev_list(origin_only) -> None:
+    """The walk is built from `cat-file commit` parent headers through the four-verb reader; git's
+    own `rev-list` is a different implementation reached from test code. Agreement between them is
+    what makes the 83 a measurement rather than a restatement."""
+    listed = _git_text(
+        ["rev-list", f"{MERGE_BASE_COMMIT}..{ORIGIN_MAIN_COMMIT}"]
+    ).splitlines()
+    assert len(listed) == PINNED_ORIGIN_ONLY_COUNT
+    assert set(origin_only) == {line.strip() for line in listed}
+    assert len(origin_only) == len(set(origin_only))
+
+
+# ---------------------------------------------------------------------------------------------
+# The ref layer, live (T-20-25, D20-13)
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_origin_main_ref_and_its_newest_reflog_entry_are_still_the_pinned_fetch(
+    live_layers,
+) -> None:
+    """If this goes red, someone fetched. The response is a dated supersession record naming what
+    moved and why it was authorised -- never an edit to `PINNED_ORIGIN_MAIN_NEWEST_REFLOG`."""
+    ref = live_layers["REF"]
+    assert ref["facts"]["ref_value"] == ORIGIN_MAIN_COMMIT
+    newest = ref["facts"]["newest_reflog_entry"]
+    assert newest is not None
+    for key, value in p.PINNED_ORIGIN_MAIN_NEWEST_REFLOG.items():
+        assert newest[key] == value, (key, newest[key], value)
+    assert "email" not in newest and "name" not in newest
+    assert ref["holds"] is True
+    assert ref["reason"] is None
+
+
+# ---------------------------------------------------------------------------------------------
+# The moderate layer, live (T-20-26)
+# ---------------------------------------------------------------------------------------------
+
+
+def test_no_head_reflog_entry_names_origin_main_or_an_origin_only_commit(live_layers) -> None:
+    moderate = live_layers["MODERATE"]
+    assert moderate["facts"]["sha_field_hits"] == 0
+    assert moderate["facts"]["message_abbreviation_hits"] == 0
+    assert moderate["facts"]["subject_hits"] == 0
+    assert moderate["reason"] is None
+
+
+def test_every_head_reflog_movement_naming_origin_main_ends_at_or_before_the_merge_base(
+    live_layers,
+) -> None:
+    moderate = live_layers["MODERATE"]
+    assert moderate["facts"]["origin_main_movements_beyond_merge_base"] == 0
+    assert moderate["holds"] is True
+    # The count of conforming movements is deliberately absent: reflog expiry would move it, and a
+    # number that drops on garbage collection is not a finding.
+    assert "origin_main_movements_within_merge_base" not in moderate["facts"]
+
+
+def test_the_layers_hold_together_and_cover_what_they_claim(live_proof, live_layers) -> None:
+    assert live_proof["all_layers_hold"] is True
+    assert [layer["layer"] for layer in live_proof["layers"]] == list(p.LAYERS)
+    for name, layer in live_layers.items():
+        assert tuple(layer["covers"]) == p.LAYER_COVERAGE[name]
+        assert tuple(layer["enforcing_tests"]) == p.LAYER_ENFORCING_TESTS[name]
+    assert tuple(live_proof["unprovable"]) == p.UNPROVABLE_BY_THESE_LAYERS
+
+
+# ---------------------------------------------------------------------------------------------
+# Reflog parsing
+# ---------------------------------------------------------------------------------------------
+
+
+def test_a_real_reflog_line_parses_without_any_identity_field() -> None:
+    line = _reflog_line(_LOCAL_A, _LOCAL_B, "fetch origin main: fast-forward")
+    parsed = p.parse_reflog_line(line)
+    assert parsed == {
+        "old": _LOCAL_A,
+        "new": _LOCAL_B,
+        "timestamp": "1787850572 -0400",
+        "message": "fetch origin main: fast-forward",
+    }
+    assert "synthetic@example.invalid" not in repr(parsed)
+    assert p.message_kind(parsed["message"]) == "fetch"
+    assert p.message_subject(parsed["message"]) == "fast-forward"
+
+
+def test_the_newest_reflog_entry_is_the_last_line_not_the_latest_timestamp(tmp_path) -> None:
+    """git appends; it does not sort. A clock that stepped backwards between two operations must
+    not let the earlier operation present itself as the newest one."""
+    path = _write_reflog(
+        tmp_path / "HEAD",
+        [
+            _reflog_line(_ZERO_SHA, _LOCAL_A, "commit (initial): first", epoch="2000000000"),
+            _reflog_line(_LOCAL_A, _LOCAL_B, "commit: second", epoch="1000000000"),
+        ],
+    )
+    entries = p.read_reflog(path)
+    assert len(entries) == 2
+    assert entries[-1]["timestamp"] == "1000000000 -0400"
+    assert entries[-1]["message"] == "commit: second"
+
+
+def test_a_malformed_reflog_line_is_refused() -> None:
+    no_tab = f"{_LOCAL_A} {_LOCAL_B} {_SYNTHETIC_IDENTITY} 1787850572 -0400 no tab here"
+    with pytest.raises(p.ReadOnlyProofRefusedError, match="REFLOG_LINE_MALFORMED"):
+        p.parse_reflog_line(no_tab)
+
+    short_sha = _reflog_line(_LOCAL_A[:39], _LOCAL_B, "commit: short old field")
+    with pytest.raises(p.ReadOnlyProofRefusedError, match="REFLOG_LINE_MALFORMED"):
+        p.parse_reflog_line(short_sha)
+
+
+# ---------------------------------------------------------------------------------------------
+# The moderate layer's RED controls, on synthetic reflogs under tmp_path
+# ---------------------------------------------------------------------------------------------
+
+
+def _moderate(path: Path, *, origin_only: tuple[str, ...], subjects: frozenset[str]) -> dict:
+    return p.moderate_layer(
+        head_reflog_path=path,
+        origin_commit=ORIGIN_MAIN_COMMIT,
+        origin_only=origin_only,
+        origin_only_subjects=subjects,
+        ends_at_or_before_merge_base=_only_merge_base_is_in_bounds,
+    )
+
+
+def test_the_moderate_layer_goes_red_on_a_checkout_of_an_origin_only_commit(
+    tmp_path, origin_only
+) -> None:
+    """The message deliberately carries no abbreviation, so the single hit is unambiguously the
+    `new` object-name field rather than the text."""
+    planted = origin_only[0]
+    path = _write_reflog(
+        tmp_path / "HEAD",
+        [
+            _reflog_line(_ZERO_SHA, _LOCAL_A, "commit (initial): local work"),
+            _reflog_line(_LOCAL_A, planted, "checkout: moving from main to a detached head"),
+        ],
+    )
+    layer = _moderate(path, origin_only=origin_only, subjects=frozenset())
+    assert layer["holds"] is False
+    assert layer["reason"] is None
+    assert layer["facts"]["sha_field_hits"] == 1
+    assert layer["facts"]["message_abbreviation_hits"] == 0
+    assert layer["facts"]["subject_hits"] == 0
+    assert layer["facts"]["origin_main_movements_beyond_merge_base"] == 0
+
+
+def test_the_moderate_layer_goes_red_on_a_cherry_pick_with_an_unedited_subject(
+    tmp_path, origin_only
+) -> None:
+    """`20-RESEARCH.md` Pitfall 3, corrected: a cherry-pick's reflog message carries the SOURCE
+    commit's subject, not its object id. The new commit's own id is unrelated to the source's, so
+    the subject line is the only field in the entry that names what was picked."""
+    planted = origin_only[0]
+    subject = _git_text(["log", "-1", "--format=%s", planted])
+    assert subject, "the planted origin-only commit has no subject line to cherry-pick"
+    path = _write_reflog(
+        tmp_path / "HEAD",
+        [
+            _reflog_line(_ZERO_SHA, _LOCAL_A, "commit (initial): local work"),
+            _reflog_line(_LOCAL_A, _LOCAL_B, f"cherry-pick: {subject}"),
+        ],
+    )
+    layer = _moderate(path, origin_only=origin_only, subjects=frozenset({subject}))
+    assert layer["holds"] is False
+    assert layer["facts"]["subject_hits"] == 1
+    assert layer["facts"]["sha_field_hits"] == 0
+
+
+def test_the_moderate_layer_goes_red_on_a_pull_of_origin_main_beyond_the_merge_base(
+    tmp_path,
+) -> None:
+    path = _write_reflog(
+        tmp_path / "HEAD",
+        [
+            _reflog_line(_ZERO_SHA, _LOCAL_A, "commit (initial): local work"),
+            _reflog_line(
+                _LOCAL_A,
+                _BEYOND_THE_MERGE_BASE,
+                "pull origin main: Merge made by the 'ort' strategy.",
+            ),
+        ],
+    )
+    layer = _moderate(path, origin_only=(), subjects=frozenset())
+    assert layer["holds"] is False
+    assert layer["facts"]["origin_main_movements_beyond_merge_base"] == 1
+    assert layer["facts"]["sha_field_hits"] == 0
+
+
+def test_a_pull_ending_exactly_at_the_merge_base_holds(tmp_path) -> None:
+    """The RECON-02 adjacency edge: ancestor-OR-EQUAL. A pull that ends exactly at the merge base
+    incorporated nothing origin-only, and an off-by-one that made equality a violation would turn
+    this repository's own three historical pulls red."""
+    path = _write_reflog(
+        tmp_path / "HEAD",
+        [
+            _reflog_line(_ZERO_SHA, _LOCAL_A, "commit (initial): local work"),
+            _reflog_line(
+                _LOCAL_A,
+                MERGE_BASE_COMMIT,
+                "pull --ff-only origin main: Fast-forward",
+            ),
+        ],
+    )
+    layer = _moderate(path, origin_only=(), subjects=frozenset())
+    assert layer["holds"] is True
+    assert layer["facts"]["origin_main_movements_beyond_merge_base"] == 0
+
+
+def test_the_moderate_layer_goes_red_when_the_head_reflog_is_missing(tmp_path) -> None:
+    """Absence is never a vacuous pass. A deleted HEAD reflog is exactly what an
+    operation-then-cleanup would leave behind."""
+    layer = _moderate(
+        tmp_path / "absent-HEAD", origin_only=(), subjects=frozenset()
+    )
+    assert layer["holds"] is False
+    assert layer["reason"] == p.REFLOG_UNAVAILABLE
+    assert set(layer["facts"].values()) == {0}
+
+
+# ---------------------------------------------------------------------------------------------
+# Throwaway-repository RED controls (T-20-24, T-20-25, T-20-28)
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_strong_layer_holds_on_a_throwaway_baseline_and_goes_red_on_an_origin_merge(
+    tmp_path,
+) -> None:
+    """The plan spells this name `..._holds_on_the_throwaway_baseline_and_goes_red_when_an_origin_
+    only_commit_is_merged`; that form puts its own `def` line at 108 columns, and this repository
+    pins the line-length gate's exemption classes by exact identity. The name is shortened, the
+    two legs it names are both here, and `LAYER_ENFORCING_TESTS` cites the shortened form."""
+    built = _build_throwaway_history(tmp_path)
+    repo = Path(built["repo"])
+    walked = p.origin_only_commits(
+        repository_root=repo, origin_commit=built["o2"], merge_base_commit=built["c0"]
+    )
+    assert set(walked) == {built["o1"], built["o2"]}
+
+    baseline = p.strong_layer(
+        repository_root=repo,
+        head_commit=built["l1"],
+        origin_commit=built["o2"],
+        merge_base_commit=built["c0"],
+        origin_only=walked,
+    )
+    assert baseline["holds"] is True
+    assert baseline["facts"]["merge_base_of_head_and_origin"] == built["c0"]
+    assert baseline["facts"]["origin_only_commits_reachable_from_head"] == 0
+
+    merged = _throwaway_git(
+        repo,
+        "commit-tree",
+        built["empty_tree"],
+        "-p",
+        built["l1"],
+        "-p",
+        built["o2"],
+        "-m",
+        "merge origin two into local one",
+        tmp_path=tmp_path,
+    )
+    _throwaway_git(
+        repo, "update-ref", "-m", "merge origin two", "HEAD", merged, tmp_path=tmp_path
+    )
+
+    after = p.strong_layer(
+        repository_root=repo,
+        head_commit=merged,
+        origin_commit=built["o2"],
+        merge_base_commit=built["c0"],
+        origin_only=walked,
+    )
+    assert after["holds"] is False
+    assert after["facts"]["origin_only_commits_reachable_from_head"] == 2
+    assert after["facts"]["merge_base_of_head_and_origin"] == built["o2"]
+
+
+def _throwaway_ref_reflog(repo: Path) -> Path:
+    return repo / ".git" / "logs" / "refs" / "remotes" / "origin" / "main"
+
+
+def test_the_ref_layer_goes_red_when_the_ref_moves(tmp_path) -> None:
+    built = _build_throwaway_history(tmp_path)
+    repo = Path(built["repo"])
+    reflog_path = _throwaway_ref_reflog(repo)
+    pinned = dict(p.read_reflog(reflog_path)[-1])
+    assert pinned["new"] == built["o2"]
+    assert pinned["message"] == "fetch origin main: fast-forward"
+
+    holding = p.ref_layer(
+        repository_root=repo,
+        reflog_path=reflog_path,
+        origin_ref=p.ORIGIN_MAIN_REF,
+        origin_commit=built["o2"],
+        pinned_newest=pinned,
+    )
+    assert holding["holds"] is True
+
+    _throwaway_git(
+        repo,
+        "update-ref",
+        "-m",
+        "fetch origin main: forced update",
+        "refs/remotes/origin/main",
+        built["o1"],
+        tmp_path=tmp_path,
+    )
+    moved = p.ref_layer(
+        repository_root=repo,
+        reflog_path=reflog_path,
+        origin_ref=p.ORIGIN_MAIN_REF,
+        origin_commit=built["o2"],
+        pinned_newest=pinned,
+    )
+    assert moved["holds"] is False
+    assert moved["facts"]["ref_value"] == built["o1"]
+    assert moved["facts"]["newest_reflog_entry"]["new"] == built["o1"]
+
+
+def test_the_ref_layer_goes_red_when_its_reflog_is_missing(tmp_path) -> None:
+    built = _build_throwaway_history(tmp_path)
+    repo = Path(built["repo"])
+    reflog_path = _throwaway_ref_reflog(repo)
+    pinned = dict(p.read_reflog(reflog_path)[-1])
+    # Removing a file this test itself created, inside tmp_path -- never a git verb, and never a
+    # path inside this repository (T-1-11).
+    reflog_path.unlink()
+
+    layer = p.ref_layer(
+        repository_root=repo,
+        reflog_path=reflog_path,
+        origin_ref=p.ORIGIN_MAIN_REF,
+        origin_commit=built["o2"],
+        pinned_newest=pinned,
+    )
+    assert layer["holds"] is False
+    assert layer["reason"] == p.REFLOG_UNAVAILABLE
+    assert layer["facts"]["newest_reflog_entry"] is None
+    # The ref itself is still readable: absence of the reflog, not absence of the ref, is what
+    # turned this red.
+    assert layer["facts"]["ref_value"] == built["o2"]
+
+
+def test_the_throwaway_git_helper_refuses_this_repository_root(tmp_path, monkeypatch) -> None:
+    """T-20-28: the refusal must fire before `subprocess.run` is reached, not after it returns."""
+
+    def _fail_if_called(*args, **kwargs):
+        pytest.fail("subprocess.run must not be invoked for this repository's root")
+
+    monkeypatch.setattr(subprocess, "run", _fail_if_called)
+    with pytest.raises(AssertionError, match="refusing to run git"):
+        _throwaway_git(REPO_ROOT, "update-ref", "HEAD", _LOCAL_A, tmp_path=tmp_path)
+
+    outside = Path(tmp_path).parent
+    with pytest.raises(AssertionError, match="outside the test's tmp_path"):
+        _throwaway_git(outside, "update-ref", "HEAD", _LOCAL_A, tmp_path=tmp_path)
+
+
+# ---------------------------------------------------------------------------------------------
+# Capability isolation (T-20-29)
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_proof_module_reaches_subprocess_only_through_the_git_reader(monkeypatch) -> None:
+    assert_reach_only_sanctioned_subprocess_readers(
+        PROOF_SOURCE,
+        "hayes_verify.demo1a_readonly_proof",
+        monkeypatch,
+        sanctioned=SANCTIONED_SUBPROCESS_READERS,
+    )
+
+
+def test_the_proof_reach_check_fires_on_a_network_violator(monkeypatch) -> None:
+    """The non-vacuity leg: the proof above must be capable of failing."""
+    fixture = purity.FIXTURES / "violator_toplevel_network.py"
+    with pytest.raises(AssertionError, match="network imports present"):
+        assert_reach_only_sanctioned_subprocess_readers(
+            fixture,
+            "fixtures.violator_toplevel_network",
+            monkeypatch,
+            sanctioned=SANCTIONED_SUBPROCESS_READERS,
+        )

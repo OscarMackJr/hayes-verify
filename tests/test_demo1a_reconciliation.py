@@ -1287,7 +1287,21 @@ def authority_status_quote_problems(record: dict) -> list[str]:
 
     Test-local by design: a property of how the judgements were authored, not of the builder.
     """
-    return []
+    problems: list[str] = []
+    for row in record.get("rows", []):
+        if row.get("group") != AA4_AUTHORITY_GROUP:
+            continue
+        judgement = row.get("judgement")
+        if not isinstance(judgement, dict):
+            continue
+        rationale = judgement["rationale"]
+        labelled = NON_AUTHORITATIVE_LABEL in rationale.lower()
+        for value in (row.get("origin_status_fields") or {}).values():
+            if not isinstance(value, str) or value not in rationale:
+                continue
+            if not labelled:
+                problems.append(f"UNLABELLED_STATUS_QUOTE: {row['path']}: {value}")
+    return sorted(problems)
 
 
 def _planted_authority_row(record: dict) -> dict:

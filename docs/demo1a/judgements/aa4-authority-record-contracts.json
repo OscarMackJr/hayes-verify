@@ -1,0 +1,536 @@
+{
+  "schema_version": "1.0.0",
+  "slice": "aa4-authority-record-contracts",
+  "judgements": [
+    {
+      "path": "contracts/authorities/aa4/aa4_d7_one_run_execution_authorization_issued.json",
+      "technical_state": "reference-only",
+      "rationale": "Read at ee9aa25545: the issuance record for run AA4-BLUTO-ONE-RUN-001, whose own status text reads ISSUED_ACTIVE_NOT_CONSUMED -- origin's word about origin's artifact, recorded here verbatim and non-authoritative on this branch. What the blob is worth to DEMO-1A is the shape of a single-use execution window: scope with maximum_run_count 1 and automatic_retry_count 0, a window block carrying issued_at_utc, expires_at_utc and duration_minutes 60, a consumption block kept separate from status, and a prohibited list naming retry, a second run and execution after expiry. The relation is fails rather than serves because the artifact's own post_expiry_effect rule -- EXPIRED_NOT_REUSABLE, a new attributable human authorization required -- closes its own use: the window it names ended at 2026-08-27T13:28:47Z, so the record cannot authorize the read-only acquisition it was written for. Design value only; never code, and never authority held here.",
+      "charter_clause": "read-only-acquisition-with-provenance",
+      "charter_relation": "fails",
+      "depends_on_unheld_authority": true,
+      "authority_dependency_reason": "Use would need the one-run execution authority AA4-BLUTO-ONE-RUN-001, which this branch does not hold; the record's own ISSUED_ACTIVE_NOT_CONSUMED text is origin's word about origin's artifact and is non-authoritative here.",
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "contracts/authorities/aa4/aa4_d7_one_run_execution_authorization_issued.json",
+          "blob": "ec0563ad13abf04e626640f39a7f0748515d8b46"
+        },
+        {
+          "role": "governing-record",
+          "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+          "path": "CLAUDE.md",
+          "blob": "735dc47f75cafd07a4b8733c3774dbfe89ba9b3e"
+        },
+        {
+          "role": "charter-source",
+          "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+          "path": ".planning/v4.0-MILESTONE-START-RULINGS.md",
+          "blob": "1fa98c73eba21413f158d959127f35d1a4c05835"
+        }
+      ]
+    },
+    {
+      "path": "contracts/authorities/aa4/aa4_d7_one_run_execution_authorization_issued_002.json",
+      "technical_state": "reference-only",
+      "rationale": "Read at ee9aa25545: the artifact says of itself \"status\": \"ISSUED_ACTIVE_NOT_CONSUMED\". That is recorded here as origin's own word, non-authoritative on this branch, and deliberately not corrected, reworded or reconciled. Beside it stands the record that governs this branch: schemas/aa4_one_run_authorization.json at c83f6bbb96, blob 3877ed47b7, whose authorization_id is AA4-BLUTO-ONE-RUN-002, whose status is expired and whose consumed is false. The blob's own window.expires_at_utc, 2026-08-27T17:29:37Z, agrees with that governing record rather than with its own status line, and the disagreement between the two texts is the finding. Its design increment over the 001 issuance is the scope block's runtime and environment fields and a permitted_operation naming the published D5 contracts and the approved client binding together. The relation is fails because post_expiry_effect -- EXPIRED_NOT_REUSABLE -- closes the artifact's own use for the clause it targets.",
+      "charter_clause": "read-only-acquisition-with-provenance",
+      "charter_relation": "fails",
+      "depends_on_unheld_authority": true,
+      "authority_dependency_reason": "Use would need the one-run execution authority AA4-BLUTO-ONE-RUN-002, which this branch records as expired and unused in schemas/aa4_one_run_authorization.json; the artifact's own ISSUED_ACTIVE_NOT_CONSUMED text is non-authoritative here.",
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "contracts/authorities/aa4/aa4_d7_one_run_execution_authorization_issued_002.json",
+          "blob": "9950a03a5c81f4495e8fa0d464aae4e5beeb3285"
+        },
+        {
+          "role": "governing-record",
+          "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+          "path": "schemas/aa4_one_run_authorization.json",
+          "blob": "3877ed47b716deae1d6da04ccdbee04698034576"
+        },
+        {
+          "role": "governing-record",
+          "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+          "path": "CLAUDE.md",
+          "blob": "735dc47f75cafd07a4b8733c3774dbfe89ba9b3e"
+        },
+        {
+          "role": "charter-source",
+          "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+          "path": ".planning/v4.0-MILESTONE-START-RULINGS.md",
+          "blob": "1fa98c73eba21413f158d959127f35d1a4c05835"
+        }
+      ]
+    },
+    {
+      "path": "contracts/authorities/aa4/ems_aa4_real_evidence_acquisition_contract_1.0.0.json",
+      "technical_state": "reference-only",
+      "rationale": "Read at ee9aa25545: a publication record whose value is its publication discipline rather than its subject. It identifies its approved_candidate by path together with a git_blob_oid, an approval_pull_request and an approval_commit, so what was published is fixed by bytes and not by filename, and its approval_requirement states that the candidate's source, collector, payload, provenance and fail-closed terms are authoritative without alteration. publication_effect then splits authorized from not_authorized explicitly, and the not_authorized list still withholds real-evidence acquisition, evidence persistence, runtime activation, one-run execution authorization and assessment execution -- so even on origin/main, publication conferred no run. Its status text PUBLISHED is origin's own and is non-authoritative here; what transfers is publishing a contract by blob id with the effects it does not confer written down beside the effects it does.",
+      "charter_clause": "read-only-acquisition-with-provenance",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": true,
+      "authority_dependency_reason": "Rests on the EMS D5 acquisition contract published on origin/main under decisions AA4-D5-REA-001 to AA4-D5-REA-003; its PUBLISHED status is origin's own word, is non-authoritative here, and is not publication on this branch.",
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "contracts/authorities/aa4/ems_aa4_real_evidence_acquisition_contract_1.0.0.json",
+          "blob": "ad8628cbac252fee0bd14c828db71294d18b719c"
+        },
+        {
+          "role": "charter-source",
+          "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+          "path": ".planning/v4.0-MILESTONE-START-RULINGS.md",
+          "blob": "1fa98c73eba21413f158d959127f35d1a4c05835"
+        }
+      ]
+    },
+    {
+      "path": "contracts/authorities/aa4/ems_aa4_release_approver_authority_1.0.0.json",
+      "technical_state": "reference-only",
+      "rationale": "Read at ee9aa25545: the separation-of-duty authority for EMS-CTRL-039, and its worth to DEMO-1A is that every element of the decision is traceable to something a reader can go and check. Its approval block carries review_pull_request, a review_url pinning one pull-request review id, review_commit, submitted_at and merged_proposal_commit; separation_of_duty carries authorized_reviewer_population as an explicit single-name list with substitution_or_inferred_membership set to REJECT, so membership can never be inferred. operational_effect then states assessment_authorized false and activation_authorized false on the same artifact that records the decision, so the document cannot be read as permitting more than it does. Its status text APPROVED_AND_PUBLISHED is origin's word about origin's governance and is non-authoritative here.",
+      "charter_clause": "acceptance-traceability",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": true,
+      "authority_dependency_reason": "Rests on the EMS release approver authority for EMS-CTRL-039 published on origin/main; APPROVED_AND_PUBLISHED is origin's own word, is non-authoritative here, and confers no reviewer authority on this branch.",
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "contracts/authorities/aa4/ems_aa4_release_approver_authority_1.0.0.json",
+          "blob": "815da8fa228f8e83ba4681c0cf5c13b3b862ef55"
+        },
+        {
+          "role": "charter-source",
+          "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+          "path": ".planning/v4.0-MILESTONE-START-RULINGS.md",
+          "blob": "1fa98c73eba21413f158d959127f35d1a4c05835"
+        }
+      ]
+    },
+    {
+      "path": "contracts/authorities/aa4/ems_aa4_runtime_binding_and_governed_result_contract_1.0.0.json",
+      "technical_state": "reference-only",
+      "rationale": "Read at ee9aa25545: the narrowest publication record in this group. Its publication_effect.authorized list holds exactly one entry -- static readiness reconciliation -- while not_authorized enumerates runtime activation, evidence acquisition, evidence or result persistence, one-run execution authorization and assessment execution. A publication that grants one static act and withholds every dynamic one is the fail-closed shape worth carrying, and the asymmetry between a one-item authorized list and a five-item not_authorized list is the whole design. next_gate then points back at rerunning readiness and preparing a fresh authorization only if readiness is complete, so the artifact declines to carry its own success forward. Its status text PUBLISHED is origin's own and is non-authoritative here.",
+      "charter_clause": "fail-closed-handling",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": true,
+      "authority_dependency_reason": "Rests on the EMS runtime-binding and governed-result contract published on origin/main; PUBLISHED is origin's own word, non-authoritative here, and authorizes nothing on this branch.",
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "contracts/authorities/aa4/ems_aa4_runtime_binding_and_governed_result_contract_1.0.0.json",
+          "blob": "761cfcc7603a6a18b0ff427926e83454993de8e7"
+        },
+        {
+          "role": "charter-source",
+          "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+          "path": ".planning/v4.0-MILESTONE-START-RULINGS.md",
+          "blob": "1fa98c73eba21413f158d959127f35d1a4c05835"
+        }
+      ]
+    },
+    {
+      "path": "contracts/authority_candidates/aa4/aa4_d1_reviewer_identity_and_access_verification.json",
+      "technical_state": "reference-only",
+      "rationale": "Read at ee9aa25545: an identity verification recorded as an observation carrying its own provenance. read_only_observations names the collaborators endpoint called, the result seen -- a distinct collaborator with pull-only access beside the operator -- and observed_on, while identity_binding_basis records that the login-to-person binding rests on a direct human assertion supplied for AA4-D1, not on anything that endpoint proved. Keeping the asserted half and the observed half distinguishable in one artifact is the transferable idea. ctrl_039_separation_of_duty then sets reviewer_authority_published false and controlled_release_configured false, so verifying an identity is kept separate from publishing an authority. Its status text VERIFIED_PENDING_AUTHORITY_APPROVAL is origin's own and is non-authoritative here.",
+      "charter_clause": "acceptance-traceability",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": true,
+      "authority_dependency_reason": "An authority candidate record under D20-05, status VERIFIED_PENDING_AUTHORITY_APPROVAL: the reviewer authority it prepares is not published or held here, and that status text is non-authoritative on this branch.",
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "contracts/authority_candidates/aa4/aa4_d1_reviewer_identity_and_access_verification.json",
+          "blob": "340470235e9f4597b00480e473f86a6f47d63edb"
+        },
+        {
+          "role": "charter-source",
+          "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+          "path": ".planning/v4.0-MILESTONE-START-RULINGS.md",
+          "blob": "1fa98c73eba21413f158d959127f35d1a4c05835"
+        }
+      ]
+    },
+    {
+      "path": "contracts/authority_candidates/aa4/aa4_d5_d8_launcher_and_typed_source_recovery_contract.candidate.json",
+      "technical_state": "reference-only",
+      "rationale": "Read at ee9aa25545: the richest design in this group, and its value is the ordering it fixes. launcher_invariants require validating the authorization status, the exact run target, the client binding, the NOT_CONSUMED state and an unexpired window before an App JWT is signed or the token endpoint is called, and cap that call at one per authorized run; the private key is confined to process memory, with key bytes, JWTs, tokens and authorization headers barred from source, evidence, results, manifests, logs, exceptions and certification artifacts alike. typed_source_invariants forbid representing a local Git-object read as an HTTPS request and require a declared source_kind with an immutable object identity, and blocked_run_semantics states that a blocked record is never PASS or FAIL. Validation before minting, and typed sources that cannot impersonate each other, are both directly usable ideas. Its status text PROPOSED_FOR_HUMAN_APPROVAL is origin's own and is non-authoritative here.",
+      "charter_clause": "read-only-acquisition-with-provenance",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": true,
+      "authority_dependency_reason": "An authority candidate record under D20-05, status PROPOSED_FOR_HUMAN_APPROVAL: the implementation scope it would authorize is not authorized here, and that status text is non-authoritative on this branch.",
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "contracts/authority_candidates/aa4/aa4_d5_d8_launcher_and_typed_source_recovery_contract.candidate.json",
+          "blob": "bb11ed6f2168aa7aeae581aa29b6eb3109f517a0"
+        },
+        {
+          "role": "charter-source",
+          "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+          "path": ".planning/v4.0-MILESTONE-START-RULINGS.md",
+          "blob": "1fa98c73eba21413f158d959127f35d1a4c05835"
+        }
+      ]
+    },
+    {
+      "path": "contracts/authority_candidates/aa4/aa4_d5_d8_launcher_typed_source_scope_correction.candidate.json",
+      "technical_state": "reference-only",
+      "rationale": "Read at ee9aa25545: a two-path scope amendment whose design point is that it exists as a separate artifact at all. It carries a corrects field naming the candidate it amends, adds exactly two scope_additions each with its own purpose, and restates the invariants that must survive the addition -- no local Git object represented as an HTTPS request, and path, blob identity and captured payload retained -- rather than editing the corrected candidate in place. Its not_authorized list then repeats that no token issuance, acquisition, execution or reuse of either run follows from the amendment, so widening scope is not allowed to widen authority by implication. That append-only correction discipline is what transfers; the content is target-specific. Its status text PROPOSED_FOR_HUMAN_APPROVAL is origin's word and is non-authoritative here.",
+      "charter_clause": "read-only-acquisition-with-provenance",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": true,
+      "authority_dependency_reason": "An authority candidate record under D20-05, status PROPOSED_FOR_HUMAN_APPROVAL: it amends a scope this branch never held, and that status text is non-authoritative here.",
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "contracts/authority_candidates/aa4/aa4_d5_d8_launcher_typed_source_scope_correction.candidate.json",
+          "blob": "e6f7a8939345a95d60c5aeccc31d24c7e4c87e6d"
+        },
+        {
+          "role": "charter-source",
+          "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+          "path": ".planning/v4.0-MILESTONE-START-RULINGS.md",
+          "blob": "1fa98c73eba21413f158d959127f35d1a4c05835"
+        }
+      ]
+    },
+    {
+      "path": "contracts/authority_candidates/aa4/aa4_d5_d8_live_runtime_recovery_contract.candidate.json",
+      "technical_state": "reference-only",
+      "rationale": "Read at ee9aa25545: thirteen evaluator_rules, each carrying an explicit pass string and an explicit fail string for exactly one EMS-CTRL id -- EMS-CTRL-010 passes only when required_approving_review_count is at least 1, EMS-CTRL-039 only when the environment matches the D4 binding field for field -- beside a result_rules block mapping ambiguity to UNRESOLVED and access, target, hash, schema, authorization, expiry or runtime mismatch to EXECUTION_BLOCKED. I considered adapt here, since a rule table is closer to executable content than the rest of this group; I chose reference-only because these rules are prose inside a proposal document, bound to one frozen target revision, so DEMO-1A would re-author them against its own supported-control profile rather than parameterise this file. Its status text PROPOSED_FOR_HUMAN_APPROVAL is origin's own and is non-authoritative here.",
+      "charter_clause": "deterministic-collectors-and-evaluators",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": true,
+      "authority_dependency_reason": "An authority candidate record under D20-05, status PROPOSED_FOR_HUMAN_APPROVAL: the recovery runtime it proposes is not authorized here, and that status text is non-authoritative on this branch.",
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "contracts/authority_candidates/aa4/aa4_d5_d8_live_runtime_recovery_contract.candidate.json",
+          "blob": "a3b360885b25280d62af58b184dd443f72397343"
+        },
+        {
+          "role": "charter-source",
+          "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+          "path": ".planning/v4.0-MILESTONE-START-RULINGS.md",
+          "blob": "1fa98c73eba21413f158d959127f35d1a4c05835"
+        }
+      ]
+    },
+    {
+      "path": "contracts/authority_candidates/aa4/aa4_d5_evidence_authority_designation.candidate.json",
+      "technical_state": "reference-only",
+      "rationale": "Read at ee9aa25545: a delegation written mostly as a list of what it does not confer. delegated_decision_scope grants three approve-or-reject powers over exact source-to-control mappings, collector and payload contracts, and failure behaviour, while non_authorizations is a six-key map whose every value is false -- collection, collector implementation, runtime activation, one-run execution authorization, assessment execution, and modification of the CTRL-039 reviewer authority. acknowledgement_required then states that the designated person must act under their own GitHub identity before this becomes published authority, so the designation cannot complete itself and no third party can complete it on their behalf. That is the same rule CLAUDE.md states for human checkpoints, met by an artifact. Its status text PROPOSED_FOR_IDENTITY_BOUND_ACKNOWLEDGEMENT is origin's own and is non-authoritative here.",
+      "charter_clause": "acceptance-traceability",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": true,
+      "authority_dependency_reason": "An authority candidate record under D20-05, status PROPOSED_FOR_IDENTITY_BOUND_ACKNOWLEDGEMENT: the evidence authority it designates is not held here, and that status text is non-authoritative on this branch.",
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "contracts/authority_candidates/aa4/aa4_d5_evidence_authority_designation.candidate.json",
+          "blob": "34da1d0b2c7c533aa335fd849a6ec8f4b910de23"
+        },
+        {
+          "role": "charter-source",
+          "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+          "path": ".planning/v4.0-MILESTONE-START-RULINGS.md",
+          "blob": "1fa98c73eba21413f158d959127f35d1a4c05835"
+        }
+      ]
+    },
+    {
+      "path": "contracts/authority_candidates/aa4/aa4_d5_github_read_only_client_binding.candidate.json",
+      "technical_state": "reference-only",
+      "rationale": "Read at ee9aa25545: the candidate behind the binding record, differing from it by enumerating the negative space. prohibited_permissions lists write, administration, workflow, deployment and secret scopes, plus any installation reaching a second repository, instead of trusting required_read_permissions to be exhaustive by omission -- a list of five permitted scopes proves nothing about a sixth, and this artifact says so. Its audit rule permits recording only the client identity class and a token issuance time, never a token or an authorization header, and runtime_binding.transport confines the client to HTTPS GET against published endpoint templates while rejecting redirects, non-200 responses, endpoint expansion and any non-GET method. Its status text PROPOSED_FOR_HUMAN_APPROVAL is origin's own and is non-authoritative here.",
+      "charter_clause": "read-only-acquisition-with-provenance",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": true,
+      "authority_dependency_reason": "An authority candidate record under D20-05, status PROPOSED_FOR_HUMAN_APPROVAL: the client binding it proposes is not approved or held here, and that status text is non-authoritative on this branch.",
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "contracts/authority_candidates/aa4/aa4_d5_github_read_only_client_binding.candidate.json",
+          "blob": "ecb22cd2857468e977d4144e524dbfc36bba5d56"
+        },
+        {
+          "role": "charter-source",
+          "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+          "path": ".planning/v4.0-MILESTONE-START-RULINGS.md",
+          "blob": "1fa98c73eba21413f158d959127f35d1a4c05835"
+        }
+      ]
+    },
+    {
+      "path": "contracts/authority_candidates/aa4/aa4_d5_real_evidence_acquisition_contract.candidate.json",
+      "technical_state": "reference-only",
+      "rationale": "Read at ee9aa25545: the largest blob in this group and the one whose design DEMO-1A would most want. control_to_source_mapping gives each of thirteen controls its exact endpoints and, separately, a projection list naming the fields that may be read from the response, so the evidence surface is bounded twice rather than once. target_validation distinguishes repository-content sources, which must carry ref pinned to the frozen revision and must retain returned object SHA values, from live configuration endpoints, which describe observation time rather than commit state and are valid only when sealed within fifteen minutes of collection -- a distinction most evidence contracts leave implicit. canonicalization is RFC 8785 with canonical_payload_sha256 excluded from the bytes it digests, and fail_closed_conditions map five named failures to five EVIDENCE_ codes that no collector may turn into PASS or FAIL. Its status text PROPOSED_FOR_HUMAN_APPROVAL is origin's own and is non-authoritative here.",
+      "charter_clause": "read-only-acquisition-with-provenance",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": true,
+      "authority_dependency_reason": "An authority candidate record under D20-05, status PROPOSED_FOR_HUMAN_APPROVAL, carrying decisions AA4-D5-REA-001 to AA4-D5-REA-003 that were never adjudicated on this branch; that status text is non-authoritative here.",
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "contracts/authority_candidates/aa4/aa4_d5_real_evidence_acquisition_contract.candidate.json",
+          "blob": "ceb7cc0aefbcfd7e400c6d4f295e6bfb1c8d9323"
+        },
+        {
+          "role": "charter-source",
+          "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+          "path": ".planning/v4.0-MILESTONE-START-RULINGS.md",
+          "blob": "1fa98c73eba21413f158d959127f35d1a4c05835"
+        }
+      ]
+    },
+    {
+      "path": "contracts/authority_candidates/aa4/aa4_d5_real_evidence_acquisition_contract_decision_request.json",
+      "technical_state": "reference-only",
+      "rationale": "Read at ee9aa25545: a request that records three decisions as undefined instead of inferring them. Each of AA4-D5-REA-001, AA4-D5-REA-002 and AA4-D5-REA-003 carries a subject, a required_fields list and current_state NOT_DEFINED, and non_authorizations holds acquisition, implementation, runtime activation, one-run execution authorization and assessment execution all false while those decisions stand open. The sentence worth carrying is in adjudication_requirement: the CTRL-039 reviewer authority does not by itself supply this evidence-contract authority. That is a refusal to read one role's standing as another's, which is precisely the discipline this reconciliation applies to origin's own status text. Its status text PREPARED_FOR_HUMAN_ADJUDICATION is origin's own and is non-authoritative here.",
+      "charter_clause": "fail-closed-handling",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": true,
+      "authority_dependency_reason": "An authority candidate record under D20-05, status PREPARED_FOR_HUMAN_ADJUDICATION: the three decisions it requests were never adjudicated here, and that status text is non-authoritative on this branch.",
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "contracts/authority_candidates/aa4/aa4_d5_real_evidence_acquisition_contract_decision_request.json",
+          "blob": "d141d1c3a9e039daf222466b693fcfdb5dae0979"
+        },
+        {
+          "role": "charter-source",
+          "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+          "path": ".planning/v4.0-MILESTONE-START-RULINGS.md",
+          "blob": "1fa98c73eba21413f158d959127f35d1a4c05835"
+        }
+      ]
+    },
+    {
+      "path": "contracts/authority_candidates/aa4/aa4_d5_runtime_binding_and_governed_result_contract.candidate.json",
+      "technical_state": "reference-only",
+      "rationale": "Read at ee9aa25545: a runtime contract that names its own disabled state as a field rather than leaving it to prose. runtime_binding.activation_state reads DISABLED_PENDING_FRESH_ONE_RUN_AUTHORIZATION and persistence is stated as disabled until separately enabled, so the artifact's inert condition is machine-readable. governed_result_contract closes result_statuses to PASS, FAIL, UNRESOLVED and EXECUTION_BLOCKED, requires each result to bind exactly one schema-valid evidence record for the exact target tuple by SHA-256, and states that only a separately authorized evaluator may create PASS or FAIL while every missing access, source, match, freshness, schema, hash or activation maps only to EXECUTION_BLOCKED or UNRESOLVED. Its status text PROPOSED_FOR_HUMAN_APPROVAL is origin's own and is non-authoritative here.",
+      "charter_clause": "fail-closed-handling",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": true,
+      "authority_dependency_reason": "An authority candidate record under D20-05, status PROPOSED_FOR_HUMAN_APPROVAL: the runtime and result contract it proposes is not published or held here, and that status text is non-authoritative on this branch.",
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "contracts/authority_candidates/aa4/aa4_d5_runtime_binding_and_governed_result_contract.candidate.json",
+          "blob": "b1e1fc03b08496d5865ca10bd29945b4f7fc840c"
+        },
+        {
+          "role": "charter-source",
+          "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+          "path": ".planning/v4.0-MILESTONE-START-RULINGS.md",
+          "blob": "1fa98c73eba21413f158d959127f35d1a4c05835"
+        }
+      ]
+    },
+    {
+      "path": "contracts/authority_candidates/aa4/aa4_d6_one_run_execution_authorization.candidate.json",
+      "technical_state": "reference-only",
+      "rationale": "Read at ee9aa25545: a run preparation whose first non-authorization is itself. explicit_non_authorizations opens with approval of this preparation artifact alone, so the document denies that agreeing to it starts anything, and its preconditions require a separate attributable record carrying issuance time, expiry time and a single-use consumption state before runtime activation. authorized_if_separately_approved pins run_id AA4-BLUTO-ONE-RUN-001 with maximum_run_count 1 and automatic_retry_count 0 across a thirteen-control list, and fail_closed sends any unavailable, stale, mismatched, invalid or unapproved source to a blocked or unresolved state rather than to a verdict. An artifact that refuses to be its own authorization is the pattern here. Its status text PREPARED_FOR_HUMAN_EXECUTION_AUTHORIZATION is origin's own and is non-authoritative here.",
+      "charter_clause": "read-only-acquisition-with-provenance",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": true,
+      "authority_dependency_reason": "An authority candidate record under D20-05, status PREPARED_FOR_HUMAN_EXECUTION_AUTHORIZATION, preparing run AA4-BLUTO-ONE-RUN-001 which this branch does not hold; that status text is non-authoritative here.",
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "contracts/authority_candidates/aa4/aa4_d6_one_run_execution_authorization.candidate.json",
+          "blob": "beca1b4e844d7638f3283cff40e8c49b31c1c57e"
+        },
+        {
+          "role": "charter-source",
+          "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+          "path": ".planning/v4.0-MILESTONE-START-RULINGS.md",
+          "blob": "1fa98c73eba21413f158d959127f35d1a4c05835"
+        }
+      ]
+    },
+    {
+      "path": "contracts/authority_candidates/aa4/aa4_d6_one_run_execution_authorization_002.candidate.json",
+      "technical_state": "reference-only",
+      "rationale": "Read at ee9aa25545: the 1.1.0 preparation, and what it adds over 1.0.0 is a supersedes_for_execution block that records the prior run rather than deleting it -- prior_run_id AA4-BLUTO-ONE-RUN-001, prior_state EXPIRED_NOT_REUSABLE and reuse_permitted false, kept as fields inside the successor, so the history of a superseded authorization survives in the artifact that supersedes it. Its preconditions add the published least-privilege client binding; its fail_closed requires any target, reviewer, authority, runtime, client-binding, authorization or expiry mismatch to stop the run before source access rather than after it; and a further line bars persisting private-key bytes, JWTs, installation tokens or authorization headers anywhere. Its status text PREPARED_FOR_HUMAN_EXECUTION_AUTHORIZATION is origin's own and is non-authoritative here.",
+      "charter_clause": "read-only-acquisition-with-provenance",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": true,
+      "authority_dependency_reason": "An authority candidate record under D20-05, status PREPARED_FOR_HUMAN_EXECUTION_AUTHORIZATION, preparing run AA4-BLUTO-ONE-RUN-002 which this branch records as expired and unused; that status text is non-authoritative here.",
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "contracts/authority_candidates/aa4/aa4_d6_one_run_execution_authorization_002.candidate.json",
+          "blob": "2f256f6b3a307ef4b07b2f51fa43fccf2a034d0a"
+        },
+        {
+          "role": "charter-source",
+          "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+          "path": ".planning/v4.0-MILESTONE-START-RULINGS.md",
+          "blob": "1fa98c73eba21413f158d959127f35d1a4c05835"
+        }
+      ]
+    },
+    {
+      "path": "contracts/authority_candidates/aa4/aa4_d7_one_run_authorization_issuance_record.candidate.json",
+      "technical_state": "reference-only",
+      "rationale": "Read at ee9aa25545: an unissued record whose unissued condition is legible from its own data rather than from its name. issuance carries issued_at_utc null and expires_at_utc null beside consumption_state NOT_CONSUMED and runtime_activation false, so no reader and no parser can mistake it for an issued authorization, and issuance_requirements demand that a human issuer set a fresh UTC issuance time and a finite UTC expiry immediately before activation while confirming the target, the reviewer environment and the published contracts remain exact. prohibited_until_issued names runtime activation, acquisition, persistence and assessment execution. A governance record that carries its own incompleteness in typed nulls is the shape worth keeping. Its status text PREPARED_NOT_ISSUED is origin's own and is non-authoritative here.",
+      "charter_clause": "acceptance-traceability",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": true,
+      "authority_dependency_reason": "An authority candidate record under D20-05, status PREPARED_NOT_ISSUED: the authorization it would carry was never issued on this branch, and that status text is non-authoritative here.",
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "contracts/authority_candidates/aa4/aa4_d7_one_run_authorization_issuance_record.candidate.json",
+          "blob": "a8505ef7dda22d90aceb24ffa2b8f0a092ed41a6"
+        },
+        {
+          "role": "charter-source",
+          "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+          "path": ".planning/v4.0-MILESTONE-START-RULINGS.md",
+          "blob": "1fa98c73eba21413f158d959127f35d1a4c05835"
+        }
+      ]
+    },
+    {
+      "path": "contracts/authority_candidates/aa4/aa4_d7_one_run_authorization_issuance_record_002.candidate.json",
+      "technical_state": "reference-only",
+      "rationale": "Read at ee9aa25545: the 1.1.0 issuance record, identical to 1.0.0 in its null-times shape and different exactly where the run's mechanics differ. prohibited_until_issued grows to seven entries, adding installation-token issuance, repository content access and result certification to the four the earlier record named, and issuance_requirements add that the dedicated runtime must validate this record before obtaining an installation token -- moving part of the validation duty onto the runtime rather than leaving all of it with the issuer. next_gate asks for review of the prepared record first, and only then an explicit human issuance directive. The increment over the first record is the prohibition list, and that is what a reader should compare. Its status text PREPARED_NOT_ISSUED is origin's own and is non-authoritative here.",
+      "charter_clause": "acceptance-traceability",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": true,
+      "authority_dependency_reason": "An authority candidate record under D20-05, status PREPARED_NOT_ISSUED, prepared for AA4-BLUTO-ONE-RUN-002 which this branch records as expired and unused; that status text is non-authoritative here.",
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "contracts/authority_candidates/aa4/aa4_d7_one_run_authorization_issuance_record_002.candidate.json",
+          "blob": "6d6961640b736bc7102abd358675b025df98af7b"
+        },
+        {
+          "role": "charter-source",
+          "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+          "path": ".planning/v4.0-MILESTONE-START-RULINGS.md",
+          "blob": "1fa98c73eba21413f158d959127f35d1a4c05835"
+        }
+      ]
+    },
+    {
+      "path": "contracts/authority_candidates/aa4/ems_aa4_release_approver_authority_1.0.0.candidate.json",
+      "technical_state": "reference-only",
+      "rationale": "Read at ee9aa25545: the candidate whose published counterpart also sits in this population, and reading the pair together is the finding. The two carry the same artifact_id, version, target, operator, reviewer and separation_of_duty content; they differ in the approval block, where this candidate carries decision_required and approval_record NOT_YET_SUPPLIED while the published record carries a decision, a pull request, a review URL and a submitted_at, and in operational_effect.published, false here and true there. One schema therefore carries both lifecycle states, and the evidence of the transition is the only real difference between them -- which is why the two-value status enum in the matching schema is that artifact's load-bearing field. Its status text PROPOSED_FOR_HUMAN_APPROVAL is origin's own and is non-authoritative here.",
+      "charter_clause": "acceptance-traceability",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": true,
+      "authority_dependency_reason": "An authority candidate record under D20-05, status PROPOSED_FOR_HUMAN_APPROVAL: the reviewer authority it proposes is not held here, and that status text is non-authoritative on this branch.",
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "contracts/authority_candidates/aa4/ems_aa4_release_approver_authority_1.0.0.candidate.json",
+          "blob": "f5d27dedfba781a26f1f3111aae6f117bc06aafb"
+        },
+        {
+          "role": "origin-dependency",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "contracts/authorities/aa4/ems_aa4_release_approver_authority_1.0.0.json",
+          "blob": "815da8fa228f8e83ba4681c0cf5c13b3b862ef55"
+        },
+        {
+          "role": "charter-source",
+          "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+          "path": ".planning/v4.0-MILESTONE-START-RULINGS.md",
+          "blob": "1fa98c73eba21413f158d959127f35d1a4c05835"
+        }
+      ]
+    },
+    {
+      "path": "contracts/bindings/aa4/aa4_d4_target_ctrl039_binding.json",
+      "technical_state": "reference-only",
+      "rationale": "Read at ee9aa25545: the artifact in this whole population closest to DEMO-1A's own immutable target contract. Its target block carries a single subject_identity string fusing registry identity, repository identity and the immutable revision into one comparable token, and its invariants set target_substitution and reviewer_substitution to REJECT with assessment_execution_authorized false, so the binding states what it forbids rather than only what it fixes. The CTRL-039 block is recorded as an observation and not as a claim: observed_via names the exact environments endpoint and observed_at its timestamp, so a later reader can separate what was seen from what was decided. Its status text FROZEN is origin's own word, non-authoritative here; the design transfers, the binding does not.",
+      "charter_clause": "immutable-target-contract",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": true,
+      "authority_dependency_reason": "A binding record in D20-05's scope: use would need the frozen CTRL-039 target binding authority, and FROZEN is origin's own word about origin's binding, non-authoritative here.",
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "contracts/bindings/aa4/aa4_d4_target_ctrl039_binding.json",
+          "blob": "113261cbcc4153f29417446fe1774f20dbabadb7"
+        },
+        {
+          "role": "charter-source",
+          "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+          "path": ".planning/v4.0-MILESTONE-START-RULINGS.md",
+          "blob": "1fa98c73eba21413f158d959127f35d1a4c05835"
+        }
+      ]
+    },
+    {
+      "path": "contracts/bindings/aa4/aa4_d5_github_read_only_client_binding.json",
+      "technical_state": "reference-only",
+      "rationale": "Read at ee9aa25545: a client binding whose most transferable property is that it records what its own verification could not establish. token_free_configuration_verification reports an App-JWT installation-metadata check with token_issued false, repository_content_accessed false, evidence_acquired false and assessment_executed false; private_key_storage records a protected local key reference while stating that key bytes and the filesystem path are intentionally excluded. required_human_configuration_confirmation then says plainly that the token-free endpoint reports selected-repository mode without enumerating the repositories, so a person must confirm the selection -- a disclosed limit rather than an inferred fact, which is the same discipline DEMO-1A's own disclosures need. Its status text PROPOSED_FOR_HUMAN_CONFIGURATION_APPROVAL is origin's own and is non-authoritative here.",
+      "charter_clause": "read-only-acquisition-with-provenance",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": true,
+      "authority_dependency_reason": "A binding record in D20-05's scope whose own status is PROPOSED_FOR_HUMAN_CONFIGURATION_APPROVAL: the GitHub App client binding is neither configured nor held here, and that status text is non-authoritative on this branch.",
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "contracts/bindings/aa4/aa4_d5_github_read_only_client_binding.json",
+          "blob": "f8e6c5a8ea9fe58eea3e044506e03fa103805145"
+        },
+        {
+          "role": "charter-source",
+          "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+          "path": ".planning/v4.0-MILESTONE-START-RULINGS.md",
+          "blob": "1fa98c73eba21413f158d959127f35d1a4c05835"
+        }
+      ]
+    },
+    {
+      "path": "contracts/schemas/aa4_release_approver_authority.schema.json",
+      "technical_state": "reference-only",
+      "rationale": "Read at ee9aa25545: a closed envelope around an open interior. The root sets additionalProperties false over nine required properties, pins artifact_id and version as const, and restricts status to an enum of exactly two values, so the artifact has a two-state lifecycle a validator can actually enforce. But target, operator, reviewer, separation_of_duty, approval and operational_effect are each typed only as an object, so this schema cannot see a substituted reviewer, an absent approval record, or an operational_effect claiming more than the artifact carries. The envelope is worth carrying to a demo1a_ path; the interior would have to be written before it constrained an acceptance at all, and that gap is exactly why this is the design and not the check.",
+      "charter_clause": "acceptance-traceability",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": true,
+      "authority_dependency_reason": "Its artifact_id const binds it to EMS-AA4-RELEASE-APPROVER-AUTHORITY-1.0.0, so its only use as written is validating an EMS approver authority this branch does not hold; no origin status text is read as authority here.",
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "contracts/schemas/aa4_release_approver_authority.schema.json",
+          "blob": "7a5132cc1e78d6d7214c6f02b3b3bb2462ba3b40"
+        },
+        {
+          "role": "charter-source",
+          "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+          "path": ".planning/v4.0-MILESTONE-START-RULINGS.md",
+          "blob": "1fa98c73eba21413f158d959127f35d1a4c05835"
+        }
+      ]
+    }
+  ]
+}

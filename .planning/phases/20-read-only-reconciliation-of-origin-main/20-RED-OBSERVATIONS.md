@@ -338,3 +338,66 @@ finding for plans 20-01 and 20-02, and plan 20-03 hit it again. Following that p
 was not invoked here. Its verdict for plan 20-04 is therefore **not recorded, because the gate was
 not run** -- not because it passed. No TAP was synthesized: hand-writing `not ok 1 - <test name>`
 would fabricate exactly the artifact the gate exists to verify.
+
+---
+
+## plan 20-05
+
+### Task 1 -- a one-byte change to a DEMO-0 artifact is refused by `assert_demo0_file_matches_pin`
+
+RECON-04's pin has two legs, and this control drives the first. A copy of
+`generated/demo/demo_0_summary.json` is made under the interpreter's own temporary directory, one
+byte of the **copy** is changed by XOR-ing its first byte with `0x01` -- not appended, not
+truncated, so the copy stays exactly as long as the original -- and
+`assert_demo0_file_matches_pin` is then called on it with no `pytest.raises` around it, so the
+`AssertionError` is the process's own output rather than something a test framework absorbed.
+
+Nothing under `generated/demo/` or `docs/demo/` was opened for writing (start ruling Q8, T-1-11).
+The script asserts that its workspace is outside this repository before it writes anything, it
+invokes no git verb at all, and `git status --porcelain -- generated/demo docs/demo` printed `0`
+lines immediately after the run.
+
+**RED command** (the script is `red_demo0_byte_2005.py` in the session scratchpad, outside this
+repository):
+
+```
+./.venv/Scripts/python.exe <scratchpad>/red_demo0_byte_2005.py
+```
+
+**Output, verbatim (the file the run was captured into, outside this repository):**
+
+```
+SOURCE_UNTOUCHED True
+COPY_LENGTH_UNCHANGED True
+CLEAN_FILE_PASSES True
+Traceback (most recent call last):
+  File "<scratchpad>\red_demo0_byte_2005.py", line 47, in <module>
+    t.assert_demo0_file_matches_pin(
+  File "C:\temp\standars\hayes-verify\tests\test_demo1a_demo0_byte_unchanged.py", line 161, in assert_demo0_file_matches_pin
+    assert computed == pinned_blob, (
+           ^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: <tempdir>\demo_0_summary_one_byte_changed.json: normalised blob id d571bdc54785466259617ec59dedf0dd52ad3a8f does not equal the pin 6c4c2632006453179efa759059e4c3ffc5946275
+```
+
+**Exit code `1`**, captured directly from the command's own status rather than through a pipe.
+
+**Reading.** The refusal names the blob it recomputed and the blob the pin claims, side by side,
+rather than reporting a bare mismatch. `CLEAN_FILE_PASSES True` is printed by the same helper, in
+the same process, moments earlier against the untouched artifact: that second leg is what rules
+out a check which simply refuses every file it is shown. Two paths in the traceback were shortened
+to `<scratchpad>` and `<tempdir>`; no other character of the output was altered.
+
+The companion line-ending control is not reproduced here because it is not a separate mechanism:
+`::test_a_line_ending_only_change_is_detected_by_the_carriage_return_pin` converts a copy to CRLF,
+asserts that the normalised blob id **still equals** the literal -- so the blob-identity leg alone
+would pass it -- and then observes the same helper raising on the carriage-return pin. That
+assertion pair is the whole argument for pinning the counts per file, and it is run on every
+invocation of the test file rather than once by hand.
+
+**Disclosure -- `gsd_run check tdd-red-evidence` was not run for this plan.** The gate parses its
+`output` field as `node --test` TAP, which pytest never emits, so a valid pytest RED returns
+`INVALID_RED` / `zero_tests_discovered`; plans 20-01 through 20-04 each recorded hitting this.
+Following that precedent and this plan's dispatch, the gate was not invoked. Its verdict for plan
+20-05 is therefore **not recorded, because the gate was not run** -- not because it passed. No TAP
+was synthesized: hand-writing a `not ok` line would fabricate exactly the artifact the gate exists
+to verify.

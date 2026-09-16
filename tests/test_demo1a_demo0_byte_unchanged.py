@@ -1,0 +1,338 @@
+"""RECON-04: DEMO-0's committed artifacts are byte-unchanged, against `v3.0` and literal blob ids.
+
+**What D20-16 asks for, and why the baseline is doubled.** The tracked files under
+`generated/demo/` and `docs/demo/` are pinned `==` the ten paths below. For each one, the HEAD
+blob, the `v3.0` blob and `git hash-object` of the working file must all equal a **literal** blob
+id written in this file. The literal is what makes a moved tag harmless: a comparison against
+`v3.0:<path>` alone would agree with itself if someone re-pointed the tag at a tree carrying
+changed artifacts, and agreeing with itself is not evidence. The tag is checked too
+(`::test_the_v3_0_tag_still_names_the_pinned_commit`), so a moved tag is reported rather than
+silently tolerated.
+
+**Why the carriage returns are pinned per file, and why nine of them are zero.** This repository
+runs `core.autocrlf=true` with no `.gitattributes`. `git hash-object -- <path>` applies the clean
+filter, so it returns the committed blob id for all ten files whatever their line endings are on
+disk -- which is exactly the property that makes a line-ending-only change invisible to a
+blob-identity comparison. Measured 2026-09-15 and re-measured by the orchestrator before this plan
+ran: `generated/demo/demo_0_external_target_criteria.json` carries **137** carriage returns on
+disk, every one of them part of a CRLF pair, from a checkout conversion; the other nine carry
+zero. That is a checkout artefact, not a finding and not a corruption -- the file is never
+rewritten to "fix" it. Pinning the count per file is what turns a line-ending-only change into a
+failure: `::test_a_line_ending_only_change_is_detected_by_the_carriage_return_pin` shows the
+normalised blob id still matching while the pin fails.
+
+**Nothing under `generated/demo/` or `docs/demo/` is ever opened for writing here** (start ruling
+Q8, T-1-11). Both RED controls copy a file into `tmp_path` and change the copy; the originals are
+read as bytes and nothing else.
+
+**No second implementation of anything.** `git_blob_id` and `normalise_line_endings` are imported
+from the modules that own them. A private copy of either would be free to drift into agreement
+with whatever it was measuring.
+
+Reproduction (never a bare interpreter, T-1-28: a sibling worktree shadows `hayes_verify`):
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \\
+        tests/test_demo1a_demo0_byte_unchanged.py
+"""
+
+from __future__ import annotations
+
+import shutil
+import subprocess
+from pathlib import Path
+from typing import Final
+
+import pytest
+
+from hayes_verify.demo1a_adoption_manifest import git_blob_id
+from hayes_verify.demo1a_reconciliation import (
+    BRANCH_MEASUREMENT_COMMIT,
+    normalise_line_endings,
+)
+
+REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
+
+# The two directories D20-16 pins. `git ls-files` over exactly these must return exactly the ten
+# paths below -- an emptied or partial tracked set cannot pass by having nothing to compare.
+DEMO0_TRACKED_DIRECTORIES: Final[tuple[str, ...]] = ("generated/demo", "docs/demo")
+
+# The ten paths and their full blob ids. Pre-registered by the planner on 2026-09-15 from
+# `20-RESEARCH.md` section 5, and re-measured independently by the orchestrator from committed
+# objects before this plan ran. Code that disagrees with one of these is reporting a defect in
+# itself; it is never a reason to move a pin.
+DEMO0_PINNED_BLOBS: Final[dict[str, str]] = {
+    "docs/demo/DEMO_0_CURRENT_CAPABILITY_RECONCILIATION.md": (
+        "661893f15f3f30716fb31d4e880a589cb35869e6"
+    ),
+    "docs/demo/DEMO_0_REPORT_NARRATIVE.json": "08b386b4911056f18157153e7dbab08c2aad238d",
+    "generated/demo/demo_0_authority_record.json": "10ee4327ec2278405240166f689e5bc540a3a5a5",
+    "generated/demo/demo_0_component_reuse_matrix.json": (
+        "bd3cfd9c255af540ba1fd267e7733cf9af12d314"
+    ),
+    "generated/demo/demo_0_control_support_matrix.json": (
+        "7120311e7f7f404e6d8b2b2c212d33ac3683236e"
+    ),
+    "generated/demo/demo_0_evaluator_code_manifest.json": (
+        "b6b96865f2f8a1bfc6d19c68bf3ceaf89e941c43"
+    ),
+    "generated/demo/demo_0_execution_path_reconciliation.json": (
+        "cc32613bc69237bc9cbf762e4ede213fd8de4053"
+    ),
+    "generated/demo/demo_0_external_target_criteria.json": (
+        "9be5952caf36c3b7b1ec71a3c1d2cace75acd585"
+    ),
+    "generated/demo/demo_0_runtime_gap_matrix.json": "cf74b19a670c1e05b7346612ccad6d0d2d11f93d",
+    "generated/demo/demo_0_summary.json": "6c4c2632006453179efa759059e4c3ffc5946275",
+}
+
+# Written out in full rather than derived from a single special case: a pin is a measurement, and
+# a comprehension that computed nine of these would be asserting its own rule rather than the
+# measured fact. Every carriage return counted here is part of a CRLF pair (measured: lone_cr 0).
+DEMO0_PINNED_RAW_CARRIAGE_RETURNS: Final[dict[str, int]] = {
+    "docs/demo/DEMO_0_CURRENT_CAPABILITY_RECONCILIATION.md": 0,
+    "docs/demo/DEMO_0_REPORT_NARRATIVE.json": 0,
+    "generated/demo/demo_0_authority_record.json": 0,
+    "generated/demo/demo_0_component_reuse_matrix.json": 0,
+    "generated/demo/demo_0_control_support_matrix.json": 0,
+    "generated/demo/demo_0_evaluator_code_manifest.json": 0,
+    "generated/demo/demo_0_execution_path_reconciliation.json": 0,
+    "generated/demo/demo_0_external_target_criteria.json": 137,
+    "generated/demo/demo_0_runtime_gap_matrix.json": 0,
+    "generated/demo/demo_0_summary.json": 0,
+}
+
+# The tag DEMO-0 shipped under, and the commit it must still name.
+V3_0_TAG: Final[str] = "v3.0"
+V3_0_TAG_COMMIT: Final[str] = "c197a6f3f288d17aa81dc7649fb1790e396f25f1"
+
+# The last commit that touched any of the ten. Contained in `v3.0`, which is what makes the tag a
+# baseline for these files rather than merely a nearby label.
+DEMO0_LAST_COMMIT: Final[str] = "8d6d4aa10462cbea0b02c551a341086d1129f821"
+
+# The file both RED controls copy. Chosen because it is the artifact the capability figures read,
+# so a change to it would matter twice over.
+RED_CONTROL_PATH: Final[str] = "generated/demo/demo_0_summary.json"
+
+PINNED_PATHS: Final[tuple[str, ...]] = tuple(sorted(DEMO0_PINNED_BLOBS))
+
+
+# ---------------------------------------------------------------------------------------------
+# Read-only git, and the per-file assertion both RED controls drive.
+# ---------------------------------------------------------------------------------------------
+
+
+def _git(*args: str) -> str:
+    """One read-only git read from test code, `--no-optional-locks` ahead of the verb (CR-01).
+
+    This is test code, which is the latitude D20-17 and D20-18 both grant explicitly: no shipped
+    module invokes `hash-object`, and this file adds no verb to `demo1a_git_reader`'s allowlist.
+    """
+    completed = subprocess.run(
+        ["git", "--no-optional-locks", "-C", str(REPO_ROOT), *args],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return completed.stdout.strip()
+
+
+def _git_returncode(*args: str) -> int:
+    """The same read, for a verb whose answer *is* its exit status (`merge-base --is-ancestor`)."""
+    completed = subprocess.run(
+        ["git", "--no-optional-locks", "-C", str(REPO_ROOT), *args],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return completed.returncode
+
+
+def assert_demo0_file_matches_pin(file_path: Path, pinned_blob: str, pinned_cr: int) -> None:
+    """Both halves of the pin for one DEMO-0 artifact, on a file this function only ever reads.
+
+    The normalised blob id answers "is this the same content", and the raw carriage-return count
+    answers "is this the same bytes". Under `core.autocrlf=true` the first question alone cannot
+    see a line-ending-only change, which is why the second is asked at all.
+
+    Takes a path rather than reading a pinned location, so a RED control can point it at a mutated
+    copy under `tmp_path` without anything under `generated/demo/` or `docs/demo/` being touched.
+    """
+    data = Path(file_path).read_bytes()
+    computed = git_blob_id(normalise_line_endings(data))
+    assert computed == pinned_blob, (
+        f"{file_path}: normalised blob id {computed} does not equal the pin {pinned_blob}"
+    )
+    carriage_returns = data.count(b"\r")
+    assert carriage_returns == pinned_cr, (
+        f"{file_path}: {carriage_returns} carriage returns on disk, pinned {pinned_cr}"
+    )
+
+
+# ---------------------------------------------------------------------------------------------
+# The set, the tag, and the containment.
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_tracked_demo0_artifact_set_is_exactly_the_ten_pinned_paths() -> None:
+    """RECON-04's edge case `empty`: the set is asserted non-empty and equal to the ten pinned
+    paths before any per-file comparison is believed.
+
+    Equality, not containment, in both directions: an eleventh tracked artifact appearing under
+    either directory is as much a change to DEMO-0's surface as an edit to one of the ten, and a
+    partial or emptied set would otherwise let every per-file test below pass over nothing.
+    Compared as sets, so git's own listing order never changes a verdict (edge case `ordering`).
+    """
+    listed = _git("ls-files", "--", *DEMO0_TRACKED_DIRECTORIES)
+    tracked = {line.strip() for line in listed.splitlines() if line.strip()}
+
+    assert tracked, "git ls-files found no tracked DEMO-0 artifact -- this gate would be vacuous"
+    assert tracked == set(DEMO0_PINNED_BLOBS), {
+        "unexpected": sorted(tracked - set(DEMO0_PINNED_BLOBS)),
+        "missing": sorted(set(DEMO0_PINNED_BLOBS) - tracked),
+    }
+    assert len(DEMO0_PINNED_BLOBS) == 10
+    assert set(DEMO0_PINNED_RAW_CARRIAGE_RETURNS) == set(DEMO0_PINNED_BLOBS)
+
+
+def test_the_v3_0_tag_still_names_the_pinned_commit() -> None:
+    """T-20-50. A moved tag is what would let a changed artifact compare equal to `v3.0:<path>`
+    and pass. The tag is therefore pinned to its own commit, and the per-file test below pins the
+    literal blob as well, so neither check depends on the other being sound."""
+    assert _git("rev-parse", f"{V3_0_TAG}^{{commit}}") == V3_0_TAG_COMMIT
+
+
+def test_the_demo0_artifacts_last_commit_is_contained_in_v3_0() -> None:
+    """D20-16. `v3.0` is a baseline for these ten files only because the last commit that touched
+    any of them is contained in it. Asserted by exit status, which is `merge-base --is-ancestor`'s
+    entire answer, and beside it the claim that `8d6d4aa104` really is that last commit."""
+    assert _git_returncode("merge-base", "--is-ancestor", DEMO0_LAST_COMMIT, V3_0_TAG) == 0
+    last = _git("log", "-1", "--format=%H", "--", *DEMO0_TRACKED_DIRECTORIES)
+    assert last == DEMO0_LAST_COMMIT, last
+
+
+# ---------------------------------------------------------------------------------------------
+# The per-file comparisons, parametrized over the sorted pinned paths (edge case `ordering`).
+# ---------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("path", PINNED_PATHS)
+def test_every_demo0_artifact_is_byte_unchanged_against_v3_0_and_its_literal_blob(
+    path: str,
+) -> None:
+    """T-20-49 / T-20-50. Three independent addresses of the same bytes -- the HEAD blob, the
+    `v3.0` blob and `git hash-object` of the working file -- each compared to a literal written
+    here rather than to each other. Comparing them only to each other would pass on a tag and a
+    branch that had both moved together."""
+    pinned = DEMO0_PINNED_BLOBS[path]
+    head_blob = _git("rev-parse", f"HEAD:{path}")
+    tag_blob = _git("rev-parse", f"{V3_0_TAG}:{path}")
+    working_blob = _git("hash-object", "--", path)
+
+    assert head_blob == pinned, f"{path}: HEAD blob {head_blob}, pinned {pinned}"
+    assert tag_blob == pinned, f"{path}: {V3_0_TAG} blob {tag_blob}, pinned {pinned}"
+    assert working_blob == pinned, f"{path}: working blob {working_blob}, pinned {pinned}"
+
+
+@pytest.mark.parametrize("path", PINNED_PATHS)
+def test_the_python_blob_id_agrees_with_git_hash_object_on_every_demo0_artifact(
+    path: str,
+) -> None:
+    """The in-process computation and git's own must agree on all ten, and both must equal the
+    pin. This is what lets `assert_demo0_file_matches_pin` -- which both RED controls drive, on
+    files under `tmp_path` that git knows nothing about -- stand in for a `hash-object` call."""
+    pinned = DEMO0_PINNED_BLOBS[path]
+    working_bytes = (REPO_ROOT / path).read_bytes()
+    computed = git_blob_id(normalise_line_endings(working_bytes))
+
+    assert computed == pinned, f"{path}: computed {computed}, pinned {pinned}"
+    assert computed == _git("hash-object", "--", path), path
+
+
+@pytest.mark.parametrize("path", PINNED_PATHS)
+def test_every_demo0_artifact_keeps_its_pinned_raw_carriage_return_count(path: str) -> None:
+    """T-20-51, RECON-04's `adjacency` edge. The blob-id comparison above is blind to line endings
+    under `core.autocrlf=true`; this is the leg that is not. Every carriage return counted is
+    asserted to be part of a CRLF pair, which is the measured shape (lone_cr 0) and which keeps
+    the count meaning what its name says."""
+    data = (REPO_ROOT / path).read_bytes()
+    pinned_cr = DEMO0_PINNED_RAW_CARRIAGE_RETURNS[path]
+    carriage_returns = data.count(b"\r")
+    crlf_pairs = data.count(b"\r\n")
+
+    assert carriage_returns == pinned_cr, f"{path}: {carriage_returns} CR, pinned {pinned_cr}"
+    assert crlf_pairs == pinned_cr, f"{path}: not every CR is part of a CRLF pair"
+    assert_demo0_file_matches_pin(REPO_ROOT / path, DEMO0_PINNED_BLOBS[path], pinned_cr)
+
+
+# ---------------------------------------------------------------------------------------------
+# The two RED controls. Both mutate a copy under `tmp_path`; neither touches the repository.
+# ---------------------------------------------------------------------------------------------
+
+
+def test_a_one_byte_change_to_a_demo0_artifact_is_detected(tmp_path: Path) -> None:
+    """T-20-49's RED control, observed red before the clean result above was believed.
+
+    One byte of a copy is changed -- not appended, not truncated -- so the change is as small as a
+    change can be, and the file stays the same length.
+    """
+    source = REPO_ROOT / RED_CONTROL_PATH
+    copy = tmp_path / "demo_0_summary_one_byte_changed.json"
+    shutil.copyfile(source, copy)
+
+    original = copy.read_bytes()
+    flipped = bytes([original[0] ^ 0x01]) + original[1:]
+    copy.write_bytes(flipped)
+    assert len(flipped) == len(original)
+    assert flipped != original
+
+    with pytest.raises(AssertionError):
+        assert_demo0_file_matches_pin(
+            copy,
+            DEMO0_PINNED_BLOBS[RED_CONTROL_PATH],
+            DEMO0_PINNED_RAW_CARRIAGE_RETURNS[RED_CONTROL_PATH],
+        )
+
+    # And the untouched original still passes, so the control discriminates rather than refusing
+    # everything it is shown.
+    assert_demo0_file_matches_pin(
+        source,
+        DEMO0_PINNED_BLOBS[RED_CONTROL_PATH],
+        DEMO0_PINNED_RAW_CARRIAGE_RETURNS[RED_CONTROL_PATH],
+    )
+
+
+def test_a_line_ending_only_change_is_detected_by_the_carriage_return_pin(tmp_path: Path) -> None:
+    """T-20-51's RED control, and the argument for the carriage-return pin existing at all.
+
+    The copy's content is unchanged -- its normalised blob id still equals the literal, asserted
+    here rather than assumed -- so the blob-identity leg alone would pass it. The pin is what
+    fails.
+    """
+    source = REPO_ROOT / RED_CONTROL_PATH
+    copy = tmp_path / "demo_0_summary_crlf.json"
+    original = source.read_bytes()
+    crlf = original.replace(b"\n", b"\r\n")
+    copy.write_bytes(crlf)
+
+    assert crlf != original, "the control file carries no line ending to convert"
+    assert git_blob_id(normalise_line_endings(crlf)) == DEMO0_PINNED_BLOBS[RED_CONTROL_PATH]
+
+    with pytest.raises(AssertionError):
+        assert_demo0_file_matches_pin(
+            copy,
+            DEMO0_PINNED_BLOBS[RED_CONTROL_PATH],
+            DEMO0_PINNED_RAW_CARRIAGE_RETURNS[RED_CONTROL_PATH],
+        )
+
+
+def test_no_commit_since_the_measurement_commit_touches_a_demo0_artifact() -> None:
+    """T-20-49. The pins above are measurements of the working tree and of HEAD; this is the
+    history-side statement that no Phase 20 commit has written into the DEMO-0 tree at all. An
+    empty output is the whole assertion -- one commit touching either directory names itself."""
+    touched = _git(
+        "log",
+        "--format=%H",
+        f"{BRANCH_MEASUREMENT_COMMIT}..HEAD",
+        "--",
+        *DEMO0_TRACKED_DIRECTORIES,
+    )
+    assert touched == "", f"commits touching a DEMO-0 artifact since the pin:\n{touched}"

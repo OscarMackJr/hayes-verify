@@ -973,8 +973,9 @@ no dependency within v4.0 itself)
 **Success Criteria** (checkable by fixture test, code inspection, or written record):
   1. A written reconciliation record classifies every charter-relevant `origin/main` artifact -- the
      WS1-WS10 onboarding modules, their tests and schemas, the evaluator registry and families,
-     `aa4_live_evaluator.py`, and the AA4 authority records -- as reuse, adapt, reference-only or
-     not-relevant, each row citing the commit, path and blob it read.
+     `aa4_live_evaluator.py`, and the AA4 authority records -- as reuse, adapt, reference-only,
+     not-relevant or blocked-pending-authority, each row citing the commit, path and blob it read.
+     *Amended 2026-09-15 (Phase 20, D20-06): five states, matching RECON-01.*
   2. A named check proves the reconciliation read committed objects only -- no merge, checkout,
      fetch, cherry-pick or push occurred, and this branch's history contains no `origin/main`-only
      commit.

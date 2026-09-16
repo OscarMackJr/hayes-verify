@@ -31,9 +31,11 @@ answer.
 ### Read-Only Reconciliation of origin/main — start rulings Q7, Q8
 
 - [ ] **RECON-01**: A written reconciliation classifies every charter-relevant `origin/main` (`ee9aa25545`)
-      artifact as reuse, adapt, reference-only or not-relevant, citing the commit, path and blob it read. The
-      artifacts are: the WS1-WS10 onboarding modules, their tests and schemas, the evaluator registry and
-      families, `aa4_live_evaluator.py`, and the AA4 authority records.
+      artifact as reuse, adapt, reference-only, not-relevant or blocked-pending-authority, citing the commit,
+      path and blob it read. The artifacts are: the WS1-WS10 onboarding modules, their tests and schemas, the
+      evaluator registry and families, `aa4_live_evaluator.py`, and the AA4 authority records.
+      *Amended 2026-09-15 (Phase 20 discuss-phase, D20-05 and D20-06): five states, not four.
+      `blocked-pending-authority` is derived, never judged, and overrides reuse and adapt.*
 - [ ] **RECON-02**: A named check proves the reconciliation read committed objects only. No merge, checkout,
       fetch, cherry-pick or push occurred, and this branch's history contains no `origin/main`-only commit.
 - [ ] **RECON-03**: Anything adopted from `origin/main` lands as new files on this branch, carrying source

@@ -105,6 +105,14 @@ def origin_blob_ids(fresh_record) -> frozenset:
 
 
 @pytest.fixture(scope="module")
+def population_paths(fresh_record) -> frozenset:
+    """Every population path -- the set the widened scan exempts from being hashed or read for
+    classification (D20-08, D20-18). Built the same way `build_adoption_gate` builds it, so a
+    test's exemption set can never describe a different population than the real one."""
+    return frozenset(row["path"] for row in fresh_record["rows"])
+
+
+@pytest.fixture(scope="module")
 def real_final_states(fresh_record) -> dict:
     """Each population path's derived final state, or None where the row is unjudged."""
     return {
@@ -201,7 +209,11 @@ def _plant(
 
 
 def _check(
-    tmp_path: Path, manifest: dict, states: dict, origin_ids: frozenset
+    tmp_path: Path,
+    manifest: dict,
+    states: dict,
+    origin_ids: frozenset,
+    population_paths: frozenset,
 ) -> list[str]:
     return m.check_adoption_provenance(
         repository_root=REPO_ROOT,
@@ -210,6 +222,7 @@ def _check(
         origin_blob_ids=origin_ids,
         final_states=states,
         normalise=recon.normalise_line_endings,
+        population_paths=population_paths,
     )
 
 
@@ -223,7 +236,7 @@ def _codes(problems: list[str]) -> list[str]:
 
 
 def test_the_adoption_set_is_empty_and_stays_empty(
-    committed_manifest, origin_blob_ids, real_final_states
+    committed_manifest, origin_blob_ids, population_paths, real_final_states
 ) -> None:
     """Measured this session: `docs/demo1a/DEMO_1A_ADOPTION_MANIFEST.json` holds zero entries, and
     the provenance check over this repository reports no problem. Phase 20 classifies
@@ -244,13 +257,14 @@ def test_the_adoption_set_is_empty_and_stays_empty(
         origin_blob_ids=origin_blob_ids,
         final_states=real_final_states,
         normalise=recon.normalise_line_endings,
+        population_paths=population_paths,
     )
     assert problems == [], problems
 
     # The scan surface is non-empty, so the clean result above is not a vacuous pass over nothing.
     scanned = [
         path
-        for glob in m.ADOPTION_SCAN_GLOBS
+        for glob in m.ADOPTION_SCAN_GLOBS + m.ADOPTION_COLLISION_SCAN_GLOBS
         for path in REPO_ROOT.glob(glob)
         if path.is_file()
     ]
@@ -273,20 +287,22 @@ def test_the_committed_manifest_validates_against_its_schema(committed_manifest)
 # ---------------------------------------------------------------------------------------------
 
 
-def test_a_planted_adoption_with_a_wrong_blob_is_refused(tmp_path, origin_blob_ids) -> None:
+def test_a_planted_adoption_with_a_wrong_blob_is_refused(
+    tmp_path, origin_blob_ids, population_paths
+) -> None:
     """The RED control this gate's whole claim rests on, recorded verbatim in
     `20-RED-OBSERVATIONS.md`. Exactly one problem: the header agrees with its entry, the
     destination exists, the named test is defined and the source is classified `adapt`, so
     nothing else can fire."""
     manifest, states = _plant(tmp_path)
-    problems = _check(tmp_path, manifest, states, origin_blob_ids)
+    problems = _check(tmp_path, manifest, states, origin_blob_ids, population_paths)
     assert len(problems) == 1, problems
     assert problems[0].startswith("SOURCE_BLOB_MISMATCH"), problems[0]
     assert ADOPTABLE_SOURCE_PATH in problems[0]
 
 
 def test_a_planted_adoption_with_the_correct_blob_passes(
-    tmp_path, origin_blob_ids, origin_blobs
+    tmp_path, origin_blob_ids, population_paths, origin_blobs
 ) -> None:
     """The non-vacuity leg. Without it, every refusal above could be the check refusing every
     adoption rather than refusing a mismatched one. The correct blob is recomputed at test time
@@ -294,7 +310,7 @@ def test_a_planted_adoption_with_the_correct_blob_passes(
     correct = origin_blobs[ADOPTABLE_SOURCE_PATH][1]
     assert correct != WRONG_BLOB
     manifest, states = _plant(tmp_path, source_blob=correct)
-    assert _check(tmp_path, manifest, states, origin_blob_ids) == []
+    assert _check(tmp_path, manifest, states, origin_blob_ids, population_paths) == []
 
 
 # ---------------------------------------------------------------------------------------------
@@ -304,7 +320,7 @@ def test_a_planted_adoption_with_the_correct_blob_passes(
 
 @pytest.mark.parametrize("final_state", NON_REUSABLE_FINAL_STATES)
 def test_an_adoption_of_a_source_not_classified_reusable_is_refused(
-    tmp_path, origin_blob_ids, origin_blobs, final_state: str | None
+    tmp_path, origin_blob_ids, population_paths, origin_blobs, final_state: str | None
 ) -> None:
     """D20-05 says Phase 22's adoption scope is read from the precedence predicate. A
     `blocked-pending-authority` row is included deliberately: it is exactly the row whose
@@ -313,7 +329,7 @@ def test_an_adoption_of_a_source_not_classified_reusable_is_refused(
     classification."""
     correct = origin_blobs[ADOPTABLE_SOURCE_PATH][1]
     manifest, states = _plant(tmp_path, source_blob=correct, final_state=final_state)
-    problems = _check(tmp_path, manifest, states, origin_blob_ids)
+    problems = _check(tmp_path, manifest, states, origin_blob_ids, population_paths)
     assert _codes(problems) == ["SOURCE_NOT_CLASSIFIED_REUSABLE"], problems
     assert ADOPTABLE_SOURCE_PATH in problems[0]
 
@@ -324,19 +340,19 @@ def test_an_adoption_of_a_source_not_classified_reusable_is_refused(
 
 
 def test_an_unregistered_adoption_header_is_refused(
-    tmp_path, origin_blob_ids, origin_blobs
+    tmp_path, origin_blob_ids, population_paths, origin_blobs
 ) -> None:
     """A `demo1a_` code file claiming origin provenance that the manifest does not know about.
     The manifest is empty, so the file's header is the only thing that can be reported."""
     correct = origin_blobs[ADOPTABLE_SOURCE_PATH][1]
     _plant_code_destination(tmp_path, _entry(source_blob=correct))
-    problems = _check(tmp_path, _manifest([]), {}, origin_blob_ids)
+    problems = _check(tmp_path, _manifest([]), {}, origin_blob_ids, population_paths)
     assert _codes(problems) == ["UNREGISTERED_ADOPTION_HEADER"], problems
     assert CODE_DESTINATION in problems[0]
 
 
 def test_a_header_that_disagrees_with_its_entry_is_refused(
-    tmp_path, origin_blob_ids, origin_blobs
+    tmp_path, origin_blob_ids, population_paths, origin_blobs
 ) -> None:
     """The entry is correct in every respect; only the header's `source_blob` differs. So the
     single problem reported is the disagreement itself, not a blob mismatch against git."""
@@ -346,19 +362,19 @@ def test_a_header_that_disagrees_with_its_entry_is_refused(
         source_blob=correct,
         header_entry=_entry(source_blob=WRONG_BLOB),
     )
-    problems = _check(tmp_path, manifest, states, origin_blob_ids)
+    problems = _check(tmp_path, manifest, states, origin_blob_ids, population_paths)
     assert _codes(problems) == ["HEADER_DISAGREES_WITH_ENTRY"], problems
     assert CODE_DESTINATION in problems[0]
 
 
 def test_a_code_adoption_without_a_header_is_refused(
-    tmp_path, origin_blob_ids, origin_blobs
+    tmp_path, origin_blob_ids, population_paths, origin_blobs
 ) -> None:
     """A `code` destination carries a header; a `json` destination cannot, and is manifest-only.
     This is the code half of that discretion decision."""
     correct = origin_blobs[ADOPTABLE_SOURCE_PATH][1]
     manifest, states = _plant(tmp_path, source_blob=correct, header=False)
-    problems = _check(tmp_path, manifest, states, origin_blob_ids)
+    problems = _check(tmp_path, manifest, states, origin_blob_ids, population_paths)
     assert _codes(problems) == ["HEADER_MISSING"], problems
     assert CODE_DESTINATION in problems[0]
 
@@ -369,7 +385,7 @@ def test_a_code_adoption_without_a_header_is_refused(
 
 
 def test_an_unregistered_byte_copy_of_an_origin_blob_is_refused(
-    tmp_path, origin_blob_ids, origin_blobs
+    tmp_path, origin_blob_ids, population_paths, origin_blobs
 ) -> None:
     """The adjacency RECON-03 would otherwise miss: a JSON or schema file carries no header, so
     only its bytes can give it away. Written with CRLF endings, as `core.autocrlf=true` would
@@ -385,13 +401,13 @@ def test_an_unregistered_byte_copy_of_an_origin_blob_is_refused(
     copied.parent.mkdir(parents=True, exist_ok=True)
     copied.write_bytes(origin_bytes.replace(b"\n", b"\r\n"))
 
-    problems = _check(tmp_path, _manifest([]), {}, origin_blob_ids)
+    problems = _check(tmp_path, _manifest([]), {}, origin_blob_ids, population_paths)
     assert _codes(problems) == ["UNREGISTERED_BYTE_COPY_OF_ORIGIN_BLOB"], problems
     assert "schemas/demo1a_copy.schema.json" in problems[0]
 
     # Non-vacuity: a `demo1a_` file whose bytes are NOT an origin blob is not reported.
     copied.write_bytes(b"{}\n")
-    assert _check(tmp_path, _manifest([]), {}, origin_blob_ids) == []
+    assert _check(tmp_path, _manifest([]), {}, origin_blob_ids, population_paths) == []
 
 
 # ---------------------------------------------------------------------------------------------
@@ -427,7 +443,7 @@ def _origin_schema_bytes(origin_blobs: dict) -> bytes:
 
 @pytest.mark.parametrize("destination", WIDER_COPY_DESTINATIONS)
 def test_an_unregistered_byte_copy_outside_the_demo1a_namespace_is_refused(
-    tmp_path, origin_blob_ids, origin_blobs, destination: str
+    tmp_path, origin_blob_ids, population_paths, origin_blobs, destination: str
 ) -> None:
     """T-20-38, widened (D20-19): an unregistered byte copy of an origin population blob is
     reported at a non-`demo1a_` `src/hayes_verify/*.py`, `tests/test_*.py` or `schemas/*.json`
@@ -437,14 +453,14 @@ def test_an_unregistered_byte_copy_outside_the_demo1a_namespace_is_refused(
     copied.parent.mkdir(parents=True, exist_ok=True)
     copied.write_bytes(_origin_schema_bytes(origin_blobs))
 
-    problems = _check(tmp_path, _manifest([]), {}, origin_blob_ids)
+    problems = _check(tmp_path, _manifest([]), {}, origin_blob_ids, population_paths)
     assert len(problems) == 1, problems
     assert problems[0].startswith("UNREGISTERED_BYTE_COPY_OF_ORIGIN_BLOB: "), problems[0]
     assert destination in problems[0]
 
 
 def test_a_byte_copy_at_a_path_outside_both_glob_sets_is_not_reported(
-    tmp_path, origin_blob_ids, origin_blobs
+    tmp_path, origin_blob_ids, population_paths, origin_blobs
 ) -> None:
     """The boundary leg: the widened surface is the declared one, not "everything". A copy at a
     `docs/` path -- outside both `ADOPTION_SCAN_GLOBS` and `ADOPTION_COLLISION_SCAN_GLOBS` -- is
@@ -453,11 +469,11 @@ def test_a_byte_copy_at_a_path_outside_both_glob_sets_is_not_reported(
     copied.parent.mkdir(parents=True, exist_ok=True)
     copied.write_bytes(_origin_schema_bytes(origin_blobs))
 
-    assert _check(tmp_path, _manifest([]), {}, origin_blob_ids) == []
+    assert _check(tmp_path, _manifest([]), {}, origin_blob_ids, population_paths) == []
 
 
 def test_the_byte_copy_scan_never_reaches_a_population_path(
-    tmp_path, origin_blob_ids, origin_blobs, monkeypatch
+    tmp_path, origin_blob_ids, population_paths, origin_blobs, monkeypatch
 ) -> None:
     """The enforcing check for D20-08 and for the developer's own D20-18 condition that
     `git_blob_id` "never touches an untracked origin twin" -- upgraded here from a property of
@@ -484,13 +500,13 @@ def test_the_byte_copy_scan_never_reaches_a_population_path(
 
     monkeypatch.setattr(m, "git_blob_id", _recording_git_blob_id)
 
-    problems = _check(tmp_path, _manifest([]), {}, origin_blob_ids)
+    problems = _check(tmp_path, _manifest([]), {}, origin_blob_ids, population_paths)
     assert problems == [], problems
     assert len(origin_bytes) not in recorded_lengths, recorded_lengths
 
 
 def test_an_unregistered_adoption_header_outside_the_demo1a_namespace_is_refused(
-    tmp_path, origin_blob_ids, origin_blobs
+    tmp_path, origin_blob_ids, population_paths, origin_blobs
 ) -> None:
     """The header leg of the wider pass: a code file carrying a provenance header, at a
     non-`demo1a_` `tests/test_*.py` path, that no manifest entry knows about."""
@@ -506,7 +522,7 @@ def test_an_unregistered_adoption_header_outside_the_demo1a_namespace_is_refused
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
 
-    problems = _check(tmp_path, _manifest([]), {}, origin_blob_ids)
+    problems = _check(tmp_path, _manifest([]), {}, origin_blob_ids, population_paths)
     assert _codes(problems) == ["UNREGISTERED_ADOPTION_HEADER"], problems
     assert destination in problems[0]
 
@@ -528,7 +544,7 @@ def test_the_two_scan_surfaces_are_the_declared_glob_tuples() -> None:
 
 
 def test_a_file_reached_by_both_glob_sets_is_reported_once(
-    tmp_path, origin_blob_ids, origin_blobs
+    tmp_path, origin_blob_ids, population_paths, origin_blobs
 ) -> None:
     """A file matching both `ADOPTION_SCAN_GLOBS` and `ADOPTION_COLLISION_SCAN_GLOBS` (any
     `demo1a_`-prefixed `.py` file under `src/hayes_verify/`) is reported once, not twice."""
@@ -537,7 +553,7 @@ def test_a_file_reached_by_both_glob_sets_is_reported_once(
     copied.parent.mkdir(parents=True, exist_ok=True)
     copied.write_bytes(_origin_schema_bytes(origin_blobs))
 
-    problems = _check(tmp_path, _manifest([]), {}, origin_blob_ids)
+    problems = _check(tmp_path, _manifest([]), {}, origin_blob_ids, population_paths)
     assert len(problems) == 1, problems
     assert destination in problems[0]
 
@@ -548,20 +564,20 @@ def test_a_file_reached_by_both_glob_sets_is_reported_once(
 
 
 def test_an_adoption_whose_named_test_is_not_defined_is_refused(
-    tmp_path, origin_blob_ids, origin_blobs
+    tmp_path, origin_blob_ids, population_paths, origin_blobs
 ) -> None:
     """RECON-03 requires each adopted artifact to have its own test. A named test that does not
     exist is the failure mode a string field invites, so the check resolves it with `ast`."""
     correct = origin_blobs[ADOPTABLE_SOURCE_PATH][1]
     manifest, states = _plant(tmp_path, source_blob=correct)
     _plant_adoption_test(tmp_path, name="test_something_else_entirely")
-    problems = _check(tmp_path, manifest, states, origin_blob_ids)
+    problems = _check(tmp_path, manifest, states, origin_blob_ids, population_paths)
     assert _codes(problems) == ["ADOPTION_TEST_NOT_DEFINED"], problems
     assert ADOPTION_TEST_NAME in problems[0]
 
 
 def test_a_source_path_absent_at_the_origin_commit_is_refused(
-    tmp_path, origin_blob_ids
+    tmp_path, origin_blob_ids, population_paths
 ) -> None:
     """A path that is not in the origin tree at all. The entry is otherwise well formed, so only
     the recomputation against committed objects can report it."""
@@ -570,13 +586,13 @@ def test_a_source_path_absent_at_the_origin_commit_is_refused(
     _plant_code_destination(tmp_path, entry)
     _plant_adoption_test(tmp_path)
     states = {PATH_ABSENT_AT_ORIGIN: "adapt"}
-    problems = _check(tmp_path, manifest, states, origin_blob_ids)
+    problems = _check(tmp_path, manifest, states, origin_blob_ids, population_paths)
     assert _codes(problems) == ["SOURCE_PATH_ABSENT_AT_COMMIT"], problems
     assert PATH_ABSENT_AT_ORIGIN in problems[0]
 
 
 def test_two_entries_with_one_destination_are_refused(
-    tmp_path, origin_blob_ids, origin_blobs
+    tmp_path, origin_blob_ids, population_paths, origin_blobs
 ) -> None:
     """Two adoptions landing at one path: the second silently overwrites the first, and both
     entries then describe a file only one of them produced."""
@@ -587,7 +603,7 @@ def test_two_entries_with_one_destination_are_refused(
     _plant_code_destination(tmp_path, first)
     _plant_adoption_test(tmp_path)
     states = {ADOPTABLE_SOURCE_PATH: "adapt", ORIGIN_SCHEMA_PATH: "adapt"}
-    problems = _check(tmp_path, manifest, states, origin_blob_ids)
+    problems = _check(tmp_path, manifest, states, origin_blob_ids, population_paths)
     assert "DUPLICATE_DESTINATION" in _codes(problems), problems
     assert any(CODE_DESTINATION in problem for problem in problems)
 
@@ -655,11 +671,13 @@ def test_the_schema_rejects_a_malformed_entry() -> None:
     assert "surprise" in " | ".join(_schema_errors(root_unknown))
 
 
-def test_a_schema_invalid_manifest_is_refused_by_the_check(tmp_path, origin_blob_ids) -> None:
+def test_a_schema_invalid_manifest_is_refused_by_the_check(
+    tmp_path, origin_blob_ids, population_paths
+) -> None:
     """The check validates before it resolves anything, so a malformed manifest produces one
     schema problem rather than a cascade of downstream ones."""
     manifest = _manifest([_entry(destination_path=COLLIDING_DESTINATIONS[0])])
-    problems = _check(tmp_path, manifest, {}, origin_blob_ids)
+    problems = _check(tmp_path, manifest, {}, origin_blob_ids, population_paths)
     assert _codes(problems) == ["MANIFEST_SCHEMA_INVALID"], problems
 
 
@@ -733,7 +751,7 @@ def test_the_header_round_trips_and_is_read_from_the_first_lines_only() -> None:
 
 
 def test_the_adoption_check_writes_nothing(
-    committed_manifest, origin_blob_ids, real_final_states
+    committed_manifest, origin_blob_ids, population_paths, real_final_states
 ) -> None:
     """T-1-11. Running the gate over this repository must leave the working tree exactly as it
     found it -- the manifest's own bytes included."""
@@ -755,6 +773,7 @@ def test_the_adoption_check_writes_nothing(
         origin_blob_ids=origin_blob_ids,
         final_states=real_final_states,
         normalise=recon.normalise_line_endings,
+        population_paths=population_paths,
     )
 
     assert _porcelain() == before_status

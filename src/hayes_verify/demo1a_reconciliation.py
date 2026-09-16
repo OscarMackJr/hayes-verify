@@ -1197,6 +1197,11 @@ def build_adoption_gate(*, repository_root: Path, rows: list[dict]) -> dict:
             for row in rows
         },
         normalise=normalise_line_endings,
+        # The widened scan (plan 20-12, D20-19) exempts every population path from being hashed
+        # or read for classification (D20-08, D20-18). Built from the same `rows` that produce
+        # `origin_blob_ids` above, so the exemption and the record can never describe two
+        # different populations.
+        population_paths=frozenset(row["path"] for row in rows),
     )
     entry_count = len(manifest["entries"])
     return {

@@ -5,16 +5,16 @@ milestone_name: DEMO-1A — External Repository Assessment MVP: Build & Certific
 current_phase: 20
 current_phase_name: Read-Only Reconciliation of origin/main
 status: executing
-stopped_at: Phase 20 PLANNED 2026-09-15 -- 10 plans (20-01..20-10), 23 tasks, waves 1-10 sequential; plan-checker returned 1 blocker, adjudicated by the developer as a false positive (D20-18, narrow reading of D20-17). Next /gsd-execute-phase 20. Fixtures only; DEMO-1B is v4.1 and not opened.
-last_updated: "2026-09-16T00:16:08.225Z"
-last_activity: 2026-09-15
-last_activity_desc: Phase 20 execution started
-state_head: afa75565bcd1ea8834ca03d5fc74ca4cf1a351e1
+stopped_at: Phase 20 EXECUTED 2026-09-16 -- all 10 plans committed (50 commits, HEAD 4e3a22244f), each wave gated green by the orchestrator. Reconciliation record COMPLETE at 289 judged / 0 unjudged / 0 reuse; judgement_review_state AGENT_AUTHORED_NOT_REVIEWED_BY_DEVELOPER. Phase is NOT complete: code review, validate-phase, secure-phase and the goal verifier have not run, and RECON-01..04 remain unticked. Full suite red 4 of 2787, all four diagnosed as NOT phase 20 -- two wall-clock timeout artifacts that pass in isolation, two pre-existing Phase 14 fence-mask failures. Next: the close sequence.
+last_updated: "2026-09-16T15:13:51.688Z"
+last_activity: 2026-09-16
+last_activity_desc: Phase 20 execution complete (10 of 10 plans); close sequence not started
+state_head: 4e3a22244f85ea7d2e035c53904ae3975acca2cb
 progress:
   total_phases: 8
   completed_phases: 0
   total_plans: 10
-  completed_plans: 0
+  completed_plans: 10
   percent: 0
 ---
 
@@ -38,10 +38,10 @@ developer names the target, its SHA and owner approval and issues a single-use a
 
 ## Current Position
 
-Phase: 20 (Read-Only Reconciliation of origin/main) — EXECUTING
-Plan: 1 of 10
-Status: Executing Phase 20
-Last activity: 2026-09-15 — Phase 20 execution started
+Phase: 20 (Read-Only Reconciliation of origin/main) — EXECUTED, NOT YET VERIFIED
+Plan: 10 of 10 executed (20-01..20-10), each gated green by the orchestrator
+Status: Execution complete; the close sequence (code review, validate-phase, secure-phase, goal verifier, tracking writes) has NOT started. The phase is not complete and its ROADMAP checkbox stays unticked until it is.
+Last activity: 2026-09-16 — Phase 20 execution complete: record COMPLETE at 289 judged, 0 reuse, judgement_review_state AGENT_AUTHORED_NOT_REVIEWED_BY_DEVELOPER, awaiting the developer's blocking contracts review in Phase 21
 
 *v3.0 position record, retained below as written:*
 
@@ -1034,8 +1034,8 @@ Suite measured red at 3 tests at audit time (RED-1 environmental, RED-2/RED-3 an
 
 This frontmatter's `progress:` block was **not** touched at resume; `stopped_at`, `last_updated` and `last_activity` were hand-edited (STATE.md measured pure-LF, 980 bare LF / 0 CRLF, before and after). See § Known Defect.
 
-Last session: 2026-09-15T19:31:14.435Z
-Stopped at: Phase 20 context gathered
+Last session: 2026-09-16T15:13:51.635Z
+Stopped at: context exhaustion at 75% (2026-09-16)
 Resume file: .planning/phases/20-read-only-reconciliation-of-origin-main/20-CONTEXT.md
 
 **`state.record-session` was run and its write reverted, 2026-09-12.** `/gsd-discuss-phase 18`'s

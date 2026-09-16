@@ -1433,7 +1433,11 @@ def named_group_completeness_problems(record: dict) -> list[str]:
     Test-local by design, for the reason `named_group_rationale_problems` records: this is a
     property of how the judgements were authored, not of the builder.
     """
-    return []
+    return sorted(
+        f"UNJUDGED_NAMED_GROUP_ROW: {row['path']}"
+        for row in record.get("rows", [])
+        if row.get("group") in m.NAMED_GROUPS and row.get("judgement") is None
+    )
 
 
 def test_every_named_group_row_is_judged(committed_record) -> None:

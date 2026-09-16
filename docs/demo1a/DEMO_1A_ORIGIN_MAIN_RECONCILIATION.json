@@ -101,26 +101,15 @@
   "final_state_counts": {
     "reuse": 0,
     "adapt": 30,
-    "reference-only": 53,
+    "reference-only": 67,
     "not-relevant": 1,
     "blocked-pending-authority": 3
   },
-  "judged_count": 87,
+  "judged_count": 101,
   "record_status": "INCOMPLETE_JUDGEMENT",
   "unjudged_paths": [
     ".gitattributes",
     ".gitignore",
-    "certifications/aa4/aa4_d2_release_approver_authority_publication_certification.json",
-    "certifications/aa4/aa4_d4_target_ctrl039_binding_certification.json",
-    "certifications/aa4/aa4_d5_d8_post_recovery_readiness_reconciliation.json",
-    "certifications/aa4/aa4_d5_final_execution_readiness_reconciliation.json",
-    "certifications/aa4/aa4_d5_post_client_binding_readiness_reconciliation.json",
-    "certifications/aa4/aa4_d5_post_implementation_readiness_reconciliation.json",
-    "certifications/aa4/aa4_d5_real_evidence_acquisition_contract_publication_certification.json",
-    "certifications/aa4/aa4_d5_real_evidence_readiness_reconciliation.json",
-    "certifications/aa4/aa4_d5_runtime_binding_and_governed_result_publication_certification.json",
-    "certifications/aa4/aa4_d8_pre_execution_capability_gap_reconciliation.json",
-    "certifications/aa4/aa4_d8_run_002_pre_execution_capability_reconciliation.json",
     "contracts/consumer_manifest.json",
     "contracts/contract_bundle_history.json",
     "contracts/contract_freeze.json",
@@ -129,9 +118,6 @@
     "docs/EXTERNAL_REVIEW_HAYES_ONBOARDING_GUIDE.md",
     "docs/WAVE2D_IMMUTABLE_BATCH_RUNTIME.md",
     "docs/WAVE2D_ORGANIZATION_TARGET_RUNTIME.md",
-    "docs/aa4/AA4_D5_REAL_EVIDENCE_CONTRACT_REVIEW.md",
-    "docs/aa4/AA4_D5_RUNTIME_RESULT_CONTRACT_REVIEW.md",
-    "docs/aa4/AA4_D6_ONE_RUN_AUTHORIZATION_REVIEW.md",
     "generated/archive-assessment/ar3f/AR3F_RUNTIME_AUTHORITY_PUBLICATION.md",
     "generated/archive-assessment/ar3f/AR3F_RUNTIME_AUTHORITY_PUBLICATION_CERTIFICATION.json",
     "generated/archive-assessment/ar3f/ar3f_publication_staging_allowlist.json",
@@ -559,8 +545,40 @@
         "path": "certifications/aa4/aa4_d2_release_approver_authority_publication_certification.json",
         "blob": "34408336831313373a0f47f410adbdbee92945da"
       },
-      "judgement": null,
-      "outcome": null
+      "judgement": {
+        "path": "certifications/aa4/aa4_d2_release_approver_authority_publication_certification.json",
+        "technical_state": "reference-only",
+        "rationale": "Read at ee9aa25545: a certification whose certified fact is a transition. reconciliation.publication_transition records PROPOSED_FOR_HUMAN_APPROVAL -> APPROVED_AND_PUBLISHED as a single field, so what changed is stated rather than inferred from two artifacts, and the authority it certifies is pinned by git_blob_oid beside its artifact_id and version. The design worth carrying is what sits under a PASS: three flags -- environment_configuration_authorized, assessment_authorized and activation_authorized -- all false, so the certification cannot be read as permission for the next step, and next_gate names that step separately. Its status text PASS is origin's own and is non-authoritative here; it certifies origin's publication, never anything on this branch.",
+        "charter_clause": "acceptance-traceability",
+        "charter_relation": "serves",
+        "depends_on_unheld_authority": true,
+        "authority_dependency_reason": "Certifies the publication of the EMS release approver authority for EMS-CTRL-039, an authority this branch does not hold; its PASS is origin's own word about origin's governance and is non-authoritative here.",
+        "citations": [
+          {
+            "role": "charter-source",
+            "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+            "path": ".planning/v4.0-MILESTONE-START-RULINGS.md",
+            "blob": "1fa98c73eba21413f158d959127f35d1a4c05835"
+          },
+          {
+            "role": "classified-artifact",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "certifications/aa4/aa4_d2_release_approver_authority_publication_certification.json",
+            "blob": "34408336831313373a0f47f410adbdbee92945da"
+          },
+          {
+            "role": "origin-dependency",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "contracts/authorities/aa4/ems_aa4_release_approver_authority_1.0.0.json",
+            "blob": "815da8fa228f8e83ba4681c0cf5c13b3b862ef55"
+          }
+        ]
+      },
+      "outcome": {
+        "authority_blocked": true,
+        "final_state": "reference-only",
+        "precedence_arm": "TECHNICAL_STATE_STANDS"
+      }
     },
     {
       "path": "certifications/aa4/aa4_d4_target_ctrl039_binding_certification.json",
@@ -581,8 +599,40 @@
         "path": "certifications/aa4/aa4_d4_target_ctrl039_binding_certification.json",
         "blob": "044d22a41c1c018f7b54788a54c3e052dd2823f9"
       },
-      "judgement": null,
-      "outcome": null
+      "judgement": {
+        "path": "certifications/aa4/aa4_d4_target_ctrl039_binding_certification.json",
+        "technical_state": "reference-only",
+        "rationale": "Read at ee9aa25545: the smallest artifact in this group, and the one that comes closest to the line DEMO-1 draws around itself. Its reconciliation block reduces the binding to five checkable elements -- frozen_target_tuple, published_reviewer_authority, self_review_prevention, administrator_bypass_disabled, each carrying PASS, beside assessment_execution_performed false -- which is a per-element reconciliation shape DEMO-1A can use directly. What it also is, though, is a control-level conclusion recorded as a certification, and compliance certification is a named DEMO-1 exclusion, so only the reconciliation half of this artifact transfers and its certifying half deliberately does not. Its status text PASS is origin's own word and is non-authoritative here.",
+        "charter_clause": "immutable-target-contract",
+        "charter_relation": "serves",
+        "depends_on_unheld_authority": true,
+        "authority_dependency_reason": "Certifies a frozen CTRL-039 target binding held on origin/main, not here; its PASS is origin's own word and is non-authoritative on this branch.",
+        "citations": [
+          {
+            "role": "charter-source",
+            "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+            "path": ".planning/v4.0-MILESTONE-START-RULINGS.md",
+            "blob": "1fa98c73eba21413f158d959127f35d1a4c05835"
+          },
+          {
+            "role": "classified-artifact",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "certifications/aa4/aa4_d4_target_ctrl039_binding_certification.json",
+            "blob": "044d22a41c1c018f7b54788a54c3e052dd2823f9"
+          },
+          {
+            "role": "origin-dependency",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "contracts/bindings/aa4/aa4_d4_target_ctrl039_binding.json",
+            "blob": "113261cbcc4153f29417446fe1774f20dbabadb7"
+          }
+        ]
+      },
+      "outcome": {
+        "authority_blocked": true,
+        "final_state": "reference-only",
+        "precedence_arm": "TECHNICAL_STATE_STANDS"
+      }
     },
     {
       "path": "certifications/aa4/aa4_d5_d8_post_recovery_readiness_reconciliation.json",
@@ -603,8 +653,34 @@
         "path": "certifications/aa4/aa4_d5_d8_post_recovery_readiness_reconciliation.json",
         "blob": "b568369fe182323ae19254d931f0b7890a1c171d"
       },
-      "judgement": null,
-      "outcome": null
+      "judgement": {
+        "path": "certifications/aa4/aa4_d5_d8_post_recovery_readiness_reconciliation.json",
+        "technical_state": "reference-only",
+        "rationale": "Read at ee9aa25545: a readiness record that refuses to average. It carries a complete block naming the contract, the collector primitive, the evaluator primitive, the orchestration module and a static-verification count, and beside it a missing block whose three keys -- credential_identity, permission_contract and runtime_client_binding -- each state an absence in a full sentence rather than as a false boolean. Keeping the two blocks apart is what stops substantial progress from reading as readiness, and its own status text, BLOCKED_MISSING_PUBLISHED_LEAST_PRIVILEGE_CLIENT_BINDING, is origin's own word and non-authoritative here. J5 does not fire on this row: its conclusion is that an authority and a credential identity were absent, and reading an absence needs no authority this branch lacks.",
+        "charter_clause": "fail-closed-handling",
+        "charter_relation": "serves",
+        "depends_on_unheld_authority": false,
+        "authority_dependency_reason": null,
+        "citations": [
+          {
+            "role": "charter-source",
+            "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+            "path": ".planning/v4.0-MILESTONE-START-RULINGS.md",
+            "blob": "1fa98c73eba21413f158d959127f35d1a4c05835"
+          },
+          {
+            "role": "classified-artifact",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "certifications/aa4/aa4_d5_d8_post_recovery_readiness_reconciliation.json",
+            "blob": "b568369fe182323ae19254d931f0b7890a1c171d"
+          }
+        ]
+      },
+      "outcome": {
+        "authority_blocked": true,
+        "final_state": "reference-only",
+        "precedence_arm": "TECHNICAL_STATE_STANDS"
+      }
     },
     {
       "path": "certifications/aa4/aa4_d5_final_execution_readiness_reconciliation.json",
@@ -625,8 +701,34 @@
         "path": "certifications/aa4/aa4_d5_final_execution_readiness_reconciliation.json",
         "blob": "5571d299629609884abf9e1ec6826bb1cdaf76e3"
       },
-      "judgement": null,
-      "outcome": null
+      "judgement": {
+        "path": "certifications/aa4/aa4_d5_final_execution_readiness_reconciliation.json",
+        "technical_state": "reference-only",
+        "rationale": "Read at ee9aa25545: readiness stated per capability rather than as one word. Its readiness block carries seven keys, and the three that are false are exactly runtime_activation_permitted, real_evidence_acquisition_permitted and assessment_execution_permitted -- so the artifact declares itself ready for the next preparation step and unready for every operation, in the same object. prerequisites names six artifacts by path plus a static-validation count, and execution_accounting records the non-events as counted zeros: zero evidence records, zero results, assessment_execution_performed false. Counting what did not happen, rather than omitting it, is the idea DEMO-1A's own package should take. Its status text is origin's own and is non-authoritative here.",
+        "charter_clause": "assessment-package",
+        "charter_relation": "serves",
+        "depends_on_unheld_authority": true,
+        "authority_dependency_reason": "Asserts readiness under the published EMS D5 contracts and the CTRL-039 reviewer authority, none of which this branch holds; its READY_FOR_ONE_RUN_AUTHORIZATION_PREPARATION text is non-authoritative here.",
+        "citations": [
+          {
+            "role": "charter-source",
+            "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+            "path": ".planning/v4.0-MILESTONE-START-RULINGS.md",
+            "blob": "1fa98c73eba21413f158d959127f35d1a4c05835"
+          },
+          {
+            "role": "classified-artifact",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "certifications/aa4/aa4_d5_final_execution_readiness_reconciliation.json",
+            "blob": "5571d299629609884abf9e1ec6826bb1cdaf76e3"
+          }
+        ]
+      },
+      "outcome": {
+        "authority_blocked": true,
+        "final_state": "reference-only",
+        "precedence_arm": "TECHNICAL_STATE_STANDS"
+      }
     },
     {
       "path": "certifications/aa4/aa4_d5_post_client_binding_readiness_reconciliation.json",
@@ -647,8 +749,40 @@
         "path": "certifications/aa4/aa4_d5_post_client_binding_readiness_reconciliation.json",
         "blob": "9376d1624766349e7cc03d663e8ea4225576568a"
       },
-      "judgement": null,
-      "outcome": null
+      "judgement": {
+        "path": "certifications/aa4/aa4_d5_post_client_binding_readiness_reconciliation.json",
+        "technical_state": "reference-only",
+        "rationale": "Read at ee9aa25545: the readiness record that supersedes a blocker and says so in data. Its reconciles block names both the superseded blocker record by path and the superseded blocker string itself, so the earlier BLOCKED state survives inside the artifact that clears it instead of being erased by it. Its execution_accounting is the most explicit in this group, adding expired_AA4_BLUTO_ONE_RUN_001_reused false and an installation-token count of zero to the usual zero evidence and zero results, and its readiness block still holds six false permissions against one true. Recording a reuse that did not happen as an explicit false is the transferable move. Its status text is origin's own word and is non-authoritative here.",
+        "charter_clause": "assessment-package",
+        "charter_relation": "serves",
+        "depends_on_unheld_authority": true,
+        "authority_dependency_reason": "Asserts fresh-authorization readiness under a published client binding and EMS contracts this branch does not hold; its READY_FOR_FRESH_ONE_RUN_AUTHORIZATION_PREPARATION text is non-authoritative here.",
+        "citations": [
+          {
+            "role": "charter-source",
+            "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+            "path": ".planning/v4.0-MILESTONE-START-RULINGS.md",
+            "blob": "1fa98c73eba21413f158d959127f35d1a4c05835"
+          },
+          {
+            "role": "classified-artifact",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "certifications/aa4/aa4_d5_post_client_binding_readiness_reconciliation.json",
+            "blob": "9376d1624766349e7cc03d663e8ea4225576568a"
+          },
+          {
+            "role": "origin-dependency",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "certifications/aa4/aa4_d5_d8_post_recovery_readiness_reconciliation.json",
+            "blob": "b568369fe182323ae19254d931f0b7890a1c171d"
+          }
+        ]
+      },
+      "outcome": {
+        "authority_blocked": true,
+        "final_state": "reference-only",
+        "precedence_arm": "TECHNICAL_STATE_STANDS"
+      }
     },
     {
       "path": "certifications/aa4/aa4_d5_post_implementation_readiness_reconciliation.json",
@@ -669,8 +803,34 @@
         "path": "certifications/aa4/aa4_d5_post_implementation_readiness_reconciliation.json",
         "blob": "f76e93d7662695f79f0dd401792c55955bff1799"
       },
-      "judgement": null,
-      "outcome": null
+      "judgement": {
+        "path": "certifications/aa4/aa4_d5_post_implementation_readiness_reconciliation.json",
+        "technical_state": "reference-only",
+        "rationale": "Read at ee9aa25545: a record that publishes a partially complete state as blocked rather than as progress. Its reconciliation block puts satisfied items -- a normative source rule, a published acquisition contract, a static collector, its test module and a PASS with a test count -- in the same object as three false keys for runtime binding, governed result contract and acquisition authorization, and the status it derives from that mixture is BLOCKED_PENDING_RUNTIME_BINDING_AND_GOVERNED_RESULT_CONTRACT, origin's own word and non-authoritative here. Its prohibited list then names six operations, beginning with invoking a GitHub source request using the collector that had just passed its tests. J5 does not fire: the artifact's conclusion is that two contracts were missing, and reading that needs no authority this branch lacks.",
+        "charter_clause": "fail-closed-handling",
+        "charter_relation": "serves",
+        "depends_on_unheld_authority": false,
+        "authority_dependency_reason": null,
+        "citations": [
+          {
+            "role": "charter-source",
+            "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+            "path": ".planning/v4.0-MILESTONE-START-RULINGS.md",
+            "blob": "1fa98c73eba21413f158d959127f35d1a4c05835"
+          },
+          {
+            "role": "classified-artifact",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "certifications/aa4/aa4_d5_post_implementation_readiness_reconciliation.json",
+            "blob": "f76e93d7662695f79f0dd401792c55955bff1799"
+          }
+        ]
+      },
+      "outcome": {
+        "authority_blocked": true,
+        "final_state": "reference-only",
+        "precedence_arm": "TECHNICAL_STATE_STANDS"
+      }
     },
     {
       "path": "certifications/aa4/aa4_d5_real_evidence_acquisition_contract_publication_certification.json",
@@ -691,8 +851,40 @@
         "path": "certifications/aa4/aa4_d5_real_evidence_acquisition_contract_publication_certification.json",
         "blob": "0e326823b2dd40162221bd9c2da23de3c004e942"
       },
-      "judgement": null,
-      "outcome": null
+      "judgement": {
+        "path": "certifications/aa4/aa4_d5_real_evidence_acquisition_contract_publication_certification.json",
+        "technical_state": "reference-only",
+        "rationale": "Read at ee9aa25545: certification by reconstruction, which is the strongest idea in this group. candidate_reconstruction names the candidate path, its candidate_git_blob_oid, the approval pull request and the approval commit, and then states the verification in a sentence: the published authority references the approved candidate by immutable Git blob and does not restate or modify any contract term. That is a certification a third party can redo from committed objects rather than take on trust. Its own status text, CERTIFIED_PENDING_PROTECTED_BRANCH_MERGE, is origin's own word, is non-authoritative here, and records that the certification was itself waiting on a merge; execution_accounting holds zero records and zero results beside it.",
+        "charter_clause": "acceptance-traceability",
+        "charter_relation": "serves",
+        "depends_on_unheld_authority": true,
+        "authority_dependency_reason": "Certifies the publication of the EMS D5 acquisition contract, an authority this branch does not hold; its CERTIFIED_PENDING_PROTECTED_BRANCH_MERGE text is non-authoritative here.",
+        "citations": [
+          {
+            "role": "charter-source",
+            "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+            "path": ".planning/v4.0-MILESTONE-START-RULINGS.md",
+            "blob": "1fa98c73eba21413f158d959127f35d1a4c05835"
+          },
+          {
+            "role": "classified-artifact",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "certifications/aa4/aa4_d5_real_evidence_acquisition_contract_publication_certification.json",
+            "blob": "0e326823b2dd40162221bd9c2da23de3c004e942"
+          },
+          {
+            "role": "origin-dependency",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "contracts/authorities/aa4/ems_aa4_real_evidence_acquisition_contract_1.0.0.json",
+            "blob": "ad8628cbac252fee0bd14c828db71294d18b719c"
+          }
+        ]
+      },
+      "outcome": {
+        "authority_blocked": true,
+        "final_state": "reference-only",
+        "precedence_arm": "TECHNICAL_STATE_STANDS"
+      }
     },
     {
       "path": "certifications/aa4/aa4_d5_real_evidence_readiness_reconciliation.json",
@@ -713,8 +905,34 @@
         "path": "certifications/aa4/aa4_d5_real_evidence_readiness_reconciliation.json",
         "blob": "888cbaaef258be4110d7590d13e6e8588c73f72c"
       },
-      "judgement": null,
-      "outcome": null
+      "judgement": {
+        "path": "certifications/aa4/aa4_d5_real_evidence_readiness_reconciliation.json",
+        "technical_state": "reference-only",
+        "rationale": "Read at ee9aa25545: nine readiness booleans, three true and six false, and the artifact takes its status from the six -- BLOCKED_MISSING_NORMATIVE_REAL_ACQUISITION_RULES, origin's own word and non-authoritative here. Two things lift it above the others. Its basis block cites both a published-mainline inspection and a preserved historical finding at a named AA4 commit, so the blocker is grounded in two independent reads rather than one. And its prohibited list forbids inferring an external source rule and forbids collecting or labelling fixture data as real evidence -- the two failure modes that would have made this record look ready. J5 does not fire: its conclusion is that the normative rules were absent, which needs no authority to read, cite or reuse as a pattern.",
+        "charter_clause": "fail-closed-handling",
+        "charter_relation": "serves",
+        "depends_on_unheld_authority": false,
+        "authority_dependency_reason": null,
+        "citations": [
+          {
+            "role": "charter-source",
+            "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+            "path": ".planning/v4.0-MILESTONE-START-RULINGS.md",
+            "blob": "1fa98c73eba21413f158d959127f35d1a4c05835"
+          },
+          {
+            "role": "classified-artifact",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "certifications/aa4/aa4_d5_real_evidence_readiness_reconciliation.json",
+            "blob": "888cbaaef258be4110d7590d13e6e8588c73f72c"
+          }
+        ]
+      },
+      "outcome": {
+        "authority_blocked": true,
+        "final_state": "reference-only",
+        "precedence_arm": "TECHNICAL_STATE_STANDS"
+      }
     },
     {
       "path": "certifications/aa4/aa4_d5_runtime_binding_and_governed_result_publication_certification.json",
@@ -735,8 +953,40 @@
         "path": "certifications/aa4/aa4_d5_runtime_binding_and_governed_result_publication_certification.json",
         "blob": "e962d4dace3e997ae1cf34cbc0f9389c935c199f"
       },
-      "judgement": null,
-      "outcome": null
+      "judgement": {
+        "path": "certifications/aa4/aa4_d5_runtime_binding_and_governed_result_publication_certification.json",
+        "technical_state": "reference-only",
+        "rationale": "Read at ee9aa25545: the leanest certification in the group at well under a kilobyte, and worth recording precisely because of what it still contains at that size. It names the published authority by path, the approved candidate by path with its git_blob_oid and pull request, an execution_accounting of zero evidence records, zero results and assessment_execution_performed false, and a four-word next_gate reading static readiness reconciliation only. A certification can be this small and still carry provenance, a zero accounting and a bounded next step, which is the shape argument for DEMO-1A. Its status text CERTIFIED_PENDING_PROTECTED_BRANCH_MERGE is origin's own and is non-authoritative here.",
+        "charter_clause": "acceptance-traceability",
+        "charter_relation": "serves",
+        "depends_on_unheld_authority": true,
+        "authority_dependency_reason": "Certifies the publication of the EMS runtime-binding and governed-result contract, an authority this branch does not hold; its CERTIFIED_PENDING_PROTECTED_BRANCH_MERGE text is non-authoritative here.",
+        "citations": [
+          {
+            "role": "charter-source",
+            "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+            "path": ".planning/v4.0-MILESTONE-START-RULINGS.md",
+            "blob": "1fa98c73eba21413f158d959127f35d1a4c05835"
+          },
+          {
+            "role": "classified-artifact",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "certifications/aa4/aa4_d5_runtime_binding_and_governed_result_publication_certification.json",
+            "blob": "e962d4dace3e997ae1cf34cbc0f9389c935c199f"
+          },
+          {
+            "role": "origin-dependency",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "contracts/authorities/aa4/ems_aa4_runtime_binding_and_governed_result_contract_1.0.0.json",
+            "blob": "761cfcc7603a6a18b0ff427926e83454993de8e7"
+          }
+        ]
+      },
+      "outcome": {
+        "authority_blocked": true,
+        "final_state": "reference-only",
+        "precedence_arm": "TECHNICAL_STATE_STANDS"
+      }
     },
     {
       "path": "certifications/aa4/aa4_d8_pre_execution_capability_gap_reconciliation.json",
@@ -757,8 +1007,40 @@
         "path": "certifications/aa4/aa4_d8_pre_execution_capability_gap_reconciliation.json",
         "blob": "4539d766be35827a4d0a853e741106c29263d37f"
       },
-      "judgement": null,
-      "outcome": null
+      "judgement": {
+        "path": "certifications/aa4/aa4_d8_pre_execution_capability_gap_reconciliation.json",
+        "technical_state": "reference-only",
+        "rationale": "Read at ee9aa25545: a certification that withdraws an earlier readiness without deleting it. supersedes_readiness_for_execution names the final execution readiness file by path, and verified_gaps then contradicts it in four entries, each naming the module inspected and what was not in it -- no HTTP client or source invocation path, only in-memory STATIC_VALIDATED_ONLY records, no evaluator mapping thirteen projections to governed results, no runtime invoking collector and evaluator once. effect.issued_authorization_must_not_be_consumed is true, so a live authorization is held unused by a certification rather than by a process. Its own status, BLOCKED_RUNTIME_AND_EVALUATOR_CAPABILITY_MISSING, is origin's word and non-authoritative here. J5 does not fire: the finding is an absence of capability.",
+        "charter_clause": "fail-closed-handling",
+        "charter_relation": "serves",
+        "depends_on_unheld_authority": false,
+        "authority_dependency_reason": null,
+        "citations": [
+          {
+            "role": "charter-source",
+            "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+            "path": ".planning/v4.0-MILESTONE-START-RULINGS.md",
+            "blob": "1fa98c73eba21413f158d959127f35d1a4c05835"
+          },
+          {
+            "role": "classified-artifact",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "certifications/aa4/aa4_d8_pre_execution_capability_gap_reconciliation.json",
+            "blob": "4539d766be35827a4d0a853e741106c29263d37f"
+          },
+          {
+            "role": "origin-dependency",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "certifications/aa4/aa4_d5_final_execution_readiness_reconciliation.json",
+            "blob": "5571d299629609884abf9e1ec6826bb1cdaf76e3"
+          }
+        ]
+      },
+      "outcome": {
+        "authority_blocked": true,
+        "final_state": "reference-only",
+        "precedence_arm": "TECHNICAL_STATE_STANDS"
+      }
     },
     {
       "path": "certifications/aa4/aa4_d8_run_002_pre_execution_capability_reconciliation.json",
@@ -779,8 +1061,40 @@
         "path": "certifications/aa4/aa4_d8_run_002_pre_execution_capability_reconciliation.json",
         "blob": "3825ef5dab34d50e78485dc5f7682d168eb8001b"
       },
-      "judgement": null,
-      "outcome": null
+      "judgement": {
+        "path": "certifications/aa4/aa4_d8_run_002_pre_execution_capability_reconciliation.json",
+        "technical_state": "reference-only",
+        "rationale": "Read at ee9aa25545: three identified gaps, AA4-D8-GAP-001 to AA4-D8-GAP-003, each carrying a finding, the evidence behind it and its own fail_closed_effect -- do not issue a token, do not substitute or mislabel the frozen binding source, do not convert an incomplete collection into a PASS or a falsely complete run. Pairing each finding with the action it forbids is the design worth taking. Its authorization_state_at_preflight block transcribes the run-002 authorization's own ISSUED_ACTIVE_NOT_CONSUMED text with a preflight timestamp, which is that same text's second appearance in this population and is non-authoritative here, exactly as its own BLOCKED_RUNTIME_LAUNCHER_AND_SOURCE_KIND_MISMATCH status is. non_events counts six things that did not happen. J5 does not fire: this is a record of missing capability, and reading it needs no authority.",
+        "charter_clause": "fail-closed-handling",
+        "charter_relation": "serves",
+        "depends_on_unheld_authority": false,
+        "authority_dependency_reason": null,
+        "citations": [
+          {
+            "role": "charter-source",
+            "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+            "path": ".planning/v4.0-MILESTONE-START-RULINGS.md",
+            "blob": "1fa98c73eba21413f158d959127f35d1a4c05835"
+          },
+          {
+            "role": "classified-artifact",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "certifications/aa4/aa4_d8_run_002_pre_execution_capability_reconciliation.json",
+            "blob": "3825ef5dab34d50e78485dc5f7682d168eb8001b"
+          },
+          {
+            "role": "origin-dependency",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "contracts/authorities/aa4/aa4_d7_one_run_execution_authorization_issued_002.json",
+            "blob": "9950a03a5c81f4495e8fa0d464aae4e5beeb3285"
+          }
+        ]
+      },
+      "outcome": {
+        "authority_blocked": true,
+        "final_state": "reference-only",
+        "precedence_arm": "TECHNICAL_STATE_STANDS"
+      }
     },
     {
       "path": "contracts/authorities/aa4/aa4_d7_one_run_execution_authorization_issued.json",
@@ -2037,8 +2351,40 @@
         "path": "docs/aa4/AA4_D5_REAL_EVIDENCE_CONTRACT_REVIEW.md",
         "blob": "073f4a5b0dc5b1fb96b8ba25714cc7ab62e76080"
       },
-      "judgement": null,
-      "outcome": null
+      "judgement": {
+        "path": "docs/aa4/AA4_D5_REAL_EVIDENCE_CONTRACT_REVIEW.md",
+        "technical_state": "reference-only",
+        "rationale": "Read at ee9aa25545: a three-paragraph brief written for one named human, and its value is entirely in its last sentence. It identifies the candidate by full path, binds it to the target repository at the immutable revision, summarises the three decisions the candidate supplies, and then states the consequence of agreeing: publication of that exact contract and later static collector and readiness work only, and explicitly not evidence collection, runtime activation, a one-run authorization or an assessment. A human-facing request that bounds its own consequence in the same breath as making it is a wording pattern DEMO-1A's review gates can use verbatim. It carries no status field of its own, so there is no origin status text here to label, and J5 does not fire: reading a review brief needs no authority.",
+        "charter_clause": "acceptance-traceability",
+        "charter_relation": "serves",
+        "depends_on_unheld_authority": false,
+        "authority_dependency_reason": null,
+        "citations": [
+          {
+            "role": "charter-source",
+            "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+            "path": ".planning/v4.0-MILESTONE-START-RULINGS.md",
+            "blob": "1fa98c73eba21413f158d959127f35d1a4c05835"
+          },
+          {
+            "role": "classified-artifact",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "docs/aa4/AA4_D5_REAL_EVIDENCE_CONTRACT_REVIEW.md",
+            "blob": "073f4a5b0dc5b1fb96b8ba25714cc7ab62e76080"
+          },
+          {
+            "role": "origin-dependency",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "contracts/authority_candidates/aa4/aa4_d5_real_evidence_acquisition_contract.candidate.json",
+            "blob": "ceb7cc0aefbcfd7e400c6d4f295e6bfb1c8d9323"
+          }
+        ]
+      },
+      "outcome": {
+        "authority_blocked": false,
+        "final_state": "reference-only",
+        "precedence_arm": "TECHNICAL_STATE_STANDS"
+      }
     },
     {
       "path": "docs/aa4/AA4_D5_RUNTIME_RESULT_CONTRACT_REVIEW.md",
@@ -2057,8 +2403,40 @@
         "path": "docs/aa4/AA4_D5_RUNTIME_RESULT_CONTRACT_REVIEW.md",
         "blob": "5fa1f865102b2e8fcb15db8ee1be07bd6d00775b"
       },
-      "judgement": null,
-      "outcome": null
+      "judgement": {
+        "path": "docs/aa4/AA4_D5_RUNTIME_RESULT_CONTRACT_REVIEW.md",
+        "technical_state": "reference-only",
+        "rationale": "Read at ee9aa25545: the shortest artifact in the whole group, and it compresses a runtime contract into two sentences a reader can hold at once -- the future runtime is disabled, read-only, target-bound and non-persistent, and it prevents any PASS or FAIL result without a separate execution authorization. Four adjectives and one prohibition carry what the candidate spends kilobytes on, which is a genuine finding about how a fail-closed boundary can be stated to a human without losing it. Its closing line repeats that agreeing collects no evidence, activates no runtime and runs no assessment. It carries no status field, so no origin status text arises to label as non-authoritative, and J5 does not fire: the wording transfers without any authority attaching to it.",
+        "charter_clause": "fail-closed-handling",
+        "charter_relation": "serves",
+        "depends_on_unheld_authority": false,
+        "authority_dependency_reason": null,
+        "citations": [
+          {
+            "role": "charter-source",
+            "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+            "path": ".planning/v4.0-MILESTONE-START-RULINGS.md",
+            "blob": "1fa98c73eba21413f158d959127f35d1a4c05835"
+          },
+          {
+            "role": "classified-artifact",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "docs/aa4/AA4_D5_RUNTIME_RESULT_CONTRACT_REVIEW.md",
+            "blob": "5fa1f865102b2e8fcb15db8ee1be07bd6d00775b"
+          },
+          {
+            "role": "origin-dependency",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "contracts/authority_candidates/aa4/aa4_d5_runtime_binding_and_governed_result_contract.candidate.json",
+            "blob": "b1e1fc03b08496d5865ca10bd29945b4f7fc840c"
+          }
+        ]
+      },
+      "outcome": {
+        "authority_blocked": false,
+        "final_state": "reference-only",
+        "precedence_arm": "TECHNICAL_STATE_STANDS"
+      }
     },
     {
       "path": "docs/aa4/AA4_D6_ONE_RUN_AUTHORIZATION_REVIEW.md",
@@ -2077,8 +2455,40 @@
         "path": "docs/aa4/AA4_D6_ONE_RUN_AUTHORIZATION_REVIEW.md",
         "blob": "b480578c806582cbbfde35d68209c63250881238"
       },
-      "judgement": null,
-      "outcome": null
+      "judgement": {
+        "path": "docs/aa4/AA4_D6_ONE_RUN_AUTHORIZATION_REVIEW.md",
+        "technical_state": "reference-only",
+        "rationale": "Read at ee9aa25545: a brief that states the artifact's inertness before it describes the artifact -- it permits no operation by itself, in the second sentence, ahead of any account of what the candidate contains. It then separates the preparation from the decision that would act on it, says a later approval must set a fresh issuance and expiry time and may be consumed once only, and closes by naming what such an approval still cannot do: a retry, a continuous scan, a production operation, a target substitution, a second run. Putting the non-authorization first and the description second is the order DEMO-1A's own gate text should copy. It carries no status field, so no origin status text arises here to label, and J5 does not fire: the wording needs no authority to reuse.",
+        "charter_clause": "read-only-acquisition-with-provenance",
+        "charter_relation": "serves",
+        "depends_on_unheld_authority": false,
+        "authority_dependency_reason": null,
+        "citations": [
+          {
+            "role": "charter-source",
+            "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+            "path": ".planning/v4.0-MILESTONE-START-RULINGS.md",
+            "blob": "1fa98c73eba21413f158d959127f35d1a4c05835"
+          },
+          {
+            "role": "classified-artifact",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "docs/aa4/AA4_D6_ONE_RUN_AUTHORIZATION_REVIEW.md",
+            "blob": "b480578c806582cbbfde35d68209c63250881238"
+          },
+          {
+            "role": "origin-dependency",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "contracts/authority_candidates/aa4/aa4_d6_one_run_execution_authorization.candidate.json",
+            "blob": "beca1b4e844d7638f3283cff40e8c49b31c1c57e"
+          }
+        ]
+      },
+      "outcome": {
+        "authority_blocked": false,
+        "final_state": "reference-only",
+        "precedence_arm": "TECHNICAL_STATE_STANDS"
+      }
     },
     {
       "path": "generated/archive-assessment/ar3f/AR3F_RUNTIME_AUTHORITY_PUBLICATION.md",

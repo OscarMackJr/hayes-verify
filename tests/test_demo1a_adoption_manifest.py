@@ -395,6 +395,154 @@ def test_an_unregistered_byte_copy_of_an_origin_blob_is_refused(
 
 
 # ---------------------------------------------------------------------------------------------
+# T-20-38 gap closure (D20-19, ruled `widen` 2026-09-16): the byte-copy and header scan widens
+# from the four `demo1a_` namespaces to `src/hayes_verify/*.py`, `tests/test_*.py` and
+# `schemas/*.json`, and exempts every population path so no untracked origin twin is ever hashed
+# (D20-08, D20-18).
+# ---------------------------------------------------------------------------------------------
+
+WIDER_COPY_DESTINATIONS: Final[tuple[str, ...]] = (
+    "src/hayes_verify/onboarding_applicability_copy.py",
+    "tests/test_an_adopted_copy.py",
+    "schemas/an_adopted_copy.json",
+)
+
+# A real population path outside the `demo1a_` namespace that also carries a protected untracked
+# Wave 2D twin on disk in this repository -- one of the 14 the wider globs newly reach, 7 of which
+# have such a twin (measured 2026-09-16, `20-12-PLAN.md`).
+POPULATION_PATH_WITH_TWIN: Final[str] = "src/hayes_verify/evaluator_registry.py"
+
+
+def _origin_schema_bytes(origin_blobs: dict) -> bytes:
+    """LF-only bytes of a real origin population blob, read through the git reader -- never from
+    disk. Reused across the wider-pass tests below."""
+    from hayes_verify.demo1a_git_reader import read_blob_bytes
+
+    origin_bytes = read_blob_bytes(
+        origin_blobs[ORIGIN_SCHEMA_PATH][1], repository_root=REPO_ROOT
+    )
+    assert b"\r\n" not in origin_bytes, "the chosen origin blob must be LF-only for this test"
+    return origin_bytes
+
+
+@pytest.mark.parametrize("destination", WIDER_COPY_DESTINATIONS)
+def test_an_unregistered_byte_copy_outside_the_demo1a_namespace_is_refused(
+    tmp_path, origin_blob_ids, origin_blobs, destination: str
+) -> None:
+    """T-20-38, widened (D20-19): an unregistered byte copy of an origin population blob is
+    reported at a non-`demo1a_` `src/hayes_verify/*.py`, `tests/test_*.py` or `schemas/*.json`
+    path -- not only inside the four namespaces D20-11 reserves, which is all today's scan
+    reaches."""
+    copied = tmp_path / destination
+    copied.parent.mkdir(parents=True, exist_ok=True)
+    copied.write_bytes(_origin_schema_bytes(origin_blobs))
+
+    problems = _check(tmp_path, _manifest([]), {}, origin_blob_ids)
+    assert len(problems) == 1, problems
+    assert problems[0].startswith("UNREGISTERED_BYTE_COPY_OF_ORIGIN_BLOB: "), problems[0]
+    assert destination in problems[0]
+
+
+def test_a_byte_copy_at_a_path_outside_both_glob_sets_is_not_reported(
+    tmp_path, origin_blob_ids, origin_blobs
+) -> None:
+    """The boundary leg: the widened surface is the declared one, not "everything". A copy at a
+    `docs/` path -- outside both `ADOPTION_SCAN_GLOBS` and `ADOPTION_COLLISION_SCAN_GLOBS` -- is
+    T-20-115's registered `accept` residual, not a defect this test is meant to catch."""
+    copied = tmp_path / "docs" / "an_adopted_copy.json"
+    copied.parent.mkdir(parents=True, exist_ok=True)
+    copied.write_bytes(_origin_schema_bytes(origin_blobs))
+
+    assert _check(tmp_path, _manifest([]), {}, origin_blob_ids) == []
+
+
+def test_the_byte_copy_scan_never_reaches_a_population_path(
+    tmp_path, origin_blob_ids, origin_blobs, monkeypatch
+) -> None:
+    """The enforcing check for D20-08 and for the developer's own D20-18 condition that
+    `git_blob_id` "never touches an untracked origin twin" -- upgraded here from a property of
+    glob scope into a named test. Plants the bytes at a population path that also matches the
+    wider globs and carries a protected untracked Wave 2D twin on disk in this repository, and
+    proves the exemption is the reason nothing is reported -- not a coincidence of the surface --
+    by recording every `git_blob_id` call and asserting the planted file's byte length never
+    appears among them. Removing the exemption must fail this test."""
+    from hayes_verify.demo1a_git_reader import read_blob_bytes
+
+    origin_bytes = read_blob_bytes(
+        origin_blobs[POPULATION_PATH_WITH_TWIN][1], repository_root=REPO_ROOT
+    )
+    copied = tmp_path / POPULATION_PATH_WITH_TWIN
+    copied.parent.mkdir(parents=True, exist_ok=True)
+    copied.write_bytes(origin_bytes)
+
+    recorded_lengths: list[int] = []
+    original_git_blob_id = m.git_blob_id
+
+    def _recording_git_blob_id(data: bytes) -> str:
+        recorded_lengths.append(len(data))
+        return original_git_blob_id(data)
+
+    monkeypatch.setattr(m, "git_blob_id", _recording_git_blob_id)
+
+    problems = _check(tmp_path, _manifest([]), {}, origin_blob_ids)
+    assert problems == [], problems
+    assert len(origin_bytes) not in recorded_lengths, recorded_lengths
+
+
+def test_an_unregistered_adoption_header_outside_the_demo1a_namespace_is_refused(
+    tmp_path, origin_blob_ids, origin_blobs
+) -> None:
+    """The header leg of the wider pass: a code file carrying a provenance header, at a
+    non-`demo1a_` `tests/test_*.py` path, that no manifest entry knows about."""
+    correct = origin_blobs[ADOPTABLE_SOURCE_PATH][1]
+    destination = "tests/test_an_adopted_copy.py"
+    entry = _entry(source_blob=correct, destination_path=destination)
+    lines = [
+        m.format_adoption_header(entry),
+        "def test_placeholder() -> None:",
+        "    assert True",
+    ]
+    target = tmp_path / destination
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+
+    problems = _check(tmp_path, _manifest([]), {}, origin_blob_ids)
+    assert _codes(problems) == ["UNREGISTERED_ADOPTION_HEADER"], problems
+    assert destination in problems[0]
+
+
+def test_the_two_scan_surfaces_are_the_declared_glob_tuples() -> None:
+    """T-20-110: the scan surface must not silently narrow back or widen into an unclaimed
+    surface. Pinned `==` rather than by containment."""
+    assert m.ADOPTION_SCAN_GLOBS == (
+        "src/hayes_verify/demo1a_*.py",
+        "tests/test_demo1a_*.py",
+        "schemas/demo1a_*.schema.json",
+        "tests/fixtures/demo1a/**/*",
+    )
+    assert m.ADOPTION_COLLISION_SCAN_GLOBS == (
+        "src/hayes_verify/*.py",
+        "tests/test_*.py",
+        "schemas/*.json",
+    )
+
+
+def test_a_file_reached_by_both_glob_sets_is_reported_once(
+    tmp_path, origin_blob_ids, origin_blobs
+) -> None:
+    """A file matching both `ADOPTION_SCAN_GLOBS` and `ADOPTION_COLLISION_SCAN_GLOBS` (any
+    `demo1a_`-prefixed `.py` file under `src/hayes_verify/`) is reported once, not twice."""
+    destination = "src/hayes_verify/demo1a_a_copy.py"
+    copied = tmp_path / destination
+    copied.parent.mkdir(parents=True, exist_ok=True)
+    copied.write_bytes(_origin_schema_bytes(origin_blobs))
+
+    problems = _check(tmp_path, _manifest([]), {}, origin_blob_ids)
+    assert len(problems) == 1, problems
+    assert destination in problems[0]
+
+
+# ---------------------------------------------------------------------------------------------
 # T-20-40 / T-20-39: every adoption names its own test, at its own destination
 # ---------------------------------------------------------------------------------------------
 

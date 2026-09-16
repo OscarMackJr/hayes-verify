@@ -294,6 +294,43 @@ def test_a_crlf_only_difference_is_same_and_a_one_byte_difference_is_diff(tmp_pa
     assert absent == {"presence_class": "ABSENT", "branch_blob": None}
 
 
+def test_a_byte_copy_planted_at_an_absent_population_path_moves_its_presence_class(
+    tmp_path, fresh_record
+) -> None:
+    """T-20-38 gap closure (D20-19): the control that covers the destination the widened adoption
+    scan deliberately cannot reach (population paths are exempt, D20-08/D20-18). A byte copy
+    landing at an `ABSENT` population path is not caught by the adoption scan, but it does move
+    that path's derived presence class from `ABSENT` to `UNTRACKED_SAME` -- which turns
+    `::test_the_presence_class_counts_are_the_pinned_measurement` red against the pinned
+    219/19/3/38/10. That count-pin, not the adoption scan, is this case's detection path."""
+    absent_row = next(
+        row for row in fresh_record["rows"] if row["presence_class"] == "ABSENT"
+    )
+    origin_bytes = demo1a_git_reader.read_blob_bytes(
+        absent_row["origin_blob"], repository_root=REPO_ROOT
+    )
+    assert b"\r\n" not in origin_bytes, "the chosen row's origin blob must be LF-only here"
+
+    def read_blob(blob: str) -> bytes:
+        return demo1a_git_reader.read_blob_bytes(blob, repository_root=REPO_ROOT)
+
+    branch_blobs = demo1a_git_reader.walk_blobs(
+        BRANCH_MEASUREMENT_COMMIT, repository_root=REPO_ROOT
+    )
+    target = tmp_path / absent_row["path"]
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(origin_bytes)
+
+    result = m.derive_presence_class(
+        absent_row["path"],
+        absent_row["origin_blob"],
+        branch_blobs=branch_blobs,
+        workspace_root=tmp_path,
+        read_blob=read_blob,
+    )
+    assert result == {"presence_class": "UNTRACKED_SAME", "branch_blob": None}
+
+
 # ---------------------------------------------------------------------------------------------
 # Only the origin blob is classified, and the twins are left alone (D20-08, T-20-05, T-20-07)
 # ---------------------------------------------------------------------------------------------

@@ -1,45 +1,161 @@
 {
   "version": "1.0",
-  "timestamp": "2026-09-16T00:00:00.000Z",
+  "timestamp": "2026-09-16T12:00:00.000Z",
   "phase": "20",
   "phase_name": "Read-Only Reconciliation of origin/main",
   "phase_dir": ".planning/phases/20-read-only-reconciliation-of-origin-main",
   "plan": null,
   "task": null,
   "total_tasks": 5,
-  "status": "executed",
-  "workflow": "close-sequence",
-  "workflow_position": "EXECUTION COMPLETE, CLOSE SEQUENCE NOT STARTED. /gsd-execute-phase 20 ran all 10 plans (20-01..20-10) across waves 1-10 sequentially; 55 commits from the plan commit 50754145b0 to HEAD a1b7461b5e, each wave gated green by the orchestrator. The phase is NOT complete: 20-REVIEW.md, 20-SECURITY.md, 20-VERIFICATION.md and 20-UAT.md do not exist, the ROADMAP Phase 20 phase line is still unticked, and RECON-01..04 are still Pending in REQUIREMENTS.md. Next workflow: the close sequence, code review first.",
+  "status": "gap_closure_authorized",
+  "workflow": "plan-phase --gaps",
+  "workflow_position": "CLOSE AUDITS COMPLETE, PHASE SECURITY BLOCKED. Code review, secure-phase and validate-phase are done and committed. threats_open: 2 of 98 (T-20-19, T-20-38), both high, against security_block_on: high -- advancement is blocked by design until threats_open: 0. The developer authorized a gap-closure plan on 2026-09-16. Next workflow: /gsd-plan-phase 20 --gaps.",
   "completed_tasks": [
-    {"id": 1, "name": "Plan Phase 20 (10 plans, 23 tasks, all plan-phase gates passed)", "status": "done", "commit": "50754145b0"},
-    {"id": 2, "name": "Wave 1 / 20-01: four-verb read-only git reader, 289-row population with derived presence class, first schema-validated record", "status": "done", "commit": null},
-    {"id": 3, "name": "Wave 2 / 20-02: schema-required judged fields, mutation-proven authority override, M20-01..M20-16 ledger, five-state amendment to RECON-01", "status": "done", "commit": null},
-    {"id": 4, "name": "Wave 3 / 20-03: RECON-02's three read-only evidence layers with observed RED controls, plus the T-1-28 interpreter sweep", "status": "done", "commit": null},
-    {"id": 5, "name": "Wave 4 / 20-04: RECON-03's adoption gate (empty, provenance-enforced) and origin's 46/34 capability figures recorded non-authoritatively", "status": "done", "commit": null},
-    {"id": 6, "name": "Wave 5 / 20-05: RECON-04's byte-unchanged pin over the ten DEMO-0 artifacts, scope disclosure, markdown render", "status": "done", "commit": null},
-    {"id": 7, "name": "Waves 6-10 / 20-06..20-10: all 289 judgements authored by population group (onboarding, evaluator, authority, other+scripts, generated)", "status": "done", "commit": "4e3a22244f"},
-    {"id": 8, "name": "STATE.md corrected by hand after a state.* helper re-corrupted it", "status": "done", "commit": "84aadea10b"},
-    {"id": 9, "name": "ROADMAP per-plan progress recorded (plan lines 20-01..20-10 ticked; phase line deliberately left unticked)", "status": "done", "commit": "a1b7461b5e"}
+    {
+      "id": 1,
+      "name": "Plan Phase 20 (10 plans, 23 tasks, all plan-phase gates passed)",
+      "status": "done",
+      "commit": "50754145b0"
+    },
+    {
+      "id": 2,
+      "name": "Wave 1 / 20-01: four-verb read-only git reader, 289-row population with derived presence class, first schema-validated record",
+      "status": "done",
+      "commit": null
+    },
+    {
+      "id": 3,
+      "name": "Wave 2 / 20-02: schema-required judged fields, mutation-proven authority override, M20-01..M20-16 ledger, five-state amendment to RECON-01",
+      "status": "done",
+      "commit": null
+    },
+    {
+      "id": 4,
+      "name": "Wave 3 / 20-03: RECON-02's three read-only evidence layers with observed RED controls, plus the T-1-28 interpreter sweep",
+      "status": "done",
+      "commit": null
+    },
+    {
+      "id": 5,
+      "name": "Wave 4 / 20-04: RECON-03's adoption gate (empty, provenance-enforced) and origin's 46/34 capability figures recorded non-authoritatively",
+      "status": "done",
+      "commit": null
+    },
+    {
+      "id": 6,
+      "name": "Wave 5 / 20-05: RECON-04's byte-unchanged pin over the ten DEMO-0 artifacts, scope disclosure, markdown render",
+      "status": "done",
+      "commit": null
+    },
+    {
+      "id": 7,
+      "name": "Waves 6-10 / 20-06..20-10: all 289 judgements authored by population group (onboarding, evaluator, authority, other+scripts, generated)",
+      "status": "done",
+      "commit": "4e3a22244f"
+    },
+    {
+      "id": 8,
+      "name": "STATE.md corrected by hand after a state.* helper re-corrupted it",
+      "status": "done",
+      "commit": "84aadea10b"
+    },
+    {
+      "id": 9,
+      "name": "ROADMAP per-plan progress recorded (plan lines 20-01..20-10 ticked; phase line deliberately left unticked)",
+      "status": "done",
+      "commit": "a1b7461b5e"
+    },
+    {
+      "id": 10,
+      "name": "Code review (deep, 16 files / 10,515 lines): 2 critical, 7 warning, 8 info",
+      "status": "done",
+      "commit": "6145113c2e"
+    },
+    {
+      "id": 11,
+      "name": "secure-phase: 98 rows audited in full, 126/126 cited test bodies read; threats_open 2",
+      "status": "done",
+      "commit": "0db81edc2c"
+    },
+    {
+      "id": 12,
+      "name": "validate-phase (audit-only, no tests generated): PARTIAL, nyquist_compliant false",
+      "status": "done",
+      "commit": "f0c5eeb034"
+    }
   ],
   "remaining_tasks": [
-    {"id": 10, "name": "Code review: /gsd-code-review scoped EXPLICITLY to the Phase 20 surface. Do NOT accept the Tier-3 git-diff commit-message fallback - it matches unrelated vendored history in this repo and returned a 1.1MB file list in Phase 2. Pass --files or the enumerated surface below.", "status": "not_started"},
-    {"id": 11, "name": "validate-phase (Nyquist audit against 20-VALIDATION.md)", "status": "not_started"},
-    {"id": 12, "name": "secure-phase (gsd-security-auditor over the ~98 threat rows T-20-NN)", "status": "not_started"},
-    {"id": 13, "name": "Tracking writes BY HAND: tick RECON-01..04 in REQUIREMENTS.md with derivations, tick the ROADMAP Phase 20 phase line and Progress row, update the STATE.md progress block. These MUST precede the verifier so its covered digest stays fresh.", "status": "not_started"},
-    {"id": 14, "name": "gsd-verifier goal verification -> 20-VERIFICATION.md (LAST, after the ticks)", "status": "not_started"}
+    {
+      "id": 13,
+      "name": "/gsd-plan-phase 20 --gaps -- plan the gap closure RED-first (Phase 19 precedent 19-10..19-13)",
+      "status": "not_started"
+    },
+    {
+      "id": 14,
+      "name": "Execute the gap-closure plans",
+      "status": "not_started"
+    },
+    {
+      "id": 15,
+      "name": "Re-run /gsd-secure-phase 20 to threats_open 0",
+      "status": "not_started"
+    },
+    {
+      "id": 16,
+      "name": "Re-run validate-phase; nyquist_compliant true requires the all-289 check + final_state_counts pin",
+      "status": "not_started"
+    },
+    {
+      "id": 17,
+      "name": "Tracking writes BY HAND (RECON-01..04, ROADMAP phase line + Progress row, STATE progress block) -- MUST precede the verifier",
+      "status": "not_started"
+    },
+    {
+      "id": 18,
+      "name": "gsd-verifier -> 20-VERIFICATION.md, LAST",
+      "status": "not_started"
+    }
   ],
-  "blockers": [],
+  "blockers": [
+    {
+      "id": "T-20-19",
+      "severity": "high",
+      "summary": "Ruling-claim sweep reaches rows[*].judgement only; read_only_proof.statement, capability_figures.statement and demo0_scope_limitation.statement are top-level keys and unswept. _check_record reuses the same function, so the writer refusal inherits the blind spot. Reproduced: the injected claim returns [] from a narrative statement, 2 hits from a row rationale. Current content clean -- latent, not live."
+    },
+    {
+      "id": "T-20-38",
+      "severity": "high",
+      "summary": "Component 'a silent byte copy of an origin JSON or schema' is unqualified; ADOPTION_SCAN_GLOBS is exactly four demo1a_ globs and origin_blob_ids has one production consumer tree-wide. The named test plants its copy INSIDE the scanned namespace."
+    }
+  ],
   "async_jobs": [],
   "human_actions_pending": [
-    {"action": "Optional: decide whether the 289 agent-authored judgements need a Phase 20 checkpoint:human-verify", "context": "Carried unchanged from planning. The planner deliberately omitted one, reasoning that Phase 21's blocking contracts review already consumes these findings; instead the record pins judgement_review_state: AGENT_AUTHORED_NOT_REVIEWED_BY_DEVELOPER with a named test (test_no_judgement_text_claims_a_developer_ruling) that the record cannot claim developer review. The plan-checker confirmed no plan asserts a ruling that was not given. If you want a Phase 20 gate it is never auto-approvable and must be ruled by the developer.", "blocking": false}
+    {
+      "action": "Optional: decide whether the 289 agent-authored judgements need a Phase 20 checkpoint:human-verify",
+      "context": "Carried unchanged from planning. The planner deliberately omitted one, reasoning that Phase 21's blocking contracts review already consumes these findings; instead the record pins judgement_review_state: AGENT_AUTHORED_NOT_REVIEWED_BY_DEVELOPER with a named test (test_no_judgement_text_claims_a_developer_ruling) that the record cannot claim developer review. The plan-checker confirmed no plan asserts a ruling that was not given. If you want a Phase 20 gate it is never auto-approvable and must be ruled by the developer.",
+      "blocking": false
+    }
   ],
   "decisions": [
-    {"decision": "D20-17: presence class decided by CRLF->LF normalised in-memory comparison against cat-file bytes; demo1a_git_reader stays pinned == four verbs; no hash-object helper in shipped code", "rationale": "DEVELOPER RULING 2026-09-15 via AskUserQuestion, option 'CRLF->LF compare (Recommended)'. Measured basis: normalised compare agreed with git hash-object on 48/48 untracked rows and reproduced 219/19/3/38/10. Supersedes 20-RESEARCH.md Pitfall 1, threat T-20-04 and PATTERNS.md shape A.", "phase": "20"},
-    {"decision": "D20-18: D20-17 is scoped to the presence-class computation and the reader's verb allowlist; it does not forbid a shipped, subprocess-free git_blob_id over demo1a_-namespace files serving RECON-03's adoption gate", "rationale": "DEVELOPER RULING 2026-09-15 via AskUserQuestion, option 'Narrow: allow it (Recommended)', adjudicating the plan-checker's single blocker against plan 20-04 as a false positive. Recorded in 20-CONTEXT.md; a future reviewer re-raising it must read that entry first.", "phase": "20"}
+    {
+      "decision": "D20-17: presence class decided by CRLF->LF normalised in-memory comparison against cat-file bytes; demo1a_git_reader stays pinned == four verbs; no hash-object helper in shipped code",
+      "rationale": "DEVELOPER RULING 2026-09-15 via AskUserQuestion, option 'CRLF->LF compare (Recommended)'. Measured basis: normalised compare agreed with git hash-object on 48/48 untracked rows and reproduced 219/19/3/38/10. Supersedes 20-RESEARCH.md Pitfall 1, threat T-20-04 and PATTERNS.md shape A.",
+      "phase": "20"
+    },
+    {
+      "decision": "D20-18: D20-17 is scoped to the presence-class computation and the reader's verb allowlist; it does not forbid a shipped, subprocess-free git_blob_id over demo1a_-namespace files serving RECON-03's adoption gate",
+      "rationale": "DEVELOPER RULING 2026-09-15 via AskUserQuestion, option 'Narrow: allow it (Recommended)', adjudicating the plan-checker's single blocker against plan 20-04 as a false positive. Recorded in 20-CONTEXT.md; a future reviewer re-raising it must read that entry first.",
+      "phase": "20"
+    },
+    {
+      "decision": "D20-19: close the Phase 20 audit gaps by a gap-closure plan that widens where cheap and high-value and narrows where widening is not warranted",
+      "rationale": "DEVELOPER RULING 2026-09-16 via the orchestrator's own AskUserQuestion, option 'Gap-closure plan: widen and narrow (Recommended)'. Widen: an individuality/min-length check reaching all 289 rows (closes T-20-95, T-20-87 and the 140-row hole in one move; content already satisfies it at 289 distinct / min 474, so it must be observed RED against a planted duplicate first), and final_state_counts pinned to literals. Narrow: T-20-38's row and module docstring, and CR-01's three-controls claim. Then re-run secure-phase to threats_open 0.",
+      "phase": "20"
+    }
   ],
   "uncommitted_files": [
     "NOTE: measured 'git status --porcelain' = 265 lines / 258 untracked at 2026-09-16, identical to the session-start and phase-start baseline. Every artifact Phase 20 produced is committed. All 265 entries are pre-existing unrelated Wave 2D work (modified tracked paths + ~250 untracked paths) that must never be cleaned, stashed or reset (T-1-11)."
   ],
-  "next_action": "Run the Phase 20 close sequence, starting with code review scoped explicitly to the Phase 20 surface. Order matters: code review -> validate-phase -> secure-phase -> hand ticks of REQUIREMENTS/ROADMAP/STATE -> gsd-verifier LAST. Ticking after the verifier is what staled the Phase 15, 16 and 18 reports.",
+  "next_action": "Run /gsd-plan-phase 20 --gaps. The plan must close T-20-19 and T-20-38 (the two blocking high rows), and should also close T-20-95, T-20-87, the 140-row sampling hole and the unpinned final_state_counts. Narrowing a claim to match its control is a fully compliant close under CLAUDE.md -- the rule is that a row must not claim what is not enforced, not that every check must be wide. RED-first per this phase's own discipline; background any pytest over ~1 minute.",
   "context_notes": "Phase 20 classified all 289 paths of the net diff c10105fd7f..ee9aa25545 by reading committed objects only. The record is COMPLETE at 289 judged / 0 unjudged / 0 reuse, with judgement_review_state AGENT_AUTHORED_NOT_REVIEWED_BY_DEVELOPER. 20-CLOSE-MEASUREMENTS.md section G maps RECON-01..04 to named checks that exist in the tree and passed. Known reds: the full suite is 4 red of 2787, all four diagnosed as NOT Phase 20 - two wall-clock timeout artifacts that pass in isolation, two pre-existing Phase 14 fence-mask failures. Known tooling gap: 'gsd_run check tdd-red-evidence' has no verdict for any of the 10 plans because it parses node --test TAP, which pytest never emits; no TAP was synthesized and the real RED evidence is quoted verbatim in each SUMMARY. Phase 20 surface for the code review: src/hayes_verify/demo1a_{git_reader,reconciliation,readonly_proof,adoption_manifest}.py; tests/test_demo1a_*.py (10 files); schemas/demo1a_{reconciliation_record,adoption_manifest}.schema.json; docs/demo1a/ (record, markdown, narrative, population groups, adoption manifest, 10 judgement slices). Two SDK helpers misbehaved and were repaired by hand: state.planned-phase set total_phases to 1 (correct: 8) and reworded milestone_name (50754145b0); a state.* helper re-corrupted STATE.md during execution (repaired 84aadea10b). Re-check STATE.md and ROADMAP.md against 'git show HEAD:' after any future helper call."
 }

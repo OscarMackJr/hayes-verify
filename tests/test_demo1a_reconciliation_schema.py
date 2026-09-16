@@ -242,9 +242,20 @@ def test_the_record_cannot_claim_developer_review() -> None:
 
 
 def test_a_complete_record_with_unjudged_paths_is_rejected() -> None:
+    """The contradiction is planted, never borrowed from how far judging happens to have got.
+
+    Until plan 20-10 the committed record carried unjudged paths, so this test could mutate
+    `record_status` to `COMPLETE` and let the existing unjudged list supply the contradiction.
+    That precondition was a property of the phase's timetable rather than of the constraint under
+    test, and it expired the moment the record reached 289 judged. The mutation now plants the
+    unjudged path itself against the committed `COMPLETE` status, so the same schema conditional
+    -- `record_status` `COMPLETE` implies `unjudged_paths` `maxItems` 0 -- is exercised whatever
+    the record's judged count is, and no later wave can arm or disarm it.
+    """
     record = _record()
-    assert record["unjudged_paths"], "the committed record has no unjudged paths left to mutate"
-    record["record_status"] = "COMPLETE"
+    assert record["record_status"] == "COMPLETE", record["record_status"]
+    assert record["unjudged_paths"] == [], record["unjudged_paths"]
+    record["unjudged_paths"] = [_judged_row(record)["path"]]
     _assert_rejected(record)
 
 

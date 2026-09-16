@@ -100,12 +100,12 @@
   },
   "final_state_counts": {
     "reuse": 0,
-    "adapt": 8,
-    "reference-only": 3,
+    "adapt": 19,
+    "reference-only": 13,
     "not-relevant": 0,
-    "blocked-pending-authority": 2
+    "blocked-pending-authority": 3
   },
-  "judged_count": 13,
+  "judged_count": 35,
   "record_status": "INCOMPLETE_JUDGEMENT",
   "unjudged_paths": [
     ".gitattributes",
@@ -302,15 +302,6 @@
     "registry/wave2d_repository_map.json",
     "registry/wave2d_repository_path_overrides.example.json",
     "registry/wave2d_runtime_bindings_v1_0.json",
-    "schemas/assessment_plan.schema.json",
-    "schemas/checkout_verification.schema.json",
-    "schemas/classification_snapshot.schema.json",
-    "schemas/effective_applicability_snapshot.schema.json",
-    "schemas/evidence_resolution.schema.json",
-    "schemas/execution_readiness_manifest.schema.json",
-    "schemas/onboarding_orchestration_manifest.schema.json",
-    "schemas/repository_snapshot.schema.json",
-    "schemas/request_composition_manifest.schema.json",
     "scripts/Build-Wave2DPriority2CompletionArtifacts.ps1",
     "scripts/Build-Wave2DPriority2RemainingBacklog.ps1",
     "scripts/Publish-Wave2DEvaluatorRegistryV18.ps1",
@@ -352,8 +343,6 @@
     "src/hayes_verify/evaluator_registry.py",
     "src/hayes_verify/wave2d_targets.py",
     "tests/conftest.py",
-    "tests/fixtures/onboarding_authority/test_quality_control_requirements.json",
-    "tests/fixtures/onboarding_authority/test_quality_publication_certification.json",
     "tests/fixtures/wave2d/organization_evidence_example.json",
     "tests/fixtures/wave2d/organization_test_evaluator.py",
     "tests/test_aa4_live_runtime.py",
@@ -366,17 +355,6 @@
     "tests/test_dependency_supply_chain_v110.py",
     "tests/test_documentation_governance_family.py",
     "tests/test_evaluator_registry.py",
-    "tests/test_onboarding_applicability.py",
-    "tests/test_onboarding_bundle.py",
-    "tests/test_onboarding_checkout.py",
-    "tests/test_onboarding_classification.py",
-    "tests/test_onboarding_execution.py",
-    "tests/test_onboarding_identity.py",
-    "tests/test_onboarding_orchestrator.py",
-    "tests/test_onboarding_plan.py",
-    "tests/test_onboarding_reassessment.py",
-    "tests/test_onboarding_review.py",
-    "tests/test_onboarding_summary.py",
     "tests/test_release_integrity_family.py",
     "tests/test_test_quality_ctrl026_ctrl032_ctrl060.py",
     "tests/test_test_quality_family.py",
@@ -4558,8 +4536,34 @@
         "path": "schemas/assessment_plan.schema.json",
         "blob": "265ed5d42548390982764597e16b5f2b99df526e"
       },
-      "judgement": null,
-      "outcome": null
+      "judgement": {
+        "path": "schemas/assessment_plan.schema.json",
+        "technical_state": "reference-only",
+        "rationale": "Read at ee9aa25545: fifteen required properties with additionalProperties false, and the two ideas worth keeping from it are structural -- state is a const of FROZEN, so a plan document cannot represent an unfrozen plan at all, and plan_sha256 is pattern-bound to 64 hex. Against this clause the schema stops exactly where the profile begins: controls, execution_targets, evidence_requirements and human_review_requirements are each declared as an array with no items schema, so a plan whose control rows are empty objects, or whose support states are arbitrary strings, validates cleanly. The profile is the thing this clause is about and the thing this schema does not describe.",
+        "charter_clause": "supported-control-profile",
+        "charter_relation": "serves",
+        "depends_on_unheld_authority": false,
+        "authority_dependency_reason": null,
+        "citations": [
+          {
+            "role": "classified-artifact",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "schemas/assessment_plan.schema.json",
+            "blob": "265ed5d42548390982764597e16b5f2b99df526e"
+          },
+          {
+            "role": "origin-dependency",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "src/hayes_verify/onboarding_plan.py",
+            "blob": "99202fee975f73039dd731f197149c5b0dec8eba"
+          }
+        ]
+      },
+      "outcome": {
+        "authority_blocked": false,
+        "final_state": "reference-only",
+        "precedence_arm": "TECHNICAL_STATE_STANDS"
+      }
     },
     {
       "path": "schemas/checkout_verification.schema.json",
@@ -4578,8 +4582,34 @@
         "path": "schemas/checkout_verification.schema.json",
         "blob": "b11e5c399e904f715fc77b9ef561e4a6bc798e55"
       },
-      "judgement": null,
-      "outcome": null
+      "judgement": {
+        "path": "schemas/checkout_verification.schema.json",
+        "technical_state": "reference-only",
+        "rationale": "Read at ee9aa25545: eleven required properties and one real constraint, a verification_state enum of eleven values. The enum is the useful artifact, because it enumerates the ways an identity check can fail closed rather than only the way it succeeds -- COMMIT_MISMATCH, REFERENCE_MISMATCH, REMOTE_MISMATCH, REMOTE_AMBIGUOUS, DETACHED_HEAD_NOT_ALLOWED and DIRTY_NOT_ALLOWED among them. It also carries IDENTITY_UNVERIFIABLE, which verify_checkout returns on no path in the module that produces these documents, so the vocabulary and its producer already disagree by one member. Everything else, expected and observed included, is a required name with no declared shape.",
+        "charter_clause": "immutable-target-contract",
+        "charter_relation": "serves",
+        "depends_on_unheld_authority": false,
+        "authority_dependency_reason": null,
+        "citations": [
+          {
+            "role": "classified-artifact",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "schemas/checkout_verification.schema.json",
+            "blob": "b11e5c399e904f715fc77b9ef561e4a6bc798e55"
+          },
+          {
+            "role": "origin-dependency",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "src/hayes_verify/onboarding_checkout.py",
+            "blob": "f0345398b756a894af7ea5dba7f95002b1433ce7"
+          }
+        ]
+      },
+      "outcome": {
+        "authority_blocked": false,
+        "final_state": "reference-only",
+        "precedence_arm": "TECHNICAL_STATE_STANDS"
+      }
     },
     {
       "path": "schemas/classification_snapshot.schema.json",
@@ -4598,8 +4628,34 @@
         "path": "schemas/classification_snapshot.schema.json",
         "blob": "a99d414bd4f5c2ebfbf3deb44953f4f712406f90"
       },
-      "judgement": null,
-      "outcome": null
+      "judgement": {
+        "path": "schemas/classification_snapshot.schema.json",
+        "technical_state": "reference-only",
+        "rationale": "Read at ee9aa25545: additionalProperties false over nine required properties, with patterns on the CLS- identifier and on both sha256 fields and a two-value enum on human_confirmation_state. The envelope is well constrained and the payload is not: attributes and classification_completeness are each declared as a bare object type, so the tri-state rule the classification layer exists to protect -- KNOWN_TRUE, KNOWN_FALSE or UNKNOWN, with UNKNOWN carrying a null value -- sits entirely outside what this schema can reject, and a snapshot whose attributes object is empty validates against it. Its value is the envelope pattern rather than the constraint, which is what reference-only names.",
+        "charter_clause": "classification-and-applicability",
+        "charter_relation": "serves",
+        "depends_on_unheld_authority": false,
+        "authority_dependency_reason": null,
+        "citations": [
+          {
+            "role": "classified-artifact",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "schemas/classification_snapshot.schema.json",
+            "blob": "a99d414bd4f5c2ebfbf3deb44953f4f712406f90"
+          },
+          {
+            "role": "origin-dependency",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "src/hayes_verify/onboarding_classification.py",
+            "blob": "8689f3f9341c68570c1c5c29b5cb85b4195b3bde"
+          }
+        ]
+      },
+      "outcome": {
+        "authority_blocked": false,
+        "final_state": "reference-only",
+        "precedence_arm": "TECHNICAL_STATE_STANDS"
+      }
     },
     {
       "path": "schemas/effective_applicability_snapshot.schema.json",
@@ -4618,8 +4674,34 @@
         "path": "schemas/effective_applicability_snapshot.schema.json",
         "blob": "3b9fcc30bcff62a5f532f681cfa193ec1f4685e6"
       },
-      "judgement": null,
-      "outcome": null
+      "judgement": {
+        "path": "schemas/effective_applicability_snapshot.schema.json",
+        "technical_state": "adapt",
+        "rationale": "Read at ee9aa25545: alone among the nine this one constrains the payload rather than the envelope. Its controls items require a control_id matching the EMS-CTRL pattern, an applicability_state enum of exactly APPLICABLE, NOT_APPLICABLE and APPLICABILITY_UNRESOLVED, and a per-row decision_reason, condition_evidence_refs and unresolved_reasons -- so a row cannot be applicable without a stated reason and there is no fourth state for an unresolved case to leak into. Two things scope it for DEMO-1A rather than leaving it usable as written: the root is additionalProperties false, and two of its declared properties, hayes_registry and historical_freeze_reference, are onboarding's own bindings rather than anything this milestone resolves.",
+        "charter_clause": "classification-and-applicability",
+        "charter_relation": "serves",
+        "depends_on_unheld_authority": false,
+        "authority_dependency_reason": null,
+        "citations": [
+          {
+            "role": "classified-artifact",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "schemas/effective_applicability_snapshot.schema.json",
+            "blob": "3b9fcc30bcff62a5f532f681cfa193ec1f4685e6"
+          },
+          {
+            "role": "origin-dependency",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "src/hayes_verify/onboarding_applicability.py",
+            "blob": "bd1fdc666234ab6004f804c50969f885530bb81d"
+          }
+        ]
+      },
+      "outcome": {
+        "authority_blocked": false,
+        "final_state": "adapt",
+        "precedence_arm": "TECHNICAL_STATE_STANDS"
+      }
     },
     {
       "path": "schemas/evidence_resolution.schema.json",
@@ -4638,8 +4720,34 @@
         "path": "schemas/evidence_resolution.schema.json",
         "blob": "f4f74ddef609aa3f815b00ebd5d4c2e843539209"
       },
-      "judgement": null,
-      "outcome": null
+      "judgement": {
+        "path": "schemas/evidence_resolution.schema.json",
+        "technical_state": "adapt",
+        "rationale": "Read at ee9aa25545: the smallest of the nine and the closest to directly usable. Its resolution_state enum is the fail-closed vocabulary written down -- RESOLVED, MISSING, STALE, CONFLICTING, INACCESSIBLE, INSUFFICIENT, NOT_REQUIRED and HUMAN_EVIDENCE_REQUIRED -- and all nine of its fields, including supplied_evidence, conflict_evaluation and references, are required, so a resolution cannot omit what it was decided from. The scoping it needs is closure: unlike every other schema in this group it declares no additionalProperties at all, so any extra key passes, and a result regime that forbids an unevidenced conclusion needs the shape closed before it can lean on the enum.",
+        "charter_clause": "fail-closed-handling",
+        "charter_relation": "serves",
+        "depends_on_unheld_authority": false,
+        "authority_dependency_reason": null,
+        "citations": [
+          {
+            "role": "classified-artifact",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "schemas/evidence_resolution.schema.json",
+            "blob": "f4f74ddef609aa3f815b00ebd5d4c2e843539209"
+          },
+          {
+            "role": "origin-dependency",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "src/hayes_verify/onboarding_execution.py",
+            "blob": "15d62fc9b7e64773494e47238985e4022c162dfc"
+          }
+        ]
+      },
+      "outcome": {
+        "authority_blocked": false,
+        "final_state": "adapt",
+        "precedence_arm": "TECHNICAL_STATE_STANDS"
+      }
     },
     {
       "path": "schemas/execution_readiness_manifest.schema.json",
@@ -4658,8 +4766,34 @@
         "path": "schemas/execution_readiness_manifest.schema.json",
         "blob": "9f6feb8a8b668ec82acf4db239da4b6d8318c4fc"
       },
-      "judgement": null,
-      "outcome": null
+      "judgement": {
+        "path": "schemas/execution_readiness_manifest.schema.json",
+        "technical_state": "reference-only",
+        "rationale": "Read at ee9aa25545: a type declaration, a required list of eleven names, and nothing else -- the document carries no properties key at all and no additionalProperties. It therefore constrains presence and only presence: a readiness manifest whose execution_ready_request_count is the string 'all', whose blocked_by_checkout_count is null and whose request_level_readiness is an empty object validates against it. This is the schema standing at the gate between composition and execution, which is precisely where this clause needs a document to be falsifiable, and it is the weakest of the nine. The required-name list is a checklist worth reading and is not a contract.",
+        "charter_clause": "deterministic-collectors-and-evaluators",
+        "charter_relation": "fails",
+        "depends_on_unheld_authority": false,
+        "authority_dependency_reason": null,
+        "citations": [
+          {
+            "role": "classified-artifact",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "schemas/execution_readiness_manifest.schema.json",
+            "blob": "9f6feb8a8b668ec82acf4db239da4b6d8318c4fc"
+          },
+          {
+            "role": "origin-dependency",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "src/hayes_verify/onboarding_checkout.py",
+            "blob": "f0345398b756a894af7ea5dba7f95002b1433ce7"
+          }
+        ]
+      },
+      "outcome": {
+        "authority_blocked": false,
+        "final_state": "reference-only",
+        "precedence_arm": "TECHNICAL_STATE_STANDS"
+      }
     },
     {
       "path": "schemas/onboarding_orchestration_manifest.schema.json",
@@ -4678,8 +4812,34 @@
         "path": "schemas/onboarding_orchestration_manifest.schema.json",
         "blob": "9c4c4d1daae77709f23a41d16cf02a1c5d7a6eca"
       },
-      "judgement": null,
-      "outcome": null
+      "judgement": {
+        "path": "schemas/onboarding_orchestration_manifest.schema.json",
+        "technical_state": "adapt",
+        "rationale": "Read at ee9aa25545: the most constraining schema in the group and the only one carrying a nested additionalProperties false block. hand_supplied_machine_result_count is a const of 0 and actual_evaluator_invocation_count carries a minimum of 1, which together make a manifest unrepresentable unless a real evaluator ran and no result was supplied by hand -- the strongest statement anywhere in this group that a conclusion must come from execution. authority_provenance is closed over four required fields with a two-value source_class enum. Two edits scope it for DEMO-1A: execution_mode is a const of SYNTHETIC_PILOT, and the root is additionalProperties true.",
+        "charter_clause": "single-entry-point-json-replay",
+        "charter_relation": "serves",
+        "depends_on_unheld_authority": false,
+        "authority_dependency_reason": null,
+        "citations": [
+          {
+            "role": "classified-artifact",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "schemas/onboarding_orchestration_manifest.schema.json",
+            "blob": "9c4c4d1daae77709f23a41d16cf02a1c5d7a6eca"
+          },
+          {
+            "role": "origin-dependency",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "src/hayes_verify/onboarding_orchestrator.py",
+            "blob": "b7ccc229b3fcf5510fb5dc8f3705795fb5318bee"
+          }
+        ]
+      },
+      "outcome": {
+        "authority_blocked": false,
+        "final_state": "adapt",
+        "precedence_arm": "TECHNICAL_STATE_STANDS"
+      }
     },
     {
       "path": "schemas/repository_snapshot.schema.json",
@@ -4698,8 +4858,34 @@
         "path": "schemas/repository_snapshot.schema.json",
         "blob": "796fd0dd7684180f75afd27ab8aa75c1a370709a"
       },
-      "judgement": null,
-      "outcome": null
+      "judgement": {
+        "path": "schemas/repository_snapshot.schema.json",
+        "technical_state": "reference-only",
+        "rationale": "Read at ee9aa25545: the most fully specified of the nine, and the one this clause cannot use. It is additionalProperties false over nine required properties -- repository_id bound to a REPO- pattern, host, owner, name and url each minLength 1, a seven-value lifecycle_state enum, captured_at as date-time and a 64-hex authority_sha256 -- and there is no commit property among them, required or optional. Because the root is closed, a snapshot carrying the exact commit SHA this clause binds identity to is not merely unconstrained by this schema, it is rejected by it. Editing the property set is editing the artifact, so what carries forward is the closure discipline and the pattern-bound identifier rather than the document.",
+        "charter_clause": "immutable-target-contract",
+        "charter_relation": "fails",
+        "depends_on_unheld_authority": false,
+        "authority_dependency_reason": null,
+        "citations": [
+          {
+            "role": "classified-artifact",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "schemas/repository_snapshot.schema.json",
+            "blob": "796fd0dd7684180f75afd27ab8aa75c1a370709a"
+          },
+          {
+            "role": "origin-dependency",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "src/hayes_verify/onboarding_identity.py",
+            "blob": "350482437708f5e591b4b95517343c2f76464a9a"
+          }
+        ]
+      },
+      "outcome": {
+        "authority_blocked": false,
+        "final_state": "reference-only",
+        "precedence_arm": "TECHNICAL_STATE_STANDS"
+      }
     },
     {
       "path": "schemas/request_composition_manifest.schema.json",
@@ -4718,8 +4904,34 @@
         "path": "schemas/request_composition_manifest.schema.json",
         "blob": "d068eca93a431a4a87bc771356af4a7c9362591f"
       },
-      "judgement": null,
-      "outcome": null
+      "judgement": {
+        "path": "schemas/request_composition_manifest.schema.json",
+        "technical_state": "reference-only",
+        "rationale": "Read at ee9aa25545: fifteen required property names and property schemas for only three of them, so the fields carrying the actual traceability -- ems_authority_hashes, evidence_set_sha256, control_coverage and unresolved_evidence_references -- are required to be present and are otherwise unconstrained in type or shape. The one substantive constraint is plan_hash_unchanged declared as a const of true, which is a deliberate choice worth recording: the manifest cannot represent a composition run against a changed plan, because the producing code raises rather than writing one. That const is the transferable idea; the remainder is a field list rather than a contract.",
+        "charter_clause": "acceptance-traceability",
+        "charter_relation": "serves",
+        "depends_on_unheld_authority": false,
+        "authority_dependency_reason": null,
+        "citations": [
+          {
+            "role": "classified-artifact",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "schemas/request_composition_manifest.schema.json",
+            "blob": "d068eca93a431a4a87bc771356af4a7c9362591f"
+          },
+          {
+            "role": "origin-dependency",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "src/hayes_verify/onboarding_execution.py",
+            "blob": "15d62fc9b7e64773494e47238985e4022c162dfc"
+          }
+        ]
+      },
+      "outcome": {
+        "authority_blocked": false,
+        "final_state": "reference-only",
+        "precedence_arm": "TECHNICAL_STATE_STANDS"
+      }
     },
     {
       "path": "scripts/Build-Wave2DPriority2CompletionArtifacts.ps1",
@@ -6074,8 +6286,34 @@
         "path": "tests/fixtures/onboarding_authority/test_quality_control_requirements.json",
         "blob": "556bd695821c93ab84e476b29bd6a9e21ba25cdf"
       },
-      "judgement": null,
-      "outcome": null
+      "judgement": {
+        "path": "tests/fixtures/onboarding_authority/test_quality_control_requirements.json",
+        "technical_state": "reference-only",
+        "rationale": "Read at ee9aa25545: four keys and nothing else. Its requirements array is empty, so the file asserts no control requirement whatever, and its entire function is to be recognised: AuthoritySource.load_test_quality reads authority_source_type TEST_FIXTURE and refuses to load the file under source_class PUBLISHED_EMS, while a file lacking that marker is refused under TEST_FIXTURE_NON_PRODUCTION. The labelling convention is the part with value -- a fixture that names itself non-authoritative in its own body so no loader can mistake it for EMS authority -- and it transfers as wording rather than as content. J5 does not fire on it: the artifact encodes the absence of authority rather than a dependency on any.",
+        "charter_clause": "acceptance-traceability",
+        "charter_relation": "serves",
+        "depends_on_unheld_authority": false,
+        "authority_dependency_reason": null,
+        "citations": [
+          {
+            "role": "classified-artifact",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "tests/fixtures/onboarding_authority/test_quality_control_requirements.json",
+            "blob": "556bd695821c93ab84e476b29bd6a9e21ba25cdf"
+          },
+          {
+            "role": "origin-dependency",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "src/hayes_verify/onboarding_orchestrator.py",
+            "blob": "b7ccc229b3fcf5510fb5dc8f3705795fb5318bee"
+          }
+        ]
+      },
+      "outcome": {
+        "authority_blocked": false,
+        "final_state": "reference-only",
+        "precedence_arm": "TECHNICAL_STATE_STANDS"
+      }
     },
     {
       "path": "tests/fixtures/onboarding_authority/test_quality_publication_certification.json",
@@ -6094,8 +6332,34 @@
         "path": "tests/fixtures/onboarding_authority/test_quality_publication_certification.json",
         "blob": "bfd6aa802bff27ae7d019fd4a4d3eb6c28afc026"
       },
-      "judgement": null,
-      "outcome": null
+      "judgement": {
+        "path": "tests/fixtures/onboarding_authority/test_quality_publication_certification.json",
+        "technical_state": "reference-only",
+        "rationale": "Read at ee9aa25545: the companion half of the same two-file fixture, and the half that carries a publication claim -- publication_state reads TEST_FIXTURE_NOT_CONTROLLED_EMS, an artifact stating in its own body that it sits outside controlled EMS. It certifies nothing: there is no certified subject, no hash and no issuer, and the orchestrator consumes it only to sha256 its bytes into authority_provenance. What transfers is that a certification artifact declares its own publication state in a vocabulary a loader can act on, which is the published-versus-candidate distinction this branch already enforces; the bytes themselves assert nothing an adopted DEMO-1A fixture could lean on.",
+        "charter_clause": "acceptance-traceability",
+        "charter_relation": "serves",
+        "depends_on_unheld_authority": false,
+        "authority_dependency_reason": null,
+        "citations": [
+          {
+            "role": "classified-artifact",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "tests/fixtures/onboarding_authority/test_quality_publication_certification.json",
+            "blob": "bfd6aa802bff27ae7d019fd4a4d3eb6c28afc026"
+          },
+          {
+            "role": "origin-dependency",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "src/hayes_verify/onboarding_orchestrator.py",
+            "blob": "b7ccc229b3fcf5510fb5dc8f3705795fb5318bee"
+          }
+        ]
+      },
+      "outcome": {
+        "authority_blocked": false,
+        "final_state": "reference-only",
+        "precedence_arm": "TECHNICAL_STATE_STANDS"
+      }
     },
     {
       "path": "tests/fixtures/wave2d/organization_evidence_example.json",
@@ -6400,8 +6664,34 @@
         "path": "tests/test_onboarding_applicability.py",
         "blob": "583cc1663fcde10492bcaca8034fb3e92473c6f8"
       },
-      "judgement": null,
-      "outcome": null
+      "judgement": {
+        "path": "tests/test_onboarding_applicability.py",
+        "technical_state": "adapt",
+        "rationale": "Read at ee9aa25545: three first-party imports -- onboarding_applicability, onboarding_classification and onboarding_identity -- so an adopted copy at a demo1a_ path needs an import rewrite and reuse is unavailable (D20-11); the module it exercises is itself an adapt, which caps this file at adapt too. Its value is in the negative cases: test_unknown_boolean_never_coerces_to_not_applicable is parametrised over all four boolean attributes and requires APPLICABILITY_UNRESOLVED, test_non_repository_scope_without_authority_is_unresolved covers SERVICE and ORGANIZATION, test_unsupported_control_can_still_be_applicable keeps support state out of the applicability decision, and the final assertion is that no compliance_result key appears in the output at all.",
+        "charter_clause": "classification-and-applicability",
+        "charter_relation": "serves",
+        "depends_on_unheld_authority": false,
+        "authority_dependency_reason": null,
+        "citations": [
+          {
+            "role": "classified-artifact",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "tests/test_onboarding_applicability.py",
+            "blob": "583cc1663fcde10492bcaca8034fb3e92473c6f8"
+          },
+          {
+            "role": "origin-dependency",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "src/hayes_verify/onboarding_applicability.py",
+            "blob": "bd1fdc666234ab6004f804c50969f885530bb81d"
+          }
+        ]
+      },
+      "outcome": {
+        "authority_blocked": false,
+        "final_state": "adapt",
+        "precedence_arm": "TECHNICAL_STATE_STANDS"
+      }
     },
     {
       "path": "tests/test_onboarding_bundle.py",
@@ -6420,8 +6710,34 @@
         "path": "tests/test_onboarding_bundle.py",
         "blob": "d43ef3331ece5ce2f81f41074e13750220df33a0"
       },
-      "judgement": null,
-      "outcome": null
+      "judgement": {
+        "path": "tests/test_onboarding_bundle.py",
+        "technical_state": "reference-only",
+        "rationale": "Read at ee9aa25545: one first-party import of onboarding_bundle rules reuse out mechanically, but the deeper fact is that this file's single test cannot fail on what it appears to check. test_bundle_hashes_sources_and_never_attests_compliance asserts manifest integrity_state equals COMPLETE and certification compliance_attestation is False; build_bundle writes both of those as unconditional literals, so the assertion holds for every input and would go on holding if completeness were computed wrongly. Ten lines covering one happy path, with no case for a missing required artifact and none for the local-execution-data refusal in finalize_existing_bundle. The assertion shape transfers; the assurance does not.",
+        "charter_clause": "assessment-package",
+        "charter_relation": "fails",
+        "depends_on_unheld_authority": false,
+        "authority_dependency_reason": null,
+        "citations": [
+          {
+            "role": "classified-artifact",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "tests/test_onboarding_bundle.py",
+            "blob": "d43ef3331ece5ce2f81f41074e13750220df33a0"
+          },
+          {
+            "role": "origin-dependency",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "src/hayes_verify/onboarding_bundle.py",
+            "blob": "6b7d8b90f8528e658317c80203c4e63951b70b94"
+          }
+        ]
+      },
+      "outcome": {
+        "authority_blocked": false,
+        "final_state": "reference-only",
+        "precedence_arm": "TECHNICAL_STATE_STANDS"
+      }
     },
     {
       "path": "tests/test_onboarding_checkout.py",
@@ -6440,8 +6756,40 @@
         "path": "tests/test_onboarding_checkout.py",
         "blob": "5524c0f64d088eedc413dae5c1f1fd52f36919b4"
       },
-      "judgement": null,
-      "outcome": null
+      "judgement": {
+        "path": "tests/test_onboarding_checkout.py",
+        "technical_state": "adapt",
+        "rationale": "Read at ee9aa25545: the only file in this group that trips both of D20-04's consistency facts -- it imports onboarding_checkout and onboarding_execution first-party and imports subprocess directly to build throwaway git repositories under tmp_path. Its coverage is the broadest in the group for binding an assessment to a named revision: REMOTE_MISMATCH, REMOTE_MISSING, REMOTE_AMBIGUOUS, REFERENCE_MISMATCH, DIRTY_NOT_ALLOWED, PATH_MISSING and NOT_GIT_REPOSITORY each get a case, and test_schemas_and_request_manifest_remains_unchanged re-serialises the composition manifest before and after verification to prove the check mutated nothing. Adapting it means repointing the fixture builder at whatever reader the adopted module uses.",
+        "charter_clause": "immutable-target-contract",
+        "charter_relation": "serves",
+        "depends_on_unheld_authority": false,
+        "authority_dependency_reason": null,
+        "citations": [
+          {
+            "role": "classified-artifact",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "tests/test_onboarding_checkout.py",
+            "blob": "5524c0f64d088eedc413dae5c1f1fd52f36919b4"
+          },
+          {
+            "role": "origin-dependency",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "src/hayes_verify/onboarding_checkout.py",
+            "blob": "f0345398b756a894af7ea5dba7f95002b1433ce7"
+          },
+          {
+            "role": "origin-dependency",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "src/hayes_verify/onboarding_execution.py",
+            "blob": "15d62fc9b7e64773494e47238985e4022c162dfc"
+          }
+        ]
+      },
+      "outcome": {
+        "authority_blocked": false,
+        "final_state": "adapt",
+        "precedence_arm": "TECHNICAL_STATE_STANDS"
+      }
     },
     {
       "path": "tests/test_onboarding_classification.py",
@@ -6460,8 +6808,34 @@
         "path": "tests/test_onboarding_classification.py",
         "blob": "1e3ab0f64c7f220e0e9aac444398f7ed7565fd51"
       },
-      "judgement": null,
-      "outcome": null
+      "judgement": {
+        "path": "tests/test_onboarding_classification.py",
+        "technical_state": "adapt",
+        "rationale": "Read at ee9aa25545: it imports onboarding_classification and onboarding_identity first-party, so reuse is unavailable before substance is reached. The substance is the tri-state discipline stated as executable cases rather than as prose: test_unknown_retained_not_false is parametrised over the four boolean attributes, test_missing_boolean_does_not_default_false requires an attribute absent from the input to arrive as UNKNOWN rather than as False, and test_invalid_boolean_coercion_rejected feeds the string 'false' where a boolean belongs and requires a refusal. Those three are exactly the mistakes a classification layer must be unable to make, and they carry over to any adopted compiler whose attribute vocabulary has been parameterised.",
+        "charter_clause": "classification-and-applicability",
+        "charter_relation": "serves",
+        "depends_on_unheld_authority": false,
+        "authority_dependency_reason": null,
+        "citations": [
+          {
+            "role": "classified-artifact",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "tests/test_onboarding_classification.py",
+            "blob": "1e3ab0f64c7f220e0e9aac444398f7ed7565fd51"
+          },
+          {
+            "role": "origin-dependency",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "src/hayes_verify/onboarding_classification.py",
+            "blob": "8689f3f9341c68570c1c5c29b5cb85b4195b3bde"
+          }
+        ]
+      },
+      "outcome": {
+        "authority_blocked": false,
+        "final_state": "adapt",
+        "precedence_arm": "TECHNICAL_STATE_STANDS"
+      }
     },
     {
       "path": "tests/test_onboarding_execution.py",
@@ -6480,8 +6854,40 @@
         "path": "tests/test_onboarding_execution.py",
         "blob": "636f11165f2e0f1c9c7957be8a2fe418fec39e71"
       },
-      "judgement": null,
-      "outcome": null
+      "judgement": {
+        "path": "tests/test_onboarding_execution.py",
+        "technical_state": "adapt",
+        "rationale": "Read at ee9aa25545: it imports hayes_verify.contracts and onboarding_execution first-party, and it also imports the fixture builders current and plan from test_onboarding_plan, so adopting it means adopting that file with it. Its value for this clause is one test that walks MISSING, STALE, CONFLICTING and INACCESSIBLE in a single body and requires each to be recorded as its own resolution_state rather than resolved into a result, together with test_repository_evidence_cannot_satisfy_service_or_organization, which proves evidence of the wrong authority_type resolves INSUFFICIENT instead of being accepted. The scoping cost is that cross-file fixture dependency and a ContractBundle constructed from the repository root.",
+        "charter_clause": "fail-closed-handling",
+        "charter_relation": "serves",
+        "depends_on_unheld_authority": false,
+        "authority_dependency_reason": null,
+        "citations": [
+          {
+            "role": "classified-artifact",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "tests/test_onboarding_execution.py",
+            "blob": "636f11165f2e0f1c9c7957be8a2fe418fec39e71"
+          },
+          {
+            "role": "origin-dependency",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "src/hayes_verify/contracts.py",
+            "blob": "4fcf24376d62076691ea6e60c9a617195cca74f1"
+          },
+          {
+            "role": "origin-dependency",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "src/hayes_verify/onboarding_execution.py",
+            "blob": "15d62fc9b7e64773494e47238985e4022c162dfc"
+          }
+        ]
+      },
+      "outcome": {
+        "authority_blocked": false,
+        "final_state": "adapt",
+        "precedence_arm": "TECHNICAL_STATE_STANDS"
+      }
     },
     {
       "path": "tests/test_onboarding_identity.py",
@@ -6500,8 +6906,34 @@
         "path": "tests/test_onboarding_identity.py",
         "blob": "c68672c9d787b83e0342c9d0b5bfdec9ab0f6856"
       },
-      "judgement": null,
-      "outcome": null
+      "judgement": {
+        "path": "tests/test_onboarding_identity.py",
+        "technical_state": "adapt",
+        "rationale": "Read at ee9aa25545: it imports onboarding_identity first-party, which takes reuse off the table, and it additionally binds its AUTH constant to an absolute filesystem literal pointing into a sibling EMS checkout on the machine that authored it -- a value that has to be repointed before the file runs anywhere else, and that an adopted copy should carry as a parameter rather than as a constant. The cases themselves are the right ones for this clause: a malformed identifier and a duplicate identifier are each refused, five lifecycle states each keep the allocated identifier, a renamed repository keeps it too, a local path is refused as identity input and is absent from the snapshot, and an empty identifier must fail rather than be generated.",
+        "charter_clause": "immutable-target-contract",
+        "charter_relation": "serves",
+        "depends_on_unheld_authority": false,
+        "authority_dependency_reason": null,
+        "citations": [
+          {
+            "role": "classified-artifact",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "tests/test_onboarding_identity.py",
+            "blob": "c68672c9d787b83e0342c9d0b5bfdec9ab0f6856"
+          },
+          {
+            "role": "origin-dependency",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "src/hayes_verify/onboarding_identity.py",
+            "blob": "350482437708f5e591b4b95517343c2f76464a9a"
+          }
+        ]
+      },
+      "outcome": {
+        "authority_blocked": false,
+        "final_state": "adapt",
+        "precedence_arm": "TECHNICAL_STATE_STANDS"
+      }
     },
     {
       "path": "tests/test_onboarding_orchestrator.py",
@@ -6520,8 +6952,40 @@
         "path": "tests/test_onboarding_orchestrator.py",
         "blob": "437616794b8c7496e39879d3fd2c6ac21e699f74"
       },
-      "judgement": null,
-      "outcome": null
+      "judgement": {
+        "path": "tests/test_onboarding_orchestrator.py",
+        "technical_state": "adapt",
+        "rationale": "Read at ee9aa25545: six first-party imports take reuse off the table, and three of its tests drive run_synthetic_pilot end to end, which needs the repository root's registry and contracts plus a pre-existing prior run under generated/onboarding/runs to compare inventories against. Two things here are worth adapting. test_no_hard_coded_windows_authority_path reads the module's own source text and requires that no absolute path into the authoring machine's EMS checkout appears in it, which is a governance check on the code rather than on its output. And four AuthoritySource cases refuse a fixture labelled as published EMS, refuse an unlabelled fixture, refuse an unknown source class and refuse malformed JSON.",
+        "charter_clause": "single-entry-point-json-replay",
+        "charter_relation": "serves",
+        "depends_on_unheld_authority": true,
+        "authority_dependency_reason": "A candidate evaluator registry. Three of this file's tests call run_synthetic_pilot, which requires registry/wave2d_evaluator_registry_v1_10.json and loads it as the profile authority; that registry's own status field reads DRAFT and its registry_state reads CANDIDATE_FROZEN on origin/main, so running them as they stand needs authority this branch does not hold.",
+        "citations": [
+          {
+            "role": "classified-artifact",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "tests/test_onboarding_orchestrator.py",
+            "blob": "437616794b8c7496e39879d3fd2c6ac21e699f74"
+          },
+          {
+            "role": "origin-dependency",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "registry/wave2d_evaluator_registry_v1_10.json",
+            "blob": "7dc8bc2493a46ad0f986c65cabc4576942632b65"
+          },
+          {
+            "role": "origin-dependency",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "src/hayes_verify/onboarding_orchestrator.py",
+            "blob": "b7ccc229b3fcf5510fb5dc8f3705795fb5318bee"
+          }
+        ]
+      },
+      "outcome": {
+        "authority_blocked": true,
+        "final_state": "blocked-pending-authority",
+        "precedence_arm": "AUTHORITY_OVERRIDE"
+      }
     },
     {
       "path": "tests/test_onboarding_plan.py",
@@ -6540,8 +7004,34 @@
         "path": "tests/test_onboarding_plan.py",
         "blob": "6faeee60d2bdd21ffd5c312e8a235749ee8a40a5"
       },
-      "judgement": null,
-      "outcome": null
+      "judgement": {
+        "path": "tests/test_onboarding_plan.py",
+        "technical_state": "adapt",
+        "rationale": "Read at ee9aa25545: it imports onboarding_plan, onboarding_applicability, onboarding_classification and onboarding_identity first-party, so reuse is unavailable, and it is also the fixture source four other files in this group import -- test_onboarding_execution, test_onboarding_checkout, test_onboarding_review and test_onboarding_summary each read current and plan from it -- which makes it the one file here whose adoption the others presuppose. On this clause it pins the support mapping directly: SUPPORTED_AUTOMATED, SUPPORTED_HYBRID and NOT_IMPLEMENTED are each asserted against a registry entry, and an unsupported control is required to stay APPLICABLE. Its registry is a literal dict declaring registry_version 1.10, so no external registry file is read.",
+        "charter_clause": "supported-control-profile",
+        "charter_relation": "serves",
+        "depends_on_unheld_authority": false,
+        "authority_dependency_reason": null,
+        "citations": [
+          {
+            "role": "classified-artifact",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "tests/test_onboarding_plan.py",
+            "blob": "6faeee60d2bdd21ffd5c312e8a235749ee8a40a5"
+          },
+          {
+            "role": "origin-dependency",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "src/hayes_verify/onboarding_plan.py",
+            "blob": "99202fee975f73039dd731f197149c5b0dec8eba"
+          }
+        ]
+      },
+      "outcome": {
+        "authority_blocked": false,
+        "final_state": "adapt",
+        "precedence_arm": "TECHNICAL_STATE_STANDS"
+      }
     },
     {
       "path": "tests/test_onboarding_reassessment.py",
@@ -6560,8 +7050,34 @@
         "path": "tests/test_onboarding_reassessment.py",
         "blob": "bb52a6b64acf1987de1dfa4ff90f6f2f33fb42f8"
       },
-      "judgement": null,
-      "outcome": null
+      "judgement": {
+        "path": "tests/test_onboarding_reassessment.py",
+        "technical_state": "adapt",
+        "rationale": "Read at ee9aa25545: one first-party import of onboarding_reassessment takes reuse off the table. Unlike the module it exercises, this file is adoptable after that rewrite, because it touches only classify_changes -- the part of that module that works: seven change categories are parametrised to REASSESSMENT_REQUIRED, an empty change list and a LOCAL_EXECUTION_CONFIGURATION change both resolve NO_REASSESSMENT_REQUIRED, and an ambiguous change resolves REASSESSMENT_BLOCKED rather than to no-change. The limitation an adopter has to know is what it leaves alone: inventory() and compare(), the two functions whose defects make that module a design reference, have no case in this file at all.",
+        "charter_clause": "assessment-package",
+        "charter_relation": "serves",
+        "depends_on_unheld_authority": false,
+        "authority_dependency_reason": null,
+        "citations": [
+          {
+            "role": "classified-artifact",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "tests/test_onboarding_reassessment.py",
+            "blob": "bb52a6b64acf1987de1dfa4ff90f6f2f33fb42f8"
+          },
+          {
+            "role": "origin-dependency",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "src/hayes_verify/onboarding_reassessment.py",
+            "blob": "bcbcc09add74039356d653c12fb3326e4d2739ca"
+          }
+        ]
+      },
+      "outcome": {
+        "authority_blocked": false,
+        "final_state": "adapt",
+        "precedence_arm": "TECHNICAL_STATE_STANDS"
+      }
     },
     {
       "path": "tests/test_onboarding_review.py",
@@ -6580,8 +7096,34 @@
         "path": "tests/test_onboarding_review.py",
         "blob": "79fda30d555303ccb2e621dd50aedbe648268d6f"
       },
-      "judgement": null,
-      "outcome": null
+      "judgement": {
+        "path": "tests/test_onboarding_review.py",
+        "technical_state": "adapt",
+        "rationale": "Read at ee9aa25545: it imports onboarding_review and onboarding_execution first-party and draws its fixtures from test_onboarding_plan, so reuse is unavailable. Two test functions is thin coverage of a five-state lifecycle, but what they establish is worth keeping: build_queue is called twice on identical inputs and the resulting review_item_ids must match, which is the determinism an append-only review record depends on, and an event applied out of order raises instead of being absorbed. What an adopter must add is named by the module and not by this file -- EXCEPTION_APPROVED without an exception_reference and SUPERSEDED without a supersedes_event_id are both refusals in derive_current_state with no case here.",
+        "charter_clause": "acceptance-traceability",
+        "charter_relation": "serves",
+        "depends_on_unheld_authority": false,
+        "authority_dependency_reason": null,
+        "citations": [
+          {
+            "role": "classified-artifact",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "tests/test_onboarding_review.py",
+            "blob": "79fda30d555303ccb2e621dd50aedbe648268d6f"
+          },
+          {
+            "role": "origin-dependency",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "src/hayes_verify/onboarding_review.py",
+            "blob": "58a00cfa004826ad0ce264bc1e48820bde942b46"
+          }
+        ]
+      },
+      "outcome": {
+        "authority_blocked": false,
+        "final_state": "adapt",
+        "precedence_arm": "TECHNICAL_STATE_STANDS"
+      }
     },
     {
       "path": "tests/test_onboarding_summary.py",
@@ -6600,8 +7142,34 @@
         "path": "tests/test_onboarding_summary.py",
         "blob": "ddd34af27fb9f0dc0bb18448c65482318aedf136"
       },
-      "judgement": null,
-      "outcome": null
+      "judgement": {
+        "path": "tests/test_onboarding_summary.py",
+        "technical_state": "reference-only",
+        "rationale": "Read at ee9aa25545: one first-party import of onboarding_summary takes reuse off the table, and what takes adapt off it is that this file's own fixture reaches the module's fail-open branch and then asserts past it. inputs() marks every control EXECUTION_READY, and test_not_implemented_and_unresolved_remain_partial calls summarize with an empty review-state mapping and an empty machine-results mapping, so EMS-CTRL-025 -- APPLICABLE and SUPPORTED_AUTOMATED -- is recorded COMPLIANT with no evaluator output behind it, while the assertion looks only at the aggregate assessment_completeness being PARTIAL. A test whose own fixture produces a compliant conclusion from no evidence and does not notice is a statement of intent, not a control.",
+        "charter_clause": "fail-closed-handling",
+        "charter_relation": "fails",
+        "depends_on_unheld_authority": false,
+        "authority_dependency_reason": null,
+        "citations": [
+          {
+            "role": "classified-artifact",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "tests/test_onboarding_summary.py",
+            "blob": "ddd34af27fb9f0dc0bb18448c65482318aedf136"
+          },
+          {
+            "role": "origin-dependency",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "src/hayes_verify/onboarding_summary.py",
+            "blob": "cd3b892a440446009a3984bc67ca93902a63cd48"
+          }
+        ]
+      },
+      "outcome": {
+        "authority_blocked": false,
+        "final_state": "reference-only",
+        "precedence_arm": "TECHNICAL_STATE_STANDS"
+      }
     },
     {
       "path": "tests/test_release_integrity_family.py",

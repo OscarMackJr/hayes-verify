@@ -358,7 +358,13 @@ def killer_group_counts() -> None:
 
 def killer_writer_refuses_predicate_disagreement() -> None:
     record = copy.deepcopy(_rebuild(m.JUDGEMENTS_DIR))
-    row = next(r for r in record["rows"] if r["outcome"] is not None)
+    # Selected by state, never by position: the planted value has to be a genuine change, and
+    # which row sorts first is an accident of the judged set that every later wave can move.
+    row = next(
+        r
+        for r in record["rows"]
+        if r["outcome"] is not None and r["outcome"]["final_state"] != "reference-only"
+    )
     assert row["outcome"]["final_state"] != "reference-only", row["path"]
     row["outcome"]["final_state"] = "reference-only"
     with tempfile.TemporaryDirectory() as directory:

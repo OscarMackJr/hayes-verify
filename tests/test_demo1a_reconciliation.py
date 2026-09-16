@@ -506,7 +506,13 @@ def test_the_writer_refuses_a_final_state_that_disagrees_with_the_predicate(
     """The mutated value is a *valid* enum member, so the schema passes it and only the semantic
     check can catch it -- which is the whole point of having one."""
     record = copy.deepcopy(fresh_record)
-    judged = next(row for row in record["rows"] if row["outcome"] is not None)
+    # Selected by state, never by position: the planted value has to be a genuine change, and
+    # which row sorts first is an accident of the judged set that every later wave can move.
+    judged = next(
+        row
+        for row in record["rows"]
+        if row["outcome"] is not None and row["outcome"]["final_state"] != "reference-only"
+    )
     assert judged["outcome"]["final_state"] != "reference-only"
     judged["outcome"]["final_state"] = "reference-only"
 
@@ -988,14 +994,32 @@ NAMED_GROUP_RATIONALE_FLOOR: Final[int] = 80
 
 
 def named_group_rationale_problems(record: dict) -> list[str]:
-    """Not implemented yet -- this is the RED leg of plan 20-06 Task 2.
+    """Every named-group rationale shared with another row, or shorter than the floor.
 
-    Returning an empty list unconditionally makes the two non-vacuity tests below fail on their
-    own assertions, which is what a detector's RED has to look like: a detector that never fires
-    passes every clean case by accident, so the clean case cannot be what proves it works.
+    Returns `DUPLICATE_RATIONALE: <paths>` naming every path that shares one rationale, and
+    `RATIONALE_TOO_SHORT: <path>`, sorted. Only rows whose group is one of `m.NAMED_GROUPS` and
+    that carry a judgement are inspected: J8 lets a bulk group share a group-level template with
+    the row's own path substituted, so reaching those rows would forbid what the plan permits.
+
+    Test-local by design. This is a property of how the judgements were authored, not of the
+    builder, so it belongs beside the pins rather than in the shipped module.
     """
-    del record  # the inspection this function will perform is not written yet
-    return []
+    paths_by_rationale: dict[str, list[str]] = {}
+    problems: list[str] = []
+    for row in record.get("rows", []):
+        if row.get("group") not in m.NAMED_GROUPS:
+            continue
+        judgement = row.get("judgement")
+        if not isinstance(judgement, dict):
+            continue
+        rationale = judgement["rationale"]
+        paths_by_rationale.setdefault(rationale, []).append(row["path"])
+        if len(rationale) < NAMED_GROUP_RATIONALE_FLOOR:
+            problems.append(f"RATIONALE_TOO_SHORT: {row['path']}")
+    for shared in paths_by_rationale.values():
+        if len(shared) > 1:
+            problems.append("DUPLICATE_RATIONALE: " + ", ".join(sorted(shared)))
+    return sorted(problems)
 
 
 def _judged_named_group_rows(record: dict, count: int) -> list[dict]:

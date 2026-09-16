@@ -25,6 +25,7 @@
     "judgement_review_state",
     "read_only_proof",
     "capability_figures",
+    "demo0_scope_limitation",
     "adoption_gate",
     "rows"
   ],
@@ -142,6 +143,7 @@
     "judgement_review_state": { "const": "AGENT_AUTHORED_NOT_REVIEWED_BY_DEVELOPER" },
     "read_only_proof": { "$ref": "#/$defs/read_only_proof" },
     "capability_figures": { "$ref": "#/$defs/capability_figures" },
+    "demo0_scope_limitation": { "$ref": "#/$defs/demo0_scope_limitation" },
     "adoption_gate": { "$ref": "#/$defs/adoption_gate" },
     "rows": {
       "type": "array",
@@ -319,9 +321,14 @@
         "blocks": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["capability-figures", "read-only-proof-limits"],
+          "required": [
+            "capability-figures",
+            "demo0-scope-limitation",
+            "read-only-proof-limits"
+          ],
           "properties": {
             "capability-figures": { "type": "string", "minLength": 80 },
+            "demo0-scope-limitation": { "type": "string", "minLength": 80 },
             "read-only-proof-limits": { "type": "string", "minLength": 80 }
           }
         }
@@ -407,6 +414,65 @@
         "control_population": { "type": "integer", "minimum": 0 },
         "demo_eligible_count": { "type": "integer", "minimum": 0 },
         "support_definition": { "const": "DEMO_0_TEN_CONDITION_ELIGIBILITY" },
+        "citation": { "$ref": "#/$defs/citation" }
+      }
+    },
+    "demo0_scope_limitation": {
+      "description": "Start ruling Q8 and D20-16. DEMO-0's reconciliation covered this branch's tree only, so two of its component statuses describe this branch rather than public origin/main. The statuses themselves are deliberately NOT constrained to any value here: they are copied out of DEMO-0's own committed authority record, and an enum would be this phase typing a value it claims to have read. What is constrained are the two facts a reader must not have to take on trust -- describes and acceptance_reopened are consts, so a record asserting broader coverage, or asserting that the 2026-09-15 acceptance was re-opened, is structurally unrepresentable. demo1a_reconciliation.disclosure_statement_problems additionally refuses a statement carrying a re-opening stem or missing one of the three phrases that make it a disclosure of scope, which is a rule no schema can express.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "describes",
+        "acceptance_reopened",
+        "component_statuses",
+        "origin_main_counterparts",
+        "authority_record_citation",
+        "demo0_artifacts_byte_unchanged_check",
+        "statement"
+      ],
+      "properties": {
+        "describes": { "const": "THIS_BRANCH_TREE_ONLY" },
+        "acceptance_reopened": { "const": false },
+        "component_statuses": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": { "$ref": "#/$defs/demo0_component_status" }
+        },
+        "origin_main_counterparts": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": { "$ref": "#/$defs/demo0_origin_counterpart" }
+        },
+        "authority_record_citation": { "$ref": "#/$defs/citation" },
+        "demo0_artifacts_byte_unchanged_check": {
+          "type": "string",
+          "pattern": "^tests/[A-Za-z0-9_]+\\.py::test_[a-z0-9_]+$"
+        },
+        "statement": { "type": "string", "minLength": 80 }
+      }
+    },
+    "demo0_component_status": {
+      "description": "One component's status exactly as DEMO-0 recorded it. spec_phrase and status are open strings on purpose; see the parent's description.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["spec_item", "spec_phrase", "status"],
+      "properties": {
+        "spec_item": { "type": "integer", "minimum": 1 },
+        "spec_phrase": { "type": "string", "minLength": 1 },
+        "status": { "type": "string", "minLength": 1 }
+      }
+    },
+    "demo0_origin_counterpart": {
+      "description": "The origin/main artifact standing where DEMO-0 looked, named by the row of this record that classifies it. The citation must carry that row's own origin blob, which demo1a_reconciliation enforces at build time and tests/test_demo1a_demo0_byte_unchanged.py::test_the_scope_limitation_names_origin_main_counterparts_for_both_components asserts.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["spec_item", "path", "group", "citation"],
+      "properties": {
+        "spec_item": { "type": "integer", "minimum": 1 },
+        "path": { "type": "string", "minLength": 1 },
+        "group": { "$ref": "#/$defs/group_id" },
         "citation": { "$ref": "#/$defs/citation" }
       }
     },

@@ -516,6 +516,54 @@
     "relationship": "RECORDED_SIDE_BY_SIDE_NEVER_A_CORRECTION",
     "statement": "The onboarding inventory's supported and unsupported control counts are origin/main's own figures, and they are non-authoritative here: they were measured against an evaluator registry whose own status text reads as a draft in a candidate state on that branch, and this branch has never incorporated any of it. They also count support under a different definition from this branch's ten-condition demo eligibility, which asks a narrower question about what can actually be assessed end to end from retained evidence under held authority. Both sets of figures are recorded side by side, each under the definition that produced it, and neither is read in place of the other. This statement is agent-authored: it records no developer review, and none has taken place."
   },
+  "demo0_scope_limitation": {
+    "describes": "THIS_BRANCH_TREE_ONLY",
+    "acceptance_reopened": false,
+    "component_statuses": [
+      {
+        "spec_item": 3,
+        "spec_phrase": "onboarding/current-policy applicability",
+        "status": "folded-into-sibling"
+      },
+      {
+        "spec_item": 9,
+        "spec_phrase": "AA4 live evaluator",
+        "status": "absent"
+      }
+    ],
+    "origin_main_counterparts": [
+      {
+        "spec_item": 3,
+        "path": "src/hayes_verify/onboarding_applicability.py",
+        "group": "onboarding-module",
+        "citation": {
+          "role": "origin-dependency",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "src/hayes_verify/onboarding_applicability.py",
+          "blob": "bd1fdc666234ab6004f804c50969f885530bb81d"
+        }
+      },
+      {
+        "spec_item": 9,
+        "path": "src/hayes_verify/aa4_live_evaluator.py",
+        "group": "aa4-live-evaluator",
+        "citation": {
+          "role": "origin-dependency",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "src/hayes_verify/aa4_live_evaluator.py",
+          "blob": "42c61638c8906e20b99573ca25544918dca2489b"
+        }
+      }
+    ],
+    "authority_record_citation": {
+      "role": "branch-counterpart",
+      "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+      "path": "generated/demo/demo_0_authority_record.json",
+      "blob": "10ee4327ec2278405240166f689e5bc540a3a5a5"
+    },
+    "demo0_artifacts_byte_unchanged_check": "tests/test_demo1a_demo0_byte_unchanged.py::test_every_demo0_artifact_is_byte_unchanged_against_v3_0_and_its_literal_blob",
+    "statement": "DEMO-0's accepted reconciliation covered this branch's tree only. Its recorded status for onboarding and current-policy applicability, and its recorded status for the AA4 live evaluator, are therefore statements about this branch, and public origin/main carries a counterpart for each that the rows of this record classify in their own right. That difference in coverage is a scope limitation, not an error in DEMO-0's findings: the two records were measured over different trees, and each is sound about the tree it measured. The acceptance of 2026-09-15 is not re-opened, here or anywhere in this phase. DEMO-0's own committed artifacts are unchanged, as the named byte-unchanged check proves for each of the ten files against both the v3.0 tag and a literal blob id. This statement is agent-authored: it records no developer review, and none has taken place."
+  },
   "adoption_gate": {
     "manifest_path": "docs/demo1a/DEMO_1A_ADOPTION_MANIFEST.json",
     "entry_count": 0,

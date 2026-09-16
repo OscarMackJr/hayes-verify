@@ -24,6 +24,11 @@ technical state whose final state is computed by `derive_final_state` and by not
   `hayes_verify.demo1a_git_reader` -- it imports `subprocess` nowhere itself (D20-14).
 - It records no developer review. `judgement_review_state` is a schema const reading
   `AGENT_AUTHORED_NOT_REVIEWED_BY_DEVELOPER`, and no code path can write anything else.
+- It never re-opens or re-states DEMO-0. `build_demo0_scope_limitation` copies two component
+  statuses out of DEMO-0's own committed authority record and places each beside the origin/main
+  counterpart this record classifies, so the disclosure is about coverage rather than about
+  DEMO-0's findings; `disclosure_statement_problems` refuses a statement that reads as anything
+  else, and `describes` and `acceptance_reopened` are schema consts (start ruling Q8, D20-16).
 - It never accepts a judgement its own origin blob contradicts, a citation that does not resolve,
   or a text claiming a ruling nobody gave. `judgement_consistency_refusals` refuses a `reuse`
   judgement of a `.py` blob carrying a first-party or `subprocess` import (D20-04, D20-11),
@@ -105,8 +110,11 @@ NARRATIVE_PATH: Final[Path] = (
 # The authored blocks this module will read. A slug the narrative carries but this tuple does not
 # declare is refused rather than ignored: an unread block in a tracked narrative file reads to a
 # human exactly like a disclosure that is in force.
+DEMO0_SCOPE_NARRATIVE_SLUG: Final[str] = "demo0-scope-limitation"
+
 NARRATIVE_BLOCK_SLUGS: Final[tuple[str, ...]] = (
     "capability-figures",
+    DEMO0_SCOPE_NARRATIVE_SLUG,
     "read-only-proof-limits",
 )
 
@@ -213,6 +221,72 @@ REQUIRED_CAPABILITY_PHRASES: Final[tuple[str, ...]] = (
     "non-authoritative",
     "different definition",
 )
+
+# ---------------------------------------------------------------------------------------------
+# The DEMO-0 scope limitation (D20-16, start ruling Q8). DEMO-0 reconciled this branch's tree
+# only, so two of its component statuses describe this branch while origin/main carries a
+# counterpart for each. Nothing about either component is typed here: the statuses are read from
+# DEMO-0's own committed authority record, and the counterparts are found among the rows by group
+# and path shape. `tests/test_demo1a_demo0_byte_unchanged.py`'s
+# `test_no_scope_status_is_typed_into_the_builder` walks this module with `ast` and asserts it
+# carries neither status, neither spec phrase and neither counterpart path as a constant.
+# ---------------------------------------------------------------------------------------------
+
+DEMO0_AUTHORITY_RECORD_PATH: Final[str] = "generated/demo/demo_0_authority_record.json"
+
+# The two components whose coverage is disclosed, by DEMO-0's own spec-item numbering.
+DEMO0_SCOPE_SPEC_ITEMS: Final[tuple[int, ...]] = (3, 9)
+
+# Where each component's origin/main counterpart is found among the rows: `(group, prefix,
+# suffix)`, never a path. A literal naming either origin path would be this module asserting the
+# answer it claims to have discovered, and exactly one row must match each rule.
+DEMO0_SCOPE_COUNTERPART_RULES: Final[dict[int, tuple[str, str, str]]] = {
+    3: ("onboarding-module", "", "_applicability.py"),
+    9: ("aa4-live-evaluator", "src/", ".py"),
+}
+
+DEMO0_SCOPE_DESCRIBES: Final[str] = "THIS_BRANCH_TREE_ONLY"
+
+# The check backing the block's claim that DEMO-0's artifacts are unchanged. Resolved against the
+# test file by `::test_the_named_byte_check_is_defined`, so a rename cannot leave this record
+# citing a gate that no longer exists -- the exact failure CLAUDE.md's threat-model rule names.
+DEMO0_BYTE_UNCHANGED_CHECK: Final[str] = (
+    "tests/test_demo1a_demo0_byte_unchanged.py::"
+    "test_every_demo0_artifact_is_byte_unchanged_against_v3_0_and_its_literal_blob"
+)
+
+# The three phrases that make the statement a disclosure of scope rather than a remark.
+DISCLOSURE_REQUIRED_PHRASES: Final[tuple[str, ...]] = (
+    "this branch",
+    "scope limitation",
+    "not re-opened",
+)
+
+# Stems, matched case-insensitively at a word start, so one entry catches a whole family. The
+# hyphenated "re-opened" the statement is REQUIRED to carry does not match the unhyphenated
+# "reopen" stem -- which is precisely what lets the guard forbid the act while requiring the
+# sentence that denies it. Proven non-vacuous term by term by
+# `::test_the_disclosure_guard_fires_on_an_injected_reopening`.
+DISCLOSURE_FORBIDDEN_TERMS: Final[tuple[str, ...]] = (
+    "correct",
+    "incorrect",
+    "erroneous",
+    "wrong",
+    "invalidat",
+    "overturn",
+    "revok",
+    "retract",
+    "reopen",
+    "supersed",
+    "mistak",
+)
+_DISCLOSURE_FORBIDDEN_REGEXES: Final[tuple[re.Pattern[str], ...]] = tuple(
+    re.compile(r"\b" + re.escape(term), re.IGNORECASE)
+    for term in DISCLOSURE_FORBIDDEN_TERMS
+)
+
+DEMO0_SCOPE_STATEMENT_REOPENING_WORDED: Final[str] = "DEMO0_SCOPE_STATEMENT_REOPENING_WORDED"
+DEMO0_SCOPE_STATEMENT_MISSING_PHRASE: Final[str] = "DEMO0_SCOPE_STATEMENT_MISSING_PHRASE"
 
 # The order is the precedence order: an authority override outranks a favourable technical state.
 PRECEDENCE_ARMS: Final[tuple[str, ...]] = ("AUTHORITY_OVERRIDE", "TECHNICAL_STATE_STANDS")
@@ -878,6 +952,133 @@ def build_capability_figures(
     }
 
 
+def disclosure_statement_problems(text: str) -> list[str]:
+    """Everything wrong with the authored DEMO-0 scope-limitation statement, as sorted strings.
+
+    Two halves, the same shape as `capability_statement_problems`. A re-opening stem may not
+    appear at all: this record's position on whether the 2026-09-15 acceptance was re-opened
+    lives in the `acceptance_reopened` const, not in prose a reader skims. And the three phrases
+    that make the text a disclosure of *scope* must be present, so a statement cannot satisfy the
+    first half by saying nothing at all.
+    """
+    problems: list[str] = []
+    for term, regex in zip(
+        DISCLOSURE_FORBIDDEN_TERMS, _DISCLOSURE_FORBIDDEN_REGEXES, strict=True
+    ):
+        if regex.search(text):
+            problems.append(f"{DEMO0_SCOPE_STATEMENT_REOPENING_WORDED}: {term}")
+    lowered = text.lower()
+    for phrase in DISCLOSURE_REQUIRED_PHRASES:
+        if phrase.lower() not in lowered:
+            problems.append(f"{DEMO0_SCOPE_STATEMENT_MISSING_PHRASE}: {phrase}")
+    return sorted(problems)
+
+
+def build_demo0_scope_limitation(
+    *,
+    repository_root: Path,
+    branch_blobs: dict,
+    rows: list[dict],
+    narrative: dict,
+) -> dict:
+    """DEMO-0's two component statuses, each beside the origin/main counterpart this record
+    classifies, with what they describe and whether the acceptance was re-opened carried as consts.
+
+    The statuses come from DEMO-0's own committed authority record, read at the branch
+    measurement commit through the git reader -- never from the working-tree copy at the same
+    path, which is the rule every row already follows (D20-08). Nothing is typed: a status
+    carried here as a literal would agree with DEMO-0's record only until that record said
+    something else, and then it would disagree silently.
+
+    Each counterpart is found among the rows by group and path shape. Exactly one row must match
+    each rule; anything else raises `DEMO0_SCOPE_COUNTERPART_UNRESOLVED` rather than disclosing a
+    counterpart that may not be the one meant.
+    """
+    root = Path(repository_root)
+    blob = _cited_blob(branch_blobs.get(DEMO0_AUTHORITY_RECORD_PATH))
+    if blob is None:
+        raise ReconciliationRefusedError(
+            f"DEMO0_SCOPE_SOURCE_ABSENT: "
+            f"{BRANCH_MEASUREMENT_COMMIT}:{DEMO0_AUTHORITY_RECORD_PATH}"
+        )
+    inventory = _json_blob(blob, repository_root=root).get("component_inventory")
+    if not isinstance(inventory, list):
+        raise ReconciliationRefusedError(
+            f"DEMO0_SCOPE_INVENTORY_UNREADABLE: {DEMO0_AUTHORITY_RECORD_PATH}"
+        )
+    by_item = {
+        component["spec_item"]: component
+        for component in inventory
+        if isinstance(component, dict) and isinstance(component.get("spec_item"), int)
+    }
+
+    component_statuses: list[dict] = []
+    for spec_item in DEMO0_SCOPE_SPEC_ITEMS:
+        component = by_item.get(spec_item)
+        if component is None:
+            raise ReconciliationRefusedError(
+                f"DEMO0_SCOPE_COMPONENT_UNRESOLVED: spec item {spec_item}"
+            )
+        phrase = component.get("spec_phrase")
+        status = component.get("status")
+        if not isinstance(phrase, str) or not phrase.strip():
+            raise ReconciliationRefusedError(
+                f"DEMO0_SCOPE_PHRASE_UNREADABLE: spec item {spec_item}"
+            )
+        if not isinstance(status, str) or not status.strip():
+            raise ReconciliationRefusedError(
+                f"DEMO0_SCOPE_STATUS_UNREADABLE: spec item {spec_item}"
+            )
+        component_statuses.append(
+            {"spec_item": spec_item, "spec_phrase": phrase, "status": status}
+        )
+
+    counterparts: list[dict] = []
+    for spec_item in DEMO0_SCOPE_SPEC_ITEMS:
+        group, prefix, suffix = DEMO0_SCOPE_COUNTERPART_RULES[spec_item]
+        matched = [
+            row
+            for row in rows
+            if row["group"] == group
+            and row["path"].startswith(prefix)
+            and row["path"].endswith(suffix)
+        ]
+        if len(matched) != 1:
+            raise ReconciliationRefusedError(
+                f"DEMO0_SCOPE_COUNTERPART_UNRESOLVED: spec item {spec_item} matched "
+                f"{len(matched)} rows"
+            )
+        row = matched[0]
+        counterparts.append(
+            {
+                "spec_item": spec_item,
+                "path": row["path"],
+                "group": row["group"],
+                "citation": {
+                    "role": "origin-dependency",
+                    "commit": ORIGIN_MAIN_COMMIT,
+                    "path": row["path"],
+                    "blob": row["origin_blob"],
+                },
+            }
+        )
+
+    return {
+        "describes": DEMO0_SCOPE_DESCRIBES,
+        "acceptance_reopened": False,
+        "component_statuses": component_statuses,
+        "origin_main_counterparts": counterparts,
+        "authority_record_citation": {
+            "role": "branch-counterpart",
+            "commit": BRANCH_MEASUREMENT_COMMIT,
+            "path": DEMO0_AUTHORITY_RECORD_PATH,
+            "blob": blob,
+        },
+        "demo0_artifacts_byte_unchanged_check": DEMO0_BYTE_UNCHANGED_CHECK,
+        "statement": narrative[DEMO0_SCOPE_NARRATIVE_SLUG],
+    }
+
+
 def build_adoption_gate(*, repository_root: Path, rows: list[dict]) -> dict:
     """RECON-03's adoption gate, run over this repository at build time.
 
@@ -1039,6 +1240,15 @@ def build_record(
         branch_blobs=branch_blobs,
         narrative=narrative,
     )
+    # RECON-04's disclosure half. Built from the rows, so the origin/main counterparts it names
+    # are the very rows this record classifies rather than a second, independent lookup that
+    # could name different bytes.
+    demo0_scope_limitation = build_demo0_scope_limitation(
+        repository_root=repository_root,
+        branch_blobs=branch_blobs,
+        rows=rows,
+        narrative=narrative,
+    )
     adoption_gate = build_adoption_gate(repository_root=repository_root, rows=rows)
 
     unjudged = sorted(row["path"] for row in rows if row["judgement"] is None)
@@ -1072,6 +1282,7 @@ def build_record(
         "judgement_review_state": "AGENT_AUTHORED_NOT_REVIEWED_BY_DEVELOPER",
         "read_only_proof": read_only_proof,
         "capability_figures": capability_figures,
+        "demo0_scope_limitation": demo0_scope_limitation,
         "adoption_gate": adoption_gate,
         "rows": rows,
     }
@@ -1297,6 +1508,13 @@ def _check_record(
     if statement_problems:
         raise ReconciliationInvalidError(
             f"CAPABILITY_STATEMENT_PROBLEM: {statement_problems[0]}"
+        )
+    disclosure_problems = disclosure_statement_problems(
+        record["demo0_scope_limitation"]["statement"]
+    )
+    if disclosure_problems:
+        raise ReconciliationInvalidError(
+            f"DEMO0_SCOPE_STATEMENT_PROBLEM: {disclosure_problems[0]}"
         )
     gate_problems = record["adoption_gate"]["problems"]
     if gate_problems:

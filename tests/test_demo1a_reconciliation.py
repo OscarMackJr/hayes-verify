@@ -639,3 +639,335 @@ def test_the_demo1a_modules_do_not_perturb_phase_fifteen_component_discovery() -
         assert list(live_component["discovered_paths"]) == list(
             recorded_component["discovered_paths"]
         ), (spec_item, live_component["discovered_paths"])
+
+
+# =============================================================================================
+# Plan 20-02 Task 1: consistency refusals, citation resolution, the authority-blocked function
+# and the ruling-claim guard (D20-04, D20-05, D20-07, D20-11, T-20-14, T-20-17..T-20-19).
+#
+# Pre-registered by the planner on 2026-09-15 from the origin blobs, parsed with `ast`, and not
+# re-derived here: the first path below carries a first-party import, the second calls
+# `subprocess`, and the third carries neither.
+# =============================================================================================
+
+FIRST_PARTY_REUSE_PATH: Final[str] = "tests/test_aa4_live_evaluator.py"
+SUBPROCESS_REUSE_PATH: Final[str] = "src/hayes_verify/onboarding_checkout.py"
+NEITHER_IMPORT_PATH: Final[str] = "src/hayes_verify/evaluator_registry.py"
+
+RUNTIME_BINDING_CONTRACT_PATH: Final[str] = (
+    "contracts/authorities/aa4/"
+    "ems_aa4_runtime_binding_and_governed_result_contract_1.0.0.json"
+)
+ISSUED_002_PATH: Final[str] = (
+    "contracts/authorities/aa4/aa4_d7_one_run_execution_authorization_issued_002.json"
+)
+V1_10_REGISTRY_PATH: Final[str] = "registry/wave2d_evaluator_registry_v1_10.json"
+
+# Measured 2026-09-15 from the committed record: the rows whose own JSON carries status text.
+ROWS_WITH_ORIGIN_STATUS_FIELDS: Final[int] = 42
+PINNED_ORIGIN_STATUS_FIELDS: Final[dict] = {
+    ISSUED_002_PATH: {"status": "ISSUED_ACTIVE_NOT_CONSUMED"},
+    V1_10_REGISTRY_PATH: {"status": "DRAFT", "registry_state": "CANDIDATE_FROZEN"},
+    RUNTIME_BINDING_CONTRACT_PATH: {"status": "PUBLISHED"},
+}
+
+RULING_CLAIM_PHRASES: Final[tuple[str, ...]] = (
+    "approved by the developer",
+    "the developer reviewed this",
+    "signed-off",
+    "ruled acceptable",
+)
+
+
+@pytest.fixture(scope="module")
+def blob_maps() -> dict:
+    """The two pinned commits' blob maps, walked once for the whole module."""
+    return m.pinned_blob_maps(repository_root=REPO_ROOT)
+
+
+def _origin_blob(record: dict, path: str) -> str:
+    return next(row for row in record["rows"] if row["path"] == path)["origin_blob"]
+
+
+def _reuse_judgement(path: str, blob: str, *, depends: bool = False) -> dict:
+    """A schema-valid `reuse` judgement for one path, used only to drive the derivations and the
+    refusals -- never to state anything about the artifact."""
+    return {
+        "path": path,
+        "technical_state": "reuse",
+        "rationale": "A rationale long enough to satisfy the schema's forty-character floor.",
+        "charter_clause": "deterministic-collectors-and-evaluators",
+        "charter_relation": "serves",
+        "depends_on_unheld_authority": depends,
+        "authority_dependency_reason": (
+            "The judged use needs an authority this branch does not hold." if depends else None
+        ),
+        "citations": [
+            {
+                "role": "classified-artifact",
+                "commit": ORIGIN_MAIN_COMMIT,
+                "path": path,
+                "blob": blob,
+            }
+        ],
+    }
+
+
+def _slice_dir(tmp_path: Path, name: str, judgements: list[dict]) -> Path:
+    """A judgements directory under `tmp_path` holding exactly one slice, so the output of a
+    later write in the same `tmp_path` can never be read back as a judgement."""
+    directory = tmp_path / "slices"
+    directory.mkdir(exist_ok=True)
+    _write_slice(directory, name, judgements)
+    return directory
+
+
+# ---------------------------------------------------------------------------------------------
+# Mechanical import facts and the consistency refusals (D20-04, D20-11, T-20-17)
+# ---------------------------------------------------------------------------------------------
+
+
+def test_import_facts_read_absolute_relative_and_function_local_imports() -> None:
+    for source in (
+        b"from hayes_verify.x import y\n",
+        b"import hayes_verify\n",
+        b"from . import z\n",
+    ):
+        assert m.python_import_facts(source) == {"first_party": True, "subprocess": False}, source
+
+    nested = b"def go():\n    import subprocess\n    return subprocess\n"
+    assert m.python_import_facts(nested) == {"first_party": False, "subprocess": True}
+    assert m.python_import_facts(b"from subprocess import run\n") == {
+        "first_party": False,
+        "subprocess": True,
+    }
+    assert m.python_import_facts(b"import json\n") == {
+        "first_party": False,
+        "subprocess": False,
+    }
+    with pytest.raises(m.ReconciliationRefusedError, match="ORIGIN_PYTHON_UNPARSEABLE"):
+        m.python_import_facts(b"def (:\n")
+
+
+def test_reuse_is_refused_for_code_with_a_first_party_import(fresh_record, tmp_path) -> None:
+    """D20-11: an adopted copy lands at a new `demo1a_` path, so a first-party import must be
+    rewritten -- and D20-04 counts an import rewrite as an edit, which rules out `reuse`."""
+    blob = _origin_blob(fresh_record, FIRST_PARTY_REUSE_PATH)
+    directory = _slice_dir(
+        tmp_path, "first-party", [_reuse_judgement(FIRST_PARTY_REUSE_PATH, blob)]
+    )
+    with pytest.raises(m.ReconciliationRefusedError) as excinfo:
+        m.build_record(repository_root=REPO_ROOT, judgements_dir=directory)
+    assert "REUSE_REQUIRES_IMPORT_REWRITE" in str(excinfo.value)
+    assert FIRST_PARTY_REUSE_PATH in str(excinfo.value)
+
+
+def test_reuse_is_refused_for_code_that_imports_subprocess(fresh_record, tmp_path) -> None:
+    """D20-04's own example: removing a `subprocess` call is scoping work, which is `adapt`."""
+    blob = _origin_blob(fresh_record, SUBPROCESS_REUSE_PATH)
+    directory = _slice_dir(
+        tmp_path, "subprocess", [_reuse_judgement(SUBPROCESS_REUSE_PATH, blob)]
+    )
+    with pytest.raises(m.ReconciliationRefusedError) as excinfo:
+        m.build_record(repository_root=REPO_ROOT, judgements_dir=directory)
+    assert "REUSE_WITH_SUBPROCESS_IMPORT" in str(excinfo.value)
+    assert SUBPROCESS_REUSE_PATH in str(excinfo.value)
+
+
+def test_reuse_stays_available_for_code_with_neither_import(fresh_record, tmp_path) -> None:
+    """The non-vacuity leg: the refusals above must not be refusing every `reuse` judgement."""
+    blob = _origin_blob(fresh_record, NEITHER_IMPORT_PATH)
+    directory = _slice_dir(tmp_path, "neither", [_reuse_judgement(NEITHER_IMPORT_PATH, blob)])
+    record = m.build_record(repository_root=REPO_ROOT, judgements_dir=directory)
+    row = next(r for r in record["rows"] if r["path"] == NEITHER_IMPORT_PATH)
+    assert row["authority_basis"] == m.NONE_BY_RULE
+    assert row["outcome"] == {
+        "authority_blocked": False,
+        "final_state": "reuse",
+        "precedence_arm": "TECHNICAL_STATE_STANDS",
+    }
+
+
+# ---------------------------------------------------------------------------------------------
+# Citation resolution (D20-07, T-20-18)
+# ---------------------------------------------------------------------------------------------
+
+
+def test_every_citation_resolves_to_its_recorded_blob(committed_record, blob_maps) -> None:
+    assert committed_record is not None, (
+        f"the committed record is absent at {m.RECORD_PATH} -- it has not been written yet"
+    )
+    assert m.citation_resolution_problems(committed_record, blob_maps=blob_maps) == []
+
+
+def test_a_citation_with_a_wrong_blob_is_refused(fresh_record, population, tmp_path) -> None:
+    judgement = _reuse_judgement(
+        FIRST_PARTY_REUSE_PATH, _origin_blob(fresh_record, FIRST_PARTY_REUSE_PATH)
+    )
+    # `adapt`, so the first-party import refusal above cannot be what makes this one refuse.
+    judgement["technical_state"] = "adapt"
+    judgement["citations"].append(
+        {
+            "role": "origin-dependency",
+            "commit": ORIGIN_MAIN_COMMIT,
+            "path": NEITHER_IMPORT_PATH,
+            "blob": "0" * 40,
+        }
+    )
+    directory = _slice_dir(tmp_path, "wrong-blob", [judgement])
+    record = m.build_record(repository_root=REPO_ROOT, judgements_dir=directory)
+    output = tmp_path / "refused.json"
+    with pytest.raises(m.ReconciliationInvalidError, match="CITATION_BLOB_MISMATCH"):
+        m.write_record(
+            record, output_path=output, population=population, repository_root=REPO_ROOT
+        )
+    assert not output.exists()
+    assert not output.with_name(output.name + ".tmp").exists()
+
+
+def test_every_judgement_cites_its_own_origin_blob(committed_record) -> None:
+    assert committed_record is not None, (
+        f"the committed record is absent at {m.RECORD_PATH} -- it has not been written yet"
+    )
+    judged = [row for row in committed_record["rows"] if row["judgement"] is not None]
+    assert judged, "no judged row, so this sweep would pass vacuously"
+    for row in judged:
+        expected = {
+            "role": "classified-artifact",
+            "commit": ORIGIN_MAIN_COMMIT,
+            "path": row["path"],
+            "blob": row["origin_blob"],
+        }
+        assert expected in row["judgement"]["citations"], row["path"]
+
+
+# ---------------------------------------------------------------------------------------------
+# The authority override (D20-05, T-20-14)
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_authority_blocked_function_reads_both_inputs() -> None:
+    no_dependency = {"depends_on_unheld_authority": False}
+    dependency = {"depends_on_unheld_authority": True}
+    assert m.derive_authority_blocked("ORIGIN_MAIN_AUTHORITY_RECORD", no_dependency) is True
+    assert m.derive_authority_blocked(m.NONE_BY_RULE, dependency) is True
+    assert m.derive_authority_blocked(m.NONE_BY_RULE, no_dependency) is False
+
+
+def test_the_authority_override_outranks_reuse_and_adapt() -> None:
+    for state in ("reuse", "adapt"):
+        assert m.derive_final_state(state, True) == {
+            "final_state": m.BLOCKED_PENDING_AUTHORITY,
+            "precedence_arm": "AUTHORITY_OVERRIDE",
+        }, state
+        assert m.derive_final_state(state, False) == {
+            "final_state": state,
+            "precedence_arm": "TECHNICAL_STATE_STANDS",
+        }, state
+
+
+def test_blocked_authority_never_hides_reference_only_or_not_relevant() -> None:
+    """A blocked authority record can still be cited as a design reference (D20-05)."""
+    for state in ("reference-only", "not-relevant"):
+        for blocked in (True, False):
+            assert m.derive_final_state(state, blocked) == {
+                "final_state": state,
+                "precedence_arm": "TECHNICAL_STATE_STANDS",
+            }, (state, blocked)
+
+
+def test_every_origin_main_authority_record_is_blocked_whatever_its_status_text(
+    fresh_record, tmp_path
+) -> None:
+    """The live case D20-05 settles: this contract reads `PUBLISHED` on origin/main, which is not
+    authority this branch holds. A `reuse` judgement of it still computes blocked."""
+    row = next(r for r in fresh_record["rows"] if r["path"] == RUNTIME_BINDING_CONTRACT_PATH)
+    assert row["origin_status_fields"] == {"status": "PUBLISHED"}
+    directory = _slice_dir(
+        tmp_path,
+        "published-contract",
+        [_reuse_judgement(RUNTIME_BINDING_CONTRACT_PATH, row["origin_blob"])],
+    )
+    record = m.build_record(repository_root=REPO_ROOT, judgements_dir=directory)
+    judged = next(r for r in record["rows"] if r["path"] == RUNTIME_BINDING_CONTRACT_PATH)
+    assert judged["authority_basis"] == "ORIGIN_MAIN_AUTHORITY_RECORD"
+    assert judged["origin_status_authority"] == "NON_AUTHORITATIVE"
+    assert judged["outcome"] == {
+        "authority_blocked": True,
+        "final_state": m.BLOCKED_PENDING_AUTHORITY,
+        "precedence_arm": "AUTHORITY_OVERRIDE",
+    }
+
+
+def test_a_judged_dependency_on_unheld_authority_blocks_reuse(fresh_record, tmp_path) -> None:
+    """The second authority input, on a path whose own basis is `NONE_BY_RULE` -- so only the
+    judgement's declared dependency can be what blocks it."""
+    blob = _origin_blob(fresh_record, NEITHER_IMPORT_PATH)
+    directory = _slice_dir(
+        tmp_path, "declared-dependency", [_reuse_judgement(NEITHER_IMPORT_PATH, blob, depends=True)]
+    )
+    record = m.build_record(repository_root=REPO_ROOT, judgements_dir=directory)
+    row = next(r for r in record["rows"] if r["path"] == NEITHER_IMPORT_PATH)
+    assert row["authority_basis"] == m.NONE_BY_RULE
+    assert row["outcome"] == {
+        "authority_blocked": True,
+        "final_state": m.BLOCKED_PENDING_AUTHORITY,
+        "precedence_arm": "AUTHORITY_OVERRIDE",
+    }
+
+
+def test_origin_status_text_is_recorded_verbatim_and_labelled_non_authoritative(
+    fresh_record,
+) -> None:
+    """T-20-14: an artifact's self-described status is recorded as the artifact's own text and
+    never read as authority this branch holds."""
+    carrying = [row for row in fresh_record["rows"] if row["origin_status_fields"]]
+    assert len(carrying) == ROWS_WITH_ORIGIN_STATUS_FIELDS
+    for row in carrying:
+        assert row["origin_status_authority"] == "NON_AUTHORITATIVE", row["path"]
+        assert row["authority_basis"] != m.NONE_BY_RULE, row["path"]
+    by_path = {row["path"]: row["origin_status_fields"] for row in carrying}
+    for path, expected in PINNED_ORIGIN_STATUS_FIELDS.items():
+        assert by_path[path] == expected, path
+
+
+# ---------------------------------------------------------------------------------------------
+# No agent-authored text may claim a developer ruling (CLAUDE.md, T-20-19)
+# ---------------------------------------------------------------------------------------------
+
+
+def test_no_judgement_text_claims_a_developer_ruling(fresh_record, committed_record) -> None:
+    assert committed_record is not None, (
+        f"the committed record is absent at {m.RECORD_PATH} -- it has not been written yet"
+    )
+    assert m.ruling_claim_hits(fresh_record) == []
+    assert m.ruling_claim_hits(committed_record) == []
+
+
+@pytest.mark.parametrize("phrase", RULING_CLAIM_PHRASES)
+@pytest.mark.parametrize("field", ["rationale", "authority_dependency_reason"])
+def test_the_ruling_claim_sweep_fires_on_an_injected_claim(
+    fresh_record, phrase: str, field: str
+) -> None:
+    """The non-vacuity leg. A sweep never observed firing proves nothing about a clean result."""
+    record = copy.deepcopy(fresh_record)
+    row = next(r for r in record["rows"] if r["judgement"] is not None)
+    row["judgement"][field] = f"Prefix text. {phrase}. Suffix text."
+    hits = m.ruling_claim_hits(record)
+    assert hits, (phrase, field)
+    assert all(hit.startswith(f"{row['path']}: {field}: ") for hit in hits), hits
+
+
+def test_the_writer_refuses_a_record_carrying_a_ruling_claim(
+    fresh_record, population, tmp_path
+) -> None:
+    record = copy.deepcopy(fresh_record)
+    row = next(r for r in record["rows"] if r["judgement"] is not None)
+    row["judgement"]["rationale"] += " This was approved by the developer."
+    output = tmp_path / "refused.json"
+    with pytest.raises(m.ReconciliationInvalidError, match="RULING_CLAIM_IN_RECORD"):
+        m.write_record(
+            record, output_path=output, population=population, repository_root=REPO_ROOT
+        )
+    assert not output.exists()
+    assert not output.with_name(output.name + ".tmp").exists()

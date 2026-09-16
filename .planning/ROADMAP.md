@@ -987,6 +987,47 @@ no dependency within v4.0 itself)
      every committed DEMO-0 artifact under `generated/demo/` and `docs/demo/` is byte-unchanged.
 **Plans**: 10 plans (20-01..20-10), one per wave, waves 1-10 sequential
 
+Plans:
+**Wave 1**
+
+- [x] 20-01-PLAN.md -- Tracer: the four-verb read-only git reader, the 289-row population with its derived presence class, group and authority basis, and the first schema-validated record (wave 1)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [x] 20-02-PLAN.md -- Unfakeable derived judgements: schema-required judged fields, the mutation-proven authority override, the M20-01..M20-16 ledger, and the five-state amendment to RECON-01 (wave 2)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [x] 20-03-PLAN.md -- RECON-02's three independent read-only evidence layers, each with an observed RED control, the written statement of what they cannot prove, and the T-1-28 interpreter sweep over every Phase 20 document (wave 3)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [x] 20-04-PLAN.md -- RECON-03's adoption gate, empty and enforced by a named provenance test, and origin's 46/34 capability figures recorded beside DEMO-0's 0 of 80 as non-authoritative (wave 4)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+
+- [x] 20-05-PLAN.md -- RECON-04's byte-unchanged pin over the ten committed DEMO-0 artifacts, the single-branch scope disclosure that re-opens nothing, and the markdown render Phase 21 will read (wave 5)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+
+- [x] 20-06-PLAN.md -- The 33 WS1-WS10 onboarding rows judged: 11 modules and 22 tests, schemas and fixtures (wave 6)
+
+**Wave 7** *(blocked on Wave 6 completion)*
+
+- [x] 20-07-PLAN.md -- The 30 evaluator rows judged: 14 registry and family code rows and 16 registry, publication, allowlist and rules rows (wave 7)
+
+**Wave 8** *(blocked on Wave 7 completion)*
+
+- [x] 20-08-PLAN.md -- The 36 AA4 authority rows judged, with issued_002's stale ISSUED_ACTIVE_NOT_CONSUMED text recorded verbatim and labelled non-authoritative beside the governing expired record (wave 8)
+
+**Wave 9** *(blocked on Wave 8 completion)*
+
+- [x] 20-09-PLAN.md -- The 63 collision-core and origin-script rows judged: 34 other and 29 scripts, every row read from its origin blob rather than its working-tree twin (wave 9)
+
+**Wave 10** *(blocked on Wave 9 completion)*
+
+- [x] 20-10-PLAN.md -- The 125 generated-output rows judged, taking the record to 289 judged and record_status COMPLETE, plus the phase close measurements (wave 10)
+
 ### Phase 21: Contracts & the Contracts Review Gate
 **Goal**: The target-contract, supported-control-profile and assessment-package schemas -- including
 the four hard result rules -- are written, every open contract decision is resolved rather than

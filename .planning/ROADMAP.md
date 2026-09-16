@@ -985,7 +985,7 @@ no dependency within v4.0 itself)
      non-authoritative, beside DEMO-0's 0 of 80 and never as a correction of it.
   4. The reconciliation record discloses DEMO-0's single-branch scope limitation, and a check proves
      every committed DEMO-0 artifact under `generated/demo/` and `docs/demo/` is byte-unchanged.
-**Plans**: 10 plans (20-01..20-10), one per wave, waves 1-10 sequential
+**Plans**: 16 plans (20-01..20-16) -- 10 original, one per wave, waves 1-10 sequential; 6 gap-closure added 2026-09-16 under D20-19, waves 11-16 sequential
 
 Plans:
 **Wave 1**
@@ -1027,6 +1027,30 @@ Plans:
 **Wave 10** *(blocked on Wave 9 completion)*
 
 - [x] 20-10-PLAN.md -- The 125 generated-output rows judged, taking the record to 289 judged and record_status COMPLETE, plus the phase close measurements (wave 10)
+
+**Wave 11** *(blocked on Wave 10 completion)*
+
+- [ ] 20-11-PLAN.md -- Close T-20-19 (high, blocking) and CR-02 by widening `ruling_claim_hits` to the three authored narrative statements, and bring the register row level with the check (wave 11)
+
+**Wave 12** *(blocked on Wave 11 completion)*
+
+- [ ] 20-12-PLAN.md -- Close T-20-38 (high, blocking) and WR-04 by widening the adoption byte-copy scan beyond the four `demo1a_` globs, exempting the population paths carrying protected untracked twins; opens with a blocking human decision checkpoint (wave 12)
+
+**Wave 13** *(blocked on Wave 12 completion)*
+
+- [ ] 20-13-PLAN.md -- Close CR-01 by wiring `repository_root_confirmed` up rather than documenting it away, and register the caller-supplied repository root U-01, with WR-02 and IN-05 (wave 13)
+
+**Wave 14** *(blocked on Wave 13 completion)*
+
+- [ ] 20-14-PLAN.md -- Close the 140-row sampling hole with one individuality check reaching all 289 rows -- T-20-95 and T-20-87 -- and pin `final_state_counts` to literals, F-7 (wave 14)
+
+**Wave 15** *(blocked on Wave 14 completion)*
+
+- [ ] 20-15-PLAN.md -- Register and close the two unregistered fail-opens U-02 and U-03 as refusals rather than pins, with WR-05, WR-06 and IN-08 (wave 15)
+
+**Wave 16** *(blocked on Wave 15 completion)*
+
+- [ ] 20-16-PLAN.md -- Correct every claim that outran its control: the 16-vs-11 mutation overclaim T-20-13/F-3, T-20-24's stale citation at its source, and the five map rows citing an unrunnable one-liner, F-2 and F-5, with IN-01 and IN-06 (wave 16)
 
 ### Phase 21: Contracts & the Contracts Review Gate
 **Goal**: The target-contract, supported-control-profile and assessment-package schemas -- including
@@ -1219,7 +1243,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 17. Execution Path & External Target Reconciliation | v3.0 | 6/6 | Complete | 2026-09-12 |
 | 18. AA4 Reuse & Runtime Gap Classification | v3.0 | 9/9 | Complete | 2026-09-13 |
 | 19. Outputs, Tooling Guarantees & the Terminal Gate | v3.0 | 13/13 | Complete | 2026-09-15 |
-| 20. Read-Only Reconciliation of origin/main | v4.0 | 0/TBD | Not started | - |
+| 20. Read-Only Reconciliation of origin/main | v4.0 | 10/16 | In progress | - |
 | 21. Contracts & the Contracts Review Gate | v4.0 | 0/TBD | Not started | - |
 | 22. EMS Classification & Applicability Resolution | v4.0 | 0/TBD | Not started | - |
 | 23. Supported-Control Profile & Its Approval Gate | v4.0 | 0/TBD | Not started | - |

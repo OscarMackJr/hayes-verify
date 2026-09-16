@@ -1613,3 +1613,227 @@ def test_the_collision_phrasing_check_skips_absent_and_tracked_same_rows(fresh_r
     assert collision_phrasing_problems(record) == [
         f"COLLISION_RATIONALE_DESCRIBES_BRANCH_FILE: {collision['path']}: our copy"
     ]
+
+
+# ---------------------------------------------------------------------------------------------
+# Completion and the close record (plan 20-10; T-20-90, T-20-91, T-20-92, T-20-96)
+# ---------------------------------------------------------------------------------------------
+
+CLOSE_MEASUREMENTS_PATH: Final[Path] = (
+    REPO_ROOT
+    / ".planning"
+    / "phases"
+    / "20-read-only-reconciliation-of-origin-main"
+    / "20-CLOSE-MEASUREMENTS.md"
+)
+
+# The nine root figures section A must carry, each compared against the committed record.
+SECTION_A_KEYS: Final[tuple[str, ...]] = (
+    "population_count",
+    "change_counts",
+    "presence_class_counts",
+    "group_counts",
+    "authority_basis_counts",
+    "final_state_counts",
+    "judged_count",
+    "record_status",
+    "judgement_review_state",
+)
+
+_SECTION_A_LINE: Final[re.Pattern[str]] = re.compile(r"^([a-z_]+): (.+)$")
+
+
+def completion_problems(record: dict) -> list[str]:
+    """Every population path left unjudged, and every root count that does not tally its rows.
+
+    Returns `UNJUDGED_PATH: <path>` for each row carrying no judgement, and
+    `COUNT_MISMATCH: <field>` for each root field whose value disagrees with the rows it
+    summarises. Test-local, for the reason `named_group_rationale_problems` and
+    `collision_phrasing_problems` are: this is a property of the committed artifact, and it has
+    to be computable from the record alone rather than by re-running the derivation that wrote
+    it -- a check that recomputed the counts from the builder would agree with itself.
+    """
+    rows = record.get("rows", [])
+    problems = [f"UNJUDGED_PATH: {row['path']}" for row in rows if row.get("judgement") is None]
+    judged = [row for row in rows if row.get("judgement") is not None]
+    unjudged = sorted(row["path"] for row in rows if row.get("judgement") is None)
+    if record.get("judged_count") != len(judged):
+        problems.append("COUNT_MISMATCH: judged_count")
+    if record.get("population_count") != len(rows):
+        problems.append("COUNT_MISMATCH: population_count")
+    if sorted(record.get("unjudged_paths", [])) != unjudged:
+        problems.append("COUNT_MISMATCH: unjudged_paths")
+    if sum(record.get("final_state_counts", {}).values()) != len(judged):
+        problems.append("COUNT_MISMATCH: final_state_counts")
+    for field in ("change_counts", "presence_class_counts", "group_counts"):
+        if sum(record.get(field, {}).values()) != len(rows):
+            problems.append(f"COUNT_MISMATCH: {field}")
+    return sorted(problems)
+
+
+def test_the_committed_record_is_complete_with_every_population_path_judged(
+    committed_record,
+) -> None:
+    """The phase's terminal pin: 289 rows, 289 judged, nothing unjudged, status COMPLETE.
+
+    `judgement_review_state` is asserted in the same test deliberately. COMPLETE is a statement
+    about how much judging was done and never about whether a developer has looked at any of it,
+    and those two are easiest to conflate at exactly the moment the record completes.
+    """
+    assert committed_record is not None, (
+        f"the committed record is absent at {m.RECORD_PATH} -- it has not been written yet"
+    )
+    assert len(committed_record["rows"]) == POPULATION_COUNT
+    assert committed_record["judged_count"] == POPULATION_COUNT
+    assert committed_record["unjudged_paths"] == []
+    assert committed_record["record_status"] == "COMPLETE"
+    assert (
+        committed_record["judgement_review_state"] == "AGENT_AUTHORED_NOT_REVIEWED_BY_DEVELOPER"
+    )
+    assert completion_problems(committed_record) == []
+
+
+def _unjudge_one_row(record: dict) -> dict:
+    """Strip the judgement from one row of a deepcopy, leaving every root count and the status.
+
+    Every row of a complete record is judged, so taking the first selects on no property at all
+    here -- which is the condition 20-06 and 20-09 required before any control picks a row by
+    position, and it is asserted rather than assumed. The mutation deliberately leaves
+    `record_status`, `judged_count` and `unjudged_paths` alone: a record that repaired its own
+    counts would not be the record these checks exist to catch.
+    """
+    rows = record["rows"]
+    assert all(row["judgement"] is not None for row in rows), (
+        "a row is already unjudged, so this mutation would not be the only contradiction"
+    )
+    row = rows[0]
+    row["judgement"] = None
+    row["outcome"] = None
+    return row
+
+
+def test_the_completion_check_fires_on_a_removed_judgement(fresh_record) -> None:
+    """Non-vacuity for T-20-90: a path dropped from the judged set is reported by its own path,
+    and every count that drop falsifies is reported by name."""
+    record = copy.deepcopy(fresh_record)
+    row = _unjudge_one_row(record)
+    assert record["record_status"] == "COMPLETE"
+    assert completion_problems(record) == [
+        "COUNT_MISMATCH: final_state_counts",
+        "COUNT_MISMATCH: judged_count",
+        "COUNT_MISMATCH: unjudged_paths",
+        f"UNJUDGED_PATH: {row['path']}",
+    ]
+
+
+def test_every_final_state_count_is_a_declared_state_and_sums_to_the_population(
+    committed_record,
+) -> None:
+    """T-20-92. A count over an undeclared state, or one that does not sum to the population,
+    is a tally of something other than the rows."""
+    assert committed_record is not None, (
+        f"the committed record is absent at {m.RECORD_PATH} -- it has not been written yet"
+    )
+    final_counts = committed_record["final_state_counts"]
+    undeclared = sorted(set(final_counts) - set(m.FINAL_STATES))
+    assert undeclared == [], undeclared
+    assert sum(final_counts.values()) == POPULATION_COUNT
+    presence = committed_record["presence_class_counts"]
+    assert sorted(set(presence) - set(m.PRESENCE_CLASSES)) == []
+    assert sum(presence.values()) == POPULATION_COUNT
+
+
+def test_the_writer_refuses_a_complete_record_with_an_unjudged_row(
+    fresh_record, population, tmp_path
+) -> None:
+    """T-20-91 at the writer rather than at the schema.
+
+    The schema conditional catches a `COMPLETE` record whose `unjudged_paths` is populated. It
+    cannot catch a row that loses its judgement while every root field still says nothing is
+    missing, because each field is individually valid; only the semantic check sees that the
+    fields and the rows no longer describe the same record.
+    """
+    record = copy.deepcopy(fresh_record)
+    _unjudge_one_row(record)
+    output = tmp_path / "refused.json"
+    with pytest.raises(m.ReconciliationInvalidError):
+        m.write_record(record, output_path=output, population=population)
+    assert not output.exists()
+    assert not output.with_name(output.name + ".tmp").exists()
+
+
+def close_measurements_section_a(text: str) -> dict:
+    """Section A's figures, parsed from its `key: value` lines, each value read as JSON.
+
+    Reading the value as JSON rather than as a string is what makes the comparison meaningful:
+    a figure is compared as the value it denotes, so reordered mapping keys agree and a changed
+    digit does not.
+    """
+    lines = text.splitlines()
+    headings = [index for index, line in enumerate(lines) if line.startswith("## A.")]
+    assert headings, "20-CLOSE-MEASUREMENTS.md carries no section A heading"
+    body = lines[headings[0] + 1 :]
+    following = [index for index, line in enumerate(body) if line.startswith("## ")]
+    if following:
+        body = body[: following[0]]
+    figures: dict = {}
+    for line in body:
+        match = _SECTION_A_LINE.match(line.strip())
+        if match is None or match.group(1) not in SECTION_A_KEYS:
+            continue
+        figures[match.group(1)] = json.loads(match.group(2))
+    return figures
+
+
+def section_a_problems(record: dict, figures: dict) -> list[str]:
+    """Every section A figure missing from the close record, and every one that differs."""
+    problems: list[str] = []
+    for key in SECTION_A_KEYS:
+        if key not in figures:
+            problems.append(f"SECTION_A_MISSING: {key}")
+        elif figures[key] != record[key]:
+            problems.append(f"SECTION_A_DIFFERS: {key}")
+    return sorted(problems)
+
+
+def test_the_close_measurements_section_a_matches_the_record(committed_record) -> None:
+    """The mutation-ledger parsing precedent applied to the close record: section A is parsed and
+    every figure compared with the committed record, so a retyped figure cannot stand."""
+    assert committed_record is not None, (
+        f"the committed record is absent at {m.RECORD_PATH} -- it has not been written yet"
+    )
+    assert CLOSE_MEASUREMENTS_PATH.is_file(), (
+        f"the close measurements are absent at {CLOSE_MEASUREMENTS_PATH}"
+    )
+    figures = close_measurements_section_a(
+        CLOSE_MEASUREMENTS_PATH.read_text(encoding="utf-8")
+    )
+    assert section_a_problems(committed_record, figures) == []
+
+
+def test_the_close_measurements_check_fires_on_a_retyped_figure(committed_record) -> None:
+    """Non-vacuity for T-20-96, both arms: a figure altered in a copy of the section text is
+    reported as differing, and a figure dropped from it is reported as missing."""
+    assert committed_record is not None, (
+        f"the committed record is absent at {m.RECORD_PATH} -- it has not been written yet"
+    )
+    assert CLOSE_MEASUREMENTS_PATH.is_file(), (
+        f"the close measurements are absent at {CLOSE_MEASUREMENTS_PATH}"
+    )
+    text = CLOSE_MEASUREMENTS_PATH.read_text(encoding="utf-8")
+    retyped = text.replace(
+        f"judged_count: {committed_record['judged_count']}",
+        f"judged_count: {committed_record['judged_count'] - 1}",
+    )
+    assert retyped != text, "no judged_count line was found in section A to alter"
+    assert section_a_problems(
+        committed_record, close_measurements_section_a(retyped)
+    ) == ["SECTION_A_DIFFERS: judged_count"]
+    dropped = "\n".join(
+        line
+        for line in text.splitlines()
+        if not line.strip().startswith("record_status:")
+    )
+    assert section_a_problems(
+        committed_record, close_measurements_section_a(dropped)
+    ) == ["SECTION_A_MISSING: record_status"]

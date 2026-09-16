@@ -1686,9 +1686,10 @@ def render_record_markdown(record: dict) -> str:
 
     No git call, no file read, no clock, no ambient state. Every figure comes from the record, so
     this rendering cannot report a number the record does not carry -- which is what lets
-    `tests/test_demo1a_reconciliation_markdown.py::test_the_committed_markdown_equals_a_fresh_render`
-    compare the tracked markdown against a fresh render of the tracked record and treat any
-    difference as drift rather than as an authoring choice.
+    `tests/test_demo1a_reconciliation_markdown.py`'s
+    `::test_the_committed_markdown_equals_a_fresh_render` compare the tracked markdown against a
+    fresh render of the tracked record and treat any difference as drift rather than as an
+    authoring choice.
 
     Raises `ReconciliationInvalidError` if any row carries a group `GROUP_RENDER_ORDER` omits.
     """

@@ -4,12 +4,12 @@ milestone: v4.0
 milestone_name: DEMO-1A — External Repository Assessment MVP: Build & Certification
 current_phase: 20
 current_phase_name: Read-Only Reconciliation of origin/main
-status: ready-to-execute
+status: executing
 stopped_at: Phase 20 PLANNED 2026-09-15 -- 10 plans (20-01..20-10), 23 tasks, waves 1-10 sequential; plan-checker returned 1 blocker, adjudicated by the developer as a false positive (D20-18, narrow reading of D20-17). Next /gsd-execute-phase 20. Fixtures only; DEMO-1B is v4.1 and not opened.
-last_updated: "2026-09-15T23:33:55.136Z"
+last_updated: "2026-09-16T00:16:08.225Z"
 last_activity: 2026-09-15
-last_activity_desc: Phase 20 planned (10 plans; D20-17 and D20-18 developer rulings recorded)
-state_head: dcbd37a4c96f07d05a219534dcbfd69327a783e6
+last_activity_desc: Phase 20 execution started
+state_head: afa75565bcd1ea8834ca03d5fc74ca4cf1a351e1
 progress:
   total_phases: 8
   completed_phases: 0
@@ -38,10 +38,10 @@ developer names the target, its SHA and owner approval and issues a single-use a
 
 ## Current Position
 
-Phase: 20 (Read-Only Reconciliation of origin/main) — READY TO EXECUTE
-Plan: — (10 planned, none executed)
-Status: Plans written and checked; ready to execute Phase 20
-Last activity: 2026-09-15 — Phase 20 planned: 10 plans in 10 sequential waves, 4 of 4 REQ-IDs and 16 of 16 decisions covered
+Phase: 20 (Read-Only Reconciliation of origin/main) — EXECUTING
+Plan: 1 of 10
+Status: Executing Phase 20
+Last activity: 2026-09-15 — Phase 20 execution started
 
 *v3.0 position record, retained below as written:*
 

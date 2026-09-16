@@ -1,6 +1,9 @@
 {
   "workflow": {
     "use_worktrees": false,
-    "_auto_chain_active": false
+    "_auto_chain_active": false,
+    "test_command": "./.venv/Scripts/python.exe -m pytest -q --tb=short",
+    "build_command": "./.venv/Scripts/python.exe -m compileall -q src",
+    "test_gate_timeout": 2400
   }
 }

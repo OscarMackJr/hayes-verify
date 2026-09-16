@@ -100,12 +100,12 @@
   },
   "final_state_counts": {
     "reuse": 0,
-    "adapt": 2,
-    "reference-only": 0,
+    "adapt": 8,
+    "reference-only": 3,
     "not-relevant": 0,
-    "blocked-pending-authority": 0
+    "blocked-pending-authority": 2
   },
-  "judged_count": 2,
+  "judged_count": 13,
   "record_status": "INCOMPLETE_JUDGEMENT",
   "unjudged_paths": [
     ".gitattributes",
@@ -350,17 +350,6 @@
     "src/hayes_verify/evaluator_families/release_integrity.py",
     "src/hayes_verify/evaluator_families/test_quality.py",
     "src/hayes_verify/evaluator_registry.py",
-    "src/hayes_verify/onboarding_applicability.py",
-    "src/hayes_verify/onboarding_bundle.py",
-    "src/hayes_verify/onboarding_checkout.py",
-    "src/hayes_verify/onboarding_classification.py",
-    "src/hayes_verify/onboarding_execution.py",
-    "src/hayes_verify/onboarding_identity.py",
-    "src/hayes_verify/onboarding_orchestrator.py",
-    "src/hayes_verify/onboarding_plan.py",
-    "src/hayes_verify/onboarding_reassessment.py",
-    "src/hayes_verify/onboarding_review.py",
-    "src/hayes_verify/onboarding_summary.py",
     "src/hayes_verify/wave2d_targets.py",
     "tests/conftest.py",
     "tests/fixtures/onboarding_authority/test_quality_control_requirements.json",
@@ -5575,8 +5564,40 @@
         "path": "src/hayes_verify/onboarding_applicability.py",
         "blob": "bd1fdc666234ab6004f804c50969f885530bb81d"
       },
-      "judgement": null,
-      "outcome": null
+      "judgement": {
+        "path": "src/hayes_verify/onboarding_applicability.py",
+        "technical_state": "adapt",
+        "rationale": "Read at ee9aa25545: the module opens with `from hayes_verify.onboarding_classification import validate_repository_snapshot`, so a copy at a demo1a_ path needs an import rewrite, and D20-04 counts an import rewrite as an edit -- that alone takes reuse off the table. The substance is the strongest fit in this group for the clause: compile_effective_applicability returns APPLICABILITY_UNRESOLVED whenever a classification attribute reads UNKNOWN or a condition's observed_value is None, so an unknown never collapses into NOT_APPLICABLE, and support_state is recorded on every row without ever entering the applicability decision. Beyond the rewrite it needs a current_policy document, which DEMO-1A resolves from an EMS commit this milestone has not yet pinned.",
+        "charter_clause": "classification-and-applicability",
+        "charter_relation": "serves",
+        "depends_on_unheld_authority": true,
+        "authority_dependency_reason": "EMS new-target effective-applicability authority. Origin's own generated/onboarding/new_repository_onboarding_gap_matrix.json classifies the capability 'New-target effective applicability' as GOVERNANCE_BLOCKED, and a new target is exactly the DEMO-1A case; this branch holds no such authority.",
+        "citations": [
+          {
+            "role": "classified-artifact",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "src/hayes_verify/onboarding_applicability.py",
+            "blob": "bd1fdc666234ab6004f804c50969f885530bb81d"
+          },
+          {
+            "role": "origin-dependency",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "generated/onboarding/new_repository_onboarding_gap_matrix.json",
+            "blob": "5ecb5841c196d7d304a1bf19ddc7ee5e714ea7f5"
+          },
+          {
+            "role": "origin-dependency",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "src/hayes_verify/onboarding_classification.py",
+            "blob": "8689f3f9341c68570c1c5c29b5cb85b4195b3bde"
+          }
+        ]
+      },
+      "outcome": {
+        "authority_blocked": true,
+        "final_state": "blocked-pending-authority",
+        "precedence_arm": "AUTHORITY_OVERRIDE"
+      }
     },
     {
       "path": "src/hayes_verify/onboarding_bundle.py",
@@ -5595,8 +5616,28 @@
         "path": "src/hayes_verify/onboarding_bundle.py",
         "blob": "6b7d8b90f8528e658317c80203c4e63951b70b94"
       },
-      "judgement": null,
-      "outcome": null
+      "judgement": {
+        "path": "src/hayes_verify/onboarding_bundle.py",
+        "technical_state": "reference-only",
+        "rationale": "Read at ee9aa25545: no first-party import and no subprocess, so nothing mechanical bars reuse; what bars it is the manifest's own arithmetic. build_bundle writes missing_artifacts as the literal empty list and sets required_artifact_count equal to artifact_count, then records integrity_state COMPLETE unconditionally, and certification.json is written with status PASS before anything has been checked. The charter requires the assessment package to carry unresolved conditions and known limitations, and a completeness claim derived only from the artifacts the caller happened to hand over can express neither. Supplying the missing required-artifact set is writing the absent logic rather than scoping an input, so the sha256-per-artifact copy loop and the INTEGRITY_TRACEABILITY_EVIDENCE_COMPLETENESS_ONLY scope wording are what carries forward.",
+        "charter_clause": "assessment-package",
+        "charter_relation": "fails",
+        "depends_on_unheld_authority": false,
+        "authority_dependency_reason": null,
+        "citations": [
+          {
+            "role": "classified-artifact",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "src/hayes_verify/onboarding_bundle.py",
+            "blob": "6b7d8b90f8528e658317c80203c4e63951b70b94"
+          }
+        ]
+      },
+      "outcome": {
+        "authority_blocked": false,
+        "final_state": "reference-only",
+        "precedence_arm": "TECHNICAL_STATE_STANDS"
+      }
     },
     {
       "path": "src/hayes_verify/onboarding_checkout.py",
@@ -5615,8 +5656,28 @@
         "path": "src/hayes_verify/onboarding_checkout.py",
         "blob": "f0345398b756a894af7ea5dba7f95002b1433ce7"
       },
-      "judgement": null,
-      "outcome": null
+      "judgement": {
+        "path": "src/hayes_verify/onboarding_checkout.py",
+        "technical_state": "adapt",
+        "rationale": "Read at ee9aa25545: the module imports subprocess and shells git through _git for rev-parse, remote, symbolic-ref and status, which is D20-04's own named example of an adapt rather than a reuse. Its substance is the closest thing in this group to binding an assessment to an exact revision: verify_checkout compares the observed head_commit_sha against an expected_commit and returns COMMIT_MISMATCH, normalize_remote reduces ssh, git@ and https remotes to one lowercased host/owner/name triple before comparing it with the controlled identity, and gate_requests refuses execution for every repository-backed request unless verification_state is VERIFIED. Scoping it here means replacing those git subprocess calls with a read-only reader and confining every checkout inspection to fixtures.",
+        "charter_clause": "immutable-target-contract",
+        "charter_relation": "serves",
+        "depends_on_unheld_authority": false,
+        "authority_dependency_reason": null,
+        "citations": [
+          {
+            "role": "classified-artifact",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "src/hayes_verify/onboarding_checkout.py",
+            "blob": "f0345398b756a894af7ea5dba7f95002b1433ce7"
+          }
+        ]
+      },
+      "outcome": {
+        "authority_blocked": false,
+        "final_state": "adapt",
+        "precedence_arm": "TECHNICAL_STATE_STANDS"
+      }
     },
     {
       "path": "src/hayes_verify/onboarding_classification.py",
@@ -5635,8 +5696,28 @@
         "path": "src/hayes_verify/onboarding_classification.py",
         "blob": "8689f3f9341c68570c1c5c29b5cb85b4195b3bde"
       },
-      "judgement": null,
-      "outcome": null
+      "judgement": {
+        "path": "src/hayes_verify/onboarding_classification.py",
+        "technical_state": "adapt",
+        "rationale": "Read at ee9aa25545: the only third-party import is jsonschema, already a dependency here, and there is no first-party import and no subprocess, so the mechanical facts leave reuse open. The vocabulary closes it: BOOLEAN_ATTRIBUTES, NON_BOOLEAN_ATTRIBUTES and HUMAN_CONFIRMATION_REQUIRED are module-level frozensets naming eight attributes and the five that carry materiality, and classification_snapshot refuses any attribute outside them. DEMO-1A resolves classification against an EMS commit this milestone re-measures and proposes rather than one pinned in code, so that vocabulary has to become an input first. The tri-state discipline itself transfers unchanged: an UNKNOWN attribute must carry a null value, a boolean state and value must agree, and a material UNKNOWN forces classification_completeness to BLOCKED_BY_UNKNOWN.",
+        "charter_clause": "classification-and-applicability",
+        "charter_relation": "serves",
+        "depends_on_unheld_authority": false,
+        "authority_dependency_reason": null,
+        "citations": [
+          {
+            "role": "classified-artifact",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "src/hayes_verify/onboarding_classification.py",
+            "blob": "8689f3f9341c68570c1c5c29b5cb85b4195b3bde"
+          }
+        ]
+      },
+      "outcome": {
+        "authority_blocked": false,
+        "final_state": "adapt",
+        "precedence_arm": "TECHNICAL_STATE_STANDS"
+      }
     },
     {
       "path": "src/hayes_verify/onboarding_execution.py",
@@ -5655,8 +5736,28 @@
         "path": "src/hayes_verify/onboarding_execution.py",
         "blob": "15d62fc9b7e64773494e47238985e4022c162dfc"
       },
-      "judgement": null,
-      "outcome": null
+      "judgement": {
+        "path": "src/hayes_verify/onboarding_execution.py",
+        "technical_state": "adapt",
+        "rationale": "Read at ee9aa25545: `from hayes_verify.onboarding_plan import validate_frozen_plan` makes an adopted copy at a demo1a_ path an import rewrite, so reuse is unavailable before any judgement about substance is reached. On substance this is the group's strongest fail-closed artifact: _evidence_state separates MISSING, INACCESSIBLE, INSUFFICIENT, STALE, CONFLICTING and RESOLVED, distinguishing evidence carrying the wrong authority_type from evidence that is simply absent, and every non-RESOLVED state routes to a NO_REQUEST_ disposition instead of to an inferred result. compose_requests additionally re-hashes the frozen plan after composition and raises on any mutation. The scoping DEMO-1A needs is the evidence-authority vocabulary, which _expected derives by stripping the _EVIDENCE suffix from onboarding's own five authority names.",
+        "charter_clause": "fail-closed-handling",
+        "charter_relation": "serves",
+        "depends_on_unheld_authority": false,
+        "authority_dependency_reason": null,
+        "citations": [
+          {
+            "role": "classified-artifact",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "src/hayes_verify/onboarding_execution.py",
+            "blob": "15d62fc9b7e64773494e47238985e4022c162dfc"
+          }
+        ]
+      },
+      "outcome": {
+        "authority_blocked": false,
+        "final_state": "adapt",
+        "precedence_arm": "TECHNICAL_STATE_STANDS"
+      }
     },
     {
       "path": "src/hayes_verify/onboarding_identity.py",
@@ -5675,8 +5776,28 @@
         "path": "src/hayes_verify/onboarding_identity.py",
         "blob": "350482437708f5e591b4b95517343c2f76464a9a"
       },
-      "judgement": null,
-      "outcome": null
+      "judgement": {
+        "path": "src/hayes_verify/onboarding_identity.py",
+        "technical_state": "adapt",
+        "rationale": "Read at ee9aa25545: the import closure is re, dataclasses, datetime and typing, with no first-party import and no subprocess, so nothing mechanical bars reuse. The clause does. It binds repository identity to an exact commit SHA, and repository_snapshot takes no commit argument and emits no commit field, while the schema it is validated against is additionalProperties false over nine required fields none of which is a commit -- so the snapshot cannot even carry one without editing both the module and the schema, which is a change rather than a parameterisation. What transfers is the consumption discipline: REPOSITORY_ID_RE admits only EMS-allocated REPO- identifiers, LOCAL_PATH_FIELDS is refused as identity input, and a renamed, transferred or archived repository keeps the identifier it was allocated.",
+        "charter_clause": "immutable-target-contract",
+        "charter_relation": "serves",
+        "depends_on_unheld_authority": false,
+        "authority_dependency_reason": null,
+        "citations": [
+          {
+            "role": "classified-artifact",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "src/hayes_verify/onboarding_identity.py",
+            "blob": "350482437708f5e591b4b95517343c2f76464a9a"
+          }
+        ]
+      },
+      "outcome": {
+        "authority_blocked": false,
+        "final_state": "adapt",
+        "precedence_arm": "TECHNICAL_STATE_STANDS"
+      }
     },
     {
       "path": "src/hayes_verify/onboarding_orchestrator.py",
@@ -5695,8 +5816,40 @@
         "path": "src/hayes_verify/onboarding_orchestrator.py",
         "blob": "b7ccc229b3fcf5510fb5dc8f3705795fb5318bee"
       },
-      "judgement": null,
-      "outcome": null
+      "judgement": {
+        "path": "src/hayes_verify/onboarding_orchestrator.py",
+        "technical_state": "adapt",
+        "rationale": "Read at ee9aa25545: twelve first-party imports and an `import subprocess` make this the only module in the group that both of D20-04's consistency facts reject as reuse. It is nevertheless the single entry point this clause names -- run_synthetic_pilot drives WS1 through WS10 in order and writes every intermediate artifact as indented JSON, under a docstring reading 'Synthetic-only WS1--WS10 orchestration seam'. Three things scope it. Its target, policy and control set are literals: RepositoryIdentity('REPO-9001', ...) and a two-control policy over EMS-CTRL-025 and EMS-CTRL-016. It stamps datetime.now(UTC) into nearly every artifact and into the hashes taken over them, so two runs over the same fixtures are not byte-identical, which is the replay definition this milestone uses. And it imports evaluator_families.test_quality, which is untracked on this branch.",
+        "charter_clause": "single-entry-point-json-replay",
+        "charter_relation": "serves",
+        "depends_on_unheld_authority": true,
+        "authority_dependency_reason": "A candidate evaluator registry. run_synthetic_pilot requires registry/wave2d_evaluator_registry_v1_10.json to be present and loads it as the profile authority; that file's own status field reads DRAFT and its registry_state reads CANDIDATE_FROZEN on origin/main, and a candidate registry is not authority this branch holds.",
+        "citations": [
+          {
+            "role": "classified-artifact",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "src/hayes_verify/onboarding_orchestrator.py",
+            "blob": "b7ccc229b3fcf5510fb5dc8f3705795fb5318bee"
+          },
+          {
+            "role": "origin-dependency",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "registry/wave2d_evaluator_registry_v1_10.json",
+            "blob": "7dc8bc2493a46ad0f986c65cabc4576942632b65"
+          },
+          {
+            "role": "origin-dependency",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "src/hayes_verify/evaluator_families/test_quality.py",
+            "blob": "e8da0bb09d79fa55ec7ab35f87d4ebf836570738"
+          }
+        ]
+      },
+      "outcome": {
+        "authority_blocked": true,
+        "final_state": "blocked-pending-authority",
+        "precedence_arm": "AUTHORITY_OVERRIDE"
+      }
     },
     {
       "path": "src/hayes_verify/onboarding_plan.py",
@@ -5715,8 +5868,34 @@
         "path": "src/hayes_verify/onboarding_plan.py",
         "blob": "99202fee975f73039dd731f197149c5b0dec8eba"
       },
-      "judgement": null,
-      "outcome": null
+      "judgement": {
+        "path": "src/hayes_verify/onboarding_plan.py",
+        "technical_state": "adapt",
+        "rationale": "Read at ee9aa25545: hashlib, json and typing only, with no first-party import and no subprocess, so the mechanical facts leave reuse open and the clause is what closes it. _support reads one registry entry's implementation_state and automation_boundary and returns SUPPORTED_AUTOMATED, SUPPORTED_HYBRID, HUMAN_EVIDENCE_REQUIRED or NOT_IMPLEMENTED, and request_generation_eligible follows from that pair alone. DEMO-1A's profile is derived from DEMO-0, whose demo_0_control_support_matrix.json gates demo_eligible on ten conditions and measures zero of eighty; adopting this two-field derivation byte-for-byte would quietly substitute onboarding's own definition of support for DEMO-0's. The freeze mechanics are separable and sound: plan_sha256 covers the body, and validate_frozen_plan returns PLAN_INPUT_CHANGED rather than rewriting a frozen plan.",
+        "charter_clause": "supported-control-profile",
+        "charter_relation": "serves",
+        "depends_on_unheld_authority": false,
+        "authority_dependency_reason": null,
+        "citations": [
+          {
+            "role": "classified-artifact",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "src/hayes_verify/onboarding_plan.py",
+            "blob": "99202fee975f73039dd731f197149c5b0dec8eba"
+          },
+          {
+            "role": "governing-record",
+            "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+            "path": "generated/demo/demo_0_control_support_matrix.json",
+            "blob": "7120311e7f7f404e6d8b2b2c212d33ac3683236e"
+          }
+        ]
+      },
+      "outcome": {
+        "authority_blocked": false,
+        "final_state": "adapt",
+        "precedence_arm": "TECHNICAL_STATE_STANDS"
+      }
     },
     {
       "path": "src/hayes_verify/onboarding_reassessment.py",
@@ -5735,8 +5914,28 @@
         "path": "src/hayes_verify/onboarding_reassessment.py",
         "blob": "bcbcc09add74039356d653c12fb3326e4d2739ca"
       },
-      "judgement": null,
-      "outcome": null
+      "judgement": {
+        "path": "src/hayes_verify/onboarding_reassessment.py",
+        "technical_state": "reference-only",
+        "rationale": "Read at ee9aa25545: hashlib, json and pathlib only, so nothing mechanical bars reuse, but two of the module's three functions cannot be adopted as written. inventory() reads `sorted(Path(run).rglob('*') if False else [])`, so its comprehension always iterates an empty list and it returns an empty mapping for every run it is given. compare() loads the prior run's metadata and plan and then decides material change by testing current[key] against current.get('prior_' + key), comparing the caller's own dictionary with itself rather than with the prior run it just read. classify_changes is the sound part and is where the reference value sits: a closed seventeen-member change taxonomy, an unrecognised category failing to REASSESSMENT_BLOCKED rather than to no-change, ambiguity mapped to UNRESOLVED, and compliance_result pinned to None.",
+        "charter_clause": "assessment-package",
+        "charter_relation": "serves",
+        "depends_on_unheld_authority": false,
+        "authority_dependency_reason": null,
+        "citations": [
+          {
+            "role": "classified-artifact",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "src/hayes_verify/onboarding_reassessment.py",
+            "blob": "bcbcc09add74039356d653c12fb3326e4d2739ca"
+          }
+        ]
+      },
+      "outcome": {
+        "authority_blocked": false,
+        "final_state": "reference-only",
+        "precedence_arm": "TECHNICAL_STATE_STANDS"
+      }
     },
     {
       "path": "src/hayes_verify/onboarding_review.py",
@@ -5755,8 +5954,28 @@
         "path": "src/hayes_verify/onboarding_review.py",
         "blob": "58a00cfa004826ad0ce264bc1e48820bde942b46"
       },
-      "judgement": null,
-      "outcome": null
+      "judgement": {
+        "path": "src/hayes_verify/onboarding_review.py",
+        "technical_state": "adapt",
+        "rationale": "Read at ee9aa25545: hashlib, json and typing only, with no first-party import and no subprocess, so reuse turns entirely on whether the bytes serve unchanged. They do not: build_queue writes the literal string 2026-08-16T00:00:00Z as created_at on the queue and on every review item it emits, and source_artifact_reference is the literal 'frozen-lineage', so an adopted copy would date every item it ever produced to one day in August. Parameterising those literals is the scoping this needs. The traceability substance is what makes it worth adapting: each item carries the source artifact's sha256, a reason_code, the authoritative_evidence_source and a required_reviewer_role, and derive_current_state enforces an explicit TRANSITIONS table, refusing an event whose from_state disagrees with the derived state and refusing any transition without actor attribution.",
+        "charter_clause": "acceptance-traceability",
+        "charter_relation": "serves",
+        "depends_on_unheld_authority": false,
+        "authority_dependency_reason": null,
+        "citations": [
+          {
+            "role": "classified-artifact",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "src/hayes_verify/onboarding_review.py",
+            "blob": "58a00cfa004826ad0ce264bc1e48820bde942b46"
+          }
+        ]
+      },
+      "outcome": {
+        "authority_blocked": false,
+        "final_state": "adapt",
+        "precedence_arm": "TECHNICAL_STATE_STANDS"
+      }
     },
     {
       "path": "src/hayes_verify/onboarding_summary.py",
@@ -5775,8 +5994,28 @@
         "path": "src/hayes_verify/onboarding_summary.py",
         "blob": "cd3b892a440446009a3984bc67ca93902a63cd48"
       },
-      "judgement": null,
-      "outcome": null
+      "judgement": {
+        "path": "src/hayes_verify/onboarding_summary.py",
+        "technical_state": "reference-only",
+        "rationale": "Read at ee9aa25545: hashlib and json only, so nothing mechanical bars reuse; the finding-state chain does. summarize() assigns finding_state through an if/elif ladder whose final else is COMPLIANT, and the machine result is read as machine_results.get(control_id), so a control that is APPLICABLE, SUPPORTED_AUTOMATED, carries no open review item and is not blocked by checkout falls past every guard and is recorded COMPLIANT when no machine result exists for it at all. That is a compliant conclusion with no evaluator output behind it, which this milestone's result rules forbid outright. Reversing a default is not scoping an input, so what carries forward is the design: the seven-value finding vocabulary, the precedence placing NOT_APPLICABLE and UNRESOLVED ahead of any machine result, and counts in place of a score.",
+        "charter_clause": "fail-closed-handling",
+        "charter_relation": "fails",
+        "depends_on_unheld_authority": false,
+        "authority_dependency_reason": null,
+        "citations": [
+          {
+            "role": "classified-artifact",
+            "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "path": "src/hayes_verify/onboarding_summary.py",
+            "blob": "cd3b892a440446009a3984bc67ca93902a63cd48"
+          }
+        ]
+      },
+      "outcome": {
+        "authority_blocked": false,
+        "final_state": "reference-only",
+        "precedence_arm": "TECHNICAL_STATE_STANDS"
+      }
     },
     {
       "path": "src/hayes_verify/wave2d_targets.py",

@@ -397,6 +397,86 @@
     "tests/test_wave2d_organization_targets.py"
   ],
   "judgement_review_state": "AGENT_AUTHORED_NOT_REVIEWED_BY_DEVELOPER",
+  "read_only_proof": {
+    "layers": [
+      {
+        "layer": "STRONG",
+        "holds": true,
+        "reason": null,
+        "covers": [
+          "MERGE_OF_AN_ORIGIN_ONLY_COMMIT",
+          "FAST_FORWARD_TO_AN_ORIGIN_ONLY_COMMIT"
+        ],
+        "facts": {
+          "merge_base_of_head_and_origin": "c10105fd7f86c09882089fe1b98e28a910d6f544",
+          "origin_only_commits_reachable_from_head": 0
+        },
+        "enforcing_tests": [
+          "tests/test_demo1a_readonly_proof.py::test_the_merge_base_with_origin_main_is_still_the_pinned_commit",
+          "tests/test_demo1a_readonly_proof.py::test_no_origin_main_only_commit_is_reachable_from_head",
+          "tests/test_demo1a_readonly_proof.py::test_the_origin_only_walk_agrees_with_git_rev_list",
+          "tests/test_demo1a_readonly_proof.py::test_the_strong_layer_holds_on_a_throwaway_baseline_and_goes_red_on_an_origin_merge"
+        ]
+      },
+      {
+        "layer": "REF",
+        "holds": true,
+        "reason": null,
+        "covers": [
+          "FETCH_THAT_MOVED_ORIGIN_MAIN"
+        ],
+        "facts": {
+          "ref_value": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "newest_reflog_entry": {
+            "old": "19e7188c12dd888fa7646d6032abdf4e2bd20620",
+            "new": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "timestamp": "1787850572 -0400",
+            "message": "fetch origin main: fast-forward"
+          }
+        },
+        "enforcing_tests": [
+          "tests/test_demo1a_readonly_proof.py::test_the_origin_main_ref_and_its_newest_reflog_entry_are_still_the_pinned_fetch",
+          "tests/test_demo1a_readonly_proof.py::test_the_ref_layer_goes_red_when_the_ref_moves",
+          "tests/test_demo1a_readonly_proof.py::test_the_ref_layer_goes_red_when_its_reflog_is_missing"
+        ]
+      },
+      {
+        "layer": "MODERATE",
+        "holds": true,
+        "reason": null,
+        "covers": [
+          "CHECKOUT_OF_AN_ORIGIN_ONLY_COMMIT",
+          "CHERRY_PICK_WITH_AN_UNEDITED_SUBJECT",
+          "PULL_OR_MERGE_OF_ORIGIN_MAIN_BEYOND_THE_MERGE_BASE"
+        ],
+        "facts": {
+          "sha_field_hits": 0,
+          "message_abbreviation_hits": 0,
+          "subject_hits": 0,
+          "origin_main_movements_beyond_merge_base": 0
+        },
+        "enforcing_tests": [
+          "tests/test_demo1a_readonly_proof.py::test_no_head_reflog_entry_names_origin_main_or_an_origin_only_commit",
+          "tests/test_demo1a_readonly_proof.py::test_every_head_reflog_movement_naming_origin_main_ends_at_or_before_the_merge_base",
+          "tests/test_demo1a_readonly_proof.py::test_the_moderate_layer_goes_red_on_a_checkout_of_an_origin_only_commit",
+          "tests/test_demo1a_readonly_proof.py::test_the_moderate_layer_goes_red_on_a_cherry_pick_with_an_unedited_subject",
+          "tests/test_demo1a_readonly_proof.py::test_the_moderate_layer_goes_red_on_a_pull_of_origin_main_beyond_the_merge_base",
+          "tests/test_demo1a_readonly_proof.py::test_a_pull_ending_exactly_at_the_merge_base_holds",
+          "tests/test_demo1a_readonly_proof.py::test_the_moderate_layer_goes_red_when_the_head_reflog_is_missing"
+        ]
+      }
+    ],
+    "all_layers_hold": true,
+    "origin_only_commit_count": 83,
+    "unprovable": [
+      "FETCH_THAT_MOVED_NO_REF",
+      "OPERATION_PERFORMED_AND_REVERTED_IN_ANOTHER_CLONE",
+      "REFLOG_EXPIRY_OR_DELETION",
+      "PUSH_IS_A_REMOTE_SIDE_FACT",
+      "CHERRY_PICK_WITH_AN_EDITED_SUBJECT_OR_NO_COMMIT"
+    ],
+    "statement": "Each layer of this proof covers a different operation, and no layer covers everything. The merge-base layer covers a merge of an origin/main-only commit and a fast-forward onto one: it asserts that the merge base of HEAD and ee9aa255451591e1e64c611b2ffbcb6e60e43ede is still c10105fd7f86c09882089fe1b98e28a910d6f544, and that none of the 83 origin-only commits is an ancestor of HEAD. The ref layer covers a fetch that moved origin/main: it asserts that refs/remotes/origin/main still resolves to the pinned commit and that the ref's newest reflog entry is still the 2026-08-27 fast-forward fetch that put it there. The reflog layer covers a checkout of an origin-only commit, a cherry-pick whose subject was not edited, and a pull or merge of origin main beyond the merge base; it reads the HEAD reflog as a file and counts entries naming those commits or moving past that boundary. Five things none of these layers can prove, stated plainly so that no reader mistakes this record for more than it is. A fetch that moved no ref leaves no ref value and no reflog entry to compare against. An operation performed and then reverted in another clone is invisible from this one, because every layer here reads this repository only. Reflog expiry or deletion removes the evidence the ref and reflog layers depend on; both report REFLOG_UNAVAILABLE and go red rather than passing when it is gone, but an entry already expired cannot be read back. A push is a fact about the remote, not about any file under this repository's git directory. And a cherry-pick with an edited subject, or one applied without a commit and then committed under a fresh message, matches neither the object-name fields nor the subject comparison, so the reflog layer cannot see it. If a fetch is ever legitimately authorised, the ref pin is superseded by a dated record naming what moved and why it was permitted, never by a silent edit to the pinned value. This statement is agent-authored: it records no developer review, and none has taken place."
+  },
   "rows": [
     {
       "path": ".gitattributes",

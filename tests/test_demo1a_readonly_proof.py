@@ -31,15 +31,21 @@ system interpreter):
 
 from __future__ import annotations
 
+import ast
+import copy
+import json
 import subprocess
 from pathlib import Path
 from typing import Final
 
 import pytest
 import test_aa4_launcher_purity as purity
+from jsonschema import Draft202012Validator
 from test_demo0_summary import assert_reach_only_sanctioned_subprocess_readers
 
 from hayes_verify import demo1a_readonly_proof as p
+from hayes_verify import demo1a_reconciliation as recon
+from hayes_verify.demo1a_git_reader import resolve_git_dirs
 
 REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
 PROOF_SOURCE: Final[Path] = REPO_ROOT / "src" / "hayes_verify" / "demo1a_readonly_proof.py"
@@ -611,3 +617,199 @@ def test_the_proof_reach_check_fires_on_a_network_violator(monkeypatch) -> None:
             monkeypatch,
             sanctioned=SANCTIONED_SUBPROCESS_READERS,
         )
+
+
+# ---------------------------------------------------------------------------------------------
+# Task 2: the proof, and its written limits, inside the committed record (T-20-27, T-20-30)
+# ---------------------------------------------------------------------------------------------
+
+# One distinctive phrase per unprovable code. The statement is authored prose, so the check is
+# that it actually NAMES each case a reader would need to know about -- not that it repeats the
+# code, which prose would not do and which would be satisfied by pasting the enum in.
+_UNPROVABLE_KEYWORDS: Final[dict[str, str]] = {
+    "FETCH_THAT_MOVED_NO_REF": "fetch that moved no ref",
+    "OPERATION_PERFORMED_AND_REVERTED_IN_ANOTHER_CLONE": "another clone",
+    "REFLOG_EXPIRY_OR_DELETION": "reflog expiry",
+    "PUSH_IS_A_REMOTE_SIDE_FACT": "a push is a fact about the remote",
+    "CHERRY_PICK_WITH_AN_EDITED_SUBJECT_OR_NO_COMMIT": "cherry-pick with an edited subject",
+}
+
+
+@pytest.fixture(scope="module")
+def committed_record() -> dict | None:
+    """`None` rather than an error when the record has not been written yet, so a test that needs
+    it fails on its own assertion instead of collapsing into a fixture error (20-01's precedent)."""
+    if not recon.RECORD_PATH.is_file():
+        return None
+    return json.loads(recon.RECORD_PATH.read_text(encoding="utf-8"))
+
+
+def _schema() -> dict:
+    return json.loads(recon.SCHEMA_PATH.read_text(encoding="utf-8"))
+
+
+def _schema_errors(record: dict) -> list[str]:
+    return [
+        f"{error.json_path}: {error.message}"
+        for error in Draft202012Validator(_schema()).iter_errors(record)
+    ]
+
+
+def _proof(committed_record: dict | None) -> dict:
+    assert committed_record is not None, (
+        "the reconciliation record has not been written yet, so it carries no read_only_proof"
+    )
+    return committed_record["read_only_proof"]
+
+
+def test_the_committed_record_carries_a_holding_read_only_proof(committed_record) -> None:
+    proof = _proof(committed_record)
+    assert [layer["layer"] for layer in proof["layers"]] == list(p.LAYERS)
+    assert all(layer["holds"] for layer in proof["layers"])
+    assert all(layer["reason"] is None for layer in proof["layers"])
+    assert proof["all_layers_hold"] is True
+    assert proof["origin_only_commit_count"] == PINNED_ORIGIN_ONLY_COUNT
+
+
+def test_the_strong_layer_never_claims_cherry_pick_coverage(committed_record) -> None:
+    """`20-RESEARCH.md` Pitfall 3, corrected. A cherry-picked change arrives as a NEW commit with
+    a new object id, so reachability cannot see it. A strong layer that claimed cherry-pick
+    coverage would be the record claiming more than it proves -- the exact failure this phase's
+    disclosure exists to prevent."""
+    by_name = {layer["layer"]: layer for layer in _proof(committed_record)["layers"]}
+    assert [code for code in by_name["STRONG"]["covers"] if "CHERRY" in code] == []
+    assert "CHERRY_PICK_WITH_AN_UNEDITED_SUBJECT" in by_name["MODERATE"]["covers"]
+    for name, layer in by_name.items():
+        assert tuple(layer["covers"]) == p.LAYER_COVERAGE[name]
+
+
+def test_every_layer_names_only_defined_enforcing_tests(committed_record) -> None:
+    """A citation to a test that does not exist reads exactly like a citation to one that does."""
+    defined = {
+        node.name
+        for node in ast.parse(Path(__file__).read_text(encoding="utf-8")).body
+        if isinstance(node, ast.FunctionDef)
+    }
+    cited = [
+        entry
+        for layer in _proof(committed_record)["layers"]
+        for entry in layer["enforcing_tests"]
+    ]
+    assert cited, "no layer cites an enforcing test, so this check would pass vacuously"
+    for entry in cited:
+        file_part, separator, name = entry.partition("::")
+        assert separator, entry
+        assert file_part == "tests/test_demo1a_readonly_proof.py", entry
+        assert name in defined, f"{entry} names no test function defined in this file"
+    # Non-vacuity: the membership check must be capable of failing.
+    assert "test_a_name_no_function_in_this_file_carries" not in defined
+
+
+def test_the_record_discloses_every_unprovable_case(committed_record) -> None:
+    proof = _proof(committed_record)
+    assert proof["unprovable"] == list(p.UNPROVABLE_BY_THESE_LAYERS)
+    assert len(proof["unprovable"]) == 5
+    assert len(set(proof["unprovable"])) == 5
+
+
+def test_the_read_only_proof_limits_statement_names_each_unprovable_case(
+    committed_record,
+) -> None:
+    """The structured list and the prose must agree. A record whose `unprovable` array named five
+    cases while its statement discussed three would disclose less to a human reader than to a
+    machine one, and the human reader is the one the disclosure is for."""
+    statement = _proof(committed_record)["statement"]
+    assert len(statement) >= recon.NARRATIVE_MINIMUM_LENGTH
+    assert set(_UNPROVABLE_KEYWORDS) == set(p.UNPROVABLE_BY_THESE_LAYERS)
+    lowered = statement.lower()
+    for code, phrase in _UNPROVABLE_KEYWORDS.items():
+        assert phrase in lowered, f"the statement does not name {code}"
+    # It also states what it is: agent-authored, with no developer review claimed anywhere.
+    assert "no developer review" in lowered
+    assert recon.ruling_claim_hits({"rows": []}) == []
+
+
+def test_the_narrative_loader_refuses_missing_unknown_and_empty_blocks(tmp_path) -> None:
+    good = json.loads(recon.NARRATIVE_PATH.read_text(encoding="utf-8"))
+    # Positive control first: without it, every refusal below could be a loader that refuses all.
+    assert recon.load_narrative(recon.NARRATIVE_PATH)["read-only-proof-limits"]
+
+    def _refuses(name: str, payload: object) -> None:
+        path = tmp_path / name
+        if isinstance(payload, str):
+            path.write_text(payload, encoding="utf-8")
+        else:
+            path.write_text(json.dumps(payload), encoding="utf-8")
+        with pytest.raises(recon.ReconciliationRefusedError, match="NARRATIVE_INVALID"):
+            recon.load_narrative(path)
+
+    with pytest.raises(recon.ReconciliationRefusedError, match="NARRATIVE_INVALID"):
+        recon.load_narrative(tmp_path / "there-is-no-such-file.json")
+
+    _refuses("unparseable.json", "{ this is not json")
+
+    undeclared = copy.deepcopy(good)
+    undeclared["blocks"]["an-undeclared-slug"] = "x" * 200
+    _refuses("undeclared.json", undeclared)
+
+    missing = copy.deepcopy(good)
+    missing["blocks"] = {}
+    _refuses("missing.json", missing)
+
+    short = copy.deepcopy(good)
+    short["blocks"]["read-only-proof-limits"] = "too short to disclose anything"
+    _refuses("short.json", short)
+
+
+def test_the_schema_rejects_a_malformed_read_only_proof(committed_record) -> None:
+    Draft202012Validator.check_schema(_schema())
+    assert committed_record is not None
+    assert _schema_errors(committed_record) == [], (
+        "the positive control must validate, or every rejection below proves nothing"
+    )
+
+    without_unprovable = copy.deepcopy(committed_record)
+    del without_unprovable["read_only_proof"]["unprovable"]
+    assert _schema_errors(without_unprovable)
+
+    unknown_layer = copy.deepcopy(committed_record)
+    unknown_layer["read_only_proof"]["layers"][0]["layer"] = "OVERWHELMING"
+    assert _schema_errors(unknown_layer)
+
+    extra_key = copy.deepcopy(committed_record)
+    extra_key["read_only_proof"]["surprise"] = 1
+    assert _schema_errors(extra_key)
+
+    identity_leak = copy.deepcopy(committed_record)
+    by_name = {
+        layer["layer"]: layer for layer in identity_leak["read_only_proof"]["layers"]
+    }
+    by_name["REF"]["facts"]["newest_reflog_entry"]["email"] = "someone@example.invalid"
+    assert _schema_errors(identity_leak), (
+        "additionalProperties: false on the reflog entry is what structurally forbids an "
+        "identity field from entering the record"
+    )
+
+
+def test_no_reflog_identity_enters_the_record(committed_record) -> None:
+    """T-20-30. The name and email are read from the real reflog line at test time rather than
+    hardcoded, so this test cannot quietly stop checking anything if the line ever changes."""
+    assert committed_record is not None
+    common = Path(resolve_git_dirs(repository_root=REPO_ROOT)["git_common_dir"])
+    reflog_path = common / "logs" / p.ORIGIN_MAIN_REF
+    last = reflog_path.read_text(encoding="utf-8", errors="replace").strip().split("\n")[-1]
+    fields = last.split("\t")[0].split(" ")
+    identity = " ".join(fields[2:-2])
+    assert identity, "the reflog line carries no identity segment, so this sweep has nothing to do"
+    name = identity.split(" <")[0]
+    email = identity.split("<")[-1].rstrip(">")
+    assert name and "@" in email, identity
+
+    serialized = recon.RECORD_PATH.read_text(encoding="utf-8")
+    assert name not in serialized
+    assert email not in serialized
+    # And the parser itself never produces one, which is the reason the record cannot carry one.
+    parsed = p.parse_reflog_line(last)
+    assert name not in repr(parsed)
+    assert email not in repr(parsed)
+    assert set(parsed) == {"old", "new", "timestamp", "message"}

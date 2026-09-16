@@ -62,6 +62,11 @@ from hayes_verify.demo1a_git_reader import (
     read_blob_bytes,
     walk_blobs,
 )
+from hayes_verify.demo1a_readonly_proof import (
+    LAYER_COVERAGE,
+    UNPROVABLE_BY_THESE_LAYERS,
+    build_read_only_proof,
+)
 
 # ---------------------------------------------------------------------------------------------
 # A. Pins.
@@ -87,6 +92,18 @@ GROUP_RULES_PATH: Final[Path] = (
 SCHEMA_PATH: Final[Path] = (
     REPOSITORY_ROOT / "schemas" / "demo1a_reconciliation_record.schema.json"
 )
+NARRATIVE_PATH: Final[Path] = (
+    REPOSITORY_ROOT / "docs" / "demo1a" / "DEMO_1A_RECONCILIATION_NARRATIVE.json"
+)
+
+# The authored blocks this module will read. A slug the narrative carries but this tuple does not
+# declare is refused rather than ignored: an unread block in a tracked narrative file reads to a
+# human exactly like a disclosure that is in force.
+NARRATIVE_BLOCK_SLUGS: Final[tuple[str, ...]] = ("read-only-proof-limits",)
+
+# A floor, not a target. An empty or one-line limits statement is how a disclosure stops
+# disclosing anything while still being present in the record.
+NARRATIVE_MINIMUM_LENGTH: Final[int] = 80
 
 # The charter every rationale cites, read at the branch measurement commit.
 CHARTER_SOURCE_PATH: Final[str] = ".planning/v4.0-MILESTONE-START-RULINGS.md"
@@ -347,6 +364,43 @@ def load_group_rules(path: Path) -> dict:
     if problem is not None:
         raise ReconciliationRefusedError(f"GROUP_RULES_INVALID: {path.name}: {problem}")
     return data
+
+
+def load_narrative(path: Path) -> dict:
+    """Load the authored narrative and return `{slug: block}`.
+
+    Refuses with `NARRATIVE_INVALID` on a missing file, unparseable JSON, a slug this module does
+    not declare, a declared slug the file omits, or a block shorter than
+    `NARRATIVE_MINIMUM_LENGTH`. The schema's `$defs.narrative` already encodes the last three; the
+    explicit checks below are a second opinion on the same rules, so a future schema edit that
+    relaxed one of them would not silently relax the loader too.
+    """
+    path = Path(path)
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ReconciliationRefusedError(f"NARRATIVE_INVALID: {path.name}: {exc}") from exc
+    problem = _first_error(_validator_for("narrative"), data)
+    if problem is not None:
+        raise ReconciliationRefusedError(f"NARRATIVE_INVALID: {path.name}: {problem}")
+    blocks = data["blocks"]
+    unknown = sorted(set(blocks) - set(NARRATIVE_BLOCK_SLUGS))
+    if unknown:
+        raise ReconciliationRefusedError(
+            f"NARRATIVE_INVALID: {path.name}: undeclared block slug(s) {unknown}"
+        )
+    for slug in NARRATIVE_BLOCK_SLUGS:
+        block = blocks.get(slug)
+        if not isinstance(block, str):
+            raise ReconciliationRefusedError(
+                f"NARRATIVE_INVALID: {path.name}: missing block {slug!r}"
+            )
+        if len(block) < NARRATIVE_MINIMUM_LENGTH:
+            raise ReconciliationRefusedError(
+                f"NARRATIVE_INVALID: {path.name}: block {slug!r} is {len(block)} characters, "
+                f"{NARRATIVE_MINIMUM_LENGTH} required"
+            )
+    return dict(blocks)
 
 
 def derive_group(path: str, rules: dict) -> str:
@@ -705,6 +759,17 @@ def build_record(
             "JUDGEMENT_CONTRADICTS_ORIGIN_BLOB: " + "; ".join(sorted(refusals))
         )
 
+    # RECON-02's three evidence layers, measured against this repository at build time, with the
+    # authored limits statement riding alongside them. The two travel together on purpose: a
+    # reader who gets the coverage must also get the disclosure of what it does not cover (D20-15).
+    narrative = load_narrative(NARRATIVE_PATH)
+    read_only_proof = build_read_only_proof(
+        repository_root=repository_root,
+        origin_commit=ORIGIN_MAIN_COMMIT,
+        merge_base_commit=MERGE_BASE_COMMIT,
+    )
+    read_only_proof["statement"] = narrative["read-only-proof-limits"]
+
     unjudged = sorted(row["path"] for row in rows if row["judgement"] is None)
     judged_states = [row["outcome"]["final_state"] for row in rows if row["outcome"] is not None]
     return {
@@ -734,6 +799,7 @@ def build_record(
         "record_status": "INCOMPLETE_JUDGEMENT" if unjudged else "COMPLETE",
         "unjudged_paths": unjudged,
         "judgement_review_state": "AGENT_AUTHORED_NOT_REVIEWED_BY_DEVELOPER",
+        "read_only_proof": read_only_proof,
         "rows": rows,
     }
 
@@ -907,6 +973,20 @@ def _semantic_contradictions(
             problems.append(
                 f"{row['path']}: the judgement does not cite its own classified artifact"
             )
+    # The read-only proof's two claims about itself: that it disclosed every case its own module
+    # declares unprovable, and that each layer's coverage is the module's rather than a widened
+    # copy written into the record. A record that quietly dropped a disclosure or broadened a
+    # layer's claimed coverage would still be schema-valid, which is why these are checked here.
+    proof = record["read_only_proof"]
+    if tuple(proof["unprovable"]) != UNPROVABLE_BY_THESE_LAYERS:
+        problems.append("read_only_proof.unprovable is not the module's own disclosure list")
+    for layer in proof["layers"]:
+        expected_covers = LAYER_COVERAGE.get(layer["layer"])
+        if expected_covers is None or tuple(layer["covers"]) != expected_covers:
+            problems.append(
+                f"read_only_proof layer {layer['layer']!r}: covers does not equal LAYER_COVERAGE"
+            )
+
     problems.extend(citation_resolution_problems(record, blob_maps=blob_maps))
     return problems
 

@@ -5,10 +5,10 @@ milestone_name: DEMO-1A — External Repository Assessment MVP: Build & Certific
 current_phase: 20
 current_phase_name: Read-Only Reconciliation of origin/main
 status: executing
-stopped_at: Phase 20 EXECUTED 2026-09-16 -- all 10 plans committed (50 commits, HEAD 4e3a22244f), each wave gated green by the orchestrator. Reconciliation record COMPLETE at 289 judged / 0 unjudged / 0 reuse; judgement_review_state AGENT_AUTHORED_NOT_REVIEWED_BY_DEVELOPER. Phase is NOT complete: code review, validate-phase, secure-phase and the goal verifier have not run, and RECON-01..04 remain unticked. Full suite red 4 of 2787, all four diagnosed as NOT phase 20 -- two wall-clock timeout artifacts that pass in isolation, two pre-existing Phase 14 fence-mask failures. Next: the close sequence.
-last_updated: "2026-09-16T15:13:51.688Z"
+stopped_at: Phase 20 EXECUTED, close sequence STARTED 2026-09-16 -- all 10 plans committed (55 commits from the plan commit 50754145b0 to HEAD a1b7461b5e), each wave gated green by the orchestrator. Reconciliation record COMPLETE at 289 judged / 0 unjudged / 0 reuse; judgement_review_state AGENT_AUTHORED_NOT_REVIEWED_BY_DEVELOPER. Phase is NOT complete: code review, validate-phase, secure-phase and the goal verifier have not run, and RECON-01..04 remain unticked. Full suite red 4 of 2787, all four diagnosed as NOT phase 20 -- two wall-clock timeout artifacts that pass in isolation, two pre-existing Phase 14 fence-mask failures. Resumed via /gsd-resume-work; HANDOFF.json and the phase .continue-here.md were stale (both written at afa75565bc, still reading "planned / next: execute phase 20") and were rewritten to the executed state by developer selection. Next: code review scoped explicitly to the phase surface, then validate-phase, secure-phase, the hand ticks, and the verifier LAST.
+last_updated: "2026-09-16T00:00:00.000Z"
 last_activity: 2026-09-16
-last_activity_desc: Phase 20 execution complete (10 of 10 plans); close sequence not started
+last_activity_desc: Phase 20 close sequence started; stale resumption carriers rewritten to the executed state
 state_head: 4e3a22244f85ea7d2e035c53904ae3975acca2cb
 progress:
   total_phases: 8

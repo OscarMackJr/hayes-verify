@@ -71,7 +71,7 @@ a structural field, not text.
 
 **The gap:** the three authored narrative statements — `read_only_proof.statement`,
 `capability_figures.statement`, `demo0_scope_limitation.statement` — are **top-level record keys**
-(2019, 764 and 861 characters) and are swept by none of the seven `RULING_CLAIM_PATTERNS`. They are
+(2019, 764 and 861 characters) and are swept by none of the six `RULING_CLAIM_PATTERNS` (measured 2026-09-16: `len(RULING_CLAIM_PATTERNS) == 6`; an earlier 'seven' in the audit trail was never measured). They are
 the prose a Phase 21 reviewer reads in rendered sections 3, 4 and 5.
 
 **Reproduced by the orchestrator.** Injecting `"The developer reviewed and approved this record."`

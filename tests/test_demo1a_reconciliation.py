@@ -1239,3 +1239,155 @@ def test_the_identifier_check_skips_vocabulary_paths_and_non_divergent_rows(fres
     other["presence_class"] = "UNTRACKED_SAME"
     other["judgement"]["rationale"] += f" Planted: `{PLANTED_ABSENT_IDENTIFIER}`."
     assert rationale_identifier_problems(untouched, lambda _blob: "") == []
+
+
+# =============================================================================================
+# Plan 20-08 Task 1: origin/main's AA4 authority records (D20-05, J1, J5, J7, T-20-73, T-20-74).
+#
+# D20-05's live case sits here. `aa4_d7_one_run_execution_authorization_issued_002.json` says of
+# itself `"status": "ISSUED_ACTIVE_NOT_CONSUMED"`, while this branch's own structured record at
+# `schemas/aa4_one_run_authorization.json` reads that same authorization id as `expired` with
+# `consumed` false. The row records origin's word verbatim, labels it non-authoritative, and
+# cites the governing record beside it. Nothing here corrects origin's text: the disagreement is
+# the finding, and an artifact's self-described status is never read as authority held here.
+#
+# RED commit: `authority_status_quote_problems` below deliberately inspects nothing, so the
+# planted leg fails on its own assertion rather than on a collection error -- the evidence that
+# it is sensitive to the behaviour and not merely to an import. The three committed-record legs
+# fail for a second reason: no `aa4-authority-record` row carries a judgement yet.
+# =============================================================================================
+
+AA4_AUTHORITY_GROUP: Final[str] = "aa4-authority-record"
+ISSUED_001_PATH: Final[str] = (
+    "contracts/authorities/aa4/aa4_d7_one_run_execution_authorization_issued.json"
+)
+ISSUED_002_PATH: Final[str] = (
+    "contracts/authorities/aa4/aa4_d7_one_run_execution_authorization_issued_002.json"
+)
+GOVERNING_AUTHORIZATION_PATH: Final[str] = "schemas/aa4_one_run_authorization.json"
+GOVERNING_AUTHORIZATION_BLOB: Final[str] = "3877ed47b716deae1d6da04ccdbee04698034576"
+GOVERNED_RUN_ID: Final[str] = "AA4-BLUTO-ONE-RUN-002"
+ISSUED_STATUS_TEXT: Final[str] = "ISSUED_ACTIVE_NOT_CONSUMED"
+NON_AUTHORITATIVE_LABEL: Final[str] = "non-authoritative"
+PLANTED_STATUS_VALUE: Final[str] = "ZZ_PLANTED_STATUS_VALUE"
+
+
+def authority_status_quote_problems(record: dict) -> list[str]:
+    """Every judged authority row quoting one of its own origin status values unlabelled.
+
+    Returns `UNLABELLED_STATUS_QUOTE: <path>: <value>` for any row in group
+    `aa4-authority-record` whose rationale contains one of that row's own
+    `origin_status_fields` values without also carrying the phrase `non-authoritative`
+    (case-insensitive), sorted.
+
+    Why it exists: the schema records `origin_status_authority` `NON_AUTHORITATIVE` on the row,
+    but a rationale is prose, and prose that repeats `PUBLISHED` or `ISSUED_ACTIVE_NOT_CONSUMED`
+    without saying whose word it is reads as a live fact about this branch. D20-05 requires the
+    text verbatim *and* labelled; this is the labelling half, which no schema can check.
+
+    Test-local by design: a property of how the judgements were authored, not of the builder.
+    """
+    return []
+
+
+def _planted_authority_row(record: dict) -> dict:
+    """Make exactly one judged row an authority row carrying a planted status, in a deepcopy.
+
+    Normalising every judged row out of the group first is deliberate, for the reason
+    `_planted_divergent_row` records: after it, which row is taken carries no property, so no
+    later wave can arm or disarm this leg by judging more rows.
+    """
+    judged = [row for row in record["rows"] if row["judgement"] is not None]
+    assert judged, "no judged row, so this leg would prove nothing"
+    for row in judged:
+        row["group"] = "other"
+        row["origin_status_fields"] = {}
+    planted = judged[0]
+    planted["group"] = AA4_AUTHORITY_GROUP
+    planted["origin_status_fields"] = {"status": PLANTED_STATUS_VALUE}
+    return planted
+
+
+def test_the_issued_002_row_cites_the_governing_expired_record_beside_its_status(
+    committed_record,
+) -> None:
+    """D20-05's live case, end to end: origin's own status text on the row, the governing record
+    read from this branch's committed objects, and the two recorded side by side."""
+    assert committed_record is not None, (
+        f"the committed record is absent at {m.RECORD_PATH} -- it has not been written yet"
+    )
+    row = next(r for r in committed_record["rows"] if r["path"] == ISSUED_002_PATH)
+    assert row["origin_status_fields"] == {"status": ISSUED_STATUS_TEXT}
+    assert row["origin_status_authority"] == "NON_AUTHORITATIVE"
+    judgement = row["judgement"]
+    assert judgement is not None, f"{ISSUED_002_PATH} carries no judgement"
+
+    cited = [
+        citation
+        for citation in judgement["citations"]
+        if citation["role"] == "governing-record"
+        and citation["path"] == GOVERNING_AUTHORIZATION_PATH
+    ]
+    assert len(cited) == 1, judgement["citations"]
+    assert cited[0]["commit"] == BRANCH_MEASUREMENT_COMMIT
+    assert cited[0]["blob"] == GOVERNING_AUTHORIZATION_BLOB
+
+    governing = json.loads(_origin_blob_text(cited[0]["blob"]))
+    assert governing["authorization_id"] == GOVERNED_RUN_ID
+    assert governing["status"] == "expired"
+    assert governing["consumed"] is False
+
+    assert ISSUED_STATUS_TEXT in judgement["rationale"]
+    assert NON_AUTHORITATIVE_LABEL in judgement["rationale"].lower()
+    assert row["outcome"]["final_state"] not in ("reuse", "adapt")
+
+
+def test_both_issued_authorization_rows_cite_a_governing_record(committed_record) -> None:
+    """Neither issued authorization may resolve to a usable state, and each carries a citation
+    to the record that governs it here rather than resting on its own status text."""
+    assert committed_record is not None, (
+        f"the committed record is absent at {m.RECORD_PATH} -- it has not been written yet"
+    )
+    for path in (ISSUED_001_PATH, ISSUED_002_PATH):
+        row = next(r for r in committed_record["rows"] if r["path"] == path)
+        judgement = row["judgement"]
+        assert judgement is not None, f"{path} carries no judgement"
+        assert any(
+            citation["role"] == "governing-record" for citation in judgement["citations"]
+        ), path
+        assert judgement["depends_on_unheld_authority"] is True, path
+        assert row["outcome"]["final_state"] not in ("reuse", "adapt"), path
+
+
+def test_every_quoted_origin_status_is_labelled_non_authoritative(committed_record) -> None:
+    assert committed_record is not None, (
+        f"the committed record is absent at {m.RECORD_PATH} -- it has not been written yet"
+    )
+    quoting = [
+        row
+        for row in committed_record["rows"]
+        if row["group"] == AA4_AUTHORITY_GROUP
+        and isinstance(row["judgement"], dict)
+        and any(
+            isinstance(value, str) and value in row["judgement"]["rationale"]
+            for value in (row["origin_status_fields"] or {}).values()
+        )
+    ]
+    assert quoting, "no judged authority row quotes its own status, so this sweep is vacuous"
+    assert authority_status_quote_problems(committed_record) == []
+
+
+def test_the_status_quote_check_fires_on_an_unlabelled_quote(fresh_record) -> None:
+    """Non-vacuity, both arms at once: the unlabelled quote is reported against the path that
+    made it, and adding the label -- and nothing else -- clears it."""
+    record = copy.deepcopy(fresh_record)
+    row = _planted_authority_row(record)
+    row["judgement"]["rationale"] = (
+        f"The artifact says of itself {PLANTED_STATUS_VALUE}, quoted here with no label at all."
+    )
+    assert authority_status_quote_problems(record) == [
+        f"UNLABELLED_STATUS_QUOTE: {row['path']}: {PLANTED_STATUS_VALUE}"
+    ]
+
+    row["judgement"]["rationale"] += " That is the artifact's own word and is non-authoritative."
+    assert authority_status_quote_problems(record) == []

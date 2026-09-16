@@ -1517,11 +1517,36 @@ WORST_COLLISION_PATHS: Final[tuple[str, ...]] = (
 
 
 def collision_phrasing_problems(record: dict) -> list[str]:
-    """Deliberately inert for exactly one commit; see this section's header for why.
+    """Every judged collision row whose own text describes the file on disk at its path.
 
-    Replaced by the real detector in the following commit. Nothing else reads it.
+    Returns `COLLISION_RATIONALE_DESCRIBES_BRANCH_FILE: <path>: <phrase>`, sorted, matched
+    case-insensitively over both of the judgement's free-text fields.
+
+    Inspected: rows whose presence class is `TRACKED_DIFF`, `UNTRACKED_SAME` or
+    `UNTRACKED_DIFF` -- the three classes that mean a file exists at this path in the working
+    tree and could be described in place of the origin blob. `ABSENT` and `TRACKED_SAME` rows
+    are never inspected: the first has nothing at that path at all, and the second has bytes
+    that are the origin blob's, so neither can carry the confusion this check exists for.
+
+    Test-local, for the reason `named_group_rationale_problems` records: this is a property of
+    how a judgement was authored, not of the builder.
     """
-    return []
+    problems: list[str] = []
+    for row in record.get("rows", []):
+        if row.get("presence_class") not in COLLISION_PRESENCE_CLASSES:
+            continue
+        judgement = row.get("judgement")
+        if not isinstance(judgement, dict):
+            continue
+        text = " ".join(
+            str(judgement.get(field) or "") for field in m.RULING_CLAIM_FIELDS
+        ).lower()
+        problems.extend(
+            f"COLLISION_RATIONALE_DESCRIBES_BRANCH_FILE: {row['path']}: {phrase}"
+            for phrase in BRANCH_FILE_PHRASES
+            if phrase in text
+        )
+    return sorted(problems)
 
 
 def _planted_collision_row(record: dict) -> dict:

@@ -1,0 +1,692 @@
+{
+  "schema_version": "1.0.0",
+  "slice": "other",
+  "judgements": [
+    {
+      "path": ".gitattributes",
+      "technical_state": "not-relevant",
+      "rationale": "Read at ee9aa25545: the whole file is one rule, `eol=lf` applied to the JSON under contracts/, so a contract's stored bytes are newline-stable whatever platform wrote them. Judged not-relevant: DEMO-1A adopts artifacts, not a repository's version-control attributes, and the newline stability this buys is already carried in code by origin's own canonical contract hashing rather than by the attribute. The relation is fails in J4's stated sense -- it sits against acceptance-traceability, since a traceable conclusion needs stable evidence bytes, but a VCS attribute file cannot itself serve that clause as it stands.",
+      "charter_clause": "acceptance-traceability",
+      "charter_relation": "fails",
+      "depends_on_unheld_authority": false,
+      "authority_dependency_reason": null,
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": ".gitattributes",
+          "blob": "c3a51c498a7172aa07f61170406902f5b29ebdd9"
+        },
+        {
+          "role": "origin-dependency",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "src/hayes_verify/contract_hashing.py",
+          "blob": "17217dd9a1d80f8a510803ba8a0edd95f61d663f"
+        },
+        {
+          "role": "charter-source",
+          "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+          "path": ".planning/v4.0-MILESTONE-START-RULINGS.md",
+          "blob": "1fa98c73eba21413f158d959127f35d1a4c05835"
+        }
+      ]
+    },
+    {
+      "path": ".gitignore",
+      "technical_state": "not-relevant",
+      "rationale": "Read at ee9aa25545: eighteen ignore rules, most of them ordinary tool and build noise such as `.env` and `.pytest-temp`, and then the two that decide this row -- generated/ and evidence/ are ignored wholesale, and two execution-local Wave 2D override files are named individually beneath a comment explaining why. The assessment-package clause requires a complete assessment package to be persisted; this artifact's own rule keeps exactly that class of output out of version control, so it targets the clause and its own rule closes its use for it: fails. not-relevant as a technical state, because an ignore list is repository configuration rather than something DEMO-1A could adopt.",
+      "charter_clause": "assessment-package",
+      "charter_relation": "fails",
+      "depends_on_unheld_authority": false,
+      "authority_dependency_reason": null,
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": ".gitignore",
+          "blob": "eb6b5fb83b547dd734626921eb04d2df7385fe82"
+        },
+        {
+          "role": "charter-source",
+          "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+          "path": ".planning/v4.0-MILESTONE-START-RULINGS.md",
+          "blob": "1fa98c73eba21413f158d959127f35d1a4c05835"
+        }
+      ]
+    },
+    {
+      "path": "contracts/consumer_manifest.json",
+      "technical_state": "reference-only",
+      "rationale": "Read at ee9aa25545: a six-key authority map assigning control catalog, applicability, result acceptance and evidence promotion to EMS and only evidence collection and evaluation execution to Hayes Verify, then restating two of those as machine-readable prohibitions -- `applicability_mutation_allowed` and `evidence_promotion_allowed` are both false, so a consumer that forgets the prose still meets the flag. Five contracts are named by path and pinned by sha256 under one named hash algorithm, and `scaffold_state` reads `CONTRACT_CONSUMER_BOOTSTRAPPED`, which is the manifest saying what it is not yet. The transferable value is that shape -- split authority, stated prohibitions, a hash-pinned contract set -- and not the file, whose every digest belongs to a bundle DEMO-1A has not frozen: reference-only.",
+      "charter_clause": "acceptance-traceability",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": true,
+      "authority_dependency_reason": "The manifest binds itself to an EMS-held contract freeze named by `source_contract_freeze_sha256` in another repository; using it as a live manifest needs that frozen bundle, which this branch does not hold.",
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "contracts/consumer_manifest.json",
+          "blob": "02a8f3a8ab4e6b07abb299079bf07b1a2e49a71d"
+        }
+      ]
+    },
+    {
+      "path": "contracts/contract_bundle_history.json",
+      "technical_state": "reference-only",
+      "rationale": "Read at ee9aa25545: an append-only ledger rather than a current-state file. Each entry carries `recorded_at_utc`, a `reason` in prose, the `contract_version` the change left unmoved, a `compatibility` verdict of `BACKWARD_COMPATIBLE_ADDITIVE_EXTENSION`, and for each contract it touched a `previous_sha256` beside a `new_sha256`. The idea that transfers is that a contract change is recorded as a hash transition sitting next to a stated compatibility class, so a later reader can replay which bytes moved and judge the claim of additivity instead of taking it. Nothing in it is executable and every digest is Wave 2D's: reference-only.",
+      "charter_clause": "acceptance-traceability",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": false,
+      "authority_dependency_reason": null,
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "contracts/contract_bundle_history.json",
+          "blob": "a12cd7b7db252a39c8afc5edc99e4d7adfd4baa6"
+        }
+      ]
+    },
+    {
+      "path": "contracts/contract_freeze.json",
+      "technical_state": "reference-only",
+      "rationale": "Read at ee9aa25545: `freeze_state` reads `CONTRACT_FROZEN` while `evaluation_performed` and `promotion_performed` are both false on the same artifact, so the freeze records that it froze a contract and ran nothing -- the separation DEMO-1A needs between a contract being fixed and a conclusion being drawn. Five contracts are pinned by canonical sha256 and the applicability input by `applicability_freeze_sha256`. A later `contract_extension` block classifies its own change as `ADDITIVE_BACKWARD_COMPATIBLE` and records the predecessor and successor contract version as the same string, which is how an extension states that it did not move the version it extends. The shape serves acceptance-traceability; the digests are Wave 2D's, so reference-only.",
+      "charter_clause": "acceptance-traceability",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": true,
+      "authority_dependency_reason": "Every digest in the freeze resolves against an EMS-held applicability freeze and contract bundle; treating it as live would assert authority over an applicability input this branch does not hold.",
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "contracts/contract_freeze.json",
+          "blob": "82edf59ca2633db06e4106efaab3e0668ac1399d"
+        }
+      ]
+    },
+    {
+      "path": "contracts/schemas/wave2d_evaluation_request.schema.json",
+      "technical_state": "reference-only",
+      "rationale": "Read at ee9aa25545: `applicability_state` is a const, so a conforming request cannot even express a target that was found not applicable -- applicability is settled before a request exists, and `control_definition_sha256` and `applicability_matrix_sha256` make the request say which settled inputs produced it. `evaluation_role` is a two-value enum and `evidence_provider_type` a single-value one, so widening either is a schema change rather than a runtime choice, and `archive_source_sha256` lets a snapshot stand where a commit would. That is classification and applicability pushed into the contract instead of into the collector. The design transfers; the contract version and every digest are Wave 2D's: reference-only.",
+      "charter_clause": "classification-and-applicability",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": false,
+      "authority_dependency_reason": null,
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "contracts/schemas/wave2d_evaluation_request.schema.json",
+          "blob": "6582db6588ad8674c03167cd0363a30130e0de31"
+        }
+      ]
+    },
+    {
+      "path": "contracts/schemas/wave2d_evaluation_result.schema.json",
+      "technical_state": "reference-only",
+      "rationale": "Read at ee9aa25545: `promotion_state` is a const of `NOT_PROMOTED`, so a conforming result cannot claim promotion at all -- the exclusion is enforced by the contract rather than by the runtime that fills it in. `evidence_state` and `result_state` are closed enums and `rationale` carries a minimum length, so a result must say why it concluded what it did; `authoritative_compliance` and `repository_projection_only` are separate booleans, so a projection cannot quietly become authority; and `additionalProperties` is false at the root, so an unrecognised field is a rejection and not a silent pass-through. That is fail-closed handling written into a schema. reference-only: DEMO-1A freezes its own contracts and this one's version is Wave 2D's.",
+      "charter_clause": "fail-closed-handling",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": false,
+      "authority_dependency_reason": null,
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "contracts/schemas/wave2d_evaluation_result.schema.json",
+          "blob": "c88616e8ef1f8198070dc355aed9ab58fa24771d"
+        }
+      ]
+    },
+    {
+      "path": "docs/EXTERNAL_REVIEW_HAYES_ONBOARDING_GUIDE.md",
+      "technical_state": "reference-only",
+      "rationale": "Read at ee9aa25545: a reader-facing map that bounds its own consequence in its second sentence -- source publication only, and explicitly not an execution-evidence publication, an EMS authority publication, a repository compliance attestation or a production authorization. Only then does it describe what it shows: a ten-row workstream table binding each capability to its module, its tests and its schema, so a reviewer can reach every artifact behind a claim without being told which to trust. Stating the non-consequence before the content is the pattern DEMO-1A's own package needs. The content itself is origin's onboarding implementation, which this record classifies row by row elsewhere: reference-only.",
+      "charter_clause": "acceptance-traceability",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": false,
+      "authority_dependency_reason": null,
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "docs/EXTERNAL_REVIEW_HAYES_ONBOARDING_GUIDE.md",
+          "blob": "ed08d6921e2ddb16254da85dfb44c22b9a8f8749"
+        }
+      ]
+    },
+    {
+      "path": "docs/WAVE2D_IMMUTABLE_BATCH_RUNTIME.md",
+      "technical_state": "reference-only",
+      "rationale": "Read at ee9aa25545: five sentences carrying two rules worth keeping. The run-scoped active runtime registry is named ephemeral and is restored or removed even when execution fails, while the versioned registries stay authoritative -- a temporary artifact that cannot outlive the run that made it. And the interpreter resolution order is written out in full, ending by failing closed after checking that the required imports resolve, rather than accepting the first candidate found. Both are statements about a Wave 2D batch runtime DEMO-1A does not run, and the document is 752 bytes of prose with nothing executable in it: reference-only.",
+      "charter_clause": "fail-closed-handling",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": false,
+      "authority_dependency_reason": null,
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "docs/WAVE2D_IMMUTABLE_BATCH_RUNTIME.md",
+          "blob": "e7f8bb4f7a469fdd407c43506ce69a56c3ba8909"
+        },
+        {
+          "role": "origin-dependency",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "registry/wave2d_repository_map.json",
+          "blob": "34dca9c9e0c85dfd4ac3592fa3130f0d0d23d9f6"
+        }
+      ]
+    },
+    {
+      "path": "docs/WAVE2D_ORGANIZATION_TARGET_RUNTIME.md",
+      "technical_state": "reference-only",
+      "rationale": "Read at ee9aa25545: seven lines stating the rule this group's code implements. An `AUTHORITATIVE_EVALUATION` result can establish compliance; a `PROJECTION` result preserves observations and traceability but is neutralized if it would otherwise report a pass. It separately records that organization identity is an execution identity only, with evidence authority supplied independently, so identity never carries authority by implication. Writing the neutralisation rule in prose beside the module that performs it is the transferable half; the target types and provider vocabulary are Wave 2D's contract: reference-only.",
+      "charter_clause": "acceptance-traceability",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": false,
+      "authority_dependency_reason": null,
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "docs/WAVE2D_ORGANIZATION_TARGET_RUNTIME.md",
+          "blob": "92b19fa01ab13b756142f68fe0c7c35112cfcb84"
+        },
+        {
+          "role": "origin-dependency",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "src/hayes_verify/wave2d_targets.py",
+          "blob": "00702a1d65decd2bb3d35a81a6c640718c108c4d"
+        }
+      ]
+    },
+    {
+      "path": "registry/wave2d_batch_run_identity_spec.json",
+      "technical_state": "reference-only",
+      "rationale": "Read at ee9aa25545: seven keys and nothing else -- `run_root`, `latest_pointer`, and filenames for the requests, the results directory and the summary. The idea that transfers is that a run's layout is data rather than code, so whatever creates a run identity does not also get to choose where its outputs land, and a reader can find a past run's parts from the spec alone. Two of the values carry Windows path separators, which binds the spec to the platform that wrote it, and the layout it describes is a Wave 2D batch rather than an assessment package: reference-only.",
+      "charter_clause": "assessment-package",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": false,
+      "authority_dependency_reason": null,
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "registry/wave2d_batch_run_identity_spec.json",
+          "blob": "262496d2677172937272741bf1e3c6be620caf4b"
+        }
+      ]
+    },
+    {
+      "path": "registry/wave2d_organization_evidence_overrides.example.json",
+      "technical_state": "reference-only",
+      "rationale": "Read at ee9aa25545: one organization id carrying four fields, under a `description` that does two jobs at once -- it marks the file execution-local and instructs whoever copies it to provide no secrets. The four fields are the useful shape: a provider type, a reference, a named `evidence_authority` and an `evidence_timestamp`, so an evidence source must declare who stands behind it and as of when before it can be used at all. The reference value is an absolute path on the machine that wrote the example and is described here rather than reproduced. reference-only: the file is an example, and its authority naming is the only part that carries.",
+      "charter_clause": "read-only-acquisition-with-provenance",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": false,
+      "authority_dependency_reason": null,
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "registry/wave2d_organization_evidence_overrides.example.json",
+          "blob": "988393de07abe0fb61368c04fc0c45ac2345dd2f"
+        }
+      ]
+    },
+    {
+      "path": "registry/wave2d_organization_runtime_applicability.json",
+      "technical_state": "reference-only",
+      "rationale": "Read at ee9aa25545: its own `purpose` field states the constraint that decides this row -- the file is additive Wave 2D runtime execution composition and does not replace historical EMS applicability. It then splits `organization_authoritative_controls`, each entry carrying an explicit `authoritative_target_count`, from `repository_projection_controls`, and both lists name a single control. Keeping a runtime composition textually subordinate to the applicability authority, and counting authoritative targets rather than inferring them, is the transferable discipline. It composes against an applicability this branch does not hold, so nothing here is executable for DEMO-1A: reference-only.",
+      "charter_clause": "classification-and-applicability",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": true,
+      "authority_dependency_reason": "The file composes against historical EMS applicability, which it names as the authority it does not replace; that applicability is held by EMS and not by this branch.",
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "registry/wave2d_organization_runtime_applicability.json",
+          "blob": "90b99aec317c2dde6ae47ac050676dfb99b4063c"
+        }
+      ]
+    },
+    {
+      "path": "registry/wave2d_organization_targets.json",
+      "technical_state": "reference-only",
+      "rationale": "Read at ee9aa25545: a single target carrying an organization id and name, an `evidence_authority_type` of ORGANIZATIONAL and a one-element control list. The immutable-target-contract clause requires a target bound to an exact commit SHA; an organization is not a repository, carries no revision, and this artifact's own shape therefore cannot satisfy the clause it targets -- fails, in the narrow sense that the artifact's own rule closes its use. What survives as a design is the pairing: a target that cannot be pinned by revision must name the authority behind its evidence in the same record, which this one does. reference-only.",
+      "charter_clause": "immutable-target-contract",
+      "charter_relation": "fails",
+      "depends_on_unheld_authority": false,
+      "authority_dependency_reason": null,
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "registry/wave2d_organization_targets.json",
+          "blob": "fd34ed565a82e42a2a0be2460c3710fe144608e5"
+        },
+        {
+          "role": "charter-source",
+          "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+          "path": ".planning/v4.0-MILESTONE-START-RULINGS.md",
+          "blob": "1fa98c73eba21413f158d959127f35d1a4c05835"
+        }
+      ]
+    },
+    {
+      "path": "registry/wave2d_repository_map.json",
+      "technical_state": "reference-only",
+      "rationale": "Read at ee9aa25545: `configuration_type` declares this a `CONTROLLED_REPOSITORY_IDENTITY_MAP` and `local_path_overrides_required` is true, so the controlled file carries identity and deliberately carries no machine path -- seven entries, each only a repository name and a `github_repo`, down to `REPO-EMS`. Separating controlled identity from execution-local location, and declaring the separation in the file itself rather than in a convention, is worth keeping. But identity without a revision cannot bind a target to an exact commit SHA, and no entry carries one, so against the immutable-target-contract clause the artifact's own shape closes its use: fails, reference-only.",
+      "charter_clause": "immutable-target-contract",
+      "charter_relation": "fails",
+      "depends_on_unheld_authority": false,
+      "authority_dependency_reason": null,
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "registry/wave2d_repository_map.json",
+          "blob": "34dca9c9e0c85dfd4ac3592fa3130f0d0d23d9f6"
+        },
+        {
+          "role": "charter-source",
+          "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+          "path": ".planning/v4.0-MILESTONE-START-RULINGS.md",
+          "blob": "1fa98c73eba21413f158d959127f35d1a4c05835"
+        }
+      ]
+    },
+    {
+      "path": "registry/wave2d_repository_path_overrides.example.json",
+      "technical_state": "not-relevant",
+      "rationale": "Read at ee9aa25545: two entries mapping a repository id to an absolute path on the machine that wrote them, and nothing else -- no schema, no rule, no prose, 116 bytes. The file's entire content is an instance of the execution-local data that the ignore rules and the controlled identity map exist to keep out of repository authority, so it carries no design DEMO-1A could adopt and serves no charter clause: not-relevant. The relation is fails in J4's stated sense -- it sits where an acquisition's local source would be named, against read-only acquisition with provenance, but cannot serve that clause as it stands.",
+      "charter_clause": "read-only-acquisition-with-provenance",
+      "charter_relation": "fails",
+      "depends_on_unheld_authority": false,
+      "authority_dependency_reason": null,
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "registry/wave2d_repository_path_overrides.example.json",
+          "blob": "3bf8d5eabb2315d858d67e2e77ba97c7403a0dba"
+        },
+        {
+          "role": "charter-source",
+          "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+          "path": ".planning/v4.0-MILESTONE-START-RULINGS.md",
+          "blob": "1fa98c73eba21413f158d959127f35d1a4c05835"
+        }
+      ]
+    },
+    {
+      "path": "registry/wave2d_runtime_bindings_v1_0.json",
+      "technical_state": "reference-only",
+      "rationale": "Read at ee9aa25545: `registry_type` is `EVALUATOR_RUNTIME_BINDING_AUTHORITY`, and it names its input twice -- `source_support_registry` by path and `source_support_registry_sha256` by digest -- so a reader can confirm which registry these bindings were derived from instead of trusting a version string. Each of the bindings carries its own id beside the control and family it binds, and the request and result contract versions are recorded on the file rather than assumed. Deriving runtime bindings from a hash-pinned support registry, and saying which one, is the idea that transfers; the registry it pins is a candidate one, so nothing here is usable as it stands: reference-only.",
+      "charter_clause": "deterministic-collectors-and-evaluators",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": true,
+      "authority_dependency_reason": "It declares itself a runtime binding authority derived from the v1_11 evaluator registry, which reads DRAFT and CANDIDATE_RECONCILED; D20-05 places a binding and a candidate registry alike in the class of authority this branch does not hold.",
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "registry/wave2d_runtime_bindings_v1_0.json",
+          "blob": "19f6de4bf207463cc9aabc98574443b095c7a9e2"
+        },
+        {
+          "role": "origin-dependency",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "registry/wave2d_evaluator_registry_v1_11.json",
+          "blob": "47be84fea2ba8512e48db8301966b955a29ee3bf"
+        }
+      ]
+    },
+    {
+      "path": "src/hayes_verify/aa4_live_runtime.py",
+      "technical_state": "adapt",
+      "rationale": "Read at ee9aa25545: 52 lines whose docstring says callers inject all HTTP access, and the body keeps that promise -- `collect_with_getter` takes the client as an argument, so the module holds no acquisition capability of its own; `evaluate_record` fails closed on every unsupported or invalid projection; and `result_record` builds a governed result in memory while leaving persistence to an orchestration seam. reuse is closed mechanically: it imports `build_static_candidate` and `AA4_TARGET` from a sibling first-party module, so a copy at a demo1a_ path needs an import rewrite, which D20-04 counts as an edit. Repoint that import and unbind the target constant from one frozen repository and the injection seam is what read-only acquisition with provenance needs: adapt.",
+      "charter_clause": "read-only-acquisition-with-provenance",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": true,
+      "authority_dependency_reason": "Its evidence contract is resolved from a published AA4 acquisition authority, and collecting against that contract would need the one-run execution authorization this branch does not hold.",
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "src/hayes_verify/aa4_live_runtime.py",
+          "blob": "41ae4527a7ab868ff4a15ee5d5a83f9f2d0ed30c"
+        },
+        {
+          "role": "origin-dependency",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "src/hayes_verify/aa4_real_evidence.py",
+          "blob": "27df820754ef0bbfb09044ec8d16c02466173662"
+        }
+      ]
+    },
+    {
+      "path": "src/hayes_verify/aa4_real_evidence.py",
+      "technical_state": "adapt",
+      "rationale": "Read at ee9aa25545: 60 lines importing only hashlib, json, pathlib and typing -- no first-party module and no subprocess -- so the builder would have accepted reuse and nothing mechanical closed it. Two literals close it instead. `AA4_TARGET` is a module-level constant pinning one repository identity and one immutable revision, and `load_published_contract` resolves a fixed contract location beneath a root it is handed. DEMO-1A names its target only at the review gate, so both must be parameterised first, and that is scoping work: adapt. What carries over is `canonical_json_bytes` for a deterministic candidate digest, `build_static_candidate`, whose docstring records that it never performs HTTP or writes files, and `AA4EvidenceContractError` as the single fail-closed exit; `COLLECTOR_IDENTITY` names its version as proposed rather than issued.",
+      "charter_clause": "read-only-acquisition-with-provenance",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": true,
+      "authority_dependency_reason": "Building a candidate against the published AA4 evidence-acquisition contract needs that contract as live authority; CLAUDE.md records the one-run authorization for this target as expired unused, so this branch does not hold it.",
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "src/hayes_verify/aa4_real_evidence.py",
+          "blob": "27df820754ef0bbfb09044ec8d16c02466173662"
+        }
+      ]
+    },
+    {
+      "path": "src/hayes_verify/aa4_run_orchestration.py",
+      "technical_state": "adapt",
+      "rationale": "Read at ee9aa25545: 36 lines with pure imports, so reuse was mechanically open here too. `persist_authorized_run` is the whole module, and its docstring states the rule it enforces -- persist exactly one complete run, and only while a published authorization is active -- with `AA4RunAuthorizationError` as the single refusal, so a partial run is a raise rather than a smaller artifact. A completeness precondition and a single-use cap on persistence are what the assessment-package clause needs. It is adapt rather than reuse because the guard reads one authorization document's own field names and its own run cap, so an adoption must parameterise which authorization it consults before it can guard anything of DEMO-1A's.",
+      "charter_clause": "assessment-package",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": true,
+      "authority_dependency_reason": "The guard's precondition is an active published one-run authorization, which is exactly the authority this branch does not hold; no run is authorized in any phase of this milestone.",
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "src/hayes_verify/aa4_run_orchestration.py",
+          "blob": "6f9ed0a493baadd328835e884ae746d1c7bd67ce"
+        }
+      ]
+    },
+    {
+      "path": "src/hayes_verify/contract_hashing.py",
+      "technical_state": "adapt",
+      "rationale": "Read at ee9aa25545: 27 lines importing only hashlib and pathlib, so reuse was mechanically available and the builder would have accepted it. `canonicalize_contract_text_bytes` reduces CRLF and lone CR to one LF representation and accepts a UTF-8 BOM as an input marker that is not part of canonical content, while leaving other whitespace significant; `sha256_canonical_contract_bytes` and `sha256_canonical_contract_file` sit directly on it. That is the same normalisation D20-17 settled for this phase's own presence comparison, so the design is proven useful here. reuse is still declined on one named fact: `CANONICAL_CONTRACT_HASH_ALGORITHM` is a Wave 2D contract-vocabulary identifier that an adopted copy would keep emitting against a contract DEMO-1A has not frozen, and renaming a constant is a code edit. adapt, and flagged as this group's closest call.",
+      "charter_clause": "acceptance-traceability",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": false,
+      "authority_dependency_reason": null,
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "src/hayes_verify/contract_hashing.py",
+          "blob": "17217dd9a1d80f8a510803ba8a0edd95f61d663f"
+        }
+      ]
+    },
+    {
+      "path": "src/hayes_verify/wave2d_targets.py",
+      "technical_state": "adapt",
+      "rationale": "Read at ee9aa25545: 86 lines with pure imports, so reuse was open. `TARGET_TYPES` and `ROLES` are frozen sets rather than free strings; `validate_target` refuses a target whose fields contradict its declared type; `resolve_file_evidence` loads JSON evidence with its docstring stating that loading it grants the runtime no authority over its meaning; and `normalize_result_authority` attaches target metadata and stops a projection from reporting as authority. That last rule is the most transferable thing in this group, because it is enforced on the way out rather than trusted on the way in. It is adapt rather than reuse because every field it reads and writes is Wave 2D request and result vocabulary, so the module must be repointed at DEMO-1A's own contract before it runs on DEMO-1A fixtures.",
+      "charter_clause": "acceptance-traceability",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": false,
+      "authority_dependency_reason": null,
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "src/hayes_verify/wave2d_targets.py",
+          "blob": "00702a1d65decd2bb3d35a81a6c640718c108c4d"
+        }
+      ]
+    },
+    {
+      "path": "tests/conftest.py",
+      "technical_state": "reference-only",
+      "rationale": "Read at ee9aa25545: five lines, whose docstring states the whole point -- test this checkout's source tree rather than any globally installed package -- by putting the checkout's source directory at the front of the import path. That is the same hazard CLAUDE.md records as measured for this repository, where a sibling worktree shadows the package for an unbound interpreter. It cannot be adopted as code even so: pytest resolves a conftest by that exact filename, so there is no demo1a_ path for it to land at, and creating one at the fixed path would be a repository-wide change rather than an adoption through D20-12's gate. Its value is the rule it states: reference-only.",
+      "charter_clause": "deterministic-collectors-and-evaluators",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": false,
+      "authority_dependency_reason": null,
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "tests/conftest.py",
+          "blob": "ce8f17addb5bf55ce564221904bd68f04019697c"
+        }
+      ]
+    },
+    {
+      "path": "tests/fixtures/wave2d/organization_evidence_example.json",
+      "technical_state": "reference-only",
+      "rationale": "Read at ee9aa25545: one line, five keys, and an empty `findings` array. The shape is the content: an `authority_type` naming what the evidence is about, a `source_identity` reading TEST-ONLY so the fixture cannot be mistaken for real evidence, and two separate timestamps -- `evidence_timestamp` and `reference_timestamp` -- so the moment of observation stays distinguishable from the moment the evidence describes. Choosing an empty findings list as the positive fixture also says that an absence of findings is itself evidence rather than a missing input. At 184 bytes there is nothing else to adopt: reference-only.",
+      "charter_clause": "read-only-acquisition-with-provenance",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": false,
+      "authority_dependency_reason": null,
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "tests/fixtures/wave2d/organization_evidence_example.json",
+          "blob": "d3cc594343e1c6f7e965dd2af9beb39fbdda9ecf"
+        }
+      ]
+    },
+    {
+      "path": "tests/fixtures/wave2d/organization_test_evaluator.py",
+      "technical_state": "adapt",
+      "rationale": "Read at ee9aa25545: 15 lines whose docstring marks it test-only, exposing a single `run` entry point that takes a bundle, a request and both a repository path and a repository identifier, and returns a result without consulting either location. As a test double that is exactly right -- a deterministic evaluator with no evidence of its own, so a runtime test exercises the launcher seam and never the collector behind it. Its four-argument signature is Wave 2D's launcher contract, so a DEMO-1A double must be rewritten to that project's own entry point before it can stand in the same place: adapt.",
+      "charter_clause": "deterministic-collectors-and-evaluators",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": false,
+      "authority_dependency_reason": null,
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "tests/fixtures/wave2d/organization_test_evaluator.py",
+          "blob": "b66a07419976667d416aeba0636bbaa3055f2889"
+        }
+      ]
+    },
+    {
+      "path": "tests/test_aa4_live_runtime.py",
+      "technical_state": "adapt",
+      "rationale": "Read at ee9aa25545: fourteen lines and one case, `test_getter_is_injected_and_signature_result_is_bound`, which hands `collect_with_getter` a local callable in place of a client, walks the record through `evaluate_record` and `result_record`, and asserts the signature travels bound to the result rather than being recomputed at the end. What carries over is that shape: one case proving the collector holds no acquisition capability of its own, by supplying the capability from the test. reuse is closed mechanically -- the file imports the module under test, so an adoption at a demo1a_ path needs that import rewritten -- and its assertions name one frozen target: adapt.",
+      "charter_clause": "read-only-acquisition-with-provenance",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": true,
+      "authority_dependency_reason": "The case resolves the published AA4 acquisition contract through load_published_contract and asserts against the frozen AA4 target, so running it as written needs authority over that published contract.",
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "tests/test_aa4_live_runtime.py",
+          "blob": "3ee35e452f6e1bd115b302b761c72e40eb5c82e5"
+        },
+        {
+          "role": "origin-dependency",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "src/hayes_verify/aa4_live_runtime.py",
+          "blob": "41ae4527a7ab868ff4a15ee5d5a83f9f2d0ed30c"
+        },
+        {
+          "role": "origin-dependency",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "src/hayes_verify/aa4_real_evidence.py",
+          "blob": "27df820754ef0bbfb09044ec8d16c02466173662"
+        }
+      ]
+    },
+    {
+      "path": "tests/test_aa4_real_evidence.py",
+      "technical_state": "adapt",
+      "rationale": "Read at ee9aa25545: 35 lines and two cases. `test_static_candidate_is_canonical_and_non_executing` pins the candidate's bytes through `canonical_json_bytes`, and `test_static_candidate_fails_closed_on_target_or_source_change` is the one that decides this row -- it changes the target, then the source, and asserts `AA4EvidenceContractError` both times, so the contract is proven to refuse rather than merely proven to accept. One negative case per way of being wrong is the pattern fail-closed handling needs, and it is worth carrying. reuse is closed by the first-party import, and both assertions are bound to one frozen target, so repointing them is scoping: adapt.",
+      "charter_clause": "fail-closed-handling",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": true,
+      "authority_dependency_reason": "It resolves the published AA4 acquisition contract through load_published_contract before building its candidate, so running it as written needs authority over that published contract.",
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "tests/test_aa4_real_evidence.py",
+          "blob": "7a54426188ec2921458bc2e32ee45572ff89c667"
+        },
+        {
+          "role": "origin-dependency",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "src/hayes_verify/aa4_real_evidence.py",
+          "blob": "27df820754ef0bbfb09044ec8d16c02466173662"
+        }
+      ]
+    },
+    {
+      "path": "tests/test_aa4_run_orchestration.py",
+      "technical_state": "adapt",
+      "rationale": "Read at ee9aa25545: 23 lines, two cases and two literal helpers. `test_persists_exactly_one_complete_run` and `test_rejects_partial_run` drive `persist_authorized_run` from an `authorization` dict and a `records` builder defined in the file itself, writing beneath a temporary directory, so the pair exercises the completeness guard and its `AA4RunAuthorizationError` refusal without any published document at all. That self-contained construction is why this row records no authority dependency where its two sibling AA4 tests do: every authority input here is a literal the test writes. reuse is closed by the first-party import, and the field names are one authorization's, so adoption is scoping: adapt.",
+      "charter_clause": "assessment-package",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": false,
+      "authority_dependency_reason": null,
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "tests/test_aa4_run_orchestration.py",
+          "blob": "090ec8d0b35c14188caf447232f545439b5b9aeb"
+        },
+        {
+          "role": "origin-dependency",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "src/hayes_verify/aa4_run_orchestration.py",
+          "blob": "6f9ed0a493baadd328835e884ae746d1c7bd67ce"
+        }
+      ]
+    },
+    {
+      "path": "tests/test_archive_target_contract.py",
+      "technical_state": "adapt",
+      "rationale": "Read at ee9aa25545: 51 lines and five cases over an archived snapshot target. `test_archive_identifier_cannot_be_repository_target` refuses an archive identifier presented as a repository, and `test_archive_target_does_not_require_git_metadata` establishes the converse -- the snapshot is bound by its source digest instead of a commit, so demanding commit metadata of it would itself be the error. `test_archive_result_round_trip_preserves_source_lineage` then checks the digest survives request and result. That is a careful treatment of a target that cannot carry a commit SHA, which bears directly on the immutable-target-contract clause. reuse is closed by two first-party imports and a schema round trip against Wave 2D's contract: adapt.",
+      "charter_clause": "immutable-target-contract",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": false,
+      "authority_dependency_reason": null,
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "tests/test_archive_target_contract.py",
+          "blob": "acc58703102589a46ddd24b9b45fe1d5f4c0f9b4"
+        },
+        {
+          "role": "origin-dependency",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "src/hayes_verify/wave2d_targets.py",
+          "blob": "00702a1d65decd2bb3d35a81a6c640718c108c4d"
+        }
+      ]
+    },
+    {
+      "path": "tests/test_contract_hashing.py",
+      "technical_state": "adapt",
+      "rationale": "Read at ee9aa25545: 31 lines and four cases pinning the canonical hash's whole contract. `test_lf_and_crlf_have_same_canonical_hash` pins the very property this phase's own presence comparison depends on; `test_bom_is_deterministic_and_non_newline_whitespace_is_significant` pins both halves of the BOM rule and keeps other whitespace meaningful, which is what stops the normalisation from quietly widening into a general strip; `test_semantic_character_change_changes_hash` is the negative control; and `test_algorithm_identifier_is_stable` pins the identifier string itself. reuse is closed by the first-party import of the module it pins, and the identifier case would need its literal repointed alongside that module: adapt.",
+      "charter_clause": "acceptance-traceability",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": false,
+      "authority_dependency_reason": null,
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "tests/test_contract_hashing.py",
+          "blob": "3ab6c982aaa1bd5fee3e81ecab0bef38d1c59b34"
+        },
+        {
+          "role": "origin-dependency",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "src/hayes_verify/contract_hashing.py",
+          "blob": "17217dd9a1d80f8a510803ba8a0edd95f61d663f"
+        }
+      ]
+    },
+    {
+      "path": "tests/test_contracts.py",
+      "technical_state": "adapt",
+      "rationale": "Read at ee9aa25545: 58 lines and three cases. `test_contract_bundle_loads` proves the bundle resolves from disk at all; `test_example_request_validates` validates the shipped example against the frozen request schema, so the documented example cannot drift from the contract it illustrates; and `test_organization_request_and_authority_roles_validate` covers the organization target together with both evaluation roles. Validating the published example rather than a payload hand-built in the test is the transferable discipline, because it is the example a reader will copy. reuse is closed by the first-party `ContractBundle` import, and every schema path it names is Wave 2D's: adapt.",
+      "charter_clause": "acceptance-traceability",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": false,
+      "authority_dependency_reason": null,
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "tests/test_contracts.py",
+          "blob": "a49fcbccf59d1ea4a077c4d1626869b0a663b9c4"
+        },
+        {
+          "role": "origin-dependency",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "contracts/schemas/wave2d_evaluation_request.schema.json",
+          "blob": "6582db6588ad8674c03167cd0363a30130e0de31"
+        }
+      ]
+    },
+    {
+      "path": "tests/test_wave2d_batch_runtime.py",
+      "technical_state": "adapt",
+      "rationale": "Read at ee9aa25545: 71 lines and five cases driving the batch scripts as child processes. `test_create_run_identity_is_unique_and_contract_valid` covers the identity guard, `test_request_builder_requires_local_path_override` proves the builder refuses to invent a path it was not given, `test_scoped_runtime_blocks_unknown_controls` proves the scoped registry is a closed set, and `test_controlled_repository_map_has_no_local_paths` asserts a governance property of a controlled file rather than a behaviour -- the most transferable of the five. reuse is closed outright because the file imports `subprocess`, which D20-04 names as its own example of what must be removed first: adapt.",
+      "charter_clause": "fail-closed-handling",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": false,
+      "authority_dependency_reason": null,
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "tests/test_wave2d_batch_runtime.py",
+          "blob": "15cfb029c2b975ccf8f4195404714a6b0f781842"
+        }
+      ]
+    },
+    {
+      "path": "tests/test_wave2d_organization_runtime_integration.py",
+      "technical_state": "adapt",
+      "rationale": "Read at ee9aa25545: 117 lines, the longest test in this group, and the one exercising the neutralisation rule end to end. `test_generic_launcher_receives_file_evidence_and_neutralizes_projection` proves a projection result cannot surface as authority once it has travelled the launcher; `test_file_provider_failure_paths_reach_contract_native_warning` is parametrised over malformed provider content and asserts each lands on a contract-native warning rather than an exception, so a bad evidence file degrades inside the contract; and `test_duplicate_authoritative_target_and_malformed_target_fail_safely` covers two ways the target set itself can be wrong. reuse is closed by `subprocess` and `shutil`, and the scripts it drives are Wave 2D's: adapt.",
+      "charter_clause": "fail-closed-handling",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": false,
+      "authority_dependency_reason": null,
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "tests/test_wave2d_organization_runtime_integration.py",
+          "blob": "db92c39f0a93f5828c76f730615fb6306fab9dc2"
+        }
+      ]
+    },
+    {
+      "path": "tests/test_wave2d_organization_targets.py",
+      "technical_state": "adapt",
+      "rationale": "Read at ee9aa25545: thirteen lines and two cases, and the smaller one is what matters -- `test_projection_cannot_be_authoritative_pass` asserts at unit scope the same invariant the 117-line integration test proves through the launcher, so the neutralisation rule is pinned twice at two different levels and a change that defeats one still meets the other. `test_organization_target_has_no_repository_path` pins the identity separation. reuse is closed by the first-party import of the module holding `validate_target`, and the fields are Wave 2D contract vocabulary, so the cases must be repointed before they assert anything about DEMO-1A: adapt.",
+      "charter_clause": "acceptance-traceability",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": false,
+      "authority_dependency_reason": null,
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "tests/test_wave2d_organization_targets.py",
+          "blob": "247776f3b1374495b19584fc1775966bf64cdbd3"
+        },
+        {
+          "role": "origin-dependency",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "src/hayes_verify/wave2d_targets.py",
+          "blob": "00702a1d65decd2bb3d35a81a6c640718c108c4d"
+        }
+      ]
+    }
+  ]
+}

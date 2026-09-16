@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hayes-verify.local/schemas/demo1a_adoption_manifest.schema.json",
+  "title": "DEMO-1A adoption manifest (Phase 20, RECON-03)",
+  "description": "The tracked source of truth for every artifact adopted from public origin/main (D20-12). Phase 20 creates it empty and adopts nothing (D20-09); Phases 22 and later register each adoption here. Encodes D20-11 (every destination is a new demo1a_ path, so an adoption can never collide with one of the 48 untracked Wave 2D twins or the 19 tracked different-content paths), D20-12 (an entry records the source commit, path and blob, its destination and its deviations) and RECON-03 (every adoption names its own test). source_commit is a const at both levels: this manifest describes exactly one origin commit, addressed by full SHA rather than by a ref name a fetch could move (D20-13). additionalProperties is false at every level, so an unmodelled provenance field cannot be smuggled in beside the modelled ones.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "source_commit", "entries"],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "source_commit": { "$ref": "#/$defs/origin_commit" },
+    "entries": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/entry" }
+    }
+  },
+  "$defs": {
+    "origin_commit": {
+      "description": "Public origin/main, pinned. Both a shape and an identity: the pattern rejects an abbreviation, the const rejects any other commit.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$",
+      "const": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede"
+    },
+    "object_name": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "entry": {
+      "description": "One adopted artifact. The source side is recomputed from committed objects by demo1a_adoption_manifest.check_adoption_provenance; the destination side is checked against the on-disk demo1a_ file set and, for code, against the header the file itself carries.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_commit",
+        "source_path",
+        "source_blob",
+        "destination_path",
+        "destination_kind",
+        "deviations",
+        "adoption_test",
+        "reconciliation_final_state"
+      ],
+      "properties": {
+        "source_commit": { "$ref": "#/$defs/origin_commit" },
+        "source_path": {
+          "description": "A path at the origin commit. The colon exclusion keeps a commit:path string out of a field that names a path alone.",
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[^:]+$"
+        },
+        "source_blob": { "$ref": "#/$defs/object_name" },
+        "destination_path": {
+          "description": "D20-11: a new demo1a_ path, in one of the four namespaces this phase reserves. An origin population path is structurally unrepresentable here.",
+          "type": "string",
+          "pattern": "^(src/hayes_verify/demo1a_[a-z0-9_]+\\.py|tests/test_demo1a_[a-z0-9_]+\\.py|schemas/demo1a_[a-z0-9_]+\\.schema\\.json|tests/fixtures/demo1a/[A-Za-z0-9_./-]+)$"
+        },
+        "destination_kind": {
+          "description": "code carries a provenance header in its own first lines; json cannot carry one and is manifest-only, so the on-disk byte scan is what keeps it honest.",
+          "enum": ["code", "json"]
+        },
+        "deviations": {
+          "description": "What was changed relative to the source blob. An import rewrite is a deviation, and under D20-04 it is what makes an import-bearing copy adapt rather than reuse.",
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "adoption_test": {
+          "description": "RECON-03: every adoption names its own test, itself in the demo1a_ namespace. Resolved with ast by the provenance check, so a named test that is not defined is refused.",
+          "type": "string",
+          "pattern": "^tests/test_demo1a_[a-z0-9_]+\\.py::test_[a-z0-9_]+$"
+        },
+        "reconciliation_final_state": {
+          "description": "D20-05: Phase 22's adoption scope is read from the precedence predicate, so only a row whose final state is reuse or adapt may be adopted. blocked-pending-authority, reference-only and not-relevant are structurally unrepresentable here.",
+          "enum": ["reuse", "adapt"]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "destination_kind": { "const": "code" } },
+            "required": ["destination_kind"]
+          },
+          "then": {
+            "properties": { "destination_path": { "pattern": "\\.py$" } }
+          }
+        },
+        {
+          "if": {
+            "properties": { "destination_kind": { "const": "json" } },
+            "required": ["destination_kind"]
+          },
+          "then": {
+            "properties": {
+              "destination_path": { "not": { "pattern": "\\.py$" } }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -258,3 +258,83 @@ rather than these exact ids; what is reproducible is the pair of verdicts and th
 **Both RED controls exited 1.** Neither exit code was read through a pipe: each command was run
 directly and its own status captured, and each run's output was written to a file outside this
 repository and read back from there.
+
+## Plan 20-04 Task 1 -- the pytest RED, before the adoption module existed
+
+**Context.** Task 1 was executed test-first. `tests/test_demo1a_adoption_manifest.py` was written
+and committed (`1ef78e3fa1`, `test(20-04)`) while `src/hayes_verify/demo1a_adoption_manifest.py`
+was not in the tree at all.
+
+**RED command:**
+
+```
+./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    tests/test_demo1a_adoption_manifest.py
+```
+
+**RED summary line, verbatim (read from pytest's own output, never from a piped exit code):**
+
+```
+1 error in 0.27s
+```
+
+**The failing import, verbatim:**
+
+```
+tests\test_demo1a_adoption_manifest.py:40: in <module>
+    from hayes_verify import demo1a_adoption_manifest as m
+E   ImportError: cannot import name 'demo1a_adoption_manifest' from 'hayes_verify' (C:\temp\standars\hayes-verify\src\hayes_verify\__init__.py)
+```
+
+**Stated plainly: this is an absent-module RED, and it is the weakest evidence in this section.**
+It proves the test file names a surface that did not exist. It proves nothing about whether the
+adoption gate can tell a mismatched adoption from a correct one. The run below is the load-bearing
+evidence, and it was run uncaught, outside pytest, against the implemented module, before any of
+its green results were believed.
+
+## Plan 20-04 Task 1 -- the adoption gate goes red on a mismatched source blob (T-20-36)
+
+**Context.** `check_adoption_provenance`'s central claim is that every entry's `source_blob` is
+recomputed from committed objects rather than trusted as written. A gate that reports no problem
+for the committed manifest is worth nothing unless it has been seen reporting one. Both legs --
+a mismatched blob, and the correct blob recomputed at run time through `walk_blobs` -- run in one
+process, which is what makes this a control that discriminates rather than a demonstration that
+merely reports something.
+
+Every planted file lives under the interpreter's own temporary directory. The script asserts that
+its workspace is not this repository's root before it writes anything, no git write verb is
+invoked anywhere in it, and `git status --porcelain` was unchanged across the run (T-1-11).
+
+**RED command** (the script is `red_adoption_blob_2004.py` in the session scratchpad, outside this
+repository):
+
+```
+./.venv/Scripts/python.exe <scratchpad>/red_adoption_blob_2004.py
+```
+
+**Output, verbatim (the file the run was captured into, outside this repository):**
+
+```
+WRONG_BLOB_PROBLEMS ['SOURCE_BLOB_MISMATCH: ee9aa255451591e1e64c611b2ffbcb6e60e43ede:src/hayes_verify/evaluator_registry.py is 421fb3cf1ef3634a4b66a07bc42ff9c6de9f77ed, the entry says 0000000000000000000000000000000000000000']
+CORRECT_BLOB_PROBLEMS []
+GATE_DISCRIMINATES True
+EXIT=1
+```
+
+**Reading.** The planted adoption is correct in every other respect -- the header agrees with its
+entry, the destination exists, the named adoption test is defined, and the source row is
+classified `adapt` -- so exactly one problem can fire, and exactly one does. The refusal names the
+blob it recomputed and the blob the entry claimed, side by side, rather than reporting a bare
+mismatch. Changing only the `source_blob` to the recomputed value clears it: the same gate, the
+same workspace shape, no problems. That second leg is what rules out a gate that simply refuses
+every adoption it is shown.
+
+**Exit code `1`**, captured directly from the command's own status rather than through a pipe.
+
+**Disclosure -- `gsd_run check tdd-red-evidence` was not run for this plan.** The gate parses its
+`output` field as `node --test` TAP, which pytest never emits, so a valid pytest RED returns
+`INVALID_RED` / `zero_tests_discovered`; the section above headed "Disclosure" records the same
+finding for plans 20-01 and 20-02, and plan 20-03 hit it again. Following that precedent, the gate
+was not invoked here. Its verdict for plan 20-04 is therefore **not recorded, because the gate was
+not run** -- not because it passed. No TAP was synthesized: hand-writing `not ok 1 - <test name>`
+would fabricate exactly the artifact the gate exists to verify.

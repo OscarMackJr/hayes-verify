@@ -1405,3 +1405,63 @@ def test_the_status_quote_check_fires_on_an_unlabelled_quote(fresh_record) -> No
 
     row["judgement"]["rationale"] += " That is the artifact's own word and is non-authoritative."
     assert authority_status_quote_problems(record) == []
+
+
+# =============================================================================================
+# Plan 20-08 Task 2: every row in RECON-01's five named groups is judged (D20-07, T-20-77).
+#
+# RECON-01 names five groups and requires each of their artifacts classified. The record can be
+# internally consistent, schema-valid and fully cited while a named-group row still carries a
+# null judgement, and `judged_count` on its own cannot say which rows those are -- 289 rows are
+# judged eventually, but only these 101 are owed a judgement by RECON-01's own text.
+#
+# RED commit: `named_group_completeness_problems` below deliberately inspects nothing, so the
+# planted leg fails on its own assertion rather than on a collection error. The clean leg fails
+# for a second reason: 87 of the 101 named-group rows are judged when it is first written.
+# =============================================================================================
+
+NAMED_GROUP_ROW_COUNT: Final[int] = 101
+
+
+def named_group_completeness_problems(record: dict) -> list[str]:
+    """Every row in one of RECON-01's five named groups that carries no judgement.
+
+    Returns `UNJUDGED_NAMED_GROUP_ROW: <path>`, sorted. Rows outside `m.NAMED_GROUPS` are not
+    inspected: the other 188 rows are judged by plans 20-09 and 20-10, and a check that failed
+    on them here would be a check on the phase's schedule rather than on RECON-01's text.
+
+    Test-local by design, for the reason `named_group_rationale_problems` records: this is a
+    property of how the judgements were authored, not of the builder.
+    """
+    return []
+
+
+def test_every_named_group_row_is_judged(committed_record) -> None:
+    """The five named groups hold exactly 101 rows -- 11 + 22 + 30 + 2 + 36 -- and every one of
+    them carries a judgement."""
+    assert committed_record is not None, (
+        f"the committed record is absent at {m.RECORD_PATH} -- it has not been written yet"
+    )
+    named = [row for row in committed_record["rows"] if row["group"] in m.NAMED_GROUPS]
+    assert len(named) == NAMED_GROUP_ROW_COUNT, len(named)
+    assert sum(GROUP_COUNTS[group] for group in m.NAMED_GROUPS) == NAMED_GROUP_ROW_COUNT
+
+    judged = [row for row in named if row["judgement"] is not None]
+    assert len(judged) == NAMED_GROUP_ROW_COUNT, (
+        len(judged),
+        sorted(row["path"] for row in named if row["judgement"] is None)[:5],
+    )
+    assert named_group_completeness_problems(committed_record) == []
+
+
+def test_the_named_group_completeness_check_fires_on_a_missing_judgement(fresh_record) -> None:
+    """Non-vacuity. The assertion is on the difference the planting makes, not on the absolute
+    result, so the leg stays honest whether or not every named-group row is judged yet."""
+    record = copy.deepcopy(fresh_record)
+    (row,) = _judged_named_group_rows(record, 1)
+    before = set(named_group_completeness_problems(record))
+
+    row["judgement"] = None
+    after = set(named_group_completeness_problems(record))
+
+    assert after - before == {f"UNJUDGED_NAMED_GROUP_ROW: {row['path']}"}, (before, after)

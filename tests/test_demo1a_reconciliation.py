@@ -1129,11 +1129,34 @@ def rationale_identifier_problems(record: dict, read_origin_text) -> list[str]:
 
     `read_origin_text(blob) -> str` is `_origin_blob_text` in production; the legs inject theirs.
 
-    RED: this body inspects nothing and returns no problem for any record. It exists for one
-    commit only.
+    Never inspected, because they are not names taken out of the judged blob: a token carrying a
+    `/` or any whitespace (a path or a phrase), and a token that is one of this record's own
+    vocabulary words. Rows that are not divergent are not inspected either -- an `ABSENT`,
+    `TRACKED_SAME` or `UNTRACKED_SAME` path has no differing twin to be confused with.
     """
-    del record, read_origin_text
-    return []
+    vocabulary = _record_vocabulary(record)
+    problems: list[str] = []
+    for row in record.get("rows", []):
+        if row.get("presence_class") not in DIVERGENT_PRESENCE_CLASSES:
+            continue
+        judgement = row.get("judgement")
+        if not isinstance(judgement, dict):
+            continue
+        checkable = [
+            token
+            for token in _BACKTICKED.findall(judgement["rationale"])
+            if "/" not in token
+            and not any(character.isspace() for character in token)
+            and token not in vocabulary
+        ]
+        if not checkable:
+            problems.append(f"MISSING_ORIGIN_IDENTIFIER: {row['path']}")
+            continue
+        origin_text = read_origin_text(row["origin_blob"])
+        for token in checkable:
+            if token not in origin_text:
+                problems.append(f"IDENTIFIER_NOT_IN_ORIGIN: {row['path']}: {token}")
+    return sorted(problems)
 
 
 def _planted_divergent_row(record: dict) -> dict:

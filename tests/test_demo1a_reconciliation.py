@@ -677,11 +677,19 @@ PINNED_ORIGIN_STATUS_FIELDS: Final[dict] = {
     RUNTIME_BINDING_CONTRACT_PATH: {"status": "PUBLISHED"},
 }
 
+# One phrase per entry of `m.RULING_CLAIM_PATTERNS`, in the tuple's own order. Measured
+# 2026-09-16 with the bound interpreter: six patterns, and each phrase below matches exactly the
+# pattern it sits beside. The first four are as plan 20-02 wrote them; `ratified` and `reviewed
+# and approved` were added by plan 20-11 Task 1, which found the corpus exercising four of the six
+# patterns while the register row claimed all of them. `::test_every_ruling_claim_pattern_has_a_
+# phrase_in_the_non_vacuity_corpus` is what keeps the two tuples the same length from here on.
 RULING_CLAIM_PHRASES: Final[tuple[str, ...]] = (
     "approved by the developer",
     "the developer reviewed this",
-    "signed-off",
     "ruled acceptable",
+    "signed-off",
+    "ratified",
+    "reviewed and approved",
 )
 
 
@@ -977,6 +985,133 @@ def test_the_writer_refuses_a_record_carrying_a_ruling_claim(
         )
     assert not output.exists()
     assert not output.with_name(output.name + ".tmp").exists()
+
+
+# ---------------------------------------------------------------------------------------------
+# Plan 20-11 (T-20-19, CR-02): the sweep reaches every place an agent authors free text.
+#
+# `ruling_claim_hits` swept `RULING_CLAIM_FIELDS` over `record["rows"]` and nothing else, while
+# the T-20-19 register row's Component read "Agent-authored text". The three authored narrative
+# statements -- the prose rendered verbatim into sections 3, 4 and 5 of the markdown a Phase 21
+# contracts review actually reads -- were swept by nothing at all. The record's own
+# `judgement_review_state` is AGENT_AUTHORED_NOT_REVIEWED_BY_DEVELOPER, so a ruling claim in that
+# prose would contradict the record's own pin with nothing standing in its way.
+#
+# These legs observe the widened sweep firing at each of the three new locations -- a clean
+# result from a sweep nobody has seen fire is worth nothing, which is the defect class this
+# phase's own audit was about -- and pin the sweep surface by `==` rather than by containment, so
+# a location cannot drop back out of it silently.
+# ---------------------------------------------------------------------------------------------
+
+# Spelled out literally rather than imported from the module under test: an independent copy is
+# what makes the `==` in `::test_the_sweep_locations_are_the_five_declared_places_text_is_authored`
+# a pin rather than a tautology.
+NARRATIVE_SWEEP_LOCATIONS: Final[tuple[tuple[str, str], ...]] = (
+    ("read_only_proof", "statement"),
+    ("capability_figures", "statement"),
+    ("demo0_scope_limitation", "statement"),
+)
+
+
+def test_every_ruling_claim_pattern_has_a_phrase_in_the_non_vacuity_corpus() -> None:
+    """The non-vacuity legs are only as wide as their corpus.
+
+    Plan 20-11 found `RULING_CLAIM_PHRASES` carrying four phrases against six patterns, so
+    `\\bratified\\b` and `\\breviewed and (approved|accepted)\\b` had never been observed firing
+    anywhere while the T-20-19 row was read as covering all six. This ties the corpus to the
+    tuple: a pattern added to the module with no phrase to exercise it fails here rather than
+    quietly widening the claim without widening the evidence.
+    """
+    assert len(RULING_CLAIM_PHRASES) == len(m.RULING_CLAIM_PATTERNS)
+    for pattern in m.RULING_CLAIM_PATTERNS:
+        exercised = [p for p in RULING_CLAIM_PHRASES if re.search(pattern, p, re.IGNORECASE)]
+        assert exercised, pattern
+    for phrase in RULING_CLAIM_PHRASES:
+        matched = [p for p in m.RULING_CLAIM_PATTERNS if re.search(p, phrase, re.IGNORECASE)]
+        assert matched, phrase
+
+
+@pytest.mark.parametrize("phrase", RULING_CLAIM_PHRASES)
+@pytest.mark.parametrize(("block", "field"), NARRATIVE_SWEEP_LOCATIONS)
+def test_the_ruling_claim_sweep_fires_on_a_claim_in_a_narrative_statement(
+    fresh_record, phrase: str, block: str, field: str
+) -> None:
+    """The non-vacuity leg for the three narrative locations: every pattern, every location."""
+    record = copy.deepcopy(fresh_record)
+    record[block][field] = f"{record[block][field]} Prefix text. {phrase}. Suffix text."
+    hits = m.ruling_claim_hits(record)
+    assert hits, (block, field, phrase)
+    assert all(hit.startswith(f"{block}: {field}: ") for hit in hits), hits
+
+
+def test_the_ruling_claim_sweep_still_reaches_every_judgement_field(fresh_record) -> None:
+    """The regression leg. The widening is additive: it may not be delivered by moving the sweep
+    off the rows, and a clean record must still come back clean."""
+    for field in m.RULING_CLAIM_FIELDS:
+        record = copy.deepcopy(fresh_record)
+        row = next(r for r in record["rows"] if r["judgement"] is not None)
+        row["judgement"][field] = "Prefix text. approved by the developer. Suffix text."
+        hits = m.ruling_claim_hits(record)
+        assert hits, field
+        assert all(hit.startswith(f"{row['path']}: {field}: ") for hit in hits), hits
+    assert m.ruling_claim_hits(fresh_record) == []
+
+
+def test_the_sweep_locations_are_the_five_declared_places_text_is_authored() -> None:
+    """Equality, not containment. A location silently dropped from either tuple is exactly how
+    this widening would rot back to the two-field sweep it replaced."""
+    assert m.RULING_CLAIM_FIELDS == ("rationale", "authority_dependency_reason")
+    assert m.NARRATIVE_STATEMENT_LOCATIONS == NARRATIVE_SWEEP_LOCATIONS
+    assert len(m.RULING_CLAIM_FIELDS) + len(m.NARRATIVE_STATEMENT_LOCATIONS) == 5
+
+
+def test_the_writer_refuses_a_record_carrying_a_ruling_claim_in_a_narrative_statement(
+    fresh_record, population, tmp_path
+) -> None:
+    """The refusal at the writer, on the narrative surface: `_check_record` reuses the sweep, so
+    the writer's refusal is only as wide as the sweep is."""
+    record = copy.deepcopy(fresh_record)
+    record["capability_figures"]["statement"] += " This was approved by the developer."
+    output = tmp_path / "refused-narrative.json"
+    with pytest.raises(m.ReconciliationInvalidError, match="RULING_CLAIM_IN_RECORD"):
+        m.write_record(
+            record, output_path=output, population=population, repository_root=REPO_ROOT
+        )
+    assert not output.exists()
+    assert not output.with_name(output.name + ".tmp").exists()
+
+
+def test_every_narrative_statement_carries_the_agent_authorship_disclaimer(
+    fresh_record, committed_record
+) -> None:
+    """All three statements say in their own words that they are agent-authored and that no
+    developer review has taken place. Requiring it in shipped code is the point: authored prose
+    that stops disclosing its own authorship reads to a reader exactly like reviewed prose."""
+    assert committed_record is not None, (
+        f"the committed record is absent at {m.RECORD_PATH} -- it has not been written yet"
+    )
+    assert m.narrative_disclaimer_problems(fresh_record) == []
+    assert m.narrative_disclaimer_problems(committed_record) == []
+
+
+@pytest.mark.parametrize("block", [block for block, _ in NARRATIVE_SWEEP_LOCATIONS])
+def test_the_disclaimer_requirement_fires_on_a_statement_that_drops_the_phrase(
+    fresh_record, block: str
+) -> None:
+    """The non-vacuity leg for the disclaimer requirement. All three statements carry the phrase
+    today, so the requirement lands green on contact and would prove nothing unobserved."""
+    record = copy.deepcopy(fresh_record)
+    statement = record[block]["statement"]
+    assert m.NARRATIVE_DISCLAIMER_PHRASE in statement.lower(), block
+    record[block]["statement"] = re.sub(
+        re.escape(m.NARRATIVE_DISCLAIMER_PHRASE),
+        "no such disclosure",
+        statement,
+        flags=re.IGNORECASE,
+    )
+    assert m.narrative_disclaimer_problems(record) == [
+        f"{m.NARRATIVE_DISCLAIMER_MISSING}: {block}"
+    ]
 
 
 # =============================================================================================

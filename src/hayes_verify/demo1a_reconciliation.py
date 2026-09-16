@@ -1,0 +1,810 @@
+"""Builds the DEMO-1A read-only reconciliation record for public `origin/main` (RECON-01).
+
+**What it builds.** One row for every path the net tree diff
+`c10105fd7f..ee9aa25545` adds or modifies -- 289 of them, sorted by path as a case-sensitive POSIX
+string (D20-01, D20-02). Each row carries the change kind, the origin blob, this branch's blob
+where the path is tracked, a derived presence class (D20-03, D20-17), a group label derived from a
+tracked data file, a derived authority basis with the artifact's own status text recorded verbatim
+and labelled non-authoritative (D20-05), and -- where a judgement slice judges it -- a judged
+technical state whose final state is computed by `derive_final_state` and by nothing else.
+
+**What it never does.**
+
+- It never writes anywhere but its own output path, and it writes that through a temporary file
+  plus `os.replace`.
+- It never reads a working-tree file at a population path as classification input. 48 of the 289
+  paths have untracked Wave 2D twins on disk, 10 of them with different content, and
+  `aa4_live_runtime.py` is 52 lines on `origin/main` and 809 lines here. Every classified byte
+  comes from `ee9aa25545:<path>` through `demo1a_git_reader`'s `cat-file` (D20-08).
+- It never hashes, digests, copies or persists anything about an untracked twin. A twin's bytes
+  are compared in memory, once, to decide one enum value, and are then discarded; `branch_blob` is
+  null for every untracked row (D20-08, D20-17).
+- It never modifies, moves, stages or deletes any working-tree file (T-1-11).
+- It imports no network module, and it reaches `subprocess` only through
+  `hayes_verify.demo1a_git_reader` -- it imports `subprocess` nowhere itself (D20-14).
+- It records no developer review. `judgement_review_state` is a schema const reading
+  `AGENT_AUTHORED_NOT_REVIEWED_BY_DEVELOPER`, and no code path can write anything else.
+
+**The presence class is decided by normalised comparison, not by raw bytes (D20-17).** This
+repository runs `core.autocrlf=true`, so an untracked twin checked out from identical content has
+CRLF line endings on disk while its committed blob has LF. A raw comparison mislabels 24 of the 48
+untracked rows (14 same / 34 diff instead of 38 / 10). `normalise_line_endings` is applied to the
+working bytes before they are compared with the origin blob's bytes, which is the developer's
+ruling of 2026-09-15 and reproduces the measured counts exactly.
+
+**Reproduction.** `./.venv/Scripts/python.exe -m hayes_verify.demo1a_reconciliation`, or
+`--summary-only` to build and check without writing. Never a bare `python` (T-1-28): a sibling
+worktree shadows `hayes_verify` on the system interpreter.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from collections.abc import Callable
+from pathlib import Path
+from typing import Final
+
+from jsonschema import Draft202012Validator
+
+from hayes_verify.demo1a_git_reader import (
+    diff_tree_blobs,
+    read_blob_bytes,
+    walk_blobs,
+)
+
+# ---------------------------------------------------------------------------------------------
+# A. Pins.
+# ---------------------------------------------------------------------------------------------
+
+# Public origin/main. Addressed by SHA everywhere, never by ref name: a fetch moves the ref, and
+# D20-13 requires the read to be immutable against that (the ref pin itself is plan 20-03's).
+ORIGIN_MAIN_COMMIT: Final[str] = "ee9aa255451591e1e64c611b2ffbcb6e60e43ede"
+# The merge base of this branch and origin/main: the population's base side.
+MERGE_BASE_COMMIT: Final[str] = "c10105fd7f86c09882089fe1b98e28a910d6f544"
+# "This branch" for tracked-blob comparison, pinned so a later commit that touches no population
+# path cannot move the record. Untracked twins are measured in the working tree at build time.
+BRANCH_MEASUREMENT_COMMIT: Final[str] = "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed"
+
+REPOSITORY_ROOT: Final[Path] = Path(__file__).resolve().parents[2]
+RECORD_PATH: Final[Path] = (
+    REPOSITORY_ROOT / "docs" / "demo1a" / "DEMO_1A_ORIGIN_MAIN_RECONCILIATION.json"
+)
+JUDGEMENTS_DIR: Final[Path] = REPOSITORY_ROOT / "docs" / "demo1a" / "judgements"
+GROUP_RULES_PATH: Final[Path] = (
+    REPOSITORY_ROOT / "docs" / "demo1a" / "DEMO_1A_POPULATION_GROUPS.json"
+)
+SCHEMA_PATH: Final[Path] = (
+    REPOSITORY_ROOT / "schemas" / "demo1a_reconciliation_record.schema.json"
+)
+
+# The charter every rationale cites, read at the branch measurement commit.
+CHARTER_SOURCE_PATH: Final[str] = ".planning/v4.0-MILESTONE-START-RULINGS.md"
+
+PRESENCE_CLASSES: Final[tuple[str, ...]] = (
+    "ABSENT",
+    "TRACKED_DIFF",
+    "TRACKED_SAME",
+    "UNTRACKED_SAME",
+    "UNTRACKED_DIFF",
+)
+
+# The four states a judgement may assign. The fifth is final-only: nobody judges a row blocked.
+TECHNICAL_STATES: Final[tuple[str, ...]] = ("reuse", "adapt", "reference-only", "not-relevant")
+BLOCKED_PENDING_AUTHORITY: Final[str] = "blocked-pending-authority"
+FINAL_STATES: Final[tuple[str, ...]] = (*TECHNICAL_STATES, BLOCKED_PENDING_AUTHORITY)
+
+NONE_BY_RULE: Final[str] = "NONE_BY_RULE"
+AUTHORITY_BASES: Final[tuple[str, ...]] = (
+    "AUTHORITY_CANDIDATE_RECORD",
+    "ORIGIN_MAIN_AUTHORITY_RECORD",
+    "BINDING_RECORD",
+    "ORIGIN_MAIN_CERTIFICATION",
+    "CANDIDATE_OR_DRAFT_REGISTRY",
+    NONE_BY_RULE,
+)
+
+# Ordered, first match wins. Every path under contracts/authorities/ resolves
+# ORIGIN_MAIN_AUTHORITY_RECORD whatever its own status text says: published on origin/main is not
+# published on this branch, and an artifact's self-described status is never read as authority.
+AUTHORITY_BASIS_RULES: Final[tuple[tuple[str, str], ...]] = (
+    ("AUTHORITY_CANDIDATE_RECORD", "contracts/authority_candidates/"),
+    ("ORIGIN_MAIN_AUTHORITY_RECORD", "contracts/authorities/"),
+    ("BINDING_RECORD", "contracts/bindings/"),
+    ("ORIGIN_MAIN_CERTIFICATION", "certifications/"),
+)
+
+REGISTRY_STATUS_FIELDS: Final[tuple[str, ...]] = ("status", "registry_state", "candidate_state")
+CANDIDATE_MARKERS: Final[tuple[str, ...]] = ("CANDIDATE", "DRAFT")
+
+# The order is the precedence order: an authority override outranks a favourable technical state.
+PRECEDENCE_ARMS: Final[tuple[str, ...]] = ("AUTHORITY_OVERRIDE", "TECHNICAL_STATE_STANDS")
+
+# RECON-01's five named groups. Every other path still gets a row (D20-01).
+NAMED_GROUPS: Final[tuple[str, ...]] = (
+    "onboarding-module",
+    "onboarding-test-or-schema",
+    "evaluator-registry-or-family",
+    "aa4-live-evaluator",
+    "aa4-authority-record",
+)
+
+# git's blob modes a population entry may carry. A symlink (120000) or a gitlink (160000) would be
+# a different kind of artifact and is refused rather than classified as a file.
+SUPPORTED_BLOB_MODES: Final[tuple[str, ...]] = ("100644", "100755")
+
+# Verbatim fragments of the developer's DEMO-1 description (the charter). Each quote is asserted
+# to appear verbatim in the charter paragraph by a named test.
+CHARTER_CLAUSES: Final[tuple[tuple[str, str], ...]] = (
+    (
+        "immutable-target-contract",
+        "an immutable target contract binding repository identity to an exact commit SHA",
+    ),
+    (
+        "classification-and-applicability",
+        "EMS repository classification and applicability resolution",
+    ),
+    (
+        "supported-control-profile",
+        "a versioned supported-control profile derived from DEMO-0",
+    ),
+    (
+        "read-only-acquisition-with-provenance",
+        "read-only acquisition of repository and approved platform evidence with provenance",
+    ),
+    (
+        "deterministic-collectors-and-evaluators",
+        "deterministic execution of the corresponding Hayes collectors and evaluators",
+    ),
+    (
+        "fail-closed-handling",
+        "fail-closed handling of missing, unsupported, conflicting, or insufficient evidence",
+    ),
+    ("assessment-package", "persistence of a complete assessment package"),
+    (
+        "single-entry-point-json-replay",
+        (
+            "a single stable orchestration entry point with machine-readable JSON output and "
+            "deterministic replay"
+        ),
+    ),
+    ("excluded-ui", "UI implementation"),
+    ("excluded-evidence-promotion", "evidence promotion"),
+    ("excluded-target-mutation", "target-repository mutation"),
+    ("excluded-unsupported-control-inference", "unsupported-control inference"),
+    ("excluded-compliance-certification", "compliance certification"),
+    (
+        "acceptance-traceability",
+        "every machine conclusion traceable to authoritative EMS semantics and retained evidence",
+    ),
+)
+
+EXIT_RECORD_INVALID: Final[int] = 3
+EXIT_RECORD_REFUSED: Final[int] = 6
+
+
+class ReconciliationRefusedError(ValueError):
+    """Raised when an input cannot be used at all: a population with deletions, an unsupported
+    entry mode, an invalid or contradictory judgement slice, a missing charter source."""
+
+
+class ReconciliationInvalidError(ValueError):
+    """Raised when a built record fails its own checks: schema invalid, or a stored value that
+    disagrees with the derivation that owns it."""
+
+
+# ---------------------------------------------------------------------------------------------
+# B. The population.
+# ---------------------------------------------------------------------------------------------
+
+
+def enumerate_population(*, repository_root: Path) -> tuple[dict, ...]:
+    """The net tree diff from the merge base to origin/main, one entry per path, sorted by path.
+
+    Refuses rather than classifies anything it was not designed for: a deleted path, an entry mode
+    outside `SUPPORTED_BLOB_MODES`, or an empty diff (which would mean the two pinned commits no
+    longer describe what the record says they do).
+    """
+    differences = diff_tree_blobs(
+        MERGE_BASE_COMMIT, ORIGIN_MAIN_COMMIT, repository_root=repository_root
+    )
+    if not differences:
+        raise ReconciliationRefusedError(
+            f"POPULATION_EMPTY: {MERGE_BASE_COMMIT}..{ORIGIN_MAIN_COMMIT} differ in no path"
+        )
+    entries: list[dict] = []
+    for path in sorted(differences):
+        difference = differences[path]
+        if difference["status"] == "DELETED":
+            raise ReconciliationRefusedError(f"POPULATION_HAS_DELETIONS: {path}")
+        if difference["mode"] not in SUPPORTED_BLOB_MODES:
+            raise ReconciliationRefusedError(
+                f"POPULATION_MODE_UNSUPPORTED: {path} carries mode {difference['mode']}"
+            )
+        entries.append(
+            {
+                "path": path,
+                "change": difference["status"],
+                "origin_blob": difference["target_blob"],
+                "base_blob": difference["base_blob"],
+            }
+        )
+    return tuple(entries)
+
+
+# ---------------------------------------------------------------------------------------------
+# C. The derived presence class (D20-03, D20-17).
+# ---------------------------------------------------------------------------------------------
+
+
+def normalise_line_endings(data: bytes) -> bytes:
+    """CRLF to LF. Its own named function so a mutation can turn exactly this rule off and be
+    killed by the pinned presence counts (plan 20-02's M20-11)."""
+    return data.replace(b"\r\n", b"\n")
+
+
+def derive_presence_class(
+    path: str,
+    origin_blob: str,
+    *,
+    branch_blobs: dict[str, tuple[str, str]],
+    workspace_root: Path,
+    read_blob: Callable[[str], bytes],
+) -> dict:
+    """Return `{"presence_class", "branch_blob"}` for one population path.
+
+    Tracked at the branch measurement commit: blob ids decide, and the branch blob is recorded.
+    Otherwise, a working file whose CRLF-to-LF normalised bytes equal the origin blob's bytes is
+    UNTRACKED_SAME and one that differs is UNTRACKED_DIFF -- compared in memory only, never
+    hashed, returned or stored, with `branch_blob` null either way (D20-08). Otherwise ABSENT.
+    """
+    tracked = branch_blobs.get(path)
+    if tracked is not None:
+        branch_blob = tracked[1]
+        same = branch_blob == origin_blob
+        return {
+            "presence_class": "TRACKED_SAME" if same else "TRACKED_DIFF",
+            "branch_blob": branch_blob,
+        }
+    working_file = Path(workspace_root) / path
+    if working_file.is_file():
+        same = normalise_line_endings(working_file.read_bytes()) == read_blob(origin_blob)
+        return {
+            "presence_class": "UNTRACKED_SAME" if same else "UNTRACKED_DIFF",
+            "branch_blob": None,
+        }
+    return {"presence_class": "ABSENT", "branch_blob": None}
+
+
+# ---------------------------------------------------------------------------------------------
+# D. Groups, read from tracked data rather than typed into this module (override 7).
+# ---------------------------------------------------------------------------------------------
+
+
+def _validator_for(definition: str) -> Draft202012Validator:
+    schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+    return Draft202012Validator(
+        {
+            "$schema": schema["$schema"],
+            "$ref": f"#/$defs/{definition}",
+            "$defs": schema["$defs"],
+        }
+    )
+
+
+def _first_error(validator: Draft202012Validator, instance: object) -> str | None:
+    errors = sorted(validator.iter_errors(instance), key=lambda error: list(error.path))
+    if not errors:
+        return None
+    return f"{errors[0].json_path}: {errors[0].message}"
+
+
+def load_group_rules(path: Path) -> dict:
+    """Load and validate the ordered group rules. No population path is typed into this module:
+    one group's own path carries a Phase 15 discovery token, and naming it here would silently
+    reclassify a DEMO-0 component."""
+    path = Path(path)
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ReconciliationRefusedError(f"GROUP_RULES_UNREADABLE: {path.name}: {exc}") from exc
+    problem = _first_error(_validator_for("population_group_rules"), data)
+    if problem is not None:
+        raise ReconciliationRefusedError(f"GROUP_RULES_INVALID: {path.name}: {problem}")
+    return data
+
+
+def derive_group(path: str, rules: dict) -> str:
+    """First match in file order wins; otherwise the declared default group."""
+    for rule in rules["rules"]:
+        match = rule["match"]
+        value = rule["value"]
+        if match == "prefix" and path.startswith(value):
+            return rule["group"]
+        if match == "exact" and path == value:
+            return rule["group"]
+        if (
+            match == "prefix_suffix"
+            and isinstance(rule["suffix"], str)
+            and path.startswith(value)
+            and path.endswith(rule["suffix"])
+        ):
+            return rule["group"]
+    return rules["default_group"]
+
+
+def _group_vocabulary(rules: dict) -> tuple[str, ...]:
+    groups: list[str] = []
+    for rule in rules["rules"]:
+        if rule["group"] not in groups:
+            groups.append(rule["group"])
+    if rules["default_group"] not in groups:
+        groups.append(rules["default_group"])
+    return tuple(groups)
+
+
+# ---------------------------------------------------------------------------------------------
+# E. The authority basis, and the artifact's own status text (D20-05).
+# ---------------------------------------------------------------------------------------------
+
+
+def derive_authority_basis(path: str, origin_record: dict | None) -> str:
+    """Ordered prefix rules first, then the registry candidate/draft rule, else NONE_BY_RULE.
+
+    `origin_record` is the origin blob parsed as JSON, or None for a non-JSON or unparseable blob.
+    Its status text is an input to this classification only for a `registry/` JSON path, and it is
+    never treated as authority this branch holds.
+    """
+    for basis, prefix in AUTHORITY_BASIS_RULES:
+        if path.startswith(prefix):
+            return basis
+    if path.startswith("registry/") and path.endswith(".json") and isinstance(origin_record, dict):
+        for field in REGISTRY_STATUS_FIELDS:
+            value = origin_record.get(field)
+            if isinstance(value, str) and any(marker in value for marker in CANDIDATE_MARKERS):
+                return "CANDIDATE_OR_DRAFT_REGISTRY"
+    return NONE_BY_RULE
+
+
+def origin_status_fields(origin_record: dict | None) -> dict:
+    """The artifact's own status text, verbatim, for whichever of the three fields it carries."""
+    if not isinstance(origin_record, dict):
+        return {}
+    fields: dict[str, str] = {}
+    for field in REGISTRY_STATUS_FIELDS:
+        value = origin_record.get(field)
+        if isinstance(value, str):
+            fields[field] = value
+    return fields
+
+
+def _needs_origin_record(path: str) -> bool:
+    """Only the rows whose basis or status text can depend on the blob's own JSON are parsed --
+    the rest are classified by path alone, and their blobs are never read."""
+    if any(path.startswith(prefix) for _basis, prefix in AUTHORITY_BASIS_RULES):
+        return True
+    return path.startswith("registry/") and path.endswith(".json")
+
+
+def _origin_record(
+    path: str, origin_blob: str, *, read_blob: Callable[[str], bytes]
+) -> dict | None:
+    if not _needs_origin_record(path):
+        return None
+    try:
+        data = read_blob(origin_blob).decode("utf-8-sig")
+    except (UnicodeDecodeError, OSError):
+        return None
+    try:
+        parsed = json.loads(data)
+    except json.JSONDecodeError:
+        return None
+    return parsed if isinstance(parsed, dict) else None
+
+
+# ---------------------------------------------------------------------------------------------
+# F. Judgements (D20-07).
+# ---------------------------------------------------------------------------------------------
+
+_JUDGEMENT_KEYS: Final[tuple[str, ...]] = (
+    "path",
+    "technical_state",
+    "rationale",
+    "charter_clause",
+    "charter_relation",
+    "depends_on_unheld_authority",
+    "authority_dependency_reason",
+    "citations",
+)
+
+
+def _normalised_judgement(judgement: dict) -> dict:
+    """The judgement in schema key order, with its citations sorted by (role, commit, path)."""
+    ordered = {key: judgement[key] for key in _JUDGEMENT_KEYS}
+    ordered["citations"] = sorted(
+        (dict(citation) for citation in judgement["citations"]),
+        key=lambda citation: (citation["role"], citation["commit"], citation["path"]),
+    )
+    return ordered
+
+
+def load_judgements(*, judgements_dir: Path, population_paths: set[str]) -> dict[str, dict]:
+    """Load every `*.json` slice in sorted filename order. A missing directory is an empty mapping.
+
+    Refuses an invalid slice, a judgement for a path outside the population, and a path judged in
+    two slices -- naming the slice filename and the path in every message.
+    """
+    directory = Path(judgements_dir)
+    judgements: dict[str, dict] = {}
+    if not directory.is_dir():
+        return judgements
+    validator = _validator_for("judgement_slice")
+    source: dict[str, str] = {}
+    for slice_path in sorted(directory.glob("*.json"), key=lambda candidate: candidate.name):
+        try:
+            data = json.loads(slice_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            raise ReconciliationRefusedError(
+                f"JUDGEMENT_SLICE_INVALID: {slice_path.name}: {exc}"
+            ) from exc
+        problem = _first_error(validator, data)
+        if problem is not None:
+            raise ReconciliationRefusedError(
+                f"JUDGEMENT_SLICE_INVALID: {slice_path.name}: {problem}"
+            )
+        for judgement in data["judgements"]:
+            path = judgement["path"]
+            if path not in population_paths:
+                raise ReconciliationRefusedError(
+                    f"JUDGEMENT_FOR_PATH_OUTSIDE_POPULATION: {slice_path.name}: {path}"
+                )
+            if path in judgements:
+                raise ReconciliationRefusedError(
+                    f"PATH_JUDGED_TWICE: {path} in {source[path]} and {slice_path.name}"
+                )
+            judgements[path] = judgement
+            source[path] = slice_path.name
+    return judgements
+
+
+# ---------------------------------------------------------------------------------------------
+# G. The derived final state (D20-05, D20-07). Nothing else assigns one.
+# ---------------------------------------------------------------------------------------------
+
+
+def derive_final_state(technical_state: str, authority_blocked: bool) -> dict:
+    """The only place a final state is assigned.
+
+    An authority-blocked row whose judged technical state is `reuse` or `adapt` takes
+    `blocked-pending-authority` under AUTHORITY_OVERRIDE -- a component nobody may lawfully use
+    outranks a favourable technical state. Every other row keeps its technical state under
+    TECHNICAL_STATE_STANDS, so `reference-only` and `not-relevant` stay reachable for a blocked
+    artifact: a blocked authority record can still be cited as a design reference.
+    """
+    if technical_state not in TECHNICAL_STATES:
+        raise ReconciliationInvalidError(
+            f"technical_state {technical_state!r} is not one of {list(TECHNICAL_STATES)!r}"
+        )
+    if authority_blocked and technical_state in ("reuse", "adapt"):
+        return {"final_state": BLOCKED_PENDING_AUTHORITY, "precedence_arm": PRECEDENCE_ARMS[0]}
+    return {"final_state": technical_state, "precedence_arm": PRECEDENCE_ARMS[1]}
+
+
+# ---------------------------------------------------------------------------------------------
+# H. Assembly.
+# ---------------------------------------------------------------------------------------------
+
+
+def _tally(values: list[str], vocabulary: tuple[str, ...]) -> dict:
+    counts = {key: 0 for key in vocabulary}
+    for value in values:
+        counts[value] += 1
+    return counts
+
+
+def build_record(
+    *,
+    repository_root: Path,
+    judgements_dir: Path | None = None,
+    workspace_root: Path | None = None,
+) -> dict:
+    """Assemble the record. Every mechanical field is derived here; only the technical state is
+    read from an authored judgement slice."""
+    repository_root = Path(repository_root)
+    judgements_dir = JUDGEMENTS_DIR if judgements_dir is None else Path(judgements_dir)
+    workspace_root = repository_root if workspace_root is None else Path(workspace_root)
+
+    population = enumerate_population(repository_root=repository_root)
+    rules = load_group_rules(GROUP_RULES_PATH)
+    groups = _group_vocabulary(rules)
+    branch_blobs = walk_blobs(BRANCH_MEASUREMENT_COMMIT, repository_root=repository_root)
+
+    def read_blob(blob: str) -> bytes:
+        return read_blob_bytes(blob, repository_root=repository_root)
+
+    charter_entry = branch_blobs.get(CHARTER_SOURCE_PATH)
+    if charter_entry is None:
+        raise ReconciliationRefusedError(
+            f"CHARTER_SOURCE_ABSENT: {CHARTER_SOURCE_PATH} is not tracked at "
+            f"{BRANCH_MEASUREMENT_COMMIT}"
+        )
+    judgements = load_judgements(
+        judgements_dir=judgements_dir,
+        population_paths={entry["path"] for entry in population},
+    )
+
+    rows: list[dict] = []
+    for entry in population:
+        path = entry["path"]
+        origin_blob = entry["origin_blob"]
+        presence = derive_presence_class(
+            path,
+            origin_blob,
+            branch_blobs=branch_blobs,
+            workspace_root=workspace_root,
+            read_blob=read_blob,
+        )
+        origin_record = _origin_record(path, origin_blob, read_blob=read_blob)
+        basis = derive_authority_basis(path, origin_record)
+        judgement = judgements.get(path)
+        stored_judgement: dict | None = None
+        outcome: dict | None = None
+        if judgement is not None:
+            stored_judgement = _normalised_judgement(judgement)
+            authority_blocked = basis != NONE_BY_RULE or bool(
+                stored_judgement["depends_on_unheld_authority"]
+            )
+            derived = derive_final_state(stored_judgement["technical_state"], authority_blocked)
+            outcome = {
+                "authority_blocked": authority_blocked,
+                "final_state": derived["final_state"],
+                "precedence_arm": derived["precedence_arm"],
+            }
+        rows.append(
+            {
+                "path": path,
+                "group": derive_group(path, rules),
+                "change": entry["change"],
+                "origin_blob": origin_blob,
+                "base_blob": entry["base_blob"],
+                "presence_class": presence["presence_class"],
+                "branch_blob": presence["branch_blob"],
+                "authority_basis": basis,
+                "origin_status_fields": (
+                    origin_status_fields(origin_record) if basis != NONE_BY_RULE else {}
+                ),
+                "origin_status_authority": "NON_AUTHORITATIVE",
+                "classified_artifact_citation": {
+                    "role": "classified-artifact",
+                    "commit": ORIGIN_MAIN_COMMIT,
+                    "path": path,
+                    "blob": origin_blob,
+                },
+                "judgement": stored_judgement,
+                "outcome": outcome,
+            }
+        )
+
+    unjudged = sorted(row["path"] for row in rows if row["judgement"] is None)
+    judged_states = [row["outcome"]["final_state"] for row in rows if row["outcome"] is not None]
+    return {
+        "schema_version": "1.0.0",
+        "generated_by": "hayes_verify.demo1a_reconciliation",
+        "origin_main_commit": ORIGIN_MAIN_COMMIT,
+        "merge_base_commit": MERGE_BASE_COMMIT,
+        "branch_measurement_commit": BRANCH_MEASUREMENT_COMMIT,
+        "charter_source_citation": {
+            "role": "charter-source",
+            "commit": BRANCH_MEASUREMENT_COMMIT,
+            "path": CHARTER_SOURCE_PATH,
+            "blob": charter_entry[1],
+        },
+        "charter_clauses": [{"id": clause, "quote": quote} for clause, quote in CHARTER_CLAUSES],
+        "population_count": len(rows),
+        "change_counts": _tally([row["change"] for row in rows], ("ADDED", "MODIFIED")),
+        "presence_class_counts": _tally(
+            [row["presence_class"] for row in rows], PRESENCE_CLASSES
+        ),
+        "group_counts": _tally([row["group"] for row in rows], groups),
+        "authority_basis_counts": _tally(
+            [row["authority_basis"] for row in rows], AUTHORITY_BASES
+        ),
+        "final_state_counts": _tally(judged_states, FINAL_STATES),
+        "judged_count": len(rows) - len(unjudged),
+        "record_status": "INCOMPLETE_JUDGEMENT" if unjudged else "COMPLETE",
+        "unjudged_paths": unjudged,
+        "judgement_review_state": "AGENT_AUTHORED_NOT_REVIEWED_BY_DEVELOPER",
+        "rows": rows,
+    }
+
+
+# ---------------------------------------------------------------------------------------------
+# I. The record's checks on itself.
+# ---------------------------------------------------------------------------------------------
+
+
+def _semantic_contradictions(record: dict, *, population: tuple[dict, ...]) -> list[str]:
+    """Everything the schema cannot express: that each stored value still equals the derivation
+    that owns it. Returns one string per failure, in a stable order."""
+    problems: list[str] = []
+    rows = record["rows"]
+
+    measured = [
+        {key: row[key] for key in ("path", "change", "origin_blob", "base_blob")} for row in rows
+    ]
+    if measured != [dict(entry) for entry in population]:
+        problems.append(
+            "rows do not equal the enumerated population on (path, change, origin_blob, base_blob)"
+        )
+
+    for row in rows:
+        outcome = row["outcome"]
+        judgement = row["judgement"]
+        if (outcome is None) != (judgement is None):
+            problems.append(f"{row['path']}: judgement and outcome disagree on presence")
+            continue
+        if outcome is None or judgement is None:
+            continue
+        derived = derive_final_state(judgement["technical_state"], outcome["authority_blocked"])
+        if (
+            outcome["final_state"] != derived["final_state"]
+            or outcome["precedence_arm"] != derived["precedence_arm"]
+        ):
+            problems.append(
+                f"{row['path']}: stored final state {outcome['final_state']!r}/"
+                f"{outcome['precedence_arm']!r} disagrees with the predicate "
+                f"{derived['final_state']!r}/{derived['precedence_arm']!r}"
+            )
+        expected_blocked = row["authority_basis"] != NONE_BY_RULE or bool(
+            judgement["depends_on_unheld_authority"]
+        )
+        if outcome["authority_blocked"] != expected_blocked:
+            problems.append(
+                f"{row['path']}: authority_blocked {outcome['authority_blocked']!r} disagrees "
+                f"with the basis and the judgement"
+            )
+
+    expected_counts = {
+        "change_counts": _tally([row["change"] for row in rows], ("ADDED", "MODIFIED")),
+        "presence_class_counts": _tally(
+            [row["presence_class"] for row in rows], PRESENCE_CLASSES
+        ),
+        "group_counts": _tally(
+            [row["group"] for row in rows], tuple(record["group_counts"].keys())
+        ),
+        "authority_basis_counts": _tally(
+            [row["authority_basis"] for row in rows], AUTHORITY_BASES
+        ),
+        "final_state_counts": _tally(
+            [row["outcome"]["final_state"] for row in rows if row["outcome"] is not None],
+            FINAL_STATES,
+        ),
+    }
+    for key, expected in expected_counts.items():
+        if record[key] != expected:
+            problems.append(f"{key} is not a tally of the rows")
+    if record["population_count"] != len(rows):
+        problems.append("population_count is not the row count")
+
+    unjudged = sorted(row["path"] for row in rows if row["judgement"] is None)
+    if record["unjudged_paths"] != unjudged:
+        problems.append("unjudged_paths is not the set of rows with no judgement")
+    if record["judged_count"] + len(unjudged) != record["population_count"]:
+        problems.append("judged_count plus the unjudged count is not population_count")
+    expected_status = "INCOMPLETE_JUDGEMENT" if unjudged else "COMPLETE"
+    if record["record_status"] != expected_status:
+        problems.append(f"record_status {record['record_status']!r} disagrees with unjudged_paths")
+
+    for row in rows:
+        citation = row["classified_artifact_citation"]
+        expected_citation = {
+            "role": "classified-artifact",
+            "commit": record["origin_main_commit"],
+            "path": row["path"],
+            "blob": row["origin_blob"],
+        }
+        if citation != expected_citation:
+            problems.append(f"{row['path']}: classified-artifact citation does not equal its row")
+        judgement = row["judgement"]
+        if judgement is None:
+            continue
+        if expected_citation not in judgement["citations"]:
+            problems.append(
+                f"{row['path']}: the judgement does not cite its own classified artifact"
+            )
+    return problems
+
+
+def summarize_record(record: dict) -> dict:
+    """The measured figures, for comparison against the pre-registered ground truth."""
+    return {
+        "population_count": record["population_count"],
+        "change_counts": record["change_counts"],
+        "presence_class_counts": record["presence_class_counts"],
+        "group_counts": record["group_counts"],
+        "authority_basis_counts": record["authority_basis_counts"],
+        "judged_count": record["judged_count"],
+        "record_status": record["record_status"],
+    }
+
+
+def _check_record(record: dict, *, population: tuple[dict, ...]) -> None:
+    problem = _first_error(Draft202012Validator(json.loads(SCHEMA_PATH.read_text("utf-8"))), record)
+    if problem is not None:
+        raise ReconciliationInvalidError(problem)
+    contradictions = _semantic_contradictions(record, population=population)
+    if contradictions:
+        raise ReconciliationInvalidError(contradictions[0])
+
+
+def write_record(record: dict, *, output_path: Path, population: tuple[dict, ...]) -> None:
+    """Schema validation, then the semantic checks, then an atomic write. A record that fails
+    either check leaves neither the output nor its temporary file behind."""
+    _check_record(record, population=population)
+    output_path = Path(output_path)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = output_path.with_name(output_path.name + ".tmp")
+    try:
+        with tmp_path.open("w", encoding="utf-8", newline="\n") as handle:
+            json.dump(record, handle, indent=2, sort_keys=False, ensure_ascii=False)
+            handle.write("\n")
+        os.replace(tmp_path, output_path)
+    except BaseException:
+        try:
+            tmp_path.unlink()
+        except FileNotFoundError:
+            pass
+        raise
+
+
+# ---------------------------------------------------------------------------------------------
+# J. CLI entry point.
+# ---------------------------------------------------------------------------------------------
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Build the reconciliation record and write it to `--output`. Reproduction is always
+    `./.venv/Scripts/python.exe -m hayes_verify.demo1a_reconciliation` (T-1-28)."""
+    parser = argparse.ArgumentParser(
+        description="Build the DEMO-1A origin/main reconciliation record (RECON-01)."
+    )
+    parser.add_argument("--repository-root", default=None, help="Repository root to read.")
+    parser.add_argument("--output", default=None, help="Record output path.")
+    parser.add_argument(
+        "--summary-only",
+        action="store_true",
+        help="Build and check the record, print its measured counts, and write nothing.",
+    )
+    args = parser.parse_args(argv)
+    repository_root = (
+        Path(args.repository_root) if args.repository_root is not None else REPOSITORY_ROOT
+    )
+    output_path = Path(args.output) if args.output is not None else RECORD_PATH
+
+    try:
+        # Enumerated a second time on purpose: the writer's row-versus-population check is only
+        # worth running against an independent enumeration.
+        population = enumerate_population(repository_root=repository_root)
+        record = build_record(repository_root=repository_root)
+    except ReconciliationRefusedError as exc:
+        print(f"ReconciliationRefusedError: {exc}", file=sys.stderr)
+        return EXIT_RECORD_REFUSED
+
+    try:
+        if args.summary_only:
+            _check_record(record, population=population)
+        else:
+            write_record(record, output_path=output_path, population=population)
+    except ReconciliationInvalidError as exc:
+        print(f"ReconciliationInvalidError: {exc}", file=sys.stderr)
+        return EXIT_RECORD_INVALID
+
+    if args.summary_only:
+        print(json.dumps(summarize_record(record), sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,52 @@
+{
+  "schema_version": "1.0.0",
+  "slice": "aa4-live-evaluator",
+  "judgements": [
+    {
+      "path": "src/hayes_verify/aa4_live_evaluator.py",
+      "technical_state": "adapt",
+      "rationale": "Read at ee9aa25545: the module is pure (its only imports are __future__, json and typing, and it calls no subprocess), so no import rewrite is needed and D20-11's new-path rule costs it nothing. What rules out reuse is the body: evaluate() hardwires a thirteen-branch chain over specific EMS-CTRL ids, returns EXECUTION_BLOCKED / CONTROL_OUTSIDE_AUTHORIZED_SCOPE for every other id, and pins the literal environment id 20656884777 inside the EMS-CTRL-039 arm. DEMO-1A needs deterministic evaluation over a supported-control profile derived from DEMO-0 for a target named only at the review gate, so the control set and that target-specific literal must be parameterised before the code serves the charter. That is scoping work, which is exactly D20-04's adapt.",
+      "charter_clause": "deterministic-collectors-and-evaluators",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": false,
+      "authority_dependency_reason": null,
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "src/hayes_verify/aa4_live_evaluator.py",
+          "blob": "42c61638c8906e20b99573ca25544918dca2489b"
+        },
+        {
+          "role": "charter-source",
+          "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+          "path": ".planning/v4.0-MILESTONE-START-RULINGS.md",
+          "blob": "1fa98c73eba21413f158d959127f35d1a4c05835"
+        }
+      ]
+    },
+    {
+      "path": "tests/test_aa4_live_evaluator.py",
+      "technical_state": "adapt",
+      "rationale": "Read at ee9aa25545: the file imports hayes_verify.aa4_live_evaluator directly, so a copy at a demo1a_ path needs an import rewrite, and D20-04 counts an import rewrite as an edit -- which rules out reuse on its own. Its substance carries over: a thirteen-case parametrised table of complete positive projections asserting PASS, plus a missing-payload case asserting UNRESOLVED rather than an inferred FAIL. Once the import and the parametrised id set are repointed at whatever evaluator the adapted module exposes, the fixture-only shape is usable, which is adapt.",
+      "charter_clause": "deterministic-collectors-and-evaluators",
+      "charter_relation": "serves",
+      "depends_on_unheld_authority": false,
+      "authority_dependency_reason": null,
+      "citations": [
+        {
+          "role": "classified-artifact",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "tests/test_aa4_live_evaluator.py",
+          "blob": "a4814dc186579b7b6bf279aa7f6d91c924d108ac"
+        },
+        {
+          "role": "origin-dependency",
+          "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+          "path": "src/hayes_verify/aa4_live_evaluator.py",
+          "blob": "42c61638c8906e20b99573ca25544918dca2489b"
+        }
+      ]
+    }
+  ]
+}

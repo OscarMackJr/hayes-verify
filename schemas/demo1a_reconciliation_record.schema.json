@@ -1,0 +1,383 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hayes-verify.local/schemas/demo1a_reconciliation_record.schema.json",
+  "title": "DEMO-1A read-only reconciliation of origin/main (Phase 20, RECON-01)",
+  "description": "Encodes D20-01 (one row per net-diff path), D20-02 (a group label is metadata on a row and never replaces it), D20-03 and D20-17 (the five derived presence classes), D20-05 (the fifth final state and the two-armed precedence, structurally closed here and semantically enforced by demo1a_reconciliation._semantic_contradictions), D20-07 (a judged technical state carries a rationale, a charter clause and at least one role-typed commit:path:blob citation), D20-08 (branch_blob is null for an untracked twin; no twin digest or content is representable anywhere in this record) and the standing rule that no agent may record a developer review: judgement_review_state is a const.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "generated_by",
+    "origin_main_commit",
+    "merge_base_commit",
+    "branch_measurement_commit",
+    "charter_source_citation",
+    "charter_clauses",
+    "population_count",
+    "change_counts",
+    "presence_class_counts",
+    "group_counts",
+    "authority_basis_counts",
+    "final_state_counts",
+    "judged_count",
+    "record_status",
+    "unjudged_paths",
+    "judgement_review_state",
+    "rows"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "generated_by": { "const": "hayes_verify.demo1a_reconciliation" },
+    "origin_main_commit": { "$ref": "#/$defs/commit_sha" },
+    "merge_base_commit": { "$ref": "#/$defs/commit_sha" },
+    "branch_measurement_commit": { "$ref": "#/$defs/commit_sha" },
+    "charter_source_citation": { "$ref": "#/$defs/citation" },
+    "charter_clauses": {
+      "type": "array",
+      "minItems": 14,
+      "maxItems": 14,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "quote"],
+        "properties": {
+          "id": { "$ref": "#/$defs/charter_clause_id" },
+          "quote": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "population_count": { "type": "integer", "minimum": 1 },
+    "change_counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ADDED", "MODIFIED"],
+      "properties": {
+        "ADDED": { "type": "integer", "minimum": 0 },
+        "MODIFIED": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "presence_class_counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ABSENT", "TRACKED_DIFF", "TRACKED_SAME", "UNTRACKED_SAME", "UNTRACKED_DIFF"],
+      "properties": {
+        "ABSENT": { "type": "integer", "minimum": 0 },
+        "TRACKED_DIFF": { "type": "integer", "minimum": 0 },
+        "TRACKED_SAME": { "type": "integer", "minimum": 0 },
+        "UNTRACKED_SAME": { "type": "integer", "minimum": 0 },
+        "UNTRACKED_DIFF": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "group_counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "onboarding-module",
+        "onboarding-test-or-schema",
+        "evaluator-registry-or-family",
+        "aa4-live-evaluator",
+        "aa4-authority-record",
+        "generated-output",
+        "script",
+        "other"
+      ],
+      "properties": {
+        "onboarding-module": { "type": "integer", "minimum": 0 },
+        "onboarding-test-or-schema": { "type": "integer", "minimum": 0 },
+        "evaluator-registry-or-family": { "type": "integer", "minimum": 0 },
+        "aa4-live-evaluator": { "type": "integer", "minimum": 0 },
+        "aa4-authority-record": { "type": "integer", "minimum": 0 },
+        "generated-output": { "type": "integer", "minimum": 0 },
+        "script": { "type": "integer", "minimum": 0 },
+        "other": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "authority_basis_counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "AUTHORITY_CANDIDATE_RECORD",
+        "ORIGIN_MAIN_AUTHORITY_RECORD",
+        "BINDING_RECORD",
+        "ORIGIN_MAIN_CERTIFICATION",
+        "CANDIDATE_OR_DRAFT_REGISTRY",
+        "NONE_BY_RULE"
+      ],
+      "properties": {
+        "AUTHORITY_CANDIDATE_RECORD": { "type": "integer", "minimum": 0 },
+        "ORIGIN_MAIN_AUTHORITY_RECORD": { "type": "integer", "minimum": 0 },
+        "BINDING_RECORD": { "type": "integer", "minimum": 0 },
+        "ORIGIN_MAIN_CERTIFICATION": { "type": "integer", "minimum": 0 },
+        "CANDIDATE_OR_DRAFT_REGISTRY": { "type": "integer", "minimum": 0 },
+        "NONE_BY_RULE": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "final_state_counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reuse",
+        "adapt",
+        "reference-only",
+        "not-relevant",
+        "blocked-pending-authority"
+      ],
+      "properties": {
+        "reuse": { "type": "integer", "minimum": 0 },
+        "adapt": { "type": "integer", "minimum": 0 },
+        "reference-only": { "type": "integer", "minimum": 0 },
+        "not-relevant": { "type": "integer", "minimum": 0 },
+        "blocked-pending-authority": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "judged_count": { "type": "integer", "minimum": 0 },
+    "record_status": { "enum": ["COMPLETE", "INCOMPLETE_JUDGEMENT"] },
+    "unjudged_paths": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "judgement_review_state": { "const": "AGENT_AUTHORED_NOT_REVIEWED_BY_DEVELOPER" },
+    "rows": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/row" }
+    }
+  },
+  "if": {
+    "properties": { "record_status": { "const": "COMPLETE" } },
+    "required": ["record_status"]
+  },
+  "then": {
+    "properties": { "unjudged_paths": { "maxItems": 0 } }
+  },
+  "$defs": {
+    "commit_sha": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "charter_clause_id": {
+      "enum": [
+        "immutable-target-contract",
+        "classification-and-applicability",
+        "supported-control-profile",
+        "read-only-acquisition-with-provenance",
+        "deterministic-collectors-and-evaluators",
+        "fail-closed-handling",
+        "assessment-package",
+        "single-entry-point-json-replay",
+        "excluded-ui",
+        "excluded-evidence-promotion",
+        "excluded-target-mutation",
+        "excluded-unsupported-control-inference",
+        "excluded-compliance-certification",
+        "acceptance-traceability"
+      ]
+    },
+    "citation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["role", "commit", "path", "blob"],
+      "properties": {
+        "role": {
+          "enum": [
+            "classified-artifact",
+            "origin-dependency",
+            "branch-counterpart",
+            "governing-record",
+            "charter-source"
+          ]
+        },
+        "commit": {
+          "enum": [
+            "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+            "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed"
+          ]
+        },
+        "path": { "type": "string", "minLength": 1, "pattern": "^[^:]+$" },
+        "blob": { "$ref": "#/$defs/commit_sha" }
+      }
+    },
+    "judgement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "technical_state",
+        "rationale",
+        "charter_clause",
+        "charter_relation",
+        "depends_on_unheld_authority",
+        "authority_dependency_reason",
+        "citations"
+      ],
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "technical_state": { "enum": ["reuse", "adapt", "reference-only", "not-relevant"] },
+        "rationale": { "type": "string", "minLength": 40 },
+        "charter_clause": { "$ref": "#/$defs/charter_clause_id" },
+        "charter_relation": { "enum": ["serves", "fails", "excluded-by"] },
+        "depends_on_unheld_authority": { "type": "boolean" },
+        "authority_dependency_reason": { "type": ["string", "null"] },
+        "citations": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/citation" }
+        }
+      },
+      "if": {
+        "properties": { "depends_on_unheld_authority": { "const": true } },
+        "required": ["depends_on_unheld_authority"]
+      },
+      "then": {
+        "properties": {
+          "authority_dependency_reason": { "type": "string", "minLength": 20 }
+        }
+      },
+      "else": {
+        "properties": { "authority_dependency_reason": { "type": "null" } }
+      }
+    },
+    "judgement_slice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "slice", "judgements"],
+      "properties": {
+        "schema_version": { "const": "1.0.0" },
+        "slice": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+        "judgements": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/judgement" }
+        }
+      }
+    },
+    "population_group_rules": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "default_group", "rules"],
+      "properties": {
+        "schema_version": { "const": "1.0.0" },
+        "default_group": { "$ref": "#/$defs/group_id" },
+        "rules": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["group", "match", "value", "suffix"],
+            "properties": {
+              "group": { "$ref": "#/$defs/group_id" },
+              "match": { "enum": ["prefix", "exact", "prefix_suffix"] },
+              "value": { "type": "string", "minLength": 1 },
+              "suffix": { "type": ["string", "null"] }
+            }
+          }
+        }
+      }
+    },
+    "group_id": {
+      "enum": [
+        "onboarding-module",
+        "onboarding-test-or-schema",
+        "evaluator-registry-or-family",
+        "aa4-live-evaluator",
+        "aa4-authority-record",
+        "generated-output",
+        "script",
+        "other"
+      ]
+    },
+    "outcome": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["authority_blocked", "final_state", "precedence_arm"],
+      "properties": {
+        "authority_blocked": { "type": "boolean" },
+        "final_state": {
+          "enum": [
+            "reuse",
+            "adapt",
+            "reference-only",
+            "not-relevant",
+            "blocked-pending-authority"
+          ]
+        },
+        "precedence_arm": { "enum": ["AUTHORITY_OVERRIDE", "TECHNICAL_STATE_STANDS"] }
+      }
+    },
+    "row": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "group",
+        "change",
+        "origin_blob",
+        "base_blob",
+        "presence_class",
+        "branch_blob",
+        "authority_basis",
+        "origin_status_fields",
+        "origin_status_authority",
+        "classified_artifact_citation",
+        "judgement",
+        "outcome"
+      ],
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "group": { "$ref": "#/$defs/group_id" },
+        "change": { "enum": ["ADDED", "MODIFIED"] },
+        "origin_blob": { "$ref": "#/$defs/commit_sha" },
+        "base_blob": {
+          "anyOf": [{ "$ref": "#/$defs/commit_sha" }, { "type": "null" }]
+        },
+        "presence_class": {
+          "enum": ["ABSENT", "TRACKED_DIFF", "TRACKED_SAME", "UNTRACKED_SAME", "UNTRACKED_DIFF"]
+        },
+        "branch_blob": {
+          "anyOf": [{ "$ref": "#/$defs/commit_sha" }, { "type": "null" }]
+        },
+        "authority_basis": {
+          "enum": [
+            "AUTHORITY_CANDIDATE_RECORD",
+            "ORIGIN_MAIN_AUTHORITY_RECORD",
+            "BINDING_RECORD",
+            "ORIGIN_MAIN_CERTIFICATION",
+            "CANDIDATE_OR_DRAFT_REGISTRY",
+            "NONE_BY_RULE"
+          ]
+        },
+        "origin_status_fields": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "status": { "type": "string" },
+            "registry_state": { "type": "string" },
+            "candidate_state": { "type": "string" }
+          }
+        },
+        "origin_status_authority": { "const": "NON_AUTHORITATIVE" },
+        "classified_artifact_citation": { "$ref": "#/$defs/citation" },
+        "judgement": {
+          "anyOf": [{ "$ref": "#/$defs/judgement" }, { "type": "null" }]
+        },
+        "outcome": {
+          "anyOf": [{ "$ref": "#/$defs/outcome" }, { "type": "null" }]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "judgement": { "type": "null" } },
+            "required": ["judgement"]
+          },
+          "then": { "properties": { "outcome": { "type": "null" } } }
+        },
+        {
+          "if": {
+            "properties": { "judgement": { "type": "object" } },
+            "required": ["judgement"]
+          },
+          "then": { "properties": { "outcome": { "type": "object" } } }
+        }
+      ]
+    }
+  }
+}

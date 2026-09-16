@@ -21,9 +21,9 @@ provides:
 affects: [20-06, 20-07, 20-08, 20-09, 20-10, phase-21, phase-22, phase-27]
 
 actuals:
-  tokens: 31593
+  tokens: 33677
   tasks: 3
-  commits: 6
+  commits: 8
   plan_head_before: b9c5ab64d48974c880e91f42bf0a507219085736
 
 tech-stack:
@@ -56,6 +56,9 @@ key-decisions:
   - "render_record_markdown raises on a row whose group GROUP_RENDER_ORDER omits, because a silently dropped row is exactly what D20-02's one-row-per-path rule forbids"
 
 patterns-established:
+  - "Resolve a row's identity by a fact of the artifact (its path in the origin tree), never by a field this module derives -- a derived field is exactly what a mutation test collapses"
+  - "A new refusal inside build_record can pre-empt an existing killer's assertion; adding one means re-running the mutation ledger, not a hand-picked subset"
+  - "When a text sweep guards a semantic boundary, satisfy it by choosing a different literal, never by fragmenting the token past the sweep"
   - "A RED control that also runs its clean leg in the same process, so the control is shown to discriminate rather than merely to refuse"
   - "Prove a cosmetic edit inert by comparing the module's AST with docstrings stripped, rather than by re-running a 22-minute regression"
   - "When a lint gate pins an exemption class by identity, fix the line rather than joining the class"
@@ -114,6 +117,9 @@ coverage:
         status: pass
       - kind: unit
         ref: "tests/test_demo1a_demo0_byte_unchanged.py#test_the_scope_limitation_names_origin_main_counterparts_for_both_components"
+        status: pass
+      - kind: unit
+        ref: "tests/test_demo1a_demo0_byte_unchanged.py#test_an_unresolvable_counterpart_is_refused"
         status: pass
     human_judgment: false
   - id: D5
@@ -177,13 +183,30 @@ coverage:
         ref: "./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo0_*.py tests/test_portfolio_enforced_claim_gate.py"
         status: pass
     human_judgment: false
+  - id: D11
+    description: "The scope-limitation block does not disarm plan 20-02's mutation ledger: counterparts resolve by path shape rather than by the derived group, so a collapsed group column still builds the record and M20-12 is killed by its own named control"
+    requirement: "RECON-04"
+    verification:
+      - kind: unit
+        ref: "tests/test_demo1a_demo0_byte_unchanged.py#test_the_scope_limitation_does_not_depend_on_the_derived_group"
+        status: pass
+      - kind: unit
+        ref: "tests/test_demo1a_reconciliation_mutation_kills.py#test_every_declared_mutant_is_killed_by_its_named_control[M20-12]"
+        status: pass
+      - kind: unit
+        ref: "tests/test_demo1a_reconciliation.py#test_no_demo1a_module_carries_a_phase_fifteen_signature_token"
+        status: pass
+      - kind: unit
+        ref: "tests/test_demo1a_reconciliation.py#test_the_demo1a_modules_do_not_perturb_phase_fifteen_component_discovery"
+        status: pass
+    human_judgment: false
   - id: D10
     description: "Whether the authored disclosure actually reads, to a human, as a statement about DEMO-0's coverage rather than as a verdict on DEMO-0's findings"
     verification: []
     human_judgment: true
     rationale: "Every check here constrains form: eleven stems that may not appear, three phrases that must, two structural consts, and citations that must resolve to the blobs the rows already classify. None of them can tell whether a reader finishes the paragraph understanding that DEMO-0 remains accepted and correct about the tree it measured. That is the judgement the developer makes at Phase 21's contracts review, and no agent may record it. judgement_review_state remains AGENT_AUTHORED_NOT_REVIEWED_BY_DEVELOPER."
 
-duration: 85 min
+duration: 2h 9m
 completed: 2026-09-16
 status: complete
 ---
@@ -194,11 +217,11 @@ status: complete
 
 ## Performance
 
-- **Duration:** 85 min (first plan commit 2026-09-16T01:37:35-04:00 to SUMMARY write)
+- **Duration:** 2h 9m (first plan commit 2026-09-16T01:37:35-04:00 through the post-gate regression fix; the plan first reported complete at 85 min and was reopened by the orchestrator's gate)
 - **Tasks:** 3 of 3
 - **Files created:** 3 - **modified:** 5
 - **Longest single step:** the DEMO-0 regression, 1329.77s (22:09), run twice
-- **New tests:** 24 test functions (16 + 8), 48 cases after parametrisation
+- **New tests:** 26 test functions (18 + 8); the two post-gate controls took the full `demo1a` set from 283 to 285 cases
 
 ## Accomplishments
 
@@ -245,8 +268,10 @@ Every figure below was measured by the planner or the orchestrator **before** th
 4. **Task 3 RED: the markdown rendering's checks, before the renderer** - `162fa6d967` (test)
 5. **Task 3 GREEN: the record rendered as markdown** - `a373d9ea09` (feat)
 6. **Lint conformance: rewrap a docstring the line-length gate refused** - `ce9115ca4b` (fix)
+7. **Plan metadata: the first SUMMARY** - `fbfd0e5c1e` (docs)
+8. **Regression fix: resolve DEMO-0 counterparts by path, not by the derived group** - `52db33905f` (fix)
 
-`commits: 6` is **measured, not narrated**: `git rev-list --count b9c5ab64d4..HEAD` at SUMMARY-write time, against the base written to disk before the first commit. The SUMMARY commit itself is the seventh.
+`commits: 8` is **measured, not narrated**: `git rev-list --count b9c5ab64d4..HEAD`, against the base written to disk before the first commit. It counts six task commits, the first SUMMARY commit, and the regression fix the orchestrator's gate required. The commit carrying this amendment is the ninth.
 
 ## Files Created/Modified
 
@@ -326,10 +351,28 @@ Hard constraint 8 and the plan's overrides forbid any `state.*`, `roadmap.*` or 
 
 `.planning/WINDOWS.md` exists and was deliberately left alone: this plan produced no stub, no skipped test and no unrun `<verify>`, so it has no entry to add.
 
+### 8. [Rule 1 - Bug, caught by the orchestrator after this plan first reported complete] My scope block disarmed mutant M20-12
+
+- **Found during:** the orchestrator's gate over the full `demo1a` set plus the line-length gate, which returned `1 failed, 282 passed`. **My own verification did not catch it.**
+- **Issue:** `build_demo0_scope_limitation` located each DEMO-0 counterpart by `row["group"]` **and** a path prefix/suffix. `group` is a *derived* label, and D20-02 is explicit that a group is descriptive metadata that never replaces a row. Plan 20-02's mutant `M20-12` collapses `derive_group` to the default group for every path; under it the rule matched zero rows, the builder raised `DEMO0_SCOPE_COUNTERPART_UNRESOLVED` inside `build_record`, and `killer_group_counts` never reached its assertion. `pytest.raises(AssertionError)` therefore saw no `AssertionError`, and **M20-12 stopped being killed by its named control** — one entry of wave 2's mutation ledger silently disarmed.
+- **Fix:** counterparts are now located by **path shape alone**. A path is the artifact's own identity in the origin tree, which no mutation of this module's derivations can move. The group is still recorded on each counterpart; it is simply no longer what finds it.
+- **The refusal is unchanged.** It fires on exactly the same condition — not exactly one matching row — and now has its own named control on both the zero-match and two-match sides.
+- **Options I rejected, and why:** relaxing the killer to accept `ReconciliationRefusedError` or to catch `Exception` (it would then pass for a reason unrelated to what it proves); removing, renaming or narrowing M20-12 (the ledger is append-only and 20-02 pinned `REMOVED 0`); making the counterpart resolution tolerant — partial disclosure, skipping a counterpart, or downgrading the refusal to a warning (that refusal exists so the record never names a counterpart that may not be the one meant); and rebuilding the killer through a path that skips the scope block (that would edit wave 2's test to accommodate my code).
+- **Both properties now hold at once, each with a named control:** `::test_the_scope_limitation_does_not_depend_on_the_derived_group` and `::test_an_unresolvable_counterpart_is_refused`.
+- **Commit:** `52db33905f`.
+
+### 9. [Rule 1 - Bug] My first attempt at that fix embedded a Phase 15 discovery signature and reclassified a DEMO-0 component
+
+- **Found during:** the re-run of the full set after deviation 8's fix — `2 failed, 283 passed`.
+- **Issue:** the first replacement rule used the suffix `_live_evaluator.py`. `_PHASE_FIFTEEN_TOKENS` is a raw **text** substring sweep over `src/hayes_verify/demo1a_*.py`, and it contains `live_evaluat`. The consequence was not cosmetic: `demo0_component_discovery` reads module source text, so live discovery reclassified **DEMO-0 component 9 from `absent` to `moved`** — `AssertionError: (9, 'moved', 'absent')`. My own module's source text was changing DEMO-0's component inventory.
+- **Fix:** the suffix is now `_evaluator.py`, the **shortest** suffix that still matches exactly one of the 289 rows, measured before the change. It contains none of the five signature tokens. The constant now carries a comment recording that neither literal may be lengthened and why.
+- **The evasion I deliberately rejected:** splitting the token across fragments (`"_live" + "_evaluat" + "or.py"`) would have passed the text sweep while leaving the module semantically identical. This repository's `chr()` and fragment precedents live in *test* files that must contain the pattern to do their job; obfuscating a token in a *shipped* module to slip past a discovery gate would be exactly the success-shaped failure this project keeps recording. The right answer was a discriminator that genuinely does not carry the token.
+- **Commit:** `52db33905f` (same commit; the two were fixed in one coherent change).
+
 ---
 
-**Total deviations:** 3 auto-fixed lint/conformance issues in my own new files (Rule 3, one of them compounded by my own missing commit guard), 3 disclosures, 1 deliberate non-execution under a binding constraint.
-**Impact on plan:** no scope creep; no pin was moved; no measured figure was adjusted; no detector, glob, exemption or allowlist was weakened; no DEMO-0 artifact was written to.
+**Total deviations:** 3 auto-fixed lint/conformance issues in my own new files (Rule 3, one of them compounded by my own missing commit guard), **2 real bugs of mine caught after this plan first reported complete (Rule 1)**, 3 disclosures, 1 deliberate non-execution under a binding constraint.
+**Impact on plan:** no scope creep; no pin was moved; no measured figure was adjusted; no detector, glob, exemption, allowlist, killer or mutation-ledger row was weakened or touched; no DEMO-0 artifact was written to. The record and the rendered markdown are byte-identical across both fixes, so neither changed any published figure.
 
 ## Known Stubs
 
@@ -341,7 +384,7 @@ None. Every symbol in the plan's artifact table exists and is exercised by a nam
 | T-20-50 | the literal blob pins in the per-file test, plus `::test_the_v3_0_tag_still_names_the_pinned_commit` and `::test_the_demo0_artifacts_last_commit_is_contained_in_v3_0` |
 | T-20-51 | `::test_every_demo0_artifact_keeps_its_pinned_raw_carriage_return_count` and RED `::test_a_line_ending_only_change_is_detected_by_the_carriage_return_pin` |
 | T-20-52 | `::test_the_scope_limitation_statement_discloses_without_reopening`, non-vacuity `::test_the_disclosure_guard_fires_on_an_injected_reopening` (one case per stem), `::test_the_scope_limitation_describes_this_branch_only_and_reopens_nothing` with both schema negative controls |
-| T-20-53 | `::test_the_scope_limitation_block_reads_demo0_statuses_from_the_committed_record` and `::test_no_scope_status_is_typed_into_the_builder` |
+| T-20-53 | `::test_the_scope_limitation_block_reads_demo0_statuses_from_the_committed_record`, `::test_no_scope_status_is_typed_into_the_builder`, `::test_an_unresolvable_counterpart_is_refused` (both the zero-match and two-match sides, with a clean leg) and `::test_the_scope_limitation_does_not_depend_on_the_derived_group` |
 | T-20-54 | `test_demo1a_reconciliation.py::test_no_demo1a_module_carries_a_phase_fifteen_signature_token`, `::test_the_demo1a_modules_do_not_perturb_phase_fifteen_component_discovery`, and the 1133-test DEMO-0 regression run twice |
 | T-20-55 | `test_demo1a_reconciliation_markdown.py::test_the_committed_markdown_equals_a_fresh_render` and `::test_every_population_path_appears_exactly_once_in_the_rows_section` |
 | T-20-56 | `test_demo1a_phase_governance.py::test_no_phase_twenty_document_or_test_invokes_a_bare_python`, run three times in this plan and covering this SUMMARY |
@@ -376,6 +419,14 @@ None. This plan adds no network endpoint, no auth path and no new trust boundary
 | `git status --porcelain -- generated/demo docs/demo` | **0 lines**, checked after every commit |
 | `git status --porcelain` | **265 lines / 258 untracked** - identical to the session baseline |
 | `refs/remotes/origin/main` | `ee9aa255451591e1e64c611b2ffbcb6e60e43ede` - unmoved, checked after every run |
+| **Orchestrator's gate (full `demo1a` set + line-length), first run** | **1 failed, 282 passed** - `M20-12` disarmed (deviation 8) |
+| **Full set after the counterpart fix** | **2 failed, 283 passed** - the Phase 15 token collision (deviation 9) |
+| **Full set after both fixes** | **285 passed in 539.81s (08:59)**, 0 FAILED/ERROR - the authoritative gate |
+| `M20-12` via wave 2's own `observe_red` | `AssertionError`, `group_counts` in the message - killed by its named control again |
+| The two Phase 15 discovery tests | **2 passed** - component 9 reads `absent` again |
+| Phase 15 token scan of the shipped module | all five tokens absent |
+| Counterpart refusal control, uncaught | `DEMO0_SCOPE_COUNTERPART_UNRESOLVED: spec item 3 matched 0 rows`, exit 1 |
+| Record / markdown across both fixes | byte-unchanged (`RECORD_UNCHANGED=0`, `MARKDOWN_UNCHANGED=0`) |
 
 No pass or fail was judged from a piped exit code: every verdict above was read from the test runner's own final summary line in a file captured outside this repository. Only one test process ran at a time. No `git clean`, `reset`, `stash`, `checkout --`, `restore`, `switch` or `--amend` was run at any point, and no fetch, merge, cherry-pick or push touched `origin/main`. The only write-capable git verb invoked anywhere is `hash-object`, from test code, against files under `tmp_path`.
 
@@ -392,11 +443,16 @@ No pass or fail was judged from a piped exit code: every verdict above was read 
 | 3 | RED | `162fa6d967` `test(20-05)` | present - 4 failed, 4 errors, on the absent renderer and the absent CLI flag |
 | 3 | GREEN | `a373d9ea09` `feat(20-05)` | present - 167 passed |
 | 3 | REFACTOR | `ce9115ca4b` `fix(20-05)` | a lint conformance fix, proven to change no executable AST node; tests still green at 118 passed |
+| post-plan | FIX | `52db33905f` `fix(20-05)` | the two Rule 1 bugs of deviations 8 and 9, each with a new named control; full set 285 passed |
 
 `check tdd-red-evidence` was not run for this plan; see deviation 5 for why, and for what was recorded in its place.
 
+**The two post-plan controls were observed before they were believed**, in the same discipline as the RED controls above: the counterpart refusal was driven uncaught (`matched 0 rows`, exit 1) and `M20-12`'s restoration was observed through wave 2's own `observe_red` helper rather than through a hand-written reproduction. Both are recorded verbatim in `20-RED-OBSERVATIONS.md` under the Task 2 addendum.
+
 ## Issues Encountered
 
+- **My verification scope was too narrow, and that is the root cause of deviation 8.** I ran a 167-test plan-level set and a 118-test post-fix set. The full `demo1a` set is 283 tests, and `tests/test_demo1a_reconciliation_mutation_kills.py` — the file that rebuilds the record under sixteen mutants, and therefore the only file that would exercise my new code against a mutated `derive_group` — was in neither. Plan 20-04's executor had already widened its verification to the whole `demo1a` set for exactly this reason; I did not, and a real regression reached the orchestrator's gate as a result. **Any wave that touches `build_record` must run `tests/test_demo1a_*.py` in full, not a hand-picked subset.**
+- **A shipped module's source text is an input to DEMO-0 discovery, not just to the linter.** Deviation 9 is the sharpest lesson of this plan: a single string literal chosen as a path discriminator silently moved a DEMO-0 component from `absent` to `moved`. The token sweep is not a style rule; it guards a semantic boundary.
 - **The line-length gate is not the same contract as ruff, and I learned it the expensive way.** Ruff passed the module cleanly while the repository's own gate failed it — not on length, but because the single-unsplittable-token exemption class is pinned by identity and my line had joined it. Compounded by my own missing `&&` guard, this put a defective line into `a373d9ea09`. Both the cause and the repair are recorded in deviation 3. The lesson for later waves: run the line-length gate after staging **and read its result before committing**, and when it reports class drift, fix the line rather than the pin.
 - **The DEMO-0 regression took 22:09 and 22:07**, consistent with plans 20-01 through 20-04 and again well above `20-VALIDATION.md`'s 10-15 minute estimate. Both runs were backgrounded, so the 600s watchdog was never at risk.
 - **`build_record` is slower again** — it now also builds the scope-limitation block, which costs one extra blob read and a linear scan of the rows. The six-file `demo1a` verification set came in at 4:27 against wave 4's 7:54 for the full eight-file set.
@@ -408,6 +464,8 @@ Ready for plan 20-06 (wave 6), which begins authoring the named-group judgements
 
 Standing conditions a later wave must respect, carried forward and extended:
 
+- **Any wave that touches `build_record` must run `tests/test_demo1a_*.py` in full, not a hand-picked subset.** This plan's own narrower verification missed a real regression (deviation 8): a new refusal inside `build_record` can pre-empt an existing mutation killer's assertion, and only `tests/test_demo1a_reconciliation_mutation_kills.py` exercises that. The full set plus the line-length gate takes about nine minutes and must be backgrounded.
+- **A new string literal in a `demo1a_` module is an input to DEMO-0 discovery.** Deviation 9 moved component 9 from `absent` to `moved` with one path suffix. Before adding any literal that resembles a module stem, check it against `_PHASE_FIFTEEN_TOKENS`, and never fragment a token to get past the sweep.
 - **The markdown is now a tracked artifact and is regenerated by the same command as the record.** Any wave that adds judgements must re-run the CLI; `::test_the_committed_markdown_equals_a_fresh_render` turns a stale markdown red. Judged rows will begin replacing `unjudged` in section 7's technical and final columns.
 - **A rationale carrying a pipe or a newline is safe** — cells escape and flatten — but a rationale is still free-text a human reads in a table cell, so later waves should keep them to one line for legibility rather than for correctness.
 - **The adoption gate and the disclosure guard both run on every `build_record` call.** A statement edited to carry a re-opening stem makes `write_record` refuse the record. That refusal is correct; the fix is the wording, never a weakened guard.
@@ -417,7 +475,8 @@ Standing conditions a later wave must respect, carried forward and extended:
 ## Self-Check: PASSED
 
 - All 3 created files exist on disk; all 5 modified files are tracked.
-- All 6 commit hashes resolve in `git log`, and `git rev-list --count b9c5ab64d4..HEAD` reports **6** — the same number recorded in `actuals.commits`, measured from the base written to disk before the first commit.
+- All 8 commit hashes resolve in `git log`, and `git rev-list --count b9c5ab64d4..HEAD` reports **8** — the same number recorded in `actuals.commits`, measured from the base written to disk before the first commit.
+- The full `demo1a` set plus the line-length gate reports **285 passed, 0 failed**, read from the runner's own summary line in a file outside this repository. That set includes the mutation ledger my earlier verification omitted.
 - Each task's commits union to exactly its planned file set and nothing else (table under deviation 4).
 - `git status --porcelain` is **265 lines / 258 untracked**, identical to the session baseline, so nothing of this plan's is uncommitted and no unrelated Wave 2D path was disturbed.
 - `git status --porcelain -- generated/demo docs/demo` is **0 lines**, and all ten DEMO-0 blobs still equal their literal pins (`MISMATCHED []`).

@@ -2,7 +2,7 @@
   "workflow": {
     "use_worktrees": false,
     "_auto_chain_active": false,
-    "test_command": "./.venv/Scripts/python.exe -m pytest -q --tb=short",
+    "test_command": "./.venv/Scripts/python.exe -m pytest -q --tb=short -p tests.aa4_suite_netblock",
     "build_command": "./.venv/Scripts/python.exe -m compileall -q src",
     "test_gate_timeout": 2400
   }

@@ -24,6 +24,8 @@
     "unjudged_paths",
     "judgement_review_state",
     "read_only_proof",
+    "capability_figures",
+    "adoption_gate",
     "rows"
   ],
   "properties": {
@@ -139,6 +141,8 @@
     },
     "judgement_review_state": { "const": "AGENT_AUTHORED_NOT_REVIEWED_BY_DEVELOPER" },
     "read_only_proof": { "$ref": "#/$defs/read_only_proof" },
+    "capability_figures": { "$ref": "#/$defs/capability_figures" },
+    "adoption_gate": { "$ref": "#/$defs/adoption_gate" },
     "rows": {
       "type": "array",
       "minItems": 1,
@@ -315,12 +319,131 @@
         "blocks": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["read-only-proof-limits"],
+          "required": ["capability-figures", "read-only-proof-limits"],
           "properties": {
+            "capability-figures": { "type": "string", "minLength": 80 },
             "read-only-proof-limits": { "type": "string", "minLength": 80 }
           }
         }
       }
+    },
+    "capability_figures": {
+      "description": "D20-10. origin/main's onboarding capability figures recorded beside DEMO-0's, each under its own definition of support, the origin figures labelled non-authoritative, and the pair related by a const that says side-by-side and nothing else. The authored statement is required here, so the figures cannot be published without the prose that qualifies them; demo1a_reconciliation.capability_statement_problems additionally refuses any statement carrying a correction-worded stem, which is a rule no schema can express.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["onboarding_figures", "demo0_figures", "relationship", "statement"],
+      "properties": {
+        "onboarding_figures": { "$ref": "#/$defs/onboarding_figures" },
+        "demo0_figures": { "$ref": "#/$defs/demo0_figures" },
+        "relationship": { "const": "RECORDED_SIDE_BY_SIDE_NEVER_A_CORRECTION" },
+        "statement": { "type": "string", "minLength": 80 }
+      },
+      "not": {
+        "description": "The two support definitions may never be equal. Each is already pinned by its own const above; this is a second, independent statement of the same invariant, so relaxing one const does not silently permit the two figures to be presented as measuring the same thing.",
+        "properties": {
+          "onboarding_figures": {
+            "properties": {
+              "support_definition": { "const": "DEMO_0_TEN_CONDITION_ELIGIBILITY" }
+            },
+            "required": ["support_definition"]
+          },
+          "demo0_figures": {
+            "properties": {
+              "support_definition": { "const": "DEMO_0_TEN_CONDITION_ELIGIBILITY" }
+            },
+            "required": ["support_definition"]
+          }
+        },
+        "required": ["onboarding_figures", "demo0_figures"]
+      }
+    },
+    "onboarding_figures": {
+      "description": "Read from origin/main's own onboarding inventory blob. The registry path is derived from the baseline version that inventory names, and the registry's own status text is carried verbatim beside the figures so a reader can see the candidate state the counts rest on.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "supported_control_count",
+        "unsupported_control_count",
+        "baseline_registry_version",
+        "authority",
+        "support_definition",
+        "registry_path",
+        "registry_status_fields",
+        "inventory_citation",
+        "registry_citation"
+      ],
+      "properties": {
+        "supported_control_count": { "type": "integer", "minimum": 0 },
+        "unsupported_control_count": { "type": "integer", "minimum": 0 },
+        "baseline_registry_version": { "type": "string", "minLength": 1 },
+        "authority": { "const": "NON_AUTHORITATIVE" },
+        "support_definition": { "const": "ONBOARDING_INVENTORY_OWN_DEFINITION" },
+        "registry_path": { "type": "string", "minLength": 1 },
+        "registry_status_fields": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "status": { "type": "string" },
+            "registry_state": { "type": "string" },
+            "candidate_state": { "type": "string" }
+          }
+        },
+        "inventory_citation": { "$ref": "#/$defs/citation" },
+        "registry_citation": { "$ref": "#/$defs/citation" }
+      }
+    },
+    "demo0_figures": {
+      "description": "DEMO-0's own two figures, read from its committed summary at the branch measurement commit. Recorded, never re-derived and never re-opened: the 2026-09-15 acceptance stands (start ruling Q8).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "control_population",
+        "demo_eligible_count",
+        "support_definition",
+        "citation"
+      ],
+      "properties": {
+        "control_population": { "type": "integer", "minimum": 0 },
+        "demo_eligible_count": { "type": "integer", "minimum": 0 },
+        "support_definition": { "const": "DEMO_0_TEN_CONDITION_ELIGIBILITY" },
+        "citation": { "$ref": "#/$defs/citation" }
+      }
+    },
+    "adoption_gate": {
+      "description": "RECON-03's gate, run over this repository at build time. EMPTY_ENFORCED means the empty adoption set passed every check a populated one would face -- not that nothing was checked. enforcing_tests names the checks that back the verdict, and each is resolved against the test file by a named test so a renamed check cannot leave a dangling citation here.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "manifest_path",
+        "entry_count",
+        "problems",
+        "adoption_set_state",
+        "enforcing_tests"
+      ],
+      "properties": {
+        "manifest_path": { "const": "docs/demo1a/DEMO_1A_ADOPTION_MANIFEST.json" },
+        "entry_count": { "type": "integer", "minimum": 0 },
+        "problems": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "adoption_set_state": { "enum": ["EMPTY_ENFORCED", "POPULATED_VERIFIED"] },
+        "enforcing_tests": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^tests/[A-Za-z0-9_]+\\.py::test_[a-z0-9_]+$"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "adoption_set_state": { "const": "EMPTY_ENFORCED" } },
+            "required": ["adoption_set_state"]
+          },
+          "then": { "properties": { "entry_count": { "const": 0 } } }
+        }
+      ]
     },
     "charter_clause_id": {
       "enum": [

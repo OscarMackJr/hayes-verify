@@ -57,6 +57,12 @@ from typing import Final
 
 from jsonschema import Draft202012Validator
 
+from hayes_verify.demo1a_adoption_manifest import (
+    ADOPTION_ENFORCING_TESTS,
+    MANIFEST_RELATIVE_PATH,
+    check_adoption_provenance,
+    load_manifest,
+)
 from hayes_verify.demo1a_git_reader import (
     diff_tree_blobs,
     read_blob_bytes,
@@ -99,7 +105,10 @@ NARRATIVE_PATH: Final[Path] = (
 # The authored blocks this module will read. A slug the narrative carries but this tuple does not
 # declare is refused rather than ignored: an unread block in a tracked narrative file reads to a
 # human exactly like a disclosure that is in force.
-NARRATIVE_BLOCK_SLUGS: Final[tuple[str, ...]] = ("read-only-proof-limits",)
+NARRATIVE_BLOCK_SLUGS: Final[tuple[str, ...]] = (
+    "capability-figures",
+    "read-only-proof-limits",
+)
 
 # A floor, not a target. An empty or one-line limits statement is how a disclosure stops
 # disclosing anything while still being present in the record.
@@ -143,6 +152,67 @@ AUTHORITY_BASIS_RULES: Final[tuple[tuple[str, str], ...]] = (
 
 REGISTRY_STATUS_FIELDS: Final[tuple[str, ...]] = ("status", "registry_state", "candidate_state")
 CANDIDATE_MARKERS: Final[tuple[str, ...]] = ("CANDIDATE", "DRAFT")
+
+# ---------------------------------------------------------------------------------------------
+# The capability figures (D20-10). Paths, not figures: every number is read from the blob that
+# carries it, and `test_no_capability_figure_is_typed_into_the_builder` walks this module with
+# `ast` to assert that neither count nor the baseline version appears here as a literal.
+# ---------------------------------------------------------------------------------------------
+
+ONBOARDING_INVENTORY_PATH: Final[str] = (
+    "generated/onboarding/new_repository_onboarding_capability_inventory.json"
+)
+DEMO0_SUMMARY_PATH: Final[str] = "generated/demo/demo_0_summary.json"
+
+# The registry path is derived from the baseline version the inventory itself names, so a record
+# built against a different baseline cites the registry that baseline actually used.
+ORIGIN_REGISTRY_PATH_PREFIX: Final[str] = "registry/wave2d_evaluator_registry_v"
+
+ONBOARDING_SUPPORT_DEFINITION: Final[str] = "ONBOARDING_INVENTORY_OWN_DEFINITION"
+DEMO0_SUPPORT_DEFINITION: Final[str] = "DEMO_0_TEN_CONDITION_ELIGIBILITY"
+ORIGIN_FIGURE_AUTHORITY: Final[str] = "NON_AUTHORITATIVE"
+
+# The relationship is a const, and it is where the negation lives. The authored statement may not
+# use a correction-worded stem at all -- not even to deny one -- because "this does not correct
+# DEMO-0" still puts the two records in exactly that relation for anyone skimming the sentence.
+CAPABILITY_RELATIONSHIP: Final[str] = "RECORDED_SIDE_BY_SIDE_NEVER_A_CORRECTION"
+
+ADOPTION_SET_EMPTY: Final[str] = "EMPTY_ENFORCED"
+ADOPTION_SET_POPULATED: Final[str] = "POPULATED_VERIFIED"
+
+CAPABILITY_FIGURES_PREMISE_CHANGED: Final[str] = "CAPABILITY_FIGURES_PREMISE_CHANGED"
+CAPABILITY_STATEMENT_CORRECTION_WORDED: Final[str] = "CAPABILITY_STATEMENT_CORRECTION_WORDED"
+CAPABILITY_STATEMENT_MISSING_PHRASE: Final[str] = "CAPABILITY_STATEMENT_MISSING_PHRASE"
+
+# Stems rather than whole words, matched case-insensitively at a word start, so "corrects",
+# "superseded" and "replacement" are each caught by one entry. Proven non-vacuous term by term by
+# `tests/test_demo1a_capability_figures.py`'s
+# `test_the_correction_guard_fires_on_an_injected_correction`.
+CORRECTION_TERMS: Final[tuple[str, ...]] = (
+    "correct",
+    "supersed",
+    "replac",
+    "overrid",
+    "overturn",
+    "revis",
+    "amend",
+    "invalidat",
+    "wrong",
+    "mistak",
+    "inaccura",
+    "instead of",
+    "update",
+)
+_CORRECTION_REGEXES: Final[tuple[re.Pattern[str], ...]] = tuple(
+    re.compile(r"\b" + re.escape(term), re.IGNORECASE) for term in CORRECTION_TERMS
+)
+
+# The guard is two-sided. A statement could avoid every stem above by saying nothing at all, so
+# these are the phrases it must carry: the non-authority label and the difference in definition.
+REQUIRED_CAPABILITY_PHRASES: Final[tuple[str, ...]] = (
+    "non-authoritative",
+    "different definition",
+)
 
 # The order is the precedence order: an authority override outranks a favourable technical state.
 PRECEDENCE_ARMS: Final[tuple[str, ...]] = ("AUTHORITY_OVERRIDE", "TECHNICAL_STATE_STANDS")
@@ -654,6 +724,193 @@ def derive_authority_blocked(authority_basis: str, judgement: dict) -> bool:
 
 
 # ---------------------------------------------------------------------------------------------
+# G2. The capability figures (D20-10) and the adoption gate (RECON-03).
+# ---------------------------------------------------------------------------------------------
+
+
+def capability_statement_problems(text: str) -> list[str]:
+    """Everything wrong with the authored capability statement, as sorted problem strings.
+
+    Two halves. A correction-worded stem may not appear at all, even in negation: the negation of
+    that relation lives in the `relationship` const, not in prose a reader skims. And the two
+    phrases that carry the statement's actual content must be present, so a statement cannot pass
+    the first half by saying nothing.
+    """
+    problems: list[str] = []
+    for term, regex in zip(CORRECTION_TERMS, _CORRECTION_REGEXES, strict=True):
+        if regex.search(text):
+            problems.append(f"{CAPABILITY_STATEMENT_CORRECTION_WORDED}: {term}")
+    lowered = text.lower()
+    for phrase in REQUIRED_CAPABILITY_PHRASES:
+        if phrase.lower() not in lowered:
+            problems.append(f"{CAPABILITY_STATEMENT_MISSING_PHRASE}: {phrase}")
+    return sorted(problems)
+
+
+def capability_premise_problems(registry_status_fields: dict) -> list[str]:
+    """The origin figures are labelled non-authoritative *because* the registry behind them is
+    candidate-state. This is the check that the premise still holds.
+
+    An empty list means some status value still carries a `CANDIDATE_MARKERS` marker. If none
+    does, the label has stopped being the right one for the stated reason, and the builder refuses
+    rather than carrying a justification forward that its own source no longer supports.
+    """
+    values = [value for value in registry_status_fields.values() if isinstance(value, str)]
+    if any(marker in value for value in values for marker in CANDIDATE_MARKERS):
+        return []
+    return [f"{CAPABILITY_FIGURES_PREMISE_CHANGED}: {sorted(registry_status_fields.items())}"]
+
+
+def _json_blob(blob: str, *, repository_root: Path) -> dict:
+    """One committed blob, parsed as a JSON object. Read through the git reader, never from disk:
+    both figure sources have paths that exist in the working tree too."""
+    data = read_blob_bytes(blob, repository_root=Path(repository_root)).decode("utf-8-sig")
+    parsed = json.loads(data)
+    if not isinstance(parsed, dict):
+        raise ReconciliationRefusedError(f"CAPABILITY_SOURCE_NOT_AN_OBJECT: {blob}")
+    return parsed
+
+
+def _required_int(record: dict, key: str, *, path: str) -> int:
+    """A figure that must really be an integer. A missing or string-typed count would otherwise
+    land in the record as whatever the source happened to carry."""
+    value = record.get(key)
+    if not isinstance(value, int) or isinstance(value, bool):
+        raise ReconciliationRefusedError(
+            f"CAPABILITY_FIGURE_NOT_AN_INTEGER: {path}:{key} is {value!r}"
+        )
+    return value
+
+
+def build_capability_figures(
+    *,
+    repository_root: Path,
+    origin_blobs: dict,
+    branch_blobs: dict,
+    narrative: dict,
+) -> dict:
+    """origin/main's onboarding figures beside DEMO-0's, each under its own definition of support.
+
+    Nothing is typed. Both counts and the baseline version come from origin's own inventory blob,
+    the registry path is derived from the version that inventory names, and DEMO-0's two figures
+    come from its committed summary at the branch measurement commit -- recorded, never re-derived
+    and never re-opened (start ruling Q8).
+
+    Both sources are addressed by blob id and read through `demo1a_git_reader`. That matters here
+    for the same reason it matters for every row: both paths also exist in this working tree, and
+    resolving either against disk would classify the wrong bytes (D20-08).
+    """
+    root = Path(repository_root)
+
+    inventory_blob = _cited_blob(origin_blobs.get(ONBOARDING_INVENTORY_PATH))
+    if inventory_blob is None:
+        raise ReconciliationRefusedError(
+            f"CAPABILITY_SOURCE_ABSENT: {ORIGIN_MAIN_COMMIT}:{ONBOARDING_INVENTORY_PATH}"
+        )
+    inventory = _json_blob(inventory_blob, repository_root=root)
+    supported = _required_int(
+        inventory, "supported_control_count", path=ONBOARDING_INVENTORY_PATH
+    )
+    unsupported = _required_int(
+        inventory, "unsupported_control_count", path=ONBOARDING_INVENTORY_PATH
+    )
+    version = inventory.get("baseline_registry_version")
+    if not isinstance(version, str) or not version:
+        raise ReconciliationRefusedError(
+            f"CAPABILITY_BASELINE_VERSION_MISSING: {ONBOARDING_INVENTORY_PATH}"
+        )
+
+    registry_path = f"{ORIGIN_REGISTRY_PATH_PREFIX}{version.replace('.', '_')}.json"
+    registry_blob = _cited_blob(origin_blobs.get(registry_path))
+    if registry_blob is None:
+        raise ReconciliationRefusedError(
+            f"CAPABILITY_SOURCE_ABSENT: {ORIGIN_MAIN_COMMIT}:{registry_path}"
+        )
+    registry_status = origin_status_fields(_json_blob(registry_blob, repository_root=root))
+    premise = capability_premise_problems(registry_status)
+    if premise:
+        raise ReconciliationRefusedError(premise[0])
+
+    demo0_blob = _cited_blob(branch_blobs.get(DEMO0_SUMMARY_PATH))
+    if demo0_blob is None:
+        raise ReconciliationRefusedError(
+            f"CAPABILITY_SOURCE_ABSENT: {BRANCH_MEASUREMENT_COMMIT}:{DEMO0_SUMMARY_PATH}"
+        )
+    demo0 = _json_blob(demo0_blob, repository_root=root)
+    population_count = _required_int(demo0, "control_population", path=DEMO0_SUMMARY_PATH)
+    eligible_count = _required_int(demo0, "demo_eligible_count", path=DEMO0_SUMMARY_PATH)
+
+    return {
+        "onboarding_figures": {
+            "supported_control_count": supported,
+            "unsupported_control_count": unsupported,
+            "baseline_registry_version": version,
+            "authority": ORIGIN_FIGURE_AUTHORITY,
+            "support_definition": ONBOARDING_SUPPORT_DEFINITION,
+            "registry_path": registry_path,
+            "registry_status_fields": registry_status,
+            "inventory_citation": {
+                "role": "origin-dependency",
+                "commit": ORIGIN_MAIN_COMMIT,
+                "path": ONBOARDING_INVENTORY_PATH,
+                "blob": inventory_blob,
+            },
+            "registry_citation": {
+                "role": "origin-dependency",
+                "commit": ORIGIN_MAIN_COMMIT,
+                "path": registry_path,
+                "blob": registry_blob,
+            },
+        },
+        "demo0_figures": {
+            "control_population": population_count,
+            "demo_eligible_count": eligible_count,
+            "support_definition": DEMO0_SUPPORT_DEFINITION,
+            "citation": {
+                "role": "branch-counterpart",
+                "commit": BRANCH_MEASUREMENT_COMMIT,
+                "path": DEMO0_SUMMARY_PATH,
+                "blob": demo0_blob,
+            },
+        },
+        "relationship": CAPABILITY_RELATIONSHIP,
+        "statement": narrative["capability-figures"],
+    }
+
+
+def build_adoption_gate(*, repository_root: Path, rows: list[dict]) -> dict:
+    """RECON-03's adoption gate, run over this repository at build time.
+
+    The record carries the adoption set's size, the gate's verdict and the tests that enforce it
+    together, so a reader gets the checks beside the claim. `EMPTY_ENFORCED` does not mean nothing
+    was checked: it means the empty set passed every check a populated set would face.
+    """
+    root = Path(repository_root)
+    manifest = load_manifest(root / MANIFEST_RELATIVE_PATH)
+    problems = check_adoption_provenance(
+        repository_root=root,
+        workspace_root=root,
+        manifest=manifest,
+        origin_blob_ids=frozenset(row["origin_blob"] for row in rows),
+        final_states={
+            row["path"]: (None if row["outcome"] is None else row["outcome"]["final_state"])
+            for row in rows
+        },
+        normalise=normalise_line_endings,
+    )
+    entry_count = len(manifest["entries"])
+    return {
+        "manifest_path": MANIFEST_RELATIVE_PATH,
+        "entry_count": entry_count,
+        "problems": problems,
+        "adoption_set_state": (
+            ADOPTION_SET_EMPTY if entry_count == 0 else ADOPTION_SET_POPULATED
+        ),
+        "enforcing_tests": list(ADOPTION_ENFORCING_TESTS),
+    }
+
+
+# ---------------------------------------------------------------------------------------------
 # H. Assembly.
 # ---------------------------------------------------------------------------------------------
 
@@ -770,6 +1027,20 @@ def build_record(
     )
     read_only_proof["statement"] = narrative["read-only-proof-limits"]
 
+    # RECON-03. The capability figures are read from the blobs that carry them -- origin's own
+    # onboarding inventory and DEMO-0's committed summary -- and the adoption gate is run over
+    # this repository, so the record states the adoption set's size and its verdict together.
+    # `origin_blobs` is the population's own path-to-blob map rather than a second full tree
+    # walk: both figure sources are population paths, and reusing the map the rows were built
+    # from keeps the figures addressed by exactly the blobs this record already classifies.
+    capability_figures = build_capability_figures(
+        repository_root=repository_root,
+        origin_blobs={entry["path"]: entry["origin_blob"] for entry in population},
+        branch_blobs=branch_blobs,
+        narrative=narrative,
+    )
+    adoption_gate = build_adoption_gate(repository_root=repository_root, rows=rows)
+
     unjudged = sorted(row["path"] for row in rows if row["judgement"] is None)
     judged_states = [row["outcome"]["final_state"] for row in rows if row["outcome"] is not None]
     return {
@@ -800,6 +1071,8 @@ def build_record(
         "unjudged_paths": unjudged,
         "judgement_review_state": "AGENT_AUTHORED_NOT_REVIEWED_BY_DEVELOPER",
         "read_only_proof": read_only_proof,
+        "capability_figures": capability_figures,
+        "adoption_gate": adoption_gate,
         "rows": rows,
     }
 
@@ -1018,6 +1291,16 @@ def _check_record(
     claims = ruling_claim_hits(record)
     if claims:
         raise ReconciliationInvalidError(f"RULING_CLAIM_IN_RECORD: {claims[0]}")
+    statement_problems = capability_statement_problems(
+        record["capability_figures"]["statement"]
+    )
+    if statement_problems:
+        raise ReconciliationInvalidError(
+            f"CAPABILITY_STATEMENT_PROBLEM: {statement_problems[0]}"
+        )
+    gate_problems = record["adoption_gate"]["problems"]
+    if gate_problems:
+        raise ReconciliationInvalidError(f"ADOPTION_GATE_PROBLEM: {gate_problems[0]}")
 
 
 def write_record(

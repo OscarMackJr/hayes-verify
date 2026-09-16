@@ -477,6 +477,65 @@
     ],
     "statement": "Each layer of this proof covers a different operation, and no layer covers everything. The merge-base layer covers a merge of an origin/main-only commit and a fast-forward onto one: it asserts that the merge base of HEAD and ee9aa255451591e1e64c611b2ffbcb6e60e43ede is still c10105fd7f86c09882089fe1b98e28a910d6f544, and that none of the 83 origin-only commits is an ancestor of HEAD. The ref layer covers a fetch that moved origin/main: it asserts that refs/remotes/origin/main still resolves to the pinned commit and that the ref's newest reflog entry is still the 2026-08-27 fast-forward fetch that put it there. The reflog layer covers a checkout of an origin-only commit, a cherry-pick whose subject was not edited, and a pull or merge of origin main beyond the merge base; it reads the HEAD reflog as a file and counts entries naming those commits or moving past that boundary. Five things none of these layers can prove, stated plainly so that no reader mistakes this record for more than it is. A fetch that moved no ref leaves no ref value and no reflog entry to compare against. An operation performed and then reverted in another clone is invisible from this one, because every layer here reads this repository only. Reflog expiry or deletion removes the evidence the ref and reflog layers depend on; both report REFLOG_UNAVAILABLE and go red rather than passing when it is gone, but an entry already expired cannot be read back. A push is a fact about the remote, not about any file under this repository's git directory. And a cherry-pick with an edited subject, or one applied without a commit and then committed under a fresh message, matches neither the object-name fields nor the subject comparison, so the reflog layer cannot see it. If a fetch is ever legitimately authorised, the ref pin is superseded by a dated record naming what moved and why it was permitted, never by a silent edit to the pinned value. This statement is agent-authored: it records no developer review, and none has taken place."
   },
+  "capability_figures": {
+    "onboarding_figures": {
+      "supported_control_count": 46,
+      "unsupported_control_count": 34,
+      "baseline_registry_version": "1.10",
+      "authority": "NON_AUTHORITATIVE",
+      "support_definition": "ONBOARDING_INVENTORY_OWN_DEFINITION",
+      "registry_path": "registry/wave2d_evaluator_registry_v1_10.json",
+      "registry_status_fields": {
+        "status": "DRAFT",
+        "registry_state": "CANDIDATE_FROZEN"
+      },
+      "inventory_citation": {
+        "role": "origin-dependency",
+        "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+        "path": "generated/onboarding/new_repository_onboarding_capability_inventory.json",
+        "blob": "e9bf58f04bdfc64e849fb57a5d00fc207264970c"
+      },
+      "registry_citation": {
+        "role": "origin-dependency",
+        "commit": "ee9aa255451591e1e64c611b2ffbcb6e60e43ede",
+        "path": "registry/wave2d_evaluator_registry_v1_10.json",
+        "blob": "7dc8bc2493a46ad0f986c65cabc4576942632b65"
+      }
+    },
+    "demo0_figures": {
+      "control_population": 80,
+      "demo_eligible_count": 0,
+      "support_definition": "DEMO_0_TEN_CONDITION_ELIGIBILITY",
+      "citation": {
+        "role": "branch-counterpart",
+        "commit": "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed",
+        "path": "generated/demo/demo_0_summary.json",
+        "blob": "6c4c2632006453179efa759059e4c3ffc5946275"
+      }
+    },
+    "relationship": "RECORDED_SIDE_BY_SIDE_NEVER_A_CORRECTION",
+    "statement": "The onboarding inventory's supported and unsupported control counts are origin/main's own figures, and they are non-authoritative here: they were measured against an evaluator registry whose own status text reads as a draft in a candidate state on that branch, and this branch has never incorporated any of it. They also count support under a different definition from this branch's ten-condition demo eligibility, which asks a narrower question about what can actually be assessed end to end from retained evidence under held authority. Both sets of figures are recorded side by side, each under the definition that produced it, and neither is read in place of the other. This statement is agent-authored: it records no developer review, and none has taken place."
+  },
+  "adoption_gate": {
+    "manifest_path": "docs/demo1a/DEMO_1A_ADOPTION_MANIFEST.json",
+    "entry_count": 0,
+    "problems": [],
+    "adoption_set_state": "EMPTY_ENFORCED",
+    "enforcing_tests": [
+      "tests/test_demo1a_adoption_manifest.py::test_the_adoption_set_is_empty_and_stays_empty",
+      "tests/test_demo1a_adoption_manifest.py::test_a_planted_adoption_with_a_wrong_blob_is_refused",
+      "tests/test_demo1a_adoption_manifest.py::test_a_planted_adoption_with_the_correct_blob_passes",
+      "tests/test_demo1a_adoption_manifest.py::test_an_adoption_of_a_source_not_classified_reusable_is_refused",
+      "tests/test_demo1a_adoption_manifest.py::test_an_unregistered_adoption_header_is_refused",
+      "tests/test_demo1a_adoption_manifest.py::test_a_header_that_disagrees_with_its_entry_is_refused",
+      "tests/test_demo1a_adoption_manifest.py::test_a_code_adoption_without_a_header_is_refused",
+      "tests/test_demo1a_adoption_manifest.py::test_an_unregistered_byte_copy_of_an_origin_blob_is_refused",
+      "tests/test_demo1a_adoption_manifest.py::test_an_adoption_whose_named_test_is_not_defined_is_refused",
+      "tests/test_demo1a_adoption_manifest.py::test_a_source_path_absent_at_the_origin_commit_is_refused",
+      "tests/test_demo1a_adoption_manifest.py::test_two_entries_with_one_destination_are_refused",
+      "tests/test_demo1a_adoption_manifest.py::test_a_destination_outside_the_demo1a_namespace_is_rejected_by_the_schema"
+    ]
+  },
   "rows": [
     {
       "path": ".gitattributes",

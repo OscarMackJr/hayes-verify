@@ -24,6 +24,12 @@ technical state whose final state is computed by `derive_final_state` and by not
   `hayes_verify.demo1a_git_reader` -- it imports `subprocess` nowhere itself (D20-14).
 - It records no developer review. `judgement_review_state` is a schema const reading
   `AGENT_AUTHORED_NOT_REVIEWED_BY_DEVELOPER`, and no code path can write anything else.
+- It never accepts a judgement its own origin blob contradicts, a citation that does not resolve,
+  or a text claiming a ruling nobody gave. `judgement_consistency_refusals` refuses a `reuse`
+  judgement of a `.py` blob carrying a first-party or `subprocess` import (D20-04, D20-11),
+  `citation_resolution_problems` re-reads every cited `commit:path` and compares blobs, and
+  `ruling_claim_hits` sweeps every rationale and authority reason -- all three before the writer
+  puts anything on disk.
 
 **The presence class is decided by normalised comparison, not by raw bytes (D20-17).** This
 repository runs `core.autocrlf=true`, so an untracked twin checked out from identical content has
@@ -40,8 +46,10 @@ worktree shadows `hayes_verify` on the system interpreter.
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 import os
+import re
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -121,6 +129,31 @@ CANDIDATE_MARKERS: Final[tuple[str, ...]] = ("CANDIDATE", "DRAFT")
 
 # The order is the precedence order: an authority override outranks a favourable technical state.
 PRECEDENCE_ARMS: Final[tuple[str, ...]] = ("AUTHORITY_OVERRIDE", "TECHNICAL_STATE_STANDS")
+
+# The two mechanical facts of an origin `.py` blob that contradict a `reuse` judgement (D20-04).
+CONSISTENCY_REFUSAL_CODES: Final[tuple[str, ...]] = (
+    "REUSE_REQUIRES_IMPORT_REWRITE",
+    "REUSE_WITH_SUBPROCESS_IMPORT",
+)
+
+# Case-insensitive claims that a developer ruled, approved or reviewed something. An agent may
+# prepare a recommendation; it may not rule, and it may not record a ruling that was not given
+# (CLAUDE.md, Human checkpoints). Proven non-vacuous by
+# `tests/test_demo1a_reconciliation.py::test_the_ruling_claim_sweep_fires_on_an_injected_claim`.
+RULING_CLAIM_PATTERNS: Final[tuple[str, ...]] = (
+    r"\bapproved by\b",
+    r"\b(developer|human|reviewer)\s+(approved|accepted|ruled|reviewed|confirmed|signed)\b",
+    r"\bruled\b",
+    r"\bsigned[- ]off\b",
+    r"\bratified\b",
+    r"\breviewed and (approved|accepted)\b",
+)
+_RULING_CLAIM_REGEXES: Final[tuple[re.Pattern[str], ...]] = tuple(
+    re.compile(pattern, re.IGNORECASE) for pattern in RULING_CLAIM_PATTERNS
+)
+
+# The judgement fields the sweep reads: the only two free-text fields an agent authors.
+RULING_CLAIM_FIELDS: Final[tuple[str, ...]] = ("rationale", "authority_dependency_reason")
 
 # RECON-01's five named groups. Every other path still gets a row (D20-01).
 NAMED_GROUPS: Final[tuple[str, ...]] = (
@@ -470,6 +503,69 @@ def load_judgements(*, judgements_dir: Path, population_paths: set[str]) -> dict
 
 
 # ---------------------------------------------------------------------------------------------
+# F2. What the origin blob's own imports say about a `reuse` judgement (D20-04, D20-11).
+# ---------------------------------------------------------------------------------------------
+
+
+def python_import_facts(origin_bytes: bytes) -> dict:
+    """Return `{"first_party", "subprocess"}` for one origin blob's Python source.
+
+    Pure, and it takes bytes rather than a path on purpose: the bytes classified must be the
+    committed blob's, never the working-tree twin's at the same path (D20-08). `ast.walk` reaches
+    every nesting depth, so a function-local `import subprocess` counts exactly as a module-level
+    one does.
+
+    `first_party` is true for an import of top-level `hayes_verify` and for any relative import
+    (`level > 0`): an adopted copy lands at a new `demo1a_` path (D20-11), so either has to be
+    rewritten, and D20-04 counts an import rewrite as an edit.
+    """
+    try:
+        tree = ast.parse(origin_bytes)
+    except (SyntaxError, ValueError) as exc:
+        raise ReconciliationRefusedError(f"ORIGIN_PYTHON_UNPARSEABLE: {exc}") from exc
+    first_party = False
+    subprocess_import = False
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                top = alias.name.split(".")[0]
+                first_party = first_party or top == "hayes_verify"
+                subprocess_import = subprocess_import or top == "subprocess"
+        elif isinstance(node, ast.ImportFrom):
+            if node.level:
+                first_party = True
+                continue
+            if node.module is None:
+                continue
+            top = node.module.split(".")[0]
+            first_party = first_party or top == "hayes_verify"
+            subprocess_import = subprocess_import or top == "subprocess"
+    return {"first_party": first_party, "subprocess": subprocess_import}
+
+
+def judgement_consistency_refusals(path: str, judgement: dict, origin_bytes: bytes) -> list[str]:
+    """The origin blob's mechanical facts that contradict a `reuse` judgement of it.
+
+    Applies only when the path ends `.py` and the judged technical state is `reuse`. Returns
+    `"<CODE>: <path>"` for each fact that holds. An empty list means the blob's imports do not
+    rule `reuse` out -- never that `reuse` is right, which is a judgement no test can settle
+    (D20-07). D20-04's own example makes removing a `subprocess` call an `adapt`.
+    """
+    if not path.endswith(".py") or judgement.get("technical_state") != "reuse":
+        return []
+    try:
+        facts = python_import_facts(origin_bytes)
+    except ReconciliationRefusedError as exc:
+        raise ReconciliationRefusedError(f"{exc}: {path}") from exc
+    problems: list[str] = []
+    if facts["first_party"]:
+        problems.append(f"{CONSISTENCY_REFUSAL_CODES[0]}: {path}")
+    if facts["subprocess"]:
+        problems.append(f"{CONSISTENCY_REFUSAL_CODES[1]}: {path}")
+    return problems
+
+
+# ---------------------------------------------------------------------------------------------
 # G. The derived final state (D20-05, D20-07). Nothing else assigns one.
 # ---------------------------------------------------------------------------------------------
 
@@ -490,6 +586,17 @@ def derive_final_state(technical_state: str, authority_blocked: bool) -> dict:
     if authority_blocked and technical_state in ("reuse", "adapt"):
         return {"final_state": BLOCKED_PENDING_AUTHORITY, "precedence_arm": PRECEDENCE_ARMS[0]}
     return {"final_state": technical_state, "precedence_arm": PRECEDENCE_ARMS[1]}
+
+
+def derive_authority_blocked(authority_basis: str, judgement: dict) -> bool:
+    """The two authority inputs, read here and nowhere else in `build_record`.
+
+    A row is blocked when its derived basis is anything but `NONE_BY_RULE` -- a rule about the
+    path, never the artifact's own status text -- or when the judgement itself declares a
+    dependency on an authority this branch does not hold. It is its own function precisely so
+    plan 20-02's M20-15 and M20-16 can turn each input off independently and be killed.
+    """
+    return authority_basis != NONE_BY_RULE or bool(judgement["depends_on_unheld_authority"])
 
 
 # ---------------------------------------------------------------------------------------------
@@ -536,6 +643,7 @@ def build_record(
     )
 
     rows: list[dict] = []
+    refusals: list[str] = []
     for entry in population:
         path = entry["path"]
         origin_blob = entry["origin_blob"]
@@ -553,9 +661,14 @@ def build_record(
         outcome: dict | None = None
         if judgement is not None:
             stored_judgement = _normalised_judgement(judgement)
-            authority_blocked = basis != NONE_BY_RULE or bool(
-                stored_judgement["depends_on_unheld_authority"]
-            )
+            if path.endswith(".py"):
+                # The origin blob's bytes, read through the git reader -- never the twin on disk.
+                refusals.extend(
+                    judgement_consistency_refusals(
+                        path, stored_judgement, read_blob(origin_blob)
+                    )
+                )
+            authority_blocked = derive_authority_blocked(basis, stored_judgement)
             derived = derive_final_state(stored_judgement["technical_state"], authority_blocked)
             outcome = {
                 "authority_blocked": authority_blocked,
@@ -585,6 +698,11 @@ def build_record(
                 "judgement": stored_judgement,
                 "outcome": outcome,
             }
+        )
+
+    if refusals:
+        raise ReconciliationRefusedError(
+            "JUDGEMENT_CONTRADICTS_ORIGIN_BLOB: " + "; ".join(sorted(refusals))
         )
 
     unjudged = sorted(row["path"] for row in rows if row["judgement"] is None)
@@ -625,7 +743,82 @@ def build_record(
 # ---------------------------------------------------------------------------------------------
 
 
-def _semantic_contradictions(record: dict, *, population: tuple[dict, ...]) -> list[str]:
+def pinned_blob_maps(*, repository_root: Path) -> dict[str, dict[str, tuple[str, str]]]:
+    """The blob map of each commit a citation may address, walked once per caller.
+
+    The schema already confines a citation's `commit` to these two; this resolves what the
+    citation says is there against what is actually there.
+    """
+    return {
+        commit: walk_blobs(commit, repository_root=repository_root)
+        for commit in (ORIGIN_MAIN_COMMIT, BRANCH_MEASUREMENT_COMMIT)
+    }
+
+
+def _cited_blob(entry: object) -> str | None:
+    """The blob id of one `walk_blobs` entry (`(mode, blob)`), tolerating a bare blob id."""
+    if isinstance(entry, tuple):
+        return entry[1]
+    return entry if isinstance(entry, str) else None
+
+
+def citation_resolution_problems(record: dict, *, blob_maps: dict[str, dict]) -> list[str]:
+    """Every judgement citation must resolve to the blob it names.
+
+    A citation naming a path its commit does not carry (`CITATION_PATH_ABSENT`) or a blob that is
+    not the one there (`CITATION_BLOB_MISMATCH`) is evidence of nothing, and a record carrying one
+    is not a cited record (D20-07, T-20-18). Returned sorted, one string per failure.
+    """
+    problems: list[str] = []
+    for row in record["rows"]:
+        judgement = row["judgement"]
+        if judgement is None:
+            continue
+        for citation in judgement["citations"]:
+            commit = citation["commit"]
+            blobs = blob_maps.get(commit)
+            if blobs is None:
+                problems.append(f"CITATION_COMMIT_UNKNOWN: {row['path']}: {commit}")
+                continue
+            blob = _cited_blob(blobs.get(citation["path"]))
+            if blob is None:
+                problems.append(
+                    f"CITATION_PATH_ABSENT: {row['path']}: {commit}:{citation['path']}"
+                )
+            elif blob != citation["blob"]:
+                problems.append(
+                    f"CITATION_BLOB_MISMATCH: {row['path']}: {commit}:{citation['path']}"
+                )
+    return sorted(problems)
+
+
+def ruling_claim_hits(record: dict) -> list[str]:
+    """Every judgement text reading as a claim that a developer ruled, approved or reviewed.
+
+    Returns `"<path>: <field>: <pattern>"` per hit, sorted. An empty list is only meaningful
+    beside the non-vacuity control that observes this sweep firing on an injected claim: a sweep
+    never seen firing proves nothing about a clean result.
+    """
+    hits: list[str] = []
+    for row in record.get("rows", []):
+        judgement = row.get("judgement")
+        if not isinstance(judgement, dict):
+            continue
+        for field in RULING_CLAIM_FIELDS:
+            value = judgement.get(field)
+            if not isinstance(value, str):
+                continue
+            for pattern, regex in zip(
+                RULING_CLAIM_PATTERNS, _RULING_CLAIM_REGEXES, strict=True
+            ):
+                if regex.search(value):
+                    hits.append(f"{row['path']}: {field}: {pattern}")
+    return sorted(hits)
+
+
+def _semantic_contradictions(
+    record: dict, *, population: tuple[dict, ...], blob_maps: dict[str, dict]
+) -> list[str]:
     """Everything the schema cannot express: that each stored value still equals the derivation
     that owns it. Returns one string per failure, in a stable order."""
     problems: list[str] = []
@@ -714,6 +907,7 @@ def _semantic_contradictions(record: dict, *, population: tuple[dict, ...]) -> l
             problems.append(
                 f"{row['path']}: the judgement does not cite its own classified artifact"
             )
+    problems.extend(citation_resolution_problems(record, blob_maps=blob_maps))
     return problems
 
 
@@ -730,19 +924,36 @@ def summarize_record(record: dict) -> dict:
     }
 
 
-def _check_record(record: dict, *, population: tuple[dict, ...]) -> None:
+def _check_record(
+    record: dict, *, population: tuple[dict, ...], blob_maps: dict[str, dict]
+) -> None:
     problem = _first_error(Draft202012Validator(json.loads(SCHEMA_PATH.read_text("utf-8"))), record)
     if problem is not None:
         raise ReconciliationInvalidError(problem)
-    contradictions = _semantic_contradictions(record, population=population)
+    contradictions = _semantic_contradictions(
+        record, population=population, blob_maps=blob_maps
+    )
     if contradictions:
         raise ReconciliationInvalidError(contradictions[0])
+    claims = ruling_claim_hits(record)
+    if claims:
+        raise ReconciliationInvalidError(f"RULING_CLAIM_IN_RECORD: {claims[0]}")
 
 
-def write_record(record: dict, *, output_path: Path, population: tuple[dict, ...]) -> None:
-    """Schema validation, then the semantic checks, then an atomic write. A record that fails
-    either check leaves neither the output nor its temporary file behind."""
-    _check_record(record, population=population)
+def write_record(
+    record: dict,
+    *,
+    output_path: Path,
+    population: tuple[dict, ...],
+    repository_root: Path | None = None,
+) -> None:
+    """Schema validation, then the semantic checks (including citation resolution), then the
+    ruling-claim sweep, then an atomic write. A record that fails any check leaves neither the
+    output nor its temporary file behind."""
+    root = REPOSITORY_ROOT if repository_root is None else Path(repository_root)
+    _check_record(
+        record, population=population, blob_maps=pinned_blob_maps(repository_root=root)
+    )
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = output_path.with_name(output_path.name + ".tmp")
@@ -794,9 +1005,18 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         if args.summary_only:
-            _check_record(record, population=population)
+            _check_record(
+                record,
+                population=population,
+                blob_maps=pinned_blob_maps(repository_root=repository_root),
+            )
         else:
-            write_record(record, output_path=output_path, population=population)
+            write_record(
+                record,
+                output_path=output_path,
+                population=population,
+                repository_root=repository_root,
+            )
     except ReconciliationInvalidError as exc:
         print(f"ReconciliationInvalidError: {exc}", file=sys.stderr)
         return EXIT_RECORD_INVALID

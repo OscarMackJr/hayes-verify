@@ -1469,3 +1469,122 @@ def test_the_named_group_completeness_check_fires_on_a_missing_judgement(fresh_r
     after = set(named_group_completeness_problems(record))
 
     assert after - before == {f"UNJUDGED_NAMED_GROUP_ROW: {row['path']}"}, (before, after)
+
+
+# =============================================================================================
+# Plan 20-09 Task 1: no collision rationale describes this branch's file (D20-08, J9, T-20-84).
+#
+# 22 of this wave's 63 rows have a same-path file in this working tree, and the `other` group
+# holds the worst of them: `src/hayes_verify/aa4_live_runtime.py` is 52 lines at `ee9aa25545`
+# and 809 lines here -- a different file at the same path. Phase 18 classified this branch's AA4
+# modules and that classification stays accepted; a Phase 20 row is a statement about origin's
+# committed blob and about nothing else (D20-08, J9).
+#
+# The identifier check added by plan 20-07 catches a rationale that borrows a name from the twin.
+# It cannot catch the opposite slip: prose that correctly quotes origin and then drifts into
+# describing the file on disk. The trace that slip leaves is a phrase naming the working tree
+# rather than the commit, so the five phrases below are refused outright on any row that has a
+# same-path file to be confused with. A row with no twin is never inspected: an `ABSENT` or
+# `TRACKED_SAME` path has nothing at that path for the prose to be describing instead.
+#
+# RED commit: `collision_phrasing_problems` below deliberately inspects nothing, so the two
+# planted legs fail on their own assertions rather than on a collection error -- the evidence
+# that they are sensitive to the behaviour and not merely to an import. The clean leg fails for
+# a second reason: none of the six worst collision rows carries a judgement yet.
+# =============================================================================================
+
+COLLISION_PRESENCE_CLASSES: Final[frozenset[str]] = frozenset(
+    {"TRACKED_DIFF", "UNTRACKED_SAME", "UNTRACKED_DIFF"}
+)
+BRANCH_FILE_PHRASES: Final[tuple[str, ...]] = (
+    "this branch's copy",
+    "this branch's version",
+    "our copy",
+    "local copy",
+    "the working copy",
+)
+
+# The six rows this check exists for: origin's small AA4 scaffolds and their tests, each sharing
+# a path with a tracked file of this branch that Phase 18 already classified.
+WORST_COLLISION_PATHS: Final[tuple[str, ...]] = (
+    "src/hayes_verify/aa4_live_runtime.py",
+    "src/hayes_verify/aa4_real_evidence.py",
+    "src/hayes_verify/aa4_run_orchestration.py",
+    "tests/test_aa4_live_runtime.py",
+    "tests/test_aa4_real_evidence.py",
+    "tests/test_aa4_run_orchestration.py",
+)
+
+
+def collision_phrasing_problems(record: dict) -> list[str]:
+    """Deliberately inert for exactly one commit; see this section's header for why.
+
+    Replaced by the real detector in the following commit. Nothing else reads it.
+    """
+    return []
+
+
+def _planted_collision_row(record: dict) -> dict:
+    """Make exactly one judged row a collision row in a deepcopy, every other judged row not.
+
+    Normalising first is 20-06's lesson and 20-07's pattern: after it every judged row carries
+    the same presence class, so which one is taken carries no property, and no later wave can
+    arm or disarm these legs by judging more rows.
+    """
+    judged = [row for row in record["rows"] if row["judgement"] is not None]
+    assert len(judged) >= 3, "fewer than three judged rows, so these legs would prove nothing"
+    for row in judged:
+        row["presence_class"] = "ABSENT"
+    judged[0]["presence_class"] = "TRACKED_DIFF"
+    return judged[0]
+
+
+def test_no_collision_rationale_describes_this_branch_file(committed_record) -> None:
+    """The committed record carries no such phrase, and the six rows the check exists for are
+    judged and are collision rows -- otherwise the sweep would be silent about exactly them."""
+    assert committed_record is not None, (
+        f"the committed record is absent at {m.RECORD_PATH} -- it has not been written yet"
+    )
+    judged = {
+        row["path"]: row for row in committed_record["rows"] if row["judgement"] is not None
+    }
+    assert [path for path in WORST_COLLISION_PATHS if path not in judged] == [], (
+        "the worst collision rows carry no judgement, so this sweep would say nothing about them"
+    )
+    assert [
+        path
+        for path in WORST_COLLISION_PATHS
+        if judged[path]["presence_class"] not in COLLISION_PRESENCE_CLASSES
+    ] == []
+    assert collision_phrasing_problems(committed_record) == []
+
+
+@pytest.mark.parametrize("phrase", BRANCH_FILE_PHRASES)
+def test_the_collision_phrasing_check_fires_on_a_planted_phrase(fresh_record, phrase) -> None:
+    """Non-vacuity, once per phrase, and case-insensitively: the planted wording is reported
+    against the path whose rationale carried it."""
+    record = copy.deepcopy(fresh_record)
+    row = _planted_collision_row(record)
+    row["judgement"]["rationale"] = (
+        f"Judged from {phrase.capitalize()} on disk rather than from the committed blob."
+    )
+    assert collision_phrasing_problems(record) == [
+        f"COLLISION_RATIONALE_DESCRIBES_BRANCH_FILE: {row['path']}: {phrase}"
+    ]
+
+
+def test_the_collision_phrasing_check_skips_absent_and_tracked_same_rows(fresh_record) -> None:
+    """The same wording is planted on three rows at once. Only the collision row is reported,
+    which is what proves the other two classes were skipped rather than merely clean."""
+    record = copy.deepcopy(fresh_record)
+    collision = _planted_collision_row(record)
+    judged = [row for row in record["rows"] if row["judgement"] is not None]
+    absent, tracked_same = judged[1], judged[2]
+    tracked_same["presence_class"] = "TRACKED_SAME"
+    for row in (collision, absent, tracked_same):
+        row["judgement"]["rationale"] = (
+            "Planted wording: judged from our copy on disk rather than from the commit."
+        )
+    assert collision_phrasing_problems(record) == [
+        f"COLLISION_RATIONALE_DESCRIBES_BRANCH_FILE: {collision['path']}: our copy"
+    ]

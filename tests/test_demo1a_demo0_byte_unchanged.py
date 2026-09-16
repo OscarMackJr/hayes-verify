@@ -29,6 +29,15 @@ read as bytes and nothing else.
 from the modules that own them. A private copy of either would be free to drift into agreement
 with whatever it was measuring.
 
+**RECON-04's other half lives here too.** The second section of this file checks the record's
+`demo0_scope_limitation` block: that DEMO-0's two component statuses are read from its own
+committed authority record rather than typed, that each sits beside the origin/main counterpart
+the rows of this record classify, and that the authored disclosure says what it is required to say
+without using any of the words that would turn a disclosure of scope into a re-opening of a
+finding. The two halves share a file because they are one requirement: DEMO-0's artifacts are
+unchanged, and the limitation being disclosed is a limitation of coverage rather than a defect in
+what DEMO-0 concluded.
+
 Reproduction (never a bare interpreter, T-1-28: a sibling worktree shadows `hayes_verify`):
     ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \\
         tests/test_demo1a_demo0_byte_unchanged.py
@@ -36,14 +45,20 @@ Reproduction (never a bare interpreter, T-1-28: a sibling worktree shadows `haye
 
 from __future__ import annotations
 
+import ast
+import copy
+import json
 import shutil
 import subprocess
 from pathlib import Path
 from typing import Final
 
 import pytest
+from jsonschema import Draft202012Validator
 
+from hayes_verify import demo1a_reconciliation as m
 from hayes_verify.demo1a_adoption_manifest import git_blob_id
+from hayes_verify.demo1a_git_reader import read_blob_bytes
 from hayes_verify.demo1a_reconciliation import (
     BRANCH_MEASUREMENT_COMMIT,
     normalise_line_endings,
@@ -336,3 +351,255 @@ def test_no_commit_since_the_measurement_commit_touches_a_demo0_artifact() -> No
         *DEMO0_TRACKED_DIRECTORIES,
     )
     assert touched == "", f"commits touching a DEMO-0 artifact since the pin:\n{touched}"
+
+
+# ---------------------------------------------------------------------------------------------
+# RECON-04's second half: the scope limitation, disclosed without re-opening anything (Q8).
+#
+# Every literal below is a pin measured from committed objects before this plan ran. They live
+# here, in the tests, and `::test_no_scope_status_is_typed_into_the_builder` asserts that the
+# builder carries none of them -- a builder that agreed with these by carrying them would be
+# proving nothing about what it read.
+# ---------------------------------------------------------------------------------------------
+
+SCHEMA_PATH: Final[Path] = (
+    REPO_ROOT / "schemas" / "demo1a_reconciliation_record.schema.json"
+)
+
+DEMO0_AUTHORITY_RECORD_PATH: Final[str] = "generated/demo/demo_0_authority_record.json"
+
+SCOPE_SPEC_ITEMS: Final[tuple[int, ...]] = (3, 9)
+
+# DEMO-0's own recorded statuses for the two components whose coverage this phase discloses.
+EXPECTED_SCOPE_STATUSES: Final[dict[int, str]] = {
+    3: "folded-into-sibling",
+    9: "absent",
+}
+EXPECTED_SCOPE_PHRASES: Final[dict[int, str]] = {
+    3: "onboarding/current-policy applicability",
+    9: "AA4 live evaluator",
+}
+
+# The origin/main artifacts that stand where DEMO-0 found a folded-in status and nothing at all.
+EXPECTED_COUNTERPART_PATHS: Final[dict[int, str]] = {
+    3: "src/hayes_verify/onboarding_applicability.py",
+    9: "src/hayes_verify/aa4_live_evaluator.py",
+}
+EXPECTED_COUNTERPART_GROUPS: Final[dict[int, str]] = {
+    3: "onboarding-module",
+    9: "aa4-live-evaluator",
+}
+
+DESCRIBES_THIS_BRANCH_ONLY: Final[str] = "THIS_BRANCH_TREE_ONLY"
+
+
+@pytest.fixture(scope="module")
+def fresh_record() -> dict:
+    return m.build_record(repository_root=REPO_ROOT)
+
+
+@pytest.fixture(scope="module")
+def population() -> tuple:
+    return m.enumerate_population(repository_root=REPO_ROOT)
+
+
+def _record_validator() -> Draft202012Validator:
+    return Draft202012Validator(json.loads(SCHEMA_PATH.read_text(encoding="utf-8")))
+
+
+def test_the_scope_limitation_block_reads_demo0_statuses_from_the_committed_record(
+    fresh_record: dict,
+) -> None:
+    """T-20-53. The two statuses are DEMO-0's own, read from the blob this phase pins byte-for-byte
+    in the first half of this file, at the branch measurement commit -- never from the working-tree
+    copy at the same path, and never typed into the builder.
+
+    The blob is re-read here independently and the block compared against what it actually says,
+    so this test would fail both if the builder typed the statuses and if it read a different
+    source that happened to agree.
+    """
+    block = fresh_record["demo0_scope_limitation"]
+    pinned_blob = DEMO0_PINNED_BLOBS[DEMO0_AUTHORITY_RECORD_PATH]
+
+    assert block["authority_record_citation"] == {
+        "role": "branch-counterpart",
+        "commit": BRANCH_MEASUREMENT_COMMIT,
+        "path": DEMO0_AUTHORITY_RECORD_PATH,
+        "blob": pinned_blob,
+    }
+
+    source = json.loads(
+        read_blob_bytes(pinned_blob, repository_root=REPO_ROOT).decode("utf-8-sig")
+    )
+    by_item = {
+        component["spec_item"]: component for component in source["component_inventory"]
+    }
+    expected = [
+        {
+            "spec_item": item,
+            "spec_phrase": by_item[item]["spec_phrase"],
+            "status": by_item[item]["status"],
+        }
+        for item in SCOPE_SPEC_ITEMS
+    ]
+    assert block["component_statuses"] == expected
+
+    # And against the pins measured before this plan ran.
+    statuses = {entry["spec_item"]: entry["status"] for entry in block["component_statuses"]}
+    phrases = {entry["spec_item"]: entry["spec_phrase"] for entry in block["component_statuses"]}
+    assert statuses == EXPECTED_SCOPE_STATUSES
+    assert phrases == EXPECTED_SCOPE_PHRASES
+
+
+def test_the_scope_limitation_names_origin_main_counterparts_for_both_components(
+    fresh_record: dict,
+) -> None:
+    """Each DEMO-0 status is placed beside the origin/main artifact that stands where it looked.
+
+    The counterpart is cited as an origin dependency, and its blob must be exactly the blob the
+    row of this record already classifies -- so the disclosure and the classification cannot drift
+    apart, and neither cites bytes the other has not seen.
+    """
+    block = fresh_record["demo0_scope_limitation"]
+    rows = {row["path"]: row for row in fresh_record["rows"]}
+    counterparts = block["origin_main_counterparts"]
+
+    assert [entry["spec_item"] for entry in counterparts] == list(SCOPE_SPEC_ITEMS)
+    assert {
+        entry["spec_item"]: entry["path"] for entry in counterparts
+    } == EXPECTED_COUNTERPART_PATHS
+    assert {
+        entry["spec_item"]: entry["group"] for entry in counterparts
+    } == EXPECTED_COUNTERPART_GROUPS
+
+    for entry in counterparts:
+        row = rows[entry["path"]]
+        assert entry["group"] == row["group"]
+        assert entry["citation"] == {
+            "role": "origin-dependency",
+            "commit": m.ORIGIN_MAIN_COMMIT,
+            "path": row["path"],
+            "blob": row["origin_blob"],
+        }
+
+
+def test_the_scope_limitation_describes_this_branch_only_and_reopens_nothing(
+    fresh_record: dict,
+) -> None:
+    """T-20-52, structurally. The two facts a reader must not have to take on trust are consts in
+    the schema rather than prose: what DEMO-0's statuses describe, and whether its acceptance was
+    re-opened. Both negative controls are exercised, because a const that has never been observed
+    rejecting anything is indistinguishable from a comment.
+    """
+    block = fresh_record["demo0_scope_limitation"]
+    assert block["describes"] == DESCRIBES_THIS_BRANCH_ONLY
+    assert block["acceptance_reopened"] is False
+
+    validator = _record_validator()
+    assert list(validator.iter_errors(fresh_record)) == []
+
+    for mutation in ({"describes": "BOTH_TREES"}, {"acceptance_reopened": True}):
+        mutated = copy.deepcopy(fresh_record)
+        mutated["demo0_scope_limitation"].update(mutation)
+        assert list(validator.iter_errors(mutated)) != [], mutation
+
+
+def test_the_scope_limitation_statement_discloses_without_reopening(
+    fresh_record: dict, population: tuple, tmp_path: Path
+) -> None:
+    """T-20-52, in prose. The statement must carry the three phrases that make it a disclosure of
+    scope, and none of the stems that would make it a verdict on DEMO-0's findings.
+
+    The second half is the writer's own refusal: a record whose statement carries a problem does
+    not reach disk at all, and the failed write leaves no output and no temporary file behind.
+    """
+    statement = fresh_record["demo0_scope_limitation"]["statement"]
+    assert m.disclosure_statement_problems(statement) == []
+
+    lowered = statement.lower()
+    for phrase in m.DISCLOSURE_REQUIRED_PHRASES:
+        assert phrase.lower() in lowered, phrase
+    assert set(m.DISCLOSURE_REQUIRED_PHRASES) == {
+        "this branch",
+        "scope limitation",
+        "not re-opened",
+    }
+
+    mutated = copy.deepcopy(fresh_record)
+    mutated["demo0_scope_limitation"]["statement"] = "This supersedes DEMO-0. " + statement
+    output = tmp_path / "refused_record.json"
+    with pytest.raises(m.ReconciliationInvalidError) as raised:
+        m.write_record(
+            mutated,
+            output_path=output,
+            population=population,
+            repository_root=REPO_ROOT,
+        )
+    assert "DEMO0_SCOPE_STATEMENT_PROBLEM" in str(raised.value)
+    assert not output.exists()
+    assert not output.with_name(output.name + ".tmp").exists()
+
+
+@pytest.mark.parametrize("term", m.DISCLOSURE_FORBIDDEN_TERMS)
+def test_the_disclosure_guard_fires_on_an_injected_reopening(
+    term: str, fresh_record: dict
+) -> None:
+    """The non-vacuity leg, term by term. A guard never observed firing proves nothing about a
+    clean statement, and a guard proven to fire on only one of its stems proves nothing about the
+    other twelve.
+
+    The term is injected at the front, so the required phrases are all still present and the only
+    problem that can fire is the one being tested.
+    """
+    statement = fresh_record["demo0_scope_limitation"]["statement"]
+    assert m.disclosure_statement_problems(statement) == []
+
+    problems = m.disclosure_statement_problems(f"{term} " + statement)
+    assert problems != [], term
+    assert any(term in problem for problem in problems), (term, problems)
+    assert all("MISSING_PHRASE" not in problem for problem in problems), problems
+
+
+def test_the_named_byte_check_is_defined() -> None:
+    """The block cites the check that backs its claim that DEMO-0's artifacts are unchanged. A
+    citation naming a test that does not exist is the failure mode CLAUDE.md's threat-model rule
+    exists to stop, so the name is resolved against the file by `ast` rather than trusted."""
+    named = m.DEMO0_BYTE_UNCHANGED_CHECK
+    file_part, separator, test_part = named.partition("::")
+    assert separator == "::", named
+    assert file_part == "tests/test_demo1a_demo0_byte_unchanged.py"
+
+    module_path = REPO_ROOT / file_part
+    assert module_path.is_file(), file_part
+    tree = ast.parse(module_path.read_text(encoding="utf-8"))
+    defined = {
+        node.name for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)
+    }
+    assert test_part in defined, named
+
+
+def test_no_scope_status_is_typed_into_the_builder() -> None:
+    """T-20-53. DEMO-0's statuses, its spec phrases and both counterpart paths are read from data.
+    An `ast` walk asserts the builder carries none of them as a string constant, so a status that
+    changed in DEMO-0's record could not be contradicted by a literal here.
+
+    The last two assertions are the non-vacuity leg: the same extractor does see constants the
+    module genuinely carries, so an empty result above is a fact about the module rather than a
+    broken extractor.
+    """
+    tree = ast.parse(Path(m.__file__).read_text(encoding="utf-8"))
+    constants = {
+        node.value
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Constant) and isinstance(node.value, str)
+    }
+
+    for typed in EXPECTED_SCOPE_STATUSES.values():
+        assert typed not in constants, typed
+    for phrase in EXPECTED_SCOPE_PHRASES.values():
+        assert phrase not in constants, phrase
+    for counterpart in EXPECTED_COUNTERPART_PATHS.values():
+        assert counterpart not in constants, counterpart
+
+    assert DESCRIBES_THIS_BRANCH_ONLY in constants
+    assert m.DEMO0_BYTE_UNCHANGED_CHECK in constants

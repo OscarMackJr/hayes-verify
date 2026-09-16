@@ -96,6 +96,13 @@ REPOSITORY_ROOT: Final[Path] = Path(__file__).resolve().parents[2]
 RECORD_PATH: Final[Path] = (
     REPOSITORY_ROOT / "docs" / "demo1a" / "DEMO_1A_ORIGIN_MAIN_RECONCILIATION.json"
 )
+# The rendering Phase 21's contracts review actually reads. Written by the same command that
+# writes the record, from the record's own bytes, so the two cannot be produced at different times
+# from different inputs.
+MARKDOWN_PATH: Final[Path] = (
+    REPOSITORY_ROOT / "docs" / "demo1a" / "DEMO_1A_ORIGIN_MAIN_RECONCILIATION.md"
+)
+MARKDOWN_RECORD_SOURCE: Final[str] = "docs/demo1a/DEMO_1A_ORIGIN_MAIN_RECONCILIATION.json"
 JUDGEMENTS_DIR: Final[Path] = REPOSITORY_ROOT / "docs" / "demo1a" / "judgements"
 GROUP_RULES_PATH: Final[Path] = (
     REPOSITORY_ROOT / "docs" / "demo1a" / "DEMO_1A_POPULATION_GROUPS.json"
@@ -324,6 +331,50 @@ NAMED_GROUPS: Final[tuple[str, ...]] = (
     "aa4-live-evaluator",
     "aa4-authority-record",
 )
+
+# ---------------------------------------------------------------------------------------------
+# The markdown rendering (D20-02). One rendered row per population path, in seven declared
+# sections. Every figure is read from the record; nothing here is typed and nothing re-derived.
+# ---------------------------------------------------------------------------------------------
+
+MARKDOWN_TITLE: Final[str] = "# DEMO-1A reconciliation of origin/main"
+
+MARKDOWN_SECTION_TITLES: Final[tuple[str, ...]] = (
+    "1. Scope and pinned commits",
+    "2. Population and derived counts",
+    "3. Read-only proof and its limits",
+    "4. Capability figures side by side",
+    "5. DEMO-0 scope limitation",
+    "6. Adoption gate",
+    "7. Rows by group",
+)
+
+# RECON-01's five named groups in their own order, then the three catch-all groups. Every row's
+# group must appear here: a row whose group this tuple omitted would match no subsection and
+# vanish from the rendering, which is precisely what D20-02's one-row-per-path rule forbids, so
+# `render_record_markdown` raises rather than dropping it.
+GROUP_RENDER_ORDER: Final[tuple[str, ...]] = (
+    *NAMED_GROUPS,
+    "generated-output",
+    "script",
+    "other",
+)
+
+MARKDOWN_ROW_COLUMNS: Final[tuple[str, ...]] = (
+    "path",
+    "change",
+    "presence",
+    "authority basis",
+    "technical",
+    "final",
+    "charter clause",
+    "rationale",
+    "origin blob",
+)
+
+MARKDOWN_BLOB_PREFIX_LENGTH: Final[int] = 10
+MARKDOWN_UNJUDGED: Final[str] = "unjudged"
+MARKDOWN_NOT_APPLICABLE: Final[str] = "-"
 
 # git's blob modes a population entry may carry. A symlink (120000) or a gitlink (160000) would be
 # a different kind of artifact and is refused rather than classified as a file.
@@ -1552,6 +1603,325 @@ def write_record(
 
 
 # ---------------------------------------------------------------------------------------------
+# I2. The markdown rendering (D20-02).
+# ---------------------------------------------------------------------------------------------
+
+
+def _cell(value: object) -> str:
+    """One table cell, made safe for a single markdown row.
+
+    A rationale carrying a pipe would shift every later cell one column left, and one carrying a
+    newline would split the row in two -- in both cases producing a table that still parses while
+    attributing a rationale to the wrong path. The pipe is escaped and every newline flattened to
+    a space, so a row is always exactly one line with exactly the declared column count.
+    """
+    text = "" if value is None else str(value)
+    text = text.replace("\r\n", " ").replace("\r", " ").replace("\n", " ")
+    return text.replace("|", "\\|").strip()
+
+
+def _table(rows: list[tuple], header: tuple[str, ...]) -> list[str]:
+    """A markdown table: the header, its separator, then one line per row."""
+    lines = [
+        "| " + " | ".join(_cell(name) for name in header) + " |",
+        "|" + "|".join("---" for _ in header) + "|",
+    ]
+    for row in rows:
+        lines.append("| " + " | ".join(_cell(value) for value in row) + " |")
+    return lines
+
+
+def _count_table(counts: dict, header: str) -> list[str]:
+    """A tally rendered as two columns, in the record's own key order."""
+    return _table([(name, value) for name, value in counts.items()], (header, "count"))
+
+
+def _blob_prefix(value: str) -> str:
+    return value[:MARKDOWN_BLOB_PREFIX_LENGTH]
+
+
+def _citation_cell(citation: dict) -> str:
+    """One citation as commit prefix, path and blob prefix -- the same triple every row carries."""
+    return (
+        f"`{_blob_prefix(citation['commit'])}:{citation['path']}` "
+        f"blob `{_blob_prefix(citation['blob'])}`"
+    )
+
+
+def _flat_facts(facts: dict) -> list[tuple[str, object]]:
+    """A layer's measured facts, flattened one level so a nested reflog entry renders as rows."""
+    flat: list[tuple[str, object]] = []
+    for name, value in facts.items():
+        if isinstance(value, dict):
+            flat.extend((f"{name}.{inner}", inner_value) for inner, inner_value in value.items())
+        else:
+            flat.append((name, value))
+    return flat
+
+
+def _heading(index: int) -> list[str]:
+    return ["", f"## {MARKDOWN_SECTION_TITLES[index]}", ""]
+
+
+def _row_cells(row: dict) -> tuple:
+    """One population row's nine cells. An unjudged row renders `unjudged` rather than being
+    omitted: a reader counting rows must see the whole population, not only the judged part."""
+    judgement = row["judgement"]
+    outcome = row["outcome"]
+    return (
+        row["path"],
+        row["change"],
+        row["presence_class"],
+        row["authority_basis"],
+        MARKDOWN_UNJUDGED if judgement is None else judgement["technical_state"],
+        MARKDOWN_UNJUDGED if outcome is None else outcome["final_state"],
+        MARKDOWN_NOT_APPLICABLE if judgement is None else judgement["charter_clause"],
+        MARKDOWN_NOT_APPLICABLE if judgement is None else judgement["rationale"],
+        _blob_prefix(row["origin_blob"]),
+    )
+
+
+def render_record_markdown(record: dict) -> str:
+    """The record rendered as markdown. Pure: it reads the record and nothing else.
+
+    No git call, no file read, no clock, no ambient state. Every figure comes from the record, so
+    this rendering cannot report a number the record does not carry -- which is what lets
+    `tests/test_demo1a_reconciliation_markdown.py::test_the_committed_markdown_equals_a_fresh_render`
+    compare the tracked markdown against a fresh render of the tracked record and treat any
+    difference as drift rather than as an authoring choice.
+
+    Raises `ReconciliationInvalidError` if any row carries a group `GROUP_RENDER_ORDER` omits.
+    """
+    rows = record["rows"]
+    unknown = sorted({row["group"] for row in rows} - set(GROUP_RENDER_ORDER))
+    if unknown:
+        raise ReconciliationInvalidError(f"MARKDOWN_GROUP_NOT_RENDERED: {unknown}")
+
+    lines: list[str] = [
+        MARKDOWN_TITLE,
+        "",
+        f"Rendered from `{MARKDOWN_RECORD_SOURCE}` by `{record['generated_by']}`. Every figure",
+        "below is read from that record; nothing here is re-derived and nothing is typed.",
+        "",
+        f"Judgement review state: **{record['judgement_review_state']}**. The judgements in this",
+        "document are agent-authored and carry no developer review.",
+    ]
+
+    lines += _heading(0)
+    lines += _table(
+        [
+            ("origin/main commit", f"`{record['origin_main_commit']}`"),
+            ("merge base commit", f"`{record['merge_base_commit']}`"),
+            ("branch measurement commit", f"`{record['branch_measurement_commit']}`"),
+            ("record status", record["record_status"]),
+            ("charter source", _citation_cell(record["charter_source_citation"])),
+        ],
+        ("field", "value"),
+    )
+
+    lines += _heading(1)
+    lines += [
+        (
+            f"Population: **{record['population_count']}** paths, one row each (D20-02). "
+            f"Judged: **{record['judged_count']}**. "
+            f"Unjudged: **{len(record['unjudged_paths'])}**."
+        ),
+        "",
+        "### Change",
+        "",
+        *_count_table(record["change_counts"], "change"),
+        "",
+        "### Presence class",
+        "",
+        *_count_table(record["presence_class_counts"], "presence class"),
+        "",
+        "### Group",
+        "",
+        *_count_table(record["group_counts"], "group"),
+        "",
+        "### Authority basis",
+        "",
+        *_count_table(record["authority_basis_counts"], "authority basis"),
+        "",
+        "### Final state",
+        "",
+        *_count_table(record["final_state_counts"], "final state"),
+    ]
+
+    proof = record["read_only_proof"]
+    lines += _heading(2)
+    lines += [
+        (
+            f"All layers hold: **{proof['all_layers_hold']}**. "
+            f"origin/main-only commits: **{proof['origin_only_commit_count']}**."
+        ),
+        "",
+        *_table(
+            [
+                (
+                    layer["layer"],
+                    layer["holds"],
+                    MARKDOWN_NOT_APPLICABLE if layer["reason"] is None else layer["reason"],
+                    "; ".join(layer["covers"]),
+                )
+                for layer in proof["layers"]
+            ],
+            ("layer", "holds", "reason", "covers"),
+        ),
+        "",
+        "### Measured facts",
+        "",
+        *_table(
+            [
+                (layer["layer"], name, value)
+                for layer in proof["layers"]
+                for name, value in _flat_facts(layer["facts"])
+            ],
+            ("layer", "fact", "value"),
+        ),
+        "",
+        "### Not provable by any layer above",
+        "",
+        *_table([(case,) for case in proof["unprovable"]], ("case",)),
+        "",
+        proof["statement"],
+    ]
+
+    figures = record["capability_figures"]
+    onboarding = figures["onboarding_figures"]
+    demo0 = figures["demo0_figures"]
+    lines += _heading(3)
+    lines += [
+        *_table(
+            [
+                ("supported controls", onboarding["supported_control_count"]),
+                ("unsupported controls", onboarding["unsupported_control_count"]),
+                ("baseline registry version", onboarding["baseline_registry_version"]),
+                ("authority", onboarding["authority"]),
+                ("support definition", onboarding["support_definition"]),
+                ("registry path", f"`{onboarding['registry_path']}`"),
+                (
+                    "registry status",
+                    "; ".join(
+                        f"{name}: {value}"
+                        for name, value in onboarding["registry_status_fields"].items()
+                    ),
+                ),
+                ("inventory citation", _citation_cell(onboarding["inventory_citation"])),
+                ("registry citation", _citation_cell(onboarding["registry_citation"])),
+            ],
+            ("origin/main onboarding inventory", "value"),
+        ),
+        "",
+        *_table(
+            [
+                ("control population", demo0["control_population"]),
+                ("demo eligible", demo0["demo_eligible_count"]),
+                ("support definition", demo0["support_definition"]),
+                ("citation", _citation_cell(demo0["citation"])),
+            ],
+            ("DEMO-0", "value"),
+        ),
+        "",
+        f"Relationship: **{figures['relationship']}**.",
+        "",
+        figures["statement"],
+    ]
+
+    scope = record["demo0_scope_limitation"]
+    lines += _heading(4)
+    lines += [
+        (
+            f"Describes: **{scope['describes']}**. "
+            f"Acceptance re-opened: **{scope['acceptance_reopened']}**."
+        ),
+        "",
+        *_table(
+            [
+                (entry["spec_item"], entry["spec_phrase"], entry["status"])
+                for entry in scope["component_statuses"]
+            ],
+            ("spec item", "component", "status DEMO-0 recorded"),
+        ),
+        "",
+        *_table(
+            [
+                (
+                    entry["spec_item"],
+                    f"`{entry['path']}`",
+                    entry["group"],
+                    _citation_cell(entry["citation"]),
+                )
+                for entry in scope["origin_main_counterparts"]
+            ],
+            ("spec item", "origin/main counterpart", "group", "citation"),
+        ),
+        "",
+        f"DEMO-0's authority record: {_citation_cell(scope['authority_record_citation'])}.",
+        "",
+        f"Byte-unchanged check: `{scope['demo0_artifacts_byte_unchanged_check']}`.",
+        "",
+        scope["statement"],
+    ]
+
+    gate = record["adoption_gate"]
+    lines += _heading(5)
+    lines += [
+        *_table(
+            [
+                ("manifest", f"`{gate['manifest_path']}`"),
+                ("entries", gate["entry_count"]),
+                ("state", gate["adoption_set_state"]),
+                ("problems", len(gate["problems"])),
+            ],
+            ("field", "value"),
+        ),
+        "",
+        "### Enforcing checks",
+        "",
+        *_table([(f"`{name}`",) for name in gate["enforcing_tests"]], ("check",)),
+    ]
+
+    lines += _heading(6)
+    by_group: dict[str, list[dict]] = {group: [] for group in GROUP_RENDER_ORDER}
+    for row in rows:
+        by_group[row["group"]].append(row)
+    for group in GROUP_RENDER_ORDER:
+        group_rows = by_group[group]
+        lines += [f"### {group}", "", f"{len(group_rows)} rows.", ""]
+        lines += _table([_row_cells(row) for row in group_rows], MARKDOWN_ROW_COLUMNS)
+        lines.append("")
+
+    return "\n".join(lines).rstrip("\n")
+
+
+def write_markdown(text: str, *, output_path: Path) -> None:
+    """UTF-8 bytes, LF newlines, exactly one trailing newline -- an atomic `.tmp` write plus
+    `os.replace`, unlinking the temporary file on any failure.
+
+    Copied in shape from `demo0_report.write_report`, the precedent this repository already uses
+    for writing a rendered document, so a failed render leaves neither a partial output nor a
+    stray temporary file behind.
+    """
+    output_path = Path(output_path)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    if not text.endswith("\n"):
+        text = text + "\n"
+    data = text.encode("utf-8")
+    tmp_path = output_path.with_name(output_path.name + ".tmp")
+    try:
+        with tmp_path.open("wb") as handle:
+            handle.write(data)
+        os.replace(tmp_path, output_path)
+    except BaseException:
+        try:
+            tmp_path.unlink()
+        except FileNotFoundError:
+            pass
+        raise
+
+
+# ---------------------------------------------------------------------------------------------
 # J. CLI entry point.
 # ---------------------------------------------------------------------------------------------
 
@@ -1565,6 +1935,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--repository-root", default=None, help="Repository root to read.")
     parser.add_argument("--output", default=None, help="Record output path.")
     parser.add_argument(
+        "--markdown-output", default=None, help="Markdown rendering output path."
+    )
+    parser.add_argument(
         "--summary-only",
         action="store_true",
         help="Build and check the record, print its measured counts, and write nothing.",
@@ -1574,6 +1947,9 @@ def main(argv: list[str] | None = None) -> int:
         Path(args.repository_root) if args.repository_root is not None else REPOSITORY_ROOT
     )
     output_path = Path(args.output) if args.output is not None else RECORD_PATH
+    markdown_path = (
+        Path(args.markdown_output) if args.markdown_output is not None else MARKDOWN_PATH
+    )
 
     try:
         # Enumerated a second time on purpose: the writer's row-versus-population check is only
@@ -1598,6 +1974,11 @@ def main(argv: list[str] | None = None) -> int:
                 population=population,
                 repository_root=repository_root,
             )
+            # Rendered from the record's own bytes as just written, rather than from the in-memory
+            # object: the markdown is then a rendering of exactly what is on disk, which is what
+            # the committed-equals-a-fresh-render check compares against.
+            written = json.loads(output_path.read_bytes().decode("utf-8"))
+            write_markdown(render_record_markdown(written), output_path=markdown_path)
     except ReconciliationInvalidError as exc:
         print(f"ReconciliationInvalidError: {exc}", file=sys.stderr)
         return EXIT_RECORD_INVALID

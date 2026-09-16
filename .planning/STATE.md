@@ -732,6 +732,30 @@ frontmatter field, which is the field the scanner reads. Known deferred items at
 
 ## Session Continuity
 
+**Session resumed 2026-09-16 at HEAD `5c9f22b339`** via `/gsd-resume-work`. Preconditions measured at
+resume and all matching the phase-start baseline: porcelain 265 lines / 258 untracked, 0 python
+processes, `refs/remotes/origin/main` still `ee9aa255451591e1e64c611b2ffbcb6e60e43ede` (D20-13's pin
+holds, nobody fetched).
+
+Position corrected at resume: the frontmatter `stopped_at` above, `.planning/HANDOFF.json` and the
+phase `.continue-here.md` all predate the gap-closure planning and say the next step is
+`/gsd-plan-phase 20 --gaps`. That already ran (`a71ba8d6f3`, plans 20-11..20-16, ROADMAP `ceb12bd5d1`),
+and **20-11 has since executed and completed** (`ba385223a8` RED, `432802d6de` GREEN, `80ca13c2b1`
+register row, `5c9f22b339` SUMMARY), closing **T-20-19** and **CR-02**. Those three carriers are stale
+as written and were not rewritten at resume; this entry is the correction.
+
+True position: 11 of 16 plans executed. **20-12..20-16 remain**, sequential, each depending on the
+prior. `20-SECURITY.md` still reads `threats_open: 2` because 20-11 deliberately left it
+byte-unchanged -- it regenerates from the plans' registers, so re-running `/gsd-secure-phase 20` is
+what will observe T-20-19's repair. T-20-38 is genuinely still open and is plan 20-12's work; 20-12
+opens with a blocking human decision checkpoint. `ROADMAP.md:1033` still carries `- [ ] 20-11-PLAN.md`
+unticked (plan lines 20-01..20-10 were ticked at `a1b7461b5e`; 20-11's was not).
+
+Developer selection at this resume, via the orchestrator's own AskUserQuestion, verbatim option
+**"Execute 20-12 onward (Recommended)"**. Nothing was ticked and no tracking file other than this
+section was written. RECON-01..04 stay `Pending`, the ROADMAP Phase 20 phase line stays `- [ ]`, and
+`20-VERIFICATION.md` still does not exist.
+
 **v4.0 requirements and roadmap, 2026-09-15.** Everything below was committed by explicit path; the
 rulings are verbatim in `.planning/v4.0-MILESTONE-START-RULINGS.md`.
 

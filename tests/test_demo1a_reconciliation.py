@@ -31,7 +31,7 @@ import test_aa4_launcher_purity as purity
 from jsonschema import Draft202012Validator
 from test_demo0_summary import assert_reach_only_sanctioned_subprocess_readers
 
-from hayes_verify import demo0_component_discovery
+from hayes_verify import demo0_component_discovery, demo1a_git_reader
 from hayes_verify import demo1a_reconciliation as m
 
 REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
@@ -1075,3 +1075,144 @@ def test_bulk_group_rationales_are_not_inspected(fresh_record) -> None:
         row["judgement"]["path"] = row["path"]
         row["judgement"]["rationale"] = "one shared bulk template"
     assert named_group_rationale_problems(record) == []
+
+
+# =============================================================================================
+# Plan 20-07 Task 1: a divergent row's rationale quotes identifiers out of its ORIGIN blob
+# (D20-08, J1, J9, T-20-66).
+#
+# RED commit: `rationale_identifier_problems` below deliberately inspects nothing, so the three
+# planted legs fail on their own assertions rather than on a collection error -- the evidence
+# that they are sensitive to the behaviour and not merely to an import. The clean leg fails for
+# a second reason: no judged row is divergent yet, so it would otherwise pass vacuously.
+# =============================================================================================
+
+DIVERGENT_PRESENCE_CLASSES: Final[frozenset[str]] = frozenset({"TRACKED_DIFF", "UNTRACKED_DIFF"})
+PLANTED_ABSENT_IDENTIFIER: Final[str] = "zz_identifier_absent_from_origin"
+_BACKTICKED: Final[re.Pattern[str]] = re.compile(r"`([^`\n]+)`")
+
+
+def _origin_blob_text(blob: str) -> str:
+    """The production reader: origin bytes through the four-verb reader, never a file on disk."""
+    return demo1a_git_reader.read_blob_bytes(blob, repository_root=REPO_ROOT).decode(
+        "utf-8", errors="replace"
+    )
+
+
+def _record_vocabulary(record: dict) -> frozenset[str]:
+    """This record's own vocabulary. A rationale may backtick any of these without making a claim
+    about the judged blob's contents, so they are never looked for in the blob."""
+    return frozenset(
+        {
+            *m.TECHNICAL_STATES,
+            *m.FINAL_STATES,
+            *m.PRESENCE_CLASSES,
+            *m.AUTHORITY_BASES,
+            *m.NAMED_GROUPS,
+            *(row["group"] for row in record.get("rows", [])),
+            *(clause for clause, _description in m.CHARTER_CLAUSES),
+        }
+    )
+
+
+def rationale_identifier_problems(record: dict, read_origin_text) -> list[str]:
+    """Every backticked identifier a divergent row's rationale quotes that its origin blob does
+    not carry, and every divergent row quoting no checkable identifier at all.
+
+    Why it exists: 19 of the evaluator group's 30 paths have a same-path file in this working
+    tree and 4 of those differ from origin (D20-03). A judgement written from the twin instead
+    of from `ee9aa25545:<path>` passes the schema, the citation resolution and the individuality
+    check unchanged -- the citation carries the origin blob id whatever bytes the author read.
+    An identifier that exists only in the twin is the one trace of that mistake a machine can
+    see, so a divergent row must quote at least one name, and every name it quotes must be
+    findable in the origin blob's own text (D20-08, J1, J9).
+
+    `read_origin_text(blob) -> str` is `_origin_blob_text` in production; the legs inject theirs.
+
+    RED: this body inspects nothing and returns no problem for any record. It exists for one
+    commit only.
+    """
+    del record, read_origin_text
+    return []
+
+
+def _planted_divergent_row(record: dict) -> dict:
+    """Make exactly one judged row divergent in a deepcopy, every other judged row non-divergent.
+
+    Normalising first is deliberate. 20-06 lost two controls to a selection that depended on
+    which rows a wave happened to judge; after this normalisation every judged row carries the
+    same presence class, so which one is taken carries no property, and no later wave can arm or
+    disarm these legs by judging more rows.
+    """
+    judged = [row for row in record["rows"] if row["judgement"] is not None]
+    assert judged, "no judged row, so these legs would prove nothing"
+    for row in judged:
+        row["presence_class"] = "ABSENT"
+    judged[0]["presence_class"] = "UNTRACKED_DIFF"
+    return judged[0]
+
+
+def test_every_backticked_identifier_in_a_divergent_row_rationale_appears_in_its_origin_blob(
+    committed_record,
+) -> None:
+    assert committed_record is not None, (
+        f"the committed record is absent at {m.RECORD_PATH} -- it has not been written yet"
+    )
+    divergent = [
+        row
+        for row in committed_record["rows"]
+        if row["judgement"] is not None and row["presence_class"] in DIVERGENT_PRESENCE_CLASSES
+    ]
+    assert divergent, "no judged row is divergent, so this sweep would pass vacuously"
+    assert rationale_identifier_problems(committed_record, _origin_blob_text) == []
+
+
+def test_the_identifier_check_fires_on_a_planted_absent_identifier(fresh_record) -> None:
+    """Non-vacuity, both arms at once: the name the blob carries is accepted, and the one it does
+    not carry is reported against the path that quoted it."""
+    record = copy.deepcopy(fresh_record)
+    row = _planted_divergent_row(record)
+    row["judgement"]["rationale"] = (
+        f"Quotes one name the blob carries, `evaluate_rule`, and one it cannot, "
+        f"`{PLANTED_ABSENT_IDENTIFIER}`."
+    )
+    problems = rationale_identifier_problems(record, lambda _blob: "def evaluate_rule() -> None:")
+    assert problems == [
+        f"IDENTIFIER_NOT_IN_ORIGIN: {row['path']}: {PLANTED_ABSENT_IDENTIFIER}"
+    ], problems
+
+
+def test_the_identifier_check_requires_an_origin_identifier_on_divergent_rows(
+    fresh_record,
+) -> None:
+    """A rationale about a divergent blob that names nothing in it cannot be checked at all, and
+    an uncheckable rationale is what a judgement written from the twin would leave behind."""
+    record = copy.deepcopy(fresh_record)
+    row = _planted_divergent_row(record)
+    row["judgement"]["rationale"] = (
+        "A rationale quoting no identifier at all, which is how a judgement written from the "
+        "working-tree twin reads once the names it borrowed have been paraphrased away."
+    )
+    problems = rationale_identifier_problems(record, lambda _blob: "def evaluate_rule() -> None:")
+    assert problems == [f"MISSING_ORIGIN_IDENTIFIER: {row['path']}"], problems
+
+
+def test_the_identifier_check_skips_vocabulary_paths_and_non_divergent_rows(fresh_record) -> None:
+    """The reader is injected to return nothing, so any token the check inspected would come back
+    as absent. Only `MISSING` does, which is what proves all eight tokens were skipped."""
+    record = copy.deepcopy(fresh_record)
+    row = _planted_divergent_row(record)
+    row["judgement"]["rationale"] = (
+        "Vocabulary and paths only: `adapt`, `blocked-pending-authority`, `UNTRACKED_DIFF`, "
+        "`CANDIDATE_OR_DRAFT_REGISTRY`, `evaluator-registry-or-family`, `fail-closed-handling`, "
+        "`registry/test_quality_rules.json`, `two words`."
+    )
+    assert rationale_identifier_problems(record, lambda _blob: "") == [
+        f"MISSING_ORIGIN_IDENTIFIER: {row['path']}"
+    ]
+
+    untouched = copy.deepcopy(fresh_record)
+    other = _planted_divergent_row(untouched)
+    other["presence_class"] = "UNTRACKED_SAME"
+    other["judgement"]["rationale"] += f" Planted: `{PLANTED_ABSENT_IDENTIFIER}`."
+    assert rationale_identifier_problems(untouched, lambda _blob: "") == []

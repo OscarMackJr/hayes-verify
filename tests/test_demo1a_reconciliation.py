@@ -971,3 +971,83 @@ def test_the_writer_refuses_a_record_carrying_a_ruling_claim(
         )
     assert not output.exists()
     assert not output.with_name(output.name + ".tmp").exists()
+
+
+# =============================================================================================
+# Plan 20-06 Task 2: named-group rationales are individual (D20-07, T-20-59).
+#
+# The schema can require a rationale to be present and at least forty characters. It cannot
+# require the rationale to be *about* the blob it judges, and no test can: "usable against the
+# charter" is a judgement (D20-07). What a test can add, for RECON-01's five named groups, are
+# the two mechanical properties boilerplate fails -- no two rows share a rationale, and each
+# clears eighty characters. Rows outside NAMED_GROUPS are deliberately not inspected, because
+# J8 lets a bulk group share a group-level template with the row's own path substituted.
+# =============================================================================================
+
+NAMED_GROUP_RATIONALE_FLOOR: Final[int] = 80
+
+
+def named_group_rationale_problems(record: dict) -> list[str]:
+    """Not implemented yet -- this is the RED leg of plan 20-06 Task 2.
+
+    Returning an empty list unconditionally makes the two non-vacuity tests below fail on their
+    own assertions, which is what a detector's RED has to look like: a detector that never fires
+    passes every clean case by accident, so the clean case cannot be what proves it works.
+    """
+    del record  # the inspection this function will perform is not written yet
+    return []
+
+
+def _judged_named_group_rows(record: dict, count: int) -> list[dict]:
+    """The first `count` judged rows whose group is one of RECON-01's five named groups."""
+    rows = [
+        row
+        for row in record["rows"]
+        if row["group"] in m.NAMED_GROUPS and row["judgement"] is not None
+    ]
+    assert len(rows) >= count, (len(rows), count)
+    return rows[:count]
+
+
+def test_every_named_group_rationale_is_individual(committed_record) -> None:
+    assert committed_record is not None, (
+        f"the committed record is absent at {m.RECORD_PATH} -- it has not been written yet"
+    )
+    assert named_group_rationale_problems(committed_record) == []
+
+
+def test_the_named_group_rationale_check_fires_on_a_duplicate(fresh_record) -> None:
+    """The non-vacuity leg: the check is observed firing on a planted duplicate."""
+    record = copy.deepcopy(fresh_record)
+    first, second = _judged_named_group_rows(record, 2)
+    second["judgement"]["rationale"] = first["judgement"]["rationale"]
+    problems = named_group_rationale_problems(record)
+    assert problems, problems
+    assert any(
+        problem.startswith("DUPLICATE_RATIONALE: ")
+        and first["path"] in problem
+        and second["path"] in problem
+        for problem in problems
+    ), problems
+
+
+def test_the_named_group_rationale_check_fires_on_a_short_rationale(fresh_record) -> None:
+    """The second non-vacuity leg: one character under the floor is enough to fire."""
+    record = copy.deepcopy(fresh_record)
+    (row,) = _judged_named_group_rows(record, 1)
+    row["judgement"]["rationale"] = "x" * (NAMED_GROUP_RATIONALE_FLOOR - 1)
+    problems = named_group_rationale_problems(record)
+    assert problems == [f"RATIONALE_TOO_SHORT: {row['path']}"], problems
+
+
+def test_bulk_group_rationales_are_not_inspected(fresh_record) -> None:
+    """A shared bulk-group template is J8-sanctioned, so the check must not reach those rows."""
+    record = copy.deepcopy(fresh_record)
+    template = _judged_named_group_rows(record, 1)[0]["judgement"]
+    bulk = [row for row in record["rows"] if row["group"] not in m.NAMED_GROUPS][:2]
+    assert len(bulk) == 2, len(bulk)
+    for row in bulk:
+        row["judgement"] = copy.deepcopy(template)
+        row["judgement"]["path"] = row["path"]
+        row["judgement"]["rationale"] = "one shared bulk template"
+    assert named_group_rationale_problems(record) == []

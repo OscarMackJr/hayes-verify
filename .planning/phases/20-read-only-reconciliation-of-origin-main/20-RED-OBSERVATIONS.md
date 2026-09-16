@@ -140,3 +140,121 @@ pytest emits none of those tokens, so a perfectly valid pytest RED returns `INVA
 `not ok 1 - <test name>` would fabricate exactly the artifact the gate exists to verify, and would
 turn its verdict green on invented evidence. The real RED is recorded above instead, read from
 pytest's own summary line and from two uncaught interpreter runs.
+
+## Plan 20-03 Task 1 -- the pytest RED, before the proof module existed
+
+**Context.** Task 1 was executed test-first. `tests/test_demo1a_readonly_proof.py` was written and
+committed (`af3ef8b06e`, `test(20-03)`) while `src/hayes_verify/demo1a_readonly_proof.py` was not in
+the tree at all: the module file was held outside this repository for the duration of the run, so
+the RED is the genuine absence of the surface under test rather than a stub written to fail.
+
+**RED command:**
+
+```
+./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    tests/test_demo1a_readonly_proof.py
+```
+
+**RED summary line, verbatim (read from pytest's own output, never from a piped exit code):**
+
+```
+1 error in 0.38s
+```
+
+**The failing import, verbatim:**
+
+```
+tests\test_demo1a_readonly_proof.py:42: in <module>
+    from hayes_verify import demo1a_readonly_proof as p
+E   ImportError: cannot import name 'demo1a_readonly_proof' from 'hayes_verify'
+```
+
+**Stated plainly: this is an absent-module RED, and it is the weakest evidence in this section.** It
+proves the test file names a surface that did not exist. It proves nothing about whether any layer
+can discriminate a violation from a clean tree. The two runs below are the load-bearing evidence,
+and both were run uncaught, outside pytest, against the implemented module, before any of its green
+results were believed.
+
+## Plan 20-03 Task 1 -- the moderate layer goes red on a checkout of an origin-only commit (T-20-26)
+
+**Context.** The moderate layer's claim is that no HEAD reflog entry names the pinned origin commit
+or an origin-only commit. A count of zero is worth nothing unless that count has been seen non-zero.
+A synthetic HEAD reflog was written under the interpreter's own temporary directory -- never inside
+this repository -- carrying one benign entry and one entry whose `new` field is the pinned origin
+commit. The planted message deliberately carries no abbreviation of that commit, so the single hit
+is unambiguously the object-name field rather than the message text.
+
+**RED command:**
+
+```
+./.venv/Scripts/python.exe -c "
+import pathlib, tempfile
+import hayes_verify.demo1a_readonly_proof as p
+d = pathlib.Path(tempfile.mkdtemp())
+planted = 'ee9aa255451591e1e64c611b2ffbcb6e60e43ede'
+ident = 'Synthetic Reflog <synthetic@example.invalid>'
+a = '0'*40
+b = '1'*40
+l1 = a + ' ' + b + ' ' + ident + ' 1787850572 -0400' + chr(9) + 'commit (initial): local work'
+l2 = b + ' ' + planted + ' ' + ident + ' 1787850572 -0400' + chr(9) + 'checkout: moving from main to a detached head'
+(d / 'HEAD').write_bytes((l1 + chr(10) + l2 + chr(10)).encode('utf-8'))
+layer = p.moderate_layer(head_reflog_path=d / 'HEAD', origin_commit=planted, origin_only=(planted,), origin_only_subjects=frozenset(), ends_at_or_before_merge_base=lambda s: True)
+print('HOLDS', layer['holds'], 'REASON', layer['reason'])
+print('FACTS', layer['facts'])
+raise SystemExit(0 if layer['holds'] else 1)
+"
+```
+
+**Output, verbatim (the file the run was captured into, outside this repository):**
+
+```
+HOLDS False REASON None
+FACTS {'sha_field_hits': 1, 'message_abbreviation_hits': 0, 'subject_hits': 0, 'origin_main_movements_beyond_merge_base': 0}
+EXIT=1
+```
+
+**Reading.** The layer does not hold, `reason` is null rather than `REFLOG_UNAVAILABLE` (the reflog
+was present and readable -- this is a finding, not an absence), and exactly one of the four counted
+facts moved. The other three staying at zero is what makes this a control rather than a blanket
+failure: the layer discriminates which violation it saw. The other side of the non-vacuity argument
+is `tests/test_demo1a_readonly_proof.py::test_a_pull_ending_exactly_at_the_merge_base_holds`, which
+proves the same layer still returns `holds` True on a reflog that conforms.
+
+## Plan 20-03 Task 1 -- the strong layer goes red when an origin-only commit is merged (T-20-24)
+
+**Context.** The strong layer's claim is that the merge base is still the pinned commit and that no
+origin-only commit is reachable from HEAD. Proving it can fail requires a history in which one
+genuinely was merged, and no such history may be created in this worktree (T-1-11). A throwaway
+repository was built in the interpreter's own temporary directory with plumbing only -- `mktree`,
+`commit-tree`, `update-ref`, `symbolic-ref`, `config`. No checkout, merge, cherry-pick, switch,
+reset, clean or stash verb was used, there or anywhere else in this plan. The script asserts its
+target is not this repository's root before every git call.
+
+**RED command** (the script is `red_strong_layer_2003.py` in the session scratchpad, outside this
+repository):
+
+```
+./.venv/Scripts/python.exe <scratchpad>/red_strong_layer_2003.py
+```
+
+**Output, verbatim:**
+
+```
+ORIGIN_ONLY 2
+BASELINE_HOLDS True FACTS {'merge_base_of_head_and_origin': '9fc45d0c9bc5ae96e99791297395cf8a5d97358c', 'origin_only_commits_reachable_from_head': 0}
+AFTER_MERGE_HOLDS False FACTS {'merge_base_of_head_and_origin': '8f92e477aeef34a862031aec42d960a0368a70f3', 'origin_only_commits_reachable_from_head': 2}
+STRONG_LAYER_WENT_RED_ON_THE_MERGE
+EXIT=1
+```
+
+**Reading.** Both legs are in one run, which is what makes it a control rather than a demonstration.
+On the baseline the layer holds, reports the merge base `c0` and counts zero reachable origin-only
+commits. After a two-parent commit of `l1` and `o2` becomes HEAD, the same function on the same
+repository reports a different merge base -- `o2` itself, because the merged history now contains
+it -- and counts both origin-only commits as reachable. The two commit ids differ between runs
+because `commit-tree` records a wall-clock timestamp, so a rerun produces a fresh throwaway history
+rather than these exact ids; what is reproducible is the pair of verdicts and the count of 2.
+
+**Both RED controls exited 1.** Neither exit code was read through a pipe: each command was run
+directly and its own status captured, and each run's output was written to a file outside this
+repository and read back from there.

@@ -267,3 +267,119 @@ accepted-even-with-a-fully-ruled-repository proof, the whole-document schema/sem
 refusal-code-tuple equality and the subprocess-reach proof -- were unaffected and passed. After
 `blob_at_commit`, `ruling_record_problems`, `ProfileConsumptionRefusedError` and
 `require_consumable_profile` were added, the same command reported `17 passed in 5.27s`.
+
+## 21-03 Task 1 -- the tampered-embedded-target-contract digest control was RED before
+`package_semantic_problems` recomputed anything
+
+**Context.** `tests/test_demo1a_assessment_package_schema.py`'s first three tests were written
+together with `schemas/demo1a_assessment_package.schema.json`, `schemas/demo1a_contract_defs.schema.json`'s
+21-03 additions, the `demo1a_contracts.py` additions and the fixture. Before recording the RED run,
+`package_semantic_problems`'s real body (already written) was temporarily replaced, in the working
+tree only, with a single `return []` statement placed before the real body -- never committed in
+this state. The RED run below was observed and recorded, then the stub line was removed by hand,
+restoring the real digest-recomputation body, before Task 1's commit.
+
+**RED command (2026-09-17):**
+
+```
+./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    tests/test_demo1a_assessment_package_schema.py
+```
+
+**RED summary line, verbatim (read from pytest's own output, never from a piped exit code):**
+
+```
+1 failed, 2 passed in 0.24s
+```
+
+**One failing assertion, verbatim.** With the semantic-problem body stubbed to always return
+`[]`, a tampered embedded target contract (a changed `repository.repository_name`, leaving the
+declared `target_contract_sha256` stale) reported no digest problem:
+
+```
+    def test_a_tampered_embedded_target_contract_fails_its_digest_check() -> None:
+        document = _valid()
+        document["target_binding"]["target_contract"]["repository"]["repository_name"] = (
+            "demo1a-fixture-repository-tampered"
+        )
+
+        assert c.assessment_package_errors(document) == []
+
+        problems = c.package_semantic_problems(document)
+>       assert len(problems) == 1, problems
+E       AssertionError: []
+E       assert 0 == 1
+E        +  where 0 = len([])
+
+tests\test_demo1a_assessment_package_schema.py:74: AssertionError
+```
+
+The positive control and the load-bearing leg (already trivially passing against the stub, since
+it asserts only the *absence* of a specific problem string) were unaffected, giving `1 failed, 2
+passed`. After the stub line was removed, the same command reported `3 passed in 0.22s`.
+
+## 21-03 Task 2 -- the fixture-marker and undeclared-key controls were RED before the `source`
+pattern and `additionalProperties: false` were restored
+
+**Context.** With Task 1 committed, Task 2 appended the remaining CONTRACT-03 negative controls
+(the tampered-embedded-profile digest control, the reordered-copy digest-identity proof, the
+twelve required-section controls, the run-identity-versus-target-identity controls, the
+embedded-copy schema-validity controls, the fixture-source-marker and provenance controls, the
+citation/binding-disagreement controls, the result-list-hygiene controls, the
+condition-coupling controls, the every-object-level undeclared-key control and its load-bearing
+leg, the `$id`-naming sweep, and the sixteen-code declared-tuple and produced-by-a-named-test
+controls) to `tests/test_demo1a_assessment_package_schema.py`.
+`schemas/demo1a_assessment_package.schema.json` then had, by hand, in the working tree only (never
+committed in this state): the root `"additionalProperties": false` line removed, the
+`$defs.run_manifest` `"additionalProperties": false` line removed, and the `evidence_record`
+`source` property's `"pattern": "^fixture:[^ \\t\\r\\n]+$"` line removed. The full test module was
+run, and all three removals were then reverted by hand -- confirmed by
+`git diff --quiet -- schemas/demo1a_assessment_package.schema.json; echo "EXIT=$?"` printing
+`EXIT=0` before any commit.
+
+**RED command (2026-09-17):**
+
+```
+./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    tests/test_demo1a_assessment_package_schema.py
+```
+
+**RED summary line, verbatim (read from pytest's own output, never from a piped exit code):**
+
+```
+6 failed, 46 passed in 0.72s
+```
+
+**One failing assertion, verbatim.** An `evidence_records[0].source` naming an ordinary
+repository-relative path (no `fixture:` marker at all) was accepted once the `source` property's
+`pattern` was removed:
+
+```
+    @pytest.mark.parametrize(
+        "source_value",
+        ["repository/README.md", "https://example.invalid/x", "fixture:", "fixture: spaced"],
+        ids=["unmarked_path", "live_url", "empty_after_marker", "space_after_marker"],
+    )
+    def test_an_evidence_record_without_the_fixture_source_marker_is_rejected(
+        source_value: str,
+    ) -> None:
+        document = _valid()
+        document["evidence_records"][0]["source"] = source_value
+        errors = c.assessment_package_errors(document)
+>       assert errors, source_value
+E       AssertionError: repository/README.md
+E       assert []
+
+tests\test_demo1a_assessment_package_schema.py:246: AssertionError
+```
+
+The other five failures under the same weakened schema were the remaining three
+fixture-source-marker parametrize cases (`live_url`, `empty_after_marker`, `space_after_marker`,
+all failing for the identical reason -- the `pattern` constraint gone),
+`test_every_object_level_rejects_an_undeclared_key` (accepted an injected key at the root, once
+`additionalProperties: false` was gone from the root) and
+`test_every_object_schema_declares_additional_properties_false` (found the root schema node
+carrying no `additionalProperties` key at all). All forty-six other tests, including every
+digest, identity, provenance, result-list-hygiene, condition-coupling and declared-tuple control,
+were unaffected by the three weakened constraints and passed. After the hand-revert, the same
+command reported `52 passed in 1.01s`.

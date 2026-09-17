@@ -426,13 +426,22 @@ def test_every_object_schema_declares_additional_properties_false() -> None:
 # ---------------------------------------------------------------------------------------------
 
 
-def _contains_array(node: object, target: list) -> bool:
-    if isinstance(node, list):
-        if node == target:
-            return True
-        return any(_contains_array(item, target) for item in node)
+def _contains_enum_array(node: object, target: list) -> bool:
+    """True if `target` appears anywhere inside `node` as the value of an `"enum"` key --
+    narrowed from a bare "this list equals `target` wherever it occurs" match (21-03 Task 2, Rule
+    1 fix): `demo1a_assessment_package.schema.json`'s `per_state_counts` `$defs` object legitimately
+    lists the same six outcome tokens, in the same order, as its own `required` property-name
+    array (RESULT-05: `per_state_counts` must carry exactly those six keys) -- a JSON object
+    listing the same strings as property names is not a second, parallel *enum* restating D21-01's
+    closed vocabulary, and must not be flagged as one. Matching only `"enum"` keys keeps the check
+    scoped to what D21-01/D21-06 actually forbid: a second `"enum": [...]` definition of the same
+    six tokens, anywhere outside the shared `$defs` schema's own `control_outcome`."""
     if isinstance(node, dict):
-        return any(_contains_array(value, target) for value in node.values())
+        if node.get("enum") == target:
+            return True
+        return any(_contains_enum_array(value, target) for value in node.values())
+    if isinstance(node, list):
+        return any(_contains_enum_array(item, target) for item in node)
     return False
 
 
@@ -456,4 +465,4 @@ def test_the_outcome_enum_is_defined_once_and_the_fallback_restricts_it_by_ref()
         if schema_name == c.CONTRACT_DEFS_SCHEMA_NAME:
             continue
         schema = c.load_schema(schema_name)
-        assert not _contains_array(schema, six_tokens), schema_name
+        assert not _contains_enum_array(schema, six_tokens), schema_name

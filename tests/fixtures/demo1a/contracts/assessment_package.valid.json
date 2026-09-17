@@ -1,0 +1,279 @@
+{
+  "authority_binding": {
+    "ems_commit": "89abcdef0123456789abcdef0123456789abcdef",
+    "supported_control_profile": {
+      "approval": {
+        "approval_kind": "FIXTURE_APPROVAL_MARKER",
+        "approved_on": "2026-09-17",
+        "fixture_marker": "FIXTURE_APPROVAL_NOT_A_DEVELOPER_RULING"
+      },
+      "controls": [
+        {
+          "collector_id": "fixture.collector.repository_content",
+          "control_id": "EMS-CTRL-901",
+          "control_version": "1.0.0",
+          "evaluator_id": "fixture.evaluator.file_presence",
+          "evidence_source_classes": [
+            "FIXTURE_REPOSITORY_CONTENT"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "fixture.collector.repository_content",
+          "control_id": "EMS-CTRL-902",
+          "control_version": "1.0.0",
+          "evaluator_id": "fixture.evaluator.file_presence",
+          "evidence_source_classes": [
+            "FIXTURE_PLATFORM_RESPONSE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "HUMAN_REVIEW_REQUIRED"
+        },
+        {
+          "collector_id": "fixture.collector.repository_content",
+          "control_id": "EMS-CTRL-903",
+          "control_version": "1.0.0",
+          "evaluator_id": "fixture.evaluator.file_presence",
+          "evidence_source_classes": [
+            "FIXTURE_REPOSITORY_CONTENT"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "fixture.collector.repository_content",
+          "control_id": "EMS-CTRL-904",
+          "control_version": "1.0.0",
+          "evaluator_id": "fixture.evaluator.file_presence",
+          "evidence_source_classes": [
+            "FIXTURE_PLATFORM_RESPONSE",
+            "FIXTURE_REPOSITORY_CONTENT"
+          ],
+          "human_review_triggers": [
+            "FIXTURE_REVIEW_TRIGGER"
+          ],
+          "when_authority_absent": "HUMAN_REVIEW_REQUIRED"
+        },
+        {
+          "collector_id": "fixture.collector.repository_content",
+          "control_id": "EMS-CTRL-905",
+          "control_version": "1.0.0",
+          "evaluator_id": "fixture.evaluator.file_presence",
+          "evidence_source_classes": [
+            "FIXTURE_REPOSITORY_CONTENT"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "fixture.collector.repository_content",
+          "control_id": "EMS-CTRL-906",
+          "control_version": "1.0.0",
+          "evaluator_id": "fixture.evaluator.file_presence",
+          "evidence_source_classes": [
+            "FIXTURE_PLATFORM_RESPONSE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "HUMAN_REVIEW_REQUIRED"
+        }
+      ],
+      "ems_pin": {
+        "ems_commit": "89abcdef0123456789abcdef0123456789abcdef"
+      },
+      "evidence_source_classes": [
+        "FIXTURE_PLATFORM_RESPONSE",
+        "FIXTURE_REPOSITORY_CONTENT"
+      ],
+      "profile_id": "PROFILE-demo1a-fixture",
+      "profile_kind": "DEMO1A_SUPPORTED_CONTROL_PROFILE",
+      "profile_version": "0.1.0",
+      "schema_version": "1.0.0"
+    },
+    "supported_control_profile_sha256": "1093ba22f574233219af61eb09ccbe4ba2be288b991a678525a0d200247eecaa"
+  },
+  "control_results": [
+    {
+      "applicability_rule_citations": [],
+      "authority_gap_reason": null,
+      "control_id": "EMS-CTRL-901",
+      "control_version": "1.0.0",
+      "evidence_citations": [
+        "EV-0001"
+      ],
+      "outcome": "PASS",
+      "provenance": {
+        "collector_id": "fixture.collector.repository_content",
+        "evaluator_id": "fixture.evaluator.file_presence"
+      },
+      "rationale": {
+        "condition_codes": [],
+        "summary": "Fixture evidence EV-0001 shows the required file present at the pinned commit."
+      }
+    },
+    {
+      "applicability_rule_citations": [],
+      "authority_gap_reason": null,
+      "control_id": "EMS-CTRL-902",
+      "control_version": "1.0.0",
+      "evidence_citations": [
+        "EV-0002"
+      ],
+      "outcome": "FAIL",
+      "provenance": {
+        "collector_id": "fixture.collector.repository_content",
+        "evaluator_id": "fixture.evaluator.file_presence"
+      },
+      "rationale": {
+        "condition_codes": [],
+        "summary": "Fixture evidence EV-0002 shows the recorded response failing the control check."
+      }
+    },
+    {
+      "applicability_rule_citations": [],
+      "authority_gap_reason": null,
+      "control_id": "EMS-CTRL-903",
+      "control_version": "1.0.0",
+      "evidence_citations": [],
+      "outcome": "UNSUPPORTED",
+      "provenance": {
+        "collector_id": "fixture.collector.repository_content",
+        "evaluator_id": "fixture.evaluator.file_presence"
+      },
+      "rationale": {
+        "condition_codes": [],
+        "summary": "No collector or evaluator binding could resolve this control in this run."
+      }
+    },
+    {
+      "applicability_rule_citations": [],
+      "authority_gap_reason": null,
+      "control_id": "EMS-CTRL-904",
+      "control_version": "1.0.0",
+      "evidence_citations": [],
+      "outcome": "HUMAN_REVIEW_REQUIRED",
+      "provenance": {
+        "collector_id": "fixture.collector.repository_content",
+        "evaluator_id": "fixture.evaluator.file_presence"
+      },
+      "rationale": {
+        "condition_codes": [],
+        "summary": "The profile's human_review_triggers fired for this control and need a human."
+      }
+    },
+    {
+      "applicability_rule_citations": [],
+      "authority_gap_reason": "EVIDENCE_AUTHORITY_SOURCES_DISAGREE",
+      "control_id": "EMS-CTRL-905",
+      "control_version": "1.0.0",
+      "evidence_citations": [],
+      "outcome": "AUTHORITY_GAP",
+      "provenance": {
+        "collector_id": "fixture.collector.repository_content",
+        "evaluator_id": "fixture.evaluator.file_presence"
+      },
+      "rationale": {
+        "condition_codes": [],
+        "summary": "Two evidence sources for this control disagreed, so no authority was reached."
+      }
+    },
+    {
+      "applicability_rule_citations": [
+        {
+          "blob": "1111111111111111111111111111111111111111",
+          "ems_commit": "89abcdef0123456789abcdef0123456789abcdef",
+          "path": "applicability/fixture-rule.json"
+        }
+      ],
+      "authority_gap_reason": null,
+      "control_id": "EMS-CTRL-906",
+      "control_version": "1.0.0",
+      "evidence_citations": [],
+      "outcome": "NOT_APPLICABLE",
+      "provenance": {
+        "collector_id": "fixture.collector.repository_content",
+        "evaluator_id": "fixture.evaluator.file_presence"
+      },
+      "rationale": {
+        "condition_codes": [],
+        "summary": "The EMS applicability rule cited above excludes this control for this target."
+      }
+    }
+  ],
+  "evidence_records": [
+    {
+      "acquisition_method": "FIXTURE_FILE_READ",
+      "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "evidence_record_id": "EV-0001",
+      "evidence_source_class": "FIXTURE_REPOSITORY_CONTENT",
+      "recorded_at_utc": "2026-09-17T00:00:00Z",
+      "source": "fixture:demo1a-fixture-repository/README.md"
+    },
+    {
+      "acquisition_method": "FIXTURE_RECORDED_RESPONSE",
+      "content_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "evidence_record_id": "EV-0002",
+      "evidence_source_class": "FIXTURE_PLATFORM_RESPONSE",
+      "recorded_at_utc": "2026-09-17T00:00:00Z",
+      "source": "fixture:platform/branch_protection.json"
+    }
+  ],
+  "human_review_conditions": [
+    {
+      "condition_code": "FIXTURE_REVIEW_TRIGGER",
+      "control_id": "EMS-CTRL-904",
+      "detail": "The profile's human_review_triggers list fired for this control."
+    }
+  ],
+  "known_limitations": [
+    {
+      "limitation_code": "FIXTURE_EVIDENCE_ONLY",
+      "statement": "Every evidence record is an authored fixture; nothing was acquired live."
+    }
+  ],
+  "package_kind": "DEMO1A_ASSESSMENT_PACKAGE",
+  "per_state_counts": {
+    "AUTHORITY_GAP": 1,
+    "FAIL": 1,
+    "HUMAN_REVIEW_REQUIRED": 1,
+    "NOT_APPLICABLE": 1,
+    "PASS": 1,
+    "UNSUPPORTED": 1
+  },
+  "run_manifest": {
+    "canonical_json_form": "JSON_SORT_KEYS_INDENT_2_LF",
+    "finished_at_utc": "2026-09-17T00:00:01Z",
+    "hayes_commit": "fedcba9876543210fedcba9876543210fedcba98",
+    "run_id": "RUN-20260917T000000Z-0a1b2c3d",
+    "started_at_utc": "2026-09-17T00:00:00Z"
+  },
+  "run_status": "SOME_SCOPED_CONTROLS_UNRESOLVED",
+  "schema_version": "1.0.0",
+  "target_binding": {
+    "target_contract": {
+      "authority_domain": "DEMO_1A_FIXTURES_ONLY",
+      "contract_kind": "DEMO1A_TARGET_CONTRACT",
+      "repository": {
+        "commit_sha": "0123456789abcdef0123456789abcdef01234567",
+        "repository_kind": "FIXTURE_REPOSITORY",
+        "repository_name": "demo1a-fixture-repository"
+      },
+      "schema_version": "1.0.0",
+      "target_id": "TARGET-demo1a-fixture"
+    },
+    "target_contract_sha256": "2a6ba0678d902e77a93b50b98843f82d484b68c06050a59063f821fefd6df6bf",
+    "target_id": "TARGET-demo1a-fixture"
+  },
+  "unresolved_conditions": [
+    {
+      "condition_code": "FIXTURE_AUTHORITY_ABSENT",
+      "control_id": "EMS-CTRL-903",
+      "detail": "No fixture authority source was bound to this control in this run."
+    },
+    {
+      "condition_code": "EVIDENCE_AUTHORITY_SOURCES_DISAGREE",
+      "control_id": "EMS-CTRL-905",
+      "detail": "Two fixture evidence sources disagreed on this control's authority."
+    }
+  ]
+}

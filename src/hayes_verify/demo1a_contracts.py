@@ -44,13 +44,15 @@ SCHEMA_DIR: Final[Path] = Path(__file__).resolve().parents[2] / "schemas"
 CONTRACT_DEFS_SCHEMA_NAME: Final[str] = "demo1a_contract_defs.schema.json"
 TARGET_CONTRACT_SCHEMA_NAME: Final[str] = "demo1a_target_contract.schema.json"
 SUPPORTED_CONTROL_PROFILE_SCHEMA_NAME: Final[str] = "demo1a_supported_control_profile.schema.json"
+ASSESSMENT_PACKAGE_SCHEMA_NAME: Final[str] = "demo1a_assessment_package.schema.json"
 
-# 21-03 appends one more name -- the shared `$defs` file's own name is never appended here; it is
-# read directly, but it is never validated against as a document schema itself.
+# The shared `$defs` file's own name is never appended here; it is read directly, but it is never
+# validated against as a document schema itself.
 CONTRACT_SCHEMA_NAMES: Final[tuple[str, ...]] = (
     CONTRACT_DEFS_SCHEMA_NAME,
     TARGET_CONTRACT_SCHEMA_NAME,
     SUPPORTED_CONTROL_PROFILE_SCHEMA_NAME,
+    ASSESSMENT_PACKAGE_SCHEMA_NAME,
 )
 
 
@@ -232,6 +234,234 @@ def supported_control_profile_problems(document: dict) -> list[str]:
     if schema_problems:
         return schema_problems
     return profile_semantic_problems(document)
+
+
+def assessment_package_errors(
+    document: dict, *, schemas: Mapping[str, dict] | None = None
+) -> list[str]:
+    """Validation messages for `document` against the assessment-package schema (CONTRACT-03)."""
+    return schema_errors(ASSESSMENT_PACKAGE_SCHEMA_NAME, document, schemas=schemas)
+
+
+# The closed set of semantic (post-schema) problem codes `package_semantic_problems` can report,
+# declaration-ordered so a test can assert the declared set never silently grows, shrinks or
+# reorders (21-03 Task 2). 21-04 adds no code here -- its own two RESULT-05 count-coupling
+# controls are layered over PER_STATE_COUNTS_DISAGREE_WITH_RESULTS and
+# PER_STATE_COUNT_NOT_AN_INTEGER, which already exist below.
+PACKAGE_SEMANTIC_PROBLEM_CODES: Final[tuple[str, ...]] = (
+    "EMBEDDED_TARGET_CONTRACT_DIGEST_MISMATCH",
+    "EMBEDDED_PROFILE_DIGEST_MISMATCH",
+    "EMBEDDED_PROFILE_SEMANTIC_PROBLEM",
+    "TARGET_ID_DISAGREES_WITH_EMBEDDED_CONTRACT",
+    "EMS_COMMIT_DISAGREES_WITH_EMBEDDED_PROFILE",
+    "EVIDENCE_RECORD_ID_DUPLICATED",
+    "EVIDENCE_SOURCE_CLASS_UNDECLARED",
+    "EVIDENCE_CITATION_UNRESOLVED",
+    "CONTROL_RESULTS_NOT_SORTED_OR_UNIQUE",
+    "CONTROL_RESULT_NOT_IN_PROFILE",
+    "CONTROL_VERSION_DISAGREES_WITH_PROFILE",
+    "CONDITION_NAMES_UNKNOWN_CONTROL",
+    "UNRESOLVED_RESULT_WITHOUT_CONDITION",
+    "HUMAN_REVIEW_RESULT_WITHOUT_CONDITION",
+    "PER_STATE_COUNTS_DISAGREE_WITH_RESULTS",
+    "PER_STATE_COUNT_NOT_AN_INTEGER",
+)
+
+# The six D21-01 outcome tokens, declaration-ordered, reused here rather than re-reading them from
+# the schema on every call -- `per_state_counts` always carries exactly these six keys once the
+# document is schema-valid (this function's own precondition).
+_SIX_OUTCOMES: Final[tuple[str, ...]] = (
+    "PASS",
+    "FAIL",
+    "UNSUPPORTED",
+    "HUMAN_REVIEW_REQUIRED",
+    "AUTHORITY_GAP",
+    "NOT_APPLICABLE",
+)
+
+# D21-03: the outcomes RESULT-04 requires an `unresolved_conditions` entry for.
+_UNRESOLVED_OUTCOMES: Final[frozenset[str]] = frozenset({"UNSUPPORTED", "AUTHORITY_GAP"})
+
+
+def package_semantic_problems(package: dict) -> list[str]:
+    """Semantic problems in a schema-valid assessment package (CONTRACT-03, D21-05).
+
+    Called only on a document that has already passed `assessment_package_errors` with `[]` --
+    this function assumes the twelve-section shape schema-valid documents already carry. Returns
+    sorted `"<CODE>: <detail>"` strings, one per problem found. Both embedded-copy digests are
+    recomputed with `document_sha256` -- called as a bare module-level name so a test that
+    monkeypatches this module's own `document_sha256` attribute observes the recomputation
+    change, proving the check is load-bearing rather than trusting the package's own declared
+    digest.
+    """
+    problems: list[str] = []
+
+    target_binding = package.get("target_binding", {})
+    embedded_contract = target_binding.get("target_contract", {})
+    recomputed_contract_digest = document_sha256(embedded_contract)
+    declared_contract_digest = target_binding.get("target_contract_sha256")
+    if recomputed_contract_digest != declared_contract_digest:
+        problems.append(
+            "EMBEDDED_TARGET_CONTRACT_DIGEST_MISMATCH: declared "
+            f"{declared_contract_digest!r}, recomputed {recomputed_contract_digest!r}"
+        )
+
+    authority_binding = package.get("authority_binding", {})
+    embedded_profile = authority_binding.get("supported_control_profile", {})
+    recomputed_profile_digest = document_sha256(embedded_profile)
+    declared_profile_digest = authority_binding.get("supported_control_profile_sha256")
+    if recomputed_profile_digest != declared_profile_digest:
+        problems.append(
+            "EMBEDDED_PROFILE_DIGEST_MISMATCH: declared "
+            f"{declared_profile_digest!r}, recomputed {recomputed_profile_digest!r}"
+        )
+
+    for profile_problem in profile_semantic_problems(embedded_profile):
+        problems.append(f"EMBEDDED_PROFILE_SEMANTIC_PROBLEM: {profile_problem}")
+
+    target_id = target_binding.get("target_id")
+    embedded_target_id = embedded_contract.get("target_id")
+    if target_id != embedded_target_id:
+        problems.append(
+            "TARGET_ID_DISAGREES_WITH_EMBEDDED_CONTRACT: target_binding.target_id="
+            f"{target_id!r}, embedded target_contract.target_id={embedded_target_id!r}"
+        )
+
+    ems_commit = authority_binding.get("ems_commit")
+    embedded_ems_commit = embedded_profile.get("ems_pin", {}).get("ems_commit")
+    if ems_commit != embedded_ems_commit:
+        problems.append(
+            "EMS_COMMIT_DISAGREES_WITH_EMBEDDED_PROFILE: authority_binding.ems_commit="
+            f"{ems_commit!r}, embedded profile ems_pin.ems_commit={embedded_ems_commit!r}"
+        )
+
+    evidence_records = package.get("evidence_records", [])
+    evidence_ids = [record.get("evidence_record_id") for record in evidence_records]
+    seen_evidence_ids: set[object] = set()
+    duplicated_evidence_ids: set[object] = set()
+    for evidence_id in evidence_ids:
+        if evidence_id in seen_evidence_ids:
+            duplicated_evidence_ids.add(evidence_id)
+        seen_evidence_ids.add(evidence_id)
+    for evidence_id in sorted(duplicated_evidence_ids, key=repr):
+        problems.append(f"EVIDENCE_RECORD_ID_DUPLICATED: {evidence_id}")
+
+    declared_evidence_classes = set(embedded_profile.get("evidence_source_classes", []))
+    for record in evidence_records:
+        evidence_class = record.get("evidence_source_class")
+        if evidence_class not in declared_evidence_classes:
+            problems.append(
+                f"EVIDENCE_SOURCE_CLASS_UNDECLARED: {record.get('evidence_record_id')!r} names "
+                f"{evidence_class!r}, not declared in the embedded profile's "
+                "evidence_source_classes"
+            )
+
+    known_evidence_ids = set(evidence_ids)
+    control_results = package.get("control_results", [])
+    for result in control_results:
+        control_id = result.get("control_id")
+        for citation in result.get("evidence_citations", []):
+            if citation not in known_evidence_ids:
+                problems.append(
+                    f"EVIDENCE_CITATION_UNRESOLVED: control {control_id!r} cites {citation!r}, "
+                    "not carried in evidence_records"
+                )
+
+    result_control_ids = [result.get("control_id") for result in control_results]
+    if result_control_ids != sorted(result_control_ids, key=repr) or len(
+        set(result_control_ids)
+    ) != len(result_control_ids):
+        problems.append(f"CONTROL_RESULTS_NOT_SORTED_OR_UNIQUE: {result_control_ids}")
+
+    profile_controls_by_id = {
+        control.get("control_id"): control for control in embedded_profile.get("controls", [])
+    }
+    for result in control_results:
+        control_id = result.get("control_id")
+        profile_control = profile_controls_by_id.get(control_id)
+        if profile_control is None:
+            problems.append(f"CONTROL_RESULT_NOT_IN_PROFILE: {control_id!r}")
+            continue
+        result_version = result.get("control_version")
+        profile_version = profile_control.get("control_version")
+        if result_version != profile_version:
+            problems.append(
+                f"CONTROL_VERSION_DISAGREES_WITH_PROFILE: {control_id!r} result version "
+                f"{result_version!r}, profile version {profile_version!r}"
+            )
+
+    known_control_ids = set(result_control_ids)
+    for condition_kind, conditions in (
+        ("unresolved_conditions", package.get("unresolved_conditions", [])),
+        ("human_review_conditions", package.get("human_review_conditions", [])),
+    ):
+        for condition in conditions:
+            condition_control_id = condition.get("control_id")
+            if condition_control_id not in known_control_ids:
+                problems.append(
+                    f"CONDITION_NAMES_UNKNOWN_CONTROL: {condition_kind} names "
+                    f"{condition_control_id!r}, not a control_results control_id"
+                )
+
+    unresolved_control_ids = {
+        condition.get("control_id") for condition in package.get("unresolved_conditions", [])
+    }
+    human_review_control_ids = {
+        condition.get("control_id") for condition in package.get("human_review_conditions", [])
+    }
+    for result in control_results:
+        control_id = result.get("control_id")
+        outcome = result.get("outcome")
+        if outcome in _UNRESOLVED_OUTCOMES and control_id not in unresolved_control_ids:
+            problems.append(
+                f"UNRESOLVED_RESULT_WITHOUT_CONDITION: {control_id!r} is {outcome}, but no "
+                "unresolved_conditions entry names it"
+            )
+        if outcome == "HUMAN_REVIEW_REQUIRED" and control_id not in human_review_control_ids:
+            problems.append(
+                f"HUMAN_REVIEW_RESULT_WITHOUT_CONDITION: {control_id!r} is "
+                "HUMAN_REVIEW_REQUIRED, but no human_review_conditions entry names it"
+            )
+
+    per_state_counts = package.get("per_state_counts", {})
+    tally: dict[str, int] = {outcome: 0 for outcome in _SIX_OUTCOMES}
+    for result in control_results:
+        outcome = result.get("outcome")
+        if outcome in tally:
+            tally[outcome] += 1
+
+    disagreeing_outcomes: list[str] = []
+    for outcome in _SIX_OUTCOMES:
+        if outcome not in per_state_counts:
+            continue
+        declared_count = per_state_counts[outcome]
+        # A `float` such as `1.0` passes JSON Schema `type: integer` (measured 2026-09-17), and
+        # `bool` is a Python `int` subclass -- `type(x) is int` alone, not `isinstance`, is what
+        # excludes both.
+        if type(declared_count) is not int:
+            problems.append(
+                f"PER_STATE_COUNT_NOT_AN_INTEGER: {outcome!r} is {declared_count!r} "
+                f"({type(declared_count).__name__})"
+            )
+            continue
+        if declared_count != tally[outcome]:
+            disagreeing_outcomes.append(outcome)
+    if disagreeing_outcomes:
+        problems.append(f"PER_STATE_COUNTS_DISAGREE_WITH_RESULTS: {disagreeing_outcomes}")
+
+    return sorted(problems)
+
+
+def assessment_package_problems(document: dict) -> list[str]:
+    """Schema errors if any, else semantic problems (CONTRACT-03).
+
+    Never both: a schema-invalid document's semantic problems are not computed, because
+    `package_semantic_problems` assumes a schema-valid twelve-section shape.
+    """
+    schema_problems = assessment_package_errors(document)
+    if schema_problems:
+        return schema_problems
+    return package_semantic_problems(document)
 
 
 def canonical_json_bytes(document: dict) -> bytes:

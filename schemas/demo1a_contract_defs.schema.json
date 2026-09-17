@@ -94,6 +94,50 @@
         "commit": { "$ref": "#/$defs/commit_sha" }
       },
       "description": "D21-08: an approval's ruling_record cites a committed ruling record by repository-relative .planning/ path and exact 40-hex commit. This citation shape does not read what the ruling says -- only that a record was recorded at a commit (T-21-18)."
+    },
+    "utc_timestamp": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
+      "minLength": 20,
+      "maxLength": 20,
+      "description": "A UTC instant, YYYY-MM-DDTHH:MM:SSZ, no fractional seconds and no other timezone offset form."
+    },
+    "run_id": {
+      "type": "string",
+      "pattern": "^RUN-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}$",
+      "minLength": 29,
+      "maxLength": 29,
+      "description": "21-03: RUN-<UTC yyyymmddThhmmssZ>-<8 lowercase hex>. The RUN- prefix against target_id's TARGET- prefix makes a run identity structurally unable to equal a target identity."
+    },
+    "evidence_record_id": {
+      "type": "string",
+      "pattern": "^EV-[0-9]{4}$",
+      "minLength": 7,
+      "maxLength": 7,
+      "description": "An evidence record identifier local to one assessment package, EV-NNNN."
+    },
+    "authority_gap_reason": {
+      "enum": [
+        "EVIDENCE_AUTHORITY_MISSING",
+        "EVIDENCE_AUTHORITY_SOURCES_DISAGREE",
+        "EVIDENCE_AUTHORITY_CANDIDATE_ONLY"
+      ],
+      "description": "D21-03: the closed reason vocabulary an AUTHORITY_GAP outcome must cite. EVIDENCE_AUTHORITY_SOURCES_DISAGREE follows DEMO-0's own spelling; EVIDENCE_AUTHORITY_CANDIDATE_ONLY covers the case where only a candidate or working-tree authority exists, which APPLIC-01 never admits as real authority."
+    },
+    "run_status": {
+      "enum": ["NO_CONTROL_RESOLVED", "ALL_SCOPED_CONTROLS_RESOLVED", "SOME_SCOPED_CONTROLS_UNRESOLVED"],
+      "description": "D21-04: the run-level terminal status, its own closed enum. Resolved means an outcome of PASS, FAIL or NOT_APPLICABLE. No token here is success-shaped (no PASS, SUCCESS, OK or COMPLETE substring) -- 21-04 adds the conditional coupling this value to per_state_counts and the success-word-ban test."
+    },
+    "applicability_rule_citation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ems_commit", "path", "blob"],
+      "properties": {
+        "ems_commit": { "$ref": "#/$defs/commit_sha" },
+        "path": { "$ref": "#/$defs/repository_relative_path" },
+        "blob": { "$ref": "#/$defs/commit_sha" }
+      },
+      "description": "APPLIC-03's citation shape (D21-02): a NOT_APPLICABLE outcome cites the EMS applicability rule source it was decided from, by EMS commit, repository-relative path and blob id -- never a bare free-text explanation."
     }
   }
 }

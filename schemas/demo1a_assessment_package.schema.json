@@ -1,0 +1,207 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hayes-verify.local/schemas/demo1a_assessment_package.schema.json",
+  "title": "DEMO-1A assessment package (CONTRACT-03)",
+  "description": "A replayable assessment package: the run manifest, the target and authority bindings with an exact embedded copy of the target contract and the supported-control profile plus a canonical-JSON sha256 digest of each (D21-05), provenance-carrying evidence records, per-control results over the closed outcome enum, the per-state counts (no aggregate score, grade, percentage or overall-verdict field anywhere in this shape), the run status, the unresolved and human-review conditions, and the known limitations. additionalProperties:false holds at every object level. 21-04 adds the RESULT-05 conditional coupling per_state_counts to run_status and the named negative controls over that coupling; this schema fixes only the twelve-section shape and the digest/identity/provenance constraints CONTRACT-03 and RESULT-01 require on their own.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "package_kind",
+    "run_manifest",
+    "target_binding",
+    "authority_binding",
+    "evidence_records",
+    "control_results",
+    "per_state_counts",
+    "run_status",
+    "unresolved_conditions",
+    "human_review_conditions",
+    "known_limitations"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "package_kind": { "const": "DEMO1A_ASSESSMENT_PACKAGE" },
+    "run_manifest": { "$ref": "#/$defs/run_manifest" },
+    "target_binding": { "$ref": "#/$defs/target_binding" },
+    "authority_binding": { "$ref": "#/$defs/authority_binding" },
+    "evidence_records": {
+      "type": "array",
+      "minItems": 0,
+      "items": { "$ref": "#/$defs/evidence_record" }
+    },
+    "control_results": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/control_result" }
+    },
+    "per_state_counts": { "$ref": "#/$defs/per_state_counts" },
+    "run_status": { "$ref": "demo1a_contract_defs.schema.json#/$defs/run_status" },
+    "unresolved_conditions": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/condition" }
+    },
+    "human_review_conditions": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/condition" }
+    },
+    "known_limitations": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/known_limitation" }
+    }
+  },
+  "$defs": {
+    "run_manifest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["run_id", "started_at_utc", "finished_at_utc", "hayes_commit", "canonical_json_form"],
+      "properties": {
+        "run_id": { "$ref": "demo1a_contract_defs.schema.json#/$defs/run_id" },
+        "started_at_utc": { "$ref": "demo1a_contract_defs.schema.json#/$defs/utc_timestamp" },
+        "finished_at_utc": { "$ref": "demo1a_contract_defs.schema.json#/$defs/utc_timestamp" },
+        "hayes_commit": { "$ref": "demo1a_contract_defs.schema.json#/$defs/commit_sha" },
+        "canonical_json_form": { "const": "JSON_SORT_KEYS_INDENT_2_LF" }
+      }
+    },
+    "target_binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["target_id", "target_contract", "target_contract_sha256"],
+      "properties": {
+        "target_id": { "$ref": "demo1a_contract_defs.schema.json#/$defs/target_id" },
+        "target_contract": { "$ref": "demo1a_target_contract.schema.json" },
+        "target_contract_sha256": { "$ref": "demo1a_contract_defs.schema.json#/$defs/sha256_hex" }
+      }
+    },
+    "authority_binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ems_commit", "supported_control_profile", "supported_control_profile_sha256"],
+      "properties": {
+        "ems_commit": { "$ref": "demo1a_contract_defs.schema.json#/$defs/commit_sha" },
+        "supported_control_profile": { "$ref": "demo1a_supported_control_profile.schema.json" },
+        "supported_control_profile_sha256": {
+          "$ref": "demo1a_contract_defs.schema.json#/$defs/sha256_hex"
+        }
+      }
+    },
+    "evidence_record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "evidence_record_id",
+        "evidence_source_class",
+        "source",
+        "acquisition_method",
+        "recorded_at_utc",
+        "content_sha256"
+      ],
+      "properties": {
+        "evidence_record_id": {
+          "$ref": "demo1a_contract_defs.schema.json#/$defs/evidence_record_id"
+        },
+        "evidence_source_class": {
+          "$ref": "demo1a_contract_defs.schema.json#/$defs/evidence_source_class"
+        },
+        "source": {
+          "type": "string",
+          "maxLength": 400,
+          "pattern": "^fixture:[^ \\t\\r\\n]+$",
+          "description": "T-21-24: every v4.0 evidence record's source is marked fixture: so it can never be read as live evidence."
+        },
+        "acquisition_method": { "$ref": "demo1a_contract_defs.schema.json#/$defs/condition_code" },
+        "recorded_at_utc": { "$ref": "demo1a_contract_defs.schema.json#/$defs/utc_timestamp" },
+        "content_sha256": { "$ref": "demo1a_contract_defs.schema.json#/$defs/sha256_hex" }
+      }
+    },
+    "control_result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "control_id",
+        "control_version",
+        "outcome",
+        "rationale",
+        "evidence_citations",
+        "applicability_rule_citations",
+        "authority_gap_reason",
+        "provenance"
+      ],
+      "properties": {
+        "control_id": { "$ref": "demo1a_contract_defs.schema.json#/$defs/control_id" },
+        "control_version": { "$ref": "demo1a_contract_defs.schema.json#/$defs/semantic_version" },
+        "outcome": { "$ref": "demo1a_contract_defs.schema.json#/$defs/control_outcome" },
+        "rationale": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["summary", "condition_codes"],
+          "properties": {
+            "summary": { "type": "string", "minLength": 20, "maxLength": 2000 },
+            "condition_codes": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": { "$ref": "demo1a_contract_defs.schema.json#/$defs/condition_code" }
+            }
+          }
+        },
+        "evidence_citations": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "demo1a_contract_defs.schema.json#/$defs/evidence_record_id" }
+        },
+        "applicability_rule_citations": {
+          "type": "array",
+          "items": { "$ref": "demo1a_contract_defs.schema.json#/$defs/applicability_rule_citation" }
+        },
+        "authority_gap_reason": {
+          "anyOf": [
+            { "$ref": "demo1a_contract_defs.schema.json#/$defs/authority_gap_reason" },
+            { "type": "null" }
+          ]
+        },
+        "provenance": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["collector_id", "evaluator_id"],
+          "properties": {
+            "collector_id": { "$ref": "demo1a_contract_defs.schema.json#/$defs/binding_id" },
+            "evaluator_id": { "$ref": "demo1a_contract_defs.schema.json#/$defs/binding_id" }
+          }
+        }
+      }
+    },
+    "per_state_counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["PASS", "FAIL", "UNSUPPORTED", "HUMAN_REVIEW_REQUIRED", "AUTHORITY_GAP", "NOT_APPLICABLE"],
+      "properties": {
+        "PASS": { "type": "integer", "minimum": 0 },
+        "FAIL": { "type": "integer", "minimum": 0 },
+        "UNSUPPORTED": { "type": "integer", "minimum": 0 },
+        "HUMAN_REVIEW_REQUIRED": { "type": "integer", "minimum": 0 },
+        "AUTHORITY_GAP": { "type": "integer", "minimum": 0 },
+        "NOT_APPLICABLE": { "type": "integer", "minimum": 0 }
+      },
+      "description": "RESULT-05: exactly the six per-state counts, each a non-negative integer -- no aggregate score, grade, percentage or overall-verdict key has anywhere to land, here or at any other object level of this schema."
+    },
+    "condition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["control_id", "condition_code", "detail"],
+      "properties": {
+        "control_id": { "$ref": "demo1a_contract_defs.schema.json#/$defs/control_id" },
+        "condition_code": { "$ref": "demo1a_contract_defs.schema.json#/$defs/condition_code" },
+        "detail": { "type": "string", "minLength": 1, "maxLength": 2000 }
+      }
+    },
+    "known_limitation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["limitation_code", "statement"],
+      "properties": {
+        "limitation_code": { "$ref": "demo1a_contract_defs.schema.json#/$defs/condition_code" },
+        "statement": { "type": "string", "minLength": 20 }
+      }
+    }
+  }
+}

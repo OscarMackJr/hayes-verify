@@ -1,9 +1,9 @@
 ---
-status: testing
+status: complete
 phase: 20-read-only-reconciliation-of-origin-main
 source: [20-VERIFICATION.md]
 started: 2026-09-16T00:00:00Z
-updated: 2026-09-17T00:00:00Z
+updated: 2026-09-17T12:00:00Z
 ---
 
 # Phase 20 — Human Verification
@@ -23,12 +23,7 @@ performed, the correct record is that it has not been performed.
 
 ## Current Test
 
-number: 1
-name: Substantive correctness of the 289 judgements against the DEMO-1 charter
-expected: |
-  The developer either approves the judgements as written, or flags specific rows for correction,
-  at Phase 21's blocking contracts review (ROADMAP Phase 21 criterion 5).
-awaiting: user response
+[testing complete]
 
 ## Tests
 
@@ -54,7 +49,56 @@ distinct, minimum length 474 characters), a `commit:path:blob` citation and a ch
 real reading, not a rubber stamp. It is explicitly deferred by design to Phase 21 — it does not need
 to happen before Phase 20 is considered closed.
 
-result: [pending]
+result: pass -- ruled at the Phase 21 contracts review
+
+**Ruling record (2026-09-17).** Recorded in
+`.planning/phases/21-contracts-the-contracts-review-gate/21-CHECKPOINT-CONTRACTS-REVIEW.md` at
+commit `683372fbed4ded42150f82d294af25c9ad0c803a`. The rulings were obtained through the
+orchestrator's own `AskUserQuestion` in the main session, per the record's own provenance line,
+quoted once here rather than once per item: "Asked by the orchestrator's own AskUserQuestion in
+the main session on 2026-09-17; not relayed through any subagent." Each item below is copied
+verbatim from the record at that commit.
+
+- **J1 — The 41 adapt judgements, read in full.**
+**Question as asked:** Having read the 41 adapt judgements in full (§ J1), how do you rule on them?
+**Option selected (verbatim):** "Approve all as written"
+**Free-text notes (verbatim):** none
+**Rows covered:** the 41 rows listed in 21-REVIEW-PACKET.md § J1 — every row whose `rows[].outcome.final_state` is `adapt`. No row is left unruled by this item.
+- **J2 — The 12 blocked-pending-authority judgements, read in full.**
+**Question as asked:** Having read the 12 blocked-pending-authority judgements in full (§ J2), how do you rule on them?
+**Option selected (verbatim):** "Approve all as written"
+**Free-text notes (verbatim):** none
+**Rows covered:** the 12 rows listed in 21-REVIEW-PACKET.md § J2 — every row whose `rows[].outcome.final_state` is `blocked-pending-authority`. No row is left unruled by this item.
+- **J3 — The 225 reference-only judgements, grouped summary.**
+**Question as asked:** How do you rule on the 225 reference-only judgements from the grouped summary (§ J3)?
+**Option selected (verbatim):** "Approve as summarized"
+**Free-text notes (verbatim):** none
+**Rows covered:** the 225 rows listed in 21-REVIEW-PACKET.md § J3 — every row whose `rows[].outcome.final_state` is `reference-only`, approved from the grouped summary rather than from each rationale read in full. No row is left unruled by this item.
+- **J4 — The 11 not-relevant judgements, grouped summary.**
+**Question as asked:** How do you rule on the 11 not-relevant judgements from the grouped summary (§ J4)?
+**Option selected (verbatim):** "Approve as summarized"
+**Free-text notes (verbatim):** none
+**Rows covered:** the 11 rows listed in 21-REVIEW-PACKET.md § J4 — every row whose `rows[].outcome.final_state` is `not-relevant`, approved from the grouped summary rather than from each rationale read in full. No row is left unruled by this item.
+- **J5 — The reconciliation record's judgement_review_state.**
+**Question as asked:** Phase 20's record pins judgement_review_state to AGENT_AUTHORED_NOT_REVIEWED_BY_DEVELOPER. Should that change as a result of this review? (§ J5)
+**Option selected (verbatim):** "Leave it unchanged (Recommended)"
+**Free-text notes (verbatim):** none
+
+**Scope of this ruling.** The rest of this paragraph is this executor's own statement of what the
+quotes above establish, not itself a quote from the record. J1 (the 41 adapt rows) and J2 (the 12
+blocked-pending-authority rows) are the tiers the developer reviewed read in full, row by row; J3
+(the 225 reference-only rows) and J4 (the 11 not-relevant rows) are the tiers reviewed from the
+grouped summary in `21-REVIEW-PACKET.md`, not read row by row. All four judgement tiers' selected
+options quoted above are each tier's approving option, so no row in any tier is flagged for
+correction or left unreviewed by this ruling; there is no non-approving tier here and therefore no
+row to name as unreviewed or flagged. `judgement_review_state` in
+`docs/demo1a/DEMO_1A_ORIGIN_MAIN_RECONCILIATION.json` is unchanged by this ruling and by Phase 21
+generally -- it stays the schema `const` `AGENT_AUTHORED_NOT_REVIEWED_BY_DEVELOPER`. J5 put the
+question of changing it directly to the developer, whose quoted selection above was "Leave it
+unchanged (Recommended)" -- so the constant is not touched by this or any Phase 21 plan. None of
+the above re-opens this file's item 2: item 2's own ruling record (2026-09-17, above in this same
+file) covered only the Phase-20-local-checkpoint question and the D20-20 widening-cost question,
+and its ruled text is left byte-identical by this edit.
 
 ### 2. Two questions never put to the developer
 
@@ -103,9 +147,9 @@ before Phase 21's blocking contracts review. (b) accepts the cost of D20-20's wi
 ## Summary
 
 total: 2
-passed: 1
+passed: 2
 issues: 0
-pending: 1
+pending: 0
 skipped: 0
 blocked: 0
 

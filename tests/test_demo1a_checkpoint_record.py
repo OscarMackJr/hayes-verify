@@ -28,8 +28,10 @@ import re
 from pathlib import Path
 from typing import Final
 
+from hayes_verify.demo1a_git_reader import read_blob_bytes
 from hayes_verify.demo1a_profile_consumption_gate import (
     NOT_YET_RULED_SENTINEL,
+    blob_at_commit,
     ruling_record_problems,
 )
 
@@ -40,6 +42,9 @@ _PHASE_DIR: Final[Path] = (
 )
 RECORD_PATH: Final[Path] = _PHASE_DIR / "21-CHECKPOINT-CONTRACTS-REVIEW.md"
 PACKET_PATH: Final[Path] = _PHASE_DIR / "21-REVIEW-PACKET.md"
+_RECORD_REPO_RELATIVE_PATH: Final[str] = (
+    ".planning/phases/21-contracts-the-contracts-review-gate/21-CHECKPOINT-CONTRACTS-REVIEW.md"
+)
 
 # The twenty pinned checkpoint items, in the order 21-08-PLAN.md's own objective table presents
 # them. Neither this tuple nor `ITEM_TITLES` is ever re-derived from the record itself -- both
@@ -585,3 +590,145 @@ def test_the_packet_fidelity_check_fires_on_a_dropped_or_altered_row() -> None:
     tampered_j1_packet = packet[:j1_end] + injected_heading + packet[j1_end:]
     problems = _tier_selection_problems(tampered_j1_packet, rows)
     assert any(problem.startswith("J1:") for problem in problems), problems
+
+
+# ---------------------------------------------------------------------------------------------
+# 21-09 Task 1: 20-UAT.md item 1 binds to the committed ruling record
+# ---------------------------------------------------------------------------------------------
+
+UAT_PATH: Final[Path] = (
+    REPO_ROOT
+    / ".planning"
+    / "phases"
+    / "20-read-only-reconciliation-of-origin-main"
+    / "20-UAT.md"
+)
+
+_ITEM_ONE_START_MARKER: Final[str] = (
+    "### 1. Substantive correctness of the 289 judgements against the DEMO-1 charter"
+)
+_ITEM_TWO_START_MARKER: Final[str] = "### 2. Two questions never put to the developer"
+_UAT_RULING_RECORD_MARKER: Final[str] = "**Ruling record ("
+_UAT_SCOPE_MARKER: Final[str] = "**Scope of this ruling.**"
+_UAT_SHA_RE: Final[re.Pattern[str]] = re.compile(r"\b[0-9a-f]{40}\b")
+_UAT_J_BULLET_RE: Final[re.Pattern[str]] = re.compile(r"^- \*\*(J[1-5]) — ", re.MULTILINE)
+
+
+def _read_uat() -> str:
+    return UAT_PATH.read_text(encoding="utf-8")
+
+
+def _uat_item_one_section(uat_text: str) -> str:
+    """Pure: `uat_text`'s item 1 section, `[start, end)` bounded by the two `### ` markers that
+    open items 1 and 2 -- the same span `21-09-PLAN.md`'s own pre-registered facts name."""
+    start = uat_text.index(_ITEM_ONE_START_MARKER)
+    end = uat_text.index(_ITEM_TWO_START_MARKER)
+    return uat_text[start:end]
+
+
+def _uat_item_one_ruling_record_sha(item_one_text: str) -> str:
+    """The single 40-hex SHA in item 1's ruling paragraph. Asserts there is exactly one: more
+    than one or none is a shape defect in the quote, never a value to guess between."""
+    shas = _UAT_SHA_RE.findall(item_one_text)
+    assert len(shas) == 1, shas
+    return shas[0]
+
+
+def _read_checkpoint_record_at_commit(commit: str) -> str:
+    """The full text of the Phase 21 checkpoint record's blob at `commit`, read only through
+    `blob_at_commit`/`read_blob_bytes` -- never `git show`, never a working-tree read."""
+    blob = blob_at_commit(commit, _RECORD_REPO_RELATIVE_PATH, repository_root=REPO_ROOT)
+    assert blob is not None, commit
+    return read_blob_bytes(blob, repository_root=REPO_ROOT).decode("utf-8")
+
+
+def _uat_j_blocks(item_one_text: str) -> dict[str, str]:
+    """Pure: item 1's own J1-J5 bullet blocks, keyed by item id, bounded to the ruling-record
+    paragraph -- between the `**Ruling record (` marker and the `**Scope of this ruling.**`
+    marker (or the end of item 1's text if the scope marker is absent, e.g. before this plan's
+    edit). Empty dict before the edit: no `**Ruling record (` marker exists yet."""
+    if _UAT_RULING_RECORD_MARKER not in item_one_text:
+        return {}
+    start = item_one_text.index(_UAT_RULING_RECORD_MARKER)
+    end = (
+        item_one_text.index(_UAT_SCOPE_MARKER)
+        if _UAT_SCOPE_MARKER in item_one_text
+        else len(item_one_text)
+    )
+    section = item_one_text[start:end]
+
+    starts = [(match.group(1), match.start()) for match in _UAT_J_BULLET_RE.finditer(section)]
+    blocks: dict[str, str] = {}
+    for position, (item_id, block_start) in enumerate(starts):
+        block_end = starts[position + 1][1] if position + 1 < len(starts) else len(section)
+        blocks[item_id] = section[block_start:block_end]
+    return blocks
+
+
+def _uat_item_one_quote_problems(item_one_text: str, record_text: str) -> list[str]:
+    """Pure: one problem string per J1-J5 item whose UAT-quoted option, notes or (for J1-J4)
+    rows-covered line does not appear verbatim, within that item's own bounded bullet block,
+    exactly as the committed record's own `### Developer Ruling` body states it. Empty over a
+    faithful quote of a fully ruled record."""
+    record_sections = _ruling_sections(record_text)
+    uat_blocks = _uat_j_blocks(item_one_text)
+    problems: list[str] = []
+    for item_id in ("J1", "J2", "J3", "J4", "J5"):
+        block = uat_blocks.get(item_id, "")
+        if not block:
+            problems.append(f"{item_id}: no bullet block found in item 1")
+            continue
+        body = record_sections[item_id]
+
+        option_match = _OPTION_LINE_RE.search(body)
+        assert option_match is not None, item_id
+        if option_match.group(0) not in block:
+            problems.append(f"{item_id}: option not quoted verbatim")
+
+        notes_match = _NOTES_LINE_RE.search(body)
+        assert notes_match is not None, item_id
+        if notes_match.group(0) not in block:
+            problems.append(f"{item_id}: notes not quoted verbatim")
+
+        if item_id in _JUDGEMENT_ITEM_IDS:
+            rows_match = _ROWS_COVERED_LINE_RE.search(body)
+            assert rows_match is not None, item_id
+            if rows_match.group(0) not in block:
+                problems.append(f"{item_id}: rows-covered line not quoted verbatim")
+    return problems
+
+
+def test_phase_twenty_uat_item_one_quotes_the_committed_ruling_record() -> None:
+    """The binding T-21-74 mitigates: exactly one SHA in item 1's ruling paragraph, a record at
+    that commit with no ruling problem, and every J1-J5 option/notes/rows-covered line quoted
+    verbatim from that record within item 1's own bounded block for that item."""
+    uat_text = _read_uat()
+    item_one = _uat_item_one_section(uat_text)
+    sha = _uat_item_one_ruling_record_sha(item_one)
+    record_text = _read_checkpoint_record_at_commit(sha)
+    assert ruling_record_problems(record_text) == []
+    problems = _uat_item_one_quote_problems(item_one, record_text)
+    assert problems == [], problems
+
+
+def test_the_uat_binding_fires_on_an_altered_quote() -> None:
+    """In-memory only: J3's quoted option in item 1 is corrupted by one character; the binding
+    check must report a J3 problem, proving `test_phase_twenty_uat_item_one_quotes_the_committed
+    _ruling_record` is not vacuously satisfied by any text containing a SHA."""
+    uat_text = _read_uat()
+    item_one = _uat_item_one_section(uat_text)
+    sha = _uat_item_one_ruling_record_sha(item_one)
+    record_text = _read_checkpoint_record_at_commit(sha)
+
+    blocks = _uat_j_blocks(item_one)
+    assert "J3" in blocks, blocks
+    j3_block = blocks["J3"]
+    option_line = _OPTION_LINE_RE.search(j3_block)
+    assert option_line is not None, j3_block
+    corrupted_line = option_line.group(0)[:-2] + 'X"'
+    assert corrupted_line != option_line.group(0)
+    corrupted_j3_block = j3_block.replace(option_line.group(0), corrupted_line, 1)
+    corrupted_item_one = item_one.replace(j3_block, corrupted_j3_block, 1)
+
+    problems = _uat_item_one_quote_problems(corrupted_item_one, record_text)
+    assert any(problem.startswith("J3:") for problem in problems), problems

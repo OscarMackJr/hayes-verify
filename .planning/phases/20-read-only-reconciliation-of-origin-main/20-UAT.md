@@ -3,7 +3,7 @@ status: testing
 phase: 20-read-only-reconciliation-of-origin-main
 source: [20-VERIFICATION.md]
 started: 2026-09-16T00:00:00Z
-updated: 2026-09-16T00:00:00Z
+updated: 2026-09-17T00:00:00Z
 ---
 
 # Phase 20 — Human Verification
@@ -83,14 +83,29 @@ separate question that ruling did not reach.
 
 Neither question blocks RECON-01..04 as scoped.
 
-result: [pending]
+result: pass -- both parts ruled by the developer
+
+**Ruling record (2026-09-17).** Obtained via the orchestrator's own `AskUserQuestion` in the main
+session, after `/gsd-resume-work`; not relayed from another agent and not inferred. Neither question
+carried a recommended option. Selections verbatim:
+
+- **(a)** Option selected: **"No: Phase 21 review suffices"**. Options not selected: "Yes: review
+  before Phase 21", "Defer this question". No free-text notes.
+- **(b)** Option selected: **"Keep the widening"**. Options not selected: "Narrow it (Option B)",
+  "Defer this question". No free-text notes.
+
+**Scope of these rulings.** (a) confirms the planner's omission of a Phase-20-local checkpoint; it is
+**not** a ruling on the substantive correctness of any of the 289 judgements, which remains test 1,
+still pending, still `AGENT_AUTHORED_NOT_REVIEWED_BY_DEVELOPER`, and must not be treated as settled
+before Phase 21's blocking contracts review. (b) accepts the cost of D20-20's widening as shipped by
+20-12; it does not re-open or restate D20-20's scope ruling.
 
 ## Summary
 
 total: 2
-passed: 0
+passed: 1
 issues: 0
-pending: 2
+pending: 1
 skipped: 0
 blocked: 0
 

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://hayes-verify.local/schemas/demo1a_assessment_package.schema.json",
   "title": "DEMO-1A assessment package (CONTRACT-03)",
-  "description": "A replayable assessment package: the run manifest, the target and authority bindings with an exact embedded copy of the target contract and the supported-control profile plus a canonical-JSON sha256 digest of each (D21-05), provenance-carrying evidence records, per-control results over the closed outcome enum, the per-state counts (no aggregate score, grade, percentage or overall-verdict field anywhere in this shape), the run status, the unresolved and human-review conditions, and the known limitations. additionalProperties:false holds at every object level. 21-04 adds the RESULT-05 conditional coupling per_state_counts to run_status and the named negative controls over that coupling; this schema fixes only the twelve-section shape and the digest/identity/provenance constraints CONTRACT-03 and RESULT-01 require on their own.",
+  "description": "A replayable assessment package: the run manifest, the target and authority bindings with an exact embedded copy of the target contract and the supported-control profile plus a canonical-JSON sha256 digest of each (D21-05), provenance-carrying evidence records, per-control results over the closed outcome enum, the per-state counts (no aggregate score, grade, percentage or overall-verdict field anywhere in this shape), the run status, the unresolved and human-review conditions, and the known limitations. additionalProperties:false holds at every object level. 21-04 adds, by construction: $defs.control_result's four RESULT-02/D21-02/RESULT-04/D21-03 allOf conditionals (an evaluated PASS or FAIL must cite evidence, a NOT_APPLICABLE must cite an applicability rule source, an AUTHORITY_GAP must carry a closed reason and no other outcome may carry one), and the root RESULT-03/D21-04 allOf conditionals coupling per_state_counts to run_status (a zero-resolved run must carry NO_CONTROL_RESOLVED and no other run may carry it) -- each with its own named negative control observed firing.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -168,7 +168,59 @@
             "evaluator_id": { "$ref": "demo1a_contract_defs.schema.json#/$defs/binding_id" }
           }
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": ["outcome"],
+            "properties": { "outcome": { "enum": ["PASS", "FAIL"] } }
+          },
+          "then": {
+            "properties": {
+              "evidence_citations": { "minItems": 1 },
+              "authority_gap_reason": { "type": "null" }
+            }
+          },
+          "description": "RESULT-02: an evaluated PASS or FAIL must cite at least one evidence record, and carries no authority_gap_reason."
+        },
+        {
+          "if": {
+            "required": ["outcome"],
+            "properties": { "outcome": { "const": "NOT_APPLICABLE" } }
+          },
+          "then": {
+            "properties": {
+              "applicability_rule_citations": { "minItems": 1 },
+              "authority_gap_reason": { "type": "null" }
+            }
+          },
+          "description": "D21-02: a NOT_APPLICABLE outcome must cite at least one EMS applicability rule source, and carries no authority_gap_reason."
+        },
+        {
+          "if": {
+            "required": ["outcome"],
+            "properties": { "outcome": { "const": "AUTHORITY_GAP" } }
+          },
+          "then": {
+            "properties": {
+              "authority_gap_reason": {
+                "$ref": "demo1a_contract_defs.schema.json#/$defs/authority_gap_reason"
+              }
+            }
+          },
+          "description": "RESULT-04/D21-03: an AUTHORITY_GAP outcome must carry a closed authority_gap_reason token -- a null value fails the shared enum's type: string."
+        },
+        {
+          "if": {
+            "required": ["outcome"],
+            "properties": { "outcome": { "enum": ["UNSUPPORTED", "HUMAN_REVIEW_REQUIRED"] } }
+          },
+          "then": {
+            "properties": { "authority_gap_reason": { "type": "null" } }
+          },
+          "description": "RESULT-04/D21-03: UNSUPPORTED and HUMAN_REVIEW_REQUIRED never carry an authority_gap_reason -- only AUTHORITY_GAP may spell missing or conflicting evidence authority."
+        }
+      ]
     },
     "per_state_counts": {
       "type": "object",

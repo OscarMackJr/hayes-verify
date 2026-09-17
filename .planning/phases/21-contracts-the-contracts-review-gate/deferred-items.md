@@ -108,3 +108,26 @@ The measured result is `1 failed, 619 passed`, for the pre-existing, out-of-scop
 reason above (override 13 "measurement wins" -- the measured value is recorded here and in the
 plan 21-09 SUMMARY rather than silently tuned toward the expected pass, and rather than papered
 over by a second full-sweep re-run).
+
+**Orchestrator diagnosis, 2026-09-17: the cause is a concurrent-pytest basetemp collision, not an
+order-dependent defect in the test file.** Measured, not inferred:
+
+- The executor's own redirected output file holds **two** complete sweep summaries written into the
+  same log -- `620 passed in 555.77s` and `1 failed, 619 passed in 554.84s`. Two pytest processes
+  ran over this tree at the same time, within a second of each other in total duration.
+- `pyproject.toml` pins `addopts = "--basetemp=.pytest-temp"`, a single fixed directory. pytest
+  clears its basetemp at session start, so a second concurrent session deletes the first session's
+  live `tmp_path` directories underneath it.
+- The failure is that shape exactly: the failing case's `tmp_path` is
+  `.pytest-temp/test_an_adoption_of_a_source_n3`, and the extra problem codes are
+  `ADOPTION_TEST_NOT_DEFINED` and `DESTINATION_MISSING` -- files the test had planted and that were
+  gone by the time it read them. The assertion did not observe wrong behaviour; it observed a
+  directory emptied by another process.
+- The orchestrator re-ran the identical sweep at HEAD, alone, with no other pytest process running:
+  **620 passed in 672.96s, 0 failed.** No test-order randomisation plugin is installed, so both
+  runs collected in the same order; the difference is concurrency, not ordering.
+
+**Disposition.** No product or test defect is open here. `WINDOWS.md` entry 3 is marked fixed on
+this evidence. The standing rule that prevents recurrence is already written in every Phase 21
+dispatch and in `21-01-PLAN.md` override 5: one pytest process at a time, never `--basetemp`. The
+executor followed the second half and not the first.

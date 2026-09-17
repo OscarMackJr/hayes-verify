@@ -267,10 +267,11 @@ PACKAGE_SEMANTIC_PROBLEM_CODES: Final[tuple[str, ...]] = (
     "PER_STATE_COUNT_NOT_AN_INTEGER",
 )
 
-# The six D21-01 outcome tokens, declaration-ordered, reused here rather than re-reading them from
-# the schema on every call -- `per_state_counts` always carries exactly these six keys once the
-# document is schema-valid (this function's own precondition).
-_SIX_OUTCOMES: Final[tuple[str, ...]] = (
+# The six D21-01 outcome tokens, declaration-ordered -- the same order the shared
+# `control_outcome` enum declares them in (21-04). Public (21-03 kept this as a private
+# `_SIX_OUTCOMES`; 21-04 promotes it to the one public source of truth every RESULT-01/03 test and
+# this module's own tally-construction both read, rather than keeping two tuples in sync by hand).
+CONTROL_OUTCOMES: Final[tuple[str, ...]] = (
     "PASS",
     "FAIL",
     "UNSUPPORTED",
@@ -279,7 +280,54 @@ _SIX_OUTCOMES: Final[tuple[str, ...]] = (
     "NOT_APPLICABLE",
 )
 
-# D21-03: the outcomes RESULT-04 requires an `unresolved_conditions` entry for.
+# D21-04: "resolved" means PASS, FAIL or NOT_APPLICABLE -- the shared `run_status` definition's
+# own description states this sentence verbatim. UNRESOLVED_OUTCOMES is the complement within
+# CONTROL_OUTCOMES (three tokens) -- distinct from the narrower, pre-existing `_UNRESOLVED_OUTCOMES`
+# below (two tokens: only the outcomes RESULT-04 requires an `unresolved_conditions` entry for).
+RESOLVED_OUTCOMES: Final[frozenset[str]] = frozenset({"PASS", "FAIL", "NOT_APPLICABLE"})
+UNRESOLVED_OUTCOMES: Final[frozenset[str]] = frozenset(
+    {"UNSUPPORTED", "HUMAN_REVIEW_REQUIRED", "AUTHORITY_GAP"}
+)
+
+# D21-04: the run-level terminal status, its own closed enum, declaration-ordered to match the
+# shared `run_status` definition's own `enum`.
+RUN_STATUSES: Final[tuple[str, ...]] = (
+    "NO_CONTROL_RESOLVED",
+    "ALL_SCOPED_CONTROLS_RESOLVED",
+    "SOME_SCOPED_CONTROLS_UNRESOLVED",
+)
+
+# RESULT-03: no run_status token may read as success-shaped. The thirteen-word substring ban
+# measured against the pre-registered facts in 21-04-PLAN.md's <objective> -- the three run-status
+# tokens match nothing, while RUN_COMPLETE, ALL_CONTROLS_PASSED and SUCCESS each match.
+SUCCESS_SHAPED_WORDS: Final[frozenset[str]] = frozenset(
+    {
+        "PASS",
+        "SUCCESS",
+        "SUCCEED",
+        "OK",
+        "COMPLETE",
+        "DONE",
+        "GREEN",
+        "COMPLIANT",
+        "CERTIFIED",
+        "APPROVED",
+        "READY",
+        "CLEAN",
+        "VALID",
+    }
+)
+
+
+def is_success_shaped(token: str) -> bool:
+    """True if any `SUCCESS_SHAPED_WORDS` member is a substring of `token.upper()`."""
+    upper = token.upper()
+    return any(word in upper for word in SUCCESS_SHAPED_WORDS)
+
+
+# D21-03: the outcomes RESULT-04 requires an `unresolved_conditions` entry for -- narrower than
+# the public `UNRESOLVED_OUTCOMES` above (that one also includes HUMAN_REVIEW_REQUIRED, which is
+# tracked through `human_review_conditions` instead).
 _UNRESOLVED_OUTCOMES: Final[frozenset[str]] = frozenset({"UNSUPPORTED", "AUTHORITY_GAP"})
 
 
@@ -424,14 +472,14 @@ def package_semantic_problems(package: dict) -> list[str]:
             )
 
     per_state_counts = package.get("per_state_counts", {})
-    tally: dict[str, int] = {outcome: 0 for outcome in _SIX_OUTCOMES}
+    tally: dict[str, int] = {outcome: 0 for outcome in CONTROL_OUTCOMES}
     for result in control_results:
         outcome = result.get("outcome")
         if outcome in tally:
             tally[outcome] += 1
 
     disagreeing_outcomes: list[str] = []
-    for outcome in _SIX_OUTCOMES:
+    for outcome in CONTROL_OUTCOMES:
         if outcome not in per_state_counts:
             continue
         declared_count = per_state_counts[outcome]

@@ -50,7 +50,69 @@
       "items": { "$ref": "#/$defs/known_limitation" }
     }
   },
+  "allOf": [
+    {
+      "if": { "$ref": "#/$defs/no_resolved_control_counts" },
+      "then": { "properties": { "run_status": { "const": "NO_CONTROL_RESOLVED" } } },
+      "else": {
+        "properties": { "run_status": { "not": { "const": "NO_CONTROL_RESOLVED" } } }
+      },
+      "description": "RESULT-03/D21-04: a run whose resolved-outcome counts (PASS, FAIL, NOT_APPLICABLE) are all zero must carry NO_CONTROL_RESOLVED; any other run must not -- the one else in this contract set, which forbids rather than defaults."
+    },
+    {
+      "if": {
+        "allOf": [
+          { "$ref": "#/$defs/no_unresolved_control_counts" },
+          { "not": { "$ref": "#/$defs/no_resolved_control_counts" } }
+        ]
+      },
+      "then": {
+        "properties": { "run_status": { "const": "ALL_SCOPED_CONTROLS_RESOLVED" } }
+      },
+      "description": "RESULT-03/D21-04: a run with at least one resolved control and zero unresolved controls (UNSUPPORTED, HUMAN_REVIEW_REQUIRED, AUTHORITY_GAP all zero) must carry ALL_SCOPED_CONTROLS_RESOLVED."
+    },
+    {
+      "if": {
+        "allOf": [
+          { "not": { "$ref": "#/$defs/no_unresolved_control_counts" } },
+          { "not": { "$ref": "#/$defs/no_resolved_control_counts" } }
+        ]
+      },
+      "then": {
+        "properties": { "run_status": { "const": "SOME_SCOPED_CONTROLS_UNRESOLVED" } }
+      },
+      "description": "RESULT-03/D21-04: a run with at least one resolved control and at least one unresolved control must carry SOME_SCOPED_CONTROLS_UNRESOLVED."
+    }
+  ],
   "$defs": {
+    "no_resolved_control_counts": {
+      "required": ["per_state_counts"],
+      "properties": {
+        "per_state_counts": {
+          "required": ["PASS", "FAIL", "NOT_APPLICABLE"],
+          "properties": {
+            "PASS": { "const": 0 },
+            "FAIL": { "const": 0 },
+            "NOT_APPLICABLE": { "const": 0 }
+          }
+        }
+      },
+      "description": "RESULT-03/D21-04: matches a package whose resolved-outcome counts (PASS, FAIL, NOT_APPLICABLE) are all zero. A pure condition subschema used only inside allOf/if -- no additionalProperties:false, no type:object (schema_object_rule's if/not/condition-subschema exemption)."
+    },
+    "no_unresolved_control_counts": {
+      "required": ["per_state_counts"],
+      "properties": {
+        "per_state_counts": {
+          "required": ["UNSUPPORTED", "HUMAN_REVIEW_REQUIRED", "AUTHORITY_GAP"],
+          "properties": {
+            "UNSUPPORTED": { "const": 0 },
+            "HUMAN_REVIEW_REQUIRED": { "const": 0 },
+            "AUTHORITY_GAP": { "const": 0 }
+          }
+        }
+      },
+      "description": "RESULT-03/D21-04: matches a package whose unresolved-outcome counts (UNSUPPORTED, HUMAN_REVIEW_REQUIRED, AUTHORITY_GAP) are all zero. A pure condition subschema used only inside allOf/if."
+    },
     "run_manifest": {
       "type": "object",
       "additionalProperties": false,

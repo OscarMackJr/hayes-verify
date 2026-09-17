@@ -383,3 +383,119 @@ carrying no `additionalProperties` key at all). All forty-six other tests, inclu
 digest, identity, provenance, result-list-hygiene, condition-coupling and declared-tuple control,
 were unaffected by the three weakened constraints and passed. After the hand-revert, the same
 command reported `52 passed in 1.01s`.
+
+## 21-04 Task 1 -- RESULT-02, D21-02, RESULT-04/D21-03
+
+`tests/test_demo1a_result_rules.py` was created with its first nine named tests (and their
+parametrize expansions) -- the evidence-citation controls (RESULT-02), the applicability-citation
+control (D21-02), and the authority-gap-reason controls (RESULT-04/D21-03) -- and run against
+21-03's committed `schemas/demo1a_assessment_package.schema.json`, which has no
+`$defs.control_result.allOf` at all yet. Nine of the twelve rejection/load-bearing tests fail for
+the real reason: the three plain rejection assertions (`assert errors`) find an empty list because
+no conditional exists to reject the mutation; the three load-bearing tests
+(`test_the_evidence_citation_rule_is_load_bearing`, `test_the_applicability_citation_rule_is_load_bearing`,
+`test_the_authority_gap_reason_rule_is_load_bearing`) raise `KeyError: 'allOf'` trying to pop a
+branch index from a key that does not exist yet -- an equally legitimate RED signal: the mechanism
+the load-bearing leg is proving doesn't exist yet either. The tenth test
+(`test_the_authority_gap_reasons_distinguish_missing_from_disagreeing_sources`) passes already,
+since the shared `authority_gap_reason` enum was committed by 21-03.
+
+**RED command (2026-09-17):**
+
+```
+./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    tests/test_demo1a_result_rules.py
+```
+
+**RED summary line, verbatim (read from pytest's own output, never from a piped exit code):**
+
+```
+12 failed, 1 passed in 0.39s
+```
+
+**One failing assertion, verbatim.** The fixture's PASS result (`EMS-CTRL-901`) with
+`evidence_citations` emptied was accepted, because no `allOf` conditional exists yet to reject it:
+
+```
+    def test_an_evaluated_pass_citing_zero_evidence_records_is_rejected() -> None:
+        document = _valid()
+        index, result = _result(document, "EMS-CTRL-901")
+        assert result["outcome"] == "PASS"
+        result["evidence_citations"] = []
+
+        errors = c.assessment_package_errors(document)
+>       assert errors
+E       assert []
+
+tests\test_demo1a_result_rules.py:80: AssertionError
+```
+
+The twelfth failure, `test_the_authority_gap_reason_rule_is_load_bearing`, is the `KeyError`
+variant of the same underlying RED signal:
+
+```
+        weakened = _weakened_package(
+            lambda package: package["$defs"]["control_result"]["allOf"].pop(2)
+        )
+E       KeyError: 'allOf'
+
+tests\test_demo1a_result_rules.py:178: KeyError
+```
+
+After adding the four `allOf` if/then branches to `$defs.control_result` (each `if` carrying
+`"required": ["outcome"]`, no `else` anywhere), the same command reported
+`13 passed in <1s`, and the combined verify
+(`tests/test_demo1a_result_rules.py tests/test_demo1a_assessment_package_schema.py`) reported
+`65 passed in 1.22s`.
+
+## 21-04 Task 2 -- RESULT-01, RESULT-03/D21-04, RESULT-05, structural pins
+
+The remaining named tests (RESULT-01's closed-enum controls, RESULT-03/D21-04's run-status/
+per-state-count coupling controls, RESULT-05's score-property-ban and count-boundary controls, and
+the two structural pins) were appended to `tests/test_demo1a_result_rules.py` and run against
+Task 1's committed schema and module, which have the four `control_result` conditionals but no
+root `allOf`, no `CONTROL_OUTCOMES`/`RESOLVED_OUTCOMES`/`RUN_STATUSES`/`is_success_shaped` on
+`demo1a_contracts`, and no `no_resolved_control_counts`/`no_unresolved_control_counts` package
+`$defs`. Seventeen of the twenty-four new tests (counting parametrize expansions) fail for the
+real reason: every test that reads a module attribute Task 2 has not yet added
+(`c.CONTROL_OUTCOMES`) raises `AttributeError`, either directly or through the shared
+`_package_with_outcomes` helper; `test_the_run_status_rule_is_load_bearing` and
+`test_per_state_counts_carry_exactly_the_six_outcome_keys` fail because the root `allOf` and its
+supporting `$defs` do not exist yet. The other seven new tests (RESULT-01's outside-the-enum,
+missing-outcome and load-bearing controls; RESULT-05's score-ban and count controls) pass already,
+since 21-03's closed enum and `additionalProperties:false` already enforce them; this is the same
+"RESULT-01's/RESULT-05's RED is the load-bearing leg alone" split the plan's `<objective>`
+describes.
+
+**RED command (2026-09-17):**
+
+```
+./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    tests/test_demo1a_result_rules.py tests/test_demo1a_assessment_package_schema.py
+```
+
+**RED summary line, verbatim (read from pytest's own output, never from a piped exit code):**
+
+```
+17 failed, 85 passed in 1.07s
+```
+
+**One failing assertion, verbatim.** `test_the_outcome_enum_is_exactly_the_six_demo0_tokens`
+fails because `demo1a_contracts` has not yet been given the new public `CONTROL_OUTCOMES`
+constant:
+
+```
+    def test_the_outcome_enum_is_exactly_the_six_demo0_tokens() -> None:
+        defs_schema = c.load_schema(c.CONTRACT_DEFS_SCHEMA_NAME)
+>       assert defs_schema["$defs"]["control_outcome"]["enum"] == list(c.CONTROL_OUTCOMES)
+                                                                       ^^^^^^^^^^^^^^^^^^
+E       AttributeError: module 'hayes_verify.demo1a_contracts' has no attribute 'CONTROL_OUTCOMES'
+
+tests\test_demo1a_result_rules.py:202: AttributeError
+```
+
+After adding `CONTROL_OUTCOMES`, `RESOLVED_OUTCOMES`, `UNRESOLVED_OUTCOMES`, `RUN_STATUSES`,
+`SUCCESS_SHAPED_WORDS` and `is_success_shaped` to `demo1a_contracts.py`, and the root `allOf`
+(three run-status conditionals) plus `$defs.no_resolved_control_counts`/
+`no_unresolved_control_counts` to the package schema, the same command reported
+`102 passed in 1.07s`.

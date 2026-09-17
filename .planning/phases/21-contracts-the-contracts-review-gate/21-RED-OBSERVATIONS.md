@@ -209,3 +209,61 @@ carrying no `additionalProperties` key at all). All thirty-five other tests, inc
 `$defs.approval` exclusivity and ruling-record-citation-shape control, were unaffected by the
 weakened root object and passed. After the hand-revert, the same command reported
 `37 passed in 0.28s`.
+
+## 21-02 Task 3 -- the committed-ruling-record tests were RED before `blob_at_commit` and
+`ruling_record_problems` existed
+
+**Context.** With Task 1 and Task 2 committed, Task 3 wrote the full
+`tests/test_demo1a_profile_consumption_gate.py` (the `_init_throwaway`/`_commit_files_in_throwaway`
+throwaway-history helpers, and every refusal-precedence and ruling-record test) against the gate
+module as Task 1 left it -- `profile_consumption_refusal` implementing only the first five
+`REFUSAL_CODES`, with no `blob_at_commit`, `ruling_record_problems`,
+`ProfileConsumptionRefusedError` or `require_consumable_profile` yet defined. The RED run below
+was observed and recorded before those four names were added to
+`src/hayes_verify/demo1a_profile_consumption_gate.py`.
+
+**RED command (2026-09-17):**
+
+```
+./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    tests/test_demo1a_profile_consumption_gate.py
+```
+
+**RED summary line, verbatim (read from pytest's own output, never from a piped exit code):**
+
+```
+7 failed, 10 passed in 4.41s
+```
+
+**One failing assertion, verbatim.** A ruling-record citation pointing at a path absent from the
+cited commit was consumable (returned `None`) because `profile_consumption_refusal` had no
+committed-ruling-record check yet:
+
+```
+    def test_an_approval_citing_a_path_absent_at_its_commit_is_refused(tmp_path: Path) -> None:
+        repo = _init_throwaway(tmp_path, "throwaway")
+        commit = _commit_files_in_throwaway(
+            repo,
+            {"README.md": "nothing ruling-shaped here\n"},
+            tmp_path=tmp_path,
+            message="unrelated commit",
+        )
+        document = _developer_ruling_profile(commit=commit, path=_RULING_RECORD_PATH)
+        refusal = g.profile_consumption_refusal(document, repository_root=repo)
+>       assert refusal == "PROFILE_APPROVAL_RECORD_NOT_AT_CITED_COMMIT"
+E       AssertionError: assert None == 'PROFILE_APPROVAL_RECORD_NOT_AT_CITED_COMMIT'
+
+tests\test_demo1a_profile_consumption_gate.py:240: AssertionError
+```
+
+The other six failures under the unextended gate module were the commit-absent, unruled,
+no-ruling-section and partially-ruled record refusal tests (each also asserting `None ==
+"PROFILE_APPROVAL_RECORD_..."` for the same missing-check reason),
+`test_ruling_record_problems_reports_each_problem_kind` and
+`test_require_consumable_profile_raises_with_the_refusal_code` (both `AttributeError`: the module
+had neither `ruling_record_problems` nor `ProfileConsumptionRefusedError` yet). The ten tests
+needing no ruling-record logic at all -- the approval-block refusals, the fixture-marker-never-
+accepted-even-with-a-fully-ruled-repository proof, the whole-document schema/semantic checks, the
+refusal-code-tuple equality and the subprocess-reach proof -- were unaffected and passed. After
+`blob_at_commit`, `ruling_record_problems`, `ProfileConsumptionRefusedError` and
+`require_consumable_profile` were added, the same command reported `17 passed in 5.27s`.

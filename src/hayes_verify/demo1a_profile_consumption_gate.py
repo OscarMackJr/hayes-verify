@@ -38,6 +38,7 @@ Reproduction (never a bare `python`, T-1-28):
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Final
 
@@ -47,6 +48,7 @@ from hayes_verify.demo1a_contracts import (
     profile_semantic_problems,
     supported_control_profile_errors,
 )
+from hayes_verify.demo1a_git_reader import GitReadError, read_blob_bytes, read_commit, read_tree
 
 # The exact value a fixture profile's `approval.fixture_marker` carries (D21-08). Named the same
 # as the module's own concern, exported so a test can assert against it rather than a hardcoded
@@ -69,6 +71,22 @@ REFUSAL_CODES: Final[tuple[str, ...]] = (
     "PROFILE_APPROVAL_RECORD_NOT_AT_CITED_COMMIT",
     "PROFILE_APPROVAL_RECORD_NOT_RULED",
 )
+
+# A "ruling section" heading, exactly as `21-08-PLAN.md`'s own checkpoint record spells it: two to
+# four `#` characters, a literal space, then "Developer Ruling" and nothing else on the line
+# (trailing horizontal whitespace only). Task 3 (D21-08's mechanical partial-ruling rule).
+RULING_SECTION_HEADING_PATTERN: Final[str] = r"^#{2,4} Developer Ruling[ \t]*$"
+NOT_YET_RULED_SENTINEL: Final[str] = "NOT YET RULED"
+
+_RULING_SECTION_HEADING_RE: Final[re.Pattern[str]] = re.compile(RULING_SECTION_HEADING_PATTERN)
+# Any Markdown heading, 1-6 `#` characters -- used only to find where a ruling section's body
+# ends, never to identify a ruling section itself.
+_ANY_HEADING_RE: Final[re.Pattern[str]] = re.compile(r"^#{1,6} ")
+
+# The tree-entry modes `blob_at_commit` accepts for the final path component: a regular file or an
+# executable file. A subtree (`40000`) at the final component is not a blob and returns `None`.
+_BLOB_MODES: Final[frozenset[str]] = frozenset({"100644", "100755"})
+_SUBTREE_MODE: Final[str] = "40000"
 
 
 def approval_block_refusal(profile: object) -> str | None:
@@ -95,16 +113,103 @@ def approval_block_refusal(profile: object) -> str | None:
     return None
 
 
+def ruling_record_problems(text: str) -> list[str]:
+    """Pure: the ruling-record problems in `text`, the full contents of a cited ruling-record
+    document (D21-08, T-21-13).
+
+    Normalises CRLF (and bare CR) to LF first -- a committed blob can carry either line ending.
+    Finds every line matching `RULING_SECTION_HEADING_PATTERN`; each such section's body runs from
+    the line after its heading to the next line matching `_ANY_HEADING_RE` (any heading level) or
+    to the end of the text. Returns sorted problems, one per offending section:
+    `NO_RULING_SECTION` (a single problem, only when no heading matches at all -- there is no
+    section index to report), `RULING_SECTION_EMPTY: <n>` for a section whose body has no
+    non-blank line, `RULING_SECTION_NOT_YET_RULED: <n>` for a section whose body contains
+    `NOT_YET_RULED_SENTINEL` -- `<n>` is the section's 1-based index among ruling-section headings,
+    in document order. A record with one ruled section and one unruled section therefore reports
+    one problem, not zero: CLAUDE.md's partial-ruling rule, made mechanical.
+    """
+    normalised = text.replace("\r\n", "\n").replace("\r", "\n")
+    lines = normalised.split("\n")
+
+    heading_indexes = [
+        index for index, line in enumerate(lines) if _RULING_SECTION_HEADING_RE.match(line)
+    ]
+    if not heading_indexes:
+        return ["NO_RULING_SECTION"]
+
+    problems: list[str] = []
+    for section_number, start in enumerate(heading_indexes, start=1):
+        end = len(lines)
+        for index in range(start + 1, len(lines)):
+            if _ANY_HEADING_RE.match(lines[index]):
+                end = index
+                break
+        body = "\n".join(lines[start + 1 : end])
+        if not body.strip():
+            problems.append(f"RULING_SECTION_EMPTY: {section_number}")
+        elif NOT_YET_RULED_SENTINEL in body:
+            problems.append(f"RULING_SECTION_NOT_YET_RULED: {section_number}")
+
+    return sorted(problems)
+
+
+def blob_at_commit(commit: str, path: str, *, repository_root: Path) -> str | None:
+    """The blob object id of `path` at `commit`, or `None` if it does not resolve to a blob there
+    (D21-08, T-21-13).
+
+    Walks `path` component by component from `commit`'s tree, reached only through
+    `hayes_verify.demo1a_git_reader.read_commit`/`read_tree` -- no path string this function
+    builds is ever passed to git; every path component is matched against tree-entry names already
+    read into Python. Every directory component but the last must resolve to a subtree entry
+    (mode `40000`); the last component must resolve to a blob entry (mode `100644` or `100755`).
+    Returns `None` for a missing intermediate component, a missing final component, a final
+    component that is itself a subtree, or a `GitReadError` (a missing commit or tree object) at
+    any step -- the same "cannot prove it" answer for every one of those distinct causes.
+    """
+    try:
+        commit_info = read_commit(commit, repository_root=repository_root)
+    except GitReadError:
+        return None
+
+    tree = commit_info["tree"]
+    components = [component for component in path.split("/") if component]
+    if not components:
+        return None
+
+    for component in components[:-1]:
+        try:
+            entries = read_tree(tree, repository_root=repository_root)
+        except GitReadError:
+            return None
+        match = next((entry for entry in entries if entry.name == component), None)
+        if match is None or match.mode != _SUBTREE_MODE:
+            return None
+        tree = match.object_id
+
+    try:
+        entries = read_tree(tree, repository_root=repository_root)
+    except GitReadError:
+        return None
+    match = next((entry for entry in entries if entry.name == components[-1]), None)
+    if match is None or match.mode not in _BLOB_MODES:
+        return None
+    return match.object_id
+
+
 def profile_consumption_refusal(profile: dict, *, repository_root: Path) -> str | None:
     """The refusal code for `profile`, or `None` if it is consumable, in `REFUSAL_CODES`
     precedence order (D21-07).
 
-    Task 1 implements the first five codes: the approval-block checks (`approval_block_refusal`),
-    then whole-document schema validity (`PROFILE_SCHEMA_INVALID`), then semantic validity
-    (`PROFILE_SEMANTICALLY_INVALID`). Task 3 appends the committed-ruling-record checks after the
-    semantic check, using `repository_root` to resolve the citation through
-    `hayes_verify.demo1a_git_reader`. `repository_root` is accepted now so this function's public
-    signature does not change when that logic is added.
+    The first five codes: the approval-block checks (`approval_block_refusal`), then
+    whole-document schema validity (`PROFILE_SCHEMA_INVALID`), then semantic validity
+    (`PROFILE_SEMANTICALLY_INVALID`). The last two (Task 3): once the profile is schema- and
+    semantically valid and its approval is a `DEVELOPER_RULING_RECORD` (the only remaining
+    possibility -- `PROFILE_APPROVAL_ABSENT`, `_MALFORMED` and `_IS_FIXTURE_MARKER` all return
+    earlier), `blob_at_commit` resolving to `None` for the cited path/commit returns
+    `PROFILE_APPROVAL_RECORD_NOT_AT_CITED_COMMIT`; the cited blob failing to decode as UTF-8 (a
+    decode error counts as a problem, not a crash) or carrying a non-empty
+    `ruling_record_problems` result returns `PROFILE_APPROVAL_RECORD_NOT_RULED`. This function
+    never reads what the ruling says -- only that one was recorded at the cited commit (T-21-18).
     """
     refusal = approval_block_refusal(profile)
     if refusal is not None:
@@ -116,4 +221,44 @@ def profile_consumption_refusal(profile: dict, *, repository_root: Path) -> str 
     if profile_semantic_problems(profile):
         return "PROFILE_SEMANTICALLY_INVALID"
 
+    ruling_record = profile["approval"]["ruling_record"]
+    blob = blob_at_commit(
+        ruling_record["commit"], ruling_record["path"], repository_root=repository_root
+    )
+    if blob is None:
+        return "PROFILE_APPROVAL_RECORD_NOT_AT_CITED_COMMIT"
+
+    try:
+        text = read_blob_bytes(blob, repository_root=repository_root).decode("utf-8")
+    except UnicodeDecodeError:
+        return "PROFILE_APPROVAL_RECORD_NOT_RULED"
+
+    if ruling_record_problems(text):
+        return "PROFILE_APPROVAL_RECORD_NOT_RULED"
+
     return None
+
+
+class ProfileConsumptionRefusedError(ValueError):
+    """Raised by `require_consumable_profile` when `profile_consumption_refusal` returns a
+    refusal code.
+
+    Carries `code` (one of `REFUSAL_CODES`) and `detail` (a human-readable summary naming the
+    profile's own `profile_id` when the profile carries one), so a caller can report the exact
+    reason without re-deriving it.
+    """
+
+    def __init__(self, code: str, *, detail: str) -> None:
+        super().__init__(f"{code}: {detail}")
+        self.code = code
+        self.detail = detail
+
+
+def require_consumable_profile(profile: dict, *, repository_root: Path) -> dict:
+    """Return `profile` unchanged if `profile_consumption_refusal` finds it consumable; otherwise
+    raise `ProfileConsumptionRefusedError` carrying the exact refusal code."""
+    refusal = profile_consumption_refusal(profile, repository_root=repository_root)
+    if refusal is not None:
+        profile_id = profile.get("profile_id") if isinstance(profile, dict) else None
+        raise ProfileConsumptionRefusedError(refusal, detail=f"profile_id={profile_id!r}")
+    return profile

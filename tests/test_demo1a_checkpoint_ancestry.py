@@ -22,9 +22,28 @@ from test_demo0_summary import assert_reach_only_sanctioned_subprocess_readers
 from test_demo1a_profile_consumption_gate import _commit_files_in_throwaway, _init_throwaway
 
 from hayes_verify import demo1a_checkpoint_ancestry as a
+from hayes_verify.demo1a_git_reader import (
+    diff_tree_blobs,
+    read_blob_bytes,
+    read_commit,
+    resolve_head_commit,
+)
+from hayes_verify.demo1a_profile_consumption_gate import blob_at_commit, ruling_record_problems
 
 REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
 ANCESTRY_SOURCE: Final[Path] = REPO_ROOT / "src" / "hayes_verify" / "demo1a_checkpoint_ancestry.py"
+
+_RECORD_PATH: Final[str] = (
+    ".planning/phases/21-contracts-the-contracts-review-gate/21-CHECKPOINT-CONTRACTS-REVIEW.md"
+)
+
+# 21-09 Task 2, D21-12: the ruling-record commit -- the Phase 21 contracts-review checkpoint's
+# twenty items were all ruled APPROVING on 2026-09-17
+# (`21-CHECKPOINT-CONTRACTS-REVIEW.md`'s own "Disposition derivation" table, cross-checked at
+# dispatch time against `21-08-PLAN.md`'s own pinned approving option for every one of the twenty
+# items -- 21-09's own Task 2 precondition, satisfied). A later gap-closure ruling supersedes this
+# pin only by a dated comment placed directly beside it, never silently (D21-11).
+RULING_RECORD_COMMIT: Final[str] = "683372fbed4ded42150f82d294af25c9ad0c803a"
 
 SANCTIONED_SUBPROCESS_READERS: Final[frozenset[str]] = frozenset(
     {"hayes_verify.demo1a_git_reader"}
@@ -408,4 +427,82 @@ def test_the_ancestry_module_reaches_subprocess_only_through_the_git_reader(monk
         "hayes_verify.demo1a_checkpoint_ancestry",
         monkeypatch,
         sanctioned=SANCTIONED_SUBPROCESS_READERS,
+    )
+
+
+# ---------------------------------------------------------------------------------------------
+# 21-09 Task 2: the live ancestry pin, on this repository's own history (D21-11, D21-12)
+# ---------------------------------------------------------------------------------------------
+
+
+def _record_text_at(commit: str) -> str:
+    """The Phase 21 checkpoint record's own text at `commit`, read only through
+    `blob_at_commit`/`read_blob_bytes` -- never `git show`, never the working tree."""
+    blob = blob_at_commit(commit, _RECORD_PATH, repository_root=REPO_ROOT)
+    assert blob is not None, commit
+    return read_blob_bytes(blob, repository_root=REPO_ROOT).decode("utf-8")
+
+
+def test_the_pinned_ruling_commit_is_the_first_fully_ruled_version_of_the_record() -> None:
+    """At `RULING_RECORD_COMMIT` the record has no ruling problem; at its first parent the record
+    reports twenty unruled sections; its diff against that parent touches exactly the record
+    path -- so the pinned commit is the ruling commit itself, not some later or earlier one."""
+    ruled_text = _record_text_at(RULING_RECORD_COMMIT)
+    assert ruling_record_problems(ruled_text) == []
+
+    commit_info = read_commit(RULING_RECORD_COMMIT, repository_root=REPO_ROOT)
+    parent = commit_info["parents"][0]
+    parent_text = _record_text_at(parent)
+    parent_problems = ruling_record_problems(parent_text)
+    assert len(parent_problems) == 20, parent_problems
+    assert all(
+        problem.startswith("RULING_SECTION_NOT_YET_RULED") for problem in parent_problems
+    ), parent_problems
+
+    changed_paths = diff_tree_blobs(parent, RULING_RECORD_COMMIT, repository_root=REPO_ROOT)
+    assert set(changed_paths) == {_RECORD_PATH}, changed_paths
+
+
+def test_the_pinned_phase_twenty_and_twenty_one_set_equals_the_demo1a_paths_at_the_ruling_commit():
+    """The DEMO-1A namespace paths tracked at `RULING_RECORD_COMMIT` equal the pinned
+    `PHASE_TWENTY_AND_TWENTY_ONE_DEMO1A_PATHS` union exactly -- a stray namespace path committed
+    before the ruling and exempted by the pinned set would fail this (T-21-79)."""
+    measured = a.demo1a_artifact_paths_at(RULING_RECORD_COMMIT, repository_root=REPO_ROOT)
+    assert measured == a.PHASE_TWENTY_AND_TWENTY_ONE_DEMO1A_PATHS
+
+
+def test_no_phase_22_to_27_artifact_predates_the_contracts_ruling() -> None:
+    """The check behind ROADMAP Phase 21 criterion 5, live on this repository's own history: no
+    commit reachable from HEAD and not descended from the ruling touches a Phase 22-27 path under
+    the pinned 52-path set."""
+    head_commit = resolve_head_commit(repository_root=REPO_ROOT)
+    findings = a.pre_ruling_phase_artifact_commits(
+        repository_root=REPO_ROOT,
+        base_commit=a.PHASE_TWENTY_ONE_BASE_COMMIT,
+        ruling_commit=RULING_RECORD_COMMIT,
+        head_commit=head_commit,
+    )
+    assert findings == ()
+
+
+def test_the_live_walk_reports_phase_twenty_one_work_when_it_is_not_in_the_pinned_set() -> None:
+    """Non-vacuity, proven on this repository's own real history rather than only on a throwaway
+    one: with only Phase 20's 31 paths pinned, the same walk over the same real commits reports
+    Phase 21's own pre-ruling commits, and every path it reports is one of Phase 21's 21 declared
+    paths."""
+    head_commit = resolve_head_commit(repository_root=REPO_ROOT)
+    findings = a.pre_ruling_phase_artifact_commits(
+        repository_root=REPO_ROOT,
+        base_commit=a.PHASE_TWENTY_ONE_BASE_COMMIT,
+        ruling_commit=RULING_RECORD_COMMIT,
+        head_commit=head_commit,
+        pinned_paths=a.PHASE_TWENTY_DEMO1A_PATHS,
+    )
+    assert findings, "the live walk over this repository's own history must be non-vacuous"
+    all_reported_paths: set[str] = set()
+    for finding in findings:
+        all_reported_paths.update(finding["paths"])
+    assert all_reported_paths, findings
+    assert all_reported_paths <= a.PHASE_TWENTY_ONE_DEMO1A_PATHS, (
+        all_reported_paths - a.PHASE_TWENTY_ONE_DEMO1A_PATHS
     )

@@ -582,6 +582,24 @@ def test_the_precedence_arms_are_pinned() -> None:
     assert m.PRECEDENCE_ARMS == ("AUTHORITY_OVERRIDE", "TECHNICAL_STATE_STANDS")
 
 
+def test_the_declared_mutant_kinds_are_the_pinned_split() -> None:
+    """T-20-13's row used to read "every declared mutant is killed" over all sixteen, five of
+    which swap nothing and whose two sides of that reading both come from `_MUTANTS` itself. The
+    ledger already declares the distinction in prose (`kind` `input` versus `kind` `function` or
+    `constant`); nothing asserted it as a count until this test. `DECLARED_MUTANT_KIND_SPLIT` is
+    written out independently of `_MUTANTS`, so a change to the registry's kinds is caught here
+    rather than the split being silently re-derived from the very tuple it is meant to check."""
+    input_ids = tuple(mt.mutant_id for mt in _MUTANTS if mt.kind == "input")
+    other_ids = tuple(mt.mutant_id for mt in _MUTANTS if mt.kind in ("function", "constant"))
+    assert input_ids == DECLARED_MUTANT_KIND_SPLIT["input"]
+    assert other_ids == DECLARED_MUTANT_KIND_SPLIT["function_or_constant"]
+    assert len(input_ids) == 5
+    assert len(other_ids) == 11
+    assert all(mt.kind in ("input", "function", "constant") for mt in _MUTANTS), (
+        "a third kind value appeared"
+    )
+
+
 _LEDGER_ROW_RE: Final[re.Pattern[str]] = re.compile(r"^\| (M20-\d\d) \|")
 
 

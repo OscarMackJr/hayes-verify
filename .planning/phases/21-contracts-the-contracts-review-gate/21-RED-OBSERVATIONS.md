@@ -604,3 +604,95 @@ bound-interpreter non-vacuity legs) were unaffected by the emptied exclusion set
 `_EXCLUDED_DOCUMENTS` was restored to `frozenset({"21-RESEARCH.md"})`, the same command reported
 `11 passed in <2s`, and the combined verify (this module, the Phase 21 governance module, and
 `tests/test_demo1a_phase_governance.py`) reported `19 passed in 1.70s`.
+
+## 21-06 Task 1 -- the tracer's Phase 22 directory finding was RED against a stub walk
+
+**Context.** `tests/test_demo1a_checkpoint_ancestry.py`'s first two tests were written together
+with `src/hayes_verify/demo1a_checkpoint_ancestry.py`, whose `pre_ruling_phase_artifact_commits`
+was temporarily reduced to `return ()` unconditionally, right after its two precondition checks,
+before the real depth-first walk was written. The first test builds a throwaway history
+B -> X -> R -> Y (X adds a Phase 22 directory path before the ruling commit R; Y adds a Phase 23
+directory path after it) and expects the walk to report exactly one finding, commit X; the second
+test expects the empty tuple for the same shape without X. The stub could only ever satisfy the
+second test.
+
+**RED command (2026-09-17):**
+
+```
+./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    tests/test_demo1a_checkpoint_ancestry.py
+```
+
+**RED summary line, verbatim (read from pytest's own output, never from a piped exit code):**
+
+```
+1 failed, 1 passed in 2.99s
+```
+
+**One failing assertion, verbatim:**
+
+```
+    findings = a.pre_ruling_phase_artifact_commits(
+        repository_root=repo,
+        base_commit=base_commit,
+        ruling_commit=ruling_commit,
+        head_commit=head_commit,
+    )
+>       assert findings == (
+            {
+                "commit": x_commit,
+                "paths": (".planning/phases/22-applicability/22-CONTEXT.md",),
+            },
+        )
+E       AssertionError: assert () == ({'commit': '...NTEXT.md',)},)
+```
+
+After the stub was replaced with the real walk (removing only the temporary `return ()` line, a
+diff proven to restore the module to a byte-identical state with
+`git diff --quiet -- src/hayes_verify/demo1a_checkpoint_ancestry.py; echo "EXIT=$?"` printing
+`EXIT=0` once committed), the same command reported `2 passed in 3.24s`.
+
+## 21-06 Task 2 -- the new-module control was RED against a classifier ignoring the artifact patterns
+
+**Context.** With Task 1 committed, Task 2 appended the ten remaining tests to
+`tests/test_demo1a_checkpoint_ancestry.py`. `is_phase_twenty_two_to_twenty_seven_path` was then
+edited by hand, in the working tree only, so its second branch (DEMO-1A namespace path outside the
+pinned union) returned `False` unconditionally instead of consulting
+`is_demo1a_artifact_path`/`pinned_paths` -- leaving only the Phase 22-27 directory pattern branch
+live. This is override 2's proof shape: the edit is undone by hand afterward, confirmed by
+`git diff --quiet -- src/hayes_verify/demo1a_checkpoint_ancestry.py; echo "EXIT=$?"` printing
+`EXIT=0`.
+
+**RED command (2026-09-17):**
+
+```
+./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    tests/test_demo1a_checkpoint_ancestry.py
+```
+
+**RED summary line, verbatim (read from pytest's own output, never from a piped exit code):**
+
+```
+3 failed, 17 passed in 11.12s
+```
+
+**One failing assertion, verbatim (the new-module control named in the plan's own action step):**
+
+```
+    findings = a.pre_ruling_phase_artifact_commits(
+        repository_root=repo,
+        base_commit=base_commit,
+        ruling_commit=ruling_commit,
+        head_commit=ruling_commit,
+    )
+>       assert findings == (
+            {"commit": x_commit, "paths": ("src/hayes_verify/demo1a_applicability.py",)},
+        )
+E       AssertionError: assert () == ({'commit': '...ility.py',)},)
+```
+
+The other two failures in the same run were the parametrized path-classification test's two cases
+that depend on the same disabled branch (`src/hayes_verify/demo1a_applicability.py` and
+`docs/demo1a/new.json`, both expected `True`) -- the same disabled logic, observed failing from a
+second angle. After the classifier was restored by hand, the full module reported
+`20 passed in 13.13s`.

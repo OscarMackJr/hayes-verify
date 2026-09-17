@@ -76,6 +76,7 @@ from hayes_verify.demo1a_adoption_manifest import (
 from hayes_verify.demo1a_git_reader import (
     diff_tree_blobs,
     read_blob_bytes,
+    repository_root_confirmed,
     walk_blobs,
 )
 from hayes_verify.demo1a_readonly_proof import (
@@ -98,26 +99,60 @@ MERGE_BASE_COMMIT: Final[str] = "c10105fd7f86c09882089fe1b98e28a910d6f544"
 BRANCH_MEASUREMENT_COMMIT: Final[str] = "c83f6bbb964e15b1ed2c4342ee23c13bef8158ed"
 
 REPOSITORY_ROOT: Final[Path] = Path(__file__).resolve().parents[2]
-RECORD_PATH: Final[Path] = (
-    REPOSITORY_ROOT / "docs" / "demo1a" / "DEMO_1A_ORIGIN_MAIN_RECONCILIATION.json"
-)
+
+# WR-02: the group rules, the narrative and the judgements directory are the authored inputs a
+# build reads; the record and the markdown are the outputs it writes. Both dicts are resolved from
+# a *given* repository root rather than hardcoded against REPOSITORY_ROOT, so a build's authored
+# text always comes from the same tree as the git objects `build_record` reads through
+# `repository_root_confirmed` -- never one tree's objects paired with another tree's prose.
+AUTHORED_INPUT_RELATIVE_PATHS: Final[dict[str, str]] = {
+    "group_rules": "docs/demo1a/DEMO_1A_POPULATION_GROUPS.json",
+    "narrative": "docs/demo1a/DEMO_1A_RECONCILIATION_NARRATIVE.json",
+    "judgements_dir": "docs/demo1a/judgements",
+}
+DEFAULT_OUTPUT_RELATIVE_PATHS: Final[dict[str, str]] = {
+    "record": "docs/demo1a/DEMO_1A_ORIGIN_MAIN_RECONCILIATION.json",
+    "markdown": "docs/demo1a/DEMO_1A_ORIGIN_MAIN_RECONCILIATION.md",
+}
+
+
+def authored_input_paths(repository_root: Path) -> dict[str, Path]:
+    """The group rules, the narrative and the judgements directory, joined onto the given
+    repository root. Equals the module constants below when `repository_root == REPOSITORY_ROOT`
+    -- every build this repository takes -- because those constants are themselves defined as
+    calls to this function (T-20-120)."""
+    root = Path(repository_root)
+    return {name: root / relative for name, relative in AUTHORED_INPUT_RELATIVE_PATHS.items()}
+
+
+def default_output_paths(repository_root: Path) -> dict[str, Path]:
+    """The record and markdown output paths, joined onto the given repository root. Same
+    drift-proofing as `authored_input_paths`: `main`'s two output defaults are resolved through
+    this function after `--repository-root` is parsed, never through the module constants
+    directly."""
+    root = Path(repository_root)
+    return {name: root / relative for name, relative in DEFAULT_OUTPUT_RELATIVE_PATHS.items()}
+
+
+_AUTHORED_INPUTS_HERE: Final[dict[str, Path]] = authored_input_paths(REPOSITORY_ROOT)
+_DEFAULT_OUTPUTS_HERE: Final[dict[str, Path]] = default_output_paths(REPOSITORY_ROOT)
+
+RECORD_PATH: Final[Path] = _DEFAULT_OUTPUTS_HERE["record"]
 # The rendering Phase 21's contracts review actually reads. Written by the same command that
 # writes the record, from the record's own bytes, so the two cannot be produced at different times
 # from different inputs.
-MARKDOWN_PATH: Final[Path] = (
-    REPOSITORY_ROOT / "docs" / "demo1a" / "DEMO_1A_ORIGIN_MAIN_RECONCILIATION.md"
-)
+MARKDOWN_PATH: Final[Path] = _DEFAULT_OUTPUTS_HERE["markdown"]
 MARKDOWN_RECORD_SOURCE: Final[str] = "docs/demo1a/DEMO_1A_ORIGIN_MAIN_RECONCILIATION.json"
-JUDGEMENTS_DIR: Final[Path] = REPOSITORY_ROOT / "docs" / "demo1a" / "judgements"
-GROUP_RULES_PATH: Final[Path] = (
-    REPOSITORY_ROOT / "docs" / "demo1a" / "DEMO_1A_POPULATION_GROUPS.json"
-)
+JUDGEMENTS_DIR: Final[Path] = _AUTHORED_INPUTS_HERE["judgements_dir"]
+GROUP_RULES_PATH: Final[Path] = _AUTHORED_INPUTS_HERE["group_rules"]
+# Deliberately NOT resolved from `repository_root` (T-20-123): the two JSON schemas are a property
+# of the shipped code, not of the tree being measured, so they stay resolved from this module
+# wherever `repository_root` points. `demo1a_adoption_manifest`'s own schema path follows the same
+# rule, unchanged by this plan.
 SCHEMA_PATH: Final[Path] = (
     REPOSITORY_ROOT / "schemas" / "demo1a_reconciliation_record.schema.json"
 )
-NARRATIVE_PATH: Final[Path] = (
-    REPOSITORY_ROOT / "docs" / "demo1a" / "DEMO_1A_RECONCILIATION_NARRATIVE.json"
-)
+NARRATIVE_PATH: Final[Path] = _AUTHORED_INPUTS_HERE["narrative"]
 
 # The authored blocks this module will read. A slug the narrative carries but this tuple does not
 # declare is refused rather than ignored: an unread block in a tracked narrative file reads to a
@@ -329,6 +364,13 @@ CONSISTENCY_REFUSAL_CODES: Final[tuple[str, ...]] = (
     "REUSE_REQUIRES_IMPORT_REWRITE",
     "REUSE_WITH_SUBPROCESS_IMPORT",
 )
+
+# CR-01, U-01: raised by `build_record` and `write_record` before any git read, when the given
+# `repository_root` is not what `demo1a_git_reader.repository_root_confirmed` reports as git's own
+# toplevel for that path. A caller-supplied root that is not this repository -- or a subdirectory
+# of it, or a `tmp_path` the fixed test `--basetemp` places inside it -- would otherwise produce a
+# record about a tree nobody audited.
+REPOSITORY_ROOT_UNCONFIRMED: Final[str] = "REPOSITORY_ROOT_UNCONFIRMED"
 
 # Case-insensitive claims that a developer ruled, approved or reviewed something. An agent may
 # prepare a recommendation; it may not rule, and it may not record a ruling that was not given
@@ -1236,11 +1278,21 @@ def build_record(
     """Assemble the record. Every mechanical field is derived here; only the technical state is
     read from an authored judgement slice."""
     repository_root = Path(repository_root)
-    judgements_dir = JUDGEMENTS_DIR if judgements_dir is None else Path(judgements_dir)
+    # CR-01, U-01: the confinement check is the first statement, before any tree walk. A root git
+    # does not report as its own toplevel is refused here rather than producing a record about a
+    # tree nobody audited.
+    if not repository_root_confirmed(repository_root=repository_root):
+        raise ReconciliationRefusedError(
+            f"{REPOSITORY_ROOT_UNCONFIRMED}: git does not report {repository_root} as its toplevel"
+        )
+    authored_inputs = authored_input_paths(repository_root)
+    judgements_dir = (
+        authored_inputs["judgements_dir"] if judgements_dir is None else Path(judgements_dir)
+    )
     workspace_root = repository_root if workspace_root is None else Path(workspace_root)
 
     population = enumerate_population(repository_root=repository_root)
-    rules = load_group_rules(GROUP_RULES_PATH)
+    rules = load_group_rules(authored_inputs["group_rules"])
     groups = _group_vocabulary(rules)
     branch_blobs = walk_blobs(BRANCH_MEASUREMENT_COMMIT, repository_root=repository_root)
 
@@ -1324,7 +1376,7 @@ def build_record(
     # RECON-02's three evidence layers, measured against this repository at build time, with the
     # authored limits statement riding alongside them. The two travel together on purpose: a
     # reader who gets the coverage must also get the disclosure of what it does not cover (D20-15).
-    narrative = load_narrative(NARRATIVE_PATH)
+    narrative = load_narrative(authored_inputs["narrative"])
     read_only_proof = build_read_only_proof(
         repository_root=repository_root,
         origin_commit=ORIGIN_MAIN_COMMIT,
@@ -1678,6 +1730,12 @@ def write_record(
     ruling-claim sweep, then an atomic write. A record that fails any check leaves neither the
     output nor its temporary file behind."""
     root = REPOSITORY_ROOT if repository_root is None else Path(repository_root)
+    # CR-01, U-01: the same confinement check as `build_record`, applied after resolving the
+    # writer's own default root, and still before any check or write.
+    if not repository_root_confirmed(repository_root=root):
+        raise ReconciliationRefusedError(
+            f"{REPOSITORY_ROOT_UNCONFIRMED}: git does not report {root} as its toplevel"
+        )
     _check_record(
         record, population=population, blob_maps=pinned_blob_maps(repository_root=root)
     )
@@ -2042,9 +2100,14 @@ def main(argv: list[str] | None = None) -> int:
     repository_root = (
         Path(args.repository_root) if args.repository_root is not None else REPOSITORY_ROOT
     )
-    output_path = Path(args.output) if args.output is not None else RECORD_PATH
+    # WR-02: the two output defaults are resolved from the parsed `repository_root`, not from the
+    # module constants, so `--repository-root` and the output paths always describe one tree.
+    default_outputs = default_output_paths(repository_root)
+    output_path = Path(args.output) if args.output is not None else default_outputs["record"]
     markdown_path = (
-        Path(args.markdown_output) if args.markdown_output is not None else MARKDOWN_PATH
+        Path(args.markdown_output)
+        if args.markdown_output is not None
+        else default_outputs["markdown"]
     )
 
     try:

@@ -47,8 +47,11 @@ already shell out to read-only git.
     2. `GIT_CONFIG_OVERRIDES` -- passed as `-c` before the verb, outranking every configuration
        file, so a `core.fsmonitor` or `core.hooksPath` in a repository or user config cannot make
        an allowlisted read-only verb execute a program.
-    3. `repository_root_confirmed` -- defence in depth behind (1): the child git must agree that
-       its toplevel *is* the root the call was made with.
+    3. `repository_root_confirmed` -- wired into `demo1a_reconciliation`'s `build_record` and
+       `write_record`, which call it before any git read (CR-01, U-01). A root git does not
+       report as its own toplevel is refused with `REPOSITORY_ROOT_UNCONFIRMED`; the gate for
+       this control, in this file, is named below, and the call-site gates are named in
+       `demo1a_reconciliation`'s own docstring.
 
 `ALLOWED_GIT_VERBS` is checked in `_run_git` *before* the argv list is ever constructed -- the same
 ordering both copy sources use -- so an unallowlisted verb never reaches `subprocess.run`.
@@ -77,7 +80,8 @@ is resolved in Python from a tree walk, so no pathspec reaches the argv.
 `::test_the_raw_tree_parser_reads_modes_names_and_object_ids`,
 `::test_the_raw_tree_parser_refuses_a_truncated_buffer`,
 `::test_the_tree_walk_agrees_with_git_ls_tree_at_the_origin_commit`,
-`::test_is_ancestor_distinguishes_true_false_and_error`.
+`::test_is_ancestor_distinguishes_true_false_and_error`,
+`::test_the_repository_root_confinement_check_refuses_a_foreign_root`.
 
 No result is memoized across calls anywhere in this module. `walk_blobs` and `diff_tree_blobs`
 each carry a cache local to one invocation -- a tree object is immutable under its own object id,
@@ -136,6 +140,30 @@ GIT_CONFIG_OVERRIDES: Final[tuple[str, ...]] = (
     "core.sshCommand=false",
     "credential.helper=",
     "protocol.ext.allow=never",
+)
+
+# Every declared capability control paired with the test that gates it, so a control declared in
+# this docstring and wired nowhere -- CR-01's shape -- fails a test instead of surviving a review
+# (CLAUDE.md § Threat models). Each control name must be a real attribute of this module; each
+# gate name must be a real top-level `def` in `tests/test_demo1a_git_reader.py`, checked by `ast`
+# rather than by substring search:
+# `::test_every_declared_capability_control_names_a_gate_that_exists`.
+CAPABILITY_CONTROL_GATES: Final[tuple[tuple[str, str], ...]] = (
+    (
+        "ALLOWED_GIT_ENV_NAMES",
+        "test_the_git_environment_is_rebuilt_from_the_allowlist_not_filtered_from_ambient",
+    ),
+    (
+        "GIT_CONFIG_OVERRIDES",
+        (
+            "test_every_invocation_carries_the_config_overrides_and_disables_optional_locks_before"
+            "_the_verb"
+        ),
+    ),
+    (
+        "repository_root_confirmed",
+        "test_the_repository_root_confinement_check_refuses_a_foreign_root",
+    ),
 )
 
 GIT_SUBPROCESS_TIMEOUT_SECONDS: Final[int] = 30

@@ -5,10 +5,10 @@ milestone_name: DEMO-1A — External Repository Assessment MVP: Build & Certific
 current_phase: 20
 current_phase_name: Read-Only Reconciliation of origin/main
 status: ready_to_plan
-stopped_at: Phase 20 COMPLETE on its scoped delivery. 20-VERIFICATION.md (37cc2b853a) human_needed, 4/4 must-haves verified; the two human items persisted in 20-UAT.md (f7c2451663). UAT item 2 RULED by the developer 2026-09-17 via the orchestrator's own AskUserQuestion, no recommended option (312e811e69): (a) "No: Phase 21 review suffices"; (b) "Keep the widening". UAT item 1 -- substantive correctness of the 289 judgements -- is STILL PENDING by design for Phase 21's blocking contracts review and must not be treated as settled. Next: /gsd-discuss-phase 21 (no 21 CONTEXT.md yet). The historical record of how Phase 20 closed follows, as written before the verifier ran: Gap closure 20-11..20-16 executed under D20-19, each plan independently gated against the tree by the orchestrator. SECURITY, re-audited e20d5ca461: threats_open 0 of 150, verdict SECURED -- T-20-19 closed by 20-11, T-20-38 by 20-12 under developer ruling D20-20 ('widen -- Option A', at a blocking-human checkpoint the executor halted on rather than ruling), T-20-95 and T-20-87 by 20-14. Register measured mechanically by the orchestrator BEFORE the auditor was dispatched, so the auditor's agreement is a reproduction: 150 rows, 137 mitigate / 13 accept, 92 high / 46 medium / 12 low, 0 mitigate rows naming nothing executable, 0 unresolved test citations. VALIDATION, re-run 7f3b69abda: nyquist_compliant TRUE, all five of its own exit conditions met -- threats_open 0; every_row_rationale_problems reaching all 289 rows (observed RED against a planted duplicate first); final_state_counts pinned == its five literals and re-derived from the rows; the five one-liner rows re-cited and the mutation row corrected 16 -> 11; and the map EXECUTED rather than cited (371 passed in 394.60s, 0 failed, all ten test_demo1a_*.py). TRACKING IS NOW WRITTEN BY HAND: RECON-01..04 ticked with derivations, ROADMAP phase line and Progress row 16/16 Complete, plan lines 20-11..20-16 ticked, this progress block updated -- all BEFORE the verifier so its covered digest stays fresh. No state.*, roadmap.*, requirements.* or phase.complete helper was called at any point in this phase. REMAINING: gsd-verifier -> 20-VERIFICATION.md. Still unruled by the developer: whether the 289 agent-authored judgements need a Phase 20 checkpoint:human-verify (never auto-approvable), and whether D20-20's widening cost is the right trade on reflection (20-12-SUMMARY.md coverage item D7).
+stopped_at: Phase 20 COMPLETE on its scoped delivery. 20-VERIFICATION.md (37cc2b853a) human_needed, 4/4 must-haves verified; the two human items persisted in 20-UAT.md (f7c2451663). UAT item 2 RULED by the developer 2026-09-17 via the orchestrator's own AskUserQuestion, no recommended option (312e811e69): (a) "No: Phase 21 review suffices"; (b) "Keep the widening". UAT item 1 -- substantive correctness of the 289 judgements -- is STILL PENDING by design for Phase 21's blocking contracts review and must not be treated as settled. Phase 21 context gathered 2026-09-17 (aeef11d088): 16 decisions D21-01..D21-16, all selected by the developer via the orchestrator's own AskUserQuestion. Next: /gsd-plan-phase 21. The historical record of how Phase 20 closed follows, as written before the verifier ran: Gap closure 20-11..20-16 executed under D20-19, each plan independently gated against the tree by the orchestrator. SECURITY, re-audited e20d5ca461: threats_open 0 of 150, verdict SECURED -- T-20-19 closed by 20-11, T-20-38 by 20-12 under developer ruling D20-20 ('widen -- Option A', at a blocking-human checkpoint the executor halted on rather than ruling), T-20-95 and T-20-87 by 20-14. Register measured mechanically by the orchestrator BEFORE the auditor was dispatched, so the auditor's agreement is a reproduction: 150 rows, 137 mitigate / 13 accept, 92 high / 46 medium / 12 low, 0 mitigate rows naming nothing executable, 0 unresolved test citations. VALIDATION, re-run 7f3b69abda: nyquist_compliant TRUE, all five of its own exit conditions met -- threats_open 0; every_row_rationale_problems reaching all 289 rows (observed RED against a planted duplicate first); final_state_counts pinned == its five literals and re-derived from the rows; the five one-liner rows re-cited and the mutation row corrected 16 -> 11; and the map EXECUTED rather than cited (371 passed in 394.60s, 0 failed, all ten test_demo1a_*.py). TRACKING IS NOW WRITTEN BY HAND: RECON-01..04 ticked with derivations, ROADMAP phase line and Progress row 16/16 Complete, plan lines 20-11..20-16 ticked, this progress block updated -- all BEFORE the verifier so its covered digest stays fresh. No state.*, roadmap.*, requirements.* or phase.complete helper was called at any point in this phase. REMAINING: gsd-verifier -> 20-VERIFICATION.md. Still unruled by the developer: whether the 289 agent-authored judgements need a Phase 20 checkpoint:human-verify (never auto-approvable), and whether D20-20's widening cost is the right trade on reflection (20-12-SUMMARY.md coverage item D7).
 last_updated: "2026-09-17T00:00:00.000Z"
 last_activity: 2026-09-17
-last_activity_desc: Phase 20 verified human_needed 4/4; developer ruled UAT item 2 (a)+(b); item 1 pending for Phase 21; stale resume carriers retired
+last_activity_desc: Phase 21 context gathered (D21-01..D21-16); next /gsd-plan-phase 21
 state_head: 4e3a22244f85ea7d2e035c53904ae3975acca2cb
 progress:
   total_phases: 8
@@ -47,7 +47,7 @@ developer names the target, its SHA and owner approval and issues a single-use a
 Phase: 20 (Read-Only Reconciliation of origin/main) — COMPLETE on scoped delivery (2026-09-17 record)
 Plan: 16 of 16 executed (20-01..20-16), each gated by the orchestrator
 Status: Verified human_needed, 4/4 (37cc2b853a); threats_open 0 of 150 (e20d5ca461); nyquist_compliant true (7f3b69abda); ROADMAP/REQUIREMENTS ticked by hand before the verifier (5f77d87c84). 20-UAT.md: item 2 (a) and (b) ruled by the developer 2026-09-17 (312e811e69); item 1, the 289 judgements' substantive correctness, pending for Phase 21's blocking contracts review.
-Next: Phase 21 (Contracts & the Contracts Review Gate) -- /gsd-discuss-phase 21.
+Next: Phase 21 (Contracts & the Contracts Review Gate) -- context gathered 2026-09-17 (21-CONTEXT.md, aeef11d088); run /gsd-plan-phase 21.
 
 *Phase 20 position record written at the end of waves 1-10, retained below as written (superseded by the lines above):*
 
@@ -752,7 +752,9 @@ and the Phase 20 `.continue-here.md` stale -- both written at `c777337df4` while
 every remaining task they named since done. The developer selected "1, then 2, then 3": (1) UAT item 2
 ruled and recorded verbatim in `20-UAT.md` (`312e811e69`); (2) both stale carriers removed and this file's
 position record corrected by hand -- no state.*, roadmap.* or phase.complete helper called, progress block
-untouched (still correct at 1 of 8 phases); (3) proceed to `/gsd-discuss-phase 21`. Not touched: the
+untouched (still correct at 1 of 8 phases); (3) `/gsd-discuss-phase 21` run: all four gray areas discussed,
+16 decisions captured in `21-CONTEXT.md` with option sets in `21-DISCUSSION-LOG.md` (`aeef11d088`); the
+`state.record-session` step was done by hand instead. Resume file: `.planning/phases/21-contracts-the-contracts-review-gate/21-CONTEXT.md`. Not touched: the
 older Phase 15 and Phase 19 `.continue-here.md` carriers, which are also stale and remain for a
 separate decision.
 
@@ -1284,7 +1286,7 @@ Resume file: None
 
 ## Operator Next Steps
 
-- 2026-09-17: Phase 20 complete on scoped delivery; run `/gsd-discuss-phase 21`. 20-UAT.md item 1 (the
+- 2026-09-17: Phase 21 context gathered; run `/gsd-plan-phase 21`. (Phase 20 complete on scoped delivery.) 20-UAT.md item 1 (the
   289 judgements) must be put to the developer at Phase 21's blocking contracts review.
 - v2.1 roadmap created 2026-09-03: 5 phases (10-14), 15/15 requirements mapped, no orphans.
   Run `/gsd:plan-phase 10` to begin.

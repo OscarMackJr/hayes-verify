@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hayes-verify.local/schemas/demo1a_target_contract.schema.json",
+  "title": "DEMO-1A target contract (CONTRACT-01)",
+  "description": "Repository identity is the commit SHA alone: no ref, branch, tag or other movable-identity field exists anywhere in this shape. The contract admits fixture repositories only in v4.0 -- authority_domain is pinned DEMO_1A_FIXTURES_ONLY and repository.repository_kind is pinned FIXTURE_REPOSITORY, so a live repository kind is a contract change for a later phase's own review, not a value this schema admits.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "contract_kind", "authority_domain", "target_id", "repository"],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "contract_kind": { "const": "DEMO1A_TARGET_CONTRACT" },
+    "authority_domain": { "const": "DEMO_1A_FIXTURES_ONLY" },
+    "target_id": { "$ref": "demo1a_contract_defs.schema.json#/$defs/target_id" },
+    "repository": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repository_kind", "repository_name", "commit_sha"],
+      "properties": {
+        "repository_kind": { "const": "FIXTURE_REPOSITORY" },
+        "repository_name": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,99}$"
+        },
+        "commit_sha": { "$ref": "demo1a_contract_defs.schema.json#/$defs/commit_sha" }
+      }
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "authority_domain": "DEMO_1A_FIXTURES_ONLY",
+  "contract_kind": "DEMO1A_TARGET_CONTRACT",
+  "repository": {
+    "commit_sha": "0123456789abcdef0123456789abcdef01234567",
+    "repository_kind": "FIXTURE_REPOSITORY",
+    "repository_name": "demo1a-fixture-repository"
+  },
+  "schema_version": "1.0.0",
+  "target_id": "TARGET-demo1a-fixture"
+}

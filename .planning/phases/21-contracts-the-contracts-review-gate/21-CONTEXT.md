@@ -276,3 +276,26 @@ None. The discussion stayed within phase scope.
 
 *Phase: 21-contracts-the-contracts-review-gate*
 *Context gathered: 2026-09-17*
+
+---
+
+## Amendment 2026-09-17 (plan-phase research follow-up)
+
+*Appended by the `/gsd-plan-phase 21` orchestrator. Both answers below were selected by the developer
+on 2026-09-17 through the orchestrator's own `AskUserQuestion` in the main session. No subagent
+relayed any question or answer. The text above this section is unchanged.*
+
+- **D21-16a (amends D21-16's test citation).** Research (21-RESEARCH.md § Open Questions 1) measured
+  that `tests/test_aa4_launcher_purity.py::test_no_key_material_in_repository` sweeps only the fixed
+  13-file Phase-1 tuple `PHASE_FILES_OWNED` (`tests/test_aa4_launcher_purity.py:303-318`) and cannot
+  reach a new directory. Asked which sweep D21-16's coverage test binds to, the developer selected:
+  "Repo-wide sweep (Recommended)". The D21-16 coverage test therefore binds to
+  `tests/test_aa4_suite_credential_sweep.py::test_no_real_credential_or_key_material_in_the_repository`.
+  The Phase-1 test and its `PHASE_FILES_OWNED` tuple are not edited.
+- **D21-05a (canonical JSON).** Two in-repo serializers disagree:
+  `aa4_run_record_sink.serialize_record` (`indent=2, sort_keys=True`) and
+  `demo1a_reconciliation.write_record` (`sort_keys=False`). Asked how D21-05's single canonicalisation
+  is settled, the developer selected: "Decision-record item (Recommended)". The choice becomes an item
+  in the contracts decision record (CONTRACT-04), with both alternatives, their measured facts and one
+  agent-labelled recommendation (`sort_keys=True`). The contracts are drafted against that
+  recommendation, and it is ruled at the Phase 21 checkpoint (D21-11 applies to a rejection).

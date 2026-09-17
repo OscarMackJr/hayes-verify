@@ -30,20 +30,69 @@ answer.
 
 ### Read-Only Reconciliation of origin/main — start rulings Q7, Q8
 
-- [ ] **RECON-01**: A written reconciliation classifies every charter-relevant `origin/main` (`ee9aa25545`)
+- [x] **RECON-01**: A written reconciliation classifies every charter-relevant `origin/main` (`ee9aa25545`)
       artifact as reuse, adapt, reference-only, not-relevant or blocked-pending-authority, citing the commit,
       path and blob it read. The artifacts are: the WS1-WS10 onboarding modules, their tests and schemas, the
       evaluator registry and families, `aa4_live_evaluator.py`, and the AA4 authority records.
       *Amended 2026-09-15 (Phase 20 discuss-phase, D20-05 and D20-06): five states, not four.
       `blocked-pending-authority` is derived, never judged, and overrides reuse and adapt.*
-- [ ] **RECON-02**: A named check proves the reconciliation read committed objects only. No merge, checkout,
+      *Met 2026-09-16 (Phase 20). Derivation: `docs/demo1a/DEMO_1A_ORIGIN_MAIN_RECONCILIATION.json` records
+      `judged_count` 289 of `population_count` 289, `status` COMPLETE, 0 unjudged, across all five states
+      (`reuse` 0, `adapt` 41, `reference-only` 225, `not-relevant` 11, `blocked-pending-authority` 12).
+      Enforced by `test_the_population_is_the_pinned_net_diff`,
+      `test_the_committed_record_is_complete_with_every_population_path_judged` with non-vacuity
+      `test_the_completion_check_fires_on_a_removed_judgement`, `test_every_citation_resolves_to_its_recorded_blob`,
+      `test_every_judgement_cites_its_own_origin_blob`, `test_the_final_state_counts_are_the_pinned_measurement`
+      (pinned `==` literals and re-derived from the rows by `_final_state_tally`), and — since plan 20-14 —
+      `every_row_rationale_problems`, which reaches all 289 judged rows with no group filter and was observed
+      RED against a planted duplicate and a planted short rationale before being trusted.
+      **Not claimed:** that the 289 judgements are substantively right. The record carries
+      `judgement_review_state: AGENT_AUTHORED_NOT_REVIEWED_BY_DEVELOPER`; Phase 21's blocking contracts review
+      is where that is settled.*
+- [x] **RECON-02**: A named check proves the reconciliation read committed objects only. No merge, checkout,
       fetch, cherry-pick or push occurred, and this branch's history contains no `origin/main`-only commit.
-- [ ] **RECON-03**: Anything adopted from `origin/main` lands as new files on this branch, carrying source
+      *Met 2026-09-16 (Phase 20). Derivation: three independent read-only evidence layers in
+      `tests/test_demo1a_readonly_proof.py`, each with an observed RED control —
+      `test_the_merge_base_with_origin_main_is_still_the_pinned_commit`,
+      `test_no_origin_main_only_commit_is_reachable_from_head`,
+      `test_the_strong_layer_holds_on_a_throwaway_baseline_and_goes_red_on_an_origin_merge`,
+      `test_the_origin_main_ref_and_its_newest_reflog_entry_are_still_the_pinned_fetch` with
+      `test_the_ref_layer_goes_red_when_the_ref_moves`,
+      `test_no_head_reflog_entry_names_origin_main_or_an_origin_only_commit`, and
+      `test_the_moderate_layer_goes_red_on_a_checkout_of_an_origin_only_commit`. The reader's verb allowlist is
+      pinned `==` `{cat-file, rev-parse, for-each-ref, merge-base}` (D20-17), measured at exactly four after all
+      sixteen plans, and since plan 20-13 `repository_root_confirmed` is called by `build_record` and
+      `write_record` before any git read, with `test_every_declared_capability_control_names_a_gate_that_exists`
+      failing if a declared control is ever left unwired again. `refs/remotes/origin/main` is unmoved at
+      `ee9aa255451591e1e64c611b2ffbcb6e60e43ede`. The record states the five cases these layers cannot prove.*
+- [x] **RECON-03**: Anything adopted from `origin/main` lands as new files on this branch, carrying source
       provenance (commit, path, blob) and its own test. `origin/main`'s 46/34 capability figures, measured against
       the `CANDIDATE_FROZEN` v1.10 registry, are recorded as non-authoritative, beside DEMO-0's 0 of 80 and never
       as a correction of it.
-- [ ] **RECON-04**: The reconciliation record discloses DEMO-0's single-branch scope limitation. A check proves
+      *Met 2026-09-16 (Phase 20), vacuously on the adoption limb and substantively on the provenance gate.
+      Derivation: `docs/demo1a/DEMO_1A_ADOPTION_MANIFEST.json` holds 0 entries — nothing was adopted — and the
+      gate that would govern an adoption is nonetheless shipped and enforcing:
+      `test_the_adoption_set_is_empty_and_stays_empty`, `test_a_planted_adoption_with_a_wrong_blob_is_refused`,
+      `test_an_unregistered_adoption_header_is_refused`, `test_a_code_adoption_without_a_header_is_refused`. Since
+      plan 20-12, under developer ruling D20-20, the unregistered-byte-copy scan reaches
+      `src/hayes_verify/*.py`, `tests/test_*.py` and `schemas/*.json` as well as the four `demo1a_` globs — 158
+      additional files, 4,171,765 bytes, zero hits — while every population path is exempted from ever being
+      hashed, proven by `test_the_byte_copy_scan_never_reaches_a_population_path`, which records call lengths
+      rather than merely checking for an empty result. The 46/34 figures are carried by
+      `tests/test_demo1a_capability_figures.py`'s statement and premise checks, recorded beside DEMO-0's 0 of 80
+      and never as a correction of it.*
+- [x] **RECON-04**: The reconciliation record discloses DEMO-0's single-branch scope limitation. A check proves
       every committed DEMO-0 artifact under `generated/demo/` and `docs/demo/` is byte-unchanged.
+      *Met 2026-09-16 (Phase 20). Derivation: `tests/test_demo1a_demo0_byte_unchanged.py` pins the tracked DEMO-0
+      artifact set at exactly ten paths (`test_the_tracked_demo0_artifact_set_is_exactly_the_ten_pinned_paths`)
+      and proves each byte-unchanged against the `v3.0` tag and its literal blob id
+      (`test_every_demo0_artifact_is_byte_unchanged_against_v3_0_and_its_literal_blob`,
+      `test_the_v3_0_tag_still_names_the_pinned_commit`), with two negative controls that fire —
+      `test_a_one_byte_change_to_a_demo0_artifact_is_detected` and
+      `test_a_line_ending_only_change_is_detected_by_the_carriage_return_pin`. The disclosure itself is guarded by
+      `test_the_scope_limitation_describes_this_branch_only_and_reopens_nothing` with
+      `test_the_disclosure_guard_fires_on_an_injected_reopening`, so the record cannot silently re-open DEMO-0's
+      accepted BLOCKED state while disclosing its scope.*
 
 ### Contracts and the Contracts Review Gate — start rulings Q4, Q12
 
@@ -215,10 +264,10 @@ tempting to cross:
 
 | Requirement | Phase | Status |
 |---|---|---|
-| RECON-01 | Phase 20 | Pending |
-| RECON-02 | Phase 20 | Pending |
-| RECON-03 | Phase 20 | Pending |
-| RECON-04 | Phase 20 | Pending |
+| RECON-01 | Phase 20 | Complete |
+| RECON-02 | Phase 20 | Complete |
+| RECON-03 | Phase 20 | Complete |
+| RECON-04 | Phase 20 | Complete |
 | CONTRACT-01 | Phase 21 | Pending |
 | CONTRACT-02 | Phase 21 | Pending |
 | CONTRACT-03 | Phase 21 | Pending |

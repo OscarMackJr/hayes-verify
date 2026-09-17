@@ -119,7 +119,7 @@ Governing charter and rulings: `.planning/v4.0-MILESTONE-START-RULINGS.md`; requ
 `addopts = "--basetemp=.pytest-temp"` is a fixed path shared across sessions — so plans within a
 phase execute in sequential waves, never parallel, the same discipline Phases 15–19 used.
 
-- [ ] **Phase 20: Read-Only Reconciliation of origin/main** - Every charter-relevant `origin/main`
+- [x] **Phase 20: Read-Only Reconciliation of origin/main** - Every charter-relevant `origin/main`
   artifact is classified for reuse against the DEMO-1 charter by reading committed objects only,
   before any DEMO-1A contract is frozen
 - [ ] **Phase 21: Contracts & the Contracts Review Gate** - The target, profile and
@@ -1030,27 +1030,27 @@ Plans:
 
 **Wave 11** *(blocked on Wave 10 completion)*
 
-- [ ] 20-11-PLAN.md -- Close T-20-19 (high, blocking) and CR-02 by widening `ruling_claim_hits` to the three authored narrative statements, and bring the register row level with the check (wave 11)
+- [x] 20-11-PLAN.md -- Close T-20-19 (high, blocking) and CR-02 by widening `ruling_claim_hits` to the three authored narrative statements, and bring the register row level with the check (wave 11)
 
 **Wave 12** *(blocked on Wave 11 completion)*
 
-- [ ] 20-12-PLAN.md -- Close T-20-38 (high, blocking) and WR-04 by widening the adoption byte-copy scan beyond the four `demo1a_` globs, exempting the population paths carrying protected untracked twins; opens with a blocking human decision checkpoint (wave 12)
+- [x] 20-12-PLAN.md -- Close T-20-38 (high, blocking) and WR-04 by widening the adoption byte-copy scan beyond the four `demo1a_` globs, exempting the population paths carrying protected untracked twins; opens with a blocking human decision checkpoint (wave 12)
 
 **Wave 13** *(blocked on Wave 12 completion)*
 
-- [ ] 20-13-PLAN.md -- Close CR-01 by wiring `repository_root_confirmed` up rather than documenting it away, and register the caller-supplied repository root U-01, with WR-02 and IN-05 (wave 13)
+- [x] 20-13-PLAN.md -- Close CR-01 by wiring `repository_root_confirmed` up rather than documenting it away, and register the caller-supplied repository root U-01, with WR-02 and IN-05 (wave 13)
 
 **Wave 14** *(blocked on Wave 13 completion)*
 
-- [ ] 20-14-PLAN.md -- Close the 140-row sampling hole with one individuality check reaching all 289 rows -- T-20-95 and T-20-87 -- and pin `final_state_counts` to literals, F-7 (wave 14)
+- [x] 20-14-PLAN.md -- Close the 140-row sampling hole with one individuality check reaching all 289 rows -- T-20-95 and T-20-87 -- and pin `final_state_counts` to literals, F-7 (wave 14)
 
 **Wave 15** *(blocked on Wave 14 completion)*
 
-- [ ] 20-15-PLAN.md -- Register and close the two unregistered fail-opens U-02 and U-03 as refusals rather than pins, with WR-05, WR-06 and IN-08 (wave 15)
+- [x] 20-15-PLAN.md -- Register and close the two unregistered fail-opens U-02 and U-03 as refusals rather than pins, with WR-05, WR-06 and IN-08 (wave 15)
 
 **Wave 16** *(blocked on Wave 15 completion)*
 
-- [ ] 20-16-PLAN.md -- Correct every claim that outran its control: the 16-vs-11 mutation overclaim T-20-13/F-3, T-20-24's stale citation at its source, and the five map rows citing an unrunnable one-liner, F-2 and F-5, with IN-01 and IN-06 (wave 16)
+- [x] 20-16-PLAN.md -- Correct every claim that outran its control: the 16-vs-11 mutation overclaim T-20-13/F-3, T-20-24's stale citation at its source, and the five map rows citing an unrunnable one-liner, F-2 and F-5, with IN-01 and IN-06 (wave 16)
 
 ### Phase 21: Contracts & the Contracts Review Gate
 **Goal**: The target-contract, supported-control-profile and assessment-package schemas -- including
@@ -1243,7 +1243,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 17. Execution Path & External Target Reconciliation | v3.0 | 6/6 | Complete | 2026-09-12 |
 | 18. AA4 Reuse & Runtime Gap Classification | v3.0 | 9/9 | Complete | 2026-09-13 |
 | 19. Outputs, Tooling Guarantees & the Terminal Gate | v3.0 | 13/13 | Complete | 2026-09-15 |
-| 20. Read-Only Reconciliation of origin/main | v4.0 | 10/16 | In progress | - |
+| 20. Read-Only Reconciliation of origin/main | v4.0 | 16/16 | Complete | 2026-09-16 |
 | 21. Contracts & the Contracts Review Gate | v4.0 | 0/TBD | Not started | - |
 | 22. EMS Classification & Applicability Resolution | v4.0 | 0/TBD | Not started | - |
 | 23. Supported-Control Profile & Its Approval Gate | v4.0 | 0/TBD | Not started | - |

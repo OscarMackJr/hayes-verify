@@ -4,18 +4,24 @@ milestone: v4.0
 milestone_name: DEMO-1A — External Repository Assessment MVP: Build & Certification
 current_phase: 20
 current_phase_name: Read-Only Reconciliation of origin/main
-status: executing
-stopped_at: Phase 20 EXECUTED; Close sequence: code review, secure-phase and validate-phase are DONE and committed (6145113c2e, 0db81edc2c, f0c5eeb034). Phase is SECURITY BLOCKED: threats_open 2 of 98, both high -- T-20-19 (ruling-claim sweep reaches judgement text only; the three top-level narrative statements are unswept) and T-20-38 (adoption byte-copy scan confined to four demo1a_ globs while the row's component is unqualified). Both reproduced independently by the orchestrator. Code review: 2 critical (CR-01 repository_root_confirmed declared but never called; CR-02 the same sweep gap), 7 warning, 8 info. Validation: PARTIAL -- validated + nyquist_compliant false; 140 of 289 rows (48.4%) reached by no authoring-quality assertion, measured twice independently. Mutation ledger is 11 genuine kills of 16 declared. One pattern under nearly all of it: the claims are wider than the controls; zero mitigate rows name nothing executable. DEVELOPER RULING 2026-09-16 via the orchestrator's own AskUserQuestion, option 'Gap-closure plan: widen and narrow (Recommended)': widen where cheap and high-value (the all-289 individuality check, final_state_counts pinned to literals), narrow where widening is not warranted (T-20-38's scan, CR-01's docstring), then re-run secure-phase to threats_open 0. NOTHING IS TICKED: RECON-01..04 Pending, ROADMAP phase line unticked, verifier unrun.
+status: awaiting_verification
+stopped_at: Phase 20 EXECUTED at 16 of 16 plans and CLOSED on the audit dimensions; the goal verifier has NOT yet run. Gap closure 20-11..20-16 executed under D20-19, each plan independently gated against the tree by the orchestrator. SECURITY, re-audited e20d5ca461: threats_open 0 of 150, verdict SECURED -- T-20-19 closed by 20-11, T-20-38 by 20-12 under developer ruling D20-20 ('widen -- Option A', at a blocking-human checkpoint the executor halted on rather than ruling), T-20-95 and T-20-87 by 20-14. Register measured mechanically by the orchestrator BEFORE the auditor was dispatched, so the auditor's agreement is a reproduction: 150 rows, 137 mitigate / 13 accept, 92 high / 46 medium / 12 low, 0 mitigate rows naming nothing executable, 0 unresolved test citations. VALIDATION, re-run 7f3b69abda: nyquist_compliant TRUE, all five of its own exit conditions met -- threats_open 0; every_row_rationale_problems reaching all 289 rows (observed RED against a planted duplicate first); final_state_counts pinned == its five literals and re-derived from the rows; the five one-liner rows re-cited and the mutation row corrected 16 -> 11; and the map EXECUTED rather than cited (371 passed in 394.60s, 0 failed, all ten test_demo1a_*.py). TRACKING IS NOW WRITTEN BY HAND: RECON-01..04 ticked with derivations, ROADMAP phase line and Progress row 16/16 Complete, plan lines 20-11..20-16 ticked, this progress block updated -- all BEFORE the verifier so its covered digest stays fresh. No state.*, roadmap.*, requirements.* or phase.complete helper was called at any point in this phase. REMAINING: gsd-verifier -> 20-VERIFICATION.md. Still unruled by the developer: whether the 289 agent-authored judgements need a Phase 20 checkpoint:human-verify (never auto-approvable), and whether D20-20's widening cost is the right trade on reflection (20-12-SUMMARY.md coverage item D7).
 last_updated: "2026-09-16T00:00:00.000Z"
 last_activity: 2026-09-16
-last_activity_desc: Phase 20 audits complete (review + security + validation); SECURITY BLOCKED at threats_open 2; gap-closure plan authorized
+last_activity_desc: Phase 20 gap closure complete (20-11..20-16); threats_open 0 of 150, nyquist_compliant true; tracking ticked by hand; verifier not yet run
 state_head: 4e3a22244f85ea7d2e035c53904ae3975acca2cb
 progress:
   total_phases: 8
-  completed_phases: 0
-  total_plans: 10
-  completed_plans: 10
-  percent: 0
+  completed_phases: 1
+  total_plans: 16
+  completed_plans: 16
+  percent: 13
+# Progress block derived by hand from the ROADMAP Progress table, which is the authority.
+# v4.0 phases: 20 Complete (16/16), 21-27 Not started -> completed_phases 1 of 8.
+# total_plans/completed_plans count the only phase whose plans are enumerated; 21-27 read 0/TBD.
+# percent: 1 of 8 = 12.5, recorded as 13 (nearest integer). No SDK helper computed any of this --
+# state.planned-phase set total_phases to 1 earlier in this phase and a state.* helper re-corrupted
+# this file at 84aadea10b, so every value here is hand-derived and diffed against git show HEAD:.
 ---
 
 # Project State

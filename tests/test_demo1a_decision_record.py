@@ -17,6 +17,7 @@ Reproduction:
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 from typing import Final, NamedTuple
@@ -30,6 +31,20 @@ RECORD_PATH: Final[Path] = (
     / "phases"
     / "21-contracts-the-contracts-review-gate"
     / "21-DECISION-RECORD.md"
+)
+RECONCILIATION_PATH: Final[Path] = (
+    REPO_ROOT / "docs" / "demo1a" / "DEMO_1A_ORIGIN_MAIN_RECONCILIATION.json"
+)
+
+# The seven items, pinned in order (id, title) -- the exact text the plan's <objective> names.
+_PINNED_ITEMS: Final[tuple[tuple[str, str], ...]] = (
+    ("D1", "EMS commit pin"),
+    ("D2", "Fixture source marker"),
+    ("D3", "Volatile-field allowlist"),
+    ("D4", "Golden and ignored package locations, with sweep coverage"),
+    ("D5", "Frozen Wave 2D contracts/ bundle reference"),
+    ("D6", "origin/main reuse for the contracts"),
+    ("D7", "Canonical JSON form"),
 )
 
 
@@ -57,11 +72,15 @@ _RECOMMENDATION_ID: Final[re.Pattern[str]] = re.compile(
 )
 _FACT_LINE: Final[re.Pattern[str]] = re.compile(r"^- .+$", re.MULTILINE)
 # Anchored ($) form -- used per single already-extracted fact line, never against a multi-line
-# subsection (an unanchored `$` there would only ever match the true end of the whole span).
-_FACT_SOURCE_TAG: Final[re.Pattern[str]] = re.compile(r"\[(?:measured|cited): [^\]]+\]\s*$")
+# subsection (an unanchored `$` there would only ever match the true end of the whole span). `.+`
+# rather than `[^\]]+` is deliberate: a fact citing a JSON pointer such as `rows[].outcome...`
+# carries its own inner `[]`, so the source-tag body cannot be excluded-bracket-class scoped --
+# greedy `.` backtracks to the *last* `]` on the line, which is the true close of the tag.
+_FACT_SOURCE_TAG: Final[re.Pattern[str]] = re.compile(r"\[(?:measured|cited): .+\]\s*$")
 # Unanchored form -- used to strip exactly one source tag out of a multi-line subsection when
-# building an injected negative-control variant.
-_FACT_SOURCE_TAG_ANY: Final[re.Pattern[str]] = re.compile(r"\s*\[(?:measured|cited): [^\]]+\]")
+# building an injected negative-control variant. Matches the same way, but only the first tag on
+# the (possibly multi-line) subsection text, hence non-greedy up to the first newline-free close.
+_FACT_SOURCE_TAG_ANY: Final[re.Pattern[str]] = re.compile(r"\s*\[(?:measured|cited): [^\n]+?\]")
 
 
 def _subsection_spans(block: str) -> dict[str, tuple[int, int]]:
@@ -324,3 +343,60 @@ def test_the_canonical_json_item_names_both_in_repository_serializers() -> None:
     assert "serialize_record" in d7.block
     assert "demo1a_reconciliation" in d7.block
     assert "write_record" in d7.block
+
+
+def test_the_decision_record_carries_exactly_the_seven_pinned_items_in_order() -> None:
+    assert tuple((item.id, item.title) for item in _items()) == _PINNED_ITEMS
+
+
+def _reconciliation_rows() -> tuple[dict, ...]:
+    data = json.loads(RECONCILIATION_PATH.read_text(encoding="utf-8"))
+    return tuple(data["rows"])
+
+
+def _paths_with_final_state(state: str) -> tuple[str, ...]:
+    return tuple(
+        sorted(
+            row["path"] for row in _reconciliation_rows() if row["outcome"]["final_state"] == state
+        )
+    )
+
+
+_TABLE_ROW: Final[re.Pattern[str]] = re.compile(r"^\|\s*`([^`]+)`\s*\|", re.MULTILINE)
+_INELIGIBLE_ROW: Final[re.Pattern[str]] = re.compile(r"^-\s*`([^`]+)`\s*$", re.MULTILINE)
+
+
+def test_no_blocked_pending_authority_row_is_proposed_for_adoption() -> None:
+    blocked = _paths_with_final_state("blocked-pending-authority")
+    assert len(blocked) == 12
+    items_by_id = {item.id: item for item in _items()}
+    d6 = items_by_id["D6"]
+    for alternative_text in d6.alternatives.values():
+        for path in blocked:
+            assert path not in alternative_text
+    for line in d6.recommendations:
+        for path in blocked:
+            assert path not in line
+    ineligible_content = d6.extra.get("Ineligible (blocked-pending-authority, D21-15)", "")
+    ineligible_paths = tuple(sorted(_INELIGIBLE_ROW.findall(ineligible_content)))
+    assert ineligible_paths == blocked
+
+
+def test_every_adapt_row_is_accounted_for_in_the_reuse_item() -> None:
+    adapt = _paths_with_final_state("adapt")
+    assert len(adapt) == 41
+    items_by_id = {item.id: item for item in _items()}
+    d6 = items_by_id["D6"]
+    table_paths = tuple(sorted(_TABLE_ROW.findall(d6.block)))
+    assert table_paths == adapt
+
+
+def test_the_golden_location_item_cites_the_sweep_coverage_tests() -> None:
+    items_by_id = {item.id: item for item in _items()}
+    d4 = items_by_id["D4"]
+    for name in (
+        "test_every_golden_package_file_is_on_the_credential_sweep_surface",
+        "test_a_marker_planted_in_the_golden_directory_fails_the_repository_wide_sweep",
+        "test_a_marker_under_the_ignored_run_root_is_off_the_sweep_surface",
+    ):
+        assert name in d4.block

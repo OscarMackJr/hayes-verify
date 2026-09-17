@@ -100,10 +100,12 @@ _PINNED_RESEARCH_OFFENDING_LINES: Final[tuple[int, ...]] = (
 _THIS_FILE_ENTRY: Final[str] = Path(__file__).resolve().relative_to(REPO_ROOT).as_posix()
 _BYTE_SCAN_EXCLUSIONS: Final[frozenset[str]] = frozenset({_THIS_FILE_ENTRY})
 
-# The ten plans this phase was planned with. Declared independently of the glob, so a plan that
-# stopped being reached by the scanner is visible rather than silently absent from both sides.
+# The sixteen plans this phase now covers: the ten it was planned with (20-01..20-10) plus the
+# six gap-closure plans 20-11..20-16 D20-19 authorised. Declared independently of the glob, so a
+# plan that stopped being reached by the scanner is visible rather than silently absent from both
+# sides (T-20-147).
 _EXPECTED_PLAN_FILES: Final[tuple[str, ...]] = tuple(
-    f"20-{number:02d}-PLAN.md" for number in range(1, 11)
+    f"20-{number:02d}-PLAN.md" for number in range(1, 17)
 )
 
 
@@ -168,8 +170,8 @@ def test_no_phase_twenty_document_or_test_invokes_a_bare_python() -> None:
 
 
 def test_every_phase_twenty_plan_is_reached_by_the_scanner() -> None:
-    """The scan surface must actually contain the ten plans. A glob that silently stopped matching
-    would make the gate above pass while checking nothing that matters."""
+    """The scan surface must actually contain all sixteen plans (20-01..20-16). A glob that
+    silently stopped matching would make the gate above pass while checking nothing that matters."""
     reached = {path.name for path in _scanned_paths()}
     missing = [name for name in _EXPECTED_PLAN_FILES if name not in reached]
     assert missing == [], f"plans not reached by the scanner: {missing}"

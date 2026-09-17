@@ -51,3 +51,60 @@ tests/test_lint_line_length_regression.py` reporting no failed. The measured res
 7 passed`, for the pre-existing, out-of-scope reason above (CLAUDE.md § Environment invariants,
 override 13 "measurement wins" -- the measured value is recorded here and in the plan 21-01
 SUMMARY rather than silently tuned toward the expected pass).
+
+## Plan 21-09 Task 2 -- `test_demo1a_adoption_manifest.py`'s `[None]` parametrize case failed
+inside the plan-end full sweep, but passes clean in isolation; unrelated to this plan
+
+**Discovered:** 2026-09-17, while running override 6's mandatory plan-end regression
+(`./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_*.py`)
+after Task 2's own commit-eligible edits (`tests/test_demo1a_checkpoint_ancestry.py`), per
+21-09-PLAN.md Task 2's own action step.
+
+**Measured failure, from the full-sweep run (554.84s):**
+
+```
+FAILED tests/test_demo1a_adoption_manifest.py::test_an_adoption_of_a_source_not_classified_reusable_is_refused[None]
+AssertionError: assert ['ADOPTION_TE...IED_REUSABLE'] == ['SOURCE_NOT_...IED_REUSABLE']
+  At index 0 diff: 'ADOPTION_TEST_NOT_DEFINED' != 'SOURCE_NOT_CLASSIFIED_REUSABLE'
+  Left contains 2 more items, first extra item: 'DESTINATION_MISSING'
+1 failed, 619 passed in 554.84s (0:09:14)
+```
+
+**Proven not caused by this plan, and not reproducible in isolation.** Re-running the same file
+alone, immediately after, with nothing else changed:
+
+```
+./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_adoption_manifest.py
+35 passed in 39.04s
+```
+
+Every test in that file, including the exact same `[None]` parametrize case, passes when the file
+runs by itself. This is an order-dependent, cross-test-isolation defect inside a closed-surface
+test file, not a regression this plan's two commits introduced.
+
+**Why this is out of scope for plan 21-09.**
+- `src/hayes_verify/demo1a_adoption_manifest.py` (the module the failing test exercises) is a
+  **closed surface** under `21-01-PLAN.md` § Repository overrides 15 (binding on every Phase 21
+  plan): "Do not modify ... `src/hayes_verify/demo1a_adoption_manifest.py`". Plan 21-09 has never
+  edited this file.
+- `tests/test_demo1a_adoption_manifest.py` is not in plan 21-09's `files_modified` list
+  (`.planning/phases/20-read-only-reconciliation-of-origin-main/20-UAT.md`,
+  `tests/test_demo1a_checkpoint_record.py`, `tests/test_demo1a_checkpoint_ancestry.py` only) and
+  is not named in either task's `<files>`.
+- The full sweep's only failure is this one, unrelated test; every test in both files plan 21-09
+  actually committed to (`tests/test_demo1a_checkpoint_record.py`: 17 passed;
+  `tests/test_demo1a_checkpoint_ancestry.py`: 24 passed) passed within that same full-sweep run,
+  with zero failures attributable to either.
+
+**Disposition.** Not fixed, and not re-run hoping it resolves (SCOPE BOUNDARY). Diagnosing an
+order-dependent fixture-pollution defect inside a closed-surface module and its test file is
+outside plan 21-09's declared scope. Left for whichever phase or session owns
+`demo1a_adoption_manifest.py` (Phase 20's RECON-03 gate, consumed starting Phase 22) to
+investigate.
+
+**Effect on plan 21-09's acceptance criteria.** Task 2's acceptance criteria names "the plan-end
+run over every `tests/test_demo1a_*.py` reports no failed and no error, quoted in the SUMMARY."
+The measured result is `1 failed, 619 passed`, for the pre-existing, out-of-scope, order-dependent
+reason above (override 13 "measurement wins" -- the measured value is recorded here and in the
+plan 21-09 SUMMARY rather than silently tuned toward the expected pass, and rather than papered
+over by a second full-sweep re-run).

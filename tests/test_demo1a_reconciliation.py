@@ -443,6 +443,46 @@ def test_a_path_matching_two_group_rules_takes_the_first() -> None:
     assert m.derive_group("nowhere/x.py", first_wins) == "other"
 
 
+# ---------------------------------------------------------------------------------------------
+# A malformed `prefix_suffix` group rule is refused, not a silent no-op (U-03, review WR-06,
+# T-20-136, T-20-137)
+# ---------------------------------------------------------------------------------------------
+
+
+def _prefix_suffix_rules(suffix: str | None) -> dict:
+    return {
+        "schema_version": "1.0.0",
+        "default_group": "other",
+        "rules": [
+            {
+                "group": "evaluator-registry-or-family",
+                "match": "prefix_suffix",
+                "value": "registry/",
+                "suffix": suffix,
+            },
+        ],
+    }
+
+
+@pytest.mark.parametrize("suffix", [None, ""], ids=["none", "empty-string"])
+def test_a_prefix_suffix_group_rule_without_a_suffix_is_refused(suffix: str | None) -> None:
+    rules = _prefix_suffix_rules(suffix)
+    with pytest.raises(m.ReconciliationRefusedError, match="GROUP_RULE_SUFFIX_MISSING"):
+        m.derive_group("registry/dependency_supply_chain_rules.json", rules)
+
+
+def test_the_group_derivation_is_unchanged_for_every_well_formed_rule(population) -> None:
+    """The regression leg: refusing a malformed rule must not change the group any well-formed
+    rule assigns. `derive_group` over every one of the 289 population paths, using the committed
+    rules, must reproduce the record's own pinned `group_counts` exactly."""
+    rules = m.load_group_rules(m.GROUP_RULES_PATH)
+    counts: dict[str, int] = {}
+    for entry in population:
+        group = m.derive_group(entry["path"], rules)
+        counts[group] = counts.get(group, 0) + 1
+    assert counts == GROUP_COUNTS
+
+
 def test_the_authority_basis_counts_are_the_pinned_measurement(fresh_record) -> None:
     assert fresh_record["authority_basis_counts"] == AUTHORITY_BASIS_COUNTS
     for row in fresh_record["rows"]:
@@ -461,6 +501,66 @@ def test_the_authority_basis_counts_are_the_pinned_measurement(fresh_record) -> 
             for value in row["origin_status_fields"].values()
             for marker in m.CANDIDATE_MARKERS
         ), row["path"]
+
+
+# ---------------------------------------------------------------------------------------------
+# An unreadable or unparseable origin blob is refused rather than read as no authority
+# (U-02, review WR-03, T-20-134, T-20-135)
+# ---------------------------------------------------------------------------------------------
+
+# A real `registry/*.json` population path whose committed row reads
+# `authority_basis: CANDIDATE_OR_DRAFT_REGISTRY` (measured 2026-09-16). Its own origin blob is
+# never actually read by these tests -- every `read_blob` below is injected -- so the literal
+# blob id does not need to resolve to anything.
+_UNREADABLE_REGISTRY_PATH: Final[str] = "registry/wave2d_evaluator_registry_v1_10.json"
+_UNREADABLE_REGISTRY_BLOB: Final[str] = "7dc8bc2493a46ad0f986c65cabc4576942632b65"
+
+
+def _raise_unicode_decode_error(_blob: str) -> bytes:
+    raise UnicodeDecodeError("utf-8-sig", b"\xff\xfe", 0, 1, "invalid start byte")
+
+
+def _raise_os_error(_blob: str) -> bytes:
+    raise OSError("the blob object could not be read")
+
+
+def _return_unparseable_json(_blob: str) -> bytes:
+    return b"{not valid json"
+
+
+@pytest.mark.parametrize(
+    "read_blob",
+    [_raise_unicode_decode_error, _raise_os_error, _return_unparseable_json],
+    ids=["unicode-decode-error", "os-error", "invalid-json-bytes"],
+)
+def test_an_unreadable_origin_blob_is_refused_rather_than_read_as_no_authority(read_blob) -> None:
+    assert m._needs_origin_record(_UNREADABLE_REGISTRY_PATH) is True
+    with pytest.raises(m.ReconciliationRefusedError, match="ORIGIN_RECORD_UNREADABLE"):
+        m._origin_record(_UNREADABLE_REGISTRY_PATH, _UNREADABLE_REGISTRY_BLOB, read_blob=read_blob)
+
+
+def test_an_origin_blob_that_is_not_a_json_object_is_refused() -> None:
+    def read_blob(_blob: str) -> bytes:
+        return b"[1, 2, 3]"
+
+    with pytest.raises(m.ReconciliationRefusedError, match="ORIGIN_RECORD_NOT_AN_OBJECT"):
+        m._origin_record(_UNREADABLE_REGISTRY_PATH, _UNREADABLE_REGISTRY_BLOB, read_blob=read_blob)
+
+
+def test_a_path_whose_basis_does_not_depend_on_its_blob_is_never_read() -> None:
+    """The refusal must not widen which blobs the builder reads (T-20-135): a path
+    `_needs_origin_record` rejects returns `None` without ever calling `read_blob`."""
+    calls: list[str] = []
+
+    def read_blob(blob: str) -> bytes:
+        calls.append(blob)
+        raise AssertionError("read_blob must never be called for a path outside the gate")
+
+    path = "scripts/anything_not_authority_shaped.py"
+    assert m._needs_origin_record(path) is False
+    result = m._origin_record(path, "a" * 40, read_blob=read_blob)
+    assert result is None
+    assert calls == []
 
 
 # ---------------------------------------------------------------------------------------------

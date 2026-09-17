@@ -270,3 +270,69 @@ def test_a_row_with_a_judgement_but_no_outcome_is_rejected() -> None:
     record = _record()
     _judged_row(record)["outcome"] = None
     _assert_rejected(record)
+
+
+# ---------------------------------------------------------------------------------------------
+# D20-08: an untracked or absent row cannot carry a branch_blob, and a tracked row cannot drop
+# it (review WR-05, T-20-138)
+# ---------------------------------------------------------------------------------------------
+
+
+def test_an_untracked_row_cannot_carry_a_branch_blob() -> None:
+    record = _record()
+    row = next(
+        r
+        for r in record["rows"]
+        if r["presence_class"] in ("UNTRACKED_SAME", "UNTRACKED_DIFF", "ABSENT")
+    )
+    assert row["branch_blob"] is None, row["presence_class"]
+    row["branch_blob"] = row["origin_blob"]
+    _assert_rejected(record)
+
+
+def test_a_tracked_row_cannot_have_a_null_branch_blob() -> None:
+    record = _record()
+    row = next(
+        r for r in record["rows"] if r["presence_class"] in ("TRACKED_SAME", "TRACKED_DIFF")
+    )
+    assert row["branch_blob"] is not None, row["presence_class"]
+    row["branch_blob"] = None
+    _assert_rejected(record)
+
+
+# ---------------------------------------------------------------------------------------------
+# A `prefix_suffix` group rule without a string suffix is rejected (U-03, review WR-06, T-20-136)
+# ---------------------------------------------------------------------------------------------
+
+
+def test_a_prefix_suffix_rule_without_a_string_suffix_is_rejected() -> None:
+    rules = m.load_group_rules(m.GROUP_RULES_PATH)
+    mutated = copy.deepcopy(rules)
+    prefix_suffix_rules = [r for r in mutated["rules"] if r["match"] == "prefix_suffix"]
+    assert prefix_suffix_rules, "the committed rules no longer carry a prefix_suffix rule"
+    for rule in prefix_suffix_rules:
+        rule["suffix"] = None
+    validator = m._validator_for("population_group_rules")
+    errors = list(validator.iter_errors(mutated))
+    assert errors, "the schema accepted a prefix_suffix rule without a string suffix"
+
+
+# ---------------------------------------------------------------------------------------------
+# `uniqueItems` on `unjudged_paths` and `charter_clauses` (review IN-08, T-20-139)
+# ---------------------------------------------------------------------------------------------
+
+
+def test_a_repeated_unjudged_path_is_rejected() -> None:
+    record = _record()
+    record["record_status"] = "INCOMPLETE_JUDGEMENT"
+    repeated_path = record["rows"][0]["path"]
+    record["unjudged_paths"] = [repeated_path, repeated_path]
+    _assert_rejected(record)
+
+
+def test_a_repeated_charter_clause_is_rejected() -> None:
+    record = _record()
+    assert len(record["charter_clauses"]) == 14
+    record["charter_clauses"][-1] = copy.deepcopy(record["charter_clauses"][0])
+    assert len(record["charter_clauses"]) == 14
+    _assert_rejected(record)

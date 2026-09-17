@@ -40,6 +40,7 @@
       "type": "array",
       "minItems": 14,
       "maxItems": 14,
+      "uniqueItems": true,
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -138,6 +139,7 @@
     "record_status": { "enum": ["COMPLETE", "INCOMPLETE_JUDGEMENT"] },
     "unjudged_paths": {
       "type": "array",
+      "uniqueItems": true,
       "items": { "type": "string", "minLength": 1 }
     },
     "judgement_review_state": { "const": "AGENT_AUTHORED_NOT_REVIEWED_BY_DEVELOPER" },
@@ -626,6 +628,14 @@
               "match": { "enum": ["prefix", "exact", "prefix_suffix"] },
               "value": { "type": "string", "minLength": 1 },
               "suffix": { "type": ["string", "null"] }
+            },
+            "if": {
+              "description": "U-03, review WR-06: a prefix_suffix rule's suffix must be a non-empty string, or demo1a_reconciliation.derive_group refuses it rather than silently skipping it.",
+              "properties": { "match": { "const": "prefix_suffix" } },
+              "required": ["match"]
+            },
+            "then": {
+              "properties": { "suffix": { "type": "string", "minLength": 1 } }
             }
           }
         }
@@ -735,6 +745,24 @@
             "required": ["judgement"]
           },
           "then": { "properties": { "outcome": { "type": "object" } } }
+        },
+        {
+          "description": "D20-08, review WR-05: branch_blob is null for an untracked twin or an absent path.",
+          "if": {
+            "properties": {
+              "presence_class": { "enum": ["UNTRACKED_SAME", "UNTRACKED_DIFF", "ABSENT"] }
+            },
+            "required": ["presence_class"]
+          },
+          "then": { "properties": { "branch_blob": { "type": "null" } } }
+        },
+        {
+          "description": "The converse of D20-08: a tracked row always carries its own branch blob, never null.",
+          "if": {
+            "properties": { "presence_class": { "enum": ["TRACKED_SAME", "TRACKED_DIFF"] } },
+            "required": ["presence_class"]
+          },
+          "then": { "properties": { "branch_blob": { "$ref": "#/$defs/commit_sha" } } }
         }
       ]
     }

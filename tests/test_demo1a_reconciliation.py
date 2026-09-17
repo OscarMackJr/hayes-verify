@@ -2058,3 +2058,203 @@ def test_every_authored_input_is_resolved_under_the_given_repository_root(tmp_pa
     foreign_outputs = m.default_output_paths(tmp_path)
     for path in foreign_outputs.values():
         assert Path(path).resolve().is_relative_to(tmp_path.resolve()), path
+
+
+# =============================================================================================
+# Plan 20-14 Task 1/2: every judged row's rationale, individually (T-20-95, T-20-87, the 140-row
+# sampling hole; 20-VALIDATION.md § Sampling Adequacy exit condition 2).
+#
+# `named_group_rationale_problems` above answers "is a NAMED_GROUPS rationale unique and long
+# enough" -- 101 of the 289 rows. It was never meant to answer "is *every* rationale unique and
+# long enough", and outside NAMED_GROUPS nothing does: 20-VALIDATION.md measured 140 of 289 rows
+# (48.4%) reached by no authoring-quality assertion at all -- generated-output (101 of 125),
+# script (20 of 29) and other (19 of 34). `every_row_rationale_problems` is that wider check.
+#
+# RED commit (plan 20-14 Task 1): `every_row_rationale_problems` deliberately inspects nothing
+# (returns `[]`), disclosed as such here and in the SUMMARY. Today's content already satisfies
+# the real check (289 rationales, 289 distinct, minimum 474 characters) -- a check that lands
+# green on day one is a check nobody has seen fail, which is exactly the defect class this
+# phase's own audit was about. The legs below plant a defect this inert stub cannot report, so
+# they fail on their own assertions rather than on a collection error -- the same discipline
+# `rationale_identifier_problems` and `collision_phrasing_problems` used at their own RED
+# commits. Made real in plan 20-14 Task 2.
+#
+# Deliberately scoped to `rationale` only, never `authority_dependency_reason`: measured
+# 2026-09-16, 142 rows carry an `authority_dependency_reason` and only 82 of those are distinct,
+# with one text shared by 53 rows. Neither D20-07 nor J8 requires that field to be individual,
+# and a check that went red on committed content would be a new defect, not a closure.
+# =============================================================================================
+
+EVERY_ROW_RATIONALE_FLOOR: Final[int] = 80  # same floor as NAMED_GROUP_RATIONALE_FLOOR above --
+# a floor, not a target. Today's minimum rationale length is 474, clearing it by 394 characters.
+
+
+def every_row_rationale_problems(record: dict) -> list[str]:
+    """Deliberately inert in this commit -- returns `[]` regardless of input.
+
+    Ships inert so the planted-defect legs below fail on their own assertions (a duplicate or a
+    too-short rationale goes unreported) rather than on a collection error, proving the legs
+    exercise this function's behaviour and not merely its import. Made real in plan 20-14 Task 2,
+    whose final docstring will read:
+
+    Every judged row's rationale, whatever its group -- unlike `named_group_rationale_problems`,
+    which is deliberately scoped to `m.NAMED_GROUPS`. Reads `rationale` only, never
+    `authority_dependency_reason` (shared by design across 63 rows; see the section comment
+    above). Returns `DUPLICATE_RATIONALE: <comma-separated sorted paths>` for each rationale text
+    carried by more than one judged row, and `RATIONALE_TOO_SHORT: <path>` for each judged row
+    whose rationale is under `EVERY_ROW_RATIONALE_FLOOR`, sorted. J8 still permits a bulk group to
+    share a group-level template with the row's own path substituted: because the substituted
+    path differs per row, the resulting rationale texts differ too, so this check does not forbid
+    what J8 permits (see `::test_the_all_rows_check_does_not_forbid_what_J8_permits`).
+    """
+    return []
+
+
+def _judged_rows(record: dict) -> list[dict]:
+    """Every row in `record` carrying a judgement, whatever its group."""
+    return [row for row in record.get("rows", []) if isinstance(row.get("judgement"), dict)]
+
+
+def test_every_row_rationale_is_individual(committed_record, fresh_record) -> None:
+    assert committed_record is not None, (
+        f"the committed record is absent at {m.RECORD_PATH} -- it has not been written yet"
+    )
+    assert every_row_rationale_problems(committed_record) == []
+    assert every_row_rationale_problems(fresh_record) == []
+
+
+def test_the_all_rows_rationale_check_fires_on_a_duplicate(fresh_record) -> None:
+    """The non-vacuity leg: whatever the two rows' groups, a shared rationale is reported."""
+    record = copy.deepcopy(fresh_record)
+    first, second = _judged_rows(record)[:2]
+    second["judgement"]["rationale"] = first["judgement"]["rationale"]
+    problems = every_row_rationale_problems(record)
+    assert problems, problems
+    assert any(
+        problem.startswith("DUPLICATE_RATIONALE: ")
+        and first["path"] in problem
+        and second["path"] in problem
+        for problem in problems
+    ), problems
+
+
+def test_the_all_rows_rationale_check_fires_on_a_short_rationale(fresh_record) -> None:
+    """The second non-vacuity leg: one character under the floor is enough to fire, whatever the
+    row's group."""
+    record = copy.deepcopy(fresh_record)
+    row = _judged_rows(record)[0]
+    row["judgement"]["rationale"] = "x" * (EVERY_ROW_RATIONALE_FLOOR - 1)
+    problems = every_row_rationale_problems(record)
+    assert problems == [f"RATIONALE_TOO_SHORT: {row['path']}"], problems
+
+
+def test_the_all_rows_rationale_check_reaches_rows_the_named_group_check_skips(
+    fresh_record,
+) -> None:
+    """The increment, made an assertion (T-20-95, T-20-87, the 140-row hole).
+
+    Two judged rows whose group is not in `m.NAMED_GROUPS`, given one identical rationale, are
+    invisible to `named_group_rationale_problems` -- which `continue`s past any row outside
+    `NAMED_GROUPS` -- and visible to `every_row_rationale_problems`. The candidates are selected
+    on the property (group not in `NAMED_GROUPS`), not on position, and that selection is itself
+    asserted before the plant.
+    """
+    record = copy.deepcopy(fresh_record)
+    outside = [row for row in _judged_rows(record) if row["group"] not in m.NAMED_GROUPS]
+    assert len(outside) >= 2, len(outside)
+    first, second = outside[0], outside[1]
+    assert first["group"] not in m.NAMED_GROUPS, first["group"]
+    assert second["group"] not in m.NAMED_GROUPS, second["group"]
+    second["judgement"]["rationale"] = first["judgement"]["rationale"]
+    assert named_group_rationale_problems(record) == []
+    problems = every_row_rationale_problems(record)
+    assert any(
+        problem.startswith("DUPLICATE_RATIONALE: ")
+        and first["path"] in problem
+        and second["path"] in problem
+        for problem in problems
+    ), problems
+
+
+def test_the_all_rows_check_does_not_forbid_what_J8_permits(fresh_record) -> None:
+    """The boundary: a group-level template with each row's own path substituted stays distinct.
+
+    Built by taking one bulk row's rationale (a generated-output row, whose rationale already
+    names its own path) and substituting a second bulk row's path in place of the first row's own
+    path -- exactly the pattern J8 sanctions. The two resulting rationale texts differ only by
+    the substituted path, so neither is a duplicate of the other, and both clear the floor.
+    """
+    record = copy.deepcopy(fresh_record)
+    bulk = [row for row in _judged_rows(record) if row["group"] not in m.NAMED_GROUPS]
+    template_row = next(row for row in bulk if row["path"] in row["judgement"]["rationale"])
+    target_row = next(
+        row for row in bulk if row is not template_row and row["path"] != template_row["path"]
+    )
+    substituted = template_row["judgement"]["rationale"].replace(
+        template_row["path"], target_row["path"]
+    )
+    assert substituted != template_row["judgement"]["rationale"], "substitution had no effect"
+    target_row["judgement"]["rationale"] = substituted
+    assert every_row_rationale_problems(record) == []
+
+
+# ---------------------------------------------------------------------------------------------
+# Plan 20-14 Task 1: `final_state_counts` pinned to literals (F-7, T-20-130).
+#
+# `test_every_final_state_count_is_a_declared_state_and_sums_to_the_population` above asserts
+# only declared-state membership and that the counts sum to 289 -- both of which a judgement
+# flipped from one final state to another preserves. `presence_class_counts`, `group_counts` and
+# `authority_basis_counts` all carry `==`-to-literal pins already; `final_state_counts` did not.
+# Measured directly (plan 20-14 Task 1, replayed outside pytest and quoted verbatim in the
+# SUMMARY): flipping one judged row's `outcome.final_state` from `reference-only` to `adapt` and
+# re-tallying `final_state_counts` the way `_semantic_contradictions` does trips none of the five
+# existing count assertions checked. This pin, compared `==` to literals rather than merely
+# validated for shape, is what closes that gap.
+# ---------------------------------------------------------------------------------------------
+
+FINAL_STATE_COUNTS: Final[dict] = {
+    "reuse": 0,
+    "adapt": 41,
+    "reference-only": 225,
+    "not-relevant": 11,
+    "blocked-pending-authority": 12,
+}
+
+
+def _final_state_tally(record: dict) -> dict:
+    """A tally of the rows' own `outcome.final_state`, independent of the stored root field, so
+    the pin is checked against the rows themselves and not only against the field that summarises
+    them."""
+    tally = dict.fromkeys(m.FINAL_STATES, 0)
+    for row in record.get("rows", []):
+        outcome = row.get("outcome")
+        if outcome is not None:
+            tally[outcome["final_state"]] += 1
+    return tally
+
+
+def test_the_final_state_counts_are_the_pinned_measurement(
+    committed_record, fresh_record
+) -> None:
+    assert committed_record is not None, (
+        f"the committed record is absent at {m.RECORD_PATH} -- it has not been written yet"
+    )
+    assert committed_record["final_state_counts"] == FINAL_STATE_COUNTS
+    assert fresh_record["final_state_counts"] == FINAL_STATE_COUNTS
+    assert _final_state_tally(committed_record) == FINAL_STATE_COUNTS
+    assert _final_state_tally(fresh_record) == FINAL_STATE_COUNTS
+
+
+def test_the_final_state_count_pin_fires_on_a_flipped_judgement(fresh_record) -> None:
+    """Non-vacuity for F-7: states, in its own assertions, exactly the property the old check
+    could not see. The old check's two assertions (declared-state membership, sum to 289) still
+    hold after the flip; only the `==`-to-literal pin sees it."""
+    record = copy.deepcopy(fresh_record)
+    row = next(
+        r for r in _judged_rows(record) if r["outcome"]["final_state"] == "reference-only"
+    )
+    row["outcome"] = dict(row["outcome"], final_state="adapt")
+    tally = _final_state_tally(record)
+    assert tally != FINAL_STATE_COUNTS
+    assert sorted(set(tally)) == sorted(m.FINAL_STATES)
+    assert sum(tally.values()) == POPULATION_COUNT

@@ -690,8 +690,28 @@ def load_narrative(path: Path) -> dict:
     return dict(blocks)
 
 
+# U-03, review WR-06: raised by `derive_group` for a `prefix_suffix` rule whose `suffix` is not
+# a non-empty string. The pinned `group_counts` and mutant M20-12 catch the *effect* of an inert
+# rule -- every path that should have matched it silently falling through to a later rule or to
+# the default group -- but neither fires at the point the rule itself breaks. A derivation read
+# from tracked data (override 7) must not have a silent no-op mode: this refusal catches the
+# cause, at load time for whatever population reaches the malformed rule, rather than leaving the
+# effect to be caught downstream or not at all. Enforced by
+# `tests/test_demo1a_reconciliation.py`:
+# `::test_a_prefix_suffix_group_rule_without_a_suffix_is_refused` and, as the regression leg
+# proving the well-formed derivation is unchanged,
+# `::test_the_group_derivation_is_unchanged_for_every_well_formed_rule`.
+GROUP_RULE_SUFFIX_MISSING: Final[str] = "GROUP_RULE_SUFFIX_MISSING"
+
+
 def derive_group(path: str, rules: dict) -> str:
-    """First match in file order wins; otherwise the declared default group."""
+    """First match in file order wins; otherwise the declared default group.
+
+    A `prefix_suffix` rule whose `suffix` is not a non-empty string is refused rather than
+    silently skipped: the previous `isinstance` guard let such a rule fall through with no
+    refusal and no diagnostic (U-03, review WR-06). Only a well-formed rule proceeds to the
+    prefix-and-suffix match.
+    """
     for rule in rules["rules"]:
         match = rule["match"]
         value = rule["value"]
@@ -699,13 +719,12 @@ def derive_group(path: str, rules: dict) -> str:
             return rule["group"]
         if match == "exact" and path == value:
             return rule["group"]
-        if (
-            match == "prefix_suffix"
-            and isinstance(rule["suffix"], str)
-            and path.startswith(value)
-            and path.endswith(rule["suffix"])
-        ):
-            return rule["group"]
+        if match == "prefix_suffix":
+            suffix = rule["suffix"]
+            if not isinstance(suffix, str) or not suffix:
+                raise ReconciliationRefusedError(f"{GROUP_RULE_SUFFIX_MISSING}: {rule!r}")
+            if path.startswith(value) and path.endswith(suffix):
+                return rule["group"]
     return rules["default_group"]
 
 
@@ -762,20 +781,46 @@ def _needs_origin_record(path: str) -> bool:
     return path.startswith("registry/") and path.endswith(".json")
 
 
+# U-02, review WR-03: raised by `_origin_record` in place of the two swallowing `except` clauses
+# and the trailing non-object fallthrough it used to have. Same argument as
+# `demo1a_adoption_manifest.AdoptionManifestRefusedError`'s docstring: a check that cannot start
+# must refuse rather than report an empty result, because an empty result reads as a finding.
+# Without this refusal an unreadable or unparseable blob reached `derive_authority_basis` as
+# `None`, fell through to `NONE_BY_RULE`, and the row was then not authority-blocked -- so a
+# `reuse` or `adapt` judgement of an artifact nobody could read would stand (T-20-134). Enforced
+# by `tests/test_demo1a_reconciliation.py`, by
+# `::test_an_unreadable_origin_blob_is_refused_rather_than_read_as_no_authority` (decode failure,
+# OS failure, unparseable JSON bytes) and
+# `::test_an_origin_blob_that_is_not_a_json_object_is_refused`.
+ORIGIN_RECORD_UNREADABLE: Final[str] = "ORIGIN_RECORD_UNREADABLE"
+ORIGIN_RECORD_NOT_AN_OBJECT: Final[str] = "ORIGIN_RECORD_NOT_AN_OBJECT"
+
+
 def _origin_record(
     path: str, origin_blob: str, *, read_blob: Callable[[str], bytes]
 ) -> dict | None:
+    """The origin blob parsed as JSON, for the rows whose basis or status text can depend on it.
+
+    The `_needs_origin_record` gate is unchanged -- the set of blobs read is never widened by this
+    refusal, proven by
+    `tests/test_demo1a_reconciliation.py::test_a_path_whose_basis_does_not_depend_on_its_blob_is_never_read`
+    (T-20-135). Once a blob is read, though, it must be readable and must parse to a JSON object:
+    an undecodable or unparseable blob, or one that parses to something other than an object, is
+    refused rather than treated as "no authority" (U-02, review WR-03).
+    """
     if not _needs_origin_record(path):
         return None
     try:
         data = read_blob(origin_blob).decode("utf-8-sig")
-    except (UnicodeDecodeError, OSError):
-        return None
+    except (UnicodeDecodeError, OSError) as exc:
+        raise ReconciliationRefusedError(f"{ORIGIN_RECORD_UNREADABLE}: {path}: {exc}") from exc
     try:
         parsed = json.loads(data)
-    except json.JSONDecodeError:
-        return None
-    return parsed if isinstance(parsed, dict) else None
+    except json.JSONDecodeError as exc:
+        raise ReconciliationRefusedError(f"{ORIGIN_RECORD_UNREADABLE}: {path}: {exc}") from exc
+    if not isinstance(parsed, dict):
+        raise ReconciliationRefusedError(f"{ORIGIN_RECORD_NOT_AN_OBJECT}: {path}")
+    return parsed
 
 
 # ---------------------------------------------------------------------------------------------

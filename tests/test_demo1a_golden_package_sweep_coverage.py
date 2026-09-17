@@ -5,10 +5,10 @@ sweep reaches the proposed golden package location, with a planted-marker negati
 `tests/test_aa4_launcher_purity.py::test_no_key_material_in_repository` sweeps only the fixed
 13-file Phase-1 tuple `PHASE_FILES_OWNED` and cannot reach a new directory. Asked which sweep
 D21-16's coverage test binds to, the developer selected: **"Repo-wide sweep (Recommended)."** This
-module therefore binds to
-`tests/test_aa4_suite_credential_sweep.py::test_no_real_credential_or_key_material_in_the_repository`
--- never to the Phase-1 test or its `PHASE_FILES_OWNED` tuple, both of which stay byte-unchanged
-(D21-16a; CLAUDE.md's closed-surface override 15).
+module therefore binds to `tests/test_aa4_suite_credential_sweep.py`'s own
+`test_no_real_credential_or_key_material_in_the_repository` -- never to the Phase-1 test or its
+`PHASE_FILES_OWNED` tuple, both of which stay byte-unchanged (D21-16a; CLAUDE.md's closed-surface
+override 15).
 
 **Why the Phase-1 test is not used.** `PHASE_FILES_OWNED` is a fixed, asserted-length-13 tuple of
 file paths (`tests/test_aa4_launcher_purity.py:303-318`, `assert len(PHASE_FILES_OWNED) == 13`). A
@@ -170,3 +170,35 @@ def test_a_marker_planted_in_the_golden_directory_fails_the_repository_wide_swee
     assert _OFFENDER_MESSAGE_PREFIX in message, message
     assert planted_relative in message, message
     assert golden_relative not in message, message
+
+
+# ---- Task 2: the boundary that makes the golden-location coverage claim mean something ----------
+
+
+def test_a_marker_under_the_ignored_run_root_is_off_the_sweep_surface(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The converse of the planted-marker control above: a marker planted under the *ignored* run
+    root (`evidence/demo1a_runs/`, `.gitignore:12`) is not on the derived surface at all, and the
+    real sweep does not report the offender substring for it -- the boundary that makes the golden
+    location's own coverage claim meaningful, rather than trivially true because the sweep would
+    catch anything anywhere. This is also a disclosure: ignored run output is never covered by this
+    sweep (T-21-45, accepted by design -- start ruling Q11)."""
+    repo = _throwaway_with_gitignore(tmp_path)
+
+    marker_relative = f"{IGNORED_RUN_ROOT}planted-marker/package.json"
+    marker_target = repo / marker_relative
+    marker_target.parent.mkdir(parents=True, exist_ok=True)
+    marker_target.write_bytes(_planted_marker_json())
+
+    monkeypatch.setattr(sweep, "REPO_ROOT", repo)
+
+    surface = sweep._scanned_surface()
+    assert marker_relative not in surface, (
+        f"a marker planted under the ignored run root was on the scanned surface: {marker_relative}"
+    )
+
+    try:
+        sweep.test_no_real_credential_or_key_material_in_the_repository()
+    except AssertionError as exc:
+        assert _OFFENDER_MESSAGE_PREFIX not in str(exc), str(exc)

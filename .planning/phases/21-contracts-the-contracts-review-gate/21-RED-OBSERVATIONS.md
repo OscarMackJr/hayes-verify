@@ -499,3 +499,108 @@ After adding `CONTROL_OUTCOMES`, `RESOLVED_OUTCOMES`, `UNRESOLVED_OUTCOMES`, `RU
 (three run-status conditionals) plus `$defs.no_resolved_control_counts`/
 `no_unresolved_control_counts` to the package schema, the same command reported
 `102 passed in 1.07s`.
+
+## 21-05 Task 1 -- the golden-directory membership and negative-control tests were RED before the
+golden fixture existed
+
+**Context.** `tests/test_demo1a_golden_package_sweep_coverage.py` (its first four tests: the
+pinned-file-set check, the credential-sweep-surface membership check, the schema-validity check,
+and the planted-marker negative control) was written before
+`tests/fixtures/demo1a/golden/phase21-sweep-coverage/package.json` existed on disk. The golden
+directory was moved out of the working tree to the session scratchpad (never deleted, never a
+`git` operation -- a new, uncommitted file has no tracked state to preserve), the RED run below was
+observed and recorded, and the directory was then moved back before the fixture was written for
+real and the module was run again GREEN.
+
+**RED command (2026-09-17):**
+
+```
+./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    tests/test_demo1a_golden_package_sweep_coverage.py
+```
+
+**RED summary line, verbatim (read from pytest's own output, never from a piped exit code):**
+
+```
+4 failed in 1.00s
+```
+
+**One failing assertion, verbatim.** The pinned golden-file-set check found no golden directory at
+all:
+
+```
+    def test_the_golden_package_root_holds_exactly_the_pinned_fixture_files() -> None:
+        golden_dir = REPO_ROOT / GOLDEN_PACKAGE_ROOT
+>       assert golden_dir.is_dir(), f"golden package root does not exist: {golden_dir}"
+E       AssertionError: golden package root does not exist: C:\temp\standars\hayes-verify\tests\fixtures\demo1a\golden
+E       assert False
+E        +  where False = is_dir()
+E        +    where is_dir = WindowsPath('C:/temp/standars/hayes-verify/tests/fixtures/demo1a/golden').is_dir
+
+tests\test_demo1a_golden_package_sweep_coverage.py:94: AssertionError
+```
+
+The other three failures under the missing fixture were the credential-sweep-surface membership
+check (the golden path is absent from `sweep._scanned_surface()` when nothing is on disk to be
+found by `git ls-files --others --exclude-standard`), and two `FileNotFoundError`s reading the
+not-yet-written fixture bytes (the schema-validity test and the planted-marker negative control,
+which copies the golden fixture's own bytes into a throwaway repository). After the golden
+directory was restored and the fixture written, the same command reported `4 passed in <1s`, and
+the combined verify (this module plus `tests/test_aa4_suite_credential_sweep.py` and
+`tests/test_aa4_launcher_purity.py`) reported `50 passed in 24.45s`.
+
+## 21-05 Task 2 -- the Phase 21 governance sweep's pinned-exclusion equality was RED with
+`_EXCLUDED_DOCUMENTS` temporarily emptied
+
+**Context.** With Task 1 committed, Task 2 appended
+`test_a_marker_under_the_ignored_run_root_is_off_the_sweep_surface` to
+`tests/test_demo1a_golden_package_sweep_coverage.py` (it passed immediately -- the ignored-run-root
+boundary needs no new production code, only the sweep module and `.gitignore` semantics both
+already committed) and wrote `tests/test_demo1a_phase21_governance.py` in full.
+`_EXCLUDED_DOCUMENTS` was then set, by hand, in the working tree only (never committed in this
+state), from `frozenset({"21-RESEARCH.md"})` to `frozenset()` -- an edit to a brand-new,
+not-yet-committed file, so no `git diff --quiet` restoration proof applies (override 2's proof is
+for already-tracked files); the constant was simply set back to its real value by hand afterward.
+The full governance module was run with the exclusion emptied, and the pinned research line was
+observed as an offender before the exclusion was restored.
+
+**RED command (2026-09-17):**
+
+```
+./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    tests/test_demo1a_golden_package_sweep_coverage.py tests/test_demo1a_phase21_governance.py
+```
+
+**RED summary line, verbatim (read from pytest's own output, never from a piped exit code):**
+
+```
+2 failed, 9 passed in 1.08s
+```
+
+**Two failing assertions.** With `21-RESEARCH.md` no longer excluded,
+`test_no_phase_twenty_one_document_invokes_a_bare_python` reported the document's one
+pre-registered false-positive line (line 220, the same prose sentence
+`21-01-PLAN.md`'s `<objective>` pre-registers as a measured false positive -- paraphrased rather
+than quoted verbatim here, since a verbatim quote of that line's own text would itself trip this
+same sweep once this record is committed, this file being a `21-*.md` document too) as an unbound
+interpreter invocation, and `test_the_excluded_research_document_offends_only_on_its_pinned_lines`
+failed on its own guard clause. The second failure is quoted verbatim, since it reproduces nothing
+offender-shaped:
+
+```
+    def test_the_excluded_research_document_offends_only_on_its_pinned_lines() -> None:
+        """The one excluded document, re-scanned rather than trusted. ..."""
+        assert len(_EXCLUDED_DOCUMENTS) == 1
+E       assert 0 == 1
+E        +  where 0 = len(frozenset())
+
+tests\test_demo1a_phase21_governance.py:154: AssertionError
+```
+
+That is the same RED signal from the opposite direction: the test that trusts the pin refuses to
+run at all once the pin no longer names exactly one document. The other nine tests (both new
+coverage-module tests, the plan reach and withheld-plan checks, the injected-line and
+bound-interpreter non-vacuity legs) were unaffected by the emptied exclusion set and passed. After
+`_EXCLUDED_DOCUMENTS` was restored to `frozenset({"21-RESEARCH.md"})`, the same command reported
+`11 passed in <2s`, and the combined verify (this module, the Phase 21 governance module, and
+`tests/test_demo1a_phase_governance.py`) reported `19 passed in 1.70s`.

@@ -100,3 +100,112 @@ schema node carrying no `additionalProperties` key at all). All twenty-one other
 every CONTRACT-01 SHA-shape control from both tasks, were unaffected by the weakened
 `repository` object and passed. After the hand-revert, the same command reported
 `24 passed in 0.16s`.
+
+## 21-02 Task 1 -- both new test files were RED before the profile schema, `demo1a_contracts.py`
+additions, the fixture and the gate module existed
+
+**Context.** Before `schemas/demo1a_supported_control_profile.schema.json`,
+`src/hayes_verify/demo1a_profile_consumption_gate.py`, the
+`supported_control_profile_errors`/`profile_semantic_problems` additions to
+`src/hayes_verify/demo1a_contracts.py`, and the fixture existed, Task 1 wrote a scratch probe
+carrying `tests/test_demo1a_supported_control_profile_schema.py`'s first two tests
+(`test_the_fixture_approved_profile_validates_with_zero_errors`,
+`test_a_profile_without_an_approval_block_is_schema_invalid`) and
+`tests/test_demo1a_profile_consumption_gate.py`'s
+`test_a_profile_without_an_approval_block_is_refused`, and ran them. Neither scratch file was
+committed at this point -- both are owned by Tasks 2 and 3, which write and commit the full
+modules on top of the same tests observed here.
+
+**RED command (2026-09-17):**
+
+```
+./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    tests/test_demo1a_supported_control_profile_schema.py tests/test_demo1a_profile_consumption_gate.py
+```
+
+**RED summary lines, verbatim (read from pytest's own output, never from a piped exit code).**
+Run separately because the gate test file's collection error interrupts a combined run before the
+schema test file's own failures are reached:
+
+```
+1 error in 0.34s
+```
+(collecting `tests/test_demo1a_profile_consumption_gate.py`:
+`ImportError: cannot import name 'demo1a_profile_consumption_gate' from 'hayes_verify'`)
+
+```
+2 failed in 0.20s
+```
+
+**One failing assertion, verbatim** (`test_the_fixture_approved_profile_validates_with_zero_errors`,
+before `demo1a_contracts.supported_control_profile_errors` existed):
+
+```
+    def test_the_fixture_approved_profile_validates_with_zero_errors() -> None:
+>       assert c.supported_control_profile_errors(_valid()) == []
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: module 'hayes_verify.demo1a_contracts' has no attribute 'supported_control_profile_errors'
+
+tests\test_demo1a_supported_control_profile_schema.py:37: AttributeError
+```
+
+The second schema-test failure (`test_a_profile_without_an_approval_block_is_schema_invalid`) was
+a `FileNotFoundError` on the not-yet-written fixture path. After the schema, `demo1a_contracts.py`
+additions, the fixture and the gate module were written, both scratch files were re-run and
+reported `3 passed in 0.17s`; the scratch files were then deleted (never committed by Task 1 --
+override 14's porcelain-count identity holds across Task 1's commit), and the same tests are
+re-authored in full by Tasks 2 and 3 below.
+
+## 21-02 Task 2 -- the root `additionalProperties` removal on
+`schemas/demo1a_supported_control_profile.schema.json` was RED before being restored
+
+**Context.** With Task 1 committed, Task 2 appended the remaining CONTRACT-02 negative controls
+(the free-text-approver, ruling-record-citation-shape, approval-kind-exclusivity, date,
+required-field, `when_authority_absent`, `ems_pin`, evidence-source-class, duplicate/unsorted,
+every-object-level and outcome-enum tests) to
+`tests/test_demo1a_supported_control_profile_schema.py`. The root `"additionalProperties": false`
+line of `schemas/demo1a_supported_control_profile.schema.json` then had its value removed by hand
+(a working edit, never committed), the full test module was run, and the removal was then
+reverted by hand -- confirmed by
+`git diff --quiet -- schemas/demo1a_supported_control_profile.schema.json; echo "EXIT=$?"`
+printing `EXIT=0` before any commit.
+
+**RED command (2026-09-17):**
+
+```
+./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    tests/test_demo1a_supported_control_profile_schema.py
+```
+
+**RED summary line, verbatim (read from pytest's own output, never from a piped exit code):**
+
+```
+2 failed, 35 passed in 0.30s
+```
+
+**One failing assertion, verbatim.** An undeclared root-level key was accepted once the root
+`additionalProperties` constraint was removed:
+
+```
+    def test_every_object_level_rejects_an_undeclared_key() -> None:
+        base = _valid()
+        paths = _dict_node_paths(base)
+        # root, ems_pin, approval, and six controls.
+        assert len(paths) == 9, paths
+
+        for path in paths:
+            mutated = _inject_at(base, path, "unexpected_extra_key", "intruder")
+            errors = c.supported_control_profile_errors(mutated)
+>           assert errors, f"undeclared key accepted at {path or ('<root>',)}"
+E           AssertionError: undeclared key accepted at ('<root>',)
+E           assert []
+
+tests\test_demo1a_supported_control_profile_schema.py:382: AssertionError
+```
+
+The other failure under the same weakened schema was
+`test_every_object_schema_declares_additional_properties_false` (found the root schema node
+carrying no `additionalProperties` key at all). All thirty-five other tests, including every
+`$defs.approval` exclusivity and ruling-record-citation-shape control, were unaffected by the
+weakened root object and passed. After the hand-revert, the same command reported
+`37 passed in 0.28s`.

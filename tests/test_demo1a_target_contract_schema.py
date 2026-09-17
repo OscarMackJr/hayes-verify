@@ -279,12 +279,23 @@ def test_every_object_level_rejects_an_undeclared_key() -> None:
 
 def _schema_object_nodes(schema: object) -> list[dict]:
     """Every dict node anywhere inside `schema` (recursing through `properties`, `$defs`, and
-    any other nested mapping or list) that carries a `properties` key or `"type": "object"`."""
+    any other nested mapping or list) that carries `"type": "object"`.
+
+    Narrowed from `"properties" in node or ...` to `"type": "object"` alone (21-02 Task 2, Rule 1
+    fix): this walker runs over every schema `c.load_contract_schemas()` returns, and 21-02 added
+    `demo1a_supported_control_profile.schema.json`, whose `$defs.approval` carries two `if`
+    conditionals that each have their own `properties` key (matching only `approval_kind`'s value)
+    without being a full object schema of their own -- neither `if` block declares, or should
+    declare, `additionalProperties`. A bare `"properties" in node` match flagged both and failed
+    this test for the wrong reason; matching on `"type": "object"` alone does not, and every real
+    object node this test itself was written against (`demo1a_target_contract.schema.json`'s root
+    and `repository`, `demo1a_contract_defs.schema.json`'s `ruling_record_citation`) already
+    declares `"type": "object"` explicitly, so no true positive is lost."""
     nodes: list[dict] = []
 
     def _walk(node: object) -> None:
         if isinstance(node, dict):
-            if "properties" in node or node.get("type") == "object":
+            if node.get("type") == "object":
                 nodes.append(node)
             for value in node.values():
                 _walk(value)

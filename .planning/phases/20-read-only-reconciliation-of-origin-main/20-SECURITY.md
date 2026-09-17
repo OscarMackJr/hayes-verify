@@ -1,21 +1,32 @@
 ---
 phase: "20"
 slug: "read-only-reconciliation-of-origin-main"
-status: open_threats
+status: secured
 # threats_open = count of OPEN threats at or above workflow.security_block_on severity (the blocking gate)
-threats_open: 2
+threats_open: 0
 asvs_level: 1
 block_on: high
 created: "2026-09-16"
+updated: "2026-09-16"
 ---
 
 # Phase 20 — Security
 
 > Per-phase security contract: threat register, accepted risks, and audit trail. Created by
-> `/gsd-secure-phase 20` (State B) on 2026-09-16. The register is generated from the ten plans'
-> committed `<threat_model>` blocks. Statuses are the `gsd-security-auditor` verdict
-> (`## OPEN_THREATS`), adjudicated against code-review findings in `20-REVIEW.md`. Both blocking
-> threats were reproduced independently by the orchestrator before being recorded here.
+> `/gsd-secure-phase 20` (State B) on 2026-09-16 and **re-audited the same day** after gap-closure
+> plans 20-11..20-16 executed under developer ruling D20-19. The register is generated from the
+> sixteen plans' committed `<threat_model>` blocks.
+>
+> **Everything below the frontmatter is the original audit, preserved as written.** It is not
+> retro-edited: the two blocking rows are left in place with their evidence, and their closures are
+> recorded in § *Security Audit 2026-09-16 (re-audit)* at the end. A record of a threat that was
+> open, and of what closed it, is worth more than a record that never shows one.
+
+**PHASE 20 THREAT-SECURE — `threats_open: 0` of 150 registered threats** (re-audit, 2026-09-16).
+All four rows the original audit left open are closed by controls that exist and have been observed
+to fail. See § *Security Audit 2026-09-16 (re-audit)*.
+
+*The paragraph below is the original audit's finding, left as written because it was true when made.*
 
 **PHASE 20 SECURITY BLOCKED** — `threats_open: 2` of 98 registered threats. Two `high` rows are
 open, both the same defect: **a threat row whose Component is broader than the check named to
@@ -57,7 +68,7 @@ reading. **No RED was observed by the audit.** Python was invoked only as
 
 ## Open threats — blocking (severity ≥ `high`)
 
-### T-20-19 — Repudiation — high — OPEN
+### T-20-19 — Repudiation — high — ~~OPEN~~ **CLOSED 2026-09-16 by plan 20-11** (`5c9f22b339`)
 
 **Component:** "Agent-authored text claiming a developer ruling or review (CLAUDE.md § Human
 checkpoints)."
@@ -95,7 +106,7 @@ happened.
 say "a **rationale** claiming…", which is exactly what the sweep covers. All three are CLOSED. It is
 T-20-19's unqualified "text" that drifts.
 
-### T-20-38 — Repudiation — high — OPEN
+### T-20-38 — Repudiation — high — ~~OPEN~~ **CLOSED 2026-09-16 by plan 20-12** (`8219282f6f`, under developer ruling D20-20)
 
 **Component:** "A silent byte copy of an origin JSON or schema with no manifest entry" — unqualified
 by namespace.
@@ -126,7 +137,7 @@ and an author who skips the manifest also skips D20-11.
 These do not count toward `threats_open` and do not block advancement. Both are the same
 component-broader-than-check shape, and both are recorded rather than waved through.
 
-### T-20-95 — Repudiation — medium — OPEN
+### T-20-95 — Repudiation — medium — ~~OPEN~~ **CLOSED 2026-09-16 by plan 20-14** (`fe78c26624`)
 
 Component: "Templated rationales presented as individual judgements", in plan 20-10, whose
 population is the **125 `generated-output` rows**. The one executable check cited,
@@ -141,7 +152,7 @@ record, not a test, schema constraint or runnable command, and so does not satis
 rows**, so no row currently reuses another's text. That is a measurement of today's content, not a
 control, and it does not close the row.
 
-### T-20-87 — Repudiation — low — OPEN
+### T-20-87 — Repudiation — low — ~~OPEN~~ **CLOSED 2026-09-16 by plan 20-14** (`fe78c26624`)
 
 The same shape for plan 20-09's 63 rows. `test_the_identifier_check_requires_an_origin_identifier_on_divergent_rows`
 reaches only `DIVERGENT_PRESENCE_CLASSES = {TRACKED_DIFF, UNTRACKED_DIFF}`
@@ -358,3 +369,117 @@ narrow. What is not permitted is leaving the claim wider than the control.
 
 **Advancement is blocked until `threats_open: 0`.** Fix or re-scope, then re-run
 `/gsd-secure-phase 20`.
+
+---
+
+## Security Audit 2026-09-16 (re-audit)
+
+Run by `/gsd-secure-phase 20` after gap-closure plans 20-11..20-16 executed under developer ruling
+D20-19. Everything above this heading is the original audit, preserved unedited.
+
+| Metric | Original audit | Re-audit |
+|--------|---------------|----------|
+| Threats registered | 98 | **150** |
+| Closed | 94 | **150** |
+| Open — blocking (≥ `high`) | **2** | **0** |
+| Open — below threshold | 2 | **0** |
+| Accepted risks | 9 | **13** |
+| Unregistered surface flagged | 3 | **0** (all three registered) |
+
+**Verdict: `## SECURED`. `threats_open: 0` of 150.**
+
+### Register reconciliation
+
+The orchestrator parsed the register mechanically from all sixteen plans **before** the auditor was
+dispatched, so the auditor's agreement is a reproduction rather than a confirmation of its own
+figure. Both arrived at the same numbers independently:
+
+- 16 of 16 plans carry a parseable `<threat_model>` block; **150 rows**; no duplicate IDs.
+- Dispositions **137 `mitigate` / 13 `accept` / 0 transfer**; severities **92 high / 46 medium /
+  12 low**.
+- The auditor additionally reconciled the arithmetic by plan: 98 original + (9+10+9+7+8+9 = 52) new
+  across 20-11..20-16 = 150, with the new rows' own split (30h/15m/7l, 48 mitigate/4 accept) adding
+  to the original baseline (62h/31m/5l, 89/9) to produce exactly the totals above.
+- **0 `mitigate` rows name nothing executable.** CLAUDE.md § Threat models violation *form 1* does
+  not occur anywhere in this register — measured across all 150 rows, not sampled.
+- **0 cited `::test_` names inside mitigation cells fail to resolve** to a real top-level `def`.
+  Across all 42 phase-20 documents there are 188 distinct `::name` citations and 0 unresolved.
+
+### What closed the four open rows
+
+Each was closed by a control that **exists in the tree and has been observed to fail**, not by
+rewritten prose. The auditor confirmed each at the source line rather than from plan text.
+
+| Row | Sev | Closed by | Control |
+|---|---|---|---|
+| T-20-19 | high | 20-11 (`5c9f22b339`) | `NARRATIVE_STATEMENT_LOCATIONS` (`demo1a_reconciliation.py:403`); `ruling_claim_hits` sweeps it in a second loop; `narrative_disclaimer_problems` called from `_check_record` raises `NARRATIVE_DISCLAIMER_PROBLEM`. Surface pinned by `==`, so a dropped location fails rather than silently narrowing the sweep. RED quoted verbatim: 24 failed → 0. |
+| T-20-38 | high | 20-12 (`8219282f6f`), under **D20-20** | `ADOPTION_COLLISION_SCAN_GLOBS` (`demo1a_adoption_manifest.py:129-132`); `_scan_glob_set`/`_scan_problems` take `population_paths` and skip every population path before calling `git_blob_id`; `build_adoption_gate` supplies it from the same rows that produce `origin_blob_ids`, so scan and record cannot describe two populations. |
+| T-20-95 | medium | 20-14 (`fe78c26624`) | `every_row_rationale_problems` reaches all 289 judged rows with no group filter, closing the 140-row hole `20-VALIDATION.md` measured. |
+| T-20-87 | low | 20-14 (`fe78c26624`) | Same widened check, for the non-divergent remainder; the pre-existing divergent-row identifier check retained for the rows it actually covers. |
+
+The defect the original audit named — Component broader than Mitigation — is resolved in both
+blocking rows: each now describes the same size of thing as the check beneath it.
+
+### The five questions put to the auditor
+
+1. **Are T-20-19 and T-20-38 closed by working code or by rewritten prose?** — Working code,
+   confirmed at the source line, with committed non-vacuity legs.
+2. **Did the 52 new rows introduce the same Component-wider-than-Mitigation defect?** — No. All 52
+   Component/Mitigation pairs read and cross-checked against source.
+3. **Does any new row cite a check created by a different plan that did not create it?** — No. Every
+   cross-plan "created by plan 20-NN" annotation names the plan that actually created the test.
+4. **Do the four new controls that land green on today's content each have a leg proving they can
+   fail?** — Yes, all four, each RED quoted verbatim in its SUMMARY before the production change.
+5. **Did 20-15's builder refusals disarm a mutation-kill test?** — No. The mutation test requires
+   `pytest.raises(AssertionError)` *and* the declared `message_substring`; a pre-empting
+   `ReconciliationRefusedError` would fail it two ways. Independently re-run by the orchestrator at
+   `8c37f3a7c9`: **19 passed**, exit 0.
+
+### Accepted risks — 13
+
+The original 9 stand unchanged (see § *Accepted risks* above). The gap closure added 4, each
+verified present in the code or schema it describes:
+
+| ID | Sev | Plan | Rationale |
+|---|---|---|---|
+| T-20-115 | low | 20-12 | A byte copy landing outside **both** glob tuples and outside the population (e.g. under `docs/`, `contracts/`) stays undetected by design. Reaching it would mean hashing a D20-08-protected untracked twin or scanning the whole tracked tree. A *registered* adoption there is already rejected by the manifest schema's `destination_path` pattern. |
+| T-20-122 | medium | 20-13 | A legitimate second checkout of this repository passes `repository_root_confirmed` — correctly, since both are "this repository". The residual is that the resulting record describes that checkout, which `test_the_committed_record_equals_a_fresh_build` makes unusable as the committed record. |
+| T-20-123 | low | 20-13 | `SCHEMA_PATH` deliberately stays module-resolved (`demo1a_reconciliation.py:152`) rather than repository-root-resolved: a validator is a property of shipped code, not of the measured tree. |
+| T-20-131 | medium | 20-14 | That today's 289 rationales are distinct is a measurement, and recording a measurement as coverage is a judgement no test can settle. Structurally compensated: the T-20-95/T-20-87 rows cite the *check*, not the measurement. |
+
+### Process findings — not threats, not counted in `threats_open`
+
+1. **`## Threat Flags` is missing from five of the six gap-closure SUMMARYs.** Measured by the
+   orchestrator, not accepted on report: 11 of 16 SUMMARYs carry the section (20-01..20-11);
+   **20-12, 20-13, 20-14, 20-15 and 20-16 have no such section at all.** This breaks the phase's own
+   convention. It is a documentation-completeness gap rather than an open threat — the auditor
+   independently traced every new production symbol in all six plans' diffs back to a threat row in
+   the same plan's register and found no unmapped attack surface. Carried forward as a process item
+   for future gap-closure plan templates.
+2. **T-20-143's own audit command carries a regex limitation.** Its `[a-z0-9_]+` character class
+   truncates on the single mixed-case test name in the tree (`test_the_all_rows_check_does_not_
+   forbid_what_J8_permits`), producing one cosmetic false-positive `UNRESOLVED` entry. Disclosed by
+   the executor in `20-16-SUMMARY.md` Deviation 2, reproduced independently by both the auditor and
+   the orchestrator, and confirmed to resolve to `UNRESOLVED []` under a case-insensitive variant.
+   Not a citation gap; a known limitation of the sweep tool if it is reused. The orchestrator hit
+   the identical artifact in its own pre-registration sweep before dispatching 20-16.
+3. **Document-count drift.** `20-16-SUMMARY.md`'s self-check states 41 phase-20 `20-*.md`
+   documents; the measured count is **42**. Immaterial to any security claim, recorded because
+   CLAUDE.md's governing incident was precisely an unverified count that read like a fact.
+
+### Method
+
+`register_authored_at_plan_time: true`, `asvs_level: 1`. The workflow's L1 short-circuit was
+**deliberately not taken**: `threats_open` cannot be assumed zero merely because two rows were
+rewritten, and the original audit found both of its blockers by reading cited test bodies rather
+than by grepping. The auditor concentrated re-verification on the two blocking rows, the two
+below-threshold rows, all 52 new rows and the five questions above, following every grep hit to the
+defining `def`/constant and, where the question required it, to the calling code that wires it in.
+The 96 previously-CLOSED original rows were not re-read from scratch; the original audit had already
+read 126 of 126 cited test bodies and reproduced its own script independently.
+
+No pytest run was performed by the auditor. The one test execution in this audit — the mutation-kill
+suite — was run by the orchestrator, backgrounded, with the verdict read from the output file rather
+than from an exit code.
+
+**Advancement is no longer blocked.** `threats_open: 0`.

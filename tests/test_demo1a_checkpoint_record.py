@@ -23,6 +23,7 @@ Reproduction (never a bare interpreter invocation, T-1-28):
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 from typing import Final
@@ -350,3 +351,237 @@ def test_the_consumption_gate_reads_exactly_the_unruled_items_as_not_yet_ruled()
     assert _unruled_item_ids(j3_unruled) == ("J3",)
     assert ITEM_IDS.index("J3") + 1 == 18
     assert ruling_record_problems(j3_unruled) == ["RULING_SECTION_NOT_YET_RULED: 18"]
+
+
+# ---------------------------------------------------------------------------------------------
+# Task 2: the review packet's fidelity to the committed record
+# ---------------------------------------------------------------------------------------------
+
+RECON_PATH: Final[Path] = REPO_ROOT / "docs" / "demo1a" / "DEMO_1A_ORIGIN_MAIN_RECONCILIATION.json"
+RED_OBSERVATIONS_PATH: Final[Path] = _PHASE_DIR / "21-RED-OBSERVATIONS.md"
+DECISION_RECORD_PATH: Final[Path] = _PHASE_DIR / "21-DECISION-RECORD.md"
+
+# Tier selection is by `rows[].outcome.final_state` ONLY (D21-10). Never
+# `rows[].judgement.technical_state` (reads `adapt` on 53 rows, J1's 41 plus J2's 12) and never
+# `rows[].outcome.authority_blocked` (true on 157 rows).
+_TIER_STATES: Final[dict[str, str]] = {
+    "J1": "adapt",
+    "J2": "blocked-pending-authority",
+    "J3": "reference-only",
+    "J4": "not-relevant",
+}
+
+_TOP_LEVEL_HEADING_RE: Final[re.Pattern[str]] = re.compile(r"^## ", re.MULTILINE)
+
+# Each quote is an exact substring of both `21-RED-OBSERVATIONS.md` and this item's own packet
+# section -- test function names or a RED summary line, never prose that could drift.
+_R_RED_QUOTES: Final[dict[str, str]] = {
+    "R1": "test_the_outcome_enum_is_exactly_the_six_demo0_tokens",
+    "R2": "test_an_evaluated_pass_citing_zero_evidence_records_is_rejected",
+    "R3": "test_the_run_status_rule_is_load_bearing",
+    "R4": "test_the_authority_gap_reason_rule_is_load_bearing",
+    "R5": "17 failed, 85 passed in 1.07s",
+}
+
+
+def _read_red_observations() -> str:
+    return RED_OBSERVATIONS_PATH.read_text(encoding="utf-8")
+
+
+def _read_decision_record() -> str:
+    return DECISION_RECORD_PATH.read_text(encoding="utf-8")
+
+
+def _load_rows() -> list[dict]:
+    return json.loads(RECON_PATH.read_text(encoding="utf-8"))["rows"]
+
+
+def _section_span(text: str, item_id: str) -> tuple[int, int]:
+    """The `[start, end)` character span of item `item_id`'s own `## <item_id> — ...` section,
+    running to the next top-level `## ` heading or to the end of the text."""
+    heading_re = re.compile(rf"^## {re.escape(item_id)} — ", re.MULTILINE)
+    match = heading_re.search(text)
+    assert match is not None, item_id
+    start = match.start()
+    rest = text[match.end() :]
+    next_match = _TOP_LEVEL_HEADING_RE.search(rest)
+    end = match.end() + next_match.start() if next_match else len(text)
+    return start, end
+
+
+def _packet_tier_paths(packet_text: str, tier: str) -> list[str]:
+    """Every path named by tier `tier`'s own `### <tier>.<n> — `<path>`` headings (J1/J2) or
+    `| <tier>.<n> | `<path>` | ...` index rows (J3/J4), sorted. Matches the exact shape
+    `21-08-PLAN.md`'s own tier-selection verify script uses."""
+    pattern = re.compile(
+        rf"^(?:### |\| )({re.escape(tier)})\.[0-9]+ \S+ `([^`]+)`", re.MULTILINE
+    )
+    return sorted(match.group(2) for match in pattern.finditer(packet_text))
+
+
+def _tier_selection_problems(packet_text: str, rows: list[dict]) -> list[str]:
+    """Pure: one problem string per tier whose packet-listed paths disagree with the paths
+    `rows[].outcome.final_state` names for that tier -- an extra, missing, duplicated or misfiled
+    row is a problem. Empty over a faithful packet."""
+    problems: list[str] = []
+    for tier, state in _TIER_STATES.items():
+        want = sorted(row["path"] for row in rows if row["outcome"]["final_state"] == state)
+        got = _packet_tier_paths(packet_text, tier)
+        if got == want:
+            continue
+        missing = sorted(set(want) - set(got))
+        extra = sorted(set(got) - set(want))
+        duplicated = sorted({path for path in got if got.count(path) > 1})
+        problems.append(f"{tier}: missing={missing} extra={extra} duplicated={duplicated}")
+    return problems
+
+
+def _decision_record_recommendations() -> dict[str, str]:
+    """Pure: D1..D7's own recommended alternative id, re-derived from `21-DECISION-RECORD.md`'s
+    own `**Recommended alternative:** A<n>` line in each item's section -- never hand-typed, so a
+    future edit to the decision record cannot silently drift from this check."""
+    text = _read_decision_record()
+    recommendations: dict[str, str] = {}
+    for number in range(1, 8):
+        item_id = f"D{number}"
+        heading_re = re.compile(rf"^## D{number} — ", re.MULTILINE)
+        match = heading_re.search(text)
+        assert match is not None, item_id
+        rest = text[match.end() :]
+        next_match = re.search(r"^## D", rest, re.MULTILINE)
+        end = match.end() + next_match.start() if next_match else len(text)
+        section = text[match.start() : end]
+        recommendation_match = re.search(r"\*\*Recommended alternative:\*\* (A[0-9]+)", section)
+        assert recommendation_match is not None, item_id
+        recommendations[item_id] = recommendation_match.group(1)
+    return recommendations
+
+
+def test_the_review_packet_tier_counts_are_the_pinned_measurement() -> None:
+    packet = _read_packet()
+    rows = _load_rows()
+    expected_counts = {"J1": 41, "J2": 12, "J3": 225, "J4": 11}
+    for tier, count in expected_counts.items():
+        assert len(_packet_tier_paths(packet, tier)) == count, tier
+        derived = sum(1 for row in rows if row["outcome"]["final_state"] == _TIER_STATES[tier])
+        assert derived == count, tier
+
+
+def test_the_review_packet_tiers_are_selected_by_outcome_final_state() -> None:
+    packet = _read_packet()
+    rows = _load_rows()
+    assert _tier_selection_problems(packet, rows) == []
+
+    # Non-vacuity leg: selecting by `judgement.technical_state == "adapt"` yields 53 paths --
+    # J1's 41 plus J2's 12 -- proving this check can tell the two fields apart on the committed
+    # record, rather than passing because the two selections happen to coincide.
+    technical_adapt_paths = sorted(
+        row["path"] for row in rows if row["judgement"]["technical_state"] == "adapt"
+    )
+    assert len(technical_adapt_paths) == 53
+    j1_paths = _packet_tier_paths(packet, "J1")
+    j2_paths = _packet_tier_paths(packet, "J2")
+    assert sorted(j1_paths + j2_paths) == technical_adapt_paths
+
+
+def test_the_review_packet_reproduces_every_read_in_full_row_verbatim() -> None:
+    packet = _read_packet()
+    rows = _load_rows()
+    for tier, state in (("J1", "adapt"), ("J2", "blocked-pending-authority")):
+        start, end = _section_span(packet, tier)
+        section_text = packet[start:end]
+        tier_rows = [row for row in rows if row["outcome"]["final_state"] == state]
+        assert tier_rows, tier
+        for row in tier_rows:
+            assert f"`{row['path']}`" in section_text, row["path"]
+            assert row["judgement"]["rationale"] in section_text, row["path"]
+
+
+def test_the_review_packet_lists_every_grouped_row_exactly_once() -> None:
+    packet = _read_packet()
+    rows = _load_rows()
+    for tier, state in (("J3", "reference-only"), ("J4", "not-relevant")):
+        start, end = _section_span(packet, tier)
+        section_text = packet[start:end]
+        tier_rows = [row for row in rows if row["outcome"]["final_state"] == state]
+        assert tier_rows, tier
+        for row in tier_rows:
+            token = f"`{row['path']}`"
+            assert section_text.count(token) == 1, (tier, row["path"], section_text.count(token))
+
+
+def test_the_review_packet_presents_every_checkpoint_item() -> None:
+    packet = _read_packet()
+    found = re.findall(r"^## (\S+) — ", packet, re.MULTILINE)
+    assert found == list(ITEM_IDS), found
+
+
+def test_every_result_rule_item_quotes_observed_red_evidence() -> None:
+    packet = _read_packet()
+    red = _read_red_observations()
+    for item_id, quote in _R_RED_QUOTES.items():
+        assert quote in red, (item_id, quote)
+        start, end = _section_span(packet, item_id)
+        assert quote in packet[start:end], (item_id, quote)
+
+
+def test_every_decision_item_in_the_packet_matches_the_decision_record_recommendation() -> None:
+    packet = _read_packet()
+    recommendations = _decision_record_recommendations()
+    assert set(recommendations) == {f"D{number}" for number in range(1, 8)}
+    for item_id, alternative in recommendations.items():
+        start, end = _section_span(packet, item_id)
+        assert alternative in packet[start:end], (item_id, alternative)
+
+
+def test_the_packet_fidelity_check_fires_on_a_dropped_or_altered_row() -> None:
+    """In-memory variants only -- none of these tampered packets is ever written to disk."""
+    packet = _read_packet()
+    rows = _load_rows()
+
+    # One J1 rationale truncated by one character.
+    j1_rows = [row for row in rows if row["outcome"]["final_state"] == "adapt"]
+    victim = j1_rows[0]
+    original_rationale = victim["judgement"]["rationale"]
+    truncated_rationale = original_rationale[:-1]
+    start, end = _section_span(packet, "J1")
+    tampered_section = packet[start:end].replace(original_rationale, truncated_rationale, 1)
+    tampered_packet = packet[:start] + tampered_section + packet[end:]
+    new_start, new_end = _section_span(tampered_packet, "J1")
+    assert original_rationale not in tampered_packet[new_start:new_end]
+
+    # One J3 row removed.
+    j3_rows = [row for row in rows if row["outcome"]["final_state"] == "reference-only"]
+    victim_j3 = j3_rows[0]
+    start3, end3 = _section_span(packet, "J3")
+    section3 = packet[start3:end3]
+    row_line_re = re.compile(
+        rf"^\| J3\.[0-9]+ \| `{re.escape(victim_j3['path'])}` \|.*$\n?", re.MULTILINE
+    )
+    assert row_line_re.search(section3) is not None, victim_j3["path"]
+    removed_section3 = row_line_re.sub("", section3, count=1)
+    assert removed_section3.count(f"`{victim_j3['path']}`") == 0
+
+    # One J4 row duplicated.
+    j4_rows = [row for row in rows if row["outcome"]["final_state"] == "not-relevant"]
+    victim_j4 = j4_rows[0]
+    start4, end4 = _section_span(packet, "J4")
+    section4 = packet[start4:end4]
+    row_match = re.search(
+        rf"^\| J4\.[0-9]+ \| `{re.escape(victim_j4['path'])}` \|.*$", section4, re.MULTILINE
+    )
+    assert row_match is not None, victim_j4["path"]
+    duplicated_section4 = (
+        section4[: row_match.end()] + "\n" + row_match.group(0) + section4[row_match.end() :]
+    )
+    assert duplicated_section4.count(f"`{victim_j4['path']}`") == 2
+
+    # One J2 row copied into J1 as `### J1.42` -- the technical-state selection error: this path
+    # is already in J2 (blocked-pending-authority) but would now also appear in J1 (adapt).
+    j2_rows = [row for row in rows if row["outcome"]["final_state"] == "blocked-pending-authority"]
+    victim_j2 = j2_rows[0]
+    _, j1_end = _section_span(packet, "J1")
+    injected_heading = f"### J1.42 — `{victim_j2['path']}`\n\n"
+    tampered_j1_packet = packet[:j1_end] + injected_heading + packet[j1_end:]
+    problems = _tier_selection_problems(tampered_j1_packet, rows)
+    assert any(problem.startswith("J1:") for problem in problems), problems

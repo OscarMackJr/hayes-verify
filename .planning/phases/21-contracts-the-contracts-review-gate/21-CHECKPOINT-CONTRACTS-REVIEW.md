@@ -54,245 +54,371 @@ duplicate of that material; it carries only the question, the options and the ru
 
 **Presented in:** 21-REVIEW-PACKET.md § C1
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** Do you approve the DEMO-1A target contract (CONTRACT-01) as presented in 21-REVIEW-PACKET.md § C1?
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `Approve`; `Reject`; `Amend`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "Approve"
+
+**Free-text notes (verbatim):** none
+
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-09-17; not relayed through any subagent.
 
 ## C2 — Supported-control profile (CONTRACT-02)
 
 **Presented in:** 21-REVIEW-PACKET.md § C2
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** Do you approve the supported-control profile contract and its consumption gate (CONTRACT-02) as presented in § C2?
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `Approve`; `Reject`; `Amend`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "Approve"
+
+**Free-text notes (verbatim):** none
+
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-09-17; not relayed through any subagent.
 
 ## C3 — Assessment package (CONTRACT-03)
 
 **Presented in:** 21-REVIEW-PACKET.md § C3
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** Do you approve the assessment-package contract (CONTRACT-03) as presented in § C3?
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `Approve`; `Reject`; `Amend`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "Approve"
+
+**Free-text notes (verbatim):** none
+
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-09-17; not relayed through any subagent.
 
 ## R1 — Closed outcome enum (RESULT-01)
 
 **Presented in:** 21-REVIEW-PACKET.md § R1
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** Do you approve the closed outcome enum and its per-outcome requirements, including NOT_APPLICABLE's citation rule (RESULT-01, D21-02), with the RED evidence in § R1?
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `Approve`; `Reject`; `Amend`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "Approve"
+
+**Free-text notes (verbatim):** none
+
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-09-17; not relayed through any subagent.
 
 ## R2 — No evaluated PASS or FAIL without evidence (RESULT-02)
 
 **Presented in:** 21-REVIEW-PACKET.md § R2
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** Do you approve the rule that an evaluated PASS or FAIL must cite evidence (RESULT-02), with the RED evidence in § R2?
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `Approve`; `Reject`; `Amend`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "Approve"
+
+**Free-text notes (verbatim):** none
+
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-09-17; not relayed through any subagent.
 
 ## R3 — No-resolution terminal status (RESULT-03)
 
 **Presented in:** 21-REVIEW-PACKET.md § R3
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** Do you approve the no-resolution run status and its success-word ban (RESULT-03), with the RED evidence in § R3?
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `Approve`; `Reject`; `Amend`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "Approve"
+
+**Free-text notes (verbatim):** none
+
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-09-17; not relayed through any subagent.
 
 ## R4 — Authority-gap outcome (RESULT-04)
 
 **Presented in:** 21-REVIEW-PACKET.md § R4
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** Do you approve the authority-gap outcome and its reason codes (RESULT-04), with the RED evidence in § R4?
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `Approve`; `Reject`; `Amend`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "Approve"
+
+**Free-text notes (verbatim):** none
+
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-09-17; not relayed through any subagent.
 
 ## R5 — No aggregate score (RESULT-05)
 
 **Presented in:** 21-REVIEW-PACKET.md § R5
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** Do you approve the no-aggregate-score rule and per-state counts (RESULT-05), with the RED evidence in § R5?
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `Approve`; `Reject`; `Amend`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "Approve"
+
+**Free-text notes (verbatim):** none
+
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-09-17; not relayed through any subagent.
 
 ## D1 — EMS commit pin
 
 **Presented in:** 21-REVIEW-PACKET.md § D1
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** Which EMS commit pin should DEMO-1A use? (21-DECISION-RECORD.md § D1)
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `A1 — Pin re-measured HEAD (Recommended)`; `A2 — Request tagged release`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "A1 — Pin re-measured HEAD (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-09-17; not relayed through any subagent.
 
 ## D2 — Fixture source marker
 
 **Presented in:** 21-REVIEW-PACKET.md § D2
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** Which fixture source marker should evidence records carry? (§ D2)
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `A1 — fixture: prefix (Recommended)`; `A2 — Separate marker field`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "A1 — fixture: prefix (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-09-17; not relayed through any subagent.
 
 ## D3 — Volatile-field allowlist
 
 **Presented in:** 21-REVIEW-PACKET.md § D3
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** Which volatile-field allowlist form should replay use? (§ D3)
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `A1 — Exact pointer set (Recommended)`; `A2 — Regex masking`; `A3 — No volatile fields`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "A1 — Exact pointer set (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-09-17; not relayed through any subagent.
 
 ## D4 — Golden and ignored package locations, with sweep coverage
 
 **Presented in:** 21-REVIEW-PACKET.md § D4
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** Where should golden packages and run output live? (§ D4)
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `A1 — tests/fixtures + evidence/ (Recommended)`; `A2 — docs/ + generated/`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "A1 — tests/fixtures + evidence/ (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-09-17; not relayed through any subagent.
 
 ## D5 — Frozen Wave 2D contracts/ bundle reference
 
 **Presented in:** 21-REVIEW-PACKET.md § D5
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** Should the contracts reference a frozen Wave 2D contracts/ bundle? (§ D5)
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `A1 — Reference no bundle (Recommended)`; `A2 — $ref evidence schema`; `A3 — Cite freeze digests`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "A1 — Reference no bundle (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-09-17; not relayed through any subagent.
 
 ## D6 — origin/main reuse for the contracts
 
 **Presented in:** 21-REVIEW-PACKET.md § D6
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** How should the contracts draw on origin/main? (§ D6)
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `A1 — Draw on no row (Recommended)`; `A2 — Shape-level references`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "A1 — Draw on no row (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-09-17; not relayed through any subagent.
 
 ## D7 — Canonical JSON form
 
 **Presented in:** 21-REVIEW-PACKET.md § D7
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** Which canonical JSON form should digests and replay use? (§ D7)
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `A1 — sort_keys=True form (Recommended)`; `A2 — sort_keys=False form`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "A1 — sort_keys=True form (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-09-17; not relayed through any subagent.
 
 ## J1 — The 41 adapt judgements, read in full
 
 **Presented in:** 21-REVIEW-PACKET.md § J1
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** Having read the 41 adapt judgements in full (§ J1), how do you rule on them?
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `Approve all as written`; `Flag rows for correction`; `Not reviewed yet`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "Approve all as written"
+
+**Free-text notes (verbatim):** none
+
+**Rows covered:** the 41 rows listed in 21-REVIEW-PACKET.md § J1 — every row whose `rows[].outcome.final_state` is `adapt`. No row is left unruled by this item.
+
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-09-17; not relayed through any subagent.
 
 ## J2 — The 12 blocked-pending-authority judgements, read in full
 
 **Presented in:** 21-REVIEW-PACKET.md § J2
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** Having read the 12 blocked-pending-authority judgements in full (§ J2), how do you rule on them?
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `Approve all as written`; `Flag rows for correction`; `Not reviewed yet`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "Approve all as written"
+
+**Free-text notes (verbatim):** none
+
+**Rows covered:** the 12 rows listed in 21-REVIEW-PACKET.md § J2 — every row whose `rows[].outcome.final_state` is `blocked-pending-authority`. No row is left unruled by this item.
+
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-09-17; not relayed through any subagent.
 
 ## J3 — The 225 reference-only judgements, grouped summary
 
 **Presented in:** 21-REVIEW-PACKET.md § J3
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** How do you rule on the 225 reference-only judgements from the grouped summary (§ J3)?
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `Approve as summarized`; `Flag rows for correction`; `Read in full first`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "Approve as summarized"
+
+**Free-text notes (verbatim):** none
+
+**Rows covered:** the 225 rows listed in 21-REVIEW-PACKET.md § J3 — every row whose `rows[].outcome.final_state` is `reference-only`, approved from the grouped summary rather than from each rationale read in full. No row is left unruled by this item.
+
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-09-17; not relayed through any subagent.
 
 ## J4 — The 11 not-relevant judgements, grouped summary
 
 **Presented in:** 21-REVIEW-PACKET.md § J4
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** How do you rule on the 11 not-relevant judgements from the grouped summary (§ J4)?
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `Approve as summarized`; `Flag rows for correction`; `Read in full first`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "Approve as summarized"
+
+**Free-text notes (verbatim):** none
+
+**Rows covered:** the 11 rows listed in 21-REVIEW-PACKET.md § J4 — every row whose `rows[].outcome.final_state` is `not-relevant`, approved from the grouped summary rather than from each rationale read in full. No row is left unruled by this item.
+
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-09-17; not relayed through any subagent.
 
 ## J5 — The reconciliation record's judgement_review_state
 
 **Presented in:** 21-REVIEW-PACKET.md § J5
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** Phase 20's record pins judgement_review_state to AGENT_AUTHORED_NOT_REVIEWED_BY_DEVELOPER. Should that change as a result of this review? (§ J5)
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** `Leave it unchanged (Recommended)`; `Change it in a follow-up plan`
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "Leave it unchanged (Recommended)"
+
+**Free-text notes (verbatim):** none
+
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-09-17; not relayed through any subagent.
 
 ## Disposition derivation (orchestrator, mechanical)
 
-NOT YET DERIVED
+Derived 2026-09-17 by the orchestrator, after all twenty items were ruled. Each line compares the
+option the developer selected against the approving option pinned in `21-08-PLAN.md`'s objective
+table. This is a comparison against an already-pinned value, not a ruling.
+
+| Item | Selected option (verbatim) | Pinned approving option | Disposition |
+|------|----------------------------|-------------------------|-------------|
+| C1 | "Approve" | `Approve` | APPROVING |
+| C2 | "Approve" | `Approve` | APPROVING |
+| C3 | "Approve" | `Approve` | APPROVING |
+| R1 | "Approve" | `Approve` | APPROVING |
+| R2 | "Approve" | `Approve` | APPROVING |
+| R3 | "Approve" | `Approve` | APPROVING |
+| R4 | "Approve" | `Approve` | APPROVING |
+| R5 | "Approve" | `Approve` | APPROVING |
+| D1 | "A1 — Pin re-measured HEAD (Recommended)" | `A1 — Pin re-measured HEAD (Recommended)` | APPROVING |
+| D2 | "A1 — fixture: prefix (Recommended)" | `A1 — fixture: prefix (Recommended)` | APPROVING |
+| D3 | "A1 — Exact pointer set (Recommended)" | `A1 — Exact pointer set (Recommended)` | APPROVING |
+| D4 | "A1 — tests/fixtures + evidence/ (Recommended)" | `A1 — tests/fixtures + evidence/ (Recommended)` | APPROVING |
+| D5 | "A1 — Reference no bundle (Recommended)" | `A1 — Reference no bundle (Recommended)` | APPROVING |
+| D6 | "A1 — Draw on no row (Recommended)" | `A1 — Draw on no row (Recommended)` | APPROVING |
+| D7 | "A1 — sort_keys=True form (Recommended)" | `A1 — sort_keys=True form (Recommended)` | APPROVING |
+| J1 | "Approve all as written" | `Approve all as written` | APPROVING |
+| J2 | "Approve all as written" | `Approve all as written` | APPROVING |
+| J3 | "Approve as summarized" | `Approve as summarized` | APPROVING |
+| J4 | "Approve as summarized" | `Approve as summarized` | APPROVING |
+| J5 | "Leave it unchanged (Recommended)" | `Leave it unchanged (Recommended)` | APPROVING |
+
+Twenty of twenty APPROVING; no item routes to D21-11 gap closure. Every item was answered, so no
+section remains NOT YET RULED.
+
+**Ruled outside the twenty, recorded here for completeness, not part of this record's item set.** The
+pre-existing line-length-gate failure over `src/hayes_verify/demo1a_reconciliation.py` (introduced by
+Phase 20 commit `a73344bc27`, which added a long line without updating the gate's pinned carve-out
+identity set) was put to the developer in the same session, alongside J5, with the options
+`Carry as disclosed debt`; `Fix the pinned list now`; `Rewrap the source line now`. Selected
+verbatim: "Carry as disclosed debt". Free-text notes: none. It stays recorded in
+`deferred-items.md` and `.planning/WINDOWS.md` entry 2 as open debt for a later phase, and no Phase
+21 plan fixed it. Provenance: asked by the orchestrator's own AskUserQuestion in the main session on
+2026-09-17; not relayed through any subagent.
 
 **Purpose.** Once every item above carries a ruling, the orchestrator fills this section with one
 line per item comparing that item's selected option against the approving option `21-08-PLAN.md`'s

@@ -13,6 +13,16 @@ The `_weakened_defs` legs are the load-bearing proof CLAUDE.md's threat-model ru
 mitigation that removes its own constraint and observes the invalid document accepted, rather
 than merely asserting that a constraint exists.
 
+Plan 21-01 Task 2 appends the full CONTRACT-01 edge set (tag, short SHA, the 40-hex boundary, the
+trailing-newline acceptance closed by `minLength`/`maxLength`, case and full-width-digit
+encoding, empty/null/missing, a `branch` field beside the SHA), the every-object-level
+undeclared-key controls (T-21-03) with their own load-bearing leg, the `$ref`-resolution proof
+(T-21-04) and the shared-`$defs`-uniqueness sweep (D21-06), and the insertion-order-independence
+proof for `document_sha256` (D21-05). The undeclared-key controls were observed RED against a
+working copy of `schemas/demo1a_target_contract.schema.json` with `repository.additionalProperties`
+removed by hand, then the schema was restored by hand -- see `21-RED-OBSERVATIONS.md` § 21-01 Task
+2 for the quoted run.
+
 Reproduction (never a bare `python`, T-1-28):
     ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \\
         tests/test_demo1a_target_contract_schema.py
@@ -31,9 +41,23 @@ from hayes_verify import demo1a_contracts as c
 from hayes_verify.aa4_run_record_sink import serialize_record
 
 REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
+SCHEMA_DIR: Final[Path] = REPO_ROOT / "schemas"
 FIXTURE_PATH: Final[Path] = (
     REPO_ROOT / "tests" / "fixtures" / "demo1a" / "contracts" / "target_contract.valid.json"
 )
+
+# Phase 20's own two `demo1a_` schemas, closed (CLAUDE.md § Repository overrides 15). Named here
+# so the shared-`$defs` uniqueness sweep below can exclude them by pinned name rather than by an
+# open-ended heuristic.
+_PHASE_TWENTY_CLOSED_SCHEMAS: Final[tuple[str, ...]] = (
+    "demo1a_reconciliation_record.schema.json",
+    "demo1a_adoption_manifest.schema.json",
+)
+
+# The sentinel parametrize case for "the key is absent entirely" in
+# `test_an_empty_null_or_missing_commit_sha_is_rejected` -- distinct from both `""` and `None`,
+# which are themselves values a real `commit_sha` could (wrongly) hold.
+_DELETE_KEY: Final[object] = object()
 
 
 def _valid() -> dict:
@@ -101,3 +125,270 @@ def test_canonical_json_bytes_equal_the_run_record_sink_serializer() -> None:
     assert actual.count(b"\n") == expected.count(b"\n")
     # Array order is kept -- canonicalisation sorts object keys, never array elements.
     assert b'"y": [\n      2,\n      1\n    ]' in actual
+
+
+# ---------------------------------------------------------------------------------------------
+# T-21-01 (Task 2): a tag or a short SHA is rejected
+# ---------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("tag_name", ["v3.0", "refs/tags/v3.0"])
+def test_a_target_contract_naming_a_tag_is_rejected(tag_name: str) -> None:
+    document = _valid()
+    document["repository"]["commit_sha"] = tag_name
+    errors = c.target_contract_errors(document)
+    assert errors, f"tag accepted: {tag_name!r}"
+    assert all(error.startswith("$.repository.commit_sha: ") for error in errors), errors
+
+
+@pytest.mark.parametrize("short_sha", ["62a8955", "62a8955dc28d", "HEAD"])
+def test_a_target_contract_naming_a_short_sha_is_rejected(short_sha: str) -> None:
+    document = _valid()
+    document["repository"]["commit_sha"] = short_sha
+    errors = c.target_contract_errors(document)
+    assert errors, f"short SHA accepted: {short_sha!r}"
+    assert all(error.startswith("$.repository.commit_sha: ") for error in errors), errors
+
+
+# ---------------------------------------------------------------------------------------------
+# T-21-02 (Task 2): the 40-hex boundary, and the trailing-newline / encoding edges
+# ---------------------------------------------------------------------------------------------
+
+
+def test_a_forty_hex_sha_boundary_accepts_forty_and_rejects_thirty_nine_and_forty_one() -> None:
+    document = _valid()
+
+    document["repository"]["commit_sha"] = "a" * 40
+    assert c.target_contract_errors(document) == []
+
+    document["repository"]["commit_sha"] = "a" * 39
+    errors_39 = c.target_contract_errors(document)
+    assert errors_39, "39-hex accepted"
+    assert all(error.startswith("$.repository.commit_sha: ") for error in errors_39), errors_39
+
+    document["repository"]["commit_sha"] = "a" * 41
+    errors_41 = c.target_contract_errors(document)
+    assert errors_41, "41-hex accepted"
+    assert all(error.startswith("$.repository.commit_sha: ") for error in errors_41), errors_41
+
+
+def test_a_forty_hex_sha_followed_by_a_newline_is_rejected() -> None:
+    """Measured 2026-09-17: `Draft202012Validator({"type": "string", "pattern":
+    "^[0-9a-f]{40}$"})` reports **zero** errors for forty `a` characters followed by a newline,
+    because Python `re` lets `$` match immediately before a trailing newline. The shared
+    `commit_sha` definition's `minLength`/`maxLength` (both 40) are what close that acceptance --
+    a 41-character string, trailing newline included, fails `maxLength` even though it still
+    matches the pattern."""
+    document = _valid()
+    document["repository"]["commit_sha"] = "a" * 40 + "\n"
+    errors = c.target_contract_errors(document)
+    assert errors, "trailing-newline SHA accepted"
+    assert all(error.startswith("$.repository.commit_sha: ") for error in errors), errors
+
+
+def test_an_uppercase_or_full_width_digit_sha_is_rejected() -> None:
+    document = _valid()
+
+    document["repository"]["commit_sha"] = "A" * 40
+    errors_upper = c.target_contract_errors(document)
+    assert errors_upper, "uppercase SHA accepted"
+    assert all(
+        error.startswith("$.repository.commit_sha: ") for error in errors_upper
+    ), errors_upper
+
+    full_width_zero = chr(0xFF10)  # U+FF10 FULLWIDTH DIGIT ZERO
+    document["repository"]["commit_sha"] = full_width_zero * 40
+    errors_full_width = c.target_contract_errors(document)
+    assert errors_full_width, "full-width-digit SHA accepted"
+    assert all(
+        error.startswith("$.repository.commit_sha: ") for error in errors_full_width
+    ), errors_full_width
+
+
+# ---------------------------------------------------------------------------------------------
+# T-21-01 (Task 2): empty, null or missing commit_sha, and an empty document
+# ---------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "commit_sha_value", ["", None, _DELETE_KEY], ids=["empty_string", "null", "missing_key"]
+)
+def test_an_empty_null_or_missing_commit_sha_is_rejected(commit_sha_value: object) -> None:
+    document = _valid()
+    if commit_sha_value is _DELETE_KEY:
+        del document["repository"]["commit_sha"]
+    else:
+        document["repository"]["commit_sha"] = commit_sha_value
+    errors = c.target_contract_errors(document)
+    assert errors, f"accepted: {commit_sha_value!r}"
+
+    empty_errors = c.target_contract_errors({})
+    assert empty_errors
+    for key in ("schema_version", "contract_kind", "authority_domain", "target_id", "repository"):
+        assert any(key in error for error in empty_errors), (key, empty_errors)
+
+
+# ---------------------------------------------------------------------------------------------
+# T-21-03: an undeclared field is rejected everywhere, and the ban is load-bearing
+# ---------------------------------------------------------------------------------------------
+
+
+def test_a_branch_field_beside_the_sha_is_rejected() -> None:
+    document = _valid()
+    document["repository"]["branch"] = "main"
+    errors = c.target_contract_errors(document)
+    assert errors, "undeclared branch field accepted beside a valid SHA"
+
+
+def _dict_node_paths(document: dict) -> list[tuple[str, ...]]:
+    """Every dict node in `document`, as a key-path tuple from the root (`()` for the root
+    itself). Walks only dict values -- no array in this contract's shape ever carries an object
+    this schema constrains with `additionalProperties`."""
+    paths: list[tuple[str, ...]] = []
+
+    def _walk(node: object, path: tuple[str, ...]) -> None:
+        if isinstance(node, dict):
+            paths.append(path)
+            for key, value in node.items():
+                _walk(value, path + (key,))
+
+    _walk(document, ())
+    return paths
+
+
+def _inject_at(document: dict, path: tuple[str, ...], key: str, value: object) -> dict:
+    """A deep copy of `document` with `document[...path][key] = value` injected at `path`."""
+    mutated = copy.deepcopy(document)
+    target = mutated
+    for segment in path:
+        target = target[segment]
+    target[key] = value
+    return mutated
+
+
+def test_every_object_level_rejects_an_undeclared_key() -> None:
+    base = _valid()
+    paths = _dict_node_paths(base)
+    assert len(paths) == 2, paths  # the root document, and `repository`
+
+    for path in paths:
+        mutated = _inject_at(base, path, "unexpected_extra_key", "intruder")
+        errors = c.target_contract_errors(mutated)
+        assert errors, f"undeclared key accepted at {path or ('<root>',)}"
+
+
+def _schema_object_nodes(schema: object) -> list[dict]:
+    """Every dict node anywhere inside `schema` (recursing through `properties`, `$defs`, and
+    any other nested mapping or list) that carries a `properties` key or `"type": "object"`."""
+    nodes: list[dict] = []
+
+    def _walk(node: object) -> None:
+        if isinstance(node, dict):
+            if "properties" in node or node.get("type") == "object":
+                nodes.append(node)
+            for value in node.values():
+                _walk(value)
+        elif isinstance(node, list):
+            for item in node:
+                _walk(item)
+
+    _walk(schema)
+    return nodes
+
+
+def test_every_object_schema_declares_additional_properties_false() -> None:
+    schemas = c.load_contract_schemas()
+    nodes: list[dict] = []
+    for schema in schemas.values():
+        nodes.extend(_schema_object_nodes(schema))
+    assert len(nodes) >= 2, nodes
+    for node in nodes:
+        assert node.get("additionalProperties") is False, node
+
+
+def test_the_undeclared_key_ban_is_load_bearing() -> None:
+    """With root `additionalProperties` deleted from an in-memory copy of the target schema, the
+    root-level undeclared-key injection validates with zero errors -- proving the rejection above
+    fires because of that constraint."""
+    document = _valid()
+    document["unexpected_extra_key"] = "intruder"
+
+    schemas = copy.deepcopy(c.load_contract_schemas())
+    del schemas[c.TARGET_CONTRACT_SCHEMA_NAME]["additionalProperties"]
+    assert c.target_contract_errors(document, schemas=schemas) == []
+
+
+# ---------------------------------------------------------------------------------------------
+# T-21-04: every `$ref` resolves through the registry (the vacuity trap, closed)
+# ---------------------------------------------------------------------------------------------
+
+
+def _collect_refs(schema: object) -> list[str]:
+    refs: list[str] = []
+
+    def _walk(node: object) -> None:
+        if isinstance(node, dict):
+            ref = node.get("$ref")
+            if isinstance(ref, str):
+                refs.append(ref)
+            for value in node.values():
+                _walk(value)
+        elif isinstance(node, list):
+            for item in node:
+                _walk(item)
+
+    _walk(schema)
+    return refs
+
+
+def test_every_ref_in_the_contract_schemas_resolves_through_the_registry() -> None:
+    schemas = c.load_contract_schemas()
+    registry = c.build_registry(schemas)
+    collected = 0
+    for schema in schemas.values():
+        resolver = registry.resolver(base_uri=schema["$id"])
+        for ref in _collect_refs(schema):
+            resolver.lookup(ref)  # raises if the $ref does not resolve
+            collected += 1
+    assert collected >= 2, collected
+
+
+# ---------------------------------------------------------------------------------------------
+# D21-05/D21-06: insertion-order independence, and the shared-defs uniqueness sweep
+# ---------------------------------------------------------------------------------------------
+
+
+def _reversed_order(node: object) -> object:
+    """`node` rebuilt with every dict's key insertion order reversed, recursively. Values
+    themselves are unchanged; only iteration order at each dict level differs."""
+    if isinstance(node, dict):
+        return {key: _reversed_order(node[key]) for key in reversed(list(node.keys()))}
+    if isinstance(node, list):
+        return [_reversed_order(item) for item in node]
+    return node
+
+
+def test_document_sha256_is_independent_of_key_insertion_order() -> None:
+    base = _valid()
+    reversed_document = _reversed_order(base)
+    assert list(reversed_document.keys()) != list(base.keys())  # sanity: order really differs
+
+    assert c.document_sha256(base) == c.document_sha256(reversed_document)
+    assert c.canonical_json_bytes(base) == c.canonical_json_bytes(reversed_document)
+
+
+def test_the_commit_sha_pattern_is_defined_once_in_the_shared_defs() -> None:
+    pattern_literal = "[0-9a-f]{40}"
+
+    defs_text = (SCHEMA_DIR / c.CONTRACT_DEFS_SCHEMA_NAME).read_text(encoding="utf-8")
+    assert defs_text.count(pattern_literal) == 1, defs_text.count(pattern_literal)
+
+    excluded = {c.CONTRACT_DEFS_SCHEMA_NAME, *_PHASE_TWENTY_CLOSED_SCHEMAS}
+    checked = 0
+    for path in sorted(SCHEMA_DIR.glob("demo1a_*.schema.json")):
+        if path.name in excluded:
+            continue
+        checked += 1
+        text = path.read_text(encoding="utf-8")
+        assert pattern_literal not in text, path.name
+    assert checked >= 1, "no non-excluded demo1a_*.schema.json file was checked"

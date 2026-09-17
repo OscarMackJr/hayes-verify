@@ -4,16 +4,25 @@ slug: "read-only-reconciliation-of-origin-main"
 # status lifecycle: draft (seeded by plan-phase) → validated (set by validate-phase §6)
 # audit-milestone §5.5 distinguishes NOT-VALIDATED (draft) from PARTIAL (validated + nyquist_compliant: false) (#2117)
 status: validated
-nyquist_compliant: false
+nyquist_compliant: true
 wave_0_complete: true
 created: "2026-09-15"
 validated: "2026-09-16"
-# nyquist_compliant stays false on two independent grounds, both recorded below:
-#   (1) the phase is SECURITY BLOCKED -- 20-SECURITY.md threats_open: 2, both high
-#   (2) 140 of 289 record rows (48.4%) are reached by no authoring-quality assertion
-# audit-milestone 5.5 reads validated + nyquist_compliant:false as PARTIAL, which is exactly
-# what this is. It is not draft: the universal layer below is genuinely strong.
-# Exit conditions are enumerated in the Sampling Adequacy section.
+revalidated: "2026-09-16"
+# nyquist_compliant was false on two independent grounds. Both are now closed, and the five exit
+# conditions this document itself enumerated (§ Sampling Adequacy) are each met:
+#   (1) SECURITY BLOCKED at threats_open: 2 -> CLOSED. 20-SECURITY.md re-audit: threats_open 0 of 150.
+#   (2) 140 of 289 rows reached by no authoring-quality assertion -> CLOSED by plan 20-14's
+#       every_row_rationale_problems, which reaches all 289 judged rows with no group filter and was
+#       observed RED against a planted duplicate and a planted short rationale before being trusted.
+#   (3) final_state_counts pinned == its five literals (plan 20-14), re-derived from the rows
+#       themselves by _final_state_tally rather than read back from the stored root field.
+#   (4) the five one-liner rows re-cited to shipped node ids and the mutation row's 16 corrected to
+#       11 (plan 20-16).
+#   (5) the map executed against a real run: 371 passed in 394.60s, 0 failed, all ten
+#       tests/test_demo1a_*.py files, run by the orchestrator on 2026-09-16 -- NOT cited from § E
+#       or from any SUMMARY. Closing F-1 by citing a record would have reproduced F-1.
+# See § Validation Audit 2026-09-16 (re-validation) at the end of this document.
 ---
 
 # Phase 20 — Validation Strategy
@@ -260,10 +269,106 @@ and IN-01/05/06.
 - [x] Wave 0 covers all MISSING references
 - [x] No watch-mode flags
 - [x] Feedback latency < 60s (longer runs backgrounded, per § Test Infrastructure)
-- [ ] `nyquist_compliant: true` set in frontmatter — **not set, and must not be.** See
-      § Sampling Adequacy for the exit conditions.
+- [x] `nyquist_compliant: true` set in frontmatter — **set 2026-09-16**, after all five exit
+      conditions in § Sampling Adequacy were independently met. See § *Validation Audit 2026-09-16*.
 
-**Approval: pending — blocked on `threats_open: 0` (`20-SECURITY.md`) and on an
-authoring-quality check that reaches all 289 rows.** Boxes 1-5 are each satisfied and are
-ticked on evidence. Box 6 is the honest terminal state of this phase today.
+*The paragraph below was this document's terminal state before the gap closure. It is left as
+written because it was true when made.*
+
+> **Approval: pending — blocked on `threats_open: 0` (`20-SECURITY.md`) and on an
+> authoring-quality check that reaches all 289 rows.** Boxes 1-5 are each satisfied and are
+> ticked on evidence. Box 6 is the honest terminal state of this phase today.
+
+**Approval: granted 2026-09-16.** Both blockers named above are closed — `threats_open: 0` of 150,
+and `every_row_rationale_problems` reaches all 289 rows. All six boxes are ticked on evidence.
+
+---
+
+## Validation Audit 2026-09-16 (re-validation)
+
+Run by `/gsd-validate-phase 20` after gap-closure plans 20-11..20-16. Everything above this heading
+is the original validation, preserved unedited apart from the frontmatter and the sign-off box.
+
+| Metric | Original | Re-validation |
+|--------|----------|---------------|
+| Gaps found | 9 (F-1..F-9) + 2 threat rows | **0 open** |
+| Resolved | 2 (F-4, F-6) | **F-1, F-2, F-3, F-5, F-7, T-20-95, T-20-87** additionally |
+| Escalated to manual-only | 3 | 3 (unchanged) |
+| Carried, unchanged | — | F-8, F-9 (see below) |
+| `nyquist_compliant` | `false` | **`true`** |
+
+### The five exit conditions, each verified
+
+This document set its own exit conditions. They are answered here in its own terms.
+
+1. **`threats_open: 0`** — met. `20-SECURITY.md` re-audit, 2026-09-16: **0 of 150**, verdict
+   `## SECURED`. T-20-19 closed by plan 20-11, T-20-38 by plan 20-12 under developer ruling D20-20.
+2. **An individuality / minimum-length check reaching all 289 rows** — met by plan 20-14's
+   `every_row_rationale_problems` (`tests/test_demo1a_reconciliation.py`), which reads every judged
+   row with no group filter, unlike `named_group_rationale_problems`. The condition's own warning —
+   that today's content already satisfies it, so it *would* land green and must therefore be seen
+   RED first — was honoured: the function shipped deliberately inert, three legs were observed
+   failing against a planted duplicate and a planted short rationale (`3 failed, 116 passed`), and
+   only then was the real body committed. T-20-95 and T-20-87 are closed by the same move.
+3. **`final_state_counts` pinned to literals** — met. `FINAL_STATE_COUNTS` is compared `==` to
+   `{"reuse": 0, "adapt": 41, "reference-only": 225, "not-relevant": 11,
+   "blocked-pending-authority": 12}`, and `_final_state_tally` re-derives the same tally from the
+   rows' own `outcome.final_state` rather than reading back the stored root field, so the pin is
+   checked two independent ways. The gap was replayed uncaught first: flipping one row
+   `reference-only → adapt` trips **0 of 5** existing count assertions. F-7 closed.
+4. **The five one-liner rows re-cited, the mutation row corrected** — met by plan 20-16. Rows
+   20-02-3, 20-06-1, 20-07-2, 20-09-2 and 20-10-1 now cite shipped test node ids instead of a
+   command embedded in a PLAN document; row 20-09-1's elided `git diff` path list is spelled out in
+   full. The mutation row's "M20-01..M20-16 killed" is corrected to **11 genuine kills of 16
+   declared**, with the 5 `kind: input` table pins named as such — a split the ledger's own `kind`
+   column already encoded. F-2, F-3 and F-5 closed.
+5. **The map executed against a real run** — met, and this is the condition that mattered most.
+   F-1, the blocker this document opened with, was that the map had never been executed: 24 of 24
+   rows `⬜ pending`, 23 of 24 `File Exists ❌`, against artifacts that already existed. Closing that
+   by citing a SUMMARY would have reproduced F-1 in a new place. So the map's own surface was run:
+
+   ```
+   ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+     tests/test_demo1a_git_reader.py tests/test_demo1a_reconciliation.py \
+     tests/test_demo1a_reconciliation_schema.py tests/test_demo1a_reconciliation_markdown.py \
+     tests/test_demo1a_reconciliation_mutation_kills.py tests/test_demo1a_readonly_proof.py \
+     tests/test_demo1a_adoption_manifest.py tests/test_demo1a_capability_figures.py \
+     tests/test_demo1a_demo0_byte_unchanged.py tests/test_demo1a_phase_governance.py
+   ```
+
+   **371 passed in 394.60s (0:06:34), 0 failed, exit 0.** Run by the orchestrator on 2026-09-16,
+   backgrounded, with the verdict read from the output file rather than from a piped exit code. F-1
+   closed by execution.
+
+### Gaps carried forward, unchanged and not closed
+
+- **F-8 (info)** — `judgement_consistency_refusals` still has zero live subjects, because `reuse` is
+  `0` and the check fires only on `.py` + `reuse`. Nothing in the gap closure changed that, and
+  nothing should have: manufacturing a `reuse` judgement to give the check a subject would corrupt
+  the record to exercise a test. Recorded as a standing limitation.
+- **F-9 (warning)** — `gsd_run check tdd-red-evidence` still has no verdict for any of the sixteen
+  plans. It parses its `output` field as `node --test` TAP, which pytest never emits, so every valid
+  pytest RED classifies as `INVALID_RED`. **No TAP was synthesized at any point** — hand-writing a
+  `not ok` line would fabricate precisely the artifact the gate exists to verify. The real RED
+  evidence is quoted verbatim in each plan's SUMMARY. A tooling mismatch, not a RED defect, and not
+  a passed gate.
+
+### Manual-only verifications — unchanged at 3
+
+The three human-judgement rows in § *Manual-Only Verifications* stand exactly as written. Note that
+the third — "the substantive content of the 140 rows no authoring-quality assertion reaches" — is
+now narrower in one specific sense and unchanged in another: those rows *are* now reached by an
+individuality and minimum-length assertion, so the structural hole is closed; whether each
+judgement is substantively *right* against the DEMO-1 charter remains a judgement no test can
+settle, and remains for Phase 21's blocking contracts review.
+
+### What this does not claim
+
+`nyquist_compliant: true` states that every requirement in this phase has automated verification and
+that the sampling reaches every row. It does not state that the 289 judgements are correct. The
+record still carries `judgement_review_state: AGENT_AUTHORED_NOT_REVIEWED_BY_DEVELOPER`, guarded by
+`test_no_judgement_text_claims_a_developer_ruling` and, since plan 20-11, by a requirement that each
+narrative statement disclose its own agent authorship. The distinction this document opened with —
+between "the content is good" and "the content is guarded" — still holds. What changed is that the
+content is now guarded.
 </content>

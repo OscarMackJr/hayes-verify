@@ -2009,3 +2009,52 @@ def test_the_close_measurements_check_fires_on_a_retyped_figure(committed_record
     assert section_a_problems(
         committed_record, close_measurements_section_a(dropped)
     ) == ["SECTION_A_MISSING: record_status"]
+
+
+# ---------------------------------------------------------------------------------------------
+# CR-01, U-01, WR-02: the repository-root confinement guard and the argument-resolved inputs
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_record_builder_refuses_a_root_git_does_not_call_its_own_toplevel(tmp_path) -> None:
+    """Without the guard the builder *succeeds* here: the fixed `--basetemp` puts `tmp_path`
+    inside this repository, so git resolves the objects from the enclosing tree and only the
+    workspace root differs -- a record about a tree nobody audited. `build_record` must refuse
+    before any tree walk, i.e. before `enumerate_population` runs."""
+    with pytest.raises(m.ReconciliationRefusedError, match="REPOSITORY_ROOT_UNCONFIRMED"):
+        m.build_record(repository_root=tmp_path)
+
+
+def test_the_writer_refuses_a_root_git_does_not_call_its_own_toplevel(
+    fresh_record, population, tmp_path
+) -> None:
+    """The same refusal on the writer, using the already-valid committed record and population --
+    isolating the assertion to the writer's own guard rather than to a second builder failure."""
+    with pytest.raises(m.ReconciliationRefusedError, match="REPOSITORY_ROOT_UNCONFIRMED"):
+        m.write_record(
+            fresh_record,
+            output_path=tmp_path / "refused.json",
+            population=population,
+            repository_root=tmp_path,
+        )
+
+
+def test_every_authored_input_is_resolved_under_the_given_repository_root(tmp_path) -> None:
+    """`authored_input_paths` and `default_output_paths` resolve from the argument, not from the
+    module constant -- so nothing moved for this repository's own root, and a foreign root's
+    authored inputs and default outputs are all resolved under that root."""
+    own_inputs = m.authored_input_paths(REPO_ROOT)
+    assert own_inputs == {
+        "group_rules": m.GROUP_RULES_PATH,
+        "narrative": m.NARRATIVE_PATH,
+        "judgements_dir": m.JUDGEMENTS_DIR,
+    }
+    foreign_inputs = m.authored_input_paths(tmp_path)
+    for path in foreign_inputs.values():
+        assert Path(path).resolve().is_relative_to(tmp_path.resolve()), path
+
+    own_outputs = m.default_output_paths(REPO_ROOT)
+    assert own_outputs == {"record": m.RECORD_PATH, "markdown": m.MARKDOWN_PATH}
+    foreign_outputs = m.default_output_paths(tmp_path)
+    for path in foreign_outputs.values():
+        assert Path(path).resolve().is_relative_to(tmp_path.resolve()), path

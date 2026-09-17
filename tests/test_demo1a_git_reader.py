@@ -45,6 +45,7 @@ from hayes_verify.demo1a_git_reader import (
     parse_raw_tree,
     read_blob_bytes,
     read_commit,
+    repository_root_confirmed,
     resolve_ref,
     walk_blobs,
 )
@@ -319,3 +320,44 @@ def test_is_ancestor_distinguishes_true_false_and_error(monkeypatch) -> None:
     monkeypatch.setattr(reader.subprocess, "run", _return_128)
     with pytest.raises(GitReadError):
         is_ancestor(MERGE_BASE_COMMIT, ORIGIN_MAIN_COMMIT, repository_root=_HAYES_ROOT)
+
+
+# ---------------------------------------------------------------------------------------------
+# CR-01, U-01: the repository-root confinement control, and the declared-control audit
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_repository_root_confinement_check_refuses_a_foreign_root(tmp_path: Path) -> None:
+    """The control both copy sources carry and this module has never had a test for:
+    `repository_root_confirmed` is True only when the given root is git's own reported toplevel --
+    False for a subdirectory of it, and False for a `tmp_path` (which the fixed `--basetemp` places
+    inside this same repository, so this is a within-repository foreign root, not an out-of-repo
+    one)."""
+    assert repository_root_confirmed(repository_root=_HAYES_ROOT) is True
+    assert repository_root_confirmed(repository_root=_HAYES_ROOT / "schemas") is False
+    assert repository_root_confirmed(repository_root=tmp_path) is False
+
+
+def test_every_declared_capability_control_names_a_gate_that_exists() -> None:
+    """`CAPABILITY_CONTROL_GATES` cites three `(control, gate)` pairs. Every control must be a real
+    attribute of `demo1a_git_reader`, and every gate must be a real top-level test `def` in this
+    file, parsed with `ast` rather than by substring search -- the `ADOPTION_ENFORCING_TESTS` /
+    `test_every_named_enforcing_test_is_defined_in_this_file` precedent in
+    `demo1a_adoption_manifest.py`. The tuple is compared by `==` against the three declared control
+    names, so a control quietly dropped from the declaration fails here rather than disappearing."""
+    import ast as ast_module
+
+    own = Path(__file__).resolve()
+    tree = ast_module.parse(own.read_text(encoding="utf-8"))
+    defined = {node.name for node in tree.body if isinstance(node, ast_module.FunctionDef)}
+
+    gates = reader.CAPABILITY_CONTROL_GATES
+    control_names = tuple(control for control, _gate in gates)
+    assert control_names == (
+        "ALLOWED_GIT_ENV_NAMES",
+        "GIT_CONFIG_OVERRIDES",
+        "repository_root_confirmed",
+    )
+    for control, gate in gates:
+        assert hasattr(reader, control), (control, gate)
+        assert gate in defined, (control, gate)

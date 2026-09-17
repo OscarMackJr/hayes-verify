@@ -1,0 +1,1 @@
+No external API integration: Phase 21 writes local JSON Schemas, pure Python validators and a read-only git-ancestry check over this repository's own committed objects, plus governance records; it calls no network service, SDK or GitHub API, and CLAUDE.md § Scope forbids any live access in this milestone.

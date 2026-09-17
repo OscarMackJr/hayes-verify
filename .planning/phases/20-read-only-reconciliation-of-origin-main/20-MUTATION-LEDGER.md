@@ -5,6 +5,12 @@ Pinned by
 which parses this table and asserts it cannot drift from that file's own `_MUTANTS` registry. Do not
 edit one without the other.
 
+Sixteen mutants are declared here. **Eleven are kills** (`M20-06`..`M20-16`) and **five are table
+pins** (`M20-01`..`M20-05`) -- the split is asserted by
+`tests/test_demo1a_reconciliation_mutation_kills.py::test_the_declared_mutant_kinds_are_the_pinned_split`,
+which pins both id tuples and both counts (5 and 11) against the registry's own `kind` field. "Sixteen
+mutants" and "eleven kills" are both true; they are not the same count, and this ledger states both.
+
 `M20-01`..`M20-05` are `kind` `input`: the five named cells of the final-state predicate. Nothing is
 swapped for them -- the killer returns the observed `<final_state>/<precedence_arm>` and the test
 asserts it equals the declared expectation. They pin the table; the eleven below prove it is
@@ -14,6 +20,15 @@ actually consulted.
 `hayes_verify.demo1a_reconciliation` via `apply_constant_mutant`, restored in a `finally`. The named
 killer must pass unmutated and raise `AssertionError` containing the message substring under the
 mutation.
+
+**Correction, 2026-09-16 (plan 20-16 Task 1, under D20-19).** `20-SECURITY.md`'s code reviewer and
+security auditor each independently reported that the register's T-20-13 row read "every declared
+mutant is killed" over all sixteen, when five of them swap nothing and pin a table cell instead. The
+distinction was already stated in prose above (the two paragraphs before this one, present since
+plan 20-02); nothing asserted it as a count until this correction added
+`test_the_declared_mutant_kinds_are_the_pinned_split` and the two sentences above it. The repair is
+to the wording and to the new assertion -- no mutant was added, removed, or edited, and
+`_MUTANTS` and this table are otherwise byte-identical to plan 20-02's commit.
 
 | id | kind | target | mutation | killer | message substring |
 |----|------|--------|----------|--------|--------------------|

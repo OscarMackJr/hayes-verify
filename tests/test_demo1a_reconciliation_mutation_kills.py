@@ -528,6 +528,20 @@ _MUTANTS: Final[tuple[Mutant, ...]] = (
 )
 
 
+# T-20-13, F-3: the register's own claim used to read "every declared mutant is killed" over all
+# sixteen, when five of them (M20-01..M20-05) swap nothing and pin a table cell instead. This tuple
+# is written out independently of `_MUTANTS` -- derived from nothing, not filtered from the
+# registry -- so `test_the_declared_mutant_kinds_are_the_pinned_split` below is a pin compared
+# against the registry, not the registry compared against itself.
+DECLARED_MUTANT_KIND_SPLIT: Final[dict[str, tuple[str, ...]]] = {
+    "input": ("M20-01", "M20-02", "M20-03", "M20-04", "M20-05"),
+    "function_or_constant": (
+        "M20-06", "M20-07", "M20-08", "M20-09", "M20-10",
+        "M20-11", "M20-12", "M20-13", "M20-14", "M20-15", "M20-16",
+    ),
+}
+
+
 @contextlib.contextmanager
 def apply_mutant(mutant: Mutant):
     """Apply `mutant`'s registered replacement over its declared `target` on

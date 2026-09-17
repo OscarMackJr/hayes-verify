@@ -2070,14 +2070,12 @@ def test_every_authored_input_is_resolved_under_the_given_repository_root(tmp_pa
 # (48.4%) reached by no authoring-quality assertion at all -- generated-output (101 of 125),
 # script (20 of 29) and other (19 of 34). `every_row_rationale_problems` is that wider check.
 #
-# RED commit (plan 20-14 Task 1): `every_row_rationale_problems` deliberately inspects nothing
-# (returns `[]`), disclosed as such here and in the SUMMARY. Today's content already satisfies
-# the real check (289 rationales, 289 distinct, minimum 474 characters) -- a check that lands
-# green on day one is a check nobody has seen fail, which is exactly the defect class this
-# phase's own audit was about. The legs below plant a defect this inert stub cannot report, so
-# they fail on their own assertions rather than on a collection error -- the same discipline
-# `rationale_identifier_problems` and `collision_phrasing_problems` used at their own RED
-# commits. Made real in plan 20-14 Task 2.
+# GREEN commit (plan 20-14 Task 2): `every_row_rationale_problems` inspects every judged row's
+# `rationale`, whatever its group -- the one-line difference from `named_group_rationale_problems`
+# (which `continue`s past any row outside `m.NAMED_GROUPS`) that is the whole point. Both checks
+# stay in the file: they answer different questions, and `::test_bulk_group_rationales_are_not_
+# inspected` still records that the *named-group* check does not reach a bulk row, even though
+# the all-rows check now does.
 #
 # Deliberately scoped to `rationale` only, never `authority_dependency_reason`: measured
 # 2026-09-16, 142 rows carry an `authority_dependency_reason` and only 82 of those are distinct,
@@ -2090,24 +2088,44 @@ EVERY_ROW_RATIONALE_FLOOR: Final[int] = 80  # same floor as NAMED_GROUP_RATIONAL
 
 
 def every_row_rationale_problems(record: dict) -> list[str]:
-    """Deliberately inert in this commit -- returns `[]` regardless of input.
+    """Every judged row's rationale shared with another row, or shorter than the floor.
 
-    Ships inert so the planted-defect legs below fail on their own assertions (a duplicate or a
-    too-short rationale goes unreported) rather than on a collection error, proving the legs
-    exercise this function's behaviour and not merely its import. Made real in plan 20-14 Task 2,
-    whose final docstring will read:
+    Reaches **every** judged row, with no group filter -- unlike `named_group_rationale_problems`
+    above, which is deliberately scoped to `m.NAMED_GROUPS`. That one-line difference is what
+    closes T-20-95, T-20-87 and the 140 rows `20-VALIDATION.md` § Sampling Adequacy measured as
+    reached by no authoring-quality assertion at all
+    (`::test_the_all_rows_rationale_check_reaches_rows_the_named_group_check_skips` is the leg
+    that proves it fires on a row the named-group check cannot see).
 
-    Every judged row's rationale, whatever its group -- unlike `named_group_rationale_problems`,
-    which is deliberately scoped to `m.NAMED_GROUPS`. Reads `rationale` only, never
-    `authority_dependency_reason` (shared by design across 63 rows; see the section comment
-    above). Returns `DUPLICATE_RATIONALE: <comma-separated sorted paths>` for each rationale text
-    carried by more than one judged row, and `RATIONALE_TOO_SHORT: <path>` for each judged row
-    whose rationale is under `EVERY_ROW_RATIONALE_FLOOR`, sorted. J8 still permits a bulk group to
-    share a group-level template with the row's own path substituted: because the substituted
-    path differs per row, the resulting rationale texts differ too, so this check does not forbid
-    what J8 permits (see `::test_the_all_rows_check_does_not_forbid_what_J8_permits`).
+    Reads `rationale` only. Deliberately does **not** read `authority_dependency_reason`: 142
+    rows carry one and only 82 are distinct, with one text shared by 53 rows by design (see the
+    section comment above) -- a check that went red on committed content would be a new defect,
+    not a closure.
+
+    J8 still permits a bulk group to share a group-level template with the row's own path
+    substituted: because the substituted path differs per row, the resulting rationale texts
+    differ too, so this check does not forbid what J8 permits
+    (`::test_the_all_rows_check_does_not_forbid_what_J8_permits` is the boundary leg).
+
+    Returns `DUPLICATE_RATIONALE: <comma-separated sorted paths>` for each rationale text carried
+    by more than one judged row, and `RATIONALE_TOO_SHORT: <path>` for each judged row whose
+    rationale is under `EVERY_ROW_RATIONALE_FLOOR`, sorted.
+
+    Test-local by design, for the same reason `named_group_rationale_problems`,
+    `collision_phrasing_problems` and `completion_problems` are: a property of how the
+    judgements were authored, not of the builder.
     """
-    return []
+    paths_by_rationale: dict[str, list[str]] = {}
+    problems: list[str] = []
+    for row in _judged_rows(record):
+        rationale = row["judgement"]["rationale"]
+        paths_by_rationale.setdefault(rationale, []).append(row["path"])
+        if len(rationale) < EVERY_ROW_RATIONALE_FLOOR:
+            problems.append(f"RATIONALE_TOO_SHORT: {row['path']}")
+    for shared in paths_by_rationale.values():
+        if len(shared) > 1:
+            problems.append("DUPLICATE_RATIONALE: " + ", ".join(sorted(shared)))
+    return sorted(problems)
 
 
 def _judged_rows(record: dict) -> list[dict]:

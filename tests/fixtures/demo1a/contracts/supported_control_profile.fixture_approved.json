@@ -1,0 +1,89 @@
+{
+  "approval": {
+    "approval_kind": "FIXTURE_APPROVAL_MARKER",
+    "approved_on": "2026-09-17",
+    "fixture_marker": "FIXTURE_APPROVAL_NOT_A_DEVELOPER_RULING"
+  },
+  "controls": [
+    {
+      "collector_id": "fixture.collector.repository_content",
+      "control_id": "EMS-CTRL-901",
+      "control_version": "1.0.0",
+      "evaluator_id": "fixture.evaluator.file_presence",
+      "evidence_source_classes": [
+        "FIXTURE_REPOSITORY_CONTENT"
+      ],
+      "human_review_triggers": [],
+      "when_authority_absent": "UNSUPPORTED"
+    },
+    {
+      "collector_id": "fixture.collector.repository_content",
+      "control_id": "EMS-CTRL-902",
+      "control_version": "1.0.0",
+      "evaluator_id": "fixture.evaluator.file_presence",
+      "evidence_source_classes": [
+        "FIXTURE_PLATFORM_RESPONSE"
+      ],
+      "human_review_triggers": [],
+      "when_authority_absent": "HUMAN_REVIEW_REQUIRED"
+    },
+    {
+      "collector_id": "fixture.collector.repository_content",
+      "control_id": "EMS-CTRL-903",
+      "control_version": "1.0.0",
+      "evaluator_id": "fixture.evaluator.file_presence",
+      "evidence_source_classes": [
+        "FIXTURE_REPOSITORY_CONTENT"
+      ],
+      "human_review_triggers": [],
+      "when_authority_absent": "UNSUPPORTED"
+    },
+    {
+      "collector_id": "fixture.collector.repository_content",
+      "control_id": "EMS-CTRL-904",
+      "control_version": "1.0.0",
+      "evaluator_id": "fixture.evaluator.file_presence",
+      "evidence_source_classes": [
+        "FIXTURE_PLATFORM_RESPONSE",
+        "FIXTURE_REPOSITORY_CONTENT"
+      ],
+      "human_review_triggers": [
+        "FIXTURE_REVIEW_TRIGGER"
+      ],
+      "when_authority_absent": "HUMAN_REVIEW_REQUIRED"
+    },
+    {
+      "collector_id": "fixture.collector.repository_content",
+      "control_id": "EMS-CTRL-905",
+      "control_version": "1.0.0",
+      "evaluator_id": "fixture.evaluator.file_presence",
+      "evidence_source_classes": [
+        "FIXTURE_REPOSITORY_CONTENT"
+      ],
+      "human_review_triggers": [],
+      "when_authority_absent": "UNSUPPORTED"
+    },
+    {
+      "collector_id": "fixture.collector.repository_content",
+      "control_id": "EMS-CTRL-906",
+      "control_version": "1.0.0",
+      "evaluator_id": "fixture.evaluator.file_presence",
+      "evidence_source_classes": [
+        "FIXTURE_PLATFORM_RESPONSE"
+      ],
+      "human_review_triggers": [],
+      "when_authority_absent": "HUMAN_REVIEW_REQUIRED"
+    }
+  ],
+  "ems_pin": {
+    "ems_commit": "89abcdef0123456789abcdef0123456789abcdef"
+  },
+  "evidence_source_classes": [
+    "FIXTURE_PLATFORM_RESPONSE",
+    "FIXTURE_REPOSITORY_CONTENT"
+  ],
+  "profile_id": "PROFILE-demo1a-fixture",
+  "profile_kind": "DEMO1A_SUPPORTED_CONTROL_PROFILE",
+  "profile_version": "0.1.0",
+  "schema_version": "1.0.0"
+}

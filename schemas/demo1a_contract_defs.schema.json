@@ -24,6 +24,76 @@
       "minLength": 8,
       "maxLength": 70,
       "description": "The TARGET- prefix is what makes a run identity (21-03, RUN- prefix) structurally unable to equal a target identity."
+    },
+    "calendar_date": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+      "minLength": 10,
+      "maxLength": 10,
+      "description": "An ISO calendar date, YYYY-MM-DD, no time component."
+    },
+    "control_id": {
+      "type": "string",
+      "pattern": "^EMS-CTRL-[0-9]{3}$",
+      "minLength": 12,
+      "maxLength": 12,
+      "description": "An EMS control identifier, EMS-CTRL-NNN. This phase's fixtures use only the synthetic range EMS-CTRL-901..906 (override 4); real control IDs are Phase 23's."
+    },
+    "semantic_version": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)$",
+      "maxLength": 32,
+      "description": "Three dot-separated non-negative integers, no leading zeros."
+    },
+    "evidence_source_class": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{2,63}$",
+      "description": "One member of a profile's closed, root-declared evidence-source-class vocabulary. The shape is fixed here (Phase 21); the values are Phase 23's."
+    },
+    "condition_code": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{2,63}$",
+      "description": "A closed condition token, e.g. a human-review trigger reason. Same shape as evidence_source_class, a distinct vocabulary."
+    },
+    "binding_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_.]{2,127}$",
+      "description": "A dotted lower-case identifier binding a profiled control to a collector or evaluator implementation, e.g. fixture.collector.repository_content."
+    },
+    "control_outcome": {
+      "enum": ["PASS", "FAIL", "UNSUPPORTED", "HUMAN_REVIEW_REQUIRED", "AUTHORITY_GAP", "NOT_APPLICABLE"],
+      "description": "D21-01: the closed per-control outcome enum, reusing DEMO-0's own tokens (schemas/demo0_control_support_matrix.schema.json). RESULT-01's wording 'HUMAN_REVIEW' is read as HUMAN_REVIEW_REQUIRED -- there is no second spelling anywhere in this repository's DEMO-1A schemas. There is no default: every consumer of this enum must supply one of these six tokens explicitly."
+    },
+    "unresolved_fallback_outcome": {
+      "allOf": [
+        { "$ref": "#/$defs/control_outcome" },
+        { "enum": ["UNSUPPORTED", "HUMAN_REVIEW_REQUIRED"] }
+      ],
+      "description": "The subset of control_outcome a profiled control's when_authority_absent field may hold (Q3): a control whose authority never arrives resolves UNSUPPORTED or HUMAN_REVIEW_REQUIRED, never any of the other four tokens. Restricted by allOf plus a $ref, not a restated parallel enum, so a misspelt token cannot enter through the subset."
+    },
+    "repository_relative_path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 400,
+      "pattern": "^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$",
+      "not": { "pattern": "(^|/)[.]{1,2}(/|$)" },
+      "description": "A repository-relative POSIX path with no leading slash and no . or .. path segment anywhere (the not-pattern rejects both a leading ../ escape and an embedded /../ escape)."
+    },
+    "ruling_record_citation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "commit"],
+      "properties": {
+        "path": {
+          "allOf": [
+            { "$ref": "#/$defs/repository_relative_path" },
+            { "pattern": "^[.]planning/" }
+          ],
+          "description": "Must be a repository_relative_path AND start .planning/ -- a ruling record cited from outside that directory cannot satisfy D21-08."
+        },
+        "commit": { "$ref": "#/$defs/commit_sha" }
+      },
+      "description": "D21-08: an approval's ruling_record cites a committed ruling record by repository-relative .planning/ path and exact 40-hex commit. This citation shape does not read what the ruling says -- only that a record was recorded at a commit (T-21-18)."
     }
   }
 }

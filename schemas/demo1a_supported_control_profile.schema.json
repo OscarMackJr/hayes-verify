@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hayes-verify.local/schemas/demo1a_supported_control_profile.schema.json",
+  "title": "DEMO-1A supported-control profile (CONTRACT-02)",
+  "description": "D21-07: a profile without an approval record cannot be consumed. The schema half of that rule: `approval` is required at the root, and `$defs.approval` requires either a DEVELOPER_RULING_RECORD citing a committed ruling record, or an explicit FIXTURE_APPROVAL_MARKER that the profile-consumption gate can never accept as real approval (D21-08). No free-text approver field exists anywhere in this shape -- additionalProperties:false at every object level rejects one. The evidence-source class vocabulary is closed per profile (root evidence_source_classes) rather than fixed here; its values are Phase 23's. Phase 21 ships only this schema and the minimal refusal gate; loading and using a real profile is Phase 23's job.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "profile_kind",
+    "profile_id",
+    "profile_version",
+    "ems_pin",
+    "evidence_source_classes",
+    "controls",
+    "approval"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "profile_kind": { "const": "DEMO1A_SUPPORTED_CONTROL_PROFILE" },
+    "profile_id": {
+      "type": "string",
+      "pattern": "^PROFILE-[a-z0-9][a-z0-9-]{0,62}$"
+    },
+    "profile_version": { "$ref": "demo1a_contract_defs.schema.json#/$defs/semantic_version" },
+    "ems_pin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ems_commit"],
+      "properties": {
+        "ems_commit": { "$ref": "demo1a_contract_defs.schema.json#/$defs/commit_sha" }
+      }
+    },
+    "evidence_source_classes": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "demo1a_contract_defs.schema.json#/$defs/evidence_source_class" }
+    },
+    "controls": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/profiled_control" }
+    },
+    "approval": { "$ref": "#/$defs/approval" }
+  },
+  "$defs": {
+    "profiled_control": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "control_id",
+        "control_version",
+        "evidence_source_classes",
+        "collector_id",
+        "evaluator_id",
+        "when_authority_absent",
+        "human_review_triggers"
+      ],
+      "properties": {
+        "control_id": { "$ref": "demo1a_contract_defs.schema.json#/$defs/control_id" },
+        "control_version": { "$ref": "demo1a_contract_defs.schema.json#/$defs/semantic_version" },
+        "evidence_source_classes": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "demo1a_contract_defs.schema.json#/$defs/evidence_source_class" }
+        },
+        "collector_id": { "$ref": "demo1a_contract_defs.schema.json#/$defs/binding_id" },
+        "evaluator_id": { "$ref": "demo1a_contract_defs.schema.json#/$defs/binding_id" },
+        "when_authority_absent": {
+          "$ref": "demo1a_contract_defs.schema.json#/$defs/unresolved_fallback_outcome"
+        },
+        "human_review_triggers": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "demo1a_contract_defs.schema.json#/$defs/condition_code" }
+        }
+      }
+    },
+    "approval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["approval_kind", "approved_on"],
+      "properties": {
+        "approval_kind": { "enum": ["DEVELOPER_RULING_RECORD", "FIXTURE_APPROVAL_MARKER"] },
+        "approved_on": { "$ref": "demo1a_contract_defs.schema.json#/$defs/calendar_date" },
+        "ruling_record": {
+          "$ref": "demo1a_contract_defs.schema.json#/$defs/ruling_record_citation"
+        },
+        "fixture_marker": { "const": "FIXTURE_APPROVAL_NOT_A_DEVELOPER_RULING" }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": ["approval_kind"],
+            "properties": { "approval_kind": { "const": "DEVELOPER_RULING_RECORD" } }
+          },
+          "then": {
+            "required": ["ruling_record"],
+            "not": { "required": ["fixture_marker"] }
+          }
+        },
+        {
+          "if": {
+            "required": ["approval_kind"],
+            "properties": { "approval_kind": { "const": "FIXTURE_APPROVAL_MARKER" } }
+          },
+          "then": {
+            "required": ["fixture_marker"],
+            "not": { "required": ["ruling_record"] }
+          }
+        }
+      ],
+      "description": "No free-text approver field exists anywhere here (D21-08): additionalProperties:false admits only approval_kind, approved_on, ruling_record and fixture_marker, so an approved_by or approver_name field is rejected outright, before the allOf's exclusivity rules are ever reached. A DEVELOPER_RULING_RECORD approval must carry ruling_record and must not also carry fixture_marker; a FIXTURE_APPROVAL_MARKER approval must carry fixture_marker and must not also carry ruling_record -- the two kinds are mutually exclusive by construction, not by convention."
+    }
+  }
+}

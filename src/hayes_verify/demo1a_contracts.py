@@ -43,12 +43,14 @@ SCHEMA_DIR: Final[Path] = Path(__file__).resolve().parents[2] / "schemas"
 
 CONTRACT_DEFS_SCHEMA_NAME: Final[str] = "demo1a_contract_defs.schema.json"
 TARGET_CONTRACT_SCHEMA_NAME: Final[str] = "demo1a_target_contract.schema.json"
+SUPPORTED_CONTROL_PROFILE_SCHEMA_NAME: Final[str] = "demo1a_supported_control_profile.schema.json"
 
-# 21-02 and 21-03 each append one name -- the shared `$defs` file's own name is never appended
-# here; it is read directly, but it is never validated against as a document schema itself.
+# 21-03 appends one more name -- the shared `$defs` file's own name is never appended here; it is
+# read directly, but it is never validated against as a document schema itself.
 CONTRACT_SCHEMA_NAMES: Final[tuple[str, ...]] = (
     CONTRACT_DEFS_SCHEMA_NAME,
     TARGET_CONTRACT_SCHEMA_NAME,
+    SUPPORTED_CONTROL_PROFILE_SCHEMA_NAME,
 )
 
 
@@ -136,6 +138,100 @@ def target_contract_errors(
 ) -> list[str]:
     """Validation messages for `document` against the target-contract schema (CONTRACT-01)."""
     return schema_errors(TARGET_CONTRACT_SCHEMA_NAME, document, schemas=schemas)
+
+
+def definition_errors(
+    schema_name: str,
+    definition: str,
+    document: object,
+    *,
+    schemas: Mapping[str, dict] | None = None,
+) -> list[str]:
+    """Validation messages for `document` against one named `$defs` entry of `schemas[schema_name]`
+    (21-02, D21-07).
+
+    Builds `{"$ref": f"{schemas[schema_name]['$id']}#/$defs/{definition}"}` and validates against
+    that one-key wrapper schema through the same `registry=` seam `schema_errors` uses -- the
+    `profile_consumption_gate` module's approval-block check validates only the `approval`
+    sub-shape this way, without re-validating the whole profile.
+    """
+    resolved_schemas = load_contract_schemas() if schemas is None else schemas
+    registry = build_registry(resolved_schemas)
+    wrapper = {"$ref": f"{resolved_schemas[schema_name]['$id']}#/$defs/{definition}"}
+    validator = Draft202012Validator(wrapper, registry=registry)
+    return sorted(
+        f"{error.json_path}: {error.message}" for error in validator.iter_errors(document)
+    )
+
+
+def supported_control_profile_errors(
+    document: dict, *, schemas: Mapping[str, dict] | None = None
+) -> list[str]:
+    """Validation messages for `document` against the supported-control profile schema
+    (CONTRACT-02)."""
+    return schema_errors(SUPPORTED_CONTROL_PROFILE_SCHEMA_NAME, document, schemas=schemas)
+
+
+# The closed set of semantic (post-schema) problem codes `profile_semantic_problems` can report,
+# pinned so a test can assert the declared set never silently grows or shrinks (21-02 Task 2).
+PROFILE_SEMANTIC_PROBLEM_CODES: Final[tuple[str, ...]] = (
+    "PROFILE_CONTROL_ID_DUPLICATED",
+    "PROFILE_CONTROLS_NOT_SORTED",
+    "PROFILE_EVIDENCE_SOURCE_CLASS_UNDECLARED",
+)
+
+
+def profile_semantic_problems(profile: dict) -> list[str]:
+    """Semantic problems in a schema-valid supported-control profile (CONTRACT-02).
+
+    Called only on a document that has already passed `supported_control_profile_errors` with
+    `[]` -- this function assumes `profile["controls"]` is a list of dicts each carrying
+    `control_id` and `evidence_source_classes`, and `profile["evidence_source_classes"]` is a
+    list of strings. Returns sorted `"<CODE>: <detail>"` strings, one per problem found: a
+    repeated `control_id` (`PROFILE_CONTROL_ID_DUPLICATED`); `controls` not in ascending
+    `control_id` order (`PROFILE_CONTROLS_NOT_SORTED`); a control naming an evidence-source class
+    the root `evidence_source_classes` array does not declare
+    (`PROFILE_EVIDENCE_SOURCE_CLASS_UNDECLARED`).
+    """
+    problems: list[str] = []
+    controls = profile.get("controls", [])
+    control_ids = [control.get("control_id") for control in controls]
+
+    seen: set[object] = set()
+    duplicated: set[object] = set()
+    for control_id in control_ids:
+        if control_id in seen:
+            duplicated.add(control_id)
+        seen.add(control_id)
+    for control_id in sorted(duplicated):
+        problems.append(f"PROFILE_CONTROL_ID_DUPLICATED: {control_id}")
+
+    if control_ids != sorted(control_ids):
+        problems.append(f"PROFILE_CONTROLS_NOT_SORTED: {control_ids}")
+
+    declared_classes = set(profile.get("evidence_source_classes", []))
+    for control in controls:
+        control_id = control.get("control_id")
+        for evidence_class in control.get("evidence_source_classes", []):
+            if evidence_class not in declared_classes:
+                problems.append(
+                    f"PROFILE_EVIDENCE_SOURCE_CLASS_UNDECLARED: {control_id} names "
+                    f"{evidence_class!r}, not declared in the profile's evidence_source_classes"
+                )
+
+    return sorted(problems)
+
+
+def supported_control_profile_problems(document: dict) -> list[str]:
+    """Schema errors if any, else semantic problems (CONTRACT-02).
+
+    Never both: a schema-invalid document's semantic problems are not computed, because
+    `profile_semantic_problems` assumes a schema-valid shape.
+    """
+    schema_problems = supported_control_profile_errors(document)
+    if schema_problems:
+        return schema_problems
+    return profile_semantic_problems(document)
 
 
 def canonical_json_bytes(document: dict) -> bytes:

@@ -231,11 +231,16 @@ def test_the_writer_refuses_a_correction_worded_statement(
 def test_a_changed_premise_is_refused() -> None:
     """The figures are recorded non-authoritatively *because* the registry behind them is
     candidate-state. If that premise ever stops holding, the label stops being the right one, so
-    the builder refuses rather than carrying a stale justification forward."""
+    the builder refuses rather than carrying a stale justification forward.
+
+    IN-06: the first assertion used to compare this list with a filtered copy of itself, which is
+    true of any list regardless of content and reads as a control while proving almost nothing. The
+    explicit value below was measured from the function's own output, not guessed:
+    `m.capability_premise_problems({"status": "PUBLISHED"})` prints
+    `["CAPABILITY_FIGURES_PREMISE_CHANGED: [('status', 'PUBLISHED')]"]`.
+    """
     assert m.capability_premise_problems({"status": "PUBLISHED"}) == [
-        problem
-        for problem in m.capability_premise_problems({"status": "PUBLISHED"})
-        if "CAPABILITY_FIGURES_PREMISE_CHANGED" in problem
+        "CAPABILITY_FIGURES_PREMISE_CHANGED: [('status', 'PUBLISHED')]"
     ]
     assert m.capability_premise_problems({"status": "PUBLISHED"}), "a published registry must fail"
 

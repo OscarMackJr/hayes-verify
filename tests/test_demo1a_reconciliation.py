@@ -945,6 +945,28 @@ def test_reuse_stays_available_for_code_with_neither_import(fresh_record, tmp_pa
 
 
 def test_every_citation_resolves_to_its_recorded_blob(committed_record, blob_maps) -> None:
+    """IN-01: `citation_resolution_problems` resolves the **judgement** citations -- every row's
+    own `citations` list, checked against the two pinned commits' blob maps. It is not the whole of
+    this record's citation surface. Six further citations live elsewhere in the record, resolved by
+    six other named tests, not by this one:
+
+    - `::test_every_charter_clause_quote_appears_verbatim_in_the_charter`
+      (the charter-clause citations)
+    - `tests/test_demo1a_capability_figures.py`
+      `::test_the_onboarding_figures_are_read_from_the_pinned_origin_blob` and
+      `::test_the_onboarding_registry_is_candidate_state_and_the_figures_are_non_authoritative`
+      (the two `capability_figures.onboarding_figures` citations)
+    - `tests/test_demo1a_capability_figures.py`
+      `::test_the_demo0_figures_are_read_from_the_committed_summary`
+      (`capability_figures.demo0_figures.citation`)
+    - `tests/test_demo1a_demo0_byte_unchanged.py`
+      `::test_the_scope_limitation_block_reads_demo0_statuses_from_the_committed_record` and
+      `::test_the_scope_limitation_names_origin_main_counterparts_for_both_components`
+      (`demo0_scope_limitation.authority_record_citation` and the two
+      `demo0_scope_limitation.origin_main_counterparts[].citation` entries)
+
+    The narrowing is in this docstring; the coverage was already there, under six
+    differently-named tests."""
     assert committed_record is not None, (
         f"the committed record is absent at {m.RECORD_PATH} -- it has not been written yet"
     )

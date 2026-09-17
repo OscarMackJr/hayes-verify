@@ -173,12 +173,25 @@ def test_every_phase_twenty_plan_is_reached_by_the_scanner() -> None:
     reached = {path.name for path in _scanned_paths()}
     missing = [name for name in _EXPECTED_PLAN_FILES if name not in reached]
     assert missing == [], f"plans not reached by the scanner: {missing}"
-    assert len(_EXPECTED_PLAN_FILES) == 10
+    assert len(_EXPECTED_PLAN_FILES) == 16
 
     # Both SUMMARY documents and the test modules written after this scope was first pinned are
     # reached too -- the surface grows with the phase rather than staying at its planned size.
     assert any(name.endswith("-SUMMARY.md") for name in reached)
     assert any(name.startswith("test_demo1a_") for name in reached)
+
+
+def test_the_scanner_reach_check_fires_on_a_withheld_plan() -> None:
+    """Non-vacuity for the test above (20-16 Task 2): `missing == []` only proves the declared plan
+    set is reached if the identical computation can be observed reporting a name that is NOT
+    reached. This reproduces that computation with one real plan name withheld from `reached` --
+    the same shape T-20-147 names: a gap-closure plan silently outside the interpreter sweep's
+    declared set. Withholding, not renumbering, is what a reader must see fail."""
+    withheld = "20-13-PLAN.md"
+    expected = (withheld,)
+    reached = {path.name for path in _scanned_paths()} - {withheld}
+    missing = [name for name in expected if name not in reached]
+    assert missing == [withheld], missing
 
 
 def test_every_shipped_demo1a_module_is_reached_by_the_scanner() -> None:

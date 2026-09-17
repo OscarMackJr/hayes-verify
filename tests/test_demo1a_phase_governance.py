@@ -13,10 +13,15 @@ precedent `tests/test_demo0_component_reuse_matrix.py` follows for Phase 18. A s
 here would drift from the shared one, and the drift would always be in the direction of passing.
 
 **Scope.** Every `20-*.md` under this phase's own directory except the documents named in
-`_EXCLUDED_DOCUMENTS`, plus every `tests/test_demo1a_*.py` except this file. That surface grows as
-the phase runs: plans 20-01 and 20-02 added two SUMMARY documents, a RED-observations record, a
-mutation ledger and four test modules after this sweep's scope was first written down, and all of
-them are scanned.
+`_EXCLUDED_DOCUMENTS`, every `tests/test_demo1a_*.py` except this file, **and the four shipped
+`src/hayes_verify/demo1a_*.py` modules** (IN-05), each of which carries a reproduction command in
+its own docstring. That surface grows as the phase runs: plans 20-01 and 20-02 added two SUMMARY
+documents, a RED-observations record, a mutation ledger and four test modules after this sweep's
+scope was first written down, and all of them are scanned. The widening to the four shipped modules
+lands green: they were measured clean on 2026-09-15 and again by
+`test_every_shipped_demo1a_module_is_reached_by_the_scanner`, which is exactly why the meaningful
+evidence for this widening is `::test_the_bare_python_sweep_fires_on_an_injected_line`, not the
+green result of the sweep itself.
 
 **Why `20-RESEARCH.md` is excluded, and why that exclusion cannot widen.** The research document's
 validation table predates the plans and proposes commands the plans then superseded; the plans'
@@ -66,6 +71,9 @@ _PHASE_TWENTY_DIR: Final[Path] = (
 
 _DOCUMENT_GLOB: Final[str] = "20-*.md"
 _TEST_GLOB: Final[str] = "test_demo1a_*.py"
+# IN-05: the four shipped demo1a modules, each carrying a reproduction command in its own
+# docstring. Widened here rather than left outside every gate in this tree.
+_MODULE_GLOB: Final[str] = "demo1a_*.py"
 
 # Exactly one document, for the reason argued in the module docstring. Pinned by
 # `test_the_excluded_research_document_offends_only_on_its_pinned_lines`, which re-scans the
@@ -119,8 +127,8 @@ def _offenders(text: str) -> list[tuple[int, str]]:
 
 
 def _scanned_paths() -> list[Path]:
-    """Every Phase 20 document outside `_EXCLUDED_DOCUMENTS`, plus every `demo1a` test module
-    outside `_BYTE_SCAN_EXCLUSIONS`."""
+    """Every Phase 20 document outside `_EXCLUDED_DOCUMENTS`, every `demo1a` test module outside
+    `_BYTE_SCAN_EXCLUSIONS`, and the four shipped `src/hayes_verify/demo1a_*.py` modules (IN-05)."""
     documents = sorted(
         path
         for path in _PHASE_TWENTY_DIR.glob(_DOCUMENT_GLOB)
@@ -131,7 +139,8 @@ def _scanned_paths() -> list[Path]:
         for path in (REPO_ROOT / "tests").glob(_TEST_GLOB)
         if path.resolve().relative_to(REPO_ROOT).as_posix() not in _BYTE_SCAN_EXCLUSIONS
     )
-    return documents + tests
+    modules = sorted((REPO_ROOT / "src" / "hayes_verify").glob(_MODULE_GLOB))
+    return documents + tests + modules
 
 
 # ---------------------------------------------------------------------------------------------

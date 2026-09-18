@@ -1044,3 +1044,261 @@ def test_the_real_pinned_document_passes_every_declared_semantics_check() -> Non
     controls = document["controls"]
     assert len(controls) == 80
     assert all(r._control_default_applicability_recognised(entry) for entry in controls)
+
+
+# =================================================================================================
+# Plan 22-02 Task 3: the precedence proof, the capability-control binding, the observed-codes
+# equality gate, the eleven-and-two terminal partition, and D22-08's re-exercise after expansion.
+# =================================================================================================
+
+
+def _other_control_id_entry(**changes: object) -> dict:
+    """The synthetic control under a different `control_id`, so a document can carry an entry
+    (with its own latent causes) while the requested `_SYN_CONTROL_ID` is absent from it."""
+    return _with(_synthetic_control(when=_SYN_WHEN), control_id="SYN-CTRL-NOT-REQUESTED", **changes)
+
+
+def test_the_refusal_precedence_is_first_match_wins(tmp_path: Path) -> None:
+    """T-22-19, D22-04: one synthetic document trips four causes at once -- an unrecognised
+    applicability vocabulary, the requested control entry absent, a `null` rule and a `null`
+    authority (the last two carried by the only entry present, under another id). The reported
+    code is the first `RESOLUTION_CODES` names; removing that cause reports the next, one at a time
+    down the chain, and the observed sequence equals the tuple's own order for those members."""
+    null_rule_null_authority = {"not_applicable_rule": None, "not_applicable_authority": None}
+    chain: list[tuple[dict, dict[str, object]]] = [
+        (
+            _other_control_id_entry(**null_rule_null_authority),
+            {"applicability_vocabulary": ["APPLICABLE", "NOT_APPLICABLE"]},
+        ),
+        (_other_control_id_entry(**null_rule_null_authority), {}),
+        (_with(_synthetic_control(when=_SYN_WHEN), **null_rule_null_authority), {}),
+        (_with(_synthetic_control(when=_SYN_WHEN), not_applicable_authority=None), {}),
+        (_synthetic_control(when=_SYN_WHEN), {}),
+    ]
+    observed: list[str] = []
+    for entry, overrides in chain:
+        repo, commit = _throwaway_applicability_repository(
+            tmp_path, controls=[entry], document_overrides=overrides
+        )
+        got = r.resolve_control_applicability(
+            _SYN_CONTROL_ID,
+            ems_commit=commit,
+            ems_repository_root=repo,
+            target_classification=dict(_SYN_WHEN),
+        )
+        observed.append(got["code"])
+
+    four_causes = [
+        r.EMS_APPLICABILITY_VOCABULARY_UNRECOGNISED,
+        r.EMS_CONTROL_ENTRY_ABSENT,
+        r.EMS_NOT_APPLICABLE_RULE_ABSENT,
+        r.EMS_NOT_APPLICABLE_AUTHORITY_ABSENT,
+    ]
+    assert observed == [*four_causes, r.RESOLVED_NOT_APPLICABLE]
+    assert four_causes == sorted(four_causes, key=r.RESOLUTION_CODES.index)
+    assert len(set(four_causes)) == 4
+
+
+def test_every_declared_capability_control_names_a_gate_that_exists() -> None:
+    """`CAPABILITY_CONTROL_GATES` names five `(control, gate)` pairs. Every control must be a real
+    attribute of `demo1a_applicability_resolution`, and every gate a real top-level test `def` in
+    this file, parsed with `ast` rather than by substring search -- the
+    `tests/test_demo1a_git_reader.py` precedent. The control names are compared by `==`, so a
+    control quietly dropped from the declaration fails here rather than disappearing."""
+    tree = ast.parse(Path(__file__).resolve().read_text(encoding="utf-8"))
+    defined = {node.name for node in tree.body if isinstance(node, ast.FunctionDef)}
+
+    gates = r.CAPABILITY_CONTROL_GATES
+    assert tuple(control for control, _gate in gates) == (
+        "applicability_refusal",
+        "ems_semantics_problems",
+        "RECOGNISED_NOT_APPLICABLE_RULE_KIND",
+        "ApplicabilityPreconditionError",
+        "RESOLUTION_CODES",
+    )
+    for control, gate in gates:
+        assert hasattr(r, control), (control, gate)
+        assert gate in defined, (control, gate)
+
+
+def _entry_scenario(
+    *, target: dict[str, str] | None = None, **entry_changes: object
+) -> tuple[dict, dict[str, str] | None, dict[str, object]]:
+    return _with(_synthetic_control(when=_SYN_WHEN), **entry_changes), target, {}
+
+
+def _document_scenario(**overrides: object) -> tuple[dict, dict[str, str] | None, dict]:
+    return _synthetic_control(when=_SYN_WHEN), dict(_SYN_WHEN), overrides
+
+
+# One end-to-end scenario per way a resolution can end. The scenario ids are labels only: which
+# code each scenario produces is observed from the resolver, never asserted from this table, so
+# the observed-codes gate below cannot pass by restating what it checks.
+_SWEEP_DOCUMENT_SCENARIOS: Final[tuple[tuple[str, tuple[dict, dict | None, dict]], ...]] = (
+    ("vocabulary_absent", _document_scenario(applicability_vocabulary=_OMIT)),
+    ("semantics_absent", _document_scenario(not_applicable_semantics=_OMIT)),
+    ("classification_vocabulary_absent", _document_scenario(classification_vocabulary=_OMIT)),
+    (
+        "requested_entry_absent",
+        (_with(_synthetic_control(when=_SYN_WHEN), control_id="SYN-OTHER"), dict(_SYN_WHEN), {}),
+    ),
+    (
+        "declared_default_not_applicable",
+        _entry_scenario(target=dict(_SYN_WHEN), default_applicability_result="NOT_APPLICABLE"),
+    ),
+    ("rule_null", _entry_scenario(target=dict(_SYN_WHEN), not_applicable_rule=None)),
+    ("rule_expression_string", _entry_scenario(target=dict(_SYN_WHEN), not_applicable_rule="x")),
+    ("authority_null", _entry_scenario(target=dict(_SYN_WHEN), not_applicable_authority=None)),
+    ("target_classification_unknown", _entry_scenario(target=None)),
+    ("every_fact_known_and_matching", _entry_scenario(target=dict(_SYN_WHEN))),
+    (
+        "one_fact_known_and_not_matching",
+        _entry_scenario(
+            target={
+                "production": r.CLASSIFICATION_KNOWN_TRUE,
+                "internet_exposed": r.CLASSIFICATION_KNOWN_FALSE,
+            }
+        ),
+    ),
+)
+
+
+def _sweep_every_resolution_scenario(base: Path) -> dict[str, dict]:
+    """The shared end-to-end helper: every scenario above, plus an empty tree and an unparseable
+    registry blob, each through its own throwaway repository under `base` and the real
+    `resolve_control_applicability`. Returns scenario id -> resolution record."""
+    records: dict[str, dict] = {}
+    repo, commit = _throwaway_empty_repository(base, name="sweep-empty-tree")
+    records["registry_path_absent"] = r.resolve_control_applicability(
+        _SYN_CONTROL_ID, ems_commit=commit, ems_repository_root=repo
+    )
+    repo, commit = _throwaway_repository_with_registry_blob(
+        base, name="sweep-unparseable", content=b"{ not json"
+    )
+    records["registry_blob_unparseable"] = r.resolve_control_applicability(
+        _SYN_CONTROL_ID, ems_commit=commit, ems_repository_root=repo
+    )
+    for scenario_id, (entry, target, overrides) in _SWEEP_DOCUMENT_SCENARIOS:
+        repo, commit = _throwaway_applicability_repository(
+            base, controls=[entry], document_overrides=overrides
+        )
+        records[scenario_id] = r.resolve_control_applicability(
+            _SYN_CONTROL_ID,
+            ems_commit=commit,
+            ems_repository_root=repo,
+            target_classification=target,
+        )
+    return records
+
+
+@pytest.fixture(scope="module")
+def swept_records(tmp_path_factory: pytest.TempPathFactory) -> dict[str, dict]:
+    return _sweep_every_resolution_scenario(tmp_path_factory.mktemp("resolution-sweep"))
+
+
+def _observed_code_gate_problems(
+    declared: tuple[str, ...], observed: set[str]
+) -> dict[str, list[str]]:
+    """What the observed-codes equality gate reports: declared codes no scenario produced, and
+    produced codes the tuple does not declare. Both empty is the only passing state."""
+    return {
+        "declared_but_never_observed": [code for code in declared if code not in observed],
+        "observed_but_undeclared": sorted(observed - set(declared)),
+    }
+
+
+def test_every_declared_resolution_code_is_observed_by_a_named_leg(
+    swept_records: dict[str, dict],
+) -> None:
+    """T-22-18, D22-04: the set of codes the end-to-end sweep observes equals `RESOLUTION_CODES`
+    exactly -- neither a declared code that never fires nor an undeclared code that does. The
+    observed set is asserted non-empty first, so a sweep that recorded nothing cannot pass by
+    comparing two empty sets. Each member is also driven by its own named leg above; this gate is
+    what fails if a member is declared that no leg reaches."""
+    observed = {record["code"] for record in swept_records.values()}
+    assert observed, "the sweep observed no resolution code at all"
+    assert _observed_code_gate_problems(r.RESOLUTION_CODES, observed) == {
+        "declared_but_never_observed": [],
+        "observed_but_undeclared": [],
+    }
+    assert observed == set(r.RESOLUTION_CODES)
+
+
+def test_the_observed_code_gate_fires_on_an_unreachable_declared_code(
+    swept_records: dict[str, dict],
+) -> None:
+    """The gate's load-bearing leg: against the same real sweep, an in-memory copy of
+    `RESOLUTION_CODES` with one unreachable member appended is reported, and so is a tuple with a
+    real member removed -- never an edit to the committed module."""
+    observed = {record["code"] for record in swept_records.values()}
+    unreachable = "EMS_DELIBERATELY_UNREACHABLE_CODE"
+    widened = (*r.RESOLUTION_CODES, unreachable)
+    assert _observed_code_gate_problems(widened, observed)["declared_but_never_observed"] == [
+        unreachable
+    ]
+    narrowed = tuple(code for code in r.RESOLUTION_CODES if code != r.EMS_CONTROL_ENTRY_ABSENT)
+    assert _observed_code_gate_problems(narrowed, observed)["observed_but_undeclared"] == [
+        r.EMS_CONTROL_ENTRY_ABSENT
+    ]
+
+
+def test_every_refusal_member_carries_a_terminal_unresolved_applicability(
+    swept_records: dict[str, dict],
+) -> None:
+    """T-22-16, APPLIC-02: every refusal member ends `APPLICABILITY_UNRESOLVED`, and only the two
+    resolving members end anything else. The partition is taken from observed records, and its
+    sizes are asserted as eleven and two, so a tuple that silently grew fails here. The
+    `declared_default_not_applicable` scenario is the direct evidence that the refusal terminal is
+    this module's own constant and not a value read out of the document."""
+    unresolved = {
+        record["code"]
+        for record in swept_records.values()
+        if record["applicability"] == r.APPLICABILITY_UNRESOLVED
+    }
+    answered = {
+        record["code"]
+        for record in swept_records.values()
+        if record["applicability"] != r.APPLICABILITY_UNRESOLVED
+    }
+    assert not unresolved & answered
+    assert unresolved | answered == set(r.RESOLUTION_CODES)
+    assert (len(unresolved), len(answered)) == (11, 2)
+    assert answered == {r.RESOLVED_NOT_APPLICABLE, r.RESOLVED_APPLICABLE}
+    assert r.RESOLUTION_CODES[-2:] == (r.RESOLVED_NOT_APPLICABLE, r.RESOLVED_APPLICABLE)
+    for record in swept_records.values():
+        if record["code"] == r.RESOLVED_NOT_APPLICABLE:
+            assert record["applicability"] == r.NOT_APPLICABLE
+        elif record["code"] == r.RESOLVED_APPLICABLE:
+            assert record["applicability"] == r.APPLICABLE
+    declared_default = swept_records["declared_default_not_applicable"]
+    assert declared_default["code"] == r.EMS_CONTROL_DEFAULT_APPLICABILITY_UNRECOGNISED
+    assert declared_default["applicability"] == r.APPLICABILITY_UNRESOLVED
+
+
+def test_the_expanded_tuple_still_reaches_both_resolving_branches(tmp_path: Path) -> None:
+    """T-22-21, D22-08 re-exercised after the expansion to thirteen members: the synthetic fixture
+    still reaches `NOT_APPLICABLE` and `APPLICABLE`, so the new refusals did not turn the resolver
+    constant."""
+    assert len(r.RESOLUTION_CODES) == len(set(r.RESOLUTION_CODES)) == 13
+    outcomes = []
+    for target in (
+        dict(_SYN_WHEN),
+        {
+            "production": r.CLASSIFICATION_KNOWN_TRUE,
+            "internet_exposed": r.CLASSIFICATION_KNOWN_FALSE,
+        },
+    ):
+        repo, commit = _throwaway_applicability_repository(
+            tmp_path, controls=[_synthetic_control(when=_SYN_WHEN)]
+        )
+        got = r.resolve_control_applicability(
+            _SYN_CONTROL_ID,
+            ems_commit=commit,
+            ems_repository_root=repo,
+            target_classification=target,
+        )
+        outcomes.append((got["code"], got["applicability"]))
+    assert outcomes == [
+        (r.RESOLVED_NOT_APPLICABLE, r.NOT_APPLICABLE),
+        (r.RESOLVED_APPLICABLE, r.APPLICABLE),
+    ]

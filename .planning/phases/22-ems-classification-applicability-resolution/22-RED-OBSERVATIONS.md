@@ -178,3 +178,158 @@ true.
 After both RED legs were captured, `tests/test_demo1a_applicability_resolution.py` and
 `tests/test_demo1a_phase_governance.py` were run together and passed in full (26 passed) before
 the Task 2 commit.
+
+## 22-02 Task 1 -- the structural and rule-side refusal codes (committed at d524bec8f5)
+
+**Context and provenance.** This section is written by the resuming 22-02 executor, not by the
+executor that ran Task 1. That earlier executor ran Task 1's RED and GREEN, committed d524bec8f5,
+and was then killed by the stream watchdog before it wrote this file, so its raw pytest output was
+not kept. The counts below were relayed through the orchestrator's dispatch prompt and the
+`.planning/STATE.md` `stopped_at` record. This executor did not observe them. **No failing
+assertion from that RED run is quoted here, because none was preserved; quoting one reconstructed
+after the fact would be fabricated evidence.** This deviation from override 21's "one failing
+assertion verbatim" is disclosed in `22-02-SUMMARY.md`.
+
+**RED command (2026-09-18, as run by the Task 1 executor):**
+
+```
+./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    tests/test_demo1a_applicability_resolution.py
+```
+
+**RED counts, as relayed (not re-observed):** 12 failed, 19 passed, run before the four new codes
+and `applicability_refusal` existed. After implementation: 31 passed. Commit d524bec8f5 carries
+exactly the module and its test file, and its message records the DEMO-0 regression as 1133 passed
+in 1576.73s (0:26:16).
+
+**Which tests failed.** The 12 are the tests Task 1 added: the two
+`test_an_unreadable_registry_document_refuses_with_one_citation` parameters, the entry-absent leg,
+the four `test_an_unrecognised_rule_shape_refuses_rather_than_guessing` parameters, the
+authority-absent leg, and the four `..._is_load_bearing` legs
+(31 - 19 = 12). This executor inferred that list from the test file's contents at d524bec8f5, not
+from any pytest output. Two facts are consistent with it. First, the module as 22-01 committed it
+at 459a4813fc defines none of `applicability_refusal`, `_recognised_rule_when` or
+`EMS_SOURCE_DOCUMENT_UNREADABLE`, as `git show 459a4813fc:<module>` measures, so every leg that
+names one of them fails. Second, 22-01's own 14 top-level test `def`s collect 18 items, and 18 plus
+the schema guard makes 19. `test_no_classification_field_is_added_to_the_target_contract_schema`
+passes against both the old and the new module, because it guards a file no task edits.
+
+## 22-02 Task 2 -- the EMS-declared-semantics gate and the default-applicability refusal
+
+**Context.** The Task 2 tests were appended to `tests/test_demo1a_applicability_resolution.py` and
+run against the module exactly as d524bec8f5 left it, before any Task 2 production code existed.
+
+**RED command (2026-09-18):**
+
+```
+./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    tests/test_demo1a_applicability_resolution.py
+```
+
+**RED summary line, verbatim (read from pytest's own output, never from a piped exit code):**
+
+```
+36 failed, 32 passed in 36.31s
+```
+
+The 32 that passed are Task 1's 31 plus `test_the_unperturbed_semantics_fixture_reaches_not_applicable`,
+the control confirming that the unperturbed fixture really does resolve. That control passing is
+the point: every perturbed leg starts from a document that genuinely reaches `NOT_APPLICABLE`.
+
+**One failing assertion, verbatim** (`test_a_control_default_other_than_unresolved_refuses[not_applicable_token]`):
+
+```
+        entry = _with(_synthetic_control(when=_SYN_WHEN), default_applicability_result=default)
+        got = _resolve_perturbed(tmp_path, entry=entry)
+>       assert got["code"] == r.EMS_CONTROL_DEFAULT_APPLICABILITY_UNRECOGNISED
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: module 'hayes_verify.demo1a_applicability_resolution' has no attribute 'EMS_CONTROL_DEFAULT_APPLICABILITY_UNRECOGNISED'
+```
+
+All 36 failures are `AttributeError`s on a code, a predicate or `ems_semantics_problems` that did
+not yet exist. An `AttributeError` alone does not show the fall-through these codes close, so the
+same pre-implementation module was also probed directly. Each of the four perturbed documents
+below was given a resolving rule, a confirmed authority and a matching target classification, and
+`applicability_refusal` was called on it. The probe ran from the session scratchpad, never from the
+repository:
+
+```
+./.venv/Scripts/python.exe <scratchpad>/t2_behavioural_red.py
+```
+
+**Output, verbatim:**
+
+```
+vocabulary_unresolved_token_dropped -> None
+semantics_explicit_rule_flag_false -> None
+classification_unknown_is_false -> None
+control_default_not_applicable -> None
+RESOLUTION_CODES 9
+```
+
+`None` means "this entry resolves". Before Task 2, a document could drop the unresolved token from
+its vocabulary, set `requires_explicit_controlled_rule` false, declare unknown-is-false, or declare
+`NOT_APPLICABLE` as the control's default, and it still resolved to `NOT_APPLICABLE` in every case.
+After implementation the file passed in full (68 passed in 37.74s). The real pinned document
+returned `ems_semantics_problems(...) == []` with `len(RESOLUTION_CODES) == 13`. The DEMO-0
+regression read `1133 passed in 1363.16s (0:22:43)`. Committed at bc2e1a6cf8.
+
+## 22-02 Task 3 -- the capability-control binding and the observed-codes equality gate
+
+**RED leg 1 (2026-09-18): the `ast` binding, run before `CAPABILITY_CONTROL_GATES` existed.**
+
+```
+./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    tests/test_demo1a_applicability_resolution.py
+```
+
+**RED summary line, verbatim:**
+
+```
+1 failed, 73 passed in 45.18s
+```
+
+**Failing assertion, verbatim** (`test_every_declared_capability_control_names_a_gate_that_exists`):
+
+```
+E       AttributeError: module 'hayes_verify.demo1a_applicability_resolution' has no attribute 'CAPABILITY_CONTROL_GATES'
+```
+
+The other new Task 3 legs passed in this run: the precedence proof, the partition, the
+reachability re-exercise and the equality gate. They assert behaviour Task 2 had already built,
+and the equality gate's own RED is leg 2.
+
+**RED leg 2 (2026-09-18): the observed-codes equality gate, run against a `RESOLUTION_CODES` with
+one deliberately unreachable member appended in memory.** A scratch pytest plugin that lives only
+in the session scratchpad rebinds
+`r.RESOLUTION_CODES = (*r.RESOLUTION_CODES, "EMS_DELIBERATELY_UNREACHABLE_CODE")` at load time.
+No committed file was edited and no hand-revert was needed.
+
+```
+PYTHONPATH=<scratchpad> ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    -p t3_red_widen_plugin tests/test_demo1a_applicability_resolution.py \
+    -k test_every_declared_resolution_code_is_observed_by_a_named_leg
+```
+
+**RED summary line, verbatim:**
+
+```
+1 failed, 73 deselected in 7.40s
+```
+
+**Failing assertion, verbatim:**
+
+```
+>       assert _observed_code_gate_problems(r.RESOLUTION_CODES, observed) == {
+            "declared_but_never_observed": [],
+            "observed_but_undeclared": [],
+        }
+E       AssertionError: assert {'declared_bu...declared': []} == {'declared_bu...declared': []}
+E         
+E         Omitting 1 identical items, use -vv to show
+E         Differing items:
+E         {'declared_but_never_observed': ['EMS_DELIBERATELY_UNREACHABLE_CODE']} != {'declared_but_never_observed': []}
+```
+
+The gate names the unreachable member exactly. After `CAPABILITY_CONTROL_GATES` was added, the
+file passed in full with no plugin (74 passed in 40.69s).

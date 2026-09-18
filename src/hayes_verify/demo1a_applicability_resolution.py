@@ -168,6 +168,29 @@ RESOLUTION_CODES: Final[tuple[str, ...]] = (
     RESOLVED_APPLICABLE,
 )
 
+# Every declared capability control of this module paired with the test that gates it, so a
+# control named in a docstring and wired nowhere fails a test instead of surviving a review
+# (CLAUDE.md § Threat models; the `demo1a_git_reader.CAPABILITY_CONTROL_GATES` precedent). Each
+# control name must be a real attribute of this module; each gate name must be a real top-level
+# `def` in `tests/test_demo1a_applicability_resolution.py`, checked by `ast` rather than by
+# substring search: `::test_every_declared_capability_control_names_a_gate_that_exists`.
+CAPABILITY_CONTROL_GATES: Final[tuple[tuple[str, str], ...]] = (
+    ("applicability_refusal", "test_the_refusal_precedence_is_first_match_wins"),
+    (
+        "ems_semantics_problems",
+        "test_the_real_pinned_document_passes_every_declared_semantics_check",
+    ),
+    (
+        "RECOGNISED_NOT_APPLICABLE_RULE_KIND",
+        "test_an_unrecognised_rule_shape_refuses_rather_than_guessing",
+    ),
+    (
+        "ApplicabilityPreconditionError",
+        "test_a_malformed_commit_or_unconfirmed_root_raises_rather_than_refusing",
+    ),
+    ("RESOLUTION_CODES", "test_every_declared_resolution_code_is_observed_by_a_named_leg"),
+)
+
 _COMMIT_SHA_RE: Final[re.Pattern[str]] = re.compile(reader.OBJECT_NAME_PATTERN)
 
 

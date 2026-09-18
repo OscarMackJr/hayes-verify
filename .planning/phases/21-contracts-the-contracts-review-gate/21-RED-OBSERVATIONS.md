@@ -829,3 +829,179 @@ The full combined verify, run after both modules' complete sections were in plac
 
 reported `150 passed in <2s`, and `tests/test_demo1a_phase21_governance.py`, which sweeps this
 plan's own `21-10-PLAN.md` and this file's own new sections, reported all of its own checks green.
+
+## 21-11 Task 1 -- CR-02: a dangling ruling-record commit was consumable
+
+**Context.** `21-REVIEW.md` CR-02 found that `profile_consumption_refusal` accepts a cited ruling
+record commit that exists in the local object database but is attached to no ref -- a commit
+built with `hash-object -w`, `git mktree` and `git commit-tree`, exactly the shape a fully "ruled"
+looking, but never pushed, never merged, never branch-updated commit takes. The finding was
+reproduced against the committed (unfixed) module before any edit to it.
+
+**RED command (2026-09-17), run against the committed module, before
+`PROFILE_APPROVAL_RECORD_COMMIT_UNREACHABLE` or `ruling_commit_is_recorded` existed:**
+
+```
+./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    "tests/test_demo1a_profile_consumption_gate.py::test_a_dangling_committed_ruling_record_is_refused" \
+    "tests/test_demo1a_profile_consumption_gate.py::test_the_same_dangling_commit_is_consumable_once_it_is_reachable"
+```
+
+**RED summary line, verbatim (read from pytest's own output, never from a piped exit code):**
+
+```
+1 failed, 1 passed in 1.93s
+```
+
+**The single most important failing assertion of this whole plan, verbatim.** The gate returned
+`None` -- consumable -- for a commit no ref points at, while the same test had already confirmed
+`blob_at_commit` still resolved the record's blob at that commit: the object was present, the
+history was not.
+
+```
+    document = _developer_ruling_profile(commit=dangling_commit, path=_RULING_RECORD_PATH)
+    refusal = g.profile_consumption_refusal(document, repository_root=repo)
+>       assert refusal == "PROFILE_APPROVAL_RECORD_COMMIT_UNREACHABLE"
+E       AssertionError: assert None == 'PROFILE_APPROVAL_RECORD_COMMIT_UNREACHABLE'
+```
+
+**GREEN**, after `ruling_commit_is_recorded`, `ProfileConsumptionPreconditionError`, the required
+`reachable_from` parameter and `PROFILE_APPROVAL_RECORD_COMMIT_UNREACHABLE` (inserted at
+`REFUSAL_CODES` index 5) were added, and every existing call site in the test module was threaded
+with `reachable_from`:
+
+```
+./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    tests/test_demo1a_profile_consumption_gate.py
+```
+
+```
+19 passed in 7.19s
+```
+
+**Task 1 verify one-liner** (refusal-code tuple length and index, both entry points' `reachable_from`
+required and keyword-only with no default, the git-verb allowlist unwidened):
+
+```
+8 5 KEYWORD_ONLY True True ['cat-file', 'for-each-ref', 'merge-base', 'rev-parse']
+```
+
+`EXIT=0`.
+
+**Helper byte-identity re-measurement** (override -- the two throwaway helpers two other modules
+import by basename): `_init_throwaway` `1526bdfc65f8148ae5e9eab7f91713f48267bcc0e6f230fec5def1207bd1936f`,
+`_commit_files_in_throwaway` `0452f4f576958914fdb5e78e88c03ec679bf85b013366873bff80cff1ec0580f` --
+both identical to the planner's pre-registered digests; neither helper changed.
+`tests/test_demo1a_checkpoint_ancestry.py tests/test_demo1a_golden_package_sweep_coverage.py`
+reported `29 passed in 36.95s`.
+
+**DEMO-0 regression** (override 6, `tests/test_demo0_*.py` + `tests/test_portfolio_enforced_claim_gate.py`):
+
+```
+1133 passed in 1568.04s (0:26:08)
+```
+
+**Lint / line-length regression**, unchanged from the disclosed pre-existing baseline:
+
+```
+1 failed, 7 passed
+```
+
+naming only `demo1a_reconciliation.py`'s carve-out drift (ruled "Carry as disclosed debt"
+2026-09-17) -- not this plan's to fix, re-log or chase, and not touched.
+
+## 21-11 Task 2 -- the controls proving the reachability check cannot be skipped, omitted or
+merely described
+
+**Context.** Task 1 committed the fix, so these controls cannot be run against an unfixed
+committed module without a git undo, which override 2 forbids (the identical shape
+`21-10-PLAN.md`'s own Task 2 RED section already used, citing `21-04-PLAN.md`'s precedent for
+RESULT-01/RESULT-05). Their RED is therefore the non-vacuity leg instead: each control is first
+run against a deliberately weakened synthetic subject and observed reporting, rather than a
+failing pytest run against this module.
+
+**The AST wiring control's non-vacuity leg** (`test_the_ancestry_wiring_check_fires_on_a_module_without_it`)
+and **the capability-control-gate check's non-vacuity leg**
+(`test_the_control_gate_check_fires_on_a_planted_missing_gate`), run together (2026-09-17):
+
+```
+./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    "tests/test_demo1a_profile_consumption_gate.py::test_the_ancestry_wiring_check_fires_on_a_module_without_it" \
+    "tests/test_demo1a_profile_consumption_gate.py::test_the_control_gate_check_fires_on_a_planted_missing_gate"
+```
+
+```
+2 passed in 0.21s
+```
+
+Both passed on their first run: `test_the_ancestry_wiring_check_fires_on_a_module_without_it`
+applied the same three AST assertions `test_the_gate_calls_an_ancestry_check` makes against the
+real module to a synthetic source with the `is_ancestor` import and both call sites removed, and
+observed every assertion correctly report `False` -- proving the real check is capable of failing,
+not merely capable of passing. `test_the_control_gate_check_fires_on_a_planted_missing_gate`
+applied the same computation `test_every_declared_capability_control_names_a_gate_that_exists`
+makes to a tuple carrying one planted `(control, gate)` pair whose gate is not a real test defined
+in this file, and observed it reported in `failures` rather than passing vacuously.
+
+**Full module + `test_demo1a_checkpoint_record.py` combined verify:**
+
+```
+./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    tests/test_demo1a_profile_consumption_gate.py tests/test_demo1a_checkpoint_record.py
+```
+
+```
+44 passed in 7.89s
+```
+
+27 tests collected in `tests/test_demo1a_profile_consumption_gate.py` alone (19 from Task 1, 8 new
+in this task): `test_the_trusted_head_parameter_has_no_default`,
+`test_the_gate_calls_an_ancestry_check`, `test_the_ancestry_wiring_check_fires_on_a_module_without_it`,
+`test_every_declared_capability_control_names_a_gate_that_exists`,
+`test_the_control_gate_check_fires_on_a_planted_missing_gate`,
+`test_an_unresolvable_trusted_head_raises_the_precondition_error`,
+`test_a_malformed_trusted_head_raises_the_reader_own_guard`,
+`test_the_early_refusals_make_no_git_call`.
+
+**Governance sweep** (`tests/test_demo1a_phase21_governance.py`, which sweeps this plan's own
+`21-11-PLAN.md` and both of this file's new sections above):
+
+```
+./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_phase21_governance.py
+```
+
+```
+6 passed in 0.18s
+```
+
+**Plan-end sweep** over all twenty `tests/test_demo1a_*.py` files (override 6):
+
+```
+./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_*.py
+```
+
+```
+667 passed in 651.61s (0:10:51)
+```
+
+This differs from both pre-registered baselines (`620 passed` measured at HEAD before Phase 21's
+gap-closure plans; `1 failed, 619 passed` from `21-09`'s own sweep) and from `21-10`'s own observed
+`657 passed`, because this plan grows `tests/test_demo1a_profile_consumption_gate.py` from 19
+tests (measured after Task 1's own commit) to 27 (measured after Task 2's own commit) -- Task 2
+alone appended 8 new test declarations. Zero failures were observed; per override 13 the observed
+figure is recorded as measured rather than reconciled to either named baseline, and no attempt is
+made to force the arithmetic to close exactly against `21-10`'s own figure.
+
+**DEMO-0 regression** (override 6, run again after Task 2's test-file change):
+
+```
+1133 passed in 1577.04s (0:26:17)
+```
+
+**Two disclosed pre-existing failures, carried forward unchanged, neither this plan's to fix:**
+`tests/test_lint_line_length_regression.py` reports `1 failed, 7 passed` (the
+`demo1a_reconciliation.py` carve-out drift, ruled "Carry as disclosed debt" 2026-09-17); the
+`tests/test_demo1a_adoption_manifest.py` order-dependent isolation failure
+(`.planning/WINDOWS.md` entry id 3) is not independently re-measured here since every
+`tests/test_demo1a_*.py` sweep this plan runs is a single pytest process, never concurrent with
+another.

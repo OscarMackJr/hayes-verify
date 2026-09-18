@@ -15,6 +15,8 @@ Reproduction (never a bare `python`, T-1-28):
 
 from __future__ import annotations
 
+import ast
+import inspect
 import json
 from pathlib import Path
 from typing import Final
@@ -25,6 +27,7 @@ from test_demo1a_readonly_proof import _throwaway_git
 
 from hayes_verify import demo1a_contracts as c
 from hayes_verify import demo1a_profile_consumption_gate as g
+from hayes_verify.demo1a_git_reader import MalformedObjectNameError
 
 REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
 FIXTURE_PATH: Final[Path] = (
@@ -187,6 +190,34 @@ def _build_dangling_ruling_repo(
         message="add ruling record, never referenced",
     )
     return repo, dangling_commit, head_commit
+
+
+def _imports_name_from_module(tree: ast.Module, name: str, module: str) -> bool:
+    """True when `tree` (a parsed module) contains an `ImportFrom` importing `name` from
+    `module` (the dotted module path exactly as it appears in the source)."""
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module == module and any(
+            alias.name == name for alias in node.names
+        ):
+            return True
+    return False
+
+
+def _function_calls_name(tree: ast.Module, function_name: str, called_name: str) -> bool:
+    """True when a function named `function_name` anywhere in `tree` contains a `Call` whose
+    callee is the bare name `called_name` -- an attribute call (`x.called_name(...)`) does not
+    count, only a direct name reference, matching how this gate module actually calls its own
+    helpers."""
+    for node in ast.walk(tree):
+        if isinstance(node, ast.FunctionDef) and node.name == function_name:
+            for inner in ast.walk(node):
+                if (
+                    isinstance(inner, ast.Call)
+                    and isinstance(inner.func, ast.Name)
+                    and inner.func.id == called_name
+                ):
+                    return True
+    return False
 
 
 # ---------------------------------------------------------------------------------------------
@@ -458,6 +489,183 @@ def test_require_consumable_profile_raises_with_the_refusal_code() -> None:
             document, repository_root=REPO_ROOT, reachable_from=_VALID_COMMIT
         )
     assert excinfo.value.code == "PROFILE_APPROVAL_ABSENT"
+
+
+# ---------------------------------------------------------------------------------------------
+# CR-02, 21-11-PLAN.md Task 2: the controls proving the reachability check cannot be skipped,
+# omitted or merely described
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_trusted_head_parameter_has_no_default() -> None:
+    """T-21-93: an optional `reachable_from` defaulting to `None` would mean "skip the
+    reachability check" -- the exact fail-open CR-02 closes, not a convenience. Required and
+    keyword-only on both public entry points, proven by `inspect.signature` and by the `TypeError`
+    each raises when called without it."""
+    for func in (g.profile_consumption_refusal, g.require_consumable_profile):
+        parameter = inspect.signature(func).parameters["reachable_from"]
+        assert parameter.kind is inspect.Parameter.KEYWORD_ONLY, (func.__name__, parameter.kind)
+        assert parameter.default is inspect.Parameter.empty, (func.__name__, parameter.default)
+
+    document = _valid()
+    with pytest.raises(TypeError):
+        g.profile_consumption_refusal(document, repository_root=REPO_ROOT)  # type: ignore[call-arg]
+    with pytest.raises(TypeError):
+        g.require_consumable_profile(document, repository_root=REPO_ROOT)  # type: ignore[call-arg]
+
+
+def test_the_gate_calls_an_ancestry_check() -> None:
+    """T-21-94: the review's finding was the exact inverse of these three assertions -- a check
+    described in the module's own docstring and wired nowhere. Parses the module with `ast` rather
+    than reading prose: `is_ancestor` is imported from the git reader, called by name inside
+    `ruling_commit_is_recorded`, and that function is called by name inside
+    `profile_consumption_refusal`. See `test_the_ancestry_wiring_check_fires_on_a_module_without_it`
+    for this check's mandatory non-vacuity leg."""
+    tree = ast.parse(Path(g.__file__).read_text(encoding="utf-8"))
+    assert _imports_name_from_module(tree, "is_ancestor", "hayes_verify.demo1a_git_reader")
+    assert _function_calls_name(tree, "ruling_commit_is_recorded", "is_ancestor")
+    assert _function_calls_name(tree, "profile_consumption_refusal", "ruling_commit_is_recorded")
+
+
+def test_the_ancestry_wiring_check_fires_on_a_module_without_it() -> None:
+    """Non-vacuity leg for `test_the_gate_calls_an_ancestry_check`, mandatory: the identical three
+    assertions, applied to a synthetic module source built at test time with the ancestry call
+    removed, observed reporting `False` rather than passing vacuously."""
+    synthetic = (
+        "from hayes_verify.demo1a_git_reader import GitReadError, read_commit\n\n"
+        "def ruling_commit_is_recorded(commit, *, repository_root, reachable_from):\n"
+        "    read_commit(reachable_from, repository_root=repository_root)\n"
+        "    return True  # the ancestry call is deliberately missing from this synthetic module\n"
+        "\n"
+        "def profile_consumption_refusal(profile, *, repository_root, reachable_from):\n"
+        "    return None\n"
+    )
+    tree = ast.parse(synthetic)
+    assert not _imports_name_from_module(tree, "is_ancestor", "hayes_verify.demo1a_git_reader")
+    assert not _function_calls_name(tree, "ruling_commit_is_recorded", "is_ancestor")
+    assert not _function_calls_name(
+        tree, "profile_consumption_refusal", "ruling_commit_is_recorded"
+    )
+
+
+def test_every_declared_capability_control_names_a_gate_that_exists() -> None:
+    """CR-02: a control declared in `CAPABILITY_CONTROL_GATES` and wired nowhere -- the review's
+    own finding shape -- fails here instead of surviving a review (CLAUDE.md § Threat models).
+    Copies `demo1a_git_reader.py`'s own
+    `test_every_declared_capability_control_names_a_gate_that_exists` precedent by name: every
+    control must be a real attribute of the gate module, every gate a real top-level `def` in this
+    file, found with `ast` rather than by substring search."""
+    own = Path(__file__).resolve()
+    tree = ast.parse(own.read_text(encoding="utf-8"))
+    defined = {node.name for node in tree.body if isinstance(node, ast.FunctionDef)}
+
+    assert g.CAPABILITY_CONTROL_GATES, "the capability-control tuple is empty"
+    for control, gate in g.CAPABILITY_CONTROL_GATES:
+        assert hasattr(g, control), (control, gate)
+        assert gate in defined, (control, gate)
+
+
+def test_the_control_gate_check_fires_on_a_planted_missing_gate() -> None:
+    """Non-vacuity leg for `test_every_declared_capability_control_names_a_gate_that_exists`,
+    mandatory: the identical computation, run over a tuple carrying one planted control/gate pair
+    where the gate is not a real test defined in this file, observed reporting it."""
+    own = Path(__file__).resolve()
+    tree = ast.parse(own.read_text(encoding="utf-8"))
+    defined = {node.name for node in tree.body if isinstance(node, ast.FunctionDef)}
+
+    planted: tuple[tuple[str, str], ...] = (
+        ("REFUSAL_CODES", "test_a_planted_gate_that_does_not_exist_anywhere_in_this_file"),
+    )
+    failures = [
+        (control, gate)
+        for control, gate in planted
+        if not (hasattr(g, control) and gate in defined)
+    ]
+    assert failures == list(planted), failures
+
+
+def test_an_unresolvable_trusted_head_raises_the_precondition_error(tmp_path: Path) -> None:
+    """T-21-95: a well-formed `reachable_from` absent from the repository raises
+    `ProfileConsumptionPreconditionError` naming the offending value, rather than silently
+    refusing the profile as though it were unruled -- a caller must be able to tell "my trusted
+    head is wrong" apart from "this profile genuinely fails the check"."""
+    repo, commit = _build_ruling_repo(tmp_path, record_text=_RULED_RECORD_TEXT)
+    document = _developer_ruling_profile(commit=commit, path=_RULING_RECORD_PATH)
+    unresolvable = "f" * 40
+
+    with pytest.raises(g.ProfileConsumptionPreconditionError) as excinfo:
+        g.profile_consumption_refusal(document, repository_root=repo, reachable_from=unresolvable)
+    assert unresolvable in str(excinfo.value)
+
+
+def test_a_malformed_trusted_head_raises_the_reader_own_guard(tmp_path: Path) -> None:
+    """The distinct sibling leg: a malformed `reachable_from` (not a full 40-hex object name) is
+    refused earlier, by `demo1a_git_reader`'s own object-name guard -- a different exception from
+    `ProfileConsumptionPreconditionError` above, so the two distinct failures are visibly
+    distinct."""
+    repo, commit = _build_ruling_repo(tmp_path, record_text=_RULED_RECORD_TEXT)
+    document = _developer_ruling_profile(commit=commit, path=_RULING_RECORD_PATH)
+
+    with pytest.raises(MalformedObjectNameError):
+        g.profile_consumption_refusal(document, repository_root=repo, reachable_from="not-a-commit")
+
+
+def test_the_early_refusals_make_no_git_call(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A property the existing suite relied on implicitly and never stated: the approval-absent,
+    malformed, fixture-marker, schema-invalid and semantically-invalid paths each return their
+    code while a monkeypatched `ruling_commit_is_recorded` that fails the test if called is
+    installed."""
+
+    def _fail_if_called(*_args: object, **_kwargs: object) -> bool:
+        pytest.fail("ruling_commit_is_recorded was called on an early-refusal path")
+
+    monkeypatch.setattr(g, "ruling_commit_is_recorded", _fail_if_called)
+
+    absent = _valid()
+    del absent["approval"]
+    assert (
+        g.profile_consumption_refusal(
+            absent, repository_root=REPO_ROOT, reachable_from=_VALID_COMMIT
+        )
+        == "PROFILE_APPROVAL_ABSENT"
+    )
+
+    malformed = _valid()
+    malformed["approval"] = "not-a-dict"
+    assert (
+        g.profile_consumption_refusal(
+            malformed, repository_root=REPO_ROOT, reachable_from=_VALID_COMMIT
+        )
+        == "PROFILE_APPROVAL_MALFORMED"
+    )
+
+    fixture_marker = _valid()
+    assert (
+        g.profile_consumption_refusal(
+            fixture_marker, repository_root=REPO_ROOT, reachable_from=_VALID_COMMIT
+        )
+        == "PROFILE_APPROVAL_IS_FIXTURE_MARKER"
+    )
+
+    schema_invalid = _developer_ruling_profile(commit=_VALID_COMMIT, path=_RULING_RECORD_PATH)
+    schema_invalid["ems_pin"]["ems_commit"] = "62a8955"
+    assert (
+        g.profile_consumption_refusal(
+            schema_invalid, repository_root=REPO_ROOT, reachable_from=_VALID_COMMIT
+        )
+        == "PROFILE_SCHEMA_INVALID"
+    )
+
+    semantically_invalid = _developer_ruling_profile(
+        commit=_VALID_COMMIT, path=_RULING_RECORD_PATH
+    )
+    semantically_invalid["controls"][0]["evidence_source_classes"] = ["UNDECLARED_CLASS_TOKEN"]
+    assert (
+        g.profile_consumption_refusal(
+            semantically_invalid, repository_root=REPO_ROOT, reachable_from=_VALID_COMMIT
+        )
+        == "PROFILE_SEMANTICALLY_INVALID"
+    )
 
 
 # ---------------------------------------------------------------------------------------------

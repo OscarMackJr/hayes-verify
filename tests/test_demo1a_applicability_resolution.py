@@ -1760,3 +1760,194 @@ def test_the_population_work_did_not_turn_the_resolver_constant(tmp_path: Path) 
             target_classification=dict(_SYN_WHEN),
         )
         assert single["applicability"] == expected
+
+
+
+# =================================================================================================
+# Plan 22-04 Task 2: the D22-05 origin/main record, asserted equal to the family Phase 20 itself
+# measured, and the D22-08 phase-close reachability re-exercise.
+# =================================================================================================
+
+_PHASE_TWENTY_TABLE_PATH: Final[Path] = (
+    REPO_ROOT
+    / ".planning"
+    / "phases"
+    / "20-read-only-reconciliation-of-origin-main"
+    / "20-06-SUMMARY.md"
+)
+_ORIGIN_MAIN_RECORD_PATH: Final[Path] = (
+    REPO_ROOT
+    / ".planning"
+    / "phases"
+    / "22-ems-classification-applicability-resolution"
+    / "22-ORIGIN-MAIN-ROWS.md"
+)
+_FAMILY_CLAUSE_PREFIX: Final[str] = "classification-and-applicability /"
+
+# Pre-registered by the planner and re-measured by the orchestrator before dispatch (2026-09-18):
+# exactly six rows of Phase 20's committed table carry this family's clause.
+_MEASURED_FAMILY_ROW_COUNT: Final[int] = 6
+
+
+def _table_cells(line: str) -> list[str]:
+    """The cells of one Markdown table row, stripped, with the outer empty cells dropped."""
+    return [cell.strip() for cell in line.strip().strip("|").split("|")]
+
+
+def _unmark(cell: str) -> str:
+    """A cell's text with Markdown code and bold markers removed."""
+    return cell.replace("`", "").replace("**", "").strip()
+
+
+def _phase_twenty_family(summary_text: str) -> dict[str, tuple[str, str]]:
+    """Path -> (technical, final) for every row of Phase 20's committed tables whose clause column
+    begins with the classification-and-applicability family. The column layout is Path, Technical,
+    Final, Clause / relation, deciding fact, in every one of that document's J11 tables."""
+    family: dict[str, tuple[str, str]] = {}
+    for line in summary_text.splitlines():
+        if not line.startswith("| `"):
+            continue
+        cells = _table_cells(line)
+        if len(cells) < 5 or not cells[3].startswith(_FAMILY_CLAUSE_PREFIX):
+            continue
+        path = _unmark(cells[0])
+        assert path not in family, f"duplicate Phase 20 row: {path}"
+        family[path] = (_unmark(cells[1]), _unmark(cells[2]))
+    return family
+
+
+def _recorded_rows(record_text: str) -> dict[str, tuple[str, str, str]]:
+    """Path -> (technical, final, reason) for every row of the D22-05 record's table."""
+    rows: dict[str, tuple[str, str, str]] = {}
+    for line in record_text.splitlines():
+        if not line.startswith("| `"):
+            continue
+        cells = _table_cells(line)
+        assert len(cells) == 4, f"a record row does not carry four cells: {line}"
+        path = _unmark(cells[0])
+        assert path not in rows, f"duplicate record row: {path}"
+        rows[path] = (_unmark(cells[1]), _unmark(cells[2]), cells[3].strip())
+    return rows
+
+
+def _origin_main_record_problems(record_text: str, summary_text: str) -> list[str]:
+    """Every way the record departs from Phase 20's own measured family: a row omitted, a row
+    invented, or a state recorded other than as measured (the final state is the disposition, so a
+    technical state written into the final column is caught here)."""
+    family = _phase_twenty_family(summary_text)
+    recorded = _recorded_rows(record_text)
+    problems = [f"omitted from the record: {p}" for p in sorted(family) if p not in recorded]
+    problems += [f"invented by the record: {p}" for p in sorted(recorded) if p not in family]
+    for path in sorted(set(family) & set(recorded)):
+        technical, final, _reason = recorded[path]
+        if (technical, final) != family[path]:
+            problems.append(f"{path}: recorded {(technical, final)}, measured {family[path]}")
+    return problems
+
+
+def test_the_origin_main_record_names_every_classification_and_applicability_row() -> None:
+    """T-22-41, D22-05: the record names exactly the family Phase 20's own committed table
+    measured -- neither a row omitted nor a row invented -- with each row's technical and final
+    states as measured. The parsed count is asserted first, so a parse that found nothing cannot
+    make an empty record pass."""
+    summary_text = _PHASE_TWENTY_TABLE_PATH.read_text(encoding="utf-8")
+    family = _phase_twenty_family(summary_text)
+    assert len(family) == _MEASURED_FAMILY_ROW_COUNT, sorted(family)
+
+    record_text = _ORIGIN_MAIN_RECORD_PATH.read_text(encoding="utf-8")
+    assert set(_recorded_rows(record_text)) == set(family)
+    assert _origin_main_record_problems(record_text, summary_text) == []
+
+
+def test_the_origin_main_record_equality_check_fires_on_an_omitted_row() -> None:
+    """The load-bearing leg for the test above, against an in-memory copy of the record with one
+    real row removed. No committed document is edited."""
+    summary_text = _PHASE_TWENTY_TABLE_PATH.read_text(encoding="utf-8")
+    record_text = _ORIGIN_MAIN_RECORD_PATH.read_text(encoding="utf-8")
+    withheld = "schemas/classification_snapshot.schema.json"
+    lines = record_text.splitlines()
+    kept = [line for line in lines if not line.startswith(f"| `{withheld}`")]
+    assert len(kept) == len(lines) - 1
+    assert _origin_main_record_problems("\n".join(kept), summary_text) == [
+        f"omitted from the record: {withheld}"
+    ]
+
+    # And a technical state written where the final state belongs is caught too.
+    blocked = "onboarding_applicability.py"
+    relabelled = record_text.replace(
+        f"| `{blocked}` | adapt | blocked-pending-authority |",
+        f"| `{blocked}` | adapt | adapt |",
+    )
+    assert relabelled != record_text
+    assert _origin_main_record_problems(relabelled, summary_text) == [
+        f"{blocked}: recorded ('adapt', 'adapt'), measured ('adapt', 'blocked-pending-authority')"
+    ]
+
+
+def test_every_recorded_origin_main_row_carries_a_non_empty_reason() -> None:
+    """T-22-41: every recorded row says why it was not drawn on, and there are six of them, so a
+    record of zero rows cannot pass."""
+    recorded = _recorded_rows(_ORIGIN_MAIN_RECORD_PATH.read_text(encoding="utf-8"))
+    assert len(recorded) == _MEASURED_FAMILY_ROW_COUNT, sorted(recorded)
+    empty = [path for path, (_technical, _final, reason) in recorded.items() if not reason]
+    assert empty == [], empty
+
+
+def _origin_main_draws(text: str, paths: list[str]) -> list[str]:
+    """Every recorded path, or its module basename, that appears in `text`."""
+    needles = sorted(set(paths) | {Path(path).name.split(".")[0] for path in paths})
+    return [needle for needle in needles if needle in text]
+
+
+def test_no_shipped_demo1a_module_draws_on_an_origin_main_row() -> None:
+    """T-22-43, D22-05 operationally: no shipped `src/hayes_verify/demo1a_*.py` module names any of
+    the six recorded paths or their module basenames. The same helper is observed firing on an
+    injected reference, so a clean result is not a helper that can report nothing."""
+    paths = sorted(_recorded_rows(_ORIGIN_MAIN_RECORD_PATH.read_text(encoding="utf-8")))
+    assert len(paths) == _MEASURED_FAMILY_ROW_COUNT
+    modules = sorted((REPO_ROOT / "src" / "hayes_verify").glob("demo1a_*.py"))
+    assert _MODULE_SOURCE_PATH in modules, "the module scan surface does not reach the resolver"
+
+    draws: dict[str, list[str]] = {}
+    for module in modules:
+        found = _origin_main_draws(module.read_text(encoding="utf-8"), paths)
+        if found:
+            draws[module.name] = found
+    assert draws == {}, draws
+
+    source = _MODULE_SOURCE_PATH.read_text(encoding="utf-8")
+    injected = source + "\nimport onboarding_classification\n"
+    assert _origin_main_draws(injected, paths) == ["onboarding_classification"]
+
+
+def test_the_phase_closes_with_both_resolving_branches_still_reachable(tmp_path: Path) -> None:
+    """T-22-44, the developer's D22-08 re-exercised one final time at phase close: the synthetic
+    fixture still drives the resolver to `NOT_APPLICABLE` and to `APPLICABLE`, through both the
+    single-control entry point and the whole-population sweep, each outcome cited."""
+    repo, commit = _throwaway_applicability_repository(
+        tmp_path, controls=[_synthetic_control(when=_SYN_WHEN)]
+    )
+    outcomes = []
+    for target in (
+        dict(_SYN_WHEN),
+        {
+            "production": r.CLASSIFICATION_KNOWN_TRUE,
+            "internet_exposed": r.CLASSIFICATION_KNOWN_FALSE,
+        },
+    ):
+        single = r.resolve_control_applicability(
+            _SYN_CONTROL_ID,
+            ems_commit=commit,
+            ems_repository_root=repo,
+            target_classification=target,
+        )
+        (swept,) = r.resolve_every_control(
+            ems_commit=commit, ems_repository_root=repo, target_classification=target
+        )
+        assert swept == single
+        assert r.uncited_resolutions((single,)) == ()
+        outcomes.append((single["code"], single["applicability"]))
+    assert outcomes == [
+        (r.RESOLVED_NOT_APPLICABLE, r.NOT_APPLICABLE),
+        (r.RESOLVED_APPLICABLE, r.APPLICABLE),
+    ]

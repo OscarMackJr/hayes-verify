@@ -499,3 +499,77 @@ the D22-08 re-exercise, and neither depends on the constant being absent.
 sha256 `12bb1a9d2476e4b0208ff51f9296f51462395f01af8d0543ad3c7eae9f039477` both raw and
 LF-normalised. The declared digest `edd9b7c346159201f6d1444d69f439882cb771b4f576ed97969d90c1a4ccdaa7`
 matches no catalog blob in that ancestry. This is recorded, not repaired.
+
+## 22-04 Task 1 -- test_no_phase_twenty_two_document_invokes_a_bare_python, observed firing on an in-memory injection
+
+**Date:** 2026-09-18 (21:55 UTC).
+
+**The deliberately incomplete state.** `tests/test_demo1a_phase22_governance.py` was written, then
+run with a scratchpad plugin that patched `pathlib.Path.read_text` so that reading `22-CONTEXT.md`
+returned its real text plus one appended unbound-interpreter line (the interpreter's bare name, the
+module flag, the test runner and `-q tests`). The injection lived in memory only. No committed
+document was edited, and no hand-revert was needed.
+
+```
+PYTHONPATH=<scratchpad> ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    -p p4_red_inject_plugin tests/test_demo1a_phase22_governance.py -k "invokes_a_bare_python"
+```
+
+**RED summary line, verbatim:**
+
+```
+1 failed, 5 deselected in 0.13s
+```
+
+**Failing assertion, verbatim except for one elision.** The offending text of the injected line is
+replaced here by `<injected line>`. Quoting it contiguously would make this record trip the very
+sweep it documents, because this file is inside that sweep:
+
+```
+>       assert offenders == [], "unbound interpreter invocation(s) found:\n" + "\n".join(offenders)
+E       AssertionError: unbound interpreter invocation(s) found:
+E         22-CONTEXT.md:242: <injected line>
+E       assert ['22-CONTEXT....est -q tests'] == []
+```
+
+The sweep reported the injected line at its line number (242, one past the real document's last
+line). Without the plugin, the same file ran `6 passed`.
+
+## 22-04 Task 2 -- the origin/main record equality test, observed failing on a record missing one row
+
+**Date:** 2026-09-18 (21:59 UTC).
+
+**The deliberately incomplete state.** `22-ORIGIN-MAIN-ROWS.md` was first written with five of the
+six rows. The row for `tests/test_onboarding_classification.py` was deliberately omitted. The five
+new tests were then run against it.
+
+```
+./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    tests/test_demo1a_applicability_resolution.py -k "origin_main or phase_closes"
+```
+
+**RED summary line, verbatim:**
+
+```
+4 failed, 1 passed, 90 deselected in 3.53s
+```
+
+**Failing assertion, verbatim** (`test_the_origin_main_record_names_every_classification_and_applicability_row`):
+
+```
+>       assert set(_recorded_rows(record_text)) == set(family)
+E       AssertionError: assert {'onboarding_...icability.py'} == {'onboarding_...ification.py'}
+E         
+E         Extra items in the right set:
+E         'tests/test_onboarding_classification.py'
+```
+
+The equality check named the omitted path. The other three failures had the same cause.
+`test_the_origin_main_record_equality_check_fires_on_an_omitted_row` reported
+`Left contains one more item: 'omitted from the record: tests/test_onboarding_classification.py'`,
+because it found two omissions where one was expected.
+`test_every_recorded_origin_main_row_carries_a_non_empty_reason` and
+`test_no_shipped_demo1a_module_draws_on_an_origin_main_row` each failed `assert 5 == 6` on the
+count. `test_the_phase_closes_with_both_resolving_branches_still_reachable` passed. It is the
+D22-08 re-exercise and does not read the record. The missing row was then written, and the same
+command ran green.

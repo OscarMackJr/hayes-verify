@@ -19,6 +19,7 @@
         "repository_kind": { "const": "FIXTURE_REPOSITORY" },
         "repository_name": {
           "type": "string",
+          "allOf": [ { "$ref": "demo1a_contract_defs.schema.json#/$defs/no_control_characters" } ],
           "pattern": "^[a-z0-9][a-z0-9._-]{0,99}$"
         },
         "commit_sha": { "$ref": "demo1a_contract_defs.schema.json#/$defs/commit_sha" }

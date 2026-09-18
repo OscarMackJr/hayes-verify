@@ -169,6 +169,7 @@
           "type": "string",
           "maxLength": 400,
           "pattern": "^fixture:[^ \\t\\r\\n]+$",
+          "allOf": [ { "$ref": "demo1a_contract_defs.schema.json#/$defs/no_control_characters" } ],
           "description": "T-21-24: every v4.0 evidence record's source is marked fixture: so it can never be read as live evidence."
         },
         "acquisition_method": { "$ref": "demo1a_contract_defs.schema.json#/$defs/condition_code" },

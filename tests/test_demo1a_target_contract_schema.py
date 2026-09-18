@@ -32,10 +32,12 @@ from __future__ import annotations
 
 import copy
 import json
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Final
 
 import pytest
+from jsonschema import Draft202012Validator
 
 from hayes_verify import demo1a_contracts as c
 from hayes_verify.aa4_run_record_sink import serialize_record
@@ -403,3 +405,271 @@ def test_the_commit_sha_pattern_is_defined_once_in_the_shared_defs() -> None:
         text = path.read_text(encoding="utf-8")
         assert pattern_literal not in text, path.name
     assert checked >= 1, "no non-excluded demo1a_*.schema.json file was checked"
+
+
+# ---------------------------------------------------------------------------------------------
+# CR-01 (21-10 Task 1): the trailing-newline pattern-acceptance bug, generalised. Measured
+# 2026-09-17 over all four `schemas/demo1a_*.schema.json` contract schemas: sixteen nodes declare
+# both `type: string` and a `pattern`; seven pin `minLength` equal to `maxLength` and reject a
+# trailing newline (`commit_sha`, `sha256_hex`, `calendar_date`, `control_id`, `utc_timestamp`,
+# `run_id`, `evidence_record_id`); the other nine did not, before this task's fix: `target_id`,
+# `semantic_version`, `evidence_source_class`, `condition_code`, `binding_id`,
+# `repository_relative_path`, the target contract's inline `repository.repository_name`, the
+# profile's inline `profile_id`, and the package's inline `evidence_record.source`.
+# ---------------------------------------------------------------------------------------------
+
+
+# The guard's own pointer. Its inner `not` subschema itself declares `type: string` beside a
+# `pattern` (the C0/DEL character class) -- which is exactly what the sweep below looks for -- but
+# it is the enforcement mechanism, not a contract field the mechanism protects, and it can never
+# carry an `allOf` reference to itself. `_pattern_bearing_string_nodes` never recurses into it, so
+# the guard is never swept as an unprotected field of its own making.
+_GUARD_DEFINITION_POINTER: Final[str] = "#/$defs/no_control_characters"
+
+
+def _pattern_bearing_string_nodes(
+    schemas: Mapping[str, dict] | None = None,
+) -> list[tuple[str, str, dict]]:
+    """Every `(schema_name, json_pointer, node)` in `schemas` (default `load_contract_schemas()`)
+    whose node is a dict declaring `type: string` together with a string `pattern`. Walks dict
+    values and list items alike, so a pattern-bearing node nested inside an array would still be
+    found. `json_pointer` is a `#`-prefixed fragment usable directly against the node's own
+    schema `$id` (e.g. `#/$defs/target_id`). Never recurses into the shared guard's own
+    definition (see `_GUARD_DEFINITION_POINTER`)."""
+    resolved = c.load_contract_schemas() if schemas is None else schemas
+    found: list[tuple[str, str, dict]] = []
+
+    def _walk(schema_name: str, node: object, pointer: str) -> None:
+        if schema_name == c.CONTRACT_DEFS_SCHEMA_NAME and pointer == _GUARD_DEFINITION_POINTER:
+            return
+        if isinstance(node, dict):
+            if node.get("type") == "string" and isinstance(node.get("pattern"), str):
+                found.append((schema_name, pointer, node))
+            for key, value in node.items():
+                _walk(schema_name, value, f"{pointer}/{key}")
+        elif isinstance(node, list):
+            for index, item in enumerate(node):
+                _walk(schema_name, item, f"{pointer}/{index}")
+
+    for schema_name, schema in resolved.items():
+        _walk(schema_name, schema, "#")
+
+    return found
+
+
+def _is_protected(node: dict) -> bool:
+    """True if `node` pins `minLength` equal to `maxLength` (both present, an exact length pin
+    that a trailing-newline value falls outside of), or carries an `allOf` entry whose `$ref`
+    ends with the shared guard's own pointer (a local or cross-file reference both end the same
+    way: `.../$defs/no_control_characters`)."""
+    min_length = node.get("minLength")
+    max_length = node.get("maxLength")
+    if min_length is not None and max_length is not None and min_length == max_length:
+        return True
+    for entry in node.get("allOf", []):
+        ref = entry.get("$ref") if isinstance(entry, dict) else None
+        if isinstance(ref, str) and ref.endswith("#/$defs/no_control_characters"):
+            return True
+    return False
+
+
+# One value matching each pattern literal found by the sweep, pinned so a newly-added
+# pattern-bearing field cannot go untested by accident (the covering test below names the
+# missing pattern explicitly rather than silently skipping it).
+_PATTERN_SAMPLES: Final[dict[str, str]] = {
+    "^[0-9a-f]{40}$": "a" * 40,
+    "^[0-9a-f]{64}$": "a" * 64,
+    "^TARGET-[a-z0-9][a-z0-9-]{0,62}$": "TARGET-demo1a-fixture",
+    "^[0-9]{4}-[0-9]{2}-[0-9]{2}$": "2026-09-17",
+    "^EMS-CTRL-[0-9]{3}$": "EMS-CTRL-901",
+    "^(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)$": "1.0.0",
+    "^[A-Z][A-Z0-9_]{2,63}$": "FIXTURE_REPOSITORY_CONTENT",
+    "^[a-z][a-z0-9_.]{2,127}$": "fixture.collector.repository_content",
+    "^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$": "demo1a-fixture-repository/README.md",
+    "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$": "2026-09-17T00:00:00Z",
+    "^RUN-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{8}$": "RUN-20260917T000000Z-0a1b2c3d",
+    "^EV-[0-9]{4}$": "EV-0001",
+    "^[a-z0-9][a-z0-9._-]{0,99}$": "demo1a-fixture-repository",
+    "^PROFILE-[a-z0-9][a-z0-9-]{0,62}$": "PROFILE-demo1a-fixture",
+    "^fixture:[^ \\t\\r\\n]+$": "fixture:demo1a-fixture-repository/README.md",
+}
+
+
+def _errors_for_pointer(
+    schema_name: str,
+    pointer: str,
+    instance: object,
+    *,
+    schemas: Mapping[str, dict] | None = None,
+) -> list[str]:
+    """Validation messages for `instance` against the node at `pointer` (a `#`-prefixed JSON
+    Pointer fragment) inside `schemas[schema_name]`, resolved through the same `registry=` seam
+    every public validator in `demo1a_contracts` uses -- the generalisation of
+    `c.definition_errors` to any pointer, not only an immediate `$defs` entry, needed because two
+    of the sixteen nodes (`repository.repository_name`, `evidence_record.source`) are inline
+    `properties` nodes rather than `$defs` entries."""
+    resolved = c.load_contract_schemas() if schemas is None else schemas
+    registry = c.build_registry(resolved)
+    wrapper = {"$ref": f"{resolved[schema_name]['$id']}{pointer}"}
+    validator = Draft202012Validator(wrapper, registry=registry)
+    return sorted(
+        f"{error.json_path}: {error.message}" for error in validator.iter_errors(instance)
+    )
+
+
+def test_the_pattern_sample_map_covers_every_pattern_bearing_definition() -> None:
+    nodes = _pattern_bearing_string_nodes()
+    assert len(nodes) >= 16, len(nodes)
+    for schema_name, pointer, node in nodes:
+        pattern = node["pattern"]
+        assert pattern in _PATTERN_SAMPLES, (
+            f"no sample pinned for pattern {pattern!r} at {schema_name}{pointer} -- add an entry "
+            "to _PATTERN_SAMPLES matching this pattern before adding the field"
+        )
+        sample = _PATTERN_SAMPLES[pattern]
+        errors = _errors_for_pointer(schema_name, pointer, sample)
+        assert errors == [], (schema_name, pointer, sample, errors)
+
+
+def test_every_pattern_bearing_string_definition_is_protected() -> None:
+    nodes = _pattern_bearing_string_nodes()
+    assert len(nodes) >= 16, len(nodes)
+    unprotected = [
+        f"{schema_name}{pointer}" for schema_name, pointer, node in nodes if not _is_protected(node)
+    ]
+    assert unprotected == [], unprotected
+
+
+def test_the_protection_sweep_fires_on_a_planted_unprotected_definition() -> None:
+    """Non-vacuity: the same computation, run over a deep copy of the loaded schemas carrying one
+    planted definition that declares a type and a pattern and nothing else, reports exactly that
+    planted pointer as unprotected. Withholding the protection, never renaming a real field, is
+    what a reader must see fail."""
+    schemas = copy.deepcopy(c.load_contract_schemas())
+    schemas[c.CONTRACT_DEFS_SCHEMA_NAME]["$defs"]["planted_unprotected_field"] = {
+        "type": "string",
+        "pattern": "^PLANTED-[a-z]+$",
+    }
+    nodes = _pattern_bearing_string_nodes(schemas)
+    unprotected = {
+        f"{schema_name}{pointer}" for schema_name, pointer, node in nodes if not _is_protected(node)
+    }
+    planted_pointer = f"{c.CONTRACT_DEFS_SCHEMA_NAME}#/$defs/planted_unprotected_field"
+    assert planted_pointer in unprotected, unprotected
+
+
+def test_every_pattern_bearing_string_definition_rejects_a_trailing_newline_value() -> None:
+    """The empirical leg: the structural test above proves the guard is declared; this one proves
+    it bites. For each of the sixteen nodes, the pinned sample validates cleanly while the same
+    sample with a newline appended produces at least one error."""
+    nodes = _pattern_bearing_string_nodes()
+    assert len(nodes) >= 16, len(nodes)
+    unprotected_against_newline: list[str] = []
+    for schema_name, pointer, node in nodes:
+        sample = _PATTERN_SAMPLES[node["pattern"]]
+        clean_errors = _errors_for_pointer(schema_name, pointer, sample)
+        assert clean_errors == [], (schema_name, pointer, sample, clean_errors)
+        newline_errors = _errors_for_pointer(schema_name, pointer, sample + "\n")
+        if not newline_errors:
+            unprotected_against_newline.append(f"{schema_name}{pointer}")
+    assert unprotected_against_newline == [], unprotected_against_newline
+
+
+# Every control character the guard must reject, built from its code point rather than written
+# into this file as a literal escape (LF, TAB, NUL, DEL).
+_GUARD_REJECTED_CODE_POINTS: Final[tuple[int, ...]] = (0x0A, 0x09, 0x00, 0x7F)
+
+
+def test_the_control_character_guard_admits_clean_strings_and_every_non_string_instance() -> None:
+    schemas = c.load_contract_schemas()
+    defs_node = schemas[c.CONTRACT_DEFS_SCHEMA_NAME].get("$defs", {})
+    assert "no_control_characters" in defs_node, (
+        "guard $defs.no_control_characters is missing from "
+        f"{c.CONTRACT_DEFS_SCHEMA_NAME}"
+    )
+
+    registry = c.build_registry(schemas)
+    wrapper = {
+        "$ref": (
+            f"{schemas[c.CONTRACT_DEFS_SCHEMA_NAME]['$id']}#/$defs/no_control_characters"
+        )
+    }
+    validator = Draft202012Validator(wrapper, registry=registry)
+
+    for clean_instance in ("token", 42, None, []):
+        assert list(validator.iter_errors(clean_instance)) == [], clean_instance
+
+    for code_point in _GUARD_REJECTED_CODE_POINTS:
+        offending_instance = "token" + chr(code_point)
+        errors = list(validator.iter_errors(offending_instance))
+        assert errors, hex(code_point)
+
+
+@pytest.mark.parametrize(
+    "field_path",
+    [("target_id",), ("repository", "repository_name")],
+    ids=["target_id", "repository_repository_name"],
+)
+def test_a_trailing_newline_in_a_pattern_only_target_field_is_rejected(
+    field_path: tuple[str, ...],
+) -> None:
+    document = _valid()
+    target = document
+    for segment in field_path[:-1]:
+        target = target[segment]
+    target[field_path[-1]] = target[field_path[-1]] + "\n"
+
+    errors = c.target_contract_errors(document)
+    assert errors, field_path
+    dotted = ".".join(field_path)
+    assert any(error.startswith(f"$.{dotted}: ") for error in errors), errors
+
+
+def test_the_trailing_newline_guard_is_load_bearing() -> None:
+    """With the `allOf` guard removed from `$defs.target_id` in a deep copy of
+    `load_contract_schemas()`, the same trailing-newline document validates with `[]` through the
+    `schemas=` seam -- proving the rejection above fires because of that constraint."""
+    document = _valid()
+    document["target_id"] = document["target_id"] + "\n"
+
+    schemas = copy.deepcopy(c.load_contract_schemas())
+    schemas[c.CONTRACT_DEFS_SCHEMA_NAME]["$defs"]["target_id"].pop("allOf", None)
+    assert c.target_contract_errors(document, schemas=schemas) == []
+
+
+def _all_pattern_literals() -> list[str]:
+    """Every `pattern` string literal anywhere in the four loaded contract schemas -- broader than
+    `_pattern_bearing_string_nodes`, which only counts nodes carrying `type: string` beside the
+    pattern: this also reaches `not`-only patterns (`repository_relative_path`'s dot-segment
+    guard) and the composite `ruling_record_citation.path` prefix pattern."""
+    patterns: list[str] = []
+
+    def _walk(node: object) -> None:
+        if isinstance(node, dict):
+            pattern = node.get("pattern")
+            if isinstance(pattern, str):
+                patterns.append(pattern)
+            for value in node.values():
+                _walk(value)
+        elif isinstance(node, list):
+            for item in node:
+                _walk(item)
+
+    for schema in c.load_contract_schemas().values():
+        _walk(schema)
+    return patterns
+
+
+def test_no_contract_schema_pattern_uses_a_non_portable_anchor() -> None:
+    """No `pattern` string anywhere in the four contract schemas uses either end-of-string anchor
+    Python's `re` adds beyond ECMA-262. Both anchors are built here from fragments so this file's
+    own source never carries the offending shape contiguously, following the precedent
+    `tests/test_demo1a_phase21_governance.py::test_the_bare_python_sweep_fires_on_an_injected_line`
+    sets."""
+    backslash = chr(0x5C)
+    non_portable_anchors = (f"{backslash}Z", f"{backslash}A")
+    patterns = _all_pattern_literals()
+    assert len(patterns) >= 16, len(patterns)
+    for pattern in patterns:
+        for anchor in non_portable_anchors:
+            assert anchor not in pattern, (pattern, anchor)

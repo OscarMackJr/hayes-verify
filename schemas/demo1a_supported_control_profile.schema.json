@@ -20,6 +20,7 @@
     "profile_kind": { "const": "DEMO1A_SUPPORTED_CONTROL_PROFILE" },
     "profile_id": {
       "type": "string",
+      "allOf": [ { "$ref": "demo1a_contract_defs.schema.json#/$defs/no_control_characters" } ],
       "pattern": "^PROFILE-[a-z0-9][a-z0-9-]{0,62}$"
     },
     "profile_version": { "$ref": "demo1a_contract_defs.schema.json#/$defs/semantic_version" },

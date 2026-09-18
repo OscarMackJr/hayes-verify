@@ -122,7 +122,7 @@ phase execute in sequential waves, never parallel, the same discipline Phases 15
 - [x] **Phase 20: Read-Only Reconciliation of origin/main** - Every charter-relevant `origin/main`
   artifact is classified for reuse against the DEMO-1 charter by reading committed objects only,
   before any DEMO-1A contract is frozen
-- [ ] **Phase 21: Contracts & the Contracts Review Gate** - The target, profile and
+- [x] **Phase 21: Contracts & the Contracts Review Gate** - The target, profile and
   assessment-package contracts and the four hard result rules are frozen and put to the developer
   at a blocking checkpoint before any implementation phase begins
 - [ ] **Phase 22: EMS Classification & Applicability Resolution** - Repository classification and
@@ -1086,44 +1086,52 @@ RESULT-02, RESULT-03, RESULT-04, RESULT-05
      decision record to the developer; a check proves no phase after this one (Phase 22 onward) has
      any artifact predating the recorded ruling, and the checkpoint is never auto-approved or
      satisfied by agent-authored text.
-**Plans**: 9 plans (21-01..21-09) -- one per wave, waves 1-9 sequential; 21-08 is a blocking human checkpoint (autonomous: false)
+**Plans**: 11 plans (21-01..21-11) -- one per wave, waves 1-11 sequential; 21-08 is a blocking human checkpoint (autonomous: false); 21-10 and 21-11 are gap-closure plans added after the code review found two Critical fail-opens (CR-01, CR-02)
 
 Plans:
 **Wave 1**
 
-- [ ] 21-01-PLAN.md -- Tracer: the shared DEMO-1A definitions schema, the target-contract schema (exact 40-hex commit, branch/tag/short-SHA rejected), the registry-resolving validator module and its negative controls (CONTRACT-01) (wave 1)
+- [x] 21-01-PLAN.md -- Tracer: the shared DEMO-1A definitions schema, the target-contract schema (exact 40-hex commit, branch/tag/short-SHA rejected), the registry-resolving validator module and its negative controls (CONTRACT-01) (wave 1)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
-- [ ] 21-02-PLAN.md -- The supported-control profile schema and the profile-consumption refusal gate: approval required, fixture approval never accepted, the committed-ruling citation checked (CONTRACT-02, D21-07, D21-08) (wave 2)
+- [x] 21-02-PLAN.md -- The supported-control profile schema and the profile-consumption refusal gate: approval required, fixture approval never accepted, the committed-ruling citation checked (CONTRACT-02, D21-07, D21-08) (wave 2)
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
-- [ ] 21-03-PLAN.md -- The assessment-package schema: run manifest, embedded target contract and profile with canonical-JSON digests, evidence records, per-control results, run identity distinct from target identity (CONTRACT-03, D21-05) (wave 3)
+- [x] 21-03-PLAN.md -- The assessment-package schema: run manifest, embedded target contract and profile with canonical-JSON digests, evidence records, per-control results, run identity distinct from target identity (CONTRACT-03, D21-05) (wave 3)
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
-- [ ] 21-04-PLAN.md -- The four hard result rules and the closed outcome enum enforced by construction, each with its own named negative control observed RED (RESULT-01..05) (wave 4)
+- [x] 21-04-PLAN.md -- The four hard result rules and the closed outcome enum enforced by construction, each with its own named negative control observed RED (RESULT-01..05) (wave 4)
 
 **Wave 5** *(blocked on Wave 4 completion)*
 
-- [ ] 21-05-PLAN.md -- Proof that the repo-wide credential sweep reaches the proposed golden package location, with a planted-marker control (D21-16a), and the Phase 21 bare-interpreter sweep (wave 5)
+- [x] 21-05-PLAN.md -- Proof that the repo-wide credential sweep reaches the proposed golden package location, with a planted-marker control (D21-16a), and the Phase 21 bare-interpreter sweep (wave 5)
 
 **Wave 6** *(blocked on Wave 5 completion)*
 
-- [ ] 21-06-PLAN.md -- The ancestry check behind success criterion 5 and its throwaway-baseline negative controls; "a Phase 22-27 path" defined concretely (D21-12) (wave 6)
+- [x] 21-06-PLAN.md -- The ancestry check behind success criterion 5 and its throwaway-baseline negative controls; "a Phase 22-27 path" defined concretely (D21-12) (wave 6)
 
 **Wave 7** *(blocked on Wave 6 completion)*
 
-- [ ] 21-07-PLAN.md -- The contracts decision record: seven items (EMS pin re-measured, fixture marker, volatile allowlist, package locations, Wave 2D reference, origin/main reuse, canonical JSON), none defaulted, with a structural test (CONTRACT-04) (wave 7)
+- [x] 21-07-PLAN.md -- The contracts decision record: seven items (EMS pin re-measured, fixture marker, volatile allowlist, package locations, Wave 2D reference, origin/main reuse, canonical JSON), none defaulted, with a structural test (CONTRACT-04) (wave 7)
 
 **Wave 8** *(blocked on Wave 7 completion)*
 
-- [ ] 21-08-PLAN.md -- Review packet and NOT-YET-RULED record skeleton, then the blocking checkpoint:human-verify -- twenty items ruled only by the developer via the orchestrator's own AskUserQuestion (CONTRACT-05, D21-09, D21-10) (wave 8)
+- [x] 21-08-PLAN.md -- Review packet and NOT-YET-RULED record skeleton, then the blocking checkpoint:human-verify -- twenty items ruled only by the developer via the orchestrator's own AskUserQuestion (CONTRACT-05, D21-09, D21-10) (wave 8)
 
 **Wave 9** *(blocked on Wave 8 completion)*
 
-- [ ] 21-09-PLAN.md -- After the committed ruling: 20-UAT item 1 records exactly what was reviewed; the ancestry check is pinned only if every item is approved, else GAP_CLOSURE_REQUIRED (D21-11) (wave 9)
+- [x] 21-09-PLAN.md -- After the committed ruling: 20-UAT item 1 records exactly what was reviewed; the ancestry check is pinned only if every item is approved, else GAP_CLOSURE_REQUIRED (D21-11) (wave 9)
+
+**Wave 10** *(gap closure, blocked on Wave 9 completion)*
+
+- [x] 21-10-PLAN.md -- CR-01: the shared no-control-characters guard wired to all nine pattern-bearing string fields that accepted a trailing newline, plus the sweep that fails if a tenth is added without it (wave 10)
+
+**Wave 11** *(gap closure, blocked on Wave 10 completion)*
+
+- [x] 21-11-PLAN.md -- CR-02: the ruling-record reachability check, its required keyword-only trusted-head parameter and the eighth refusal code, so a dangling commit is no longer read as a recorded ruling (wave 11)
 
 ### Phase 22: EMS Classification & Applicability Resolution
 **Goal**: Repository classification and effective applicability for a declared fixture target resolve
@@ -1281,7 +1289,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 18. AA4 Reuse & Runtime Gap Classification | v3.0 | 9/9 | Complete | 2026-09-13 |
 | 19. Outputs, Tooling Guarantees & the Terminal Gate | v3.0 | 13/13 | Complete | 2026-09-15 |
 | 20. Read-Only Reconciliation of origin/main | v4.0 | 16/16 | Complete | 2026-09-16 |
-| 21. Contracts & the Contracts Review Gate | v4.0 | 0/9 | Planned | - |
+| 21. Contracts & the Contracts Review Gate | v4.0 | 11/11 | Complete | 2026-09-17 |
 | 22. EMS Classification & Applicability Resolution | v4.0 | 0/TBD | Not started | - |
 | 23. Supported-Control Profile & Its Approval Gate | v4.0 | 0/TBD | Not started | - |
 | 24. Target Resolution & Fixture Acquisition | v4.0 | 0/TBD | Not started | - |

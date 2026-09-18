@@ -96,37 +96,93 @@ answer.
 
 ### Contracts and the Contracts Review Gate — start rulings Q4, Q12
 
-- [ ] **CONTRACT-01**: A target-contract schema binds repository identity to an exact 40-hex commit SHA and
+- [x] **CONTRACT-01**: A target-contract schema binds repository identity to an exact 40-hex commit SHA and
       rejects branch names, tags and short SHAs. Each structural constraint has a negative control observed
       firing.
-- [ ] **CONTRACT-02**: A versioned supported-control profile schema carries the EMS commit pin, the exact control
+      *Met 2026-09-17 (Phase 21). Derivation: `schemas/demo1a_target_contract.schema.json` pins
+      `repository.commit_sha` to `$defs.commit_sha` (exactly 40 lowercase hex, `minLength` and
+      `maxLength` both 40), so a branch name, a tag and a short SHA are each rejected by their own
+      named control in `tests/test_demo1a_target_contract_schema.py`, observed RED first and
+      recorded in `21-RED-OBSERVATIONS.md`. Code review CR-01 found nine pattern-bearing string
+      fields accepting a trailing newline, `target_id` and `repository.repository_name` among
+      them, because Python `re` matches `$` before one; closed by plan 21-10's shared
+      `$defs.no_control_characters` guard, with `test_every_pattern_bearing_string_definition_is_protected`
+      failing if a tenth such field is ever added without it.*
+- [x] **CONTRACT-02**: A versioned supported-control profile schema carries the EMS commit pin, the exact control
       IDs and versions, per-control evidence-source classes and collector/evaluator binding, expected
       unsupported and human-review behaviour, and a dated human approval record. A profile without an approval
       record cannot be consumed.
-- [ ] **CONTRACT-03**: An assessment-package schema carries the run manifest, target and authority bindings,
+      *Met 2026-09-17 (Phase 21). Derivation: `schemas/demo1a_supported_control_profile.schema.json` carries the EMS
+      commit pin, control ids and versions, per-control evidence-source classes, collector and
+      evaluator binding and the expected unsupported and human-review behaviour, with a dated
+      approval record; `src/hayes_verify/demo1a_profile_consumption_gate.py` refuses consumption
+      without one, proven by `tests/test_demo1a_profile_consumption_gate.py`. Code review CR-02
+      found that gate accepting a ruling-record commit reachable from no ref — an object-database
+      check only — so a fabricated commit would have satisfied it; closed by plan 21-11's required
+      keyword-only `reachable_from` parameter and the eighth refusal code
+      `PROFILE_APPROVAL_RECORD_COMMIT_UNREACHABLE`, proven by
+      `test_a_dangling_committed_ruling_record_is_refused` with
+      `test_the_same_dangling_commit_is_consumable_once_it_is_reachable` as its paired leg.*
+- [x] **CONTRACT-03**: An assessment-package schema carries the run manifest, target and authority bindings,
       evidence records, per-control results with rationale, provenance, unresolved and human-review conditions,
       and known limitations. The package's run identity is distinct from its target identity.
-- [ ] **CONTRACT-04**: A contracts decision record proposes each of the following and silently defaults none:
+      *Met 2026-09-17 (Phase 21). Derivation: `schemas/demo1a_assessment_package.schema.json` carries the run manifest,
+      target and authority bindings, evidence records, per-control results with rationale and
+      provenance, unresolved and human-review conditions and known limitations, with run identity
+      distinct from target identity — `test_a_package_whose_run_id_equals_its_target_id_is_rejected`
+      and its siblings in `tests/test_demo1a_assessment_package_schema.py`. CR-01's guard reaches
+      this schema too, via `evidence_record.source` (plan 21-10).*
+- [x] **CONTRACT-04**: A contracts decision record proposes each of the following and silently defaults none:
       the EMS commit pin (re-measured `../ems` HEAD, branch, tag and dirty count); the fixture source marker; the
       volatile-field allowlist; the golden and ignored package locations with their sweep coverage; and whether
       any frozen Wave 2D `contracts/` bundle is referenced.
-- [ ] **CONTRACT-05**: A blocking human checkpoint puts the three contracts and the decision record to the
+      *Met 2026-09-17 (Phase 21). Derivation: `21-DECISION-RECORD.md` states seven items D1-D7 — the re-measured `../ems`
+      commit pin, the fixture source marker, the volatile-field allowlist, the golden and ignored
+      package locations with their sweep coverage, the frozen Wave 2D bundle reference, the
+      origin/main reuse question and the canonical JSON form — each with alternatives and measured
+      facts, none defaulted. Structure enforced by `tests/test_demo1a_decision_record.py`. The
+      developer ruled on all seven at the checkpoint; the rulings live only in
+      `21-CHECKPOINT-CONTRACTS-REVIEW.md`.*
+- [x] **CONTRACT-05**: A blocking human checkpoint puts the three contracts and the decision record to the
       developer. No implementation phase begins until the developer's ruling is recorded verbatim. The
       checkpoint is never auto-approved and never satisfied by agent-authored text.
+      *Met 2026-09-17 (Phase 21). Derivation: the blocking checkpoint of plan 21-08 was performed by the developer on
+      2026-09-17 through the orchestrator's own AskUserQuestion calls in the main session, asked in
+      six rounds of at most four, with no question or answer relayed through a subagent. The record
+      `21-CHECKPOINT-CONTRACTS-REVIEW.md` carries each item's question, options, selected option and
+      notes verbatim with provenance, and was committed alone at
+      683372fbed4ded42150f82d294af25c9ad0c803a before any tracking write — the ancestry precondition
+      exited 0. Twenty of twenty APPROVING. The executor halted at the checkpoint and wrote no
+      ruling: `git grep` for the ruling field in its skeleton commits printed nothing.*
 
 ### Result Rules — start ruling Q9
 
-- [ ] **RESULT-01**: The per-control outcome vocabulary is a closed enum that keeps evaluated PASS, evaluated
+- [x] **RESULT-01**: The per-control outcome vocabulary is a closed enum that keeps evaluated PASS, evaluated
       FAIL, `UNSUPPORTED`, `HUMAN_REVIEW` and an authority-gap outcome distinct, with no default branch. It is
       enforced by schema and by a named negative control.
-- [ ] **RESULT-02**: The schema rejects any evaluated PASS or FAIL that cites zero evidence records, proven by a
+      *Met 2026-09-17 (Phase 21). Derivation: `$defs.control_outcome` in the package schema is the closed six-token enum
+      with no default branch, and `NOT_APPLICABLE` must cite an applicability rule source (D21-02).
+      Enforced by `tests/test_demo1a_result_rules.py`, each rule observed RED first.*
+- [x] **RESULT-02**: The schema rejects any evaluated PASS or FAIL that cites zero evidence records, proven by a
       named negative control.
-- [ ] **RESULT-03**: A run in which no control resolves carries a distinct terminal status that is never
+      *Met 2026-09-17 (Phase 21). Derivation: the package schema's `$defs.control_result.allOf` requires a non-empty
+      evidence citation for an evaluated PASS or FAIL, with its own named negative control in
+      `tests/test_demo1a_result_rules.py` observed failing before the constraint existed.*
+- [x] **RESULT-03**: A run in which no control resolves carries a distinct terminal status that is never
       success-shaped, proven by a named test.
-- [ ] **RESULT-04**: Missing or conflicting evidence authority yields its own per-control outcome, distinct from
+      *Met 2026-09-17 (Phase 21). Derivation: a run resolving no control must carry `NO_CONTROL_RESOLVED`, and no
+      success-shaped word may appear; the root `allOf` conditionals forbid rather than default, and
+      `is_success_shaped` plus the named controls in `tests/test_demo1a_result_rules.py` prove it.*
+- [x] **RESULT-04**: Missing or conflicting evidence authority yields its own per-control outcome, distinct from
       FAIL, `UNSUPPORTED` and `HUMAN_REVIEW`.
-- [ ] **RESULT-05**: The package carries per-state counts only. The schema admits no aggregate score, grade or
+      *Met 2026-09-17 (Phase 21). Derivation: `AUTHORITY_GAP` is its own outcome with a closed reason vocabulary, and no
+      other outcome may carry such a reason (D21-03), proven by its named controls in
+      `tests/test_demo1a_result_rules.py`.*
+- [x] **RESULT-05**: The package carries per-state counts only. The schema admits no aggregate score, grade or
       percentage field, proven by a named negative control.
+      *Met 2026-09-17 (Phase 21). Derivation: the package admits no aggregate score, grade or percentage field and carries
+      the six per-state counts only; `test_the_score_property_ban_fires_on_a_planted_property` proves
+      the ban is load-bearing rather than vacuous.*
 
 ### EMS Classification and Applicability
 
@@ -268,16 +324,16 @@ tempting to cross:
 | RECON-02 | Phase 20 | Complete |
 | RECON-03 | Phase 20 | Complete |
 | RECON-04 | Phase 20 | Complete |
-| CONTRACT-01 | Phase 21 | Pending |
-| CONTRACT-02 | Phase 21 | Pending |
-| CONTRACT-03 | Phase 21 | Pending |
-| CONTRACT-04 | Phase 21 | Pending |
-| CONTRACT-05 | Phase 21 | Pending |
-| RESULT-01 | Phase 21 | Pending |
-| RESULT-02 | Phase 21 | Pending |
-| RESULT-03 | Phase 21 | Pending |
-| RESULT-04 | Phase 21 | Pending |
-| RESULT-05 | Phase 21 | Pending |
+| CONTRACT-01 | Phase 21 | Complete |
+| CONTRACT-02 | Phase 21 | Complete |
+| CONTRACT-03 | Phase 21 | Complete |
+| CONTRACT-04 | Phase 21 | Complete |
+| CONTRACT-05 | Phase 21 | Complete |
+| RESULT-01 | Phase 21 | Complete |
+| RESULT-02 | Phase 21 | Complete |
+| RESULT-03 | Phase 21 | Complete |
+| RESULT-04 | Phase 21 | Complete |
+| RESULT-05 | Phase 21 | Complete |
 | APPLIC-01 | Phase 22 | Pending |
 | APPLIC-02 | Phase 22 | Pending |
 | APPLIC-03 | Phase 22 | Pending |

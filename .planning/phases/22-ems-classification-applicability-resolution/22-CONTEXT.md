@@ -1,0 +1,148 @@
+# Phase 22 — Context
+
+**Written by the orchestrator (an agent), 2026-09-17.** Every decision below is an **agent
+decision**, taken under the developer's standing ruling of 2026-09-17 that phases 22, 24, 25 and 26
+run unattended and execution stops only at the blocking human gates in Phase 23 and Phase 27. None
+of it is a developer ruling, and nothing here may be cited as one. Where a decision applies an
+existing developer ruling, the ruling is quoted and its source named; where it goes beyond one, that
+is stated plainly.
+
+**Settled inputs, never re-opened:** the v4.0 milestone start rulings Q1-Q15; D20-17..D20-20;
+D21-01..D21-16a; and the twenty checkpoint items the developer ruled on 2026-09-17, recorded in
+`21-CHECKPOINT-CONTRACTS-REVIEW.md` at commit `683372fbed4ded42150f82d294af25c9ad0c803a`.
+
+## Phase goal, restated
+
+Repository classification and effective applicability for a declared fixture target resolve only
+from the developer-confirmed EMS commit's committed objects, cite the rule sources they were derived
+from, and never default to a supported or not-applicable outcome on missing or unresolvable input.
+
+Requirements: APPLIC-01, APPLIC-02, APPLIC-03. Success criteria 1-3 as written in the ROADMAP.
+
+## What the codebase already provides (measured at HEAD, 2026-09-17)
+
+- **AUTH-02's source classifier** is `src/hayes_verify/demo0_source_classifier.py`: pure, no
+  subprocess, no filesystem read. `classify_source` takes six already-resolved booleans and returns
+  one of exactly four states (`PUBLISHED`, `CANDIDATE`, `ACTIVATED`, `UNRESOLVED`);
+  `eligibility_authority_admission` admits only `PUBLISHED` and `ACTIVATED`, refusing the other two
+  by named reason code. Its row 0 refuses any non-`bool` fact as a read failure — an unmeasured fact
+  is never coerced by truthiness. That is the behaviour criterion 2 needs, already built.
+- **No applicability resolver exists.** The only hits for applicability vocabulary in `src/` are the
+  closed outcome enum in `demo1a_contracts.py` and an unrelated Markdown placeholder in
+  `demo1a_reconciliation.py`.
+- **The citation shape Phase 22 must feed already exists**, shipped by Phase 21:
+  `schemas/demo1a_assessment_package.schema.json` requires, for a `NOT_APPLICABLE` outcome, at least
+  one `applicability_rule_citations` entry and a null authority-gap reason (D21-02).
+- **`demo1a_git_reader.py` cannot produce the classifier's input shape.** Its four-verb allowlist
+  (`cat-file`, `rev-parse`, `for-each-ref`, `merge-base`) is pinned by equality and the module is a
+  closed surface. It has no status/ls-files/check-ignore verb and no `path_git_state` equivalent.
+  It can answer "does this path exist as a blob in this commit's tree" from the verbs it already has.
+- **`demo0_git_reader.py` can**, with six verbs including `status`, `ls-files` and `check-ignore`,
+  and it already targets `../ems`. `demo0_control_support_matrix._load_ems_source` composes it with
+  the classifier against EMS today — but its classification step reads EMS's **live working tree**,
+  not the pinned commit.
+
+## Agent decisions
+
+### D22-01 — Classification facts come from the pinned commit's committed objects only
+
+**Decision.** Phase 22 derives its classification facts from the tree of the developer-confirmed EMS
+commit, through `demo1a_git_reader`'s existing four verbs. It does **not** reuse
+`demo0_git_reader.path_git_state`'s live working-tree read for the classification step, and it does
+not widen any allowlist.
+
+**Why this is application, not invention.** The decision record the developer approved on 2026-09-17
+states, of the EMS pin: *"Only committed objects at the pinned commit would ever be read by any
+DEMO-1A code consuming this pin; no DEMO-1A module reads `../ems`'s working tree"*
+(`21-DECISION-RECORD.md` § D1). Phase 22 is DEMO-1A code consuming that pin. Reusing the Phase 16
+live-state shape would make that recorded sentence false, and a phase whose whole subject is
+"never resolve from unconfirmed authority" cannot begin by reading unconfirmed state.
+
+**Consequence, stated rather than hidden.** `demo0_control_support_matrix`'s composition is a
+structural precedent, not a liftable implementation. Phase 22 must build a small adapter that maps
+"present as a blob in the pinned tree / absent / unreadable" onto `classify_source`'s six booleans.
+`classify_source` and `eligibility_authority_admission` are **not** reimplemented, touched or
+wrapped in new logic — that is what criterion 1's "rather than a reimplementation" protects, and the
+adapter is the input producer, not a second classifier.
+
+### D22-02 — Phase 22 mints its own EMS pin record rather than depending on a coincidence
+
+**Decision.** Phase 22 reads the pin from the supported-control profile's `ems_pin.ems_commit` field
+(the shape Phase 21 shipped), and a named test asserts that value equals the pin the developer
+confirmed at D1. It does not import `demo0_git_reader.RECORDED_EMS_PIN` as its source of truth.
+
+**Why.** `RECORDED_EMS_PIN` is a Phase 15 constant that currently holds the same SHA the developer
+confirmed at D1 — but only because `../ems` has not moved. Nothing in the tree asserts the two are
+meant to be equal. A future Phase 15/16 re-measurement would then silently move what Phase 22
+trusts, with no test failing. An equality the code depends on must be asserted, not inherited.
+
+### D22-03 — No new schema; no new `demo1a_` module name reusing a discovery token
+
+**Decision.** Phase 22 ships no new `schemas/demo1a_*.schema.json`. Its resolver returns data shaped
+to the `applicability_rule_citations` contract the package schema already defines. New module and
+field names avoid `applicability_state`, `run_evaluation`, `EvaluatorRegistry`,
+`collect_repository_evidence` and `live_evaluat` entirely, and no new schema `$id` may contain
+`result` or `evidence`.
+
+**Why.** Those five tokens are pinned in `tests/test_demo1a_reconciliation.py`, and
+`applicability_state` is matched as a bare substring anywhere in any `src/hayes_verify/demo1a_*.py`
+file — a docstring mention is enough. A phase about applicability is the most likely phase in the
+milestone to reach for that exact word. The collision has already happened once, in Phase 16. Adding
+a schema whose `$id` contained `result` or `evidence` would likewise flip a discovery component from
+`FOUND` to `MOVED`. Both failures surface only in the full reconciliation test file, not in a new
+plan's own tests, so the cheapest defence is not to use the names.
+
+### D22-04 — The resolver refuses in the house shape, with a closed ordered code tuple
+
+**Decision.** The resolver exposes a closed, ordered tuple of refusal/resolution codes with
+first-match-wins precedence, a terminal unresolved state that is never `NOT_APPLICABLE` and never
+supported, a `raise` for caller precondition failure kept distinct from a returned refusal code, and
+a `CAPABILITY_CONTROL_GATES`-style AST-checked binding of each declared control to the named test
+that gates it.
+
+**Why.** This is the shape `demo1a_profile_consumption_gate.py` already uses and that CLAUDE.md's
+threat-model rule demands: a control named in a docstring but wired to no test must fail loudly. The
+Phase 21 review found three fail-opens in a gate a value-probing verifier had passed 15/15, so the
+structural binding is not ceremony.
+
+### D22-05 — origin/main rows are not drawn on, as my decision rather than by extending D6
+
+**Decision.** Phase 22's resolver draws on no `origin/main` row, and each considered row is recorded
+with why.
+
+**Scope note, deliberately narrow.** The developer's D6 ruling — verbatim `"A1 — Draw on no row
+(Recommended)"` — was asked about **the contracts**. Reading it as also governing Phase 22's
+implementation would widen a ruling beyond the question that was put. I am not doing that. I reach
+the same conclusion on my own evidence: the nearest origin/main analogue,
+`schemas/effective_applicability_snapshot.schema.json`, was judged `reference-only` in Phase 20 and
+its Phase 21 row already reasons that DEMO-1A's applicability resolution is Phase 22's own work. If
+a later phase wants to draw on an origin/main row, that is a fresh question for the developer, not
+something this record settles.
+
+### D22-06 — Every resolved applicability cites its rule sources, proven by a non-vacuous test
+
+**Decision.** A resolution carries the EMS rule sources it was derived from, each cited by commit,
+path and blob id, and a named test proves the citation set is non-empty for every resolved
+applicability and that the check fires when a citation is removed.
+
+**Why.** Criterion 3 otherwise passes vacuously on a resolver that resolves nothing. The Phase 21
+pattern — every sweep paired with a planted-failure leg — is what makes the difference between a
+check and a claim.
+
+## Open for the developer, not decided here
+
+- Whether a later phase may draw on an origin/main row for implementation (D22-05's scope note).
+- Whether `RECORDED_EMS_PIN` should be retired in favour of a single milestone-wide pin record, which
+  touches Phase 15/16 surfaces this phase does not own.
+
+## Binding constraints carried into planning
+
+`21-01-PLAN.md` § Repository overrides 1-18 bind every plan in this phase as they did in Phase 21:
+the bound interpreter, the protected worktree and hand-revert path, no history operations, no live
+access, one pytest process at a time with no `--basetemp`, the DEMO-0 regression after any module or
+schema change, the full `tests/test_demo1a_*.py` glob at plan end, explicit-path commits, no
+tracking helpers, and measurement wins over a pre-registered literal.
+
+Known carried debt, not this phase's to fix: the line-length carve-out drift (developer ruling
+"Carry as disclosed debt"), review Warnings WR-01 and WR-02, and `21-REVIEW-PACKET.md`'s
+seven-versus-eight refusal-code divergence, which is deliberate.

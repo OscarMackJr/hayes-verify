@@ -226,3 +226,13 @@ None - no external service configuration required.
 ---
 *Phase: 22-ems-classification-applicability-resolution*
 *Completed: 2026-09-18*
+
+## Self-Check: PASSED
+
+- `src/hayes_verify/demo1a_applicability_resolution.py` - FOUND
+- `tests/test_demo1a_applicability_resolution.py` - FOUND
+- `.planning/phases/22-ems-classification-applicability-resolution/22-RED-OBSERVATIONS.md` - FOUND
+- `tests/test_demo1a_phase_governance.py` - FOUND
+- `.planning/phases/22-ems-classification-applicability-resolution/22-01-SUMMARY.md` - FOUND
+- Commit `ba4935663f` - FOUND
+- Commit `6e28215ceb` - FOUND

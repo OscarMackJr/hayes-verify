@@ -498,7 +498,71 @@ def resolve_control_applicability(
     because nothing was read. Every path that actually read the admitted source's bytes carries
     exactly one citation, naming `ems_commit`, `EMS_APPLICABILITY_AUTHORITY_PATH` and the resolved
     blob id (APPLIC-03).
+
+    `ems_required_non_repository_authority` carries the entry's own
+    `required_non_repository_authority` verbatim, or `None` when the entry omits it. It is a
+    recorded EMS declaration, not a gate: no refusal is raised on its account.
     """
+    _require_resolvable_pin(ems_commit=ems_commit, ems_repository_root=ems_repository_root)
+    admitted = _read_admitted_authority(
+        ems_commit=ems_commit, ems_repository_root=ems_repository_root
+    )
+    if admitted is None:
+        return _source_refused_record(control_id)
+    document, citation = admitted
+    return _resolve_from_document(
+        control_id,
+        document=document,
+        citation=citation,
+        target_classification=target_classification,
+    )
+
+
+def resolve_every_control(
+    *,
+    ems_commit: str,
+    ems_repository_root: Path,
+    target_classification: dict[str, str] | None = None,
+) -> tuple[dict, ...]:
+    """Resolve every control entry of the authority document at `ems_commit`, in the document's own
+    order, from exactly one `walk_blobs` and one `read_blob_bytes` (T-22-31) -- the whole
+    population the resolver will actually face (APPLIC-01/02).
+
+    Each record is the one `resolve_control_applicability` returns for that entry's `control_id`:
+    both entry points share `_resolve_from_document`, and
+    `tests/test_demo1a_applicability_resolution.py::test_the_sweep_and_the_single_control_entry_
+    point_agree` asserts the two agree. A non-mapping entry, or one with no `control_id`, still
+    yields a record (with `control_id` `None`), so no entry silently vanishes from the count.
+
+    Raises `ApplicabilityPreconditionError` exactly as the single-control entry point does. When
+    the source is refused before admission, or its bytes do not parse into a document with a
+    `controls` list, there is no population to enumerate, and the result is an empty tuple. A
+    consumer must treat an empty sweep as nothing resolved and never as nothing to resolve.
+    """
+    _require_resolvable_pin(ems_commit=ems_commit, ems_repository_root=ems_repository_root)
+    admitted = _read_admitted_authority(
+        ems_commit=ems_commit, ems_repository_root=ems_repository_root
+    )
+    if admitted is None:
+        return ()
+    document, citation = admitted
+    controls = document.get("controls") if isinstance(document, dict) else None
+    if not isinstance(controls, list):
+        return ()
+    return tuple(
+        _resolve_from_document(
+            entry.get("control_id") if isinstance(entry, dict) else None,
+            document=document,
+            citation=citation,
+            target_classification=target_classification,
+        )
+        for entry in controls
+    )
+
+
+def _require_resolvable_pin(*, ems_commit: str, ems_repository_root: Path) -> None:
+    """Raise `ApplicabilityPreconditionError` when the caller's own `ems_commit` or
+    `ems_repository_root` does not resolve -- never a refusal code."""
     if not isinstance(ems_commit, str) or not _COMMIT_SHA_RE.fullmatch(ems_commit):
         raise ApplicabilityPreconditionError(
             f"ems_commit {ems_commit!r} is not a 40-lowercase-hex commit"
@@ -514,6 +578,14 @@ def resolve_control_applicability(
             f"ems_commit {ems_commit!r} does not resolve in {ems_repository_root!r}"
         ) from exc
 
+
+def _read_admitted_authority(
+    *, ems_commit: str, ems_repository_root: Path
+) -> tuple[object, dict[str, str]] | None:
+    """Classify and admit the authority source at `ems_commit` (one `walk_blobs`), then read its
+    bytes (one `read_blob_bytes`). Returns `None` when admission refuses -- nothing was read -- and
+    otherwise the parsed document (`None` when the bytes do not decode or parse) with the one
+    citation naming the commit, path and blob that was actually read."""
     source = classify_ems_source_at_pin(
         EMS_APPLICABILITY_AUTHORITY_PATH,
         ems_commit=ems_commit,
@@ -523,14 +595,7 @@ def resolve_control_applicability(
         source["classification"], source_path=EMS_APPLICABILITY_AUTHORITY_PATH
     )
     if not admission["admitted"]:
-        return _resolution_record(
-            control_id,
-            applicability=APPLICABILITY_UNRESOLVED,
-            code=EMS_SOURCE_REFUSED_AS_AUTHORITY,
-            citations=[],
-            unresolved_reason=None,
-            required_authority=None,
-        )
+        return None
 
     blob = source["blob"]
     citation = {"ems_commit": ems_commit, "path": EMS_APPLICABILITY_AUTHORITY_PATH, "blob": blob}
@@ -540,10 +605,34 @@ def resolve_control_applicability(
         document = json.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError):
         document = None
+    return document, citation
 
+
+def _source_refused_record(control_id: str) -> dict:
+    return _resolution_record(
+        control_id,
+        applicability=APPLICABILITY_UNRESOLVED,
+        code=EMS_SOURCE_REFUSED_AS_AUTHORITY,
+        citations=[],
+        unresolved_reason=None,
+        required_authority=None,
+    )
+
+
+def _resolve_from_document(
+    control_id: str | None,
+    *,
+    document: object,
+    citation: dict[str, str],
+    target_classification: dict[str, str] | None,
+) -> dict:
+    """The per-control decision over an already-read document, shared by both entry points: from
+    `EMS_SOURCE_DOCUMENT_UNREADABLE` onward, first match wins (D22-04). Performs no git read."""
     entry = _matching_control_entry(document, control_id)
     unresolved_reason = entry.get("unresolved_reason") if entry is not None else None
-    required_authority = entry.get("not_applicable_authority") if entry is not None else None
+    required_authority = (
+        entry.get("required_non_repository_authority") if entry is not None else None
+    )
 
     code = applicability_refusal(
         entry, document=document, target_classification=target_classification
@@ -553,7 +642,7 @@ def resolve_control_applicability(
             control_id,
             applicability=APPLICABILITY_UNRESOLVED,
             code=code,
-            citations=[citation],
+            citations=[dict(citation)],
             unresolved_reason=unresolved_reason,
             required_authority=required_authority,
         )
@@ -574,7 +663,7 @@ def resolve_control_applicability(
             control_id,
             applicability=APPLICABLE,
             code=RESOLVED_APPLICABLE,
-            citations=[citation],
+            citations=[dict(citation)],
             unresolved_reason=unresolved_reason,
             required_authority=required_authority,
         )
@@ -583,7 +672,7 @@ def resolve_control_applicability(
         control_id,
         applicability=NOT_APPLICABLE,
         code=RESOLVED_NOT_APPLICABLE,
-        citations=[citation],
+        citations=[dict(citation)],
         unresolved_reason=unresolved_reason,
         required_authority=required_authority,
     )

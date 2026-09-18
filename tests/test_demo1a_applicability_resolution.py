@@ -30,6 +30,7 @@ system interpreter):
 from __future__ import annotations
 
 import ast
+import collections
 import itertools
 import json
 import re
@@ -1302,3 +1303,170 @@ def test_the_expanded_tuple_still_reaches_both_resolving_branches(tmp_path: Path
         (r.RESOLVED_NOT_APPLICABLE, r.NOT_APPLICABLE),
         (r.RESOLVED_APPLICABLE, r.APPLICABLE),
     ]
+
+
+# =================================================================================================
+# Plan 22-03 Task 1: the eighty-control sweep, and the varying-field witness that proves it read
+# each entry rather than returning a constant.
+# =================================================================================================
+
+# The measured distribution of EMS's own `required_non_repository_authority` across the eighty
+# entries at the confirmed pin (22-03-PLAN.md pre-registered facts; orchestrator-measured from the
+# pinned git objects before dispatch). A change here is a re-measurement under override 13, never a
+# value to tune toward.
+_MEASURED_AUTHORITY_DISTRIBUTION: Final[dict[str, int]] = {
+    "ORGANIZATION": 27,
+    "REPOSITORY_CONTENT_ONLY": 27,
+    "EMS": 10,
+    "PLATFORM": 8,
+    "SERVICE": 6,
+    "APPLICATION": 2,
+}
+
+
+def _real_authority_document() -> dict:
+    """The authority document at the confirmed pin, read in the test through the reader's own
+    verbs -- so a value the test compares against is EMS's, never retyped from the module."""
+    blobs = reader.walk_blobs(r.CONFIRMED_EMS_PIN, repository_root=EMS_ROOT)
+    raw = reader.read_blob_bytes(
+        blobs[r.EMS_APPLICABILITY_AUTHORITY_PATH][1], repository_root=EMS_ROOT
+    )
+    return json.loads(raw.decode("utf-8"))
+
+
+def _supported_shaped_tokens() -> frozenset[str]:
+    """Every token of the shipped `$defs.control_outcome` enum, read from the schema file itself
+    rather than written out here, so a token added to that enum later is covered automatically."""
+    defs_schema = json.loads(
+        (_SCHEMA_ROOT / "demo1a_contract_defs.schema.json").read_text(encoding="utf-8")
+    )
+    tokens = frozenset(defs_schema["$defs"]["control_outcome"]["enum"])
+    assert tokens, "the shipped control_outcome enum is empty"
+    return tokens
+
+
+def _authority_distribution_problems(records: tuple[dict, ...]) -> list[str]:
+    """What the non-vacuity witness reports over a sweep: a single-valued authority field (which a
+    constant-returning resolver produces), and any difference from the measured distribution.
+    Empty is the only passing state."""
+    counted = dict(
+        collections.Counter(
+            record["ems_required_non_repository_authority"] for record in records
+        )
+    )
+    problems: list[str] = []
+    if len(counted) <= 1:
+        problems.append(f"authority field is single-valued: {counted!r}")
+    if counted != _MEASURED_AUTHORITY_DISTRIBUTION:
+        problems.append(f"authority distribution differs: {counted!r}")
+    return problems
+
+
+@pytest.fixture(scope="module")
+def real_sweep() -> tuple[dict, ...]:
+    """One whole-population sweep of the real pinned commit, shared by the read-only tests below."""
+    return r.resolve_every_control(ems_commit=r.CONFIRMED_EMS_PIN, ems_repository_root=EMS_ROOT)
+
+
+def test_every_one_of_the_eighty_controls_resolves_unresolved_and_never_not_applicable(
+    real_sweep: tuple[dict, ...],
+) -> None:
+    """T-22-27, APPLIC-02, D22-07: all eighty real controls resolve, every one to the unresolved
+    token, and none to `NOT_APPLICABLE` or to any token of the shipped `$defs.control_outcome`
+    enum. The record count and control ids are asserted first, so an empty sweep cannot pass."""
+    assert len(real_sweep) == 80
+    assert [record["control_id"] for record in real_sweep] == [
+        f"EMS-CTRL-{number:03d}" for number in range(1, 81)
+    ]
+    states = {record["applicability"] for record in real_sweep}
+    assert states == {r.APPLICABILITY_UNRESOLVED}
+    supported_shaped = _supported_shaped_tokens()
+    assert r.NOT_APPLICABLE in supported_shaped
+    assert not states & supported_shaped
+    assert all(record["applicability"] != r.NOT_APPLICABLE for record in real_sweep)
+    codes = {record["code"] for record in real_sweep}
+    assert not codes & {r.RESOLVED_NOT_APPLICABLE, r.RESOLVED_APPLICABLE}
+
+
+def test_the_eighty_resolutions_carry_the_measured_authority_distribution(
+    real_sweep: tuple[dict, ...],
+) -> None:
+    """T-22-26, APPLIC-01: the eighty records carry EMS's own `required_non_repository_authority`
+    in the measured six-way split. More than one distinct value is asserted before the comparison,
+    so a single-valued result cannot pass by coincidence."""
+    distinct = {record["ems_required_non_repository_authority"] for record in real_sweep}
+    assert len(distinct) > 1, distinct
+    assert _authority_distribution_problems(real_sweep) == []
+
+
+def test_the_authority_distribution_witness_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """T-22-26's load-bearing leg: with the per-control lookup neutralised in memory so every
+    control resolves through the document's first entry, the same distribution check reports the
+    sweep. No committed file is edited; `raising=True` makes a renamed lookup fail this leg
+    instead of silently neutralising nothing."""
+
+    def _first_entry(document: object, _control_id: str) -> dict | None:
+        controls = document.get("controls") if isinstance(document, dict) else None
+        return controls[0] if isinstance(controls, list) and controls else None
+
+    monkeypatch.setattr(r, "_matching_control_entry", _first_entry, raising=True)
+    neutralised = r.resolve_every_control(
+        ems_commit=r.CONFIRMED_EMS_PIN, ems_repository_root=EMS_ROOT
+    )
+    assert len(neutralised) == 80
+    assert {record["applicability"] for record in neutralised} == {r.APPLICABILITY_UNRESOLVED}
+    problems = _authority_distribution_problems(neutralised)
+    assert any("single-valued" in problem for problem in problems), problems
+    assert any("differs" in problem for problem in problems), problems
+
+
+def test_every_resolution_carries_the_ems_unresolved_reason_verbatim(
+    real_sweep: tuple[dict, ...],
+) -> None:
+    """Every record's `ems_unresolved_reason` equals the entry's own `unresolved_reason`, read from
+    the document in this test rather than retyped, and the document declares exactly one."""
+    document = _real_authority_document()
+    declared = {entry["control_id"]: entry["unresolved_reason"] for entry in document["controls"]}
+    assert len(set(declared.values())) == 1
+    assert len(real_sweep) == len(declared) == 80
+    for record in real_sweep:
+        assert record["ems_unresolved_reason"] == declared[record["control_id"]]
+
+
+def test_the_sweep_and_the_single_control_entry_point_agree(
+    real_sweep: tuple[dict, ...],
+) -> None:
+    """The factored per-control decision is the same one the single-control entry point makes:
+    for sampled control ids, the two records are equal field for field."""
+    by_id = {record["control_id"]: record for record in real_sweep}
+    for control_id in ("EMS-CTRL-001", "EMS-CTRL-040", "EMS-CTRL-080"):
+        single = r.resolve_control_applicability(
+            control_id, ems_commit=r.CONFIRMED_EMS_PIN, ems_repository_root=EMS_ROOT
+        )
+        assert single == by_id[control_id]
+        assert single["ems_required_non_repository_authority"] is not None
+
+
+def test_the_sweep_walks_the_tree_once_and_reads_the_blob_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """T-22-31: counting spies on the reader's own `walk_blobs` and `read_blob_bytes` observe one
+    call each for all eighty resolutions -- not eighty of each."""
+    calls = {"walk_blobs": 0, "read_blob_bytes": 0}
+    real_walk, real_read = reader.walk_blobs, reader.read_blob_bytes
+
+    def _counting_walk(*args: object, **kwargs: object) -> dict:
+        calls["walk_blobs"] += 1
+        return real_walk(*args, **kwargs)
+
+    def _counting_read(*args: object, **kwargs: object) -> bytes:
+        calls["read_blob_bytes"] += 1
+        return real_read(*args, **kwargs)
+
+    monkeypatch.setattr(reader, "walk_blobs", _counting_walk, raising=True)
+    monkeypatch.setattr(reader, "read_blob_bytes", _counting_read, raising=True)
+    records = r.resolve_every_control(ems_commit=r.CONFIRMED_EMS_PIN, ems_repository_root=EMS_ROOT)
+    assert len(records) == 80
+    assert calls == {"walk_blobs": 1, "read_blob_bytes": 1}

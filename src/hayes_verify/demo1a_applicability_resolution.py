@@ -62,6 +62,18 @@ EMS_APPLICABILITY_AUTHORITY_PATH: Final[str] = (
     "registry/archive_assessment_applicability_authority.json"
 )
 
+# EMS's control catalog, declared here only so that it can be refused as applicability authority.
+# EMS's own authority document declares this path in `source_lineage.catalog_reference` with
+# `required_for_deterministic_compilation: false`, so EMS itself does not require it for this
+# decision. On 2026-09-18 its declared lineage sha256 was measured not to match the catalog blob at
+# the confirmed pin. It also matches no catalog blob anywhere in the pin's reachable ancestry: 17
+# commits, one distinct catalog blob. `../ems` is read-only, so that mismatch is recorded here, not
+# repaired. No code path in this module reads this path:
+# `tests/test_demo1a_applicability_resolution.py::test_the_control_catalog_is_never_read_as_
+# applicability_authority` proves it by `ast` and by behaviour, and
+# `::test_the_declared_catalog_lineage_is_recorded_as_measured` records both digests.
+EMS_CONTROL_CATALOG_PATH: Final[str] = "registry/control_catalog.yaml"
+
 # The EMS commit the developer confirmed at `21-DECISION-RECORD.md` section D1. Declared here
 # rather than read from the Phase 15 constant (D22-02): the two currently agree, but nothing in
 # this module depends on that agreement -- `tests/test_demo1a_applicability_resolution.py`

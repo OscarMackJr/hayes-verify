@@ -32,6 +32,7 @@ from __future__ import annotations
 import ast
 import collections
 import copy
+import hashlib
 import itertools
 import json
 import re
@@ -1572,3 +1573,190 @@ def test_the_uncited_partition_is_derived_from_the_declared_code_tuple() -> None
     assert not read & unread
     assert read | unread == set(r.RESOLUTION_CODES)
     assert unread == {r.EMS_SOURCE_REFUSED_AS_AUTHORITY}
+
+
+# =================================================================================================
+# Plan 22-03 Task 3: the control catalog is never applicability authority, its declared lineage is
+# recorded as measured, and D22-08's synthetic fixture is re-exercised after the population work.
+# =================================================================================================
+
+_CATALOG_CONSTANT_NAME: Final[str] = "EMS_CONTROL_CATALOG_PATH"
+
+# Measured from the pinned commit's committed objects on 2026-09-18 (22-03-PLAN.md pre-registered
+# facts, re-measured by the orchestrator before dispatch). Neither value is Hayes' to change.
+_DECLARED_CATALOG_SHA256: Final[str] = (
+    "edd9b7c346159201f6d1444d69f439882cb771b4f576ed97969d90c1a4ccdaa7"
+)
+_MEASURED_CATALOG_SHA256: Final[str] = (
+    "12bb1a9d2476e4b0208ff51f9296f51462395f01af8d0543ad3c7eae9f039477"
+)
+_MEASURED_CATALOG_BLOB: Final[str] = "03c9faa44af37860fe268a74bcb4468e8bfd34c4"
+_MEASURED_CATALOG_SIZE: Final[int] = 31763
+
+
+def _catalog_ast_references(source_text: str) -> list[int]:
+    """The line numbers at which the module's text reaches the catalog path: any load of the
+    catalog constant's name, or any string constant equal to the path other than the one value
+    the constant's own definition assigns. Empty is the only passing state."""
+    tree = ast.parse(source_text)
+    definition_values: set[int] = set()
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, ast.AnnAssign)
+            and isinstance(node.target, ast.Name)
+            and node.target.id == _CATALOG_CONSTANT_NAME
+            and node.value is not None
+        ):
+            definition_values.add(id(node.value))
+    assert len(definition_values) == 1, "the catalog constant is not defined exactly once"
+    lines: list[int] = []
+    for node in ast.walk(tree):
+        loads_constant = (
+            isinstance(node, ast.Name)
+            and node.id == _CATALOG_CONSTANT_NAME
+            and isinstance(node.ctx, ast.Load)
+        )
+        spells_path = (
+            isinstance(node, ast.Constant)
+            and node.value == r.EMS_CONTROL_CATALOG_PATH
+            and id(node) not in definition_values
+        )
+        if loads_constant or spells_path:
+            lines.append(node.lineno)
+    return sorted(lines)
+
+
+def _catalog_behaviour_problems(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """The behavioural half: run the whole-population sweep with a spy on the reader's own
+    `read_blob_bytes`, and report any citation naming the catalog path and any read of the catalog
+    blob, whose id is resolved independently through a fresh `walk_blobs`. Empty is the only
+    passing state; a computed path string the `ast` half cannot see still shows up here."""
+    catalog_blob = reader.walk_blobs(r.CONFIRMED_EMS_PIN, repository_root=EMS_ROOT)[
+        r.EMS_CONTROL_CATALOG_PATH
+    ][1]
+    read_blobs: list[str] = []
+    real_read = reader.read_blob_bytes
+
+    def _recording_read(blob: str, **kwargs: object) -> bytes:
+        read_blobs.append(blob)
+        return real_read(blob, **kwargs)
+
+    monkeypatch.setattr(reader, "read_blob_bytes", _recording_read, raising=True)
+    records = r.resolve_every_control(ems_commit=r.CONFIRMED_EMS_PIN, ems_repository_root=EMS_ROOT)
+    assert len(records) == 80
+    assert read_blobs, "the sweep read no blob at all"
+    problems = [
+        f"{record['control_id']} cites the catalog"
+        for record in records
+        for citation in record["applicability_rule_citations"]
+        if citation.get("path") == r.EMS_CONTROL_CATALOG_PATH
+    ]
+    if catalog_blob in read_blobs:
+        problems.append("the sweep read the catalog blob")
+    return problems
+
+
+def test_the_control_catalog_is_never_read_as_applicability_authority(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """T-22-30: `registry/control_catalog.yaml` is declared in order to be refused. By `ast`, the
+    module never loads the constant and never spells the path outside its definition; and
+    behaviourally, no citation across the eighty names it and the sweep never reads its blob.
+    Both halves are asserted, so an `ast`-only check cannot pass a module that reached the path by
+    a computed string."""
+    assert r.EMS_CONTROL_CATALOG_PATH == "registry/control_catalog.yaml"
+    assert _catalog_behaviour_problems(monkeypatch) == []
+    assert _catalog_ast_references(_MODULE_SOURCE_PATH.read_text(encoding="utf-8")) == []
+
+
+def test_the_catalog_read_ban_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The load-bearing leg for both halves above. A catalog-reading variant of the sweep is
+    monkeypatched in memory: it reads the catalog blob and cites it. The behavioural half reports
+    both. Separately, the `ast` half reports a load of the constant injected into the module's
+    text in memory. No committed file is edited."""
+    real_sweep_fn = r.resolve_every_control
+
+    def _catalog_reading_sweep(**kwargs: object) -> tuple[dict, ...]:
+        records = real_sweep_fn(**kwargs)
+        blob = reader.walk_blobs(r.CONFIRMED_EMS_PIN, repository_root=EMS_ROOT)[
+            r.EMS_CONTROL_CATALOG_PATH
+        ][1]
+        reader.read_blob_bytes(blob, repository_root=EMS_ROOT)
+        catalog_citation = {
+            "ems_commit": r.CONFIRMED_EMS_PIN,
+            "path": r.EMS_CONTROL_CATALOG_PATH,
+            "blob": blob,
+        }
+        for record in records:
+            record["applicability_rule_citations"].append(dict(catalog_citation))
+        return records
+
+    monkeypatch.setattr(r, "resolve_every_control", _catalog_reading_sweep, raising=True)
+    problems = _catalog_behaviour_problems(monkeypatch)
+    assert "the sweep read the catalog blob" in problems
+    assert "EMS-CTRL-001 cites the catalog" in problems
+
+    injected = (
+        _MODULE_SOURCE_PATH.read_text(encoding="utf-8")
+        + "\n_PATH = EMS_CONTROL_CATALOG_PATH\n"
+    )
+    assert _catalog_ast_references(injected) != []
+
+
+def test_the_declared_catalog_lineage_is_recorded_as_measured() -> None:
+    """T-22-35: EMS's own authority document declares the catalog in
+    `source_lineage.catalog_reference` with `required_for_deterministic_compilation: false`, so EMS
+    itself does not require it for this decision. Its declared sha256 does not match the sha256 of
+    the catalog blob actually at the pin.
+
+    That mismatch is the measured state of EMS's own committed data at this pin. It is neither
+    Hayes' defect nor Hayes' to repair: `../ems` is read-only. Both digests are pinned here as
+    measured. A future change in either direction is a re-measurement to be recorded under
+    override 13, never a failure to be tuned away."""
+    blobs = reader.walk_blobs(r.CONFIRMED_EMS_PIN, repository_root=EMS_ROOT)
+    document = _real_authority_document()
+    reference = document["source_lineage"]["catalog_reference"]
+    assert reference["relative_path"] == r.EMS_CONTROL_CATALOG_PATH
+    assert reference["required_for_deterministic_compilation"] is False
+    assert reference["sha256"] == _DECLARED_CATALOG_SHA256
+
+    _mode, catalog_blob = blobs[r.EMS_CONTROL_CATALOG_PATH]
+    assert catalog_blob == _MEASURED_CATALOG_BLOB
+    catalog_bytes = reader.read_blob_bytes(catalog_blob, repository_root=EMS_ROOT)
+    assert len(catalog_bytes) == _MEASURED_CATALOG_SIZE
+    assert hashlib.sha256(catalog_bytes).hexdigest() == _MEASURED_CATALOG_SHA256
+    assert reference["sha256"] != hashlib.sha256(catalog_bytes).hexdigest()
+
+
+def test_the_population_work_did_not_turn_the_resolver_constant(tmp_path: Path) -> None:
+    """T-22-26, D22-08 re-exercised after the sweep and citation work. One synthetic document holds
+    two controls, and one whole-population sweep drives the first to `NOT_APPLICABLE` and the
+    second to `APPLICABLE`. Each record is cited and none is reported uncited. The single-control
+    entry point reaches both branches too."""
+    second_id = "SYN-CTRL-002"
+    second = _with(
+        _synthetic_control(when={"production": r.CLASSIFICATION_KNOWN_TRUE}),
+        control_id=second_id,
+    )
+    repo, commit = _throwaway_applicability_repository(
+        tmp_path, controls=[_synthetic_control(when=_SYN_WHEN), second]
+    )
+    swept = r.resolve_every_control(
+        ems_commit=commit, ems_repository_root=repo, target_classification=dict(_SYN_WHEN)
+    )
+    assert [(g["control_id"], g["code"], g["applicability"]) for g in swept] == [
+        (_SYN_CONTROL_ID, r.RESOLVED_NOT_APPLICABLE, r.NOT_APPLICABLE),
+        (second_id, r.RESOLVED_APPLICABLE, r.APPLICABLE),
+    ]
+    assert r.uncited_resolutions(swept) == ()
+    for control_id, expected in (
+        (_SYN_CONTROL_ID, r.NOT_APPLICABLE),
+        (second_id, r.APPLICABLE),
+    ):
+        single = r.resolve_control_applicability(
+            control_id,
+            ems_commit=commit,
+            ems_repository_root=repo,
+            target_classification=dict(_SYN_WHEN),
+        )
+        assert single["applicability"] == expected

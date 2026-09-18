@@ -333,3 +333,169 @@ E         {'declared_but_never_observed': ['EMS_DELIBERATELY_UNREACHABLE_CODE']}
 
 The gate names the unreachable member exactly. After `CAPABILITY_CONTROL_GATES` was added, the
 file passed in full with no plugin (74 passed in 40.69s).
+
+## 22-03 Task 1 -- the eighty-control sweep and its varying-field witness
+
+**RED (2026-09-18): the Task 1 tests, run against a constant-authority sweep.** The tests were
+written before `resolve_every_control` existed. A scratch pytest plugin that lives only in the
+session scratchpad installs a `resolve_every_control` in memory. It reads the pinned document once
+and returns eighty records. Each record carries the entry's own `control_id` and
+`unresolved_reason`, and every record carries the first entry's
+`required_non_repository_authority`. So the sweep ignores each control's own authority field. No
+committed file was edited and no hand-revert was needed.
+
+```
+PYTHONPATH=<scratchpad> ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    -p t1_red_constant_sweep_plugin tests/test_demo1a_applicability_resolution.py \
+    -k "eighty or authority_distribution or unresolved_reason_verbatim or \
+single_control_entry_point_agree or walks_the_tree_once"
+```
+
+**RED summary line, verbatim:**
+
+```
+2 failed, 4 passed, 74 deselected in 10.28s
+```
+
+**Failing assertion, verbatim** (`test_the_eighty_resolutions_carry_the_measured_authority_distribution`):
+
+```
+>       assert len(distinct) > 1, distinct
+E       AssertionError: {'ORGANIZATION'}
+E       assert 1 > 1
+E        +  where 1 = len({'ORGANIZATION'})
+```
+
+**The contrast is the evidence.** In the same run,
+`test_every_one_of_the_eighty_controls_resolves_unresolved_and_never_not_applicable` **passed**:
+the uniform-applicability assertion cannot tell the constant sweep from a real one. Only the
+distribution assertion **failed**. That is why the authority distribution is the non-vacuity
+witness over the real data. The uniform unresolved result alone proves nothing about whether each
+entry was read.
+
+The second failure, `test_the_sweep_and_the_single_control_entry_point_agree`, also exposed a
+defect in 22-01's single-control entry point:
+
+```
+E             Differing items:
+E             {'ems_required_non_repository_authority': None} != {'ems_required_non_repository_authority': 'ORGANIZATION'}
+```
+
+`resolve_control_applicability` filled `ems_required_non_repository_authority` from the entry's
+`not_applicable_authority`, which is `null` for all 80 entries. It did not use
+`required_non_repository_authority`. Task 1 corrected this: both entry points now share
+`_resolve_from_document`, which reads `required_non_repository_authority`. The load-bearing leg
+and the walk-count spy passed against the stub. The stub was uniform too, and it also made one
+walk and one read. Their own firing is shown in GREEN: the load-bearing leg asserts that the
+neutralised real sweep is reported.
+
+GREEN, single file: `80 passed in 62.26s (0:01:02)`.
+
+## 22-03 Task 2 -- the planted-removal leg and the independent blob re-resolution
+
+**RED leg 1 (2026-09-18): an `uncited_resolutions` that returns an empty tuple unconditionally.**
+A scratch plugin installs it in memory. At this point `SOURCE_READ_CODES` and
+`SOURCE_UNREAD_CODES` did not yet exist.
+
+```
+PYTHONPATH=<scratchpad> ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    -p t2_red_empty_uncited_plugin tests/test_demo1a_applicability_resolution.py \
+    -k "exactly_one_citation or validates_against_the_shipped_definition or \
+independent_tree_walk or citation_removed or never_read or uncited_partition"
+```
+
+**RED summary line, verbatim:**
+
+```
+2 failed, 4 passed, 80 deselected in 7.85s
+```
+
+**Failing assertion, verbatim** (`test_a_resolution_with_its_citation_removed_is_reported_uncited`):
+
+```
+>       assert [record["control_id"] for record in reported] == ["EMS-CTRL-018"]
+E       AssertionError: assert [] == ['EMS-CTRL-018']
+E         
+E         Right contains one more item: 'EMS-CTRL-018'
+```
+
+The other failure was `test_the_uncited_partition_is_derived_from_the_declared_code_tuple`, with
+`AttributeError: ... has no attribute 'SOURCE_READ_CODES'`.
+
+**RED leg 2 (2026-09-18): the independent re-resolution leg.** This leg never consults
+`uncited_resolutions`. So the plan's wording, that both legs fail against the empty-tuple stub,
+cannot hold for it, and in leg 1 it passed. Its own RED uses a second scratch plugin instead. The
+plugin wraps the real `resolve_every_control` in memory and rewrites every citation's `blob` to the
+blob of a different path at the same commit:
+`schemas/archive_assessment_applicability_authority.schema.json`.
+
+```
+PYTHONPATH=<scratchpad> ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    -p t2_red_wrong_blob_plugin tests/test_demo1a_applicability_resolution.py -k "<same -k>"
+```
+
+**RED summary line, verbatim:**
+
+```
+5 failed, 1 passed, 80 deselected in 8.64s
+```
+
+**Failing assertion, verbatim** (`test_the_citation_blob_is_confirmed_by_an_independent_tree_walk`):
+
+```
+>               assert citation["blob"] == independent_blob, record["control_id"]
+E               AssertionError: EMS-CTRL-001
+E               assert '968fcba099e8...6138f494b700c' == '26197f68f4d6...e1bc7389dc99b'
+```
+
+The one test that passed in leg 2 was `test_every_citation_validates_against_the_shipped_definition`.
+A wrong blob is still a well-formed 40-hex id, so shape validation alone cannot catch a citation
+that names the wrong blob. The independent walk can. The other three failures in leg 2 were
+`AttributeError`s for the not-yet-written `uncited_resolutions` and partition constants.
+
+GREEN, single file: `86 passed in 64.58s (0:01:04)`.
+
+## 22-03 Task 3 -- the control catalog is never read as applicability authority
+
+**RED (2026-09-18): the catalog-never-read control, run against a catalog-reading variant.** A
+scratch plugin sets `EMS_CONTROL_CATALOG_PATH` in memory. It then wraps the real
+`resolve_every_control` so that the wrapper also reads the catalog blob through
+`read_blob_bytes` and appends a citation for it to every record. No committed file was edited and
+no hand-revert was needed.
+
+```
+PYTHONPATH=<scratchpad> ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    -p t3_red_catalog_reading_plugin tests/test_demo1a_applicability_resolution.py \
+    -k "catalog or turn_the_resolver_constant"
+```
+
+**RED summary line, verbatim:**
+
+```
+2 failed, 2 passed, 86 deselected in 18.76s
+```
+
+**Failing assertion, verbatim** (`test_the_control_catalog_is_never_read_as_applicability_authority`):
+
+```
+>       assert _catalog_behaviour_problems(monkeypatch) == []
+E       AssertionError: assert ['EMS-CTRL-00...catalog', ...] == []
+E         
+E         Left contains 81 more items, first extra item: 'EMS-CTRL-001 cites the catalog'
+```
+
+That is 80 catalog citations plus one catalog blob read. The behavioural half reported the
+variant. The `ast` half is asserted second and never ran in this test.
+`test_the_catalog_read_ban_is_load_bearing` also failed, but only because the committed module did
+not yet define the constant that the `ast` half checks:
+`AssertionError: the catalog constant is not defined exactly once`.
+`test_the_declared_catalog_lineage_is_recorded_as_measured` and
+`test_the_population_work_did_not_turn_the_resolver_constant` passed. They are a measurement and
+the D22-08 re-exercise, and neither depends on the constant being absent.
+
+**Measured lineage (2026-09-18, reproduced by this executor through `demo1a_git_reader` alone).**
+17 commits are reachable from the pin, and exactly one distinct catalog blob appears among them:
+`03c9faa44af37860fe268a74bcb4468e8bfd34c4`, present in 14 of the 17. It is 31763 bytes, with
+sha256 `12bb1a9d2476e4b0208ff51f9296f51462395f01af8d0543ad3c7eae9f039477` both raw and
+LF-normalised. The declared digest `edd9b7c346159201f6d1444d69f439882cb771b4f576ed97969d90c1a4ccdaa7`
+matches no catalog blob in that ancestry. This is recorded, not repaired.

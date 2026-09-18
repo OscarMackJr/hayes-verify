@@ -29,24 +29,50 @@ system interpreter):
 
 from __future__ import annotations
 
+import ast
 import json
+import re
 from pathlib import Path
 from typing import Final
 
 import pytest
 from test_demo1a_readonly_proof import _throwaway_git
 
+from hayes_verify import demo0_git_reader
 from hayes_verify import demo0_source_classifier as classifier_module
 from hayes_verify import demo1a_applicability_resolution as r
+from hayes_verify import demo1a_git_reader as reader
 from hayes_verify.demo1a_contracts import CONTRACT_DEFS_SCHEMA_NAME, definition_errors
 
 REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
 EMS_ROOT: Final[Path] = REPO_ROOT.parent / "ems"
+_MODULE_SOURCE_PATH: Final[Path] = (
+    REPO_ROOT / "src" / "hayes_verify" / "demo1a_applicability_resolution.py"
+)
+_DECISION_RECORD_PATH: Final[Path] = (
+    REPO_ROOT
+    / ".planning"
+    / "phases"
+    / "21-contracts-the-contracts-review-gate"
+    / "21-DECISION-RECORD.md"
+)
 
 _REAL_ENTRY_BLOB: Final[str] = "26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b"
 _REAL_UNRESOLVED_REASON: Final[str] = (
     "CONTROLLED_TARGET_CLASSIFICATION_AND_AUTHORITY_INPUTS_REQUIRED"
 )
+
+# D22-01: the only git-surface module this resolver may import. A future git-reading module
+# added anywhere in this tree should be added here too, so the import-closure check below stays
+# meaningful rather than silently only checking the two names known at Task 2 time.
+_GIT_SURFACE_MODULES: Final[frozenset[str]] = frozenset(
+    {
+        "hayes_verify.demo1a_git_reader",
+        "hayes_verify.demo0_git_reader",
+        "hayes_verify.stream_git_object_provider",
+    }
+)
+_PERMITTED_GIT_SURFACE_MODULE: Final[str] = "hayes_verify.demo1a_git_reader"
 
 _SYN_CONTROL_ID: Final[str] = "SYN-CTRL-001"
 _SYN_WHEN: Final[dict[str, str]] = {
@@ -319,3 +345,113 @@ def test_the_resolver_delegates_classification_rather_than_re_deriving_it(
     assert got["code"] == r.EMS_SOURCE_REFUSED_AS_AUTHORITY
     assert got["applicability"] == r.APPLICABILITY_UNRESOLVED
     assert got["applicability_rule_citations"] == []
+
+
+# =================================================================================================
+# Task 2: D22-02's pin-equality control, the no-reimplementation import-closure gate, and the
+# profile-shaped pin's own schema validation.
+# =================================================================================================
+
+_COMMIT_SHA_TEXT_RE: Final[re.Pattern[str]] = re.compile(r"[0-9a-f]{40}")
+
+
+def _d1_section_text() -> str:
+    """The `## D1` section of `21-DECISION-RECORD.md`'s own committed text, up to the next `##`
+    heading -- never retyped, so a future edit to that record is what this reads, not a copy of
+    it."""
+    text = _DECISION_RECORD_PATH.read_text(encoding="utf-8")
+    match = re.search(r"## D1 .*?\n(.*?)\n## D2", text, re.DOTALL)
+    assert match is not None, "D1 section heading not found in 21-DECISION-RECORD.md"
+    return match.group(1)
+
+
+def _ruling_record_pin() -> str:
+    """The one distinct 40-hex commit named in D1's section text. Asserts the extraction found
+    exactly one distinct candidate, so a regex that matched nothing -- or that matched two
+    genuinely different commits -- cannot pass this check vacuously or ambiguously."""
+    candidates = set(_COMMIT_SHA_TEXT_RE.findall(_d1_section_text()))
+    assert len(candidates) == 1, candidates
+    (only,) = candidates
+    return only
+
+
+def _import_module_names(tree: ast.Module) -> set[str]:
+    """Every dotted module name this parsed module imports, whether by `import x.y` or
+    `from x.y import z` -- the import closure's own module-name half."""
+    names: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            names.add(node.module)
+    return names
+
+
+def _git_surface_import_violations(source_text: str) -> set[str]:
+    """T-22-01/T-22-07's checker: any git-surface module named in `_GIT_SURFACE_MODULES` other
+    than the one permitted four-verb reader, plus a bare `subprocess` import, either of which
+    would let the resolver reach git outside the sanctioned channel."""
+    tree = ast.parse(source_text)
+    imported = _import_module_names(tree)
+    violations = (imported & _GIT_SURFACE_MODULES) - {_PERMITTED_GIT_SURFACE_MODULE}
+    if "subprocess" in imported:
+        violations = violations | {"subprocess"}
+    return violations
+
+
+def test_the_confirmed_pin_equals_the_developer_ruling_record() -> None:
+    """D22-02: the pin this module trusts is asserted equal to the one the developer confirmed,
+    read from `21-DECISION-RECORD.md`'s own committed text rather than retyped."""
+    assert _ruling_record_pin() == r.CONFIRMED_EMS_PIN
+
+
+def test_the_confirmed_pin_is_not_inherited_from_the_phase_fifteen_constant() -> None:
+    """D22-02: the module's import closure names no `demo0_git_reader` symbol, so today's
+    agreement between `CONFIRMED_EMS_PIN` and the Phase 15 constant is a measured coincidence,
+    never an inherited assumption. Named here, in test code, purely to record that coincidence --
+    the resolver module itself never imports it."""
+    tree = ast.parse(_MODULE_SOURCE_PATH.read_text(encoding="utf-8"))
+    imported = _import_module_names(tree)
+    assert "hayes_verify.demo0_git_reader" not in imported
+    assert demo0_git_reader.RECORDED_EMS_PIN == r.CONFIRMED_EMS_PIN
+
+
+def test_the_pin_equality_check_is_load_bearing() -> None:
+    """The same extraction-and-comparison path `test_the_confirmed_pin_equals_the_developer_
+    ruling_record` uses reports inequality against a one-character-perturbed copy of the ruling
+    record's own pin -- proving the check is load-bearing rather than vacuously true."""
+    ruling_pin = _ruling_record_pin()
+    last_char = ruling_pin[-1]
+    perturbed = ruling_pin[:-1] + ("0" if last_char != "0" else "1")
+    assert perturbed != r.CONFIRMED_EMS_PIN
+    assert ruling_pin == r.CONFIRMED_EMS_PIN
+
+
+def test_the_module_reaches_git_only_through_the_four_verb_reader() -> None:
+    """T-22-01/T-22-07: by `ast`, the module's only git-surface import is
+    `hayes_verify.demo1a_git_reader`; no `subprocess` import appears; and
+    `demo1a_git_reader.ALLOWED_GIT_VERBS` still equals its four declared members exactly."""
+    source_text = _MODULE_SOURCE_PATH.read_text(encoding="utf-8")
+    assert _git_surface_import_violations(source_text) == set()
+    assert reader.ALLOWED_GIT_VERBS == frozenset(
+        {"cat-file", "rev-parse", "for-each-ref", "merge-base"}
+    )
+
+
+def test_the_import_closure_check_fires_on_an_injected_import() -> None:
+    """The load-bearing leg for the checker above: parse the module's text with a synthetic
+    forbidden import prepended, in memory only, and assert the same checker reports it."""
+    source_text = _MODULE_SOURCE_PATH.read_text(encoding="utf-8")
+    injected = "import subprocess\n" + source_text
+    assert "subprocess" in _git_surface_import_violations(injected)
+
+
+def test_a_profile_shaped_ems_pin_carrying_the_confirmed_commit_validates() -> None:
+    """The confirmed pin validates against the same `$defs.commit_sha` the supported-control
+    profile's own `ems_pin.ems_commit` field is `$ref`'d to; a short-SHA perturbation does not."""
+    errors = definition_errors(CONTRACT_DEFS_SCHEMA_NAME, "commit_sha", r.CONFIRMED_EMS_PIN)
+    assert errors == []
+    perturbed_errors = definition_errors(
+        CONTRACT_DEFS_SCHEMA_NAME, "commit_sha", r.CONFIRMED_EMS_PIN[:-1]
+    )
+    assert perturbed_errors != []

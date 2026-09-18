@@ -30,6 +30,7 @@ system interpreter):
 from __future__ import annotations
 
 import ast
+import itertools
 import json
 import re
 from pathlib import Path
@@ -110,17 +111,24 @@ def _init_throwaway(tmp_path: Path, name: str) -> Path:
     return repo
 
 
-def _throwaway_applicability_repository(
-    tmp_path: Path, *, controls: list[dict]
-) -> tuple[Path, str]:
-    """A throwaway repository under `tmp_path` (T-1-11) carrying one commit whose tree holds
-    `EMS_APPLICABILITY_AUTHORITY_PATH` as a JSON blob with EMS's three declared vocabulary blocks
-    verbatim and the supplied `controls` array (D22-08). Every git verb goes through
-    `_throwaway_git`, imported by basename from `test_demo1a_readonly_proof`, so the refusal of
-    this repository's own root is the already-proven one -- never reimplemented here."""
-    repo = _init_throwaway(tmp_path, "throwaway-applicability")
+# A monotonic counter, so a test that builds several throwaway repositories under the same
+# `tmp_path` (the precedence proof, the resolution-code sweep) never collides two `mkdir`s on the
+# same directory name.
+_REPO_NAME_COUNTER: Final = itertools.count()
 
-    document = {
+# A sentinel meaning "delete this key from the document" for `document_overrides` below --
+# distinct from a supplied value of `None`, which is itself a value a perturbed document can
+# legitimately carry.
+_OMIT: Final[object] = object()
+
+
+def _valid_document(*, controls: list[dict]) -> dict:
+    """EMS's three declared vocabulary blocks, verbatim (D22-08), plus the supplied `controls`
+    array -- the same document shape `_throwaway_applicability_repository` writes to a git blob,
+    built here in memory with no repository at all for a direct call to `applicability_refusal` or
+    `ems_semantics_problems`. Kept as the one place this shape is spelled, so a low-level unit test
+    and an end-to-end test through a throwaway repository never drift apart."""
+    return {
         "applicability_vocabulary": list(r.EXPECTED_APPLICABILITY_VOCABULARY),
         "classification_vocabulary": {
             "states": list(r.EXPECTED_CLASSIFICATION_STATES),
@@ -134,9 +142,24 @@ def _throwaway_applicability_repository(
         },
         "controls": controls,
     }
-    blob = _throwaway_git(
-        repo, "hash-object", "-w", "--stdin", tmp_path=tmp_path, stdin=json.dumps(document)
-    )
+
+
+def _throwaway_repository_with_registry_blob(
+    tmp_path: Path, *, name: str, content: bytes
+) -> tuple[Path, str]:
+    """A throwaway repository under `tmp_path` (T-1-11) carrying one commit whose tree holds
+    `EMS_APPLICABILITY_AUTHORITY_PATH` as a blob with exactly `content` as its bytes -- valid JSON,
+    malformed JSON, or bytes that are not valid UTF-8 at all. The blob is written from a scratch
+    file under `tmp_path`, read by `git hash-object -w --`, rather than through `_throwaway_git`'s
+    `stdin` parameter: `stdin` is typed `str` and is encoded with a strict `.encode("utf-8")`
+    inside that helper, so every python `str` it carries always round-trips to valid UTF-8 bytes --
+    it cannot carry genuinely invalid UTF-8. Writing a plain scratch file is not a git operation
+    and needs no `_throwaway_git` wrapper; only the `hash-object` invocation that reads it does,
+    and that one goes through `_throwaway_git` exactly like every other git write here."""
+    repo = _init_throwaway(tmp_path, name)
+    scratch = Path(tmp_path) / f"{name}-registry-blob.bin"
+    scratch.write_bytes(content)
+    blob = _throwaway_git(repo, "hash-object", "-w", "--", str(scratch), tmp_path=tmp_path)
     directory, filename = r.EMS_APPLICABILITY_AUTHORITY_PATH.rsplit("/", 1)
     inner_tree = _throwaway_git(
         repo, "mktree", tmp_path=tmp_path, stdin=f"100644 blob {blob}\t{filename}\n"
@@ -145,24 +168,47 @@ def _throwaway_applicability_repository(
         repo, "mktree", tmp_path=tmp_path, stdin=f"40000 tree {inner_tree}\t{directory}\n"
     )
     commit = _throwaway_git(
-        repo,
-        "commit-tree",
-        root_tree,
-        "-m",
-        "synthetic applicability authority",
-        tmp_path=tmp_path,
+        repo, "commit-tree", root_tree, "-m", f"{name} registry blob", tmp_path=tmp_path
     )
     _throwaway_git(repo, "symbolic-ref", "HEAD", "refs/heads/main", tmp_path=tmp_path)
     _throwaway_git(
-        repo,
-        "update-ref",
-        "-m",
-        "commit: synthetic applicability authority",
-        "HEAD",
-        commit,
-        tmp_path=tmp_path,
+        repo, "update-ref", "-m", f"commit: {name}", "HEAD", commit, tmp_path=tmp_path
     )
     return repo, commit
+
+
+def _throwaway_empty_repository(tmp_path: Path, *, name: str) -> tuple[Path, str]:
+    """A throwaway repository under `tmp_path` (T-1-11) with an empty tree at its one commit -- the
+    registry path is absent entirely."""
+    repo = _init_throwaway(tmp_path, name)
+    empty_tree = _throwaway_git(repo, "mktree", tmp_path=tmp_path, stdin="")
+    commit = _throwaway_git(
+        repo, "commit-tree", empty_tree, "-m", f"{name} empty tree", tmp_path=tmp_path
+    )
+    _throwaway_git(repo, "symbolic-ref", "HEAD", "refs/heads/main", tmp_path=tmp_path)
+    _throwaway_git(repo, "update-ref", "-m", f"commit: {name}", "HEAD", commit, tmp_path=tmp_path)
+    return repo, commit
+
+
+def _throwaway_applicability_repository(
+    tmp_path: Path, *, controls: list[dict], document_overrides: dict[str, object] | None = None
+) -> tuple[Path, str]:
+    """A throwaway repository under `tmp_path` (T-1-11) carrying one commit whose tree holds
+    `EMS_APPLICABILITY_AUTHORITY_PATH` as a JSON blob with EMS's three declared vocabulary blocks
+    verbatim and the supplied `controls` array (D22-08), unless `document_overrides` replaces or
+    (via the `_OMIT` sentinel) removes a top-level key -- plan 22-02's semantics-block legs use
+    this to perturb exactly one declared block at a time. Every git verb goes through
+    `_throwaway_git`, imported by basename from `test_demo1a_readonly_proof`, so the refusal of
+    this repository's own root is the already-proven one -- never reimplemented here."""
+    document = _valid_document(controls=controls)
+    for key, value in (document_overrides or {}).items():
+        if value is _OMIT:
+            document.pop(key, None)
+        else:
+            document[key] = value
+    content = json.dumps(document).encode("utf-8")
+    name = f"throwaway-applicability-{next(_REPO_NAME_COUNTER)}"
+    return _throwaway_repository_with_registry_blob(tmp_path, name=name, content=content)
 
 
 def test_the_real_pinned_commit_resolves_every_leg_unresolved_for_the_first_control() -> None:
@@ -455,3 +501,242 @@ def test_a_profile_shaped_ems_pin_carrying_the_confirmed_commit_validates() -> N
         CONTRACT_DEFS_SCHEMA_NAME, "commit_sha", r.CONFIRMED_EMS_PIN[:-1]
     )
     assert perturbed_errors != []
+
+
+# =================================================================================================
+# Plan 22-02 Task 1: the structural and rule-side refusal codes -- unreadable document, absent
+# control entry, unrecognised rule shape, absent not-applicable authority.
+# =================================================================================================
+
+_SCHEMA_ROOT: Final[Path] = REPO_ROOT / "schemas"
+_TARGET_CONTRACT_SCHEMA_PATH: Final[Path] = _SCHEMA_ROOT / "demo1a_target_contract.schema.json"
+
+# EMS's eight declared classification-prerequisite field names (22-CONTEXT.md D22-07's measured
+# basis). None of these may ever appear in the C1-approved target contract schema (D22-07, Pitfall
+# 5) -- the contract is not re-opened to make applicability resolve.
+_EMS_PREREQUISITE_FIELD_NAMES: Final[tuple[str, ...]] = (
+    "production",
+    "internet_exposed",
+    "contains_customer_data",
+    "ai_enabled",
+    "owner",
+    "tier",
+    "service_criticality",
+    "data_classification",
+)
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        pytest.param(b"\xff\xfe\x00\x01 not valid utf-8 at all \x80\x81\xc0", id="not_valid_utf8"),
+        pytest.param(b'{ "controls": [ not valid json here', id="not_valid_json"),
+    ],
+)
+def test_an_unreadable_registry_document_refuses_with_one_citation(
+    tmp_path: Path, content: bytes
+) -> None:
+    """The source was admitted and read, so it is cited even though it could not be parsed."""
+    repo, commit = _throwaway_repository_with_registry_blob(
+        tmp_path, name="throwaway-unreadable", content=content
+    )
+    got = r.resolve_control_applicability(
+        "EMS-CTRL-001", ems_commit=commit, ems_repository_root=repo
+    )
+    assert got["code"] == r.EMS_SOURCE_DOCUMENT_UNREADABLE
+    assert got["applicability"] == r.APPLICABILITY_UNRESOLVED
+    (citation,) = got["applicability_rule_citations"]
+    assert citation["ems_commit"] == commit
+    assert citation["path"] == r.EMS_APPLICABILITY_AUTHORITY_PATH
+
+
+def test_a_control_entry_absent_from_the_document_refuses_with_one_citation(
+    tmp_path: Path,
+) -> None:
+    repo, commit = _throwaway_applicability_repository(tmp_path, controls=[])
+    got = r.resolve_control_applicability(
+        "EMS-CTRL-001", ems_commit=commit, ems_repository_root=repo
+    )
+    assert got["code"] == r.EMS_CONTROL_ENTRY_ABSENT
+    assert got["applicability"] == r.APPLICABILITY_UNRESOLVED
+    (citation,) = got["applicability_rule_citations"]
+    assert citation["ems_commit"] == commit
+
+
+_UNRECOGNISED_RULE_SHAPES: Final[tuple[tuple[str, object], ...]] = (
+    (
+        "json_logic_shaped",
+        {
+            "and": [
+                {"==": [{"var": "production"}, False]},
+                {"==": [{"var": "internet_exposed"}, False]},
+            ]
+        },
+    ),
+    ("expression_string_shaped", "production == false and internet_exposed == false"),
+    ("bare_list_shaped", ["production", "internet_exposed"]),
+    (
+        "near_miss_rule_kind",
+        {
+            "rule_kind": "HAYES_HYPOTHETICAL_CLASSIFICATION_MATCH_V2",
+            "when": {
+                "production": "KNOWN_FALSE",
+                "internet_exposed": "KNOWN_FALSE",
+            },
+        },
+    ),
+)
+
+
+@pytest.mark.parametrize(
+    "rule",
+    [pytest.param(shape, id=case_id) for case_id, shape in _UNRECOGNISED_RULE_SHAPES],
+)
+def test_an_unrecognised_rule_shape_refuses_rather_than_guessing(
+    tmp_path: Path, rule: object
+) -> None:
+    """D22-08's never-guess rule: a JSON-logic-shaped mapping, an expression string, a bare list
+    and a mapping whose `rule_kind` is a near-miss spelling of the recognised one are all refused,
+    never interpreted by convention."""
+    entry = _synthetic_control(when=_SYN_WHEN)
+    entry["not_applicable_rule"] = rule
+    repo, commit = _throwaway_applicability_repository(tmp_path, controls=[entry])
+    got = r.resolve_control_applicability(
+        _SYN_CONTROL_ID,
+        ems_commit=commit,
+        ems_repository_root=repo,
+        target_classification=dict(_SYN_WHEN),
+    )
+    assert got["code"] == r.EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED
+    assert got["applicability"] == r.APPLICABILITY_UNRESOLVED
+
+
+def test_a_recognised_rule_with_no_authority_refuses_even_when_classification_resolves(
+    tmp_path: Path,
+) -> None:
+    entry = _synthetic_control(when=_SYN_WHEN)
+    entry["not_applicable_authority"] = None
+    repo, commit = _throwaway_applicability_repository(tmp_path, controls=[entry])
+    got = r.resolve_control_applicability(
+        _SYN_CONTROL_ID,
+        ems_commit=commit,
+        ems_repository_root=repo,
+        target_classification=dict(_SYN_WHEN),
+    )
+    assert got["code"] == r.EMS_NOT_APPLICABLE_AUTHORITY_ABSENT
+    assert got["applicability"] == r.APPLICABILITY_UNRESOLVED
+
+
+def test_the_document_unreadable_check_is_load_bearing() -> None:
+    """Neutralising `applicability_refusal`'s document-unreadable check, in an in-memory copy that
+    skips straight to the entry-absent check, reports `EMS_CONTROL_ENTRY_ABSENT` for a document
+    that could not be parsed at all -- a different, wrong answer from the real
+    `EMS_SOURCE_DOCUMENT_UNREADABLE` the unmodified module returns for the same input."""
+
+    def _neutralised(entry: dict | None, *, document: object) -> str | None:
+        if entry is None:
+            return r.EMS_CONTROL_ENTRY_ABSENT
+        return None
+
+    neutralised_code = _neutralised(None, document=None)
+    assert neutralised_code == r.EMS_CONTROL_ENTRY_ABSENT
+    assert neutralised_code != r.EMS_SOURCE_DOCUMENT_UNREADABLE
+    real_code = r.applicability_refusal(None, document=None, target_classification=None)
+    assert real_code == r.EMS_SOURCE_DOCUMENT_UNREADABLE
+
+
+def test_the_entry_absent_check_is_load_bearing() -> None:
+    """Neutralising the entry-absent check, in an in-memory copy that treats a missing entry as an
+    empty mapping and falls through to the rule-absent check instead, reports
+    `EMS_NOT_APPLICABLE_RULE_ABSENT` for a document with no matching control entry at all -- a
+    different, wrong answer from the real `EMS_CONTROL_ENTRY_ABSENT`."""
+
+    def _neutralised(entry: dict | None) -> str | None:
+        safe_entry = entry if entry is not None else {}
+        rule = safe_entry.get("not_applicable_rule")
+        if rule is None:
+            return r.EMS_NOT_APPLICABLE_RULE_ABSENT
+        return None
+
+    document = _valid_document(controls=[])
+    neutralised_code = _neutralised(None)
+    assert neutralised_code == r.EMS_NOT_APPLICABLE_RULE_ABSENT
+    assert neutralised_code != r.EMS_CONTROL_ENTRY_ABSENT
+    real_code = r.applicability_refusal(None, document=document, target_classification=None)
+    assert real_code == r.EMS_CONTROL_ENTRY_ABSENT
+
+
+def test_the_rule_shape_recognition_check_is_load_bearing() -> None:
+    """Neutralising the `rule_kind` comparison inside rule recognition -- checking only that
+    `when` is a non-empty mapping, never that `rule_kind` is the recognised one -- extracts a
+    `when` mapping from a near-miss-`rule_kind` rule that the real, unmodified
+    `_recognised_rule_when` correctly refuses to recognise."""
+
+    def _neutralised_when(rule: object) -> dict | None:
+        if not isinstance(rule, dict):
+            return None
+        when = rule.get("when")
+        if not isinstance(when, dict) or not when:
+            return None
+        return when  # NOTE: the `rule_kind` check is the one removed here.
+
+    near_miss_rule = {
+        "rule_kind": "HAYES_HYPOTHETICAL_CLASSIFICATION_MATCH_V2",
+        "when": dict(_SYN_WHEN),
+    }
+    entry = {"not_applicable_rule": near_miss_rule}
+    real_when = r._recognised_rule_when(entry)
+    neutralised_when = _neutralised_when(near_miss_rule)
+    assert real_when is None
+    assert neutralised_when == dict(_SYN_WHEN)
+    assert neutralised_when != real_when
+
+
+def test_the_not_applicable_authority_absent_check_is_load_bearing() -> None:
+    """Neutralising the authority-absent check lets a recognised rule with no confirmed authority
+    resolve as if authority had been confirmed -- the real, unmodified `applicability_refusal`
+    refuses it instead."""
+    entry = _synthetic_control(when=_SYN_WHEN)
+    entry["not_applicable_authority"] = None
+    document = _valid_document(controls=[entry])
+
+    def _neutralised(entry: dict, *, target_classification: dict[str, str] | None) -> str | None:
+        rule = entry.get("not_applicable_rule")
+        if rule is None:
+            return r.EMS_NOT_APPLICABLE_RULE_ABSENT
+        when = r._recognised_rule_when(entry)
+        if when is None:
+            return r.EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED
+        # NOTE: the not_applicable_authority-is-None check is the one removed here.
+        supplied = target_classification if isinstance(target_classification, dict) else {}
+        for field in when:
+            actual_state = supplied.get(field, r.CLASSIFICATION_UNKNOWN)
+            if actual_state not in (r.CLASSIFICATION_KNOWN_TRUE, r.CLASSIFICATION_KNOWN_FALSE):
+                return r.TARGET_CLASSIFICATION_UNKNOWN
+        return None
+
+    neutralised_code = _neutralised(entry, target_classification=dict(_SYN_WHEN))
+    assert neutralised_code is None
+    assert neutralised_code != r.EMS_NOT_APPLICABLE_AUTHORITY_ABSENT
+    real_code = r.applicability_refusal(
+        entry, document=document, target_classification=dict(_SYN_WHEN)
+    )
+    assert real_code == r.EMS_NOT_APPLICABLE_AUTHORITY_ABSENT
+
+
+def test_no_classification_field_is_added_to_the_target_contract_schema() -> None:
+    """D22-07/Pitfall 5's executable guard: the C1-approved target contract is not re-opened. The
+    shipped schema still carries exactly its five top-level properties, `additionalProperties:
+    false`, and none of the eight EMS prerequisite field names appears anywhere in its text."""
+    text = _TARGET_CONTRACT_SCHEMA_PATH.read_text(encoding="utf-8")
+    document = json.loads(text)
+    assert set(document["properties"]) == {
+        "schema_version",
+        "contract_kind",
+        "authority_domain",
+        "target_id",
+        "repository",
+    }
+    assert document["additionalProperties"] is False
+    for field in _EMS_PREREQUISITE_FIELD_NAMES:
+        assert field not in text

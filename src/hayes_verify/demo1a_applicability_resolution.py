@@ -97,17 +97,34 @@ _KNOWN_CLASSIFICATION_STATES: Final[frozenset[str]] = frozenset(
 # convention -- see `resolve_control_applicability`'s rule-interpretation branch below.
 RECOGNISED_NOT_APPLICABLE_RULE_KIND: Final[str] = "HAYES_HYPOTHETICAL_CLASSIFICATION_MATCH_V1"
 
-# This plan's five resolution/refusal codes, in first-match-wins precedence order (D22-04). The
-# tuple is closed: plan 22-02 extends it to its full membership, and no member is declared before
-# a leg of this plan observes it.
+# This plan's resolution/refusal codes, in first-match-wins precedence order (D22-04). The reader
+# works outward in: can this source be trusted (EMS_SOURCE_REFUSED_AS_AUTHORITY), can it be read at
+# all (EMS_SOURCE_DOCUMENT_UNREADABLE), is this control in it (EMS_CONTROL_ENTRY_ABSENT), is there
+# a rule (EMS_NOT_APPLICABLE_RULE_ABSENT), is the rule one this module recognises
+# (EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED), is there authority to apply it
+# (EMS_NOT_APPLICABLE_AUTHORITY_ABSENT) -- so a document failing several checks at once is reported
+# for the most fundamental failure rather than the most specific. Plan 22-02 Task 2 inserts three
+# more members between the first two (the EMS-declared-semantics gate) and one more immediately
+# after the third (the default-applicability refusal); no member is declared before a leg of this
+# plan observes it.
 EMS_SOURCE_REFUSED_AS_AUTHORITY: Final[str] = "EMS_SOURCE_REFUSED_AS_AUTHORITY"
+EMS_SOURCE_DOCUMENT_UNREADABLE: Final[str] = "EMS_SOURCE_DOCUMENT_UNREADABLE"
+EMS_CONTROL_ENTRY_ABSENT: Final[str] = "EMS_CONTROL_ENTRY_ABSENT"
 EMS_NOT_APPLICABLE_RULE_ABSENT: Final[str] = "EMS_NOT_APPLICABLE_RULE_ABSENT"
+EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED: Final[str] = (
+    "EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED"
+)
+EMS_NOT_APPLICABLE_AUTHORITY_ABSENT: Final[str] = "EMS_NOT_APPLICABLE_AUTHORITY_ABSENT"
 TARGET_CLASSIFICATION_UNKNOWN: Final[str] = "TARGET_CLASSIFICATION_UNKNOWN"
 RESOLVED_NOT_APPLICABLE: Final[str] = "RESOLVED_NOT_APPLICABLE"
 RESOLVED_APPLICABLE: Final[str] = "RESOLVED_APPLICABLE"
 RESOLUTION_CODES: Final[tuple[str, ...]] = (
     EMS_SOURCE_REFUSED_AS_AUTHORITY,
+    EMS_SOURCE_DOCUMENT_UNREADABLE,
+    EMS_CONTROL_ENTRY_ABSENT,
     EMS_NOT_APPLICABLE_RULE_ABSENT,
+    EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED,
+    EMS_NOT_APPLICABLE_AUTHORITY_ABSENT,
     TARGET_CLASSIFICATION_UNKNOWN,
     RESOLVED_NOT_APPLICABLE,
     RESOLVED_APPLICABLE,
@@ -205,6 +222,68 @@ def _matching_control_entry(document: object, control_id: str) -> dict | None:
     return None
 
 
+def _recognised_rule_when(entry: dict) -> dict[str, str] | None:
+    """The validated `when` mapping of a control entry's `not_applicable_rule`, or `None` when the
+    rule is absent, unrecognised, or malformed (D22-08's never-guess rule). Recognised only as a
+    mapping whose `rule_kind` is exactly `RECOGNISED_NOT_APPLICABLE_RULE_KIND` and whose `when` is
+    a non-empty mapping from prerequisite field name to one of `EXPECTED_CLASSIFICATION_STATES` --
+    any other mapping, any string, any list, or a near-miss `rule_kind` spelling is unrecognised.
+    Never a second recognised shape, never a fallback, never an attempt to infer intent."""
+    rule = entry.get("not_applicable_rule")
+    if not isinstance(rule, dict) or rule.get("rule_kind") != RECOGNISED_NOT_APPLICABLE_RULE_KIND:
+        return None
+    when = rule.get("when")
+    if not isinstance(when, dict) or not when:
+        return None
+    if not all(
+        isinstance(field, str) and state in EXPECTED_CLASSIFICATION_STATES
+        for field, state in when.items()
+    ):
+        return None
+    return when
+
+
+def applicability_refusal(
+    entry: dict | None, *, document: object, target_classification: dict[str, str] | None
+) -> str | None:
+    """The pure precedence walk (D22-04), first match wins, mirroring
+    `demo1a_profile_consumption_gate.profile_consumption_refusal`'s shape. Returns the first
+    matching member of `RESOLUTION_CODES` from `EMS_SOURCE_DOCUMENT_UNREADABLE` onward --
+    `EMS_SOURCE_REFUSED_AS_AUTHORITY` is decided in `resolve_control_applicability` before this
+    function is ever called, because that decision needs no parsed document. Returns `None` only
+    when `entry` genuinely resolves to `NOT_APPLICABLE` or `APPLICABLE`;
+    `resolve_control_applicability` does the final match to tell those two apart, calling
+    `_recognised_rule_when` a second time rather than this function returning which one.
+
+    Kept pure and free of any git or file read, so a load-bearing leg can neutralise one check in
+    an in-memory copy without ever touching a committed file (T-22-23).
+    """
+    if document is None:
+        return EMS_SOURCE_DOCUMENT_UNREADABLE
+
+    if entry is None:
+        return EMS_CONTROL_ENTRY_ABSENT
+
+    rule = entry.get("not_applicable_rule")
+    if rule is None:
+        return EMS_NOT_APPLICABLE_RULE_ABSENT
+
+    when = _recognised_rule_when(entry)
+    if when is None:
+        return EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED
+
+    if entry.get("not_applicable_authority") is None:
+        return EMS_NOT_APPLICABLE_AUTHORITY_ABSENT
+
+    supplied = target_classification if isinstance(target_classification, dict) else {}
+    for field in when:
+        actual_state = supplied.get(field, CLASSIFICATION_UNKNOWN)
+        if actual_state not in _KNOWN_CLASSIFICATION_STATES:
+            return TARGET_CLASSIFICATION_UNKNOWN
+
+    return None
+
+
 def resolve_control_applicability(
     control_id: str,
     *,
@@ -227,16 +306,21 @@ def resolve_control_applicability(
     never as `CLASSIFICATION_KNOWN_FALSE`. That is EMS's own `unknown_is_not_false`, documented as
     EMS's rule rather than this module's preference.
 
-    Rule interpretation is kept deliberately small. A `null` `not_applicable_rule` refuses with
-    `EMS_NOT_APPLICABLE_RULE_ABSENT`. A non-null rule whose `rule_kind` is not
-    `RECOGNISED_NOT_APPLICABLE_RULE_KIND`, or that carries no non-empty `when` mapping, is out of
-    scope for this plan and handled by plan 22-02; for now it is refused the same way, reusing
-    `EMS_NOT_APPLICABLE_RULE_ABSENT` rather than declaring that sibling code before a leg of this
-    plan observes it. A recognised rule's `when` mapping names, for each prerequisite field, the
-    classification state that field must hold. If any named field is unknown or absent from
-    `target_classification`, the result refuses with `TARGET_CLASSIFICATION_UNKNOWN`. If every
-    named field is known and every one matches, the result is `RESOLVED_NOT_APPLICABLE`. If every
-    named field is known and at least one does not match, the result is `RESOLVED_APPLICABLE`.
+    The precedence walk from `EMS_SOURCE_DOCUMENT_UNREADABLE` onward is `applicability_refusal`
+    (D22-04): a document that failed to decode or parse refuses `EMS_SOURCE_DOCUMENT_UNREADABLE`;
+    a document with no matching control entry refuses `EMS_CONTROL_ENTRY_ABSENT`; a `null`
+    `not_applicable_rule` refuses `EMS_NOT_APPLICABLE_RULE_ABSENT`; a non-null rule this module
+    does not recognise -- any shape other than a mapping whose `rule_kind` is exactly
+    `RECOGNISED_NOT_APPLICABLE_RULE_KIND` and whose `when` is a non-empty mapping to one of
+    `EXPECTED_CLASSIFICATION_STATES` -- refuses `EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED`
+    rather than being interpreted by convention (D22-08's never-guess rule); a recognised rule with
+    a `null` `not_applicable_authority` refuses `EMS_NOT_APPLICABLE_AUTHORITY_ABSENT`, even when
+    the target classification would otherwise resolve it. A recognised rule's `when` mapping names,
+    for each prerequisite field, the classification state that field must hold. If any named field
+    is unknown or absent from `target_classification`, the result refuses with
+    `TARGET_CLASSIFICATION_UNKNOWN`. If every named field is known and every one matches, the
+    result is `RESOLVED_NOT_APPLICABLE`. If every named field is known and at least one does not
+    match, the result is `RESOLVED_APPLICABLE`.
 
     The terminal applicability for every refusal member of `RESOLUTION_CODES` is this module's own
     `APPLICABILITY_UNRESOLVED` constant, never a value read out of the EMS document -- so a
@@ -293,44 +377,30 @@ def resolve_control_applicability(
     entry = _matching_control_entry(document, control_id)
     unresolved_reason = entry.get("unresolved_reason") if entry is not None else None
     required_authority = entry.get("not_applicable_authority") if entry is not None else None
-    rule = entry.get("not_applicable_rule") if entry is not None else None
 
-    when = None
-    if isinstance(rule, dict) and rule.get("rule_kind") == RECOGNISED_NOT_APPLICABLE_RULE_KIND:
-        candidate_when = rule.get("when")
-        if isinstance(candidate_when, dict) and candidate_when:
-            when = candidate_when
-
-    if when is None:
+    code = applicability_refusal(
+        entry, document=document, target_classification=target_classification
+    )
+    if code is not None:
         return _resolution_record(
             control_id,
             applicability=APPLICABILITY_UNRESOLVED,
-            code=EMS_NOT_APPLICABLE_RULE_ABSENT,
+            code=code,
             citations=[citation],
             unresolved_reason=unresolved_reason,
             required_authority=required_authority,
         )
 
+    # `applicability_refusal` returned `None`: `entry` genuinely resolves. `when` was already
+    # validated there; re-deriving it here (rather than threading it back through the return
+    # value) is what keeps that function's contract a plain code-or-None, matching
+    # `profile_consumption_refusal`'s shape.
+    when = _recognised_rule_when(entry)  # type: ignore[arg-type]
     supplied = target_classification if isinstance(target_classification, dict) else {}
-    any_unknown = False
-    any_mismatch = False
-    for field, expected_state in when.items():
-        actual_state = supplied.get(field, CLASSIFICATION_UNKNOWN)
-        if actual_state not in _KNOWN_CLASSIFICATION_STATES:
-            any_unknown = True
-            break
-        if actual_state != expected_state:
-            any_mismatch = True
-
-    if any_unknown:
-        return _resolution_record(
-            control_id,
-            applicability=APPLICABILITY_UNRESOLVED,
-            code=TARGET_CLASSIFICATION_UNKNOWN,
-            citations=[citation],
-            unresolved_reason=unresolved_reason,
-            required_authority=required_authority,
-        )
+    any_mismatch = any(
+        supplied.get(field, CLASSIFICATION_UNKNOWN) != expected_state
+        for field, expected_state in when.items()
+    )
 
     if any_mismatch:
         return _resolution_record(

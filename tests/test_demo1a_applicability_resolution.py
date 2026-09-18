@@ -740,3 +740,307 @@ def test_no_classification_field_is_added_to_the_target_contract_schema() -> Non
     assert document["additionalProperties"] is False
     for field in _EMS_PREREQUISITE_FIELD_NAMES:
         assert field not in text
+
+
+# =================================================================================================
+# Plan 22-02 Task 2: the EMS-declared-semantics gate -- the three vocabulary blocks verified before
+# any control entry is interpreted, and the default-applicability refusal.
+# =================================================================================================
+
+_VALID_NOT_APPLICABLE_SEMANTICS: Final[dict[str, bool]] = {
+    "absence_of_evidence_is_not_not_applicable": True,
+    "requires_explicit_controlled_rule": True,
+    "unknown_is_not_not_applicable": True,
+}
+_VALID_CLASSIFICATION_VOCABULARY: Final[dict[str, object]] = {
+    "states": ["KNOWN_TRUE", "KNOWN_FALSE", "UNKNOWN"],
+    "unknown_is_not_false": True,
+    "unknown_is_not_not_applicable": True,
+}
+
+
+def _with(base: dict, **changes: object) -> dict:
+    """A shallow copy of `base` with each change applied; `_OMIT` deletes the key instead."""
+    copy = dict(base)
+    for key, value in changes.items():
+        if value is _OMIT:
+            copy.pop(key, None)
+        else:
+            copy[key] = value
+    return copy
+
+
+def _resolve_perturbed(
+    tmp_path: Path, *, entry: dict | None = None, **document_overrides: object
+) -> dict:
+    """Resolve `_SYN_CONTROL_ID` end to end, through a throwaway repository, against a document
+    that would otherwise reach `NOT_APPLICABLE` -- a resolving rule, a confirmed authority and a
+    fully known, matching target classification -- with exactly the supplied perturbation. A leg
+    that still sees `NOT_APPLICABLE` here has observed its check doing nothing."""
+    control = entry if entry is not None else _synthetic_control(when=_SYN_WHEN)
+    repo, commit = _throwaway_applicability_repository(
+        tmp_path, controls=[control], document_overrides=document_overrides
+    )
+    return r.resolve_control_applicability(
+        _SYN_CONTROL_ID,
+        ems_commit=commit,
+        ems_repository_root=repo,
+        target_classification=dict(_SYN_WHEN),
+    )
+
+
+def test_the_unperturbed_semantics_fixture_reaches_not_applicable(tmp_path: Path) -> None:
+    """The control for every leg below: with no perturbation at all, `_resolve_perturbed`'s
+    document genuinely resolves, so a refusal observed in a perturbed leg is caused by the
+    perturbation and nothing else."""
+    got = _resolve_perturbed(tmp_path)
+    assert got["code"] == r.RESOLVED_NOT_APPLICABLE
+    assert got["applicability"] == r.NOT_APPLICABLE
+
+
+@pytest.mark.parametrize(
+    "vocabulary",
+    [
+        pytest.param(_OMIT, id="absent"),
+        pytest.param(None, id="null"),
+        pytest.param(["APPLICABLE", "NOT_APPLICABLE"], id="unresolved_token_dropped"),
+        pytest.param(
+            ["NOT_APPLICABLE", "APPLICABLE", "APPLICABILITY_UNRESOLVED"], id="reordered"
+        ),
+        pytest.param(
+            ["APPLICABLE", "NOT_APPLICABLE", "APPLICABILITY_UNRESOLVED", "PARTIALLY_APPLICABLE"],
+            id="extra_token",
+        ),
+        pytest.param("APPLICABLE,NOT_APPLICABLE,APPLICABILITY_UNRESOLVED", id="string_not_list"),
+    ],
+)
+def test_an_unrecognised_applicability_vocabulary_refuses_before_any_entry_is_read(
+    tmp_path: Path, vocabulary: object
+) -> None:
+    got = _resolve_perturbed(tmp_path, applicability_vocabulary=vocabulary)
+    assert got["code"] == r.EMS_APPLICABILITY_VOCABULARY_UNRECOGNISED
+    assert got["applicability"] == r.APPLICABILITY_UNRESOLVED
+    (citation,) = got["applicability_rule_citations"]
+    assert citation["path"] == r.EMS_APPLICABILITY_AUTHORITY_PATH
+
+
+@pytest.mark.parametrize(
+    "semantics",
+    [
+        pytest.param(_OMIT, id="absent"),
+        pytest.param(None, id="null"),
+        pytest.param(
+            _with(_VALID_NOT_APPLICABLE_SEMANTICS, absence_of_evidence_is_not_not_applicable=False),
+            id="absence_of_evidence_flag_false",
+        ),
+        pytest.param(
+            _with(_VALID_NOT_APPLICABLE_SEMANTICS, requires_explicit_controlled_rule=False),
+            id="explicit_rule_flag_false",
+        ),
+        pytest.param(
+            _with(_VALID_NOT_APPLICABLE_SEMANTICS, unknown_is_not_not_applicable=False),
+            id="unknown_flag_false",
+        ),
+        pytest.param(
+            _with(_VALID_NOT_APPLICABLE_SEMANTICS, requires_explicit_controlled_rule=_OMIT),
+            id="explicit_rule_flag_absent",
+        ),
+        pytest.param(
+            _with(_VALID_NOT_APPLICABLE_SEMANTICS, requires_explicit_controlled_rule="true"),
+            id="flag_as_string",
+        ),
+        pytest.param(
+            _with(_VALID_NOT_APPLICABLE_SEMANTICS, requires_explicit_controlled_rule=1),
+            id="flag_as_integer",
+        ),
+        pytest.param(
+            _with(_VALID_NOT_APPLICABLE_SEMANTICS, requires_explicit_controlled_rule=None),
+            id="flag_as_null",
+        ),
+    ],
+)
+def test_unrecognised_not_applicable_semantics_refuse(tmp_path: Path, semantics: object) -> None:
+    """Including `classify_source`'s row-0 discipline: a string, an integer or `None` standing in
+    for one of EMS's boolean flags is unmeasured and refuses -- never coerced by truthiness."""
+    got = _resolve_perturbed(tmp_path, not_applicable_semantics=semantics)
+    assert got["code"] == r.EMS_NOT_APPLICABLE_SEMANTICS_UNRECOGNISED
+    assert got["applicability"] == r.APPLICABILITY_UNRESOLVED
+
+
+@pytest.mark.parametrize(
+    "vocabulary",
+    [
+        pytest.param(_OMIT, id="absent"),
+        pytest.param(None, id="null"),
+        pytest.param(
+            _with(_VALID_CLASSIFICATION_VOCABULARY, states=["KNOWN_TRUE", "KNOWN_FALSE"]),
+            id="unknown_state_dropped",
+        ),
+        pytest.param(
+            _with(_VALID_CLASSIFICATION_VOCABULARY, states=["TRUE", "FALSE", "UNKNOWN"]),
+            id="states_renamed",
+        ),
+        pytest.param(
+            _with(_VALID_CLASSIFICATION_VOCABULARY, unknown_is_not_false=False),
+            id="unknown_is_false",
+        ),
+        pytest.param(
+            _with(_VALID_CLASSIFICATION_VOCABULARY, unknown_is_not_not_applicable=False),
+            id="unknown_is_not_applicable",
+        ),
+        pytest.param(
+            _with(_VALID_CLASSIFICATION_VOCABULARY, unknown_is_not_false="true"),
+            id="flag_as_string",
+        ),
+        pytest.param(
+            _with(_VALID_CLASSIFICATION_VOCABULARY, unknown_is_not_false=1),
+            id="flag_as_integer",
+        ),
+        pytest.param(
+            _with(_VALID_CLASSIFICATION_VOCABULARY, states=_OMIT),
+            id="states_absent",
+        ),
+    ],
+)
+def test_an_unrecognised_classification_vocabulary_refuses(
+    tmp_path: Path, vocabulary: object
+) -> None:
+    got = _resolve_perturbed(tmp_path, classification_vocabulary=vocabulary)
+    assert got["code"] == r.EMS_CLASSIFICATION_VOCABULARY_UNRECOGNISED
+    assert got["applicability"] == r.APPLICABILITY_UNRESOLVED
+
+
+@pytest.mark.parametrize(
+    "default",
+    [
+        pytest.param("NOT_APPLICABLE", id="not_applicable_token"),
+        pytest.param("APPLICABLE", id="applicable_token"),
+        pytest.param(_OMIT, id="absent"),
+        pytest.param(None, id="null"),
+        pytest.param("applicability_unresolved", id="near_miss_case"),
+    ],
+)
+def test_a_control_default_other_than_unresolved_refuses(tmp_path: Path, default: object) -> None:
+    """T-22-16: a document cannot make a fall-through read as an answer. The entry otherwise
+    carries a resolving rule and a confirmed authority, and the target classification matches, so
+    only the declared default stands between this document and `NOT_APPLICABLE`."""
+    entry = _with(_synthetic_control(when=_SYN_WHEN), default_applicability_result=default)
+    got = _resolve_perturbed(tmp_path, entry=entry)
+    assert got["code"] == r.EMS_CONTROL_DEFAULT_APPLICABILITY_UNRECOGNISED
+    assert got["applicability"] == r.APPLICABILITY_UNRESOLVED
+
+
+def _load_bearing_pair(
+    monkeypatch: pytest.MonkeyPatch, predicate_name: str, *, entry: dict, document: dict
+) -> tuple[str | None, str | None]:
+    """The real `applicability_refusal` answer for `entry`/`document`, then the same call with the
+    named check predicate neutralised in memory (monkeypatched to always pass) -- never an edit to
+    a committed file (T-22-23). `raising=True` makes a renamed predicate fail loudly here instead
+    of silently neutralising nothing."""
+    real = r.applicability_refusal(
+        entry, document=document, target_classification=dict(_SYN_WHEN)
+    )
+    monkeypatch.setattr(r, predicate_name, lambda _value: True, raising=True)
+    neutralised = r.applicability_refusal(
+        entry, document=document, target_classification=dict(_SYN_WHEN)
+    )
+    return real, neutralised
+
+
+def test_the_applicability_vocabulary_check_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    entry = _synthetic_control(when=_SYN_WHEN)
+    document = _valid_document(controls=[entry])
+    document["applicability_vocabulary"] = ["APPLICABLE", "NOT_APPLICABLE"]
+    real, neutralised = _load_bearing_pair(
+        monkeypatch, "_applicability_vocabulary_recognised", entry=entry, document=document
+    )
+    assert real == r.EMS_APPLICABILITY_VOCABULARY_UNRECOGNISED
+    assert neutralised is None  # the wrong answer: the document resolves anyway
+
+
+def test_the_not_applicable_semantics_check_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    entry = _synthetic_control(when=_SYN_WHEN)
+    document = _valid_document(controls=[entry])
+    document["not_applicable_semantics"] = _with(
+        _VALID_NOT_APPLICABLE_SEMANTICS, unknown_is_not_not_applicable=False
+    )
+    real, neutralised = _load_bearing_pair(
+        monkeypatch, "_not_applicable_semantics_recognised", entry=entry, document=document
+    )
+    assert real == r.EMS_NOT_APPLICABLE_SEMANTICS_UNRECOGNISED
+    assert neutralised is None
+
+
+def test_the_classification_vocabulary_check_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    entry = _synthetic_control(when=_SYN_WHEN)
+    document = _valid_document(controls=[entry])
+    document["classification_vocabulary"] = _with(
+        _VALID_CLASSIFICATION_VOCABULARY, unknown_is_not_false=False
+    )
+    real, neutralised = _load_bearing_pair(
+        monkeypatch, "_classification_vocabulary_recognised", entry=entry, document=document
+    )
+    assert real == r.EMS_CLASSIFICATION_VOCABULARY_UNRECOGNISED
+    assert neutralised is None
+
+
+def test_the_control_default_applicability_check_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    entry = _with(_synthetic_control(when=_SYN_WHEN), default_applicability_result="NOT_APPLICABLE")
+    document = _valid_document(controls=[entry])
+    real, neutralised = _load_bearing_pair(
+        monkeypatch, "_control_default_applicability_recognised", entry=entry, document=document
+    )
+    assert real == r.EMS_CONTROL_DEFAULT_APPLICABILITY_UNRECOGNISED
+    assert neutralised is None
+
+
+def test_a_non_bool_flag_is_not_coerced_by_truthiness_is_load_bearing() -> None:
+    """The row-0 discipline's own load-bearing leg: a truthiness reading of the flag -- the check
+    this module deliberately does not use -- would accept `"true"` and `1` as `True`, while the
+    real check refuses both."""
+    for stand_in in ("true", 1):
+        semantics = _with(
+            _VALID_NOT_APPLICABLE_SEMANTICS, requires_explicit_controlled_rule=stand_in
+        )
+        truthiness_reading = all(bool(value) for value in semantics.values())
+        assert truthiness_reading is True
+        document = _valid_document(controls=[])
+        document["not_applicable_semantics"] = semantics
+        assert r.EMS_NOT_APPLICABLE_SEMANTICS_UNRECOGNISED in r.ems_semantics_problems(document)
+
+
+def test_the_semantics_problems_are_reported_in_tuple_order() -> None:
+    """`ems_semantics_problems` lists every tripped block in `RESOLUTION_CODES` order, so the first
+    member it returns is the one first-match-wins reports."""
+    document = {"controls": []}
+    problems = r.ems_semantics_problems(document)
+    assert problems == [
+        r.EMS_APPLICABILITY_VOCABULARY_UNRECOGNISED,
+        r.EMS_NOT_APPLICABLE_SEMANTICS_UNRECOGNISED,
+        r.EMS_CLASSIFICATION_VOCABULARY_UNRECOGNISED,
+    ]
+    assert problems == sorted(problems, key=r.RESOLUTION_CODES.index)
+    assert r.ems_semantics_problems(_valid_document(controls=[])) == []
+
+
+def test_the_real_pinned_document_passes_every_declared_semantics_check() -> None:
+    """T-22-15: the four checks above are written against the shape EMS actually has at the pin,
+    not a shape this repository imagined -- the real document trips none of them, and the
+    real-data answer for the first control is unchanged (D22-07)."""
+    blobs = reader.walk_blobs(r.CONFIRMED_EMS_PIN, repository_root=EMS_ROOT)
+    raw = reader.read_blob_bytes(
+        blobs[r.EMS_APPLICABILITY_AUTHORITY_PATH][1], repository_root=EMS_ROOT
+    )
+    document = json.loads(raw.decode("utf-8"))
+    assert r.ems_semantics_problems(document) == []
+    controls = document["controls"]
+    assert len(controls) == 80
+    assert all(r._control_default_applicability_recognised(entry) for entry in controls)

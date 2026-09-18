@@ -97,19 +97,53 @@ _KNOWN_CLASSIFICATION_STATES: Final[frozenset[str]] = frozenset(
 # convention -- see `resolve_control_applicability`'s rule-interpretation branch below.
 RECOGNISED_NOT_APPLICABLE_RULE_KIND: Final[str] = "HAYES_HYPOTHETICAL_CLASSIFICATION_MATCH_V1"
 
-# This plan's resolution/refusal codes, in first-match-wins precedence order (D22-04). The reader
-# works outward in: can this source be trusted (EMS_SOURCE_REFUSED_AS_AUTHORITY), can it be read at
-# all (EMS_SOURCE_DOCUMENT_UNREADABLE), is this control in it (EMS_CONTROL_ENTRY_ABSENT), is there
-# a rule (EMS_NOT_APPLICABLE_RULE_ABSENT), is the rule one this module recognises
+# EMS's own `not_applicable_semantics` block, as measured at the confirmed pin on 2026-09-18:
+# exactly these three flags, each exactly the boolean `True`.
+EXPECTED_NOT_APPLICABLE_SEMANTICS_FLAGS: Final[tuple[str, ...]] = (
+    "absence_of_evidence_is_not_not_applicable",
+    "requires_explicit_controlled_rule",
+    "unknown_is_not_not_applicable",
+)
+
+# The two boolean flags EMS's own `classification_vocabulary` block declares alongside its
+# `states`, as measured at the confirmed pin on 2026-09-18; each must be exactly `True`.
+EXPECTED_CLASSIFICATION_VOCABULARY_FLAGS: Final[tuple[str, ...]] = (
+    "unknown_is_not_false",
+    "unknown_is_not_not_applicable",
+)
+
+# This plan's resolution/refusal codes, in first-match-wins precedence order (D22-04). Order is
+# load-bearing: a document failing more than one check is reported for the first this tuple names.
+# The reader works outward in: can this source be trusted (EMS_SOURCE_REFUSED_AS_AUTHORITY), can it
+# be read at all (EMS_SOURCE_DOCUMENT_UNREADABLE), does it still declare the semantics this module
+# was built against -- its applicability vocabulary (EMS_APPLICABILITY_VOCABULARY_UNRECOGNISED), its
+# not-applicable semantics (EMS_NOT_APPLICABLE_SEMANTICS_UNRECOGNISED) and its classification
+# vocabulary (EMS_CLASSIFICATION_VOCABULARY_UNRECOGNISED), checked before any control entry is
+# interpreted because every later check reads an entry through them -- is this control in it
+# (EMS_CONTROL_ENTRY_ABSENT), does the entry declare the unresolved default EMS's own semantics
+# require (EMS_CONTROL_DEFAULT_APPLICABILITY_UNRECOGNISED), is there a rule
+# (EMS_NOT_APPLICABLE_RULE_ABSENT), is the rule one this module recognises
 # (EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED), is there authority to apply it
-# (EMS_NOT_APPLICABLE_AUTHORITY_ABSENT) -- so a document failing several checks at once is reported
-# for the most fundamental failure rather than the most specific. Plan 22-02 Task 2 inserts three
-# more members between the first two (the EMS-declared-semantics gate) and one more immediately
-# after the third (the default-applicability refusal); no member is declared before a leg of this
-# plan observes it.
+# (EMS_NOT_APPLICABLE_AUTHORITY_ABSENT), is every fact the rule names known about the target
+# (TARGET_CLASSIFICATION_UNKNOWN) -- so a document failing several checks at once is reported for
+# the most fundamental failure rather than the most specific. The eleven refusal members all carry
+# the terminal `APPLICABILITY_UNRESOLVED`; only the last two members resolve. No member is declared
+# that no named leg in `tests/test_demo1a_applicability_resolution.py` observes firing.
 EMS_SOURCE_REFUSED_AS_AUTHORITY: Final[str] = "EMS_SOURCE_REFUSED_AS_AUTHORITY"
 EMS_SOURCE_DOCUMENT_UNREADABLE: Final[str] = "EMS_SOURCE_DOCUMENT_UNREADABLE"
+EMS_APPLICABILITY_VOCABULARY_UNRECOGNISED: Final[str] = (
+    "EMS_APPLICABILITY_VOCABULARY_UNRECOGNISED"
+)
+EMS_NOT_APPLICABLE_SEMANTICS_UNRECOGNISED: Final[str] = (
+    "EMS_NOT_APPLICABLE_SEMANTICS_UNRECOGNISED"
+)
+EMS_CLASSIFICATION_VOCABULARY_UNRECOGNISED: Final[str] = (
+    "EMS_CLASSIFICATION_VOCABULARY_UNRECOGNISED"
+)
 EMS_CONTROL_ENTRY_ABSENT: Final[str] = "EMS_CONTROL_ENTRY_ABSENT"
+EMS_CONTROL_DEFAULT_APPLICABILITY_UNRECOGNISED: Final[str] = (
+    "EMS_CONTROL_DEFAULT_APPLICABILITY_UNRECOGNISED"
+)
 EMS_NOT_APPLICABLE_RULE_ABSENT: Final[str] = "EMS_NOT_APPLICABLE_RULE_ABSENT"
 EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED: Final[str] = (
     "EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED"
@@ -121,7 +155,11 @@ RESOLVED_APPLICABLE: Final[str] = "RESOLVED_APPLICABLE"
 RESOLUTION_CODES: Final[tuple[str, ...]] = (
     EMS_SOURCE_REFUSED_AS_AUTHORITY,
     EMS_SOURCE_DOCUMENT_UNREADABLE,
+    EMS_APPLICABILITY_VOCABULARY_UNRECOGNISED,
+    EMS_NOT_APPLICABLE_SEMANTICS_UNRECOGNISED,
+    EMS_CLASSIFICATION_VOCABULARY_UNRECOGNISED,
     EMS_CONTROL_ENTRY_ABSENT,
+    EMS_CONTROL_DEFAULT_APPLICABILITY_UNRECOGNISED,
     EMS_NOT_APPLICABLE_RULE_ABSENT,
     EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED,
     EMS_NOT_APPLICABLE_AUTHORITY_ABSENT,
@@ -243,6 +281,91 @@ def _recognised_rule_when(entry: dict) -> dict[str, str] | None:
     return when
 
 
+def _is_exactly_true(value: object) -> bool:
+    """`True` only for the boolean `True` itself. A string, an integer or `None` standing in for
+    one of EMS's declared boolean flags is unmeasured and fails, never coerced by Python's own
+    truthiness rules -- the discipline of `demo0_source_classifier.classify_source`'s row 0, which
+    treats any of its six facts that is not exactly a `bool` as a read failure rather than a
+    guess."""
+    return type(value) is bool and value is True
+
+
+def _applicability_vocabulary_recognised(document: object) -> bool:
+    """The document's own top-level `applicability_vocabulary` is exactly
+    `EXPECTED_APPLICABILITY_VOCABULARY`, as a list, in that order."""
+    if not isinstance(document, dict):
+        return False
+    vocabulary = document.get("applicability_vocabulary")
+    return isinstance(vocabulary, list) and vocabulary == list(EXPECTED_APPLICABILITY_VOCABULARY)
+
+
+def _not_applicable_semantics_recognised(document: object) -> bool:
+    """The document's own `not_applicable_semantics` is a mapping of exactly
+    `EXPECTED_NOT_APPLICABLE_SEMANTICS_FLAGS`, each exactly the boolean `True`."""
+    if not isinstance(document, dict):
+        return False
+    semantics = document.get("not_applicable_semantics")
+    if not isinstance(semantics, dict):
+        return False
+    if set(semantics) != set(EXPECTED_NOT_APPLICABLE_SEMANTICS_FLAGS):
+        return False
+    return all(
+        _is_exactly_true(semantics[flag]) for flag in EXPECTED_NOT_APPLICABLE_SEMANTICS_FLAGS
+    )
+
+
+def _classification_vocabulary_recognised(document: object) -> bool:
+    """The document's own `classification_vocabulary` is a mapping whose `states` are exactly
+    `EXPECTED_CLASSIFICATION_STATES`, as a list, in that order, and whose
+    `EXPECTED_CLASSIFICATION_VOCABULARY_FLAGS` are each exactly the boolean `True`. Its `fields`
+    list is deliberately not interpreted here: a recognised rule's `when` mapping names the fields
+    it reads, and this module adds no second channel for classification facts (D22-07)."""
+    if not isinstance(document, dict):
+        return False
+    vocabulary = document.get("classification_vocabulary")
+    if not isinstance(vocabulary, dict):
+        return False
+    states = vocabulary.get("states")
+    if not isinstance(states, list) or states != list(EXPECTED_CLASSIFICATION_STATES):
+        return False
+    return all(
+        _is_exactly_true(vocabulary.get(flag)) for flag in EXPECTED_CLASSIFICATION_VOCABULARY_FLAGS
+    )
+
+
+def _control_default_applicability_recognised(entry: object) -> bool:
+    """A control entry's `default_applicability_result` is exactly `APPLICABILITY_UNRESOLVED`."""
+    if not isinstance(entry, dict):
+        return False
+    default = entry.get("default_applicability_result")
+    return isinstance(default, str) and default == APPLICABILITY_UNRESOLVED
+
+
+def ems_semantics_problems(document: object) -> list[str]:
+    """The refusal codes the document's own three declared semantics blocks trip, in
+    `RESOLUTION_CODES` order -- an empty list when all three are exactly what this module was built
+    against. Pure, and consulted by `applicability_refusal` before any control entry is looked up.
+
+    **These three blocks are declared by the EMS data, not by EMS's own JSON Schema.** At the
+    confirmed pin, `schemas/archive_assessment_applicability_authority.schema.json` constrains
+    none of `applicability_vocabulary`, `not_applicable_semantics` or `classification_vocabulary`,
+    and sets no `additionalProperties` anywhere, so a future EMS commit could change or drop any of
+    them without any schema change at all. Verifying them here at read time is what turns that
+    from a silent change in what this resolver means into a named refusal:
+    `EMS_APPLICABILITY_VOCABULARY_UNRECOGNISED`, `EMS_NOT_APPLICABLE_SEMANTICS_UNRECOGNISED` or
+    `EMS_CLASSIFICATION_VOCABULARY_UNRECOGNISED`. Where EMS declares a boolean flag, only the
+    boolean `True` itself is accepted -- `classify_source`'s row-0 discipline (see
+    `_is_exactly_true`)."""
+    problems: list[str] = []
+    if not _applicability_vocabulary_recognised(document):
+        problems.append(EMS_APPLICABILITY_VOCABULARY_UNRECOGNISED)
+    if not _not_applicable_semantics_recognised(document):
+        problems.append(EMS_NOT_APPLICABLE_SEMANTICS_UNRECOGNISED)
+    if not _classification_vocabulary_recognised(document):
+        problems.append(EMS_CLASSIFICATION_VOCABULARY_UNRECOGNISED)
+    return problems
+
+
 def applicability_refusal(
     entry: dict | None, *, document: object, target_classification: dict[str, str] | None
 ) -> str | None:
@@ -257,12 +380,30 @@ def applicability_refusal(
 
     Kept pure and free of any git or file read, so a load-bearing leg can neutralise one check in
     an in-memory copy without ever touching a committed file (T-22-23).
+
+    `ems_semantics_problems` is consulted after the unreadable-document check and before the
+    entry-absent check, so no control entry is ever interpreted through semantics the document no
+    longer declares. **The default-applicability refusal** follows the entry-absent check: an
+    entry resolves past it only when its `default_applicability_result` is exactly
+    `APPLICABILITY_UNRESOLVED`; any other value -- including EMS's own `NOT_APPLICABLE` and
+    `APPLICABLE` tokens, `null`, or absence -- refuses
+    `EMS_CONTROL_DEFAULT_APPLICABILITY_UNRECOGNISED`. The reason is EMS's own:
+    `not_applicable_semantics.requires_explicit_controlled_rule` is `true`, so a not-applicable
+    outcome must come from an explicit rule and never from a declared default. That is the
+    structural reason APPLIC-02 holds even against a document declaring something else.
     """
     if document is None:
         return EMS_SOURCE_DOCUMENT_UNREADABLE
 
+    semantics_problems = ems_semantics_problems(document)
+    if semantics_problems:
+        return semantics_problems[0]
+
     if entry is None:
         return EMS_CONTROL_ENTRY_ABSENT
+
+    if not _control_default_applicability_recognised(entry):
+        return EMS_CONTROL_DEFAULT_APPLICABILITY_UNRECOGNISED
 
     rule = entry.get("not_applicable_rule")
     if rule is None:
@@ -308,9 +449,12 @@ def resolve_control_applicability(
 
     The precedence walk from `EMS_SOURCE_DOCUMENT_UNREADABLE` onward is `applicability_refusal`
     (D22-04): a document that failed to decode or parse refuses `EMS_SOURCE_DOCUMENT_UNREADABLE`;
-    a document with no matching control entry refuses `EMS_CONTROL_ENTRY_ABSENT`; a `null`
-    `not_applicable_rule` refuses `EMS_NOT_APPLICABLE_RULE_ABSENT`; a non-null rule this module
-    does not recognise -- any shape other than a mapping whose `rule_kind` is exactly
+    a document whose own declared semantics blocks are not the ones this module was built against
+    refuses with the first code `ems_semantics_problems` reports; a document with no matching
+    control entry refuses `EMS_CONTROL_ENTRY_ABSENT`; an entry whose declared default is anything
+    but `APPLICABILITY_UNRESOLVED` refuses `EMS_CONTROL_DEFAULT_APPLICABILITY_UNRECOGNISED`; a
+    `null` `not_applicable_rule` refuses `EMS_NOT_APPLICABLE_RULE_ABSENT`; a non-null rule this
+    module does not recognise -- any shape other than a mapping whose `rule_kind` is exactly
     `RECOGNISED_NOT_APPLICABLE_RULE_KIND` and whose `when` is a non-empty mapping to one of
     `EXPECTED_CLASSIFICATION_STATES` -- refuses `EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED`
     rather than being interpreted by convention (D22-08's never-guess rule); a recognised rule with

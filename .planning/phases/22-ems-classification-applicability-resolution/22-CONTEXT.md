@@ -213,3 +213,29 @@ hypothetical rule supports them. "Always unresolved" must be a measured outcome 
 data, never a constant the resolver could return without reading anything. Mutation controls on
 copied real data were offered and not selected; a plan may not silently substitute them for the
 synthetic fixture.
+
+## Correction to D22-05's cited basis, measured 2026-09-18
+
+**The decision stands; one fact cited in support of it was wrong, and the wrong text is left above
+rather than silently rewritten.**
+
+D22-05 above states that "the nearest origin/main analogue,
+`schemas/effective_applicability_snapshot.schema.json`, was judged `reference-only` in Phase 20."
+That is false. Measured from `docs/demo1a/DEMO_1A_ORIGIN_MAIN_RECONCILIATION.json` by the
+orchestrator, reading `rows[].outcome.final_state`:
+
+- `schemas/effective_applicability_snapshot.schema.json` — `final_state` **adapt**
+  (`technical_state` adapt). It is one of the 41 adapt rows, and it appears in
+  `21-DECISION-RECORD.md` § D6's own adapt table.
+- `schemas/classification_snapshot.schema.json` — `final_state` **reference-only**. That is the
+  reference-only row in this family, and the one the original sentence should have named.
+
+The error was the orchestrator's, introduced when writing D22-05, and was caught by the Phase 22
+planner re-reading Phase 20's own table rather than trusting this document. The decision itself is
+unchanged and rests on the two grounds that do hold: the row's Phase 21 disposition reasons that
+DEMO-1A's applicability resolution is Phase 22's own work, and the schema's payload field is named
+with a banned discovery token, so drawing on it would trip the component-discovery sweep.
+
+The scope note in D22-05 also stands unchanged and is the more important half: D6 was asked about
+the contracts, extending it to this phase's implementation would widen a developer ruling past the
+question that was put, and this remains the orchestrator's own decision rather than D6's reach.

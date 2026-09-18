@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import ast
 import collections
+import copy
 import itertools
 import json
 import re
@@ -1470,3 +1471,104 @@ def test_the_sweep_walks_the_tree_once_and_reads_the_blob_once(
     records = r.resolve_every_control(ems_commit=r.CONFIRMED_EMS_PIN, ems_repository_root=EMS_ROOT)
     assert len(records) == 80
     assert calls == {"walk_blobs": 1, "read_blob_bytes": 1}
+
+
+# =================================================================================================
+# Plan 22-03 Task 2: citations -- the shipped three-key shape, the non-empty rule, D22-06's
+# planted-removal leg, and the blob re-resolved by an independent tree walk.
+# =================================================================================================
+
+_EXPECTED_CITATION_KEYS: Final[frozenset[str]] = frozenset({"ems_commit", "path", "blob"})
+
+
+def test_every_real_resolution_carries_exactly_one_citation_naming_the_read_blob(
+    real_sweep: tuple[dict, ...],
+) -> None:
+    """APPLIC-03, D22-06: each of the eighty records carries exactly one citation, with exactly the
+    three keys D21-02 fixed and no `role`, naming the measured commit, path and blob."""
+    assert len(real_sweep) == 80
+    for record in real_sweep:
+        (citation,) = record["applicability_rule_citations"]
+        assert set(citation) == _EXPECTED_CITATION_KEYS
+        assert "role" not in citation
+        assert citation == {
+            "ems_commit": r.CONFIRMED_EMS_PIN,
+            "path": r.EMS_APPLICABILITY_AUTHORITY_PATH,
+            "blob": _REAL_ENTRY_BLOB,
+        }
+
+
+def test_every_citation_validates_against_the_shipped_definition(
+    real_sweep: tuple[dict, ...],
+) -> None:
+    """T-22-28: every citation validates against the shipped `$defs.applicability_rule_citation`
+    with zero errors. The number of citations checked is asserted to be eighty, so a sweep that
+    validated none cannot pass."""
+    citations = [
+        citation for record in real_sweep for citation in record["applicability_rule_citations"]
+    ]
+    assert len(citations) == 80
+    errors = [
+        error
+        for citation in citations
+        for error in definition_errors(
+            CONTRACT_DEFS_SCHEMA_NAME, "applicability_rule_citation", citation
+        )
+    ]
+    assert errors == []
+
+
+def test_the_citation_blob_is_confirmed_by_an_independent_tree_walk(
+    real_sweep: tuple[dict, ...],
+) -> None:
+    """T-22-28: each cited blob equals the blob id a fresh `walk_blobs` of the cited commit
+    resolves for the cited path -- never read back out of the record being checked. The fresh
+    walks are memoised per commit in this test only, and each distinct commit is walked afresh."""
+    fresh_walks: dict[str, dict[str, tuple[str, str]]] = {}
+    checked = 0
+    for record in real_sweep:
+        for citation in record["applicability_rule_citations"]:
+            commit = citation["ems_commit"]
+            if commit not in fresh_walks:
+                fresh_walks[commit] = reader.walk_blobs(commit, repository_root=EMS_ROOT)
+            _mode, independent_blob = fresh_walks[commit][citation["path"]]
+            assert citation["blob"] == independent_blob, record["control_id"]
+            checked += 1
+    assert checked == 80
+
+
+def test_a_resolution_with_its_citation_removed_is_reported_uncited(
+    real_sweep: tuple[dict, ...],
+) -> None:
+    """D22-06's planted-removal leg: the real sweep reports nothing uncited; a deep copy with one
+    record's citation stripped reports exactly that record."""
+    assert r.uncited_resolutions(real_sweep) == ()
+    planted = copy.deepcopy(real_sweep)
+    planted[17]["applicability_rule_citations"] = []
+    reported = r.uncited_resolutions(planted)
+    assert [record["control_id"] for record in reported] == ["EMS-CTRL-018"]
+    assert real_sweep[17]["applicability_rule_citations"] != []
+
+
+def test_the_uncited_check_does_not_report_a_source_that_was_never_read(tmp_path: Path) -> None:
+    """A resolution refused before admission read nothing, carries zero citations, and is not
+    reported: an unread source is correctly uncited, not a defect. The sweep over the same
+    refused source has no population to enumerate."""
+    repo, commit = _throwaway_empty_repository(tmp_path, name="never-read")
+    refused = r.resolve_control_applicability(
+        "EMS-CTRL-001", ems_commit=commit, ems_repository_root=repo
+    )
+    assert refused["code"] == r.EMS_SOURCE_REFUSED_AS_AUTHORITY
+    assert refused["applicability_rule_citations"] == []
+    assert r.uncited_resolutions([refused]) == ()
+    assert r.resolve_every_control(ems_commit=commit, ems_repository_root=repo) == ()
+
+
+def test_the_uncited_partition_is_derived_from_the_declared_code_tuple() -> None:
+    """T-22-29: the read and unread partitions are disjoint and together equal
+    `set(RESOLUTION_CODES)`, so a code added later cannot fall outside both halves."""
+    read, unread = r.SOURCE_READ_CODES, r.SOURCE_UNREAD_CODES
+    assert read and unread
+    assert not read & unread
+    assert read | unread == set(r.RESOLUTION_CODES)
+    assert unread == {r.EMS_SOURCE_REFUSED_AS_AUTHORITY}

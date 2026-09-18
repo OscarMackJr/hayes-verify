@@ -50,6 +50,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Final
 
@@ -167,6 +168,14 @@ RESOLUTION_CODES: Final[tuple[str, ...]] = (
     RESOLVED_NOT_APPLICABLE,
     RESOLVED_APPLICABLE,
 )
+
+# The cited/uncited partition `uncited_resolutions` checks against (D22-06). Only the unread half
+# is named: the member decided before the source is admitted, when nothing has been read. The read
+# half is derived from `RESOLUTION_CODES` rather than written out a second time, so a member added
+# to the tuple later falls into the half that must cite, never outside both
+# (`::test_the_uncited_partition_is_derived_from_the_declared_code_tuple`).
+SOURCE_UNREAD_CODES: Final[frozenset[str]] = frozenset({EMS_SOURCE_REFUSED_AS_AUTHORITY})
+SOURCE_READ_CODES: Final[frozenset[str]] = frozenset(RESOLUTION_CODES) - SOURCE_UNREAD_CODES
 
 # Every declared capability control of this module paired with the test that gates it, so a
 # control named in a docstring and wired nowhere fails a test instead of surviving a review
@@ -558,6 +567,34 @@ def resolve_every_control(
         )
         for entry in controls
     )
+
+
+def uncited_resolutions(records: Iterable[object]) -> tuple[object, ...]:
+    """Every record that read an admitted source and yet carries no citation (D22-06, APPLIC-03).
+    Returns an empty tuple when there is none. A pure function over records that are already
+    built: it performs no git read.
+
+    A record whose `code` is in `SOURCE_UNREAD_CODES` was refused before its source was admitted,
+    so nothing was read. It correctly carries no citation and is never reported. Every other
+    record must carry at least one citation: a code in `SOURCE_READ_CODES`, and also a code this
+    module does not declare, which is treated as read and so fails closed. A non-mapping record is
+    reported too. A non-list citation field, or an empty one, counts as uncited.
+
+    **This builds to D22-06's broader reading: cite whenever a source was actually read, whatever
+    the terminal state.** The shipped package schema's `control_result` requires
+    `applicability_rule_citations` to have `minItems: 1` only for a `NOT_APPLICABLE` outcome. This
+    rule is a strict superset of that one, so nothing already shipped is invalidated by it."""
+    uncited: list[object] = []
+    for record in records:
+        if not isinstance(record, dict):
+            uncited.append(record)
+            continue
+        if record.get("code") in SOURCE_UNREAD_CODES:
+            continue
+        citations = record.get("applicability_rule_citations")
+        if not isinstance(citations, list) or not citations:
+            uncited.append(record)
+    return tuple(uncited)
 
 
 def _require_resolvable_pin(*, ems_commit: str, ems_repository_root: Path) -> None:

@@ -22,6 +22,7 @@ actuals:
   tokens: 11234
   tasks: 2
   commits: 2
+  plan_head_before: 317a7d18450a231dcb7df1a580bdcc1d4e2fcd19
 
 # Tech tracking
 tech-stack:

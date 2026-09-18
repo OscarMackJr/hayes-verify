@@ -135,9 +135,16 @@ def _commit_files_in_throwaway(
 
 
 def _build_ruling_repo(
-    tmp_path: Path, *, record_text: str, name: str = "throwaway"
+    tmp_path: Path, *, record_text: str, name: str = "throwaway", reference: bool = True
 ) -> tuple[Path, str]:
-    """A throwaway repository carrying `record_text` at `_RULING_RECORD_PATH` in one commit."""
+    """A throwaway repository carrying `record_text` at `_RULING_RECORD_PATH` in one commit.
+
+    `reference` defaults to `True` (CR-02): when true, `refs/heads/main` is pointed at the commit
+    and `HEAD` is made to follow it through `_throwaway_git`, so every existing caller of this
+    helper -- none of which passes `reference` explicitly -- now genuinely creates a ref, where
+    before this fix none did. `reference=False` is for a caller that specifically wants an
+    unreferenced (dangling) commit; this module's own dangling controls use
+    `_build_dangling_ruling_repo` instead, which needs two distinct commits."""
     repo = _init_throwaway(tmp_path, name)
     commit = _commit_files_in_throwaway(
         repo,
@@ -145,7 +152,41 @@ def _build_ruling_repo(
         tmp_path=tmp_path,
         message="add ruling record",
     )
+    if reference:
+        _throwaway_git(repo, "symbolic-ref", "HEAD", "refs/heads/main", tmp_path=tmp_path)
+        _throwaway_git(
+            repo, "update-ref", "-m", "commit: add ruling record", "HEAD", commit,
+            tmp_path=tmp_path,
+        )
     return repo, commit
+
+
+def _build_dangling_ruling_repo(
+    tmp_path: Path, *, record_text: str
+) -> tuple[Path, str, str]:
+    """A throwaway repository carrying a referenced base commit and a second, parentless,
+    unreferenced commit carrying `record_text` at `_RULING_RECORD_PATH` (CR-02). Returns `(repo,
+    dangling_commit, head_commit)`: `head_commit` is the referenced base, `dangling_commit` is
+    attached to nothing -- built with `hash-object`, `mktree` and `commit-tree` exactly as
+    `21-REVIEW.md` CR-02 reproduces, and never given a ref."""
+    repo = _init_throwaway(tmp_path, "throwaway")
+    head_commit = _commit_files_in_throwaway(
+        repo,
+        {"README.md": "an unrelated base commit\n"},
+        tmp_path=tmp_path,
+        message="base commit",
+    )
+    _throwaway_git(repo, "symbolic-ref", "HEAD", "refs/heads/main", tmp_path=tmp_path)
+    _throwaway_git(
+        repo, "update-ref", "-m", "commit: base", "HEAD", head_commit, tmp_path=tmp_path
+    )
+    dangling_commit = _commit_files_in_throwaway(
+        repo,
+        {_RULING_RECORD_PATH: record_text},
+        tmp_path=tmp_path,
+        message="add ruling record, never referenced",
+    )
+    return repo, dangling_commit, head_commit
 
 
 # ---------------------------------------------------------------------------------------------
@@ -156,7 +197,12 @@ def _build_ruling_repo(
 def test_a_profile_without_an_approval_block_is_refused() -> None:
     document = _valid()
     del document["approval"]
-    refusal = g.profile_consumption_refusal(document, repository_root=REPO_ROOT)
+    # `reachable_from` is never resolved on this path -- the approval-block check returns before
+    # any git call is made, so `_VALID_COMMIT` (never a real commit) is safe here and at every
+    # other early-refusal call site below.
+    refusal = g.profile_consumption_refusal(
+        document, repository_root=REPO_ROOT, reachable_from=_VALID_COMMIT
+    )
     assert refusal == "PROFILE_APPROVAL_ABSENT"
 
 
@@ -172,7 +218,9 @@ def test_a_profile_without_an_approval_block_is_refused() -> None:
 def test_a_malformed_approval_block_is_refused(approval: object) -> None:
     document = _valid()
     document["approval"] = approval
-    refusal = g.profile_consumption_refusal(document, repository_root=REPO_ROOT)
+    refusal = g.profile_consumption_refusal(
+        document, repository_root=REPO_ROOT, reachable_from=_VALID_COMMIT
+    )
     assert refusal == "PROFILE_APPROVAL_MALFORMED"
 
 
@@ -188,7 +236,9 @@ def test_a_fixture_approval_marker_is_never_accepted_as_developer_approval(
     repo, commit = _build_ruling_repo(tmp_path, record_text=_RULED_RECORD_TEXT)
 
     fixture_document = _valid()
-    refusal_fixture = g.profile_consumption_refusal(fixture_document, repository_root=repo)
+    refusal_fixture = g.profile_consumption_refusal(
+        fixture_document, repository_root=repo, reachable_from=commit
+    )
     assert refusal_fixture == "PROFILE_APPROVAL_IS_FIXTURE_MARKER"
 
     fixture_plus_ruling = _valid()
@@ -196,7 +246,9 @@ def test_a_fixture_approval_marker_is_never_accepted_as_developer_approval(
         "path": _RULING_RECORD_PATH,
         "commit": commit,
     }
-    refusal_plus = g.profile_consumption_refusal(fixture_plus_ruling, repository_root=repo)
+    refusal_plus = g.profile_consumption_refusal(
+        fixture_plus_ruling, repository_root=repo, reachable_from=commit
+    )
     assert refusal_plus == "PROFILE_APPROVAL_MALFORMED"
 
     assert refusal_fixture is not None
@@ -211,14 +263,18 @@ def test_a_fixture_approval_marker_is_never_accepted_as_developer_approval(
 def test_a_profile_failing_its_schema_elsewhere_is_refused() -> None:
     document = _developer_ruling_profile(commit=_VALID_COMMIT, path=_RULING_RECORD_PATH)
     document["ems_pin"]["ems_commit"] = "62a8955"
-    refusal = g.profile_consumption_refusal(document, repository_root=REPO_ROOT)
+    refusal = g.profile_consumption_refusal(
+        document, repository_root=REPO_ROOT, reachable_from=_VALID_COMMIT
+    )
     assert refusal == "PROFILE_SCHEMA_INVALID"
 
 
 def test_a_semantically_invalid_profile_is_refused() -> None:
     document = _developer_ruling_profile(commit=_VALID_COMMIT, path=_RULING_RECORD_PATH)
     document["controls"][0]["evidence_source_classes"] = ["UNDECLARED_CLASS_TOKEN"]
-    refusal = g.profile_consumption_refusal(document, repository_root=REPO_ROOT)
+    refusal = g.profile_consumption_refusal(
+        document, repository_root=REPO_ROOT, reachable_from=_VALID_COMMIT
+    )
     assert refusal == "PROFILE_SEMANTICALLY_INVALID"
 
 
@@ -227,7 +283,13 @@ def test_a_semantically_invalid_profile_is_refused() -> None:
 # ---------------------------------------------------------------------------------------------
 
 
-def test_an_approval_citing_a_path_absent_at_its_commit_is_refused(tmp_path: Path) -> None:
+def test_a_reachable_commit_missing_the_cited_path_still_reports_the_older_code(
+    tmp_path: Path,
+) -> None:
+    """The updated form of the pre-existing `..._is_refused` test of the same shape: the cited
+    commit is now referenced (CR-02 requires the new check to run and pass before this one is
+    reached), and the older, weaker refusal still fires for the case it owns -- proof that the new
+    reachability check does not swallow it."""
     repo = _init_throwaway(tmp_path, "throwaway")
     commit = _commit_files_in_throwaway(
         repo,
@@ -235,39 +297,52 @@ def test_an_approval_citing_a_path_absent_at_its_commit_is_refused(tmp_path: Pat
         tmp_path=tmp_path,
         message="unrelated commit",
     )
+    _throwaway_git(repo, "symbolic-ref", "HEAD", "refs/heads/main", tmp_path=tmp_path)
+    _throwaway_git(
+        repo, "update-ref", "-m", "commit: unrelated commit", "HEAD", commit, tmp_path=tmp_path
+    )
     document = _developer_ruling_profile(commit=commit, path=_RULING_RECORD_PATH)
-    refusal = g.profile_consumption_refusal(document, repository_root=repo)
+    refusal = g.profile_consumption_refusal(
+        document, repository_root=repo, reachable_from=commit
+    )
     assert refusal == "PROFILE_APPROVAL_RECORD_NOT_AT_CITED_COMMIT"
 
 
 def test_an_approval_citing_a_commit_absent_from_the_repository_is_refused(
     tmp_path: Path,
 ) -> None:
-    repo, _committed = _build_ruling_repo(tmp_path, record_text=_RULED_RECORD_TEXT)
+    """Deliberate change (CR-02): this test previously expected
+    `PROFILE_APPROVAL_RECORD_NOT_AT_CITED_COMMIT` here. A commit that does not exist in the object
+    database at all is certainly not reachable, and the new, stronger reason is the one the
+    precedence order is designed to report for it -- reporting the weaker, path-shaped reason for a
+    commit that is not even present would tell a reader the wrong thing about what went wrong."""
+    repo, committed = _build_ruling_repo(tmp_path, record_text=_RULED_RECORD_TEXT)
     absent_commit = "f" * 40
     document = _developer_ruling_profile(commit=absent_commit, path=_RULING_RECORD_PATH)
-    refusal = g.profile_consumption_refusal(document, repository_root=repo)
-    assert refusal == "PROFILE_APPROVAL_RECORD_NOT_AT_CITED_COMMIT"
+    refusal = g.profile_consumption_refusal(
+        document, repository_root=repo, reachable_from=committed
+    )
+    assert refusal == "PROFILE_APPROVAL_RECORD_COMMIT_UNREACHABLE"
 
 
 def test_an_approval_citing_an_unruled_record_is_refused(tmp_path: Path) -> None:
     repo, commit = _build_ruling_repo(tmp_path, record_text=_UNRULED_RECORD_TEXT)
     document = _developer_ruling_profile(commit=commit, path=_RULING_RECORD_PATH)
-    refusal = g.profile_consumption_refusal(document, repository_root=repo)
+    refusal = g.profile_consumption_refusal(document, repository_root=repo, reachable_from=commit)
     assert refusal == "PROFILE_APPROVAL_RECORD_NOT_RULED"
 
 
 def test_an_approval_citing_a_record_with_no_ruling_section_is_refused(tmp_path: Path) -> None:
     repo, commit = _build_ruling_repo(tmp_path, record_text=_NO_SECTION_TEXT)
     document = _developer_ruling_profile(commit=commit, path=_RULING_RECORD_PATH)
-    refusal = g.profile_consumption_refusal(document, repository_root=repo)
+    refusal = g.profile_consumption_refusal(document, repository_root=repo, reachable_from=commit)
     assert refusal == "PROFILE_APPROVAL_RECORD_NOT_RULED"
 
 
 def test_an_approval_citing_a_partially_ruled_record_is_refused(tmp_path: Path) -> None:
     repo, commit = _build_ruling_repo(tmp_path, record_text=_PARTIALLY_RULED_TEXT)
     document = _developer_ruling_profile(commit=commit, path=_RULING_RECORD_PATH)
-    refusal = g.profile_consumption_refusal(document, repository_root=repo)
+    refusal = g.profile_consumption_refusal(document, repository_root=repo, reachable_from=commit)
     assert refusal == "PROFILE_APPROVAL_RECORD_NOT_RULED"
 
 
@@ -276,7 +351,68 @@ def test_a_developer_ruling_approval_citing_a_fully_ruled_committed_record_is_co
 ) -> None:
     repo, commit = _build_ruling_repo(tmp_path, record_text=_RULED_RECORD_TEXT)
     document = _developer_ruling_profile(commit=commit, path=_RULING_RECORD_PATH)
-    assert g.profile_consumption_refusal(document, repository_root=repo) is None
+    assert (
+        g.profile_consumption_refusal(document, repository_root=repo, reachable_from=commit)
+        is None
+    )
+
+
+# ---------------------------------------------------------------------------------------------
+# CR-02 (21-REVIEW.md): a committed-but-unreferenced ruling record must be refused, not accepted
+# as "recorded" merely because it exists in the object database. RED WRITTEN 2026-09-17 against
+# the committed module, before any reachability check existed -- see 21-RED-OBSERVATIONS.md.
+# ---------------------------------------------------------------------------------------------
+
+
+def test_a_dangling_committed_ruling_record_is_refused(tmp_path: Path) -> None:
+    """A commit built with `hash-object`, `mktree` and `commit-tree` and attached to no ref is
+    refused, even though its blob resolves cleanly -- the object is present, the history is not."""
+    repo, dangling_commit, head_commit = _build_dangling_ruling_repo(
+        tmp_path, record_text=_RULED_RECORD_TEXT
+    )
+    assert (
+        g.blob_at_commit(dangling_commit, _RULING_RECORD_PATH, repository_root=repo) is not None
+    )
+    document = _developer_ruling_profile(commit=dangling_commit, path=_RULING_RECORD_PATH)
+    refusal = g.profile_consumption_refusal(
+        document, repository_root=repo, reachable_from=head_commit
+    )
+    assert refusal == "PROFILE_APPROVAL_RECORD_COMMIT_UNREACHABLE"
+
+
+def test_the_same_dangling_commit_is_consumable_once_it_is_reachable(tmp_path: Path) -> None:
+    """The paired leg, both halves in one test: the identical commit id, blob and ruling text
+    first refused while dangling, then made consumable by nothing but a branch now pointing at
+    it. `now_referenced_commit == dangling_commit` is what proves the two halves compared the
+    same commit, not two different ones that happen to share a refusal outcome."""
+    repo, dangling_commit, head_commit = _build_dangling_ruling_repo(
+        tmp_path, record_text=_RULED_RECORD_TEXT
+    )
+    document = _developer_ruling_profile(commit=dangling_commit, path=_RULING_RECORD_PATH)
+
+    still_dangling_refusal = g.profile_consumption_refusal(
+        document, repository_root=repo, reachable_from=head_commit
+    )
+    assert still_dangling_refusal == "PROFILE_APPROVAL_RECORD_COMMIT_UNREACHABLE"
+
+    _throwaway_git(
+        repo,
+        "update-ref",
+        "-m",
+        "reference the formerly dangling commit",
+        "refs/heads/main",
+        dangling_commit,
+        tmp_path=tmp_path,
+    )
+    now_referenced_commit = _throwaway_git(
+        repo, "rev-parse", "refs/heads/main", tmp_path=tmp_path
+    )
+    assert now_referenced_commit == dangling_commit
+
+    reachable_refusal = g.profile_consumption_refusal(
+        document, repository_root=repo, reachable_from=dangling_commit
+    )
+    assert reachable_refusal is None
 
 
 # ---------------------------------------------------------------------------------------------
@@ -297,23 +433,30 @@ def test_ruling_record_problems_reports_each_problem_kind() -> None:
 
 
 def test_the_refusal_codes_are_the_declared_precedence_tuple() -> None:
+    """Deliberate change (CR-02): the tuple grows to eight, with the new code inserted at index 5,
+    immediately before `PROFILE_APPROVAL_RECORD_NOT_AT_CITED_COMMIT`. Equality, not containment --
+    an insertion at the wrong position would still fail here."""
     assert g.REFUSAL_CODES == (
         "PROFILE_APPROVAL_ABSENT",
         "PROFILE_APPROVAL_MALFORMED",
         "PROFILE_APPROVAL_IS_FIXTURE_MARKER",
         "PROFILE_SCHEMA_INVALID",
         "PROFILE_SEMANTICALLY_INVALID",
+        "PROFILE_APPROVAL_RECORD_COMMIT_UNREACHABLE",
         "PROFILE_APPROVAL_RECORD_NOT_AT_CITED_COMMIT",
         "PROFILE_APPROVAL_RECORD_NOT_RULED",
     )
-    assert len(g.REFUSAL_CODES) == 7
+    assert len(g.REFUSAL_CODES) == 8
+    assert g.REFUSAL_CODES.index("PROFILE_APPROVAL_RECORD_COMMIT_UNREACHABLE") == 5
 
 
 def test_require_consumable_profile_raises_with_the_refusal_code() -> None:
     document = _valid()
     del document["approval"]
     with pytest.raises(g.ProfileConsumptionRefusedError) as excinfo:
-        g.require_consumable_profile(document, repository_root=REPO_ROOT)
+        g.require_consumable_profile(
+            document, repository_root=REPO_ROOT, reachable_from=_VALID_COMMIT
+        )
     assert excinfo.value.code == "PROFILE_APPROVAL_ABSENT"
 
 

@@ -10,14 +10,30 @@ fixture-approval marker is refused here even if some future caller's schema chec
 weakened.
 
 **The committed ruling record (D21-08).** A `DEVELOPER_RULING_RECORD` approval must cite a path
-under `.planning/` and a commit; this module proves that path existed, as a blob, at that commit
-(`blob_at_commit`, reached only through `hayes_verify.demo1a_git_reader` -- no path string this
-module builds is ever passed to git) and that the blob's text carries at least one non-empty,
-non-`NOT YET RULED` "Developer Ruling" section (`ruling_record_problems`). It does **not** read
-what the ruling says: proving a ruling was *recorded* at a commit is this gate's whole job.
+under `.planning/` and a commit; this module proves three things about that citation, in order.
+First (`ruling_commit_is_recorded`, CR-02) that the cited commit is part of the repository's
+*recorded history*: an ancestor of, or identical to, a `reachable_from` commit the *caller* names
+as the trusted head. This module never resolves a trusted head itself -- a gate that silently
+decides what "the project's history" means decides wrongly for someone, so `reachable_from` is a
+required keyword-only parameter with no default (see `21-11-PLAN.md`'s design note). Recorded is a
+strictly stronger claim than the object merely existing in the local object database: `git
+hash-object -w`, `git mktree` and `git commit-tree` can synthesise a commit carrying a fully
+"ruled"-looking `### Developer Ruling` section with no push, no merge and no branch update, and
+ancestry from the caller-named trusted head is what tells that object apart from one genuinely
+part of history. Second, that the cited path existed, as a blob, at that commit (`blob_at_commit`,
+reached only through `hayes_verify.demo1a_git_reader` -- no path string this module builds is ever
+passed to git). Third, that the blob's text carries at least one non-empty, non-`NOT YET RULED`
+"Developer Ruling" section (`ruling_record_problems`). It does **not** read what the ruling says:
+proving a ruling was *recorded*, in recorded history, at a commit is this gate's whole job.
 Reading a verbatim developer ruling for its meaning is an interpretation this minimal gate must
 not make by inference (CLAUDE.md § Human checkpoints); Phase 23's own approval gate (PROFILE-02)
 owns that, tracked as the accepted threat row T-21-18.
+
+**What ancestry does not prove (T-21-98, accepted).** A local actor able to write a ref can still
+satisfy `ruling_commit_is_recorded` for a commit they just fabricated -- ancestry from a
+caller-named trusted head is a strictly stronger claim than object presence, but it is not an
+unforgeable one. That residual is disclosed, not hidden: see `21-11-PLAN.md`'s threat register
+(T-21-98). A stronger authority binding belongs to Phase 23's approval gate (PROFILE-02), not here.
 
 **A fixture-approval marker can never pass (D21-08).** `FIXTURE_APPROVAL_MARKER` names the exact
 `fixture_marker` value a fixture profile carries (`FIXTURE_APPROVAL_NOT_A_DEVELOPER_RULING`). This
@@ -26,7 +42,8 @@ gate refuses `PROFILE_APPROVAL_IS_FIXTURE_MARKER` whenever `approval_kind` is
 fixture-marked approval consumable.
 
 **Git access.** This module's only git access is `hayes_verify.demo1a_git_reader`
-(`read_commit`, `read_tree`, `read_blob_bytes`); its four-verb allowlist is never widened here.
+(`read_commit`, `read_tree`, `read_blob_bytes`, `is_ancestor`); its four-verb allowlist is never
+widened here -- `merge-base` (which `is_ancestor` wraps) was already a member.
 
 **What Phase 21 does not ship.** Loading and using a real profile, and the profile approval gate
 itself, are Phase 23's job. This module ships only the refusal check.
@@ -48,7 +65,13 @@ from hayes_verify.demo1a_contracts import (
     profile_semantic_problems,
     supported_control_profile_errors,
 )
-from hayes_verify.demo1a_git_reader import GitReadError, read_blob_bytes, read_commit, read_tree
+from hayes_verify.demo1a_git_reader import (
+    GitReadError,
+    is_ancestor,
+    read_blob_bytes,
+    read_commit,
+    read_tree,
+)
 
 # The exact value a fixture profile's `approval.fixture_marker` carries (D21-08). Named the same
 # as the module's own concern, exported so a test can assert against it rather than a hardcoded
@@ -59,17 +82,49 @@ FIXTURE_APPROVAL_MARKER: Final[str] = "FIXTURE_APPROVAL_NOT_A_DEVELOPER_RULING"
 # `FIXTURE_APPROVAL_MARKER` constant above, which names the `fixture_marker` field's own value.
 _FIXTURE_APPROVAL_KIND: Final[str] = "FIXTURE_APPROVAL_MARKER"
 
-# The full refusal-code precedence tuple (D21-07/D21-08). Task 1 implements the first five; Task 3
-# adds the last two once the committed-ruling-record check exists. Order is load-bearing: a
-# profile that fails more than one check is reported for the first one this tuple names.
+# The full refusal-code precedence tuple (D21-07/D21-08). 21-01-PLAN.md's Task 1 implemented the
+# first five; its Task 3 added what were then the last two, once the committed-ruling-record check
+# existed. 21-11-PLAN.md's Task 1 (CR-02) inserts PROFILE_APPROVAL_RECORD_COMMIT_UNREACHABLE
+# immediately before PROFILE_APPROVAL_RECORD_NOT_AT_CITED_COMMIT: a commit outside the recorded
+# history the caller trusts is refused for that reason, not for what its tree does or does not
+# contain, and reporting the weaker reason for a stronger failure would tell a reader the wrong
+# thing about what went wrong. Order is load-bearing throughout: a profile that fails more than one
+# check is reported for the first one this tuple names.
 REFUSAL_CODES: Final[tuple[str, ...]] = (
     "PROFILE_APPROVAL_ABSENT",
     "PROFILE_APPROVAL_MALFORMED",
     "PROFILE_APPROVAL_IS_FIXTURE_MARKER",
     "PROFILE_SCHEMA_INVALID",
     "PROFILE_SEMANTICALLY_INVALID",
+    "PROFILE_APPROVAL_RECORD_COMMIT_UNREACHABLE",
     "PROFILE_APPROVAL_RECORD_NOT_AT_CITED_COMMIT",
     "PROFILE_APPROVAL_RECORD_NOT_RULED",
+)
+
+# Every declared capability control paired with the test that gates it, so a control declared in
+# this docstring and wired nowhere -- CR-02's shape -- fails a test instead of surviving a review
+# (CLAUDE.md § Threat models). Copied in shape from `demo1a_git_reader.CAPABILITY_CONTROL_GATES`.
+# Each control name must be a real attribute of this module; each gate name must be a real
+# top-level `def` in `tests/test_demo1a_profile_consumption_gate.py`, checked by `ast` rather than
+# by substring search: `::test_every_declared_capability_control_names_a_gate_that_exists`. The
+# middle control is named for `profile_consumption_refusal` itself -- the function whose required,
+# defaultless `reachable_from` parameter the gate asserts, and through which
+# `require_consumable_profile` shares the identical shape. The last two gates are created by
+# 21-11-PLAN.md's Task 2, exactly as this tuple's own predecessor (`REFUSAL_CODES`) already
+# forward-referenced a later task.
+CAPABILITY_CONTROL_GATES: Final[tuple[tuple[str, str], ...]] = (
+    (
+        "ruling_commit_is_recorded",
+        "test_a_dangling_committed_ruling_record_is_refused",
+    ),
+    (
+        "profile_consumption_refusal",
+        "test_the_trusted_head_parameter_has_no_default",
+    ),
+    (
+        "ProfileConsumptionPreconditionError",
+        "test_an_unresolvable_trusted_head_raises_the_precondition_error",
+    ),
 )
 
 # A "ruling section" heading, exactly as `21-08-PLAN.md`'s own checkpoint record spells it: two to
@@ -196,20 +251,79 @@ def blob_at_commit(commit: str, path: str, *, repository_root: Path) -> str | No
     return match.object_id
 
 
-def profile_consumption_refusal(profile: dict, *, repository_root: Path) -> str | None:
+class ProfileConsumptionPreconditionError(ValueError):
+    """Raised when the caller-supplied `reachable_from` does not resolve to a commit in the
+    repository.
+
+    Raising here, rather than silently refusing every profile, is deliberate: a gate whose trusted
+    head is wrong and fails everything closed is -- from the outside -- indistinguishable from a
+    gate correctly refusing an unruled profile, and a caller needs to be able to tell those two
+    apart. This is the structural twin of
+    `hayes_verify.demo1a_checkpoint_ancestry.AncestryPreconditionError`, which raises for the
+    identical reason: a caller-supplied commit that does not resolve is a precondition failure,
+    not information about the thing being checked.
+    """
+
+
+def ruling_commit_is_recorded(
+    commit: str, *, repository_root: Path, reachable_from: str
+) -> bool:
+    """True when `commit` is part of the recorded history the caller trusts (CR-02, D21-08).
+
+    "Recorded" means: `commit` is an ancestor of, or identical to, `reachable_from`. A commit is
+    its own ancestor, so citing the trusted head itself is accepted. This is a strictly stronger
+    claim than `commit` merely existing in the local object database -- see the module docstring
+    for why that distinction is this check's whole reason to exist.
+
+    Raises `ProfileConsumptionPreconditionError` when `reachable_from` itself does not resolve to
+    a commit in `repository_root`: the caller named a trusted head this repository does not have,
+    which is a precondition failure, not information about `commit`. A well-formed `commit` that
+    is not in the object database raises `GitReadError` (return code 128) from `is_ancestor`
+    rather than returning `False` for it; that is caught here and reported `False`, because
+    "cannot prove this commit is recorded" is the same answer whether `commit` is merely
+    unreachable or altogether absent. A malformed `commit` or `reachable_from` is refused earlier,
+    by `hayes_verify.demo1a_git_reader`'s own object-name guard (`MalformedObjectNameError`),
+    which this function does not catch -- a malformed value is a distinct failure from an
+    unresolvable one, and a caller must be able to tell them apart.
+    """
+    try:
+        read_commit(reachable_from, repository_root=repository_root)
+    except GitReadError as exc:
+        raise ProfileConsumptionPreconditionError(
+            f"reachable_from {reachable_from!r} does not resolve to a commit in "
+            f"{repository_root}"
+        ) from exc
+
+    try:
+        return is_ancestor(commit, reachable_from, repository_root=repository_root)
+    except GitReadError:
+        return False
+
+
+def profile_consumption_refusal(
+    profile: dict, *, repository_root: Path, reachable_from: str
+) -> str | None:
     """The refusal code for `profile`, or `None` if it is consumable, in `REFUSAL_CODES`
     precedence order (D21-07).
 
+    `reachable_from` is a required keyword-only 40-hex commit the caller names as the trusted head
+    of the repository's recorded history (CR-02) -- deliberately no default: an optional trusted
+    head defaulting to "skip the check" is the exact fail-open this parameter closes.
+
     The first five codes: the approval-block checks (`approval_block_refusal`), then
     whole-document schema validity (`PROFILE_SCHEMA_INVALID`), then semantic validity
-    (`PROFILE_SEMANTICALLY_INVALID`). The last two (Task 3): once the profile is schema- and
-    semantically valid and its approval is a `DEVELOPER_RULING_RECORD` (the only remaining
-    possibility -- `PROFILE_APPROVAL_ABSENT`, `_MALFORMED` and `_IS_FIXTURE_MARKER` all return
-    earlier), `blob_at_commit` resolving to `None` for the cited path/commit returns
-    `PROFILE_APPROVAL_RECORD_NOT_AT_CITED_COMMIT`; the cited blob failing to decode as UTF-8 (a
-    decode error counts as a problem, not a crash) or carrying a non-empty
+    (`PROFILE_SEMANTICALLY_INVALID`); none of these five makes a git call. Once the profile is
+    schema- and semantically valid and its approval is a `DEVELOPER_RULING_RECORD` (the only
+    remaining possibility -- `PROFILE_APPROVAL_ABSENT`, `_MALFORMED` and `_IS_FIXTURE_MARKER` all
+    return earlier), `ruling_commit_is_recorded` returning `False` for the cited commit returns
+    `PROFILE_APPROVAL_RECORD_COMMIT_UNREACHABLE` (CR-02) -- checked before the cited path is even
+    looked up, because a commit outside recorded history is refused for that reason, not for what
+    its tree does or does not contain. Then `blob_at_commit` resolving to `None` for the cited
+    path/commit returns `PROFILE_APPROVAL_RECORD_NOT_AT_CITED_COMMIT`; the cited blob failing to
+    decode as UTF-8 (a decode error counts as a problem, not a crash) or carrying a non-empty
     `ruling_record_problems` result returns `PROFILE_APPROVAL_RECORD_NOT_RULED`. This function
-    never reads what the ruling says -- only that one was recorded at the cited commit (T-21-18).
+    never reads what the ruling says -- only that one was recorded, in recorded history, at the
+    cited commit (T-21-18).
     """
     refusal = approval_block_refusal(profile)
     if refusal is not None:
@@ -222,6 +336,11 @@ def profile_consumption_refusal(profile: dict, *, repository_root: Path) -> str 
         return "PROFILE_SEMANTICALLY_INVALID"
 
     ruling_record = profile["approval"]["ruling_record"]
+    if not ruling_commit_is_recorded(
+        ruling_record["commit"], repository_root=repository_root, reachable_from=reachable_from
+    ):
+        return "PROFILE_APPROVAL_RECORD_COMMIT_UNREACHABLE"
+
     blob = blob_at_commit(
         ruling_record["commit"], ruling_record["path"], repository_root=repository_root
     )
@@ -254,10 +373,16 @@ class ProfileConsumptionRefusedError(ValueError):
         self.detail = detail
 
 
-def require_consumable_profile(profile: dict, *, repository_root: Path) -> dict:
+def require_consumable_profile(
+    profile: dict, *, repository_root: Path, reachable_from: str
+) -> dict:
     """Return `profile` unchanged if `profile_consumption_refusal` finds it consumable; otherwise
-    raise `ProfileConsumptionRefusedError` carrying the exact refusal code."""
-    refusal = profile_consumption_refusal(profile, repository_root=repository_root)
+    raise `ProfileConsumptionRefusedError` carrying the exact refusal code. `reachable_from` is
+    required and keyword-only for the identical reason it is on `profile_consumption_refusal`,
+    which this function delegates to unchanged."""
+    refusal = profile_consumption_refusal(
+        profile, repository_root=repository_root, reachable_from=reachable_from
+    )
     if refusal is not None:
         profile_id = profile.get("profile_id") if isinstance(profile, dict) else None
         raise ProfileConsumptionRefusedError(refusal, detail=f"profile_id={profile_id!r}")

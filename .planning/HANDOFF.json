@@ -158,6 +158,14 @@
     "... 215 further entries elided; full count 265"
   ],
   "uncommitted_files_note": "MEASURED: 265 porcelain entries, of which 7 are modified tracked paths. This is the PHASE BASELINE, not pause damage: the 7 modified tracked paths and the untracked paths belong to unrelated Wave 2D work that predates this milestone, and CLAUDE.md forbids git clean/reset/stash/checkout on this tree. Nothing from Phase 22 is uncommitted. Any deviation from 265 during execution is the signal to investigate.",
-  "next_action": "Resume 22-02 at TASK 2 (the EMS-declared-semantics gate). Task 1 is already committed at d524bec8f5 - do not redo it. RESOLUTION_CODES is at 9 members and 22-02's own end-state verify expects 13; 9 is the correct intermediate value.",
-  "context_notes": "The phase's defining risk is vacuity, not correctness: because EMS locks every control to unresolved, a resolver that ignored its input entirely would pass every test written against real EMS data. 22-01 measured that trap directly - RED against an input-ignoring stub was 10 failed, 2 passed, and the two that PASSED were the real-data legs. Every remaining wave must keep the synthetic reachability fixture green for that reason. Baselines to measure against, not assume: DEMO-0 regression 1133 passed (~26-29 min); the full tests/test_demo1a_*.py glob was 685 across 21 files at 22-01's close and 22-02 Task 1 added 9 tests, so expect 694 - measure it; the line-length gate reads 1 failed, 7 passed and is carried debt the developer ruled to keep; ../ems is read-only and unmodified at 116 dirty paths."
+  "next_action": "FIRST delete this file and the phase's .continue-here.md (see carrier_removal), then resume 22-02 at TASK 2 - Task 1 is already committed at d524bec8f5, do not redo it. RESOLUTION_CODES is at 9 members and 22-02's end-state verify expects 13; 9 is the correct intermediate value.",
+  "context_notes": "The phase's defining risk is vacuity, not correctness: because EMS locks every control to unresolved, a resolver that ignored its input entirely would pass every test written against real EMS data. 22-01 measured that trap directly - RED against an input-ignoring stub was 10 failed, 2 passed, and the two that PASSED were the real-data legs. Every remaining wave must keep the synthetic reachability fixture green for that reason. Baselines to measure against, not assume: DEMO-0 regression 1133 passed (~26-29 min); the full tests/test_demo1a_*.py glob was 685 across 21 files at 22-01's close and 22-02 Task 1 added 9 tests, so expect 694 - measure it; the line-length gate reads 1 failed, 7 passed and is carried debt the developer ruled to keep; ../ems is read-only and unmodified at 116 dirty paths.",
+  "carrier_removal": {
+    "instruction": "Developer instruction 2026-09-18: delete .planning/HANDOFF.json and the phase's .continue-here.md as soon as Phase 22 resumes, in the resumption's first commit.",
+    "rationale": "Lane E retired phase-level .continue-here.md carriers under Option 1; Phase 19 removed a stale pair because a carrier that outlives its pause drifts against .planning/STATE.md, which is the authority.",
+    "files": [
+      ".planning/HANDOFF.json",
+      ".planning/phases/22-ems-classification-applicability-resolution/.continue-here.md"
+    ]
+  }
 }

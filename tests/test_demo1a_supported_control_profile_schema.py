@@ -466,3 +466,108 @@ def test_the_outcome_enum_is_defined_once_and_the_fallback_restricts_it_by_ref()
             continue
         schema = c.load_schema(schema_name)
         assert not _contains_enum_array(schema, six_tokens), schema_name
+
+
+# ---------------------------------------------------------------------------------------------
+# CR-01 (21-10 Task 2): the profile-side trailing-newline controls. Task 1 committed the shared
+# guard, so this RED is the load-bearing leg, not a run against an unprotected committed schema
+# (`21-04-PLAN.md`'s own `<objective>` established this same shape for RESULT-01 and RESULT-05):
+# the same named control, run against a deep copy of `load_contract_schemas()` with that one
+# guard deleted, observed accepting the invalid document.
+# ---------------------------------------------------------------------------------------------
+
+
+def _with_newline_at(document: dict, path: tuple[object, ...]) -> dict:
+    """A deep copy of `document` with a newline appended to the string at `path` (a
+    dict-key/list-index tuple)."""
+    mutated = copy.deepcopy(document)
+    target = mutated
+    for segment in path[:-1]:
+        target = target[segment]
+    target[path[-1]] = target[path[-1]] + "\n"
+    return mutated
+
+
+def _json_path_prefix(path: tuple[object, ...]) -> str:
+    """The `error.json_path` prefix `demo1a_contracts` produces for `path` -- `$` followed by
+    `.key` for each string segment and `[index]` for each integer segment, matching
+    `jsonschema`'s own `json_path` convention (e.g. `$.controls[0].collector_id`)."""
+    prefix = "$"
+    for segment in path:
+        prefix += f"[{segment}]" if isinstance(segment, int) else f".{segment}"
+    return prefix
+
+
+# `"profile_id"` is a sentinel naming the inline `properties.profile_id` node this schema itself
+# carries (one of the two nodes `21-REVIEW.md` and the dispatch brief between them missed); every
+# other name is a `$defs` entry in the shared defs schema.
+_GUARD_LOCATIONS: Final[dict[str, tuple[str, tuple[str, ...]]]] = {
+    "profile_id": (c.SUPPORTED_CONTROL_PROFILE_SCHEMA_NAME, ("properties", "profile_id")),
+    "semantic_version": (c.CONTRACT_DEFS_SCHEMA_NAME, ("$defs", "semantic_version")),
+    "evidence_source_class": (c.CONTRACT_DEFS_SCHEMA_NAME, ("$defs", "evidence_source_class")),
+    "binding_id": (c.CONTRACT_DEFS_SCHEMA_NAME, ("$defs", "binding_id")),
+    "condition_code": (c.CONTRACT_DEFS_SCHEMA_NAME, ("$defs", "condition_code")),
+}
+
+
+def _weakened_guard(definition_name: str) -> dict[str, dict]:
+    """A deep copy of `load_contract_schemas()` with the shared `no_control_characters` guard's
+    `allOf` entry removed from the definition `_GUARD_LOCATIONS` names."""
+    schema_name, path = _GUARD_LOCATIONS[definition_name]
+    schemas = copy.deepcopy(c.load_contract_schemas())
+    node = schemas[schema_name]
+    for segment in path:
+        node = node[segment]
+    node.pop("allOf", None)
+    return schemas
+
+
+# controls[3] (EMS-CTRL-904) is the only profiled control whose human_review_triggers array is
+# non-empty, so it is the one that can carry a condition_code mutation on the profile side
+# (measured 2026-09-17, pre-registered in 21-10-PLAN.md's own <objective>).
+_PROFILE_TRAILING_NEWLINE_CASES: Final[tuple[tuple[tuple[object, ...], str], ...]] = (
+    (("profile_id",), "profile_id"),
+    (("profile_version",), "semantic_version"),
+    (("evidence_source_classes", 0), "evidence_source_class"),
+    (("controls", 0, "collector_id"), "binding_id"),
+    (("controls", 0, "control_version"), "semantic_version"),
+    (("controls", 3, "human_review_triggers", 0), "condition_code"),
+)
+
+_PROFILE_TRAILING_NEWLINE_IDS: Final[tuple[str, ...]] = tuple(
+    ".".join(str(segment) for segment in path)
+    for path, _definition in _PROFILE_TRAILING_NEWLINE_CASES
+)
+
+
+@pytest.mark.parametrize(
+    ("path", "definition_name"), _PROFILE_TRAILING_NEWLINE_CASES, ids=_PROFILE_TRAILING_NEWLINE_IDS
+)
+def test_a_trailing_newline_in_a_pattern_only_profile_field_is_rejected(
+    path: tuple[object, ...], definition_name: str
+) -> None:
+    document = _with_newline_at(_valid(), path)
+    errors = c.supported_control_profile_errors(document)
+    assert errors, (path, definition_name)
+    prefix = _json_path_prefix(path)
+    assert any(error.startswith(f"{prefix}: ") for error in errors), errors
+
+
+@pytest.mark.parametrize(
+    ("path", "definition_name"), _PROFILE_TRAILING_NEWLINE_CASES, ids=_PROFILE_TRAILING_NEWLINE_IDS
+)
+def test_the_profile_trailing_newline_guard_is_load_bearing(
+    path: tuple[object, ...], definition_name: str
+) -> None:
+    """With the guard removed from the definition this field reaches, the same trailing-newline
+    document validates with zero errors -- the RED for this task (21-04-PLAN.md's own precedent:
+    the shared guard was committed by Task 1, so weakening an in-memory copy is how the rejection
+    is proven load-bearing rather than merely declared)."""
+    document = _with_newline_at(_valid(), path)
+    weakened = _weakened_guard(definition_name)
+    assert c.supported_control_profile_errors(document, schemas=weakened) == []
+
+
+def test_the_unmutated_profile_fixture_still_validates_with_zero_errors() -> None:
+    """So the pair above cannot pass because the fixture itself broke."""
+    assert c.supported_control_profile_errors(_valid()) == []

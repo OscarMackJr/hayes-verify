@@ -696,3 +696,136 @@ that depend on the same disabled branch (`src/hayes_verify/demo1a_applicability.
 `docs/demo1a/new.json`, both expected `True`) -- the same disabled logic, observed failing from a
 second angle. After the classifier was restored by hand, the full module reported
 `20 passed in 13.13s`.
+
+## 21-10 Task 1 -- CR-01: the trailing-newline pattern-acceptance bug, generalised to all sixteen
+nodes
+
+**Context.** `tests/test_demo1a_target_contract_schema.py` gained the CR-01 section: the
+pattern-bearing-node sweep, the pinned sample map, the protection predicate, the empirical
+newline-rejection sweep, the guard-admission control and the two target-contract field controls.
+This RED is a genuine RED against the four committed contract schemas, not a load-bearing leg: the
+new tests were appended, the working-tree schema files were hand-reverted to their committed
+content (`git show HEAD:schemas/...`), the command below was run, and only then were the shared
+`no_control_characters` guard, its six shared-`$defs` wirings, the WR-03 length bounds and the
+three inline-node wirings added to the four schema files.
+
+The measured population confirms the plan's own pre-registration exactly: sixteen nodes across the
+four schemas declare both `type: string` and a `pattern`; nine were unprotected on the committed
+schemas, all nine named by the sweep's own failure message:
+
+```
+demo1a_contract_defs.schema.json#/$defs/target_id
+demo1a_contract_defs.schema.json#/$defs/semantic_version
+demo1a_contract_defs.schema.json#/$defs/evidence_source_class
+demo1a_contract_defs.schema.json#/$defs/condition_code
+demo1a_contract_defs.schema.json#/$defs/binding_id
+demo1a_contract_defs.schema.json#/$defs/repository_relative_path
+demo1a_target_contract.schema.json#/properties/repository/properties/repository_name
+demo1a_supported_control_profile.schema.json#/properties/profile_id
+demo1a_assessment_package.schema.json#/$defs/evidence_record/properties/source
+```
+
+**RED command (2026-09-17), run against the committed (unmodified) schemas:**
+
+```
+./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    tests/test_demo1a_target_contract_schema.py
+```
+
+**RED summary line, verbatim (read from pytest's own output, never from a piped exit code):**
+
+```
+5 failed, 28 passed in 0.73s
+```
+
+**One failing assertion, verbatim.** `test_every_pattern_bearing_string_definition_is_protected`
+names the nine unprotected pointers above (truncated by pytest's own diff formatter; the full nine
+were printed separately with `-v` and are quoted whole above):
+
+```
+    def test_every_pattern_bearing_string_definition_is_protected() -> None:
+        nodes = _pattern_bearing_string_nodes()
+        assert len(nodes) >= 16, len(nodes)
+        unprotected = [
+            f"{schema_name}{pointer}" for schema_name, pointer, node in nodes if not _is_protected(node)
+        ]
+>       assert unprotected == [], unprotected
+E       AssertionError: ['demo1a_contract_defs.schema.json#/$defs/target_id', 'demo1a_contract_defs.schema.json#/$defs/semantic_version', 'dem..._contract_defs.schema.json#/$defs/binding_id', 'demo1a_contract_defs.schema.json#/$defs/repository_relative_path', ...]
+E       assert ['demo1a_cont...ve_path', ...] == []
+E         
+E         Left contains 9 more items, first extra item: 'demo1a_contract_defs.schema.json#/$defs/target_id'
+E         Use -v to get more diff
+
+tests\test_demo1a_target_contract_schema.py:529: AssertionError
+```
+
+The other four failures were `test_every_pattern_bearing_string_definition_rejects_a_trailing_newline_value`
+(the same nine, empirically: each pinned sample accepted a trailing newline appended),
+`test_the_control_character_guard_admits_clean_strings_and_every_non_string_instance` (the guard
+`$defs` entry did not exist yet on the committed schema, so the test's own existence assertion
+failed cleanly rather than raising an unresolved-`$ref` error), and the two parametrized cases of
+`test_a_trailing_newline_in_a_pattern_only_target_field_is_rejected` (`target_id` and
+`repository.repository_name`, both accepted with zero errors).
+
+After adding the guard and its nine wirings (zero deleted lines across all four schema files,
+confirmed by `git diff --numstat -- schemas/`), the same command reported `33 passed in 0.56s`, and
+the two re-measurement tests named in Task 1's own acceptance criteria, run individually, reported
+`2 passed` where they had reported `2 failed` before.
+
+## 21-10 Task 2 -- CR-01: the profile-side and package-side trailing-newline controls
+
+**Context.** Task 1 committed the shared guard, so these controls cannot be run against an
+unprotected committed schema without un-committing a fix -- forbidden by override 2, and theatre in
+any case. Their RED is therefore the load-bearing leg alone, exactly the shape `21-04-PLAN.md`'s
+own `<objective>` established for RESULT-01 and RESULT-05: the same named control, run against a
+deep copy of `load_contract_schemas()` with that one guard deleted, observed accepting the invalid
+document. There is no failing pytest count to quote here -- the load-bearing-leg tests are designed
+to pass, and their passing is the evidence: each one removes the guard from the exact definition
+its sibling rejection test relies on, and asserts the document that sibling test rejects is
+accepted once the guard is gone.
+
+**Profile-side leg (2026-09-17), run alone, before the rejection tests were exercised together with
+it:**
+
+```
+./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    "tests/test_demo1a_supported_control_profile_schema.py::test_the_profile_trailing_newline_guard_is_load_bearing"
+```
+
+```
+6 passed in 0.35s
+```
+
+All six parametrized cases (`profile_id`, `profile_version`, `evidence_source_classes[0]`,
+`controls[0].collector_id`, `controls[0].control_version`, `controls[3].human_review_triggers[0]`)
+passed: with the guard popped from the definition each field reaches, the same trailing-newline
+document that the sibling `test_a_trailing_newline_in_a_pattern_only_profile_field_is_rejected`
+rejects validates with `[]`.
+
+**Package-side leg (2026-09-17):**
+
+```
+./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    "tests/test_demo1a_assessment_package_schema.py::test_the_package_trailing_newline_guard_is_load_bearing"
+```
+
+```
+7 passed in 0.40s
+```
+
+All seven parametrized cases (`target_binding.target_id`, `evidence_records[0].source`,
+`evidence_records[0].evidence_source_class`, `unresolved_conditions[0].condition_code`,
+`control_results[5].applicability_rule_citations[0].path`,
+`control_results[0].provenance.collector_id`, `control_results[0].control_version`) passed on the
+same basis.
+
+The full combined verify, run after both modules' complete sections were in place:
+
+```
+./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    tests/test_demo1a_supported_control_profile_schema.py tests/test_demo1a_assessment_package_schema.py \
+    tests/test_demo1a_target_contract_schema.py
+```
+
+reported `150 passed in <2s`, and `tests/test_demo1a_phase21_governance.py`, which sweeps this
+plan's own `21-10-PLAN.md` and this file's own new sections, reported all of its own checks green.

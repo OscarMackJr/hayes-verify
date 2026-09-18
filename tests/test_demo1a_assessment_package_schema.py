@@ -654,3 +654,133 @@ _CODES_EXERCISED: Final[tuple[str, ...]] = (
 
 def test_every_semantic_problem_code_is_produced_by_a_named_test() -> None:
     assert set(_CODES_EXERCISED) == set(c.PACKAGE_SEMANTIC_PROBLEM_CODES)
+
+
+# ---------------------------------------------------------------------------------------------
+# CR-01 (21-10 Task 2): the package-side trailing-newline controls. Task 1 committed the shared
+# guard, so this RED is the load-bearing leg, not a run against an unprotected committed schema
+# (`21-04-PLAN.md`'s own `<objective>` established this same shape for RESULT-01 and RESULT-05):
+# the same named control, run against a deep copy of `load_contract_schemas()` with that one
+# guard deleted, observed accepting the invalid document.
+#
+# Two notes so neither reads as a surprise. First: the package embeds copies of the target
+# contract and the profile together with their digests (D21-05); a mutation genuinely inside one
+# of those embedded copies also trips `package_semantic_problems`'s own digest-mismatch check.
+# None of the seven paths below sit inside an embedded copy -- they are package-level fields
+# (`target_binding.target_id` is a sibling of the embedded `target_binding.target_contract`, not
+# a field of it) -- and every one of the seven is rejected before `package_semantic_problems`
+# ever runs (`assessment_package_problems` computes semantic problems only when the schema layer
+# reports zero errors), so these controls assert on `assessment_package_errors`, the schema
+# layer, deliberately and only. Second: `evidence_records[0].evidence_source_class` is also a
+# semantically declared vocabulary token, checked again by `EVIDENCE_SOURCE_CLASS_UNDECLARED`
+# elsewhere in this file (`test_evidence_source_class_undeclared_is_produced`) for an
+# out-of-vocabulary value -- a different mutation from the trailing newline exercised here, at a
+# different layer, which is the design and not a duplication.
+# ---------------------------------------------------------------------------------------------
+
+
+def _with_newline_at(document: dict, path: tuple[object, ...]) -> dict:
+    """A deep copy of `document` with a newline appended to the string at `path` (a
+    dict-key/list-index tuple), mirroring
+    `test_demo1a_supported_control_profile_schema.py`'s own helper."""
+    mutated = copy.deepcopy(document)
+    target = mutated
+    for segment in path[:-1]:
+        target = target[segment]
+    target[path[-1]] = target[path[-1]] + "\n"
+    return mutated
+
+
+def _json_path_prefix(path: tuple[object, ...]) -> str:
+    """The `error.json_path` prefix `demo1a_contracts` produces for `path` -- `$` followed by
+    `.key` for each string segment and `[index]` for each integer segment."""
+    prefix = "$"
+    for segment in path:
+        prefix += f"[{segment}]" if isinstance(segment, int) else f".{segment}"
+    return prefix
+
+
+# `"evidence_record_source"` is a sentinel naming the inline `$defs.evidence_record.properties.
+# source` node this schema itself carries (one of the two nodes `21-REVIEW.md` and the dispatch
+# brief between them missed); every other name is a `$defs` entry in the shared defs schema.
+_GUARD_LOCATIONS: Final[dict[str, tuple[str, tuple[str, ...]]]] = {
+    "target_id": (c.CONTRACT_DEFS_SCHEMA_NAME, ("$defs", "target_id")),
+    "evidence_record_source": (
+        c.ASSESSMENT_PACKAGE_SCHEMA_NAME,
+        ("$defs", "evidence_record", "properties", "source"),
+    ),
+    "evidence_source_class": (c.CONTRACT_DEFS_SCHEMA_NAME, ("$defs", "evidence_source_class")),
+    "condition_code": (c.CONTRACT_DEFS_SCHEMA_NAME, ("$defs", "condition_code")),
+    "repository_relative_path": (
+        c.CONTRACT_DEFS_SCHEMA_NAME,
+        ("$defs", "repository_relative_path"),
+    ),
+    "binding_id": (c.CONTRACT_DEFS_SCHEMA_NAME, ("$defs", "binding_id")),
+    "semantic_version": (c.CONTRACT_DEFS_SCHEMA_NAME, ("$defs", "semantic_version")),
+}
+
+
+def _weakened_guard(definition_name: str) -> dict[str, dict]:
+    """A deep copy of `load_contract_schemas()` with the shared `no_control_characters` guard's
+    `allOf` entry removed from the definition `_GUARD_LOCATIONS` names."""
+    schema_name, path = _GUARD_LOCATIONS[definition_name]
+    schemas = copy.deepcopy(c.load_contract_schemas())
+    node = schemas[schema_name]
+    for segment in path:
+        node = node[segment]
+    node.pop("allOf", None)
+    return schemas
+
+
+# control_results[5] (EMS-CTRL-906) is the fixture's one NOT_APPLICABLE result, the only one
+# carrying a non-empty applicability_rule_citations array.
+_PACKAGE_TRAILING_NEWLINE_CASES: Final[tuple[tuple[tuple[object, ...], str], ...]] = (
+    (("target_binding", "target_id"), "target_id"),
+    (("evidence_records", 0, "source"), "evidence_record_source"),
+    (("evidence_records", 0, "evidence_source_class"), "evidence_source_class"),
+    (("unresolved_conditions", 0, "condition_code"), "condition_code"),
+    (
+        ("control_results", 5, "applicability_rule_citations", 0, "path"),
+        "repository_relative_path",
+    ),
+    (("control_results", 0, "provenance", "collector_id"), "binding_id"),
+    (("control_results", 0, "control_version"), "semantic_version"),
+)
+
+_PACKAGE_TRAILING_NEWLINE_IDS: Final[tuple[str, ...]] = tuple(
+    ".".join(str(segment) for segment in path)
+    for path, _definition in _PACKAGE_TRAILING_NEWLINE_CASES
+)
+
+
+@pytest.mark.parametrize(
+    ("path", "definition_name"), _PACKAGE_TRAILING_NEWLINE_CASES, ids=_PACKAGE_TRAILING_NEWLINE_IDS
+)
+def test_a_trailing_newline_in_a_pattern_only_package_field_is_rejected(
+    path: tuple[object, ...], definition_name: str
+) -> None:
+    document = _with_newline_at(_valid(), path)
+    errors = c.assessment_package_errors(document)
+    assert errors, (path, definition_name)
+    prefix = _json_path_prefix(path)
+    assert any(error.startswith(f"{prefix}: ") for error in errors), errors
+
+
+@pytest.mark.parametrize(
+    ("path", "definition_name"), _PACKAGE_TRAILING_NEWLINE_CASES, ids=_PACKAGE_TRAILING_NEWLINE_IDS
+)
+def test_the_package_trailing_newline_guard_is_load_bearing(
+    path: tuple[object, ...], definition_name: str
+) -> None:
+    """With the guard removed from the definition this field reaches, the same trailing-newline
+    document validates with zero errors -- the RED for this task (21-04-PLAN.md's own precedent:
+    the shared guard was committed by Task 1, so weakening an in-memory copy is how the rejection
+    is proven load-bearing rather than merely declared)."""
+    document = _with_newline_at(_valid(), path)
+    weakened = _weakened_guard(definition_name)
+    assert c.assessment_package_errors(document, schemas=weakened) == []
+
+
+def test_the_unmutated_package_fixture_still_validates_with_zero_errors() -> None:
+    """So the pair above cannot pass because the fixture itself broke."""
+    assert c.assessment_package_errors(_valid()) == []

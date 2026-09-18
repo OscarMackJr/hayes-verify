@@ -146,3 +146,70 @@ tracking helpers, and measurement wins over a pre-registered literal.
 Known carried debt, not this phase's to fix: the line-length carve-out drift (developer ruling
 "Carry as disclosed debt"), review Warnings WR-01 and WR-02, and `21-REVIEW-PACKET.md`'s
 seven-versus-eight refusal-code divergence, which is deliberate.
+
+## Developer rulings, 2026-09-18
+
+**These two are the developer's own**, obtained through the orchestrator's own AskUserQuestion in
+the main session and recorded verbatim; nothing was relayed through a subagent. They are not agent
+decisions and are not covered by the standing unattended ruling — they were put to the developer
+because the first touches a contract approved at the Phase 21 blocking checkpoint, which no agent
+may re-open on its own judgement.
+
+### D22-07 — The milestone proceeds; unresolved is the honest result
+
+**Question as asked:** At the pinned EMS commit, every control is schema-locked to
+APPLICABILITY_UNRESOLVED, so DEMO-1A would resolve nothing for any target. How should the milestone
+proceed?
+
+**Options offered, in order:** `Build it; unresolved is the honest result`; `Re-open the target
+contract at a checkpoint`; `Build it, and plan the resolution path`
+
+**Option selected (verbatim):** "Build it; unresolved is the honest result"
+
+**Free-text notes (verbatim):** none
+
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-09-18;
+not relayed through any subagent.
+
+**What this settles.** Phases 22-27 proceed as specified. The C1-approved target contract is NOT
+re-opened and no amendment checkpoint is raised. DEMO-1A's expected demonstration is a correct
+governed stop — zero resolved controls, a run status of `NO_CONTROL_RESOLVED`, and every refusal
+citing the EMS reason it was derived from. A later phase that finds itself wanting to change this
+must ask the developer afresh; this ruling authorises building, not re-opening.
+
+**Measured basis, verified by the orchestrator at the pinned commit
+`62a8955dc28d9458cd1167fad314926e057c31fc`, not taken from the research report:** EMS's own
+`schemas/archive_assessment_applicability_authority.schema.json` declares
+`default_applicability_result` as `{"const": "APPLICABILITY_UNRESOLVED"}` and `not_applicable_rule`
+as `{"type": "null"}`; the substring `APPLICABLE"` does not occur in that schema at all. All 80
+control entries carry those values. Each entry names eight `classification_prerequisites`
+(production, internet_exposed, contains_customer_data, ai_enabled, owner, tier,
+service_criticality, data_classification), sets `classification_unknown_treatment` to
+`APPLICABILITY_UNRESOLVED`, and gives `unresolved_reason`
+`CONTROLLED_TARGET_CLASSIFICATION_AND_AUTHORITY_INPUTS_REQUIRED`. The frozen
+`schemas/demo1a_target_contract.schema.json` carries none of those eight fields and sets
+`additionalProperties: false`, so no target can supply them without a contract change.
+
+### D22-08 — Non-vacuity is proven by a synthetic reachability fixture
+
+**Question as asked:** The researcher warns that a resolver which ignores its input entirely would
+pass every test written against the real EMS data, since the honest answer is always 'unresolved'.
+How should the plan defend against that?
+
+**Options offered, in order:** `Throwaway fixture proving reachability`; `Mutation tests on the real
+data`; `Both`
+
+**Option selected (verbatim):** "Throwaway fixture proving reachability"
+
+**Free-text notes (verbatim):** none
+
+**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main session on 2026-09-18;
+not relayed through any subagent.
+
+**What this settles.** Every Phase 22 plan must carry a synthetic fixture, built in a throwaway
+repository through the established helper whose refusal of this repository's root is already proven
+by a named test, demonstrating that the resolver reaches `APPLICABLE` and `NOT_APPLICABLE` when a
+hypothetical rule supports them. "Always unresolved" must be a measured outcome of reading the real
+data, never a constant the resolver could return without reading anything. Mutation controls on
+copied real data were offered and not selected; a plan may not silently substitute them for the
+synthetic fixture.

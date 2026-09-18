@@ -156,3 +156,7 @@ None.
 
 - FOUND: src/hayes_verify/demo1a_applicability_resolution.py, tests/test_demo1a_applicability_resolution.py, 22-RED-OBSERVATIONS.md
 - FOUND commits: d524bec8f5, bc2e1a6cf8, eeb9b2909a (`git log --oneline 459a4813fc..HEAD`)
+
+## Orchestrator correction (appended 2026-09-18)
+
+The "pre-existing count discrepancies" recorded above are not discrepancies; the error was the orchestrator's. The applicability test file collected 18 items at 459a4813fc and 31 at d524bec8f5 (+13), so the glob at 459a4813fc was 698 - 13 = 685, exactly what 22-01-SUMMARY records. The orchestrator's "686" came from reading Task 1's RED line "12 failed, 19 passed" as though 19 were the file's prior size. Nothing above is edited; this note supersedes it.

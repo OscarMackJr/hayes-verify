@@ -1150,7 +1150,24 @@ Phase 21 (the developer's contracts-review ruling, including the target-contract
   2. A named test proves unknown or unresolvable classification or applicability never falls through
      to `NOT_APPLICABLE` or to supported.
   3. Every resolved applicability cites the EMS rule sources it was derived from.
-**Plans**: TBD
+**Plans**: 4 plans (22-01..22-04) -- one per wave, waves 1-4 sequential; no human checkpoint
+
+Plans:
+**Wave 1**
+
+- [x] 22-01-PLAN.md -- Tracer: one EMS control resolved end to end from the pinned commit through the unmodified source classifier, the D22-08 synthetic reachability fixture, the pin-equality control and the import-closure gate (wave 1)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [x] 22-02-PLAN.md -- The full thirteen-code resolution set: structural and rule-side refusals, the EMS-declared-semantics gate, the default-applicability refusal, the precedence proof and the observed-codes equality gate (wave 2)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 22-03-PLAN.md -- The eighty-control sweep with its varying-field witness, rule-source citations with the planted-removal leg, and the catalog lineage recorded as measured (wave 3)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [ ] 22-04-PLAN.md -- The Phase 22 governance sweep over its own planning documents, and the D22-05 origin/main record with its equality test (wave 4)
 
 ### Phase 23: Supported-Control Profile & Its Approval Gate
 **Goal**: A bounded candidate supported-control profile is derived per control from the
@@ -1290,7 +1307,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 19. Outputs, Tooling Guarantees & the Terminal Gate | v3.0 | 13/13 | Complete | 2026-09-15 |
 | 20. Read-Only Reconciliation of origin/main | v4.0 | 16/16 | Complete | 2026-09-16 |
 | 21. Contracts & the Contracts Review Gate | v4.0 | 11/11 | Complete | 2026-09-17 |
-| 22. EMS Classification & Applicability Resolution | v4.0 | 1/4 | In Progress | - |
+| 22. EMS Classification & Applicability Resolution | v4.0 | 2/4 | In Progress | - |
 | 23. Supported-Control Profile & Its Approval Gate | v4.0 | 0/TBD | Not started | - |
 | 24. Target Resolution & Fixture Acquisition | v4.0 | 0/TBD | Not started | - |
 | 25. Deterministic Collectors & Evaluators | v4.0 | 0/TBD | Not started | - |

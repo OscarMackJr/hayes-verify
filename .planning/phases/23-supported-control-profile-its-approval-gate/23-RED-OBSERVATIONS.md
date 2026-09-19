@@ -640,3 +640,73 @@ One verbatim failing assertion per leg (final stub form, then neutral):
 
     E       AssertionError: assert ({'commit': '...tic/a.md',)},) == ()
     E       AssertionError: assert () == ({'commit': '...tic/a.md',)},)
+
+## 23-06 Task 2 -- the consumer sweep
+
+2026-09-19. `test_no_demo1a_module_consumes_a_profile_except_through_the_phase_23_gate`,
+`test_the_consumer_sweep_fires_on_a_planted_consumer`,
+`test_the_consumer_allowlist_is_the_measured_set`,
+`test_the_ancestry_module_names_the_approved_profile_path_without_consuming_it`,
+`test_the_ancestry_justification_check_fires_on_a_planted_read`.
+
+The five planted modules are written under `tmp_path` only; the planted read is an in-memory copy
+of the real ancestry module's source with a read appended, never a file in `src/`.
+
+**The measured flag set is four, not the planner's three, and the task stopped for a ruling.**
+Before writing any test, the plan's own consumer predicate was applied verbatim over every real
+`demo1a_*.py` by a scratch script (`e236_consumer_measure.txt`, HEAD `d4772cdac6`):
+`demo1a_contracts.py` (4 hits), `demo1a_profile_approval_gate.py` (7),
+`demo1a_profile_consumption_gate.py` (5) and `demo1a_profile_ancestry.py` (1 -- the
+approved-profile path literal at line 90, inside the pinned fifteen-path Phase 23 set that plan
+23-06's own Task 1 requires). Every other module: 0. Task 1's module is therefore flagged by Task
+2's predicate, so the planner's pre-registered three-name allowlist and `13 passed` could not both
+hold. Under override 13 the executor stopped and reported rather than adjust a pinned measured set.
+
+The orchestrator's design call (explicitly NOT a developer ruling; the phase's only checkpoint
+remains 23-07 Task 3, unperformed) was to allowlist the ancestry module as a fourth name **and to
+make that entry earned by a test rather than asserted in a comment**: items 12 and 13 above.
+
+Two alternatives were available and are recorded as REJECTED:
+
+- **Fragmenting the literal in the shipped module** (`"...DEMO_1A_APPROVED_" +
+  "SUPPORTED_CONTROL_PROFILE.json"`), so the AST no longer carries the token contiguously and the
+  sweep never flags the module. Refused: making a shipped module slip past a standing sweep by
+  spelling is exactly the defect class CLAUDE.md § Threat models exists to prevent -- prose, or
+  here a spelling, that reads like a control while no control fires. It was available; it was not
+  taken.
+- **Dropping the approved-profile path from the pinned Phase 23 set** (fourteen). Refused on
+  measurement: `test_the_declared_phase_twenty_two_and_twenty_three_paths_cover_the_new_demo1a_paths_at_head`
+  would fail the moment 23-08's approved branch commits that document.
+
+Counts derived before any run and then measured: the boundary file 10 + 5 = **15**; the plan-end
+`tests/test_demo1a_*.py` glob 1083 (HEAD `2abee8478d`) + 8 (Task 1) + 5 (Task 2) = **1096** across
+**29** files.
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_profile_boundaries.py
+
+Plugin runs add `-s -p <plugin> -k <leg test>` with `PYTHONPATH=<scratchpad>`.
+
+| Run | Install line | Summary line | Pre-registered |
+|-----|--------------|--------------|----------------|
+| Precondition: collect-only | (none) | `10 tests collected in 0.17s` | `10 tests collected` |
+| Real (five items appended) | (none) | `15 passed in 0.92s` | `15 passed` (derived) |
+| `p2306_con_stub.py`, `-k test_the_consumer_sweep_fires_on_a_planted_consumer` | `[p23-06] installed _module_sources stub (ignores both arguments, returns the real declared modules' sources)` | `1 failed, 14 deselected in 0.25s` | `1 failed, 14 deselected` |
+| `p2306_con_neutral.py`, same `-k` | `[p23-06] installed _consumes_through_the_gate neutral (every source consumes through the gate)` | `1 failed, 14 deselected in 0.21s` | `1 failed, 14 deselected` |
+| `p2306_just_neutral.py`, `-k test_the_ancestry_justification_check_fires_on_a_planted_read` | `[p23-06] installed _approved_path_consumption_offences neutral (reports nothing)` | `1 failed, 14 deselected in 0.30s` | `1 failed, 14 deselected` |
+
+For items 12 and 13 the stub and the neutral coincide -- the justification checker's real answer
+over the ancestry module is `[]` -- so one plugin is run, as override 30 allows and this record
+states.
+
+One verbatim failing assertion per leg (the stub hands the sweep the real Phase 23 modules, whose
+flagged-and-unallowlisted set under the stub is the ancestry and approval-gate modules; the
+neutral lets every planted bypass count as gated; the justification neutral reports nothing for
+the planted read):
+
+    E       AssertionError: assert ['demo1a_prof...oval_gate.py'] == ['planted_bot...validator.py']
+    E       AssertionError: assert [] == ['planted_bot...validator.py']
+    E       AssertionError: []
+    E       assert 0 == 2

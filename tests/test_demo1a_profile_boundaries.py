@@ -19,6 +19,14 @@ Three named sweeps, each over the real modules and each observed firing on a pla
   attribute or import alias `CONTROL_OUTCOMES`, `RESOLVED_OUTCOMES` or `UNRESOLVED_OUTCOMES`)
   imports `outcome_when_authority_absent` from the Phase 23 gate module and calls it, unless it
   is on the measured `_ROUTING_ALLOWLIST`.
+- **Only an approved profile is consumed (D23-18 (a), T-23-50; plan 23-06).** Every `demo1a_*.py`
+  module that consumes a supported-control profile -- a name, attribute or import alias
+  `profile_consumption_refusal`, `require_consumable_profile`, `supported_control_profile_errors`,
+  `supported_control_profile_problems`, `SUPPORTED_CONTROL_PROFILE_SCHEMA_NAME` or
+  `APPROVED_PROFILE_PATH`, or a non-docstring string constant naming the approved-profile document
+  or the profile schema -- imports `require_approved_profile`, `load_approved_profile` or
+  `approved_profile_refusal` from the Phase 23 gate and references neither Phase 21 consume
+  function, unless it is on the measured `_CONSUMER_ALLOWLIST`.
 
 The IN-06 lesson: a planted leg must observe the scanner itself, so each planted module is written
 under `tmp_path` and handed to `_offending_modules`, the same entry the real sweep uses. A checker
@@ -627,3 +635,320 @@ def test_the_routing_allowlist_is_the_measured_set() -> None:
     flagged = _outcome_assigning_modules(_MODULE_DIR, _all_module_names())
     assert set(flagged) == _ROUTING_ALLOWLIST
     assert "demo1a_profile_approval_gate.py" not in flagged
+
+
+# ---------------------------------------------------------------------------------------------
+# The consumer sweep (D23-18 (a), T-23-50; plan 23-06)
+# ---------------------------------------------------------------------------------------------
+
+_PHASE_TWENTY_THREE_GATE_MODULE: Final[str] = "hayes_verify.demo1a_profile_approval_gate"
+_PHASE_TWENTY_ONE_GATE_MODULE: Final[str] = "hayes_verify.demo1a_profile_consumption_gate"
+
+# A module consumes a profile when it carries any of these names, attributes or import aliases.
+_CONSUMER_NAMES: Final[frozenset[str]] = frozenset(
+    {
+        "profile_consumption_refusal",
+        "require_consumable_profile",
+        "supported_control_profile_errors",
+        "supported_control_profile_problems",
+        "SUPPORTED_CONTROL_PROFILE_SCHEMA_NAME",
+        "APPROVED_PROFILE_PATH",
+    }
+)
+# The approved-profile document and the profile schema name, as string constants. Written from
+# fragments so this file's own source never carries either contiguously.
+_APPROVED_PROFILE_TOKEN: Final[str] = "DEMO_1A_APPROVED_" + "SUPPORTED_CONTROL_PROFILE"
+# The contracts module's schema checker, the name the planted validator imports.
+_SCHEMA_ERRORS_NAME: Final[str] = "supported_control_profile_errors"
+_PROFILE_SCHEMA_NAME: Final[str] = "DEMO1A_" + "SUPPORTED_CONTROL_PROFILE"
+# The three gate entries that consume a profile only once it is developer-approved.
+_APPROVED_GATE_NAMES: Final[frozenset[str]] = frozenset(
+    {"require_approved_profile", "load_approved_profile", "approved_profile_refusal"}
+)
+# The Phase 21 gate's two consume functions: reaching either is consuming around the Phase 23 gate.
+_PHASE_TWENTY_ONE_CONSUME_NAMES: Final[frozenset[str]] = frozenset(
+    {"profile_consumption_refusal", "require_consumable_profile"}
+)
+
+# The real modules the consumer predicate flags, measured by the planner on 2026-09-19 (three) and
+# re-measured by 23-06's executor at HEAD d4772cdac6 (four: Task 1's ancestry module is flagged by
+# the path literal in its pinned Phase 23 path set). Asserted equal to the flagged set, so it can
+# neither grow silently nor keep a stale entry.
+_CONSUMER_ALLOWLIST: Final[frozenset[str]] = frozenset(
+    {
+        # Defines the profile schema check itself.
+        "demo1a_contracts.py",
+        # The Phase 21 consumption gate the Phase 23 gate composes.
+        "demo1a_profile_consumption_gate.py",
+        # The Phase 23 gate itself.
+        "demo1a_profile_approval_gate.py",
+        # Names the approved-profile path only as one element of its pinned Phase 23 path set:
+        # it loads no profile, reads no file and validates nothing. Earned by
+        # `test_the_ancestry_module_names_the_approved_profile_path_without_consuming_it`, not by
+        # this comment; that test fails the moment the module reads the path it names.
+        "demo1a_profile_ancestry.py",
+    }
+)
+
+_FILE_READ_CALL_NAMES: Final[frozenset[str]] = frozenset({"open"})
+_FILE_READ_CALL_METHODS: Final[frozenset[str]] = frozenset(
+    {"open", "read", "read_text", "read_bytes", "load", "loads"}
+)
+_PROFILE_HANDLING_MODULES: Final[frozenset[str]] = frozenset(
+    {
+        _PHASE_TWENTY_THREE_GATE_MODULE,
+        _PHASE_TWENTY_ONE_GATE_MODULE,
+        "hayes_verify.demo1a_contracts",
+    }
+)
+
+
+def _named_tokens(tree: ast.AST) -> set[str]:
+    """Every name, attribute and import alias the module carries."""
+    tokens: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name):
+            tokens.add(node.id)
+        elif isinstance(node, ast.Attribute):
+            tokens.add(node.attr)
+        elif isinstance(node, (ast.Import, ast.ImportFrom)):
+            for alias in node.names:
+                tokens.add(alias.name)
+                if alias.asname:
+                    tokens.add(alias.asname)
+    return tokens
+
+
+def _consumes_a_profile(source: str) -> bool:
+    """Whether `source` carries a consumer name, attribute or import alias, or a non-docstring
+    string constant naming the approved-profile document or the profile schema."""
+    tree = ast.parse(source)
+    if _named_tokens(tree) & _CONSUMER_NAMES:
+        return True
+    docstrings = _docstring_nodes(tree)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            if id(node) in docstrings:
+                continue
+            if _APPROVED_PROFILE_TOKEN in node.value or node.value == _PROFILE_SCHEMA_NAME:
+                return True
+    return False
+
+
+def _consumes_through_the_gate(source: str) -> bool:
+    """Whether `source` imports one of the three approved-profile entries from the Phase 23 gate
+    and references neither Phase 21 consume function."""
+    tree = ast.parse(source)
+    imported: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module == _PHASE_TWENTY_THREE_GATE_MODULE:
+            for alias in node.names:
+                if alias.name in _APPROVED_GATE_NAMES:
+                    imported.add(alias.name)
+    if not imported:
+        return False
+    return not (_named_tokens(tree) & _PHASE_TWENTY_ONE_CONSUME_NAMES)
+
+
+def _gate_bypassing_consumers(directory: Path, names: tuple[str, ...]) -> list[str]:
+    """Every named module under `directory`, not on the allowlist, that consumes a profile and
+    does not consume it through the Phase 23 gate. The source reader and both predicates are
+    looked up by name at call time, so a rebinding of any of them is observed."""
+    return sorted(
+        name
+        for name, source in _module_sources(directory, names).items()
+        if name not in _CONSUMER_ALLOWLIST
+        and _consumes_a_profile(source)
+        and not _consumes_through_the_gate(source)
+    )
+
+
+def _consuming_modules(directory: Path, names: tuple[str, ...]) -> list[str]:
+    """Every named module under `directory` the consumer predicate flags, before the allowlist."""
+    return sorted(
+        name
+        for name, source in _module_sources(directory, names).items()
+        if _consumes_a_profile(source)
+    )
+
+
+def _approved_path_consumption_offences(source: str) -> list[str]:
+    """One `"<line>: <what>"` per file-read call, per import from a profile-handling module, and
+    per occurrence of the approved-profile literal that is a call argument or is not an element of
+    a pinned collection. A module with no offence names the path without consuming it."""
+    tree = ast.parse(source)
+    docstrings = _docstring_nodes(tree)
+    collection_elements: set[int] = set()
+    call_arguments: set[int] = set()
+    offences: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Set, ast.Tuple, ast.List)):
+            collection_elements.update(id(element) for element in node.elts)
+        elif isinstance(node, ast.Call):
+            for argument in [*node.args, *(keyword.value for keyword in node.keywords)]:
+                call_arguments.add(id(argument))
+            func = node.func
+            if isinstance(func, ast.Name) and func.id in _FILE_READ_CALL_NAMES:
+                offences.append(f"{node.lineno}: call {func.id}")
+            elif isinstance(func, ast.Attribute) and func.attr in _FILE_READ_CALL_METHODS:
+                offences.append(f"{node.lineno}: call .{func.attr}")
+        elif isinstance(node, ast.ImportFrom):
+            if (node.module or "") in _PROFILE_HANDLING_MODULES:
+                offences.append(f"{node.lineno}: import from {node.module}")
+        elif isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name in _PROFILE_HANDLING_MODULES:
+                    offences.append(f"{node.lineno}: import {alias.name}")
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Constant) and isinstance(node.value, str)):
+            continue
+        if id(node) in docstrings or _APPROVED_PROFILE_TOKEN not in node.value:
+            continue
+        if id(node) in call_arguments:
+            offences.append(f"{node.lineno}: approved-profile literal as a call argument")
+        elif id(node) not in collection_elements:
+            offences.append(f"{node.lineno}: approved-profile literal outside a pinned collection")
+    return sorted(offences)
+
+
+def _planted_consumer_modules() -> dict[str, str]:
+    """Five planted modules: one importing the Phase 21 consume entry, one reading the
+    approved-profile document by name, one validating against the profile schema, one consuming
+    through the Phase 23 gate, and one importing the Phase 23 gate while still reaching a Phase 21
+    consume function. Every fragment is joined at call time, so this file's own source carries
+    none of the scanned text contiguously."""
+    approved_document = f"docs/demo1a/{_APPROVED_PROFILE_TOKEN}.json"
+    return {
+        "planted_phase21_consumer.py": "\n".join(
+            (
+                "from " + _PHASE_TWENTY_ONE_GATE_MODULE + " import require_consumable_profile",
+                "",
+                "",
+                "def consume(profile: dict, **kwargs) -> dict:",
+                "    return require_consumable_profile(profile, **kwargs)",
+                "",
+            )
+        ),
+        "planted_path_reader.py": "\n".join(
+            (
+                "from pathlib import Path",
+                "",
+                f"PROFILE = {approved_document!r}",
+                "",
+                "",
+                "def load(root: Path) -> str:",
+                "    return (root / PROFILE).read_text(encoding='utf-8')",
+                "",
+            )
+        ),
+        "planted_schema_validator.py": "\n".join(
+            (
+                "from hayes_verify.demo1a_contracts import " + _SCHEMA_ERRORS_NAME,
+                "",
+                "",
+                "def check(profile: dict) -> list:",
+                f"    return {_SCHEMA_ERRORS_NAME}(profile)",
+                "",
+            )
+        ),
+        "planted_gated_consumer.py": "\n".join(
+            (
+                "from "
+                + _PHASE_TWENTY_THREE_GATE_MODULE
+                + " import APPROVED_PROFILE_PATH, load_approved_profile",
+                "",
+                "",
+                "def load(**kwargs) -> dict:",
+                "    assert APPROVED_PROFILE_PATH",
+                "    return load_approved_profile(**kwargs)",
+                "",
+            )
+        ),
+        "planted_both_gates.py": "\n".join(
+            (
+                "from " + _PHASE_TWENTY_THREE_GATE_MODULE + " import load_approved_profile",
+                "from " + _PHASE_TWENTY_ONE_GATE_MODULE + " import profile_consumption_refusal",
+                "",
+                "",
+                "def load(profile: dict, **kwargs) -> dict:",
+                "    if profile_consumption_refusal(profile, **kwargs) is None:",
+                "        return load_approved_profile(**kwargs)",
+                "    return {}",
+                "",
+            )
+        ),
+    }
+
+
+def test_no_demo1a_module_consumes_a_profile_except_through_the_phase_23_gate() -> None:
+    """D23-18 (a), T-23-50: no real `demo1a_*.py` module outside the measured allowlist consumes a
+    supported-control profile around the Phase 23 gate. ROADMAP criterion 2's standing half."""
+    names = _all_module_names()
+    assert set(_PHASE_TWENTY_THREE_MODULES) <= set(names)
+    assert _gate_bypassing_consumers(_MODULE_DIR, names) == []
+
+
+def test_the_consumer_sweep_fires_on_a_planted_consumer(tmp_path: Path) -> None:
+    """The consumer sweep, handed five planted modules through the same entry, reports the three
+    that consume a profile around the gate and the one that reaches a Phase 21 consume function
+    while importing the gate, and not the one that consumes only through the gate."""
+    planted = _planted_consumer_modules()
+    for name, source in planted.items():
+        (tmp_path / name).write_text(source, encoding="utf-8")
+    names = tuple(sorted(planted))
+    assert _consuming_modules(tmp_path, names) == list(names)
+    assert _gate_bypassing_consumers(tmp_path, names) == [
+        "planted_both_gates.py",
+        "planted_path_reader.py",
+        "planted_phase21_consumer.py",
+        "planted_schema_validator.py",
+    ]
+
+
+def test_the_consumer_allowlist_is_the_measured_set() -> None:
+    """The flagged-before-allowlist set over the real modules is exactly the four-name allowlist,
+    and each allowlisted module is a real module."""
+    flagged = _consuming_modules(_MODULE_DIR, _all_module_names())
+    assert set(flagged) == _CONSUMER_ALLOWLIST
+    assert _CONSUMER_ALLOWLIST <= set(_all_module_names())
+
+
+def test_the_ancestry_module_names_the_approved_profile_path_without_consuming_it() -> None:
+    """The ancestry module's allowlist entry, earned mechanically rather than asserted in prose:
+    by AST it performs no file-read call, imports nothing from the two gates or the contracts
+    module, and carries the approved-profile literal only as an element of its pinned Phase 23
+    path set -- never as a call argument."""
+    source = _module_sources(_MODULE_DIR, ("demo1a_profile_ancestry.py",))[
+        "demo1a_profile_ancestry.py"
+    ]
+    assert _consumes_a_profile(source)
+    assert _approved_path_consumption_offences(source) == []
+
+
+def test_the_ancestry_justification_check_fires_on_a_planted_read(tmp_path: Path) -> None:
+    """Load-bearing: an in-memory copy of the real ancestry module with a read of the path it
+    names planted onto the end is reported by the same computation, on both counts -- the read
+    call and the literal handed to a call."""
+    real = _module_sources(_MODULE_DIR, ("demo1a_profile_ancestry.py",))[
+        "demo1a_profile_ancestry.py"
+    ]
+    document = f"docs/demo1a/{_APPROVED_PROFILE_TOKEN}.json"
+    planted_read = "\n".join(
+        (
+            "",
+            "",
+            "def _planted_load() -> str:",
+            f"    return Path({document!r}).read_text(encoding='utf-8')",
+            "",
+        )
+    )
+    (tmp_path / "planted_ancestry_read.py").write_text(real + planted_read, encoding="utf-8")
+    planted = _module_sources(tmp_path, ("planted_ancestry_read.py",))[
+        "planted_ancestry_read.py"
+    ]
+    offences = _approved_path_consumption_offences(planted)
+    assert len(offences) == 2, offences
+    assert [offence.split(": ", 1)[1] for offence in offences] == [
+        "approved-profile literal as a call argument",
+        "call .read_text",
+    ]

@@ -63,85 +63,113 @@ question, options and ruling.
 
 **Presented in:** 23-REVIEW-PACKET.md § O6
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** Condition 6 (required technology is supported for the intended demo target class) is NOT_DEMONSTRATED for all 80 controls, because v4.0 names no target and no target class (start ruling Q2). Do you accept that condition 6 is owned by the Phase 27 target gate, so that it does not by itself exclude a control from the candidate? (23-REVIEW-PACKET.md § O6)
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** "Accept: Phase 27 owns it"; "Reject: it excludes" (multiSelect false)
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "Accept: Phase 27 owns it"
+
+**Free-text notes (verbatim):** none
+
+**Provenance:** asked and answered on 2026-09-19 through the orchestrator's own AskUserQuestion call in the main session; not relayed through any subagent; recorded verbatim, with no paraphrase, normalisation or translation.
 
 ## M1 — Membership rule kind
 
 **Presented in:** 23-REVIEW-PACKET.md § M1
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** Which kind of membership rule should define the candidate profile? All six measured rules, their members, their excluded controls and their consequences are in 23-REVIEW-PACKET.md § M1 and § M2.
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** "A non-empty rule"; "R0: empty"; "R4: empty" (multiSelect false)
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "A non-empty rule"
+
+**Free-text notes (verbatim):** none
+
+**Provenance:** asked and answered on 2026-09-19 through the orchestrator's own AskUserQuestion call in the main session; not relayed through any subagent; recorded verbatim, with no paraphrase, normalisation or translation.
 
 ## M2 — Non-empty membership rule and candidate set
 
 **Presented in:** 23-REVIEW-PACKET.md § M2
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** Which non-empty membership rule defines the candidate profile? Members, excluded controls and consequences are in 23-REVIEW-PACKET.md § M2. Controls digests (sha256 of the D7 canonical form, control_version omitted): R1 sha256:fc4ba0cc30bd509127f917e77bc855f39874b0a4ab529d2ac8ed8a83aa6f51ff, R2 sha256:d58e48880b9cd55e3f8242ea0b77fa9ea6216fe05117cd79d064e1ca3ab92012, R2P sha256:f310d4172ded3287926f1ee6e8357dc9f130d2c972e5ba39e0ec825af0c28644, R3 sha256:67c1e7bc98643484aefaf0f12c0d2d40a55774d7d0064eb6b452aa82e2ad33d2.
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** "R1: 21 controls"; "R2: 17 controls"; "R2P: 15 controls"; "R3: 66 controls" (multiSelect false)
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "R1: 21 controls"
+
+**Free-text notes (verbatim):** none
+
+**Provenance:** asked and answered on 2026-09-19 through the orchestrator's own AskUserQuestion call in the main session; not relayed through any subagent; recorded verbatim, with no paraphrase, normalisation or translation.
 
 ## V1 — control_version and profile_version fill
 
 **Presented in:** 23-REVIEW-PACKET.md § V1
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** EMS supplies no per-control version at the pin: the catalog carries only the catalog-level version 2A-1.0, which is not a semantic version (request EMSREQ-CONTROL-VERSION). How should the profile fill each control's control_version, and its profile_version? (§ V1)
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** "Hayes-local 1.0.0"; "No profile until EMS" (multiSelect false)
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "Hayes-local 1.0.0"
+
+**Free-text notes (verbatim):** none
+
+**Provenance:** asked and answered on 2026-09-19 through the orchestrator's own AskUserQuestion call in the main session; not relayed through any subagent; recorded verbatim, with no paraphrase, normalisation or translation.
 
 ## E1 — Evidence-source class vocabulary
 
 **Presented in:** 23-REVIEW-PACKET.md § E1
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** Do you approve the evidence-source class vocabulary: six tokens, EMS_APPLICATION_EVIDENCE, EMS_EMS_EVIDENCE, EMS_ORGANIZATIONAL_EVIDENCE, EMS_PLATFORM_EVIDENCE, EMS_REPOSITORY_EVIDENCE and EMS_SERVICE_EVIDENCE, each mapped verbatim from the catalog's evidence_authority text at the pin and describing evidence kinds, not acquisition rights? (§ E1)
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** "Approve"; "Reject"; "Amend" (multiSelect false)
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "Approve"
+
+**Free-text notes (verbatim):** none
+
+**Provenance:** asked and answered on 2026-09-19 through the orchestrator's own AskUserQuestion call in the main session; not relayed through any subagent; recorded verbatim, with no paraphrase, normalisation or translation.
 
 ## F1 — when_authority_absent and human_review_triggers
 
 **Presented in:** 23-REVIEW-PACKET.md § F1
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** Do you approve when_authority_absent UNSUPPORTED and an empty human_review_triggers list for every candidate control? No admitted EMS source at the pin calls for human judgement for any control; the evidence that exists elsewhere is shown in § F1, not assigned.
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** "Approve"; "Reject"; "Amend" (multiSelect false)
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "Approve"
+
+**Free-text notes (verbatim):** none
+
+**Provenance:** asked and answered on 2026-09-19 through the orchestrator's own AskUserQuestion call in the main session; not relayed through any subagent; recorded verbatim, with no paraphrase, normalisation or translation.
 
 ## B1 — Collector and evaluator binding ids
 
 **Presented in:** 23-REVIEW-PACKET.md § B1
 
-**Question as asked:** NOT YET ASKED
+**Question as asked:** Do you approve the forward-declared binding ids hayes.collector.<control> and hayes.evaluator.<control> (for example hayes.collector.ems_ctrl_009), which Phase 25 implements and which no fixture id shares? (§ B1)
 
-**Options offered, in order:** NOT YET ASKED
+**Options offered, in order:** "Approve"; "Reject"; "Amend" (multiSelect false)
 
 ### Developer Ruling
 
-NOT YET RULED
+**Option selected (verbatim):** "Approve"
+
+**Free-text notes (verbatim):** none
+
+**Provenance:** asked and answered on 2026-09-19 through the orchestrator's own AskUserQuestion call in the main session; not relayed through any subagent; recorded verbatim, with no paraphrase, normalisation or translation.
 
 ## Disposition derivation (orchestrator, mechanical)
 
@@ -153,4 +181,24 @@ option, verbatim, with the approving options pinned in `23-07-PLAN.md` and
 derivation from the rulings above, not a ruling: it decides nothing, it adds nothing to what was
 selected, and it never infers approval of an item that was not asked or not answered.
 
-NOT YET DERIVED
+### Items, selections and dispositions
+
+| Item | Option selected (verbatim) | Pinned approving option | Disposition |
+|------|----------------------------|-------------------------|-------------|
+| O6 | "Accept: Phase 27 owns it" | "Accept: Phase 27 owns it" | APPROVING |
+| M1 | "A non-empty rule" | "A non-empty rule" | APPROVING |
+| M2 | "R1: 21 controls" | any of "R1: 21 controls", "R2: 17 controls", "R2P: 15 controls", "R3: 66 controls" | APPROVING |
+| V1 | "Hayes-local 1.0.0" | "Hayes-local 1.0.0" | APPROVING |
+| E1 | "Approve" | "Approve" | APPROVING |
+| F1 | "Approve" | "Approve" | APPROVING |
+| B1 | "Approve" | "Approve" | APPROVING |
+
+All seven items were asked; none was left unasked, and no stop rule fired (O6 did not select
+`Reject: it excludes`, and M1 did not select an empty rule).
+
+**Ruled membership rule:** R1, 21 controls, controls digest
+sha256:fc4ba0cc30bd509127f917e77bc855f39874b0a4ab529d2ac8ed8a83aa6f51ff, as carried in M2's question
+and as recorded in `docs/demo1a/DEMO_1A_PROFILE_CANDIDATE.json`.
+
+**`demo1a_profile_approval_gate.profile_branch` over this record's text:** recorded by the
+orchestrator below, computed after this section was written and before the record was committed.

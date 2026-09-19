@@ -121,14 +121,16 @@ _KNOWN_CLASSIFICATION_STATES: Final[frozenset[str]] = frozenset(
 
 # The Hayes-declared hypothetical not-applicable rule shape (D22-08). The `HAYES_HYPOTHETICAL_`
 # prefix is load-bearing: it makes the shape's provenance unmistakable in any record that ever
-# carries it. EMS has published no populated `not_applicable_rule`; a real one arriving later,
+# carries it, and every resolving record carries it, in `resolution_basis` (plan 22-11, GC-WR-04).
+# EMS has published no populated `not_applicable_rule`; a real one arriving later,
 # under this token or any other, is refused as unrecognised rather than interpreted by
 # convention -- see `resolve_control_applicability`'s rule-interpretation branch below.
 RECOGNISED_NOT_APPLICABLE_RULE_KIND: Final[str] = "HAYES_HYPOTHETICAL_CLASSIFICATION_MATCH_V1"
 
 # The Hayes-declared hypothetical not-applicable authority shape (plan 22-06, CR-01), declared
 # beside the rule kind and for the same reason. The `HAYES_HYPOTHETICAL_` prefix is load-bearing: it
-# makes the shape's provenance unmistakable in any record that ever carries it. EMS has published no
+# makes the shape's provenance unmistakable in any record that ever carries it, and every resolving
+# record carries it, in `resolution_basis` (plan 22-11, GC-WR-04). EMS has published no
 # populated `not_applicable_authority`; a real one arriving later in any other shape is refused as
 # unrecognised rather than interpreted by convention -- see `_not_applicable_authority_recognised`.
 RECOGNISED_NOT_APPLICABLE_AUTHORITY_KIND: Final[str] = (
@@ -273,9 +275,10 @@ CAPABILITY_CONTROL_GATES: Final[tuple[tuple[str, str], ...]] = (
         "resolve_every_control",
         "test_a_sweep_with_no_enumerable_population_returns_one_cited_refusal",
     ),
+    # Plan 22-11 (GC-WR-01, T-22-101): re-pointed to the leg that reads the kind.
     (
         "RECOGNISED_NOT_APPLICABLE_AUTHORITY_KIND",
-        "test_an_unrecognised_not_applicable_authority_refuses",
+        "test_the_authority_kind_clause_is_load_bearing",
     ),
     (
         "uncited_resolutions",
@@ -430,7 +433,10 @@ def _resolution_record(
     citations: list[dict[str, str]],
     unresolved_reason: object,
     required_authority: object,
+    basis: dict[str, object] | None,
 ) -> dict:
+    """One record. `basis` is required, with no default, so a builder that forgets it raises
+    rather than silently recording `None` (plan 22-11, GC-WR-04)."""
     return {
         "control_id": control_id,
         "applicability": applicability,
@@ -438,6 +444,7 @@ def _resolution_record(
         "applicability_rule_citations": citations,
         "ems_unresolved_reason": unresolved_reason,
         "ems_required_non_repository_authority": required_authority,
+        "resolution_basis": basis,
     }
 
 
@@ -582,15 +589,36 @@ def _not_applicable_authority_recognised(authority: object) -> bool:
     """The authority is the one Hayes-declared hypothetical shape (plan 22-06, CR-01): a mapping of
     exactly `authority_kind` and `authority_ref`, the kind exactly
     `RECOGNISED_NOT_APPLICABLE_AUTHORITY_KIND` and the ref a printable token. No bare value is ever
-    authority -- `""`, `false`, `0`, `[]`, `{}` and the string `"null"` all refuse."""
-    if not isinstance(authority, dict) or set(authority) != _RECOGNISED_AUTHORITY_KEYS:
+    authority -- `""`, `false`, `0`, `[]`, `{}` and the string `"null"` all refuse. Since plan
+    22-11 (GC-WR-01) this is exactly the conjunction of `_authority_keys_recognised`,
+    `_authority_kind_recognised` and `_authority_ref_recognised`, each looked up by name at call
+    time, so a load-bearing leg can neutralise one clause in place."""
+    return (
+        _authority_keys_recognised(authority)
+        and _authority_kind_recognised(authority)
+        and _authority_ref_recognised(authority)
+    )
+
+
+def _authority_keys_recognised(authority: object) -> bool:
+    """The authority is a mapping of exactly `_RECOGNISED_AUTHORITY_KEYS`: an extra key such as
+    `scope` is never silently dropped (plan 22-11, GC-WR-01)."""
+    return isinstance(authority, dict) and set(authority) == _RECOGNISED_AUTHORITY_KEYS
+
+
+def _authority_kind_recognised(authority: object) -> bool:
+    """The authority is a mapping whose `authority_kind` is a `str` exactly equal to
+    `RECOGNISED_NOT_APPLICABLE_AUTHORITY_KIND` (plan 22-11, GC-WR-01)."""
+    if not isinstance(authority, dict):
         return False
     kind = authority.get("authority_kind")
-    return (
-        isinstance(kind, str)
-        and kind == RECOGNISED_NOT_APPLICABLE_AUTHORITY_KIND
-        and _is_printable_token(authority.get("authority_ref"))
-    )
+    return isinstance(kind, str) and kind == RECOGNISED_NOT_APPLICABLE_AUTHORITY_KIND
+
+
+def _authority_ref_recognised(authority: object) -> bool:
+    """The authority is a mapping whose `authority_ref` satisfies `_is_printable_token` (plan
+    22-11, GC-WR-01)."""
+    return isinstance(authority, dict) and _is_printable_token(authority.get("authority_ref"))
 
 
 def _is_exactly_true(value: object) -> bool:
@@ -905,7 +933,13 @@ def resolve_control_applicability(
     These are the caller's own arguments failing, or the repository failing to be read -- not a
     refusal. Otherwise walks `RESOLUTION_CODES` in precedence order, first match wins, and returns
     a record carrying `control_id`, `applicability`, `code`, `applicability_rule_citations`,
-    `ems_unresolved_reason` and `ems_required_non_repository_authority`.
+    `ems_unresolved_reason`, `ems_required_non_repository_authority` and `resolution_basis`.
+    `resolution_basis` is `None` on every refusal, because no rule was applied; on a
+    `RESOLVED_NOT_APPLICABLE` or `RESOLVED_APPLICABLE` record it is a mapping of exactly
+    `rule_kind`, `authority_kind` and `authority_ref`, read from the entry just recognised, so a
+    consumer can tell an answer granted by the Hayes-declared hypothetical shapes from one granted
+    by EMS. It sits beside the three-key D22-06 citation rather than inside it, because the shipped
+    `$defs.applicability_rule_citation` admits no other key (plan 22-11, GC-WR-04).
 
     `target_classification` is an optional mapping from a prerequisite field name to one of
     `EXPECTED_CLASSIFICATION_STATES`. `None` means nothing is known about the target, and a field
@@ -996,7 +1030,9 @@ def resolve_every_control(
     point_agree` asserts the two agree. A non-mapping element, or one whose `control_id` is not a
     non-empty string, still yields a record of its own -- `EMS_CONTROL_ENTRY_MALFORMED` with
     `control_id` `None` (CR-04) -- so no element silently vanishes from the count. Elements sharing
-    one id each yield `EMS_CONTROL_ENTRY_AMBIGUOUS` under that id.
+    one id each yield `EMS_CONTROL_ENTRY_AMBIGUOUS` under that id. Under a document-level refusal,
+    a shared or id-less element passes nothing through, so the single call for a shared id equals
+    every sweep record carrying it (plan 22-11, GC-WR-05).
 
     Raises `ApplicabilityPreconditionError` exactly as the single-control entry point does -- for a
     malformed `target_classification`, for the pin, and for a git read failing at a pin that
@@ -1237,14 +1273,30 @@ def _source_refused_record(control_id: str | None) -> dict:
         citations=[],
         unresolved_reason=None,
         required_authority=None,
+        basis=None,
     )
 
 
-# The codes under which no single, identified entry's declaration can be attributed, so a record
-# carrying one of them passes nothing through from the entry (plan 22-05, design decision 3).
-_UNATTRIBUTABLE_ENTRY_CODES: Final[frozenset[str]] = frozenset(
-    {EMS_CONTROL_ENTRY_MALFORMED, EMS_CONTROL_ENTRY_AMBIGUOUS}
-)
+def _entry_attributable(entry: object, document: object) -> bool:
+    """An entry's own declarations may be passed through only when it identifies exactly one
+    control: it is well formed and no other well-formed element shares its `control_id` (plan
+    22-11, GC-WR-05). A property of the element and the document, never of the walked code."""
+    return _control_entry_well_formed(entry) and not _control_id_shared(entry, document)
+
+
+def _resolution_basis(entry: dict) -> dict[str, object]:
+    """The shapes a resolving record applied (plan 22-11, GC-WR-04): the entry's rule kind and its
+    authority's kind and ref, each read through `.get` from the entry the walk just recognised, so
+    both kinds are the `HAYES_HYPOTHETICAL_`-prefixed constants and the ref is the entry's own."""
+    rule = entry.get("not_applicable_rule")
+    authority = entry.get("not_applicable_authority")
+    rule = rule if isinstance(rule, dict) else {}
+    authority = authority if isinstance(authority, dict) else {}
+    return {
+        "rule_kind": rule.get("rule_kind"),
+        "authority_kind": authority.get("authority_kind"),
+        "authority_ref": authority.get("authority_ref"),
+    }
 
 
 def _population_refusal_record(
@@ -1263,6 +1315,7 @@ def _population_refusal_record(
         citations=[dict(citation)],
         unresolved_reason=None,
         required_authority=None,
+        basis=None,
     )
 
 
@@ -1291,6 +1344,7 @@ def _resolve_entry(
         element,
         code,
         control_id=control_id,
+        document=document,
         citation=citation,
         target_classification=target_classification,
     )
@@ -1314,6 +1368,7 @@ def _resolve_from_document(
         entry,
         code,
         control_id=control_id,
+        document=document,
         citation=citation,
         target_classification=target_classification,
     )
@@ -1324,14 +1379,19 @@ def _entry_resolution_record(
     code: str | None,
     *,
     control_id: str | None,
+    document: object,
     citation: dict[str, str],
     target_classification: dict[str, str] | None,
 ) -> dict:
     """The record both entry points build for an entry and its walked code, so the single-control
     record for a found entry and that entry's sweep record come from the same code. A `code` of
-    `None` means the entry genuinely resolves. Passthrough is `None` when there is no entry, when
-    the entry is not a mapping, or under a code in `_UNATTRIBUTABLE_ENTRY_CODES`."""
-    attributable = isinstance(entry, dict) and code not in _UNATTRIBUTABLE_ENTRY_CODES
+    `None` means the entry genuinely resolves, and the record's `resolution_basis` names the shapes
+    applied (`_resolution_basis`); every refusal carries `None` there. Passthrough is decided by
+    the element and the document, never by the code (plan 22-11, GC-WR-05): it is `None` unless
+    `_entry_attributable` holds -- the entry is well formed and no other well-formed element shares
+    its id -- so 22-05's design decision 3 (a malformed or ambiguous element passes nothing
+    through) holds under the four document-level codes as well. `document` is required."""
+    attributable = isinstance(entry, dict) and _entry_attributable(entry, document)
     unresolved_reason = entry.get("unresolved_reason") if attributable else None
     required_authority = (
         entry.get("required_non_repository_authority") if attributable else None
@@ -1345,6 +1405,7 @@ def _entry_resolution_record(
             citations=[dict(citation)],
             unresolved_reason=unresolved_reason,
             required_authority=required_authority,
+            basis=None,
         )
 
     # `applicability_refusal` returned `None`: `entry` genuinely resolves. `when` was already
@@ -1366,6 +1427,7 @@ def _entry_resolution_record(
             citations=[dict(citation)],
             unresolved_reason=unresolved_reason,
             required_authority=required_authority,
+            basis=_resolution_basis(entry),  # type: ignore[arg-type]
         )
 
     return _resolution_record(
@@ -1375,4 +1437,5 @@ def _entry_resolution_record(
         citations=[dict(citation)],
         unresolved_reason=unresolved_reason,
         required_authority=required_authority,
+        basis=_resolution_basis(entry),  # type: ignore[arg-type]
     )

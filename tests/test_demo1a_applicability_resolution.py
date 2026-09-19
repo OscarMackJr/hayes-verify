@@ -1296,7 +1296,8 @@ def test_every_declared_capability_control_names_a_gate_that_exists() -> None:
     added `resolve_every_control`, gated by its never-empty sweep test (CR-05); plan 22-06 added
     `RECOGNISED_NOT_APPLICABLE_AUTHORITY_KIND`, gated by the unrecognised-authority test
     (CR-01); plan 22-08 added `uncited_resolutions`, gated by the not-authority-shaped citation
-    test (WR-02)."""
+    test (WR-02). Plan 22-11 re-pointed the authority-kind gate to the leg that reads the kind
+    (GC-WR-01)."""
     tree = ast.parse(Path(__file__).resolve().read_text(encoding="utf-8"))
     defined = {node.name for node in tree.body if isinstance(node, ast.FunctionDef)}
 
@@ -2174,6 +2175,8 @@ def test_the_phase_closes_with_both_resolving_branches_still_reachable(tmp_path:
         )
         assert swept == single
         assert r.uncited_resolutions((single,)) == ()
+        # Plan 22-11 (GC-WR-04): each resolved record names the Hayes-hypothetical shapes applied.
+        assert single["resolution_basis"] == _expected_resolution_basis()
         outcomes.append((single["code"], single["applicability"]))
     assert outcomes == [
         (r.RESOLVED_NOT_APPLICABLE, r.NOT_APPLICABLE),
@@ -3585,10 +3588,12 @@ def _walked_code(document: dict, target: dict[str, str] | None = None) -> str:
     code = r.applicability_refusal(entry, document=document, target_classification=supplied)
     if code is not None:
         return code
+    # Plan 22-11 (GC-WR-05): the builder's `document` keyword is required.
     record = r._entry_resolution_record(
         entry,
         None,
         control_id=_SYN_CONTROL_ID,
+        document=document,
         citation=dict(_WR02_VALID_CITATION),
         target_classification=supplied,
     )
@@ -4521,3 +4526,345 @@ def test_the_unread_record_applicability_check_is_load_bearing(
     assert r.uncited_resolutions([record]) == (record,)
     monkeypatch.setattr(r, "_is_unresolved_applicability", _always_passes, raising=True)
     assert r.uncited_resolutions([record]) == ()
+
+
+# =================================================================================================
+# Plan 22-11 (round-2 gap closure): 22-REVIEW-GAPCLOSURE.md GC-WR-01 (each clause of the
+# not-applicable-authority recogniser deletable with every test green, and the kind's named gate
+# never comparing the kind), GC-WR-04 (a resolved record naming only EMS, never the Hayes-declared
+# hypothetical shapes that granted it) and GC-WR-05 (passthrough attributed to a shared or id-less
+# element under a document-level refusal).
+# =================================================================================================
+
+_K: Final[str] = r.RECOGNISED_NOT_APPLICABLE_AUTHORITY_KIND
+
+# The reviewer's seven mapping-shaped authority values, verbatim from 22-11-PLAN.md's table. Each
+# reaches the kind, ref or key-set clause, which none of `_NON_NULL_AUTHORITY_VALUES` does.
+# `kind_only` is killed by no single-clause mutant -- only by deleting two clauses together -- and
+# stays here as a refusal regression value.
+_MAPPING_SHAPED_AUTHORITY_VALUES: Final[tuple[tuple[str, dict[str, object]], ...]] = (
+    ("wrong_kind", {"authority_kind": "EMS_AUTHORITY_V1", "authority_ref": "x"}),
+    (
+        "rule_kind_as_authority_kind",
+        {"authority_kind": r.RECOGNISED_NOT_APPLICABLE_RULE_KIND, "authority_ref": "x"},
+    ),
+    ("empty_ref", {"authority_kind": _K, "authority_ref": ""}),
+    ("unstripped_ref", {"authority_kind": _K, "authority_ref": " x"}),
+    ("integer_ref", {"authority_kind": _K, "authority_ref": 7}),
+    ("kind_only", {"authority_kind": _K}),
+    ("extra_scope_key", {"authority_kind": _K, "authority_ref": "x", "scope": "all"}),
+)
+
+# The two record keys that carry an entry's own declaration through.
+_PASSTHROUGH_KEYS: Final[tuple[str, str]] = (
+    "ems_unresolved_reason",
+    "ems_required_non_repository_authority",
+)
+
+# The seven keys every record carries since plan 22-11: the six existing ones plus
+# `resolution_basis` (GC-WR-04).
+_EXPECTED_RECORD_KEYS: Final[frozenset[str]] = frozenset(
+    {
+        "control_id",
+        "applicability",
+        "code",
+        "applicability_rule_citations",
+        *_PASSTHROUGH_KEYS,
+        "resolution_basis",
+    }
+)
+
+_APPLICABLE_TARGET: Final[dict[str, str]] = {
+    "production": r.CLASSIFICATION_KNOWN_TRUE,
+    "internet_exposed": r.CLASSIFICATION_KNOWN_FALSE,
+}
+
+
+def _expected_resolution_basis() -> dict[str, str]:
+    """The basis a resolving synthetic record carries: both Hayes-declared hypothetical kinds and
+    `_SYN_AUTHORITY`'s own ref."""
+    return {
+        "rule_kind": r.RECOGNISED_NOT_APPLICABLE_RULE_KIND,
+        "authority_kind": r.RECOGNISED_NOT_APPLICABLE_AUTHORITY_KIND,
+        "authority_ref": _SYN_AUTHORITY["authority_ref"],
+    }
+
+
+@pytest.mark.parametrize(
+    "authority",
+    [pytest.param(value, id=label) for label, value in _MAPPING_SHAPED_AUTHORITY_VALUES],
+)
+def test_a_mapping_authority_outside_the_recognised_shape_refuses(
+    tmp_path: Path, authority: dict[str, object]
+) -> None:
+    """GC-WR-01, T-22-100: a mapping-shaped authority outside the one recognised shape refuses
+    `EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED` through both entry points under the matching
+    target. The committed recogniser already refuses each; the finding was that deleting its kind,
+    ref or key-set clause left every test green. These values kill the reviewer's three mutants
+    2/3/1 (`wrong_kind` and `rule_kind_as_authority_kind`; the three ref values;
+    `extra_scope_key`)."""
+    control = _with(_synthetic_control(when=_SYN_WHEN), not_applicable_authority=authority)
+    repo, commit = _throwaway_applicability_repository(tmp_path, controls=[control])
+    expected = (r.EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED, r.APPLICABILITY_UNRESOLVED, 1)
+    assert _single_code(repo, commit, target_classification=dict(_SYN_WHEN)) == expected
+    swept = r.resolve_every_control(
+        ems_commit=commit, ems_repository_root=repo, target_classification=dict(_SYN_WHEN)
+    )
+    assert [(record["control_id"], _outcome_summary(record)) for record in swept] == [
+        (_SYN_CONTROL_ID, expected)
+    ]
+
+
+def _authority_walk(authority: object) -> str | None:
+    """The pure walk's answer for the resolving synthetic entry carrying `authority`."""
+    entry = _with(_synthetic_control(when=_SYN_WHEN), not_applicable_authority=authority)
+    return r.applicability_refusal(
+        entry, document=_valid_document(controls=[entry]), target_classification=dict(_SYN_WHEN)
+    )
+
+
+def _authority_clause_pair(
+    monkeypatch: pytest.MonkeyPatch, predicate_name: str, *, authority: dict[str, object]
+) -> tuple[str | None, str | None]:
+    """`_load_bearing_pair` over the resolving synthetic entry carrying `authority`."""
+    entry = _with(_synthetic_control(when=_SYN_WHEN), not_applicable_authority=authority)
+    return _load_bearing_pair(
+        monkeypatch, predicate_name, entry=entry, document=_valid_document(controls=[entry])
+    )
+
+
+def test_the_authority_kind_clause_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """GC-WR-01, T-22-100, T-22-101: over a resolving entry whose authority names the kind
+    `"EMS_AUTHORITY_V1"`, the real module refuses `EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED`.
+    With `_authority_kind_recognised` neutralised to always pass, the same entry gives the wrong
+    answer `None` -- it resolves. The reviewer: under `no_kind_check`,
+    `{"authority_kind": "EMS_REAL_AUTHORITY_V1", ...}` resolves. The recognised control, built
+    here from `r.RECOGNISED_NOT_APPLICABLE_AUTHORITY_KIND` and walked first, unpatched, resolves.
+    This is the gate `CAPABILITY_CONTROL_GATES` names for that constant (plan 22-11)."""
+    control = _authority_walk(
+        {
+            "authority_kind": r.RECOGNISED_NOT_APPLICABLE_AUTHORITY_KIND,
+            "authority_ref": "SYN-AUTHORITY-001",
+        }
+    )
+    real, neutralised = _authority_clause_pair(
+        monkeypatch,
+        "_authority_kind_recognised",
+        authority={"authority_kind": "EMS_AUTHORITY_V1", "authority_ref": "SYN-AUTHORITY-001"},
+    )
+    assert real == r.EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED
+    assert neutralised is None
+    assert control is None
+
+
+def test_the_authority_ref_clause_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """GC-WR-01, T-22-100: over a resolving entry whose authority ref is `" x"`, the real module
+    refuses `EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED`. With `_authority_ref_recognised`
+    neutralised to always pass, the same entry gives the wrong answer `None`. The recognised
+    control, walked first and unpatched, resolves."""
+    control = _authority_walk({"authority_kind": _K, "authority_ref": "SYN-AUTHORITY-001"})
+    real, neutralised = _authority_clause_pair(
+        monkeypatch,
+        "_authority_ref_recognised",
+        authority={"authority_kind": _K, "authority_ref": " x"},
+    )
+    assert real == r.EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED
+    assert neutralised is None
+    assert control is None
+
+
+def test_the_authority_key_set_clause_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """GC-WR-01, T-22-100: over a resolving entry whose authority carries an extra `scope` key, the
+    real module refuses `EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED`. With
+    `_authority_keys_recognised` neutralised to always pass, the same entry gives the wrong answer
+    `None` -- the extra key silently dropped. The recognised control, walked first and unpatched,
+    resolves."""
+    control = _authority_walk({"authority_kind": _K, "authority_ref": "SYN-AUTHORITY-001"})
+    real, neutralised = _authority_clause_pair(
+        monkeypatch,
+        "_authority_keys_recognised",
+        authority={"authority_kind": _K, "authority_ref": "SYN-AUTHORITY-001", "scope": "all"},
+    )
+    assert real == r.EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED
+    assert neutralised is None
+    assert control is None
+
+
+def _top_level_function(tree: ast.Module, name: str) -> ast.FunctionDef:
+    (found,) = [
+        node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == name
+    ]
+    return found
+
+
+def _reads_the_authority_kind(function: ast.FunctionDef) -> tuple[bool, bool]:
+    """`(reads the constant by attribute, names the kind predicate)` for one function's body."""
+    nodes = list(ast.walk(function))
+    by_attribute = any(
+        isinstance(node, ast.Attribute) and node.attr == "RECOGNISED_NOT_APPLICABLE_AUTHORITY_KIND"
+        for node in nodes
+    )
+    names_predicate = any(
+        isinstance(node, ast.Constant) and node.value == "_authority_kind_recognised"
+        for node in nodes
+    )
+    return by_attribute, names_predicate
+
+
+def test_the_authority_kind_control_is_gated_by_the_leg_that_reads_the_kind() -> None:
+    """GC-WR-01, T-22-101: `CAPABILITY_CONTROL_GATES` binds
+    `RECOGNISED_NOT_APPLICABLE_AUTHORITY_KIND` to the leg that reads that constant by attribute and
+    neutralises `_authority_kind_recognised`. The gate the review found,
+    `test_an_unrecognised_not_applicable_authority_refuses`, does neither -- the check observed
+    firing on the old binding."""
+    gate = dict(r.CAPABILITY_CONTROL_GATES)["RECOGNISED_NOT_APPLICABLE_AUTHORITY_KIND"]
+    assert gate == "test_the_authority_kind_clause_is_load_bearing"
+    tree = ast.parse(Path(__file__).resolve().read_text(encoding="utf-8"))
+    assert _reads_the_authority_kind(_top_level_function(tree, gate)) == (True, True)
+    old_gate = _top_level_function(tree, "test_an_unrecognised_not_applicable_authority_refuses")
+    assert _reads_the_authority_kind(old_gate) == (False, False)
+
+
+@pytest.mark.parametrize(
+    ("target", "code"),
+    [
+        pytest.param(dict(_SYN_WHEN), r.RESOLVED_NOT_APPLICABLE, id="not_applicable"),
+        pytest.param(dict(_APPLICABLE_TARGET), r.RESOLVED_APPLICABLE, id="applicable"),
+    ],
+)
+def test_a_resolved_record_names_the_hayes_hypothetical_shapes_it_applied(
+    tmp_path: Path, target: dict[str, str], code: str
+) -> None:
+    """GC-WR-04, T-22-102: a resolving record, through both entry points and on both branches,
+    names the Hayes-declared hypothetical rule and authority shapes that granted it in
+    `resolution_basis`, beside -- never inside -- the three-key D22-06 citation. Before plan 22-11
+    the record carried only an EMS citation."""
+    repo, commit = _throwaway_applicability_repository(
+        tmp_path, controls=[_synthetic_control(when=_SYN_WHEN)]
+    )
+    single = r.resolve_control_applicability(
+        _SYN_CONTROL_ID, ems_commit=commit, ems_repository_root=repo, target_classification=target
+    )
+    assert single["code"] == code, single
+    assert r.RECOGNISED_NOT_APPLICABLE_RULE_KIND in json.dumps(single), single
+    assert single["resolution_basis"] == _expected_resolution_basis()
+    (swept,) = r.resolve_every_control(
+        ems_commit=commit, ems_repository_root=repo, target_classification=target
+    )
+    assert swept == single
+    (citation,) = single["applicability_rule_citations"]
+    assert set(citation) == {"ems_commit", "path", "blob"}
+
+
+def test_every_record_carries_exactly_the_seven_record_keys(
+    swept_records: dict[str, dict], real_sweep: tuple[dict, ...]
+) -> None:
+    """GC-WR-04, T-22-102: every one of the sixteen scenario records and the eighty real records
+    carries exactly the seven record keys. A resolving record carries the expected basis; every
+    refusal record, and so every real record (D22-07), carries `None`."""
+    records = [*swept_records.values(), *real_sweep]
+    assert len(records) >= 96
+    wrong_keys = [
+        (record["code"], sorted(set(record) ^ _EXPECTED_RECORD_KEYS))
+        for record in records
+        if set(record) != _EXPECTED_RECORD_KEYS
+    ]
+    assert wrong_keys == []
+    resolving = {r.RESOLVED_NOT_APPLICABLE, r.RESOLVED_APPLICABLE}
+    for record in records:
+        expected = _expected_resolution_basis() if record["code"] in resolving else None
+        assert record["resolution_basis"] == expected, record
+
+
+def _gc_wr05_controls() -> list[object]:
+    """GC-WR-05's five elements: two well-formed entries sharing `_DUPLICATED_ID`, an id-less
+    resolving entry, a non-mapping element, and a unique entry."""
+    return [
+        _with(
+            _resolving_entry(_DUPLICATED_ID),
+            unresolved_reason="SYN-FIRST",
+            required_non_repository_authority="EMS",
+        ),
+        _with(
+            _resolving_entry(_DUPLICATED_ID),
+            unresolved_reason="SYN-SECOND",
+            required_non_repository_authority="ORGANIZATION",
+        ),
+        _id_less_resolving_entry(),
+        "garbage",
+        _with(
+            _resolving_entry(_UNIQUE_OTHER_ID),
+            unresolved_reason="SYN-OTHER",
+            required_non_repository_authority="PLATFORM",
+        ),
+    ]
+
+
+def _passthrough(record: dict) -> tuple[object, object]:
+    return tuple(record[key] for key in _PASSTHROUGH_KEYS)  # type: ignore[return-value]
+
+
+@pytest.mark.parametrize(
+    ("overrides", "code"),
+    [
+        pytest.param(
+            {"applicability_vocabulary": ["APPLICABLE", "NOT_APPLICABLE"]},
+            r.EMS_APPLICABILITY_VOCABULARY_UNRECOGNISED,
+            id="applicability_vocabulary",
+        ),
+        pytest.param(
+            {
+                "not_applicable_semantics": _with(
+                    _VALID_NOT_APPLICABLE_SEMANTICS, requires_explicit_controlled_rule=False
+                )
+            },
+            r.EMS_NOT_APPLICABLE_SEMANTICS_UNRECOGNISED,
+            id="not_applicable_semantics",
+        ),
+        pytest.param(
+            {
+                "classification_vocabulary": _with(
+                    _VALID_CLASSIFICATION_VOCABULARY, unknown_is_not_false=False
+                )
+            },
+            r.EMS_CLASSIFICATION_VOCABULARY_UNRECOGNISED,
+            id="classification_vocabulary",
+        ),
+    ],
+)
+def test_a_document_refusal_attributes_no_passthrough_to_a_shared_or_id_less_element(
+    tmp_path: Path, overrides: dict[str, object], code: str
+) -> None:
+    """GC-WR-05, T-22-104: under a document-level refusal, the two elements sharing
+    `_DUPLICATED_ID` and the id-less element carry no passthrough -- no identified control made
+    their declarations -- and the single call for `_DUPLICATED_ID` equals both of its sweep
+    records. Before plan 22-11 they carried `SYN-FIRST`/`EMS`, `SYN-SECOND`/`ORGANIZATION` and the
+    id-less entry's own reason, and the single call equalled only the first. The unique
+    `_UNIQUE_OTHER_ID` keeps its passthrough: that residue is round-1 IN-03, deliberately open."""
+    repo, commit = _throwaway_applicability_repository(
+        tmp_path, controls=_gc_wr05_controls(), document_overrides=overrides
+    )
+    swept = r.resolve_every_control(
+        ems_commit=commit, ems_repository_root=repo, target_classification=dict(_SYN_WHEN)
+    )
+    assert len(swept) == 5
+    assert [_passthrough(record) for record in swept[:4]] == [(None, None)] * 4
+    assert [(record["code"], len(record["applicability_rule_citations"])) for record in swept] == [
+        (code, 1)
+    ] * 5
+    single = r.resolve_control_applicability(
+        _DUPLICATED_ID,
+        ems_commit=commit,
+        ems_repository_root=repo,
+        target_classification=dict(_SYN_WHEN),
+    )
+    assert single == swept[0]
+    assert single == swept[1]
+    other = r.resolve_control_applicability(
+        _UNIQUE_OTHER_ID,
+        ems_commit=commit,
+        ems_repository_root=repo,
+        target_classification=dict(_SYN_WHEN),
+    )
+    assert other == swept[4]
+    assert _passthrough(other) == ("SYN-OTHER", "PLATFORM")

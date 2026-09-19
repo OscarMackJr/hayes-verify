@@ -573,3 +573,146 @@ because it found two omissions where one was expected.
 count. `test_the_phase_closes_with_both_resolving_branches_still_reachable` passed. It is the
 D22-08 re-exercise and does not read the record. The missing row was then written, and the same
 command ran green.
+
+## 22-05 Task 1 -- CR-03, CR-04 and CR-05 reproduced through the real module
+
+**RED run (2026-09-18), against the committed module at `16c9a3431e`, before any production edit.**
+The six new tests of 22-05-PLAN.md section B were appended to
+`tests/test_demo1a_applicability_resolution.py` and selected with `-k`; the module was untouched. No
+new code or constant was referenced outside a test body, so collection succeeded for every item.
+
+```
+./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    tests/test_demo1a_applicability_resolution.py -k "test_duplicate_control_ids_refuse_as_\
+ambiguous_in_both_entry_points or test_the_review_malformed_entries_reproduction_refuses_as_\
+malformed or test_every_malformed_element_kind_refuses_as_malformed or test_a_requested_\
+control_id_that_is_not_a_non_empty_string_raises or test_a_sweep_with_no_enumerable_population_\
+returns_one_cited_refusal or test_a_sweep_over_a_refused_source_returns_one_uncited_refusal"
+```
+
+(The `-k` expression is wrapped here for width; it was one line when run.)
+
+**RED summary line, verbatim** -- the pre-registered figure was 35 failed, and it matched:
+
+```
+35 failed, 95 deselected in 28.17s
+```
+
+**CR-03, the wrong answer, verbatim** (`test_duplicate_control_ids_refuse_as_ambiguous_in_both_entry_points[a_then_b]`,
+the orchestrator's reproduction -- the rule-absent second `SYN-1` entry reported with the first
+entry's `RESOLVED_NOT_APPLICABLE` where `EMS_CONTROL_ENTRY_AMBIGUOUS` was expected):
+
+```
+>           assert record["applicability"] == r.APPLICABILITY_UNRESOLVED, record["code"]
+E           AssertionError: RESOLVED_NOT_APPLICABLE
+E           assert 'NOT_APPLICABLE' == 'APPLICABILITY_UNRESOLVED'
+```
+
+`a_then_c` and `three_copies` failed on the same assertion with the same message. `b_then_a` and
+`non_adjacent` are the wrong-*reason* items: the committed module refused every duplicated record
+with the first entry's `EMS_NOT_APPLICABLE_RULE_ABSENT` (fail-closed, but hiding the resolving
+entry), so they failed on the new code's absence:
+
+```
+E           AttributeError: module 'hayes_verify.demo1a_applicability_resolution' has no attribute 'EMS_CONTROL_ENTRY_AMBIGUOUS'. Did you mean: 'EMS_CONTROL_ENTRY_ABSENT'?
+```
+
+**CR-04, the wrong answer, verbatim** (`test_the_review_malformed_entries_reproduction_refuses_as_malformed`,
+the orchestrator's four elements -- `RESOLVED_NOT_APPLICABLE` under `control_id` `None`, which the
+preceding assertion had already confirmed, where `EMS_CONTROL_ENTRY_MALFORMED` was expected):
+
+```
+>           assert record["applicability"] == r.APPLICABILITY_UNRESOLVED, (position, record["code"])
+E           AssertionError: (0, 'RESOLVED_NOT_APPLICABLE')
+E           assert 'NOT_APPLICABLE' == 'APPLICABILITY_UNRESOLVED'
+```
+
+`test_every_malformed_element_kind_refuses_as_malformed` failed on its whole-list comparison; the
+first row reads `('string_garbage', None, 'APPLICABILITY_UNRESOLVED',
+'EMS_CONTROL_DEFAULT_APPLICABILITY_UNRECOGNISED')`, because in that document the first id-less
+mapping is the bare `{}`, which carries no default -- the fail-closed-for-the-wrong-reason outcome
+the plan's scope measured. The requested-id reproduction, seven items, each reported what the
+committed module did instead of raising:
+
+```
+E           Failed: requested None resolved to RESOLVED_NOT_APPLICABLE / NOT_APPLICABLE instead of raising
+E           Failed: requested '' resolved to EMS_CONTROL_ENTRY_ABSENT / APPLICABILITY_UNRESOLVED instead of raising
+E           Failed: requested 1 resolved to RESOLVED_NOT_APPLICABLE / NOT_APPLICABLE instead of raising
+E           Failed: requested True resolved to RESOLVED_NOT_APPLICABLE / NOT_APPLICABLE instead of raising
+E           Failed: requested 1.0 resolved to RESOLVED_NOT_APPLICABLE / NOT_APPLICABLE instead of raising
+E           Failed: requested ['x'] resolved to EMS_CONTROL_ENTRY_ABSENT / APPLICABILITY_UNRESOLVED instead of raising
+E           Failed: requested {} resolved to EMS_CONTROL_ENTRY_ABSENT / APPLICABILITY_UNRESOLVED instead of raising
+```
+
+**CR-05, the wrong answer, verbatim** (`test_a_sweep_with_no_enumerable_population_returns_one_cited_refusal[unparseable]`,
+one of the orchestrator's four -- `()` where a one-record tuple was expected):
+
+```
+>       assert len(swept) == 1, swept
+E       AssertionError: ()
+E       assert 0 == 1
+E        +  where 0 = len(())
+```
+
+All twenty admitted shapes, and `test_a_sweep_over_a_refused_source_returns_one_uncited_refusal`,
+failed with the same `AssertionError: ()`. Item tally: 5 duplicate layouts, 1 reproduction, 1
+nineteen-kind document, 7 requested ids, 20 admitted shapes and 1 refused source -- 35.
+
+**GREEN, after the module edit** (same file, no `-k`, backgrounded): `130 passed in 103.00s
+(0:01:43)`, the pre-registered 95 plus 35. Committed at `d76f3f8067`.
+
+## 22-05 Task 2 -- the four load-bearing legs, each observed failing against an input-ignoring stub and against its neutralised check
+
+**RED runs (2026-09-18), against the committed module at `d76f3f8067`.** Eight scratch pytest
+plugins, generated into the session scratchpad and never into the repository, each rebinding one
+module attribute at load time, per the 22-02 Task 3 and 22-03 Task 1 precedent. No committed file
+was edited to observe these, and no hand-revert was needed. Each stub plugin rebinds the entry point
+its leg exercises to an input-ignoring function returning what the real module returns for the
+leg's input; each neutralise plugin rebinds the leg's predicate to its neutralised form.
+
+```
+PYTHONPATH=<scratchpad> ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    -p <plugin> tests/test_demo1a_applicability_resolution.py -k <leg>
+```
+
+| Leg | Plugin (mode) | Summary line, verbatim |
+|-----|---------------|------------------------|
+| `test_the_control_entry_well_formedness_check_is_load_bearing` | `g5_stub_wellformed` (stub) | `1 failed, 133 deselected in 1.07s` |
+| `test_the_control_entry_well_formedness_check_is_load_bearing` | `g5_neutral_wellformed` (neutralise) | `1 failed, 133 deselected in 0.68s` |
+| `test_the_control_id_sharing_check_is_load_bearing` | `g5_stub_shared` (stub) | `1 failed, 133 deselected in 0.49s` |
+| `test_the_control_id_sharing_check_is_load_bearing` | `g5_neutral_shared` (neutralise) | `1 failed, 133 deselected in 0.71s` |
+| `test_the_requested_control_id_precondition_is_load_bearing` | `g5_stub_precondition` (stub) | `1 failed, 133 deselected in 0.50s` |
+| `test_the_requested_control_id_precondition_is_load_bearing` | `g5_neutral_precondition` (neutralise) | `1 failed, 133 deselected in 1.27s` |
+| `test_the_population_refusal_is_load_bearing` | `g5_stub_population` (stub) | `1 failed, 133 deselected in 0.52s` |
+| `test_the_population_refusal_is_load_bearing` | `g5_neutral_population` (neutralise) | `1 failed, 133 deselected in 0.69s` |
+
+Eight runs, eight failures. The stubs: `resolve_every_control` returning a constant one-record
+tuple for the well-formedness and population legs, a constant two-record tuple for the sharing leg
+(the real answer for that leg's `[A, B]` input is two records), and `resolve_control_applicability`
+raising `ApplicabilityPreconditionError` unconditionally for the precondition leg.
+
+**One failing assertion per mode, verbatim.** Stub mode, the sharing leg -- the stub passes the
+real half and the neutralised half then sees the same constant:
+
+```
+>       assert neutralised == [
+E       AssertionError: assert [('SYN-1', 'E...Y_AMBIGUOUS')] == [('SYN-1', 'R...RULE_ABSENT')]
+E         
+E         At index 0 diff: ('SYN-1', 'EMS_CONTROL_ENTRY_AMBIGUOUS') != ('SYN-1', 'RESOLVED_NOT_APPLICABLE')
+```
+
+Neutralise mode, the well-formedness leg -- the real half already gives the wrong answer:
+
+```
+>       assert real == [(None, r.EMS_CONTROL_ENTRY_MALFORMED)]
+E       AssertionError: assert [(None, 'RESO..._APPLICABLE')] == [(None, 'EMS_...Y_MALFORMED')]
+E         
+E         At index 0 diff: (None, 'RESOLVED_NOT_APPLICABLE') != (None, 'EMS_CONTROL_ENTRY_MALFORMED')
+```
+
+The other six failed at the analogous assertion: the precondition stub raised again in the
+neutralised half (`ApplicabilityPreconditionError: control_id stub always raises`), the precondition
+neutralisation gave `Failed: DID NOT RAISE`, the population stub's constant record was not `()`, the
+population neutralisation's real half was `[]`, and the sharing neutralisation's real half began
+`('SYN-1', 'RESOLVED_NOT_APPLICABLE')`. Without any plugin the four legs pass: `4 passed, 130
+deselected in 5.67s`.

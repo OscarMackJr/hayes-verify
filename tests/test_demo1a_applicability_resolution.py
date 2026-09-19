@@ -2283,3 +2283,105 @@ def test_a_sweep_over_a_refused_source_returns_one_uncited_refusal(tmp_path: Pat
     assert record["control_id"] is None
     assert record["applicability_rule_citations"] == []
     assert r.uncited_resolutions(swept) == ()
+
+
+# Plan 22-05 Task 2: one load-bearing leg per new refusal, in `_load_bearing_pair`'s shape -- the
+# real module's answer first, then the named predicate neutralised in memory with `raising=True`,
+# then the neutralised module's answer. Each leg installs its stand-in into the module; none
+# defines a stand-in it never installs (the shape WR-06 found).
+
+
+def _sweep_codes(repo: Path, commit: str) -> list[tuple[str | None, str]]:
+    """`(control_id, code)` for every record of one sweep under the matching target."""
+    return [
+        (record["control_id"], record["code"])
+        for record in r.resolve_every_control(
+            ems_commit=commit, ems_repository_root=repo, target_classification=dict(_SYN_WHEN)
+        )
+    ]
+
+
+def test_the_control_entry_well_formedness_check_is_load_bearing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """CR-04, T-22-50: over one resolving entry with no `control_id`, the real module refuses
+    `EMS_CONTROL_ENTRY_MALFORMED`. With `_control_entry_well_formed` neutralised to always pass,
+    the same sweep gives the wrong answer `RESOLVED_NOT_APPLICABLE` for an entry nothing
+    identifies -- so the check is what makes the difference."""
+    repo, commit = _throwaway_applicability_repository(
+        tmp_path, controls=[_id_less_resolving_entry()]
+    )
+    real = _sweep_codes(repo, commit)
+    monkeypatch.setattr(r, "_control_entry_well_formed", lambda _entry: True, raising=True)
+    neutralised = _sweep_codes(repo, commit)
+    assert real == [(None, r.EMS_CONTROL_ENTRY_MALFORMED)]
+    assert neutralised == [(None, r.RESOLVED_NOT_APPLICABLE)]
+
+
+def test_the_control_id_sharing_check_is_load_bearing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """CR-03, T-22-49: over `[A, B]` sharing one id, the real module refuses both as
+    `EMS_CONTROL_ENTRY_AMBIGUOUS`. With `_control_id_shared` neutralised to always report "not
+    shared", the same sweep gives each entry its own contradictory answer under one id --
+    `RESOLVED_NOT_APPLICABLE` then `EMS_NOT_APPLICABLE_RULE_ABSENT` -- so the check is what makes
+    the difference."""
+    controls = [_DUPLICATE_ENTRY_BUILDERS["A"](), _DUPLICATE_ENTRY_BUILDERS["B"]()]
+    repo, commit = _throwaway_applicability_repository(tmp_path, controls=controls)
+    real = _sweep_codes(repo, commit)
+    monkeypatch.setattr(r, "_control_id_shared", lambda _entry, _document: False, raising=True)
+    neutralised = _sweep_codes(repo, commit)
+    assert real == [
+        (_DUPLICATED_ID, r.EMS_CONTROL_ENTRY_AMBIGUOUS),
+        (_DUPLICATED_ID, r.EMS_CONTROL_ENTRY_AMBIGUOUS),
+    ]
+    assert neutralised == [
+        (_DUPLICATED_ID, r.RESOLVED_NOT_APPLICABLE),
+        (_DUPLICATED_ID, r.EMS_NOT_APPLICABLE_RULE_ABSENT),
+    ]
+
+
+def test_the_requested_control_id_precondition_is_load_bearing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """CR-04, T-22-51: over a document holding an id-less resolving entry, the real module raises
+    `ApplicabilityPreconditionError` for a requested `control_id` of `None`. With `_is_control_id`
+    neutralised to always pass, the same request matches the id-less entry and gives the wrong
+    answer `RESOLVED_NOT_APPLICABLE` -- so the check is what makes the difference."""
+    repo, commit = _throwaway_applicability_repository(
+        tmp_path, controls=[_id_less_resolving_entry()]
+    )
+
+    def _request_none() -> dict:
+        return r.resolve_control_applicability(
+            None,  # type: ignore[arg-type]
+            ems_commit=commit,
+            ems_repository_root=repo,
+            target_classification=dict(_SYN_WHEN),
+        )
+
+    with pytest.raises(r.ApplicabilityPreconditionError):
+        _request_none()
+    monkeypatch.setattr(r, "_is_control_id", lambda _value: True, raising=True)
+    neutralised = _request_none()
+    assert (neutralised["control_id"], neutralised["code"]) == (None, r.RESOLVED_NOT_APPLICABLE)
+
+
+def test_the_population_refusal_is_load_bearing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """CR-05, T-22-52: over an unparseable registry blob, the real module sweeps to one cited
+    `EMS_SOURCE_DOCUMENT_UNREADABLE` record. With `_enumerable_controls` neutralised to return an
+    empty list, the same sweep gives the wrong answer `()` -- indistinguishable from nothing to
+    resolve -- so the population refusal is what makes the difference."""
+    repo, commit = _throwaway_repository_with_registry_blob(
+        tmp_path, name="population-leg", content=b"{ not json"
+    )
+    real = r.resolve_every_control(ems_commit=commit, ems_repository_root=repo)
+    monkeypatch.setattr(r, "_enumerable_controls", lambda _document: [], raising=True)
+    neutralised = r.resolve_every_control(ems_commit=commit, ems_repository_root=repo)
+    assert [
+        (record["control_id"], record["code"], len(record["applicability_rule_citations"]))
+        for record in real
+    ] == [(None, r.EMS_SOURCE_DOCUMENT_UNREADABLE, 1)]
+    assert neutralised == ()

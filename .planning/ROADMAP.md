@@ -1220,7 +1220,40 @@ the profile's condition 2)
      named check proves Hayes writes nothing to `../ems`.
   4. A control in the approved scope whose authority does not arrive resolves `UNSUPPORTED` or
      `HUMAN_REVIEW` in every run, proven never inferred by a named test.
-**Plans**: TBD
+**Plans**: 8 plans (23-01..23-08) -- one per wave, waves 1-8 sequential; 23-07 ends at a blocking human checkpoint (autonomous: false)
+
+Plans:
+**Wave 1**
+
+- [ ] 23-01-PLAN.md -- The pure derivation core over synthetic data only, the owner closure and the phase-23 document sweep (wave 1)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 23-02-PLAN.md -- The entry point bound to the confirmed EMS pin (refusing any other commit), strict readers, the real-pin condition map and the read-only boundary sweeps (wave 2)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 23-03-PLAN.md -- The committed derived records under docs/demo1a/: condition map, candidate over all six rules, DEMO-0 cross-check, EMS request register (wave 3)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [ ] 23-04-PLAN.md -- The Phase 23 approval gate composing the unchanged Phase 21 gate: selected-option (all seven items), pin, record-path and digest binding (wave 4)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+
+- [ ] 23-05-PLAN.md -- The absent-authority fallback (never PASS, FAIL or NOT_APPLICABLE) and the approved-profile state tests (wave 5)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+
+- [ ] 23-06-PLAN.md -- Only an approved profile is consumed by Phase 24 onward: consumer AST sweep and ancestry from the ruling commit (wave 6)
+
+**Wave 7** *(blocked on Wave 6 completion)*
+
+- [ ] 23-07-PLAN.md -- Review packet and ruling-record skeleton, then the BLOCKING checkpoint:human-verify ruled only by the developer via the orchestrator (never auto-approved) (wave 7)
+
+**Wave 8** *(blocked on Wave 7 completion)*
+
+- [ ] 23-08-PLAN.md -- Acts on the committed ruling only: pins the ruling commit, branches (an empty or rejected candidate produces no profile), widens governance (wave 8)
 
 ### Phase 24: Target Resolution & Fixture Acquisition
 **Goal**: A read-only resolver verifies a fixture repository's declared identity against the
@@ -1340,7 +1373,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 20. Read-Only Reconciliation of origin/main | v4.0 | 16/16 | Complete | 2026-09-16 |
 | 21. Contracts & the Contracts Review Gate | v4.0 | 11/11 | Complete | 2026-09-17 |
 | 22. EMS Classification & Applicability Resolution | v4.0 | 12/12 | Complete | 2026-09-19 |
-| 23. Supported-Control Profile & Its Approval Gate | v4.0 | 0/TBD | Not started | - |
+| 23. Supported-Control Profile & Its Approval Gate | v4.0 | 0/8 | In Progress | - |
 | 24. Target Resolution & Fixture Acquisition | v4.0 | 0/TBD | Not started | - |
 | 25. Deterministic Collectors & Evaluators | v4.0 | 0/TBD | Not started | - |
 | 26. Assessment Package & Orchestration Entry Point | v4.0 | 0/TBD | Not started | - |

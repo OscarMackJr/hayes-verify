@@ -558,3 +558,35 @@ planted root):
     E       Failed: DID NOT RAISE <class 'hayes_verify.demo1a_profile_approval_gate.ProfileApprovalPreconditionError'>
     E       Failed: DID NOT RAISE <class 'hayes_verify.demo1a_profile_approval_gate.ProfileApprovalPreconditionError'>
     E       AssertionError: {'approving': [], 'empty_rule': [], 'fixture': []}
+
+## 23-05 Task 2 -- the fallback-routing sweep
+
+2026-09-19. `test_every_outcome_assigning_module_routes_absent_authority_through_the_fallback`,
+`test_the_routing_sweep_fires_on_a_planted_bypass`, `test_the_routing_allowlist_is_the_measured_set`.
+
+The three planted modules are written under `tmp_path` only. The flagged-before-allowlist set over
+the real `demo1a_*.py` modules was re-measured by a scratch script before the tests were written:
+`demo1a_contracts.py` (21 hits), `demo1a_applicability_resolution.py` (1, the literal
+`NOT_APPLICABLE`), `demo1a_profile_conditions.py` (1, the literal `UNSUPPORTED`); the other seven
+modules, the Phase 23 gate among them, 0. That is the planner's three.
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_profile_boundaries.py
+
+Plugin runs add `-s -p <plugin> -k test_the_routing_sweep_fires_on_a_planted_bypass` with
+`PYTHONPATH=<scratchpad>`.
+
+| Run | Install line | Summary line | Pre-registered |
+|-----|--------------|--------------|----------------|
+| Precondition: collect-only | (none) | `7 tests collected in 0.23s` | `7 tests collected` |
+| Real (three items appended) | (none) | `10 passed in 2.82s` | `10 passed` |
+| `p2305_route_stub.py` | `[p23-05] installed _module_sources stub (ignores both arguments, returns the real declared modules' sources)` | `1 failed, 9 deselected in 0.25s` | `1 failed, 9 deselected` |
+| `p2305_route_neutral.py` | `[p23-05] installed _routes_through_the_fallback neutral (every source routes)` | `1 failed, 9 deselected in 0.22s` | `1 failed, 9 deselected` |
+
+One verbatim failing assertion per leg (the stub hands the sweep the real Phase 23 modules, whose
+flagged set is the allowlisted conditions module; the neutral lets both bypasses route):
+
+    E       AssertionError: assert ['demo1a_prof...onditions.py'] == ['planted_byp...ed_routed.py']
+    E       AssertionError: assert [] == ['planted_byp...pass_name.py']

@@ -1,6 +1,6 @@
 """PROFILE-03 (D23-21 (a)), D23-06, D23-26: the read-only boundaries of every Phase 23 module.
 
-Two named sweeps, each over the real modules and each observed firing on a planted module:
+Three named sweeps, each over the real modules and each observed firing on a planted module:
 
 - **No write, no spawn, reader-only git (D23-21 (a), T-23-14).** No Phase 23 module imports
   `subprocess`, `os`, `shutil`, `importlib`, DEMO-0's git reader or a stream provider, or calls
@@ -13,6 +13,12 @@ Two named sweeps, each over the real modules and each observed firing on a plant
   generated-directory or origin/main path, no DEMO-0 loader, calls no path-reading method, and
   references nothing in DEMO-0's matrix module but the six pure `_evaluate_*` functions it uses,
   three pure helpers and upper-case constants.
+- **Absent authority routes through the fallback (D23-22, T-23-43; plan 23-05).** Every
+  `demo1a_*.py` module that assigns a per-control outcome (a non-docstring string constant
+  equal to a member of `demo1a_contracts.CONTROL_OUTCOMES`, read at test time, or a name,
+  attribute or import alias `CONTROL_OUTCOMES`, `RESOLVED_OUTCOMES` or `UNRESOLVED_OUTCOMES`)
+  imports `outcome_when_authority_absent` from the Phase 23 gate module and calls it, unless it
+  is on the measured `_ROUTING_ALLOWLIST`.
 
 The IN-06 lesson: a planted leg must observe the scanner itself, so each planted module is written
 under `tmp_path` and handed to `_offending_modules`, the same entry the real sweep uses. A checker
@@ -37,6 +43,7 @@ from typing import Final
 import pytest
 from test_demo0_summary import assert_reach_only_sanctioned_subprocess_readers
 
+from hayes_verify import demo1a_contracts as contracts
 from hayes_verify import demo1a_git_reader as reader
 
 REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
@@ -437,3 +444,182 @@ def test_the_demo0_read_check_fires_on_a_planted_read(tmp_path: Path) -> None:
             "12: call .read_text",
         ]
     )
+
+
+# ---------------------------------------------------------------------------------------------
+# The fallback-routing sweep (D23-22, T-23-43; plan 23-05)
+# ---------------------------------------------------------------------------------------------
+
+_GATE_MODULE: Final[str] = "hayes_verify.demo1a_profile_approval_gate"
+_FALLBACK_NAME: Final[str] = "outcome_when_authority_absent"
+_OUTCOME_COLLECTION_NAMES: Final[frozenset[str]] = frozenset(
+    {"CONTROL_OUTCOMES", "RESOLVED_OUTCOMES", "UNRESOLVED_OUTCOMES"}
+)
+
+# The real modules the routing predicate flags, measured by the planner on 2026-09-19 and
+# re-measured by 23-05's executor at HEAD 6d18e8c836 (the same three). Asserted equal to the
+# flagged set, so it can neither grow silently nor keep a stale entry.
+_ROUTING_ALLOWLIST: Final[frozenset[str]] = frozenset(
+    {
+        # Defines the outcome enum and the package semantics; assigns no run outcome.
+        "demo1a_contracts.py",
+        # Carries NOT_APPLICABLE as EMS's applicability token, not a per-control outcome.
+        "demo1a_applicability_resolution.py",
+        # Carries UNSUPPORTED as the candidate's `when_authority_absent` default (D23-14), a
+        # profile field, not a run outcome.
+        "demo1a_profile_conditions.py",
+    }
+)
+
+
+def _all_module_names(directory: Path = _MODULE_DIR) -> tuple[str, ...]:
+    """Every `demo1a_*.py` module under `directory`, sorted."""
+    return tuple(sorted(path.name for path in directory.glob("demo1a_*.py")))
+
+
+def _assigns_an_outcome(source: str) -> bool:
+    """Whether `source` carries a non-docstring string constant equal to a member of
+    `CONTROL_OUTCOMES` (read at call time), or a name, attribute or import alias naming one of
+    the three outcome collections."""
+    outcomes = set(contracts.CONTROL_OUTCOMES)
+    tree = ast.parse(source)
+    docstrings = _docstring_nodes(tree)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            if id(node) not in docstrings and node.value in outcomes:
+                return True
+        elif isinstance(node, ast.Name):
+            if node.id in _OUTCOME_COLLECTION_NAMES:
+                return True
+        elif isinstance(node, ast.Attribute):
+            if node.attr in _OUTCOME_COLLECTION_NAMES:
+                return True
+        elif isinstance(node, (ast.Import, ast.ImportFrom)):
+            for alias in node.names:
+                if {alias.name, alias.asname} & _OUTCOME_COLLECTION_NAMES:
+                    return True
+    return False
+
+
+def _routes_through_the_fallback(source: str) -> bool:
+    """Whether `source` imports `outcome_when_authority_absent` from the gate module (directly, or
+    by binding the gate module to a name) and calls it."""
+    tree = ast.parse(source)
+    package, _, leaf = _GATE_MODULE.rpartition(".")
+    direct: set[str] = set()
+    modules: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module == _GATE_MODULE:
+            for alias in node.names:
+                if alias.name == _FALLBACK_NAME:
+                    direct.add(alias.asname or alias.name)
+        elif isinstance(node, ast.ImportFrom) and node.module == package:
+            for alias in node.names:
+                if alias.name == leaf:
+                    modules.add(alias.asname or alias.name)
+        elif isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name == _GATE_MODULE and alias.asname:
+                    modules.add(alias.asname)
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        if isinstance(func, ast.Name) and func.id in direct:
+            return True
+        if (
+            isinstance(func, ast.Attribute)
+            and func.attr == _FALLBACK_NAME
+            and isinstance(func.value, ast.Name)
+            and func.value.id in modules
+        ):
+            return True
+    return False
+
+
+def _outcome_assigning_modules(directory: Path, names: tuple[str, ...]) -> list[str]:
+    """Every named module under `directory` the routing predicate flags, before the allowlist."""
+    return sorted(
+        name
+        for name, source in _module_sources(directory, names).items()
+        if _assigns_an_outcome(source)
+    )
+
+
+def _fallback_bypasses(directory: Path, names: tuple[str, ...]) -> list[str]:
+    """Every named module under `directory`, not on the allowlist, that assigns an outcome and
+    does not route through the fallback. The source reader and both predicates are looked up by
+    name at call time, so a rebinding of any of them is observed."""
+    return sorted(
+        name
+        for name, source in _module_sources(directory, names).items()
+        if name not in _ROUTING_ALLOWLIST
+        and _assigns_an_outcome(source)
+        and not _routes_through_the_fallback(source)
+    )
+
+
+def _planted_routing_modules() -> dict[str, str]:
+    """Three planted modules: one returning an outcome literal, one naming `CONTROL_OUTCOMES`,
+    both bypassing the fallback; and one that imports and calls it. The outcome literal is read
+    from `CONTROL_OUTCOMES`, never retyped."""
+    literal = contracts.CONTROL_OUTCOMES[2]
+    return {
+        "planted_bypass_literal.py": "\n".join(
+            (
+                "def outcome(control: dict, reason: str) -> str:",
+                f"    return {literal!r}",
+                "",
+            )
+        ),
+        "planted_bypass_name.py": "\n".join(
+            (
+                "from hayes_verify.demo1a_contracts import " + "CONTROL_OUTCOMES",
+                "",
+                "TALLY = dict.fromkeys(" + "CONTROL_OUTCOMES" + ", 0)",
+                "",
+            )
+        ),
+        "planted_routed.py": "\n".join(
+            (
+                "from hayes_verify.demo1a_profile_approval_gate import " + _FALLBACK_NAME,
+                "",
+                "",
+                "def outcome(control: dict, reason: str) -> str | None:",
+                f"    found = {_FALLBACK_NAME}(control, reason)",
+                f"    return {literal!r} if found is None else found",
+                "",
+            )
+        ),
+    }
+
+
+def test_every_outcome_assigning_module_routes_absent_authority_through_the_fallback() -> None:
+    """D23-22, T-23-43: no real `demo1a_*.py` module outside the measured allowlist assigns a
+    per-control outcome without importing and calling `outcome_when_authority_absent`."""
+    names = _all_module_names()
+    assert set(_PHASE_TWENTY_THREE_MODULES) <= set(names)
+    assert _fallback_bypasses(_MODULE_DIR, names) == []
+
+
+def test_the_routing_sweep_fires_on_a_planted_bypass(tmp_path: Path) -> None:
+    """The routing sweep, handed three planted modules through the same entry, reports the two
+    that bypass the fallback and not the one that routes through it, which it does flag as
+    assigning an outcome."""
+    planted = _planted_routing_modules()
+    for name, source in planted.items():
+        (tmp_path / name).write_text(source, encoding="utf-8")
+    names = tuple(sorted(planted))
+    assert _outcome_assigning_modules(tmp_path, names) == list(names)
+    assert _fallback_bypasses(tmp_path, names) == [
+        "planted_bypass_literal.py",
+        "planted_bypass_name.py",
+    ]
+
+
+def test_the_routing_allowlist_is_the_measured_set() -> None:
+    """The flagged-before-allowlist set over the real modules is exactly the allowlist, and the
+    Phase 23 gate module is not flagged."""
+    flagged = _outcome_assigning_modules(_MODULE_DIR, _all_module_names())
+    assert set(flagged) == _ROUTING_ALLOWLIST
+    assert "demo1a_profile_approval_gate.py" not in flagged

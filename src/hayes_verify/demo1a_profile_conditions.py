@@ -1086,3 +1086,410 @@ def candidate_record(map_record: Mapping) -> dict:
         "digest_rule": _DIGEST_RULE,
         "rules": {rule: _candidate_rule(rows, rule) for rule in MEMBERSHIP_RULES},
     }
+
+
+# ---------------------------------------------------------------------------------------------
+# The DEMO-0 cross-check (D23-06; plan 23-03). Pure: the caller reads DEMO-0's matrix and passes
+# the parsed document and its label in; this module never names that artifact's path.
+# ---------------------------------------------------------------------------------------------
+
+_STATUS_LETTER: Final[dict[str, str]] = {
+    d0.DEMONSTRATED: "D",
+    d0.NOT_DEMONSTRATED: "N",
+    d0.FAILED: "F",
+}
+
+# The pre-registered explanation of each expected reason-level divergence, keyed by condition.
+_DIVERGENCE_EXPLANATIONS: Final[dict[str, str]] = {
+    "2": (
+        "The map's condition 2 is the Phase 22 resolver's record at the confirmed pin (D23-02); "
+        "DEMO-0 ran its own condition-2 function over the working-tree classification. The two "
+        "agree on the status and differ only in the reason codes."
+    ),
+    "5": (
+        "The map reads Hayes at a commit, where the untracked evaluator family modules are "
+        "absent, so the family module reads as absent (D23-04); DEMO-0's loader checked the "
+        "working tree, where those files exist. The two agree on the status and differ only in "
+        "the reason codes."
+    ),
+}
+_UNEXPLAINED_DIVERGENCE: Final[str] = "NO PRE-REGISTERED EXPLANATION -- recorded as measured"
+
+
+def _status_counts(statuses: Iterable[str]) -> str:
+    counted = Counter(statuses)
+    return "/".join(str(counted[status]) for status in _STATUS_LETTER)
+
+
+def _demo0_cells_by_control(demo0_document: Mapping) -> dict[str, Mapping]:
+    rows = demo0_document.get("rows") if isinstance(demo0_document, Mapping) else None
+    if not isinstance(rows, list):
+        raise ProfileConditionError("the DEMO-0 document carries no row list")
+    cells: dict[str, Mapping] = {}
+    for row in rows:
+        control_id = row.get("control_id") if isinstance(row, Mapping) else None
+        conditions_ = row.get("eligibility_conditions") if isinstance(row, Mapping) else None
+        if not isinstance(control_id, str) or not isinstance(conditions_, Mapping):
+            raise ProfileConditionError(f"a DEMO-0 row is malformed: {row!r}")
+        if control_id in cells:
+            raise ProfileConditionError(f"control_id {control_id!r} is repeated in DEMO-0")
+        cells[control_id] = conditions_
+    return cells
+
+
+def _recorded(document: Mapping, key: str) -> str:
+    value = document.get(key)
+    return f"`{value}`" if isinstance(value, str) else "not recorded"
+
+
+def crosscheck_markdown(
+    map_record: Mapping, *, demo0_document: Mapping, demo0_label: str
+) -> str:
+    """The map beside DEMO-0, cell by cell: a cross-check, not authority. Every status shown for
+    the map is the map's own; no disagreement is resolved toward DEMO-0 (D23-06)."""
+    _require_condition_map(map_record)
+    demo0_cells = _demo0_cells_by_control(demo0_document)
+    rows = map_record["rows"]
+    map_ids = [row["control_id"] for row in rows]
+    if sorted(map_ids) != sorted(demo0_cells):
+        raise ProfileConditionError("the map and the DEMO-0 document cover different controls")
+
+    disagreements: list[tuple[str, str, str, str]] = []
+    divergences: dict[tuple[str, tuple[str, ...], tuple[str, ...]], list[str]] = {}
+    per_condition: dict[str, dict[str, list[str]]] = {
+        key: {"map": [], "demo0": [], "disagree": []} for key in d0.CONDITION_KEYS
+    }
+    for row in rows:
+        control_id = row["control_id"]
+        for key in d0.CONDITION_KEYS:
+            mine = row["conditions"][key]
+            theirs = demo0_cells[control_id][key]
+            per_condition[key]["map"].append(mine["status"])
+            per_condition[key]["demo0"].append(theirs["status"])
+            if mine["status"] != theirs["status"]:
+                per_condition[key]["disagree"].append(control_id)
+                disagreements.append((control_id, key, mine["status"], theirs["status"]))
+            elif list(mine["reason_codes"]) != list(theirs["reason_codes"]):
+                group = (key, tuple(theirs["reason_codes"]), tuple(mine["reason_codes"]))
+                divergences.setdefault(group, []).append(control_id)
+
+    cell_count = len(rows) * len(d0.CONDITION_KEYS)
+    divergence_count = sum(len(ids) for ids in divergences.values())
+    lines = [
+        "# DEMO-1A profile condition map beside DEMO-0: a cross-check, not authority",
+        "",
+        (
+            "This file is a cross-check, not authority. It sets the Phase 23 condition map "
+            f"beside DEMO-0's control support matrix (`{demo0_label}`), cell by cell. Every map "
+            "status shown here is the map's own derivation; DEMO-0 decides no status, and "
+            "nothing here is resolved toward DEMO-0 (D23-06)."
+        ),
+        "",
+        (
+            f"- Map: EMS commit `{map_record['ems_commit']}`, Hayes commit "
+            f"`{map_record['hayes_commit']}`, `document_sha256` "
+            f"`{contracts.document_sha256(dict(map_record))}`."
+        ),
+        (
+            f"- DEMO-0: `ems_commit` {_recorded(demo0_document, 'ems_commit')}; `hayes_commit` "
+            f"{_recorded(demo0_document, 'hayes_commit')}; `hayes_verify_commit` "
+            f"{_recorded(demo0_document, 'hayes_verify_commit')}."
+        ),
+        (
+            f"- Cells compared: {cell_count} ({len(rows)} controls x "
+            f"{len(d0.CONDITION_KEYS)} conditions)."
+        ),
+        f"- Status disagreements: {len(disagreements)}.",
+        f"- Reason-level divergences (same status, different reason codes): {divergence_count}.",
+        "",
+        "## Status by condition",
+        "",
+        "Counts are DEMONSTRATED/NOT_DEMONSTRATED/FAILED.",
+        "",
+        "| condition | map D/N/F | DEMO-0 D/N/F | status disagreements |",
+        "|---|---|---|---|",
+    ]
+    for key in d0.CONDITION_KEYS:
+        counts = per_condition[key]
+        lines.append(
+            f"| {key} | {_status_counts(counts['map'])} | {_status_counts(counts['demo0'])} | "
+            f"{len(counts['disagree'])} |"
+        )
+    lines += ["", "## Status disagreements", ""]
+    if disagreements:
+        lines += ["| control | condition | map status | DEMO-0 status |", "|---|---|---|---|"]
+        lines += [
+            f"| {control_id} | {key} | {mine} | {theirs} |"
+            for control_id, key, mine, theirs in disagreements
+        ]
+    else:
+        lines.append("none")
+    lines += ["", "## Reason-level divergences", ""]
+    if not divergences:
+        lines.append("none")
+    for (key, theirs, mine), ids in sorted(divergences.items()):
+        lines += [
+            f"### Condition {key}: {len(ids)} controls",
+            "",
+            f"- DEMO-0 reasons: {', '.join(f'`{code}`' for code in theirs)}",
+            f"- Map reasons: {', '.join(f'`{code}`' for code in mine)}",
+            f"- Explanation: {_DIVERGENCE_EXPLANATIONS.get(key, _UNEXPLAINED_DIVERGENCE)}",
+            f"- Controls: {', '.join(ids)}",
+            "",
+        ]
+    if divergences:
+        lines.pop()
+    lines += [
+        "",
+        "## Every cell",
+        "",
+        (
+            "One letter per condition, conditions 1-10 in order: D DEMONSTRATED, "
+            "N NOT_DEMONSTRATED, F FAILED."
+        ),
+        "",
+        "| control | map 1-10 | DEMO-0 1-10 |",
+        "|---|---|---|",
+    ]
+    for row in rows:
+        control_id = row["control_id"]
+        mine = "".join(
+            _STATUS_LETTER[row["conditions"][key]["status"]] for key in d0.CONDITION_KEYS
+        )
+        theirs = "".join(
+            _STATUS_LETTER.get(demo0_cells[control_id][key]["status"], "?")
+            for key in d0.CONDITION_KEYS
+        )
+        lines.append(f"| {control_id} | {mine} | {theirs} |")
+    lines += [
+        "",
+        (
+            "No disagreement is resolved toward DEMO-0: every map status above is the "
+            "committed map's own, and DEMO-0 is recorded beside it only."
+        ),
+        "",
+    ]
+    return "\n".join(lines)
+
+
+# ---------------------------------------------------------------------------------------------
+# The EMS authority request register (D23-20; plan 23-03). A request is a written ask: Hayes sets
+# no EMS value, and transmitting a request is not Hayes's act.
+# ---------------------------------------------------------------------------------------------
+
+_EMS_CATALOG_PATH, _EMS_SCOPE_PATH, _EMS_SCOPE_REGISTRY_PATH, _EMS_ARCHIVE_PATH = (
+    d0.PUBLISHED_EMS_SOURCE_PATHS
+)
+_DOCUMENT_LEVEL_CONTROL: Final[str] = "ALL CONTROLS"
+_DOCUMENT_LEVEL_CONDITION: Final[str] = "none (informational; changes no condition)"
+_CONTROL_VERSION_CONDITION: Final[str] = "profile field control_version"
+
+EMS_AUTHORITY_REQUESTS: Final[dict[str, dict]] = {
+    "EMSREQ-IDENTITY": {
+        "gap": "The control's identity is not demonstrated by the admitted EMS identity sources.",
+        "missing_authority": (
+            "An EMS-published identity (control id and name) for the control, consistent across "
+            "the catalog and the wave2d scope."
+        ),
+        "evidence_paths": (_EMS_CATALOG_PATH, _EMS_SCOPE_PATH),
+        "facts": (),
+    },
+    "EMSREQ-APPLIC-RULES": {
+        "gap": (
+            "The EMS applicability authority carries no applicability rule for the control, so "
+            "the Phase 22 resolver leaves its applicability unresolved."
+        ),
+        "missing_authority": (
+            "An EMS-published not-applicable rule and its authority for the control, in a shape "
+            "the Phase 22 resolver recognises."
+        ),
+        "evidence_paths": (_EMS_ARCHIVE_PATH,),
+        "facts": ("archive_unresolved_reason_counts", "archive_classification_prerequisites"),
+    },
+    "EMSREQ-SCOPE-EVIDENCE": {
+        "gap": (
+            "The catalog and the scope registry disagree on the control's scope and evidence "
+            "authority."
+        ),
+        "missing_authority": (
+            "One EMS-authoritative scope and evidence authority for the control, agreed between "
+            "the catalog and the scope registry."
+        ),
+        "evidence_paths": (_EMS_CATALOG_PATH, _EMS_SCOPE_REGISTRY_PATH),
+        "facts": (),
+    },
+    "EMSREQ-CONTROL-VERSION": {
+        "gap": (
+            "EMS publishes no per-control version; the profile schema requires a semantic "
+            "version for every profiled control."
+        ),
+        "missing_authority": "An EMS-published per-control semantic version (MAJOR.MINOR.PATCH).",
+        "evidence_paths": (_EMS_CATALOG_PATH,),
+        "facts": ("catalog_version", "catalog_per_control_version_keys"),
+    },
+    "EMSREQ-CATALOG-STATUS": {
+        "gap": (
+            "The catalog's classification_status and the scope registry's classification_status "
+            "disagree. This is a request only: DEMO-0's condition-3 function never reads "
+            "classification_status, and no condition changes."
+        ),
+        "missing_authority": "One EMS-authoritative classification status per control.",
+        "evidence_paths": (_EMS_CATALOG_PATH, _EMS_SCOPE_REGISTRY_PATH),
+        "facts": (
+            "catalog_classification_status_counts",
+            "scope_registry_classification_status_counts",
+        ),
+    },
+    "EMSREQ-CATALOG-LINEAGE": {
+        "gap": (
+            "The applicability authority's declared catalog sha256 differs from the sha256 of "
+            "the catalog blob at the pin. This is a request only, and no condition changes."
+        ),
+        "missing_authority": (
+            "An applicability authority whose catalog lineage names the catalog at the pin, or "
+            "an EMS statement of which catalog it was derived from."
+        ),
+        "evidence_paths": (_EMS_ARCHIVE_PATH, _EMS_CATALOG_PATH),
+        "facts": ("archive_declared_catalog_sha256", "catalog_blob_sha256"),
+    },
+}
+
+_REQUEST_BY_EMS_CONDITION: Final[dict[str, str]] = {
+    "1": "EMSREQ-IDENTITY",
+    "2": "EMSREQ-APPLIC-RULES",
+    "3": "EMSREQ-SCOPE-EVIDENCE",
+}
+_REQUEST_ORDER: Final[tuple[str, ...]] = tuple(EMS_AUTHORITY_REQUESTS)
+
+
+def _require_candidate_of(map_record: Mapping, candidate: Mapping) -> None:
+    if not isinstance(candidate, Mapping) or candidate.get("record_kind") != CANDIDATE_RECORD_KIND:
+        raise ProfileConditionError("not a DEMO1A_PROFILE_CANDIDATE record")
+    if candidate.get("condition_map_sha256") != contracts.document_sha256(dict(map_record)):
+        raise ProfileConditionError("the candidate was not derived from this condition map")
+
+
+def _candidate_of(candidate: Mapping, control_id: str) -> list[str]:
+    return [
+        rule for rule in MEMBERSHIP_RULES if control_id in candidate["rules"][rule]["members"]
+    ]
+
+
+def ems_authority_request_rows(map_record: Mapping, candidate: Mapping) -> tuple[dict, ...]:
+    """One row per control per EMS-owned non-DEMONSTRATED cell, one `EMSREQ-CONTROL-VERSION` row
+    per control, and one document-level row each for the catalog status and lineage requests.
+    Each row is `{"request_id", "control", "condition", "candidate_of"}`."""
+    _require_condition_map(map_record)
+    _require_candidate_of(map_record, candidate)
+    rows: list[dict] = []
+    for row in map_record["rows"]:
+        control_id = row["control_id"]
+        for key in d0.CONDITION_KEYS:
+            cell = row["conditions"][key]
+            if cell["status"] == d0.DEMONSTRATED or cell["owner"] != EMS_AUTHORITY:
+                continue
+            if key not in _REQUEST_BY_EMS_CONDITION:
+                raise ProfileConditionError(f"no request id for EMS-owned condition {key}")
+            rows.append(
+                {
+                    "request_id": _REQUEST_BY_EMS_CONDITION[key],
+                    "control": control_id,
+                    "condition": key,
+                    "candidate_of": _candidate_of(candidate, control_id),
+                }
+            )
+    rows.sort(key=lambda item: (_REQUEST_ORDER.index(item["request_id"]), item["control"]))
+    rows += [
+        {
+            "request_id": "EMSREQ-CONTROL-VERSION",
+            "control": control_id,
+            "condition": _CONTROL_VERSION_CONDITION,
+            "candidate_of": _candidate_of(candidate, control_id),
+        }
+        for control_id in sorted(row["control_id"] for row in map_record["rows"])
+    ]
+    rows += [
+        {
+            "request_id": request_id,
+            "control": _DOCUMENT_LEVEL_CONTROL,
+            "condition": _DOCUMENT_LEVEL_CONDITION,
+            "candidate_of": [],
+        }
+        for request_id in ("EMSREQ-CATALOG-STATUS", "EMSREQ-CATALOG-LINEAGE")
+    ]
+    return tuple(rows)
+
+
+def _hayes_contract_fact(map_record: Mapping) -> str:
+    """The second half of the D22-07 fact: the Hayes-side contract fact, not an EMS ask."""
+    names = _classification_inputs(map_record["ems_facts"])
+    return (
+        f"Resolving applicability would also need the {len(names)} classification inputs the "
+        f"EMS archive authority names ({', '.join(names)}), and the C1-approved target contract "
+        "cannot carry them (additionalProperties: false). That second half is a Hayes-side "
+        "contract fact, not an EMS ask; it is recorded here and not re-opened (D22-07, D23-20)."
+    )
+
+
+def ems_authority_requests_markdown(map_record: Mapping, candidate: Mapping) -> str:
+    """The request register: a header, then one section per request id that has a row, each with
+    the gap, the missing authority, its evidence as `<ems_commit>:<path>:<blob>`, the relevant EMS
+    facts and a row table. Blob ids are read from the map's `ems_sources`, never typed."""
+    rows = ems_authority_request_rows(map_record, candidate)
+    ems_commit = map_record["ems_commit"]
+    blobs = {source["path"]: source["blob"] for source in map_record["ems_sources"]}
+    facts = map_record["ems_facts"]
+    present = [rid for rid in _REQUEST_ORDER if any(r["request_id"] == rid for r in rows)]
+    lines = [
+        "# DEMO-1A EMS authority requests",
+        "",
+        (
+            "A request is a written ask. Hayes sets no EMS value anywhere, and this register "
+            "sets none: each row asks EMS governance for an authority that is absent at the "
+            "pin. Transmitting a request is not Hayes's act; whether and how this register is "
+            "sent is open for the developer."
+        ),
+        "",
+        f"- EMS commit (the confirmed pin): `{ems_commit}`",
+        f"- Hayes commit (conditions 4, 5 and 7-10): `{map_record['hayes_commit']}`",
+        f"- Condition map `document_sha256`: `{contracts.document_sha256(dict(map_record))}`",
+        f"- Candidate record `condition_map_sha256`: `{candidate['condition_map_sha256']}`",
+        f"- Rows: {len(rows)} under {len(present)} request ids",
+    ]
+    for request_id in present:
+        request = EMS_AUTHORITY_REQUESTS[request_id]
+        own = [row for row in rows if row["request_id"] == request_id]
+        lines += [
+            "",
+            f"## {request_id}",
+            "",
+            f"- Gap: {request['gap']}",
+            f"- Missing authority: {request['missing_authority']}",
+            "- Evidence:",
+        ]
+        for path in request["evidence_paths"]:
+            if path not in blobs:
+                raise ProfileConditionError(f"the map records no blob for {path}")
+            lines.append(f"  - `{ems_commit}:{path}:{blobs[path]}`")
+        if request["facts"]:
+            lines.append("- EMS facts at the pin:")
+            lines += [
+                f"  - `{name}`: `{json.dumps(facts[name], sort_keys=True)}`"
+                for name in request["facts"]
+            ]
+        lines.append(f"- Rows: {len(own)}")
+        if request_id == "EMSREQ-APPLIC-RULES":
+            lines += [
+                "",
+                "### Hayes-side contract fact (not an EMS ask)",
+                "",
+                _hayes_contract_fact(map_record),
+            ]
+        lines += ["", "| control | condition | candidate of |", "|---|---|---|"]
+        lines += [
+            f"| {row['control']} | {row['condition']} | "
+            f"{', '.join(row['candidate_of']) or 'none'} |"
+            for row in own
+        ]
+    lines.append("")
+    return "\n".join(lines)

@@ -338,3 +338,54 @@ After the rename: `git grep -n -e <token>` over the module, the test file and bo
 `EXIT=1` for each of the five override-36 tokens; `tests/test_demo0_component_discovery.py`
 read `13 passed in 3.44s`, spec component 3 is `folded-into-sibling` again;
 `tests/test_demo1a_profile_records.py` read `7 passed in 20.27s`.
+
+## 23-03 Task 2 -- cross-check and request register
+
+Date: 2026-09-19. Tests (items 8-16 appended to `tests/test_demo1a_profile_records.py`):
+`test_the_crosscheck_equals_its_regeneration_and_records_every_divergence`,
+`test_the_crosscheck_is_labelled_and_never_resolves_toward_demo0`,
+`test_the_ems_request_register_equals_its_regeneration`,
+`test_every_ems_owned_gap_of_every_control_has_a_request_row`,
+`test_every_request_cites_the_ems_commit_path_and_blob`,
+`test_catalog_status_and_lineage_are_requests_and_not_condition_failures`,
+`test_the_register_carries_the_hayes_contract_fact_as_not_an_ems_ask`,
+`test_the_register_row_check_fires_on_a_dropped_row`,
+`test_every_phase_twenty_three_record_is_lf_only_and_free_of_raw_separators`.
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_profile_records.py
+
+The plugin run adds `-s -p p2303_rows_neutral` with `PYTHONPATH=<scratchpad>`.
+
+| Run | Install line | Summary line | Pre-registered |
+|-----|--------------|--------------|----------------|
+| RED (tests appended, module and records unchanged) | (none) | `9 failed, 7 passed in 20.34s` | `9 failed, 7 passed` |
+| first GREEN (backgrounded) | (none) | `1 failed, 15 passed in 21.18s` | `16 passed` |
+| GREEN after the harness fix | (none) | `16 passed in 21.25s` | `16 passed` |
+| `p2303_rows_neutral.py` (`_register_row_problems` returns `[]`; the input-ignoring stub and the neutralised check coincide, so one plugin is run) | `[p23-03] installed _register_row_problems neutral (always returns [])` | `1 failed, 15 passed in 21.72s` | `1 failed, 15 passed` |
+
+RED failures: five `AttributeError`s on the committed module (`crosscheck_markdown` once,
+`ems_authority_request_rows` three times, `ems_authority_requests_markdown` once) and four
+`FileNotFoundError`s for the two absent Markdown records (two each). One verbatim:
+
+    E       AttributeError: module 'hayes_verify.demo1a_profile_conditions' has no attribute 'crosscheck_markdown'
+
+First GREEN failure, verbatim (`test_the_crosscheck_is_labelled_and_never_resolves_toward_demo0`,
+test line 448):
+
+    E       ValueError: dictionary update sequence element #0 has length 3; 2 is required
+
+Cause: a harness type error in the test's planted-disagreement half: `dict()` was applied to a
+`findall` result carrying three capture groups. The committed-record half of the item had already
+passed. The executor stopped under override 13. Fix, authorised by the orchestrator as a
+test-harness bug fix (not a figure change, not a developer ruling), making the item assert more:
+the planted table keeps both columns per control, asserts 80 rows, asserts the map column for
+EMS-CTRL-009 equals the committed map's, and asserts at condition 4's index in
+`d0.CONDITION_KEYS` (verified to be 3) that DEMO-0 shows `D` while the map keeps `N`.
+
+Plugin leg failure, verbatim (exactly item 15):
+
+    E       AssertionError: assert [] == ['no row for ... condition 2']
+    E         Right contains one more item: 'no row for EMS-CTRL-001 condition 2'

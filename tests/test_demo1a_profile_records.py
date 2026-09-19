@@ -33,6 +33,7 @@ Reproduction (never an unbound interpreter, T-1-28):
 from __future__ import annotations
 
 import collections
+import re
 from pathlib import Path
 from typing import Final
 
@@ -281,3 +282,306 @@ def test_the_recorded_hayes_commit_is_the_pinned_ancestor_of_head() -> None:
     assert candidate["ems_commit"] == resolution.CONFIRMED_EMS_PIN
     head = reader.resolve_head_commit(repository_root=REPO_ROOT)
     assert reader.is_ancestor(HAYES_CONDITION_COMMIT, head, repository_root=REPO_ROOT) is True
+
+
+# ---------------------------------------------------------------------------------------------
+# Task 2: the DEMO-0 cross-check and the EMS authority request register
+# ---------------------------------------------------------------------------------------------
+
+_EMS_CELL_REQUESTS: Final[dict[str, str]] = {
+    "1": "EMSREQ-IDENTITY",
+    "2": "EMSREQ-APPLIC-RULES",
+    "3": "EMSREQ-SCOPE-EVIDENCE",
+}
+_EXPECTED_REQUEST_COUNTS: Final[dict[str, int]] = {
+    "EMSREQ-APPLIC-RULES": 80,
+    "EMSREQ-SCOPE-EVIDENCE": 14,
+    "EMSREQ-CONTROL-VERSION": 80,
+    "EMSREQ-CATALOG-STATUS": 1,
+    "EMSREQ-CATALOG-LINEAGE": 1,
+}
+_EXPECTED_APPLIC_CANDIDATE_OF: Final[dict[str, int]] = {"R1": 21, "R2": 17, "R2P": 15, "R3": 66}
+_EVIDENCE_LINE: Final[re.Pattern[str]] = re.compile(
+    r"^  - `([0-9a-f]{40}):([^:`]+):([0-9a-f]{40})`$", re.MULTILINE
+)
+_CELL_LETTERS: Final[dict[str, str]] = {"DEMONSTRATED": "D", "NOT_DEMONSTRATED": "N", "FAILED": "F"}
+
+
+def _load_demo0() -> dict:
+    """DEMO-0's matrix, read by this test (never by the module) and parsed strictly."""
+    document = conditions.load_json_strictly((REPO_ROOT / DEMO0_MATRIX_PATH).read_bytes())
+    assert isinstance(document, dict)
+    return document
+
+
+def _committed_text(path: str) -> str:
+    """A committed Markdown record as text with CRLF normalised (override 12)."""
+    return (REPO_ROOT / path).read_bytes().decode("utf-8").replace("\r\n", "\n")
+
+
+def _section(text: str, heading: str) -> str:
+    """The body under `## <heading>` up to the next level-2 heading."""
+    start = text.index(f"\n## {heading}\n")
+    end = text.find("\n## ", start + 1)
+    return text[start : end if end != -1 else len(text)]
+
+
+def _register_row_problems(rows: list[dict], map_record: dict) -> list[str]:
+    """Each EMS-owned non-DEMONSTRATED cell with no row, each cell row with no such cell (or
+    under the wrong request id, or repeated), and each control missing its
+    `EMSREQ-CONTROL-VERSION` row."""
+    expected = collections.Counter(
+        (row["control_id"], key)
+        for row in map_record["rows"]
+        for key, cell in row["conditions"].items()
+        if cell["status"] != d0.DEMONSTRATED and cell["owner"] == "EMS_AUTHORITY"
+    )
+    found = collections.Counter(
+        (row["control"], row["condition"])
+        for row in rows
+        if row["request_id"] in _EMS_CELL_REQUESTS.values()
+    )
+    problems = [
+        f"no row for {control} condition {key}"
+        for (control, key) in sorted(expected)
+        if found[(control, key)] == 0
+    ]
+    problems += [
+        f"row without an EMS-owned gap: {control} condition {key}"
+        for (control, key) in sorted(found)
+        if expected[(control, key)] == 0
+    ]
+    problems += [
+        f"repeated row: {control} condition {key}"
+        for (control, key), count in sorted(found.items())
+        if count > 1
+    ]
+    problems += [
+        f"wrong request id {row['request_id']} for {row['control']} condition {row['condition']}"
+        for row in rows
+        if row["request_id"] in _EMS_CELL_REQUESTS.values()
+        and _EMS_CELL_REQUESTS.get(row["condition"]) != row["request_id"]
+    ]
+    versioned = {row["control"] for row in rows if row["request_id"] == "EMSREQ-CONTROL-VERSION"}
+    problems += [
+        f"no EMSREQ-CONTROL-VERSION row for {row['control_id']}"
+        for row in map_record["rows"]
+        if row["control_id"] not in versioned
+    ]
+    return problems
+
+
+def test_the_crosscheck_equals_its_regeneration_and_records_every_divergence() -> None:
+    """D23-06, T-23-20: the committed cross-check is the pure rendering of the committed map
+    beside DEMO-0's matrix; 0 status disagreements and 104 reason divergences, each under the
+    condition-2 or condition-5 explanation."""
+    committed_map = _load_record(MAP_PATH)
+    demo0 = _load_demo0()
+    rendered = conditions.crosscheck_markdown(
+        committed_map, demo0_document=demo0, demo0_label=DEMO0_MATRIX_PATH
+    )
+    text = _committed_text(CROSSCHECK_PATH)
+    assert text == rendered
+
+    demo0_rows = {row["control_id"]: row["eligibility_conditions"] for row in demo0["rows"]}
+    status_differ = 0
+    reason_differ: collections.Counter[str] = collections.Counter()
+    for row in committed_map["rows"]:
+        for key, cell in row["conditions"].items():
+            theirs = demo0_rows[row["control_id"]][key]
+            if cell["status"] != theirs["status"]:
+                status_differ += 1
+            elif cell["reason_codes"] != theirs["reason_codes"]:
+                reason_differ[key] += 1
+    assert status_differ == 0
+    assert dict(reason_differ) == {"2": 80, "5": 24}
+    assert demo0["ems_commit"] == resolution.CONFIRMED_EMS_PIN
+    assert "hayes_commit" not in demo0
+
+    assert "- Cells compared: 800 (80 controls x 10 conditions)." in text
+    assert "- Status disagreements: 0." in text
+    assert "- Reason-level divergences (same status, different reason codes): 104." in text
+    assert _section(text, "Status disagreements").strip().endswith("none")
+    divergences = _section(text, "Reason-level divergences")
+    assert re.findall(r"^### Condition (\d+): (\d+) controls$", divergences, re.MULTILINE) == [
+        ("2", "80"),
+        ("5", "24"),
+    ]
+    assert divergences.count("- Explanation: ") == 2
+    assert "the Phase 22 resolver" in divergences
+    assert "untracked evaluator family modules are absent" in divergences
+    assert "NO PRE-REGISTERED EXPLANATION" not in text
+
+
+def test_the_crosscheck_is_labelled_and_never_resolves_toward_demo0() -> None:
+    """D23-06, T-23-27: labelled cross-check and not authority; every map status in the 80-row
+    table is the committed map's, and a planted DEMO-0 disagreement still shows the map's
+    status while being listed as a disagreement."""
+    committed_map = _load_record(MAP_PATH)
+    text = _committed_text(CROSSCHECK_PATH)
+    title, _, rest = text.partition("\n\n")
+    first_paragraph = rest.partition("\n\n")[0]
+    assert "cross-check, not authority" in title
+    assert "cross-check, not authority" in first_paragraph
+    assert "No disagreement is resolved toward DEMO-0" in text
+
+    table = dict(
+        re.findall(r"^\| (EMS-CTRL-\d{3}) \| ([DNF]{10}) \| [DNF?]{10} \|$", text, re.MULTILINE)
+    )
+    assert len(table) == 80
+    for row in committed_map["rows"]:
+        expected = "".join(
+            _CELL_LETTERS[row["conditions"][key]["status"]] for key in d0.CONDITION_KEYS
+        )
+        assert table[row["control_id"]] == expected, row["control_id"]
+
+    planted = _load_demo0()
+    target = next(row for row in planted["rows"] if row["control_id"] == "EMS-CTRL-009")
+    map_row = next(row for row in committed_map["rows"] if row["control_id"] == "EMS-CTRL-009")
+    assert map_row["conditions"]["4"]["status"] == "NOT_DEMONSTRATED"
+    target["eligibility_conditions"]["4"]["status"] = "DEMONSTRATED"
+    planted_text = conditions.crosscheck_markdown(
+        committed_map, demo0_document=planted, demo0_label=DEMO0_MATRIX_PATH
+    )
+    assert "- Status disagreements: 1." in planted_text
+    assert "| EMS-CTRL-009 | 4 | NOT_DEMONSTRATED | DEMONSTRATED |" in planted_text
+    planted_rows = {
+        control_id: (map_cells, demo0_cells)
+        for control_id, map_cells, demo0_cells in re.findall(
+            r"^\| (EMS-CTRL-\d{3}) \| ([DNF]{10}) \| ([DNF?]{10}) \|$", planted_text, re.MULTILINE
+        )
+    }
+    assert len(planted_rows) == 80
+    map_cells, demo0_cells = planted_rows["EMS-CTRL-009"]
+    # The map's status is never resolved toward DEMO-0; the planted DEMO-0 value is shown beside
+    # it, at condition 4's position in `d0.CONDITION_KEYS`.
+    assert map_cells == table["EMS-CTRL-009"]
+    index = list(d0.CONDITION_KEYS).index("4")
+    assert index == 3
+    assert demo0_cells[index] == "D"
+    assert map_cells[index] == "N"
+
+
+def test_the_ems_request_register_equals_its_regeneration() -> None:
+    """D23-20, T-23-20: the committed register is the rendering of the committed map and
+    candidate."""
+    committed_map = _load_record(MAP_PATH)
+    candidate = _load_record(CANDIDATE_PATH)
+    rendered = conditions.ems_authority_requests_markdown(committed_map, candidate)
+    assert _committed_text(REQUESTS_PATH) == rendered
+
+
+def test_every_ems_owned_gap_of_every_control_has_a_request_row() -> None:
+    """PROFILE-03, D23-20, T-23-25: every EMS-owned non-DEMONSTRATED cell has exactly one row,
+    every control has its control-version row, and the per-id and candidate-of counts are the
+    pre-registered ones."""
+    committed_map = _load_record(MAP_PATH)
+    candidate = _load_record(CANDIDATE_PATH)
+    rows = list(conditions.ems_authority_request_rows(committed_map, candidate))
+    assert _register_row_problems(rows, committed_map) == []
+    assert len(rows) == 176
+    counts = collections.Counter(row["request_id"] for row in rows)
+    assert dict(counts) == _EXPECTED_REQUEST_COUNTS
+    applic = [row for row in rows if row["request_id"] == "EMSREQ-APPLIC-RULES"]
+    applic_of = collections.Counter(rule for row in applic for rule in row["candidate_of"])
+    assert dict(applic_of) == _EXPECTED_APPLIC_CANDIDATE_OF
+    for row in applic:
+        members = {
+            rule for rule, entry in candidate["rules"].items() if row["control"] in entry["members"]
+        }
+        assert set(row["candidate_of"]) == members, row
+    scope = [row for row in rows if row["request_id"] == "EMSREQ-SCOPE-EVIDENCE"]
+    assert all(row["candidate_of"] == [] for row in scope)
+    text = _committed_text(REQUESTS_PATH)
+    headings = re.findall(r"^## (EMSREQ-[A-Z-]+)$", text, re.MULTILINE)
+    assert headings == list(_EXPECTED_REQUEST_COUNTS)
+    assert "EMSREQ-IDENTITY" not in text
+    table_rows = re.findall(r"^\| (EMS-CTRL-\d{3}|ALL CONTROLS) \| ", text, re.MULTILINE)
+    assert len(table_rows) == 176
+
+
+def test_every_request_cites_the_ems_commit_path_and_blob() -> None:
+    """D23-20, T-23-25: every evidence line is `<pin>:<path>:<blob>`, and each blob is the blob
+    at that path in the EMS tree at the pin."""
+    text = _committed_text(REQUESTS_PATH)
+    blobs = reader.walk_blobs(resolution.CONFIRMED_EMS_PIN, repository_root=EMS_ROOT)
+    for heading in _EXPECTED_REQUEST_COUNTS:
+        cited = _EVIDENCE_LINE.findall(_section(text, heading))
+        assert cited, heading
+        for commit, path, blob in cited:
+            assert commit == resolution.CONFIRMED_EMS_PIN, (heading, path)
+            assert blobs[path][1] == blob, (heading, path)
+
+
+def test_catalog_status_and_lineage_are_requests_and_not_condition_failures() -> None:
+    """Orchestrator decision 3, T-23-26: the catalog status and the lineage mismatch are one
+    document-level request each, carrying the measured facts; conditions 1 and 3 keep 80 and
+    66/14."""
+    committed_map = _load_record(MAP_PATH)
+    candidate = _load_record(CANDIDATE_PATH)
+    rows = conditions.ems_authority_request_rows(committed_map, candidate)
+    documents = [row for row in rows if row["control"] == "ALL CONTROLS"]
+    assert documents == [
+        {
+            "request_id": request_id,
+            "control": "ALL CONTROLS",
+            "condition": "none (informational; changes no condition)",
+            "candidate_of": [],
+        }
+        for request_id in ("EMSREQ-CATALOG-STATUS", "EMSREQ-CATALOG-LINEAGE")
+    ]
+    facts = committed_map["ems_facts"]
+    assert facts["catalog_classification_status_counts"] == {"PROVISIONAL": 80}
+    assert facts["scope_registry_classification_status_counts"] == {"APPROVED": 80}
+    assert facts["archive_declared_catalog_sha256"] != facts["catalog_blob_sha256"]
+    text = _committed_text(REQUESTS_PATH)
+    status = _section(text, "EMSREQ-CATALOG-STATUS")
+    assert '{"PROVISIONAL": 80}' in status and '{"APPROVED": 80}' in status
+    lineage = _section(text, "EMSREQ-CATALOG-LINEAGE")
+    assert facts["archive_declared_catalog_sha256"] in lineage
+    assert facts["catalog_blob_sha256"] in lineage
+    statuses = {
+        key: collections.Counter(row["conditions"][key]["status"] for row in committed_map["rows"])
+        for key in ("1", "3")
+    }
+    assert dict(statuses["1"]) == {"DEMONSTRATED": 80}
+    assert dict(statuses["3"]) == {"DEMONSTRATED": 66, "FAILED": 14}
+
+
+def test_the_register_carries_the_hayes_contract_fact_as_not_an_ems_ask() -> None:
+    """D22-07, D23-20, T-23-24: under `EMSREQ-APPLIC-RULES`, a subsection records the eight
+    classification inputs the C1 contract cannot carry as a Hayes-side fact, not an EMS ask."""
+    text = _committed_text(REQUESTS_PATH)
+    applic = _section(text, "EMSREQ-APPLIC-RULES")
+    marker = "\n### Hayes-side contract fact (not an EMS ask)\n"
+    assert applic.count(marker) == 1
+    assert text.count(marker) == 1
+    fact = applic.split(marker, 1)[1].split("\n| control |", 1)[0]
+    for name in _CLASSIFICATION_INPUTS:
+        assert name in fact, name
+    assert "additionalProperties: false" in fact
+    assert "not an EMS ask" in fact
+    candidate = _load_record(CANDIDATE_PATH)
+    assert fact.strip() in candidate["applicability_fact"]
+
+
+def test_the_register_row_check_fires_on_a_dropped_row() -> None:
+    """T-23-25 (override 30): the row-completeness check is `[]` over the real rows and reports
+    exactly the one dropped `EMSREQ-APPLIC-RULES` row, naming its control and condition 2."""
+    committed_map = _load_record(MAP_PATH)
+    candidate = _load_record(CANDIDATE_PATH)
+    rows = list(conditions.ems_authority_request_rows(committed_map, candidate))
+    assert _register_row_problems(rows, committed_map) == []
+    dropped = next(row for row in rows if row["request_id"] == "EMSREQ-APPLIC-RULES")
+    remaining = [row for row in rows if row is not dropped]
+    problems = _register_row_problems(remaining, committed_map)
+    assert problems == [f"no row for {dropped['control']} condition 2"]
+
+
+def test_every_phase_twenty_three_record_is_lf_only_and_free_of_raw_separators() -> None:
+    """Override 31, T-23-28: the four records carry no CR, NUL, U+2028 or U+2029 byte in this
+    working tree."""
+    for path in (MAP_PATH, CANDIDATE_PATH, CROSSCHECK_PATH, REQUESTS_PATH):
+        raw = (REPO_ROOT / path).read_bytes()
+        for forbidden in (b"\r", b"\x00", "\u2028".encode(), "\u2029".encode()):
+            assert forbidden not in raw, (path, forbidden)

@@ -107,3 +107,62 @@ printing its install line. Each run used:
 | `p2301_owner_stub.py` (entry point `owner_for` rebound to an input-ignoring function that raises `ProfileConditionError`, the real module's answer on the planted reason) | `[p23-01] installed owner_for stub (input-ignoring, always raises ProfileConditionError)` | `1 failed, 1 passed, 17 deselected in 0.14s` | `test_the_owner_reason_closure_is_load_bearing`: `E       hayes_verify.demo1a_profile_conditions.ProfileConditionError: stub: input ignored` |
 | `p2301_owner_neutral.py` (predicate `_reason_known` rebound to accept every reason) | `[p23-01] installed _reason_known neutral (accepts every reason)` | `1 failed, 1 passed, 17 deselected in 0.10s` | `test_the_owner_reason_closure_is_load_bearing`: `E       Failed: DID NOT RAISE <class 'hayes_verify.demo1a_profile_conditions.ProfileConditionError'>` |
 | `p2301_first_only.py` (`excluded_controls` rebound to keep only the first blocking condition) | `[p23-01] installed excluded_controls first-only (keeps only the first blocking condition)` | `1 failed, 1 passed, 17 deselected in 0.10s` | `test_every_excluded_control_names_every_non_demonstrated_condition_with_its_owner`: `E       AssertionError: assert 1 == 8` |
+
+## 23-01 Task 3 -- the Phase 23 document sweep
+
+Date: 2026-09-19. Tests (`tests/test_demo1a_phase23_governance.py`):
+`test_no_phase_twenty_three_document_invokes_a_bare_python`,
+`test_the_phase_twenty_three_sweep_carries_no_exclusion`,
+`test_every_phase_twenty_three_plan_is_reached_by_the_scanner`,
+`test_every_phase_twenty_three_record_document_is_reached_by_the_scanner`,
+`test_the_scanner_reach_check_fires_on_a_withheld_plan`,
+`test_the_scanner_reach_check_fires_on_a_record_renamed_out_of_the_glob`,
+`test_the_bare_python_sweep_fires_on_an_injected_line`,
+`test_the_bound_interpreter_is_not_flagged`,
+`test_no_phase_twenty_three_document_carries_a_carriage_return_or_a_raw_separator`,
+`test_the_raw_byte_check_fires_on_a_planted_carriage_return`.
+
+Precondition: `git ls-files` over the phase directory listed exactly twelve `23-*.md` names (the
+eight plans, `23-CONTEXT.md`, `23-DISCUSSION-LOG.md`, `23-RED-OBSERVATIONS.md`,
+`23-RESEARCH.md`); no `23-VALIDATION.md` or `23-PATTERNS.md` was tracked, so the declared record
+count stays at four.
+
+Real run:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_phase23_governance.py
+
+    10 passed in 1.14s
+
+**Scratch-plugin legs (override 30).** Three plugins in the session scratchpad, each a
+`pytest_collection_modifyitems` hook rebinding the collected governance module's attribute and
+writing its install line through the terminal reporter. Each run:
+
+    PYTHONPATH=<scratchpad> ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        -p <plugin> tests/test_demo1a_phase23_governance.py
+
+| Plugin | Install line | Summary line | Pre-registered |
+|--------|--------------|--------------|----------------|
+| `p2301_gov_stub_scanner.py` (`_scanned_paths` ignores its argument and returns the real directory's `23-*.md` paths) | `[p23-01] installed _scanned_paths stub (ignores its directory, returns the real 23-*.md)` | `2 failed, 8 passed in 0.16s` | `2 failed, 8 passed` |
+| `p2301_gov_neutral_unreached.py` (`_unreached` always returns `[]`) | `[p23-01] installed _unreached neutral (always returns [])` | `2 failed, 8 passed in 0.17s` | `2 failed, 8 passed` |
+| `p2301_gov_neutral_bytes.py` (`_raw_byte_offences` always returns `[]`) | `[p23-01] installed _raw_byte_offences neutral (always returns [])` | `1 failed, 9 passed in 0.17s` | `1 failed, 9 passed` |
+
+Under both reach plugins the two failing items were exactly
+`test_the_scanner_reach_check_fires_on_a_withheld_plan` and
+`test_the_scanner_reach_check_fires_on_a_record_renamed_out_of_the_glob`, each failing at its
+altered-directory assertion (test file lines 198 and 214) after its complete-directory assertion
+passed. One failing assertion from each plugin run, verbatim:
+
+    p2301_gov_stub_scanner:      E       AssertionError: assert [] == ['23-03-PLAN.md']
+    p2301_gov_neutral_unreached: E       AssertionError: assert [] == ['23-CONTEXT.md']
+    p2301_gov_neutral_bytes:     E           AssertionError: CR
+
+Under `p2301_gov_neutral_bytes.py` the one failing item was
+`test_the_raw_byte_check_fires_on_a_planted_carriage_return`.
+
+The completeness one-liner (23-01-PLAN.md Task 3, second verify), run before any SUMMARY existed:
+
+    ./.venv/Scripts/python.exe -c 'import sys; sys.path.insert(0, "tests"); import test_demo1a_phase23_governance as g; names = {p.name for p in g._globbed_paths()}; declared = set(g._EXPECTED_PLAN_FILES) | set(g._EXPECTED_RECORD_DOCUMENTS); row = (len(g._EXPECTED_PLAN_FILES), len(g._EXPECTED_RECORD_DOCUMENTS), sorted(names ^ declared)); print(row); raise SystemExit(0 if row == (8, 4, []) else 1)'; echo "EXIT=$?"
+
+    (8, 4, [])
+    EXIT=0

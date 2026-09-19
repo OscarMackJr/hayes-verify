@@ -1150,7 +1150,7 @@ Phase 21 (the developer's contracts-review ruling, including the target-contract
   2. A named test proves unknown or unresolvable classification or applicability never falls through
      to `NOT_APPLICABLE` or to supported.
   3. Every resolved applicability cites the EMS rule sources it was derived from.
-**Plans**: 11 plans (22-01..22-11) -- one per wave, waves 1-11 sequential; 22-05..22-09 are gap closure for 22-REVIEW.md, 22-10..22-11 for 22-REVIEW-GAPCLOSURE.md; no human checkpoint
+**Plans**: 12 plans (22-01..22-12) -- one per wave, waves 1-12 sequential; 22-05..22-09 are gap closure for 22-REVIEW.md, 22-10..22-11 for 22-REVIEW-GAPCLOSURE.md, 22-12 for the security audit's open rows; no human checkpoint
 
 Plans:
 **Wave 1**
@@ -1196,6 +1196,10 @@ Plans:
 **Wave 11** *(gap closure round 2, blocked on Wave 10 completion)*
 
 - [x] 22-11-PLAN.md -- GC-WR-01, GC-WR-04, GC-WR-05: the authority recogniser's kind, ref and key-set clauses each gated by a leg; resolved records name the Hayes-hypothetical shapes applied (resolution_basis); attribution decided from element and document (wave 11)
+
+**Wave 12** *(security gap closure, blocked on Wave 11 completion)*
+
+- [ ] 22-12-PLAN.md -- T-22-100 (GC2-WR-02): non-printable authority refs refused and the isprintable-deleted mutant killed; T-22-40 (IN-06): the governance sweep declares every phase-22 plan and record and its legs observe the scanner; superseding rows correct T-22-25 and T-22-42 (wave 12)
 
 ### Phase 23: Supported-Control Profile & Its Approval Gate
 **Goal**: A bounded candidate supported-control profile is derived per control from the
@@ -1335,7 +1339,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 19. Outputs, Tooling Guarantees & the Terminal Gate | v3.0 | 13/13 | Complete | 2026-09-15 |
 | 20. Read-Only Reconciliation of origin/main | v4.0 | 16/16 | Complete | 2026-09-16 |
 | 21. Contracts & the Contracts Review Gate | v4.0 | 11/11 | Complete | 2026-09-17 |
-| 22. EMS Classification & Applicability Resolution | v4.0 | 11/11 | In Progress | - |
+| 22. EMS Classification & Applicability Resolution | v4.0 | 11/12 | In Progress | - |
 | 23. Supported-Control Profile & Its Approval Gate | v4.0 | 0/TBD | Not started | - |
 | 24. Target Resolution & Fixture Acquisition | v4.0 | 0/TBD | Not started | - |
 | 25. Deterministic Collectors & Evaluators | v4.0 | 0/TBD | Not started | - |

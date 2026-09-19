@@ -1175,7 +1175,7 @@ Plans:
 
 **Wave 6** *(gap closure, blocked on Wave 5 completion)*
 
-- [ ] 22-06-PLAN.md -- CR-01, CR-02, WR-01, WR-07: not-applicable authority recognised only in a Hayes-declared hypothetical shape; extra rule keys, undeclared or UNKNOWN when-states and extra vocabulary keys refuse (wave 6)
+- [x] 22-06-PLAN.md -- CR-01, CR-02, WR-01, WR-07: not-applicable authority recognised only in a Hayes-declared hypothetical shape; extra rule keys, undeclared or UNKNOWN when-states and extra vocabulary keys refuse (wave 6)
 
 **Wave 7** *(gap closure, blocked on Wave 6 completion)*
 
@@ -1327,7 +1327,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 19. Outputs, Tooling Guarantees & the Terminal Gate | v3.0 | 13/13 | Complete | 2026-09-15 |
 | 20. Read-Only Reconciliation of origin/main | v4.0 | 16/16 | Complete | 2026-09-16 |
 | 21. Contracts & the Contracts Review Gate | v4.0 | 11/11 | Complete | 2026-09-17 |
-| 22. EMS Classification & Applicability Resolution | v4.0 | 5/9 | In Progress | - |
+| 22. EMS Classification & Applicability Resolution | v4.0 | 6/9 | In Progress | - |
 | 23. Supported-Control Profile & Its Approval Gate | v4.0 | 0/TBD | Not started | - |
 | 24. Target Resolution & Fixture Acquisition | v4.0 | 0/TBD | Not started | - |
 | 25. Deterministic Collectors & Evaluators | v4.0 | 0/TBD | Not started | - |

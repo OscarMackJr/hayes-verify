@@ -298,3 +298,43 @@ verbatim (items 1, 2, 4, 5 and 7 read the map first; items 3 and 6 read the cand
 
 No scratch plugin is run for this task: its items compare committed records with their
 regeneration and carry no neutralisable predicate leg (override 30 applies to Task 2's item 15).
+
+## 23-03 Task 1 (fix) -- the DEMO-0 regression caught an override-36 breach in the plan text
+
+Date: 2026-09-19. After commit `4ae36efb35`, the DEMO-0 regression of override 36, backgrounded:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo0_*.py tests/test_portfolio_enforced_claim_gate.py
+
+Summary line: `9 failed, 1124 passed in 1584.46s (0:26:24)` (pre-registered `1133 passed`). The
+nine failures:
+`tests/test_demo0_component_discovery.py::test_an_unreadable_folded_sibling_is_unresolved_not_absent`,
+`tests/test_demo0_component_discovery.py::test_a_folded_sibling_that_cannot_be_resolved_leaves_the_folded_component_unresolved`,
+and the seven `*_does_not_perturb_phase_fifteen_component_discovery` items in
+`test_demo0_component_reuse_matrix.py`, `test_demo0_control_support_matrix.py`,
+`test_demo0_execution_path_reconciliation.py`, `test_demo0_external_target_criteria.py`,
+`test_demo0_report.py`, `test_demo0_runtime_gap_matrix.py` and `test_demo0_summary.py`. Failing
+assertions, verbatim:
+
+    E       AssertionError: {'declared_paths': (), 'discovered_paths': ('src/hayes_verify/demo1a_profile_conditions.py',), 'search_commands': ("grep -r 'applicability_state' src/hayes_verify/**/*.py",), 'search_error': None, ...}
+    E           AssertionError: (3, 'moved', 'folded-into-sibling')
+
+Cause: 23-03-PLAN.md pins the function and candidate field name `applicability_statement`, which
+contains the Phase 15 discovery source token `applicability_state`
+(`src/hayes_verify/demo0_component_discovery.py` spec component 3). Override 36 forbids any new
+name containing that token; the plan text breached it and the regression caught it. The executor
+stopped under override 13.
+
+Fix, authorised by the orchestrator as an implementation decision (not a developer ruling): the
+function and the candidate field are renamed `applicability_fact`, in the module, the test file
+and the regenerated candidate record. The map is byte-unchanged
+(`document_sha256` `647c85385a31fcb8af25b0461085aad9979d82ad53aa82d91f794cdfc376c91a`) and every
+rule digest is unchanged; the candidate's `document_sha256` moves from
+`775da210ecc54ab713317be85c212330c296c05accfcd3286b5d55be3db0880f` to
+`6ca3855c317fc5d696b2c35780db9e3c258fa96dc3832ebcbe22b1fad92cf305`. The committed plans are not
+edited.
+
+After the rename: `git grep -n -e <token>` over the module, the test file and both records printed
+`EXIT=1` for each of the five override-36 tokens; `tests/test_demo0_component_discovery.py`
+read `13 passed in 3.44s`, spec component 3 is `folded-into-sibling` again;
+`tests/test_demo1a_profile_records.py` read `7 passed in 20.27s`.

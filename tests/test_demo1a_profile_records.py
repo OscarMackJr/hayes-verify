@@ -241,8 +241,8 @@ def test_the_candidate_states_the_applicability_fact_in_full() -> None:
     also need eight inputs the C1 target contract cannot carry -- a Hayes-side fact."""
     committed_map = _load_record(MAP_PATH)
     candidate = _load_record(CANDIDATE_PATH)
-    statement = candidate["applicability_statement"]
-    assert statement == conditions.applicability_statement(committed_map)
+    statement = candidate["applicability_fact"]
+    assert statement == conditions.applicability_fact(committed_map)
     assert "80 of 80" in statement
     codes = collections.Counter(
         code for row in committed_map["rows"] for code in row["conditions"]["2"]["reason_codes"]

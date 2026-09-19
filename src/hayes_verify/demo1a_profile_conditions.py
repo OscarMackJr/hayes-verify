@@ -1003,7 +1003,7 @@ def _classification_inputs(facts: Mapping) -> list[str]:
     return names
 
 
-def applicability_statement(map_record: Mapping) -> str:
+def applicability_fact(map_record: Mapping) -> str:
     """The D22-07 fact in full, built at run time from the map's rows and `ems_facts`: how many
     controls have condition 2 NOT_DEMONSTRATED, the resolver codes read from the cells, and the
     Hayes-side contract half (the classification inputs the C1 target contract cannot carry)."""
@@ -1067,7 +1067,7 @@ def candidate_record(map_record: Mapping) -> dict:
         "ems_commit": map_record["ems_commit"],
         "hayes_commit": map_record["hayes_commit"],
         "condition_map_sha256": contracts.document_sha256(dict(map_record)),
-        "applicability_statement": applicability_statement(map_record),
+        "applicability_fact": applicability_fact(map_record),
         "evidence_source_class_vocabulary": sorted(
             (
                 {"ems_evidence_authority": text, "token": token}

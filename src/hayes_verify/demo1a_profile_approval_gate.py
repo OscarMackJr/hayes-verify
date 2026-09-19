@@ -24,6 +24,15 @@ candidate's, and raises for an empty or unknown rule rather than padding (D23-09
 `load_approved_profile` reads `APPROVED_PROFILE_PATH` strictly and passes it through
 `require_approved_profile`, so a loaded document is returned only once the gate consumes it.
 
+**The authority-absent fallback (D23-22, PROFILE-04; plan 23-05).** `outcome_when_authority_absent`
+is the one place an absent authority becomes an outcome. For each of the fourteen
+`AUTHORITY_ABSENT_REASONS` (the resolver's `RESOLUTION_CODES` less its two resolving codes, derived
+at import) it returns the profiled control's own `when_authority_absent`, which must be a member of
+`UNRESOLVED_FALLBACK_OUTCOMES` (read from the C2 defs schema's `unresolved_fallback_outcome`, never
+retyped). For the two `AUTHORITY_PRESENT_REASONS` it returns `None`: the fallback does not decide
+and a later evaluator does. An unknown reason, a missing value or a value outside the subset
+raises; no value is chosen, improved or defaulted (D23-14).
+
 **D23-16 as revised in 23-04-PLAN.md (orchestrator decision 2; an agent decision, not a developer
 ruling).** D23-16 as written bound only the membership item. The revision binds every checkpoint
 item whose content lands in the profile, all seven of `RULING_ITEM_IDS`. It strengthens the gate
@@ -59,6 +68,7 @@ from pathlib import Path
 from typing import Final
 
 from hayes_verify import demo1a_applicability_resolution as resolution
+from hayes_verify import demo1a_contracts as contracts
 from hayes_verify import demo1a_git_reader as reader
 from hayes_verify import demo1a_profile_conditions as conditions
 from hayes_verify import demo1a_profile_consumption_gate as phase21_gate
@@ -158,6 +168,33 @@ CAPABILITY_CONTROL_GATES: Final[tuple[tuple[str, str], ...]] = (
         "load_approved_profile",
         "test_load_approved_profile_refuses_an_absent_or_non_strict_document",
     ),
+    ("outcome_when_authority_absent", "test_the_fallback_subset_check_is_load_bearing"),
+    (
+        "AUTHORITY_ABSENT_REASONS",
+        "test_the_fallback_reasons_and_outcomes_are_derived_not_retyped",
+    ),
+)
+
+# The authority-present reasons: the resolver's two resolving codes. For these the fallback does
+# not decide (D23-22).
+AUTHORITY_PRESENT_REASONS: Final[tuple[str, ...]] = (
+    resolution.RESOLVED_NOT_APPLICABLE,
+    resolution.RESOLVED_APPLICABLE,
+)
+# The authority-absent reasons: every other resolver code, in the resolver's order (fourteen).
+AUTHORITY_ABSENT_REASONS: Final[tuple[str, ...]] = tuple(
+    code for code in resolution.RESOLUTION_CODES if code not in AUTHORITY_PRESENT_REASONS
+)
+# The C2 subset a profiled control's `when_authority_absent` may hold, read from the defs schema's
+# `unresolved_fallback_outcome` (the `allOf` member carrying the restricting enum).
+UNRESOLVED_FALLBACK_OUTCOMES: Final[tuple[str, ...]] = tuple(
+    next(
+        part["enum"]
+        for part in contracts.load_schema(contracts.CONTRACT_DEFS_SCHEMA_NAME)["$defs"][
+            "unresolved_fallback_outcome"
+        ]["allOf"]
+        if "enum" in part
+    )
 )
 
 _PROFILE_SCHEMA_VERSION: Final[str] = "1.0.0"
@@ -186,6 +223,10 @@ _ANY_HEADING_RE: Final[re.Pattern[str]] = re.compile(r"^#{1,6} ")
 class ProfileApprovalPreconditionError(ValueError):
     """A caller argument the projection cannot honour: a rule outside R1, R2, R2P and R3, a rule
     with no member, or a record that is not a candidate record (D23-09: never padded)."""
+
+
+class AuthorityReasonUnknownError(ValueError):
+    """A reason that is neither an authority-absent nor an authority-present resolver code."""
 
 
 class ProfileApprovalRefusedError(ValueError):
@@ -483,3 +524,35 @@ def approved_profile_from_candidate(
             },
         },
     }
+
+
+# ---------------------------------------------------------------------------------------------
+# The authority-absent fallback (pure; D23-22)
+# ---------------------------------------------------------------------------------------------
+
+
+def _fallback_value_allowed(value: object) -> bool:
+    """`value` is a member of the C2 fallback subset."""
+    return isinstance(value, str) and value in UNRESOLVED_FALLBACK_OUTCOMES
+
+
+def outcome_when_authority_absent(profiled_control: dict, reason: str) -> str | None:
+    """The outcome for `profiled_control` when the resolver reports `reason`.
+
+    For an authority-absent reason: the control's own `when_authority_absent`, unchanged. For an
+    authority-present reason: `None` (the fallback does not decide). Raises
+    `AuthorityReasonUnknownError` for any other reason, and `ProfileApprovalPreconditionError`
+    for a control with no `when_authority_absent` or with a value outside the subset: nothing is
+    chosen or defaulted. `_fallback_value_allowed` is looked up at call time."""
+    if reason not in AUTHORITY_ABSENT_REASONS and reason not in AUTHORITY_PRESENT_REASONS:
+        raise AuthorityReasonUnknownError(f"reason {reason!r} is not a resolver code")
+    if not isinstance(profiled_control, dict) or "when_authority_absent" not in profiled_control:
+        raise ProfileApprovalPreconditionError("the control carries no when_authority_absent")
+    value = profiled_control["when_authority_absent"]
+    if not _fallback_value_allowed(value):
+        raise ProfileApprovalPreconditionError(
+            f"when_authority_absent {value!r} is outside the fallback subset"
+        )
+    if reason in AUTHORITY_PRESENT_REASONS:
+        return None
+    return value

@@ -17,11 +17,19 @@ from __future__ import annotations
 import ast
 import copy
 import hashlib
+import json
+from collections import Counter
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Final
 
 import pytest
+from test_demo1a_applicability_resolution import (
+    _SYN_CONTROL_ID,
+    _SYN_WHEN,
+    _synthetic_control,
+    _throwaway_applicability_repository,
+)
 from test_demo1a_profile_consumption_gate import _commit_files_in_throwaway, _init_throwaway
 from test_demo1a_readonly_proof import _throwaway_git
 
@@ -707,7 +715,7 @@ def test_every_declared_capability_control_names_a_gate_that_exists() -> None:
             if not (hasattr(gate, control) and name in defined)
         ]
 
-    assert len(gate.CAPABILITY_CONTROL_GATES) == 9
+    assert len(gate.CAPABILITY_CONTROL_GATES) == 11
     assert _missing(gate.CAPABILITY_CONTROL_GATES) == []
     planted = (("ruled_options", "test_a_planted_gate_that_does_not_exist_in_this_file"),)
     assert _missing(planted) == list(planted)
@@ -766,3 +774,279 @@ def test_load_approved_profile_refuses_an_absent_or_non_strict_document(tmp_path
     with pytest.raises(gate.ProfileApprovalRefusedError) as excinfo:
         gate.load_approved_profile(repository_root=root, reachable_from=_ELSEWHERE_PIN)
     assert excinfo.value.code == "PROFILE_APPROVAL_IS_FIXTURE_MARKER"
+
+
+# ---------------------------------------------------------------------------------------------
+# 23-05: the authority-absent fallback (PROFILE-04, D23-14, D23-22; T-23-40..T-23-42) and the
+# approved-profile state (D23-19; T-23-44)
+# ---------------------------------------------------------------------------------------------
+
+_FIXTURE_FALLBACKS: Final[dict[str, str]] = {
+    "EMS-CTRL-901": "UNSUPPORTED",
+    "EMS-CTRL-902": "HUMAN_REVIEW_REQUIRED",
+    "EMS-CTRL-903": "UNSUPPORTED",
+    "EMS-CTRL-904": "HUMAN_REVIEW_REQUIRED",
+    "EMS-CTRL-905": "UNSUPPORTED",
+    "EMS-CTRL-906": "HUMAN_REVIEW_REQUIRED",
+}
+_UNKNOWN_REASON: Final[str] = "SYNTHETIC_UNKNOWN_REASON"
+_OUT_OF_SUBSET_VALUE: Final[str] = "PASS"
+
+
+def _fallback_controls() -> list[dict]:
+    """The R3 candidate controls of the committed candidate (a superset of R1, R2 and R2P), read
+    strictly, then the fixture profile's six controls."""
+    candidate = conditions.load_json_strictly(_CANDIDATE_PATH.read_bytes())
+    fixture = conditions.load_json_strictly(FIXTURE_PATH.read_bytes())
+    r3_ids = {control["control_id"] for control in candidate["rules"]["R3"]["controls"]}
+    for rule in ("R1", "R2", "R2P"):
+        rule_ids = {control["control_id"] for control in candidate["rules"][rule]["controls"]}
+        assert rule_ids <= r3_ids, rule
+    return list(candidate["rules"]["R3"]["controls"]) + list(fixture["controls"])
+
+
+def _control_with(value: object) -> dict:
+    """A SYNTHETIC profiled control whose `when_authority_absent` is `value`."""
+    control = _synthetic_controls(("EMS-CTRL-901",))[0]
+    control["when_authority_absent"] = value
+    return control
+
+
+def _approved_profile_state_problems(root: Path) -> list[str]:
+    """What is wrong with the approved-profile state under `root`: nothing when no profile is at
+    `APPROVED_PROFILE_PATH`; otherwise a problem unless the profile, read strictly, is a
+    `DEVELOPER_RULING_RECORD` citing the Phase 23 record, and that record exists under `root` and
+    derives `PROFILE_APPROVED`."""
+    path = root / gate.APPROVED_PROFILE_PATH
+    if not path.exists():
+        return []
+    try:
+        profile = conditions.load_json_strictly(path.read_bytes())
+    except (OSError, ValueError, RecursionError) as exc:
+        return [f"profile unreadable: {type(exc).__name__}"]
+    approval = profile.get("approval") if isinstance(profile, dict) else None
+    approval = approval if isinstance(approval, dict) else {}
+    problems: list[str] = []
+    if approval.get("approval_kind") != "DEVELOPER_RULING_RECORD":
+        problems.append(f"approval_kind {approval.get('approval_kind')!r}")
+    record = approval.get("ruling_record")
+    record_path = record.get("path") if isinstance(record, dict) else None
+    if record_path != gate.PHASE_TWENTY_THREE_RULING_RECORD_PATH:
+        problems.append(f"ruling_record.path {record_path!r}")
+        return problems
+    record_file = root / record_path
+    if not record_file.is_file():
+        problems.append("the Phase 23 ruling record is absent")
+        return problems
+    branch = gate.profile_branch(record_file.read_text(encoding="utf-8"))
+    if branch != gate.PROFILE_APPROVED:
+        problems.append(f"the Phase 23 ruling record derives {branch}")
+    return problems
+
+
+def test_the_fallback_never_returns_pass_fail_or_not_applicable_for_any_control_and_reason(
+) -> None:
+    """PROFILE-04, T-23-40: for every candidate control of R3 and the fixture's six, and every
+    authority-absent reason, the fallback returns the control's own `when_authority_absent`, never
+    an outcome outside the C2 subset. 72 x 14 = 1008 evaluations: 966 and 42."""
+    controls = _fallback_controls()
+    assert len(controls) == 72
+    fixture_values = {
+        control["control_id"]: control["when_authority_absent"] for control in controls[66:]
+    }
+    assert fixture_values == _FIXTURE_FALLBACKS
+    subset = set(gate.UNRESOLVED_FALLBACK_OUTCOMES)
+    forbidden = set(contracts.CONTROL_OUTCOMES) - subset
+    assert {"PASS", "FAIL", "NOT_APPLICABLE", "AUTHORITY_GAP"} == forbidden
+    assert len(gate.AUTHORITY_ABSENT_REASONS) == 14
+
+    tally: Counter[str] = Counter()
+    for control in controls:
+        for reason in gate.AUTHORITY_ABSENT_REASONS:
+            outcome = gate.outcome_when_authority_absent(control, reason)
+            assert outcome == control["when_authority_absent"], (control["control_id"], reason)
+            assert outcome in subset and outcome not in forbidden, (control["control_id"], reason)
+            tally[outcome] += 1
+    assert sum(tally.values()) == 1008
+    assert tally == {"UNSUPPORTED": 966, "HUMAN_REVIEW_REQUIRED": 42}
+
+
+def test_an_authority_present_case_takes_a_different_branch(tmp_path: Path) -> None:
+    """T-23-41: the real resolver over a D22-08 throwaway repository reaches both resolving codes,
+    and the fallback returns `None` for each; the same control under the resolver's unresolved
+    code returns its own fallback. The function is not constant."""
+    repo, commit = _throwaway_applicability_repository(
+        tmp_path, controls=[_synthetic_control(when=_SYN_WHEN)]
+    )
+    classifications = {
+        resolution.RESOLVED_NOT_APPLICABLE: dict(_SYN_WHEN),
+        resolution.RESOLVED_APPLICABLE: {
+            **_SYN_WHEN,
+            "production": resolution.CLASSIFICATION_KNOWN_TRUE,
+        },
+        resolution.TARGET_CLASSIFICATION_UNKNOWN: {
+            **_SYN_WHEN,
+            "production": resolution.CLASSIFICATION_UNKNOWN,
+        },
+    }
+    control = _control_with("HUMAN_REVIEW_REQUIRED")
+    for expected_code, classification in classifications.items():
+        record = resolution.resolve_control_applicability(
+            _SYN_CONTROL_ID,
+            ems_commit=commit,
+            ems_repository_root=repo,
+            target_classification=classification,
+        )
+        assert record["code"] == expected_code
+        got = gate.outcome_when_authority_absent(control, record["code"])
+        if expected_code in gate.AUTHORITY_PRESENT_REASONS:
+            assert got is None, expected_code
+        else:
+            assert got == "HUMAN_REVIEW_REQUIRED", expected_code
+    assert set(gate.AUTHORITY_PRESENT_REASONS) == {
+        resolution.RESOLVED_NOT_APPLICABLE,
+        resolution.RESOLVED_APPLICABLE,
+    }
+
+
+def test_an_unknown_reason_or_an_out_of_subset_value_raises() -> None:
+    """T-23-40 (D23-14): an unknown reason raises; a control carrying any outcome outside the
+    subset, or no `when_authority_absent` at all, raises rather than being defaulted."""
+    control = _control_with("UNSUPPORTED")
+    with pytest.raises(gate.AuthorityReasonUnknownError):
+        gate.outcome_when_authority_absent(control, _UNKNOWN_REASON)
+    forbidden = sorted(set(contracts.CONTROL_OUTCOMES) - set(gate.UNRESOLVED_FALLBACK_OUTCOMES))
+    for value in forbidden:
+        for reason in (gate.AUTHORITY_ABSENT_REASONS[0], gate.AUTHORITY_PRESENT_REASONS[0]):
+            with pytest.raises(gate.ProfileApprovalPreconditionError):
+                gate.outcome_when_authority_absent(_control_with(value), reason)
+    missing = _control_with("UNSUPPORTED")
+    del missing["when_authority_absent"]
+    with pytest.raises(gate.ProfileApprovalPreconditionError):
+        gate.outcome_when_authority_absent(missing, gate.AUTHORITY_ABSENT_REASONS[0])
+
+
+def test_the_fallback_subset_check_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Override 30: the real fallback raises for a control carrying `PASS`; with
+    `_fallback_value_allowed` neutralised in the real module, it returns `PASS`."""
+    control = _control_with(_OUT_OF_SUBSET_VALUE)
+    reason = gate.AUTHORITY_ABSENT_REASONS[0]
+    with pytest.raises(gate.ProfileApprovalPreconditionError):
+        gate.outcome_when_authority_absent(control, reason)
+    monkeypatch.setattr(gate, "_fallback_value_allowed", lambda _value: True, raising=True)
+    assert gate.outcome_when_authority_absent(control, reason) == _OUT_OF_SUBSET_VALUE
+
+
+def test_the_fallback_reasons_and_outcomes_are_derived_not_retyped() -> None:
+    """T-23-42: the fourteen reasons are the resolver's `RESOLUTION_CODES` less the two resolving
+    codes, in its order; the outcome subset is the C2 defs schema's own enum; neither is a literal
+    in the gate module; the fallback and the reasons are declared capability controls."""
+    present = (resolution.RESOLVED_NOT_APPLICABLE, resolution.RESOLVED_APPLICABLE)
+    assert gate.AUTHORITY_PRESENT_REASONS == present
+    assert gate.AUTHORITY_ABSENT_REASONS == tuple(
+        code for code in resolution.RESOLUTION_CODES if code not in present
+    )
+    assert len(gate.AUTHORITY_ABSENT_REASONS) == 14
+    defs = contracts.load_schema(contracts.CONTRACT_DEFS_SCHEMA_NAME)
+    parts = defs["$defs"]["unresolved_fallback_outcome"]["allOf"]
+    (enum,) = [part["enum"] for part in parts if "enum" in part]
+    assert gate.UNRESOLVED_FALLBACK_OUTCOMES == tuple(enum)
+    assert set(gate.UNRESOLVED_FALLBACK_OUTCOMES) < set(contracts.CONTROL_OUTCOMES)
+    assert _literal_offences(Path(gate.__file__).read_text(encoding="utf-8")) == []
+    pairs = set(gate.CAPABILITY_CONTROL_GATES)
+    assert ("outcome_when_authority_absent", "test_the_fallback_subset_check_is_load_bearing") in (
+        pairs
+    )
+    assert (
+        "AUTHORITY_ABSENT_REASONS",
+        "test_the_fallback_reasons_and_outcomes_are_derived_not_retyped",
+    ) in pairs
+
+
+def test_no_approved_profile_exists_unless_the_phase_23_record_approves_it() -> None:
+    """D23-19, T-23-44: the approved-profile state in this repository has no problem; while the
+    Phase 23 record does not derive `PROFILE_APPROVED`, no file is at `APPROVED_PROFILE_PATH`;
+    once one is, the Phase 23 gate consumes it at HEAD."""
+    assert _approved_profile_state_problems(REPO_ROOT) == []
+    profile_path = REPO_ROOT / gate.APPROVED_PROFILE_PATH
+    record_path = REPO_ROOT / gate.PHASE_TWENTY_THREE_RULING_RECORD_PATH
+    approved = record_path.is_file() and (
+        gate.profile_branch(record_path.read_text(encoding="utf-8")) == gate.PROFILE_APPROVED
+    )
+    if not approved:
+        assert not profile_path.exists()
+        return
+    if profile_path.exists():
+        loaded = gate.load_approved_profile(
+            repository_root=REPO_ROOT,
+            reachable_from=reader.resolve_head_commit(repository_root=REPO_ROOT),
+        )
+        assert loaded == conditions.load_json_strictly(profile_path.read_bytes())
+
+
+def test_an_approved_profile_if_present_is_the_projection_of_the_ruled_candidate() -> None:
+    """D23-19, T-23-44: before the ruling the profile is absent and nothing is approved (the
+    loader refuses with `PROFILE_DOCUMENT_ABSENT`); once written, it equals the projection of the
+    committed candidate under the rule the Phase 23 record's M2 selected."""
+    profile_path = REPO_ROOT / gate.APPROVED_PROFILE_PATH
+    if not profile_path.exists():
+        with pytest.raises(gate.ProfileApprovalRefusedError) as excinfo:
+            gate.load_approved_profile(repository_root=REPO_ROOT, reachable_from=_ELSEWHERE_PIN)
+        assert excinfo.value.code == "PROFILE_DOCUMENT_ABSENT"
+        return
+    profile = conditions.load_json_strictly(profile_path.read_bytes())
+    text = (REPO_ROOT / gate.PHASE_TWENTY_THREE_RULING_RECORD_PATH).read_text(encoding="utf-8")
+    assert gate.profile_branch(text) == gate.PROFILE_APPROVED
+    rule = gate.RULE_BY_M2_OPTION[gate.ruled_options(text)["M2"]]
+    candidate = conditions.load_json_strictly(_CANDIDATE_PATH.read_bytes())
+    expected = gate.approved_profile_from_candidate(
+        candidate,
+        rule=rule,
+        ruling_record_commit=profile["approval"]["ruling_record"]["commit"],
+        approved_on=profile["approval"]["approved_on"],
+    )
+    assert profile == expected
+
+
+def test_the_approved_profile_state_check_fires_on_a_planted_profile(tmp_path: Path) -> None:
+    """T-23-44: under `tmp_path` only, a fixture-marked profile at the approved path, and a
+    developer-ruling profile beside a SYNTHETIC record whose M1 selects `R0: empty`, are each
+    reported; the same profile beside a SYNTHETIC approving record, and an empty root, are not."""
+    profile = _synthetic_profile(
+        _ELSEWHERE_PIN,
+        ems_commit=resolution.CONFIRMED_EMS_PIN,
+        record_path=_PHASE_TWENTY_THREE_RECORD_PATH,
+    )
+    cases = {
+        "fixture": (FIXTURE_PATH.read_bytes(), None),
+        "empty_rule": (
+            _json_bytes(profile),
+            _synthetic_record(_with("M1", "R0: empty"), m2_digests=_synthetic_digests()),
+        ),
+        "approving": (
+            _json_bytes(profile),
+            _synthetic_record(_APPROVING_SELECTIONS, m2_digests=_synthetic_digests()),
+        ),
+    }
+    found: dict[str, list[str]] = {}
+    for name, (profile_bytes, record_text) in cases.items():
+        root = tmp_path / name
+        target = root / gate.APPROVED_PROFILE_PATH
+        target.parent.mkdir(parents=True)
+        target.write_bytes(profile_bytes)
+        if record_text is not None:
+            record_file = root / _PHASE_TWENTY_THREE_RECORD_PATH
+            record_file.parent.mkdir(parents=True)
+            record_file.write_text(record_text, encoding="utf-8")
+        found[name] = _approved_profile_state_problems(root)
+    assert found["fixture"], found
+    assert found["empty_rule"] == ["the Phase 23 ruling record derives CANDIDATE_EMPTY"]
+    assert found["approving"] == []
+    empty_root = tmp_path / "empty_root"
+    empty_root.mkdir()
+    assert _approved_profile_state_problems(empty_root) == []
+
+
+def _json_bytes(document: dict) -> bytes:
+    """`document` as UTF-8 JSON bytes."""
+    return json.dumps(document).encode("utf-8")

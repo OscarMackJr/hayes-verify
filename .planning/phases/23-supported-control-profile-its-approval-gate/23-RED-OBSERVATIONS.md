@@ -506,3 +506,55 @@ One verbatim failing assertion per leg:
     E       AssertionError: assert None == 'PROFILE_VERSION_FILL_NOT_AS_RULED'
     E       AssertionError: assert 'PROFILE_SOURCE_CLASSES_NOT_AS_RULED' is None
     E       AssertionError: assert None == 'PROFILE_SOURCE_CLASSES_NOT_AS_RULED'
+
+## 23-05 Task 1 -- the fallback and the approved-profile state
+
+2026-09-19. `test_the_fallback_never_returns_pass_fail_or_not_applicable_for_any_control_and_reason`,
+`test_an_authority_present_case_takes_a_different_branch`,
+`test_an_unknown_reason_or_an_out_of_subset_value_raises`,
+`test_the_fallback_subset_check_is_load_bearing`,
+`test_the_fallback_reasons_and_outcomes_are_derived_not_retyped`,
+`test_no_approved_profile_exists_unless_the_phase_23_record_approves_it`,
+`test_an_approved_profile_if_present_is_the_projection_of_the_ruled_candidate`,
+`test_the_approved_profile_state_check_fires_on_a_planted_profile`.
+
+Every record and profile is SYNTHETIC, built in memory or written under `tmp_path`; the
+authority-present leg runs the real resolver over a D22-08 throwaway repository under `tmp_path`.
+No approved profile exists and none is written.
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_profile_approval_gate.py
+
+Plugin runs add `-s -p <plugin> -k <leg test>` with `PYTHONPATH=<scratchpad>`.
+
+| Run | Install line | Summary line | Pre-registered |
+|-----|--------------|--------------|----------------|
+| Precondition: collect-only | (none) | `32 tests collected in 0.16s` | `32 tests collected` |
+| RED (eight items appended, 23-04's module unchanged) | (none) | `5 failed, 35 passed in 44.14s` | `5 failed, 35 passed` |
+| GREEN (module extended) | (none) | `40 passed in 46.09s` | `40 passed` |
+| `p2305_fallback_stub.py`, `-k test_the_fallback_subset_check_is_load_bearing` | `[p23-05] installed outcome_when_authority_absent stub (input-ignoring, always UNSUPPORTED)` | `1 failed, 39 deselected in 0.16s` | `1 failed, 39 deselected` |
+| `p2305_fallback_neutral.py`, same `-k` | `[p23-05] installed _fallback_value_allowed neutral (accepts every value)` | `1 failed, 39 deselected in 0.15s` | `1 failed, 39 deselected` |
+| `p2305_state_neutral.py`, `-k test_the_approved_profile_state_check_fires_on_a_planted_profile` | `[p23-05] installed _approved_profile_state_problems neutral (reports nothing)` | `1 failed, 39 deselected in 1.12s` | `1 failed, 39 deselected` |
+
+For item 34 the stub and the neutral check coincide (a checker whose real answer over this
+repository is `[]`), so one plugin is run, as the plan states.
+
+The three items that pass at RED, as pre-registered: items 32-34 use the test-side
+`_approved_profile_state_problems` and 23-04's `profile_branch` and `load_approved_profile`; no
+profile exists.
+
+RED causes: five `AttributeError`s, one per failing item, for the absent
+`UNRESOLVED_FALLBACK_OUTCOMES`, `outcome_when_authority_absent`, `AuthorityReasonUnknownError`,
+`AUTHORITY_ABSENT_REASONS` and `AUTHORITY_PRESENT_REASONS`. One verbatim:
+
+    E       AttributeError: module 'hayes_verify.demo1a_profile_approval_gate' has no attribute 'UNRESOLVED_FALLBACK_OUTCOMES'
+
+One verbatim failing assertion per leg (the stub and the neutral both leave the `PASS` control
+unrefused, so the real-answer assertion fails; the state neutral reports nothing for every
+planted root):
+
+    E       Failed: DID NOT RAISE <class 'hayes_verify.demo1a_profile_approval_gate.ProfileApprovalPreconditionError'>
+    E       Failed: DID NOT RAISE <class 'hayes_verify.demo1a_profile_approval_gate.ProfileApprovalPreconditionError'>
+    E       AssertionError: {'approving': [], 'empty_rule': [], 'fixture': []}

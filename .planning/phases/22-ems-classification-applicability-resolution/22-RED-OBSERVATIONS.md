@@ -1193,3 +1193,93 @@ above. The rewritten test now feeds a one-character-perturbed copy of the record
 `_d1_section_text` and `_ruling_record_pin`, and a copy with a second distinct commit in D1 through
 the one-candidate assertion. The cell is superseded by 22-08-PLAN.md's T-22-78 row.
 `22-01-PLAN.md`, `22-01-SUMMARY.md` and the 22-01 RED sections are not edited.
+
+## 22-09 Task 1 -- IN-01 reproduced: an installed reorder passes the four-member proof
+
+**RED (2026-09-19 UTC), against the committed module and test file at `1f19b68114`, before any
+file changed.** One scratch pytest plugin, `g9_reorder`, was written into the session scratchpad,
+never into the repository. At load time it rebinds `r._entry_refusal` to a reorder that checks
+authority presence (`_not_applicable_authority_present`) before rule-shape recognition
+(`_recognised_rule_when` with `_rule_fields_declared`). The reorder is assembled from the module's
+own predicates and is otherwise the committed order. No committed file was edited to observe it,
+and no hand-revert was needed.
+
+```
+PYTHONPATH=<scratchpad> ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    -p g9_reorder tests/test_demo1a_applicability_resolution.py \
+    -k test_the_refusal_precedence_is_first_match_wins
+```
+
+Summary line, verbatim: `1 passed, 203 deselected in 6.53s` (`EXIT=0`). Pre-registered: `1 passed`.
+
+This assertion held under the reorder:
+
+```
+    assert observed == [*four_causes, r.RESOLVED_NOT_APPLICABLE]
+```
+
+The old proof walks rule-absent then authority-absent. It never presents an unrecognised rule
+together with a `null` authority, the one input on which the two orders differ. So it cannot see
+this reorder. That is 22-REVIEW.md IN-01, observed. The test stays exactly as the review found it.
+
+## 22-09 Task 2 -- the nineteen-pair chain
+
+**Three runs of the 21 new items (2026-09-19 UTC)**, after Task 1's tests were written and before
+they were committed at `86fcf46ef0`. The module was the committed one throughout. The second
+plugin, `g9_stub`, rebinds `r.applicability_refusal` to return `r.EMS_NOT_APPLICABLE_RULE_ABSENT`
+for every input. That is the real pinned data's honest answer, and the constant 22-01's own vacuity
+stub returned.
+
+```
+[PYTHONPATH=<scratchpad>] ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    [-p g9_reorder | -p g9_stub] tests/test_demo1a_applicability_resolution.py -rA \
+    -k "test_the_precedence_stage_table_matches_the_declared_code_tuple or
+        test_every_adjacent_precedence_stage_is_observed_in_order or
+        test_the_stage_chain_fires_on_an_installed_reorder"
+```
+
+| Run | Pre-registered | Summary line, verbatim | Failing items |
+|-----|----------------|------------------------|---------------|
+| Committed module | `21 passed` | `21 passed, 204 deselected in 16.24s` (`EXIT=0`) | none |
+| `g9_reorder` | `2 failed, 19 passed` | `2 failed, 19 passed, 204 deselected in 10.43s` (`EXIT=1`) | `[row15-EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED-EMS_NOT_APPLICABLE_AUTHORITY_ABSENT]`; `test_the_stage_chain_fires_on_an_installed_reorder` |
+| `g9_stub` | `18 failed, 3 passed` | `18 failed, 3 passed, 204 deselected in 12.40s` (`EXIT=1`) | the pair items `row01`-`row05`, `row07`, `row08` and `row10`-`row19`; `test_the_stage_chain_fires_on_an_installed_reorder` |
+
+Under `g9_stub` the three passing items are
+`test_the_precedence_stage_table_matches_the_declared_code_tuple`,
+`test_every_adjacent_precedence_stage_is_observed_in_order[row06-EMS_CLASSIFICATION_VOCABULARY_UNRECOGNISED-EMS_CONTROL_ENTRY_MALFORMED]`
+and
+`test_every_adjacent_precedence_stage_is_observed_in_order[row09-EMS_CONTROL_ENTRY_MALFORMED-EMS_CONTROL_DEFAULT_APPLICABILITY_UNRECOGNISED]`.
+The pair items alone read 17 failed, 2 passed. Every figure matched the pre-registration.
+
+Row 15 under `g9_reorder`, verbatim. The unrecognised rule with a `null` authority is now reported
+for the authority:
+
+```
+>       assert observed == (first, second)
+E       AssertionError: assert ('EMS_NOT_APP...ORITY_ABSENT') == ('EMS_NOT_APP...ORITY_ABSENT')
+E         
+E         At index 0 diff: 'EMS_NOT_APPLICABLE_AUTHORITY_ABSENT' != 'EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED'
+```
+
+The reorder leg under `g9_reorder`, verbatim. It fails at its baseline assertion:
+
+```
+>       assert _stage_pair_problems(pairs, tmp_path) == []
+E       AssertionError: assert [(('EMS_NOT_A...ITY_ABSENT'))] == []
+E         
+E         Left contains one more item: (('EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED', 'EMS_NOT_APPLICABLE_AUTHORITY_ABSENT'), ('EMS_NOT_APPLICABLE_AUTHORITY_ABSENT', 'EMS_NOT_APPLICABLE_AUTHORITY_ABSENT'))
+```
+
+Under `g9_stub` the same baseline assertion reads `Left contains 17 more items`.
+
+**Why the reorder leg fails under `g9_reorder`.** The plugin installed the reorder before any test
+ran, so the leg's baseline call, made before its own `monkeypatch`, already reports row 15. That is
+the leg's non-vacuity precondition doing its job, not a defect.
+
+**Why rows 6 and 9 pass under `g9_stub`.** They observe through `resolve_every_control`, whose
+per-element path composes `_document_refusal` and `_entry_refusal` directly and never calls
+`applicability_refusal` (22-05 design decision 2), so the stub never reaches them.
+
+Row 1 fails under `g9_stub` although its first code, `EMS_SOURCE_REFUSED_AS_AUTHORITY`, is decided
+before the walk. Its second input reaches the stubbed walk and observes the constant rather than
+`EMS_SOURCE_DOCUMENT_UNREADABLE`.

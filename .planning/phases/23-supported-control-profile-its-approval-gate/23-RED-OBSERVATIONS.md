@@ -590,3 +590,53 @@ flagged set is the allowlisted conditions module; the neutral lets both bypasses
 
     E       AssertionError: assert ['demo1a_prof...onditions.py'] == ['planted_byp...ed_routed.py']
     E       AssertionError: assert [] == ['planted_byp...pass_name.py']
+
+## 23-06 Task 1 -- Phase 24-27 ancestry by composition
+
+2026-09-19. `test_a_phase_24_directory_commit_before_the_profile_ruling_is_reported`,
+`test_commits_after_the_profile_ruling_are_not_reported`,
+`test_a_new_demo1a_path_before_the_profile_ruling_is_reported`,
+`test_a_phase_22_or_23_path_before_the_profile_ruling_is_not_reported`,
+`test_the_phase_24_to_27_predicate_is_load_bearing`,
+`test_the_declared_phase_twenty_two_and_twenty_three_paths_cover_the_new_demo1a_paths_at_head`,
+`test_the_profile_ancestry_module_reaches_subprocess_only_through_the_git_reader`,
+`test_every_declared_capability_control_names_a_gate_that_exists`.
+
+Every history is a throwaway repository under `tmp_path`; every ruling commit in it is SYNTHETIC
+and never a developer ruling. No ruling commit of this repository is pinned. Before the tests were
+written, the `demo1a_` paths at HEAD `2abee8478d` outside the Phase 20-21 set of 52 were measured
+by a scratch script through the four-verb reader: fifteen, the planner's four Phase 22 paths and
+eleven of the fifteen declared Phase 23 paths (the ancestry module and test file, the checkpoint
+record test and the approved profile do not exist yet).
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_profile_ancestry.py
+
+The GREEN row adds `tests/test_demo1a_profile_boundaries.py` and
+`tests/test_demo1a_phase_governance.py`. Plugin runs add `-s -p <plugin> -k
+test_the_phase_24_to_27_predicate_is_load_bearing` with `PYTHONPATH=<scratchpad>`.
+
+| Run | Install line | Summary line | Pre-registered |
+|-----|--------------|--------------|----------------|
+| RED (test file only, no module) | (none) | `1 error in 0.35s` | `1 error` |
+| GREEN (three files) | (none) | `26 passed in 14.70s` | `26 passed` (8 + 10 + 8) |
+| `p2306_anc_stub.py`, first form | `[p23-06] installed pre_profile_ruling_phase_artifact_commits stub (input-ignoring, one Phase 24 finding)` | `1 failed, 7 deselected in 1.28s` | `1 failed, 7 deselected` |
+| `p2306_anc_stub.py`, final form | `[p23-06] installed pre_profile_ruling_phase_artifact_commits stub (first real answer, then input-ignoring)` | `1 failed, 7 deselected in 2.84s` | `1 failed, 7 deselected` |
+| `p2306_anc_neutral.py` | `[p23-06] installed is_phase_twenty_four_to_twenty_seven_path neutral (rejects every path)` | `1 failed, 7 deselected in 3.46s` | `1 failed, 7 deselected` |
+
+The stub's first form returned a fixed all-zero commit id, so it failed at the leg's real-answer
+assertion rather than at its neutralised one; a throwaway commit id cannot be known in advance.
+The final form answers its first call for real and ignores its inputs afterwards, which is the
+answer the real module gives, so it fails where the leg is meant to: the neutralised walk still
+reports the finding. Both runs are recorded; the figure is the same.
+
+RED cause, verbatim:
+
+    E   ImportError: cannot import name 'demo1a_profile_ancestry' from 'hayes_verify' (C:\temp\standars\hayes-verify\src\hayes_verify\__init__.py)
+
+One verbatim failing assertion per leg (final stub form, then neutral):
+
+    E       AssertionError: assert ({'commit': '...tic/a.md',)},) == ()
+    E       AssertionError: assert () == ({'commit': '...tic/a.md',)},)

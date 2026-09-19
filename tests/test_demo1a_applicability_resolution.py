@@ -36,6 +36,7 @@ import hashlib
 import itertools
 import json
 import re
+from collections.abc import Callable
 from pathlib import Path
 from typing import Final
 
@@ -1103,11 +1104,12 @@ def test_the_refusal_precedence_is_first_match_wins(tmp_path: Path) -> None:
 
 
 def test_every_declared_capability_control_names_a_gate_that_exists() -> None:
-    """`CAPABILITY_CONTROL_GATES` names five `(control, gate)` pairs. Every control must be a real
+    """`CAPABILITY_CONTROL_GATES` names six `(control, gate)` pairs. Every control must be a real
     attribute of `demo1a_applicability_resolution`, and every gate a real top-level test `def` in
     this file, parsed with `ast` rather than by substring search -- the
     `tests/test_demo1a_git_reader.py` precedent. The control names are compared by `==`, so a
-    control quietly dropped from the declaration fails here rather than disappearing."""
+    control quietly dropped from the declaration fails here rather than disappearing. Plan 22-05
+    added `resolve_every_control`, gated by its never-empty sweep test (CR-05)."""
     tree = ast.parse(Path(__file__).resolve().read_text(encoding="utf-8"))
     defined = {node.name for node in tree.body if isinstance(node, ast.FunctionDef)}
 
@@ -1118,6 +1120,7 @@ def test_every_declared_capability_control_names_a_gate_that_exists() -> None:
         "RECOGNISED_NOT_APPLICABLE_RULE_KIND",
         "ApplicabilityPreconditionError",
         "RESOLUTION_CODES",
+        "resolve_every_control",
     )
     for control, gate in gates:
         assert hasattr(r, control), (control, gate)
@@ -1191,6 +1194,21 @@ def _sweep_every_resolution_scenario(base: Path) -> dict[str, dict]:
             ems_repository_root=repo,
             target_classification=target,
         )
+    # Plan 22-05 (CR-03, CR-04): one scenario each for the two entry-selection codes it added, so
+    # the observed-codes gate observes both. Labels only, like every scenario id above.
+    repo, commit = _throwaway_applicability_repository(
+        base, controls=[_synthetic_control(when=_SYN_WHEN), _synthetic_control(when=_SYN_WHEN)]
+    )
+    records["control_entry_ambiguous"] = r.resolve_control_applicability(
+        _SYN_CONTROL_ID,
+        ems_commit=commit,
+        ems_repository_root=repo,
+        target_classification=dict(_SYN_WHEN),
+    )
+    repo, commit = _throwaway_applicability_repository(base, controls=["garbage"])
+    records["control_entry_malformed"] = r.resolve_every_control(
+        ems_commit=commit, ems_repository_root=repo, target_classification=dict(_SYN_WHEN)
+    )[0]
     return records
 
 
@@ -1252,7 +1270,9 @@ def test_every_refusal_member_carries_a_terminal_unresolved_applicability(
     resolving members end anything else. The partition is taken from observed records, and its
     sizes are asserted as eleven and two, so a tuple that silently grew fails here. The
     `declared_default_not_applicable` scenario is the direct evidence that the refusal terminal is
-    this module's own constant and not a value read out of the document."""
+    this module's own constant and not a value read out of the document. Plan 22-05 moved the
+    figure from eleven to thirteen with its two entry-selection codes (CR-03, CR-04); T-22-16's
+    "eleven-and-two" in 22-02-PLAN.md is superseded by 22-05's T-22-53, not edited."""
     unresolved = {
         record["code"]
         for record in swept_records.values()
@@ -1265,7 +1285,7 @@ def test_every_refusal_member_carries_a_terminal_unresolved_applicability(
     }
     assert not unresolved & answered
     assert unresolved | answered == set(r.RESOLUTION_CODES)
-    assert (len(unresolved), len(answered)) == (11, 2)
+    assert (len(unresolved), len(answered)) == (13, 2)
     assert answered == {r.RESOLVED_NOT_APPLICABLE, r.RESOLVED_APPLICABLE}
     assert r.RESOLUTION_CODES[-2:] == (r.RESOLVED_NOT_APPLICABLE, r.RESOLVED_APPLICABLE)
     for record in swept_records.values():
@@ -1281,8 +1301,8 @@ def test_every_refusal_member_carries_a_terminal_unresolved_applicability(
 def test_the_expanded_tuple_still_reaches_both_resolving_branches(tmp_path: Path) -> None:
     """T-22-21, D22-08 re-exercised after the expansion to thirteen members: the synthetic fixture
     still reaches `NOT_APPLICABLE` and `APPLICABLE`, so the new refusals did not turn the resolver
-    constant."""
-    assert len(r.RESOLUTION_CODES) == len(set(r.RESOLUTION_CODES)) == 13
+    constant. Plan 22-05's two entry-selection codes (CR-03, CR-04) make the tuple fifteen."""
+    assert len(r.RESOLUTION_CODES) == len(set(r.RESOLUTION_CODES)) == 15
     outcomes = []
     for target in (
         dict(_SYN_WHEN),
@@ -1404,16 +1424,18 @@ def test_the_eighty_resolutions_carry_the_measured_authority_distribution(
 def test_the_authority_distribution_witness_is_load_bearing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """T-22-26's load-bearing leg: with the per-control lookup neutralised in memory so every
-    control resolves through the document's first entry, the same distribution check reports the
-    sweep. No committed file is edited; `raising=True` makes a renamed lookup fail this leg
-    instead of silently neutralising nothing."""
+    """T-22-26's load-bearing leg: with the per-element resolution neutralised in memory so every
+    element resolves as the document's first entry, the same distribution check reports the
+    sweep. No committed file is edited; `raising=True` makes a renamed target fail this leg
+    instead of silently neutralising nothing. Plan 22-05 re-targeted this leg from
+    `_matching_control_entry` to `_resolve_entry` (T-22-54): the sweep now resolves each element
+    in hand and no longer calls the lookup, so the old target would have disarmed the leg."""
+    real_resolve_entry = r._resolve_entry
 
-    def _first_entry(document: object, _control_id: str) -> dict | None:
-        controls = document.get("controls") if isinstance(document, dict) else None
-        return controls[0] if isinstance(controls, list) and controls else None
+    def _first_entry(_element: object, *, document: dict, **kwargs: object) -> dict:
+        return real_resolve_entry(document["controls"][0], document=document, **kwargs)
 
-    monkeypatch.setattr(r, "_matching_control_entry", _first_entry, raising=True)
+    monkeypatch.setattr(r, "_resolve_entry", _first_entry, raising=True)
     neutralised = r.resolve_every_control(
         ems_commit=r.CONFIRMED_EMS_PIN, ems_repository_root=EMS_ROOT
     )
@@ -1554,7 +1576,8 @@ def test_a_resolution_with_its_citation_removed_is_reported_uncited(
 def test_the_uncited_check_does_not_report_a_source_that_was_never_read(tmp_path: Path) -> None:
     """A resolution refused before admission read nothing, carries zero citations, and is not
     reported: an unread source is correctly uncited, not a defect. The sweep over the same
-    refused source has no population to enumerate."""
+    refused source returns one record of its own, uncited for the same reason -- plan 22-05
+    replaced the empty tuple this test used to pin, which was CR-05's ambiguity."""
     repo, commit = _throwaway_empty_repository(tmp_path, name="never-read")
     refused = r.resolve_control_applicability(
         "EMS-CTRL-001", ems_commit=commit, ems_repository_root=repo
@@ -1562,7 +1585,12 @@ def test_the_uncited_check_does_not_report_a_source_that_was_never_read(tmp_path
     assert refused["code"] == r.EMS_SOURCE_REFUSED_AS_AUTHORITY
     assert refused["applicability_rule_citations"] == []
     assert r.uncited_resolutions([refused]) == ()
-    assert r.resolve_every_control(ems_commit=commit, ems_repository_root=repo) == ()
+    swept = r.resolve_every_control(ems_commit=commit, ems_repository_root=repo)
+    assert [
+        (record["code"], record["control_id"], record["applicability_rule_citations"])
+        for record in swept
+    ] == [(r.EMS_SOURCE_REFUSED_AS_AUTHORITY, None, [])]
+    assert r.uncited_resolutions(swept) == ()
 
 
 def test_the_uncited_partition_is_derived_from_the_declared_code_tuple() -> None:
@@ -1951,3 +1979,307 @@ def test_the_phase_closes_with_both_resolving_branches_still_reachable(tmp_path:
         (r.RESOLVED_NOT_APPLICABLE, r.NOT_APPLICABLE),
         (r.RESOLVED_APPLICABLE, r.APPLICABLE),
     ]
+
+
+# =================================================================================================
+# Plan 22-05 (gap closure): 22-REVIEW.md CR-03 (a duplicated `control_id`), CR-04 (a malformed
+# element of `controls`, or a malformed requested id) and CR-05 (a sweep that returned an empty
+# tuple). Every record must be about one identified entry, and a sweep is never empty.
+# =================================================================================================
+
+_DUPLICATED_ID: Final[str] = "SYN-1"
+_UNIQUE_OTHER_ID: Final[str] = "SYN-OTHER"
+_WELL_FORMED_ID: Final[str] = "SYN-OK"
+
+
+def _resolving_entry(control_id: object) -> dict:
+    """The synthetic control under `control_id`: it resolves `NOT_APPLICABLE` under the matching
+    target whenever its id is accepted as its own."""
+    return _with(_synthetic_control(when=_SYN_WHEN), control_id=control_id)
+
+
+def _id_less_resolving_entry() -> dict:
+    """The synthetic control with its `control_id` key deleted, so nothing identifies it."""
+    return _with(_synthetic_control(when=_SYN_WHEN), control_id=_OMIT)
+
+
+# CR-03's four entry shapes: A resolves, B carries a `null` rule and a `null` authority, C alone
+# resolves `APPLICABLE` under the matching target, and `other` is a unique resolving entry.
+_DUPLICATE_ENTRY_BUILDERS: Final[dict[str, Callable[[], dict]]] = {
+    "A": lambda: _resolving_entry(_DUPLICATED_ID),
+    "B": lambda: _with(
+        _resolving_entry(_DUPLICATED_ID), not_applicable_rule=None, not_applicable_authority=None
+    ),
+    "C": lambda: _with(
+        _synthetic_control(when={"production": r.CLASSIFICATION_KNOWN_TRUE}),
+        control_id=_DUPLICATED_ID,
+    ),
+    "other": lambda: _resolving_entry(_UNIQUE_OTHER_ID),
+}
+
+
+@pytest.mark.parametrize(
+    "layout",
+    [
+        pytest.param(("A", "B"), id="a_then_b"),
+        pytest.param(("B", "A"), id="b_then_a"),
+        pytest.param(("A", "C"), id="a_then_c"),
+        pytest.param(("A", "A", "A"), id="three_copies"),
+        pytest.param(("B", "other", "A"), id="non_adjacent"),
+    ],
+)
+def test_duplicate_control_ids_refuse_as_ambiguous_in_both_entry_points(
+    tmp_path: Path, layout: tuple[str, ...]
+) -> None:
+    """CR-03, T-22-49: two or more well-formed entries sharing one `control_id` cannot be told
+    apart by that id, so every record carrying it refuses `EMS_CONTROL_ENTRY_AMBIGUOUS` in the
+    sweep, and the single call for that id returns a record equal to each. `a_then_b` is the
+    orchestrator's reproduction; before plan 22-05 all three records were
+    `RESOLVED_NOT_APPLICABLE`, taken from the first entry, and `b_then_a` flipped the answer."""
+    controls = [_DUPLICATE_ENTRY_BUILDERS[letter]() for letter in layout]
+    repo, commit = _throwaway_applicability_repository(tmp_path, controls=controls)
+    swept = r.resolve_every_control(
+        ems_commit=commit, ems_repository_root=repo, target_classification=dict(_SYN_WHEN)
+    )
+    assert len(swept) == len(controls)
+    duplicated = [record for record in swept if record["control_id"] == _DUPLICATED_ID]
+    assert len(duplicated) == sum(letter != "other" for letter in layout)
+    for record in duplicated:
+        assert record["applicability"] == r.APPLICABILITY_UNRESOLVED, record["code"]
+        assert record["code"] == r.EMS_CONTROL_ENTRY_AMBIGUOUS, record["code"]
+        assert len(record["applicability_rule_citations"]) == 1
+        assert record["ems_unresolved_reason"] is None
+        assert record["ems_required_non_repository_authority"] is None
+    single = r.resolve_control_applicability(
+        _DUPLICATED_ID,
+        ems_commit=commit,
+        ems_repository_root=repo,
+        target_classification=dict(_SYN_WHEN),
+    )
+    for record in duplicated:
+        assert single == record
+    if "other" in layout:
+        (other,) = [record for record in swept if record["control_id"] == _UNIQUE_OTHER_ID]
+        assert other["code"] == r.RESOLVED_NOT_APPLICABLE
+
+
+def test_the_review_malformed_entries_reproduction_refuses_as_malformed(tmp_path: Path) -> None:
+    """CR-04, T-22-50: the orchestrator's reproduction, exactly. Each of the four elements
+    identifies no control, so each yields its own `EMS_CONTROL_ENTRY_MALFORMED` record with
+    `control_id` `None` -- before plan 22-05 all four were `RESOLVED_NOT_APPLICABLE`, borrowed from
+    the id-less resolving entry."""
+    controls = ["garbage", 42, None, _id_less_resolving_entry()]
+    repo, commit = _throwaway_applicability_repository(tmp_path, controls=controls)
+    swept = r.resolve_every_control(
+        ems_commit=commit, ems_repository_root=repo, target_classification=dict(_SYN_WHEN)
+    )
+    assert len(swept) == 4
+    for position, record in enumerate(swept):
+        assert record["control_id"] is None, (position, record)
+        assert record["applicability"] == r.APPLICABILITY_UNRESOLVED, (position, record["code"])
+        assert record["code"] == r.EMS_CONTROL_ENTRY_MALFORMED, (position, record["code"])
+        assert len(record["applicability_rule_citations"]) == 1, position
+    assert r.uncited_resolutions(swept) == ()
+
+
+def _malformed_element_kinds() -> list[tuple[str, object]]:
+    """The nineteen element kinds of 22-05-PLAN.md's CR-04 enumeration, each labelled. Every
+    mapping kind that has an id slot is built from `_synthetic_control`, so it would resolve if its
+    id were accepted."""
+    return [
+        ("string_garbage", "garbage"),
+        ("string_empty", ""),
+        ("number_42", 42),
+        ("number_0", 0),
+        ("number_1_5", 1.5),
+        ("true", True),
+        ("false", False),
+        ("null", None),
+        ("empty_list", []),
+        ("list_of_one", [1]),
+        ("empty_mapping", {}),
+        ("null_id", _resolving_entry(None)),
+        ("id_less_resolving_entry", _id_less_resolving_entry()),
+        ("id_empty_string", _resolving_entry("")),
+        ("id_integer_one", _resolving_entry(1)),
+        ("id_true", _resolving_entry(True)),
+        ("id_float_one", _resolving_entry(1.0)),
+        ("id_list", _resolving_entry(["x"])),
+        ("id_mapping", _resolving_entry({})),
+    ]
+
+
+def test_every_malformed_element_kind_refuses_as_malformed(tmp_path: Path) -> None:
+    """CR-04, T-22-50: one document, a well-formed resolving `SYN-OK` first and then all nineteen
+    malformed kinds. `SYN-OK` is the unaffected control and still resolves; every malformed kind
+    yields its own `EMS_CONTROL_ENTRY_MALFORMED` record with `control_id` `None`, asserted by
+    position with the kind named, and no record but `SYN-OK`'s carries `NOT_APPLICABLE`."""
+    kinds = _malformed_element_kinds()
+    assert len(kinds) == 19
+    controls = [_resolving_entry(_WELL_FORMED_ID), *(element for _label, element in kinds)]
+    repo, commit = _throwaway_applicability_repository(tmp_path, controls=controls)
+    swept = r.resolve_every_control(
+        ems_commit=commit, ems_repository_root=repo, target_classification=dict(_SYN_WHEN)
+    )
+    assert len(swept) == 20
+    well_formed, *malformed = swept
+    assert well_formed["control_id"] == _WELL_FORMED_ID
+    assert well_formed["code"] == r.RESOLVED_NOT_APPLICABLE
+    observed = [
+        (label, record["control_id"], record["applicability"], record["code"])
+        for (label, _element), record in zip(kinds, malformed, strict=True)
+    ]
+    assert [row[:3] for row in observed] == [
+        (label, None, r.APPLICABILITY_UNRESOLVED) for label, _element in kinds
+    ], observed
+    for (label, _element), record in zip(kinds, malformed, strict=True):
+        assert record["code"] == r.EMS_CONTROL_ENTRY_MALFORMED, (label, record["code"])
+        assert len(record["applicability_rule_citations"]) == 1, label
+    assert [
+        record["control_id"] for record in swept if record["applicability"] == r.NOT_APPLICABLE
+    ] == [_WELL_FORMED_ID]
+
+
+@pytest.mark.parametrize(
+    "requested",
+    [
+        pytest.param(None, id="none"),
+        pytest.param("", id="empty_string"),
+        pytest.param(1, id="integer_one"),
+        pytest.param(True, id="boolean_true"),
+        pytest.param(1.0, id="float_one"),
+        pytest.param(["x"], id="list_value"),
+        pytest.param({}, id="mapping_value"),
+    ],
+)
+def test_a_requested_control_id_that_is_not_a_non_empty_string_raises(
+    tmp_path: Path, requested: object
+) -> None:
+    """CR-04, T-22-51: a requested `control_id` that is not a non-empty string cannot identify a
+    control, so it is the caller's own argument failing -- `ApplicabilityPreconditionError`, never
+    a lookup. The document holds `SYN-OK`, an id-less resolving entry and an integer-id resolving
+    entry: before plan 22-05, `None` matched the id-less entry and `1`, `True` and `1.0` matched
+    the integer id, each resolving `NOT_APPLICABLE`."""
+    controls = [
+        _resolving_entry(_WELL_FORMED_ID),
+        _id_less_resolving_entry(),
+        _resolving_entry(1),
+    ]
+    repo, commit = _throwaway_applicability_repository(tmp_path, controls=controls)
+    try:
+        got = r.resolve_control_applicability(
+            requested,  # type: ignore[arg-type]
+            ems_commit=commit,
+            ems_repository_root=repo,
+            target_classification=dict(_SYN_WHEN),
+        )
+    except r.ApplicabilityPreconditionError as exc:
+        assert "control_id" in str(exc)
+    else:
+        pytest.fail(
+            f"requested {requested!r} resolved to {got['code']} / {got['applicability']}"
+            " instead of raising"
+        )
+
+
+def _population_document_bytes(**overrides: object) -> bytes:
+    """A valid document's bytes with each top-level key replaced, or deleted via `_OMIT`."""
+    document = _valid_document(controls=[])
+    for key, value in overrides.items():
+        if value is _OMIT:
+            document.pop(key, None)
+        else:
+            document[key] = value
+    return json.dumps(document).encode("utf-8")
+
+
+_UNRECOGNISED_VOCABULARY: Final[list[str]] = ["APPLICABLE", "NOT_APPLICABLE"]
+
+# The twenty admitted shapes of 22-05-PLAN.md's CR-05 enumeration: every document read from an
+# admitted source that has no enumerable population. `unparseable`, `controls_empty`,
+# `controls_not_list` and `bad_semantics_and_no_controls` are the orchestrator's reproduction.
+_NO_POPULATION_SHAPES: Final[list[tuple[str, bytes]]] = [
+    ("unparseable", b"{ not json"),
+    ("not_utf8", b"\xff\xfe{}"),
+    ("json_null", b"null"),
+    ("json_number", b"42"),
+    ("json_string", b'"x"'),
+    ("json_list", b"[]"),
+    ("json_empty_mapping", b"{}"),
+    ("controls_absent", _population_document_bytes(controls=_OMIT)),
+    ("controls_null", _population_document_bytes(controls=None)),
+    ("controls_not_list", _population_document_bytes(controls={"a": 1})),
+    ("controls_string", _population_document_bytes(controls="x")),
+    ("controls_zero", _population_document_bytes(controls=0)),
+    ("controls_empty", _population_document_bytes(controls=[])),
+    *(
+        (
+            f"bad_vocabulary_{label}",
+            _population_document_bytes(
+                applicability_vocabulary=_UNRECOGNISED_VOCABULARY, controls=value
+            ),
+        )
+        for label, value in (
+            ("controls_absent", _OMIT),
+            ("controls_null", None),
+            ("controls_not_list", {"a": 1}),
+            ("controls_string", "x"),
+            ("controls_zero", 0),
+            ("controls_empty", []),
+        )
+    ),
+    ("bad_semantics_and_no_controls", b'{"controls": null}'),
+]
+
+
+@pytest.mark.parametrize(
+    "content",
+    [pytest.param(content, id=shape_id) for shape_id, content in _NO_POPULATION_SHAPES],
+)
+def test_a_sweep_with_no_enumerable_population_returns_one_cited_refusal(
+    tmp_path: Path, content: bytes
+) -> None:
+    """CR-05, T-22-52, D22-06: a source that was admitted and read, but holds no enumerable
+    population, sweeps to exactly one record -- never `()`, which a count cannot tell apart from
+    "nothing to resolve". That record carries the code the single call reports for the same
+    commit, `control_id` `None`, no passthrough and exactly the one citation naming what was read,
+    so `uncited_resolutions` is silent over it and reports it the moment the citation is stripped.
+    Before plan 22-05 every one of these twenty shapes swept to `()`."""
+    repo, commit = _throwaway_repository_with_registry_blob(
+        tmp_path, name="no-population", content=content
+    )
+    swept = r.resolve_every_control(ems_commit=commit, ems_repository_root=repo)
+    single = r.resolve_control_applicability(
+        _SYN_CONTROL_ID, ems_commit=commit, ems_repository_root=repo
+    )
+    assert len(swept) == 1, swept
+    (record,) = swept
+    assert record["control_id"] is None
+    assert record["applicability"] == r.APPLICABILITY_UNRESOLVED
+    assert record["code"] == single["code"]
+    assert record["ems_unresolved_reason"] is None
+    assert record["ems_required_non_repository_authority"] is None
+    (citation,) = record["applicability_rule_citations"]
+    assert citation["ems_commit"] == commit
+    assert citation["path"] == r.EMS_APPLICABILITY_AUTHORITY_PATH
+    assert re.fullmatch(r"[0-9a-f]{40}", citation["blob"])
+    assert record["applicability_rule_citations"] == single["applicability_rule_citations"]
+    assert r.uncited_resolutions(swept) == ()
+    stripped = copy.deepcopy(swept)
+    stripped[0]["applicability_rule_citations"] = []
+    assert r.uncited_resolutions(stripped) == tuple(stripped)
+
+
+def test_a_sweep_over_a_refused_source_returns_one_uncited_refusal(tmp_path: Path) -> None:
+    """CR-05, T-22-52: a source refused before admission read nothing, so its one record carries
+    `EMS_SOURCE_REFUSED_AS_AUTHORITY`, `control_id` `None` and no citation, and is correctly not
+    reported uncited. Before plan 22-05 this sweep was `()`."""
+    repo, commit = _throwaway_empty_repository(tmp_path, name="refused-population")
+    swept = r.resolve_every_control(ems_commit=commit, ems_repository_root=repo)
+    assert len(swept) == 1, swept
+    (record,) = swept
+    assert record["code"] == r.EMS_SOURCE_REFUSED_AS_AUTHORITY
+    assert record["applicability"] == r.APPLICABILITY_UNRESOLVED
+    assert record["control_id"] is None
+    assert record["applicability_rule_citations"] == []
+    assert r.uncited_resolutions(swept) == ()

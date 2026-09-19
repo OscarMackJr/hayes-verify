@@ -133,15 +133,22 @@ EXPECTED_CLASSIFICATION_VOCABULARY_FLAGS: Final[tuple[str, ...]] = (
 # not-applicable semantics (EMS_NOT_APPLICABLE_SEMANTICS_UNRECOGNISED) and its classification
 # vocabulary (EMS_CLASSIFICATION_VOCABULARY_UNRECOGNISED), checked before any control entry is
 # interpreted because every later check reads an entry through them -- is this control in it
-# (EMS_CONTROL_ENTRY_ABSENT), does the entry declare the unresolved default EMS's own semantics
+# (EMS_CONTROL_ENTRY_ABSENT), is the element in hand a mapping with a usable id
+# (EMS_CONTROL_ENTRY_MALFORMED), is it the only entry carrying that id
+# (EMS_CONTROL_ENTRY_AMBIGUOUS), does the entry declare the unresolved default EMS's own semantics
 # require (EMS_CONTROL_DEFAULT_APPLICABILITY_UNRECOGNISED), is there a rule
 # (EMS_NOT_APPLICABLE_RULE_ABSENT), is the rule one this module recognises
 # (EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED), is there authority to apply it
 # (EMS_NOT_APPLICABLE_AUTHORITY_ABSENT), is every fact the rule names known about the target
 # (TARGET_CLASSIFICATION_UNKNOWN) -- so a document failing several checks at once is reported for
-# the most fundamental failure rather than the most specific. The eleven refusal members all carry
-# the terminal `APPLICABILITY_UNRESOLVED`; only the last two members resolve. No member is declared
-# that no named leg in `tests/test_demo1a_applicability_resolution.py` observes firing.
+# the most fundamental failure rather than the most specific. The thirteen refusal members all
+# carry the terminal `APPLICABILITY_UNRESOLVED`; only the last two members resolve. No member is
+# declared that no named leg in `tests/test_demo1a_applicability_resolution.py` observes firing.
+# Plan 22-05 added the malformed and ambiguous members (22-REVIEW.md CR-03, CR-04). The three
+# entry-selection codes are mutually exclusive by construction -- absent is a property of a request
+# that matched no well-formed entry, malformed of an element, and ambiguity is defined only among
+# well-formed entries -- so their relative order is unobservable. Malformed precedes ambiguous
+# because ambiguity cannot be evaluated for an element with no usable id.
 EMS_SOURCE_REFUSED_AS_AUTHORITY: Final[str] = "EMS_SOURCE_REFUSED_AS_AUTHORITY"
 EMS_SOURCE_DOCUMENT_UNREADABLE: Final[str] = "EMS_SOURCE_DOCUMENT_UNREADABLE"
 EMS_APPLICABILITY_VOCABULARY_UNRECOGNISED: Final[str] = (
@@ -154,6 +161,8 @@ EMS_CLASSIFICATION_VOCABULARY_UNRECOGNISED: Final[str] = (
     "EMS_CLASSIFICATION_VOCABULARY_UNRECOGNISED"
 )
 EMS_CONTROL_ENTRY_ABSENT: Final[str] = "EMS_CONTROL_ENTRY_ABSENT"
+EMS_CONTROL_ENTRY_MALFORMED: Final[str] = "EMS_CONTROL_ENTRY_MALFORMED"
+EMS_CONTROL_ENTRY_AMBIGUOUS: Final[str] = "EMS_CONTROL_ENTRY_AMBIGUOUS"
 EMS_CONTROL_DEFAULT_APPLICABILITY_UNRECOGNISED: Final[str] = (
     "EMS_CONTROL_DEFAULT_APPLICABILITY_UNRECOGNISED"
 )
@@ -172,6 +181,8 @@ RESOLUTION_CODES: Final[tuple[str, ...]] = (
     EMS_NOT_APPLICABLE_SEMANTICS_UNRECOGNISED,
     EMS_CLASSIFICATION_VOCABULARY_UNRECOGNISED,
     EMS_CONTROL_ENTRY_ABSENT,
+    EMS_CONTROL_ENTRY_MALFORMED,
+    EMS_CONTROL_ENTRY_AMBIGUOUS,
     EMS_CONTROL_DEFAULT_APPLICABILITY_UNRECOGNISED,
     EMS_NOT_APPLICABLE_RULE_ABSENT,
     EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED,
@@ -210,14 +221,19 @@ CAPABILITY_CONTROL_GATES: Final[tuple[tuple[str, str], ...]] = (
         "test_a_malformed_commit_or_unconfirmed_root_raises_rather_than_refusing",
     ),
     ("RESOLUTION_CODES", "test_every_declared_resolution_code_is_observed_by_a_named_leg"),
+    (
+        "resolve_every_control",
+        "test_a_sweep_with_no_enumerable_population_returns_one_cited_refusal",
+    ),
 )
 
 _COMMIT_SHA_RE: Final[re.Pattern[str]] = re.compile(reader.OBJECT_NAME_PATTERN)
 
 
 class ApplicabilityPreconditionError(ValueError):
-    """Raised when a caller's own argument -- `ems_commit` or `ems_repository_root` -- does not
-    resolve, modelled on `demo1a_profile_consumption_gate.ProfileConsumptionPreconditionError`.
+    """Raised when a caller's own argument -- `ems_commit` or `ems_repository_root`, or a requested
+    `control_id` that is not a non-empty string (plan 22-05, CR-04) -- does not resolve, modelled
+    on `demo1a_profile_consumption_gate.ProfileConsumptionPreconditionError`.
 
     A caller argument that does not resolve raises; a resolvable input whose content refuses
     (an unadmitted source, an absent rule, an unknown target fact) returns one of
@@ -276,7 +292,7 @@ def classify_ems_source_at_pin(
 
 
 def _resolution_record(
-    control_id: str,
+    control_id: str | None,
     *,
     applicability: str,
     code: str,
@@ -294,12 +310,60 @@ def _resolution_record(
     }
 
 
+def _is_control_id(value: object) -> bool:
+    """A usable control id: a `str` that is not empty. `None`, `1`, `True`, `1.0`, a list or a
+    mapping is not one, so Python's `1 == 1.0 == True` can never make two ids match (CR-04)."""
+    return isinstance(value, str) and value != ""
+
+
+def _control_entry_well_formed(entry: object) -> bool:
+    """A mapping whose `control_id` satisfies `_is_control_id` -- the only kind of element of
+    `controls` that identifies one control (CR-04)."""
+    return isinstance(entry, dict) and _is_control_id(entry.get("control_id"))
+
+
+def _control_id_shared(entry: object, document: object) -> bool:
+    """True when two or more well-formed elements of the document's `controls` carry `entry`'s own
+    `control_id`, so that id cannot say which entry it names (CR-03). Every candidate is read
+    through `.get` behind an `isinstance` guard, so a neutralised well-formedness predicate yields
+    a wrong answer here rather than an exception."""
+    controls = document.get("controls") if isinstance(document, dict) else None
+    if not isinstance(controls, list):
+        return False
+    own = entry.get("control_id") if isinstance(entry, dict) else None
+    carriers = sum(
+        1
+        for candidate in controls
+        if _control_entry_well_formed(candidate)
+        and isinstance(candidate, dict)
+        and candidate.get("control_id") == own
+    )
+    return carriers >= 2
+
+
+def _enumerable_controls(document: object) -> list | None:
+    """The document's `controls` list when the document is a mapping and `controls` is a non-empty
+    list; `None` when there is no population to enumerate (CR-05)."""
+    if not isinstance(document, dict):
+        return None
+    controls = document.get("controls")
+    if isinstance(controls, list) and controls:
+        return controls
+    return None
+
+
 def _matching_control_entry(document: object, control_id: str) -> dict | None:
+    """The first well-formed element whose `control_id` equals the requested one, or `None`. Only
+    the first is returned; whether it is the only one is `_control_id_shared`'s question."""
     controls = document.get("controls") if isinstance(document, dict) else None
     if not isinstance(controls, list):
         return None
     for candidate in controls:
-        if isinstance(candidate, dict) and candidate.get("control_id") == control_id:
+        if (
+            isinstance(candidate, dict)
+            and _control_entry_well_formed(candidate)
+            and candidate.get("control_id") == control_id
+        ):
             return candidate
     return None
 
@@ -435,16 +499,51 @@ def applicability_refusal(
     `not_applicable_semantics.requires_explicit_controlled_rule` is `true`, so a not-applicable
     outcome must come from an explicit rule and never from a declared default. That is the
     structural reason APPLIC-02 holds even against a document declaring something else.
+
+    **Plan 22-05 added two checks between the entry-absent and default checks** (22-REVIEW.md
+    CR-03, CR-04). An `entry` that is not a mapping whose `control_id` is a non-empty string
+    refuses `EMS_CONTROL_ENTRY_MALFORMED`; an entry whose `control_id` two or more well-formed
+    elements of the document carry refuses `EMS_CONTROL_ENTRY_AMBIGUOUS`. An `entry` of `None`
+    means the request matched no entry, never an element: the sweep resolves the element in hand
+    through `_document_refusal` and `_entry_refusal` directly, so a JSON `null` element is
+    malformed, not absent. This function is exactly those two halves with absence between them, so
+    a leg neutralising any predicate reaches both entry points.
     """
+    code = _document_refusal(document)
+    if code is not None:
+        return code
+
+    if entry is None:
+        return EMS_CONTROL_ENTRY_ABSENT
+
+    return _entry_refusal(
+        entry, document=document, target_classification=target_classification
+    )
+
+
+def _document_refusal(document: object) -> str | None:
+    """The document half of the precedence walk: `EMS_SOURCE_DOCUMENT_UNREADABLE`, then the first
+    code `ems_semantics_problems` reports; `None` when the document passes both."""
     if document is None:
         return EMS_SOURCE_DOCUMENT_UNREADABLE
 
     semantics_problems = ems_semantics_problems(document)
     if semantics_problems:
         return semantics_problems[0]
+    return None
 
-    if entry is None:
-        return EMS_CONTROL_ENTRY_ABSENT
+
+def _entry_refusal(
+    entry: object, *, document: object, target_classification: dict[str, str] | None
+) -> str | None:
+    """The entry half of the precedence walk, for an element already in hand: malformed, then
+    ambiguous, then the default, rule, authority and target checks in `RESOLUTION_CODES` order.
+    `None` only when the entry genuinely resolves."""
+    if not _control_entry_well_formed(entry):
+        return EMS_CONTROL_ENTRY_MALFORMED
+
+    if _control_id_shared(entry, document):
+        return EMS_CONTROL_ENTRY_AMBIGUOUS
 
     if not _control_default_applicability_recognised(entry):
         return EMS_CONTROL_DEFAULT_APPLICABILITY_UNRECOGNISED
@@ -478,12 +577,15 @@ def resolve_control_applicability(
 ) -> dict:
     """Resolve one EMS control's applicability against the committed objects of `ems_commit`.
 
-    Raises `ApplicabilityPreconditionError` when `ems_commit` is not a 40-lowercase-hex string,
-    when `ems_repository_root` does not resolve as its own confirmed git toplevel, or when reading
-    the commit object itself raises -- these are the caller's own arguments failing, not a
-    refusal. Otherwise walks `RESOLUTION_CODES` in precedence order, first match wins, and returns
-    a record carrying `control_id`, `applicability`, `code`, `applicability_rule_citations`,
-    `ems_unresolved_reason` and `ems_required_non_repository_authority`.
+    Raises `ApplicabilityPreconditionError` when `control_id` is not a non-empty string -- checked
+    first, before any git read, so `None`, `""`, `1`, `True`, `1.0`, a list or a mapping can never
+    match an id-less, null-id or numerically equal entry (plan 22-05, CR-04) -- when `ems_commit`
+    is not a 40-lowercase-hex string, when `ems_repository_root` does not resolve as its own
+    confirmed git toplevel, or when reading the commit object itself raises -- these are the
+    caller's own arguments failing, not a refusal. Otherwise walks `RESOLUTION_CODES` in
+    precedence order, first match wins, and returns a record carrying `control_id`,
+    `applicability`, `code`, `applicability_rule_citations`, `ems_unresolved_reason` and
+    `ems_required_non_repository_authority`.
 
     `target_classification` is an optional mapping from a prerequisite field name to one of
     `EXPECTED_CLASSIFICATION_STATES`. `None` means nothing is known about the target, and a field
@@ -524,6 +626,10 @@ def resolve_control_applicability(
     `required_non_repository_authority` verbatim, or `None` when the entry omits it. It is a
     recorded EMS declaration, not a gate: no refusal is raised on its account.
     """
+    if not _is_control_id(control_id):
+        raise ApplicabilityPreconditionError(
+            f"control_id {control_id!r} is not a non-empty string"
+        )
     _require_resolvable_pin(ems_commit=ems_commit, ems_repository_root=ems_repository_root)
     admitted = _read_admitted_authority(
         ems_commit=ems_commit, ems_repository_root=ems_repository_root
@@ -549,42 +655,59 @@ def resolve_every_control(
     order, from exactly one `walk_blobs` and one `read_blob_bytes` (T-22-31) -- the whole
     population the resolver will actually face (APPLIC-01/02).
 
-    Each record is the one `resolve_control_applicability` returns for that entry's `control_id`:
-    both entry points share `_resolve_from_document`, and
+    Each element of `controls` is resolved in hand by `_resolve_entry`, never looked up again by
+    its id (plan 22-05, CR-03), so no record ever carries another entry's answer. For a well-formed
+    element the record equals the one `resolve_control_applicability` returns for that element's
+    `control_id`: both entry points share `_document_refusal`, `_entry_refusal` and
+    `_entry_resolution_record`, and
     `tests/test_demo1a_applicability_resolution.py::test_the_sweep_and_the_single_control_entry_
-    point_agree` asserts the two agree. A non-mapping entry, or one with no `control_id`, still
-    yields a record (with `control_id` `None`), so no entry silently vanishes from the count.
+    point_agree` asserts the two agree. A non-mapping element, or one whose `control_id` is not a
+    non-empty string, still yields a record of its own -- `EMS_CONTROL_ENTRY_MALFORMED` with
+    `control_id` `None` (CR-04) -- so no element silently vanishes from the count. Elements sharing
+    one id each yield `EMS_CONTROL_ENTRY_AMBIGUOUS` under that id.
 
-    Raises `ApplicabilityPreconditionError` exactly as the single-control entry point does. When
-    the source is refused before admission, or its bytes do not parse into a document with a
-    `controls` list, there is no population to enumerate, and the result is an empty tuple. A
-    consumer must treat an empty sweep as nothing resolved and never as nothing to resolve.
+    Raises `ApplicabilityPreconditionError` exactly as the single-control entry point does for the
+    pin. **The sweep is never empty** (CR-05): an empty tuple would read as nothing to resolve.
+    When the source is refused before admission, the result is one `EMS_SOURCE_REFUSED_AS_AUTHORITY`
+    record with `control_id` `None` and no citation, which `uncited_resolutions` correctly does not
+    report, because nothing was read. When the source was read but holds no enumerable population
+    -- the parsed document is not a mapping, or its `controls` is not a non-empty list -- the
+    result is one population record: `control_id` `None`, the code the single-control entry point
+    reports for the same document, terminal `APPLICABILITY_UNRESOLVED`, no passthrough, and
+    exactly the one citation naming what was read, so `uncited_resolutions` reports it only if
+    that citation is stripped. A count of resolved records is then zero, and a count of records is
+    one.
     """
     _require_resolvable_pin(ems_commit=ems_commit, ems_repository_root=ems_repository_root)
     admitted = _read_admitted_authority(
         ems_commit=ems_commit, ems_repository_root=ems_repository_root
     )
     if admitted is None:
-        return ()
+        return (_source_refused_record(None),)
     document, citation = admitted
-    controls = document.get("controls") if isinstance(document, dict) else None
-    if not isinstance(controls, list):
-        return ()
+    controls = _enumerable_controls(document)
+    if controls is None:
+        return (
+            _population_refusal_record(
+                document, citation=citation, target_classification=target_classification
+            ),
+        )
     return tuple(
-        _resolve_from_document(
-            entry.get("control_id") if isinstance(entry, dict) else None,
+        _resolve_entry(
+            element,
             document=document,
             citation=citation,
             target_classification=target_classification,
         )
-        for entry in controls
+        for element in controls
     )
 
 
 def uncited_resolutions(records: Iterable[object]) -> tuple[object, ...]:
     """Every record that read an admitted source and yet carries no citation (D22-06, APPLIC-03).
     Returns an empty tuple when there is none. A pure function over records that are already
-    built: it performs no git read.
+    built: it performs no git read. Since plan 22-05, `resolve_every_control` never returns an
+    empty tuple (CR-05), so a consumer holding an empty sweep did not get it from this module.
 
     A record whose `code` is in `SOURCE_UNREAD_CODES` was refused before its source was admitted,
     so nothing was read. It correctly carries no citation and is never reported. Every other
@@ -657,7 +780,7 @@ def _read_admitted_authority(
     return document, citation
 
 
-def _source_refused_record(control_id: str) -> dict:
+def _source_refused_record(control_id: str | None) -> dict:
     return _resolution_record(
         control_id,
         applicability=APPLICABILITY_UNRESOLVED,
@@ -668,24 +791,103 @@ def _source_refused_record(control_id: str) -> dict:
     )
 
 
-def _resolve_from_document(
-    control_id: str | None,
+# The codes under which no single, identified entry's declaration can be attributed, so a record
+# carrying one of them passes nothing through from the entry (plan 22-05, design decision 3).
+_UNATTRIBUTABLE_ENTRY_CODES: Final[frozenset[str]] = frozenset(
+    {EMS_CONTROL_ENTRY_MALFORMED, EMS_CONTROL_ENTRY_AMBIGUOUS}
+)
+
+
+def _population_refusal_record(
+    document: object, *, citation: dict[str, str], target_classification: dict[str, str] | None
+) -> dict:
+    """The one record a sweep returns for an admitted, read document with no enumerable population
+    (CR-05): the code the single-control entry point reports for the same document -- never `None`,
+    because the walk stops at `EMS_CONTROL_ENTRY_ABSENT` at the latest -- with `control_id` `None`,
+    terminal `APPLICABILITY_UNRESOLVED`, no passthrough and exactly the one citation (D22-06)."""
+    return _resolution_record(
+        None,
+        applicability=APPLICABILITY_UNRESOLVED,
+        code=applicability_refusal(
+            None, document=document, target_classification=target_classification
+        ),
+        citations=[dict(citation)],
+        unresolved_reason=None,
+        required_authority=None,
+    )
+
+
+def _resolve_entry(
+    element: object,
     *,
     document: object,
     citation: dict[str, str],
     target_classification: dict[str, str] | None,
 ) -> dict:
-    """The per-control decision over an already-read document, shared by both entry points: from
-    `EMS_SOURCE_DOCUMENT_UNREADABLE` onward, first match wins (D22-04). Performs no git read."""
-    entry = _matching_control_entry(document, control_id)
-    unresolved_reason = entry.get("unresolved_reason") if entry is not None else None
-    required_authority = (
-        entry.get("required_non_repository_authority") if entry is not None else None
+    """The sweep's per-element record, built from the element in hand and never from a second
+    lookup by id (CR-03): `_document_refusal`, then `_entry_refusal` -- never the absence step,
+    because an element that exists cannot be absent. `control_id` is the element's own id when it
+    is well formed, else `None`. Performs no git read."""
+    code = _document_refusal(document)
+    if code is None:
+        code = _entry_refusal(
+            element, document=document, target_classification=target_classification
+        )
+    control_id = (
+        element.get("control_id")
+        if isinstance(element, dict) and _control_entry_well_formed(element)
+        else None
+    )
+    return _entry_resolution_record(
+        element,
+        code,
+        control_id=control_id,
+        citation=citation,
+        target_classification=target_classification,
     )
 
+
+def _resolve_from_document(
+    control_id: str,
+    *,
+    document: object,
+    citation: dict[str, str],
+    target_classification: dict[str, str] | None,
+) -> dict:
+    """The single-control decision over an already-read document: from
+    `EMS_SOURCE_DOCUMENT_UNREADABLE` onward, first match wins (D22-04), with the code taken from
+    `applicability_refusal`. Performs no git read."""
+    entry = _matching_control_entry(document, control_id)
     code = applicability_refusal(
         entry, document=document, target_classification=target_classification
     )
+    return _entry_resolution_record(
+        entry,
+        code,
+        control_id=control_id,
+        citation=citation,
+        target_classification=target_classification,
+    )
+
+
+def _entry_resolution_record(
+    entry: object,
+    code: str | None,
+    *,
+    control_id: str | None,
+    citation: dict[str, str],
+    target_classification: dict[str, str] | None,
+) -> dict:
+    """The record both entry points build for an entry and its walked code, so the single-control
+    record for a found entry and that entry's sweep record come from the same code. A `code` of
+    `None` means the entry genuinely resolves. Passthrough is `None` when there is no entry, when
+    the entry is not a mapping, or under a code in `_UNATTRIBUTABLE_ENTRY_CODES`."""
+    attributable = isinstance(entry, dict) and code not in _UNATTRIBUTABLE_ENTRY_CODES
+    unresolved_reason = entry.get("unresolved_reason") if attributable else None
+    required_authority = (
+        entry.get("required_non_repository_authority") if attributable else None
+    )
+
     if code is not None:
         return _resolution_record(
             control_id,

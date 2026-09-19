@@ -266,3 +266,35 @@ failing assertions, verbatim (identical under both plugins):
 
     E       AssertionError: assert set() == {'planted_writer.py'}
     E       AssertionError: assert set() == {'planted_reader.py'}
+
+## 23-03 Task 1 -- the map and candidate records
+
+Date: 2026-09-19. Tests (the first seven items of the new `tests/test_demo1a_profile_records.py`):
+`test_the_committed_condition_map_equals_its_regeneration_at_the_recorded_commits`,
+`test_the_committed_candidate_equals_its_regeneration_from_the_committed_map`,
+`test_the_candidate_rule_populations_and_digests_are_the_pre_registered_figures`,
+`test_every_excluded_control_in_the_candidate_names_every_non_demonstrated_condition`,
+`test_the_candidate_states_the_applicability_fact_in_full`,
+`test_the_candidate_is_a_record_and_never_a_consumable_profile`,
+`test_the_recorded_hayes_commit_is_the_pinned_ancestor_of_head`.
+
+RED was run before any module or record change: the two records were absent and
+`candidate_record` did not exist on the committed module.
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_profile_records.py
+
+| Run | Summary line | Pre-registered |
+|-----|--------------|----------------|
+| RED | `7 failed in 0.33s` | `7 failed` |
+| GREEN (backgrounded) | `7 passed in 25.00s` | `7 passed` |
+
+Every RED failure was the absent record, raised before any assertion. One failing assertion,
+verbatim (items 1, 2, 4, 5 and 7 read the map first; items 3 and 6 read the candidate first):
+
+    E       FileNotFoundError: [Errno 2] No such file or directory: 'C:\temp\standars\hayes-verify\docs\demo1a\DEMO_1A_PROFILE_CONDITION_MAP.json'
+
+No scratch plugin is run for this task: its items compare committed records with their
+regeneration and carry no neutralisable predicate leg (override 30 applies to Task 2's item 15).

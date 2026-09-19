@@ -1,0 +1,2891 @@
+{
+  "applicability_statement": "80 of 80 controls have condition 2 NOT_DEMONSTRATED at EMS commit 62a8955dc28d9458cd1167fad314926e057c31fc; the resolver codes read from the map's cells are EMS_NOT_APPLICABLE_RULE_ABSENT x80. EMS carries no applicability rule at the pin for any of them. Resolving applicability would also need the 8 classification inputs the EMS archive authority names (production, internet_exposed, contains_customer_data, ai_enabled, owner, tier, service_criticality, data_classification), and the C1-approved target contract cannot carry them (additionalProperties: false). That second half is a Hayes-side contract fact, not an EMS ask; it is recorded here and not re-opened (D22-07, D23-20).",
+  "binding_ids": {
+    "collector_id_prefix": "hayes.collector.",
+    "evaluator_id_prefix": "hayes.evaluator.",
+    "slug_rule": "the control id lower-cased with each '-' replaced by '_' (EMS-CTRL-009 gives ems_ctrl_009)"
+  },
+  "condition_map_sha256": "647c85385a31fcb8af25b0461085aad9979d82ad53aa82d91f794cdfc376c91a",
+  "control_version_note": "control_version is omitted from every candidate control and from every controls digest; EMS supplies no per-control version, and the field is filled only as the developer rules at item V1 (D23-11).",
+  "digest_rule": "controls_sha256 is the sha256 of the canonical JSON (sort_keys=True, indent 2, one trailing newline) of {\"controls\": [...]} over the rule's candidate controls in control-id order with every control_version removed (profile_controls_digest).",
+  "ems_commit": "62a8955dc28d9458cd1167fad314926e057c31fc",
+  "evidence_source_class_vocabulary": [
+    {
+      "ems_evidence_authority": "Application evidence",
+      "token": "EMS_APPLICATION_EVIDENCE"
+    },
+    {
+      "ems_evidence_authority": "EMS evidence",
+      "token": "EMS_EMS_EVIDENCE"
+    },
+    {
+      "ems_evidence_authority": "Organizational evidence",
+      "token": "EMS_ORGANIZATIONAL_EVIDENCE"
+    },
+    {
+      "ems_evidence_authority": "Platform evidence",
+      "token": "EMS_PLATFORM_EVIDENCE"
+    },
+    {
+      "ems_evidence_authority": "Repository evidence",
+      "token": "EMS_REPOSITORY_EVIDENCE"
+    },
+    {
+      "ems_evidence_authority": "Service evidence",
+      "token": "EMS_SERVICE_EVIDENCE"
+    }
+  ],
+  "hayes_commit": "23094e6877a3a12e81c5facfd2c1212563a38d11",
+  "human_review_triggers_default": [],
+  "not_a_profile": "This is a candidate record under D23-10: it carries no approval, it is not a supported-control profile, and nothing may consume it as one.",
+  "record_kind": "DEMO1A_PROFILE_CANDIDATE",
+  "rules": {
+    "R0": {
+      "controls": [],
+      "controls_sha256": null,
+      "empty_candidate_note": "This rule admits no control at the pin. No schema-valid profile can exist for it, because the profile schema requires controls to be non-empty (minItems: 1), and no control is padded in to satisfy it (D23-09).",
+      "evidence_source_classes": [],
+      "excluded": [
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-001"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-002"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-003"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-004"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-005"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-006"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-007"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-008"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-009"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-010"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-011"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-012"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-013"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-014"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-015"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-016"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-017"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-018"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-019"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-020"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-021"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-022"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-023"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-024"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-025"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-026"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-027"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-028"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-029"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-030"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-031"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-032"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-033"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-034"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-035"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-036"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-037"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-038"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-039"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-040"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-041"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-042"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-043"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-044"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-045"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-046"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-047"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-048"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-049"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-050"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-051"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-052"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-053"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-054"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-055"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-056"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-057"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-058"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-059"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-060"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-061"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-062"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-063"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-064"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-065"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-066"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-067"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-068"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-069"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-070"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-071"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-072"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-073"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-074"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-075"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-076"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-077"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-078"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-079"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-080"
+        }
+      ],
+      "member_count": 0,
+      "members": [],
+      "text": "all ten conditions are DEMONSTRATED"
+    },
+    "R1": {
+      "controls": [
+        {
+          "collector_id": "hayes.collector.ems_ctrl_009",
+          "control_id": "EMS-CTRL-009",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_009",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_010",
+          "control_id": "EMS-CTRL-010",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_010",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_011",
+          "control_id": "EMS-CTRL-011",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_011",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_012",
+          "control_id": "EMS-CTRL-012",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_012",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_013",
+          "control_id": "EMS-CTRL-013",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_013",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_014",
+          "control_id": "EMS-CTRL-014",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_014",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_015",
+          "control_id": "EMS-CTRL-015",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_015",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_017",
+          "control_id": "EMS-CTRL-017",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_017",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_018",
+          "control_id": "EMS-CTRL-018",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_018",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_019",
+          "control_id": "EMS-CTRL-019",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_019",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_020",
+          "control_id": "EMS-CTRL-020",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_020",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_021",
+          "control_id": "EMS-CTRL-021",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_021",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_022",
+          "control_id": "EMS-CTRL-022",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_022",
+          "evidence_source_classes": [
+            "EMS_PLATFORM_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_030",
+          "control_id": "EMS-CTRL-030",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_030",
+          "evidence_source_classes": [
+            "EMS_SERVICE_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_033",
+          "control_id": "EMS-CTRL-033",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_033",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_039",
+          "control_id": "EMS-CTRL-039",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_039",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_042",
+          "control_id": "EMS-CTRL-042",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_042",
+          "evidence_source_classes": [
+            "EMS_PLATFORM_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_052",
+          "control_id": "EMS-CTRL-052",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_052",
+          "evidence_source_classes": [
+            "EMS_ORGANIZATIONAL_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_062",
+          "control_id": "EMS-CTRL-062",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_062",
+          "evidence_source_classes": [
+            "EMS_APPLICATION_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_075",
+          "control_id": "EMS-CTRL-075",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_075",
+          "evidence_source_classes": [
+            "EMS_EMS_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_079",
+          "control_id": "EMS-CTRL-079",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_079",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        }
+      ],
+      "controls_sha256": "fc4ba0cc30bd509127f917e77bc855f39874b0a4ab529d2ac8ed8a83aa6f51ff",
+      "empty_candidate_note": null,
+      "evidence_source_classes": [
+        "EMS_APPLICATION_EVIDENCE",
+        "EMS_EMS_EVIDENCE",
+        "EMS_ORGANIZATIONAL_EVIDENCE",
+        "EMS_PLATFORM_EVIDENCE",
+        "EMS_REPOSITORY_EVIDENCE",
+        "EMS_SERVICE_EVIDENCE"
+      ],
+      "excluded": [
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-001"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-002"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-003"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-004"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-005"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-006"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-007"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-008"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-016"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-023"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-024"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-025"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-026"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-027"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-028"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-029"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-031"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-032"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-034"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-035"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-036"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-037"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-038"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-040"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-041"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-043"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-044"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-045"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-046"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-047"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-048"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-049"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-050"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-051"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-053"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-054"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-055"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-056"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-057"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-058"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-059"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-060"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-061"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-063"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-064"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-065"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-066"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-067"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-068"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-069"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-070"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-071"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-072"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-073"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-074"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-076"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-077"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-078"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-080"
+        }
+      ],
+      "member_count": 21,
+      "members": [
+        "EMS-CTRL-009",
+        "EMS-CTRL-010",
+        "EMS-CTRL-011",
+        "EMS-CTRL-012",
+        "EMS-CTRL-013",
+        "EMS-CTRL-014",
+        "EMS-CTRL-015",
+        "EMS-CTRL-017",
+        "EMS-CTRL-018",
+        "EMS-CTRL-019",
+        "EMS-CTRL-020",
+        "EMS-CTRL-021",
+        "EMS-CTRL-022",
+        "EMS-CTRL-030",
+        "EMS-CTRL-033",
+        "EMS-CTRL-039",
+        "EMS-CTRL-042",
+        "EMS-CTRL-052",
+        "EMS-CTRL-062",
+        "EMS-CTRL-075",
+        "EMS-CTRL-079"
+      ],
+      "text": "no condition is FAILED, and every NOT_DEMONSTRATED condition has exactly one owner in `CONDITION_OWNERS`"
+    },
+    "R2": {
+      "controls": [
+        {
+          "collector_id": "hayes.collector.ems_ctrl_009",
+          "control_id": "EMS-CTRL-009",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_009",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_010",
+          "control_id": "EMS-CTRL-010",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_010",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_011",
+          "control_id": "EMS-CTRL-011",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_011",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_012",
+          "control_id": "EMS-CTRL-012",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_012",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_013",
+          "control_id": "EMS-CTRL-013",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_013",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_014",
+          "control_id": "EMS-CTRL-014",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_014",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_015",
+          "control_id": "EMS-CTRL-015",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_015",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_017",
+          "control_id": "EMS-CTRL-017",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_017",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_018",
+          "control_id": "EMS-CTRL-018",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_018",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_019",
+          "control_id": "EMS-CTRL-019",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_019",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_020",
+          "control_id": "EMS-CTRL-020",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_020",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_021",
+          "control_id": "EMS-CTRL-021",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_021",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_022",
+          "control_id": "EMS-CTRL-022",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_022",
+          "evidence_source_classes": [
+            "EMS_PLATFORM_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_033",
+          "control_id": "EMS-CTRL-033",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_033",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_039",
+          "control_id": "EMS-CTRL-039",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_039",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_042",
+          "control_id": "EMS-CTRL-042",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_042",
+          "evidence_source_classes": [
+            "EMS_PLATFORM_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_079",
+          "control_id": "EMS-CTRL-079",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_079",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        }
+      ],
+      "controls_sha256": "d58e48880b9cd55e3f8242ea0b77fa9ea6216fe05117cd79d064e1ca3ab92012",
+      "empty_candidate_note": null,
+      "evidence_source_classes": [
+        "EMS_PLATFORM_EVIDENCE",
+        "EMS_REPOSITORY_EVIDENCE"
+      ],
+      "excluded": [
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-001"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-002"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-003"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-004"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-005"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-006"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-007"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-008"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-016"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-023"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-024"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-025"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-026"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-027"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-028"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-029"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-030"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-031"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-032"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-034"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-035"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-036"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-037"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-038"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-040"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-041"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-043"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-044"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-045"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-046"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-047"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-048"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-049"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-050"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-051"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-052"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-053"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-054"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-055"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-056"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-057"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-058"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-059"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-060"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-061"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-062"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-063"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-064"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-065"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-066"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-067"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-068"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-069"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-070"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-071"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-072"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-073"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-074"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-075"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-076"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-077"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-078"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-080"
+        }
+      ],
+      "member_count": 17,
+      "members": [
+        "EMS-CTRL-009",
+        "EMS-CTRL-010",
+        "EMS-CTRL-011",
+        "EMS-CTRL-012",
+        "EMS-CTRL-013",
+        "EMS-CTRL-014",
+        "EMS-CTRL-015",
+        "EMS-CTRL-017",
+        "EMS-CTRL-018",
+        "EMS-CTRL-019",
+        "EMS-CTRL-020",
+        "EMS-CTRL-021",
+        "EMS-CTRL-022",
+        "EMS-CTRL-033",
+        "EMS-CTRL-039",
+        "EMS-CTRL-042",
+        "EMS-CTRL-079"
+      ],
+      "text": "R1, and the catalog `evidence_authority` text is `Repository evidence` or `Platform evidence` (the kinds ACQUIRE-01 and ACQUIRE-02 name)"
+    },
+    "R2P": {
+      "controls": [
+        {
+          "collector_id": "hayes.collector.ems_ctrl_009",
+          "control_id": "EMS-CTRL-009",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_009",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_010",
+          "control_id": "EMS-CTRL-010",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_010",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_011",
+          "control_id": "EMS-CTRL-011",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_011",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_012",
+          "control_id": "EMS-CTRL-012",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_012",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_013",
+          "control_id": "EMS-CTRL-013",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_013",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_014",
+          "control_id": "EMS-CTRL-014",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_014",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_015",
+          "control_id": "EMS-CTRL-015",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_015",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_017",
+          "control_id": "EMS-CTRL-017",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_017",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_018",
+          "control_id": "EMS-CTRL-018",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_018",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_019",
+          "control_id": "EMS-CTRL-019",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_019",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_020",
+          "control_id": "EMS-CTRL-020",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_020",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_021",
+          "control_id": "EMS-CTRL-021",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_021",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_033",
+          "control_id": "EMS-CTRL-033",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_033",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_039",
+          "control_id": "EMS-CTRL-039",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_039",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_079",
+          "control_id": "EMS-CTRL-079",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_079",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        }
+      ],
+      "controls_sha256": "f310d4172ded3287926f1ee6e8357dc9f130d2c972e5ba39e0ec825af0c28644",
+      "empty_candidate_note": null,
+      "evidence_source_classes": [
+        "EMS_REPOSITORY_EVIDENCE"
+      ],
+      "excluded": [
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-001"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-002"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-003"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-004"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-005"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-006"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-007"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-008"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-016"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-022"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-023"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-024"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-025"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-026"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-027"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-028"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-029"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-030"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-031"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-032"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-034"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-035"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-036"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-037"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-038"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-040"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-041"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-042"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-043"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-044"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-045"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-046"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-047"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-048"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-049"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-050"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-051"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-052"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-053"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-054"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-055"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-056"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-057"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-058"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-059"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-060"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-061"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-062"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-063"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-064"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-065"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-066"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-067"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-068"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-069"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-070"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-071"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-072"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-073"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-074"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-075"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-076"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-077"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-078"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-080"
+        }
+      ],
+      "member_count": 15,
+      "members": [
+        "EMS-CTRL-009",
+        "EMS-CTRL-010",
+        "EMS-CTRL-011",
+        "EMS-CTRL-012",
+        "EMS-CTRL-013",
+        "EMS-CTRL-014",
+        "EMS-CTRL-015",
+        "EMS-CTRL-017",
+        "EMS-CTRL-018",
+        "EMS-CTRL-019",
+        "EMS-CTRL-020",
+        "EMS-CTRL-021",
+        "EMS-CTRL-033",
+        "EMS-CTRL-039",
+        "EMS-CTRL-079"
+      ],
+      "text": "R1, and the catalog `evidence_authority` text is `Repository evidence`"
+    },
+    "R3": {
+      "controls": [
+        {
+          "collector_id": "hayes.collector.ems_ctrl_007",
+          "control_id": "EMS-CTRL-007",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_007",
+          "evidence_source_classes": [
+            "EMS_ORGANIZATIONAL_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_009",
+          "control_id": "EMS-CTRL-009",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_009",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_010",
+          "control_id": "EMS-CTRL-010",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_010",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_011",
+          "control_id": "EMS-CTRL-011",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_011",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_012",
+          "control_id": "EMS-CTRL-012",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_012",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_013",
+          "control_id": "EMS-CTRL-013",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_013",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_014",
+          "control_id": "EMS-CTRL-014",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_014",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_015",
+          "control_id": "EMS-CTRL-015",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_015",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_017",
+          "control_id": "EMS-CTRL-017",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_017",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_018",
+          "control_id": "EMS-CTRL-018",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_018",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_019",
+          "control_id": "EMS-CTRL-019",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_019",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_020",
+          "control_id": "EMS-CTRL-020",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_020",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_021",
+          "control_id": "EMS-CTRL-021",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_021",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_022",
+          "control_id": "EMS-CTRL-022",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_022",
+          "evidence_source_classes": [
+            "EMS_PLATFORM_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_023",
+          "control_id": "EMS-CTRL-023",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_023",
+          "evidence_source_classes": [
+            "EMS_ORGANIZATIONAL_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_024",
+          "control_id": "EMS-CTRL-024",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_024",
+          "evidence_source_classes": [
+            "EMS_ORGANIZATIONAL_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_025",
+          "control_id": "EMS-CTRL-025",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_025",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_026",
+          "control_id": "EMS-CTRL-026",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_026",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_027",
+          "control_id": "EMS-CTRL-027",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_027",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_028",
+          "control_id": "EMS-CTRL-028",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_028",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_029",
+          "control_id": "EMS-CTRL-029",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_029",
+          "evidence_source_classes": [
+            "EMS_SERVICE_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_030",
+          "control_id": "EMS-CTRL-030",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_030",
+          "evidence_source_classes": [
+            "EMS_SERVICE_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_031",
+          "control_id": "EMS-CTRL-031",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_031",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_032",
+          "control_id": "EMS-CTRL-032",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_032",
+          "evidence_source_classes": [
+            "EMS_PLATFORM_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_033",
+          "control_id": "EMS-CTRL-033",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_033",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_034",
+          "control_id": "EMS-CTRL-034",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_034",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_035",
+          "control_id": "EMS-CTRL-035",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_035",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_036",
+          "control_id": "EMS-CTRL-036",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_036",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_037",
+          "control_id": "EMS-CTRL-037",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_037",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_038",
+          "control_id": "EMS-CTRL-038",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_038",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_039",
+          "control_id": "EMS-CTRL-039",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_039",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_040",
+          "control_id": "EMS-CTRL-040",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_040",
+          "evidence_source_classes": [
+            "EMS_SERVICE_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_041",
+          "control_id": "EMS-CTRL-041",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_041",
+          "evidence_source_classes": [
+            "EMS_PLATFORM_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_042",
+          "control_id": "EMS-CTRL-042",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_042",
+          "evidence_source_classes": [
+            "EMS_PLATFORM_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_043",
+          "control_id": "EMS-CTRL-043",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_043",
+          "evidence_source_classes": [
+            "EMS_PLATFORM_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_044",
+          "control_id": "EMS-CTRL-044",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_044",
+          "evidence_source_classes": [
+            "EMS_PLATFORM_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_045",
+          "control_id": "EMS-CTRL-045",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_045",
+          "evidence_source_classes": [
+            "EMS_PLATFORM_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_046",
+          "control_id": "EMS-CTRL-046",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_046",
+          "evidence_source_classes": [
+            "EMS_SERVICE_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_047",
+          "control_id": "EMS-CTRL-047",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_047",
+          "evidence_source_classes": [
+            "EMS_SERVICE_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_048",
+          "control_id": "EMS-CTRL-048",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_048",
+          "evidence_source_classes": [
+            "EMS_PLATFORM_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_049",
+          "control_id": "EMS-CTRL-049",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_049",
+          "evidence_source_classes": [
+            "EMS_ORGANIZATIONAL_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_050",
+          "control_id": "EMS-CTRL-050",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_050",
+          "evidence_source_classes": [
+            "EMS_ORGANIZATIONAL_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_051",
+          "control_id": "EMS-CTRL-051",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_051",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_052",
+          "control_id": "EMS-CTRL-052",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_052",
+          "evidence_source_classes": [
+            "EMS_ORGANIZATIONAL_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_053",
+          "control_id": "EMS-CTRL-053",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_053",
+          "evidence_source_classes": [
+            "EMS_ORGANIZATIONAL_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_054",
+          "control_id": "EMS-CTRL-054",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_054",
+          "evidence_source_classes": [
+            "EMS_ORGANIZATIONAL_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_061",
+          "control_id": "EMS-CTRL-061",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_061",
+          "evidence_source_classes": [
+            "EMS_APPLICATION_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_062",
+          "control_id": "EMS-CTRL-062",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_062",
+          "evidence_source_classes": [
+            "EMS_APPLICATION_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_063",
+          "control_id": "EMS-CTRL-063",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_063",
+          "evidence_source_classes": [
+            "EMS_ORGANIZATIONAL_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_064",
+          "control_id": "EMS-CTRL-064",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_064",
+          "evidence_source_classes": [
+            "EMS_SERVICE_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_065",
+          "control_id": "EMS-CTRL-065",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_065",
+          "evidence_source_classes": [
+            "EMS_ORGANIZATIONAL_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_066",
+          "control_id": "EMS-CTRL-066",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_066",
+          "evidence_source_classes": [
+            "EMS_ORGANIZATIONAL_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_067",
+          "control_id": "EMS-CTRL-067",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_067",
+          "evidence_source_classes": [
+            "EMS_EMS_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_068",
+          "control_id": "EMS-CTRL-068",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_068",
+          "evidence_source_classes": [
+            "EMS_EMS_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_069",
+          "control_id": "EMS-CTRL-069",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_069",
+          "evidence_source_classes": [
+            "EMS_EMS_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_070",
+          "control_id": "EMS-CTRL-070",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_070",
+          "evidence_source_classes": [
+            "EMS_EMS_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_071",
+          "control_id": "EMS-CTRL-071",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_071",
+          "evidence_source_classes": [
+            "EMS_EMS_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_072",
+          "control_id": "EMS-CTRL-072",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_072",
+          "evidence_source_classes": [
+            "EMS_EMS_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_073",
+          "control_id": "EMS-CTRL-073",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_073",
+          "evidence_source_classes": [
+            "EMS_ORGANIZATIONAL_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_074",
+          "control_id": "EMS-CTRL-074",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_074",
+          "evidence_source_classes": [
+            "EMS_ORGANIZATIONAL_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_075",
+          "control_id": "EMS-CTRL-075",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_075",
+          "evidence_source_classes": [
+            "EMS_EMS_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_076",
+          "control_id": "EMS-CTRL-076",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_076",
+          "evidence_source_classes": [
+            "EMS_EMS_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_077",
+          "control_id": "EMS-CTRL-077",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_077",
+          "evidence_source_classes": [
+            "EMS_ORGANIZATIONAL_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_078",
+          "control_id": "EMS-CTRL-078",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_078",
+          "evidence_source_classes": [
+            "EMS_ORGANIZATIONAL_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_079",
+          "control_id": "EMS-CTRL-079",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_079",
+          "evidence_source_classes": [
+            "EMS_REPOSITORY_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        },
+        {
+          "collector_id": "hayes.collector.ems_ctrl_080",
+          "control_id": "EMS-CTRL-080",
+          "evaluator_id": "hayes.evaluator.ems_ctrl_080",
+          "evidence_source_classes": [
+            "EMS_EMS_EVIDENCE"
+          ],
+          "human_review_triggers": [],
+          "when_authority_absent": "UNSUPPORTED"
+        }
+      ],
+      "controls_sha256": "67c1e7bc98643484aefaf0f12c0d2d40a55774d7d0064eb6b452aa82e2ad33d2",
+      "empty_candidate_note": null,
+      "evidence_source_classes": [
+        "EMS_APPLICATION_EVIDENCE",
+        "EMS_EMS_EVIDENCE",
+        "EMS_ORGANIZATIONAL_EVIDENCE",
+        "EMS_PLATFORM_EVIDENCE",
+        "EMS_REPOSITORY_EVIDENCE",
+        "EMS_SERVICE_EVIDENCE"
+      ],
+      "excluded": [
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-001"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-002"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-003"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-004"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-005"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-006"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-008"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-016"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-055"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-056"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-057"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-058"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-059"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-060"
+        }
+      ],
+      "member_count": 66,
+      "members": [
+        "EMS-CTRL-007",
+        "EMS-CTRL-009",
+        "EMS-CTRL-010",
+        "EMS-CTRL-011",
+        "EMS-CTRL-012",
+        "EMS-CTRL-013",
+        "EMS-CTRL-014",
+        "EMS-CTRL-015",
+        "EMS-CTRL-017",
+        "EMS-CTRL-018",
+        "EMS-CTRL-019",
+        "EMS-CTRL-020",
+        "EMS-CTRL-021",
+        "EMS-CTRL-022",
+        "EMS-CTRL-023",
+        "EMS-CTRL-024",
+        "EMS-CTRL-025",
+        "EMS-CTRL-026",
+        "EMS-CTRL-027",
+        "EMS-CTRL-028",
+        "EMS-CTRL-029",
+        "EMS-CTRL-030",
+        "EMS-CTRL-031",
+        "EMS-CTRL-032",
+        "EMS-CTRL-033",
+        "EMS-CTRL-034",
+        "EMS-CTRL-035",
+        "EMS-CTRL-036",
+        "EMS-CTRL-037",
+        "EMS-CTRL-038",
+        "EMS-CTRL-039",
+        "EMS-CTRL-040",
+        "EMS-CTRL-041",
+        "EMS-CTRL-042",
+        "EMS-CTRL-043",
+        "EMS-CTRL-044",
+        "EMS-CTRL-045",
+        "EMS-CTRL-046",
+        "EMS-CTRL-047",
+        "EMS-CTRL-048",
+        "EMS-CTRL-049",
+        "EMS-CTRL-050",
+        "EMS-CTRL-051",
+        "EMS-CTRL-052",
+        "EMS-CTRL-053",
+        "EMS-CTRL-054",
+        "EMS-CTRL-061",
+        "EMS-CTRL-062",
+        "EMS-CTRL-063",
+        "EMS-CTRL-064",
+        "EMS-CTRL-065",
+        "EMS-CTRL-066",
+        "EMS-CTRL-067",
+        "EMS-CTRL-068",
+        "EMS-CTRL-069",
+        "EMS-CTRL-070",
+        "EMS-CTRL-071",
+        "EMS-CTRL-072",
+        "EMS-CTRL-073",
+        "EMS-CTRL-074",
+        "EMS-CTRL-075",
+        "EMS-CTRL-076",
+        "EMS-CTRL-077",
+        "EMS-CTRL-078",
+        "EMS-CTRL-079",
+        "EMS-CTRL-080"
+      ],
+      "text": "every FAILED condition is condition 5, and every NOT_DEMONSTRATED condition has exactly one owner"
+    },
+    "R4": {
+      "controls": [],
+      "controls_sha256": null,
+      "empty_candidate_note": "This rule admits no control at the pin. No schema-valid profile can exist for it, because the profile schema requires controls to be non-empty (minItems: 1), and no control is padded in to satisfy it (D23-09).",
+      "evidence_source_classes": [],
+      "excluded": [
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-001"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-002"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-003"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-004"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-005"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-006"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-007"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-008"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-009"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-010"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-011"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-012"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-013"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-014"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-015"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-016"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-017"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-018"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-019"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-020"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-021"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-022"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-023"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-024"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-025"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-026"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-027"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-028"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-029"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-030"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-031"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-032"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-033"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-034"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-035"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-036"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-037"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-038"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-039"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-040"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-041"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-042"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-043"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-044"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-045"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-046"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-047"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-048"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-049"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-050"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-051"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-052"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-053"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-054"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-055"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-056"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-057"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-058"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-059"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 3 FAILED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-060"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-061"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-062"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-063"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-064"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-065"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-066"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-067"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-068"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-069"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-070"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-071"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-072"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-073"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-074"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-075"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-076"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-077"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-078"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 NOT_DEMONSTRATED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-079"
+        },
+        {
+          "blocking": "2 NOT_DEMONSTRATED EMS_AUTHORITY; 4 NOT_DEMONSTRATED HAYES_BUILD; 5 FAILED HAYES_BUILD; 6 NOT_DEMONSTRATED TARGET_GATE; 7 NOT_DEMONSTRATED HAYES_BUILD; 8 NOT_DEMONSTRATED HAYES_BUILD; 9 NOT_DEMONSTRATED HAYES_BUILD; 10 NOT_DEMONSTRATED HAYES_BUILD",
+          "control_id": "EMS-CTRL-080"
+        }
+      ],
+      "member_count": 0,
+      "members": [],
+      "text": "no NOT_DEMONSTRATED or FAILED condition is owned by EMS_AUTHORITY"
+    }
+  },
+  "when_authority_absent_default": "UNSUPPORTED"
+}

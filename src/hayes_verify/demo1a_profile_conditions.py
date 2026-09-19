@@ -952,3 +952,137 @@ CAPABILITY_CONTROL_GATES: Final[tuple[tuple[str, str], ...]] = (
     ),
     ("profile_controls_digest", "test_the_controls_digest_moves_when_any_ruled_field_moves"),
 )
+
+
+# ---------------------------------------------------------------------------------------------
+# The candidate record (D23-08..D23-11, D23-20; plan 23-03)
+# ---------------------------------------------------------------------------------------------
+
+CANDIDATE_RECORD_KIND: Final[str] = "DEMO1A_PROFILE_CANDIDATE"
+_CONDITION_MAP_RECORD_KIND: Final[str] = "DEMO1A_PROFILE_CONDITION_MAP"
+
+_NOT_A_PROFILE: Final[str] = (
+    "This is a candidate record under D23-10: it carries no approval, it is not a "
+    "supported-control profile, and nothing may consume it as one."
+)
+_CONTROL_VERSION_NOTE: Final[str] = (
+    "control_version is omitted from every candidate control and from every controls digest; "
+    "EMS supplies no per-control version, and the field is filled only as the developer rules "
+    "at item V1 (D23-11)."
+)
+_DIGEST_RULE: Final[str] = (
+    "controls_sha256 is the sha256 of the canonical JSON (sort_keys=True, indent 2, one "
+    "trailing newline) of {\"controls\": [...]} over the rule's candidate controls in control-id "
+    "order with every control_version removed (profile_controls_digest)."
+)
+_SLUG_RULE: Final[str] = (
+    "the control id lower-cased with each '-' replaced by '_' (EMS-CTRL-009 gives ems_ctrl_009)"
+)
+_EMPTY_CANDIDATE_NOTE: Final[str] = (
+    "This rule admits no control at the pin. No schema-valid profile can exist for it, because "
+    "the profile schema requires controls to be non-empty (minItems: 1), and no control is "
+    "padded in to satisfy it (D23-09)."
+)
+
+
+def _require_condition_map(map_record: Mapping) -> None:
+    if not isinstance(map_record, Mapping) or (
+        map_record.get("record_kind") != _CONDITION_MAP_RECORD_KIND
+    ):
+        raise ProfileConditionError("not a DEMO1A_PROFILE_CONDITION_MAP record")
+
+
+def _classification_inputs(facts: Mapping) -> list[str]:
+    """The distinct classification input names the archive authority lists, in first-seen
+    order."""
+    names: list[str] = []
+    for group in facts.get("archive_classification_prerequisites") or []:
+        for name in group:
+            if name not in names:
+                names.append(name)
+    return names
+
+
+def applicability_statement(map_record: Mapping) -> str:
+    """The D22-07 fact in full, built at run time from the map's rows and `ems_facts`: how many
+    controls have condition 2 NOT_DEMONSTRATED, the resolver codes read from the cells, and the
+    Hayes-side contract half (the classification inputs the C1 target contract cannot carry)."""
+    _require_condition_map(map_record)
+    rows = map_record["rows"]
+    cells = [row["conditions"]["2"] for row in rows]
+    unresolved = [cell for cell in cells if cell["status"] == d0.NOT_DEMONSTRATED]
+    codes = Counter(code for cell in unresolved for code in cell["reason_codes"])
+    code_text = ", ".join(f"{code} x{codes[code]}" for code in sorted(codes)) or "none"
+    names = _classification_inputs(map_record["ems_facts"])
+    if unresolved and set(codes) == {resolution.EMS_NOT_APPLICABLE_RULE_ABSENT}:
+        rule_clause = "EMS carries no applicability rule at the pin for any of them."
+    else:
+        rule_clause = "The resolver codes above say why each of them is unresolved."
+    return (
+        f"{len(unresolved)} of {len(rows)} controls have condition 2 NOT_DEMONSTRATED at EMS "
+        f"commit {map_record['ems_commit']}; the resolver codes read from the map's cells are "
+        f"{code_text}. {rule_clause} Resolving applicability would also need the "
+        f"{len(names)} classification inputs the EMS archive authority names "
+        f"({', '.join(names)}), and the C1-approved target contract cannot carry them "
+        "(additionalProperties: false). That second half is a Hayes-side contract fact, not an "
+        "EMS ask; it is recorded here and not re-opened (D22-07, D23-20)."
+    )
+
+
+def _blocking_text(entry: Mapping) -> str:
+    return "; ".join(
+        f"{item['condition']} {item['status']} {item['owner']}"
+        for item in entry["blocking_conditions"]
+    )
+
+
+def _candidate_rule(rows: Sequence[Mapping], rule: str) -> dict:
+    members = list(candidate_control_ids(rows, rule=rule))
+    controls = candidate_controls(rows, rule=rule)
+    return {
+        "text": MEMBERSHIP_RULE_TEXT[rule],
+        "member_count": len(members),
+        "members": members,
+        "controls": controls,
+        "controls_sha256": profile_controls_digest(controls) if controls else None,
+        "evidence_source_classes": sorted(
+            {token for control in controls for token in control["evidence_source_classes"]}
+        ),
+        "excluded": [
+            {"control_id": entry["control_id"], "blocking": _blocking_text(entry)}
+            for entry in excluded_controls(rows, rule=rule)
+        ],
+        "empty_candidate_note": None if controls else _EMPTY_CANDIDATE_NOTE,
+    }
+
+
+def candidate_record(map_record: Mapping) -> dict:
+    """The candidate record over all six pre-registered rules (D23-08..D23-10): a record, never a
+    profile -- no `approval`, no `control_version`. Pure over the committed map record."""
+    _require_condition_map(map_record)
+    rows = map_record["rows"]
+    return {
+        "record_kind": CANDIDATE_RECORD_KIND,
+        "not_a_profile": _NOT_A_PROFILE,
+        "ems_commit": map_record["ems_commit"],
+        "hayes_commit": map_record["hayes_commit"],
+        "condition_map_sha256": contracts.document_sha256(dict(map_record)),
+        "applicability_statement": applicability_statement(map_record),
+        "evidence_source_class_vocabulary": sorted(
+            (
+                {"ems_evidence_authority": text, "token": token}
+                for text, token in EVIDENCE_SOURCE_CLASS_BY_EMS_TEXT.items()
+            ),
+            key=lambda item: item["token"],
+        ),
+        "binding_ids": {
+            "collector_id_prefix": COLLECTOR_ID_PREFIX,
+            "evaluator_id_prefix": EVALUATOR_ID_PREFIX,
+            "slug_rule": _SLUG_RULE,
+        },
+        "when_authority_absent_default": WHEN_AUTHORITY_ABSENT_DEFAULT,
+        "human_review_triggers_default": [],
+        "control_version_note": _CONTROL_VERSION_NOTE,
+        "digest_rule": _DIGEST_RULE,
+        "rules": {rule: _candidate_rule(rows, rule) for rule in MEMBERSHIP_RULES},
+    }

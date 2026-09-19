@@ -905,3 +905,148 @@ stub. Each neutralisation failed on its real half, as in `assert None ==
 'EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED'` for the declared-field neutralisation. Without any
 plugin, the seven new legs and the existing load-bearing legs pass together:
 `23 passed, 139 deselected in 19.75s` (`-k "load_bearing or labelled_hypothetical"`).
+
+## 22-07 Task 1 -- WR-03, WR-04 and WR-05 reproduced through real throwaway repositories
+
+**RED run (2026-09-18), against the committed module at `e7009398ab`.** The seventeen new items
+of the 22-07 section, with the two new helpers `_throwaway_repository_with_registry_entry` and
+`_throwaway_repository_with_missing_registry_tree`, were written first and run before any edit to
+`src/hayes_verify/demo1a_applicability_resolution.py`. Every item references only attributes the
+committed module already declares. Every missing object id is synthetic, and every object was
+built inside a throwaway repository under the test's own `tmp_path` through `_throwaway_git`.
+
+```
+./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    tests/test_demo1a_applicability_resolution.py -k "malformed_target_classification_raises or \
+    pure_walk_treats_a_non_string or deeply_nested_registry or \
+    git_read_failure_after_the_precondition or non_regular_tree_entry or executable_regular_file"
+```
+
+Summary line, verbatim: `16 failed, 1 passed, 162 deselected in 12.13s` (`EXIT=1`). Pre-registered
+as `16 failed, 1 passed`; measured equal. The one pass is
+`test_an_executable_regular_file_at_the_authority_path_is_admitted`, the `100755` control, which
+is not a finding.
+
+**WR-03, the raw `TypeError`.** `test_a_malformed_target_classification_raises_the_precondition_error[list_value]`,
+the orchestrator's reproduction, and `test_the_pure_walk_treats_a_non_string_fact_as_unknown[list_value]`:
+
+```
+>           if actual_state not in _KNOWN_CLASSIFICATION_STATES:
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           TypeError: unhashable type: 'list'
+```
+
+The two `mapping_value` items raised `TypeError: unhashable type: 'dict'` at the same line. The
+other six malformed targets returned a record instead of raising. `integer_value`, `null_value`,
+`out_of_vocabulary_state`, `whole_target_a_list` and `whole_target_a_string` each gave:
+
+```
+E       Failed: resolve_control_applicability returned ('TARGET_CLASSIFICATION_UNKNOWN', 'APPLICABILITY_UNRESOLVED', 1) instead of raising
+```
+
+and `non_string_key` gave:
+
+```
+E       Failed: resolve_control_applicability returned ('RESOLVED_NOT_APPLICABLE', 'NOT_APPLICABLE', 1) instead of raising
+```
+
+**WR-03, the raw `RecursionError`.** Both `test_a_deeply_nested_registry_document_refuses_as_unreadable`
+items, depths 5000 and 100000:
+
+```
+>           obj, end = self.scan_once(s, idx)
+                       ^^^^^^^^^^^^^^^^^^^^^^
+E           RecursionError: maximum recursion depth exceeded while decoding a JSON array from a unicode string
+```
+
+**WR-04, the raw `GitReadError`.** `test_a_git_read_failure_after_the_precondition_raises_rather_than_refusing[blob_object_missing]`,
+the orchestrator's reproduction:
+
+```
+E           hayes_verify.demo1a_git_reader.GitReadError: cat-file blob deadbeefdeadbeefdeadbeefdeadbeefdeadbeef failed
+```
+
+**WR-04, the source-refused record for the missing subtree.** `[subtree_object_missing]`:
+
+```
+E       Failed: resolve_control_applicability returned ('EMS_SOURCE_REFUSED_AS_AUTHORITY', 'APPLICABILITY_UNRESOLVED', 0) instead of raising
+```
+
+**WR-05, `RESOLVED_NOT_APPLICABLE` for the symlink.** `test_a_non_regular_tree_entry_at_the_authority_path_is_refused_as_authority[symlink_120000]`,
+the orchestrator's reproduction:
+
+```
+E       AssertionError: assert ('RESOLVED_NO...PPLICABLE', 1) == ('EMS_SOURCE_...NRESOLVED', 0)
+E         
+E         At index 0 diff: 'RESOLVED_NOT_APPLICABLE' != 'EMS_SOURCE_REFUSED_AS_AUTHORITY'
+```
+
+`[gitlink_160000]` raised the raw
+`hayes_verify.demo1a_git_reader.GitReadError: cat-file blob c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00 failed`.
+
+Every one of the sixteen failed on a wrong *answer* or a raw exception, not on a wrong reason: no
+item needed a new module attribute to fail. After the module change the whole file read
+`179 passed in 133.19s (0:02:13)`, committed at `9159fc6576`.
+
+## 22-07 Task 2 -- six load-bearing legs
+
+**RED runs (2026-09-18), against the committed module at `9159fc6576`.** Twelve scratch pytest
+plugins were generated into the session scratchpad, never into the repository, following the
+22-05 and 22-06 Task 2 precedent. Each one rebinds a single module attribute at load time. No
+committed file was edited to observe them, and no hand-revert was needed. Each stub plugin rebinds
+the entry point its leg exercises to an input-ignoring function. For five legs that is
+`resolve_control_applicability`; for the pure-walk leg it is `applicability_refusal`. The stub
+returns, or raises, exactly what the real module gives for that leg's input. Each neutralise plugin
+rebinds the leg's attribute to its neutralised form. `_target_classification_well_formed`,
+`_regular_file_entry` always pass. `_source_read_failed` always reports false. `_target_fact_known`
+is restored to the bare set-membership test. `_DOCUMENT_PARSE_FAILURES` is narrowed to
+`(UnicodeDecodeError, json.JSONDecodeError)`. `_read_source_bytes` is replaced by the reader's
+unwrapped `read_blob_bytes`.
+
+```
+PYTHONPATH=<scratchpad> ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    -p <plugin> tests/test_demo1a_applicability_resolution.py -k <leg>
+```
+
+| Leg | Plugin (mode) | Summary line, verbatim |
+|-----|---------------|------------------------|
+| `test_the_target_classification_precondition_is_load_bearing` | `g7_stub_target` (stub) | `1 failed, 184 deselected in 2.44s` |
+| `test_the_target_classification_precondition_is_load_bearing` | `g7_neutral_target` (neutralise) | `1 failed, 184 deselected in 0.86s` |
+| `test_the_pure_walk_fact_type_check_is_load_bearing` | `g7_stub_purewalk` (stub) | `1 failed, 184 deselected in 0.22s` |
+| `test_the_pure_walk_fact_type_check_is_load_bearing` | `g7_neutral_purewalk` (neutralise) | `1 failed, 184 deselected in 0.25s` |
+| `test_the_document_parse_catch_is_load_bearing` | `g7_stub_parse` (stub) | `1 failed, 184 deselected in 0.61s` |
+| `test_the_document_parse_catch_is_load_bearing` | `g7_neutral_parse` (neutralise) | `1 failed, 184 deselected in 1.66s` |
+| `test_the_read_failure_raise_is_load_bearing` | `g7_stub_readfail` (stub) | `1 failed, 184 deselected in 0.53s` |
+| `test_the_read_failure_raise_is_load_bearing` | `g7_neutral_readfail` (neutralise) | `1 failed, 184 deselected in 0.57s` |
+| `test_the_blob_read_wrap_is_load_bearing` | `g7_stub_blobwrap` (stub) | `1 failed, 184 deselected in 0.52s` |
+| `test_the_blob_read_wrap_is_load_bearing` | `g7_neutral_blobwrap` (neutralise) | `1 failed, 184 deselected in 1.67s` |
+| `test_the_regular_file_mode_check_is_load_bearing` | `g7_stub_mode` (stub) | `1 failed, 184 deselected in 0.55s` |
+| `test_the_regular_file_mode_check_is_load_bearing` | `g7_neutral_mode` (neutralise) | `1 failed, 184 deselected in 0.64s` |
+
+Twelve runs, twelve failures. Every run's own `EXIT=1` was recorded beside its output.
+
+**One failing assertion per mode, verbatim.** Stub mode, the mode-check leg. The stub passes the
+real half, and the neutralised half then sees the same refusal:
+
+```
+>       assert neutralised == (r.RESOLVED_NOT_APPLICABLE, r.NOT_APPLICABLE, 1)
+E       AssertionError: assert ('EMS_SOURCE_...NRESOLVED', 0) == ('RESOLVED_NO...PPLICABLE', 1)
+```
+
+Neutralise mode, the read-failure leg. The real half already gives the wrong answer, and the
+missing subtree does not raise:
+
+```
+>       with pytest.raises(r.ApplicabilityPreconditionError):
+E       Failed: DID NOT RAISE <class 'hayes_verify.demo1a_applicability_resolution.ApplicabilityPreconditionError'>
+```
+
+The other ten failed at the analogous point. Each stub reached the neutralised half and failed
+there. The stubs for the target, read-failure and blob-wrap legs raised
+`ApplicabilityPreconditionError: input-ignoring stub` where the neutralised module answers or
+raises `GitReadError`. The parse and pure-walk stubs failed as `DID NOT RAISE <class
+'RecursionError'>` and `DID NOT RAISE <class 'TypeError'>`. Each neutralisation failed on its real
+half. The parse neutralisation let `RecursionError` escape. The pure-walk neutralisation raised
+`TypeError: unhashable type: 'list'`. The blob-wrap neutralisation let `GitReadError: cat-file blob
+deadbeefdeadbeefdeadbeefdeadbeefdeadbeef failed` escape. The target neutralisation failed `DID NOT
+RAISE`. The mode neutralisation read `RESOLVED_NOT_APPLICABLE` for the symlink.

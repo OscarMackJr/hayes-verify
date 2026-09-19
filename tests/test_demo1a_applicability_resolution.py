@@ -3123,3 +3123,142 @@ def test_an_executable_regular_file_at_the_authority_path_is_admitted(tmp_path: 
         ems_commit=commit, ems_repository_root=repo, target_classification=dict(_SYN_WHEN)
     )
     assert _outcome_summary(swept) == [(_SYN_CONTROL_ID, r.RESOLVED_NOT_APPLICABLE, 1)]
+
+
+# Plan 22-07 Task 2: one load-bearing leg per new raise or refusal -- the real module's answer
+# first, then the named attribute neutralised in memory with `raising=True`, then the neutralised
+# module's answer. Where the wrong answer is an exception, `pytest.raises` names its exact class.
+# Each leg installs its stand-in into the module; none defines a stand-in it never installs.
+
+
+def _single_code(repo: Path, commit: str, *, target_classification: object) -> tuple:
+    """`(code, applicability, citation count)` of the single-control call for `_SYN_CONTROL_ID`."""
+    return _outcome_summary(
+        r.resolve_control_applicability(
+            _SYN_CONTROL_ID,
+            ems_commit=commit,
+            ems_repository_root=repo,
+            target_classification=target_classification,  # type: ignore[arg-type]
+        )
+    )
+
+
+def test_the_target_classification_precondition_is_load_bearing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """WR-03, T-22-68: over a resolving document and a target naming the out-of-vocabulary state
+    `"MAYBE"`, the real module raises `ApplicabilityPreconditionError`. With
+    `_target_classification_well_formed` neutralised to always pass, the same call gives the wrong
+    answer `TARGET_CLASSIFICATION_UNKNOWN` -- a malformed caller argument reported as though it
+    were EMS content refusing."""
+    repo, commit = _throwaway_applicability_repository(
+        tmp_path, controls=[_synthetic_control(when=_SYN_WHEN)]
+    )
+    target = {"production": "MAYBE", "internet_exposed": r.CLASSIFICATION_KNOWN_FALSE}
+    with pytest.raises(r.ApplicabilityPreconditionError):
+        _single_code(repo, commit, target_classification=dict(target))
+    monkeypatch.setattr(r, "_target_classification_well_formed", _always_passes, raising=True)
+    neutralised = _single_code(repo, commit, target_classification=dict(target))
+    assert neutralised == (r.TARGET_CLASSIFICATION_UNKNOWN, r.APPLICABILITY_UNRESOLVED, 1)
+
+
+def test_the_pure_walk_fact_type_check_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """WR-03, T-22-68: called directly with a list-valued `production` fact, the real
+    `applicability_refusal` returns `TARGET_CLASSIFICATION_UNKNOWN`. With `_target_fact_known`
+    restored to the bare set-membership test it replaced, the same call raises the unhashable-type
+    `TypeError` the review reproduced."""
+    entry = _synthetic_control(when=_SYN_WHEN)
+    document = _valid_document(controls=[entry])
+    target = {"production": ["KNOWN_FALSE"], "internet_exposed": "KNOWN_FALSE"}
+    real = r.applicability_refusal(
+        entry, document=document, target_classification=copy.deepcopy(target)
+    )
+    assert real == r.TARGET_CLASSIFICATION_UNKNOWN
+    monkeypatch.setattr(
+        r,
+        "_target_fact_known",
+        lambda state: state in r._KNOWN_CLASSIFICATION_STATES,
+        raising=True,
+    )
+    with pytest.raises(TypeError):
+        r.applicability_refusal(
+            entry, document=document, target_classification=copy.deepcopy(target)
+        )
+
+
+def test_the_document_parse_catch_is_load_bearing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """WR-03, T-22-69: over a registry blob of 5000 nested brackets, the real module refuses
+    `EMS_SOURCE_DOCUMENT_UNREADABLE` with one citation. With `_DOCUMENT_PARSE_FAILURES` narrowed to
+    the two exceptions the module caught before plan 22-07, the same call lets `RecursionError`
+    escape the resolver."""
+    repo, commit = _throwaway_repository_with_registry_blob(
+        tmp_path, name="nested-leg", content=b"[" * 5000 + b"]" * 5000
+    )
+    real = _single_code(repo, commit, target_classification=None)
+    assert real == (r.EMS_SOURCE_DOCUMENT_UNREADABLE, r.APPLICABILITY_UNRESOLVED, 1)
+    monkeypatch.setattr(
+        r,
+        "_DOCUMENT_PARSE_FAILURES",
+        (UnicodeDecodeError, json.JSONDecodeError),
+        raising=True,
+    )
+    with pytest.raises(RecursionError):
+        _single_code(repo, commit, target_classification=None)
+
+
+def test_the_read_failure_raise_is_load_bearing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """WR-04, T-22-70: over a root tree naming an absent `registry` subtree, the real module raises
+    `ApplicabilityPreconditionError`. With `_source_read_failed` neutralised to always report "not
+    a read failure", the same call gives the wrong answer: an uncited
+    `EMS_SOURCE_REFUSED_AS_AUTHORITY` record, indistinguishable from an absent path."""
+    repo, commit = _throwaway_repository_with_missing_registry_tree(
+        tmp_path, name="missing-subtree-leg", tree_id=_SYNTHETIC_MISSING_TREE
+    )
+    with pytest.raises(r.ApplicabilityPreconditionError):
+        _single_code(repo, commit, target_classification=dict(_SYN_WHEN))
+    monkeypatch.setattr(r, "_source_read_failed", lambda _source: False, raising=True)
+    neutralised = _single_code(repo, commit, target_classification=dict(_SYN_WHEN))
+    assert neutralised == (r.EMS_SOURCE_REFUSED_AS_AUTHORITY, r.APPLICABILITY_UNRESOLVED, 0)
+
+
+def test_the_blob_read_wrap_is_load_bearing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """WR-04, T-22-70: over an authority entry naming an absent blob, the real module raises
+    `ApplicabilityPreconditionError` chained to a `GitReadError`. With `_read_source_bytes` replaced
+    by the reader's unwrapped read, the same call lets the raw `GitReadError` escape -- the module's
+    behaviour before plan 22-07."""
+    repo, commit = _read_failure_repository(tmp_path, "blob_object_missing")
+    with pytest.raises(r.ApplicabilityPreconditionError) as excinfo:
+        _single_code(repo, commit, target_classification=dict(_SYN_WHEN))
+    assert isinstance(excinfo.value.__cause__, reader.GitReadError)
+    monkeypatch.setattr(
+        r,
+        "_read_source_bytes",
+        lambda blob, *, repository_root: reader.read_blob_bytes(
+            blob, repository_root=repository_root
+        ),
+        raising=True,
+    )
+    with pytest.raises(reader.GitReadError) as raw:
+        _single_code(repo, commit, target_classification=dict(_SYN_WHEN))
+    assert not isinstance(raw.value, r.ApplicabilityPreconditionError)
+
+
+def test_the_regular_file_mode_check_is_load_bearing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """WR-05, T-22-71: over a symlink at the authority path whose link-target bytes are a resolving
+    synthetic document, the real module refuses `EMS_SOURCE_REFUSED_AS_AUTHORITY` with no citation.
+    With `_regular_file_entry` neutralised to always pass, the same call gives the wrong answer
+    `RESOLVED_NOT_APPLICABLE`, read from bytes a checkout would not hold at that path."""
+    repo, commit = _non_regular_entry_repository(tmp_path, "symlink_120000")
+    real = _single_code(repo, commit, target_classification=dict(_SYN_WHEN))
+    assert real == (r.EMS_SOURCE_REFUSED_AS_AUTHORITY, r.APPLICABILITY_UNRESOLVED, 0)
+    monkeypatch.setattr(r, "_regular_file_entry", _always_passes, raising=True)
+    neutralised = _single_code(repo, commit, target_classification=dict(_SYN_WHEN))
+    assert neutralised == (r.RESOLVED_NOT_APPLICABLE, r.NOT_APPLICABLE, 1)

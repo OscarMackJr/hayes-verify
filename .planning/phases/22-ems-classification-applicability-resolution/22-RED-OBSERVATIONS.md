@@ -1436,3 +1436,216 @@ E   TypeError: unhashable type: 'list'
 The stand-in guard now scans 34 legs and reports none uninstalled: the plan's stand-in verify
 printed `(34, True, [])` and `EXIT=0`. Every neutralised form is a builtin, a lambda or
 `_always_passes`, so no leg defines a nested function.
+
+## 22-11 Task 1 -- GC-WR-01 reproduced by three mutants surviving the whole file, and GC-WR-04 and GC-WR-05 reproduced
+
+**GC-WR-01 reproduced first (2026-09-19 UTC), against the committed file and module at
+`1b872b326c`, before any test was written.** The reviewer's plugin `gc_mutant_plugin.py` was read
+from the session scratchpad unchanged. Each run installed one in-memory copy of
+`_not_applicable_authority_recognised` that omits one clause; no committed file was edited. The
+three runs were backgrounded and ran one at a time.
+
+```
+GC_MUTANT=<mutant> PYTHONPATH=<scratchpad> ./.venv/Scripts/python.exe -m pytest -q \
+    -p tests.aa4_suite_netblock -p gc_mutant_plugin tests/test_demo1a_applicability_resolution.py
+```
+
+| Mutant | Install line, verbatim | Summary line, verbatim |
+|--------|------------------------|------------------------|
+| `no_kind_check` | `[gc-mutant] installed no_kind_check over r._not_applicable_authority_recognised` | `273 passed in 200.57s (0:03:20)` |
+| `no_ref_check` | `[gc-mutant] installed no_ref_check over r._not_applicable_authority_recognised` | `273 passed in 199.01s (0:03:19)` |
+| `no_keyset_check` | `[gc-mutant] installed no_keyset_check over r._not_applicable_authority_recognised` | `273 passed in 196.74s (0:03:16)` |
+
+Pre-registered: `273 passed` under each mutant, each output carrying the install line. It matched.
+Every clause of the recogniser could be deleted with the whole file green.
+
+**RED (2026-09-19 UTC), against the committed module at `1b872b326c`.** The 17 new items of
+22-11-PLAN.md section B were appended to the test file and run with `-k` against the committed
+module. Every new module attribute was referenced only inside a test body, as a string passed to
+`_load_bearing_pair`, so collection did not error: 290 items collected.
+
+```
+./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    tests/test_demo1a_applicability_resolution.py \
+    -k "test_a_mapping_authority_outside_the_recognised_shape_refuses or
+        test_the_authority_kind_clause_is_load_bearing or
+        test_the_authority_ref_clause_is_load_bearing or
+        test_the_authority_key_set_clause_is_load_bearing or
+        test_the_authority_kind_control_is_gated_by_the_leg_that_reads_the_kind or
+        test_a_resolved_record_names_the_hayes_hypothetical_shapes_it_applied or
+        test_every_record_carries_exactly_the_seven_record_keys or
+        test_a_document_refusal_attributes_no_passthrough_to_a_shared_or_id_less_element"
+```
+
+**A first attempt is disclosed, not counted.** The first run of this command read
+`17 failed, 273 deselected in 23.12s`. All seven reproduction items failed at their sweep
+assertion, because the test compared the sweep's `_outcome_summary` -- a three-tuple
+`(control_id, code, citation count)` -- with a four-tuple that also carried the applicability:
+
+```
+E       AssertionError: assert [('SYN-CTRL-0...COGNISED', 1)] == [('SYN-CTRL-0...RESOLVED', 1)]
+E         At index 0 diff: ('SYN-CTRL-001', 'EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED', 1) != ('SYN-CTRL-001', 'EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED', 'APPLICABILITY_UNRESOLVED', 1)
+```
+
+The committed module's answer in that diff is the correct one. The defect was the test's own
+shape, and it would have failed against any module. The assertion was rewritten to compare
+`(control_id, _outcome_summary(record))` per record against `(_SYN_CONTROL_ID, expected)`, with no
+module edit and no change to any expected value. The RED below is the rerun.
+
+Summary line, verbatim: `10 failed, 7 passed, 273 deselected in 22.27s`. Pre-registered:
+`10 failed, 7 passed`. It matched.
+
+The seven passing items are the seven reproduction values of
+`test_a_mapping_authority_outside_the_recognised_shape_refuses`, because the committed recogniser
+is correct. The ten failing items, one assertion each, verbatim:
+
+- **GC-WR-04, both branches** (`test_a_resolved_record_names_the_hayes_hypothetical_shapes_it_applied[not_applicable]`
+  and `[applicable]`): the record carries no `HAYES_HYPOTHETICAL_` token.
+
+  ```
+  >       assert r.RECOGNISED_NOT_APPLICABLE_RULE_KIND in json.dumps(single), single
+  E       assert 'HAYES_HYPOTHETICAL_CLASSIFICATION_MATCH_V1' in '{"control_id": "SYN-CTRL-001", "applicability": "NOT_APPLICABLE", "code": "RESOLVED_NOT_APPLICABLE", "applicability_r...4c76763"}], "ems_unresolved_reason": "SYNTHETIC_FIXTURE_RESOLVING_LEG", "ems_required_non_repository_authority": null}'
+  ```
+- **GC-WR-04, the seven-key test** (`test_every_record_carries_exactly_the_seven_record_keys`):
+  all 96 records have six keys.
+
+  ```
+  >       assert wrong_keys == []
+  E         Left contains 96 more items, first extra item: ('EMS_SOURCE_REFUSED_AS_AUTHORITY', ['resolution_basis'])
+  ```
+- **GC-WR-05, all three semantics codes**
+  (`test_a_document_refusal_attributes_no_passthrough_to_a_shared_or_id_less_element[applicability_vocabulary]`,
+  `[not_applicable_semantics]`, `[classification_vocabulary]`): `SYN-FIRST` where `None` was
+  expected.
+
+  ```
+  >       assert [_passthrough(record) for record in swept[:4]] == [(None, None)] * 4
+  E         At index 0 diff: ('SYN-FIRST', 'EMS') != (None, None)
+  ```
+- **The binding test** (`test_the_authority_kind_control_is_gated_by_the_leg_that_reads_the_kind`):
+  the pair still names the old gate. This is the binding check observed firing on the committed
+  binding.
+
+  ```
+  >       assert gate == "test_the_authority_kind_clause_is_load_bearing"
+  E         - test_the_authority_kind_clause_is_load_bearing
+  E         + test_an_unrecognised_not_applicable_authority_refuses
+  ```
+- **The three clause legs** (`test_the_authority_kind_clause_is_load_bearing`,
+  `test_the_authority_ref_clause_is_load_bearing`, `test_the_authority_key_set_clause_is_load_bearing`)
+  failed in this RED only because their predicates did not exist yet: `raising=True` in
+  `_load_bearing_pair` raised
+  `AttributeError: <module 'hayes_verify.demo1a_applicability_resolution' ...> has no attribute '_authority_kind_recognised'`
+  (and `'_authority_ref_recognised'`, `'_authority_keys_recognised'`). That RED says nothing about
+  the clauses; their two failure modes are observed in the 22-11 Task 2 section.
+
+**The reproduction values under each mutant (2026-09-19 UTC)**, still against the committed
+module, with the same plugin and `-k test_a_mapping_authority_outside_the_recognised_shape_refuses`:
+
+| Mutant | Summary line, verbatim | Failing ids |
+|--------|------------------------|-------------|
+| `no_kind_check` | `2 failed, 5 passed, 283 deselected in 4.60s` | `wrong_kind`, `rule_kind_as_authority_kind` |
+| `no_ref_check` | `3 failed, 4 passed, 283 deselected in 5.36s` | `empty_ref`, `unstripped_ref`, `integer_ref` |
+| `no_keyset_check` | `1 failed, 6 passed, 283 deselected in 5.12s` | `extra_scope_key` |
+
+Pre-registered: `2 failed, 5 passed`, `3 failed, 4 passed` and `1 failed, 6 passed`, with the ids by
+the objective's table. It matched. Each output carried its install line. Under `no_kind_check`,
+`wrong_kind` resolved:
+
+```
+E       AssertionError: assert ('RESOLVED_NO...PPLICABLE', 1) == ('EMS_NOT_APP...NRESOLVED', 1)
+E         At index 0 diff: 'RESOLVED_NOT_APPLICABLE' != 'EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED'
+```
+
+`kind_only` failed under none of the three, as the table derives: only deleting two clauses
+together lets it through. It stays as a refusal regression value.
+
+**The correction to T-22-59.** T-22-59's Mitigation Plan cell in `22-06-PLAN.md`, and the
+`CAPABILITY_CONTROL_GATES` binding, named `test_an_unrecognised_not_applicable_authority_refuses`
+as the enforcing check for `RECOGNISED_NOT_APPLICABLE_AUTHORITY_KIND`. That test never compared
+the kind: all twenty-six of its values fail `isinstance(authority, dict)` or the key-set test
+before the kind or the ref is read, and the three whole-file runs above are the measurement. Under
+CLAUDE.md § Threat models that was a named gate that did not enforce what was claimed for it.
+T-22-101 in `22-11-PLAN.md` supersedes that cell's enforcement claim for the kind, ref and key-set
+clauses. `22-06-PLAN.md` is not edited: `git diff --quiet` over it printed `EXIT=0` after Task 1's
+commit `fd1c085eec`.
+
+## 22-11 Task 2 -- the five legs and the mutant matrix
+
+**Ten scratch-plugin runs (2026-09-19 UTC), against the module at `fd1c085eec`**, after the two
+Task 2 legs were appended to the test file and before they were committed. The ten plugins were
+written into the session scratchpad, never into the repository. Each rebinds one module attribute
+at load time, and each output carries the plugin's own `[r11-plugin]` line.
+
+- The **stub** plugins rebind the entry point the leg exercises to an input-ignoring function that
+  returns what the real module returns for the leg's input. For the three clause legs,
+  `applicability_refusal` returns the constant `r.EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED`. For
+  the basis leg, `resolve_control_applicability` returns a constant seven-key record carrying the
+  expected basis. For the attribution leg, `resolve_every_control` returns a constant two-record
+  tuple whose projection is the real one. Each leg's real assertion passes, and it fails at its
+  neutralised assertion.
+- The **neutralise** plugins rebind the leg's predicate at load: `_authority_kind_recognised`,
+  `_authority_ref_recognised` and `_authority_keys_recognised` to `lambda _authority: True`,
+  `_resolution_basis` to `lambda _entry: None`, and `_entry_attributable` to
+  `lambda _entry, _document: True`. Each leg fails at its real-answer assertion.
+
+```
+PYTHONPATH=<scratchpad> ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    -p <plugin> tests/test_demo1a_applicability_resolution.py -k <leg>
+```
+
+The same five legs with no plugin: `5 passed, 287 deselected in 2.34s`.
+
+| Leg | Plugin | Summary line, verbatim | Fails at |
+|-----|--------|------------------------|----------|
+| `test_the_authority_kind_clause_is_load_bearing` | `r11_stub_kind` | `1 failed, 291 deselected in 0.25s` | `assert neutralised is None` |
+| `test_the_authority_kind_clause_is_load_bearing` | `r11_neutral_kind` | `1 failed, 291 deselected in 0.34s` | `assert real == r.EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED` |
+| `test_the_authority_ref_clause_is_load_bearing` | `r11_stub_ref` | `1 failed, 291 deselected in 0.42s` | `assert neutralised is None` |
+| `test_the_authority_ref_clause_is_load_bearing` | `r11_neutral_ref` | `1 failed, 291 deselected in 0.24s` | `assert real == r.EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED` |
+| `test_the_authority_key_set_clause_is_load_bearing` | `r11_stub_keyset` | `1 failed, 291 deselected in 0.24s` | `assert neutralised is None` |
+| `test_the_authority_key_set_clause_is_load_bearing` | `r11_neutral_keyset` | `1 failed, 291 deselected in 0.24s` | `assert real == r.EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED` |
+| `test_the_resolution_basis_is_load_bearing` | `r11_stub_basis` | `1 failed, 291 deselected in 0.62s` | `assert neutralised["resolution_basis"] is None` |
+| `test_the_resolution_basis_is_load_bearing` | `r11_neutral_basis` | `1 failed, 291 deselected in 1.05s` | `assert real["resolution_basis"] == _expected_resolution_basis()` |
+| `test_the_entry_attributability_check_is_load_bearing` | `r11_stub_attribution` | `1 failed, 291 deselected in 0.56s` | the neutralised projection assertion |
+| `test_the_entry_attributability_check_is_load_bearing` | `r11_neutral_attribution` | `1 failed, 291 deselected in 0.65s` | the real projection assertion |
+
+Pre-registered: `1 failed` in every one of the ten runs. It matched: ten runs, ten failures.
+
+`test_the_entry_attributability_check_is_load_bearing` under `r11_neutral_attribution`, verbatim.
+With attribution decided without the element, the duplicates pass their declarations through:
+
+```
+>       assert _passthrough_projection(repo, commit) == [(_DUPLICATED_ID, None, None)] * 2
+E       AssertionError: assert [('SYN-1', 'S...RGANIZATION')] == [('SYN-1', No..., None, None)]
+E         At index 0 diff: ('SYN-1', 'SYN-FIRST', 'EMS') != ('SYN-1', None, None)
+```
+
+`test_the_resolution_basis_is_load_bearing` under `r11_neutral_basis`, verbatim:
+
+```
+>       assert real["resolution_basis"] == _expected_resolution_basis()
+E       AssertionError: assert None == {'authority_kind': 'HAYES_HYPOTHETICAL_NOT_APPLICABLE_AUTHORITY_V1', 'authority_ref': 'SYN-AUTHORITY-001', 'rule_kind': 'HAYES_HYPOTHETICAL_CLASSIFICATION_MATCH_V1'}
+```
+
+**The binding test observed firing.** Its firing on the committed old gate is the 22-11 Task 1
+RED above: `- test_the_authority_kind_clause_is_load_bearing` /
+`+ test_an_unrecognised_not_applicable_authority_refuses`.
+
+**The whole-file mutant matrix (2026-09-19 UTC), 292 items**, with the reviewer's
+`gc_mutant_plugin.py`, backgrounded and one run at a time, as in Task 1:
+
+| Mutant | Install line present | Summary line, verbatim | Failing items, and the assertion each fails at |
+|--------|----------------------|------------------------|-----------------------------------------------|
+| `no_kind_check` | yes | `5 failed, 287 passed in 208.67s (0:03:28)` | `[wrong_kind]`, `[rule_kind_as_authority_kind]`; the kind leg at `assert real == ...`; the ref and key-set legs at `assert neutralised is None` |
+| `no_ref_check` | yes | `6 failed, 286 passed in 206.65s (0:03:26)` | `[empty_ref]`, `[unstripped_ref]`, `[integer_ref]`; the ref leg at `assert real == ...`; the kind and key-set legs at `assert neutralised is None` |
+| `no_keyset_check` | yes | `4 failed, 288 passed in 211.95s (0:03:31)` | `[extra_scope_key]`; the key-set leg at `assert real == ...`; the kind and ref legs at `assert neutralised is None` |
+
+The bracketed ids are items of `test_a_mapping_authority_outside_the_recognised_shape_refuses`.
+Pre-registered: `5 failed, 287 passed`, `6 failed, 286 passed` and `4 failed, 288 passed`, failing
+exactly as the objective derives. It matched. Every other item passed under each mutant, including
+22-10's items, the provenance and attribution items and the binding test.
+
+The stand-in guard scans 39 legs and reports none uninstalled: the closure audit printed
+`(24, [], 39, [])` and `EXIT=0`. Every neutralised form in the two new legs is a lambda, and the
+sweep projection is the module-level helper `_passthrough_projection`, so no leg defines a nested
+function.

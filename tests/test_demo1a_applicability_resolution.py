@@ -4868,3 +4868,70 @@ def test_a_document_refusal_attributes_no_passthrough_to_a_shared_or_id_less_ele
     )
     assert other == swept[4]
     assert _passthrough(other) == ("SYN-OTHER", "PLATFORM")
+
+
+# Plan 22-11 Task 2: the provenance and attribution legs. Each computes the real module's answer
+# first, then installs the neutralised check into the module with `raising=True` and asserts the
+# wrong answer. Every neutralised form is a lambda, so no leg defines a nested stand-in.
+
+
+def _passthrough_projection(repo: Path, commit: str) -> list[tuple[object, ...]]:
+    """The sweep under the matching target, projected to `(control_id, ems_unresolved_reason,
+    ems_required_non_repository_authority)`."""
+    return [
+        (record["control_id"], *_passthrough(record))
+        for record in r.resolve_every_control(
+            ems_commit=commit, ems_repository_root=repo, target_classification=dict(_SYN_WHEN)
+        )
+    ]
+
+
+def test_the_resolution_basis_is_load_bearing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """GC-WR-04, T-22-102: the real module's resolving record names the Hayes-declared hypothetical
+    shapes in `resolution_basis`. With `_resolution_basis` neutralised to return `None` -- the
+    module's behaviour before plan 22-11, a resolved record pointing only at EMS -- the same call
+    gives the wrong answer: `resolution_basis` `None` and no `HAYES_HYPOTHETICAL_` anywhere in
+    it."""
+    repo, commit = _throwaway_applicability_repository(
+        tmp_path, controls=[_synthetic_control(when=_SYN_WHEN)]
+    )
+    real = r.resolve_control_applicability(
+        _SYN_CONTROL_ID,
+        ems_commit=commit,
+        ems_repository_root=repo,
+        target_classification=dict(_SYN_WHEN),
+    )
+    assert real["resolution_basis"] == _expected_resolution_basis()
+    assert "HAYES_HYPOTHETICAL_" in json.dumps(real["resolution_basis"])
+    monkeypatch.setattr(r, "_resolution_basis", lambda _entry: None, raising=True)
+    neutralised = r.resolve_control_applicability(
+        _SYN_CONTROL_ID,
+        ems_commit=commit,
+        ems_repository_root=repo,
+        target_classification=dict(_SYN_WHEN),
+    )
+    assert neutralised["resolution_basis"] is None
+    assert "HAYES_HYPOTHETICAL_" not in json.dumps(neutralised["resolution_basis"])
+
+
+def test_the_entry_attributability_check_is_load_bearing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """GC-WR-05, T-22-104: under the unrecognised applicability vocabulary, the real module's sweep
+    passes nothing through from the two elements sharing `_DUPLICATED_ID`. With
+    `_entry_attributable` neutralised to always pass -- attribution decided by the code alone, as
+    before plan 22-11 -- the same sweep gives the wrong answer: each duplicate carries its own
+    `SYN-FIRST`/`EMS` and `SYN-SECOND`/`ORGANIZATION`, declarations no identified control made."""
+    repo, commit = _throwaway_applicability_repository(
+        tmp_path,
+        controls=_gc_wr05_controls()[:2],
+        document_overrides={"applicability_vocabulary": list(_UNRECOGNISED_VOCABULARY)},
+    )
+    assert _passthrough_projection(repo, commit) == [(_DUPLICATED_ID, None, None)] * 2
+    monkeypatch.setattr(r, "_entry_attributable", lambda _entry, _document: True, raising=True)
+    assert _passthrough_projection(repo, commit) == [
+        (_DUPLICATED_ID, "SYN-FIRST", "EMS"),
+        (_DUPLICATED_ID, "SYN-SECOND", "ORGANIZATION"),
+    ]

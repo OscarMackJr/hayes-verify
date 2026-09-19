@@ -38,7 +38,9 @@ this module's own rule-interpretation branch -- never interpreted by convention.
 (22-REVIEW.md CR-02) that sentence is enforced: a recognised rule carries exactly the keys
 `rule_kind` and `when`, and
 `tests/test_demo1a_applicability_resolution.py::test_an_unrecognised_rule_shape_refuses_rather_
-than_guessing` holds seven extra-key variants to the refusal.
+than_guessing` holds seven extra-key variants to the refusal. Since plan 22-10
+(22-REVIEW-GAPCLOSURE.md GC-CR-01) that exact-key-set guarantee holds against a repeated member
+name too, because the reader refuses any document repeating one before a key set is compared.
 
 **`RECOGNISED_NOT_APPLICABLE_AUTHORITY_KIND` names a Hayes-declared hypothetical shape too, not an
 EMS one** (plan 22-06, 22-REVIEW.md CR-01). Every one of the 80 real entries carries a `null`
@@ -134,7 +136,9 @@ RECOGNISED_NOT_APPLICABLE_AUTHORITY_KIND: Final[str] = (
 )
 
 # The exact key sets of the two Hayes-declared hypothetical shapes (plan 22-06, CR-01 and CR-02):
-# a key outside either set is never silently dropped; it makes the whole value unrecognised.
+# a key outside either set is never silently dropped; it makes the whole value unrecognised. A key
+# given twice is never silently dropped either: `_parse_document` refuses any object repeating a
+# member name, so a last-wins read can never pass one of these sets (plan 22-10, GC-CR-01).
 _RECOGNISED_RULE_KEYS: Final[frozenset[str]] = frozenset({"rule_kind", "when"})
 _RECOGNISED_AUTHORITY_KEYS: Final[frozenset[str]] = frozenset({"authority_kind", "authority_ref"})
 
@@ -294,7 +298,40 @@ _REGULAR_FILE_MODES: Final[frozenset[str]] = frozenset({"100644", "100755"})
 # (plan 22-07, WR-03). `UnicodeDecodeError` and `json.JSONDecodeError` are both `ValueError`
 # subclasses, so this tuple still catches them; `RecursionError` is a nesting depth past the
 # parser's recursion limit. A module attribute, so a load-bearing leg can narrow it in memory.
+# `_NonInteroperableJsonError` (plan 22-10) is a `ValueError` subclass, so it is already caught.
 _DOCUMENT_PARSE_FAILURES: Final[tuple[type[Exception], ...]] = (ValueError, RecursionError)
+
+
+class _NonInteroperableJsonError(ValueError):
+    """The authority bytes parse only under a lenient reader (plan 22-10, 22-REVIEW-GAPCLOSURE.md
+    GC-CR-01 and round-1 IN-02): an object repeats a member name, or the text carries `NaN`,
+    `Infinity` or `-Infinity`. A strict reader and a lenient one would read different documents,
+    so the bytes have no single reading. Private; caught by `_DOCUMENT_PARSE_FAILURES`."""
+
+
+def _refuse_duplicate_members(pairs: list[tuple[str, object]]) -> dict:
+    """`json.loads`'s `object_pairs_hook` (plan 22-10, GC-CR-01): the object's members as a `dict`,
+    raising `_NonInteroperableJsonError` naming the member the first time a name repeats. Called
+    for every object at every depth, so no repetition anywhere is read last-wins."""
+    document: dict = {}
+    for name, value in pairs:
+        if name in document:
+            raise _NonInteroperableJsonError(f"member {name!r} is repeated in one object")
+        document[name] = value
+    return document
+
+
+def _refuse_non_standard_constant(name: str) -> object:
+    """`json.loads`'s `parse_constant` (plan 22-10, round-1 IN-02's second half, under GC-CR-01):
+    always raises `_NonInteroperableJsonError` naming the token, because RFC 8259 JSON has no
+    `NaN`, `Infinity` or `-Infinity`."""
+    raise _NonInteroperableJsonError(f"non-standard JSON constant {name!r}")
+
+
+# What `_parse_document` returns for bytes that are not a readable document (plan 22-10,
+# GC-IN-01). A private sentinel, never `None`: the bytes `null` parse to `None`, which is an
+# ordinary non-mapping document, read and refused exactly as `{}` and `42` are.
+_UNREADABLE_DOCUMENT: Final[object] = object()
 
 
 class ApplicabilityPreconditionError(ValueError):
@@ -713,10 +750,12 @@ def applicability_refusal(
 
 
 def _document_readable(document: object) -> bool:
-    """The document parsed: anything but `None`, which `_parse_document` returns for a blob that
-    could not be decoded or parsed (plan 22-08, WR-06 -- factored out of `_document_refusal` so a
-    load-bearing leg can neutralise the check in the module itself)."""
-    return document is not None
+    """The document parsed: anything but the private `_UNREADABLE_DOCUMENT` sentinel, which
+    `_parse_document` returns for a blob that could not be decoded or parsed, or that parses only
+    under a lenient reader (plan 22-08, WR-06 -- factored out of `_document_refusal` so a
+    load-bearing leg can neutralise the check in the module itself). Tested by identity with that
+    sentinel since plan 22-10 (GC-IN-01): a parsed `None`, from the bytes `null`, is readable."""
+    return document is not _UNREADABLE_DOCUMENT
 
 
 def _control_entry_present(entry: object) -> bool:
@@ -880,7 +919,8 @@ def resolve_control_applicability(
     argument does not resolve is told so.
 
     The precedence walk from `EMS_SOURCE_DOCUMENT_UNREADABLE` onward is `applicability_refusal`
-    (D22-04): a document that failed to decode or parse refuses `EMS_SOURCE_DOCUMENT_UNREADABLE`;
+    (D22-04): a document that failed to decode or parse, or repeats a member name, or carries a
+    non-standard constant, refuses `EMS_SOURCE_DOCUMENT_UNREADABLE` (plan 22-10, GC-CR-01);
     a document whose own declared semantics blocks are not the ones this module was built against
     refuses with the first code `ems_semantics_problems` reports; a document with no matching
     control entry refuses `EMS_CONTROL_ENTRY_ABSENT`; an entry whose declared default is anything
@@ -1004,11 +1044,17 @@ def uncited_resolutions(records: Iterable[object]) -> tuple[object, ...]:
     built: it performs no git read. Since plan 22-05, `resolve_every_control` never returns an
     empty tuple (CR-05), so a consumer holding an empty sweep did not get it from this module.
 
-    A record whose `code` is in `SOURCE_UNREAD_CODES` was refused before its source was admitted,
-    so nothing was read. It correctly carries no citation and is never reported. Every other
-    record must carry at least one citation: a code in `SOURCE_READ_CODES`, and also a code this
-    module does not declare, which is treated as read and so fails closed. A non-mapping record is
-    reported too.
+    **The unread exemption requires both predicates (plan 22-10, 22-REVIEW-GAPCLOSURE.md GC-WR-02
+    and GC-WR-03).** A record is exempt only when `_code_is_source_unread` holds for its `code` --
+    a `str` in `SOURCE_UNREAD_CODES`, refused before its source was admitted, so nothing was read
+    -- and `_is_unresolved_applicability` holds for its `applicability`: exactly
+    `APPLICABILITY_UNRESOLVED`, the only shape `_source_refused_record` builds. Such a record
+    correctly carries no citation and is not reported. Every other record must carry at least one
+    citation: a code in `SOURCE_READ_CODES`, a code this module does not declare, and a code that
+    is not a `str` at all -- a list or a mapping is treated as read and reported, never a
+    `TypeError` aborting the audit. An unread code claiming `NOT_APPLICABLE`, `APPLICABLE`, `null`,
+    an out-of-vocabulary value or no applicability is reported too. A non-mapping record is
+    reported.
 
     **Every citation is inspected, not counted (plan 22-08, 22-REVIEW.md WR-02).** A read record is
     cited only when its citation field is a non-empty `list` and every element of it is
@@ -1025,13 +1071,21 @@ def uncited_resolutions(records: Iterable[object]) -> tuple[object, ...]:
     **This builds to D22-06's broader reading: cite whenever a source was actually read, whatever
     the terminal state.** The shipped package schema's `control_result` requires
     `applicability_rule_citations` to have `minItems: 1` only for a `NOT_APPLICABLE` outcome. This
-    rule is a strict superset of that one, so nothing already shipped is invalidated by it."""
+    rule is a strict superset of that one, so nothing already shipped is invalidated by it. Since
+    plan 22-10 (GC-WR-03) that claim holds: a zero-citation record claiming `NOT_APPLICABLE` is
+    reported whatever its code, because the exemption requires `APPLICABILITY_UNRESOLVED`.
+
+    **Left open (22-08's cited-unread-record observation).** A record carrying an unread code and
+    `APPLICABILITY_UNRESOLVED` together with citations is not reported: it is over-cited, not
+    uncited, so it is a different gate's question."""
     uncited: list[object] = []
     for record in records:
         if not isinstance(record, dict):
             uncited.append(record)
             continue
-        if record.get("code") in SOURCE_UNREAD_CODES:
+        if _code_is_source_unread(record.get("code")) and _is_unresolved_applicability(
+            record.get("applicability")
+        ):
             continue
         citations = record.get("applicability_rule_citations")
         if not isinstance(citations, list) or not citations:
@@ -1061,6 +1115,19 @@ def _citation_well_formed(citation: object) -> bool:
     )
 
 
+def _code_is_source_unread(code: object) -> bool:
+    """A record `code` names a refusal decided before the source was admitted: a `str` in
+    `SOURCE_UNREAD_CODES` (plan 22-10, GC-WR-02). Tested as a `str` before membership, so a list or
+    a mapping code is read as not unread rather than raising `TypeError: unhashable type`."""
+    return isinstance(code, str) and code in SOURCE_UNREAD_CODES
+
+
+def _is_unresolved_applicability(value: object) -> bool:
+    """A record `applicability` is exactly `APPLICABILITY_UNRESOLVED` (plan 22-10, GC-WR-03) -- the
+    only applicability an unread-source record may carry and still be exempt from citing."""
+    return isinstance(value, str) and value == APPLICABILITY_UNRESOLVED
+
+
 def _require_resolvable_pin(*, ems_commit: str, ems_repository_root: Path) -> None:
     """Raise `ApplicabilityPreconditionError` when the caller's own `ems_commit` or
     `ems_repository_root` does not resolve -- never a refusal code."""
@@ -1085,9 +1152,10 @@ def _read_admitted_authority(
 ) -> tuple[object, dict[str, str]] | None:
     """Classify and admit the authority source at `ems_commit` (one `walk_blobs`), then read its
     bytes (one `read_blob_bytes`). Returns `None` only for a classifier refusal -- no regular-file
-    blob at the path at the pin, so nothing was read -- and otherwise the parsed document (`None`
-    when the bytes do not decode or parse, `_parse_document`) with the one citation naming the
-    commit, path and blob that was actually read.
+    blob at the path at the pin, so nothing was read -- and otherwise the parsed document (the
+    private `_UNREADABLE_DOCUMENT` sentinel when the bytes are not a readable document,
+    `_parse_document`; a parsed `None` is the JSON `null`, plan 22-10) with the one citation naming
+    the commit, path and blob that was actually read.
 
     Called only after `_require_resolvable_pin` has confirmed the root and read the commit, so a
     classifier `SOURCE_READ_FAILED` here (`_source_read_failed`) or a failed blob read
@@ -1138,15 +1206,27 @@ def _read_source_bytes(blob: str, *, repository_root: Path) -> bytes:
         ) from exc
 
 
-def _parse_document(raw: bytes) -> object | None:
-    """The parsed JSON document, or `None` when the bytes do not decode as UTF-8, do not parse, or
-    nest past the parser's recursion limit -- any of `_DOCUMENT_PARSE_FAILURES`, looked up at call
-    time (plan 22-07, WR-03). `None` becomes `EMS_SOURCE_DOCUMENT_UNREADABLE` downstream, cited,
-    because the bytes were read."""
+def _parse_document(raw: bytes) -> object:
+    """The parsed JSON document, or the private `_UNREADABLE_DOCUMENT` sentinel when the bytes do
+    not decode as UTF-8, do not parse, or nest past the parser's recursion limit -- any of
+    `_DOCUMENT_PARSE_FAILURES`, looked up at call time (plan 22-07, WR-03). The sentinel becomes
+    `EMS_SOURCE_DOCUMENT_UNREADABLE` downstream, cited, because the bytes were read.
+
+    Since plan 22-10 (22-REVIEW-GAPCLOSURE.md GC-CR-01, round-1 IN-02) the reader is strict: a
+    member name repeated in any object at any depth, or a `NaN`, `Infinity` or `-Infinity` token,
+    makes the bytes unreadable, because a strict reader and a lenient one would read different
+    documents. The bytes `null` parse to `None`, an ordinary non-mapping document, never the
+    sentinel (GC-IN-01). `_refuse_duplicate_members` and `_refuse_non_standard_constant` are looked
+    up here at call time, never bound as defaults or captured at import, so a leg can rebind
+    either on the module."""
     try:
-        return json.loads(raw.decode("utf-8"))
+        return json.loads(
+            raw.decode("utf-8"),
+            object_pairs_hook=_refuse_duplicate_members,
+            parse_constant=_refuse_non_standard_constant,
+        )
     except _DOCUMENT_PARSE_FAILURES:
-        return None
+        return _UNREADABLE_DOCUMENT
 
 
 def _source_refused_record(control_id: str | None) -> dict:

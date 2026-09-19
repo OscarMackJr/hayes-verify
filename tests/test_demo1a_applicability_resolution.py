@@ -786,12 +786,13 @@ def test_the_document_unreadable_check_is_load_bearing(
     document that could not be parsed at all the real module reports
     `EMS_SOURCE_DOCUMENT_UNREADABLE`; with `_document_readable` neutralised in the module, the same
     call interprets the missing document's semantics and gives the wrong answer
-    `EMS_APPLICABILITY_VOCABULARY_UNRECOGNISED`."""
+    `EMS_APPLICABILITY_VOCABULARY_UNRECOGNISED`. Since plan 22-10 (GC-IN-01) an unparsed document
+    is the private `r._UNREADABLE_DOCUMENT` sentinel, because a parsed `None` is readable JSON."""
     real, neutralised = _load_bearing_pair(
         monkeypatch,
         "_document_readable",
         entry=_synthetic_control(when=_SYN_WHEN),
-        document=None,
+        document=r._UNREADABLE_DOCUMENT,
     )
     assert real == r.EMS_SOURCE_DOCUMENT_UNREADABLE
     assert neutralised == r.EMS_APPLICABILITY_VOCABULARY_UNRECOGNISED
@@ -3912,3 +3913,510 @@ def test_the_stage_chain_fires_on_an_installed_reorder(
     assert _stage_pair_problems(pairs, tmp_path) == [
         (row_15, (r.EMS_NOT_APPLICABLE_AUTHORITY_ABSENT, r.EMS_NOT_APPLICABLE_AUTHORITY_ABSENT))
     ]
+
+
+# =================================================================================================
+# Plan 22-10 (round-2 gap closure): 22-REVIEW-GAPCLOSURE.md GC-CR-01 (a repeated JSON member name
+# read last-wins; round-1 IN-02 in full, with its `NaN`/`Infinity` half), GC-IN-01 (a `null`
+# registry document misread as unparseable), GC-WR-02 (an unhashable record `code` raising inside
+# the D22-06 audit gate) and GC-WR-03 (an unread code exempting an answered record).
+# =================================================================================================
+
+
+class _Members:
+    """A JSON object held as explicit member pairs, in order, so a member name may repeat -- a
+    shape a Python `dict` cannot hold (plan 22-10, GC-CR-01)."""
+
+    def __init__(self, *pairs: tuple[str, object]) -> None:
+        self.pairs = pairs
+
+
+class _RawToken:
+    """A JSON token written verbatim, such as `NaN`, which `json.dumps` would never emit for a
+    string (plan 22-10, round-1 IN-02's second half)."""
+
+    def __init__(self, text: str) -> None:
+        self.text = text
+
+
+def _json_text(value: object) -> str:
+    """`value` as JSON text: `_Members` member by member (a repeated name kept), `_RawToken`
+    verbatim, a `dict` or `list` recursively, and every scalar through `json.dumps`."""
+    if isinstance(value, _RawToken):
+        return value.text
+    if isinstance(value, list):
+        return "[" + ", ".join(_json_text(item) for item in value) + "]"
+    if isinstance(value, (_Members, dict)):
+        pairs = value.pairs if isinstance(value, _Members) else tuple(value.items())
+        members = (f"{json.dumps(name)}: {_json_text(member)}" for name, member in pairs)
+        return "{" + ", ".join(members) + "}"
+    return json.dumps(value)
+
+
+def _repeat(mapping: dict, name: str, first: object) -> _Members:
+    """`mapping`'s members in order, with `name` preceded by an extra `(name, first)` member. The
+    last value is the mapping's own, so a last-wins reader reads the resolving document."""
+    assert name in mapping, name
+    pairs: list[tuple[str, object]] = []
+    for key, value in mapping.items():
+        if key == name:
+            pairs.append((name, first))
+        pairs.append((key, value))
+    return _Members(*pairs)
+
+
+def _gc_control(**changes: object) -> dict:
+    """The resolving synthetic control (`_SYN_WHEN`), with `_with`'s changes applied."""
+    return _with(_synthetic_control(when=dict(_SYN_WHEN)), **changes)
+
+
+def _gc_rule(**changes: object) -> dict:
+    """The resolving control's recognised rule mapping, with `_with`'s changes applied."""
+    return _with(_gc_control()["not_applicable_rule"], **changes)
+
+
+def _gc_document(*controls: object, **root: object) -> dict:
+    """`_valid_document` over `controls` (the resolving control when none is given), with each
+    `root` member set -- appended when it is new, so a repetition can be planted on it."""
+    document = _valid_document(controls=list(controls) or [_gc_control()])  # type: ignore[arg-type]
+    document.update(root)
+    return document
+
+
+def _gc_bytes(document: object) -> bytes:
+    return _json_text(document).encode("utf-8")
+
+
+# The twenty-nine planted repetitions of 22-10-PLAN.md's GC-CR-01 enumeration: `(case_id,
+# requested_id, repeated_name, raw_bytes)`. Every object the module reads, and four it never reads.
+_REPEATED_MEMBER_CASES: Final[list[tuple[str, str, str, bytes]]] = [
+    (
+        "root_applicability_vocabulary",
+        _SYN_CONTROL_ID,
+        "applicability_vocabulary",
+        _gc_bytes(
+            _repeat(_gc_document(), "applicability_vocabulary", ["APPLICABLE", "NOT_APPLICABLE"])
+        ),
+    ),
+    (
+        "root_not_applicable_semantics",
+        _SYN_CONTROL_ID,
+        "not_applicable_semantics",
+        _gc_bytes(
+            _repeat(
+                _gc_document(),
+                "not_applicable_semantics",
+                _with(_VALID_NOT_APPLICABLE_SEMANTICS, requires_explicit_controlled_rule=False),
+            )
+        ),
+    ),
+    (
+        "root_classification_vocabulary",
+        _SYN_CONTROL_ID,
+        "classification_vocabulary",
+        _gc_bytes(
+            _repeat(
+                _gc_document(),
+                "classification_vocabulary",
+                _with(_VALID_CLASSIFICATION_VOCABULARY, unknown_is_not_false=False),
+            )
+        ),
+    ),
+    (
+        "root_controls",
+        _SYN_CONTROL_ID,
+        "controls",
+        _gc_bytes(
+            _repeat(_gc_document(), "controls", [_gc_control(not_applicable_rule=None)])
+        ),
+    ),
+    *(
+        (
+            f"semantics_{flag}",
+            _SYN_CONTROL_ID,
+            flag,
+            _gc_bytes(
+                _gc_document(
+                    not_applicable_semantics=_repeat(
+                        _VALID_NOT_APPLICABLE_SEMANTICS, flag, False
+                    )
+                )
+            ),
+        )
+        for flag in r.EXPECTED_NOT_APPLICABLE_SEMANTICS_FLAGS
+    ),
+    *(
+        (
+            f"classification_{name}",
+            _SYN_CONTROL_ID,
+            name,
+            _gc_bytes(
+                _gc_document(
+                    classification_vocabulary=_repeat(
+                        _VALID_CLASSIFICATION_VOCABULARY, name, first
+                    )
+                )
+            ),
+        )
+        for name, first in (
+            ("unknown_is_not_false", False),
+            ("unknown_is_not_not_applicable", False),
+            ("states", ["KNOWN_TRUE"]),
+            ("fields", ["tier"]),
+        )
+    ),
+    *(
+        (
+            case_id,
+            _SYN_CONTROL_ID,
+            name,
+            _gc_bytes(_gc_document(_repeat(control, name, first))),
+        )
+        for case_id, name, first, control in (
+            ("control_id_absent_first", "control_id", "SYN-CTRL-OTHER", _gc_control()),
+            ("control_id_null_first", "control_id", None, _gc_control()),
+            (
+                "control_default_applicability_result",
+                "default_applicability_result",
+                "NOT_APPLICABLE",
+                _gc_control(),
+            ),
+            ("control_not_applicable_rule", "not_applicable_rule", None, _gc_control()),
+            (
+                "control_not_applicable_authority",
+                "not_applicable_authority",
+                None,
+                _gc_control(),
+            ),
+            ("control_unresolved_reason", "unresolved_reason", "SYN-FIRST", _gc_control()),
+            (
+                "control_required_non_repository_authority",
+                "required_non_repository_authority",
+                "SYN-FIRST",
+                _gc_control(required_non_repository_authority="SYN-SECOND"),
+            ),
+            (
+                "control_unread_member",
+                "classification_unknown_treatment",
+                "SYN-FIRST",
+                _gc_control(),
+            ),
+        )
+    ),
+    (
+        "control_id_shared_first",
+        "SYN-CTRL-002",
+        "control_id",
+        _gc_bytes(
+            _gc_document(
+                _gc_control(not_applicable_rule=None),
+                _repeat(_gc_control(control_id="SYN-CTRL-002"), "control_id", _SYN_CONTROL_ID),
+            )
+        ),
+    ),
+    (
+        "rule_kind",
+        _SYN_CONTROL_ID,
+        "rule_kind",
+        _gc_bytes(
+            _gc_document(
+                _gc_control(
+                    not_applicable_rule=_repeat(
+                        _gc_rule(), "rule_kind", "SYN_UNRECOGNISED_RULE_KIND"
+                    )
+                )
+            )
+        ),
+    ),
+    (
+        "rule_when",
+        _SYN_CONTROL_ID,
+        "when",
+        _gc_bytes(
+            _gc_document(
+                _gc_control(
+                    not_applicable_rule=_repeat(_gc_rule(), "when", {"production": "KNOWN_TRUE"})
+                )
+            )
+        ),
+    ),
+    *(
+        (
+            case_id,
+            _SYN_CONTROL_ID,
+            "production",
+            _gc_bytes(
+                _gc_document(
+                    _gc_control(
+                        not_applicable_rule=_gc_rule(
+                            when=_repeat(dict(_SYN_WHEN), "production", first)
+                        )
+                    )
+                )
+            ),
+        )
+        for case_id, first in (
+            ("when_field_known_true_first", "KNOWN_TRUE"),
+            ("when_field_unknown_first", "UNKNOWN"),
+        )
+    ),
+    *(
+        (
+            f"authority_{name.removeprefix('authority_')}",
+            _SYN_CONTROL_ID,
+            name,
+            _gc_bytes(
+                _gc_document(
+                    _gc_control(not_applicable_authority=_repeat(dict(_SYN_AUTHORITY), name, first))
+                )
+            ),
+        )
+        for name, first in (("authority_kind", "EMS_AUTHORITY_V1"), ("authority_ref", ""))
+    ),
+    (
+        "unread_root_member",
+        _SYN_CONTROL_ID,
+        "status",
+        _gc_bytes(_repeat(_gc_document(status="SYN-SECOND"), "status", "SYN-FIRST")),
+    ),
+    (
+        "unread_nested_object",
+        _SYN_CONTROL_ID,
+        "relative_path",
+        _gc_bytes(
+            _gc_document(
+                source_lineage={
+                    "catalog_reference": _repeat(
+                        {"relative_path": "SYN-SECOND"}, "relative_path", "SYN-FIRST"
+                    )
+                }
+            )
+        ),
+    ),
+    (
+        "unread_object_inside_a_control",
+        _SYN_CONTROL_ID,
+        "k",
+        _gc_bytes(
+            _gc_document(_gc_control(catalog_scope=_repeat({"k": "SYN-SECOND"}, "k", "SYN-FIRST")))
+        ),
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    ("requested_id", "repeated_name", "raw"),
+    [
+        pytest.param(requested_id, repeated_name, raw, id=case_id)
+        for case_id, requested_id, repeated_name, raw in _REPEATED_MEMBER_CASES
+    ],
+)
+def test_a_repeated_member_name_at_any_depth_refuses_as_unreadable(
+    tmp_path: Path, requested_id: str, repeated_name: str, raw: bytes
+) -> None:
+    """GC-CR-01, T-22-90: a registry blob in which any JSON object, at any depth, repeats a member
+    name has no single reading, so both entry points refuse `EMS_SOURCE_DOCUMENT_UNREADABLE` with
+    the one citation naming the bytes that were read. The orchestrator's row 1 is
+    `control_not_applicable_authority` and its row 2 `semantics_requires_explicit_controlled_rule`;
+    the review's rows 1-4 are `control_not_applicable_authority`, `rule_when`,
+    `control_id_shared_first` and `semantics_absence_of_evidence_is_not_not_applicable`. The
+    committed module before plan 22-10 read every one of the twenty-nine last-wins and resolved it
+    `RESOLVED_NOT_APPLICABLE`. The standard library's lenient reader accepts every one of these
+    byte strings, so the refusal is never a malformed fixture."""
+    repo, commit = _throwaway_repository_with_registry_blob(
+        tmp_path, name="repeated-member", content=raw
+    )
+    single = r.resolve_control_applicability(
+        requested_id,
+        ems_commit=commit,
+        ems_repository_root=repo,
+        target_classification=dict(_SYN_WHEN),
+    )
+    assert _outcome_summary(single) == (
+        r.EMS_SOURCE_DOCUMENT_UNREADABLE,
+        r.APPLICABILITY_UNRESOLVED,
+        1,
+    )
+    swept = r.resolve_every_control(
+        ems_commit=commit, ems_repository_root=repo, target_classification=dict(_SYN_WHEN)
+    )
+    assert _outcome_summary(swept) == [(None, r.EMS_SOURCE_DOCUMENT_UNREADABLE, 1)]
+    json.loads(raw.decode("utf-8"))
+    assert raw.count(f"{json.dumps(repeated_name)}:".encode()) >= 2
+
+
+# Round-1 IN-02's second half: the three non-standard constants, each the value of an unread member
+# of the resolving synthetic control.
+_NON_STANDARD_CONSTANT_CASES: Final[list[tuple[str, str, bytes]]] = [
+    (
+        case_id,
+        token,
+        _gc_bytes(_gc_document(_gc_control(archive_evidence_capability=_RawToken(token)))),
+    )
+    for case_id, token in (
+        ("constant_nan", "NaN"),
+        ("constant_infinity", "Infinity"),
+        ("constant_negative_infinity", "-Infinity"),
+    )
+]
+
+
+@pytest.mark.parametrize(
+    ("token", "raw"),
+    [pytest.param(token, raw, id=case_id) for case_id, token, raw in _NON_STANDARD_CONSTANT_CASES],
+)
+def test_a_non_standard_json_constant_refuses_as_unreadable(
+    tmp_path: Path, token: str, raw: bytes
+) -> None:
+    """Round-1 IN-02's second half, T-22-91: RFC 8259 JSON has no `NaN`, `Infinity` or `-Infinity`
+    token, so a strict EMS validator rejects a document carrying one. Both entry points refuse it
+    `EMS_SOURCE_DOCUMENT_UNREADABLE` with one citation. The committed module before plan 22-10
+    accepted each one, as the value of an unread control member, and resolved
+    `RESOLVED_NOT_APPLICABLE`."""
+    repo, commit = _throwaway_repository_with_registry_blob(
+        tmp_path, name="non-standard-constant", content=raw
+    )
+    single = r.resolve_control_applicability(
+        _SYN_CONTROL_ID,
+        ems_commit=commit,
+        ems_repository_root=repo,
+        target_classification=dict(_SYN_WHEN),
+    )
+    assert _outcome_summary(single) == (
+        r.EMS_SOURCE_DOCUMENT_UNREADABLE,
+        r.APPLICABILITY_UNRESOLVED,
+        1,
+    )
+    swept = r.resolve_every_control(
+        ems_commit=commit, ems_repository_root=repo, target_classification=dict(_SYN_WHEN)
+    )
+    assert _outcome_summary(swept) == [(None, r.EMS_SOURCE_DOCUMENT_UNREADABLE, 1)]
+    assert token.encode("utf-8") in raw
+
+
+def test_a_json_null_registry_document_is_read_rather_than_unreadable(tmp_path: Path) -> None:
+    """GC-IN-01, T-22-93: the bytes `null` are valid JSON, so the document was read; it is a
+    non-mapping document exactly as `{}` and `42` are, and both entry points refuse
+    `EMS_APPLICABILITY_VOCABULARY_UNRECOGNISED`. The committed module before plan 22-10 used the
+    parsed `None` as its parse-failure sentinel too, and so reported
+    `EMS_SOURCE_DOCUMENT_UNREADABLE`."""
+    summaries: dict[str, tuple[object, object]] = {}
+    for label, content in (("null", b"null"), ("empty_mapping", b"{}")):
+        repo, commit = _throwaway_repository_with_registry_blob(
+            tmp_path, name=f"json-{label}-document", content=content
+        )
+        single = r.resolve_control_applicability(
+            _SYN_CONTROL_ID, ems_commit=commit, ems_repository_root=repo
+        )
+        swept = r.resolve_every_control(ems_commit=commit, ems_repository_root=repo)
+        summaries[label] = (_outcome_summary(single), _outcome_summary(swept))
+    single_null, swept_null = summaries["null"]
+    assert single_null == (
+        r.EMS_APPLICABILITY_VOCABULARY_UNRECOGNISED,
+        r.APPLICABILITY_UNRESOLVED,
+        1,
+    )
+    assert swept_null == [(None, r.EMS_APPLICABILITY_VOCABULARY_UNRECOGNISED, 1)]
+    assert summaries["null"] == summaries["empty_mapping"]
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        pytest.param([], id="list_empty"),
+        pytest.param({}, id="mapping_empty"),
+        pytest.param([r.EMS_SOURCE_REFUSED_AS_AUTHORITY], id="list_of_unread_code"),
+        pytest.param({r.EMS_SOURCE_REFUSED_AS_AUTHORITY}, id="set_of_unread_code"),
+    ],
+)
+def test_an_unhashable_record_code_is_reported_rather_than_raising(code: object) -> None:
+    """GC-WR-02, T-22-94: a record whose `code` is a list or a mapping is reported, never a
+    `TypeError: unhashable type` that aborts the whole audit (the committed module before plan
+    22-10 raised on `list_empty`, `mapping_empty` and `list_of_unread_code`). Each corrupt record
+    sits after a cited read record and a genuine source-refused record, and exactly it is reported.
+    `set_of_unread_code` is the measured-unaffected control: `frozenset.__contains__` converts a
+    `set` argument to a temporary `frozenset` for lookup, so a set code never raised and was
+    already reported -- it passes before and after the fix, pre-registered."""
+    cited = {
+        "code": r.RESOLVED_NOT_APPLICABLE,
+        "applicability": r.NOT_APPLICABLE,
+        "applicability_rule_citations": [dict(_WR02_VALID_CITATION)],
+    }
+    refused = {
+        "code": r.EMS_SOURCE_REFUSED_AS_AUTHORITY,
+        "applicability": r.APPLICABILITY_UNRESOLVED,
+        "applicability_rule_citations": [],
+    }
+    bad = {"code": code, "applicability": r.NOT_APPLICABLE, "applicability_rule_citations": []}
+    assert r.uncited_resolutions([cited, refused, bad]) == (bad,)
+
+
+@pytest.mark.parametrize(
+    "applicability",
+    [
+        pytest.param(r.NOT_APPLICABLE, id="not_applicable"),
+        pytest.param(r.APPLICABLE, id="applicable"),
+        pytest.param(_OMIT, id="applicability_missing"),
+        pytest.param(None, id="applicability_null"),
+        pytest.param("MAYBE", id="applicability_out_of_vocabulary"),
+    ],
+)
+def test_an_unread_code_record_that_is_not_unresolved_is_reported(applicability: object) -> None:
+    """GC-WR-03, T-22-95: a zero-citation record whose `code` says the source was never read is
+    exempt only when its applicability is exactly `APPLICABILITY_UNRESOLVED` -- the only shape
+    `_source_refused_record` builds. One claiming `NOT_APPLICABLE`, `APPLICABLE`, `null`, an
+    out-of-vocabulary value or no applicability at all is reported, so the gate is a genuine
+    superset of D21-02's `minItems: 1` rule. The committed module before plan 22-10 exempted all
+    five and returned `()`. The same record carrying `APPLICABILITY_UNRESOLVED` is the unaffected
+    control, and is not reported."""
+    base = {
+        "control_id": "SYN-1",
+        "code": r.EMS_SOURCE_REFUSED_AS_AUTHORITY,
+        "applicability_rule_citations": [],
+    }
+    record = dict(base) if applicability is _OMIT else {**base, "applicability": applicability}
+    assert r.uncited_resolutions([record]) == (record,)
+    unresolved = {**base, "applicability": r.APPLICABILITY_UNRESOLVED}
+    assert r.uncited_resolutions([unresolved]) == ()
+
+
+def _strict_parse_measurement(text: str) -> tuple[object, list[str], list[str], int]:
+    """`text` parsed by a test-local strict reader: the document, every member name some object
+    repeats, every non-standard constant token, and the count of objects seen. Independent of the
+    module's own reader, so it can measure the real blob without trusting it."""
+    repeated: list[str] = []
+    constants: list[str] = []
+    objects: list[int] = []
+
+    def record_object(pairs: list[tuple[str, object]]) -> dict:
+        objects.append(1)
+        names = [name for name, _value in pairs]
+        repeated.extend(sorted({name for name in names if names.count(name) > 1}))
+        return dict(pairs)
+
+    def record_constant(token: str) -> float:
+        constants.append(token)
+        return float(token)
+
+    parsed = json.loads(text, object_pairs_hook=record_object, parse_constant=record_constant)
+    return parsed, repeated, constants, len(objects)
+
+
+def test_the_real_pinned_blob_has_no_repeated_member_or_non_standard_constant() -> None:
+    """T-22-92, D22-07: the real pinned authority blob, read through the reader's own verbs exactly
+    as `_real_authority_document` reads it, carries no repeated member name and no non-standard
+    constant in any of its at least eighty-seven objects, so the strict reader of plan 22-10 reads
+    it as the identical document and D22-07's eighty unresolved controls are unchanged. A
+    measurement of unaffected data: it passes against the committed module before plan 22-10 too,
+    pre-registered."""
+    blobs = reader.walk_blobs(r.CONFIRMED_EMS_PIN, repository_root=EMS_ROOT)
+    blob = blobs[r.EMS_APPLICABILITY_AUTHORITY_PATH][1]
+    assert blob == _REAL_ENTRY_BLOB
+    raw = reader.read_blob_bytes(blob, repository_root=EMS_ROOT)
+    text = raw.decode("utf-8")
+    parsed, repeated, constants, objects = _strict_parse_measurement(text)
+    assert repeated == []
+    assert constants == []
+    assert objects >= 87
+    assert parsed == json.loads(text)
+    assert r._parse_document(raw) == parsed

@@ -15,8 +15,28 @@ developer ruling):
 - Candidate controls in the C2 `profiled_control` shape with `control_version` omitted, and the
   controls digest that omits `control_version` (D23-10..D23-14).
 
-The module is pure: it performs no file, git, process or network access. Reading the pin is plan
-23-02's job, and the sources mapping handed to `condition_map_from_sources` is already read.
+The core above is pure: `condition_map_from_sources` and everything after it performs no file,
+git, process or network access over an already-read sources mapping.
+
+The pin-bound entry point (plan 23-02) is `condition_map_at_confirmed_pin`:
+
+- D23-01: it takes a required, defaultless `ems_commit` and refuses, before any git read, every
+  value but the developer-confirmed pin, `demo1a_applicability_resolution.CONFIRMED_EMS_PIN`
+  (imported, never retyped). The first caller of the Phase 22 resolver therefore cannot point it
+  at another EMS commit.
+- D23-02: condition 2 is read from `resolution.resolve_every_control` at the pin on every call.
+- D23-03: EMS facts come only from committed objects at the pin, through the resolver's
+  `classify_ems_source_at_pin` and the classifier's AUTH-02 admission; the EMS working tree is
+  never read.
+- D23-04: Hayes facts come only from committed objects at a caller-named Hayes commit (one blob
+  walk), so a file on disk that the commit does not carry counts as absent. The module never
+  resolves a HEAD itself.
+- Every YAML and JSON document is parsed strictly: a repeated mapping key or object member, or a
+  non-standard JSON constant, refuses the source (override 29; Phase 22's GC-CR-01 lesson).
+
+Every git read goes through the four-verb `demo1a_git_reader`, reached as `reader.<function>` at
+call time. No DEMO-0 loader is called; only DEMO-0's pure evaluators, pure helpers and constants
+are referenced.
 
 Reproduction (never an unbound interpreter, T-1-28):
     ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \\
@@ -25,12 +45,22 @@ Reproduction (never an unbound interpreter, T-1-28):
 
 from __future__ import annotations
 
+import ast
+import hashlib
+import json
+import re
+from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
+from pathlib import Path
 from typing import Final
 
+import yaml
+
 from hayes_verify import demo0_control_support_matrix as d0
+from hayes_verify import demo0_source_classifier as classifier
 from hayes_verify import demo1a_applicability_resolution as resolution
 from hayes_verify import demo1a_contracts as contracts
+from hayes_verify import demo1a_git_reader as reader
 
 # ---------------------------------------------------------------------------------------------
 # Owners (D23-05, D23-07)
@@ -397,3 +427,528 @@ def profile_controls_digest(controls: Sequence[Mapping]) -> str:
             ]
         }
     )
+
+
+# ---------------------------------------------------------------------------------------------
+# The pin binding (D23-01)
+# ---------------------------------------------------------------------------------------------
+
+
+class ProfileConditionPreconditionError(ValueError):
+    """A caller argument that does not resolve -- an `ems_commit` other than the confirmed pin --
+    or a repository that cannot be read. Distinct from `ProfileConditionError`, which refuses
+    content that was read."""
+
+
+def _require_confirmed_pin(ems_commit: object) -> None:
+    """Raise unless `ems_commit` is a `str` equal to the confirmed pin. Called before any read."""
+    if not isinstance(ems_commit, str) or ems_commit != resolution.CONFIRMED_EMS_PIN:
+        raise ProfileConditionPreconditionError(
+            f"ems_commit {ems_commit!r} is not the developer-confirmed EMS pin"
+        )
+
+
+# ---------------------------------------------------------------------------------------------
+# Strict loaders (override 29; 23-RESEARCH.md Pitfall 1)
+# ---------------------------------------------------------------------------------------------
+
+
+class _NonInteroperableDocumentError(ValueError):
+    """The bytes parse only under a lenient reader: a mapping repeats a key, an object repeats a
+    member, or JSON text carries `NaN`, `Infinity` or `-Infinity`. A strict reader and a lenient
+    one would read two different documents, so the bytes have no single reading."""
+
+
+def _repeated_mapping_key(loader: yaml.SafeLoader, node: yaml.MappingNode) -> object | None:
+    """The first key `node` repeats, after flattening merge keys, as its `repr` (so a repeated
+    `null` key is still reported), or `None` when no key repeats."""
+    loader.flatten_mapping(node)
+    seen: list[object] = []
+    for key_node, _value_node in node.value:
+        key = loader.construct_object(key_node, deep=True)
+        if key in seen:
+            return repr(key)
+        seen.append(key)
+    return None
+
+
+class _StrictSafeLoader(yaml.SafeLoader):
+    """`yaml.SafeLoader` whose default mapping constructor refuses a repeated key."""
+
+
+def _construct_strict_mapping(
+    loader: yaml.SafeLoader, node: yaml.MappingNode, deep: bool = False
+) -> dict:
+    # `_repeated_mapping_key` is looked up on the module at call time, so a rebinding is observed.
+    repeated = _repeated_mapping_key(loader, node)
+    if repeated is not None:
+        raise _NonInteroperableDocumentError(f"mapping key {repeated} is repeated")
+    return yaml.SafeLoader.construct_mapping(loader, node, deep=deep)
+
+
+_StrictSafeLoader.add_constructor(
+    yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _construct_strict_mapping
+)
+
+
+def load_yaml_strictly(raw: bytes) -> object:
+    """Parse UTF-8 YAML bytes with the safe loader, refusing any repeated mapping key at any
+    depth (`_NonInteroperableDocumentError`)."""
+    return yaml.load(raw.decode("utf-8"), Loader=_StrictSafeLoader)
+
+
+def _refuse_repeated_members(pairs: list[tuple[str, object]]) -> dict:
+    """`json.loads`'s `object_pairs_hook`: the members as a `dict`, raising the first time a name
+    repeats in one object (restated from the Phase 22 resolver's private hook)."""
+    document: dict = {}
+    for name, value in pairs:
+        if name in document:
+            raise _NonInteroperableDocumentError(f"member {name!r} is repeated in one object")
+        document[name] = value
+    return document
+
+
+def _refuse_json_constant(name: str) -> object:
+    """`json.loads`'s `parse_constant`: RFC 8259 JSON has no `NaN`, `Infinity` or `-Infinity`."""
+    raise _NonInteroperableDocumentError(f"non-standard JSON constant {name!r}")
+
+
+def load_json_strictly(raw: bytes) -> object:
+    """Parse UTF-8 JSON bytes, refusing a repeated member in any object and every non-standard
+    constant (`_NonInteroperableDocumentError`)."""
+    return json.loads(
+        raw.decode("utf-8"),
+        object_pairs_hook=_refuse_repeated_members,
+        parse_constant=_refuse_json_constant,
+    )
+
+
+_STRICT_PARSE_FAILURES: Final[tuple[type[Exception], ...]] = (
+    _NonInteroperableDocumentError,
+    yaml.YAMLError,
+    ValueError,
+    RecursionError,
+)
+
+
+def _parsed_source(path: str, raw: bytes) -> tuple[object | None, str | None]:
+    """`(parsed, None)`, or `(None, "EMS_SOURCE_NOT_STRICTLY_PARSEABLE: <path>")` when the bytes
+    have no single strict reading. YAML by suffix, JSON otherwise."""
+    try:
+        if path.endswith((".yaml", ".yml")):
+            return load_yaml_strictly(raw), None
+        return load_json_strictly(raw), None
+    except _STRICT_PARSE_FAILURES:
+        return None, f"EMS_SOURCE_NOT_STRICTLY_PARSEABLE: {path}"
+
+
+# ---------------------------------------------------------------------------------------------
+# The EMS adapter: committed objects at the confirmed pin only (D23-03)
+# ---------------------------------------------------------------------------------------------
+
+
+def _read_blob(blob: str, *, repository_root: Path) -> bytes:
+    """One blob's bytes through the four-verb reader; a failed read is a precondition error."""
+    try:
+        return reader.read_blob_bytes(blob, repository_root=repository_root)
+    except (reader.GitReadError, reader.MalformedObjectNameError) as exc:
+        raise ProfileConditionPreconditionError(
+            f"blob {blob!r} could not be read in {repository_root!r}"
+        ) from exc
+
+
+def _ems_sources_at_confirmed_pin(*, ems_repository_root: Path) -> dict[str, dict]:
+    """Each of DEMO-0's four published EMS source paths, classified at the confirmed pin through
+    the resolver's D22-01 adapter, admitted through AUTH-02, then read from its committed blob and
+    parsed strictly -- exactly the resolver's own read pattern. There is no pin parameter."""
+    pin = resolution.CONFIRMED_EMS_PIN
+    sources: dict[str, dict] = {}
+    for path in d0.PUBLISHED_EMS_SOURCE_PATHS:
+        classified = resolution.classify_ems_source_at_pin(
+            path, ems_commit=pin, ems_repository_root=ems_repository_root
+        )
+        if classified.get("reason") == classifier.SOURCE_READ_FAILED:
+            raise ProfileConditionPreconditionError(
+                f"the EMS tree at the confirmed pin could not be read in {ems_repository_root!r}"
+            )
+        admission = classifier.eligibility_authority_admission(
+            classified["classification"], source_path=path
+        )
+        admitted = bool(admission["admitted"])
+        refusal_reason = admission["refusal_reason"]
+        blob = classified["blob"]
+        digest: str | None = None
+        parsed: object | None = None
+        if admitted:
+            raw = _read_blob(blob, repository_root=ems_repository_root)
+            digest = hashlib.sha256(raw).hexdigest()
+            parsed, refusal = _parsed_source(path, raw)
+            if refusal is not None:
+                admitted = False
+                refusal_reason = refusal
+        sources[path] = {
+            "path": path,
+            "blob": blob,
+            "sha256": digest,
+            "classification": classified["classification"],
+            "admitted": admitted,
+            "refusal_reason": refusal_reason,
+            "parsed": parsed,
+        }
+    return sources
+
+
+# ---------------------------------------------------------------------------------------------
+# The Hayes adapter: committed objects at a caller-named commit only (D23-04)
+# ---------------------------------------------------------------------------------------------
+
+# DEMO-0's canonical rules-file path and its published rules-file shape, restated here as
+# patterns over committed paths (DEMO-0 matches them against the working tree).
+_CANONICAL_RULES_FILE: Final[re.Pattern[str]] = re.compile(
+    r"^registry/([A-Za-z0-9_]+)_rules\.json$"
+)
+_ANY_RULES_FILE: Final[re.Pattern[str]] = re.compile(r"^registry/[^/]*_rules[^/]*\.json$")
+_TOP_LEVEL_TEST_MODULE: Final[re.Pattern[str]] = re.compile(r"^tests/test_[^/]+\.py$")
+_EVALUATOR_FAMILIES_PACKAGE: Final[str] = "hayes_verify.evaluator_families"
+
+
+def _committed_entry(path: str, blobs: Mapping[str, tuple[str, str]]) -> dict:
+    """A path's classification at the commit: `exists` and `tracked` are membership in the blob
+    map, `modified` and `ignored` are `False` because no working copy is read."""
+    tracked = path in blobs
+    classified = classifier.classify_source(
+        exists=tracked,
+        tracked=tracked,
+        modified=False,
+        ignored=False,
+        draft_named=classifier.is_draft_named(path),
+        read_failed=False,
+    )
+    admission = classifier.eligibility_authority_admission(
+        classified["classification"], source_path=path
+    )
+    return {
+        "path": path,
+        "exists": tracked,
+        "classification": classified["classification"],
+        "classification_reason": classified["reason"],
+        "admitted": bool(admission["admitted"]),
+        "refusal_reason": admission["refusal_reason"],
+    }
+
+
+def _admitted_json(
+    entry: dict, blobs: Mapping[str, tuple[str, str]], *, repository_root: Path
+) -> dict:
+    """`entry` plus its strictly parsed committed content when admitted; a document with no
+    single strict reading is refused, never read leniently."""
+    if not entry["admitted"]:
+        return {**entry, "parsed": None}
+    raw = _read_blob(blobs[entry["path"]][1], repository_root=repository_root)
+    try:
+        return {**entry, "parsed": load_json_strictly(raw)}
+    except _STRICT_PARSE_FAILURES:
+        return {
+            **entry,
+            "admitted": False,
+            "refusal_reason": f"HAYES_SOURCE_NOT_STRICTLY_PARSEABLE: {entry['path']}",
+            "parsed": None,
+        }
+
+
+def _imported_evaluator_families(tree: ast.Module) -> set[str]:
+    """The evaluator families a test module imports at top level (DEMO-0's matching logic)."""
+    families: set[str] = set()
+    prefix = _EVALUATOR_FAMILIES_PACKAGE + "."
+    for node in tree.body:
+        if isinstance(node, ast.ImportFrom) and node.module:
+            if node.module.startswith(prefix):
+                families.add(node.module.rsplit(".", 1)[-1])
+            elif node.module == _EVALUATOR_FAMILIES_PACKAGE:
+                families.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name.startswith(prefix):
+                    families.add(alias.name.rsplit(".", 1)[-1])
+    return families
+
+
+def _committed_test_evidence(
+    blobs: Mapping[str, tuple[str, str]], *, repository_root: Path
+) -> dict:
+    """Every top-level `tests/test_*.py` blob at the commit, parsed with `ast`; a module importing
+    an evaluator family contributes its sorted top-level `test_*` names under each family."""
+    by_family: dict[str, list[dict]] = {}
+    scan_errors: list[str] = []
+    for path in sorted(p for p in blobs if _TOP_LEVEL_TEST_MODULE.fullmatch(p)):
+        raw = _read_blob(blobs[path][1], repository_root=repository_root)
+        try:
+            tree = ast.parse(raw.decode("utf-8"))
+        except (UnicodeDecodeError, SyntaxError, ValueError, RecursionError) as exc:
+            scan_errors.append(f"{path}: {exc}")
+            continue
+        families = _imported_evaluator_families(tree)
+        if not families:
+            continue
+        test_names = sorted(
+            node.name
+            for node in tree.body
+            if isinstance(node, ast.FunctionDef) and node.name.startswith("test_")
+        )
+        entry = _committed_entry(path, blobs)
+        for family in sorted(families):
+            by_family.setdefault(family, []).append(
+                {
+                    "path": path,
+                    "classification": entry["classification"],
+                    "classification_reason": entry["classification_reason"],
+                    "admitted": entry["admitted"],
+                    "test_names": test_names,
+                }
+            )
+    return {"by_family": by_family, "scan_errors": sorted(scan_errors)}
+
+
+def _hayes_sources_at(*, hayes_commit: str, hayes_repository_root: Path) -> dict:
+    """The Hayes half of a DEMO-0-shaped sources mapping, read from committed objects at
+    `hayes_commit` only (one blob walk): `registry`, `registry_header_findings`,
+    `evaluator_code`, `rules_files`, `test_evidence`, plus `provenance`."""
+    blobs = reader.walk_blobs(hayes_commit, repository_root=hayes_repository_root)
+
+    registry_path = d0.PUBLISHED_REGISTRY_PATH
+    registry = _admitted_json(
+        _committed_entry(registry_path, blobs), blobs, repository_root=hayes_repository_root
+    )
+    registry_parsed = registry["parsed"]
+    families: list[str] = []
+    if isinstance(registry_parsed, dict) and isinstance(registry_parsed.get("controls"), dict):
+        families = sorted(
+            {
+                row.get("family")
+                for row in registry_parsed["controls"].values()
+                if isinstance(row, dict) and isinstance(row.get("family"), str)
+            }
+        )
+    evaluator_code = {
+        "registry_module": _committed_entry(d0.EVALUATOR_REGISTRY_MODULE_PATH, blobs),
+        "package_init": _committed_entry(f"{d0.EVALUATOR_FAMILIES_DIR}/__init__.py", blobs),
+        "family_modules": {
+            family: _committed_entry(f"{d0.EVALUATOR_FAMILIES_DIR}/{family}.py", blobs)
+            for family in families
+        },
+    }
+
+    by_family: dict[str, dict] = {}
+    for path in sorted(blobs):
+        match = _CANONICAL_RULES_FILE.fullmatch(path)
+        if match is not None:
+            by_family[match.group(1)] = _admitted_json(
+                _committed_entry(path, blobs), blobs, repository_root=hayes_repository_root
+            )
+    rules_files = {
+        "on_disk": [],
+        "published_paths": sorted(p for p in blobs if _ANY_RULES_FILE.fullmatch(p)),
+        "by_family": by_family,
+    }
+    test_evidence = _committed_test_evidence(blobs, repository_root=hayes_repository_root)
+
+    registry_blob = blobs[registry_path][1] if registry_path in blobs else None
+    return {
+        "registry": registry,
+        "registry_header_findings": d0.registry_header_findings(
+            registry_parsed, source_path=registry_path
+        ),
+        "evaluator_code": evaluator_code,
+        "rules_files": rules_files,
+        "test_evidence": test_evidence,
+        "provenance": {
+            "registry_blob": registry_blob,
+            "rules_file_paths": sorted(by_family[family]["path"] for family in by_family),
+            "test_modules_importing_evaluator_families": sorted(
+                {
+                    entry["path"]
+                    for entries in test_evidence["by_family"].values()
+                    for entry in entries
+                }
+            ),
+            "scan_errors": list(test_evidence["scan_errors"]),
+        },
+    }
+
+
+# ---------------------------------------------------------------------------------------------
+# EMS facts (recorded for the developer; never a condition input)
+# ---------------------------------------------------------------------------------------------
+
+
+def _parsed_controls(source: Mapping | None) -> list[dict]:
+    """The mapping entries of an admitted source's list-shaped `controls`, else `[]`."""
+    if not isinstance(source, Mapping) or not source.get("admitted"):
+        return []
+    parsed = source.get("parsed")
+    controls = parsed.get("controls") if isinstance(parsed, dict) else None
+    if not isinstance(controls, list):
+        return []
+    return [entry for entry in controls if isinstance(entry, dict)]
+
+
+def _string_counts(values: Iterable[object]) -> dict[str, int]:
+    """Counts of the `str` values, sorted by value; anything else is not counted."""
+    counted = Counter(value for value in values if isinstance(value, str))
+    return {value: counted[value] for value in sorted(counted)}
+
+
+def ems_facts(ems_sources: Mapping[str, Mapping]) -> dict:
+    """Pure: the EMS-side facts the developer's ruling needs, read from the admitted sources."""
+    catalog_path, _scope_path, scope_registry_path, archive_path = d0.PUBLISHED_EMS_SOURCE_PATHS
+    catalog = ems_sources.get(catalog_path)
+    archive = ems_sources.get(archive_path)
+    catalog_parsed = catalog.get("parsed") if isinstance(catalog, Mapping) else None
+    archive_parsed = archive.get("parsed") if isinstance(archive, Mapping) else None
+    catalog_entries = _parsed_controls(catalog)
+    archive_entries = _parsed_controls(archive)
+
+    lineage = archive_parsed.get("source_lineage") if isinstance(archive_parsed, dict) else None
+    reference = lineage.get("catalog_reference") if isinstance(lineage, dict) else None
+    declared = reference.get("sha256") if isinstance(reference, dict) else None
+
+    prerequisites = {
+        tuple(entry["classification_prerequisites"])
+        for entry in archive_entries
+        if isinstance(entry.get("classification_prerequisites"), list)
+        and all(isinstance(name, str) for name in entry["classification_prerequisites"])
+    }
+    return {
+        "catalog_version": (
+            catalog_parsed.get("version") if isinstance(catalog_parsed, dict) else None
+        ),
+        "catalog_per_control_version_keys": sum(
+            1 for entry in catalog_entries for key in entry if "version" in str(key).lower()
+        ),
+        "catalog_classification_status_counts": _string_counts(
+            entry.get("classification_status") for entry in catalog_entries
+        ),
+        "scope_registry_classification_status_counts": _string_counts(
+            entry.get("classification_status")
+            for entry in _parsed_controls(ems_sources.get(scope_registry_path))
+        ),
+        "archive_declared_catalog_sha256": declared if isinstance(declared, str) else None,
+        "catalog_blob_sha256": catalog.get("sha256") if isinstance(catalog, Mapping) else None,
+        "archive_classification_prerequisites": [list(names) for names in sorted(prerequisites)],
+        "archive_unresolved_reason_counts": _string_counts(
+            entry.get("unresolved_reason") for entry in archive_entries
+        ),
+    }
+
+
+# ---------------------------------------------------------------------------------------------
+# The entry point (D23-01..D23-04)
+# ---------------------------------------------------------------------------------------------
+
+
+def _catalog_control_ids(ems_sources: Mapping[str, Mapping]) -> tuple[str, ...]:
+    """The catalog's control ids in document order; an unadmitted catalog, a missing id or a
+    repeated id raises `ProfileConditionError`."""
+    catalog_path = d0.PUBLISHED_EMS_SOURCE_PATHS[0]
+    catalog = ems_sources[catalog_path]
+    if not catalog["admitted"]:
+        raise ProfileConditionError(
+            f"the catalog {catalog_path} is not admitted: {catalog['refusal_reason']}"
+        )
+    parsed = catalog["parsed"]
+    controls = parsed.get("controls") if isinstance(parsed, dict) else None
+    if not isinstance(controls, list) or not controls:
+        raise ProfileConditionError(f"the catalog {catalog_path} has no control list")
+    ids: list[str] = []
+    for entry in controls:
+        control_id = entry.get("control_id") if isinstance(entry, dict) else None
+        if not isinstance(control_id, str) or not control_id:
+            raise ProfileConditionError(f"a catalog entry has no control_id: {entry!r}")
+        if control_id in ids:
+            raise ProfileConditionError(f"control_id {control_id!r} is repeated in the catalog")
+        ids.append(control_id)
+    return tuple(ids)
+
+
+def condition_map_at_confirmed_pin(
+    *,
+    ems_commit: str,
+    ems_repository_root: Path,
+    hayes_commit: str,
+    hayes_repository_root: Path,
+) -> dict:
+    """The ten-condition map of every catalog control at the developer-confirmed EMS pin, with
+    Hayes facts read at `hayes_commit`. Any `ems_commit` but the pin raises
+    `ProfileConditionPreconditionError` before any git read (D23-01)."""
+    _require_confirmed_pin(ems_commit)
+    ems_sources = _ems_sources_at_confirmed_pin(ems_repository_root=ems_repository_root)
+    try:
+        hayes_sources = _hayes_sources_at(
+            hayes_commit=hayes_commit, hayes_repository_root=hayes_repository_root
+        )
+    except (reader.GitReadError, reader.MalformedObjectNameError) as exc:
+        raise ProfileConditionPreconditionError(
+            f"hayes_commit {hayes_commit!r} could not be read in {hayes_repository_root!r}"
+        ) from exc
+    try:
+        records = resolution.resolve_every_control(
+            ems_commit=resolution.CONFIRMED_EMS_PIN, ems_repository_root=ems_repository_root
+        )
+    except resolution.ApplicabilityPreconditionError as exc:
+        raise ProfileConditionPreconditionError(
+            f"the resolver could not read the confirmed pin in {ems_repository_root!r}"
+        ) from exc
+    uncited = resolution.uncited_resolutions(records)
+    if uncited:
+        raise ProfileConditionError(f"resolver records without a citation: {uncited!r}")
+
+    control_ids = _catalog_control_ids(ems_sources)
+    sources = {
+        "ems_sources": ems_sources,
+        **{key: value for key, value in hayes_sources.items() if key != "provenance"},
+    }
+    rows = condition_map_from_sources(
+        control_ids=control_ids, sources=sources, resolver_records=records
+    )
+    return {
+        "record_kind": "DEMO1A_PROFILE_CONDITION_MAP",
+        "ems_commit": resolution.CONFIRMED_EMS_PIN,
+        "hayes_commit": hayes_commit,
+        "condition_keys": list(d0.CONDITION_KEYS),
+        "condition_owners": list(CONDITION_OWNERS),
+        "ems_sources": [
+            {
+                "path": source["path"],
+                "blob": source["blob"],
+                "sha256": source["sha256"],
+                "admitted": source["admitted"],
+                "refusal_reason": source["refusal_reason"],
+            }
+            for source in ems_sources.values()
+        ],
+        "hayes_sources": hayes_sources["provenance"],
+        "ems_facts": ems_facts(ems_sources),
+        "rows": list(rows),
+    }
+
+
+# Every capability of this module paired with the named test that proves it (checked by `ast`
+# against real test names in `tests/test_demo1a_profile_conditions.py`).
+CAPABILITY_CONTROL_GATES: Final[tuple[tuple[str, str], ...]] = (
+    ("condition_map_at_confirmed_pin", "test_the_confirmed_pin_refusal_is_load_bearing"),
+    ("owner_for", "test_the_owner_reason_closure_is_load_bearing"),
+    (
+        "candidate_control_ids",
+        "test_each_membership_rule_admits_its_pre_registered_synthetic_set",
+    ),
+    (
+        "excluded_controls",
+        "test_every_excluded_control_names_every_non_demonstrated_condition_with_its_owner",
+    ),
+    ("load_yaml_strictly", "test_the_strict_yaml_duplicate_check_is_load_bearing"),
+    (
+        "load_json_strictly",
+        "test_a_duplicate_member_or_non_standard_constant_in_a_json_source_refuses_the_source",
+    ),
+    ("profile_controls_digest", "test_the_controls_digest_moves_when_any_ruled_field_moves"),
+)

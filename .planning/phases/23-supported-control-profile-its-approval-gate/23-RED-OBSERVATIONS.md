@@ -166,3 +166,67 @@ The completeness one-liner (23-01-PLAN.md Task 3, second verify), run before any
 
     (8, 4, [])
     EXIT=0
+
+## 23-02 Task 1 -- pin binding, strict loaders, real-pin map
+
+Date: 2026-09-19. Executor: gsd-executor for plan 23-02, HEAD `477c540013` before the task.
+Tests: `test_the_condition_map_refuses_an_ems_commit_other_than_the_confirmed_pin` (five
+parametrized values), `test_the_confirmed_pin_refusal_is_load_bearing`,
+`test_the_condition_map_entry_point_has_no_default_and_no_bypass_parameter`,
+`test_condition_two_is_read_from_the_resolver_at_run_time`,
+`test_the_module_carries_no_resolver_code_literal`,
+`test_the_real_pin_map_reproduces_the_pre_registered_figures`,
+`test_the_real_pin_membership_populations_are_the_pre_registered_figures`,
+`test_the_hayes_side_reads_committed_objects_only`,
+`test_a_duplicate_key_in_an_ems_yaml_source_refuses_the_source`,
+`test_a_duplicate_member_or_non_standard_constant_in_a_json_source_refuses_the_source`,
+`test_the_strict_yaml_duplicate_check_is_load_bearing`,
+`test_every_declared_capability_control_names_a_gate_that_exists`.
+
+The sixteen items were appended to `tests/test_demo1a_profile_conditions.py` and run against the
+module as 23-01 committed it, before any production edit. Every attribute the committed module
+lacked was referenced only inside a test body or the module-scoped `real_map` fixture.
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_profile_conditions.py
+
+The runner's own summary line, matching the pre-registered `13 failed, 20 passed, 2 errors`:
+
+    13 failed, 20 passed, 2 errors in 0.51s
+
+The two errors were the two `real_map` items (setup error in the fixture); the thirteen failures
+were the five parametrized refusals and items 2, 3, 4 and 8-12; item 5
+(`test_the_module_carries_no_resolver_code_literal`) passed, as pre-registered. Every failure and
+both errors were an `AttributeError` on the committed module. One failing assertion, verbatim:
+
+    E       AttributeError: module 'hayes_verify.demo1a_profile_conditions' has no attribute 'condition_map_at_confirmed_pin'
+
+GREEN, same command, backgrounded (the real map reads git):
+
+    35 passed in 26.14s
+
+The load-bearing legs (override 30), each run on `-k` of its own leg with its plugin loaded from
+the session scratchpad:
+
+    PYTHONPATH=<scratchpad> ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        -p <plugin> -k <leg> tests/test_demo1a_profile_conditions.py
+
+| Plugin | Leg | Install line | Summary line | Pre-registered |
+|--------|-----|--------------|--------------|----------------|
+| `p2302_pin_stub.py` | `test_the_confirmed_pin_refusal_is_load_bearing` | `[p23-02] installed condition_map_at_confirmed_pin stub (input-ignoring, always raises ProfileConditionPreconditionError)` | `1 failed, 34 deselected in 0.21s` | `1 failed, 34 deselected` |
+| `p2302_pin_neutral.py` | `test_the_confirmed_pin_refusal_is_load_bearing` | `[p23-02] installed _require_confirmed_pin neutral (no-op, refuses nothing)` | `1 failed, 34 deselected in 0.22s` | `1 failed, 34 deselected` |
+| `p2302_yaml_stub.py` | `test_the_strict_yaml_duplicate_check_is_load_bearing` | `[p23-02] installed load_yaml_strictly stub (input-ignoring, always raises _NonInteroperableDocumentError)` | `1 failed, 34 deselected in 0.13s` | `1 failed, 34 deselected` |
+| `p2302_yaml_neutral.py` | `test_the_strict_yaml_duplicate_check_is_load_bearing` | `[p23-02] installed _repeated_mapping_key neutral (always returns None)` | `1 failed, 34 deselected in 0.11s` | `1 failed, 34 deselected` |
+
+One failing assertion from each plugin run, verbatim:
+
+    p2302_pin_stub:     E       hayes_verify.demo1a_profile_conditions.ProfileConditionPreconditionError: stub: input ignored
+    p2302_pin_neutral:  E       test_demo1a_profile_conditions._GitReadAttempted: repository_root_confirmed
+    p2302_yaml_stub:    E       hayes_verify.demo1a_profile_conditions._NonInteroperableDocumentError: stub: input ignored
+    p2302_yaml_neutral: E       Failed: DID NOT RAISE <class 'ValueError'>
+
+Under the two stubs the leg failed at its second half (the neutralised call no longer behaves as
+the real module's would: test file lines 767 and 1181); under the two neutral plugins it failed
+at its first half, the real-module assertion (lines 760 and 1175).

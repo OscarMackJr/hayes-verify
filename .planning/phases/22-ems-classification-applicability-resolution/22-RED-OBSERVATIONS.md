@@ -1649,3 +1649,84 @@ The stand-in guard scans 39 legs and reports none uninstalled: the closure audit
 `(24, [], 39, [])` and `EXIT=0`. Every neutralised form in the two new legs is a lambda, and the
 sweep projection is the module-level helper `_passthrough_projection`, so no leg defines a nested
 function.
+
+## 22-12 Task 1 -- GC2-WR-02 reproduced by the ref_without_printable mutant surviving the whole file, then killed by three non-printable refs
+
+**GC2-WR-02 reproduced first (2026-09-19 UTC), against the committed test file and module at
+`a3cc514455`.** The round-3 reviewer's plugin `gc2_mutant_plugin.py` was read from the session
+scratchpad unchanged. At import it installs one in-memory copy of `_authority_ref_recognised` that
+keeps the `str`, non-empty and `strip()` conjuncts and drops `isprintable()`; no committed file was
+edited to observe it. The run was backgrounded, one test-runner process at a time.
+
+```
+GC2_MUTANT=ref_without_printable PYTHONPATH=<scratchpad> ./.venv/Scripts/python.exe -m pytest -q \
+    -p tests.aa4_suite_netblock -p gc2_mutant_plugin tests/test_demo1a_applicability_resolution.py
+```
+
+Install line, verbatim: `[gc2-mutant] installed ref_without_printable over r._authority_ref_recognised`.
+Summary line, verbatim: `292 passed in 215.21s (0:03:35)`. Pre-registered: `292 passed`, with the
+install line. It matched. The ref clause's printable conjunct could be deleted with the whole file
+green.
+
+**The edit.** Three labelled values were appended to `_MAPPING_SHAPED_AUTHORITY_VALUES` after
+`extra_scope_key`, each with the recognised authority kind `_K`: `newline_in_ref` (`"x\ny"`),
+`nul_in_ref` (`"x\x00y"`) and `line_separator_in_ref` (`"x\u2028y"`), each written as an escape
+sequence in an ordinary string literal. The raw-bytes check over the test file printed
+`(0, 0, 0)` and `EXIT=0`: no raw NUL, no raw U+2028, no CR. The comment above the tuple and the last
+sentence of the mapping test's docstring were corrected to the measured figures; no other line and
+no module changed.
+
+**The mapping subset under each mutant (2026-09-19 UTC)**, after the edit, one run at a time:
+
+```
+[GC2_MUTANT=<mutant> PYTHONPATH=<scratchpad>] ./.venv/Scripts/python.exe -m pytest -q \
+    -p tests.aa4_suite_netblock [-p gc2_mutant_plugin] tests/test_demo1a_applicability_resolution.py \
+    -k test_a_mapping_authority_outside_the_recognised_shape_refuses
+```
+
+| Module | Summary line, verbatim | Failing ids |
+|--------|------------------------|-------------|
+| real (no plugin) | `10 passed, 285 deselected in 12.18s` | none |
+| `ref_without_printable` | `3 failed, 7 passed, 285 deselected in 7.42s` | `newline_in_ref`, `nul_in_ref`, `line_separator_in_ref` |
+| `no_kind_check` | `2 failed, 8 passed, 285 deselected in 7.50s` | `wrong_kind`, `rule_kind_as_authority_kind` |
+| `no_ref_check` | `6 failed, 4 passed, 285 deselected in 8.67s` | `empty_ref`, `unstripped_ref`, `integer_ref`, `newline_in_ref`, `nul_in_ref`, `line_separator_in_ref` |
+| `no_keyset_check` | `1 failed, 9 passed, 285 deselected in 9.15s` | `extra_scope_key` |
+
+Each mutant output carried its install line (`[gc2-mutant] installed <mutant> over
+r._authority_ref_recognised` for `ref_without_printable`, `... over
+r._not_applicable_authority_recognised` for the other three). Pre-registered: `10 passed`,
+`3 failed, 7 passed`, `2 failed, 8 passed`, `6 failed, 4 passed` and `1 failed, 9 passed`, each with
+285 deselected. It matched, with the ids as the objective's table derives.
+
+`[newline_in_ref]` under `ref_without_printable`, verbatim. With the printable conjunct gone, the
+synthetic entry resolves:
+
+```
+>       assert _single_code(repo, commit, target_classification=dict(_SYN_WHEN)) == expected
+E       AssertionError: assert ('RESOLVED_NO...PPLICABLE', 1) == ('EMS_NOT_APP...NRESOLVED', 1)
+E         At index 0 diff: 'RESOLVED_NOT_APPLICABLE' != 'EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED'
+```
+
+**The whole file after the edit (2026-09-19 UTC)**, backgrounded, one at a time:
+
+- real module: `295 passed in 211.48s (0:03:31)`. Pre-registered `295 passed`. It matched.
+- `ref_without_printable`, with its install line: `3 failed, 292 passed in 211.76s (0:03:31)`,
+  failing exactly `test_a_mapping_authority_outside_the_recognised_shape_refuses[newline_in_ref]`,
+  `[nul_in_ref]` and `[line_separator_in_ref]`. Pre-registered `3 failed, 292 passed`. It matched.
+
+**A measured exclusion, the planner's.** An ASCII-space ref `"x y"` is printable and resolves at
+HEAD (`p12_probe_ref.txt`, row `PROBE_ascii_space_in_ref`), because the module is right to accept
+it. It cannot be a refusal value, so the third value is U+2028 LINE SEPARATOR.
+
+**The correction to T-22-100.** T-22-100's Mitigation Plan cell in `22-11-PLAN.md` named the
+mapping values and the clause legs as enforcing the authority-ref clause. They did not reach its
+printable conjunct: the reproduction above is the measurement. Under CLAUDE.md § Threat models that
+was a named check that did not enforce what was claimed for it. T-22-109 in `22-12-PLAN.md`
+supersedes that cell's claim for the printable conjunct. `22-11-PLAN.md` is not edited.
+
+**Disclosed.** The three test-file edits were applied while the reproduction run was in progress,
+after its collection had finished (its progress line stood at 24%); the run had already imported
+the committed file, and its summary above is the committed file's. The first edit wrote the third
+value's character raw rather than as its escape; the raw-bytes check was run, the one raw
+U+2028 sequence was replaced by the six-character escape before any test run over the edited file,
+and the check then printed `(0, 0, 0)`.

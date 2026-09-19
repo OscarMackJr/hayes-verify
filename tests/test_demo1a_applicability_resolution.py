@@ -4538,10 +4538,12 @@ def test_the_unread_record_applicability_check_is_load_bearing(
 
 _K: Final[str] = r.RECOGNISED_NOT_APPLICABLE_AUTHORITY_KIND
 
-# The reviewer's seven mapping-shaped authority values, verbatim from 22-11-PLAN.md's table. Each
-# reaches the kind, ref or key-set clause, which none of `_NON_NULL_AUTHORITY_VALUES` does.
-# `kind_only` is killed by no single-clause mutant -- only by deleting two clauses together -- and
-# stays here as a refusal regression value.
+# The first seven are 22-11's mapping-shaped authority values, verbatim from 22-11-PLAN.md's table.
+# Each reaches the kind, ref or key-set clause, which none of `_NON_NULL_AUTHORITY_VALUES` does. The
+# last three are plan 22-12's non-empty, stripped, non-printable refs (GC2-WR-02, T-22-109), the
+# only values that reach the ref clause's printable conjunct. `kind_only` is killed by no
+# single-clause mutant -- only by deleting two clauses together -- and stays here as a refusal
+# regression value.
 _MAPPING_SHAPED_AUTHORITY_VALUES: Final[tuple[tuple[str, dict[str, object]], ...]] = (
     ("wrong_kind", {"authority_kind": "EMS_AUTHORITY_V1", "authority_ref": "x"}),
     (
@@ -4553,6 +4555,9 @@ _MAPPING_SHAPED_AUTHORITY_VALUES: Final[tuple[tuple[str, dict[str, object]], ...
     ("integer_ref", {"authority_kind": _K, "authority_ref": 7}),
     ("kind_only", {"authority_kind": _K}),
     ("extra_scope_key", {"authority_kind": _K, "authority_ref": "x", "scope": "all"}),
+    ("newline_in_ref", {"authority_kind": _K, "authority_ref": "x\ny"}),
+    ("nul_in_ref", {"authority_kind": _K, "authority_ref": "x\x00y"}),
+    ("line_separator_in_ref", {"authority_kind": _K, "authority_ref": "x\u2028y"}),
 )
 
 # The two record keys that carry an entry's own declaration through.
@@ -4600,9 +4605,10 @@ def test_a_mapping_authority_outside_the_recognised_shape_refuses(
     """GC-WR-01, T-22-100: a mapping-shaped authority outside the one recognised shape refuses
     `EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED` through both entry points under the matching
     target. The committed recogniser already refuses each; the finding was that deleting its kind,
-    ref or key-set clause left every test green. These values kill the reviewer's three mutants
-    2/3/1 (`wrong_kind` and `rule_kind_as_authority_kind`; the three ref values;
-    `extra_scope_key`)."""
+    ref or key-set clause left every test green. T-22-109: the ten values kill the four in-memory
+    mutants as measured -- `no_kind_check` 2 (`wrong_kind`, `rule_kind_as_authority_kind`),
+    `no_ref_check` 6 (the six ref values), `no_keyset_check` 1 (`extra_scope_key`) and
+    `ref_without_printable` 3 (the three non-printable refs, GC2-WR-02)."""
     control = _with(_synthetic_control(when=_SYN_WHEN), not_applicable_authority=authority)
     repo, commit = _throwaway_applicability_repository(tmp_path, controls=[control])
     expected = (r.EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED, r.APPLICABILITY_UNRESOLVED, 1)

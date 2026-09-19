@@ -49,3 +49,61 @@ After the module was written, the same command over the test file together with
 `tests/test_demo1a_phase_governance.py` (module pin moved 8 to 9) read:
 
     19 passed in 0.40s
+
+## 23-01 Task 2 -- owner closure and exclusion completeness
+
+Date: 2026-09-19. Tests:
+`test_every_non_demonstrated_condition_gets_exactly_one_owner_from_the_closed_vocabulary`,
+`test_an_unknown_reason_or_condition_raises_rather_than_defaulting`,
+`test_the_owner_reason_closure_is_load_bearing`,
+`test_the_membership_rule_is_mechanical_over_row_order`,
+`test_the_membership_rule_takes_only_the_map_and_a_closed_rule_id`,
+`test_every_excluded_control_names_every_non_demonstrated_condition_with_its_owner`,
+`test_every_ems_evidence_authority_text_maps_to_one_schema_valid_class`,
+`test_the_controls_digest_moves_when_any_ruled_field_moves`.
+
+The eight items were appended to `tests/test_demo1a_profile_conditions.py` and run against the
+module as Task 1 committed it (`e9a588a4fb`), before any production edit; every attribute the
+committed module lacked was referenced only inside a test body.
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_profile_conditions.py
+
+The runner's own summary line, matching the pre-registered `4 failed, 15 passed`:
+
+    4 failed, 15 passed in 0.25s
+
+The four failing ids, as pre-registered (items 7, 8, 9 and 12; items 10, 11, 13 and 14 passed):
+
+    FAILED tests/test_demo1a_profile_conditions.py::test_every_non_demonstrated_condition_gets_exactly_one_owner_from_the_closed_vocabulary
+    FAILED tests/test_demo1a_profile_conditions.py::test_an_unknown_reason_or_condition_raises_rather_than_defaulting
+    FAILED tests/test_demo1a_profile_conditions.py::test_the_owner_reason_closure_is_load_bearing
+    FAILED tests/test_demo1a_profile_conditions.py::test_every_excluded_control_names_every_non_demonstrated_condition_with_its_owner
+
+One failing assertion each, verbatim:
+
+    E       AttributeError: module 'hayes_verify.demo1a_profile_conditions' has no attribute 'KNOWN_NON_DEMONSTRATED_REASONS'
+    E       Failed: DID NOT RAISE <class 'hayes_verify.demo1a_profile_conditions.ProfileConditionError'>
+    E       Failed: DID NOT RAISE <class 'hayes_verify.demo1a_profile_conditions.ProfileConditionError'>
+    E       AttributeError: module 'hayes_verify.demo1a_profile_conditions' has no attribute 'excluded_controls'
+
+After `KNOWN_NON_DEMONSTRATED_REASONS`, `_reason_known`, the reason check in `owner_for` and
+`excluded_controls` were added, the same command read:
+
+    19 passed in 0.17s
+
+**Scratch-plugin legs (override 30).** Three plugins in the session scratchpad, loaded with
+`PYTHONPATH=<scratchpad>` and `-p <plugin>`, each installing its rebinding at session start and
+printing its install line. Each run used:
+
+    PYTHONPATH=<scratchpad> ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        -p <plugin> tests/test_demo1a_profile_conditions.py \
+        -k "test_the_owner_reason_closure_is_load_bearing or test_every_excluded_control_names_every_non_demonstrated_condition_with_its_owner"
+
+| Plugin | Install line | Summary line (pre-registered `1 failed, 1 passed`, 17 deselected) | Failing item and assertion |
+|--------|--------------|--------------|--------------|
+| `p2301_owner_stub.py` (entry point `owner_for` rebound to an input-ignoring function that raises `ProfileConditionError`, the real module's answer on the planted reason) | `[p23-01] installed owner_for stub (input-ignoring, always raises ProfileConditionError)` | `1 failed, 1 passed, 17 deselected in 0.14s` | `test_the_owner_reason_closure_is_load_bearing`: `E       hayes_verify.demo1a_profile_conditions.ProfileConditionError: stub: input ignored` |
+| `p2301_owner_neutral.py` (predicate `_reason_known` rebound to accept every reason) | `[p23-01] installed _reason_known neutral (accepts every reason)` | `1 failed, 1 passed, 17 deselected in 0.10s` | `test_the_owner_reason_closure_is_load_bearing`: `E       Failed: DID NOT RAISE <class 'hayes_verify.demo1a_profile_conditions.ProfileConditionError'>` |
+| `p2301_first_only.py` (`excluded_controls` rebound to keep only the first blocking condition) | `[p23-01] installed excluded_controls first-only (keeps only the first blocking condition)` | `1 failed, 1 passed, 17 deselected in 0.10s` | `test_every_excluded_control_names_every_non_demonstrated_condition_with_its_owner`: `E       AssertionError: assert 1 == 8` |

@@ -59,15 +59,81 @@ class ProfileConditionError(ValueError):
     unknown evidence-authority text. Never defaulted."""
 
 
+# The closed set of reasons each condition can carry when it is not DEMONSTRATED. Conditions 1 and
+# 3-10 are built from DEMO-0's own imported constants, never retyped strings; condition 2 is every
+# Phase 22 resolver code except the two resolving ones. A reason outside its condition's set never
+# reaches an owner: `owner_for` raises (`::test_the_owner_reason_closure_is_load_bearing`).
+KNOWN_NON_DEMONSTRATED_REASONS: Final[dict[str, frozenset[str]]] = {
+    # `_evaluate_identity_condition`
+    "1": frozenset(
+        {d0.IDENTITY_SOURCE_NOT_ADMITTED, d0.IDENTITY_NAME_ABSENT, d0.IDENTITY_NAME_MISMATCH}
+    ),
+    # the Phase 22 resolver's `RESOLUTION_CODES`, less the two resolving members (D23-02)
+    "2": frozenset(resolution.RESOLUTION_CODES)
+    - {resolution.RESOLVED_NOT_APPLICABLE, resolution.RESOLVED_APPLICABLE},
+    # `_evaluate_evidence_condition`
+    "3": frozenset(
+        {
+            d0.EVIDENCE_AUTHORITY_SOURCE_NOT_ADMITTED,
+            d0.EVIDENCE_AUTHORITY_ABSENT,
+            d0.EVIDENCE_AUTHORITY_SOURCES_DISAGREE,
+        }
+    ),
+    # `_evaluate_route_condition`
+    "4": frozenset(
+        {
+            d0.ROUTE_FAMILY_UNKNOWN,
+            d0.ROUTE_NO_ADMITTED_RULES_FILE,
+            d0.ROUTE_NO_RULES_ENTRY,
+            d0.ROUTE_RULES_ENTRY_UNSUPPORTED,
+            d0.ROUTE_RULES_ENTRY_INCOMPLETE,
+        }
+    ),
+    # `_evaluate_evaluator_condition`
+    "5": frozenset(
+        {
+            d0.REGISTRY_SOURCE_NOT_ADMITTED,
+            d0.REGISTRY_SOURCE_MALFORMED,
+            d0.REGISTRY_ROW_ABSENT,
+            d0.REGISTRY_DECLARES_UNSUPPORTED,
+            d0.REGISTRY_ROW_NOT_IMPLEMENTED,
+            d0.REGISTRY_HEADER_CONTRADICTS_ROWS,
+            d0.EVALUATOR_CODE_NOT_ADMITTED,
+            d0.EVALUATOR_FAMILY_MODULE_ABSENT,
+        }
+    ),
+    # `_evaluate_target_technology_condition`
+    "6": frozenset({d0.TARGET_CLASS_UNDEFINED}),
+    # `_evaluate_test_evidence_condition`, conditions 7-10
+    "7": frozenset({d0.NO_ADMITTED_NAMED_TEST}),
+    "8": frozenset({d0.NO_ADMITTED_NAMED_TEST}),
+    "9": frozenset({d0.NO_ADMITTED_NAMED_TEST}),
+    "10": frozenset({d0.NO_ADMITTED_NAMED_TEST}),
+}
+
+
+def _reason_known(condition_key: str, reason: str) -> bool:
+    """Whether `reason` is in the closed non-DEMONSTRATED set of `condition_key`."""
+    return reason in KNOWN_NON_DEMONSTRATED_REASONS.get(condition_key, frozenset())
+
+
 def owner_for(condition_key: str, status: str, reason_codes: Sequence[str]) -> str | None:
     """The one owner of a condition cell: `None` when it is DEMONSTRATED, otherwise the owner the
-    condition key names. An unknown key or status raises rather than defaulting."""
+    condition key names. An unknown key or status, a non-DEMONSTRATED cell with no reason, or a
+    reason outside the condition's closed set raises rather than defaulting."""
     if condition_key not in OWNER_BY_CONDITION:
         raise ProfileConditionError(f"unknown condition key: {condition_key!r}")
     if status not in d0.CONDITION_STATUSES:
         raise ProfileConditionError(f"unknown condition status: {status!r}")
     if status == d0.DEMONSTRATED:
         return None
+    if not reason_codes:
+        raise ProfileConditionError(f"condition {condition_key} is {status} with no reason")
+    for reason in reason_codes:
+        if not _reason_known(condition_key, reason):
+            raise ProfileConditionError(
+                f"unknown reason {reason!r} for condition {condition_key} ({status})"
+            )
     return OWNER_BY_CONDITION[condition_key]
 
 
@@ -242,6 +308,27 @@ def candidate_control_ids(condition_map: Sequence[Mapping], *, rule: str) -> tup
     """The sorted ids of the rows `rule` admits. The predicate reads only the row."""
     _check_rule(rule)
     return tuple(sorted(row["control_id"] for row in condition_map if _admits(rule, row)))
+
+
+def excluded_controls(condition_map: Sequence[Mapping], *, rule: str) -> tuple[dict, ...]:
+    """Every row `rule` does not admit, in id order, naming every non-DEMONSTRATED condition with
+    its status and owner in declared condition order -- never only the first (D23-08)."""
+    admitted = set(candidate_control_ids(condition_map, rule=rule))
+    rows = sorted(
+        (row for row in condition_map if row["control_id"] not in admitted),
+        key=lambda row: row["control_id"],
+    )
+    return tuple(
+        {
+            "control_id": row["control_id"],
+            "blocking_conditions": [
+                {"condition": key, "status": cell["status"], "owner": cell["owner"]}
+                for key, cell in _cells(row)
+                if cell["status"] != d0.DEMONSTRATED
+            ],
+        }
+        for row in rows
+    )
 
 
 # ---------------------------------------------------------------------------------------------

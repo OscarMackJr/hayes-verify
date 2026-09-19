@@ -1278,14 +1278,15 @@ def test_the_refusal_precedence_is_first_match_wins(tmp_path: Path) -> None:
 
 
 def test_every_declared_capability_control_names_a_gate_that_exists() -> None:
-    """`CAPABILITY_CONTROL_GATES` names seven `(control, gate)` pairs. Every control must be a real
+    """`CAPABILITY_CONTROL_GATES` names eight `(control, gate)` pairs. Every control must be a real
     attribute of `demo1a_applicability_resolution`, and every gate a real top-level test `def` in
     this file, parsed with `ast` rather than by substring search -- the
     `tests/test_demo1a_git_reader.py` precedent. The control names are compared by `==`, so a
     control quietly dropped from the declaration fails here rather than disappearing. Plan 22-05
     added `resolve_every_control`, gated by its never-empty sweep test (CR-05); plan 22-06 added
     `RECOGNISED_NOT_APPLICABLE_AUTHORITY_KIND`, gated by the unrecognised-authority test
-    (CR-01)."""
+    (CR-01); plan 22-08 added `uncited_resolutions`, gated by the not-authority-shaped citation
+    test (WR-02)."""
     tree = ast.parse(Path(__file__).resolve().read_text(encoding="utf-8"))
     defined = {node.name for node in tree.body if isinstance(node, ast.FunctionDef)}
 
@@ -1299,6 +1300,8 @@ def test_every_declared_capability_control_names_a_gate_that_exists() -> None:
         "resolve_every_control",
         # Plan 22-06 (CR-01): the Hayes-declared hypothetical authority shape.
         "RECOGNISED_NOT_APPLICABLE_AUTHORITY_KIND",
+        # Plan 22-08 (WR-02): the D22-06 citation gate, which now reads every citation.
+        "uncited_resolutions",
     )
     for control, gate in gates:
         assert hasattr(r, control), (control, gate)
@@ -3262,3 +3265,106 @@ def test_the_regular_file_mode_check_is_load_bearing(
     monkeypatch.setattr(r, "_regular_file_entry", _always_passes, raising=True)
     neutralised = _single_code(repo, commit, target_classification=dict(_SYN_WHEN))
     assert neutralised == (r.RESOLVED_NOT_APPLICABLE, r.NOT_APPLICABLE, 1)
+
+
+# =================================================================================================
+# Plan 22-08 (gap closure): 22-REVIEW.md WR-02 -- `uncited_resolutions` counted a read record's
+# citations without reading them, so `[{}]`, `[None]`, `["x"]` and a catalog-path citation all
+# passed as cited (D22-06). Every commit and blob id below is synthetic (override 4).
+# =================================================================================================
+
+_WR02_VALID_CITATION: Final[dict[str, str]] = {
+    "ems_commit": "a" * 40,
+    "path": r.EMS_APPLICABILITY_AUTHORITY_PATH,
+    "blob": "b" * 40,
+}
+
+# The fifteen malformed or misdirected citation lists of 22-08-PLAN.md's WR-02 enumeration. The
+# first four ids are the review's reproduction, verbatim.
+_WR02_NOT_AUTHORITY_SHAPED: Final[list[tuple[str, list]]] = [
+    ("empty_mapping", [{}]),
+    ("null_element", [None]),
+    ("bare_string", ["x"]),
+    ("catalog_path_only", [{"path": "registry/control_catalog.yaml"}]),
+    ("integer_element", [1]),
+    ("empty_list_element", [[]]),
+    ("full_shape_catalog_path", [{**_WR02_VALID_CITATION, "path": r.EMS_CONTROL_CATALOG_PATH}]),
+    ("full_shape_other_registry_path", [{**_WR02_VALID_CITATION, "path": "registry/other.json"}]),
+    (
+        "blob_missing",
+        [{key: value for key, value in _WR02_VALID_CITATION.items() if key != "blob"}],
+    ),
+    ("extra_role_key", [{**_WR02_VALID_CITATION, "role": "x"}]),
+    ("upper_case_commit", [{**_WR02_VALID_CITATION, "ems_commit": "A" * 40}]),
+    ("commit_39_hex", [{**_WR02_VALID_CITATION, "ems_commit": "a" * 39}]),
+    ("blob_null", [{**_WR02_VALID_CITATION, "blob": None}]),
+    ("valid_then_empty_mapping", [dict(_WR02_VALID_CITATION), {}]),
+    ("empty_mapping_then_valid", [{}, dict(_WR02_VALID_CITATION)]),
+]
+
+
+def _wr02_read_records(citations: object) -> list[dict]:
+    """The same citation list on the two read codes of the planner's scope walk: a resolving
+    `RESOLVED_NOT_APPLICABLE` record and an `EMS_NOT_APPLICABLE_RULE_ABSENT` refusal. Each record
+    gets its own deep copy, so one cannot alias the other."""
+    return [
+        {
+            "code": r.RESOLVED_NOT_APPLICABLE,
+            "applicability": r.NOT_APPLICABLE,
+            "applicability_rule_citations": copy.deepcopy(citations),
+        },
+        {
+            "code": r.EMS_NOT_APPLICABLE_RULE_ABSENT,
+            "applicability": r.APPLICABILITY_UNRESOLVED,
+            "applicability_rule_citations": copy.deepcopy(citations),
+        },
+    ]
+
+
+@pytest.mark.parametrize(
+    "citations",
+    [pytest.param(citations, id=case_id) for case_id, citations in _WR02_NOT_AUTHORITY_SHAPED],
+)
+def test_a_citation_that_is_not_the_authority_shape_is_reported_uncited(citations: list) -> None:
+    """WR-02, D22-06, T-22-76: a record that read its source is cited only when every citation it
+    carries is a mapping of exactly `ems_commit`, `path` and `blob`, with a 40-lowercase-hex
+    commit and blob and the authority path. Each of these fifteen lists, on both read codes, is
+    reported uncited. Before plan 22-08 every one of them passed as cited."""
+    records = _wr02_read_records(citations)
+    reported = r.uncited_resolutions(records)
+    assert reported == tuple(records), [record["code"] for record in reported]
+
+
+def test_every_citation_the_uncited_check_accepts_validates_against_the_shipped_definition(
+    tmp_path: Path, real_sweep: tuple[dict, ...]
+) -> None:
+    """WR-02, T-22-76: the gate a consumer calls is at least as strict as the shipped contract.
+    Over the fifteen lists above, the one valid list, the eighty real records and one synthetic
+    population record, every record `uncited_resolutions` does not report carries citations that
+    each validate against `$defs.applicability_rule_citation` with zero errors and name
+    `EMS_APPLICABILITY_AUTHORITY_PATH`. At least eighty-two records must be accepted first, so this
+    cannot pass by accepting nothing."""
+    repo, commit = _throwaway_repository_with_registry_blob(
+        tmp_path, name="wr02-population", content=_population_document_bytes(controls=[])
+    )
+    (population_record,) = r.resolve_every_control(ems_commit=commit, ems_repository_root=repo)
+    candidates: list[dict] = [
+        record
+        for _case_id, citations in _WR02_NOT_AUTHORITY_SHAPED
+        for record in _wr02_read_records(citations)
+    ]
+    candidates.append(_wr02_read_records([dict(_WR02_VALID_CITATION)])[0])
+    candidates.extend(real_sweep)
+    candidates.append(population_record)
+    reported_ids = {id(record) for record in r.uncited_resolutions(candidates)}
+    accepted = [record for record in candidates if id(record) not in reported_ids]
+    assert len(accepted) >= 82, len(accepted)
+    problems = [
+        (record["code"], citation)
+        for record in accepted
+        for citation in record["applicability_rule_citations"]
+        if not isinstance(citation, dict)
+        or definition_errors(CONTRACT_DEFS_SCHEMA_NAME, "applicability_rule_citation", citation)
+        or citation.get("path") != r.EMS_APPLICABILITY_AUTHORITY_PATH
+    ]
+    assert problems == []

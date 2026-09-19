@@ -273,9 +273,16 @@ CAPABILITY_CONTROL_GATES: Final[tuple[tuple[str, str], ...]] = (
         "RECOGNISED_NOT_APPLICABLE_AUTHORITY_KIND",
         "test_an_unrecognised_not_applicable_authority_refuses",
     ),
+    (
+        "uncited_resolutions",
+        "test_a_citation_that_is_not_the_authority_shape_is_reported_uncited",
+    ),
 )
 
 _COMMIT_SHA_RE: Final[re.Pattern[str]] = re.compile(reader.OBJECT_NAME_PATTERN)
+
+# The exact key set of one applicability-rule citation, D21-02's shape (plan 22-08, WR-02).
+_CITATION_KEYS: Final[frozenset[str]] = frozenset({"ems_commit", "path", "blob"})
 
 # The two git tree-entry modes of a regular file, plain and executable (plan 22-07, WR-05). Declared
 # here because `demo1a_git_reader` exports only `TREE_MODE`. A symlink (`120000`) or a gitlink
@@ -697,7 +704,7 @@ def applicability_refusal(
     if code is not None:
         return code
 
-    if entry is None:
+    if not _control_entry_present(entry):
         return EMS_CONTROL_ENTRY_ABSENT
 
     return _entry_refusal(
@@ -705,10 +712,30 @@ def applicability_refusal(
     )
 
 
+def _document_readable(document: object) -> bool:
+    """The document parsed: anything but `None`, which `_parse_document` returns for a blob that
+    could not be decoded or parsed (plan 22-08, WR-06 -- factored out of `_document_refusal` so a
+    load-bearing leg can neutralise the check in the module itself)."""
+    return document is not None
+
+
+def _control_entry_present(entry: object) -> bool:
+    """The request matched an entry: anything but `None` (plan 22-08, WR-06 -- factored out of
+    `applicability_refusal`). A JSON `null` element in hand is malformed, not absent; see
+    `applicability_refusal`."""
+    return entry is not None
+
+
+def _not_applicable_rule_present(entry: dict) -> bool:
+    """The entry carries a `not_applicable_rule` that is not `null`; an absent key counts as
+    `null` (plan 22-08, WR-06 -- factored out of `_entry_refusal`)."""
+    return entry.get("not_applicable_rule") is not None
+
+
 def _document_refusal(document: object) -> str | None:
     """The document half of the precedence walk: `EMS_SOURCE_DOCUMENT_UNREADABLE`, then the first
     code `ems_semantics_problems` reports; `None` when the document passes both."""
-    if document is None:
+    if not _document_readable(document):
         return EMS_SOURCE_DOCUMENT_UNREADABLE
 
     semantics_problems = ems_semantics_problems(document)
@@ -734,8 +761,7 @@ def _entry_refusal(
     if not _control_default_applicability_recognised(entry):
         return EMS_CONTROL_DEFAULT_APPLICABILITY_UNRECOGNISED
 
-    rule = entry.get("not_applicable_rule")
-    if rule is None:
+    if not _not_applicable_rule_present(entry):
         return EMS_NOT_APPLICABLE_RULE_ABSENT
 
     when = _recognised_rule_when(entry)
@@ -982,7 +1008,19 @@ def uncited_resolutions(records: Iterable[object]) -> tuple[object, ...]:
     so nothing was read. It correctly carries no citation and is never reported. Every other
     record must carry at least one citation: a code in `SOURCE_READ_CODES`, and also a code this
     module does not declare, which is treated as read and so fails closed. A non-mapping record is
-    reported too. A non-list citation field, or an empty one, counts as uncited.
+    reported too.
+
+    **Every citation is inspected, not counted (plan 22-08, 22-REVIEW.md WR-02).** A read record is
+    cited only when its citation field is a non-empty `list` and every element of it is
+    `_citation_well_formed`: a mapping of exactly `ems_commit`, `path` and `blob`, the commit and
+    blob each a 40-lowercase-hex object name, and the path exactly
+    `EMS_APPLICABILITY_AUTHORITY_PATH`. One malformed element among valid ones reports the record.
+    Pinning the path is stricter than the shipped `$defs.applicability_rule_citation`, which does
+    not constrain it: a full-shape citation naming the control catalog validates there, yet the
+    catalog is never applicability authority, so such a record read nothing it may cite. The check
+    is made here directly, not through `demo1a_contracts`, so this module loads no schema;
+    `::test_every_citation_the_uncited_check_accepts_validates_against_the_shipped_definition`
+    proves every list it accepts also validates against `$defs`.
 
     **This builds to D22-06's broader reading: cite whenever a source was actually read, whatever
     the terminal state.** The shipped package schema's `control_result` requires
@@ -998,7 +1036,29 @@ def uncited_resolutions(records: Iterable[object]) -> tuple[object, ...]:
         citations = record.get("applicability_rule_citations")
         if not isinstance(citations, list) or not citations:
             uncited.append(record)
+            continue
+        if not all(_citation_well_formed(citation) for citation in citations):
+            uncited.append(record)
     return tuple(uncited)
+
+
+def _citation_well_formed(citation: object) -> bool:
+    """One citation names the admitted authority exactly (D22-06, plan 22-08 WR-02): a mapping of
+    exactly `_CITATION_KEYS`, whose `ems_commit` and `blob` are strings fully matching
+    `_COMMIT_SHA_RE` and whose `path` is exactly `EMS_APPLICABILITY_AUTHORITY_PATH`."""
+    if not isinstance(citation, dict) or set(citation) != _CITATION_KEYS:
+        return False
+    commit = citation.get("ems_commit")
+    blob = citation.get("blob")
+    path = citation.get("path")
+    return (
+        isinstance(commit, str)
+        and _COMMIT_SHA_RE.fullmatch(commit) is not None
+        and isinstance(blob, str)
+        and _COMMIT_SHA_RE.fullmatch(blob) is not None
+        and isinstance(path, str)
+        and path == EMS_APPLICABILITY_AUTHORITY_PATH
+    )
 
 
 def _require_resolvable_pin(*, ems_commit: str, ems_repository_root: Path) -> None:

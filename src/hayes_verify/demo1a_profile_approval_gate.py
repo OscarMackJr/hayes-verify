@@ -11,8 +11,18 @@ reproduces both gaps against the unchanged Phase 21 gate.
 the Phase 21 gate first and returns its code unchanged. It then refuses, first match wins, in
 `APPROVAL_GATE_REFUSAL_CODES` order: a pin other than the confirmed EMS pin; a ruling record other
 than the Phase 23 record; any of the seven profile-content items whose verbatim selected option is
-not a pinned approving option, or which is unruled. It never interprets ruling prose: it matches
-pinned verbatim labels only, and a free-text `Other` approves nothing.
+not a pinned approving option, or which is unruled; controls whose digest is not the digest the
+M2 question carried for the selected rule; a version other than the ruled Hayes-local `1.0.0`;
+root classes other than the ruled projection (the sorted classes the controls use, each in the
+six-token vocabulary). It never interprets ruling prose: it matches pinned verbatim labels and a
+pinned digest line only, and a free-text `Other` approves nothing.
+
+**Branch, projection and loader.** `profile_branch` derives `CANDIDATE_EMPTY`, `PROFILE_APPROVED`
+or `PROFILE_NOT_APPROVED` mechanically from a record's text. `approved_profile_from_candidate`
+projects a ruled rule's candidate controls into a profile whose controls digest equals the
+candidate's, and raises for an empty or unknown rule rather than padding (D23-09, D23-10).
+`load_approved_profile` reads `APPROVED_PROFILE_PATH` strictly and passes it through
+`require_approved_profile`, so a loaded document is returned only once the gate consumes it.
 
 **D23-16 as revised in 23-04-PLAN.md (orchestrator decision 2; an agent decision, not a developer
 ruling).** D23-16 as written bound only the membership item. The revision binds every checkpoint
@@ -50,6 +60,7 @@ from typing import Final
 
 from hayes_verify import demo1a_applicability_resolution as resolution
 from hayes_verify import demo1a_git_reader as reader
+from hayes_verify import demo1a_profile_conditions as conditions
 from hayes_verify import demo1a_profile_consumption_gate as phase21_gate
 
 PHASE_TWENTY_THREE_RULING_RECORD_PATH: Final[str] = (
@@ -122,6 +133,42 @@ APPROVAL_GATE_REFUSAL_CODES: Final[tuple[str, ...]] = (
     PROFILE_VERSION_FILL_NOT_AS_RULED,
     PROFILE_SOURCE_CLASSES_NOT_AS_RULED,
 )
+
+# The three branches `profile_branch` derives (D23-09).
+CANDIDATE_EMPTY: Final[str] = "CANDIDATE_EMPTY"
+PROFILE_APPROVED: Final[str] = "PROFILE_APPROVED"
+PROFILE_NOT_APPROVED: Final[str] = "PROFILE_NOT_APPROVED"
+
+# Each declared capability control paired with the test that gates it, checked by `ast` against
+# the real top-level `def`s of `tests/test_demo1a_profile_approval_gate.py`:
+# `::test_every_declared_capability_control_names_a_gate_that_exists`.
+CAPABILITY_CONTROL_GATES: Final[tuple[tuple[str, str], ...]] = (
+    ("ruled_options", "test_the_ruled_option_parser_reads_exactly_the_verbatim_selection"),
+    ("APPROVING_OPTIONS", "test_the_option_check_is_load_bearing"),
+    ("PHASE_TWENTY_THREE_RULING_RECORD_PATH", "test_the_record_path_check_is_load_bearing"),
+    ("ruled_rule_digests", "test_the_digest_check_is_load_bearing"),
+    ("HAYES_PROFILE_LOCAL_VERSION", "test_the_version_fill_check_is_load_bearing"),
+    ("approved_profile_refusal", "test_the_refusal_precedence_is_first_match_wins"),
+    ("profile_branch", "test_profile_branch_is_mechanical"),
+    (
+        "approved_profile_from_candidate",
+        "test_the_approved_profile_projection_is_schema_valid_and_digest_equal",
+    ),
+    (
+        "load_approved_profile",
+        "test_load_approved_profile_refuses_an_absent_or_non_strict_document",
+    ),
+)
+
+_PROFILE_SCHEMA_VERSION: Final[str] = "1.0.0"
+_PROFILE_KIND: Final[str] = "DEMO1A_SUPPORTED_CONTROL_PROFILE"
+_DEVELOPER_RULING_RECORD: Final[str] = "DEVELOPER_RULING_RECORD"
+_DIGEST_ITEM: Final[str] = "M2"
+# The six evidence-source class tokens (D23-12).
+_SOURCE_CLASS_VOCABULARY: Final[frozenset[str]] = frozenset(
+    conditions.EVIDENCE_SOURCE_CLASS_BY_EMS_TEXT.values()
+)
+_M2_DIGEST_RE: Final[re.Pattern[str]] = re.compile(r"\b(R1|R2P|R2|R3) sha256:([0-9a-f]{64})\b")
 
 _ITEM_HEADING_RE: Final[re.Pattern[str]] = re.compile(
     "^## (" + "|".join(re.escape(item) for item in RULING_ITEM_IDS) + ") \u2014 .+$"
@@ -244,6 +291,19 @@ def question_as_asked(text: str, item: str) -> str | None:
     return questions[0][len(_QUESTION_PREFIX) :]
 
 
+def ruled_rule_digests(text: str) -> dict[str, str]:
+    """Each rule's digest in M2's question line (`<rule> sha256:<64 hex>`). A rule matched more
+    than once yields no digest; no question line yields `{}`."""
+    question = question_as_asked(text, _DIGEST_ITEM)
+    if question is None:
+        return {}
+    found = _M2_DIGEST_RE.findall(question)
+    counts: dict[str, int] = {}
+    for rule, _digest in found:
+        counts[rule] = counts.get(rule, 0) + 1
+    return {rule: digest for rule, digest in found if counts[rule] == 1}
+
+
 # ---------------------------------------------------------------------------------------------
 # The predicates, each looked up at call time so a rebinding is observed (override 30)
 # ---------------------------------------------------------------------------------------------
@@ -259,6 +319,31 @@ def _record_path_is_phase_twenty_three(profile: dict) -> bool:
 
 def _option_approving(item: str, label: str | None) -> bool:
     return label is not None and label in APPROVING_OPTIONS[item]
+
+
+def _digest_as_ruled(profile: dict, text: str) -> bool:
+    """The profile's controls digest equals the digest M2's question carried for the rule M2
+    selected."""
+    rule = RULE_BY_M2_OPTION.get(ruled_options(text)[_DIGEST_ITEM] or "")
+    if rule is None:
+        return False
+    ruled = ruled_rule_digests(text).get(rule)
+    return ruled is not None and ruled == conditions.profile_controls_digest(profile["controls"])
+
+
+def _version_fill_as_ruled(profile: dict) -> bool:
+    """`profile_version` and every `control_version` are the ruled Hayes-local fill."""
+    return profile["profile_version"] == HAYES_PROFILE_LOCAL_VERSION and all(
+        control["control_version"] == HAYES_PROFILE_LOCAL_VERSION for control in profile["controls"]
+    )
+
+
+def _source_classes_as_ruled(profile: dict) -> bool:
+    """Root classes are exactly the sorted classes the controls use, all in the vocabulary."""
+    used = sorted(
+        {token for control in profile["controls"] for token in control["evidence_source_classes"]}
+    )
+    return profile["evidence_source_classes"] == used and set(used) <= _SOURCE_CLASS_VOCABULARY
 
 
 def _ruling_record_text(profile: dict, *, repository_root: Path) -> str:
@@ -301,6 +386,12 @@ def approved_profile_refusal(
     options = ruled_options(text)
     if not all(_option_approving(item, options[item]) for item in RULING_ITEM_IDS):
         return PROFILE_RULED_OPTION_NOT_APPROVING
+    if not _digest_as_ruled(profile, text):
+        return PROFILE_CONTROLS_DIGEST_NOT_AS_RULED
+    if not _version_fill_as_ruled(profile):
+        return PROFILE_VERSION_FILL_NOT_AS_RULED
+    if not _source_classes_as_ruled(profile):
+        return PROFILE_SOURCE_CLASSES_NOT_AS_RULED
     return None
 
 
@@ -314,3 +405,81 @@ def require_approved_profile(profile: dict, *, repository_root: Path, reachable_
         profile_id = profile.get("profile_id") if isinstance(profile, dict) else None
         raise ProfileApprovalRefusedError(refusal, detail=f"profile_id={profile_id!r}")
     return profile
+
+
+def load_approved_profile(*, repository_root: Path, reachable_from: str) -> dict:
+    """Read `APPROVED_PROFILE_PATH` under `repository_root` strictly and return it through
+    `require_approved_profile`. An absent file raises `PROFILE_DOCUMENT_ABSENT`; bytes that do not
+    parse as strict UTF-8 JSON (a repeated member, a non-standard constant) raise
+    `PROFILE_DOCUMENT_UNREADABLE`."""
+    path = Path(repository_root) / APPROVED_PROFILE_PATH
+    if not path.is_file():
+        raise ProfileApprovalRefusedError(PROFILE_DOCUMENT_ABSENT, detail=APPROVED_PROFILE_PATH)
+    try:
+        profile = conditions.load_json_strictly(path.read_bytes())
+    except (OSError, ValueError, RecursionError) as exc:
+        raise ProfileApprovalRefusedError(
+            PROFILE_DOCUMENT_UNREADABLE, detail=APPROVED_PROFILE_PATH
+        ) from exc
+    return require_approved_profile(
+        profile, repository_root=repository_root, reachable_from=reachable_from
+    )
+
+
+# ---------------------------------------------------------------------------------------------
+# The branch and the projection (pure)
+# ---------------------------------------------------------------------------------------------
+
+
+def profile_branch(text: str) -> str:
+    """`CANDIDATE_EMPTY` when O6 or M1 selects an empty-candidate option; otherwise
+    `PROFILE_APPROVED` when every item selects an approving option and the Phase 21
+    `ruling_record_problems` is `[]`; otherwise `PROFILE_NOT_APPROVED`."""
+    options = ruled_options(text)
+    for item, empties in EMPTY_CANDIDATE_OPTIONS.items():
+        if options[item] in empties:
+            return CANDIDATE_EMPTY
+    if all(
+        _option_approving(item, options[item]) for item in RULING_ITEM_IDS
+    ) and not phase21_gate.ruling_record_problems(text):
+        return PROFILE_APPROVED
+    return PROFILE_NOT_APPROVED
+
+
+def approved_profile_from_candidate(
+    candidate: dict, *, rule: str, ruling_record_commit: str, approved_on: str
+) -> dict:
+    """The profile a ruling selecting `rule` approves, projected from the candidate record.
+
+    Raises `ProfileApprovalPreconditionError` for a record that is not a candidate record, a
+    rule outside R1, R2, R2P and R3, or a rule with no member: an empty candidate is reported,
+    never padded (D23-09)."""
+    if not isinstance(candidate, dict) or (
+        candidate.get("record_kind") != conditions.CANDIDATE_RECORD_KIND
+    ):
+        raise ProfileApprovalPreconditionError("not a candidate record")
+    if rule not in RULE_BY_M2_OPTION.values():
+        raise ProfileApprovalPreconditionError(f"rule {rule!r} is not a non-empty membership rule")
+    entry = candidate["rules"][rule]
+    controls = entry["controls"]
+    if not controls:
+        raise ProfileApprovalPreconditionError(f"rule {rule!r} admits no control")
+    return {
+        "schema_version": _PROFILE_SCHEMA_VERSION,
+        "profile_kind": _PROFILE_KIND,
+        "profile_id": PROFILE_ID,
+        "profile_version": HAYES_PROFILE_LOCAL_VERSION,
+        "ems_pin": {"ems_commit": candidate["ems_commit"]},
+        "evidence_source_classes": list(entry["evidence_source_classes"]),
+        "controls": [
+            {**control, "control_version": HAYES_PROFILE_LOCAL_VERSION} for control in controls
+        ],
+        "approval": {
+            "approval_kind": _DEVELOPER_RULING_RECORD,
+            "approved_on": approved_on,
+            "ruling_record": {
+                "path": PHASE_TWENTY_THREE_RULING_RECORD_PATH,
+                "commit": ruling_record_commit,
+            },
+        },
+    }

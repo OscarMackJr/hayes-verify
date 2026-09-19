@@ -446,3 +446,63 @@ second assertion fails; the neutral changes the real answer, so the first assert
     E       AssertionError: assert None == 'PROFILE_EMS_PIN_NOT_CONFIRMED'
     E       AssertionError: assert 'PROFILE_RULING_RECORD_NOT_PHASE_TWENTY_THREE' is None
     E       AssertionError: assert None == 'PROFILE_RULING_RECORD_NOT_PHASE_TWENTY_THREE'
+
+## 23-04 Task 2 -- digest, fill, classes, precedence, branch, projection
+
+2026-09-19. `test_a_profile_whose_controls_differ_from_the_ruled_digest_is_refused`,
+`test_the_digest_check_is_load_bearing`,
+`test_a_question_without_the_selected_rule_digest_is_refused`,
+`test_a_control_or_profile_version_other_than_the_ruled_fill_is_refused`,
+`test_the_version_fill_check_is_load_bearing`,
+`test_root_source_classes_other_than_the_ruled_projection_are_refused`,
+`test_the_source_class_check_is_load_bearing`, `test_the_refusal_precedence_is_first_match_wins`,
+`test_profile_branch_is_mechanical`,
+`test_the_approved_profile_projection_is_schema_valid_and_digest_equal`,
+`test_every_declared_capability_control_names_a_gate_that_exists`,
+`test_the_c2_approved_contract_files_are_byte_unchanged`,
+`test_the_gate_module_carries_no_outcome_or_resolver_code_literal`,
+`test_load_approved_profile_refuses_an_absent_or_non_strict_document`.
+
+Every record and profile is SYNTHETIC, in memory or in a throwaway repository under `tmp_path`;
+the projection item reads the committed candidate record and writes nothing.
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_profile_approval_gate.py
+
+Plugin runs add `-s -p <plugin> -k <leg test>` with `PYTHONPATH=<scratchpad>`; the stub plugin
+reads `P2304_LEG`.
+
+| Run | Install line | Summary line | Pre-registered |
+|-----|--------------|--------------|----------------|
+| Precondition: collect-only | (none) | `18 tests collected in 0.17s` | `18 tests collected` |
+| RED (fourteen items appended, Task 1's module unchanged) | (none) | `12 failed, 20 passed in 29.97s` | `12 failed, 20 passed` |
+| GREEN (module extended) | (none) | `32 passed in 37.68s` | `32 passed` |
+| `p2304_gate_stub.py`, `P2304_LEG=digest`, `-k test_the_digest_check_is_load_bearing` | `[p23-04] installed approved_profile_refusal stub (input-ignoring, always PROFILE_CONTROLS_DIGEST_NOT_AS_RULED)` | `1 failed, 31 deselected in 2.25s` | `1 failed, 31 deselected` |
+| `p2304_digest_neutral.py`, same `-k` | `[p23-04] installed _digest_as_ruled neutral (accepts every digest)` | `1 failed, 31 deselected in 0.85s` | `1 failed, 31 deselected` |
+| `p2304_gate_stub.py`, `P2304_LEG=version`, `-k test_the_version_fill_check_is_load_bearing` | `[p23-04] installed approved_profile_refusal stub (input-ignoring, always PROFILE_VERSION_FILL_NOT_AS_RULED)` | `1 failed, 31 deselected in 0.50s` | `1 failed, 31 deselected` |
+| `p2304_version_neutral.py`, same `-k` | `[p23-04] installed _version_fill_as_ruled neutral (accepts every version)` | `1 failed, 31 deselected in 0.78s` | `1 failed, 31 deselected` |
+| `p2304_gate_stub.py`, `P2304_LEG=classes`, `-k test_the_source_class_check_is_load_bearing` | `[p23-04] installed approved_profile_refusal stub (input-ignoring, always PROFILE_SOURCE_CLASSES_NOT_AS_RULED)` | `1 failed, 31 deselected in 0.96s` | `1 failed, 31 deselected` |
+| `p2304_classes_neutral.py`, same `-k` | `[p23-04] installed _source_classes_as_ruled neutral (accepts every class set)` | `1 failed, 31 deselected in 0.79s` | `1 failed, 31 deselected` |
+
+The two items that pass at RED, as pre-registered: `test_the_c2_approved_contract_files_are_byte_unchanged`
+and `test_the_gate_module_carries_no_outcome_or_resolver_code_literal` (they characterise).
+
+RED causes, one line per failing item: seven `AssertionError`s where the Task 1 module returns
+`None` for a digest, fill or class defect (items 13, 14, 16, 17, 18, 19 and 20, the last at its
+digest-and-version case after its pin, schema, path and option cases passed), and five
+`AttributeError`s for the absent `ruled_rule_digests`, `profile_branch`,
+`approved_profile_from_candidate`, `CAPABILITY_CONTROL_GATES` and `load_approved_profile`. One
+verbatim:
+
+    E       AssertionError: assert None == 'PROFILE_CONTROLS_DIGEST_NOT_AS_RULED'
+
+One verbatim failing assertion per leg:
+
+    E       AssertionError: assert 'PROFILE_CONTROLS_DIGEST_NOT_AS_RULED' is None
+    E       AssertionError: assert None == 'PROFILE_CONTROLS_DIGEST_NOT_AS_RULED'
+    E       AssertionError: assert 'PROFILE_VERSION_FILL_NOT_AS_RULED' is None
+    E       AssertionError: assert None == 'PROFILE_VERSION_FILL_NOT_AS_RULED'
+    E       AssertionError: assert 'PROFILE_SOURCE_CLASSES_NOT_AS_RULED' is None
+    E       AssertionError: assert None == 'PROFILE_SOURCE_CLASSES_NOT_AS_RULED'

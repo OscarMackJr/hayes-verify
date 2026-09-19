@@ -1283,3 +1283,156 @@ per-element path composes `_document_refusal` and `_entry_refusal` directly and 
 Row 1 fails under `g9_stub` although its first code, `EMS_SOURCE_REFUSED_AS_AUTHORITY`, is decided
 before the walk. Its second input reaches the stubbed walk and observes the constant rather than
 `EMS_SOURCE_DOCUMENT_UNREADABLE`.
+
+## 22-10 Task 1 -- GC-CR-01, GC-IN-01, GC-WR-02 and GC-WR-03 reproduced through the real module
+
+**RED (2026-09-19 UTC), against the committed module at `ed95c411aa`, before any module edit.**
+The 43 new items of 22-10-PLAN.md section B were written into the test file first and run with
+`-k` against the committed `src/hayes_verify/demo1a_applicability_resolution.py`, which
+`git diff --quiet` confirmed unchanged (`MODULE_UNCHANGED_EXIT=0`). Every new test referenced only
+attributes the committed module already had, so collection did not error: the file collected
+`268 tests` (225 + 43).
+
+```
+./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    tests/test_demo1a_applicability_resolution.py -rA \
+    -k "test_a_repeated_member_name_at_any_depth_refuses_as_unreadable or
+        test_a_non_standard_json_constant_refuses_as_unreadable or
+        test_a_json_null_registry_document_is_read_rather_than_unreadable or
+        test_an_unhashable_record_code_is_reported_rather_than_raising or
+        test_an_unread_code_record_that_is_not_unresolved_is_reported or
+        test_the_real_pinned_blob_has_no_repeated_member_or_non_standard_constant"
+```
+
+Summary line, verbatim: `41 failed, 2 passed, 225 deselected in 29.78s`. Pre-registered:
+`41 failed, 2 passed`. It matched.
+
+The two passing items are the two the plan pre-registered:
+
+- `test_an_unhashable_record_code_is_reported_rather_than_raising[set_of_unread_code]` passes
+  because the committed module never raised on it. `frozenset.__contains__` converts a `set`
+  argument to a temporary `frozenset` for the lookup, so the set code is looked up, not found, and
+  the zero-citation record is reported. It is the measured-unaffected control.
+- `test_the_real_pinned_blob_has_no_repeated_member_or_non_standard_constant` passes because it
+  measures unaffected data. The pinned blob `26197f68f4d65d4d2d4e50d1a83e1bc7389dc99b` carries no
+  repeated member name and no non-standard constant in any of its objects, so a strict parse of
+  it equals the plain parse. This is the planner's measurement (87 objects, zero repeated names,
+  zero non-standard constants), now held by a test.
+
+The 41 failures fall into exactly the four pre-registered groups, one per finding. Each is the
+committed module's wrong answer, not a missing attribute.
+
+**GC-CR-01: `RESOLVED_NOT_APPLICABLE` where `EMS_SOURCE_DOCUMENT_UNREADABLE` was expected.** This
+covers all 32 items: the 29 repetitions and the 3 non-standard constants. Every one of the 32
+failed at its first assertion with the same diff. Quoted from
+`test_a_repeated_member_name_at_any_depth_refuses_as_unreadable[control_not_applicable_authority]`,
+the orchestrator's row 1, verbatim:
+
+```
+>       assert _outcome_summary(single) == (
+E       AssertionError: assert ('RESOLVED_NO...PPLICABLE', 1) == ('EMS_SOURCE_...NRESOLVED', 1)
+E         
+E         At index 0 diff: 'RESOLVED_NOT_APPLICABLE' != 'EMS_SOURCE_DOCUMENT_UNREADABLE'
+```
+
+**GC-IN-01: `EMS_SOURCE_DOCUMENT_UNREADABLE` where `EMS_APPLICABILITY_VOCABULARY_UNRECOGNISED` was
+expected.** One item, `test_a_json_null_registry_document_is_read_rather_than_unreadable`,
+verbatim:
+
+```
+>       assert single_null == (
+E       AssertionError: assert ('EMS_SOURCE_...NRESOLVED', 1) == ('EMS_APPLICA...NRESOLVED', 1)
+E         
+E         At index 0 diff: 'EMS_SOURCE_DOCUMENT_UNREADABLE' != 'EMS_APPLICABILITY_VOCABULARY_UNRECOGNISED'
+```
+
+**GC-WR-02: `TypeError: unhashable type`.** Three items: `list_empty`, `mapping_empty` and
+`list_of_unread_code`. From `[list_empty]`, verbatim, raised inside the committed module's
+exemption line:
+
+```
+>       assert r.uncited_resolutions([cited, refused, bad]) == (bad,)
+>           if record.get("code") in SOURCE_UNREAD_CODES:
+E           TypeError: unhashable type: 'list'
+src\hayes_verify\demo1a_applicability_resolution.py:1034: TypeError
+```
+
+`mapping_empty` raised `TypeError: unhashable type: 'dict'`, and `list_of_unread_code` raised
+`TypeError: unhashable type: 'list'`.
+
+**GC-WR-03: `()` where a one-record tuple was expected.** Five items: `not_applicable`,
+`applicable`, `applicability_missing`, `applicability_null` and
+`applicability_out_of_vocabulary`. From `[not_applicable]`, verbatim:
+
+```
+>       assert r.uncited_resolutions([record]) == (record,)
+E       AssertionError: assert () == ({'applicabil...d': 'SYN-1'},)
+```
+
+**GREEN**, after the module edit, with the same command without `-k` and `-rA` (backgrounded),
+summary line verbatim: `268 passed in 188.96s (0:03:08)`. Committed at `0940af6538`.
+
+## 22-10 Task 2 -- the five load-bearing legs, each observed failing against an input-ignoring stub and against its neutralised check
+
+**Ten scratch-plugin runs (2026-09-19 UTC), against the committed module at `0940af6538`**, after the
+five legs were appended to the test file and before they were committed. Ten plugins were written
+into the session scratchpad, never into the repository. Each rebinds one module attribute at load
+time, and no committed file was edited to observe them.
+
+- The **stub** plugins rebind the entry point the leg exercises to an input-ignoring function that
+  returns what the real module returns for the leg's input. For the first three legs,
+  `resolve_control_applicability` returns a constant record carrying the leg's real code and
+  applicability and one placeholder citation. For the last two, `uncited_resolutions` returns a
+  one-tuple holding a dict equal to the leg's record. Each leg's first assertion therefore passes
+  and it fails at its neutralised assertion.
+- The **neutralise** plugins rebind the leg's own attribute to its neutralised form, so each leg
+  fails at its first assertion: `_refuse_duplicate_members` to `dict`,
+  `_refuse_non_standard_constant` to `float`, `_document_readable` to
+  `lambda document: document is not None`, `_code_is_source_unread` to
+  `lambda code: code in r.SOURCE_UNREAD_CODES`, and `_is_unresolved_applicability` to
+  `lambda _value: True`.
+
+```
+PYTHONPATH=<scratchpad> ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    -p <plugin> tests/test_demo1a_applicability_resolution.py -k <leg>
+```
+
+The same five legs against the committed module, with no plugin: `5 passed, 268 deselected in
+4.51s`.
+
+| Leg | Plugin | Summary line, verbatim | Fails at |
+|-----|--------|------------------------|----------|
+| `test_the_repeated_member_refusal_is_load_bearing` | `r10_stub_repeated` | `1 failed, 272 deselected in 0.58s` | the neutralised assertion |
+| `test_the_repeated_member_refusal_is_load_bearing` | `r10_neutral_repeated` | `1 failed, 272 deselected in 2.84s` | the real assertion |
+| `test_the_non_standard_constant_refusal_is_load_bearing` | `r10_stub_constant` | `1 failed, 272 deselected in 0.57s` | the neutralised assertion |
+| `test_the_non_standard_constant_refusal_is_load_bearing` | `r10_neutral_constant` | `1 failed, 272 deselected in 0.64s` | the real assertion |
+| `test_the_parse_failure_sentinel_is_load_bearing` | `r10_stub_sentinel` | `1 failed, 272 deselected in 0.53s` | the neutralised assertion |
+| `test_the_parse_failure_sentinel_is_load_bearing` | `r10_neutral_sentinel` | `1 failed, 272 deselected in 1.54s` | the real assertion |
+| `test_the_unread_code_type_check_is_load_bearing` | `r10_stub_codetype` | `1 failed, 272 deselected in 0.32s` | `pytest.raises(TypeError)`: `DID NOT RAISE` |
+| `test_the_unread_code_type_check_is_load_bearing` | `r10_neutral_codetype` | `1 failed, 272 deselected in 0.24s` | the real assertion, by `TypeError` |
+| `test_the_unread_record_applicability_check_is_load_bearing` | `r10_stub_applicability` | `1 failed, 272 deselected in 0.25s` | the neutralised assertion |
+| `test_the_unread_record_applicability_check_is_load_bearing` | `r10_neutral_applicability` | `1 failed, 272 deselected in 0.23s` | the real assertion |
+
+Pre-registered: `1 failed` in every one of the ten runs. It matched: ten runs, ten failures.
+
+`test_the_repeated_member_refusal_is_load_bearing` under `r10_neutral_repeated`, verbatim. With the
+last-wins `dict` reader restored, the orchestrator's row 1 resolves:
+
+```
+>       assert real == (r.EMS_SOURCE_DOCUMENT_UNREADABLE, r.APPLICABILITY_UNRESOLVED, 1)
+E       AssertionError: assert ('RESOLVED_NO...PPLICABLE', 1) == ('EMS_SOURCE_...NRESOLVED', 1)
+E         
+E         At index 0 diff: 'RESOLVED_NOT_APPLICABLE' != 'EMS_SOURCE_DOCUMENT_UNREADABLE'
+```
+
+`test_the_unread_code_type_check_is_load_bearing` under `r10_neutral_codetype`, verbatim:
+
+```
+>       assert r.uncited_resolutions([record]) == (record,)
+>   r._code_is_source_unread = lambda code: code in r.SOURCE_UNREAD_CODES
+E   TypeError: unhashable type: 'list'
+```
+
+The stand-in guard now scans 34 legs and reports none uninstalled: the plan's stand-in verify
+printed `(34, True, [])` and `EXIT=0`. Every neutralised form is a builtin, a lambda or
+`_always_passes`, so no leg defines a nested function.

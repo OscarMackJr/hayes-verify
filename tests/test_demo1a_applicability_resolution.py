@@ -4420,3 +4420,104 @@ def test_the_real_pinned_blob_has_no_repeated_member_or_non_standard_constant() 
     assert objects >= 87
     assert parsed == json.loads(text)
     assert r._parse_document(raw) == parsed
+
+
+# Plan 22-10 Task 2: the five load-bearing legs. Each computes the real module's answer first, then
+# installs the neutralised check into the module with `raising=True` and asserts the wrong answer.
+# Every neutralised form is a builtin or a lambda, so no leg defines a nested stand-in.
+
+
+def _gc_case_bytes(case_id: str) -> bytes:
+    """The raw bytes of one named item of `_REPEATED_MEMBER_CASES` or
+    `_NON_STANDARD_CONSTANT_CASES`."""
+    for entry in [*_REPEATED_MEMBER_CASES, *_NON_STANDARD_CONSTANT_CASES]:
+        if entry[0] == case_id:
+            return entry[-1]
+    raise AssertionError(case_id)
+
+
+def test_the_repeated_member_refusal_is_load_bearing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """GC-CR-01, T-22-90: over the orchestrator's row 1 (`control_not_applicable_authority`: a
+    `null` authority, then the recognised one) the real module refuses
+    `EMS_SOURCE_DOCUMENT_UNREADABLE`. With `_refuse_duplicate_members` rebound to `dict` -- the
+    last-wins reader the module used before plan 22-10 -- the same call gives the wrong answer
+    `RESOLVED_NOT_APPLICABLE`."""
+    repo, commit = _throwaway_repository_with_registry_blob(
+        tmp_path, name="repeated-leg", content=_gc_case_bytes("control_not_applicable_authority")
+    )
+    real = _single_code(repo, commit, target_classification=dict(_SYN_WHEN))
+    assert real == (r.EMS_SOURCE_DOCUMENT_UNREADABLE, r.APPLICABILITY_UNRESOLVED, 1)
+    monkeypatch.setattr(r, "_refuse_duplicate_members", dict, raising=True)
+    neutralised = _single_code(repo, commit, target_classification=dict(_SYN_WHEN))
+    assert neutralised == (r.RESOLVED_NOT_APPLICABLE, r.NOT_APPLICABLE, 1)
+
+
+def test_the_non_standard_constant_refusal_is_load_bearing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Round-1 IN-02, T-22-91: over the `constant_nan` document the real module refuses
+    `EMS_SOURCE_DOCUMENT_UNREADABLE`. With `_refuse_non_standard_constant` rebound to `float` --
+    the standard library's own lenient reading of the token -- the same call gives the wrong answer
+    `RESOLVED_NOT_APPLICABLE`."""
+    repo, commit = _throwaway_repository_with_registry_blob(
+        tmp_path, name="constant-leg", content=_gc_case_bytes("constant_nan")
+    )
+    real = _single_code(repo, commit, target_classification=dict(_SYN_WHEN))
+    assert real == (r.EMS_SOURCE_DOCUMENT_UNREADABLE, r.APPLICABILITY_UNRESOLVED, 1)
+    monkeypatch.setattr(r, "_refuse_non_standard_constant", float, raising=True)
+    neutralised = _single_code(repo, commit, target_classification=dict(_SYN_WHEN))
+    assert neutralised == (r.RESOLVED_NOT_APPLICABLE, r.NOT_APPLICABLE, 1)
+
+
+def test_the_parse_failure_sentinel_is_load_bearing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """GC-IN-01, T-22-93: over the registry blob `null` the real module reads a non-mapping
+    document and refuses `EMS_APPLICABILITY_VOCABULARY_UNRECOGNISED`. With `_document_readable`
+    restored to `document is not None` -- the parsed `None` doubling as the parse-failure sentinel,
+    as before plan 22-10 -- the same call gives the wrong answer
+    `EMS_SOURCE_DOCUMENT_UNREADABLE`."""
+    repo, commit = _throwaway_repository_with_registry_blob(
+        tmp_path, name="sentinel-leg", content=b"null"
+    )
+    real = _single_code(repo, commit, target_classification=dict(_SYN_WHEN))
+    assert real == (r.EMS_APPLICABILITY_VOCABULARY_UNRECOGNISED, r.APPLICABILITY_UNRESOLVED, 1)
+    monkeypatch.setattr(
+        r, "_document_readable", lambda document: document is not None, raising=True
+    )
+    neutralised = _single_code(repo, commit, target_classification=dict(_SYN_WHEN))
+    assert neutralised == (r.EMS_SOURCE_DOCUMENT_UNREADABLE, r.APPLICABILITY_UNRESOLVED, 1)
+
+
+def test_the_unread_code_type_check_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """GC-WR-02, T-22-94: a record whose `code` is `[]` is reported by the real module. With
+    `_code_is_source_unread` restored to bare membership in `SOURCE_UNREAD_CODES`, as before plan
+    22-10, the same call gives the wrong answer: `TypeError: unhashable type`, aborting the
+    audit."""
+    record = {"code": [], "applicability": r.NOT_APPLICABLE, "applicability_rule_citations": []}
+    assert r.uncited_resolutions([record]) == (record,)
+    monkeypatch.setattr(
+        r, "_code_is_source_unread", lambda code: code in r.SOURCE_UNREAD_CODES, raising=True
+    )
+    with pytest.raises(TypeError):
+        r.uncited_resolutions([record])
+
+
+def test_the_unread_record_applicability_check_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """GC-WR-03, T-22-95: a zero-citation record carrying the unread code and `NOT_APPLICABLE` is
+    reported by the real module. With `_is_unresolved_applicability` neutralised to always pass --
+    the code alone deciding the exemption, as before plan 22-10 -- the same call gives the wrong
+    answer `()`."""
+    record = {
+        "control_id": "SYN-1",
+        "code": r.EMS_SOURCE_REFUSED_AS_AUTHORITY,
+        "applicability": r.NOT_APPLICABLE,
+        "applicability_rule_citations": [],
+    }
+    assert r.uncited_resolutions([record]) == (record,)
+    monkeypatch.setattr(r, "_is_unresolved_applicability", _always_passes, raising=True)
+    assert r.uncited_resolutions([record]) == ()

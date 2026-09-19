@@ -1050,3 +1050,146 @@ half. The parse neutralisation let `RecursionError` escape. The pure-walk neutra
 `TypeError: unhashable type: 'list'`. The blob-wrap neutralisation let `GitReadError: cat-file blob
 deadbeefdeadbeefdeadbeefdeadbeefdeadbeef failed` escape. The target neutralisation failed `DID NOT
 RAISE`. The mode neutralisation read `RESOLVED_NOT_APPLICABLE` for the symlink.
+
+## 22-08 Task 1 -- WR-02 reproduced, and WR-06 reproduced by six legs passing against input-ignoring stubs
+
+**WR-06 RED (2026-09-18), against the committed module and test file at `6384db2678`, before any
+file changed.** Six scratch pytest plugins were written into the session scratchpad, never into the
+repository, following the 22-05..22-07 precedent. Each rebinds, at load time, what its old leg
+claims to hold to an input-ignoring stub returning the answer the leg's real half expects.
+`g8_stub_unreadable`, `g8_stub_entryabsent` and `g8_stub_authabsent` rebind
+`r.applicability_refusal` to return `EMS_SOURCE_DOCUMENT_UNREADABLE`, `EMS_CONTROL_ENTRY_ABSENT`
+and `EMS_NOT_APPLICABLE_AUTHORITY_ABSENT` respectively. `g8_stub_ruleshape` rebinds
+`r._recognised_rule_when` to return `None`. `g8_stub_truthiness` rebinds `r.ems_semantics_problems`
+to return `[EMS_NOT_APPLICABLE_SEMANTICS_UNRECOGNISED]`. `g8_stub_pin` rebinds, through a
+`pytest_runtest_setup` hook, the test module's own `_ruling_record_pin` to return
+`r.CONFIRMED_EMS_PIN` without reading the ruling record. No committed file was edited to observe
+them, and no hand-revert was needed.
+
+```
+PYTHONPATH=<scratchpad> ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    -p <plugin> tests/test_demo1a_applicability_resolution.py -k <leg>
+```
+
+| Old leg | Plugin | Summary line, verbatim |
+|---------|--------|------------------------|
+| `test_the_pin_equality_check_is_load_bearing` | `g8_stub_pin` | `1 passed, 184 deselected in 0.16s` |
+| `test_the_document_unreadable_check_is_load_bearing` | `g8_stub_unreadable` | `1 passed, 184 deselected in 0.16s` |
+| `test_the_entry_absent_check_is_load_bearing` | `g8_stub_entryabsent` | `1 passed, 184 deselected in 0.17s` |
+| `test_the_rule_shape_recognition_check_is_load_bearing` | `g8_stub_ruleshape` | `1 passed, 184 deselected in 0.22s` |
+| `test_the_not_applicable_authority_absent_check_is_load_bearing` | `g8_stub_authabsent` | `1 passed, 184 deselected in 0.26s` |
+| `test_a_non_bool_flag_is_not_coerced_by_truthiness_is_load_bearing` | `g8_stub_truthiness` | `1 passed, 184 deselected in 0.16s` |
+
+Six runs, six passes, each with its own `EXIT=0` recorded -- the pre-registered figure. A leg that
+passes against a module that ignores its input is not load-bearing: that is WR-06, reproduced. The
+sixth leg, the truthiness leg, is the one the review did not name.
+
+**The stubs were live.** So that a pass cannot be read as a plugin that failed to load, each stub
+was also run under a leg its stub must break, and each such run failed:
+
+| Plugin | Leg it must break | Summary line, verbatim |
+|--------|-------------------|------------------------|
+| `g8_ctl_pinzero` (the pin hook returning `"0" * 40`) | `test_the_confirmed_pin_equals_the_developer_ruling_record` | `1 failed, 184 deselected in 0.22s` |
+| `g8_stub_unreadable` | `test_the_entry_absent_check_is_load_bearing` | `1 failed, 184 deselected in 0.23s` |
+| `g8_stub_entryabsent` | `test_the_document_unreadable_check_is_load_bearing` | `1 failed, 184 deselected in 0.24s` |
+| `g8_stub_authabsent` | `test_the_document_unreadable_check_is_load_bearing` | `1 failed, 184 deselected in 0.23s` |
+| `g8_stub_ruleshape` | `test_a_synthetic_rule_reaches_not_applicable` | `1 failed, 184 deselected in 3.38s` |
+| `g8_stub_truthiness` | `test_the_real_pinned_document_passes_every_declared_semantics_check` | `1 failed, 184 deselected in 3.56s` |
+
+**WR-02 RED (2026-09-18), against the committed module at `6384db2678`.** The fifteen-list
+reproduction and the contract-agreement test were written into the test file first, and run before
+the module changed:
+
+```
+./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    tests/test_demo1a_applicability_resolution.py \
+    -k "test_a_citation_that_is_not_the_authority_shape_is_reported_uncited or
+        test_every_citation_the_uncited_check_accepts_validates_against_the_shipped_definition"
+```
+
+Summary line, verbatim: `16 failed, 185 deselected in 5.22s` -- the pre-registered figure: the
+fifteen lists and the agreement test. One assertion, verbatim, the review's `[{}]` accepted as
+cited on both read codes:
+
+```
+>       assert reported == tuple(records), [record["code"] for record in reported]
+E       AssertionError: []
+E       assert () == ({'applicabil...RULE_ABSENT'})
+E         Right contains 2 more items, first extra item: {'applicability': 'NOT_APPLICABLE', 'applicability_rule_citations': [{}], 'code': 'RESOLVED_NOT_APPLICABLE'}
+```
+
+The agreement test failed on its second assertion, after its floor of eighty-two accepted records
+held: `Left contains 30 more items, first extra item: ('RESOLVED_NOT_APPLICABLE', {})` -- thirty
+accepted citations that do not validate against `$defs.applicability_rule_citation` or do not name
+the authority path.
+
+**GREEN.** After `_citation_well_formed` and the three predicates: the file reads `201 passed in
+135.89s (0:02:15)`; the DEMO-0 regression reads `1133 passed in 1391.65s (0:23:11)`.
+
+## 22-08 Task 2 -- the six legs rewritten, the stand-in guard, and the correction to T-22-06
+
+**Two failure modes per leg (2026-09-18), against the module committed at `b840f04eb0`.** The same
+six stub plugins as Task 1, plus `g8_stub_citation` (`r.uncited_resolutions` returning `()`), and
+seven neutralise plugins: `_document_readable`, `_control_entry_present`, `_rule_kind_recognised`,
+`_not_applicable_authority_present` and `_citation_well_formed` rebound to always pass;
+`_is_exactly_true` rebound to `bool`; and, for the pin leg, the test module's `_d1_section_text`
+rebound through a `pytest_runtest_setup` hook to ignore its argument and read the committed record.
+Same command shape as Task 1.
+
+| Leg | Old leg, Task 1 stub | Stub, after | Neutralise, after |
+|-----|----------------------|-------------|-------------------|
+| `test_the_pin_equality_check_is_load_bearing` | `1 passed, 184 deselected in 0.16s` | `1 failed, 203 deselected in 0.58s` | `1 failed, 203 deselected in 0.38s` |
+| `test_the_document_unreadable_check_is_load_bearing` | `1 passed, 184 deselected in 0.16s` | `1 failed, 203 deselected in 0.22s` | `1 failed, 203 deselected in 0.22s` |
+| `test_the_entry_absent_check_is_load_bearing` | `1 passed, 184 deselected in 0.17s` | `1 failed, 203 deselected in 0.23s` | `1 failed, 203 deselected in 0.22s` |
+| `test_the_rule_shape_recognition_check_is_load_bearing` | `1 passed, 184 deselected in 0.22s` | `1 failed, 203 deselected in 0.34s` | `1 failed, 203 deselected in 0.29s` |
+| `test_the_not_applicable_authority_absent_check_is_load_bearing` | `1 passed, 184 deselected in 0.26s` | `1 failed, 203 deselected in 0.22s` | `1 failed, 203 deselected in 0.22s` |
+| `test_a_non_bool_flag_is_not_coerced_by_truthiness_is_load_bearing` | `1 passed, 184 deselected in 0.16s` | `1 failed, 203 deselected in 0.23s` | `1 failed, 203 deselected in 0.22s` |
+| `test_the_citation_shape_check_is_load_bearing` (new, WR-02) | -- | `1 failed, 203 deselected in 0.30s` | `1 failed, 203 deselected in 0.87s` |
+
+Fourteen runs, fourteen failures, each with its own `EXIT=1`. Under the same stubs the old legs
+passed and the rewritten ones fail. Each failure is at the intended assertion. One per mode,
+verbatim. Stub mode, the pin leg -- the stubbed extraction ignores the perturbed text:
+
+```
+>       assert extracted == perturbed_pin
+E       AssertionError: assert '62a8955dc28d...4926e057c31fc' == '62a8955dc28d...4926e057c31f0'
+```
+
+Neutralise mode, the entry-absent leg -- with `_control_entry_present` always passing, the real
+half already gives the wrong answer:
+
+```
+>       assert real == r.EMS_CONTROL_ENTRY_ABSENT
+E       AssertionError: assert 'EMS_CONTROL_ENTRY_MALFORMED' == 'EMS_CONTROL_ENTRY_ABSENT'
+```
+
+**The stand-in guard.** `test_no_load_bearing_leg_defines_a_stand_in_it_never_installs` and
+`test_the_stand_in_guard_fires_on_a_planted_leg` pass on this file (`4 passed, 200 deselected in
+1.40s`, run together with the pin-record test and the one leg edited below). The planted leg
+asserts that of three planted legs exactly the uninstalled stand-in is reported. The guard's helper
+was also applied, in memory, to the test file as committed at `6384db2678`. It reported five
+nested functions:
+
+```
+('test_the_document_unreadable_check_is_load_bearing', '_neutralised')
+('test_the_entry_absent_check_is_load_bearing', '_neutralised')
+('test_the_rule_shape_recognition_check_is_load_bearing', '_neutralised_when')
+('test_the_not_applicable_authority_absent_check_is_load_bearing', '_neutralised')
+('test_the_requested_control_id_precondition_is_load_bearing', '_request_none')
+```
+
+The first four are WR-06's stand-ins. The fifth is 22-05's `_request_none`, a call helper that
+invoked the real module twice and was never a stand-in. The guard's rule as the plan specifies it
+cannot tell a call helper from a stand-in. The two requests were inlined into that leg, unchanged,
+rather than admitting an exemption to the guard. This is a deviation from the plan's "nothing else
+changes", disclosed in 22-08-SUMMARY.md.
+
+**Correction to T-22-06.** T-22-06's Mitigation Plan cell in `22-01-PLAN.md` names
+`::test_the_pin_equality_check_is_load_bearing` as "proving the comparison fires on a
+one-character perturbation". At HEAD `bc9ae13ff4`, and still at `6384db2678`, that test asserted
+`perturbed != r.CONFIRMED_EMS_PIN` and never ran the extraction on the perturbed value. It passed
+against a stub that ignored the record: `1 passed, 184 deselected in 0.16s`, quoted from Task 1
+above. The rewritten test now feeds a one-character-perturbed copy of the record's text through
+`_d1_section_text` and `_ruling_record_pin`, and a copy with a second distinct commit in D1 through
+the one-candidate assertion. The cell is superseded by 22-08-PLAN.md's T-22-78 row.
+`22-01-PLAN.md`, `22-01-SUMMARY.md` and the 22-01 RED sections are not edited.

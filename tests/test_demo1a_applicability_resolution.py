@@ -479,21 +479,21 @@ def test_the_resolver_delegates_classification_rather_than_re_deriving_it(
 _COMMIT_SHA_TEXT_RE: Final[re.Pattern[str]] = re.compile(r"[0-9a-f]{40}")
 
 
-def _d1_section_text() -> str:
-    """The `## D1` section of `21-DECISION-RECORD.md`'s own committed text, up to the next `##`
-    heading -- never retyped, so a future edit to that record is what this reads, not a copy of
-    it."""
-    text = _DECISION_RECORD_PATH.read_text(encoding="utf-8")
+def _d1_section_text(text: str) -> str:
+    """The `## D1` section of a ruling record's text, up to the next `##` heading. The caller
+    passes `21-DECISION-RECORD.md`'s own committed text -- never retyped, so a future edit to that
+    record is what this reads, not a copy of it -- or, in the load-bearing leg, a perturbed
+    in-memory copy of it (plan 22-08, WR-06)."""
     match = re.search(r"## D1 .*?\n(.*?)\n## D2", text, re.DOTALL)
     assert match is not None, "D1 section heading not found in 21-DECISION-RECORD.md"
     return match.group(1)
 
 
-def _ruling_record_pin() -> str:
-    """The one distinct 40-hex commit named in D1's section text. Asserts the extraction found
-    exactly one distinct candidate, so a regex that matched nothing -- or that matched two
+def _ruling_record_pin(text: str) -> str:
+    """The one distinct 40-hex commit named in the D1 section of `text`. Asserts the extraction
+    found exactly one distinct candidate, so a regex that matched nothing -- or that matched two
     genuinely different commits -- cannot pass this check vacuously or ambiguously."""
-    candidates = set(_COMMIT_SHA_TEXT_RE.findall(_d1_section_text()))
+    candidates = set(_COMMIT_SHA_TEXT_RE.findall(_d1_section_text(text)))
     assert len(candidates) == 1, candidates
     (only,) = candidates
     return only
@@ -526,7 +526,9 @@ def _git_surface_import_violations(source_text: str) -> set[str]:
 def test_the_confirmed_pin_equals_the_developer_ruling_record() -> None:
     """D22-02: the pin this module trusts is asserted equal to the one the developer confirmed,
     read from `21-DECISION-RECORD.md`'s own committed text rather than retyped."""
-    assert _ruling_record_pin() == r.CONFIRMED_EMS_PIN
+    assert _ruling_record_pin(_DECISION_RECORD_PATH.read_text(encoding="utf-8")) == (
+        r.CONFIRMED_EMS_PIN
+    )
 
 
 def test_the_confirmed_pin_is_not_inherited_from_the_phase_fifteen_constant() -> None:
@@ -541,14 +543,30 @@ def test_the_confirmed_pin_is_not_inherited_from_the_phase_fifteen_constant() ->
 
 
 def test_the_pin_equality_check_is_load_bearing() -> None:
-    """The same extraction-and-comparison path `test_the_confirmed_pin_equals_the_developer_
-    ruling_record` uses reports inequality against a one-character-perturbed copy of the ruling
-    record's own pin -- proving the check is load-bearing rather than vacuously true."""
-    ruling_pin = _ruling_record_pin()
-    last_char = ruling_pin[-1]
-    perturbed = ruling_pin[:-1] + ("0" if last_char != "0" else "1")
-    assert perturbed != r.CONFIRMED_EMS_PIN
-    assert ruling_pin == r.CONFIRMED_EMS_PIN
+    """WR-06, T-22-06, T-22-78: the pin comparison of `test_the_confirmed_pin_equals_the_developer_
+    ruling_record` is load-bearing. An in-memory copy of `21-DECISION-RECORD.md`'s committed text
+    whose D1 pin is perturbed by one character is fed through the same `_d1_section_text` and
+    `_ruling_record_pin`: the perturbed commit is what they extract, and the gate's equality is
+    false -- the wrong answer an extraction that ignored the record would never give. A copy whose
+    D1 section carries a second distinct commit trips the extraction's one-candidate assertion.
+    Before plan 22-08 this leg asserted `perturbed != CONFIRMED_EMS_PIN`, true by construction,
+    and never ran the extraction on the perturbed value."""
+    text = _DECISION_RECORD_PATH.read_text(encoding="utf-8")
+    assert _ruling_record_pin(text) == r.CONFIRMED_EMS_PIN
+    section = _d1_section_text(text)
+    pin = r.CONFIRMED_EMS_PIN
+    assert pin in section
+    perturbed_pin = pin[:-1] + ("0" if pin[-1] != "0" else "1")
+    perturbed_text = text.replace(section, section.replace(pin, perturbed_pin), 1)
+    extracted = _ruling_record_pin(perturbed_text)
+    assert extracted == perturbed_pin
+    assert (extracted == r.CONFIRMED_EMS_PIN) is False
+    second_commit = "e" * 40
+    assert second_commit != pin
+    two_commit_text = text.replace(section, section + "\n" + second_commit, 1)
+    with pytest.raises(AssertionError) as excinfo:
+        _ruling_record_pin(two_commit_text)
+    assert second_commit in str(excinfo.value)
 
 
 def test_the_module_reaches_git_only_through_the_four_verb_reader() -> None:
@@ -761,101 +779,80 @@ def test_a_recognised_rule_with_no_authority_refuses_even_when_classification_re
     assert got["applicability"] == r.APPLICABILITY_UNRESOLVED
 
 
-def test_the_document_unreadable_check_is_load_bearing() -> None:
-    """Neutralising `applicability_refusal`'s document-unreadable check, in an in-memory copy that
-    skips straight to the entry-absent check, reports `EMS_CONTROL_ENTRY_ABSENT` for a document
-    that could not be parsed at all -- a different, wrong answer from the real
-    `EMS_SOURCE_DOCUMENT_UNREADABLE` the unmodified module returns for the same input."""
-
-    def _neutralised(entry: dict | None, *, document: object) -> str | None:
-        if entry is None:
-            return r.EMS_CONTROL_ENTRY_ABSENT
-        return None
-
-    neutralised_code = _neutralised(None, document=None)
-    assert neutralised_code == r.EMS_CONTROL_ENTRY_ABSENT
-    assert neutralised_code != r.EMS_SOURCE_DOCUMENT_UNREADABLE
-    real_code = r.applicability_refusal(None, document=None, target_classification=None)
-    assert real_code == r.EMS_SOURCE_DOCUMENT_UNREADABLE
-
-
-def test_the_entry_absent_check_is_load_bearing() -> None:
-    """Neutralising the entry-absent check, in an in-memory copy that treats a missing entry as an
-    empty mapping and falls through to the rule-absent check instead, reports
-    `EMS_NOT_APPLICABLE_RULE_ABSENT` for a document with no matching control entry at all -- a
-    different, wrong answer from the real `EMS_CONTROL_ENTRY_ABSENT`."""
-
-    def _neutralised(entry: dict | None) -> str | None:
-        safe_entry = entry if entry is not None else {}
-        rule = safe_entry.get("not_applicable_rule")
-        if rule is None:
-            return r.EMS_NOT_APPLICABLE_RULE_ABSENT
-        return None
-
-    document = _valid_document(controls=[])
-    neutralised_code = _neutralised(None)
-    assert neutralised_code == r.EMS_NOT_APPLICABLE_RULE_ABSENT
-    assert neutralised_code != r.EMS_CONTROL_ENTRY_ABSENT
-    real_code = r.applicability_refusal(None, document=document, target_classification=None)
-    assert real_code == r.EMS_CONTROL_ENTRY_ABSENT
+def test_the_document_unreadable_check_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """WR-06: the module's own `_document_readable` holds the unreadable-document refusal. For a
+    document that could not be parsed at all the real module reports
+    `EMS_SOURCE_DOCUMENT_UNREADABLE`; with `_document_readable` neutralised in the module, the same
+    call interprets the missing document's semantics and gives the wrong answer
+    `EMS_APPLICABILITY_VOCABULARY_UNRECOGNISED`."""
+    real, neutralised = _load_bearing_pair(
+        monkeypatch,
+        "_document_readable",
+        entry=_synthetic_control(when=_SYN_WHEN),
+        document=None,
+    )
+    assert real == r.EMS_SOURCE_DOCUMENT_UNREADABLE
+    assert neutralised == r.EMS_APPLICABILITY_VOCABULARY_UNRECOGNISED
 
 
-def test_the_rule_shape_recognition_check_is_load_bearing() -> None:
-    """Neutralising the `rule_kind` comparison inside rule recognition -- checking only that
-    `when` is a non-empty mapping, never that `rule_kind` is the recognised one -- extracts a
-    `when` mapping from a near-miss-`rule_kind` rule that the real, unmodified
-    `_recognised_rule_when` correctly refuses to recognise."""
+def test_the_entry_absent_check_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """WR-06: the module's own `_control_entry_present` holds the entry-absent refusal. For a
+    document with no matching control entry the real module reports `EMS_CONTROL_ENTRY_ABSENT`;
+    with `_control_entry_present` neutralised in the module, the same call hands the missing entry
+    to the entry half and gives the wrong answer `EMS_CONTROL_ENTRY_MALFORMED`."""
+    real, neutralised = _load_bearing_pair(
+        monkeypatch,
+        "_control_entry_present",
+        entry=None,
+        document=_valid_document(controls=[]),
+    )
+    assert real == r.EMS_CONTROL_ENTRY_ABSENT
+    assert neutralised == r.EMS_CONTROL_ENTRY_MALFORMED
 
-    def _neutralised_when(rule: object) -> dict | None:
-        if not isinstance(rule, dict):
-            return None
-        when = rule.get("when")
-        if not isinstance(when, dict) or not when:
-            return None
-        return when  # NOTE: the `rule_kind` check is the one removed here.
 
-    near_miss_rule = {
+def test_the_rule_shape_recognition_check_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """WR-06: the module's own `_rule_kind_recognised` holds the near-miss `rule_kind` refusal.
+    For an otherwise resolving entry whose `rule_kind` is a near-miss spelling of the recognised
+    one the real module reports `EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED`; with
+    `_rule_kind_recognised` neutralised in the module, the same call gives the wrong answer `None`
+    -- the unrecognised rule resolves."""
+    entry = _synthetic_control(when=_SYN_WHEN)
+    entry["not_applicable_rule"] = {
         "rule_kind": "HAYES_HYPOTHETICAL_CLASSIFICATION_MATCH_V2",
         "when": dict(_SYN_WHEN),
     }
-    entry = {"not_applicable_rule": near_miss_rule}
-    real_when = r._recognised_rule_when(entry)
-    neutralised_when = _neutralised_when(near_miss_rule)
-    assert real_when is None
-    assert neutralised_when == dict(_SYN_WHEN)
-    assert neutralised_when != real_when
+    real, neutralised = _load_bearing_pair(
+        monkeypatch,
+        "_rule_kind_recognised",
+        entry=entry,
+        document=_valid_document(controls=[entry]),
+    )
+    assert real == r.EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED
+    assert neutralised is None
 
 
-def test_the_not_applicable_authority_absent_check_is_load_bearing() -> None:
-    """Neutralising the authority-absent check lets a recognised rule with no confirmed authority
-    resolve as if authority had been confirmed -- the real, unmodified `applicability_refusal`
-    refuses it instead."""
+def test_the_not_applicable_authority_absent_check_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """WR-06: the module's own `_not_applicable_authority_present` holds the authority-absent
+    refusal. For a recognised rule whose authority is `null` the real module reports
+    `EMS_NOT_APPLICABLE_AUTHORITY_ABSENT`; with `_not_applicable_authority_present` neutralised in
+    the module, the same call hands the `null` authority to recognition and gives the wrong answer
+    `EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED`."""
     entry = _synthetic_control(when=_SYN_WHEN)
     entry["not_applicable_authority"] = None
-    document = _valid_document(controls=[entry])
-
-    def _neutralised(entry: dict, *, target_classification: dict[str, str] | None) -> str | None:
-        rule = entry.get("not_applicable_rule")
-        if rule is None:
-            return r.EMS_NOT_APPLICABLE_RULE_ABSENT
-        when = r._recognised_rule_when(entry)
-        if when is None:
-            return r.EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED
-        # NOTE: the not_applicable_authority-is-None check is the one removed here.
-        supplied = target_classification if isinstance(target_classification, dict) else {}
-        for field in when:
-            actual_state = supplied.get(field, r.CLASSIFICATION_UNKNOWN)
-            if actual_state not in (r.CLASSIFICATION_KNOWN_TRUE, r.CLASSIFICATION_KNOWN_FALSE):
-                return r.TARGET_CLASSIFICATION_UNKNOWN
-        return None
-
-    neutralised_code = _neutralised(entry, target_classification=dict(_SYN_WHEN))
-    assert neutralised_code is None
-    assert neutralised_code != r.EMS_NOT_APPLICABLE_AUTHORITY_ABSENT
-    real_code = r.applicability_refusal(
-        entry, document=document, target_classification=dict(_SYN_WHEN)
+    real, neutralised = _load_bearing_pair(
+        monkeypatch,
+        "_not_applicable_authority_present",
+        entry=entry,
+        document=_valid_document(controls=[entry]),
     )
-    assert real_code == r.EMS_NOT_APPLICABLE_AUTHORITY_ABSENT
+    assert real == r.EMS_NOT_APPLICABLE_AUTHORITY_ABSENT
+    assert neutralised == r.EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED
 
 
 def test_no_classification_field_is_added_to_the_target_contract_schema() -> None:
@@ -1180,19 +1177,31 @@ def test_the_control_default_applicability_check_is_load_bearing(
     assert neutralised is None
 
 
-def test_a_non_bool_flag_is_not_coerced_by_truthiness_is_load_bearing() -> None:
-    """The row-0 discipline's own load-bearing leg: a truthiness reading of the flag -- the check
-    this module deliberately does not use -- would accept `"true"` and `1` as `True`, while the
-    real check refuses both."""
+def _truthiness_reading(value: object) -> bool:
+    """The flag check this module deliberately does not use: Python's own truthiness."""
+    return bool(value)
+
+
+def test_a_non_bool_flag_is_not_coerced_by_truthiness_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """WR-06: the row-0 discipline's own load-bearing leg. The module's own `_is_exactly_true`
+    holds it. For a `not_applicable_semantics` flag standing in as the string `"true"` or the
+    integer `1`, the real `ems_semantics_problems` reports
+    `EMS_NOT_APPLICABLE_SEMANTICS_UNRECOGNISED`; with `_is_exactly_true` replaced in the module by
+    a truthiness reading, the same call gives the wrong answer `[]` for both."""
+    documents = []
     for stand_in in ("true", 1):
-        semantics = _with(
+        document = _valid_document(controls=[])
+        document["not_applicable_semantics"] = _with(
             _VALID_NOT_APPLICABLE_SEMANTICS, requires_explicit_controlled_rule=stand_in
         )
-        truthiness_reading = all(bool(value) for value in semantics.values())
-        assert truthiness_reading is True
-        document = _valid_document(controls=[])
-        document["not_applicable_semantics"] = semantics
-        assert r.EMS_NOT_APPLICABLE_SEMANTICS_UNRECOGNISED in r.ems_semantics_problems(document)
+        documents.append(document)
+    real = [r.ems_semantics_problems(document) for document in documents]
+    monkeypatch.setattr(r, "_is_exactly_true", _truthiness_reading, raising=True)
+    neutralised = [r.ems_semantics_problems(document) for document in documents]
+    assert real == [[r.EMS_NOT_APPLICABLE_SEMANTICS_UNRECOGNISED]] * 2
+    assert neutralised == [[], []]
 
 
 def test_the_semantics_problems_are_reported_in_tuple_order() -> None:
@@ -2537,23 +2546,27 @@ def test_the_requested_control_id_precondition_is_load_bearing(
     """CR-04, T-22-51: over a document holding an id-less resolving entry, the real module raises
     `ApplicabilityPreconditionError` for a requested `control_id` of `None`. With `_is_control_id`
     neutralised to always pass, the same request matches the id-less entry and gives the wrong
-    answer `RESOLVED_NOT_APPLICABLE` -- so the check is what makes the difference."""
+    answer `RESOLVED_NOT_APPLICABLE` -- so the check is what makes the difference. Plan 22-08
+    inlined the two requests, which a nested helper used to make, so the stand-in guard
+    (`test_no_load_bearing_leg_defines_a_stand_in_it_never_installs`) holds without an exemption;
+    the requests and assertions are unchanged."""
     repo, commit = _throwaway_applicability_repository(
         tmp_path, controls=[_id_less_resolving_entry()]
     )
-
-    def _request_none() -> dict:
-        return r.resolve_control_applicability(
+    with pytest.raises(r.ApplicabilityPreconditionError):
+        r.resolve_control_applicability(
             None,  # type: ignore[arg-type]
             ems_commit=commit,
             ems_repository_root=repo,
             target_classification=dict(_SYN_WHEN),
         )
-
-    with pytest.raises(r.ApplicabilityPreconditionError):
-        _request_none()
     monkeypatch.setattr(r, "_is_control_id", lambda _value: True, raising=True)
-    neutralised = _request_none()
+    neutralised = r.resolve_control_applicability(
+        None,  # type: ignore[arg-type]
+        ems_commit=commit,
+        ems_repository_root=repo,
+        target_classification=dict(_SYN_WHEN),
+    )
     assert (neutralised["control_id"], neutralised["code"]) == (None, r.RESOLVED_NOT_APPLICABLE)
 
 
@@ -3368,3 +3381,110 @@ def test_every_citation_the_uncited_check_accepts_validates_against_the_shipped_
         or citation.get("path") != r.EMS_APPLICABILITY_AUTHORITY_PATH
     ]
     assert problems == []
+
+
+def test_the_citation_shape_check_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """WR-02, T-22-76: the module's own `_citation_well_formed` holds the D22-06 citation gate. A
+    read record carrying `[{}]` is reported uncited by the real module; with
+    `_citation_well_formed` neutralised in the module, the same call gives the wrong answer `()` --
+    the empty mapping passes as a citation, the module's behaviour before plan 22-08."""
+    (record, _) = _wr02_read_records([{}])
+    assert r.uncited_resolutions([record]) == (record,)
+    monkeypatch.setattr(r, "_citation_well_formed", _always_passes, raising=True)
+    assert r.uncited_resolutions([record]) == ()
+
+
+# =================================================================================================
+# Plan 22-08 (gap closure): 22-REVIEW.md WR-06 -- a structural guard against a load-bearing leg
+# defining a stand-in it never installs into the module, the shape four of WR-06's six legs had.
+# =================================================================================================
+
+# The only calls that install a nested function into the module: an attribute call named
+# `setattr` (`monkeypatch.setattr`), and `_load_bearing_pair`, which installs its `replacement`
+# with `monkeypatch.setattr(r, ..., raising=True)` itself. A helper that installs by another route
+# is admitted here, and nowhere else, with a planted case of its own.
+_INSTALLING_CALLS: Final[tuple[tuple[str, str], ...]] = (
+    ("attribute", "setattr"),
+    ("name", "_load_bearing_pair"),
+)
+
+
+def _is_installing_call(call: ast.Call) -> bool:
+    """`call` is one of `_INSTALLING_CALLS`."""
+    func = call.func
+    if isinstance(func, ast.Attribute):
+        return ("attribute", func.attr) in _INSTALLING_CALLS
+    if isinstance(func, ast.Name):
+        return ("name", func.id) in _INSTALLING_CALLS
+    return False
+
+
+def _load_bearing_legs(tree: ast.Module) -> list[ast.FunctionDef]:
+    """Every top-level function whose name ends `_is_load_bearing`."""
+    return [
+        node
+        for node in tree.body
+        if isinstance(node, ast.FunctionDef) and node.name.endswith("_is_load_bearing")
+    ]
+
+
+def _uninstalled_stand_ins(source_text: str) -> list[tuple[str, str]]:
+    """`(leg, nested function)` for every nested function a load-bearing leg defines and never
+    passes, by name, as a positional or keyword argument of an installing call inside that leg."""
+    found: list[tuple[str, str]] = []
+    for leg in _load_bearing_legs(ast.parse(source_text)):
+        nested = [
+            node.name
+            for node in ast.walk(leg)
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node is not leg
+        ]
+        installed = {
+            argument.id
+            for call in ast.walk(leg)
+            if isinstance(call, ast.Call) and _is_installing_call(call)
+            for argument in [*call.args, *(keyword.value for keyword in call.keywords)]
+            if isinstance(argument, ast.Name)
+        }
+        found.extend((leg.name, name) for name in nested if name not in installed)
+    return found
+
+
+def test_no_load_bearing_leg_defines_a_stand_in_it_never_installs() -> None:
+    """WR-06, T-22-79: no top-level `_is_load_bearing` leg in this file defines a nested function
+    it never installs into the module through one of `_INSTALLING_CALLS` -- the only place a new
+    installing helper may be admitted. Stated limit: this sees the nested-stand-in shape only, not
+    a tautological local expression, so the truthiness and pin legs are held by their own rewrites.
+    At least twenty-nine legs are scanned, so the guard cannot pass by finding none."""
+    source_text = Path(__file__).resolve().read_text(encoding="utf-8")
+    assert len(_load_bearing_legs(ast.parse(source_text))) >= 29
+    assert _uninstalled_stand_ins(source_text) == []
+
+
+def test_the_stand_in_guard_fires_on_a_planted_leg() -> None:
+    """T-22-79's non-vacuity leg: of three planted legs, exactly the one defining a stand-in it
+    never installs is reported; the one installing through `monkeypatch.setattr` and the one
+    passing its nested function to `_load_bearing_pair` as `replacement=` are not. The planted
+    source is assembled from fragments here, so this file never carries a violating leg."""
+    suffix = "_is_" + "load_bearing"
+    nested = ["    def _neutralised(value):", "        return True"]
+    planted = "\n".join(
+        [
+            f"def test_planted_stand_in{suffix}(monkeypatch):",
+            *nested,
+            "    assert _neutralised(1)",
+            "",
+            f"def test_planted_setattr{suffix}(monkeypatch):",
+            *nested,
+            '    monkeypatch.setattr(r, "_x", _neutralised, raising=True)',
+            "",
+            f"def test_planted_pair{suffix}(monkeypatch):",
+            *nested,
+            '    _load_bearing_pair(monkeypatch, "_x", entry={}, document={},',
+            "                       replacement=_neutralised)",
+            "",
+        ]
+    )
+    assert len(_load_bearing_legs(ast.parse(planted))) == 3
+    assert _uninstalled_stand_ins(planted) == [
+        ("test_planted_stand_in" + suffix, "_neutralised")
+    ]

@@ -1233,7 +1233,7 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
-- [ ] 23-03-PLAN.md -- The committed derived records under docs/demo1a/: condition map, candidate over all six rules, DEMO-0 cross-check, EMS request register (wave 3)
+- [x] 23-03-PLAN.md -- The committed derived records under docs/demo1a/: condition map, candidate over all six rules, DEMO-0 cross-check, EMS request register (wave 3)
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
@@ -1373,7 +1373,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 20. Read-Only Reconciliation of origin/main | v4.0 | 16/16 | Complete | 2026-09-16 |
 | 21. Contracts & the Contracts Review Gate | v4.0 | 11/11 | Complete | 2026-09-17 |
 | 22. EMS Classification & Applicability Resolution | v4.0 | 12/12 | Complete | 2026-09-19 |
-| 23. Supported-Control Profile & Its Approval Gate | v4.0 | 2/8 | In Progress | - |
+| 23. Supported-Control Profile & Its Approval Gate | v4.0 | 3/8 | In Progress | - |
 | 24. Target Resolution & Fixture Acquisition | v4.0 | 0/TBD | Not started | - |
 | 25. Deterministic Collectors & Evaluators | v4.0 | 0/TBD | Not started | - |
 | 26. Assessment Package & Orchestration Entry Point | v4.0 | 0/TBD | Not started | - |

@@ -1241,7 +1241,7 @@ Plans:
 
 **Wave 5** *(blocked on Wave 4 completion)*
 
-- [ ] 23-05-PLAN.md -- The absent-authority fallback (never PASS, FAIL or NOT_APPLICABLE) and the approved-profile state tests (wave 5)
+- [x] 23-05-PLAN.md -- The absent-authority fallback (never PASS, FAIL or NOT_APPLICABLE) and the approved-profile state tests (wave 5)
 
 **Wave 6** *(blocked on Wave 5 completion)*
 
@@ -1373,7 +1373,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 20. Read-Only Reconciliation of origin/main | v4.0 | 16/16 | Complete | 2026-09-16 |
 | 21. Contracts & the Contracts Review Gate | v4.0 | 11/11 | Complete | 2026-09-17 |
 | 22. EMS Classification & Applicability Resolution | v4.0 | 12/12 | Complete | 2026-09-19 |
-| 23. Supported-Control Profile & Its Approval Gate | v4.0 | 4/8 | In Progress | - |
+| 23. Supported-Control Profile & Its Approval Gate | v4.0 | 5/8 | In Progress | - |
 | 24. Target Resolution & Fixture Acquisition | v4.0 | 0/TBD | Not started | - |
 | 25. Deterministic Collectors & Evaluators | v4.0 | 0/TBD | Not started | - |
 | 26. Assessment Package & Orchestration Entry Point | v4.0 | 0/TBD | Not started | - |

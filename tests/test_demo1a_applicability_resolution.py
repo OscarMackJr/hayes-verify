@@ -3488,3 +3488,427 @@ def test_the_stand_in_guard_fires_on_a_planted_leg() -> None:
     assert _uninstalled_stand_ins(planted) == [
         ("test_planted_stand_in" + suffix, "_neutralised")
     ]
+
+
+# =================================================================================================
+# Plan 22-09 (gap closure): 22-REVIEW.md IN-01 -- the precedence proof walked four refusal members
+# of fourteen. `test_the_refusal_precedence_is_first_match_wins` stays exactly as the review found
+# it; the stage chain below proves the rest of the declared order beside it (D22-04).
+# =================================================================================================
+
+# The declared order as precedence stages: `RESOLUTION_CODES` minus its last member, each exclusive
+# group one stage. `RESOLVED_APPLICABLE` is the resolving answer's other branch, not a precedence
+# member; the reachability legs hold it.
+_PRECEDENCE_STAGES: Final[tuple[tuple[str, ...], ...]] = (
+    (r.EMS_SOURCE_REFUSED_AS_AUTHORITY,),
+    (r.EMS_SOURCE_DOCUMENT_UNREADABLE,),
+    (r.EMS_APPLICABILITY_VOCABULARY_UNRECOGNISED,),
+    (r.EMS_NOT_APPLICABLE_SEMANTICS_UNRECOGNISED,),
+    (r.EMS_CLASSIFICATION_VOCABULARY_UNRECOGNISED,),
+    (r.EMS_CONTROL_ENTRY_ABSENT, r.EMS_CONTROL_ENTRY_MALFORMED, r.EMS_CONTROL_ENTRY_AMBIGUOUS),
+    (r.EMS_CONTROL_DEFAULT_APPLICABILITY_UNRECOGNISED,),
+    (r.EMS_NOT_APPLICABLE_RULE_ABSENT, r.EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED),
+    (r.EMS_NOT_APPLICABLE_AUTHORITY_ABSENT, r.EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED),
+    (r.TARGET_CLASSIFICATION_UNKNOWN,),
+    (r.RESOLVED_NOT_APPLICABLE,),
+)
+
+# The only members no single input can cause together: each group answers one question.
+_EXCLUSIVE_GROUPS: Final[tuple[tuple[str, ...], ...]] = (
+    # How many well-formed entries carry this id: none, an element with no usable id, two or more.
+    (r.EMS_CONTROL_ENTRY_ABSENT, r.EMS_CONTROL_ENTRY_MALFORMED, r.EMS_CONTROL_ENTRY_AMBIGUOUS),
+    # Is the rule `null`.
+    (r.EMS_NOT_APPLICABLE_RULE_ABSENT, r.EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED),
+    # Is the authority `null`.
+    (r.EMS_NOT_APPLICABLE_AUTHORITY_ABSENT, r.EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED),
+)
+
+
+def _adjacent_stage_pairs() -> list[tuple[str, str]]:
+    """Every member of each stage paired with every member of the next, in table order: nineteen
+    pairs, 1+1+1+1+3+3+2+4+2+1."""
+    return [
+        (first, second)
+        for stage, next_stage in itertools.pairwise(_PRECEDENCE_STAGES)
+        for first in stage
+        for second in next_stage
+    ]
+
+
+def _peel_entry(**changes: object) -> dict:
+    """The resolving synthetic control with each change applied; `_OMIT` deletes the key."""
+    return _with(_synthetic_control(when=_SYN_WHEN), **changes)
+
+
+def _peel_document(*controls: dict, **blocks: object) -> dict:
+    """`_valid_document` over `controls`, with each named top-level block replaced."""
+    document = _valid_document(controls=list(controls))
+    document.update(blocks)
+    return document
+
+
+def _peel_unrecognised_rule() -> dict:
+    """A non-null rule outside the one recognised shape: a near-miss `rule_kind`."""
+    return {"rule_kind": "SYN_UNRECOGNISED_RULE_KIND", "when": dict(_SYN_WHEN)}
+
+
+def _peel_bad_vocabulary() -> list[str]:
+    return ["APPLICABLE", "NOT_APPLICABLE"]
+
+
+def _peel_bad_semantics() -> dict:
+    return _with(_VALID_NOT_APPLICABLE_SEMANTICS, unknown_is_not_not_applicable=False)
+
+
+def _peel_bad_classification() -> dict:
+    return _with(_VALID_CLASSIFICATION_VOCABULARY, unknown_is_not_false=False)
+
+
+# A target whose one fact the synthetic rule reads is `UNKNOWN`.
+_PEEL_UNKNOWN_TARGET: Final[dict[str, str]] = {
+    **_SYN_WHEN,
+    "production": r.CLASSIFICATION_UNKNOWN,
+}
+_PEEL_BAD_DEFAULT: Final[str] = r.NOT_APPLICABLE
+# A bare string: no longer the recognised authority shape since plan 22-06 (CR-01).
+_PEEL_BAD_AUTHORITY: Final[str] = "SYN-AUTHORITY-001"
+_PEEL_OTHER_ID: Final[str] = "SYN-CTRL-NOT-REQUESTED"
+
+
+def _walked_code(document: dict, target: dict[str, str] | None = None) -> str:
+    """The code the pure walk reports for `_SYN_CONTROL_ID` in `document`, the entry chosen by the
+    module's own `_matching_control_entry` exactly as the single-control entry point chooses it.
+    Where the walk returns `None`, the module's own record builder names the resolving code."""
+    supplied = dict(_SYN_WHEN if target is None else target)
+    entry = r._matching_control_entry(document, _SYN_CONTROL_ID)
+    code = r.applicability_refusal(entry, document=document, target_classification=supplied)
+    if code is not None:
+        return code
+    record = r._entry_resolution_record(
+        entry,
+        None,
+        control_id=_SYN_CONTROL_ID,
+        citation=dict(_WR02_VALID_CITATION),
+        target_classification=supplied,
+    )
+    return record["code"]
+
+
+def _memory_peel(
+    first: dict,
+    second: dict,
+    *,
+    first_target: dict[str, str] | None = None,
+    second_target: dict[str, str] | None = None,
+) -> Callable[[Path], tuple[str, str]]:
+    """An in-memory peel: the code for the document carrying both causes, then for the document
+    with the first cause removed."""
+
+    def observe(_tmp_path: Path) -> tuple[str, str]:
+        return _walked_code(first, first_target), _walked_code(second, second_target)
+
+    return observe
+
+
+def _peel_name() -> str:
+    return f"peel-{next(_REPO_NAME_COUNTER)}"
+
+
+def _single_call_code(repo: Path, commit: str) -> str:
+    return r.resolve_control_applicability(
+        _SYN_CONTROL_ID,
+        ems_commit=commit,
+        ems_repository_root=repo,
+        target_classification=dict(_SYN_WHEN),
+    )["code"]
+
+
+def _swept_code(repo: Path, commit: str) -> str:
+    """The sweep's codes joined by `+`: one element, one code."""
+    records = r.resolve_every_control(
+        ems_commit=commit, ems_repository_root=repo, target_classification=dict(_SYN_WHEN)
+    )
+    return "+".join(str(record["code"]) for record in records)
+
+
+def _peel_source_refused_to_unreadable(tmp_path: Path) -> tuple[str, str]:
+    """Row 1: bytes that do not parse, at the authority path as a symlink, then as a regular
+    file."""
+    codes = []
+    for mode in ("120000", "100644"):
+        repo, commit = _throwaway_repository_with_registry_entry(
+            tmp_path, name=_peel_name(), mode=mode, object_type="blob", content=b"{ not json"
+        )
+        codes.append(_single_call_code(repo, commit))
+    return codes[0], codes[1]
+
+
+def _peel_unreadable_to_vocabulary(tmp_path: Path) -> tuple[str, str]:
+    """Row 2: a document with an unrecognised vocabulary plus one stray trailing character, then
+    the same bytes without it."""
+    document = _peel_document(_peel_entry(), applicability_vocabulary=_peel_bad_vocabulary())
+    content = json.dumps(document).encode("utf-8")
+    codes = []
+    for raw in (content + b"x", content):
+        repo, commit = _throwaway_repository_with_registry_blob(
+            tmp_path, name=_peel_name(), content=raw
+        )
+        codes.append(_single_call_code(repo, commit))
+    return codes[0], codes[1]
+
+
+def _swept_peel(
+    tmp_path: Path, steps: tuple[tuple[dict, dict[str, object]], tuple[dict, dict[str, object]]]
+) -> tuple[str, str]:
+    """Rows 6 and 9: each step's one element swept through `resolve_every_control`, whose
+    per-element path is the only one that can report the malformed member."""
+    codes = []
+    for element, overrides in steps:
+        repo, commit = _throwaway_applicability_repository(
+            tmp_path, controls=[element], document_overrides=overrides
+        )
+        codes.append(_swept_code(repo, commit))
+    return codes[0], codes[1]
+
+
+def _peel_classification_to_malformed(tmp_path: Path) -> tuple[str, str]:
+    """Row 6: an unrecognised classification vocabulary and one id-less element; fix the
+    vocabulary."""
+    element = _peel_entry(control_id=_OMIT)
+    bad = {"classification_vocabulary": _peel_bad_classification()}
+    return _swept_peel(tmp_path, ((element, bad), (element, {})))
+
+
+def _peel_malformed_to_default(tmp_path: Path) -> tuple[str, str]:
+    """Row 9: one id-less element with an unrecognised default; give it an id."""
+    idless = _peel_entry(control_id=_OMIT, default_applicability_result=_PEEL_BAD_DEFAULT)
+    named = _peel_entry(default_applicability_result=_PEEL_BAD_DEFAULT)
+    return _swept_peel(tmp_path, ((idless, {}), (named, {})))
+
+
+_PEEL_INPUTS: Final[dict[tuple[str, str], Callable[[Path], tuple[str, str]]]] = {
+    (r.EMS_SOURCE_REFUSED_AS_AUTHORITY, r.EMS_SOURCE_DOCUMENT_UNREADABLE): (
+        _peel_source_refused_to_unreadable
+    ),
+    (r.EMS_SOURCE_DOCUMENT_UNREADABLE, r.EMS_APPLICABILITY_VOCABULARY_UNRECOGNISED): (
+        _peel_unreadable_to_vocabulary
+    ),
+    (r.EMS_APPLICABILITY_VOCABULARY_UNRECOGNISED, r.EMS_NOT_APPLICABLE_SEMANTICS_UNRECOGNISED): (
+        _memory_peel(
+            _peel_document(
+                _peel_entry(),
+                applicability_vocabulary=_peel_bad_vocabulary(),
+                not_applicable_semantics=_peel_bad_semantics(),
+            ),
+            _peel_document(_peel_entry(), not_applicable_semantics=_peel_bad_semantics()),
+        )
+    ),
+    (r.EMS_NOT_APPLICABLE_SEMANTICS_UNRECOGNISED, r.EMS_CLASSIFICATION_VOCABULARY_UNRECOGNISED): (
+        _memory_peel(
+            _peel_document(
+                _peel_entry(),
+                not_applicable_semantics=_peel_bad_semantics(),
+                classification_vocabulary=_peel_bad_classification(),
+            ),
+            _peel_document(_peel_entry(), classification_vocabulary=_peel_bad_classification()),
+        )
+    ),
+    (r.EMS_CLASSIFICATION_VOCABULARY_UNRECOGNISED, r.EMS_CONTROL_ENTRY_ABSENT): _memory_peel(
+        _peel_document(
+            _peel_entry(control_id=_PEEL_OTHER_ID),
+            classification_vocabulary=_peel_bad_classification(),
+        ),
+        _peel_document(_peel_entry(control_id=_PEEL_OTHER_ID)),
+    ),
+    (r.EMS_CLASSIFICATION_VOCABULARY_UNRECOGNISED, r.EMS_CONTROL_ENTRY_MALFORMED): (
+        _peel_classification_to_malformed
+    ),
+    (r.EMS_CLASSIFICATION_VOCABULARY_UNRECOGNISED, r.EMS_CONTROL_ENTRY_AMBIGUOUS): _memory_peel(
+        _peel_document(
+            _peel_entry(), _peel_entry(), classification_vocabulary=_peel_bad_classification()
+        ),
+        _peel_document(_peel_entry(), _peel_entry()),
+    ),
+    (r.EMS_CONTROL_ENTRY_ABSENT, r.EMS_CONTROL_DEFAULT_APPLICABILITY_UNRECOGNISED): _memory_peel(
+        _peel_document(
+            _peel_entry(control_id=_PEEL_OTHER_ID, default_applicability_result=_PEEL_BAD_DEFAULT)
+        ),
+        _peel_document(_peel_entry(default_applicability_result=_PEEL_BAD_DEFAULT)),
+    ),
+    (r.EMS_CONTROL_ENTRY_MALFORMED, r.EMS_CONTROL_DEFAULT_APPLICABILITY_UNRECOGNISED): (
+        _peel_malformed_to_default
+    ),
+    (r.EMS_CONTROL_ENTRY_AMBIGUOUS, r.EMS_CONTROL_DEFAULT_APPLICABILITY_UNRECOGNISED): (
+        _memory_peel(
+            _peel_document(
+                _peel_entry(default_applicability_result=_PEEL_BAD_DEFAULT),
+                _peel_entry(default_applicability_result=_PEEL_BAD_DEFAULT),
+            ),
+            _peel_document(_peel_entry(default_applicability_result=_PEEL_BAD_DEFAULT)),
+        )
+    ),
+    (r.EMS_CONTROL_DEFAULT_APPLICABILITY_UNRECOGNISED, r.EMS_NOT_APPLICABLE_RULE_ABSENT): (
+        _memory_peel(
+            _peel_document(
+                _peel_entry(
+                    default_applicability_result=_PEEL_BAD_DEFAULT, not_applicable_rule=None
+                )
+            ),
+            _peel_document(_peel_entry(not_applicable_rule=None)),
+        )
+    ),
+    (
+        r.EMS_CONTROL_DEFAULT_APPLICABILITY_UNRECOGNISED,
+        r.EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED,
+    ): _memory_peel(
+        _peel_document(
+            _peel_entry(
+                default_applicability_result=_PEEL_BAD_DEFAULT,
+                not_applicable_rule=_peel_unrecognised_rule(),
+            )
+        ),
+        _peel_document(_peel_entry(not_applicable_rule=_peel_unrecognised_rule())),
+    ),
+    (r.EMS_NOT_APPLICABLE_RULE_ABSENT, r.EMS_NOT_APPLICABLE_AUTHORITY_ABSENT): _memory_peel(
+        _peel_document(_peel_entry(not_applicable_rule=None, not_applicable_authority=None)),
+        _peel_document(_peel_entry(not_applicable_authority=None)),
+    ),
+    (r.EMS_NOT_APPLICABLE_RULE_ABSENT, r.EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED): (
+        _memory_peel(
+            _peel_document(
+                _peel_entry(
+                    not_applicable_rule=None, not_applicable_authority=_PEEL_BAD_AUTHORITY
+                )
+            ),
+            _peel_document(_peel_entry(not_applicable_authority=_PEEL_BAD_AUTHORITY)),
+        )
+    ),
+    (r.EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED, r.EMS_NOT_APPLICABLE_AUTHORITY_ABSENT): (
+        _memory_peel(
+            _peel_document(
+                _peel_entry(
+                    not_applicable_rule=_peel_unrecognised_rule(), not_applicable_authority=None
+                )
+            ),
+            _peel_document(_peel_entry(not_applicable_authority=None)),
+        )
+    ),
+    (r.EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED, r.EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED): (
+        _memory_peel(
+            _peel_document(
+                _peel_entry(
+                    not_applicable_rule=_peel_unrecognised_rule(),
+                    not_applicable_authority=_PEEL_BAD_AUTHORITY,
+                )
+            ),
+            _peel_document(_peel_entry(not_applicable_authority=_PEEL_BAD_AUTHORITY)),
+        )
+    ),
+    (r.EMS_NOT_APPLICABLE_AUTHORITY_ABSENT, r.TARGET_CLASSIFICATION_UNKNOWN): _memory_peel(
+        _peel_document(_peel_entry(not_applicable_authority=None)),
+        _peel_document(_peel_entry()),
+        first_target=_PEEL_UNKNOWN_TARGET,
+        second_target=_PEEL_UNKNOWN_TARGET,
+    ),
+    (r.EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED, r.TARGET_CLASSIFICATION_UNKNOWN): _memory_peel(
+        _peel_document(_peel_entry(not_applicable_authority="null")),
+        _peel_document(_peel_entry()),
+        first_target=_PEEL_UNKNOWN_TARGET,
+        second_target=_PEEL_UNKNOWN_TARGET,
+    ),
+    (r.TARGET_CLASSIFICATION_UNKNOWN, r.RESOLVED_NOT_APPLICABLE): _memory_peel(
+        _peel_document(_peel_entry()),
+        _peel_document(_peel_entry()),
+        first_target=_PEEL_UNKNOWN_TARGET,
+        second_target=_SYN_WHEN,
+    ),
+}
+
+
+def _stage_pair_problems(
+    pairs: list[tuple[str, str]], tmp_path: Path
+) -> list[tuple[tuple[str, str], tuple[str, str]]]:
+    """`(pair, observed)` for every pair whose peel does not observe exactly `pair`, in order.
+    Empty is the only passing state."""
+    problems = []
+    for pair in pairs:
+        observed = _PEEL_INPUTS[pair](tmp_path)
+        if observed != pair:
+            problems.append((pair, observed))
+    return problems
+
+
+def _authority_presence_before_rule_shape(
+    entry: object, *, document: object, target_classification: dict[str, str] | None
+) -> str | None:
+    """A reorder of `_entry_refusal` that checks authority presence before rule-shape recognition,
+    assembled from the module's own predicates and otherwise identical. The old four-member proof
+    walks rule-absent then authority-absent and never an unrecognised rule with a `null`
+    authority, so it passes against this."""
+    if not r._control_entry_well_formed(entry):
+        return r.EMS_CONTROL_ENTRY_MALFORMED
+    if r._control_id_shared(entry, document):
+        return r.EMS_CONTROL_ENTRY_AMBIGUOUS
+    if not r._control_default_applicability_recognised(entry):
+        return r.EMS_CONTROL_DEFAULT_APPLICABILITY_UNRECOGNISED
+    if not r._not_applicable_rule_present(entry):
+        return r.EMS_NOT_APPLICABLE_RULE_ABSENT
+    if not r._not_applicable_authority_present(entry):
+        return r.EMS_NOT_APPLICABLE_AUTHORITY_ABSENT
+    when = r._recognised_rule_when(entry)
+    if when is None or not r._rule_fields_declared(when, document):
+        return r.EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED
+    if not r._not_applicable_authority_recognised(entry.get("not_applicable_authority")):
+        return r.EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED
+    supplied = target_classification if isinstance(target_classification, dict) else {}
+    for field in when:
+        if not r._target_fact_known(supplied.get(field, r.CLASSIFICATION_UNKNOWN)):
+            return r.TARGET_CLASSIFICATION_UNKNOWN
+    return None
+
+
+def test_the_precedence_stage_table_matches_the_declared_code_tuple() -> None:
+    """IN-01, T-22-84, T-22-85: the flattened stage table is `RESOLUTION_CODES` minus its last
+    member, in order; its multi-member stages are exactly the three declared exclusive groups; and
+    the peel inputs cover exactly the nineteen adjacent-stage pairs. A code added to the tuple
+    later, or a convenient exemption, fails here."""
+    flattened = tuple(code for stage in _PRECEDENCE_STAGES for code in stage)
+    assert flattened == r.RESOLUTION_CODES[:-1]
+    assert tuple(stage for stage in _PRECEDENCE_STAGES if len(stage) > 1) == _EXCLUSIVE_GROUPS
+    pairs = _adjacent_stage_pairs()
+    assert len(pairs) == len(set(pairs)) == 19
+    assert set(_PEEL_INPUTS) == set(pairs)
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        pytest.param(first, second, id=f"row{row:02d}-{first}-{second}")
+        for row, (first, second) in enumerate(_adjacent_stage_pairs(), start=1)
+    ],
+)
+def test_every_adjacent_precedence_stage_is_observed_in_order(
+    tmp_path: Path, first: str, second: str
+) -> None:
+    """IN-01, T-22-83, D22-04: one input carrying both causes reports the earlier member, and
+    removing that one cause reports the later. Rows 1, 2, 6 and 9 run through throwaway
+    repositories; the other fifteen through the pure walk `applicability_refusal`."""
+    assert first != second
+    observed = _PEEL_INPUTS[(first, second)](tmp_path)
+    assert observed == (first, second)
+
+
+def test_the_stage_chain_fires_on_an_installed_reorder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """IN-01, T-22-83: the chain reports nothing against the committed order, then, with the
+    authority-presence-first reorder installed into the module, reports exactly row 15 -- an
+    unrecognised rule with a `null` authority, now reported for the authority. The old four-member
+    proof passes against the same reorder (22-RED-OBSERVATIONS.md, 22-09 Task 1)."""
+    pairs = _adjacent_stage_pairs()
+    assert _stage_pair_problems(pairs, tmp_path) == []
+    monkeypatch.setattr(r, "_entry_refusal", _authority_presence_before_rule_shape, raising=True)
+    row_15 = (r.EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED, r.EMS_NOT_APPLICABLE_AUTHORITY_ABSENT)
+    assert _stage_pair_problems(pairs, tmp_path) == [
+        (row_15, (r.EMS_NOT_APPLICABLE_AUTHORITY_ABSENT, r.EMS_NOT_APPLICABLE_AUTHORITY_ABSENT))
+    ]

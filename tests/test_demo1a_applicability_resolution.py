@@ -84,12 +84,18 @@ _SYN_WHEN: Final[dict[str, str]] = {
     "production": r.CLASSIFICATION_KNOWN_FALSE,
     "internet_exposed": r.CLASSIFICATION_KNOWN_FALSE,
 }
+# Plan 22-06 (CR-01): the one recognised authority shape, Hayes-declared and hypothetical like the
+# rule kind. A bare string -- the fixture's authority before 22-06 -- now refuses as unrecognised.
+_SYN_AUTHORITY: Final[dict[str, str]] = {
+    "authority_kind": r.RECOGNISED_NOT_APPLICABLE_AUTHORITY_KIND,
+    "authority_ref": "SYN-AUTHORITY-001",
+}
 
 
 def _synthetic_control(*, when: dict[str, str]) -> dict:
     """A control entry carrying `RECOGNISED_NOT_APPLICABLE_RULE_KIND` -- the Hayes-declared
-    hypothetical rule shape D22-08 requires, never claimed as EMS's own -- and a non-null
-    `not_applicable_authority`."""
+    hypothetical rule shape D22-08 requires, never claimed as EMS's own -- and a
+    `not_applicable_authority` in the one recognised shape, `_SYN_AUTHORITY` (plan 22-06)."""
     return {
         "control_id": _SYN_CONTROL_ID,
         "default_applicability_result": r.APPLICABILITY_UNRESOLVED,
@@ -97,7 +103,7 @@ def _synthetic_control(*, when: dict[str, str]) -> dict:
             "rule_kind": r.RECOGNISED_NOT_APPLICABLE_RULE_KIND,
             "when": when,
         },
-        "not_applicable_authority": "SYN-AUTHORITY-001",
+        "not_applicable_authority": dict(_SYN_AUTHORITY),
         "classification_unknown_treatment": r.APPLICABILITY_UNRESOLVED,
         "unresolved_reason": "SYNTHETIC_FIXTURE_RESOLVING_LEG",
     }
@@ -135,6 +141,8 @@ def _valid_document(*, controls: list[dict]) -> dict:
     return {
         "applicability_vocabulary": list(r.EXPECTED_APPLICABILITY_VOCABULARY),
         "classification_vocabulary": {
+            # Plan 22-06 (WR-01, WR-07): the declared field list, as the real document carries it.
+            "fields": list(_EMS_PREREQUISITE_FIELD_NAMES),
             "states": list(r.EXPECTED_CLASSIFICATION_STATES),
             "unknown_is_not_false": True,
             "unknown_is_not_not_applicable": True,
@@ -589,6 +597,61 @@ _UNRECOGNISED_RULE_SHAPES: Final[tuple[tuple[str, object], ...]] = (
             },
         },
     ),
+    # Plan 22-06 (CR-02): the recognised `rule_kind` and a recognised `when`, plus extra keys that
+    # the committed module silently dropped. The first is 22-REVIEW.md's reproduction, verbatim.
+    (
+        "extra_keys_unless_and_match",
+        {
+            "rule_kind": r.RECOGNISED_NOT_APPLICABLE_RULE_KIND,
+            "when": dict(_SYN_WHEN),
+            "unless": {"contains_customer_data": "KNOWN_TRUE"},
+            "match": "any",
+        },
+    ),
+    (
+        "extra_key_unless",
+        {
+            "rule_kind": r.RECOGNISED_NOT_APPLICABLE_RULE_KIND,
+            "when": dict(_SYN_WHEN),
+            "unless": {"contains_customer_data": "KNOWN_TRUE"},
+        },
+    ),
+    (
+        "extra_key_match_any",
+        {
+            "rule_kind": r.RECOGNISED_NOT_APPLICABLE_RULE_KIND,
+            "when": dict(_SYN_WHEN),
+            "match": "any",
+        },
+    ),
+    (
+        "extra_key_negate",
+        {
+            "rule_kind": r.RECOGNISED_NOT_APPLICABLE_RULE_KIND,
+            "when": dict(_SYN_WHEN),
+            "negate": True,
+        },
+    ),
+    (
+        "extra_key_empty_name",
+        {"rule_kind": r.RECOGNISED_NOT_APPLICABLE_RULE_KIND, "when": dict(_SYN_WHEN), "": "x"},
+    ),
+    (
+        "extra_key_null_valued",
+        {
+            "rule_kind": r.RECOGNISED_NOT_APPLICABLE_RULE_KIND,
+            "when": dict(_SYN_WHEN),
+            "unless": None,
+        },
+    ),
+    (
+        "extra_key_when_v2",
+        {
+            "rule_kind": r.RECOGNISED_NOT_APPLICABLE_RULE_KIND,
+            "when": dict(_SYN_WHEN),
+            "when_v2": {"production": "KNOWN_TRUE"},
+        },
+    ),
 )
 
 
@@ -601,7 +664,8 @@ def test_an_unrecognised_rule_shape_refuses_rather_than_guessing(
 ) -> None:
     """D22-08's never-guess rule: a JSON-logic-shaped mapping, an expression string, a bare list
     and a mapping whose `rule_kind` is a near-miss spelling of the recognised one are all refused,
-    never interpreted by convention."""
+    never interpreted by convention. Plan 22-06 (CR-02) adds seven correctly-kinded rules carrying
+    a key other than `rule_kind` and `when`, each of which the committed module used to resolve."""
     entry = _synthetic_control(when=_SYN_WHEN)
     entry["not_applicable_rule"] = rule
     repo, commit = _throwaway_applicability_repository(tmp_path, controls=[entry])
@@ -757,6 +821,8 @@ _VALID_NOT_APPLICABLE_SEMANTICS: Final[dict[str, bool]] = {
     "unknown_is_not_not_applicable": True,
 }
 _VALID_CLASSIFICATION_VOCABULARY: Final[dict[str, object]] = {
+    # Plan 22-06 (WR-07): `fields` is part of the exact key set, matching the real document.
+    "fields": list(_EMS_PREREQUISITE_FIELD_NAMES),
     "states": ["KNOWN_TRUE", "KNOWN_FALSE", "UNKNOWN"],
     "unknown_is_not_false": True,
     "unknown_is_not_not_applicable": True,
@@ -904,6 +970,35 @@ def test_unrecognised_not_applicable_semantics_refuse(tmp_path: Path, semantics:
             _with(_VALID_CLASSIFICATION_VOCABULARY, states=_OMIT),
             id="states_absent",
         ),
+        # Plan 22-06 (WR-07): the exact key set, and a well-formed `fields` list.
+        pytest.param(
+            _with(_VALID_CLASSIFICATION_VOCABULARY, unknown_is_false_for=["production"]),
+            id="extra_flag",
+        ),
+        pytest.param(_with(_VALID_CLASSIFICATION_VOCABULARY, fields=_OMIT), id="fields_absent"),
+        pytest.param(_with(_VALID_CLASSIFICATION_VOCABULARY, fields=[]), id="fields_empty"),
+        pytest.param(
+            _with(_VALID_CLASSIFICATION_VOCABULARY, fields=",".join(_EMS_PREREQUISITE_FIELD_NAMES)),
+            id="fields_not_a_list",
+        ),
+        pytest.param(
+            _with(_VALID_CLASSIFICATION_VOCABULARY, fields=[*_EMS_PREREQUISITE_FIELD_NAMES, ""]),
+            id="field_name_empty",
+        ),
+        pytest.param(
+            _with(
+                _VALID_CLASSIFICATION_VOCABULARY,
+                fields=[*_EMS_PREREQUISITE_FIELD_NAMES, " owner_group"],
+            ),
+            id="field_name_unstripped",
+        ),
+        pytest.param(
+            _with(
+                _VALID_CLASSIFICATION_VOCABULARY,
+                fields=[*_EMS_PREREQUISITE_FIELD_NAMES, "production"],
+            ),
+            id="field_names_duplicated",
+        ),
     ],
 )
 def test_an_unrecognised_classification_vocabulary_refuses(
@@ -934,19 +1029,32 @@ def test_a_control_default_other_than_unresolved_refuses(tmp_path: Path, default
     assert got["applicability"] == r.APPLICABILITY_UNRESOLVED
 
 
+def _always_passes(_value: object) -> bool:
+    """The default neutralised form of a one-argument check predicate: it always passes."""
+    return True
+
+
 def _load_bearing_pair(
-    monkeypatch: pytest.MonkeyPatch, predicate_name: str, *, entry: dict, document: dict
+    monkeypatch: pytest.MonkeyPatch,
+    predicate_name: str,
+    *,
+    entry: dict,
+    document: dict,
+    replacement: Callable[..., bool] = _always_passes,
+    target_classification: dict[str, str] = _SYN_WHEN,
 ) -> tuple[str | None, str | None]:
     """The real `applicability_refusal` answer for `entry`/`document`, then the same call with the
     named check predicate neutralised in memory (monkeypatched to always pass) -- never an edit to
     a committed file (T-22-23). `raising=True` makes a renamed predicate fail loudly here instead
-    of silently neutralising nothing."""
+    of silently neutralising nothing. Plan 22-06 added the keyword-only `replacement`, for a
+    predicate of more than one argument, and `target_classification`, for a leg whose input needs
+    a target other than `_SYN_WHEN`; both default to exactly what this helper did before."""
     real = r.applicability_refusal(
-        entry, document=document, target_classification=dict(_SYN_WHEN)
+        entry, document=document, target_classification=dict(target_classification)
     )
-    monkeypatch.setattr(r, predicate_name, lambda _value: True, raising=True)
+    monkeypatch.setattr(r, predicate_name, replacement, raising=True)
     neutralised = r.applicability_refusal(
-        entry, document=document, target_classification=dict(_SYN_WHEN)
+        entry, document=document, target_classification=dict(target_classification)
     )
     return real, neutralised
 
@@ -1104,12 +1212,14 @@ def test_the_refusal_precedence_is_first_match_wins(tmp_path: Path) -> None:
 
 
 def test_every_declared_capability_control_names_a_gate_that_exists() -> None:
-    """`CAPABILITY_CONTROL_GATES` names six `(control, gate)` pairs. Every control must be a real
+    """`CAPABILITY_CONTROL_GATES` names seven `(control, gate)` pairs. Every control must be a real
     attribute of `demo1a_applicability_resolution`, and every gate a real top-level test `def` in
     this file, parsed with `ast` rather than by substring search -- the
     `tests/test_demo1a_git_reader.py` precedent. The control names are compared by `==`, so a
     control quietly dropped from the declaration fails here rather than disappearing. Plan 22-05
-    added `resolve_every_control`, gated by its never-empty sweep test (CR-05)."""
+    added `resolve_every_control`, gated by its never-empty sweep test (CR-05); plan 22-06 added
+    `RECOGNISED_NOT_APPLICABLE_AUTHORITY_KIND`, gated by the unrecognised-authority test
+    (CR-01)."""
     tree = ast.parse(Path(__file__).resolve().read_text(encoding="utf-8"))
     defined = {node.name for node in tree.body if isinstance(node, ast.FunctionDef)}
 
@@ -1121,6 +1231,8 @@ def test_every_declared_capability_control_names_a_gate_that_exists() -> None:
         "ApplicabilityPreconditionError",
         "RESOLUTION_CODES",
         "resolve_every_control",
+        # Plan 22-06 (CR-01): the Hayes-declared hypothetical authority shape.
+        "RECOGNISED_NOT_APPLICABLE_AUTHORITY_KIND",
     )
     for control, gate in gates:
         assert hasattr(r, control), (control, gate)
@@ -1155,6 +1267,11 @@ _SWEEP_DOCUMENT_SCENARIOS: Final[tuple[tuple[str, tuple[dict, dict | None, dict]
     ("rule_null", _entry_scenario(target=dict(_SYN_WHEN), not_applicable_rule=None)),
     ("rule_expression_string", _entry_scenario(target=dict(_SYN_WHEN), not_applicable_rule="x")),
     ("authority_null", _entry_scenario(target=dict(_SYN_WHEN), not_applicable_authority=None)),
+    # Plan 22-06 (CR-01): a non-null authority outside the one recognised shape.
+    (
+        "authority_unrecognised",
+        _entry_scenario(target=dict(_SYN_WHEN), not_applicable_authority="null"),
+    ),
     ("target_classification_unknown", _entry_scenario(target=None)),
     ("every_fact_known_and_matching", _entry_scenario(target=dict(_SYN_WHEN))),
     (
@@ -1272,7 +1389,8 @@ def test_every_refusal_member_carries_a_terminal_unresolved_applicability(
     `declared_default_not_applicable` scenario is the direct evidence that the refusal terminal is
     this module's own constant and not a value read out of the document. Plan 22-05 moved the
     figure from eleven to thirteen with its two entry-selection codes (CR-03, CR-04); T-22-16's
-    "eleven-and-two" in 22-02-PLAN.md is superseded by 22-05's T-22-53, not edited."""
+    "eleven-and-two" in 22-02-PLAN.md is superseded by 22-05's T-22-53, not edited. Plan 22-06's
+    unrecognised-authority code (CR-01) moved it to fourteen."""
     unresolved = {
         record["code"]
         for record in swept_records.values()
@@ -1285,7 +1403,8 @@ def test_every_refusal_member_carries_a_terminal_unresolved_applicability(
     }
     assert not unresolved & answered
     assert unresolved | answered == set(r.RESOLUTION_CODES)
-    assert (len(unresolved), len(answered)) == (13, 2)
+    # Plan 22-06 (CR-01): the unrecognised-authority code makes fourteen refusal members.
+    assert (len(unresolved), len(answered)) == (14, 2)
     assert answered == {r.RESOLVED_NOT_APPLICABLE, r.RESOLVED_APPLICABLE}
     assert r.RESOLUTION_CODES[-2:] == (r.RESOLVED_NOT_APPLICABLE, r.RESOLVED_APPLICABLE)
     for record in swept_records.values():
@@ -1301,8 +1420,10 @@ def test_every_refusal_member_carries_a_terminal_unresolved_applicability(
 def test_the_expanded_tuple_still_reaches_both_resolving_branches(tmp_path: Path) -> None:
     """T-22-21, D22-08 re-exercised after the expansion to thirteen members: the synthetic fixture
     still reaches `NOT_APPLICABLE` and `APPLICABLE`, so the new refusals did not turn the resolver
-    constant. Plan 22-05's two entry-selection codes (CR-03, CR-04) make the tuple fifteen."""
-    assert len(r.RESOLUTION_CODES) == len(set(r.RESOLUTION_CODES)) == 15
+    constant. Plan 22-05's two entry-selection codes (CR-03, CR-04) made the tuple fifteen, and
+    plan 22-06's unrecognised-authority code (CR-01) makes it sixteen."""
+    # Plan 22-06 (CR-01): the unrecognised-authority code makes the tuple sixteen.
+    assert len(r.RESOLUTION_CODES) == len(set(r.RESOLUTION_CODES)) == 16
     outcomes = []
     for target in (
         dict(_SYN_WHEN),
@@ -2385,3 +2506,149 @@ def test_the_population_refusal_is_load_bearing(
         for record in real
     ] == [(None, r.EMS_SOURCE_DOCUMENT_UNREADABLE, 1)]
     assert neutralised == ()
+
+
+# =================================================================================================
+# Plan 22-06 (gap closure): 22-REVIEW.md CR-01 (any non-null authority applied a rule), CR-02 (a
+# correctly-kinded rule's extra keys silently dropped), WR-01 (a rule keyed on `UNKNOWN` or on an
+# undeclared field) and WR-07 (a `classification_vocabulary` that ignored extra keys). Each value is
+# read only in the one shape this module declares; everything else refuses by name.
+# =================================================================================================
+
+# The twenty-six non-null authority values of 22-06-PLAN.md's CR-01 walk, covering every JSON
+# type. The first seven are 22-REVIEW.md's own reproductions: `""`, `false`, `0`, `[]`, `{}`,
+# `"null"` and `"  \n"`. Before plan 22-06 every one of them was accepted as authority.
+_NON_NULL_AUTHORITY_VALUES: Final[tuple[object, ...]] = (
+    "",
+    False,
+    0,
+    [],
+    {},
+    "null",
+    "  \n",
+    True,
+    1,
+    -1,
+    0.0,
+    2.5,
+    " ",
+    "\n",
+    "\t",
+    "\u0000",
+    "NULL",
+    "None",
+    "false",
+    "0",
+    "SYN-AUTH",
+    " SYN-AUTH",
+    "SYN\nAUTH",
+    [None],
+    ["SYN-AUTH"],
+    {"a": 1},
+)
+
+
+@pytest.mark.parametrize(
+    "target_classification",
+    [
+        pytest.param(dict(_SYN_WHEN), id="known_and_matching"),
+        pytest.param(
+            {
+                "production": r.CLASSIFICATION_KNOWN_TRUE,
+                "internet_exposed": r.CLASSIFICATION_KNOWN_FALSE,
+            },
+            id="known_and_mismatching",
+        ),
+        pytest.param(
+            {
+                "production": r.CLASSIFICATION_UNKNOWN,
+                "internet_exposed": r.CLASSIFICATION_KNOWN_FALSE,
+            },
+            id="unknown_fact",
+        ),
+    ],
+)
+def test_an_unrecognised_not_applicable_authority_refuses(
+    tmp_path: Path, target_classification: dict[str, str]
+) -> None:
+    """CR-01, T-22-59: one document, twenty-six resolving controls `SYN-AUTH-01`..`SYN-AUTH-26`,
+    each carrying one non-null authority value outside the one recognised shape. Every record
+    refuses `EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED` whether the target matches, mismatches or
+    is unknown -- the authority gate precedes the target check. Before plan 22-06 the matching
+    target gave `RESOLVED_NOT_APPLICABLE` and the mismatching one `RESOLVED_APPLICABLE` for all
+    twenty-six, and the unknown fact `TARGET_CLASSIFICATION_UNKNOWN`, the wrong reason."""
+    controls = [
+        _with(
+            _synthetic_control(when=_SYN_WHEN),
+            control_id=f"SYN-AUTH-{number:02d}",
+            not_applicable_authority=value,
+        )
+        for number, value in enumerate(_NON_NULL_AUTHORITY_VALUES, start=1)
+    ]
+    assert len(controls) == 26
+    repo, commit = _throwaway_applicability_repository(tmp_path, controls=controls)
+    swept = r.resolve_every_control(
+        ems_commit=commit,
+        ems_repository_root=repo,
+        target_classification=target_classification,
+    )
+    assert len(swept) == 26
+    pairs = list(zip(_NON_NULL_AUTHORITY_VALUES, swept, strict=True))
+    answered = [
+        (value, record["code"])
+        for value, record in pairs
+        if record["applicability"] != r.APPLICABILITY_UNRESOLVED
+    ]
+    assert answered == [], answered
+    wrong_reason = [
+        (value, record["code"])
+        for value, record in pairs
+        if record["code"] != r.EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED
+    ]
+    assert wrong_reason == [], wrong_reason
+
+
+@pytest.mark.parametrize(
+    ("when", "target_classification"),
+    [
+        pytest.param(
+            {"production": r.CLASSIFICATION_UNKNOWN},
+            {"production": r.CLASSIFICATION_KNOWN_TRUE},
+            id="when_unknown_state",
+        ),
+        pytest.param(
+            {"": r.CLASSIFICATION_KNOWN_FALSE},
+            {"": r.CLASSIFICATION_KNOWN_FALSE},
+            id="when_empty_field_name",
+        ),
+        pytest.param(
+            {"production\n": r.CLASSIFICATION_KNOWN_FALSE},
+            {"production\n": r.CLASSIFICATION_KNOWN_FALSE},
+            id="when_unstripped_field_name",
+        ),
+        pytest.param(
+            {"not_a_field": r.CLASSIFICATION_KNOWN_FALSE},
+            {"not_a_field": r.CLASSIFICATION_KNOWN_FALSE},
+            id="when_undeclared_field",
+        ),
+    ],
+)
+def test_a_rule_naming_an_unknown_state_or_an_undeclared_field_is_unrecognised(
+    tmp_path: Path, when: dict[str, str], target_classification: dict[str, str]
+) -> None:
+    """WR-01, T-22-61: a rule may read only field names the document itself declares in
+    `classification_vocabulary.fields`, and only in a known state. A `when` keyed on `UNKNOWN` can
+    never match a known target, and a `when` keyed on `""`, `"production\n"` or an undeclared
+    name reads a fact EMS never declared. Each refuses `EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED`;
+    before plan 22-06 each resolved whenever the target supplied that exact key."""
+    repo, commit = _throwaway_applicability_repository(
+        tmp_path, controls=[_synthetic_control(when=when)]
+    )
+    got = r.resolve_control_applicability(
+        _SYN_CONTROL_ID,
+        ems_commit=commit,
+        ems_repository_root=repo,
+        target_classification=dict(target_classification),
+    )
+    assert got["applicability"] == r.APPLICABILITY_UNRESOLVED, got["code"]
+    assert got["code"] == r.EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED, got["code"]

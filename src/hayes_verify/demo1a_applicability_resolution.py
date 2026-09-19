@@ -34,7 +34,21 @@ the 80 real entries carries `null`. This constant is the developer's own D22-08 
 fixture uses to prove this resolver's resolving branches are genuinely reachable, never a claim
 about what EMS itself has published. A real EMS rule arriving in a future commit with a different
 `rule_kind`, or with this exact `rule_kind` but unfamiliar structure, is refused as unrecognised by
-this module's own rule-interpretation branch -- never interpreted by convention.
+this module's own rule-interpretation branch -- never interpreted by convention. Since plan 22-06
+(22-REVIEW.md CR-02) that sentence is enforced: a recognised rule carries exactly the keys
+`rule_kind` and `when`, and
+`tests/test_demo1a_applicability_resolution.py::test_an_unrecognised_rule_shape_refuses_rather_
+than_guessing` holds seven extra-key variants to the refusal.
+
+**`RECOGNISED_NOT_APPLICABLE_AUTHORITY_KIND` names a Hayes-declared hypothetical shape too, not an
+EMS one** (plan 22-06, 22-REVIEW.md CR-01). Every one of the 80 real entries carries a `null`
+`not_applicable_authority`, and EMS's own schema pins that field to `type: null`, so EMS has
+published no authority shape for this module to admit. A non-null authority is recognised only as
+a mapping of exactly `authority_kind` and `authority_ref`, whose kind is exactly this constant and
+whose ref is a non-empty, stripped, printable string. It exists so D22-08's synthetic fixture can
+reach `NOT_APPLICABLE`. Every other non-null value -- any bare string, however plausible, `false`,
+`0`, `[]`, `{}` -- refuses `EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED`, never interpreted by
+convention, until a developer rules on a real EMS shape.
 
 **What this module never does.** No write, no network call, no subprocess of its own, no read of
 `../ems`'s working tree, no new JSON Schema. Every git read runs through
@@ -110,6 +124,20 @@ _KNOWN_CLASSIFICATION_STATES: Final[frozenset[str]] = frozenset(
 # convention -- see `resolve_control_applicability`'s rule-interpretation branch below.
 RECOGNISED_NOT_APPLICABLE_RULE_KIND: Final[str] = "HAYES_HYPOTHETICAL_CLASSIFICATION_MATCH_V1"
 
+# The Hayes-declared hypothetical not-applicable authority shape (plan 22-06, CR-01), declared
+# beside the rule kind and for the same reason. The `HAYES_HYPOTHETICAL_` prefix is load-bearing: it
+# makes the shape's provenance unmistakable in any record that ever carries it. EMS has published no
+# populated `not_applicable_authority`; a real one arriving later in any other shape is refused as
+# unrecognised rather than interpreted by convention -- see `_not_applicable_authority_recognised`.
+RECOGNISED_NOT_APPLICABLE_AUTHORITY_KIND: Final[str] = (
+    "HAYES_HYPOTHETICAL_NOT_APPLICABLE_AUTHORITY_V1"
+)
+
+# The exact key sets of the two Hayes-declared hypothetical shapes (plan 22-06, CR-01 and CR-02):
+# a key outside either set is never silently dropped; it makes the whole value unrecognised.
+_RECOGNISED_RULE_KEYS: Final[frozenset[str]] = frozenset({"rule_kind", "when"})
+_RECOGNISED_AUTHORITY_KEYS: Final[frozenset[str]] = frozenset({"authority_kind", "authority_ref"})
+
 # EMS's own `not_applicable_semantics` block, as measured at the confirmed pin on 2026-09-18:
 # exactly these three flags, each exactly the boolean `True`.
 EXPECTED_NOT_APPLICABLE_SEMANTICS_FLAGS: Final[tuple[str, ...]] = (
@@ -123,6 +151,13 @@ EXPECTED_NOT_APPLICABLE_SEMANTICS_FLAGS: Final[tuple[str, ...]] = (
 EXPECTED_CLASSIFICATION_VOCABULARY_FLAGS: Final[tuple[str, ...]] = (
     "unknown_is_not_false",
     "unknown_is_not_not_applicable",
+)
+
+# The exact key set of EMS's own `classification_vocabulary`, as measured at the confirmed pin on
+# 2026-09-18 (plan 22-06, WR-07): `fields`, `states` and the two flags, built from the flag tuple
+# rather than retyped. A fifth key -- a new EMS flag changing how unknown facts are read -- refuses.
+_CLASSIFICATION_VOCABULARY_KEYS: Final[frozenset[str]] = frozenset(
+    {"fields", "states", *EXPECTED_CLASSIFICATION_VOCABULARY_FLAGS}
 )
 
 # This plan's resolution/refusal codes, in first-match-wins precedence order (D22-04). Order is
@@ -139,16 +174,21 @@ EXPECTED_CLASSIFICATION_VOCABULARY_FLAGS: Final[tuple[str, ...]] = (
 # require (EMS_CONTROL_DEFAULT_APPLICABILITY_UNRECOGNISED), is there a rule
 # (EMS_NOT_APPLICABLE_RULE_ABSENT), is the rule one this module recognises
 # (EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED), is there authority to apply it
-# (EMS_NOT_APPLICABLE_AUTHORITY_ABSENT), is every fact the rule names known about the target
+# (EMS_NOT_APPLICABLE_AUTHORITY_ABSENT), and is it in the one shape this module recognises
+# (EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED), is every fact the rule names known about the target
 # (TARGET_CLASSIFICATION_UNKNOWN) -- so a document failing several checks at once is reported for
-# the most fundamental failure rather than the most specific. The thirteen refusal members all
+# the most fundamental failure rather than the most specific. The fourteen refusal members all
 # carry the terminal `APPLICABILITY_UNRESOLVED`; only the last two members resolve. No member is
 # declared that no named leg in `tests/test_demo1a_applicability_resolution.py` observes firing.
 # Plan 22-05 added the malformed and ambiguous members (22-REVIEW.md CR-03, CR-04). The three
 # entry-selection codes are mutually exclusive by construction -- absent is a property of a request
 # that matched no well-formed entry, malformed of an element, and ambiguity is defined only among
 # well-formed entries -- so their relative order is unobservable. Malformed precedes ambiguous
-# because ambiguity cannot be evaluated for an element with no usable id.
+# because ambiguity cannot be evaluated for an element with no usable id. Plan 22-06 added the
+# unrecognised-authority member (22-REVIEW.md CR-01) immediately after the absent one, mirroring the
+# rule side's absent-then-unrecognised pair. Absent means `null` or no key, unrecognised means any
+# non-null value outside the one recognised shape, so the two are mutually exclusive and their
+# relative order is unobservable.
 EMS_SOURCE_REFUSED_AS_AUTHORITY: Final[str] = "EMS_SOURCE_REFUSED_AS_AUTHORITY"
 EMS_SOURCE_DOCUMENT_UNREADABLE: Final[str] = "EMS_SOURCE_DOCUMENT_UNREADABLE"
 EMS_APPLICABILITY_VOCABULARY_UNRECOGNISED: Final[str] = (
@@ -171,6 +211,9 @@ EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED: Final[str] = (
     "EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED"
 )
 EMS_NOT_APPLICABLE_AUTHORITY_ABSENT: Final[str] = "EMS_NOT_APPLICABLE_AUTHORITY_ABSENT"
+EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED: Final[str] = (
+    "EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED"
+)
 TARGET_CLASSIFICATION_UNKNOWN: Final[str] = "TARGET_CLASSIFICATION_UNKNOWN"
 RESOLVED_NOT_APPLICABLE: Final[str] = "RESOLVED_NOT_APPLICABLE"
 RESOLVED_APPLICABLE: Final[str] = "RESOLVED_APPLICABLE"
@@ -187,6 +230,7 @@ RESOLUTION_CODES: Final[tuple[str, ...]] = (
     EMS_NOT_APPLICABLE_RULE_ABSENT,
     EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED,
     EMS_NOT_APPLICABLE_AUTHORITY_ABSENT,
+    EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED,
     TARGET_CLASSIFICATION_UNKNOWN,
     RESOLVED_NOT_APPLICABLE,
     RESOLVED_APPLICABLE,
@@ -224,6 +268,10 @@ CAPABILITY_CONTROL_GATES: Final[tuple[tuple[str, str], ...]] = (
     (
         "resolve_every_control",
         "test_a_sweep_with_no_enumerable_population_returns_one_cited_refusal",
+    ),
+    (
+        "RECOGNISED_NOT_APPLICABLE_AUTHORITY_KIND",
+        "test_an_unrecognised_not_applicable_authority_refuses",
     ),
 )
 
@@ -368,25 +416,98 @@ def _matching_control_entry(document: object, control_id: str) -> dict | None:
     return None
 
 
+def _is_printable_token(value: object) -> bool:
+    """A `str` that is non-empty, equal to its own `strip()` and printable -- the one predicate for
+    an authority ref, a rule's field name and a declared classification field name alike (plan
+    22-06). The empty string, a name with surrounding whitespace, and a name carrying a newline or
+    a NUL are not tokens."""
+    return (
+        isinstance(value, str) and value != "" and value == value.strip() and value.isprintable()
+    )
+
+
+def _rule_keys_recognised(rule: object) -> bool:
+    """The rule mapping carries exactly `_RECOGNISED_RULE_KEYS` (plan 22-06, CR-02): an `unless`, a
+    `match` or any other extra key is never silently dropped."""
+    return isinstance(rule, dict) and set(rule) == _RECOGNISED_RULE_KEYS
+
+
+def _rule_kind_recognised(rule: object) -> bool:
+    """The rule's `rule_kind` is a `str` exactly equal to `RECOGNISED_NOT_APPLICABLE_RULE_KIND`."""
+    if not isinstance(rule, dict):
+        return False
+    kind = rule.get("rule_kind")
+    return isinstance(kind, str) and kind == RECOGNISED_NOT_APPLICABLE_RULE_KIND
+
+
+def _rule_when_recognised(when: object) -> bool:
+    """A non-empty mapping whose every key satisfies `_is_printable_token` and whose every value is
+    a known state, `KNOWN_TRUE` or `KNOWN_FALSE` (plan 22-06, WR-01). `UNKNOWN` can never match a
+    known target, so a rule keyed on it is unrecognised rather than a guaranteed `APPLICABLE`. Each
+    value is tested as a `str` before membership, so no unhashable rule value can raise here."""
+    if not isinstance(when, dict) or not when:
+        return False
+    return all(
+        _is_printable_token(field)
+        and isinstance(state, str)
+        and state in _KNOWN_CLASSIFICATION_STATES
+        for field, state in when.items()
+    )
+
+
+def _rule_fields_declared(when: object, document: object) -> bool:
+    """Every field a rule's `when` names is declared in the document's own
+    `classification_vocabulary.fields` (plan 22-06, WR-01): a rule may read only the facts EMS
+    itself declares. The semantics gate has validated `fields` before any entry is interpreted."""
+    vocabulary = document.get("classification_vocabulary") if isinstance(document, dict) else None
+    fields = vocabulary.get("fields") if isinstance(vocabulary, dict) else None
+    if not isinstance(fields, list) or not isinstance(when, dict):
+        return False
+    return all(field in fields for field in when)
+
+
 def _recognised_rule_when(entry: dict) -> dict[str, str] | None:
     """The validated `when` mapping of a control entry's `not_applicable_rule`, or `None` when the
     rule is absent, unrecognised, or malformed (D22-08's never-guess rule). Recognised only as a
-    mapping whose `rule_kind` is exactly `RECOGNISED_NOT_APPLICABLE_RULE_KIND` and whose `when` is
-    a non-empty mapping from prerequisite field name to one of `EXPECTED_CLASSIFICATION_STATES` --
-    any other mapping, any string, any list, or a near-miss `rule_kind` spelling is unrecognised.
-    Never a second recognised shape, never a fallback, never an attempt to infer intent."""
+    mapping of exactly the keys `rule_kind` and `when` (`_rule_keys_recognised`), whose `rule_kind`
+    is exactly `RECOGNISED_NOT_APPLICABLE_RULE_KIND` (`_rule_kind_recognised`) and whose `when` is
+    a non-empty mapping from a printable field name to a known state (`_rule_when_recognised`) --
+    any other mapping, any extra key, any string, any list, or a near-miss `rule_kind` spelling is
+    unrecognised. Whether each named field is declared by the document is `_rule_fields_declared`'s
+    question, asked next by `_entry_refusal`. Never a second recognised shape, never a fallback,
+    never an attempt to infer intent."""
     rule = entry.get("not_applicable_rule")
-    if not isinstance(rule, dict) or rule.get("rule_kind") != RECOGNISED_NOT_APPLICABLE_RULE_KIND:
+    if not isinstance(rule, dict):
+        return None
+    if not _rule_keys_recognised(rule):
+        return None
+    if not _rule_kind_recognised(rule):
         return None
     when = rule.get("when")
-    if not isinstance(when, dict) or not when:
-        return None
-    if not all(
-        isinstance(field, str) and state in EXPECTED_CLASSIFICATION_STATES
-        for field, state in when.items()
-    ):
+    if not _rule_when_recognised(when):
         return None
     return when
+
+
+def _not_applicable_authority_present(entry: dict) -> bool:
+    """The entry carries a `not_applicable_authority` that is not `null`; an absent key counts as
+    `null`."""
+    return entry.get("not_applicable_authority") is not None
+
+
+def _not_applicable_authority_recognised(authority: object) -> bool:
+    """The authority is the one Hayes-declared hypothetical shape (plan 22-06, CR-01): a mapping of
+    exactly `authority_kind` and `authority_ref`, the kind exactly
+    `RECOGNISED_NOT_APPLICABLE_AUTHORITY_KIND` and the ref a printable token. No bare value is ever
+    authority -- `""`, `false`, `0`, `[]`, `{}` and the string `"null"` all refuse."""
+    if not isinstance(authority, dict) or set(authority) != _RECOGNISED_AUTHORITY_KEYS:
+        return False
+    kind = authority.get("authority_kind")
+    return (
+        isinstance(kind, str)
+        and kind == RECOGNISED_NOT_APPLICABLE_AUTHORITY_KIND
+        and _is_printable_token(authority.get("authority_ref"))
+    )
 
 
 def _is_exactly_true(value: object) -> bool:
@@ -422,19 +543,43 @@ def _not_applicable_semantics_recognised(document: object) -> bool:
     )
 
 
+def _classification_vocabulary_keys_recognised(vocabulary: object) -> bool:
+    """The `classification_vocabulary` mapping carries exactly `_CLASSIFICATION_VOCABULARY_KEYS`
+    (plan 22-06, WR-07) -- the exact-key-set discipline `_not_applicable_semantics_recognised`
+    already applies."""
+    return isinstance(vocabulary, dict) and set(vocabulary) == _CLASSIFICATION_VOCABULARY_KEYS
+
+
+def _classification_fields_recognised(fields: object) -> bool:
+    """`fields` is a non-empty, duplicate-free list of `_is_printable_token` names (plan 22-06,
+    WR-07). It is validated as well formed, never pinned to the measured names: this module uses
+    it only to decide which names a rule may read."""
+    if not isinstance(fields, list) or not fields:
+        return False
+    if not all(_is_printable_token(field) for field in fields):
+        return False
+    return len(set(fields)) == len(fields)
+
+
 def _classification_vocabulary_recognised(document: object) -> bool:
-    """The document's own `classification_vocabulary` is a mapping whose `states` are exactly
-    `EXPECTED_CLASSIFICATION_STATES`, as a list, in that order, and whose
-    `EXPECTED_CLASSIFICATION_VOCABULARY_FLAGS` are each exactly the boolean `True`. Its `fields`
-    list is deliberately not interpreted here: a recognised rule's `when` mapping names the fields
-    it reads, and this module adds no second channel for classification facts (D22-07)."""
+    """The document's own `classification_vocabulary` is a mapping of exactly
+    `_CLASSIFICATION_VOCABULARY_KEYS`, whose `states` are exactly `EXPECTED_CLASSIFICATION_STATES`,
+    as a list, in that order, whose `fields` is a well-formed list of declared field names, and
+    whose `EXPECTED_CLASSIFICATION_VOCABULARY_FLAGS` are each exactly the boolean `True`. Since
+    plan 22-06 (WR-01, WR-07) `fields` is interpreted: it is the set of names a recognised rule's
+    `when` may read (`_rule_fields_declared`). It is still not a second channel for classification
+    facts -- those come only from the caller's `target_classification` (D22-07)."""
     if not isinstance(document, dict):
         return False
     vocabulary = document.get("classification_vocabulary")
     if not isinstance(vocabulary, dict):
         return False
+    if not _classification_vocabulary_keys_recognised(vocabulary):
+        return False
     states = vocabulary.get("states")
     if not isinstance(states, list) or states != list(EXPECTED_CLASSIFICATION_STATES):
+        return False
+    if not _classification_fields_recognised(vocabulary.get("fields")):
         return False
     return all(
         _is_exactly_true(vocabulary.get(flag)) for flag in EXPECTED_CLASSIFICATION_VOCABULARY_FLAGS
@@ -538,7 +683,9 @@ def _entry_refusal(
 ) -> str | None:
     """The entry half of the precedence walk, for an element already in hand: malformed, then
     ambiguous, then the default, rule, authority and target checks in `RESOLUTION_CODES` order.
-    `None` only when the entry genuinely resolves."""
+    The declared-field check refuses under the rule-shape code, straight after rule recognition;
+    authority is absent-then-unrecognised (plan 22-06). `None` only when the entry genuinely
+    resolves."""
     if not _control_entry_well_formed(entry):
         return EMS_CONTROL_ENTRY_MALFORMED
 
@@ -556,8 +703,17 @@ def _entry_refusal(
     if when is None:
         return EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED
 
-    if entry.get("not_applicable_authority") is None:
+    # Plan 22-06 (WR-01): a rule may read only field names the document itself declares.
+    if not _rule_fields_declared(when, document):
+        return EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED
+
+    if not _not_applicable_authority_present(entry):
         return EMS_NOT_APPLICABLE_AUTHORITY_ABSENT
+
+    # Plan 22-06 (CR-01): a non-null authority outside the one recognised shape never applies a
+    # rule, whatever the target -- so this precedes the target check.
+    if not _not_applicable_authority_recognised(entry.get("not_applicable_authority")):
+        return EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED
 
     supplied = target_classification if isinstance(target_classification, dict) else {}
     for field in when:
@@ -600,12 +756,17 @@ def resolve_control_applicability(
     control entry refuses `EMS_CONTROL_ENTRY_ABSENT`; an entry whose declared default is anything
     but `APPLICABILITY_UNRESOLVED` refuses `EMS_CONTROL_DEFAULT_APPLICABILITY_UNRECOGNISED`; a
     `null` `not_applicable_rule` refuses `EMS_NOT_APPLICABLE_RULE_ABSENT`; a non-null rule this
-    module does not recognise -- any shape other than a mapping whose `rule_kind` is exactly
-    `RECOGNISED_NOT_APPLICABLE_RULE_KIND` and whose `when` is a non-empty mapping to one of
-    `EXPECTED_CLASSIFICATION_STATES` -- refuses `EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED`
-    rather than being interpreted by convention (D22-08's never-guess rule); a recognised rule with
-    a `null` `not_applicable_authority` refuses `EMS_NOT_APPLICABLE_AUTHORITY_ABSENT`, even when
-    the target classification would otherwise resolve it. A recognised rule's `when` mapping names,
+    module does not recognise -- any shape other than a mapping of exactly the keys `rule_kind` and
+    `when`, whose `rule_kind` is exactly `RECOGNISED_NOT_APPLICABLE_RULE_KIND` and whose `when` is
+    a non-empty mapping from a field name declared in the document's own
+    `classification_vocabulary.fields` to `KNOWN_TRUE` or `KNOWN_FALSE` -- refuses
+    `EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED` rather than being interpreted by convention
+    (D22-08's never-guess rule); a recognised rule with a `null` `not_applicable_authority` refuses
+    `EMS_NOT_APPLICABLE_AUTHORITY_ABSENT`, and one with any non-null authority other than a mapping
+    of exactly `authority_kind` (exactly `RECOGNISED_NOT_APPLICABLE_AUTHORITY_KIND`) and
+    `authority_ref` (a non-empty, stripped, printable string) refuses
+    `EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED` (plan 22-06), each even when the target
+    classification would otherwise resolve it. A recognised rule's `when` mapping names,
     for each prerequisite field, the classification state that field must hold. If any named field
     is unknown or absent from `target_classification`, the result refuses with
     `TARGET_CLASSIFICATION_UNKNOWN`. If every named field is known and every one matches, the

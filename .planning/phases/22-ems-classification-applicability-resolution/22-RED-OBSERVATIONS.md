@@ -1730,3 +1730,97 @@ the committed file, and its summary above is the committed file's. The first edi
 value's character raw rather than as its escape; the raw-bytes check was run, the one raw
 U+2028 sequence was replaced by the six-character escape before any test run over the edited file,
 and the check then printed `(0, 0, 0)`.
+
+## 22-12 Task 2 -- IN-06 reproduced by the withheld-plan leg passing under an input-ignoring scanner, then two legs that observe the scanner
+
+**IN-06 reproduced first (2026-09-19 UTC), against the committed governance file at `b36e0dc23d`,
+before any edit.** The planner's plugin `p12_gov_stub_scanner.py` was read from the session
+scratchpad unchanged. After collection it rebinds the module's `_scanned_paths` to a function that
+ignores its argument and returns the real phase directory's `22-*.md` paths. No committed file was
+edited to observe it.
+
+```
+PYTHONPATH=<scratchpad> ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    -p p12_gov_stub_scanner tests/test_demo1a_phase22_governance.py
+```
+
+Install line, verbatim: `[p12-gov] installed input-ignoring scanner over test_demo1a_phase22_governance._scanned_paths`.
+Summary line, verbatim: `6 passed in 0.15s`. Pre-registered: `6 passed`, with the install line.
+It matched. The committed withheld-plan leg passed against a scanner that cannot see its input.
+
+The probe of the committed declared set (Task 2's step-2 one-liner, bound interpreter) printed
+`(8, 19)`: eight globbed plans outside `_EXPECTED_PLAN_FILES` and nineteen globbed non-plan
+documents, none declared. Pre-registered: `(8, 19)`. It matched.
+
+**The edit.** `_EXPECTED_PLAN_FILES` became the twelve plans over `range(1, 13)`;
+`_EXPECTED_RECORD_DOCUMENTS` names the nineteen records; `_globbed_paths` and `_scanned_paths` take
+`directory: Path = _PHASE_TWENTY_TWO_DIR`; `_unreached(expected, directory)` looks the scanner up by
+name at call time; `_directory_holding` writes empty files. Both reach tests call `_unreached` on
+the phase directory, and both legs call it over a `tmp_path` directory, first complete, then
+altered. `_offenders`, `_EXCLUDED_DOCUMENTS` and the three sweep tests are unchanged.
+
+**The file after the edit, and under each plugin (2026-09-19 UTC)**, one run at a time:
+
+| Plugin | Install line, verbatim | Summary line, verbatim | Failing ids |
+|--------|------------------------|------------------------|-------------|
+| none (real) | -- | `8 passed in 4.46s` | none |
+| `p12_gov_stub_scanner` | `[p12-gov] installed input-ignoring scanner over test_demo1a_phase22_governance._scanned_paths` | `2 failed, 6 passed in 0.20s` | `test_the_scanner_reach_check_fires_on_a_withheld_plan`, `test_the_scanner_reach_check_fires_on_a_record_renamed_out_of_the_glob` |
+| `p12_gov_neutral_unreached` | `[p12-gov] installed neutralised _unreached over test_demo1a_phase22_governance._unreached` | `2 failed, 6 passed in 0.23s` | the same two legs |
+
+Pre-registered: `8 passed`, `2 failed, 6 passed` and `2 failed, 6 passed`, the failures exactly the
+two `reach_check_fires` legs, each at its altered-directory assertion after its complete-directory
+assertion passed. It matched. Under the stub scanner, verbatim:
+
+```
+E       AssertionError: assert [] == ['22-03-PLAN.md']
+E         Right contains one more item: '22-03-PLAN.md'
+```
+
+Under the neutralised `_unreached`, verbatim:
+
+```
+E       AssertionError: assert [] == ['22-CONTEXT.md']
+E         Right contains one more item: '22-CONTEXT.md'
+```
+
+(Each plugin run failed both legs with these two assertions; one is quoted from each.)
+
+**The completeness and audit tuples.** The completeness one-liner (Task 2's second verify) printed
+`(12, 19, [])` and `EXIT=0`: the declared sets equal the phase directory's `22-*.md` names. The
+threat-row closure audit (the third verify) printed `(13, [])` and `EXIT=0`: all thirteen `::test_`
+names in 22-12-PLAN.md's threat register are top-level functions in the two test files. Both
+pre-registered. Both matched.
+
+**The superseding rows' checks.** The named-row run of the five existing tests T-22-111 and
+T-22-112 name:
+
+```
+./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    tests/test_demo1a_applicability_resolution.py -k "<the five names>"
+```
+
+Summary line, verbatim: `5 passed, 290 deselected in 2.63s`. Pre-registered:
+`5 passed, 290 deselected`. It matched.
+
+T-22-111's named command,
+`git log --format= --numstat -- .planning/phases/22-ems-classification-applicability-resolution/22-CONTEXT.md`,
+redirected, exited 0 and held three lines, verbatim:
+
+```
+26	0	.planning/phases/22-ems-classification-applicability-resolution/22-CONTEXT.md
+67	0	.planning/phases/22-ems-classification-applicability-resolution/22-CONTEXT.md
+148	0	.planning/phases/22-ems-classification-applicability-resolution/22-CONTEXT.md
+```
+
+Every deleted-lines column is `0`. Pre-registered: three lines, each `0`. It matched.
+
+**Three corrections, each superseding a committed cell without editing it.**
+
+- T-22-40's Mitigation Plan cell (`22-04-PLAN.md`) named a withheld-plan leg that could not observe
+  the scanner: the reproduction above is the measurement. T-22-110 in `22-12-PLAN.md` supersedes it.
+- T-22-25's cell (`22-02-PLAN.md`) named no executable check. T-22-111 supersedes it, naming the
+  three tests and the CONTEXT numstat command above.
+- T-22-42's cell (`22-04-PLAN.md`) named no executable check although `_origin_main_record_problems`
+  enforces it. T-22-112 supersedes it, naming the two origin-main tests run above.
+
+`22-02-PLAN.md`, `22-04-PLAN.md` and `22-11-PLAN.md` are not edited.

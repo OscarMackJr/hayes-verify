@@ -230,3 +230,39 @@ One failing assertion from each plugin run, verbatim:
 Under the two stubs the leg failed at its second half (the neutralised call no longer behaves as
 the real module's would: test file lines 767 and 1181); under the two neutral plugins it failed
 at its first half, the real-module assertion (lines 760 and 1175).
+
+## 23-02 Task 2 -- boundary sweeps
+
+Date: 2026-09-19. Tests (all in the new `tests/test_demo1a_profile_boundaries.py`):
+`test_no_phase_twenty_three_module_can_write_or_spawn`,
+`test_the_write_and_spawn_check_fires_on_a_planted_module`,
+`test_every_phase_twenty_three_module_is_declared`,
+`test_the_phase_twenty_three_modules_reach_subprocess_only_through_the_git_reader`,
+`test_the_git_reader_allowlist_is_still_the_four_read_verbs`,
+`test_the_derivation_module_never_reads_the_demo0_matrix_or_a_working_tree_source`,
+`test_the_demo0_read_check_fires_on_a_planted_read`.
+
+The sweeps check modules that already exist, so the negative controls are the two planted legs,
+each observed red under two scratch plugins (override 30). Both checkers' real answer over the
+real modules is `[]`, so the neutral plugin neutralises both checkers in one run.
+
+Command (real):
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_profile_boundaries.py
+
+Each plugin run adds `-p <plugin>` with `PYTHONPATH=<scratchpad>`.
+
+| Run | Install line | Summary line | Pre-registered |
+|-----|--------------|--------------|----------------|
+| real | (none) | `7 passed in 1.37s` | `7 passed` |
+| `p2302_bnd_stub_sources.py` (`_module_sources` ignores both arguments, returns the real declared modules' sources) | `[p23-02] installed _module_sources stub (ignores both arguments, returns the real declared modules' sources)` | `2 failed, 5 passed in 0.71s` | `2 failed, 5 passed` |
+| `p2302_bnd_neutral_checks.py` (`_write_or_spawn_offences` and `_demo0_or_working_tree_reads` return `[]`) | `[p23-02] installed _write_or_spawn_offences and _demo0_or_working_tree_reads neutral (always return [])` | `2 failed, 5 passed in 0.41s` | `2 failed, 5 passed` |
+
+Under both plugins the two failures were exactly the two planted legs,
+`test_the_write_and_spawn_check_fires_on_a_planted_module` and
+`test_the_demo0_read_check_fires_on_a_planted_read`. The five real-sweep items stayed green. The
+failing assertions, verbatim (identical under both plugins):
+
+    E       AssertionError: assert set() == {'planted_writer.py'}
+    E       AssertionError: assert set() == {'planted_reader.py'}

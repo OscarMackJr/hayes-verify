@@ -746,3 +746,66 @@ second verify prints, over the committed skeleton:
     EXIT=0
 
 No selection exists in the skeleton: the executor wrote none.
+
+## 23-07 Task 2 -- the review packet and its fidelity checks
+
+Observed 2026-09-19. The six packet items were appended before `23-REVIEW-PACKET.md` existed;
+all six read the packet, and Task 1's seven items still pass. Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_profile_checkpoint_record.py
+
+The runner's own final summary line:
+
+    6 failed, 7 passed in 0.36s
+
+The six failing ids, in the runner's own order:
+
+    FAILED tests/test_demo1a_profile_checkpoint_record.py::test_the_review_packet_presents_every_item_with_its_question_and_options_verbatim
+    FAILED tests/test_demo1a_profile_checkpoint_record.py::test_the_review_packet_lists_every_rule_with_its_members_and_digest
+    FAILED tests/test_demo1a_profile_checkpoint_record.py::test_the_review_packet_names_every_blocking_condition_of_every_excluded_control
+    FAILED tests/test_demo1a_profile_checkpoint_record.py::test_the_review_packet_places_the_demo0_crosscheck_beside_the_map_as_a_crosscheck_only
+    FAILED tests/test_demo1a_profile_checkpoint_record.py::test_the_review_packet_records_every_considered_origin_main_row_and_draws_on_none
+    FAILED tests/test_demo1a_profile_checkpoint_record.py::test_the_packet_fidelity_check_fires_on_a_dropped_or_altered_row
+
+One failing assertion verbatim:
+
+    E       FileNotFoundError: [Errno 2] No such file or directory: 'C:\temp\standars\hayes-verify\.planning\phases\23-supported-control-profile-its-approval-gate\23-REVIEW-PACKET.md'
+
+### The observed leg (override 30)
+
+Stub and neutral coincide for item 13 -- the real `_packet_fidelity_problems` returns `[]` on a
+faithful packet -- so one plugin was run, as override 30 allows, and this section says so.
+`p2307_packet_neutral.py` rebinds the collected module's `_packet_fidelity_problems` to an
+input-ignoring function returning `[]`. Command:
+
+    PYTHONPATH="$S" ./.venv/Scripts/python.exe -m pytest -q -s \
+        -p tests.aa4_suite_netblock -p p2307_packet_neutral \
+        tests/test_demo1a_profile_checkpoint_record.py \
+        -k test_the_packet_fidelity_check_fires_on_a_dropped_or_altered_row
+
+Its install line and the runner's own final summary line:
+
+    [p23-07] installed neutral _packet_fidelity_problems in test_demo1a_profile_checkpoint_record
+    1 failed, 12 deselected in 0.21s
+
+So item 13 is not vacuous: with the checker neutralised, the four tampered packets stop being
+reported and the item fails.
+
+### Green, and two scoping corrections made before it
+
+After the packet was generated, the same two-file command reads `23 passed in 0.39s` (13 + 10).
+
+Two corrections were made to item 13 between RED and green, and neither weakens it. The dropped
+member and the shortened blocking row were originally replaced over the whole packet with
+`count=1`, which tampered with R1's and R0's earlier copies of the same line rather than with R2's
+and R1's own. Both replacements are now scoped to the rule's own block, so the tamper lands where
+the assertion looks.
+
+### Disclosed substitution (hard rule 2)
+
+`23-07-PLAN.md` line 303 names the candidate record's field `applicability_statement`. Plan 23-03
+had already renamed that field, and the committed
+`docs/demo1a/DEMO_1A_PROFILE_CANDIDATE.json` carries `applicability_fact`. The packet quotes
+`applicability_fact` and says so in § The condition map at the pin. `applicability_state` is a
+banned identifier token (override 36) and appears nowhere in either written file.

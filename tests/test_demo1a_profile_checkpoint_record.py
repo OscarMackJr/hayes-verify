@@ -349,3 +349,295 @@ def test_the_gate_parser_and_the_record_parser_agree_on_every_item() -> None:
     for item_id in gate.RULING_ITEM_IDS:
         assert ruled_options[item_id] == SYNTHETIC_OPTION, item_id
         assert _ruling_sections(ruled)[item_id].strip() != NOT_YET_RULED_SENTINEL, item_id
+
+
+# ---------------------------------------------------------------------------------------------
+# Task 2: the review packet's fidelity to the committed records
+# ---------------------------------------------------------------------------------------------
+
+CANDIDATE_PATH: Final[Path] = REPO_ROOT / "docs" / "demo1a" / "DEMO_1A_PROFILE_CANDIDATE.json"
+
+# The six pre-registered membership rules, in plan 23-01's declared order. Independent of the
+# candidate record: a rule silently dropped from the record is a problem, not a smaller set.
+RULE_IDS: Final[tuple[str, ...]] = ("R0", "R1", "R2", "R2P", "R3", "R4")
+
+# The four rules whose digest M2's question carries (the non-empty rules M2 offers).
+_M2_RULES: Final[tuple[str, ...]] = ("R1", "R2", "R2P", "R3")
+
+_QUESTIONS_HEADING: Final[str] = "## Questions as they will be asked"
+_MAP_HEADING: Final[str] = "## The condition map at the pin"
+_CROSSCHECK_HEADING: Final[str] = "## DEMO-0 cross-check (cross-check, not authority)"
+_M2_HEADING: Final[str] = "## M2 — Non-empty membership rule and candidate set"
+_ORIGIN_HEADING: Final[str] = "## Origin/main rows considered, none drawn on (D23-26)"
+
+_OPTION_BULLET_RE: Final[re.Pattern[str]] = re.compile(r"^- (.+?) -- ", re.MULTILINE)
+_MEMBER_BULLET_RE: Final[re.Pattern[str]] = re.compile(
+    r"^- (EMS-CTRL-[0-9]{3}) \(([A-Z_]+)\)$", re.MULTILINE
+)
+_EXCLUDED_BULLET_RE: Final[re.Pattern[str]] = re.compile(
+    r"^- (EMS-CTRL-[0-9]{3}): (.+)$", re.MULTILINE
+)
+_DIGEST_LINE_RE: Final[re.Pattern[str]] = re.compile(
+    r"^\*\*Controls digest:\*\* (.+)$", re.MULTILINE
+)
+_M2_QUESTION_DIGEST_RE: Final[re.Pattern[str]] = re.compile(
+    r"\b(R1|R2P|R2|R3) sha256:([0-9a-f]{64})\b"
+)
+
+
+def _load_candidate() -> dict:
+    """The committed candidate record, read through the Phase 23 strict loader (override 29),
+    never `json.loads` bare."""
+    return gate.conditions.load_json_strictly(CANDIDATE_PATH.read_bytes())
+
+
+def _span_to_next(text: str, start_marker: str, *prefixes: str) -> str:
+    """The slice of `text` from `start_marker` to the next line starting with any of `prefixes`,
+    or to the end. Asserts the marker appears exactly once."""
+    assert text.count(start_marker) == 1, start_marker
+    start = text.index(start_marker)
+    rest = text[start + len(start_marker) :]
+    ends = [
+        match.start()
+        for prefix in prefixes
+        if (match := re.search(rf"^{re.escape(prefix)}", rest, re.MULTILINE)) is not None
+    ]
+    end = start + len(start_marker) + (min(ends) if ends else len(rest))
+    return text[start:end]
+
+
+def _item_question_block(packet_text: str, item_id: str) -> str:
+    questions = _span_to_next(packet_text, _QUESTIONS_HEADING, "## ")
+    return _span_to_next(questions, f"### {item_id}\n", "### ", "## ")
+
+
+def _rule_block(packet_text: str, rule: str, candidate: dict) -> str:
+    section = _span_to_next(packet_text, _M2_HEADING, "## V1")
+    heading = f"### M2.{rule} — {candidate['rules'][rule]['member_count']} controls"
+    return _span_to_next(section, heading, "### ")
+
+
+def _packet_fidelity_problems(packet_text: str, candidate: dict) -> list[str]:
+    """Pure: one problem string per item whose offered options, or per rule whose members,
+    controls digest or excluded rows, disagree with the pins and the committed candidate record.
+    Empty over a faithful packet; a dropped member, an altered digest character, a dropped
+    blocking condition and a reordered option list each produce one."""
+    problems: list[str] = []
+
+    for item_id in gate.RULING_ITEM_IDS:
+        block = _item_question_block(packet_text, item_id)
+        offered = tuple(_OPTION_BULLET_RE.findall(block))
+        if offered != gate.OFFERED_OPTIONS[item_id]:
+            problems.append(f"{item_id}: options {offered} != {gate.OFFERED_OPTIONS[item_id]}")
+
+    m2_block = _item_question_block(packet_text, "M2")
+    found = dict(_M2_QUESTION_DIGEST_RE.findall(m2_block))
+    want = {rule: candidate["rules"][rule]["controls_sha256"] for rule in _M2_RULES}
+    if found != want:
+        problems.append(f"M2: question digests {sorted(found.items())} != {sorted(want.items())}")
+
+    for rule in RULE_IDS:
+        entry = candidate["rules"][rule]
+        block = _rule_block(packet_text, rule, candidate)
+        excluded_marker = "#### Excluded"
+        assert excluded_marker in block, rule
+        head, tail = block.split(excluded_marker, 1)
+
+        members = [match[0] for match in _MEMBER_BULLET_RE.findall(head)]
+        if members != list(entry["members"]):
+            problems.append(f"{rule}: members {members} != {list(entry['members'])}")
+
+        digests = _DIGEST_LINE_RE.findall(head)
+        want_digest = (
+            "none (empty; no profile; never padded)"
+            if entry["controls_sha256"] is None
+            else f"sha256:{entry['controls_sha256']}"
+        )
+        if digests != [want_digest]:
+            problems.append(f"{rule}: digest {digests} != [{want_digest!r}]")
+
+        excluded = [
+            {"control_id": control_id, "blocking": blocking}
+            for control_id, blocking in _EXCLUDED_BULLET_RE.findall(tail)
+        ]
+        if excluded != list(entry["excluded"]):
+            problems.append(
+                f"{rule}: excluded rows {len(excluded)} against {len(entry['excluded'])} "
+                "or differing in content"
+            )
+
+    return problems
+
+
+def test_the_review_packet_presents_every_item_with_its_question_and_options_verbatim() -> None:
+    """Every item's header, question and option labels appear in the packet exactly as the
+    orchestrator will ask them; the labels equal `gate.OFFERED_OPTIONS`; M2's question carries
+    exactly the committed candidate's four digests; and once an item has been asked, the record's
+    own question equals the packet's. That last check is vacuous on the unruled skeleton by
+    design, and binds the moment an item is asked."""
+    packet = _read_packet()
+    candidate = _load_candidate()
+
+    for item_id in gate.RULING_ITEM_IDS:
+        block = _item_question_block(packet, item_id)
+        header = re.search(r"^\*\*Header:\*\* (.+)$", block, re.MULTILINE)
+        assert header is not None, item_id
+        assert len(header.group(1)) <= 12, (item_id, header.group(1))
+        question = re.search(r"^\*\*Question:\*\* (.+)$", block, re.MULTILINE)
+        assert question is not None, item_id
+        assert tuple(_OPTION_BULLET_RE.findall(block)) == gate.OFFERED_OPTIONS[item_id], item_id
+        assert len(gate.OFFERED_OPTIONS[item_id]) <= 4, item_id
+
+    m2_digests = dict(_M2_QUESTION_DIGEST_RE.findall(_item_question_block(packet, "M2")))
+    assert m2_digests == {rule: candidate["rules"][rule]["controls_sha256"] for rule in _M2_RULES}
+
+    record = _read_record()
+    for item_id in gate.RULING_ITEM_IDS:
+        asked = gate.question_as_asked(record, item_id)
+        if asked in (None, "NOT YET ASKED"):
+            continue
+        packet_question = re.search(
+            r"^\*\*Question:\*\* (.+)$", _item_question_block(packet, item_id), re.MULTILINE
+        )
+        assert packet_question is not None, item_id
+        assert asked == packet_question.group(1), item_id
+
+
+def test_the_review_packet_lists_every_rule_with_its_members_and_digest() -> None:
+    packet = _read_packet()
+    candidate = _load_candidate()
+    assert set(candidate["rules"]) == set(RULE_IDS)
+    for rule in RULE_IDS:
+        entry = candidate["rules"][rule]
+        head = _rule_block(packet, rule, candidate).split("#### Excluded", 1)[0]
+        assert [m[0] for m in _MEMBER_BULLET_RE.findall(head)] == list(entry["members"]), rule
+        assert len(entry["members"]) == entry["member_count"], rule
+        if entry["controls_sha256"] is None:
+            assert "none (empty; no profile; never padded)" in head, rule
+        else:
+            assert f"**Controls digest:** sha256:{entry['controls_sha256']}" in head, rule
+        assert entry["text"] in head, rule
+    assert _packet_fidelity_problems(packet, candidate) == []
+
+
+def test_the_review_packet_names_every_blocking_condition_of_every_excluded_control() -> None:
+    packet = _read_packet()
+    candidate = _load_candidate()
+    total = 0
+    for rule in RULE_IDS:
+        entry = candidate["rules"][rule]
+        tail = _rule_block(packet, rule, candidate).split("#### Excluded", 1)[1]
+        rows = _EXCLUDED_BULLET_RE.findall(tail)
+        assert [
+            {"control_id": control_id, "blocking": blocking} for control_id, blocking in rows
+        ] == list(entry["excluded"]), rule
+        total += len(rows)
+    assert [len(candidate["rules"][rule]["excluded"]) for rule in RULE_IDS] == [
+        80,
+        59,
+        63,
+        65,
+        14,
+        80,
+    ]
+    assert total == 361, total
+
+
+def test_the_review_packet_places_the_demo0_crosscheck_beside_the_map_as_a_crosscheck_only() -> (
+    None
+):
+    packet = _read_packet()
+    assert packet.index(_CROSSCHECK_HEADING) > packet.index(_MAP_HEADING)
+    section = _span_to_next(packet, _CROSSCHECK_HEADING, "## ")
+    assert "cross-check, not authority" in _CROSSCHECK_HEADING
+    assert "decides no status here" in section
+    assert "nothing is resolved toward it" in section
+    assert "DEMO_1A_PROFILE_DEMO0_CROSSCHECK.md" in section
+    assert "Status disagreements: 0." in section
+    assert "104" in section
+
+
+def test_the_review_packet_records_every_considered_origin_main_row_and_draws_on_none() -> None:
+    packet = _read_packet()
+    section = _span_to_next(packet, _ORIGIN_HEADING, "## ")
+    assert "schemas/effective_applicability_snapshot.schema.json" in section
+    assert "46/34" in section
+    assert "Neither is drawn on." in section
+    assert "fresh developer question" in section
+    rows = re.findall(r"^\| (.+?) \| (.+?) \|$", section, re.MULTILINE)
+    data_rows = [row for row in rows if not set(row[0]) <= set("-| ")]
+    assert len(data_rows) == 3, data_rows  # the header row plus the two considered rows
+    assert all(cell.strip() for row in data_rows for cell in row), data_rows
+
+
+def test_the_packet_fidelity_check_fires_on_a_dropped_or_altered_row() -> None:
+    """In-memory variants only -- none of these tampered packets is ever written to disk."""
+    packet = _read_packet()
+    candidate = _load_candidate()
+    assert _packet_fidelity_problems(packet, candidate) == []
+
+    # Scoped to R2's own block: the same member line also appears in R1's and R3's lists, and a
+    # whole-packet replace would tamper with whichever rule happens to come first.
+    victim = candidate["rules"]["R2"]["members"][0]
+    r2_block = _rule_block(packet, "R2", candidate)
+    dropped = packet.replace(
+        r2_block, r2_block.replace(f"- {victim} (EMS_REPOSITORY_EVIDENCE)\n", "", 1), 1
+    )
+    assert dropped != packet
+    assert any(
+        problem.startswith("R2: members")
+        for problem in _packet_fidelity_problems(dropped, candidate)
+    )
+
+    digest = candidate["rules"]["R3"]["controls_sha256"]
+    altered_digest = ("b" if digest[0] != "b" else "c") + digest[1:]
+    altered = packet.replace(
+        f"**Controls digest:** sha256:{digest}",
+        f"**Controls digest:** sha256:{altered_digest}",
+        1,
+    )
+    assert altered != packet
+    assert any(
+        problem.startswith("R3: digest")
+        for problem in _packet_fidelity_problems(altered, candidate)
+    )
+
+    # Scoped to R1's own block for the same reason: R0 excludes all 80 controls, so the identical
+    # excluded row appears earlier in the packet.
+    excluded = candidate["rules"]["R1"]["excluded"][0]
+    shortened = excluded["blocking"].rsplit("; ", 1)[0]
+    assert shortened != excluded["blocking"]
+    r1_block = _rule_block(packet, "R1", candidate)
+    trimmed = packet.replace(
+        r1_block,
+        r1_block.replace(
+            f"- {excluded['control_id']}: {excluded['blocking']}",
+            f"- {excluded['control_id']}: {shortened}",
+            1,
+        ),
+        1,
+    )
+    assert trimmed != packet
+    assert any(
+        problem.startswith("R1: excluded rows")
+        for problem in _packet_fidelity_problems(trimmed, candidate)
+    )
+
+    block = _item_question_block(packet, "M1")
+    bullets = re.findall(r"^- .+$", block, re.MULTILINE)
+    assert len(bullets) == len(gate.OFFERED_OPTIONS["M1"])
+    swapped_block = block.replace(bullets[0] + "\n" + bullets[1], bullets[1] + "\n" + bullets[0], 1)
+    reordered = packet.replace(block, swapped_block, 1)
+    assert reordered != packet
+    assert any(
+        problem.startswith("M1: options")
+        for problem in _packet_fidelity_problems(reordered, candidate)
+    )
+
+    m2_digest = candidate["rules"]["R2P"]["controls_sha256"]
+    stripped = packet.replace(f"R2P sha256:{m2_digest}, ", "", 1)
+    assert stripped != packet
+    assert any(
+        problem.startswith("M2: question digests")
+        for problem in _packet_fidelity_problems(stripped, candidate)
+    )

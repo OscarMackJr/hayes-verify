@@ -186,13 +186,35 @@ answer.
 
 ### EMS Classification and Applicability
 
-- [ ] **APPLIC-01**: Repository classification and effective applicability for a declared fixture target are
+- [x] **APPLIC-01**: Repository classification and effective applicability for a declared fixture target are
       resolved from the committed objects of the developer-confirmed EMS commit only. Candidate and working-tree
       EMS files are never admitted as authority, enforced through AUTH-02's source classifier rather than a
       reimplementation.
-- [ ] **APPLIC-02**: Unknown or unresolvable classification or applicability stays unresolved. A named test
+      *Met 2026-09-19 (Phase 22). Derivation: `src/hayes_verify/demo1a_applicability_resolution.py` reads the
+      authority document only through the read-only four-verb `demo1a_git_reader` at `CONFIRMED_EMS_PIN`, asserted
+      equal to the developer-confirmed pin in `21-DECISION-RECORD.md` D1 (22-01); a candidate source is refused
+      by delegating to the unmodified AUTH-02 `demo0_source_classifier`
+      (`test_the_resolver_delegates_classification_rather_than_re_deriving_it`); a working-tree file that
+      disagrees with the committed blob is never admitted (`tests/test_demo1a_applicability_working_tree.py`, 2
+      tests, the Nyquist gap filled at 8ab2243940); a non-regular tree entry at the authority path is refused
+      (22-07). Security T-22-01/07/08/72: closed (22-SECURITY.md, threats_open 0 of 116).*
+- [x] **APPLIC-02**: Unknown or unresolvable classification or applicability stays unresolved. A named test
       proves it never falls through to `NOT_APPLICABLE` or to supported.
-- [ ] **APPLIC-03**: Every resolved applicability cites the EMS rule sources it was derived from.
+      *Met 2026-09-19 (Phase 22). Derivation: sixteen closed, ordered `RESOLUTION_CODES` (fourteen refusals, two
+      resolving); every refusal terminal is `APPLICABILITY_UNRESOLVED`, first-match-wins across all nineteen
+      adjacent precedence stages (22-09); named tests include
+      `test_every_one_of_the_eighty_controls_resolves_unresolved_and_never_not_applicable` (all 80 real EMS
+      controls unresolved, per the developer's D22-07) and the per-code refusal and `*_is_load_bearing` legs, each
+      observed failing against an input-ignoring stub and against neutralisation of its real check. Vacuity is
+      excluded by the D22-08 synthetic fixture reaching `NOT_APPLICABLE` and `APPLICABLE`. Three review rounds'
+      fail-opens (CR-01..05, GC-CR-01) were gap-closed and re-attacked (22-05..22-12).*
+- [x] **APPLIC-03**: Every resolved applicability cites the EMS rule sources it was derived from.
+      *Met 2026-09-19 (Phase 22). Derivation: every record carries `applicability_rule_citations` naming
+      `ems_commit`, `path` and `blob`, validated against the shipped `$defs.applicability_rule_citation`;
+      `uncited_resolutions` reports any resolving record whose citations are absent or malformed and is exercised
+      by a planted-removal leg (22-03, 22-08); resolved records additionally name the Hayes-hypothetical shapes
+      applied in `resolution_basis` (22-11). Carried, disclosed: a citation's shape is checked, not its
+      provenance (GC-IN-02).*
 
 ### Supported-Control Profile — start ruling Q3
 
@@ -334,9 +356,9 @@ tempting to cross:
 | RESULT-03 | Phase 21 | Complete |
 | RESULT-04 | Phase 21 | Complete |
 | RESULT-05 | Phase 21 | Complete |
-| APPLIC-01 | Phase 22 | Pending |
-| APPLIC-02 | Phase 22 | Pending |
-| APPLIC-03 | Phase 22 | Pending |
+| APPLIC-01 | Phase 22 | Complete |
+| APPLIC-02 | Phase 22 | Complete |
+| APPLIC-03 | Phase 22 | Complete |
 | PROFILE-01 | Phase 23 | Pending |
 | PROFILE-02 | Phase 23 | Pending |
 | PROFILE-03 | Phase 23 | Pending |

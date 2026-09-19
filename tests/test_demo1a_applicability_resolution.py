@@ -223,6 +223,72 @@ def _throwaway_applicability_repository(
     return _throwaway_repository_with_registry_blob(tmp_path, name=name, content=content)
 
 
+def _throwaway_repository_with_registry_entry(
+    tmp_path: Path,
+    *,
+    name: str,
+    mode: str,
+    object_type: str,
+    object_id: str | None = None,
+    content: bytes | None = None,
+) -> tuple[Path, str]:
+    """A throwaway repository under `tmp_path` (T-1-11) whose one commit holds a `registry` tree
+    with one entry at `EMS_APPLICABILITY_AUTHORITY_PATH`'s file name, of the given tree-entry
+    `mode` and `object_type` (plan 22-07, WR-04 and WR-05). The entry names `object_id` as given
+    -- a synthetic id that may be absent from the store (override 4) -- or, when `content` is
+    supplied instead, the blob `git hash-object -w` writes for those bytes. The `registry` tree is
+    built with `mktree --missing`, so the object it names need not exist. Every git verb goes
+    through `_throwaway_git`."""
+    assert (object_id is None) != (content is None), "supply exactly one of object_id, content"
+    repo = _init_throwaway(tmp_path, name)
+    if content is not None:
+        scratch = Path(tmp_path) / f"{name}-registry-entry.bin"
+        scratch.write_bytes(content)
+        object_id = _throwaway_git(repo, "hash-object", "-w", "--", str(scratch), tmp_path=tmp_path)
+    directory, filename = r.EMS_APPLICABILITY_AUTHORITY_PATH.rsplit("/", 1)
+    inner_tree = _throwaway_git(
+        repo,
+        "mktree",
+        "--missing",
+        tmp_path=tmp_path,
+        stdin=f"{mode} {object_type} {object_id}\t{filename}\n",
+    )
+    root_tree = _throwaway_git(
+        repo, "mktree", tmp_path=tmp_path, stdin=f"40000 tree {inner_tree}\t{directory}\n"
+    )
+    commit = _throwaway_git(
+        repo, "commit-tree", root_tree, "-m", f"{name} registry entry", tmp_path=tmp_path
+    )
+    _throwaway_git(repo, "symbolic-ref", "HEAD", "refs/heads/main", tmp_path=tmp_path)
+    _throwaway_git(repo, "update-ref", "-m", f"commit: {name}", "HEAD", commit, tmp_path=tmp_path)
+    return repo, commit
+
+
+def _throwaway_repository_with_missing_registry_tree(
+    tmp_path: Path, *, name: str, tree_id: str
+) -> tuple[Path, str]:
+    """A throwaway repository under `tmp_path` (T-1-11) whose one commit's root tree names a
+    `registry` subtree by the synthetic `tree_id`, absent from the store (plan 22-07, WR-04). The
+    root tree is built with `mktree --missing`; the commit and its root tree both exist, so the
+    pin resolves and only the walk below the root fails. Every git verb goes through
+    `_throwaway_git`."""
+    repo = _init_throwaway(tmp_path, name)
+    directory = r.EMS_APPLICABILITY_AUTHORITY_PATH.split("/", 1)[0]
+    root_tree = _throwaway_git(
+        repo,
+        "mktree",
+        "--missing",
+        tmp_path=tmp_path,
+        stdin=f"40000 tree {tree_id}\t{directory}\n",
+    )
+    commit = _throwaway_git(
+        repo, "commit-tree", root_tree, "-m", f"{name} missing subtree", tmp_path=tmp_path
+    )
+    _throwaway_git(repo, "symbolic-ref", "HEAD", "refs/heads/main", tmp_path=tmp_path)
+    _throwaway_git(repo, "update-ref", "-m", f"commit: {name}", "HEAD", commit, tmp_path=tmp_path)
+    return repo, commit
+
+
 def test_the_real_pinned_commit_resolves_every_leg_unresolved_for_the_first_control() -> None:
     """D22-07: against the real EMS pin, the honest, correct answer is unresolved."""
     got = r.resolve_control_applicability(
@@ -2795,3 +2861,265 @@ def test_the_recognised_kinds_are_labelled_hypothetical_and_absent_from_the_pinn
     assert raw, "the pinned authority blob read as empty"
     for kind in kinds:
         assert kind.encode("utf-8") not in raw, kind
+
+
+# =================================================================================================
+# Plan 22-07 (gap closure): 22-REVIEW.md WR-03 (an unhashable or malformed target, and a deeply
+# nested registry blob, raised exceptions the module never promised), WR-04 (a git read failing
+# after the precondition escaped raw or read as a content refusal) and WR-05 (a symlink or gitlink
+# at the authority path was admitted or crashed). Every missing object id below is synthetic
+# (override 4); every object is built inside a throwaway repository through `_throwaway_git`.
+# =================================================================================================
+
+_SYNTHETIC_MISSING_BLOB: Final[str] = "deadbeef" * 5
+_SYNTHETIC_MISSING_TREE: Final[str] = "feedface" * 5
+_SYNTHETIC_GITLINK_COMMIT: Final[str] = "c0ffee00" * 5
+
+# WR-03's eight malformed targets. `list_value` is the orchestrator's reproduction, verbatim.
+_MALFORMED_TARGETS: Final[list[tuple[str, object]]] = [
+    ("list_value", {"production": ["KNOWN_FALSE"], "internet_exposed": "KNOWN_FALSE"}),
+    (
+        "mapping_value",
+        {"production": {"state": "KNOWN_FALSE"}, "internet_exposed": "KNOWN_FALSE"},
+    ),
+    ("integer_value", {"production": 0, "internet_exposed": "KNOWN_FALSE"}),
+    ("null_value", {"production": None, "internet_exposed": "KNOWN_FALSE"}),
+    ("out_of_vocabulary_state", {"production": "MAYBE", "internet_exposed": "KNOWN_FALSE"}),
+    ("non_string_key", {**_SYN_WHEN, 1: "KNOWN_FALSE"}),
+    ("whole_target_a_list", [["production", "KNOWN_FALSE"], ["internet_exposed", "KNOWN_FALSE"]]),
+    ("whole_target_a_string", "KNOWN_FALSE"),
+]
+
+
+def _outcome_summary(got: object) -> object:
+    """A compact view of what an entry point returned, for a failure message: `(code,
+    applicability, citation count)` for one record, a list of `(control_id, code, citation count)`
+    for a sweep."""
+    if isinstance(got, dict):
+        return (got["code"], got["applicability"], len(got["applicability_rule_citations"]))
+    if isinstance(got, tuple):
+        return [
+            (record["control_id"], record["code"], len(record["applicability_rule_citations"]))
+            for record in got
+        ]
+    return got
+
+
+def _precondition_error_from(
+    call: Callable[[], object], *, label: str
+) -> r.ApplicabilityPreconditionError:
+    """The `ApplicabilityPreconditionError` `call` raises. A returned record fails with that
+    record's code in the message, so the committed module's wrong answer is what a RED shows; any
+    other exception propagates unchanged, so a raw `TypeError` or `GitReadError` is quoted too."""
+    try:
+        got = call()
+    except r.ApplicabilityPreconditionError as exc:
+        return exc
+    pytest.fail(f"{label} returned {_outcome_summary(got)!r} instead of raising")
+
+
+def _both_entry_points(
+    repo: Path, commit: str, *, target_classification: object = None
+) -> dict[str, Callable[[], object]]:
+    """The single-control call for `_SYN_CONTROL_ID` and the sweep, over one pin and one target."""
+    return {
+        "resolve_control_applicability": lambda: r.resolve_control_applicability(
+            _SYN_CONTROL_ID,
+            ems_commit=commit,
+            ems_repository_root=repo,
+            target_classification=target_classification,  # type: ignore[arg-type]
+        ),
+        "resolve_every_control": lambda: r.resolve_every_control(
+            ems_commit=commit,
+            ems_repository_root=repo,
+            target_classification=target_classification,  # type: ignore[arg-type]
+        ),
+    }
+
+
+@pytest.mark.parametrize(
+    "target",
+    [pytest.param(value, id=label) for label, value in _MALFORMED_TARGETS],
+)
+def test_a_malformed_target_classification_raises_the_precondition_error(
+    tmp_path: Path, target: object
+) -> None:
+    """WR-03, T-22-68: a `target_classification` that is not `None` or a mapping from string field
+    names to one of `EXPECTED_CLASSIFICATION_STATES` is the caller's own argument failing, so both
+    entry points raise `ApplicabilityPreconditionError` naming it, against a resolving synthetic
+    repository. Before plan 22-07 the list and mapping values raised a bare `TypeError` and aborted
+    the sweep; the other six failed closed or were silently ignored."""
+    repo, commit = _throwaway_applicability_repository(
+        tmp_path, controls=[_synthetic_control(when=_SYN_WHEN)]
+    )
+    for label, call in _both_entry_points(
+        repo, commit, target_classification=copy.deepcopy(target)
+    ).items():
+        exc = _precondition_error_from(call, label=label)
+        assert "target_classification" in str(exc), (label, str(exc))
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        pytest.param(["KNOWN_FALSE"], id="list_value"),
+        pytest.param({"state": "KNOWN_FALSE"}, id="mapping_value"),
+    ],
+)
+def test_the_pure_walk_treats_a_non_string_fact_as_unknown(value: object) -> None:
+    """WR-03, T-22-68: `applicability_refusal` stays callable directly with arbitrary input, and a
+    fact that is not a string is not a known state -- `TARGET_CLASSIFICATION_UNKNOWN`, never an
+    unhashable-type `TypeError` out of a set membership test."""
+    entry = _synthetic_control(when=_SYN_WHEN)
+    got = r.applicability_refusal(
+        entry,
+        document=_valid_document(controls=[entry]),
+        target_classification={"production": value, "internet_exposed": "KNOWN_FALSE"},
+    )
+    assert got == r.TARGET_CLASSIFICATION_UNKNOWN
+
+
+@pytest.mark.parametrize(
+    "depth", [pytest.param(5000, id="5000"), pytest.param(100000, id="100000")]
+)
+def test_a_deeply_nested_registry_document_refuses_as_unreadable(
+    tmp_path: Path, depth: int
+) -> None:
+    """WR-03, T-22-69: a registry blob of `depth` nested brackets exceeds the parser's recursion
+    limit. The bytes were read, so both entry points refuse `EMS_SOURCE_DOCUMENT_UNREADABLE` with
+    the one citation naming them -- never a `RecursionError` escaping the resolver."""
+    repo, commit = _throwaway_repository_with_registry_blob(
+        tmp_path, name=f"nested-{depth}", content=b"[" * depth + b"]" * depth
+    )
+    single = r.resolve_control_applicability(
+        _SYN_CONTROL_ID, ems_commit=commit, ems_repository_root=repo
+    )
+    assert _outcome_summary(single) == (
+        r.EMS_SOURCE_DOCUMENT_UNREADABLE,
+        r.APPLICABILITY_UNRESOLVED,
+        1,
+    )
+    swept = r.resolve_every_control(ems_commit=commit, ems_repository_root=repo)
+    assert _outcome_summary(swept) == [(None, r.EMS_SOURCE_DOCUMENT_UNREADABLE, 1)]
+
+
+def _read_failure_repository(tmp_path: Path, kind: str) -> tuple[Path, str]:
+    """WR-04's two partly unreadable repositories: an authority entry naming an absent blob, or a
+    root tree naming an absent `registry` subtree. In both the commit and its root tree exist."""
+    if kind == "blob_object_missing":
+        return _throwaway_repository_with_registry_entry(
+            tmp_path,
+            name="missing-blob",
+            mode="100644",
+            object_type="blob",
+            object_id=_SYNTHETIC_MISSING_BLOB,
+        )
+    return _throwaway_repository_with_missing_registry_tree(
+        tmp_path, name="missing-subtree", tree_id=_SYNTHETIC_MISSING_TREE
+    )
+
+
+@pytest.mark.parametrize("kind", ["blob_object_missing", "subtree_object_missing"])
+def test_a_git_read_failure_after_the_precondition_raises_rather_than_refusing(
+    tmp_path: Path, kind: str
+) -> None:
+    """WR-04, T-22-70: the pin resolved, so a git read that then fails is not EMS content. Both
+    entry points raise `ApplicabilityPreconditionError` chained to the underlying `GitReadError`.
+    `blob_object_missing` is the orchestrator's reproduction: before plan 22-07 it escaped as a
+    raw `GitReadError`, and `subtree_object_missing` returned the same uncited
+    `EMS_SOURCE_REFUSED_AS_AUTHORITY` record as an absent path."""
+    repo, commit = _read_failure_repository(tmp_path, kind)
+    for label, call in _both_entry_points(
+        repo, commit, target_classification=dict(_SYN_WHEN)
+    ).items():
+        exc = _precondition_error_from(call, label=label)
+        assert isinstance(exc.__cause__, reader.GitReadError), (label, repr(exc.__cause__))
+
+
+def _non_regular_entry_repository(tmp_path: Path, kind: str) -> tuple[Path, str]:
+    """WR-05's two non-regular entries at the authority path: a symlink whose link-target bytes are
+    a resolving synthetic document, or a gitlink naming a synthetic commit."""
+    if kind == "symlink_120000":
+        document = _valid_document(controls=[_synthetic_control(when=_SYN_WHEN)])
+        return _throwaway_repository_with_registry_entry(
+            tmp_path,
+            name="symlink-entry",
+            mode="120000",
+            object_type="blob",
+            content=json.dumps(document).encode("utf-8"),
+        )
+    return _throwaway_repository_with_registry_entry(
+        tmp_path,
+        name="gitlink-entry",
+        mode="160000",
+        object_type="commit",
+        object_id=_SYNTHETIC_GITLINK_COMMIT,
+    )
+
+
+def _counting_blob_reads(monkeypatch: pytest.MonkeyPatch) -> dict[str, int]:
+    """A counting spy on the reader's own `read_blob_bytes`, installed with `raising=True` exactly
+    as `test_the_sweep_walks_the_tree_once_and_reads_the_blob_once` installs it."""
+    calls = {"read_blob_bytes": 0}
+    real_read = reader.read_blob_bytes
+
+    def _counting_read(*args: object, **kwargs: object) -> bytes:
+        calls["read_blob_bytes"] += 1
+        return real_read(*args, **kwargs)
+
+    monkeypatch.setattr(reader, "read_blob_bytes", _counting_read, raising=True)
+    return calls
+
+
+@pytest.mark.parametrize("kind", ["symlink_120000", "gitlink_160000"])
+def test_a_non_regular_tree_entry_at_the_authority_path_is_refused_as_authority(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str
+) -> None:
+    """WR-05, T-22-71: only a regular file at the authority path is what a checkout of the pinned
+    commit holds there. A symlink or a gitlink is classified exactly as an absent path: both entry
+    points refuse `EMS_SOURCE_REFUSED_AS_AUTHORITY` with no citation, and nothing is read.
+    `symlink_120000` is the orchestrator's reproduction: before plan 22-07 it resolved
+    `RESOLVED_NOT_APPLICABLE` from its link-target bytes, and the gitlink raised `GitReadError`."""
+    repo, commit = _non_regular_entry_repository(tmp_path, kind)
+    calls = _counting_blob_reads(monkeypatch)
+    single = r.resolve_control_applicability(
+        _SYN_CONTROL_ID,
+        ems_commit=commit,
+        ems_repository_root=repo,
+        target_classification=dict(_SYN_WHEN),
+    )
+    assert _outcome_summary(single) == (
+        r.EMS_SOURCE_REFUSED_AS_AUTHORITY,
+        r.APPLICABILITY_UNRESOLVED,
+        0,
+    )
+    swept = r.resolve_every_control(
+        ems_commit=commit, ems_repository_root=repo, target_classification=dict(_SYN_WHEN)
+    )
+    assert _outcome_summary(swept) == [(None, r.EMS_SOURCE_REFUSED_AS_AUTHORITY, 0)]
+    assert calls == {"read_blob_bytes": 0}
+
+
+def test_an_executable_regular_file_at_the_authority_path_is_admitted(tmp_path: Path) -> None:
+    """WR-05, T-22-71's unaffected control: the resolving synthetic document at mode `100755` is a
+    regular file, so it is admitted, read and resolves `RESOLVED_NOT_APPLICABLE` from both entry
+    points exactly as it does at `100644`."""
+    document = _valid_document(controls=[_synthetic_control(when=_SYN_WHEN)])
+    repo, commit = _throwaway_repository_with_registry_entry(
+        tmp_path,
+        name="executable-entry",
+        mode="100755",
+        object_type="blob",
+        content=json.dumps(document).encode("utf-8"),
+    )
+    single = r.resolve_control_applicability(
+        _SYN_CONTROL_ID,
+        ems_commit=commit,
+        ems_repository_root=repo,
+        target_classification=dict(_SYN_WHEN),
+    )
+    assert _outcome_summary(single) == (r.RESOLVED_NOT_APPLICABLE, r.NOT_APPLICABLE, 1)
+    swept = r.resolve_every_control(
+        ems_commit=commit, ems_repository_root=repo, target_classification=dict(_SYN_WHEN)
+    )
+    assert _outcome_summary(swept) == [(_SYN_CONTROL_ID, r.RESOLVED_NOT_APPLICABLE, 1)]

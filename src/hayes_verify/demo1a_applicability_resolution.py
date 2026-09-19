@@ -277,11 +277,28 @@ CAPABILITY_CONTROL_GATES: Final[tuple[tuple[str, str], ...]] = (
 
 _COMMIT_SHA_RE: Final[re.Pattern[str]] = re.compile(reader.OBJECT_NAME_PATTERN)
 
+# The two git tree-entry modes of a regular file, plain and executable (plan 22-07, WR-05). Declared
+# here because `demo1a_git_reader` exports only `TREE_MODE`. A symlink (`120000`) or a gitlink
+# (`160000`) at the authority path is not what a checkout of the pinned commit holds there, so it
+# is classified exactly as an absent path and never read (`_regular_file_entry`).
+_REGULAR_FILE_MODES: Final[frozenset[str]] = frozenset({"100644", "100755"})
+
+# What parsing the authority blob may raise that means "these bytes are not a readable document"
+# (plan 22-07, WR-03). `UnicodeDecodeError` and `json.JSONDecodeError` are both `ValueError`
+# subclasses, so this tuple still catches them; `RecursionError` is a nesting depth past the
+# parser's recursion limit. A module attribute, so a load-bearing leg can narrow it in memory.
+_DOCUMENT_PARSE_FAILURES: Final[tuple[type[Exception], ...]] = (ValueError, RecursionError)
+
 
 class ApplicabilityPreconditionError(ValueError):
-    """Raised when a caller's own argument -- `ems_commit` or `ems_repository_root`, or a requested
-    `control_id` that is not a non-empty string (plan 22-05, CR-04) -- does not resolve, modelled
-    on `demo1a_profile_consumption_gate.ProfileConsumptionPreconditionError`.
+    """Raised when a caller's own argument -- `ems_commit` or `ems_repository_root`, a requested
+    `control_id` that is not a non-empty string (plan 22-05, CR-04), or a `target_classification`
+    that is not `None` or a mapping from string field names to one of
+    `EXPECTED_CLASSIFICATION_STATES` (plan 22-07, WR-03) -- does not resolve, modelled on
+    `demo1a_profile_consumption_gate.ProfileConsumptionPreconditionError`. Also raised, chained
+    `from` the underlying `demo1a_git_reader.GitReadError`, when a git read fails at a pin that did
+    resolve -- a tree or blob object missing below a root and commit the precondition already
+    confirmed (plan 22-07, WR-04): that is the repository failing to be read, not EMS content.
 
     A caller argument that does not resolve raises; a resolvable input whose content refuses
     (an unadmitted source, an absent rule, an unknown target fact) returns one of
@@ -294,26 +311,48 @@ class ApplicabilityPreconditionError(ValueError):
 def classify_ems_source_at_pin(
     path: str, *, ems_commit: str, ems_repository_root: Path
 ) -> dict:
-    """The D22-01 adapter: map "present as a blob in the pinned tree / absent / unreadable" onto
-    `classify_source`'s six booleans and call it, unmodified.
+    """The D22-01 adapter: map "present as a regular-file blob in the pinned tree / absent /
+    unreadable" onto `classify_source`'s six booleans and call it, unmodified.
 
-    `exists` is membership in the blob map at `ems_commit`; `tracked` equals `exists`
+    `exists` is membership in the blob map at `ems_commit` **as a regular file** -- tree-entry mode
+    `100644` or `100755` (`_regular_file_entry`, plan 22-07, WR-05). A symlink (`120000`) or a
+    gitlink (`160000`) at `path` is not what a checkout of that commit holds there, so it is
+    classified exactly as an absent path and its object is never read. `tracked` equals `exists`
     (tautological at a fixed commit); `modified` and `ignored` are `False` by construction, because
     no working copy is ever read here and `.gitignore` does not apply to committed content;
     `draft_named` is the classifier's own `is_draft_named`; `read_failed` is `True` only when the
     pinned commit's root cannot be confirmed or an underlying git read raises. Returns the
-    classifier's own dict plus the resolved blob id (`None` when the path is absent or the read
-    failed).
+    classifier's own dict plus the resolved blob id (`None` when the path is absent, is not a
+    regular file, or the read failed).
     """
+    result, _failure = _classify_ems_source_with_failure(
+        path, ems_commit=ems_commit, ems_repository_root=ems_repository_root
+    )
+    return result
+
+
+def _regular_file_entry(mode: str) -> bool:
+    """A tree entry of `mode` is a regular file, plain or executable (plan 22-07, WR-05)."""
+    return mode in _REGULAR_FILE_MODES
+
+
+def _classify_ems_source_with_failure(
+    path: str, *, ems_commit: str, ems_repository_root: Path
+) -> tuple[dict, Exception | None]:
+    """`classify_ems_source_at_pin`'s whole body, also returning the git exception that set
+    `read_failed` (or `None`), so `_read_admitted_authority` can chain its raise to the underlying
+    failure (plan 22-07, WR-04) while the public adapter keeps its documented dict contract."""
     read_failed = False
+    failure: Exception | None = None
     blobs: dict[str, tuple[str, str]] = {}
     try:
         if not reader.repository_root_confirmed(repository_root=ems_repository_root):
             read_failed = True
         else:
             blobs = reader.walk_blobs(ems_commit, repository_root=ems_repository_root)
-    except (reader.GitReadError, reader.MalformedObjectNameError):
+    except (reader.GitReadError, reader.MalformedObjectNameError) as exc:
         read_failed = True
+        failure = exc
 
     if read_failed:
         result = classifier.classify_source(
@@ -324,9 +363,9 @@ def classify_ems_source_at_pin(
             draft_named=False,
             read_failed=True,
         )
-        return {**result, "blob": None}
+        return {**result, "blob": None}, failure
 
-    exists = path in blobs
+    exists = path in blobs and _regular_file_entry(blobs[path][0])
     result = classifier.classify_source(
         exists=exists,
         tracked=exists,
@@ -336,7 +375,7 @@ def classify_ems_source_at_pin(
         read_failed=False,
     )
     blob = blobs[path][1] if exists else None
-    return {**result, "blob": blob}
+    return {**result, "blob": blob}, None
 
 
 def _resolution_record(
@@ -718,10 +757,62 @@ def _entry_refusal(
     supplied = target_classification if isinstance(target_classification, dict) else {}
     for field in when:
         actual_state = supplied.get(field, CLASSIFICATION_UNKNOWN)
-        if actual_state not in _KNOWN_CLASSIFICATION_STATES:
+        if not _target_fact_known(actual_state):
             return TARGET_CLASSIFICATION_UNKNOWN
 
     return None
+
+
+def _target_fact_known(state: object) -> bool:
+    """A target fact is known only when it is a `str` equal to `KNOWN_TRUE` or `KNOWN_FALSE` (plan
+    22-07, WR-03). Tested as a `str` before set membership, so the pure walk, called directly with
+    arbitrary input, reads an unhashable value as not known rather than raising `TypeError`."""
+    return isinstance(state, str) and state in _KNOWN_CLASSIFICATION_STATES
+
+
+def _target_classification_well_formed(value: object) -> bool:
+    """`None`, or a `dict` whose every key is a `str` and whose every value is a `str` in
+    `EXPECTED_CLASSIFICATION_STATES` -- the only `target_classification` the entry points accept
+    (plan 22-07, WR-03). `UNKNOWN` is a well-formed value; `"MAYBE"`, `0`, `None`, a list or a
+    mapping as a value, a non-string key, or a whole target that is not a mapping is not."""
+    if value is None:
+        return True
+    if not isinstance(value, dict):
+        return False
+    return all(
+        isinstance(field, str)
+        and isinstance(state, str)
+        and state in EXPECTED_CLASSIFICATION_STATES
+        for field, state in value.items()
+    )
+
+
+def _require_valid_target_classification(target_classification: object) -> None:
+    """Raise `ApplicabilityPreconditionError` naming the offending key or value when
+    `target_classification` is not well formed (`_target_classification_well_formed`) -- the
+    caller's own argument failing, never a refusal and never a bare `TypeError` (plan 22-07,
+    WR-03). Decided by that predicate alone, so neutralising it lets a malformed target through."""
+    if _target_classification_well_formed(target_classification):
+        return
+    if not isinstance(target_classification, dict):
+        detail = f"is a {type(target_classification).__name__}, not a mapping"
+    else:
+        detail = next(
+            (
+                f"maps {field!r} to {state!r}"
+                for field, state in target_classification.items()
+                if not (
+                    isinstance(field, str)
+                    and isinstance(state, str)
+                    and state in EXPECTED_CLASSIFICATION_STATES
+                )
+            ),
+            "is not well formed",
+        )
+    raise ApplicabilityPreconditionError(
+        f"target_classification {detail}; expected None or a mapping from str field names to one"
+        f" of {EXPECTED_CLASSIFICATION_STATES!r}"
+    )
 
 
 def resolve_control_applicability(
@@ -733,21 +824,34 @@ def resolve_control_applicability(
 ) -> dict:
     """Resolve one EMS control's applicability against the committed objects of `ems_commit`.
 
-    Raises `ApplicabilityPreconditionError` when `control_id` is not a non-empty string -- checked
-    first, before any git read, so `None`, `""`, `1`, `True`, `1.0`, a list or a mapping can never
-    match an id-less, null-id or numerically equal entry (plan 22-05, CR-04) -- when `ems_commit`
-    is not a 40-lowercase-hex string, when `ems_repository_root` does not resolve as its own
-    confirmed git toplevel, or when reading the commit object itself raises -- these are the
-    caller's own arguments failing, not a refusal. Otherwise walks `RESOLUTION_CODES` in
-    precedence order, first match wins, and returns a record carrying `control_id`,
-    `applicability`, `code`, `applicability_rule_citations`, `ems_unresolved_reason` and
-    `ems_required_non_repository_authority`.
+    **Raises** `ApplicabilityPreconditionError`, in this order and always before any refusal code
+    is decided:
+    - when `control_id` is not a non-empty string -- checked first, before any git read, so
+      `None`, `""`, `1`, `True`, `1.0`, a list or a mapping can never match an id-less, null-id or
+      numerically equal entry (plan 22-05, CR-04);
+    - when `target_classification` is not `None` or a mapping from `str` field names to one of
+      `EXPECTED_CLASSIFICATION_STATES` -- checked next, also before any git read (plan 22-07,
+      WR-03);
+    - when `ems_commit` is not a 40-lowercase-hex string, when `ems_repository_root` does not
+      resolve as its own confirmed git toplevel, or when reading the commit object itself raises;
+    - when, at that resolved pin, walking the tree or reading the authority blob fails -- a tree or
+      blob object missing below a confirmed root and commit -- chained `from` the underlying
+      `demo1a_git_reader.GitReadError` (plan 22-07, WR-04).
+    These are the caller's own arguments failing, or the repository failing to be read -- not a
+    refusal. Otherwise walks `RESOLUTION_CODES` in precedence order, first match wins, and returns
+    a record carrying `control_id`, `applicability`, `code`, `applicability_rule_citations`,
+    `ems_unresolved_reason` and `ems_required_non_repository_authority`.
 
     `target_classification` is an optional mapping from a prerequisite field name to one of
     `EXPECTED_CLASSIFICATION_STATES`. `None` means nothing is known about the target, and a field
     named by a rule but absent from the mapping is treated exactly as `CLASSIFICATION_UNKNOWN` --
     never as `CLASSIFICATION_KNOWN_FALSE`. That is EMS's own `unknown_is_not_false`, documented as
-    EMS's rule rather than this module's preference.
+    EMS's rule rather than this module's preference. **Since plan 22-07 this is enforced, a
+    deliberate tightening (WR-03):** an integer, `null` or out-of-vocabulary value, a non-string
+    key, or a whole target that is not a mapping used to fail closed as
+    `TARGET_CLASSIFICATION_UNKNOWN` or be silently ignored, and a list or mapping value raised a
+    bare `TypeError`; each now raises `ApplicabilityPreconditionError`, because a caller whose
+    argument does not resolve is told so.
 
     The precedence walk from `EMS_SOURCE_DOCUMENT_UNREADABLE` onward is `applicability_refusal`
     (D22-04): a document that failed to decode or parse refuses `EMS_SOURCE_DOCUMENT_UNREADABLE`;
@@ -791,6 +895,7 @@ def resolve_control_applicability(
         raise ApplicabilityPreconditionError(
             f"control_id {control_id!r} is not a non-empty string"
         )
+    _require_valid_target_classification(target_classification)
     _require_resolvable_pin(ems_commit=ems_commit, ems_repository_root=ems_repository_root)
     admitted = _read_admitted_authority(
         ems_commit=ems_commit, ems_repository_root=ems_repository_root
@@ -827,8 +932,10 @@ def resolve_every_control(
     `control_id` `None` (CR-04) -- so no element silently vanishes from the count. Elements sharing
     one id each yield `EMS_CONTROL_ENTRY_AMBIGUOUS` under that id.
 
-    Raises `ApplicabilityPreconditionError` exactly as the single-control entry point does for the
-    pin. **The sweep is never empty** (CR-05): an empty tuple would read as nothing to resolve.
+    Raises `ApplicabilityPreconditionError` exactly as the single-control entry point does -- for a
+    malformed `target_classification`, for the pin, and for a git read failing at a pin that
+    resolved (plan 22-07, WR-03 and WR-04) -- there being no requested `control_id` to check.
+    **The sweep is never empty** (CR-05): an empty tuple would read as nothing to resolve.
     When the source is refused before admission, the result is one `EMS_SOURCE_REFUSED_AS_AUTHORITY`
     record with `control_id` `None` and no citation, which `uncited_resolutions` correctly does not
     report, because nothing was read. When the source was read but holds no enumerable population
@@ -839,6 +946,7 @@ def resolve_every_control(
     that citation is stripped. A count of resolved records is then zero, and a count of records is
     one.
     """
+    _require_valid_target_classification(target_classification)
     _require_resolvable_pin(ems_commit=ems_commit, ems_repository_root=ems_repository_root)
     admitted = _read_admitted_authority(
         ems_commit=ems_commit, ems_repository_root=ems_repository_root
@@ -916,14 +1024,28 @@ def _read_admitted_authority(
     *, ems_commit: str, ems_repository_root: Path
 ) -> tuple[object, dict[str, str]] | None:
     """Classify and admit the authority source at `ems_commit` (one `walk_blobs`), then read its
-    bytes (one `read_blob_bytes`). Returns `None` when admission refuses -- nothing was read -- and
-    otherwise the parsed document (`None` when the bytes do not decode or parse) with the one
-    citation naming the commit, path and blob that was actually read."""
-    source = classify_ems_source_at_pin(
+    bytes (one `read_blob_bytes`). Returns `None` only for a classifier refusal -- no regular-file
+    blob at the path at the pin, so nothing was read -- and otherwise the parsed document (`None`
+    when the bytes do not decode or parse, `_parse_document`) with the one citation naming the
+    commit, path and blob that was actually read.
+
+    Called only after `_require_resolvable_pin` has confirmed the root and read the commit, so a
+    classifier `SOURCE_READ_FAILED` here (`_source_read_failed`) or a failed blob read
+    (`_read_source_bytes`) is the repository failing to be read at a pin that resolved: it raises
+    `ApplicabilityPreconditionError` chained to the underlying git error, never a content refusal
+    (plan 22-07, WR-04). That is why `EMS_SOURCE_REFUSED_AS_AUTHORITY` means only a classifier
+    refusal, and why the refused record needs no classifier reason to be told apart from a read
+    failure."""
+    source, failure = _classify_ems_source_with_failure(
         EMS_APPLICABILITY_AUTHORITY_PATH,
         ems_commit=ems_commit,
         ems_repository_root=ems_repository_root,
     )
+    if _source_read_failed(source):
+        raise ApplicabilityPreconditionError(
+            f"the tree at ems_commit {ems_commit!r} could not be read in"
+            f" {ems_repository_root!r} although the commit resolved"
+        ) from failure
     admission = classifier.eligibility_authority_admission(
         source["classification"], source_path=EMS_APPLICABILITY_AUTHORITY_PATH
     )
@@ -933,12 +1055,38 @@ def _read_admitted_authority(
     blob = source["blob"]
     citation = {"ems_commit": ems_commit, "path": EMS_APPLICABILITY_AUTHORITY_PATH, "blob": blob}
 
-    raw = reader.read_blob_bytes(blob, repository_root=ems_repository_root)
+    raw = _read_source_bytes(blob, repository_root=ems_repository_root)
+    return _parse_document(raw), citation
+
+
+def _source_read_failed(source: dict) -> bool:
+    """The classifier's own reason for `source` is its `SOURCE_READ_FAILED` row, reached by
+    attribute and never restated as a literal (plan 22-07, WR-04; T-22-05's gate)."""
+    return source.get("reason") == classifier.SOURCE_READ_FAILED
+
+
+def _read_source_bytes(blob: str, *, repository_root: Path) -> bytes:
+    """The admitted blob's bytes, through `reader.read_blob_bytes` looked up on the module at call
+    time -- never a reference captured at import -- so every counting or recording spy on the
+    reader still sees the read. A `GitReadError` or `MalformedObjectNameError` re-raises as
+    `ApplicabilityPreconditionError` chained `from` the original (plan 22-07, WR-04)."""
     try:
-        document = json.loads(raw.decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError):
-        document = None
-    return document, citation
+        return reader.read_blob_bytes(blob, repository_root=repository_root)
+    except (reader.GitReadError, reader.MalformedObjectNameError) as exc:
+        raise ApplicabilityPreconditionError(
+            f"blob {blob!r} could not be read in {repository_root!r} although the commit resolved"
+        ) from exc
+
+
+def _parse_document(raw: bytes) -> object | None:
+    """The parsed JSON document, or `None` when the bytes do not decode as UTF-8, do not parse, or
+    nest past the parser's recursion limit -- any of `_DOCUMENT_PARSE_FAILURES`, looked up at call
+    time (plan 22-07, WR-03). `None` becomes `EMS_SOURCE_DOCUMENT_UNREADABLE` downstream, cited,
+    because the bytes were read."""
+    try:
+        return json.loads(raw.decode("utf-8"))
+    except _DOCUMENT_PARSE_FAILURES:
+        return None
 
 
 def _source_refused_record(control_id: str | None) -> dict:

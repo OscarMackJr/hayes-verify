@@ -2652,3 +2652,146 @@ def test_a_rule_naming_an_unknown_state_or_an_undeclared_field_is_unrecognised(
     )
     assert got["applicability"] == r.APPLICABILITY_UNRESOLVED, got["code"]
     assert got["code"] == r.EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED, got["code"]
+
+
+# Plan 22-06 Task 2: one load-bearing leg per new recogniser, in `_load_bearing_pair`'s shape -- the
+# real module's answer first, then the named predicate neutralised in memory with `raising=True`,
+# then the neutralised module's answer -- and the provenance guard on both hypothetical kinds. Each
+# leg installs its stand-in into the module; none defines a stand-in it never installs.
+
+# 22-REVIEW.md CR-02's reproduction rule, verbatim: the recognised kind and `when`, plus an `unless`
+# and a `match` the committed module silently dropped.
+_REVIEW_EXTRA_KEY_RULE: Final[object] = dict(_UNRECOGNISED_RULE_SHAPES)[
+    "extra_keys_unless_and_match"
+]
+
+
+def test_the_not_applicable_authority_recognition_check_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """CR-01, T-22-59: over a resolving entry whose authority is `""`, the real module refuses
+    `EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED`. With `_not_applicable_authority_recognised`
+    neutralised to always pass, the same entry gives the wrong answer `None` -- it resolves, an
+    empty string standing as the authority to apply the rule."""
+    entry = _with(_synthetic_control(when=_SYN_WHEN), not_applicable_authority="")
+    document = _valid_document(controls=[entry])
+    real, neutralised = _load_bearing_pair(
+        monkeypatch, "_not_applicable_authority_recognised", entry=entry, document=document
+    )
+    assert real == r.EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED
+    assert neutralised is None
+
+
+def test_the_rule_key_set_check_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """CR-02, T-22-60, T-22-63: over the review's `unless`/`match` rule, the real module refuses
+    `EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED`. With `_rule_keys_recognised` neutralised to
+    always pass, the same entry gives the wrong answer `None` -- it resolves with both extra keys
+    silently dropped, exactly as the module did before plan 22-06."""
+    entry = _with(
+        _synthetic_control(when=_SYN_WHEN),
+        not_applicable_rule=copy.deepcopy(_REVIEW_EXTRA_KEY_RULE),
+    )
+    document = _valid_document(controls=[entry])
+    real, neutralised = _load_bearing_pair(
+        monkeypatch, "_rule_keys_recognised", entry=entry, document=document
+    )
+    assert real == r.EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED
+    assert neutralised is None
+
+
+def test_the_known_state_check_on_a_rule_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """WR-01, T-22-61: over a rule `{"production": "UNKNOWN"}` and a target `production`
+    `KNOWN_TRUE`, the real module refuses `EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED`. With
+    `_rule_when_recognised` neutralised to always pass, the same entry gives the wrong answer
+    `None` -- a rule that can never match resolves, and the record would read `APPLICABLE`."""
+    entry = _synthetic_control(when={"production": r.CLASSIFICATION_UNKNOWN})
+    document = _valid_document(controls=[entry])
+    real, neutralised = _load_bearing_pair(
+        monkeypatch,
+        "_rule_when_recognised",
+        entry=entry,
+        document=document,
+        target_classification={"production": r.CLASSIFICATION_KNOWN_TRUE},
+    )
+    assert real == r.EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED
+    assert neutralised is None
+
+
+def test_the_declared_field_check_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """WR-01, T-22-61: over a rule keyed on `not_a_field`, which the document never declares, and a
+    target supplying exactly that key, the real module refuses
+    `EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED`. With `_rule_fields_declared` neutralised to
+    always pass, the same entry gives the wrong answer `None` -- the rule reads a fact EMS never
+    declared. The target keyword is what makes this observable: through `_SYN_WHEN` the neutralised
+    answer would be `TARGET_CLASSIFICATION_UNKNOWN` instead."""
+    when = {"not_a_field": r.CLASSIFICATION_KNOWN_FALSE}
+    entry = _synthetic_control(when=when)
+    document = _valid_document(controls=[entry])
+    real, neutralised = _load_bearing_pair(
+        monkeypatch,
+        "_rule_fields_declared",
+        entry=entry,
+        document=document,
+        replacement=lambda _when, _document: True,
+        target_classification=dict(when),
+    )
+    assert real == r.EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED
+    assert neutralised is None
+
+
+def test_the_classification_vocabulary_key_set_check_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """WR-07, T-22-62: over a `classification_vocabulary` carrying the review's extra
+    `unknown_is_false_for` flag, the real module refuses
+    `EMS_CLASSIFICATION_VOCABULARY_UNRECOGNISED`. With
+    `_classification_vocabulary_keys_recognised` neutralised to always pass, the same document
+    gives the wrong answer `None` -- a new EMS flag about unknown facts passes unnoticed."""
+    entry = _synthetic_control(when=_SYN_WHEN)
+    document = _valid_document(controls=[entry])
+    document["classification_vocabulary"] = _with(
+        _VALID_CLASSIFICATION_VOCABULARY, unknown_is_false_for=["production"]
+    )
+    real, neutralised = _load_bearing_pair(
+        monkeypatch,
+        "_classification_vocabulary_keys_recognised",
+        entry=entry,
+        document=document,
+    )
+    assert real == r.EMS_CLASSIFICATION_VOCABULARY_UNRECOGNISED
+    assert neutralised is None
+
+
+def test_the_classification_fields_check_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """WR-07, T-22-62: over a `classification_vocabulary` whose `fields` is `[]`, the real module
+    refuses `EMS_CLASSIFICATION_VOCABULARY_UNRECOGNISED`. With `_classification_fields_recognised`
+    neutralised to always pass, the same document gives the wrong answer
+    `EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED` -- the malformed vocabulary is accepted and the
+    refusal moves to the entry, because no name is declared once the empty list is accepted."""
+    entry = _synthetic_control(when=_SYN_WHEN)
+    document = _valid_document(controls=[entry])
+    document["classification_vocabulary"] = _with(_VALID_CLASSIFICATION_VOCABULARY, fields=[])
+    real, neutralised = _load_bearing_pair(
+        monkeypatch, "_classification_fields_recognised", entry=entry, document=document
+    )
+    assert real == r.EMS_CLASSIFICATION_VOCABULARY_UNRECOGNISED
+    assert neutralised == r.EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED
+
+
+def test_the_recognised_kinds_are_labelled_hypothetical_and_absent_from_the_pinned_document() -> (
+    None
+):
+    """T-22-64, the executable form of the prohibition against claiming either Hayes-declared shape
+    is EMS's: both recognised kinds carry the `HAYES_HYPOTHETICAL_` prefix, and neither string's
+    UTF-8 bytes occur anywhere in the real authority blob at the confirmed pin, read through the
+    reader's own verbs exactly as `_real_authority_document` reads it."""
+    kinds = (r.RECOGNISED_NOT_APPLICABLE_RULE_KIND, r.RECOGNISED_NOT_APPLICABLE_AUTHORITY_KIND)
+    for kind in kinds:
+        assert kind.startswith("HAYES_HYPOTHETICAL_"), kind
+    blobs = reader.walk_blobs(r.CONFIRMED_EMS_PIN, repository_root=EMS_ROOT)
+    raw = reader.read_blob_bytes(
+        blobs[r.EMS_APPLICABILITY_AUTHORITY_PATH][1], repository_root=EMS_ROOT
+    )
+    assert raw, "the pinned authority blob read as empty"
+    for kind in kinds:
+        assert kind.encode("utf-8") not in raw, kind

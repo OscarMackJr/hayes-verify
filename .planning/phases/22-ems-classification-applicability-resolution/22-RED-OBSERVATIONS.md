@@ -716,3 +716,192 @@ neutralisation gave `Failed: DID NOT RAISE`, the population stub's constant reco
 population neutralisation's real half was `[]`, and the sharing neutralisation's real half began
 `('SYN-1', 'RESOLVED_NOT_APPLICABLE')`. Without any plugin the four legs pass: `4 passed, 130
 deselected in 5.67s`.
+
+## 22-06 Task 1 -- CR-01, CR-02, WR-01 and WR-07 reproduced through the real module
+
+**RED run (2026-09-18), against the committed module at `67d61b89fc`, before any production edit.**
+Section B of 22-06-PLAN.md was appended to `tests/test_demo1a_applicability_resolution.py`, and
+`fields` was added to `_valid_document` and `_VALID_CLASSIFICATION_VOCABULARY`. The committed
+module ignores both. Nothing else was changed yet. The new code
+`EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED` was referenced only inside a test body, and
+`_SYN_AUTHORITY` did not exist yet, so collection succeeded for every item (override 26). The
+selection was confirmed first with `--collect-only`: `21/155 tests collected (134 deselected)`.
+
+```
+./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    tests/test_demo1a_applicability_resolution.py -k "test_an_unrecognised_not_applicable_\
+authority_refuses or extra_key or test_a_rule_naming_an_unknown_state_or_an_undeclared_field_\
+is_unrecognised or extra_flag or fields_absent or fields_empty or fields_not_a_list or \
+field_name_empty or field_name_unstripped or field_names_duplicated"
+```
+
+(The `-k` expression is wrapped here for width. It was one line when run.)
+
+**RED summary line, verbatim.** The pre-registered figure was 21 failed, and it matched:
+
+```
+21 failed, 134 deselected in 17.21s
+```
+
+Item tally: 3 authority targets, 7 rule shapes, 4 `when` cases and 7 vocabulary cases, 21 in all.
+
+**CR-01, the wrong answer, verbatim.** The first item is
+`test_an_unrecognised_not_applicable_authority_refuses[known_and_matching]`. Every one of the 26
+values resolved `RESOLVED_NOT_APPLICABLE`. That includes the string `"null"`, 22-REVIEW.md's own
+reproduction:
+
+```
+>       assert answered == [], answered
+E       AssertionError: [('', 'RESOLVED_NOT_APPLICABLE'), (False, 'RESOLVED_NOT_APPLICABLE'), (0, 'RESOLVED_NOT_APPLICABLE'), ([], 'RESOLVED_NOT_APPLICABLE'), ({}, 'RESOLVED_NOT_APPLICABLE'), ('null', 'RESOLVED_NOT_APPLICABLE'), ...]
+E       assert [('', 'RESOLV...ICABLE'), ...] == []
+E         
+E         Left contains 26 more items, first extra item: ('', 'RESOLVED_NOT_APPLICABLE')
+```
+
+The second item is `[known_and_mismatching]`. All 26 values resolved `RESOLVED_APPLICABLE`,
+`false` among them, so a rule was *applied* with no authority:
+
+```
+>       assert answered == [], answered
+E       AssertionError: [('', 'RESOLVED_APPLICABLE'), (False, 'RESOLVED_APPLICABLE'), (0, 'RESOLVED_APPLICABLE'), ([], 'RESOLVED_APPLICABLE'), ({}, 'RESOLVED_APPLICABLE'), ('null', 'RESOLVED_APPLICABLE'), ...]
+E       assert [('', 'RESOLV...ICABLE'), ...] == []
+E         
+E         Left contains 26 more items, first extra item: ('', 'RESOLVED_APPLICABLE')
+```
+
+`[unknown_fact]` is the one wrong-*reason* item. Every record was already unresolved, refused
+`TARGET_CLASSIFICATION_UNKNOWN`, so it passed the first assertion. It then failed on the new
+code's absence, because the authority gate must come before the target check:
+
+```
+E       AttributeError: module 'hayes_verify.demo1a_applicability_resolution' has no attribute 'EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED'
+```
+
+**CR-02, the wrong answer, verbatim.** The item is
+`test_an_unrecognised_rule_shape_refuses_rather_than_guessing[extra_keys_unless_and_match]`, the
+review's reproduction: the recognised `rule_kind` and `_SYN_WHEN`, plus
+`unless: {contains_customer_data: KNOWN_TRUE}` and `match: any`. The rule resolved with both
+extra keys dropped:
+
+```
+>       assert got["code"] == r.EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED
+E       AssertionError: assert 'RESOLVED_NOT_APPLICABLE' == 'EMS_NOT_APPL..._UNRECOGNISED'
+E         
+E         - EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED
+E         + RESOLVED_NOT_APPLICABLE
+```
+
+The other six extra-key variants failed on the same assertion with the same `+
+RESOLVED_NOT_APPLICABLE`: `extra_key_unless`, `extra_key_match_any`, `extra_key_negate`,
+`extra_key_empty_name`, `extra_key_null_valued` and `extra_key_when_v2`.
+
+**WR-01, the wrong answer, verbatim.** The item is
+`test_a_rule_naming_an_unknown_state_or_an_undeclared_field_is_unrecognised[when_unknown_state]`.
+The rule `{"production": "UNKNOWN"}` can never match, and under a `KNOWN_TRUE` target it resolved
+`APPLICABLE`:
+
+```
+>       assert got["applicability"] == r.APPLICABILITY_UNRESOLVED, got["code"]
+E       AssertionError: RESOLVED_APPLICABLE
+E       assert 'APPLICABLE' == 'APPLICABILITY_UNRESOLVED'
+```
+
+`when_empty_field_name`, `when_unstripped_field_name` and `when_undeclared_field` failed on the
+same assertion with `AssertionError: RESOLVED_NOT_APPLICABLE`. Each target supplied exactly the
+named key as `KNOWN_FALSE`.
+
+**WR-07, the wrong answer, verbatim.** The item is
+`test_an_unrecognised_classification_vocabulary_refuses[extra_flag]`, the review's
+`unknown_is_false_for: ["production"]`:
+
+```
+>       assert got["code"] == r.EMS_CLASSIFICATION_VOCABULARY_UNRECOGNISED
+E       AssertionError: assert 'RESOLVED_NOT_APPLICABLE' == 'EMS_CLASSIFI..._UNRECOGNISED'
+E         
+E         - EMS_CLASSIFICATION_VOCABULARY_UNRECOGNISED
+E         + RESOLVED_NOT_APPLICABLE
+```
+
+`fields_absent`, `fields_empty`, `fields_not_a_list`, `field_name_empty`, `field_name_unstripped`
+and `field_names_duplicated` failed the same way.
+
+**Correction to T-22-17.** T-22-17's Mitigation Plan cell in 22-02-PLAN.md says that rule
+recognition "admits exactly one mapping shape and refuses everything else". At HEAD `bc9ae13ff4`
+that was false, and it was still false at `67d61b89fc`, where this RED ran. The review's
+`unless`/`match` rule resolved `RESOLVED_NOT_APPLICABLE`, as quoted above under CR-02. That cell's
+enforcement claim is superseded by 22-06-PLAN.md's T-22-63 row. The enforcing checks are now the
+seven extra-key cases of `::test_an_unrecognised_rule_shape_refuses_rather_than_guessing` and
+`::test_the_rule_key_set_check_is_load_bearing`. 22-02-PLAN.md is not edited. This paragraph is
+the correction.
+
+**GREEN, after the module edit.** This is the same file with no `-k`, backgrounded:
+`155 passed in 124.27s (0:02:04)`, which is the 134 at plan start plus the 21 new items. The
+code-index check printed `(16, 16, 11, 12, 13, True, True)` and `EXIT=0`. Committed at
+`e9494265aa`.
+
+## 22-06 Task 2 -- seven legs and the provenance guard
+
+**RED runs (2026-09-18), against the committed module at `e9494265aa`.** Thirteen scratch pytest
+plugins were generated into the session scratchpad, never into the repository. Each one rebinds a
+single module attribute at load time, following the 22-05 Task 2 precedent. No committed file was
+edited to observe them, and no hand-revert was needed. Each stub plugin rebinds
+`applicability_refusal` to an input-ignoring function that always returns the real module's answer
+for its leg's input. Each neutralise plugin rebinds the leg's predicate to always pass. The
+provenance plugin rebinds `RECOGNISED_NOT_APPLICABLE_AUTHORITY_KIND` to
+`NOT_APPLICABLE_AUTHORITY_V1`, which has no `HAYES_HYPOTHETICAL_` prefix.
+
+```
+PYTHONPATH=<scratchpad> ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+    -p <plugin> tests/test_demo1a_applicability_resolution.py -k <leg>
+```
+
+| Leg | Plugin (mode) | Summary line, verbatim |
+|-----|---------------|------------------------|
+| `test_the_not_applicable_authority_recognition_check_is_load_bearing` | `g6_stub_authority` (stub) | `1 failed, 161 deselected in 0.22s` |
+| `test_the_not_applicable_authority_recognition_check_is_load_bearing` | `g6_neutral_authority` (neutralise) | `1 failed, 161 deselected in 0.22s` |
+| `test_the_rule_key_set_check_is_load_bearing` | `g6_stub_rulekeys` (stub) | `1 failed, 161 deselected in 0.49s` |
+| `test_the_rule_key_set_check_is_load_bearing` | `g6_neutral_rulekeys` (neutralise) | `1 failed, 161 deselected in 0.26s` |
+| `test_the_known_state_check_on_a_rule_is_load_bearing` | `g6_stub_knownstate` (stub) | `1 failed, 161 deselected in 0.22s` |
+| `test_the_known_state_check_on_a_rule_is_load_bearing` | `g6_neutral_knownstate` (neutralise) | `1 failed, 161 deselected in 0.22s` |
+| `test_the_declared_field_check_is_load_bearing` | `g6_stub_declared` (stub) | `1 failed, 161 deselected in 0.23s` |
+| `test_the_declared_field_check_is_load_bearing` | `g6_neutral_declared` (neutralise) | `1 failed, 161 deselected in 0.23s` |
+| `test_the_classification_vocabulary_key_set_check_is_load_bearing` | `g6_stub_vocabkeys` (stub) | `1 failed, 161 deselected in 0.50s` |
+| `test_the_classification_vocabulary_key_set_check_is_load_bearing` | `g6_neutral_vocabkeys` (neutralise) | `1 failed, 161 deselected in 0.39s` |
+| `test_the_classification_fields_check_is_load_bearing` | `g6_stub_fields` (stub) | `1 failed, 161 deselected in 0.21s` |
+| `test_the_classification_fields_check_is_load_bearing` | `g6_neutral_fields` (neutralise) | `1 failed, 161 deselected in 0.21s` |
+| `test_the_recognised_kinds_are_labelled_hypothetical_and_absent_from_the_pinned_document` | `g6_provenance_unprefixed` (rebind) | `1 failed, 161 deselected in 0.22s` |
+
+Thirteen runs, thirteen failures. Every run's own `EXIT=1` was recorded beside its output.
+
+**One failing assertion per mode, verbatim.** Stub mode, the fields leg. The stub passes the real
+half, and the neutralised half then sees the same constant:
+
+```
+>       assert neutralised == r.EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED
+E       AssertionError: assert 'EMS_CLASSIFI..._UNRECOGNISED' == 'EMS_NOT_APPL..._UNRECOGNISED'
+E         
+E         - EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED
+E         + EMS_CLASSIFICATION_VOCABULARY_UNRECOGNISED
+```
+
+Neutralise mode, the authority leg. The real half already gives the wrong answer, and the `""`
+authority resolves:
+
+```
+>       assert real == r.EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED
+E       AssertionError: assert None == 'EMS_NOT_APPLICABLE_AUTHORITY_UNRECOGNISED'
+```
+
+The provenance rebind:
+
+```
+>           assert kind.startswith("HAYES_HYPOTHETICAL_"), kind
+E           AssertionError: NOT_APPLICABLE_AUTHORITY_V1
+```
+
+The other ten failed at the analogous assertion. Each stub reached the neutralised half and failed
+there, as in `assert 'EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED' is None` for the rule-key-set
+stub. Each neutralisation failed on its real half, as in `assert None ==
+'EMS_NOT_APPLICABLE_RULE_SHAPE_UNRECOGNISED'` for the declared-field neutralisation. Without any
+plugin, the seven new legs and the existing load-bearing legs pass together:
+`23 passed, 139 deselected in 19.75s` (`-k "load_bearing or labelled_hypothetical"`).

@@ -710,3 +710,39 @@ the planted read):
     E       AssertionError: assert [] == ['planted_bot...validator.py']
     E       AssertionError: []
     E       assert 0 == 2
+
+## 23-07 Task 1 -- the record skeleton and its shape checks
+
+Observed 2026-09-19. The test file was written before
+`23-CHECKPOINT-PROFILE-REVIEW.md` existed; every one of its seven items reads the record, so
+every one fails. Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_profile_checkpoint_record.py
+
+The runner's own final summary line:
+
+    7 failed in 0.43s
+
+The seven failing ids, in the runner's own order:
+
+    FAILED tests/test_demo1a_profile_checkpoint_record.py::test_the_checkpoint_record_names_the_seven_pinned_items_exactly_once_in_order
+    FAILED tests/test_demo1a_profile_checkpoint_record.py::test_every_item_has_exactly_one_developer_ruling_section
+    FAILED tests/test_demo1a_profile_checkpoint_record.py::test_every_ruling_section_is_unruled_or_carries_verbatim_provenance
+    FAILED tests/test_demo1a_profile_checkpoint_record.py::test_the_record_shape_check_fires_on_a_ruling_without_provenance
+    FAILED tests/test_demo1a_profile_checkpoint_record.py::test_the_record_shape_check_accepts_a_fully_ruled_variant
+    FAILED tests/test_demo1a_profile_checkpoint_record.py::test_the_consumption_gate_reads_exactly_the_unruled_items_as_not_yet_ruled
+    FAILED tests/test_demo1a_profile_checkpoint_record.py::test_the_gate_parser_and_the_record_parser_agree_on_every_item
+
+One failing assertion verbatim, from the first item:
+
+    E       FileNotFoundError: [Errno 2] No such file or directory: 'C:\temp\standars\hayes-verify\.planning\phases\23-supported-control-profile-its-approval-gate\23-CHECKPOINT-PROFILE-REVIEW.md'
+
+After the skeleton was written, the same command with
+`tests/test_demo1a_phase23_governance.py` reads `17 passed in 0.26s` (7 + 10), and the plan's
+second verify prints, over the committed skeleton:
+
+    (7, ['RULING_SECTION_NOT_YET_RULED'], [], 'PROFILE_NOT_APPROVED')
+    EXIT=0
+
+No selection exists in the skeleton: the executor wrote none.

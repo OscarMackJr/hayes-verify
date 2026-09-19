@@ -389,3 +389,60 @@ Plugin leg failure, verbatim (exactly item 15):
 
     E       AssertionError: assert [] == ['no row for ... condition 2']
     E         Right contains one more item: 'no row for EMS-CTRL-001 condition 2'
+
+## 23-04 Task 1 -- the Phase 21 gaps reproduced, then the composed gate
+
+2026-09-19. `test_an_all_reject_ruling_record_passes_the_phase_21_gate`,
+`test_a_profile_pinned_to_another_ems_commit_passes_the_phase_21_gate`,
+`test_a_fully_approving_ruling_passes_the_phase_23_gate`,
+`test_an_all_reject_ruling_record_is_refused_by_the_phase_23_gate`,
+`test_a_non_approving_option_on_any_ruled_item_is_refused` (seven items),
+`test_the_option_check_is_load_bearing`, `test_a_profile_pinned_to_another_ems_commit_is_refused`,
+`test_the_pin_check_is_load_bearing`, `test_a_profile_citing_another_ruling_record_path_is_refused`,
+`test_the_record_path_check_is_load_bearing`,
+`test_the_ruled_option_parser_reads_exactly_the_verbatim_selection`,
+`test_a_fixture_marked_profile_is_refused_by_the_phase_23_gate`.
+
+Every record and profile is SYNTHETIC, built in memory and committed only into a throwaway
+repository under `tmp_path` through `_throwaway_git`. D23-16 is revised in 23-04-PLAN.md as an
+orchestrator decision (decision 2), an agent decision and not a developer ruling.
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_profile_approval_gate.py
+
+Plugin runs add `-s -p <plugin> -k <leg test>` with `PYTHONPATH=<scratchpad>`; the stub plugin
+reads `P2304_LEG`.
+
+| Run | Install line | Summary line | Pre-registered |
+|-----|--------------|--------------|----------------|
+| Step 1: the two reproduction items only, importing nothing from the new module | (none) | `2 passed in 2.32s` | `2 passed` |
+| Step 2: module-level import of the absent module added, with items 3-12 | (none) | `1 error in 0.28s` | `1 error` |
+| GREEN (module written) | (none) | `18 passed in 17.01s` | `18 passed` |
+| `p2304_gate_stub.py`, `P2304_LEG=option`, `-k test_the_option_check_is_load_bearing` | `[p23-04] installed approved_profile_refusal stub (input-ignoring, always PROFILE_RULED_OPTION_NOT_APPROVING)` | `1 failed, 17 deselected in 0.50s` | `1 failed, 17 deselected` |
+| `p2304_option_neutral.py`, same `-k` | `[p23-04] installed _option_approving neutral (accepts every label)` | `1 failed, 17 deselected in 1.43s` | `1 failed, 17 deselected` |
+| `p2304_gate_stub.py`, `P2304_LEG=pin`, `-k test_the_pin_check_is_load_bearing` | `[p23-04] installed approved_profile_refusal stub (input-ignoring, always PROFILE_EMS_PIN_NOT_CONFIRMED)` | `1 failed, 17 deselected in 0.69s` | `1 failed, 17 deselected` |
+| `p2304_pin_neutral.py`, same `-k` | `[p23-04] installed _pin_confirmed neutral (accepts every pin)` | `1 failed, 17 deselected in 0.76s` | `1 failed, 17 deselected` |
+| `p2304_gate_stub.py`, `P2304_LEG=path`, `-k test_the_record_path_check_is_load_bearing` | `[p23-04] installed approved_profile_refusal stub (input-ignoring, always PROFILE_RULING_RECORD_NOT_PHASE_TWENTY_THREE)` | `1 failed, 17 deselected in 0.51s` | `1 failed, 17 deselected` |
+| `p2304_path_neutral.py`, same `-k` | `[p23-04] installed _record_path_is_phase_twenty_three neutral (accepts every path)` | `1 failed, 17 deselected in 0.79s` | `1 failed, 17 deselected` |
+| Task verify: the gate, boundary and Phase 20 governance files (backgrounded) | (none) | `33 passed in 18.92s` | `33 passed` |
+
+Step 2's collection error, verbatim:
+
+    E   ImportError: cannot import name 'demo1a_profile_approval_gate' from 'hayes_verify' (C:\temp\standars\hayes-verify\src\hayes_verify\__init__.py)
+
+Label-only difference, disclosed: the plan names the error `ModuleNotFoundError`. A
+`from hayes_verify import <module>` of an absent submodule raises `ImportError: cannot import
+name`; the count (`1 error`) and the cause (the module absent, `test -e` printed `EXIT=1` before
+the module was written) are identical.
+
+One verbatim failing assertion per leg (the stub keeps the real answer, so the neutralised
+second assertion fails; the neutral changes the real answer, so the first assertion fails):
+
+    E       AssertionError: assert 'PROFILE_RULED_OPTION_NOT_APPROVING' is None
+    E       AssertionError: assert None == 'PROFILE_RULED_OPTION_NOT_APPROVING'
+    E       AssertionError: assert 'PROFILE_EMS_PIN_NOT_CONFIRMED' is None
+    E       AssertionError: assert None == 'PROFILE_EMS_PIN_NOT_CONFIRMED'
+    E       AssertionError: assert 'PROFILE_RULING_RECORD_NOT_PHASE_TWENTY_THREE' is None
+    E       AssertionError: assert None == 'PROFILE_RULING_RECORD_NOT_PHASE_TWENTY_THREE'

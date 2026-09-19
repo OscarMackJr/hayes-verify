@@ -1,0 +1,316 @@
+"""PROFILE-02: the Phase 23 approval gate. Only a profile the developer's recorded selections
+approve, verbatim, is consumable.
+
+**What the Phase 21 gate leaves open.** The Phase 21 gate's `profile_consumption_refusal` proves
+that *a* ruling was recorded, in recorded history, at the cited commit. It never reads what
+the ruling says (accepted row T-21-18) and it never checks the EMS pin. An all-"Reject" record, or
+a profile pinned to another EMS commit, passes it. `tests/test_demo1a_profile_approval_gate.py`
+reproduces both gaps against the unchanged Phase 21 gate.
+
+**What this module adds (T-21-18 closed, T-21-98 strengthened).** `approved_profile_refusal` calls
+the Phase 21 gate first and returns its code unchanged. It then refuses, first match wins, in
+`APPROVAL_GATE_REFUSAL_CODES` order: a pin other than the confirmed EMS pin; a ruling record other
+than the Phase 23 record; any of the seven profile-content items whose verbatim selected option is
+not a pinned approving option, or which is unruled. It never interprets ruling prose: it matches
+pinned verbatim labels only, and a free-text `Other` approves nothing.
+
+**D23-16 as revised in 23-04-PLAN.md (orchestrator decision 2; an agent decision, not a developer
+ruling).** D23-16 as written bound only the membership item. The revision binds every checkpoint
+item whose content lands in the profile, all seven of `RULING_ITEM_IDS`. It strengthens the gate
+and removes nothing from it. An "approving" option means only "a profile may be built from this
+content"; it is not a recommendation, and every option is the developer's to choose.
+
+**D23-17.** The Phase 21 schema, defs and gate are C2-approved and byte-unchanged. This module
+composes the gate; every new refusal code lives here.
+
+**The ruling-record grammar (pinned in 23-04-PLAN.md).**
+- Item section: a line `## <Id> \\u2014 <title>` (an em dash), running to the next line that
+  begins `## `. A missing section, or an id whose heading appears more than once, reads unruled.
+- Question: exactly one line in the section, outside the ruling body, beginning
+  `**Question as asked:** `.
+- Ruling body: after the line matching the Phase 21 `RULING_SECTION_HEADING_PATTERN`, to the next
+  heading of any level. The selection is the one line matching `_SELECTION_PATTERN`; zero or
+  several such lines, more than one ruling heading in the section, or the `NOT YET RULED`
+  sentinel in the body, read unruled.
+
+**Git access.** Only through the Phase 21 gate's `blob_at_commit` and
+`hayes_verify.demo1a_git_reader.read_blob_bytes`. No path string this module builds is passed to
+git.
+
+Reproduction (never an unbound interpreter, T-1-28):
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \\
+        tests/test_demo1a_profile_approval_gate.py
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from typing import Final
+
+from hayes_verify import demo1a_applicability_resolution as resolution
+from hayes_verify import demo1a_git_reader as reader
+from hayes_verify import demo1a_profile_consumption_gate as phase21_gate
+
+PHASE_TWENTY_THREE_RULING_RECORD_PATH: Final[str] = (
+    ".planning/phases/23-supported-control-profile-its-approval-gate/"
+    "23-CHECKPOINT-PROFILE-REVIEW.md"
+)
+APPROVED_PROFILE_PATH: Final[str] = "docs/demo1a/DEMO_1A_APPROVED_SUPPORTED_CONTROL_PROFILE.json"
+PROFILE_ID: Final[str] = "PROFILE-demo1a-supported-controls"
+HAYES_PROFILE_LOCAL_VERSION: Final[str] = "1.0.0"
+
+# The seven checkpoint items, in the order plan 23-07 asks them (23-04-PLAN.md's table, verbatim).
+RULING_ITEM_IDS: Final[tuple[str, ...]] = ("O6", "M1", "M2", "V1", "E1", "F1", "B1")
+RULING_ITEM_TITLES: Final[dict[str, str]] = {
+    "O6": "Condition 6 ownership by the Phase 27 target gate",
+    "M1": "Membership rule kind",
+    "M2": "Non-empty membership rule and candidate set",
+    "V1": "control_version and profile_version fill",
+    "E1": "Evidence-source class vocabulary",
+    "F1": "when_authority_absent and human_review_triggers",
+    "B1": "Collector and evaluator binding ids",
+}
+OFFERED_OPTIONS: Final[dict[str, tuple[str, ...]]] = {
+    "O6": ("Accept: Phase 27 owns it", "Reject: it excludes"),
+    "M1": ("A non-empty rule", "R0: empty", "R4: empty"),
+    "M2": ("R1: 21 controls", "R2: 17 controls", "R2P: 15 controls", "R3: 66 controls"),
+    "V1": ("Hayes-local 1.0.0", "No profile until EMS"),
+    "E1": ("Approve", "Reject", "Amend"),
+    "F1": ("Approve", "Reject", "Amend"),
+    "B1": ("Approve", "Reject", "Amend"),
+}
+APPROVING_OPTIONS: Final[dict[str, frozenset[str]]] = {
+    "O6": frozenset({"Accept: Phase 27 owns it"}),
+    "M1": frozenset({"A non-empty rule"}),
+    "M2": frozenset(OFFERED_OPTIONS["M2"]),
+    "V1": frozenset({"Hayes-local 1.0.0"}),
+    "E1": frozenset({"Approve"}),
+    "F1": frozenset({"Approve"}),
+    "B1": frozenset({"Approve"}),
+}
+# Selections under which no rule admits a control (condition 6 is NOT_DEMONSTRATED for all 80).
+EMPTY_CANDIDATE_OPTIONS: Final[dict[str, frozenset[str]]] = {
+    "O6": frozenset({"Reject: it excludes"}),
+    "M1": frozenset({"R0: empty", "R4: empty"}),
+}
+# The selected rule is the M2 label's text before the colon.
+RULE_BY_M2_OPTION: Final[dict[str, str]] = {
+    label: label.split(":", 1)[0] for label in OFFERED_OPTIONS["M2"]
+}
+
+PROFILE_DOCUMENT_ABSENT: Final[str] = "PROFILE_DOCUMENT_ABSENT"
+PROFILE_DOCUMENT_UNREADABLE: Final[str] = "PROFILE_DOCUMENT_UNREADABLE"
+PROFILE_EMS_PIN_NOT_CONFIRMED: Final[str] = "PROFILE_EMS_PIN_NOT_CONFIRMED"
+PROFILE_RULING_RECORD_NOT_PHASE_TWENTY_THREE: Final[str] = (
+    "PROFILE_RULING_RECORD_NOT_PHASE_TWENTY_THREE"
+)
+PROFILE_RULED_OPTION_NOT_APPROVING: Final[str] = "PROFILE_RULED_OPTION_NOT_APPROVING"
+PROFILE_CONTROLS_DIGEST_NOT_AS_RULED: Final[str] = "PROFILE_CONTROLS_DIGEST_NOT_AS_RULED"
+PROFILE_VERSION_FILL_NOT_AS_RULED: Final[str] = "PROFILE_VERSION_FILL_NOT_AS_RULED"
+PROFILE_SOURCE_CLASSES_NOT_AS_RULED: Final[str] = "PROFILE_SOURCE_CLASSES_NOT_AS_RULED"
+
+# First match wins. The two document codes are reachable only through `load_approved_profile`;
+# `approved_profile_refusal` returns any Phase 21 code before all of these.
+APPROVAL_GATE_REFUSAL_CODES: Final[tuple[str, ...]] = (
+    PROFILE_DOCUMENT_ABSENT,
+    PROFILE_DOCUMENT_UNREADABLE,
+    PROFILE_EMS_PIN_NOT_CONFIRMED,
+    PROFILE_RULING_RECORD_NOT_PHASE_TWENTY_THREE,
+    PROFILE_RULED_OPTION_NOT_APPROVING,
+    PROFILE_CONTROLS_DIGEST_NOT_AS_RULED,
+    PROFILE_VERSION_FILL_NOT_AS_RULED,
+    PROFILE_SOURCE_CLASSES_NOT_AS_RULED,
+)
+
+_ITEM_HEADING_RE: Final[re.Pattern[str]] = re.compile(
+    "^## (" + "|".join(re.escape(item) for item in RULING_ITEM_IDS) + ") \u2014 .+$"
+)
+_SECTION_END_PREFIX: Final[str] = "## "
+_QUESTION_PREFIX: Final[str] = "**Question as asked:** "
+_SELECTION_PATTERN: Final[str] = r'^\*\*Option selected \(verbatim\):\*\* "(.*)"$'
+_SELECTION_RE: Final[re.Pattern[str]] = re.compile(_SELECTION_PATTERN)
+_RULING_HEADING_RE: Final[re.Pattern[str]] = re.compile(
+    phase21_gate.RULING_SECTION_HEADING_PATTERN
+)
+_ANY_HEADING_RE: Final[re.Pattern[str]] = re.compile(r"^#{1,6} ")
+
+
+class ProfileApprovalPreconditionError(ValueError):
+    """A caller argument the projection cannot honour: a rule outside R1, R2, R2P and R3, a rule
+    with no member, or a record that is not a candidate record (D23-09: never padded)."""
+
+
+class ProfileApprovalRefusedError(ValueError):
+    """Raised when the Phase 23 gate refuses a profile; carries `code` and `detail`."""
+
+    def __init__(self, code: str, *, detail: str) -> None:
+        super().__init__(f"{code}: {detail}")
+        self.code = code
+        self.detail = detail
+
+
+# ---------------------------------------------------------------------------------------------
+# The record parser (pure)
+# ---------------------------------------------------------------------------------------------
+
+
+def _lines(text: str) -> list[str]:
+    return text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+
+
+def _item_sections(text: str) -> dict[str, list[str] | None]:
+    """Each item's section lines (after its heading, up to the next `## ` line), or `None` when
+    its heading is absent or appears more than once."""
+    lines = _lines(text)
+    starts: dict[str, list[int]] = {item: [] for item in RULING_ITEM_IDS}
+    for index, line in enumerate(lines):
+        match = _ITEM_HEADING_RE.match(line)
+        if match:
+            starts[match.group(1)].append(index)
+    sections: dict[str, list[str] | None] = {}
+    for item in RULING_ITEM_IDS:
+        if len(starts[item]) != 1:
+            sections[item] = None
+            continue
+        start = starts[item][0]
+        end = next(
+            (
+                index
+                for index in range(start + 1, len(lines))
+                if lines[index].startswith(_SECTION_END_PREFIX)
+            ),
+            len(lines),
+        )
+        sections[item] = lines[start + 1 : end]
+    return sections
+
+
+def _ruling_spans(section: list[str]) -> list[tuple[int, int]]:
+    """`(heading, end)` for each ruling heading in `section`: the body is `heading + 1 .. end`."""
+    spans: list[tuple[int, int]] = []
+    for index, line in enumerate(section):
+        if _RULING_HEADING_RE.match(line):
+            end = next(
+                (
+                    later
+                    for later in range(index + 1, len(section))
+                    if _ANY_HEADING_RE.match(section[later])
+                ),
+                len(section),
+            )
+            spans.append((index, end))
+    return spans
+
+
+def _selection(section: list[str] | None) -> str | None:
+    if section is None:
+        return None
+    spans = _ruling_spans(section)
+    if len(spans) != 1:
+        return None
+    heading, end = spans[0]
+    body = section[heading + 1 : end]
+    if any(phase21_gate.NOT_YET_RULED_SENTINEL in line for line in body):
+        return None
+    matches = [match for line in body if (match := _SELECTION_RE.match(line))]
+    if len(matches) != 1:
+        return None
+    return matches[0].group(1)
+
+
+def ruled_options(text: str) -> dict[str, str | None]:
+    """Each item's verbatim selected label, or `None` when the item reads unruled."""
+    sections = _item_sections(text)
+    return {item: _selection(sections[item]) for item in RULING_ITEM_IDS}
+
+
+def question_as_asked(text: str, item: str) -> str | None:
+    """The text after `**Question as asked:** ` on the one such line in `item`'s section outside
+    its ruling bodies, or `None` when there is not exactly one."""
+    section = _item_sections(text).get(item)
+    if section is None:
+        return None
+    inside = {
+        index for heading, end in _ruling_spans(section) for index in range(heading, end)
+    }
+    questions = [
+        line
+        for index, line in enumerate(section)
+        if index not in inside and line.startswith(_QUESTION_PREFIX)
+    ]
+    if len(questions) != 1:
+        return None
+    return questions[0][len(_QUESTION_PREFIX) :]
+
+
+# ---------------------------------------------------------------------------------------------
+# The predicates, each looked up at call time so a rebinding is observed (override 30)
+# ---------------------------------------------------------------------------------------------
+
+
+def _pin_confirmed(profile: dict) -> bool:
+    return profile["ems_pin"]["ems_commit"] == resolution.CONFIRMED_EMS_PIN
+
+
+def _record_path_is_phase_twenty_three(profile: dict) -> bool:
+    return profile["approval"]["ruling_record"]["path"] == PHASE_TWENTY_THREE_RULING_RECORD_PATH
+
+
+def _option_approving(item: str, label: str | None) -> bool:
+    return label is not None and label in APPROVING_OPTIONS[item]
+
+
+def _ruling_record_text(profile: dict, *, repository_root: Path) -> str:
+    """The cited record's text at the cited commit; `""` (every item unruled) when it cannot be
+    read, which the Phase 21 gate has already excluded."""
+    record = profile["approval"]["ruling_record"]
+    blob = phase21_gate.blob_at_commit(
+        record["commit"], record["path"], repository_root=repository_root
+    )
+    if blob is None:
+        return ""
+    try:
+        return reader.read_blob_bytes(blob, repository_root=repository_root).decode("utf-8")
+    except UnicodeDecodeError:
+        return ""
+
+
+# ---------------------------------------------------------------------------------------------
+# The gate
+# ---------------------------------------------------------------------------------------------
+
+
+def approved_profile_refusal(
+    profile: dict, *, repository_root: Path, reachable_from: str
+) -> str | None:
+    """The refusal code for `profile`, or `None` when the Phase 23 gate consumes it.
+
+    The Phase 21 gate runs first and its code is returned unchanged. `reachable_from` is required
+    and keyword-only, with no default, for the reason it is on the Phase 21 gate."""
+    refusal = phase21_gate.profile_consumption_refusal(
+        profile, repository_root=repository_root, reachable_from=reachable_from
+    )
+    if refusal is not None:
+        return refusal
+    if not _pin_confirmed(profile):
+        return PROFILE_EMS_PIN_NOT_CONFIRMED
+    if not _record_path_is_phase_twenty_three(profile):
+        return PROFILE_RULING_RECORD_NOT_PHASE_TWENTY_THREE
+    text = _ruling_record_text(profile, repository_root=repository_root)
+    options = ruled_options(text)
+    if not all(_option_approving(item, options[item]) for item in RULING_ITEM_IDS):
+        return PROFILE_RULED_OPTION_NOT_APPROVING
+    return None
+
+
+def require_approved_profile(profile: dict, *, repository_root: Path, reachable_from: str) -> dict:
+    """`profile` unchanged when `approved_profile_refusal` consumes it; otherwise raise
+    `ProfileApprovalRefusedError` carrying the exact code."""
+    refusal = approved_profile_refusal(
+        profile, repository_root=repository_root, reachable_from=reachable_from
+    )
+    if refusal is not None:
+        profile_id = profile.get("profile_id") if isinstance(profile, dict) else None
+        raise ProfileApprovalRefusedError(refusal, detail=f"profile_id={profile_id!r}")
+    return profile

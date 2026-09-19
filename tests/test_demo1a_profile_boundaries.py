@@ -44,7 +44,10 @@ _MODULE_DIR: Final[Path] = REPO_ROOT / "src" / "hayes_verify"
 _PHASE_TWENTY_ONE_GATE: Final[str] = "demo1a_profile_consumption_gate.py"
 
 # Every Phase 23 module. Plans 23-04 and 23-06 each add their own module here.
-_PHASE_TWENTY_THREE_MODULES: Final[tuple[str, ...]] = ("demo1a_profile_conditions.py",)
+_PHASE_TWENTY_THREE_MODULES: Final[tuple[str, ...]] = (
+    "demo1a_profile_approval_gate.py",
+    "demo1a_profile_conditions.py",
+)
 
 # The module that derives the condition map (D23-06).
 _DERIVATION_MODULE: Final[str] = "demo1a_profile_conditions.py"
@@ -55,6 +58,13 @@ _DERIVATION_MODULE: Final[str] = "demo1a_profile_conditions.py"
 # and `_demo0_or_working_tree_reads` proves those evaluators, pure helpers and constants are the
 # only DEMO-0 names it touches, so the second reader is imported and never called.
 _SANCTIONED_SUBPROCESS_READERS_BY_MODULE: Final[dict[str, frozenset[str]]] = {
+    # The approval gate calls `demo1a_git_reader` through the Phase 21 gate. It reaches
+    # `demo0_git_reader` only through its import of the conditions module (23-04 Task 2), which
+    # imports DEMO-0's matrix module for its pure evaluators; that second reader is imported and
+    # never called.
+    "demo1a_profile_approval_gate.py": frozenset(
+        {"hayes_verify.demo1a_git_reader", "hayes_verify.demo0_git_reader"}
+    ),
     "demo1a_profile_conditions.py": frozenset(
         {"hayes_verify.demo1a_git_reader", "hayes_verify.demo0_git_reader"}
     ),

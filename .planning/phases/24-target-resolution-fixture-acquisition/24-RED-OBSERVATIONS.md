@@ -85,3 +85,32 @@ selected) read:
 
     4 passed, 21 deselected in 0.41s
 
+## 24-01 Task 3 -- TARGET-02's byte-unchanged named check, the load-bearing leg
+
+Date: 2026-09-20. Executor: gsd-executor for plan 24-01, HEAD `a485bfc019` before the task.
+
+`tests/test_demo1a_target_allowlist_pins.py` was written with `_git_diff_quiet` deliberately
+returning the literal `0` unconditionally (never invoking git at all), so that
+`test_the_byte_unchanged_pin_fires_on_a_planted_revision` -- the load-bearing leg -- would observe
+a real failure before the real helper existed.
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_target_allowlist_pins.py -k "fires_on_a_planted_revision"
+
+The runner's own summary line:
+
+    1 failed, 2 deselected in 0.41s
+
+The failing assertion, verbatim:
+
+    >       assert _git_diff_quiet(parent, (target,)) != 0
+    E       AssertionError: assert 0 != 0
+    E        +  where 0 = _git_diff_quiet('38beee339f871e3a4d01f4ff5bece93e495cbb93', ('src/hayes_verify/demo0_git_reader.py',))
+
+After `_git_diff_quiet` was replaced with the real, hardened `subprocess.run` implementation, the
+full file read:
+
+    3 passed in 0.54s
+

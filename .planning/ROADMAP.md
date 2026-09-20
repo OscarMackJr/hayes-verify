@@ -1301,7 +1301,32 @@ the evidence-source classes to acquire)
      refused.
   5. A named test proves the credential sweep covers every new fixture directory and that recorded
      fixtures contain no credential or token material.
-**Plans**: TBD
+**Plans**: 8 plans (24-01..24-08), waves 1-5. D24-05's dedicated guard plan is wave 1 (24-01 and 24-02 in parallel), so every inherited guard covers this phase's own paths before any Phase 24 module exists in wave 2.
+
+Plans:
+**Wave 1** *(D24-05: the guard wave -- no Phase 24 module exists yet)*
+
+- [ ] 24-01-PLAN.md -- The widened ancestry walk, the thirteen-path Phase 24 declared set, and TARGET-02's byte-unchanged pin (wave 1)
+- [ ] 24-02-PLAN.md -- The profile-consumer sweep widened (VER-23-01), the boundary sweeps' module scope declared (SEC-23-01), and the Phase 24 document sweep (wave 1)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 24-03-PLAN.md -- The read-only target resolver: fixture registry, five-code refusal chain, positive path (wave 2)
+- [ ] 24-04-PLAN.md -- The demo1a platform evidence provider seam, its recorded fixtures, and both no-network proofs (wave 2)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 24-05-PLAN.md -- The four target-identity failure modes driven and load-bearing, and TARGET-02's structural half (wave 3)
+- [ ] 24-06-PLAN.md -- The repository evidence provider: read at the contracted SHA, digests recomputed not trusted (wave 3)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [ ] 24-07-PLAN.md -- acquire_repository_evidence: the pure orchestrator, the seven-code chain, D24-06's two-class scope (wave 4)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+
+- [ ] 24-08-PLAN.md -- Every acquisition code driven and load-bearing, and ACQUIRE-04's credential-sweep coverage (wave 5)
+
 
 ### Phase 25: Deterministic Collectors & Evaluators
 **Goal**: Collectors and evaluators run deterministically over the approved profile's controls,
@@ -1396,7 +1421,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 21. Contracts & the Contracts Review Gate | v4.0 | 11/11 | Complete | 2026-09-17 |
 | 22. EMS Classification & Applicability Resolution | v4.0 | 12/12 | Complete | 2026-09-19 |
 | 23. Supported-Control Profile & Its Approval Gate | v4.0 | 13/13 | Complete | 2026-09-20 |
-| 24. Target Resolution & Fixture Acquisition | v4.0 | 0/TBD | Not started | - |
+| 24. Target Resolution & Fixture Acquisition | v4.0 | 0/8 | Planned | - |
 | 25. Deterministic Collectors & Evaluators | v4.0 | 0/TBD | Not started | - |
 | 26. Assessment Package & Orchestration Entry Point | v4.0 | 0/TBD | Not started | - |
 | 27. Certification & the Closing Review Gate | v4.0 | 0/TBD | Not started | - |

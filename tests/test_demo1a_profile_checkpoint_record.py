@@ -13,6 +13,17 @@ inferred or relayed it. Authenticity is what the human checkpoint itself is for 
 Section Human checkpoints); this module only proves the record's *shape* is honest about which
 items have been ruled on and which have not.
 
+**Two checks did not hold across the ruling, and were repaired by plan 23-08 before its Task 1.**
+`23-07-PLAN.md:27` claims every check here holds before and after the ruling. Two did not, and
+the defect was in this file, never in the record: `_ruled_variant`'s `unrule` argument *skipped*
+an item rather than writing the unruled sentinel into it, so on a ruled record it left that item
+**ruled**; and `test_the_gate_parser_and_the_record_parser_agree_on_every_item` asserted the
+branch constant `PROFILE_NOT_APPROVED` instead of deriving the branch from the record it had just
+parsed. Both now read the committed record and derive what they expect from it
+(`_selected_options`, `_branch_from_record`). The record was not touched: a record whose content
+does not suit a test is reported, never corrected (CLAUDE.md Section Never re-open a
+genuinely-performed checkpoint).
+
 **This module never writes the record or the packet.** Every tampered or fully-ruled variant
 below is built in memory from the committed text and discarded.
 
@@ -48,15 +59,19 @@ PACKET_PATH: Final[Path] = _PHASE_DIR / "23-REVIEW-PACKET.md"
 
 # The synthetic label used by every in-memory fully-ruled variant. It is not a label any
 # checkpoint item offers, so no text this module builds can be mistaken for a real ruling by a
-# reader or by a text search over this repository.
+# reader or by a text search over this repository. The branch-reachability legs below need real
+# option labels; they take them from `gate.APPROVING_OPTIONS` and `gate.EMPTY_CANDIDATE_OPTIONS`
+# at run time, so this file's own source still spells no offered label.
 SYNTHETIC_OPTION: Final[str] = "SYNTHETIC-OPTION"
 
 _ITEM_HEADING_RE: Final[re.Pattern[str]] = re.compile(r"^## (\S+) — ", re.MULTILINE)
 _RULING_HEADING_RE: Final[re.Pattern[str]] = re.compile(r"^#{2,4} Developer Ruling[ \t]*$")
 _ANY_HEADING_RE: Final[re.Pattern[str]] = re.compile(r"^#{1,6} ")
 
+# Carries a capture group so the same pattern serves the format check (`.search`, presence only)
+# and this module's own verbatim reading of the label (`.findall`, used by `_selected_options`).
 _OPTION_LINE_RE: Final[re.Pattern[str]] = re.compile(
-    r'^\*\*Option selected \(verbatim\):\*\* ".+"$', re.MULTILINE
+    r'^\*\*Option selected \(verbatim\):\*\* "(.+)"$', re.MULTILINE
 )
 _NOTES_LINE_RE: Final[re.Pattern[str]] = re.compile(
     r'^\*\*Free-text notes \(verbatim\):\*\* ("(?:[^"]*)"|none)$', re.MULTILINE
@@ -128,6 +143,48 @@ def _unruled_item_ids(text: str) -> tuple[str, ...]:
     )
 
 
+def _selected_options(text: str) -> dict[str, str | None]:
+    """Pure: each pinned item's verbatim selected label, read from `_ruling_sections` alone.
+
+    Never calls `gate.ruled_options`: this is the independent second reading that item 7's
+    agreement check compares against. `None` for an item whose body is exactly
+    `NOT_YET_RULED_SENTINEL`, whose section is missing, or which carries other than exactly one
+    quoted selection line.
+    """
+    sections = _ruling_sections(text)
+    selected: dict[str, str | None] = {}
+    for item_id in gate.RULING_ITEM_IDS:
+        body = sections.get(item_id)
+        if body is None or body.strip() == NOT_YET_RULED_SENTINEL:
+            selected[item_id] = None
+            continue
+        found = _OPTION_LINE_RE.findall(body)
+        selected[item_id] = found[0] if len(found) == 1 else None
+    return selected
+
+
+def _branch_from_record(text: str) -> str:
+    """Pure: this module's own mechanical derivation of the branch, from `_selected_options` and
+    the pins `gate.EMPTY_CANDIDATE_OPTIONS` and `gate.APPROVING_OPTIONS`.
+
+    Exists so that item 7 expects *what the record says*, rather than a branch constant typed into
+    this file. A pinned constant asserts the record's contents instead of the two parsers'
+    agreement, and stops being true the moment the record is ruled -- which is exactly what
+    happened to the `PROFILE_NOT_APPROVED` this replaces. Nothing here rules on anything: it reads
+    a committed record and applies pinned sets to it.
+    """
+    selected = _selected_options(text)
+    for item_id, empty_options in gate.EMPTY_CANDIDATE_OPTIONS.items():
+        if selected[item_id] in empty_options:
+            return gate.CANDIDATE_EMPTY
+    approving = all(
+        selected[item_id] in gate.APPROVING_OPTIONS[item_id] for item_id in gate.RULING_ITEM_IDS
+    )
+    if approving and not ruling_record_problems(text):
+        return gate.PROFILE_APPROVED
+    return gate.PROFILE_NOT_APPROVED
+
+
 def _ruling_body_problems(item_id: str, body: str) -> list[str]:
     """Pure: the shape problems in one already-ruled body. Never called on a body that is exactly
     `NOT_YET_RULED_SENTINEL`: that is the correct unruled state, not a problem. Whether the
@@ -160,11 +217,18 @@ def _record_shape_problems(text: str) -> list[str]:
     return problems
 
 
-def _synthetic_ruling_body(*, provenance_date: str = "2026-01-01") -> str:
-    """An in-memory, clearly-synthetic post-ruling body in the pinned format."""
+def _synthetic_ruling_body(
+    *, option: str = SYNTHETIC_OPTION, provenance_date: str = "2026-01-01"
+) -> str:
+    """An in-memory, clearly-synthetic post-ruling body in the pinned format.
+
+    `option` defaults to `SYNTHETIC_OPTION`. The branch-reachability legs pass a real label taken
+    from the gate's own pinned sets at run time; the result never leaves this process and is never
+    written to any file.
+    """
     return "\n".join(
         [
-            f'**Option selected (verbatim):** "{SYNTHETIC_OPTION}"',
+            f'**Option selected (verbatim):** "{option}"',
             "**Free-text notes (verbatim):** none",
             (
                 "**Provenance:** Asked by the orchestrator's own AskUserQuestion in the main "
@@ -174,14 +238,28 @@ def _synthetic_ruling_body(*, provenance_date: str = "2026-01-01") -> str:
     )
 
 
-def _ruled_variant(text: str, *, unrule: frozenset[str] = frozenset()) -> str:
-    """An in-memory copy of the committed record with every item's `NOT YET RULED` body replaced
-    by `_synthetic_ruling_body()`, except the items named in `unrule`.
+def _ruled_variant(
+    text: str,
+    *,
+    unrule: frozenset[str] = frozenset(),
+    options: dict[str, str] | None = None,
+) -> str:
+    """An in-memory copy of the committed record with every item's ruling body **rewritten**: to
+    `NOT_YET_RULED_SENTINEL` for the items named in `unrule`, and otherwise to
+    `_synthetic_ruling_body(option=...)` -- `options[item_id]` where given, `SYNTHETIC_OPTION`
+    elsewhere.
+
+    `unrule` writes the sentinel; it does not skip the item. Skipping was the original defect:
+    against the unruled skeleton, leaving an item untouched happened to leave it unruled, so the
+    two readings coincided by accident of the record's state. Against the ruled record the same
+    skip leaves the item **ruled**, and `_unruled_item_ids` then reports nothing. Writing the
+    sentinel makes the variant say what its name says whatever the record holds.
 
     Derived from the committed record rather than rebuilt from the pins, so it exercises the
     record as actually written -- its headings, its ordering and its section boundaries -- and
     never leaves this process.
     """
+    labels = dict(options or {})
     normalised = text.replace("\r\n", "\n").replace("\r", "\n")
     lines = normalised.split("\n")
 
@@ -194,8 +272,6 @@ def _ruled_variant(text: str, *, unrule: frozenset[str] = frozenset()) -> str:
     out: list[str] = list(lines)
     for position in reversed(range(len(item_starts))):
         item_id, start = item_starts[position]
-        if item_id in unrule:
-            continue
         end = item_starts[position + 1][1] if position + 1 < len(item_starts) else len(lines)
         ruling_start = next(
             (
@@ -215,7 +291,12 @@ def _ruled_variant(text: str, *, unrule: frozenset[str] = frozenset()) -> str:
             ),
             end,
         )
-        out[ruling_start + 1 : ruling_end] = ["", _synthetic_ruling_body(), ""]
+        body = (
+            NOT_YET_RULED_SENTINEL
+            if item_id in unrule
+            else _synthetic_ruling_body(option=labels.get(item_id, SYNTHETIC_OPTION))
+        )
+        out[ruling_start + 1 : ruling_end] = ["", body, ""]
     return "\n".join(out)
 
 
@@ -304,8 +385,12 @@ def test_the_record_shape_check_accepts_a_fully_ruled_variant() -> None:
 def test_the_consumption_gate_reads_exactly_the_unruled_items_as_not_yet_ruled() -> None:
     """The Phase 21 parser's `RULING_SECTION_NOT_YET_RULED` results, over the committed record,
     name exactly the items `_unruled_item_ids` -- an independent reading that never calls
-    `ruling_record_problems` -- also finds unruled. Holds with all seven unruled today and,
-    proven in-memory below, with none unruled and with exactly one."""
+    `ruling_record_problems` -- also finds unruled.
+
+    The expectation is derived from the record, so the check holds whatever the record's state:
+    it held with all seven unruled, and holds today with all seven ruled and both readings empty.
+    The in-memory legs below prove it is not vacuous, exercising none unruled and exactly one.
+    """
     text = _read_record()
     problems = ruling_record_problems(text)
     unruled = _unruled_item_ids(text)
@@ -330,25 +415,48 @@ def test_the_consumption_gate_reads_exactly_the_unruled_items_as_not_yet_ruled()
 
 
 def test_the_gate_parser_and_the_record_parser_agree_on_every_item() -> None:
-    """For every item, `gate.ruled_options`'s `None` coincides with this module's
-    `NOT YET RULED` body reading -- two parsers, written independently, over the same text. On
-    the committed skeleton both read all seven unruled; on the synthetic ruled copy both read
-    all seven ruled, and the gate reports the synthetic label verbatim."""
+    """For every item, `gate.ruled_options`'s label and `None` coincide with this module's own
+    `_selected_options` reading -- two parsers, written independently, over the same text -- and
+    `gate.profile_branch` equals `_branch_from_record`, this module's own derivation from the
+    same record.
+
+    No branch constant is asserted here. The branch expected is the one the committed record
+    derives; the four in-memory legs below prove the derivation reaches all three branches, so a
+    derivation that always answered the record's own branch would fail.
+    """
     text = _read_record()
     options = gate.ruled_options(text)
+    mine = _selected_options(text)
     sections = _ruling_sections(text)
     assert set(options) == set(gate.RULING_ITEM_IDS)
     for item_id in gate.RULING_ITEM_IDS:
         unruled_here = sections.get(item_id, "").strip() == NOT_YET_RULED_SENTINEL
         assert (options[item_id] is None) is unruled_here, item_id
+        assert options[item_id] == mine[item_id], item_id
 
-    assert gate.profile_branch(text) == gate.PROFILE_NOT_APPROVED
+    assert gate.profile_branch(text) == _branch_from_record(text)
 
     ruled = _ruled_variant(text)
     ruled_options = gate.ruled_options(ruled)
     for item_id in gate.RULING_ITEM_IDS:
         assert ruled_options[item_id] == SYNTHETIC_OPTION, item_id
         assert _ruling_sections(ruled)[item_id].strip() != NOT_YET_RULED_SENTINEL, item_id
+
+    # Non-vacuity: all three branches are reachable, and the two derivations agree on each. The
+    # labels come from the gate's pinned sets at run time; none is spelled in this file, and no
+    # variant is written anywhere.
+    approving = {item_id: min(gate.APPROVING_OPTIONS[item_id]) for item_id in gate.RULING_ITEM_IDS}
+    empty_o6 = min(gate.EMPTY_CANDIDATE_OPTIONS["O6"])
+    reached = {
+        gate.PROFILE_NOT_APPROVED: [ruled, _ruled_variant(text, unrule=frozenset(options))],
+        gate.PROFILE_APPROVED: [_ruled_variant(text, options=approving)],
+        gate.CANDIDATE_EMPTY: [_ruled_variant(text, options=approving | {"O6": empty_o6})],
+    }
+    for branch, variants in reached.items():
+        for variant in variants:
+            assert _branch_from_record(variant) == branch, branch
+            assert gate.profile_branch(variant) == branch, branch
+    assert len(reached) == 3
 
 
 # ---------------------------------------------------------------------------------------------

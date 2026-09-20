@@ -200,12 +200,13 @@ def test_every_shipped_demo1a_module_is_reached_by_the_scanner() -> None:
     """IN-05, T-1-28: the shipped `src/hayes_verify/demo1a_*.py` modules carry a reproduction
     command in their own docstrings, and until this test existed no gate in this tree was scoped to
     reach them. Measured, not assumed: the count of scanned `demo1a_*.py` module entries is exactly
-    11 (plan 21-01 added `demo1a_contracts.py`, plan 21-02 added
+    12 (plan 21-01 added `demo1a_contracts.py`, plan 21-02 added
     `demo1a_profile_consumption_gate.py`, plan 21-06 added `demo1a_checkpoint_ancestry.py`, plan
     22-01 added `demo1a_applicability_resolution.py`, plan 23-01 added
     `demo1a_profile_conditions.py`, plan 23-04 added `demo1a_profile_approval_gate.py`, plan
-    23-06 added `demo1a_profile_ancestry.py`; the pin stays at equality), so a glob that
-    silently widened or narrowed would be caught here rather than only by eye."""
+    23-06 added `demo1a_profile_ancestry.py`, plan 24-03 added `demo1a_target_resolution.py`; the
+    pin stays at equality), so a glob that silently widened or narrowed would be caught here rather
+    than only by eye."""
     reached = {path.name for path in _scanned_paths()}
     expected_modules = {
         "demo1a_git_reader.py",
@@ -219,6 +220,7 @@ def test_every_shipped_demo1a_module_is_reached_by_the_scanner() -> None:
         "demo1a_profile_conditions.py",
         "demo1a_profile_approval_gate.py",
         "demo1a_profile_ancestry.py",
+        "demo1a_target_resolution.py",
     }
     missing = sorted(expected_modules - reached)
     assert missing == [], f"shipped demo1a modules not reached by the scanner: {missing}"
@@ -228,7 +230,7 @@ def test_every_shipped_demo1a_module_is_reached_by_the_scanner() -> None:
         for path in _scanned_paths()
         if path.suffix == ".py" and path.parent.name == "hayes_verify"
     ]
-    assert len(module_paths) == 11, sorted(p.name for p in module_paths)
+    assert len(module_paths) == 12, sorted(p.name for p in module_paths)
 
 
 def test_the_excluded_research_document_offends_only_on_its_pinned_lines() -> None:

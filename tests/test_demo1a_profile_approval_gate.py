@@ -77,12 +77,17 @@ _APPROVING_SELECTIONS: Final[dict[str, str]] = {
     "B1": "Approve",
 }
 _EM_DASH: Final[str] = "\u2014"
-_PROVENANCE: Final[str] = (
-    "**Provenance:** SYNTHETIC -- built in memory by tests/test_demo1a_profile_approval_gate.py;"
-    " not a developer ruling."
-)
 _ELSEWHERE_PIN: Final[str] = "1" * 40
 _APPROVED_ON: Final[str] = "2026-09-19"
+# The SYNTHETIC provenance line carries the word `on` followed by `_APPROVED_ON`, so a SYNTHETIC
+# record's date and a SYNTHETIC profile's `approved_on` agree by construction and every case
+# built here still reaches the refusal it reached before plan 23-11 bound the date. The SYNTHETIC
+# marker and the "not a developer ruling" clause are unchanged: this is not a developer ruling
+# and no test in this file reads one except the two legs that run against this repository.
+_PROVENANCE: Final[str] = (
+    "**Provenance:** SYNTHETIC -- built in memory on " + _APPROVED_ON + " by"
+    " tests/test_demo1a_profile_approval_gate.py; not a developer ruling."
+)
 _SYNTHETIC_CLASS: Final[str] = "EMS_REPOSITORY_EVIDENCE"
 # The module's real ruling-commit pin, captured at import time, before any test can rebind it.
 # `_consumable_case` rebinds `gate.PROFILE_RULING_RECORD_COMMIT` to each SYNTHETIC deployment's own
@@ -661,15 +666,21 @@ def test_the_source_class_check_is_load_bearing(
 def test_the_refusal_precedence_is_first_match_wins(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """T-23-38: the declared nine in order; a profile wrong in two ways reports the earlier
-    code, and any Phase 21 code comes before every Phase 23 code."""
+    """T-23-38: the declared eleven in order; a profile wrong in two ways reports the earlier
+    code, and any Phase 21 code comes before every Phase 23 code.
+
+    The literal tuple below is deliberately literal: it is the human-readable statement of the
+    order, written out so a reader sees it without running anything, and it must never become a
+    tautology over whatever the module happens to declare."""
     assert gate.APPROVAL_GATE_REFUSAL_CODES == (
         "PROFILE_DOCUMENT_ABSENT",
         "PROFILE_DOCUMENT_UNREADABLE",
         "PROFILE_EMS_PIN_NOT_CONFIRMED",
         "PROFILE_RULING_RECORD_NOT_PHASE_TWENTY_THREE",
         "PROFILE_RULING_RECORD_NOT_THE_RULED_COMMIT",
+        "PROFILE_ID_NOT_AS_RULED",
         "PROFILE_RULED_OPTION_NOT_APPROVING",
+        "PROFILE_APPROVED_ON_NOT_AS_RULED",
         "PROFILE_CONTROLS_DIGEST_NOT_AS_RULED",
         "PROFILE_VERSION_FILL_NOT_AS_RULED",
         "PROFILE_SOURCE_CLASSES_NOT_AS_RULED",
@@ -803,7 +814,7 @@ def test_every_declared_capability_control_names_a_gate_that_exists() -> None:
             if not (hasattr(gate, control) and name in defined)
         ]
 
-    assert len(gate.CAPABILITY_CONTROL_GATES) == 12
+    assert len(gate.CAPABILITY_CONTROL_GATES) == 14
     assert _missing(gate.CAPABILITY_CONTROL_GATES) == []
     planted = (("ruled_options", "test_a_planted_gate_that_does_not_exist_in_this_file"),)
     assert _missing(planted) == list(planted)
@@ -1210,5 +1221,180 @@ def test_the_ruling_commit_check_is_load_bearing(monkeypatch: pytest.MonkeyPatch
     )
     assert (
         gate.approved_profile_refusal(later, repository_root=REPO_ROOT, reachable_from=head)
+        is None
+    )
+
+
+# ---------------------------------------------------------------------------------------------
+# 23-11 Task 1, WR-01: the profile's own identity, and the governance date it claims
+#
+# Like the two 23-09 items above, the legs over the real committed profile run against THIS
+# repository rather than a SYNTHETIC deployment: only here are the module's real `PROFILE_ID` and
+# the developer's real ruling record both in play. The three malformed-provenance legs are
+# SYNTHETIC, committed into throwaway repositories under `tmp_path`, because the developer's own
+# record is read and never edited (override 39; CLAUDE.md section Human checkpoints).
+# ---------------------------------------------------------------------------------------------
+
+_PROFILE_ID_CODE: Final[str] = "PROFILE_ID_NOT_AS_RULED"
+_APPROVED_ON_CODE: Final[str] = "PROFILE_APPROVED_ON_NOT_AS_RULED"
+
+# Alternatives to the ruled id, each matching the profile schema's own `profile_id` pattern, so
+# the Phase 21 schema check passes and the refusal under test is genuinely the one reached.
+_OTHER_PROFILE_IDS: Final[tuple[str, ...]] = (
+    "PROFILE-not-the-ruled-one",
+    "PROFILE-demo1a-supported-control",
+    "PROFILE-demo1a-supported-controls-2",
+)
+# Dates the record does not carry: one long before the ruling commit, and the two days either
+# side of the ruled date.
+_OTHER_APPROVAL_DATES: Final[tuple[str, ...]] = ("1999-01-01", "2026-09-18", "2026-09-20")
+# One SYNTHETIC provenance line carrying two dates at the word boundary after `on`.
+_TWO_DATED_PROVENANCE: Final[str] = (
+    "**Provenance:** SYNTHETIC -- built in memory on " + _APPROVED_ON + " and again on 2020-01-01"
+    " by tests/test_demo1a_profile_approval_gate.py; not a developer ruling."
+)
+
+
+def _with_profile_id(profile: dict, profile_id: str) -> dict:
+    """A deep copy of `profile` carrying `profile_id`."""
+    return _altered(profile, lambda document: document.update({"profile_id": profile_id}))
+
+
+def _with_approved_on(profile: dict, approved_on: str) -> dict:
+    """A deep copy of `profile` whose `approval.approved_on` is `approved_on`."""
+    return _altered(
+        profile, lambda document: document["approval"].update({"approved_on": approved_on})
+    )
+
+
+def _case_over_record(
+    tmp_path: Path, text: str, *, monkeypatch: pytest.MonkeyPatch, name: str
+) -> tuple[dict, Path, str]:
+    """A committed SYNTHETIC deployment over `text` exactly as given, and a profile citing it.
+
+    `_consumable_case` builds the record itself; these legs need a record edited after it is
+    built, so they commit the text they were handed and rebind the module's pin the same way."""
+    repo, commit = _committed_record_repo(
+        tmp_path, text, record_path=_PHASE_TWENTY_THREE_RECORD_PATH, name=name
+    )
+    profile = _synthetic_profile(
+        commit,
+        ems_commit=resolution.CONFIRMED_EMS_PIN,
+        record_path=_PHASE_TWENTY_THREE_RECORD_PATH,
+    )
+    monkeypatch.setattr(gate, "PROFILE_RULING_RECORD_COMMIT", commit, raising=True)
+    return profile, repo, commit
+
+
+def test_a_profile_id_other_than_the_ruled_one_is_refused() -> None:
+    """WR-01, T-23-92: `PROFILE_ID` was declared in the module and referenced only by the
+    projection, never by a predicate the gate calls, so two documents carrying different ids and
+    the same ruled controls were both consumable. The unaltered committed profile still passes;
+    each schema-valid copy carrying another id passes the Phase 21 gate and is refused
+    `PROFILE_ID_NOT_AS_RULED` here."""
+    profile = _committed_profile()
+    head = reader.resolve_head_commit(repository_root=REPO_ROOT)
+    assert profile["profile_id"] == gate.PROFILE_ID
+    assert (
+        gate.approved_profile_refusal(profile, repository_root=REPO_ROOT, reachable_from=head)
+        is None
+    )
+    for other in _OTHER_PROFILE_IDS:
+        document = _with_profile_id(profile, other)
+        assert document["profile_id"] != gate.PROFILE_ID, other
+        assert (
+            phase21_gate.profile_consumption_refusal(
+                document, repository_root=REPO_ROOT, reachable_from=head
+            )
+            is None
+        ), other
+        assert (
+            gate.approved_profile_refusal(
+                document, repository_root=REPO_ROOT, reachable_from=head
+            )
+            == gate.PROFILE_ID_NOT_AS_RULED
+            == _PROFILE_ID_CODE
+        ), other
+
+
+def test_the_profile_id_check_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Override 30 (T-23-92): the real refusal first, then `_profile_id_as_ruled` neutralised in
+    the real module, after which the same call is consumed."""
+    head = reader.resolve_head_commit(repository_root=REPO_ROOT)
+    document = _with_profile_id(_committed_profile(), _OTHER_PROFILE_IDS[0])
+    assert (
+        gate.approved_profile_refusal(document, repository_root=REPO_ROOT, reachable_from=head)
+        == _PROFILE_ID_CODE
+    )
+    monkeypatch.setattr(gate, "_profile_id_as_ruled", lambda *_args: True, raising=True)
+    assert (
+        gate.approved_profile_refusal(document, repository_root=REPO_ROOT, reachable_from=head)
+        is None
+    )
+
+
+def test_an_approved_on_other_than_the_record_date_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """WR-01, T-23-93 and T-23-94: `approval.approved_on` was free text within the schema's date
+    shape, including a date before the ruling commit. It is now the date M2's own provenance line
+    carries in the record at the pinned commit.
+
+    The committed profile's date and the record's agree already, so the unaltered profile still
+    passes; each of three other dates is refused `PROFILE_APPROVED_ON_NOT_AS_RULED`. Three
+    SYNTHETIC records then exercise the reader's refusal-rather-than-default discipline: an M2
+    item with no provenance line, one with two, and one whose line carries two dates. In each the
+    reader returns `None` and the gate refuses -- no date is supplied from outside the record."""
+    profile = _committed_profile()
+    head = reader.resolve_head_commit(repository_root=REPO_ROOT)
+    record_text = gate._ruling_record_text(profile, repository_root=REPO_ROOT)
+    assert gate.approved_on_from_record(record_text) == profile["approval"]["approved_on"]
+    assert (
+        gate.approved_profile_refusal(profile, repository_root=REPO_ROOT, reachable_from=head)
+        is None
+    )
+    for other in _OTHER_APPROVAL_DATES:
+        document = _with_approved_on(profile, other)
+        assert (
+            phase21_gate.profile_consumption_refusal(
+                document, repository_root=REPO_ROOT, reachable_from=head
+            )
+            is None
+        ), other
+        assert (
+            gate.approved_profile_refusal(
+                document, repository_root=REPO_ROOT, reachable_from=head
+            )
+            == gate.PROFILE_APPROVED_ON_NOT_AS_RULED
+            == _APPROVED_ON_CODE
+        ), other
+
+    good = _synthetic_record(_APPROVING_SELECTIONS, m2_digests=_synthetic_digests())
+    assert gate.approved_on_from_record(good) == _APPROVED_ON
+    for name, replacement in (
+        ("no_provenance", ""),
+        ("two_provenance", _PROVENANCE + "\n" + _PROVENANCE),
+        ("two_dates", _TWO_DATED_PROVENANCE),
+    ):
+        text = _edit_section(good, "M2", _PROVENANCE, replacement)
+        assert gate.approved_on_from_record(text) is None, name
+        synthetic, repo, commit = _case_over_record(
+            tmp_path, text, monkeypatch=monkeypatch, name=name
+        )
+        assert _refusal(synthetic, repo, commit) == _APPROVED_ON_CODE, name
+
+
+def test_the_approved_on_check_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Override 30 (T-23-93): the real refusal first, then `_approved_on_as_ruled` neutralised in
+    the real module, after which the same call is consumed."""
+    head = reader.resolve_head_commit(repository_root=REPO_ROOT)
+    document = _with_approved_on(_committed_profile(), _OTHER_APPROVAL_DATES[0])
+    assert (
+        gate.approved_profile_refusal(document, repository_root=REPO_ROOT, reachable_from=head)
+        == _APPROVED_ON_CODE
+    )
+    monkeypatch.setattr(gate, "_approved_on_as_ruled", lambda *_args: True, raising=True)
+    assert (
+        gate.approved_profile_refusal(document, repository_root=REPO_ROOT, reachable_from=head)
         is None
     )

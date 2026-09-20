@@ -1317,3 +1317,164 @@ quietly excluding one control. That is the fail-closed direction and it is unrea
 data -- `_with_owner` gives every non-DEMONSTRATED cell an owner, and the committed records
 regenerate byte-identical -- but it is a behaviour change a reader should not have to discover
 from the diff.
+
+## 23-11 Task 1 -- the profile's identity and its approval date, bound
+
+**Date:** 2026-09-20. **Plan:** 23-11, gap closure for `23-REVIEW.md` WR-01. **HEAD at the run:**
+`c687fadf403f38f596c0172746dda596753c2f5f`.
+
+Four items were appended to `tests/test_demo1a_profile_approval_gate.py` before
+`PROFILE_ID_NOT_AS_RULED`, `PROFILE_APPROVED_ON_NOT_AS_RULED`, `approved_on_from_record`,
+`_profile_id_as_ruled` or `_approved_on_as_ruled` existed anywhere in
+`src/hayes_verify/demo1a_profile_approval_gate.py`:
+`test_a_profile_id_other_than_the_ruled_one_is_refused`,
+`test_the_profile_id_check_is_load_bearing`,
+`test_an_approved_on_other_than_the_record_date_is_refused` and
+`test_the_approved_on_check_is_load_bearing`. The first, second and fourth run against THIS
+repository and its real committed profile; the third does too for its date legs, and uses three
+SYNTHETIC records in throwaway repositories under `tmp_path` for the malformed-provenance legs.
+The developer's own record is read and never edited (override 39).
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_profile_approval_gate.py
+
+The runner's own summary line:
+
+    4 failed, 42 passed in 49.35s
+
+Forty-six collected; the forty-two pre-existing items are untouched by this RED.
+
+### The record's own date, measured before anything was written (override 13)
+
+The action required this measurement first, through the gate's own `_ruling_record_text` path at
+`PROFILE_RULING_RECORD_COMMIT`, and it was made before a line of the fix was written. The M2
+section's ruling body, exactly as the module's `_item_sections` and `_ruling_spans` return it
+(seven lines, indices 0-6):
+
+    0|
+    1|**Option selected (verbatim):** "R1: 21 controls"
+    2|
+    3|**Free-text notes (verbatim):** none
+    4|
+    5|**Provenance:** asked and answered on 2026-09-19 through the orchestrator's own AskUserQuestion call in the main session; not relayed through any subagent; recorded verbatim, with no paraphrase, normalisation or translation.
+    6|
+
+Lines in that body beginning `**Provenance:** `: **1**. Dates in that line at the word boundary
+after the word `on`: **`['2026-09-19']`**, exactly one.
+
+**The two parsers agree, so no decision was needed.** The concern the action names -- that a
+module-side reader built on `_ruling_spans` might see zero provenance lines where the test-side
+`_approved_on_from_record` sees one -- was measured and did not arise. The test-side reading
+(`_ruling_sections` plus `_PROVENANCE_LINE_RE`) and the module-side reading (`_item_sections`,
+`_ruling_spans` and the `**Provenance:** ` prefix) return the **same single line**, and the
+test-side `_approved_on_from_record` returned `2026-09-19` before the delegation was written.
+
+Measured beside it: the committed profile's `profile_id` is `PROFILE-demo1a-supported-controls`
+and the module's `PROFILE_ID` is the same string; the committed profile's `approval.approved_on`
+is `2026-09-19`; the record carries seven provenance lines in all, every one of them the identical
+text quoted above. The record's date and the profile's claim therefore already agreed, and this
+task is a tightening that leaves the committed profile passing -- confirmed after the fix, refusal
+`None`.
+
+The module reader uses the `**Provenance:** ` prefix rather than the test tree's
+`.*AskUserQuestion.*` pattern, deliberately: the SYNTHETIC records in the gate's test file carry a
+provenance line that is explicitly *not* a developer ruling and must never mention
+`AskUserQuestion`. Over the real record the two agree, which is what the measurement above shows.
+
+### The failing assertions, verbatim
+
+`::test_a_profile_id_other_than_the_ruled_one_is_refused` fails on the code's absence from the
+module:
+
+    >               == gate.PROFILE_ID_NOT_AS_RULED
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    E           AttributeError: module 'hayes_verify.demo1a_profile_approval_gate' has no attribute 'PROFILE_ID_NOT_AS_RULED'. Did you mean: 'PROFILE_NOT_APPROVED'?
+
+`::test_the_profile_id_check_is_load_bearing` fails one step further in, and its failure **is** the
+first half of WR-01 reproduced: the committed profile with another `profile_id` is consumed today.
+
+    >       assert (
+                gate.approved_profile_refusal(document, repository_root=REPO_ROOT, reachable_from=head)
+                == _PROFILE_ID_CODE
+            )
+    E       AssertionError: assert None == 'PROFILE_ID_NOT_AS_RULED'
+
+`::test_an_approved_on_other_than_the_record_date_is_refused` fails on the reader's absence:
+
+    >       assert gate.approved_on_from_record(record_text) == profile["approval"]["approved_on"]
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    E       AttributeError: module 'hayes_verify.demo1a_profile_approval_gate' has no attribute 'approved_on_from_record'
+
+`::test_the_approved_on_check_is_load_bearing` is the second half of WR-01 reproduced: a profile
+claiming `1999-01-01`, a date long before the ruling commit, is consumed today.
+
+    E       AssertionError: assert None == 'PROFILE_APPROVED_ON_NOT_AS_RULED'
+
+### Scratch plugins (override 30)
+
+Three runs, against the finished module, each loaded with `PYTHONPATH="$S"` and `-p <plugin>` and
+scoped to the leg under observation with `-k`. Every run prints its install line first.
+
+**One.** `p2311_entry_id.py` rebinds the entry point `::test_the_profile_id_check_is_load_bearing`
+exercises to an input-ignoring function returning the answer the real module gives:
+
+    [p23-11] installed input-ignoring approved_profile_refusal -> PROFILE_ID_NOT_AS_RULED
+    E       AssertionError: assert 'PROFILE_ID_NOT_AS_RULED' is None
+    1 failed, 45 deselected in 0.16s
+
+The leg's second assertion -- the one that observes the neutralised predicate change the module's
+own output -- can no longer be satisfied by a constant, which is what makes the first assertion
+non-vacuous.
+
+**Two.** `p2311_entry_date.py`, the same for `::test_the_approved_on_check_is_load_bearing`:
+
+    [p23-11] installed input-ignoring approved_profile_refusal -> PROFILE_APPROVED_ON_NOT_AS_RULED
+    1 failed, 45 deselected in 0.26s
+
+**Three.** `p2311_neutral.py` installs both predicates in their neutralised form before any test
+runs, so each leg fails on its FIRST assertion -- the check it is about is already gone:
+
+    [p23-11] installed neutralised _profile_id_as_ruled and _approved_on_as_ruled
+    E       AssertionError: assert None == 'PROFILE_ID_NOT_AS_RULED'
+    E       AssertionError: assert None == 'PROFILE_APPROVED_ON_NOT_AS_RULED'
+    2 failed, 44 deselected in 0.87s
+
+The two plugin families do not coincide here: the real answer is a refusal code and the
+neutralised answer is `None`, so both were run rather than one.
+
+### Green, and the figures measured with it
+
+    46 passed in 56.55s
+
+for `tests/test_demo1a_profile_approval_gate.py`, and
+
+    16 passed in 2.12s
+
+for `tests/test_demo1a_profile_checkpoint_record.py`, whose `_approved_on_from_record` is now a
+thin delegate to the module's `approved_on_from_record` and whose item count is unchanged. The
+DEMO-0 regression of override 36 reads
+
+    1133 passed in 1808.05s (0:30:08)
+
+and the line-length gate reads the carried `1 failed, 7 passed`, its `arrived:` naming only
+`src/hayes_verify/demo1a_reconciliation.py` (override 25).
+
+### One pre-registered figure reached a step earlier than the plan places it (override 13)
+
+`23-11-PLAN.md` Task 2 part B moves `::test_the_refusal_precedence_is_first_match_wins`'s literal
+tuple of code names from nine entries to eleven. That literal had to gain the two codes in **Task
+1**, not Task 2: Task 1 inserts both codes into `APPROVAL_GATE_REFUSAL_CODES`, so the first green
+run of Task 1 read, measured and not fitted,
+
+    1 failed, 45 passed in 53.50s
+
+with the one failure the literal tuple's own:
+
+    E         At index 5 diff: 'PROFILE_ID_NOT_AS_RULED' != 'PROFILE_RULED_OPTION_NOT_APPROVING'
+
+The literal was extended to the eleven the plan pre-registers, in their chain positions, and the
+run then read `46 passed`. It remains a literal -- it is the human-readable statement of the order
+and must not become a tautology -- and Task 2's requirement that it compare against the *derived*
+tuple is met there, when the derivation lands. Nothing was weakened: the same eleven names in the
+same order are what Task 2's plan text asks for.

@@ -827,13 +827,6 @@ def test_the_ruling_outcome_record_matches_the_mechanical_branch() -> None:
 # The item whose verbatim selection names the membership rule.
 _RULE_ITEM: Final[str] = "M2"
 
-# The date in a provenance line. 23-08-PLAN.md pins `on (<date>);` -- a semicolon immediately
-# after the date, the shape 23-07-PLAN.md's template proposed. The committed record's provenance
-# lines read `... on 2026-09-19 through the orchestrator's own AskUserQuestion call ...`, so the
-# pinned pattern matches nothing at all. Measurement wins (23-01-PLAN.md override 13): the date is
-# read at a word boundary, and the developer's record is not edited to suit a regular expression.
-_PROVENANCE_DATE_RE: Final[re.Pattern[str]] = re.compile(r"\bon ([0-9]{4}-[0-9]{2}-[0-9]{2})\b")
-
 PROFILE_ABSENT_ON_APPROVED: Final[str] = "PROFILE_ABSENT_ON_PROFILE_APPROVED"
 PROFILE_PRESENT_WITHOUT_APPROVAL: Final[str] = "PROFILE_PRESENT_WITHOUT_APPROVAL"
 PROFILE_NOT_STRICTLY_READABLE: Final[str] = "PROFILE_NOT_STRICTLY_READABLE"
@@ -843,19 +836,18 @@ PROFILE_DATE_NOT_IN_THE_RECORD: Final[str] = "PROFILE_DATE_NOT_IN_THE_RECORD"
 
 
 def _approved_on_from_record(text: str) -> str | None:
-    """The approval date, read from the date in the rule item's own provenance line in the record.
+    """The approval date, read from the rule item's own provenance line in the record.
 
-    `None` when that item has no single provenance line, or the line carries other than exactly
-    one date. Nothing is defaulted: an unreadable date is a reported problem, never today's date.
+    A thin delegate to the module's `approved_on_from_record` (plan 23-11, IN-01's neighbour in
+    WR-01): this file carried the only implementation until the gate itself needed the date to
+    bind `approval.approved_on`, and two parsers of the developer's record would be one too many.
+    The module's reader is built on the gate's own `_item_sections` and `_ruling_spans`, keeps the
+    same word-boundary date reading, and keeps the same refusal-rather-than-default discipline --
+    `None` when the rule item has no single provenance line or that line carries other than
+    exactly one date. Nothing is defaulted: an unreadable date is a reported problem, never
+    today's date.
     """
-    body = _ruling_sections(text).get(_RULE_ITEM)
-    if body is None:
-        return None
-    provenance = [line for line in body.splitlines() if _PROVENANCE_LINE_RE.match(line)]
-    if len(provenance) != 1:
-        return None
-    found = _PROVENANCE_DATE_RE.findall(provenance[0])
-    return found[0] if len(found) == 1 else None
+    return gate.approved_on_from_record(text)
 
 
 def _profile_on_disk_problems(root: Path, record_text: str, candidate: dict) -> list[str]:

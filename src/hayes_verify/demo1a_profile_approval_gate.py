@@ -11,12 +11,14 @@ reproduces both gaps against the unchanged Phase 21 gate.
 the Phase 21 gate first and returns its code unchanged. It then refuses, first match wins, in
 `APPROVAL_GATE_REFUSAL_CODES` order: a pin other than the confirmed EMS pin; a ruling record at a
 path other than the Phase 23 record's; a ruling record cited at any commit but
-`PROFILE_RULING_RECORD_COMMIT`; any of the seven profile-content items whose verbatim selected
-option is not a pinned approving option, or which is unruled; controls whose digest is not the
-digest the M2 question carried for the selected rule; a version other than the ruled Hayes-local
-`1.0.0`; root classes other than the ruled projection (the sorted classes the controls use, each in
-the six-token vocabulary). It never interprets ruling prose: it matches pinned verbatim labels and
-a pinned digest line only, and a free-text `Other` approves nothing.
+`PROFILE_RULING_RECORD_COMMIT`; a `profile_id` other than `PROFILE_ID`; any of the seven
+profile-content items whose verbatim selected option is not a pinned approving option, or which is
+unruled; an `approval.approved_on` other than the date the record's own M2 provenance line
+carries; controls whose digest is not the digest the M2 question carried for the selected rule; a
+version other than the ruled Hayes-local `1.0.0`; root classes other than the ruled projection (the
+sorted classes the controls use, each in the six-token vocabulary). It never interprets ruling
+prose: it matches pinned verbatim labels, a pinned digest line and one mechanically-read date only,
+and a free-text `Other` approves nothing.
 
 **The record's commit, pinned as well as its path (CR-01 of `23-REVIEW.md`; plan 23-09).** Until
 plan 23-09 the gate proved only that the cited record was at the Phase 23 record's **path**, and
@@ -30,6 +32,33 @@ deliberately not pinned as well: a commit id already determines the blob at a pa
 constant would add nothing against an actor who cannot rewrite history, and rewriting this
 repository's history is outside the threat model -- the accepted row T-23-84 of `23-09-PLAN.md`
 carries that rationale, and the commit pin fails closed under a rewrite rather than open.
+
+**The document's own identity and the date it claims (WR-01 of `23-REVIEW.md`; plan 23-11).**
+Until plan 23-11 the gate bound the controls, the classes, the versions, the pin, the record path
+and the record commit -- but not the profile's own **identity**, and not the governance date it
+claimed. `PROFILE_ID` was declared here and referenced only by `approved_profile_from_candidate`,
+never by a predicate the gate called, so two documents carrying different `profile_id` values and
+the same ruled controls were both consumable and a later phase keying on the id could be handed
+either; and `approval.approved_on` was free text within the schema's date shape, including a date
+before the ruling commit. `_profile_id_as_ruled` refuses any other identity
+`PROFILE_ID_NOT_AS_RULED`. `_approved_on_as_ruled` refuses any date but the one
+`approved_on_from_record` reads from M2's own provenance line in the record at the pinned commit,
+`PROFILE_APPROVED_ON_NOT_AS_RULED`; a date that cannot be read that way is a refusal and never a
+default, so no agent ever supplies, normalises or interprets the developer's date.
+
+**A stated limit: `load_approved_profile` reads the working tree.** D23-03 and D23-04 bind every
+other Phase 23 read to a committed object; this one does not. `load_approved_profile` reads
+`APPROVED_PROFILE_PATH` from the filesystem under `repository_root`, so in a dirty worktree the
+bytes it hands `require_approved_profile` need not be the bytes at any commit. This is recorded
+as a limit, not as a reassurance. What bounds it is that every field the gate cares about is
+pinned to something outside the document: the controls to the digest M2's question carries
+(`_digest_as_ruled`), the identity to `PROFILE_ID` (`_profile_id_as_ruled`), the date to the
+record's provenance line (`_approved_on_as_ruled`), the versions to the ruled Hayes-local fill
+(`_version_fill_as_ruled`) and the root classes to the projection of the controls'
+(`_source_classes_as_ruled`). An uncommitted edit to any of them is therefore refused rather than
+consumed. `::test_load_approved_profile_refuses_an_absent_or_non_strict_document` is the item
+that exercises the loader, over a `tmp_path` root with no repository; changing the loader to read
+a committed object would change what that item exercises, and is out of scope here.
 
 **Branch, projection and loader.** `profile_branch` derives `CANDIDATE_EMPTY`, `PROFILE_APPROVED`
 or `PROFILE_NOT_APPROVED` mechanically from a record's text. `approved_profile_from_candidate`
@@ -153,20 +182,32 @@ PROFILE_RULING_RECORD_NOT_PHASE_TWENTY_THREE: Final[str] = (
 PROFILE_RULING_RECORD_NOT_THE_RULED_COMMIT: Final[str] = (
     "PROFILE_RULING_RECORD_NOT_THE_RULED_COMMIT"
 )
+PROFILE_ID_NOT_AS_RULED: Final[str] = "PROFILE_ID_NOT_AS_RULED"
 PROFILE_RULED_OPTION_NOT_APPROVING: Final[str] = "PROFILE_RULED_OPTION_NOT_APPROVING"
+PROFILE_APPROVED_ON_NOT_AS_RULED: Final[str] = "PROFILE_APPROVED_ON_NOT_AS_RULED"
 PROFILE_CONTROLS_DIGEST_NOT_AS_RULED: Final[str] = "PROFILE_CONTROLS_DIGEST_NOT_AS_RULED"
 PROFILE_VERSION_FILL_NOT_AS_RULED: Final[str] = "PROFILE_VERSION_FILL_NOT_AS_RULED"
 PROFILE_SOURCE_CLASSES_NOT_AS_RULED: Final[str] = "PROFILE_SOURCE_CLASSES_NOT_AS_RULED"
 
 # First match wins. The two document codes are reachable only through `load_approved_profile`;
 # `approved_profile_refusal` returns any Phase 21 code before all of these.
+#
+# The two codes plan 23-11 adds sit where they do for a stated reason (WR-01). The identity code
+# comes immediately after `PROFILE_RULING_RECORD_NOT_THE_RULED_COMMIT`, because a document's own
+# identity is more fundamental than the content of the ruling it cites: which document this is
+# settles before what it claims. The date code comes immediately after
+# `PROFILE_RULED_OPTION_NOT_APPROVING`, because the date is read from the same record text the
+# option check has just proved approving, and reporting a date disagreement over a record whose
+# selections are not approving would name the lesser of the two faults.
 APPROVAL_GATE_REFUSAL_CODES: Final[tuple[str, ...]] = (
     PROFILE_DOCUMENT_ABSENT,
     PROFILE_DOCUMENT_UNREADABLE,
     PROFILE_EMS_PIN_NOT_CONFIRMED,
     PROFILE_RULING_RECORD_NOT_PHASE_TWENTY_THREE,
     PROFILE_RULING_RECORD_NOT_THE_RULED_COMMIT,
+    PROFILE_ID_NOT_AS_RULED,
     PROFILE_RULED_OPTION_NOT_APPROVING,
+    PROFILE_APPROVED_ON_NOT_AS_RULED,
     PROFILE_CONTROLS_DIGEST_NOT_AS_RULED,
     PROFILE_VERSION_FILL_NOT_AS_RULED,
     PROFILE_SOURCE_CLASSES_NOT_AS_RULED,
@@ -202,6 +243,8 @@ CAPABILITY_CONTROL_GATES: Final[tuple[tuple[str, str], ...]] = (
         "AUTHORITY_ABSENT_REASONS",
         "test_the_fallback_reasons_and_outcomes_are_derived_not_retyped",
     ),
+    ("PROFILE_ID", "test_the_profile_id_check_is_load_bearing"),
+    ("approved_on_from_record", "test_the_approved_on_check_is_load_bearing"),
 )
 
 # The authority-present reasons: the resolver's two resolving codes. For these the fallback does
@@ -247,6 +290,20 @@ _RULING_HEADING_RE: Final[re.Pattern[str]] = re.compile(
     phase21_gate.RULING_SECTION_HEADING_PATTERN
 )
 _ANY_HEADING_RE: Final[re.Pattern[str]] = re.compile(r"^#{1,6} ")
+
+# The provenance grammar the approval date is read through (plan 23-11).
+#
+# The item is `_DIGEST_ITEM`: M2 is the item whose verbatim selection names the membership rule
+# the profile is projected from, so its provenance line is the one that dates the ruling the
+# profile embodies. One name, derived, never a second literal.
+_PROVENANCE_ITEM: Final[str] = _DIGEST_ITEM
+_PROVENANCE_PREFIX: Final[str] = "**Provenance:** "
+# 23-08-PLAN.md pinned the date as `on (<date>);` -- a semicolon immediately after it. The
+# committed record reads `... asked and answered on 2026-09-19 through ...`, so that pattern
+# matches nothing at all. Measurement wins (23-01-PLAN.md override 13): the date is read at a
+# word boundary after the word `on`, and the developer's record is not reworded to suit a regular
+# expression. `23-RED-OBSERVATIONS.md`'s "Disclosed substitution" section records the same.
+_PROVENANCE_DATE_RE: Final[re.Pattern[str]] = re.compile(r"\bon ([0-9]{4}-[0-9]{2}-[0-9]{2})\b")
 
 
 class ProfileApprovalPreconditionError(ValueError):
@@ -374,6 +431,34 @@ def ruled_rule_digests(text: str) -> dict[str, str]:
     return {rule: digest for rule, digest in found if counts[rule] == 1}
 
 
+def approved_on_from_record(text: str) -> str | None:
+    """The approval date the ruling record itself carries, or `None`.
+
+    Pure. The date is the one `_PROVENANCE_DATE_RE` finds in the one line of `_PROVENANCE_ITEM`'s
+    ruling body beginning `_PROVENANCE_PREFIX`, read through this module's own `_item_sections`
+    and `_ruling_spans` -- the same walk every other reading of the record uses, so there is one
+    parser of the developer's record and not two.
+
+    `None` when that item's section is absent or duplicated, when it carries other than exactly
+    one ruling heading, when its ruling body carries other than exactly one provenance line, or
+    when that line carries other than exactly one date. Nothing is defaulted, normalised or
+    supplied from outside the record: an unreadable date is a refusal, never today's date."""
+    section = _item_sections(text).get(_PROVENANCE_ITEM)
+    if section is None:
+        return None
+    spans = _ruling_spans(section)
+    if len(spans) != 1:
+        return None
+    heading, end = spans[0]
+    provenance = [
+        line for line in section[heading + 1 : end] if line.startswith(_PROVENANCE_PREFIX)
+    ]
+    if len(provenance) != 1:
+        return None
+    found = _PROVENANCE_DATE_RE.findall(provenance[0])
+    return found[0] if len(found) == 1 else None
+
+
 # ---------------------------------------------------------------------------------------------
 # The predicates, each looked up at call time so a rebinding is observed (override 30)
 # ---------------------------------------------------------------------------------------------
@@ -396,8 +481,25 @@ def _record_commit_is_the_ruled_commit(profile: dict) -> bool:
     return profile["approval"]["ruling_record"]["commit"] == PROFILE_RULING_RECORD_COMMIT
 
 
+def _profile_id_as_ruled(profile: dict) -> bool:
+    """The document's own identity is the one the ruled profile carries.
+
+    `PROFILE_ID` is read through the module's own global at call time, so a rebinding of either
+    this predicate or the constant is observed (override 30)."""
+    return profile["profile_id"] == PROFILE_ID
+
+
 def _option_approving(item: str, label: str | None) -> bool:
     return label is not None and label in APPROVING_OPTIONS[item]
+
+
+def _approved_on_as_ruled(profile: dict, text: str) -> bool:
+    """The date the profile claims is the date the record's own M2 provenance line carries.
+
+    A record whose date cannot be read refuses: `approved_on_from_record` returning `None` is
+    never treated as "no opinion". The reader is resolved on the module at call time."""
+    ruled = approved_on_from_record(text)
+    return ruled is not None and profile["approval"]["approved_on"] == ruled
 
 
 def _digest_as_ruled(profile: dict, text: str) -> bool:
@@ -463,10 +565,14 @@ def approved_profile_refusal(
         return PROFILE_RULING_RECORD_NOT_PHASE_TWENTY_THREE
     if not _record_commit_is_the_ruled_commit(profile):
         return PROFILE_RULING_RECORD_NOT_THE_RULED_COMMIT
+    if not _profile_id_as_ruled(profile):
+        return PROFILE_ID_NOT_AS_RULED
     text = _ruling_record_text(profile, repository_root=repository_root)
     options = ruled_options(text)
     if not all(_option_approving(item, options[item]) for item in RULING_ITEM_IDS):
         return PROFILE_RULED_OPTION_NOT_APPROVING
+    if not _approved_on_as_ruled(profile, text):
+        return PROFILE_APPROVED_ON_NOT_AS_RULED
     if not _digest_as_ruled(profile, text):
         return PROFILE_CONTROLS_DIGEST_NOT_AS_RULED
     if not _version_fill_as_ruled(profile):

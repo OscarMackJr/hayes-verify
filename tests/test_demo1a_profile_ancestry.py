@@ -260,7 +260,7 @@ def test_every_declared_capability_control_names_a_gate_that_exists() -> None:
             if not (hasattr(ancestry, control) and name in defined)
         ]
 
-    assert len(ancestry.CAPABILITY_CONTROL_GATES) == 3
+    assert len(ancestry.CAPABILITY_CONTROL_GATES) == 4
     assert _missing(ancestry.CAPABILITY_CONTROL_GATES) == []
     planted = (
         (
@@ -517,6 +517,81 @@ def test_a_later_phase_source_path_outside_both_enumerated_shapes_is_reported_as
     assert ancestry.is_phase_twenty_four_to_twenty_seven_path(_NEW_DEMO1A_PATH)
     assert not ancestry.is_phase_twenty_four_to_twenty_seven_path(
         "src/hayes_verify/demo1a_profile_ancestry.py"
+    )
+
+
+# ---------------------------------------------------------------------------------------------
+# 24-01 Task 1, T-23-105 / AR-4, D24-05 guard item 1: the supplementary declared-path walk.
+# ---------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("shape", _ESCAPING_LATER_PHASE_SHAPES)
+def test_the_supplementary_walk_surfaces_a_declared_escaping_shape(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, shape: str
+) -> None:
+    """T-23-105 / AR-4: each of the six measured escaping shapes is dropped by the composed walk
+    alone -- the stated limit, preserved here as a measurement -- and surfaced by the union once
+    it is declared. Parametrized over all six members of `_ESCAPING_LATER_PHASE_SHAPES` so every
+    measured escaping shape is proven surfaced, not one."""
+    repo, commits = _history(tmp_path, before=(shape,), after=())
+
+    composed = phase21_ancestry.pre_ruling_phase_artifact_commits(
+        repository_root=repo,
+        base_commit=commits["base"],
+        ruling_commit=commits["ruling"],
+        head_commit=commits["head"],
+        pinned_paths=ancestry.PHASE_TWENTY_THROUGH_TWENTY_THREE_DEMO1A_PATHS,
+    )
+    assert composed == (), composed
+
+    monkeypatch.setattr(
+        ancestry,
+        "PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS",
+        frozenset({shape}),
+        raising=True,
+    )
+    assert _walk(repo, commits) == ({"commit": commits["before"], "paths": (shape,)},)
+
+
+def test_the_supplementary_walk_is_load_bearing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The union reads `declared_path_artifact_commits` at call time rather than having inlined
+    it: with the declared set rebound to surface a pre-ruling escaping-shape commit, the real
+    walker reports it; with `declared_path_artifact_commits` itself rebound to report nothing, the
+    same union over the same history reports nothing."""
+    shape = _ESCAPING_LATER_PHASE_SHAPES[0]
+    repo, commits = _history(tmp_path, before=(shape,), after=())
+    monkeypatch.setattr(
+        ancestry,
+        "PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS",
+        frozenset({shape}),
+        raising=True,
+    )
+    assert _walk(repo, commits) == ({"commit": commits["before"], "paths": (shape,)},)
+
+    monkeypatch.setattr(
+        ancestry, "declared_path_artifact_commits", lambda **_kwargs: (), raising=True
+    )
+    assert _walk(repo, commits) == ()
+
+
+def test_the_union_preserves_the_composed_findings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A pre-ruling commit adding both a Phase 24 planning path (found by the composed half) and
+    a declared escaping shape (found only by the supplementary walk): the single finding names
+    both paths, sorted, so the union widens without dropping."""
+    shape = _ESCAPING_LATER_PHASE_SHAPES[0]
+    repo, commits = _history(tmp_path, before=(_PHASE_TWENTY_FOUR_PATH, shape), after=())
+    monkeypatch.setattr(
+        ancestry,
+        "PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS",
+        frozenset({shape}),
+        raising=True,
+    )
+    assert _walk(repo, commits) == (
+        {"commit": commits["before"], "paths": (_PHASE_TWENTY_FOUR_PATH, shape)},
     )
 
 

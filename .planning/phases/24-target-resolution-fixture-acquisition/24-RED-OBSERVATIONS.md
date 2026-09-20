@@ -1,0 +1,51 @@
+# Phase 24 RED observations
+
+This file is Phase 24's record of every negative control observed failing before its production
+code existed or while its check was neutralised: for each task that adds one, the command, the
+test runner's own summary line, and one failing assertion verbatim.
+
+The file is append-only (standing constraint 7 of every Phase 24 plan). A later task adds a dated
+`## 24-NN Task M -- <test names>` section at the end and never edits an earlier one; each commit's
+`git diff --numstat HEAD~1 -- <this file>` deleted-lines column reads `0`.
+
+## 24-01 Task 1 -- the supplementary declared-path walk
+
+Date: 2026-09-20. Executor: gsd-executor for plan 24-01, HEAD `d73c3c0a85` before the task.
+
+`test_the_supplementary_walk_surfaces_a_declared_escaping_shape` (parametrized over all six
+`_ESCAPING_LATER_PHASE_SHAPES`), `test_the_supplementary_walk_is_load_bearing` and
+`test_the_union_preserves_the_composed_findings` were added to
+`tests/test_demo1a_profile_ancestry.py` before `declared_path_artifact_commits` existed in
+`src/hayes_verify/demo1a_profile_ancestry.py` and before
+`pre_profile_ruling_phase_artifact_commits` unioned its findings, then run against the tree as
+written.
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_profile_ancestry.py -k "supplementary_walk or union_preserves"
+
+The runner's own summary line:
+
+    8 failed, 16 deselected in 22.94s
+
+The failing assertion, verbatim, for one of the six parametrized legs
+(`test_the_supplementary_walk_surfaces_a_declared_escaping_shape[src/hayes_verify/collectors/repository.py]`):
+
+    >       assert _walk(repo, commits) == ({"commit": commits["before"], "paths": (shape,)},)
+    E       AssertionError: assert () == ({'commit': '...itory.py',)},)
+    E
+    E         Right contains one more item: {'commit': '1fce5aca1f7ec3b6416dce04b9b29a5b8604611b', 'paths': ('src/hayes_verify/collectors/repository.py',)}
+
+All six parametrized legs failed the same way (empty tuple vs. the expected single finding), and
+`test_the_supplementary_walk_is_load_bearing` / `test_the_union_preserves_the_composed_findings`
+failed identically on their first assertion -- rebinding the (still-empty, real)
+`PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS` constant changed nothing, because
+`pre_profile_ruling_phase_artifact_commits` did not yet call any supplementary walk. This
+reproduces the module docstring's own stated limit ("declaring a path is necessary and not
+sufficient") as a measurement rather than a claim, before it was closed.
+
+After `declared_path_artifact_commits` was added and unioned in, the full file
+(`tests/test_demo1a_profile_ancestry.py`, no `-k` filter) read:
+
+    24 passed in 194.75s (0:03:14)

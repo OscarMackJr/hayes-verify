@@ -48,14 +48,26 @@ a path is declared in, the way Phases 20-23 declare theirs. It ships empty, pinn
 `test_the_phase_24_to_27_declared_path_set_ships_empty`, because no Phase 24-27 artifact exists
 yet and naming one would assert coverage of a file nobody has written.
 
-**Declaring a path is necessary and not sufficient.** This module does not walk history, it
-composes: the Phase 21 walker builds `finding["paths"]` by keeping only the paths
-`is_phase_twenty_two_to_twenty_seven_path` accepts (`demo1a_checkpoint_ancestry.py:263-268`),
-**before** the filter in `pre_profile_ruling_phase_artifact_commits` below ever runs, and it
-drops all six of the shapes above. A downstream filter can only narrow, never widen. So a
-declared path of one of those shapes is honoured by the predicate and is still not surfaced by
-the composed walk until the walk itself is widened. That widening belongs to Phase 24, the first
-phase to create paths of those shapes; nothing here claims the coverage it would give.
+**Declaring a path was necessary and not sufficient -- until Phase 24 widened the walk.** Before
+Phase 24, this module did not walk history, it composed: the Phase 21 walker builds
+`finding["paths"]` by keeping only the paths `is_phase_twenty_two_to_twenty_seven_path` accepts
+(`demo1a_checkpoint_ancestry.py:263-268`), **before** the filter in
+`pre_profile_ruling_phase_artifact_commits` below ever runs, and it drops all six of the shapes
+above. A downstream filter can only narrow, never widen. So a declared path of one of those
+shapes was honoured by the predicate and still not surfaced by the composed walk, until the walk
+itself was widened.
+
+**Phase 24 closed this (T-23-105 / AR-4, D24-05 guard item 1).**
+`declared_path_artifact_commits` performs its own supplementary first-parent walk over
+`PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS`, using `read_commit`, `diff_tree_blobs`,
+`walk_blobs` and `is_ancestor` imported directly from `demo1a_git_reader` -- the same four-verb
+reader, called the same way `demo1a_checkpoint_ancestry.pre_ruling_phase_artifact_commits`
+already does. `pre_profile_ruling_phase_artifact_commits` unions its findings with the composed
+walk's, so all six measured escaping shapes are now surfaced once declared -- proven by
+`tests/test_demo1a_profile_ancestry.py`'s
+`test_the_supplementary_walk_surfaces_a_declared_escaping_shape`.
+`demo1a_checkpoint_ancestry.py` is not called by the new function and is not edited by this
+widening, under override 28.
 
 **Reads git only through the four-verb reader.** This module's one first-party import is the
 Phase 21 ancestry module, which reads git through `hayes_verify.demo1a_git_reader` alone. It never
@@ -86,6 +98,7 @@ from pathlib import Path
 from typing import Final
 
 from hayes_verify import demo1a_checkpoint_ancestry as phase21_ancestry
+from hayes_verify.demo1a_git_reader import diff_tree_blobs, is_ancestor, read_commit, walk_blobs
 
 
 class PathSetCardinalityError(ValueError):
@@ -189,6 +202,10 @@ CAPABILITY_CONTROL_GATES: Final[tuple[tuple[str, str], ...]] = (
             "_shapes_is_reported_as_a_stated_limit"
         ),
     ),
+    (
+        "declared_path_artifact_commits",
+        "test_the_supplementary_walk_surfaces_a_declared_escaping_shape",
+    ),
 )
 
 
@@ -224,6 +241,100 @@ def is_phase_twenty_four_to_twenty_seven_path(
     return phase21_ancestry.is_demo1a_artifact_path(path) and path not in pinned_paths
 
 
+def declared_path_artifact_commits(
+    *,
+    repository_root: Path,
+    base_commit: str,
+    ruling_commit: str,
+    head_commit: str,
+    declared_paths: frozenset[str] | None = None,
+) -> tuple[dict, ...]:
+    """Every commit reached from `head_commit` back to `base_commit` that is not a descendant of
+    `ruling_commit` and whose first-parent diff touches a member of the declared Phase 24-27 path
+    set, as `({"commit", "paths"}, ...)`, ordered by commit SHA.
+
+    Performs its own first-parent walk rather than composing the Phase 21 walker -- a downstream
+    filter can only narrow, never widen (see the module docstring's "Declaring a path was
+    necessary and not sufficient" paragraph). Mirrors
+    `demo1a_checkpoint_ancestry.pre_ruling_phase_artifact_commits`'s control flow exactly: the same
+    two `AncestryPreconditionError` preconditions, a parent stack seeded with `head_commit`, a
+    `visited` set, an `at_or_before_base` stop using `is_ancestor`, post-ruling commits walked
+    through without being diffed, `diff_tree_blobs(parents[0], commit, ...)` for a commit with a
+    first parent and `walk_blobs(commit, ...)` for a root commit. The only difference is the path
+    predicate: a changed path is kept if and only if it is a member of `declared_paths`.
+
+    `declared_paths` defaults to `None` and is resolved from the module global
+    `PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS` **at call time**, never through a default
+    argument -- the same reason `is_phase_twenty_four_to_twenty_seven_path` states above: a
+    default binds at `def` time, so a test's `monkeypatch.setattr` rebinding of the module
+    constant would never be observed here.
+
+    Reads git only through `read_commit`, `diff_tree_blobs`, `walk_blobs` and `is_ancestor`,
+    imported directly from `hayes_verify.demo1a_git_reader` -- this module's only sanctioned
+    subprocess reader. `demo1a_checkpoint_ancestry.py` is neither called nor edited by this
+    function, under override 28.
+
+    Raises `demo1a_checkpoint_ancestry.AncestryPreconditionError` unless `base_commit` is an
+    ancestor of `ruling_commit` and `ruling_commit` is an ancestor of `head_commit`.
+    """
+    if declared_paths is None:
+        declared_paths = PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS
+
+    if not is_ancestor(base_commit, ruling_commit, repository_root=repository_root):
+        raise phase21_ancestry.AncestryPreconditionError(
+            f"base commit {base_commit!r} is not an ancestor of the ruling commit "
+            f"{ruling_commit!r}"
+        )
+    if not is_ancestor(ruling_commit, head_commit, repository_root=repository_root):
+        raise phase21_ancestry.AncestryPreconditionError(
+            f"ruling commit {ruling_commit!r} is not an ancestor of the head commit "
+            f"{head_commit!r}"
+        )
+
+    findings: dict[str, dict] = {}
+    visited: set[str] = set()
+    stack: list[str] = [head_commit]
+    while stack:
+        commit = stack.pop()
+        if commit in visited:
+            continue
+        visited.add(commit)
+
+        at_or_before_base = commit == base_commit or is_ancestor(
+            commit, base_commit, repository_root=repository_root
+        )
+        if at_or_before_base:
+            # At or before the base bound: stop descending.
+            continue
+
+        record = read_commit(commit, repository_root=repository_root)
+        parents = record["parents"]
+
+        if is_ancestor(ruling_commit, commit, repository_root=repository_root):
+            # Post-ruling (or the ruling commit itself): never diffed, but still walked through so
+            # a pre-ruling commit reachable only via a post-ruling merge is still found.
+            stack.extend(parents)
+            continue
+
+        if parents:
+            changed_paths = frozenset(
+                diff_tree_blobs(parents[0], commit, repository_root=repository_root)
+            )
+        else:
+            # A root commit has no first parent to diff against; every path it carries is "added".
+            changed_paths = frozenset(walk_blobs(commit, repository_root=repository_root))
+
+        declared_changed = tuple(
+            sorted(path for path in changed_paths if path in declared_paths)
+        )
+        if declared_changed:
+            findings[commit] = {"commit": commit, "paths": declared_changed}
+
+        stack.extend(parents)
+
+    return tuple(findings[commit] for commit in sorted(findings))
+
+
 def pre_profile_ruling_phase_artifact_commits(
     *,
     repository_root: Path,
@@ -233,25 +344,45 @@ def pre_profile_ruling_phase_artifact_commits(
 ) -> tuple[dict, ...]:
     """Every commit reached from `head_commit` back to `base_commit` that is not a descendant of
     `ruling_commit` and whose first-parent diff touches a Phase 24-27 path, as
-    `({"commit", "paths"}, ...)` in the Phase 21 walker's order.
+    `({"commit", "paths"}, ...)`, ordered by commit SHA.
 
-    Calls the Phase 21 walker with the widened pinned set, then keeps, in each finding, only the
-    paths the Phase 24-27 predicate accepts, looked up on this module at call time; findings left
-    empty are dropped. Raises the Phase 21 module's `AncestryPreconditionError` unless the base,
-    ruling and head commits are in ancestry order.
+    Unions two walks. The first is the Phase 21 walker with the widened pinned set, keeping, in
+    each finding, only the paths the Phase 24-27 predicate accepts, looked up on this module at
+    call time; findings left empty are dropped -- this half alone cannot surface a path of one of
+    the six escaping shapes the module docstring names, because the Phase 21 walker's own path
+    predicate drops them before this filter ever runs. The second is
+    `declared_path_artifact_commits`, called with the same three commits and no `declared_paths`
+    keyword, so the module global is what it reads; this half closes exactly that gap (T-23-105 /
+    AR-4, D24-05 guard item 1). For each commit present in either result, the reported `paths`
+    tuple is the sorted union of both sides' paths.
+
+    Raises the Phase 21 module's `AncestryPreconditionError` unless the base, ruling and head
+    commits are in ancestry order -- raised by whichever half's precondition check runs first.
     """
-    findings = phase21_ancestry.pre_ruling_phase_artifact_commits(
+    composed_findings = phase21_ancestry.pre_ruling_phase_artifact_commits(
         repository_root=repository_root,
         base_commit=base_commit,
         ruling_commit=ruling_commit,
         head_commit=head_commit,
         pinned_paths=PHASE_TWENTY_THROUGH_TWENTY_THREE_DEMO1A_PATHS,
     )
-    kept: list[dict] = []
-    for finding in findings:
-        paths = tuple(
+    declared_findings = declared_path_artifact_commits(
+        repository_root=repository_root,
+        base_commit=base_commit,
+        ruling_commit=ruling_commit,
+        head_commit=head_commit,
+    )
+
+    merged: dict[str, set[str]] = {}
+    for finding in composed_findings:
+        paths = {
             path for path in finding["paths"] if is_phase_twenty_four_to_twenty_seven_path(path)
-        )
+        }
         if paths:
-            kept.append({"commit": finding["commit"], "paths": paths})
-    return tuple(kept)
+            merged.setdefault(finding["commit"], set()).update(paths)
+    for finding in declared_findings:
+        merged.setdefault(finding["commit"], set()).update(finding["paths"])
+
+    return tuple(
+        {"commit": commit, "paths": tuple(sorted(merged[commit]))} for commit in sorted(merged)
+    )

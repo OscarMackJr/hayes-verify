@@ -184,3 +184,26 @@ class PlatformEvidenceSource:
         except Exception as exc:  # noqa: BLE001 -- classify, never propagate (D-05)
             return {"records": (), "read_error": f"{type(exc).__name__}: {exc}"}
         return {"records": records, "read_error": None}
+
+
+# Each declared capability control paired with the test that gates it, checked by `ast` against
+# the real top-level `def`s of `tests/test_demo1a_platform_evidence_provider.py`:
+# `test_every_declared_capability_control_names_a_gate_that_exists`. The fourth control this
+# module carries -- classifying rather than raising on a read failure (D-05) -- is proven by
+# `test_the_seam_classifies_a_read_failure_instead_of_raising` and is deliberately not listed here:
+# it is a correctness property of `__call__` as a whole, not a distinct capability boundary the
+# three pairs below each own one function or class for.
+CAPABILITY_CONTROL_GATES: Final[tuple[tuple[str, str], ...]] = (
+    (
+        "PlatformEvidenceSource.__call__",
+        "test_every_platform_seam_call_signature_is_zero_argument",
+    ),
+    (
+        "_require_in_fixture_dir",
+        "test_a_fixture_path_outside_the_bound_directory_is_refused",
+    ),
+    (
+        "build_platform_evidence_record",
+        "test_the_declared_digest_field_is_never_read",
+    ),
+)

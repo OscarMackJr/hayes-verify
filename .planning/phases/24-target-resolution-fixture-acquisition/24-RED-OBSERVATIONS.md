@@ -395,3 +395,34 @@ and the same command re-run:
 
     2 passed in 0.70s
 
+## 24-04 Task 2 -- the capability controls
+
+Date: 2026-09-20. Executor: gsd-executor for plan 24-04, HEAD `5496f91e3e` before the task.
+
+`test_every_declared_capability_control_names_a_gate_that_exists` and five sibling tests were
+added to `tests/test_demo1a_platform_evidence_provider.py` while `CAPABILITY_CONTROL_GATES` was
+trimmed out of `src/hayes_verify/demo1a_platform_evidence_provider.py` (the rest of the module
+already carried the correct implementation from Task 1, so the other five new tests in this batch
+passed the moment they were written -- the same "additive, no existing predicate is narrowed"
+situation `24-01 Task 2`'s and `24-03 Task 2`'s ledger entries record). The named test above is
+what caught the missing declaration, failing exactly as expected.
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_platform_evidence_provider.py
+
+The runner's own summary line (against the tree with `CAPABILITY_CONTROL_GATES` trimmed):
+
+    1 failed, 7 passed in 1.76s
+
+The failing assertion, verbatim:
+
+    >       assert len(provider.CAPABILITY_CONTROL_GATES) == 3
+    E       AttributeError: module 'hayes_verify.demo1a_platform_evidence_provider' has no attribute 'CAPABILITY_CONTROL_GATES'
+
+`CAPABILITY_CONTROL_GATES` was restored (no functional change from what this task commits) and the
+same command re-run:
+
+    8 passed in 1.71s
+

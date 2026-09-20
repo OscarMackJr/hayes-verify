@@ -816,7 +816,7 @@ def test_every_declared_capability_control_names_a_gate_that_exists() -> None:
             if not (hasattr(gate, control) and name in defined)
         ]
 
-    assert len(gate.CAPABILITY_CONTROL_GATES) == 15
+    assert len(gate.CAPABILITY_CONTROL_GATES) == 16
     assert _missing(gate.CAPABILITY_CONTROL_GATES) == []
     planted = (("ruled_options", "test_a_planted_gate_that_does_not_exist_in_this_file"),)
     assert _missing(planted) == list(planted)
@@ -1533,3 +1533,157 @@ def test_the_derived_chain_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> N
         )
         == _APPROVED_ON_CODE
     )
+
+
+# ---------------------------------------------------------------------------------------------
+# WR-02 (plan 23-12): the builder raises the error it documents, and checks the pin it projects.
+#
+# `approved_profile_from_candidate` documented `ProfileApprovalPreconditionError` and then indexed
+# blindly, so four malformed shapes raised a bare `KeyError` instead; and it copied the
+# candidate's `ems_commit` into the projected `ems_pin` with no check that it is the confirmed
+# pin, which is the one place in Phase 23 that builds a profile from a pin it did not check.
+# ---------------------------------------------------------------------------------------------
+
+
+def _candidate_controls() -> list:
+    """The SYNTHETIC controls in candidate shape: the profile fill without `control_version`,
+    which the candidate record never carries and the projection fills in (D23-11)."""
+    return [
+        {key: value for key, value in control.items() if key != "control_version"}
+        for control in _synthetic_controls()
+    ]
+
+
+def _synthetic_candidate(*, ems_commit: str) -> dict:
+    """A well-formed SYNTHETIC candidate record pinned to `ems_commit`, carrying one non-empty
+    rule entry in the committed record's shape."""
+    controls = _candidate_controls()
+    return {
+        "record_kind": conditions.CANDIDATE_RECORD_KIND,
+        "ems_commit": ems_commit,
+        "rules": {
+            "R1": {
+                "controls": controls,
+                "evidence_source_classes": [_SYNTHETIC_CLASS],
+                "member_count": len(controls),
+                "controls_sha256": conditions.profile_controls_digest(controls),
+            }
+        },
+    }
+
+
+def _malformed_candidates() -> dict[str, dict]:
+    """The four malformed shapes `23-REVIEW.md` WR-02 reproduced, keyed by what is missing.
+
+    Every shape but the last carries the confirmed pin, so each reaches the lookup it is about
+    rather than stopping at the pin precondition."""
+    kind = conditions.CANDIDATE_RECORD_KIND
+    pin = resolution.CONFIRMED_EMS_PIN
+    controls = _candidate_controls()
+    return {
+        "rules": {"record_kind": kind, "ems_commit": pin},
+        "an entry for R1": {"record_kind": kind, "ems_commit": pin, "rules": {}},
+        "a controls list": {"record_kind": kind, "ems_commit": pin, "rules": {"R1": {}}},
+        "a controls list that is a list": {
+            "record_kind": kind,
+            "ems_commit": pin,
+            "rules": {"R1": {"controls": {"EMS-CTRL-901": {}}}},
+        },
+        "ems_commit": {
+            "record_kind": kind,
+            "rules": {
+                "R1": {"controls": controls, "evidence_source_classes": [_SYNTHETIC_CLASS]}
+            },
+        },
+    }
+
+
+def test_a_malformed_candidate_raises_the_documented_precondition_error() -> None:
+    """WR-02, T-23-98: every malformed candidate the builder can be handed raises
+    `ProfileApprovalPreconditionError`, the error its docstring documents, naming what is missing
+    -- and never the bare `KeyError` the review reproduced, which a caller's refusal handling does
+    not catch."""
+    messages: dict[str, str] = {}
+    for missing, candidate in _malformed_candidates().items():
+        try:
+            built = gate.approved_profile_from_candidate(
+                candidate,
+                rule="R1",
+                ruling_record_commit=_REAL_RULING_RECORD_COMMIT,
+                approved_on=_APPROVED_ON,
+            )
+        except gate.ProfileApprovalPreconditionError as exc:
+            messages[missing] = str(exc)
+        except KeyError as exc:
+            pytest.fail(
+                f"the candidate missing {missing} raised a bare KeyError {exc!r} where"
+                " ProfileApprovalPreconditionError is documented"
+            )
+        else:
+            pytest.fail(f"the candidate missing {missing} built {built!r}")
+
+    assert set(messages) == set(_malformed_candidates())
+    assert "rules" in messages["rules"]
+    assert "R1" in messages["an entry for R1"]
+    assert "controls" in messages["a controls list"]
+    assert "controls" in messages["a controls list that is a list"]
+    assert "ems_commit" in messages["ems_commit"]
+
+
+def test_a_candidate_pinned_elsewhere_is_refused_before_anything_is_built() -> None:
+    """WR-02, D23-01, T-23-99: a well-formed candidate pinned anywhere but
+    `resolution.CONFIRMED_EMS_PIN` is refused before any projection is built, and the committed
+    candidate -- which carries the confirmed pin -- still projects under all four non-empty rules
+    with an unchanged controls digest."""
+    elsewhere = _synthetic_candidate(ems_commit=_ELSEWHERE_PIN)
+    try:
+        built = gate.approved_profile_from_candidate(
+            elsewhere,
+            rule="R1",
+            ruling_record_commit=_REAL_RULING_RECORD_COMMIT,
+            approved_on=_APPROVED_ON,
+        )
+    except gate.ProfileApprovalPreconditionError as exc:
+        assert _ELSEWHERE_PIN in str(exc), str(exc)
+    else:
+        pytest.fail(
+            "a profile was built from a candidate pinned elsewhere: ems_pin"
+            f" {built['ems_pin']!r}"
+        )
+
+    candidate = conditions.load_json_strictly(_CANDIDATE_PATH.read_bytes())
+    assert candidate["ems_commit"] == resolution.CONFIRMED_EMS_PIN
+    for rule in ("R1", "R2", "R2P", "R3"):
+        profile = gate.approved_profile_from_candidate(
+            candidate,
+            rule=rule,
+            ruling_record_commit=_REAL_RULING_RECORD_COMMIT,
+            approved_on=_APPROVED_ON,
+        )
+        assert profile["ems_pin"] == {"ems_commit": resolution.CONFIRMED_EMS_PIN}, rule
+        assert conditions.profile_controls_digest(profile["controls"]) == (
+            candidate["rules"][rule]["controls_sha256"]
+        ), rule
+
+
+def test_the_candidate_pin_precondition_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Override 30 (T-23-99): the real module refuses the elsewhere-pinned candidate; with the
+    module's own `_candidate_pin_confirmed` rebound to accept everything, the same call projects
+    again and its `ems_pin` carries the commit nobody confirmed -- the behaviour `23-REVIEW.md`
+    reproduced."""
+    elsewhere = _synthetic_candidate(ems_commit=_ELSEWHERE_PIN)
+    with pytest.raises(gate.ProfileApprovalPreconditionError):
+        gate.approved_profile_from_candidate(
+            elsewhere,
+            rule="R1",
+            ruling_record_commit=_REAL_RULING_RECORD_COMMIT,
+            approved_on=_APPROVED_ON,
+        )
+    monkeypatch.setattr(gate, "_candidate_pin_confirmed", lambda _candidate: True, raising=True)
+    projected = gate.approved_profile_from_candidate(
+        elsewhere,
+        rule="R1",
+        ruling_record_commit=_REAL_RULING_RECORD_COMMIT,
+        approved_on=_APPROVED_ON,
+    )
+    assert projected["ems_pin"] == {"ems_commit": _ELSEWHERE_PIN}, projected["ems_pin"]

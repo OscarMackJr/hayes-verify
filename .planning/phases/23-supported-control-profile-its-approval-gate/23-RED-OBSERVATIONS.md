@@ -1590,3 +1590,60 @@ each redirected to the session scratchpad:
 
 the glob across thirty files, which is 1124 + Task 1's four + Task 2's two, exactly as
 `23-11-PLAN.md` pre-registers.
+
+## 23-12 Task 1 -- the builder raises what it documents, and checks the pin it projects
+
+2026-09-20. Plan 23-12 Task 1 closes WR-02 of `23-REVIEW.md`:
+`approved_profile_from_candidate` raised a bare `KeyError` where its own docstring documents
+`ProfileApprovalPreconditionError`, and copied the candidate's `ems_commit` into the projected
+`ems_pin` with no check that it is the confirmed pin. Three items were appended to
+`tests/test_demo1a_profile_approval_gate.py` and run against the committed module first:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_profile_approval_gate.py
+
+The runner's own summary line, the plan's pre-registered `3 failed, 48 passed` exactly:
+
+    3 failed, 48 passed in 64.72s (0:01:04)
+
+    FAILED tests/test_demo1a_profile_approval_gate.py::test_a_malformed_candidate_raises_the_documented_precondition_error
+    FAILED tests/test_demo1a_profile_approval_gate.py::test_a_candidate_pinned_elsewhere_is_refused_before_anything_is_built
+    FAILED tests/test_demo1a_profile_approval_gate.py::test_the_candidate_pin_precondition_is_load_bearing
+
+The first item's failing assertion, verbatim -- the committed module's own answer, not a
+prediction:
+
+    E               Failed: the candidate missing rules raised a bare KeyError KeyError('rules') where ProfileApprovalPreconditionError is documented
+
+and the second item's, which carries the unchecked pin the review reproduced:
+
+    E           Failed: a profile was built from a candidate pinned elsewhere: ems_pin {'ems_commit': '1111111111111111111111111111111111111111'}
+
+and the leg's:
+
+    E       Failed: DID NOT RAISE <class 'hayes_verify.demo1a_profile_approval_gate.ProfileApprovalPreconditionError'>
+
+### The leg observed failing under both override-30 plugins
+
+`::test_the_candidate_pin_precondition_is_load_bearing`, run alone under each scratch plugin in
+the session scratchpad with `PYTHONPATH` set to it. One rebinds the entry point the leg exercises
+to an input-ignoring function returning the answer the real module gives (a refusal); one rebinds
+the leg's predicate to its neutralised form.
+
+    [p23-12] installed an input-ignoring approved_profile_from_candidate that always refuses
+    1 failed in 0.14s
+
+    [p23-12] installed a neutralised _candidate_pin_confirmed that accepts every pin
+    E       Failed: DID NOT RAISE <class 'hayes_verify.demo1a_profile_approval_gate.ProfileApprovalPreconditionError'>
+    1 failed in 0.22s
+
+Under the first plugin the leg's second half fails, because the rebound entry point ignores the
+neutralised predicate; under the second it is the first half, because the module no longer
+refuses. Neither run is green, so the leg is observing the module and not its own input.
+
+### Green
+
+    51 passed in 61.96s (0:01:01)
+
+`len(CAPABILITY_CONTROL_GATES)` moved from 15 to 16 with the pair naming
+`_candidate_pin_confirmed` and this leg.

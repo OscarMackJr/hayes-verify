@@ -275,6 +275,10 @@ CAPABILITY_CONTROL_GATES: Final[tuple[tuple[str, str], ...]] = (
         "test_the_approved_profile_projection_is_schema_valid_and_digest_equal",
     ),
     (
+        "_candidate_pin_confirmed",
+        "test_the_candidate_pin_precondition_is_load_bearing",
+    ),
+    (
         "load_approved_profile",
         "test_load_approved_profile_refuses_an_absent_or_non_strict_document",
     ),
@@ -679,31 +683,63 @@ def profile_branch(text: str) -> str:
     return PROFILE_NOT_APPROVED
 
 
+def _candidate_pin_confirmed(candidate: dict) -> bool:
+    """The candidate's `ems_commit` is the developer-confirmed EMS pin (D23-01).
+
+    Looked up on the module at call time, so
+    `::test_the_candidate_pin_precondition_is_load_bearing` observes its own rebinding. The pin is
+    imported from `demo1a_applicability_resolution`, never retyped here."""
+    return candidate.get("ems_commit") == resolution.CONFIRMED_EMS_PIN
+
+
 def approved_profile_from_candidate(
     candidate: dict, *, rule: str, ruling_record_commit: str, approved_on: str
 ) -> dict:
     """The profile a ruling selecting `rule` approves, projected from the candidate record.
 
-    Raises `ProfileApprovalPreconditionError` for a record that is not a candidate record, a
-    rule outside R1, R2, R2P and R3, or a rule with no member: an empty candidate is reported,
-    never padded (D23-09)."""
+    Raises `ProfileApprovalPreconditionError`, and never a bare `KeyError`, in the order the
+    guards run (WR-02): for a record that is not a candidate record; for a rule outside R1, R2,
+    R2P and R3; for a candidate carrying no `ems_commit`, or one pinned anywhere but
+    `resolution.CONFIRMED_EMS_PIN` -- refused before anything is built, which is D23-01's stated
+    discipline; for a candidate carrying no `rules` mapping, or no entry for the named rule; for
+    an entry whose `controls` is absent or is not a list; for a rule with no member (an empty
+    candidate is reported, never padded, D23-09); and for an entry whose
+    `evidence_source_classes` the projection copies is absent or is not a list."""
     if not isinstance(candidate, dict) or (
         candidate.get("record_kind") != conditions.CANDIDATE_RECORD_KIND
     ):
         raise ProfileApprovalPreconditionError("not a candidate record")
     if rule not in RULE_BY_M2_OPTION.values():
         raise ProfileApprovalPreconditionError(f"rule {rule!r} is not a non-empty membership rule")
-    entry = candidate["rules"][rule]
-    controls = entry["controls"]
+    if "ems_commit" not in candidate:
+        raise ProfileApprovalPreconditionError("the candidate carries no ems_commit")
+    if not _candidate_pin_confirmed(candidate):
+        raise ProfileApprovalPreconditionError(
+            f"the candidate is pinned to {candidate['ems_commit']!r}, not the confirmed EMS pin"
+        )
+    rules = candidate.get("rules")
+    if not isinstance(rules, dict):
+        raise ProfileApprovalPreconditionError("the candidate carries no rules mapping")
+    entry = rules.get(rule)
+    if not isinstance(entry, dict):
+        raise ProfileApprovalPreconditionError(f"the candidate carries no entry for rule {rule!r}")
+    controls = entry.get("controls")
+    if not isinstance(controls, list):
+        raise ProfileApprovalPreconditionError(f"rule {rule!r} carries no controls list")
     if not controls:
         raise ProfileApprovalPreconditionError(f"rule {rule!r} admits no control")
+    source_classes = entry.get("evidence_source_classes")
+    if not isinstance(source_classes, list):
+        raise ProfileApprovalPreconditionError(
+            f"rule {rule!r} carries no evidence_source_classes list"
+        )
     return {
         "schema_version": _PROFILE_SCHEMA_VERSION,
         "profile_kind": _PROFILE_KIND,
         "profile_id": PROFILE_ID,
         "profile_version": HAYES_PROFILE_LOCAL_VERSION,
         "ems_pin": {"ems_commit": candidate["ems_commit"]},
-        "evidence_source_classes": list(entry["evidence_source_classes"]),
+        "evidence_source_classes": list(source_classes),
         "controls": [
             {**control, "control_version": HAYES_PROFILE_LOCAL_VERSION} for control in controls
         ],

@@ -809,3 +809,77 @@ had already renamed that field, and the committed
 `docs/demo1a/DEMO_1A_PROFILE_CANDIDATE.json` carries `applicability_fact`. The packet quotes
 `applicability_fact` and says so in § The condition map at the pin. `applicability_state` is a
 banned identifier token (override 36) and appears nowhere in either written file.
+
+## 23-08 Task 1 -- the ruling commit, the live ancestry walk, the outcome record
+
+Date: 2026-09-19. Executor: gsd-executor for plan 23-08, HEAD `29a4a807e8` before the task (the
+test repair commit; see § The repair that preceded this task below).
+
+Three items were added before `23-RULING-OUTCOME.md` existed:
+`tests/test_demo1a_profile_ancestry.py::test_the_pinned_profile_ruling_commit_is_the_first_ruled_version_of_the_record`,
+`::test_no_phase_24_to_27_artifact_predates_the_profile_ruling`, and
+`tests/test_demo1a_profile_checkpoint_record.py::test_the_ruling_outcome_record_matches_the_mechanical_branch`.
+The two ancestry items characterise this repository's real history and were expected to pass at
+once; only the outcome-record item was expected to fail, because the document it reads did not
+exist yet.
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_profile_ancestry.py tests/test_demo1a_profile_checkpoint_record.py
+
+The runner's own summary line (pre-registered `1 failed, 23 passed`):
+
+    1 failed, 23 passed in 82.23s (0:01:22)
+
+The one failing item, verbatim:
+
+    FAILED tests/test_demo1a_profile_checkpoint_record.py::test_the_ruling_outcome_record_matches_the_mechanical_branch
+
+and its failing line, verbatim:
+
+    E       FileNotFoundError: [Errno 2] No such file or directory: 'C:\temp\standars\hayes-verify\.planning\phases\23-supported-control-profile-its-approval-gate\23-RULING-OUTCOME.md'
+
+No scratch plugin was needed. Neither new ancestry item is a `*_is_load_bearing` leg, and neither
+claims non-vacuity from its own result: the pin item asserts three independently measured facts
+(selections present at the commit, seven unruled sections at its first parent, a diff of exactly
+the record), and the live walk's non-vacuity rests on the five throwaway histories in the same
+file, four of which report findings from the same walker.
+
+### Green
+
+After `23-RULING-OUTCOME.md` was written, the same two-file command reads:
+
+    24 passed in 79.00s (0:01:19)
+
+### The repair that preceded this task
+
+Two checks in `tests/test_demo1a_profile_checkpoint_record.py` pinned the pre-ruling state and
+failed by construction once the developer's ruling was committed at `3c8e899f0c`. Measured per
+file at HEAD `d92fe0d41f`, before any edit:
+
+    2 failed, 11 passed in 0.25s
+
+failing exactly
+`::test_the_consumption_gate_reads_exactly_the_unruled_items_as_not_yet_ruled` and
+`::test_the_gate_parser_and_the_record_parser_agree_on_every_item`, and no others, with these two
+assertions verbatim:
+
+    E       AssertionError: assert () == ('M2',)
+    E       AssertionError: assert 'PROFILE_APPROVED' == 'PROFILE_NOT_APPROVED'
+
+`23-07-PLAN.md` line 27 claims every check in that file holds before and after the ruling. Two did
+not. **The defect was in the test code, not in the record**, and the record was not touched:
+`git diff --quiet` over `23-CHECKPOINT-PROFILE-REVIEW.md` printed `EXIT=0` before and after the
+repair, and the repair commit `29a4a807e8`'s `git show --name-status` lists only the test file.
+
+- `_ruled_variant`'s `unrule` argument now **writes** `NOT YET RULED` into the named item instead
+  of skipping it. Skipping left the item unruled only because the record was unruled; against the
+  ruled record it left the item ruled, so `_unruled_item_ids` returned `()`.
+- `_selected_options` and `_branch_from_record` were added: this module's own verbatim reading of
+  each item's label, and its own mechanical derivation of the branch from the pinned sets. Item 7
+  now compares `gate.profile_branch` against that derivation instead of asserting the constant
+  `PROFILE_NOT_APPROVED`, and four in-memory legs prove the derivation reaches all three branches,
+  so it is not a constant either.
+
+After the repair the file reads `13 passed in 0.50s`.

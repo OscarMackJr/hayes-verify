@@ -749,3 +749,69 @@ def test_the_packet_fidelity_check_fires_on_a_dropped_or_altered_row() -> None:
         problem.startswith("M2: question digests")
         for problem in _packet_fidelity_problems(stripped, candidate)
     )
+
+
+# ---------------------------------------------------------------------------------------------
+# 23-08 Task 1: the ruling outcome record is a derivation, and says what the record says
+# ---------------------------------------------------------------------------------------------
+
+OUTCOME_PATH: Final[Path] = _PHASE_DIR / "23-RULING-OUTCOME.md"
+
+_BRANCH_LINE_RE: Final[re.Pattern[str]] = re.compile(
+    r"^\*\*Branch \(mechanical\):\*\* (\S+)$", re.MULTILINE
+)
+# One item row of the outcome record's derivation table. The header row's `Item` and the
+# separator row's dashes match neither the id column nor the pinned disposition vocabulary.
+_OUTCOME_ROW_RE: Final[re.Pattern[str]] = re.compile(
+    r"^\| ([A-Z][A-Z0-9]*) \| (.+?) \| (.+?) \| (APPROVING|NOT APPROVING|NOT ASKED) \|$",
+    re.MULTILINE,
+)
+
+_NOT_ASKED: Final[str] = "NOT ASKED"
+
+
+def _outcome_selection(cell: str) -> str | None:
+    """The verbatim label an outcome-record selection cell carries, or `None` for `NOT ASKED`.
+
+    A cell that is neither the sentinel nor a double-quoted label is a malformed row, reported by
+    the assertion rather than silently read as `None`.
+    """
+    if cell == _NOT_ASKED:
+        return None
+    assert cell.startswith('"') and cell.endswith('"'), cell
+    return cell[1:-1]
+
+
+def test_the_ruling_outcome_record_matches_the_mechanical_branch() -> None:
+    """T-23-73: `23-RULING-OUTCOME.md` reports exactly the branch `gate.profile_branch` derives
+    over the committed record, and every item row carries that item's verbatim selection with the
+    disposition the pinned approving sets give it -- or `NOT ASKED` for an item the record leaves
+    unruled.
+
+    The outcome record is a derivation an agent computed from a record the developer ruled. This
+    test is what keeps it one: a branch or a disposition written there by hand, differing from
+    what the record derives, fails here. It also compares the branch against
+    `_branch_from_record`, this module's own independent derivation, so the outcome record is
+    checked against two readings rather than against the gate alone.
+    """
+    record = _read_record()
+    outcome = OUTCOME_PATH.read_text(encoding="utf-8")
+
+    derived = gate.profile_branch(record)
+    assert derived == _branch_from_record(record)
+    assert _BRANCH_LINE_RE.findall(outcome) == [derived], outcome[:400]
+
+    rows = _OUTCOME_ROW_RE.findall(outcome)
+    assert [row[0] for row in rows] == list(gate.RULING_ITEM_IDS), [row[0] for row in rows]
+
+    selections = gate.ruled_options(record)
+    for item_id, selection_cell, _approving_cell, disposition in rows:
+        selected = selections[item_id]
+        assert _outcome_selection(selection_cell) == selected, item_id
+        if selected is None:
+            expected = _NOT_ASKED
+        elif selected in gate.APPROVING_OPTIONS[item_id]:
+            expected = "APPROVING"
+        else:
+            expected = "NOT APPROVING"
+        assert disposition == expected, (item_id, selected)

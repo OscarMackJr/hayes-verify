@@ -1,11 +1,17 @@
 """PROFILE-02, D23-18 (b): `hayes_verify.demo1a_profile_ancestry` proven on throwaway histories.
 
-The Phase 24-27 ancestry walker composes the unchanged Phase 21 walker. Every history here is a
-throwaway repository under `tmp_path`, built with `_init_throwaway`/`_commit_files_in_throwaway`
+The Phase 24-27 ancestry walker composes the unchanged Phase 21 walker. Every throwaway history
+here is a repository under `tmp_path`, built with `_init_throwaway`/`_commit_files_in_throwaway`
 from `test_demo1a_profile_consumption_gate` (imported by basename), which go through
 `_throwaway_git` and its refusal of this repository's own root. No git write verb is spelled
-directly in this file, and no ruling commit of this repository is pinned here: none exists yet,
-and the live walk is plan 23-08's.
+directly in this file.
+
+**The live pin, added by plan 23-08 Task 1.** `PROFILE_RULING_RECORD_COMMIT` is this
+repository's own ruling-record commit, measured from `git log` over the record's path, and the
+last two items run the real walk over this repository's real history. Those items read the
+committed ruling record; they never write it, never re-rule it and never judge whether the
+ruling should have been given (CLAUDE.md Section Never re-open a genuinely-performed
+checkpoint). What they decide is ancestry, and nothing else.
 
 Tests reach the module's functions through the module object `ancestry`, never a `from` import of
 a function, so an in-memory rebinding is observed (override 30).
@@ -28,9 +34,21 @@ from test_demo1a_profile_consumption_gate import _commit_files_in_throwaway, _in
 from hayes_verify import demo1a_checkpoint_ancestry as phase21_ancestry
 from hayes_verify import demo1a_git_reader as reader
 from hayes_verify import demo1a_profile_ancestry as ancestry
+from hayes_verify import demo1a_profile_approval_gate as approval_gate
+from hayes_verify.demo1a_profile_consumption_gate import blob_at_commit, ruling_record_problems
 
 REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
 ANCESTRY_SOURCE: Final[Path] = REPO_ROOT / "src" / "hayes_verify" / "demo1a_profile_ancestry.py"
+
+# The orchestrator's ruling-record commit: the commit in which the developer's seven verbatim
+# selections were recorded. Measured by plan 23-08 Task 1 from
+# `git log --format=%H -- <the record path>`, which lists exactly two commits; this is the newest.
+# Never typed from memory, and never a commit id a document merely quotes:
+# `test_the_pinned_profile_ruling_commit_is_the_first_ruled_version_of_the_record` below proves
+# the pin is the first ruled version of the record and touches nothing else.
+PROFILE_RULING_RECORD_COMMIT: Final[str] = "3c8e899f0cc489028e50396e6c0dd38f7355289a"
+
+_RULING_RECORD_PATH: Final[str] = approval_gate.PHASE_TWENTY_THREE_RULING_RECORD_PATH
 
 SANCTIONED_SUBPROCESS_READERS: Final[frozenset[str]] = frozenset(
     {"hayes_verify.demo1a_git_reader"}
@@ -236,3 +254,72 @@ def test_every_declared_capability_control_names_a_gate_that_exists() -> None:
         ),
     )
     assert _missing(planted) == list(planted)
+
+
+# ---------------------------------------------------------------------------------------------
+# 23-08 Task 1: the live ruling pin, on this repository's own history (D23-18 (b))
+# ---------------------------------------------------------------------------------------------
+
+
+def _ruling_record_text_at(commit: str) -> str:
+    """The Phase 23 ruling record's own text at `commit`, read only through
+    `blob_at_commit` and `read_blob_bytes` -- never `git show`, and never the working tree, whose
+    content is not what any later phase will be checked against."""
+    blob = blob_at_commit(commit, _RULING_RECORD_PATH, repository_root=REPO_ROOT)
+    assert blob is not None, commit
+    return reader.read_blob_bytes(blob, repository_root=REPO_ROOT).decode("utf-8")
+
+
+def test_the_pinned_profile_ruling_commit_is_the_first_ruled_version_of_the_record() -> None:
+    """T-23-70: the pinned commit is the ruling commit itself, not a later edit and not a commit
+    that also changed something else.
+
+    Three independent facts, each measured here rather than quoted from any document: at
+    `PROFILE_RULING_RECORD_COMMIT` the record carries at least one verbatim selection; at its
+    first parent every one of the seven items reads `None` and the Phase 21 parser reports seven
+    `RULING_SECTION_NOT_YET_RULED` sections, so the parent holds the unruled skeleton; and the
+    commit's diff against that parent touches exactly the record path.
+
+    This item reads the ruling; it does not review it. Whether the developer should have selected
+    what the record says is not a question any test can or may ask.
+    """
+    ruled_text = _ruling_record_text_at(PROFILE_RULING_RECORD_COMMIT)
+    selections = approval_gate.ruled_options(ruled_text)
+    assert set(selections) == set(approval_gate.RULING_ITEM_IDS)
+    assert any(label is not None for label in selections.values()), selections
+
+    commit_info = reader.read_commit(PROFILE_RULING_RECORD_COMMIT, repository_root=REPO_ROOT)
+    parent = commit_info["parents"][0]
+
+    parent_text = _ruling_record_text_at(parent)
+    parent_selections = approval_gate.ruled_options(parent_text)
+    assert all(label is None for label in parent_selections.values()), parent_selections
+    parent_problems = ruling_record_problems(parent_text)
+    assert len(parent_problems) == len(approval_gate.RULING_ITEM_IDS), parent_problems
+    assert all(
+        problem.startswith("RULING_SECTION_NOT_YET_RULED") for problem in parent_problems
+    ), parent_problems
+
+    changed = reader.diff_tree_blobs(
+        parent, PROFILE_RULING_RECORD_COMMIT, repository_root=REPO_ROOT
+    )
+    assert set(changed) == {_RULING_RECORD_PATH}, sorted(changed)
+
+
+def test_no_phase_24_to_27_artifact_predates_the_profile_ruling() -> None:
+    """T-23-71, D23-18 (b), ROADMAP criterion 2, live on this repository's own history: no commit
+    reachable from HEAD back to `PHASE_TWENTY_ONE_BASE_COMMIT`, and not descended from the ruling
+    commit, touches a Phase 24-27 path.
+
+    Ancestry is the only signal; no timestamp is read. Non-vacuity is not claimed from this walk
+    returning `()`: the five throwaway histories above drive the same walker over the same code
+    and four of them report, so a walker that always answered `()` would fail there first.
+    """
+    head_commit = reader.resolve_head_commit(repository_root=REPO_ROOT)
+    findings = ancestry.pre_profile_ruling_phase_artifact_commits(
+        repository_root=REPO_ROOT,
+        base_commit=phase21_ancestry.PHASE_TWENTY_ONE_BASE_COMMIT,
+        ruling_commit=PROFILE_RULING_RECORD_COMMIT,
+        head_commit=head_commit,
+    )
+    assert findings == (), findings

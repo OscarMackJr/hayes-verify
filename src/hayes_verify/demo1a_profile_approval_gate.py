@@ -9,13 +9,27 @@ reproduces both gaps against the unchanged Phase 21 gate.
 
 **What this module adds (T-21-18 closed, T-21-98 strengthened).** `approved_profile_refusal` calls
 the Phase 21 gate first and returns its code unchanged. It then refuses, first match wins, in
-`APPROVAL_GATE_REFUSAL_CODES` order: a pin other than the confirmed EMS pin; a ruling record other
-than the Phase 23 record; any of the seven profile-content items whose verbatim selected option is
-not a pinned approving option, or which is unruled; controls whose digest is not the digest the
-M2 question carried for the selected rule; a version other than the ruled Hayes-local `1.0.0`;
-root classes other than the ruled projection (the sorted classes the controls use, each in the
-six-token vocabulary). It never interprets ruling prose: it matches pinned verbatim labels and a
-pinned digest line only, and a free-text `Other` approves nothing.
+`APPROVAL_GATE_REFUSAL_CODES` order: a pin other than the confirmed EMS pin; a ruling record at a
+path other than the Phase 23 record's; a ruling record cited at any commit but
+`PROFILE_RULING_RECORD_COMMIT`; any of the seven profile-content items whose verbatim selected
+option is not a pinned approving option, or which is unruled; controls whose digest is not the
+digest the M2 question carried for the selected rule; a version other than the ruled Hayes-local
+`1.0.0`; root classes other than the ruled projection (the sorted classes the controls use, each in
+the six-token vocabulary). It never interprets ruling prose: it matches pinned verbatim labels and
+a pinned digest line only, and a free-text `Other` approves nothing.
+
+**The record's commit, pinned as well as its path (CR-01 of `23-REVIEW.md`; plan 23-09).** Until
+plan 23-09 the gate proved only that the cited record was at the Phase 23 record's **path**, and
+read what it said at whatever commit the profile itself named. The M2 question line in that record
+is the only source of the ruled controls digest, so an ordinary commit on the trusted branch
+editing the record, together with a profile citing that new commit and carrying the matching
+controls, was consumed. `_record_commit_is_the_ruled_commit` closes that: the cited commit must be
+`PROFILE_RULING_RECORD_COMMIT`, the commit the developer's selections were recorded in, and any
+other is refused `PROFILE_RULING_RECORD_NOT_THE_RULED_COMMIT`. The record's **blob** is
+deliberately not pinned as well: a commit id already determines the blob at a path, so a second
+constant would add nothing against an actor who cannot rewrite history, and rewriting this
+repository's history is outside the threat model -- the accepted row T-23-84 of `23-09-PLAN.md`
+carries that rationale, and the commit pin fails closed under a rewrite rather than open.
 
 **Branch, projection and loader.** `profile_branch` derives `CANDIDATE_EMPTY`, `PROFILE_APPROVED`
 or `PROFILE_NOT_APPROVED` mechanically from a record's text. `approved_profile_from_candidate`
@@ -77,6 +91,16 @@ PHASE_TWENTY_THREE_RULING_RECORD_PATH: Final[str] = (
     ".planning/phases/23-supported-control-profile-its-approval-gate/"
     "23-CHECKPOINT-PROFILE-REVIEW.md"
 )
+# The commit in which the developer's seven verbatim selections were recorded: the ruling record
+# was committed alone there, and it is the newest of the exactly two commits over the record's
+# path. Measured with git, never typed from memory, and re-measured at plan 23-09.
+# `tests/test_demo1a_profile_ancestry.py` proves it the first ruled version of the record -- every
+# item ruled here, none ruled at its parent, nothing else touched by the commit, and the record's
+# blob unchanged since -- in
+# `::test_the_pinned_profile_ruling_commit_is_the_first_ruled_version_of_the_record`. That file
+# binds this same constant rather than declaring a second literal, so one pin serves the module
+# and the test tree.
+PROFILE_RULING_RECORD_COMMIT: Final[str] = "3c8e899f0cc489028e50396e6c0dd38f7355289a"
 APPROVED_PROFILE_PATH: Final[str] = "docs/demo1a/DEMO_1A_APPROVED_SUPPORTED_CONTROL_PROFILE.json"
 PROFILE_ID: Final[str] = "PROFILE-demo1a-supported-controls"
 HAYES_PROFILE_LOCAL_VERSION: Final[str] = "1.0.0"
@@ -126,6 +150,9 @@ PROFILE_EMS_PIN_NOT_CONFIRMED: Final[str] = "PROFILE_EMS_PIN_NOT_CONFIRMED"
 PROFILE_RULING_RECORD_NOT_PHASE_TWENTY_THREE: Final[str] = (
     "PROFILE_RULING_RECORD_NOT_PHASE_TWENTY_THREE"
 )
+PROFILE_RULING_RECORD_NOT_THE_RULED_COMMIT: Final[str] = (
+    "PROFILE_RULING_RECORD_NOT_THE_RULED_COMMIT"
+)
 PROFILE_RULED_OPTION_NOT_APPROVING: Final[str] = "PROFILE_RULED_OPTION_NOT_APPROVING"
 PROFILE_CONTROLS_DIGEST_NOT_AS_RULED: Final[str] = "PROFILE_CONTROLS_DIGEST_NOT_AS_RULED"
 PROFILE_VERSION_FILL_NOT_AS_RULED: Final[str] = "PROFILE_VERSION_FILL_NOT_AS_RULED"
@@ -138,6 +165,7 @@ APPROVAL_GATE_REFUSAL_CODES: Final[tuple[str, ...]] = (
     PROFILE_DOCUMENT_UNREADABLE,
     PROFILE_EMS_PIN_NOT_CONFIRMED,
     PROFILE_RULING_RECORD_NOT_PHASE_TWENTY_THREE,
+    PROFILE_RULING_RECORD_NOT_THE_RULED_COMMIT,
     PROFILE_RULED_OPTION_NOT_APPROVING,
     PROFILE_CONTROLS_DIGEST_NOT_AS_RULED,
     PROFILE_VERSION_FILL_NOT_AS_RULED,
@@ -156,6 +184,7 @@ CAPABILITY_CONTROL_GATES: Final[tuple[tuple[str, str], ...]] = (
     ("ruled_options", "test_the_ruled_option_parser_reads_exactly_the_verbatim_selection"),
     ("APPROVING_OPTIONS", "test_the_option_check_is_load_bearing"),
     ("PHASE_TWENTY_THREE_RULING_RECORD_PATH", "test_the_record_path_check_is_load_bearing"),
+    ("PROFILE_RULING_RECORD_COMMIT", "test_the_ruling_commit_check_is_load_bearing"),
     ("ruled_rule_digests", "test_the_digest_check_is_load_bearing"),
     ("HAYES_PROFILE_LOCAL_VERSION", "test_the_version_fill_check_is_load_bearing"),
     ("approved_profile_refusal", "test_the_refusal_precedence_is_first_match_wins"),
@@ -358,6 +387,15 @@ def _record_path_is_phase_twenty_three(profile: dict) -> bool:
     return profile["approval"]["ruling_record"]["path"] == PHASE_TWENTY_THREE_RULING_RECORD_PATH
 
 
+def _record_commit_is_the_ruled_commit(profile: dict) -> bool:
+    """The cited ruling commit is the one the developer's selections were recorded in.
+
+    The constant is read through the module's own global at call time, never captured in a default
+    argument, so a rebinding of either this predicate or `PROFILE_RULING_RECORD_COMMIT` is
+    observed (override 30)."""
+    return profile["approval"]["ruling_record"]["commit"] == PROFILE_RULING_RECORD_COMMIT
+
+
 def _option_approving(item: str, label: str | None) -> bool:
     return label is not None and label in APPROVING_OPTIONS[item]
 
@@ -423,6 +461,8 @@ def approved_profile_refusal(
         return PROFILE_EMS_PIN_NOT_CONFIRMED
     if not _record_path_is_phase_twenty_three(profile):
         return PROFILE_RULING_RECORD_NOT_PHASE_TWENTY_THREE
+    if not _record_commit_is_the_ruled_commit(profile):
+        return PROFILE_RULING_RECORD_NOT_THE_RULED_COMMIT
     text = _ruling_record_text(profile, repository_root=repository_root)
     options = ruled_options(text)
     if not all(_option_approving(item, options[item]) for item in RULING_ITEM_IDS):

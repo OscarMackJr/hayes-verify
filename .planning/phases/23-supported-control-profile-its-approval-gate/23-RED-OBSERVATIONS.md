@@ -962,3 +962,98 @@ the date is read at a word boundary instead (`\bon (<date>)\b`), in the script a
 exactly one provenance line or that line carries other than exactly one date. **The record was not
 edited**, and no date was supplied from anywhere but the record: `git diff --quiet` over
 `23-CHECKPOINT-PROFILE-REVIEW.md` printed `EXIT=0` before and after this task.
+
+## 23-09 Task 1 -- the ruling record's commit, pinned
+
+**Date:** 2026-09-20. **Plan:** 23-09, gap closure for `23-REVIEW.md` CR-01. **HEAD at the run:**
+`f2f49cc0409fd6641afef387f56cabd4de76e8d7`.
+
+Two items were appended to `tests/test_demo1a_profile_approval_gate.py` before
+`PROFILE_RULING_RECORD_COMMIT`, `PROFILE_RULING_RECORD_NOT_THE_RULED_COMMIT` or
+`_record_commit_is_the_ruled_commit` existed anywhere in
+`src/hayes_verify/demo1a_profile_approval_gate.py`:
+`test_a_profile_citing_a_later_commit_of_the_same_record_is_refused` and
+`test_the_ruling_commit_check_is_load_bearing`. Neither uses `_consumable_case`: both run against
+this repository and its real committed profile, which is what makes them proof that the check
+fires rather than proof that a synthetic fixture was built to fit it.
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_profile_approval_gate.py
+
+The runner's own summary line:
+
+    2 failed, 40 passed in 45.02s
+
+Forty-two collected; the forty pre-existing items are untouched by this RED.
+
+### The failing assertions, verbatim
+
+`::test_a_profile_citing_a_later_commit_of_the_same_record_is_refused` fails on the pin's absence
+from the module -- the whole of CR-01 in one line:
+
+    >       assert profile["approval"]["ruling_record"]["commit"] == gate.PROFILE_RULING_RECORD_COMMIT
+                                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    E       AttributeError: module 'hayes_verify.demo1a_profile_approval_gate' has no attribute 'PROFILE_RULING_RECORD_COMMIT'
+
+`::test_the_ruling_commit_check_is_load_bearing` fails one step further in, and its failure **is**
+the defect reproduced: the committed profile with its cited commit replaced by HEAD is consumed
+today, refusal `None`.
+
+    >       assert (
+                gate.approved_profile_refusal(later, repository_root=REPO_ROOT, reachable_from=head)
+                == _RULING_COMMIT_CODE
+            )
+    E       AssertionError: assert None == 'PROFILE_RULING_RECORD_NOT_THE_RULED_COMMIT'
+
+### Scratch plugins (override 30)
+
+None were needed for this RED. Override 30 requires a plugin run where a leg's real answer and its
+neutralised answer coincide; here they do not. The load-bearing leg's two observations are made in
+one process by `monkeypatch.setattr(gate, "_record_commit_is_the_ruled_commit", ..., raising=True)`
+against the real module, with the un-neutralised refusal asserted first, and the RED above records
+that same leg failing before the predicate exists at all.
+
+### Measured divergence from the pre-registered green, and what caused it (override 13)
+
+`23-09-PLAN.md` Task 1 part B enumerates the helper's call sites as **22 calls across 17 test
+functions**, which is correct and was reproduced here with `ast` before the run: 17 functions, 22
+calls, six already carrying `monkeypatch` and eleven gaining it, the two multi-call functions being
+`::test_root_source_classes_other_than_the_ruled_projection_are_refused` (3) and
+`::test_the_refusal_precedence_is_first_match_wins` (4). All 22 were rewired, and parts A and C
+were applied exactly as written. The first green run then read, **measured, not fitted**:
+
+    1 failed, 41 passed in 43.63s
+
+with the one failure:
+
+    >           assert _refusal(profile, repo, commit) == _DIGEST_CODE, name
+    E           AssertionError: other_rule
+    E           assert 'PROFILE_RULI..._RULED_COMMIT' == 'PROFILE_CONT..._NOT_AS_RULED'
+    E
+    E             - PROFILE_CONTROLS_DIGEST_NOT_AS_RULED
+    E             + PROFILE_RULING_RECORD_NOT_THE_RULED_COMMIT
+
+The cause is an enumeration gap in the plan, not in the fix. The item
+`::test_a_question_without_the_selected_rule_digest_is_refused` is a twenty-third SYNTHETIC
+deployment that does **not** come through `_consumable_case`: it needs a different record text
+per case, so it calls
+`_committed_record_repo` and `_synthetic_profile` directly and then asserts the digest code. With
+the commit check armed against the real pin, the new code fires first, exactly as designed. The
+plan's own `<behavior>` clause -- "Every synthetic case in the file reaches the refusal it reached
+before, because a synthetic deployment's ruling commit is its own throwaway commit" -- is what that
+case now satisfies: the pin is rebound to each case's own throwaway commit inside the loop, by the
+same `monkeypatch.setattr(..., raising=True)` mechanism `_consumable_case` uses. An `ast` sweep
+confirms this was the only `_refusal` caller outside the 17 rewired functions.
+
+**This is a widening of the rewiring, never a weakening of the check.** The three items that arm
+the real pin are untouched, and they are the only proof the check fires:
+`::test_a_profile_citing_a_later_commit_of_the_same_record_is_refused`,
+`::test_the_ruling_commit_check_is_load_bearing`, and the path-and-commit leg of
+`::test_the_refusal_precedence_is_first_match_wins`. No record, no profile and no ruling was edited
+to make anything green. After the twenty-third rebinding the same command reads:
+
+    42 passed in 47.24s
+
+which is the plan's pre-registered figure, reached by one disclosed deviation rather than by
+fitting.

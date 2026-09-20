@@ -84,6 +84,11 @@ _PROVENANCE: Final[str] = (
 _ELSEWHERE_PIN: Final[str] = "1" * 40
 _APPROVED_ON: Final[str] = "2026-09-19"
 _SYNTHETIC_CLASS: Final[str] = "EMS_REPOSITORY_EVIDENCE"
+# The module's real ruling-commit pin, captured at import time, before any test can rebind it.
+# `_consumable_case` rebinds `gate.PROFILE_RULING_RECORD_COMMIT` to each SYNTHETIC deployment's own
+# throwaway commit; the path-and-commit leg of `::test_the_refusal_precedence_is_first_match_wins`
+# needs the real value back while it runs.
+_REAL_RULING_RECORD_COMMIT: Final[str] = gate.PROFILE_RULING_RECORD_COMMIT
 
 
 def _synthetic_controls(control_ids: tuple[str, ...] = ("EMS-CTRL-901", "EMS-CTRL-902")) -> list:
@@ -173,6 +178,7 @@ def _consumable_case(
     tmp_path: Path,
     selections: Mapping[str, str],
     *,
+    monkeypatch: pytest.MonkeyPatch,
     ems_commit: str = resolution.CONFIRMED_EMS_PIN,
     record_path: str = _PHASE_TWENTY_THREE_RECORD_PATH,
     controls: list | None = None,
@@ -180,7 +186,18 @@ def _consumable_case(
 ) -> tuple[dict, Path, str]:
     """A committed SYNTHETIC record carrying `selections` and the R1 digest of the profile's
     controls (`controls`, or the SYNTHETIC two), and a profile citing it. Returns
-    `(profile, repo, commit)`."""
+    `(profile, repo, commit)`.
+
+    `monkeypatch` is required, keyword-only: a SYNTHETIC deployment's ruling commit is its own
+    throwaway commit, never the commit the developer's selections were recorded in, so the
+    module's `PROFILE_RULING_RECORD_COMMIT` is rebound to it before the case is returned.
+    Teardown is per test function, and a test using several cases takes the pin of its most
+    recent one. What proves the commit check actually fires is not any case built here but the
+    three items that do not come through this helper --
+    `::test_a_profile_citing_a_later_commit_of_the_same_record_is_refused`,
+    `::test_the_ruling_commit_check_is_load_bearing` and the path-and-commit leg of
+    `::test_the_refusal_precedence_is_first_match_wins` -- each run against this repository and
+    its real committed profile."""
     digests = (
         _synthetic_digests()
         if controls is None
@@ -191,6 +208,7 @@ def _consumable_case(
     profile = _synthetic_profile(commit, ems_commit=ems_commit, record_path=record_path)
     if controls is not None:
         profile["controls"] = copy.deepcopy(controls)
+    monkeypatch.setattr(gate, "PROFILE_RULING_RECORD_COMMIT", commit, raising=True)
     return profile, repo, commit
 
 
@@ -199,10 +217,14 @@ def _consumable_case(
 # ---------------------------------------------------------------------------------------------
 
 
-def test_an_all_reject_ruling_record_passes_the_phase_21_gate(tmp_path: Path) -> None:
+def test_an_all_reject_ruling_record_passes_the_phase_21_gate(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """T-21-18, reproduced: every item selects a non-approving option, the record is fully ruled
     for the Phase 21 gate, and a schema-valid profile citing it is consumable there."""
-    profile, repo, commit = _consumable_case(tmp_path, _NON_APPROVING_SELECTIONS)
+    profile, repo, commit = _consumable_case(
+        tmp_path, _NON_APPROVING_SELECTIONS, monkeypatch=monkeypatch
+    )
     text = _synthetic_record(_NON_APPROVING_SELECTIONS, m2_digests=_synthetic_digests())
     assert phase21_gate.ruling_record_problems(text) == []
     assert (
@@ -213,11 +235,13 @@ def test_an_all_reject_ruling_record_passes_the_phase_21_gate(tmp_path: Path) ->
     )
 
 
-def test_a_profile_pinned_to_another_ems_commit_passes_the_phase_21_gate(tmp_path: Path) -> None:
+def test_a_profile_pinned_to_another_ems_commit_passes_the_phase_21_gate(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """The Phase 21 gate has no pin check: a profile pinned elsewhere, citing a fully approving
     record, is consumable there."""
     profile, repo, commit = _consumable_case(
-        tmp_path, _APPROVING_SELECTIONS, ems_commit=_ELSEWHERE_PIN
+        tmp_path, _APPROVING_SELECTIONS, monkeypatch=monkeypatch, ems_commit=_ELSEWHERE_PIN
     )
     assert profile["ems_pin"]["ems_commit"] != resolution.CONFIRMED_EMS_PIN
     assert (
@@ -260,7 +284,9 @@ def _edit_section(text: str, item: str, old: str, new: str) -> str:
     return text[:start] + section.replace(old, new, 1) + text[end:]
 
 
-def test_a_fully_approving_ruling_passes_the_phase_23_gate(tmp_path: Path) -> None:
+def test_a_fully_approving_ruling_passes_the_phase_23_gate(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """The positive leg: every item approving, pinned, citing the Phase 23 record path. The
     test-local literals are also checked against the module's own."""
     assert _ITEM_IDS == gate.RULING_ITEM_IDS
@@ -269,7 +295,9 @@ def test_a_fully_approving_ruling_passes_the_phase_23_gate(tmp_path: Path) -> No
         assert _NON_APPROVING_SELECTIONS[item] not in gate.APPROVING_OPTIONS[item], item
     assert _PHASE_TWENTY_THREE_RECORD_PATH == gate.PHASE_TWENTY_THREE_RULING_RECORD_PATH
 
-    profile, repo, commit = _consumable_case(tmp_path, _APPROVING_SELECTIONS)
+    profile, repo, commit = _consumable_case(
+        tmp_path, _APPROVING_SELECTIONS, monkeypatch=monkeypatch
+    )
     assert _refusal(profile, repo, commit) is None
     assert (
         gate.require_approved_profile(profile, repository_root=repo, reachable_from=commit)
@@ -277,9 +305,13 @@ def test_a_fully_approving_ruling_passes_the_phase_23_gate(tmp_path: Path) -> No
     )
 
 
-def test_an_all_reject_ruling_record_is_refused_by_the_phase_23_gate(tmp_path: Path) -> None:
+def test_an_all_reject_ruling_record_is_refused_by_the_phase_23_gate(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """T-23-30: the reproduced gap, closed."""
-    profile, repo, commit = _consumable_case(tmp_path, _NON_APPROVING_SELECTIONS)
+    profile, repo, commit = _consumable_case(
+        tmp_path, _NON_APPROVING_SELECTIONS, monkeypatch=monkeypatch
+    )
     assert (
         phase21_gate.profile_consumption_refusal(
             profile, repository_root=repo, reachable_from=commit
@@ -293,11 +325,13 @@ def test_an_all_reject_ruling_record_is_refused_by_the_phase_23_gate(tmp_path: P
 
 
 @pytest.mark.parametrize("item", ["O6", "M1", "M2", "V1", "E1", "F1", "B1"])
-def test_a_non_approving_option_on_any_ruled_item_is_refused(tmp_path: Path, item: str) -> None:
+def test_a_non_approving_option_on_any_ruled_item_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, item: str
+) -> None:
     """T-23-30, T-23-35 (D23-16 as revised): one non-approving item, the rest approving, is
     refused; M2's case is the free-text `Other`."""
     profile, repo, commit = _consumable_case(
-        tmp_path, _with(item, _NON_APPROVING_SELECTIONS[item])
+        tmp_path, _with(item, _NON_APPROVING_SELECTIONS[item]), monkeypatch=monkeypatch
     )
     assert (
         phase21_gate.profile_consumption_refusal(
@@ -313,16 +347,20 @@ def test_the_option_check_is_load_bearing(
 ) -> None:
     """Override 30: the real answer first, then `_option_approving` neutralised in the real
     module, and the refusal disappears."""
-    profile, repo, commit = _consumable_case(tmp_path, _with("E1", "Reject"))
+    profile, repo, commit = _consumable_case(
+        tmp_path, _with("E1", "Reject"), monkeypatch=monkeypatch
+    )
     assert _refusal(profile, repo, commit) == _OPTION_CODE
     monkeypatch.setattr(gate, "_option_approving", lambda _item, _label: True, raising=True)
     assert _refusal(profile, repo, commit) is None
 
 
-def test_a_profile_pinned_to_another_ems_commit_is_refused(tmp_path: Path) -> None:
+def test_a_profile_pinned_to_another_ems_commit_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """T-23-31: the reproduced pin gap, closed."""
     profile, repo, commit = _consumable_case(
-        tmp_path, _APPROVING_SELECTIONS, ems_commit=_ELSEWHERE_PIN
+        tmp_path, _APPROVING_SELECTIONS, monkeypatch=monkeypatch, ems_commit=_ELSEWHERE_PIN
     )
     assert _refusal(profile, repo, commit) == _PIN_CODE
 
@@ -330,18 +368,20 @@ def test_a_profile_pinned_to_another_ems_commit_is_refused(tmp_path: Path) -> No
 def test_the_pin_check_is_load_bearing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Override 30: `_pin_confirmed` neutralised, and the pin refusal disappears."""
     profile, repo, commit = _consumable_case(
-        tmp_path, _APPROVING_SELECTIONS, ems_commit=_ELSEWHERE_PIN
+        tmp_path, _APPROVING_SELECTIONS, monkeypatch=monkeypatch, ems_commit=_ELSEWHERE_PIN
     )
     assert _refusal(profile, repo, commit) == _PIN_CODE
     monkeypatch.setattr(gate, "_pin_confirmed", lambda _profile: True, raising=True)
     assert _refusal(profile, repo, commit) is None
 
 
-def test_a_profile_citing_another_ruling_record_path_is_refused(tmp_path: Path) -> None:
+def test_a_profile_citing_another_ruling_record_path_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """T-23-32: a fully approving record at another `.planning/` path passes the Phase 21 gate and
     is refused here."""
     profile, repo, commit = _consumable_case(
-        tmp_path, _APPROVING_SELECTIONS, record_path=_OTHER_RECORD_PATH
+        tmp_path, _APPROVING_SELECTIONS, monkeypatch=monkeypatch, record_path=_OTHER_RECORD_PATH
     )
     assert (
         phase21_gate.profile_consumption_refusal(
@@ -358,7 +398,7 @@ def test_the_record_path_check_is_load_bearing(
     """Override 30: `_record_path_is_phase_twenty_three` neutralised, and the path refusal
     disappears."""
     profile, repo, commit = _consumable_case(
-        tmp_path, _APPROVING_SELECTIONS, record_path=_OTHER_RECORD_PATH
+        tmp_path, _APPROVING_SELECTIONS, monkeypatch=monkeypatch, record_path=_OTHER_RECORD_PATH
     )
     assert _refusal(profile, repo, commit) == _PATH_CODE
     monkeypatch.setattr(
@@ -476,10 +516,14 @@ def _classed_controls(classes: tuple[str, str]) -> list:
     return controls
 
 
-def test_a_profile_whose_controls_differ_from_the_ruled_digest_is_refused(tmp_path: Path) -> None:
+def test_a_profile_whose_controls_differ_from_the_ruled_digest_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """T-23-33: a control altered, dropped or added after the ruling is refused; each still
     passes the Phase 21 gate."""
-    profile, repo, commit = _consumable_case(tmp_path, _APPROVING_SELECTIONS)
+    profile, repo, commit = _consumable_case(
+        tmp_path, _APPROVING_SELECTIONS, monkeypatch=monkeypatch
+    )
     assert _refusal(profile, repo, commit) is None
     for change in (_set_evaluator, _drop_control, _add_control):
         document = _altered(profile, change)
@@ -494,16 +538,24 @@ def test_a_profile_whose_controls_differ_from_the_ruled_digest_is_refused(tmp_pa
 
 def test_the_digest_check_is_load_bearing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Override 30: `_digest_as_ruled` neutralised, and the digest refusal disappears."""
-    profile, repo, commit = _consumable_case(tmp_path, _APPROVING_SELECTIONS)
+    profile, repo, commit = _consumable_case(
+        tmp_path, _APPROVING_SELECTIONS, monkeypatch=monkeypatch
+    )
     document = _altered(profile, _set_evaluator)
     assert _refusal(document, repo, commit) == _DIGEST_CODE
     monkeypatch.setattr(gate, "_digest_as_ruled", lambda _profile, _text: True, raising=True)
     assert _refusal(document, repo, commit) is None
 
 
-def test_a_question_without_the_selected_rule_digest_is_refused(tmp_path: Path) -> None:
+def test_a_question_without_the_selected_rule_digest_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """T-23-33: M2 selects R1; a question carrying only R2's digest, R1's digest twice, or no
-    digest at all is refused, and `ruled_rule_digests` reads each case exactly."""
+    digest at all is refused, and `ruled_rule_digests` reads each case exactly.
+
+    This item builds its SYNTHETIC deployments directly rather than through `_consumable_case`,
+    because each case needs its own record text, so it rebinds the module's ruling-commit pin
+    itself, once per case, for the reason given in `_consumable_case`'s own docstring."""
     digest = _synthetic_digests()["R1"]
     cases = {
         "other_rule": ({"R2": digest}, {"R2": digest}),
@@ -526,6 +578,7 @@ def test_a_question_without_the_selected_rule_digest_is_refused(tmp_path: Path) 
             ems_commit=resolution.CONFIRMED_EMS_PIN,
             record_path=_PHASE_TWENTY_THREE_RECORD_PATH,
         )
+        monkeypatch.setattr(gate, "PROFILE_RULING_RECORD_COMMIT", commit, raising=True)
         assert _refusal(profile, repo, commit) == _DIGEST_CODE, name
 
     carried = _synthetic_record(_APPROVING_SELECTIONS, m2_digests={"R1": digest, "R2P": "a" * 64})
@@ -533,11 +586,13 @@ def test_a_question_without_the_selected_rule_digest_is_refused(tmp_path: Path) 
 
 
 def test_a_control_or_profile_version_other_than_the_ruled_fill_is_refused(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """T-23-34 (D23-11): a `control_version` or `profile_version` other than `1.0.0` is refused.
     The digest excludes `control_version`, so the digest check does not see either change."""
-    profile, repo, commit = _consumable_case(tmp_path, _APPROVING_SELECTIONS)
+    profile, repo, commit = _consumable_case(
+        tmp_path, _APPROVING_SELECTIONS, monkeypatch=monkeypatch
+    )
     for change in (_bump_control_version, _bump_profile_version):
         document = _altered(profile, change)
         assert _refusal(document, repo, commit) == _VERSION_CODE, change.__name__
@@ -547,23 +602,29 @@ def test_the_version_fill_check_is_load_bearing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Override 30: `_version_fill_as_ruled` neutralised, and the fill refusal disappears."""
-    profile, repo, commit = _consumable_case(tmp_path, _APPROVING_SELECTIONS)
+    profile, repo, commit = _consumable_case(
+        tmp_path, _APPROVING_SELECTIONS, monkeypatch=monkeypatch
+    )
     document = _altered(profile, _bump_profile_version)
     assert _refusal(document, repo, commit) == _VERSION_CODE
     monkeypatch.setattr(gate, "_version_fill_as_ruled", lambda _profile: True, raising=True)
     assert _refusal(document, repo, commit) is None
 
 
-def test_root_source_classes_other_than_the_ruled_projection_are_refused(tmp_path: Path) -> None:
+def test_root_source_classes_other_than_the_ruled_projection_are_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """T-23-34 (D23-12): root classes carrying an unused vocabulary token, a used token outside
     the six-token vocabulary, or the used tokens out of sorted order, are refused. The controls
     and the ruled digest agree in every case, so only the class check can refuse."""
-    profile, repo, commit = _consumable_case(tmp_path, _APPROVING_SELECTIONS)
+    profile, repo, commit = _consumable_case(
+        tmp_path, _APPROVING_SELECTIONS, monkeypatch=monkeypatch
+    )
     assert _refusal(_altered(profile, _add_unused_class), repo, commit) == _CLASSES_CODE
 
     outside = _classed_controls((_OUT_OF_VOCABULARY_CLASS, _OUT_OF_VOCABULARY_CLASS))
     profile, repo, commit = _consumable_case(
-        tmp_path, _APPROVING_SELECTIONS, controls=outside, name="outside"
+        tmp_path, _APPROVING_SELECTIONS, monkeypatch=monkeypatch, controls=outside, name="outside"
     )
     profile["evidence_source_classes"] = [_OUT_OF_VOCABULARY_CLASS]
     assert (
@@ -576,7 +637,7 @@ def test_root_source_classes_other_than_the_ruled_projection_are_refused(tmp_pat
 
     two = _classed_controls((_SYNTHETIC_CLASS, "EMS_PLATFORM_EVIDENCE"))
     profile, repo, commit = _consumable_case(
-        tmp_path, _APPROVING_SELECTIONS, controls=two, name="order"
+        tmp_path, _APPROVING_SELECTIONS, monkeypatch=monkeypatch, controls=two, name="order"
     )
     profile["evidence_source_classes"] = ["EMS_PLATFORM_EVIDENCE", _SYNTHETIC_CLASS]
     assert _refusal(profile, repo, commit) is None
@@ -588,21 +649,26 @@ def test_the_source_class_check_is_load_bearing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Override 30: `_source_classes_as_ruled` neutralised, and the class refusal disappears."""
-    profile, repo, commit = _consumable_case(tmp_path, _APPROVING_SELECTIONS)
+    profile, repo, commit = _consumable_case(
+        tmp_path, _APPROVING_SELECTIONS, monkeypatch=monkeypatch
+    )
     document = _altered(profile, _add_unused_class)
     assert _refusal(document, repo, commit) == _CLASSES_CODE
     monkeypatch.setattr(gate, "_source_classes_as_ruled", lambda _profile: True, raising=True)
     assert _refusal(document, repo, commit) is None
 
 
-def test_the_refusal_precedence_is_first_match_wins(tmp_path: Path) -> None:
-    """T-23-38: the declared eight in order; a profile wrong in two ways reports the earlier
+def test_the_refusal_precedence_is_first_match_wins(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """T-23-38: the declared nine in order; a profile wrong in two ways reports the earlier
     code, and any Phase 21 code comes before every Phase 23 code."""
     assert gate.APPROVAL_GATE_REFUSAL_CODES == (
         "PROFILE_DOCUMENT_ABSENT",
         "PROFILE_DOCUMENT_UNREADABLE",
         "PROFILE_EMS_PIN_NOT_CONFIRMED",
         "PROFILE_RULING_RECORD_NOT_PHASE_TWENTY_THREE",
+        "PROFILE_RULING_RECORD_NOT_THE_RULED_COMMIT",
         "PROFILE_RULED_OPTION_NOT_APPROVING",
         "PROFILE_CONTROLS_DIGEST_NOT_AS_RULED",
         "PROFILE_VERSION_FILL_NOT_AS_RULED",
@@ -611,21 +677,43 @@ def test_the_refusal_precedence_is_first_match_wins(tmp_path: Path) -> None:
     assert not set(gate.APPROVAL_GATE_REFUSAL_CODES) & set(phase21_gate.REFUSAL_CODES)
 
     profile, repo, commit = _consumable_case(
-        tmp_path, _APPROVING_SELECTIONS, ems_commit=_ELSEWHERE_PIN, record_path=_OTHER_RECORD_PATH
+        tmp_path,
+        _APPROVING_SELECTIONS,
+        monkeypatch=monkeypatch,
+        ems_commit=_ELSEWHERE_PIN,
+        record_path=_OTHER_RECORD_PATH,
     )
     assert _refusal(profile, repo, commit) == _PIN_CODE
     unschema = _altered(profile, lambda document: document.update({"approved_by": "someone"}))
     assert _refusal(unschema, repo, commit) == "PROFILE_SCHEMA_INVALID"
 
     profile, repo, commit = _consumable_case(
-        tmp_path, _with("E1", "Reject"), record_path=_OTHER_RECORD_PATH, name="path_option"
+        tmp_path,
+        _with("E1", "Reject"),
+        monkeypatch=monkeypatch,
+        record_path=_OTHER_RECORD_PATH,
+        name="path_option",
     )
     assert _refusal(profile, repo, commit) == _PATH_CODE
 
-    profile, repo, commit = _consumable_case(tmp_path, _with("E1", "Reject"), name="option")
+    # Wrong in both the record path and the cited commit: the path code, which comes first. The
+    # pin is put back to the module's real value, which `_consumable_case` has just rebound to the
+    # throwaway commit above, so the commit check is genuinely armed for this leg.
+    monkeypatch.setattr(
+        gate, "PROFILE_RULING_RECORD_COMMIT", _REAL_RULING_RECORD_COMMIT, raising=True
+    )
+    assert commit != gate.PROFILE_RULING_RECORD_COMMIT
+    assert not gate._record_commit_is_the_ruled_commit(profile)
+    assert _refusal(profile, repo, commit) == _PATH_CODE
+
+    profile, repo, commit = _consumable_case(
+        tmp_path, _with("E1", "Reject"), monkeypatch=monkeypatch, name="option"
+    )
     assert _refusal(_altered(profile, _set_evaluator), repo, commit) == _OPTION_CODE
 
-    profile, repo, commit = _consumable_case(tmp_path, _APPROVING_SELECTIONS, name="later")
+    profile, repo, commit = _consumable_case(
+        tmp_path, _APPROVING_SELECTIONS, monkeypatch=monkeypatch, name="later"
+    )
 
     def _digest_and_version(document: dict) -> None:
         _set_evaluator(document)
@@ -715,7 +803,7 @@ def test_every_declared_capability_control_names_a_gate_that_exists() -> None:
             if not (hasattr(gate, control) and name in defined)
         ]
 
-    assert len(gate.CAPABILITY_CONTROL_GATES) == 11
+    assert len(gate.CAPABILITY_CONTROL_GATES) == 12
     assert _missing(gate.CAPABILITY_CONTROL_GATES) == []
     planted = (("ruled_options", "test_a_planted_gate_that_does_not_exist_in_this_file"),)
     assert _missing(planted) == list(planted)
@@ -1050,3 +1138,77 @@ def test_the_approved_profile_state_check_fires_on_a_planted_profile(tmp_path: P
 def _json_bytes(document: dict) -> bytes:
     """`document` as UTF-8 JSON bytes."""
     return json.dumps(document).encode("utf-8")
+
+
+# ---------------------------------------------------------------------------------------------
+# 23-09, CR-01: the ruling record's commit, pinned in the module (T-23-80, T-23-81, T-23-82)
+#
+# These two items are the only ones in this file that run against THIS repository and its real
+# committed profile rather than a SYNTHETIC deployment under `tmp_path`, and neither uses
+# `_consumable_case`. That is deliberate: every synthetic case rebinds the module's pin to its own
+# throwaway ruling commit, so only these two (and the precedence leg below) observe the real pin.
+# Neither item reviews the developer's ruling; each reads it and nothing more.
+# ---------------------------------------------------------------------------------------------
+
+_RULING_COMMIT_CODE: Final[str] = "PROFILE_RULING_RECORD_NOT_THE_RULED_COMMIT"
+
+
+def _committed_profile() -> dict:
+    """This repository's own committed approved profile, read strictly. Never altered on disk:
+    every alteration below is applied to a deep copy."""
+    return conditions.load_json_strictly((REPO_ROOT / gate.APPROVED_PROFILE_PATH).read_bytes())
+
+
+def _citing(profile: dict, commit: str) -> dict:
+    """A deep copy of `profile` whose `approval.ruling_record.commit` is `commit`."""
+    return _altered(
+        profile, lambda document: document["approval"]["ruling_record"].update({"commit": commit})
+    )
+
+
+def test_a_profile_citing_a_later_commit_of_the_same_record_is_refused() -> None:
+    """CR-01 (T-23-80, T-23-82): the gate pinned the ruling record's path but not its commit, so
+    a profile citing any later commit of the same record was consumed. The unaltered committed
+    profile is still consumed at HEAD; a copy citing HEAD -- same path, later commit -- is
+    refused `PROFILE_RULING_RECORD_NOT_THE_RULED_COMMIT`. The module's pin is also asserted equal
+    to the commit the committed document itself cites, so the pin cannot drift from the document
+    it binds."""
+    profile = _committed_profile()
+    head = reader.resolve_head_commit(repository_root=REPO_ROOT)
+    assert profile["approval"]["ruling_record"]["path"] == (
+        gate.PHASE_TWENTY_THREE_RULING_RECORD_PATH
+    )
+    assert profile["approval"]["ruling_record"]["commit"] == gate.PROFILE_RULING_RECORD_COMMIT
+    assert head != gate.PROFILE_RULING_RECORD_COMMIT
+    assert (
+        gate.approved_profile_refusal(profile, repository_root=REPO_ROOT, reachable_from=head)
+        is None
+    )
+    later = _citing(profile, head)
+    assert phase21_gate.profile_consumption_refusal(
+        later, repository_root=REPO_ROOT, reachable_from=head
+    ) is None
+    assert (
+        gate.approved_profile_refusal(later, repository_root=REPO_ROOT, reachable_from=head)
+        == gate.PROFILE_RULING_RECORD_NOT_THE_RULED_COMMIT
+        == _RULING_COMMIT_CODE
+    )
+
+
+def test_the_ruling_commit_check_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Override 30 (T-23-81): the real refusal first, then `_record_commit_is_the_ruled_commit`
+    neutralised in the real module, after which the same call is consumed. The predicate is
+    resolved on the module at call time, so the rebinding is genuinely observed."""
+    head = reader.resolve_head_commit(repository_root=REPO_ROOT)
+    later = _citing(_committed_profile(), head)
+    assert (
+        gate.approved_profile_refusal(later, repository_root=REPO_ROOT, reachable_from=head)
+        == _RULING_COMMIT_CODE
+    )
+    monkeypatch.setattr(
+        gate, "_record_commit_is_the_ruled_commit", lambda _profile: True, raising=True
+    )
+    assert (
+        gate.approved_profile_refusal(later, repository_root=REPO_ROOT, reachable_from=head)
+        is None
+    )

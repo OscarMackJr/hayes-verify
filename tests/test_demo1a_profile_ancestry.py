@@ -595,14 +595,14 @@ def test_the_union_preserves_the_composed_findings(
     )
 
 
-def test_the_phase_24_to_27_declared_path_set_ships_empty(
+def test_the_phase_24_to_27_declared_path_set_names_the_phase_24_surface(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """T-23-106: the declared home ships empty, and the predicate reads it at call time.
-
-    Nothing speculative belongs in the set: a path named there would assert that a file nobody
-    has written is covered by the walk. Its cardinality is pinned at zero, and every member of
-    the pinned Phase 20-23 union is outside it.
+    """T-23-106's emptiness pin is superseded here, by Phase 24, for the reason D24-05 gives: the
+    dedicated guard plan populates the declared set in the same phase that widens the walk, so the
+    set is never inert at the moment it first matters. This keeps what still holds from the
+    superseded test -- the Phase 20-23 union is still 71, the attribute is still a `frozenset`,
+    and the call-time-resolution leg is unchanged -- and drops only the emptiness claim.
 
     The last block is the leg that proves the constant is live rather than decorative. The
     predicate resolves the module global when it is given no `declared_paths`, so rebinding the
@@ -614,8 +614,7 @@ def test_the_phase_24_to_27_declared_path_set_ships_empty(
     assert hasattr(ancestry, "PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS")
     declared = ancestry.PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS
     assert isinstance(declared, frozenset), type(declared)
-    assert declared == frozenset()
-    assert len(declared) == 0
+    assert len(declared) == 13
     for path in ancestry.PHASE_TWENTY_THROUGH_TWENTY_THREE_DEMO1A_PATHS:
         assert path not in declared, path
 
@@ -628,6 +627,22 @@ def test_the_phase_24_to_27_declared_path_set_ships_empty(
         raising=True,
     )
     assert ancestry.is_phase_twenty_four_to_twenty_seven_path(planted)
+
+
+def test_the_phase_24_declared_paths_carry_no_escaping_shape() -> None:
+    """A measurement, not a boast. Because D24-02 keeps every Phase 24 module inside the
+    `demo1a_` namespace, this phase creates no path of the six escaping shapes Task 1 planted --
+    every one of the thirteen already matches `is_demo1a_artifact_path`, so the supplementary
+    walk's value for this phase's own surface is proven by Task 1's planted-shape tests rather
+    than by a real Phase 24 path. This does not close the escaping-shape problem for later
+    phases: the walk is widened, and Phase 25-27 must still declare their own paths.
+    """
+    declared = ancestry.PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS
+    assert len(declared) == 13
+    escaping = frozenset(
+        path for path in declared if not phase21_ancestry.is_demo1a_artifact_path(path)
+    )
+    assert escaping == frozenset(), escaping
 
 
 # ---------------------------------------------------------------------------------------------
@@ -652,6 +667,7 @@ def test_the_path_set_cardinality_pins_survive_optimisation() -> None:
     assert len(ancestry.PHASE_TWENTY_TWO_DEMO1A_PATHS) == 4
     assert len(ancestry.PHASE_TWENTY_THREE_DEMO1A_PATHS) == 15
     assert len(ancestry.PHASE_TWENTY_THROUGH_TWENTY_THREE_DEMO1A_PATHS) == 71
+    assert len(ancestry.PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS) == 13
 
     planted_source = "X = frozenset()\nassert len(X) == 0, len(X)\n"
     planted = ast.parse(planted_source)
@@ -677,6 +693,11 @@ def test_the_cardinality_pin_fires_on_a_planted_short_set() -> None:
             "PHASE_TWENTY_THROUGH_TWENTY_THREE_DEMO1A_PATHS",
             ancestry.PHASE_TWENTY_THROUGH_TWENTY_THREE_DEMO1A_PATHS,
             71,
+        ),
+        (
+            "PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS",
+            ancestry.PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS,
+            13,
         ),
     )
     for name, paths, expected in real:

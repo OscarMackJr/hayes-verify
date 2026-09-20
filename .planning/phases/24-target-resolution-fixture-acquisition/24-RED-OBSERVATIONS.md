@@ -49,3 +49,39 @@ After `declared_path_artifact_commits` was added and unioned in, the full file
 (`tests/test_demo1a_profile_ancestry.py`, no `-k` filter) read:
 
     24 passed in 194.75s (0:03:14)
+
+## 24-01 Task 2 -- populating the declared path set
+
+Date: 2026-09-20. Executor: gsd-executor for plan 24-01, HEAD `578bed93d5` before the task.
+
+`test_the_phase_24_to_27_declared_path_set_names_the_phase_24_surface` (replacing
+`test_the_phase_24_to_27_declared_path_set_ships_empty`),
+`test_the_phase_24_declared_paths_carry_no_escaping_shape`, and the widened
+`test_the_path_set_cardinality_pins_survive_optimisation` /
+`test_the_cardinality_pin_fires_on_a_planted_short_set` were written before
+`PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS` was populated, then run against the tree as
+written.
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_profile_ancestry.py -k "names_the_phase_24_surface or \
+        carry_no_escaping_shape or cardinality_pins_survive or cardinality_pin_fires"
+
+The runner's own summary line:
+
+    4 failed, 21 deselected in 0.27s
+
+The failing assertion, verbatim, from `test_the_cardinality_pin_fires_on_a_planted_short_set` (the
+clearest signal, since it exercises the real `_require_cardinality` call against the still-empty
+constant rather than a planted short set):
+
+    >           assert ancestry._require_cardinality(name, paths, expected) is None
+    E           hayes_verify.demo1a_profile_ancestry.PathSetCardinalityError: PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS holds 0 paths, expected 13
+
+The other three failed identically in shape: `assert 0 == 13`, `where 0 = len(frozenset())`. After
+the set was populated with the thirteen paths, the same command (same `-k` filter, four tests
+selected) read:
+
+    4 passed, 21 deselected in 0.41s
+

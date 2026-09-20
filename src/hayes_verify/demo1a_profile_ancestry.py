@@ -44,9 +44,13 @@ halves in
 `test_a_later_phase_source_path_outside_both_enumerated_shapes_is_reported_as_a_stated_limit`.
 
 `PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS` is the third accepted shape and the home such
-a path is declared in, the way Phases 20-23 declare theirs. It ships empty, pinned at zero by
-`test_the_phase_24_to_27_declared_path_set_ships_empty`, because no Phase 24-27 artifact exists
-yet and naming one would assert coverage of a file nobody has written.
+a path is declared in, the way Phases 20-23 declare theirs. It shipped empty through 23-13,
+pinned at zero by the since-superseded `test_the_phase_24_to_27_declared_path_set_ships_empty`,
+because no Phase 24-27 artifact existed yet and naming one would have asserted coverage of a file
+nobody had written. Phase 24 populates it with its own thirteen declared paths in the same plan
+that widens the walk (D24-05 guard item 1); see
+`test_the_phase_24_to_27_declared_path_set_names_the_phase_24_surface`, the test that supersedes
+it.
 
 **Declaring a path was necessary and not sufficient -- until Phase 24 widened the walk.** Before
 Phase 24, this module did not walk history, it composed: the Phase 21 walker builds
@@ -69,16 +73,18 @@ walk's, so all six measured escaping shapes are now surfaced once declared -- pr
 `demo1a_checkpoint_ancestry.py` is not called by the new function and is not edited by this
 widening, under override 28.
 
-**Reads git only through the four-verb reader.** This module's one first-party import is the
-Phase 21 ancestry module, which reads git through `hayes_verify.demo1a_git_reader` alone. It never
-imports `subprocess` and never shells out on its own.
+**Reads git only through the four-verb reader.** This module's first-party imports are the
+Phase 21 ancestry module and, since Phase 24, `hayes_verify.demo1a_git_reader` directly for the
+four verbs `declared_path_artifact_commits` needs. It never imports `subprocess` and never shells
+out on its own.
 
-**The cardinality pins are raises, not asserts (IN-06).** The 4, 15 and 71 pins below go through
-`_require_cardinality`, which raises `PathSetCardinalityError`. An `assert` statement is stripped
-under an optimised interpreter, and these pins are load-bearing: the Phase 20-23 union is exactly
-the set `is_phase_twenty_four_to_twenty_seven_path` subtracts, so a silently short union would
-widen the predicate rather than narrow it, and a silently long one would hide a real later-phase
-path. `test_the_path_set_cardinality_pins_survive_optimisation` parses this file with `ast` and
+**The cardinality pins are raises, not asserts (IN-06).** The 4, 15, 71 and 13 pins below go
+through `_require_cardinality`, which raises `PathSetCardinalityError`. An `assert` statement is
+stripped under an optimised interpreter, and these pins are load-bearing: the Phase 20-23 union
+is exactly the set `is_phase_twenty_four_to_twenty_seven_path` subtracts, so a silently short
+union would widen the predicate rather than narrow it, and a silently long one would hide a real
+later-phase path. `test_the_path_set_cardinality_pins_survive_optimisation` parses this file with
+`ast` and
 proves no `assert` statement remains anywhere in it;
 `test_the_cardinality_pin_fires_on_a_planted_short_set` proves the helper fires in both
 directions. `demo1a_checkpoint_ancestry.py` still carries the inherited assert pattern at three
@@ -174,12 +180,40 @@ _require_cardinality(
 )
 
 # The home a later phase declares its own artifact paths in, and the predicate's third accepted
-# shape. It ships **empty**: no Phase 24-27 artifact exists yet, and a speculative entry here
-# would assert that a file nobody has written is covered by the walk. Phases 24, 25, 26 and 27
-# each add their own measured paths, the way `PHASE_TWENTY_TWO_DEMO1A_PATHS` and
-# `PHASE_TWENTY_THREE_DEMO1A_PATHS` above hold theirs. Membership is never evidence that a file
-# exists, and -- see the docstring -- is never on its own evidence that the composed walk sees it.
-PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS: Final[frozenset[str]] = frozenset()
+# shape. Populated here with the thirteen paths Phase 24's own plan set creates (D24-05 guard item
+# 1, second half; supersedes T-23-106's emptiness pin -- see
+# test_the_phase_24_to_27_declared_path_set_names_the_phase_24_surface). Three things this
+# comment says, and no more than it can support: (1) membership here is the phase's own declared
+# surface and is never evidence that a file exists -- some of the thirteen do not exist until a
+# later Phase 24 plan writes them, the same discipline `PHASE_TWENTY_TWO_DEMO1A_PATHS` and
+# `PHASE_TWENTY_THREE_DEMO1A_PATHS` above state; (2) the set is no longer inert the moment it
+# matters, because `declared_path_artifact_commits` above (this same plan) walks it directly,
+# rather than relying on the Phase 21 composed walk's filter alone; (3) none of the thirteen
+# carries a banned discovery token (D24-01: `applicability_state`, `run_evaluation`,
+# `EvaluatorRegistry`, `collect_repository_evidence`, `live_evaluat`). Phases 25, 26 and 27 each
+# add their own measured paths here in turn.
+PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS: Final[frozenset[str]] = frozenset(
+    {
+        "src/hayes_verify/demo1a_target_resolution.py",
+        "src/hayes_verify/demo1a_repository_evidence_provider.py",
+        "src/hayes_verify/demo1a_platform_evidence_provider.py",
+        "src/hayes_verify/demo1a_evidence_acquisition.py",
+        "tests/test_demo1a_target_resolution.py",
+        "tests/test_demo1a_target_allowlist_pins.py",
+        "tests/test_demo1a_repository_evidence_provider.py",
+        "tests/test_demo1a_platform_evidence_provider.py",
+        "tests/test_demo1a_evidence_acquisition.py",
+        "tests/test_demo1a_phase24_governance.py",
+        "tests/fixtures/demo1a/target_repositories/fixture_target_repositories.json",
+        "tests/fixtures/demo1a/platform/platform_response_ems_ctrl_022.json",
+        "tests/fixtures/demo1a/platform/platform_response_ems_ctrl_042.json",
+    }
+)
+_require_cardinality(
+    "PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS",
+    PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS,
+    13,
+)
 
 # Every declared capability control paired with the named test that enforces it
 # (CLAUDE.md § Threat models; the `demo1a_git_reader.CAPABILITY_CONTROL_GATES` precedent).

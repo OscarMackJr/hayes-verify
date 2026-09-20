@@ -24,7 +24,7 @@ responses.
 <decisions>
 ## Implementation Decisions
 
-All four decisions below were ruled by the developer on 2026-09-20 through the orchestrator's own
+All five decisions below were ruled by the developer on 2026-09-20 through the orchestrator's own
 AskUserQuestion in the main session, never relayed through a subagent. Verbatim selections are
 quoted. They are locked: downstream agents implement them and do not re-ask them.
 
@@ -138,6 +138,46 @@ quoted. They are locked: downstream agents implement them and do not re-ask them
      Note this interacts directly with D24-02: choosing a `demo1a_` seam keeps this phase's own
      modules inside the existing glob, so the remedy here is about later-phase and non-`demo1a_`
      modules, not about Phase 24's own surface.
+
+### Acquisition scope across the profile's evidence-source classes
+
+- **D24-06:** The four approved controls whose evidence-source class is neither
+  `EMS_REPOSITORY_EVIDENCE` nor `EMS_PLATFORM_EVIDENCE` are **structurally out of Phase 24's
+  acquisition scope**. Developer's verbatim selection: *"Out of scope — record as your ruling"*.
+  Ruled 2026-09-20 through the orchestrator's own AskUserQuestion in the main session, after the
+  Phase 24 research run surfaced the gap. Never relayed through a subagent.
+
+  **What was ruled.** `acquire_repository_evidence` acquires evidence for exactly
+  `EMS_REPOSITORY_EVIDENCE` (15 controls) and `EMS_PLATFORM_EVIDENCE` (2 controls). The remaining
+  four — **EMS-CTRL-030** (`EMS_SERVICE_EVIDENCE`), **EMS-CTRL-052**
+  (`EMS_ORGANIZATIONAL_EVIDENCE`), **EMS-CTRL-062** (`EMS_APPLICATION_EVIDENCE`) and
+  **EMS-CTRL-075** (`EMS_EMS_EVIDENCE`) — resolve `UNSUPPORTED` through the existing
+  authority-absent fallback, with **no acquisition attempted and no new refusal code**. Phase 24
+  builds two acquisition paths, not six.
+
+  **The gap this closes.** The approved profile declares six `evidence_source_classes` at the
+  profile level and its 21 controls span all six, while ACQUIRE-01 and ACQUIRE-02 name only
+  repository and platform evidence. ROADMAP criterion 3 previously read "for exactly the
+  evidence-source classes the approved profile names" — six — against a requirement pair covering
+  two. Criterion 3 is reworded in the same commit as this ruling to name the two classes
+  explicitly, so the criterion and the requirements agree.
+
+  **Measured at ruling time** (`./.venv/Scripts/python.exe` against
+  `docs/demo1a/DEMO_1A_APPROVED_SUPPORTED_CONTROL_PROFILE.json`): 21 controls — 15
+  `EMS_REPOSITORY_EVIDENCE`, 2 `EMS_PLATFORM_EVIDENCE`, and 1 each of `EMS_SERVICE_EVIDENCE`,
+  `EMS_ORGANIZATIONAL_EVIDENCE`, `EMS_APPLICATION_EVIDENCE`, `EMS_EMS_EVIDENCE`.
+
+  **Do not cite `when_authority_absent` as evidence for this ruling.** The research run offered
+  all four controls carrying `when_authority_absent: "UNSUPPORTED"` as support for "intentionally
+  unacquired". The orchestrator checked and it does not discriminate: both **in-scope** platform
+  controls (EMS-CTRL-022, EMS-CTRL-042) carry `UNSUPPORTED` too. The marker is silent on scope.
+  What the ruling rests on is the developer's decision, informed by the research finding that the
+  two-class wording traces to `DEMO_1A_PROFILE_CANDIDATE.json:1314` — the text of the **rejected**
+  R2 rule, not the ruled R1.
+
+  **Binding on every plan in this phase.** No plan may widen acquisition to a third class, and no
+  plan may treat the four out-of-scope controls as a refusal path. A later phase that needs them
+  must obtain a fresh developer ruling — this one closes only what it names.
 
 ### Claude's Discretion
 

@@ -1291,7 +1291,9 @@ the evidence-source classes to acquire)
      allowlists (`aa4_git_object_provider.py`, `stream_git_object_provider.py`,
      `demo0_git_reader.py`) stay byte-unchanged.
   3. Repository evidence is acquired read-only from fixture repositories at the contracted SHA, for
-     exactly the evidence-source classes the approved profile names, and platform evidence comes only
+     exactly the `EMS_REPOSITORY_EVIDENCE` and `EMS_PLATFORM_EVIDENCE` classes of the approved
+     profile (its four other classes are out of scope per D24-06 and resolve `UNSUPPORTED` through
+     the authority-absent fallback, with no acquisition attempted), and platform evidence comes only
      from authored, recorded fixture responses behind a transport-agnostic provider seam; an
      import-closure check and the network block prove no network call is possible.
   4. Every evidence record carries provenance (source, method, time, digest) with the fixture source

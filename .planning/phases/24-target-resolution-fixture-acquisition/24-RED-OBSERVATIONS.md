@@ -426,3 +426,62 @@ same command re-run:
 
     8 passed in 1.71s
 
+## 24-04 Task 3 -- both no-network proofs
+
+Date: 2026-09-20. Executor: gsd-executor for plan 24-04, HEAD `0256e599c4` before the task.
+
+**The block-installed non-vacuity leg, run as the plan's own acceptance criterion requires.**
+`test_the_network_block_is_installed_in_this_run` was run once without `-p tests.aa4_suite_netblock`
+to prove the block-installed check is not vacuous.
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q \
+        tests/test_demo1a_platform_evidence_provider.py -k network_block_is_installed
+
+The runner's own summary line (plugin not loaded):
+
+    1 failed, 12 deselected in 0.28s
+
+The failing assertion, verbatim:
+
+    >       assert aa4_suite_netblock._is_installed() is True
+    E       assert False is True
+
+**The purity-analyser identity leg, additive against an already fully-implemented module** (the
+same "additive, no existing predicate is narrowed" situation `24-01 Task 2`'s, `24-03 Task 2`'s and
+`24-04 Task 2`'s ledger entries record: five of the six Task 3 tests passed the moment they were
+written, because `import_closure` was already the genuine cross-module import). To recover a
+genuine RED-equivalent signal for `test_the_purity_analyser_is_the_launcher_gates_analyser`,
+`import_closure` was neutralised in place immediately after its import (rebound to a throwaway
+lambda) and the same test re-run in isolation.
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_platform_evidence_provider.py -k purity_analyser_is_the_launcher_gates_analyser
+
+The runner's own summary line (against the neutralised import):
+
+    1 failed, 12 deselected in 0.28s
+
+The failing assertion, verbatim:
+
+    >       assert import_closure is test_aa4_launcher_purity.import_closure
+    E       assert import_closure is <function import_closure at 0x00000250D49E80E0>
+
+The neutralisation was then reverted (the file was restored to its pre-neutralisation content,
+byte for byte). The full file then read, with the plugin loaded:
+
+    13 passed in 0.65s
+
+A defect was found and fixed while writing this task, recorded rather than silently corrected:
+`test_the_network_block_is_installed_in_this_run` initially caught the precise
+`aa4_suite_netblock.NetworkAccessBlockedError` and failed even under `-p` -- the block installed
+under the plugin identity (`tests.aa4_suite_netblock`) raises that identity's own class object,
+which is not the same object as the `aa4_suite_netblock.NetworkAccessBlockedError` this file's bare
+import binds, even though the two are defined identically (`tests/aa4_suite_netblock.py`'s own
+CR-G03 docstring paragraph). The test now catches `OSError`, following
+`tests/test_aa4_suite_offline.py`'s own precedent for exercising an already-installed block under
+a different identity than the one that installed it.
+

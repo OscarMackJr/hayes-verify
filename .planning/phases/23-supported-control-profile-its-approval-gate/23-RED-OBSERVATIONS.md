@@ -1777,3 +1777,76 @@ by declaring a `.planning/phases/2[2-3]-*/` path as a Phase 24-27 declared path:
 fabricated proof contradicting the item's own wording. T-23-105 carries `accept` for the same
 reason, and the remedy -- a supplementary first-parent walk over the declared set inside this
 module -- is Phase 24 work, recorded in `23-13-SUMMARY.md`.
+
+## 23-13 Task 2 -- cardinality pins that survive optimisation
+
+2026-09-20. Plan 23-13 Task 2 closes IN-06 of `23-REVIEW.md`: the 4, 15 and 71 path-set
+cardinality pins in `src/hayes_verify/demo1a_profile_ancestry.py` were import-time `assert`
+statements, which an optimised interpreter strips, and they are load-bearing -- the Phase 20-23
+union is exactly the set `is_phase_twenty_four_to_twenty_seven_path` subtracts. Two items were
+appended to `tests/test_demo1a_profile_ancestry.py` and run against the committed module first:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_profile_ancestry.py
+
+The runner's own summary line, the plan's pre-registered `2 failed, 14 passed` exactly:
+
+    2 failed, 14 passed in 91.09s (0:01:31)
+
+    FAILED tests/test_demo1a_profile_ancestry.py::test_the_path_set_cardinality_pins_survive_optimisation
+    FAILED tests/test_demo1a_profile_ancestry.py::test_the_cardinality_pin_fires_on_a_planted_short_set
+
+The first item's failing assertion, verbatim -- the three `Assert` nodes, at the line numbers
+they stood on at the Task 1 commit:
+
+    tree = ast.parse(ANCESTRY_SOURCE.read_text(encoding="utf-8"))
+    asserts = [node.lineno for node in ast.walk(tree) if isinstance(node, ast.Assert)]
+    >       assert asserts == [], asserts
+    E       AssertionError: [95, 119, 126]
+    E       assert [95, 119, 126] == []
+
+and the second item's, the pin helper not yet existing:
+
+    >       assert issubclass(ancestry.PathSetCardinalityError, ValueError)
+    E       AttributeError: module 'hayes_verify.demo1a_profile_ancestry' has no attribute 'PathSetCardinalityError'
+
+### Green
+
+    16 passed in 92.35s (0:01:32)
+
+### Each raise observed firing under the optimisation flag, where its assert stood
+
+Three scratch copies of the module, written to the session scratchpad and never to the
+repository, each imported by `./.venv/Scripts/python.exe -O` in a fresh child process and
+deleted afterwards:
+
+    --- A_phase22_set_short (drop-member) ---
+    returncode=1
+    p2313_scratch_A_phase22_set_short.PathSetCardinalityError: PHASE_TWENTY_TWO_DEMO1A_PATHS holds 3 paths, expected 4
+    --- B_phase23_pin_expected (replace) ---
+    returncode=1
+    p2313_scratch_B_phase23_pin_expected.PathSetCardinalityError: PHASE_TWENTY_THREE_DEMO1A_PATHS holds 15 paths, expected 16
+    --- C_union_pin_expected (replace) ---
+    returncode=1
+    p2313_scratch_C_union_pin_expected.PathSetCardinalityError: PHASE_TWENTY_THROUGH_TWENTY_THREE_DEMO1A_PATHS holds 71 paths, expected 72
+    REMAINING_SCRATCH_COPIES=[]
+
+**Why three copies and not one.** The pins run in source order, so a single shortened Phase 22
+set observes only the first raise: under copy A the union pin would also have failed, at 70
+rather than 71, but the Phase 22 raise pre-empts it and the union pin is never reached. That
+intermediate state is recorded rather than glossed. Copies B and C move an expected value rather
+than a set, so each later pin is reached and fires on its own -- which is what "the three raises
+fire where the three asserts stood" means here.
+
+### The counterfactual, measured rather than argued
+
+The same Phase 22 mutation applied to the module's blob at the Task 1 commit, which still carried
+the three asserts, read through `git show` and never the working tree:
+
+    assert_statements_in_the_blob=3
+    returncode=0
+    IMPORTED CLEANLY 3 70
+
+A stripped assert let the shortened module import cleanly under `-O`, reporting a Phase 22 set of
+3 and a union of 70 where the pins claimed 4 and 71. That clean import is IN-06; the raise is
+what removes it. The unmutated module under the same flag prints `4 15 71` and exits 0.

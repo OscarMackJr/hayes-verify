@@ -553,3 +553,72 @@ def test_the_phase_24_to_27_declared_path_set_ships_empty(
         raising=True,
     )
     assert ancestry.is_phase_twenty_four_to_twenty_seven_path(planted)
+
+
+# ---------------------------------------------------------------------------------------------
+# 23-13 Task 2, IN-06: cardinality pins an optimised interpreter cannot strip
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_path_set_cardinality_pins_survive_optimisation() -> None:
+    """IN-06: no `assert` statement remains anywhere in the module, so nothing it relies on at
+    import time is stripped by an optimised interpreter.
+
+    Three legs. The module's own source is parsed with `ast` and every node walked: not one
+    `Assert`. The three cardinalities the stripped asserts used to claim hold at run time. And
+    the same scan over a planted in-memory source carrying a single `assert` reports it, so the
+    empty list above is a measurement rather than a vacuity. No file on disk is planted and the
+    module on disk is never edited to observe this.
+    """
+    tree = ast.parse(ANCESTRY_SOURCE.read_text(encoding="utf-8"))
+    asserts = [node.lineno for node in ast.walk(tree) if isinstance(node, ast.Assert)]
+    assert asserts == [], asserts
+
+    assert len(ancestry.PHASE_TWENTY_TWO_DEMO1A_PATHS) == 4
+    assert len(ancestry.PHASE_TWENTY_THREE_DEMO1A_PATHS) == 15
+    assert len(ancestry.PHASE_TWENTY_THROUGH_TWENTY_THREE_DEMO1A_PATHS) == 71
+
+    planted_source = "X = frozenset()\nassert len(X) == 0, len(X)\n"
+    planted = ast.parse(planted_source)
+    planted_asserts = [node.lineno for node in ast.walk(planted) if isinstance(node, ast.Assert)]
+    assert planted_asserts == [2], planted_asserts
+
+
+def test_the_cardinality_pin_fires_on_a_planted_short_set() -> None:
+    """IN-06: the helper that replaced the three asserts raises a named error naming the set, the
+    measured length and the expected length, and returns quietly for the real sets.
+
+    A `raise` is what an optimised interpreter cannot strip. The error derives from `ValueError`
+    and is an import-time invariant, not a caller error. Both directions are planted: a set one
+    member short and a set one member too many.
+    """
+    assert len(ancestry.PHASE_TWENTY_TWO_DEMO1A_PATHS) == 4
+    assert issubclass(ancestry.PathSetCardinalityError, ValueError)
+
+    real = (
+        ("PHASE_TWENTY_TWO_DEMO1A_PATHS", ancestry.PHASE_TWENTY_TWO_DEMO1A_PATHS, 4),
+        ("PHASE_TWENTY_THREE_DEMO1A_PATHS", ancestry.PHASE_TWENTY_THREE_DEMO1A_PATHS, 15),
+        (
+            "PHASE_TWENTY_THROUGH_TWENTY_THREE_DEMO1A_PATHS",
+            ancestry.PHASE_TWENTY_THROUGH_TWENTY_THREE_DEMO1A_PATHS,
+            71,
+        ),
+    )
+    for name, paths, expected in real:
+        assert ancestry._require_cardinality(name, paths, expected) is None
+
+    short = frozenset(sorted(ancestry.PHASE_TWENTY_TWO_DEMO1A_PATHS)[:3])
+    with pytest.raises(ancestry.PathSetCardinalityError) as short_error:
+        ancestry._require_cardinality("PHASE_TWENTY_TWO_DEMO1A_PATHS", short, 4)
+    assert str(short_error.value) == (
+        "PHASE_TWENTY_TWO_DEMO1A_PATHS holds 3 paths, expected 4"
+    )
+
+    long = ancestry.PHASE_TWENTY_TWO_DEMO1A_PATHS | frozenset(
+        {"src/hayes_verify/demo1a_planted_never_written.py"}
+    )
+    with pytest.raises(ancestry.PathSetCardinalityError) as long_error:
+        ancestry._require_cardinality("PHASE_TWENTY_TWO_DEMO1A_PATHS", long, 4)
+    assert str(long_error.value) == (
+        "PHASE_TWENTY_TWO_DEMO1A_PATHS holds 5 paths, expected 4"
+    )

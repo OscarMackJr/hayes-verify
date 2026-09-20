@@ -61,6 +61,19 @@ phase to create paths of those shapes; nothing here claims the coverage it would
 Phase 21 ancestry module, which reads git through `hayes_verify.demo1a_git_reader` alone. It never
 imports `subprocess` and never shells out on its own.
 
+**The cardinality pins are raises, not asserts (IN-06).** The 4, 15 and 71 pins below go through
+`_require_cardinality`, which raises `PathSetCardinalityError`. An `assert` statement is stripped
+under an optimised interpreter, and these pins are load-bearing: the Phase 20-23 union is exactly
+the set `is_phase_twenty_four_to_twenty_seven_path` subtracts, so a silently short union would
+widen the predicate rather than narrow it, and a silently long one would hide a real later-phase
+path. `test_the_path_set_cardinality_pins_survive_optimisation` parses this file with `ast` and
+proves no `assert` statement remains anywhere in it;
+`test_the_cardinality_pin_fires_on_a_planted_short_set` proves the helper fires in both
+directions. `demo1a_checkpoint_ancestry.py` still carries the inherited assert pattern at three
+places: that is recorded here as a scope fact, never as a judgement about that file's safety --
+it is closed for the whole of Phase 23 by override 28, and its precedent is not followed into an
+edit.
+
 Reproduction (never an unbound interpreter, T-1-28):
     ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \\
         tests/test_demo1a_profile_ancestry.py
@@ -73,6 +86,24 @@ from pathlib import Path
 from typing import Final
 
 from hayes_verify import demo1a_checkpoint_ancestry as phase21_ancestry
+
+
+class PathSetCardinalityError(ValueError):
+    """A declared path set whose size does not match its pin: an import-time invariant that does
+    not hold, never a caller error."""
+
+
+def _require_cardinality(name: str, paths: frozenset[str], expected: int) -> None:
+    """Raise `PathSetCardinalityError` unless `paths` holds exactly `expected` members.
+
+    A raise rather than an `assert`, because an assert statement is stripped under an optimised
+    interpreter and these pins are load-bearing for the predicate's soundness (IN-06). The
+    message names the set, the measured length and the expected length, so a failure at import
+    says which pin broke and by how much.
+    """
+    if len(paths) != expected:
+        raise PathSetCardinalityError(f"{name} holds {len(paths)} paths, expected {expected}")
+
 
 # A path's first three POSIX segments name a Phase 24-27 directory.
 PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DIRECTORY_PATTERN: Final[str] = (
@@ -92,7 +123,7 @@ PHASE_TWENTY_TWO_DEMO1A_PATHS: Final[frozenset[str]] = frozenset(
         "tests/test_demo1a_phase22_governance.py",
     }
 )
-assert len(PHASE_TWENTY_TWO_DEMO1A_PATHS) == 4, len(PHASE_TWENTY_TWO_DEMO1A_PATHS)
+_require_cardinality("PHASE_TWENTY_TWO_DEMO1A_PATHS", PHASE_TWENTY_TWO_DEMO1A_PATHS, 4)
 
 # The fifteen paths Phase 23's own plans declare: three modules, seven test files and the five
 # `docs/demo1a/` records of override 32. Membership is never evidence that a file exists; the
@@ -116,15 +147,17 @@ PHASE_TWENTY_THREE_DEMO1A_PATHS: Final[frozenset[str]] = frozenset(
         "docs/demo1a/DEMO_1A_APPROVED_SUPPORTED_CONTROL_PROFILE.json",
     }
 )
-assert len(PHASE_TWENTY_THREE_DEMO1A_PATHS) == 15, len(PHASE_TWENTY_THREE_DEMO1A_PATHS)
+_require_cardinality("PHASE_TWENTY_THREE_DEMO1A_PATHS", PHASE_TWENTY_THREE_DEMO1A_PATHS, 15)
 
 PHASE_TWENTY_THROUGH_TWENTY_THREE_DEMO1A_PATHS: Final[frozenset[str]] = (
     phase21_ancestry.PHASE_TWENTY_AND_TWENTY_ONE_DEMO1A_PATHS
     | PHASE_TWENTY_TWO_DEMO1A_PATHS
     | PHASE_TWENTY_THREE_DEMO1A_PATHS
 )
-assert len(PHASE_TWENTY_THROUGH_TWENTY_THREE_DEMO1A_PATHS) == 71, len(
-    PHASE_TWENTY_THROUGH_TWENTY_THREE_DEMO1A_PATHS
+_require_cardinality(
+    "PHASE_TWENTY_THROUGH_TWENTY_THREE_DEMO1A_PATHS",
+    PHASE_TWENTY_THROUGH_TWENTY_THREE_DEMO1A_PATHS,
+    71,
 )
 
 # The home a later phase declares its own artifact paths in, and the predicate's third accepted

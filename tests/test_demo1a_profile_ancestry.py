@@ -6,10 +6,11 @@ from `test_demo1a_profile_consumption_gate` (imported by basename), which go thr
 `_throwaway_git` and its refusal of this repository's own root. No git write verb is spelled
 directly in this file.
 
-**The live pin, added by plan 23-08 Task 1.** `PROFILE_RULING_RECORD_COMMIT` is this
-repository's own ruling-record commit, measured from `git log` over the record's path, and the
-last two items run the real walk over this repository's real history. Those items read the
-committed ruling record; they never write it, never re-rule it and never judge whether the
+**The live pin, added by plan 23-08 Task 1 and moved into the module by plan 23-09.**
+`PROFILE_RULING_RECORD_COMMIT` is this repository's own ruling-record commit. It is bound here
+from `demo1a_profile_approval_gate`, where the gate a Phase 24-27 consumer calls is bound by it
+too, and the last items run the real walk over this repository's real history. Those items read
+the committed ruling record; they never write it, never re-rule it and never judge whether the
 ruling should have been given (CLAUDE.md Section Never re-open a genuinely-performed
 checkpoint). What they decide is ancestry, and nothing else.
 
@@ -24,6 +25,7 @@ Reproduction (never an unbound interpreter, T-1-28):
 from __future__ import annotations
 
 import ast
+from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Final
 
@@ -41,12 +43,25 @@ REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
 ANCESTRY_SOURCE: Final[Path] = REPO_ROOT / "src" / "hayes_verify" / "demo1a_profile_ancestry.py"
 
 # The orchestrator's ruling-record commit: the commit in which the developer's seven verbatim
-# selections were recorded. Measured by plan 23-08 Task 1 from
-# `git log --format=%H -- <the record path>`, which lists exactly two commits; this is the newest.
-# Never typed from memory, and never a commit id a document merely quotes:
-# `test_the_pinned_profile_ruling_commit_is_the_first_ruled_version_of_the_record` below proves
-# the pin is the first ruled version of the record and touches nothing else.
-PROFILE_RULING_RECORD_COMMIT: Final[str] = "3c8e899f0cc489028e50396e6c0dd38f7355289a"
+# selections were recorded. Measured by plan 23-08 Task 1, never typed from memory, and never a
+# commit id a document merely quotes.
+#
+# The pin now lives in `demo1a_profile_approval_gate`, moved there by plan 23-09 so that the gate a
+# Phase 24-27 consumer actually calls is bound by it and not only this test tree (CR-01). It is
+# bound here rather than restated, so one pin serves both and the two cannot drift; the name stays
+# exported because `tests/test_demo1a_profile_checkpoint_record.py` imports it from this module.
+#
+# This file previously carried a comment asserting that `git log --format=%H -- <the record path>`
+# "lists exactly two commits". Nothing checked it -- prose asserting a control (IN-04, and CLAUDE.md
+# Section Threat models in miniature) -- and it is replaced by an assertion that does carry the
+# weight: `_first_ruled_version_problems` requires the record's blob at HEAD to equal its blob at
+# the pinned commit, so no commit after the ruling changed the record. The commit *count* is
+# deliberately not asserted instead, for two reasons. The four-verb reader allows only `cat-file`,
+# `rev-parse`, `for-each-ref` and `merge-base`, so no history-listing verb is available to this
+# file at all. And blob equality is the stronger claim in any case: a count of two is only a proxy
+# for "nobody edited the record after the ruling", while blob equality forbids that edit directly,
+# and would still hold if a commit touched the path without changing its content.
+PROFILE_RULING_RECORD_COMMIT: Final[str] = approval_gate.PROFILE_RULING_RECORD_COMMIT
 
 _RULING_RECORD_PATH: Final[str] = approval_gate.PHASE_TWENTY_THREE_RULING_RECORD_PATH
 
@@ -271,39 +286,29 @@ def _ruling_record_text_at(commit: str) -> str:
 
 
 def test_the_pinned_profile_ruling_commit_is_the_first_ruled_version_of_the_record() -> None:
-    """T-23-70: the pinned commit is the ruling commit itself, not a later edit and not a commit
-    that also changed something else.
+    """T-23-70, IN-04: the pinned commit is the ruling commit itself, not a later edit and not a
+    commit that also changed something else.
 
-    Three independent facts, each measured here rather than quoted from any document: at
-    `PROFILE_RULING_RECORD_COMMIT` the record carries at least one verbatim selection; at its
-    first parent every one of the seven items reads `None` and the Phase 21 parser reports seven
-    `RULING_SECTION_NOT_YET_RULED` sections, so the parent holds the unruled skeleton; and the
-    commit's diff against that parent touches exactly the record path.
+    Four independent facts, each measured here rather than quoted from any document: at
+    `PROFILE_RULING_RECORD_COMMIT` **every** one of the seven items carries a verbatim selection,
+    which is what this item's name has always claimed and what it now asserts; at its first parent
+    every one of the seven reads `None` and the Phase 21 parser reports seven
+    `RULING_SECTION_NOT_YET_RULED` sections, so the parent holds the unruled skeleton; the
+    commit's diff against that parent touches exactly the record path; and the record's blob at
+    HEAD is the blob it had at the pinned commit, so no commit after the ruling changed it.
+
+    The decision is `_first_ruled_version_problems`, which is pure over these measurements and is
+    proved to fire by `::test_the_first_ruled_version_check_fires_on_a_planted_partial_ruling`
+    and `::test_the_first_ruled_version_check_is_load_bearing`, so the empty list below is a
+    measurement and not a vacuity.
 
     This item reads the ruling; it does not review it. Whether the developer should have selected
     what the record says is not a question any test can or may ask.
     """
-    ruled_text = _ruling_record_text_at(PROFILE_RULING_RECORD_COMMIT)
-    selections = approval_gate.ruled_options(ruled_text)
-    assert set(selections) == set(approval_gate.RULING_ITEM_IDS)
-    assert any(label is not None for label in selections.values()), selections
-
-    commit_info = reader.read_commit(PROFILE_RULING_RECORD_COMMIT, repository_root=REPO_ROOT)
-    parent = commit_info["parents"][0]
-
-    parent_text = _ruling_record_text_at(parent)
-    parent_selections = approval_gate.ruled_options(parent_text)
-    assert all(label is None for label in parent_selections.values()), parent_selections
-    parent_problems = ruling_record_problems(parent_text)
-    assert len(parent_problems) == len(approval_gate.RULING_ITEM_IDS), parent_problems
-    assert all(
-        problem.startswith("RULING_SECTION_NOT_YET_RULED") for problem in parent_problems
-    ), parent_problems
-
-    changed = reader.diff_tree_blobs(
-        parent, PROFILE_RULING_RECORD_COMMIT, repository_root=REPO_ROOT
-    )
-    assert set(changed) == {_RULING_RECORD_PATH}, sorted(changed)
+    measured = _measured_first_ruled_version_inputs()
+    assert set(measured["ruled_options"]) == set(approval_gate.RULING_ITEM_IDS)
+    assert measured["blob_at_the_ruling_commit"] is not None
+    assert _first_ruled_version_problems(**measured) == [], measured
 
 
 def test_no_phase_24_to_27_artifact_predates_the_profile_ruling() -> None:
@@ -323,3 +328,141 @@ def test_no_phase_24_to_27_artifact_predates_the_profile_ruling() -> None:
         head_commit=head_commit,
     )
     assert findings == (), findings
+
+
+# ---------------------------------------------------------------------------------------------
+# 23-09 Task 2, IN-04: the first-ruled-version claim, asserted rather than named
+# ---------------------------------------------------------------------------------------------
+
+
+# The five ways the claim "the pinned commit is the first ruled version of the record" can fail,
+# named so a planted leg can assert exactly which one fired rather than merely that something did.
+RULING_COMMIT_NOT_FULLY_RULED: Final[str] = "RULING_COMMIT_NOT_FULLY_RULED"
+PARENT_CARRIES_A_SELECTION: Final[str] = "PARENT_CARRIES_A_SELECTION"
+PARENT_NOT_THE_UNRULED_SKELETON: Final[str] = "PARENT_NOT_THE_UNRULED_SKELETON"
+RULING_COMMIT_TOUCHES_MORE_THAN_THE_RECORD: Final[str] = (
+    "RULING_COMMIT_TOUCHES_MORE_THAN_THE_RECORD"
+)
+RECORD_CHANGED_AFTER_THE_RULING: Final[str] = "RECORD_CHANGED_AFTER_THE_RULING"
+
+
+def _first_ruled_version_problems(
+    *,
+    ruled_options: Mapping[str, str | None],
+    parent_options: Mapping[str, str | None],
+    parent_problems: Sequence[str],
+    changed_paths: Iterable[str],
+    blob_at_the_ruling_commit: str | None,
+    blob_at_head: str | None,
+) -> list[str]:
+    """Every reason the pinned commit is not the first ruled version of the ruling record, in a
+    declared order.
+
+    Pure over its arguments and performing no git access, so a planted input set reaches exactly
+    the entry the real item reaches. The ruled-options check is `all`, not `any`: the name of the
+    item this serves claims **every** item was ruled at the pinned commit, and this is where that
+    claim is made rather than described (IN-04).
+    """
+    problems: list[str] = []
+    expected_items = set(approval_gate.RULING_ITEM_IDS)
+    if set(ruled_options) != expected_items or not all(
+        label is not None for label in ruled_options.values()
+    ):
+        problems.append(RULING_COMMIT_NOT_FULLY_RULED)
+    if set(parent_options) != expected_items or any(
+        label is not None for label in parent_options.values()
+    ):
+        problems.append(PARENT_CARRIES_A_SELECTION)
+    if len(parent_problems) != len(approval_gate.RULING_ITEM_IDS) or not all(
+        problem.startswith("RULING_SECTION_NOT_YET_RULED") for problem in parent_problems
+    ):
+        problems.append(PARENT_NOT_THE_UNRULED_SKELETON)
+    if set(changed_paths) != {_RULING_RECORD_PATH}:
+        problems.append(RULING_COMMIT_TOUCHES_MORE_THAN_THE_RECORD)
+    if blob_at_the_ruling_commit is None or blob_at_head != blob_at_the_ruling_commit:
+        problems.append(RECORD_CHANGED_AFTER_THE_RULING)
+    return problems
+
+
+def _measured_first_ruled_version_inputs() -> dict:
+    """The five live measurements the first-ruled-version claim rests on, gathered through the
+    four-verb reader and the Phase 21 parsers alone.
+
+    Pure measurement: it decides nothing. `approval_gate.ruled_options` is reached through the
+    module object at call time, so a rebinding of it is observed by whatever consumes these
+    inputs (override 30). The record is read, never written and never re-ruled."""
+    ruled_text = _ruling_record_text_at(PROFILE_RULING_RECORD_COMMIT)
+    parent = reader.read_commit(PROFILE_RULING_RECORD_COMMIT, repository_root=REPO_ROOT)[
+        "parents"
+    ][0]
+    parent_text = _ruling_record_text_at(parent)
+    head = reader.resolve_head_commit(repository_root=REPO_ROOT)
+    return {
+        "ruled_options": approval_gate.ruled_options(ruled_text),
+        "parent_options": approval_gate.ruled_options(parent_text),
+        "parent_problems": ruling_record_problems(parent_text),
+        "changed_paths": reader.diff_tree_blobs(
+            parent, PROFILE_RULING_RECORD_COMMIT, repository_root=REPO_ROOT
+        ),
+        "blob_at_the_ruling_commit": blob_at_commit(
+            PROFILE_RULING_RECORD_COMMIT, _RULING_RECORD_PATH, repository_root=REPO_ROOT
+        ),
+        "blob_at_head": blob_at_commit(head, _RULING_RECORD_PATH, repository_root=REPO_ROOT),
+    }
+
+
+def test_the_first_ruled_version_check_fires_on_a_planted_partial_ruling() -> None:
+    """IN-04: the real inputs report nothing, and each planted input set reports exactly the one
+    problem it plants -- so the empty list above is a measurement and not a vacuity. Every one of
+    the five declared problem constants has a leg here that fires it."""
+    measured = _measured_first_ruled_version_inputs()
+    assert _first_ruled_version_problems(**measured) == []
+
+    partial = {**measured, "ruled_options": {**measured["ruled_options"], "F1": None}}
+    assert _first_ruled_version_problems(**partial) == [RULING_COMMIT_NOT_FULLY_RULED]
+
+    selecting_parent = {
+        **measured,
+        "parent_options": {**measured["parent_options"], "E1": "Approve"},
+    }
+    assert _first_ruled_version_problems(**selecting_parent) == [PARENT_CARRIES_A_SELECTION]
+
+    reshaped_parent = {
+        **measured,
+        "parent_problems": [
+            *list(measured["parent_problems"])[:-1],
+            "SYNTHETIC_PLANTED_PROBLEM: B1",
+        ],
+    }
+    assert _first_ruled_version_problems(**reshaped_parent) == [PARENT_NOT_THE_UNRULED_SKELETON]
+
+    second_path = {
+        **measured,
+        "changed_paths": [*measured["changed_paths"], "docs/demo1a/SYNTHETIC_PLANTED.json"],
+    }
+    assert _first_ruled_version_problems(**second_path) == [
+        RULING_COMMIT_TOUCHES_MORE_THAN_THE_RECORD
+    ]
+
+    later_blob = {**measured, "blob_at_head": "0" * 40}
+    assert _first_ruled_version_problems(**later_blob) == [RECORD_CHANGED_AFTER_THE_RULING]
+
+
+def test_the_first_ruled_version_check_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """IN-04, override 30: the distinguishing leg between `all(...)` and the `any(...)` this item
+    used to carry. With `approval_gate.ruled_options` rebound on the real module to report one
+    ruled item and six unruled, the real item's own computation reports the partial-ruling
+    problem -- where the old assertion passed, because one label is enough for `any`."""
+    assert _first_ruled_version_problems(**_measured_first_ruled_version_inputs()) == []
+
+    def _one_ruled(_text: str) -> dict[str, str | None]:
+        first, *rest = approval_gate.RULING_ITEM_IDS
+        return {first: "Approve", **dict.fromkeys(rest)}
+
+    monkeypatch.setattr(approval_gate, "ruled_options", _one_ruled, raising=True)
+    neutralised = _measured_first_ruled_version_inputs()
+    # The old assertion, verbatim in shape: one label is not None, so it still passes.
+    assert any(label is not None for label in neutralised["ruled_options"].values())
+    problems = _first_ruled_version_problems(**neutralised)
+    assert problems, problems
+    assert RULING_COMMIT_NOT_FULLY_RULED in problems, problems

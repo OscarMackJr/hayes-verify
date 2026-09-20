@@ -1057,3 +1057,56 @@ to make anything green. After the twenty-third rebinding the same command reads:
 
 which is the plan's pre-registered figure, reached by one disclosed deviation rather than by
 fitting.
+
+## 23-09 Task 2 -- the first-ruled-version check, asserted
+
+**Date:** 2026-09-20. **Plan:** 23-09, gap closure for `23-REVIEW.md` IN-04. **HEAD at the run:**
+`3ea6b00d16` (Task 1's commit).
+
+IN-04 is CR-01's verification, weakened:
+`::test_the_pinned_profile_ruling_commit_is_the_first_ruled_version_of_the_record` asserted
+`any(label is not None for label in selections.values())` -- one ruled item satisfies it -- under a
+name claiming the commit is the *first ruled version* of the record, and carried a comment
+asserting that a history-listing command "lists exactly two commits", which nothing checked.
+
+Two items were appended to `tests/test_demo1a_profile_ancestry.py` whose bodies call
+`_first_ruled_version_problems`, which did not exist:
+`::test_the_first_ruled_version_check_fires_on_a_planted_partial_ruling` and
+`::test_the_first_ruled_version_check_is_load_bearing`. The measurement gatherer
+`_measured_first_ruled_version_inputs` was appended with them, so that the RED fails on the absent
+**check** rather than on absent scaffolding.
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_profile_ancestry.py
+
+The runner's own summary line:
+
+    2 failed, 10 passed in 86.68s (0:01:26)
+
+Twelve collected. Both new items fail inside a test body, so this is a failure and not a
+collection error -- which is what the plan pre-registered.
+
+### The failing assertion, verbatim
+
+    >       assert _first_ruled_version_problems(**_measured_first_ruled_version_inputs()) == []
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    E       NameError: name '_first_ruled_version_problems' is not defined
+
+    tests\test_demo1a_profile_ancestry.py:403: NameError
+
+### Scratch plugins (override 30)
+
+None were needed. The load-bearing leg's real answer is `[]` and its neutralised answer is
+non-empty, so the two do not coincide; override 30's clause for that case applies, and the leg
+makes both observations in one process with
+`monkeypatch.setattr(approval_gate, "ruled_options", ..., raising=True)` against the real module.
+The RED above records the same leg failing before the check exists at all.
+
+### Disclosed strengthening
+
+`23-09-PLAN.md` Task 2's `<behavior>` names four planted legs and part A declares **five** problem
+constants. A declared constant with no leg that fires it is the shape CLAUDE.md Section Threat
+models forbids, so all five are planted, each asserting an exact one-element problem list. This
+adds legs inside one existing test function; it adds no test item and changes no pre-registered
+count.

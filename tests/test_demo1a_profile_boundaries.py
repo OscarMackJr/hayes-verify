@@ -491,6 +491,43 @@ def _all_module_names(directory: Path = _MODULE_DIR) -> tuple[str, ...]:
     return tuple(sorted(path.name for path in directory.glob("demo1a_*.py")))
 
 
+def _all_source_module_names(directory: Path = _MODULE_DIR) -> tuple[str, ...]:
+    """Every `*.py` module under `directory` except `__init__.py`, sorted -- SEC-23-01's widened
+    scope, taking `directory` so a planted leg can drive it over `tmp_path` exactly as
+    `_all_module_names` already is."""
+    return tuple(
+        sorted(path.name for path in directory.glob("*.py") if path.name != "__init__.py")
+    )
+
+
+def _outside_glob_module_names(directory: Path = _MODULE_DIR) -> tuple[str, ...]:
+    """`_all_source_module_names` minus `_all_module_names`: every module SEC-23-01's `demo1a_*.py`
+    glob cannot see."""
+    source = set(_all_source_module_names(directory))
+    globbed = set(_all_module_names(directory))
+    return tuple(sorted(source - globbed))
+
+
+# SEC-23-01: the measured outside-glob modules that assign a per-control outcome without routing
+# through the fallback. All eight are `aa4_*` and `demo0_*` modules that predate
+# `outcome_when_authority_absent` entirely. This is a declared scope boundary, not an absolution:
+# widening the routing rule over them -- so each newly routes through the Phase 23 fallback -- is a
+# separate decision no plan in this phase is authorised to take. A ninth outside-glob outcome
+# assigner is what `test_the_outside_glob_routing_exemptions_are_the_measured_set` catches.
+_OUTSIDE_GLOB_ROUTING_EXEMPTIONS: Final[frozenset[str]] = frozenset(
+    {
+        "aa4_github_app_launcher.py",
+        "aa4_live_runtime.py",
+        "aa4_real_evidence.py",
+        "aa4_run_orchestration.py",
+        "cli.py",
+        "demo0_control_support_matrix.py",
+        "demo0_report.py",
+        "evaluators.py",
+    }
+)
+
+
 def _assigns_an_outcome(source: str) -> bool:
     """Whether `source` carries a non-docstring string constant equal to a member of
     `CONTROL_OUTCOMES` (read at call time), or a name, attribute or import alias naming one of
@@ -948,6 +985,56 @@ def test_no_demo1a_module_consumes_a_profile_except_through_the_phase_23_gate() 
     names = _all_module_names()
     assert set(_PHASE_TWENTY_THREE_MODULES) <= set(names)
     assert _gate_bypassing_consumers(_MODULE_DIR, names) == []
+
+
+def test_no_module_at_all_consumes_a_profile_except_through_the_phase_23_gate() -> None:
+    """SEC-23-01, T-23-50: the widened sweep, over every `src/hayes_verify` module and not only
+    the `demo1a_*.py` glob, is genuine enforcement rather than a declaration -- the measured count
+    of outside-glob profile consumers is 0 today, and this test turns red the moment a Phase 24-27
+    module of any name consumes a profile around the gate."""
+    assert _gate_bypassing_consumers(_MODULE_DIR, _all_source_module_names()) == []
+
+
+def test_the_widened_module_scope_fires_on_a_planted_non_demo1a_consumer(tmp_path: Path) -> None:
+    """SEC-23-01, T-23-43/T-23-50's exact blind spot, made executable in both directions: a planted
+    consumer module named without the `demo1a_` prefix is invisible to `_all_module_names` but
+    visible to `_all_source_module_names`, and only the widened sweep reports it."""
+    planted = _planted_consumer_modules()
+    collector_source = planted["planted_path_reader.py"]
+    clean_source = _PLANTED_CLEAN
+    (tmp_path / "planted_phase25_collector.py").write_text(collector_source, encoding="utf-8")
+    (tmp_path / "planted_clean_module.py").write_text(clean_source, encoding="utf-8")
+    assert "planted_phase25_collector.py" not in _all_module_names(tmp_path)
+    assert "planted_phase25_collector.py" in _all_source_module_names(tmp_path)
+    narrow = _gate_bypassing_consumers(tmp_path, _all_module_names(tmp_path))
+    wide = _gate_bypassing_consumers(tmp_path, _all_source_module_names(tmp_path))
+    assert "planted_phase25_collector.py" not in narrow
+    assert "planted_phase25_collector.py" in wide
+
+
+def test_the_outside_glob_routing_exemptions_are_the_measured_set() -> None:
+    """SEC-23-01, T-23-43: the routing sweep's outside-glob scope is declared at the measured
+    eight, pinned by set equality -- a ninth outside-glob outcome assigner is red."""
+    outside = _outside_glob_module_names()
+    assert set(_fallback_bypasses(_MODULE_DIR, outside)) == _OUTSIDE_GLOB_ROUTING_EXEMPTIONS
+    assert len(_OUTSIDE_GLOB_ROUTING_EXEMPTIONS) == 8
+
+
+def test_the_module_scope_figures_are_the_measured_set() -> None:
+    """The declared scope figures cannot drift silently: every name `_all_module_names()` returns
+    is also in `_all_source_module_names()`; `_outside_glob_module_names()` holds exactly 35 names
+    (the outside-glob count is pinned, not the total -- this phase grows the glob count by four
+    `demo1a_`-prefixed modules, so 35 stays a tripwire for a later non-`demo1a_` module rather than
+    a figure this phase's own work invalidates); and the glob and outside-glob sets partition the
+    whole source-module set. Measured at plan-writing time: 46 modules excluding `__init__.py`, 11
+    in the glob, 35 outside."""
+    all_source = set(_all_source_module_names())
+    globbed = set(_all_module_names())
+    outside = set(_outside_glob_module_names())
+    assert globbed <= all_source
+    assert len(outside) == 35
+    assert globbed.isdisjoint(outside)
+    assert globbed | outside == all_source
 
 
 def test_the_consumer_sweep_fires_on_a_planted_consumer(tmp_path: Path) -> None:

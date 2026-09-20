@@ -154,3 +154,50 @@ take `token`, and the sixth planted module (`planted_candidate_reader.py`) added
 
     19 passed in 1.34s
 
+## 24-02 Task 2 -- widening the consumer sweep's module scope, declaring the routing scope (SEC-23-01)
+
+Date: 2026-09-20. Executor: gsd-executor for plan 24-02, HEAD `bc9ef17b9a` before the task.
+
+`_all_source_module_names`, `_outside_glob_module_names`, `_OUTSIDE_GLOB_ROUTING_EXEMPTIONS` and
+four new tests (`test_no_module_at_all_consumes_a_profile_except_through_the_phase_23_gate`,
+`test_the_widened_module_scope_fires_on_a_planted_non_demo1a_consumer`,
+`test_the_outside_glob_routing_exemptions_are_the_measured_set`,
+`test_the_module_scope_figures_are_the_measured_set`) were authored together in one edit rather
+than test-then-production, because every one is additive (no existing predicate is widened this
+task, unlike Task 1's `_consumes_a_profile`). To recover a genuine RED-equivalent signal rather
+than merely asserting the tests are non-vacuous, `_all_source_module_names` was neutralised in
+place to `return ()` after the full suite passed, and the affected tests were re-run:
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_profile_boundaries.py -k "widened_module_scope_fires or \
+        module_scope_figures"
+
+The runner's own summary line (against the neutralised function):
+
+    2 failed, 21 deselected in 0.73s
+
+The failing assertion, verbatim, from `test_the_module_scope_figures_are_the_measured_set`:
+
+    >       assert globbed <= all_source
+    E       AssertionError: assert {'demo1a_adop...stry.py', ...} <= set()
+
+The neutralisation was then reverted (`_all_source_module_names` restored to its real body) before
+a second, independent load-bearing check: `_OUTSIDE_GLOB_ROUTING_EXEMPTIONS`'s `"evaluators.py"`
+entry was commented out and `test_the_outside_glob_routing_exemptions_are_the_measured_set` was
+re-run alone:
+
+    1 failed, 22 deselected in 3.36s
+
+    >       assert set(_fallback_bypasses(_MODULE_DIR, outside)) == _OUTSIDE_GLOB_ROUTING_EXEMPTIONS
+    E       AssertionError: assert {'aa4_github_...trix.py', ...} == frozenset({'a...rix.py', ...})
+    E         Extra items in the left set:
+    E         'evaluators.py'
+
+Both neutralisations were reverted (file restored to the version written before either check,
+confirmed by `git diff --stat` reporting only additions against the Task 1 commit). The full file
+then read:
+
+    23 passed in 2.47s
+

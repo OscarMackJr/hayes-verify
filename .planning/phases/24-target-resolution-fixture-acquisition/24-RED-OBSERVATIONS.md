@@ -114,3 +114,43 @@ full file read:
 
     3 passed in 0.54s
 
+## 24-02 Task 1 -- widening the consumer predicate arm by arm (VER-23-01)
+
+Date: 2026-09-20. Executor: gsd-executor for plan 24-02, HEAD `fa87115ddd` before the task.
+
+`test_the_consumer_predicate_arms_are_the_measured_set`,
+`test_the_candidate_arm_fires_on_a_planted_candidate_reader` and
+`test_the_conditions_module_declares_the_rule_vocabulary_without_consuming_a_profile` were added to
+`tests/test_demo1a_profile_boundaries.py`, referencing `_profile_consumption_arms`, before that
+function existed (the module still carried only the unwidened `_consumes_a_profile`), then run
+against the tree as written. `test_the_unruled_rule_ids_are_derived_from_the_membership_rules` was
+added in the same edit but needed no widening to pass, since `_RULED_RULE_ID` /
+`_UNRULED_RULE_IDS` are derived facts independent of the predicate; it is recorded here as the one
+test of the four that passed before the widening, not as a false RED.
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_profile_boundaries.py -k "arms_are_the_measured_set or \
+        candidate_arm_fires or unruled_rule_ids_are_derived or \
+        conditions_module_declares_the_rule_vocabulary"
+
+The runner's own summary line:
+
+    3 failed, 1 passed, 15 deselected in 0.27s
+
+The failing assertion, verbatim, from `test_the_consumer_predicate_arms_are_the_measured_set` (the
+other two failed identically, each at their own first reference to the missing name):
+
+    >           name: _profile_consumption_arms(source)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^
+    E       NameError: name '_profile_consumption_arms' is not defined
+
+After `_profile_consumption_arms` was added, `_consumes_a_profile` redefined atop it, the
+`_CANDIDATE_PROFILE_TOKEN` / `_RULED_RULE_ID` / `_UNRULED_RULE_IDS` constants added, the
+`_CONSUMER_ALLOWLIST` widened to five names, `_approved_path_consumption_offences` generalised to
+take `token`, and the sixth planted module (`planted_candidate_reader.py`) added, the full file
+(`tests/test_demo1a_profile_boundaries.py`, no `-k` filter) read:
+
+    19 passed in 1.34s
+

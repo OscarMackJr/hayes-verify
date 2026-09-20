@@ -53,6 +53,8 @@ from test_demo0_summary import assert_reach_only_sanctioned_subprocess_readers
 
 from hayes_verify import demo1a_contracts as contracts
 from hayes_verify import demo1a_git_reader as reader
+from hayes_verify import demo1a_profile_approval_gate as gate
+from hayes_verify import demo1a_profile_conditions as conditions
 
 REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
 _MODULE_DIR: Final[Path] = REPO_ROOT / "src" / "hayes_verify"
@@ -661,6 +663,19 @@ _APPROVED_PROFILE_TOKEN: Final[str] = "DEMO_1A_APPROVED_" + "SUPPORTED_CONTROL_P
 # The contracts module's schema checker, the name the planted validator imports.
 _SCHEMA_ERRORS_NAME: Final[str] = "supported_control_profile_errors"
 _PROFILE_SCHEMA_NAME: Final[str] = "DEMO1A_" + "SUPPORTED_CONTROL_PROFILE"
+# The pre-ruling candidate document's stem, assembled from fragments so this file's own source
+# never carries it contiguously (T-24-21, mirroring `_APPROVED_PROFILE_TOKEN` above). VER-23-01:
+# a module that reads the candidate rather than the approved profile is consuming it around the
+# Phase 23 gate just as surely as one naming the approved document or its schema.
+_CANDIDATE_PROFILE_TOKEN: Final[str] = "DEMO_1A_PROFILE_" + "CANDIDATE"
+# The developer's verbatim M2 selection, "R1: 21 controls", ruled 2026-09-19 and committed alone
+# at 3c8e899f0c (`demo1a_profile_approval_gate.PROFILE_RULING_RECORD_COMMIT`). Every other
+# membership rule id is unruled scope; a module taking one as its own scope is consuming the
+# candidate's controls around the approval gate (VER-23-01).
+_RULED_RULE_ID: Final[str] = "R1"
+_UNRULED_RULE_IDS: Final[frozenset[str]] = frozenset(conditions.MEMBERSHIP_RULES) - {
+    _RULED_RULE_ID
+}
 # The three gate entries that consume a profile only once it is developer-approved.
 _APPROVED_GATE_NAMES: Final[frozenset[str]] = frozenset(
     {"require_approved_profile", "load_approved_profile", "approved_profile_refusal"}
@@ -670,10 +685,11 @@ _PHASE_TWENTY_ONE_CONSUME_NAMES: Final[frozenset[str]] = frozenset(
     {"profile_consumption_refusal", "require_consumable_profile"}
 )
 
-# The real modules the consumer predicate flags, measured by the planner on 2026-09-19 (three) and
+# The real modules the consumer predicate flags, measured by the planner on 2026-09-19 (three),
 # re-measured by 23-06's executor at HEAD d4772cdac6 (four: Task 1's ancestry module is flagged by
-# the path literal in its pinned Phase 23 path set). Asserted equal to the flagged set, so it can
-# neither grow silently nor keep a stale entry.
+# the path literal in its pinned Phase 23 path set), and widened by 24-02 Task 1 (five: the
+# conditions module is flagged by the unruled-rule-id arm alone once VER-23-01's widening lands).
+# Asserted equal to the flagged set, so it can neither grow silently nor keep a stale entry.
 _CONSUMER_ALLOWLIST: Final[frozenset[str]] = frozenset(
     {
         # Defines the profile schema check itself.
@@ -687,6 +703,13 @@ _CONSUMER_ALLOWLIST: Final[frozenset[str]] = frozenset(
         # `test_the_ancestry_module_names_the_approved_profile_path_without_consuming_it`, not by
         # this comment; that test fails the moment the module reads the path it names.
         "demo1a_profile_ancestry.py",
+        # Flagged by the unruled-rule-id arm alone: it declares the six membership rules as its
+        # own vocabulary, and is the candidate's producer, not an approved profile's consumer.
+        # Earned by
+        # `test_the_conditions_module_declares_the_rule_vocabulary_without_consuming_a_profile`,
+        # not by this comment; that test fails the moment the module consumes through either gate
+        # or carries a consumer name.
+        "demo1a_profile_conditions.py",
     }
 )
 
@@ -719,20 +742,38 @@ def _named_tokens(tree: ast.AST) -> set[str]:
     return tokens
 
 
-def _consumes_a_profile(source: str) -> bool:
-    """Whether `source` carries a consumer name, attribute or import alias, or a non-docstring
-    string constant naming the approved-profile document or the profile schema."""
+def _profile_consumption_arms(source: str) -> frozenset[str]:
+    """The subset of `{"consumer_name", "approved_literal", "schema_name", "candidate_literal",
+    "unruled_rule_id"}` that `source` triggers -- the same AST walk and the same `_docstring_nodes`
+    exclusion `_consumes_a_profile` always used, refactored into a per-arm predicate so the
+    VER-23-01 widening is auditable arm by arm rather than collapsed into one boolean. A
+    non-docstring string constant fires `candidate_literal` when it **contains** the candidate
+    document's stem, and `unruled_rule_id` when it is **equal to** an unruled membership rule id."""
+    arms: set[str] = set()
     tree = ast.parse(source)
     if _named_tokens(tree) & _CONSUMER_NAMES:
-        return True
+        arms.add("consumer_name")
     docstrings = _docstring_nodes(tree)
     for node in ast.walk(tree):
-        if isinstance(node, ast.Constant) and isinstance(node.value, str):
-            if id(node) in docstrings:
-                continue
-            if _APPROVED_PROFILE_TOKEN in node.value or node.value == _PROFILE_SCHEMA_NAME:
-                return True
-    return False
+        if not (isinstance(node, ast.Constant) and isinstance(node.value, str)):
+            continue
+        if id(node) in docstrings:
+            continue
+        if _APPROVED_PROFILE_TOKEN in node.value:
+            arms.add("approved_literal")
+        if node.value == _PROFILE_SCHEMA_NAME:
+            arms.add("schema_name")
+        if _CANDIDATE_PROFILE_TOKEN in node.value:
+            arms.add("candidate_literal")
+        if node.value in _UNRULED_RULE_IDS:
+            arms.add("unruled_rule_id")
+    return frozenset(arms)
+
+
+def _consumes_a_profile(source: str) -> bool:
+    """Whether `source` triggers any consumption arm. Every existing caller keeps working
+    unchanged; `_profile_consumption_arms` is the widened predicate underneath it."""
+    return bool(_profile_consumption_arms(source))
 
 
 def _consumes_through_the_gate(source: str) -> bool:
@@ -772,10 +813,15 @@ def _consuming_modules(directory: Path, names: tuple[str, ...]) -> list[str]:
     )
 
 
-def _approved_path_consumption_offences(source: str) -> list[str]:
+def _approved_path_consumption_offences(source: str, *, token: str | None = None) -> list[str]:
     """One `"<line>: <what>"` per file-read call, per import from a profile-handling module, and
-    per occurrence of the approved-profile literal that is a call argument or is not an element of
-    a pinned collection. A module with no offence names the path without consuming it."""
+    per occurrence of `token` that is a call argument or is not an element of a pinned collection.
+    `token` defaults to `None` and is resolved from the module global `_APPROVED_PROFILE_TOKEN` at
+    call time when `None` -- never bound as a default argument, the W2 lesson this file's siblings
+    already record, so a test that rebinds the global at call time is observed. A module with no
+    offence names the path without consuming it."""
+    if token is None:
+        token = _APPROVED_PROFILE_TOKEN
     tree = ast.parse(source)
     docstrings = _docstring_nodes(tree)
     collection_elements: set[int] = set()
@@ -802,7 +848,7 @@ def _approved_path_consumption_offences(source: str) -> list[str]:
     for node in ast.walk(tree):
         if not (isinstance(node, ast.Constant) and isinstance(node.value, str)):
             continue
-        if id(node) in docstrings or _APPROVED_PROFILE_TOKEN not in node.value:
+        if id(node) in docstrings or token not in node.value:
             continue
         if id(node) in call_arguments:
             offences.append(f"{node.lineno}: approved-profile literal as a call argument")
@@ -812,12 +858,15 @@ def _approved_path_consumption_offences(source: str) -> list[str]:
 
 
 def _planted_consumer_modules() -> dict[str, str]:
-    """Five planted modules: one importing the Phase 21 consume entry, one reading the
+    """Six planted modules: one importing the Phase 21 consume entry, one reading the
     approved-profile document by name, one validating against the profile schema, one consuming
-    through the Phase 23 gate, and one importing the Phase 23 gate while still reaching a Phase 21
-    consume function. Every fragment is joined at call time, so this file's own source carries
-    none of the scanned text contiguously."""
+    through the Phase 23 gate, one importing the Phase 23 gate while still reaching a Phase 21
+    consume function, and one reading the pre-ruling candidate document while taking an unruled
+    rule id as its own scope (VER-23-01). Every fragment is joined at call time, so this file's own
+    source carries none of the scanned text contiguously."""
     approved_document = f"docs/demo1a/{_APPROVED_PROFILE_TOKEN}.json"
+    candidate_document = f"docs/demo1a/{_CANDIDATE_PROFILE_TOKEN}.json"
+    unruled_rule_id = min(_UNRULED_RULE_IDS)
     return {
         "planted_phase21_consumer.py": "\n".join(
             (
@@ -877,6 +926,19 @@ def _planted_consumer_modules() -> dict[str, str]:
                 "",
             )
         ),
+        "planted_candidate_reader.py": "\n".join(
+            (
+                "from pathlib import Path",
+                "",
+                f"CANDIDATE = {candidate_document!r}",
+                f"SCOPE = {unruled_rule_id!r}",
+                "",
+                "",
+                "def load(root: Path) -> str:",
+                "    return (root / CANDIDATE).read_text(encoding='utf-8')",
+                "",
+            )
+        ),
     }
 
 
@@ -889,9 +951,11 @@ def test_no_demo1a_module_consumes_a_profile_except_through_the_phase_23_gate() 
 
 
 def test_the_consumer_sweep_fires_on_a_planted_consumer(tmp_path: Path) -> None:
-    """The consumer sweep, handed five planted modules through the same entry, reports the three
-    that consume a profile around the gate and the one that reaches a Phase 21 consume function
-    while importing the gate, and not the one that consumes only through the gate."""
+    """The consumer sweep, handed six planted modules through the same entry, reports the four
+    that consume a profile around the gate, the one that reaches a Phase 21 consume function while
+    importing the Phase 23 gate, and the one that reads the candidate while taking an unruled rule
+    id as scope -- five bypassing modules out of six planted -- and not the one that consumes only
+    through the gate."""
     planted = _planted_consumer_modules()
     for name, source in planted.items():
         (tmp_path / name).write_text(source, encoding="utf-8")
@@ -899,6 +963,7 @@ def test_the_consumer_sweep_fires_on_a_planted_consumer(tmp_path: Path) -> None:
     assert _consuming_modules(tmp_path, names) == list(names)
     assert _gate_bypassing_consumers(tmp_path, names) == [
         "planted_both_gates.py",
+        "planted_candidate_reader.py",
         "planted_path_reader.py",
         "planted_phase21_consumer.py",
         "planted_schema_validator.py",
@@ -906,23 +971,98 @@ def test_the_consumer_sweep_fires_on_a_planted_consumer(tmp_path: Path) -> None:
 
 
 def test_the_consumer_allowlist_is_the_measured_set() -> None:
-    """The flagged-before-allowlist set over the real modules is exactly the four-name allowlist,
+    """The flagged-before-allowlist set over the real modules is exactly the five-name allowlist,
     and each allowlisted module is a real module."""
     flagged = _consuming_modules(_MODULE_DIR, _all_module_names())
     assert set(flagged) == _CONSUMER_ALLOWLIST
     assert _CONSUMER_ALLOWLIST <= set(_all_module_names())
 
 
+def test_the_consumer_predicate_arms_are_the_measured_set() -> None:
+    """VER-23-01: the mapping from real `src/hayes_verify` module name to
+    `_profile_consumption_arms` is exactly the five-entry measurement this task records -- the
+    check that makes every later allowlist claim verifiable rather than asserted."""
+    names = tuple(sorted(p.name for p in _MODULE_DIR.glob("*.py") if p.name != "__init__.py"))
+    measured = {
+        name: _profile_consumption_arms(source)
+        for name, source in _module_sources(_MODULE_DIR, names).items()
+    }
+    flagged = {name: arms for name, arms in measured.items() if arms}
+    assert flagged == {
+        "demo1a_contracts.py": frozenset({"consumer_name"}),
+        "demo1a_profile_ancestry.py": frozenset({"approved_literal", "candidate_literal"}),
+        "demo1a_profile_approval_gate.py": frozenset(
+            {"approved_literal", "consumer_name", "schema_name"}
+        ),
+        "demo1a_profile_conditions.py": frozenset({"unruled_rule_id"}),
+        "demo1a_profile_consumption_gate.py": frozenset({"consumer_name"}),
+    }
+
+
+def test_the_candidate_arm_fires_on_a_planted_candidate_reader(tmp_path: Path) -> None:
+    """VER-23-01's load-bearing leg: a planted module that reads the pre-ruling candidate document
+    and takes an unruled rule id as its own scope triggers both the `candidate_literal` and
+    `unruled_rule_id` arms, and is reported by the gate-bypassing sweep."""
+    planted = _planted_consumer_modules()
+    source = planted["planted_candidate_reader.py"]
+    (tmp_path / "planted_candidate_reader.py").write_text(source, encoding="utf-8")
+    assert {"candidate_literal", "unruled_rule_id"} <= _profile_consumption_arms(source)
+    assert _gate_bypassing_consumers(tmp_path, ("planted_candidate_reader.py",)) == [
+        "planted_candidate_reader.py"
+    ]
+
+
+def test_the_unruled_rule_ids_are_derived_from_the_membership_rules() -> None:
+    """`_RULED_RULE_ID` cannot drift from the vocabulary it was ruled out of: it is a member of
+    `conditions.MEMBERSHIP_RULES`, `_UNRULED_RULE_IDS` holds exactly the other five, and
+    `_RULED_RULE_ID` is the prefix of exactly one label offered at M2."""
+    assert _RULED_RULE_ID in conditions.MEMBERSHIP_RULES
+    assert _UNRULED_RULE_IDS == frozenset(conditions.MEMBERSHIP_RULES) - {_RULED_RULE_ID}
+    assert len(_UNRULED_RULE_IDS) == 5
+    assert _RULED_RULE_ID not in _UNRULED_RULE_IDS
+    matches = [label for label, rule in gate.RULE_BY_M2_OPTION.items() if rule == _RULED_RULE_ID]
+    assert len(matches) == 1, matches
+
+
+def test_the_conditions_module_declares_the_rule_vocabulary_without_consuming_a_profile() -> None:
+    """The conditions module's allowlist entry is earned by this computation, not by the comment
+    beside it: its arms are exactly `{"unruled_rule_id"}`, it consumes through neither gate, and
+    it carries no consumer name, no approved-profile literal and no schema-name literal."""
+    source = _module_sources(_MODULE_DIR, ("demo1a_profile_conditions.py",))[
+        "demo1a_profile_conditions.py"
+    ]
+    arms = _profile_consumption_arms(source)
+    assert arms == frozenset({"unruled_rule_id"})
+    assert _consumes_through_the_gate(source) is False
+    tokens = _named_tokens(ast.parse(source))
+    assert tokens & _CONSUMER_NAMES == set()
+    assert tokens & _PHASE_TWENTY_ONE_CONSUME_NAMES == set()
+    tree = ast.parse(source)
+    docstrings = _docstring_nodes(tree)
+    fired_ids = {
+        node.value
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Constant)
+        and isinstance(node.value, str)
+        and id(node) not in docstrings
+        and node.value in _UNRULED_RULE_IDS
+    }
+    assert fired_ids
+    assert fired_ids <= set(conditions.MEMBERSHIP_RULES)
+
+
 def test_the_ancestry_module_names_the_approved_profile_path_without_consuming_it() -> None:
     """The ancestry module's allowlist entry, earned mechanically rather than asserted in prose:
     by AST it performs no file-read call, imports nothing from the two gates or the contracts
-    module, and carries the approved-profile literal only as an element of its pinned Phase 23
-    path set -- never as a call argument."""
+    module, and carries both the approved-profile literal and the candidate literal -- the latter
+    an element of its pinned Phase 23 declared path set -- only as elements of pinned collections,
+    never as a call argument."""
     source = _module_sources(_MODULE_DIR, ("demo1a_profile_ancestry.py",))[
         "demo1a_profile_ancestry.py"
     ]
     assert _consumes_a_profile(source)
     assert _approved_path_consumption_offences(source) == []
+    assert _approved_path_consumption_offences(source, token=_CANDIDATE_PROFILE_TOKEN) == []
 
 
 def test_the_ancestry_justification_check_fires_on_a_planted_read(tmp_path: Path) -> None:

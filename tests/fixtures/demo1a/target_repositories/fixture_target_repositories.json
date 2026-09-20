@@ -1,0 +1,43 @@
+{
+  "schema_version": "1.0.0",
+  "record_kind": "DEMO1A_FIXTURE_TARGET_REPOSITORIES",
+  "repositories": [
+    {
+      "$comment": "The positive path: a two-commit throwaway-shaped history whose second commit carries the four evidence_paths the target-resolution positive-path test and a later acquisition plan both read. Content is short and obviously synthetic.",
+      "repository_name": "demo1a-fixture-repository",
+      "identity_refname": "refs/heads/main",
+      "commits": [
+        {
+          "message": "Initial repository root",
+          "files": {
+            "README.md": "# demo1a-fixture-repository\n\nSynthetic fixture repository for Phase 24 target resolution tests. Not a real project.\n"
+          }
+        },
+        {
+          "message": "Add governance and CI surface",
+          "files": {
+            "README.md": "# demo1a-fixture-repository\n\nSynthetic fixture repository for Phase 24 target resolution tests. Not a real project.\n",
+            "SECURITY.md": "# Security Policy\n\nSynthetic security policy, authored for fixture testing only. No real contact information.\n",
+            "CODEOWNERS": "* @demo1a-fixture-owner\n",
+            ".github/workflows/ci.yml": "name: ci\non: [push]\njobs:\n  noop:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo synthetic\n"
+          }
+        }
+      ],
+      "evidence_paths": ["README.md", "SECURITY.md", "CODEOWNERS", ".github/workflows/ci.yml"]
+    },
+    {
+      "$comment": "A different repository under a different name, whose root commit differs from the first's. Exists so the substitution test can point a registration's root at this repository while declaring the first repository's root commit SHA -- proving the substitution check is reachable, not nominal.",
+      "repository_name": "demo1a-substituted-repository",
+      "identity_refname": "refs/heads/main",
+      "commits": [
+        {
+          "message": "Root of a different repository",
+          "files": {
+            "README.md": "# demo1a-substituted-repository\n\nExists to drive the TARGET_REPOSITORY_SUBSTITUTED refusal test: a different repository under a different name, whose root commit differs from demo1a-fixture-repository's. Not a real project.\n"
+          }
+        }
+      ],
+      "evidence_paths": ["README.md"]
+    }
+  ]
+}

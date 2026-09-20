@@ -264,3 +264,35 @@ read:
 
     31 passed in 1.90s
 
+## 24-03 Task 1 -- the fixture-repository recipe and its test-time builder
+
+Date: 2026-09-20. Executor: gsd-executor for plan 24-03, HEAD `f4f2e41cb3` before the task.
+
+`test_the_fixture_target_registry_document_is_well_formed` and
+`test_the_recipe_rebuilds_a_throwaway_repository_with_a_resolvable_identity_ref` were written
+against the recipe loader and test-time builder in `tests/test_demo1a_target_resolution.py`, then
+run with the committed recipe document
+(`tests/fixtures/demo1a/target_repositories/fixture_target_repositories.json`) temporarily moved
+aside, so the RED evidence below is the test's own rather than a hand-derivation of the same
+failure.
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_target_resolution.py
+
+The runner's own summary line (recipe file absent):
+
+    2 failed in 6.91s
+
+The failing assertion, verbatim, from `test_the_fixture_target_registry_document_is_well_formed`
+(the other test failed identically, at the same `_load_recipe` call):
+
+    >       return json.loads(FIXTURE_TARGET_REGISTRY_PATH.read_bytes().decode("utf-8"))
+    E       FileNotFoundError: [Errno 2] No such file or directory:
+    'C:\\temp\\standars\\hayes-verify\\tests\\fixtures\\demo1a\\target_repositories\\fixture_target_repositories.json'
+
+After the recipe document was restored to its committed position, the same command read:
+
+    2 passed in 1.35s
+

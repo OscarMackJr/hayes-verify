@@ -1191,7 +1191,7 @@ def test_every_declared_capability_control_names_a_gate_that_exists() -> None:
         if isinstance(node, ast.FunctionDef) and node.name.startswith("test_")
     }
     gates = conditions.CAPABILITY_CONTROL_GATES
-    assert len(gates) == 8
+    assert len(gates) == 9
     assert len({control for control, _ in gates}) == len(gates)
     for control, gate in gates:
         assert hasattr(conditions, control), control
@@ -1440,3 +1440,217 @@ def test_the_row_owner_invariant_is_load_bearing(monkeypatch: pytest.MonkeyPatch
     assert conditions.candidate_control_ids((unowned,), rule="R4") == (_UNOWNED_ROW_ID,)
     for rule in ("R0", "R1", "R2", "R2P", "R3"):
         assert conditions.candidate_control_ids((unowned,), rule=rule) == (), rule
+
+
+# ---------------------------------------------------------------------------------------------
+# WR-03 (plan 23-12): an unreadable EMS source refuses instead of reading empty.
+#
+# `_parsed_controls` returned `[]` for a source that was absent, unadmitted or not strictly
+# parseable, with no distinction between "this source names no control" and "this source could
+# not be read"; `_classification_inputs` compounded it, and the consequence landed in a sentence
+# the developer reads: "the 0 classification inputs the EMS archive authority names ()".
+#
+# The guard is scoped to an empty mapping or an empty list and to nothing else. A numeric zero is
+# NOT an empty reading: `catalog_per_control_version_keys` measures 0 at the confirmed pin and is
+# the very gap `EMSREQ-CONTROL-VERSION` asks about.
+# ---------------------------------------------------------------------------------------------
+
+# The sentence WR-03 reproduced, which the two new guards make unreachable rather than reword.
+_STARVED_FRAGMENT: Final[str] = (
+    "the 0 classification inputs the EMS archive authority names ()"
+)
+# The facts `ems_facts` returned over four unadmitted sources, exactly as `23-REVIEW.md` and
+# 23-12-PLAN.md's objective tabulate them: three `None`s, one numeric zero, three empty mappings
+# and one empty list.
+_ALL_EMPTY_FACTS: Final[dict[str, object]] = {
+    "catalog_version": None,
+    "catalog_per_control_version_keys": 0,
+    "catalog_classification_status_counts": {},
+    "scope_registry_classification_status_counts": {},
+    "archive_declared_catalog_sha256": None,
+    "catalog_blob_sha256": None,
+    "archive_classification_prerequisites": [],
+    "archive_unresolved_reason_counts": {},
+}
+_REQUIRED_FACT_SOURCES: Final[tuple[str, ...]] = (
+    _CATALOG_PATH,
+    _SCOPE_REGISTRY_PATH,
+    _ARCHIVE_PATH,
+)
+
+
+def _unadmitted_source(path: str) -> dict:
+    """A source the EMS classifier refused, in the shape an admitted one has."""
+    return {
+        "admitted": False,
+        "refusal_reason": f"HAYES_SOURCE_NOT_ADMITTED: {path}",
+        "parsed": None,
+    }
+
+
+def _fact_bearing_sources() -> dict[str, dict]:
+    """Four admitted EMS sources carrying enough content that `ems_facts` reads a non-empty value
+    for every key: a catalog with a version and a classification status, a scope registry with
+    another status, and an archive naming two classification prerequisites."""
+    catalog = {
+        "version": "SYNTHETIC-1.0",
+        "controls": [{"control_id": "EMS-CTRL-901", "classification_status": "PROVISIONAL"}],
+    }
+    scope_registry = {
+        "controls": [{"control_id": "EMS-CTRL-901", "classification_status": "APPROVED"}]
+    }
+    archive = {
+        "source_lineage": {"catalog_reference": {"sha256": "a" * 64}},
+        "controls": [
+            {
+                "control_id": "EMS-CTRL-901",
+                "classification_prerequisites": ["production", "owner"],
+                "unresolved_reason": "SYNTHETIC_INPUTS_REQUIRED",
+            }
+        ],
+    }
+    sources = {
+        _CATALOG_PATH: {**_ems_source(catalog), "sha256": "b" * 64},
+        _SCOPE_PATH: _ems_source({"controls": []}),
+        _SCOPE_REGISTRY_PATH: _ems_source(scope_registry),
+        _ARCHIVE_PATH: _ems_source(archive),
+    }
+    return sources
+
+
+def _synthetic_condition_map_record(facts: dict) -> dict:
+    """A condition-map record carrying `facts` over the seven hand-built rows, enough for the
+    D22-07 sentence and for nothing else."""
+    return {
+        "record_kind": "DEMO1A_PROFILE_CONDITION_MAP",
+        "ems_commit": _SYNTHETIC_EMS_COMMIT,
+        "ems_facts": dict(facts),
+        "rows": list(_synthetic_map()),
+    }
+
+
+def test_an_unadmitted_ems_source_refuses_the_facts_rather_than_reading_empty() -> None:
+    """WR-03, T-23-100: `ems_facts` refuses when a source a rendered fact depends on is absent or
+    not admitted, naming the path and the source's own refusal reason, rather than returning the
+    all-empty mapping a reader takes as "nothing further is needed".
+
+    The scope document at index 1 of `PUBLISHED_EMS_SOURCE_PATHS` is deliberately not required:
+    `ems_facts` reads nothing from it, and the all-admitted case must still return exactly the key
+    set it returns today."""
+    admitted = _fact_bearing_sources()
+    baseline = conditions.ems_facts(admitted)
+    assert set(baseline) == set(_ALL_EMPTY_FACTS)
+    assert baseline["archive_classification_prerequisites"] == [["production", "owner"]]
+    assert baseline["catalog_version"] == "SYNTHETIC-1.0"
+
+    for path in _REQUIRED_FACT_SOURCES:
+        starved = {**admitted, path: _unadmitted_source(path)}
+        with pytest.raises(conditions.ProfileConditionError) as excinfo:
+            conditions.ems_facts(starved)
+        assert path in str(excinfo.value), (path, str(excinfo.value))
+        assert f"HAYES_SOURCE_NOT_ADMITTED: {path}" in str(excinfo.value), path
+
+        absent = {key: value for key, value in admitted.items() if key != path}
+        with pytest.raises(conditions.ProfileConditionError) as absent_info:
+            conditions.ems_facts(absent)
+        assert path in str(absent_info.value), path
+        assert "absent from the sources mapping" in str(absent_info.value), path
+
+    without_scope = {
+        key: value for key, value in admitted.items() if key != _SCOPE_PATH
+    }
+    assert conditions.ems_facts(without_scope) == baseline
+
+
+def test_applicability_fact_refuses_a_facts_mapping_naming_no_classification_input(
+    real_map: dict,
+) -> None:
+    """WR-03, T-23-100: a facts mapping naming no classification input is refused by BOTH
+    renderers of the D22-07 sentence -- `applicability_fact` and `_hayes_contract_fact`, the
+    second of which the request register emits -- rather than rendering it with a zero and an
+    empty parenthesis. The register also refuses a record whose two `classification_status_counts`
+    read `{}` against `{}` as though the two sources agreed.
+
+    And the guard is scoped: `catalog_per_control_version_keys` measures the integer `0` at the
+    confirmed pin and is the very gap `EMSREQ-CONTROL-VERSION` asks about, so the register still
+    renders it."""
+    facts = real_map["ems_facts"]
+    candidate = conditions.candidate_record(real_map)
+    names = [name for group in facts["archive_classification_prerequisites"] for name in group]
+    assert len(names) == 8, names
+
+    rendered = conditions.applicability_fact(real_map)
+    assert f"the {len(names)} classification inputs" in rendered
+    assert f"names ({', '.join(names)})" in rendered
+    assert _STARVED_FRAGMENT not in rendered
+
+    starved = {
+        **real_map,
+        "ems_facts": {**facts, "archive_classification_prerequisites": []},
+    }
+    try:
+        sentence = conditions.applicability_fact(starved)
+    except conditions.ProfileConditionError:
+        pass
+    else:
+        pytest.fail(f"applicability_fact rendered: {sentence}")
+    try:
+        half = conditions._hayes_contract_fact(starved)
+    except conditions.ProfileConditionError:
+        pass
+    else:
+        pytest.fail(f"the register's own renderer rendered: {half}")
+    with pytest.raises(conditions.ProfileConditionError):
+        conditions.ems_authority_requests_markdown(starved, candidate)
+
+    blind = {
+        **real_map,
+        "ems_facts": {
+            **facts,
+            "catalog_classification_status_counts": {},
+            "scope_registry_classification_status_counts": {},
+        },
+    }
+    with pytest.raises(conditions.ProfileConditionError):
+        conditions.ems_authority_requests_markdown(blind, candidate)
+
+    register = conditions.ems_authority_requests_markdown(real_map, candidate)
+    assert facts["catalog_per_control_version_keys"] == 0
+    assert "`catalog_per_control_version_keys`: `0`" in register
+    assert _STARVED_FRAGMENT not in register
+
+
+def test_the_unadmitted_source_refusal_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Override 30, T-23-101: the real module refuses an unadmitted archive; with the module's own
+    `_source_admitted` rebound to accept everything, `ems_facts` returns the all-empty mapping
+    again -- and the sentence still refuses, because the classification-input guard is a second,
+    independent control. Only when `_require_classification_inputs` is ALSO neutralised does the
+    rendered sentence read the way `23-REVIEW.md` reproduced it."""
+    admitted = _fact_bearing_sources()
+    starved = {**admitted, _ARCHIVE_PATH: _unadmitted_source(_ARCHIVE_PATH)}
+    try:
+        read_empty = conditions.ems_facts(starved)
+    except conditions.ProfileConditionError:
+        pass
+    else:
+        rendered_now = conditions.applicability_fact(
+            _synthetic_condition_map_record(read_empty)
+        )
+        pytest.fail(
+            "an unadmitted archive read as empty rather than refusing, and the sentence renders: "
+            + rendered_now[rendered_now.index("Resolving applicability") :]
+        )
+
+    monkeypatch.setattr(conditions, "_source_admitted", lambda _source: True, raising=True)
+    all_unadmitted = {path: _unadmitted_source(path) for path in admitted}
+    assert conditions.ems_facts(all_unadmitted) == _ALL_EMPTY_FACTS
+
+    record = _synthetic_condition_map_record(_ALL_EMPTY_FACTS)
+    with pytest.raises(conditions.ProfileConditionError):
+        conditions.applicability_fact(record)
+
+    monkeypatch.setattr(
+        conditions, "_require_classification_inputs", lambda _facts: None, raising=True
+    )
+    rendered = conditions.applicability_fact(record)
+    assert _STARVED_FRAGMENT in rendered, rendered

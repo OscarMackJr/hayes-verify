@@ -1647,3 +1647,76 @@ refuses. Neither run is green, so the leg is observing the module and not its ow
 
 `len(CAPABILITY_CONTROL_GATES)` moved from 15 to 16 with the pair naming
 `_candidate_pin_confirmed` and this leg.
+
+## 23-12 Task 2 -- an unreadable EMS source refuses instead of reading empty
+
+2026-09-20. Plan 23-12 Task 2 closes WR-03 of `23-REVIEW.md`: `ems_facts` and
+`applicability_fact` degraded to empty rather than refusing when a source was unadmitted, so a
+governance sentence the developer reads could say that zero further classification inputs were
+needed when the truth was that the EMS archive authority could not be read. Three items were
+appended to `tests/test_demo1a_profile_conditions.py` and run against the committed module first:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_profile_conditions.py
+
+The runner's own summary line, the plan's pre-registered `3 failed, 40 passed` exactly:
+
+    3 failed, 40 passed in 32.43s
+
+    FAILED tests/test_demo1a_profile_conditions.py::test_an_unadmitted_ems_source_refuses_the_facts_rather_than_reading_empty
+    FAILED tests/test_demo1a_profile_conditions.py::test_applicability_fact_refuses_a_facts_mapping_naming_no_classification_input
+    FAILED tests/test_demo1a_profile_conditions.py::test_the_unadmitted_source_refusal_is_load_bearing
+
+The second item's failing assertion, verbatim -- the whole sentence the committed module rendered
+over a facts mapping naming no classification input, carrying the fragment this fix makes
+unreachable rather than reworded:
+
+    E           Failed: applicability_fact rendered: 80 of 80 controls have condition 2 NOT_DEMONSTRATED at EMS commit 62a8955dc28d9458cd1167fad314926e057c31fc; the resolver codes read from the map's cells are EMS_NOT_APPLICABLE_RULE_ABSENT x80. EMS carries no applicability rule at the pin for any of them. Resolving applicability would also need the 0 classification inputs the EMS archive authority names (), and the C1-approved target contract cannot carry them (additionalProperties: false). That second half is a Hayes-side contract fact, not an EMS ask; it is recorded here and not re-opened (D22-07, D23-20).
+
+and the leg's, which reached the same sentence from an unadmitted archive rather than from a
+hand-emptied facts mapping:
+
+    E           Failed: an unadmitted archive read as empty rather than refusing, and the sentence renders: Resolving applicability would also need the 0 classification inputs the EMS archive authority names (), and the C1-approved target contract cannot carry them (additionalProperties: false). That second half is a Hayes-side contract fact, not an EMS ask; it is recorded here and not re-opened (D22-07, D23-20).
+
+The first item failed at `DID NOT RAISE` for the unadmitted catalog, the committed module having
+returned the all-empty mapping instead.
+
+### The leg observed failing under both override-30 plugins
+
+`::test_the_unadmitted_source_refusal_is_load_bearing`, run alone under each scratch plugin in the
+session scratchpad with `PYTHONPATH` set to it.
+
+    [p23-12] installed an input-ignoring ems_facts that always refuses
+    E       hayes_verify.demo1a_profile_conditions.ProfileConditionError: input-ignoring refusal (override 30 plugin)
+    1 failed in 0.12s
+
+    [p23-12] installed a neutralised _source_admitted that admits every source
+    E           hayes_verify.demo1a_profile_conditions.ProfileConditionError: the EMS archive authority names no classification input, so the D22-07 sentence would tell the developer that zero further inputs are needed when the truth is that the authority could not be read
+    1 failed in 0.20s
+
+Under the first plugin the leg's second block fails: the rebound entry point ignores the
+neutralised admission predicate and keeps refusing, so the all-empty mapping never returns. Under
+the second the leg's first block fails, because the module no longer refuses the unadmitted
+archive -- and the failure it fails *with* is the second guard, `_require_classification_inputs`,
+refusing the sentence that the read-empty facts would otherwise have produced. That is the
+independence the fix relies on: neutralising one control does not reopen the sentence, which is
+why the leg has to neutralise both, in order, to observe the reproduced text.
+
+### Green, and the scope of the guard
+
+    43 passed in 32.43s
+
+The committed-record comparison is the check that proves the admitted case did not move:
+
+    17 passed in 23.12s
+
+and `git diff --quiet -- docs/demo1a/` prints `EXIT=0`. `len(CAPABILITY_CONTROL_GATES)` moved from
+8 to 9 with the pair naming `ems_facts` and this leg.
+
+**The integer zero is not an empty reading.** `catalog_per_control_version_keys` measures `0` at
+the confirmed pin and is the very gap `EMSREQ-CONTROL-VERSION` asks about. A "falsy means empty"
+guard would have refused the committed register on it -- a fail-closed bug introduced while
+fixing a fail-open one. `_require_rendered_facts` is scoped to an empty mapping or an empty list
+and to nothing else, and
+`::test_applicability_fact_refuses_a_facts_mapping_naming_no_classification_input` asserts the
+register still renders `` `catalog_per_control_version_keys`: `0` ``.

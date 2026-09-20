@@ -34,7 +34,11 @@ The pin-bound entry point (plan 23-02) is `condition_map_at_confirmed_pin`:
 - D23-02: condition 2 is read from `resolution.resolve_every_control` at the pin on every call.
 - D23-03: EMS facts come only from committed objects at the pin, through the resolver's
   `classify_ems_source_at_pin` and the classifier's AUTH-02 admission; the EMS working tree is
-  never read.
+  never read. A fact is rendered only from sources that were admitted, and an unreadable source
+  refuses rather than rendering a zero: `ems_facts` requires the catalog, the scope registry and
+  the archive admitted before it reads anything, and neither renderer of the D22-07 sentence will
+  say that zero classification inputs are needed when the truth is that the archive authority
+  could not be read (WR-03).
 - D23-04: Hayes facts come only from committed objects at a caller-named Hayes commit (one blob
   walk), so a file on disk that the commit does not carry counts as absent. The module never
   resolves a HEAD itself.
@@ -893,8 +897,47 @@ def _hayes_sources_at(*, hayes_commit: str, hayes_repository_root: Path) -> dict
 # ---------------------------------------------------------------------------------------------
 
 
+def _source_admitted(source: object) -> bool:
+    """`source` is a mapping whose `admitted` is true.
+
+    Looked up on the module at call time, so
+    `::test_the_unadmitted_source_refusal_is_load_bearing` observes its own rebinding."""
+    return isinstance(source, Mapping) and bool(source.get("admitted"))
+
+
+def _require_admitted_sources(
+    ems_sources: Mapping[str, Mapping], paths: Sequence[str]
+) -> None:
+    """Refuse when any source in `paths` is absent from `ems_sources` or not admitted, naming each
+    offending path with the source's own `refusal_reason` (WR-03).
+
+    An unreadable source used to degrade to an empty reading, and a fact the developer reads was
+    then written from it: "the 0 classification inputs the EMS archive authority names ()", which
+    a reader takes as "there is nothing further needed". An unreadable authority is a governed
+    stop, never a zero."""
+    problems: list[str] = []
+    for path in paths:
+        if path not in ems_sources:
+            problems.append(f"{path}: absent from the sources mapping")
+            continue
+        source = ems_sources[path]
+        if not _source_admitted(source):
+            reason = source.get("refusal_reason") if isinstance(source, Mapping) else None
+            problems.append(f"{path}: {reason}")
+    if problems:
+        raise ProfileConditionError(
+            "an EMS fact cannot be read from a source that was not admitted: "
+            + "; ".join(problems)
+        )
+
+
 def _parsed_controls(source: Mapping | None) -> list[dict]:
-    """The mapping entries of an admitted source's list-shaped `controls`, else `[]`."""
+    """The mapping entries of an admitted source's list-shaped `controls`, else `[]`.
+
+    Left as it is (WR-03): `ems_facts` requires its sources admitted at the entry, so an empty
+    return here now means only "this source names no control", which is what this docstring
+    already claimed. The check is stated once, at the boundary, rather than duplicated per
+    source."""
     if not isinstance(source, Mapping) or not source.get("admitted"):
         return []
     parsed = source.get("parsed")
@@ -911,8 +954,14 @@ def _string_counts(values: Iterable[object]) -> dict[str, int]:
 
 
 def ems_facts(ems_sources: Mapping[str, Mapping]) -> dict:
-    """Pure: the EMS-side facts the developer's ruling needs, read from the admitted sources."""
+    """Pure: the EMS-side facts the developer's ruling needs, read from the admitted sources.
+
+    Every source a returned fact depends on must be admitted, or nothing is returned (WR-03). The
+    scope document at index 1 of `PUBLISHED_EMS_SOURCE_PATHS` is deliberately **not** required:
+    this function reads nothing from it, and requiring it would refuse a pin that is readable for
+    every fact stated here."""
     catalog_path, _scope_path, scope_registry_path, archive_path = d0.PUBLISHED_EMS_SOURCE_PATHS
+    _require_admitted_sources(ems_sources, (catalog_path, scope_registry_path, archive_path))
     catalog = ems_sources.get(catalog_path)
     archive = ems_sources.get(archive_path)
     catalog_parsed = catalog.get("parsed") if isinstance(catalog, Mapping) else None
@@ -1067,6 +1116,7 @@ CAPABILITY_CONTROL_GATES: Final[tuple[tuple[str, str], ...]] = (
         "test_a_duplicate_member_or_non_standard_constant_in_a_json_source_refuses_the_source",
     ),
     ("profile_controls_digest", "test_the_controls_digest_moves_when_any_ruled_field_moves"),
+    ("ems_facts", "test_the_unadmitted_source_refusal_is_load_bearing"),
 )
 
 
@@ -1108,15 +1158,38 @@ def _require_condition_map(map_record: Mapping) -> None:
         raise ProfileConditionError("not a DEMO1A_PROFILE_CONDITION_MAP record")
 
 
-def _classification_inputs(facts: Mapping) -> list[str]:
-    """The distinct classification input names the archive authority lists, in first-seen
-    order."""
+def _classification_input_names(facts: Mapping) -> list[str]:
+    """The distinct classification input names the archive authority lists, in first-seen order.
+    Reads only; it refuses nothing, so the guard below can be neutralised on its own."""
     names: list[str] = []
     for group in facts.get("archive_classification_prerequisites") or []:
         for name in group:
             if name not in names:
                 names.append(name)
     return names
+
+
+def _require_classification_inputs(facts: Mapping) -> None:
+    """Refuse a facts mapping naming no classification input (WR-03).
+
+    One check for both renderers of the D22-07 sentence: `applicability_fact` and
+    `_hayes_contract_fact`, the second of which `ems_authority_requests_markdown` emits under
+    `EMSREQ-APPLIC-RULES`. Guarding only the first would have covered one of two."""
+    if not _classification_input_names(facts):
+        raise ProfileConditionError(
+            "the EMS archive authority names no classification input, so the D22-07 sentence "
+            "would tell the developer that zero further inputs are needed when the truth is "
+            "that the authority could not be read"
+        )
+
+
+def _classification_inputs(facts: Mapping) -> list[str]:
+    """The distinct classification input names the archive authority lists, in first-seen order.
+
+    Raises `ProfileConditionError` when it names none: `_require_classification_inputs` is looked
+    up on the module at call time, so the leg observes its rebinding."""
+    _require_classification_inputs(facts)
+    return _classification_input_names(facts)
 
 
 def applicability_fact(map_record: Mapping) -> str:
@@ -1547,6 +1620,27 @@ def _hayes_contract_fact(map_record: Mapping) -> str:
     )
 
 
+def _require_rendered_facts(facts: Mapping, names: Sequence[str]) -> None:
+    """Refuse when a fact the register is about to render is an **empty mapping or an empty
+    list** (WR-03): `EMSREQ-CATALOG-STATUS` would otherwise render `{}` against `{}` as though
+    the catalog and the scope registry agreed.
+
+    Scoped to those two shapes and to nothing else. A numeric zero is **not** an empty reading:
+    `catalog_per_control_version_keys` measures `0` at the confirmed pin and is the very gap
+    `EMSREQ-CONTROL-VERSION` asks about, so refusing it would refuse the committed register. No
+    rendered fact at the pin is an empty collection, so this guard cannot fire on real data."""
+    empty = [
+        name
+        for name in names
+        if isinstance(facts.get(name), (Mapping, list)) and not facts[name]
+    ]
+    if empty:
+        raise ProfileConditionError(
+            "an EMS fact this register renders reads empty, which a reader takes as agreement "
+            "rather than as a source that could not be read: " + ", ".join(empty)
+        )
+
+
 def ems_authority_requests_markdown(map_record: Mapping, candidate: Mapping) -> str:
     """The request register: a header, then one section per request id that has a row, each with
     the gap, the missing authority, its evidence as `<ems_commit>:<path>:<blob>`, the relevant EMS
@@ -1588,6 +1682,7 @@ def ems_authority_requests_markdown(map_record: Mapping, candidate: Mapping) -> 
                 raise ProfileConditionError(f"the map records no blob for {path}")
             lines.append(f"  - `{ems_commit}:{path}:{blobs[path]}`")
         if request["facts"]:
+            _require_rendered_facts(facts, request["facts"])
             lines.append("- EMS facts at the pin:")
             lines += [
                 f"  - `{name}`: `{json.dumps(facts[name], sort_keys=True)}`"

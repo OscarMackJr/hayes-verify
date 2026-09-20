@@ -218,15 +218,15 @@ answer.
 
 ### Supported-Control Profile — start ruling Q3
 
-- [ ] **PROFILE-01**: The ten DEMO-0 eligibility conditions are re-derived per control against the
+- [x] **PROFILE-01**: The ten DEMO-0 eligibility conditions are re-derived per control against the
       developer-confirmed EMS pin, producing a per-control condition map. DEMO-0's matrix is used as a
       cross-check and never as authority.
-- [ ] **PROFILE-02**: A bounded candidate profile is proposed, naming the failing conditions of every excluded
+- [x] **PROFILE-02**: A bounded candidate profile is proposed, naming the failing conditions of every excluded
       control, and put to the developer at a human checkpoint. Only a developer-approved profile is consumed.
-- [ ] **PROFILE-03**: Every EMS-side authority gap blocking a candidate control is written as a request to EMS
+- [x] **PROFILE-03**: Every EMS-side authority gap blocking a candidate control is written as a request to EMS
       governance, naming the control, the condition, the missing authority and the evidence. A named check proves
       Hayes writes nothing to `../ems`.
-- [ ] **PROFILE-04**: A control in the approved scope whose authority does not arrive resolves `UNSUPPORTED` or
+- [x] **PROFILE-04**: A control in the approved scope whose authority does not arrive resolves `UNSUPPORTED` or
       `HUMAN_REVIEW` in every run; it is never inferred.
 
 ### Target Resolution
@@ -359,10 +359,10 @@ tempting to cross:
 | APPLIC-01 | Phase 22 | Complete |
 | APPLIC-02 | Phase 22 | Complete |
 | APPLIC-03 | Phase 22 | Complete |
-| PROFILE-01 | Phase 23 | Pending |
-| PROFILE-02 | Phase 23 | Pending |
-| PROFILE-03 | Phase 23 | Pending |
-| PROFILE-04 | Phase 23 | Pending |
+| PROFILE-01 | Phase 23 | Complete |
+| PROFILE-02 | Phase 23 | Complete |
+| PROFILE-03 | Phase 23 | Complete |
+| PROFILE-04 | Phase 23 | Complete |
 | TARGET-01 | Phase 24 | Pending |
 | TARGET-02 | Phase 24 | Pending |
 | ACQUIRE-01 | Phase 24 | Pending |

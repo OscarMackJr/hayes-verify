@@ -791,6 +791,49 @@ frontmatter field, which is the field the scanner reads. Known deferred items at
 
 ## Session Continuity
 
+**Session resumed 2026-09-19 at HEAD `287f61fb9d`** via `/gsd-resume-work`, from the mid-Phase-23
+pause. Preconditions re-measured by the orchestrator and all equal to the pause record: porcelain
+**265** lines, **0** python processes, branch `planning/aa4-d8-milestone`, HEAD `287f61fb9d` (the
+per-file count correction on top of the pause commit `0c74e3b4bc`, itself on the ruling-record commit
+`3c8e899f0c`). No `HANDOFF.json` and no Phase 23 `.continue-here.md` exist -- by design, Lane E
+retired those carriers and this file is the handoff. `init.resume` reports `has_interrupted_agent`
+false. The `gsd-tools.cjs` bridge in `~/.claude/get-shit-done/bin/` answers `Unknown command: query`;
+the global `gsd-sdk` on PATH answered it.
+
+Developer selections at this resume, through the orchestrator's own AskUserQuestion, verbatim:
+**"Execute 23-08 (Recommended)"** and, on the stale pre-v4.0 carriers, **"Leave them for now"**. The
+tracked `.continue-here.md` files in `phases/15-...` and `phases/19-...` are therefore untouched and
+remain an open decision, as they have been since the 2026-09-17 resume.
+
+**Orchestrator pre-registration for 23-08, measured at `287f61fb9d` before any executor was
+dispatched** (so the executor's figures can be checked, not trusted):
+- Ruling record `git log` lists exactly two commits, newest `3c8e899f0cc489028e50396e6c0dd38f7355289a`,
+  older `2e3b25972e6a8487e8774c88b4fcd0e113c0a8a4`; `git show --name-status --format=` on the newest
+  lists only `23-CHECKPOINT-PROFILE-REVIEW.md`; `git diff --quiet` on that path exits 0. This is
+  `PROFILE_RULING_RECORD_COMMIT`, measured, not typed from memory.
+- `ruled_options` over the committed record: **7 of 7** items ruled -- O6 `Accept: Phase 27 owns it`,
+  M1 `A non-empty rule`, M2 `R1: 21 controls`, V1 `Hayes-local 1.0.0`, E1 `Approve`, F1 `Approve`,
+  B1 `Approve`. `profile_branch` = **PROFILE_APPROVED**; `RULE_BY_M2_OPTION['R1: 21 controls']` = **R1**.
+  `docs/demo1a/DEMO_1A_APPROVED_SUPPORTED_CONTROL_PROFILE.json` does not exist yet.
+- The committed candidate's R1 rule, read directly from `DEMO_1A_PROFILE_CANDIDATE.json`:
+  `member_count` **21**, `controls` **21**, `excluded` **59**, `controls_sha256`
+  **`fc4ba0cc30bd509127f917e77bc855f39874b0a4ab529d2ac8ed8a83aa6f51ff`** -- equal to the digest the
+  developer's M2 selection carries and to 23-02-PLAN.md:123. Members EMS-CTRL-009..015, 017..022,
+  030, 033, 039, 042, 052, 062, 075, 079; six `evidence_source_classes`; `ems_commit`
+  `62a8955dc28d9458cd1167fad314926e057c31fc` (the confirmed pin).
+- Collect-only per file: `test_demo1a_profile_ancestry.py` **8**, `test_demo1a_profile_checkpoint_record.py`
+  **13**, `test_demo1a_phase23_governance.py` **10** (31 together). The plan's targets follow from
+  these: Task 1 adds 2 + 1 -> 10 + 14 = 24; Task 2 adds 2 -> 16; governance stays 10.
+- The known red re-measured per file: `test_demo1a_profile_checkpoint_record.py` reads **2 failed,
+  11 passed in 0.35s**, failing exactly
+  `test_the_consumption_gate_reads_exactly_the_unruled_items_as_not_yet_ruled` and
+  `test_the_gate_parser_and_the_record_parser_agree_on_every_item` -- the two pre-ruling tests named
+  in the pause record, no others.
+
+Frontmatter `stopped_at` is deliberately left byte-unchanged at this resume: it remains the accurate
+position record until 23-08 lands, and rewriting it before then would lose the handoff if this
+session ends. No `state.*`, `roadmap.*`, `requirements.*` or `phase.complete` helper was called.
+
 **Session resumed 2026-09-17 at HEAD `f7c2451663`** via `/gsd-resume-work`. Preconditions measured:
 porcelain 265 lines / 258 untracked (phase-start baseline), 0 python processes,
 `refs/remotes/origin/main` still `ee9aa255451591e1e64c611b2ffbcb6e60e43ede`. Found `.planning/HANDOFF.json`

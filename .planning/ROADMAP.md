@@ -1255,6 +1255,26 @@ Plans:
 
 - [x] 23-08-PLAN.md -- Acts on the committed ruling only: pins the ruling commit, branches (an empty or rejected candidate produces no profile), widens governance (wave 8)
 
+**Wave 9** *(gap closure, blocked on Wave 8 completion)*
+
+- [x] 23-09-PLAN.md -- Pin the ruling record's commit in the gate beside its path, and make the ancestry test assert the first-ruled-version claim its name makes (CR-01, IN-04) (wave 9)
+
+**Wave 10** *(blocked on Wave 9 completion)*
+
+- [x] 23-10-PLAN.md -- Condition 2 refuses an unrecognised token and a resolved token with a non-resolving reason; no membership rule sees a row whose blocking cell has no owner (CR-02, WR-05) (wave 10)
+
+**Wave 11** *(blocked on Wave 10 completion)*
+
+- [x] 23-11-PLAN.md -- Bind the profile's identity and approval date to the ruling record; derive the declared refusal order from the enforced one (WR-01, IN-01) (wave 11)
+
+**Wave 12** *(blocked on Wave 11 completion)*
+
+- [x] 23-12-PLAN.md -- The builder raises what it documents and checks the pin it projects; an unadmitted EMS source refuses instead of reading empty (WR-02, WR-03) (wave 12)
+
+**Wave 13** *(blocked on Wave 12 completion)*
+
+- [x] 23-13-PLAN.md -- A declared path home for Phases 24-27 with its fourth limit stated, and cardinality pins an optimised interpreter keeps (WR-04, IN-06) (wave 13)
+
 ### Phase 24: Target Resolution & Fixture Acquisition
 **Goal**: A read-only resolver verifies a fixture repository's declared identity against the
 contracted SHA at read time, and repository and platform evidence for exactly the approved profile's
@@ -1373,7 +1393,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 20. Read-Only Reconciliation of origin/main | v4.0 | 16/16 | Complete | 2026-09-16 |
 | 21. Contracts & the Contracts Review Gate | v4.0 | 11/11 | Complete | 2026-09-17 |
 | 22. EMS Classification & Applicability Resolution | v4.0 | 12/12 | Complete | 2026-09-19 |
-| 23. Supported-Control Profile & Its Approval Gate | v4.0 | 8/8 | In Progress | - |
+| 23. Supported-Control Profile & Its Approval Gate | v4.0 | 13/13 | In Progress | - |
 | 24. Target Resolution & Fixture Acquisition | v4.0 | 0/TBD | Not started | - |
 | 25. Deterministic Collectors & Evaluators | v4.0 | 0/TBD | Not started | - |
 | 26. Assessment Package & Orchestration Entry Point | v4.0 | 0/TBD | Not started | - |

@@ -883,3 +883,82 @@ repair, and the repair commit `29a4a807e8`'s `git show --name-status` lists only
   so it is not a constant either.
 
 After the repair the file reads `13 passed in 0.50s`.
+
+## 23-08 Task 2 -- the branch acted on
+
+Date: 2026-09-19. Executor: gsd-executor for plan 23-08, HEAD `8832ef6831` before the task.
+
+**The branch is PROFILE_APPROVED**, derived in Task 1 from the committed record and recorded in
+`23-RULING-OUTCOME.md`. That branch, and only that branch, authorises a profile, so the two new
+items were run first with `docs/demo1a/DEMO_1A_APPROVED_SUPPORTED_CONTROL_PROFILE.json` still
+absent (`test -e` printed `EXIT=1` immediately before).
+
+Items added: `::test_the_profile_on_disk_matches_the_committed_branch` and
+`::test_the_profile_on_disk_check_fires_on_a_planted_mismatch`, with the test-side checker
+`_profile_on_disk_problems(root, record_text, candidate)`.
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_profile_checkpoint_record.py
+
+The runner's own summary line (pre-registered `1 failed, 15 passed`):
+
+    1 failed, 15 passed in 0.52s
+
+The failing assertion, verbatim:
+
+    >       assert _profile_on_disk_problems(REPO_ROOT, record, candidate) == []
+    E       AssertionError: assert ['PROFILE_ABS...ILE_APPROVED'] == []
+    E
+    E         Left contains one more item: 'PROFILE_ABSENT_ON_PROFILE_APPROVED'
+
+The planted-mismatch item passed in the same run, as it must: its four roots are built under
+`tmp_path` and do not depend on this repository's own profile path. Its plants are the four
+directions the checker has to fire in -- an approving record with no profile, a non-approving
+record beside a planted profile, an approving record beside another rule's projection, and an
+approving record beside a profile citing another commit -- so the checker's non-vacuity does not
+rest on the repository's own state at any moment.
+
+No scratch plugin was run for either item. Neither is a `*_is_load_bearing` leg, and neither
+claims anything from a clean result alone: the first is paired with the four plants above, and the
+planted legs assert an exact problem list, not merely a non-empty one.
+
+### Green
+
+The profile was then written by the scratch projection script `p2308_write_profile.py` in the
+session scratchpad (never in this repository), which printed its own derivation:
+
+    BRANCH PROFILE_APPROVED
+    M2 SELECTION 'R1: 21 controls' RULE R1
+    APPROVED_ON 2026-09-19
+    CONTROLS 21 DIGEST fc4ba0cc30bd509127f917e77bc855f39874b0a4ab529d2ac8ed8a83aa6f51ff
+    CANDIDATE DIGEST fc4ba0cc30bd509127f917e77bc855f39874b0a4ab529d2ac8ed8a83aa6f51ff
+    WROTE C:/temp/standars/hayes-verify/docs/demo1a/DEMO_1A_APPROVED_SUPPORTED_CONTROL_PROFILE.json 8107 bytes
+
+The same command then reads:
+
+    16 passed in 1.03s
+
+and, after one line was reflowed to clear an E501 the first form tripped, the identical run reads:
+
+    16 passed in 1.06s
+
+The Phase 23 approval-gate file, over the now-present profile:
+
+    40 passed in 46.47s
+
+### Disclosed substitution (override 13)
+
+`23-08-PLAN.md` Task 2 pins the approval date's pattern as `on ([0-9]{4}-[0-9]{2}-[0-9]{2});` --
+a semicolon immediately after the date, which is the shape `23-07-PLAN.md`'s own template
+proposed for the provenance line. The committed record's provenance lines are worded differently:
+
+    **Provenance:** asked and answered on 2026-09-19 through the orchestrator's own AskUserQuestion call in the main session; not relayed through any subagent; recorded verbatim, with no paraphrase, normalisation or translation.
+
+The pinned pattern therefore matches nothing at all in the committed record. Measured, not fitted:
+the date is read at a word boundary instead (`\bon (<date>)\b`), in the script and in
+`_approved_on_from_record`, and both refuse rather than default when the item carries other than
+exactly one provenance line or that line carries other than exactly one date. **The record was not
+edited**, and no date was supplied from anywhere but the record: `git diff --quiet` over
+`23-CHECKPOINT-PROFILE-REVIEW.md` printed `EXIT=0` before and after this task.

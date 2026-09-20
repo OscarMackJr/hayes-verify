@@ -43,6 +43,9 @@ import re
 from pathlib import Path
 from typing import Final
 
+from test_demo1a_profile_ancestry import PROFILE_RULING_RECORD_COMMIT
+
+from hayes_verify import demo1a_git_reader as reader
 from hayes_verify import demo1a_profile_approval_gate as gate
 from hayes_verify.demo1a_profile_consumption_gate import (
     NOT_YET_RULED_SENTINEL,
@@ -815,3 +818,191 @@ def test_the_ruling_outcome_record_matches_the_mechanical_branch() -> None:
         else:
             expected = "NOT APPROVING"
         assert disposition == expected, (item_id, selected)
+
+
+# ---------------------------------------------------------------------------------------------
+# 23-08 Task 2: the profile on disk is exactly what the committed ruling authorises
+# ---------------------------------------------------------------------------------------------
+
+# The item whose verbatim selection names the membership rule.
+_RULE_ITEM: Final[str] = "M2"
+
+# The date in a provenance line. 23-08-PLAN.md pins `on (<date>);` -- a semicolon immediately
+# after the date, the shape 23-07-PLAN.md's template proposed. The committed record's provenance
+# lines read `... on 2026-09-19 through the orchestrator's own AskUserQuestion call ...`, so the
+# pinned pattern matches nothing at all. Measurement wins (23-01-PLAN.md override 13): the date is
+# read at a word boundary, and the developer's record is not edited to suit a regular expression.
+_PROVENANCE_DATE_RE: Final[re.Pattern[str]] = re.compile(r"\bon ([0-9]{4}-[0-9]{2}-[0-9]{2})\b")
+
+PROFILE_ABSENT_ON_APPROVED: Final[str] = "PROFILE_ABSENT_ON_PROFILE_APPROVED"
+PROFILE_PRESENT_WITHOUT_APPROVAL: Final[str] = "PROFILE_PRESENT_WITHOUT_APPROVAL"
+PROFILE_NOT_STRICTLY_READABLE: Final[str] = "PROFILE_NOT_STRICTLY_READABLE"
+PROFILE_CITES_ANOTHER_COMMIT: Final[str] = "PROFILE_CITES_ANOTHER_COMMIT"
+PROFILE_NOT_THE_RULED_PROJECTION: Final[str] = "PROFILE_NOT_THE_RULED_PROJECTION"
+PROFILE_DATE_NOT_IN_THE_RECORD: Final[str] = "PROFILE_DATE_NOT_IN_THE_RECORD"
+
+
+def _approved_on_from_record(text: str) -> str | None:
+    """The approval date, read from the date in the rule item's own provenance line in the record.
+
+    `None` when that item has no single provenance line, or the line carries other than exactly
+    one date. Nothing is defaulted: an unreadable date is a reported problem, never today's date.
+    """
+    body = _ruling_sections(text).get(_RULE_ITEM)
+    if body is None:
+        return None
+    provenance = [line for line in body.splitlines() if _PROVENANCE_LINE_RE.match(line)]
+    if len(provenance) != 1:
+        return None
+    found = _PROVENANCE_DATE_RE.findall(provenance[0])
+    return found[0] if len(found) == 1 else None
+
+
+def _profile_on_disk_problems(root: Path, record_text: str, candidate: dict) -> list[str]:
+    """Every disagreement between what the committed ruling authorises and what lies at
+    `gate.APPROVED_PROFILE_PATH` under `root`.
+
+    Presence first: a profile present on any branch but `PROFILE_APPROVED`, or absent on that
+    branch, is a problem by itself -- that is D23-09 and orchestrator decision 4 made mechanical,
+    and it fires in both directions. Then, on the approved branch only, content: the document must
+    read strictly, cite `PROFILE_RULING_RECORD_COMMIT`, and equal
+    `gate.approved_profile_from_candidate` over the rule the record's own `M2` selection names,
+    with the approval date the record's own provenance line carries. Nothing is recomputed from
+    the profile itself, so a profile cannot vouch for its own contents.
+
+    `root` is any directory: this repository, or a throwaway one under `tmp_path`.
+    """
+    problems: list[str] = []
+    branch = gate.profile_branch(record_text)
+    path = Path(root) / gate.APPROVED_PROFILE_PATH
+    present = path.is_file()
+
+    if present and branch != gate.PROFILE_APPROVED:
+        problems.append(PROFILE_PRESENT_WITHOUT_APPROVAL)
+    if not present and branch == gate.PROFILE_APPROVED:
+        problems.append(PROFILE_ABSENT_ON_APPROVED)
+    if not present or branch != gate.PROFILE_APPROVED:
+        return problems
+
+    try:
+        on_disk = gate.conditions.load_json_strictly(path.read_bytes())
+    except (OSError, ValueError, RecursionError):
+        return [*problems, PROFILE_NOT_STRICTLY_READABLE]
+
+    approved_on = _approved_on_from_record(record_text)
+    if approved_on is None:
+        return [*problems, PROFILE_DATE_NOT_IN_THE_RECORD]
+
+    cited = None
+    if isinstance(on_disk, dict):
+        approval = on_disk.get("approval")
+        if isinstance(approval, dict):
+            ruling_record = approval.get("ruling_record")
+            if isinstance(ruling_record, dict):
+                cited = ruling_record.get("commit")
+    if cited != PROFILE_RULING_RECORD_COMMIT:
+        return [*problems, PROFILE_CITES_ANOTHER_COMMIT]
+
+    rule = gate.RULE_BY_M2_OPTION[gate.ruled_options(record_text)[_RULE_ITEM]]
+    expected = gate.approved_profile_from_candidate(
+        candidate,
+        rule=rule,
+        ruling_record_commit=PROFILE_RULING_RECORD_COMMIT,
+        approved_on=approved_on,
+    )
+    if on_disk != expected:
+        problems.append(PROFILE_NOT_THE_RULED_PROJECTION)
+    return problems
+
+
+def test_the_profile_on_disk_matches_the_committed_branch() -> None:
+    """T-23-72, over this repository: exactly what the developer's ruling authorises is on disk.
+
+    On `PROFILE_APPROVED` that is one profile, the projection of the ruled rule, citing the pinned
+    ruling commit, which the Phase 23 gate then consumes at HEAD. On either other branch it is no
+    profile at all, and the `test -e` half of this assertion is what proves the absence.
+    """
+    record = _read_record()
+    candidate = _load_candidate()
+    branch = gate.profile_branch(record)
+
+    assert _profile_on_disk_problems(REPO_ROOT, record, candidate) == []
+
+    path = REPO_ROOT / gate.APPROVED_PROFILE_PATH
+    assert path.is_file() is (branch == gate.PROFILE_APPROVED), branch
+    if branch != gate.PROFILE_APPROVED:
+        return
+
+    head = reader.resolve_head_commit(repository_root=REPO_ROOT)
+    loaded = gate.load_approved_profile(repository_root=REPO_ROOT, reachable_from=head)
+    assert loaded == gate.conditions.load_json_strictly(path.read_bytes())
+    assert loaded["approval"]["ruling_record"]["commit"] == PROFILE_RULING_RECORD_COMMIT
+    assert loaded["approval"]["ruling_record"]["path"] == RECORD_PATH.relative_to(
+        REPO_ROOT
+    ).as_posix()
+    rule = gate.RULE_BY_M2_OPTION[gate.ruled_options(record)[_RULE_ITEM]]
+    assert len(loaded["controls"]) == candidate["rules"][rule]["member_count"]
+    assert gate.conditions.profile_controls_digest(loaded["controls"]) == (
+        candidate["rules"][rule]["controls_sha256"]
+    )
+
+
+def test_the_profile_on_disk_check_fires_on_a_planted_mismatch(tmp_path: Path) -> None:
+    """Non-vacuity for the check above, on `tmp_path` roots only: no path under this repository is
+    read or written here, and every record variant is in memory.
+
+    Four plants, one per failure direction: an approving record with no profile; a non-approving
+    record beside a planted profile; an approving record beside another rule's projection; and an
+    approving record beside a profile citing some other commit.
+    """
+    record = _read_record()
+    candidate = _load_candidate()
+
+    approving = {item_id: min(gate.APPROVING_OPTIONS[item_id]) for item_id in gate.RULING_ITEM_IDS}
+    approving_record = _ruled_variant(record, options=approving)
+    assert gate.profile_branch(approving_record) == gate.PROFILE_APPROVED
+    refusing_record = _ruled_variant(record)
+    assert gate.profile_branch(refusing_record) == gate.PROFILE_NOT_APPROVED
+
+    ruled_rule = gate.RULE_BY_M2_OPTION[approving[_RULE_ITEM]]
+    approved_on = _approved_on_from_record(approving_record)
+    assert approved_on is not None
+
+    def _plant(name: str, profile: dict | None) -> Path:
+        root = tmp_path / name
+        (root / "docs" / "demo1a").mkdir(parents=True)
+        if profile is not None:
+            (root / gate.APPROVED_PROFILE_PATH).write_bytes(
+                gate.contracts.canonical_json_bytes(profile)
+            )
+        return root
+
+    def _projection(rule: str, commit: str) -> dict:
+        return gate.approved_profile_from_candidate(
+            candidate, rule=rule, ruling_record_commit=commit, approved_on=approved_on
+        )
+
+    faithful = _projection(ruled_rule, PROFILE_RULING_RECORD_COMMIT)
+    faithful_root = _plant("faithful", faithful)
+    assert _profile_on_disk_problems(faithful_root, approving_record, candidate) == []
+
+    assert _profile_on_disk_problems(_plant("absent", None), approving_record, candidate) == [
+        PROFILE_ABSENT_ON_APPROVED
+    ]
+    assert _profile_on_disk_problems(_plant("unruled", faithful), refusing_record, candidate) == [
+        PROFILE_PRESENT_WITHOUT_APPROVAL
+    ]
+
+    other_rule = next(rule for rule in gate.RULE_BY_M2_OPTION.values() if rule != ruled_rule)
+    wrong_rule = _projection(other_rule, PROFILE_RULING_RECORD_COMMIT)
+    assert _profile_on_disk_problems(
+        _plant("wrong-rule", wrong_rule), approving_record, candidate
+    ) == [PROFILE_NOT_THE_RULED_PROJECTION]
+
+    other_commit = ("b" if PROFILE_RULING_RECORD_COMMIT[0] != "b" else "c") + (
+        PROFILE_RULING_RECORD_COMMIT[1:]
+    )
+    wrong_citation = _projection(ruled_rule, other_commit)
+    assert _profile_on_disk_problems(
+        _plant("wrong-citation", wrong_citation), approving_record, candidate
+    ) == [PROFILE_CITES_ANOTHER_COMMIT]

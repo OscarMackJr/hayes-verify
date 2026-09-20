@@ -128,7 +128,7 @@ phase execute in sequential waves, never parallel, the same discipline Phases 15
 - [x] **Phase 22: EMS Classification & Applicability Resolution** - Repository classification and
   effective applicability resolve only from the developer-confirmed EMS commit, never defaulting to
   supported or not-applicable
-- [ ] **Phase 23: Supported-Control Profile & Its Approval Gate** - A bounded candidate profile is
+- [x] **Phase 23: Supported-Control Profile & Its Approval Gate** - A bounded candidate profile is
   proposed, EMS-side gaps are written as requests rather than set by Hayes, and only a
   developer-approved profile can be consumed downstream
 - [ ] **Phase 24: Target Resolution & Fixture Acquisition** - A read-only resolver verifies fixture
@@ -1393,7 +1393,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 20. Read-Only Reconciliation of origin/main | v4.0 | 16/16 | Complete | 2026-09-16 |
 | 21. Contracts & the Contracts Review Gate | v4.0 | 11/11 | Complete | 2026-09-17 |
 | 22. EMS Classification & Applicability Resolution | v4.0 | 12/12 | Complete | 2026-09-19 |
-| 23. Supported-Control Profile & Its Approval Gate | v4.0 | 13/13 | In Progress | - |
+| 23. Supported-Control Profile & Its Approval Gate | v4.0 | 13/13 | Complete | 2026-09-20 |
 | 24. Target Resolution & Fixture Acquisition | v4.0 | 0/TBD | Not started | - |
 | 25. Deterministic Collectors & Evaluators | v4.0 | 0/TBD | Not started | - |
 | 26. Assessment Package & Orchestration Entry Point | v4.0 | 0/TBD | Not started | - |

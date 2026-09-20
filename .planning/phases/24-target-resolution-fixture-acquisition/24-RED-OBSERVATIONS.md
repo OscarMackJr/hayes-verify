@@ -201,3 +201,66 @@ then read:
 
     23 passed in 2.47s
 
+## 24-02 Task 3 -- the Phase 24 document sweep, and the offenders it finds
+
+Date: 2026-09-20. Executor: gsd-executor for plan 24-02, HEAD `62c2e89495` before the task.
+
+**Self-scanning discipline for this section.** This ledger file is itself matched by the `24-*.md`
+glob the sweep below scans, and the sweep's own exclusion set must stay empty
+(`test_the_phase_twenty_four_sweep_carries_no_exclusion`). Reproducing an offending line's exact
+runner-plus-flag text in this section would make this section a twelfth offender. What follows
+therefore names offending lines by file and line number, and describes their shape in prose,
+without reassembling the flagged runner word next to a flag or path argument anywhere below.
+
+`tests/test_demo1a_phase24_governance.py` was written in full (modelled on
+`tests/test_demo1a_phase23_governance.py`, importing `_line_has_offending_interpreter` /
+`_line_has_offending_runner` from `test_demo0_phase_governance` rather than reimplementing them).
+Its interpreter-sweep test was first run against the tree with the two documents below in their
+pre-repair state (restored by hand for this observation after an initial pass had already fixed
+them, so this RED evidence is the test's own, not merely a hand re-derivation of the same count).
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_phase24_governance.py -k unbound_interpreter
+
+The runner's own summary line (pre-repair):
+
+    1 failed, 7 deselected in 0.22s
+
+The failing assertion named eleven offenders by file and line number: `24-RESEARCH.md` lines 713,
+715, 716, 717, 719, 720, 721, 725, 801 and 886 (ten table-cell and prose occurrences of the bare
+test-runner console script as a command's first word, each followed by a flag or a path-shaped
+argument), plus `24-VALIDATION.md` line 129 (one occurrence of the bare interpreter word followed
+by the module flag).
+
+**Deviation from the plan's own measurement, found by this RED run, not assumed.** The plan's
+action text states the offenders are ten lines, all in `24-RESEARCH.md`, at the ten line numbers
+above. This RED run found an **eleventh**, in `24-VALIDATION.md` at line 129 -- not a real
+invocation but a false-positive trip of the interpreter detector on prose reporting a **zero**
+count of exactly the shape it flags (the shared detector cannot distinguish a negated count from a
+real command: the interpreter word followed by whitespace then the module flag matches the
+invocation shape regardless of the sentence's meaning). This is recorded as a Rule 1 (bug)
+deviation in the plan's own measurement, not adjusted to fit: the task's acceptance criteria
+require the full sweep across every `24-*.md` to read `0`, which is unreachable while an eleventh
+offender exists undetected. Fix: the prose's two words were split into two separate inline-code
+spans instead of one, preserving the claim's meaning exactly while no longer placing the module
+flag syntactically adjacent to the interpreter word.
+
+All ten `24-RESEARCH.md` lines were repaired by prefixing the bound interpreter spelling onto each
+bare runner occurrence, applied through a byte-level Python script (never the Edit tool, preserving
+the file's LF-only endings) so the substitution changed nothing else on each line.
+`24-VALIDATION.md`'s line 129 was repaired the same way, byte-level, one line changed. After both
+repairs, the sweep command above (`-k unbound_interpreter`) read:
+
+    1 passed in 0.13s
+
+The full test file then read:
+
+    8 passed in 0.14s
+
+and `tests/test_demo1a_profile_boundaries.py tests/test_demo1a_phase24_governance.py` together
+read:
+
+    31 passed in 1.90s
+

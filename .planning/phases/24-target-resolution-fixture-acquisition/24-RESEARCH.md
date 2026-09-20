@@ -710,19 +710,19 @@ present and working in this tree.
 
 | Req ID | Behavior | Test Type | Automated Command | File Exists? |
 |--------|----------|-----------|-------------------|-------------|
-| TARGET-01 | Each of the four failure modes (moved ref, short SHA, substituted repository, missing object) is a distinct, individually reachable refusal | unit, driven against `tmp_path` throwaway repos | `pytest -q tests/test_demo1a_<resolver_module>.py -k moved_ref` (and three siblings) | ❌ Wave 2+ (new file) |
+| TARGET-01 | Each of the four failure modes (moved ref, short SHA, substituted repository, missing object) is a distinct, individually reachable refusal | unit, driven against `tmp_path` throwaway repos | `./.venv/Scripts/python.exe -m pytest -q tests/test_demo1a_<resolver_module>.py -k moved_ref` (and three siblings) | ❌ Wave 2+ (new file) |
 | TARGET-02 | The three legacy allowlists are byte-unchanged | structural / named command | `git diff --quiet 398e70353c52c8a6c10132e655b559b9861d6781 -- src/hayes_verify/aa4_git_object_provider.py src/hayes_verify/stream_git_object_provider.py src/hayes_verify/demo0_git_reader.py; echo EXIT=$?` (must print `EXIT=0`) — the planner must re-pin to the actual pre-Phase-24 HEAD at plan-writing time | ❌ Wave 2+ (new named command in a plan's acceptance criteria; no test file strictly required, but a `test_the_three_pinned_allowlists_are_byte_unchanged`-named pytest wrapping this command is the stronger, CLAUDE.md-preferred form) |
-| ACQUIRE-01 | Repository evidence acquired for exactly `EMS_REPOSITORY_EVIDENCE`-classed controls, from a fixture repo at the contracted SHA | unit + fixture | `pytest -q tests/test_demo1a_evidence_acquisition.py` | ❌ Wave 2+ (new file) |
-| ACQUIRE-02 | Platform evidence acquired only from authored fixture responses; import-closure + network-block prove no network call possible | unit + structural (`assert_pure`-style + `aa4_suite_netblock`) | `pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_platform_evidence_provider.py` | ❌ Wave 2+ (new file) |
-| ACQUIRE-03 | Every evidence record schema-conforms, carries the `fixture:` source marker, and digest is recomputed (not trusted) | unit + schema validation | `pytest -q tests/test_demo1a_evidence_acquisition.py -k provenance` | ❌ Wave 2+ (new file; schema itself already exists, frozen) |
+| ACQUIRE-01 | Repository evidence acquired for exactly `EMS_REPOSITORY_EVIDENCE`-classed controls, from a fixture repo at the contracted SHA | unit + fixture | `./.venv/Scripts/python.exe -m pytest -q tests/test_demo1a_evidence_acquisition.py` | ❌ Wave 2+ (new file) |
+| ACQUIRE-02 | Platform evidence acquired only from authored fixture responses; import-closure + network-block prove no network call possible | unit + structural (`assert_pure`-style + `aa4_suite_netblock`) | `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_platform_evidence_provider.py` | ❌ Wave 2+ (new file) |
+| ACQUIRE-03 | Every evidence record schema-conforms, carries the `fixture:` source marker, and digest is recomputed (not trusted) | unit + schema validation | `./.venv/Scripts/python.exe -m pytest -q tests/test_demo1a_evidence_acquisition.py -k provenance` | ❌ Wave 2+ (new file; schema itself already exists, frozen) |
 | ACQUIRE-04 | Credential sweep covers every new fixture directory; no credential material present | repository-wide sweep (already exists) | `./.venv/Scripts/python.exe -m pytest -q tests/test_aa4_suite_credential_sweep.py` (no new test needed if fixtures land under `tests/fixtures/demo1a/`, not `generated/`/`evidence/`) | ✅ Existing |
-| D24-05 guard 1 (T-23-105/AR-4) | Widened ancestry walk surfaces the six previously-escaping shapes; declared-set cardinality pin updated | unit | `pytest -q tests/test_demo1a_profile_ancestry.py` (existing file, to be extended) | ✅ Existing (extend) |
-| D24-05 guard 2 (VER-23-01) | `_consumes_a_profile` fires on the candidate path or an unruled rule id | unit + planted leg | `pytest -q tests/test_demo1a_profile_boundaries.py -k consumes_a_profile` | ✅ Existing (extend) |
-| D24-05 guard 3 (SEC-23-01) | Boundary-sweep module scope widened or a declared non-`demo1a_` scope-exemption written | unit / governance | `pytest -q tests/test_demo1a_phase23_governance.py` or a new `test_demo1a_phase24_governance.py` | ✅/❌ (extend existing or add new, planner's call) |
+| D24-05 guard 1 (T-23-105/AR-4) | Widened ancestry walk surfaces the six previously-escaping shapes; declared-set cardinality pin updated | unit | `./.venv/Scripts/python.exe -m pytest -q tests/test_demo1a_profile_ancestry.py` (existing file, to be extended) | ✅ Existing (extend) |
+| D24-05 guard 2 (VER-23-01) | `_consumes_a_profile` fires on the candidate path or an unruled rule id | unit + planted leg | `./.venv/Scripts/python.exe -m pytest -q tests/test_demo1a_profile_boundaries.py -k consumes_a_profile` | ✅ Existing (extend) |
+| D24-05 guard 3 (SEC-23-01) | Boundary-sweep module scope widened or a declared non-`demo1a_` scope-exemption written | unit / governance | `./.venv/Scripts/python.exe -m pytest -q tests/test_demo1a_phase23_governance.py` or a new `test_demo1a_phase24_governance.py` | ✅/❌ (extend existing or add new, planner's call) |
 
 ### Sampling Rate
 
-- **Per task commit:** the single new/edited test file (`pytest -q -p tests.aa4_suite_netblock <file>`)
+- **Per task commit:** the single new/edited test file (`./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock <file>`)
 - **Per wave merge:** the full `tests/test_demo1a_*.py` glob (baseline **1140 collected**, measured
   this session) plus the DEMO-0 regression (baseline **1133 collected**, per Phase 23 close record,
   not re-collected this session)
@@ -798,7 +798,7 @@ present and working in this tree.
   "check-ignore"}` — read directly from `src/hayes_verify/demo0_git_reader.py:111-113`.
 - Line counts of the three TARGET-02-pinned files: `aa4_git_object_provider.py` 273,
   `stream_git_object_provider.py` 576, `demo0_git_reader.py` 628 — `wc -l`, run this session.
-- `tests/test_demo1a_*.py` glob: **1140 tests collected across 30 files** — `pytest --collect-only`,
+- `tests/test_demo1a_*.py` glob: **1140 tests collected across 30 files** — `./.venv/Scripts/python.exe -m pytest --collect-only`,
   run this session (2026-09-20). Matches the **1140** figure `STATE.md` records at the Phase 23
   close (that figure was recorded at HEAD `23094e6877`/close time, not re-derived independently
   until this session's re-collection at the current HEAD, `398e70353c`).
@@ -883,7 +883,7 @@ present and working in this tree.
 - `.planning/config.json` (full — confirms no `nyquist_validation`/`security_enforcement` override)
 - `.gitignore` (full)
 - Live commands run this session: `git rev-parse HEAD`, `git status --porcelain | wc -l`,
-  `ls`/`wc -l` module and fixture-directory counts, `pytest --collect-only` on the `demo1a_*` glob,
+  `ls`/`wc -l` module and fixture-directory counts, `./.venv/Scripts/python.exe -m pytest --collect-only` on the `demo1a_*` glob,
   a scratch Python script importing and exercising the real
   `test_demo1a_profile_boundaries` predicates against the live module set.
 

@@ -126,7 +126,7 @@ self-report:
 |-------|----------|
 | Every task has `read_first`, `acceptance_criteria`, `verify` | 8 plans × 3 tasks = **24 tasks**; 24 `read_first`, 24 `acceptance_criteria`, 25 `verify` |
 | Automated verify coverage | **45 `<automated>` blocks** across 24 tasks — no task relies solely on a Wave 0 reference |
-| Interpreter binding | **130** occurrences of `./.venv/Scripts/python.exe`; **0** bare `python -m` invocations |
+| Interpreter binding | **130** occurrences of `./.venv/Scripts/python.exe`; **0** bare `python` `-m` invocations |
 | Watch mode | none (`--looponfail` / `-f` absent) |
 | Piped-tail exit-code judging | none — no `pytest … \| tail/head` anywhere |
 | `--basetemp` | never passed; all 8 textual hits are prohibitions instructing the executor not to pass it |

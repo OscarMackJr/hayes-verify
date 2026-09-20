@@ -1720,3 +1720,60 @@ fixing a fail-open one. `_require_rendered_facts` is scoped to an empty mapping 
 and to nothing else, and
 `::test_applicability_fact_refuses_a_facts_mapping_naming_no_classification_input` asserts the
 register still renders `` `catalog_per_control_version_keys`: `0` ``.
+
+## 23-13 Task 1 -- a declared home for Phase 24-27 paths
+
+2026-09-20. Plan 23-13 Task 1 closes WR-04 of `23-REVIEW.md`:
+`is_phase_twenty_four_to_twenty_seven_path` enumerated two shapes, and every one of the seven
+`is_demo1a_artifact_path` patterns requires the literal `demo1a`, so a Phase 24-27 **source**
+artifact named without that prefix escaped the pre-ruling walk whenever its commit did not also
+touch the phase's planning directory. Two items were appended to
+`tests/test_demo1a_profile_ancestry.py` and run against the committed module first:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_profile_ancestry.py
+
+The runner's own summary line, the plan's pre-registered `2 failed, 12 passed` exactly:
+
+    2 failed, 12 passed in 87.59s (0:01:27)
+
+    FAILED tests/test_demo1a_profile_ancestry.py::test_a_later_phase_source_path_outside_both_enumerated_shapes_is_reported_as_a_stated_limit
+    FAILED tests/test_demo1a_profile_ancestry.py::test_the_phase_24_to_27_declared_path_set_ships_empty
+
+The second item's failing assertion, verbatim -- the declared home did not exist:
+
+    assert len(ancestry.PHASE_TWENTY_THROUGH_TWENTY_THREE_DEMO1A_PATHS) == 71
+    >       assert hasattr(ancestry, "PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS")
+    E       AssertionError: assert False
+    E        +  where False = hasattr(ancestry, 'PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS')
+
+The first item's own failing line, after its first block had already passed -- that block is the
+measurement of the escape itself, and it passed against the committed module because all six
+shapes really are outside both enumerated forms:
+
+    >           assert ancestry.is_phase_twenty_four_to_twenty_seven_path(
+                    path, declared_paths=frozenset({path})
+                ), path
+    E           TypeError: is_phase_twenty_four_to_twenty_seven_path() got an unexpected keyword argument 'declared_paths'
+
+### Green
+
+    14 passed in 93.51s (0:01:33)
+
+`len(CAPABILITY_CONTROL_GATES)` moved from 2 to 3 with the pair naming
+`PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS` and the first item above, and the acceptance
+one-liner prints `0 4 15 71`.
+
+### The third item the plan drafted and deliberately did not write
+
+A third item -- a throwaway history whose pre-ruling commit adds one of the six escaping shapes,
+asserting the composed walk reports it once the path is declared -- **cannot pass**, and was
+dropped on measurement rather than on difficulty.
+`pre_profile_ruling_phase_artifact_commits` does not walk history: it calls the Phase 21 walker,
+which builds `finding["paths"]` keeping only the paths `is_phase_twenty_two_to_twenty_seven_path`
+accepts, and only then does the Phase 23 filter run over what is left. A downstream filter can
+only narrow, never widen, and the upstream predicate drops all six shapes. It was not made green
+by declaring a `.planning/phases/2[2-3]-*/` path as a Phase 24-27 declared path: that would be a
+fabricated proof contradicting the item's own wording. T-23-105 carries `accept` for the same
+reason, and the remedy -- a supplementary first-parent walk over the declared set inside this
+module -- is Phase 24 work, recorded in `23-13-SUMMARY.md`.

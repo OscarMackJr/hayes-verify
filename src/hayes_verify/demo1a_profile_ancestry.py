@@ -31,6 +31,32 @@ once the orchestrator has committed the record, and runs the live walk. The Phas
 three stated limits (rewritten history, a pre-ruling edit to an already-pinned path, and tracking
 files that belong to no single phase) apply here unchanged.
 
+**A fourth limit, this module's own (WR-04).** Every one of the seven `is_demo1a_artifact_path`
+patterns requires the literal `demo1a`. So a Phase 24-27 **source** artifact named without that
+prefix, whose commit does not also touch the phase's planning directory, falls outside both
+enumerated shapes and is not seen. Six such shapes were measured against this predicate rather
+than imagined: `src/hayes_verify/aa4_result_sink.py`,
+`schemas/aa4_assessment_run.schema.json`, `tests/fixtures/aa4/sample.json`,
+`registry/controls.json`, `src/hayes_verify/evaluator_families/new_family.py` and
+`src/hayes_verify/collectors/repository.py`. Each is outside the predicate today, and each is
+inside it once it is passed in a declared set. `tests/test_demo1a_profile_ancestry.py` pins both
+halves in
+`test_a_later_phase_source_path_outside_both_enumerated_shapes_is_reported_as_a_stated_limit`.
+
+`PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS` is the third accepted shape and the home such
+a path is declared in, the way Phases 20-23 declare theirs. It ships empty, pinned at zero by
+`test_the_phase_24_to_27_declared_path_set_ships_empty`, because no Phase 24-27 artifact exists
+yet and naming one would assert coverage of a file nobody has written.
+
+**Declaring a path is necessary and not sufficient.** This module does not walk history, it
+composes: the Phase 21 walker builds `finding["paths"]` by keeping only the paths
+`is_phase_twenty_two_to_twenty_seven_path` accepts (`demo1a_checkpoint_ancestry.py:263-268`),
+**before** the filter in `pre_profile_ruling_phase_artifact_commits` below ever runs, and it
+drops all six of the shapes above. A downstream filter can only narrow, never widen. So a
+declared path of one of those shapes is honoured by the predicate and is still not surfaced by
+the composed walk until the walk itself is widened. That widening belongs to Phase 24, the first
+phase to create paths of those shapes; nothing here claims the coverage it would give.
+
 **Reads git only through the four-verb reader.** This module's one first-party import is the
 Phase 21 ancestry module, which reads git through `hayes_verify.demo1a_git_reader` alone. It never
 imports `subprocess` and never shells out on its own.
@@ -101,6 +127,14 @@ assert len(PHASE_TWENTY_THROUGH_TWENTY_THREE_DEMO1A_PATHS) == 71, len(
     PHASE_TWENTY_THROUGH_TWENTY_THREE_DEMO1A_PATHS
 )
 
+# The home a later phase declares its own artifact paths in, and the predicate's third accepted
+# shape. It ships **empty**: no Phase 24-27 artifact exists yet, and a speculative entry here
+# would assert that a file nobody has written is covered by the walk. Phases 24, 25, 26 and 27
+# each add their own measured paths, the way `PHASE_TWENTY_TWO_DEMO1A_PATHS` and
+# `PHASE_TWENTY_THREE_DEMO1A_PATHS` above hold theirs. Membership is never evidence that a file
+# exists, and -- see the docstring -- is never on its own evidence that the composed walk sees it.
+PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS: Final[frozenset[str]] = frozenset()
+
 # Every declared capability control paired with the named test that enforces it
 # (CLAUDE.md § Threat models; the `demo1a_git_reader.CAPABILITY_CONTROL_GATES` precedent).
 CAPABILITY_CONTROL_GATES: Final[tuple[tuple[str, str], ...]] = (
@@ -115,14 +149,43 @@ CAPABILITY_CONTROL_GATES: Final[tuple[tuple[str, str], ...]] = (
             "_the_new_demo1a_paths_at_head"
         ),
     ),
+    (
+        "PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS",
+        (
+            "test_a_later_phase_source_path_outside_both_enumerated"
+            "_shapes_is_reported_as_a_stated_limit"
+        ),
+    ),
 )
 
 
 def is_phase_twenty_four_to_twenty_seven_path(
-    path: str, *, pinned_paths: frozenset[str] = PHASE_TWENTY_THROUGH_TWENTY_THREE_DEMO1A_PATHS
+    path: str,
+    *,
+    pinned_paths: frozenset[str] = PHASE_TWENTY_THROUGH_TWENTY_THREE_DEMO1A_PATHS,
+    declared_paths: frozenset[str] | None = None,
 ) -> bool:
-    """True when `path` is a Phase 24-27 path: a Phase 24-27 planning directory, or a DEMO-1A
-    namespace path outside `pinned_paths`."""
+    """True when `path` is a Phase 24-27 path, three ways: a member of the later phases' declared
+    path set, a Phase 24-27 planning directory, or a DEMO-1A namespace path outside
+    `pinned_paths`.
+
+    `declared_paths` defaults to `None` and is resolved from
+    `PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS` **at call time**, never through a default
+    argument: a default binds at `def` time, so a test that rebound the module constant would
+    never be observed here and the constant's leg would prove nothing (the reason plan 23-09
+    Task 1 gives for the ruling-record commit pin). `pinned_paths` above carries exactly the
+    default shape this must not copy; it is left as it is, outside this plan's scope, and its own
+    leg rebinds this function rather than that constant.
+
+    `pre_profile_ruling_phase_artifact_commits` below calls this predicate with **no** keyword
+    arguments, so the module globals are what the composed walk reads. That walk cannot surface a
+    path the Phase 21 walker has already dropped, which is why declaring a path is necessary and
+    not sufficient -- see the module docstring.
+    """
+    if declared_paths is None:
+        declared_paths = PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS
+    if path in declared_paths:
+        return True
     if _PHASE_DIRECTORY_RE.match(path):
         return True
     return phase21_ancestry.is_demo1a_artifact_path(path) and path not in pinned_paths

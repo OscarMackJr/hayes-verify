@@ -260,7 +260,7 @@ def test_every_declared_capability_control_names_a_gate_that_exists() -> None:
             if not (hasattr(ancestry, control) and name in defined)
         ]
 
-    assert len(ancestry.CAPABILITY_CONTROL_GATES) == 2
+    assert len(ancestry.CAPABILITY_CONTROL_GATES) == 3
     assert _missing(ancestry.CAPABILITY_CONTROL_GATES) == []
     planted = (
         (
@@ -466,3 +466,90 @@ def test_the_first_ruled_version_check_is_load_bearing(monkeypatch: pytest.Monke
     problems = _first_ruled_version_problems(**neutralised)
     assert problems, problems
     assert RULING_COMMIT_NOT_FULLY_RULED in problems, problems
+
+
+# ---------------------------------------------------------------------------------------------
+# 23-13 Task 1, WR-04: the fourth stated limit, and the declared home that answers half of it
+# ---------------------------------------------------------------------------------------------
+
+
+# Six shapes a Phase 24-27 artifact could plausibly take, each **measured** against the predicate
+# by the planner on 2026-09-19 and re-measured on 2026-09-20, never forecast: none of them is a
+# Phase 24-27 path under either enumerated shape, because every `is_demo1a_artifact_path` pattern
+# at `demo1a_checkpoint_ancestry.py:80-88` requires the literal `demo1a` and none of these lies
+# under a `.planning/phases/2[4-7]-*/` directory. They are examples of the limit, not a
+# declaration: declaring one here would assert coverage of a file nobody has written.
+_ESCAPING_LATER_PHASE_SHAPES: Final[tuple[str, ...]] = (
+    "src/hayes_verify/aa4_result_sink.py",
+    "schemas/aa4_assessment_run.schema.json",
+    "tests/fixtures/aa4/sample.json",
+    "registry/controls.json",
+    "src/hayes_verify/evaluator_families/new_family.py",
+    "src/hayes_verify/collectors/repository.py",
+)
+
+
+def test_a_later_phase_source_path_outside_both_enumerated_shapes_is_reported_as_a_stated_limit():
+    """WR-04, T-23-104: the module docstring's fourth stated limit, made executable.
+
+    Each of the six measured shapes is outside the predicate under the shipped, empty declared
+    set, and inside it when the same call is given a declared set holding it. That is the
+    predicate half of the remedy, and it is the half this plan can prove.
+
+    It is only half. `pre_profile_ruling_phase_artifact_commits` **composes** the Phase 21
+    walker, which filters `finding["paths"]` with its own predicate before the Phase 23 filter
+    inside `pre_profile_ruling_phase_artifact_commits` runs, and it drops all six of these
+    shapes. A downstream filter can only narrow, never widen. So declaring a path is necessary
+    until the walk itself is widened; the module docstring states that, and this item does not
+    assert it away.
+    """
+    assert len(_ESCAPING_LATER_PHASE_SHAPES) == 6
+    assert len(set(_ESCAPING_LATER_PHASE_SHAPES)) == 6
+    for path in _ESCAPING_LATER_PHASE_SHAPES:
+        assert not phase21_ancestry.is_demo1a_artifact_path(path), path
+        assert not ancestry.is_phase_twenty_four_to_twenty_seven_path(path), path
+    for path in _ESCAPING_LATER_PHASE_SHAPES:
+        assert ancestry.is_phase_twenty_four_to_twenty_seven_path(
+            path, declared_paths=frozenset({path})
+        ), path
+    # The two enumerated shapes answer exactly as they did before the third was added.
+    assert ancestry.is_phase_twenty_four_to_twenty_seven_path(_PHASE_TWENTY_FOUR_PATH)
+    assert ancestry.is_phase_twenty_four_to_twenty_seven_path(_NEW_DEMO1A_PATH)
+    assert not ancestry.is_phase_twenty_four_to_twenty_seven_path(
+        "src/hayes_verify/demo1a_profile_ancestry.py"
+    )
+
+
+def test_the_phase_24_to_27_declared_path_set_ships_empty(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """T-23-106: the declared home ships empty, and the predicate reads it at call time.
+
+    Nothing speculative belongs in the set: a path named there would assert that a file nobody
+    has written is covered by the walk. Its cardinality is pinned at zero, and every member of
+    the pinned Phase 20-23 union is outside it.
+
+    The last block is the leg that proves the constant is live rather than decorative. The
+    predicate resolves the module global when it is given no `declared_paths`, so rebinding the
+    **constant** alone -- not the function -- changes the answer of the call
+    `pre_profile_ruling_phase_artifact_commits` makes, which passes no keyword argument. A
+    default argument would have bound at `def` time and this leg would observe nothing.
+    """
+    assert len(ancestry.PHASE_TWENTY_THROUGH_TWENTY_THREE_DEMO1A_PATHS) == 71
+    assert hasattr(ancestry, "PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS")
+    declared = ancestry.PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS
+    assert isinstance(declared, frozenset), type(declared)
+    assert declared == frozenset()
+    assert len(declared) == 0
+    for path in ancestry.PHASE_TWENTY_THROUGH_TWENTY_THREE_DEMO1A_PATHS:
+        assert path not in declared, path
+
+    planted = _ESCAPING_LATER_PHASE_SHAPES[0]
+    assert not ancestry.is_phase_twenty_four_to_twenty_seven_path(planted)
+    monkeypatch.setattr(
+        ancestry,
+        "PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS",
+        frozenset({planted}),
+        raising=True,
+    )
+    assert ancestry.is_phase_twenty_four_to_twenty_seven_path(planted)

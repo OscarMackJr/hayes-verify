@@ -1478,3 +1478,115 @@ run then read `46 passed`. It remains a literal -- it is the human-readable stat
 and must not become a tautology -- and Task 2's requirement that it compare against the *derived*
 tuple is met there, when the derivation lands. Nothing was weakened: the same eleven names in the
 same order are what Task 2's plan text asks for.
+
+## 23-11 Task 2 -- one declared order, enforced
+
+**Date:** 2026-09-20. **Plan:** 23-11, gap closure for `23-REVIEW.md` IN-01. **HEAD at the run:**
+`f840b3a7c5` (Task 1's commit).
+
+Two items were appended to `tests/test_demo1a_profile_approval_gate.py` before `_APPROVAL_CHECKS`
+existed anywhere in `src/hayes_verify/demo1a_profile_approval_gate.py`:
+`test_the_declared_refusal_order_is_the_enforced_order` and
+`test_the_derived_chain_is_load_bearing`.
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_profile_approval_gate.py
+
+The runner's own summary line:
+
+    2 failed, 46 passed in 57.78s
+
+Forty-eight collected; the forty-six items Task 1 left are untouched by this RED.
+
+### The failing assertion, verbatim
+
+Both items fail on the declaration's absence -- which is IN-01 itself: there was no single ordered
+list, only an `if` chain and a hand-written tuple that nothing read.
+
+    >       chain_codes = tuple(code for code, _name in gate._APPROVAL_CHECKS)
+                                                        ^^^^^^^^^^^^^^^^^^^^^
+    E       AttributeError: module 'hayes_verify.demo1a_profile_approval_gate' has no attribute '_APPROVAL_CHECKS'
+
+### Scratch plugins (override 30)
+
+Two runs against the finished module, each loaded with `PYTHONPATH="$S"` and `-p <plugin>`.
+
+**One.** `p2311_t2_entry.py` rebinds the entry point to an input-ignoring function returning the
+answer the real module gives for the doubly-wrong profile:
+
+    [p23-11] installed input-ignoring approved_profile_refusal -> PROFILE_ID_NOT_AS_RULED
+    E       AssertionError: assert 'PROFILE_ID_NOT_AS_RULED' == 'PROFILE_APPR..._NOT_AS_RULED'
+    1 failed, 47 deselected in 0.28s
+
+A constant cannot change when the chain is reordered, so the leg's second observation fails --
+which is what makes the first one worth asserting.
+
+**Two.** `p2311_t2_reordered.py` installs `_APPROVAL_CHECKS` with the id and date checks exchanged
+before any test runs, and leaves `APPROVAL_GATE_REFUSAL_CODES` as the module derived it at import.
+This is IN-01's own drift, planted, and both items report it:
+
+    [p23-11] installed _APPROVAL_CHECKS with the id and date checks exchanged
+    E       AssertionError: assert ('PROFILE_DOC...S_RULED', ...) == ('PROFILE_DOC...S_RULED', ...)
+    E       AssertionError: assert 'PROFILE_APPR..._NOT_AS_RULED' == 'PROFILE_ID_NOT_AS_RULED'
+    2 failed, 46 deselected in 2.49s
+
+### A call-shape change the plan asks for, and the sweep that bounded it
+
+Task 2 part A requires one uniform call shape: every chain predicate takes `(profile, text)` and
+the ones that ignore the text take it anyway. Five predicates therefore gained a `_text`
+parameter, so five existing load-bearing legs whose neutralised form was `lambda _profile: True`
+would have raised `TypeError` rather than observing anything. They were rewritten to
+`lambda *_args: True` -- arity-agnostic, input-ignoring, and asserting exactly what they asserted
+before. `::test_the_digest_check_is_load_bearing`'s `lambda _profile, _text: True` was rewritten
+the same way for uniformity. Nothing about what any leg observes was changed.
+
+Wave 9's lesson was that an `ast` sweep for callers of a shared *builder* misses call sites that
+construct the same shape directly. The sweep here was over the **names themselves**, with `ast`,
+across all of `src/` and `tests/`, counting attribute calls and bare calls alike, and it found
+three direct one-argument call sites the `monkeypatch` sweep could not have:
+`tests/test_demo1a_profile_approval_gate.py:717` (`_record_commit_is_the_ruled_commit`), and `:785`
+and `:786` (`_version_fill_as_ruled`, `_source_classes_as_ruled`) inside
+`::test_the_approved_profile_projection_is_schema_valid_and_digest_equal`. All three were given
+the empty string as the text they ignore. Two of the three were caught by the green run first --
+
+    2 failed, 46 passed in 62.16s (0:01:02)
+
+    E           TypeError: _version_fill_as_ruled() missing 1 required positional argument: '_text'
+
+-- and the sweep then proved there were no others.
+
+### Green, and the figures measured with it
+
+    48 passed in 66.58s (0:01:06)
+
+The pinned counts, measured:
+
+    11 9 15
+
+for `len(APPROVAL_GATE_REFUSAL_CODES)`, `len(_APPROVAL_CHECKS)` and
+`len(CAPABILITY_CONTROL_GATES)` -- the plan's pre-registered values exactly. The enforced order,
+printed from `_APPROVAL_CHECKS` itself:
+
+    0 PROFILE_EMS_PIN_NOT_CONFIRMED -> _pin_confirmed
+    1 PROFILE_RULING_RECORD_NOT_PHASE_TWENTY_THREE -> _record_path_is_phase_twenty_three
+    2 PROFILE_RULING_RECORD_NOT_THE_RULED_COMMIT -> _record_commit_is_the_ruled_commit
+    3 PROFILE_ID_NOT_AS_RULED -> _profile_id_as_ruled
+    4 PROFILE_RULED_OPTION_NOT_APPROVING -> _ruled_options_all_approving
+    5 PROFILE_APPROVED_ON_NOT_AS_RULED -> _approved_on_as_ruled
+    6 PROFILE_CONTROLS_DIGEST_NOT_AS_RULED -> _digest_as_ruled
+    7 PROFILE_VERSION_FILL_NOT_AS_RULED -> _version_fill_as_ruled
+    8 PROFILE_SOURCE_CLASSES_NOT_AS_RULED -> _source_classes_as_ruled
+
+and the real committed profile's refusal is still `None`. The threat-row audit prints `(12, [])`
+over six parsed STRIDE rows; the line-length gate reads the carried `1 failed, 7 passed`.
+
+The DEMO-0 regression of override 36 and the plan-end glob of override 6, one pytest at a time,
+each redirected to the session scratchpad:
+
+    1133 passed in 1816.92s (0:30:16)
+
+    1130 passed in 1198.85s (0:19:58)
+
+the glob across thirty files, which is 1124 + Task 1's four + Task 2's two, exactly as
+`23-11-PLAN.md` pre-registers.

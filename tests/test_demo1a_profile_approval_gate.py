@@ -376,7 +376,7 @@ def test_the_pin_check_is_load_bearing(tmp_path: Path, monkeypatch: pytest.Monke
         tmp_path, _APPROVING_SELECTIONS, monkeypatch=monkeypatch, ems_commit=_ELSEWHERE_PIN
     )
     assert _refusal(profile, repo, commit) == _PIN_CODE
-    monkeypatch.setattr(gate, "_pin_confirmed", lambda _profile: True, raising=True)
+    monkeypatch.setattr(gate, "_pin_confirmed", lambda *_args: True, raising=True)
     assert _refusal(profile, repo, commit) is None
 
 
@@ -407,7 +407,7 @@ def test_the_record_path_check_is_load_bearing(
     )
     assert _refusal(profile, repo, commit) == _PATH_CODE
     monkeypatch.setattr(
-        gate, "_record_path_is_phase_twenty_three", lambda _profile: True, raising=True
+        gate, "_record_path_is_phase_twenty_three", lambda *_args: True, raising=True
     )
     assert _refusal(profile, repo, commit) is None
 
@@ -548,7 +548,7 @@ def test_the_digest_check_is_load_bearing(tmp_path: Path, monkeypatch: pytest.Mo
     )
     document = _altered(profile, _set_evaluator)
     assert _refusal(document, repo, commit) == _DIGEST_CODE
-    monkeypatch.setattr(gate, "_digest_as_ruled", lambda _profile, _text: True, raising=True)
+    monkeypatch.setattr(gate, "_digest_as_ruled", lambda *_args: True, raising=True)
     assert _refusal(document, repo, commit) is None
 
 
@@ -612,7 +612,7 @@ def test_the_version_fill_check_is_load_bearing(
     )
     document = _altered(profile, _bump_profile_version)
     assert _refusal(document, repo, commit) == _VERSION_CODE
-    monkeypatch.setattr(gate, "_version_fill_as_ruled", lambda _profile: True, raising=True)
+    monkeypatch.setattr(gate, "_version_fill_as_ruled", lambda *_args: True, raising=True)
     assert _refusal(document, repo, commit) is None
 
 
@@ -659,7 +659,7 @@ def test_the_source_class_check_is_load_bearing(
     )
     document = _altered(profile, _add_unused_class)
     assert _refusal(document, repo, commit) == _CLASSES_CODE
-    monkeypatch.setattr(gate, "_source_classes_as_ruled", lambda _profile: True, raising=True)
+    monkeypatch.setattr(gate, "_source_classes_as_ruled", lambda *_args: True, raising=True)
     assert _refusal(document, repo, commit) is None
 
 
@@ -714,7 +714,9 @@ def test_the_refusal_precedence_is_first_match_wins(
         gate, "PROFILE_RULING_RECORD_COMMIT", _REAL_RULING_RECORD_COMMIT, raising=True
     )
     assert commit != gate.PROFILE_RULING_RECORD_COMMIT
-    assert not gate._record_commit_is_the_ruled_commit(profile)
+    # The chain predicates take `(profile, text)` since plan 23-11 Task 2; this one ignores
+    # the text, and the leg is about the commit, so the empty string is the honest argument.
+    assert not gate._record_commit_is_the_ruled_commit(profile, "")
     assert _refusal(profile, repo, commit) == _PATH_CODE
 
     profile, repo, commit = _consumable_case(
@@ -782,8 +784,8 @@ def test_the_approved_profile_projection_is_schema_valid_and_digest_equal() -> N
                 "commit": _ELSEWHERE_PIN,
             },
         }
-        assert gate._version_fill_as_ruled(profile), rule
-        assert gate._source_classes_as_ruled(profile), rule
+        assert gate._version_fill_as_ruled(profile, ""), rule
+        assert gate._source_classes_as_ruled(profile, ""), rule
 
     for rule in ("R0", "R4", "R9"):
         with pytest.raises(gate.ProfileApprovalPreconditionError):
@@ -814,7 +816,7 @@ def test_every_declared_capability_control_names_a_gate_that_exists() -> None:
             if not (hasattr(gate, control) and name in defined)
         ]
 
-    assert len(gate.CAPABILITY_CONTROL_GATES) == 14
+    assert len(gate.CAPABILITY_CONTROL_GATES) == 15
     assert _missing(gate.CAPABILITY_CONTROL_GATES) == []
     planted = (("ruled_options", "test_a_planted_gate_that_does_not_exist_in_this_file"),)
     assert _missing(planted) == list(planted)
@@ -1217,7 +1219,7 @@ def test_the_ruling_commit_check_is_load_bearing(monkeypatch: pytest.MonkeyPatch
         == _RULING_COMMIT_CODE
     )
     monkeypatch.setattr(
-        gate, "_record_commit_is_the_ruled_commit", lambda _profile: True, raising=True
+        gate, "_record_commit_is_the_ruled_commit", lambda *_args: True, raising=True
     )
     assert (
         gate.approved_profile_refusal(later, repository_root=REPO_ROOT, reachable_from=head)
@@ -1397,4 +1399,137 @@ def test_the_approved_on_check_is_load_bearing(monkeypatch: pytest.MonkeyPatch) 
     assert (
         gate.approved_profile_refusal(document, repository_root=REPO_ROOT, reachable_from=head)
         is None
+    )
+
+
+# ---------------------------------------------------------------------------------------------
+# 23-11 Task 2, IN-01: one declared order, enforced
+#
+# `APPROVAL_GATE_REFUSAL_CODES` was referenced nowhere in the module. Nothing derived the `if`
+# chain from it, so the declared order and the enforced order could drift, and a code could be
+# declared and wired nowhere -- the shape that
+# `tests/test_demo1a_profile_consumption_gate.py`'s
+# `::test_every_declared_capability_control_names_a_gate_that_exists` was written for in Phase 21.
+# Both tuples now come from one `(code, predicate name)` list.
+# ---------------------------------------------------------------------------------------------
+
+# The two codes `load_approved_profile` raises and no chain predicate can.
+_LOADER_CODES: Final[tuple[str, ...]] = (
+    "PROFILE_DOCUMENT_ABSENT",
+    "PROFILE_DOCUMENT_UNREADABLE",
+)
+
+
+def _reordered_checks(first: str, second: str) -> tuple[tuple[str, str], ...]:
+    """`gate._APPROVAL_CHECKS` with the pairs carrying codes `first` and `second` exchanged: the
+    same pairs, in a different order, so nothing but the order can explain a changed answer."""
+    pairs = list(gate._APPROVAL_CHECKS)
+    codes = [code for code, _name in pairs]
+    left, right = codes.index(first), codes.index(second)
+    pairs[left], pairs[right] = pairs[right], pairs[left]
+    return tuple(pairs)
+
+
+def test_the_declared_refusal_order_is_the_enforced_order(tmp_path: Path) -> None:
+    """IN-01, T-23-95: the declared tuple is the two loader codes followed by the chain's codes,
+    every chain predicate name is a real module attribute, the codes are distinct and each appears
+    exactly once, the two loader codes are absent from the chain and raised only by
+    `load_approved_profile` -- proved with `ast` over the module and exercised through the loader
+    -- and a profile wrong in two ways reports the earlier code, for pairs drawn from different
+    ends of the chain."""
+    chain_codes = tuple(code for code, _name in gate._APPROVAL_CHECKS)
+    assert len(gate._APPROVAL_CHECKS) == 9
+    assert _LOADER_CODES == (gate.PROFILE_DOCUMENT_ABSENT, gate.PROFILE_DOCUMENT_UNREADABLE)
+    assert gate.APPROVAL_GATE_REFUSAL_CODES == _LOADER_CODES + chain_codes
+
+    assert len(set(gate.APPROVAL_GATE_REFUSAL_CODES)) == len(gate.APPROVAL_GATE_REFUSAL_CODES)
+    assert Counter(chain_codes) == Counter(set(chain_codes))
+    assert not set(_LOADER_CODES) & set(chain_codes)
+    for code, name in gate._APPROVAL_CHECKS:
+        # The constant is named exactly its own value, so this also catches a code declared in
+        # the chain and nowhere else in the module.
+        assert getattr(gate, code) == code, code
+        assert callable(getattr(gate, name, None)), (code, name)
+
+    module_tree = ast.parse(Path(gate.__file__).read_text(encoding="utf-8"))
+    naming_loader_codes = sorted(
+        node.name
+        for node in module_tree.body
+        if isinstance(node, ast.FunctionDef)
+        and {inner.id for inner in ast.walk(node) if isinstance(inner, ast.Name)}
+        & set(_LOADER_CODES)
+    )
+    assert naming_loader_codes == ["load_approved_profile"]
+
+    root = tmp_path / "loader"
+    root.mkdir()
+    with pytest.raises(gate.ProfileApprovalRefusedError) as excinfo:
+        gate.load_approved_profile(repository_root=root, reachable_from=_ELSEWHERE_PIN)
+    assert excinfo.value.code == gate.PROFILE_DOCUMENT_ABSENT
+    target = root / gate.APPROVED_PROFILE_PATH
+    target.parent.mkdir(parents=True)
+    target.write_bytes(b'{"approval": 1, "approval": 2}')
+    with pytest.raises(gate.ProfileApprovalRefusedError) as excinfo:
+        gate.load_approved_profile(repository_root=root, reachable_from=_ELSEWHERE_PIN)
+    assert excinfo.value.code == gate.PROFILE_DOCUMENT_UNREADABLE
+
+    profile = _committed_profile()
+    head = reader.resolve_head_commit(repository_root=REPO_ROOT)
+    order = list(chain_codes)
+
+    def _refusal_over(document: dict) -> str | None:
+        return gate.approved_profile_refusal(
+            document, repository_root=REPO_ROOT, reachable_from=head
+        )
+
+    # Opposite ends: the EMS pin, first in the chain, against the version fill, eighth.
+    assert order.index(_PIN_CODE) == 0
+    assert order.index(_PIN_CODE) < order.index(_VERSION_CODE)
+    ends = _altered(
+        profile, lambda document: document["ems_pin"].update({"ems_commit": _ELSEWHERE_PIN})
+    )
+    _bump_profile_version(ends)
+    assert _refusal_over(ends) == _PIN_CODE
+
+    # The middle: the profile id against the approval date.
+    assert order.index(_PROFILE_ID_CODE) < order.index(_APPROVED_ON_CODE)
+    middle = _with_approved_on(
+        _with_profile_id(profile, _OTHER_PROFILE_IDS[0]), _OTHER_APPROVAL_DATES[0]
+    )
+    assert _refusal_over(middle) == _PROFILE_ID_CODE
+
+    # The far end: the approval date against the version fill.
+    assert order.index(_APPROVED_ON_CODE) < order.index(_VERSION_CODE)
+    far = _with_approved_on(profile, _OTHER_APPROVAL_DATES[0])
+    _bump_profile_version(far)
+    assert _refusal_over(far) == _APPROVED_ON_CODE
+
+
+def test_the_derived_chain_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Override 30 (T-23-95, T-23-96): with `_APPROVAL_CHECKS` rebound on the module to the same
+    nine pairs in an order that puts the later check first, the same doubly-wrong profile reports
+    the other code.
+
+    The chain must therefore read the tuple on the module at call time rather than close over it,
+    which is the same property that keeps every existing load-bearing leg observing its own
+    rebinding of a predicate."""
+    head = reader.resolve_head_commit(repository_root=REPO_ROOT)
+    doubly_wrong = _with_approved_on(
+        _with_profile_id(_committed_profile(), _OTHER_PROFILE_IDS[0]), _OTHER_APPROVAL_DATES[0]
+    )
+    assert (
+        gate.approved_profile_refusal(
+            doubly_wrong, repository_root=REPO_ROOT, reachable_from=head
+        )
+        == _PROFILE_ID_CODE
+    )
+    reordered = _reordered_checks(_PROFILE_ID_CODE, _APPROVED_ON_CODE)
+    assert reordered != gate._APPROVAL_CHECKS
+    assert sorted(reordered) == sorted(gate._APPROVAL_CHECKS)
+    monkeypatch.setattr(gate, "_APPROVAL_CHECKS", reordered, raising=True)
+    assert (
+        gate.approved_profile_refusal(
+            doubly_wrong, repository_root=REPO_ROOT, reachable_from=head
+        )
+        == _APPROVED_ON_CODE
     )

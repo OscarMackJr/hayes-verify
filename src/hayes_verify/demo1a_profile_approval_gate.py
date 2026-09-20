@@ -60,6 +60,19 @@ consumed. `::test_load_approved_profile_refuses_an_absent_or_non_strict_document
 that exercises the loader, over a `tmp_path` root with no repository; changing the loader to read
 a committed object would change what that item exercises, and is out of scope here.
 
+**One declared order, enforced (IN-01 of `23-REVIEW.md`; plan 23-11).**
+`APPROVAL_GATE_REFUSAL_CODES` was a second literal that nothing in this module read: no code
+derived the `if` chain from it, so the declared order and the enforced order could drift, and a
+code could be declared there and wired nowhere. `_APPROVAL_CHECKS` is now the single declaration
+-- `(code, predicate name)` in the enforced order -- `approved_profile_refusal` walks it, and
+`APPROVAL_GATE_REFUSAL_CODES` is derived from it beneath the two loader codes. The two therefore
+cannot drift. In `tests/test_demo1a_profile_approval_gate.py`,
+`::test_the_declared_refusal_order_is_the_enforced_order` proves the derivation and the
+first-match-wins order; `::test_the_derived_chain_is_load_bearing` rebinds `_APPROVAL_CHECKS` to
+the same pairs in a different order and observes a doubly-wrong profile report the other code,
+which is what proves the tuple is read at call time rather than closed over -- the same property
+every `*_is_load_bearing` leg in that file depends on.
+
 **Branch, projection and loader.** `profile_branch` derives `CANDIDATE_EMPTY`, `PROFILE_APPROVED`
 or `PROFILE_NOT_APPROVED` mechanically from a record's text. `approved_profile_from_candidate`
 projects a ruled rule's candidate controls into a profile whose controls digest equals the
@@ -189,28 +202,55 @@ PROFILE_CONTROLS_DIGEST_NOT_AS_RULED: Final[str] = "PROFILE_CONTROLS_DIGEST_NOT_
 PROFILE_VERSION_FILL_NOT_AS_RULED: Final[str] = "PROFILE_VERSION_FILL_NOT_AS_RULED"
 PROFILE_SOURCE_CLASSES_NOT_AS_RULED: Final[str] = "PROFILE_SOURCE_CLASSES_NOT_AS_RULED"
 
-# First match wins. The two document codes are reachable only through `load_approved_profile`;
-# `approved_profile_refusal` returns any Phase 21 code before all of these.
+# The refusal chain, declared exactly once: `(code, predicate name)` in the enforced order --
+# the pin, the record path, the record commit, the profile id, the ruled options, the approval
+# date, the controls digest, the version fill, the source classes. First match wins.
 #
-# The two codes plan 23-11 adds sit where they do for a stated reason (WR-01). The identity code
-# comes immediately after `PROFILE_RULING_RECORD_NOT_THE_RULED_COMMIT`, because a document's own
-# identity is more fundamental than the content of the ruling it cites: which document this is
-# settles before what it claims. The date code comes immediately after
-# `PROFILE_RULED_OPTION_NOT_APPROVING`, because the date is read from the same record text the
-# option check has just proved approving, and reporting a date disagreement over a record whose
-# selections are not approving would name the lesser of the two faults.
-APPROVAL_GATE_REFUSAL_CODES: Final[tuple[str, ...]] = (
+# `approved_profile_refusal` walks this tuple and resolves each predicate **by name, in the
+# module's own namespace, at call time**, so a rebinding of a predicate -- or of this tuple --
+# is observed (override 30). Every predicate is called with the same two arguments, the profile
+# and the ruling record's text at the cited commit; the ones that do not need the text take it
+# and ignore it. That uniform call shape is a deliberate choice: the alternative is branching on
+# each predicate's arity inside the chain, which would make the chain itself the thing a reader
+# has to verify.
+#
+# The two codes plan 23-11 adds sit where they do for a stated reason (WR-01). The identity check
+# comes immediately after the record-commit check, because a document's own identity is more
+# fundamental than the content of the ruling it cites: which document this is settles before what
+# it claims. The date check comes immediately after the ruled-option check, because the date is
+# read from the same record text the option check has just proved approving, and reporting a date
+# disagreement over a record whose selections are not approving would name the lesser fault.
+_APPROVAL_CHECKS: Final[tuple[tuple[str, str], ...]] = (
+    (PROFILE_EMS_PIN_NOT_CONFIRMED, "_pin_confirmed"),
+    (PROFILE_RULING_RECORD_NOT_PHASE_TWENTY_THREE, "_record_path_is_phase_twenty_three"),
+    (PROFILE_RULING_RECORD_NOT_THE_RULED_COMMIT, "_record_commit_is_the_ruled_commit"),
+    (PROFILE_ID_NOT_AS_RULED, "_profile_id_as_ruled"),
+    (PROFILE_RULED_OPTION_NOT_APPROVING, "_ruled_options_all_approving"),
+    (PROFILE_APPROVED_ON_NOT_AS_RULED, "_approved_on_as_ruled"),
+    (PROFILE_CONTROLS_DIGEST_NOT_AS_RULED, "_digest_as_ruled"),
+    (PROFILE_VERSION_FILL_NOT_AS_RULED, "_version_fill_as_ruled"),
+    (PROFILE_SOURCE_CLASSES_NOT_AS_RULED, "_source_classes_as_ruled"),
+)
+
+# The two document codes are the **loader's own**: `load_approved_profile` raises them before the
+# gate ever runs, no chain predicate can produce them, and they are therefore not in
+# `_APPROVAL_CHECKS`. They are declared first because the loader runs first.
+_LOADER_REFUSAL_CODES: Final[tuple[str, ...]] = (
     PROFILE_DOCUMENT_ABSENT,
     PROFILE_DOCUMENT_UNREADABLE,
-    PROFILE_EMS_PIN_NOT_CONFIRMED,
-    PROFILE_RULING_RECORD_NOT_PHASE_TWENTY_THREE,
-    PROFILE_RULING_RECORD_NOT_THE_RULED_COMMIT,
-    PROFILE_ID_NOT_AS_RULED,
-    PROFILE_RULED_OPTION_NOT_APPROVING,
-    PROFILE_APPROVED_ON_NOT_AS_RULED,
-    PROFILE_CONTROLS_DIGEST_NOT_AS_RULED,
-    PROFILE_VERSION_FILL_NOT_AS_RULED,
-    PROFILE_SOURCE_CLASSES_NOT_AS_RULED,
+)
+
+# Derived, never hand-written (IN-01 of `23-REVIEW.md`). Until plan 23-11 this tuple was a second
+# literal that nothing read, so the declared order and the enforced order could drift and a code
+# could be declared here and wired nowhere. It is now the loader's two codes followed by the
+# chain's, in the chain's order, so the declared order **is** the enforced order by construction.
+# In `tests/test_demo1a_profile_approval_gate.py`,
+# `::test_the_declared_refusal_order_is_the_enforced_order` proves it, and
+# `::test_the_derived_chain_is_load_bearing` proves the derivation is not cosmetic.
+# The eight Phase 21 codes precede all of these -- `approved_profile_refusal` returns any of them
+# unchanged before any code here -- and are deliberately not restated.
+APPROVAL_GATE_REFUSAL_CODES: Final[tuple[str, ...]] = _LOADER_REFUSAL_CODES + tuple(
+    code for code, _predicate in _APPROVAL_CHECKS
 )
 
 # The three branches `profile_branch` derives (D23-09).
@@ -245,6 +285,7 @@ CAPABILITY_CONTROL_GATES: Final[tuple[tuple[str, str], ...]] = (
     ),
     ("PROFILE_ID", "test_the_profile_id_check_is_load_bearing"),
     ("approved_on_from_record", "test_the_approved_on_check_is_load_bearing"),
+    ("_APPROVAL_CHECKS", "test_the_derived_chain_is_load_bearing"),
 )
 
 # The authority-present reasons: the resolver's two resolving codes. For these the fallback does
@@ -460,19 +501,24 @@ def approved_on_from_record(text: str) -> str | None:
 
 
 # ---------------------------------------------------------------------------------------------
-# The predicates, each looked up at call time so a rebinding is observed (override 30)
+# The chain predicates, each looked up at call time so a rebinding is observed (override 30)
+#
+# Every one takes `(profile, text)` -- the profile and the ruling record's text at the cited
+# commit -- because `_APPROVAL_CHECKS` gives the chain one uniform call shape. The ones that do
+# not need the record take `_text` and ignore it. `_option_approving` and `_fallback_value_allowed`
+# are not chain predicates and keep their own signatures.
 # ---------------------------------------------------------------------------------------------
 
 
-def _pin_confirmed(profile: dict) -> bool:
+def _pin_confirmed(profile: dict, _text: str) -> bool:
     return profile["ems_pin"]["ems_commit"] == resolution.CONFIRMED_EMS_PIN
 
 
-def _record_path_is_phase_twenty_three(profile: dict) -> bool:
+def _record_path_is_phase_twenty_three(profile: dict, _text: str) -> bool:
     return profile["approval"]["ruling_record"]["path"] == PHASE_TWENTY_THREE_RULING_RECORD_PATH
 
 
-def _record_commit_is_the_ruled_commit(profile: dict) -> bool:
+def _record_commit_is_the_ruled_commit(profile: dict, _text: str) -> bool:
     """The cited ruling commit is the one the developer's selections were recorded in.
 
     The constant is read through the module's own global at call time, never captured in a default
@@ -481,7 +527,7 @@ def _record_commit_is_the_ruled_commit(profile: dict) -> bool:
     return profile["approval"]["ruling_record"]["commit"] == PROFILE_RULING_RECORD_COMMIT
 
 
-def _profile_id_as_ruled(profile: dict) -> bool:
+def _profile_id_as_ruled(profile: dict, _text: str) -> bool:
     """The document's own identity is the one the ruled profile carries.
 
     `PROFILE_ID` is read through the module's own global at call time, so a rebinding of either
@@ -491,6 +537,16 @@ def _profile_id_as_ruled(profile: dict) -> bool:
 
 def _option_approving(item: str, label: str | None) -> bool:
     return label is not None and label in APPROVING_OPTIONS[item]
+
+
+def _ruled_options_all_approving(_profile: dict, text: str) -> bool:
+    """Every one of the seven items selects a pinned approving option, or is unruled and does not.
+
+    `ruled_options` and `_option_approving` are resolved on the module at call time, so
+    `::test_the_option_check_is_load_bearing`'s rebinding of `_option_approving` is observed
+    through this predicate exactly as it was through the hand-written chain."""
+    options = ruled_options(text)
+    return all(_option_approving(item, options[item]) for item in RULING_ITEM_IDS)
 
 
 def _approved_on_as_ruled(profile: dict, text: str) -> bool:
@@ -512,14 +568,14 @@ def _digest_as_ruled(profile: dict, text: str) -> bool:
     return ruled is not None and ruled == conditions.profile_controls_digest(profile["controls"])
 
 
-def _version_fill_as_ruled(profile: dict) -> bool:
+def _version_fill_as_ruled(profile: dict, _text: str) -> bool:
     """`profile_version` and every `control_version` are the ruled Hayes-local fill."""
     return profile["profile_version"] == HAYES_PROFILE_LOCAL_VERSION and all(
         control["control_version"] == HAYES_PROFILE_LOCAL_VERSION for control in profile["controls"]
     )
 
 
-def _source_classes_as_ruled(profile: dict) -> bool:
+def _source_classes_as_ruled(profile: dict, _text: str) -> bool:
     """Root classes are exactly the sorted classes the controls use, all in the vocabulary."""
     used = sorted(
         {token for control in profile["controls"] for token in control["evidence_source_classes"]}
@@ -553,32 +609,22 @@ def approved_profile_refusal(
     """The refusal code for `profile`, or `None` when the Phase 23 gate consumes it.
 
     The Phase 21 gate runs first and its code is returned unchanged. `reachable_from` is required
-    and keyword-only, with no default, for the reason it is on the Phase 21 gate."""
+    and keyword-only, with no default, for the reason it is on the Phase 21 gate.
+
+    The record's text is read once, and the chain is `_APPROVAL_CHECKS` walked in order: the
+    tuple and each predicate are read out of this module's own namespace **at call time**, so a
+    rebinding of either is observed and the declared code order cannot drift from the enforced
+    one (IN-01)."""
     refusal = phase21_gate.profile_consumption_refusal(
         profile, repository_root=repository_root, reachable_from=reachable_from
     )
     if refusal is not None:
         return refusal
-    if not _pin_confirmed(profile):
-        return PROFILE_EMS_PIN_NOT_CONFIRMED
-    if not _record_path_is_phase_twenty_three(profile):
-        return PROFILE_RULING_RECORD_NOT_PHASE_TWENTY_THREE
-    if not _record_commit_is_the_ruled_commit(profile):
-        return PROFILE_RULING_RECORD_NOT_THE_RULED_COMMIT
-    if not _profile_id_as_ruled(profile):
-        return PROFILE_ID_NOT_AS_RULED
     text = _ruling_record_text(profile, repository_root=repository_root)
-    options = ruled_options(text)
-    if not all(_option_approving(item, options[item]) for item in RULING_ITEM_IDS):
-        return PROFILE_RULED_OPTION_NOT_APPROVING
-    if not _approved_on_as_ruled(profile, text):
-        return PROFILE_APPROVED_ON_NOT_AS_RULED
-    if not _digest_as_ruled(profile, text):
-        return PROFILE_CONTROLS_DIGEST_NOT_AS_RULED
-    if not _version_fill_as_ruled(profile):
-        return PROFILE_VERSION_FILL_NOT_AS_RULED
-    if not _source_classes_as_ruled(profile):
-        return PROFILE_SOURCE_CLASSES_NOT_AS_RULED
+    namespace = globals()
+    for code, predicate in _APPROVAL_CHECKS:
+        if not namespace[predicate](profile, text):
+            return code
     return None
 
 

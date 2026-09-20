@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import collections
 import re
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Final
 
@@ -576,6 +577,66 @@ def test_the_register_row_check_fires_on_a_dropped_row() -> None:
     remaining = [row for row in rows if row is not dropped]
     problems = _register_row_problems(remaining, committed_map)
     assert problems == [f"no row for {dropped['control']} condition 2"]
+
+
+# The two ways the module's pinned rule texts and the committed candidate record can disagree,
+# named so a planted leg can assert exactly which one fired rather than merely that something did.
+RULE_TEXT_DIFFERS: Final[str] = "RULE_TEXT_DIFFERS"
+RULE_ID_ON_ONE_SIDE_ONLY: Final[str] = "RULE_ID_ON_ONE_SIDE_ONLY"
+
+
+def _rule_text_problems(record: Mapping) -> list[str]:
+    """Every way `record`'s six rule entries and `conditions.MEMBERSHIP_RULE_TEXT` disagree, in a
+    declared order: first each rule id present on one side only, then each rule whose recorded
+    `text` is not byte-identical to the module's.
+
+    Pure over its argument and performing no file access, so a planted record reaches exactly the
+    entry the committed record reaches (override 39, T-23-90).
+    """
+    recorded = record["rules"]
+    expected = conditions.MEMBERSHIP_RULE_TEXT
+    problems = [
+        f"{RULE_ID_ON_ONE_SIDE_ONLY}: {rule}"
+        for rule in sorted(set(recorded) ^ set(expected))
+    ]
+    problems += [
+        f"{RULE_TEXT_DIFFERS}: {rule}"
+        for rule in sorted(set(recorded) & set(expected))
+        if recorded[rule].get("text") != expected[rule]
+    ]
+    return problems
+
+
+def test_the_membership_rule_texts_are_the_texts_the_candidate_record_carries() -> None:
+    """Override 39, WR-05, T-23-90: `MEMBERSHIP_RULE_TEXT` is byte-identical, for each of the six
+    rules, to the `text` that rule's entry carries in the committed candidate record -- the text
+    quoted verbatim in `23-REVIEW-PACKET.md`, the document the developer read end to end before
+    ruling.
+
+    The decision is `_rule_text_problems`, which is pure over a parsed record, so the two planted
+    records below reach exactly the entry the committed record reaches and the empty list is a
+    measurement rather than a vacuity. Both plants are in memory; no file on disk is touched.
+
+    This pins a record of what was reviewed. It never licenses rewriting that record to suit a
+    later fix: if the two ever disagree, the fix moves, not the record.
+    """
+    candidate = _load_record(CANDIDATE_PATH)
+    assert _rule_text_problems(candidate) == []
+    assert tuple(sorted(candidate["rules"])) == tuple(sorted(conditions.MEMBERSHIP_RULES))
+    assert len(conditions.MEMBERSHIP_RULE_TEXT) == 6
+
+    reworded_entry = {
+        **candidate["rules"]["R4"],
+        "text": conditions.MEMBERSHIP_RULE_TEXT["R4"] + " (reworded)",
+    }
+    reworded = {**candidate, "rules": {**candidate["rules"], "R4": reworded_entry}}
+    assert _rule_text_problems(reworded) == [f"{RULE_TEXT_DIFFERS}: R4"]
+
+    dropped = {
+        **candidate,
+        "rules": {rule: entry for rule, entry in candidate["rules"].items() if rule != "R1"},
+    }
+    assert _rule_text_problems(dropped) == [f"{RULE_ID_ON_ONE_SIDE_ONLY}: R1"]
 
 
 def test_every_phase_twenty_three_record_is_lf_only_and_free_of_raw_separators() -> None:

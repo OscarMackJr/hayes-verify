@@ -1198,3 +1198,122 @@ recorded in a comment beside `_condition_two`.
 The leg's record deliberately carries `RESOLVED_APPLICABLE` rather than `EMS_CONTROL_ENTRY_ABSENT`,
 so the vocabulary check is the only gate between it and the authority-present branch and the leg
 isolates that one check.
+
+## 23-10 Task 2 -- the row-owner invariant and the pinned rule texts
+
+**Date:** 2026-09-20. **Plan:** 23-10, gap closure for `23-REVIEW.md` WR-05. **HEAD at the runs:**
+`6fdfacbe35` (Task 1's commit).
+
+`_rule_one` and `_rule_three` pair their own predicate with `_not_demonstrated_owned`; `_rule_four`
+does not, so an **unowned** blocking cell satisfied it vacuously and R4 admitted a control carrying
+a gap nobody is responsible for. Reproduced in `23-REVIEW.md` over a hand-built row whose condition
+4 is `NOT_DEMONSTRATED` with owner `None`: `R4 -> ('EMS-CTRL-901',)` where `R1 -> ()` and
+`R3 -> ()`. The remedy here is a row invariant at the boundary every rule passes through, not a
+rule rewrite: `MEMBERSHIP_RULE_TEXT` is quoted verbatim in the committed candidate record and in
+`23-REVIEW-PACKET.md`, and override 39 freezes both.
+
+Two items were appended to `tests/test_demo1a_profile_conditions.py` --
+`::test_a_row_whose_blocking_cell_has_no_owner_is_refused_by_every_rule` and
+`::test_the_row_owner_invariant_is_load_bearing` -- whose bodies call `row_owner_problems` and
+`_require_owned_row`, neither of which existed.
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_profile_conditions.py
+
+The runner's own summary line:
+
+    2 failed, 38 passed in 30.43s
+
+Forty collected, which is what the plan pre-registered.
+
+### The failing assertion, verbatim
+
+    >   assert conditions.row_owner_problems(unowned) == [
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            f"{conditions.UNOWNED_BLOCKING_CONDITION}: {_UNOWNED_ROW_ID} condition 4"
+        ]
+    E       AttributeError: module 'hayes_verify.demo1a_profile_conditions' has no attribute 'row_owner_problems'
+
+    tests\test_demo1a_profile_conditions.py:1379: AttributeError
+
+### The rule-text pin
+
+One item was appended to `tests/test_demo1a_profile_records.py`,
+`::test_the_membership_rule_texts_are_the_texts_the_candidate_record_carries`. It is written around
+`_rule_text_problems`, a helper that did not exist anywhere in the tree, **because a naive form has
+no RED**: `tests/test_demo1a_profile_records.py:172` already asserts the record's rule ids equal
+`tuple(sorted(conditions.MEMBERSHIP_RULES))` and `:185` already asserts
+`entry["text"] == conditions.MEMBERSHIP_RULE_TEXT[rule]` inside the loop over all six rules, and
+nothing in this plan touches `MEMBERSHIP_RULE_TEXT`. An item restating those would have passed on
+sight. Both existing assertions are left exactly as they are.
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_profile_records.py
+
+The runner's own summary line:
+
+    1 failed, 16 passed in 23.63s
+
+Seventeen collected, which is what the plan pre-registered. The failing assertion, verbatim:
+
+            candidate = _load_record(CANDIDATE_PATH)
+    >       assert _rule_text_problems(candidate) == []
+                   ^^^^^^^^^^^^^^^^^^^
+    E       NameError: name '_rule_text_problems' is not defined
+
+    tests\test_demo1a_profile_records.py:595: NameError
+
+### Scratch plugins (override 30)
+
+Both were run against
+`-k test_the_row_owner_invariant_is_load_bearing`, loaded with `PYTHONPATH="$S"`, after the
+invariant was in place. The leg failed under each.
+
+One: the entry point the leg exercises, rebound to an input-ignoring refusal -- the answer the real
+module gives for the leg's first observation.
+
+    PYTHONPATH="$S" ./.venv/Scripts/python.exe -m pytest -q -s -p tests.aa4_suite_netblock -p p2310_t2_entry -k test_the_row_owner_invariant_is_load_bearing tests/test_demo1a_profile_conditions.py
+
+    [p23-10] installed an input-ignoring candidate_control_ids that always refuses
+    1 failed, 39 deselected in 0.29s
+
+It fails inside the plugin's own raiser, at the leg's second observation:
+
+    C:\...\scratchpad\p2310_t2_entry.py:12: ProfileConditionError
+
+Two: the leg's predicate, rebound to its neutralised form for the whole process.
+
+    PYTHONPATH="$S" ./.venv/Scripts/python.exe -m pytest -q -s -p tests.aa4_suite_netblock -p p2310_t2_predicate -k test_the_row_owner_invariant_is_load_bearing tests/test_demo1a_profile_conditions.py
+
+    [p23-10] installed a neutralised _require_owned_row that checks nothing
+    1 failed, 39 deselected in 0.11s
+
+It fails at the leg's first observation, the `pytest.raises` block:
+
+    tests\test_demo1a_profile_conditions.py:1436: Failed
+
+### Every declared constant has a leg that fires it
+
+Four constants are declared across the two helpers, and each has a leg asserting an exact
+problem list rather than merely that something was reported:
+
+- `UNOWNED_BLOCKING_CONDITION` -- a blocking cell with owner `None`, and again with an owner
+  outside `CONDITION_OWNERS`; each a one-element list.
+- `OWNER_NOT_A_SCALAR` -- a list-valued owner on a **DEMONSTRATED** cell; a one-element list,
+  because the first check filters on `status != DEMONSTRATED` and cannot see it. A list-valued
+  owner on a blocking cell fires both, and is asserted as the exact two-element list.
+- `RULE_TEXT_DIFFERS` -- one rule's `text` reworded in memory; a one-element list.
+- `RULE_ID_ON_ONE_SIDE_ONLY` -- one rule id dropped in memory; a one-element list.
+
+No file on disk is planted by any of them.
+
+### Disclosed behaviour change, wider than either remedy the review offered
+
+`_require_owned_row` **raises** where `excluded_controls` would previously have reported the
+unowned row among the excluded, so a `candidate_record` built over such a map aborts rather than
+quietly excluding one control. That is the fail-closed direction and it is unreachable on real
+data -- `_with_owner` gives every non-DEMONSTRATED cell an owner, and the committed records
+regenerate byte-identical -- but it is a behaviour change a reader should not have to discover
+from the diff.

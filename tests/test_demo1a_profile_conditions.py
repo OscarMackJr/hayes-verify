@@ -1191,7 +1191,7 @@ def test_every_declared_capability_control_names_a_gate_that_exists() -> None:
         if isinstance(node, ast.FunctionDef) and node.name.startswith("test_")
     }
     gates = conditions.CAPABILITY_CONTROL_GATES
-    assert len(gates) == 7
+    assert len(gates) == 8
     assert len({control for control, _ in gates}) == len(gates)
     for control, gate in gates:
         assert hasattr(conditions, control), control
@@ -1320,3 +1320,123 @@ def test_the_condition_two_vocabulary_check_is_load_bearing(
     neutralised = conditions._condition_two(record)
     assert neutralised["status"] == d0.DEMONSTRATED
     assert conditions._with_owner("2", neutralised)["owner"] is None
+
+
+# ---------------------------------------------------------------------------------------------
+# 23-10 Task 2 items: the row-owner invariant at the membership-rule boundary (WR-05)
+# ---------------------------------------------------------------------------------------------
+
+# 23-01-PLAN.md's pre-registered synthetic sets, restated so the row invariant is asserted to leave
+# every admitted population exactly where it was. `::test_each_membership_rule_admits_its_pre_
+# registered_synthetic_set` parametrises the same figures; they are repeated here rather than
+# shared, so a single edit cannot move both at once.
+_PRE_REGISTERED_SYNTHETIC_SETS: Final[dict[str, set[str]]] = {
+    "R0": {"901"},
+    "R1": {"901", "902", "903", "904", "907"},
+    "R2": {"901", "902", "903", "907"},
+    "R2P": {"901", "902", "907"},
+    "R3": {"901", "902", "903", "904", "905", "907"},
+    "R4": {"901", "907"},
+}
+
+_UNOWNED_ROW_ID: Final[str] = "EMS-CTRL-901"
+
+
+def _row_with_planted_owner(condition_key: str, owner: object, *, status: str) -> dict:
+    """One hand-built row whose `condition_key` cell carries `owner` at `status`, every other
+    condition DEMONSTRATED and unowned. Without the planted cell every rule admits this row, so
+    whatever a rule then does is the planted cell's doing and nothing else's."""
+    row = {
+        "control_id": _UNOWNED_ROW_ID,
+        "ems_evidence_authority": "Repository evidence",
+        "conditions": {key: _cell(key, (), ()) for key in _ALL_KEYS},
+    }
+    reason = (
+        _DEMONSTRATED_REASON[condition_key]
+        if status == "DEMONSTRATED"
+        else _NOT_DEMONSTRATED_REASON[condition_key]
+    )
+    row["conditions"][condition_key] = {
+        "status": status,
+        "reason_codes": [reason],
+        "evidence": [f"synthetic:{condition_key}"],
+        "owner": owner,
+    }
+    return row
+
+
+def test_a_row_whose_blocking_cell_has_no_owner_is_refused_by_every_rule() -> None:
+    """WR-05, T-23-89: `_rule_four` asserts only that no blocking cell is owned by `EMS_AUTHORITY`,
+    which an **unowned** blocking cell satisfies vacuously, so R4 admitted a control carrying a gap
+    nobody is responsible for -- `23-REVIEW.md` reproduced `R4 -> ('EMS-CTRL-901',)` beside
+    `R1 -> ()` and `R3 -> ()`.
+
+    The invariant is enforced once, at the boundary every rule passes through, so no rule's
+    meaning moves and no pinned rule text has to be reworded (override 39). Every entry point --
+    `candidate_control_ids`, `excluded_controls` and `candidate_controls` -- refuses the row.
+    """
+    unowned = _row_with_planted_owner("4", None, status="NOT_DEMONSTRATED")
+    assert conditions.row_owner_problems(unowned) == [
+        f"{conditions.UNOWNED_BLOCKING_CONDITION}: {_UNOWNED_ROW_ID} condition 4"
+    ]
+    for rule in conditions.MEMBERSHIP_RULES:
+        with pytest.raises(conditions.ProfileConditionError) as caught:
+            conditions.candidate_control_ids((unowned,), rule=rule)
+        message = str(caught.value)
+        assert _UNOWNED_ROW_ID in message, rule
+        assert "condition 4" in message, rule
+        with pytest.raises(conditions.ProfileConditionError):
+            conditions.excluded_controls((unowned,), rule=rule)
+        with pytest.raises(conditions.ProfileConditionError):
+            conditions.candidate_controls((unowned,), rule=rule)
+
+    # An owner outside the closed vocabulary is refused the same way.
+    outside = _row_with_planted_owner("4", "SOMEBODY_ELSE", status="NOT_DEMONSTRATED")
+    assert conditions.row_owner_problems(outside) == [
+        f"{conditions.UNOWNED_BLOCKING_CONDITION}: {_UNOWNED_ROW_ID} condition 4"
+    ]
+    with pytest.raises(conditions.ProfileConditionError):
+        conditions.candidate_control_ids((outside,), rule="R4")
+
+    # A list-valued owner on a blocking cell fires both problems: it is not a member of
+    # `CONDITION_OWNERS` and it is not a scalar.
+    listed_blocking = _row_with_planted_owner("4", [_HAYES], status="NOT_DEMONSTRATED")
+    assert conditions.row_owner_problems(listed_blocking) == [
+        f"{conditions.UNOWNED_BLOCKING_CONDITION}: {_UNOWNED_ROW_ID} condition 4",
+        f"{conditions.OWNER_NOT_A_SCALAR}: {_UNOWNED_ROW_ID} condition 4",
+    ]
+
+    # A list-valued owner on a DEMONSTRATED cell is caught **only** by the second problem, because
+    # the first filters on `status != DEMONSTRATED`. The pinned R1 and R3 texts say "exactly one
+    # owner"; nothing pinned that a cell carries a scalar at all until this.
+    listed_demonstrated = _row_with_planted_owner("4", [None], status="DEMONSTRATED")
+    assert conditions.row_owner_problems(listed_demonstrated) == [
+        f"{conditions.OWNER_NOT_A_SCALAR}: {_UNOWNED_ROW_ID} condition 4"
+    ]
+    with pytest.raises(conditions.ProfileConditionError):
+        conditions.candidate_control_ids((listed_demonstrated,), rule="R0")
+
+    # Every row the existing synthetic and tracer maps produce is admitted unchanged, and each
+    # rule's synthetic population is exactly what plan 23-01 pre-registered.
+    synthetic = _synthetic_map()
+    for row in (*synthetic, *_tracer_map()):
+        assert conditions.row_owner_problems(row) == [], row["control_id"]
+    assert tuple(_PRE_REGISTERED_SYNTHETIC_SETS) == conditions.MEMBERSHIP_RULES
+    for rule, expected in _PRE_REGISTERED_SYNTHETIC_SETS.items():
+        assert conditions.candidate_control_ids(synthetic, rule=rule) == tuple(
+            sorted(f"EMS-CTRL-{suffix}" for suffix in expected)
+        ), rule
+
+
+def test_the_row_owner_invariant_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Override 30, T-23-89: the real module refuses the unowned row under R4; with the module's
+    own row invariant rebound to a function that checks nothing, R4 admits it again and the other
+    five rules still refuse it -- the exact behaviour `23-REVIEW.md` reproduced."""
+    unowned = _row_with_planted_owner("4", None, status="NOT_DEMONSTRATED")
+    with pytest.raises(conditions.ProfileConditionError):
+        conditions.candidate_control_ids((unowned,), rule="R4")
+
+    monkeypatch.setattr(conditions, "_require_owned_row", lambda row: None, raising=True)
+    assert conditions.candidate_control_ids((unowned,), rule="R4") == (_UNOWNED_ROW_ID,)
+    for rule in ("R0", "R1", "R2", "R2P", "R3"):
+        assert conditions.candidate_control_ids((unowned,), rule=rule) == (), rule

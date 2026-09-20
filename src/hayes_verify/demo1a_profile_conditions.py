@@ -14,7 +14,11 @@ developer ruling):
 - One owner per non-DEMONSTRATED cell, from a closed three-member vocabulary (D23-05, D23-07).
 - Six pre-registered membership rules, each a mechanical predicate over one map row (D23-08). This
   module is committed before any real-data computation; which controls a rule admits at the pin is
-  measured later, never chosen here, and no count is fixed in advance.
+  measured later, never chosen here, and no count is fixed in advance. Every rule sees only rows
+  whose every non-DEMONSTRATED cell carries exactly one owner in `CONDITION_OWNERS`: a row that
+  does not is refused at the boundary by `_require_owned_row`, so no rule can admit a control
+  carrying a gap nobody is responsible for (WR-05;
+  `::test_a_row_whose_blocking_cell_has_no_owner_is_refused_by_every_rule`).
 - Candidate controls in the C2 `profiled_control` shape with `control_version` omitted, and the
   controls digest that omits `control_version` (D23-10..D23-14).
 
@@ -356,12 +360,58 @@ def _rule_three(row: Mapping) -> bool:
     return failed_only_five and _not_demonstrated_owned(row)
 
 
+# Deliberately unchanged (WR-05, override 39). R4 asserts only that no blocking cell is owned by
+# `EMS_AUTHORITY`, which an *unowned* blocking cell used to satisfy vacuously. The remedy is the
+# row invariant below, enforced once at the boundary every rule passes through, not a rewrite
+# here: `MEMBERSHIP_RULE_TEXT` is quoted verbatim in the committed candidate record and in
+# `23-REVIEW-PACKET.md`, the document the developer read end to end before ruling, and a record of
+# what was reviewed is never rewritten to suit a later fix. With `_require_owned_row` in place an
+# unowned blocking cell never reaches any predicate, so R4's vacuity is closed without changing a
+# rule the developer was shown, no recorded population can move, and the pinned R1 and R3 texts'
+# "exactly one owner" is true of every row a rule ever sees.
 def _rule_four(row: Mapping) -> bool:
     return all(
         cell["owner"] != EMS_AUTHORITY
         for _, cell in _cells(row)
         if cell["status"] in (d0.NOT_DEMONSTRATED, d0.FAILED)
     )
+
+
+# The two ways a row can carry a gap nobody owns, named so a planted leg can assert exactly which
+# one fired rather than merely that something did.
+UNOWNED_BLOCKING_CONDITION: Final[str] = "UNOWNED_BLOCKING_CONDITION"
+OWNER_NOT_A_SCALAR: Final[str] = "OWNER_NOT_A_SCALAR"
+
+
+def row_owner_problems(row: Mapping) -> list[str]:
+    """Every reason `row` is not fit for a membership rule to read, in `d0.CONDITION_KEYS` order.
+
+    Pure over one row. A cell that is not DEMONSTRATED and whose owner is not a member of
+    `CONDITION_OWNERS` is a gap nobody is responsible for. A cell whose owner is neither a `str`
+    nor `None` -- DEMONSTRATED or not -- breaks the "exactly one owner" the pinned R1 and R3 texts
+    describe, which held before only because a cell happened to carry a scalar; the DEMONSTRATED
+    case is caught only here, because the first check filters on `status != DEMONSTRATED`.
+
+    Proved to fire by `::test_a_row_whose_blocking_cell_has_no_owner_is_refused_by_every_rule`.
+    """
+    problems: list[str] = []
+    control_id = row.get("control_id")
+    for key, cell in _cells(row):
+        owner = cell["owner"]
+        if cell["status"] != d0.DEMONSTRATED and owner not in CONDITION_OWNERS:
+            problems.append(f"{UNOWNED_BLOCKING_CONDITION}: {control_id} condition {key}")
+        if owner is not None and not isinstance(owner, str):
+            problems.append(f"{OWNER_NOT_A_SCALAR}: {control_id} condition {key}")
+    return problems
+
+
+def _require_owned_row(row: Mapping) -> None:
+    """Refuse a row before any membership predicate reads it. A module attribute, looked up
+    through this module's globals at call time, so rebinding it is observed
+    (`::test_the_row_owner_invariant_is_load_bearing`)."""
+    problems = row_owner_problems(row)
+    if problems:
+        raise ProfileConditionError("; ".join(problems))
 
 
 def _admits(rule: str, row: Mapping) -> bool:
@@ -387,14 +437,24 @@ def _check_rule(rule: str) -> None:
 
 
 def candidate_control_ids(condition_map: Sequence[Mapping], *, rule: str) -> tuple[str, ...]:
-    """The sorted ids of the rows `rule` admits. The predicate reads only the row."""
+    """The sorted ids of the rows `rule` admits. The predicate reads only the row.
+
+    Every row is admitted to the rule boundary by `_require_owned_row` first, so no predicate can
+    read a row carrying a non-DEMONSTRATED cell that no owner is responsible for (WR-05)."""
     _check_rule(rule)
+    for row in condition_map:
+        _require_owned_row(row)
     return tuple(sorted(row["control_id"] for row in condition_map if _admits(rule, row)))
 
 
 def excluded_controls(condition_map: Sequence[Mapping], *, rule: str) -> tuple[dict, ...]:
     """Every row `rule` does not admit, in id order, naming every non-DEMONSTRATED condition with
-    its status and owner in declared condition order -- never only the first (D23-08)."""
+    its status and owner in declared condition order -- never only the first (D23-08).
+
+    The row invariant is enforced here too, before anything is reported, rather than relied upon
+    from `candidate_control_ids` below (WR-05)."""
+    for row in condition_map:
+        _require_owned_row(row)
     admitted = set(candidate_control_ids(condition_map, rule=rule))
     rows = sorted(
         (row for row in condition_map if row["control_id"] not in admitted),
@@ -996,6 +1056,10 @@ CAPABILITY_CONTROL_GATES: Final[tuple[tuple[str, str], ...]] = (
     (
         "excluded_controls",
         "test_every_excluded_control_names_every_non_demonstrated_condition_with_its_owner",
+    ),
+    (
+        "row_owner_problems",
+        "test_a_row_whose_blocking_cell_has_no_owner_is_refused_by_every_rule",
     ),
     ("load_yaml_strictly", "test_the_strict_yaml_duplicate_check_is_load_bearing"),
     (

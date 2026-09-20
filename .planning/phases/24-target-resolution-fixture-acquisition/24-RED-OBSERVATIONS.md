@@ -324,3 +324,43 @@ After `src/hayes_verify/demo1a_target_resolution.py` was written with the five-c
 
     3 passed in 1.14s
 
+## 24-03 Task 3 -- the positive path, `_registration_for`, and a genuine RED-equivalent signal
+
+Date: 2026-09-20. Executor: gsd-executor for plan 24-03, HEAD `10686d2bd2` before the task.
+
+`_registration_for` and its four named tests
+(`test_a_registered_repository_at_the_contracted_sha_is_not_refused`,
+`test_the_root_commit_fingerprint_is_the_parentless_commit`,
+`test_the_resolver_reaches_only_the_two_declared_verbs`,
+`test_the_resolution_writes_nothing_to_the_fixture_repository`) are additive against an already
+fully-implemented `demo1a_target_resolution.py` (Task 2 wrote every predicate this positive path
+exercises), so all four passed the moment they were written -- the same "additive, no existing
+predicate is narrowed" situation `24-02 Task 2`'s ledger entry records. To recover a genuine
+RED-equivalent signal rather than merely asserting the tests are non-vacuous,
+`root_commit_of` was neutralised in place (`return commit` before the real first-parent walk) and
+the two tests most directly exercising it were re-run.
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_target_resolution.py -k "not_refused or parentless_commit"
+
+The runner's own summary line (against the neutralised function):
+
+    1 failed, 1 passed, 5 deselected in 2.00s
+
+`test_a_registered_repository_at_the_contracted_sha_is_not_refused` passed even neutralised,
+because `_registration_for` and `_repository_identity_matches` both call the same (neutralised)
+`root_commit_of`, so the comparison stayed internally consistent -- recorded here rather than
+hidden, since it shows that test alone does not pin `root_commit_of`'s own correctness.
+`test_the_root_commit_fingerprint_is_the_parentless_commit` is what caught it, failing exactly as
+expected:
+
+    >       assert root == shas[0]
+    E       AssertionError: assert '46a936c41fda...d08c9ba606906' == 'daa440cd8396...b277bccc92e51'
+
+The neutralisation was then reverted (`git diff --stat` against the file confirmed the working
+tree matched Task 2's committed state exactly, byte for byte). The full file then read:
+
+    7 passed in 6.68s
+

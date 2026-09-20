@@ -15,11 +15,13 @@ Reproduction (never an unbound interpreter, T-1-28):
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from pathlib import Path
 from typing import Final
 
+import pytest
 from test_demo1a_profile_consumption_gate import _commit_files_in_throwaway, _init_throwaway
 from test_demo1a_readonly_proof import _throwaway_git
 
@@ -193,3 +195,109 @@ def test_the_declared_refusal_codes_are_derived_from_the_enforced_chain() -> Non
     for code, predicate_name in t._TARGET_CHECKS:
         assert getattr(t, code) == code
         assert callable(getattr(t, predicate_name))
+
+
+# ---------------------------------------------------------------------------------------------
+# Task 3: the positive path -- a registered repository at the contracted SHA is not refused
+# ---------------------------------------------------------------------------------------------
+
+
+def _registration_for(
+    tmp_path: Path,
+    repository_name: str,
+    *,
+    repository_root: Path | None = None,
+    root_commit_sha: str | None = None,
+    identity_refname: str | None = None,
+) -> tuple[t.TargetRegistration, tuple[str, ...]]:
+    """Build the named fixture repository, measure its root commit through
+    `demo1a_target_resolution.root_commit_of`, and return a `TargetRegistration` whose fields are
+    the measured ones unless a keyword overrides them, alongside the built commit SHAs so a caller
+    can name the contracted SHA without rebuilding. Every override defaults to `None` and is
+    resolved at call time, so a refusal test can substitute a wrong root, a wrong ref or a wrong
+    root path one field at a time without a second builder."""
+    entry = _recipe_entry(repository_name)
+    repo, shas = _build_fixture_repository(tmp_path, repository_name)
+    measured_root = t.root_commit_of(repository_root=repo, commit=shas[-1])
+    registration = t.TargetRegistration(
+        repository_root=repo if repository_root is None else repository_root,
+        root_commit_sha=measured_root if root_commit_sha is None else root_commit_sha,
+        identity_refname=(
+            entry["identity_refname"] if identity_refname is None else identity_refname
+        ),
+    )
+    return registration, shas
+
+
+def test_a_registered_repository_at_the_contracted_sha_is_not_refused(tmp_path: Path) -> None:
+    registration, shas = _registration_for(tmp_path, FIXTURE_REPOSITORY_NAME)
+    contract = _contract_for(FIXTURE_REPOSITORY_NAME, shas[-1])
+    registry = {FIXTURE_REPOSITORY_NAME: registration}
+
+    assert t.target_resolution_refusal(contract, registry=registry) is None
+    result = t.require_resolved_target(contract, registry=registry)
+    assert result is contract
+
+
+def test_the_root_commit_fingerprint_is_the_parentless_commit(tmp_path: Path) -> None:
+    repo, shas = _build_fixture_repository(tmp_path, FIXTURE_REPOSITORY_NAME)
+    root = t.root_commit_of(repository_root=repo, commit=shas[-1])
+    assert root == shas[0]
+
+    record = reader.read_commit(shas[0], repository_root=repo)
+    assert record["parents"] == ()
+
+    other_repo, other_shas = _build_fixture_repository(tmp_path, SUBSTITUTED_REPOSITORY_NAME)
+    other_root = t.root_commit_of(repository_root=other_repo, commit=other_shas[-1])
+    assert other_root != root
+
+
+def test_the_resolver_reaches_only_the_two_declared_verbs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    registration, shas = _registration_for(tmp_path, FIXTURE_REPOSITORY_NAME)
+    contract = _contract_for(FIXTURE_REPOSITORY_NAME, shas[-1])
+    registry = {FIXTURE_REPOSITORY_NAME: registration}
+
+    recorded: list[str] = []
+    real_run_git = reader._run_git
+
+    def _recording_run_git(verb: str, *args: str, repository_root: Path):
+        recorded.append(verb)
+        return real_run_git(verb, *args, repository_root=repository_root)
+
+    monkeypatch.setattr(reader, "_run_git", _recording_run_git)
+    # Clear immediately before the call under measurement, so the builder's own calls (made
+    # before this rebind, through the real _run_git) are never counted.
+    recorded.clear()
+
+    refusal = t.target_resolution_refusal(contract, registry=registry)
+
+    assert refusal is None
+    assert set(recorded) == set(t.TARGET_REACHED_GIT_VERBS)
+    assert t.TARGET_REACHED_GIT_VERBS <= reader.ALLOWED_GIT_VERBS
+
+
+def _digest_tree(root: Path) -> dict[str, str]:
+    """A sorted mapping of every path under `root` to its bytes digest."""
+    return {
+        str(path.relative_to(root)): hashlib.sha256(path.read_bytes()).hexdigest()
+        for path in sorted(root.rglob("*"))
+        if path.is_file()
+    }
+
+
+def test_the_resolution_writes_nothing_to_the_fixture_repository(tmp_path: Path) -> None:
+    registration, shas = _registration_for(tmp_path, FIXTURE_REPOSITORY_NAME)
+    contract = _contract_for(FIXTURE_REPOSITORY_NAME, shas[-1])
+    registry = {FIXTURE_REPOSITORY_NAME: registration}
+
+    # Run once first, so git's own first-read caching is not mistaken for a write by the
+    # before/after comparison below.
+    assert t.target_resolution_refusal(contract, registry=registry) is None
+
+    before = _digest_tree(registration.repository_root)
+    assert t.target_resolution_refusal(contract, registry=registry) is None
+    after = _digest_tree(registration.repository_root)
+
+    assert before == after

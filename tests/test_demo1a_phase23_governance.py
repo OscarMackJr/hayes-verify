@@ -29,11 +29,13 @@ subtracting a name from the real scan result would not. **The raw-byte check** a
 `23-*.md` carries a carriage return, a NUL, or a raw U+2028 or U+2029 separator (the editing tools
 inserted raw separators into Phase 22 documents; 22-12 deviation 2).
 
-**Stated limits.** The declared sets name the eight Phase 23 plans and the four records present
-when plan 23-01's Task 3 ran. A document created after that task (the SUMMARYs, the checkpoint
-packet, the checkpoint record, the ruling outcome) is swept by the glob but not reach-asserted
-until plan 23-08 widens the declared set. The legs observe the scanner over a constructed
-directory, not the phase directory itself.
+**Stated limits.** The declared sets name the eight Phase 23 plans and the fourteen records
+present when plan 23-08's Task 3 ran, the widening that task performed: the four records of plan
+23-01's Task 3, plus the review packet, the checkpoint record, the ruling outcome and
+`23-01-SUMMARY.md`..`23-07-SUMMARY.md`. The limit moves rather than closing -- `23-08-SUMMARY.md`
+is written after this task by the plan that widened the set, and any later verification, security,
+validation, patterns or UAT record of this phase is likewise swept by the glob but not declared
+here. The legs observe the scanner over a constructed directory, not the phase directory itself.
 
 Reproduction (never an unbound interpreter, T-1-28):
     ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \\
@@ -68,13 +70,20 @@ _EXPECTED_PLAN_FILES: Final[tuple[str, ...]] = tuple(
     f"23-{number:02d}-PLAN.md" for number in range(1, 9)
 )
 
-# The four non-plan record documents present when plan 23-01's Task 3 ran. Limit: a document
-# created after that task is swept by the glob but not declared here until plan 23-08.
+# The fourteen non-plan record documents present when plan 23-08's Task 3 ran: the four of plan
+# 23-01's Task 3, the review packet, the committed checkpoint record, the ruling outcome, and the
+# seven plan SUMMARYs 23-01..23-07. Limit: a document created after this task -- `23-08-SUMMARY.md`
+# and any later verification, security, validation, patterns or UAT record -- is swept by the glob
+# but not declared here.
 _EXPECTED_RECORD_DOCUMENTS: Final[tuple[str, ...]] = (
     "23-CONTEXT.md",
     "23-DISCUSSION-LOG.md",
     "23-RESEARCH.md",
     "23-RED-OBSERVATIONS.md",
+    "23-REVIEW-PACKET.md",
+    "23-CHECKPOINT-PROFILE-REVIEW.md",
+    "23-RULING-OUTCOME.md",
+    *(f"23-{number:02d}-SUMMARY.md" for number in range(1, 8)),
 )
 
 # The four raw byte sequences no Phase 23 document may carry, written as escapes: carriage return,
@@ -178,9 +187,9 @@ def test_every_phase_twenty_three_plan_is_reached_by_the_scanner() -> None:
 
 
 def test_every_phase_twenty_three_record_document_is_reached_by_the_scanner() -> None:
-    """T-23-07: the scan surface must contain the four record documents present at plan 23-01's
-    Task 3, declared independently of the glob and disjoint from the plans."""
-    assert len(_EXPECTED_RECORD_DOCUMENTS) == 4
+    """T-23-07: the scan surface must contain the fourteen record documents present at plan
+    23-08's Task 3, declared independently of the glob and disjoint from the plans."""
+    assert len(_EXPECTED_RECORD_DOCUMENTS) == 14
     assert set(_EXPECTED_RECORD_DOCUMENTS).isdisjoint(_EXPECTED_PLAN_FILES)
     missing = _unreached(_EXPECTED_RECORD_DOCUMENTS, _PHASE_TWENTY_THREE_DIR)
     assert missing == [], f"records not reached by the scanner: {missing}"

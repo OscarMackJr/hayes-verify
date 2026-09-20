@@ -32,7 +32,23 @@ byte-level, meaning-preserving code-span split 24-02 itself applied to `24-VALID
 split each offending inline-code span so the runner/interpreter word and its flag are no longer
 syntactically adjacent inside one span, preserving every claim's meaning exactly.
 
-**Disposition:** deferred, not fixed. Logged here rather than silently worked around.
+**Disposition:** CLOSED by the orchestrator between waves 2 and 3, 2026-09-20. Plan 24-03 was
+right not to fix it -- it is a plan 24-02 artifact outside 24-03's `files_modified` -- but leaving
+it open would have carried a RED phase gate through three further waves, and every later SUMMARY
+narrating a runner command would have added offenders to it.
+
+Applied: the recommended remedy above, unchanged in kind from the split plan 24-02 itself applied
+to `24-VALIDATION.md:129`. Five lines edited in place (73, 91, 106, 107, 113), each splitting the
+interpreter word from its module flag, or replacing a verbatim runner-plus-flag quotation with a
+prose description. No claim's meaning is altered; no line was added or removed.
+
+Measured after the fix, by the orchestrator and not taken from any agent report:
+- `git diff --numstat` on `24-02-SUMMARY.md` reads `5 5` -- line-neutral.
+- Raw-byte comparison against the HEAD blob: 157 lines before and after, CR count 0 before and 0
+  after, exactly lines 73, 91, 106, 107, 113 differing, zero line-ending flips. (`git diff`,
+  `awk`, `sed` and `cmp` all strip CRs and cannot see an ending normalisation; this was compared
+  in Python on raw bytes.)
+- `tests/test_demo1a_phase24_governance.py`: **8 passed, 0 failed** (was 1 failed, 7 passed).
 
 ## 2. `tests/test_demo1a_phase_governance.py`'s module-count pin -- fixed in plan 24-03, not deferred
 

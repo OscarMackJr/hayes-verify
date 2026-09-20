@@ -1,0 +1,12 @@
+{
+  "$comment": "An authored, recorded response for a demo1a platform-evidence fixture -- never a live capture. CLAUDE.md Scope authorises no live acquisition in any phase of this milestone. declared_content_sha256 below is recorded for human inspection only and is never read by demo1a_platform_evidence_provider -- test_the_declared_digest_field_is_never_read is the enforcing check.",
+  "fixture_kind": "DEMO1A_RECORDED_PLATFORM_RESPONSE",
+  "control_id": "EMS-CTRL-022",
+  "recorded_for_evidence_source_class": "EMS_PLATFORM_EVIDENCE",
+  "declared_content_sha256": "706d9b8958ff54d73af0be920b68f432f3f41d0356a0f21d3fe48b33c97d1951",
+  "response": {
+    "platform_check": "ems_ctrl_022_synthetic_observation",
+    "status": "observed",
+    "detail": "synthetic recorded platform response, authored for fixture use only"
+  }
+}

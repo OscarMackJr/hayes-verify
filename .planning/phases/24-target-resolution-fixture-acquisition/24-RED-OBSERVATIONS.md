@@ -364,3 +364,34 @@ tree matched Task 2's committed state exactly, byte for byte). The full file the
 
     7 passed in 6.68s
 
+## 24-04 Task 1 -- the committed platform fixtures and the seam's positive path
+
+Date: 2026-09-20. Executor: gsd-executor for plan 24-04, HEAD `5208e86cd7` before the task.
+
+`test_the_committed_platform_fixtures_are_the_two_platform_controls` and
+`test_the_seam_returns_one_record_per_committed_fixture` were added to
+`tests/test_demo1a_platform_evidence_provider.py` while
+`src/hayes_verify/demo1a_platform_evidence_provider.py` was moved aside (renamed to
+`demo1a_platform_evidence_provider.py.bak`), then run against the tree as written.
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_platform_evidence_provider.py
+
+The runner's own summary line (against the tree with the module absent):
+
+    1 error in 0.22s
+
+The failing collection error, verbatim:
+
+    ImportError while importing test module 'C:\temp\standars\hayes-verify\tests\test_demo1a_platform_evidence_provider.py'.
+    tests\test_demo1a_platform_evidence_provider.py:31: in <module>
+        from hayes_verify import demo1a_platform_evidence_provider as provider
+    E   ImportError: cannot import name 'demo1a_platform_evidence_provider' from 'hayes_verify' (C:\temp\standars\hayes-verify\src\hayes_verify\__init__.py)
+
+The module was restored to its written content (no functional change from what Task 1 committed)
+and the same command re-run:
+
+    2 passed in 0.70s
+

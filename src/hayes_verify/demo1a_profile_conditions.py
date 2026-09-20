@@ -7,7 +7,10 @@ developer ruling):
   from DEMO-0's own pure `_evaluate_*` functions, imported unchanged and called over an
   already-read sources mapping (D23-06). Condition 2 comes only from the Phase 22 resolver record
   the caller supplies (D23-02); DEMO-0's own condition-2 function and its all-ten wrapper are never
-  called from here.
+  called from here. Condition 2 is derived from a resolver record only when that record's
+  applicability is a token the resolver itself declares and, on the resolved tokens, its reason is
+  one of the resolver's two resolving codes; anything else refuses rather than reading as the
+  authority-present claim DEMONSTRATED makes (CR-02).
 - One owner per non-DEMONSTRATED cell, from a closed three-member vocabulary (D23-05, D23-07).
 - Six pre-registered membership rules, each a mechanical predicate over one map row (D23-08). This
   module is committed before any real-data computation; which controls a rule admits at the pin is
@@ -142,6 +145,23 @@ KNOWN_NON_DEMONSTRATED_REASONS: Final[dict[str, frozenset[str]]] = {
 }
 
 
+# Condition 2's applicability vocabulary, taken from the Phase 22 resolver's own declarations and
+# never retyped here as literals, so the derivation and the resolver cannot drift apart (CR-02).
+# `_UNRESOLVED_APPLICABILITIES` is the complement of the two resolved tokens within the resolver's
+# declared vocabulary, so a token added there arrives in exactly one of the two sets.
+_RESOLVED_APPLICABILITIES: Final[frozenset[str]] = frozenset(
+    {resolution.APPLICABLE, resolution.NOT_APPLICABLE}
+)
+_UNRESOLVED_APPLICABILITIES: Final[frozenset[str]] = (
+    frozenset(resolution.EXPECTED_APPLICABILITY_VOCABULARY) - _RESOLVED_APPLICABILITIES
+)
+# The two reason codes a resolved applicability may carry: the resolver's own resolving codes,
+# which are exactly the two `KNOWN_NON_DEMONSTRATED_REASONS["2"]` removes above.
+_RESOLVING_REASON_CODES: Final[frozenset[str]] = frozenset(
+    {resolution.RESOLVED_APPLICABLE, resolution.RESOLVED_NOT_APPLICABLE}
+)
+
+
 def _reason_known(condition_key: str, reason: str) -> bool:
     """Whether `reason` is in the closed non-DEMONSTRATED set of `condition_key`."""
     return reason in KNOWN_NON_DEMONSTRATED_REASONS.get(condition_key, frozenset())
@@ -181,17 +201,49 @@ def _resolver_record_for(control_id: str, resolver_records: Iterable[Mapping]) -
     return matches[0]
 
 
+def _applicability_recognised(applicability: object) -> bool:
+    """Whether a resolver record's applicability is one of the tokens the Phase 22 resolver itself
+    declares in `EXPECTED_APPLICABILITY_VOCABULARY`. A module attribute, looked up through this
+    module's globals at call time, so rebinding it is observed
+    (`::test_the_condition_two_vocabulary_check_is_load_bearing`)."""
+    return applicability in resolution.EXPECTED_APPLICABILITY_VOCABULARY
+
+
 def _condition_two(record: Mapping) -> dict:
-    status = (
-        d0.NOT_DEMONSTRATED
-        if record["applicability"] == resolution.APPLICABILITY_UNRESOLVED
-        else d0.DEMONSTRATED
-    )
+    # Condition 2 DEMONSTRATED is the claim "applicability is resolved at the pin" -- an
+    # authority-present claim, and therefore the branch that must be hardest to reach. It is
+    # reached only by a token the resolver itself declares (`_applicability_recognised`) that is
+    # not an unresolved one, carrying one of the resolver's own two resolving reason codes.
+    # Everything else refuses instead of defaulting to authority present (CR-02): before this,
+    # the status was derived by negating a single token, so every value that was not
+    # `APPLICABILITY_UNRESOLVED` -- recognised or not -- read as authority present, and
+    # `owner_for` never checked the reason on that branch.
+    #
+    # The resolved branch is deliberately the complement of `_UNRESOLVED_APPLICABILITIES` within
+    # the declared vocabulary rather than a direct test of `_RESOLVED_APPLICABILITIES`, so that
+    # the vocabulary check is the only thing standing between an unrecognised token and the
+    # authority-present branch. That is what makes the check observable when it is removed.
+    applicability = record["applicability"]
+    control_id = record.get("control_id")
+    if not _applicability_recognised(applicability):
+        raise ProfileConditionError(
+            f"unknown resolver applicability {applicability!r} for {control_id!r}"
+        )
+    code = record["code"]
+    if applicability in _UNRESOLVED_APPLICABILITIES:
+        status = d0.NOT_DEMONSTRATED
+    else:
+        if code not in _RESOLVING_REASON_CODES:
+            raise ProfileConditionError(
+                f"resolved applicability {applicability!r} carries the non-resolving reason "
+                f"{code!r} for {control_id!r}"
+            )
+        status = d0.DEMONSTRATED
     evidence = [
         f"{citation['ems_commit']}:{citation['path']}:{citation['blob']}"
         for citation in record["applicability_rule_citations"]
     ]
-    return {"status": status, "reason_codes": [record["code"]], "evidence": evidence}
+    return {"status": status, "reason_codes": [code], "evidence": evidence}
 
 
 def _with_owner(condition_key: str, evaluated: Mapping) -> dict:

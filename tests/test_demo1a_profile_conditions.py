@@ -1196,3 +1196,127 @@ def test_every_declared_capability_control_names_a_gate_that_exists() -> None:
     for control, gate in gates:
         assert hasattr(conditions, control), control
         assert gate in test_names, (control, gate)
+
+
+# ---------------------------------------------------------------------------------------------
+# 23-10 Task 1 items: condition 2 refuses an unrecognised token and a non-resolving reason (CR-02)
+# ---------------------------------------------------------------------------------------------
+
+# The three spellings the orchestrator and the planner each reproduced reading DEMONSTRATED before
+# this fix: a token nobody declares, the empty string, and the unresolved token lower-cased. None
+# of them is in the resolver's own `EXPECTED_APPLICABILITY_VOCABULARY`.
+_UNRECOGNISED_APPLICABILITIES: Final[tuple[str, ...]] = (
+    "SOMETHING_ELSE_ENTIRELY",
+    "",
+    "applicability_unresolved",
+)
+
+# A reason code that is a real resolver code but not one of the two resolving ones.
+_NON_RESOLVING_CODE: Final[str] = resolution.EMS_CONTROL_ENTRY_ABSENT
+
+
+def test_an_unknown_resolver_applicability_token_raises_rather_than_reading_demonstrated() -> None:
+    """CR-02, T-23-86: condition 2 DEMONSTRATED is the authority-present claim 'applicability is
+    resolved at the pin'. An applicability value outside the resolver's own declared vocabulary
+    refuses, naming the token and the control id, instead of reading as authority present -- which
+    is what a control whose EMS entry is absent used to do, unowned and with no evidence.
+
+    The three recognised spellings are asserted unchanged in the same item, so the refusal is not
+    bought by breaking the resolving or the unresolved path.
+    """
+    for token in _UNRECOGNISED_APPLICABILITIES:
+        record = _resolver_record("EMS-CTRL-901", applicability=token, code=_NON_RESOLVING_CODE)
+        with pytest.raises(conditions.ProfileConditionError) as caught:
+            conditions._condition_two(record)
+        message = str(caught.value)
+        assert repr(token) in message, token
+        assert "EMS-CTRL-901" in message, token
+
+    # The same refusal on the public surface `condition_map_from_sources`, which is documented as
+    # taking caller-supplied resolver records and is the reachable path of CR-02.
+    rows = (("EMS-CTRL-902", "Repository evidence", "Repository evidence"),)
+    with pytest.raises(conditions.ProfileConditionError):
+        conditions.condition_map_from_sources(
+            control_ids=("EMS-CTRL-902",),
+            sources=_synthetic_sources(rows),
+            resolver_records=(
+                _resolver_record(
+                    "EMS-CTRL-902",
+                    applicability="SOMETHING_ELSE_ENTIRELY",
+                    code=_NON_RESOLVING_CODE,
+                ),
+            ),
+        )
+
+    # Unchanged: each resolved token with its own resolving code still reads DEMONSTRATED with
+    # that reason and its citations, and the unresolved token still reads NOT_DEMONSTRATED.
+    for token, code in (
+        (resolution.APPLICABLE, resolution.RESOLVED_APPLICABLE),
+        (resolution.NOT_APPLICABLE, resolution.RESOLVED_NOT_APPLICABLE),
+    ):
+        cell = conditions._condition_two(
+            _resolver_record("EMS-CTRL-901", applicability=token, code=code)
+        )
+        assert cell["status"] == d0.DEMONSTRATED, token
+        assert cell["reason_codes"] == [code], token
+        assert cell["evidence"] == [
+            f"{_SYNTHETIC_EMS_COMMIT}:{_ARCHIVE_PATH}:{_SYNTHETIC_BLOB}"
+        ], token
+
+    unresolved = conditions._condition_two(_unresolved_record("EMS-CTRL-901"))
+    assert unresolved["status"] == d0.NOT_DEMONSTRATED
+    assert unresolved["reason_codes"] == [resolution.EMS_NOT_APPLICABLE_RULE_ABSENT]
+
+
+def test_a_resolved_applicability_with_a_non_resolving_reason_raises() -> None:
+    """CR-02 (the planner's increment on the review), T-23-87: `owner_for` validates the reason
+    only on the non-DEMONSTRATED branch, so before this fix a **recognised** resolved token paired
+    with a reason code saying the EMS entry is absent read DEMONSTRATED with the reason never
+    checked. Both resolved tokens now refuse, naming the token and the code.
+    """
+    for token in (resolution.APPLICABLE, resolution.NOT_APPLICABLE):
+        for code in (_NON_RESOLVING_CODE, resolution.EMS_NOT_APPLICABLE_RULE_ABSENT):
+            record = _resolver_record("EMS-CTRL-901", applicability=token, code=code)
+            with pytest.raises(conditions.ProfileConditionError) as caught:
+                conditions._condition_two(record)
+            message = str(caught.value)
+            assert repr(token) in message, (token, code)
+            assert repr(code) in message, (token, code)
+
+    # The closed reason set on the unresolved branch is unchanged: a resolving code there still
+    # raises through `owner_for`, which is the symmetric refusal that already worked.
+    with pytest.raises(conditions.ProfileConditionError):
+        conditions._with_owner(
+            "2",
+            conditions._condition_two(
+                _resolver_record(
+                    "EMS-CTRL-901",
+                    applicability=resolution.APPLICABILITY_UNRESOLVED,
+                    code=resolution.RESOLVED_APPLICABLE,
+                )
+            ),
+        )
+
+
+def test_the_condition_two_vocabulary_check_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Override 30, T-23-88: the real module refuses `SOMETHING_ELSE_ENTIRELY`; with the module's
+    own recognition predicate rebound to accept everything, the same record reads DEMONSTRATED
+    again -- the exact cell `23-REVIEW.md` reproduced. The record carries a resolving code, so the
+    only thing between it and the authority-present branch is the vocabulary check.
+    """
+    record = _resolver_record(
+        "EMS-CTRL-901",
+        applicability="SOMETHING_ELSE_ENTIRELY",
+        code=resolution.RESOLVED_APPLICABLE,
+    )
+    with pytest.raises(conditions.ProfileConditionError):
+        conditions._condition_two(record)
+
+    monkeypatch.setattr(
+        conditions, "_applicability_recognised", lambda applicability: True, raising=True
+    )
+    neutralised = conditions._condition_two(record)
+    assert neutralised["status"] == d0.DEMONSTRATED
+    assert conditions._with_owner("2", neutralised)["owner"] is None

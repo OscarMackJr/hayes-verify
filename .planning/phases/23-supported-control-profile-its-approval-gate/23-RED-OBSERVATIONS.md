@@ -1110,3 +1110,91 @@ constants. A declared constant with no leg that fires it is the shape CLAUDE.md 
 models forbids, so all five are planted, each asserting an exact one-element problem list. This
 adds legs inside one existing test function; it adds no test item and changes no pre-registered
 count.
+
+## 23-10 Task 1 -- condition 2 refuses an unrecognised token
+
+**Date:** 2026-09-20. **Plan:** 23-10, gap closure for `23-REVIEW.md` CR-02. **HEAD at the run:**
+`23acbdaa4f` (plan 23-09's last commit).
+
+`_condition_two` derived its status by negating a single token, so every applicability value that
+was not `APPLICABILITY_UNRESOLVED` -- recognised or not -- read as `DEMONSTRATED`, the
+authority-present claim, and `owner_for` returns before its reason closure on that branch, so the
+reason was never checked there either. Measured independently by the orchestrator at
+`23acbdaa4f` and by the planner at `59d381ec42`, calling the module's own function over a record
+carrying `EMS_CONTROL_ENTRY_ABSENT`: `SOMETHING_ELSE_ENTIRELY`, the empty string,
+`applicability_unresolved`, `APPLICABLE` and `NOT_APPLICABLE` all returned `DEMONSTRATED`, and
+only `APPLICABILITY_UNRESOLVED` returned `NOT_DEMONSTRATED`.
+
+Three items were appended to `tests/test_demo1a_profile_conditions.py`:
+`::test_an_unknown_resolver_applicability_token_raises_rather_than_reading_demonstrated`,
+`::test_a_resolved_applicability_with_a_non_resolving_reason_raises` and
+`::test_the_condition_two_vocabulary_check_is_load_bearing`. All three are synthetic and reach the
+module through the module object.
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock tests/test_demo1a_profile_conditions.py
+
+The runner's own summary line:
+
+    3 failed, 35 passed in 28.95s
+
+Thirty-eight collected, which is what the plan pre-registered. All three fail inside a test body,
+so these are failures and not collection errors.
+
+### The failing assertion, verbatim
+
+    def test_an_unknown_resolver_applicability_token_raises_rather_than_reading_demonstrated() -> None:
+    ...
+        for token in _UNRECOGNISED_APPLICABILITIES:
+            record = _resolver_record("EMS-CTRL-901", applicability=token, code=_NON_RESOLVING_CODE)
+    >       with pytest.raises(conditions.ProfileConditionError) as caught:
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    E       Failed: DID NOT RAISE <class 'hayes_verify.demo1a_profile_conditions.ProfileConditionError'>
+
+    tests\test_demo1a_profile_conditions.py:1229: Failed
+
+### Scratch plugins (override 30)
+
+Both were run, each selecting only the leg with
+`-k test_the_condition_two_vocabulary_check_is_load_bearing`, loaded with `PYTHONPATH="$S"`, after
+the fix was in place. The leg failed under each.
+
+One: the entry point the leg exercises, rebound to an input-ignoring function returning the answer
+the real module gives for the leg's first observation -- a refusal.
+
+    PYTHONPATH="$S" ./.venv/Scripts/python.exe -m pytest -q -s -p tests.aa4_suite_netblock -p p2310_t1_entry -k test_the_condition_two_vocabulary_check_is_load_bearing tests/test_demo1a_profile_conditions.py
+
+    [p23-10] installed an input-ignoring _condition_two that always refuses
+    1 failed, 37 deselected in 0.11s
+
+It fails inside the plugin's own raiser, at the leg's second observation:
+
+    C:\...\scratchpad\p2310_t1_entry.py:13: ProfileConditionError
+
+Two: the leg's predicate, rebound to its neutralised form for the whole process.
+
+    PYTHONPATH="$S" ./.venv/Scripts/python.exe -m pytest -q -s -p tests.aa4_suite_netblock -p p2310_t1_predicate -k test_the_condition_two_vocabulary_check_is_load_bearing tests/test_demo1a_profile_conditions.py
+
+    [p23-10] installed a neutralised _applicability_recognised that accepts everything
+    1 failed, 37 deselected in 0.23s
+
+It fails at the leg's first observation, which is the `pytest.raises` block:
+
+    tests\test_demo1a_profile_conditions.py:1314: Failed
+
+### Disclosed design choice
+
+The leg requires that, with the vocabulary predicate neutralised, an unrecognised token reads
+`DEMONSTRATED` again -- today's behaviour. That holds only if the resolved branch is the
+*complement* of the unresolved token within the declared vocabulary rather than a direct test of
+`_RESOLVED_APPLICABILITIES`; with a direct membership test, a neutralised vocabulary check would
+send an unrecognised token to `NOT_DEMONSTRATED` and the leg would observe nothing. Both frozensets
+are declared as the plan requires and both are used: `_UNRESOLVED_APPLICABILITIES` is derived as
+`frozenset(EXPECTED_APPLICABILITY_VOCABULARY) - _RESOLVED_APPLICABILITIES`, so nothing is retyped
+and a token added to the resolver's vocabulary lands in exactly one of the two sets. The reason is
+recorded in a comment beside `_condition_two`.
+
+The leg's record deliberately carries `RESOLVED_APPLICABLE` rather than `EMS_CONTROL_ENTRY_ABSENT`,
+so the vocabulary check is the only gate between it and the authority-present branch and the leg
+isolates that one check.

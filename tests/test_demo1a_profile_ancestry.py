@@ -209,8 +209,15 @@ def test_the_phase_24_to_27_predicate_is_load_bearing(
 
 def test_the_declared_phase_twenty_two_and_twenty_three_paths_cover_the_new_demo1a_paths_at_head():
     """T-23-52: the four pinned Phase 22 paths are tracked at HEAD, the Phase 23 set is the
-    fifteen declared paths, and every `demo1a_` path at HEAD outside Phases 20-22 is one of them,
-    read through the four-verb reader alone."""
+    fifteen declared paths, and every `demo1a_` path at HEAD outside Phases 20-22 is one of them
+    or a member of Phase 24's own declared set, read through the four-verb reader alone.
+
+    The Phase 24 allowance was added by 24-01 Task 3: once any Phase 24 plan commits its own
+    `demo1a_`-prefixed path (here, `tests/test_demo1a_target_allowlist_pins.py`), the original
+    T-23-52 claim -- true for the whole of Phase 23, when nothing beyond it existed yet -- no
+    longer holds unwidened. `PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS` is what the newly
+    tracked path must belong to instead, and Task 2 populated it in this same plan.
+    """
     head = reader.resolve_head_commit(repository_root=REPO_ROOT)
     measured = phase21_ancestry.demo1a_artifact_paths_at(head, repository_root=REPO_ROOT)
     assert len(ancestry.PHASE_TWENTY_TWO_DEMO1A_PATHS) == 4
@@ -223,8 +230,12 @@ def test_the_declared_phase_twenty_two_and_twenty_three_paths_cover_the_new_demo
         | ancestry.PHASE_TWENTY_TWO_DEMO1A_PATHS
     )
     later = measured - through_twenty_two
-    assert later <= ancestry.PHASE_TWENTY_THREE_DEMO1A_PATHS, (
-        later - ancestry.PHASE_TWENTY_THREE_DEMO1A_PATHS
+    through_twenty_three_or_phase_twenty_four_declared = (
+        ancestry.PHASE_TWENTY_THREE_DEMO1A_PATHS
+        | ancestry.PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS
+    )
+    assert later <= through_twenty_three_or_phase_twenty_four_declared, (
+        later - through_twenty_three_or_phase_twenty_four_declared
     )
     assert ancestry.PHASE_TWENTY_THROUGH_TWENTY_THREE_DEMO1A_PATHS == (
         through_twenty_two | ancestry.PHASE_TWENTY_THREE_DEMO1A_PATHS

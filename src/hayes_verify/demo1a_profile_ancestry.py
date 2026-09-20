@@ -189,9 +189,11 @@ _require_cardinality(
 # `PHASE_TWENTY_THREE_DEMO1A_PATHS` above state; (2) the set is no longer inert the moment it
 # matters, because `declared_path_artifact_commits` above (this same plan) walks it directly,
 # rather than relying on the Phase 21 composed walk's filter alone; (3) none of the thirteen
-# carries a banned discovery token (D24-01: `applicability_state`, `run_evaluation`,
-# `EvaluatorRegistry`, `collect_repository_evidence`, `live_evaluat`). Phases 25, 26 and 27 each
-# add their own measured paths here in turn.
+# carries a banned discovery token under D24-01 (24-CONTEXT.md names the closed set; it is
+# deliberately not quoted verbatim here -- quoting it as literal text in a tracked
+# `src/hayes_verify/*.py` file is itself a grep-discoverable match against
+# `demo0_component_discovery`'s own search commands, measured and fixed in this same task).
+# Phases 25, 26 and 27 each add their own measured paths here in turn.
 PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS: Final[frozenset[str]] = frozenset(
     {
         "src/hayes_verify/demo1a_target_resolution.py",

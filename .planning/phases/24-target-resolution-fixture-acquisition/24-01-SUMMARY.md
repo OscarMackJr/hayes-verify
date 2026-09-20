@@ -212,3 +212,16 @@ None - no external service configuration required.
 ---
 *Phase: 24-target-resolution-fixture-acquisition*
 *Completed: 2026-09-20*
+
+## Self-Check: PASSED
+
+All claimed files found on disk; all four claimed commit hashes found in `git log --oneline --all`.
+
+- FOUND: `src/hayes_verify/demo1a_profile_ancestry.py`
+- FOUND: `tests/test_demo1a_profile_ancestry.py`
+- FOUND: `tests/test_demo1a_target_allowlist_pins.py`
+- FOUND: `.planning/phases/24-target-resolution-fixture-acquisition/24-RED-OBSERVATIONS.md`
+- FOUND: `578bed93d5`
+- FOUND: `a485bfc019`
+- FOUND: `d6045ea8a6`
+- FOUND: `df26da1d93`

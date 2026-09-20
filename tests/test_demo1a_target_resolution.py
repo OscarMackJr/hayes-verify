@@ -25,6 +25,7 @@ from test_demo1a_readonly_proof import _throwaway_git
 
 from hayes_verify import demo1a_contracts as contracts
 from hayes_verify import demo1a_git_reader as reader
+from hayes_verify import demo1a_target_resolution as t
 
 REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
 
@@ -170,3 +171,25 @@ def test_the_recipe_rebuilds_a_throwaway_repository_with_a_resolvable_identity_r
     assert other_shas[0] != shas[0], (
         "the two fixture repositories must have differing root commits"
     )
+
+
+# ---------------------------------------------------------------------------------------------
+# Task 2: the declared refusal codes are derived from the enforced chain
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_declared_refusal_codes_are_derived_from_the_enforced_chain() -> None:
+    assert t.TARGET_RESOLUTION_REFUSAL_CODES == tuple(
+        code for code, _predicate in t._TARGET_CHECKS
+    )
+    assert t.TARGET_RESOLUTION_REFUSAL_CODES == (
+        "TARGET_SHA_TOO_SHORT",
+        "TARGET_REPOSITORY_NOT_REGISTERED",
+        "TARGET_REPOSITORY_SUBSTITUTED",
+        "TARGET_OBJECT_MISSING",
+        "TARGET_REF_MOVED",
+    )
+    assert len(set(t.TARGET_RESOLUTION_REFUSAL_CODES)) == 5
+    for code, predicate_name in t._TARGET_CHECKS:
+        assert getattr(t, code) == code
+        assert callable(getattr(t, predicate_name))

@@ -296,3 +296,31 @@ After the recipe document was restored to its committed position, the same comma
 
     2 passed in 1.35s
 
+## 24-03 Task 2 -- the target resolver module and its five-code chain
+
+Date: 2026-09-20. Executor: gsd-executor for plan 24-03, HEAD `4448044371` before the task.
+
+`test_the_declared_refusal_codes_are_derived_from_the_enforced_chain` was added to
+`tests/test_demo1a_target_resolution.py` together with the module import
+`from hayes_verify import demo1a_target_resolution as t`, before
+`src/hayes_verify/demo1a_target_resolution.py` existed.
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_target_resolution.py
+
+The runner's own summary line (module absent):
+
+    1 error in 0.38s
+
+The failing collection error, verbatim:
+
+    >   from hayes_verify import demo1a_target_resolution as t
+    E   ImportError: cannot import name 'demo1a_target_resolution' from 'hayes_verify'
+
+After `src/hayes_verify/demo1a_target_resolution.py` was written with the five-code
+`_TARGET_CHECKS` chain, the same command read:
+
+    3 passed in 1.14s
+

@@ -179,6 +179,47 @@ quoted. They are locked: downstream agents implement them and do not re-ask them
   plan may treat the four out-of-scope controls as a refusal path. A later phase that needs them
   must obtain a fresh developer ruling — this one closes only what it names.
 
+### TARGET-02's "own verb allowlist" — the reuse reading
+
+**D24-07. Developer-ruled 2026-09-20**, during `/gsd-plan-phase 24` plan verification, in answer to
+an orchestrator question. Selection verbatim: **"Confirm the reuse reading"**.
+
+TARGET-02's literal text reads "The resolver uses its own verb allowlist." That sentence is
+**satisfied by reuse, not by a new declaration**. The target resolver declares no
+`ALLOWED_GIT_VERBS` of its own and reaches `subprocess` only through
+`demo1a_git_reader`'s existing four-verb allowlist.
+
+This closes **Assumption A1** of `24-RESEARCH.md`, which flagged the ambiguity and correctly
+declined to settle it — the alternative reading (a genuinely new, separate allowlist module) is
+now ruled out. Plans 24-01, 24-03 and 24-05 already implement this reading and need no change; they
+test it in both directions (no `ALLOWED_GIT_VERBS` declared in the resolver; subprocess reached
+only through the sanctioned reader; exactly the claimed verb subset reached).
+
+**Binding on every plan in this phase.** No plan may introduce a fifth git-verb allowlist. Note
+that `REQUIREMENTS.md`'s TARGET-02 wording still reads as though a new allowlist were required —
+see D24-08; the ruling above governs, not the unamended text.
+
+### REQUIREMENTS.md wording drift is accepted, not repaired
+
+**D24-08. Developer-ruled 2026-09-20**, same exchange. Selection verbatim:
+**"Leave it, record the drift"**.
+
+`REQUIREMENTS.md`'s ACQUIRE-01 bullet still carries its pre-D24-06 wording ("for exactly the
+evidence-source classes the approved profile names"), reading as though all six of the approved
+profile's evidence classes were in scope. `ROADMAP.md`'s Phase 24 criterion 3 was updated when
+D24-06 was ruled; the `REQUIREMENTS.md` bullet was not.
+
+**Disposition: accept the drift; do not edit `REQUIREMENTS.md` in this phase.** That file is in
+every verification report's covered-file set, and editing it has previously staled two prior
+phases' verification digests simultaneously. The cost of the repair exceeds the cost of the drift,
+because no plan depends on the stale wording: every Phase 24 plan implements D24-06's two-class
+scope, proven in both directions by 24-07 Task 2.
+
+The same applies to TARGET-02's wording under D24-07.
+
+**For whoever runs the next milestone-level documentation pass:** ACQUIRE-01 should be reworded to
+match ROADMAP criterion 3, and TARGET-02 to match D24-07. Both are deferred, not forgotten.
+
 ### Claude's Discretion
 
 Module decomposition beyond the two names fixed in D24-01, the internal shape of the provider seam,

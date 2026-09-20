@@ -620,11 +620,11 @@ tests) but are explicitly **not** to be imported by Phase 24 (D24-02) — read a
 
 **If this table is empty:** not applicable — see rows above.
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Do the four EMS-CTRL-030/052/062/075 controls (evidence classes `EMS_SERVICE_EVIDENCE`,
    `EMS_ORGANIZATIONAL_EVIDENCE`, `EMS_APPLICATION_EVIDENCE`, `EMS_EMS_EVIDENCE`) need an
-   acquisition path Phase 24 builds, or are they structurally out of scope?**
+   acquisition path Phase 24 builds, or are they out of scope?** — **RESOLVED by D24-06:** out of scope.
    - What we know: the approved profile (R1, developer-ruled 2026-09-19 at the Phase 23 checkpoint,
      `23-CHECKPOINT-PROFILE-REVIEW.md`, item M2: "R1: 21 controls") includes these four controls
      with these four classes (measured this session, `docs/demo1a/DEMO_1A_APPROVED_SUPPORTED_
@@ -647,7 +647,7 @@ tests) but are explicitly **not** to be imported by Phase 24 (D24-02) — read a
      narrowing where Phase 25 will need to find it.
 
 2. **What concretely constitutes "the fixture repository's declared identity" that a "moved ref" or
-   "substituted repository" can diverge from?**
+   "substituted repository" can diverge from?** — **RESOLVED by plan 24-03 Task 1** (fixture registry).
    - What we know: `schemas/demo1a_target_contract.schema.json` carries exactly
      `repository.repository_name` (a slug-pattern string) and `repository.commit_sha` (40-hex) —
      no ref field anywhere. `demo1a_git_reader.resolve_ref` exists and is refs/-namespace-confined.
@@ -665,7 +665,7 @@ tests) but are explicitly **not** to be imported by Phase 24 (D24-02) — read a
 
 3. **Can a real nested `.git` directory be committed under `tests/fixtures/demo1a/` for the
    golden/positive-path case, or must fixture repositories always be built at test time under
-   `tmp_path`?**
+   `tmp_path`?** — **RESOLVED by plan 24-03 Task 1:** always `tmp_path`, from a data-only recipe.
    - What we know: every existing "build a git repo" precedent in this tree
      (`_init_throwaway`/`_throwaway_git`) is test-time-only, under `tmp_path`, never committed. No
      nested `.git` directory exists anywhere in this repository today (not verified exhaustively

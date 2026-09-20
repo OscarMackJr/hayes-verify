@@ -1,10 +1,11 @@
 ---
 phase: 24
 slug: target-resolution-fixture-acquisition
-status: draft
-nyquist_compliant: false
+status: approved
+nyquist_compliant: true
 wave_0_complete: true
 created: 2026-09-20
+signed_off: 2026-09-20
 ---
 
 # Phase 24 — Validation Strategy
@@ -104,13 +105,38 @@ All other phase behaviors have automated verification.
 
 ## Validation Sign-Off
 
-- [ ] All tasks have an `<automated>` verify or a declared Wave 0 dependency
-- [ ] Sampling continuity: no 3 consecutive tasks without an automated verify
-- [ ] Wave 0 covers all MISSING references (N/A — no Wave 0 gaps)
-- [ ] No watch-mode flags
-- [ ] Every pytest command uses `./.venv/Scripts/python.exe`, never bare `python`
-- [ ] Every >60s pytest invocation is backgrounded
-- [ ] Feedback latency < 60s for per-task samples
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [x] All tasks have an `<automated>` verify or a declared Wave 0 dependency
+- [x] Sampling continuity: no 3 consecutive tasks without an automated verify
+- [x] Wave 0 covers all MISSING references (N/A — no Wave 0 gaps)
+- [x] No watch-mode flags
+- [x] Every pytest command uses `./.venv/Scripts/python.exe`, never bare `python`
+- [x] Every >60s pytest invocation is backgrounded
+- [x] Feedback latency < 60s for per-task samples
+- [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** approved 2026-09-20, by the orchestrator, against the eight plans as committed.
+
+### Derivation of this sign-off
+
+Each box was ticked from a measurement over the eight plan bodies (threat-model blocks excluded,
+since those legitimately *describe* forbidden commands as prohibitions), not from any agent's
+self-report:
+
+| Claim | Measured |
+|-------|----------|
+| Every task has `read_first`, `acceptance_criteria`, `verify` | 8 plans × 3 tasks = **24 tasks**; 24 `read_first`, 24 `acceptance_criteria`, 25 `verify` |
+| Automated verify coverage | **45 `<automated>` blocks** across 24 tasks — no task relies solely on a Wave 0 reference |
+| Interpreter binding | **130** occurrences of `./.venv/Scripts/python.exe`; **0** bare `python -m` invocations |
+| Watch mode | none (`--looponfail` / `-f` absent) |
+| Piped-tail exit-code judging | none — no `pytest … \| tail/head` anywhere |
+| `--basetemp` | never passed; all 8 textual hits are prohibitions instructing the executor not to pass it |
+| Destructive git / repo-wide ruff | never invoked; all 12 textual hits are prohibitions |
+
+**Concurrency precondition for the RED ledger.** The eight plans deliberately omit
+`24-RED-OBSERVATIONS.md` from every `files_modified` so wave-mates can each append a dated section
+without forcing a wave boundary. That is safe here, and the precondition was checked rather than
+assumed: `.planning/config.json` sets `workflow.use_worktrees: false`, and
+`get-shit-done/workflows/execute-phase.md:122` states that without worktrees all executor agents
+"execute sequentially on the main working tree instead of in parallel worktrees." Same-wave plans
+therefore cannot append concurrently. **If `use_worktrees` is ever set true for this phase, this
+sign-off must be revisited** — two simultaneous appends would then be a live lost-update surface.

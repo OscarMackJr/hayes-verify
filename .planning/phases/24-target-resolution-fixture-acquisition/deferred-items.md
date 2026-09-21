@@ -119,8 +119,10 @@ can reach the repository's own refs.
 
 ## 4. `parse_reflog_line` rejects valid git output (surfaced by item 3's incident)
 
-**Logged, not fixed** — it is a defect in `src/hayes_verify/demo1a_readonly_proof.py`, a Phase 20/21
-module outside Phase 24's `files_modified`. Fixing it needs its own plan, threat rows and tests.
+**Logged, not fixed when found** — it is a defect in `src/hayes_verify/demo1a_readonly_proof.py`, a
+Phase 20/21 module outside Phase 24's `files_modified`, so fixing it needed its own tests rather
+than a widened plan surface. **CLOSED 2026-09-21** by the scoped gap-closure fix recorded in
+§ Disposition below.
 
 **Symptom.** After item 3's incident the full `tests/test_demo1a_*.py` glob reads
 **12 failed, 1044 passed, 151 errors** (measured by plan 24-05's executor, backgrounded and alone,
@@ -169,7 +171,88 @@ string — so the fixture cannot drift from what git actually writes.
 
 **Do NOT "repair" the reflog to make these tests pass.** These tests read the reflog as tamper
 evidence; editing `.git/logs/` to satisfy them would destroy the record of item 3 and is precisely
-the failure mode the module exists to detect. The reflog is correct as it stands.
+the failure mode the module exists to detect. The reflog is correct as it stands. This prohibition
+stands after the disposition below: nothing in it touched `.git/logs/`, and nothing later should.
+
+### Disposition — CLOSED 2026-09-21
+
+**Authority.** A scoped, developer-authorised gap-closure fix, ruled 2026-09-21 through the
+orchestrator's own AskUserQuestion in the main session ("Fix item 4 first"), not relayed through a
+subagent and not a Phase 24 plan. There is no PLAN.md for it; the dispatch prompt was the
+specification. Applied at `84fe2c22cb`, two files, `197` insertions and `13` deletions:
+`src/hayes_verify/demo1a_readonly_proof.py` and `tests/test_demo1a_readonly_proof.py`.
+
+**What changed in the parser — one refusal narrowed, none removed, none added.**
+`parse_reflog_line`'s `if not tab` refusal is withdrawn: `str.partition` already yields `""` for an
+absent tab, and an empty message is git's own encoding of "no reason given". The three other
+refusals are byte-for-byte unchanged and each is now driven separately by a test — a header short
+of `_MINIMUM_HEAD_FIELDS`, an object name that is not 40 hex, and a trailing pair that is not an
+epoch and a timezone. No new refusal code was introduced, and the returned key set is still
+`{"old", "new", "timestamp", "message"}`, so T-20-30's guarantee that no reflog identity field can
+enter the record is untouched. The run-on line the withdrawn refusal used to catch
+(`... -0400 no tab here`) is still refused, now by the timestamp check, and a test pins that.
+
+**The named tests that enforce it**, all in `tests/test_demo1a_readonly_proof.py`:
+
+- `test_a_message_less_ref_update_writes_a_tab_less_line` — builds a throwaway repository under
+  `tmp_path`, makes a commit with plumbing, runs a ref update carrying no reason, reads the bytes
+  git wrote to `.git/logs/refs/heads/quiet`, asserts the line git produced has no tab, and asserts
+  the parser accepts it with an empty message and the `HEAD`-side key set. Built from real git
+  output rather than a typed string, which is the remedy this item recommended: a hand-assembled
+  fixture is what let the parser's fixtures drift from git's behaviour for two phases.
+- `test_a_ref_update_with_a_reason_writes_the_tab` — the contrast, same throwaway shape: with a
+  reason, git writes exactly one tab and the message round-trips.
+- `test_a_malformed_reflog_line_is_refused` — the leg, extended in place (its name is cited in
+  `20-03-PLAN.md:249`, so it was not renamed). Six cases, one per surviving refusal plus the
+  run-on line.
+- `test_the_throwaway_helper_rebuilds_its_environment` — item 3's hazard, which the two tests above
+  would otherwise have recreated, since `update-ref` is the verb in item 3's own story.
+  `_throwaway_git` now rebuilds its child environment from
+  `demo1a_git_reader.ALLOWED_GIT_ENV_NAMES` rather than inheriting the ambient one, and asserts
+  before `subprocess.run` that no `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE` or `GIT_COMMON_DIR`
+  survives. The test plants all three of the first into the environment — pointing inside
+  `tmp_path`, so a regression would land on a decoy and be reported, never on this repository —
+  and proves the write still reached the throwaway and the decoy was never created. **This does
+  not close item 3:** `_git_text` in the same file still inherits its environment, and item 3's
+  recommended remedy asks for every throwaway helper, not one. Item 3 remains open.
+
+**RED evidence, measured rather than asserted.** The line git actually wrote in a throwaway
+repository on git version `2.54.0.windows.1` —
+`0000...0000 c809a9069a Throwaway Author <throwaway@example.invalid> 1789993430 -0400`, no tab —
+is refused as `REFLOG_LINE_MALFORMED: no tab separator` by the parser blob as committed at
+`01f362c01a`, loaded from that blob rather than from the working copy, and parsed to
+`{"message": ""}` by the fixed one. The new fixture is therefore capable of failing and is not a
+restatement of the fix.
+
+**Blast radius, before and after.** Before, at `01f362c01a`: the full `tests/test_demo1a_*.py` glob
+read **12 failed, 1101 passed, 151 errors in 1302.89s**, every failure and error raising this same
+refusal, and all 163 of them confined to the seven files named above. After, each file run alone in
+its own process, one process at a time, reading each run's own summary line rather than a piped
+exit code:
+
+| File | After |
+| --- | --- |
+| `test_demo1a_readonly_proof.py` | 32 passed in 25.11s |
+| `test_demo1a_reconciliation.py` | 127 passed in 216.25s |
+| `test_demo1a_adoption_manifest.py` | 35 passed in 49.10s |
+| `test_demo1a_capability_figures.py` | 24 passed in 32.63s |
+| `test_demo1a_demo0_byte_unchanged.py` | 55 passed in 36.03s |
+| `test_demo1a_reconciliation_mutation_kills.py` | 20 passed in 325.45s |
+| `test_demo1a_reconciliation_markdown.py` | 8 passed in 71.15s |
+
+301 passed, 0 failed, 0 errors across the seven. The 163 failures and errors go to zero.
+
+The whole `tests/test_demo1a_*.py` glob was then run once more, alone and backgrounded, against the
+committed fix: **1267 passed in 4041.67s (1:07:21)**, zero failed and zero errors, pytest's own
+summary line read from an unpiped run rather than from a piped exit code. The arithmetic closes
+exactly: the before figure's `12 + 1101 + 151 = 1264` collected tests plus the three tests this fix
+adds is `1267`, so nothing was skipped, deselected or lost from collection to reach the green.
+
+**What the fix did not touch.** `.git/logs/` was never opened for writing, never pruned and never
+expired; the repository still carries exactly **4** tab-less lines among **3646** reflog lines, the
+same four this item attributes above, with none added. No ref of this repository was mutated: every
+`update-ref` ran inside a throwaway repository under `tmp_path`. `refs/heads/main` is still
+`c10105fd7f`. `STATE.md`, `ROADMAP.md` and `REQUIREMENTS.md` are byte-unchanged.
 
 ## 5. The line-length gate's carve-out drift is partly plan 24-07's own, not only `demo1a_reconciliation.py`'s
 

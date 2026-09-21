@@ -14,7 +14,8 @@ blockers: 0
 status_after_remediation: verified
 unregistered_flags: 3
 asvs_level: not declared for this phase
-status: open_threats
+status: verified
+status_at_audit: open_threats
 ---
 
 # Phase 24 — security audit of the threat register

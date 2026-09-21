@@ -85,11 +85,16 @@ _SYNTHETIC_IDENTITY: Final[str] = "Synthetic Reflog <synthetic@example.invalid>"
 
 def _git_text(args: list[str]) -> str:
     """Read-only git run from test code against this repository, so the cross-checks below are an
-    independent measurement rather than a restatement of the module under test."""
+    independent measurement rather than a restatement of the module under test.
+
+    The environment is rebuilt by `_allowlisted_git_env` for the same reason `_throwaway_git`'s is:
+    `GIT_DIR` outranks `-C`, so an ambient one would point this measurement at another repository.
+    `test_the_repository_read_helper_ignores_a_planted_git_dir` is the proof."""
     completed = subprocess.run(
         ["git", "--no-optional-locks", "-C", str(REPO_ROOT), *args],
         capture_output=True,
         check=True,
+        env=_allowlisted_git_env(),
     )
     return completed.stdout.decode("utf-8", errors="replace").strip()
 
@@ -477,6 +482,27 @@ def test_the_throwaway_helper_rebuilds_its_environment(tmp_path, monkeypatch) ->
 
     assert _throwaway_git(repo, "rev-parse", "refs/heads/planted", tmp_path=tmp_path) == commit
     assert not decoy.exists(), f"a planted GIT_DIR redirected the write to {decoy}"
+
+
+def test_the_repository_read_helper_ignores_a_planted_git_dir(tmp_path, monkeypatch) -> None:
+    """`_git_text` is the independent measurement every cross-check here leans on, and `GIT_DIR`
+    outranks its `-C` exactly as it outranks `_throwaway_git`'s. An ambient one would make those
+    cross-checks read the repository it names instead of this one -- silently, and read-only, so
+    nothing would fail.
+
+    The planted `GIT_DIR` names a real throwaway repository under `tmp_path`, so a regression reads
+    that repository's git directory rather than erroring. The verb is `rev-parse`, a read, so the
+    plant cannot write to either repository.
+    """
+    expected = Path(_git_text(["rev-parse", "--absolute-git-dir"])).resolve()
+    repo, _commit = _throwaway_repository_with_one_commit(tmp_path, "git-dir-decoy")
+    decoy = (repo / ".git").resolve()
+    monkeypatch.setenv("GIT_DIR", str(decoy))
+
+    observed = Path(_git_text(["rev-parse", "--absolute-git-dir"])).resolve()
+
+    assert observed != decoy, f"a planted GIT_DIR redirected _git_text to {decoy}"
+    assert observed == expected
 
 
 def test_a_malformed_reflog_line_is_refused() -> None:

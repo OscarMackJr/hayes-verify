@@ -231,26 +231,109 @@ answer.
 
 ### Target Resolution
 
-- [ ] **TARGET-01**: A read-only target resolver verifies at read time that a fixture repository's declared
+- [x] **TARGET-01**: A read-only target resolver verifies at read time that a fixture repository's declared
       identity resolves to exactly the contracted SHA. A moved ref, short SHA, substituted repository or missing
       object is a governed stop.
-- [ ] **TARGET-02**: The resolver uses its own verb allowlist. A named check proves the three existing pinned
+      *Met 2026-09-21 (Phase 24). Derivation: `src/hayes_verify/demo1a_target_resolution.py` carries a
+      five-code first-match chain whose declared tuple is derived from the enforced order by comprehension,
+      so the two cannot drift (IN-01). Each of the four named failure modes has its own code and its own
+      driving test in `tests/test_demo1a_target_resolution.py` —
+      `test_a_moved_identity_ref_is_refused`, `test_a_short_commit_sha_is_refused_before_any_git_call`,
+      `test_a_substituted_repository_is_refused`, `test_a_missing_object_is_refused` — plus
+      `test_an_unregistered_repository_name_is_refused` for the disclosed fifth code
+      `TARGET_REPOSITORY_NOT_REGISTERED` (a planner decision, labelled as such in the module docstring, not a
+      developer ruling). `test_each_declared_code_is_individually_reachable` proves per-code reachability and
+      five `test_the_*_refusal_is_load_bearing` legs fire when their control is removed. The registry pins the
+      identity ref, which is what makes `TARGET_REF_MOVED` a real condition with a real driver rather than the
+      unreachable code 24-RESEARCH.md § Pitfall 1 predicted. All named checks resolved to real top-level `def`s
+      by the orchestrator before this tick.*
+- [x] **TARGET-02**: The resolver uses its own verb allowlist. A named check proves the three existing pinned
       allowlists (`aa4_git_object_provider.py`, `stream_git_object_provider.py`, `demo0_git_reader.py`) are
       byte-unchanged.
+      *Met 2026-09-21 (Phase 24), under D24-07. Derivation, second half first: the byte-unchanged claim is
+      closed by `test_the_three_pinned_allowlists_are_byte_unchanged` in
+      `tests/test_demo1a_target_allowlist_pins.py`, pinned to revision `b2abf6084a`, with
+      `test_the_byte_unchanged_pin_fires_on_a_planted_revision` as its leg and
+      `test_the_pin_revision_is_an_ancestor_of_head` guarding the pin itself; `git diff --quiet b2abf6084a --`
+      over the three paths exits 0, re-run by the orchestrator. FIRST HALF, READ UNDER ITS RULING: the bullet's
+      wording "uses its own verb allowlist" predates D24-07, which ruled the opposite — the resolver declares NO
+      allowlist of its own and reaches subprocess only through the four-verb reader, reusing that boundary
+      instead of widening the surface. D24-08 ruled this wording drift accepted and NOT to be repaired
+      ("Leave it, record the drift"), so the bullet is unedited. What is enforced is the ruled behaviour:
+      `test_the_target_resolver_declares_no_verb_allowlist_of_its_own` (AST scan) and
+      `test_the_target_resolver_reaches_subprocess_only_through_the_four_verb_reader`, each with a firing leg.
+      This tick records the requirement as met AS RULED, not as originally worded.*
 
 ### Fixture Acquisition
 
-- [ ] **ACQUIRE-01**: Repository evidence is acquired read-only from fixture repositories at the contracted SHA,
+- [x] **ACQUIRE-01**: Repository evidence is acquired read-only from fixture repositories at the contracted SHA,
       for exactly the evidence-source classes the approved profile names.
-- [ ] **ACQUIRE-02**: Platform evidence comes only from authored, recorded fixture responses, behind a
+      *Met 2026-09-21 (Phase 24), under D24-06. Derivation: `demo1a_repository_evidence_provider.py` reads via
+      `walk_blobs`/`read_blob_bytes`, neither of which touches the working tree.
+      `test_the_provider_reads_the_contracted_commit_and_not_the_working_tree` proves the distinction rather
+      than assuming it — a fixture repository's working tree is made to disagree with its committed content and
+      the record still carries the committed digest. `test_the_seam_returns_one_record_per_declared_evidence_path`
+      and `test_the_acquisition_writes_nothing_to_the_fixture_repository` carry the read-only half.
+      SCOPE, AS RULED: the bullet's "exactly the evidence-source classes the approved profile names" predates
+      D24-06, which bounded acquisition to TWO of the profile's six classes — 15 `EMS_REPOSITORY_EVIDENCE` and
+      2 `EMS_PLATFORM_EVIDENCE`. The other four controls (EMS-CTRL-030/052/062/075) resolve UNSUPPORTED through
+      the existing authority-absent fallback with no acquisition attempted and no refusal code. D24-08 ruled
+      this wording drift accepted and not to be repaired, so the bullet is unedited; the ruled scope is proven
+      in both directions by `test_the_four_other_class_controls_have_no_acquisition_attempted` and
+      `test_the_composed_acquisition_returns_every_fixture_marked_record`. Gap closure at `0f50e367a1` added
+      `EVIDENCE_RECORD_CLASS_OUT_OF_SCOPE`, so the boundary is now enforced by the orchestrator rather than
+      resting on provider good behaviour.*
+- [x] **ACQUIRE-02**: Platform evidence comes only from authored, recorded fixture responses, behind a
       transport-agnostic provider seam that a live implementation can later satisfy without changing
       orchestration or evaluators. An import-closure check and the network block prove no network call is
       possible.
-- [ ] **ACQUIRE-03**: Every evidence record carries provenance (source, method, time, digest) with the fixture
+      *Met 2026-09-21 (Phase 24), under D24-02/D24-03. Derivation: `demo1a_platform_evidence_provider.py` is a
+      new `demo1a_`-namespace seam (never importing `aa4_fixture_evidence_provider.py`), serving exactly the
+      approved profile's two `EMS_PLATFORM_EVIDENCE` controls from two authored fixtures under
+      `tests/fixtures/demo1a/platform/`. `test_the_platform_provider_import_closure_carries_no_network_capable_import`
+      and `test_the_network_block_is_installed_in_this_run` are the two named proofs, with
+      `test_the_import_closure_check_fires_on_a_planted_network_import` as the closure leg and
+      `test_the_platform_provider_acquires_under_the_network_block` exercising acquisition under the block.
+      RECORDED HONESTLY, because the requirement's wording invites the opposite reading: the two proofs cover
+      DIFFERENT channels and neither substitutes for the other — the import closure does not see an injected
+      `Path`-typed seam holding filesystem capability, and the socket block does not see a subprocess channel.
+      The joint claim is now enforced, not merely stated: T-24-55 was found OPEN by the security audit because
+      the ban on overclaiming wording had no gate, and it is closed at `b7e823a1e1` by
+      `test_both_platform_no_network_proofs_state_a_joint_claim_and_name_their_gaps` with a planted-overclaim
+      leg.*
+- [x] **ACQUIRE-03**: Every evidence record carries provenance (source, method, time, digest) with the fixture
       source marker. Digests are recomputed rather than trusted, and a package containing unmarked evidence is
       refused.
-- [ ] **ACQUIRE-04**: Recorded fixtures contain no credential or token material. A named test proves the
+      *Met 2026-09-21 (Phase 24). Derivation, both halves. PROVENANCE:
+      `test_the_record_digest_is_recomputed_from_the_blob_bytes` proves the digest is recomputed and
+      `test_the_declared_digest_field_is_never_read` proves the declared one is not trusted;
+      `test_the_composed_acquisition_returns_every_fixture_marked_record` carries the `fixture:` marker.
+      REFUSAL: the orchestrator's chain — nine codes after gap closure, declared tuple derived from the
+      enforced order — refuses an unmarked, malformed or duplicate-id record, driven by
+      `test_an_unmarked_evidence_record_refuses_the_acquisition`,
+      `test_a_malformed_evidence_record_refuses_the_acquisition`,
+      `test_two_records_sharing_an_identifier_refuse_the_acquisition`, with
+      `test_each_declared_acquisition_code_is_individually_reachable` proving per-code reachability, nine
+      `test_the_*_is_load_bearing` legs, and `test_the_declared_acquisition_chain_is_load_bearing` asserting
+      both halves so an emptied tuple cannot pass. CARRIED LIMIT: deferred item 8 records that
+      `test_the_declared_digest_field_is_never_read` passes only because `pyproject.toml` sets an in-repo
+      `--basetemp`; the coupling is undocumented in the provider and is open.*
+- [x] **ACQUIRE-04**: Recorded fixtures contain no credential or token material. A named test proves the
       credential sweep covers every new fixture directory.
+      *Met 2026-09-21 (Phase 24). Derivation: the requirement asks for a TEST, not an argument — "coverage
+      follows from placement" is true here (the repository-wide sweep derives its surface from `git ls-files`
+      unioned with `git ls-files --others --exclude-standard`) and is still not what was asked. Plan 24-08 wrote
+      it: `test_the_credential_sweep_covers_every_phase_twenty_four_fixture_directory` with
+      `test_the_fixture_coverage_check_would_miss_a_gitignored_directory` as the leg that shows the same check
+      fails for a gitignored directory, plus `test_no_phase_twenty_four_fixture_carries_credential_material`
+      with `test_the_fixture_credential_scan_fires_on_a_planted_token`, and
+      `test_the_credential_sweep_helpers_are_the_suite_sweeps_own` pinning the helpers to the suite sweep's own
+      rather than a drifting copy. Beside them the repository-wide
+      `test_no_real_credential_or_key_material_in_the_repository` (`tests/test_aa4_suite_credential_sweep.py`)
+      reads 29 passed, re-run by the orchestrator. Plan 24-08 also measured and corrected two false claims its
+      own plan made about this tree — `git check-ignore -q generated` exits 1 (not 0) because `generated/`
+      holds 26 tracked files, and the scanned surface does contain entries under that prefix — either of which,
+      written as specified, would have shipped a red assertion.*
 
 ### Collectors and Evaluators
 
@@ -363,12 +446,12 @@ tempting to cross:
 | PROFILE-02 | Phase 23 | Complete |
 | PROFILE-03 | Phase 23 | Complete |
 | PROFILE-04 | Phase 23 | Complete |
-| TARGET-01 | Phase 24 | Pending |
-| TARGET-02 | Phase 24 | Pending |
-| ACQUIRE-01 | Phase 24 | Pending |
-| ACQUIRE-02 | Phase 24 | Pending |
-| ACQUIRE-03 | Phase 24 | Pending |
-| ACQUIRE-04 | Phase 24 | Pending |
+| TARGET-01 | Phase 24 | Complete |
+| TARGET-02 | Phase 24 | Complete |
+| ACQUIRE-01 | Phase 24 | Complete |
+| ACQUIRE-02 | Phase 24 | Complete |
+| ACQUIRE-03 | Phase 24 | Complete |
+| ACQUIRE-04 | Phase 24 | Complete |
 | EVALUATE-01 | Phase 25 | Pending |
 | EVALUATE-02 | Phase 25 | Pending |
 | EVALUATE-03 | Phase 25 | Pending |

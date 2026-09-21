@@ -991,3 +991,95 @@ read `2 passed, 4 deselected in 3.69s`.
 actually present among the returned records, so the assertion is a measurement rather than a
 restatement of the declaration. It makes no per-control association claim; Phase 24 acquires per
 evidence-source class, which is the module docstring's own stated limit.
+
+## 24-07 Task 3 -- the purity proof and the non-import proof
+
+Date: 2026-09-20. Executor: the gsd-executor dispatched for plan 24-07, HEAD `f262598a6c`
+(Task 2's own commit) before the task.
+
+Task 3 adds **no production code** either: it adds six controls over the module and the prose Tasks
+1 and 2 committed. Its RED evidence is therefore one mutation per control, in the same shape as
+Task 2's -- one at a time, the mutated file restored byte-identically and the restore asserted.
+Two rounds mutate the orchestrator's own bytes; one mutates this plan's test file, because the
+narrow-claim docstring one gate checks lives there rather than in the module.
+
+**Round 1 -- a capability-bearing import planted in the pure module.** `import json` added.
+Summary line `1 failed, 13 passed in 12.46s`;
+`test_evidence_acquisition_import_closure_is_allowlisted` failed, inside the launcher gate's own
+analyser rather than a local copy:
+
+    tests/test_aa4_launcher_purity.py:151: AssertionError:
+    hayes_verify.demo1a_evidence_acquisition: disallowed imports: ['json']
+
+**Round 2 -- the orchestrator importing one of its own providers.**
+`from hayes_verify.demo1a_platform_evidence_provider import PlatformEvidenceSource` added. Summary
+line `2 failed, 12 passed in 12.27s`; both the closure gate and the non-import gate fired, and the
+closure gate's message shows the transitive reach the provider drags in:
+
+    disallowed imports: ['hashlib', 'hayes_verify', 'json', 'pathlib']
+    AssertionError: assert {'hayes_verif...nce_provider'} == set()
+
+**Round 3 -- a seam retyped to accept a path, the probe-R1 shape.** Recorded in two parts, because
+the first attempt was wrong and an all-green result from a mutation that did not mutate is evidence
+about the harness, not about the control.
+
+  - *First attempt, and why its green result proves nothing.* A second
+    `def __call__(self, repository_root)` was inserted ahead of `RepositoryEvidenceProvider`'s
+    class docstring. The original definition further down still won in the class `__dict__`, so the
+    signature never changed. Summary line `14 passed in 11.88s` -- an unmutated module passing, not
+    a control failing to fire.
+  - *Corrected.* The seam's real `__call__` signature was widened in place. Summary line
+    `1 failed, 13 passed in 13.30s`:
+
+        AssertionError: ('RepositoryEvidenceProvider', ('self', 'repository_root'))
+
+**Round 4 -- the module docstring's stated per-class limit deleted**, replaced by a sentence
+claiming acquisition for every profiled control. Summary line `1 failed, 13 passed in 11.37s`;
+`test_the_module_docstring_names_both_enforcing_checks` failed with its own message:
+
+    the module docstring no longer carries its stated per-class limit; Phase 24 acquires per
+    evidence-source class and nothing here may claim per-control coverage
+
+**Round 5 -- the module docstring naming a gate that does not exist.** Also recorded in two parts:
+the first attempt's needle occurred zero times and was skipped rather than silently counted as
+evidence. Corrected by renaming the second named check inside the docstring to a name this file
+does not define. Summary line `1 failed, 13 passed in 13.09s`:
+
+    the module docstring no longer names
+    test_evidence_acquisition_does_not_import_its_providers
+
+That is the Phase 1 failure class CLAUDE.md's threat-model section records -- a docstring asserting
+a gate nobody wrote -- turned red here.
+
+**Round 6 -- the import-closure gate's narrower true claim removed from its own docstring**, in
+this plan's test file. Summary line `1 failed, 13 passed in 12.55s`:
+
+    assert 'never its capability in general' in "T-24-89. `assert_pure` is the launcher gate's
+    own analyser, ..."
+
+**GREEN.** With every file pristine, the harness's closing run read `14 passed in 12.65s` and the
+corrected harness's read `14 passed in 14.03s`; both reported every file restored byte-identically,
+and `git diff --quiet` over the orchestrator exited `0` afterwards.
+
+**The acceptance criteria, measured in this run.**
+
+- The analyser-identity probe printed `True`: `assert_pure` imported into this test module is the
+  same object as `test_aa4_launcher_purity.assert_pure`. `import_closure` is asserted the same way
+  inside the test.
+- The four seam signatures printed `[['self'], ['self'], ['self'], ['self']]`.
+- The measured closure is exactly `{'__future__', 'typing'}` and the dynamic-call-site list is
+  empty -- asserted in the gate itself, not only through `assert_pure`'s subset check.
+- `grep -c "_fires_on_a_planted"` over the test file printed `2`.
+- `ruff check` over the test file: `All checks passed!`.
+- `tests/test_aa4_real_evidence_purity.py`, the precedent file this task follows: `12 passed`.
+- `tests/test_demo1a_evidence_acquisition.py` alone: `14 passed in 13.08s`, no failure and no skip.
+
+**One control the plan did not name, added rather than left implied.** The plan requires the
+import-closure gate's docstring to state the narrower true claim and name the other half, but names
+no check over that requirement -- which is precisely the shape CLAUDE.md forbids. Following the
+precedent the plan itself cites,
+`tests/test_aa4_real_evidence_purity.py::test_gate_f_one_states_its_narrower_true_claim_and_names_the_other_half`,
+this task adds `test_the_import_closure_gate_states_its_narrower_true_claim_and_names_the_other_half`
+with the same three arms: the claim is stated, the other half is named and resolvable to a real
+top-level `def`, and the claim is still factually true (`read_text` absent from `FORBIDDEN_CALLS`,
+which still has nine members). Round 6 is its firing leg.

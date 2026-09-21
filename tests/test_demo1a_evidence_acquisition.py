@@ -11,9 +11,21 @@ Reproduction (never an unbound interpreter, T-1-28):
 
 from __future__ import annotations
 
+import ast
+import inspect
+import types
 from pathlib import Path
-from typing import Final
+from typing import Final, Protocol
 
+import test_aa4_launcher_purity
+from test_aa4_launcher_purity import (
+    ALLOWED_IMPORTS,
+    FIRST_PARTY,
+    FORBIDDEN_CALLS,
+    _targets,
+    assert_pure,
+    import_closure,
+)
 from test_demo1a_target_resolution import (
     FIXTURE_REPOSITORY_NAME,
     _contract_for,
@@ -31,6 +43,11 @@ from hayes_verify import demo1a_target_resolution as target
 
 REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
 _FIXED_RECORDED_AT_UTC: Final[str] = "2026-09-20T00:00:00Z"
+
+_ACQUISITION_MODULE_NAME: Final[str] = f"{FIRST_PARTY}.demo1a_evidence_acquisition"
+_ACQUISITION_SOURCE_PATH: Final[Path] = (
+    REPO_ROOT / "src" / "hayes_verify" / "demo1a_evidence_acquisition.py"
+)
 
 # D24-06's four out-of-scope controls, written as literals here so the derivation below has
 # something to be checked against. The test derives the same set from the approved profile and
@@ -298,3 +315,244 @@ def test_the_acquisition_never_raises_when_a_seam_raises(tmp_path: Path) -> None
         assert result["state"] == acquisition.ACQUISITION_STATE_REFUSED
         assert result["primary_reason"] == expected_code
         assert result["records"] == ()
+
+
+# ---------------------------------------------------------------------------------------------
+# Task 3 -- the purity proof, the non-import proof, and the guards that keep them honest
+# ---------------------------------------------------------------------------------------------
+
+# The five first-party modules the orchestrator reaches only through an injected seam, or not at
+# all. Written out in full rather than derived, because the point of the check is that this exact
+# set never appears in an `import` statement of that module.
+_FORBIDDEN_PROVIDER_MODULES: Final[frozenset[str]] = frozenset(
+    {
+        "hayes_verify.demo1a_repository_evidence_provider",
+        "hayes_verify.demo1a_platform_evidence_provider",
+        "hayes_verify.demo1a_target_resolution",
+        "hayes_verify.demo1a_profile_approval_gate",
+        "hayes_verify.demo1a_contracts",
+    }
+)
+
+# The two enforcing checks the module docstring names, and the sentence that carries its stated
+# limit. Held here so the docstring gate below compares against one declaration rather than
+# repeating string literals inside the assertions.
+_NAMED_ENFORCING_CHECKS: Final[tuple[str, ...]] = (
+    "test_evidence_acquisition_import_closure_is_allowlisted",
+    "test_evidence_acquisition_does_not_import_its_providers",
+)
+_STATED_LIMIT_SENTENCE: Final[str] = (
+    "Phase 24 acquires per evidence-source class, not per control."
+)
+
+
+def _top_level_function_names(path: Path) -> set[str]:
+    """Every top-level `def` in `path`, found with `ast` rather than by import, so a name a test
+    module merely references cannot be mistaken for one it defines."""
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    return {node.name for node in tree.body if isinstance(node, ast.FunctionDef)}
+
+
+def _provider_imports(source: str, module_name: str = _ACQUISITION_MODULE_NAME) -> set[str]:
+    """Every member of `_FORBIDDEN_PROVIDER_MODULES` that `source` imports, under any alias.
+
+    AST-based, never a substring scan: the orchestrator's own docstring legitimately names its
+    providers and the Phase 23 gate in prose, and a substring scan would flag that intentional
+    documentation. The import-target derivation is `test_aa4_launcher_purity._targets`, imported
+    rather than re-implemented, so `import X as Y` and `from X import Y` are both resolved by the
+    analyser this repository has already proved non-vacuous.
+    """
+    tree = ast.parse(source)
+    targets: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            targets.update(_targets(node, module_name))
+    return targets & _FORBIDDEN_PROVIDER_MODULES
+
+
+def _seam_signature_offenders(module: object) -> list[str]:
+    """Every public class the module itself defines whose `__call__` takes a parameter list other
+    than exactly `("self",)`. Restricted by `__module__` equality, so a class imported into the
+    module's namespace is never mistaken for one it defines."""
+    offenders: list[str] = []
+    for name, obj in vars(module).items():
+        if name.startswith("_") or not isinstance(obj, type):
+            continue
+        if obj.__module__ != getattr(module, "__name__", None):
+            continue
+        if "__call__" not in obj.__dict__:
+            continue
+        if tuple(inspect.signature(obj.__dict__["__call__"]).parameters) != ("self",):
+            offenders.append(name)
+    return offenders
+
+
+def test_evidence_acquisition_import_closure_is_allowlisted() -> None:
+    """T-24-89. `assert_pure` is the launcher gate's own analyser, which
+    `tests/test_aa4_launcher_purity.py` proves rejects nine distinct violation mechanisms and
+    accepts a known-clean control -- see `test_the_purity_analyser_is_the_launcher_gates_analyser`
+    below -- so this gate is non-vacuous by inheritance rather than by construction here. It is
+    applied with the launcher's own `ALLOWED_IMPORTS`, `{"__future__", "typing"}`, unmodified:
+    this module makes the same zero-capability claim the launcher does, unlike the two providers,
+    which needed wider allowlists of their own.
+
+    **The narrower true claim, stated because the wider one would be false:** `assert_pure` does
+    not detect an injected `Path` with `.read_text()` -- `read_text` is not among the nine
+    `FORBIDDEN_CALLS` -- so what this gate bounds is this module's
+    imports and call sites, never its capability in general.
+    The capability claim this gate contributes to rests on
+    this gate **together with** the zero-argument seam contract, whose enforcing check is
+    `tests/test_demo1a_evidence_acquisition.py::test_every_acquisition_seam_call_signature_is_zero_argument`
+    -- named here so a reader can find the other half.
+    """
+    assert ALLOWED_IMPORTS == frozenset({"__future__", "typing"})
+    assert_pure(_ACQUISITION_SOURCE_PATH, _ACQUISITION_MODULE_NAME)
+
+    tops, dynamic = import_closure(_ACQUISITION_SOURCE_PATH, _ACQUISITION_MODULE_NAME)
+    assert tops == {"__future__", "typing"}, sorted(tops)
+    assert dynamic == [], dynamic
+
+
+def test_the_import_closure_gate_states_its_narrower_true_claim_and_names_the_other_half() -> None:
+    """The enforcing check for the gate above's own docstring, following
+    `tests/test_aa4_real_evidence_purity.py::test_gate_f_one_states_its_narrower_true_claim_and_names_the_other_half`
+    verbatim in shape. A docstring requirement nothing tests is a description of an intention, which
+    is the failure class CLAUDE.md's threat-model rule exists to catch.
+
+    Asserted against `__doc__`, never file text, so a comment cannot satisfy it. Three arms:
+
+    1. the narrow claim is stated (delete the sentence and this fails);
+    2. the other half is named in resolvable `path::name` notation and that function exists;
+    3. **the claim is still factually true** -- `read_text` remains absent from `FORBIDDEN_CALLS`.
+       If it were added, `assert_pure` would begin detecting an injected `Path` read, the
+       docstring's understatement would become false, and a reader would be misled in the opposite
+       direction.
+    """
+    doc = test_evidence_acquisition_import_closure_is_allowlisted.__doc__
+    assert doc is not None
+
+    assert "read_text" in doc
+    assert "FORBIDDEN_CALLS" in doc
+    assert "imports and call sites" in doc
+    assert "never its capability in general" in doc
+
+    cited = (
+        "tests/test_demo1a_evidence_acquisition.py::"
+        "test_every_acquisition_seam_call_signature_is_zero_argument"
+    )
+    cited_path, cited_name = cited.split("::")
+    assert cited_name in doc
+    assert cited_name in _top_level_function_names(REPO_ROOT / cited_path)
+
+    assert "read_text" not in FORBIDDEN_CALLS, (
+        "this gate's docstring states that `assert_pure` does not detect an injected Path read "
+        "because `read_text` is not among FORBIDDEN_CALLS. It now is, so the docstring understates "
+        "the gate and must be corrected rather than left to mislead."
+    )
+    assert len(FORBIDDEN_CALLS) == 9, (
+        f"the docstring says 'the nine FORBIDDEN_CALLS'; there are now {len(FORBIDDEN_CALLS)}"
+    )
+
+
+def test_evidence_acquisition_does_not_import_its_providers() -> None:
+    """T-24-90: the direct statement of the fact the import-closure gate proves by implication.
+    The orchestrator imports neither evidence provider, nor the target resolver, nor the Phase 23
+    approval gate, nor the contracts module -- so the four injected seams are the only route to any
+    of them, and a live transport can later replace a provider without changing orchestration."""
+    source = _ACQUISITION_SOURCE_PATH.read_text(encoding="utf-8")
+    assert _provider_imports(source) == set()
+
+    # The module's own docstring does name its providers in prose; the check must be reading
+    # imports, not text, or the assertion above would be false for the wrong reason.
+    assert "demo1a_profile_approval_gate" in source
+
+
+def test_the_non_import_check_fires_on_a_planted_provider_import(tmp_path: Path) -> None:
+    """Non-vacuity leg for the check above: one forbidden import appended to a copy of the module's
+    own source, run through the identical scan, is reported. The appended line is built from
+    fragments at call time, so this file's source never carries it as a real import."""
+    planted_target = "hayes_verify." + "demo1a_platform_evidence_provider"
+    assert planted_target in _FORBIDDEN_PROVIDER_MODULES
+
+    planted = tmp_path / "planted_provider_import.py"
+    planted.write_text(
+        _ACQUISITION_SOURCE_PATH.read_text(encoding="utf-8")
+        + "\n"
+        + "im" + "port " + planted_target + " as _p\n",
+        encoding="utf-8",
+    )
+
+    assert _provider_imports(planted.read_text(encoding="utf-8")) == {planted_target}
+
+
+def test_every_acquisition_seam_call_signature_is_zero_argument() -> None:
+    """T-24-89's other half. Every one of the four `Protocol` seams takes only `self`.
+
+    This is the half an import-closure check cannot supply: a seam typed `(path: Path)` that calls
+    a filesystem method on its argument imports nothing forbidden and would leave the purity gate
+    green while handing this module full filesystem capability."""
+    seams = (
+        acquisition.ProfileProvider,
+        acquisition.TargetProvider,
+        acquisition.RepositoryEvidenceProvider,
+        acquisition.PlatformEvidenceProvider,
+    )
+    assert len(seams) == 4
+    for seam in seams:
+        parameters = tuple(inspect.signature(seam.__call__).parameters)
+        assert parameters == ("self",), (seam.__name__, parameters)
+
+    # And nothing else the module defines carries a wider `__call__` either.
+    assert _seam_signature_offenders(acquisition) == []
+
+
+def test_the_zero_argument_seam_check_fires_on_a_planted_one_argument_seam() -> None:
+    """Non-vacuity leg for the check above: a throwaway seam whose `__call__` takes a second
+    parameter -- the exact `(path: Path)` shape the claim is about -- run through the identical
+    computation, is reported."""
+
+    class PlantedSeam(Protocol):
+        def __call__(self, repository_root: object) -> object:
+            ...
+
+    assert tuple(inspect.signature(PlantedSeam.__call__).parameters) != ("self",)
+
+    PlantedSeam.__module__ = "planted_module"
+    fake_module = types.ModuleType("planted_module")
+    fake_module.PlantedSeam = PlantedSeam  # type: ignore[attr-defined]
+    assert _seam_signature_offenders(fake_module) == ["PlantedSeam"]
+
+
+def test_the_purity_analyser_is_the_launcher_gates_analyser() -> None:
+    """A future "fix" that pastes a local copy of the analyser rather than importing it must fail
+    loudly here, rather than silently substituting an unproved analyser for the one Phase 1 proved
+    non-vacuous against nine violator fixtures (T-1-19 / T-1-22's failure class)."""
+    assert assert_pure is test_aa4_launcher_purity.assert_pure
+    assert import_closure is test_aa4_launcher_purity.import_closure
+
+
+def test_the_module_docstring_names_both_enforcing_checks() -> None:
+    """T-24-91, T-24-100: the module docstring names two enforcing gates and states one limit, and
+    all three claims are checked here rather than merely written.
+
+    A docstring naming a gate that does not exist is exactly the Phase 1 failure CLAUDE.md's
+    threat-model section records -- three mitigations asserting a gate nobody had written. A
+    docstring asserting coverage the code does not have is its twin. Both are forbidden here: each
+    named check must be a real top-level `def` in this file, and the stated per-class limit must
+    still be present.
+    """
+    doc = acquisition.__doc__
+    assert doc is not None
+
+    defined = _top_level_function_names(Path(__file__).resolve())
+    for name in _NAMED_ENFORCING_CHECKS:
+        assert name in doc, f"the module docstring no longer names {name}"
+        assert name in defined, (
+            f"the module docstring names {name}, which this file does not define"
+        )
+
+    assert _STATED_LIMIT_SENTENCE in doc, (
+        "the module docstring no longer carries its stated per-class limit; Phase 24 acquires per "
+        "evidence-source class and nothing here may claim per-control coverage"
+    )
+    assert "EVALUATE-01" in doc

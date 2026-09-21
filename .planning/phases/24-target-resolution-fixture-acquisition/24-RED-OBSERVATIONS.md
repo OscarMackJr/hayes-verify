@@ -854,3 +854,65 @@ Together with the platform seam's own file, `32 passed in 11.90s`. The analyser-
 printed `True`; `grep -c "from test_demo1a_platform_evidence_provider import"` printed `1`;
 `grep -c "assert_reach_only_sanctioned_subprocess_readers"` printed `3`; `ruff check` over both of
 this plan's files reported `All checks passed!`.
+
+## 24-07 Task 1 -- the pure orchestrator, its four seams, and the seven-code chain
+
+Date: 2026-09-20. Executor: the gsd-executor dispatched for plan 24-07, HEAD `58ecf44989`
+(plan 24-06's own SUMMARY commit) before the task.
+
+**RED.** `tests/test_demo1a_evidence_acquisition.py` was written first, carrying only
+`test_the_declared_acquisition_codes_are_derived_from_the_enforced_chain`, before
+`src/hayes_verify/demo1a_evidence_acquisition.py` existed. The run:
+
+    ./.venv/Scripts/python.exe -m pytest -q --tb=short -p tests.aa4_suite_netblock \
+        tests/test_demo1a_evidence_acquisition.py
+
+    ERROR collecting tests/test_demo1a_evidence_acquisition.py
+    E   ImportError: cannot import name 'demo1a_evidence_acquisition' from 'hayes_verify'
+    1 error in 0.23s
+
+That is a genuine collection-time RED against an absent module, not a synthesized one.
+
+**GREEN.** With the module written, the same command read `1 passed`, and with
+`tests/test_demo1a_profile_boundaries.py` alongside it, `24 passed in 3.57s`.
+
+**The acceptance criteria, each measured in this run rather than assumed.**
+
+- The declared codes and the acquired classes, printed from the module:
+
+      ('EVIDENCE_TARGET_NOT_RESOLVED', 'EVIDENCE_PROFILE_UNUSABLE',
+       'EVIDENCE_REPOSITORY_PROVIDER_UNAVAILABLE', 'EVIDENCE_PLATFORM_PROVIDER_UNAVAILABLE',
+       'EVIDENCE_RECORD_NOT_FIXTURE_MARKED', 'EVIDENCE_RECORD_MALFORMED',
+       'EVIDENCE_RECORD_ID_NOT_UNIQUE')
+      ('EMS_REPOSITORY_EVIDENCE', 'EMS_PLATFORM_EVIDENCE')
+
+- The module's whole import set, taken from its own AST: `['__future__', 'typing']`. Nothing
+  else -- no `json`, no `hashlib`, no `pathlib`, no `re`, and no first-party import of any kind.
+- `test_demo1a_profile_boundaries._assigns_an_outcome` and `._consumes_a_profile` over this
+  module's source both printed `False`.
+- `grep -c "acquire_repository_evidence"` over the module printed `2`; the five-token banned
+  discovery grep (`applicability_state`, `run_evaluation`, `EvaluatorRegistry`, the gathering-verb
+  token D24-01 rules out, `live_evaluat`) matched nothing, exit status `1`.
+- `ast.Assert` count in the module: `0` (IN-06).
+- The four seam signatures, from `inspect.signature`:
+  `[['self'], ['self'], ['self'], ['self']]`.
+- `tests/test_demo0_component_discovery.py`, the file that classifies on the banned tokens, read
+  `13 passed in 1.67s` with the new module present. The full DEMO-0 set is run once, backgrounded
+  and alone, at this plan's overall verification step.
+- `ruff check` over this plan's two files: `All checks passed!` (one E501 was found and fixed
+  before this line was written -- `_control_partition`'s signature at 101 characters, wrapped).
+
+**The shipped-module count pin, fixed in place rather than deferred.**
+`tests/test_demo1a_phase_governance.py::test_every_shipped_demo1a_module_is_reached_by_the_scanner`
+pins the count of `src/hayes_verify/demo1a_*.py` modules at equality; this module makes it the
+fifteenth. Count widened 14 to 15, `demo1a_evidence_acquisition.py` added to `expected_modules`,
+the docstring's provenance note extended -- the same in-place fix plans 24-03, 24-04 and 24-06 each
+made for their own module. That file plus `tests/test_demo1a_phase24_governance.py` read
+`16 passed in 0.75s`.
+
+**One departure from the plan's spelling, recorded here rather than left to a reader to notice.**
+The plan spells the exception-containing wrapper `_call_seam(seam) -> tuple[object, str | None]`,
+one argument, while also requiring it to return "the relevant unavailable code" -- and four seams
+share it, each with its own code. A one-argument wrapper cannot know which. It is implemented as
+`_call_seam(seam, unavailable_code)`, with the reason stated in its own docstring; the caller names
+the code, and every code it names is a member of `ACQUISITION_REFUSAL_CODES`.

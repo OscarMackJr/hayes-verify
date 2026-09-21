@@ -60,6 +60,7 @@ updated to 12, `demo1a_target_resolution.py` added, provenance note extended) ra
 deferred. See 24-03-SUMMARY.md's own Deviations section.
 
 ## 3. A throwaway-git test helper can write to THIS repository's refs (found during plan 24-05)
+CLOSED 2026-09-21 at 473b178917 -- _git_text now passes an allowlist-rebuilt env=; planted-GIT_DIR test added
 
 **Severity: blocking for any future full-suite run. Logged, not fixed** — developer ruling
 2026-09-20, taken through the orchestrator's own AskUserQuestion in the main session: "Log it,

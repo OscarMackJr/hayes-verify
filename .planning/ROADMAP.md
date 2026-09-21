@@ -1421,7 +1421,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 21. Contracts & the Contracts Review Gate | v4.0 | 11/11 | Complete | 2026-09-17 |
 | 22. EMS Classification & Applicability Resolution | v4.0 | 12/12 | Complete | 2026-09-19 |
 | 23. Supported-Control Profile & Its Approval Gate | v4.0 | 13/13 | Complete | 2026-09-20 |
-| 24. Target Resolution & Fixture Acquisition | v4.0 | 8/8 | Verified (human_needed: 2 rulings outstanding) | 2026-09-21 |
+| 24. Target Resolution & Fixture Acquisition | v4.0 | 8/8 | Complete | 2026-09-21 |
 | 25. Deterministic Collectors & Evaluators | v4.0 | 0/TBD | Not started | - |
 | 26. Assessment Package & Orchestration Entry Point | v4.0 | 0/TBD | Not started | - |
 | 27. Certification & the Closing Review Gate | v4.0 | 0/TBD | Not started | - |

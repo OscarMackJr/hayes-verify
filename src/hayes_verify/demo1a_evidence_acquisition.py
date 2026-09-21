@@ -26,7 +26,7 @@ the zero-argument seam contract -- proven by
 six evidence-source classes. This orchestrator acquires evidence for exactly two,
 `EMS_REPOSITORY_EVIDENCE` (fifteen controls) and `EMS_PLATFORM_EVIDENCE` (two). The remaining four
 -- EMS-CTRL-030, EMS-CTRL-052, EMS-CTRL-062 and EMS-CTRL-075 -- have **no acquisition attempted**
-and **no refusal code of their own**: none of the nine codes below names any of them or their
+and **no refusal code of their own**: none of the ten codes below names any of them or their
 classes. Those four resolve `UNSUPPORTED` through the *existing* authority-absent fallback,
 `demo1a_profile_approval_gate.outcome_when_authority_absent`, which this module cannot and must not
 import -- so the check that proves that resolution,

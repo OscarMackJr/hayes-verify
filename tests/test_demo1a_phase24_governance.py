@@ -62,6 +62,7 @@ Reproduction (never an unbound interpreter, T-1-28):
 
 from __future__ import annotations
 
+import inspect
 import os
 import re
 import subprocess
@@ -595,3 +596,60 @@ def test_the_credential_sweep_helpers_are_the_suite_sweeps_own() -> None:
     assert _read_text_or_none is sweep._read_text_or_none
     assert _tracked_paths is sweep._tracked_paths
     assert _untracked_paths is sweep._untracked_paths
+
+
+def test_the_check_ignore_probe_is_hardened_against_injection_and_ambient_redirection() -> None:
+    """T-24-113's enforcing check.
+
+    The plan's threat register dispositions T-24-113 `mitigate` and describes the helper's shape --
+    a fixed verb literal, an allowlist-rebuilt environment -- but names no check over that shape.
+    Under CLAUDE.md's own central rule that is a description of an intention, not a mitigation, so
+    the check is written here rather than left as prose. It has three arms, one per mechanism the
+    row names.
+
+    1. **Argument injection.** A flag-shaped path is refused by `_PROBE_PATH_RE` before it can
+       reach argv, so no probe can become an option. Asserted by driving the helper with one.
+    2. **Ambient redirection.** `_hardened_git_env()` carries nothing outside
+       `ALLOWED_GIT_ENV_NAMES` plus the three names it forces itself. `GIT_DIR` and
+       `GIT_WORK_TREE` in particular -- which override `-C` -- can never survive into the child,
+       whatever the ambient environment holds. Asserted against a planted pair rather than against
+       the current environment, which happens not to carry either.
+    3. **The verb.** The literal `"check-ignore"` appears in this file's own source exactly where
+       the helper builds its argument list, and no caller-supplied string sits in the verb
+       position -- asserted by reading the helper's source, so a later edit that parameterised the
+       verb fails here.
+    """
+    for injected in ("--help", "-c core.pager=echo", "--git-dir=/elsewhere"):
+        try:
+            _git_check_ignore(injected)
+        except ValueError:
+            continue
+        raise AssertionError(f"a flag-shaped probe path reached argv: {injected!r}")
+
+    forced = {"GIT_CONFIG_NOSYSTEM", "GIT_TERMINAL_PROMPT", "GIT_OPTIONAL_LOCKS"}
+    original = dict(os.environ)
+    os.environ["GIT_DIR"] = str(REPO_ROOT / "a-planted-git-dir")
+    os.environ["GIT_WORK_TREE"] = str(REPO_ROOT / "a-planted-work-tree")
+    try:
+        env = _hardened_git_env()
+    finally:
+        os.environ.clear()
+        os.environ.update(original)
+
+    assert "GIT_DIR" not in env, "a planted GIT_DIR survived into the child git's environment"
+    assert "GIT_WORK_TREE" not in env, "a planted GIT_WORK_TREE survived into the child"
+    leaked = sorted(set(env) - set(ALLOWED_GIT_ENV_NAMES) - forced)
+    assert leaked == [], f"the child environment is filtered, not rebuilt: {leaked}"
+    assert forced <= set(env), sorted(forced - set(env))
+
+    # Read through `inspect.getsource`, never this file's whole text: the assertion below carries
+    # the verb literal itself, so scanning the file would let this arm satisfy itself. The
+    # helper's own source contains the argument list and nothing else of this module.
+    helper_source = inspect.getsource(_git_check_ignore)
+    assert '"check-ignore",' in helper_source, (
+        "the verb is no longer a fixed literal in the helper's argument list"
+    )
+    assert tuple(inspect.signature(_git_check_ignore).parameters) == ("path",), (
+        "the helper grew a second parameter -- a caller-supplied verb is exactly what T-24-113 "
+        "dispositions against"
+    )

@@ -1246,3 +1246,38 @@ Other figures measured for this task:
 - `tests/test_demo1a_phase_governance.py` with this file: `21 passed`.
 - `tests/test_demo1a_profile_boundaries.py`: `23 passed`.
 - `ruff check` over the edited file: `All checks passed!`.
+
+## 24-08 Task 3 addendum -- T-24-113's missing enforcing check
+
+Date: 2026-09-21. Executor: gsd-executor for plan 24-08, HEAD `52b0b872b5` before the addendum.
+
+**Found by auditing every `mitigate` row of this plan's register against the tree, not by sampling
+it.** Row T-24-113 (argument injection or ambient-environment redirection through this plan's own
+`git check-ignore` invocations) is dispositioned `mitigate` and its Mitigation Plan cell describes
+a *shape* -- "a fixed verb literal with an allowlist-rebuilt environment" -- while naming no test,
+no schema constraint and no runnable command. Under CLAUDE.md § Threat models that is a
+description of an intention, and this plan is the one whose whole subject is that rule. Twelve of
+the register's thirteen `mitigate` rows name a real check; this was the thirteenth.
+
+`test_the_check_ignore_probe_is_hardened_against_injection_and_ambient_redirection` was added, with
+one arm per mechanism the row names:
+
+1. `_git_check_ignore` is driven with three flag-shaped paths and must raise `ValueError` from
+   `_PROBE_PATH_RE` before any of them reaches argv.
+2. `GIT_DIR` and `GIT_WORK_TREE` are planted in `os.environ` and restored in a `finally`; the
+   helper's environment must carry neither, and nothing outside `ALLOWED_GIT_ENV_NAMES` plus the
+   three names it forces itself. Planted rather than read from the ambient environment, which
+   happens to carry neither and would make the arm vacuous.
+3. The verb literal is read through `inspect.getsource(_git_check_ignore)`, never this file's whole
+   text -- the assertion carries the literal itself, so a whole-file scan would let the arm satisfy
+   itself. The helper's parameter list is asserted to be exactly `("path",)`, so a caller-supplied
+   verb fails here.
+
+Measured: `tests/test_demo1a_phase24_governance.py` with `tests/test_demo1a_phase_governance.py`
+reads `22 passed in 12.08s`; the new test selected alone reads `1 passed, 13 deselected in 0.09s`.
+`ruff check` over the edited file: `All checks passed!`.
+
+**This test is not in the full-glob figure recorded above.** That run collected the tree as it
+stood at `52b0b872b5` and reported `12 failed, 1100 passed, 151 errors in 1364.69s (0:22:44)` --
+1077 from plan 24-07 plus this plan's first twenty-three tests. This is the twenty-fourth, and its
+own runs are the two figures in the paragraph above.

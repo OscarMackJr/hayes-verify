@@ -1134,3 +1134,56 @@ Other figures measured for this task:
 - `ruff check` over the test file: `All checks passed!`.
 - `git status --porcelain` piped to a line count: `266` before the commit (the one modified test
   file above the phase baseline of `265`), `265` after it.
+
+## 24-08 Task 2 -- a load-bearing leg for every acquisition code, and for the chain
+
+Date: 2026-09-21. Executor: gsd-executor for plan 24-08, HEAD `9b4fa7a350` before the task.
+
+Ten tests were added: seven `test_the_<code>_check_is_load_bearing` legs, the chain leg, the
+reason-list agreement test and the check-entry test.
+
+**The RED these legs record is not a red test run, and saying otherwise would be false.** The
+chain they neutralise shipped in plan 24-07, so a leg written against it passes on its first run;
+the file read `32 passed in 97.18s (0:01:37)` immediately, no failure and no skip. What each leg
+*observes* is the RED: the refusal present against the shipped chain, and gone once that one
+predicate is rebound to a neutral form through the module's globals. That observation was measured
+independently of the test runner, by a scratchpad script driving the test module's own drivers and
+the same `_neutralised` predicate, so the table below is evidence a reader can reproduce rather
+than a restatement of a green test run.
+
+Measured, one line per declared code -- `before` is the shipped chain, `after` is the same driver
+with that one predicate neutralised, `records after` is how many evidence records the acquisition
+then handed downstream:
+
+    EVIDENCE_TARGET_NOT_RESOLVED             | _target_resolved               | before REFUSED/EVIDENCE_TARGET_NOT_RESOLVED             | after ACQUIRED/None | records after 6
+    EVIDENCE_PROFILE_UNUSABLE                | _profile_usable                | before REFUSED/EVIDENCE_PROFILE_UNUSABLE                | after ACQUIRED/None | records after 6
+    EVIDENCE_REPOSITORY_PROVIDER_UNAVAILABLE | _repository_provider_answered  | before REFUSED/EVIDENCE_REPOSITORY_PROVIDER_UNAVAILABLE | after ACQUIRED/None | records after 2
+    EVIDENCE_PLATFORM_PROVIDER_UNAVAILABLE   | _platform_provider_answered    | before REFUSED/EVIDENCE_PLATFORM_PROVIDER_UNAVAILABLE   | after ACQUIRED/None | records after 4
+    EVIDENCE_RECORD_NOT_FIXTURE_MARKED       | _every_record_is_fixture_marked| before REFUSED/EVIDENCE_RECORD_NOT_FIXTURE_MARKED       | after ACQUIRED/None | records after 5
+    EVIDENCE_RECORD_MALFORMED                | _every_record_is_well_formed   | before REFUSED/EVIDENCE_RECORD_MALFORMED                | after ACQUIRED/None | records after 5
+    EVIDENCE_RECORD_ID_NOT_UNIQUE            | _every_record_id_is_unique     | before REFUSED/EVIDENCE_RECORD_ID_NOT_UNIQUE            | after ACQUIRED/None | records after 6
+    rows measured: 7
+
+Every one of the seven is therefore load-bearing: removing it changes a governed refusal into a
+completed acquisition. Two rows carry their own consequence in the last column and are worth
+naming. With `_every_record_is_fixture_marked` neutralised the acquisition hands **five** records
+downstream, one of which carries `source` of `live:platform/response` -- the record that could
+later be read as a live observation, which CLAUDE.md Scope authorises in no phase of this
+milestone. With `_repository_provider_answered` neutralised the acquisition succeeds while
+returning only **two** records instead of six: a seam that never answered becomes a silently
+smaller acquisition rather than a refusal.
+
+The script restored each predicate in a `finally` and asserted the restore by object identity
+after every row; `git diff --quiet HEAD -- src/hayes_verify/demo1a_evidence_acquisition.py` exits
+`0` afterwards. The script itself lives in the session scratchpad and is not committed.
+
+Other figures measured for this task:
+
+- `grep -c "_is_load_bearing"` over the test file: `16` (the plan's floor is 8).
+- `ruff check` over the test file: `All checks passed!`.
+- `tests/test_lint_line_length_regression.py`: `1 failed, 7 passed in 2.11s` -- the phase's stated
+  carried-debt baseline, unchanged in count. See the note recorded as deferred item 5: the
+  failure's *arrived* list holds three entries, two of them lines 405 and 418 of the 24-07
+  committed blob of this same test file, not lines this plan wrote. Measured both ways: the
+  over-length line set in the committed blob and in the working copy is the same two lines.
+- `git status --porcelain` piped to a line count: `265` after the commit.

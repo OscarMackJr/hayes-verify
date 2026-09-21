@@ -18,6 +18,7 @@ import types
 from pathlib import Path
 from typing import Final, Protocol
 
+import pytest
 import test_aa4_launcher_purity
 from test_aa4_launcher_purity import (
     ALLOWED_IMPORTS,
@@ -946,3 +947,270 @@ def test_each_declared_acquisition_code_is_individually_reachable(tmp_path: Path
         "undriven": sorted(set(acquisition.ACQUISITION_REFUSAL_CODES) - set(collected)),
         "undeclared": sorted(set(collected) - set(acquisition.ACQUISITION_REFUSAL_CODES)),
     }
+
+
+# ---------------------------------------------------------------------------------------------
+# Plan 24-08 Task 2 -- a load-bearing leg for every acquisition code, and for the chain itself
+# ---------------------------------------------------------------------------------------------
+#
+# A control with no leg that fires when it is removed is a comment. Each leg below runs its own
+# code's Task 1 driver twice: once against the shipped chain, where the refusal must appear, and
+# once with that one predicate rebound through the module's globals, where it must disappear and
+# be replaced by a **named** follow-on answer. Naming the answer is what stops a leg passing
+# because some unrelated failure moved the result: mere inequality would be satisfied by any
+# change at all, including a change the rebinding did not cause.
+#
+# The rebinding works because `acquire_repository_evidence` resolves each predicate through
+# `namespace = globals()` at call time rather than closing over it at import time -- the property
+# `src/hayes_verify/demo1a_profile_approval_gate.py` states first, and the reason a default
+# argument is never used for a value a test must rebind.
+
+
+def _neutralised(_state: dict) -> bool:
+    """The neutral predicate form every leg rebinds its own check to: answers `True` for any
+    state, so that one chain position can no longer refuse anything. A named function rather than
+    a lambda, so a traceback names what was substituted."""
+    return True
+
+
+def _answer_for(result: dict, code: str) -> bool:
+    """The boolean answer the returned `checks` collection records for `code`."""
+    answers = [entry["answer"] for entry in result["checks"] if entry["code"] == code]
+    assert len(answers) == 1, f"{code} has {len(answers)} entries in checks, expected exactly one"
+    return answers[0]
+
+
+def _assert_check_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    *,
+    code: str,
+    predicate_name: str,
+    driver,
+    follow_on_state: str,
+    follow_on_reason: str | None,
+) -> None:
+    """The shared body of the seven legs below: refusal present, predicate neutralised, refusal
+    gone and replaced by the named follow-on answer.
+
+    The `(code, predicate_name)` pair is asserted to be a real member of `_ACQUISITION_CHECKS`
+    first, so a leg that named a predicate the chain no longer walks fails loudly here instead of
+    quietly rebinding an unused module global and reporting success.
+    """
+    assert (code, predicate_name) in acquisition._ACQUISITION_CHECKS, (code, predicate_name)
+
+    before = driver(tmp_path)
+    _assert_refused_with(before, code)
+    assert _answer_for(before, code) is False
+
+    monkeypatch.setattr(acquisition, predicate_name, _neutralised)
+
+    after = driver(tmp_path)
+    assert after["state"] == follow_on_state, after["reasons"]
+    assert after["primary_reason"] == follow_on_reason, after["reasons"]
+    assert after["reasons"] == (() if follow_on_reason is None else (follow_on_reason,)), (
+        after["reasons"]
+    )
+    assert _answer_for(after, code) is True
+
+
+def test_the_evidence_target_not_resolved_check_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """T-24-103, chain position 1. With `_target_resolved` neutralised, a target reporting its own
+    refusal no longer stops the acquisition: the named follow-on answer is a full acquisition."""
+    _assert_check_is_load_bearing(
+        monkeypatch,
+        tmp_path,
+        code=acquisition.EVIDENCE_TARGET_NOT_RESOLVED,
+        predicate_name="_target_resolved",
+        driver=_drive_target_not_resolved,
+        follow_on_state=acquisition.ACQUISITION_STATE_ACQUIRED,
+        follow_on_reason=None,
+    )
+
+
+def test_the_evidence_profile_unusable_check_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """T-24-103, chain position 2. With `_profile_usable` neutralised, a dict carrying no
+    `controls` key is accepted as a profile and the acquisition proceeds."""
+    _assert_check_is_load_bearing(
+        monkeypatch,
+        tmp_path,
+        code=acquisition.EVIDENCE_PROFILE_UNUSABLE,
+        predicate_name="_profile_usable",
+        driver=_drive_profile_unusable,
+        follow_on_state=acquisition.ACQUISITION_STATE_ACQUIRED,
+        follow_on_reason=None,
+    )
+
+
+def test_the_evidence_repository_provider_unavailable_check_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """T-24-103, chain position 3. With `_repository_provider_answered` neutralised, a seam that
+    never answered produces a silently empty repository-evidence half rather than a refusal --
+    which is exactly the failure this position exists to prevent."""
+    _assert_check_is_load_bearing(
+        monkeypatch,
+        tmp_path,
+        code=acquisition.EVIDENCE_REPOSITORY_PROVIDER_UNAVAILABLE,
+        predicate_name="_repository_provider_answered",
+        driver=_drive_repository_provider_unavailable,
+        follow_on_state=acquisition.ACQUISITION_STATE_ACQUIRED,
+        follow_on_reason=None,
+    )
+
+
+def test_the_evidence_platform_provider_unavailable_check_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """T-24-103, chain position 4 -- the same statement about the other seam."""
+    _assert_check_is_load_bearing(
+        monkeypatch,
+        tmp_path,
+        code=acquisition.EVIDENCE_PLATFORM_PROVIDER_UNAVAILABLE,
+        predicate_name="_platform_provider_answered",
+        driver=_drive_platform_provider_unavailable,
+        follow_on_state=acquisition.ACQUISITION_STATE_ACQUIRED,
+        follow_on_reason=None,
+    )
+
+
+def test_the_evidence_record_not_fixture_marked_check_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """T-24-104's leg, chain position 5 -- **ACQUIRE-03's own control.** With
+    `_every_record_is_fixture_marked` neutralised, the record whose source reads
+    `live:platform/response` is acquired and handed downstream, where nothing later in the
+    pipeline distinguishes it from a live observation. That is the whole reason the marker check
+    exists, and this leg is the proof that removing it has that consequence."""
+    _assert_check_is_load_bearing(
+        monkeypatch,
+        tmp_path,
+        code=acquisition.EVIDENCE_RECORD_NOT_FIXTURE_MARKED,
+        predicate_name="_every_record_is_fixture_marked",
+        driver=_drive_record_not_fixture_marked,
+        follow_on_state=acquisition.ACQUISITION_STATE_ACQUIRED,
+        follow_on_reason=None,
+    )
+
+
+def test_the_evidence_record_malformed_check_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """T-24-105's leg, chain position 6. With `_every_record_is_well_formed` neutralised, a record
+    missing `recorded_at_utc` is acquired despite being invalid against the frozen
+    `$defs/evidence_record`."""
+    _assert_check_is_load_bearing(
+        monkeypatch,
+        tmp_path,
+        code=acquisition.EVIDENCE_RECORD_MALFORMED,
+        predicate_name="_every_record_is_well_formed",
+        driver=_drive_record_malformed,
+        follow_on_state=acquisition.ACQUISITION_STATE_ACQUIRED,
+        follow_on_reason=None,
+    )
+
+
+def test_the_evidence_record_id_not_unique_check_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """T-24-106's leg, chain position 7. With `_every_record_id_is_unique` neutralised, two
+    records sharing an identifier are both acquired, and one will displace the other wherever
+    downstream keys on that identifier."""
+    _assert_check_is_load_bearing(
+        monkeypatch,
+        tmp_path,
+        code=acquisition.EVIDENCE_RECORD_ID_NOT_UNIQUE,
+        predicate_name="_every_record_id_is_unique",
+        driver=_drive_record_id_not_unique,
+        follow_on_state=acquisition.ACQUISITION_STATE_ACQUIRED,
+        follow_on_reason=None,
+    )
+
+
+def test_the_declared_acquisition_chain_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """T-24-103's second half: the chain tuple itself is read at call time, not frozen at import.
+
+    `_ACQUISITION_CHECKS` is rebound to a single pair naming only the last position. A driver that
+    would otherwise return the chain's **first** code then acquires, because the position that
+    would have refused it is no longer walked; and the one surviving position still refuses its own
+    driver, so the rebinding is proved to have installed a working chain rather than an empty one.
+    Both halves are needed: an emptied tuple would satisfy the first assertion alone.
+
+    This is what keeps `ACQUISITION_REFUSAL_CODES`'s derivation from being decorative -- a
+    declaration derived from a tuple nothing reads at call time would describe an order the code
+    does not actually walk.
+    """
+    last_pair = acquisition._ACQUISITION_CHECKS[-1]
+    assert last_pair == (
+        acquisition.EVIDENCE_RECORD_ID_NOT_UNIQUE,
+        "_every_record_id_is_unique",
+    )
+    monkeypatch.setattr(acquisition, "_ACQUISITION_CHECKS", (last_pair,))
+
+    early = _drive_target_not_resolved(tmp_path)
+    assert tuple(entry["code"] for entry in early["checks"]) == (last_pair[0],)
+    assert early["state"] == acquisition.ACQUISITION_STATE_ACQUIRED, early["reasons"]
+    assert early["primary_reason"] is None
+    assert early["reasons"] == ()
+
+    surviving = _drive_record_id_not_unique(tmp_path)
+    assert tuple(entry["code"] for entry in surviving["checks"]) == (last_pair[0],)
+    _assert_refused_with(surviving, acquisition.EVIDENCE_RECORD_ID_NOT_UNIQUE)
+
+
+def test_the_reason_list_and_the_primary_reason_agree(tmp_path: Path) -> None:
+    """T-24-107. One record that is both unmarked and malformed trips two chain positions at once.
+
+    `primary_reason` must be the **earlier** code in chain order, `reasons` must carry both in
+    chain order, and `primary_reason` must be `reasons[0]`. A diagnosis list that disagreed with
+    the governing reason is how a refusal record becomes unreadable downstream: a reader sorting or
+    de-duplicating `reasons` would report a different cause from the one the acquisition acted on.
+    """
+    both = _well_formed_record(
+        source=_UNMARKED_PLATFORM_SOURCE, content_sha256=_SYNTHETIC_DIGEST[:63]
+    )
+    result = _acquire_with(
+        tmp_path, platform_evidence_provider=_stub_seam(_platform_envelope(both))
+    )
+
+    marker = acquisition.EVIDENCE_RECORD_NOT_FIXTURE_MARKED
+    malformed = acquisition.EVIDENCE_RECORD_MALFORMED
+    declared = acquisition.ACQUISITION_REFUSAL_CODES
+    assert declared.index(marker) < declared.index(malformed)
+
+    _assert_refused_with(result, marker)
+    assert result["reasons"] == (marker, malformed), result["reasons"]
+    assert result["primary_reason"] == result["reasons"][0]
+
+    positions = [declared.index(code) for code in result["reasons"]]
+    assert positions == sorted(positions), (result["reasons"], positions)
+
+
+def test_every_check_entry_records_its_predicate_answer(tmp_path: Path) -> None:
+    """T-24-107's other half. The returned `checks` collection holds one entry per pair in
+    `_ACQUISITION_CHECKS`, in the same order, each naming its code and its predicate and carrying
+    a real boolean answer -- so a refusal record says what every position answered, not only which
+    one governed. Asserted over an acquired result and a refused one, because a `checks` list built
+    only on the refusal path would satisfy a refusal-only version of this test.
+    """
+    for result in (
+        acquisition.acquire_repository_evidence(**_seams_with(tmp_path)),
+        _drive_record_id_not_unique(tmp_path),
+    ):
+        checks = result["checks"]
+        assert len(checks) == len(acquisition._ACQUISITION_CHECKS)
+        assert tuple(entry["code"] for entry in checks) == acquisition.ACQUISITION_REFUSAL_CODES
+        assert tuple(entry["predicate"] for entry in checks) == tuple(
+            predicate for _code, predicate in acquisition._ACQUISITION_CHECKS
+        )
+        for entry in checks:
+            assert set(entry) == {"code", "predicate", "answer"}, sorted(entry)
+            assert isinstance(entry["answer"], bool), entry
+        refused = result["state"] == acquisition.ACQUISITION_STATE_REFUSED
+        assert any(entry["answer"] is False for entry in checks) is refused

@@ -1083,3 +1083,54 @@ this task adds `test_the_import_closure_gate_states_its_narrower_true_claim_and_
 with the same three arms: the claim is stated, the other half is named and resolvable to a real
 top-level `def`, and the claim is still factually true (`read_text` absent from `FORBIDDEN_CALLS`,
 which still has nine members). Round 6 is its firing leg.
+
+## 24-08 Task 1 -- the seven acquisition-code drivers and the reachability sweep
+
+Date: 2026-09-21. Executor: gsd-executor for plan 24-08, HEAD `6fcee920e1` before the task.
+
+Eight tests were added to `tests/test_demo1a_evidence_acquisition.py` -- one driver per declared
+acquisition refusal code, plus
+`test_each_declared_acquisition_code_is_individually_reachable` -- and the file was run before
+anything was fixed:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_evidence_acquisition.py --tb=short
+
+**Observed RED, the runner's own summary line: `7 failed, 15 passed in 27.06s`.**
+
+The seven failures were every new test that composes more than one acquisition. One failing
+assertion verbatim, from
+`test_each_declared_acquisition_code_is_individually_reachable`:
+
+    E   FileExistsError: [WinError 183] Cannot create a file when that file already exists:
+    'C:\temp\standars\hayes-verify\.pytest-temp\test_each_declared_acquisition0\demo1a-fixture-repository'
+
+**The cause, read from source rather than inferred.** `_real_seams` (plan 24-07) calls
+`_registration_for` -> `_build_fixture_repository` -> `_init_throwaway`
+(`tests/test_demo1a_profile_consumption_gate.py:87`), which does a bare `repo.mkdir()` with no
+`exist_ok`. A second `_real_seams` call against the same `tmp_path` therefore raises. Every plan
+24-07 test called it exactly once; every driver here composes at least one acquisition and the
+reachability sweep composes seven.
+
+**Fixed in the tests, never in the module.** `_seams_with` now builds under its own numbered child
+directory of `tmp_path` (`seam-build-N`, from a per-process `itertools.count`) and calls
+`_real_seams` there. `_real_seams` itself is untouched: relaxing it to `exist_ok=True` would let
+two compositions silently share one throwaway repository, which is a worse defect than the one it
+would hide. `git diff --quiet HEAD -- src/hayes_verify/demo1a_evidence_acquisition.py` exits `0`.
+
+**GREEN after the fix:** `22 passed in 64.03s (0:01:04)`, no failure and no skip. The reachability
+sweep selected alone: `1 passed, 21 deselected in 13.60s`.
+
+**What this RED does and does not establish, stated honestly.** The failure above is a harness
+failure, not a refusal-chain failure: the chain these eight tests drive already shipped in plan
+24-07, so writing a driving test for an existing control cannot produce a RED that shows the
+control is load-bearing. The genuine per-code RED evidence for these seven codes is Task 2's seven
+legs, each of which neutralises one predicate and observes the refusal disappear. That is recorded
+in Task 2's own section below, and no claim is made here that it was observed in this one.
+
+Other figures measured for this task:
+
+- `grep -cE "def test_(an_unresolved_target|an_unusable_profile|...)"` over the test file: `7`.
+- `ruff check` over the test file: `All checks passed!`.
+- `git status --porcelain` piped to a line count: `266` before the commit (the one modified test
+  file above the phase baseline of `265`), `265` after it.

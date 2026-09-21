@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import ast
 import inspect
+import itertools
 import types
 from pathlib import Path
 from typing import Final, Protocol
@@ -556,3 +557,392 @@ def test_the_module_docstring_names_both_enforcing_checks() -> None:
         "evidence-source class and nothing here may claim per-control coverage"
     )
     assert "EVALUATE-01" in doc
+
+
+# ---------------------------------------------------------------------------------------------
+# Plan 24-08 Task 1 -- one driving test per declared acquisition refusal code
+# ---------------------------------------------------------------------------------------------
+#
+# Every driver below degrades exactly one seam of `_real_seams` and leaves the rest of the
+# composition real, so the code it produces is produced by that degradation and not by an
+# incidentally broken neighbour. The drivers are module-level functions rather than inline test
+# bodies because Task 2's legs re-run the very same driver with one predicate neutralised: a leg
+# that re-derived its own driver could drift from the test it is the leg for, and the drift would
+# always be in the direction of passing.
+
+_SYNTHETIC_PLATFORM_SOURCE: Final[str] = "fixture:platform/synthetic_record"
+_SECOND_SYNTHETIC_PLATFORM_SOURCE: Final[str] = "fixture:platform/synthetic_record_two"
+
+# Deliberately not `fixture:`-prefixed. This is the shape ACQUIRE-03's refusal exists for: a record
+# whose source reads as a live platform response, which CLAUDE.md's Scope section authorises in no
+# phase of this milestone.
+_UNMARKED_PLATFORM_SOURCE: Final[str] = "live:platform/response"
+
+_SYNTHETIC_DIGEST: Final[str] = "a" * 64
+
+# The EV-9000 band, outside the repository seam's EV-0001+ and the platform seam's EV-1001+, so a
+# synthetic record can never collide with a real one by accident -- and the duplicate-identifier
+# driver's collision is the only collision any test here produces.
+_SYNTHETIC_RECORD_ID: Final[str] = "EV-9001"
+_SECOND_SYNTHETIC_RECORD_ID: Final[str] = "EV-9002"
+
+
+def _stub_seam(value: object):
+    """A zero-argument callable returning `value`.
+
+    Zero-argument because that is the seam contract the orchestrator declares and
+    `test_every_acquisition_seam_call_signature_is_zero_argument` pins: a degraded seam must
+    exercise the same call shape a real one does, or the degradation would be measuring a
+    different orchestrator from the one that ships.
+    """
+
+    def _seam() -> object:
+        return value
+
+    return _seam
+
+
+def _raising_seam():
+    """A zero-argument callable that raises. Two of the seam codes below have a raising case as
+    well as a wrong-shape case, and both must produce the same code with nothing propagating."""
+
+    def _seam() -> dict:
+        raise RuntimeError("the degraded seam could not answer")
+
+    return _seam
+
+
+# `_real_seams` builds a throwaway fixture repository at a fixed name under the directory it is
+# given, with `Path.mkdir()` and no `exist_ok`, so calling it twice against one `tmp_path` raises
+# `FileExistsError`. Several tests below compose more than one acquisition, and the reachability
+# sweep composes seven. Each build therefore gets its own numbered child directory of `tmp_path`.
+# The counter is per-process and never reset: two builds in one test must not share a directory
+# either. Deliberately not fixed by relaxing `_real_seams` -- that helper is plan 24-07's and is
+# shared, and a silent `exist_ok=True` there would let two compositions reuse one repository.
+_SEAM_BUILD_COUNTER: Final[itertools.count] = itertools.count()
+
+
+def _seams_with(tmp_path: Path, **overrides) -> dict:
+    """`_real_seams` over a fresh child of `tmp_path`, with the named seams replaced and nothing
+    else changed.
+
+    A keyword naming no declared seam is rejected rather than silently ignored: a mistyped seam
+    name would otherwise leave the composition entirely real, the acquisition would succeed, and
+    the driver would be measuring nothing at all.
+    """
+    build_root = tmp_path / f"seam-build-{next(_SEAM_BUILD_COUNTER)}"
+    build_root.mkdir()
+    seams = _real_seams(build_root)
+    unknown = sorted(set(overrides) - set(seams))
+    assert unknown == [], f"no such seam on acquire_repository_evidence: {unknown}"
+    seams.update(overrides)
+    return seams
+
+
+def _well_formed_record(**overrides) -> dict:
+    """One synthetic platform evidence record carrying exactly the six frozen required fields.
+
+    The field list is asserted equal to `EVIDENCE_RECORD_REQUIRED_FIELDS` rather than retyped, so
+    a change to the frozen shape fails here rather than quietly leaving a driver degrading a field
+    the module no longer requires.
+    """
+    record = {
+        "evidence_record_id": _SYNTHETIC_RECORD_ID,
+        "evidence_source_class": "EMS_PLATFORM_EVIDENCE",
+        "source": _SYNTHETIC_PLATFORM_SOURCE,
+        "acquisition_method": "DEMO1A_SYNTHETIC_RECORDED_RESPONSE",
+        "recorded_at_utc": _FIXED_RECORDED_AT_UTC,
+        "content_sha256": _SYNTHETIC_DIGEST,
+    }
+    assert tuple(record) == acquisition.EVIDENCE_RECORD_REQUIRED_FIELDS, sorted(record)
+    record.update(overrides)
+    return record
+
+
+def _platform_envelope(*records: dict) -> dict:
+    """The platform seam's own envelope shape around `records`."""
+    return {"records": tuple(records), "read_error": None}
+
+
+def _acquire_with(tmp_path: Path, **overrides) -> dict:
+    """One acquisition over `_real_seams(tmp_path)` with the named seams degraded."""
+    return acquisition.acquire_repository_evidence(**_seams_with(tmp_path, **overrides))
+
+
+def _drive_target_not_resolved(tmp_path: Path) -> dict:
+    """The target seam answers, but reports a refusal of its own -- a real member of
+    `demo1a_target_resolution.TARGET_RESOLUTION_REFUSAL_CODES`, read from that tuple rather than
+    retyped, so a rename there fails here instead of leaving this driver degrading nothing."""
+    assert target.TARGET_RESOLUTION_REFUSAL_CODES, "no target refusal code to draw on"
+    refusal = target.TARGET_RESOLUTION_REFUSAL_CODES[0]
+    return _acquire_with(
+        tmp_path,
+        target_provider=_stub_seam(
+            {
+                "refusal": refusal,
+                "repository_name": FIXTURE_REPOSITORY_NAME,
+                "commit_sha": "0" * 40,
+            }
+        ),
+    )
+
+
+def _drive_profile_unusable(tmp_path: Path) -> dict:
+    """The profile seam answers with a dict carrying no `controls` key at all."""
+    return _acquire_with(tmp_path, profile_provider=_stub_seam({"schema_version": "1.0.0"}))
+
+
+def _drive_repository_provider_unavailable(tmp_path: Path) -> dict:
+    """The repository seam answers with something that is not a dict, so it did not answer."""
+    return _acquire_with(
+        tmp_path, repository_evidence_provider=_stub_seam(["not", "an", "envelope"])
+    )
+
+
+def _drive_platform_provider_unavailable(tmp_path: Path) -> dict:
+    """The platform seam answers with something that is not a dict, so it did not answer."""
+    return _acquire_with(
+        tmp_path, platform_evidence_provider=_stub_seam(["not", "an", "envelope"])
+    )
+
+
+def _drive_record_not_fixture_marked(tmp_path: Path) -> dict:
+    """One otherwise-valid record whose `source` reads as a live platform response."""
+    unmarked = _well_formed_record(source=_UNMARKED_PLATFORM_SOURCE)
+    return _acquire_with(
+        tmp_path, platform_evidence_provider=_stub_seam(_platform_envelope(unmarked))
+    )
+
+
+def _drive_record_malformed(tmp_path: Path) -> dict:
+    """One record missing `recorded_at_utc`, the field named by deriving it from the frozen
+    required-field tuple rather than by retyping a field list here."""
+    field = "recorded_at_utc"
+    assert field in acquisition.EVIDENCE_RECORD_REQUIRED_FIELDS, field
+    record = _well_formed_record()
+    del record[field]
+    return _acquire_with(
+        tmp_path, platform_evidence_provider=_stub_seam(_platform_envelope(record))
+    )
+
+
+def _drive_record_id_not_unique(tmp_path: Path) -> dict:
+    """Two individually well-formed records carrying the same `evidence_record_id`."""
+    first = _well_formed_record()
+    second = _well_formed_record(source=_SECOND_SYNTHETIC_PLATFORM_SOURCE)
+    assert second["evidence_record_id"] == first["evidence_record_id"]
+    return _acquire_with(
+        tmp_path, platform_evidence_provider=_stub_seam(_platform_envelope(first, second))
+    )
+
+
+# The (code, driver) table the reachability sweep walks. Module-level rather than local to that
+# test because Task 2's seven named legs each re-run their own code's driver: one table, one
+# driver per code, so a leg and its driving test can never be about different degradations.
+_ACQUISITION_CODE_DRIVERS: Final[tuple[tuple[str, object], ...]] = (
+    (acquisition.EVIDENCE_TARGET_NOT_RESOLVED, _drive_target_not_resolved),
+    (acquisition.EVIDENCE_PROFILE_UNUSABLE, _drive_profile_unusable),
+    (
+        acquisition.EVIDENCE_REPOSITORY_PROVIDER_UNAVAILABLE,
+        _drive_repository_provider_unavailable,
+    ),
+    (acquisition.EVIDENCE_PLATFORM_PROVIDER_UNAVAILABLE, _drive_platform_provider_unavailable),
+    (acquisition.EVIDENCE_RECORD_NOT_FIXTURE_MARKED, _drive_record_not_fixture_marked),
+    (acquisition.EVIDENCE_RECORD_MALFORMED, _drive_record_malformed),
+    (acquisition.EVIDENCE_RECORD_ID_NOT_UNIQUE, _drive_record_id_not_unique),
+)
+
+
+def _assert_refused_with(result: dict, code: str) -> None:
+    """The three things every refusal must say: the state, the governing reason, and that nothing
+    was handed downstream. A refused acquisition returning records would be the worst of the three
+    failures, because a caller reading `records` without reading `state` would never see it."""
+    assert result["state"] == acquisition.ACQUISITION_STATE_REFUSED, result["state"]
+    assert result["primary_reason"] == code, (result["primary_reason"], result["reasons"])
+    assert result["records"] == (), result["records"]
+
+
+def test_an_unresolved_target_refuses_the_acquisition(tmp_path: Path) -> None:
+    """T-24-102, chain position 1. A target that did not resolve makes an acquisition pointless,
+    so the orchestrator refuses rather than acquiring evidence about an unverified repository."""
+    _assert_refused_with(
+        _drive_target_not_resolved(tmp_path), acquisition.EVIDENCE_TARGET_NOT_RESOLVED
+    )
+
+
+def test_an_unusable_profile_refuses_the_acquisition(tmp_path: Path) -> None:
+    """T-24-102, chain position 2, in two shapes: a profile dict with no `controls` key, and one
+    whose `controls` is present but is not a list. Both are unreadable as a profile, and both must
+    report the same code -- a second code for the second shape would be a distinction the caller
+    cannot act on."""
+    _assert_refused_with(
+        _drive_profile_unusable(tmp_path), acquisition.EVIDENCE_PROFILE_UNUSABLE
+    )
+
+    not_a_list = _acquire_with(
+        tmp_path, profile_provider=_stub_seam({"controls": "EMS-CTRL-001"})
+    )
+    _assert_refused_with(not_a_list, acquisition.EVIDENCE_PROFILE_UNUSABLE)
+
+
+def test_an_unavailable_repository_provider_refuses_the_acquisition(tmp_path: Path) -> None:
+    """T-24-102, chain position 3, in two shapes: the seam returns a non-dict, and the seam
+    raises. Both report the same code, and in neither case does anything propagate out of the
+    orchestrator -- the call below returning a dict at all is that assertion."""
+    _assert_refused_with(
+        _drive_repository_provider_unavailable(tmp_path),
+        acquisition.EVIDENCE_REPOSITORY_PROVIDER_UNAVAILABLE,
+    )
+
+    raised = _acquire_with(tmp_path, repository_evidence_provider=_raising_seam())
+    assert isinstance(raised, dict), "the provider's exception propagated out of the orchestrator"
+    _assert_refused_with(raised, acquisition.EVIDENCE_REPOSITORY_PROVIDER_UNAVAILABLE)
+
+
+def test_an_unavailable_platform_provider_refuses_the_acquisition(tmp_path: Path) -> None:
+    """T-24-102, chain position 4 -- the same two shapes against the other seam, kept as its own
+    code so the two evidence channels can never be collapsed into one diagnosis."""
+    _assert_refused_with(
+        _drive_platform_provider_unavailable(tmp_path),
+        acquisition.EVIDENCE_PLATFORM_PROVIDER_UNAVAILABLE,
+    )
+
+    raised = _acquire_with(tmp_path, platform_evidence_provider=_raising_seam())
+    assert isinstance(raised, dict), "the provider's exception propagated out of the orchestrator"
+    _assert_refused_with(raised, acquisition.EVIDENCE_PLATFORM_PROVIDER_UNAVAILABLE)
+
+
+def test_an_unmarked_evidence_record_refuses_the_acquisition(tmp_path: Path) -> None:
+    """**ACQUIRE-03's refusal** (T-24-104), chain position 5, proven in both directions.
+
+    Why this position is early in the chain: the `fixture:` marker is what stops a record ever
+    being read as live evidence downstream, and CLAUDE.md § Scope authorises no live evidence
+    acquisition in any phase of this milestone. A record that reaches a package unmarked is the one
+    failure that cannot be detected later by inspecting the package, because by then the record
+    looks exactly like a live observation. It is therefore checked before the structural shape and
+    before the cross-record property, both of which a reader can re-derive from the package itself.
+
+    The second half is what makes the code driven by the marker and by nothing else: the identical
+    record with `source` restored to its `fixture:`-prefixed value is **not** refused. The two
+    records differ in exactly one key, and the schema validation of each is asserted alongside, so
+    neither half can be passing for an unrelated reason.
+    """
+    unmarked = _well_formed_record(source=_UNMARKED_PLATFORM_SOURCE)
+    marked = _well_formed_record()
+    assert {
+        key for key in marked if marked[key] != unmarked.get(key)
+    } == {"source"}, "the two halves differ in more than the marker"
+
+    assert not unmarked["source"].startswith(acquisition.FIXTURE_SOURCE_PREFIX)
+    assert marked["source"].startswith(acquisition.FIXTURE_SOURCE_PREFIX)
+
+    schema = contracts.ASSESSMENT_PACKAGE_SCHEMA_NAME
+    assert contracts.definition_errors(schema, "evidence_record", marked) == []
+    assert contracts.definition_errors(schema, "evidence_record", unmarked) != []
+
+    _assert_refused_with(
+        _drive_record_not_fixture_marked(tmp_path),
+        acquisition.EVIDENCE_RECORD_NOT_FIXTURE_MARKED,
+    )
+
+    restored = _acquire_with(
+        tmp_path, platform_evidence_provider=_stub_seam(_platform_envelope(marked))
+    )
+    assert restored["state"] == acquisition.ACQUISITION_STATE_ACQUIRED, restored["reasons"]
+    assert restored["primary_reason"] is None
+    assert marked in restored["records"]
+
+
+def test_a_malformed_evidence_record_refuses_the_acquisition(tmp_path: Path) -> None:
+    """T-24-105, chain position 6, in three shapes: a record missing a required field, a
+    sixty-three-character digest, and a digest carrying an uppercase hex digit.
+
+    The missing-field case names its field by membership in `EVIDENCE_RECORD_REQUIRED_FIELDS`
+    rather than by retyping a field list, and the whole tuple is swept so no required field is
+    accidentally optional -- a field the chain does not actually require would pass a
+    one-field-sampled version of this test.
+    """
+    _assert_refused_with(
+        _drive_record_malformed(tmp_path), acquisition.EVIDENCE_RECORD_MALFORMED
+    )
+
+    for field in acquisition.EVIDENCE_RECORD_REQUIRED_FIELDS:
+        record = _well_formed_record()
+        del record[field]
+        result = _acquire_with(
+            tmp_path, platform_evidence_provider=_stub_seam(_platform_envelope(record))
+        )
+        assert result["state"] == acquisition.ACQUISITION_STATE_REFUSED, field
+        assert result["records"] == (), field
+        # Dropping `source` also trips the earlier fixture-marker position, so the *governing*
+        # reason is that earlier code for that one field. What is asserted for all six is that
+        # position 6 reported the malformation -- which is the statement this test is about.
+        assert acquisition.EVIDENCE_RECORD_MALFORMED in result["reasons"], (
+            field,
+            result["reasons"],
+        )
+
+    short = _well_formed_record(content_sha256=_SYNTHETIC_DIGEST[:63])
+    assert len(short["content_sha256"]) == 63
+    _assert_refused_with(
+        _acquire_with(
+            tmp_path, platform_evidence_provider=_stub_seam(_platform_envelope(short))
+        ),
+        acquisition.EVIDENCE_RECORD_MALFORMED,
+    )
+
+    upper = _well_formed_record(content_sha256="A" + _SYNTHETIC_DIGEST[1:])
+    assert len(upper["content_sha256"]) == 64
+    _assert_refused_with(
+        _acquire_with(
+            tmp_path, platform_evidence_provider=_stub_seam(_platform_envelope(upper))
+        ),
+        acquisition.EVIDENCE_RECORD_MALFORMED,
+    )
+
+
+def test_two_records_sharing_an_identifier_refuse_the_acquisition(tmp_path: Path) -> None:
+    """T-24-106, chain position 7, proven in both directions. A shared identifier is how one
+    record silently displaces another downstream, so the pair is refused; the same pair with
+    distinct identifiers is not, which is what makes the identifier the thing being measured."""
+    _assert_refused_with(
+        _drive_record_id_not_unique(tmp_path), acquisition.EVIDENCE_RECORD_ID_NOT_UNIQUE
+    )
+
+    first = _well_formed_record()
+    second = _well_formed_record(
+        evidence_record_id=_SECOND_SYNTHETIC_RECORD_ID,
+        source=_SECOND_SYNTHETIC_PLATFORM_SOURCE,
+    )
+    assert first["evidence_record_id"] != second["evidence_record_id"]
+    distinct = _acquire_with(
+        tmp_path, platform_evidence_provider=_stub_seam(_platform_envelope(first, second))
+    )
+    assert distinct["state"] == acquisition.ACQUISITION_STATE_ACQUIRED, distinct["reasons"]
+    assert distinct["primary_reason"] is None
+    identifiers = [record["evidence_record_id"] for record in distinct["records"]]
+    assert len(identifiers) == len(set(identifiers))
+
+
+def test_each_declared_acquisition_code_is_individually_reachable(tmp_path: Path) -> None:
+    """T-24-102. Every declared code is produced by some condition, and no two conditions produce
+    the same one.
+
+    A code no driver can produce reads as a control while enforcing nothing -- the shape CLAUDE.md
+    § Threat models exists to catch. The collected set is compared against
+    `set(ACQUISITION_REFUSAL_CODES)`, the module's own derived declaration, never against a list
+    retyped here: a code added to the chain with no driver fails this test on the next run.
+    """
+    assert len(_ACQUISITION_CODE_DRIVERS) == len(acquisition.ACQUISITION_REFUSAL_CODES)
+
+    collected: list[str] = []
+    for code, driver in _ACQUISITION_CODE_DRIVERS:
+        result = driver(tmp_path)
+        _assert_refused_with(result, code)
+        collected.append(result["primary_reason"])
+
+    assert len(collected) == len(set(collected)), f"two drivers returned the same code: {collected}"
+    assert set(collected) == set(acquisition.ACQUISITION_REFUSAL_CODES), {
+        "undriven": sorted(set(acquisition.ACQUISITION_REFUSAL_CODES) - set(collected)),
+        "undeclared": sorted(set(collected) - set(acquisition.ACQUISITION_REFUSAL_CODES)),
+    }

@@ -341,3 +341,54 @@ Removing or relocating that basetemp would change a requirement check's behaviou
 binding as a precondition the provider enforces with a named refusal rather than a swallowed
 `ValueError`. Either way, add a test that pins the behaviour for an out-of-repo fixture directory so
 the basetemp setting stops being load-bearing for ACQUIRE-03.
+
+## 9. "At the contracted SHA" is proven at the seam and carried nowhere past it
+
+**Logged, not fixed. Its disposition is a developer ruling, not an orchestrator decision.**
+Found by the validate-phase audit (`24-VALIDATION.md`, ACQUIRE-01(b) / ROADMAP criterion 3, PARTIAL).
+Neither the code review nor the security audit named this instance, although both looked at these
+files: it is a fresh case of the structural gap `24-SECURITY.md`'s unregistered flag 1 describes --
+the composition boundary between 24-06's seam and 24-07's orchestrator has no threat row of its own,
+and all three review Criticals lived there too.
+
+**What is true.** `tests/test_demo1a_repository_evidence_provider.py:181`
+(`test_the_provider_reads_the_contracted_commit_and_not_the_working_tree`) genuinely proves the seam
+reads the commit it was constructed with rather than the working tree, by making a fixture
+repository's working tree disagree with its committed content. That test is sound and is not in
+question.
+
+**What is missing.** Nothing relates that commit to the commit the **target contract** names.
+Verified independently by the orchestrator against the shipped module:
+
+- No member of `ACQUISITION_REFUSAL_CODES` contains `COMMIT` or `SHA` (grep over the declared codes
+  returns nothing), so there is no refusal for a seam bound to the wrong commit.
+- `_target_resolved` asserts only that `repository_name` and `commit_sha` are non-empty strings. It
+  never compares `commit_sha` to anything the repository seam used.
+- `$defs.evidence_record` carries exactly six members -- `acquisition_method`, `content_sha256`,
+  `evidence_record_id`, `evidence_source_class`, `recorded_at_utc`, `source` -- none of them a
+  commit. So a Phase 25 or 26 reader cannot re-derive the binding from the record either.
+- The auditor's probe over the shipped module reports the contracted commit appears nowhere in the
+  returned result.
+
+**Why it currently holds.** Every caller in the suite wires the same SHA into both seams. That is
+precisely the "the design makes it impossible" shape CLAUDE.md rejects: the invariant is maintained
+by caller discipline, and no named test fails if a caller stops maintaining it.
+
+**Why this matters now rather than later.** Phase 25's evaluators consume these records. An
+evaluator that reads a record cannot today tell which commit the evidence came from, so a conclusion
+drawn from evidence acquired at the wrong commit would be indistinguishable from a correct one --
+the exact class of success-shaped answer over an unverified input that this project's core value
+exists to prevent.
+
+**Three dispositions, none of them an agent's to choose:**
+1. A governed stop -- a new refusal code when the repository seam's commit does not equal the
+   contract's `commit_sha`, with a driver and a firing leg in the existing chain shape.
+2. A disclosure -- carry the commit in the result and in `evidence_record`, as CR-01's `missing_paths`
+   was carried, leaving the binding visible but unrefused. Note this touches the frozen Phase 21
+   package schema, which is a contract change and needs its own ruling.
+3. An accepted caller obligation -- state in the orchestrator's docstring that binding both seams to
+   the contract's commit is the caller's duty, and add a named test asserting the docstring says so,
+   so at least the obligation is enforced as documentation rather than assumed.
+
+Recorded beside the two other rulings not given in this phase: the partial-acquisition-gap question
+(`24-REVIEW.md` § A ruling NOT given) and this one.

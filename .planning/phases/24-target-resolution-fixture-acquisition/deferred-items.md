@@ -392,3 +392,26 @@ exists to prevent.
 
 Recorded beside the two other rulings not given in this phase: the partial-acquisition-gap question
 (`24-REVIEW.md` § A ruling NOT given) and this one.
+
+**CLOSED IN CODE 2026-09-21 at `bff1c4490b`**, implementing D24-10's governed stop.
+`EVIDENCE_REPOSITORY_COMMIT_MISMATCH` is chain position 5 of ten, predicate
+`_repository_commit_matches_the_contract`. The repository envelope now reports `commit_sha` on both
+its acquired and its classified-read-failure returns; the result dict carries `contracted_commit`
+and `repository_commit`, on the same terms as CR-01's `missing_paths` (not emptied on refusal,
+because a refusal naming neither commit is a diagnosis no caller can act on).
+
+Measured by the orchestrator against the shipped module: declared codes 9 -> 10; codes naming
+COMMIT or SHA `[]` -> `['EVIDENCE_REPOSITORY_COMMIT_MISMATCH']`; a mismatched composition went
+`ACQUIRED`/`None`/3 records -> `REFUSED`/`EVIDENCE_REPOSITORY_COMMIT_MISMATCH`/0 records, while a
+matched composition still acquires. Import closure still exactly `{__future__, typing}`, all four
+seam signatures still `['self']`, and `schemas/` byte-unchanged -- the disclosure option D24-10 did
+not select would have required amending the frozen Phase 21 package schema, and it was not touched.
+
+**Why position 5, and what it revealed.** A seam bound to the wrong commit is a *cause* of an empty
+or partial acquisition, since one commit's declared paths need not exist in another. Before this
+code existed the mismatch presented as a three-path "gap" -- which D24-09 rules is a benign
+disclosure. The wrong-commit case was therefore hiding inside a ruled-benign shape, and the three
+records it accepted were genuine, schema-valid, `fixture:`-marked records recomputed from real
+committed blobs, one of them byte-identical to what a correct acquisition produces. Nothing
+downstream could have detected it by inspecting records. D24-09 and D24-10 only cohere because both
+were given.

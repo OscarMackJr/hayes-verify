@@ -71,10 +71,13 @@ evidence path that is absent at the contracted commit in its envelope's `missing
 such a path "is how an acquisition gap becomes an evaluation conclusion in a later phase". This
 module reads that member, keeps it in the assembled state as `repository_missing_paths`, and returns
 it under `missing_paths` on **every** path, refused or acquired: a disclosure a caller cannot see is
-the same as no disclosure at all. It is deliberately **not** a refusal of its own. Making a partial
-gap a governed stop is a developer ruling this module may not take on its own, and the honest record
-of a ruling not given is this sentence rather than an invented code. An acquisition that produced no
-record *at all* is a different statement, and that one does stop, at `EVIDENCE_NOTHING_ACQUIRED`.
+the same as no disclosure at all. It is deliberately **not** a refusal of its own. Whether a partial
+gap should instead be a governed stop was a developer ruling this module could not take on its own,
+and it has since been given: **D24-09, 2026-09-21, "Keep as disclosure"**, recorded in
+`.planning/phases/24-target-resolution-fixture-acquisition/24-CONTEXT.md`. The behaviour this
+paragraph describes is therefore the ruled behaviour, not an unruled default. An acquisition that
+produced no record *at all* is a different statement, and that one does stop, at
+`EVIDENCE_NOTHING_ACQUIRED`.
 `test_a_declared_path_missing_at_the_contracted_commit_is_surfaced` is the enforcing check.
 
 **This module assigns no outcome.** `ACQUISITION_STATE_ACQUIRED` and `ACQUISITION_STATE_REFUSED`

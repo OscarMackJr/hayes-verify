@@ -8,10 +8,11 @@ created: 2026-09-20
 signed_off: 2026-09-20
 audited: 2026-09-21
 audit_head: 3aa4fa3552
-verdict: COVERED_WITH_THREE_PARTIAL_CLAUSES
+verdict: COVERED_WITH_TWO_PARTIAL_CLAUSES
+verdict_at_audit: COVERED_WITH_THREE_PARTIAL_CLAUSES
 clauses_audited: 23
-covered_clauses: 20
-partial_clauses: 3
+covered_clauses: 21
+partial_clauses: 2
 uncovered_clauses: 0
 tests_added: 0
 ---
@@ -361,3 +362,41 @@ sign-off must be revisited** — two simultaneous appends would then be a live l
 *Pre-execution contract approved 2026-09-20. Post-execution coverage audit written 2026-09-21
 against `3aa4fa3552`, by measurement over the shipped tree; 0 tests added, 0 clauses uncovered,
 3 clauses partial.*
+
+---
+
+## Addendum — ACQUIRE-01(b) closed by D24-10, 2026-09-21
+
+Written by the orchestrator after the audit above. The audit's findings are unedited; only the
+frontmatter counts changed, and the pre-remediation verdict is preserved as `verdict_at_audit`.
+
+**ACQUIRE-01(b) / ROADMAP criterion 3's commit-binding limb: PARTIAL -> COVERED.**
+
+The audit found, correctly, that "at the contracted SHA" was proven at the seam
+(`tests/test_demo1a_repository_evidence_provider.py:181`) and carried nowhere past the composition
+boundary: no declared acquisition code named COMMIT or SHA, `_target_resolved` checked only that
+`commit_sha` was a non-empty string, and `$defs.evidence_record`'s six members carried no commit. It
+declined to write a test, recording the disposition as a developer ruling. That was the right call.
+
+The ruling was given on 2026-09-21 — **D24-10, "Governed stop (Recommended)"** — and implemented at
+`bff1c4490b`. `EVIDENCE_REPOSITORY_COMMIT_MISMATCH` is now chain position 5 of ten, with
+`_repository_commit_matches_the_contract` as its predicate, a driver that degrades nothing
+(`_drive_repository_commit_mismatch` changes one wiring choice on real seams), a firing leg, and a
+fail-closed test proving the predicate answers `False` for every shape it cannot compare — including
+an envelope carrying records but naming no commit.
+
+Orchestrator-measured against the shipped module: declared codes 9 -> 10; codes naming COMMIT or SHA
+`[]` -> `['EVIDENCE_REPOSITORY_COMMIT_MISMATCH']`; a mismatched composition `ACQUIRED`/`None`/3
+records -> `REFUSED`/`EVIDENCE_REPOSITORY_COMMIT_MISMATCH`/0 records; a matched composition still
+acquires. Import closure still exactly `{__future__, typing}`; all four seam signatures still
+`['self']`; `schemas/` byte-unchanged, since D24-10 did not select the disclosure option that would
+have amended the frozen Phase 21 package schema.
+
+**ACQUIRE-02(b) remains PARTIAL and criterion 3 remains PARTIAL by inheritance from it alone.** That
+clause's evaluator half — "a live implementation can later satisfy without changing orchestration
+**or evaluators**" — has no consumer until Phase 25's EVALUATE-01. It is a sequencing limit, not a
+defect, and is recorded as unverified rather than assumed.
+
+**Revised arithmetic: 23 clauses = 21 COVERED + 2 PARTIAL + 0 UNCOVERED.** `tests_added` by this
+audit remains 0; the five tests closing ACQUIRE-01(b) were written by D24-10's implementation, not
+by the audit.

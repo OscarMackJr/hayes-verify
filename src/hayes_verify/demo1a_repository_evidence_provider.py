@@ -32,6 +32,20 @@ working-tree edit cannot change what a record reports.
 this operationally, by making the two disagree and asserting the record still carries the
 committed digest.
 
+**The envelope reports the commit every read in it was addressed by (D24-10).** Proving the reads
+are addressed by commit says nothing about *which* commit, and the seam is the only party that
+knows: it is a zero-argument callable, so the pure orchestrator that composes it cannot pass a
+commit in and cannot read a repository to find one out. `__call__` therefore returns `commit_sha`
+alongside `records`, `missing_paths` and `read_error` -- the object name `walk_blobs` was handed and
+every `read_blob_bytes` in that envelope descends from -- so a consumer can compare it with the
+commit its target contract names. Without that member the binding stopped here: the orchestrator
+had no way to tell evidence read at the contracted commit from evidence read at any other, and the
+invariant survived only because every caller happened to wire the same SHA into both seams.
+`test_the_repository_envelope_reports_the_commit_it_read` is the enforcing check, and
+`test_the_envelope_reports_its_commit_on_the_read_failure_path` covers the classified-failure
+envelope, where the member matters most: an envelope carrying no record at all is exactly where a
+reader most needs to know which commit produced nothing.
+
 **Digest recomputation, never trust (ACQUIRE-03).** `build_repository_evidence_record` recomputes
 `content_sha256` as `hashlib.sha256(blob_bytes).hexdigest()` from the bytes it is handed; it never
 reads a digest from any input field. `test_the_record_digest_is_recomputed_from_the_blob_bytes` is
@@ -147,9 +161,13 @@ class RepositoryEvidenceSource:
     check.
 
     Never raises on a reader failure (D-05, the `_call_authorization_provider` rule):
-    `__call__` returns `{"records": (), "missing_paths": (), "read_error": "<type>: <message>"}`
+    `__call__` returns
+    `{"records": (), "missing_paths": (), "read_error": "<type>: <message>", "commit_sha": ...}`
     instead -- `test_the_seam_classifies_a_reader_failure_instead_of_raising` is the enforcing
     check.
+
+    Every envelope, acquired or failed, names the commit its reads were addressed by under
+    `commit_sha`, for the reason the module docstring states.
     """
 
     def __init__(
@@ -211,11 +229,13 @@ class RepositoryEvidenceSource:
                 "records": (),
                 "missing_paths": (),
                 "read_error": f"{type(exc).__name__}: {exc}",
+                "commit_sha": self._commit_sha,
             }
         return {
             "records": tuple(records),
             "missing_paths": tuple(missing_paths),
             "read_error": None,
+            "commit_sha": self._commit_sha,
         }
 
 

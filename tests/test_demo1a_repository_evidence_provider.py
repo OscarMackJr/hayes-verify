@@ -235,6 +235,96 @@ def test_the_provider_reads_the_contracted_commit_and_not_the_working_tree(
     assert after_digest != hashlib.sha256(planted_bytes).hexdigest()
 
 
+def test_the_repository_envelope_reports_the_commit_it_read(tmp_path: Path) -> None:
+    """D24-10: the envelope names the commit every read in it was addressed by, and the member
+    tracks the binding rather than restating a constant.
+
+    The test above proves the seam reads the commit it was constructed with and not a working
+    tree; it cannot say *which* commit that was to anyone downstream. The consuming orchestrator
+    is pure and its seams are zero-argument, so this member is the only route by which the commit
+    can cross the seam at all -- and without it the orchestrator could not tell evidence read at
+    the contracted commit from evidence read at any other, which is the gap D24-10 ruled a
+    governed stop.
+
+    Both arms use the same repository, so what differs between them is the binding and nothing
+    else. The second arm is the one that makes this a measurement: bound to the root commit, the
+    member reports the root commit, and the records are the root commit's -- `README.md` alone,
+    with the head commit's three other declared paths reported missing.
+    """
+    entry = _recipe_entry(FIXTURE_REPOSITORY_NAME)
+    repo, shas = _build_fixture_repository(tmp_path, FIXTURE_REPOSITORY_NAME)
+    acquisition_paths = tuple(entry["evidence_paths"])
+    assert len(shas) >= 2 and shas[0] != shas[-1], shas
+
+    def _envelope_at(commit: str) -> dict:
+        return provider.RepositoryEvidenceSource(
+            repository_root=repo,
+            commit_sha=commit,
+            repository_name=FIXTURE_REPOSITORY_NAME,
+            acquisition_paths=acquisition_paths,
+            recorded_at_utc=_FIXED_RECORDED_AT_UTC,
+        )()
+
+    head_envelope = _envelope_at(shas[-1])
+    assert head_envelope["read_error"] is None
+    assert head_envelope["commit_sha"] == shas[-1]
+    assert head_envelope["missing_paths"] == ()
+    assert len(head_envelope["records"]) == len(acquisition_paths)
+
+    root_envelope = _envelope_at(shas[0])
+    assert root_envelope["read_error"] is None
+    assert root_envelope["commit_sha"] == shas[0]
+    assert root_envelope["commit_sha"] != head_envelope["commit_sha"]
+
+    root_inventory = reader.walk_blobs(shas[0], repository_root=repo)
+    present = tuple(sorted(path for path in acquisition_paths if path in root_inventory))
+    assert present, "the root commit carries none of the declared paths; the arm would be vacuous"
+    assert len(root_envelope["records"]) == len(present)
+    assert root_envelope["missing_paths"] == tuple(
+        sorted(path for path in acquisition_paths if path not in root_inventory)
+    )
+
+
+def test_the_envelope_reports_its_commit_on_the_read_failure_path(tmp_path: Path) -> None:
+    """D24-10, the half that matters most: a classified read failure names its commit too.
+
+    An envelope carrying no record at all is exactly where a reader most needs to know which
+    commit produced nothing, and it is the shape a stub is most likely to write without the
+    member. The value is reported verbatim -- the object name the seam was handed, not a
+    normalised or resolved form -- so the second arm's malformed abbreviation appears exactly as
+    the caller spelled it. The seam holds no capability to resolve it into anything else, and
+    inventing one would be the read the consuming orchestrator's purity claim forbids.
+    """
+    not_a_repo = tmp_path / "not_a_repository"
+    not_a_repo.mkdir()
+    forty_hex_but_absent = "0" * 40
+
+    absent = provider.RepositoryEvidenceSource(
+        repository_root=not_a_repo,
+        commit_sha=forty_hex_but_absent,
+        repository_name="whatever",
+        acquisition_paths=("README.md",),
+        recorded_at_utc=_FIXED_RECORDED_AT_UTC,
+    )()
+    assert absent["read_error"] is not None
+    assert absent["records"] == ()
+    assert absent["commit_sha"] == forty_hex_but_absent
+
+    repo, shas = _build_fixture_repository(tmp_path, FIXTURE_REPOSITORY_NAME)
+    abbreviated = shas[-1][:7]
+    malformed = provider.RepositoryEvidenceSource(
+        repository_root=repo,
+        commit_sha=abbreviated,
+        repository_name=FIXTURE_REPOSITORY_NAME,
+        acquisition_paths=("README.md",),
+        recorded_at_utc=_FIXED_RECORDED_AT_UTC,
+    )()
+    assert malformed["read_error"] is not None
+    assert malformed["records"] == ()
+    assert malformed["commit_sha"] == abbreviated
+    assert malformed["commit_sha"] != shas[-1]
+
+
 def test_the_record_digest_is_recomputed_from_the_blob_bytes(tmp_path: Path) -> None:
     """T-24-71, ACQUIRE-03: every record's digest equals an independent recomputation from the
     committed blob bytes (positive half), and `build_repository_evidence_record` handed

@@ -45,6 +45,26 @@ providers' good behaviour rather than by this module's enforcement, and a single
 class, attributed to nothing. `test_an_out_of_scope_evidence_class_refuses_the_acquisition` drives
 it and `test_the_evidence_record_class_out_of_scope_check_is_load_bearing` is its firing leg.
 
+**The evidence is evidence about the commit the contract names, or the acquisition stops
+(D24-10).** `EVIDENCE_REPOSITORY_COMMIT_MISMATCH` refuses an acquisition whose repository seam
+reports reading a commit other than the one the target contract names. It exists because "at the
+contracted SHA" was, until it was written, proven at the seam and related to the contract nowhere
+past it: the repository seam's own
+`test_the_provider_reads_the_contracted_commit_and_not_the_working_tree` proves the seam reads the
+commit it was constructed with, and nothing compared that commit with the contract's. The invariant
+held only because every caller wired the same SHA into both seams -- caller discipline, which is
+the "the design makes it impossible" shape CLAUDE.md § Threat models rejects. Measured against the
+shipped module before this position existed: a target seam naming one commit and a repository seam
+bound to another reported `ACQUIRED`, `primary_reason` of `None` and three records, with the
+contracted commit appearing nowhere in the result. Because this module holds no capability, the
+comparison is possible only if the seam *reports* its commit, which is why the repository
+envelope's `commit_sha` member is read here and returned as `repository_commit` beside
+`contracted_commit`. The developer ruled the disposition, not this module: a governed stop rather
+than a disclosure, and the frozen `$defs/evidence_record` is therefore **not** amended -- a record
+still carries no commit, and a later plan wanting one needs its own ruling.
+`test_a_repository_seam_bound_to_another_commit_refuses_the_acquisition` drives it and
+`test_the_evidence_repository_commit_mismatch_check_is_load_bearing` is its firing leg.
+
 **An acquisition gap is carried through, never dropped.** The repository seam reports a declared
 evidence path that is absent at the contracted commit in its envelope's `missing_paths`, leaving
 `read_error` at `None`; that seam's own docstring states why, in its own words -- silently dropping
@@ -117,12 +137,13 @@ EVIDENCE_RECORD_REQUIRED_FIELDS: Final[tuple[str, ...]] = (
 _HEX_DIGITS: Final[str] = "0123456789abcdef"
 _SHA256_HEX_LENGTH: Final[int] = 64
 
-# The nine refusal codes, each a constant whose value equals its own name, in the chain's own
+# The ten refusal codes, each a constant whose value equals its own name, in the chain's own
 # order.
 EVIDENCE_TARGET_NOT_RESOLVED: Final[str] = "EVIDENCE_TARGET_NOT_RESOLVED"
 EVIDENCE_PROFILE_UNUSABLE: Final[str] = "EVIDENCE_PROFILE_UNUSABLE"
 EVIDENCE_REPOSITORY_PROVIDER_UNAVAILABLE: Final[str] = "EVIDENCE_REPOSITORY_PROVIDER_UNAVAILABLE"
 EVIDENCE_PLATFORM_PROVIDER_UNAVAILABLE: Final[str] = "EVIDENCE_PLATFORM_PROVIDER_UNAVAILABLE"
+EVIDENCE_REPOSITORY_COMMIT_MISMATCH: Final[str] = "EVIDENCE_REPOSITORY_COMMIT_MISMATCH"
 EVIDENCE_NOTHING_ACQUIRED: Final[str] = "EVIDENCE_NOTHING_ACQUIRED"
 EVIDENCE_RECORD_NOT_FIXTURE_MARKED: Final[str] = "EVIDENCE_RECORD_NOT_FIXTURE_MARKED"
 EVIDENCE_RECORD_MALFORMED: Final[str] = "EVIDENCE_RECORD_MALFORMED"
@@ -131,21 +152,30 @@ EVIDENCE_RECORD_ID_NOT_UNIQUE: Final[str] = "EVIDENCE_RECORD_ID_NOT_UNIQUE"
 
 # The enforced chain, walked first-match-wins. Positions 1 and 2 establish that there is anything
 # to acquire *for* -- a target that resolved, and a profile that can be read as one. Positions 3
-# and 4 establish that each seam answered at all. Position 5 establishes that the two seams between
-# them returned at least one record: every record-level position below it is a loop over the merged
-# tuple and is therefore vacuously true over an empty one, so without this position an acquisition
-# that returned nothing at all would report `ACQUIRED` with three record checks recorded as
-# "passed". Positions 6 through 9 check the records that came back, ordered from the cheapest and
-# most consequential to the most derived: the fixture marker first, because it is what stops a
-# record ever being read as live evidence; then the structural shape, the required fields and their
-# value shapes; then the evidence-source class, placed after the shape so the field it reads has
-# already been proved a non-empty string there; then the cross-record property, identifier
-# uniqueness, which only has meaning once each record is individually well formed.
+# and 4 establish that each seam answered at all. Position 5 establishes that what came back is
+# evidence about the commit the contract names, by comparing the commit the repository seam reports
+# reading with the target contract's own `commit_sha` (D24-10). It sits above every record-level
+# position because each of those is a statement about records whose provenance this one is what
+# establishes: a fixture-marked, well-formed, in-scope, uniquely identified record read at the
+# wrong commit passes all four of them. It sits above position 6 in particular because a seam bound
+# to the wrong commit is a *cause* of an empty acquisition -- the declared evidence paths of one
+# commit need not exist in another -- and reporting the symptom first would send a reader looking
+# at declared paths when the binding is what is wrong. Position 6 establishes that the two seams
+# between them returned at least one record: every record-level position below it is a loop over
+# the merged tuple and is therefore vacuously true over an empty one, so without this position an
+# acquisition that returned nothing at all would report `ACQUIRED` with three record checks
+# recorded as "passed". Positions 7 through 10 check the records that came back, ordered from the
+# cheapest and most consequential to the most derived: the fixture marker first, because it is what
+# stops a record ever being read as live evidence; then the structural shape, the required fields
+# and their value shapes; then the evidence-source class, placed after the shape so the field it
+# reads has already been proved a non-empty string there; then the cross-record property,
+# identifier uniqueness, which only has meaning once each record is individually well formed.
 _ACQUISITION_CHECKS: Final[tuple[tuple[str, str], ...]] = (
     (EVIDENCE_TARGET_NOT_RESOLVED, "_target_resolved"),
     (EVIDENCE_PROFILE_UNUSABLE, "_profile_usable"),
     (EVIDENCE_REPOSITORY_PROVIDER_UNAVAILABLE, "_repository_provider_answered"),
     (EVIDENCE_PLATFORM_PROVIDER_UNAVAILABLE, "_platform_provider_answered"),
+    (EVIDENCE_REPOSITORY_COMMIT_MISMATCH, "_repository_commit_matches_the_contract"),
     (EVIDENCE_NOTHING_ACQUIRED, "_at_least_one_record_was_acquired"),
     (EVIDENCE_RECORD_NOT_FIXTURE_MARKED, "_every_record_is_fixture_marked"),
     (EVIDENCE_RECORD_MALFORMED, "_every_record_is_well_formed"),
@@ -221,8 +251,14 @@ class RepositoryEvidenceProvider(Protocol):
         records: sequence of evidence-record dicts
         missing_paths: sequence of str
         read_error: str | None
+        commit_sha: str -- the object name every read in this envelope was addressed by
 
-    All three members are read. `missing_paths` -- the declared evidence paths absent at the
+    All four members are read. `commit_sha` is the seam's own report of the commit it read, and it
+    is the only route by which this module can learn it: the seam is zero-argument, so nothing can
+    be passed in, and resolving an object name would need a repository read this module must not
+    hold. It is compared with the target contract's `commit_sha` at chain position 5, and an
+    envelope that names no commit is refused there rather than trusted (D24-10).
+    `missing_paths` -- the declared evidence paths absent at the
     contracted commit -- is carried into the assembled state as `repository_missing_paths` and
     returned under `missing_paths` whether the acquisition is refused or acquired; it does not
     refuse on its own, for the reason the module docstring states. A member of it that is not a
@@ -360,6 +396,38 @@ def _platform_provider_answered(state: dict) -> bool:
     return isinstance(envelope.get("records"), (tuple, list))
 
 
+def _repository_commit_matches_the_contract(state: dict) -> bool:
+    """The commit the repository seam reports reading is the commit the target contract names
+    (D24-10).
+
+    **What this closes.** The repository seam proves it reads the commit it was constructed with
+    rather than a working tree; nothing related that commit to the contract's, so evidence acquired
+    at the wrong commit was indistinguishable from evidence acquired at the right one. The property
+    held only because every caller wired the same SHA into both seams. An evaluator in a later
+    phase reading such a record would draw a conclusion that looks exactly like a correct one,
+    which is the success-shaped answer over an unverified input this project exists to prevent.
+
+    **Exact string equality, deliberately.** The target chain refuses an abbreviated or
+    upper-cased `commit_sha` at `TARGET_SHA_TOO_SHORT` before any git call, so a contract reaching
+    here carries forty lowercase hex characters. A seam bound to some other spelling of the same
+    commit is therefore refused rather than resolved -- resolving one would need a repository read,
+    which is the capability this module does not hold, and a governed stop a caller can fix by
+    naming the full SHA is the right outcome for it.
+
+    **Total, and fail-closed on every shape it cannot compare.** A target that did not answer, a
+    repository seam that returned no envelope, and an envelope naming no commit all answer `False`
+    here as well as at their own earlier positions. That overlap is deliberate: a position that
+    answered `True` because it trusted an earlier position to have refused would be a control that
+    enforces nothing on its own. `primary_reason` is first-match-wins, so the earlier code still
+    governs the diagnosis and this one appears only in `reasons`.
+    """
+    contracted = state.get("contracted_commit")
+    reported = state.get("repository_commit")
+    if not _is_non_empty_str(contracted) or not _is_non_empty_str(reported):
+        return False
+    return reported == contracted
+
+
 def _at_least_one_record_was_acquired(state: dict) -> bool:
     """The two seams between them returned at least one record.
 
@@ -480,6 +548,30 @@ def _missing_paths_of(envelope: object) -> tuple[str, ...]:
     return tuple(path if isinstance(path, str) else repr(path) for path in missing)
 
 
+def _commit_of(envelope: object) -> str | None:
+    """The `commit_sha` member of a seam envelope when it is a string, `None` for any other shape.
+
+    `None` rather than `""` or the value as found: the comparison at chain position 5 is between
+    two object names, and a non-string carried into it would either be compared by identity with a
+    string -- always unequal, but for the wrong reason -- or force that position to do the type
+    work. `None` makes "the seam named no commit" a single, explicit shape.
+    """
+    if not isinstance(envelope, dict):
+        return None
+    commit = envelope.get("commit_sha")
+    return commit if isinstance(commit, str) else None
+
+
+def _contracted_commit_of(target: object) -> str | None:
+    """The `commit_sha` member of the resolved-target report when it is a string, `None` otherwise
+    -- the contract's side of the same comparison, derived by the same rule as the seam's side so
+    the two cannot be read by two different conventions."""
+    if not isinstance(target, dict):
+        return None
+    commit = target.get("commit_sha")
+    return commit if isinstance(commit, str) else None
+
+
 def _class_of(control: object) -> str | None:
     """A profiled control's single `evidence_source_classes` member, or `None` if it has no
     single one."""
@@ -595,6 +687,14 @@ def acquire_repository_evidence(
     acquisition. Emptying it would turn "fifteen declared paths absent" and "fifteen declared paths
     read" into byte-identical reports, which is the failure the repository seam wrote
     `test_a_declared_path_absent_at_the_contracted_commit_is_reported_not_dropped` against.
+
+    `contracted_commit` and `repository_commit` are the two sides of chain position 5's comparison,
+    returned on the same terms and for the same reason as `missing_paths`: neither is emptied on
+    refusal, because a refusal saying two commits disagreed while naming neither is a diagnosis no
+    caller can act on. Either is `None` when its own side named no commit at all. Both are members
+    of this result dict and carry no evidence; the frozen `$defs/evidence_record` is untouched, so
+    an individual record still names no commit, and D24-10 reserves that change to a developer
+    ruling of its own.
     """
     profile_result, profile_failure = _call_seam(profile_provider, EVIDENCE_PROFILE_UNUSABLE)
     target_result, target_failure = _call_seam(target_provider, EVIDENCE_TARGET_NOT_RESOLVED)
@@ -612,8 +712,10 @@ def acquire_repository_evidence(
         "profile_failure": profile_failure,
         "target": target_result,
         "target_failure": target_failure,
+        "contracted_commit": _contracted_commit_of(target_result),
         "repository": repository_result,
         "repository_failure": repository_failure,
+        "repository_commit": _commit_of(repository_result),
         "repository_missing_paths": _missing_paths_of(repository_result),
         "platform": platform_result,
         "platform_failure": platform_failure,
@@ -644,6 +746,8 @@ def acquire_repository_evidence(
         "checks": tuple(checks),
         "records": returned_records,
         "missing_paths": state["repository_missing_paths"],
+        "contracted_commit": state["contracted_commit"],
+        "repository_commit": state["repository_commit"],
         "acquired_classes": _classes_present_in(returned_records),
         "acquired_controls": acquired_controls,
         "unacquired_controls": unacquired_controls,

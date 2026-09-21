@@ -73,6 +73,7 @@ _EXPECTED_ACQUISITION_CODES: Final[tuple[str, ...]] = (
     "EVIDENCE_PROFILE_UNUSABLE",
     "EVIDENCE_REPOSITORY_PROVIDER_UNAVAILABLE",
     "EVIDENCE_PLATFORM_PROVIDER_UNAVAILABLE",
+    "EVIDENCE_REPOSITORY_COMMIT_MISMATCH",
     "EVIDENCE_NOTHING_ACQUIRED",
     "EVIDENCE_RECORD_NOT_FIXTURE_MARKED",
     "EVIDENCE_RECORD_MALFORMED",
@@ -84,12 +85,16 @@ _EXPECTED_ACQUISITION_CODES: Final[tuple[str, ...]] = (
 def test_the_declared_acquisition_codes_are_derived_from_the_enforced_chain() -> None:
     """T-24-96 (IN-01): the declared code tuple is the enforced chain's own order, derived by
     comprehension rather than retyped, so the two cannot drift. Every code's value equals its own
-    name, and every named predicate resolves to a callable on the module."""
+    name, and every named predicate resolves to a callable on the module.
+
+    The count moved from nine to ten when D24-10's `EVIDENCE_REPOSITORY_COMMIT_MISMATCH` was
+    inserted at chain position 5; the pin stays at equality, so a further code arriving without a
+    driver and a firing leg fails here first."""
     assert acquisition.ACQUISITION_REFUSAL_CODES == tuple(
         code for code, _predicate in acquisition._ACQUISITION_CHECKS
     )
     assert acquisition.ACQUISITION_REFUSAL_CODES == _EXPECTED_ACQUISITION_CODES
-    assert len(set(acquisition.ACQUISITION_REFUSAL_CODES)) == 9
+    assert len(set(acquisition.ACQUISITION_REFUSAL_CODES)) == 10
     for code, predicate_name in acquisition._ACQUISITION_CHECKS:
         assert getattr(acquisition, code) == code
         assert callable(getattr(acquisition, predicate_name))
@@ -112,7 +117,7 @@ def _approved_profile() -> dict:
     return gate.load_approved_profile(repository_root=REPO_ROOT, reachable_from=head)
 
 
-def _real_seams(tmp_path: Path) -> dict:
+def _real_seams(tmp_path: Path, *, bind_repository_to_root_commit: bool = False) -> dict:
     """The four zero-argument callables `acquire_repository_evidence` declares, each closing over a
     real capability holder rather than a stub.
 
@@ -123,11 +128,24 @@ def _real_seams(tmp_path: Path) -> dict:
 
     Returned under the entry point's own keyword names, so a caller writes
     `acquire_repository_evidence(**_real_seams(tmp_path))` and cannot mis-wire a seam.
+
+    `bind_repository_to_root_commit` is the one wiring this helper can produce that no other test
+    here wants: the target seam still contracts for the recipe's **head** commit while the
+    repository seam -- a real `RepositoryEvidenceSource`, not a stub -- is bound to the same
+    repository's **root** commit. It is the composition D24-10's chain position exists for, and it
+    is spelled as a parameter of the shared builder rather than as a second builder so that every
+    other aspect of the composition is provably the one the happy path uses. Defaulting to `False`
+    keeps the invariant every other caller relies on: both seams named the same contracted commit.
     """
     entry = _recipe_entry(FIXTURE_REPOSITORY_NAME)
     registration, shas = _registration_for(tmp_path, FIXTURE_REPOSITORY_NAME)
     contract = _contract_for(FIXTURE_REPOSITORY_NAME, shas[-1])
     registry = {FIXTURE_REPOSITORY_NAME: registration}
+    assert len(shas) >= 2 and shas[0] != shas[-1], (
+        "the recipe must build at least two distinct commits, or the wrong-commit binding below "
+        "would bind to the contracted one and measure nothing"
+    )
+    repository_commit_sha = shas[0] if bind_repository_to_root_commit else shas[-1]
 
     def profile_seam() -> dict:
         return _approved_profile()
@@ -141,7 +159,7 @@ def _real_seams(tmp_path: Path) -> dict:
 
     repository_seam = repository_provider.RepositoryEvidenceSource(
         repository_root=registration.repository_root,
-        commit_sha=shas[-1],
+        commit_sha=repository_commit_sha,
         repository_name=FIXTURE_REPOSITORY_NAME,
         acquisition_paths=tuple(entry["evidence_paths"]),
         recorded_at_utc=_FIXED_RECORDED_AT_UTC,
@@ -769,20 +787,43 @@ def _platform_envelope(*records: dict) -> dict:
 
 
 def _repository_envelope(
-    *, records: tuple = (), missing_paths: tuple = (), read_error: str | None = None
+    *,
+    commit_sha: str,
+    records: tuple = (),
+    missing_paths: tuple = (),
+    read_error: str | None = None,
 ) -> dict:
-    """The repository seam's own three-member envelope shape, `missing_paths` included.
+    """The repository seam's own four-member envelope shape, `missing_paths` and `commit_sha`
+    included.
 
-    Spelled with all three members always present, because the member this helper exists to
-    exercise is the one the orchestrator used to declare in its `Protocol` and never read: an
-    envelope shape that omitted it here would let a test pass over a seam that never reported a
-    gap at all.
+    Spelled with all four members always present, because the two this helper exists to exercise
+    are the ones a stub is most likely to omit: an envelope shape that omitted `missing_paths`
+    would let a test pass over a seam that never reported a gap at all, and one that omitted
+    `commit_sha` would be indistinguishable from a seam bound to the wrong commit, which chain
+    position 5 refuses. `commit_sha` is required rather than defaulted for that second reason: a
+    default would be a commit nobody chose, and every stub here must say, deliberately, which
+    commit it is standing in for.
     """
     return {
         "records": tuple(records),
         "missing_paths": tuple(missing_paths),
         "read_error": read_error,
+        "commit_sha": commit_sha,
     }
+
+
+def _contracted_commit(seams: dict) -> str:
+    """The commit the composed target seam contracts for, read back out of the composition itself
+    rather than threaded through from the builder.
+
+    Every stub repository envelope names this value, so a test that means to degrade one thing
+    degrades one thing: the fixture repository's commits are built with `commit-tree` at test time
+    and are therefore different in every build, and a hard-coded or re-derived commit would make
+    every such stub an unintended second degradation.
+    """
+    commit = seams["target_provider"]()["commit_sha"]
+    assert isinstance(commit, str) and len(commit) == 40, commit
+    return commit
 
 
 def _acquire_with(tmp_path: Path, **overrides) -> dict:
@@ -790,22 +831,60 @@ def _acquire_with(tmp_path: Path, **overrides) -> dict:
     return acquisition.acquire_repository_evidence(**_seams_with(tmp_path, **overrides))
 
 
+def _acquire_with_repository_envelope(
+    tmp_path: Path,
+    *,
+    records: tuple = (),
+    missing_paths: tuple = (),
+    read_error: str | None = None,
+    **overrides,
+) -> dict:
+    """One acquisition whose repository seam is a stub envelope of the named shape, carrying the
+    same commit the composed target seam contracts for, with any further named seams degraded.
+
+    The commit is wired here rather than at each call site so that a test stubbing the repository
+    envelope is measuring the member it names and never, accidentally, the commit binding."""
+    seams = _seams_with(tmp_path, **overrides)
+    seams["repository_evidence_provider"] = _stub_seam(
+        _repository_envelope(
+            commit_sha=_contracted_commit(seams),
+            records=records,
+            missing_paths=missing_paths,
+            read_error=read_error,
+        )
+    )
+    return acquisition.acquire_repository_evidence(**seams)
+
+
+def _seams_bound_to_another_commit(tmp_path: Path) -> dict:
+    """`_real_seams` over a fresh child of `tmp_path`, with the repository seam bound to the
+    fixture repository's root commit while the target seam contracts for its head commit."""
+    build_root = tmp_path / f"seam-build-{next(_SEAM_BUILD_COUNTER)}"
+    build_root.mkdir()
+    return _real_seams(build_root, bind_repository_to_root_commit=True)
+
+
 def _drive_target_not_resolved(tmp_path: Path) -> dict:
     """The target seam answers, but reports a refusal of its own -- a real member of
     `demo1a_target_resolution.TARGET_RESOLUTION_REFUSAL_CODES`, read from that tuple rather than
-    retyped, so a rename there fails here instead of leaving this driver degrading nothing."""
+    retyped, so a rename there fails here instead of leaving this driver degrading nothing.
+
+    The stub names the same commit the real target seam contracts for, so the refusal member is the
+    only thing degraded. It named forty zeros before chain position 5 existed, which was harmless
+    while nothing compared the contract's commit with the repository seam's and is a second
+    degradation now: this driver would produce its own code *and*
+    `EVIDENCE_REPOSITORY_COMMIT_MISMATCH`, and its leg would measure the wrong follow-on."""
     assert target.TARGET_RESOLUTION_REFUSAL_CODES, "no target refusal code to draw on"
     refusal = target.TARGET_RESOLUTION_REFUSAL_CODES[0]
-    return _acquire_with(
-        tmp_path,
-        target_provider=_stub_seam(
-            {
-                "refusal": refusal,
-                "repository_name": FIXTURE_REPOSITORY_NAME,
-                "commit_sha": "0" * 40,
-            }
-        ),
+    seams = _seams_with(tmp_path)
+    seams["target_provider"] = _stub_seam(
+        {
+            "refusal": refusal,
+            "repository_name": FIXTURE_REPOSITORY_NAME,
+            "commit_sha": _contracted_commit(seams),
+        }
     )
+    return acquisition.acquire_repository_evidence(**seams)
 
 
 def _drive_profile_unusable(tmp_path: Path) -> dict:
@@ -837,16 +916,33 @@ def _drive_nothing_acquired(tmp_path: Path) -> dict:
     shape a healthy seam returns when it finds nothing, which is the state
     `RepositoryEvidenceSource` reaches against a commit where every declared evidence path is
     absent. That is what makes this reachable through the shipped code and not only through a stub.
+
+    The stub envelope names the contracted commit, as the real seam's own envelope does: a seam
+    that found nothing at the right commit is this driver's subject, and one that named no commit
+    at all would be stopped a position earlier, at `EVIDENCE_REPOSITORY_COMMIT_MISMATCH`.
     """
-    return _acquire_with(
+    return _acquire_with_repository_envelope(
         tmp_path,
-        repository_evidence_provider=_stub_seam(
-            _repository_envelope(
-                missing_paths=(_ABSENT_DECLARED_PATH, _SECOND_ABSENT_DECLARED_PATH)
-            )
-        ),
+        missing_paths=(_ABSENT_DECLARED_PATH, _SECOND_ABSENT_DECLARED_PATH),
         platform_evidence_provider=_stub_seam(_platform_envelope()),
     )
+
+
+def _drive_repository_commit_mismatch(tmp_path: Path) -> dict:
+    """D24-10's driver, and the only one here that degrades **nothing**: all four seams are real
+    capability holders, and the composition differs from the happy path in one wiring choice --
+    the repository seam is bound to the fixture repository's root commit while the target contract
+    names its head commit.
+
+    That is what makes this position's reachability a statement about the shipped code rather than
+    about a stub. The records the seam returns are genuine, schema-valid, `fixture:`-marked records
+    recomputed from real committed blobs; they are simply evidence about the wrong commit. The
+    root commit of this recipe's fixture repository even carries a `README.md` whose bytes are
+    identical to the head commit's, so one of those records is byte-for-byte what a correct
+    acquisition would have produced -- which is precisely why nothing downstream could have
+    detected this by inspecting the records.
+    """
+    return acquisition.acquire_repository_evidence(**_seams_bound_to_another_commit(tmp_path))
 
 
 def _drive_record_class_out_of_scope(tmp_path: Path) -> dict:
@@ -899,6 +995,7 @@ _ACQUISITION_CODE_DRIVERS: Final[tuple[tuple[str, object], ...]] = (
         _drive_repository_provider_unavailable,
     ),
     (acquisition.EVIDENCE_PLATFORM_PROVIDER_UNAVAILABLE, _drive_platform_provider_unavailable),
+    (acquisition.EVIDENCE_REPOSITORY_COMMIT_MISMATCH, _drive_repository_commit_mismatch),
     (acquisition.EVIDENCE_NOTHING_ACQUIRED, _drive_nothing_acquired),
     (acquisition.EVIDENCE_RECORD_NOT_FIXTURE_MARKED, _drive_record_not_fixture_marked),
     (acquisition.EVIDENCE_RECORD_MALFORMED, _drive_record_malformed),
@@ -966,8 +1063,111 @@ def test_an_unavailable_platform_provider_refuses_the_acquisition(tmp_path: Path
     _assert_refused_with(raised, acquisition.EVIDENCE_PLATFORM_PROVIDER_UNAVAILABLE)
 
 
+def test_a_repository_seam_bound_to_another_commit_refuses_the_acquisition(
+    tmp_path: Path,
+) -> None:
+    """**D24-10's driving test**, chain position 5, proven in both directions.
+
+    The developer ruled the contracted-SHA binding a governed stop on 2026-09-21, closing the gap
+    the phase's validate-phase audit recorded as ACQUIRE-01(b): the repository seam proved it reads
+    the commit it was constructed with, and nothing past the seam related that commit to the one
+    the target contract names. The invariant held by caller discipline alone -- every caller in the
+    suite wired the same SHA into both seams -- which is the "the design makes it impossible" shape
+    CLAUDE.md § Threat models rejects.
+
+    Measured against the shipped module before this position existed, over exactly this
+    composition: `state` of `ACQUIRED`, `primary_reason` of `None`, three records, and the
+    contracted commit present nowhere in the result. The arms below are that measurement inverted.
+
+    1. The mismatch refuses, names this code, and hands nothing downstream.
+    2. The refusal is legible: both commits are on the result, they are real, distinct, forty-hex
+       object names, and the one the seam reports is the one it was bound to.
+    3. The refusal is **not** about emptiness or malformation. The same seam, called directly,
+       returns real schema-valid records -- so every later chain position would have answered
+       `True` over them, and this position is the only thing between evidence read at the wrong
+       commit and a caller that cannot tell.
+    4. The other direction: the identical composition with both seams naming the contracted commit
+       acquires, and reports the two commits as equal. The thing measured is the disagreement, not
+       the substitution.
+    """
+    seams = _seams_bound_to_another_commit(tmp_path)
+    contracted = _contracted_commit(seams)
+    envelope = seams["repository_evidence_provider"]()
+    reported = envelope["commit_sha"]
+
+    result = acquisition.acquire_repository_evidence(**seams)
+    _assert_refused_with(result, acquisition.EVIDENCE_REPOSITORY_COMMIT_MISMATCH)
+
+    assert result["contracted_commit"] == contracted
+    assert result["repository_commit"] == reported
+    assert reported != contracted
+    for commit in (contracted, reported):
+        assert len(commit) == 40 and all(character in "0123456789abcdef" for character in commit)
+
+    assert envelope["read_error"] is None
+    assert envelope["records"], "the seam returned nothing, so arm 3 would be vacuous"
+    for record in envelope["records"]:
+        assert record["source"].startswith(acquisition.FIXTURE_SOURCE_PREFIX)
+        errors = contracts.definition_errors(
+            contracts.ASSESSMENT_PACKAGE_SCHEMA_NAME, "evidence_record", record
+        )
+        assert errors == [], errors
+
+    matched = acquisition.acquire_repository_evidence(**_seams_with(tmp_path))
+    assert matched["state"] == acquisition.ACQUISITION_STATE_ACQUIRED, matched["reasons"]
+    assert matched["contracted_commit"] == matched["repository_commit"]
+    assert _answer_for(matched, acquisition.EVIDENCE_REPOSITORY_COMMIT_MISMATCH) is True
+
+
+def test_the_commit_comparison_refuses_every_shape_it_cannot_compare(tmp_path: Path) -> None:
+    """The fail-closed half of chain position 5, asserted directly on the predicate rather than
+    through a composition, because two of these shapes are refused earlier in the chain and would
+    never reach it in a composed run.
+
+    A position that answered `True` for a state it cannot compare would be a control that enforces
+    nothing on its own, relying instead on some earlier position having refused -- which is the
+    dependency this chain is ordered to avoid. The last case is the one that matters in shipped
+    code: a repository envelope that carries records but names no commit at all.
+    """
+    predicate = acquisition._repository_commit_matches_the_contract
+    contracted = "a" * 40
+
+    assert predicate({"contracted_commit": contracted, "repository_commit": contracted}) is True
+    assert predicate({"contracted_commit": contracted, "repository_commit": "b" * 40}) is False
+    assert predicate({}) is False
+    assert predicate({"contracted_commit": contracted}) is False
+    assert predicate({"repository_commit": contracted}) is False
+    assert predicate({"contracted_commit": contracted, "repository_commit": ""}) is False
+    assert predicate({"contracted_commit": contracted, "repository_commit": None}) is False
+    assert predicate({"contracted_commit": None, "repository_commit": contracted}) is False
+
+    # And the state member itself is derived from the envelope rather than trusted: a non-string
+    # commit is read as no commit, never compared by identity with a string.
+    assert acquisition._commit_of({"commit_sha": contracted}) == contracted
+    assert acquisition._commit_of({"commit_sha": 17}) is None
+    assert acquisition._commit_of({"records": ()}) is None
+    assert acquisition._commit_of(["not", "an", "envelope"]) is None
+    assert acquisition._contracted_commit_of({"commit_sha": contracted}) == contracted
+    assert acquisition._contracted_commit_of({"commit_sha": 17}) is None
+    assert acquisition._contracted_commit_of("not a target report") is None
+
+    no_commit = _acquire_with(
+        tmp_path,
+        repository_evidence_provider=_stub_seam(
+            {
+                "records": (_well_formed_record(),),
+                "missing_paths": (),
+                "read_error": None,
+            }
+        ),
+    )
+    _assert_refused_with(no_commit, acquisition.EVIDENCE_REPOSITORY_COMMIT_MISMATCH)
+    assert no_commit["repository_commit"] is None
+    assert no_commit["contracted_commit"] is not None
+
+
 def test_an_acquisition_that_returned_no_evidence_refuses(tmp_path: Path) -> None:
-    """CR-02's closure, chain position 5, proven in both directions.
+    """CR-02's closure, chain position 6, proven in both directions.
 
     Two seams answering cleanly and returning nothing is not a successful acquisition of zero
     records; it is an acquisition that produced no evidence, and this position is what makes it a
@@ -990,7 +1190,7 @@ def test_an_acquisition_that_returned_no_evidence_refuses(tmp_path: Path) -> Non
     ):
         assert _answer_for(result, later) is True, (
             f"{later} answered False over an empty record tuple; this arm is asserting that it "
-            "answers True vacuously, which is why position 5 exists"
+            "answers True vacuously, which is why position 6 exists"
         )
 
     assert result["acquired_classes"] == ()
@@ -1007,7 +1207,7 @@ def test_an_acquisition_that_returned_no_evidence_refuses(tmp_path: Path) -> Non
 
 
 def test_an_unmarked_evidence_record_refuses_the_acquisition(tmp_path: Path) -> None:
-    """**ACQUIRE-03's refusal** (T-24-104), chain position 5, proven in both directions.
+    """**ACQUIRE-03's refusal** (T-24-104), chain position 7, proven in both directions.
 
     Why this position is early in the chain: the `fixture:` marker is what stops a record ever
     being read as live evidence downstream, and CLAUDE.md § Scope authorises no live evidence
@@ -1048,7 +1248,7 @@ def test_an_unmarked_evidence_record_refuses_the_acquisition(tmp_path: Path) -> 
 
 
 def test_a_malformed_evidence_record_refuses_the_acquisition(tmp_path: Path) -> None:
-    """T-24-105, chain position 6, in three shapes: a record missing a required field, a
+    """T-24-105, chain position 8, in three shapes: a record missing a required field, a
     sixty-three-character digest, and a digest carrying an uppercase hex digit.
 
     The missing-field case names its field by membership in `EVIDENCE_RECORD_REQUIRED_FIELDS`
@@ -1070,7 +1270,7 @@ def test_a_malformed_evidence_record_refuses_the_acquisition(tmp_path: Path) -> 
         assert result["records"] == (), field
         # Dropping `source` also trips the earlier fixture-marker position, so the *governing*
         # reason is that earlier code for that one field. What is asserted for all six is that
-        # position 6 reported the malformation -- which is the statement this test is about.
+        # position 8 reported the malformation -- which is the statement this test is about.
         assert acquisition.EVIDENCE_RECORD_MALFORMED in result["reasons"], (
             field,
             result["reasons"],
@@ -1096,7 +1296,7 @@ def test_a_malformed_evidence_record_refuses_the_acquisition(tmp_path: Path) -> 
 
 
 def test_an_out_of_scope_evidence_class_refuses_the_acquisition(tmp_path: Path) -> None:
-    """WR-01's closure, chain position 8: D24-06's two-class boundary enforced on the **record**
+    """WR-01's closure, chain position 9: D24-06's two-class boundary enforced on the **record**
     side, proven in both directions.
 
     `test_the_four_other_class_controls_have_no_acquisition_attempted` measures the boundary on the
@@ -1144,7 +1344,7 @@ def test_an_out_of_scope_evidence_class_refuses_the_acquisition(tmp_path: Path) 
 
 
 def test_two_records_sharing_an_identifier_refuse_the_acquisition(tmp_path: Path) -> None:
-    """T-24-106, chain position 7, proven in both directions. A shared identifier is how one
+    """T-24-106, chain position 10, proven in both directions. A shared identifier is how one
     record silently displaces another downstream, so the pair is refused; the same pair with
     distinct identifiers is not, which is what makes the identifier the thing being measured."""
     _assert_refused_with(
@@ -1190,7 +1390,7 @@ def test_a_non_string_record_identifier_refuses_rather_than_raising(tmp_path: Pa
     raise for a governance-relevant condition". Both claims are now true.
 
     The governing reason is the **earlier** structural position, which requires the same field to
-    be a non-empty string; position 9 reports it as well. That the two agree is the point: the
+    be a non-empty string; position 10 reports it as well. That the two agree is the point: the
     refusal is governed by the chain rather than produced incidentally by whichever position
     happened to touch the value first.
     """
@@ -1271,11 +1471,8 @@ def test_a_declared_path_missing_at_the_contracted_commit_is_surfaced(tmp_path: 
        entry from the disclosure about dropped paths would be the same defect one level down, and
        the count a caller reads is always the count the seam reported.
     """
-    gapped = _acquire_with(
-        tmp_path,
-        repository_evidence_provider=_stub_seam(
-            _repository_envelope(missing_paths=(_ABSENT_DECLARED_PATH,))
-        ),
+    gapped = _acquire_with_repository_envelope(
+        tmp_path, missing_paths=(_ABSENT_DECLARED_PATH,)
     )
     assert gapped["state"] == acquisition.ACQUISITION_STATE_ACQUIRED, gapped["reasons"]
     assert gapped["missing_paths"] == (_ABSENT_DECLARED_PATH,)
@@ -1286,21 +1483,16 @@ def test_a_declared_path_missing_at_the_contracted_commit_is_surfaced(tmp_path: 
 
     first = _well_formed_record()
     second = _well_formed_record(source=_SECOND_SYNTHETIC_PLATFORM_SOURCE)
-    refused = _acquire_with(
+    refused = _acquire_with_repository_envelope(
         tmp_path,
-        repository_evidence_provider=_stub_seam(
-            _repository_envelope(missing_paths=(_ABSENT_DECLARED_PATH,))
-        ),
+        missing_paths=(_ABSENT_DECLARED_PATH,),
         platform_evidence_provider=_stub_seam(_platform_envelope(first, second)),
     )
     _assert_refused_with(refused, acquisition.EVIDENCE_RECORD_ID_NOT_UNIQUE)
     assert refused["missing_paths"] == (_ABSENT_DECLARED_PATH,)
 
-    odd = _acquire_with(
-        tmp_path,
-        repository_evidence_provider=_stub_seam(
-            _repository_envelope(missing_paths=(_ABSENT_DECLARED_PATH, 17))
-        ),
+    odd = _acquire_with_repository_envelope(
+        tmp_path, missing_paths=(_ABSENT_DECLARED_PATH, 17)
     )
     assert len(odd["missing_paths"]) == 2, odd["missing_paths"]
     assert odd["missing_paths"] == (_ABSENT_DECLARED_PATH, repr(17))
@@ -1321,19 +1513,32 @@ def test_the_missing_path_disclosure_is_load_bearing(
     with none, become **equal reports**. That equality is the defect stated as a measurement, and
     it is asserted rather than described.
     """
-    gapped_seam = _stub_seam(_repository_envelope(missing_paths=(_ABSENT_DECLARED_PATH,)))
-    clean_seam = _stub_seam(_repository_envelope())
+    seams = _seams_with(tmp_path)
+    commit = _contracted_commit(seams)
+    gapped_seam = _stub_seam(
+        _repository_envelope(commit_sha=commit, missing_paths=(_ABSENT_DECLARED_PATH,))
+    )
+    clean_seam = _stub_seam(_repository_envelope(commit_sha=commit))
 
-    before = _acquire_with(tmp_path, repository_evidence_provider=gapped_seam)
+    def _over(repository_seam) -> dict:
+        return acquisition.acquire_repository_evidence(
+            **{**seams, "repository_evidence_provider": repository_seam}
+        )
+
+    # All three acquisitions run over **one** composition. Each used to build its own fixture
+    # repository, whose commits are made with `commit-tree` at test time and therefore differ in
+    # every build; with the contracted commit now on the result, two builds could never produce
+    # equal reports and the last arm would pass for a reason that has nothing to do with the gap.
+    before = _over(gapped_seam)
     assert before["missing_paths"] == (_ABSENT_DECLARED_PATH,)
 
     monkeypatch.setattr(acquisition, "_missing_paths_of", _drops_the_missing_paths)
 
-    after = _acquire_with(tmp_path, repository_evidence_provider=gapped_seam)
+    after = _over(gapped_seam)
     assert after["missing_paths"] == ()
     assert after["state"] == before["state"]
 
-    no_gap = _acquire_with(tmp_path, repository_evidence_provider=clean_seam)
+    no_gap = _over(clean_seam)
     assert after == no_gap, "the two reports must be indistinguishable once the gap is dropped"
 
 
@@ -1461,17 +1666,28 @@ def test_the_evidence_profile_unusable_check_is_load_bearing(
 def test_the_evidence_repository_provider_unavailable_check_is_load_bearing(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """T-24-103, chain position 3. With `_repository_provider_answered` neutralised, a seam that
-    never answered produces a silently empty repository-evidence half rather than a refusal --
-    which is exactly the failure this position exists to prevent."""
+    """T-24-103, chain position 3. With `_repository_provider_answered` neutralised, this
+    position's own code disappears from the refusal and its recorded answer flips to `True`, which
+    is what makes the position load-bearing.
+
+    **The named follow-on changed when D24-10's position 5 was added, and the reason is worth
+    stating.** Until then, neutralising this position produced a silently empty repository-evidence
+    half reported as `ACQUIRED` -- the failure this position exists to prevent. It now produces a
+    second governed stop instead, `EVIDENCE_REPOSITORY_COMMIT_MISMATCH`, because a seam that never
+    answered also reports no commit, and position 5 is fail-closed on every shape it cannot
+    compare. The silent-success outcome is therefore no longer reachable by removing this position
+    alone, which is a strengthening rather than a weakening: the leg still proves this position
+    refuses on its own, and the follow-on is named rather than merely different, so a leg passing
+    because some unrelated failure moved the result remains impossible.
+    """
     _assert_check_is_load_bearing(
         monkeypatch,
         tmp_path,
         code=acquisition.EVIDENCE_REPOSITORY_PROVIDER_UNAVAILABLE,
         predicate_name="_repository_provider_answered",
         driver=_drive_repository_provider_unavailable,
-        follow_on_state=acquisition.ACQUISITION_STATE_ACQUIRED,
-        follow_on_reason=None,
+        follow_on_state=acquisition.ACQUISITION_STATE_REFUSED,
+        follow_on_reason=acquisition.EVIDENCE_REPOSITORY_COMMIT_MISMATCH,
     )
 
 
@@ -1490,10 +1706,35 @@ def test_the_evidence_platform_provider_unavailable_check_is_load_bearing(
     )
 
 
+def test_the_evidence_repository_commit_mismatch_check_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """**D24-10's firing leg**, chain position 5. With `_repository_commit_matches_the_contract`
+    neutralised, a real repository seam bound to the fixture repository's root commit, composed
+    against a target contract naming its head commit, is reported `ACQUIRED` with no reason at all
+    -- and hands downstream genuine, schema-valid, `fixture:`-marked records that are evidence
+    about a commit nobody contracted for.
+
+    That follow-on is not hypothetical: it is the measured behaviour of the shipped module before
+    this position existed, reproduced here by removing the one thing that changed. A Phase 25
+    evaluator reading those records could not tell them from correct ones, because the frozen
+    `$defs/evidence_record` carries no commit and D24-10 deliberately did not amend it.
+    """
+    _assert_check_is_load_bearing(
+        monkeypatch,
+        tmp_path,
+        code=acquisition.EVIDENCE_REPOSITORY_COMMIT_MISMATCH,
+        predicate_name="_repository_commit_matches_the_contract",
+        driver=_drive_repository_commit_mismatch,
+        follow_on_state=acquisition.ACQUISITION_STATE_ACQUIRED,
+        follow_on_reason=None,
+    )
+
+
 def test_the_evidence_nothing_acquired_check_is_load_bearing(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """CR-02's leg, chain position 5. With `_at_least_one_record_was_acquired` neutralised, two
+    """CR-02's leg, chain position 6. With `_at_least_one_record_was_acquired` neutralised, two
     seams that answered cleanly and returned nothing at all are reported `ACQUIRED`, with every
     later record position answering `True` over the empty tuple and no reason recorded. That is
     exactly the measured behaviour of the shipped module before this position existed: an
@@ -1512,7 +1753,7 @@ def test_the_evidence_nothing_acquired_check_is_load_bearing(
 def test_the_evidence_record_not_fixture_marked_check_is_load_bearing(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """T-24-104's leg, chain position 5 -- **ACQUIRE-03's own control.** With
+    """T-24-104's leg, chain position 7 -- **ACQUIRE-03's own control.** With
     `_every_record_is_fixture_marked` neutralised, the record whose source reads
     `live:platform/response` is acquired and handed downstream, where nothing later in the
     pipeline distinguishes it from a live observation. That is the whole reason the marker check
@@ -1531,7 +1772,7 @@ def test_the_evidence_record_not_fixture_marked_check_is_load_bearing(
 def test_the_evidence_record_malformed_check_is_load_bearing(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """T-24-105's leg, chain position 6. With `_every_record_is_well_formed` neutralised, a record
+    """T-24-105's leg, chain position 8. With `_every_record_is_well_formed` neutralised, a record
     missing `recorded_at_utc` is acquired despite being invalid against the frozen
     `$defs/evidence_record`."""
     _assert_check_is_load_bearing(
@@ -1548,7 +1789,7 @@ def test_the_evidence_record_malformed_check_is_load_bearing(
 def test_the_evidence_record_class_out_of_scope_check_is_load_bearing(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """WR-01's leg, chain position 8. With `_every_record_class_is_in_scope` neutralised, a record
+    """WR-01's leg, chain position 9. With `_every_record_class_is_in_scope` neutralised, a record
     whose evidence-source class is outside D24-06's two acquisition classes is acquired and handed
     downstream -- and the same report goes on saying `acquisition_attempted: False` for the control
     of that class, because the profile-side partition is a different computation. One report, two
@@ -1567,7 +1808,7 @@ def test_the_evidence_record_class_out_of_scope_check_is_load_bearing(
 def test_the_evidence_record_id_not_unique_check_is_load_bearing(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """T-24-106's leg, chain position 7. With `_every_record_id_is_unique` neutralised, two
+    """T-24-106's leg, chain position 10. With `_every_record_id_is_unique` neutralised, two
     records sharing an identifier are both acquired, and one will displace the other wherever
     downstream keys on that identifier."""
     _assert_check_is_load_bearing(

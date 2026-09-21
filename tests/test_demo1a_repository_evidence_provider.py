@@ -18,6 +18,7 @@ import ast
 import hashlib
 import inspect
 import socket
+import sys
 import types
 from pathlib import Path
 from typing import Final
@@ -27,7 +28,15 @@ import pytest
 import test_aa4_launcher_purity
 from test_aa4_launcher_purity import FIRST_PARTY, import_closure
 from test_demo0_summary import assert_reach_only_sanctioned_subprocess_readers
-from test_demo1a_platform_evidence_provider import _NETWORK_CAPABLE_MODULES
+from test_demo1a_platform_evidence_provider import (
+    _JOINT_CONCLUSION,
+    _NETWORK_CAPABLE_MODULES,
+    _doc_of,
+    _flat,
+    _missing_gap_phrases,
+    _named_docstrings_of,
+    _unattributed_conclusions,
+)
 from test_demo1a_target_resolution import (
     FIXTURE_REPOSITORY_NAME,
     _build_fixture_repository,
@@ -620,3 +629,183 @@ def test_the_repository_provider_acquires_under_the_network_block(tmp_path: Path
     result = source()
     assert result["read_error"] is None
     assert len(result["records"]) == len(entry["evidence_paths"])
+
+
+# ---------------------------------------------------------------------------------------------
+# T-24-55 -- the enforcing check for what the three no-network proofs *claim*
+# ---------------------------------------------------------------------------------------------
+#
+# T-24-55's threat is an overclaim: presenting any one of the proofs above as alone establishing
+# the joint conclusion. The row named `test_the_network_block_is_installed_in_this_run` as its
+# mitigation -- a sound non-vacuity check for the socket half, but one that reads no docstring and
+# cannot detect an overclaim. Under CLAUDE.md § Threat models the row therefore named no check
+# that enforces the threat it states, and the invariant held by care alone. This is that check,
+# for this seam's three controls.
+#
+# **The helpers are imported, never reimplemented** (T-24-110's discipline). `_flat`, `_doc_of`,
+# `_named_docstrings_of`, `_unattributed_conclusions` and `_missing_gap_phrases` are the platform
+# seam's own, so there is one such detector in this phase and not two that can drift apart -- and
+# the drift would always be in the direction of passing. Arm 5 of the gate asserts the object
+# identity, so a later local copy pasted in to "fix" an import fails loudly.
+#
+# What differs here is only the declared wording, because this seam's claim genuinely differs: it
+# rests on three controls, not two, and the third exists because this module *does* reach
+# `subprocess` through the sanctioned four-verb reader.
+
+_REPOSITORY_IMPORT_CLOSURE_GAP_PHRASES: Final[tuple[str, ...]] = (
+    "it does not see an injected `Path`-typed seam",
+    "test_every_repository_seam_call_signature_is_zero_argument",
+    "it does not see an in-process socket opened at call time",
+    "it deliberately does not forbid `subprocess`",
+    "The three controls are joint",
+)
+_SANCTIONED_READER_GAP_PHRASES: Final[tuple[str, ...]] = (
+    "the control that bounds the subprocess channel",
+    "only `hayes_verify.demo1a_git_reader` is permitted",
+)
+_REPOSITORY_NETWORK_BLOCK_GAP_PHRASES: Final[tuple[str, ...]] = (
+    "This proves the in-process channel only",
+    "covered by the sanctioned-reader proof above",
+    "neither is established by this test",
+)
+
+# The other half the import-closure control's docstring names, resolved to a real function object
+# by the gate rather than merely found as a string.
+_REPOSITORY_CITED_OTHER_HALVES: Final[tuple[str, ...]] = (
+    "test_every_repository_seam_call_signature_is_zero_argument",
+)
+
+
+def test_all_three_repository_no_network_proofs_state_a_joint_claim_and_name_their_gaps() -> None:
+    """T-24-55's enforcing check for this seam, the counterpart of
+    `tests/test_demo1a_platform_evidence_provider.py::
+    test_both_platform_no_network_proofs_state_a_joint_claim_and_name_their_gaps`.
+
+    Five arms.
+
+    1. **No overclaim.** The governed docstrings are *derived*, never hand-listed: every docstring
+       the provider module carries and every docstring this test module carries, this gate's own
+       included. Any that states `_JOINT_CONCLUSION` must attribute it jointly in the same
+       docstring.
+    2. **Each control names its own gap.** The import-closure proof must still say it sees neither
+       an injected `Path`-typed seam nor an in-process socket opened at call time, and that it
+       deliberately does not forbid `subprocess`; the sanctioned-reader proof must still say it is
+       what bounds that subprocess channel; the network-block proof must still say it proves the
+       in-process channel only and that neither other channel is established by it. Those
+       sentences are what make the trio's claim joint rather than three separate assertions of the
+       same conclusion.
+    3. **The other half resolves.** The name the import-closure docstring cites is looked up in
+       this module's `globals()` and must be a real callable, not a plausible string.
+    4. **The three-control shape is still factually true.** Every docstring here rests on this
+       module genuinely reaching `subprocess` through the sanctioned reader -- that is *why* there
+       are three controls rather than the platform seam's two, and why the intersection check
+       withholds exactly one member. If the closure stopped reaching `subprocess`, or the
+       sanctioned set widened, the wording pinned in arm 2 would be describing a structure that no
+       longer exists.
+    5. **The detectors are the platform seam's own objects**, never a local copy.
+
+    **Stated limit, the same one the platform gate states.** This reads declared wording: it
+    reports the conclusion stated with no joint attribution anywhere in the same docstring, and it
+    pins the exact gap sentences the three controls carry today. An overclaim written in wholly
+    different words is outside it. What it forbids is the shape T-24-55 names.
+    """
+    governed = tuple(
+        _named_docstrings_of(provider) + _named_docstrings_of(sys.modules[__name__])
+    )
+    stating = [name for name, doc in governed if _JOINT_CONCLUSION in _flat(doc)]
+    assert len(stating) >= 2, (
+        "fewer than two governed docstrings state the conclusion at all, so arm 1 would be "
+        f"near-vacuous: {stating}"
+    )
+    unattributed = _unattributed_conclusions(governed)
+    assert unattributed == [], (
+        "docstring(s) state the conclusion while attributing it to nothing but themselves, which "
+        f"is T-24-55's overclaim shape: {unattributed}"
+    )
+
+    missing = _missing_gap_phrases(
+        (
+            (
+                test_the_repository_provider_import_closure_carries_no_network_capable_import,
+                _REPOSITORY_IMPORT_CLOSURE_GAP_PHRASES,
+            ),
+            (
+                test_the_repository_provider_reaches_subprocess_only_through_the_four_verb_reader,
+                _SANCTIONED_READER_GAP_PHRASES,
+            ),
+            (
+                test_the_repository_provider_acquires_under_the_network_block,
+                _REPOSITORY_NETWORK_BLOCK_GAP_PHRASES,
+            ),
+        )
+    )
+    assert missing == [], (
+        "a no-network control's docstring no longer names the channel it does not cover, so its "
+        f"third of the joint claim now reads as the whole of it: {missing}"
+    )
+
+    for cited in _REPOSITORY_CITED_OTHER_HALVES:
+        assert callable(globals().get(cited)), (
+            f"a no-network docstring names {cited} as the other half of this claim, and this "
+            "module defines no such function"
+        )
+
+    tops, _dynamic = import_closure(_PROVIDER_SOURCE_PATH, _PROVIDER_MODULE_NAME)
+    assert "subprocess" in tops, (
+        "every no-network docstring here is written around this module reaching `subprocess` "
+        "through the sanctioned reader. It no longer does, so the three-control account -- and "
+        "the withheld member of the intersection check -- describes a structure that is gone"
+    )
+    assert SANCTIONED_SUBPROCESS_READERS == frozenset({"hayes_verify.demo1a_git_reader"}), (
+        "the sanctioned-reader docstring says only `hayes_verify.demo1a_git_reader` may carry a "
+        f"subprocess import; the sanctioned set now says {sorted(SANCTIONED_SUBPROCESS_READERS)}"
+    )
+    assert _NETWORK_CAPABLE_EXCEPT_SUBPROCESS == _NETWORK_CAPABLE_MODULES - frozenset(
+        {"subprocess"}
+    )
+
+    import test_demo1a_platform_evidence_provider as platform_tests
+
+    assert _unattributed_conclusions is platform_tests._unattributed_conclusions
+    assert _missing_gap_phrases is platform_tests._missing_gap_phrases
+    assert _named_docstrings_of is platform_tests._named_docstrings_of
+    assert _doc_of is platform_tests._doc_of
+    assert _flat is platform_tests._flat
+
+
+def test_the_repository_no_network_wording_gate_fires_on_a_planted_overclaim() -> None:
+    """The non-vacuity leg for the gate above, mandatory: without it, a helper that reported
+    nothing whatever would read exactly like a clean result.
+
+    Both reporting functions are driven over throwaway objects while the same functions are run
+    over the real docstrings on the same call and report nothing -- one function, two inputs,
+    opposite answers. No committed docstring is edited.
+
+    Every planted sentence is joined from fragments at call time, so this file's own source never
+    carries the overclaiming wording contiguously: this file is on
+    `tests/test_demo1a_phase_governance.py`'s scanned surface and on the repository-wide credential
+    sweep's, and a contiguous copy here would be an overclaim living in the tree rather than a
+    fixture.
+    """
+    honest = (("demo1a_repository_evidence_provider", _doc_of(provider)),)
+    assert _unattributed_conclusions(honest) == []
+
+    planted_overclaim = "This proof " + "alone establishes that " + _JOINT_CONCLUSION + "."
+    assert _JOINT_CONCLUSION in _flat(planted_overclaim)
+    assert _unattributed_conclusions((("planted", planted_overclaim),)) == ["planted"]
+
+    # The same sentence with a joint attribution restored is not reported: the rule asks for the
+    # attribution, and is not simply refusing every docstring that states the conclusion.
+    attributed = planted_overclaim + " Properly: the claim is joint, carried by the three."
+    assert _unattributed_conclusions((("attributed", attributed),)) == []
+
+    def planted_control() -> None:
+        """Proves no network-capable module is reachable through this module's own imports."""
+
+    assert _missing_gap_phrases(((planted_control, _SANCTIONED_READER_GAP_PHRASES),)) == [
+        f"planted_control::{phrase}" for phrase in _SANCTIONED_READER_GAP_PHRASES
+    ]
+    sanctioned_control = (
+        test_the_repository_provider_reaches_subprocess_only_through_the_four_verb_reader
+    )
+    assert _missing_gap_phrases(((sanctioned_control, _SANCTIONED_READER_GAP_PHRASES),)) == []

@@ -18,6 +18,7 @@ import hashlib
 import inspect
 import json
 import socket
+import sys
 import types
 from pathlib import Path
 from typing import Final
@@ -320,3 +321,247 @@ def test_the_platform_provider_acquires_under_the_network_block() -> None:
     result = source()
     assert result["read_error"] is None
     assert len(result["records"]) == 2
+
+
+# ---------------------------------------------------------------------------------------------
+# T-24-55 -- the enforcing check for what the two no-network proofs *claim*
+# ---------------------------------------------------------------------------------------------
+#
+# T-24-55's threat is an overclaim: presenting either proof above as alone establishing the joint
+# conclusion. Plan 24-04's register named `test_the_network_block_is_installed_in_this_run` as the
+# row's mitigation. That test exists and is a sound non-vacuity check for the socket half -- but
+# what it asserts is that the block plugin is installed and that a connection attempt raises. It
+# reads no docstring and cannot detect an overclaim, so under CLAUDE.md § Threat models the row
+# named no check that enforces the threat it states, and the invariant held by nothing but the
+# care of whoever last wrote the wording. This section is that check.
+#
+# The five helpers below are this phase's only copy. The repository seam's own test file imports
+# them rather than pasting a second set -- the discipline T-24-110 states -- so the two seams'
+# gates can never drift apart, and drift would always be in the direction of passing.
+#
+# Everything below reads a `__doc__` object and never file text, the discipline
+# `tests/test_demo1a_evidence_acquisition.py::_docstrings_of` set: a comment can never satisfy it.
+# The other half each control names is resolved to a real function object through this module's
+# own `globals()`, a stronger question than whether the name appears somewhere in the file's text.
+
+# The joint conclusion, named once so neither seam's test file has to spell it twice. Neither of
+# the two proofs above establishes it alone, and that is what this section pins.
+_JOINT_CONCLUSION: Final[str] = "no network call is possible"
+
+# The attributions that make a statement of `_JOINT_CONCLUSION` a joint claim rather than an
+# overclaim. A docstring that states the conclusion must carry at least one of these in the same
+# docstring. The set is declared, so a new phrasing is a deliberate edit here rather than a
+# silently-accepted variant.
+_JOINT_ATTRIBUTIONS: Final[tuple[str, ...]] = (
+    "the claim is joint",
+    "controls are joint",
+    "controls stand behind",
+    "neither covers the other",
+    "no one of them establishes",
+)
+
+# Per control, the channel-limitation wording its own docstring carries today and must keep. This
+# is the half that makes the conclusion joint in substance rather than only in assertion: each
+# control states the channel it does not reach, and where that channel is covered instead.
+_IMPORT_CLOSURE_GAP_PHRASES: Final[tuple[str, ...]] = (
+    "it does not see an injected `Path`-typed seam",
+    "test_every_platform_seam_call_signature_is_zero_argument",
+    "it does not see a subprocess channel opened by a non-import mechanism",
+)
+_NETWORK_BLOCK_GAP_PHRASES: Final[tuple[str, ...]] = (
+    "This proves the in-process socket channel only",
+    "the subprocess channel is covered by the import-closure proof",
+)
+
+# The other half the import-closure control's docstring names, resolved to a real function object
+# by the gate rather than merely found as a string.
+_CITED_OTHER_HALVES: Final[tuple[str, ...]] = (
+    "test_every_platform_seam_call_signature_is_zero_argument",
+)
+
+
+def _flat(doc: str) -> str:
+    """`doc` with every run of whitespace collapsed to a single space, so a required phrase is
+    found whether or not the source happens to wrap it across two physical lines."""
+    return " ".join(doc.split())
+
+
+def _doc_of(obj: object) -> str:
+    """`obj.__doc__`, refused rather than defaulted when it is absent or blank.
+
+    A missing docstring must fail the gate that reads it. Defaulting to `""` would let a docstring
+    someone deleted satisfy a "states no overclaim" rule by stating nothing at all.
+    """
+    doc = getattr(obj, "__doc__", None)
+    name = getattr(obj, "__name__", repr(obj))
+    assert isinstance(doc, str) and doc.strip(), f"{name} carries no docstring"
+    return doc
+
+
+def _named_docstrings_of(module: object) -> list[tuple[str, str]]:
+    """Every docstring `module` itself carries -- its own, one per top-level object it defines, and
+    one per member of each class it defines -- each paired with a dotted name for reporting.
+
+    Read from `__doc__` and never from file text, and restricted by `__module__` equality so a name
+    imported into the module's namespace never contributes its own docstring. The shape
+    `tests/test_demo1a_evidence_acquisition.py::_docstrings_of` set, widened only by carrying the
+    name alongside, so a failure says which docstring offends.
+    """
+    module_name = getattr(module, "__name__", repr(module))
+    collected: list[tuple[str, object]] = [(module_name, getattr(module, "__doc__", None))]
+    for name, obj in vars(module).items():
+        if getattr(obj, "__module__", None) != module_name:
+            continue
+        collected.append((f"{module_name}.{name}", getattr(obj, "__doc__", None)))
+        if isinstance(obj, type):
+            for member_name, member in vars(obj).items():
+                collected.append(
+                    (f"{module_name}.{name}.{member_name}", getattr(member, "__doc__", None))
+                )
+    return [(name, doc) for name, doc in collected if isinstance(doc, str) and doc.strip()]
+
+
+def _unattributed_conclusions(named_docs: tuple[tuple[str, str], ...]) -> list[str]:
+    """The names among `named_docs` whose docstring states `_JOINT_CONCLUSION` while carrying none
+    of `_JOINT_ATTRIBUTIONS` -- the conclusion stated with nothing behind it but whatever that one
+    docstring is about, which is exactly T-24-55's overclaim shape."""
+    return [
+        name
+        for name, doc in named_docs
+        if _JOINT_CONCLUSION in _flat(doc)
+        and not any(attribution in _flat(doc) for attribution in _JOINT_ATTRIBUTIONS)
+    ]
+
+
+def _missing_gap_phrases(requirements: tuple[tuple[object, tuple[str, ...]], ...]) -> list[str]:
+    """Every `(control, phrase)` pair whose phrase is absent from that control's own flattened
+    `__doc__`, reported as `control::phrase` strings in declared order."""
+    missing: list[str] = []
+    for control, phrases in requirements:
+        flat = _flat(_doc_of(control))
+        name = getattr(control, "__name__", repr(control))
+        missing += [f"{name}::{phrase}" for phrase in phrases if phrase not in flat]
+    return missing
+
+
+def test_both_platform_no_network_proofs_state_a_joint_claim_and_name_their_gaps() -> None:
+    """T-24-55's enforcing check for this seam. The row's threat is the claim that either proof
+    alone establishes the conclusion; the row named a test that cannot see wording at all, so this
+    is written rather than left as an intention (CLAUDE.md § Threat models).
+
+    Four arms.
+
+    1. **No overclaim.** The governed docstrings are *derived*, never hand-listed: every docstring
+       the provider module carries and every docstring this test module carries, including this
+       gate's own and the ones added after it. Any of them that states `_JOINT_CONCLUSION` must
+       attribute it jointly. A hand-kept tuple would cover what someone remembered to add, which is
+       the failure `test_every_check_the_orchestrator_cites_by_name_exists` was widened to escape.
+    2. **Each control names its own gap.** The import-closure proof must still say it does not see
+       an injected `Path`-typed seam and does not see a subprocess channel opened by a non-import
+       mechanism; the network-block proof must still say it proves the in-process socket channel
+       only and name where the subprocess channel is covered. Delete either sentence and this is
+       red -- which is the point, because those sentences are what make the pair's claim joint.
+    3. **The other half resolves.** The name the import-closure docstring cites is looked up in
+       this module's `globals()` and must be a real callable, not merely a plausible string.
+    4. **The delegation is still factually true.** The network-block docstring hands the subprocess
+       channel to the import-closure proof's assertion that `subprocess` is not in this module's
+       closure. If `subprocess` ever entered that closure, the handover would silently become
+       false while both proofs stayed green, so it is measured here.
+
+    **Stated limit, because the overstated version of this gate would be the very defect it is
+    for.** This reads declared wording. It reports the conclusion stated with no joint attribution
+    anywhere in the same docstring, and it pins the exact gap sentences the two controls carry
+    today. An overclaim written in wholly different words, stating neither the conclusion's own
+    phrase nor a pinned sentence, is outside it -- what this forbids is the shape T-24-55 names,
+    not every conceivable misstatement.
+    """
+    governed = tuple(
+        _named_docstrings_of(provider) + _named_docstrings_of(sys.modules[__name__])
+    )
+    stating = [name for name, doc in governed if _JOINT_CONCLUSION in _flat(doc)]
+    assert len(stating) >= 2, (
+        "fewer than two governed docstrings state the conclusion at all, so arm 1 would be "
+        f"near-vacuous: {stating}"
+    )
+    unattributed = _unattributed_conclusions(governed)
+    assert unattributed == [], (
+        "docstring(s) state the conclusion while attributing it to nothing but themselves, which "
+        f"is T-24-55's overclaim shape: {unattributed}"
+    )
+
+    missing = _missing_gap_phrases(
+        (
+            (
+                test_the_platform_provider_import_closure_carries_no_network_capable_import,
+                _IMPORT_CLOSURE_GAP_PHRASES,
+            ),
+            (
+                test_the_platform_provider_acquires_under_the_network_block,
+                _NETWORK_BLOCK_GAP_PHRASES,
+            ),
+        )
+    )
+    assert missing == [], (
+        "a no-network control's docstring no longer names the channel it does not cover, so its "
+        f"half of the joint claim now reads as the whole of it: {missing}"
+    )
+
+    for cited in _CITED_OTHER_HALVES:
+        assert callable(globals().get(cited)), (
+            f"a no-network docstring names {cited} as the other half of this claim, and this "
+            "module defines no such function"
+        )
+
+    assert "subprocess" in _NETWORK_CAPABLE_MODULES
+    tops, _dynamic = import_closure(_PROVIDER_SOURCE_PATH, _PROVIDER_MODULE_NAME)
+    assert "subprocess" not in tops, (
+        "the network-block proof's docstring delegates the subprocess channel to the "
+        "import-closure proof, on the ground that `subprocess` is not in this module's closure. "
+        "It now is, so that delegation is false and both docstrings must be corrected rather "
+        "than left to mislead"
+    )
+
+
+def test_the_platform_no_network_wording_gate_fires_on_a_planted_overclaim() -> None:
+    """The non-vacuity leg for the gate above, mandatory: without it, a helper that reported
+    nothing whatever would read exactly like a clean result.
+
+    Both of the gate's reporting functions are driven, each over a throwaway object, while the same
+    functions are run over the real docstrings on the same call and report nothing -- one function,
+    two inputs, opposite answers. No committed docstring is edited.
+
+    Every planted sentence is joined from fragments at call time, so this file's own source never
+    carries the overclaiming wording contiguously. This file is itself on
+    `tests/test_demo1a_phase_governance.py`'s scanned surface and on the repository-wide credential
+    sweep's, and a contiguous copy here would be an overclaim living in the tree rather than a
+    fixture -- the circularity that precedent rejects.
+    """
+    honest = (("demo1a_platform_evidence_provider", _doc_of(provider)),)
+    assert _unattributed_conclusions(honest) == []
+
+    planted_overclaim = "This proof " + "alone establishes that " + _JOINT_CONCLUSION + "."
+    assert _JOINT_CONCLUSION in _flat(planted_overclaim)
+    assert _unattributed_conclusions((("planted", planted_overclaim),)) == ["planted"]
+
+    # The same sentence with a joint attribution restored is not reported: the rule asks for the
+    # attribution, and is not simply refusing every docstring that states the conclusion.
+    attributed = planted_overclaim + " Properly: the claim is joint, carried by the pair."
+    assert _unattributed_conclusions((("attributed", attributed),)) == []
+
+    def planted_control() -> None:
+        """Proves no network-capable module is reachable through this module's own imports."""
+
+    assert _missing_gap_phrases(((planted_control, _IMPORT_CLOSURE_GAP_PHRASES),)) == [
+        f"planted_control::{phrase}" for phrase in _IMPORT_CLOSURE_GAP_PHRASES
+    ]
+    assert (
+        _missing_gap_phrases(
+            (
+                (
+                    test_the_platform_provider_import_closure_carries_no_network_capable_import,
+                    _IMPORT_CLOSURE_GAP_PHRASES,
+                ),
+            )
+        )
+        == []
+    )

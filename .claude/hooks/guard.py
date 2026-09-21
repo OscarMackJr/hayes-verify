@@ -9,8 +9,8 @@ import json, os, re, subprocess, sys
 REPO = os.path.normcase(os.path.abspath("C:/temp/standars/hayes-verify"))
 
 DENY_BASH = [
-    (r"(^|[\s;&|])python(3)?(\.exe)?(\s|$)", "Use ./.venv/Scripts/python.exe, never bare python (T-1-28)."),
-    (r"(^|[\s;&|])(?<!-m\s)pytest(\s|$)", "Use ./.venv/Scripts/python.exe -m pytest, never bare pytest."),
+    (r"(^|[\s;&|])python(3)?(\.exe)?\s", "Use ./.venv/Scripts/python.exe, never bare python (T-1-28)."),
+    (r"(^|[\s;&|])pytest(\s|$)", "Use ./.venv/Scripts/python.exe -m pytest, never bare pytest."),
     (r"git\s+(clean|reset|stash|push|merge)\b", "Banned git verb (T-1-11). Hand-revert instead."),
     (r"git\s+(checkout|restore)\s+--", "Banned git verb (T-1-11). Hand-revert instead."),
     (r"ruff\s+check.*--fix", "ruff --fix is banned. Lint only the files this task edits."),
@@ -33,16 +33,9 @@ def in_repo(cwd: str) -> bool:
     return c == REPO or c.startswith(REPO + os.sep)
 
 
-def pytest_running() -> bool:
-    # Match on command line, not image name: this guard is itself a python.exe (twice, via the
-    # venv launcher), so counting python.exe processes is never zero. Fails closed on error.
-    ps = "Get-CimInstance Win32_Process -Filter \"Name='python.exe'\" | ForEach-Object { $_.CommandLine }"
-    try:
-        out = subprocess.run(["powershell", "-NoProfile", "-Command", ps],
-                             capture_output=True, text=True, timeout=8).stdout
-    except (OSError, subprocess.TimeoutExpired):
-        return True
-    return any("pytest" in line for line in out.splitlines())
+def python_processes() -> int:
+    out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq python.exe"], capture_output=True, text=True).stdout
+    return sum(1 for line in out.splitlines() if line.lower().startswith("python.exe"))
 
 
 def main() -> int:
@@ -51,12 +44,12 @@ def main() -> int:
         return 0
     tool = call.get("tool_name", "")
     inp = call.get("tool_input", {})
-    if tool in ("Bash", "PowerShell"):
+    if tool == "Bash":
         cmd = inp.get("command", "")
         for pat, why in DENY_BASH:
             if re.search(pat, cmd):
                 print(f"DENIED: {why}", file=sys.stderr); return 2
-        if "-m pytest" in cmd and pytest_running():
+        if "-m pytest" in cmd and python_processes() > 0:
             print("DENIED: a python process is already running. One pytest at a time. Wait, then retry.", file=sys.stderr); return 2
     if tool in ("Edit", "Write", "MultiEdit"):
         path = inp.get("file_path", "")

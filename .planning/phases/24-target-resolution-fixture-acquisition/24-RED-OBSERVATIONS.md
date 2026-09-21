@@ -1187,3 +1187,62 @@ Other figures measured for this task:
   committed blob of this same test file, not lines this plan wrote. Measured both ways: the
   over-length line set in the committed blob and in the working copy is the same two lines.
 - `git status --porcelain` piped to a line count: `265` after the commit.
+
+## 24-08 Task 3 -- ACQUIRE-04's named coverage tests and their legs
+
+Date: 2026-09-21. Executor: gsd-executor for plan 24-08, HEAD `399ee30697` before the task.
+
+Five tests were added to `tests/test_demo1a_phase24_governance.py`. The file then read
+`13 passed in 1.16s`, no failure and no skip.
+
+**Two of the plan's own stated facts about this tree are false, and were measured to be false
+before either was written into a test.** This is the RED this task genuinely produced: the leg the
+plan specifies, written literally, fails against the repository it is about.
+
+1. The plan's acceptance criterion reads "`git check-ignore -q generated` exits `0`". Measured:
+
+        git check-ignore -q generated              -> exit 1
+        git check-ignore -q --no-index generated   -> exit 0
+
+   `check-ignore` consults the index unless told not to, and reports a **tracked** path as not
+   ignored. `generated/` holds 26 tracked files, so the default invocation answers a different
+   question from the one the leg is asking. The leg asks about the ignore *rules*, because those
+   are what `git ls-files --others --exclude-standard` applies to an untracked fixture, so the
+   helper passes `--no-index` and its docstring records this measurement.
+
+   The other two criteria in the same line hold as written:
+   `git check-ignore -q tests/fixtures/demo1a/platform` and
+   `git check-ignore -q tests/fixtures/demo1a/target_repositories` each exit `1`.
+
+2. The plan's action text requires asserting "no member of `_scanned_surface()` begins
+   `generated/` or `evidence/`". Measured, through the sweep's own imported functions:
+
+        surface size 1926
+        under ignored prefixes 26
+        of those tracked 26
+        of those untracked-only 0
+
+   Every one of the 26 is a tracked file. Ignoring a directory does not remove already-committed
+   content from a surface whose first half is `git ls-files`. The assertion as specified would
+   have gone red on its first run; it is replaced by the statement that is true and is the one the
+   claim actually needs -- every scanned entry under an ignored prefix is there by virtue of being
+   tracked, and the untracked half returns nothing under either prefix.
+
+**Two planted legs, both fired.** A non-credential file written under `tmp_path` -- inside
+`pyproject.toml`'s fixed, `.gitignore:9`-excluded `.pytest-temp` basetemp, inside this repository
+-- is reported ignored and is absent from `_scanned_surface()` on the same run that finds all
+three declared fixture files present. A synthetic token, joined from fragments at call time and
+written under `tmp_path`, is reported by `_is_offender`; a bare prefix with no payload is not.
+
+Other figures measured for this task:
+
+- The helper-identity probe (`_is_offender`, `_scanned_surface`): `True True`.
+- `grep -c "from test_aa4_suite_credential_sweep import"`: `1`.
+- `tests/test_aa4_suite_credential_sweep.py` alone: `29 passed in 1.21s` -- the repository-wide
+  sweep is green with this phase's fixtures and both this plan's edited files in its surface.
+- `tests/test_aa4_suite_offline.py` beside it: the pair read `57 passed in 46.88s`. Run because
+  this task adds `import subprocess` to a test file; measured, no `demo1a` path is on that sweep's
+  derived surface, so no sanctioned-import entry needed widening and none was.
+- `tests/test_demo1a_phase_governance.py` with this file: `21 passed`.
+- `tests/test_demo1a_profile_boundaries.py`: `23 passed`.
+- `ruff check` over the edited file: `All checks passed!`.

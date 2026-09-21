@@ -170,3 +170,41 @@ string — so the fixture cannot drift from what git actually writes.
 **Do NOT "repair" the reflog to make these tests pass.** These tests read the reflog as tamper
 evidence; editing `.git/logs/` to satisfy them would destroy the record of item 3 and is precisely
 the failure mode the module exists to detect. The reflog is correct as it stands.
+
+## 5. The line-length gate's carve-out drift is partly plan 24-07's own, not only `demo1a_reconciliation.py`'s
+
+**Logged, not fixed** — the repair needs an edit to `tests/test_lint_line_length_regression.py`'s
+pinned identity set, which is in no Phase 24 plan's `files_modified`, and the two offending lines
+belong to plan 24-07's committed blob rather than to anything plan 24-08 wrote.
+
+**What was found, during plan 24-08 Task 2's verification.**
+`tests/test_lint_line_length_regression.py` reads `1 failed, 7 passed in 2.11s` — the phase's
+stated carried-debt baseline, unchanged in count. Its failure message, read in full rather than by
+its count, names **three** arrived carve-outs, not one:
+
+    ('src/hayes_verify/demo1a_reconciliation.py', '...test_a_path_whose_basis_does_not_depend_on_its_blob_is_never_read`')
+    ('tests/test_demo1a_evidence_acquisition.py', '...test_gate_f_one_states_its_narrower_true_claim_and_names_the_other_half`')
+    ('tests/test_demo1a_evidence_acquisition.py', '...test_every_acquisition_seam_call_signature_is_zero_argument`')
+
+**Attribution, measured rather than assumed.** Both `tests/test_demo1a_evidence_acquisition.py`
+entries are lines 405 and 418 of the blob committed at `6fcee920e1` — plan 24-07's own Task 3
+docstrings, each a single unsplittable `path::test_name` token inside an inline code span. The
+over-length line set is identical in that committed blob and in the working copy after plan
+24-08's three commits: exactly those two lines, at 108 and 117 characters. Plan 24-08 added no
+over-length line, and `ruff check` over both of its edited files reports `All checks passed!` —
+which is the point recorded in this repository's own experience that a ruff-clean file is not the
+lint contract.
+
+**Why 24-07's SUMMARY does not say this.** That SUMMARY records the failure as "the pre-existing
+single-token carve-out drift in `src/hayes_verify/demo1a_reconciliation.py`, outside this plan's
+surface". That attribution is incomplete: two of the three arrivals are inside that plan's own
+surface. The count it reported (`1 failed, 7 passed`) was correct; the cause it named was not the
+whole cause. Recorded here in the same spirit as item 4's correction of plan 24-05's attribution.
+
+**Recommended remedy for the follow-up:** add the two `tests/test_demo1a_evidence_acquisition.py`
+entries to the pinned single-unsplittable-token identity set in
+`tests/test_lint_line_length_regression.py`, with the reason each is unsplittable (a
+`path::test_name` citation that `test_the_import_closure_gate_states_its_narrower_true_claim_and_names_the_other_half`
+resolves by exact substring, so splitting the span would break the resolving assertion). Do not
+instead shorten the citations: the gate that reads them asserts the cited name is a real top-level
+`def`, and a truncated citation would fail it.

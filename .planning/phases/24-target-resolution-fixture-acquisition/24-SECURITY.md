@@ -3,13 +3,15 @@ phase: 24-target-resolution-fixture-acquisition
 audited: 2026-09-21
 auditor: gsd-security-auditor (fourth, adversarial pass)
 audit_head: c28b87abf2
+remediation_head: b7e823a1e1
 threats_total: 115
-threats_closed: 114
-threats_open: 1
+threats_closed: 115
+threats_open: 0
 mitigate_rows: 108
 accept_rows: 7
 transfer_rows: 0
-blockers: 1
+blockers: 0
+status_after_remediation: verified
 unregistered_flags: 3
 asvs_level: not declared for this phase
 status: open_threats
@@ -352,3 +354,84 @@ command re-run. Ranked OPEN first.
 
 _Audited 2026-09-21 against `c28b87abf2`. Register parsed from each plan's last `<threat_model>`
 block: 115 rows, 108 `mitigate`, 7 `accept`, 0 `transfer`. 114 CLOSED, 1 OPEN._
+
+---
+
+## Remediation — T-24-55 closed, 2026-09-21
+
+Written by the orchestrator after the audit above. The audit's single OPEN row is now closed; the
+findings above are unedited.
+
+**The finding, restated.** T-24-55's Mitigation Plan cell asserted "Task 3 forbids that wording in
+both docstrings." Nothing enforced that clause. The test the cell named
+(`test_the_network_block_is_installed_in_this_run`) is real and sound, but it asserts the netblock
+plugin is installed and that `socket.create_connection` raises -- it never reads a docstring and
+cannot detect an overclaim. Orchestrator-measured before remediation: `grep -c "__doc__"` over both
+provider test files returned **0** and **0**.
+
+Three earlier passes cleared this row because each asked *does the named test exist?* rather than
+*does the named test enforce the threat this row states?* That is the CLAUDE.md Phase 1 shape
+exactly: the gate was never written, the invariant happened to hold, nothing failed and nothing
+noticed.
+
+**Remediation at `b7e823a1e1`**, `fix(24): write the missing docstring gate T-24-55 only described`,
+two test files, no `src/` change, no PLAN edit.
+
+| Gate | Where |
+|---|---|
+| `test_both_platform_no_network_proofs_state_a_joint_claim_and_name_their_gaps` | `tests/test_demo1a_platform_evidence_provider.py:447` |
+| `test_all_three_repository_no_network_proofs_state_a_joint_claim_and_name_their_gaps` | `tests/test_demo1a_repository_evidence_provider.py:679` |
+| `test_the_platform_no_network_wording_gate_fires_on_a_planted_overclaim` (leg) | `:525` |
+| `test_the_repository_no_network_wording_gate_fires_on_a_planted_overclaim` (leg) | `:776` |
+
+All four resolved to real top-level `def`s by the orchestrator, by name, at `b7e823a1e1`.
+
+The governed docstring set is **derived** from `__doc__` objects and filtered by `__module__`
+equality, never hand-listed and never read from file text, so a comment cannot satisfy it. A vacuity
+guard requires at least two governed docstrings to actually state the conclusion, so the gate cannot
+pass by nobody mentioning it. One arm asserts the claim is still **factually true** -- the platform
+provider's closure must still lack `subprocess`, the repository provider's must still carry it with
+`SANCTIONED_SUBPROCESS_READERS` exactly the git reader -- so a drift that made a docstring false
+would go red even while every underlying proof stayed green. The detectors are defined once and
+imported, with an object-identity arm, so a pasted copy fails loudly.
+
+**Neither provider docstring required any change.** Both already stated the joint claim honestly and
+named their own gaps. The gate pins them as they stood at `ff0692e97e`. The invariant held; nothing
+held it.
+
+**Stated limit, recorded rather than glossed:** the gate reads *declared wording*. It catches the
+conclusion stated with no joint attribution in the same docstring, and pins the gap sentences
+present today. An overclaim written in wholly different words is outside it. It forbids the shape
+T-24-55 names, not every conceivable misstatement.
+
+### A second document defect this remediation surfaced
+
+The remediation run showed **this file** tripping the Phase 24 document sweep: line 247, T-24-12's
+cell, opened a command with the bare runner word. That is the same self-scanning hazard that caught
+`24-02-SUMMARY.md` earlier in the phase -- a document narrating commands is itself scanned for them
+-- and it is doubly apt on a row about lint enforcement. Fixed at `1184487a22` by binding the
+interpreter. Orchestrator-measured: `git diff --numstat` reads `1 1`; raw-byte comparison gives 355
+lines before and after with CR count 0 -> 0 and exactly line 247 differing;
+`tests/test_demo1a_phase24_governance.py` went 1 failed / 13 passed -> **14 passed**.
+
+It also corrected an orchestrator figure: the "1277 passed / 0 failed" glob baseline was measured
+*before* this document existed, so it could not have covered it.
+
+### Register state after remediation
+
+**115 rows = 115 CLOSED + 0 OPEN.** 108 `mitigate`, 7 `accept`, 0 `transfer`.
+
+The audit's three unregistered flags stand and are NOT closed by this remediation -- they are
+observations about the register's shape, not threats:
+1. the composition boundary between 24-06's seam and 24-07's orchestrator has no row of its own,
+   which is where all three review Criticals lived;
+2. two chain positions exist (`EVIDENCE_NOTHING_ACQUIRED`, `EVIDENCE_RECORD_CLASS_OUT_OF_SCOPE`)
+   that no threat row describes;
+3. T-24-113's enforcing check appears in no plan's register, only in `24-08-SUMMARY.md`.
+
+The eleven CLOSED-but-weaker rows the audit recorded also stand as recorded. In particular the
+PLAN.md cells for T-24-86/87/88/96 still pin "seven-code" chain positions that gap closure moved to
+nine, and T-24-113's cell still reads as a shape though its gate now exists. **Those cells were
+deliberately not amended**: the plans are historical governance records, cited by line number
+elsewhere, and rewriting a threat cell after execution to match what shipped would edit the record
+to fit the outcome. A reader auditing PLAN files alone should read this document beside them.

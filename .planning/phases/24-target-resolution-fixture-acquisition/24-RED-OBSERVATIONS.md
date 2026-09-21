@@ -581,3 +581,61 @@ own file, as committed (Task 1's tests plus Task 2's), read:
 
     21 passed in 24.98s
 
+## 24-05 Task 3 -- TARGET-02's second half: no fifth allowlist, sanctioned-reader closure
+
+Date: 2026-09-20. Executor: gsd-executor for plan 24-05, HEAD `114bc7c037` before the task.
+
+Two of this task's four new tests are the load-bearing legs for the other two, so RED evidence was
+gathered by neutralising this task's own new helper and constant in `tests/test_demo1a_target_
+allowlist_pins.py`, one at a time, reverted immediately after each measurement.
+
+**Round 1: `_no_fifth_allowlist_problems` neutralised to `return []` unconditionally.**
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_target_allowlist_pins.py -k "declares_no_verb_allowlist or \
+        no_allowlist_scan_fires"
+
+The runner's own summary line:
+
+    1 failed, 1 passed, 6 deselected in 0.25s
+
+`test_the_target_resolver_declares_no_verb_allowlist_of_its_own` passed even neutralised (the same
+"additive, no existing predicate is narrowed" situation several earlier Phase 24 ledger entries
+record: the real resolver source is genuinely clean, so an always-empty problem list agrees with
+it by construction). `test_the_no_allowlist_scan_fires_on_a_planted_allowlist` is what caught it,
+failing exactly as expected:
+
+    >       assert any("ALLOWED_GIT_VERBS" in problem for problem in problems), problems
+    E       AssertionError: []
+
+**Round 2: `SANCTIONED_SUBPROCESS_READERS` neutralised to also carry the unsanctioned reader.**
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_target_allowlist_pins.py -k sanctioned_reader_check_fires
+
+The runner's own summary line:
+
+    1 failed, 7 deselected in 0.30s
+
+The failing assertion, verbatim:
+
+    >       with pytest.raises(AssertionError, match=re.escape(unsanctioned_reader)):
+    E       Failed: DID NOT RAISE <class 'AssertionError'>
+
+Both neutralisations were reverted (each confirmed against the diff of this task's own commit,
+since neither touches any pinned or byte-checked path). The full file then read:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_target_allowlist_pins.py tests/test_demo1a_target_resolution.py
+
+    29 passed in 27.66s
+
+`src/hayes_verify/demo1a_target_resolution.py` stayed byte-unchanged throughout
+(`git diff --quiet HEAD -- src/hayes_verify/demo1a_target_resolution.py` exit `0`), and
+`tests/test_demo1a_phase24_governance.py` (the phase's own document sweep, which this plan's
+SUMMARY must also pass) read `8 passed` both before and after this task.
+

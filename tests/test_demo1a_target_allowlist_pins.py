@@ -1,15 +1,27 @@
 """TARGET-02: the three pinned legacy allowlists stay byte-unchanged, and the Phase 24 resolver
 declares none of its own.
 
-TARGET-02's literal text is two halves. This file is the first: the three pinned legacy
-allowlists (`aa4_git_object_provider.py`, `stream_git_object_provider.py`,
+TARGET-02's literal text is two halves, both present in this file. The first: the three pinned
+legacy allowlists (`aa4_git_object_provider.py`, `stream_git_object_provider.py`,
 `demo0_git_reader.py`) stay byte-unchanged, proven by a named check pinned to a stated revision
 rather than a bare `git diff` (override 28's stated rationale -- a bare diff with no revision
 argument compares the working tree to the index, which passes vacuously the moment a change to
 one of the three is **committed**). The second half -- the Phase 24 target resolver declares no
 verb allowlist of its own and reaches subprocess only through `demo1a_git_reader`'s existing
-four-verb allowlist (D24-07: the reuse reading is confirmed, not a new declaration) -- belongs to
-plan 24-05, named here in this docstring as not yet present at the time this file is written.
+four-verb allowlist (D24-07: the reuse reading is confirmed, not a new declaration) -- is proven
+structurally below, by plan 24-05. One named test calls the shared
+`assert_reach_only_sanctioned_subprocess_readers` entry from `tests/test_demo0_summary.py`
+(imported, never reimplemented) over the resolver's own source. A second is an AST scan asserting
+no `ALLOWED_GIT_VERBS` assignment and no import of `subprocess`, `os`, `shutil`, `importlib`, or
+of any of the three pinned legacy readers, is reachable from the resolver's own source. Each
+carries its own load-bearing leg: a planted second reader, and a planted allowlist.
+
+**A residual limit, stated honestly.** These checks prove the resolver reaches no unsanctioned
+subprocess channel and copies no allowlist of its own. They do not prove anything about a verb
+the sanctioned reader itself might gain -- that is `tests/test_demo1a_git_reader.py`'s own
+surface, and `test_the_declared_reached_verbs_are_a_subset_of_the_readers_allowlist` below (pinning
+`demo1a_git_reader.ALLOWED_GIT_VERBS` at exactly the four read verbs) is where a change there
+would surface.
 
 **Why the revision, not the working tree or a bare diff.** `PHASE_TWENTY_FOUR_PIN_REVISION` is
 this repository's own HEAD, measured at plan-writing time on 2026-09-20, before Phase 24's first
@@ -33,6 +45,8 @@ Reproduction (never an unbound interpreter, T-1-28):
 
 from __future__ import annotations
 
+import ast
+import importlib
 import os
 import re
 import subprocess
@@ -40,8 +54,30 @@ from pathlib import Path
 from typing import Final
 
 import pytest
+from test_demo0_summary import assert_reach_only_sanctioned_subprocess_readers
+
+from hayes_verify import demo1a_git_reader as reader
+from hayes_verify import demo1a_target_resolution as t
 
 REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
+
+TARGET_RESOLUTION_SOURCE: Final[Path] = (
+    REPO_ROOT / "src" / "hayes_verify" / "demo1a_target_resolution.py"
+)
+
+# D24-07's confirmed reuse reading: the resolver reaches subprocess only through the reader.
+SANCTIONED_SUBPROCESS_READERS: Final[frozenset[str]] = frozenset(
+    {"hayes_verify.demo1a_git_reader"}
+)
+
+# TARGET-02's second half, structural claims: no import of these modules is reachable from the
+# resolver's own source, and no assignment binds ALLOWED_GIT_VERBS anywhere in it.
+_FORBIDDEN_IMPORT_MODULES: Final[frozenset[str]] = frozenset(
+    {"subprocess", "os", "shutil", "importlib"}
+)
+_FORBIDDEN_IMPORT_FROM_MODULES: Final[frozenset[str]] = frozenset(
+    {"aa4_git_object_provider", "stream_git_object_provider", "demo0_git_reader"}
+)
 
 # TARGET-02, ROADMAP criterion 2: the three legacy allowlists this phase must prove
 # byte-unchanged. None is `demo1a_git_reader.py` -- that module is not one of the three, and is
@@ -199,3 +235,115 @@ def test_the_pin_revision_is_an_ancestor_of_head() -> None:
         env=_hardened_git_env(),
     )
     assert completed.returncode == 0, completed.returncode
+
+
+# ---------------------------------------------------------------------------------------------
+# TARGET-02's second half (plan 24-05): no fifth allowlist, sanctioned-reader closure.
+# ---------------------------------------------------------------------------------------------
+
+
+def _declared_assignment_names(tree: ast.AST) -> set[str]:
+    """Every name a plain or annotated assignment binds, anywhere in `tree`."""
+    names: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name):
+                    names.add(target.id)
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+            names.add(node.target.id)
+    return names
+
+
+def _no_fifth_allowlist_problems(source_text: str) -> list[str]:
+    """The structural claims TARGET-02's second half rests on. Returns a list of problems -- empty
+    when `source_text` declares no verb allowlist of its own and imports none of the forbidden
+    modules directly."""
+    tree = ast.parse(source_text)
+    problems: list[str] = []
+    if "ALLOWED_GIT_VERBS" in _declared_assignment_names(tree):
+        problems.append("declares its own ALLOWED_GIT_VERBS")
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name.split(".")[0] in _FORBIDDEN_IMPORT_MODULES:
+                    problems.append(f"imports {alias.name!r} directly")
+        elif isinstance(node, ast.ImportFrom):
+            module = node.module or ""
+            if module.split(".")[0] in _FORBIDDEN_IMPORT_MODULES:
+                problems.append(f"imports from {module!r} directly")
+            if module.rsplit(".", 1)[-1] in _FORBIDDEN_IMPORT_FROM_MODULES:
+                problems.append(f"imports from {module!r}, an unsanctioned reader")
+    return problems
+
+
+def test_the_target_resolver_reaches_subprocess_only_through_the_four_verb_reader(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """T-24-60: the resolver's whole first-party import closure imports no network module and
+    reaches `subprocess` only through the four-verb reader. The shared entry is imported from
+    `tests/test_demo0_summary.py`, never reimplemented."""
+    assert_reach_only_sanctioned_subprocess_readers(
+        TARGET_RESOLUTION_SOURCE,
+        "hayes_verify.demo1a_target_resolution",
+        monkeypatch,
+        sanctioned=SANCTIONED_SUBPROCESS_READERS,
+    )
+
+
+def test_the_target_resolver_declares_no_verb_allowlist_of_its_own() -> None:
+    """T-24-61: no assignment anywhere in the resolver's source binds `ALLOWED_GIT_VERBS`, and no
+    import reaches `subprocess`, `os`, `shutil`, `importlib` or any of the three pinned legacy
+    readers directly. The positive half: `TARGET_VERB_ALLOWLIST_SOURCE` names the reader's own
+    constant by its dotted path, and that path resolves to the real object."""
+    source_text = TARGET_RESOLUTION_SOURCE.read_text(encoding="utf-8")
+    assert _no_fifth_allowlist_problems(source_text) == []
+
+    assert t.TARGET_VERB_ALLOWLIST_SOURCE == "hayes_verify.demo1a_git_reader.ALLOWED_GIT_VERBS"
+    module_name, _dot, attr_name = t.TARGET_VERB_ALLOWLIST_SOURCE.rpartition(".")
+    resolved_module = importlib.import_module(module_name)
+    assert getattr(resolved_module, attr_name) is reader.ALLOWED_GIT_VERBS
+
+
+def test_the_declared_reached_verbs_are_a_subset_of_the_readers_allowlist() -> None:
+    """T-24-61: `TARGET_REACHED_GIT_VERBS` is a proper subset of the reader's own allowlist, that
+    allowlist is still exactly the four read verbs, and the two verbs the resolver does not reach
+    are named explicitly -- the module's own docstring claim, checked rather than merely written."""
+    assert t.TARGET_REACHED_GIT_VERBS < reader.ALLOWED_GIT_VERBS
+    assert reader.ALLOWED_GIT_VERBS == frozenset(
+        {"cat-file", "rev-parse", "for-each-ref", "merge-base"}
+    )
+    assert reader.ALLOWED_GIT_VERBS - t.TARGET_REACHED_GIT_VERBS == frozenset(
+        {"rev-parse", "merge-base"}
+    )
+
+
+def test_the_sanctioned_reader_check_fires_on_a_planted_second_reader(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The leg for the reach check above: an in-memory copy of the resolver's real source, with an
+    import of an unsanctioned reader appended, is caught rather than waved through. The appended
+    line is built from fragments at call time so this file's own source never carries it."""
+    unsanctioned_reader = "demo0" + "_git_reader"
+    planted_import_line = f"from hayes_verify import {unsanctioned_reader}\n"
+    planted_text = TARGET_RESOLUTION_SOURCE.read_text(encoding="utf-8") + "\n" + planted_import_line
+    planted = tmp_path / "planted_target_resolution.py"
+    planted.write_text(planted_text, encoding="utf-8")
+
+    with pytest.raises(AssertionError, match=re.escape(unsanctioned_reader)):
+        assert_reach_only_sanctioned_subprocess_readers(
+            planted,
+            "hayes_verify.demo1a_target_resolution",
+            monkeypatch,
+            sanctioned=SANCTIONED_SUBPROCESS_READERS,
+        )
+
+
+def test_the_no_allowlist_scan_fires_on_a_planted_allowlist() -> None:
+    """The second leg: an in-memory copy of the resolver's real source, with an `ALLOWED_GIT_VERBS`
+    assignment appended, is reported by the AST scan rather than passing vacuously."""
+    planted_text = (
+        TARGET_RESOLUTION_SOURCE.read_text(encoding="utf-8") + "\nALLOWED_GIT_VERBS = frozenset()\n"
+    )
+    problems = _no_fifth_allowlist_problems(planted_text)
+    assert any("ALLOWED_GIT_VERBS" in problem for problem in problems), problems

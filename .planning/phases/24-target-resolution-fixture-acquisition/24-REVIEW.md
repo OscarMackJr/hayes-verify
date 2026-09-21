@@ -648,6 +648,46 @@ Recorded so the absence of a finding is a measurement rather than silence.
 
 ---
 
+## Disposition — written by the orchestrator, 2026-09-21
+
+Gap closure ran at `0f50e367a1`, `fix(24): close the orchestrator's four fail-open paths at the
+composition boundary`, touching exactly two files. Every before/after below was measured by the
+orchestrator against the shipped module, not taken from the executor's report.
+
+| ID | Severity | Disposition | Evidence |
+|---|---|---|---|
+| CR-01 | Critical | **CLOSED** — as a disclosure, not a refusal (see the ruling note below) | `missing_paths` occurrences in the orchestrator went 1 (docstring only) → 14; surfaced on every path, refused or acquired. Driver `test_a_declared_path_missing_at_the_contracted_commit_is_surfaced`, leg `test_the_missing_path_disclosure_is_load_bearing` |
+| CR-02 | Critical | **CLOSED** | New chain position 5, `EVIDENCE_NOTHING_ACQUIRED`. Both seams clean and empty: `ACQUIRED`/`None` → `REFUSED`/`EVIDENCE_NOTHING_ACQUIRED`. Driver + leg present |
+| CR-03 | Critical | **CLOSED** | Orchestrator re-ran its own pre-fix reproduction: a `list`-valued `evidence_record_id` returned `TypeError: unhashable type: 'list'` before, returns `False` after, resolving `REFUSED`/`EVIDENCE_RECORD_MALFORMED`. Driver covers five shapes; leg rebinds to the shipped body and asserts the raise |
+| WR-01 | Warning | **CLOSED** | New chain position 8, `EVIDENCE_RECORD_CLASS_OUT_OF_SCOPE`. An `EMS_SERVICE_EVIDENCE` record: `ACQUIRED` → `REFUSED`, classes handed downstream `['EMS_SERVICE_EVIDENCE']` → `[]`. No code names any of the four controls or their classes |
+| WR-02 | Warning | **OPEN** — deferred item 7 | `_no_fifth_allowlist_problems` cannot fire on two of three import forms and has no leg |
+| WR-03 | Warning | **OPEN** — deferred item 8 | ACQUIRE-03's enforcing check passes only because `pyproject.toml` sets an in-repo `--basetemp` |
+| WR-04..WR-08 | Warning | **OPEN** — carried | Recorded in this document; none blocks the phase |
+| IN-01..IN-08 | Info | **OPEN** — carried | Recorded; informational |
+| IN-07 | Info | **CLOSED as a side effect** | The gap closure added `test_every_check_the_orchestrator_cites_by_name_exists`, deriving every `test_*` cited by any docstring in the module and requiring each to resolve to a real top-level `def`; planted-citation leg present. This supersedes the hand-kept `_NAMED_ENFORCING_CHECKS`, which pinned only two of four cited names |
+
+Orchestrator-verified after the fix: import closure still exactly `{'__future__', 'typing'}`; all
+four seam signatures still `['self']`; porcelain 265; `refs/heads/main` still `c10105fd7f`;
+STATE.md, ROADMAP.md and REQUIREMENTS.md byte-unchanged. Full glob **1277 passed, 0 failed,
+0 errors** — 1267 before the pass plus its 10 new tests, so nothing was skipped to reach green.
+
+### A ruling NOT given, recorded as such
+
+CR-01 is closed as a **disclosure**: a partial acquisition gap (some declared paths absent at the
+contracted commit, but at least one record acquired) surfaces `missing_paths` and still resolves
+`ACQUIRED`. The whole-gap case — nothing acquired at all — does stop, under CR-02's new code.
+
+Whether a *partial* gap should instead be a governed stop is a developer ruling. It has **not been
+given**, and neither the executor nor the orchestrator may take it. It is recorded here and in the
+module docstring as a ruling not given, in keeping with CLAUDE.md § Human checkpoints. If the
+developer later rules it a stop, the position slots into the existing chain with a driver and a leg
+in the shape the other nine already use.
+
+_Disposition written by the orchestrator against commit `0f50e367a1`. The findings above were not
+edited; only this section was appended._
+
+---
+
 _Reviewed: 2026-09-21_
 _Reviewer: Claude (gsd-code-reviewer), adversarial stance_
 _Depth: deep_

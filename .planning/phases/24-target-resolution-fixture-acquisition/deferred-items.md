@@ -291,3 +291,53 @@ entries to the pinned single-unsplittable-token identity set in
 resolves by exact substring, so splitting the span would break the resolving assertion). Do not
 instead shorten the citations: the gate that reads them asserts the cited name is a real top-level
 `def`, and a truncated citation would fail it.
+
+## 6. `acquired_controls` reads as attempted-and-empty on a refusal
+
+**Logged, not fixed.** Disclosed by the gap-closure executor at `0f50e367a1` as pre-existing
+behaviour outside the four findings it was sent to close, and left alone deliberately rather than
+folded into an unrelated fix.
+
+On a refused acquisition, `_control_partition` runs over the emptied record tuple, so an in-scope
+control still reports `acquisition_attempted: True` with `evidence_record_ids: ()`. A reader who
+checks `state` first is not misled -- the refusal and its code are both present. A reader who takes
+`acquired_controls` alone could be, since attempted-with-no-records is indistinguishable there from
+attempted-and-found-nothing.
+
+**Recommended remedy:** decide, as a contract question, whether `acquired_controls` on a refusal
+should be empty, or should carry an explicit refused marker. Then give whichever it is a named test
+and a leg. Do not change it silently -- a later phase's evaluators read this partition.
+
+## 7. `_no_fifth_allowlist_problems` cannot fire on two of three import forms (review WR-02)
+
+**Logged, not fixed.** From `24-REVIEW.md` WR-02, reproduced by the reviewer against the resolver's
+real source: the arm catches `from hayes_verify.demo0_git_reader import X` but not
+`from hayes_verify import demo0_git_reader` nor `import hayes_verify.demo0_git_reader`. The file
+plants the first of those two uncaught forms four lines away, where a *different* control catches
+it -- so the gap is invisible from a reading of the file.
+
+It has no leg. `24-RED-OBSERVATIONS.md:604` already records that this arm "passed even neutralised";
+the review extends that from unexercised to **partly incapable**.
+
+**Recommended remedy:** widen the arm to all three import forms and give it a leg that plants each
+form in turn. TARGET-02's byte-unchanged half is unaffected and remains closed by its own named
+check.
+
+## 8. ACQUIRE-03's enforcing check depends on an in-repo `--basetemp` (review WR-03)
+
+**Logged, not fixed.** From `24-REVIEW.md` WR-03.
+`demo1a_platform_evidence_provider.py:130` derives `source` via `relative_to(REPOSITORY_ROOT)`
+although `fixture_dir` is a free parameter whose own docstring advertises `tmp_path` binding. A
+fixture directory outside the repository raises `ValueError`, which is swallowed into `read_error`
+and surfaces as `EVIDENCE_PLATFORM_PROVIDER_UNAVAILABLE`.
+
+The consequence is the part worth recording: `test_the_declared_digest_field_is_never_read` --
+**ACQUIRE-03's own enforcing check** -- passes only because `pyproject.toml:28` sets
+`--basetemp=.pytest-temp` *inside* the repository. That coupling is undocumented, and it ties a
+named requirement check to the same fixed-basetemp setting that item 3's ref corruption turned on.
+Removing or relocating that basetemp would change a requirement check's behaviour silently.
+
+**Recommended remedy:** make the `source` derivation independent of `REPOSITORY_ROOT`, or state the
+binding as a precondition the provider enforces with a named refusal rather than a swallowed
+`ValueError`. Either way, add a test that pins the behaviour for an out-of-repo fixture directory so
+the basetemp setting stops being load-bearing for ACQUIRE-03.

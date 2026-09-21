@@ -485,3 +485,99 @@ CR-G03 docstring paragraph). The test now catches `OSError`, following
 `tests/test_aa4_suite_offline.py`'s own precedent for exercising an already-installed block under
 a different identity than the one that installed it.
 
+## 24-05 Task 1 -- one named test per refusal code, and the reachability sweep
+
+Date: 2026-09-20. Executor: gsd-executor for plan 24-05, HEAD `91c7267d21` before the task.
+
+Every predicate `demo1a_target_resolution.py` exercises already existed (plan 24-03's own scope),
+so the six new tests this task adds are additive against an already fully-implemented module --
+the same "additive, no existing predicate is narrowed" situation several earlier Phase 24 ledger
+entries record. To recover a genuine RED-equivalent signal rather than merely asserting the tests
+are non-vacuous, two predicates were neutralised in place, one at a time, and reverted
+byte-for-byte (`git status --porcelain -- src/hayes_verify/demo1a_target_resolution.py` empty)
+immediately after each measurement.
+
+**Round 1: `_identity_ref_still_points_at_the_contracted_sha` neutralised to `return True`.**
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_target_resolution.py
+
+The runner's own summary line (against the neutralised predicate, full file including plan
+24-05 Task 2's tests, written in the same edit as Task 1's):
+
+    5 failed, 16 passed in 22.45s
+
+The failing assertion, verbatim, from `test_a_moved_identity_ref_is_refused` (this task's own
+test; `test_each_declared_code_is_individually_reachable` failed identically at its `ref_moved`
+driver):
+
+    >       _assert_refusal_and_raise(contract, registry, t.TARGET_REF_MOVED)
+    E       AssertionError: assert None == 'TARGET_REF_MOVED'
+
+**Round 2: `_commit_sha_is_full_length` neutralised to `return True`.**
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_target_resolution.py -k "short_commit_sha or individually_reachable or \
+        sha_too_short_refusal_is_load_bearing"
+
+The runner's own summary line:
+
+    3 failed, 18 deselected in 3.09s
+
+The failing assertion, verbatim, from `test_a_short_commit_sha_is_refused_before_any_git_call`
+(the chain proceeds past the malformed SHA to check 4, which refuses it loudly through
+`MalformedObjectNameError` rather than a code -- proving check 1 is what prevents the malformed
+value reaching that far in the first place):
+
+    >       _assert_refusal_and_raise(short_contract, registry, t.TARGET_SHA_TOO_SHORT)
+    E       hayes_verify.demo1a_git_reader.MalformedObjectNameError: object name '1282c4e' does
+    not match '^[0-9a-f]{40}$'
+
+Both neutralisations were reverted (each confirmed byte-for-byte with
+`git status --porcelain -- src/hayes_verify/demo1a_target_resolution.py` reporting nothing). The
+full file then read:
+
+    21 passed in 24.03s
+
+(21, not 13 -- this run included plan 24-05 Task 2's tests, written in the same editing session
+before the two commits were split apart. Task 1's own file, as committed, reads 13 passed alone;
+see the Task 2 ledger entry below for its own isolated count.)
+
+## 24-05 Task 2 -- a load-bearing leg for every code, and for the chain itself
+
+Date: 2026-09-20. Executor: gsd-executor for plan 24-05, HEAD (Task 1's commit) before this task.
+
+The same two neutralisation rounds recorded under Task 1 above are this task's own RED evidence
+for the legs they reach, since both rounds were run against the combined Task 1 + Task 2 file
+before the two tasks' tests were split into separate commits.
+
+Round 1 (`_identity_ref_still_points_at_the_contracted_sha` neutralised) additionally failed
+`test_the_object_missing_refusal_is_load_bearing`, `test_the_ref_moved_refusal_is_load_bearing`
+and `test_the_declared_chain_is_load_bearing` -- all three named in the round's own summary line
+above (`5 failed, 16 passed`). The failing assertion, verbatim, from
+`test_the_ref_moved_refusal_is_load_bearing` (its own "before" real-answer assertion, not its
+`monkeypatch` leg):
+
+    >       assert t.target_resolution_refusal(contract, registry=registry) == t.TARGET_REF_MOVED
+    E       AssertionError: assert None == 'TARGET_REF_MOVED'
+
+Round 2 (`_commit_sha_is_full_length` neutralised) additionally failed
+`test_the_sha_too_short_refusal_is_load_bearing`'s own "before" real-answer assertion, named in
+the round's own summary line above (`3 failed, 18 deselected`):
+
+    >       assert t.target_resolution_refusal(contract, registry=registry) == t.TARGET_SHA_TOO_SHORT
+    E       hayes_verify.demo1a_git_reader.MalformedObjectNameError: object name '56c2341' does
+    not match '^[0-9a-f]{40}$'
+
+After both neutralisations were reverted (confirmed byte-for-byte, see Task 1's entry), Task 2's
+own file, as committed (Task 1's tests plus Task 2's), read:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_target_resolution.py
+
+    21 passed in 24.98s
+

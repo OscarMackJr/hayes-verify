@@ -15,6 +15,7 @@ Reproduction (never an unbound interpreter, T-1-28):
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import json
 import re
@@ -516,3 +517,207 @@ def test_each_declared_code_is_individually_reachable(tmp_path: Path) -> None:
 
     assert set(observed) == set(t.TARGET_RESOLUTION_REFUSAL_CODES)
     assert len(set(observed)) == len(observed)
+
+
+# ---------------------------------------------------------------------------------------------
+# Plan 24-05 Task 2: a load-bearing leg for every code, and for the chain itself
+# ---------------------------------------------------------------------------------------------
+
+
+def test_the_sha_too_short_refusal_is_load_bearing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The real answer first, then `_commit_sha_is_full_length` neutralised on the module. The
+    chain proceeds to check 4 with the same still-malformed SHA, which `read_commit` refuses
+    loudly through `MalformedObjectNameError` rather than the swallowed `GitReadError` every
+    other check catches -- the module docstring's own documented "Behaviour" paragraph, proven
+    rather than merely asserted: a regression in check 1 surfaces loudly, it is not silently
+    absorbed by a later check."""
+    registration, shas = _registration_for(tmp_path, FIXTURE_REPOSITORY_NAME)
+    registry = {FIXTURE_REPOSITORY_NAME: registration}
+    contract = _contract_for(FIXTURE_REPOSITORY_NAME, shas[-1][:7])
+
+    assert t.target_resolution_refusal(contract, registry=registry) == t.TARGET_SHA_TOO_SHORT
+
+    monkeypatch.setattr(t, "_commit_sha_is_full_length", lambda *_a: True, raising=True)
+    with pytest.raises(reader.MalformedObjectNameError):
+        t.target_resolution_refusal(contract, registry=registry)
+
+
+def test_the_not_registered_refusal_is_load_bearing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The real answer first, then `_repository_is_registered` neutralised on the module. Every
+    later check indexes `registry[repository_name]` unguarded -- there is no repository entry to
+    read once registration is no longer confirmed, so the chain surfaces a `KeyError` rather than
+    silently treating an absent registration as present. This is what proves check 2 is what
+    protects checks 3 through 5 from an unguarded lookup, not merely that it returns a code."""
+    registration, shas = _registration_for(tmp_path, SUBSTITUTED_REPOSITORY_NAME)
+    registry = {SUBSTITUTED_REPOSITORY_NAME: registration}
+    contract = _contract_for(FIXTURE_REPOSITORY_NAME, shas[-1])
+
+    assert (
+        t.target_resolution_refusal(contract, registry=registry)
+        == t.TARGET_REPOSITORY_NOT_REGISTERED
+    )
+
+    monkeypatch.setattr(t, "_repository_is_registered", lambda *_a: True, raising=True)
+    with pytest.raises(KeyError):
+        t.target_resolution_refusal(contract, registry=registry)
+
+
+def test_the_substituted_refusal_is_load_bearing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The real answer first, then `_repository_identity_matches` neutralised on the module. The
+    same substituted registration now passes every remaining check (the contracted commit is
+    real in the substituted repository and its own ref still points at it), so the chain's
+    answer becomes `None` -- the named follow-on, not merely "not the same code"."""
+    fixture_repo, fixture_shas = _build_fixture_repository(tmp_path, FIXTURE_REPOSITORY_NAME)
+    substituted_repo, substituted_shas = _build_fixture_repository(
+        tmp_path, SUBSTITUTED_REPOSITORY_NAME
+    )
+    fixture_root = t.root_commit_of(repository_root=fixture_repo, commit=fixture_shas[-1])
+    substituted_entry = _recipe_entry(SUBSTITUTED_REPOSITORY_NAME)
+    registration = t.TargetRegistration(
+        repository_root=substituted_repo,
+        root_commit_sha=fixture_root,
+        identity_refname=substituted_entry["identity_refname"],
+    )
+    contract = _contract_for(FIXTURE_REPOSITORY_NAME, substituted_shas[-1])
+    registry = {FIXTURE_REPOSITORY_NAME: registration}
+
+    assert (
+        t.target_resolution_refusal(contract, registry=registry)
+        == t.TARGET_REPOSITORY_SUBSTITUTED
+    )
+
+    monkeypatch.setattr(t, "_repository_identity_matches", lambda *_a: True, raising=True)
+    assert t.target_resolution_refusal(contract, registry=registry) is None
+
+
+def test_the_object_missing_refusal_is_load_bearing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The real answer first, then `_contracted_object_exists` neutralised on the module. Check 5
+    then runs against the still-absent SHA: the identity ref resolves to the real head commit,
+    which disagrees with the absent one, so the chain's answer becomes `TARGET_REF_MOVED` -- the
+    named later code, not merely "not the same code"."""
+    registration, shas = _registration_for(tmp_path, FIXTURE_REPOSITORY_NAME)
+    absent_sha = _derive_absent_sha(registration.repository_root, shas)
+    registry = {FIXTURE_REPOSITORY_NAME: registration}
+    contract = _contract_for(FIXTURE_REPOSITORY_NAME, absent_sha)
+
+    assert t.target_resolution_refusal(contract, registry=registry) == t.TARGET_OBJECT_MISSING
+
+    monkeypatch.setattr(t, "_contracted_object_exists", lambda *_a: True, raising=True)
+    assert t.target_resolution_refusal(contract, registry=registry) == t.TARGET_REF_MOVED
+
+
+def test_the_ref_moved_refusal_is_load_bearing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The real answer first, then `_identity_ref_still_points_at_the_contracted_sha` neutralised
+    on the module -- the last check in the chain, so the answer becomes `None`, the named
+    follow-on."""
+    registration, shas = _registration_for(tmp_path, FIXTURE_REPOSITORY_NAME)
+    registry = {FIXTURE_REPOSITORY_NAME: registration}
+    contract = _contract_for(FIXTURE_REPOSITORY_NAME, shas[0])
+
+    assert t.target_resolution_refusal(contract, registry=registry) == t.TARGET_REF_MOVED
+
+    monkeypatch.setattr(
+        t, "_identity_ref_still_points_at_the_contracted_sha", lambda *_a: True, raising=True
+    )
+    assert t.target_resolution_refusal(contract, registry=registry) is None
+
+
+def test_the_declared_chain_is_load_bearing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Override 30's shape, applied to `_TARGET_CHECKS` itself: rebound to a single-pair tuple
+    naming only the last check, the same short-SHA driver that would otherwise be caught at
+    position 1 is instead answered by the last check alone -- proof the chain reads the tuple on
+    the module at call time rather than closing over it, which is what keeps
+    `TARGET_RESOLUTION_REFUSAL_CODES`'s derivation from being decorative."""
+    registration, shas = _registration_for(tmp_path, FIXTURE_REPOSITORY_NAME)
+    registry = {FIXTURE_REPOSITORY_NAME: registration}
+    contract = _contract_for(FIXTURE_REPOSITORY_NAME, shas[-1][:7])
+
+    assert t.target_resolution_refusal(contract, registry=registry) == t.TARGET_SHA_TOO_SHORT
+
+    last_only = (t._TARGET_CHECKS[-1],)
+    assert last_only != t._TARGET_CHECKS
+    monkeypatch.setattr(t, "_TARGET_CHECKS", last_only, raising=True)
+    assert t.target_resolution_refusal(contract, registry=registry) == t.TARGET_REF_MOVED
+
+
+def test_every_declared_capability_control_names_a_gate_that_exists() -> None:
+    """Every control in `CAPABILITY_CONTROL_GATES` is a real attribute of the module and every
+    gate a real top-level `def` in this file, found with `ast`; a planted pair whose gate does
+    not exist is reported by the same computation. Plan 24-03 Task 2 wrote those pairs naming
+    tests that did not exist yet; this is where that debt is settled."""
+    tree = ast.parse(Path(__file__).resolve().read_text(encoding="utf-8"))
+    defined = {node.name for node in tree.body if isinstance(node, ast.FunctionDef)}
+
+    def _missing(pairs: tuple[tuple[str, str], ...]) -> list[tuple[str, str]]:
+        return [
+            (control, name)
+            for control, name in pairs
+            if not (hasattr(t, control) and name in defined)
+        ]
+
+    assert len(t.CAPABILITY_CONTROL_GATES) == 7
+    assert _missing(t.CAPABILITY_CONTROL_GATES) == []
+    planted = (
+        ("target_resolution_refusal", "test_a_planted_gate_that_does_not_exist_in_this_file"),
+    )
+    assert _missing(planted) == list(planted)
+
+
+def test_a_predicate_rebinding_through_a_keyword_default_would_not_be_observed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Phase 23's W2, restated for this module: a default argument captures a predicate at `def`
+    time, so a constant bound that way would prove nothing about a live rebinding. Reuses the
+    substituted-repository driver, whose clean real-vs-neutralised transition
+    (`TARGET_REPOSITORY_SUBSTITUTED` -> `None`) is proven in
+    `test_the_substituted_refusal_is_load_bearing` above -- contrasted here against a closed-over
+    default that never observes the same rebinding."""
+    fixture_repo, fixture_shas = _build_fixture_repository(tmp_path, FIXTURE_REPOSITORY_NAME)
+    substituted_repo, substituted_shas = _build_fixture_repository(
+        tmp_path, SUBSTITUTED_REPOSITORY_NAME
+    )
+    fixture_root = t.root_commit_of(repository_root=fixture_repo, commit=fixture_shas[-1])
+    substituted_entry = _recipe_entry(SUBSTITUTED_REPOSITORY_NAME)
+    registration = t.TargetRegistration(
+        repository_root=substituted_repo,
+        root_commit_sha=fixture_root,
+        identity_refname=substituted_entry["identity_refname"],
+    )
+    contract = _contract_for(FIXTURE_REPOSITORY_NAME, substituted_shas[-1])
+    registry = {FIXTURE_REPOSITORY_NAME: registration}
+
+    def _closed_over_check(
+        contract: dict,
+        registry: dict,
+        *,
+        predicate=t._repository_identity_matches,
+    ) -> bool:
+        """A default argument captures the predicate at `def` time -- the shape this module's
+        own design deliberately avoids."""
+        return predicate(contract, registry)
+
+    assert _closed_over_check(contract, registry) is False
+    assert (
+        t.target_resolution_refusal(contract, registry=registry)
+        == t.TARGET_REPOSITORY_SUBSTITUTED
+    )
+
+    monkeypatch.setattr(t, "_repository_identity_matches", lambda *_a: True, raising=True)
+
+    # The closed-over default is unaffected by the rebinding: still the original function object.
+    assert _closed_over_check(contract, registry) is False
+    # `target_resolution_refusal` resolves the same predicate by name at call time, so it does
+    # observe the rebinding.
+    assert t.target_resolution_refusal(contract, registry=registry) is None

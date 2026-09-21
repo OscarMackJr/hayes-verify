@@ -19,6 +19,15 @@ and `test_the_throwaway_git_helper_refuses_this_repository_root` is the proof th
 fires. No checkout, merge, cherry-pick, switch, reset, clean or stash verb is used anywhere here,
 even in the throwaway.
 
+**Those path assertions are necessary and provably not sufficient, so the child's environment is
+rebuilt too.** `GIT_DIR` in the environment outranks `-C`, so an ambient one sends a write at the
+repository it names whatever directory argument the helper passes -- a path-shaped assertion
+cannot see an environment-borne redirection at all. `_allowlisted_git_env` therefore rebuilds the
+child environment from `demo1a_git_reader.ALLOWED_GIT_ENV_NAMES`, in the shape of that module's
+own `_git_env`, rather than filtering the ambient one, and
+`test_the_throwaway_helper_rebuilds_its_environment` plants a `GIT_DIR` to prove the rebuild
+drops it.
+
 **Synthetic reflog lines carry a synthetic identity.** The parser under test never returns an
 identity field, so the name and email in `_reflog_line` exist only to make the line shaped like a
 real one.
@@ -34,6 +43,7 @@ from __future__ import annotations
 import ast
 import copy
 import json
+import os
 import subprocess
 from pathlib import Path
 from typing import Final
@@ -45,7 +55,7 @@ from test_demo0_summary import assert_reach_only_sanctioned_subprocess_readers
 
 from hayes_verify import demo1a_readonly_proof as p
 from hayes_verify import demo1a_reconciliation as recon
-from hayes_verify.demo1a_git_reader import resolve_git_dirs
+from hayes_verify.demo1a_git_reader import ALLOWED_GIT_ENV_NAMES, resolve_git_dirs
 
 REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
 PROOF_SOURCE: Final[Path] = REPO_ROOT / "src" / "hayes_verify" / "demo1a_readonly_proof.py"
@@ -84,14 +94,36 @@ def _git_text(args: list[str]) -> str:
     return completed.stdout.decode("utf-8", errors="replace").strip()
 
 
+def _allowlisted_git_env() -> dict[str, str]:
+    """The throwaway child git's entire environment, rebuilt from `ALLOWED_GIT_ENV_NAMES` rather
+    than inherited and filtered -- the shape `demo1a_git_reader._git_env` uses, applied to
+    test-side git.
+
+    A rebuild, not a filter: a name absent from the allowlist cannot survive it, so `GIT_DIR`,
+    `GIT_WORK_TREE` and `GIT_INDEX_FILE` are dropped by construction rather than by remembering to
+    name them. `GIT_OPTIONAL_LOCKS` is deliberately **not** forced here -- the reader forces it
+    because it must never write, while this helper writes on purpose inside its sandbox.
+    """
+    env = {name: value for name, value in os.environ.items() if name in ALLOWED_GIT_ENV_NAMES}
+    env["GIT_CONFIG_NOSYSTEM"] = "1"
+    env["GIT_TERMINAL_PROMPT"] = "0"
+    env["LC_ALL"] = "C"
+    return env
+
+
 def _throwaway_git(repo: Path, *args: str, tmp_path: Path, stdin: str = "") -> str:
     """Run one git command against a throwaway repository under `tmp_path`.
 
-    Two assertions run **before** `subprocess.run` is reached, and both are absolute: the target
-    must not be this repository's root, and it must live under the test's own `tmp_path`. This
-    helper is the only place in Phase 20 where a git write verb is spelled at all, and T-1-11 makes
-    a single mistaken invocation against this worktree unrecoverable -- there is no `git checkout`,
-    `reset`, `restore`, `clean` or `stash` available to undo it.
+    Three assertions run **before** `subprocess.run` is reached, and all are absolute: the target
+    must not be this repository's root, it must live under the test's own `tmp_path`, and the
+    environment handed to the child must carry no variable that can redirect git away from that
+    target. This helper is the only place in Phase 20 where a git write verb is spelled at all, and
+    T-1-11 makes a single mistaken invocation against this worktree unrecoverable -- there is no
+    `git checkout`, `reset`, `restore`, `clean` or `stash` available to undo it.
+
+    The third assertion exists because the first two provably cannot cover it: `GIT_DIR` outranks
+    `-C`, so an ambient `GIT_DIR` redirects the command at the repository it names no matter what
+    `resolved` says. Phase 24's deferred item 3 records that happening to this repository's refs.
     """
     resolved = Path(repo).resolve()
     assert resolved != REPO_ROOT.resolve(), (
@@ -100,11 +132,18 @@ def _throwaway_git(repo: Path, *args: str, tmp_path: Path, stdin: str = "") -> s
     assert resolved.is_relative_to(Path(tmp_path).resolve()), (
         f"refusing to run git {args[:2]!r} outside the test's tmp_path: {resolved}"
     )
+    env = _allowlisted_git_env()
+    redirecting = {"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"} & set(env)
+    assert not redirecting, (
+        f"refusing to run git {args[:2]!r} with a redirecting variable in its environment: "
+        f"{sorted(redirecting)}"
+    )
     completed = subprocess.run(
         ["git", "-C", str(resolved), *args],
         capture_output=True,
         check=True,
         input=stdin.encode("utf-8"),
+        env=env,
     )
     return completed.stdout.decode("utf-8", errors="replace").strip()
 
@@ -160,6 +199,38 @@ def _build_throwaway_history(tmp_path: Path) -> dict[str, str]:
         "o2": o2,
         "l1": l1,
     }
+
+
+def _throwaway_repository_with_one_commit(tmp_path: Path, name: str) -> tuple[Path, str]:
+    """A throwaway repository under `tmp_path` holding exactly one commit and no ref but `HEAD`.
+
+    Smaller than `_build_throwaway_history` on purpose: the tab-separator tests need a real commit
+    to point a real ref at, and nothing else. `core.logAllRefUpdates=always` so the ref update
+    under test actually produces a reflog file to read back.
+    """
+    repo = Path(tmp_path) / name
+    repo.mkdir()
+    _throwaway_git(repo, "-c", "init.defaultBranch=main", "init", "-q", tmp_path=tmp_path)
+    for setting, value in (
+        ("user.name", "Throwaway Author"),
+        ("user.email", "throwaway@example.invalid"),
+        ("core.logAllRefUpdates", "always"),
+    ):
+        _throwaway_git(repo, "config", setting, value, tmp_path=tmp_path)
+    empty_tree = _throwaway_git(repo, "mktree", tmp_path=tmp_path, stdin="")
+    commit = _throwaway_git(repo, "commit-tree", empty_tree, "-m", "base", tmp_path=tmp_path)
+    return repo, commit
+
+
+def _reflog_lines_written_for(repo: Path, ref: str) -> list[str]:
+    """The lines git itself wrote to `<repo>/.git/logs/<ref>`, read as raw bytes.
+
+    Read from the file rather than through any git verb, and never assembled in this file: a
+    hand-typed fixture is exactly what would let these tests drift away from what git writes.
+    """
+    path = Path(repo) / ".git" / "logs" / Path(ref)
+    text = path.read_bytes().decode("utf-8", errors="replace")
+    return [line for line in text.split("\n") if line]
 
 
 def _reflog_line(
@@ -334,14 +405,111 @@ def test_the_newest_reflog_entry_is_the_last_line_not_the_latest_timestamp(tmp_p
     assert entries[-1]["message"] == "commit: second"
 
 
+def test_a_message_less_ref_update_writes_a_tab_less_line(tmp_path) -> None:
+    """Phase 24 deferred item 4: git omits the tab separator entirely when a ref update carries no
+    reason, so a tab-less line is git's own output and a valid entry with an empty message.
+
+    Built from a real `update-ref` with no `-m` and read back from the reflog file git wrote, never
+    from a typed string. The defect this closes survived precisely because the parser's fixtures
+    were all hand-assembled and every one of them carried a tab.
+    """
+    repo, commit = _throwaway_repository_with_one_commit(tmp_path, "message-less")
+    _throwaway_git(repo, "update-ref", "refs/heads/quiet", commit, tmp_path=tmp_path)
+
+    lines = _reflog_lines_written_for(repo, "refs/heads/quiet")
+    assert len(lines) == 1, lines
+    assert "\t" not in lines[0], f"git wrote a tab where this test measured none: {lines[0]!r}"
+
+    parsed = p.parse_reflog_line(lines[0])
+    assert parsed["old"] == _ZERO_SHA
+    assert parsed["new"] == commit
+    assert parsed["message"] == ""
+    # The identity guarantee is unchanged by accepting this shape.
+    assert set(parsed) == {"old", "new", "timestamp", "message"}
+    assert "throwaway@example.invalid" not in repr(parsed)
+    # And the whole-file reader accepts it too, which is what every caller actually uses.
+    reflog_path = Path(repo) / ".git" / "logs" / "refs" / "heads" / "quiet"
+    assert [entry["message"] for entry in p.read_reflog(reflog_path)] == [""]
+
+
+def test_a_ref_update_with_a_reason_writes_the_tab(tmp_path) -> None:
+    """The companion measurement, from the same throwaway shape: with `-m`, git writes the tab and
+    the message round-trips. Without both halves, "git omits the tab" is an assertion about one
+    observation rather than a contrast."""
+    repo, commit = _throwaway_repository_with_one_commit(tmp_path, "with-a-reason")
+    reason = "fetch origin main: fast-forward"
+    _throwaway_git(repo, "update-ref", "-m", reason, "refs/heads/loud", commit, tmp_path=tmp_path)
+
+    lines = _reflog_lines_written_for(repo, "refs/heads/loud")
+    assert len(lines) == 1, lines
+    assert lines[0].count("\t") == 1, (
+        f"git wrote no tab for a ref update carrying a reason: {lines[0]!r}"
+    )
+
+    parsed = p.parse_reflog_line(lines[0])
+    assert parsed["old"] == _ZERO_SHA
+    assert parsed["new"] == commit
+    assert parsed["message"] == reason
+    assert set(parsed) == {"old", "new", "timestamp", "message"}
+
+
+def test_the_throwaway_helper_rebuilds_its_environment(tmp_path, monkeypatch) -> None:
+    """The hazard the two tests above would otherwise recreate, since `update-ref` is the verb in
+    Phase 24 deferred item 3's own story: `GIT_DIR` outranks `-C`, so an ambient one redirects a
+    write at whatever repository it names and no path-shaped assertion can see it.
+
+    The planted `GIT_DIR` points inside `tmp_path`. If the rebuild ever regressed to a filter that
+    let it through, the redirected write would land on that decoy and this test would report it --
+    never on this repository, which is why planting it here is safe to do at all.
+    """
+    decoy = Path(tmp_path) / "decoy.git"
+    monkeypatch.setenv("GIT_DIR", str(decoy))
+    monkeypatch.setenv("GIT_WORK_TREE", str(Path(tmp_path) / "decoy-work"))
+    monkeypatch.setenv("GIT_INDEX_FILE", str(Path(tmp_path) / "decoy-index"))
+
+    env = _allowlisted_git_env()
+    assert "GIT_DIR" not in env
+    assert "GIT_WORK_TREE" not in env
+    assert "GIT_INDEX_FILE" not in env
+
+    repo, commit = _throwaway_repository_with_one_commit(tmp_path, "env-rebuilt")
+    _throwaway_git(repo, "update-ref", "refs/heads/planted", commit, tmp_path=tmp_path)
+
+    assert _throwaway_git(repo, "rev-parse", "refs/heads/planted", tmp_path=tmp_path) == commit
+    assert not decoy.exists(), f"a planted GIT_DIR redirected the write to {decoy}"
+
+
 def test_a_malformed_reflog_line_is_refused() -> None:
-    no_tab = f"{_LOCAL_A} {_LOCAL_B} {_SYNTHETIC_IDENTITY} 1787850572 -0400 no tab here"
-    with pytest.raises(p.ReadOnlyProofRefusedError, match="REFLOG_LINE_MALFORMED"):
-        p.parse_reflog_line(no_tab)
+    """The three refusals that survive item 4's narrowing, driven one at a time.
+
+    Accepting the tab-less shape narrowed one refusal; it removed none and added no refusal code.
+    The run-on line below is the case the withdrawn "no tab separator" refusal used to catch: it is
+    still refused, now by the timestamp check, because its last two space-separated fields are
+    words rather than an epoch and a timezone.
+    """
+    short_header = f"{_LOCAL_A} {_LOCAL_B} 1787850572 -0400"
+    with pytest.raises(p.ReadOnlyProofRefusedError, match="header fields"):
+        p.parse_reflog_line(short_header)
 
     short_sha = _reflog_line(_LOCAL_A[:39], _LOCAL_B, "commit: short old field")
-    with pytest.raises(p.ReadOnlyProofRefusedError, match="REFLOG_LINE_MALFORMED"):
+    with pytest.raises(p.ReadOnlyProofRefusedError, match="is not a 40-hex object name"):
         p.parse_reflog_line(short_sha)
+
+    not_hex = _reflog_line(_LOCAL_A, "z" * 40, "commit: non-hex new field")
+    with pytest.raises(p.ReadOnlyProofRefusedError, match="is not a 40-hex object name"):
+        p.parse_reflog_line(not_hex)
+
+    bad_epoch = _reflog_line(_LOCAL_A, _LOCAL_B, "commit: unparsed epoch", epoch="yesterday")
+    with pytest.raises(p.ReadOnlyProofRefusedError, match="is not a timestamp"):
+        p.parse_reflog_line(bad_epoch)
+
+    bad_zone = _reflog_line(_LOCAL_A, _LOCAL_B, "commit: unparsed zone", timezone="-04:00")
+    with pytest.raises(p.ReadOnlyProofRefusedError, match="is not a timestamp"):
+        p.parse_reflog_line(bad_zone)
+
+    run_on = f"{_LOCAL_A} {_LOCAL_B} {_SYNTHETIC_IDENTITY} 1787850572 -0400 no tab here"
+    with pytest.raises(p.ReadOnlyProofRefusedError, match="is not a timestamp"):
+        p.parse_reflog_line(run_on)
 
 
 # ---------------------------------------------------------------------------------------------

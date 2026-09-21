@@ -230,10 +230,26 @@ def parse_reflog_line(line: str) -> dict:
     The identity fields between the two object names and the timestamp are deliberately not
     returned: no reflog name or email may enter the tracked record (T-20-30), and the simplest
     guarantee of that is a parser that never produces one.
+
+    **A line carrying no tab is a valid entry whose message is empty, not a malformed line.** git's
+    own `log_ref_write_fd` appends the tab separator only when the message is non-empty, so any ref
+    update made without a reason -- an `update-ref` or a `symbolic-ref` with no `-m`, a fetch that
+    records none -- writes a line that ends at the timezone. Refusing that shape made every caller
+    reading this repository's real reflog raise the moment the first such entry appeared, which is
+    what deferred item 4 of Phase 24 records. The three other refusals below are unchanged: a
+    header short of `_MINIMUM_HEAD_FIELDS`, an object name that is not 40 hex, and a trailing pair
+    that is not an epoch and a timezone each still raise, and no refusal code was added or removed.
+
+    Enforced by, in `tests/test_demo1a_readonly_proof.py`:
+    `::test_a_message_less_ref_update_writes_a_tab_less_line`, built from a real message-less
+    `update-ref` in a throwaway repository rather than from a typed string, so the fixture cannot
+    drift from what git writes; its companion `::test_a_ref_update_with_a_reason_writes_the_tab`;
+    and the refusal leg `::test_a_malformed_reflog_line_is_refused`, which drives each of the
+    three surviving refusals separately.
     """
-    head, tab, message = line.partition("\t")
-    if not tab:
-        raise ReadOnlyProofRefusedError(f"REFLOG_LINE_MALFORMED: no tab separator: {line!r}")
+    # No `if not tab` refusal: an empty message is git's own encoding of "no reason given", and
+    # `partition` already yields `""` for it. Everything the parser returns is taken from `head`.
+    head, _tab, message = line.partition("\t")
     fields = head.split(" ")
     if len(fields) < _MINIMUM_HEAD_FIELDS:
         raise ReadOnlyProofRefusedError(

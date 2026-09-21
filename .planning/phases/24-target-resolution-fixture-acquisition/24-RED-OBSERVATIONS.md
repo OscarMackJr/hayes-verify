@@ -639,3 +639,57 @@ since neither touches any pinned or byte-checked path). The full file then read:
 `tests/test_demo1a_phase24_governance.py` (the phase's own document sweep, which this plan's
 SUMMARY must also pass) read `8 passed` both before and after this task.
 
+
+## 24-06 Task 1 -- the repository evidence provider and its commit-bound read path
+
+Date: 2026-09-20. Executor: the second gsd-executor dispatched for plan 24-06, HEAD `951b5fe028`
+before the task.
+
+**Provenance first, because this plan was restarted.** A previous executor of this plan was
+stopped part-way through and left two untracked, uncommitted files on disk plus an append to this
+ledger. That append described RED evidence this executor did not observe, so it was removed by
+hand before any work began -- 5761 bytes, 106 lines, removed by truncating the working copy back
+to its HEAD bytes after confirming the working copy was exactly the HEAD bytes plus that suffix
+(CR count 0 before and after; the retained text is byte-identical to the HEAD blob). Removing a
+line this executor did not write is the one exception to this ledger's append-only rule, and it is
+recorded here rather than left silent. Every figure below was measured in this run.
+
+The two draft source files were read in full and kept only where this executor agrees with them
+against `24-06-PLAN.md`; the deviations are recorded in `24-06-SUMMARY.md`.
+
+**RED.** `tests/test_demo1a_repository_evidence_provider.py` was run against a tree with no
+`src/hayes_verify/demo1a_repository_evidence_provider.py` -- the module was moved out of the
+repository to a scratch path outside it, the run made, and the module moved back.
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q --tb=short -p tests.aa4_suite_netblock \
+        tests/test_demo1a_repository_evidence_provider.py
+
+The runner's own summary line:
+
+    1 error in 0.32s
+
+The failing import, verbatim (a collection error, not a test failure -- the module did not exist):
+
+    tests\test_demo1a_repository_evidence_provider.py:27: in <module>
+        from hayes_verify import demo1a_repository_evidence_provider as provider
+    E   ImportError: cannot import name 'demo1a_repository_evidence_provider' from 'hayes_verify'
+
+**GREEN.** With the module restored, the same command read:
+
+    2 passed in 1.78s
+
+**Task 1's other acceptance checks, each run in this session.** The network/process import grep,
+the D24-02 grep and the five-token banned-discovery grep each printed nothing;
+`grep -c "ALLOWED_GIT_VERBS *:"` printed `0`;
+`test_demo1a_profile_boundaries._assigns_an_outcome` and `_consumes_a_profile` over the new
+module's source printed `False False`;
+`git diff --quiet b2abf6084aed39d72a2242fc6c3b806681e5daf5 -- src/hayes_verify/demo1a_git_reader.py
+schemas/demo1a_assessment_package.schema.json` exited `0`; and `ruff check` over the two new files
+reported `All checks passed!`.
+
+`tests/test_demo1a_profile_boundaries.py` and `tests/test_demo1a_phase_governance.py` together read
+`31 passed in 3.01s` -- the second of those including the shipped-module count pin, widened from 13
+to 14 in this same commit because the new module makes it 14 (the same in-place fix plans 24-03 and
+24-04 each made for their own module).

@@ -916,3 +916,78 @@ one argument, while also requiring it to return "the relevant unavailable code" 
 share it, each with its own code. A one-argument wrapper cannot know which. It is implemented as
 `_call_seam(seam, unavailable_code)`, with the reason stated in its own docstring; the caller names
 the code, and every code it names is a member of `ACQUISITION_REFUSAL_CODES`.
+
+## 24-07 Task 2 -- the composed happy path, and D24-06's acquisition-scope test
+
+Date: 2026-09-20. Executor: the gsd-executor dispatched for plan 24-07, HEAD `b0e80e6488`
+(Task 1's own commit) before the task.
+
+Task 2 adds **no production code**: it adds five tests over the orchestrator Task 1 committed. Its
+RED evidence is therefore mutation rounds, in the shape plan 24-06 established for the same
+situation -- one mutation at a time, the module restored byte-identically afterwards and the
+restore asserted, never two mutations live at once. The harness printed `pristine bytes: 25486`
+before the first round and `final restore byte-identical: True` after the last.
+
+**Round 1 -- acquisition widened to a third evidence class, past D24-06.**
+`"EMS_SERVICE_EVIDENCE"` appended to `ACQUIRED_EVIDENCE_SOURCE_CLASSES`. Summary line
+`3 failed, 3 passed in 10.28s`, and D24-06's own test among them:
+
+    AssertionError: assert {'EMS-CTRL-05...EMS-CTRL-075'} == frozenset({'E...MS-CTRL-075'})
+
+**Round 2 -- an out-of-scope control recorded as acquisition-attempted.**
+`"acquisition_attempted": False` flipped to `True` in `_control_partition`'s unacquired branch.
+Summary line `1 failed, 5 passed in 11.46s`;
+`test_the_four_other_class_controls_have_no_acquisition_attempted` failed, alone, on `assert False`.
+
+**Round 3 -- the seam wrapper stops containing a provider exception.** The `try`/`except Exception`
+removed from `_call_seam`. Summary line `1 failed, 5 passed in 8.18s`;
+`test_the_acquisition_never_raises_when_a_seam_raises` failed with the provider's own exception
+propagating out of the pure module:
+
+    RuntimeError: the seam could not answer
+
+**Round 4 -- the repository seam called a second time.** Summary line
+`2 failed, 4 passed in 13.59s`. `test_the_seams_are_each_called_exactly_once` failed on the count
+map, and -- recorded because it was not predicted -- so did the never-raises test: the second call
+is made unconditionally, so when the repository seam is the raiser its exception escapes outside
+the wrapper. A seam called twice is not merely non-deterministic; it reintroduces the very
+propagation Round 3 removes.
+
+**Round 5 -- a refused acquisition still hands its records downstream.**
+`returned_records = () if refused else merged_records` replaced by the unconditional merge. Summary
+line `1 failed, 5 passed in 11.14s`:
+
+    AssertionError: assert ({'acquisitio...IDENCE', ...}) == ()
+
+**Round 6 -- the repository seam's records silently dropped from the merge.** Summary line
+`1 failed, 5 passed in 10.47s`;
+`test_the_composed_acquisition_returns_every_fixture_marked_record` failed on the count it derives
+from the two seams themselves rather than from a literal:
+
+    AssertionError: assert 2 == 6
+
+**GREEN.** With the module pristine, the harness's own closing run read `6 passed in 10.96s`, and
+the file run directly under the netblock plugin read the same. D24-06's two tests selected alone
+read `2 passed, 4 deselected in 3.69s`.
+
+**The acceptance criteria, measured in this run.**
+
+- The D24-06 scope test derives the out-of-scope set from the approved profile -- every control
+  whose single `evidence_source_classes` member falls outside `ACQUIRED_EVIDENCE_SOURCE_CLASSES` --
+  and then asserts that derived set equals the four literal ids, rather than asserting the literals
+  alone. Round 1 is the proof the derivation is load-bearing: widening the constant moves the
+  derived set and the test goes red.
+- `grep -c` over the test file printed `1` for each of `EMS-CTRL-030`, `EMS-CTRL-052`,
+  `EMS-CTRL-062` and `EMS-CTRL-075`.
+- `ruff check` over the test file: `All checks passed!`.
+- `tests/test_lint_line_length_regression.py` read `1 failed, 7 passed in 2.14s` -- exactly this
+  plan's stated baseline. The failure was read in full, not taken on trust: the single-token
+  carve-out identity set reports `arrived: [('src/hayes_verify/demo1a_reconciliation.py', ...)]`,
+  the pre-existing carve-out drift outside this plan's surface. No file this plan touches appears.
+- `git status --porcelain` piped to a line count read `265` after the commit.
+
+**What the happy-path test does not claim.** It asserts `acquired_classes` equals
+`ACQUIRED_EVIDENCE_SOURCE_CLASSES` -- and that field is derived by the module from the classes
+actually present among the returned records, so the assertion is a measurement rather than a
+restatement of the declaration. It makes no per-control association claim; Phase 24 acquires per
+evidence-source class, which is the module docstring's own stated limit.

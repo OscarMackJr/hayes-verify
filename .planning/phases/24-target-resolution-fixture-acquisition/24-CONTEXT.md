@@ -349,6 +349,52 @@ diff passes vacuously on a committed edit. This is override 28's shape.
 
 </deferred>
 
+## Rulings given at the Phase 24 close, 2026-09-21
+
+Both taken through the orchestrator's own AskUserQuestion call in the main session, never relayed
+through a subagent, and recorded verbatim. Both were put to the developer as the two items blocking
+`24-VERIFICATION.md` from reading `passed` rather than `human_needed`.
+
+### D24-09. A partial acquisition gap stays a disclosure
+
+**Developer-ruled 2026-09-21.** Selection verbatim: **"Keep as disclosure (Recommended)"**.
+
+The question put: should a PARTIAL acquisition gap -- some declared paths absent at the contracted
+commit, but at least one record acquired -- be a governed stop rather than the disclosure it is
+today?
+
+**What this settles.** Current behaviour is correct and stands: a partial gap resolves `ACQUIRED`
+with `missing_paths` surfaced on every path, refused or acquired. The WHOLE-gap case continues to
+stop under `EVIDENCE_NOTHING_ACQUIRED`, which plan 24-07's gap closure added. No new chain position
+is written for the partial case.
+
+This closes the item `24-REVIEW.md` recorded as "A ruling NOT given" beside CR-01. That section's
+statement that the ruling had not been given was accurate when written; it is now given, and is
+recorded here rather than by editing that section's history.
+
+### D24-10. The contracted-SHA binding becomes a governed stop
+
+**Developer-ruled 2026-09-21.** Selection verbatim: **"Governed stop (Recommended)"**.
+
+The question put: deferred item 9 -- "at the contracted SHA" is proven at the seam and carried
+nowhere past the composition boundary. What is its disposition: governed stop, disclosure (carrying
+the commit in the result and in `evidence_record`), or accepted caller obligation?
+
+**What this settles.** A refusal code is added to `demo1a_evidence_acquisition`'s chain, firing when
+the repository seam's commit does not equal the contract's `commit_sha`, with a driver and a firing
+leg in the shapes `_ACQUISITION_CODE_DRIVERS` and `_assert_check_is_load_bearing` already establish.
+The declared code tuple stays derived from the enforced order by comprehension (IN-01).
+
+**What this ruling does NOT authorize.** The disclosure option was explicitly not selected, so
+`$defs.evidence_record` and the rest of the FROZEN Phase 21 package schema are NOT amended. Any
+later plan wanting to carry the commit in the record needs its own developer ruling, because that is
+a contract change. The accepted-caller-obligation option was likewise not selected: the obligation is
+enforced by a check, not by a docstring.
+
+**Why it was put to the developer rather than decided.** Three dispositions were live, one of them
+touching a frozen contract; `CLAUDE.md` section Human checkpoints reserves that choice to the
+developer, and an agent may not rule it.
+
 ---
 
 *Phase: 24-Target Resolution & Fixture Acquisition*

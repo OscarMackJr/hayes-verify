@@ -344,7 +344,7 @@ the basetemp setting stops being load-bearing for ACQUIRE-03.
 
 ## 9. "At the contracted SHA" is proven at the seam and carried nowhere past it
 
-**Logged, not fixed. Its disposition is a developer ruling, not an orchestrator decision.**
+**RULED 2026-09-21: GOVERNED STOP (D24-10).** Developer selection verbatim: **"Governed stop (Recommended)"**, taken through the orchestrator's own AskUserQuestion call in the main session, never relayed through a subagent. A refusal code is added to the acquisition chain, firing when the repository seam's commit does not equal the contract's `commit_sha`, with a driver and a firing leg. The disclosure option was explicitly NOT selected, so the FROZEN Phase 21 package schema and `$defs.evidence_record` are NOT amended -- carrying the commit in the record would be a contract change needing its own ruling. The accepted-caller-obligation option was also not selected: the obligation is enforced by a check, not by a docstring. See `24-CONTEXT.md` D24-10. Original finding, unedited, below.
 Found by the validate-phase audit (`24-VALIDATION.md`, ACQUIRE-01(b) / ROADMAP criterion 3, PARTIAL).
 Neither the code review nor the security audit named this instance, although both looked at these
 files: it is a fresh case of the structural gap `24-SECURITY.md`'s unregistered flag 1 describes --

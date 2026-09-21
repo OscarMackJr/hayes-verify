@@ -693,3 +693,85 @@ reported `All checks passed!`.
 `31 passed in 3.01s` -- the second of those including the shipped-module count pin, widened from 13
 to 14 in this same commit because the new module makes it 14 (the same in-place fix plans 24-03 and
 24-04 each made for their own module).
+
+## 24-06 Task 2 -- the contracted-SHA proof, the digest recomputation proof, and the seam controls
+
+Date: 2026-09-20. Executor: the second gsd-executor dispatched for plan 24-06, HEAD `c4d50952ef`
+(Task 1's own commit) before the task.
+
+**Why this task's RED is stated as mutation evidence, and not as "written before the code".** Only
+one piece of production code in this task is genuinely new -- `CAPABILITY_CONTROL_GATES`. The other
+five controls assert properties of the read path Task 1 already committed, so a test written first
+would have gone green on arrival and the RED would have been theatre. Each control was therefore
+proved load-bearing by mutating the committed implementation, one mutation at a time, running the
+plan's own single-file command, and restoring the module byte-identically before the next round
+(the harness asserts the restore, and asserted it for all six rounds). No two runner processes
+existed at any point.
+
+Command, identical in every round:
+
+    ./.venv/Scripts/python.exe -m pytest -q --tb=long -p tests.aa4_suite_netblock \
+        tests/test_demo1a_repository_evidence_provider.py
+
+**Round 1 -- `CAPABILITY_CONTROL_GATES` removed.** Summary line `1 failed, 11 passed in 9.92s`;
+`test_every_declared_capability_control_names_a_gate_that_exists` failed:
+
+    E       AttributeError: module 'hayes_verify.demo1a_repository_evidence_provider' has no
+    attribute 'CAPABILITY_CONTROL_GATES'
+
+**Round 2 -- the read switched to the working tree when a file is present there** (the exact
+ACQUIRE-01 defect this plan exists to forbid, written as the plausible version of it: prefer the
+working-tree bytes, fall back to the blob). Summary line `1 failed, 11 passed in 10.84s`;
+`test_the_provider_reads_the_contracted_commit_and_not_the_working_tree` failed on the digest:
+
+    E       AssertionError: assert 'a4c2d81f663d...bb79cae81f936' == '8b39e6ff908d...57c64188ddd51'
+
+That is the whole claim of this task, killed by exactly the test that names it: with the committed
+read path the two acquisitions agree, and with a working-tree read they do not.
+
+**Round 3 -- the record-id start bound at construction time** instead of resolved from the module
+global at call time (the W2 defect shape). Summary line `1 failed, 11 passed in 10.06s`;
+`test_the_record_id_start_is_resolved_from_the_module_global_at_call_time` failed:
+
+    E       AssertionError: assert 'EV-0001' == 'EV-0500'
+
+**Round 4 -- the `acquisition_paths` precondition removed and the reader-failure classification
+narrowed** to an exception class the reader never raises. Summary line
+`2 failed, 10 passed in 10.40s`; both intended tests failed and no others:
+
+    E           hayes_verify.demo1a_git_reader.MalformedObjectNameError: object name 'ebb6b4e'
+    does not match '^[0-9a-f]{40}$'
+    E           Failed: DID NOT RAISE <class
+    'hayes_verify.demo1a_repository_evidence_provider.RepositoryEvidencePreconditionError'>
+
+**Round 5 -- the digest replaced by a constant** of the right shape (sixty-four zeros, which the
+frozen `$defs/evidence_record` still accepts, so schema validity alone would not have caught it).
+Summary line `2 failed, 10 passed in 11.41s`;
+`test_the_record_digest_is_recomputed_from_the_blob_bytes` and the contracted-SHA test both failed:
+
+    E       AssertionError: assert '000000000000...0000000000000' == '8b39e6ff908d...57c64188ddd51'
+
+**Round 6 -- `__call__` given a second, defaulted parameter** (the "probe R1" seam shape). Summary
+line `1 failed, 11 passed in 9.35s`;
+`test_every_repository_seam_call_signature_is_zero_argument` failed:
+
+    E       AssertionError: assert ['RepositoryEvidenceSource'] == []
+
+**One control in this task has no mutation round, and is named here rather than left implied.**
+`test_the_acquisition_writes_nothing_to_the_fixture_repository` asserts a property of the reader's
+own call pattern, which no mutation of this module can falsify without also failing several other
+tests; it carries two in-test vacuity guards instead (the digest map is asserted non-empty, and
+asserted to include a `.git` entry), so it cannot pass by digesting nothing.
+
+**GREEN.** With the module pristine, the full file read:
+
+    12 passed in 10.70s
+
+`./.venv/Scripts/python.exe -c "import inspect; from hayes_verify import
+demo1a_repository_evidence_provider as p; print(list(inspect.signature(
+p.RepositoryEvidenceSource.__call__).parameters), len(p.CAPABILITY_CONTROL_GATES))"` printed
+`['self'] 4`. The single verb check, selected alone, read `1 passed, 11 deselected in 2.34s`.
+`ruff check` over both files reported `All checks passed!`.
+`tests/test_lint_line_length_regression.py` read `1 failed, 7 passed in 6.86s` -- exactly this
+plan's stated baseline, the one failure being the pre-existing carve-out drift in
+`src/hayes_verify/demo1a_reconciliation.py`, outside this plan's surface.

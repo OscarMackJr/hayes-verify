@@ -217,3 +217,32 @@ class RepositoryEvidenceSource:
             "missing_paths": tuple(missing_paths),
             "read_error": None,
         }
+
+
+# Each declared capability control paired with the test that gates it, checked by `ast` against
+# the real top-level `def`s of `tests/test_demo1a_repository_evidence_provider.py`:
+# `test_every_declared_capability_control_names_a_gate_that_exists`. Classifying rather than
+# raising on a reader failure (D-05) is deliberately not a fifth entry here: it is a correctness
+# property of `__call__` as a whole, not a distinct capability boundary one function or class owns
+# -- the same carve-out `demo1a_platform_evidence_provider.CAPABILITY_CONTROL_GATES` states for its
+# own read-failure classification. `RepositoryEvidencePreconditionError` is likewise not an entry:
+# it is a construction-time precondition, gated by
+# `test_a_malformed_construction_argument_is_refused`, not a capability this seam holds.
+CAPABILITY_CONTROL_GATES: Final[tuple[tuple[str, str], ...]] = (
+    (
+        "RepositoryEvidenceSource.__call__",
+        "test_every_repository_seam_call_signature_is_zero_argument",
+    ),
+    (
+        "build_repository_evidence_record",
+        "test_the_record_digest_is_recomputed_from_the_blob_bytes",
+    ),
+    (
+        "REPOSITORY_REACHED_GIT_VERBS",
+        "test_the_provider_reaches_only_the_declared_verb",
+    ),
+    (
+        "REPOSITORY_EVIDENCE_RECORD_ID_START",
+        "test_the_record_id_start_is_resolved_from_the_module_global_at_call_time",
+    ),
+)

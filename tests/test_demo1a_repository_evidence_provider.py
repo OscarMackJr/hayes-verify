@@ -14,9 +14,14 @@ Reproduction (never an unbound interpreter, T-1-28):
 
 from __future__ import annotations
 
+import ast
+import hashlib
+import inspect
+import types
 from pathlib import Path
 from typing import Final
 
+import pytest
 from test_demo1a_target_resolution import (
     FIXTURE_REPOSITORY_NAME,
     _build_fixture_repository,
@@ -24,6 +29,7 @@ from test_demo1a_target_resolution import (
 )
 
 from hayes_verify import demo1a_contracts as contracts
+from hayes_verify import demo1a_git_reader as reader
 from hayes_verify import demo1a_repository_evidence_provider as provider
 
 REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
@@ -94,3 +100,359 @@ def test_a_declared_path_absent_at_the_contracted_commit_is_reported_not_dropped
     assert result["read_error"] is None
     assert result["missing_paths"] == (absent_path,)
     assert len(result["records"]) == len(real_paths)
+
+
+# ---------------------------------------------------------------------------------------------
+# Task 2 -- the contracted-SHA proof, the digest recomputation proof, and the seam controls
+# ---------------------------------------------------------------------------------------------
+
+
+def _digest_tree(root: Path) -> dict[str, str]:
+    """A sorted mapping of every file under `root` -- `.git` included -- to its bytes digest, the
+    same shape `test_demo1a_target_resolution._digest_tree` uses for its own write-nothing
+    proof."""
+    return {
+        str(path.relative_to(root)): hashlib.sha256(path.read_bytes()).hexdigest()
+        for path in sorted(root.rglob("*"))
+        if path.is_file()
+    }
+
+
+def _zero_argument_offenders(module: object) -> list[str]:
+    """Every public class defined directly on `module` whose `__call__` takes a parameter list
+    other than exactly `("self",)`. Restricted to classes `module` itself defines -- via
+    `__module__` equality against `module.__name__` -- so an imported class carried through the
+    module's own namespace is never mistaken for one this module defines."""
+    offenders: list[str] = []
+    for name, obj in vars(module).items():
+        if name.startswith("_") or not isinstance(obj, type):
+            continue
+        if obj.__module__ != getattr(module, "__name__", None):
+            continue
+        if "__call__" not in obj.__dict__:
+            continue
+        params = tuple(inspect.signature(obj.__dict__["__call__"]).parameters)
+        if params != ("self",):
+            offenders.append(name)
+    return offenders
+
+
+def test_every_repository_seam_call_signature_is_zero_argument() -> None:
+    """T-24-73: every `__call__` this module declares takes only `self`. A seam typed
+    `(path: Path)` would pass an import-closure check while holding full filesystem capability
+    (the measured "probe R1" defect class) -- the zero-argument contract, not the import
+    allowlist, is what makes the consuming orchestrator's purity claim true."""
+    assert _zero_argument_offenders(provider) == []
+
+
+def test_the_zero_argument_seam_check_fires_on_a_planted_one_argument_seam() -> None:
+    """Non-vacuity leg for the check above: a throwaway class whose `__call__` takes a second
+    parameter, run through the identical computation, is reported."""
+
+    class PlantedSeam:
+        def __call__(self, repository_root: object) -> object:
+            return repository_root
+
+    PlantedSeam.__module__ = "planted_module"
+    fake_module = types.ModuleType("planted_module")
+    fake_module.PlantedSeam = PlantedSeam  # type: ignore[attr-defined]
+    assert _zero_argument_offenders(fake_module) == ["PlantedSeam"]
+
+
+def test_the_provider_reads_the_contracted_commit_and_not_the_working_tree(
+    tmp_path: Path,
+) -> None:
+    """T-24-70, ACQUIRE-01: the record's digest is unchanged, and still equals the committed
+    blob's digest, after the working-tree copy of an acquired path is made to disagree with it --
+    proof that a verb allowlist alone does not establish "at the contracted SHA", only a read
+    addressed by commit does.
+
+    `_build_fixture_repository` builds every commit through pure plumbing (`hash-object`,
+    `mktree`, `commit-tree`), so the throwaway repository carries no checked-out working tree at
+    all until this test plants one file by hand; `_throwaway_git`'s own docstring is explicit that
+    no checkout, reset, restore, clean or stash verb is ever used against a throwaway built by
+    that helper family, so materialising a working tree through git was never available. The plant
+    below is therefore a plain filesystem write under `tmp_path`, never a git command -- and a
+    planted file whose bytes differ from the committed blob's *is* the "working tree disagrees
+    with the contracted commit" condition this proof needs; no pre-existing checkout is required
+    for that disagreement to exist. The committed bytes are read independently through
+    `demo1a_git_reader`, never from the filesystem, so the two sides of the comparison cannot
+    share a source.
+    """
+    entry = _recipe_entry(FIXTURE_REPOSITORY_NAME)
+    repo, shas = _build_fixture_repository(tmp_path, FIXTURE_REPOSITORY_NAME)
+    target_path = min(entry["evidence_paths"])
+
+    inventory = reader.walk_blobs(shas[-1], repository_root=repo)
+    _mode, blob_sha = inventory[target_path]
+    committed_bytes = reader.read_blob_bytes(blob_sha, repository_root=repo)
+
+    source = provider.RepositoryEvidenceSource(
+        repository_root=repo,
+        commit_sha=shas[-1],
+        repository_name=FIXTURE_REPOSITORY_NAME,
+        acquisition_paths=(target_path,),
+        recorded_at_utc=_FIXED_RECORDED_AT_UTC,
+    )
+    before_result = source()
+    assert before_result["read_error"] is None
+    before_digest = before_result["records"][0]["content_sha256"]
+    assert before_digest == hashlib.sha256(committed_bytes).hexdigest()
+
+    planted_bytes = committed_bytes + b"\nPLANTED WORKING-TREE EDIT, NEVER COMMITTED\n"
+    working_tree_path = repo / target_path
+    working_tree_path.parent.mkdir(parents=True, exist_ok=True)
+    working_tree_path.write_bytes(planted_bytes)
+    # The proof cannot pass by coincidence: the working tree and the contracted commit genuinely
+    # disagree at this path before the second acquisition runs.
+    assert working_tree_path.read_bytes() != committed_bytes
+
+    after_result = source()
+    assert after_result["read_error"] is None
+    after_digest = after_result["records"][0]["content_sha256"]
+
+    assert after_digest == before_digest
+    assert after_digest == hashlib.sha256(committed_bytes).hexdigest()
+    assert after_digest != hashlib.sha256(planted_bytes).hexdigest()
+
+
+def test_the_record_digest_is_recomputed_from_the_blob_bytes(tmp_path: Path) -> None:
+    """T-24-71, ACQUIRE-03: every record's digest equals an independent recomputation from the
+    committed blob bytes (positive half), and `build_repository_evidence_record` handed
+    substituted bytes produces a different digest (negative half) -- proof the builder hashes its
+    input rather than looking anything up."""
+    entry = _recipe_entry(FIXTURE_REPOSITORY_NAME)
+    repo, shas = _build_fixture_repository(tmp_path, FIXTURE_REPOSITORY_NAME)
+    acquisition_paths = tuple(entry["evidence_paths"])
+
+    source = provider.RepositoryEvidenceSource(
+        repository_root=repo,
+        commit_sha=shas[-1],
+        repository_name=FIXTURE_REPOSITORY_NAME,
+        acquisition_paths=acquisition_paths,
+        recorded_at_utc=_FIXED_RECORDED_AT_UTC,
+    )
+    result = source()
+    assert result["read_error"] is None
+
+    inventory = reader.walk_blobs(shas[-1], repository_root=repo)
+    for record, path in zip(result["records"], sorted(acquisition_paths), strict=True):
+        _mode, blob_sha = inventory[path]
+        expected = hashlib.sha256(
+            reader.read_blob_bytes(blob_sha, repository_root=repo)
+        ).hexdigest()
+        assert record["content_sha256"] == expected
+
+    real_bytes = b"real committed bytes"
+    substituted_bytes = b"substituted bytes, never committed"
+    real_record = provider.build_repository_evidence_record(
+        repository_name=FIXTURE_REPOSITORY_NAME,
+        path="README.md",
+        blob_bytes=real_bytes,
+        evidence_record_id="EV-9001",
+        recorded_at_utc=_FIXED_RECORDED_AT_UTC,
+    )
+    substituted_record = provider.build_repository_evidence_record(
+        repository_name=FIXTURE_REPOSITORY_NAME,
+        path="README.md",
+        blob_bytes=substituted_bytes,
+        evidence_record_id="EV-9001",
+        recorded_at_utc=_FIXED_RECORDED_AT_UTC,
+    )
+    assert real_record["content_sha256"] != substituted_record["content_sha256"]
+    assert real_record["content_sha256"] == hashlib.sha256(real_bytes).hexdigest()
+    assert substituted_record["content_sha256"] == hashlib.sha256(substituted_bytes).hexdigest()
+
+
+def test_the_seam_classifies_a_reader_failure_instead_of_raising(tmp_path: Path) -> None:
+    """T-24-79, D-05: a reader failure is classified through `read_error`, never raised through
+    the seam -- a provider exception reaching a pure orchestrator is the D-05 defect class. Covers
+    both the not-a-repository path and the malformed-commit path; the second is also T-24-78's
+    reachability proof, showing `_require_object_name`'s argument guard is reached before any
+    argv is built."""
+    not_a_repo = tmp_path / "not_a_repository"
+    not_a_repo.mkdir()
+    forty_hex_but_absent = "0" * 40
+
+    source = provider.RepositoryEvidenceSource(
+        repository_root=not_a_repo,
+        commit_sha=forty_hex_but_absent,
+        repository_name="whatever",
+        acquisition_paths=("README.md",),
+        recorded_at_utc=_FIXED_RECORDED_AT_UTC,
+    )
+    result = source()
+    assert result["records"] == ()
+    assert result["missing_paths"] == ()
+    assert result["read_error"] is not None
+    assert "GitReadError" in result["read_error"]
+
+    repo, shas = _build_fixture_repository(tmp_path, FIXTURE_REPOSITORY_NAME)
+    malformed_source = provider.RepositoryEvidenceSource(
+        repository_root=repo,
+        commit_sha=shas[-1][:7],
+        repository_name=FIXTURE_REPOSITORY_NAME,
+        acquisition_paths=("README.md",),
+        recorded_at_utc=_FIXED_RECORDED_AT_UTC,
+    )
+    malformed_result = malformed_source()
+    assert malformed_result["records"] == ()
+    assert malformed_result["missing_paths"] == ()
+    assert malformed_result["read_error"] is not None
+    assert "MalformedObjectNameError" in malformed_result["read_error"]
+
+
+def test_a_malformed_construction_argument_is_refused(tmp_path: Path) -> None:
+    """The precondition error is a real control, not a declaration: a non-`Path` repository root,
+    a non-`str` commit and a non-sequence path list each raise
+    `RepositoryEvidencePreconditionError` at construction. Raised rather than classified because a
+    malformed construction argument is a caller defect, not a governance condition a fixture
+    repository's own content could produce."""
+    valid = {
+        "repository_root": tmp_path,
+        "commit_sha": "0" * 40,
+        "repository_name": FIXTURE_REPOSITORY_NAME,
+        "acquisition_paths": ("README.md",),
+        "recorded_at_utc": _FIXED_RECORDED_AT_UTC,
+    }
+    for field, bad_value in (
+        ("repository_root", str(tmp_path)),
+        ("commit_sha", 40),
+        ("acquisition_paths", "README.md"),
+    ):
+        with pytest.raises(provider.RepositoryEvidencePreconditionError) as exc_info:
+            provider.RepositoryEvidenceSource(**{**valid, field: bad_value})
+        assert field in str(exc_info.value)
+
+    # The positive half, so the guard is not simply refusing everything.
+    assert provider.RepositoryEvidenceSource(**valid) is not None
+
+
+def test_the_record_id_start_is_resolved_from_the_module_global_at_call_time(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`REPOSITORY_EVIDENCE_RECORD_ID_START` is read from the module global when the seam is
+    called, never bound as a default argument at `def` time (the W2 lesson) -- proven by rebinding
+    the global **after** the seam is constructed and observing the ids move. The explicit argument
+    still wins over the global, which is what keeps plan 24-07 able to allocate its own range."""
+    entry = _recipe_entry(FIXTURE_REPOSITORY_NAME)
+    repo, shas = _build_fixture_repository(tmp_path, FIXTURE_REPOSITORY_NAME)
+    source = provider.RepositoryEvidenceSource(
+        repository_root=repo,
+        commit_sha=shas[-1],
+        repository_name=FIXTURE_REPOSITORY_NAME,
+        acquisition_paths=tuple(entry["evidence_paths"]),
+        recorded_at_utc=_FIXED_RECORDED_AT_UTC,
+    )
+    assert source()["records"][0]["evidence_record_id"] == "EV-0001"
+
+    monkeypatch.setattr(provider, "REPOSITORY_EVIDENCE_RECORD_ID_START", 500)
+    assert source()["records"][0]["evidence_record_id"] == "EV-0500"
+
+    explicit = provider.RepositoryEvidenceSource(
+        repository_root=repo,
+        commit_sha=shas[-1],
+        repository_name=FIXTURE_REPOSITORY_NAME,
+        acquisition_paths=tuple(entry["evidence_paths"]),
+        recorded_at_utc=_FIXED_RECORDED_AT_UTC,
+        evidence_record_id_start=7,
+    )
+    assert explicit()["records"][0]["evidence_record_id"] == "EV-0007"
+
+
+def test_the_provider_reaches_only_the_declared_verb(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """T-24-80: the verb set an acquisition actually reaches equals `REPOSITORY_REACHED_GIT_VERBS`
+    -- recorded by wrapping the reader's own `_run_git`, not read from a declaration -- and that
+    set is a subset of the reader's four-verb allowlist. This module declares no allowlist of its
+    own (D24-07)."""
+    entry = _recipe_entry(FIXTURE_REPOSITORY_NAME)
+    repo, shas = _build_fixture_repository(tmp_path, FIXTURE_REPOSITORY_NAME)
+    source = provider.RepositoryEvidenceSource(
+        repository_root=repo,
+        commit_sha=shas[-1],
+        repository_name=FIXTURE_REPOSITORY_NAME,
+        acquisition_paths=tuple(entry["evidence_paths"]),
+        recorded_at_utc=_FIXED_RECORDED_AT_UTC,
+    )
+
+    recorded: list[str] = []
+    real_run_git = reader._run_git
+
+    def _recording_run_git(verb: str, *args: str, repository_root: Path):
+        recorded.append(verb)
+        return real_run_git(verb, *args, repository_root=repository_root)
+
+    monkeypatch.setattr(reader, "_run_git", _recording_run_git)
+    # Cleared immediately before the call under measurement, so no other call in this test can
+    # contribute to the recorded set.
+    recorded.clear()
+
+    result = source()
+
+    assert result["read_error"] is None
+    assert recorded, "the recorder observed no git call at all -- the proof would be vacuous"
+    assert set(recorded) == set(provider.REPOSITORY_REACHED_GIT_VERBS)
+    assert provider.REPOSITORY_REACHED_GIT_VERBS <= reader.ALLOWED_GIT_VERBS
+
+
+def test_the_acquisition_writes_nothing_to_the_fixture_repository(tmp_path: Path) -> None:
+    """T-24-77 (CR-01): a "read-only" acquisition is proven not to mutate the fixture repository's
+    git directory, established for this module's own call pattern rather than inherited as prose.
+    A verb allowlist alone is not a read-only claim."""
+    entry = _recipe_entry(FIXTURE_REPOSITORY_NAME)
+    repo, shas = _build_fixture_repository(tmp_path, FIXTURE_REPOSITORY_NAME)
+    source = provider.RepositoryEvidenceSource(
+        repository_root=repo,
+        commit_sha=shas[-1],
+        repository_name=FIXTURE_REPOSITORY_NAME,
+        acquisition_paths=tuple(entry["evidence_paths"]),
+        recorded_at_utc=_FIXED_RECORDED_AT_UTC,
+    )
+
+    # Run once first, so git's own first-read caching is not mistaken for a write by the
+    # before/after comparison below.
+    assert source()["read_error"] is None
+
+    before = _digest_tree(repo)
+    assert before, "the digest covered no file at all -- the proof would be vacuous"
+    assert any(name.startswith(".git") for name in before)
+    assert source()["read_error"] is None
+    after = _digest_tree(repo)
+
+    assert before == after
+
+
+def test_every_declared_capability_control_names_a_gate_that_exists() -> None:
+    """Every control in `CAPABILITY_CONTROL_GATES` resolves to a real attribute (or, for a dotted
+    `Class.method` entry, a real bound method) of the provider module, and every gate a real
+    top-level `def` in this file, found with `ast`; a planted pair whose gate does not exist is
+    reported by the same computation."""
+    tree = ast.parse(Path(__file__).resolve().read_text(encoding="utf-8"))
+    defined = {node.name for node in tree.body if isinstance(node, ast.FunctionDef)}
+
+    def _resolves(dotted: str) -> bool:
+        target: object = provider
+        for part in dotted.split("."):
+            target = getattr(target, part, None)
+            if target is None:
+                return False
+        return True
+
+    def _missing(pairs: tuple[tuple[str, str], ...]) -> list[tuple[str, str]]:
+        return [
+            (control, name)
+            for control, name in pairs
+            if not (_resolves(control) and name in defined)
+        ]
+
+    assert len(provider.CAPABILITY_CONTROL_GATES) == 4
+    assert _missing(provider.CAPABILITY_CONTROL_GATES) == []
+    planted = (
+        (
+            "RepositoryEvidenceSource.__call__",
+            "test_a_planted_gate_that_does_not_exist_in_this_file",
+        ),
+    )
+    assert _missing(planted) == list(planted)

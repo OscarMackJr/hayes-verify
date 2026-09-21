@@ -26,13 +26,36 @@ the zero-argument seam contract -- proven by
 six evidence-source classes. This orchestrator acquires evidence for exactly two,
 `EMS_REPOSITORY_EVIDENCE` (fifteen controls) and `EMS_PLATFORM_EVIDENCE` (two). The remaining four
 -- EMS-CTRL-030, EMS-CTRL-052, EMS-CTRL-062 and EMS-CTRL-075 -- have **no acquisition attempted**
-and **no refusal code of their own**: none of the seven codes below names any of them or their
+and **no refusal code of their own**: none of the nine codes below names any of them or their
 classes. Those four resolve `UNSUPPORTED` through the *existing* authority-absent fallback,
 `demo1a_profile_approval_gate.outcome_when_authority_absent`, which this module cannot and must not
 import -- so the check that proves that resolution,
 `test_the_four_other_class_controls_resolve_through_the_existing_authority_absent_fallback`, lives
 in the test module rather than here. Phase 24 builds two acquisition paths, not six; no plan in this
 phase may widen that, and none may treat the four as a refusal path.
+
+**The class boundary is enforced on the record side as well, and that is not a code for the four.**
+`EVIDENCE_RECORD_CLASS_OUT_OF_SCOPE` refuses an acquisition whose returned records carry an
+evidence-source class outside `ACQUIRED_EVIDENCE_SOURCE_CLASSES`. It names no control and no class,
+and it is not a refusal path for the four: what it forbids is a *record* of an out-of-scope class
+entering an acquisition this module composed, which is a statement about what the two seams return,
+not about which controls are acquired for. Until this position existed the boundary held by the
+providers' good behaviour rather than by this module's enforcement, and a single report could say
+`acquisition_attempted: False` for a control while handing downstream a record of that control's own
+class, attributed to nothing. `test_an_out_of_scope_evidence_class_refuses_the_acquisition` drives
+it and `test_the_evidence_record_class_out_of_scope_check_is_load_bearing` is its firing leg.
+
+**An acquisition gap is carried through, never dropped.** The repository seam reports a declared
+evidence path that is absent at the contracted commit in its envelope's `missing_paths`, leaving
+`read_error` at `None`; that seam's own docstring states why, in its own words -- silently dropping
+such a path "is how an acquisition gap becomes an evaluation conclusion in a later phase". This
+module reads that member, keeps it in the assembled state as `repository_missing_paths`, and returns
+it under `missing_paths` on **every** path, refused or acquired: a disclosure a caller cannot see is
+the same as no disclosure at all. It is deliberately **not** a refusal of its own. Making a partial
+gap a governed stop is a developer ruling this module may not take on its own, and the honest record
+of a ruling not given is this sentence rather than an invented code. An acquisition that produced no
+record *at all* is a different statement, and that one does stop, at `EVIDENCE_NOTHING_ACQUIRED`.
+`test_a_declared_path_missing_at_the_contracted_commit_is_surfaced` is the enforcing check.
 
 **This module assigns no outcome.** `ACQUISITION_STATE_ACQUIRED` and `ACQUISITION_STATE_REFUSED`
 describe whether an acquisition happened; neither is a per-control result. A profiled control's own
@@ -94,29 +117,39 @@ EVIDENCE_RECORD_REQUIRED_FIELDS: Final[tuple[str, ...]] = (
 _HEX_DIGITS: Final[str] = "0123456789abcdef"
 _SHA256_HEX_LENGTH: Final[int] = 64
 
-# The seven refusal codes, each a constant whose value equals its own name.
+# The nine refusal codes, each a constant whose value equals its own name, in the chain's own
+# order.
 EVIDENCE_TARGET_NOT_RESOLVED: Final[str] = "EVIDENCE_TARGET_NOT_RESOLVED"
 EVIDENCE_PROFILE_UNUSABLE: Final[str] = "EVIDENCE_PROFILE_UNUSABLE"
 EVIDENCE_REPOSITORY_PROVIDER_UNAVAILABLE: Final[str] = "EVIDENCE_REPOSITORY_PROVIDER_UNAVAILABLE"
 EVIDENCE_PLATFORM_PROVIDER_UNAVAILABLE: Final[str] = "EVIDENCE_PLATFORM_PROVIDER_UNAVAILABLE"
+EVIDENCE_NOTHING_ACQUIRED: Final[str] = "EVIDENCE_NOTHING_ACQUIRED"
 EVIDENCE_RECORD_NOT_FIXTURE_MARKED: Final[str] = "EVIDENCE_RECORD_NOT_FIXTURE_MARKED"
 EVIDENCE_RECORD_MALFORMED: Final[str] = "EVIDENCE_RECORD_MALFORMED"
+EVIDENCE_RECORD_CLASS_OUT_OF_SCOPE: Final[str] = "EVIDENCE_RECORD_CLASS_OUT_OF_SCOPE"
 EVIDENCE_RECORD_ID_NOT_UNIQUE: Final[str] = "EVIDENCE_RECORD_ID_NOT_UNIQUE"
 
 # The enforced chain, walked first-match-wins. Positions 1 and 2 establish that there is anything
 # to acquire *for* -- a target that resolved, and a profile that can be read as one. Positions 3
-# and 4 establish that each seam answered at all. Positions 5 through 7 check the records that came
-# back, ordered from the cheapest and most consequential to the most derived: the fixture marker
-# first, because it is what stops a record ever being read as live evidence; then the structural
-# shape, the required fields and their value shapes; then the cross-record property, identifier
+# and 4 establish that each seam answered at all. Position 5 establishes that the two seams between
+# them returned at least one record: every record-level position below it is a loop over the merged
+# tuple and is therefore vacuously true over an empty one, so without this position an acquisition
+# that returned nothing at all would report `ACQUIRED` with three record checks recorded as
+# "passed". Positions 6 through 9 check the records that came back, ordered from the cheapest and
+# most consequential to the most derived: the fixture marker first, because it is what stops a
+# record ever being read as live evidence; then the structural shape, the required fields and their
+# value shapes; then the evidence-source class, placed after the shape so the field it reads has
+# already been proved a non-empty string there; then the cross-record property, identifier
 # uniqueness, which only has meaning once each record is individually well formed.
 _ACQUISITION_CHECKS: Final[tuple[tuple[str, str], ...]] = (
     (EVIDENCE_TARGET_NOT_RESOLVED, "_target_resolved"),
     (EVIDENCE_PROFILE_UNUSABLE, "_profile_usable"),
     (EVIDENCE_REPOSITORY_PROVIDER_UNAVAILABLE, "_repository_provider_answered"),
     (EVIDENCE_PLATFORM_PROVIDER_UNAVAILABLE, "_platform_provider_answered"),
+    (EVIDENCE_NOTHING_ACQUIRED, "_at_least_one_record_was_acquired"),
     (EVIDENCE_RECORD_NOT_FIXTURE_MARKED, "_every_record_is_fixture_marked"),
     (EVIDENCE_RECORD_MALFORMED, "_every_record_is_well_formed"),
+    (EVIDENCE_RECORD_CLASS_OUT_OF_SCOPE, "_every_record_class_is_in_scope"),
     (EVIDENCE_RECORD_ID_NOT_UNIQUE, "_every_record_id_is_unique"),
 )
 
@@ -188,6 +221,13 @@ class RepositoryEvidenceProvider(Protocol):
         records: sequence of evidence-record dicts
         missing_paths: sequence of str
         read_error: str | None
+
+    All three members are read. `missing_paths` -- the declared evidence paths absent at the
+    contracted commit -- is carried into the assembled state as `repository_missing_paths` and
+    returned under `missing_paths` whether the acquisition is refused or acquired; it does not
+    refuse on its own, for the reason the module docstring states. A member of it that is not a
+    string is carried through as its `repr` rather than dropped, because dropping it would be this
+    same defect at a smaller scale.
     """
 
     def __call__(self) -> dict:
@@ -235,6 +275,13 @@ def _call_seam(seam: object, unavailable_code: str) -> tuple[object, str | None]
 # The chain's predicates. Every one is total: it is handed the same assembled `state` mapping and
 # returns a bool for any shape of input, so a later position can never raise because an earlier one
 # failed.
+#
+# Totality is a claim about the values a seam may *return*, not only about the exceptions it may
+# raise. `_call_seam` contains the second and says nothing about the first: the four `Protocol`s
+# type an envelope as `dict` and nothing more, so every member of one is an input to this module
+# rather than an assumption of it. A record field carrying an unhashable value is the shape that
+# makes this concrete -- `set()` over one raises `TypeError` -- and `_every_record_id_is_unique`
+# names the guard that keeps it a governed refusal instead of a crash out of a pure module.
 # ---------------------------------------------------------------------------------------------
 
 
@@ -313,6 +360,20 @@ def _platform_provider_answered(state: dict) -> bool:
     return isinstance(envelope.get("records"), (tuple, list))
 
 
+def _at_least_one_record_was_acquired(state: dict) -> bool:
+    """The two seams between them returned at least one record.
+
+    Every record-level position after this one is a loop over the merged tuple, and a loop over an
+    empty tuple returns `True` having examined nothing -- so without this position an acquisition
+    that produced no evidence at all would be reported `ACQUIRED` with the marker, shape, class and
+    uniqueness checks all recorded as answered `True`. That state is reachable through the shipped
+    code and not only through a substituted seam: a repository seam bound to a commit where every
+    declared evidence path is absent returns a clean, empty envelope with `read_error` of `None`
+    and every declared path in `missing_paths`. An acquisition holding no evidence is a governed
+    stop, never an empty success."""
+    return bool(state.get("records"))
+
+
 def _every_record_is_fixture_marked(state: dict) -> bool:
     """Every returned record's `source` begins with the fixture marker. This is the chain's
     cheapest and most consequential record check: an unmarked record is the one that could later be
@@ -345,15 +406,47 @@ def _every_record_is_well_formed(state: dict) -> bool:
     return True
 
 
+def _every_record_class_is_in_scope(state: dict) -> bool:
+    """Every returned record's `evidence_source_class` is a member of
+    `ACQUIRED_EVIDENCE_SOURCE_CLASSES`.
+
+    D24-06's two-class boundary, enforced on the record side rather than trusted to the two
+    providers' good behaviour -- the "the design makes it impossible" argument CLAUDE.md's
+    threat-model section rejects. A record of a third class reaching a package makes one report say
+    that no acquisition was attempted for a control while carrying a record of that same control's
+    class, attributed to nothing, and `acquired_classes` cannot show it because that measurement is
+    filtered to the two in-scope classes. Total on its own: a record with no class, or one whose
+    class is not a string, is simply not a member of the tuple. Placed after the structural
+    position so the field it reads has already been proved a non-empty string there, which is a
+    coupling worth stating rather than leaving for a reader to rediscover."""
+    for record in state.get("records", ()):
+        if not isinstance(record, dict):
+            return False
+        if record.get("evidence_source_class") not in ACQUIRED_EVIDENCE_SOURCE_CLASSES:
+            return False
+    return True
+
+
 def _every_record_id_is_unique(state: dict) -> bool:
     """No two returned records share an `evidence_record_id`. Placed last because a duplicate
     identifier only has meaning once each record is individually well formed; placed at all because
-    a shared identifier is how one record silently displaces another downstream."""
+    a shared identifier is how one record silently displaces another downstream.
+
+    The string guard below is what makes this position total, and it is deliberately specific
+    rather than a blanket `except`: `set()` over an unhashable identifier -- a list, a dict, a set
+    -- raises `TypeError`, and a `TypeError` escaping a pure orchestrator is the inversion this
+    module exists to prevent. A non-string identifier is refused here because an identifier that is
+    not a string is not a unique one; the structural position above requires the same field to be a
+    non-empty string, so the two positions agree and the refusal is governed rather than
+    incidental. Nothing is swallowed -- every other shape of malformation still reaches the caller
+    as its own code."""
     identifiers = [
         record.get("evidence_record_id")
         for record in state.get("records", ())
         if isinstance(record, dict)
     ]
+    if not all(isinstance(identifier, str) for identifier in identifiers):
+        return False
     return len(identifiers) == len(set(identifiers))
 
 
@@ -370,6 +463,21 @@ def _records_of(envelope: object) -> tuple:
     if not isinstance(records, (tuple, list)):
         return ()
     return tuple(records)
+
+
+def _missing_paths_of(envelope: object) -> tuple[str, ...]:
+    """The `missing_paths` member of a seam envelope as a tuple, or `()` for any other shape.
+
+    A member that is not a string is carried through as its `repr` rather than filtered out: this
+    tuple is the acquisition-gap disclosure, and dropping an entry from a disclosure about dropped
+    paths would be the same defect one level down. The count a caller reads is therefore always the
+    count the seam reported."""
+    if not isinstance(envelope, dict):
+        return ()
+    missing = envelope.get("missing_paths")
+    if not isinstance(missing, (tuple, list)):
+        return ()
+    return tuple(path if isinstance(path, str) else repr(path) for path in missing)
 
 
 def _class_of(control: object) -> str | None:
@@ -480,6 +588,13 @@ def acquire_repository_evidence(
     never displaces `primary_reason`, and `primary_reason` is never derived from it. `records` is
     the merged tuple, repository records first and platform records second, and is empty whenever
     the acquisition is refused -- a refused acquisition hands nothing downstream.
+
+    `missing_paths` is the one returned member that is **not** emptied on refusal. It carries no
+    evidence: it is the repository seam's own report of declared evidence paths absent at the
+    contracted commit, and a caller reading a refusal needs it at least as much as one reading an
+    acquisition. Emptying it would turn "fifteen declared paths absent" and "fifteen declared paths
+    read" into byte-identical reports, which is the failure the repository seam wrote
+    `test_a_declared_path_absent_at_the_contracted_commit_is_reported_not_dropped` against.
     """
     profile_result, profile_failure = _call_seam(profile_provider, EVIDENCE_PROFILE_UNUSABLE)
     target_result, target_failure = _call_seam(target_provider, EVIDENCE_TARGET_NOT_RESOLVED)
@@ -499,6 +614,7 @@ def acquire_repository_evidence(
         "target_failure": target_failure,
         "repository": repository_result,
         "repository_failure": repository_failure,
+        "repository_missing_paths": _missing_paths_of(repository_result),
         "platform": platform_result,
         "platform_failure": platform_failure,
         "records": merged_records,
@@ -527,6 +643,7 @@ def acquire_repository_evidence(
         "reasons": reasons,
         "checks": tuple(checks),
         "records": returned_records,
+        "missing_paths": state["repository_missing_paths"],
         "acquired_classes": _classes_present_in(returned_records),
         "acquired_controls": acquired_controls,
         "unacquired_controls": unacquired_controls,

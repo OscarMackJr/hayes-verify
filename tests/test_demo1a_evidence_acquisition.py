@@ -14,6 +14,7 @@ from __future__ import annotations
 import ast
 import inspect
 import itertools
+import re
 import types
 from pathlib import Path
 from typing import Final, Protocol
@@ -72,8 +73,10 @@ _EXPECTED_ACQUISITION_CODES: Final[tuple[str, ...]] = (
     "EVIDENCE_PROFILE_UNUSABLE",
     "EVIDENCE_REPOSITORY_PROVIDER_UNAVAILABLE",
     "EVIDENCE_PLATFORM_PROVIDER_UNAVAILABLE",
+    "EVIDENCE_NOTHING_ACQUIRED",
     "EVIDENCE_RECORD_NOT_FIXTURE_MARKED",
     "EVIDENCE_RECORD_MALFORMED",
+    "EVIDENCE_RECORD_CLASS_OUT_OF_SCOPE",
     "EVIDENCE_RECORD_ID_NOT_UNIQUE",
 )
 
@@ -86,7 +89,7 @@ def test_the_declared_acquisition_codes_are_derived_from_the_enforced_chain() ->
         code for code, _predicate in acquisition._ACQUISITION_CHECKS
     )
     assert acquisition.ACQUISITION_REFUSAL_CODES == _EXPECTED_ACQUISITION_CODES
-    assert len(set(acquisition.ACQUISITION_REFUSAL_CODES)) == 7
+    assert len(set(acquisition.ACQUISITION_REFUSAL_CODES)) == 9
     for code, predicate_name in acquisition._ACQUISITION_CHECKS:
         assert getattr(acquisition, code) == code
         assert callable(getattr(acquisition, predicate_name))
@@ -560,13 +563,101 @@ def test_the_module_docstring_names_both_enforcing_checks() -> None:
     assert "EVALUATE-01" in doc
 
 
+# Every test file a docstring in the orchestrator may cite by name. Two, because the entry point's
+# acquisition-gap paragraph cites the repository seam's own check for the property it now carries
+# through -- a citation across the seam, and exactly the kind a single-file gate would report as
+# unresolved.
+_CITABLE_TEST_FILES: Final[tuple[str, ...]] = (
+    "tests/test_demo1a_evidence_acquisition.py",
+    "tests/test_demo1a_repository_evidence_provider.py",
+)
+
+
+def _docstrings_of(module: object) -> list[str]:
+    """Every docstring the module itself carries: its own, one per top-level object it defines, and
+    one per member of each class it defines.
+
+    Read from `__doc__` and never from file text, the shape
+    `test_the_module_docstring_names_both_enforcing_checks` set, so a comment can never satisfy the
+    gate below. Restricted by `__module__` equality, so a name imported into the module's namespace
+    never contributes its own docstring.
+    """
+    module_name = getattr(module, "__name__", None)
+    collected: list[object] = [getattr(module, "__doc__", None)]
+    for obj in vars(module).values():
+        if getattr(obj, "__module__", None) != module_name:
+            continue
+        collected.append(getattr(obj, "__doc__", None))
+        if isinstance(obj, type):
+            collected.extend(getattr(member, "__doc__", None) for member in vars(obj).values())
+    return [doc for doc in collected if isinstance(doc, str)]
+
+
+def test_every_check_the_orchestrator_cites_by_name_exists() -> None:
+    """IN-07's shape, widened to the whole module: **every** `test_*` name cited by any docstring
+    in the orchestrator must resolve to something real, not the two a hand-kept tuple happens to
+    hold.
+
+    `test_the_module_docstring_names_both_enforcing_checks` pins two names; the module docstring
+    cited four before this pass and cites several more after it, and a gate that covers some of
+    what it is for is the shape CLAUDE.md § Threat models rejects -- *"a citation to a test that
+    does not exist reads exactly like a citation to one that does"*. Deriving the cited set from
+    the docstrings themselves means a citation added tomorrow is covered without anyone remembering
+    to widen a tuple.
+
+    A name resolves if it is a real top-level `def` in one of the two citable test files, or is one
+    of their file stems (the module cites its own test file by path). That is the same rule the
+    Phase 24 threat-register audit applied to every Mitigation Plan cell.
+    """
+    cited: set[str] = set()
+    for doc in _docstrings_of(acquisition):
+        cited.update(re.findall(r"test_[a-z0-9_]+", doc))
+    assert len(cited) >= 5, sorted(cited)
+
+    defined: set[str] = set()
+    stems: set[str] = set()
+    for relative in _CITABLE_TEST_FILES:
+        path = REPO_ROOT / relative
+        assert path.is_file(), relative
+        defined |= _top_level_function_names(path)
+        stems.add(path.stem)
+
+    unresolved = sorted(name for name in cited if name not in defined and name not in stems)
+    assert unresolved == [], (
+        f"the orchestrator cites {unresolved}, which resolve to no top-level def in "
+        f"{list(_CITABLE_TEST_FILES)} and to no test-file stem"
+    )
+
+
+def test_the_citation_gate_fires_on_a_planted_citation() -> None:
+    """Non-vacuity leg for the gate above: a docstring citing a check that does not exist is
+    reported. The planted name is assembled from fragments at call time, so no file in this tree
+    ever carries it as a real citation, and the module's own docstrings are never edited -- the
+    resolution step is run against a throwaway docstring rather than against `acquisition`.
+    """
+    planted = "test_" + "a_gate_nobody_ever_wrote"
+    defined: set[str] = set()
+    stems: set[str] = set()
+    for relative in _CITABLE_TEST_FILES:
+        path = REPO_ROOT / relative
+        defined |= _top_level_function_names(path)
+        stems.add(path.stem)
+
+    cited = set(re.findall(r"test_[a-z0-9_]+", f"Enforced by `{planted}`."))
+    assert cited == {planted}
+    assert sorted(name for name in cited if name not in defined and name not in stems) == [planted]
+
+
 # ---------------------------------------------------------------------------------------------
 # Plan 24-08 Task 1 -- one driving test per declared acquisition refusal code
 # ---------------------------------------------------------------------------------------------
 #
 # Every driver below degrades exactly one seam of `_real_seams` and leaves the rest of the
 # composition real, so the code it produces is produced by that degradation and not by an
-# incidentally broken neighbour. The drivers are module-level functions rather than inline test
+# incidentally broken neighbour. There is one stated exception, `_drive_nothing_acquired`, which
+# must empty both record channels because the property it drives is a property of the *merged*
+# tuple; its own docstring says so, and says why neither of its two degradations is a breakage.
+# The drivers are module-level functions rather than inline test
 # bodies because Task 2's legs re-run the very same driver with one predicate neutralised: a leg
 # that re-derived its own driver could drift from the test it is the leg for, and the drift would
 # always be in the direction of passing.
@@ -586,6 +677,18 @@ _SYNTHETIC_DIGEST: Final[str] = "a" * 64
 # driver's collision is the only collision any test here produces.
 _SYNTHETIC_RECORD_ID: Final[str] = "EV-9001"
 _SECOND_SYNTHETIC_RECORD_ID: Final[str] = "EV-9002"
+
+# Two declared evidence paths absent from the contracted commit's blob inventory. The envelope they
+# appear in is the one `RepositoryEvidenceSource` itself returns in that case -- the records it
+# found, the paths it did not, and `read_error` still `None` -- which is why an acquisition gap is
+# invisible in `read_error` and has to be carried on its own member.
+_ABSENT_DECLARED_PATH: Final[str] = "docs/declared_but_absent_at_the_contracted_commit.md"
+_SECOND_ABSENT_DECLARED_PATH: Final[str] = "docs/second_declared_but_absent.md"
+
+# One evidence-source class outside D24-06's two acquisition classes. Drawn from the four the
+# approved profile actually carries rather than invented, and pinned against both sets at the point
+# of use so a change to either is visible here.
+_OUT_OF_SCOPE_RECORD_CLASS: Final[str] = "EMS_SERVICE_EVIDENCE"
 
 
 def _stub_seam(value: object):
@@ -665,6 +768,23 @@ def _platform_envelope(*records: dict) -> dict:
     return {"records": tuple(records), "read_error": None}
 
 
+def _repository_envelope(
+    *, records: tuple = (), missing_paths: tuple = (), read_error: str | None = None
+) -> dict:
+    """The repository seam's own three-member envelope shape, `missing_paths` included.
+
+    Spelled with all three members always present, because the member this helper exists to
+    exercise is the one the orchestrator used to declare in its `Protocol` and never read: an
+    envelope shape that omitted it here would let a test pass over a seam that never reported a
+    gap at all.
+    """
+    return {
+        "records": tuple(records),
+        "missing_paths": tuple(missing_paths),
+        "read_error": read_error,
+    }
+
+
 def _acquire_with(tmp_path: Path, **overrides) -> dict:
     """One acquisition over `_real_seams(tmp_path)` with the named seams degraded."""
     return acquisition.acquire_repository_evidence(**_seams_with(tmp_path, **overrides))
@@ -707,6 +827,37 @@ def _drive_platform_provider_unavailable(tmp_path: Path) -> dict:
     )
 
 
+def _drive_nothing_acquired(tmp_path: Path) -> dict:
+    """Both seams answer cleanly and return no record at all, the repository seam reporting two
+    declared paths absent at the contracted commit.
+
+    The one driver here that degrades two seams rather than one, and necessarily: non-emptiness is
+    a property of the *merged* tuple, so a single surviving real seam would mask it and this driver
+    would measure nothing. Neither degradation is a breakage -- both envelopes are exactly the
+    shape a healthy seam returns when it finds nothing, which is the state
+    `RepositoryEvidenceSource` reaches against a commit where every declared evidence path is
+    absent. That is what makes this reachable through the shipped code and not only through a stub.
+    """
+    return _acquire_with(
+        tmp_path,
+        repository_evidence_provider=_stub_seam(
+            _repository_envelope(
+                missing_paths=(_ABSENT_DECLARED_PATH, _SECOND_ABSENT_DECLARED_PATH)
+            )
+        ),
+        platform_evidence_provider=_stub_seam(_platform_envelope()),
+    )
+
+
+def _drive_record_class_out_of_scope(tmp_path: Path) -> dict:
+    """One `fixture:`-marked, uniquely identified, schema-valid record whose evidence-source class
+    is outside D24-06's two acquisition classes."""
+    out_of_scope = _well_formed_record(evidence_source_class=_OUT_OF_SCOPE_RECORD_CLASS)
+    return _acquire_with(
+        tmp_path, platform_evidence_provider=_stub_seam(_platform_envelope(out_of_scope))
+    )
+
+
 def _drive_record_not_fixture_marked(tmp_path: Path) -> dict:
     """One otherwise-valid record whose `source` reads as a live platform response."""
     unmarked = _well_formed_record(source=_UNMARKED_PLATFORM_SOURCE)
@@ -738,8 +889,8 @@ def _drive_record_id_not_unique(tmp_path: Path) -> dict:
 
 
 # The (code, driver) table the reachability sweep walks. Module-level rather than local to that
-# test because Task 2's seven named legs each re-run their own code's driver: one table, one
-# driver per code, so a leg and its driving test can never be about different degradations.
+# test because the named legs below each re-run their own code's driver: one table, one driver per
+# code, so a leg and its driving test can never be about different degradations.
 _ACQUISITION_CODE_DRIVERS: Final[tuple[tuple[str, object], ...]] = (
     (acquisition.EVIDENCE_TARGET_NOT_RESOLVED, _drive_target_not_resolved),
     (acquisition.EVIDENCE_PROFILE_UNUSABLE, _drive_profile_unusable),
@@ -748,8 +899,10 @@ _ACQUISITION_CODE_DRIVERS: Final[tuple[tuple[str, object], ...]] = (
         _drive_repository_provider_unavailable,
     ),
     (acquisition.EVIDENCE_PLATFORM_PROVIDER_UNAVAILABLE, _drive_platform_provider_unavailable),
+    (acquisition.EVIDENCE_NOTHING_ACQUIRED, _drive_nothing_acquired),
     (acquisition.EVIDENCE_RECORD_NOT_FIXTURE_MARKED, _drive_record_not_fixture_marked),
     (acquisition.EVIDENCE_RECORD_MALFORMED, _drive_record_malformed),
+    (acquisition.EVIDENCE_RECORD_CLASS_OUT_OF_SCOPE, _drive_record_class_out_of_scope),
     (acquisition.EVIDENCE_RECORD_ID_NOT_UNIQUE, _drive_record_id_not_unique),
 )
 
@@ -811,6 +964,46 @@ def test_an_unavailable_platform_provider_refuses_the_acquisition(tmp_path: Path
     raised = _acquire_with(tmp_path, platform_evidence_provider=_raising_seam())
     assert isinstance(raised, dict), "the provider's exception propagated out of the orchestrator"
     _assert_refused_with(raised, acquisition.EVIDENCE_PLATFORM_PROVIDER_UNAVAILABLE)
+
+
+def test_an_acquisition_that_returned_no_evidence_refuses(tmp_path: Path) -> None:
+    """CR-02's closure, chain position 5, proven in both directions.
+
+    Two seams answering cleanly and returning nothing is not a successful acquisition of zero
+    records; it is an acquisition that produced no evidence, and this position is what makes it a
+    governed stop. The middle arm is the reason the position has to exist at all, asserted rather
+    than argued: over an empty record tuple every later record position answers `True`, having
+    examined nothing. Before this position existed those three vacuous answers were the whole of
+    the record-level protection in exactly the case where there was nothing to protect.
+
+    The last arm is the other direction -- one record back and the position answers `True` -- so
+    the thing being measured is the emptiness and not the substitution.
+    """
+    result = _drive_nothing_acquired(tmp_path)
+    _assert_refused_with(result, acquisition.EVIDENCE_NOTHING_ACQUIRED)
+
+    for later in (
+        acquisition.EVIDENCE_RECORD_NOT_FIXTURE_MARKED,
+        acquisition.EVIDENCE_RECORD_MALFORMED,
+        acquisition.EVIDENCE_RECORD_CLASS_OUT_OF_SCOPE,
+        acquisition.EVIDENCE_RECORD_ID_NOT_UNIQUE,
+    ):
+        assert _answer_for(result, later) is True, (
+            f"{later} answered False over an empty record tuple; this arm is asserting that it "
+            "answers True vacuously, which is why position 5 exists"
+        )
+
+    assert result["acquired_classes"] == ()
+    assert result["missing_paths"] == (_ABSENT_DECLARED_PATH, _SECOND_ABSENT_DECLARED_PATH), (
+        "the acquisition gap must survive the refusal it caused"
+    )
+
+    one_record = _acquire_with(
+        tmp_path,
+        platform_evidence_provider=_stub_seam(_platform_envelope(_well_formed_record())),
+    )
+    assert one_record["state"] == acquisition.ACQUISITION_STATE_ACQUIRED, one_record["reasons"]
+    assert _answer_for(one_record, acquisition.EVIDENCE_NOTHING_ACQUIRED) is True
 
 
 def test_an_unmarked_evidence_record_refuses_the_acquisition(tmp_path: Path) -> None:
@@ -902,6 +1095,54 @@ def test_a_malformed_evidence_record_refuses_the_acquisition(tmp_path: Path) -> 
     )
 
 
+def test_an_out_of_scope_evidence_class_refuses_the_acquisition(tmp_path: Path) -> None:
+    """WR-01's closure, chain position 8: D24-06's two-class boundary enforced on the **record**
+    side, proven in both directions.
+
+    `test_the_four_other_class_controls_have_no_acquisition_attempted` measures the boundary on the
+    *profile* side -- which controls are acquired for. Nothing measured the record side, so the
+    boundary held by the two providers' good behaviour rather than by this module's enforcement,
+    which is the "the design makes it impossible" argument CLAUDE.md § Threat models rejects. The
+    consequence was a single report that said `acquisition_attempted: False` for a control while
+    carrying a record of that same control's class, attributed to nothing.
+
+    The schema arm is what makes the position necessary rather than redundant: the out-of-scope
+    record is **valid** against the frozen `$defs/evidence_record`, whose `evidence_source_class`
+    is shape-constrained and not enumerated, so no schema check anywhere can catch this and the
+    orchestrator is the only place it can be caught.
+
+    The two records differ in exactly one key, and the in-scope one is acquired, so the class is
+    what is being measured. That the new code names no out-of-scope control or class is asserted
+    where that statement belongs, over the whole declared tuple, in
+    `test_the_four_other_class_controls_have_no_acquisition_attempted`'s last arm.
+    """
+    assert _OUT_OF_SCOPE_RECORD_CLASS in _OTHER_CLASS_EVIDENCE_CLASSES
+    assert _OUT_OF_SCOPE_RECORD_CLASS not in acquisition.ACQUIRED_EVIDENCE_SOURCE_CLASSES
+
+    out_of_scope = _well_formed_record(evidence_source_class=_OUT_OF_SCOPE_RECORD_CLASS)
+    in_scope = _well_formed_record()
+    assert {
+        key for key in in_scope if in_scope[key] != out_of_scope.get(key)
+    } == {"evidence_source_class"}, "the two halves differ in more than the class"
+
+    schema = contracts.ASSESSMENT_PACKAGE_SCHEMA_NAME
+    assert contracts.definition_errors(schema, "evidence_record", out_of_scope) == [], (
+        "the frozen record shape does not enumerate evidence-source classes, which is why this "
+        "chain position is the only thing that can refuse an out-of-scope record"
+    )
+
+    refused = _drive_record_class_out_of_scope(tmp_path)
+    _assert_refused_with(refused, acquisition.EVIDENCE_RECORD_CLASS_OUT_OF_SCOPE)
+    assert acquisition.EVIDENCE_RECORD_NOT_FIXTURE_MARKED not in refused["reasons"]
+    assert acquisition.EVIDENCE_RECORD_MALFORMED not in refused["reasons"]
+
+    restored = _acquire_with(
+        tmp_path, platform_evidence_provider=_stub_seam(_platform_envelope(in_scope))
+    )
+    assert restored["state"] == acquisition.ACQUISITION_STATE_ACQUIRED, restored["reasons"]
+    assert in_scope in restored["records"]
+
+
 def test_two_records_sharing_an_identifier_refuse_the_acquisition(tmp_path: Path) -> None:
     """T-24-106, chain position 7, proven in both directions. A shared identifier is how one
     record silently displaces another downstream, so the pair is refused; the same pair with
@@ -923,6 +1164,177 @@ def test_two_records_sharing_an_identifier_refuse_the_acquisition(tmp_path: Path
     assert distinct["primary_reason"] is None
     identifiers = [record["evidence_record_id"] for record in distinct["records"]]
     assert len(identifiers) == len(set(identifiers))
+
+
+# The four identifier shapes CR-03 is about. The first three are **unhashable**, which is what
+# made `set()` over them raise `TypeError` straight out of the pure orchestrator; the last two are
+# hashable but are not strings, and are included so the guard is shown to be about the declared
+# type and not only about the crash.
+_NON_STRING_RECORD_IDENTIFIERS: Final[tuple[object, ...]] = (
+    ["EV-0001"],
+    {"evidence_record_id": "EV-0001"},
+    {"EV-0001"},
+    17,
+    None,
+)
+
+
+def test_a_non_string_record_identifier_refuses_rather_than_raising(tmp_path: Path) -> None:
+    """CR-03's closure: `_every_record_id_is_unique` is total over the values a seam may return,
+    not only over the exceptions it may raise.
+
+    The four `Protocol` seams type an envelope as `dict` and nothing more, so a record field's
+    value is an input to the orchestrator rather than an assumption of it. `set()` over an
+    unhashable identifier raised `TypeError` out of a module whose own predicate-block header says
+    every predicate "returns a bool for any shape of input" and whose entry point says "never a
+    raise for a governance-relevant condition". Both claims are now true.
+
+    The governing reason is the **earlier** structural position, which requires the same field to
+    be a non-empty string; position 9 reports it as well. That the two agree is the point: the
+    refusal is governed by the chain rather than produced incidentally by whichever position
+    happened to touch the value first.
+    """
+    for identifier in _NON_STRING_RECORD_IDENTIFIERS:
+        record = _well_formed_record(evidence_record_id=identifier)
+        result = _acquire_with(
+            tmp_path, platform_evidence_provider=_stub_seam(_platform_envelope(record))
+        )
+        assert isinstance(result, dict), identifier
+        _assert_refused_with(result, acquisition.EVIDENCE_RECORD_MALFORMED)
+        assert acquisition.EVIDENCE_RECORD_ID_NOT_UNIQUE in result["reasons"], (
+            identifier,
+            result["reasons"],
+        )
+        assert _answer_for(result, acquisition.EVIDENCE_RECORD_ID_NOT_UNIQUE) is False
+
+
+def _identifier_uniqueness_without_the_string_guard(state: dict) -> bool:
+    """`_every_record_id_is_unique` exactly as it stood before the totality fix, kept here and used
+    by one leg and nothing else.
+
+    A deliberate copy of superseded code rather than a re-derivation: the leg's whole statement is
+    that *this* body raises where the shipped one refuses, so the body has to be the one that
+    shipped. It is unreachable from any other test, and the shipped predicate is never compared
+    against it -- only its behaviour on one input is.
+    """
+    identifiers = [
+        record.get("evidence_record_id")
+        for record in state.get("records", ())
+        if isinstance(record, dict)
+    ]
+    return len(identifiers) == len(set(identifiers))
+
+
+def test_the_record_identifier_string_guard_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The firing leg for the check above, in the shape the seven code legs use: the same input,
+    the shipped predicate rebound through the module's globals to its pre-fix body, and the
+    governed refusal replaced by the `TypeError` CR-03 measured against the shipped module.
+
+    A totality guard cannot be legged by neutralising it to `True` -- that would prove nothing
+    about a raise -- so this leg substitutes the body the guard replaced and asserts the raise
+    escapes, which is the consequence of removing the control.
+    """
+    record = _well_formed_record(evidence_record_id=["EV-0001"])
+    envelope = _stub_seam(_platform_envelope(record))
+
+    governed = _acquire_with(tmp_path, platform_evidence_provider=envelope)
+    assert governed["state"] == acquisition.ACQUISITION_STATE_REFUSED
+
+    monkeypatch.setattr(
+        acquisition, "_every_record_id_is_unique", _identifier_uniqueness_without_the_string_guard
+    )
+
+    with pytest.raises(TypeError) as raised:
+        _acquire_with(tmp_path, platform_evidence_provider=envelope)
+    assert "unhashable" in str(raised.value), str(raised.value)
+
+
+def test_a_declared_path_missing_at_the_contracted_commit_is_surfaced(tmp_path: Path) -> None:
+    """CR-01's closure, in four directions.
+
+    Plan 24-06's repository seam reports a declared evidence path absent at the contracted commit
+    on its own `missing_paths` member, with `read_error` left at `None`, and wrote
+    `test_a_declared_path_absent_at_the_contracted_commit_is_reported_not_dropped` to prove it
+    never drops one. This orchestrator then declared that member in its own `Protocol` contract and
+    never read it, so the property the seam proved was lost one function call later: a caller could
+    not tell fifteen declared paths read from fifteen declared paths absent.
+
+    1. A reported gap is surfaced, verbatim, on the returned dict.
+    2. With the real seam, the key is present and empty -- so it is a measurement of what the seam
+       said, not a constant.
+    3. The gap survives a refusal. `records` is emptied on refusal because a refused acquisition
+       hands no evidence downstream; `missing_paths` carries no evidence and is not emptied,
+       because a caller reading a refusal needs the gap at least as much as one reading a success.
+    4. A member that is not a string is carried through as its `repr`, never dropped. Dropping an
+       entry from the disclosure about dropped paths would be the same defect one level down, and
+       the count a caller reads is always the count the seam reported.
+    """
+    gapped = _acquire_with(
+        tmp_path,
+        repository_evidence_provider=_stub_seam(
+            _repository_envelope(missing_paths=(_ABSENT_DECLARED_PATH,))
+        ),
+    )
+    assert gapped["state"] == acquisition.ACQUISITION_STATE_ACQUIRED, gapped["reasons"]
+    assert gapped["missing_paths"] == (_ABSENT_DECLARED_PATH,)
+
+    clean = acquisition.acquire_repository_evidence(**_seams_with(tmp_path))
+    assert clean["state"] == acquisition.ACQUISITION_STATE_ACQUIRED, clean["reasons"]
+    assert clean["missing_paths"] == (), clean["missing_paths"]
+
+    first = _well_formed_record()
+    second = _well_formed_record(source=_SECOND_SYNTHETIC_PLATFORM_SOURCE)
+    refused = _acquire_with(
+        tmp_path,
+        repository_evidence_provider=_stub_seam(
+            _repository_envelope(missing_paths=(_ABSENT_DECLARED_PATH,))
+        ),
+        platform_evidence_provider=_stub_seam(_platform_envelope(first, second)),
+    )
+    _assert_refused_with(refused, acquisition.EVIDENCE_RECORD_ID_NOT_UNIQUE)
+    assert refused["missing_paths"] == (_ABSENT_DECLARED_PATH,)
+
+    odd = _acquire_with(
+        tmp_path,
+        repository_evidence_provider=_stub_seam(
+            _repository_envelope(missing_paths=(_ABSENT_DECLARED_PATH, 17))
+        ),
+    )
+    assert len(odd["missing_paths"]) == 2, odd["missing_paths"]
+    assert odd["missing_paths"] == (_ABSENT_DECLARED_PATH, repr(17))
+
+
+def _drops_the_missing_paths(_envelope: object) -> tuple[str, ...]:
+    """`_missing_paths_of` as the orchestrator behaved before the carry-through: whatever the
+    repository seam reported, nothing reaches the caller. Used by one leg and nothing else."""
+    return ()
+
+
+def test_the_missing_path_disclosure_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The firing leg for the disclosure above. With `_missing_paths_of` rebound through the
+    module's globals to the pre-fix behaviour, the gap disappears from the returned dict -- and the
+    two acquisitions the disclosure exists to distinguish, one with a declared path absent and one
+    with none, become **equal reports**. That equality is the defect stated as a measurement, and
+    it is asserted rather than described.
+    """
+    gapped_seam = _stub_seam(_repository_envelope(missing_paths=(_ABSENT_DECLARED_PATH,)))
+    clean_seam = _stub_seam(_repository_envelope())
+
+    before = _acquire_with(tmp_path, repository_evidence_provider=gapped_seam)
+    assert before["missing_paths"] == (_ABSENT_DECLARED_PATH,)
+
+    monkeypatch.setattr(acquisition, "_missing_paths_of", _drops_the_missing_paths)
+
+    after = _acquire_with(tmp_path, repository_evidence_provider=gapped_seam)
+    assert after["missing_paths"] == ()
+    assert after["state"] == before["state"]
+
+    no_gap = _acquire_with(tmp_path, repository_evidence_provider=clean_seam)
+    assert after == no_gap, "the two reports must be indistinguishable once the gap is dropped"
 
 
 def test_each_declared_acquisition_code_is_individually_reachable(tmp_path: Path) -> None:
@@ -1078,6 +1490,25 @@ def test_the_evidence_platform_provider_unavailable_check_is_load_bearing(
     )
 
 
+def test_the_evidence_nothing_acquired_check_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """CR-02's leg, chain position 5. With `_at_least_one_record_was_acquired` neutralised, two
+    seams that answered cleanly and returned nothing at all are reported `ACQUIRED`, with every
+    later record position answering `True` over the empty tuple and no reason recorded. That is
+    exactly the measured behaviour of the shipped module before this position existed: an
+    acquisition holding no evidence, reported as a success."""
+    _assert_check_is_load_bearing(
+        monkeypatch,
+        tmp_path,
+        code=acquisition.EVIDENCE_NOTHING_ACQUIRED,
+        predicate_name="_at_least_one_record_was_acquired",
+        driver=_drive_nothing_acquired,
+        follow_on_state=acquisition.ACQUISITION_STATE_ACQUIRED,
+        follow_on_reason=None,
+    )
+
+
 def test_the_evidence_record_not_fixture_marked_check_is_load_bearing(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -1109,6 +1540,25 @@ def test_the_evidence_record_malformed_check_is_load_bearing(
         code=acquisition.EVIDENCE_RECORD_MALFORMED,
         predicate_name="_every_record_is_well_formed",
         driver=_drive_record_malformed,
+        follow_on_state=acquisition.ACQUISITION_STATE_ACQUIRED,
+        follow_on_reason=None,
+    )
+
+
+def test_the_evidence_record_class_out_of_scope_check_is_load_bearing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """WR-01's leg, chain position 8. With `_every_record_class_is_in_scope` neutralised, a record
+    whose evidence-source class is outside D24-06's two acquisition classes is acquired and handed
+    downstream -- and the same report goes on saying `acquisition_attempted: False` for the control
+    of that class, because the profile-side partition is a different computation. One report, two
+    contradictory statements, which is what this position exists to prevent."""
+    _assert_check_is_load_bearing(
+        monkeypatch,
+        tmp_path,
+        code=acquisition.EVIDENCE_RECORD_CLASS_OUT_OF_SCOPE,
+        predicate_name="_every_record_class_is_in_scope",
+        driver=_drive_record_class_out_of_scope,
         follow_on_state=acquisition.ACQUISITION_STATE_ACQUIRED,
         follow_on_reason=None,
     )

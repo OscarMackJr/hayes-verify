@@ -58,3 +58,61 @@ shipped a twelfth `src/hayes_verify/demo1a_*.py` module (`demo1a_target_resoluti
 a defect directly caused by this plan's own changes, so it was fixed in place (count and set
 updated to 12, `demo1a_target_resolution.py` added, provenance note extended) rather than
 deferred. See 24-03-SUMMARY.md's own Deviations section.
+
+## 3. A throwaway-git test helper can write to THIS repository's refs (found during plan 24-05)
+
+**Severity: blocking for any future full-suite run. Logged, not fixed** — developer ruling
+2026-09-20, taken through the orchestrator's own AskUserQuestion in the main session: "Log it,
+don't fix it now". The fix belongs to a scoped follow-up, not to Phase 24's surface.
+
+**What happened.** During plan 24-05's verification the executor ran two pytest processes
+concurrently, both sharing the fixed `--basetemp` declared in `pyproject.toml`. Under that race, a
+throwaway-repository test helper's git plumbing executed against **this repository** instead of its
+`tmp_path` sandbox. It created a parentless root commit `bb58d969161b1ac0e104cf546cf190fe34355053`
+("throwaway-applicability-47 registry blob"), pointed `refs/heads/main` at it, and switched `HEAD`'s
+symbolic ref to `refs/heads/main`.
+
+**Blast radius, measured by the orchestrator, not reported by the agent.** Exactly two refs:
+`refs/heads/main` (moved from `c10105fd7f86c09882089fe1b98e28a910d6f544`) and `HEAD`. The working
+tree and index were never rewritten; every file stayed on disk. `refs/heads/planning/aa4-d8-milestone`
+was untouched at `2dfb848bf0` with all Phase 24 work intact. `origin/main` was untouched at
+`ee9aa25545` and nothing was pushed.
+
+**Recovery, performed on the developer's explicit ruling of 2026-09-20** ("Restore both refs"),
+taken through the orchestrator's own AskUserQuestion in the main session and never relayed through a
+subagent. The restore target was corroborated by two independent sources before the ruling was
+sought: `refs/heads/main`'s own reflog (`c10105fd7f refs/heads/main@{1}: pull --ff-only origin main:
+Fast-forward`) and `.git/packed-refs`. Commands run:
+
+    git update-ref refs/heads/main c10105fd7f86c09882089fe1b98e28a910d6f544
+    git symbolic-ref HEAD refs/heads/planning/aa4-d8-milestone
+
+After the restore: branch `planning/aa4-d8-milestone`, HEAD `2dfb848bf0`, main `c10105fd7f`,
+`git status --porcelain | wc -l` back to the phase baseline **265**.
+
+**The actual defect, read from source and not inferred.** `_throwaway_git` in
+`tests/test_demo1a_readonly_proof.py:100-107` calls
+
+    subprocess.run(["git", "-C", str(resolved), *args], capture_output=True, check=True, ...)
+
+with **no `env=`**, so it inherits the full ambient process environment. `GIT_DIR` in the
+environment **overrides** `-C`, so a leaked `GIT_DIR` sends the command at this repository
+regardless of the directory argument. The helper's own guard,
+`assert resolved.is_relative_to(Path(tmp_path).resolve())`, validates the *path argument* and
+therefore cannot catch an environment-borne redirection at all. `_git_text` at the same file's
+lines 78-82 has the same shape.
+
+The hardened pattern already exists in this tree and is the model for the fix:
+`src/hayes_verify/demo1a_git_reader._git_env()` (line 251) rebuilds the environment from an
+allowlist rather than filtering the ambient one, and is passed as `env=_git_env()` at line 288. It
+is covered by `test_the_git_environment_is_rebuilt_from_the_allowlist_not_filtered_from_ambient`.
+
+**Recommended remedy for the follow-up:** give every throwaway-repository helper an `env=` rebuilt
+from an allowlist, in the `_git_env()` shape, and add a named test that fails when a planted
+`GIT_DIR` in the environment redirects a helper's write away from its `tmp_path`. The existing
+path-shaped assertion is necessary but provably not sufficient, and should be named as such rather
+than relied on.
+
+**Standing rule this reinforces:** never run two pytest processes concurrently in this tree. The
+previously recorded consequence was mutual `tmp_path` deletion; this incident shows the same race
+can reach the repository's own refs.

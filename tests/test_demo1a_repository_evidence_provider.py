@@ -17,11 +17,17 @@ from __future__ import annotations
 import ast
 import hashlib
 import inspect
+import socket
 import types
 from pathlib import Path
 from typing import Final
 
+import aa4_suite_netblock
 import pytest
+import test_aa4_launcher_purity
+from test_aa4_launcher_purity import FIRST_PARTY, import_closure
+from test_demo0_summary import assert_reach_only_sanctioned_subprocess_readers
+from test_demo1a_platform_evidence_provider import _NETWORK_CAPABLE_MODULES
 from test_demo1a_target_resolution import (
     FIXTURE_REPOSITORY_NAME,
     _build_fixture_repository,
@@ -34,6 +40,10 @@ from hayes_verify import demo1a_repository_evidence_provider as provider
 
 REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
 _FIXED_RECORDED_AT_UTC: Final[str] = "2026-09-20T00:00:00Z"
+_PROVIDER_MODULE_NAME: Final[str] = f"{FIRST_PARTY}.demo1a_repository_evidence_provider"
+_PROVIDER_SOURCE_PATH: Final[Path] = (
+    REPO_ROOT / "src" / "hayes_verify" / "demo1a_repository_evidence_provider.py"
+)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -456,3 +466,157 @@ def test_every_declared_capability_control_names_a_gate_that_exists() -> None:
         ),
     )
     assert _missing(planted) == list(planted)
+
+
+# ---------------------------------------------------------------------------------------------
+# Task 3 -- the no-network controls, each named for the channel it actually covers
+# ---------------------------------------------------------------------------------------------
+
+# This module's closure is NOT the platform provider's. It reaches `hayes_verify.demo1a_git_reader`,
+# which imports `subprocess` -- and, transitively, `os`, `re` and `dataclasses` -- because that
+# reader is the sanctioned four-verb subprocess reader for this whole namespace. The set below is
+# the closure measured in this tree, declared so the assertion against it is a real gate: any new
+# import, network-capable or not, appears here as a failure rather than passing unnoticed.
+REPOSITORY_PROVIDER_ALLOWED_IMPORTS: Final[frozenset[str]] = frozenset(
+    {
+        "__future__",
+        "typing",
+        "hashlib",
+        "pathlib",
+        "hayes_verify",
+        "re",
+        "os",
+        "subprocess",
+        "dataclasses",
+    }
+)
+
+# The declared network-capable set is imported from the platform seam's own test file rather than
+# re-declared, so there is one such list in this phase and not two that can drift. `subprocess` is
+# a member of it because the platform seam reaches no subprocess at all; this module legitimately
+# does, through the sanctioned reader alone (measured: the raw intersection of this module's
+# closure with that set is exactly `{"subprocess"}`). The intersection asserted below is therefore
+# taken with `subprocess` withheld -- withheld, never waived: that channel is bounded by
+# `test_the_repository_provider_reaches_subprocess_only_through_the_four_verb_reader`, which makes
+# a stronger statement about it than an intersection check could.
+_NETWORK_CAPABLE_EXCEPT_SUBPROCESS: Final[frozenset[str]] = _NETWORK_CAPABLE_MODULES - frozenset(
+    {"subprocess"}
+)
+
+# T-24-74: the only subprocess channel this module's closure may reach.
+SANCTIONED_SUBPROCESS_READERS: Final[frozenset[str]] = frozenset(
+    {"hayes_verify.demo1a_git_reader"}
+)
+
+
+def test_the_repository_provider_import_closure_carries_no_network_capable_import() -> None:
+    """T-24-75: the transitive closure is a subset of `REPOSITORY_PROVIDER_ALLOWED_IMPORTS`, and
+    its intersection with the declared network-capable set -- `subprocess` withheld for the reason
+    the comment above that constant states -- is empty.
+
+    What this proves: no network-capable module is reachable through this module's imports. What
+    it does not prove: it does not see an injected `Path`-typed seam (that is
+    `test_every_repository_seam_call_signature_is_zero_argument`'s job), it does not see an
+    in-process socket opened at call time (that is the network block's job), and it deliberately
+    does not forbid `subprocess`, which this module does reach -- bounding that channel is the
+    sanctioned-reader test's job, not this one's. The three controls are joint, and no one of them
+    establishes "no network call is possible" alone."""
+    tops, _dynamic = import_closure(_PROVIDER_SOURCE_PATH, _PROVIDER_MODULE_NAME)
+    assert tops <= REPOSITORY_PROVIDER_ALLOWED_IMPORTS, (
+        tops - REPOSITORY_PROVIDER_ALLOWED_IMPORTS
+    )
+    network_hits = tops & _NETWORK_CAPABLE_EXCEPT_SUBPROCESS
+    assert not network_hits, network_hits
+    # The withheld member is stated, not assumed: if this module ever stopped reaching subprocess,
+    # the carve-out above would be dead weight and this assertion says so.
+    assert "subprocess" in tops
+
+
+def test_the_import_closure_check_fires_on_a_planted_network_import(tmp_path: Path) -> None:
+    """Non-vacuity leg for the check above: a throwaway module importing one network-capable
+    member, run through the same `import_closure` entry and the same withheld set, reports a
+    non-empty intersection. Built from fragments at call time so this file's own source never
+    carries the injected import as a real one."""
+    network_module = "url" + "lib"
+    planted = tmp_path / "planted_network_import.py"
+    planted.write_text("import " + network_module + "\n", encoding="utf-8")
+
+    tops, _dynamic = import_closure(planted, "planted_network_import")
+    assert tops & _NETWORK_CAPABLE_EXCEPT_SUBPROCESS
+    assert not (tops <= REPOSITORY_PROVIDER_ALLOWED_IMPORTS)
+
+
+def test_the_repository_provider_reaches_subprocess_only_through_the_four_verb_reader(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """T-24-74: every first-party module this closure reaches is scanned for a direct `subprocess`
+    import, and only `hayes_verify.demo1a_git_reader` is permitted to carry one. This is the
+    control that bounds the subprocess channel the import-closure check deliberately does not
+    forbid. The shared entry is imported from `tests/test_demo0_summary.py`, never
+    reimplemented."""
+    assert_reach_only_sanctioned_subprocess_readers(
+        _PROVIDER_SOURCE_PATH,
+        _PROVIDER_MODULE_NAME,
+        monkeypatch,
+        sanctioned=SANCTIONED_SUBPROCESS_READERS,
+    )
+
+
+def test_the_sanctioned_reader_proof_fires_when_the_reader_is_not_sanctioned(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Non-vacuity leg for the check above: the identical call with an empty sanctioned set must
+    raise, naming the reader it found. Without this leg, a closure that reached no subprocess at
+    all -- or a helper that silently scanned nothing -- would pass the check above for the wrong
+    reason."""
+    with pytest.raises(AssertionError, match="demo1a_git_reader"):
+        assert_reach_only_sanctioned_subprocess_readers(
+            _PROVIDER_SOURCE_PATH,
+            _PROVIDER_MODULE_NAME,
+            monkeypatch,
+            sanctioned=frozenset(),
+        )
+
+
+def test_the_purity_analyser_is_the_launcher_gates_analyser() -> None:
+    """A future "fix" that pastes a local copy of the analyser rather than importing it must fail
+    this test loudly, rather than silently substituting an unproved analyser for the one already
+    proved non-vacuous against nine violator fixtures (T-1-19 / T-1-22's failure class)."""
+    assert import_closure is test_aa4_launcher_purity.import_closure
+
+
+def test_the_network_block_is_installed_in_this_run() -> None:
+    """Without this, `test_the_repository_provider_acquires_under_the_network_block` below would
+    be vacuous. Run with the suite netblock plugin loaded; must fail (never skip) when it is not.
+
+    Under a plugin load, the plugin identity (`tests.aa4_suite_netblock`) installed the block, not
+    the `aa4_suite_netblock` identity this file imports -- a different module *object*, so its
+    raised exception is a different class object even though it is defined identically
+    (`tests/aa4_suite_netblock.py`'s own docstring, CR-G03). `NetworkAccessBlockedError` subclasses
+    `OSError` precisely so a caller need not know which identity is active; this test therefore
+    catches `OSError`, following `tests/test_aa4_suite_offline.py`'s own precedent for this case,
+    as `tests/test_demo1a_platform_evidence_provider.py`'s identically-named test does."""
+    assert aa4_suite_netblock._is_installed() is True
+    with pytest.raises(OSError):
+        socket.create_connection(("127.0.0.1", 9))
+
+
+def test_the_repository_provider_acquires_under_the_network_block(tmp_path: Path) -> None:
+    """T-24-76: a full acquisition completes with `read_error` of `None` while the in-process
+    socket block is installed, so the acquisition path opens no in-process socket. This proves the
+    in-process channel only: the subprocess channel this module legitimately reaches is covered by
+    the sanctioned-reader proof above, and the import channel by the closure proof -- neither is
+    established by this test."""
+    assert aa4_suite_netblock._is_installed() is True
+    entry = _recipe_entry(FIXTURE_REPOSITORY_NAME)
+    repo, shas = _build_fixture_repository(tmp_path, FIXTURE_REPOSITORY_NAME)
+    source = provider.RepositoryEvidenceSource(
+        repository_root=repo,
+        commit_sha=shas[-1],
+        repository_name=FIXTURE_REPOSITORY_NAME,
+        acquisition_paths=tuple(entry["evidence_paths"]),
+        recorded_at_utc=_FIXED_RECORDED_AT_UTC,
+    )
+    result = source()
+    assert result["read_error"] is None
+    assert len(result["records"]) == len(entry["evidence_paths"])

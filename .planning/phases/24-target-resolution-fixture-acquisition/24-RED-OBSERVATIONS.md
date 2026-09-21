@@ -775,3 +775,82 @@ p.RepositoryEvidenceSource.__call__).parameters), len(p.CAPABILITY_CONTROL_GATES
 `tests/test_lint_line_length_regression.py` read `1 failed, 7 passed in 6.86s` -- exactly this
 plan's stated baseline, the one failure being the pre-existing carve-out drift in
 `src/hayes_verify/demo1a_reconciliation.py`, outside this plan's surface.
+
+## 24-06 Task 3 -- the no-network controls, applied to this module's own closure
+
+Date: 2026-09-20. Executor: the second gsd-executor dispatched for plan 24-06, HEAD `e6a2ee952c`
+(Task 2's own commit) before the task.
+
+Task 3 adds **no production code** -- it adds controls over the module Tasks 1 and 2 committed --
+so its RED evidence is of two kinds: a run in which a control's precondition genuinely does not
+hold, and a mutation that a control must catch.
+
+**RED 1 -- the network block absent, which the plan asks be recorded so the block-dependent test
+is not vacuous.** Run without the suite netblock plugin loaded:
+
+    ./.venv/Scripts/python.exe -m pytest -q --tb=short \
+        tests/test_demo1a_repository_evidence_provider.py -k network_block_is_installed
+
+The runner's own summary line:
+
+    1 failed, 18 deselected in 0.48s
+
+The failing assertion, verbatim -- a failure, never a skip:
+
+    tests\test_demo1a_repository_evidence_provider.py:599: in
+    test_the_network_block_is_installed_in_this_run
+        assert aa4_suite_netblock._is_installed() is True
+    E   assert False is True
+
+**RED 2 -- a network-capable import planted in the provider module**, assembled from fragments so
+no file in the tree carries the literal import line outside the mutated window. This round exists
+because this module's import-closure control withholds `subprocess` from the intersection it
+asserts (see below), and a withheld member is exactly the kind of carve-out that can quietly blind
+a control. It does not:
+
+    ./.venv/Scripts/python.exe -m pytest -q --tb=short -p tests.aa4_suite_netblock \
+        tests/test_demo1a_repository_evidence_provider.py -k "import_closure or subprocess_only"
+
+    2 failed, 1 passed, 16 deselected in 0.47s
+
+    E   AssertionError: {'socket'}
+    E     Extra items in the left set:
+    E     'socket'
+
+    E   AssertionError: hayes_verify.demo1a_repository_evidence_provider: network imports present:
+    ['socket']
+
+The module was restored byte-identically afterwards, asserted by the harness.
+
+**The carve-out, measured rather than assumed, and the reason this plan's test differs from the
+platform seam's.** The declared network-capable set is imported from
+`tests/test_demo1a_platform_evidence_provider.py` (one such list in this phase, not two), and that
+set includes `subprocess` -- correctly, because the platform seam reaches no subprocess at all.
+This module does reach it, through `hayes_verify.demo1a_git_reader` alone. Measured in this run:
+
+    tops: ['__future__', 'dataclasses', 'hashlib', 'hayes_verify', 'os', 'pathlib', 're',
+           'subprocess', 'typing']
+    intersection with the platform seam's set as declared: ['subprocess']
+    intersection with that set minus subprocess: []
+
+So an unmodified copy of the platform seam's assertion would have failed against this module. The
+control here therefore (1) asserts the closure is a subset of this module's own declared allowlist,
+which is the measured set above -- making that constant load-bearing rather than decorative; (2)
+asserts an empty intersection with the network-capable set **less `subprocess`**; and (3) asserts
+`subprocess` really is in the closure, so the carve-out cannot outlive the reason for it. The
+withheld channel is bounded separately, and more strongly, by
+`test_the_repository_provider_reaches_subprocess_only_through_the_four_verb_reader`, whose own leg
+`test_the_sanctioned_reader_proof_fires_when_the_reader_is_not_sanctioned` runs the identical call
+with an empty sanctioned set and requires it to raise naming the reader.
+
+**GREEN.** The full file, with the plugin loaded:
+
+    ./.venv/Scripts/python.exe -m pytest -q --tb=short -p tests.aa4_suite_netblock \
+        tests/test_demo1a_repository_evidence_provider.py
+
+    19 passed in 10.93s
+
+Together with the platform seam's own file, `32 passed in 11.90s`. The analyser-identity check
+printed `True`; `grep -c "from test_demo1a_platform_evidence_provider import"` printed `1`;
+`grep -c "assert_reach_only_sanctioned_subprocess_readers"` printed `3`; `ruff check` over both of
+this plan's files reported `All checks passed!`.

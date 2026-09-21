@@ -116,3 +116,57 @@ than relied on.
 **Standing rule this reinforces:** never run two pytest processes concurrently in this tree. The
 previously recorded consequence was mutual `tmp_path` deletion; this incident shows the same race
 can reach the repository's own refs.
+
+## 4. `parse_reflog_line` rejects valid git output (surfaced by item 3's incident)
+
+**Logged, not fixed** — it is a defect in `src/hayes_verify/demo1a_readonly_proof.py`, a Phase 20/21
+module outside Phase 24's `files_modified`. Fixing it needs its own plan, threat rows and tests.
+
+**Symptom.** After item 3's incident the full `tests/test_demo1a_*.py` glob reads
+**12 failed, 1044 passed, 151 errors** (measured by plan 24-05's executor, backgrounded and alone,
+1138.91s) against 24-04's baseline of 1188 passed / 0 failed. Every failure and error raises the
+same exception:
+
+    ReadOnlyProofRefusedError: REFLOG_LINE_MALFORMED: no tab separator: '<old> <new> <name> <email> <ts> -0400'
+
+Affected files all call `build_record`/`build_read_only_proof` against this repository's real
+`.git/logs/`: `test_demo1a_adoption_manifest.py`, `test_demo1a_capability_figures.py`,
+`test_demo1a_demo0_byte_unchanged.py`, `test_demo1a_readonly_proof.py`,
+`test_demo1a_reconciliation.py` and its two downstream files. Plan 24-05's own two files are
+unaffected and pass 29/29 in isolation.
+
+**THE REFLOG IS NOT CORRUPT. THE PARSER IS WRONG.** Established empirically by the orchestrator in
+an isolated scratch repository with `GIT_DIR`/`GIT_WORK_TREE`/`GIT_INDEX_FILE` unset, not inferred:
+git itself omits the tab separator entirely when a ref update carries no message. `git update-ref`
+without `-m` produces a line ending `... -0400\n` with no tab; the same command with
+`-m "<reason>"` produces the tab. Verified on git version 2.54.0.windows.1. Git's own
+`log_ref_write_fd` appends the tab only when the message is non-empty.
+
+`parse_reflog_line` (`demo1a_readonly_proof.py:234-236`) does
+`head, tab, message = line.partition("\t")` and raises `REFLOG_LINE_MALFORMED` whenever `tab` is
+falsy. A legitimately message-less reflog entry — which any `update-ref`, `symbolic-ref` or
+`fetch` without `-m` can write, by anyone, at any time — is therefore refused as malformed. This is
+latent in the module and has nothing to do with Phase 24; item 3's incident merely produced the
+first such entry in this repository's reflog.
+
+**Attribution, measured rather than assumed.** Four tab-less lines exist among 3616 reflog lines:
+`.git/logs/HEAD:1737` (timestamp 1789951242, written by the test helper during item 3's corruption)
+and `.git/logs/HEAD:1739`, `.git/logs/HEAD:1740`, `.git/logs/refs/heads/main:9` (all timestamp
+1789951772, written by the restore commands, which carried no `-m`).
+
+`read_reflog` parses lines in file order and raises on the first malformed one, so the line the
+tests actually choke on is `2dfb848bf0 -> c10105fd7f` — **`.git/logs/HEAD:1737`, the original
+corruption**. The three restore-written lines sit after it and are never reached. The restore
+therefore did **not** widen the blast radius: the suite went red the moment the corruption
+happened, and would read the same figures had the restore never run. Plan 24-05's hand-back
+attributed the bulk of the 151 errors to the restore commands; that attribution is incorrect and is
+corrected here against the measurement.
+
+**Recommended remedy for the follow-up:** treat a tab-less line as a valid entry with an empty
+message rather than as malformed, keeping every other refusal in the chain intact, and add a named
+test built from a real message-less `update-ref` in a throwaway repository — not from a hand-typed
+string — so the fixture cannot drift from what git actually writes.
+
+**Do NOT "repair" the reflog to make these tests pass.** These tests read the reflog as tamper
+evidence; editing `.git/logs/` to satisfy them would destroy the record of item 3 and is precisely
+the failure mode the module exists to detect. The reflog is correct as it stands.

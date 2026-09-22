@@ -482,6 +482,13 @@ _ROUTING_ALLOWLIST: Final[frozenset[str]] = frozenset(
         # Carries UNSUPPORTED as the candidate's `when_authority_absent` default (D23-14), a
         # profile field, not a run outcome.
         "demo1a_profile_conditions.py",
+        # Plan 25-02: carries UNSUPPORTED as `STOP_OUTCOME`, every profiled control's own declared
+        # `when_authority_absent` (D25-01, D25-05). It cannot import the Phase 23 gate because
+        # D25-04's import allowlist excludes it, and the gate holds capability this module must not
+        # reach. Earned by
+        # `test_the_stop_outcome_agrees_with_every_profiled_controls_declared_fallback` in
+        # `tests/test_demo1a_control_evaluators.py`, not by this comment.
+        "demo1a_control_evaluators.py",
     }
 )
 

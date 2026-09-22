@@ -1,0 +1,633 @@
+"""EVALUATE-02/03: `demo1a_control_evaluators`'s own test file (D25-01, D25-06, D25-07).
+
+The evaluator module under test is the phase's one genuinely new piece of domain logic: the
+evidence-quality judgement, and the frozen Phase 21 `control_result` it emits. Per D25-04's narrow
+import boundary (OQ1), this module imports `demo1a_contracts` freely -- the production module never
+can -- and proves by membership that the production module's pinned local constants agree with the
+contracts vocabulary.
+
+Reproduction (never an unbound interpreter, T-1-28):
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \\
+        tests/test_demo1a_control_evaluators.py
+"""
+
+from __future__ import annotations
+
+import ast
+from pathlib import Path
+from typing import Final
+
+import pytest
+import test_demo1a_profile_boundaries as boundaries
+from test_aa4_launcher_purity import FIRST_PARTY, _targets, import_closure
+from test_demo1a_control_collectors import (
+    PHASE_TWENTY_FIVE_FIRST_PARTY_ALLOWLIST,
+    _direct_first_party_imports,
+)
+from test_demo1a_evidence_acquisition import _approved_profile
+from test_demo1a_reconciliation import _PHASE_FIFTEEN_TOKENS
+
+from hayes_verify import demo1a_contracts as contracts
+from hayes_verify import demo1a_control_collectors as collectors
+from hayes_verify import demo1a_control_evaluators as evaluators
+from hayes_verify import demo1a_profile_approval_gate as gate
+
+REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
+
+_EVALUATOR_MODULE_NAME: Final[str] = f"{FIRST_PARTY}.demo1a_control_evaluators"
+_EVALUATOR_SOURCE_PATH: Final[Path] = (
+    REPO_ROOT / "src" / "hayes_verify" / "demo1a_control_evaluators.py"
+)
+
+# OQ1's narrow set, identical to the collectors' -- the single first-party import Phase 25's
+# evaluators module may hold.
+EVALUATOR_EXPECTED_FIRST_PARTY_IMPORTS: Final[frozenset[str]] = frozenset(
+    {"hayes_verify.demo1a_evidence_acquisition"}
+)
+
+EVALUATOR_ALLOWED_IMPORTS: Final[frozenset[str]] = frozenset(
+    {"__future__", "typing", "hayes_verify"}
+)
+
+_NETWORK_CAPABLE_MODULES: Final[frozenset[str]] = frozenset(
+    {
+        "socket",
+        "ssl",
+        "http",
+        "urllib",
+        "urllib3",
+        "requests",
+        "httpx",
+        "ftplib",
+        "smtplib",
+        "asyncio",
+        "subprocess",
+    }
+)
+
+# The evaluators must never import the collectors module or any provider -- they receive the
+# collectors' output as data (D25-04).
+_FORBIDDEN_MODULES: Final[frozenset[str]] = frozenset(
+    {
+        "hayes_verify.demo1a_control_collectors",
+        "hayes_verify.demo1a_repository_evidence_provider",
+        "hayes_verify.demo1a_platform_evidence_provider",
+        "hayes_verify.demo1a_target_resolution",
+        "hayes_verify.demo1a_profile_approval_gate",
+        "hayes_verify.demo1a_applicability_resolution",
+        "hayes_verify.demo1a_git_reader",
+    }
+)
+
+
+def _forbidden_imports(source: str, module_name: str = _EVALUATOR_MODULE_NAME) -> set[str]:
+    tree = ast.parse(source)
+    targets: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            targets.update(_targets(node, module_name))
+    return targets & _FORBIDDEN_MODULES
+
+
+def _assert_evaluator_import_set(path: Path, module_name: str) -> None:
+    """The three things the evaluator's import set must be true together, in
+    `test_demo1a_control_collectors._assert_collector_import_set`'s own shape."""
+    source = path.read_text(encoding="utf-8")
+    direct = _direct_first_party_imports(source, module_name)
+    assert direct == EVALUATOR_EXPECTED_FIRST_PARTY_IMPORTS, sorted(direct)
+    assert direct <= PHASE_TWENTY_FIVE_FIRST_PARTY_ALLOWLIST, sorted(
+        direct - PHASE_TWENTY_FIVE_FIRST_PARTY_ALLOWLIST
+    )
+    tops, dynamic = import_closure(path, module_name)
+    assert tops <= EVALUATOR_ALLOWED_IMPORTS, tops - EVALUATOR_ALLOWED_IMPORTS
+    assert not (tops & _NETWORK_CAPABLE_MODULES), tops & _NETWORK_CAPABLE_MODULES
+    assert dynamic == [], dynamic
+
+
+def test_the_evaluator_direct_first_party_imports_are_the_declared_seams() -> None:
+    """T-25-21/T-25-22: the evaluator's only direct first-party import is the acquisition seam."""
+    source = _EVALUATOR_SOURCE_PATH.read_text(encoding="utf-8")
+    direct = _direct_first_party_imports(source, _EVALUATOR_MODULE_NAME)
+    assert direct == EVALUATOR_EXPECTED_FIRST_PARTY_IMPORTS, sorted(direct)
+
+
+def test_the_evaluator_import_closure_is_the_measured_set() -> None:
+    """T-25-21: the transitive proof, over `import_closure` -- tops equal the allowed set by
+    equality, not containment, and the dynamic call sites are exactly empty (OQ1): no
+    filesystem-capable site is reachable from this module at all."""
+    tops, dynamic = import_closure(_EVALUATOR_SOURCE_PATH, _EVALUATOR_MODULE_NAME)
+    assert tops == EVALUATOR_ALLOWED_IMPORTS, tops
+    assert not (tops & _NETWORK_CAPABLE_MODULES), tops & _NETWORK_CAPABLE_MODULES
+    assert dynamic == [], dynamic
+
+
+def test_the_evaluator_import_set_check_fires_on_a_planted_stray_import(tmp_path: Path) -> None:
+    """Non-vacuity leg, and D25-04's RED-first requirement: a planted stray import of
+    `demo1a_git_reader`, appended to a copy of the real module source, is reported by the identical
+    `_assert_evaluator_import_set` computation.
+
+    The appended line is built from string fragments at call time, so this file's own source never
+    carries the planted import as a real one, and the planted copy lives only in `tmp_path`.
+    """
+    planted_target = "hayes_verify." + "demo1a_git_reader"
+    planted = tmp_path / "demo1a_control_evaluators.py"
+    planted.write_text(
+        _EVALUATOR_SOURCE_PATH.read_text(encoding="utf-8")
+        + "\n"
+        + "im" + "port " + planted_target + " as _p\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(AssertionError, match="demo1a_git_reader"):
+        _assert_evaluator_import_set(planted, "planted.demo1a_control_evaluators")
+
+
+def test_the_evaluators_do_not_import_the_collectors_or_any_provider() -> None:
+    """T-25-22: an AST scan of seven forbidden modules under any alias -- the evaluators receive
+    the collectors' output as data (D25-04)."""
+    source = _EVALUATOR_SOURCE_PATH.read_text(encoding="utf-8")
+    assert _forbidden_imports(source) == set()
+    assert len(_FORBIDDEN_MODULES) == 7
+
+
+def test_the_evaluators_do_not_import_the_contracts_module() -> None:
+    """T-25-21: an `ast` scan asserting no `Import`/`ImportFrom` node names `demo1a_contracts`
+    under any alias, and that the identifier appears in no attribute access or bare name either.
+    This states the narrow OQ1 rule directly: the vocabulary is agreed from the test side, never
+    reached from the production side."""
+    source = _EVALUATOR_SOURCE_PATH.read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                assert "demo1a_contracts" not in alias.name
+        elif isinstance(node, ast.ImportFrom):
+            assert "demo1a_contracts" not in (node.module or "")
+            for alias in node.names:
+                assert "demo1a_contracts" not in alias.name
+        elif isinstance(node, ast.Attribute):
+            assert node.attr != "demo1a_contracts"
+        elif isinstance(node, ast.Name):
+            assert node.id != "demo1a_contracts"
+
+
+def test_every_outcome_and_status_literal_is_a_member_of_the_contracts_vocabulary() -> None:
+    """T-25-21A: a table of (constant, must-be-in, must-not-be-in) rows -- one row today
+    (`STOP_OUTCOME`); plan 25-03 widens this same test to the run-status and resolved-outcome
+    constants it adds."""
+    rows: tuple[tuple[str, frozenset[str], frozenset[str]], ...] = (
+        (evaluators.STOP_OUTCOME, contracts.UNRESOLVED_OUTCOMES, contracts.RESOLVED_OUTCOMES),
+    )
+    for value, must_be_in, must_not_be_in in rows:
+        assert value in contracts.CONTROL_OUTCOMES
+        assert value in must_be_in
+        assert value not in must_not_be_in
+
+
+def test_the_stop_outcome_agrees_with_every_profiled_controls_declared_fallback() -> None:
+    """T-25-25: for each of the 21 approved-profile controls and every member of
+    `gate.AUTHORITY_ABSENT_REASONS`, `gate.outcome_when_authority_absent` equals `STOP_OUTCOME`;
+    for every member of `gate.AUTHORITY_PRESENT_REASONS` it is `None`. Also asserts, with `ast`,
+    that the set of non-docstring string constants in the module source that are members of
+    `contracts.CONTROL_OUTCOMES` equals `{STOP_OUTCOME}`. This is what earns the
+    `_ROUTING_ALLOWLIST` entry in `tests/test_demo1a_profile_boundaries.py`."""
+    profile = _approved_profile()
+    assert len(profile["controls"]) == 21
+    for control in profile["controls"]:
+        for reason in gate.AUTHORITY_ABSENT_REASONS:
+            assert gate.outcome_when_authority_absent(control, reason) == evaluators.STOP_OUTCOME
+        for reason in gate.AUTHORITY_PRESENT_REASONS:
+            assert gate.outcome_when_authority_absent(control, reason) is None
+
+    source = _EVALUATOR_SOURCE_PATH.read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    docstrings = boundaries._docstring_nodes(tree)
+    outcomes = set(contracts.CONTROL_OUTCOMES)
+    literal_outcomes = {
+        node.value
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Constant)
+        and isinstance(node.value, str)
+        and node.value in outcomes
+        and id(node) not in docstrings
+    }
+    assert literal_outcomes == {evaluators.STOP_OUTCOME}
+
+
+def _top_level_evaluator_function_names(path: Path) -> set[str]:
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    return {
+        node.name
+        for node in tree.body
+        if isinstance(node, ast.FunctionDef) and node.name.startswith("evaluator_ems_ctrl_")
+    }
+
+
+def test_every_profiled_evaluator_id_has_exactly_one_evaluator_function() -> None:
+    """T-25-06: the top-level `evaluator_ems_ctrl_*` functions equal the names derived from the
+    approved profile's `evaluator_id` values."""
+    profile = _approved_profile()
+    expected = {
+        evaluators._evaluator_function_name(control["evaluator_id"])
+        for control in profile["controls"]
+    }
+    assert None not in expected
+    found = _top_level_evaluator_function_names(_EVALUATOR_SOURCE_PATH)
+    assert found == expected
+    assert len(found) == 21
+
+
+# ---------------------------------------------------------------------------------------------
+# Fixture bundles (the collectors' own output shape)
+# ---------------------------------------------------------------------------------------------
+
+_CONTROL_ID: Final[str] = "EMS-CTRL-009"
+_COLLECTOR_ID: Final[str] = "hayes.collector.ems_ctrl_009"
+_EVALUATOR_ID: Final[str] = "hayes.evaluator.ems_ctrl_009"
+_EVIDENCE_CLASS: Final[str] = "EMS_REPOSITORY_EVIDENCE"
+_FIXED_RECORDED_AT_UTC: Final[str] = "2026-09-22T00:00:00Z"
+
+
+def _record(**overrides: object) -> dict:
+    record = {
+        "evidence_record_id": "EV-0001",
+        "evidence_source_class": _EVIDENCE_CLASS,
+        "source": "fixture:repository/synthetic",
+        "acquisition_method": "DEMO1A_SYNTHETIC_RECORDED_RESPONSE",
+        "recorded_at_utc": _FIXED_RECORDED_AT_UTC,
+        "content_sha256": "a" * 64,
+    }
+    record.update(overrides)
+    return record
+
+
+def _bundle(**overrides: object) -> dict:
+    """The collectors' own bundle shape (`demo1a_control_collectors._class_evidence_bundle`),
+    all-clear by default: two consistent, well-formed records of the declared class."""
+    bundle = {
+        "control_id": _CONTROL_ID,
+        "collector_id": _COLLECTOR_ID,
+        "evaluator_id": _EVALUATOR_ID,
+        "profile_entry": {"control_id": _CONTROL_ID, "control_version": "1.0.0"},
+        "evidence_source_class": _EVIDENCE_CLASS,
+        "acquisition_attempted": True,
+        "records": (_record(), _record(evidence_record_id="EV-0002")),
+        "missing_paths": (),
+        "acquisition_state": "ACQUIRED",
+        "acquisition_primary_reason": None,
+        "binding_problem": None,
+    }
+    bundle.update(overrides)
+    return bundle
+
+
+def test_an_all_clear_bundle_yields_the_undeclared_criterion_stop() -> None:
+    """T-25-34: a bundle carrying an in-scope class and `EVIDENCE_MINIMUM_RECORD_COUNT` mutually
+    consistent records yields outcome `STOP_OUTCOME` with condition codes exactly
+    `[EVALUATION_CRITERION_UNDECLARED]`."""
+    result = evaluators.evaluate_control_evidence(_bundle())
+    assert result["input_problem"] is None
+    control_result = result["control_result"]
+    assert control_result["outcome"] == evaluators.STOP_OUTCOME
+    assert control_result["rationale"]["condition_codes"] == [
+        evaluators.EVALUATION_CRITERION_UNDECLARED
+    ]
+
+
+def _all_evidence_fixtures() -> tuple[dict, ...]:
+    """Every fixture this module's own `_defective_`-prefixed evidence cases plus the all-clear
+    case produce, filtered to those that actually yield a `control_result` -- grows as later tasks
+    add cases."""
+    fixtures: list[dict] = [_bundle()]
+    namespace = globals()
+    for name in sorted(namespace):
+        if name.startswith("_defective_") and callable(namespace[name]):
+            fixtures.append(namespace[name]())
+    return tuple(fixtures)
+
+
+def test_every_evidence_result_validates_against_the_frozen_control_result_schema() -> None:
+    """T-25-23: over every fixture `_all_evidence_fixtures()` returns, each emitted
+    `control_result` validates against `$defs/control_result`, and each emitted
+    `unresolved_condition` validates against `$defs/condition`."""
+    for fixture in _all_evidence_fixtures():
+        result = evaluators.evaluate_control_evidence(fixture)
+        if result["control_result"] is None:
+            assert result["input_problem"] is not None
+            continue
+        errors = contracts.definition_errors(
+            contracts.ASSESSMENT_PACKAGE_SCHEMA_NAME, "control_result", result["control_result"]
+        )
+        assert errors == [], (fixture, errors)
+        condition_errors = contracts.definition_errors(
+            contracts.ASSESSMENT_PACKAGE_SCHEMA_NAME, "condition", result["unresolved_condition"]
+        )
+        assert condition_errors == [], (fixture, condition_errors)
+
+
+# ---------------------------------------------------------------------------------------------
+# Task 2 -- the four conditions and their precedence, five RED observations, the no-raise proof
+# ---------------------------------------------------------------------------------------------
+
+
+def _defective_evidence_missing() -> dict:
+    return _bundle(records=())
+
+
+def _defective_evidence_missing_path() -> dict:
+    return _bundle(missing_paths=("path/declared/but/absent.json",))
+
+
+def _defective_evidence_conflicting() -> dict:
+    return _bundle(
+        records=(
+            _record(
+                evidence_record_id="EV-0001",
+                source="fixture:repository/one",
+                content_sha256="a" * 64,
+            ),
+            _record(
+                evidence_record_id="EV-0002",
+                source="fixture:repository/one",
+                content_sha256="b" * 64,
+            ),
+        )
+    )
+
+
+def _defective_evidence_insufficient() -> dict:
+    return _bundle(records=(_record(),))
+
+
+def _defective_evidence_unsupported() -> dict:
+    return _bundle(
+        evidence_source_class="EMS_SERVICE_EVIDENCE", acquisition_attempted=False, records=()
+    )
+
+
+def _defective_precedence_unsupported_over_missing() -> dict:
+    """A bundle exhibiting both an out-of-scope class and zero records: `EVIDENCE_UNSUPPORTED`
+    must outrank `EVIDENCE_MISSING`."""
+    return _bundle(
+        evidence_source_class="EMS_ORGANIZATIONAL_EVIDENCE", acquisition_attempted=False, records=()
+    )
+
+
+def _defective_precedence_conflicting_over_insufficient() -> dict:
+    """A single record of the wrong class: below the minimum count (insufficient), but the class
+    mismatch must outrank it as conflicting."""
+    return _bundle(records=(_record(evidence_source_class="EMS_PLATFORM_EVIDENCE"),))
+
+
+def _defective_bundle_not_a_mapping() -> object:
+    return ["not", "a", "mapping"]
+
+
+def _defective_records_not_a_sequence() -> dict:
+    return _bundle(records={"not": "a sequence"})
+
+
+def _defective_record_id_unhashable() -> dict:
+    return _bundle(records=(_record(evidence_record_id=["unhashable"]),))
+
+
+def _defective_profile_entry_absent() -> dict:
+    return _bundle(profile_entry=None)
+
+
+def _defective_control_id_malformed() -> dict:
+    return _bundle(control_id="not-a-control-id")
+
+
+def test_zero_records_yield_evidence_missing() -> None:
+    result = evaluators.evaluate_control_evidence(_defective_evidence_missing())
+    assert result["control_result"]["rationale"]["condition_codes"] == [evaluators.EVIDENCE_MISSING]
+
+
+def test_a_declared_path_absent_yields_evidence_missing_with_the_path_in_detail() -> None:
+    bundle = _defective_evidence_missing_path()
+    result = evaluators.evaluate_control_evidence(bundle)
+    assert result["control_result"]["rationale"]["condition_codes"] == [evaluators.EVIDENCE_MISSING]
+    assert bundle["missing_paths"][0] in result["unresolved_condition"]["detail"]
+
+
+def test_disagreeing_records_yield_evidence_conflicting() -> None:
+    result = evaluators.evaluate_control_evidence(_defective_evidence_conflicting())
+    assert result["control_result"]["rationale"]["condition_codes"] == [
+        evaluators.EVIDENCE_CONFLICTING
+    ]
+
+
+def test_records_below_the_minimum_yield_evidence_insufficient() -> None:
+    result = evaluators.evaluate_control_evidence(_defective_evidence_insufficient())
+    assert result["control_result"]["rationale"]["condition_codes"] == [
+        evaluators.EVIDENCE_INSUFFICIENT
+    ]
+
+
+def test_a_class_without_a_provider_yields_evidence_unsupported() -> None:
+    result = evaluators.evaluate_control_evidence(_defective_evidence_unsupported())
+    assert result["control_result"]["rationale"]["condition_codes"] == [
+        evaluators.EVIDENCE_UNSUPPORTED
+    ]
+
+
+def test_unsupported_outranks_missing() -> None:
+    result = evaluators.evaluate_control_evidence(_defective_precedence_unsupported_over_missing())
+    assert result["control_result"]["rationale"]["condition_codes"] == [
+        evaluators.EVIDENCE_UNSUPPORTED
+    ]
+
+
+def test_conflicting_outranks_insufficient() -> None:
+    fixture = _defective_precedence_conflicting_over_insufficient()
+    result = evaluators.evaluate_control_evidence(fixture)
+    assert result["control_result"]["rationale"]["condition_codes"] == [
+        evaluators.EVIDENCE_CONFLICTING
+    ]
+
+
+def test_the_evidence_quality_codes_are_declared_in_ruled_precedence() -> None:
+    """D25-01: the declared order is the enforced order, derived rather than restated."""
+    assert evaluators.EVIDENCE_QUALITY_CODES == (
+        evaluators.EVIDENCE_UNSUPPORTED,
+        evaluators.EVIDENCE_MISSING,
+        evaluators.EVIDENCE_CONFLICTING,
+        evaluators.EVIDENCE_INSUFFICIENT,
+    )
+    assert evaluators.EVIDENCE_QUALITY_CODES == tuple(
+        code for code, _predicate in evaluators._EVIDENCE_QUALITY_CHECKS
+    )
+
+
+def test_the_insufficient_minimum_is_pinned_and_bounded() -> None:
+    """OQ2's both-sides requirement: the minimum is `2`; one record is insufficient; two
+    consistent records are neither insufficient nor missing; zero records is missing, never
+    insufficient."""
+    assert evaluators.EVIDENCE_MINIMUM_RECORD_COUNT == 2
+
+    one = evaluators.evaluate_control_evidence(_bundle(records=(_record(),)))
+    one_codes = one["control_result"]["rationale"]["condition_codes"]
+    assert one_codes == [evaluators.EVIDENCE_INSUFFICIENT]
+
+    two = evaluators.evaluate_control_evidence(_bundle())
+    two_codes = two["control_result"]["rationale"]["condition_codes"]
+    assert evaluators.EVIDENCE_INSUFFICIENT not in two_codes
+    assert two_codes == [evaluators.EVALUATION_CRITERION_UNDECLARED]
+
+    zero = evaluators.evaluate_control_evidence(_bundle(records=()))
+    zero_codes = zero["control_result"]["rationale"]["condition_codes"]
+    assert zero_codes == [evaluators.EVIDENCE_MISSING]
+    assert evaluators.EVIDENCE_INSUFFICIENT not in zero_codes
+
+
+def test_every_evidence_quality_check_is_load_bearing(monkeypatch: pytest.MonkeyPatch) -> None:
+    """For each of the four predicates in turn, monkeypatch the module global to a callable
+    returning `False` and assert that its own fixture no longer produces its code. Because the
+    chain resolves predicates through `globals()`, the rebinding is observed."""
+    cases: tuple[tuple[str, str, object], ...] = (
+        (
+            "_unsupported_evidence",
+            evaluators.EVIDENCE_UNSUPPORTED,
+            _defective_evidence_unsupported(),
+        ),
+        ("_missing_evidence", evaluators.EVIDENCE_MISSING, _defective_evidence_missing()),
+        (
+            "_conflicting_evidence",
+            evaluators.EVIDENCE_CONFLICTING,
+            _defective_evidence_conflicting(),
+        ),
+        (
+            "_insufficient_evidence",
+            evaluators.EVIDENCE_INSUFFICIENT,
+            _defective_evidence_insufficient(),
+        ),
+    )
+    for predicate_name, code, fixture in cases:
+        monkeypatch.setattr(evaluators, predicate_name, lambda _bundle: False)
+        result = evaluators.evaluate_control_evidence(fixture)
+        assert code not in result["control_result"]["rationale"]["condition_codes"]
+        monkeypatch.undo()
+
+
+_PINNED_DEFECTIVE_CASE_COUNT: Final[int] = 12
+
+
+def test_no_governed_outcome_raises_uncaught() -> None:
+    """D25-06's named check: discovers every module-level `_defective_`-prefixed callable in this
+    test module by name prefix, asserts the count equals a pinned literal so a deleted case is
+    noticed, drives each through `evaluate_control_evidence`, and asserts each returns a mapping
+    carrying the three declared keys and never raises. Also asserts that no `_defective_` name
+    appears in the evaluators module source and that no name in `CONTROL_BINDINGS` resolves to
+    one."""
+    namespace = globals()
+    defective_names = sorted(
+        name for name in namespace if name.startswith("_defective_") and callable(namespace[name])
+    )
+    assert len(defective_names) == _PINNED_DEFECTIVE_CASE_COUNT, defective_names
+
+    for name in defective_names:
+        fixture = namespace[name]()
+        result = evaluators.evaluate_control_evidence(fixture)
+        assert isinstance(result, dict)
+        assert set(result) == {"control_result", "unresolved_condition", "input_problem"}
+
+    evaluator_source = _EVALUATOR_SOURCE_PATH.read_text(encoding="utf-8")
+    assert "_defective_" not in evaluator_source
+
+    for _control_id, _collector_id, evaluator_id in collectors.CONTROL_BINDINGS:
+        function_name = evaluators._evaluator_function_name(evaluator_id)
+        assert function_name is not None
+        assert not function_name.startswith("_defective_")
+
+
+# ---------------------------------------------------------------------------------------------
+# Task 3 -- the capability-to-test table, the rationale proof, the plan's full-suite gates
+# ---------------------------------------------------------------------------------------------
+
+_PINNED_CAPABILITY_GATE_COUNT: Final[int] = 9
+
+_NAMED_ENFORCING_CHECKS: Final[tuple[str, ...]] = (
+    "test_no_governed_outcome_raises_uncaught",
+    "test_the_evaluator_import_closure_is_the_measured_set",
+    "test_every_evidence_quality_check_is_load_bearing",
+)
+_STATED_NO_PASS_SENTENCE: Final[str] = "does not emit `PASS` or `FAIL`"
+_STATED_MINIMUM_RATIONALE_SUBSTRING: Final[str] = "evaluator-owned policy, not an EMS declaration"
+
+
+def _top_level_function_names(path: Path) -> set[str]:
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    return {node.name for node in tree.body if isinstance(node, ast.FunctionDef)}
+
+
+def test_every_declared_capability_control_names_a_gate_that_exists() -> None:
+    """T-25-26: every second element of a `CAPABILITY_CONTROL_GATES` pair is a top-level function
+    in this test module, found with `ast`; every first element is a real name in the evaluators
+    module. The pair count is pinned so a silently dropped pair is visible."""
+    assert len(evaluators.CAPABILITY_CONTROL_GATES) == _PINNED_CAPABILITY_GATE_COUNT
+    defined_here = _top_level_function_names(Path(__file__).resolve())
+    for control_name, gate_name in evaluators.CAPABILITY_CONTROL_GATES:
+        assert hasattr(evaluators, control_name), control_name
+        assert gate_name in defined_here, gate_name
+
+
+def test_the_summary_is_built_only_from_the_results_own_fields() -> None:
+    """T-25-24: over every fixture, the emitted `rationale.summary` equals the module's own
+    `_summary_of` recomputed from the result's other fields; every condition code in the result
+    appears in the summary; and no member of `EVIDENCE_QUALITY_CODES` absent from
+    `condition_codes` appears in the summary text."""
+    for fixture in _all_evidence_fixtures():
+        result = evaluators.evaluate_control_evidence(fixture)
+        control_result = result["control_result"]
+        if control_result is None:
+            continue
+        recomputed = evaluators._summary_of(control_result)
+        assert control_result["rationale"]["summary"] == recomputed
+        codes = control_result["rationale"]["condition_codes"]
+        for code in codes:
+            assert code in control_result["rationale"]["summary"]
+        for code in evaluators.EVIDENCE_QUALITY_CODES:
+            if code not in codes:
+                assert code not in control_result["rationale"]["summary"]
+
+
+def test_the_evaluator_module_docstring_names_its_enforcing_checks() -> None:
+    """T-25-26: the docstring carries the three named enforcing checks, each a real top-level
+    function here, plus OQ2's minimum rationale sentence and the sentence recording that no PASS
+    is emitted."""
+    doc = evaluators.__doc__
+    assert doc is not None
+    defined = _top_level_function_names(Path(__file__).resolve())
+    for name in _NAMED_ENFORCING_CHECKS:
+        assert name in doc, f"the module docstring no longer names {name}"
+        assert name in defined, (
+            f"the module docstring names {name}, which this file does not define"
+        )
+    assert _STATED_MINIMUM_RATIONALE_SUBSTRING in doc
+    assert _STATED_NO_PASS_SENTENCE in doc
+
+
+def test_no_phase_twenty_five_evaluator_file_carries_a_phase_fifteen_signature_token() -> None:
+    """T-25-28 (D24-01): neither this test module's source, the evaluators module's source, nor
+    any key of an emitted `control_result` or condition entry contains any of the five banned
+    discovery tokens."""
+    assert len(_PHASE_FIFTEEN_TOKENS) == 5
+
+    this_source = Path(__file__).resolve().read_text(encoding="utf-8")
+    evaluator_source = _EVALUATOR_SOURCE_PATH.read_text(encoding="utf-8")
+
+    keys: set[str] = set()
+    for fixture in _all_evidence_fixtures():
+        result = evaluators.evaluate_control_evidence(fixture)
+        keys.update(result.keys())
+        if result["control_result"] is not None:
+            keys.update(result["control_result"].keys())
+        if result["unresolved_condition"] is not None:
+            keys.update(result["unresolved_condition"].keys())
+
+    for token in _PHASE_FIFTEEN_TOKENS:
+        assert token not in this_source, (token, "this test module's source")
+        assert token not in evaluator_source, (token, "the evaluators module's source")
+        offending_keys = sorted(key for key in keys if token in key)
+        assert offending_keys == [], (token, offending_keys)

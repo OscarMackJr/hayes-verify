@@ -1,0 +1,42 @@
+# Phase 25 deferred items (out-of-scope discoveries)
+
+Recorded by the 25-01 executor per the SCOPE BOUNDARY rule: pre-existing failures in files this
+plan did not touch are logged here, not fixed here.
+
+## DI-25-01: two `demo_0_external_target_criteria.json` byte-unchanged failures
+
+`tests/test_demo1a_demo0_byte_unchanged.py::test_every_demo0_artifact_is_byte_unchanged_against_v3_0_and_its_literal_blob[generated/demo/demo_0_external_target_criteria.json]`
+and its sibling
+`::test_the_python_blob_id_agrees_with_git_hash_object_on_every_demo0_artifact[generated/demo/demo_0_external_target_criteria.json]`
+fail on the full `tests/test_demo1a_*.py` glob run made during 25-01 Task 3.
+
+`generated/demo/demo_0_external_target_criteria.json` was last committed at `020ee79804`
+("feat(17-04): quote section 11 criteria, exclude four roadmap names, BLOCKED class"), 2026-09-12
+-- Phase 17, weeks before Phase 25 began. `git status --porcelain -- generated/demo/demo_0_external_target_criteria.json`
+reports no local modification. Nothing in 25-01 reads, writes, or cites this file. Not fixed here;
+recorded as observed, pre-existing drift for whoever next reconciles the v3.0 byte-identity
+baseline.
+
+## DI-25-02: one `dependency_supply_chain_batch_registry.json` untracked-row hash mismatch
+
+`tests/test_demo1a_reconciliation.py::test_the_presence_class_rule_agrees_with_git_hash_object_on_every_untracked_row`
+fails on the row for `generated/wave2d/evaluator-expansion/dependency_supply_chain_batch_registry.json`,
+expecting `UNTRACKED_DIFF` where the fixture's recorded `presence_class` reads `UNTRACKED_SAME`.
+
+This file is unrelated Wave 2D work, tracked as dirty in this worktree since before this session
+began (`git status` at session start: `M generated/wave2d/evaluator-expansion/dependency_supply_chain_batch_registry.json`).
+Its content has moved since whatever `origin_blob` a fixture recorded it against. Nothing in 25-01
+reads, writes, or cites this file, and CLAUDE.md's protected-worktree rule forbids touching
+unrelated Wave 2D paths in this milestone. Not fixed here.
+
+## Net effect on the DEMO-1A glob's pre-registered figure
+
+25-CONTEXT.md pre-registers the post-25-01 `tests/test_demo1a_*.py` glob at **1301 passed**. The
+glob genuinely collects 1301 tests (confirmed by `--collect-only`). A real, in-scope failure was
+found and fixed in the same run (see 25-01-SUMMARY.md's Deviations section:
+`PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS` widened from 13 to 15 members). After that fix,
+the two clusters above (DI-25-01, DI-25-02) are the only remaining failures, and neither is caused
+by, nor fixable from within, this plan's file set. The glob's honestly reported result is
+**3 failed, 1298 passed**, not the pre-registered 1301 passed. This is disclosed rather than the
+pin being adjusted to fit, per this plan's own instruction: "If either run disagrees, stop and
+report the runner's own summary line. Do not adjust a pin to fit."

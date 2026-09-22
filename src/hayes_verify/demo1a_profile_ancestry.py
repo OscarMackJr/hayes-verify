@@ -194,7 +194,8 @@ _require_cardinality(
 # `src/hayes_verify/*.py` file is itself a grep-discoverable match against
 # `demo0_component_discovery`'s own search commands, measured and fixed in this same task).
 # Phases 25, 26 and 27 each add their own measured paths here in turn. Plan 25-01 added the two
-# collectors-plan paths below (EVALUATE-01): the module and its own test file.
+# collectors-plan paths below (EVALUATE-01): the module and its own test file. Plan 25-02 added the
+# two evaluators-plan paths (EVALUATE-02/03): the module and its own test file.
 PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS: Final[frozenset[str]] = frozenset(
     {
         "src/hayes_verify/demo1a_target_resolution.py",
@@ -212,12 +213,14 @@ PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS: Final[frozenset[str]] = frozen
         "tests/fixtures/demo1a/platform/platform_response_ems_ctrl_042.json",
         "src/hayes_verify/demo1a_control_collectors.py",
         "tests/test_demo1a_control_collectors.py",
+        "src/hayes_verify/demo1a_control_evaluators.py",
+        "tests/test_demo1a_control_evaluators.py",
     }
 )
 _require_cardinality(
     "PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS",
     PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS,
-    15,
+    17,
 )
 
 # Every declared capability control paired with the named test that enforces it

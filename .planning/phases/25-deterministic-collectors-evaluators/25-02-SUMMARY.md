@@ -306,3 +306,12 @@ orthogonal to Phase 25's own work.
 ---
 *Phase: 25-deterministic-collectors-evaluators*
 *Completed: 2026-09-22*
+
+## Self-Check: PASSED
+
+All 8 files cited above verified present on disk (`src/hayes_verify/demo1a_control_evaluators.py`,
+`tests/test_demo1a_control_evaluators.py`, `25-RED-OBSERVATIONS.md`, this SUMMARY,
+`src/hayes_verify/demo1a_profile_ancestry.py`, `tests/test_demo1a_profile_ancestry.py`,
+`tests/test_demo1a_phase_governance.py`, `tests/test_demo1a_profile_boundaries.py`). All 5 cited
+commit hashes verified present in `git log --oneline --all`
+(`b1707534dc`, `16f2dfb77b`, `ba2c3a90da`, `36bf6f779e`, and this SUMMARY's own commit `1ad3c1a0cb`).

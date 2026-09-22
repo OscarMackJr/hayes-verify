@@ -5,7 +5,7 @@
 .DESCRIPTION
   Verifies refs, running processes, tree baselines, the approved profile, and the
   fast test suites, one pytest at a time, and writes every measured figure to
-  .scratch/preregistered-<date>.md. Exits 1 on the first group with a failure.
+  <scratch>/preregistered-<date>.md. Exits 1 on the first group with a failure.
 
   Save as scripts/preflight.ps1 and run from the repository root:
 
@@ -44,6 +44,9 @@ $Expected = @{
 }
 
 $Python  = './.venv/Scripts/python.exe'
+# Scratch lives OUTSIDE the repository: an in-tree .scratch/ needs a .gitignore change, and
+# .gitignore is a DEMO-0 population path whose blob hash is pinned by the reconciliation tests.
+$Scratch = if ($env:HAYES_SCRATCH) { $env:HAYES_SCRATCH } else { 'C:/temp/standars/.hayes-scratch' }
 $Results = New-Object System.Collections.Generic.List[object]
 $Failed  = $false
 
@@ -90,7 +93,7 @@ function Get-Count {
 
 function Write-Report {
     $date = Get-Date -Format 'yyyy-MM-dd'
-    $dir  = '.scratch'
+    $dir  = $Scratch
     if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir | Out-Null }
     $path = Join-Path $dir "preregistered-$date.md"
     $lines = @(
@@ -108,9 +111,6 @@ function Write-Report {
     }
     $lines -join "`n" | Set-Content -Path $path -Encoding UTF8
     Write-Host "`nFigures written to $path" -ForegroundColor Cyan
-    if (-not (Select-String -Path .gitignore -Pattern '^\.scratch/?$' -Quiet -ErrorAction SilentlyContinue)) {
-        Write-Host "WARNING: .scratch/ is not in .gitignore. Ask the developer to add it; an untracked scratch dir raises the porcelain count." -ForegroundColor Yellow
-    }
 }
 
 # ---------------------------------------------------------------------------
@@ -194,11 +194,11 @@ if (-not $SkipTests) {
 if ($RunGlob -and -not $SkipTests) {
     Write-Host "`n== 0.6 DEMO-1A glob (background, 8-30 min) ==" -ForegroundColor Cyan
     if ((Get-PythonProcessCount) -gt 0) { throw "Refusing to start the glob: a python process is running." }
-    if (-not (Test-Path .scratch)) { New-Item -ItemType Directory -Path .scratch | Out-Null }
-    $log = '.scratch/demo1a-glob.log'
+    if (-not (Test-Path $Scratch)) { New-Item -ItemType Directory -Path $Scratch | Out-Null }
+    $log = "$Scratch/demo1a-glob.log"
     $p = Start-Process -NoNewWindow -PassThru -FilePath $Python `
-        -ArgumentList '-m','pytest','-q','-p','tests.aa4_suite_netblock','tests/test_demo1a_*.py' `
-        -RedirectStandardOutput $log -RedirectStandardError '.scratch/demo1a-glob.err'
+        -ArgumentList (@('-m','pytest','-q','-p','tests.aa4_suite_netblock') + ((Resolve-Path 'tests/test_demo1a_*.py').Path -replace '\\','/')) `
+        -RedirectStandardOutput $log -RedirectStandardError "$Scratch/demo1a-glob.err"
     Write-Host "  started pid $($p.Id); waiting. Do not start any other pytest." -ForegroundColor Yellow
     $p.WaitForExit()
     $s = (Get-Content $log | Where-Object { $_ -match '\d+ (passed|failed|error)' } | Select-Object -Last 1)

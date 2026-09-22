@@ -78,7 +78,7 @@ Phase 21 ancestry module and, since Phase 24, `hayes_verify.demo1a_git_reader` d
 four verbs `declared_path_artifact_commits` needs. It never imports `subprocess` and never shells
 out on its own.
 
-**The cardinality pins are raises, not asserts (IN-06).** The 4, 15, 71 and 13 pins below go
+**The cardinality pins are raises, not asserts (IN-06).** The 4, 15, 71 and 15 pins below go
 through `_require_cardinality`, which raises `PathSetCardinalityError`. An `assert` statement is
 stripped under an optimised interpreter, and these pins are load-bearing: the Phase 20-23 union
 is exactly the set `is_phase_twenty_four_to_twenty_seven_path` subtracts, so a silently short
@@ -193,7 +193,8 @@ _require_cardinality(
 # deliberately not quoted verbatim here -- quoting it as literal text in a tracked
 # `src/hayes_verify/*.py` file is itself a grep-discoverable match against
 # `demo0_component_discovery`'s own search commands, measured and fixed in this same task).
-# Phases 25, 26 and 27 each add their own measured paths here in turn.
+# Phases 25, 26 and 27 each add their own measured paths here in turn. Plan 25-01 added the two
+# collectors-plan paths below (EVALUATE-01): the module and its own test file.
 PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS: Final[frozenset[str]] = frozenset(
     {
         "src/hayes_verify/demo1a_target_resolution.py",
@@ -209,12 +210,14 @@ PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS: Final[frozenset[str]] = frozen
         "tests/fixtures/demo1a/target_repositories/fixture_target_repositories.json",
         "tests/fixtures/demo1a/platform/platform_response_ems_ctrl_022.json",
         "tests/fixtures/demo1a/platform/platform_response_ems_ctrl_042.json",
+        "src/hayes_verify/demo1a_control_collectors.py",
+        "tests/test_demo1a_control_collectors.py",
     }
 )
 _require_cardinality(
     "PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS",
     PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS,
-    13,
+    15,
 )
 
 # Every declared capability control paired with the named test that enforces it

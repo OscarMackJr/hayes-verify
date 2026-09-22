@@ -1343,7 +1343,25 @@ evidence source consumed)
      and a named check proves none raises uncaught.
   3. Every per-control result carries machine-readable rationale citing the evidence-record IDs and
      eligibility conditions behind it.
-**Plans**: TBD
+**Plans**: 3 plans (25-01..25-03), waves 1-3 sequential -- each plan edits the module or test files the previous one created. D25-03 requires the module-count pin to be widened twice, 15 to 16 in 25-01 and 16 to 17 in 25-02, each with the RED at the old count observed and recorded first.
+
+Plans:
+**Wave 1**
+
+- [ ] 25-01-PLAN.md -- The collectors module, the profile-derived binding table, D25-04's import boundary, and the pin at 16 (wave 1)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 25-02-PLAN.md -- The evaluators module: the four evidence-quality condition codes in ruled precedence, the RED-first defective cases, the frozen control_result builder, and the pin at 17 (wave 2)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 25-03-PLAN.md -- D25-05's applicability gate and composed DEMO-1A run, and D25-07's byte-identical determinism check with its unsorted-order RED leg (wave 3)
+
+Cross-cutting constraints:
+- Evidence reaches the collectors only through `acquire_repository_evidence`; neither new module imports `demo1a_contracts` (orchestrator decision OQ1, not a developer ruling), so both closures stay `{__future__, typing, hayes_verify}` with no dynamic call site.
+- Every governed stop is a returned result object, never a raised exception; `test_no_governed_outcome_raises_uncaught` drives all 16 `_defective_` cases through the public entry.
+- At least five RED observations are recorded verbatim in 25-RED-OBSERVATIONS.md before the code that turns them green (D25-06).
 
 ### Phase 26: Assessment Package & Orchestration Entry Point
 **Goal**: A schema-valid assessment package is sealed atomically under a confined root, with the

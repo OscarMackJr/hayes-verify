@@ -1,8 +1,8 @@
 ---
 phase: 25
 slug: deterministic-collectors-evaluators
-status: draft
-nyquist_compliant: false
+status: approved
+nyquist_compliant: true
 wave_0_complete: false
 created: 2026-09-22
 ---
@@ -45,13 +45,13 @@ Requirement-level map; the planner binds each row to task IDs in the PLAN files.
 
 | Requirement / Decision | Behavior | Test Type | Automated Command | File Exists | Status |
 |------------------------|----------|-----------|-------------------|-------------|--------|
-| EVALUATE-01 / D25-04 | Evidence only through the seam; import set allowlisted, RED on a planted stray import | import-closure | `pytest tests/test_demo1a_control_collectors.py -k import` | ❌ W0 | ⬜ pending |
-| EVALUATE-01 / D25-02 | Binding table equals the approved profile; unknown `control_id` is a governed stop | unit | `pytest tests/test_demo1a_control_collectors.py -k binding` | ❌ W0 | ⬜ pending |
-| EVALUATE-02 / D25-01 | MISSING / UNSUPPORTED / CONFLICTING / INSUFFICIENT each produce their own condition code; precedence fixture | unit | `pytest tests/test_demo1a_control_evaluators.py -k "missing or unsupported or conflicting or insufficient or precedence"` | ❌ W0 | ⬜ pending |
-| EVALUATE-02 / D25-06 | `test_no_governed_outcome_raises_uncaught` over every `_defective_` case; ≥5 RED observations recorded | unit + record | `pytest tests/test_demo1a_control_evaluators.py -k no_governed_outcome_raises_uncaught` | ❌ W0 | ⬜ pending |
-| EVALUATE-03 / D25-07 | Results validate against the frozen `control_result` schema; citations + condition codes present; byte-identical canonical JSON over two runs (unsorted RED leg) | unit + schema | `pytest tests/test_demo1a_control_evaluators.py -k "shape or rationale or determinism"` | ❌ W0 | ⬜ pending |
-| D25-05 | 21 controls, 21 stops, 0 resolved, 0 evaluators invoked, `NO_CONTROL_RESOLVED` | integration | end-to-end test named in the plan | ❌ W0 | ⬜ pending |
-| D25-03 | Module-count pin 15→16→17, each RED-first | governance | `pytest tests/test_demo1a_phase_governance.py -k test_every_shipped_demo1a_module_is_reached_by_the_scanner` | ✅ | ⬜ pending |
+| EVALUATE-01 / D25-04 | Evidence only through the seam; import set allowlisted, RED on a planted stray import | import-closure | `pytest tests/test_demo1a_control_collectors.py -k import` | planned | ⬜ pending |
+| EVALUATE-01 / D25-02 | Binding table equals the approved profile; unknown `control_id` is a governed stop | unit | `pytest tests/test_demo1a_control_collectors.py -k binding` | planned | ⬜ pending |
+| EVALUATE-02 / D25-01 | MISSING / UNSUPPORTED / CONFLICTING / INSUFFICIENT each produce their own condition code; precedence fixture | unit | `pytest tests/test_demo1a_control_evaluators.py -k "missing or unsupported or conflicting or insufficient or precedence"` | planned | ⬜ pending |
+| EVALUATE-02 / D25-06 | `test_no_governed_outcome_raises_uncaught` over every `_defective_` case; ≥5 RED observations recorded | unit + record | `pytest tests/test_demo1a_control_evaluators.py -k no_governed_outcome_raises_uncaught` | planned | ⬜ pending |
+| EVALUATE-03 / D25-07 | Results validate against the frozen `control_result` schema; citations + condition codes present; byte-identical canonical JSON over two runs (unsorted RED leg) | unit + schema | `pytest tests/test_demo1a_control_evaluators.py -k "shape or rationale or determinism"` | planned | ⬜ pending |
+| D25-05 | 21 controls, 21 stops, 0 resolved, 0 evaluators invoked, `NO_CONTROL_RESOLVED` | integration | end-to-end test named in the plan | planned | ⬜ pending |
+| D25-03 | Module-count pin 15→16→17, each RED-first | governance | `pytest tests/test_demo1a_phase_governance.py -k test_every_shipped_demo1a_module_is_reached_by_the_scanner` | ✅ exists | ⬜ pending |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
@@ -76,11 +76,19 @@ committed `_defective_` cases that the tests re-run.
 
 ## Validation Sign-Off
 
-- [ ] All tasks have `<automated>` verify or Wave 0 dependencies
-- [ ] Sampling continuity: no 3 consecutive tasks without automated verify
-- [ ] Wave 0 covers all MISSING references
-- [ ] No watch-mode flags
-- [ ] Feedback latency < 60s
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [x] All tasks have `<automated>` verify or Wave 0 dependencies
+- [x] Sampling continuity: no 3 consecutive tasks without automated verify
+- [x] Wave 0 covers all MISSING references
+- [x] No watch-mode flags
+- [x] Feedback latency < 60s
+- [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** approved 2026-09-22 (orchestrator, after plan-checker iteration 2: every task in 25-01/25-02/25-03 carries an `<automated>` verify, no watch-mode flag, and no unresolved Wave 0 reference)
+
+---
+
+## Pre-registered figures (chained from the plans' own file-scoped counts)
+
+DEMO-1A glob 1287 → 1301 (25-01) → 1326 (25-02) → 1340 (25-03). DEMO-0 regression 1133 throughout.
+`demo1a_*.py` modules/pin 15 → 16 → 17. `_defective_` cases 12 → 16. RED ledger sections 2 → 10 → 12.
+Hayes porcelain 265; EMS porcelain 116 at `62a8955d`; line-length arrivals 3.

@@ -753,3 +753,29 @@ it actually wrote.
 milestone, so the core findings here are stable for the milestone's remaining life (phases 25-27).
 Re-verify the DEMO-0/DEMO-1A glob counts and the line-length carried-debt figures at the start of
 each new plan within this phase, since they drift with every commit.
+
+## Resolution of the Open Questions (orchestrator, 2026-09-22)
+
+All three open questions above were settled during planning. They are **orchestrator decisions
+under the developer's standing ruling of 2026-09-17**, not developer rulings, and the plans label
+them as such.
+
+1. **OQ1 — RESOLVED as this section recommends (narrow).** Neither
+   `demo1a_control_collectors.py` nor `demo1a_control_evaluators.py` imports `demo1a_contracts`.
+   Both closures are exactly `{__future__, typing, hayes_verify}` with no dynamic site. Vocabulary
+   tokens are named module constants, and drift is prevented by a membership test in the test
+   module (which imports `demo1a_contracts` freely). An earlier orchestrator resolution took the
+   wide-import path; it was reversed before execution because D25-04's ruling text is narrow and
+   the wide closure made a filesystem-capable site transitively reachable from the pure layer.
+2. **OQ2 — RESOLVED.** `EVIDENCE_MINIMUM_RECORD_COUNT = 2`, a named module constant. At 1 the
+   INSUFFICIENT branch would be unreachable and indistinguishable from MISSING, which D25-01
+   forbids. Pinned by `test_the_insufficient_minimum_is_pinned_and_bounded`, which proves both
+   sides of the boundary and that zero records give MISSING.
+3. **OQ3 — RESOLVED as recommended.** `applicability_rule_citations` is populated only for a
+   D25-05 applicability stop and stays empty for an evidence-quality result;
+   `test_applicability_rule_citations_are_carried_only_for_applicability_stops` asserts both.
+
+A fourth decision was taken at plan time and is recorded here for the same reason: **no PASS or
+FAIL outcome is ever emitted.** No approved artifact declares a per-control pass criterion, so a
+bundle clearing all four evidence-quality conditions stops under its own condition code rather
+than claiming a result nothing supports. It carries an `accept` row in plan 25-02's threat model.

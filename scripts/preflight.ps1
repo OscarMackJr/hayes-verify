@@ -197,7 +197,7 @@ if ($RunGlob -and -not $SkipTests) {
     if (-not (Test-Path .scratch)) { New-Item -ItemType Directory -Path .scratch | Out-Null }
     $log = '.scratch/demo1a-glob.log'
     $p = Start-Process -NoNewWindow -PassThru -FilePath $Python `
-        -ArgumentList (@('-m','pytest','-q','-p','tests.aa4_suite_netblock') + ((Resolve-Path 'tests/test_demo1a_*.py').Path -replace '\\','/')) `' `
+        -ArgumentList '-m','pytest','-q','-p','tests.aa4_suite_netblock','tests/test_demo1a_*.py' `
         -RedirectStandardOutput $log -RedirectStandardError '.scratch/demo1a-glob.err'
     Write-Host "  started pid $($p.Id); waiting. Do not start any other pytest." -ForegroundColor Yellow
     $p.WaitForExit()

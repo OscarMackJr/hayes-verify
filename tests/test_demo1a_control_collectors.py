@@ -24,6 +24,14 @@ from test_aa4_launcher_purity import (
     _targets,
     import_closure,
 )
+from test_demo1a_evidence_acquisition import (
+    _approved_profile,
+    _raising_seam,
+    _real_seams,
+)
+
+from hayes_verify import demo1a_control_collectors as collectors
+from hayes_verify import demo1a_evidence_acquisition as acquisition
 
 REPO_ROOT: Final[Path] = Path(__file__).resolve().parents[1]
 
@@ -180,3 +188,133 @@ def test_the_purity_analyser_is_the_launcher_gates_analyser() -> None:
     must fail loudly here, rather than silently substituting an unproved analyser for the one
     Phase 1 proved non-vacuous against nine violator fixtures (T-1-19 / T-1-22's failure class)."""
     assert import_closure is test_aa4_launcher_purity.import_closure
+
+
+# ---------------------------------------------------------------------------------------------
+# Task 2 -- the binding table, the 21 collector functions, and the one-call assembly
+# ---------------------------------------------------------------------------------------------
+
+
+def _top_level_collector_function_names(path: Path) -> set[str]:
+    """Every top-level `collector_ems_ctrl_*` function `path` defines, found with `ast` rather
+    than by import."""
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    return {
+        node.name
+        for node in tree.body
+        if isinstance(node, ast.FunctionDef) and node.name.startswith("collector_ems_ctrl_")
+    }
+
+
+def test_the_binding_table_equals_the_approved_profile() -> None:
+    """T-25-04: `CONTROL_BINDINGS` is exactly the approved profile's 21 triples, sorted by
+    `control_id`, read through the Phase 23 gate rather than the document."""
+    profile = _approved_profile()
+    derived = tuple(
+        sorted(
+            (control["control_id"], control["collector_id"], control["evaluator_id"])
+            for control in profile["controls"]
+        )
+    )
+    assert collectors.CONTROL_BINDINGS == derived
+    assert len(collectors.CONTROL_BINDINGS) == 21
+
+
+def test_every_bound_collector_id_has_exactly_one_collector_function() -> None:
+    """T-25-04: the set of top-level `collector_ems_ctrl_*` functions equals the names derived
+    from the binding table -- one small function per control (D25-02)."""
+    expected = {
+        collectors._collector_function_name(collector_id)
+        for _control_id, collector_id, _evaluator_id in collectors.CONTROL_BINDINGS
+    }
+    assert None not in expected
+    found = _top_level_collector_function_names(_COLLECTOR_SOURCE_PATH)
+    assert found == expected
+    assert len(found) == 21
+
+
+def test_an_unknown_control_id_is_a_governed_stop_not_a_key_error() -> None:
+    """T-25-05: `control_binding` never raises, for any of six shapes including an unhashable
+    `list` and `dict`. Every one reports `COLLECTOR_BINDING_ABSENT`."""
+    for control_id in ("EMS-CTRL-999", "", None, 7, [], {}):
+        result = collectors.control_binding(control_id)
+        assert isinstance(result, dict)
+        assert result["binding_problem"] == collectors.COLLECTOR_BINDING_ABSENT
+
+
+def test_the_collectors_call_the_acquisition_seam_once_per_run(tmp_path: Path, monkeypatch) -> None:
+    """T-25-06: over `_real_seams(tmp_path)`, `assemble_control_evidence` calls
+    `acquire_repository_evidence` exactly once, and each of the four seams -- including the one the
+    collector wraps in a closure rather than passing straight through -- exactly once."""
+    seams = _real_seams(tmp_path)
+    counts: dict[str, int] = {name: 0 for name in seams}
+
+    def _counting(name: str, seam):
+        def _wrapped() -> dict:
+            counts[name] += 1
+            return seam()
+
+        return _wrapped
+
+    wrapped = {name: _counting(name, seam) for name, seam in seams.items()}
+
+    acquire_calls = {"n": 0}
+    real_acquire = acquisition.acquire_repository_evidence
+
+    def _counting_acquire(**kwargs):
+        acquire_calls["n"] += 1
+        return real_acquire(**kwargs)
+
+    monkeypatch.setattr(acquisition, "acquire_repository_evidence", _counting_acquire)
+
+    result = collectors.assemble_control_evidence(**wrapped)
+
+    assert acquire_calls["n"] == 1
+    assert counts == {name: 1 for name in seams}
+    assert len(result["control_evidence"]) == 21
+
+
+def test_every_profiled_control_receives_its_class_records(tmp_path: Path) -> None:
+    """T-25-08: every profiled control appears exactly once in `control_evidence`; two sibling
+    controls of the same evidence-source class (EMS-CTRL-009, EMS-CTRL-010) receive equal
+    `records` tuples (the class-level association, RESEARCH Pitfall 4); and the four literal
+    no-provider ids equal the set derived from the profile (D24-06)."""
+    result = collectors.assemble_control_evidence(**_real_seams(tmp_path))
+    bundles_by_control = {bundle["control_id"]: bundle for bundle in result["control_evidence"]}
+    assert set(bundles_by_control) == {
+        control_id for control_id, _collector_id, _evaluator_id in collectors.CONTROL_BINDINGS
+    }
+
+    assert (
+        bundles_by_control["EMS-CTRL-009"]["records"]
+        == bundles_by_control["EMS-CTRL-010"]["records"]
+    )
+
+    no_provider_ids = {
+        control_id
+        for control_id, bundle in bundles_by_control.items()
+        if bundle["acquisition_attempted"] is False
+    }
+    profile = _approved_profile()
+    expected_no_provider_ids = {
+        control["control_id"]
+        for control in profile["controls"]
+        if control["evidence_source_classes"][0]
+        not in acquisition.ACQUIRED_EVIDENCE_SOURCE_CLASSES
+    }
+    assert no_provider_ids == expected_no_provider_ids
+    assert no_provider_ids == {"EMS-CTRL-030", "EMS-CTRL-052", "EMS-CTRL-062", "EMS-CTRL-075"}
+    for control_id in no_provider_ids:
+        assert bundles_by_control[control_id]["records"] == ()
+
+
+def test_the_collectors_never_raise_when_a_seam_raises(tmp_path: Path) -> None:
+    """T-25-07: looping over all four seams in turn, replacing each with `_raising_seam`, never
+    raises out of `assemble_control_evidence`."""
+    seams = _real_seams(tmp_path)
+    for name in seams:
+        degraded = dict(seams)
+        degraded[name] = _raising_seam()
+        result = collectors.assemble_control_evidence(**degraded)
+        assert isinstance(result, dict)
+        assert len(result["control_evidence"]) == 21

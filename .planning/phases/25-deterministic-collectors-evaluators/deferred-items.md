@@ -29,6 +29,21 @@ Its content has moved since whatever `origin_blob` a fixture recorded it against
 reads, writes, or cites this file, and CLAUDE.md's protected-worktree rule forbids touching
 unrelated Wave 2D paths in this milestone. Not fixed here.
 
+## DI-25-03: `.claude/hooks/guard.py` and `sweep.py` are ungated and outside `scripts/`
+
+`tests/test_lint_line_length_regression.py::test_the_gate_surface_and_the_ruff_config_reach_agree`
+fails: the ungated remainder (`all_tracked - gated`) is no longer entirely under `scripts/`, naming
+`.claude/hooks/guard.py` and `.claude/hooks/sweep.py`. `git log -1` on each shows they were
+committed the same day as this session ("fix(hooks): ..." commits, e.g. `1703e5ac0d`), before
+25-01 was dispatched, by tooling infrastructure unrelated to `hayes_verify` product code. This
+plan's standing constraint records the pre-25-01 baseline as `1 failed, 7 passed`; the actual
+measured pre-25-01 baseline (checked before Task 1's first commit) was already `2 failed, 6 passed`
+for this same reason. Not fixed here: `12-LINT-MEASUREMENT.md`'s residual and the ruff config
+surface are Phase 12 artifacts, well outside this plan's file set, and CLAUDE.md's protected
+worktree constraint does not authorize editing `.claude/hooks/`. The invariant this plan owns --
+the three single-token carve-out arrivals staying identical to the pre-25-01 baseline, with none in
+a Phase 25 file -- continues to hold and is verified separately in 25-01-SUMMARY.md.
+
 ## Net effect on the DEMO-1A glob's pre-registered figure
 
 25-CONTEXT.md pre-registers the post-25-01 `tests/test_demo1a_*.py` glob at **1301 passed**. The

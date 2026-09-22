@@ -26,10 +26,11 @@ time so a test can count the calls, and reads only its public return value: `rec
 `missing_paths`, `acquired_controls` and `unacquired_controls`. It never re-derives what that seam
 already computed.
 
-**Stated limit, carried from Phase 24 and not widened here.** Records associate with a control by
-evidence-source class, not per control: two sibling controls of the same class receive identical
-record tuples. Deciding which record answers which control is an evaluator concern for a later
-phase; nothing here claims per-control coverage.
+**Stated limit, carried from Phase 24 and not widened here.**
+Records associate with a control by evidence-source class, not per control.
+Two sibling controls of the same class receive identical record tuples. Deciding which record
+answers which control is an evaluator concern for a later phase; nothing here claims per-control
+coverage.
 
 **The binding table, and how an unknown control id is handled (D25-02).** `CONTROL_BINDINGS` is
 the approved profile's 21 `(control_id, collector_id, evaluator_id)` triples, transcribed and

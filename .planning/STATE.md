@@ -1177,9 +1177,9 @@ Suite measured red at 3 tests at audit time (RED-1 environmental, RED-2/RED-3 an
 
 This frontmatter's `progress:` block was **not** touched at resume; `stopped_at`, `last_updated` and `last_activity` were hand-edited (STATE.md measured pure-LF, 980 bare LF / 0 CRLF, before and after). See § Known Defect.
 
-Last session: 2026-09-16T15:13:51.635Z
-Stopped at: context exhaustion at 75% (2026-09-16)
-Resume file: .planning/phases/20-read-only-reconciliation-of-origin-main/20-CONTEXT.md
+Last session: 2026-09-22
+Stopped at: Phase 25 context gathered (D25-01..07 ruled by the developer; committed 01d307a728)
+Resume file: .planning/phases/25-deterministic-collectors-evaluators/25-CONTEXT.md
 
 **`state.record-session` was run and its write reverted, 2026-09-12.** `/gsd-discuss-phase 18`'s
 `update_state` step called `gsd-tools query state.record-session`. It returned

@@ -17,8 +17,8 @@ import json, os, re, subprocess, sys
 REPO = os.path.normcase(os.path.abspath("C:/temp/standars/hayes-verify"))
 
 DENY_BASH = [
-    (r"(^|[\s;&|])python(3)?(\.exe)?(\s|$)", "Use ./.venv/Scripts/python.exe, never bare python (T-1-28)."),
-    (r"(^|[\s;&|])(?<!-m\s)pytest(\s|$)", "Use ./.venv/Scripts/python.exe -m pytest, never bare pytest."),
+    (r"(^|[\s;&|"'(`])python(3)?(\.exe)?(\s|$)", "Use ./.venv/Scripts/python.exe, never bare python (T-1-28)."),
+    (r"(^|[\s;&|"'(`])(?<!-m\s)pytest(\s|$)", "Use ./.venv/Scripts/python.exe -m pytest, never bare pytest."),
     (r"git\s+(clean|reset|stash|push|merge)\b", "Banned git verb (T-1-11). Hand-revert instead."),
     (r"git\s+(checkout|restore)\s+--", "Banned git verb (T-1-11). Hand-revert instead."),
     (r"ruff\s+check.*--fix", "ruff --fix is banned. Lint only the files this task edits."),
@@ -74,6 +74,8 @@ def main() -> int:
         return 0
     tool = call.get("tool_name", "")
     inp = call.get("tool_input", {})
+    with open("C:/temp/standars/.hayes-scratch/guard.log", "a", encoding="utf-8") as f:
+        f.write(json.dumps({"tool": tool, "input": inp}) + "\n")
     if tool in ("Bash", "PowerShell"):
         cmd = scrub(inp.get("command", ""))
         for pat, why in DENY_BASH:

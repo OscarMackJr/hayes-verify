@@ -248,3 +248,11 @@ gap-closure, not silently absorbed into 25-02's own baseline.
 ---
 *Phase: 25-deterministic-collectors-evaluators*
 *Completed: 2026-09-22*
+
+## Self-Check: PASSED
+
+All 5 created files verified present on disk (`src/hayes_verify/demo1a_control_collectors.py`,
+`tests/test_demo1a_control_collectors.py`, `25-RED-OBSERVATIONS.md`, `deferred-items.md`, this
+file). All 9 cited commit hashes verified present in `git log --oneline --all`
+(`34d67fa0f8`, `aa8ab1a2fc`, `1c11ebcf1b`, `dd9e887173`, `54913ac7e7`, `6fc3efdcbb`, `d446532d83`,
+`936798d856`, and this SUMMARY's own commit).

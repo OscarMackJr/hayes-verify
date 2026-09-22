@@ -19,6 +19,7 @@ from typing import Final
 
 import pytest
 import test_aa4_launcher_purity
+import test_demo1a_profile_boundaries
 from test_aa4_launcher_purity import (
     FIRST_PARTY,
     _targets,
@@ -29,6 +30,7 @@ from test_demo1a_evidence_acquisition import (
     _raising_seam,
     _real_seams,
 )
+from test_demo1a_reconciliation import _PHASE_FIFTEEN_TOKENS
 
 from hayes_verify import demo1a_control_collectors as collectors
 from hayes_verify import demo1a_evidence_acquisition as acquisition
@@ -318,3 +320,72 @@ def test_the_collectors_never_raise_when_a_seam_raises(tmp_path: Path) -> None:
         result = collectors.assemble_control_evidence(**degraded)
         assert isinstance(result, dict)
         assert len(result["control_evidence"]) == 21
+
+
+# ---------------------------------------------------------------------------------------------
+# Task 3 -- docstring honesty, the banned-token check, and the profile-boundary gates
+# ---------------------------------------------------------------------------------------------
+
+_NAMED_ENFORCING_CHECKS: Final[tuple[str, ...]] = (
+    "test_the_collector_direct_first_party_imports_are_the_declared_seam",
+    "test_the_collector_import_closure_is_allowlisted",
+    "test_the_collector_does_not_import_its_providers",
+)
+_STATED_LIMIT_SENTENCE: Final[str] = (
+    "Records associate with a control by evidence-source class, not per control"
+)
+
+
+def _top_level_function_names(path: Path) -> set[str]:
+    """Every top-level `def` in `path`, found with `ast` rather than by import."""
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    return {node.name for node in tree.body if isinstance(node, ast.FunctionDef)}
+
+
+def test_the_collectors_module_assigns_no_outcome_and_consumes_no_profile() -> None:
+    """T-25-09: this makes the Task 2 criterion a standing test rather than a one-off command."""
+    source = _COLLECTOR_SOURCE_PATH.read_text(encoding="utf-8")
+    assert test_demo1a_profile_boundaries._assigns_an_outcome(source) is False
+    assert test_demo1a_profile_boundaries._consumes_a_profile(source) is False
+
+
+def test_the_collector_module_docstring_names_its_enforcing_checks() -> None:
+    """T-25-12: the module docstring names three enforcing gates and states its class-level limit
+    (T-24-91's shape), and all four claims are checked here rather than merely written."""
+    doc = collectors.__doc__
+    assert doc is not None
+
+    defined = _top_level_function_names(Path(__file__).resolve())
+    for name in _NAMED_ENFORCING_CHECKS:
+        assert name in doc, f"the module docstring no longer names {name}"
+        assert name in defined, (
+            f"the module docstring names {name}, which this file does not define"
+        )
+
+    assert _STATED_LIMIT_SENTENCE in doc, (
+        "the module docstring no longer carries its stated class-level limit sentence"
+    )
+
+
+def test_no_phase_twenty_five_collector_file_carries_a_phase_fifteen_signature_token(
+    tmp_path: Path,
+) -> None:
+    """T-25-10 (D24-01, Phase 15 collision): neither this test module's source, the collectors
+    module's source, nor any key of a bundle `assemble_control_evidence` returns over
+    `_real_seams(tmp_path)` contains any of the five banned discovery tokens. Read at run time from
+    `_PHASE_FIFTEEN_TOKENS` -- this test's own name and body carry no token."""
+    assert len(_PHASE_FIFTEEN_TOKENS) == 5
+
+    this_source = Path(__file__).resolve().read_text(encoding="utf-8")
+    collector_source = _COLLECTOR_SOURCE_PATH.read_text(encoding="utf-8")
+
+    result = collectors.assemble_control_evidence(**_real_seams(tmp_path))
+    keys: set[str] = set(result.keys())
+    for bundle in result["control_evidence"]:
+        keys.update(bundle.keys())
+
+    for token in _PHASE_FIFTEEN_TOKENS:
+        assert token not in this_source, (token, "this test module's source")
+        assert token not in collector_source, (token, "the collectors module's source")
+        offending_keys = sorted(key for key in keys if token in key)
+        assert offending_keys == [], (token, offending_keys)

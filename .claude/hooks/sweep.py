@@ -24,7 +24,7 @@ def main() -> int:
     if call.get("tool_name") not in ("Edit", "Write", "MultiEdit"):
         return 0
     path = call.get("tool_input", {}).get("file_path", "")
-    if not path or ".scratch" in path or not os.path.isfile(path):
+    if not path or "hayes-scratch" in path or not os.path.isfile(path):
         return 0
     data = open(path, "rb").read()
     problems = []

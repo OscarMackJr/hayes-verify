@@ -169,3 +169,138 @@ After `_ROUTING_ALLOWLIST` gained the `"demo1a_control_evaluators.py"` entry, th
 read:
 
     2 passed, 21 deselected in 0.49s
+
+## 25-02 Task 2 -- test_zero_records_yield_evidence_missing, test_a_declared_path_absent_yields_evidence_missing_with_the_path_in_detail
+
+Date: 2026-09-22. Executor: gsd-executor for plan 25-02, HEAD `16f2dfb77b` before the task.
+
+`_EVIDENCE_QUALITY_CHECKS` was temporarily emptied (its Task 1 state) while both tests, driving
+`_defective_evidence_missing` and `_defective_evidence_missing_path` through
+`evaluate_control_evidence`, were run against the tree as written.
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_control_evaluators.py -k "test_zero_records_yield_evidence_missing or test_a_declared_path_absent_yields_evidence_missing_with_the_path_in_detail"
+
+The runner's own summary line:
+
+    2 failed, 23 deselected in 0.67s
+
+The failing assertion, verbatim:
+
+    >       assert result["control_result"]["rationale"]["condition_codes"] == [evaluators.EVIDENCE_MISSING]
+    E       AssertionError: assert ['EVALUATION_...N_UNDECLARED'] == ['EVIDENCE_MISSING']
+    E
+    E         At index 0 diff: 'EVALUATION_CRITERION_UNDECLARED' != 'EVIDENCE_MISSING'
+
+After `(EVIDENCE_MISSING, "_missing_evidence")` was added as the chain's sole entry, the same
+command read:
+
+    2 passed, 23 deselected in 0.21s
+
+## 25-02 Task 2 -- test_disagreeing_records_yield_evidence_conflicting
+
+Date: 2026-09-22. Executor: gsd-executor for plan 25-02, HEAD `16f2dfb77b` before the task.
+
+`_EVIDENCE_QUALITY_CHECKS` carried only `(EVIDENCE_MISSING, "_missing_evidence")` while
+`test_disagreeing_records_yield_evidence_conflicting`, driving `_defective_evidence_conflicting`
+through `evaluate_control_evidence`, was run against the tree as written.
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_control_evaluators.py -k "test_disagreeing_records_yield_evidence_conflicting"
+
+The runner's own summary line:
+
+    1 failed, 24 deselected in 0.24s
+
+The failing assertion, verbatim:
+
+    >       assert result["control_result"]["rationale"]["condition_codes"] == [
+                evaluators.EVIDENCE_CONFLICTING
+            ]
+    E       AssertionError: assert ['EVALUATION_...N_UNDECLARED'] == ['EVIDENCE_CONFLICTING']
+    E
+    E         At index 0 diff: 'EVALUATION_CRITERION_UNDECLARED' != 'EVIDENCE_CONFLICTING'
+
+After `(EVIDENCE_CONFLICTING, "_conflicting_evidence")` was appended to the chain, the same command
+read:
+
+    1 passed, 24 deselected in 0.19s
+
+## 25-02 Task 2 -- test_records_below_the_minimum_yield_evidence_insufficient
+
+Date: 2026-09-22. Executor: gsd-executor for plan 25-02, HEAD `16f2dfb77b` before the task.
+
+`_EVIDENCE_QUALITY_CHECKS` carried `(EVIDENCE_MISSING, "_missing_evidence")` and
+`(EVIDENCE_CONFLICTING, "_conflicting_evidence")` while
+`test_records_below_the_minimum_yield_evidence_insufficient`, driving
+`_defective_evidence_insufficient` through `evaluate_control_evidence`, was run against the tree
+as written.
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_control_evaluators.py -k "test_records_below_the_minimum_yield_evidence_insufficient"
+
+The runner's own summary line:
+
+    1 failed, 24 deselected in 0.25s
+
+The failing assertion, verbatim:
+
+    >       assert result["control_result"]["rationale"]["condition_codes"] == [
+                evaluators.EVIDENCE_INSUFFICIENT
+            ]
+    E       AssertionError: assert ['EVALUATION_...N_UNDECLARED'] == ['EVIDENCE_INSUFFICIENT']
+    E
+    E         At index 0 diff: 'EVALUATION_CRITERION_UNDECLARED' != 'EVIDENCE_INSUFFICIENT'
+
+After `(EVIDENCE_INSUFFICIENT, "_insufficient_evidence")` was appended to the chain, the same
+command read (together with the non-ledger precedence test over the same fixture pair):
+
+    2 passed, 23 deselected in 0.20s
+
+## 25-02 Task 2 -- test_a_class_without_a_provider_yields_evidence_unsupported, test_unsupported_outranks_missing
+
+Date: 2026-09-22. Executor: gsd-executor for plan 25-02, HEAD `16f2dfb77b` before the task.
+
+`_EVIDENCE_QUALITY_CHECKS` carried `(EVIDENCE_MISSING, "_missing_evidence")`,
+`(EVIDENCE_CONFLICTING, "_conflicting_evidence")` and `(EVIDENCE_INSUFFICIENT,
+"_insufficient_evidence")` -- the chain still began at MISSING, with no UNSUPPORTED position --
+while both tests, driving `_defective_evidence_unsupported` and
+`_defective_precedence_unsupported_over_missing` through `evaluate_control_evidence`, were run
+against the tree as written.
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_control_evaluators.py -k "test_a_class_without_a_provider_yields_evidence_unsupported or test_unsupported_outranks_missing"
+
+The runner's own summary line:
+
+    2 failed, 23 deselected in 0.26s
+
+The failing assertions, verbatim (both name `EVIDENCE_MISSING` where `EVIDENCE_UNSUPPORTED` was
+expected, confirming the chain resolved MISSING before UNSUPPORTED existed):
+
+    >       assert result["control_result"]["rationale"]["condition_codes"] == [
+                evaluators.EVIDENCE_UNSUPPORTED
+            ]
+    E       AssertionError: assert ['EVIDENCE_MISSING'] == ['EVIDENCE_UNSUPPORTED']
+    E
+    E         At index 0 diff: 'EVIDENCE_MISSING' != 'EVIDENCE_UNSUPPORTED'
+
+    >       assert result["control_result"]["rationale"]["condition_codes"] == [
+                evaluators.EVIDENCE_UNSUPPORTED
+            ]
+    E       AssertionError: assert ['EVIDENCE_MISSING'] == ['EVIDENCE_UNSUPPORTED']
+    E
+    E         At index 0 diff: 'EVIDENCE_MISSING' != 'EVIDENCE_UNSUPPORTED'
+
+After `(EVIDENCE_UNSUPPORTED, "_unsupported_evidence")` was inserted at the chain's head, the full
+`tests/test_demo1a_control_evaluators.py` module read:
+
+    25 passed in 3.58s

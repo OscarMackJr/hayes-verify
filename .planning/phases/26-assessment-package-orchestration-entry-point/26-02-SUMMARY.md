@@ -169,3 +169,13 @@ integration surface the next plan consumes.
 ---
 *Phase: 26-assessment-package-orchestration-entry-point*
 *Completed: 2026-09-23*
+
+## Self-Check: PASSED
+
+- FOUND: `src/hayes_verify/demo1a_assessment_package_writer.py`
+- FOUND: `tests/test_demo1a_assessment_package_writer.py`
+- FOUND: `.planning/phases/26-assessment-package-orchestration-entry-point/26-RED-OBSERVATIONS.md`
+- FOUND: `.planning/phases/26-assessment-package-orchestration-entry-point/26-02-SUMMARY.md`
+- FOUND commit `53adc1ac3e` (Task 1, test)
+- FOUND commit `34e23da1b6` (Task 2, feat)
+- FOUND commit `5d3a5f9d07` (Task 3, docs)

@@ -110,6 +110,11 @@ COLLECTOR_BINDING_DISAGREES_WITH_PROFILE: Final[str] = "COLLECTOR_BINDING_DISAGR
 
 _COLLECTOR_ID_PREFIX: Final[str] = "hayes.collector."
 
+# CR-01. The evidence-source class the acquisition seam's `missing_paths` describes. Pinned as a
+# local constant rather than imported, per OQ1; `test_the_repository_evidence_class_token_agrees`
+# asserts it is a member of `acquisition.ACQUIRED_EVIDENCE_SOURCE_CLASSES`, so it cannot drift.
+_REPOSITORY_EVIDENCE_CLASS: Final[str] = "EMS_REPOSITORY_EVIDENCE"
+
 
 def _collector_function_name(collector_id: object) -> str | None:
     """Map `hayes.collector.ems_ctrl_NNN` to `collector_ems_ctrl_NNN`, and anything else to
@@ -224,8 +229,18 @@ def _class_evidence_bundle(
         else ()
     )
 
-    missing_paths = result.get("missing_paths")
-    missing_paths = tuple(missing_paths) if isinstance(missing_paths, (tuple, list)) else ()
+    # CR-01. The seam returns ONE repository-provider-scoped `missing_paths`. Narrow it to the
+    # class it actually describes, exactly as `records` above is narrowed to this control's own
+    # record ids. Without this, `demo1a_control_evaluators._missing_evidence` -- which fires on any
+    # non-empty `missing_paths` -- judges the two EMS_PLATFORM_EVIDENCE controls EVIDENCE_MISSING
+    # for the repository's absent paths, and the rationale quotes paths irrelevant to them.
+    # Proven by `test_repository_missing_paths_do_not_reach_other_class_bundles`.
+    missing_paths: tuple[object, ...] = ()
+    if evidence_source_class == _REPOSITORY_EVIDENCE_CLASS:
+        raw_missing_paths = result.get("missing_paths")
+        missing_paths = (
+            tuple(raw_missing_paths) if isinstance(raw_missing_paths, (tuple, list)) else ()
+        )
 
     return {
         "control_id": control_id,

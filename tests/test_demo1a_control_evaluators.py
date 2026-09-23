@@ -1053,7 +1053,7 @@ def test_no_phase_twenty_five_evaluator_file_carries_a_phase_fifteen_signature_t
 # and Phase 25 emits neither outcome by planner decision, so that constraint is structurally
 # unreachable here.
 #
-# `_build_control_result` derives citations as `sorted(set(usable_ids))` over the usable records
+# `_control_result_of` derives citations as `sorted(set(usable_ids))` over the usable records
 # it considered. This drives that derivation through the public entry with a bundle whose two
 # usable records disagree, and pins the citations to those records' own ids.
 
@@ -1061,7 +1061,7 @@ def test_no_phase_twenty_five_evaluator_file_carries_a_phase_fifteen_signature_t
 def test_an_evidence_quality_result_cites_the_record_ids_it_considered() -> None:
     """EVALUATE-03: an evidence-quality stop cites, by id, every usable record behind it.
 
-    Observed RED against a neutralised `_build_control_result` (citations forced to `[]`)
+    Observed RED against a neutralised `_control_result_of` (citations forced to `[]`)
     before being trusted -- 25-RED-OBSERVATIONS.md § 25-04 Task 1."""
     result = evaluators.evaluate_control_evidence(_defective_evidence_conflicting())
     control_result = result["control_result"]

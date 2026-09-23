@@ -389,3 +389,61 @@ def test_no_phase_twenty_five_collector_file_carries_a_phase_fifteen_signature_t
         assert token not in collector_source, (token, "the collectors module's source")
         offending_keys = sorted(key for key in keys if token in key)
         assert offending_keys == [], (token, offending_keys)
+
+
+# ---------------------------------------------------------------------------------------------
+# Plan 25-04 (gap closure) -- CR-01: missing_paths must be class-scoped like records
+# ---------------------------------------------------------------------------------------------
+#
+# The acquisition seam returns ONE repository-provider-scoped `missing_paths`. `records` is already
+# narrowed per control by that control's own `evidence_record_ids`, but `missing_paths` was copied
+# into all 21 bundles verbatim. `demo1a_control_evaluators._missing_evidence` treats any non-empty
+# `missing_paths` as EVIDENCE_MISSING, so the two EMS_PLATFORM_EVIDENCE controls -- which never
+# touch the repository provider -- were judged MISSING for another provider's absent paths, and the
+# rationale quoted repository paths irrelevant to them.
+#
+# Masked in the live DEMO-1A run only because D25-05 stops every control at applicability before an
+# evaluator runs; it would fire as soon as applicability resolution changes.
+
+
+def test_repository_missing_paths_do_not_reach_other_class_bundles(tmp_path: Path, monkeypatch) -> None:
+    """CR-01: `missing_paths` reaches only EMS_REPOSITORY_EVIDENCE bundles.
+
+    Observed RED against the unfixed collector, which carried the planted paths into all 21
+    bundles -- 25-RED-OBSERVATIONS.md section 25-04 Task 2."""
+    seams = _real_seams(tmp_path)
+    real_acquire = acquisition.acquire_repository_evidence
+    planted = ("declared/but/absent.json",)
+
+    def _with_missing_paths(**kwargs):
+        result = dict(real_acquire(**kwargs))
+        result["missing_paths"] = planted
+        return result
+
+    monkeypatch.setattr(acquisition, "acquire_repository_evidence", _with_missing_paths)
+    bundles = {
+        bundle["control_id"]: bundle
+        for bundle in collectors.assemble_control_evidence(**seams)["control_evidence"]
+    }
+
+    repository = [b for b in bundles.values() if b["evidence_source_class"] == "EMS_REPOSITORY_EVIDENCE"]
+    other = [b for b in bundles.values() if b["evidence_source_class"] != "EMS_REPOSITORY_EVIDENCE"]
+    assert repository and other, "both populations must be non-empty for this test to discriminate"
+
+    for bundle in repository:
+        assert tuple(bundle["missing_paths"]) == planted, bundle["control_id"]
+    for bundle in other:
+        assert tuple(bundle["missing_paths"]) == (), (
+            bundle["control_id"],
+            bundle["evidence_source_class"],
+        )
+
+
+def test_the_repository_evidence_class_token_agrees_with_the_acquisition_seam() -> None:
+    """CR-01's drift guard. OQ1 keeps the collectors module from importing a vocabulary module, so
+    `_REPOSITORY_EVIDENCE_CLASS` is a pinned local literal. This test -- which may import freely --
+    holds it to the seam's own declared class tuple, so the pin cannot silently diverge."""
+    assert (
+        collectors._REPOSITORY_EVIDENCE_CLASS
+        in acquisition.ACQUIRED_EVIDENCE_SOURCE_CLASSES
+    )

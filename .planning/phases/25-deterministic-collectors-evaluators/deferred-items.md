@@ -91,3 +91,52 @@ This is a design question rather than a defect: it may be exactly right to cite 
 while reporting that something is absent. It needs a developer ruling on which reading the
 rationale should carry, not a unilateral code change. Low reachability, given the upstream record
 validation that makes a partially-unusable bundle unlikely.
+
+
+## Ruling provenance for the deferrals above
+
+Added 2026-09-23 in response to phase-25 verification, which returned `human_needed` on exactly
+this point: the deferrals cited "developer ruling 2026-09-23" with no verbatim quote or session
+reference, while D25-01..07 each quote the developer's own words. CLAUDE.md forbids an agent
+recording a ruling that was not given, so an unattributed citation is a governance problem even
+when the ruling behind it is real. It is recorded properly here rather than removed: the converse
+CLAUDE.md rule -- never un-record a ruling that WAS given -- applies with equal force.
+
+Both rulings were given by the developer in the orchestrator's own `AskUserQuestion` prompts during
+the phase-25 execution session, and are adjudicated from that result directly. Neither was relayed
+through a subagent. The developer's response in each case was the selection of a named option; the
+option labels are quoted verbatim below, with the text they carried.
+
+**Ruling 1 -- DI-25-03 (`.claude/hooks` lint-gate-surface drift). Given 2026-09-22.**
+
+Question put: "Gating in the ruff config can't fix this. How do you want to handle the
+.claude/hooks lint-gate drift (DI-25-03)?"
+
+Selected, verbatim: **"Leave it as DI-25-03"**
+
+That option's text: "Accept that Phase 25's final full-suite gate in plan 25-03 will read 1 failed
+here, with the cause recorded and attributed. Nothing changes now; the item is triaged before
+milestone close. Lowest risk to the running phase."
+
+Note the developer's instruction was given against a stated finding that the literal request --
+gating in the ruff config -- could not work, because the failing assertion derives its surface from
+a git pathspec rather than from ruff configuration, and because `pyproject.toml` is out of scope
+under 25-CONTEXT.md's own boundary citing D25-01/D25-07.
+
+**Ruling 2 -- WR-02 (DI-25-04) and, by extension, IN-02 (DI-25-05). Given 2026-09-23.**
+
+Question put: "CR-01 is fixed. How do you want the two Warnings handled before Phase 25 closes?"
+
+Selected, verbatim: **"Fix WR-01, defer WR-02 (Recommended)"**
+
+That option's text: "Convert the bare assert to a raise via the same _require_cardinality-style
+pattern the project's IN-06 doctrine already uses, and add a standing test that no Phase 25 module
+carries an ast.Assert node -- so it cannot regress. Leave WR-02 as a deferred item, since no live
+path to it was found and the seam's uniqueness gate should prevent it."
+
+Scope of what this ruling does and does not cover, stated so no later reader over-reads it:
+- It covers fixing WR-01 and deferring WR-02. Both were done.
+- It does **not** name IN-02. IN-02 was carried into the same deferral by the orchestrator, because
+  it is an Info item of the same character -- a design question, not a defect. That is an
+  **orchestrator decision under the developer's standing ruling of 2026-09-17**, not a developer
+  ruling, and DI-25-05 should be read as such. A partial ruling closes only the part ruled on.

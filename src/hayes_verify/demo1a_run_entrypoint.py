@@ -1,8 +1,8 @@
-"""ENTRY-01: the one stable orchestration entry point -- a library function and a `python -m`
-surface over the same implementation (D26-02).
+"""ENTRY-01: the one stable orchestration entry point -- a library function and a module-execution
+(`-m`) surface over the same implementation (D26-02).
 
 This module composes five already-shipped seams -- `demo1a_target_resolution.
-require_resolved_target`, `demo1a_profile_consumption_gate.require_consumable_profile`,
+require_resolved_target`, `demo1a_profile_approval_gate.require_approved_profile`,
 `demo1a_control_collectors.assemble_control_evidence`, `demo1a_control_evaluators.
 evaluate_every_control` and `demo1a_control_evaluators.run_status_of` -- plus plan 26-02's
 `demo1a_assessment_package_writer.seal_package`. It adds no business logic of its own: every
@@ -55,7 +55,7 @@ from hayes_verify import demo1a_control_evaluators as evaluators
 from hayes_verify import demo1a_evidence_acquisition as acquisition
 from hayes_verify import demo1a_git_reader as git_reader
 from hayes_verify import demo1a_platform_evidence_provider as platform_evidence_provider
-from hayes_verify import demo1a_profile_consumption_gate as profile_consumption_gate
+from hayes_verify import demo1a_profile_approval_gate as profile_approval_gate
 from hayes_verify import demo1a_repository_evidence_provider as repository_evidence_provider
 from hayes_verify import demo1a_target_resolution as target_resolution
 
@@ -256,17 +256,19 @@ def run_assessment(
     """Run the whole DEMO-1A transaction, target contract through sealed package (ENTRY-01).
 
     `target_contract` and `registry` resolve target identity (TARGET-01/02); `profile` is checked
-    for consumability against `repository_root`'s own recorded history (D21-07/08); the four
-    provider seams and `applicability_records` feed the acquisition, collection and evaluation
-    seams unchanged. A refusal at either of the first two stages skips collection and evaluation
-    entirely -- `demo1a_control_collectors`/`demo1a_control_evaluators` are never called for a
-    refused run -- and is recorded in `known_limitations` instead of raised. `run_status` is always
-    derived from `control_results` through `run_status_of`, in both the refused and the resolved
-    path, so the run-status/per-state-counts coupling RESULT-03 requires holds by construction
-    rather than by two independent derivations agreeing.
+    through the Phase 23 approval gate against `repository_root`'s own recorded history -- never
+    through the Phase 21 gate directly, which the Phase 23 gate itself already runs first
+    internally (D23-18(a)/SEC-23-01: every real module consumes a profile only through the Phase 23
+    gate). The four provider seams and `applicability_records` feed the acquisition, collection and
+    evaluation seams unchanged. A refusal at either of the first two stages skips collection and
+    evaluation entirely -- `demo1a_control_collectors`/`demo1a_control_evaluators` are never called
+    for a refused run -- and is recorded in `known_limitations` instead of raised. `run_status` is
+    always derived from `control_results` through `run_status_of`, in both the refused and the
+    resolved path, so the run-status/per-state-counts coupling RESULT-03 requires holds by
+    construction rather than by two independent derivations agreeing.
 
     Returns `{"package": dict, "seal": dict, "exit_code": int}`. Never raises for a governed
-    condition: `TargetResolutionRefusedError`, `ProfileConsumptionRefusedError` and
+    condition: `TargetResolutionRefusedError`, `ProfileApprovalRefusedError` and
     `PackageSealRefusedError` are the only three exceptions this function's own body ever catches,
     each converted into a named exit code and a governed record.
     """
@@ -282,13 +284,13 @@ def run_assessment(
 
     try:
         target_resolution.require_resolved_target(target_contract, registry=registry)
-        profile_consumption_gate.require_consumable_profile(
+        profile_approval_gate.require_approved_profile(
             profile, repository_root=repository_root, reachable_from=hayes_commit
         )
     except target_resolution.TargetResolutionRefusedError as exc:
         exit_code = EXIT_TARGET_REFUSED
         known_limitations.append(_refusal_known_limitation(exc.code, exc.detail))
-    except profile_consumption_gate.ProfileConsumptionRefusedError as exc:
+    except profile_approval_gate.ProfileApprovalRefusedError as exc:
         exit_code = EXIT_PROFILE_REFUSED
         known_limitations.append(_refusal_known_limitation(exc.code, exc.detail))
     else:

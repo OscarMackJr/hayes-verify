@@ -489,6 +489,13 @@ _ROUTING_ALLOWLIST: Final[frozenset[str]] = frozenset(
         # `test_the_stop_outcome_agrees_with_every_profiled_controls_declared_fallback` in
         # `tests/test_demo1a_control_evaluators.py`, not by this comment.
         "demo1a_control_evaluators.py",
+        # Plan 26-03: tallies `per_state_counts` over `contracts.CONTROL_OUTCOMES` and routes
+        # `evaluate_every_control`'s own already-decided outcomes into `unresolved_conditions` /
+        # `human_review_conditions` by literal outcome-token comparison (UNSUPPORTED,
+        # AUTHORITY_GAP, HUMAN_REVIEW_REQUIRED) -- it never independently decides a fallback
+        # outcome for absent authority; `run_assessment` passes `control_results` through from
+        # `evaluate_every_control` with no transformation (26-03-PLAN.md's own instruction).
+        "demo1a_run_entrypoint.py",
     }
 )
 

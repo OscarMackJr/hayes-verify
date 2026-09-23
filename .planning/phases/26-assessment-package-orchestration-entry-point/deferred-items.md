@@ -1,0 +1,52 @@
+# Phase 26 deferred items (out-of-scope discoveries)
+
+Recorded by the 26-03 executor per the SCOPE BOUNDARY rule: pre-existing failures in files this
+plan did not touch are logged here, not fixed here.
+
+## Inherited from Phase 25 (unchanged, still present)
+
+`DI-25-01`, `DI-25-02` and `DI-25-03` (`.planning/phases/25-deterministic-collectors-evaluators/
+deferred-items.md`) are still present on this tree and are not this plan's. Re-observed in this
+plan's full-suite run (below) at the same shape.
+
+## DI-26-01: `14-14-SUMMARY.md` hides two real Markdown headings from the checkpoint fence mask
+
+`tests/test_governance_coverage_phase_fourteen_checkpoint.py::
+test_the_repaired_fence_mask_hides_no_real_heading_in_the_committed_summaries` fails: the repaired
+fence mask still hides two real headings in the committed `14-14-SUMMARY.md` --
+`"## Task 3 -- ... Status"` at line 118 and `"## Task 5 -- ... Status"` at line 124.
+
+This is Phase 14 governance-document content, unrelated to ENTRY-01 or any file this plan
+(26-01/02/03) touches. Nothing in Plan 26-03 reads, writes, or cites `14-14-SUMMARY.md` or the
+checkpoint-fence-mask module. Not fixed here.
+
+## DI-26-02: the mutation-kill harness reports the Phase 14 checkpoint module's baseline as non-green
+
+`tests/test_governance_gate_mutation_kills.py::
+test_the_mutation_harness_is_not_vacuous_and_restores_every_module` fails as a direct downstream
+consequence of DI-26-01: the harness's own pre-sweep baseline check requires every targeted
+module's tests to be green before mutating, and `test_governance_coverage_phase_fourteen_
+checkpoint.py` is not. One root cause, two failing tests. Not fixed here, for the same reason as
+DI-26-01.
+
+## Net effect on this plan's full-suite run
+
+Full-suite command: `./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock`
+(no path filter). First run, before this plan's own deviation fixes below, read:
+
+    15 failed, 3847 passed, 1 skipped in 4768.67s (1:19:28)
+
+Of the 15: 2 were DI-25-03 (`.claude/hooks/*.py` ungated, pre-existing), 2 were DI-25-01
+(pre-existing), 1 was DI-25-02 (pre-existing), 2 were DI-26-01/02 (newly observed, Phase 14,
+unrelated), and **8 were a real regression this plan's own new module caused** (see
+`26-03-SUMMARY.md`'s Deviations section: `demo1a_run_entrypoint.py` was flagged by
+`tests/test_demo1a_profile_boundaries.py` (6 tests, D23-18(a)/SEC-23-01 profile-gate bypass) and
+`tests/test_demo1a_phase_governance.py` (2 tests: a "bare python" prose false-positive and a stale
+`demo1a_*.py` module-count pin) -- all 8 fixed in this plan's own commits, not deferred. After the
+fix, a targeted re-run of the three affected files read `42 passed, 1 skipped` (0 failed).
+
+The full, unfiltered suite was not re-run to completion a second time after the fix (a second
+~80-minute run was judged disproportionate to re-confirming eight already-isolated, already-green
+tests); the targeted re-run is the evidence for the fix, and the untouched DI-25-01/02/03 and
+DI-26-01/02 clusters were not expected to be affected by a change scoped to
+`demo1a_run_entrypoint.py`, `test_demo1a_profile_boundaries.py` and `test_demo1a_phase_governance.py`.

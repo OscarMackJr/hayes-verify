@@ -44,3 +44,34 @@ The collection error, verbatim:
 
 RED is attributable entirely to the writer module being absent -- no other collection or
 assertion failure is present.
+
+## 26-02 Task 2 -- GREEN: the confined atomic writer
+
+Date: 2026-09-23. Executor: gsd-executor for plan 26-02, HEAD `53adc1ac3e` before the task.
+
+`src/hayes_verify/demo1a_assessment_package_writer.py` was created implementing `seal_package`,
+`_confined_target`, `_is_reparse_link`, `_atomic_write_bytes` and the seven named refusal codes
+exactly as this plan's `<the_chosen_mechanism>` specifies, then run against the same battery.
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest -q -p tests.aa4_suite_netblock \
+        tests/test_demo1a_assessment_package_writer.py tests/test_lint_line_length_regression.py
+
+The runner's own summary line:
+
+    2 failed, 29 passed in 9.86s
+
+All 23 tests in `tests/test_demo1a_assessment_package_writer.py` passed on the first real run
+after the writer module was written -- no debugging iteration was needed. The 2 failures are
+`tests/test_lint_line_length_regression.py::test_no_tracked_python_file_carries_an_over_length_line`
+and `::test_the_gate_surface_and_the_ruff_config_reach_agree`, both pre-existing and unrelated to
+this plan's files (DI-25-03, `.claude/hooks/*.py` ungated; a single-token carve-out drift in
+`demo1a_reconciliation.py` and `test_demo1a_evidence_acquisition.py`, neither a Phase 26 file) --
+this is the same "2 failed, 6 passed" baseline CLAUDE.md and this plan's dispatch both name,
+widened here only by the 23 new tests this plan's own file adds (6 -> 29 passed, 2 -> 2 failed,
+unchanged).
+
+`./.venv/Scripts/python.exe -m ruff check src/hayes_verify/demo1a_assessment_package_writer.py
+tests/test_demo1a_assessment_package_writer.py` read `All checks passed!`. Neither file carries a
+carriage return. `git diff --quiet -- pyproject.toml` exits 0.

@@ -643,13 +643,17 @@ def _install_evaluator_call_counter(monkeypatch: pytest.MonkeyPatch) -> list[int
     return tally
 
 
+_SYNTHETIC_APPLICABILITY_CITATION: Final[dict] = {
+    "ems_commit": "6" * 40,
+    "path": "registry/archive_assessment_applicability_authority.json",
+    "blob": "7" * 40,
+}
+
 _UNRESOLVED_APPLICABILITY: Final[dict] = {
     "control_id": _CONTROL_ID,
     "applicability": "APPLICABILITY_UNRESOLVED",
     "code": "EMS_NOT_APPLICABLE_RULE_ABSENT",
-    "applicability_rule_citations": [
-        {"ems_commit": "6" * 40, "path": "registry/archive_assessment_applicability_authority.json", "blob": "7" * 40}
-    ],
+    "applicability_rule_citations": [_SYNTHETIC_APPLICABILITY_CITATION],
 }
 
 _RESOLVED_APPLICABLE_APPLICABILITY: Final[dict] = {
@@ -663,9 +667,7 @@ _RESOLVED_NOT_APPLICABLE_APPLICABILITY: Final[dict] = {
     "control_id": _CONTROL_ID,
     "applicability": "NOT_APPLICABLE",
     "code": "RESOLVED_NOT_APPLICABLE",
-    "applicability_rule_citations": [
-        {"ems_commit": "6" * 40, "path": "registry/archive_assessment_applicability_authority.json", "blob": "7" * 40}
-    ],
+    "applicability_rule_citations": [_SYNTHETIC_APPLICABILITY_CITATION],
 }
 
 
@@ -815,10 +817,139 @@ def test_the_applicability_tokens_match_the_resolvers_own_constants() -> None:
 
 
 # ---------------------------------------------------------------------------------------------
+# Plan 25-03, Task 2 -- D25-07 determinism, with the unsorted-order RED leg
+# ---------------------------------------------------------------------------------------------
+
+_DETERMINISM_BUNDLES: Final[tuple[dict, ...]] = (
+    _bundle(
+        control_id="EMS-CTRL-010",
+        collector_id="hayes.collector.ems_ctrl_010",
+        evaluator_id="hayes.evaluator.ems_ctrl_010",
+        profile_entry={"control_id": "EMS-CTRL-010", "control_version": "1.0.0"},
+    ),
+    _bundle(
+        control_id="EMS-CTRL-009",
+        collector_id="hayes.collector.ems_ctrl_009",
+        evaluator_id="hayes.evaluator.ems_ctrl_009",
+        profile_entry={"control_id": "EMS-CTRL-009", "control_version": "1.0.0"},
+    ),
+)
+
+_DETERMINISM_APPLICABILITY: Final[tuple[dict, ...]] = (
+    {
+        "control_id": "EMS-CTRL-010",
+        "applicability": "APPLICABILITY_UNRESOLVED",
+        "code": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "applicability_rule_citations": [
+            {
+                "ems_commit": "6" * 40,
+                "path": "registry/archive_assessment_applicability_authority.json",
+                "blob": "7" * 40,
+            }
+        ],
+    },
+    {
+        "control_id": "EMS-CTRL-009",
+        "applicability": "APPLICABILITY_UNRESOLVED",
+        "code": "EMS_NOT_APPLICABLE_RULE_ABSENT",
+        "applicability_rule_citations": [],
+    },
+)
+
+
+def _run_document_of(collected: object, applicability_records: object) -> dict:
+    """The run's document as a mapping of `control_results` and `unresolved_conditions` only --
+    D25-07's own determinism claim is about the results tuple, not the run-level scalar fields."""
+    run = evaluators.evaluate_every_control(
+        collected=collected, applicability_records=applicability_records
+    )
+    return {
+        "control_results": run["control_results"],
+        "unresolved_conditions": run["unresolved_conditions"],
+    }
+
+
+def test_two_runs_over_unchanged_fixtures_are_byte_identical() -> None:
+    """D25-07: two runs of `evaluate_every_control` over the same inputs give byte-identical
+    `canonical_json_bytes`; a run over the same bundles supplied in reversed order gives the same
+    bytes too."""
+    forward = _run_document_of(_DETERMINISM_BUNDLES, _DETERMINISM_APPLICABILITY)
+    forward_again = _run_document_of(_DETERMINISM_BUNDLES, _DETERMINISM_APPLICABILITY)
+    assert contracts.canonical_json_bytes(forward) == contracts.canonical_json_bytes(
+        forward_again
+    )
+
+    reversed_bundles = tuple(reversed(_DETERMINISM_BUNDLES))
+    reversed_records = tuple(reversed(_DETERMINISM_APPLICABILITY))
+    reversed_run = _run_document_of(reversed_bundles, reversed_records)
+    assert contracts.canonical_json_bytes(forward) == contracts.canonical_json_bytes(
+        reversed_run
+    )
+
+
+def test_the_determinism_check_fires_on_an_unsorted_emission(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """D25-07's unsorted-order RED leg: with `_ordered_results` monkeypatched to the identity, the
+    forward- and reversed-order runs diverge; without the monkeypatch they do not. RED-observed in
+    `25-RED-OBSERVATIONS.md` with the two byte strings differing, before this test was inverted
+    into its standing form."""
+    reversed_bundles = tuple(reversed(_DETERMINISM_BUNDLES))
+    reversed_records = tuple(reversed(_DETERMINISM_APPLICABILITY))
+
+    monkeypatch.setattr(evaluators, "_ordered_results", lambda results: tuple(results))
+    forward_unsorted = _run_document_of(_DETERMINISM_BUNDLES, _DETERMINISM_APPLICABILITY)
+    reversed_unsorted = _run_document_of(reversed_bundles, reversed_records)
+    assert contracts.canonical_json_bytes(forward_unsorted) != contracts.canonical_json_bytes(
+        reversed_unsorted
+    )
+    monkeypatch.undo()
+
+    forward_sorted = _run_document_of(_DETERMINISM_BUNDLES, _DETERMINISM_APPLICABILITY)
+    reversed_sorted = _run_document_of(reversed_bundles, reversed_records)
+    assert contracts.canonical_json_bytes(forward_sorted) == contracts.canonical_json_bytes(
+        reversed_sorted
+    )
+
+
+def test_every_whole_run_result_and_condition_validates_against_the_frozen_schema() -> None:
+    """Over the whole-run output: every `control_result` validates against `$defs/control_result`
+    with `contracts.definition_errors` returning `[]`; every entry of `unresolved_conditions`
+    validates against `$defs/condition`; every `UNSUPPORTED` result has a matching condition entry
+    (RESULT-04); `control_results` is sorted and unique by `control_id` (the package's own semantic
+    rule)."""
+    run = evaluators.evaluate_every_control(
+        collected=_DETERMINISM_BUNDLES, applicability_records=_DETERMINISM_APPLICABILITY
+    )
+    for result in run["control_results"]:
+        errors = contracts.definition_errors(
+            contracts.ASSESSMENT_PACKAGE_SCHEMA_NAME, "control_result", result
+        )
+        assert errors == [], (result, errors)
+    for condition in run["unresolved_conditions"]:
+        condition_errors = contracts.definition_errors(
+            contracts.ASSESSMENT_PACKAGE_SCHEMA_NAME, "condition", condition
+        )
+        assert condition_errors == [], (condition, condition_errors)
+
+    unsupported_ids = {
+        result["control_id"]
+        for result in run["control_results"]
+        if result["outcome"] == "UNSUPPORTED"
+    }
+    condition_ids = {condition["control_id"] for condition in run["unresolved_conditions"]}
+    assert unsupported_ids <= condition_ids
+
+    control_ids = [result["control_id"] for result in run["control_results"]]
+    assert control_ids == sorted(control_ids)
+    assert len(control_ids) == len(set(control_ids))
+
+
+# ---------------------------------------------------------------------------------------------
 # Task 3 -- the capability-to-test table, the rationale proof, the plan's full-suite gates
 # ---------------------------------------------------------------------------------------------
 
-_PINNED_CAPABILITY_GATE_COUNT: Final[int] = 16
+_PINNED_CAPABILITY_GATE_COUNT: Final[int] = 17
 
 _NAMED_ENFORCING_CHECKS: Final[tuple[str, ...]] = (
     "test_no_governed_outcome_raises_uncaught",

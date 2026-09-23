@@ -152,9 +152,9 @@ RESOLVED_OUTCOME_TOKENS: Final[tuple[str, ...]] = ("PASS", "FAIL", "NOT_APPLICAB
 # The resolver's own applicability tokens (D25-04: this module cannot import
 # `demo1a_applicability_resolution`), spelled once each and pinned against that module's own
 # constants by `test_the_applicability_tokens_match_the_resolvers_own_constants`. Only
-# `RESOLVER_APPLICABLE` and `RESOLVER_RESOLVED_APPLICABLE` are load-bearing in `_is_resolved_applicable`
-# below; the other two exist so a reader, and the pinning test, can name every token this module's
-# behaviour depends on the resolver never silently changing.
+# `RESOLVER_APPLICABLE` and `RESOLVER_RESOLVED_APPLICABLE` are load-bearing in
+# `_is_resolved_applicable` below; the other two exist so a reader, and the pinning test, can name
+# every token this module's behaviour depends on the resolver never silently changing.
 RESOLVER_APPLICABILITY_UNRESOLVED: Final[str] = "APPLICABILITY_UNRESOLVED"
 RESOLVER_APPLICABLE: Final[str] = "APPLICABLE"
 RESOLVER_RESOLVED_APPLICABLE: Final[str] = "RESOLVED_APPLICABLE"
@@ -239,6 +239,10 @@ CAPABILITY_CONTROL_GATES: Final[tuple[tuple[str, str], ...]] = (
     (
         "RESOLVER_APPLICABLE",
         "test_the_applicability_tokens_match_the_resolvers_own_constants",
+    ),
+    (
+        "_ordered_results",
+        "test_the_determinism_check_fires_on_an_unsorted_emission",
     ),
 )
 

@@ -367,3 +367,47 @@ After the assertion was inverted to its standing form (`!=` under the monkeypatc
 it), the full `tests/test_demo1a_control_evaluators.py` module read:
 
     35 passed in 2.24s
+
+## 25-04 Task 1 -- test_an_evidence_quality_result_cites_the_record_ids_it_considered
+
+Date: 2026-09-23. Author: orchestrator (gap closure, not a plan executor), HEAD
+`ff067827e0` before the change.
+
+Why this section exists. Phase 25's three plans all closed green, but a requirement-coverage
+audit before ticking `EVALUATE-03` found its evidence-record-ID clause unproven. Every
+`evidence_citations` assertion in `tests/test_demo1a_control_evaluators.py` read `== []`, and the
+composed DEMO-1A run reaches none of them: all 21 controls stop at applicability before an
+evaluator is invoked (D25-05), so each result carries empty citations by construction. The frozen
+schema does not cover it either -- RESULT-02's `evidence_citations: {"minItems": 1}` fires only
+under `if outcome in ["PASS", "FAIL"]`, and Phase 25 emits neither outcome by planner decision, so
+that constraint is structurally unreachable here. The derivation at
+`_build_control_result` (`sorted(set(usable_ids))`) was implemented and entirely untested.
+
+`test_an_evidence_quality_result_cites_the_record_ids_it_considered` was added, then
+`_build_control_result`'s derivation was neutralised in the already-final source
+(`evidence_citations = sorted(set(usable_ids))` replaced by `evidence_citations = []`) and the
+real command run against the tree in that state. This is the ledger's second sanctioned form --
+observed failing while its check is neutralised -- not a pre-existence RED.
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest tests/test_demo1a_control_evaluators.py -q \
+        -p tests.aa4_suite_netblock \
+        -k test_an_evidence_quality_result_cites_the_record_ids_it_considered
+
+The runner's own summary line:
+
+    1 failed, 35 deselected in 0.78s
+
+The failing assertion, verbatim:
+
+    >       assert control_result["evidence_citations"] == ["EV-0001", "EV-0002"]
+    E       AssertionError: assert [] == ['EV-0001', 'EV-0002']
+    E
+    E         Right contains 2 more items, first extra item: 'EV-0001'
+    E         Use -v to get more diff
+
+The derivation was then restored -- verified byte-identical to
+`git show HEAD:src/hayes_verify/demo1a_control_evaluators.py` -- and the whole module reran:
+
+    36 passed in 9.86s

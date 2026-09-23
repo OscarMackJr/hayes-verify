@@ -337,12 +337,12 @@ answer.
 
 ### Collectors and Evaluators
 
-- [ ] **EVALUATE-01**: Collectors and evaluators run deterministically over the approved profile's controls,
+- [x] **EVALUATE-01**: Collectors and evaluators run deterministically over the approved profile's controls,
       consuming evidence only through the provider seam.
-- [ ] **EVALUATE-02**: Missing, unsupported, conflicting and insufficient evidence each yield their own governed
+- [x] **EVALUATE-02**: Missing, unsupported, conflicting and insufficient evidence each yield their own governed
       outcome. Each is proven by a fixture observed RED against the defect before its test is trusted, and none
       raises uncaught.
-- [ ] **EVALUATE-03**: Every per-control result carries machine-readable rationale citing the evidence record IDs
+- [x] **EVALUATE-03**: Every per-control result carries machine-readable rationale citing the evidence record IDs
       and eligibility conditions behind it.
 
 ### Assessment Package — start rulings Q10, Q11
@@ -452,9 +452,9 @@ tempting to cross:
 | ACQUIRE-02 | Phase 24 | Complete |
 | ACQUIRE-03 | Phase 24 | Complete |
 | ACQUIRE-04 | Phase 24 | Complete |
-| EVALUATE-01 | Phase 25 | Pending |
-| EVALUATE-02 | Phase 25 | Pending |
-| EVALUATE-03 | Phase 25 | Pending |
+| EVALUATE-01 | Phase 25 | Complete |
+| EVALUATE-02 | Phase 25 | Complete |
+| EVALUATE-03 | Phase 25 | Complete |
 | PACKAGE-01 | Phase 26 | Pending |
 | PACKAGE-02 | Phase 26 | Pending |
 | PACKAGE-03 | Phase 26 | Pending |

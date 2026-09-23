@@ -134,7 +134,7 @@ phase execute in sequential waves, never parallel, the same discipline Phases 15
 - [x] **Phase 24: Target Resolution & Fixture Acquisition** - A read-only resolver verifies fixture
   repository identity at read time, and evidence is acquired read-only with provenance recomputed
   rather than trusted, for exactly the approved profile's evidence-source classes
-- [ ] **Phase 25: Deterministic Collectors & Evaluators** - Collectors and evaluators run
+- [x] **Phase 25: Deterministic Collectors & Evaluators** - Collectors and evaluators run
   deterministically over the approved profile, consuming evidence only through the acquisition
   seam, fail-closed on every evidence-quality condition
 - [ ] **Phase 26: Assessment Package & Orchestration Entry Point** - A schema-valid assessment
@@ -1348,15 +1348,15 @@ evidence source consumed)
 Plans:
 **Wave 1**
 
-- [ ] 25-01-PLAN.md -- The collectors module, the profile-derived binding table, D25-04's import boundary, and the pin at 16 (wave 1)
+- [x] 25-01-PLAN.md -- The collectors module, the profile-derived binding table, D25-04's import boundary, and the pin at 16 (wave 1)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
-- [ ] 25-02-PLAN.md -- The evaluators module: the four evidence-quality condition codes in ruled precedence, the RED-first defective cases, the frozen control_result builder, and the pin at 17 (wave 2)
+- [x] 25-02-PLAN.md -- The evaluators module: the four evidence-quality condition codes in ruled precedence, the RED-first defective cases, the frozen control_result builder, and the pin at 17 (wave 2)
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
-- [ ] 25-03-PLAN.md -- D25-05's applicability gate and composed DEMO-1A run, and D25-07's byte-identical determinism check with its unsorted-order RED leg (wave 3)
+- [x] 25-03-PLAN.md -- D25-05's applicability gate and composed DEMO-1A run, and D25-07's byte-identical determinism check with its unsorted-order RED leg (wave 3)
 
 Cross-cutting constraints:
 - Evidence reaches the collectors only through `acquire_repository_evidence`; neither new module imports `demo1a_contracts` (orchestrator decision OQ1, not a developer ruling), so both closures stay `{__future__, typing, hayes_verify}` with no dynamic call site.
@@ -1440,7 +1440,7 @@ Phases execute in numeric order: 9 → 10 → 11 → 12 → 13 → 14 → 15 →
 | 22. EMS Classification & Applicability Resolution | v4.0 | 12/12 | Complete | 2026-09-19 |
 | 23. Supported-Control Profile & Its Approval Gate | v4.0 | 13/13 | Complete | 2026-09-20 |
 | 24. Target Resolution & Fixture Acquisition | v4.0 | 8/8 | Complete | 2026-09-21 |
-| 25. Deterministic Collectors & Evaluators | v4.0 | 0/TBD | Not started | - |
+| 25. Deterministic Collectors & Evaluators | v4.0 | 3/3 | Complete | 2026-09-23 |
 | 26. Assessment Package & Orchestration Entry Point | v4.0 | 0/TBD | Not started | - |
 | 27. Certification & the Closing Review Gate | v4.0 | 0/TBD | Not started | - |
 

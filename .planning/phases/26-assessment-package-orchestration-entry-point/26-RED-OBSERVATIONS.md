@@ -75,3 +75,33 @@ unchanged).
 `./.venv/Scripts/python.exe -m ruff check src/hayes_verify/demo1a_assessment_package_writer.py
 tests/test_demo1a_assessment_package_writer.py` read `All checks passed!`. Neither file carries a
 carriage return. `git diff --quiet -- pyproject.toml` exits 0.
+
+## 26-02 Task 3 -- RED at 18 before widening PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS
+
+Date: 2026-09-23. Executor: gsd-executor for plan 26-02, HEAD `34e23da1b6` before the task.
+
+`src/hayes_verify/demo1a_profile_ancestry.py`'s `PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS`
+frozenset gained the two writer-plan paths
+(`src/hayes_verify/demo1a_assessment_package_writer.py`,
+`tests/test_demo1a_assessment_package_writer.py`) while its own `_require_cardinality(...)` call
+still read the literal `18`, then the module was imported once against the tree as written.
+
+Command:
+
+    ./.venv/Scripts/python.exe -c "from hayes_verify import demo1a_profile_ancestry"
+
+The raise, verbatim:
+
+    Traceback (most recent call last):
+      File "<string>", line 1, in <module>
+      File "C:\temp\standars\hayes-verify\src\hayes_verify\demo1a_profile_ancestry.py", line 225, in <module>
+        _require_cardinality(
+      File "C:\temp\standars\hayes-verify\src\hayes_verify\demo1a_profile_ancestry.py", line 124, in _require_cardinality
+        raise PathSetCardinalityError(f"{name} holds {len(paths)} paths, expected {expected}")
+    hayes_verify.demo1a_profile_ancestry.PathSetCardinalityError: PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS holds 20 paths, expected 18
+
+After the cardinality literal was bumped from `18` to `20` in
+`demo1a_profile_ancestry.py`, and `tests/test_demo1a_profile_ancestry.py`'s two
+`assert len(declared) == 18` pins were bumped to `== 20`, the same import command exits cleanly
+and `tests/test_demo1a_profile_ancestry.py` plus
+`tests/test_demo1a_assessment_package_writer.py` both pass.

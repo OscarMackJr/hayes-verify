@@ -625,7 +625,7 @@ def test_the_phase_24_to_27_declared_path_set_names_the_phase_24_surface(
     assert hasattr(ancestry, "PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS")
     declared = ancestry.PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS
     assert isinstance(declared, frozenset), type(declared)
-    assert len(declared) == 18
+    assert len(declared) == 20
     for path in ancestry.PHASE_TWENTY_THROUGH_TWENTY_THREE_DEMO1A_PATHS:
         assert path not in declared, path
 
@@ -649,7 +649,7 @@ def test_the_phase_24_declared_paths_carry_no_escaping_shape() -> None:
     phases: the walk is widened, and Phase 25-27 must still declare their own paths.
     """
     declared = ancestry.PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS
-    assert len(declared) == 18
+    assert len(declared) == 20
     escaping = frozenset(
         path for path in declared if not phase21_ancestry.is_demo1a_artifact_path(path)
     )
@@ -678,7 +678,7 @@ def test_the_path_set_cardinality_pins_survive_optimisation() -> None:
     assert len(ancestry.PHASE_TWENTY_TWO_DEMO1A_PATHS) == 4
     assert len(ancestry.PHASE_TWENTY_THREE_DEMO1A_PATHS) == 15
     assert len(ancestry.PHASE_TWENTY_THROUGH_TWENTY_THREE_DEMO1A_PATHS) == 71
-    assert len(ancestry.PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS) == 18
+    assert len(ancestry.PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS) == 20
 
     planted_source = "X = frozenset()\nassert len(X) == 0, len(X)\n"
     planted = ast.parse(planted_source)
@@ -708,7 +708,7 @@ def test_the_cardinality_pin_fires_on_a_planted_short_set() -> None:
         (
             "PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS",
             ancestry.PHASE_TWENTY_FOUR_TO_TWENTY_SEVEN_DECLARED_PATHS,
-            18,
+            20,
         ),
     )
     for name, paths, expected in real:

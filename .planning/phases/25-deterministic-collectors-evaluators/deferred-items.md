@@ -55,3 +55,39 @@ by, nor fixable from within, this plan's file set. The glob's honestly reported 
 **3 failed, 1298 passed**, not the pre-registered 1301 passed. This is disclosed rather than the
 pin being adjusted to fit, per this plan's own instruction: "If either run disagrees, stop and
 report the runner's own summary line. Do not adjust a pin to fit."
+
+
+## DI-25-04: `_usable_records` does not de-duplicate by `evidence_record_id` (review WR-02)
+
+Raised by the phase-25 code review as a Warning, and **deferred by developer ruling 2026-09-23**
+after the review could not find a live path to it.
+
+`demo1a_control_evaluators._usable_records` does not de-duplicate by `evidence_record_id`. Two
+literal-duplicate records would therefore clear `EVIDENCE_MINIMUM_RECORD_COUNT` (2) while
+`evidence_citations` -- built as `sorted(set(usable_ids))` -- collapses them to a single id. The
+count that decides INSUFFICIENT and the citations that justify the result would disagree.
+
+Why it is deferred rather than fixed: the acquisition seam's own `_every_record_id_is_unique` gate
+should prevent duplicate-id records from ever reaching a collector, so no reachable path was
+demonstrated. This is a defence-in-depth gap, not a proven defect. Fixing it would mean editing the
+evaluators' condition logic -- the most governed code in the phase -- to close a hole nobody can
+currently reach.
+
+For whoever picks this up: the fix is to de-duplicate in `_usable_records` itself, so the count and
+the citations derive from the same de-duplicated population by construction. A test should assert
+that a bundle of two identical records yields INSUFFICIENT, not a clean pass.
+
+## DI-25-05: an `EVIDENCE_MISSING` result can carry non-empty `evidence_citations` (review IN-02)
+
+Raised by the phase-25 code review as an Info item; recorded here so a later phase does not trip
+over it unexamined.
+
+When a bundle carries a mix of usable and unusable records, `_missing_evidence` fires (because
+`len(usable) != len(records)`) while `_control_result_of` still cites the usable ones. The result
+then reads as "evidence is missing" while simultaneously citing evidence, which is a
+self-contradictory rationale even though each half is individually correct.
+
+This is a design question rather than a defect: it may be exactly right to cite what *was* found
+while reporting that something is absent. It needs a developer ruling on which reading the
+rationale should carry, not a unilateral code change. Low reachability, given the upstream record
+validation that makes a partially-unusable bundle unlikely.

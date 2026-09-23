@@ -481,3 +481,46 @@ Nothing about the observation itself changes: the derivation that was neutralise
 the summary line and the failing assertion are all exactly as recorded. Only the function's name
 was written wrongly. The test-side comment and docstring have been corrected in the tree; this
 note stands as the correction for the ledger section, which is not edited.
+
+## 25-04 Task 3 -- test_no_phase_twenty_five_module_carries_a_bare_assert
+
+Date: 2026-09-23. Author: orchestrator (gap closure of code-review finding WR-01), HEAD
+`7334da6986` before the change.
+
+A true pre-existence RED, like Task 2: the defect was live and the new test caught it.
+
+`demo1a_control_collectors.py` carried a bare `assert len(CONTROL_BINDINGS) == 21` in production
+code. An `assert` statement is stripped under an optimised interpreter, so a load-bearing pin
+written as one is not enforced at all -- the doctrine `demo1a_profile_ancestry._require_cardinality`
+already documents as IN-06, and which the sibling `demo1a_control_evaluators.py` already follows
+(zero `ast.Assert` nodes). Present-day impact is low, since CLAUDE.md pins interpreter invocation
+without `-O`, but the inconsistency is real and nothing prevented it returning.
+
+Command:
+
+    ./.venv/Scripts/python.exe -m pytest tests/test_demo1a_control_collectors.py -q         -p tests.aa4_suite_netblock         -k test_no_phase_twenty_five_module_carries_a_bare_assert
+
+The runner's own summary line:
+
+    1 failed, 16 deselected in 0.59s
+
+The failing assertion, verbatim:
+
+    E           AssertionError: ('demo1a_control_collectors.py', [99])
+    E           assert [99] == []
+    E
+    E             Left contains one more item: 99
+    E             Use -v to get more diff
+
+The fix replaces the assert with `_require_binding_cardinality`, raising
+`ControlBindingCardinalityError`, mirroring `_require_cardinality`'s shape. It is a function
+rather than an inline `if` so that rejection can be proven to fire:
+`test_the_binding_cardinality_pin_rejects_a_short_and_a_long_table` drives it with a 20-entry and
+a 22-entry table, mirroring the negative control `test_demo1a_profile_ancestry.py` already gives
+for `PathSetCardinalityError`. A pin with no negative control is not a control.
+
+After the fix, `tests/test_demo1a_control_collectors.py` read:
+
+    18 passed in 12.53s
+
+and the module measured 0 `ast.Assert` nodes.
